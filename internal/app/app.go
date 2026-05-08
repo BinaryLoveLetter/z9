@@ -1,0 +1,250 @@
+package app
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/z9-ai/z9/internal/agent"
+	"github.com/z9-ai/z9/internal/commands"
+	"github.com/z9-ai/z9/internal/config"
+	"github.com/z9-ai/z9/internal/db"
+	"github.com/z9-ai/z9/internal/harness"
+	"github.com/z9-ai/z9/internal/permission"
+	"github.com/z9-ai/z9/internal/provider"
+	"github.com/z9-ai/z9/internal/safety"
+	"github.com/z9-ai/z9/internal/sandbox"
+	"github.com/z9-ai/z9/internal/tools"
+	"github.com/z9-ai/z9/internal/types"
+)
+
+// ============================================================================
+// App — 依赖注入容器，组装所有服务
+// 参考: OpenCode app/app.go
+// ============================================================================
+
+// App 应用实例
+type App struct {
+	Config           *config.Config
+	DB               *db.DB
+	MultiProvider    *provider.MultiProvider
+	ToolExecutor     *tools.ToolExecutor
+	CommandRegistry  *commands.Registry
+	AgentRegistry    *agent.Registry
+	AgentMailbox     *agent.Mailbox
+	PermissionEngine *permission.Engine
+	FileChecker      *safety.FileChecker
+	ExecPolicy       *safety.ExecPolicy
+	SandboxManager   *sandbox.Manager
+}
+
+// New 创建应用实例
+func New(cfg *config.Config) (*App, error) {
+	app := &App{Config: cfg}
+
+	// 1. 初始化数据库
+	var err error
+	app.DB, err = db.Connect(cfg.DataDir)
+	if err != nil {
+		return nil, fmt.Errorf("数据库初始化失败: %w", err)
+	}
+
+	// 2. 初始化多 Provider
+	app.MultiProvider = provider.NewMultiProvider()
+	var providerErrors []string
+	for _, pcfg := range cfg.Providers {
+		if pcfg.Model.ID == "" {
+			continue
+		}
+		p, err := provider.NewProvider(pcfg.Model.Provider, pcfg)
+		if err != nil {
+			providerErrors = append(providerErrors, fmt.Sprintf("%s: %v", pcfg.Model.Provider, err))
+			continue
+		}
+		app.MultiProvider.Register(p)
+	}
+	if app.MultiProvider.Count() == 0 {
+		if len(providerErrors) > 0 {
+			return nil, fmt.Errorf("所有 Provider 初始化失败: %s", strings.Join(providerErrors, "; "))
+		}
+		return nil, fmt.Errorf("没有配置任何可用的 Provider，请在 .z9.toml 中配置或设置环境变量")
+	}
+
+	// 3. 初始化工具执行器
+	app.ToolExecutor = tools.NewToolExecutor(tools.BuiltinTools(cfg.WorkingDir))
+
+	// 4. 初始化权限引擎
+	app.PermissionEngine = permission.NewEngine(cfg.PermissionMode)
+	app.PermissionEngine.AddRules(permission.DefaultDenyRules())
+	app.PermissionEngine.AddRules(permission.DefaultAllowRules())
+	app.PermissionEngine.AddRules(permission.SafeGitRules())
+	app.PermissionEngine.AddRules(permission.SafeNpmRules())
+
+	// 5. 初始化安全检查
+	app.FileChecker = safety.DefaultFileChecker()
+	app.FileChecker.WritableRoots = []string{cfg.WorkingDir}
+
+	app.ExecPolicy = safety.NewExecPolicy()
+
+	// 6. 初始化沙箱
+	sboxConfig := sandbox.DefaultConfig()
+	sboxConfig.Enabled = cfg.SandboxEnabled
+	sboxConfig.ReadablePaths = []string{cfg.WorkingDir}
+	sboxConfig.WritablePaths = []string{cfg.WorkingDir}
+	app.SandboxManager = sandbox.NewManager(sboxConfig)
+
+	// 7. 初始化 Agent 注册表
+	app.AgentRegistry = agent.NewRegistry()
+	app.AgentMailbox = agent.NewMailbox()
+
+	// 8. 初始化命令注册中心
+	app.CommandRegistry = commands.NewRegistry()
+	svc := app.buildServiceContext()
+	app.CommandRegistry.RegisterAll(commands.BuiltinCommands(svc))
+
+	return app, nil
+}
+
+// NewHarness 创建编排引擎（自动创建或恢复 Session）
+func (a *App) NewHarness(sessionID *string, maxTurns int) (*harness.Harness, *types.Session, error) {
+	defaultProvider, err := a.MultiProvider.Default()
+	if err != nil {
+		return nil, nil, fmt.Errorf("没有可用的 Provider: %w", err)
+	}
+
+	var session *types.Session
+	sid := ""
+	if sessionID != nil {
+		sid = *sessionID
+	}
+
+	if a.DB != nil {
+		if sid != "" {
+			s, err := a.DB.GetSession(sid)
+			if err == nil {
+				session = s
+			}
+		}
+		if session == nil {
+			title := fmt.Sprintf("会话 %s", time.Now().Format("01-02 15:04"))
+			s, err := a.DB.CreateSession(nil, title)
+			if err == nil {
+				session = s
+				sid = s.ID
+			}
+		}
+	}
+
+	systemPrompt := "你是 Z9，一个高效的 AI 编程智能体。你帮助用户完成软件工程任务。\n\n行为准则:\n- 始终用简体中文回复用户\n- 工具操作成功后不要再次验证（如不要 read 刚 write 的文件，不要 ls 刚创建的目录）\n- 当任务完成时直接总结结果，避免多余的检查步骤\n- 优先使用尽可能少的工具调用完成任务"
+
+	return harness.New(defaultProvider, systemPrompt, tools.BuiltinTools(a.Config.WorkingDir), a.DB, sid, maxTurns, a.Config.MaxToolCallsPerTurn, a.Config.PermissionMode, a.PermissionEngine), session, nil
+}
+
+// Shutdown 优雅关闭
+func (a *App) Shutdown() error {
+	if a.DB != nil {
+		return a.DB.Close()
+	}
+	return nil
+}
+
+// ============================================================================
+// buildServiceContext — 构建命令服务上下文
+// ============================================================================
+
+func (a *App) buildServiceContext() *commands.ServiceContext {
+	return &commands.ServiceContext{
+		WorkingDir:      a.Config.WorkingDir,
+		DefaultModel:    a.Config.DefaultModel,
+		DefaultProvider: a.Config.DefaultProvider,
+		ProviderList:    a.MultiProvider.List(),
+		PermissionMode:  a.Config.PermissionMode,
+		SandboxLevel:    a.SandboxManager.Level().String(),
+		DBPath:          a.Config.DataDir,
+		MaxTurns:        a.Config.MaxTurns,
+	}
+}
+
+// RunInteractive 交互模式入口（CLI 流式输出）
+func (a *App) RunInteractive(ctx context.Context, prompt string) error {
+	h, _, err := a.NewHarness(nil, a.Config.MaxTurns)
+	if err != nil {
+		return err
+	}
+
+	userMsg := types.Message{
+		Role: types.RoleUser,
+		Parts: []types.ContentPart{
+			types.TextContent{Text: prompt},
+		},
+	}
+
+	// 启动 goroutine 执行，边收事件边输出
+	resultCh := make(chan struct {
+		msgs []types.Message
+		err  error
+	}, 1)
+
+	go func() {
+		msgs, err := h.Run(ctx, []types.Message{userMsg})
+		resultCh <- struct {
+			msgs []types.Message
+			err  error
+		}{msgs, err}
+	}()
+
+	// 监听编排事件，流式输出
+	for {
+		select {
+		case event := <-h.Events():
+			switch event.Type {
+			case harness.EventTurnStarted:
+			case harness.EventToolCall:
+				if td, ok := event.Data.(harness.ToolCallData); ok {
+					detail := ""
+					switch td.Name {
+					case "read", "write", "edit", "patch":
+						if v, ok2 := td.Input["file_path"]; ok2 {
+							detail = fmt.Sprintf(": %v", v)
+						}
+					case "bash":
+						if v, ok2 := td.Input["command"]; ok2 {
+							detail = fmt.Sprintf(": %v", v)
+						}
+					case "grep", "glob":
+						if v, ok2 := td.Input["pattern"]; ok2 {
+							detail = fmt.Sprintf(": %v", v)
+						}
+					}
+					fmt.Printf("\n  [🔧 %s%s]\n", td.Name, detail)
+				}
+			case harness.EventCompact:
+				fmt.Printf("\n  [📦 压缩: %v]\n", event.Data)
+			case harness.EventError:
+				fmt.Printf("\n  [❌ 错误: %v]\n", event.Data)
+			case harness.EventBudgetExceeded:
+				fmt.Printf("\n  [💰 预算耗尽: %v]\n", event.Data)
+			case harness.EventTurnComplete:
+			}
+
+		case result := <-resultCh:
+			if result.err != nil {
+				return fmt.Errorf("执行失败: %w", result.err)
+			}
+			// 输出最终结果
+			for _, msg := range result.msgs {
+				for _, part := range msg.Parts {
+					if text, ok := part.(types.TextContent); ok {
+						fmt.Println(text.Text)
+					}
+				}
+			}
+			return nil
+
+		case <-ctx.Done():
+			h.Abort()
+			return ctx.Err()
+		}
+	}
+}

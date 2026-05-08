@@ -1,0 +1,594 @@
+package provider
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/z9-ai/z9/internal/tools"
+	"github.com/z9-ai/z9/internal/types"
+)
+
+// ============================================================================
+// OpenAI Provider — OpenAI API compatible (covers OpenAI/Groq/OpenRouter/XAI/Azure/Ollama)
+// ============================================================================
+
+const openAIDefaultBaseURL = "https://api.openai.com/v1"
+
+type openAIProvider struct {
+	cfg    ProviderConfig
+	client *http.Client
+}
+
+func newOpenAIProvider(providerType types.ModelProvider, cfg ProviderConfig) (*openAIProvider, error) {
+	if cfg.BaseURL == "" {
+		switch providerType {
+		case types.ProviderOpenAI:
+			cfg.BaseURL = openAIDefaultBaseURL
+		case types.ProviderGroq:
+			cfg.BaseURL = "https://api.groq.com/openai/v1"
+		case types.ProviderOllama:
+			cfg.BaseURL = "http://localhost:11434/v1"
+		}
+	}
+	return &openAIProvider{
+		cfg: cfg,
+		client: &http.Client{
+			Timeout: 120 * time.Second,
+		},
+	}, nil
+}
+
+func (p *openAIProvider) Model() types.Model {
+	return p.cfg.Model
+}
+
+// ============================================================================
+// ============================================================================
+// SendMessages �?non-streaming call
+// ============================================================================
+
+func (p *openAIProvider) SendMessages(ctx context.Context, messages []types.Message, systemPrompt string, tools []tools.ToolDef) (*types.ProviderResponse, error) {
+	body, err := p.buildRequestBody(messages, systemPrompt, tools, false)
+	if err != nil {
+		return nil, err
+	}
+
+	attempts := 0
+	for {
+		attempts++
+		req, err := p.newRequest(ctx, "chat/completions", body)
+		if err != nil {
+			return nil, err
+		}
+
+		resp, err := p.client.Do(req)
+		if err != nil {
+			retry, after, retryErr := shouldRetry(attempts, err)
+			if retryErr != nil {
+				return nil, retryErr
+			}
+			if retry {
+				select {
+				case <-ctx.Done():
+					return nil, ctx.Err()
+				case <-time.After(time.Duration(after) * time.Millisecond):
+					continue
+				}
+			}
+			if retryErr != nil {
+				return nil, retryErr
+			}
+			return nil, fmt.Errorf("API request failed: %w", err)
+		}
+
+		if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500 {
+			resp.Body.Close()
+			if retry, after, _ := shouldRetry(attempts, fmt.Errorf("status %d", resp.StatusCode)); retry {
+				select {
+				case <-ctx.Done():
+					return nil, ctx.Err()
+				case <-time.After(time.Duration(after) * time.Millisecond):
+					continue
+				}
+			}
+			return nil, p.handleError(resp)
+		}
+
+		if resp.StatusCode != http.StatusOK {
+			defer resp.Body.Close()
+			return nil, p.handleError(resp)
+		}
+		defer resp.Body.Close()
+
+		var result openAIChatResponse
+		if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
+			return nil, fmt.Errorf("decode response failed: %w", err)
+		}
+
+		return p.parseResponse(&result), nil
+	}
+}
+
+// ============================================================================
+// StreamResponse �?streaming call (SSE)
+// ============================================================================
+
+func (p *openAIProvider) StreamResponse(ctx context.Context, messages []types.Message, systemPrompt string, tools []tools.ToolDef) <-chan types.ProviderEvent {
+	ch := make(chan types.ProviderEvent, 100)
+
+	go func() {
+		defer close(ch)
+
+		body, err := p.buildRequestBody(messages, systemPrompt, tools, true)
+		if err != nil {
+			ch <- types.ProviderEvent{Type: types.EventError, Error: err}
+			return
+		}
+
+		attempts := 0
+		for {
+			attempts++
+			req, err := p.newRequest(ctx, "chat/completions", body)
+			if err != nil {
+				ch <- types.ProviderEvent{Type: types.EventError, Error: err}
+				return
+			}
+
+			resp, err := p.client.Do(req)
+			if err != nil {
+				retry, after, retryErr := shouldRetry(attempts, err)
+				if retry {
+					select {
+					case <-ctx.Done():
+						return
+					case <-time.After(time.Duration(after) * time.Millisecond):
+						continue
+					}
+				}
+				if retryErr != nil {
+					ch <- types.ProviderEvent{Type: types.EventError, Error: retryErr}
+				} else {
+					ch <- types.ProviderEvent{Type: types.EventError, Error: err}
+				}
+				return
+			}
+
+			if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500 {
+				resp.Body.Close()
+				if retry, after, _ := shouldRetry(attempts, fmt.Errorf("status %d", resp.StatusCode)); retry {
+					select {
+					case <-ctx.Done():
+						return
+					case <-time.After(time.Duration(after) * time.Millisecond):
+						continue
+					}
+				}
+				ch <- types.ProviderEvent{Type: types.EventError, Error: p.handleError(resp)}
+				return
+			}
+
+			if resp.StatusCode != http.StatusOK {
+				defer resp.Body.Close()
+				ch <- types.ProviderEvent{Type: types.EventError, Error: p.handleError(resp)}
+				return
+			}
+			defer resp.Body.Close()
+
+			p.processStream(resp.Body, ch)
+			return
+		}
+	}()
+
+	return ch
+}
+
+// ============================================================================
+// 请求构建
+// ============================================================================
+
+func (p *openAIProvider) buildRequestBody(messages []types.Message, systemPrompt string, tools []tools.ToolDef, stream bool) ([]byte, error) {
+	req := openAIChatRequest{
+		Model:    p.cfg.Model.APIModel,
+		Messages: p.convertMessages(messages, systemPrompt),
+		Stream:   stream,
+	}
+
+	if p.cfg.MaxTokens > 0 {
+		req.MaxTokens = p.cfg.MaxTokens
+	} else {
+		req.MaxTokens = p.cfg.Model.DefaultMaxTokens
+	}
+
+	if len(tools) > 0 {
+		req.Tools = p.convertTools(tools)
+	}
+
+	// 推理模型使用 max_completion_tokens
+	if p.cfg.Model.CanReason {
+		req.MaxCompletionTokens = req.MaxTokens
+		req.MaxTokens = 0
+	}
+
+	return json.Marshal(req)
+}
+
+func (p *openAIProvider) convertMessages(messages []types.Message, systemPrompt string) []openAIMessage {
+	result := make([]openAIMessage, 0)
+
+	if systemPrompt != "" {
+		result = append(result, openAIMessage{
+			Role:    string(types.RoleSystem),
+			Content: []openAIContentBlock{{Type: "text", Text: systemPrompt}},
+		})
+	}
+
+	for _, msg := range messages {
+		if msg.Role == types.RoleTool {
+			for _, part := range msg.Parts {
+				if tr, ok := part.(types.ToolResult); ok {
+					result = append(result, openAIMessage{
+						Role:       string(types.RoleTool),
+						ToolCallID: tr.ToolCallID,
+						Content:    tr.Content,
+					})
+				}
+			}
+			continue
+		}
+
+		blocks, toolCalls := p.convertContentParts(msg.Parts)
+		m := openAIMessage{
+			Role:    string(msg.Role),
+			Content: blocks,
+		}
+		if len(toolCalls) > 0 {
+			m.Content = ""
+			m.ToolCalls = toolCalls
+		}
+		if len(blocks) == 0 && len(toolCalls) == 0 {
+			continue
+		}
+		result = append(result, m)
+	}
+
+	return result
+}
+
+func (p *openAIProvider) convertContentParts(parts []types.ContentPart) ([]openAIContentBlock, []openAIToolCall) {
+	var blocks []openAIContentBlock
+	var toolCalls []openAIToolCall
+
+	for _, part := range parts {
+		switch v := part.(type) {
+		case types.TextContent:
+			blocks = append(blocks, openAIContentBlock{Type: "text", Text: v.Text})
+		case types.ToolCall:
+			toolCalls = append(toolCalls, openAIToolCall{
+				ID:   v.ID,
+				Type: "function",
+				Function: openAIFunctionCall{
+					Name:      v.Name,
+					Arguments: v.Input,
+				},
+			})
+		}
+	}
+
+	return blocks, toolCalls
+}
+
+func (p *openAIProvider) convertTools(tools []tools.ToolDef) []openAIToolDef {
+	result := make([]openAIToolDef, len(tools))
+	for i, td := range tools {
+		props := make(map[string]any)
+		required := make([]string, 0)
+
+		for _, param := range td.Parameters {
+			propDef := map[string]any{
+				"type":        string(param.Type),
+				"description": param.Description,
+			}
+			if param.Enum != nil {
+				propDef["enum"] = param.Enum
+			}
+			props[param.Name] = propDef
+			if param.Required {
+				required = append(required, param.Name)
+			}
+		}
+
+		result[i] = openAIToolDef{
+			Type: "function",
+			Function: openAIFunctionDef{
+				Name:        td.Name,
+				Description: td.Description,
+				Parameters: map[string]any{
+					"type":       "object",
+					"properties": props,
+					"required":   required,
+				},
+			},
+		}
+	}
+	return result
+}
+
+// ============================================================================
+// 响应解析
+// ============================================================================
+
+func (p *openAIProvider) parseResponse(resp *openAIChatResponse) *types.ProviderResponse {
+	result := &types.ProviderResponse{}
+
+	if len(resp.Choices) == 0 {
+		return result
+	}
+
+	choice := resp.Choices[0]
+	msg := choice.Message
+
+	// 文本内容
+	if msg.Content != "" {
+		result.Content = append(result.Content, types.TextContent{Text: msg.Content})
+	}
+
+	// 工具调用
+	for _, tc := range msg.ToolCalls {
+		result.Content = append(result.Content, types.ToolCall{
+			ID:    tc.ID,
+			Name:  tc.Function.Name,
+			Input: tc.Function.Arguments,
+		})
+	}
+
+	// Token 用量
+	if resp.Usage != nil {
+		result.Usage = types.TokenUsage{
+			InputTokens:  int64(resp.Usage.PromptTokens),
+			OutputTokens: int64(resp.Usage.CompletionTokens),
+		}
+	}
+
+	return result
+}
+
+func (p *openAIProvider) processStream(body io.Reader, ch chan<- types.ProviderEvent) {
+	scanner := bufio.NewScanner(body)
+	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
+
+	var (
+		textBuf         strings.Builder
+		currentToolID   string
+		currentToolName string
+		toolInputBuf    strings.Builder
+	)
+
+	for scanner.Scan() {
+		line := scanner.Text()
+		if !strings.HasPrefix(line, "data: ") {
+			continue
+		}
+
+		data := strings.TrimPrefix(line, "data: ")
+		if data == "[DONE]" {
+			ch <- types.ProviderEvent{Type: types.EventComplete}
+			return
+		}
+
+		var chunk openAIStreamChunk
+		if err := json.Unmarshal([]byte(data), &chunk); err != nil {
+			continue
+		}
+
+		if len(chunk.Choices) == 0 {
+			continue
+		}
+
+		delta := chunk.Choices[0].Delta
+
+		// 推理/思考过程增量（DeepSeek reasoner 等推理模型）
+		if delta.ReasoningContent != "" {
+			ch <- types.ProviderEvent{
+				Type:  types.EventThinkingDelta,
+				Delta: delta.ReasoningContent,
+			}
+		}
+
+		// 文本增量
+		if delta.Content != "" {
+			ch <- types.ProviderEvent{
+				Type:  types.EventContentDelta,
+				Delta: delta.Content,
+			}
+			textBuf.WriteString(delta.Content)
+		}
+
+		// 工具调用增量
+		if len(delta.ToolCalls) > 0 {
+			tc := delta.ToolCalls[0]
+			if tc.ID != "" {
+				currentToolID = tc.ID
+				currentToolName = tc.Function.Name
+				toolInputBuf.Reset()
+			}
+			if tc.Function.Arguments != "" {
+				toolInputBuf.WriteString(tc.Function.Arguments)
+			}
+		}
+
+		// finish_reason
+		finish := chunk.Choices[0].FinishReason
+		if finish != "" {
+			if currentToolID != "" {
+				ch <- types.ProviderEvent{
+					Type: types.EventToolUseStart,
+					Tool: &types.ToolCall{
+						ID:    currentToolID,
+						Name:  currentToolName,
+						Input: toolInputBuf.String(),
+					},
+				}
+			}
+			if textBuf.Len() > 0 {
+				ch <- types.ProviderEvent{Type: types.EventContentStop}
+			}
+			ch <- types.ProviderEvent{Type: types.EventComplete}
+			return
+		}
+	}
+
+	if err := scanner.Err(); err != nil {
+		ch <- types.ProviderEvent{Type: types.EventError, Error: fmt.Errorf("SSE stream error: %w", err)}
+		return
+	}
+
+	if textBuf.Len() > 0 {
+		ch <- types.ProviderEvent{Type: types.EventContentStop}
+	}
+	if currentToolID != "" {
+		ch <- types.ProviderEvent{
+			Type: types.EventToolUseStart,
+			Tool: &types.ToolCall{
+				ID:    currentToolID,
+				Name:  currentToolName,
+				Input: toolInputBuf.String(),
+			},
+		}
+	}
+	ch <- types.ProviderEvent{Type: types.EventComplete}
+}
+
+// ============================================================================
+// 请求辅助
+// ============================================================================
+
+func (p *openAIProvider) newRequest(ctx context.Context, path string, body []byte) (*http.Request, error) {
+	url := strings.TrimRight(p.cfg.BaseURL, "/") + "/" + strings.TrimLeft(path, "/")
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, bytes.NewReader(body))
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Set("Content-Type", "application/json")
+	if p.cfg.APIKey != "" {
+		req.Header.Set("Authorization", "Bearer "+p.cfg.APIKey)
+	}
+	for k, v := range p.cfg.ExtraHeaders {
+		req.Header.Set(k, v)
+	}
+
+	return req, nil
+}
+
+func (p *openAIProvider) handleError(resp *http.Response) error {
+	body, _ := io.ReadAll(resp.Body)
+	var errResp struct {
+		Error struct {
+			Message string `json:"message"`
+			Type    string `json:"type"`
+		} `json:"error"`
+	}
+	json.Unmarshal(body, &errResp)
+	if errResp.Error.Message != "" {
+		return fmt.Errorf("API 错误 (%d): %s", resp.StatusCode, errResp.Error.Message)
+	}
+	return fmt.Errorf("API 错误 (%d): %s", resp.StatusCode, string(body))
+}
+
+// ============================================================================
+// OpenAI API 类型
+// ============================================================================
+
+type openAIChatRequest struct {
+	Model               string          `json:"model"`
+	Messages            []openAIMessage `json:"messages"`
+	MaxTokens           int64           `json:"max_tokens,omitempty"`
+	MaxCompletionTokens int64           `json:"max_completion_tokens,omitempty"`
+	Temperature         float64         `json:"temperature,omitempty"`
+	Tools               []openAIToolDef `json:"tools,omitempty"`
+	Stream              bool            `json:"stream"`
+}
+
+type openAIMessage struct {
+	Role       string           `json:"role"`
+	Content    any              `json:"content"`
+	ToolCalls  []openAIToolCall `json:"tool_calls,omitempty"`
+	ToolCallID string           `json:"tool_call_id,omitempty"`
+}
+
+type openAIContentBlock struct {
+	Type       string `json:"type"`
+	Text       string `json:"text,omitempty"`
+	ToolCallID string `json:"tool_call_id,omitempty"`
+}
+
+type openAIToolCall struct {
+	ID       string             `json:"id"`
+	Type     string             `json:"type"`
+	Function openAIFunctionCall `json:"function"`
+}
+
+type openAIFunctionCall struct {
+	Name      string `json:"name"`
+	Arguments string `json:"arguments"`
+}
+
+type openAIToolDef struct {
+	Type     string            `json:"type"`
+	Function openAIFunctionDef `json:"function"`
+}
+
+type openAIFunctionDef struct {
+	Name        string         `json:"name"`
+	Description string         `json:"description"`
+	Parameters  map[string]any `json:"parameters"`
+}
+
+type openAIChatResponse struct {
+	ID      string         `json:"id"`
+	Choices []openAIChoice `json:"choices"`
+	Usage   *openAIUsage   `json:"usage,omitempty"`
+}
+
+type openAIChoice struct {
+	Index        int               `json:"index"`
+	Message      openAIChatMessage `json:"message"`
+	FinishReason string            `json:"finish_reason"`
+	Delta        openAIStreamDelta `json:"delta"`
+}
+
+type openAIChatMessage struct {
+	Role      string           `json:"role"`
+	Content   string           `json:"content"`
+	ToolCalls []openAIToolCall `json:"tool_calls,omitempty"`
+}
+
+type openAIStreamChunk struct {
+	Choices []openAIStreamChoice `json:"choices"`
+}
+
+type openAIStreamChoice struct {
+	Index        int               `json:"index"`
+	Delta        openAIStreamDelta `json:"delta"`
+	FinishReason string            `json:"finish_reason"`
+}
+
+type openAIStreamDelta struct {
+	Content          string           `json:"content,omitempty"`
+	ReasoningContent string           `json:"reasoning_content,omitempty"`
+	ToolCalls        []openAIToolCall `json:"tool_calls,omitempty"`
+}
+
+type openAIUsage struct {
+	PromptTokens     int `json:"prompt_tokens"`
+	CompletionTokens int `json:"completion_tokens"`
+	TotalTokens      int `json:"total_tokens"`
+}

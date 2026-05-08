@@ -1,0 +1,233 @@
+package db
+
+import (
+	"os"
+	"testing"
+
+	"github.com/z9-ai/z9/internal/types"
+)
+
+func TestConnectAndCreateSession(t *testing.T) {
+	tmpDir := t.TempDir()
+	db, err := Connect(tmpDir)
+	if err != nil {
+		t.Fatalf("连接失败: %v", err)
+	}
+	defer db.Close()
+
+	s, err := db.CreateSession(nil, "测试会话")
+	if err != nil {
+		t.Fatalf("创建会话失败: %v", err)
+	}
+	if s.ID == "" {
+		t.Error("ID 不应为空")
+	}
+	if s.Title != "测试会话" {
+		t.Errorf("标题不匹配: %s", s.Title)
+	}
+}
+
+func TestGetSession(t *testing.T) {
+	tmpDir := t.TempDir()
+	db, _ := Connect(tmpDir)
+	defer db.Close()
+
+	s, _ := db.CreateSession(nil, "test")
+	s2, err := db.GetSession(s.ID)
+	if err != nil {
+		t.Fatalf("获取会话失败: %v", err)
+	}
+	if s2.ID != s.ID {
+		t.Error("会话 ID 不匹配")
+	}
+}
+
+func TestGetSession_NotFound(t *testing.T) {
+	tmpDir := t.TempDir()
+	db, _ := Connect(tmpDir)
+	defer db.Close()
+
+	_, err := db.GetSession("不存在的ID")
+	if err == nil {
+		t.Error("不存在的会话应返回错误")
+	}
+}
+
+func TestListSessions(t *testing.T) {
+	tmpDir := t.TempDir()
+	db, _ := Connect(tmpDir)
+	defer db.Close()
+
+	db.CreateSession(nil, "会话1")
+	db.CreateSession(nil, "会话2")
+
+	sessions, err := db.ListSessions()
+	if err != nil {
+		t.Fatalf("列出会话失败: %v", err)
+	}
+	if len(sessions) != 2 {
+		t.Errorf("期待 2 个会话，得到 %d", len(sessions))
+	}
+}
+
+func TestUpdateSession(t *testing.T) {
+	tmpDir := t.TempDir()
+	db, _ := Connect(tmpDir)
+	defer db.Close()
+
+	s, _ := db.CreateSession(nil, "原标题")
+	s.Title = "新标题"
+	s.PromptTokens = 100
+	s.CompletionTokens = 50
+	s.Cost = 0.01
+
+	err := db.UpdateSession(s)
+	if err != nil {
+		t.Fatalf("更新会话失败: %v", err)
+	}
+
+	s2, _ := db.GetSession(s.ID)
+	if s2.Title != "新标题" {
+		t.Errorf("标题未更新: %s", s2.Title)
+	}
+	if s2.PromptTokens != 100 {
+		t.Errorf("PromptTokens 未更新: %d", s2.PromptTokens)
+	}
+}
+
+func TestDeleteSession(t *testing.T) {
+	tmpDir := t.TempDir()
+	db, _ := Connect(tmpDir)
+	defer db.Close()
+
+	s, _ := db.CreateSession(nil, "删除测试")
+	db.DeleteSession(s.ID)
+
+	_, err := db.GetSession(s.ID)
+	if err == nil {
+		t.Error("已删除的会话应返回错误")
+	}
+}
+
+func TestSaveAndGetMessages(t *testing.T) {
+	tmpDir := t.TempDir()
+	db, _ := Connect(tmpDir)
+	defer db.Close()
+
+	s, _ := db.CreateSession(nil, "消息测试")
+
+	msg := &types.Message{
+		Role:      types.RoleUser,
+		SessionID: s.ID,
+		Parts: []types.ContentPart{
+			types.TextContent{Text: "你好"},
+		},
+	}
+	err := db.SaveMessage(msg)
+	if err != nil {
+		t.Fatalf("保存消息失败: %v", err)
+	}
+	if msg.ID == "" {
+		t.Error("消息 ID 应自动生成")
+	}
+
+	msg2 := &types.Message{
+		Role:      types.RoleAssistant,
+		SessionID: s.ID,
+		Parts: []types.ContentPart{
+			types.TextContent{Text: "你好！有什么可以帮你的？"},
+		},
+	}
+	db.SaveMessage(msg2)
+
+	messages, err := db.GetMessages(s.ID)
+	if err != nil {
+		t.Fatalf("获取消息失败: %v", err)
+	}
+	if len(messages) != 2 {
+		t.Errorf("期待 2 条消息，得到 %d", len(messages))
+	}
+	if messages[0].Role != types.RoleUser {
+		t.Errorf("第 1 条应是 User，得到 %s", messages[0].Role)
+	}
+	if messages[1].Role != types.RoleAssistant {
+		t.Errorf("第 2 条应是 Assistant，得到 %s", messages[1].Role)
+	}
+}
+
+func TestSaveMessage_WithToolCalls(t *testing.T) {
+	tmpDir := t.TempDir()
+	db, _ := Connect(tmpDir)
+	defer db.Close()
+
+	s, _ := db.CreateSession(nil, "工具调用测试")
+
+	msg := &types.Message{
+		Role:      types.RoleAssistant,
+		SessionID: s.ID,
+		Parts: []types.ContentPart{
+			types.TextContent{Text: "我来读一下文件"},
+			types.ToolCall{ID: "call_1", Name: "read", Input: `{"file_path":"main.go"}`},
+		},
+	}
+	err := db.SaveMessage(msg)
+	if err != nil {
+		t.Fatalf("保存工具调用消息失败: %v", err)
+	}
+
+	messages, _ := db.GetMessages(s.ID)
+	found := false
+	for _, part := range messages[0].Parts {
+		if tc, ok := part.(types.ToolCall); ok && tc.Name == "read" {
+			found = true
+		}
+	}
+	if !found {
+		t.Error("未找到工具调用")
+	}
+}
+
+func TestMessageCountIncrement(t *testing.T) {
+	tmpDir := t.TempDir()
+	db, _ := Connect(tmpDir)
+	defer db.Close()
+
+	s, _ := db.CreateSession(nil, "计数测试")
+	if s.MessageCount != 0 {
+		t.Errorf("初始计数应为 0，得到 %d", s.MessageCount)
+	}
+
+	db.SaveMessage(&types.Message{Role: types.RoleUser, SessionID: s.ID,
+		Parts: []types.ContentPart{types.TextContent{Text: "msg1"}}})
+
+	s2, _ := db.GetSession(s.ID)
+	if s2.MessageCount != 1 {
+		t.Errorf("保存 1 条后计数应为 1，得到 %d", s2.MessageCount)
+	}
+}
+
+func TestDataDirCreation(t *testing.T) {
+	baseDir := t.TempDir()
+	dataDir := baseDir + "/.z9/data"
+
+	db, err := Connect(dataDir)
+	if err != nil {
+		t.Fatalf("应自动创建数据目录: %v", err)
+	}
+	defer db.Close()
+
+	// 检查目录存在
+	if _, err := os.Stat(dataDir); os.IsNotExist(err) {
+		t.Error("数据目录未创建")
+	}
+}
+
+func TestDBClose(t *testing.T) {
+	tmpDir := t.TempDir()
+	db, _ := Connect(tmpDir)
+
+	err := db.Close()
+	if err != nil {
+		t.Errorf("关闭失败: %v", err)
+	}
+}

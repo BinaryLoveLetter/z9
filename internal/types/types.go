@@ -1,0 +1,280 @@
+package types
+
+import "time"
+
+// ============================================================================
+// 消息类型 — 定义 LLM 对话中的消息结构
+// 参考: OpenCode message.ContentPart 接口体系 + Claude Code Message 结构
+// ============================================================================
+
+// MessageRole 消息角色
+type MessageRole string
+
+const (
+	RoleUser      MessageRole = "user"
+	RoleAssistant MessageRole = "assistant"
+	RoleSystem    MessageRole = "system"
+	RoleTool      MessageRole = "tool"
+)
+
+// Message 一条对话消息
+type Message struct {
+	ID        string        `json:"id"`
+	Role      MessageRole   `json:"role"`
+	SessionID string        `json:"session_id"`
+	Parts     []ContentPart `json:"parts"`
+	Model     string        `json:"model,omitempty"`
+	CreatedAt time.Time     `json:"created_at"`
+	UpdatedAt time.Time     `json:"updated_at"`
+}
+
+// ============================================================================
+// 内容部分 — 多态内容块，支持文本/思考/工具调用/工具结果/图片
+// 参考: OpenCode ContentPart 接口体系
+// ============================================================================
+
+// ContentPart 内容部分接口
+type ContentPart interface {
+	Type() ContentType
+}
+
+// ContentType 内容类型
+type ContentType string
+
+const (
+	ContentText       ContentType = "text"
+	ContentThinking               = "thinking"
+	ContentImage                  = "image"
+	ContentToolCall               = "tool_call"
+	ContentToolResult             = "tool_result"
+	ContentFinish                 = "finish"
+)
+
+// TextContent 文本内容
+type TextContent struct {
+	Text string `json:"text"`
+}
+
+func (t TextContent) Type() ContentType { return ContentText }
+
+// ReasoningContent 推理/思考过程（支持推理模型如 o1/o3/claude-thinking）
+type ReasoningContent struct {
+	Content  string        `json:"content"`
+	Duration time.Duration `json:"duration,omitempty"`
+}
+
+func (r ReasoningContent) Type() ContentType { return ContentThinking }
+
+// ImageURLContent 图片内容
+type ImageURLContent struct {
+	URL    string `json:"url"`
+	Detail string `json:"detail,omitempty"` // low | high | auto
+}
+
+func (i ImageURLContent) Type() ContentType { return ContentImage }
+
+// ToolCall 工具调用请求
+type ToolCall struct {
+	ID     string `json:"id"`
+	Name   string `json:"name"`
+	Input  string `json:"input"`  // JSON 字符串
+	Status string `json:"status"` // pending | running | completed | failed
+}
+
+func (t ToolCall) Type() ContentType { return ContentToolCall }
+
+// ToolResult 工具执行结果
+type ToolResult struct {
+	ToolCallID string `json:"tool_call_id"`
+	Content    string `json:"content"`
+	Error      string `json:"error,omitempty"`
+	IsError    bool   `json:"is_error"`
+}
+
+func (t ToolResult) Type() ContentType { return ContentToolResult }
+
+// Finish 结束标记
+type Finish struct {
+	Reason       string `json:"reason"` // stop | length | tool_use
+	InputTokens  int64  `json:"input_tokens"`
+	OutputTokens int64  `json:"output_tokens"`
+}
+
+func (f Finish) Type() ContentType { return ContentFinish }
+
+// ============================================================================
+// 事件类型 — LLM 流式响应的事件流
+// ============================================================================
+
+// EventType 事件类型
+type EventType string
+
+const (
+	EventContentStart  EventType = "content_start"
+	EventContentDelta  EventType = "content_delta"
+	EventContentStop   EventType = "content_stop"
+	EventThinkingDelta           = "thinking_delta"
+	EventToolUseStart            = "tool_use_start"
+	EventToolUseDelta            = "tool_use_delta"
+	EventToolUseStop             = "tool_use_stop"
+	EventComplete                = "complete"
+	EventError                   = "error"
+)
+
+// ProviderEvent LLM 流式事件
+type ProviderEvent struct {
+	Type  EventType   `json:"type"`
+	Delta string      `json:"delta,omitempty"`
+	Tool  *ToolCall   `json:"tool,omitempty"`
+	Usage *TokenUsage `json:"usage,omitempty"`
+	Error error       `json:"-"`
+}
+
+// ProviderResponse 非流式响应
+type ProviderResponse struct {
+	Content []ContentPart `json:"content"`
+	Usage   TokenUsage    `json:"usage"`
+}
+
+// TokenUsage Token 用量统计
+type TokenUsage struct {
+	InputTokens         int64 `json:"input_tokens"`
+	OutputTokens        int64 `json:"output_tokens"`
+	CacheCreationTokens int64 `json:"cache_creation_tokens,omitempty"`
+	CacheReadTokens     int64 `json:"cache_read_tokens,omitempty"`
+}
+
+// ============================================================================
+// 模型定义
+// ============================================================================
+
+// ModelProvider 模型提供商
+type ModelProvider string
+
+const (
+	ProviderAnthropic  ModelProvider = "anthropic"
+	ProviderOpenAI     ModelProvider = "openai"
+	ProviderGemini     ModelProvider = "gemini"
+	ProviderGroq       ModelProvider = "groq"
+	ProviderOpenRouter ModelProvider = "openrouter"
+	ProviderXAI        ModelProvider = "xai"
+	ProviderBedrock    ModelProvider = "bedrock"
+	ProviderAzure      ModelProvider = "azure"
+	ProviderVertexAI   ModelProvider = "vertexai"
+	ProviderCopilot    ModelProvider = "copilot"
+	ProviderOllama     ModelProvider = "ollama"
+	ProviderDeepSeek   ModelProvider = "deepseek"
+	ProviderLocal      ModelProvider = "local"
+)
+
+// Model 模型定义
+type Model struct {
+	ID                    ModelID       `json:"id"`
+	Name                  string        `json:"name"`
+	Provider              ModelProvider `json:"provider"`
+	APIModel              string        `json:"api_model"`
+	CostPer1MInput        float64       `json:"cost_per_1m_input"`
+	CostPer1MInputCached  float64       `json:"cost_per_1m_input_cached"`
+	CostPer1MOutput       float64       `json:"cost_per_1m_output"`
+	CostPer1MOutputCached float64       `json:"cost_per_1m_output_cached"`
+	ContextWindow         int64         `json:"context_window"`
+	DefaultMaxTokens      int64         `json:"default_max_tokens"`
+	CanReason             bool          `json:"can_reason"`
+	SupportsAttachments   bool          `json:"supports_attachments"`
+}
+
+// ModelID 模型唯一标识
+type ModelID string
+
+// CostInDollars 计算本次调用的总费用（美元）
+func (m Model) CostInDollars(usage TokenUsage) float64 {
+	return (float64(usage.CacheCreationTokens) * m.CostPer1MInputCached / 1e6) +
+		(float64(usage.CacheReadTokens) * m.CostPer1MOutputCached / 1e6) +
+		(float64(usage.InputTokens-usage.CacheCreationTokens) * m.CostPer1MInput / 1e6) +
+		(float64(usage.OutputTokens-usage.CacheReadTokens) * m.CostPer1MOutput / 1e6)
+}
+
+// ============================================================================
+// 工具上下文 — 工具执行时的上下文信息
+// 参考: Claude Code ToolUseContext
+// ============================================================================
+
+// ToolContext 工具执行上下文
+type ToolContext struct {
+	SessionID   string             `json:"session_id"`
+	WorkingDir  string             `json:"working_dir"`
+	AgentID     string             `json:"agent_id"`
+	CallID      string             `json:"call_id"`
+	Messages    []Message          `json:"-"`
+	Permissions *PermissionContext `json:"-"`
+	Config      any                `json:"-"`
+	PermChecker PermissionChecker  `json:"-"`
+}
+
+// PermissionChecker 权限检查器接口，避免 types → permission 的循环依赖
+type PermissionChecker interface {
+	Check(toolName string, input string, toolCtx ToolContext) PermissionDecision
+}
+
+// PermissionContext 权限上下文
+type PermissionContext struct {
+	Mode             PermissionMode              `json:"mode"`
+	AlwaysAllowRules map[string][]PermissionRule `json:"always_allow_rules,omitempty"`
+	AlwaysDenyRules  map[string][]PermissionRule `json:"always_deny_rules,omitempty"`
+	AlwaysAskRules   map[string][]PermissionRule `json:"always_ask_rules,omitempty"`
+}
+
+// PermissionMode 权限模式
+// 参考: Claude Code 8 种权限模式
+type PermissionMode string
+
+const (
+	ModeDefault     PermissionMode = "default"
+	ModePlan        PermissionMode = "plan"
+	ModeAcceptEdits PermissionMode = "accept_edits"
+	ModeBypass      PermissionMode = "bypass_permissions"
+	ModeDontAsk     PermissionMode = "dont_ask"
+	ModeAuto        PermissionMode = "auto"
+)
+
+// PermissionDecision 权限决策
+type PermissionDecision struct {
+	Behavior string `json:"behavior"` // allow | deny | ask
+	Reason   string `json:"reason,omitempty"`
+	Rule     string `json:"rule,omitempty"`
+}
+
+// PermissionRule 权限规则
+type PermissionRule struct {
+	ToolName string `json:"tool_name"`
+	Pattern  string `json:"pattern"`
+	Behavior string `json:"behavior"` // allow | deny | ask
+	Source   string `json:"source,omitempty"`
+}
+
+// ============================================================================
+// 会话类型
+// ============================================================================
+
+// Session 会话
+type Session struct {
+	ID               string    `json:"id"`
+	ParentSessionID  *string   `json:"parent_session_id,omitempty"`
+	Title            string    `json:"title"`
+	MessageCount     int32     `json:"message_count"`
+	PromptTokens     int64     `json:"prompt_tokens"`
+	CompletionTokens int64     `json:"completion_tokens"`
+	SummaryMessageID *string   `json:"summary_message_id,omitempty"`
+	Cost             float64   `json:"cost"`
+	CreatedAt        time.Time `json:"created_at"`
+	UpdatedAt        time.Time `json:"updated_at"`
+}
+
+// SessionService 会话服务接口
+type SessionService interface {
+	Create(ctx any, parentSessionID *string, title string) (*Session, error)
+	Get(ctx any, id string) (*Session, error)
+	List(ctx any) ([]Session, error)
+	Save(ctx any, session *Session) error
+	Delete(ctx any, id string) error
+}

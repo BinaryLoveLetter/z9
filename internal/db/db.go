@@ -1,0 +1,324 @@
+package db
+
+import (
+	"crypto/rand"
+	"database/sql"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"time"
+
+	"github.com/z9-ai/z9/internal/types"
+
+	_ "modernc.org/sqlite"
+)
+
+// ============================================================================
+// SQLite 数据库层 — 会话 + 消息持久化
+// 参考: OpenCode internal/db/ (connect.go + sql/)
+// ============================================================================
+
+// DB 数据库封装
+type DB struct {
+	conn *sql.DB
+}
+
+// Connect 连接数据库并初始化表
+func Connect(dataDir string) (*DB, error) {
+	if err := os.MkdirAll(dataDir, 0700); err != nil {
+		return nil, fmt.Errorf("创建数据目录失败: %w", err)
+	}
+
+	dbPath := filepath.Join(dataDir, "z9.db")
+	conn, err := sql.Open("sqlite", dbPath)
+	if err != nil {
+		return nil, fmt.Errorf("打开数据库失败: %w", err)
+	}
+
+	// 性能设置
+	conn.Exec("PRAGMA journal_mode = WAL")
+	conn.Exec("PRAGMA foreign_keys = ON")
+	conn.Exec("PRAGMA synchronous = NORMAL")
+
+	db := &DB{conn: conn}
+	if err := db.migrate(); err != nil {
+		return nil, fmt.Errorf("数据库迁移失败: %w", err)
+	}
+
+	return db, nil
+}
+
+// Close 关闭数据库连接
+func (db *DB) Close() error {
+	return db.conn.Close()
+}
+
+// Conn 返回原始连接（供高级操作使用）
+func (db *DB) Conn() *sql.DB {
+	return db.conn
+}
+
+// ============================================================================
+// migrate — 自动建表
+// ============================================================================
+
+func (db *DB) migrate() error {
+	migrations := []string{
+		`CREATE TABLE IF NOT EXISTS sessions (
+			id                 TEXT PRIMARY KEY,
+			parent_session_id  TEXT,
+			title              TEXT,
+			message_count      INTEGER DEFAULT 0,
+			prompt_tokens      INTEGER DEFAULT 0,
+			completion_tokens  INTEGER DEFAULT 0,
+			cost               REAL DEFAULT 0.0,
+			summary_message_id TEXT,
+			created_at         INTEGER NOT NULL,
+			updated_at         INTEGER NOT NULL
+		)`,
+		`CREATE TABLE IF NOT EXISTS messages (
+			id          TEXT PRIMARY KEY,
+			session_id  TEXT NOT NULL,
+			role        TEXT NOT NULL,
+			parts       TEXT NOT NULL,
+			model       TEXT,
+			created_at  INTEGER NOT NULL,
+			updated_at  INTEGER NOT NULL,
+			FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE
+		)`,
+		`CREATE INDEX IF NOT EXISTS idx_messages_session ON messages(session_id)`,
+		`CREATE INDEX IF NOT EXISTS idx_sessions_created ON sessions(created_at DESC)`,
+	}
+
+	for _, m := range migrations {
+		if _, err := db.conn.Exec(m); err != nil {
+			return fmt.Errorf("迁移失败: %w\nSQL: %s", err, m)
+		}
+	}
+	return nil
+}
+
+// ============================================================================
+// Session CRUD
+// ============================================================================
+
+// CreateSession 创建会话
+func (db *DB) CreateSession(parentID *string, title string) (*types.Session, error) {
+	now := time.Now().Unix()
+	id := newUUID()
+
+	_, err := db.conn.Exec(
+		`INSERT INTO sessions (id, parent_session_id, title, created_at, updated_at)
+		 VALUES (?, ?, ?, ?, ?)`,
+		id, parentID, title, now, now,
+	)
+	if err != nil {
+		return nil, fmt.Errorf("创建会话失败: %w", err)
+	}
+
+	return &types.Session{
+		ID:              id,
+		ParentSessionID: parentID,
+		Title:           title,
+		CreatedAt:       time.Unix(now, 0),
+		UpdatedAt:       time.Unix(now, 0),
+	}, nil
+}
+
+// GetSession 获取会话
+func (db *DB) GetSession(id string) (*types.Session, error) {
+	row := db.conn.QueryRow(
+		`SELECT id, parent_session_id, title, message_count,
+		        prompt_tokens, completion_tokens, cost, summary_message_id,
+		        created_at, updated_at
+		 FROM sessions WHERE id = ?`, id,
+	)
+
+	var s types.Session
+	var createdAt, updatedAt int64
+	err := row.Scan(&s.ID, &s.ParentSessionID, &s.Title, &s.MessageCount,
+		&s.PromptTokens, &s.CompletionTokens, &s.Cost, &s.SummaryMessageID,
+		&createdAt, &updatedAt)
+	if err != nil {
+		return nil, err
+	}
+	s.CreatedAt = time.Unix(createdAt, 0)
+	s.UpdatedAt = time.Unix(updatedAt, 0)
+	return &s, nil
+}
+
+// ListSessions 列出所有顶级会话
+func (db *DB) ListSessions() ([]types.Session, error) {
+	rows, err := db.conn.Query(
+		`SELECT id, parent_session_id, title, message_count,
+		        prompt_tokens, completion_tokens, cost, summary_message_id,
+		        created_at, updated_at
+		 FROM sessions WHERE parent_session_id IS NULL
+		 ORDER BY created_at DESC LIMIT 100`,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var sessions []types.Session
+	for rows.Next() {
+		var s types.Session
+		var createdAt, updatedAt int64
+		if err := rows.Scan(&s.ID, &s.ParentSessionID, &s.Title, &s.MessageCount,
+			&s.PromptTokens, &s.CompletionTokens, &s.Cost, &s.SummaryMessageID,
+			&createdAt, &updatedAt); err != nil {
+			return nil, err
+		}
+		s.CreatedAt = time.Unix(createdAt, 0)
+		s.UpdatedAt = time.Unix(updatedAt, 0)
+		sessions = append(sessions, s)
+	}
+	return sessions, nil
+}
+
+// UpdateSession 更新会话
+func (db *DB) UpdateSession(session *types.Session) error {
+	now := time.Now().Unix()
+	_, err := db.conn.Exec(
+		`UPDATE sessions SET title=?, prompt_tokens=?, completion_tokens=?,
+		 cost=?, summary_message_id=?, message_count=?, updated_at=?
+		 WHERE id=?`,
+		session.Title, session.PromptTokens, session.CompletionTokens,
+		session.Cost, session.SummaryMessageID, session.MessageCount,
+		now, session.ID,
+	)
+	if err != nil {
+		return fmt.Errorf("更新会话失败: %w", err)
+	}
+	session.UpdatedAt = time.Unix(now, 0)
+	return nil
+}
+
+// DeleteSession 删除会话（级联删除消息）
+func (db *DB) DeleteSession(id string) error {
+	_, err := db.conn.Exec("DELETE FROM sessions WHERE id = ?", id)
+	return err
+}
+
+// ============================================================================
+// Message CRUD
+// ============================================================================
+
+// SaveMessage 保存消息
+func (db *DB) SaveMessage(msg *types.Message) error {
+	now := time.Now().Unix()
+	partsJSON, err := marshalParts(msg.Parts)
+	if err != nil {
+		return fmt.Errorf("序列化消息内容失败: %w", err)
+	}
+
+	if msg.ID == "" {
+		msg.ID = newUUID()
+	}
+	msg.CreatedAt = time.Unix(now, 0)
+	msg.UpdatedAt = time.Unix(now, 0)
+
+	_, err = db.conn.Exec(
+		`INSERT INTO messages (id, session_id, role, parts, model, created_at, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		msg.ID, msg.SessionID, string(msg.Role), partsJSON, msg.Model, now, now,
+	)
+	if err != nil {
+		return fmt.Errorf("保存消息失败: %w", err)
+	}
+
+	// 更新会话的消息计数
+	db.conn.Exec(
+		`UPDATE sessions SET message_count = message_count + 1, updated_at = ?
+		 WHERE id = ?`, now, msg.SessionID,
+	)
+
+	return nil
+}
+
+// GetMessages 获取会话的所有消息
+func (db *DB) GetMessages(sessionID string) ([]types.Message, error) {
+	rows, err := db.conn.Query(
+		`SELECT id, session_id, role, parts, model, created_at, updated_at
+		 FROM messages WHERE session_id = ?
+		 ORDER BY created_at ASC`,
+		sessionID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var messages []types.Message
+	for rows.Next() {
+		var msg types.Message
+		var partsJSON string
+		var createdAt, updatedAt int64
+		if err := rows.Scan(&msg.ID, &msg.SessionID, &msg.Role,
+			&partsJSON, &msg.Model, &createdAt, &updatedAt); err != nil {
+			return nil, err
+		}
+		msg.Parts, _ = unmarshalParts(partsJSON)
+		msg.CreatedAt = time.Unix(createdAt, 0)
+		msg.UpdatedAt = time.Unix(updatedAt, 0)
+		messages = append(messages, msg)
+	}
+	return messages, nil
+}
+
+// ============================================================================
+// 辅助函数
+// ============================================================================
+
+func newUUID() string {
+	b := make([]byte, 16)
+	rand.Read(b)
+	b[6] = (b[6] & 0x0f) | 0x40
+	b[8] = (b[8] & 0x3f) | 0x80
+	return fmt.Sprintf("%08x-%04x-%04x-%04x-%012x",
+		b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
+}
+
+func marshalParts(parts []types.ContentPart) (string, error) {
+	type partWrapper struct {
+		Type string `json:"type"`
+		Data any    `json:"data"`
+	}
+	wrappers := make([]partWrapper, len(parts))
+	for i, p := range parts {
+		wrappers[i] = partWrapper{Type: string(p.Type()), Data: p}
+	}
+	data, err := json.Marshal(wrappers)
+	return string(data), err
+}
+
+func unmarshalParts(jsonStr string) ([]types.ContentPart, error) {
+	type partWrapper struct {
+		Type string          `json:"type"`
+		Data json.RawMessage `json:"data"`
+	}
+	var wrappers []partWrapper
+	if err := json.Unmarshal([]byte(jsonStr), &wrappers); err != nil {
+		return nil, err
+	}
+	parts := make([]types.ContentPart, len(wrappers))
+	for i, w := range wrappers {
+		switch types.ContentType(w.Type) {
+		case types.ContentText:
+			var t types.TextContent
+			json.Unmarshal(w.Data, &t)
+			parts[i] = t
+		case types.ContentToolCall:
+			var t types.ToolCall
+			json.Unmarshal(w.Data, &t)
+			parts[i] = t
+		case types.ContentToolResult:
+			var t types.ToolResult
+			json.Unmarshal(w.Data, &t)
+			parts[i] = t
+		}
+	}
+	return parts, nil
+}
