@@ -202,3 +202,48 @@ go test ./...
 - Web Allow Session 仍是内存缓存，刷新服务后失效。
 - 权限规则还没有持久化写回 `.z9.toml` 或 DB。
 - Web 审批预览仍是基础文本，尚未提供 edit/patch 的结构化 diff。
+
+## 2026-05-10 P2 Web v0.2 工作台化
+
+### 完成内容
+
+1. Web 运行状态接口
+   - 新增 `/api/status`，返回当前模型、Provider、工作目录、权限模式、沙箱等级、最大轮次和可用 slash command 元数据。
+   - 状态接口优先使用 `CommandServices`，缺省时回退到 `Config`，避免前端拿到空白运行信息。
+   - 命令元数据包含名称、描述、类型、分类、参数提示、使用场景和优先级，供前端渲染快捷入口。
+2. Web 工作台布局
+   - 从单一聊天页升级为左侧 Sessions、中间 Chat、右侧 Runtime / Workspace / Commands 的三栏工作台。
+   - 顶部状态徽标展示当前模型、Provider、权限模式、token 与 turn。
+   - 右侧 Runtime 面板展示模型、Provider、权限、沙箱；Workspace 面板展示工作目录、最大轮次、当前 session、消息计数。
+   - Commands 面板展示可用 slash command，并提供 Fill / Run 操作。
+3. 快捷命令体验
+   - 聊天区顶部新增 Shortcuts，优先展示 `/help`、`/review`、`/doctor`、`/model`、`/history`、`/compact`、`/clear`、`/init`、`/goal`。
+   - Fill 会写入输入框，Run 会直接发送命令，减少用户记忆成本。
+4. 响应式与可视化自检
+   - 桌面宽度保持三栏工作台。
+   - 窄屏自动隐藏 Sessions 和 Inspector，并收敛顶部徽标与欢迎区快捷项，避免文字裁切。
+
+### 新增测试
+
+- `TestHandleStatus` 覆盖 `/api/status` 的运行字段和命令列表输出。
+
+### 自检结果
+
+```powershell
+go test ./internal/app
+go test ./...
+```
+
+结果：全部通过。
+
+附加检查：
+
+- `GET /api/status` 能返回真实运行状态和 11 个内置命令。
+- Chrome headless 桌面截图验证三栏布局正常。
+- Chrome headless 窄屏截图验证移动宽度下侧栏收起、快捷项不再裁切。
+
+### 已知限制
+
+- Web session 仍以浏览器 localStorage + 服务端内存为主，尚未迁移到 DB 历史会话。
+- 命令面板已经可运行 slash command，但还没有按分类筛选或搜索。
+- 状态面板目前是轮询刷新，后续可以与事件流合并为实时状态。

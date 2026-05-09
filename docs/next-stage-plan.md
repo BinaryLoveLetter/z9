@@ -169,3 +169,11 @@ P0 已完成：
 - 已完成：Web 已可通过轮询事件和 `/api/permission` 对 `ask` 进行 Allow / Allow Session / Deny。
 - 已完成：非交互入口继续保守拒绝，不会静默放行。
 - 待完成：Allow Session 持久化到权限规则、权限预览细化。
+
+## 2026-05-10 Web v0.2 状态更新
+
+- 已完成：`/api/status` 运行状态接口，Web 前端可以读取模型、Provider、权限、沙箱、工作目录、最大轮次和命令元数据。
+- 已完成：Web 工作台化第一版，包含 Sessions / Chat / Runtime / Workspace / Commands 三块核心区域。
+- 已完成：命令快捷入口，支持 Fill 和 Run，降低 slash command 使用门槛。
+- 已完成：桌面与窄屏 Chrome headless 截图自检。
+- 待完成：Web 会话迁移到 DB 历史、命令面板分类筛选/搜索、状态事件实时化、权限预览结构化 diff。

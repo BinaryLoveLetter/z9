@@ -220,6 +220,84 @@ func TestHandlePermissionAllowOnceDoesNotCacheSession(t *testing.T) {
 	}
 }
 
+func TestHandleStatus(t *testing.T) {
+	workingDir := t.TempDir()
+	svc := &commands.ServiceContext{
+		WorkingDir:      workingDir,
+		DefaultModel:    types.ModelID("demo-model"),
+		DefaultProvider: types.ModelProvider("local"),
+		PermissionMode:  types.ModePlan,
+		SandboxLevel:    "restricted",
+		MaxTurns:        12,
+	}
+	srv := &webServer{app: &App{
+		Config:          &config.Config{WorkingDir: workingDir},
+		CommandRegistry: commands.NewRegistry(),
+		CommandServices: svc,
+	}}
+	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
+
+	req := httptest.NewRequest(http.MethodGet, "/api/status", nil)
+	rr := httptest.NewRecorder()
+
+	srv.handleStatus(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d", rr.Code)
+	}
+
+	var got struct {
+		Model          string `json:"model"`
+		Provider       string `json:"provider"`
+		WorkingDir     string `json:"working_dir"`
+		PermissionMode string `json:"permission_mode"`
+		SandboxLevel   string `json:"sandbox_level"`
+		MaxTurns       int    `json:"max_turns"`
+		Commands       []struct {
+			Name        string `json:"name"`
+			Description string `json:"description"`
+			Type        string `json:"type"`
+			Category    string `json:"category"`
+		} `json:"commands"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode status: %v", err)
+	}
+
+	if got.Model != string(svc.DefaultModel) {
+		t.Fatalf("unexpected model: %q", got.Model)
+	}
+	if got.Provider != string(svc.DefaultProvider) {
+		t.Fatalf("unexpected provider: %q", got.Provider)
+	}
+	if got.WorkingDir != workingDir {
+		t.Fatalf("unexpected working dir: %q", got.WorkingDir)
+	}
+	if got.PermissionMode != string(svc.PermissionMode) {
+		t.Fatalf("unexpected permission mode: %q", got.PermissionMode)
+	}
+	if got.SandboxLevel != svc.SandboxLevel {
+		t.Fatalf("unexpected sandbox level: %q", got.SandboxLevel)
+	}
+	if got.MaxTurns != svc.MaxTurns {
+		t.Fatalf("unexpected max turns: %d", got.MaxTurns)
+	}
+	if len(got.Commands) == 0 {
+		t.Fatal("expected commands in status response")
+	}
+
+	foundHelp := false
+	for _, cmd := range got.Commands {
+		if cmd.Name == "/help" {
+			foundHelp = true
+			break
+		}
+	}
+	if !foundHelp {
+		t.Fatal("expected /help command in status response")
+	}
+}
+
 func waitPermissionEvent(t *testing.T, pr *pollRequest) map[string]any {
 	t.Helper()
 	deadline := time.Now().Add(time.Second)

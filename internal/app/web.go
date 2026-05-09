@@ -66,6 +66,7 @@ func RunWeb(ctx context.Context, a *App, cfg *config.Config) error {
 	mux.HandleFunc("/api/abort", srv.handleAbort)
 	mux.HandleFunc("/api/permission", srv.handlePermission)
 	mux.HandleFunc("/api/sessions", srv.handleSessions)
+	mux.HandleFunc("/api/status", srv.handleStatus)
 	mux.HandleFunc("/favicon.ico", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	})
@@ -119,6 +120,85 @@ func (s *webServer) handleSessions(w http.ResponseWriter, r *http.Request) {
 		return true
 	})
 	json.NewEncoder(w).Encode(list)
+}
+
+func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+
+	type commandInfo struct {
+		Name         string `json:"name"`
+		Description  string `json:"description"`
+		Type         string `json:"type"`
+		Category     string `json:"category"`
+		ArgumentHint string `json:"argument_hint"`
+		WhenToUse    string `json:"when_to_use"`
+		Priority     int    `json:"priority"`
+	}
+	type statusInfo struct {
+		Model          string        `json:"model"`
+		Provider       string        `json:"provider"`
+		WorkingDir     string        `json:"working_dir"`
+		PermissionMode string        `json:"permission_mode"`
+		SandboxLevel   string        `json:"sandbox_level"`
+		MaxTurns       int           `json:"max_turns"`
+		Commands       []commandInfo `json:"commands"`
+	}
+
+	out := statusInfo{
+		Model:          "unknown",
+		Provider:       "unknown",
+		PermissionMode: "default",
+		SandboxLevel:   "unknown",
+	}
+	if s.cfg != nil {
+		if s.cfg.WorkingDir != "" {
+			out.WorkingDir = s.cfg.WorkingDir
+		}
+		if s.cfg.DefaultModel != "" {
+			out.Model = string(s.cfg.DefaultModel)
+		}
+		if s.cfg.DefaultProvider != "" {
+			out.Provider = string(s.cfg.DefaultProvider)
+		}
+		if s.cfg.PermissionMode != "" {
+			out.PermissionMode = string(s.cfg.PermissionMode)
+		}
+		if s.cfg.MaxTurns > 0 {
+			out.MaxTurns = s.cfg.MaxTurns
+		}
+		if s.cfg.SandboxEnabled {
+			out.SandboxLevel = "enabled"
+		} else {
+			out.SandboxLevel = "disabled"
+		}
+	}
+	if s.app != nil && s.app.CommandServices != nil {
+		svc := s.app.CommandServices
+		out.Model = string(svc.DefaultModel)
+		out.Provider = string(svc.DefaultProvider)
+		out.WorkingDir = svc.WorkingDir
+		out.PermissionMode = string(svc.PermissionMode)
+		out.SandboxLevel = svc.SandboxLevel
+		out.MaxTurns = svc.MaxTurns
+	}
+	if s.app != nil && s.app.SandboxManager != nil {
+		out.SandboxLevel = s.app.SandboxManager.Level().String()
+	}
+	if s.app != nil && s.app.CommandRegistry != nil {
+		for _, def := range s.app.CommandRegistry.List() {
+			out.Commands = append(out.Commands, commandInfo{
+				Name:         def.Name,
+				Description:  def.Description,
+				Type:         string(def.Type),
+				Category:     string(def.Category),
+				ArgumentHint: def.ArgumentHint,
+				WhenToUse:    def.WhenToUse,
+				Priority:     def.Priority,
+			})
+		}
+	}
+
+	json.NewEncoder(w).Encode(out)
 }
 
 func (s *webServer) getSession(id string) *webSession {
@@ -789,17 +869,22 @@ const chatPage = `<!DOCTYPE html>
 <style>
 :root{--bg:#0d1117;--bg2:#161b22;--bg3:#21262d;--border:#30363d;--text:#c9d1d9;--text2:#8b949e;--accent:#58a6ff;--green:#3fb950;--red:#f85149;--orange:#d2991d;--purple:#a371f7;--radius:8px;--font:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;--mono:'Consolas','Courier New',monospace}
 *{margin:0;padding:0;box-sizing:border-box}
-body{font-family:var(--font);background:var(--bg);color:var(--text);height:100vh;display:flex;flex-direction:column;overflow:hidden}
-.header{background:var(--bg2);border-bottom:1px solid var(--border);padding:0 16px;height:44px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
-.logo{font-size:18px;font-weight:700;color:var(--accent)}.logo span{color:var(--text2);font-weight:400}
-.header-right{display:flex;align-items:center;gap:6px}
-.badge{display:flex;align-items:center;gap:5px;padding:3px 10px;border-radius:12px;font-size:11px;background:var(--bg3);border:1px solid var(--border)}
-.main{flex:1;display:flex;overflow:hidden}
-.sidebar{width:240px;background:var(--bg2);border-right:1px solid var(--border);display:flex;flex-direction:column;flex-shrink:0}
+html{width:100%;height:100%;overflow:hidden}
+body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;height:100vh;display:flex;flex-direction:column;overflow:hidden}
+.header{background:var(--bg2);border-bottom:1px solid var(--border);padding:0 16px;height:44px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-shrink:0}
+.logo{font-size:18px;font-weight:700;color:var(--accent);flex:0 0 auto}.logo span{color:var(--text2);font-weight:400}
+.header-right{display:flex;align-items:center;justify-content:flex-end;gap:6px;min-width:0;overflow:hidden;flex:1}
+.badge{display:flex;align-items:center;gap:5px;padding:3px 10px;border-radius:12px;font-size:11px;background:var(--bg3);border:1px solid var(--border);white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis}
+.main{flex:1;display:grid;grid-template-columns:260px minmax(0,1fr) 340px;overflow:hidden;min-height:0}
+.sidebar{background:var(--bg2);border-right:1px solid var(--border);display:flex;flex-direction:column;min-width:0}
 .sidebar-hd{padding:12px 16px;border-bottom:1px solid var(--border);font-size:11px;font-weight:600;text-transform:uppercase;color:var(--text2);display:flex;align-items:center;justify-content:space-between}
 .sidebar-list{flex:1;overflow-y:auto;padding:4px}
 .si{padding:8px 12px;border-radius:6px;cursor:pointer;font-size:13px;margin:2px 4px;display:flex;align-items:center;gap:8px;color:var(--text2)}.si:hover{background:var(--bg3);color:var(--text)}.si.active{background:var(--bg3);color:var(--text);border:1px solid var(--border)}
+.si span:first-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.si .sc{margin-left:auto;font-size:11px;color:var(--text2);font-family:var(--mono)}
+.side-act{display:flex;align-items:center;gap:6px}.icon{width:24px;height:24px;border:1px solid var(--border);border-radius:6px;background:var(--bg3);color:var(--text2);cursor:pointer;font-size:14px;line-height:1}.icon:hover{border-color:var(--accent);color:var(--text)}
 .chat{flex:1;display:flex;flex-direction:column;min-width:0}
+.quickbar{display:flex;align-items:center;gap:8px;padding:8px 16px;background:var(--bg2);border-bottom:1px solid var(--border);min-height:42px;overflow-x:auto;flex-shrink:0}.quickbar .qt{font-size:11px;font-weight:600;text-transform:uppercase;color:var(--text2);white-space:nowrap}#quickList{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.qbtn{border:1px solid var(--border);background:var(--bg3);color:var(--text);border-radius:6px;padding:5px 9px;font-size:12px;cursor:pointer;white-space:nowrap}.qbtn:hover{border-color:var(--accent);color:#fff}
+.inspector{background:var(--bg2);border-left:1px solid var(--border);display:flex;flex-direction:column;overflow-y:auto;min-width:0}.sec{border-bottom:1px solid var(--border);padding:12px 14px}.sec-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text2);letter-spacing:0}.kv{display:grid;gap:8px}.kv-row{display:grid;grid-template-columns:92px minmax(0,1fr);gap:10px;align-items:start;font-size:12px}.kv-k{color:var(--text2)}.kv-v{color:var(--text);font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kv-v.wrap{white-space:normal;word-break:break-all}.metric-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.metric{border:1px solid var(--border);border-radius:6px;padding:8px;background:var(--bg)}.metric .m-k{font-size:11px;color:var(--text2);margin-bottom:4px}.metric .m-v{font-size:13px;font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cmd-list{display:flex;flex-direction:column;gap:8px}.cmd-row{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:8px;display:grid;gap:6px}.cmd-top{display:flex;align-items:center;gap:8px}.cmd-name{font-family:var(--mono);font-size:12px;color:var(--accent)}.cmd-type{margin-left:auto;font-size:10px;color:var(--text2);border:1px solid var(--border);border-radius:999px;padding:1px 6px}.cmd-desc{font-size:12px;color:var(--text2);line-height:1.45}.cmd-actions{display:flex;gap:6px}.mini{border:1px solid var(--border);background:var(--bg3);color:var(--text);border-radius:6px;padding:4px 8px;font-size:11px;cursor:pointer}.mini:hover{border-color:var(--accent)}.mini.primary{background:var(--accent);border-color:var(--accent);color:#fff}.empty{font-size:12px;color:var(--text2);line-height:1.5}
 .msgs{flex:1;overflow-y:auto;padding:16px 24px}
 .welcome{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;text-align:center;gap:16px}
 .welcome h2{font-size:24px;font-weight:600}.welcome p{color:var(--text2);font-size:14px;max-width:400px;line-height:1.6}
@@ -845,27 +930,42 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);height:100vh
 @keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
 .cursor{display:inline-block;width:8px;height:16px;background:var(--accent);animation:blink .8s infinite;vertical-align:text-bottom;margin-left:2px}
 ::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
-@media(max-width:768px){.sidebar{display:none}.mb.asst{max-width:100%}}
+@media(max-width:1200px){.main{grid-template-columns:220px minmax(0,1fr) 300px}.kv-row{grid-template-columns:80px minmax(0,1fr)}}
+@media(max-width:980px){.header{padding:0 10px}.header-right{justify-content:flex-start;overflow-x:auto}.header-right .badge{flex:0 0 auto;max-width:130px}.main{grid-template-columns:minmax(0,1fr)}.sidebar{display:none}.inspector{display:none}.mb.asst{max-width:100%}.quickbar{padding:8px 12px;align-items:flex-start;overflow-x:hidden}#quickList{min-width:0}.msgs{padding:14px}.welcome{padding:0 12px}.welcome p{max-width:100%}.hints{max-width:100%;padding:0 8px;flex-direction:column;align-items:stretch}.hint{max-width:100%;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center}.ia{padding:12px}.btn{padding:8px 12px}}
+@media(max-width:480px){#bProvider,#bPerm,#bToken,#bTurn{display:none}.header-right .badge{max-width:150px}}
 </style>
 </head>
 <body>
 <div class="header">
   <div class="logo">Z9<span>.ai</span></div>
   <div class="header-right">
+    <div class="badge" id="bModel">model unknown</div>
+    <div class="badge" id="bProvider">provider unknown</div>
+    <div class="badge" id="bPerm">perm default</div>
     <div class="badge" id="bToken">0 tok</div>
     <div class="badge" id="bTurn">Turn 0</div>
   </div>
 </div>
 <div class="main">
   <div class="sidebar">
-    <div class="sidebar-hd">Sessions <span style="cursor:pointer;font-size:16px" onclick="newSess()">+</span></div>
+    <div class="sidebar-hd">
+      <span>Sessions <span id="sessCount">0</span></span>
+      <div class="side-act">
+        <button class="icon" onclick="refreshSessions()" title="Refresh sessions">R</button>
+        <button class="icon" onclick="newSess()" title="New session">+</button>
+      </div>
+    </div>
     <div class="sidebar-list" id="sList"></div>
   </div>
   <div class="chat">
+    <div class="quickbar">
+      <span class="qt">Shortcuts</span>
+      <div id="quickList"></div>
+    </div>
     <div class="msgs" id="msgs">
       <div class="welcome" id="wel">
-        <h2>Z9 AI</h2>
-        <p>AI coding agent - auto programming, file ops, shell exec, code search</p>
+        <h2>Z9 Workbench</h2>
+        <p>Run coding tasks, inspect tool events, approve permissions, and use slash commands from one workspace.</p>
         <div class="hints">
           <div class="hint" onclick="qs(this)">help me create a React component</div>
           <div class="hint" onclick="qs(this)">find and fix bugs</div>
@@ -881,6 +981,30 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);height:100vh
     </div>
     <div class="sb"><span id="sInfo">Ready</span></div>
   </div>
+  <div class="inspector">
+    <div class="sec">
+      <div class="sec-hd"><span>Runtime</span><button class="mini" onclick="refreshStatus()">Refresh</button></div>
+      <div class="metric-grid">
+        <div class="metric"><div class="m-k">Model</div><div class="m-v" id="rtModel">unknown</div></div>
+        <div class="metric"><div class="m-k">Provider</div><div class="m-v" id="rtProvider">unknown</div></div>
+        <div class="metric"><div class="m-k">Permission</div><div class="m-v" id="rtPerm">default</div></div>
+        <div class="metric"><div class="m-k">Sandbox</div><div class="m-v" id="rtSandbox">unknown</div></div>
+      </div>
+    </div>
+    <div class="sec">
+      <div class="sec-hd"><span>Workspace</span></div>
+      <div class="kv">
+        <div class="kv-row"><div class="kv-k">Path</div><div class="kv-v wrap" id="rtWorkdir">-</div></div>
+        <div class="kv-row"><div class="kv-k">Max turns</div><div class="kv-v" id="rtTurns">0</div></div>
+        <div class="kv-row"><div class="kv-k">Session</div><div class="kv-v" id="rtSession">-</div></div>
+        <div class="kv-row"><div class="kv-k">Messages</div><div class="kv-v" id="rtMessages">0</div></div>
+      </div>
+    </div>
+    <div class="sec">
+      <div class="sec-hd"><span>Commands</span><span id="cmdCount">0</span></div>
+      <div class="cmd-list" id="cmdList"><div class="empty">Loading commands...</div></div>
+    </div>
+  </div>
 </div>
 <div class="dbg" id="dbg"></div>
 <script>
@@ -888,27 +1012,186 @@ var M,I,sB,xB;
 var running=false,curReq=null,pollTimer=null,curBlock=null,streamBuf='',totalTok=0;
 var sid='s_'+Date.now().toString(36);
 var sess={},SK='z9_s';
+var statusData={commands:[]};
+var serverSessions={};
 
 function init(){
   M=document.getElementById('msgs');I=document.getElementById('inp');
   sB=document.getElementById('sBtn');xB=document.getElementById('xBtn');
   if(!M||!I||!sB||!xB){setTimeout(init,50);return;}
-  loadS();I.focus();
+  loadS();I.focus();refreshStatus();refreshSessions();
+  setInterval(refreshStatus,15000);setInterval(refreshSessions,12000);
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
+
+function safeText(v){return v==null||v===''?'-':String(v);}
+function setText(id,v){var el=document.getElementById(id);if(el)el.textContent=safeText(v);}
+function xhrJSON(method,url,body,cb){
+  var x=new XMLHttpRequest();
+  x.open(method,url,true);
+  if(method!=='GET')x.setRequestHeader('Content-Type','application/json');
+  x.onload=function(){
+    if(x.status!==200){if(cb)cb(null);return;}
+    try{cb(JSON.parse(x.responseText));}catch(e){if(cb)cb(null);}
+  };
+  x.onerror=function(){if(cb)cb(null);};
+  x.send(body?JSON.stringify(body):null);
+}
+function sessionMsgCount(s){return s&&s.msgs?s.msgs.length:0;}
+function serverMsgCount(id){return serverSessions&&serverSessions[id]!=null?serverSessions[id]:0;}
+function preferredCommands(){
+  return ['/help','/review','/doctor','/model','/history','/compact','/clear','/init','/goal'];
+}
+function refreshStatus(){
+  xhrJSON('GET','/api/status',null,function(data){
+    statusData=data&&typeof data==='object'?data:{commands:[]};
+    if(!statusData.commands)statusData.commands=[];
+    renderStatus();
+    renderQuickActions();
+    renderCommands();
+  });
+}
+function refreshSessions(){
+  xhrJSON('GET','/api/sessions',null,function(data){
+    serverSessions={};
+    if(data&&data.length){
+      for(var i=0;i<data.length;i++){
+        var item=data[i]||{};
+        serverSessions[String(item.id||'')]=item.count||0;
+      }
+    }
+    renderSL();
+    renderRuntime();
+  });
+}
+function renderStatus(){
+  var d=statusData||{};
+  setText('bModel','model '+safeText(d.model));
+  setText('bProvider','provider '+safeText(d.provider));
+  setText('bPerm','perm '+safeText(d.permission_mode));
+  setText('rtModel',d.model);
+  setText('rtProvider',d.provider);
+  setText('rtPerm',d.permission_mode);
+  setText('rtSandbox',d.sandbox_level);
+  setText('rtWorkdir',d.working_dir);
+  setText('rtTurns',d.max_turns||0);
+  setText('cmdCount',(d.commands&&d.commands.length)||0);
+  renderRuntime();
+}
+function renderRuntime(){
+  var s=curS();
+  setText('rtSession',sid);
+  var liveCount=M?M.querySelectorAll('.mb').length:sessionMsgCount(s);
+  setText('rtMessages',liveCount+' local / '+serverMsgCount(sid)+' remote');
+  setText('sessCount',Object.keys(sess).length);
+}
+function renderQuickActions(){
+  var host=document.getElementById('quickList');if(!host)return;
+  host.innerHTML='';
+  var cmds=statusData&&statusData.commands?statusData.commands:[];
+  var map={};
+  for(var i=0;i<cmds.length;i++){map[cmds[i].name]=cmds[i];}
+  var list=preferredCommands();
+  var shown=0;
+  for(var j=0;j<list.length;j++){
+    var cmd=map[list[j]];
+    if(!cmd)continue;
+    var b=document.createElement('button');
+    b.className='qbtn';
+    b.textContent=cmd.name;
+    b.onclick=(function(v){return function(){fillCmd(v);};})(cmd.name);
+    host.appendChild(b);
+    shown++;
+  }
+  if(!shown){
+    var empty=document.createElement('span');
+    empty.className='empty';
+    empty.textContent='No shortcuts loaded';
+    host.appendChild(empty);
+  }
+}
+function renderCommands(){
+  var host=document.getElementById('cmdList');if(!host)return;
+  var cmds=statusData&&statusData.commands?statusData.commands:[];
+  setText('cmdCount',cmds.length);
+  host.innerHTML='';
+  if(!cmds.length){
+    var empty=document.createElement('div');
+    empty.className='empty';
+    empty.textContent='No commands loaded';
+    host.appendChild(empty);
+    return;
+  }
+  for(var i=0;i<cmds.length;i++){
+    var cmd=cmds[i]||{};
+    var row=document.createElement('div');
+    row.className='cmd-row';
+
+    var top=document.createElement('div');
+    top.className='cmd-top';
+    var name=document.createElement('div');
+    name.className='cmd-name';
+    name.textContent=cmd.name||'';
+    top.appendChild(name);
+
+    var type=document.createElement('div');
+    type.className='cmd-type';
+    type.textContent=((cmd.type||'').toString()).toUpperCase();
+    top.appendChild(type);
+    row.appendChild(top);
+
+    if(cmd.description){
+      var desc=document.createElement('div');
+      desc.className='cmd-desc';
+      desc.textContent=cmd.description;
+      row.appendChild(desc);
+    }
+    if(cmd.argument_hint){
+      var hint=document.createElement('div');
+      hint.className='cmd-desc';
+      hint.textContent='Args: '+cmd.argument_hint;
+      row.appendChild(hint);
+    }
+    if(cmd.when_to_use){
+      var usage=document.createElement('div');
+      usage.className='cmd-desc';
+      usage.textContent=cmd.when_to_use;
+      row.appendChild(usage);
+    }
+
+    var actions=document.createElement('div');
+    actions.className='cmd-actions';
+    var fillBtn=document.createElement('button');
+    fillBtn.className='mini';
+    fillBtn.textContent='Fill';
+    fillBtn.onclick=(function(v){return function(){fillCmd(v);};})(cmd.name||'');
+    actions.appendChild(fillBtn);
+
+    var runBtn=document.createElement('button');
+    runBtn.className='mini primary';
+    runBtn.textContent='Run';
+    runBtn.onclick=(function(v){return function(){runCmd(v);};})(cmd.name||'');
+    actions.appendChild(runBtn);
+
+    row.appendChild(actions);
+    host.appendChild(row);
+  }
+}
+function fillCmd(text){if(!I||!text)return;I.value=text;I.focus();setInfo('Ready '+text);}
+function runCmd(text){if(!text)return;fillCmd(text);doSend();}
 
 function loadS(){
   try{sess=JSON.parse(localStorage.getItem(SK))||{};}catch(e){sess={}}
   if(!Object.keys(sess).length){var id='s_'+Date.now().toString(36);sess['default']={id:id,msgs:[]};saveS();}
-  sid=sess[Object.keys(sess)[0]].id;renderSL();restoreC();
+  sid=sess[Object.keys(sess)[0]].id;renderSL();restoreC();renderRuntime();
 }
 function saveS(){try{localStorage.setItem(SK,JSON.stringify(sess))}catch(e){}}
 function curS(){for(var k in sess)if(sess[k].id===sid)return sess[k];return null;}
 function restoreC(){
   M.innerHTML='';var s=curS();
   if(s&&s.msgs&&s.msgs.length){for(var i=0;i<s.msgs.length;i++){var m=s.msgs[i];if(m.role==='user')addBlk('user',m.content);else if(m.role==='assistant')addBlk('assistant',md(m.content));else if(m.role==='turn')addTB(m.content);}}
-  else{M.innerHTML='<div class="welcome" id="wel"><h2>Z9 AI</h2><p>AI coding agent</p><div class="hints"><div class="hint" onclick="qs(this)">help me create a React component</div><div class="hint" onclick="qs(this)">find and fix bugs</div><div class="hint" onclick="qs(this)">refactor this file</div><div class="hint" onclick="qs(this)">run tests</div></div></div>';}
-  M.scrollTop=M.scrollHeight;
+  else{M.innerHTML='<div class="welcome" id="wel"><h2>Z9 Workbench</h2><p>Run coding tasks, inspect tool events, approve permissions, and use slash commands from one workspace.</p><div class="hints"><div class="hint" onclick="qs(this)">help me create a React component</div><div class="hint" onclick="qs(this)">find and fix bugs</div><div class="hint" onclick="qs(this)">refactor this file</div><div class="hint" onclick="qs(this)">run tests</div></div></div>';}
+  M.scrollTop=M.scrollHeight;renderRuntime();
 }
 function persistC(){
   var s=curS();if(!s)return;s.msgs=[];var ch=M.children;
@@ -916,16 +1199,27 @@ function persistC(){
     if(el.classList.contains('mb')){var c=el.querySelector('.ct');var t=c?c.textContent:'';
       if(el.classList.contains('user'))s.msgs.push({role:'user',content:t});else s.msgs.push({role:'assistant',content:t});}
     else if(el.classList.contains('tb'))s.msgs.push({role:'turn',content:el.textContent.trim()});}
-  saveS();
+  saveS();renderSL();renderRuntime();
 }
 function renderSL(){
   var L=document.getElementById('sList');if(!L)return;L.innerHTML='';
-  for(var k in sess){var s=sess[k];var d=document.createElement('div');
-    d.className='si'+(s.id===sid?' active':'');d.innerHTML='<span>'+esc(k)+'</span>';
-    d.onclick=(function(id){return function(){switchS(id)}})(s.id);L.appendChild(d);}
+  var keys=Object.keys(sess).sort();
+  for(var n=0;n<keys.length;n++){
+    var k=keys[n];
+    var s=sess[k];
+    var localCount=sessionMsgCount(s);
+    var remoteCount=serverMsgCount(s.id);
+    var d=document.createElement('div');
+    d.className='si'+(s.id===sid?' active':'');
+    d.innerHTML='<span>'+esc(k)+'</span><span class="sc">'+localCount+'/'+remoteCount+'</span>';
+    d.title=k;
+    d.onclick=(function(id){return function(){switchS(id)}})(s.id);
+    L.appendChild(d);
+  }
+  setText('sessCount',keys.length);
 }
-function switchS(id){persistC();sid=id;totalTok=0;restoreC();renderSL();}
-function newSess(){var n='sess '+new Date().toLocaleTimeString();var id='s_'+Date.now().toString(36);sess[n]={id:id,msgs:[]};sid=id;totalTok=0;saveS();restoreC();renderSL();if(I)I.focus();}
+function switchS(id){persistC();sid=id;totalTok=0;restoreC();renderSL();renderRuntime();if(I)I.focus();}
+function newSess(){var n='sess '+new Date().toLocaleTimeString();var id='s_'+Date.now().toString(36);sess[n]={id:id,msgs:[]};sid=id;totalTok=0;saveS();restoreC();renderSL();renderRuntime();if(I)I.focus();}
 function setR(v){running=v;sB.style.display=v?'none':'';xB.style.display=v?'':'none';if(!v){curBlock=null;streamBuf='';}}
 function sd(){if(M)M.scrollTop=M.scrollHeight;}
 function qs(el){if(I)I.value=el.textContent;doSend();}
@@ -971,7 +1265,7 @@ function startPoll(reqID){
         after=r.next||after;
         if(r.done){
           clearInterval(pollTimer);pollTimer=null;curReq=null;
-          if(curBlock)endBlk();persistC();setR(false);setInfo('Done');
+          if(curBlock)endBlk();persistC();refreshSessions();setR(false);setInfo('Done');
         }
       }catch(e){}
     };
@@ -1008,7 +1302,7 @@ function appendS(t){if(!curBlock)return;streamBuf+=t;var c=curBlock.querySelecto
 function renderS(){if(!curBlock)return;var c=curBlock.querySelector('.ct');if(c)c.innerHTML=md(streamBuf);}
 function endBlk(){if(!curBlock)return;var c=curBlock.querySelector('.ct');if(c)c.innerHTML=md(streamBuf);curBlock=null;streamBuf='';}
 
-function addBlk(role,txt){var d=document.createElement('div');d.className='mb '+role;d.innerHTML='<div class="ct">'+(role==='user'?esc(txt):txt)+'</div>';M.appendChild(d);sd();}
+function addBlk(role,txt){var d=document.createElement('div');d.className='mb '+role;d.innerHTML='<div class="ct">'+(role==='user'?esc(txt):txt)+'</div>';M.appendChild(d);renderRuntime();sd();}
 function addErr(msg){var el=document.createElement('div');el.className='eb';el.textContent='X '+msg;M.appendChild(el);sd();}
 
 function addPerm(data){
