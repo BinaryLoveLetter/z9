@@ -298,3 +298,36 @@ go test ./...
 - Web 状态面板仍是轮询刷新，尚未并入事件流。
 - Web 权限预览仍是基础文本，尚未提供 edit/patch 的结构化 diff。
 - Allow Session 仍是内存会话缓存，尚未持久化到权限规则。
+
+## 2026-05-10 P2 Web 状态事件实时化
+
+### 完成内容
+
+1. Web 事件流状态同步
+   - `handleStart` 会在请求开始、运行中和结束时追加 `status` 事件。
+   - Harness 的 `turn_start`、`turn_done`、`tool`、`usage`、`error`、`budget` 等事件会同步映射为状态更新。
+   - `/clear` 这类本地命令也会通过状态事件刷新运行态。
+   - `handleAbort` 会在中止时补发停止状态，避免前端停留在运行中。
+
+2. 前端实时状态合并
+   - Web 前端新增 `status` 事件处理器。
+   - Runtime / Workspace 面板会随事件流即时更新 session、消息数、turn 和 token 徽标。
+   - 现有 `/api/status` 轮询仍保留作为静态元数据兜底。
+
+3. 状态测试
+   - 新增 harness 状态事件映射测试。
+   - 新增本地命令 `/clear` 的状态事件回归测试。
+
+### 自检结果
+
+```powershell
+go test -count=1 ./internal/app
+go test ./...
+```
+
+结果：全部通过。
+
+### 已知限制
+
+- 状态事件只覆盖当前 Web 会话的实时刷新，TUI 侧还没有同等的实时状态桥接。
+- Web 状态面板的静态 `/api/status` 兜底仍保留，后续可以继续收敛轮询频率。

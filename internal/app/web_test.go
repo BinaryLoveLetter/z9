@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"github.com/z9-ai/z9/internal/commands"
 	"github.com/z9-ai/z9/internal/config"
 	"github.com/z9-ai/z9/internal/db"
+	"github.com/z9-ai/z9/internal/harness"
 	"github.com/z9-ai/z9/internal/types"
 )
 
@@ -296,6 +298,110 @@ func TestHandleStatus(t *testing.T) {
 	}
 	if !foundHelp {
 		t.Fatal("expected /help command in status response")
+	}
+}
+
+func TestWebStatusEventForHarness(t *testing.T) {
+	ws := &webSession{
+		messages: []types.Message{{
+			Role:  types.RoleUser,
+			Parts: []types.ContentPart{types.TextContent{Text: "hello"}},
+		}},
+	}
+
+	evt := webStatusEventForHarness("session-1", ws, harness.Event{
+		Type: harness.EventTurnStarted,
+		Data: 3,
+	})
+	if evt == nil || evt["event"] != "status" {
+		t.Fatalf("expected status event, got %#v", evt)
+	}
+	data, ok := evt["data"].(map[string]any)
+	if !ok {
+		t.Fatalf("expected status data map, got %#v", evt["data"])
+	}
+	if data["session_id"] != "session-1" || data["running"] != true || data["turn"] != 3 {
+		t.Fatalf("unexpected status data: %#v", data)
+	}
+	if data["message_count"] != 1 {
+		t.Fatalf("unexpected message count: %#v", data["message_count"])
+	}
+
+	done := webStatusEventForHarness("session-1", ws, harness.Event{Type: harness.EventTurnComplete})
+	doneData := done["data"].(map[string]any)
+	if doneData["running"] != false {
+		t.Fatalf("turn complete should mark running false: %#v", doneData)
+	}
+}
+
+func TestHandleStartEmitsStatusForLocalCommand(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+
+	session, err := database.CreateSession(nil, "status local")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	srv := &webServer{app: &App{
+		DB:              database,
+		Config:          &config.Config{WorkingDir: t.TempDir()},
+		CommandRegistry: commands.NewRegistry(),
+		CommandServices: &commands.ServiceContext{WorkingDir: t.TempDir()},
+	}}
+	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
+
+	req := httptest.NewRequest(http.MethodPost, "/api/start", bytes.NewReader([]byte(`{"session_id":"`+session.ID+`","message":"/clear"}`)))
+	rr := httptest.NewRecorder()
+	srv.handleStart(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d", rr.Code)
+	}
+	var started struct {
+		RequestID string `json:"request_id"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&started); err != nil {
+		t.Fatalf("decode start response: %v", err)
+	}
+
+	pollReq := httptest.NewRequest(http.MethodGet, "/api/poll?request_id="+started.RequestID, nil)
+	pollRR := httptest.NewRecorder()
+	srv.handlePoll(pollRR, pollReq)
+
+	var got struct {
+		Events []map[string]any `json:"events"`
+		Done   bool             `json:"done"`
+		Next   int              `json:"next"`
+	}
+	if err := json.NewDecoder(pollRR.Body).Decode(&got); err != nil {
+		t.Fatalf("decode poll response: %v", err)
+	}
+	statusCount := 0
+	for _, evt := range got.Events {
+		if evt["event"] == "status" {
+			statusCount++
+		}
+	}
+	if statusCount < 2 {
+		t.Fatalf("expected start and final status events, got %#v", got.Events)
+	}
+
+	pollReq = httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/poll?request_id=%s&after=%d", started.RequestID, got.Next), nil)
+	pollRR = httptest.NewRecorder()
+	srv.handlePoll(pollRR, pollReq)
+	got = struct {
+		Events []map[string]any `json:"events"`
+		Done   bool             `json:"done"`
+		Next   int              `json:"next"`
+	}{}
+	if err := json.NewDecoder(pollRR.Body).Decode(&got); err != nil {
+		t.Fatalf("decode final poll response: %v", err)
+	}
+	if !got.Done {
+		t.Fatal("local command request should be done after events are consumed")
 	}
 }
 

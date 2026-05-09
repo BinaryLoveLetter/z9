@@ -37,6 +37,7 @@ type pollRequest struct {
 	done        atomic.Bool
 	mu          sync.Mutex
 	cancelFn    context.CancelFunc
+	sessionID   string
 }
 
 type webPermissionRequest struct {
@@ -450,6 +451,46 @@ func (pr *pollRequest) appendEvent(evt map[string]any) {
 	pr.mu.Unlock()
 }
 
+func webSessionMessageCount(ws *webSession) int {
+	if ws == nil {
+		return 0
+	}
+	ws.mu.Lock()
+	defer ws.mu.Unlock()
+	return len(ws.messages)
+}
+
+func webStatusEvent(sessionID string, ws *webSession, running bool, extra map[string]any) map[string]any {
+	data := map[string]any{
+		"session_id":    sessionID,
+		"running":       running,
+		"message_count": webSessionMessageCount(ws),
+		"updated_at":    time.Now().Unix(),
+	}
+	for key, val := range extra {
+		data[key] = val
+	}
+	return map[string]any{"event": "status", "data": data}
+}
+
+func webStatusEventForHarness(sessionID string, ws *webSession, event harness.Event) map[string]any {
+	switch event.Type {
+	case harness.EventTurnStarted:
+		if turn, ok := event.Data.(int); ok {
+			return webStatusEvent(sessionID, ws, true, map[string]any{"turn": turn})
+		}
+	case harness.EventTurnComplete:
+		return webStatusEvent(sessionID, ws, false, nil)
+	case harness.EventToolCall, harness.EventToolResult:
+		return webStatusEvent(sessionID, ws, true, nil)
+	case harness.EventUsage:
+		return webStatusEvent(sessionID, ws, true, nil)
+	case harness.EventError, harness.EventBudgetExceeded:
+		return webStatusEvent(sessionID, ws, false, nil)
+	}
+	return nil
+}
+
 func (pr *pollRequest) registerPermission(req *webPermissionRequest) {
 	if pr == nil || req == nil {
 		return
@@ -649,8 +690,9 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 
 	reqID := fmt.Sprintf("req_%d", reqCounter.Add(1))
 	ctx, cancel := context.WithCancel(context.Background())
-	pr := &pollRequest{cancelFn: cancel}
+	pr := &pollRequest{cancelFn: cancel, sessionID: req.SessionID}
 	s.requests.Store(reqID, pr)
+	pr.appendEvent(webStatusEvent(req.SessionID, ws, true, map[string]any{"turn": 0}))
 
 	if !plan.runHarness {
 		if plan.updateSession {
@@ -662,6 +704,7 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 		for _, evt := range plan.events {
 			pr.appendEvent(evt)
 		}
+		pr.appendEvent(webStatusEvent(req.SessionID, ws, false, nil))
 		pr.done.Store(true)
 
 		w.Header().Set("Content-Type", "application/json")
@@ -691,11 +734,13 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 			msgs, runErr := h.Run(ctx, plan.messages)
 			if runErr != nil {
 				pr.appendEvent(map[string]any{"event": "error", "data": runErr.Error()})
+				pr.appendEvent(webStatusEvent(req.SessionID, ws, false, nil))
 			} else {
 				ws.mu.Lock()
 				ws.messages = msgs
 				ws.mu.Unlock()
 				s.sessions.Store(req.SessionID, ws)
+				pr.appendEvent(webStatusEvent(req.SessionID, ws, false, nil))
 			}
 		}()
 
@@ -710,6 +755,10 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 				evt := harnessEventToMap(event)
 				if evt != nil {
 					pr.appendEvent(evt)
+				}
+				statusEvt := webStatusEventForHarness(req.SessionID, ws, event)
+				if statusEvt != nil {
+					pr.appendEvent(statusEvt)
 				}
 			}
 		}
@@ -972,6 +1021,9 @@ func (s *webServer) handleAbort(w http.ResponseWriter, r *http.Request) {
 			pr.cancelFn()
 		}
 		pr.denyPendingPermissions("request aborted")
+		if pr.sessionID != "" {
+			pr.appendEvent(webStatusEvent(pr.sessionID, s.getSession(pr.sessionID), false, nil))
+		}
 		pr.done.Store(true)
 	}
 
@@ -1325,6 +1377,33 @@ function renderStatus(){
   setText('cmdCount',(d.commands&&d.commands.length)||0);
   renderRuntime();
 }
+function applyStatusEvent(d){
+  if(!d||typeof d!=='object')return;
+  var fields=['model','provider','working_dir','permission_mode','sandbox_level','max_turns'];
+  for(var i=0;i<fields.length;i++){var k=fields[i];if(d[k]!=null)statusData[k]=d[k];}
+  if(d.session_id){
+    var id=String(d.session_id);
+    sid=id;
+    if(!sess[id])sess[id]={id:id,title:id,msgs:[],count:0,updated_at:0};
+  }
+  var s=curS();
+  if(d.message_count!=null){
+    var count=Number(d.message_count)||0;
+    serverSessions[sid]=count;
+    if(s)s.count=count;
+  }
+  if(d.updated_at!=null&&s)s.updated_at=Number(d.updated_at)||s.updated_at;
+  if(d.turn!=null)setText('bTurn','Turn '+d.turn);
+  if(d.total_tokens!=null){
+    totalTok=Number(d.total_tokens)||0;
+    setText('bToken',totalTok+' tok');
+  }else if(d.input_tokens!=null||d.output_tokens!=null){
+    totalTok+=(Number(d.input_tokens)||0)+(Number(d.output_tokens)||0);
+    setText('bToken',totalTok+' tok');
+  }
+  renderStatus();
+  renderSL();
+}
 function renderRuntime(){
   var s=curS();
   setText('rtSession',sid);
@@ -1602,6 +1681,7 @@ function startPoll(reqID){
 function handleEv(d){
   if(!d||!d.event)return;
 	switch(d.event){
+    case 'status':applyStatusEvent(d.data);break;
     case 'clear':clearChat();break;
     case 'delta':if(!curBlock)curBlock=createAsstBlk();appendS(d.data);break;
     case 'content_done':if(d.data){if(!curBlock)curBlock=createAsstBlk();streamBuf=d.data;renderS();}break;
