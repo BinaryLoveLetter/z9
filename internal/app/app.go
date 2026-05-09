@@ -2,6 +2,8 @@ package app
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"os/exec"
 	"strings"
@@ -111,6 +113,9 @@ func New(cfg *config.Config) (*App, error) {
 	app.AgentRegistry = agent.NewRegistry()
 	app.AgentMailbox = agent.NewMailbox()
 	app.GoalManager = goal.NewManager()
+	if err := app.loadPersistedGoals(); err != nil {
+		return nil, fmt.Errorf("加载 Goal 状态失败: %w", err)
+	}
 
 	// 8. 初始化命令注册中心
 	app.CommandRegistry = commands.NewRegistry()
@@ -222,6 +227,66 @@ func (r *ToolRuntime) RequestPermission(ctx context.Context, data types.Permissi
 	}
 }
 
+func (a *App) loadPersistedGoals() error {
+	if a == nil || a.DB == nil || a.GoalManager == nil {
+		return nil
+	}
+	records, err := a.DB.ListGoals()
+	if err != nil {
+		return err
+	}
+	for _, rec := range records {
+		a.GoalManager.Upsert(rec.Goal)
+	}
+	return nil
+}
+
+func (a *App) findGoal(id string) (*goal.Goal, error) {
+	if id == "" {
+		return nil, fmt.Errorf("goal id is required")
+	}
+	if a != nil && a.GoalManager != nil {
+		if g, ok := a.GoalManager.Get(id); ok {
+			return g, nil
+		}
+	}
+	if a != nil && a.DB != nil {
+		rec, err := a.DB.GetGoal(id)
+		if err == nil {
+			if a.GoalManager != nil {
+				a.GoalManager.Upsert(rec.Goal)
+			}
+			return rec.Goal, nil
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return nil, err
+		}
+	}
+	return nil, fmt.Errorf("goal not found: %s", id)
+}
+
+func (a *App) saveGoal(g *goal.Goal, sessionID string) error {
+	if a == nil || a.DB == nil || g == nil {
+		return nil
+	}
+	return a.DB.SaveGoal(g, sessionID)
+}
+
+func (a *App) bindGoalFromMetadata(metadata map[string]any, sessionID string) error {
+	if a == nil || sessionID == "" || metadata == nil {
+		return nil
+	}
+	goalID, _ := metadata["goal_id"].(string)
+	if goalID == "" {
+		return nil
+	}
+	g, err := a.findGoal(goalID)
+	if err != nil {
+		return err
+	}
+	return a.saveGoal(g, sessionID)
+}
+
 // ============================================================================
 // buildServiceContext — 构建命令服务上下文
 // ============================================================================
@@ -239,48 +304,75 @@ func (a *App) buildServiceContext() *commands.ServiceContext {
 	}
 
 	if a.GoalManager != nil {
-		svc.GoalCreate = func(description string, tokenBudget uint32) (string, error) {
+		svc.GoalCreate = func(description string, tokenBudget uint32, sessionID string) (string, error) {
 			if tokenBudget == 0 {
 				tokenBudget = 100000
 			}
 			g := a.GoalManager.Create(description, tokenBudget, 0)
+			if err := a.saveGoal(g, sessionID); err != nil {
+				return "", err
+			}
 			return g.ID, nil
 		}
 		svc.GoalList = func() []commands.GoalInfo {
+			if a.DB != nil {
+				records, err := a.DB.ListGoals()
+				if err == nil {
+					out := make([]commands.GoalInfo, 0, len(records))
+					for _, rec := range records {
+						if rec.Goal == nil {
+							continue
+						}
+						a.GoalManager.Upsert(rec.Goal)
+						snap := rec.Goal.Snapshot()
+						out = append(out, commands.GoalInfo{
+							ID:            snap.ID,
+							Description:   snap.Description,
+							Status:        string(snap.Status),
+							TokenProgress: snap.Accounting.ProgressPercent(),
+						})
+					}
+					return out
+				}
+			}
 			goals := a.GoalManager.List()
 			out := make([]commands.GoalInfo, 0, len(goals))
 			for _, g := range goals {
+				snap := g.Snapshot()
 				out = append(out, commands.GoalInfo{
-					ID:            g.ID,
-					Description:   g.Description,
-					Status:        string(g.Status),
-					TokenProgress: g.Accounting.ProgressPercent(),
+					ID:            snap.ID,
+					Description:   snap.Description,
+					Status:        string(snap.Status),
+					TokenProgress: snap.Accounting.ProgressPercent(),
 				})
 			}
 			return out
 		}
 		svc.GoalResume = func(id string) error {
-			g, ok := a.GoalManager.Get(id)
-			if !ok {
-				return fmt.Errorf("goal not found: %s", id)
+			g, err := a.findGoal(id)
+			if err != nil {
+				return err
 			}
-			return g.Resume()
+			if err := g.Resume(); err != nil {
+				return err
+			}
+			return a.saveGoal(g, "")
 		}
 		svc.GoalComplete = func(id string) error {
-			g, ok := a.GoalManager.Get(id)
-			if !ok {
-				return fmt.Errorf("goal not found: %s", id)
+			g, err := a.findGoal(id)
+			if err != nil {
+				return err
 			}
 			g.Complete()
-			return nil
+			return a.saveGoal(g, "")
 		}
 		svc.GoalFail = func(id string, reason string) error {
-			g, ok := a.GoalManager.Get(id)
-			if !ok {
-				return fmt.Errorf("goal not found: %s", id)
+			g, err := a.findGoal(id)
+			if err != nil {
+				return err
 			}
 			g.Fail(reason)
-			return nil
+			return a.saveGoal(g, "")
 		}
 	}
 	if a.DB != nil {
@@ -306,9 +398,14 @@ func (a *App) RunInteractive(ctx context.Context, prompt string) error {
 	}
 	prompt = plan.prompt
 
-	h, _, err := a.NewHarness(nil, a.Config.MaxTurns)
+	h, session, err := a.NewHarness(nil, a.Config.MaxTurns)
 	if err != nil {
 		return err
+	}
+	if session != nil {
+		if err := a.bindGoalFromMetadata(plan.metadata, session.ID); err != nil {
+			return fmt.Errorf("关联 Goal 会话失败: %w", err)
+		}
 	}
 
 	userMsg := types.Message{

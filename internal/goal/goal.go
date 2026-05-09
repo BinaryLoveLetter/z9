@@ -92,17 +92,28 @@ func (a *Accounting) Account(tokens uint32, elapsed time.Duration) {
 
 // Goal 目标
 type Goal struct {
-	ID          string      `json:"id"`
-	Description string      `json:"description"`
-	Status      Status      `json:"status"`
-	Accounting  Accounting  `json:"accounting"`
-	ParentID    string      `json:"parent_id,omitempty"`
+	ID          string     `json:"id"`
+	Description string     `json:"description"`
+	Status      Status     `json:"status"`
+	Accounting  Accounting `json:"accounting"`
+	ParentID    string     `json:"parent_id,omitempty"`
 
 	// 用于跨会话恢复
 	CheckpointData  string `json:"checkpoint_data,omitempty"`
 	CheckpointToken uint32 `json:"checkpoint_token,omitempty"`
 
 	mu sync.Mutex
+}
+
+// Snapshot is a copy of a Goal's persisted fields.
+type Snapshot struct {
+	ID              string
+	Description     string
+	Status          Status
+	Accounting      Accounting
+	ParentID        string
+	CheckpointData  string
+	CheckpointToken uint32
 }
 
 // NewGoal 创建新目标
@@ -118,6 +129,24 @@ func NewGoal(description string, tokenBudget uint32, timeBudget time.Duration) *
 			StartedAt:    now,
 			LastActiveAt: now,
 		},
+	}
+}
+
+// Snapshot returns a stable copy of the goal for persistence or display.
+func (g *Goal) Snapshot() Snapshot {
+	if g == nil {
+		return Snapshot{}
+	}
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return Snapshot{
+		ID:              g.ID,
+		Description:     g.Description,
+		Status:          g.Status,
+		Accounting:      g.Accounting,
+		ParentID:        g.ParentID,
+		CheckpointData:  g.CheckpointData,
+		CheckpointToken: g.CheckpointToken,
 	}
 }
 
@@ -203,8 +232,8 @@ func (g *Goal) SaveCheckpoint(data string, tokens uint32) {
 
 // GoalManager 管理多个 Goals
 type GoalManager struct {
-	goals    map[string]*Goal
-	mu       sync.RWMutex
+	goals map[string]*Goal
+	mu    sync.RWMutex
 }
 
 // NewManager 创建目标管理器
@@ -221,6 +250,16 @@ func (m *GoalManager) Create(description string, tokenBudget uint32, timeBudget 
 	m.goals[g.ID] = g
 	m.mu.Unlock()
 	return g
+}
+
+// Upsert stores an existing goal, typically one restored from persistence.
+func (m *GoalManager) Upsert(g *Goal) {
+	if m == nil || g == nil || g.ID == "" {
+		return
+	}
+	m.mu.Lock()
+	m.goals[g.ID] = g
+	m.mu.Unlock()
 }
 
 // Get 获取目标
@@ -295,12 +334,12 @@ func (m *GoalManager) CleanupCompleted() int {
 
 // Task 子任务
 type Task struct {
-	ID          string    `json:"id"`
-	GoalID      string    `json:"goal_id"`
-	Description string    `json:"description"`
-	Status      Status    `json:"status"`
-	AssignedTo  string    `json:"assigned_to,omitempty"` // Agent ID
-	CreatedAt   time.Time `json:"created_at"`
+	ID          string     `json:"id"`
+	GoalID      string     `json:"goal_id"`
+	Description string     `json:"description"`
+	Status      Status     `json:"status"`
+	AssignedTo  string     `json:"assigned_to,omitempty"` // Agent ID
+	CreatedAt   time.Time  `json:"created_at"`
 	CompletedAt *time.Time `json:"completed_at,omitempty"`
 }
 
@@ -335,22 +374,22 @@ func (t *Task) Fail() {
 
 // Event Goal 事件
 type Event struct {
-	Type     EventType `json:"type"`
-	GoalID   string    `json:"goal_id"`
-	TaskID   string    `json:"task_id,omitempty"`
-	Data     any       `json:"data,omitempty"`
+	Type   EventType `json:"type"`
+	GoalID string    `json:"goal_id"`
+	TaskID string    `json:"task_id,omitempty"`
+	Data   any       `json:"data,omitempty"`
 }
 
 // EventType 事件类型
 type EventType string
 
 const (
-	EventGoalCreated   EventType = "goal_created"
-	EventGoalPaused    EventType = "goal_paused"
-	EventGoalResumed   EventType = "goal_resumed"
-	EventGoalCompleted EventType = "goal_completed"
-	EventGoalFailed    EventType = "goal_failed"
-	EventBudgetWarning EventType = "budget_warning"
+	EventGoalCreated    EventType = "goal_created"
+	EventGoalPaused     EventType = "goal_paused"
+	EventGoalResumed    EventType = "goal_resumed"
+	EventGoalCompleted  EventType = "goal_completed"
+	EventGoalFailed     EventType = "goal_failed"
+	EventBudgetWarning  EventType = "budget_warning"
 	EventBudgetExceeded EventType = "budget_exceeded"
 )
 

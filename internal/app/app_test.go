@@ -8,7 +8,10 @@ import (
 
 	"github.com/z9-ai/z9/internal/commands"
 	"github.com/z9-ai/z9/internal/config"
+	"github.com/z9-ai/z9/internal/db"
 	"github.com/z9-ai/z9/internal/goal"
+	"github.com/z9-ai/z9/internal/provider"
+	"github.com/z9-ai/z9/internal/sandbox"
 	"github.com/z9-ai/z9/internal/types"
 )
 
@@ -77,7 +80,7 @@ func TestPlanInteractivePrompt_SessionRestoreStaysLocal(t *testing.T) {
 func TestPlanInteractivePrompt_GoalCommandRunsHarness(t *testing.T) {
 	application := testCommandApp(t)
 	application.GoalManager = goal.NewManager()
-	application.CommandServices.GoalCreate = func(description string, tokenBudget uint32) (string, error) {
+	application.CommandServices.GoalCreate = func(description string, tokenBudget uint32, sessionID string) (string, error) {
 		g := application.GoalManager.Create(description, tokenBudget, 0)
 		return g.ID, nil
 	}
@@ -132,6 +135,97 @@ func TestFinishGoalFromMetadataMarksGoalStatus(t *testing.T) {
 	}
 }
 
+func TestGoalServicesPersistToDB(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("Connect failed: %v", err)
+	}
+	defer database.Close()
+
+	session, err := database.CreateSession(nil, "goal app")
+	if err != nil {
+		t.Fatalf("CreateSession failed: %v", err)
+	}
+
+	application := testCommandAppWithDB(t, database)
+	id, err := application.CommandServices.GoalCreate("persist from app", 3000, session.ID)
+	if err != nil {
+		t.Fatalf("GoalCreate failed: %v", err)
+	}
+
+	rec, err := database.GetGoal(id)
+	if err != nil {
+		t.Fatalf("GetGoal failed: %v", err)
+	}
+	if rec.SessionID != session.ID {
+		t.Fatalf("sessionID = %q, want %q", rec.SessionID, session.ID)
+	}
+	if rec.Goal.Description != "persist from app" {
+		t.Fatalf("unexpected description: %q", rec.Goal.Description)
+	}
+
+	if err := application.CommandServices.GoalComplete(id); err != nil {
+		t.Fatalf("GoalComplete failed: %v", err)
+	}
+	rec, err = database.GetGoal(id)
+	if err != nil {
+		t.Fatalf("GetGoal after complete failed: %v", err)
+	}
+	if rec.Goal.Status != goal.StatusComplete {
+		t.Fatalf("status = %s, want complete", rec.Goal.Status)
+	}
+	if rec.SessionID != session.ID {
+		t.Fatalf("session association should be retained, got %q", rec.SessionID)
+	}
+}
+
+func TestLoadPersistedGoalsRestoresGoalManager(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("Connect failed: %v", err)
+	}
+	defer database.Close()
+
+	g := goal.NewGoal("restored goal", 1000, time.Minute)
+	g.Pause()
+	if err := database.SaveGoal(g, ""); err != nil {
+		t.Fatalf("SaveGoal failed: %v", err)
+	}
+
+	application := testCommandAppWithDB(t, database)
+	got, ok := application.GoalManager.Get(g.ID)
+	if !ok {
+		t.Fatal("persisted goal should be loaded into manager")
+	}
+	if got.Description != "restored goal" || got.Status != goal.StatusPaused {
+		t.Fatalf("unexpected restored goal: %#v", got)
+	}
+}
+
+func TestFinishGoalFromMetadataPersistsStatus(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("Connect failed: %v", err)
+	}
+	defer database.Close()
+
+	application := testCommandAppWithDB(t, database)
+	id, err := application.CommandServices.GoalCreate("finish persists", 1000, "")
+	if err != nil {
+		t.Fatalf("GoalCreate failed: %v", err)
+	}
+
+	application.finishGoalFromMetadata(map[string]any{"goal_id": id}, nil)
+
+	rec, err := database.GetGoal(id)
+	if err != nil {
+		t.Fatalf("GetGoal failed: %v", err)
+	}
+	if rec.Goal.Status != goal.StatusComplete {
+		t.Fatalf("status = %s, want complete", rec.Goal.Status)
+	}
+}
+
 func testCommandApp(t *testing.T) *App {
 	t.Helper()
 	svc := &commands.ServiceContext{WorkingDir: t.TempDir()}
@@ -142,4 +236,27 @@ func testCommandApp(t *testing.T) *App {
 		CommandRegistry: reg,
 		CommandServices: svc,
 	}
+}
+
+func testCommandAppWithDB(t *testing.T, database *db.DB) *App {
+	t.Helper()
+	cfg := &config.Config{
+		WorkingDir: t.TempDir(),
+		DataDir:    t.TempDir(),
+		MaxTurns:   5,
+	}
+	application := &App{
+		Config:         cfg,
+		DB:             database,
+		MultiProvider:  provider.NewMultiProvider(),
+		SandboxManager: sandbox.NewManager(sandbox.Config{Enabled: false}),
+		GoalManager:    goal.NewManager(),
+	}
+	if err := application.loadPersistedGoals(); err != nil {
+		t.Fatalf("loadPersistedGoals failed: %v", err)
+	}
+	application.CommandRegistry = commands.NewRegistry()
+	application.CommandServices = application.buildServiceContext()
+	application.CommandRegistry.RegisterAll(commands.BuiltinCommands(application.CommandServices))
+	return application
 }

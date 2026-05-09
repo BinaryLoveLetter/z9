@@ -12,7 +12,7 @@ import (
 func TestGoalCommand_UsesServiceCallback(t *testing.T) {
 	called := false
 	svc := &ServiceContext{
-		GoalCreate: func(description string, tokenBudget uint32) (string, error) {
+		GoalCreate: func(description string, tokenBudget uint32, sessionID string) (string, error) {
 			called = true
 			if description != "修复 bug" {
 				t.Fatalf("description = %q", description)
@@ -20,12 +20,15 @@ func TestGoalCommand_UsesServiceCallback(t *testing.T) {
 			if tokenBudget != 100000 {
 				t.Fatalf("tokenBudget = %d", tokenBudget)
 			}
+			if sessionID != "session-1" {
+				t.Fatalf("sessionID = %q", sessionID)
+			}
 			return "goal-1", nil
 		},
 	}
 
 	cmd := BuiltinCommands(svc)[0]
-	result, err := cmd.Handler.Handle(context.Background(), []string{"修复", "bug"}, CommandContext{})
+	result, err := cmd.Handler.Handle(context.Background(), []string{"修复", "bug"}, CommandContext{SessionID: "session-1"})
 	if err != nil {
 		t.Fatalf("Handle 失败: %v", err)
 	}

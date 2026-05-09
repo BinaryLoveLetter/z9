@@ -547,3 +547,43 @@ go test -count=1 ./internal/commands ./internal/app ./internal/tui ./cmd/z9
 - Goal 仍是内存态，尚未持久化到 DB。
 - Goal 恢复执行还没有和历史会话深度绑定。
 - 当前是单次 Harness 多轮循环闭环，还不是后台长期调度器。
+
+## 2026-05-10 P1 Goal DB 持久化与 Session 绑定
+
+### 完成内容
+
+1. Goal 持久化
+   - DB 新增 `goals` 表，保存 Goal 描述、状态、预算计量、checkpoint、创建时间和更新时间。
+   - `DB.SaveGoal / GetGoal / ListGoals` 支持 Goal upsert、读取和列表恢复。
+   - Goal 状态更新不会丢失已有 session 关联。
+
+2. App 与命令链路接入
+   - `ServiceContext.GoalCreate` 增加 session id 参数，`/goal` 会把当前入口的 session 透传到创建回调。
+   - Goal 创建、恢复、完成、失败都会同步写回 DB。
+   - App 启动时会从 DB 载入历史 Goal 到 `GoalManager`。
+   - CLI 直接 prompt 模式会在 Harness session 创建后补写 Goal 与 session 的关联。
+
+3. 恢复边界
+   - `GoalResume` 可从 DB 懒加载缺失的 Goal，并恢复目标状态。
+   - 当前恢复的是 Goal 状态，不会自动重建历史会话并继续长期任务流。
+
+### 新增测试
+
+- DB Goal 保存、读取、列表、状态更新和 session 删除后关联清空。
+- App Goal 创建写入 DB，完成状态持久化，启动加载历史 Goal。
+- `/goal` 命令透传 `CommandContext.SessionID`。
+
+### 自检结果
+
+```powershell
+go test -count=1 ./internal/goal ./internal/db ./internal/commands ./internal/app
+go test -count=1 ./internal/tui
+go test ./...
+```
+
+结果：全部通过。
+
+### 已知限制
+
+- Goal 与历史会话的深度恢复执行仍未实现。
+- 当前仍是单次 Harness 多轮循环闭环，还不是后台长期调度器。

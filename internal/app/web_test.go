@@ -64,9 +64,12 @@ func TestPlanWebStart_PromptCommandContinuesToHarness(t *testing.T) {
 func TestPlanWebStart_GoalCommandContinuesToHarness(t *testing.T) {
 	svc := &commands.ServiceContext{
 		WorkingDir: t.TempDir(),
-		GoalCreate: func(description string, tokenBudget uint32) (string, error) {
+		GoalCreate: func(description string, tokenBudget uint32, sessionID string) (string, error) {
 			if description != "fix tests" {
 				t.Fatalf("description = %q", description)
+			}
+			if sessionID != "session-1" {
+				t.Fatalf("sessionID = %q", sessionID)
 			}
 			return "goal-1", nil
 		},

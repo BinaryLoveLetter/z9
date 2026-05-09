@@ -59,7 +59,7 @@ type ServiceContext struct {
 	OnCompact        func() error
 	OnModelSwitch    func(modelID types.ModelID) error
 	OnProviderSwitch func(provider types.ModelProvider) error
-	GoalCreate       func(description string, tokenBudget uint32) (string, error)
+	GoalCreate       func(description string, tokenBudget uint32, sessionID string) (string, error)
 	GoalList         func() []GoalInfo
 	GoalResume       func(id string) error
 	GoalComplete     func(id string) error
@@ -319,7 +319,11 @@ func BuiltinCommands(svc *ServiceContext) []*Command {
 type goalHandler struct{ svc *ServiceContext }
 
 func (h *goalHandler) Handle(ctx context.Context, args []string, sessionCtx CommandContext) (CommandResult, error) {
-	if h.svc == nil || h.svc.GoalCreate == nil {
+	svc := h.svc
+	if sessionCtx.Services != nil {
+		svc = sessionCtx.Services
+	}
+	if svc == nil || svc.GoalCreate == nil {
 		return CommandResult{
 			Content: "Goal 服务未初始化。",
 			Action:  ActionContinue,
@@ -331,16 +335,20 @@ func (h *goalHandler) Handle(ctx context.Context, args []string, sessionCtx Comm
 		desc = "执行编程任务"
 	}
 
-	id, err := h.svc.GoalCreate(desc, 100000)
+	id, err := svc.GoalCreate(desc, 100000, sessionCtx.SessionID)
 	if err != nil {
 		return CommandResult{Content: fmt.Sprintf("创建 Goal 失败: %v", err), Action: ActionContinue}, nil
 	}
 
 	prompt := goalExecutionPrompt(id, desc)
+	metadata := map[string]any{"goal_id": id, "description": desc, "token_budget": 100000}
+	if sessionCtx.SessionID != "" {
+		metadata["session_id"] = sessionCtx.SessionID
+	}
 	return CommandResult{
 		Content:  prompt,
 		Action:   ActionContinue,
-		Metadata: map[string]any{"goal_id": id, "description": desc, "token_budget": 100000},
+		Metadata: metadata,
 	}, nil
 }
 
