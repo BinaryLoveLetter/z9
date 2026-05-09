@@ -63,6 +63,21 @@ type webSessionMessageInfo struct {
 	CreatedAt int64  `json:"created_at"`
 }
 
+type webPermissionDiff struct {
+	File      string                  `json:"file,omitempty"`
+	Kind      string                  `json:"kind"`
+	Summary   string                  `json:"summary"`
+	Lines     []webPermissionDiffLine `json:"lines"`
+	Truncated bool                    `json:"truncated,omitempty"`
+}
+
+type webPermissionDiffLine struct {
+	Type string `json:"type"`
+	Text string `json:"text"`
+}
+
+const webPermissionDiffLineLimit = 120
+
 var reqCounter atomic.Int64
 
 func RunWeb(ctx context.Context, a *App, cfg *config.Config) error {
@@ -591,6 +606,7 @@ func (b *webPermissionBroker) RequestPermission(ctx context.Context, data types.
 				"rule":       data.Rule,
 				"input":      data.Input,
 				"preview":    webPermissionPreview(data),
+				"diff":       webPermissionDiffFor(data),
 			},
 		})
 	}
@@ -638,6 +654,117 @@ func webPermissionPreview(data types.PermissionRequestData) string {
 		return reason
 	}
 	return fmt.Sprintf("%+v", data.Input)
+}
+
+func webPermissionDiffFor(data types.PermissionRequestData) *webPermissionDiff {
+	file := webInputString(data.Input, "file_path")
+	switch data.ToolName {
+	case "write":
+		content := webInputString(data.Input, "content")
+		lines, truncated := webDiffLines("add", splitWebLines(content), webPermissionDiffLineLimit)
+		return &webPermissionDiff{
+			File:      file,
+			Kind:      "write",
+			Summary:   fmt.Sprintf("write %d line(s)", len(splitWebLines(content))),
+			Lines:     lines,
+			Truncated: truncated,
+		}
+	case "edit":
+		oldLines := splitWebLines(webInputString(data.Input, "old_string"))
+		newLines := splitWebLines(webInputString(data.Input, "new_string"))
+		lines, truncated := webReplaceDiffLines(oldLines, newLines)
+		return &webPermissionDiff{
+			File:      file,
+			Kind:      "edit",
+			Summary:   fmt.Sprintf("replace %d line(s) with %d line(s)", len(oldLines), len(newLines)),
+			Lines:     lines,
+			Truncated: truncated,
+		}
+	case "patch":
+		oldLines := webInputStringSlice(data.Input, "old_lines")
+		newLines := webInputStringSlice(data.Input, "new_lines")
+		lines, truncated := webReplaceDiffLines(oldLines, newLines)
+		if ctx := webInputString(data.Input, "change_context"); ctx != "" {
+			contextLine := webPermissionDiffLine{Type: "context", Text: "@@ " + ctx}
+			lines = append([]webPermissionDiffLine{contextLine}, lines...)
+		}
+		return &webPermissionDiff{
+			File:      file,
+			Kind:      "patch",
+			Summary:   fmt.Sprintf("patch %d line(s) to %d line(s)", len(oldLines), len(newLines)),
+			Lines:     lines,
+			Truncated: truncated,
+		}
+	default:
+		return nil
+	}
+}
+
+func webInputString(input map[string]any, key string) string {
+	if input == nil {
+		return ""
+	}
+	if val, ok := input[key]; ok && val != nil {
+		return fmt.Sprintf("%v", val)
+	}
+	return ""
+}
+
+func webInputStringSlice(input map[string]any, key string) []string {
+	if input == nil {
+		return nil
+	}
+	val, ok := input[key]
+	if !ok || val == nil {
+		return nil
+	}
+	switch v := val.(type) {
+	case []string:
+		return append([]string(nil), v...)
+	case []any:
+		out := make([]string, 0, len(v))
+		for _, item := range v {
+			out = append(out, fmt.Sprintf("%v", item))
+		}
+		return out
+	default:
+		return splitWebLines(fmt.Sprintf("%v", val))
+	}
+}
+
+func splitWebLines(text string) []string {
+	if text == "" {
+		return []string{""}
+	}
+	text = strings.ReplaceAll(text, "\r\n", "\n")
+	text = strings.ReplaceAll(text, "\r", "\n")
+	return strings.Split(text, "\n")
+}
+
+func webReplaceDiffLines(oldLines, newLines []string) ([]webPermissionDiffLine, bool) {
+	lines := make([]webPermissionDiffLine, 0, len(oldLines)+len(newLines))
+	for _, line := range oldLines {
+		lines = append(lines, webPermissionDiffLine{Type: "remove", Text: line})
+	}
+	for _, line := range newLines {
+		lines = append(lines, webPermissionDiffLine{Type: "add", Text: line})
+	}
+	return webLimitDiffLines(lines, webPermissionDiffLineLimit)
+}
+
+func webDiffLines(kind string, raw []string, limit int) ([]webPermissionDiffLine, bool) {
+	lines := make([]webPermissionDiffLine, 0, len(raw))
+	for _, line := range raw {
+		lines = append(lines, webPermissionDiffLine{Type: kind, Text: line})
+	}
+	return webLimitDiffLines(lines, limit)
+}
+
+func webLimitDiffLines(lines []webPermissionDiffLine, limit int) ([]webPermissionDiffLine, bool) {
+	if limit <= 0 || len(lines) <= limit {
+		return lines, false
+	}
+	return append([]webPermissionDiffLine(nil), lines[:limit]...), true
 }
 
 // ============================================================================
@@ -1195,7 +1322,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
 .tc.call{border-left:3px solid var(--accent)}.tc.result{border-left:3px solid var(--green)}.tc.err{border-left:3px solid var(--red)}
 .tc .sp{display:inline-block;width:14px;height:14px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .6s linear infinite;vertical-align:middle;margin-right:6px}
 .tc-bd pre{font-family:var(--mono);font-size:12px;margin:0;white-space:pre-wrap;word-break:break-all}
-.perm{border-left:3px solid var(--orange)}.perm .tc-bd{display:block}.perm-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.perm-actions button{padding:6px 10px;border:1px solid var(--border);border-radius:6px;background:var(--bg3);color:var(--text);cursor:pointer;font-size:12px}.perm-actions button:hover{border-color:var(--accent)}.perm-actions button.deny:hover{border-color:var(--red);color:var(--red)}.perm-res{margin-top:8px;font-size:12px;color:var(--text2)}
+.perm{border-left:3px solid var(--orange)}.perm .tc-bd{display:block}.perm-diff{margin-top:10px;border:1px solid var(--border);border-radius:6px;overflow:hidden;background:var(--bg)}.perm-meta{padding:6px 10px;border-bottom:1px solid var(--border);font-size:12px;color:var(--text2);font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.perm-diff-body{margin:0;max-height:260px;overflow:auto;background:#0d1117;font-family:var(--mono);font-size:12px;line-height:1.45}.perm-line{display:block;padding:1px 10px;white-space:pre-wrap;word-break:break-word}.perm-line.add{color:var(--green);background:rgba(63,185,80,.08)}.perm-line.remove{color:var(--red);background:rgba(248,81,73,.08)}.perm-line.context{color:var(--text2)}.perm-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.perm-actions button{padding:6px 10px;border:1px solid var(--border);border-radius:6px;background:var(--bg3);color:var(--text);cursor:pointer;font-size:12px}.perm-actions button:hover{border-color:var(--accent)}.perm-actions button.deny:hover{border-color:var(--red);color:var(--red)}.perm-res{margin-top:8px;font-size:12px;color:var(--text2)}
 .tb{display:flex;align-items:center;gap:10px;margin:14px 0;color:var(--text2)}.tb::before,.tb::after{content:'';flex:1;height:1px;background:var(--border)}.tb span{font-size:11px;font-weight:600;white-space:nowrap}
 .eb{background:rgba(248,81,73,.08);border:1px solid rgba(248,81,73,.3);border-radius:var(--radius);padding:10px 14px;margin:8px 0;font-size:13px;color:var(--red)}
 .thk{margin:6px 0;border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
@@ -1719,6 +1846,7 @@ function addPerm(data){
   var reason=data&&data.reason?String(data.reason):'';
   var preview=data&&data.preview?String(data.preview):'';
   var input=data&&data.input?data.input:null;
+  var diff=data&&data.diff?data.diff:null;
 
   var c=document.createElement('div');
   c.className='tc call perm';
@@ -1741,9 +1869,13 @@ function addPerm(data){
     bd.appendChild(reasonEl);
   }
 
-  var previewEl=document.createElement('pre');
-  previewEl.textContent=preview || (input ? JSON.stringify(input,null,2) : '');
-  bd.appendChild(previewEl);
+  if(diff&&diff.lines&&diff.lines.length){
+    bd.appendChild(renderPermDiff(diff));
+  }else{
+    var previewEl=document.createElement('pre');
+    previewEl.textContent=preview || (input ? JSON.stringify(input,null,2) : '');
+    bd.appendChild(previewEl);
+  }
 
   var actions=document.createElement('div');
   actions.className='perm-actions';
@@ -1769,6 +1901,33 @@ function addPerm(data){
   c.appendChild(bd);
   M.appendChild(c);
   sd();
+}
+
+function renderPermDiff(diff){
+  var wrap=document.createElement('div');
+  wrap.className='perm-diff';
+  var meta=document.createElement('div');
+  meta.className='perm-meta';
+  var bits=[];
+  if(diff.kind)bits.push(String(diff.kind));
+  if(diff.file)bits.push(String(diff.file));
+  if(diff.summary)bits.push(String(diff.summary));
+  if(diff.truncated)bits.push('truncated');
+  meta.textContent=bits.join(' · ');
+  wrap.appendChild(meta);
+  var body=document.createElement('pre');
+  body.className='perm-diff-body';
+  for(var i=0;i<diff.lines.length;i++){
+    var line=diff.lines[i]||{};
+    var type=String(line.type||'context');
+    var span=document.createElement('span');
+    span.className='perm-line '+type;
+    var prefix=type==='add'?'+':(type==='remove'?'-':' ');
+    span.textContent=prefix+' '+(line.text==null?'':String(line.text));
+    body.appendChild(span);
+  }
+  wrap.appendChild(body);
+  return wrap;
 }
 
 function sendPerm(reqID,permID,action,card,btn){

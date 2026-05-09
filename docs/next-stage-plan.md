@@ -190,4 +190,5 @@ P0 已完成：
 - 已完成：Web 会话迁移到 DB 历史，支持创建、列表、加载、清空和压缩后写回。
 - 已完成：命令面板分类筛选和搜索。
 - 已完成：Web 状态事件实时化，运行中 turn、usage、工具事件、结束和中止会同步刷新 Runtime / Workspace 面板。
-- 待完成：权限预览结构化 diff、Allow Session 权限规则持久化、TUI 历史会话恢复。
+- 已完成：权限预览结构化 diff，Web 审批卡片可以显示 write/edit/patch 的新增、删除和上下文行。
+- 待完成：Allow Session 权限规则持久化、TUI 历史会话恢复。

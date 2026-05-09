@@ -128,6 +128,10 @@ func TestWebPermissionBroker_AllowsSessionAndSkipsSecondPrompt(t *testing.T) {
 	if got := permData["request_id"]; got != "req_1" {
 		t.Fatalf("unexpected request id: %#v", got)
 	}
+	diff, ok := permData["diff"].(*webPermissionDiff)
+	if !ok || diff.Kind != "write" || diff.File != "hello.txt" {
+		t.Fatalf("expected write diff in permission event, got %#v", permData["diff"])
+	}
 
 	if !pr.resolvePermission(permID, types.PermissionDecision{Behavior: "allow", Reason: "approved for session"}, true) {
 		t.Fatal("permission request should resolve")
@@ -149,6 +153,48 @@ func TestWebPermissionBroker_AllowsSessionAndSkipsSecondPrompt(t *testing.T) {
 	decision := broker.RequestPermission(context.Background(), data)
 	if decision.Behavior != "allow" || decision.Reason != "allowed for session" {
 		t.Fatalf("expected cached session allow, got %#v", decision)
+	}
+}
+
+func TestWebPermissionDiffForEditAndPatch(t *testing.T) {
+	editDiff := webPermissionDiffFor(types.PermissionRequestData{
+		ToolName: "edit",
+		Input: map[string]any{
+			"file_path":  "main.go",
+			"old_string": "old\nline",
+			"new_string": "new\nline",
+		},
+	})
+	if editDiff == nil || editDiff.Kind != "edit" || editDiff.File != "main.go" {
+		t.Fatalf("unexpected edit diff: %#v", editDiff)
+	}
+	if len(editDiff.Lines) != 4 {
+		t.Fatalf("expected 4 diff lines, got %#v", editDiff.Lines)
+	}
+	if editDiff.Lines[0].Type != "remove" || editDiff.Lines[0].Text != "old" {
+		t.Fatalf("unexpected first edit diff line: %#v", editDiff.Lines[0])
+	}
+	if editDiff.Lines[2].Type != "add" || editDiff.Lines[2].Text != "new" {
+		t.Fatalf("unexpected added edit diff line: %#v", editDiff.Lines[2])
+	}
+
+	patchDiff := webPermissionDiffFor(types.PermissionRequestData{
+		ToolName: "patch",
+		Input: map[string]any{
+			"file_path":      "main.go",
+			"change_context": "func main()",
+			"old_lines":      []any{"fmt.Println(\"old\")"},
+			"new_lines":      []any{"fmt.Println(\"new\")"},
+		},
+	})
+	if patchDiff == nil || patchDiff.Kind != "patch" || patchDiff.File != "main.go" {
+		t.Fatalf("unexpected patch diff: %#v", patchDiff)
+	}
+	if len(patchDiff.Lines) != 3 {
+		t.Fatalf("expected context, remove, add lines, got %#v", patchDiff.Lines)
+	}
+	if patchDiff.Lines[0].Type != "context" || !strings.Contains(patchDiff.Lines[0].Text, "func main") {
+		t.Fatalf("unexpected patch context line: %#v", patchDiff.Lines[0])
 	}
 }
 

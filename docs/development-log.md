@@ -331,3 +331,37 @@ go test ./...
 
 - 状态事件只覆盖当前 Web 会话的实时刷新，TUI 侧还没有同等的实时状态桥接。
 - Web 状态面板的静态 `/api/status` 兜底仍保留，后续可以继续收敛轮询频率。
+
+## 2026-05-10 P2 Web 权限结构化 diff 预览
+
+### 完成内容
+
+1. 权限事件结构化 diff
+   - Web 权限事件新增 `diff` payload，包含 `file`、`kind`、`summary`、`lines` 和截断标记。
+   - `write` 显示待写入内容为新增行。
+   - `edit` 显示 `old_string` 到 `new_string` 的删除/新增行。
+   - `patch` 显示 `old_lines` 到 `new_lines` 的删除/新增行，并保留 `change_context`。
+   - 非文件变更工具继续保留原有文本 preview 兜底。
+
+2. Web 审批 UI diff 渲染
+   - 权限审批卡片优先渲染结构化 diff。
+   - diff 行按新增、删除、上下文分别着色，便于在 Allow / Allow Session / Deny 前快速判断影响。
+   - 大 diff 限制最多展示 120 行并标记截断，避免审批卡片过长。
+
+3. 测试覆盖
+   - 新增 write 权限事件携带结构化 diff 的回归测试。
+   - 新增 edit 和 patch diff 生成测试。
+
+### 自检结果
+
+```powershell
+go test -count=1 ./internal/app
+go test ./...
+```
+
+结果：全部通过。
+
+### 已知限制
+
+- 当前 diff 是工具输入级预览，不会读取磁盘重新计算完整文件级上下文。
+- Allow Session 仍是内存会话缓存，尚未持久化到权限规则。
