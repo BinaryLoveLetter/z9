@@ -107,6 +107,7 @@ func runTUI(a *app.App, cfg *config.Config) error {
 		0, 0,
 		string(cfg.PermissionMode),
 	)
+	model.SetCommands(a.CommandRegistry, a.CommandServices)
 
 	// 创建 Harness（自动创建/恢复 Session）
 	h, session, err := a.NewHarness(nil, cfg.MaxTurns)

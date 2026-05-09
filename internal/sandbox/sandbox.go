@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"time"
@@ -45,16 +46,16 @@ func (l Level) String() string {
 
 // Config 沙箱配置
 type Config struct {
-	Enabled          bool              `json:"enabled"`
-	Level            Level             `json:"level"`
-	ReadablePaths    []string          `json:"readable_paths"`
-	WritablePaths    []string          `json:"writable_paths"`
-	DeniedPaths      []string          `json:"denied_paths"`
-	NetworkAllowed   bool              `json:"network_allowed"`
-	MaxFileSize      int64             `json:"max_file_size"`      // 0 = 无限制
-	Timeout          time.Duration     `json:"timeout"`
-	AllowedCommands  []string          `json:"allowed_commands"`
-	DeniedCommands   []string          `json:"denied_commands"`
+	Enabled         bool          `json:"enabled"`
+	Level           Level         `json:"level"`
+	ReadablePaths   []string      `json:"readable_paths"`
+	WritablePaths   []string      `json:"writable_paths"`
+	DeniedPaths     []string      `json:"denied_paths"`
+	NetworkAllowed  bool          `json:"network_allowed"`
+	MaxFileSize     int64         `json:"max_file_size"` // 0 = 无限制
+	Timeout         time.Duration `json:"timeout"`
+	AllowedCommands []string      `json:"allowed_commands"`
+	DeniedCommands  []string      `json:"denied_commands"`
 }
 
 // DefaultConfig 默认沙箱配置
@@ -112,18 +113,25 @@ func (s *PolicySandbox) SandboxLevel() Level {
 
 // Validate 策略级验证
 func (s *PolicySandbox) Validate(cmd string, args []string) error {
+	cmd = normalizeCommandName(cmd)
+
 	// 1. 禁止命令检查
 	for _, denied := range s.config.DeniedCommands {
-		if cmd == denied {
+		if cmd == normalizeCommandName(denied) {
 			return fmt.Errorf("命令被策略禁止: %s", cmd)
 		}
 	}
 
 	// 2. 白名单命令检查（如果配置了白名单）
+	fullCmd := cmd + " " + strings.Join(args, " ")
+	if err := s.checkDeniedCommandReferences(fullCmd); err != nil {
+		return err
+	}
+
 	if len(s.config.AllowedCommands) > 0 {
 		allowed := false
 		for _, a := range s.config.AllowedCommands {
-			if cmd == a {
+			if cmd == normalizeCommandName(a) {
 				allowed = true
 				break
 			}
@@ -134,7 +142,6 @@ func (s *PolicySandbox) Validate(cmd string, args []string) error {
 	}
 
 	// 3. 危险参数检测
-	fullCmd := cmd + " " + strings.Join(args, " ")
 	if err := s.checkDangerousArgs(fullCmd); err != nil {
 		return err
 	}
@@ -142,7 +149,19 @@ func (s *PolicySandbox) Validate(cmd string, args []string) error {
 	return nil
 }
 
+func (s *PolicySandbox) checkDeniedCommandReferences(fullCmd string) error {
+	for _, token := range commandLineFields(fullCmd) {
+		for _, denied := range s.config.DeniedCommands {
+			if normalizeCommandName(token) == normalizeCommandName(denied) {
+				return fmt.Errorf("鍛戒护琚瓥鐣ョ姝? %s", denied)
+			}
+		}
+	}
+	return nil
+}
+
 func (s *PolicySandbox) checkDangerousArgs(fullCmd string) error {
+	fullCmd = strings.ToLower(fullCmd)
 	dangerousPatterns := []string{
 		"rm -rf /",
 		"rm -rf /*",
@@ -338,6 +357,10 @@ type Manager struct {
 func NewManager(config Config) *Manager {
 	m := &Manager{config: config}
 
+	if !config.Enabled {
+		return m
+	}
+
 	switch config.Level {
 	case LevelNone:
 		m.sandbox = nil
@@ -367,7 +390,16 @@ func (m *Manager) Prepare(ctx context.Context, cmd *exec.Cmd) (*exec.Cmd, error)
 	}
 
 	// 1. 策略验证
-	if err := m.sandbox.Validate(cmd.Path, cmd.Args[1:]); err != nil {
+	validateCmd := cmd.Path
+	validateArgs := cmd.Args[1:]
+	if shellCommand, ok := unwrapShellCommand(cmd); ok {
+		validateCmd, validateArgs = splitShellCommand(shellCommand)
+		if validateCmd == "" {
+			return nil, fmt.Errorf("empty shell command")
+		}
+	}
+
+	if err := m.sandbox.Validate(validateCmd, validateArgs); err != nil {
 		return nil, err
 	}
 
@@ -376,6 +408,60 @@ func (m *Manager) Prepare(ctx context.Context, cmd *exec.Cmd) (*exec.Cmd, error)
 }
 
 // Level 返回当前沙箱层级
+func unwrapShellCommand(cmd *exec.Cmd) (string, bool) {
+	if cmd == nil || len(cmd.Args) < 2 {
+		return "", false
+	}
+
+	name := normalizeCommandName(cmd.Path)
+	args := cmd.Args[1:]
+	switch name {
+	case "cmd":
+		for i, arg := range args {
+			if strings.EqualFold(arg, "/c") {
+				return strings.Join(args[i+1:], " "), true
+			}
+		}
+	case "sh", "bash":
+		for i, arg := range args {
+			if arg == "-c" {
+				return strings.Join(args[i+1:], " "), true
+			}
+		}
+	case "powershell", "pwsh":
+		for i, arg := range args {
+			if strings.EqualFold(arg, "-command") || strings.EqualFold(arg, "-c") {
+				return strings.Join(args[i+1:], " "), true
+			}
+		}
+	}
+	return "", false
+}
+
+func splitShellCommand(command string) (string, []string) {
+	fields := commandLineFields(command)
+	if len(fields) == 0 {
+		return "", nil
+	}
+	return fields[0], fields[1:]
+}
+
+func commandLineFields(command string) []string {
+	fields := strings.Fields(command)
+	for i, field := range fields {
+		fields[i] = strings.Trim(field, `"'`)
+	}
+	return fields
+}
+
+func normalizeCommandName(cmd string) string {
+	cmd = strings.TrimSpace(cmd)
+	cmd = strings.Trim(cmd, `"'`)
+	cmd = strings.ToLower(filepath.Base(cmd))
+	cmd = strings.TrimSuffix(cmd, ".exe")
+	return cmd
+}
+
 func (m *Manager) Level() Level {
 	if m.sandbox == nil {
 		return LevelNone

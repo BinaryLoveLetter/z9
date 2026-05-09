@@ -206,6 +206,44 @@ func TestMessageCountIncrement(t *testing.T) {
 	}
 }
 
+func TestSaveMessage_UpsertDoesNotDuplicate(t *testing.T) {
+	tmpDir := t.TempDir()
+	db, _ := Connect(tmpDir)
+	defer db.Close()
+
+	s, _ := db.CreateSession(nil, "去重测试")
+	msg := &types.Message{
+		ID:        "fixed-id",
+		Role:      types.RoleUser,
+		SessionID: s.ID,
+		Parts:     []types.ContentPart{types.TextContent{Text: "old"}},
+	}
+	if err := db.SaveMessage(msg); err != nil {
+		t.Fatalf("第一次保存失败: %v", err)
+	}
+	msg.Parts = []types.ContentPart{types.TextContent{Text: "new"}}
+	if err := db.SaveMessage(msg); err != nil {
+		t.Fatalf("第二次保存失败: %v", err)
+	}
+
+	messages, err := db.GetMessages(s.ID)
+	if err != nil {
+		t.Fatalf("获取消息失败: %v", err)
+	}
+	if len(messages) != 1 {
+		t.Fatalf("同 ID 消息应 upsert，不应重复；得到 %d 条", len(messages))
+	}
+	text, ok := messages[0].Parts[0].(types.TextContent)
+	if !ok || text.Text != "new" {
+		t.Fatalf("消息内容应更新为 new，得到 %#v", messages[0].Parts)
+	}
+
+	s2, _ := db.GetSession(s.ID)
+	if s2.MessageCount != 1 {
+		t.Fatalf("message_count 应为真实消息数 1，得到 %d", s2.MessageCount)
+	}
+}
+
 func TestDataDirCreation(t *testing.T) {
 	baseDir := t.TempDir()
 	dataDir := baseDir + "/.z9/data"

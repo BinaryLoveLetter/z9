@@ -3,10 +3,12 @@ package harness
 import (
 	"context"
 	"fmt"
+	"os/exec"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/z9-ai/z9/internal/db"
 	"github.com/z9-ai/z9/internal/executor"
 	"github.com/z9-ai/z9/internal/tools"
@@ -182,7 +184,10 @@ func New(provider LLMProvider, systemPrompt string, tls []tools.Tool, database *
 // Run 启动编排循环
 func (h *Harness) Run(ctx context.Context, messages []types.Message) ([]types.Message, error) {
 	h.mu.Lock()
-	h.state.Messages = messages
+	h.appendMessagesLocked(messages)
+	if len(messages) > 0 && h.state.Transition != TransitionContinue {
+		h.state.Transition = TransitionContinue
+	}
 	h.mu.Unlock()
 
 	for {
@@ -235,6 +240,37 @@ func (h *Harness) copyMessages() []types.Message {
 	return result
 }
 
+func (h *Harness) appendMessagesLocked(messages []types.Message) {
+	if len(messages) == 0 {
+		return
+	}
+
+	copied := make([]types.Message, len(messages))
+	copy(copied, messages)
+	for i := range copied {
+		ensureMessageIdentity(&copied[i])
+	}
+
+	if len(h.state.Messages) == 0 {
+		h.state.Messages = copied
+		return
+	}
+	h.state.Messages = append(h.state.Messages, copied...)
+}
+
+func ensureMessageIdentity(msg *types.Message) {
+	now := time.Now()
+	if msg.ID == "" {
+		msg.ID = uuid.NewString()
+	}
+	if msg.CreatedAt.IsZero() {
+		msg.CreatedAt = now
+	}
+	if msg.UpdatedAt.IsZero() {
+		msg.UpdatedAt = now
+	}
+}
+
 // persistMessages 将当前消息持久化到数据库
 func (h *Harness) persistMessages() {
 	if h.state.DB == nil || h.state.SessionID == "" {
@@ -242,37 +278,38 @@ func (h *Harness) persistMessages() {
 	}
 
 	h.mu.Lock()
+	for i := range h.state.Messages {
+		ensureMessageIdentity(&h.state.Messages[i])
+	}
 	msgs := h.copyMessages()
 	sessionID := h.state.SessionID
 	h.mu.Unlock()
 
-	go func() {
-		for _, msg := range msgs {
-			if msg.SessionID == "" {
-				msg.SessionID = sessionID
-			}
-			if err := h.state.DB.SaveMessage(&msg); err != nil {
-				_ = err
-			}
+	for _, msg := range msgs {
+		if msg.SessionID == "" {
+			msg.SessionID = sessionID
 		}
+		if err := h.state.DB.SaveMessage(&msg); err != nil {
+			_ = err
+		}
+	}
 
-		promptTokens := int64(0)
-		completionTokens := int64(0)
-		for _, msg := range msgs {
-			for _, part := range msg.Parts {
-				if text, ok := part.(types.TextContent); ok {
-					if msg.Role == types.RoleAssistant {
-						completionTokens += int64(len(text.Text) / 4)
-					} else {
-						promptTokens += int64(len(text.Text) / 4)
-					}
+	promptTokens := int64(0)
+	completionTokens := int64(0)
+	for _, msg := range msgs {
+		for _, part := range msg.Parts {
+			if text, ok := part.(types.TextContent); ok {
+				if msg.Role == types.RoleAssistant {
+					completionTokens += int64(len(text.Text) / 4)
+				} else {
+					promptTokens += int64(len(text.Text) / 4)
 				}
 			}
 		}
-		h.state.DB.Conn().Exec(
-			"UPDATE sessions SET prompt_tokens=?, completion_tokens=?, message_count=?, updated_at=strftime('%s', 'now') WHERE id=?",
-			promptTokens, completionTokens, len(msgs), sessionID)
-	}()
+	}
+	h.state.DB.Conn().Exec(
+		"UPDATE sessions SET prompt_tokens=?, completion_tokens=?, message_count=(SELECT COUNT(*) FROM messages WHERE session_id=?), updated_at=strftime('%s', 'now') WHERE id=?",
+		promptTokens, completionTokens, sessionID, sessionID)
 }
 
 // ============================================================================
@@ -307,6 +344,7 @@ func (h *Harness) runTurn(ctx context.Context) error {
 				types.TextContent{Text: "[Tool Use Summary]\n" + h.state.PendingToolSummary},
 			},
 		}
+		ensureMessageIdentity(&summaryMsg)
 		h.mu.Lock()
 		h.state.Messages = append(h.state.Messages, summaryMsg)
 		h.state.PendingToolSummary = ""
@@ -333,6 +371,7 @@ func (h *Harness) runTurn(ctx context.Context) error {
 
 	// 7. 追加 assistant 消息
 	h.mu.Lock()
+	ensureMessageIdentity(&assistantMsg)
 	h.state.Messages = append(h.state.Messages, assistantMsg)
 	h.mu.Unlock()
 
@@ -450,18 +489,21 @@ func (h *Harness) processToolCalls(ctx context.Context, toolCalls []types.ToolCa
 					},
 				},
 			}
+			ensureMessageIdentity(&errMsg)
 			h.state.Messages = append(h.state.Messages, errMsg)
 			continue
 		}
 
 		input, err := executor.ParseToolInput(call)
 		if err != nil {
-			h.state.Messages = append(h.state.Messages, types.Message{
+			msg := types.Message{
 				Role: types.RoleTool,
 				Parts: []types.ContentPart{
 					types.ToolResult{ToolCallID: call.ID, Content: err.Error(), IsError: true},
 				},
-			})
+			}
+			ensureMessageIdentity(&msg)
+			h.state.Messages = append(h.state.Messages, msg)
 			continue
 		}
 
@@ -483,6 +525,9 @@ func (h *Harness) processToolCalls(ctx context.Context, toolCalls []types.ToolCa
 	results := h.executor.WaitAll(ctx)
 
 	toolMsgs := executor.BuildToolResultMessages(results)
+	for i := range toolMsgs {
+		ensureMessageIdentity(&toolMsgs[i])
+	}
 	h.state.Messages = append(h.state.Messages, toolMsgs...)
 
 	for _, r := range results {
@@ -613,6 +658,7 @@ func (h *Harness) compact(ctx context.Context) error {
 			types.TextContent{Text: "[上下文压缩摘要]\n" + summaryText},
 		},
 	}
+	ensureMessageIdentity(&compactMsg)
 
 	recentMsgs := h.state.Messages[keepFrom:]
 	newMessages := make([]types.Message, 0, len(recentMsgs)+1)
@@ -760,9 +806,80 @@ func (h *Harness) Messages() []types.Message {
 	return h.state.Messages
 }
 
+// Compact 压缩当前上下文
+func (h *Harness) Compact(ctx context.Context) error {
+	return h.compact(ctx)
+}
+
 // Model 返回当前使用的模型信息
 func (h *Harness) Model() types.Model {
 	return h.state.Provider.Model()
+}
+
+// SetRuntime 注入工具执行运行时扩展
+func (h *Harness) SetRuntime(runtime types.ToolRuntime) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.state.ToolContext.Runtime = runtime
+}
+
+// SetPermissionRequester installs an interactive approval bridge on top of the
+// current runtime. If no requester is provided, the runtime is left unchanged.
+func (h *Harness) SetPermissionRequester(requester types.PermissionRequester) {
+	if requester == nil {
+		return
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+
+	base := h.state.ToolContext.Runtime
+	if wrapper, ok := base.(*permissionRuntime); ok {
+		wrapper.requester = requester
+		return
+	}
+
+	h.state.ToolContext.Runtime = &permissionRuntime{
+		base:      base,
+		requester: requester,
+	}
+}
+
+type permissionRuntime struct {
+	base      types.ToolRuntime
+	requester types.PermissionRequester
+}
+
+func (r *permissionRuntime) PrepareCommand(ctx context.Context, cmd *exec.Cmd) (*exec.Cmd, error) {
+	if r != nil && r.base != nil {
+		return r.base.PrepareCommand(ctx, cmd)
+	}
+	return cmd, nil
+}
+
+func (r *permissionRuntime) PreToolUse(ctx context.Context, data types.ToolHookData) types.HookDecision {
+	if r != nil && r.base != nil {
+		return r.base.PreToolUse(ctx, data)
+	}
+	return types.HookDecision{Outcome: "allow"}
+}
+
+func (r *permissionRuntime) PostToolUse(ctx context.Context, data types.ToolHookData, result types.ToolResult) {
+	if r != nil && r.base != nil {
+		r.base.PostToolUse(ctx, data, result)
+	}
+}
+
+func (r *permissionRuntime) RequestPermission(ctx context.Context, data types.PermissionRequestData) types.PermissionDecision {
+	if r != nil && r.requester != nil {
+		return r.requester.RequestPermission(ctx, data)
+	}
+	if r != nil && r.base != nil {
+		return r.base.RequestPermission(ctx, data)
+	}
+	return types.PermissionDecision{
+		Behavior: "deny",
+		Reason:   "interactive permission approval is unavailable",
+	}
 }
 
 // Events 获取事件通道

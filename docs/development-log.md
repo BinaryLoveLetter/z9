@@ -1,0 +1,165 @@
+# Z9 开发记录
+
+## 2026-05-09 P0 核心闭环加固
+
+### 背景
+
+本轮先处理 P0：让 Z9 能稳定完成真实编程任务的核心链路。重点不是新增产品概念，而是修通对话上下文、工具调用、权限和持久化。
+
+### 完成内容
+
+1. Harness 历史上下文修复
+   - `Harness.Run` 从覆盖消息改为追加新输入，连续多轮调用会保留历史上下文。
+   - 为用户、助手、工具、压缩摘要等消息补齐稳定 `ID/CreatedAt/UpdatedAt`。
+   - 单轮完成后保留完整消息列表，下一轮 provider 可以看到历史消息。
+
+2. 消息持久化修复
+   - `DB.SaveMessage` 改为基于 `id` 的 upsert。
+   - 会话 `message_count` 改为按数据库真实消息数计算，避免重复保存历史导致计数膨胀。
+   - DB 反序列化补齐 `thinking` 和 `finish` 内容块。
+
+3. OpenAI 兼容流式工具调用增强
+   - 支持按 `tool_calls[index]` 聚合多个并发工具调用。
+   - 支持分片参数累积，避免多工具调用时只保留最后一个工具。
+
+4. 权限与路径安全加固
+   - `ask` 决策在尚未接入 UI 审批回调前默认拒绝，避免静默执行写入或命令。
+   - `accept_edits` 模式仅自动允许 `write/edit/patch`，命令仍走规则判断。
+   - 文件工具统一通过安全路径解析，默认拒绝访问工作目录外路径。
+   - 敏感文件规则扩展到 `write/edit/patch`，覆盖 `.env`、`.ssh`、`/etc/passwd`、`/etc/shadow` 等。
+   - 增加常见安全构建/测试命令规则：`go test`、`go vet`、`go list`、`cargo test/check`、`pytest`。
+
+### 测试覆盖
+
+- Harness 多轮追加上下文。
+- DB upsert 去重与真实 `message_count`。
+- 安全路径解析拒绝目录逃逸。
+- `go test ./...` 权限允许。
+- `.env` 写入拒绝。
+- `accept_edits` 对编辑工具的允许语义。
+- OpenAI 流式多工具调用聚合。
+
+### 自检结果
+
+```powershell
+go test ./...
+```
+
+结果：全部通过。
+
+## 2026-05-09 P1 命令入口与 Goal 最小接入
+
+### 完成内容
+
+1. 统一命令入口的第一步
+   - TUI 已接入 `CommandRegistry`。
+   - `/help`、`/goal`、`/model`、`/doctor`、`/config`、`/history`、`/review`、`/init` 可以走统一命令层。
+   - `/clear` 已加入命令注册中心。
+
+2. Goal 最小可用接入
+   - `App` 增加 `GoalManager`。
+   - `ServiceContext.GoalCreate / GoalList / GoalResume` 已接入。
+   - `/goal` 现在会创建真实 Goal 并返回 id。
+
+3. TUI 压缩入口
+   - `Harness` 公开 `Compact()`，TUI 可以直接触发上下文压缩。
+
+### 新增测试
+
+- 命令层 `/goal` 回调测试。
+- 命令层 `/clear` 元数据测试。
+
+### 自检结果
+
+```powershell
+go test ./...
+```
+
+结果：全部通过。
+
+## 2026-05-10 P1 运行时主链路补齐
+
+### 完成内容
+
+1. bash 沙箱接入
+   - `ToolContext` 增加 `ToolRuntime` 扩展点，避免工具层直接依赖 `App`。
+   - `App.ToolRuntime` 将 `SandboxManager` 注入 Harness，`BashTool.Execute` 执行前统一调用 `PrepareCommand`。
+   - `sandbox.Manager.Prepare` 能识别 `cmd /C`、`sh -c`、`bash -c`、`powershell -Command` 包装器，策略校验针对用户实际命令，而不是 shell 包装命令。
+   - `SandboxEnabled=false` 时 `Manager` 不创建 sandbox，真实禁用沙箱。
+
+2. Hooks 最小闭环
+   - `ExecuteTool` 在权限检查后触发 `PreToolUse`。
+   - Pre hook 返回 `deny` 时阻断工具执行。
+   - 工具执行后触发 `PostToolUse`，传递工具输入和执行结果。
+   - Hook 执行失败仍由 hook 引擎按默认 allow 处理。
+
+3. Web slash command 统一
+   - Web `/api/start` 先解析 slash command，再决定本地处理或继续进入 Harness。
+   - `/help`、`/doctor`、`/model list`、`/goal`、`/clear` 等本地/Slash 命令走 `CommandRegistry`。
+   - `/review`、`/init` 等 `PromptCommand` 会转换成生成 prompt 后继续进入模型流程。
+   - `/clear` 增加前端 `clear` 事件处理，清空当前 Web 会话 UI 和内存消息。
+   - `/compact` 在 Web 侧使用内存会话摘要压缩，不触发模型调用。
+   - `compactHandler` 优先使用 `CommandContext.Services`，不同入口可注入各自的压缩实现。
+
+### 新增测试
+
+- 沙箱识别 shell 包装后的安全命令：`cmd /C go test ./...`。
+- 沙箱拒绝 shell 包装中的危险命令：`sudo`、`dd if=...`。
+- 沙箱禁用时允许未知命令。
+- `ExecuteTool` 的 Pre hook deny 阻断执行。
+- `ExecuteTool` 的 Post hook 在执行后收到结果。
+- Web `/clear` 本地处理，不进入 Harness。
+- Web `/review` 转换为 prompt 后继续进入 Harness。
+- Web `/compact` 压缩当前 Web 会话并发出 compact 事件。
+
+### 自检结果
+
+```powershell
+go test ./internal/app ./internal/commands ./internal/tools ./internal/sandbox
+```
+
+结果：全部通过。
+
+### 已知限制
+
+- 权限 `ask` 仍是保守拒绝，还没有接入 TUI/Web 交互式审批。
+- Hooks 还没有从 `.z9.toml` 或 `.z9/hooks.json` 加载配置。
+- `/goal` 仍是最小可用接入，尚未驱动完整自主循环。
+- Web 会话仍以内存为主，尚未迁移到 DB 历史会话。
+
+## 2026-05-10 P2 交互式权限审批最小闭环
+
+### 完成内容
+
+1. 权限审批运行时接口
+   - `ToolRuntime` 增加 `RequestPermission`，`ask` 决策不再只能硬拒绝。
+   - `ExecuteTool` 在 `ask` 时优先请求 runtime 审批；只有返回 `allow` 才继续执行。
+   - 无 runtime 或非交互 runtime 默认拒绝，避免 Web/CLI 静默执行写入或命令。
+2. TUI 审批桥接
+   - 新增 `PermissionBroker`，工具执行 goroutine 可阻塞等待 TUI 用户选择。
+   - TUI 权限弹窗接入真实工具执行链路，支持 Allow、Allow Session、Deny。
+   - Allow Session 会在当前 TUI broker 内缓存同一工具输入，后续相同请求自动放行。
+3. Harness runtime 包装
+   - `Harness.SetPermissionRequester` 可在现有 sandbox/hook runtime 上叠加交互式审批器。
+   - 保留现有 `PrepareCommand`、`PreToolUse`、`PostToolUse` 行为。
+
+### 新增测试
+
+- `ExecuteTool`：`ask` + 无 runtime 保守拒绝。
+- `ExecuteTool`：`ask` + runtime allow 后继续执行并触发 hooks。
+- `ExecuteTool`：`ask` + runtime deny 阻断执行。
+- `PermissionBroker`：请求通知、用户响应、本会话允许、上下文取消默认拒绝。
+
+### 自检结果
+
+```powershell
+go test ./...
+```
+
+结果：全部通过。
+
+### 已知限制
+
+- Web 端还没有权限审批 UI，仍走非交互默认拒绝。
+- Allow Session 目前缓存于 TUI broker 内存，还没有写回持久化权限规则。
+- 权限预览已覆盖 write/edit/patch/bash 的基础信息，后续仍需补更清晰的 diff 视图。

@@ -1,4 +1,4 @@
-﻿package harness
+package harness
 
 import (
 	"context"
@@ -10,13 +10,15 @@ import (
 )
 
 type mockProvider struct {
-	responses []string
-	callCount int
-	toolCalls []types.ToolCall
+	responses         []string
+	callCount         int
+	toolCalls         []types.ToolCall
+	seenMessageCounts []int
 }
 
 func (m *mockProvider) StreamResponse(ctx context.Context, messages []types.Message, systemPrompt string, tls []tools.ToolDef) <-chan types.ProviderEvent {
 	ch := make(chan types.ProviderEvent, 10)
+	m.seenMessageCounts = append(m.seenMessageCounts, len(messages))
 
 	go func() {
 		defer close(ch)
@@ -39,6 +41,36 @@ func (m *mockProvider) StreamResponse(ctx context.Context, messages []types.Mess
 	}()
 
 	return ch
+}
+
+func TestRun_AppendsMessagesAcrossCalls(t *testing.T) {
+	provider := &mockProvider{
+		responses: []string{"第一轮回复", "第二轮回复"},
+	}
+
+	h := New(provider, "system", nil, nil, "", 10, 8, types.ModeAcceptEdits, nil)
+	msgs, err := h.Run(context.Background(), []types.Message{
+		{Role: types.RoleUser, Parts: []types.ContentPart{types.TextContent{Text: "问题1"}}},
+	})
+	if err != nil {
+		t.Fatalf("第一轮失败: %v", err)
+	}
+	if len(msgs) != 2 {
+		t.Fatalf("第一轮应有 2 条消息，得到 %d", len(msgs))
+	}
+
+	msgs, err = h.Run(context.Background(), []types.Message{
+		{Role: types.RoleUser, Parts: []types.ContentPart{types.TextContent{Text: "问题2"}}},
+	})
+	if err != nil {
+		t.Fatalf("第二轮失败: %v", err)
+	}
+	if len(msgs) != 4 {
+		t.Fatalf("第二轮应保留历史并追加到 4 条消息，得到 %d", len(msgs))
+	}
+	if len(provider.seenMessageCounts) != 2 || provider.seenMessageCounts[1] != 3 {
+		t.Fatalf("第二轮 provider 应看到 3 条输入上下文，得到 %#v", provider.seenMessageCounts)
+	}
 }
 
 func (m *mockProvider) Model() types.Model {

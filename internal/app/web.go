@@ -7,10 +7,12 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
+	"github.com/z9-ai/z9/internal/commands"
 	"github.com/z9-ai/z9/internal/config"
 	"github.com/z9-ai/z9/internal/harness"
 	"github.com/z9-ai/z9/internal/types"
@@ -32,6 +34,14 @@ type pollRequest struct {
 	done     atomic.Bool
 	mu       sync.Mutex
 	cancelFn context.CancelFunc
+}
+
+type webStartPlan struct {
+	runHarness      bool
+	messages        []types.Message
+	events          []map[string]any
+	updateSession   bool
+	sessionMessages []types.Message
 }
 
 var reqCounter atomic.Int64
@@ -136,25 +146,38 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 
 	log.Printf("[start] session=%s msg=%q", req.SessionID, req.Message)
 
-	h, _, err := s.app.NewHarness(nil, s.app.Config.MaxTurns)
-	if err != nil {
-		log.Printf("[start] NewHarness error: %v", err)
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-
 	ws := s.getSession(req.SessionID)
-	messages := make([]types.Message, len(ws.messages))
-	copy(messages, ws.messages)
-	messages = append(messages, types.Message{
-		Role:  types.RoleUser,
-		Parts: []types.ContentPart{types.TextContent{Text: req.Message}},
-	})
+	plan := s.planWebStart(req.SessionID, ws, req.Message)
 
 	reqID := fmt.Sprintf("req_%d", reqCounter.Add(1))
 	ctx, cancel := context.WithCancel(context.Background())
 	pr := &pollRequest{cancelFn: cancel}
 	s.requests.Store(reqID, pr)
+
+	if !plan.runHarness {
+		if plan.updateSession {
+			ws.messages = plan.sessionMessages
+			s.sessions.Store(req.SessionID, ws)
+		}
+		pr.mu.Lock()
+		pr.events = append(pr.events, plan.events...)
+		pr.mu.Unlock()
+		pr.done.Store(true)
+
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]string{"request_id": reqID})
+		log.Printf("[start] created req=%s", reqID)
+		return
+	}
+
+	h, _, err := s.app.NewHarness(nil, s.app.Config.MaxTurns)
+	if err != nil {
+		log.Printf("[start] NewHarness error: %v", err)
+		s.requests.Delete(reqID)
+		cancel()
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
 
 	go func() {
 		defer func() {
@@ -164,7 +187,7 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 
 		go func() {
 			defer h.CloseEvents()
-			msgs, runErr := h.Run(ctx, messages)
+			msgs, runErr := h.Run(ctx, plan.messages)
 			if runErr != nil {
 				pr.mu.Lock()
 				pr.events = append(pr.events, map[string]any{"event": "error", "data": runErr.Error()})
@@ -202,6 +225,179 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 // handlePoll — GET 轮询获取事件
 // 参数: ?request_id=xxx&after=0  (after 是上次已消费的事件索引)
 // ============================================================================
+
+func (s *webServer) planWebStart(sessionID string, ws *webSession, input string) webStartPlan {
+	messages := make([]types.Message, len(ws.messages))
+	copy(messages, ws.messages)
+
+	makeUserMessage := func(text string) types.Message {
+		return types.Message{
+			Role:  types.RoleUser,
+			Parts: []types.ContentPart{types.TextContent{Text: text}},
+		}
+	}
+
+	trimmed := strings.TrimSpace(input)
+	if !strings.HasPrefix(trimmed, "/") {
+		return webStartPlan{
+			runHarness: true,
+			messages:   append(messages, makeUserMessage(input)),
+		}
+	}
+
+	command, args, ok := s.parseWebSlashCommand(trimmed)
+	if !ok {
+		return webStartPlan{
+			events: []map[string]any{{"event": "error", "data": "command system is not initialized"}},
+		}
+	}
+	if command == nil {
+		name := trimmed
+		if fields := strings.Fields(trimmed); len(fields) > 0 {
+			name = fields[0]
+		}
+		return webStartPlan{
+			events: []map[string]any{{"event": "error", "data": fmt.Sprintf("unknown command: %s", name)}},
+		}
+	}
+
+	result, err := command.Handler.Handle(context.Background(), args, s.webCommandContext(sessionID, ws, messages))
+	if err != nil {
+		return webStartPlan{
+			events: []map[string]any{{"event": "error", "data": fmt.Sprintf("command failed: %v", err)}},
+		}
+	}
+
+	if command.Def.Type == commands.PromptCommand && result.Content != "" {
+		return webStartPlan{
+			runHarness: true,
+			messages:   append(messages, makeUserMessage(result.Content)),
+		}
+	}
+
+	events := make([]map[string]any, 0, 3)
+	updateSession := false
+	sessionMessages := messages
+	if clear, _ := result.Metadata["clear"].(bool); clear {
+		events = append(events, map[string]any{"event": "clear", "data": true})
+		sessionMessages = nil
+		updateSession = true
+	}
+	if result.Content != "" && result.Action != commands.ActionCompact {
+		events = append(events,
+			map[string]any{"event": "delta", "data": result.Content},
+			map[string]any{"event": "content_done", "data": result.Content},
+		)
+	}
+	if result.Action == commands.ActionCompact {
+		events = append(events, map[string]any{"event": "compact", "data": result.Content})
+	}
+	return webStartPlan{
+		events:          events,
+		updateSession:   updateSession,
+		sessionMessages: sessionMessages,
+	}
+}
+
+func (s *webServer) parseWebSlashCommand(input string) (*commands.Command, []string, bool) {
+	if s.app == nil || s.app.CommandRegistry == nil {
+		return nil, nil, false
+	}
+	fields := strings.Fields(input)
+	if len(fields) == 0 {
+		return nil, nil, true
+	}
+	cmd, ok := s.app.CommandRegistry.Get(fields[0])
+	if !ok {
+		return nil, fields[1:], true
+	}
+	return cmd, fields[1:], true
+}
+
+func (s *webServer) webCommandContext(sessionID string, ws *webSession, messages []types.Message) commands.CommandContext {
+	workingDir := ""
+	services := (*commands.ServiceContext)(nil)
+	if s.app != nil {
+		if s.app.CommandServices != nil {
+			svcCopy := *s.app.CommandServices
+			services = &svcCopy
+		}
+		if s.app.Config != nil {
+			workingDir = s.app.Config.WorkingDir
+		}
+	}
+	if services != nil {
+		if services.WorkingDir != "" {
+			workingDir = services.WorkingDir
+		}
+		services.OnCompact = func() error {
+			return s.compactWebSession(sessionID, ws)
+		}
+	}
+	return commands.CommandContext{
+		SessionID:  sessionID,
+		WorkingDir: workingDir,
+		Messages:   messages,
+		Services:   services,
+	}
+}
+
+func (s *webServer) compactWebSession(sessionID string, ws *webSession) error {
+	if ws == nil {
+		ws = s.getSession(sessionID)
+	}
+	if len(ws.messages) == 0 {
+		return nil
+	}
+	summary := types.Message{
+		Role: types.RoleSystem,
+		Parts: []types.ContentPart{types.TextContent{
+			Text: summarizeWebMessages(ws.messages),
+		}},
+	}
+	keepFrom := webCompactKeepFrom(ws.messages, 5)
+	recent := append([]types.Message(nil), ws.messages[keepFrom:]...)
+	ws.messages = append([]types.Message{summary}, recent...)
+	s.sessions.Store(sessionID, ws)
+	return nil
+}
+
+func webCompactKeepFrom(messages []types.Message, keepUsers int) int {
+	if keepUsers <= 0 {
+		return len(messages)
+	}
+	userCount := 0
+	for i := len(messages) - 1; i >= 0; i-- {
+		if messages[i].Role == types.RoleUser {
+			userCount++
+			if userCount >= keepUsers {
+				return i
+			}
+		}
+	}
+	return len(messages)
+}
+
+func summarizeWebMessages(messages []types.Message) string {
+	var sb strings.Builder
+	sb.WriteString(fmt.Sprintf("[context compact summary]\n%d earlier messages were compacted.\n", len(messages)))
+	for i, msg := range messages {
+		if i >= 8 {
+			sb.WriteString("...\n")
+			break
+		}
+		for _, part := range msg.Parts {
+			if text, ok := part.(types.TextContent); ok {
+				content := text.Text
+				if len(content) > 160 {
+					content = content[:160] + "..."
+				}
+				sb.WriteString(fmt.Sprintf("[%s] %s\n", msg.Role, content))
+			}
+		}
+	}
+	return sb.String()
+}
 
 func (s *webServer) handlePoll(w http.ResponseWriter, r *http.Request) {
 	reqID := r.URL.Query().Get("request_id")
@@ -494,7 +690,8 @@ function doSend(){
   if(!I)return;var text=I.value.trim();if(!text||running)return;
   setR(true);I.value='';setInfo('Sending...');
   var wel=document.getElementById('wel');if(wel)wel.remove();
-  addBlk('user',text);curBlock=createAsstBlk();streamBuf='';
+  addBlk('user',text);streamBuf='';
+  if(text.charAt(0)==='/')curBlock=null;else curBlock=createAsstBlk();
 
   var x=new XMLHttpRequest();x.open('POST','/api/start',true);x.setRequestHeader('Content-Type','application/json');
   x.onload=function(){
@@ -529,9 +726,10 @@ function startPoll(reqID){
 
 function handleEv(d){
   if(!d||!d.event)return;
-  switch(d.event){
-    case 'delta':if(curBlock)appendS(d.data);break;
-    case 'content_done':if(d.data&&curBlock){streamBuf=d.data;renderS();}break;
+	switch(d.event){
+    case 'clear':clearChat();break;
+    case 'delta':if(!curBlock)curBlock=createAsstBlk();appendS(d.data);break;
+    case 'content_done':if(d.data){if(!curBlock)curBlock=createAsstBlk();streamBuf=d.data;renderS();}break;
     case 'tool':addTC(d.data);break;
     case 'tool_result':addTR(d.data);break;
     case 'error':addErr(typeof d.data==='string'?d.data:JSON.stringify(d.data));break;
@@ -539,12 +737,15 @@ function handleEv(d){
     case 'turn_done':break;
     case 'budget':addBud(d.data);break;
     case 'compact':addComp(d.data);break;
+    case 'abort':addComp(d.data||'Command aborted');break;
     case 'thinking':appendThk(d.data);break;
     case 'usage':updU(d.data);break;
   }
 }
 
 function setInfo(t){var el=document.getElementById('sInfo');if(el)el.textContent=t;}
+
+function clearChat(){M.innerHTML='';streamBuf='';curBlock=null;persistC();sd();}
 
 function createAsstBlk(){var b=document.createElement('div');b.className='mb asst';b.innerHTML='<div class="ct"><span class="cursor"></span></div>';M.appendChild(b);return b;}
 function appendS(t){if(!curBlock)return;streamBuf+=t;var c=curBlock.querySelector('.ct');if(c)c.innerHTML=md(streamBuf)+'<span class="cursor"></span>';}

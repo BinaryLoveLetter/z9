@@ -16,11 +16,11 @@ import (
 
 // ToolDef 工具定义（用户注册时提供）
 type ToolDef struct {
-	Name        string
-	Description string
-	Parameters  []schema.Field    // 运行时 schema
-	IsReadOnly  bool
-	IsConcurrencySafe bool       // 是否可与其他工具并发执行
+	Name              string
+	Description       string
+	Parameters        []schema.Field // 运行时 schema
+	IsReadOnly        bool
+	IsConcurrencySafe bool // 是否可与其他工具并发执行
 }
 
 // Tool 工具接口 — 所有工具必须实现此接口
@@ -65,18 +65,59 @@ func ExecuteTool(ctx context.Context, tool Tool, input map[string]any, toolCtx t
 			IsError: true,
 		}, nil
 	case "ask":
-		// 需要用户确认时，在交互模式下应暂停等待
-		// 非交互模式下直接拒绝
-		if toolCtx.Permissions == nil || toolCtx.Permissions.Mode == types.ModeAuto {
+		if toolCtx.Runtime == nil {
 			return types.ToolResult{
 				Error:   fmt.Sprintf("requires user approval: %s", decision.Reason),
+				IsError: true,
+			}, nil
+		}
+		approval := toolCtx.Runtime.RequestPermission(ctx, types.PermissionRequestData{
+			ToolName:  tool.Info().Name,
+			Input:     input,
+			Reason:    decision.Reason,
+			Rule:      decision.Rule,
+			SessionID: toolCtx.SessionID,
+			CallID:    toolCtx.CallID,
+		})
+		if approval.Behavior != "allow" {
+			reason := approval.Reason
+			if reason == "" {
+				reason = "user denied permission"
+			}
+			return types.ToolResult{
+				Error:   fmt.Sprintf("permission denied: %s", reason),
+				IsError: true,
+			}, nil
+		}
+		break
+	}
+
+	if toolCtx.Runtime != nil {
+		hookDecision := toolCtx.Runtime.PreToolUse(ctx, types.ToolHookData{
+			ToolName:  tool.Info().Name,
+			Input:     input,
+			SessionID: toolCtx.SessionID,
+			CallID:    toolCtx.CallID,
+		})
+		if hookDecision.Outcome == "deny" {
+			return types.ToolResult{
+				Error:   fmt.Sprintf("blocked by hook: %s", hookDecision.Message),
 				IsError: true,
 			}, nil
 		}
 	}
 
 	// Step 3: 执行工具
-	return tool.Execute(ctx, input, toolCtx)
+	result, err := tool.Execute(ctx, input, toolCtx)
+	if toolCtx.Runtime != nil {
+		toolCtx.Runtime.PostToolUse(ctx, types.ToolHookData{
+			ToolName:  tool.Info().Name,
+			Input:     input,
+			SessionID: toolCtx.SessionID,
+			CallID:    toolCtx.CallID,
+		}, result)
+	}
+	return result, err
 }
 
 // ============================================================================

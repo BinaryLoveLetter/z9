@@ -217,22 +217,37 @@ func (db *DB) SaveMessage(msg *types.Message) error {
 	if msg.ID == "" {
 		msg.ID = newUUID()
 	}
-	msg.CreatedAt = time.Unix(now, 0)
-	msg.UpdatedAt = time.Unix(now, 0)
+
+	createdAt := now
+	if !msg.CreatedAt.IsZero() {
+		createdAt = msg.CreatedAt.Unix()
+	}
 
 	_, err = db.conn.Exec(
 		`INSERT INTO messages (id, session_id, role, parts, model, created_at, updated_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		msg.ID, msg.SessionID, string(msg.Role), partsJSON, msg.Model, now, now,
+		 VALUES (?, ?, ?, ?, ?, ?, ?)
+		 ON CONFLICT(id) DO UPDATE SET
+		   session_id=excluded.session_id,
+		   role=excluded.role,
+		   parts=excluded.parts,
+		   model=excluded.model,
+		   updated_at=excluded.updated_at`,
+		msg.ID, msg.SessionID, string(msg.Role), partsJSON, msg.Model, createdAt, now,
 	)
 	if err != nil {
 		return fmt.Errorf("保存消息失败: %w", err)
 	}
 
-	// 更新会话的消息计数
+	msg.CreatedAt = time.Unix(createdAt, 0)
+	msg.UpdatedAt = time.Unix(now, 0)
+
+	// 更新会话的真实消息计数
 	db.conn.Exec(
-		`UPDATE sessions SET message_count = message_count + 1, updated_at = ?
-		 WHERE id = ?`, now, msg.SessionID,
+		`UPDATE sessions SET message_count = (
+		    SELECT COUNT(*) FROM messages WHERE session_id = ?
+		 ), updated_at = ?
+		 WHERE id = ?`,
+		msg.SessionID, now, msg.SessionID,
 	)
 
 	return nil
@@ -310,12 +325,20 @@ func unmarshalParts(jsonStr string) ([]types.ContentPart, error) {
 			var t types.TextContent
 			json.Unmarshal(w.Data, &t)
 			parts[i] = t
+		case types.ContentThinking:
+			var t types.ReasoningContent
+			json.Unmarshal(w.Data, &t)
+			parts[i] = t
 		case types.ContentToolCall:
 			var t types.ToolCall
 			json.Unmarshal(w.Data, &t)
 			parts[i] = t
 		case types.ContentToolResult:
 			var t types.ToolResult
+			json.Unmarshal(w.Data, &t)
+			parts[i] = t
+		case types.ContentFinish:
+			var t types.Finish
 			json.Unmarshal(w.Data, &t)
 			parts[i] = t
 		}

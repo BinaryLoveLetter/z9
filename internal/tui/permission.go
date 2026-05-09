@@ -7,6 +7,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 
 	"github.com/z9-ai/z9/internal/harness"
+	"github.com/z9-ai/z9/internal/types"
 )
 
 // ============================================================================
@@ -50,6 +51,38 @@ func NewPermDialog(td *harness.ToolCallData, content string) PermDialogModel {
 		ToolInput:   detail,
 		FileContent: content,
 	}
+}
+
+func NewPermDialogFromRequest(data types.PermissionRequestData) PermDialogModel {
+	td := harness.ToolCallData{
+		ID:     data.CallID,
+		Name:   data.ToolName,
+		Input:  data.Input,
+		Status: "pending",
+	}
+	return NewPermDialog(&td, permissionPreview(data))
+}
+
+func permissionPreview(data types.PermissionRequestData) string {
+	switch data.ToolName {
+	case "write":
+		if content, ok := data.Input["content"]; ok {
+			return fmt.Sprintf("%v", content)
+		}
+	case "edit":
+		oldText := fmt.Sprintf("%v", data.Input["old_string"])
+		newText := fmt.Sprintf("%v", data.Input["new_string"])
+		return fmt.Sprintf("Old:\n%s\n\nNew:\n%s", oldText, newText)
+	case "patch":
+		oldLines := fmt.Sprintf("%v", data.Input["old_lines"])
+		newLines := fmt.Sprintf("%v", data.Input["new_lines"])
+		return fmt.Sprintf("Old:\n%s\n\nNew:\n%s", oldLines, newLines)
+	case "bash":
+		if reason := strings.TrimSpace(data.Reason); reason != "" {
+			return "Reason: " + reason
+		}
+	}
+	return strings.TrimSpace(data.Reason)
 }
 
 func (p PermDialogModel) View(width, height int) string {

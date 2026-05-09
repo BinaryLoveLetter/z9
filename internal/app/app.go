@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"os/exec"
 	"strings"
 	"time"
 
@@ -10,7 +11,9 @@ import (
 	"github.com/z9-ai/z9/internal/commands"
 	"github.com/z9-ai/z9/internal/config"
 	"github.com/z9-ai/z9/internal/db"
+	"github.com/z9-ai/z9/internal/goal"
 	"github.com/z9-ai/z9/internal/harness"
+	"github.com/z9-ai/z9/internal/hooks"
 	"github.com/z9-ai/z9/internal/permission"
 	"github.com/z9-ai/z9/internal/provider"
 	"github.com/z9-ai/z9/internal/safety"
@@ -33,6 +36,10 @@ type App struct {
 	CommandRegistry  *commands.Registry
 	AgentRegistry    *agent.Registry
 	AgentMailbox     *agent.Mailbox
+	GoalManager      *goal.GoalManager
+	CommandServices  *commands.ServiceContext
+	HookEngine       *hooks.Engine
+	ToolRuntime      *ToolRuntime
 	PermissionEngine *permission.Engine
 	FileChecker      *safety.FileChecker
 	ExecPolicy       *safety.ExecPolicy
@@ -80,12 +87,14 @@ func New(cfg *config.Config) (*App, error) {
 	app.PermissionEngine.AddRules(permission.DefaultAllowRules())
 	app.PermissionEngine.AddRules(permission.SafeGitRules())
 	app.PermissionEngine.AddRules(permission.SafeNpmRules())
+	app.PermissionEngine.AddRules(permission.SafeBuildRules())
 
 	// 5. 初始化安全检查
 	app.FileChecker = safety.DefaultFileChecker()
 	app.FileChecker.WritableRoots = []string{cfg.WorkingDir}
 
 	app.ExecPolicy = safety.NewExecPolicy()
+	app.HookEngine = hooks.NewEngine()
 
 	// 6. 初始化沙箱
 	sboxConfig := sandbox.DefaultConfig()
@@ -93,15 +102,20 @@ func New(cfg *config.Config) (*App, error) {
 	sboxConfig.ReadablePaths = []string{cfg.WorkingDir}
 	sboxConfig.WritablePaths = []string{cfg.WorkingDir}
 	app.SandboxManager = sandbox.NewManager(sboxConfig)
+	app.ToolRuntime = &ToolRuntime{
+		SandboxManager: app.SandboxManager,
+		HookEngine:     app.HookEngine,
+	}
 
 	// 7. 初始化 Agent 注册表
 	app.AgentRegistry = agent.NewRegistry()
 	app.AgentMailbox = agent.NewMailbox()
+	app.GoalManager = goal.NewManager()
 
 	// 8. 初始化命令注册中心
 	app.CommandRegistry = commands.NewRegistry()
-	svc := app.buildServiceContext()
-	app.CommandRegistry.RegisterAll(commands.BuiltinCommands(svc))
+	app.CommandServices = app.buildServiceContext()
+	app.CommandRegistry.RegisterAll(commands.BuiltinCommands(app.CommandServices))
 
 	return app, nil
 }
@@ -138,7 +152,9 @@ func (a *App) NewHarness(sessionID *string, maxTurns int) (*harness.Harness, *ty
 
 	systemPrompt := "你是 Z9，一个高效的 AI 编程智能体。你帮助用户完成软件工程任务。\n\n行为准则:\n- 始终用简体中文回复用户\n- 工具操作成功后不要再次验证（如不要 read 刚 write 的文件，不要 ls 刚创建的目录）\n- 当任务完成时直接总结结果，避免多余的检查步骤\n- 优先使用尽可能少的工具调用完成任务"
 
-	return harness.New(defaultProvider, systemPrompt, tools.BuiltinTools(a.Config.WorkingDir), a.DB, sid, maxTurns, a.Config.MaxToolCallsPerTurn, a.Config.PermissionMode, a.PermissionEngine), session, nil
+	h := harness.New(defaultProvider, systemPrompt, tools.BuiltinTools(a.Config.WorkingDir), a.DB, sid, maxTurns, a.Config.MaxToolCallsPerTurn, a.Config.PermissionMode, a.PermissionEngine)
+	h.SetRuntime(a.ToolRuntime)
+	return h, session, nil
 }
 
 // Shutdown 优雅关闭
@@ -149,12 +165,69 @@ func (a *App) Shutdown() error {
 	return nil
 }
 
+// ToolRuntime bridges app-level services into tool execution without coupling tools to App.
+type ToolRuntime struct {
+	SandboxManager *sandbox.Manager
+	HookEngine     *hooks.Engine
+	Permission     types.PermissionRequester
+}
+
+func (r *ToolRuntime) PrepareCommand(ctx context.Context, cmd *exec.Cmd) (*exec.Cmd, error) {
+	if r == nil || r.SandboxManager == nil {
+		return cmd, nil
+	}
+	return r.SandboxManager.Prepare(ctx, cmd)
+}
+
+func (r *ToolRuntime) PreToolUse(ctx context.Context, data types.ToolHookData) types.HookDecision {
+	if r == nil || r.HookEngine == nil {
+		return types.HookDecision{Outcome: "allow"}
+	}
+	decision := r.HookEngine.OnPreToolUse(ctx, hooks.PreToolUseData{
+		ToolName:  data.ToolName,
+		Input:     data.Input,
+		SessionID: data.SessionID,
+	})
+	return types.HookDecision{
+		Outcome:      string(decision.Outcome),
+		Message:      decision.Message,
+		ModifiedData: decision.ModifiedData,
+	}
+}
+
+func (r *ToolRuntime) PostToolUse(ctx context.Context, data types.ToolHookData, result types.ToolResult) {
+	if r == nil || r.HookEngine == nil {
+		return
+	}
+	output := result.Content
+	if result.IsError && result.Error != "" {
+		output = result.Error
+	}
+	_ = r.HookEngine.OnPostToolUse(ctx, hooks.PostToolUseData{
+		ToolName:  data.ToolName,
+		Input:     data.Input,
+		Output:    output,
+		IsError:   result.IsError,
+		SessionID: data.SessionID,
+	})
+}
+
+func (r *ToolRuntime) RequestPermission(ctx context.Context, data types.PermissionRequestData) types.PermissionDecision {
+	if r != nil && r.Permission != nil {
+		return r.Permission.RequestPermission(ctx, data)
+	}
+	return types.PermissionDecision{
+		Behavior: "deny",
+		Reason:   "interactive permission approval is unavailable",
+	}
+}
+
 // ============================================================================
 // buildServiceContext — 构建命令服务上下文
 // ============================================================================
 
 func (a *App) buildServiceContext() *commands.ServiceContext {
-	return &commands.ServiceContext{
+	svc := &commands.ServiceContext{
 		WorkingDir:      a.Config.WorkingDir,
 		DefaultModel:    a.Config.DefaultModel,
 		DefaultProvider: a.Config.DefaultProvider,
@@ -164,6 +237,38 @@ func (a *App) buildServiceContext() *commands.ServiceContext {
 		DBPath:          a.Config.DataDir,
 		MaxTurns:        a.Config.MaxTurns,
 	}
+
+	if a.GoalManager != nil {
+		svc.GoalCreate = func(description string, tokenBudget uint32) (string, error) {
+			if tokenBudget == 0 {
+				tokenBudget = 100000
+			}
+			g := a.GoalManager.Create(description, tokenBudget, 0)
+			return g.ID, nil
+		}
+		svc.GoalList = func() []commands.GoalInfo {
+			goals := a.GoalManager.List()
+			out := make([]commands.GoalInfo, 0, len(goals))
+			for _, g := range goals {
+				out = append(out, commands.GoalInfo{
+					ID:            g.ID,
+					Description:   g.Description,
+					Status:        string(g.Status),
+					TokenProgress: g.Accounting.ProgressPercent(),
+				})
+			}
+			return out
+		}
+		svc.GoalResume = func(id string) error {
+			g, ok := a.GoalManager.Get(id)
+			if !ok {
+				return fmt.Errorf("goal not found: %s", id)
+			}
+			return g.Resume()
+		}
+	}
+
+	return svc
 }
 
 // RunInteractive 交互模式入口（CLI 流式输出）

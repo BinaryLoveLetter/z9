@@ -364,10 +364,9 @@ func (p *openAIProvider) processStream(body io.Reader, ch chan<- types.ProviderE
 	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
 
 	var (
-		textBuf         strings.Builder
-		currentToolID   string
-		currentToolName string
-		toolInputBuf    strings.Builder
+		textBuf strings.Builder
+		tools   = make(map[int]*streamToolState)
+		order   []int
 	)
 
 	for scanner.Scan() {
@@ -412,30 +411,30 @@ func (p *openAIProvider) processStream(body io.Reader, ch chan<- types.ProviderE
 
 		// 工具调用增量
 		if len(delta.ToolCalls) > 0 {
-			tc := delta.ToolCalls[0]
-			if tc.ID != "" {
-				currentToolID = tc.ID
-				currentToolName = tc.Function.Name
-				toolInputBuf.Reset()
-			}
-			if tc.Function.Arguments != "" {
-				toolInputBuf.WriteString(tc.Function.Arguments)
+			for _, tc := range delta.ToolCalls {
+				index := tc.Index
+				state, ok := tools[index]
+				if !ok {
+					state = &streamToolState{}
+					tools[index] = state
+					order = append(order, index)
+				}
+				if tc.ID != "" {
+					state.id = tc.ID
+				}
+				if tc.Function.Name != "" {
+					state.name = tc.Function.Name
+				}
+				if tc.Function.Arguments != "" {
+					state.arguments.WriteString(tc.Function.Arguments)
+				}
 			}
 		}
 
 		// finish_reason
 		finish := chunk.Choices[0].FinishReason
 		if finish != "" {
-			if currentToolID != "" {
-				ch <- types.ProviderEvent{
-					Type: types.EventToolUseStart,
-					Tool: &types.ToolCall{
-						ID:    currentToolID,
-						Name:  currentToolName,
-						Input: toolInputBuf.String(),
-					},
-				}
-			}
+			emitStreamToolCalls(ch, tools, order)
 			if textBuf.Len() > 0 {
 				ch <- types.ProviderEvent{Type: types.EventContentStop}
 			}
@@ -452,17 +451,31 @@ func (p *openAIProvider) processStream(body io.Reader, ch chan<- types.ProviderE
 	if textBuf.Len() > 0 {
 		ch <- types.ProviderEvent{Type: types.EventContentStop}
 	}
-	if currentToolID != "" {
+	emitStreamToolCalls(ch, tools, order)
+	ch <- types.ProviderEvent{Type: types.EventComplete}
+}
+
+type streamToolState struct {
+	id        string
+	name      string
+	arguments strings.Builder
+}
+
+func emitStreamToolCalls(ch chan<- types.ProviderEvent, tools map[int]*streamToolState, order []int) {
+	for _, index := range order {
+		state := tools[index]
+		if state == nil || state.id == "" || state.name == "" {
+			continue
+		}
 		ch <- types.ProviderEvent{
 			Type: types.EventToolUseStart,
 			Tool: &types.ToolCall{
-				ID:    currentToolID,
-				Name:  currentToolName,
-				Input: toolInputBuf.String(),
+				ID:    state.id,
+				Name:  state.name,
+				Input: state.arguments.String(),
 			},
 		}
 	}
-	ch <- types.ProviderEvent{Type: types.EventComplete}
 }
 
 // ============================================================================
@@ -531,6 +544,7 @@ type openAIContentBlock struct {
 }
 
 type openAIToolCall struct {
+	Index    int                `json:"index,omitempty"`
 	ID       string             `json:"id"`
 	Type     string             `json:"type"`
 	Function openAIFunctionCall `json:"function"`

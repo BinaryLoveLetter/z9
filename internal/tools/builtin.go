@@ -56,7 +56,10 @@ func (t *ReadTool) Execute(ctx context.Context, input map[string]any, toolCtx ty
 		return types.ToolResult{Error: "file_path is required", IsError: true}, nil
 	}
 
-	fullPath := resolvePath(t.workingDir, path)
+	fullPath, err := resolveSafePath(t.workingDir, path)
+	if err != nil {
+		return types.ToolResult{Error: err.Error(), IsError: true}, nil
+	}
 	content, err := os.ReadFile(fullPath)
 	if err != nil {
 		return types.ToolResult{Error: fmt.Sprintf("读取文件失败: %v", err), IsError: true}, nil
@@ -103,7 +106,10 @@ func (t *WriteTool) Execute(ctx context.Context, input map[string]any, toolCtx t
 	path := getString(input, "file_path")
 	content := getString(input, "content")
 
-	fullPath := resolvePath(t.workingDir, path)
+	fullPath, err := resolveSafePath(t.workingDir, path)
+	if err != nil {
+		return types.ToolResult{Error: err.Error(), IsError: true}, nil
+	}
 
 	if err := patch.AtomicWriteFile(fullPath, []byte(content)); err != nil {
 		return types.ToolResult{Error: fmt.Sprintf("写入文件失败: %v", err), IsError: true}, nil
@@ -117,14 +123,13 @@ func (t *WriteTool) Execute(ctx context.Context, input map[string]any, toolCtx t
 
 func (t *WriteTool) CheckPermissions(input map[string]any, ctx types.ToolContext) types.PermissionDecision {
 	path := getString(input, "file_path")
-	permStr := permission.BuildPermissionString("write", path)
 
 	if ctx.PermChecker != nil {
-		return ctx.PermChecker.Check("write", permStr, ctx)
+		return ctx.PermChecker.Check("write", path, ctx)
 	}
-	engine := permission.NewEngine(ctx.Permissions.Mode)
+	engine := permission.NewEngine(permissionMode(ctx))
 	engine.AddRules(permission.DefaultDenyRules())
-	return engine.Check("write", permStr, ctx)
+	return engine.Check("write", path, ctx)
 }
 
 // ============================================================================
@@ -149,7 +154,10 @@ func (t *EditTool) Execute(ctx context.Context, input map[string]any, toolCtx ty
 	newStr := getString(input, "new_string")
 	replaceAll := getBool(input, "replace_all")
 
-	fullPath := resolvePath(t.workingDir, filePath)
+	fullPath, err := resolveSafePath(t.workingDir, filePath)
+	if err != nil {
+		return types.ToolResult{Error: err.Error(), IsError: true}, nil
+	}
 
 	content, err := os.ReadFile(fullPath)
 	if err != nil {
@@ -184,14 +192,13 @@ func (t *EditTool) Execute(ctx context.Context, input map[string]any, toolCtx ty
 
 func (t *EditTool) CheckPermissions(input map[string]any, ctx types.ToolContext) types.PermissionDecision {
 	path := getString(input, "file_path")
-	permStr := permission.BuildPermissionString("edit", path)
 
 	if ctx.PermChecker != nil {
-		return ctx.PermChecker.Check("edit", permStr, ctx)
+		return ctx.PermChecker.Check("edit", path, ctx)
 	}
-	engine := permission.NewEngine(ctx.Permissions.Mode)
+	engine := permission.NewEngine(permissionMode(ctx))
 	engine.AddRules(permission.DefaultDenyRules())
-	return engine.Check("edit", permStr, ctx)
+	return engine.Check("edit", path, ctx)
 }
 
 // ============================================================================
@@ -224,7 +231,12 @@ func (t *PatchTool) Execute(ctx context.Context, input map[string]any, toolCtx t
 		NewLines:      newLines,
 	}}
 
-	if err := patch.ApplyToFile(resolvePath(t.workingDir, filePath), &patch.Patch{Hunks: hunks}); err != nil {
+	fullPath, err := resolveSafePath(t.workingDir, filePath)
+	if err != nil {
+		return types.ToolResult{Error: err.Error(), IsError: true}, nil
+	}
+
+	if err := patch.ApplyToFile(fullPath, &patch.Patch{Hunks: hunks}); err != nil {
 		return types.ToolResult{Error: fmt.Sprintf("patch 应用失败: %v", err), IsError: true}, nil
 	}
 
@@ -236,14 +248,13 @@ func (t *PatchTool) Execute(ctx context.Context, input map[string]any, toolCtx t
 
 func (t *PatchTool) CheckPermissions(input map[string]any, ctx types.ToolContext) types.PermissionDecision {
 	path := getString(input, "file_path")
-	permStr := permission.BuildPermissionString("patch", path)
 
 	if ctx.PermChecker != nil {
-		return ctx.PermChecker.Check("patch", permStr, ctx)
+		return ctx.PermChecker.Check("patch", path, ctx)
 	}
-	engine := permission.NewEngine(ctx.Permissions.Mode)
+	engine := permission.NewEngine(permissionMode(ctx))
 	engine.AddRules(permission.DefaultDenyRules())
-	return engine.Check("patch", permStr, ctx)
+	return engine.Check("patch", path, ctx)
 }
 
 // ============================================================================
@@ -279,6 +290,13 @@ func (t *BashTool) Execute(ctx context.Context, input map[string]any, toolCtx ty
 		cmd = exec.CommandContext(cmdCtx, "sh", "-c", command)
 	}
 	cmd.Dir = t.workingDir
+	if toolCtx.Runtime != nil {
+		wrapped, err := toolCtx.Runtime.PrepareCommand(cmdCtx, cmd)
+		if err != nil {
+			return types.ToolResult{Error: fmt.Sprintf("沙箱拒绝命令: %v", err), IsError: true}, nil
+		}
+		cmd = wrapped
+	}
 
 	output, err := cmd.CombinedOutput()
 
@@ -307,16 +325,16 @@ func (t *BashTool) Execute(ctx context.Context, input map[string]any, toolCtx ty
 
 func (t *BashTool) CheckPermissions(input map[string]any, ctx types.ToolContext) types.PermissionDecision {
 	command := getString(input, "command")
-	permStr := permission.BuildPermissionString("bash", command)
 
 	if ctx.PermChecker != nil {
-		return ctx.PermChecker.Check("bash", permStr, ctx)
+		return ctx.PermChecker.Check("bash", command, ctx)
 	}
-	engine := permission.NewEngine(ctx.Permissions.Mode)
+	engine := permission.NewEngine(permissionMode(ctx))
 	engine.AddRules(permission.DefaultDenyRules())
 	engine.AddRules(permission.SafeGitRules())
 	engine.AddRules(permission.SafeNpmRules())
-	return engine.Check("bash", permStr, ctx)
+	engine.AddRules(permission.SafeBuildRules())
+	return engine.Check("bash", command, ctx)
 }
 
 // ============================================================================
@@ -341,7 +359,11 @@ func (t *GrepTool) Execute(ctx context.Context, input map[string]any, toolCtx ty
 	if searchPath == "" {
 		searchPath = t.workingDir
 	} else {
-		searchPath = resolvePath(t.workingDir, searchPath)
+		var err error
+		searchPath, err = resolveSafePath(t.workingDir, searchPath)
+		if err != nil {
+			return types.ToolResult{Error: err.Error(), IsError: true}, nil
+		}
 	}
 	fileGlob := getString(input, "glob")
 
@@ -387,7 +409,11 @@ func (t *GlobTool) Execute(ctx context.Context, input map[string]any, toolCtx ty
 	if searchPath == "" {
 		searchPath = t.workingDir
 	} else {
-		searchPath = resolvePath(t.workingDir, searchPath)
+		var err error
+		searchPath, err = resolveSafePath(t.workingDir, searchPath)
+		if err != nil {
+			return types.ToolResult{Error: err.Error(), IsError: true}, nil
+		}
 	}
 
 	matches, err := filepath.Glob(filepath.Join(searchPath, pattern))
@@ -441,7 +467,11 @@ func (t *LSTool) Execute(ctx context.Context, input map[string]any, toolCtx type
 	if path == "" {
 		path = t.workingDir
 	} else {
-		path = resolvePath(t.workingDir, path)
+		var err error
+		path, err = resolveSafePath(t.workingDir, path)
+		if err != nil {
+			return types.ToolResult{Error: err.Error(), IsError: true}, nil
+		}
 	}
 
 	entries, err := os.ReadDir(path)
@@ -475,11 +505,44 @@ func (t *LSTool) Execute(ctx context.Context, input map[string]any, toolCtx type
 // 辅助函数
 // ============================================================================
 
-func resolvePath(workingDir, path string) string {
-	if filepath.IsAbs(path) {
-		return path
+func resolveSafePath(workingDir, path string) (string, error) {
+	if strings.TrimSpace(path) == "" {
+		return "", fmt.Errorf("path is required")
 	}
-	return filepath.Join(workingDir, path)
+
+	base, err := filepath.Abs(workingDir)
+	if err != nil {
+		return "", fmt.Errorf("解析工作目录失败: %w", err)
+	}
+
+	var full string
+	if filepath.IsAbs(path) {
+		full = path
+	} else {
+		full = filepath.Join(base, path)
+	}
+
+	full, err = filepath.Abs(full)
+	if err != nil {
+		return "", fmt.Errorf("解析路径失败: %w", err)
+	}
+
+	rel, err := filepath.Rel(base, full)
+	if err != nil {
+		return "", fmt.Errorf("解析相对路径失败: %w", err)
+	}
+	if rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) || filepath.IsAbs(rel) {
+		return "", fmt.Errorf("拒绝访问工作目录外路径: %s", path)
+	}
+
+	return full, nil
+}
+
+func permissionMode(ctx types.ToolContext) types.PermissionMode {
+	if ctx.Permissions == nil || ctx.Permissions.Mode == "" {
+		return types.ModeDefault
+	}
+	return ctx.Permissions.Mode
 }
 
 func getString(input map[string]any, key string) string {

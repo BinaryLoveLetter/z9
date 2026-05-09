@@ -9,6 +9,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
+	"github.com/z9-ai/z9/internal/commands"
 	"github.com/z9-ai/z9/internal/harness"
 	"github.com/z9-ai/z9/internal/types"
 )
@@ -37,6 +38,7 @@ const (
 	EventStreamDone
 	EventToolUse
 	EventToolResult
+	EventPermissionRequest
 	EventError
 )
 
@@ -82,12 +84,16 @@ type Model struct {
 
 	harness  *harness.Harness
 	session  *types.Session
+	commands *commands.Registry
+	services *commands.ServiceContext
 	ctx      context.Context
 	cancel   context.CancelFunc
 	demoMode bool
 
 	// 权限弹窗
-	permDialog PermDialogModel
+	permDialog       PermDialogModel
+	permissionBroker *PermissionBroker
+	activePermission *permissionRequest
 }
 
 // ChatMessage 聊天消息（UI 层）
@@ -106,15 +112,25 @@ type ChatMessage struct {
 // ============================================================================
 
 func NewModel() Model {
+	eventCh := make(chan Event, 100)
+	permissionBroker := NewPermissionBroker()
+	permissionBroker.SetNotify(func() {
+		select {
+		case eventCh <- EventPermissionRequest:
+		default:
+		}
+	})
+
 	return Model{
-		page:      PageChat,
-		chat:      NewChatModel(),
-		help:      NewHelpModel(),
-		dialog:    NewDialogModel(),
-		logs:      NewLogsPage(),
-		eventCh:   make(chan Event, 100),
-		statusBar: statusBarContent("Demo 模式", 0, 0, "demo"),
-		demoMode:  true,
+		page:             PageChat,
+		chat:             NewChatModel(),
+		help:             NewHelpModel(),
+		dialog:           NewDialogModel(),
+		logs:             NewLogsPage(),
+		eventCh:          eventCh,
+		statusBar:        statusBarContent("Demo 模式", 0, 0, "demo"),
+		demoMode:         true,
+		permissionBroker: permissionBroker,
 	}
 }
 
@@ -179,6 +195,19 @@ func (m *Model) handleEvent(event Event) (tea.Model, tea.Cmd) {
 		return m, m.listenEvents()
 
 	case EventToolResult:
+		return m, m.listenEvents()
+
+	case EventPermissionRequest:
+		if m.permissionBroker == nil {
+			return m, m.listenEvents()
+		}
+		req, ok := m.permissionBroker.NextRequest()
+		if !ok {
+			return m, m.listenEvents()
+		}
+		m.activePermission = req
+		m.permDialog = NewPermDialogFromRequest(req.data)
+		m.page = PagePermDialog
 		return m, m.listenEvents()
 
 	case EventError:
@@ -400,10 +429,40 @@ func (m *Model) handlePermDialogKey(key string) (tea.Model, tea.Cmd) {
 func (m *Model) confirmPermAction() (tea.Model, tea.Cmd) {
 	m.page = PageChat
 	switch m.permDialog.Action() {
-	case PermAllow, PermAllowSession:
-		m.eventCh <- EventConfirm
+	case PermAllow:
+		if m.activePermission != nil {
+			m.activePermission.respond(types.PermissionDecision{
+				Behavior: "allow",
+				Reason:   "approved by user",
+			})
+			m.activePermission = nil
+		} else {
+			m.eventCh <- EventConfirm
+		}
+	case PermAllowSession:
+		if m.activePermission != nil {
+			if m.permissionBroker != nil {
+				m.permissionBroker.AllowSession(m.activePermission)
+			} else {
+				m.activePermission.respond(types.PermissionDecision{
+					Behavior: "allow",
+					Reason:   "approved for session by user",
+				})
+			}
+			m.activePermission = nil
+		} else {
+			m.eventCh <- EventConfirm
+		}
 	case PermDeny:
-		m.eventCh <- EventCancel
+		if m.activePermission != nil {
+			m.activePermission.respond(types.PermissionDecision{
+				Behavior: "deny",
+				Reason:   "denied by user",
+			})
+			m.activePermission = nil
+		} else {
+			m.eventCh <- EventCancel
+		}
 	}
 	return m, m.listenEvents()
 }
@@ -606,50 +665,130 @@ func (m *Model) drainRemainingEvents() {
 }
 
 func (m *Model) handleSlashCommand(cmd string) (tea.Model, tea.Cmd) {
-	switch {
-	case strings.HasPrefix(cmd, "/help"):
-		m.page = PageHelp
-	case strings.HasPrefix(cmd, "/exit"), strings.HasPrefix(cmd, "/quit"):
+	name, args := parseSlashCommand(cmd)
+	if name == "/exit" || name == "/quit" || name == "/q" {
 		m.page = PageDialog
 		m.dialog = NewConfirmDialog("确认退出", "确定要退出 Z9 吗？(y/n)")
-	case strings.HasPrefix(cmd, "/clear"):
-		m.messages = nil
-	case strings.HasPrefix(cmd, "/model"):
-		return m, m.listModels()
-	case strings.HasPrefix(cmd, "/sessions"):
-		return m, m.listSessions()
-	default:
+		return m, nil
+	}
+
+	if m.commands == nil {
 		m.messages = append(m.messages, ChatMessage{
 			Role:    "error",
-			Content: fmt.Sprintf("未知命令: %s。使用 /help 查看可用命令。", cmd),
+			Content: "命令系统未初始化。",
 			IsError: true,
 		})
+		return m, nil
 	}
+
+	command, ok := m.commands.Get(name)
+	if !ok {
+		m.messages = append(m.messages, ChatMessage{
+			Role:    "error",
+			Content: fmt.Sprintf("未知命令: %s。使用 /help 查看可用命令。", name),
+			IsError: true,
+		})
+		return m, nil
+	}
+
+	result, err := command.Handler.Handle(context.Background(), args, m.commandContext())
+	if err != nil {
+		m.messages = append(m.messages, ChatMessage{
+			Role:    "error",
+			Content: fmt.Sprintf("命令执行失败: %v", err),
+			IsError: true,
+		})
+		return m, nil
+	}
+
+	if clear, _ := result.Metadata["clear"].(bool); clear {
+		m.messages = nil
+	}
+
+	switch result.Action {
+	case commands.ActionAbort:
+		m.page = PageDialog
+		m.dialog = NewConfirmDialog("确认退出", "确定要退出 Z9 吗？(y/n)")
+	case commands.ActionCompact:
+		// 已由服务回调完成压缩，UI 只展示命令结果。
+	}
+
+	if command.Def.Type == commands.PromptCommand && result.Content != "" {
+		return m.submitPromptFromCommand(result.Content)
+	}
+
+	if result.Content != "" {
+		m.messages = append(m.messages, ChatMessage{
+			Role:    "system",
+			Content: result.Content,
+		})
+	}
+
 	return m, nil
 }
 
-func (m *Model) listModels() tea.Cmd {
-	var sb strings.Builder
-	sb.WriteString("可用模型:\n")
-	if m.harness == nil {
-		m.messages = append(m.messages, ChatMessage{Role: "system", Content: "未连接 AI Provider"})
-		return nil
+func parseSlashCommand(input string) (string, []string) {
+	fields := strings.Fields(input)
+	if len(fields) == 0 {
+		return "", nil
 	}
-	model := m.harness.Model()
-	sb.WriteString(fmt.Sprintf("\n  当前: **%s** (%s)\n\n", model.Name, model.ID))
-	// 列出 .z9.toml 中配置的所有 provider
-	sb.WriteString("配置文件中的 Provider 可通过修改 .z9.toml 的 default_provider 切换:\n")
-	sb.WriteString("  deepseek / openai / anthropic\n")
-	m.messages = append(m.messages, ChatMessage{Role: "system", Content: sb.String()})
-	return nil
+	return fields[0], fields[1:]
 }
 
-func (m *Model) listSessions() tea.Cmd {
-	m.messages = append(m.messages, ChatMessage{
-		Role:    "system",
-		Content: "会话功能待实现。将支持:\n- 列出历史会话\n- 切换/恢复会话\n- 创建新会话",
-	})
-	return nil
+func (m *Model) commandContext() commands.CommandContext {
+	sessionID := ""
+	if m.session != nil {
+		sessionID = m.session.ID
+	}
+	workingDir := ""
+	if m.services != nil {
+		workingDir = m.services.WorkingDir
+	}
+	return commands.CommandContext{
+		SessionID:  sessionID,
+		WorkingDir: workingDir,
+		Messages:   m.harnessMessages(),
+		Services:   m.services,
+	}
+}
+
+func (m *Model) harnessMessages() []types.Message {
+	if m.harness == nil {
+		return nil
+	}
+	return m.harness.Messages()
+}
+
+func (m *Model) submitPromptFromCommand(prompt string) (tea.Model, tea.Cmd) {
+	if m.running {
+		return m, nil
+	}
+	m.history = append(m.history, prompt)
+	m.historyIdx = len(m.history)
+	m.messages = append(m.messages, ChatMessage{Role: "user", Content: prompt})
+	m.input = ""
+	m.cursorPos = 0
+	m.scrollOffset = 0
+	m.running = true
+	m.streaming = true
+	m.streamMu.Lock()
+	m.streamBuf.Reset()
+	m.streamMu.Unlock()
+
+	if m.demoMode {
+		go m.demoRespond(prompt)
+	} else if m.harness != nil {
+		go m.realRespond(prompt)
+	} else {
+		m.messages = append(m.messages, ChatMessage{
+			Role:    "error",
+			Content: "未配置 AI Provider。请设置 API Key 环境变量后重启。",
+			IsError: true,
+		})
+		m.running = false
+		m.streaming = false
+	}
+	return m, nil
 }
 
 // ============================================================================
@@ -816,6 +955,22 @@ func (m *Model) SetHarness(h *harness.Harness, session *types.Session) {
 					})
 				}
 			}
+		}
+	}
+	if h != nil && m.permissionBroker != nil {
+		h.SetPermissionRequester(m.permissionBroker)
+	}
+}
+
+func (m *Model) SetCommands(registry *commands.Registry, services *commands.ServiceContext) {
+	m.commands = registry
+	m.services = services
+	if m.services != nil {
+		m.services.OnCompact = func() error {
+			if m.harness == nil {
+				return fmt.Errorf("Harness 未初始化")
+			}
+			return m.harness.Compact(context.Background())
 		}
 	}
 }

@@ -246,7 +246,7 @@ func BuiltinCommands(svc *ServiceContext) []*Command {
 		},
 		{
 			Def: CommandDef{Name: "/init", Description: "初始化项目配置",
-				Type: SlashCommand, Category: CategorySystem,
+				Type: PromptCommand, Category: CategorySystem,
 				ArgumentHint: "[项目名称]",
 				WhenToUse:    "当首次使用或需要重新配置项目时使用",
 				IsEnabled:    true, Priority: 70, Source: "builtin"},
@@ -292,6 +292,13 @@ func BuiltinCommands(svc *ServiceContext) []*Command {
 			Handler: &helpHandler{},
 		},
 		{
+			Def: CommandDef{Name: "/clear",
+				Description: "清空当前界面消息",
+				Type:        LocalCommand, Category: CategoryGeneral,
+				IsEnabled: true, Priority: 15, Source: "builtin"},
+			Handler: &clearHandler{},
+		},
+		{
 			Def: CommandDef{Name: "/exit", Aliases: []string{"/quit", "/q"},
 				Description: "退出程序",
 				Type:        LocalCommand, Category: CategoryGeneral,
@@ -308,6 +315,13 @@ func BuiltinCommands(svc *ServiceContext) []*Command {
 type goalHandler struct{ svc *ServiceContext }
 
 func (h *goalHandler) Handle(ctx context.Context, args []string, sessionCtx CommandContext) (CommandResult, error) {
+	if h.svc == nil || h.svc.GoalCreate == nil {
+		return CommandResult{
+			Content: "Goal 服务未初始化。",
+			Action:  ActionContinue,
+		}, nil
+	}
+
 	desc := strings.Join(args, " ")
 	if desc == "" {
 		desc = "执行编程任务"
@@ -356,14 +370,18 @@ func (h *reviewHandler) Handle(ctx context.Context, args []string, sessionCtx Co
 type compactHandler struct{ svc *ServiceContext }
 
 func (h *compactHandler) Handle(ctx context.Context, args []string, sessionCtx CommandContext) (CommandResult, error) {
-	if h.svc == nil || h.svc.OnCompact == nil {
+	svc := h.svc
+	if sessionCtx.Services != nil {
+		svc = sessionCtx.Services
+	}
+	if svc == nil || svc.OnCompact == nil {
 		return CommandResult{
 			Content: "Context Compaction 未初始化。请先启动对话。",
 			Action:  ActionContinue,
 		}, nil
 	}
 
-	if err := h.svc.OnCompact(); err != nil {
+	if err := svc.OnCompact(); err != nil {
 		return CommandResult{
 			Content: fmt.Sprintf("压缩失败: %v", err),
 			Action:  ActionContinue,
@@ -479,6 +497,9 @@ func (h *configHandler) Handle(ctx context.Context, args []string, sessionCtx Co
 
 	switch key {
 	case "model":
+		if h.svc.OnModelSwitch == nil {
+			return CommandResult{Content: "模型切换尚未接入运行时，仅支持查看可用模型。", Action: ActionContinue}, nil
+		}
 		id := types.ModelID(val)
 		if _, ok := models.GetModel(id); !ok {
 			return CommandResult{Content: fmt.Sprintf("未知模型: %s。使用 /model list 查看可用模型。", val), Action: ActionContinue}, nil
@@ -491,12 +512,7 @@ func (h *configHandler) Handle(ctx context.Context, args []string, sessionCtx Co
 		return CommandResult{Content: fmt.Sprintf("✅ 模型已切换为: %s", val), Action: ActionContinue}, nil
 
 	case "permission_mode", "perm":
-		switch val {
-		case "default", "plan", "accept_edits", "bypass", "dont_ask":
-			return CommandResult{Content: fmt.Sprintf("✅ 权限模式已切换为: %s（重启后生效）", val), Action: ActionContinue}, nil
-		default:
-			return CommandResult{Content: fmt.Sprintf("无效的权限模式: %s。可选: default, plan, accept_edits, bypass, dont_ask", val), Action: ActionContinue}, nil
-		}
+		return CommandResult{Content: "配置修改尚未接入运行时，仅支持查看配置。", Action: ActionContinue}, nil
 
 	default:
 		return CommandResult{Content: fmt.Sprintf("未知配置项: %s。可用: model, permission_mode", key), Action: ActionContinue}, nil
@@ -589,6 +605,20 @@ func (h *helpHandler) Handle(ctx context.Context, args []string, sessionCtx Comm
   Ctrl+C             中断当前操作 / 退出
   Ctrl+H             显示帮助`,
 		Action: ActionContinue,
+	}, nil
+}
+
+// ============================================================================
+// /clear — 清空当前 UI 消息
+// ============================================================================
+
+type clearHandler struct{}
+
+func (h *clearHandler) Handle(ctx context.Context, args []string, sessionCtx CommandContext) (CommandResult, error) {
+	return CommandResult{
+		Content:  "当前界面消息已清空。",
+		Action:   ActionContinue,
+		Metadata: map[string]any{"clear": true},
 	}, nil
 }
 

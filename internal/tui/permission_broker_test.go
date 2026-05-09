@@ -1,0 +1,113 @@
+package tui
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/z9-ai/z9/internal/types"
+)
+
+func TestPermissionBroker_RequestPermissionReturnsUserDecision(t *testing.T) {
+	broker := NewPermissionBroker()
+	notifyCh := make(chan struct{}, 1)
+	broker.SetNotify(func() {
+		notifyCh <- struct{}{}
+	})
+
+	done := make(chan types.PermissionDecision, 1)
+	go func() {
+		done <- broker.RequestPermission(context.Background(), types.PermissionRequestData{
+			ToolName: "bash",
+			Input:    map[string]any{"command": "npm install"},
+		})
+	}()
+
+	select {
+	case <-notifyCh:
+	case <-time.After(time.Second):
+		t.Fatal("expected permission notification")
+	}
+
+	req, ok := broker.NextRequest()
+	if !ok {
+		t.Fatal("expected queued permission request")
+	}
+	req.respond(types.PermissionDecision{Behavior: "allow", Reason: "approved"})
+
+	select {
+	case decision := <-done:
+		if decision.Behavior != "allow" {
+			t.Fatalf("expected allow decision, got %#v", decision)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("permission request did not resolve")
+	}
+}
+
+func TestPermissionBroker_AllowSessionSkipsNextPrompt(t *testing.T) {
+	broker := NewPermissionBroker()
+
+	done := make(chan types.PermissionDecision, 1)
+	data := types.PermissionRequestData{
+		ToolName: "bash",
+		Input:    map[string]any{"command": "go test ./..."},
+	}
+	go func() {
+		done <- broker.RequestPermission(context.Background(), data)
+	}()
+
+	req, ok := waitPermissionRequest(t, broker)
+	if !ok {
+		t.Fatal("expected queued permission request")
+	}
+	broker.AllowSession(req)
+
+	select {
+	case decision := <-done:
+		if decision.Behavior != "allow" {
+			t.Fatalf("expected first allow decision, got %#v", decision)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("first permission request did not resolve")
+	}
+
+	decision := broker.RequestPermission(context.Background(), data)
+	if decision.Behavior != "allow" || decision.Reason != "allowed for session" {
+		t.Fatalf("expected session allow decision, got %#v", decision)
+	}
+	if req, ok := broker.NextRequest(); ok {
+		t.Fatalf("expected no second queued request, got %#v", req)
+	}
+}
+
+func TestPermissionBroker_ContextCancelDenies(t *testing.T) {
+	broker := NewPermissionBroker()
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	decision := broker.RequestPermission(ctx, types.PermissionRequestData{
+		ToolName: "write",
+		Input:    map[string]any{"file_path": "x.txt"},
+	})
+	if decision.Behavior != "deny" {
+		t.Fatalf("expected canceled request to deny, got %#v", decision)
+	}
+}
+
+func waitPermissionRequest(t *testing.T, broker *PermissionBroker) (*permissionRequest, bool) {
+	t.Helper()
+	deadline := time.After(time.Second)
+	for {
+		req, ok := broker.NextRequest()
+		if ok {
+			return req, true
+		}
+		select {
+		case <-deadline:
+			return nil, false
+		default:
+			time.Sleep(time.Millisecond)
+		}
+	}
+}

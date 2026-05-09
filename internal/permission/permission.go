@@ -25,8 +25,8 @@ const (
 
 // Engine 权限引擎
 type Engine struct {
-	rules     map[string][]types.PermissionRule // key: tool_name
-	mode      types.PermissionMode
+	rules map[string][]types.PermissionRule // key: tool_name
+	mode  types.PermissionMode
 }
 
 // NewEngine 创建权限引擎
@@ -67,6 +67,11 @@ func (e *Engine) Check(toolName string, input string, toolCtx types.ToolContext)
 		return e.checkPlanMode(toolName)
 	}
 
+	// 1.5 accept_edits 模式 — 自动允许文件编辑类工具，命令仍走规则/确认
+	if e.mode == types.ModeAcceptEdits && isEditTool(toolName) {
+		return types.PermissionDecision{Behavior: "allow", Reason: "accept_edits mode"}
+	}
+
 	// 2. 检查 deny 规则 — 最高优先级
 	rules, hasRules := e.rules[toolName]
 	if hasRules {
@@ -89,6 +94,15 @@ func (e *Engine) Check(toolName string, input string, toolCtx types.ToolContext)
 		return types.PermissionDecision{Behavior: "deny", Reason: "no matching rule in dont_ask mode"}
 	}
 	return types.PermissionDecision{Behavior: "ask", Reason: "no matching permission rule"}
+}
+
+func isEditTool(toolName string) bool {
+	switch toolName {
+	case "write", "edit", "patch":
+		return true
+	default:
+		return false
+	}
 }
 
 // matchRules 匹配规则列表
@@ -174,10 +188,10 @@ func (e *Engine) checkPlanMode(toolName string) types.PermissionDecision {
 
 // matchWildcard 通配符匹配
 // 支持三种模式:
-//   1. 精确匹配: "npm install" === "npm install"
-//   2. 前缀匹配: "npm *" 匹配 "npm install"、"npm run test"
-//   3. 通配符匹配: "npm run *" 匹配 "npm run test"、"npm run build"
-//   4. filepath.Match 风格: "*.go" 匹配 "main.go"
+//  1. 精确匹配: "npm install" === "npm install"
+//  2. 前缀匹配: "npm *" 匹配 "npm install"、"npm run test"
+//  3. 通配符匹配: "npm run *" 匹配 "npm run test"、"npm run build"
+//  4. filepath.Match 风格: "*.go" 匹配 "main.go"
 func matchWildcard(input, pattern string) bool {
 	input = strings.TrimSpace(input)
 	pattern = strings.TrimSpace(pattern)
@@ -233,16 +247,26 @@ func BuildPermissionString(toolName string, args ...string) string {
 
 // DefaultDenyRules 默认禁止规则
 func DefaultDenyRules() []types.PermissionRule {
-	return []types.PermissionRule{
+	rules := []types.PermissionRule{
 		{ToolName: "bash", Pattern: "rm -rf /*", Behavior: "deny", Source: "system"},
 		{ToolName: "bash", Pattern: "sudo *", Behavior: "deny", Source: "system"},
 		{ToolName: "bash", Pattern: "chmod 777 *", Behavior: "deny", Source: "system"},
-		{ToolName: "write", Pattern: "*/etc/passwd", Behavior: "deny", Source: "system"},
-		{ToolName: "write", Pattern: "*/etc/shadow", Behavior: "deny", Source: "system"},
-		{ToolName: "write", Pattern: "*/.ssh/*", Behavior: "deny", Source: "system"},
-		{ToolName: "write", Pattern: "*/.env", Behavior: "deny", Source: "system"},
-		{ToolName: "write", Pattern: "*/.env.*", Behavior: "deny", Source: "system"},
 	}
+	sensitivePatterns := []string{
+		".env", ".env.*", "*/.env", "*/.env.*",
+		".ssh/*", "*/.ssh/*", "*/etc/passwd", "*/etc/shadow",
+	}
+	for _, tool := range []string{"write", "edit", "patch"} {
+		for _, pattern := range sensitivePatterns {
+			rules = append(rules, types.PermissionRule{
+				ToolName: tool,
+				Pattern:  pattern,
+				Behavior: "deny",
+				Source:   "system",
+			})
+		}
+	}
+	return rules
 }
 
 // DefaultAllowRules 默认允许规则（只读操作）
@@ -274,5 +298,19 @@ func SafeNpmRules() []types.PermissionRule {
 		{ToolName: "bash", Pattern: "npm run *", Behavior: "allow", Source: "default"},
 		{ToolName: "bash", Pattern: "npm ls *", Behavior: "allow", Source: "default"},
 		{ToolName: "bash", Pattern: "npm list *", Behavior: "allow", Source: "default"},
+	}
+}
+
+// SafeBuildRules 常见只读/测试类开发命令的允许规则
+func SafeBuildRules() []types.PermissionRule {
+	return []types.PermissionRule{
+		{ToolName: "bash", Pattern: "go test *", Behavior: "allow", Source: "default"},
+		{ToolName: "bash", Pattern: "go test", Behavior: "allow", Source: "default"},
+		{ToolName: "bash", Pattern: "go vet *", Behavior: "allow", Source: "default"},
+		{ToolName: "bash", Pattern: "go list *", Behavior: "allow", Source: "default"},
+		{ToolName: "bash", Pattern: "cargo test *", Behavior: "allow", Source: "default"},
+		{ToolName: "bash", Pattern: "cargo check *", Behavior: "allow", Source: "default"},
+		{ToolName: "bash", Pattern: "pytest *", Behavior: "allow", Source: "default"},
+		{ToolName: "bash", Pattern: "python -m pytest *", Behavior: "allow", Source: "default"},
 	}
 }

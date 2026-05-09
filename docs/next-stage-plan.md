@@ -1,0 +1,170 @@
+# Z9 下一阶段开发方案
+
+## 阶段目标
+
+下一阶段继续围绕 `v0.2-alpha：真实任务可用版` 推进。核心目标是：
+
+> 能安全、连续、可恢复地让 Z9 帮用户修改一个真实 Go 项目，并运行测试验证。
+
+## 已完成基线
+
+P0 已完成：
+
+- Harness 多轮上下文追加。
+- DB 消息 upsert 与真实计数。
+- OpenAI 兼容流式多工具调用聚合。
+- 文件路径越界保护。
+- 权限 ask 保守拒绝。
+- 敏感文件保护和常见测试命令 allow 规则。
+- 全量 `go test ./...` 通过。
+
+## P1：主链路集成
+
+### 1. 统一 Slash Command
+
+目标：
+
+- TUI、Web、CLI 都通过 `CommandRegistry` 执行 slash command。
+- 移除入口层硬编码命令分支。
+
+交付状态：
+
+- TUI 已接入 `CommandRegistry`。
+- Web `/api/start` 已接入 `CommandRegistry`。
+- `/help`、`/doctor`、`/model list`、`/goal`、`/clear` 在 Web/TUI 中走统一命令层。
+- `/review`、`/init` 等 `PromptCommand` 会生成 prompt 后继续进入模型流程。
+- `/compact` 支持入口级服务注入，TUI 压缩 Harness，Web 压缩内存会话。
+
+剩余工作：
+
+- CLI 直接 prompt 模式还未支持 slash command 预处理。
+- `/exit` 在 Web 中只作为普通命令输出处理，未关闭浏览器会话。
+
+### 2. 接入 `/goal` 最小可用版
+
+目标：
+
+- 将 `internal/goal` 接入 `App`。
+- 实现 `ServiceContext.GoalCreate/GoalList/GoalResume`。
+- `/goal <任务>` 能创建目标并驱动多步 agent 循环。
+
+交付状态：
+
+- 已接入 `GoalManager` 和 `ServiceContext` 回调。
+- `/goal` 已能创建目标并返回真实 id。
+
+剩余工作：
+
+- 尚未驱动完整 agent 自主循环。
+- goal 还没有和会话持久化、恢复执行深度整合。
+
+### 3. 接入 Sandbox 到 bash 工具
+
+目标：
+
+- `BashTool.Execute` 在执行命令前通过 `SandboxManager.Prepare`。
+- Windows 至少启用 policy 层，Linux/macOS 后续增强平台沙箱。
+
+交付状态：
+
+- 已通过 `ToolRuntime` 注入 `SandboxManager`。
+- bash 执行前已统一走 `PrepareCommand`。
+- `Manager.Prepare` 已识别 shell 包装器，校验用户实际命令。
+- `SandboxEnabled=false` 可真实禁用 sandbox。
+
+已覆盖测试：
+
+- 允许 `cmd /C go test ./...`。
+- 拒绝 shell 包装中的 `sudo`。
+- 拒绝 `dd if=...` 危险模式。
+- 禁用沙箱时允许未知命令。
+
+剩余工作：
+
+- Windows 目前仍是 policy + 环境变量标识，未实现 Restricted Token。
+- Linux/macOS 平台沙箱仍需进一步验证和增强。
+
+### 4. 接入 Hooks
+
+目标：
+
+- `PreToolUse` 在工具执行前触发，可 deny。
+- `PostToolUse` 在工具执行后触发，用于日志与审计。
+
+交付状态：
+
+- `ExecuteTool` 已触发 `PreToolUse` 和 `PostToolUse`。
+- Pre hook deny 可阻断工具执行。
+- Post hook 可收到工具结果。
+- hook 失败默认不阻断。
+
+已覆盖测试：
+
+- Pre hook deny 阻断执行。
+- Post hook 在工具执行后触发并收到结果。
+
+剩余工作：
+
+- 还未从 `.z9.toml` 或 `.z9/hooks.json` 加载 hook。
+- 还未把 hook 诊断日志暴露给 TUI/Web。
+
+## P2：产品可用性
+
+### 1. 交互式权限审批
+
+目标：
+
+- 将 `ask` 从保守拒绝升级为可交互审批。
+- TUI/Web 支持 allow once、allow session、deny。
+- 审批结果写入 session 级规则。
+
+优先级：最高。
+
+理由：当前保守拒绝是安全的，但会限制真实写入和命令执行体验。
+
+### 2. 会话历史
+
+目标：
+
+- TUI `/sessions` 接 DB 列表。
+- 支持恢复历史会话。
+- Web session 从内存迁移到 DB。
+
+### 3. 配置体系
+
+目标：
+
+- 扩展 `.z9.toml` 字段：permission、sandbox、max turns、hooks、skills roots、mcp servers。
+- 提供 `.z9.example.toml`。
+- 加载 `.z9/hooks.json`。
+
+### 4. Skills 注入
+
+目标：
+
+- 支持项目级 `.z9/skills/*/skill.md`。
+- 将技能渲染结果注入 system prompt。
+
+### 5. LSP 诊断注入
+
+目标：
+
+- 将已有 LSP diagnostic summary 作为可选上下文注入模型。
+
+## 暂不优先
+
+以下能力先排到 P3：
+
+- 桌面应用。
+- VS Code / JetBrains 插件。
+- 插件市场。
+- Triggers / Automations。
+- Computer Use。
+
+理由：这些能力价值高，但依赖稳定的 agent runtime。当前更需要先把核心链路做可靠。
+
+## 2026-05-10 P2 状态更新
+
+- 已完成：交互式权限审批最小闭环，TUI 已可对 `ask` 进行 Allow / Allow Session / Deny。
+- 已完成：非交互入口继续保守拒绝，不会静默放行。
+- 待完成：Web 审批 UI、Allow Session 持久化到权限规则、权限预览细化。

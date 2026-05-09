@@ -1,6 +1,10 @@
 package types
 
-import "time"
+import (
+	"context"
+	"os/exec"
+	"time"
+)
 
 // ============================================================================
 // 消息类型 — 定义 LLM 对话中的消息结构
@@ -208,6 +212,7 @@ type ToolContext struct {
 	Messages    []Message          `json:"-"`
 	Permissions *PermissionContext `json:"-"`
 	Config      any                `json:"-"`
+	Runtime     ToolRuntime        `json:"-"`
 	PermChecker PermissionChecker  `json:"-"`
 }
 
@@ -242,6 +247,46 @@ type PermissionDecision struct {
 	Behavior string `json:"behavior"` // allow | deny | ask
 	Reason   string `json:"reason,omitempty"`
 	Rule     string `json:"rule,omitempty"`
+}
+
+// ToolHookData 工具钩子数据
+// PermissionRequestData contains the context an interactive runtime needs to
+// ask the user before executing an operation that matched an ask rule.
+type PermissionRequestData struct {
+	ToolName  string         `json:"tool_name"`
+	Input     map[string]any `json:"input"`
+	Reason    string         `json:"reason,omitempty"`
+	Rule      string         `json:"rule,omitempty"`
+	SessionID string         `json:"session_id,omitempty"`
+	CallID    string         `json:"call_id,omitempty"`
+}
+
+// PermissionRequester can pause tool execution and return a user approval
+// decision. Non-interactive implementations should deny by default.
+type PermissionRequester interface {
+	RequestPermission(ctx context.Context, data PermissionRequestData) PermissionDecision
+}
+
+type ToolHookData struct {
+	ToolName  string         `json:"tool_name"`
+	Input     map[string]any `json:"input"`
+	SessionID string         `json:"session_id"`
+	CallID    string         `json:"call_id"`
+}
+
+// HookDecision 钩子决策
+type HookDecision struct {
+	Outcome      string `json:"outcome"` // allow | deny | modify | continue
+	Message      string `json:"message,omitempty"`
+	ModifiedData any    `json:"modified_data,omitempty"`
+}
+
+// ToolRuntime 工具执行运行时扩展
+type ToolRuntime interface {
+	PermissionRequester
+	PrepareCommand(ctx context.Context, cmd *exec.Cmd) (*exec.Cmd, error)
+	PreToolUse(ctx context.Context, data ToolHookData) HookDecision
+	PostToolUse(ctx context.Context, data ToolHookData, result ToolResult)
 }
 
 // PermissionRule 权限规则
