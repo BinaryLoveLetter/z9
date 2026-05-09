@@ -478,3 +478,33 @@ go test -count=1 ./internal/app ./internal/commands ./cmd/z9
 
 - CLI 直接 prompt 模式仍未实现历史会话选择后继续执行。
 - Web `/exit` 仍只是普通命令输出，尚未关闭浏览器会话。
+
+## 2026-05-10 P1 Web `/exit` 行为补齐
+
+### 完成内容
+
+1. Web 命令事件化
+   - Web `/api/start` 处理 `/exit` 时不再把结果当作普通 assistant 文本。
+   - `ActionAbort` 会映射为 `exit` 事件，当前请求随后正常结束。
+
+2. 前端退出状态
+   - Web 前端收到 `exit` 事件后会结束当前流式块、显示退出提示、停止交互。
+   - 输入框和发送按钮会被禁用，避免用户在已退出会话里继续发送。
+   - 前端会尝试 `window.close()`；如果浏览器拦截关闭，则停留在只读的 `Session closed` 状态。
+
+### 新增测试
+
+- Web `/exit` 不进入 Harness。
+- Web `/exit` 只发出 `exit` 事件，且事件携带退出提示。
+
+### 自检结果
+
+```powershell
+go test -count=1 ./internal/app
+```
+
+结果：全部通过。
+
+### 已知限制
+
+- 浏览器只允许脚本关闭由脚本打开的窗口；被拦截时页面会保留只读结束状态。

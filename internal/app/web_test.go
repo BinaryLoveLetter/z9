@@ -91,6 +91,29 @@ func TestPlanWebStart_CompactCommandCompactsSession(t *testing.T) {
 	}
 }
 
+func TestPlanWebStart_ExitCommandEmitsExitEvent(t *testing.T) {
+	srv := &webServer{app: &App{
+		Config:          &config.Config{WorkingDir: t.TempDir()},
+		CommandRegistry: commands.NewRegistry(),
+		CommandServices: &commands.ServiceContext{WorkingDir: t.TempDir()},
+	}}
+	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
+
+	plan := srv.planWebStart("session-1", &webSession{}, "/exit")
+	if plan.runHarness {
+		t.Fatal("/exit should not invoke harness")
+	}
+	if len(plan.events) != 1 {
+		t.Fatalf("expected one exit event, got %#v", plan.events)
+	}
+	if plan.events[0]["event"] != "exit" {
+		t.Fatalf("/exit should emit exit event, got %#v", plan.events)
+	}
+	if _, ok := plan.events[0]["data"].(string); !ok {
+		t.Fatalf("exit event should include message text, got %#v", plan.events[0]["data"])
+	}
+}
+
 func textFromMessage(msg types.Message) string {
 	for _, part := range msg.Parts {
 		if text, ok := part.(types.TextContent); ok {

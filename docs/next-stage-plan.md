@@ -35,10 +35,11 @@ P0 已完成：
 - `/review`、`/init` 等 `PromptCommand` 会生成 prompt 后继续进入模型流程。
 - `/compact` 支持入口级服务注入，TUI 压缩 Harness，Web 压缩内存会话。
 - CLI 直接 prompt 模式已支持 slash command 预处理，本地命令直接输出，`PromptCommand` 转换后继续进入模型流程。
+- Web `/exit` 已映射为退出事件，前端收到后停止轮询、禁用输入并尝试关闭窗口。
 
 剩余工作：
 
-- `/exit` 在 Web 中只作为普通命令输出处理，未关闭浏览器会话。
+- 统一 Slash Command 当前阶段闭环完成，后续仅保留具体命令增强。
 
 ### 2. 接入 `/goal` 最小可用版
 
@@ -218,4 +219,11 @@ P0 已完成：
 - 已完成：`/help`、`/doctor`、`/history` 等本地命令在 CLI 中直接输出结果，不再进入模型。
 - 已完成：`/review`、`/init` 等 `PromptCommand` 会生成 prompt 后继续进入 Harness。
 - 已完成：未知 slash command 会返回明确错误。
-- 待完成：Web `/exit` 仍未关闭浏览器会话；CLI 历史会话选择与恢复入口仍未实现。
+- 已完成：Web `/exit` 会关闭当前 Web 会话交互。
+- 待完成：CLI 历史会话选择与恢复入口仍未实现。
+
+## 2026-05-10 Web `/exit` 状态更新
+
+- 已完成：Web 本地命令规划将 `ActionAbort` 映射为 `exit` 事件，不再作为普通 assistant 文本输出。
+- 已完成：Web 前端收到 `exit` 后停止交互、禁用输入和发送按钮，并尝试 `window.close()`。
+- 已完成：如果浏览器拦截窗口关闭，页面会保留只读的 Session closed 状态。

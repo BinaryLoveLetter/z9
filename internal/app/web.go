@@ -984,7 +984,7 @@ func (s *webServer) planWebStart(sessionID string, ws *webSession, input string)
 		}
 	}
 
-	events := make([]map[string]any, 0, 3)
+	events := make([]map[string]any, 0, 4)
 	updateSession := false
 	sessionMessages := messages
 	if clear, _ := result.Metadata["clear"].(bool); clear {
@@ -995,7 +995,7 @@ func (s *webServer) planWebStart(sessionID string, ws *webSession, input string)
 			_ = s.app.DB.ClearMessages(sessionID)
 		}
 	}
-	if result.Content != "" && result.Action != commands.ActionCompact {
+	if result.Content != "" && result.Action != commands.ActionCompact && result.Action != commands.ActionAbort {
 		events = append(events,
 			map[string]any{"event": "delta", "data": result.Content},
 			map[string]any{"event": "content_done", "data": result.Content},
@@ -1003,6 +1003,9 @@ func (s *webServer) planWebStart(sessionID string, ws *webSession, input string)
 	}
 	if result.Action == commands.ActionCompact {
 		events = append(events, map[string]any{"event": "compact", "data": result.Content})
+	}
+	if result.Action == commands.ActionAbort {
+		events = append(events, map[string]any{"event": "exit", "data": result.Content})
 	}
 	return webStartPlan{
 		events:          events,
@@ -1458,7 +1461,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
 <div class="dbg" id="dbg"></div>
 <script>
 var M,I,sB,xB;
-var running=false,curReq=null,pollTimer=null,curBlock=null,streamBuf='',totalTok=0;
+var running=false,exited=false,curReq=null,pollTimer=null,curBlock=null,streamBuf='',totalTok=0;
 var sid='s_'+Date.now().toString(36);
 var sess={};
 var statusData={commands:[]};
@@ -1701,8 +1704,8 @@ function renderCommandTabs(){
     host.appendChild(b);
   }
 }
-function fillCmd(text){if(!I||!text)return;I.value=text;I.focus();setInfo('Ready '+text);}
-function runCmd(text){if(!text)return;fillCmd(text);doSend();}
+function fillCmd(text){if(!I||!text||exited)return;I.value=text;I.focus();setInfo('Ready '+text);}
+function runCmd(text){if(!text||exited)return;fillCmd(text);doSend();}
 
 function loadS(){
   xhrJSON('GET','/api/sessions',null,function(data){
@@ -1786,9 +1789,17 @@ function renderSL(){
 }
 function switchS(id){persistC();sid=id;totalTok=0;loadSession(id);if(I)I.focus();}
 function newSess(){totalTok=0;createRemoteSession();}
-function setR(v){running=v;sB.style.display=v?'none':'';xB.style.display=v?'':'none';if(!v){curBlock=null;streamBuf='';}}
+function setR(v){
+  running=v;
+  if(exited){
+    sB.style.display='';xB.style.display='none';sB.disabled=true;if(I)I.disabled=true;return;
+  }
+  sB.disabled=false;if(I)I.disabled=false;
+  sB.style.display=v?'none':'';xB.style.display=v?'':'none';
+  if(!v){curBlock=null;streamBuf='';}
+}
 function sd(){if(M)M.scrollTop=M.scrollHeight;}
-function qs(el){if(I)I.value=el.textContent;doSend();}
+function qs(el){if(I&&!exited)I.value=el.textContent;doSend();}
 function hk(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();doSend();}}
 
 function doStop(){
@@ -1802,7 +1813,7 @@ function doStop(){
 }
 
 function doSend(){
-  if(!I)return;var text=I.value.trim();if(!text||running)return;
+  if(!I||exited)return;var text=I.value.trim();if(!text||running)return;
   setR(true);I.value='';setInfo('Sending...');
   var wel=document.getElementById('wel');if(wel)wel.remove();
   addBlk('user',text);streamBuf='';
@@ -1855,6 +1866,7 @@ function handleEv(d){
     case 'budget':addBud(d.data);break;
     case 'compact':addComp(d.data);break;
     case 'abort':addComp(d.data||'Command aborted');break;
+    case 'exit':handleExit(d.data);break;
     case 'thinking':appendThk(d.data);break;
     case 'usage':updU(d.data);break;
   }
@@ -1863,6 +1875,15 @@ function handleEv(d){
 function setInfo(t){var el=document.getElementById('sInfo');if(el)el.textContent=t;}
 
 function clearChat(){M.innerHTML='';streamBuf='';curBlock=null;persistC();sd();}
+function handleExit(msg){
+  if(curBlock)endBlk();
+  addComp(msg||'Session closed');
+  exited=true;
+  setR(false);
+  if(I)I.placeholder='Session closed';
+  setInfo('Session closed');
+  setTimeout(function(){try{window.close();}catch(e){}},500);
+}
 
 function createAsstBlk(){var b=document.createElement('div');b.className='mb asst';b.innerHTML='<div class="ct"><span class="cursor"></span></div>';M.appendChild(b);return b;}
 function appendS(t){if(!curBlock)return;streamBuf+=t;var c=curBlock.querySelector('.ct');if(c)c.innerHTML=md(streamBuf)+'<span class="cursor"></span>';}
