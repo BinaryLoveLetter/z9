@@ -166,5 +166,6 @@ P0 已完成：
 ## 2026-05-10 P2 状态更新
 
 - 已完成：交互式权限审批最小闭环，TUI 已可对 `ask` 进行 Allow / Allow Session / Deny。
+- 已完成：Web 已可通过轮询事件和 `/api/permission` 对 `ask` 进行 Allow / Allow Session / Deny。
 - 已完成：非交互入口继续保守拒绝，不会静默放行。
-- 待完成：Web 审批 UI、Allow Session 持久化到权限规则、权限预览细化。
+- 待完成：Allow Session 持久化到权限规则、权限预览细化。

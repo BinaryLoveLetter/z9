@@ -26,14 +26,25 @@ type webServer struct {
 }
 
 type webSession struct {
-	messages []types.Message
+	mu               sync.Mutex
+	messages         []types.Message
+	permissionAllows map[string]struct{}
 }
 
 type pollRequest struct {
-	events   []map[string]any
-	done     atomic.Bool
-	mu       sync.Mutex
-	cancelFn context.CancelFunc
+	events      []map[string]any
+	permissions map[string]*webPermissionRequest
+	done        atomic.Bool
+	mu          sync.Mutex
+	cancelFn    context.CancelFunc
+}
+
+type webPermissionRequest struct {
+	id           string
+	data         types.PermissionRequestData
+	sessionKey   string
+	response     chan types.PermissionDecision
+	allowSession func(string)
 }
 
 type webStartPlan struct {
@@ -53,6 +64,7 @@ func RunWeb(ctx context.Context, a *App, cfg *config.Config) error {
 	mux.HandleFunc("/api/start", srv.handleStart)
 	mux.HandleFunc("/api/poll", srv.handlePoll)
 	mux.HandleFunc("/api/abort", srv.handleAbort)
+	mux.HandleFunc("/api/permission", srv.handlePermission)
 	mux.HandleFunc("/api/sessions", srv.handleSessions)
 	mux.HandleFunc("/favicon.ico", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
@@ -100,7 +112,10 @@ func (s *webServer) handleSessions(w http.ResponseWriter, r *http.Request) {
 	var list []sessInfo
 	s.sessions.Range(func(key, val any) bool {
 		ws := val.(*webSession)
-		list = append(list, sessInfo{ID: key.(string), Count: len(ws.messages)})
+		ws.mu.Lock()
+		count := len(ws.messages)
+		ws.mu.Unlock()
+		list = append(list, sessInfo{ID: key.(string), Count: count})
 		return true
 	})
 	json.NewEncoder(w).Encode(list)
@@ -110,9 +125,192 @@ func (s *webServer) getSession(id string) *webSession {
 	if val, ok := s.sessions.Load(id); ok {
 		return val.(*webSession)
 	}
-	ws := &webSession{}
+	ws := &webSession{permissionAllows: make(map[string]struct{})}
 	s.sessions.Store(id, ws)
 	return ws
+}
+
+func (ws *webSession) hasPermission(key string) bool {
+	if ws == nil {
+		return false
+	}
+	ws.mu.Lock()
+	defer ws.mu.Unlock()
+	if ws.permissionAllows == nil {
+		return false
+	}
+	_, ok := ws.permissionAllows[key]
+	return ok
+}
+
+func (ws *webSession) allowPermission(key string) {
+	if ws == nil || key == "" {
+		return
+	}
+	ws.mu.Lock()
+	defer ws.mu.Unlock()
+	if ws.permissionAllows == nil {
+		ws.permissionAllows = make(map[string]struct{})
+	}
+	ws.permissionAllows[key] = struct{}{}
+}
+
+func (pr *pollRequest) appendEvent(evt map[string]any) {
+	if pr == nil || evt == nil {
+		return
+	}
+	pr.mu.Lock()
+	pr.events = append(pr.events, evt)
+	pr.mu.Unlock()
+}
+
+func (pr *pollRequest) registerPermission(req *webPermissionRequest) {
+	if pr == nil || req == nil {
+		return
+	}
+	pr.mu.Lock()
+	if pr.permissions == nil {
+		pr.permissions = make(map[string]*webPermissionRequest)
+	}
+	pr.permissions[req.id] = req
+	pr.mu.Unlock()
+}
+
+func (pr *pollRequest) resolvePermission(id string, decision types.PermissionDecision, cacheSession bool) bool {
+	if pr == nil || id == "" {
+		return false
+	}
+	pr.mu.Lock()
+	req, ok := pr.permissions[id]
+	if ok {
+		delete(pr.permissions, id)
+	}
+	pr.mu.Unlock()
+	if !ok || req == nil {
+		return false
+	}
+	if cacheSession && decision.Behavior == "allow" && req.allowSession != nil {
+		req.allowSession(req.sessionKey)
+	}
+	select {
+	case req.response <- decision:
+	default:
+	}
+	return true
+}
+
+func (pr *pollRequest) denyPendingPermissions(reason string) {
+	if pr == nil {
+		return
+	}
+	pr.mu.Lock()
+	pending := make([]*webPermissionRequest, 0, len(pr.permissions))
+	for id, req := range pr.permissions {
+		pending = append(pending, req)
+		delete(pr.permissions, id)
+	}
+	pr.mu.Unlock()
+
+	for _, req := range pending {
+		select {
+		case req.response <- types.PermissionDecision{Behavior: "deny", Reason: reason}:
+		default:
+		}
+	}
+}
+
+type webPermissionBroker struct {
+	requestID string
+	pr        *pollRequest
+	ws        *webSession
+}
+
+func newWebPermissionBroker(requestID string, pr *pollRequest, ws *webSession) *webPermissionBroker {
+	return &webPermissionBroker{requestID: requestID, pr: pr, ws: ws}
+}
+
+func (b *webPermissionBroker) RequestPermission(ctx context.Context, data types.PermissionRequestData) types.PermissionDecision {
+	if b == nil {
+		return types.PermissionDecision{Behavior: "deny", Reason: "web permission broker unavailable"}
+	}
+
+	key := webPermissionKey(data)
+	if b.ws != nil && b.ws.hasPermission(key) {
+		return types.PermissionDecision{
+			Behavior: "allow",
+			Reason:   "allowed for session",
+			Rule:     key,
+		}
+	}
+
+	req := &webPermissionRequest{
+		id:         fmt.Sprintf("perm_%d", reqCounter.Add(1)),
+		data:       data,
+		sessionKey: key,
+		response:   make(chan types.PermissionDecision, 1),
+	}
+	if b.ws != nil {
+		req.allowSession = b.ws.allowPermission
+	}
+	if b.pr != nil {
+		b.pr.registerPermission(req)
+		b.pr.appendEvent(map[string]any{
+			"event": "permission",
+			"data": map[string]any{
+				"request_id": b.requestID,
+				"id":         req.id,
+				"tool_name":  data.ToolName,
+				"reason":     data.Reason,
+				"rule":       data.Rule,
+				"input":      data.Input,
+				"preview":    webPermissionPreview(data),
+			},
+		})
+	}
+
+	select {
+	case decision := <-req.response:
+		return decision
+	case <-ctx.Done():
+		return types.PermissionDecision{Behavior: "deny", Reason: "permission request canceled"}
+	}
+}
+
+func webPermissionKey(data types.PermissionRequestData) string {
+	payload := map[string]any{
+		"tool":  data.ToolName,
+		"input": data.Input,
+	}
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		return data.ToolName
+	}
+	return string(raw)
+}
+
+func webPermissionPreview(data types.PermissionRequestData) string {
+	switch data.ToolName {
+	case "write":
+		if content, ok := data.Input["content"]; ok {
+			return fmt.Sprintf("%v", content)
+		}
+	case "edit":
+		return fmt.Sprintf("old=%v\nnew=%v", data.Input["old_string"], data.Input["new_string"])
+	case "patch":
+		return fmt.Sprintf("old=%v\nnew=%v", data.Input["old_lines"], data.Input["new_lines"])
+	case "bash":
+		if command, ok := data.Input["command"]; ok {
+			s := fmt.Sprintf("%v", command)
+			if len(s) > 120 {
+				s = s[:117] + "..."
+			}
+			return s
+		}
+	}
+	if reason := strings.TrimSpace(data.Reason); reason != "" {
+		return reason
+	}
+	return fmt.Sprintf("%+v", data.Input)
 }
 
 // ============================================================================
@@ -147,7 +345,9 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 	log.Printf("[start] session=%s msg=%q", req.SessionID, req.Message)
 
 	ws := s.getSession(req.SessionID)
+	ws.mu.Lock()
 	plan := s.planWebStart(req.SessionID, ws, req.Message)
+	ws.mu.Unlock()
 
 	reqID := fmt.Sprintf("req_%d", reqCounter.Add(1))
 	ctx, cancel := context.WithCancel(context.Background())
@@ -156,12 +356,14 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 
 	if !plan.runHarness {
 		if plan.updateSession {
+			ws.mu.Lock()
 			ws.messages = plan.sessionMessages
+			ws.mu.Unlock()
 			s.sessions.Store(req.SessionID, ws)
 		}
-		pr.mu.Lock()
-		pr.events = append(pr.events, plan.events...)
-		pr.mu.Unlock()
+		for _, evt := range plan.events {
+			pr.appendEvent(evt)
+		}
 		pr.done.Store(true)
 
 		w.Header().Set("Content-Type", "application/json")
@@ -178,6 +380,7 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
+	h.SetPermissionRequester(newWebPermissionBroker(reqID, pr, ws))
 
 	go func() {
 		defer func() {
@@ -189,11 +392,11 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 			defer h.CloseEvents()
 			msgs, runErr := h.Run(ctx, plan.messages)
 			if runErr != nil {
-				pr.mu.Lock()
-				pr.events = append(pr.events, map[string]any{"event": "error", "data": runErr.Error()})
-				pr.mu.Unlock()
+				pr.appendEvent(map[string]any{"event": "error", "data": runErr.Error()})
 			} else {
+				ws.mu.Lock()
 				ws.messages = msgs
+				ws.mu.Unlock()
 				s.sessions.Store(req.SessionID, ws)
 			}
 		}()
@@ -208,9 +411,7 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 				}
 				evt := harnessEventToMap(event)
 				if evt != nil {
-					pr.mu.Lock()
-					pr.events = append(pr.events, evt)
-					pr.mu.Unlock()
+					pr.appendEvent(evt)
 				}
 			}
 		}
@@ -458,7 +659,60 @@ func (s *webServer) handleAbort(w http.ResponseWriter, r *http.Request) {
 		if pr.cancelFn != nil {
 			pr.cancelFn()
 		}
+		pr.denyPendingPermissions("request aborted")
 		pr.done.Store(true)
+	}
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
+}
+
+func (s *webServer) handlePermission(w http.ResponseWriter, r *http.Request) {
+	if r.Method != "POST" {
+		http.Error(w, "POST required", http.StatusMethodNotAllowed)
+		return
+	}
+
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	var req struct {
+		RequestID    string `json:"request_id"`
+		PermissionID string `json:"permission_id"`
+		Action       string `json:"action"`
+	}
+	if err := json.Unmarshal(body, &req); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	val, ok := s.requests.Load(req.RequestID)
+	if !ok {
+		http.Error(w, "request not found", http.StatusNotFound)
+		return
+	}
+
+	decision := types.PermissionDecision{Behavior: "deny", Reason: "denied by user"}
+	cacheSession := false
+	switch req.Action {
+	case "allow":
+		decision = types.PermissionDecision{Behavior: "allow", Reason: "approved by user"}
+	case "allow_session":
+		decision = types.PermissionDecision{Behavior: "allow", Reason: "approved for session by user"}
+		cacheSession = true
+	case "deny":
+	default:
+		http.Error(w, "invalid permission action", http.StatusBadRequest)
+		return
+	}
+
+	pr := val.(*pollRequest)
+	if !pr.resolvePermission(req.PermissionID, decision, cacheSession) {
+		http.Error(w, "permission request not found", http.StatusNotFound)
+		return
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -572,6 +826,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);height:100vh
 .tc.call{border-left:3px solid var(--accent)}.tc.result{border-left:3px solid var(--green)}.tc.err{border-left:3px solid var(--red)}
 .tc .sp{display:inline-block;width:14px;height:14px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .6s linear infinite;vertical-align:middle;margin-right:6px}
 .tc-bd pre{font-family:var(--mono);font-size:12px;margin:0;white-space:pre-wrap;word-break:break-all}
+.perm{border-left:3px solid var(--orange)}.perm .tc-bd{display:block}.perm-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.perm-actions button{padding:6px 10px;border:1px solid var(--border);border-radius:6px;background:var(--bg3);color:var(--text);cursor:pointer;font-size:12px}.perm-actions button:hover{border-color:var(--accent)}.perm-actions button.deny:hover{border-color:var(--red);color:var(--red)}.perm-res{margin-top:8px;font-size:12px;color:var(--text2)}
 .tb{display:flex;align-items:center;gap:10px;margin:14px 0;color:var(--text2)}.tb::before,.tb::after{content:'';flex:1;height:1px;background:var(--border)}.tb span{font-size:11px;font-weight:600;white-space:nowrap}
 .eb{background:rgba(248,81,73,.08);border:1px solid rgba(248,81,73,.3);border-radius:var(--radius);padding:10px 14px;margin:8px 0;font-size:13px;color:var(--red)}
 .thk{margin:6px 0;border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
@@ -732,6 +987,7 @@ function handleEv(d){
     case 'content_done':if(d.data){if(!curBlock)curBlock=createAsstBlk();streamBuf=d.data;renderS();}break;
     case 'tool':addTC(d.data);break;
     case 'tool_result':addTR(d.data);break;
+    case 'permission':addPerm(d.data);break;
     case 'error':addErr(typeof d.data==='string'?d.data:JSON.stringify(d.data));break;
     case 'turn_start':var td=d.data;if(td&&td.turn)addTB(td.turn);else addTB(d.data);break;
     case 'turn_done':break;
@@ -754,6 +1010,95 @@ function endBlk(){if(!curBlock)return;var c=curBlock.querySelector('.ct');if(c)c
 
 function addBlk(role,txt){var d=document.createElement('div');d.className='mb '+role;d.innerHTML='<div class="ct">'+(role==='user'?esc(txt):txt)+'</div>';M.appendChild(d);sd();}
 function addErr(msg){var el=document.createElement('div');el.className='eb';el.textContent='X '+msg;M.appendChild(el);sd();}
+
+function addPerm(data){
+  endBlk();
+  var reqID=data&&data.request_id?String(data.request_id):curReq;
+  var permID=data&&data.id?String(data.id):'';
+  var tool=data&&data.tool_name?String(data.tool_name):'tool';
+  var reason=data&&data.reason?String(data.reason):'';
+  var preview=data&&data.preview?String(data.preview):'';
+  var input=data&&data.input?data.input:null;
+
+  var c=document.createElement('div');
+  c.className='tc call perm';
+
+  var hd=document.createElement('div');
+  hd.className='tc-hd';
+  hd.innerHTML='<span class="sp"></span><span class="nm">permission</span><span class="dt">'+esc(tool)+'</span><span class="ch">&#x25B6;</span>';
+
+  var bd=document.createElement('div');
+  bd.className='tc-bd';
+
+  var title=document.createElement('div');
+  title.innerHTML='<strong>'+esc(tool)+' requires approval</strong>';
+  bd.appendChild(title);
+
+  if(reason){
+    var reasonEl=document.createElement('div');
+    reasonEl.className='perm-res';
+    reasonEl.textContent='Reason: '+reason;
+    bd.appendChild(reasonEl);
+  }
+
+  var previewEl=document.createElement('pre');
+  previewEl.textContent=preview || (input ? JSON.stringify(input,null,2) : '');
+  bd.appendChild(previewEl);
+
+  var actions=document.createElement('div');
+  actions.className='perm-actions';
+
+  var allowBtn=document.createElement('button');
+  allowBtn.textContent='Allow';
+  allowBtn.onclick=function(){sendPerm(reqID,permID,'allow',c,allowBtn);};
+  actions.appendChild(allowBtn);
+
+  var allowSessionBtn=document.createElement('button');
+  allowSessionBtn.textContent='Allow Session';
+  allowSessionBtn.onclick=function(){sendPerm(reqID,permID,'allow_session',c,allowSessionBtn);};
+  actions.appendChild(allowSessionBtn);
+
+  var denyBtn=document.createElement('button');
+  denyBtn.textContent='Deny';
+  denyBtn.className='deny';
+  denyBtn.onclick=function(){sendPerm(reqID,permID,'deny',c,denyBtn);};
+  actions.appendChild(denyBtn);
+
+  bd.appendChild(actions);
+  c.appendChild(hd);
+  c.appendChild(bd);
+  M.appendChild(c);
+  sd();
+}
+
+function sendPerm(reqID,permID,action,card,btn){
+  if(!reqID||!permID)return;
+  var buttons=card.querySelectorAll('button');
+  for(var i=0;i<buttons.length;i++)buttons[i].disabled=true;
+  var x=new XMLHttpRequest();
+  x.open('POST','/api/permission',true);
+  x.setRequestHeader('Content-Type','application/json');
+  x.onload=function(){
+    if(x.status!==200){
+      addErr('Permission failed: '+x.status);
+      for(var i=0;i<buttons.length;i++)buttons[i].disabled=false;
+      return;
+    }
+    var res=card.querySelector('.perm-res');
+    if(!res){
+      res=document.createElement('div');
+      res.className='perm-res';
+      card.querySelector('.tc-bd').appendChild(res);
+    }
+    res.textContent=action==='allow_session'?'Allowed for session':'Permission '+action;
+    if(action==='deny'){res.textContent='Denied';}
+  };
+  x.onerror=function(){
+    addErr('Permission network error');
+    for(var i=0;i<buttons.length;i++)buttons[i].disabled=false;
+  };
+  x.send(JSON.stringify({request_id:reqID,permission_id:permID,action:action}));
+}
 
 function addTC(data){
   endBlk();var name='',input={},detail='';

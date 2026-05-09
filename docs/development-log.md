@@ -163,3 +163,42 @@ go test ./...
 - Web 端还没有权限审批 UI，仍走非交互默认拒绝。
 - Allow Session 目前缓存于 TUI broker 内存，还没有写回持久化权限规则。
 - 权限预览已覆盖 write/edit/patch/bash 的基础信息，后续仍需补更清晰的 diff 视图。
+
+## 2026-05-10 P2 Web 权限审批闭环
+
+### 完成内容
+
+1. Web 审批请求流
+   - Web Harness 注入请求级 `PermissionRequester`。
+   - 工具执行遇到 `ask` 时通过 `/api/poll` 输出 `permission` 事件。
+   - 新增 `/api/permission` 接口接收 Allow、Allow Session、Deny。
+2. Web 前端审批 UI
+   - 收到 `permission` 事件后渲染审批卡片。
+   - 审批卡片展示工具名、原因、输入预览，并回传用户选择。
+   - Deny 会阻断工具执行，Allow 会继续当前工具执行。
+3. Web 会话级 Allow Session
+   - Allow Session 会写入当前 `webSession` 内存缓存。
+   - 当前 Web session 内相同工具输入后续自动放行。
+   - Allow once 不写入会话缓存。
+
+### 新增测试
+
+- Web permission broker 发送审批事件并接收用户决策。
+- Allow Session 缓存同一工具输入并跳过二次弹窗。
+- `/api/permission` 能将审批结果送回等待中的工具调用。
+- Allow once 不缓存会话级权限。
+
+### 自检结果
+
+```powershell
+go test ./internal/app
+go test ./...
+```
+
+结果：全部通过。
+
+### 已知限制
+
+- Web Allow Session 仍是内存缓存，刷新服务后失效。
+- 权限规则还没有持久化写回 `.z9.toml` 或 DB。
+- Web 审批预览仍是基础文本，尚未提供 edit/patch 的结构化 diff。

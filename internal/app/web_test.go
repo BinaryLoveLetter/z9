@@ -1,8 +1,14 @@
 package app
 
 import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/z9-ai/z9/internal/commands"
 	"github.com/z9-ai/z9/internal/config"
@@ -89,4 +95,145 @@ func textFromMessage(msg types.Message) string {
 		}
 	}
 	return ""
+}
+
+func TestWebPermissionBroker_AllowsSessionAndSkipsSecondPrompt(t *testing.T) {
+	ws := &webSession{permissionAllows: make(map[string]struct{})}
+	pr := &pollRequest{}
+	broker := newWebPermissionBroker("req_1", pr, ws)
+
+	resultCh := make(chan types.PermissionDecision, 1)
+	data := types.PermissionRequestData{
+		ToolName: "write",
+		Input: map[string]any{
+			"file_path": "hello.txt",
+			"content":   "hello",
+		},
+		Reason: "write requires confirmation",
+	}
+
+	go func() {
+		resultCh <- broker.RequestPermission(context.Background(), data)
+	}()
+
+	permEvent := waitPermissionEvent(t, pr)
+	permData := permEvent["data"].(map[string]any)
+	permID, _ := permData["id"].(string)
+	if permID == "" {
+		t.Fatal("expected permission id")
+	}
+	if got := permData["request_id"]; got != "req_1" {
+		t.Fatalf("unexpected request id: %#v", got)
+	}
+
+	if !pr.resolvePermission(permID, types.PermissionDecision{Behavior: "allow", Reason: "approved for session"}, true) {
+		t.Fatal("permission request should resolve")
+	}
+
+	select {
+	case decision := <-resultCh:
+		if decision.Behavior != "allow" {
+			t.Fatalf("unexpected decision: %#v", decision)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("permission request did not resolve")
+	}
+
+	if !ws.hasPermission(webPermissionKey(data)) {
+		t.Fatal("session permission should be cached")
+	}
+
+	decision := broker.RequestPermission(context.Background(), data)
+	if decision.Behavior != "allow" || decision.Reason != "allowed for session" {
+		t.Fatalf("expected cached session allow, got %#v", decision)
+	}
+}
+
+func TestHandlePermissionEndpoint(t *testing.T) {
+	srv := &webServer{}
+	pr := &pollRequest{}
+	reqID := "req_42"
+	srv.requests.Store(reqID, pr)
+
+	decisionCh := make(chan types.PermissionDecision, 1)
+	perm := &webPermissionRequest{
+		id:       "perm_1",
+		response: decisionCh,
+	}
+	pr.registerPermission(perm)
+
+	body, _ := json.Marshal(map[string]string{
+		"request_id":    reqID,
+		"permission_id": "perm_1",
+		"action":        "allow",
+	})
+	req := httptest.NewRequest(http.MethodPost, "/api/permission", bytes.NewReader(body))
+	rr := httptest.NewRecorder()
+
+	srv.handlePermission(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d", rr.Code)
+	}
+
+	select {
+	case decision := <-decisionCh:
+		if decision.Behavior != "allow" {
+			t.Fatalf("unexpected decision: %#v", decision)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("permission decision was not delivered")
+	}
+}
+
+func TestHandlePermissionAllowOnceDoesNotCacheSession(t *testing.T) {
+	srv := &webServer{}
+	pr := &pollRequest{}
+	reqID := "req_43"
+	srv.requests.Store(reqID, pr)
+
+	ws := &webSession{permissionAllows: make(map[string]struct{})}
+	decisionCh := make(chan types.PermissionDecision, 1)
+	perm := &webPermissionRequest{
+		id:           "perm_2",
+		sessionKey:   "session-key",
+		response:     decisionCh,
+		allowSession: ws.allowPermission,
+	}
+	pr.registerPermission(perm)
+
+	body, _ := json.Marshal(map[string]string{
+		"request_id":    reqID,
+		"permission_id": "perm_2",
+		"action":        "allow",
+	})
+	req := httptest.NewRequest(http.MethodPost, "/api/permission", bytes.NewReader(body))
+	rr := httptest.NewRecorder()
+
+	srv.handlePermission(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d", rr.Code)
+	}
+	if ws.hasPermission("session-key") {
+		t.Fatal("allow once should not cache a session permission")
+	}
+}
+
+func waitPermissionEvent(t *testing.T, pr *pollRequest) map[string]any {
+	t.Helper()
+	deadline := time.Now().Add(time.Second)
+	for time.Now().Before(deadline) {
+		pr.mu.Lock()
+		for _, evt := range pr.events {
+			if evt["event"] == "permission" {
+				pr.mu.Unlock()
+				return evt
+			}
+		}
+		pr.mu.Unlock()
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("permission event not emitted")
+	return nil
 }
