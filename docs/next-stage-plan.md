@@ -46,18 +46,20 @@ P0 已完成：
 目标：
 
 - 将 `internal/goal` 接入 `App`。
-- 实现 `ServiceContext.GoalCreate/GoalList/GoalResume`。
+- 实现 `ServiceContext.GoalCreate/GoalList/GoalResume/GoalComplete/GoalFail`。
 - `/goal <任务>` 能创建目标并驱动多步 agent 循环。
 
 交付状态：
 
 - 已接入 `GoalManager` 和 `ServiceContext` 回调。
 - `/goal` 已能创建目标并返回真实 id。
+- `/goal` 已生成目标执行 prompt 并进入 Harness 多轮工具循环。
+- CLI/Web/TUI 会在 Harness 运行结束后将 goal 标记为 complete 或 failed。
 
 剩余工作：
 
-- 尚未驱动完整 agent 自主循环。
-- goal 还没有和会话持久化、恢复执行深度整合。
+- goal 仍是内存态，尚未持久化到 DB。
+- goal 恢复执行仍依赖内存目标状态，尚未和历史会话深度绑定。
 
 ### 3. 接入 Sandbox 到 bash 工具
 

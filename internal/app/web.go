@@ -59,6 +59,7 @@ type webStartPlan struct {
 	events          []map[string]any
 	updateSession   bool
 	sessionMessages []types.Message
+	metadata        map[string]any
 }
 
 type webSessionMessageInfo struct {
@@ -894,9 +895,11 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 			defer h.CloseEvents()
 			msgs, runErr := h.Run(ctx, plan.messages)
 			if runErr != nil {
+				s.app.finishGoalFromMetadata(plan.metadata, runErr)
 				pr.appendEvent(map[string]any{"event": "error", "data": runErr.Error()})
 				pr.appendEvent(webStatusEvent(req.SessionID, ws, false, nil))
 			} else {
+				s.app.finishGoalFromMetadata(plan.metadata, nil)
 				ws.mu.Lock()
 				ws.messages = msgs
 				ws.mu.Unlock()
@@ -981,6 +984,7 @@ func (s *webServer) planWebStart(sessionID string, ws *webSession, input string)
 		return webStartPlan{
 			runHarness: true,
 			messages:   append(messages, makeUserMessage(result.Content)),
+			metadata:   result.Metadata,
 		}
 	}
 

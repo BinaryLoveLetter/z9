@@ -90,6 +90,7 @@ type Model struct {
 	cancel         context.CancelFunc
 	demoMode       bool
 	restoreSession func(sessionID string) (*harness.Harness, *types.Session, error)
+	activeGoalID   string
 
 	// 权限弹窗
 	permDialog       PermDialogModel
@@ -532,6 +533,7 @@ func (m *Model) realRespond(input string) {
 	go func() {
 		defer close(doneCh)
 		msgs, err := m.harness.Run(m.ctx, []types.Message{userMsg})
+		m.finishActiveGoal(err)
 		if err != nil {
 			m.eventCh <- EventError
 		}
@@ -734,6 +736,9 @@ func (m *Model) handleSlashCommand(cmd string) (tea.Model, tea.Cmd) {
 	}
 
 	if command.Def.Type == commands.PromptCommand && result.Content != "" {
+		if goalID, _ := result.Metadata["goal_id"].(string); goalID != "" {
+			m.activeGoalID = goalID
+		}
 		return m.submitPromptFromCommand(result.Content)
 	}
 
@@ -745,6 +750,23 @@ func (m *Model) handleSlashCommand(cmd string) (tea.Model, tea.Cmd) {
 	}
 
 	return m, nil
+}
+
+func (m *Model) finishActiveGoal(runErr error) {
+	goalID := m.activeGoalID
+	if goalID == "" || m.services == nil {
+		return
+	}
+	m.activeGoalID = ""
+	if runErr != nil {
+		if m.services.GoalFail != nil {
+			_ = m.services.GoalFail(goalID, runErr.Error())
+		}
+		return
+	}
+	if m.services.GoalComplete != nil {
+		_ = m.services.GoalComplete(goalID)
+	}
 }
 
 func parseSlashCommand(input string) (string, []string) {

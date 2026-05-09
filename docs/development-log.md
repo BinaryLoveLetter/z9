@@ -508,3 +508,42 @@ go test -count=1 ./internal/app
 ### 已知限制
 
 - 浏览器只允许脚本关闭由脚本打开的窗口；被拦截时页面会保留只读结束状态。
+
+## 2026-05-10 P1 `/goal` 最小自主循环闭环
+
+### 完成内容
+
+1. `/goal` 进入 Harness 执行
+   - `/goal <任务>` 仍会创建真实 Goal 并返回 goal id。
+   - 命令类型改为 `PromptCommand`，命令层生成目标执行 prompt 后进入 Harness。
+   - 目标执行 prompt 要求模型检查仓库、拆解步骤、修改代码、运行验证并总结结果。
+
+2. Goal 状态回写
+   - `ServiceContext` 新增 `GoalComplete` 和 `GoalFail` 回调。
+   - CLI/Web/TUI 在 Harness 运行结束后按结果标记 Goal 为 complete 或 failed。
+   - Web 会把 goal metadata 透传到运行计划，TUI 会记录当前 active goal id。
+
+3. 多入口覆盖
+   - CLI 直接 prompt、Web `/api/start`、TUI slash command 都可以通过 `/goal` 进入模型执行路径。
+   - 失败时会把错误原因写入 Goal checkpoint data。
+
+### 新增测试
+
+- `/goal` 命令生成包含 goal id 和目标描述的执行 prompt。
+- CLI 预处理 `/goal` 会进入 Harness 计划并保留 goal metadata。
+- Goal 运行完成/失败后会标记对应状态。
+- Web `/goal` 会生成目标 prompt 并进入 Harness。
+
+### 自检结果
+
+```powershell
+go test -count=1 ./internal/commands ./internal/app ./internal/tui ./cmd/z9
+```
+
+结果：全部通过。
+
+### 已知限制
+
+- Goal 仍是内存态，尚未持久化到 DB。
+- Goal 恢复执行还没有和历史会话深度绑定。
+- 当前是单次 Harness 多轮循环闭环，还不是后台长期调度器。

@@ -61,6 +61,38 @@ func TestPlanWebStart_PromptCommandContinuesToHarness(t *testing.T) {
 	}
 }
 
+func TestPlanWebStart_GoalCommandContinuesToHarness(t *testing.T) {
+	svc := &commands.ServiceContext{
+		WorkingDir: t.TempDir(),
+		GoalCreate: func(description string, tokenBudget uint32) (string, error) {
+			if description != "fix tests" {
+				t.Fatalf("description = %q", description)
+			}
+			return "goal-1", nil
+		},
+	}
+	srv := &webServer{app: &App{
+		Config:          &config.Config{WorkingDir: t.TempDir()},
+		CommandRegistry: commands.NewRegistry(),
+		CommandServices: svc,
+	}}
+	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
+
+	plan := srv.planWebStart("session-1", &webSession{}, "/goal fix tests")
+	if !plan.runHarness {
+		t.Fatal("/goal should continue to harness with generated prompt")
+	}
+	if len(plan.messages) != 1 {
+		t.Fatalf("expected one generated user message, got %d", len(plan.messages))
+	}
+	if got := textFromMessage(plan.messages[0]); !strings.Contains(got, "Goal ID: goal-1") || !strings.Contains(got, "fix tests") {
+		t.Fatalf("generated prompt does not look like goal prompt: %q", got)
+	}
+	if goalID, _ := plan.metadata["goal_id"].(string); goalID != "goal-1" {
+		t.Fatalf("goal metadata missing: %#v", plan.metadata)
+	}
+}
+
 func TestPlanWebStart_CompactCommandCompactsSession(t *testing.T) {
 	ws := &webSession{
 		messages: []types.Message{

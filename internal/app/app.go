@@ -266,6 +266,22 @@ func (a *App) buildServiceContext() *commands.ServiceContext {
 			}
 			return g.Resume()
 		}
+		svc.GoalComplete = func(id string) error {
+			g, ok := a.GoalManager.Get(id)
+			if !ok {
+				return fmt.Errorf("goal not found: %s", id)
+			}
+			g.Complete()
+			return nil
+		}
+		svc.GoalFail = func(id string, reason string) error {
+			g, ok := a.GoalManager.Get(id)
+			if !ok {
+				return fmt.Errorf("goal not found: %s", id)
+			}
+			g.Fail(reason)
+			return nil
+		}
 	}
 	if a.DB != nil {
 		svc.SessionList = func() ([]types.Session, error) {
@@ -351,6 +367,7 @@ func (a *App) RunInteractive(ctx context.Context, prompt string) error {
 			}
 
 		case result := <-resultCh:
+			a.finishGoalFromMetadata(plan.metadata, result.err)
 			if result.err != nil {
 				return fmt.Errorf("执行失败: %w", result.err)
 			}
@@ -375,6 +392,7 @@ type interactivePromptPlan struct {
 	runHarness bool
 	prompt     string
 	output     string
+	metadata   map[string]any
 }
 
 func (a *App) planInteractivePrompt(ctx context.Context, input string) (interactivePromptPlan, error) {
@@ -400,7 +418,7 @@ func (a *App) planInteractivePrompt(ctx context.Context, input string) (interact
 		return interactivePromptPlan{}, fmt.Errorf("command failed: %w", err)
 	}
 	if command.Def.Type == commands.PromptCommand && result.Content != "" {
-		return interactivePromptPlan{runHarness: true, prompt: result.Content}, nil
+		return interactivePromptPlan{runHarness: true, prompt: result.Content, metadata: result.Metadata}, nil
 	}
 	if restoreID, _ := result.Metadata["restore_session_id"].(string); restoreID != "" {
 		output := strings.TrimSpace(result.Content)
@@ -430,5 +448,24 @@ func (a *App) cliCommandContext(messages []types.Message) commands.CommandContex
 		WorkingDir: workingDir,
 		Messages:   messages,
 		Services:   services,
+	}
+}
+
+func (a *App) finishGoalFromMetadata(metadata map[string]any, runErr error) {
+	if a == nil || a.CommandServices == nil || metadata == nil {
+		return
+	}
+	goalID, _ := metadata["goal_id"].(string)
+	if goalID == "" {
+		return
+	}
+	if runErr != nil {
+		if a.CommandServices.GoalFail != nil {
+			_ = a.CommandServices.GoalFail(goalID, runErr.Error())
+		}
+		return
+	}
+	if a.CommandServices.GoalComplete != nil {
+		_ = a.CommandServices.GoalComplete(goalID)
 	}
 }

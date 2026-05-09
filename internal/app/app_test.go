@@ -8,6 +8,7 @@ import (
 
 	"github.com/z9-ai/z9/internal/commands"
 	"github.com/z9-ai/z9/internal/config"
+	"github.com/z9-ai/z9/internal/goal"
 	"github.com/z9-ai/z9/internal/types"
 )
 
@@ -70,6 +71,64 @@ func TestPlanInteractivePrompt_SessionRestoreStaysLocal(t *testing.T) {
 	}
 	if !strings.Contains(plan.output, "暂不支持恢复历史会话") {
 		t.Fatalf("expected CLI restore limitation output, got %q", plan.output)
+	}
+}
+
+func TestPlanInteractivePrompt_GoalCommandRunsHarness(t *testing.T) {
+	application := testCommandApp(t)
+	application.GoalManager = goal.NewManager()
+	application.CommandServices.GoalCreate = func(description string, tokenBudget uint32) (string, error) {
+		g := application.GoalManager.Create(description, tokenBudget, 0)
+		return g.ID, nil
+	}
+
+	plan, err := application.planInteractivePrompt(context.Background(), "/goal fix tests")
+	if err != nil {
+		t.Fatalf("planInteractivePrompt failed: %v", err)
+	}
+	if !plan.runHarness {
+		t.Fatal("/goal should invoke harness with generated goal prompt")
+	}
+	goalID, _ := plan.metadata["goal_id"].(string)
+	if goalID == "" {
+		t.Fatalf("goal metadata missing: %#v", plan.metadata)
+	}
+	if !strings.Contains(plan.prompt, "fix tests") || !strings.Contains(plan.prompt, goalID) {
+		t.Fatalf("goal prompt missing description or id: %q", plan.prompt)
+	}
+}
+
+func TestFinishGoalFromMetadataMarksGoalStatus(t *testing.T) {
+	manager := goal.NewManager()
+	g := manager.Create("finish", 100000, 0)
+	application := testCommandApp(t)
+	application.GoalManager = manager
+	application.CommandServices.GoalComplete = func(id string) error {
+		got, ok := manager.Get(id)
+		if !ok {
+			t.Fatalf("goal not found: %s", id)
+		}
+		got.Complete()
+		return nil
+	}
+
+	application.finishGoalFromMetadata(map[string]any{"goal_id": g.ID}, nil)
+	if g.Status != goal.StatusComplete {
+		t.Fatalf("goal should be complete, got %s", g.Status)
+	}
+
+	failed := manager.Create("fail", 100000, 0)
+	application.CommandServices.GoalFail = func(id string, reason string) error {
+		got, ok := manager.Get(id)
+		if !ok {
+			t.Fatalf("goal not found: %s", id)
+		}
+		got.Fail(reason)
+		return nil
+	}
+	application.finishGoalFromMetadata(map[string]any{"goal_id": failed.ID}, context.Canceled)
+	if failed.Status != goal.StatusFailed {
+		t.Fatalf("goal should be failed, got %s", failed.Status)
 	}
 }
 

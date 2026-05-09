@@ -35,6 +35,9 @@ func TestGoalCommand_UsesServiceCallback(t *testing.T) {
 	if result.Metadata["goal_id"] != "goal-1" {
 		t.Fatalf("goal_id 未写入 metadata: %#v", result.Metadata)
 	}
+	if !strings.Contains(result.Content, "Goal ID: goal-1") || !strings.Contains(result.Content, "修复 bug") {
+		t.Fatalf("goal command should generate execution prompt, got %q", result.Content)
+	}
 }
 
 func TestClearCommand_Metadata(t *testing.T) {

@@ -62,6 +62,8 @@ type ServiceContext struct {
 	GoalCreate       func(description string, tokenBudget uint32) (string, error)
 	GoalList         func() []GoalInfo
 	GoalResume       func(id string) error
+	GoalComplete     func(id string) error
+	GoalFail         func(id string, reason string) error
 	SessionList      func() ([]types.Session, error)
 }
 
@@ -226,7 +228,7 @@ func BuiltinCommands(svc *ServiceContext) []*Command {
 	return []*Command{
 		{
 			Def: CommandDef{Name: "/goal", Description: "启动目标驱动的自主编程循环",
-				Type: SlashCommand, Category: CategoryGeneral,
+				Type: PromptCommand, Category: CategoryGeneral,
 				ArgumentHint: "<目标描述>",
 				WhenToUse:    "当需要执行复杂的多步骤编程任务时使用",
 				IsEnabled:    true, Priority: 100, Source: "builtin"},
@@ -334,11 +336,28 @@ func (h *goalHandler) Handle(ctx context.Context, args []string, sessionCtx Comm
 		return CommandResult{Content: fmt.Sprintf("创建 Goal 失败: %v", err), Action: ActionContinue}, nil
 	}
 
+	prompt := goalExecutionPrompt(id, desc)
 	return CommandResult{
-		Content:  fmt.Sprintf("✅ Goal 已创建并启动: %s\nID: %s\nToken 预算: 100K\n\n开始执行自主编程循环...\n按 Ctrl+C 可中断。", desc, id),
+		Content:  prompt,
 		Action:   ActionContinue,
 		Metadata: map[string]any{"goal_id": id, "description": desc, "token_budget": 100000},
 	}, nil
+}
+
+func goalExecutionPrompt(id, description string) string {
+	return fmt.Sprintf(`你正在执行 Z9 Goal。
+
+Goal ID: %s
+目标: %s
+
+请围绕这个目标自主完成一次完整的编程任务闭环：
+1. 先检查当前仓库状态和相关文件，理解现有实现。
+2. 将目标拆成必要的子步骤，并按顺序推进。
+3. 需要修改代码时，保持变更范围聚焦，并遵循项目现有风格。
+4. 完成后运行相关测试或自检命令。
+5. 最后用简洁总结说明完成内容、验证结果和剩余风险。
+
+如果目标信息不足，请明确指出缺少什么输入，不要编造需求。`, id, description)
 }
 
 // ============================================================================
