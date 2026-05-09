@@ -19,6 +19,11 @@ type permissionRequest struct {
 	response   chan permissionResponse
 }
 
+type PermissionStore interface {
+	SaveSessionPermission(sessionID, key string) error
+	HasSessionPermission(sessionID, key string) (bool, error)
+}
+
 func (r *permissionRequest) respond(decision types.PermissionDecision) {
 	if r == nil {
 		return
@@ -34,6 +39,8 @@ type PermissionBroker struct {
 	requestCh    chan *permissionRequest
 	sessionAllow map[string]struct{}
 	notify       func()
+	store        PermissionStore
+	sessionID    string
 }
 
 func NewPermissionBroker() *PermissionBroker {
@@ -50,6 +57,16 @@ func (b *PermissionBroker) SetNotify(fn func()) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.notify = fn
+}
+
+func (b *PermissionBroker) SetPermissionStore(store PermissionStore, sessionID string) {
+	if b == nil {
+		return
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.store = store
+	b.sessionID = sessionID
 }
 
 func (b *PermissionBroker) Requests() <-chan *permissionRequest {
@@ -95,7 +112,25 @@ func (b *PermissionBroker) RequestPermission(ctx context.Context, data types.Per
 		}
 	}
 	notify := b.notify
+	store := b.store
+	sessionID := b.sessionID
 	b.mu.Unlock()
+	if sessionID == "" {
+		sessionID = data.SessionID
+	}
+	if store != nil && sessionID != "" {
+		allowed, err := store.HasSessionPermission(sessionID, key)
+		if err == nil && allowed {
+			b.mu.Lock()
+			b.sessionAllow[key] = struct{}{}
+			b.mu.Unlock()
+			return types.PermissionDecision{
+				Behavior: "allow",
+				Reason:   "allowed for session",
+				Rule:     key,
+			}
+		}
+	}
 
 	req := &permissionRequest{
 		ctx:        ctx,
@@ -128,7 +163,15 @@ func (b *PermissionBroker) AllowSession(req *permissionRequest) {
 	}
 	b.mu.Lock()
 	b.sessionAllow[req.sessionKey] = struct{}{}
+	store := b.store
+	sessionID := b.sessionID
 	b.mu.Unlock()
+	if sessionID == "" {
+		sessionID = req.data.SessionID
+	}
+	if store != nil && sessionID != "" {
+		_ = store.SaveSessionPermission(sessionID, req.sessionKey)
+	}
 	req.respond(types.PermissionDecision{
 		Behavior: "allow",
 		Reason:   "approved for session by user",

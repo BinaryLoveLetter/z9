@@ -365,3 +365,41 @@ go test ./...
 
 - 当前 diff 是工具输入级预览，不会读取磁盘重新计算完整文件级上下文。
 - Allow Session 仍是内存会话缓存，尚未持久化到权限规则。
+
+## 2026-05-10 P2 Allow Session 权限规则持久化
+
+### 完成内容
+
+1. DB session 级权限存储
+   - 新增 `session_permissions` 表，权限审批按 session 维度保存。
+   - 保存内容使用 `permission_hash`，由工具名和工具输入构成的精确匹配键计算 SHA-256 后落库，不保存完整工具输入。
+   - session 删除时通过外键级联删除对应权限记录。
+
+2. Web 权限持久化
+   - Web `Allow Session` 会同时写入当前 `webSession` 内存缓存和 DB。
+   - 新建 broker 或服务重启后，相同 DB session 下的相同工具输入会直接放行，不再弹出审批卡片。
+   - DB 读取失败时保持原有交互审批路径，不会静默放行。
+
+3. TUI 权限持久化
+   - TUI `PermissionBroker` 增加可选 `PermissionStore`。
+   - `cmd/z9` 创建真实 Harness 和 session 后，会把 DB 与 session id 注入 TUI broker。
+   - TUI Allow Session 写回 DB，后续同一 session 的同一工具输入自动放行。
+
+### 新增测试
+
+- `DB.SaveSessionPermission / HasSessionPermission` 持久化、重复写入和 session 级联删除。
+- Web Allow Session 写入 DB，并可从 DB 恢复后跳过二次审批。
+- TUI Allow Session 写入 DB，并可由新 broker 恢复后跳过二次审批。
+
+### 自检结果
+
+```powershell
+go test -count=1 ./internal/db ./internal/app ./internal/tui
+```
+
+结果：全部通过。
+
+### 已知限制
+
+- 当前持久化是“同一 session + 同一工具输入”的精确匹配，不提供跨 session 全局允许。
+- TUI `/sessions` 仍未接 DB 列表，也暂不能从 TUI 选择恢复历史会话。

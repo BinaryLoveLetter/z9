@@ -101,9 +101,19 @@ func textFromMessage(msg types.Message) string {
 }
 
 func TestWebPermissionBroker_AllowsSessionAndSkipsSecondPrompt(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+	session, err := database.CreateSession(nil, "web permission")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+
 	ws := &webSession{permissionAllows: make(map[string]struct{})}
 	pr := &pollRequest{}
-	broker := newWebPermissionBroker("req_1", pr, ws)
+	broker := newWebPermissionBroker("req_1", session.ID, pr, ws, database)
 
 	resultCh := make(chan types.PermissionDecision, 1)
 	data := types.PermissionRequestData{
@@ -149,10 +159,56 @@ func TestWebPermissionBroker_AllowsSessionAndSkipsSecondPrompt(t *testing.T) {
 	if !ws.hasPermission(webPermissionKey(data)) {
 		t.Fatal("session permission should be cached")
 	}
+	allowed, err := database.HasSessionPermission(session.ID, webPermissionKey(data))
+	if err != nil {
+		t.Fatalf("HasSessionPermission failed: %v", err)
+	}
+	if !allowed {
+		t.Fatal("session permission should be persisted")
+	}
 
 	decision := broker.RequestPermission(context.Background(), data)
 	if decision.Behavior != "allow" || decision.Reason != "allowed for session" {
 		t.Fatalf("expected cached session allow, got %#v", decision)
+	}
+}
+
+func TestWebPermissionBroker_LoadsPersistedSessionPermission(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+	session, err := database.CreateSession(nil, "persisted permission")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+
+	data := types.PermissionRequestData{
+		ToolName: "bash",
+		Input:    map[string]any{"command": "npm install"},
+	}
+	key := webPermissionKey(data)
+	if err := database.SaveSessionPermission(session.ID, key); err != nil {
+		t.Fatalf("SaveSessionPermission failed: %v", err)
+	}
+
+	ws := &webSession{permissionAllows: make(map[string]struct{})}
+	pr := &pollRequest{}
+	broker := newWebPermissionBroker("req_2", session.ID, pr, ws, database)
+
+	decision := broker.RequestPermission(context.Background(), data)
+	if decision.Behavior != "allow" || decision.Reason != "allowed for session" {
+		t.Fatalf("expected persisted session allow, got %#v", decision)
+	}
+	if !ws.hasPermission(key) {
+		t.Fatal("persisted permission should be warmed into memory cache")
+	}
+	pr.mu.Lock()
+	eventCount := len(pr.events)
+	pr.mu.Unlock()
+	if eventCount != 0 {
+		t.Fatalf("persisted permission should not prompt, got events: %d", eventCount)
 	}
 }
 
@@ -244,10 +300,13 @@ func TestHandlePermissionAllowOnceDoesNotCacheSession(t *testing.T) {
 	ws := &webSession{permissionAllows: make(map[string]struct{})}
 	decisionCh := make(chan types.PermissionDecision, 1)
 	perm := &webPermissionRequest{
-		id:           "perm_2",
-		sessionKey:   "session-key",
-		response:     decisionCh,
-		allowSession: ws.allowPermission,
+		id:         "perm_2",
+		sessionKey: "session-key",
+		response:   decisionCh,
+		allowSession: func(key string) error {
+			ws.allowPermission(key)
+			return nil
+		},
 	}
 	pr.registerPermission(perm)
 

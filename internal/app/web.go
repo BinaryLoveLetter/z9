@@ -45,7 +45,12 @@ type webPermissionRequest struct {
 	data         types.PermissionRequestData
 	sessionKey   string
 	response     chan types.PermissionDecision
-	allowSession func(string)
+	allowSession func(string) error
+}
+
+type webSessionPermissionStore interface {
+	SaveSessionPermission(sessionID, key string) error
+	HasSessionPermission(sessionID, key string) (bool, error)
 }
 
 type webStartPlan struct {
@@ -532,7 +537,9 @@ func (pr *pollRequest) resolvePermission(id string, decision types.PermissionDec
 		return false
 	}
 	if cacheSession && decision.Behavior == "allow" && req.allowSession != nil {
-		req.allowSession(req.sessionKey)
+		if err := req.allowSession(req.sessionKey); err != nil {
+			log.Printf("[permission] save session approval failed: %v", err)
+		}
 	}
 	select {
 	case req.response <- decision:
@@ -563,12 +570,14 @@ func (pr *pollRequest) denyPendingPermissions(reason string) {
 
 type webPermissionBroker struct {
 	requestID string
+	sessionID string
 	pr        *pollRequest
 	ws        *webSession
+	store     webSessionPermissionStore
 }
 
-func newWebPermissionBroker(requestID string, pr *pollRequest, ws *webSession) *webPermissionBroker {
-	return &webPermissionBroker{requestID: requestID, pr: pr, ws: ws}
+func newWebPermissionBroker(requestID string, sessionID string, pr *pollRequest, ws *webSession, store webSessionPermissionStore) *webPermissionBroker {
+	return &webPermissionBroker{requestID: requestID, sessionID: sessionID, pr: pr, ws: ws, store: store}
 }
 
 func (b *webPermissionBroker) RequestPermission(ctx context.Context, data types.PermissionRequestData) types.PermissionDecision {
@@ -584,6 +593,25 @@ func (b *webPermissionBroker) RequestPermission(ctx context.Context, data types.
 			Rule:     key,
 		}
 	}
+	sessionID := b.sessionID
+	if sessionID == "" {
+		sessionID = data.SessionID
+	}
+	if b.store != nil && sessionID != "" {
+		allowed, err := b.store.HasSessionPermission(sessionID, key)
+		if err != nil {
+			log.Printf("[permission] load session approval failed: %v", err)
+		} else if allowed {
+			if b.ws != nil {
+				b.ws.allowPermission(key)
+			}
+			return types.PermissionDecision{
+				Behavior: "allow",
+				Reason:   "allowed for session",
+				Rule:     key,
+			}
+		}
+	}
 
 	req := &webPermissionRequest{
 		id:         fmt.Sprintf("perm_%d", reqCounter.Add(1)),
@@ -591,8 +619,14 @@ func (b *webPermissionBroker) RequestPermission(ctx context.Context, data types.
 		sessionKey: key,
 		response:   make(chan types.PermissionDecision, 1),
 	}
-	if b.ws != nil {
-		req.allowSession = b.ws.allowPermission
+	req.allowSession = func(key string) error {
+		if b.ws != nil {
+			b.ws.allowPermission(key)
+		}
+		if b.store != nil && sessionID != "" {
+			return b.store.SaveSessionPermission(sessionID, key)
+		}
+		return nil
 	}
 	if b.pr != nil {
 		b.pr.registerPermission(req)
@@ -848,7 +882,7 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	h.SetPermissionRequester(newWebPermissionBroker(reqID, pr, ws))
+	h.SetPermissionRequester(newWebPermissionBroker(reqID, req.SessionID, pr, ws, s.app.DB))
 
 	go func() {
 		defer func() {

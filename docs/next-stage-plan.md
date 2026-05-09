@@ -179,7 +179,8 @@ P0 已完成：
 - 已完成：交互式权限审批最小闭环，TUI 已可对 `ask` 进行 Allow / Allow Session / Deny。
 - 已完成：Web 已可通过轮询事件和 `/api/permission` 对 `ask` 进行 Allow / Allow Session / Deny。
 - 已完成：非交互入口继续保守拒绝，不会静默放行。
-- 待完成：Allow Session 持久化到权限规则、权限预览细化。
+- 已完成：Allow Session 持久化到 session 级权限规则。
+- 已完成：权限预览结构化 diff 细化。
 
 ## 2026-05-10 Web v0.2 状态更新
 
@@ -191,4 +192,13 @@ P0 已完成：
 - 已完成：命令面板分类筛选和搜索。
 - 已完成：Web 状态事件实时化，运行中 turn、usage、工具事件、结束和中止会同步刷新 Runtime / Workspace 面板。
 - 已完成：权限预览结构化 diff，Web 审批卡片可以显示 write/edit/patch 的新增、删除和上下文行。
-- 待完成：Allow Session 权限规则持久化、TUI 历史会话恢复。
+- 已完成：Allow Session 权限规则持久化。
+- 待完成：TUI 历史会话恢复。
+
+## 2026-05-10 Allow Session 持久化状态更新
+
+- 已完成：DB 新增 `session_permissions` 表，按 `session_id + permission_hash` 保存 Allow Session 审批结果。
+- 已完成：权限键只以 SHA-256 哈希落库，不保存完整工具输入，降低写入内容或命令参数泄露风险。
+- 已完成：Web 和 TUI 的权限 broker 会先查内存缓存，再查 DB；命中后不再弹出审批。
+- 已完成：Web `/api/permission` 的 `allow_session` 和 TUI Allow Session 均会写回 DB。
+- 待完成：TUI 历史会话恢复。

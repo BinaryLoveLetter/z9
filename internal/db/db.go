@@ -2,7 +2,9 @@ package db
 
 import (
 	"crypto/rand"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -89,6 +91,14 @@ func (db *DB) migrate() error {
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_messages_session ON messages(session_id)`,
 		`CREATE INDEX IF NOT EXISTS idx_sessions_created ON sessions(created_at DESC)`,
+		`CREATE TABLE IF NOT EXISTS session_permissions (
+			session_id      TEXT NOT NULL,
+			permission_hash TEXT NOT NULL,
+			created_at      INTEGER NOT NULL,
+			PRIMARY KEY (session_id, permission_hash),
+			FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE
+		)`,
+		`CREATE INDEX IF NOT EXISTS idx_session_permissions_session ON session_permissions(session_id)`,
 	}
 
 	for _, m := range migrations {
@@ -215,6 +225,50 @@ func (db *DB) ClearMessages(sessionID string) error {
 	return err
 }
 
+// SaveSessionPermission saves an exact per-session permission approval.
+func (db *DB) SaveSessionPermission(sessionID, key string) error {
+	if db == nil || db.conn == nil {
+		return fmt.Errorf("database is not connected")
+	}
+	if sessionID == "" || key == "" {
+		return fmt.Errorf("sessionID and key are required")
+	}
+	now := time.Now().Unix()
+	_, err := db.conn.Exec(
+		`INSERT OR IGNORE INTO session_permissions (session_id, permission_hash, created_at)
+		 VALUES (?, ?, ?)`,
+		sessionID, sessionPermissionHash(key), now,
+	)
+	if err != nil {
+		return fmt.Errorf("保存会话权限失败: %w", err)
+	}
+	return nil
+}
+
+// HasSessionPermission checks whether a per-session approval exists.
+func (db *DB) HasSessionPermission(sessionID, key string) (bool, error) {
+	if db == nil || db.conn == nil {
+		return false, fmt.Errorf("database is not connected")
+	}
+	if sessionID == "" || key == "" {
+		return false, nil
+	}
+	var found int
+	err := db.conn.QueryRow(
+		`SELECT 1 FROM session_permissions
+		 WHERE session_id = ? AND permission_hash = ?
+		 LIMIT 1`,
+		sessionID, sessionPermissionHash(key),
+	).Scan(&found)
+	if err == sql.ErrNoRows {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return found == 1, nil
+}
+
 // ============================================================================
 // Message CRUD
 // ============================================================================
@@ -307,6 +361,11 @@ func newUUID() string {
 	b[8] = (b[8] & 0x3f) | 0x80
 	return fmt.Sprintf("%08x-%04x-%04x-%04x-%012x",
 		b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
+}
+
+func sessionPermissionHash(key string) string {
+	sum := sha256.Sum256([]byte(key))
+	return hex.EncodeToString(sum[:])
 }
 
 func marshalParts(parts []types.ContentPart) (string, error) {

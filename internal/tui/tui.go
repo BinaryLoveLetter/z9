@@ -962,6 +962,12 @@ func (m *Model) SetHarness(h *harness.Harness, session *types.Session) {
 	}
 }
 
+func (m *Model) SetPermissionStore(store PermissionStore, sessionID string) {
+	if m.permissionBroker != nil {
+		m.permissionBroker.SetPermissionStore(store, sessionID)
+	}
+}
+
 func (m *Model) SetCommands(registry *commands.Registry, services *commands.ServiceContext) {
 	m.commands = registry
 	m.services = services

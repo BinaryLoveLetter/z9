@@ -281,6 +281,61 @@ func TestClearMessages(t *testing.T) {
 	}
 }
 
+func TestSessionPermissionsPersistAndCascade(t *testing.T) {
+	dataDir := t.TempDir()
+	database, err := Connect(dataDir)
+	if err != nil {
+		t.Fatalf("Connect failed: %v", err)
+	}
+
+	session, err := database.CreateSession(nil, "permissions")
+	if err != nil {
+		t.Fatalf("CreateSession failed: %v", err)
+	}
+	key := `{"input":{"command":"npm install"},"tool":"bash"}`
+
+	allowed, err := database.HasSessionPermission(session.ID, key)
+	if err != nil {
+		t.Fatalf("HasSessionPermission failed: %v", err)
+	}
+	if allowed {
+		t.Fatal("permission should not exist before save")
+	}
+
+	if err := database.SaveSessionPermission(session.ID, key); err != nil {
+		t.Fatalf("SaveSessionPermission failed: %v", err)
+	}
+	if err := database.SaveSessionPermission(session.ID, key); err != nil {
+		t.Fatalf("duplicate SaveSessionPermission failed: %v", err)
+	}
+	database.Close()
+
+	database, err = Connect(dataDir)
+	if err != nil {
+		t.Fatalf("reconnect failed: %v", err)
+	}
+	defer database.Close()
+
+	allowed, err = database.HasSessionPermission(session.ID, key)
+	if err != nil {
+		t.Fatalf("HasSessionPermission after reconnect failed: %v", err)
+	}
+	if !allowed {
+		t.Fatal("permission should persist after reconnect")
+	}
+
+	if err := database.DeleteSession(session.ID); err != nil {
+		t.Fatalf("DeleteSession failed: %v", err)
+	}
+	allowed, err = database.HasSessionPermission(session.ID, key)
+	if err != nil {
+		t.Fatalf("HasSessionPermission after delete failed: %v", err)
+	}
+	if allowed {
+		t.Fatal("session permission should cascade delete with session")
+	}
+}
+
 func TestDataDirCreation(t *testing.T) {
 	baseDir := t.TempDir()
 	dataDir := baseDir + "/.z9/data"

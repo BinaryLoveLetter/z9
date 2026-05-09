@@ -115,6 +115,9 @@ func runTUI(a *app.App, cfg *config.Config) error {
 		fmt.Fprintf(os.Stderr, "z9: Provider 初始化失败: %v\n", err)
 		model.Error("Provider 初始化失败: %v\n\n请设置 API Key 环境变量后重启，例如:\n  $env:DEEPSEEK_API_KEY=\"sk-...\"\n\n当前为 Demo 模式，功能受限。", err)
 	} else {
+		if session != nil {
+			model.SetPermissionStore(a.DB, session.ID)
+		}
 		model.SetHarness(h, session)
 	}
 

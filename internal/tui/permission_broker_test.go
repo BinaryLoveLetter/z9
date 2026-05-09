@@ -5,6 +5,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/z9-ai/z9/internal/db"
 	"github.com/z9-ai/z9/internal/types"
 )
 
@@ -78,6 +79,62 @@ func TestPermissionBroker_AllowSessionSkipsNextPrompt(t *testing.T) {
 	}
 	if req, ok := broker.NextRequest(); ok {
 		t.Fatalf("expected no second queued request, got %#v", req)
+	}
+}
+
+func TestPermissionBroker_AllowSessionPersistsAndReloads(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("Connect failed: %v", err)
+	}
+	defer database.Close()
+	session, err := database.CreateSession(nil, "tui permissions")
+	if err != nil {
+		t.Fatalf("CreateSession failed: %v", err)
+	}
+
+	broker := NewPermissionBroker()
+	broker.SetPermissionStore(database, session.ID)
+	data := types.PermissionRequestData{
+		ToolName: "bash",
+		Input:    map[string]any{"command": "npm install"},
+	}
+
+	done := make(chan types.PermissionDecision, 1)
+	go func() {
+		done <- broker.RequestPermission(context.Background(), data)
+	}()
+
+	req, ok := waitPermissionRequest(t, broker)
+	if !ok {
+		t.Fatal("expected queued permission request")
+	}
+	broker.AllowSession(req)
+	select {
+	case decision := <-done:
+		if decision.Behavior != "allow" {
+			t.Fatalf("expected allow decision, got %#v", decision)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("permission request did not resolve")
+	}
+
+	allowed, err := database.HasSessionPermission(session.ID, permissionRequestKey(data))
+	if err != nil {
+		t.Fatalf("HasSessionPermission failed: %v", err)
+	}
+	if !allowed {
+		t.Fatal("session permission should be persisted")
+	}
+
+	reloaded := NewPermissionBroker()
+	reloaded.SetPermissionStore(database, session.ID)
+	decision := reloaded.RequestPermission(context.Background(), data)
+	if decision.Behavior != "allow" || decision.Reason != "allowed for session" {
+		t.Fatalf("expected persisted allow decision, got %#v", decision)
+	}
+	if req, ok := reloaded.NextRequest(); ok {
+		t.Fatalf("expected no queued request after persisted allow, got %#v", req)
 	}
 }
 
