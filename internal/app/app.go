@@ -278,6 +278,18 @@ func (a *App) buildServiceContext() *commands.ServiceContext {
 
 // RunInteractive 交互模式入口（CLI 流式输出）
 func (a *App) RunInteractive(ctx context.Context, prompt string) error {
+	plan, err := a.planInteractivePrompt(ctx, prompt)
+	if err != nil {
+		return err
+	}
+	if plan.output != "" {
+		fmt.Println(plan.output)
+	}
+	if !plan.runHarness {
+		return nil
+	}
+	prompt = plan.prompt
+
 	h, _, err := a.NewHarness(nil, a.Config.MaxTurns)
 	if err != nil {
 		return err
@@ -356,5 +368,67 @@ func (a *App) RunInteractive(ctx context.Context, prompt string) error {
 			h.Abort()
 			return ctx.Err()
 		}
+	}
+}
+
+type interactivePromptPlan struct {
+	runHarness bool
+	prompt     string
+	output     string
+}
+
+func (a *App) planInteractivePrompt(ctx context.Context, input string) (interactivePromptPlan, error) {
+	trimmed := strings.TrimSpace(input)
+	if !strings.HasPrefix(trimmed, "/") {
+		return interactivePromptPlan{runHarness: true, prompt: input}, nil
+	}
+
+	if a == nil || a.CommandRegistry == nil {
+		return interactivePromptPlan{}, fmt.Errorf("command system is not initialized")
+	}
+	fields := strings.Fields(trimmed)
+	if len(fields) == 0 {
+		return interactivePromptPlan{runHarness: true, prompt: input}, nil
+	}
+	command, ok := a.CommandRegistry.Get(fields[0])
+	if !ok {
+		return interactivePromptPlan{}, fmt.Errorf("unknown command: %s", fields[0])
+	}
+
+	result, err := command.Handler.Handle(ctx, fields[1:], a.cliCommandContext(nil))
+	if err != nil {
+		return interactivePromptPlan{}, fmt.Errorf("command failed: %w", err)
+	}
+	if command.Def.Type == commands.PromptCommand && result.Content != "" {
+		return interactivePromptPlan{runHarness: true, prompt: result.Content}, nil
+	}
+	if restoreID, _ := result.Metadata["restore_session_id"].(string); restoreID != "" {
+		output := strings.TrimSpace(result.Content)
+		if output != "" {
+			output += "\n"
+		}
+		output += "CLI 直接 prompt 模式暂不支持恢复历史会话；请在 TUI/Web 中选择会话。"
+		return interactivePromptPlan{output: output}, nil
+	}
+	return interactivePromptPlan{output: result.Content}, nil
+}
+
+func (a *App) cliCommandContext(messages []types.Message) commands.CommandContext {
+	workingDir := ""
+	if a != nil && a.Config != nil {
+		workingDir = a.Config.WorkingDir
+	}
+	services := (*commands.ServiceContext)(nil)
+	if a != nil && a.CommandServices != nil {
+		svcCopy := *a.CommandServices
+		services = &svcCopy
+		if services.WorkingDir != "" {
+			workingDir = services.WorkingDir
+		}
+	}
+	return commands.CommandContext{
+		WorkingDir: workingDir,
+		Messages:   messages,
+		Services:   services,
 	}
 }

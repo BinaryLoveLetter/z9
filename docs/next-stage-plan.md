@@ -34,10 +34,10 @@ P0 已完成：
 - `/help`、`/doctor`、`/model list`、`/goal`、`/clear` 在 Web/TUI 中走统一命令层。
 - `/review`、`/init` 等 `PromptCommand` 会生成 prompt 后继续进入模型流程。
 - `/compact` 支持入口级服务注入，TUI 压缩 Harness，Web 压缩内存会话。
+- CLI 直接 prompt 模式已支持 slash command 预处理，本地命令直接输出，`PromptCommand` 转换后继续进入模型流程。
 
 剩余工作：
 
-- CLI 直接 prompt 模式还未支持 slash command 预处理。
 - `/exit` 在 Web 中只作为普通命令输出处理，未关闭浏览器会话。
 
 ### 2. 接入 `/goal` 最小可用版
@@ -211,3 +211,11 @@ P0 已完成：
 - 已完成：恢复时会重建 Harness，加载 DB 历史消息，并替换当前 TUI 聊天区上下文。
 - 已完成：恢复后会重新绑定当前 session 的 Allow Session 权限持久化上下文。
 - 待完成：CLI 直接 prompt 模式的历史会话选择与恢复入口。
+
+## 2026-05-10 CLI Slash Command 预处理状态更新
+
+- 已完成：CLI 直接 prompt 模式会先通过 `CommandRegistry` 解析 slash command。
+- 已完成：`/help`、`/doctor`、`/history` 等本地命令在 CLI 中直接输出结果，不再进入模型。
+- 已完成：`/review`、`/init` 等 `PromptCommand` 会生成 prompt 后继续进入 Harness。
+- 已完成：未知 slash command 会返回明确错误。
+- 待完成：Web `/exit` 仍未关闭浏览器会话；CLI 历史会话选择与恢复入口仍未实现。

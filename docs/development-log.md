@@ -441,3 +441,40 @@ go test -count=1 ./internal/commands ./internal/harness ./internal/tui ./interna
 
 - CLI 直接 prompt 模式还没有历史会话选择与恢复入口。
 - Web 已有独立 Sessions 面板；`/sessions <id>` 的命令式恢复目前主要面向 TUI。
+
+## 2026-05-10 P1 CLI Slash Command 预处理
+
+### 完成内容
+
+1. CLI 直接 prompt 命令分流
+   - `RunInteractive` 在创建 Harness 前先检查输入是否为 slash command。
+   - 本地命令直接通过 `CommandRegistry` 执行并输出结果。
+   - 未知 slash command 返回明确错误，不再被当作普通模型 prompt。
+
+2. PromptCommand 继续进入模型
+   - `/review`、`/init` 等 `PromptCommand` 会先由命令层生成 prompt。
+   - 生成后的 prompt 继续进入原有 CLI Harness 流程。
+
+3. 历史恢复边界
+   - CLI 可以预处理 `/history` 并列出会话。
+   - `/sessions <序号或 session id>` 在 CLI 中会给出当前模式暂不支持恢复历史会话的提示，避免误报已恢复。
+
+### 新增测试
+
+- CLI `/help` 本地命令不进入 Harness。
+- CLI `/review` 转换为生成 prompt 并进入 Harness。
+- CLI 未知 slash command 返回错误。
+- CLI `/sessions 1` 输出直接 prompt 模式的恢复限制提示。
+
+### 自检结果
+
+```powershell
+go test -count=1 ./internal/app ./internal/commands ./cmd/z9
+```
+
+结果：全部通过。
+
+### 已知限制
+
+- CLI 直接 prompt 模式仍未实现历史会话选择后继续执行。
+- Web `/exit` 仍只是普通命令输出，尚未关闭浏览器会话。
