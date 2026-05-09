@@ -247,3 +247,54 @@ go test ./...
 - Web session 仍以浏览器 localStorage + 服务端内存为主，尚未迁移到 DB 历史会话。
 - 命令面板已经可运行 slash command，但还没有按分类筛选或搜索。
 - 状态面板目前是轮询刷新，后续可以与事件流合并为实时状态。
+
+## 2026-05-10 P2 Web 会话 DB 化与命令检索
+
+### 完成内容
+
+1. Web 会话迁移到 DB 历史
+   - `/api/sessions` 优先读取 `DB.ListSessions()`，返回会话标题、消息数和创建/更新时间。
+   - 新增 `/api/session/new`，Web 可以创建真实 DB 会话。
+   - 新增 `/api/session?id=...`，Web 可以加载 DB 会话和历史消息，并同步回服务端内存会话。
+   - `/api/start` 会确保请求绑定真实 DB session，并将 `session_id` 返回给前端。
+   - Harness 创建时传入 Web 当前 session id，模型对话消息会持久化到对应 DB 会话。
+   - 前端去掉 localStorage 作为主历史来源，启动、刷新、新建、切换会话都通过 DB API。
+
+2. 会话清理与压缩持久化
+   - DB 新增 `ClearMessages(sessionID)`，清空消息并重置会话消息数和 token 计数。
+   - Web `/clear` 会同步清空当前 DB 会话消息。
+   - Web `/compact` 会清空原 DB 消息，并写回压缩摘要与保留的近期消息。
+   - 前端传入过期 session id 时，后端会创建替代 DB 会话并把新 `session_id` 返回前端。
+
+3. 命令面板检索体验
+   - Commands 面板新增搜索框，可按名称、描述、类型、分类、参数提示和使用场景搜索。
+   - 新增命令分类标签页，支持按 `general/code/debug/system/git` 等分类筛选。
+   - 命令列表展示分类徽标，并显示当前过滤结果数。
+
+### 新增测试
+
+- `/api/session/new` 创建 DB 会话并可通过 `/api/session` 读取历史消息。
+- `/clear` 会同步清空 DB 消息。
+- stale session id 会被替换成真实存在的 DB session id。
+- `DB.ClearMessages` 会删除消息并重置 `message_count`。
+
+### 自检结果
+
+```powershell
+go test -count=1 ./internal/app ./internal/db
+go test ./...
+```
+
+结果：全部通过。
+
+附加检查：
+
+- 本地 Web smoke 验证过 `/ping`、`/api/session/new`、`/api/sessions` 和工作台 HTML。
+- Chrome headless 桌面截图验证 DB Sessions 列表、当前会话消息加载、命令搜索和分类标签渲染正常。
+
+### 已知限制
+
+- TUI `/sessions` 仍未接 DB 列表，也还不能从 TUI 选择恢复历史会话。
+- Web 状态面板仍是轮询刷新，尚未并入事件流。
+- Web 权限预览仍是基础文本，尚未提供 edit/patch 的结构化 diff。
+- Allow Session 仍是内存会话缓存，尚未持久化到权限规则。

@@ -130,6 +130,17 @@ P0 已完成：
 - 支持恢复历史会话。
 - Web session 从内存迁移到 DB。
 
+交付状态：
+
+- Web session 已迁移到 DB 历史：会话列表、创建、切换和历史消息加载都走 `/api/sessions`、`/api/session/new`、`/api/session`。
+- Web `/api/start` 已绑定真实 DB session id，Harness 对话消息会写入对应 DB 会话。
+- Web `/clear` 和 `/compact` 会同步更新 DB 消息。
+
+剩余工作：
+
+- TUI `/sessions` 还未接 DB 列表。
+- TUI/CLI 还缺少选择并恢复历史会话的完整入口。
+
 ### 3. 配置体系
 
 目标：
@@ -176,4 +187,6 @@ P0 已完成：
 - 已完成：Web 工作台化第一版，包含 Sessions / Chat / Runtime / Workspace / Commands 三块核心区域。
 - 已完成：命令快捷入口，支持 Fill 和 Run，降低 slash command 使用门槛。
 - 已完成：桌面与窄屏 Chrome headless 截图自检。
-- 待完成：Web 会话迁移到 DB 历史、命令面板分类筛选/搜索、状态事件实时化、权限预览结构化 diff。
+- 已完成：Web 会话迁移到 DB 历史，支持创建、列表、加载、清空和压缩后写回。
+- 已完成：命令面板分类筛选和搜索。
+- 待完成：状态事件实时化、权限预览结构化 diff、Allow Session 权限规则持久化、TUI 历史会话恢复。

@@ -202,6 +202,19 @@ func (db *DB) DeleteSession(id string) error {
 	return err
 }
 
+// ClearMessages 删除会话内的所有消息并重置计数
+func (db *DB) ClearMessages(sessionID string) error {
+	now := time.Now().Unix()
+	if _, err := db.conn.Exec("DELETE FROM messages WHERE session_id = ?", sessionID); err != nil {
+		return err
+	}
+	_, err := db.conn.Exec(
+		`UPDATE sessions SET message_count=0, prompt_tokens=0, completion_tokens=0, updated_at=? WHERE id=?`,
+		now, sessionID,
+	)
+	return err
+}
+
 // ============================================================================
 // Message CRUD
 // ============================================================================

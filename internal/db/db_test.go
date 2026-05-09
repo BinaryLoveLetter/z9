@@ -244,6 +244,43 @@ func TestSaveMessage_UpsertDoesNotDuplicate(t *testing.T) {
 	}
 }
 
+func TestClearMessages(t *testing.T) {
+	database, err := Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("Connect failed: %v", err)
+	}
+	defer database.Close()
+
+	s, _ := database.CreateSession(nil, "清空消息")
+	if err := database.SaveMessage(&types.Message{
+		Role:      types.RoleUser,
+		SessionID: s.ID,
+		Parts:     []types.ContentPart{types.TextContent{Text: "hello"}},
+	}); err != nil {
+		t.Fatalf("SaveMessage failed: %v", err)
+	}
+
+	if err := database.ClearMessages(s.ID); err != nil {
+		t.Fatalf("ClearMessages failed: %v", err)
+	}
+
+	messages, err := database.GetMessages(s.ID)
+	if err != nil {
+		t.Fatalf("GetMessages failed: %v", err)
+	}
+	if len(messages) != 0 {
+		t.Fatalf("expected 0 messages, got %d", len(messages))
+	}
+
+	updated, err := database.GetSession(s.ID)
+	if err != nil {
+		t.Fatalf("GetSession failed: %v", err)
+	}
+	if updated.MessageCount != 0 {
+		t.Fatalf("message_count should be 0, got %d", updated.MessageCount)
+	}
+}
+
 func TestDataDirCreation(t *testing.T) {
 	baseDir := t.TempDir()
 	dataDir := baseDir + "/.z9/data"

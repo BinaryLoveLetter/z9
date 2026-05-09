@@ -12,6 +12,7 @@ import (
 
 	"github.com/z9-ai/z9/internal/commands"
 	"github.com/z9-ai/z9/internal/config"
+	"github.com/z9-ai/z9/internal/db"
 	"github.com/z9-ai/z9/internal/types"
 )
 
@@ -295,6 +296,151 @@ func TestHandleStatus(t *testing.T) {
 	}
 	if !foundHelp {
 		t.Fatal("expected /help command in status response")
+	}
+}
+
+func TestHandleNewSessionAndSessionUseDB(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+
+	srv := &webServer{app: &App{DB: database}}
+	req := httptest.NewRequest(http.MethodPost, "/api/session/new", bytes.NewReader([]byte(`{"title":"Web Test"}`)))
+	rr := httptest.NewRecorder()
+
+	srv.handleNewSession(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d", rr.Code)
+	}
+	var created struct {
+		ID    string `json:"id"`
+		Title string `json:"title"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&created); err != nil {
+		t.Fatalf("decode created session: %v", err)
+	}
+	if created.ID == "" || created.Title != "Web Test" {
+		t.Fatalf("unexpected created session: %#v", created)
+	}
+
+	if err := database.SaveMessage(&types.Message{
+		Role:      types.RoleUser,
+		SessionID: created.ID,
+		Parts:     []types.ContentPart{types.TextContent{Text: "hello db"}},
+	}); err != nil {
+		t.Fatalf("save message: %v", err)
+	}
+
+	req = httptest.NewRequest(http.MethodGet, "/api/session?id="+created.ID, nil)
+	rr = httptest.NewRecorder()
+	srv.handleSession(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d", rr.Code)
+	}
+	var got struct {
+		ID       string `json:"id"`
+		Title    string `json:"title"`
+		Messages []struct {
+			Role    string `json:"role"`
+			Content string `json:"content"`
+		} `json:"messages"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode session: %v", err)
+	}
+	if got.ID != created.ID || got.Title != "Web Test" {
+		t.Fatalf("unexpected session payload: %#v", got)
+	}
+	if len(got.Messages) != 1 || got.Messages[0].Role != "user" || got.Messages[0].Content != "hello db" {
+		t.Fatalf("unexpected messages: %#v", got.Messages)
+	}
+}
+
+func TestPlanWebStart_ClearCommandClearsDBMessages(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+
+	session, err := database.CreateSession(nil, "clear db")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	if err := database.SaveMessage(&types.Message{
+		Role:      types.RoleUser,
+		SessionID: session.ID,
+		Parts:     []types.ContentPart{types.TextContent{Text: "will clear"}},
+	}); err != nil {
+		t.Fatalf("save message: %v", err)
+	}
+
+	srv := &webServer{app: &App{
+		DB:              database,
+		Config:          &config.Config{WorkingDir: t.TempDir()},
+		CommandRegistry: commands.NewRegistry(),
+		CommandServices: &commands.ServiceContext{WorkingDir: t.TempDir()},
+	}}
+	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
+	ws := &webSession{
+		messages: []types.Message{{
+			Role:      types.RoleUser,
+			SessionID: session.ID,
+			Parts:     []types.ContentPart{types.TextContent{Text: "will clear"}},
+		}},
+	}
+
+	plan := srv.planWebStart(session.ID, ws, "/clear")
+	if !plan.updateSession || len(plan.sessionMessages) != 0 {
+		t.Fatalf("expected clear plan, got %#v", plan)
+	}
+
+	messages, err := database.GetMessages(session.ID)
+	if err != nil {
+		t.Fatalf("get messages: %v", err)
+	}
+	if len(messages) != 0 {
+		t.Fatalf("expected DB messages to be cleared, got %d", len(messages))
+	}
+}
+
+func TestHandleStartReplacesStaleSessionID(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+
+	srv := &webServer{app: &App{
+		DB:              database,
+		Config:          &config.Config{WorkingDir: t.TempDir()},
+		CommandRegistry: commands.NewRegistry(),
+		CommandServices: &commands.ServiceContext{WorkingDir: t.TempDir()},
+	}}
+	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
+
+	req := httptest.NewRequest(http.MethodPost, "/api/start", bytes.NewReader([]byte(`{"session_id":"missing","message":"/clear"}`)))
+	rr := httptest.NewRecorder()
+	srv.handleStart(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d", rr.Code)
+	}
+	var got struct {
+		SessionID string `json:"session_id"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if got.SessionID == "" || got.SessionID == "missing" {
+		t.Fatalf("expected replacement session id, got %q", got.SessionID)
+	}
+	if _, err := database.GetSession(got.SessionID); err != nil {
+		t.Fatalf("replacement session should exist in DB: %v", err)
 	}
 }
 

@@ -55,6 +55,13 @@ type webStartPlan struct {
 	sessionMessages []types.Message
 }
 
+type webSessionMessageInfo struct {
+	ID        string `json:"id"`
+	Role      string `json:"role"`
+	Content   string `json:"content"`
+	CreatedAt int64  `json:"created_at"`
+}
+
 var reqCounter atomic.Int64
 
 func RunWeb(ctx context.Context, a *App, cfg *config.Config) error {
@@ -66,6 +73,8 @@ func RunWeb(ctx context.Context, a *App, cfg *config.Config) error {
 	mux.HandleFunc("/api/abort", srv.handleAbort)
 	mux.HandleFunc("/api/permission", srv.handlePermission)
 	mux.HandleFunc("/api/sessions", srv.handleSessions)
+	mux.HandleFunc("/api/session", srv.handleSession)
+	mux.HandleFunc("/api/session/new", srv.handleNewSession)
 	mux.HandleFunc("/api/status", srv.handleStatus)
 	mux.HandleFunc("/favicon.ico", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
@@ -107,19 +116,180 @@ func (s *webServer) handleIndex(w http.ResponseWriter, r *http.Request) {
 func (s *webServer) handleSessions(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	type sessInfo struct {
-		ID    string `json:"id"`
-		Count int    `json:"count"`
+		ID        string `json:"id"`
+		Title     string `json:"title"`
+		Count     int32  `json:"count"`
+		CreatedAt int64  `json:"created_at"`
+		UpdatedAt int64  `json:"updated_at"`
 	}
 	var list []sessInfo
+	if s.app != nil && s.app.DB != nil {
+		sessions, err := s.app.DB.ListSessions()
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		for _, sess := range sessions {
+			list = append(list, sessInfo{
+				ID:        sess.ID,
+				Title:     sess.Title,
+				Count:     sess.MessageCount,
+				CreatedAt: sess.CreatedAt.Unix(),
+				UpdatedAt: sess.UpdatedAt.Unix(),
+			})
+		}
+		json.NewEncoder(w).Encode(list)
+		return
+	}
 	s.sessions.Range(func(key, val any) bool {
 		ws := val.(*webSession)
 		ws.mu.Lock()
-		count := len(ws.messages)
+		count := int32(len(ws.messages))
 		ws.mu.Unlock()
-		list = append(list, sessInfo{ID: key.(string), Count: count})
+		list = append(list, sessInfo{ID: key.(string), Title: key.(string), Count: count})
 		return true
 	})
 	json.NewEncoder(w).Encode(list)
+}
+
+func (s *webServer) handleNewSession(w http.ResponseWriter, r *http.Request) {
+	if r.Method != "POST" {
+		http.Error(w, "POST required", http.StatusMethodNotAllowed)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+
+	var req struct {
+		Title string `json:"title"`
+	}
+	_ = json.NewDecoder(r.Body).Decode(&req)
+	title := strings.TrimSpace(req.Title)
+	if title == "" {
+		title = fmt.Sprintf("Web %s", time.Now().Format("01-02 15:04"))
+	}
+
+	type resp struct {
+		ID        string `json:"id"`
+		Title     string `json:"title"`
+		Count     int32  `json:"count"`
+		CreatedAt int64  `json:"created_at"`
+		UpdatedAt int64  `json:"updated_at"`
+	}
+	if s.app != nil && s.app.DB != nil {
+		sess, err := s.app.DB.CreateSession(nil, title)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		s.getSession(sess.ID)
+		json.NewEncoder(w).Encode(resp{
+			ID:        sess.ID,
+			Title:     sess.Title,
+			Count:     sess.MessageCount,
+			CreatedAt: sess.CreatedAt.Unix(),
+			UpdatedAt: sess.UpdatedAt.Unix(),
+		})
+		return
+	}
+
+	id := fmt.Sprintf("web_%d", reqCounter.Add(1))
+	s.sessions.Store(id, &webSession{permissionAllows: make(map[string]struct{})})
+	now := time.Now().Unix()
+	json.NewEncoder(w).Encode(resp{ID: id, Title: title, CreatedAt: now, UpdatedAt: now})
+}
+
+func (s *webServer) handleSession(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	id := r.URL.Query().Get("id")
+	if id == "" {
+		http.Error(w, "id required", http.StatusBadRequest)
+		return
+	}
+
+	type resp struct {
+		ID        string                  `json:"id"`
+		Title     string                  `json:"title"`
+		Count     int32                   `json:"count"`
+		CreatedAt int64                   `json:"created_at"`
+		UpdatedAt int64                   `json:"updated_at"`
+		Messages  []webSessionMessageInfo `json:"messages"`
+	}
+
+	if s.app != nil && s.app.DB != nil {
+		sess, err := s.app.DB.GetSession(id)
+		if err != nil {
+			http.Error(w, "session not found", http.StatusNotFound)
+			return
+		}
+		messages, err := s.app.DB.GetMessages(id)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		out := resp{
+			ID:        sess.ID,
+			Title:     sess.Title,
+			Count:     sess.MessageCount,
+			CreatedAt: sess.CreatedAt.Unix(),
+			UpdatedAt: sess.UpdatedAt.Unix(),
+			Messages:  webMessageInfos(messages),
+		}
+		ws := s.getSession(id)
+		ws.mu.Lock()
+		ws.messages = append([]types.Message(nil), messages...)
+		ws.mu.Unlock()
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+
+	ws := s.getSession(id)
+	ws.mu.Lock()
+	messages := append([]types.Message(nil), ws.messages...)
+	ws.mu.Unlock()
+	json.NewEncoder(w).Encode(resp{ID: id, Title: id, Count: int32(len(messages)), Messages: webMessageInfos(messages)})
+}
+
+func webMessageInfos(messages []types.Message) []webSessionMessageInfo {
+	out := make([]webSessionMessageInfo, 0, len(messages))
+	for _, msg := range messages {
+		content := webMessageText(msg)
+		if content == "" {
+			continue
+		}
+		createdAt := int64(0)
+		if !msg.CreatedAt.IsZero() {
+			createdAt = msg.CreatedAt.Unix()
+		}
+		out = append(out, webSessionMessageInfo{
+			ID:        msg.ID,
+			Role:      string(msg.Role),
+			Content:   content,
+			CreatedAt: createdAt,
+		})
+	}
+	return out
+}
+
+func webMessageText(msg types.Message) string {
+	var sb strings.Builder
+	for _, part := range msg.Parts {
+		switch p := part.(type) {
+		case types.TextContent:
+			if sb.Len() > 0 {
+				sb.WriteString("\n")
+			}
+			sb.WriteString(p.Text)
+		case types.ToolResult:
+			if sb.Len() > 0 {
+				sb.WriteString("\n")
+			}
+			if p.IsError {
+				sb.WriteString("Error: ")
+			}
+			sb.WriteString(p.Content)
+		}
+	}
+	return sb.String()
 }
 
 func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
@@ -206,8 +376,44 @@ func (s *webServer) getSession(id string) *webSession {
 		return val.(*webSession)
 	}
 	ws := &webSession{permissionAllows: make(map[string]struct{})}
+	if s.app != nil && s.app.DB != nil && id != "" {
+		if messages, err := s.app.DB.GetMessages(id); err == nil {
+			ws.messages = append([]types.Message(nil), messages...)
+		}
+	}
 	s.sessions.Store(id, ws)
 	return ws
+}
+
+func (s *webServer) ensureWebSession(id string) (string, error) {
+	if s.app == nil || s.app.DB == nil {
+		if id == "" {
+			id = "default"
+		}
+		s.getSession(id)
+		return id, nil
+	}
+
+	if id == "" {
+		sess, err := s.app.DB.CreateSession(nil, fmt.Sprintf("Web %s", time.Now().Format("01-02 15:04")))
+		if err != nil {
+			return "", err
+		}
+		s.getSession(sess.ID)
+		return sess.ID, nil
+	}
+
+	if _, err := s.app.DB.GetSession(id); err == nil {
+		s.getSession(id)
+		return id, nil
+	}
+
+	sess, err := s.app.DB.CreateSession(nil, fmt.Sprintf("Web %s", time.Now().Format("01-02 15:04")))
+	if err != nil {
+		return "", err
+	}
+	s.getSession(sess.ID)
+	return sess.ID, nil
 }
 
 func (ws *webSession) hasPermission(key string) bool {
@@ -419,7 +625,19 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if req.SessionID == "" {
-		req.SessionID = "default"
+		sessionID, err := s.ensureWebSession("")
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		req.SessionID = sessionID
+	} else {
+		sessionID, err := s.ensureWebSession(req.SessionID)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		req.SessionID = sessionID
 	}
 
 	log.Printf("[start] session=%s msg=%q", req.SessionID, req.Message)
@@ -447,12 +665,12 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 		pr.done.Store(true)
 
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]string{"request_id": reqID})
+		json.NewEncoder(w).Encode(map[string]string{"request_id": reqID, "session_id": req.SessionID})
 		log.Printf("[start] created req=%s", reqID)
 		return
 	}
 
-	h, _, err := s.app.NewHarness(nil, s.app.Config.MaxTurns)
+	h, _, err := s.app.NewHarness(&req.SessionID, s.app.Config.MaxTurns)
 	if err != nil {
 		log.Printf("[start] NewHarness error: %v", err)
 		s.requests.Delete(reqID)
@@ -498,7 +716,7 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 	}()
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]string{"request_id": reqID})
+	json.NewEncoder(w).Encode(map[string]string{"request_id": reqID, "session_id": req.SessionID})
 	log.Printf("[start] created req=%s", reqID)
 }
 
@@ -563,6 +781,9 @@ func (s *webServer) planWebStart(sessionID string, ws *webSession, input string)
 		events = append(events, map[string]any{"event": "clear", "data": true})
 		sessionMessages = nil
 		updateSession = true
+		if s.app != nil && s.app.DB != nil {
+			_ = s.app.DB.ClearMessages(sessionID)
+		}
 	}
 	if result.Content != "" && result.Action != commands.ActionCompact {
 		events = append(events,
@@ -640,6 +861,17 @@ func (s *webServer) compactWebSession(sessionID string, ws *webSession) error {
 	recent := append([]types.Message(nil), ws.messages[keepFrom:]...)
 	ws.messages = append([]types.Message{summary}, recent...)
 	s.sessions.Store(sessionID, ws)
+	if s.app != nil && s.app.DB != nil {
+		if err := s.app.DB.ClearMessages(sessionID); err != nil {
+			return err
+		}
+		for i := range ws.messages {
+			ws.messages[i].SessionID = sessionID
+			if err := s.app.DB.SaveMessage(&ws.messages[i]); err != nil {
+				return err
+			}
+		}
+	}
 	return nil
 }
 
@@ -884,7 +1116,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
 .side-act{display:flex;align-items:center;gap:6px}.icon{width:24px;height:24px;border:1px solid var(--border);border-radius:6px;background:var(--bg3);color:var(--text2);cursor:pointer;font-size:14px;line-height:1}.icon:hover{border-color:var(--accent);color:var(--text)}
 .chat{flex:1;display:flex;flex-direction:column;min-width:0}
 .quickbar{display:flex;align-items:center;gap:8px;padding:8px 16px;background:var(--bg2);border-bottom:1px solid var(--border);min-height:42px;overflow-x:auto;flex-shrink:0}.quickbar .qt{font-size:11px;font-weight:600;text-transform:uppercase;color:var(--text2);white-space:nowrap}#quickList{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.qbtn{border:1px solid var(--border);background:var(--bg3);color:var(--text);border-radius:6px;padding:5px 9px;font-size:12px;cursor:pointer;white-space:nowrap}.qbtn:hover{border-color:var(--accent);color:#fff}
-.inspector{background:var(--bg2);border-left:1px solid var(--border);display:flex;flex-direction:column;overflow-y:auto;min-width:0}.sec{border-bottom:1px solid var(--border);padding:12px 14px}.sec-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text2);letter-spacing:0}.kv{display:grid;gap:8px}.kv-row{display:grid;grid-template-columns:92px minmax(0,1fr);gap:10px;align-items:start;font-size:12px}.kv-k{color:var(--text2)}.kv-v{color:var(--text);font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kv-v.wrap{white-space:normal;word-break:break-all}.metric-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.metric{border:1px solid var(--border);border-radius:6px;padding:8px;background:var(--bg)}.metric .m-k{font-size:11px;color:var(--text2);margin-bottom:4px}.metric .m-v{font-size:13px;font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cmd-list{display:flex;flex-direction:column;gap:8px}.cmd-row{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:8px;display:grid;gap:6px}.cmd-top{display:flex;align-items:center;gap:8px}.cmd-name{font-family:var(--mono);font-size:12px;color:var(--accent)}.cmd-type{margin-left:auto;font-size:10px;color:var(--text2);border:1px solid var(--border);border-radius:999px;padding:1px 6px}.cmd-desc{font-size:12px;color:var(--text2);line-height:1.45}.cmd-actions{display:flex;gap:6px}.mini{border:1px solid var(--border);background:var(--bg3);color:var(--text);border-radius:6px;padding:4px 8px;font-size:11px;cursor:pointer}.mini:hover{border-color:var(--accent)}.mini.primary{background:var(--accent);border-color:var(--accent);color:#fff}.empty{font-size:12px;color:var(--text2);line-height:1.5}
+.inspector{background:var(--bg2);border-left:1px solid var(--border);display:flex;flex-direction:column;overflow-y:auto;min-width:0}.sec{border-bottom:1px solid var(--border);padding:12px 14px}.sec-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text2);letter-spacing:0}.kv{display:grid;gap:8px}.kv-row{display:grid;grid-template-columns:92px minmax(0,1fr);gap:10px;align-items:start;font-size:12px}.kv-k{color:var(--text2)}.kv-v{color:var(--text);font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kv-v.wrap{white-space:normal;word-break:break-all}.metric-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.metric{border:1px solid var(--border);border-radius:6px;padding:8px;background:var(--bg)}.metric .m-k{font-size:11px;color:var(--text2);margin-bottom:4px}.metric .m-v{font-size:13px;font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cmd-tools{display:grid;gap:8px;margin-bottom:10px}.cmd-search{width:100%;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);padding:7px 9px;font-size:12px;outline:none}.cmd-search:focus{border-color:var(--accent)}.cmd-tabs{display:flex;gap:6px;flex-wrap:wrap}.cmd-tab{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:999px;padding:3px 8px;font-size:11px;cursor:pointer}.cmd-tab:hover{border-color:var(--accent);color:var(--text)}.cmd-tab.active{background:var(--accent);border-color:var(--accent);color:#fff}.cmd-list{display:flex;flex-direction:column;gap:8px}.cmd-row{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:8px;display:grid;gap:6px}.cmd-top{display:flex;align-items:center;gap:8px}.cmd-name{font-family:var(--mono);font-size:12px;color:var(--accent)}.cmd-type{margin-left:auto;font-size:10px;color:var(--text2);border:1px solid var(--border);border-radius:999px;padding:1px 6px}.cmd-cat{font-size:10px;color:var(--text2);border:1px solid var(--border);border-radius:999px;padding:1px 6px}.cmd-desc{font-size:12px;color:var(--text2);line-height:1.45}.cmd-actions{display:flex;gap:6px}.mini{border:1px solid var(--border);background:var(--bg3);color:var(--text);border-radius:6px;padding:4px 8px;font-size:11px;cursor:pointer}.mini:hover{border-color:var(--accent)}.mini.primary{background:var(--accent);border-color:var(--accent);color:#fff}.empty{font-size:12px;color:var(--text2);line-height:1.5}
 .msgs{flex:1;overflow-y:auto;padding:16px 24px}
 .welcome{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;text-align:center;gap:16px}
 .welcome h2{font-size:24px;font-weight:600}.welcome p{color:var(--text2);font-size:14px;max-width:400px;line-height:1.6}
@@ -1002,6 +1234,10 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
     </div>
     <div class="sec">
       <div class="sec-hd"><span>Commands</span><span id="cmdCount">0</span></div>
+      <div class="cmd-tools">
+        <input class="cmd-search" id="cmdSearch" placeholder="Search commands..." oninput="renderCommands()">
+        <div class="cmd-tabs" id="cmdTabs"></div>
+      </div>
       <div class="cmd-list" id="cmdList"><div class="empty">Loading commands...</div></div>
     </div>
   </div>
@@ -1011,15 +1247,16 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
 var M,I,sB,xB;
 var running=false,curReq=null,pollTimer=null,curBlock=null,streamBuf='',totalTok=0;
 var sid='s_'+Date.now().toString(36);
-var sess={},SK='z9_s';
+var sess={};
 var statusData={commands:[]};
 var serverSessions={};
+var cmdFilter='all';
 
 function init(){
   M=document.getElementById('msgs');I=document.getElementById('inp');
   sB=document.getElementById('sBtn');xB=document.getElementById('xBtn');
   if(!M||!I||!sB||!xB){setTimeout(init,50);return;}
-  loadS();I.focus();refreshStatus();refreshSessions();
+  refreshStatus();loadS();I.focus();
   setInterval(refreshStatus,15000);setInterval(refreshSessions,12000);
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
@@ -1048,17 +1285,27 @@ function refreshStatus(){
     if(!statusData.commands)statusData.commands=[];
     renderStatus();
     renderQuickActions();
+    renderCommandTabs();
     renderCommands();
   });
 }
 function refreshSessions(){
   xhrJSON('GET','/api/sessions',null,function(data){
+    var previous=sid;
+    var old=sess||{};
     serverSessions={};
+    sess={};
     if(data&&data.length){
       for(var i=0;i<data.length;i++){
         var item=data[i]||{};
-        serverSessions[String(item.id||'')]=item.count||0;
+        var id=String(item.id||'');
+        if(!id)continue;
+        sess[id]={id:id,title:item.title||id,msgs:old[id]&&old[id].msgs?old[id].msgs:[],count:item.count||0,updated_at:item.updated_at||0};
+        serverSessions[id]=item.count||0;
       }
+    }
+    if(Object.keys(sess).length){
+      sid=sess[previous]?previous:Object.keys(sess)[0];
     }
     renderSL();
     renderRuntime();
@@ -1113,17 +1360,30 @@ function renderQuickActions(){
 function renderCommands(){
   var host=document.getElementById('cmdList');if(!host)return;
   var cmds=statusData&&statusData.commands?statusData.commands:[];
-  setText('cmdCount',cmds.length);
+  var searchEl=document.getElementById('cmdSearch');
+  var q=searchEl?searchEl.value.toLowerCase().trim():'';
+  var filtered=[];
+  for(var f=0;f<cmds.length;f++){
+    var item=cmds[f]||{};
+    var cat=(item.category||'general').toString();
+    if(cmdFilter!=='all'&&cat!==cmdFilter)continue;
+    if(q){
+      var hay=[item.name,item.description,item.type,item.category,item.argument_hint,item.when_to_use].join(' ').toLowerCase();
+      if(hay.indexOf(q)<0)continue;
+    }
+    filtered.push(item);
+  }
+  setText('cmdCount',filtered.length+'/'+cmds.length);
   host.innerHTML='';
-  if(!cmds.length){
+  if(!filtered.length){
     var empty=document.createElement('div');
     empty.className='empty';
-    empty.textContent='No commands loaded';
+    empty.textContent=cmds.length?'No commands match the current filter':'No commands loaded';
     host.appendChild(empty);
     return;
   }
-  for(var i=0;i<cmds.length;i++){
-    var cmd=cmds[i]||{};
+  for(var i=0;i<filtered.length;i++){
+    var cmd=filtered[i]||{};
     var row=document.createElement('div');
     row.className='cmd-row';
 
@@ -1138,6 +1398,10 @@ function renderCommands(){
     type.className='cmd-type';
     type.textContent=((cmd.type||'').toString()).toUpperCase();
     top.appendChild(type);
+    var cat=document.createElement('div');
+    cat.className='cmd-cat';
+    cat.textContent=((cmd.category||'general').toString()).toUpperCase();
+    top.appendChild(cat);
     row.appendChild(top);
 
     if(cmd.description){
@@ -1177,16 +1441,78 @@ function renderCommands(){
     host.appendChild(row);
   }
 }
+function renderCommandTabs(){
+  var host=document.getElementById('cmdTabs');if(!host)return;
+  var cmds=statusData&&statusData.commands?statusData.commands:[];
+  var cats={all:cmds.length};
+  for(var i=0;i<cmds.length;i++){
+    var c=(cmds[i].category||'general').toString();
+    cats[c]=(cats[c]||0)+1;
+  }
+  var order=['all','general','code','debug','system','git'];
+  host.innerHTML='';
+  for(var j=0;j<order.length;j++){
+    var name=order[j];
+    if(cats[name]==null)continue;
+    var b=document.createElement('button');
+    b.className='cmd-tab'+(cmdFilter===name?' active':'');
+    b.textContent=name+' '+cats[name];
+    b.onclick=(function(v){return function(){cmdFilter=v;renderCommandTabs();renderCommands();};})(name);
+    host.appendChild(b);
+  }
+}
 function fillCmd(text){if(!I||!text)return;I.value=text;I.focus();setInfo('Ready '+text);}
 function runCmd(text){if(!text)return;fillCmd(text);doSend();}
 
 function loadS(){
-  try{sess=JSON.parse(localStorage.getItem(SK))||{};}catch(e){sess={}}
-  if(!Object.keys(sess).length){var id='s_'+Date.now().toString(36);sess['default']={id:id,msgs:[]};saveS();}
-  sid=sess[Object.keys(sess)[0]].id;renderSL();restoreC();renderRuntime();
+  xhrJSON('GET','/api/sessions',null,function(data){
+    sess={};serverSessions={};
+    if(data&&data.length){
+      for(var i=0;i<data.length;i++){
+        var item=data[i]||{};
+        var id=String(item.id||'');
+        if(!id)continue;
+        sess[id]={id:id,title:item.title||id,msgs:[],count:item.count||0,updated_at:item.updated_at||0};
+        serverSessions[id]=item.count||0;
+      }
+    }
+    if(Object.keys(sess).length){
+      sid=Object.keys(sess)[0];
+      renderSL();
+      loadSession(sid);
+      return;
+    }
+    createRemoteSession();
+  });
 }
-function saveS(){try{localStorage.setItem(SK,JSON.stringify(sess))}catch(e){}}
-function curS(){for(var k in sess)if(sess[k].id===sid)return sess[k];return null;}
+function saveS(){}
+function curS(){return sess[sid]||null;}
+function createRemoteSession(){
+  xhrJSON('POST','/api/session/new',{title:'Web '+new Date().toLocaleTimeString()},function(data){
+    if(!data||!data.id){addErr('Create session failed');return;}
+    var id=String(data.id);
+    sess[id]={id:id,title:data.title||id,msgs:[],count:data.count||0,updated_at:data.updated_at||0};
+    serverSessions[id]=data.count||0;
+    sid=id;renderSL();restoreC();renderRuntime();if(I)I.focus();
+  });
+}
+function loadSession(id){
+  if(!id)return;
+  xhrJSON('GET','/api/session?id='+encodeURIComponent(id),null,function(data){
+    if(!data||!data.id){restoreC();return;}
+    var msgs=[];
+    if(data.messages){
+      for(var i=0;i<data.messages.length;i++){
+        var m=data.messages[i]||{};
+        var role=m.role==='assistant'||m.role==='system'||m.role==='tool'?'assistant':'user';
+        msgs.push({role:role,content:m.content||''});
+      }
+    }
+    sess[data.id]={id:data.id,title:data.title||data.id,msgs:msgs,count:data.count||msgs.length,updated_at:data.updated_at||0};
+    serverSessions[data.id]=data.count||msgs.length;
+    sid=data.id;restoreC();renderSL();renderRuntime();
+  });
+}
 function restoreC(){
   M.innerHTML='';var s=curS();
   if(s&&s.msgs&&s.msgs.length){for(var i=0;i<s.msgs.length;i++){var m=s.msgs[i];if(m.role==='user')addBlk('user',m.content);else if(m.role==='assistant')addBlk('assistant',md(m.content));else if(m.role==='turn')addTB(m.content);}}
@@ -1199,11 +1525,11 @@ function persistC(){
     if(el.classList.contains('mb')){var c=el.querySelector('.ct');var t=c?c.textContent:'';
       if(el.classList.contains('user'))s.msgs.push({role:'user',content:t});else s.msgs.push({role:'assistant',content:t});}
     else if(el.classList.contains('tb'))s.msgs.push({role:'turn',content:el.textContent.trim()});}
-  saveS();renderSL();renderRuntime();
+  renderSL();renderRuntime();
 }
 function renderSL(){
   var L=document.getElementById('sList');if(!L)return;L.innerHTML='';
-  var keys=Object.keys(sess).sort();
+  var keys=Object.keys(sess).sort(function(a,b){return (sess[b].updated_at||0)-(sess[a].updated_at||0);});
   for(var n=0;n<keys.length;n++){
     var k=keys[n];
     var s=sess[k];
@@ -1211,15 +1537,15 @@ function renderSL(){
     var remoteCount=serverMsgCount(s.id);
     var d=document.createElement('div');
     d.className='si'+(s.id===sid?' active':'');
-    d.innerHTML='<span>'+esc(k)+'</span><span class="sc">'+localCount+'/'+remoteCount+'</span>';
-    d.title=k;
+    d.innerHTML='<span>'+esc(s.title||s.id)+'</span><span class="sc">'+localCount+'/'+remoteCount+'</span>';
+    d.title=s.title||s.id;
     d.onclick=(function(id){return function(){switchS(id)}})(s.id);
     L.appendChild(d);
   }
   setText('sessCount',keys.length);
 }
-function switchS(id){persistC();sid=id;totalTok=0;restoreC();renderSL();renderRuntime();if(I)I.focus();}
-function newSess(){var n='sess '+new Date().toLocaleTimeString();var id='s_'+Date.now().toString(36);sess[n]={id:id,msgs:[]};sid=id;totalTok=0;saveS();restoreC();renderSL();renderRuntime();if(I)I.focus();}
+function switchS(id){persistC();sid=id;totalTok=0;loadSession(id);if(I)I.focus();}
+function newSess(){totalTok=0;createRemoteSession();}
 function setR(v){running=v;sB.style.display=v?'none':'';xB.style.display=v?'':'none';if(!v){curBlock=null;streamBuf='';}}
 function sd(){if(M)M.scrollTop=M.scrollHeight;}
 function qs(el){if(I)I.value=el.textContent;doSend();}
@@ -1245,7 +1571,7 @@ function doSend(){
   var x=new XMLHttpRequest();x.open('POST','/api/start',true);x.setRequestHeader('Content-Type','application/json');
   x.onload=function(){
     if(x.status!==200){addErr('Start failed: '+x.status);setR(false);return;}
-    try{var r=JSON.parse(x.responseText);curReq=r.request_id;startPoll(r.request_id);setInfo('Running...');}
+    try{var r=JSON.parse(x.responseText);if(r.session_id&&r.session_id!==sid){sid=r.session_id;}curReq=r.request_id;startPoll(r.request_id);setInfo('Running...');}
     catch(e){addErr('Parse error');setR(false);}
   };
   x.onerror=function(){addErr('Network error');setR(false);};
