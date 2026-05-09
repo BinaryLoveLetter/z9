@@ -82,18 +82,20 @@ type Model struct {
 	historyIdx int
 	tempInput  string // 浏览历史时临时保存当前输入
 
-	harness  *harness.Harness
-	session  *types.Session
-	commands *commands.Registry
-	services *commands.ServiceContext
-	ctx      context.Context
-	cancel   context.CancelFunc
-	demoMode bool
+	harness        *harness.Harness
+	session        *types.Session
+	commands       *commands.Registry
+	services       *commands.ServiceContext
+	ctx            context.Context
+	cancel         context.CancelFunc
+	demoMode       bool
+	restoreSession func(sessionID string) (*harness.Harness, *types.Session, error)
 
 	// 权限弹窗
 	permDialog       PermDialogModel
 	permissionBroker *PermissionBroker
 	activePermission *permissionRequest
+	permissionStore  PermissionStore
 }
 
 // ChatMessage 聊天消息（UI 层）
@@ -713,6 +715,24 @@ func (m *Model) handleSlashCommand(cmd string) (tea.Model, tea.Cmd) {
 		// 已由服务回调完成压缩，UI 只展示命令结果。
 	}
 
+	if restoreID, _ := result.Metadata["restore_session_id"].(string); restoreID != "" {
+		if err := m.restoreHistorySession(restoreID); err != nil {
+			m.messages = append(m.messages, ChatMessage{
+				Role:    "error",
+				Content: fmt.Sprintf("恢复会话失败: %v", err),
+				IsError: true,
+			})
+			return m, nil
+		}
+		if result.Content != "" {
+			m.messages = append(m.messages, ChatMessage{
+				Role:    "system",
+				Content: result.Content,
+			})
+		}
+		return m, nil
+	}
+
 	if command.Def.Type == commands.PromptCommand && result.Content != "" {
 		return m.submitPromptFromCommand(result.Content)
 	}
@@ -757,6 +777,24 @@ func (m *Model) harnessMessages() []types.Message {
 		return nil
 	}
 	return m.harness.Messages()
+}
+
+func (m *Model) restoreHistorySession(sessionID string) error {
+	if m.running {
+		return fmt.Errorf("当前仍有任务在运行")
+	}
+	if m.restoreSession == nil {
+		return fmt.Errorf("会话恢复服务未初始化")
+	}
+	h, session, err := m.restoreSession(sessionID)
+	if err != nil {
+		return err
+	}
+	if h == nil || session == nil {
+		return fmt.Errorf("会话恢复服务返回空结果")
+	}
+	m.SetHarness(h, session)
+	return nil
 }
 
 func (m *Model) submitPromptFromCommand(prompt string) (tea.Model, tea.Cmd) {
@@ -931,41 +969,33 @@ func (m Model) renderInputLine() string {
 
 // SetHarness 注入 Harness + Session，可选从 DB 恢复历史
 func (m *Model) SetHarness(h *harness.Harness, session *types.Session) {
+	if h == nil {
+		return
+	}
 	m.harness = h
 	m.session = session
 	m.demoMode = false
 	model := h.Model()
 	m.SetStatus(string(model.ID), 0, 0, "connected")
 
-	// 从 Session 的 DB 恢复历史消息
-	if session != nil && h != nil {
-		messages := h.Messages()
-		for _, msg := range messages {
-			for _, part := range msg.Parts {
-				if text, ok := part.(types.TextContent); ok {
-					role := "system"
-					switch msg.Role {
-					case types.RoleUser:
-						role = "user"
-					case types.RoleAssistant:
-						role = "assistant"
-					}
-					m.messages = append(m.messages, ChatMessage{
-						Role: role, Content: text.Text,
-					})
-				}
-			}
-		}
-	}
+	m.messages = chatMessagesFromHarness(h.Messages())
 	if h != nil && m.permissionBroker != nil {
 		h.SetPermissionRequester(m.permissionBroker)
+	}
+	if session != nil && m.permissionStore != nil && m.permissionBroker != nil {
+		m.permissionBroker.SetPermissionStore(m.permissionStore, session.ID)
 	}
 }
 
 func (m *Model) SetPermissionStore(store PermissionStore, sessionID string) {
+	m.permissionStore = store
 	if m.permissionBroker != nil {
 		m.permissionBroker.SetPermissionStore(store, sessionID)
 	}
+}
+
+func (m *Model) SetSessionRestorer(fn func(sessionID string) (*harness.Harness, *types.Session, error)) {
+	m.restoreSession = fn
 }
 
 func (m *Model) SetCommands(registry *commands.Registry, services *commands.ServiceContext) {
@@ -979,6 +1009,27 @@ func (m *Model) SetCommands(registry *commands.Registry, services *commands.Serv
 			return m.harness.Compact(context.Background())
 		}
 	}
+}
+
+func chatMessagesFromHarness(messages []types.Message) []ChatMessage {
+	out := make([]ChatMessage, 0, len(messages))
+	for _, msg := range messages {
+		for _, part := range msg.Parts {
+			if text, ok := part.(types.TextContent); ok {
+				role := "system"
+				switch msg.Role {
+				case types.RoleUser:
+					role = "user"
+				case types.RoleAssistant:
+					role = "assistant"
+				}
+				out = append(out, ChatMessage{
+					Role: role, Content: text.Text,
+				})
+			}
+		}
+	}
+	return out
 }
 
 func (m *Model) SetStatus(model string, tokens int, cost float64, mode string) {

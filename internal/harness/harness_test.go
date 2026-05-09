@@ -73,6 +73,29 @@ func TestRun_AppendsMessagesAcrossCalls(t *testing.T) {
 	}
 }
 
+func TestSetMessagesReplacesConversation(t *testing.T) {
+	h := New(&mockProvider{}, "system", nil, nil, "session-1", 10, 8, types.ModeAcceptEdits, nil)
+	h.SetMessages([]types.Message{
+		{Role: types.RoleUser, Parts: []types.ContentPart{types.TextContent{Text: "old"}}},
+	})
+	h.SetMessages([]types.Message{
+		{Role: types.RoleUser, Parts: []types.ContentPart{types.TextContent{Text: "restored"}}},
+		{Role: types.RoleAssistant, Parts: []types.ContentPart{types.TextContent{Text: "answer"}}},
+	})
+
+	messages := h.Messages()
+	if len(messages) != 2 {
+		t.Fatalf("expected 2 restored messages, got %d", len(messages))
+	}
+	text, ok := messages[0].Parts[0].(types.TextContent)
+	if !ok || text.Text != "restored" {
+		t.Fatalf("conversation was not replaced: %#v", messages)
+	}
+	if messages[0].ID == "" {
+		t.Fatal("restored messages should receive ids")
+	}
+}
+
 func (m *mockProvider) Model() types.Model {
 	return types.Model{
 		ID: "mock-model", Name: "Mock", APIModel: "mock",

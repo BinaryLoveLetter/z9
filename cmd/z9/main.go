@@ -11,7 +11,9 @@ import (
 
 	"github.com/z9-ai/z9/internal/app"
 	"github.com/z9-ai/z9/internal/config"
+	"github.com/z9-ai/z9/internal/harness"
 	"github.com/z9-ai/z9/internal/tui"
+	"github.com/z9-ai/z9/internal/types"
 )
 
 func main() {
@@ -108,6 +110,20 @@ func runTUI(a *app.App, cfg *config.Config) error {
 		string(cfg.PermissionMode),
 	)
 	model.SetCommands(a.CommandRegistry, a.CommandServices)
+	model.SetSessionRestorer(func(sessionID string) (*harness.Harness, *types.Session, error) {
+		h, session, err := a.NewHarness(&sessionID, cfg.MaxTurns)
+		if err != nil {
+			return nil, nil, err
+		}
+		if a.DB != nil && session != nil {
+			messages, err := a.DB.GetMessages(session.ID)
+			if err != nil {
+				return nil, nil, err
+			}
+			h.SetMessages(messages)
+		}
+		return h, session, nil
+	})
 
 	// 创建 Harness（自动创建/恢复 Session）
 	h, session, err := a.NewHarness(nil, cfg.MaxTurns)

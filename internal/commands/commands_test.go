@@ -2,7 +2,11 @@ package commands
 
 import (
 	"context"
+	"strings"
 	"testing"
+	"time"
+
+	"github.com/z9-ai/z9/internal/types"
 )
 
 func TestGoalCommand_UsesServiceCallback(t *testing.T) {
@@ -47,5 +51,45 @@ func TestClearCommand_Metadata(t *testing.T) {
 	}
 	if clear, _ := result.Metadata["clear"].(bool); !clear {
 		t.Fatalf("/clear 应返回 clear metadata: %#v", result.Metadata)
+	}
+}
+
+func TestHistoryCommandListsAndSelectsSession(t *testing.T) {
+	session := types.Session{
+		ID:           "abcdef123456",
+		Title:        "previous task",
+		MessageCount: 3,
+		UpdatedAt:    time.Date(2026, 5, 10, 12, 30, 0, 0, time.UTC),
+	}
+	svc := &ServiceContext{
+		SessionList: func() ([]types.Session, error) {
+			return []types.Session{session}, nil
+		},
+	}
+	reg := NewRegistry()
+	reg.RegisterAll(BuiltinCommands(svc))
+
+	cmd, ok := reg.Get("/history")
+	if !ok {
+		t.Fatal("/history 未注册")
+	}
+	result, err := cmd.Handler.Handle(context.Background(), nil, CommandContext{SessionID: session.ID, Services: svc})
+	if err != nil {
+		t.Fatalf("Handle failed: %v", err)
+	}
+	if !strings.Contains(result.Content, "previous task") || !strings.Contains(result.Content, "消息:3") {
+		t.Fatalf("history output missing session details: %s", result.Content)
+	}
+
+	cmd, ok = reg.Get("/sessions")
+	if !ok {
+		t.Fatal("/sessions alias 未注册")
+	}
+	result, err = cmd.Handler.Handle(context.Background(), []string{"1"}, CommandContext{Services: svc})
+	if err != nil {
+		t.Fatalf("Handle select failed: %v", err)
+	}
+	if got, _ := result.Metadata["restore_session_id"].(string); got != session.ID {
+		t.Fatalf("restore_session_id = %q, want %q", got, session.ID)
 	}
 }

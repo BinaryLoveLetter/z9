@@ -806,6 +806,18 @@ func (h *Harness) Messages() []types.Message {
 	return h.state.Messages
 }
 
+// SetMessages replaces the in-memory conversation history without running a turn.
+func (h *Harness) SetMessages(messages []types.Message) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	copied := make([]types.Message, len(messages))
+	copy(copied, messages)
+	for i := range copied {
+		ensureMessageIdentity(&copied[i])
+	}
+	h.state.Messages = copied
+}
+
 // Compact 压缩当前上下文
 func (h *Harness) Compact(ctx context.Context) error {
 	return h.compact(ctx)

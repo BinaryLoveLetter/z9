@@ -267,6 +267,11 @@ func (a *App) buildServiceContext() *commands.ServiceContext {
 			return g.Resume()
 		}
 	}
+	if a.DB != nil {
+		svc.SessionList = func() ([]types.Session, error) {
+			return a.DB.ListSessions()
+		}
+	}
 
 	return svc
 }

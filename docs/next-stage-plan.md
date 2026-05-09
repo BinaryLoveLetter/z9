@@ -135,11 +135,12 @@ P0 已完成：
 - Web session 已迁移到 DB 历史：会话列表、创建、切换和历史消息加载都走 `/api/sessions`、`/api/session/new`、`/api/session`。
 - Web `/api/start` 已绑定真实 DB session id，Harness 对话消息会写入对应 DB 会话。
 - Web `/clear` 和 `/compact` 会同步更新 DB 消息。
+- TUI `/history` 和 `/sessions` 已接入 DB 会话列表。
+- TUI 支持通过 `/sessions <序号或 session id>` 选择并恢复历史会话。
 
 剩余工作：
 
-- TUI `/sessions` 还未接 DB 列表。
-- TUI/CLI 还缺少选择并恢复历史会话的完整入口。
+- CLI 直接 prompt 模式还缺少选择并恢复历史会话的入口。
 
 ### 3. 配置体系
 
@@ -193,7 +194,7 @@ P0 已完成：
 - 已完成：Web 状态事件实时化，运行中 turn、usage、工具事件、结束和中止会同步刷新 Runtime / Workspace 面板。
 - 已完成：权限预览结构化 diff，Web 审批卡片可以显示 write/edit/patch 的新增、删除和上下文行。
 - 已完成：Allow Session 权限规则持久化。
-- 待完成：TUI 历史会话恢复。
+- 已完成：TUI 历史会话恢复。
 
 ## 2026-05-10 Allow Session 持久化状态更新
 
@@ -201,4 +202,12 @@ P0 已完成：
 - 已完成：权限键只以 SHA-256 哈希落库，不保存完整工具输入，降低写入内容或命令参数泄露风险。
 - 已完成：Web 和 TUI 的权限 broker 会先查内存缓存，再查 DB；命中后不再弹出审批。
 - 已完成：Web `/api/permission` 的 `allow_session` 和 TUI Allow Session 均会写回 DB。
-- 待完成：TUI 历史会话恢复。
+- 已完成：TUI 历史会话恢复。
+
+## 2026-05-10 TUI 历史会话恢复状态更新
+
+- 已完成：`/history` 和 `/sessions` 命令通过 `SessionList` 服务读取 DB 会话列表。
+- 已完成：TUI 支持 `/sessions <序号或 session id>` 恢复历史会话。
+- 已完成：恢复时会重建 Harness，加载 DB 历史消息，并替换当前 TUI 聊天区上下文。
+- 已完成：恢复后会重新绑定当前 session 的 Allow Session 权限持久化上下文。
+- 待完成：CLI 直接 prompt 模式的历史会话选择与恢复入口。

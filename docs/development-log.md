@@ -403,3 +403,41 @@ go test -count=1 ./internal/db ./internal/app ./internal/tui
 
 - 当前持久化是“同一 session + 同一工具输入”的精确匹配，不提供跨 session 全局允许。
 - TUI `/sessions` 仍未接 DB 列表，也暂不能从 TUI 选择恢复历史会话。
+
+## 2026-05-10 P2 TUI 历史会话恢复
+
+### 完成内容
+
+1. `/history` / `/sessions` 接入 DB 列表
+   - `CommandServices` 新增 `SessionList` 回调。
+   - App 初始化命令服务时注入 `DB.ListSessions()`。
+   - `/history` 会显示最近会话标题、短 ID、消息数、更新时间，并标记当前会话。
+
+2. TUI 历史会话恢复入口
+   - TUI 支持输入 `/sessions <序号或 session id>`。
+   - 命令层解析序号、完整 session id 或唯一 ID 前缀，并通过 metadata 返回待恢复 session。
+   - TUI 收到恢复 metadata 后调用会话恢复器，重建 Harness 并替换当前会话。
+
+3. Harness 历史注入
+   - Harness 新增 `SetMessages`，用于把 DB 历史消息恢复到内存上下文。
+   - 恢复后 TUI 聊天区会用历史消息替换当前 UI 消息，而不是追加混合。
+   - 恢复后重新绑定当前 session 的权限持久化上下文，保证 Allow Session 仍按会话隔离。
+
+### 新增测试
+
+- `/history` 列出 DB 会话并通过 `/sessions` alias 选择恢复目标。
+- `Harness.SetMessages` 替换内存对话并补齐消息 ID。
+- TUI `/sessions 1` 恢复历史会话后替换当前聊天内容。
+
+### 自检结果
+
+```powershell
+go test -count=1 ./internal/commands ./internal/harness ./internal/tui ./internal/app ./cmd/z9
+```
+
+结果：全部通过。
+
+### 已知限制
+
+- CLI 直接 prompt 模式还没有历史会话选择与恢复入口。
+- Web 已有独立 Sessions 面板；`/sessions <id>` 的命令式恢复目前主要面向 TUI。

@@ -6,6 +6,7 @@ import (
 	"os"
 	"runtime"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -61,6 +62,7 @@ type ServiceContext struct {
 	GoalCreate       func(description string, tokenBudget uint32) (string, error)
 	GoalList         func() []GoalInfo
 	GoalResume       func(id string) error
+	SessionList      func() ([]types.Session, error)
 }
 
 // GoalInfo 目标信息（给命令层使用）
@@ -281,7 +283,7 @@ func BuiltinCommands(svc *ServiceContext) []*Command {
 				Type:        LocalCommand, Category: CategoryGeneral,
 				WhenToUse: "当需要查看或切换历史会话时使用",
 				IsEnabled: true, Priority: 30, Source: "builtin"},
-			Handler: &historyHandler{},
+			Handler: &historyHandler{svc: svc},
 		},
 		{
 			Def: CommandDef{Name: "/help", Aliases: []string{"/?"},
@@ -570,13 +572,107 @@ func (h *modelHandler) Handle(ctx context.Context, args []string, sessionCtx Com
 // /history — 会话历史
 // ============================================================================
 
-type historyHandler struct{}
+type historyHandler struct{ svc *ServiceContext }
 
 func (h *historyHandler) Handle(ctx context.Context, args []string, sessionCtx CommandContext) (CommandResult, error) {
+	svc := h.svc
+	if svc == nil {
+		svc = sessionCtx.Services
+	}
+	if svc == nil || svc.SessionList == nil {
+		return CommandResult{
+			Content: "会话历史服务未初始化。\n当前会话: " + sessionCtx.SessionID,
+			Action:  ActionContinue,
+		}, nil
+	}
+	sessions, err := svc.SessionList()
+	if err != nil {
+		return CommandResult{Content: fmt.Sprintf("读取会话历史失败: %v", err), Action: ActionContinue}, nil
+	}
+	if len(args) > 0 {
+		arg := strings.TrimSpace(args[0])
+		if arg == "" || arg == "list" {
+			return CommandResult{Content: formatSessionHistory(sessions, sessionCtx.SessionID), Action: ActionContinue}, nil
+		}
+		session, reason := resolveHistorySession(arg, sessions)
+		if session == nil {
+			return CommandResult{Content: reason, Action: ActionContinue}, nil
+		}
+		return CommandResult{
+			Content: fmt.Sprintf("恢复会话: %s\nID: %s", session.Title, session.ID),
+			Metadata: map[string]any{
+				"restore_session_id": session.ID,
+			},
+			Action: ActionContinue,
+		}, nil
+	}
 	return CommandResult{
-		Content: "📋 会话历史\n\n会话列表将在数据库集成后可用。\n当前会话: " + sessionCtx.SessionID,
+		Content: formatSessionHistory(sessions, sessionCtx.SessionID),
 		Action:  ActionContinue,
 	}, nil
+}
+
+func formatSessionHistory(sessions []types.Session, currentID string) string {
+	if len(sessions) == 0 {
+		return "会话历史为空。"
+	}
+	var b strings.Builder
+	b.WriteString("会话历史\n\n")
+	limit := len(sessions)
+	if limit > 20 {
+		limit = 20
+	}
+	for i := 0; i < limit; i++ {
+		session := sessions[i]
+		marker := " "
+		if session.ID == currentID {
+			marker = "*"
+		}
+		title := strings.TrimSpace(session.Title)
+		if title == "" {
+			title = "未命名会话"
+		}
+		updated := session.UpdatedAt.Format("2006-01-02 15:04")
+		shortID := session.ID
+		if len(shortID) > 8 {
+			shortID = shortID[:8]
+		}
+		fmt.Fprintf(&b, "%s %2d. %s  [%s]  消息:%d  更新:%s\n", marker, i+1, title, shortID, session.MessageCount, updated)
+	}
+	if len(sessions) > limit {
+		fmt.Fprintf(&b, "\n仅显示最近 %d 个，会话总数: %d。\n", limit, len(sessions))
+	}
+	b.WriteString("\n使用 /sessions <序号或 session id> 恢复会话。")
+	return b.String()
+}
+
+func resolveHistorySession(arg string, sessions []types.Session) (*types.Session, string) {
+	if idx, err := strconv.Atoi(arg); err == nil {
+		if idx >= 1 && idx <= len(sessions) {
+			return &sessions[idx-1], ""
+		}
+		return nil, fmt.Sprintf("会话序号超出范围: %d", idx)
+	}
+
+	for i := range sessions {
+		if sessions[i].ID == arg {
+			return &sessions[i], ""
+		}
+	}
+
+	var match *types.Session
+	for i := range sessions {
+		if strings.HasPrefix(sessions[i].ID, arg) {
+			if match != nil {
+				return nil, fmt.Sprintf("会话 ID 前缀不唯一: %s", arg)
+			}
+			match = &sessions[i]
+		}
+	}
+	if match != nil {
+		return match, ""
+	}
+	return nil, fmt.Sprintf("未找到会话: %s", arg)
 }
 
 // ============================================================================
