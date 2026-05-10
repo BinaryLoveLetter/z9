@@ -227,6 +227,55 @@ func TestLoadFromFile(t *testing.T) {
 	}
 }
 
+func TestLoadFromFileSupportsProfilesIncludesAndDisabledRules(t *testing.T) {
+	dir := t.TempDir()
+	includedPath := filepath.Join(dir, "included.json")
+	if err := os.WriteFile(includedPath, []byte(`{
+		"hooks": [
+			{"id":"included","event_name":"PostToolUse","command":"echo {\"outcome\":\"allow\"}","profile":"default","timeout":"1s"},
+			{"id":"excluded-profile","event_name":"PostToolUse","command":"echo {\"outcome\":\"allow\"}","profile":"ci","timeout":"1s"}
+		]
+	}`), 0600); err != nil {
+		t.Fatalf("write included hooks: %v", err)
+	}
+	path := filepath.Join(dir, "hooks.json")
+	if err := os.WriteFile(path, []byte(`{
+		"profiles": ["default"],
+		"include": ["included.json"],
+		"disabled": [{"id":"disabled-by-rule"}],
+		"hooks": [
+			{"id":"root","event_name":"PreToolUse","command":"echo {\"outcome\":\"allow\"}","profile":"default","timeout":"1s"},
+			{"id":"disabled-by-flag","event_name":"PreToolUse","command":"echo {\"outcome\":\"allow\"}","disabled":true,"timeout":"1s"},
+			{"id":"disabled-by-rule","event_name":"PreToolUse","command":"echo {\"outcome\":\"allow\"}","profile":"default","timeout":"1s"},
+			{"id":"disabled-by-enabled","event_name":"PreToolUse","command":"echo {\"outcome\":\"allow\"}","enabled":false,"timeout":"1s"}
+		]
+	}`), 0600); err != nil {
+		t.Fatalf("write hooks config: %v", err)
+	}
+
+	e := NewEngine()
+	if err := e.LoadFromFile(path); err != nil {
+		t.Fatalf("LoadFromFile failed: %v", err)
+	}
+
+	summary := e.Summary()
+	if summary.TotalHandlers != 2 {
+		t.Fatalf("TotalHandlers = %d, want 2: %#v", summary.TotalHandlers, summary.Handlers)
+	}
+	ids := map[string]bool{}
+	for _, handler := range summary.Handlers {
+		ids[handler.ID] = true
+	}
+	if !ids["root"] || !ids["included"] {
+		t.Fatalf("expected root and included handlers, got %#v", summary.Handlers)
+	}
+	for _, unwanted := range []string{"excluded-profile", "disabled-by-flag", "disabled-by-rule", "disabled-by-enabled"} {
+		if ids[unwanted] {
+			t.Fatalf("handler %q should not be loaded: %#v", unwanted, summary.Handlers)
+		}
+	}
+}
+
 func TestLoadFromFileRejectsInvalidJSON(t *testing.T) {
 	dir := t.TempDir()
 	path := filepath.Join(dir, "hooks.json")

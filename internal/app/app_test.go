@@ -468,6 +468,65 @@ func TestLoadHookConfigCombinesTOMLAndJSON(t *testing.T) {
 	}
 }
 
+func TestLoadHookConfigSupportsProfilesIncludesAndDisabledRules(t *testing.T) {
+	workingDir := t.TempDir()
+	hookDir := filepath.Join(workingDir, ".z9")
+	if err := os.MkdirAll(hookDir, 0700); err != nil {
+		t.Fatalf("MkdirAll failed: %v", err)
+	}
+	includePath := filepath.Join(hookDir, "shared.json")
+	if err := os.WriteFile(includePath, []byte(`{
+		"hooks": [
+			{"id":"included","event_name":"PostToolUse","command":"echo {\"outcome\":\"allow\"}","profile":"default","timeout":"1s"},
+			{"id":"included-disabled","event_name":"PostToolUse","command":"echo {\"outcome\":\"allow\"}","profile":"default","timeout":"1s"}
+		]
+	}`), 0600); err != nil {
+		t.Fatalf("WriteFile failed: %v", err)
+	}
+	jsonPath := filepath.Join(hookDir, "hooks.json")
+	if err := os.WriteFile(jsonPath, []byte(`{
+		"hooks": [
+			{"id":"json-ci","event_name":"PreToolUse","command":"echo {\"outcome\":\"allow\"}","profile":"ci","timeout":"1s"},
+			{"id":"json-default","event_name":"PreToolUse","command":"echo {\"outcome\":\"allow\"}","profile":"default","timeout":"1s"}
+		]
+	}`), 0600); err != nil {
+		t.Fatalf("WriteFile failed: %v", err)
+	}
+
+	application := &App{
+		Config: &config.Config{
+			WorkingDir:   workingDir,
+			HookProfiles: []string{"default"},
+			HookIncludes: []string{includePath},
+			HookDisabled: []config.HookDisabledRule{{ID: "included-disabled"}},
+			Hooks: []config.HookConfig{
+				{ID: "toml-default", EventName: "PreToolUse", Command: `echo {"outcome":"allow"}`, Profile: "default", Timeout: "1s"},
+				{ID: "toml-disabled", EventName: "PreToolUse", Command: `echo {"outcome":"allow"}`, Disabled: true, Timeout: "1s"},
+			},
+		},
+		HookEngine: hooks.NewEngine(),
+	}
+	if err := application.loadHookConfig(); err != nil {
+		t.Fatalf("loadHookConfig failed: %v", err)
+	}
+
+	summary := application.HookEngine.Summary()
+	ids := map[string]bool{}
+	for _, handler := range summary.Handlers {
+		ids[handler.ID] = true
+	}
+	for _, want := range []string{"toml-default", "included", "json-default"} {
+		if !ids[want] {
+			t.Fatalf("missing handler %q in %#v", want, summary.Handlers)
+		}
+	}
+	for _, unwanted := range []string{"toml-disabled", "included-disabled", "json-ci"} {
+		if ids[unwanted] {
+			t.Fatalf("handler %q should not load: %#v", unwanted, summary.Handlers)
+		}
+	}
+}
+
 func TestLoadHookConfigMissingFileIsIgnored(t *testing.T) {
 	application := &App{
 		Config:     &config.Config{WorkingDir: t.TempDir()},

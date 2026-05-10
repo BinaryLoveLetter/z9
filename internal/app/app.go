@@ -271,11 +271,16 @@ func (a *App) loadHookConfig() error {
 		return nil
 	}
 	if len(a.Config.Hooks) > 0 {
-		handlers, err := hookHandlersFromConfig(a.Config.Hooks, filepath.Join(a.Config.WorkingDir, ".z9.toml"))
+		handlers, err := hookHandlersFromConfig(a.Config.Hooks, filepath.Join(a.Config.WorkingDir, ".z9.toml"), a.Config.HookProfiles, a.Config.HookDisabled)
 		if err != nil {
 			return fmt.Errorf("加载 .z9.toml Hook 配置失败: %w", err)
 		}
 		a.HookEngine.RegisterAll(handlers)
+	}
+	for _, include := range a.Config.HookIncludes {
+		if err := a.HookEngine.LoadFromFileWithOptions(include, hookLoadOptions(a.Config.HookProfiles, a.Config.HookDisabled)); err != nil {
+			return fmt.Errorf("加载 Hook include 配置失败: %w", err)
+		}
 	}
 
 	path := filepath.Join(a.Config.WorkingDir, ".z9", "hooks.json")
@@ -285,20 +290,28 @@ func (a *App) loadHookConfig() error {
 		}
 		return fmt.Errorf("读取 Hook 配置失败: %w", err)
 	}
-	if err := a.HookEngine.LoadFromFile(path); err != nil {
+	if err := a.HookEngine.LoadFromFileWithOptions(path, hookLoadOptions(a.Config.HookProfiles, a.Config.HookDisabled)); err != nil {
 		return fmt.Errorf("加载 Hook 配置失败: %w", err)
 	}
 	return nil
 }
 
-func hookHandlersFromConfig(entries []config.HookConfig, defaultSourcePath string) ([]hooks.Handler, error) {
+func hookHandlersFromConfig(entries []config.HookConfig, defaultSourcePath string, profiles []string, disabled []config.HookDisabledRule) ([]hooks.Handler, error) {
 	handlers := make([]hooks.Handler, 0, len(entries))
 	for i, entry := range entries {
 		payload := map[string]any{
+			"id":         entry.ID,
+			"name":       entry.Name,
 			"event_name": entry.EventName,
 			"command":    entry.Command,
 			"matcher":    entry.Matcher,
 			"env":        entry.Env,
+			"profile":    entry.Profile,
+			"profiles":   entry.Profiles,
+			"disabled":   entry.Disabled,
+		}
+		if entry.Enabled != nil {
+			payload["enabled"] = *entry.Enabled
 		}
 		if entry.Timeout != "" {
 			payload["timeout"] = entry.Timeout
@@ -327,7 +340,33 @@ func hookHandlersFromConfig(entries []config.HookConfig, defaultSourcePath strin
 		}
 		handlers = append(handlers, handler)
 	}
-	return handlers, nil
+	cfg := hooks.ConfigFile{Hooks: handlers}
+	cfg.Profiles = profiles
+	cfg.Disabled = hookDisabledRules(disabled)
+	return hooks.FilterHandlersForConfig(cfg), nil
+}
+
+func hookLoadOptions(profiles []string, disabled []config.HookDisabledRule) hooks.LoadOptions {
+	return hooks.LoadOptions{
+		Profiles: profiles,
+		Disabled: hookDisabledRules(disabled),
+	}
+}
+
+func hookDisabledRules(rules []config.HookDisabledRule) []hooks.DisabledRule {
+	out := make([]hooks.DisabledRule, 0, len(rules))
+	for _, rule := range rules {
+		out = append(out, hooks.DisabledRule{
+			ID:         rule.ID,
+			Name:       rule.Name,
+			EventName:  rule.EventName,
+			Profile:    rule.Profile,
+			Profiles:   append([]string(nil), rule.Profiles...),
+			SourcePath: rule.SourcePath,
+			Command:    rule.Command,
+		})
+	}
+	return out
 }
 
 func projectSkillRoots(workingDir string, extraRoots []string) []string {
@@ -600,9 +639,12 @@ func hookSummaryForCommands(engine *hooks.Engine) commands.HookSummary {
 	for _, handler := range summary.Handlers {
 		out.Handlers = append(out.Handlers, commands.HookHandlerInfo{
 			EventName:  handler.EventName,
+			ID:         handler.ID,
+			Name:       handler.Name,
 			Command:    handler.Command,
 			SourcePath: handler.SourcePath,
 			Timeout:    handler.Timeout,
+			Profiles:   append([]string(nil), handler.Profiles...),
 		})
 	}
 	for _, diag := range summary.Recent {

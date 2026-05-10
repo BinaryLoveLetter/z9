@@ -6,6 +6,15 @@ max_turns = 50
 max_tool_calls_per_turn = 8
 permission_mode = "default"
 
+[hook_settings]
+profiles = ["default"]
+include = [
+  ".z9/hooks.shared.json",
+]
+
+[[hook_disabled]]
+id = "legacy-check"
+
 [skills]
 roots = [
   ".z9/skills",
@@ -17,10 +26,14 @@ base_url = "https://api.openai.com/v1"
 model = "gpt-4o-mini"
 
 [[hooks]]
+id = "example-allow"
+name = "Example allow hook"
 event_name = "PreToolUse"
 command = "echo {\"outcome\":\"allow\"}"
 timeout = "1s"
 matcher = ""
+profile = "default"
+enabled = true
 
 [hooks.env]
 Z9_HOOK_EXAMPLE = "1"

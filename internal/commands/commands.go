@@ -108,10 +108,13 @@ type GoalSchedulerSummary struct {
 
 // HookHandlerInfo 是已加载 Hook 的命令层摘要。
 type HookHandlerInfo struct {
-	EventName  string `json:"event_name"`
-	Command    string `json:"command,omitempty"`
-	SourcePath string `json:"source_path,omitempty"`
-	Timeout    string `json:"timeout,omitempty"`
+	EventName  string   `json:"event_name"`
+	ID         string   `json:"id,omitempty"`
+	Name       string   `json:"name,omitempty"`
+	Command    string   `json:"command,omitempty"`
+	SourcePath string   `json:"source_path,omitempty"`
+	Timeout    string   `json:"timeout,omitempty"`
+	Profiles   []string `json:"profiles,omitempty"`
 }
 
 // HookDiagnostic 是 Hook 最近执行结果的命令层摘要。

@@ -68,10 +68,13 @@ const (
 
 // HandlerInfo 是对已加载 Hook 的安全摘要，不包含 env 或 stdin 数据。
 type HandlerInfo struct {
-	EventName  string `json:"event_name"`
-	Command    string `json:"command,omitempty"`
-	SourcePath string `json:"source_path,omitempty"`
-	Timeout    string `json:"timeout,omitempty"`
+	EventName  string   `json:"event_name"`
+	ID         string   `json:"id,omitempty"`
+	Name       string   `json:"name,omitempty"`
+	Command    string   `json:"command,omitempty"`
+	SourcePath string   `json:"source_path,omitempty"`
+	Timeout    string   `json:"timeout,omitempty"`
+	Profiles   []string `json:"profiles,omitempty"`
 }
 
 // Diagnostic 记录最近一次 Hook 处理器执行的结果元数据。
@@ -154,17 +157,24 @@ type PermissionRequestData struct {
 
 // Handler Hook 处理器
 type Handler struct {
+	ID         string            `json:"id,omitempty"`
+	Name       string            `json:"name,omitempty"`
 	EventName  string            `json:"event_name"`
 	Command    string            `json:"command"`
 	Matcher    string            `json:"matcher"` // 正则匹配器（为空则匹配所有）
 	Timeout    time.Duration     `json:"timeout"`
 	Env        map[string]string `json:"env"`
 	SourcePath string            `json:"source_path"`
+	Profiles   []string          `json:"profiles,omitempty"`
+	Disabled   bool              `json:"disabled,omitempty"`
+	Enabled    *bool             `json:"enabled,omitempty"`
 }
 
 // UnmarshalJSON accepts user-friendly timeout values in hooks.json.
 func (h *Handler) UnmarshalJSON(data []byte) error {
 	type rawHandler struct {
+		ID             string            `json:"id"`
+		Name           string            `json:"name"`
 		EventName      string            `json:"event_name"`
 		Command        string            `json:"command"`
 		Matcher        string            `json:"matcher"`
@@ -173,16 +183,25 @@ func (h *Handler) UnmarshalJSON(data []byte) error {
 		TimeoutSeconds float64           `json:"timeout_seconds"`
 		Env            map[string]string `json:"env"`
 		SourcePath     string            `json:"source_path"`
+		Profile        string            `json:"profile"`
+		Profiles       []string          `json:"profiles"`
+		Disabled       bool              `json:"disabled"`
+		Enabled        *bool             `json:"enabled"`
 	}
 	var raw rawHandler
 	if err := json.Unmarshal(data, &raw); err != nil {
 		return err
 	}
+	h.ID = raw.ID
+	h.Name = raw.Name
 	h.EventName = raw.EventName
 	h.Command = raw.Command
 	h.Matcher = raw.Matcher
 	h.Env = raw.Env
 	h.SourcePath = raw.SourcePath
+	h.Profiles = normalizeHookList(append(raw.Profiles, raw.Profile))
+	h.Disabled = raw.Disabled
+	h.Enabled = raw.Enabled
 	h.Timeout = 0
 	if raw.TimeoutMS > 0 {
 		h.Timeout = time.Duration(raw.TimeoutMS) * time.Millisecond
@@ -302,8 +321,11 @@ func (e *Engine) Summary() Summary {
 		for _, handler := range list {
 			info := HandlerInfo{
 				EventName:  handler.EventName,
+				ID:         handler.ID,
+				Name:       handler.Name,
 				Command:    hookCommandName(handler.Command),
 				SourcePath: handler.SourcePath,
+				Profiles:   append([]string(nil), handler.Profiles...),
 			}
 			if handler.Timeout > 0 {
 				info.Timeout = handler.Timeout.String()
@@ -523,19 +545,65 @@ func (e *Engine) OnPermissionRequest(ctx context.Context, data PermissionRequest
 // Config — Hook 配置加载
 // ============================================================================
 
+// DisabledRule disables loaded handlers by id, name, event, profile, source path, or command name.
+type DisabledRule struct {
+	ID         string   `json:"id,omitempty"`
+	Name       string   `json:"name,omitempty"`
+	EventName  string   `json:"event_name,omitempty"`
+	Profile    string   `json:"profile,omitempty"`
+	Profiles   []string `json:"profiles,omitempty"`
+	SourcePath string   `json:"source_path,omitempty"`
+	Command    string   `json:"command,omitempty"`
+}
+
 // ConfigFile Hook 配置文件格式
 type ConfigFile struct {
-	Hooks []Handler `json:"hooks"`
+	Profiles       []string       `json:"profiles,omitempty"`
+	ActiveProfiles []string       `json:"active_profiles,omitempty"`
+	Include        []string       `json:"include,omitempty"`
+	Includes       []string       `json:"includes,omitempty"`
+	Disabled       []DisabledRule `json:"disabled,omitempty"`
+	Hooks          []Handler      `json:"hooks"`
 }
 
 // LoadFromConfig 从配置加载
 func (e *Engine) LoadFromConfig(config ConfigFile) {
-	e.RegisterAll(config.Hooks)
+	e.RegisterAll(FilterHandlersForConfig(config))
+}
+
+type LoadOptions struct {
+	Profiles []string
+	Disabled []DisabledRule
+}
+
+func (c ConfigFile) profileSelection() []string {
+	if len(c.ActiveProfiles) > 0 {
+		return normalizeHookList(c.ActiveProfiles)
+	}
+	return normalizeHookList(c.Profiles)
+}
+
+func (c ConfigFile) includePaths() []string {
+	return normalizeHookList(append(c.Includes, c.Include...))
 }
 
 // LoadFromFile loads hooks from a JSON config file.
 func (e *Engine) LoadFromFile(path string) error {
-	data, err := os.ReadFile(path)
+	return e.LoadFromFileWithOptions(path, LoadOptions{})
+}
+
+// LoadFromFileWithOptions loads hooks from a JSON config file and applies profile/disabled filters.
+func (e *Engine) LoadFromFileWithOptions(path string, opts LoadOptions) error {
+	return e.loadFromFileWithOptions(path, opts, make(map[string]struct{}))
+}
+
+func (e *Engine) loadFromFileWithOptions(path string, opts LoadOptions, seen map[string]struct{}) error {
+	cleanPath := filepath.Clean(path)
+	if _, ok := seen[cleanPath]; ok {
+		return nil
+	}
+	seen[cleanPath] = struct{}{}
+	data, err := os.ReadFile(cleanPath)
 	if err != nil {
 		return err
 	}
@@ -543,13 +611,185 @@ func (e *Engine) LoadFromFile(path string) error {
 	if err := json.Unmarshal(data, &cfg); err != nil {
 		return fmt.Errorf("解析 Hook 配置失败: %w", err)
 	}
-	for i := range cfg.Hooks {
-		if cfg.Hooks[i].SourcePath == "" {
-			cfg.Hooks[i].SourcePath = path
+
+	effective := opts
+	if len(effective.Profiles) == 0 {
+		effective.Profiles = cfg.profileSelection()
+	}
+
+	baseDir := filepath.Dir(cleanPath)
+	effective.Disabled = append(append([]DisabledRule(nil), effective.Disabled...), normalizeDisabledRules(baseDir, cfg.Disabled)...)
+	for _, include := range cfg.includePaths() {
+		if err := e.loadFromFileWithOptions(resolveHookIncludePath(baseDir, include), effective, seen); err != nil {
+			return err
 		}
 	}
-	e.LoadFromConfig(cfg)
+	for i := range cfg.Hooks {
+		if cfg.Hooks[i].SourcePath == "" {
+			cfg.Hooks[i].SourcePath = cleanPath
+		}
+	}
+	e.RegisterAll(filterHandlers(cfg.Hooks, effective))
 	return nil
+}
+
+func FilterHandlersForConfig(config ConfigFile) []Handler {
+	return filterHandlers(config.Hooks, LoadOptions{
+		Profiles: config.profileSelection(),
+		Disabled: config.Disabled,
+	})
+}
+
+func filterHandlers(handlers []Handler, opts LoadOptions) []Handler {
+	profiles := normalizeHookList(opts.Profiles)
+	out := make([]Handler, 0, len(handlers))
+	for _, handler := range handlers {
+		if hookDisabledByFlag(handler) {
+			continue
+		}
+		if !hookMatchesProfiles(handler, profiles) {
+			continue
+		}
+		if hookDisabledByRules(handler, opts.Disabled) {
+			continue
+		}
+		out = append(out, handler)
+	}
+	return out
+}
+
+func hookDisabledByFlag(handler Handler) bool {
+	if handler.Disabled {
+		return true
+	}
+	return handler.Enabled != nil && !*handler.Enabled
+}
+
+func hookMatchesProfiles(handler Handler, active []string) bool {
+	if len(active) == 0 || len(handler.Profiles) == 0 {
+		return true
+	}
+	activeSet := make(map[string]struct{}, len(active))
+	for _, profile := range active {
+		activeSet[strings.ToLower(profile)] = struct{}{}
+	}
+	for _, profile := range handler.Profiles {
+		if _, ok := activeSet[strings.ToLower(profile)]; ok {
+			return true
+		}
+	}
+	return false
+}
+
+func hookDisabledByRules(handler Handler, rules []DisabledRule) bool {
+	for _, rule := range rules {
+		if ruleDisablesHook(rule, handler) {
+			return true
+		}
+	}
+	return false
+}
+
+func ruleDisablesHook(rule DisabledRule, handler Handler) bool {
+	matched := false
+	if rule.ID != "" {
+		if !strings.EqualFold(strings.TrimSpace(rule.ID), handler.ID) {
+			return false
+		}
+		matched = true
+	}
+	if rule.Name != "" {
+		if !strings.EqualFold(strings.TrimSpace(rule.Name), handler.Name) {
+			return false
+		}
+		matched = true
+	}
+	if rule.EventName != "" {
+		if !strings.EqualFold(strings.TrimSpace(rule.EventName), handler.EventName) {
+			return false
+		}
+		matched = true
+	}
+	if rule.SourcePath != "" {
+		if filepath.Clean(rule.SourcePath) != filepath.Clean(handler.SourcePath) {
+			return false
+		}
+		matched = true
+	}
+	if rule.Command != "" {
+		if !strings.EqualFold(strings.TrimSpace(rule.Command), hookCommandName(handler.Command)) {
+			return false
+		}
+		matched = true
+	}
+	ruleProfiles := normalizeHookList(append(rule.Profiles, rule.Profile))
+	if len(ruleProfiles) > 0 {
+		matched = true
+		if !hookProfilesIntersect(handler.Profiles, ruleProfiles) {
+			return false
+		}
+	}
+	return matched
+}
+
+func hookProfilesIntersect(hookProfiles, ruleProfiles []string) bool {
+	if len(hookProfiles) == 0 {
+		return false
+	}
+	ruleSet := make(map[string]struct{}, len(ruleProfiles))
+	for _, profile := range ruleProfiles {
+		ruleSet[strings.ToLower(profile)] = struct{}{}
+	}
+	for _, profile := range hookProfiles {
+		if _, ok := ruleSet[strings.ToLower(profile)]; ok {
+			return true
+		}
+	}
+	return false
+}
+
+func resolveHookIncludePath(baseDir, include string) string {
+	include = strings.TrimSpace(include)
+	if include == "" {
+		return include
+	}
+	if filepath.IsAbs(include) {
+		return filepath.Clean(include)
+	}
+	return filepath.Clean(filepath.Join(baseDir, include))
+}
+
+func normalizeDisabledRules(baseDir string, rules []DisabledRule) []DisabledRule {
+	out := make([]DisabledRule, 0, len(rules))
+	for _, rule := range rules {
+		rule.SourcePath = strings.TrimSpace(rule.SourcePath)
+		if rule.SourcePath != "" && !filepath.IsAbs(rule.SourcePath) {
+			rule.SourcePath = filepath.Join(baseDir, rule.SourcePath)
+		}
+		if rule.SourcePath != "" {
+			rule.SourcePath = filepath.Clean(rule.SourcePath)
+		}
+		out = append(out, rule)
+	}
+	return out
+}
+
+func normalizeHookList(values []string) []string {
+	seen := make(map[string]struct{}, len(values))
+	out := make([]string, 0, len(values))
+	for _, value := range values {
+		value = strings.TrimSpace(value)
+		if value == "" {
+			continue
+		}
+		key := strings.ToLower(value)
+		if _, ok := seen[key]; ok {
+			continue
+		}
+		seen[key] = struct{}{}
+		out = append(out, value)
+	}
+	return out
 }
 
 // ============================================================================

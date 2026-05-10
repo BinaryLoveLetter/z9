@@ -1,4 +1,33 @@
 # Z9 开发记录
+## 2026-05-10 P1 Hooks profiles/include/禁用规则
+
+### 完成内容
+
+1. Hooks 加载规则扩展
+   - `.z9.toml` 新增 `[hook_settings]`，支持 `profiles`、`include` / `includes`。
+   - `.z9.toml` 新增 `[[hook_disabled]]`，可按 id、name、event_name、profile、source_path、command 禁用 Hook。
+   - JSON `.z9/hooks.json` 支持 `profiles` / `active_profiles`、`include` / `includes`、`disabled`，include 会按当前文件目录解析相对路径并避免循环加载。
+2. Hook 条目扩展
+   - Hook handler 支持 `id`、`name`、`profile` / `profiles`、`enabled`、`disabled`。
+   - 旧配置默认仍加载；只有显式 profile 不匹配或禁用规则命中时才跳过。
+   - profile 匹配大小写不敏感，减少配置书写差异导致的误跳过。
+3. 诊断与示例
+   - Hook summary 增加 id、name、profiles，继续只暴露命令名，不暴露 env/stdin。
+   - `.z9.example.toml` 增加 hook_settings、hook_disabled、profile 和 enabled 示例，不包含真实密钥。
+
+### 自检结果
+
+```powershell
+go test -count=1 ./internal/hooks ./internal/config ./internal/app ./internal/commands
+```
+
+结果：全部通过。
+
+### 已知限制
+
+- 禁用规则是加载期过滤，不提供运行中动态切换 profile。
+- include 文件当前支持 JSON Hook 配置；TOML include 仍通过 `.z9.toml` 顶层配置承载。
+
 
 ## 2026-05-10 P1 Linux/macOS 平台沙箱增强
 

@@ -295,3 +295,10 @@ P0 已完成：
 - 已完成：`.z9.toml` 支持 `[[hooks]]` 配置，App 初始化时会与 `.z9/hooks.json` 合并加载。
 - 已完成：新增 `.z9.example.toml`，提供无真实密钥的 provider 与 Hook 示例。
 - 待完成：Hooks 配置尚未支持 profiles / include / 禁用规则。
+
+## 2026-05-10 Hooks profiles/include/禁用规则状态更新
+- 已完成：`.z9.toml` 支持 `[hook_settings]` profiles、include/includes 和 `[[hook_disabled]]` 禁用规则。
+- 已完成：`.z9/hooks.json` 支持 profiles/active_profiles、include/includes、disabled，并按文件目录解析相对 include，避免循环加载。
+- 已完成：Hook 条目支持 id、name、profile/profiles、enabled、disabled；旧配置默认兼容。
+- 已完成：Hook summary 暴露 id/name/profiles 以便诊断，同时继续不暴露 env/stdin。
+- 剩余工作：Hooks profiles/include/禁用规则当前阶段闭环完成，后续仅保留运行时动态切换 profile 等增强。
