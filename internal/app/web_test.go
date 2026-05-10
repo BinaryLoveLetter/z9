@@ -1004,6 +1004,59 @@ func TestHandleWorkspaceFileRedactsAndBlocksSensitiveFiles(t *testing.T) {
 	}
 }
 
+func TestHandleWorkspaceOpenUsesSafeEditorLaunch(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "safe.txt"), []byte("hello\n"), 0600); err != nil {
+		t.Fatalf("write safe: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, ".env"), []byte("API_"+"KEY=local-example-value\n"), 0600); err != nil {
+		t.Fatalf("write env: %v", err)
+	}
+	srv := &webServer{app: &App{CommandServices: &commands.ServiceContext{WorkingDir: dir}}}
+
+	originalStarter := startWorkspaceEditorCommand
+	t.Cleanup(func() { startWorkspaceEditorCommand = originalStarter })
+	t.Setenv("Z9_EDITOR", "test-editor --reuse-window")
+	var gotName string
+	var gotArgs []string
+	startWorkspaceEditorCommand = func(name string, args ...string) error {
+		gotName = name
+		gotArgs = append([]string(nil), args...)
+		return nil
+	}
+
+	req := httptest.NewRequest(http.MethodPost, "/api/workspace/open", strings.NewReader(`{"path":"safe.txt"}`))
+	rr := httptest.NewRecorder()
+	srv.handleWorkspaceOpen(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+	var got webWorkspaceOpenResponse
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode open response: %v", err)
+	}
+	if !got.OK || got.Path != "safe.txt" || got.Editor != "test-editor" {
+		t.Fatalf("unexpected open response: %#v", got)
+	}
+	if gotName != "test-editor" || len(gotArgs) != 2 || gotArgs[0] != "--reuse-window" || gotArgs[1] != filepath.Join(dir, "safe.txt") {
+		t.Fatalf("unexpected editor command: name=%q args=%#v", gotName, gotArgs)
+	}
+
+	blockedReq := httptest.NewRequest(http.MethodPost, "/api/workspace/open", strings.NewReader(`{"path":".env"}`))
+	blockedRR := httptest.NewRecorder()
+	srv.handleWorkspaceOpen(blockedRR, blockedReq)
+	if blockedRR.Code != http.StatusForbidden {
+		t.Fatalf("expected .env open to be blocked, got %d", blockedRR.Code)
+	}
+
+	escapeReq := httptest.NewRequest(http.MethodPost, "/api/workspace/open", strings.NewReader(`{"path":"../outside.txt"}`))
+	escapeRR := httptest.NewRecorder()
+	srv.handleWorkspaceOpen(escapeRR, escapeReq)
+	if escapeRR.Code != http.StatusBadRequest {
+		t.Fatalf("expected path escape to be rejected, got %d", escapeRR.Code)
+	}
+}
+
 func TestHandleGitDiffEndpoint(t *testing.T) {
 	dir := t.TempDir()
 	runWebGitTestCommand(t, dir, "init")
@@ -1089,6 +1142,9 @@ func TestHandleGitDiffEndpointSupportsSourceSelection(t *testing.T) {
 		}
 		if got.Source != tc.want || !strings.Contains(joined, tc.text) {
 			t.Fatalf("unexpected %s diff: %#v joined=%q", tc.source, got, joined)
+		}
+		if len(got.Sources) != 3 || len(got.Compare.Available) != 2 {
+			t.Fatalf("expected compare metadata for mixed file: %#v", got)
 		}
 	}
 
@@ -1622,9 +1678,11 @@ func TestChatPageContainsEnhancedToolTimelineUI(t *testing.T) {
 		"function appendWorkspaceHighlight",
 		"function expandWorkspaceAncestors",
 		"function openWorkspaceFile",
+		"function openWorkspaceFileExternal",
 		"function renderWorkspaceFile",
 		"function openGitDiff",
 		"function renderGitDiff",
+		"function renderGitCompareSummary",
 		"function applyHistory",
 		"function resolvePerm",
 		"function recordStep",
@@ -1649,6 +1707,7 @@ func TestChatPageContainsEnhancedToolTimelineUI(t *testing.T) {
 		`/api/goal/step`,
 		`/api/workspace/tree`,
 		`/api/workspace/file?path=`,
+		`/api/workspace/open`,
 		`/api/git/diff?path=`,
 		`&source=`,
 		`case 'permission_resolved':resolvePerm(d.data);break;`,

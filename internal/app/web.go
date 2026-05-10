@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
@@ -244,6 +245,14 @@ type webWorkspaceFile struct {
 	Error     string   `json:"error,omitempty"`
 }
 
+type webWorkspaceOpenResponse struct {
+	OK      bool   `json:"ok"`
+	Path    string `json:"path"`
+	Editor  string `json:"editor,omitempty"`
+	Message string `json:"message,omitempty"`
+	Error   string `json:"error,omitempty"`
+}
+
 type webGitDiffResponse struct {
 	OK        bool                    `json:"ok"`
 	Path      string                  `json:"path"`
@@ -254,6 +263,24 @@ type webGitDiffResponse struct {
 	Truncated bool                    `json:"truncated,omitempty"`
 	Redacted  bool                    `json:"redacted,omitempty"`
 	Error     string                  `json:"error,omitempty"`
+	Sources   []webGitDiffSource      `json:"sources,omitempty"`
+	Compare   webGitDiffCompare       `json:"compare,omitempty"`
+}
+
+type webGitDiffSource struct {
+	Source    string `json:"source"`
+	Available bool   `json:"available"`
+	Added     int    `json:"added,omitempty"`
+	Removed   int    `json:"removed,omitempty"`
+	Lines     int    `json:"lines,omitempty"`
+	Truncated bool   `json:"truncated,omitempty"`
+	Redacted  bool   `json:"redacted,omitempty"`
+	Error     string `json:"error,omitempty"`
+}
+
+type webGitDiffCompare struct {
+	Available []webGitDiffSource `json:"available"`
+	Summary   string             `json:"summary,omitempty"`
 }
 
 var reqCounter atomic.Int64
@@ -282,6 +309,10 @@ var (
 	webRuntimeKeyRE        = regexp.MustCompile(`\bsk-[A-Za-z0-9_-]{8,}\b`)
 )
 
+var startWorkspaceEditorCommand = func(name string, args ...string) error {
+	return exec.Command(name, args...).Start()
+}
+
 func RunWeb(ctx context.Context, a *App, cfg *config.Config) error {
 	srv := &webServer{app: a, cfg: cfg}
 
@@ -298,6 +329,7 @@ func RunWeb(ctx context.Context, a *App, cfg *config.Config) error {
 	mux.HandleFunc("/api/goal/step", srv.handleGoalStep)
 	mux.HandleFunc("/api/workspace/tree", srv.handleWorkspaceTree)
 	mux.HandleFunc("/api/workspace/file", srv.handleWorkspaceFile)
+	mux.HandleFunc("/api/workspace/open", srv.handleWorkspaceOpen)
 	mux.HandleFunc("/api/git/diff", srv.handleGitDiff)
 	mux.HandleFunc("/favicon.ico", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
@@ -882,6 +914,49 @@ func (s *webServer) handleWorkspaceFile(w http.ResponseWriter, r *http.Request) 
 	json.NewEncoder(w).Encode(out)
 }
 
+func (s *webServer) handleWorkspaceOpen(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	type request struct {
+		Path string `json:"path"`
+	}
+	var req request
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil && err != io.EOF {
+		http.Error(w, "invalid request", http.StatusBadRequest)
+		return
+	}
+	root := s.webWorkingDir()
+	abs, rel, err := safeWorkspaceRelPath(root, req.Path)
+	out := webWorkspaceOpenResponse{Path: rel}
+	if err != nil {
+		w.WriteHeader(http.StatusBadRequest)
+		out.Error = err.Error()
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+	if err := webWorkspaceOpenAllowed(abs, rel); err != nil {
+		w.WriteHeader(http.StatusForbidden)
+		out.Error = err.Error()
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+	editor, err := openWorkspacePath(abs)
+	if err != nil {
+		w.WriteHeader(http.StatusBadRequest)
+		out.Error = err.Error()
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+	out.OK = true
+	out.Path = rel
+	out.Editor = editor
+	out.Message = "Opened " + rel
+	json.NewEncoder(w).Encode(out)
+}
+
 func (s *webServer) handleGitDiff(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	if r.Method != http.MethodGet {
@@ -903,6 +978,8 @@ func (s *webServer) handleGitDiff(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(out)
 		return
 	}
+	out.Sources = webGitDiffSourcesFor(root, rel)
+	out.Compare = webGitDiffCompareFor(out.Sources)
 	diff, source, err := webGitDiffFor(root, rel, r.URL.Query().Get("source"))
 	if err != nil {
 		w.WriteHeader(http.StatusBadRequest)
@@ -1096,6 +1173,60 @@ func webWorkspaceIsBinary(data []byte) bool {
 	return !utf8.Valid(data[:limit])
 }
 
+func webWorkspaceOpenAllowed(abs, rel string) error {
+	info, err := os.Stat(abs)
+	if err != nil {
+		return err
+	}
+	if info.IsDir() {
+		return fmt.Errorf("directories cannot be opened from Web")
+	}
+	if webWorkspaceSkipRel(rel) || webWorkspaceSkipName(info.Name()) || info.Size() > webWorkspaceFileSizeLimit {
+		return fmt.Errorf("file is blocked from Web open")
+	}
+	data, err := os.ReadFile(abs)
+	if err != nil {
+		return err
+	}
+	if webWorkspaceIsBinary(data) {
+		return fmt.Errorf("binary files cannot be opened from Web")
+	}
+	return nil
+}
+
+func openWorkspacePath(abs string) (string, error) {
+	editor := strings.TrimSpace(os.Getenv("Z9_EDITOR"))
+	if editor != "" {
+		parts := strings.Fields(editor)
+		if len(parts) == 0 {
+			return "", fmt.Errorf("Z9_EDITOR is empty")
+		}
+		args := append([]string{}, parts[1:]...)
+		args = append(args, abs)
+		if err := startWorkspaceEditorCommand(parts[0], args...); err != nil {
+			return parts[0], err
+		}
+		return parts[0], nil
+	}
+	switch runtime.GOOS {
+	case "windows":
+		if err := startWorkspaceEditorCommand("rundll32.exe", "url.dll,FileProtocolHandler", abs); err != nil {
+			return "default", err
+		}
+		return "default", nil
+	case "darwin":
+		if err := startWorkspaceEditorCommand("open", abs); err != nil {
+			return "open", err
+		}
+		return "open", nil
+	default:
+		if err := startWorkspaceEditorCommand("xdg-open", abs); err != nil {
+			return "xdg-open", err
+		}
+		return "xdg-open", nil
+	}
+}
+
 func webSafeContent(text string) (string, bool) {
 	original := text
 	text = webRuntimeCredentialRE.ReplaceAllString(text, "$1=<redacted>")
@@ -1241,6 +1372,47 @@ func webGitDiffStats(diff string) (int, int) {
 		}
 	}
 	return added, removed
+}
+
+func webGitDiffSourcesFor(workingDir, rel string) []webGitDiffSource {
+	sources := []string{"worktree", "staged", "untracked"}
+	out := make([]webGitDiffSource, 0, len(sources))
+	for _, source := range sources {
+		item := webGitDiffSource{Source: source}
+		diff, _, err := webGitDiffFor(workingDir, rel, source)
+		if err != nil {
+			item.Error = err.Error()
+			out = append(out, item)
+			continue
+		}
+		text, redacted := webSafeContent(diff)
+		lines, truncated := parseWebGitDiffLines(text, webWorkspaceDiffLineLimit)
+		added, removed := webGitDiffStats(text)
+		item.Available = true
+		item.Added = added
+		item.Removed = removed
+		item.Lines = len(lines)
+		item.Truncated = truncated
+		item.Redacted = redacted
+		out = append(out, item)
+	}
+	return out
+}
+
+func webGitDiffCompareFor(sources []webGitDiffSource) webGitDiffCompare {
+	out := webGitDiffCompare{Available: []webGitDiffSource{}}
+	parts := []string{}
+	for _, source := range sources {
+		if !source.Available {
+			continue
+		}
+		out.Available = append(out.Available, source)
+		parts = append(parts, fmt.Sprintf("%s +%d/-%d", source.Source, source.Added, source.Removed))
+	}
+	if len(parts) > 0 {
+		out.Summary = strings.Join(parts, " / ")
+	}
+	return out
 }
 
 func (s *webServer) recordRuntimeLog(kind, message string) {
@@ -3350,7 +3522,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
 @media(max-width:980px){.header{padding:0 10px}.header-search{flex:0 1 220px;min-width:130px}.header-right{justify-content:flex-end;overflow:hidden}#bProvider,#bPerm{display:none}.header-right .badge{flex:0 1 auto;max-width:150px}.mobile-nav{display:flex;gap:6px;overflow-x:auto;border-bottom:1px solid var(--border);background:var(--bg2);padding:6px 8px;flex-shrink:0}.mobile-nav button{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:999px;padding:4px 10px;font-size:12px;white-space:nowrap}.mobile-nav button.active{background:var(--accent);border-color:var(--accent);color:#fff}.main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) 40vh}.main.inspector-collapsed,.main.mobile-status{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}.sidebar{display:none}.main.mobile-sessions .sidebar{display:flex;position:fixed;z-index:20;left:0;right:0;top:80px;height:calc(100dvh - 80px);border-right:none;min-height:0;overflow:hidden}.main.mobile-sessions .sidebar-list{overflow-y:auto;-webkit-overflow-scrolling:touch}.main.mobile-sessions .chat,.main.mobile-sessions .inspector{display:none}.main.mobile-status .chat,.main.mobile-status .sidebar{display:none}.inspector{border-left:none;border-top:1px solid var(--border);min-height:0}.main.inspector-collapsed .inspector{display:none}.mb.asst{max-width:100%}.quickbar{padding:7px 12px;overflow:hidden}.quickbar.compact{padding:4px 12px}#quickList{min-width:0;flex-wrap:nowrap;overflow-x:auto}.msgs{padding:14px}.welcome{padding:16px 0}.welcome-top{flex-direction:column;gap:8px}.welcome-grid{grid-template-columns:1fr}.hints{max-width:100%;flex-direction:column;align-items:stretch}.hint{max-width:100%;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center}.ia{padding:12px}.btn{padding:8px 12px}.tool-meta,.metric-grid{grid-template-columns:1fr}.tc{max-width:100%}}
 @media(max-width:480px){#bProvider,#bPerm,#bToken,#bTurn{display:none}.header-search{flex:1 1 auto;min-width:112px}.search-trigger{padding:0 8px}.search-trigger .st-badge{display:none}.header-right .badge{max-width:150px}}
 .git-review-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:8px}.git-review-stat{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:7px;min-width:0}.git-review-stat .k{font-size:10px;color:var(--text2);text-transform:uppercase}.git-review-stat .v{font-family:var(--mono);font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.git-review-list{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}.git-review-group{border:1px solid var(--border);border-radius:6px;background:rgba(13,17,23,.55);overflow:hidden}.git-review-group-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 8px;border-bottom:1px solid var(--border);font-family:var(--mono);font-size:11px;color:var(--text2);text-transform:uppercase}.git-review-group-files{display:grid;gap:6px;padding:7px}.git-review-row{background:var(--bg2)}.git-review-row.active{border-color:var(--accent);box-shadow:0 0 0 1px rgba(88,166,255,.15)}.git-review-row .chg-kind.mixed{color:var(--purple);border-color:rgba(163,113,247,.45)}.git-review-row .chg-kind.staged{color:var(--green);border-color:rgba(63,185,80,.45)}.git-review-row .chg-kind.unstaged{color:var(--orange);border-color:rgba(210,153,29,.45)}.git-review-row .chg-kind.untracked{color:var(--accent);border-color:rgba(88,166,255,.45)}.tool-change-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 7px;color:var(--text2);font-family:var(--mono);font-size:11px;text-transform:uppercase}.tool-change-head span:last-child{text-transform:none}@media(max-width:720px){.git-review-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.git-review-tools{display:grid;gap:7px;margin-bottom:9px}.git-review-search{width:100%;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);padding:7px 9px;font-size:12px;outline:none}.git-review-search:focus{border-color:var(--accent)}.git-review-filters,.git-diff-tools{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}.git-review-filter,.git-diff-source{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:999px;padding:3px 8px;font-size:11px;cursor:pointer}.git-review-filter.active,.git-diff-source.active{background:var(--accent);border-color:var(--accent);color:#fff}.git-diff-source:disabled{opacity:.45;cursor:not-allowed}.chg-actions{display:flex;gap:5px;flex-wrap:wrap}.chg-action{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:5px;padding:2px 6px;font-size:10px;cursor:pointer}.chg-action:hover{border-color:var(--accent);color:var(--text)}
+.git-review-tools{display:grid;gap:7px;margin-bottom:9px}.git-review-search{width:100%;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);padding:7px 9px;font-size:12px;outline:none}.git-review-search:focus{border-color:var(--accent)}.git-review-filters,.git-diff-tools{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}.git-review-filter,.git-diff-source{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:999px;padding:3px 8px;font-size:11px;cursor:pointer}.git-review-filter.active,.git-diff-source.active{background:var(--accent);border-color:var(--accent);color:#fff}.git-diff-source:disabled{opacity:.45;cursor:not-allowed}.workspace-open-tools{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:8px}.workspace-open-status{font-size:11px;color:var(--text2);font-family:var(--mono);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.workspace-open-status.error{color:var(--red)}.git-compare-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:8px}.git-compare-card{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:7px;display:grid;gap:4px;text-align:left;color:var(--text2);cursor:pointer}.git-compare-card.available:hover{border-color:var(--accent);color:var(--text)}.git-compare-card.unavailable{opacity:.55;cursor:not-allowed}.git-compare-name{font-size:10px;text-transform:uppercase;font-family:var(--mono)}.git-compare-stat{font-size:12px;color:var(--text);font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.git-compare-note{font-size:11px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.chg-actions{display:flex;gap:5px;flex-wrap:wrap}.chg-action{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:5px;padding:2px 6px;font-size:10px;cursor:pointer}.chg-action:hover{border-color:var(--accent);color:var(--text)}@media(max-width:720px){.git-compare-grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -4865,6 +5037,20 @@ function renderWorkspaceFile(data){
     host.appendChild(err);
     return;
   }
+  var tools=document.createElement('div');
+  tools.className='workspace-open-tools';
+  var openBtn=document.createElement('button');
+  openBtn.className='mini';
+  openBtn.textContent='Open';
+  openBtn.title='Open this file with the local editor or system default app';
+  openBtn.onclick=function(){openWorkspaceFileExternal(data.path);};
+  tools.appendChild(openBtn);
+  var status=document.createElement('span');
+  status.className='workspace-open-status';
+  status.id='wsOpenStatus';
+  status.textContent=data.redacted?'preview redacted':'ready';
+  tools.appendChild(status);
+  host.appendChild(tools);
   var pre=document.createElement('div');
   pre.className='file-pre';
   var lines=data.lines||[];
@@ -4888,6 +5074,22 @@ function renderWorkspaceFile(data){
     pre.appendChild(more);
   }
   host.appendChild(pre);
+}
+
+function openWorkspaceFileExternal(path){
+  path=String(path||'');
+  var status=document.getElementById('wsOpenStatus');
+  if(status){status.className='workspace-open-status';status.textContent='opening...';}
+  xhrJSON('POST','/api/workspace/open',{path:path},function(data){
+    if(!status)return;
+    if(data&&data.ok){
+      status.className='workspace-open-status';
+      status.textContent=(data.editor?('opened via '+data.editor):'opened');
+      return;
+    }
+    status.className='workspace-open-status error';
+    status.textContent=(data&&data.error)?data.error:'open failed';
+  });
 }
 
 function renderGit(){
@@ -4947,6 +5149,7 @@ function renderGitDiff(data){
     host.appendChild(err);
     return;
   }
+  renderGitCompareSummary(host,data);
   var head=document.createElement('div');
   head.className='diff-head';
   head.textContent=(data.source||'diff')+' / '+gitStatsText(data)+' / '+(data.lines?data.lines.length:0)+' lines'+(data.truncated?' / truncated':'');
@@ -4970,6 +5173,42 @@ function renderGitDiff(data){
     pre.appendChild(row);
   }
   host.appendChild(pre);
+}
+
+function renderGitCompareSummary(host,data){
+  var compare=data&&data.compare?data.compare:{};
+  var sources=data&&data.sources?data.sources:[];
+  if(!sources.length)return;
+  var grid=document.createElement('div');
+  grid.className='git-compare-grid';
+  for(var i=0;i<sources.length;i++){
+    var item=sources[i]||{};
+    var card=document.createElement('button');
+    card.className='git-compare-card '+(item.available?'available':'unavailable');
+    card.disabled=!item.available;
+    card.onclick=(function(src,path){return function(){openGitDiff(path,src);};})(item.source,data.path||'');
+    var name=document.createElement('div');
+    name.className='git-compare-name';
+    name.textContent=item.source||'source';
+    card.appendChild(name);
+    var stat=document.createElement('div');
+    stat.className='git-compare-stat';
+    stat.textContent=item.available?('+'+(item.added||0)+' / -'+(item.removed||0)):'not available';
+    card.appendChild(stat);
+    var note=document.createElement('div');
+    note.className='git-compare-note';
+    note.textContent=item.available?((item.lines||0)+' lines'+(item.truncated?' / truncated':'')):(item.error||'no diff');
+    note.title=note.textContent;
+    card.appendChild(note);
+    grid.appendChild(card);
+  }
+  host.appendChild(grid);
+  if(compare.summary){
+    var summary=document.createElement('div');
+    summary.className='diff-head';
+    summary.textContent='Compare: '+compare.summary;
+    host.appendChild(summary);
+  }
 }
 
 function renderGitDiffSources(path){

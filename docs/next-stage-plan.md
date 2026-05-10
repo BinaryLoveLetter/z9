@@ -1013,5 +1013,28 @@ Verification completed:
 - In-app browser smoke against Status -> Diagnostics with zero console errors.
 
 Remaining product opportunities:
-- Add optional file open-in-editor integration if the desktop environment exposes a safe local action.
-- Add deeper Git comparison views later only if the read-only UX needs it.
+- Workspace open-in-editor integration completed in the follow-up pass.
+- Deeper read-only Git comparison views completed in the follow-up pass.
+
+## 2026-05-11 Workspace open and Git compare execution update
+
+Status: completed and ready to commit.
+
+Completed:
+- Added safe local Workspace file open endpoint and Preview `Open` control.
+- Kept sensitive paths, binary files, oversized files, directories, and path escapes blocked before launch.
+- Added `Z9_EDITOR` support while falling back to the OS file opener when no editor is configured.
+- Added Git diff source availability metadata and a compare summary grid for worktree/staged/untracked review.
+- Added regression coverage for open safety and Git compare metadata.
+
+Verification completed:
+- `go test -count=1 ./internal/app`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+- Diff secret scan for key-like and direct credential assignment patterns.
+- HTTP smoke against `http://localhost:9876`, including `/ping`, `/api/workspace/open` blocked-path behavior, and `/api/git/diff` compare metadata.
+- In-app browser smoke against Status -> Workspace and Status -> Changes with zero console errors.
+
+Remaining product opportunities:
+- No open planned product-surface items remain in the current batch.

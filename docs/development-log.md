@@ -2226,6 +2226,43 @@ Secret scan:
 - Scanned the code and documentation diff for key-like `sk-...`, bearer-token, and direct credential assignment patterns.
 - No real API key value was written to tracked files, tests, or documentation.
 
+## 2026-05-11 Workspace open and Git compare pass
+
+### Completed
+
+1. Workspace open-in-editor
+   - Added a safe `/api/workspace/open` endpoint for local workspace files.
+   - Reused the existing workspace path, skip-list, size, and binary guards before launching anything.
+   - Added Workspace Preview `Open` control with inline status feedback.
+   - Supports `Z9_EDITOR` when configured; otherwise uses the OS file opener without writing editor config to the repo.
+2. Git compare review
+   - Extended Git diff responses with per-source availability and stats for worktree, staged, and untracked diffs.
+   - Added a compare summary grid above the diff so mixed files show staged/worktree state at a glance.
+   - Kept all Git Review actions read-only; cards navigate between existing diff source views.
+3. Regression coverage
+   - Added tests for safe editor launching, blocked sensitive files, path escape rejection, and Git compare metadata.
+   - Added Web template markers for the new Workspace open and Git compare UI functions.
+
+### Verification
+
+```powershell
+go test -count=1 ./internal/app
+go test -count=1 ./...
+go vet ./...
+git diff --check
+```
+
+Browser/HTTP smoke:
+- Restarted local Web server at `http://localhost:9876`.
+- Confirmed `/ping` returns 200.
+- Confirmed `/api/workspace/open` rejects blocked paths, and unit tests cover successful editor launch through a stubbed starter.
+- Confirmed `/api/git/diff` returns source availability and compare metadata.
+- In-app browser smoke confirmed Workspace Preview `Open` control, Git compare cards, diff source controls, and zero console errors.
+
+Secret scan:
+- Scanned the code and documentation diff for key-like `sk-...`, bearer-token, and direct credential assignment patterns.
+- No real API key value was written to tracked files, tests, or documentation.
+
 ## 2026-05-11 Web history persistence pass
 
 ### Completed
