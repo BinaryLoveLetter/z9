@@ -2048,6 +2048,43 @@ Secret scan:
 - Scanned the code diff for key-like `sk-...`, bearer-token, and direct credential assignment patterns.
 - No real API key value was written to tracked files, tests, or documentation.
 
+## 2026-05-11 Web Git Review Center pass
+
+### Completed
+
+1. Git review data model
+   - Expanded Web Git summary with grouped file states: staged, unstaged, untracked, and mixed.
+   - Added per-file and total added/removed line counts for safe diff previews.
+   - Increased the read-only Git summary file cap so the Changes panel can show a broader review queue.
+   - Continued to skip credential-looking or blocked workspace paths in Web Git review data.
+2. Changes panel UX
+   - Added a Git Review summary strip with branch, changed-file count, line stats, and group counts.
+   - Added grouped Git change rows directly in the Changes panel.
+   - Preserved the existing runtime tool-change feed under a separate Tool changes section.
+   - Kept Git diff interaction read-only; selecting a file opens the safe diff panel.
+3. Regression coverage
+   - Added tests for Git grouping, summary counts, line stats, and diff response stats.
+   - Added Web template markers for the Git Review summary/list and helper functions.
+
+### Verification
+
+```powershell
+go test -count=1 ./internal/app
+go test -count=1 ./...
+go vet ./...
+git diff --check
+```
+
+Browser smoke:
+- Restarted local Web server at `http://localhost:9876`.
+- Opened mobile/narrow Status -> Changes in the in-app browser.
+- Confirmed Git Review summary, grouped changed files, Tool changes, and Git Diff panels render.
+- Clicked a Git Review row and confirmed the diff panel opens with line stats and zero console errors.
+
+Secret scan:
+- Scanned the code diff for key-like `sk-...`, bearer-token, and direct credential assignment patterns.
+- No real API key value was written to tracked files, tests, or documentation.
+
 ## 2026-05-11 Web diagnostics and test history pass
 
 ### Completed

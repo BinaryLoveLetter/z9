@@ -791,8 +791,80 @@ func TestWebGitSummaryIncludesDiffFiles(t *testing.T) {
 	if tracked.Path == "" || tracked.Staged == "" || tracked.Unstaged == "" {
 		t.Fatalf("tracked file missing staged/unstaged status: %#v", summary.Files)
 	}
+	if tracked.Group != "mixed" {
+		t.Fatalf("expected mixed group for tracked file: %#v", tracked)
+	}
+	if summary.Groups.Mixed != 1 || summary.MixedFiles != 1 || summary.UntrackedFiles != 1 {
+		t.Fatalf("unexpected git groups: %#v", summary)
+	}
+	if summary.AddedLines == 0 || tracked.Added == 0 {
+		t.Fatalf("expected added line stats: %#v", summary)
+	}
 	if len(tracked.Lines) == 0 {
 		t.Fatalf("expected diff lines for tracked file: %#v", tracked)
+	}
+}
+
+func TestWebGitSummaryGroupsChangedFiles(t *testing.T) {
+	dir := t.TempDir()
+	runWebGitTestCommand(t, dir, "init")
+	runWebGitTestCommand(t, dir, "config", "user.email", "test@example.invalid")
+	runWebGitTestCommand(t, dir, "config", "user.name", "Test User")
+	files := map[string]string{
+		"staged.txt":   "base\n",
+		"unstaged.txt": "base\n",
+		"mixed.txt":    "base\n",
+	}
+	for name, body := range files {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0600); err != nil {
+			t.Fatalf("write %s: %v", name, err)
+		}
+	}
+	runWebGitTestCommand(t, dir, "add", "staged.txt", "unstaged.txt", "mixed.txt")
+	runWebGitTestCommand(t, dir, "commit", "-m", "base")
+
+	if err := os.WriteFile(filepath.Join(dir, "staged.txt"), []byte("base\nstaged\n"), 0600); err != nil {
+		t.Fatalf("modify staged: %v", err)
+	}
+	runWebGitTestCommand(t, dir, "add", "staged.txt")
+	if err := os.WriteFile(filepath.Join(dir, "unstaged.txt"), []byte("base\nunstaged\n"), 0600); err != nil {
+		t.Fatalf("modify unstaged: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "mixed.txt"), []byte("base\nfirst\n"), 0600); err != nil {
+		t.Fatalf("modify mixed staged part: %v", err)
+	}
+	runWebGitTestCommand(t, dir, "add", "mixed.txt")
+	if err := os.WriteFile(filepath.Join(dir, "mixed.txt"), []byte("base\nfirst\nsecond\n"), 0600); err != nil {
+		t.Fatalf("modify mixed unstaged part: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "untracked.txt"), []byte("fresh\n"), 0600); err != nil {
+		t.Fatalf("write untracked: %v", err)
+	}
+
+	summary := webGitSummaryFor(dir)
+	gotGroups := map[string]string{}
+	for _, file := range summary.Files {
+		gotGroups[file.Path] = file.Group
+	}
+	want := map[string]string{
+		"staged.txt":    "staged",
+		"unstaged.txt":  "unstaged",
+		"mixed.txt":     "mixed",
+		"untracked.txt": "untracked",
+	}
+	for path, group := range want {
+		if gotGroups[path] != group {
+			t.Fatalf("group for %s = %q, want %q; summary=%#v", path, gotGroups[path], group, summary)
+		}
+	}
+	if summary.Groups.Staged != 1 || summary.Groups.Unstaged != 1 || summary.Groups.Mixed != 1 || summary.Groups.Untracked != 1 {
+		t.Fatalf("unexpected group counts: %#v", summary.Groups)
+	}
+	if summary.StagedFiles != 2 || summary.UnstagedFiles != 3 || summary.DirtyFiles != 4 {
+		t.Fatalf("unexpected file counts: %#v", summary)
+	}
+	if summary.AddedLines < 3 || summary.RemovedLines != 0 {
+		t.Fatalf("unexpected line stats: %#v", summary)
 	}
 }
 
@@ -917,6 +989,9 @@ func TestHandleGitDiffEndpoint(t *testing.T) {
 	}
 	if !got.OK || got.Source != "worktree" || !got.Redacted || !addedNew {
 		t.Fatalf("unexpected diff response: %#v", got)
+	}
+	if got.Added == 0 || got.Removed != 0 {
+		t.Fatalf("unexpected diff stats: %#v", got)
 	}
 }
 
@@ -1394,6 +1469,10 @@ func TestChatPageContainsEnhancedToolTimelineUI(t *testing.T) {
 		"function recordChange",
 		"function recordTestSummary",
 		"function renderChanges",
+		"function renderGitReview",
+		"function gitReviewGroups",
+		"function gitStatsText",
+		"function gitFileMetaText",
 		"function renderDiagnostics",
 		"function diagnosticRow",
 		"function renderTests",
@@ -1437,6 +1516,9 @@ func TestChatPageContainsEnhancedToolTimelineUI(t *testing.T) {
 		"function toolSection",
 		"function addFlow",
 		`<span>Changes</span><span id="chgCount">0</span>`,
+		`id="gitReviewSummary"`,
+		`id="gitReviewList"`,
+		`id="toolChangeCount"`,
 		`<span>Files</span><span id="wsCount">0</span>`,
 		`<span>Preview</span><span id="wsFileMeta">none</span>`,
 		`<span>Git Diff</span><span id="gitDiffMeta">none</span>`,
@@ -1688,6 +1770,7 @@ func TestChatPageCommandCenterMarkers(t *testing.T) {
 		"add('session',ss.title||ss.id",
 		"add('goal',goal.description||goal.id",
 		"add('git',file.path||'-'",
+		"gitFileMetaText(file)",
 		"add('file',entry.path||entry.name",
 		"add('change',change.file||'-'",
 		"openInspectorPanel('goal')",

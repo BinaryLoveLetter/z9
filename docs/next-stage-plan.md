@@ -892,6 +892,30 @@ Verification completed:
 - In-app browser smoke against `http://localhost:9876`, including Status -> Diagnostics and console error check.
 
 Remaining product opportunities:
-- Upgrade Git Review Center grouping and stats.
+- Git Review Center grouping and stats completed in the follow-up pass.
 - Add collapsible Workspace tree behavior and match highlighting.
 - Add Command Center category grouping and richer ranking.
+
+## 2026-05-11 Git Review Center execution update
+
+Status: completed and ready to commit.
+
+Completed:
+- Added grouped Git review metadata for staged, unstaged, untracked, and mixed files.
+- Added added/removed line stats to Git summary and single-file diff responses.
+- Added a Changes-panel Git Review summary and grouped file queue.
+- Kept runtime Tool changes visible as a separate section under Git review.
+- Preserved read-only behavior for Git review and diff inspection.
+
+Verification completed:
+- `go test -count=1 ./internal/app`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+- Diff secret scan for key-like and direct credential assignment patterns.
+- In-app browser smoke against `http://localhost:9876`, including Status -> Changes, grouped Git rows, diff opening, and console error check.
+
+Remaining product opportunities:
+- Add collapsible Workspace tree behavior and match highlighting.
+- Add Command Center category grouping and richer ranking.
+- Add optional compare/filter controls for Git Review once read-only review workflows are stable.
