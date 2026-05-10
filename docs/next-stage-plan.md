@@ -570,3 +570,24 @@ Remaining follow-up candidates:
 - Add Web controls for creating/updating persisted steps directly from the Goal panel.
 - Add automatic plan extraction from assistant-authored task plans into persisted Goal steps.
 - Split steps into a normalized DB table if cross-goal querying or analytics becomes necessary.
+
+## 2026-05-11 Follow-up execution update: Web Goal step controls
+
+Status: completed and ready to commit.
+
+Completed:
+- Added `POST /api/goal/step` for Web-driven persisted step creation and lifecycle updates.
+- Added Steps panel controls for adding steps and applying start/done/fail/skip/retry actions.
+- Synced successful Web mutations back into the local status payload so Goal and Steps panels update immediately.
+- Added Web handler and template marker tests.
+
+Verification completed:
+- `go test -count=1 ./internal/app`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+
+Remaining follow-up candidates:
+- Add automatic plan extraction from assistant-authored task plans into persisted Goal steps.
+- Split steps into a normalized DB table if cross-goal querying or analytics becomes necessary.
+- Replace the fail/skip prompt with an inline detail editor if Goal step editing becomes a common workflow.

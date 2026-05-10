@@ -180,6 +180,7 @@ func RunWeb(ctx context.Context, a *App, cfg *config.Config) error {
 	mux.HandleFunc("/api/session", srv.handleSession)
 	mux.HandleFunc("/api/session/new", srv.handleNewSession)
 	mux.HandleFunc("/api/status", srv.handleStatus)
+	mux.HandleFunc("/api/goal/step", srv.handleGoalStep)
 	mux.HandleFunc("/favicon.ico", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	})
@@ -843,6 +844,83 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 	out.Logs = s.runtimeLogSummary(out.Hooks)
 
 	json.NewEncoder(w).Encode(out)
+}
+
+func (s *webServer) handleGoalStep(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if s == nil || s.app == nil || s.app.CommandServices == nil {
+		http.Error(w, "goal service is not initialized", http.StatusServiceUnavailable)
+		return
+	}
+	type request struct {
+		GoalID string `json:"goal_id"`
+		StepID string `json:"step_id"`
+		Action string `json:"action"`
+		Title  string `json:"title"`
+		Detail string `json:"detail"`
+	}
+	var req request
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "invalid json", http.StatusBadRequest)
+		return
+	}
+	req.GoalID = strings.TrimSpace(req.GoalID)
+	req.StepID = strings.TrimSpace(req.StepID)
+	req.Action = strings.ToLower(strings.TrimSpace(req.Action))
+	req.Title = strings.TrimSpace(req.Title)
+	req.Detail = strings.TrimSpace(req.Detail)
+	if req.GoalID == "" {
+		http.Error(w, "goal_id is required", http.StatusBadRequest)
+		return
+	}
+	svc := s.app.CommandServices
+	var (
+		step commands.GoalStepInfo
+		err  error
+	)
+	switch req.Action {
+	case "add":
+		if svc.GoalStepAdd == nil {
+			http.Error(w, "goal step add service is not initialized", http.StatusServiceUnavailable)
+			return
+		}
+		if req.Title == "" {
+			http.Error(w, "title is required", http.StatusBadRequest)
+			return
+		}
+		step, err = svc.GoalStepAdd(req.GoalID, req.Title)
+	case "start", "run", "done", "complete", "fail", "skip", "retry":
+		if svc.GoalStepUpdate == nil {
+			http.Error(w, "goal step update service is not initialized", http.StatusServiceUnavailable)
+			return
+		}
+		if req.StepID == "" {
+			http.Error(w, "step_id is required", http.StatusBadRequest)
+			return
+		}
+		step, err = svc.GoalStepUpdate(req.GoalID, req.StepID, req.Action, req.Detail)
+	default:
+		http.Error(w, "unsupported action", http.StatusBadRequest)
+		return
+	}
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	var goals []commands.GoalInfo
+	if svc.GoalList != nil {
+		goals = svc.GoalList()
+	}
+	json.NewEncoder(w).Encode(map[string]any{
+		"ok":      true,
+		"step":    step,
+		"goals":   goals,
+		"goal_id": req.GoalID,
+	})
 }
 
 func (s *webServer) getSession(id string) *webSession {
@@ -2169,7 +2247,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
 .tc.call{border-left:3px solid var(--accent)}.tc.result{border-left:3px solid var(--green)}.tc.err{border-left:3px solid var(--red)}
 .tc .sp{display:inline-block;width:14px;height:14px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .6s linear infinite;vertical-align:middle;margin-right:6px}
 .tc-bd pre{font-family:var(--mono);font-size:12px;margin:0;white-space:pre-wrap;word-break:break-all}.tool-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:10px}.tool-meta .mi{border:1px solid var(--border);border-radius:6px;background:var(--bg2);padding:6px 8px;min-width:0}.tool-meta .mk{font-size:10px;color:var(--text2);text-transform:uppercase;margin-bottom:2px}.tool-meta .mv{font-family:var(--mono);font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tool-section{border:1px solid var(--border);border-radius:6px;overflow:hidden;background:#0d1117;margin-top:8px}.tool-section-hd{display:flex;align-items:center;gap:8px;justify-content:space-between;padding:6px 8px;background:var(--bg2);border-bottom:1px solid var(--border);font-size:11px;color:var(--text2);text-transform:uppercase}.tool-actions{display:flex;gap:6px}.tool-copy,.tool-more{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:5px;padding:2px 7px;font-size:11px;cursor:pointer;text-transform:none}.tool-copy:hover,.tool-more:hover{border-color:var(--accent);color:var(--text)}.tool-pre{padding:10px 12px;max-height:260px;overflow:auto}.tool-pre.collapsed{max-height:150px;overflow:hidden}.ev{display:flex;align-items:center;gap:8px;margin:8px 0;color:var(--text2);font-size:12px;max-width:95%}.ev::before,.ev::after{content:'';height:1px;background:var(--border);flex:1}.ev span{white-space:nowrap}.ev.done span{color:var(--green)}.ev.usage span{font-family:var(--mono)}.goal-note{border:1px solid var(--border);border-left:3px solid var(--purple);border-radius:var(--radius);background:rgba(163,113,247,.08);padding:9px 12px;margin:8px 0;max-width:95%;display:grid;gap:4px}.goal-note .g-title{display:flex;align-items:center;gap:8px;font-size:13px}.goal-note .g-state{font-family:var(--mono);font-size:11px;border:1px solid rgba(163,113,247,.45);border-radius:999px;padding:1px 7px;color:var(--purple);text-transform:uppercase}.goal-note .g-desc{font-size:12px;color:var(--text);line-height:1.45}.goal-note .g-id{font-family:var(--mono);font-size:11px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.plan-card{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:9px;display:grid;gap:7px;margin-bottom:8px}.plan-top{display:flex;align-items:center;gap:8px;min-width:0}.plan-state{font-size:10px;text-transform:uppercase;border:1px solid var(--border);border-radius:999px;padding:1px 6px;color:var(--text2);white-space:nowrap}.plan-state.active{color:var(--green);border-color:rgba(63,185,80,.45)}.plan-state.paused,.plan-state.budget_limited{color:var(--orange);border-color:rgba(210,153,29,.45)}.plan-state.complete{color:var(--green);border-color:rgba(63,185,80,.45)}.plan-state.failed{color:var(--red);border-color:rgba(248,81,73,.45)}.plan-title{font-size:12px;color:var(--text);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.plan-id{font-family:var(--mono);font-size:11px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.plan-progress{height:5px;border-radius:999px;background:var(--bg3);overflow:hidden}.plan-progress span{display:block;height:100%;background:var(--accent);width:0}.plan-meta{font-family:var(--mono);font-size:11px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.goal-list,.diag-list,.test-list,.git-list,.log-list{display:flex;flex-direction:column;gap:8px}.goal-row,.diag-row,.test-row,.git-row,.log-row{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:8px;display:grid;gap:5px}.goal-row .goal-title,.diag-title,.test-title{font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.goal-row .goal-meta,.diag-meta,.test-meta,.git-meta,.log-meta{font-size:11px;color:var(--text2);font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.diag-sev,.test-state{font-size:10px;text-transform:uppercase;border:1px solid var(--border);border-radius:999px;padding:1px 6px;white-space:nowrap}.diag-sev.error,.test-state.failed{color:var(--red);border-color:rgba(248,81,73,.45)}.diag-sev.warning{color:var(--orange);border-color:rgba(210,153,29,.45)}.test-state.passed{color:var(--green);border-color:rgba(63,185,80,.45)}.test-row{cursor:pointer}.test-row:hover{border-color:var(--accent)}.chg-list{display:flex;flex-direction:column;gap:8px}.chg-row{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:8px;display:grid;gap:6px;cursor:pointer}.chg-row:hover{border-color:var(--accent)}.chg-top{display:flex;align-items:center;gap:7px;min-width:0}.chg-kind{font-size:10px;color:var(--text);border:1px solid var(--border);border-radius:999px;padding:1px 6px;text-transform:uppercase;white-space:nowrap}.chg-kind.write{color:var(--green);border-color:rgba(63,185,80,.45)}.chg-kind.edit,.chg-kind.patch{color:var(--orange);border-color:rgba(210,153,29,.45)}.chg-file{font-family:var(--mono);font-size:12px;color:var(--accent);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.chg-meta{font-size:11px;color:var(--text2);font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.chg-summary{font-size:12px;color:var(--text2);line-height:1.4}.chg-mini{border:1px solid var(--border);border-radius:6px;overflow:hidden;max-height:118px;background:#0d1117}.chg-mini-line{display:block;padding:1px 8px;font-family:var(--mono);font-size:11px;white-space:pre;overflow:hidden;text-overflow:ellipsis}.chg-mini-line.add{color:var(--green);background:rgba(63,185,80,.08)}.chg-mini-line.remove{color:var(--red);background:rgba(248,81,73,.08)}.chg-mini-line.context{color:var(--text2)}.tc.focus{box-shadow:0 0 0 1px var(--accent),0 0 0 4px rgba(88,166,255,.12)}
-.step-list{display:flex;flex-direction:column;gap:8px}.step-row{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:8px;display:grid;gap:5px}.step-title{font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.step-meta{font-size:11px;color:var(--text2);font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.step-state{font-size:10px;text-transform:uppercase;border:1px solid var(--border);border-radius:999px;padding:1px 6px;white-space:nowrap}.step-state.running{color:var(--accent);border-color:rgba(88,166,255,.45)}.step-state.complete{color:var(--green);border-color:rgba(63,185,80,.45)}.step-state.failed{color:var(--red);border-color:rgba(248,81,73,.45)}.test-state.skipped,.chg-kind.git{color:var(--orange);border-color:rgba(210,153,29,.45)}
+.step-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;margin-bottom:8px}.step-input{width:100%;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);padding:7px 9px;font-size:12px;outline:none;min-width:0}.step-input:focus{border-color:var(--accent)}.step-list{display:flex;flex-direction:column;gap:8px}.step-row{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:8px;display:grid;gap:5px}.step-row.persisted{border-color:rgba(88,166,255,.25)}.step-title{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text);min-width:0}.step-title span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.step-meta{font-size:11px;color:var(--text2);font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.step-actions{display:flex;gap:5px;flex-wrap:wrap}.step-action{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:5px;padding:2px 6px;font-size:10px;cursor:pointer}.step-action:hover{border-color:var(--accent);color:var(--text)}.step-state{font-size:10px;text-transform:uppercase;border:1px solid var(--border);border-radius:999px;padding:1px 6px;white-space:nowrap}.step-state.pending{color:var(--text2)}.step-state.running,.step-state.retrying{color:var(--accent);border-color:rgba(88,166,255,.45)}.step-state.complete{color:var(--green);border-color:rgba(63,185,80,.45)}.step-state.failed{color:var(--red);border-color:rgba(248,81,73,.45)}.step-state.skipped,.test-state.skipped,.chg-kind.git{color:var(--orange);border-color:rgba(210,153,29,.45)}
 .perm{border-left:3px solid var(--orange)}.perm .tc-bd{display:block}.perm-diff{margin-top:10px;border:1px solid var(--border);border-radius:6px;overflow:hidden;background:var(--bg)}.perm-meta{padding:6px 10px;border-bottom:1px solid var(--border);font-size:12px;color:var(--text2);font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.perm-diff-body{margin:0;max-height:260px;overflow:auto;background:#0d1117;font-family:var(--mono);font-size:12px;line-height:1.45}.perm-line{display:block;padding:1px 10px;white-space:pre-wrap;word-break:break-word}.perm-line.add{color:var(--green);background:rgba(63,185,80,.08)}.perm-line.remove{color:var(--red);background:rgba(248,81,73,.08)}.perm-line.context{color:var(--text2)}.perm-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.perm-actions button{padding:6px 10px;border:1px solid var(--border);border-radius:6px;background:var(--bg3);color:var(--text);cursor:pointer;font-size:12px}.perm-actions button:hover{border-color:var(--accent)}.perm-actions button.deny:hover{border-color:var(--red);color:var(--red)}.perm-res{margin-top:8px;font-size:12px;color:var(--text2)}
 .tb{display:flex;align-items:center;gap:10px;margin:14px 0;color:var(--text2)}.tb::before,.tb::after{content:'';flex:1;height:1px;background:var(--border)}.tb span{font-size:11px;font-weight:600;white-space:nowrap}
 .eb{background:rgba(248,81,73,.08);border:1px solid rgba(248,81,73,.3);border-radius:var(--radius);padding:10px 14px;margin:8px 0;font-size:13px;color:var(--red)}
@@ -2317,6 +2395,10 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
     </div>
     <div class="sec" data-panel="goal">
       <div class="sec-hd"><span>Steps</span><span id="stepCount">0</span></div>
+      <div class="step-form">
+        <input id="goalStepInput" class="step-input" placeholder="Add checklist step..." onkeydown="if(event.key==='Enter')createGoalStep()">
+        <button class="mini primary" onclick="createGoalStep()">Add</button>
+      </div>
       <div class="step-list" id="stepList"><div class="empty">No steps yet</div></div>
     </div>
     <div class="sec" data-panel="changes">
@@ -2889,7 +2971,7 @@ function renderGoals(){
   var goals=statusData&&statusData.goals?statusData.goals:[];
   var scheduler=statusData&&statusData.goal_scheduler?statusData.goal_scheduler:{};
   setText('goalCount',goals.length+' goals');
-  var current=activeGoal||findCurrentGoal(goals);
+  var current=currentGoalForSteps();
   currentHost.innerHTML='';
   if(current){
     currentHost.appendChild(goalPlanCard(current,true));
@@ -2934,7 +3016,7 @@ function renderSteps(){
   for(var i=0;i<steps.length&&i<12;i++){
     var step=steps[i]||{};
     var row=document.createElement('div');
-    row.className='step-row';
+    row.className='step-row'+(step.persisted?' persisted':'');
     var title=document.createElement('div');
     title.className='step-title';
     var state=document.createElement('span');
@@ -2949,12 +3031,16 @@ function renderSteps(){
     meta.className='step-meta';
     meta.textContent=stepMetaText(step);
     row.appendChild(meta);
+    if(step.persisted){
+      var actions=stepActionBar(step);
+      if(actions)row.appendChild(actions);
+    }
     host.appendChild(row);
   }
 }
 
 function displaySteps(){
-  var current=activeGoal||findCurrentGoal(statusData&&statusData.goals?statusData.goals:[]);
+  var current=currentGoalForSteps();
   var persisted=current&&Array.isArray(current.steps)?current.steps:[];
   if(!persisted.length)return planSteps;
   var out=[];
@@ -2981,6 +3067,90 @@ function stepMetaText(step){
   if(step.attempt)parts.push('attempt '+step.attempt);
   if(step.detail)parts.push(step.detail);
   return parts.join(' / ');
+}
+
+function stepActionBar(step){
+  var bar=document.createElement('div');
+  bar.className='step-actions';
+  var status=String(step.status||'pending');
+  var actions=[];
+  if(status==='pending'||status==='retrying')actions.push(['start','Start']);
+  if(status==='running'||status==='retrying')actions.push(['done','Done'],['fail','Fail']);
+  if(status==='pending'||status==='failed')actions.push(['skip','Skip']);
+  if(status==='failed')actions.push(['retry','Retry']);
+  if(!actions.length)return null;
+  for(var i=0;i<actions.length;i++){
+    var action=actions[i][0],label=actions[i][1];
+    var b=document.createElement('button');
+    b.className='step-action';
+    b.textContent=label;
+    b.onclick=(function(a,id){return function(){updateGoalStep(a,id);};})(action,step.id);
+    bar.appendChild(b);
+  }
+  return bar;
+}
+
+function currentGoalForSteps(){
+  var goals=statusData&&statusData.goals?statusData.goals:[];
+  if(activeGoal&&activeGoal.id){
+    var match=findGoalByID(goals,activeGoal.id);
+    return match||activeGoal;
+  }
+  return findCurrentGoal(goals);
+}
+
+function createGoalStep(){
+  var goal=currentGoalForSteps();
+  if(!goal||!goal.id){setInfo('No active goal for step');return;}
+  var input=document.getElementById('goalStepInput');
+  var title=input?input.value.trim():'';
+  if(!title){setInfo('Step title required');return;}
+  postGoalStep({goal_id:goal.id,action:'add',title:title},function(data){
+    if(input)input.value='';
+    applyGoalStepResponse(data,'added');
+  });
+}
+
+function updateGoalStep(action,stepID){
+  var goal=currentGoalForSteps();
+  if(!goal||!goal.id||!stepID)return;
+  var detail='';
+  if(action==='fail'||action==='skip'){
+    detail=window.prompt(action==='fail'?'Failure reason':'Skip reason','')||'';
+  }
+  postGoalStep({goal_id:goal.id,step_id:stepID,action:action,detail:detail},function(data){
+    applyGoalStepResponse(data,action);
+  });
+}
+
+function postGoalStep(payload,cb){
+  xhrJSON('POST','/api/goal/step',payload,function(data){
+    if(!data||data.ok!==true){addErr('Goal step update failed');return;}
+    if(cb)cb(data);
+  });
+}
+
+function applyGoalStepResponse(data,label){
+  statusData=statusData||{};
+  if(data.goals)statusData.goals=data.goals;
+  if(activeGoal&&activeGoal.id){
+    var match=findGoalByID(statusData.goals||[],activeGoal.id);
+    if(match)activeGoal=match;
+  }
+  var step=data.step||{};
+  recordStep({id:step.id,status:step.status,title:'Step '+label+': '+(step.title||'step'),detail:step.detail||step.last_error||'',attempt:step.attempt||0,timestamp_ms:Date.now()});
+  setInfo('Goal step '+label);
+  renderGoals();
+  renderSteps();
+}
+
+function findGoalByID(goals,id){
+  goals=goals||[];id=String(id||'');
+  if(!id)return null;
+  for(var i=0;i<goals.length;i++){
+    if(String((goals[i]&&goals[i].id)||'')===id)return goals[i];
+  }
+  return null;
 }
 
 function recordStep(data){

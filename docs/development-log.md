@@ -1562,3 +1562,35 @@ Result: all checks passed. Staged sensitive-content scan will be run before comm
 
 - Steps are stored inside the Goal snapshot rather than a separate queryable `goal_steps` table.
 - Automatic model-authored plan extraction is not implemented yet; steps are managed explicitly through service/command paths or future UI controls.
+
+## 2026-05-11 Web Goal step controls
+
+### Completed
+
+1. Web step management API
+   - Added `POST /api/goal/step` for adding and updating persisted Goal checklist steps.
+   - The endpoint reuses existing `GoalStepAdd` and `GoalStepUpdate` service callbacks instead of duplicating Goal mutation logic.
+   - Responses include the changed step plus refreshed Goal summaries so the Web inspector can stay in sync.
+2. Goal inspector controls
+   - The Web Steps panel now has an add-step input for the current Goal.
+   - Persisted steps render context-aware actions: start, done, fail, skip, and retry.
+   - Successful actions update the in-memory status payload and add a transient activity record for immediate feedback.
+3. Tests
+   - Added handler coverage for add/update requests.
+   - Added template markers for the new input and JavaScript functions.
+
+### Verification
+
+```powershell
+go test -count=1 ./internal/app
+go test -count=1 ./...
+go vet ./...
+git diff --check
+```
+
+Result: all checks passed. Staged sensitive-content scan will be run before commit.
+
+### Known limits
+
+- Fail/skip reasons are collected with a simple browser prompt; a richer inline editor is still future UI work.
+- The Web panel manages explicit steps only; automatic plan extraction remains a separate follow-up.

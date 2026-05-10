@@ -816,6 +816,73 @@ func TestRuntimeLogSummaryRecordsPermissionToolOnly(t *testing.T) {
 	}
 }
 
+func TestHandleGoalStepEndpoint(t *testing.T) {
+	var steps []commands.GoalStepInfo
+	svc := &commands.ServiceContext{
+		GoalStepAdd: func(goalID string, title string) (commands.GoalStepInfo, error) {
+			if goalID != "goal-1" || title != "inspect code" {
+				t.Fatalf("unexpected add args goal=%q title=%q", goalID, title)
+			}
+			step := commands.GoalStepInfo{ID: "step-1", Title: title, Status: "pending"}
+			steps = append(steps, step)
+			return step, nil
+		},
+		GoalStepUpdate: func(goalID string, stepID string, action string, detail string) (commands.GoalStepInfo, error) {
+			if goalID != "goal-1" || stepID != "step-1" || action != "done" {
+				t.Fatalf("unexpected update args goal=%q step=%q action=%q", goalID, stepID, action)
+			}
+			steps[0].Status = "complete"
+			return steps[0], nil
+		},
+		GoalList: func() []commands.GoalInfo {
+			return []commands.GoalInfo{{
+				ID:          "goal-1",
+				Description: "web goal",
+				Status:      "active",
+				Steps:       steps,
+			}}
+		},
+	}
+	srv := &webServer{app: &App{CommandServices: svc}}
+
+	body := bytes.NewReader([]byte(`{"goal_id":"goal-1","action":"add","title":"inspect code"}`))
+	req := httptest.NewRequest(http.MethodPost, "/api/goal/step", body)
+	rr := httptest.NewRecorder()
+	srv.handleGoalStep(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected add status: %d body=%s", rr.Code, rr.Body.String())
+	}
+	var addResp struct {
+		OK    bool                  `json:"ok"`
+		Step  commands.GoalStepInfo `json:"step"`
+		Goals []commands.GoalInfo   `json:"goals"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&addResp); err != nil {
+		t.Fatalf("decode add response: %v", err)
+	}
+	if !addResp.OK || addResp.Step.ID != "step-1" || len(addResp.Goals) != 1 || len(addResp.Goals[0].Steps) != 1 {
+		t.Fatalf("unexpected add response: %#v", addResp)
+	}
+
+	body = bytes.NewReader([]byte(`{"goal_id":"goal-1","step_id":"step-1","action":"done"}`))
+	req = httptest.NewRequest(http.MethodPost, "/api/goal/step", body)
+	rr = httptest.NewRecorder()
+	srv.handleGoalStep(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected update status: %d body=%s", rr.Code, rr.Body.String())
+	}
+	var doneResp struct {
+		OK   bool                  `json:"ok"`
+		Step commands.GoalStepInfo `json:"step"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&doneResp); err != nil {
+		t.Fatalf("decode update response: %v", err)
+	}
+	if !doneResp.OK || doneResp.Step.Status != "complete" {
+		t.Fatalf("unexpected update response: %#v", doneResp)
+	}
+}
+
 func TestRuntimeLogMessageRedactsCredentials(t *testing.T) {
 	rawAPIKey := "sk" + "-1234567890abcdef"
 	got := webRuntimeLogMessage("provider failed: api" + "_key=" + rawAPIKey + " bear" + "er abc.def tok" + "en=abc123")
@@ -1092,6 +1159,9 @@ func TestChatPageContainsEnhancedToolTimelineUI(t *testing.T) {
 		"function renderSteps",
 		"function displaySteps",
 		"function stepMetaText",
+		"function createGoalStep",
+		"function updateGoalStep",
+		"function postGoalStep",
 		"function recordStep",
 		"function handleGoalUpdate",
 		"function toolSection",
@@ -1099,6 +1169,8 @@ func TestChatPageContainsEnhancedToolTimelineUI(t *testing.T) {
 		`<span>Changes</span><span id="chgCount">0</span>`,
 		`<span>Plan / Goal</span><span id="goalCount">0</span>`,
 		`<span>Steps</span><span id="stepCount">0</span>`,
+		`id="goalStepInput"`,
+		`/api/goal/step`,
 		`<span>Diagnostics</span><span id="diagCount">0</span>`,
 		`<span>Tests</span><span id="testCount">0</span>`,
 		`<span>Git</span><span id="gitBranch">unknown</span>`,
