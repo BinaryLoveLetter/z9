@@ -26,6 +26,8 @@ type webServer struct {
 	cfg      *config.Config
 	sessions sync.Map
 	requests sync.Map
+	logsMu   sync.Mutex
+	logs     []webRuntimeLogEntry
 }
 
 type webSession struct {
@@ -122,6 +124,12 @@ type webLogSummary struct {
 	LastHook          string   `json:"last_hook,omitempty"`
 }
 
+type webRuntimeLogEntry struct {
+	Kind    string
+	Message string
+	At      time.Time
+}
+
 type webSessionRecommendationInfo struct {
 	ID        string  `json:"id"`
 	Title     string  `json:"title"`
@@ -134,9 +142,19 @@ type webSessionRecommendationInfo struct {
 
 var reqCounter atomic.Int64
 
-const webTestFailureLimit = 8
+const (
+	webRuntimeLogLimit  = 50
+	webRuntimeLogMaxLen = 240
+	webTestFailureLimit = 8
+)
 
 var goTestPackageLineRE = regexp.MustCompile(`^(ok|FAIL|\?)\s+(\S+)(?:\s+([0-9.]+s|\[[^\]]+\]))?`)
+
+var (
+	webRuntimeCredentialRE = regexp.MustCompile(`(?i)\b([a-z0-9_.-]*(?:api[_-]?key|secret|token|password)[a-z0-9_.-]*)\b\s*[:=]\s*("[^"]*"|'[^']*'|[^\s,;]+)`)
+	webRuntimeBearerRE     = regexp.MustCompile(`(?i)\bbearer\s+[a-z0-9._~+/-]+=*`)
+	webRuntimeKeyRE        = regexp.MustCompile(`\bsk-[A-Za-z0-9_-]{8,}\b`)
+)
 
 func RunWeb(ctx context.Context, a *App, cfg *config.Config) error {
 	srv := &webServer{app: a, cfg: cfg}
@@ -454,40 +472,89 @@ func runGitSummaryCommand(workingDir string, args ...string) (string, error) {
 	return string(out), nil
 }
 
-func webLogSummaryFor(hooks commands.HookSummary, requests *sync.Map) webLogSummary {
+func (s *webServer) recordRuntimeLog(kind, message string) {
+	if s == nil {
+		return
+	}
+	kind = strings.TrimSpace(kind)
+	message = webRuntimeLogMessage(message)
+	if kind == "" || message == "" {
+		return
+	}
+
+	s.logsMu.Lock()
+	defer s.logsMu.Unlock()
+	s.logs = append(s.logs, webRuntimeLogEntry{Kind: kind, Message: message, At: time.Now()})
+	if extra := len(s.logs) - webRuntimeLogLimit; extra > 0 {
+		s.logs = append([]webRuntimeLogEntry(nil), s.logs[extra:]...)
+	}
+}
+
+func (s *webServer) recordRuntimeEvent(evt map[string]any) {
+	if s == nil || evt == nil {
+		return
+	}
+	name, _ := evt["event"].(string)
+	switch name {
+	case "error":
+		s.recordRuntimeLog("error", fmt.Sprintf("%v", evt["data"]))
+	case "budget":
+		s.recordRuntimeLog("error", fmt.Sprintf("%v", evt["data"]))
+	}
+}
+
+func webRuntimeLogMessage(message string) string {
+	message = strings.Join(strings.Fields(strings.TrimSpace(message)), " ")
+	if message == "" {
+		return ""
+	}
+	message = webRuntimeCredentialRE.ReplaceAllString(message, "$1=<redacted>")
+	message = webRuntimeBearerRE.ReplaceAllString(message, "bearer <redacted>")
+	message = webRuntimeKeyRE.ReplaceAllString(message, "sk-<redacted>")
+	runes := []rune(message)
+	if len(runes) > webRuntimeLogMaxLen {
+		message = string(runes[:webRuntimeLogMaxLen]) + "..."
+	}
+	return message
+}
+
+func (s *webServer) runtimeLogSummary(hooks commands.HookSummary) webLogSummary {
 	out := webLogSummary{RecentErrors: []string{}}
 	if len(hooks.Recent) > 0 {
 		last := hooks.Recent[0]
 		out.LastHook = strings.TrimSpace(strings.Join([]string{last.EventName, last.Outcome, last.Error}, " "))
 	}
-	if requests == nil {
+	if s == nil {
 		return out
 	}
-	requests.Range(func(_, val any) bool {
+
+	s.requests.Range(func(_, val any) bool {
 		pr, ok := val.(*pollRequest)
 		if !ok || pr == nil {
 			return true
 		}
 		pr.mu.Lock()
 		out.RecentPermissions += len(pr.permissions)
-		events := append([]map[string]any(nil), pr.events...)
 		pr.mu.Unlock()
-		for i := len(events) - 1; i >= 0 && len(out.RecentErrors) < 5; i-- {
-			evt := events[i]
-			name, _ := evt["event"].(string)
-			switch name {
-			case "error":
-				out.RecentErrors = append(out.RecentErrors, fmt.Sprintf("%v", evt["data"]))
-			case "permission":
-				if out.LastPermission == "" {
-					if data, ok := evt["data"].(map[string]any); ok {
-						out.LastPermission = fmt.Sprintf("%v", data["tool_name"])
-					}
-				}
-			}
-		}
 		return true
 	})
+
+	s.logsMu.Lock()
+	entries := append([]webRuntimeLogEntry(nil), s.logs...)
+	s.logsMu.Unlock()
+	for i := len(entries) - 1; i >= 0; i-- {
+		entry := entries[i]
+		switch entry.Kind {
+		case "error":
+			if len(out.RecentErrors) < 5 {
+				out.RecentErrors = append(out.RecentErrors, entry.Message)
+			}
+		case "permission":
+			if out.LastPermission == "" {
+				out.LastPermission = entry.Message
+			}
+		}
+	}
 	return out
 }
 
@@ -618,7 +685,7 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	out.Git = webGitSummaryFor(out.WorkingDir)
-	out.Logs = webLogSummaryFor(out.Hooks, &s.requests)
+	out.Logs = s.runtimeLogSummary(out.Hooks)
 
 	json.NewEncoder(w).Encode(out)
 }
@@ -800,6 +867,7 @@ func (pr *pollRequest) denyPendingPermissions(reason string) {
 }
 
 type webPermissionBroker struct {
+	server    *webServer
 	requestID string
 	sessionID string
 	pr        *pollRequest
@@ -808,7 +876,11 @@ type webPermissionBroker struct {
 }
 
 func newWebPermissionBroker(requestID string, sessionID string, pr *pollRequest, ws *webSession, store webSessionPermissionStore) *webPermissionBroker {
-	return &webPermissionBroker{requestID: requestID, sessionID: sessionID, pr: pr, ws: ws, store: store}
+	return newWebPermissionBrokerWithServer(nil, requestID, sessionID, pr, ws, store)
+}
+
+func newWebPermissionBrokerWithServer(server *webServer, requestID string, sessionID string, pr *pollRequest, ws *webSession, store webSessionPermissionStore) *webPermissionBroker {
+	return &webPermissionBroker{server: server, requestID: requestID, sessionID: sessionID, pr: pr, ws: ws, store: store}
 }
 
 func (b *webPermissionBroker) RequestPermission(ctx context.Context, data types.PermissionRequestData) types.PermissionDecision {
@@ -874,6 +946,9 @@ func (b *webPermissionBroker) RequestPermission(ctx context.Context, data types.
 				"diff":       webPermissionDiffFor(data),
 			},
 		})
+	}
+	if b.server != nil {
+		b.server.recordRuntimeLog("permission", data.ToolName)
 	}
 
 	select {
@@ -1101,6 +1176,7 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 			s.sessions.Store(req.SessionID, ws)
 		}
 		for _, evt := range plan.events {
+			s.recordRuntimeEvent(evt)
 			pr.appendEvent(evt)
 		}
 		pr.appendEvent(webStatusEvent(req.SessionID, ws, false, nil))
@@ -1115,12 +1191,13 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 	h, _, err := s.app.NewHarness(&req.SessionID, s.app.Config.MaxTurns)
 	if err != nil {
 		log.Printf("[start] NewHarness error: %v", err)
+		s.recordRuntimeLog("error", err.Error())
 		s.requests.Delete(reqID)
 		cancel()
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
-	h.SetPermissionRequester(newWebPermissionBroker(reqID, req.SessionID, pr, ws, s.app.DB))
+	h.SetPermissionRequester(newWebPermissionBrokerWithServer(s, reqID, req.SessionID, pr, ws, s.app.DB))
 
 	go func() {
 		defer func() {
@@ -1136,6 +1213,7 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 				if goalEvt := webGoalEventFromMetadata(plan.metadata, "failed"); goalEvt != nil {
 					pr.appendEvent(goalEvt)
 				}
+				s.recordRuntimeLog("error", runErr.Error())
 				pr.appendEvent(map[string]any{"event": "error", "data": runErr.Error()})
 				pr.appendEvent(webStatusEvent(req.SessionID, ws, false, nil))
 			} else {
@@ -1162,6 +1240,7 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 				}
 				evt := harnessEventToMapWithState(event, toolCalls)
 				if evt != nil {
+					s.recordRuntimeEvent(evt)
 					pr.appendEvent(evt)
 				}
 				statusEvt := webStatusEventForHarness(req.SessionID, ws, event)
@@ -1502,6 +1581,7 @@ func (s *webServer) handleAbort(w http.ResponseWriter, r *http.Request) {
 		if pr.cancelFn != nil {
 			pr.cancelFn()
 		}
+		s.recordRuntimeLog("abort", req.RequestID)
 		pr.denyPendingPermissions("request aborted")
 		if pr.sessionID != "" {
 			pr.appendEvent(webStatusEvent(pr.sessionID, s.getSession(pr.sessionID), false, nil))

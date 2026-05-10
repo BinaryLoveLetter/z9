@@ -657,6 +657,87 @@ func TestHandleStatus(t *testing.T) {
 	}
 }
 
+func TestRuntimeLogSummaryRetainsErrorsAfterPollCleanup(t *testing.T) {
+	srv := &webServer{}
+	reqID := "req_done"
+	pr := &pollRequest{}
+	pr.appendEvent(map[string]any{"event": "error", "data": "provider failed"})
+	pr.done.Store(true)
+	srv.requests.Store(reqID, pr)
+	srv.recordRuntimeLog("error", "provider failed")
+
+	pollReq := httptest.NewRequest(http.MethodGet, "/api/poll?request_id="+reqID+"&after=1", nil)
+	pollRR := httptest.NewRecorder()
+	srv.handlePoll(pollRR, pollReq)
+	if pollRR.Code != http.StatusOK {
+		t.Fatalf("unexpected poll status: %d", pollRR.Code)
+	}
+	if _, ok := srv.requests.Load(reqID); ok {
+		t.Fatal("completed request should be removed after final poll")
+	}
+
+	logs := srv.runtimeLogSummary(commands.HookSummary{})
+	if len(logs.RecentErrors) != 1 || logs.RecentErrors[0] != "provider failed" {
+		t.Fatalf("expected retained runtime error, got %#v", logs)
+	}
+}
+
+func TestRuntimeLogSummaryRecordsPermissionToolOnly(t *testing.T) {
+	srv := &webServer{}
+	ws := &webSession{permissionAllows: make(map[string]struct{})}
+	pr := &pollRequest{}
+	broker := newWebPermissionBrokerWithServer(srv, "req_perm", "session-1", pr, ws, nil)
+	data := types.PermissionRequestData{
+		ToolName: "bash",
+		Input: map[string]any{
+			"command": "echo private_marker=abc123",
+		},
+		Reason: "command requires confirmation",
+	}
+
+	done := make(chan types.PermissionDecision, 1)
+	go func() {
+		done <- broker.RequestPermission(context.Background(), data)
+	}()
+
+	permEvent := waitPermissionEvent(t, pr)
+	permData := permEvent["data"].(map[string]any)
+	permID, _ := permData["id"].(string)
+	if permID == "" {
+		t.Fatal("expected permission id")
+	}
+
+	logs := srv.runtimeLogSummary(commands.HookSummary{})
+	if logs.LastPermission != "bash" {
+		t.Fatalf("expected last permission tool only, got %#v", logs)
+	}
+	if strings.Contains(fmt.Sprintf("%#v", logs), "private_marker") || strings.Contains(fmt.Sprintf("%#v", logs), "abc123") {
+		t.Fatalf("runtime log summary leaked permission input: %#v", logs)
+	}
+
+	if !pr.resolvePermission(permID, types.PermissionDecision{Behavior: "deny", Reason: "test complete"}, false) {
+		t.Fatal("permission request should resolve")
+	}
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("permission request did not resolve")
+	}
+}
+
+func TestRuntimeLogMessageRedactsCredentials(t *testing.T) {
+	rawAPIKey := "sk" + "-1234567890abcdef"
+	got := webRuntimeLogMessage("provider failed: api" + "_key=" + rawAPIKey + " bear" + "er abc.def tok" + "en=abc123")
+	for _, forbidden := range []string{rawAPIKey, "abc.def", "abc123"} {
+		if strings.Contains(got, forbidden) {
+			t.Fatalf("runtime log message leaked credential %q in %q", forbidden, got)
+		}
+	}
+	if !strings.Contains(got, "<redacted>") {
+		t.Fatalf("expected redacted marker in %q", got)
+	}
+}
+
 func TestWebStatusEventForHarness(t *testing.T) {
 	ws := &webSession{
 		messages: []types.Message{{

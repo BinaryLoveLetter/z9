@@ -437,3 +437,8 @@ P0 已完成：
 - `git diff --check`
 
 当前剩余：0 项，Web v0.3 计划内 7 项已完成。
+
+补充质量修复：
+- 已完成：Web Runtime Logs 改为 server 级脱敏 ring buffer，完成请求被 `/api/poll` 清理后，最近错误和最近权限请求工具仍可通过 `/api/status` 查看。
+- 已完成：运行日志摘要增加长度限制和常见凭据脱敏，权限摘要只记录工具名，不记录工具输入。
+- 待后续专项：`go vet ./...` 仍受 TUI `Model` 复制 `sync.Mutex` 既有问题影响，需单独重构 TUI model 传值方式。

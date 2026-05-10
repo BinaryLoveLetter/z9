@@ -1324,3 +1324,40 @@ git diff --check
 - Tests 面板当前优先解析 `go test` 文本输出；后续可扩展到 JSON 输出、pytest、cargo test 等格式。
 - Git 摘要通过短超时 `git` 命令读取，非 Git 工作目录会返回安全错误摘要，不阻断 Web status。
 - Runtime Logs 是轻量摘要，不持久化完整运行日志，也不记录工具输入或环境变量值。
+
+## 2026-05-10 Web Runtime Logs 持久摘要修复
+
+### 完成内容
+
+1. 日志摘要生命周期修复
+   - Web Runtime Logs 从扫描 `pollRequest.events` 改为 `webServer` 级 ring buffer。
+   - `/api/poll` 清理已完成请求后，`/api/status` 仍能展示最近错误和最近权限请求工具。
+   - 待处理权限数量仍从当前 `requests` 统计，避免把已处理审批误算为 pending。
+
+2. 日志脱敏边界
+   - 权限摘要只记录工具名，不记录工具输入、命令参数或环境变量值。
+   - 错误摘要会压缩空白、限制长度，并对常见 key / bearer / sk 风格凭据做脱敏。
+   - Runtime Logs 仍是轻量运行摘要，不持久化完整运行日志。
+
+### 新增测试
+
+- `TestRuntimeLogSummaryRetainsErrorsAfterPollCleanup`
+  - 覆盖完成请求被 `/api/poll` 删除后，最近错误仍保留在 status 摘要。
+- `TestRuntimeLogSummaryRecordsPermissionToolOnly`
+  - 覆盖权限摘要只记录工具名，不泄漏权限输入内容。
+- `TestRuntimeLogMessageRedactsCredentials`
+  - 覆盖运行日志摘要对常见凭据形态的脱敏。
+
+### 自检结果
+
+```powershell
+go test -count=1 ./internal/app ./internal/commands
+go test ./...
+git diff --check
+```
+
+结果：全部通过；针对本次四个文件 diff 的敏感内容扫描无命中。
+
+### 已知限制
+
+- `go vet ./...` 仍失败在既有 TUI `Model` 复制 `sync.Mutex` 问题：`internal/tui/tui.go:147`、`162`、`168`、`177`、`872`、`889`、`920`、`982`。本轮未改 TUI，后续应作为单独技术债处理。
