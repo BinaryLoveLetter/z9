@@ -322,3 +322,87 @@ P0 已完成：
 - 已完成：App `SessionRecommend` 会读取 DB 会话标题和最近消息内容参与评分。
 - 已完成：CLI/TUI/Web 命令上下文携带原始输入，统一支持推荐上下文。
 - 剩余工作：当前为轻量关键词评分，后续可升级为摘要/向量索引和 Web 主动推荐 UI。
+
+## 2026-05-10 Web v0.3：真实开发工作台
+
+目标：把当前 Web 从“能聊天和看状态”推进到“能观察一次真实开发任务全过程”的工作台。优先补用户在编码代理前端中最常需要看的执行流、文件变化、计划进度、诊断测试、历史上下文和运行状态。
+
+### 1. 工具调用卡片与执行流增强
+
+状态：已完成。
+
+交付内容：
+- 工具调用卡片展示工具名、目标、状态、耗时、输入和输出。
+- `tool` / `tool_result` 事件按 call id 关联，同一张卡片从 running 更新为 done / failed。
+- 长输入 / 输出支持折叠、展开和复制。
+- Turn start、Tool running、Tool done / failed、Usage、Turn complete 进入轻量时间线。
+
+验证：
+- `go test -count=1 ./internal/app`
+- `go test ./...`
+- `git diff --check`
+
+限制：
+- `localhost:9876` 已有旧 `z9` 进程占用，本轮未擅自停止；新模板通过 Go 测试和模板字符串检查验证。
+
+### 2. 文件变更 Diff 面板
+
+状态：下一项。
+
+计划：
+- 后端为 Web 维护本轮工具写入摘要，覆盖 `write`、`edit`、`patch` 成功结果。
+- 前端新增 Workspace Changes 面板，按文件展示 added / modified / deleted、最近工具、时间和变更摘要。
+- 对 `edit` / `patch` 优先复用已有 diff 结构，避免前端只显示原始文本。
+- 支持点击变更项在聊天区定位相关工具卡片。
+- 增加 Web 事件映射和页面模板测试。
+
+验收：
+- 写入类工具完成后，前端能看到文件级变更列表。
+- 长 diff 不撑破布局，移动端隐藏到主聊天流中的紧凑摘要。
+
+### 3. Plan / Goal 进度面板
+
+状态：待开始。
+
+计划：
+- Web Runtime 侧栏新增 Plan / Goal 区块，展示当前 goal id、状态、预算、checkpoint 和最近更新时间。
+- `/goal list`、`/goal resume` 与后台 scheduler 状态在 Web 侧可见。
+- 聊天流中新增 plan checkpoint 事件展示。
+
+### 4. Diagnostics / Tests 面板
+
+状态：待开始。
+
+计划：
+- 将 LSP diagnostics 从 Runtime 数字升级为可浏览列表。
+- 增加测试运行摘要区域，优先解析 `go test` 工具输出中的 package、pass/fail 和错误片段。
+- 工具结果与 diagnostics / tests 面板互相定位。
+
+### 5. 会话历史搜索与推荐 UI
+
+状态：待开始。
+
+计划：
+- Sessions 侧栏增加搜索框和推荐入口。
+- Web 直接调用现有 `SessionRecommend` 服务，展示匹配分、标题、最近消息和恢复按钮。
+- 新任务输入时根据关键词提示相关历史会话，但不自动切换。
+
+### 6. Runtime / Logs / Git 状态面板
+
+状态：待开始。
+
+计划：
+- Runtime 面板拆分为模型、权限、沙箱、Hooks、LSP、Goal、Git 七类状态。
+- 新增 Git 摘要：当前分支、dirty 文件数、staged 文件数、最近提交。
+- 新增运行日志摘要：最近错误、最近权限请求、最近 hook 结果。
+
+### 7. 整体布局与移动端优化
+
+状态：待开始。
+
+计划：
+- 桌面端保留三栏，但让右侧 inspector 可折叠。
+- 移动端把 Sessions / Runtime / Changes 改为顶部 tab 或底部抽屉。
+- 检查按钮、工具卡、长路径、长命令和代码块在窄屏不溢出。
+
+当前剩余：6 项，下一步按顺序执行“文件变更 Diff 面板”。

@@ -645,6 +645,69 @@ func TestWebStatusEventForHarness(t *testing.T) {
 	}
 }
 
+func TestHarnessEventToMapToolEventsIncludeTimelineMetadata(t *testing.T) {
+	toolEvt := harnessEventToMap(harness.Event{
+		Type: harness.EventToolCall,
+		Data: harness.ToolCallData{
+			ID:     "call-1",
+			Name:   "bash",
+			Input:  map[string]any{"command": "go test ./..."},
+			Status: "running",
+		},
+	})
+	if toolEvt["event"] != "tool" {
+		t.Fatalf("expected tool event, got %#v", toolEvt)
+	}
+	toolData := toolEvt["data"].(map[string]any)
+	if toolData["id"] != "call-1" || toolData["status"] != "running" {
+		t.Fatalf("tool metadata missing: %#v", toolData)
+	}
+	if toolData["target"] != "go test ./..." {
+		t.Fatalf("tool target = %#v", toolData["target"])
+	}
+	if ts, ok := toolData["timestamp_ms"].(int64); !ok || ts <= 0 {
+		t.Fatalf("tool timestamp missing: %#v", toolData["timestamp_ms"])
+	}
+
+	resultEvt := harnessEventToMap(harness.Event{
+		Type: harness.EventToolResult,
+		Data: harness.ToolResultData{
+			CallID:  "call-1",
+			Name:    "bash",
+			Content: "ok",
+			IsError: true,
+			File:    "internal/app/web.go",
+		},
+	})
+	if resultEvt["event"] != "tool_result" {
+		t.Fatalf("expected tool_result event, got %#v", resultEvt)
+	}
+	resultData := resultEvt["data"].(map[string]any)
+	if resultData["callId"] != "call-1" || resultData["status"] != "error" || resultData["target"] != "internal/app/web.go" {
+		t.Fatalf("result metadata missing: %#v", resultData)
+	}
+	if ts, ok := resultData["timestamp_ms"].(int64); !ok || ts <= 0 {
+		t.Fatalf("result timestamp missing: %#v", resultData["timestamp_ms"])
+	}
+}
+
+func TestChatPageContainsEnhancedToolTimelineUI(t *testing.T) {
+	required := []string{
+		"var toolCards={}",
+		"function buildToolCard",
+		"function finishToolCard",
+		"function toolSection",
+		"function addFlow",
+		"tool-state running",
+		"tool-copy",
+	}
+	for _, marker := range required {
+		if !strings.Contains(chatPage, marker) {
+			t.Fatalf("chat page missing marker %q", marker)
+		}
+	}
+}
+
 func TestHandleStartEmitsStatusForLocalCommand(t *testing.T) {
 	database, err := db.Connect(t.TempDir())
 	if err != nil {

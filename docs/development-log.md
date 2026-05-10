@@ -1146,3 +1146,45 @@ go test -count=1 ./internal/commands ./internal/app ./internal/tui ./cmd/z9
 ### 已知限制
 
 - 当前仍是单次 Harness 多轮循环闭环，还不是后台长期调度器。
+
+## 2026-05-10 Web v0.3 工具执行流增强
+
+### 完成内容
+
+1. 工具事件数据增强
+   - Web 轮询事件中的 `tool` 增加 `target` 与 `timestamp_ms`，前端可直接展示文件、命令、路径或搜索目标。
+   - Web 轮询事件中的 `tool_result` 增加 `status`、`target` 与 `timestamp_ms`，用于把结果回填到同一张工具卡片。
+   - 新增后端目标提取逻辑，优先使用 `file_path`、`path`、`command`、`pattern`、`query`、`url`，并对长目标做安全截断。
+
+2. Web 工具卡片
+   - 前端按 call id 关联 `tool` 与 `tool_result`，从 running 状态更新为 done / failed。
+   - 卡片头部展示工具名、目标、状态和耗时。
+   - 卡片正文展示 Tool / Target / Call ID / Status 元数据，以及结构化 Input / Output / Error 区块。
+   - 长输入和长输出支持折叠 / 展开，输入输出支持复制。
+
+3. 执行流时间线
+   - Turn start、Tool running、Tool done / failed、Usage、Turn complete 会以轻量时间线事件插入聊天流。
+   - `/clear` 和会话恢复会清理前端工具卡片索引，避免结果误关联旧卡片。
+
+### 新增测试
+
+- `TestHarnessEventToMapToolEventsIncludeTimelineMetadata`
+  - 覆盖 tool / tool_result 事件的 target、status、timestamp_ms。
+- `TestChatPageContainsEnhancedToolTimelineUI`
+  - 覆盖内嵌 Web 模板中工具卡片、复制和时间线相关函数存在。
+
+### 自检结果
+
+```powershell
+go test -count=1 ./internal/app
+go test ./...
+git diff --check
+```
+
+结果：全部通过。
+
+本地 Web smoke：`localhost:9876` 已有一个旧 `z9` 进程占用。已确认该服务 `/ping`、`/`、`/api/status` 可达，但首页尚不是本次新模板；本轮未擅自停止用户已有进程。
+
+### 已知限制
+
+- 本轮只完成工具执行流 UI，尚未实现文件 Diff 面板、Plan / Goal 面板、Tests 面板和历史推荐 UI。

@@ -1357,13 +1357,19 @@ func harnessEventToMap(event harness.Event) map[string]any {
 		if td, ok := event.Data.(harness.ToolCallData); ok {
 			return map[string]any{"event": "tool", "data": map[string]any{
 				"id": td.ID, "name": td.Name, "input": td.Input, "status": td.Status,
+				"target": webToolTarget(td.Name, td.Input), "timestamp_ms": time.Now().UnixMilli(),
 			}}
 		}
 	case harness.EventToolResult:
 		if tr, ok := event.Data.(harness.ToolResultData); ok {
+			status := "done"
+			if tr.IsError {
+				status = "error"
+			}
 			return map[string]any{"event": "tool_result", "data": map[string]any{
 				"name": tr.Name, "content": tr.Content, "isError": tr.IsError,
-				"callId": tr.CallID, "file": tr.File,
+				"callId": tr.CallID, "file": tr.File, "status": status,
+				"target": webToolResultTarget(tr), "timestamp_ms": time.Now().UnixMilli(),
 			}}
 		}
 	case harness.EventError:
@@ -1388,6 +1394,52 @@ func harnessEventToMap(event harness.Event) map[string]any {
 		}
 	}
 	return nil
+}
+
+func webToolTarget(name string, input map[string]any) string {
+	if len(input) == 0 {
+		return name
+	}
+	preferred := []string{"file_path", "path", "command", "pattern", "query", "url"}
+	for _, key := range preferred {
+		if val, ok := input[key]; ok && val != nil {
+			text := fmt.Sprintf("%v", val)
+			if strings.TrimSpace(text) != "" {
+				return truncateForWebEvent(text, 120)
+			}
+		}
+	}
+	for key, val := range input {
+		if val == nil {
+			continue
+		}
+		text := strings.TrimSpace(fmt.Sprintf("%s=%v", key, val))
+		if text != "" {
+			return truncateForWebEvent(text, 120)
+		}
+	}
+	return name
+}
+
+func webToolResultTarget(tr harness.ToolResultData) string {
+	if strings.TrimSpace(tr.File) != "" {
+		return truncateForWebEvent(tr.File, 120)
+	}
+	return truncateForWebEvent(tr.Name, 120)
+}
+
+func truncateForWebEvent(s string, limit int) string {
+	if limit <= 0 {
+		return ""
+	}
+	runes := []rune(s)
+	if len(runes) <= limit {
+		return s
+	}
+	if limit <= 3 {
+		return string(runes[:limit])
+	}
+	return string(runes[:limit-3]) + "..."
 }
 
 // ============================================================================
@@ -1439,13 +1491,13 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
 .ic{font-family:var(--mono);font-size:13px;padding:2px 6px;border-radius:4px;background:var(--bg3);border:1px solid var(--border)}
 .tc{margin:8px 0;border:1px solid var(--border);border-radius:var(--radius);overflow:hidden;max-width:95%}
 .tc-hd{display:flex;align-items:center;gap:8px;padding:8px 12px;background:var(--bg3);cursor:pointer;font-size:13px;font-weight:500;user-select:none}
-.tc-hd .nm{color:var(--accent)}.tc-hd .dt{color:var(--text2);font-family:var(--mono);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
-.tc-hd .ch{color:var(--text2);font-size:12px;transition:transform .2s}
-.tc-bd{display:none;padding:10px 14px;font-size:13px;line-height:1.55;color:var(--text2);max-height:300px;overflow-y:auto;background:var(--bg)}
+.tc-hd .nm{color:var(--accent);font-family:var(--mono);white-space:nowrap}.tc-hd .dt{color:var(--text2);font-family:var(--mono);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1;min-width:0}
+.tc-hd .ch{color:var(--text2);font-size:12px;transition:transform .2s}.tc-hd .tool-state{font-family:var(--mono);font-size:11px;border:1px solid var(--border);border-radius:999px;padding:1px 7px;color:var(--text2);white-space:nowrap}.tc-hd .tool-state.running{color:var(--accent);border-color:rgba(88,166,255,.45)}.tc-hd .tool-state.done{color:var(--green);border-color:rgba(63,185,80,.45)}.tc-hd .tool-state.error{color:var(--red);border-color:rgba(248,81,73,.45)}.tool-duration{font-family:var(--mono);font-size:11px;color:var(--text2);white-space:nowrap}
+.tc-bd{display:none;padding:10px 14px;font-size:13px;line-height:1.55;color:var(--text2);max-height:420px;overflow-y:auto;background:var(--bg)}
 .tc.open .tc-bd{display:block}.tc.open .ch{transform:rotate(90deg)}
 .tc.call{border-left:3px solid var(--accent)}.tc.result{border-left:3px solid var(--green)}.tc.err{border-left:3px solid var(--red)}
 .tc .sp{display:inline-block;width:14px;height:14px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .6s linear infinite;vertical-align:middle;margin-right:6px}
-.tc-bd pre{font-family:var(--mono);font-size:12px;margin:0;white-space:pre-wrap;word-break:break-all}
+.tc-bd pre{font-family:var(--mono);font-size:12px;margin:0;white-space:pre-wrap;word-break:break-all}.tool-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:10px}.tool-meta .mi{border:1px solid var(--border);border-radius:6px;background:var(--bg2);padding:6px 8px;min-width:0}.tool-meta .mk{font-size:10px;color:var(--text2);text-transform:uppercase;margin-bottom:2px}.tool-meta .mv{font-family:var(--mono);font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tool-section{border:1px solid var(--border);border-radius:6px;overflow:hidden;background:#0d1117;margin-top:8px}.tool-section-hd{display:flex;align-items:center;gap:8px;justify-content:space-between;padding:6px 8px;background:var(--bg2);border-bottom:1px solid var(--border);font-size:11px;color:var(--text2);text-transform:uppercase}.tool-actions{display:flex;gap:6px}.tool-copy,.tool-more{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:5px;padding:2px 7px;font-size:11px;cursor:pointer;text-transform:none}.tool-copy:hover,.tool-more:hover{border-color:var(--accent);color:var(--text)}.tool-pre{padding:10px 12px;max-height:260px;overflow:auto}.tool-pre.collapsed{max-height:150px;overflow:hidden}.ev{display:flex;align-items:center;gap:8px;margin:8px 0;color:var(--text2);font-size:12px;max-width:95%}.ev::before,.ev::after{content:'';height:1px;background:var(--border);flex:1}.ev span{white-space:nowrap}.ev.done span{color:var(--green)}.ev.usage span{font-family:var(--mono)}
 .perm{border-left:3px solid var(--orange)}.perm .tc-bd{display:block}.perm-diff{margin-top:10px;border:1px solid var(--border);border-radius:6px;overflow:hidden;background:var(--bg)}.perm-meta{padding:6px 10px;border-bottom:1px solid var(--border);font-size:12px;color:var(--text2);font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.perm-diff-body{margin:0;max-height:260px;overflow:auto;background:#0d1117;font-family:var(--mono);font-size:12px;line-height:1.45}.perm-line{display:block;padding:1px 10px;white-space:pre-wrap;word-break:break-word}.perm-line.add{color:var(--green);background:rgba(63,185,80,.08)}.perm-line.remove{color:var(--red);background:rgba(248,81,73,.08)}.perm-line.context{color:var(--text2)}.perm-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.perm-actions button{padding:6px 10px;border:1px solid var(--border);border-radius:6px;background:var(--bg3);color:var(--text);cursor:pointer;font-size:12px}.perm-actions button:hover{border-color:var(--accent)}.perm-actions button.deny:hover{border-color:var(--red);color:var(--red)}.perm-res{margin-top:8px;font-size:12px;color:var(--text2)}
 .tb{display:flex;align-items:center;gap:10px;margin:14px 0;color:var(--text2)}.tb::before,.tb::after{content:'';flex:1;height:1px;background:var(--border)}.tb span{font-size:11px;font-weight:600;white-space:nowrap}
 .eb{background:rgba(248,81,73,.08);border:1px solid rgba(248,81,73,.3);border-radius:var(--radius);padding:10px 14px;margin:8px 0;font-size:13px;color:var(--red)}
@@ -1566,6 +1618,7 @@ var sess={};
 var statusData={commands:[]};
 var serverSessions={};
 var cmdFilter='all';
+var toolCards={};
 
 function init(){
   M=document.getElementById('msgs');I=document.getElementById('inp');
@@ -1944,6 +1997,7 @@ function loadSession(id){
   });
 }
 function restoreC(){
+  toolCards={};
   M.innerHTML='';var s=curS();
   if(s&&s.msgs&&s.msgs.length){for(var i=0;i<s.msgs.length;i++){var m=s.msgs[i];if(m.role==='user')addBlk('user',m.content);else if(m.role==='assistant')addBlk('assistant',md(m.content));else if(m.role==='turn')addTB(m.content);}}
   else{M.innerHTML='<div class="welcome" id="wel"><h2>Z9 Workbench</h2><p>Run coding tasks, inspect tool events, approve permissions, and use slash commands from one workspace.</p><div class="hints"><div class="hint" onclick="qs(this)">help me create a React component</div><div class="hint" onclick="qs(this)">find and fix bugs</div><div class="hint" onclick="qs(this)">refactor this file</div><div class="hint" onclick="qs(this)">run tests</div></div></div>';}
@@ -2049,7 +2103,7 @@ function handleEv(d){
     case 'permission':addPerm(d.data);break;
     case 'error':addErr(typeof d.data==='string'?d.data:JSON.stringify(d.data));break;
     case 'turn_start':var td=d.data;if(td&&td.turn)addTB(td.turn);else addTB(d.data);break;
-    case 'turn_done':break;
+    case 'turn_done':addFlow('done','Turn complete');break;
     case 'budget':addBud(d.data);break;
     case 'compact':addComp(d.data);break;
     case 'abort':addComp(d.data||'Command aborted');break;
@@ -2061,7 +2115,7 @@ function handleEv(d){
 
 function setInfo(t){var el=document.getElementById('sInfo');if(el)el.textContent=t;}
 
-function clearChat(){M.innerHTML='';streamBuf='';curBlock=null;persistC();sd();}
+function clearChat(){M.innerHTML='';streamBuf='';curBlock=null;toolCards={};persistC();sd();}
 function handleExit(msg){
   if(curBlock)endBlk();
   addComp(msg||'Session closed');
@@ -2202,26 +2256,238 @@ function sendPerm(reqID,permID,action,card,btn){
 }
 
 function addTC(data){
-  endBlk();var name='',input={},detail='';
-  if(data&&typeof data==='object'){name=data.name||'';input=data.input||{};}
-  if(input.file_path)detail=input.file_path;else if(input.command)detail=input.command.length>80?input.command.substring(0,77)+'...':input.command;else if(input.pattern)detail=input.pattern;else if(input.path)detail=input.path;
-  var bh=Object.keys(input).length?'<pre>'+esc(JSON.stringify(input,null,2))+'</pre>':'(no params)';
-  var c=document.createElement('div');c.className='tc call';
-  c.innerHTML='<div class="tc-hd" onclick="this.parentElement.classList.toggle(\'open\')"><span class="sp"></span><span class="nm">'+esc(name)+'</span><span class="dt">'+esc(detail)+'</span><span class="ch">&#x25B6;</span></div><div class="tc-bd">'+bh+'</div>';
-  M.appendChild(c);sd();
+  endBlk();
+  if(!data||typeof data!=='object')data={};
+  var name=String(data.name||'tool');
+  var input=data.input&&typeof data.input==='object'?data.input:{};
+  var id=String(data.id||('tool_'+Date.now()+'_'+Math.random().toString(16).slice(2)));
+  var target=String(data.target||toolTarget(name,input));
+  var start=Number(data.timestamp_ms)||Date.now();
+  var c=buildToolCard(id,name,target,input,start);
+  toolCards[id]=c;
+  M.appendChild(c);
+  addFlow('running','Tool running: '+name+(target&&target!==name?' - '+target:''));
+  sd();
 }
 
 function addTR(data){
-  var name='',content='',isErr=false;
-  if(data&&typeof data==='object'){name=data.name||'';content=data.content||'';isErr=!!data.isError;}
-  var c=document.createElement('div');c.className='tc result'+(isErr?' err':'');
-  c.innerHTML='<div class="tc-hd" onclick="this.parentElement.classList.toggle(\'open\')"><span>'+(isErr?'X':'V')+'</span><span class="nm">'+esc(name)+'</span><span class="dt" style="color:'+(isErr?'var(--red)':'var(--green)')+'">'+(isErr?'failed':'done')+'</span><span class="ch">&#x25B6;</span></div><div class="tc-bd">'+toolOut(content)+'</div>';
-  M.appendChild(c);sd();
+  if(!data||typeof data!=='object')data={};
+  var callId=String(data.callId||data.call_id||data.id||'');
+  var name=String(data.name||'tool');
+  var content=data.content==null?'':String(data.content);
+  var isErr=!!data.isError;
+  var target=String(data.target||data.file||name);
+  var doneAt=Number(data.timestamp_ms)||Date.now();
+  var c=callId?toolCards[callId]:null;
+  if(!c)c=findRunningTool(name);
+  if(!c){
+    c=buildToolCard(callId||('tool_result_'+Date.now()),name,target,{},doneAt);
+    M.appendChild(c);
+  }
+  finishToolCard(c,{name:name,target:target,content:content,isError:isErr,doneAt:doneAt});
+  addFlow(isErr?'error':'done','Tool '+(isErr?'failed':'done')+': '+name);
+  sd();
 }
 
-function toolOut(t){if(!t)return'(no output)';if(t.length>4000)t=t.substring(0,4000)+'\n...';return'<pre>'+esc(t)+'</pre>';}
+function buildToolCard(id,name,target,input,startMs){
+  var c=document.createElement('div');
+  c.className='tc call open';
+  c.dataset.callId=id;
+  c.dataset.startMs=String(startMs||Date.now());
+  c.dataset.toolName=name;
 
-function addTB(n){var bl=M.querySelectorAll('.thk:not(.done)');for(var i=0;i<bl.length;i++){bl[i].classList.add('done');var sp=bl[i].querySelector('.thk-hd span:first-child');if(sp)sp.textContent='Thought';}var b=document.createElement('div');b.className='tb';b.innerHTML='<span>Turn '+n+'</span>';M.appendChild(b);var el=document.getElementById('bTurn');if(el)el.textContent='Turn '+n;sd();}
+  var hd=document.createElement('div');
+  hd.className='tc-hd';
+  hd.onclick=function(){c.classList.toggle('open');};
+
+  var icon=document.createElement('span');
+  icon.className='tool-icon sp';
+  hd.appendChild(icon);
+
+  var nm=document.createElement('span');
+  nm.className='nm';
+  nm.textContent=name;
+  hd.appendChild(nm);
+
+  var dt=document.createElement('span');
+  dt.className='dt';
+  dt.textContent=target||name;
+  dt.title=target||name;
+  hd.appendChild(dt);
+
+  var dur=document.createElement('span');
+  dur.className='tool-duration';
+  dur.textContent='0ms';
+  hd.appendChild(dur);
+
+  var state=document.createElement('span');
+  state.className='tool-state running';
+  state.textContent='running';
+  hd.appendChild(state);
+
+  var ch=document.createElement('span');
+  ch.className='ch';
+  ch.innerHTML='&#x25B6;';
+  hd.appendChild(ch);
+
+  var bd=document.createElement('div');
+  bd.className='tc-bd';
+  bd.appendChild(toolMeta([
+    ['Tool',name],
+    ['Target',target||name],
+    ['Call ID',id||'-'],
+    ['Status','running']
+  ]));
+  bd.appendChild(toolSection('Input',toolInputText(input),'input'));
+
+  c.appendChild(hd);
+  c.appendChild(bd);
+  return c;
+}
+
+function finishToolCard(c,result){
+  var isErr=!!result.isError;
+  c.classList.add('result');
+  if(isErr)c.classList.add('err');else c.classList.remove('err');
+  var state=c.querySelector('.tool-state');
+  if(state){
+    state.className='tool-state '+(isErr?'error':'done');
+    state.textContent=isErr?'failed':'done';
+  }
+  var icon=c.querySelector('.tool-icon');
+  if(icon){
+    icon.className='tool-icon';
+    icon.textContent=isErr?'X':'V';
+  }
+  var target=c.querySelector('.dt');
+  if(target&&result.target&&result.target!=='tool'){
+    target.textContent=result.target;
+    target.title=result.target;
+  }
+  var dur=c.querySelector('.tool-duration');
+  if(dur){
+    var start=Number(c.dataset.startMs)||result.doneAt;
+    dur.textContent=fmtDuration(Math.max(0,result.doneAt-start));
+  }
+  var statusValue=c.querySelector('.tool-meta [data-meta="Status"]');
+  if(statusValue)statusValue.textContent=isErr?'failed':'done';
+  var bd=c.querySelector('.tc-bd');
+  if(bd&&!bd.querySelector('.tool-section.output')){
+    bd.appendChild(toolSection(isErr?'Error':'Output',toolOutputText(result.content),'output'));
+  }
+}
+
+function findRunningTool(name){
+  var cards=M.querySelectorAll('.tc.call');
+  for(var i=cards.length-1;i>=0;i--){
+    var c=cards[i];
+    if(c.classList.contains('result'))continue;
+    if(!name||c.dataset.toolName===name)return c;
+  }
+  return null;
+}
+
+function toolMeta(rows){
+  var wrap=document.createElement('div');
+  wrap.className='tool-meta';
+  for(var i=0;i<rows.length;i++){
+    var item=document.createElement('div');
+    item.className='mi';
+    var k=document.createElement('div');
+    k.className='mk';
+    k.textContent=rows[i][0];
+    var v=document.createElement('div');
+    v.className='mv';
+    v.textContent=rows[i][1]||'-';
+    v.title=rows[i][1]||'-';
+    v.setAttribute('data-meta',rows[i][0]);
+    item.appendChild(k);
+    item.appendChild(v);
+    wrap.appendChild(item);
+  }
+  return wrap;
+}
+
+function toolSection(title,text,kind){
+  var raw=text==null?'':String(text);
+  var display=raw;
+  if(display.length>12000)display=display.substring(0,12000)+'\n... output truncated in browser view';
+  var sec=document.createElement('div');
+  sec.className='tool-section '+(kind||'');
+  var hd=document.createElement('div');
+  hd.className='tool-section-hd';
+  var label=document.createElement('span');
+  label.textContent=title;
+  hd.appendChild(label);
+  var actions=document.createElement('div');
+  actions.className='tool-actions';
+  var copy=document.createElement('button');
+  copy.className='tool-copy';
+  copy.type='button';
+  copy.textContent='copy';
+  copy.onclick=function(e){e.stopPropagation();cpText(display,copy);};
+  actions.appendChild(copy);
+  var more=null;
+  if(display.length>900||display.split('\n').length>18){
+    more=document.createElement('button');
+    more.className='tool-more';
+    more.type='button';
+    more.textContent='expand';
+    actions.appendChild(more);
+  }
+  hd.appendChild(actions);
+  var pre=document.createElement('pre');
+  pre.className='tool-pre'+(more?' collapsed':'');
+  pre.textContent=display||'(empty)';
+  if(more){
+    more.onclick=function(e){
+      e.stopPropagation();
+      var collapsed=pre.classList.toggle('collapsed');
+      more.textContent=collapsed?'expand':'collapse';
+    };
+  }
+  sec.appendChild(hd);
+  sec.appendChild(pre);
+  return sec;
+}
+
+function toolInputText(input){
+  if(!input||!Object.keys(input).length)return'(no params)';
+  try{return JSON.stringify(input,null,2);}catch(e){return String(input);}
+}
+
+function toolOutputText(text){return text?String(text):'(no output)';}
+
+function toolTarget(name,input){
+  input=input||{};
+  var keys=['file_path','path','command','pattern','query','url'];
+  for(var i=0;i<keys.length;i++){
+    var v=input[keys[i]];
+    if(v!=null&&String(v).trim()){
+      var s=String(v);
+      return s.length>120?s.substring(0,117)+'...':s;
+    }
+  }
+  return name||'tool';
+}
+
+function fmtDuration(ms){
+  ms=Number(ms)||0;
+  if(ms<1000)return ms+'ms';
+  if(ms<60000)return (ms/1000).toFixed(ms<10000?1:0)+'s';
+  return Math.floor(ms/60000)+'m '+Math.floor((ms%60000)/1000)+'s';
+}
+
+function addFlow(kind,text){
+  var el=document.createElement('div');
+  el.className='ev '+(kind||'');
+  var sp=document.createElement('span');
+  sp.textContent=text||'event';
+  el.appendChild(sp);
+  M.appendChild(el);
+}
+
+function addTB(n){var bl=M.querySelectorAll('.thk:not(.done)');for(var i=0;i<bl.length;i++){bl[i].classList.add('done');var sp=bl[i].querySelector('.thk-hd span:first-child');if(sp)sp.textContent='Thought';}var b=document.createElement('div');b.className='tb';b.innerHTML='<span>Turn '+n+'</span>';M.appendChild(b);addFlow('running','Turn '+n+' started');var el=document.getElementById('bTurn');if(el)el.textContent='Turn '+n;sd();}
 function addBud(msg){var el=document.createElement('div');el.className='eb';el.textContent='Budget: '+msg;M.appendChild(el);sd();}
 function addComp(msg){var el=document.createElement('div');el.className='eb';el.style.borderColor='var(--purple)';el.style.color='var(--purple)';el.textContent=msg;M.appendChild(el);sd();}
 
@@ -2235,6 +2501,7 @@ function updU(d){
   if(!d)return;var t=(d.input||0)+(d.output||0);totalTok+=t;
   var el=document.getElementById('bToken');if(el)el.textContent=totalTok+' tok';
   var bl=M.querySelectorAll('.thk:not(.done)');for(var i=0;i<bl.length;i++){bl[i].classList.add('done');var sp=bl[i].querySelector('.thk-hd span:first-child');if(sp)sp.textContent='Thought';}
+  addFlow('usage','Usage +'+t+' tok');
 }
 
 function md(text){
@@ -2248,8 +2515,12 @@ function md(text){
 }
 
 function cpC(btn){var code=btn.parentElement.querySelector('code').textContent;
-  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(code).then(function(){btn.textContent='ok';setTimeout(function(){btn.textContent='copy'},1500)});}
-  else{var ta=document.createElement('textarea');ta.value=code;document.body.appendChild(ta);ta.select();document.execCommand('copy');document.body.removeChild(ta);btn.textContent='ok';setTimeout(function(){btn.textContent='copy'},1500);}
+  cpText(code,btn);
+}
+
+function cpText(text,btn){
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(function(){if(btn){btn.textContent='ok';setTimeout(function(){btn.textContent='copy'},1500);}});}
+  else{var ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();document.execCommand('copy');document.body.removeChild(ta);if(btn){btn.textContent='ok';setTimeout(function(){btn.textContent='copy'},1500);}}
 }
 
 function esc(s){if(s==null)return'';var d=document.createElement('div');d.textContent=String(s);return d.innerHTML;}
