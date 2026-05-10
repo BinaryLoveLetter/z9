@@ -617,6 +617,7 @@ func TestHandleStatus(t *testing.T) {
 		Git           webGitSummary                 `json:"git"`
 		Logs          webLogSummary                 `json:"logs"`
 		Credentials   webCredentialSummary          `json:"credentials"`
+		History       webHistorySummary             `json:"history"`
 	}
 	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
 		t.Fatalf("decode status: %v", err)
@@ -700,6 +701,9 @@ func TestHandleStatus(t *testing.T) {
 	if got.Credentials.Provider == "" {
 		t.Fatalf("expected credential summary: %#v", got.Credentials)
 	}
+	if len(got.History.Diagnostics) == 0 || got.History.Diagnostics[0].Message != "undefined: thing" {
+		t.Fatalf("expected diagnostic history: %#v", got.History)
+	}
 	if len(got.Commands) == 0 {
 		t.Fatal("expected commands in status response")
 	}
@@ -713,6 +717,48 @@ func TestHandleStatus(t *testing.T) {
 	}
 	if !foundHelp {
 		t.Fatal("expected /help command in status response")
+	}
+}
+
+func TestWebHistorySummaryRetainsSanitizedRunsAndDiagnostics(t *testing.T) {
+	srv := &webServer{}
+	srv.recordTestHistory(&webTestSummary{
+		Command: "go test ./internal/app",
+		Status:  "failed",
+		Packages: []webTestPackageInfo{{
+			Package:  "github.com/z9-ai/z9/internal/app",
+			Status:   "failed",
+			Duration: "0.12s",
+		}},
+		Failures: []string{"provider failed: api" + "_key=local-example-value"},
+	})
+	srv.recordDiagnosticsHistory([]commands.LSPDiagnostic{{
+		File:     "internal/app/web.go",
+		Line:     12,
+		Column:   3,
+		Severity: "error",
+		Message:  "token" + "=local-example-value",
+	}})
+	srv.recordDiagnosticsHistory([]commands.LSPDiagnostic{{
+		File:     "internal/app/web.go",
+		Line:     12,
+		Column:   3,
+		Severity: "error",
+		Message:  "token" + "=local-example-value",
+	}})
+
+	got := srv.historySummary()
+	if len(got.TestRuns) != 1 || len(got.Diagnostics) != 1 {
+		t.Fatalf("unexpected history: %#v", got)
+	}
+	if strings.Contains(strings.Join(got.TestRuns[0].Failures, "\n"), "local-example-value") {
+		t.Fatalf("test history should be sanitized: %#v", got.TestRuns[0])
+	}
+	if strings.Contains(got.Diagnostics[0].Message, "local-example-value") {
+		t.Fatalf("diagnostic history should be sanitized: %#v", got.Diagnostics[0])
+	}
+	if got.TestRuns[0].At == 0 || got.Diagnostics[0].At == 0 || got.UpdatedAt == 0 {
+		t.Fatalf("history timestamps should be set: %#v", got)
 	}
 }
 
@@ -1349,6 +1395,7 @@ func TestChatPageContainsEnhancedToolTimelineUI(t *testing.T) {
 		"function recordTestSummary",
 		"function renderChanges",
 		"function renderDiagnostics",
+		"function diagnosticRow",
 		"function renderTests",
 		"function renderGit",
 		"function renderLogs",
@@ -1383,6 +1430,7 @@ func TestChatPageContainsEnhancedToolTimelineUI(t *testing.T) {
 		"function renderWorkspaceFile",
 		"function openGitDiff",
 		"function renderGitDiff",
+		"function applyHistory",
 		"function resolvePerm",
 		"function recordStep",
 		"function handleGoalUpdate",
@@ -1402,6 +1450,7 @@ func TestChatPageContainsEnhancedToolTimelineUI(t *testing.T) {
 		`case 'permission_resolved':resolvePerm(d.data);break;`,
 		`<span>Diagnostics</span><span id="diagCount">0</span>`,
 		`<span>Tests</span><span id="testCount">0</span>`,
+		"var diagnosticHistory=[]",
 		`<span>Git</span><span id="gitBranch">unknown</span>`,
 		`<span>LSP</span><span id="lspCount">0</span>`,
 		`<span>MCP</span><span id="mcpCount">0</span>`,

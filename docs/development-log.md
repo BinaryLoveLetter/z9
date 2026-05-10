@@ -2047,3 +2047,39 @@ Browser smoke:
 Secret scan:
 - Scanned the code diff for key-like `sk-...`, bearer-token, and direct credential assignment patterns.
 - No real API key value was written to tracked files, tests, or documentation.
+
+## 2026-05-11 Web diagnostics and test history pass
+
+### Completed
+
+1. Runtime history snapshot
+   - Added an in-memory Web history summary for recent test runs and diagnostics.
+   - Test history is recorded from `go test` tool results and exposed through `/api/status.history`.
+   - Diagnostic history is snapshotted from LSP diagnostics in `/api/status` and deduplicated across repeated refreshes.
+2. Safe history handling
+   - Test commands, package names, failures, diagnostic files, and diagnostic messages are truncated and passed through the existing Web redaction path.
+   - History is kept in Web process memory only; no run output or diagnostic payload is written to disk.
+3. Frontend recovery after refresh
+   - The Web Tests panel restores recent test runs from `/api/status.history`.
+   - The Diagnostics panel now shows live counts plus recent diagnostic history.
+   - The Workbench Tests and Diagnostics tiles summarize the latest retained state.
+4. Regression coverage
+   - Added tests for sanitized history retention, diagnostic deduplication, `/api/status.history`, and Web template history markers.
+
+### Verification
+
+```powershell
+go test -count=1 ./internal/app
+go test -count=1 ./...
+go vet ./...
+git diff --check
+```
+
+Browser smoke:
+- Restarted local Web server at `http://localhost:9876`.
+- Reloaded the in-app browser and opened Status -> Diagnostics.
+- Confirmed Diagnostics and Tests panels render history-aware labels with zero console errors.
+
+Secret scan:
+- Scanned the code diff for key-like `sk-...`, bearer-token, and direct credential assignment patterns.
+- No real API key value was written to tracked files, tests, or documentation.

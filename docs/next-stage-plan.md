@@ -870,3 +870,28 @@ Remaining product opportunities:
 - Add project diagnostics history persistence beyond the current in-memory test/run summaries.
 - Add richer Git actions later only after explicit permission and safety design; the current implementation is intentionally read-only.
 - Add optional file open-in-editor integration if the desktop environment exposes a safe local action.
+
+## 2026-05-11 Diagnostics and test history execution update
+
+Status: completed and ready to commit.
+
+Completed:
+- Added in-memory Web history for recent `go test` runs and LSP diagnostics.
+- Returned history through `/api/status.history`.
+- Restored Tests panel entries from status history after browser refresh.
+- Added recent diagnostic history to the Diagnostics panel.
+- Updated Workbench Tests and Diagnostics tiles to summarize retained state.
+- Added sanitization, truncation, and diagnostic deduplication before history is exposed.
+
+Verification completed:
+- `go test -count=1 ./internal/app`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+- Diff secret scan for key-like and direct credential assignment patterns.
+- In-app browser smoke against `http://localhost:9876`, including Status -> Diagnostics and console error check.
+
+Remaining product opportunities:
+- Upgrade Git Review Center grouping and stats.
+- Add collapsible Workspace tree behavior and match highlighting.
+- Add Command Center category grouping and richer ranking.

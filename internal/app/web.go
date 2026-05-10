@@ -27,12 +27,14 @@ import (
 )
 
 type webServer struct {
-	app      *App
-	cfg      *config.Config
-	sessions sync.Map
-	requests sync.Map
-	logsMu   sync.Mutex
-	logs     []webRuntimeLogEntry
+	app       *App
+	cfg       *config.Config
+	sessions  sync.Map
+	requests  sync.Map
+	logsMu    sync.Mutex
+	logs      []webRuntimeLogEntry
+	historyMu sync.Mutex
+	history   webHistorySummary
 }
 
 type webSession struct {
@@ -112,6 +114,29 @@ type webTestPackageInfo struct {
 	Package  string `json:"package"`
 	Status   string `json:"status"`
 	Duration string `json:"duration,omitempty"`
+}
+
+type webHistorySummary struct {
+	TestRuns    []webHistoryTestRun    `json:"test_runs"`
+	Diagnostics []webHistoryDiagnostic `json:"diagnostics"`
+	UpdatedAt   int64                  `json:"updated_at,omitempty"`
+}
+
+type webHistoryTestRun struct {
+	Command  string               `json:"command,omitempty"`
+	Status   string               `json:"status"`
+	Packages []webTestPackageInfo `json:"packages,omitempty"`
+	Failures []string             `json:"failures,omitempty"`
+	At       int64                `json:"at"`
+}
+
+type webHistoryDiagnostic struct {
+	File     string `json:"file"`
+	Line     int    `json:"line"`
+	Column   int    `json:"column"`
+	Severity string `json:"severity"`
+	Message  string `json:"message"`
+	At       int64  `json:"at"`
 }
 
 type webGitFileSummary struct {
@@ -218,6 +243,8 @@ const (
 	webWorkspaceFileSizeLimit = 160 * 1024
 	webWorkspaceFileLineLimit = 260
 	webWorkspaceDiffLineLimit = 220
+	webHistoryTestLimit       = 12
+	webHistoryDiagnosticLimit = 24
 )
 
 var goTestPackageLineRE = regexp.MustCompile(`^(ok|FAIL|\?)\s+(\S+)(?:\s+([0-9.]+s|\[[^\]]+\]))?`)
@@ -1122,6 +1149,140 @@ func (s *webServer) recordRuntimeEvent(evt map[string]any) {
 	}
 }
 
+func (s *webServer) recordTestHistory(summary *webTestSummary) {
+	if s == nil || summary == nil {
+		return
+	}
+	item := webHistoryTestRun{
+		Command:  truncateForWebEvent(webRuntimeLogMessage(summary.Command), 160),
+		Status:   truncateForWebEvent(summary.Status, 40),
+		Packages: sanitizeWebTestPackages(summary.Packages, 12),
+		Failures: sanitizeWebStrings(summary.Failures, webTestFailureLimit, 240),
+		At:       time.Now().UnixMilli(),
+	}
+	if item.Status == "" {
+		item.Status = "unknown"
+	}
+	s.historyMu.Lock()
+	defer s.historyMu.Unlock()
+	s.history.TestRuns = append([]webHistoryTestRun{item}, s.history.TestRuns...)
+	if len(s.history.TestRuns) > webHistoryTestLimit {
+		s.history.TestRuns = append([]webHistoryTestRun(nil), s.history.TestRuns[:webHistoryTestLimit]...)
+	}
+	s.history.UpdatedAt = item.At
+}
+
+func (s *webServer) recordDiagnosticsHistory(list []commands.LSPDiagnostic) {
+	if s == nil || len(list) == 0 {
+		return
+	}
+	now := time.Now().UnixMilli()
+	items := make([]webHistoryDiagnostic, 0, len(list))
+	for _, diag := range list {
+		item := webHistoryDiagnostic{
+			File:     truncateForWebEvent(webRuntimeLogMessage(diag.File), 180),
+			Line:     diag.Line,
+			Column:   diag.Column,
+			Severity: truncateForWebEvent(diag.Severity, 40),
+			Message:  truncateForWebEvent(webRuntimeLogMessage(diag.Message), 240),
+			At:       now,
+		}
+		if item.File == "" && item.Message == "" {
+			continue
+		}
+		items = append(items, item)
+		if len(items) >= webHistoryDiagnosticLimit {
+			break
+		}
+	}
+	if len(items) == 0 {
+		return
+	}
+	s.historyMu.Lock()
+	defer s.historyMu.Unlock()
+	seen := make(map[string]struct{}, len(items)+len(s.history.Diagnostics))
+	merged := make([]webHistoryDiagnostic, 0, len(items)+len(s.history.Diagnostics))
+	for _, item := range items {
+		key := webHistoryDiagnosticKey(item)
+		if _, ok := seen[key]; ok {
+			continue
+		}
+		seen[key] = struct{}{}
+		merged = append(merged, item)
+	}
+	for _, item := range s.history.Diagnostics {
+		key := webHistoryDiagnosticKey(item)
+		if _, ok := seen[key]; ok {
+			continue
+		}
+		seen[key] = struct{}{}
+		merged = append(merged, item)
+	}
+	s.history.Diagnostics = merged
+	if len(s.history.Diagnostics) > webHistoryDiagnosticLimit {
+		s.history.Diagnostics = append([]webHistoryDiagnostic(nil), s.history.Diagnostics[:webHistoryDiagnosticLimit]...)
+	}
+	s.history.UpdatedAt = now
+}
+
+func webHistoryDiagnosticKey(item webHistoryDiagnostic) string {
+	return strings.Join([]string{
+		item.File,
+		strconv.Itoa(item.Line),
+		strconv.Itoa(item.Column),
+		item.Severity,
+		item.Message,
+	}, "\x00")
+}
+
+func (s *webServer) historySummary() webHistorySummary {
+	out := webHistorySummary{TestRuns: []webHistoryTestRun{}, Diagnostics: []webHistoryDiagnostic{}}
+	if s == nil {
+		return out
+	}
+	s.historyMu.Lock()
+	defer s.historyMu.Unlock()
+	out.UpdatedAt = s.history.UpdatedAt
+	out.TestRuns = append([]webHistoryTestRun(nil), s.history.TestRuns...)
+	out.Diagnostics = append([]webHistoryDiagnostic(nil), s.history.Diagnostics...)
+	return out
+}
+
+func sanitizeWebTestPackages(in []webTestPackageInfo, limit int) []webTestPackageInfo {
+	if limit <= 0 || len(in) == 0 {
+		return nil
+	}
+	if len(in) > limit {
+		in = in[:limit]
+	}
+	out := make([]webTestPackageInfo, 0, len(in))
+	for _, pkg := range in {
+		out = append(out, webTestPackageInfo{
+			Package:  truncateForWebEvent(webRuntimeLogMessage(pkg.Package), 180),
+			Status:   truncateForWebEvent(pkg.Status, 40),
+			Duration: truncateForWebEvent(pkg.Duration, 40),
+		})
+	}
+	return out
+}
+
+func sanitizeWebStrings(in []string, limit, textLimit int) []string {
+	if limit <= 0 || len(in) == 0 {
+		return nil
+	}
+	if len(in) > limit {
+		in = in[:limit]
+	}
+	out := make([]string, 0, len(in))
+	for _, item := range in {
+		text := truncateForWebEvent(webRuntimeLogMessage(item), textLimit)
+		if text != "" {
+			out = append(out, text)
+		}
+	}
+	return out
+}
+
 func webRuntimeLogMessage(message string) string {
 	message = strings.Join(strings.Fields(strings.TrimSpace(message)), " ")
 	if message == "" {
@@ -1279,6 +1440,7 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 		Git            webGitSummary                 `json:"git"`
 		Logs           webLogSummary                 `json:"logs"`
 		Credentials    webCredentialSummary          `json:"credentials"`
+		History        webHistorySummary             `json:"history"`
 	}
 
 	out := statusInfo{
@@ -1303,6 +1465,7 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 		Git:           webGitSummary{Branch: "unknown", Files: []webGitFileSummary{}},
 		Logs:          webLogSummary{RecentErrors: []string{}},
 		Credentials:   webCredentialSummaryFor(s.cfg),
+		History:       webHistorySummary{TestRuns: []webHistoryTestRun{}, Diagnostics: []webHistoryDiagnostic{}},
 	}
 	if s.cfg != nil {
 		if s.cfg.WorkingDir != "" {
@@ -1388,6 +1551,10 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 	out.Git = webGitSummaryFor(out.WorkingDir)
 	out.Logs = s.runtimeLogSummary(out.Hooks)
 	out.Credentials = webCredentialSummaryFor(s.cfg)
+	if len(out.LSP.Diagnostics) > 0 {
+		s.recordDiagnosticsHistory(out.LSP.Diagnostics)
+	}
+	out.History = s.historySummary()
 
 	json.NewEncoder(w).Encode(out)
 }
@@ -2101,6 +2268,13 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 				}
 				evt := harnessEventToMapWithState(event, toolCalls)
 				if evt != nil {
+					if event.Type == harness.EventToolResult {
+						if data, ok := evt["data"].(map[string]any); ok {
+							if summary, ok := data["test_summary"].(*webTestSummary); ok {
+								s.recordTestHistory(summary)
+							}
+						}
+					}
 					s.recordRuntimeEvent(evt)
 					pr.appendEvent(evt)
 				}
@@ -3139,6 +3313,7 @@ var workspaceSelected='';
 var workspaceFile=null;
 var gitDiffData=null;
 var goalFilter='all';
+var diagnosticHistory=[];
 
 function isNarrowLayout(){
   return window.matchMedia&&window.matchMedia('(max-width: 980px)').matches;
@@ -3199,9 +3374,10 @@ function renderWelcome(){
   setText('welSession',s?(s.title||s.id):sid);
   setText('welGit',[(git.branch||'unknown'),(git.dirty_files||0)+' dirty'].join(' / '));
   setText('welWorkspace',((workspaceFlat&&workspaceFlat.length)||0)+' indexed');
-  setText('welTests',testSummaries.length+' runs');
+  var latestTest=(testSummaries&&testSummaries.length)?testSummaries[0]:null;
+  setText('welTests',latestTest?((latestTest.status||'unknown')+' / '+formatTimeValue(latestTest.time||latestTest.at)):testSummaries.length+' runs');
   setText('welGoal',[(scheduler.state||'stopped'),((scheduler.queued||0)+' queued')].join(' / '));
-  setText('welDiag',[(lsp.error_count||0)+' errors',(lsp.warning_count||0)+' warnings'].join(' / '));
+  setText('welDiag',[(lsp.error_count||0)+' errors',(lsp.warning_count||0)+' warnings',diagnosticHistory.length+' recent'].join(' / '));
   setText('welLogs',errorCount+' errors');
   var credTone=credentialTone(credentials);
   markWelcomeTile('welCredentials',credTone==='error'?'error':(credTone==='warn'?'warn':''));
@@ -3209,7 +3385,7 @@ function renderWelcome(){
   markWelcomeTile('welDiag',(lsp.error_count||0)?'error':((lsp.warning_count||0)?'warn':''));
   markWelcomeTile('welGit',(git.dirty_files||0)?'warn':'');
   markWelcomeTile('welWorkspace',(workspaceTree&&workspaceTree.error)?'warn':'');
-  markWelcomeTile('welTests',testSummaries.length?'warn':'');
+  markWelcomeTile('welTests',latestTest&&latestTest.status==='failed'?'error':(testSummaries.length?'warn':''));
 }
 
 function markWelcomeTile(id,cls){
@@ -3647,8 +3823,31 @@ function refreshSessions(){
     if(commandCenterOpen)renderCommandCenter();
   });
 }
+
+function applyHistory(history){
+  history=history||{};
+  var runs=history.test_runs||[];
+  if(runs.length){
+    testSummaries=[];
+    for(var i=0;i<runs.length&&i<12;i++){
+      var run=runs[i]||{};
+      testSummaries.push({
+        command:String(run.command||'go test'),
+        status:String(run.status||'unknown'),
+        packages:run.packages||[],
+        failures:run.failures||[],
+        callId:'',
+        time:Number(run.at)||Date.now(),
+        persisted:true
+      });
+    }
+  }
+  diagnosticHistory=history.diagnostics||[];
+}
+
 function renderStatus(){
   var d=statusData||{};
+  applyHistory(d.history||{});
   setText('bModel','model '+safeText(d.model));
   setText('bProvider','provider '+safeText(d.provider));
   setText('bPerm','perm '+safeText(d.permission_mode));
@@ -4005,9 +4204,10 @@ function renderDiagnostics(){
   var host=document.getElementById('diagList');if(!host)return;
   var lsp=statusData&&statusData.lsp?statusData.lsp:{};
   var list=lsp.diagnostics||[];
-  setText('diagCount',list.length+' items');
+  var history=diagnosticHistory||[];
+  setText('diagCount',list.length+' live / '+history.length+' recent');
   host.innerHTML='';
-  if(!list.length){
+  if(!list.length&&!history.length){
     var empty=document.createElement('div');
     empty.className='empty';
     empty.textContent='No diagnostics';
@@ -4016,25 +4216,39 @@ function renderDiagnostics(){
   }
   for(var i=0;i<list.length&&i<12;i++){
     var d=list[i]||{};
-    var row=document.createElement('div');
-    row.className='diag-row';
-    var title=document.createElement('div');
-    title.className='diag-title';
-    var sev=document.createElement('span');
-    sev.className='diag-sev '+String(d.severity||'');
-    sev.textContent=d.severity||'diagnostic';
-    title.appendChild(sev);
-    var msg=document.createElement('span');
-    msg.textContent=' '+(d.message||'');
-    title.appendChild(msg);
-    row.appendChild(title);
-    var meta=document.createElement('div');
-    meta.className='diag-meta';
-    meta.textContent=(d.file||'-')+':'+(d.line||0)+':'+(d.column||0);
-    meta.title=meta.textContent;
-    row.appendChild(meta);
-    host.appendChild(row);
+    host.appendChild(diagnosticRow(d,false));
   }
+  if(history.length){
+    var label=document.createElement('div');
+    label.className='empty';
+    label.textContent=list.length?'Recent diagnostics':'Recent diagnostics from previous refreshes';
+    host.appendChild(label);
+    for(var h=0;h<history.length&&h<12;h++){
+      host.appendChild(diagnosticRow(history[h],true));
+    }
+  }
+}
+
+function diagnosticRow(d,persisted){
+  d=d||{};
+  var row=document.createElement('div');
+  row.className='diag-row';
+  var title=document.createElement('div');
+  title.className='diag-title';
+  var sev=document.createElement('span');
+  sev.className='diag-sev '+String(d.severity||'');
+  sev.textContent=d.severity||'diagnostic';
+  title.appendChild(sev);
+  var msg=document.createElement('span');
+  msg.textContent=' '+(d.message||'');
+  title.appendChild(msg);
+  row.appendChild(title);
+  var meta=document.createElement('div');
+  meta.className='diag-meta';
+  meta.textContent=(persisted?'recent / ':'')+(d.file||'-')+':'+(d.line||0)+':'+(d.column||0)+(d.at?' / '+formatTimeValue(d.at):'');
+  meta.title=meta.textContent;
+  row.appendChild(meta);
+  return row;
 }
 
 function renderTests(){
@@ -4052,7 +4266,7 @@ function renderTests(){
     var t=testSummaries[i]||{};
     var row=document.createElement('div');
     row.className='test-row';
-    row.onclick=(function(callId){return function(){focusToolCard(callId);};})(t.callId);
+    row.onclick=(function(callId){return function(){if(callId)focusToolCard(callId);};})(t.callId);
     var title=document.createElement('div');
     title.className='test-title';
     var state=document.createElement('span');
@@ -4065,7 +4279,7 @@ function renderTests(){
     row.appendChild(title);
     var meta=document.createElement('div');
     meta.className='test-meta';
-    meta.textContent=(t.packages?t.packages.length:0)+' packages / '+((t.failures&&t.failures.length)||0)+' failures';
+    meta.textContent=(t.persisted?'recent / ':'')+(t.packages?t.packages.length:0)+' packages / '+((t.failures&&t.failures.length)||0)+' failures / '+formatTimeValue(t.time||t.at);
     row.appendChild(meta);
     if(t.failures&&t.failures.length){
       var fail=document.createElement('div');
@@ -5540,17 +5754,19 @@ function recordChange(diff,card,toolName,doneAt){
 
 function recordTestSummary(summary,card,doneAt){
   if(!summary||typeof summary!=='object')return;
+  var ts=doneAt||Date.now();
   var item={
     command:String(summary.command||'go test'),
     status:String(summary.status||'unknown'),
     packages:summary.packages||[],
     failures:summary.failures||[],
     callId:card&&card.dataset?card.dataset.callId:'',
-    time:doneAt||Date.now()
+    time:ts
   };
   testSummaries.unshift(item);
   if(testSummaries.length>12)testSummaries=testSummaries.slice(0,12);
   renderTests();
+  renderWelcome();
 }
 
 function renderChanges(){
