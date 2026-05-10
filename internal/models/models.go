@@ -327,7 +327,7 @@ func DefaultModel(provider types.ModelProvider) (types.Model, bool) {
 		types.ProviderGroq:       "llama-4-maverick",
 		types.ProviderOpenRouter: "openrouter-claude-sonnet-4",
 		types.ProviderXAI:        "grok-4",
-		types.ProviderDeepSeek:   "deepseek-chat",
+		types.ProviderDeepSeek:   "deepseek-v4-pro",
 	}
 	if modelID, ok := defaults[provider]; ok {
 		return GetModel(modelID)

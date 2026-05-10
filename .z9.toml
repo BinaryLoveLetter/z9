@@ -5,17 +5,16 @@
 default_provider = "deepseek"
 
 [provider.deepseek]
-# api_key 优先从环境变量 DEEPSEEK_API_KEY 读取
-# 例如 PowerShell: $env:DEEPSEEK_API_KEY="sk-..."
-# 例如 Bash:       export DEEPSEEK_API_KEY="sk-..."
+# api_key stays empty in tracked config; use the local user environment for credentials.
+# Do not store real credentials in this file.
 api_key = ""
 base_url = "https://api.deepseek.com"
-model = "deepseek-chat"
+model = "deepseek-v4-pro"
 
 [provider.openai]
-# api_key = "sk-你的OpenAI-Key"
+# Store OpenAI credentials in your local environment, not this file.
 # model = "gpt-4.1"
 
 [provider.anthropic]
-# api_key = "sk-ant-你的Anthropic-Key"
+# Store Anthropic credentials in your local environment, not this file.
 # model = "claude-sonnet-4-20250514"

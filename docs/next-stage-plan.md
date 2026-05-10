@@ -646,7 +646,31 @@ Verification completed:
 - In-app browser smoke against `http://localhost:9876`, including searching `doctor` and `git`.
 
 Recommended next UX batch:
-- Improve first-run empty states and shorten the welcome copy so the app feels more like a working console than a landing page.
 - Replace prompt-based step fail/skip details with inline editing controls.
 - Add user-facing visual states for loading, offline/reconnect, and long-running background Goal execution.
+- Improve command center ranking with recency, command priority, and exact-prefix weighting across Chinese/English labels.
+
+## 2026-05-11 DeepSeek V4 and workbench home execution update
+
+Status: completed and ready to commit.
+
+Completed:
+- Configured DeepSeek credentials through local environment variable `DEEPSEEK_API_KEY`; no real key was written to tracked files.
+- Switched project and built-in DeepSeek default model to `deepseek-v4-pro`.
+- Restarted Web and confirmed `/api/status` reports DeepSeek V4.
+- Ran a minimal provider smoke call and confirmed there was no 401 authentication failure.
+- Replaced the empty welcome copy with a workbench status board for model, session, Git, Goal, diagnostics, and logs.
+- Added bottom connection state feedback for online, running, offline, and error states.
+- Added template tests for the new workbench and connection state UI.
+
+Verification completed:
+- `go test -count=1 ./internal/app`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+- In-app browser DOM/console smoke against `http://localhost:9876`.
+
+Recommended next UX batch:
+- Replace prompt-based step fail/skip details with inline editing controls.
+- Add richer long-running Goal feedback, including queued/running/completed state transitions in the main chat area.
 - Improve command center ranking with recency, command priority, and exact-prefix weighting across Chinese/English labels.

@@ -1159,6 +1159,9 @@ func TestChatPageContainsEnhancedToolTimelineUI(t *testing.T) {
 		"function closeCommandCenter",
 		"function collectCommandCenterItems",
 		"function activateCommandCenterItem",
+		"function welcomeHTML",
+		"function renderWelcome",
+		"function setConnectionState",
 		"function renderGoals",
 		"function renderSteps",
 		"function displaySteps",
@@ -1183,6 +1186,8 @@ func TestChatPageContainsEnhancedToolTimelineUI(t *testing.T) {
 		`id="sessionSearch"`,
 		`id="commandCenter"`,
 		`id="ccInput"`,
+		`id="connState"`,
+		`id="wel"`,
 		`class="search-trigger"`,
 		`data-mobile="goal"`,
 		`data-panel="diagnostics"`,
@@ -1220,6 +1225,32 @@ func TestChatPageLayoutCSSSupportsScrollablePanels(t *testing.T) {
 	for _, marker := range required {
 		if !strings.Contains(chatPage, marker) {
 			t.Fatalf("chat page missing layout marker %q", marker)
+		}
+	}
+}
+
+func TestChatPageWorkbenchWelcomeMarkers(t *testing.T) {
+	required := []string{
+		".welcome{display:grid;gap:14px;align-content:start",
+		".welcome-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}",
+		".welcome-state.ready{color:var(--green)",
+		".conn{border:1px solid var(--border);border-radius:999px",
+		`<span class="conn sync" id="connState">loading</span>`,
+		`<div class="welcome" id="wel"></div>`,
+		`id="welModel"`,
+		`id="welSession"`,
+		`id="welGit"`,
+		`id="welGoal"`,
+		`id="welDiag"`,
+		`id="welLogs"`,
+		"function showWelcome",
+		"function markWelcomeTile",
+		"setConnectionState('offline','offline')",
+		"setConnectionState('error','error')",
+	}
+	for _, marker := range required {
+		if !strings.Contains(chatPage, marker) {
+			t.Fatalf("chat page missing workbench marker %q", marker)
 		}
 	}
 }

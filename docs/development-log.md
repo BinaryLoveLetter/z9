@@ -1674,3 +1674,47 @@ Result: all checks passed.
 
 - The command center currently fills commands instead of auto-running them, which keeps accidental destructive command execution out of the search flow.
 - Search is a simple local substring match; ranking can be improved later with recency and command priority.
+
+## 2026-05-11 DeepSeek V4 and workbench home
+
+### Completed
+
+1. DeepSeek V4 configuration
+   - Set local user environment variable `DEEPSEEK_API_KEY`.
+   - Kept `.z9.toml` `api_key` empty so no credential is stored in the repository.
+   - Switched project DeepSeek model configuration to `deepseek-v4-pro`.
+   - Updated the built-in DeepSeek default model to `deepseek-v4-pro`.
+2. Provider smoke check
+   - Restarted the local Web server with the user environment variable loaded.
+   - Confirmed `/api/status` reports `provider=deepseek` and `model=deepseek-v4-pro`.
+   - Ran a minimal provider call and confirmed it completed without a 401 authentication error.
+3. Workbench home
+   - Replaced the explanatory empty screen with a compact workbench status board.
+   - Empty sessions now show model, session, Git, Goal, diagnostics, and logs at a glance.
+   - Added quick prompt buttons that fill the composer instead of auto-running.
+4. Runtime feedback
+   - Added a bottom status pill for loading, online, running, error, and offline states.
+   - Status changes now react to API success, HTTP failures, network failures, running state, and runtime errors.
+5. Tests
+   - Added template marker coverage for the workbench home and connection state UI.
+
+### Verification
+
+```powershell
+go test -count=1 ./internal/app
+go test -count=1 ./...
+go vet ./...
+git diff --check
+```
+
+Browser smoke:
+- Restarted local Web server at `http://localhost:9876`.
+- Loaded the app in the in-app browser and confirmed no console errors.
+- Created a fresh empty session and verified the Workbench status board appears with `deepseek-v4-pro` and online status.
+
+Result: all checks passed. Browser screenshot capture timed out in the tooling, but DOM and console smoke checks passed.
+
+### Credential handling
+
+- Real DeepSeek credential is stored only in the local user environment variable `DEEPSEEK_API_KEY`.
+- No real key value was written to docs or config files.
