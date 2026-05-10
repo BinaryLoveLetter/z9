@@ -14,6 +14,7 @@ import (
 	"github.com/z9-ai/z9/internal/goal"
 	"github.com/z9-ai/z9/internal/hooks"
 	"github.com/z9-ai/z9/internal/lsp"
+	"github.com/z9-ai/z9/internal/mcp"
 	"github.com/z9-ai/z9/internal/provider"
 	"github.com/z9-ai/z9/internal/sandbox"
 	"github.com/z9-ai/z9/internal/skills"
@@ -385,6 +386,58 @@ func TestGoalSchedulerSummaryIncludesRunState(t *testing.T) {
 	}
 	if summary.LastRunErr != context.Canceled.Error() {
 		t.Fatalf("last run error = %q", summary.LastRunErr)
+	}
+}
+
+func TestBuildServiceContextIncludesMCPSummary(t *testing.T) {
+	disabled := false
+	manager := mcp.NewManager(context.Background(), map[string]config.MCPServerConfig{
+		"disabled": {
+			Command: "unused",
+			Enabled: &disabled,
+		},
+	})
+	defer manager.Close()
+
+	application := &App{
+		Config: &config.Config{
+			WorkingDir: t.TempDir(),
+			DataDir:    t.TempDir(),
+			MaxTurns:   5,
+		},
+		MultiProvider:  provider.NewMultiProvider(),
+		SandboxManager: sandbox.NewManager(sandbox.Config{Enabled: false}),
+		HookEngine:     hooks.NewEngine(),
+		MCPManager:     manager,
+	}
+
+	svc := application.buildServiceContext()
+	if svc.MCPSummary == nil {
+		t.Fatal("MCPSummary callback should be set")
+	}
+	summary := svc.MCPSummary()
+	if summary.Configured != 1 || summary.Connected != 0 || summary.ToolCount != 0 {
+		t.Fatalf("unexpected MCP summary: %#v", summary)
+	}
+	if len(summary.Servers) != 1 || summary.Servers[0].Name != "disabled" || summary.Servers[0].Enabled {
+		t.Fatalf("unexpected MCP server summary: %#v", summary.Servers)
+	}
+}
+
+func TestAllToolsIncludesMCPTools(t *testing.T) {
+	manager := mcp.NewManager(context.Background(), map[string]config.MCPServerConfig{
+		"fake": {
+			Command: "missing-z9-mcp-server",
+		},
+	})
+	defer manager.Close()
+	application := &App{
+		Config:     &config.Config{WorkingDir: t.TempDir()},
+		MCPManager: manager,
+	}
+	tls := application.allTools()
+	if len(tls) != len(tools.BuiltinTools(application.Config.WorkingDir)) {
+		t.Fatalf("failed MCP server should not add tools: %d", len(tls))
 	}
 }
 

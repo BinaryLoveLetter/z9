@@ -181,7 +181,7 @@ P0 已完成：
 
 剩余工作：
 
-- MCP servers 当前只完成配置读取与注入，尚未接入 MCP 进程启动、工具发现和工具注册。
+- MCP servers 已完成配置读取、进程启动、工具发现、工具注册和状态展示的最小闭环；后续 resources/prompts 可作为增强项单独规划。
 
 ### 4. Skills 注入
 
@@ -480,12 +480,22 @@ P0 已完成：
 
 目标：让 `.z9.toml` 中已解析的 MCP server 配置进入运行时，完成进程启动、工具发现和工具注册的最小闭环。
 
+状态：已完成。
+
 执行步骤：
 - 阅读 `internal/mcp`、`internal/config` 和工具注册接口，确认现有 MCP client 能力和缺口。
 - 为 App 初始化增加 MCP manager：按配置启动 enabled server，记录启动失败但不阻断主流程。
 - 实现工具发现到 Z9 tool registry 的适配层，统一权限、sandbox/hook runtime 和错误摘要。
 - 在 App shutdown 时关闭 MCP 进程，并在 `/doctor` / Web status 暴露 server 状态、工具数量和最近错误。
 - 增加测试覆盖配置禁用、启动失败降级、工具发现映射和诊断输出。
+
+交付结果：
+- `mcp.Manager` 已接入 App 初始化和 shutdown，enabled server 会按配置启动，失败只记录状态不阻断主流程。
+- MCP `tools/list` 结果已适配为 Z9 工具，Harness 和 ToolExecutor 会同时拿到 builtin tools 与已发现 MCP tools。
+- MCP 工具默认走 `ask` 权限，`accept_edits` 下可放行，并继续经过现有 hook/runtime 处理。
+- `/doctor` 和 Web `/api/status` 已暴露 MCP configured、connected、tool count、server 状态和最近错误摘要。
+- Web Runtime 面板已增加 MCP 连接数、工具数和 server 列表。
+- 已覆盖 fake MCP server 工具发现与调用、disabled/failed server 降级、状态脱敏、Web status 和 App service summary 测试。
 
 ### 4. LSP 自定义配置
 

@@ -21,6 +21,7 @@ import (
 	"github.com/z9-ai/z9/internal/harness"
 	"github.com/z9-ai/z9/internal/hooks"
 	"github.com/z9-ai/z9/internal/lsp"
+	"github.com/z9-ai/z9/internal/mcp"
 	"github.com/z9-ai/z9/internal/permission"
 	"github.com/z9-ai/z9/internal/provider"
 	"github.com/z9-ai/z9/internal/safety"
@@ -55,6 +56,7 @@ type App struct {
 	SandboxManager   *sandbox.Manager
 	SkillManager     *skills.Manager
 	LSPManager       *lsp.Manager
+	MCPManager       *mcp.Manager
 	Diagnostics      DiagnosticProvider
 }
 
@@ -95,8 +97,6 @@ func New(cfg *config.Config) (*App, error) {
 	}
 
 	// 3. 初始化工具执行器
-	app.ToolExecutor = tools.NewToolExecutor(tools.BuiltinTools(cfg.WorkingDir))
-
 	// 4. 初始化权限引擎
 	app.PermissionEngine = permission.NewEngine(cfg.PermissionMode)
 	app.PermissionEngine.AddRules(permission.DefaultDenyRules())
@@ -133,8 +133,10 @@ func New(cfg *config.Config) (*App, error) {
 	app.GoalScheduler = goal.NewScheduler(app.GoalManager, 30*time.Second)
 	app.SkillManager = skills.NewManager(projectSkillRoots(cfg.WorkingDir, cfg.SkillRoots), 12000)
 	app.LSPManager = lsp.NewManager(cfg.WorkingDir, nil)
+	app.MCPManager = mcp.NewManager(context.Background(), cfg.MCPServers)
 	app.Diagnostics = app.LSPManager
 	app.ToolRuntime.Diagnostics = app.LSPManager
+	app.ToolExecutor = tools.NewToolExecutor(app.allTools())
 	if err := app.loadPersistedGoals(); err != nil {
 		return nil, fmt.Errorf("加载 Goal 状态失败: %w", err)
 	}
@@ -187,7 +189,7 @@ func (a *App) NewHarness(sessionID *string, maxTurns int) (*harness.Harness, *ty
 		systemPrompt += "\n\n" + diagnosticPrompt
 	}
 
-	h := harness.New(defaultProvider, systemPrompt, tools.BuiltinTools(a.Config.WorkingDir), a.DB, sid, maxTurns, a.Config.MaxToolCallsPerTurn, a.Config.PermissionMode, a.PermissionEngine)
+	h := harness.New(defaultProvider, systemPrompt, a.allTools(), a.DB, sid, maxTurns, a.Config.MaxToolCallsPerTurn, a.Config.PermissionMode, a.PermissionEngine)
 	h.SetRuntime(a.ToolRuntime)
 	if a.DB != nil && session != nil {
 		if messages, err := a.DB.GetMessages(session.ID); err == nil && len(messages) > 0 {
@@ -197,7 +199,19 @@ func (a *App) NewHarness(sessionID *string, maxTurns int) (*harness.Harness, *ty
 	return h, session, nil
 }
 
-// Shutdown 优雅关闭
+// allTools returns builtin tools plus connected MCP tools.
+func (a *App) allTools() []tools.Tool {
+	if a == nil || a.Config == nil {
+		return nil
+	}
+	tls := tools.BuiltinTools(a.Config.WorkingDir)
+	if a.MCPManager != nil {
+		tls = append(tls, a.MCPManager.Tools()...)
+	}
+	return tls
+}
+
+// Shutdown gracefully closes long-lived services.
 func (a *App) Shutdown() error {
 	if a.GoalScheduler != nil {
 		a.GoalScheduler.Stop()
@@ -206,6 +220,9 @@ func (a *App) Shutdown() error {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		_ = a.LSPManager.Shutdown(ctx)
 		cancel()
+	}
+	if a.MCPManager != nil {
+		_ = a.MCPManager.Close()
 	}
 	if a.DB != nil {
 		return a.DB.Close()
@@ -522,6 +539,9 @@ func (a *App) buildServiceContext() *commands.ServiceContext {
 		},
 		LSPSummary: func() commands.LSPSummary {
 			return lspSummaryForCommands(a.LSPManager)
+		},
+		MCPSummary: func() commands.MCPSummary {
+			return mcpSummaryForCommands(a.MCPManager)
 		},
 	}
 
@@ -935,6 +955,36 @@ func lspSummaryForCommands(manager *lsp.Manager) commands.LSPSummary {
 			out.Diagnostics = out.Diagnostics[:20]
 		}
 	}
+	return out
+}
+
+func mcpSummaryForCommands(manager *mcp.Manager) commands.MCPSummary {
+	out := commands.MCPSummary{Servers: []commands.MCPServerInfo{}}
+	if manager == nil {
+		return out
+	}
+	status := manager.Status()
+	out.Configured = status.Configured
+	out.Connected = status.Connected
+	out.ToolCount = status.ToolCount
+	out.LastError = status.LastError
+	out.Servers = make([]commands.MCPServerInfo, 0, len(status.Servers))
+	for _, server := range status.Servers {
+		out.Servers = append(out.Servers, commands.MCPServerInfo{
+			Name:       server.Name,
+			Command:    server.Command,
+			Enabled:    server.Enabled,
+			Connected:  server.Connected,
+			ToolCount:  server.ToolCount,
+			LastError:  server.LastError,
+			StartedAt:  server.StartedAt,
+			ServerName: server.ServerName,
+			Version:    server.Version,
+		})
+	}
+	sort.Slice(out.Servers, func(i, j int) bool {
+		return out.Servers[i].Name < out.Servers[j].Name
+	})
 	return out
 }
 

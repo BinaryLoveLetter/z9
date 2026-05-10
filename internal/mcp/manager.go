@@ -1,0 +1,338 @@
+package mcp
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/z9-ai/z9/internal/config"
+	"github.com/z9-ai/z9/internal/schema"
+	"github.com/z9-ai/z9/internal/tools"
+	"github.com/z9-ai/z9/internal/types"
+)
+
+// ServerStatus is the safe runtime summary for one configured MCP server.
+type ServerStatus struct {
+	Name       string    `json:"name"`
+	Command    string    `json:"command,omitempty"`
+	Enabled    bool      `json:"enabled"`
+	Connected  bool      `json:"connected"`
+	ToolCount  int       `json:"tool_count"`
+	LastError  string    `json:"last_error,omitempty"`
+	StartedAt  time.Time `json:"started_at,omitempty"`
+	ServerName string    `json:"server_name,omitempty"`
+	Version    string    `json:"version,omitempty"`
+}
+
+// Status summarizes all configured MCP servers.
+type Status struct {
+	Servers    []ServerStatus `json:"servers"`
+	ToolCount  int            `json:"tool_count"`
+	LastError  string         `json:"last_error,omitempty"`
+	Configured int            `json:"configured"`
+	Connected  int            `json:"connected"`
+}
+
+type managedServer struct {
+	name      string
+	config    config.MCPServerConfig
+	client    *Client
+	tools     []tools.Tool
+	status    ServerStatus
+	startedAt time.Time
+}
+
+// Manager owns configured MCP clients and exposes discovered tools.
+type Manager struct {
+	mu      sync.Mutex
+	servers map[string]*managedServer
+	tools   []tools.Tool
+}
+
+// NewManager starts enabled MCP servers and discovers tools. Individual server
+// failures are recorded in Status and do not fail manager creation.
+func NewManager(ctx context.Context, servers map[string]config.MCPServerConfig) *Manager {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	m := &Manager{servers: make(map[string]*managedServer)}
+	for name, cfg := range servers {
+		serverCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+		m.addServer(serverCtx, name, cfg)
+		cancel()
+	}
+	return m
+}
+
+func (m *Manager) addServer(ctx context.Context, name string, cfg config.MCPServerConfig) {
+	name = strings.TrimSpace(name)
+	if name == "" {
+		return
+	}
+	enabled := cfg.Enabled == nil || *cfg.Enabled
+	ms := &managedServer{
+		name:   name,
+		config: cfg,
+		status: ServerStatus{
+			Name:    name,
+			Command: cfg.Command,
+			Enabled: enabled,
+		},
+	}
+	m.mu.Lock()
+	m.servers[name] = ms
+	m.mu.Unlock()
+	if !enabled {
+		return
+	}
+	if strings.TrimSpace(cfg.Command) == "" {
+		ms.status.LastError = "command is empty"
+		return
+	}
+
+	clientCfg := ClientConfig{
+		Name:    "z9",
+		Version: "0.1",
+		Command: cfg.Command,
+		Args:    append([]string(nil), cfg.Args...),
+		Env:     copyEnv(cfg.Env),
+	}
+	client := NewClient(clientCfg)
+	if err := client.Connect(ctx, clientCfg); err != nil {
+		ms.status.LastError = err.Error()
+		return
+	}
+	ms.client = client
+	ms.startedAt = time.Now()
+	ms.status.StartedAt = ms.startedAt
+	ms.status.Connected = true
+	if info := client.GetServerInfo(); info != nil {
+		ms.status.ServerName = info.Name
+		ms.status.Version = info.Version
+	}
+	for _, def := range client.Tools() {
+		tool := newRemoteTool(name, client, def)
+		ms.tools = append(ms.tools, tool)
+	}
+	ms.status.ToolCount = len(ms.tools)
+
+	m.mu.Lock()
+	m.tools = append(m.tools, ms.tools...)
+	m.mu.Unlock()
+}
+
+// Tools returns all discovered remote tools.
+func (m *Manager) Tools() []tools.Tool {
+	if m == nil {
+		return nil
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := make([]tools.Tool, len(m.tools))
+	copy(out, m.tools)
+	return out
+}
+
+// Status returns a safe runtime summary without env values or arguments.
+func (m *Manager) Status() Status {
+	if m == nil {
+		return Status{}
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := Status{
+		Configured: len(m.servers),
+		ToolCount:  len(m.tools),
+		Servers:    make([]ServerStatus, 0, len(m.servers)),
+	}
+	for _, srv := range m.servers {
+		status := srv.status
+		out.Servers = append(out.Servers, status)
+		if status.Connected {
+			out.Connected++
+		}
+		if out.LastError == "" && status.LastError != "" {
+			out.LastError = status.LastError
+		}
+	}
+	sort.Slice(out.Servers, func(i, j int) bool {
+		return out.Servers[i].Name < out.Servers[j].Name
+	})
+	return out
+}
+
+// Close terminates all connected MCP server processes.
+func (m *Manager) Close() error {
+	if m == nil {
+		return nil
+	}
+	m.mu.Lock()
+	servers := make([]*managedServer, 0, len(m.servers))
+	for _, srv := range m.servers {
+		servers = append(servers, srv)
+	}
+	m.mu.Unlock()
+	var errs []string
+	for _, srv := range servers {
+		if srv.client != nil {
+			if err := srv.client.Close(); err != nil {
+				errs = append(errs, fmt.Sprintf("%s: %v", srv.name, err))
+			}
+		}
+	}
+	if len(errs) > 0 {
+		return errors.New(strings.Join(errs, "; "))
+	}
+	return nil
+}
+
+type remoteTool struct {
+	server string
+	client *Client
+	def    tools.ToolDef
+	remote string
+}
+
+func newRemoteTool(server string, client *Client, def ToolDef) tools.Tool {
+	return &remoteTool{
+		server: server,
+		client: client,
+		remote: def.Name,
+		def: tools.ToolDef{
+			Name:              "mcp_" + sanitizeToolName(server) + "_" + sanitizeToolName(def.Name),
+			Description:       strings.TrimSpace(def.Description),
+			Parameters:        schemaFieldsFromJSONSchema(def.InputSchema),
+			IsReadOnly:        false,
+			IsConcurrencySafe: false,
+		},
+	}
+}
+
+func (t *remoteTool) Info() tools.ToolDef { return t.def }
+
+func (t *remoteTool) ValidateInput(input map[string]any) error {
+	if len(t.def.Parameters) == 0 {
+		return nil
+	}
+	return schema.Validate(t.def.Parameters, input)
+}
+
+func (t *remoteTool) CheckPermissions(input map[string]any, ctx types.ToolContext) types.PermissionDecision {
+	if ctx.Permissions != nil && ctx.Permissions.Mode == types.ModeAcceptEdits {
+		return types.PermissionDecision{Behavior: "allow"}
+	}
+	return types.PermissionDecision{Behavior: "ask", Reason: "MCP tool requires confirmation", Rule: t.server + "/" + t.remote}
+}
+
+func (t *remoteTool) Execute(ctx context.Context, input map[string]any, toolCtx types.ToolContext) (types.ToolResult, error) {
+	result, err := t.client.CallTool(ctx, t.remote, input)
+	if err != nil {
+		return types.ToolResult{Error: err.Error(), IsError: true, ToolCallID: toolCtx.CallID}, nil
+	}
+	var parts []string
+	for _, block := range result.Content {
+		switch block.Type {
+		case "text":
+			if strings.TrimSpace(block.Text) != "" {
+				parts = append(parts, block.Text)
+			}
+		default:
+			if block.MimeType != "" {
+				parts = append(parts, "["+block.Type+" "+block.MimeType+"]")
+			} else {
+				parts = append(parts, "["+block.Type+"]")
+			}
+		}
+	}
+	return types.ToolResult{
+		Content:    strings.Join(parts, "\n"),
+		Error:      remoteToolError(result.IsError, parts),
+		IsError:    result.IsError,
+		ToolCallID: toolCtx.CallID,
+	}, nil
+}
+
+func remoteToolError(isError bool, parts []string) string {
+	if !isError {
+		return ""
+	}
+	msg := strings.TrimSpace(strings.Join(parts, "\n"))
+	if msg == "" {
+		return "MCP tool returned an error"
+	}
+	return msg
+}
+
+func schemaFieldsFromJSONSchema(js JSONSchema) []schema.Field {
+	if len(js.Properties) == 0 {
+		return nil
+	}
+	fields := make([]schema.Field, 0, len(js.Properties))
+	required := make(map[string]struct{}, len(js.Required))
+	for _, name := range js.Required {
+		required[name] = struct{}{}
+	}
+	for name, prop := range js.Properties {
+		fieldType := schema.TypeString
+		switch strings.ToLower(prop.Type) {
+		case "number", "integer":
+			fieldType = schema.TypeNumber
+		case "boolean":
+			fieldType = schema.TypeBoolean
+		case "array":
+			fieldType = schema.TypeArray
+		case "object":
+			fieldType = schema.TypeObject
+		}
+		_, isRequired := required[name]
+		fields = append(fields, schema.Field{
+			Name:        name,
+			Type:        fieldType,
+			Required:    isRequired,
+			Description: prop.Description,
+			Enum:        append([]string(nil), prop.Enum...),
+		})
+	}
+	sort.Slice(fields, func(i, j int) bool {
+		return fields[i].Name < fields[j].Name
+	})
+	return fields
+}
+
+func sanitizeToolName(name string) string {
+	name = strings.TrimSpace(strings.ToLower(name))
+	var b strings.Builder
+	lastUnderscore := false
+	for _, r := range name {
+		ok := (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9')
+		if ok {
+			b.WriteRune(r)
+			lastUnderscore = false
+			continue
+		}
+		if !lastUnderscore {
+			b.WriteByte('_')
+			lastUnderscore = true
+		}
+	}
+	out := strings.Trim(b.String(), "_")
+	if out == "" {
+		return "tool"
+	}
+	return out
+}
+
+func copyEnv(env map[string]string) map[string]string {
+	if len(env) == 0 {
+		return nil
+	}
+	out := make(map[string]string, len(env))
+	for key, val := range env {
+		out[key] = val
+	}
+	return out
+}

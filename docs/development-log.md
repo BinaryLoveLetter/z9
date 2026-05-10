@@ -1425,3 +1425,37 @@ git diff --check
 ```
 
 结果：全部通过；针对本次 diff 的敏感内容扫描无命中。
+## 2026-05-10 MCP servers 运行链路最小闭环
+
+### 完成内容
+
+1. MCP manager 接入
+   - 新增 `mcp.Manager`，按 `.z9.toml` 中的 MCP server 配置启动 enabled server。
+   - 单个 server 启动、初始化或工具发现失败时只记录状态与错误摘要，不阻断 App 主流程。
+   - App shutdown 会关闭已连接的 MCP 子进程。
+
+2. 远程工具注册
+   - MCP `tools/list` 结果会适配为 Z9 `tools.Tool`，工具名使用 `mcp_<server>_<tool>` 格式。
+   - Harness 和 App ToolExecutor 使用 builtin tools + 已发现 MCP tools 的统一列表。
+   - MCP 工具默认走 `ask` 权限；`accept_edits` 下可自动放行，并继续走现有 hook/runtime 链路。
+
+3. 状态可观测
+   - `/doctor` 增加 MCP configured、connected、tool count、server 状态与最近错误摘要。
+   - Web `/api/status` 增加 `mcp` 字段，Runtime 面板显示 MCP 连接数、工具数和 server 列表。
+   - MCP 状态摘要只展示 server 名称、命令、连接状态、工具数和错误摘要，不展示 args 或 env 值。
+
+### 自检结果
+
+```powershell
+go test -count=1 ./internal/mcp ./internal/app ./internal/commands
+go test -count=1 ./...
+go vet ./...
+git diff --check
+```
+
+结果：测试、vet、diff 检查均通过；敏感内容扫描无命中。
+
+### 已知限制
+
+- 目前仅接入 MCP tools，resources/prompts 仍未暴露到 Z9 运行时。
+- MCP server 启动超时按单 server 处理，失败 server 需要用户修正本地命令或配置后重启应用。

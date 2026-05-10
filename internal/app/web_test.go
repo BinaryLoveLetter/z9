@@ -538,6 +538,22 @@ func TestHandleStatus(t *testing.T) {
 				}},
 			}
 		},
+		MCPSummary: func() commands.MCPSummary {
+			return commands.MCPSummary{
+				Configured: 1,
+				Connected:  1,
+				ToolCount:  2,
+				Servers: []commands.MCPServerInfo{{
+					Name:       "filesystem",
+					Command:    "mcp-server",
+					Enabled:    true,
+					Connected:  true,
+					ToolCount:  2,
+					ServerName: "fs",
+					Version:    "1.0",
+				}},
+			}
+		},
 	}
 	srv := &webServer{app: &App{
 		Config:          &config.Config{WorkingDir: workingDir},
@@ -572,6 +588,7 @@ func TestHandleStatus(t *testing.T) {
 		Skills        commands.SkillSummary         `json:"skills"`
 		Sandbox       commands.SandboxSummary       `json:"sandbox"`
 		LSP           commands.LSPSummary           `json:"lsp"`
+		MCP           commands.MCPSummary           `json:"mcp"`
 		GoalScheduler commands.GoalSchedulerSummary `json:"goal_scheduler"`
 		Goals         []commands.GoalInfo           `json:"goals"`
 		Git           webGitSummary                 `json:"git"`
@@ -634,6 +651,12 @@ func TestHandleStatus(t *testing.T) {
 	}
 	if len(got.LSP.Diagnostics) != 1 || got.LSP.Diagnostics[0].Severity != "error" {
 		t.Fatalf("unexpected lsp diagnostics: %#v", got.LSP.Diagnostics)
+	}
+	if got.MCP.Configured != 1 || got.MCP.Connected != 1 || got.MCP.ToolCount != 2 {
+		t.Fatalf("unexpected mcp summary: %#v", got.MCP)
+	}
+	if len(got.MCP.Servers) != 1 || got.MCP.Servers[0].Name != "filesystem" || got.MCP.Servers[0].Command != "mcp-server" {
+		t.Fatalf("unexpected mcp servers: %#v", got.MCP.Servers)
 	}
 	if got.Git.Branch == "" {
 		t.Fatalf("expected git summary: %#v", got.Git)
@@ -926,6 +949,7 @@ func TestChatPageContainsEnhancedToolTimelineUI(t *testing.T) {
 		"function renderTests",
 		"function renderGit",
 		"function renderLogs",
+		"function renderMCP",
 		"function recommendSessions",
 		"function renderGoals",
 		"function handleGoalUpdate",
@@ -936,6 +960,7 @@ func TestChatPageContainsEnhancedToolTimelineUI(t *testing.T) {
 		`<span>Diagnostics</span><span id="diagCount">0</span>`,
 		`<span>Tests</span><span id="testCount">0</span>`,
 		`<span>Git</span><span id="gitBranch">unknown</span>`,
+		`<span>MCP</span><span id="mcpCount">0</span>`,
 		`id="sessionSearch"`,
 		`data-panel="diagnostics"`,
 		`class="mobile-nav"`,

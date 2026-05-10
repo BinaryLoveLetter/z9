@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os/exec"
+	"strings"
 	"sync"
 )
 
@@ -36,6 +37,7 @@ type ClientConfig struct {
 	Version string
 	Command string
 	Args    []string
+	Env     map[string]string
 }
 
 // NewClient 创建 MCP 客户端
@@ -53,6 +55,16 @@ func NewClient(cfg ClientConfig) *Client {
 // Connect 启动 MCP 服务进程并握手
 func (c *Client) Connect(ctx context.Context, cfg ClientConfig) error {
 	c.cmd = exec.CommandContext(ctx, cfg.Command, cfg.Args...)
+	if len(cfg.Env) > 0 {
+		c.cmd.Env = append([]string(nil), c.cmd.Environ()...)
+		for key, val := range cfg.Env {
+			key = strings.TrimSpace(key)
+			if key == "" {
+				continue
+			}
+			c.cmd.Env = append(c.cmd.Env, key+"="+val)
+		}
+	}
 
 	var err error
 	c.stdin, err = c.cmd.StdinPipe()

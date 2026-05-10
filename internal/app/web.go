@@ -582,6 +582,7 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 		Skills         commands.SkillSummary         `json:"skills"`
 		Sandbox        commands.SandboxSummary       `json:"sandbox"`
 		LSP            commands.LSPSummary           `json:"lsp"`
+		MCP            commands.MCPSummary           `json:"mcp"`
 		GoalScheduler  commands.GoalSchedulerSummary `json:"goal_scheduler"`
 		Goals          []commands.GoalInfo           `json:"goals"`
 		Git            webGitSummary                 `json:"git"`
@@ -604,6 +605,7 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 		},
 		Sandbox:       commands.SandboxSummary{Level: "unknown", Driver: "unknown"},
 		LSP:           commands.LSPSummary{},
+		MCP:           commands.MCPSummary{Servers: []commands.MCPServerInfo{}},
 		GoalScheduler: commands.GoalSchedulerSummary{State: "stopped"},
 		Goals:         []commands.GoalInfo{},
 		Git:           webGitSummary{Branch: "unknown"},
@@ -651,6 +653,9 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 		if svc.LSPSummary != nil {
 			out.LSP = svc.LSPSummary()
 		}
+		if svc.MCPSummary != nil {
+			out.MCP = svc.MCPSummary()
+		}
 		if svc.GoalScheduler != nil {
 			out.GoalScheduler = svc.GoalScheduler()
 		}
@@ -670,6 +675,9 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.app != nil && s.app.LSPManager != nil && out.LSP.ActiveServers == 0 && len(out.LSP.OpenFiles) == 0 {
 		out.LSP = lspSummaryForCommands(s.app.LSPManager)
+	}
+	if s.app != nil && s.app.MCPManager != nil && out.MCP.Configured == 0 && len(out.MCP.Servers) == 0 {
+		out.MCP = mcpSummaryForCommands(s.app.MCPManager)
 	}
 	if s.app != nil && s.app.CommandRegistry != nil {
 		for _, def := range s.app.CommandRegistry.List() {
@@ -2025,6 +2033,8 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
         <div class="metric"><div class="m-k">Skill Scopes</div><div class="m-v" id="rtSkillScopes">none</div></div>
         <div class="metric"><div class="m-k">LSP</div><div class="m-v" id="rtLSP">0 servers</div></div>
         <div class="metric"><div class="m-k">Diagnostics</div><div class="m-v" id="rtDiagnostics">0 errors</div></div>
+        <div class="metric"><div class="m-k">MCP</div><div class="m-v" id="rtMCP">0 connected</div></div>
+        <div class="metric"><div class="m-k">MCP Tools</div><div class="m-v" id="rtMCPTools">0 tools</div></div>
         <div class="metric"><div class="m-k">Goal Scheduler</div><div class="m-v" id="rtGoalScheduler">stopped</div></div>
         <div class="metric"><div class="m-k">Goal Queue</div><div class="m-v" id="rtGoalQueue">0 queued</div></div>
         <div class="metric"><div class="m-k">Git</div><div class="m-v" id="rtGit">unknown</div></div>
@@ -2034,6 +2044,10 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
     <div class="sec" data-panel="runtime">
       <div class="sec-hd"><span>Skills</span><span id="skillCount">0</span></div>
       <div class="skill-list" id="skillList"><div class="empty">No skills loaded</div></div>
+    </div>
+    <div class="sec" data-panel="runtime">
+      <div class="sec-hd"><span>MCP</span><span id="mcpCount">0</span></div>
+      <div class="skill-list" id="mcpList"><div class="empty">No MCP servers configured</div></div>
     </div>
     <div class="sec" data-panel="workspace">
       <div class="sec-hd"><span>Workspace</span></div>
@@ -2197,6 +2211,10 @@ function renderStatus(){
   var lsp=d.lsp||{};
   setText('rtLSP',(lsp.active_servers||0)+' servers / '+((lsp.open_files&&lsp.open_files.length)||0)+' files');
   setText('rtDiagnostics',(lsp.error_count||0)+' errors / '+(lsp.warning_count||0)+' warnings');
+  var mcp=d.mcp||{};
+  setText('rtMCP',(mcp.connected||0)+' / '+(mcp.configured||0)+' connected');
+  setText('rtMCPTools',(mcp.tool_count||0)+' tools');
+  setText('mcpCount',(mcp.configured||0)+' servers');
   var goalScheduler=d.goal_scheduler||{};
   setText('rtGoalScheduler',safeText(goalScheduler.state));
   setText('rtGoalQueue',(goalScheduler.queued||0)+' queued');
@@ -2205,6 +2223,7 @@ function renderStatus(){
   var logs=d.logs||{};
   setText('rtLogs',((logs.recent_errors&&logs.recent_errors.length)||0)+' errors');
   renderSkills();
+  renderMCP();
   renderGoals();
   renderDiagnostics();
   renderGit();
@@ -2298,7 +2317,7 @@ function skillScopeText(byScope){
   return parts.join(' ');
 }
 function renderSkills(){
-  var host=document.getElementById('skillList');if(!host)return;
+ var host=document.getElementById('skillList');if(!host)return;
   var summary=statusData&&statusData.skills?statusData.skills:{};
   var list=summary.skills||[];
   host.innerHTML='';
@@ -2345,6 +2364,49 @@ function renderSkills(){
     more.className='empty';
     more.textContent='+'+(list.length-limit)+' more skills';
     host.appendChild(more);
+  }
+}
+
+function renderMCP(){
+  var host=document.getElementById('mcpList');if(!host)return;
+  var summary=statusData&&statusData.mcp?statusData.mcp:{};
+  var list=summary.servers||[];
+  setText('mcpCount',(summary.configured||0)+' servers');
+  host.innerHTML='';
+  if(!list.length){
+    var empty=document.createElement('div');
+    empty.className='empty';
+    empty.textContent='No MCP servers configured';
+    host.appendChild(empty);
+    return;
+  }
+  for(var i=0;i<list.length&&i<8;i++){
+    var server=list[i]||{};
+    var row=document.createElement('div');
+    row.className='skill-row';
+    var top=document.createElement('div');
+    top.className='skill-top';
+    var name=document.createElement('div');
+    name.className='skill-name';
+    name.textContent=server.name||'-';
+    top.appendChild(name);
+    var state=document.createElement('div');
+    state.className='skill-scope';
+    state.textContent=server.connected?'CONNECTED':(server.enabled?'FAILED':'DISABLED');
+    top.appendChild(state);
+    row.appendChild(top);
+    var desc=document.createElement('div');
+    desc.className='skill-desc';
+    desc.textContent=(server.tool_count||0)+' tools / '+(server.command||'-');
+    row.appendChild(desc);
+    if(server.last_error){
+      var err=document.createElement('div');
+      err.className='skill-path';
+      err.textContent=server.last_error;
+      err.title=server.last_error;
+      row.appendChild(err);
+    }
+    host.appendChild(row);
   }
 }
 

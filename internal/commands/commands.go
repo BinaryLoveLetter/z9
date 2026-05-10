@@ -72,6 +72,7 @@ type ServiceContext struct {
 	SkillSummary     func() SkillSummary
 	SandboxSummary   func() SandboxSummary
 	LSPSummary       func() LSPSummary
+	MCPSummary       func() MCPSummary
 }
 
 // SandboxSummary 沙箱状态摘要。
@@ -102,6 +103,28 @@ type LSPDiagnostic struct {
 	Column   int    `json:"column"`
 	Severity string `json:"severity"`
 	Message  string `json:"message"`
+}
+
+// MCPSummary summarizes configured MCP server runtime status.
+type MCPSummary struct {
+	Configured int             `json:"configured"`
+	Connected  int             `json:"connected"`
+	ToolCount  int             `json:"tool_count"`
+	LastError  string          `json:"last_error,omitempty"`
+	Servers    []MCPServerInfo `json:"servers"`
+}
+
+// MCPServerInfo is a safe per-server summary. It excludes args and env values.
+type MCPServerInfo struct {
+	Name       string    `json:"name"`
+	Command    string    `json:"command,omitempty"`
+	Enabled    bool      `json:"enabled"`
+	Connected  bool      `json:"connected"`
+	ToolCount  int       `json:"tool_count"`
+	LastError  string    `json:"last_error,omitempty"`
+	StartedAt  time.Time `json:"started_at,omitempty"`
+	ServerName string    `json:"server_name,omitempty"`
+	Version    string    `json:"version,omitempty"`
 }
 
 // SessionRecommendation 是历史会话相关性推荐结果。
@@ -861,6 +884,41 @@ func (h *doctorHandler) Handle(ctx context.Context, args []string, sessionCtx Co
 				sort.Strings(keys)
 				for _, key := range keys {
 					sb.WriteString(fmt.Sprintf("  - disabled %s: %s\n", key, summary.Disabled[key]))
+				}
+			}
+		}
+
+		if h.svc.MCPSummary != nil {
+			summary := h.svc.MCPSummary()
+			sb.WriteString(fmt.Sprintf("\nMCP:         %d configured, %d connected, %d tools\n",
+				summary.Configured, summary.Connected, summary.ToolCount))
+			if summary.LastError != "" {
+				sb.WriteString(fmt.Sprintf("MCP error:   %s\n", summary.LastError))
+			}
+			limit := len(summary.Servers)
+			if limit > 5 {
+				limit = 5
+			}
+			for i := 0; i < limit; i++ {
+				server := summary.Servers[i]
+				state := "disabled"
+				if server.Enabled {
+					state = "failed"
+				}
+				if server.Connected {
+					state = "connected"
+				}
+				name := strings.TrimSpace(server.Name)
+				if name == "" {
+					name = "-"
+				}
+				command := strings.TrimSpace(server.Command)
+				if command == "" {
+					command = "-"
+				}
+				sb.WriteString(fmt.Sprintf("  - %s [%s] tools:%d command:%s\n", name, state, server.ToolCount, command))
+				if server.LastError != "" {
+					sb.WriteString(fmt.Sprintf("    error: %s\n", server.LastError))
 				}
 			}
 		}
