@@ -1,6 +1,8 @@
 package goal
 
 import (
+	"context"
+	"errors"
 	"testing"
 	"time"
 )
@@ -334,6 +336,62 @@ func TestScheduler_StartStop(t *testing.T) {
 	s.Stop()
 	if snap := s.Snapshot(); snap.State != SchedulerStopped {
 		t.Fatalf("state = %s, want stopped", snap.State)
+	}
+}
+
+func TestScheduler_ConsumeAvailableRunsQueuedGoals(t *testing.T) {
+	m := NewManager()
+	g := m.Create("paused", 100, time.Hour)
+	g.Pause()
+	s := NewScheduler(m, time.Hour)
+	s.Tick()
+
+	var ran []string
+	s.SetRunner(func(ctx context.Context, item ScheduledGoal) error {
+		ran = append(ran, item.GoalID)
+		if snap := s.Snapshot(); snap.RunningGoal == nil || snap.RunningGoal.GoalID != item.GoalID {
+			t.Fatalf("running goal missing from snapshot: %#v", snap.RunningGoal)
+		}
+		return nil
+	})
+	s.ConsumeAvailable(context.Background())
+
+	if len(ran) != 1 || ran[0] != g.ID {
+		t.Fatalf("runner calls = %#v, want %s", ran, g.ID)
+	}
+	snap := s.Snapshot()
+	if snap.Queued != 0 || snap.RunningGoal != nil || snap.LastRunAt.IsZero() || snap.LastRunErr != "" {
+		t.Fatalf("unexpected snapshot after consume: %#v", snap)
+	}
+}
+
+func TestScheduler_ConsumeAvailableRecordsRunnerError(t *testing.T) {
+	m := NewManager()
+	g := m.Create("paused", 100, time.Hour)
+	g.Pause()
+	s := NewScheduler(m, time.Hour)
+	s.Tick()
+	s.SetRunner(func(ctx context.Context, item ScheduledGoal) error {
+		return errors.New("runner failed")
+	})
+	s.ConsumeAvailable(context.Background())
+
+	snap := s.Snapshot()
+	if snap.LastRunErr != "runner failed" {
+		t.Fatalf("last run error = %q", snap.LastRunErr)
+	}
+	foundFailed := false
+	for i := 0; i < 3; i++ {
+		select {
+		case evt := <-s.Events():
+			if evt.Type == EventGoalFailed && evt.GoalID == g.ID {
+				foundFailed = true
+			}
+		default:
+		}
+	}
+	if !foundFailed {
+		t.Fatal("expected goal failed event")
 	}
 }
 

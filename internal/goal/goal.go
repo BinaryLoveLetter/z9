@@ -1,6 +1,7 @@
 package goal
 
 import (
+	"context"
 	"fmt"
 	"sync"
 	"time"
@@ -495,8 +496,14 @@ type SchedulerSnapshot struct {
 	State       SchedulerState  `json:"state"`
 	Queued      int             `json:"queued"`
 	LastTickAt  time.Time       `json:"last_tick_at,omitempty"`
+	LastRunAt   time.Time       `json:"last_run_at,omitempty"`
+	LastRunErr  string          `json:"last_run_error,omitempty"`
+	RunningGoal *ScheduledGoal  `json:"running_goal,omitempty"`
 	QueuedGoals []ScheduledGoal `json:"queued_goals"`
 }
+
+// GoalRunner consumes a scheduled goal. It should respect ctx cancellation.
+type GoalRunner func(ctx context.Context, item ScheduledGoal) error
 
 // Scheduler 负责在后台发现可恢复 Goal，并维护待执行队列。
 type Scheduler struct {
@@ -507,7 +514,11 @@ type Scheduler struct {
 	mu         sync.Mutex
 	state      SchedulerState
 	queued     map[string]ScheduledGoal
+	runner     GoalRunner
+	running    *ScheduledGoal
 	lastTickAt time.Time
+	lastRunAt  time.Time
+	lastRunErr string
 	stopCh     chan struct{}
 	doneCh     chan struct{}
 }
@@ -534,6 +545,16 @@ func (s *Scheduler) Events() <-chan Event {
 	return s.events
 }
 
+// SetRunner installs the consumer used by the background loop after each tick.
+func (s *Scheduler) SetRunner(runner GoalRunner) {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	s.runner = runner
+	s.mu.Unlock()
+}
+
 // Start 启动后台扫描循环。
 func (s *Scheduler) Start() {
 	if s == nil {
@@ -557,13 +578,24 @@ func (s *Scheduler) Start() {
 
 func (s *Scheduler) loop(stopCh <-chan struct{}, doneCh chan<- struct{}, tick time.Duration) {
 	defer close(doneCh)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go func() {
+		select {
+		case <-stopCh:
+			cancel()
+		case <-ctx.Done():
+		}
+	}()
 	ticker := time.NewTicker(tick)
 	defer ticker.Stop()
 	s.Tick()
+	s.ConsumeAvailable(ctx)
 	for {
 		select {
 		case <-ticker.C:
 			s.Tick()
+			s.ConsumeAvailable(ctx)
 		case <-stopCh:
 			return
 		}
@@ -608,7 +640,7 @@ func (s *Scheduler) Tick() []ScheduledGoal {
 			continue
 		}
 		s.mu.Lock()
-		if _, ok := s.queued[snap.ID]; ok {
+		if _, ok := s.queued[snap.ID]; ok || (s.running != nil && s.running.GoalID == snap.ID) {
 			s.lastTickAt = now
 			s.mu.Unlock()
 			continue
@@ -651,6 +683,56 @@ func (s *Scheduler) Dequeue() (ScheduledGoal, bool) {
 	return item, true
 }
 
+// ConsumeAvailable runs queued goals sequentially with the configured runner.
+func (s *Scheduler) ConsumeAvailable(ctx context.Context) {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	runner := s.runner
+	s.mu.Unlock()
+	if runner == nil {
+		return
+	}
+	for {
+		if ctx != nil && ctx.Err() != nil {
+			return
+		}
+		item, ok := s.Dequeue()
+		if !ok {
+			return
+		}
+		s.startRun(item)
+		err := runner(ctx, item)
+		s.finishRun(item, err)
+	}
+}
+
+func (s *Scheduler) startRun(item ScheduledGoal) {
+	s.mu.Lock()
+	copy := item
+	s.running = &copy
+	s.lastRunErr = ""
+	s.mu.Unlock()
+}
+
+func (s *Scheduler) finishRun(item ScheduledGoal, err error) {
+	s.mu.Lock()
+	s.running = nil
+	s.lastRunAt = time.Now()
+	if err != nil {
+		s.lastRunErr = err.Error()
+	} else {
+		s.lastRunErr = ""
+	}
+	s.mu.Unlock()
+	if err != nil {
+		s.emit(Event{Type: EventGoalFailed, GoalID: item.GoalID, Data: err.Error()})
+		return
+	}
+	s.emit(Event{Type: EventGoalCompleted, GoalID: item.GoalID, Data: item})
+}
+
 // Snapshot 返回调度器当前状态。
 func (s *Scheduler) Snapshot() SchedulerSnapshot {
 	if s == nil {
@@ -662,7 +744,13 @@ func (s *Scheduler) Snapshot() SchedulerSnapshot {
 		State:       s.state,
 		Queued:      len(s.queued),
 		LastTickAt:  s.lastTickAt,
+		LastRunAt:   s.lastRunAt,
+		LastRunErr:  s.lastRunErr,
 		QueuedGoals: make([]ScheduledGoal, 0, len(s.queued)),
+	}
+	if s.running != nil {
+		copy := *s.running
+		out.RunningGoal = &copy
 	}
 	for _, item := range s.queued {
 		out.QueuedGoals = append(out.QueuedGoals, item)

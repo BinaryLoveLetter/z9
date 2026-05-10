@@ -1385,3 +1385,43 @@ git diff --check
 ```
 
 结果：全部通过；针对本次 diff 的敏感内容扫描无命中。
+
+## 2026-05-10 Goal Scheduler 自动消费闭环
+
+### 完成内容
+
+1. Scheduler 消费能力
+   - `goal.Scheduler` 增加可配置 `GoalRunner`，后台 tick 发现可恢复 Goal 后会顺序消费队列。
+   - 调度器维护 `running_goal`、`last_run_at` 和 `last_run_error`，避免只看到 queued 数字。
+   - `Tick` 会跳过已经排队或正在运行的 Goal，降低重复执行风险。
+
+2. App 后台执行链路
+   - App 初始化时为 Goal Scheduler 注入 runner。
+   - runner 通过现有 `GoalResume` 服务恢复 Goal 和绑定 session，再创建 Harness 基于历史上下文继续执行。
+   - Harness 完成或失败后复用 `finishGoalFromMetadata` 回写 Goal 状态到 DB。
+
+3. 状态可见性
+   - `GoalSchedulerSummary` 增加最近运行时间、最近错误和正在运行 Goal。
+   - `/doctor` 和 Web `/api/status` 可读取这些字段，Web 现有 Goal 面板可看到 scheduler 状态扩展。
+
+### 新增测试
+
+- `TestScheduler_ConsumeAvailableRunsQueuedGoals`
+  - 覆盖 queued Goal 被 runner 消费、running snapshot 和最近运行时间。
+- `TestScheduler_ConsumeAvailableRecordsRunnerError`
+  - 覆盖 runner 失败记录和 failed 事件。
+- `TestGoalSchedulerSummaryIncludesRunState`
+  - 覆盖命令层 summary 映射最近运行错误。
+- `TestRunScheduledGoalResumesSessionAndCompletes`
+  - 覆盖 App runner 恢复绑定 session、执行 Harness 并将 Goal 标记完成。
+
+### 自检结果
+
+```powershell
+go test -count=1 ./internal/goal ./internal/app ./internal/commands
+go test ./...
+go vet ./...
+git diff --check
+```
+
+结果：全部通过；针对本次 diff 的敏感内容扫描无命中。

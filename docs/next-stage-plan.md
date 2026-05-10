@@ -461,12 +461,20 @@ P0 已完成：
 
 目标：把当前“发现并排队可恢复 Goal”的 scheduler 推进到“可自动消费队列并运行 Harness”的后台执行闭环。
 
+状态：已完成。
+
 执行步骤：
 - 阅读 `internal/goal`、`internal/app` 中 scheduler、Goal manager、Goal DB 持久化和 `finishGoalFromMetadata` 的现有边界。
 - 设计单 worker 消费模型：防止同一个 Goal 重复运行，支持 context 取消、失败回写和运行状态诊断。
 - 从队列中恢复 session、创建 Harness、执行恢复 prompt，并在完成/失败后更新 Goal 状态和 checkpoint。
 - 将 scheduler 当前状态、正在运行的 Goal、最近错误暴露到 `/doctor` 和 Web `/api/status`。
 - 增加单元测试覆盖排队、消费、成功、失败、重复运行保护和关闭流程。
+
+交付结果：
+- `goal.Scheduler` 支持配置 `GoalRunner`，后台 tick 后按单 worker 顺序消费队列。
+- Scheduler snapshot 增加 `running_goal`、`last_run_at`、`last_run_error`，命令层和 Web status 可直接展示运行状态。
+- App runner 会恢复 Goal 绑定 session，创建 Harness 继续执行，并通过现有完成/失败服务回写 DB。
+- 已覆盖 scheduler 消费成功、runner 失败记录、App 自动恢复执行和 summary 状态映射测试。
 
 ### 3. MCP servers 运行链路接入
 

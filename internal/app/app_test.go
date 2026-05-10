@@ -368,6 +368,85 @@ func TestGoalSchedulerSummaryForCommands(t *testing.T) {
 	}
 }
 
+func TestGoalSchedulerSummaryIncludesRunState(t *testing.T) {
+	manager := goal.NewManager()
+	g := manager.Create("scheduled goal", 1000, time.Hour)
+	g.Pause()
+	scheduler := goal.NewScheduler(manager, time.Hour)
+	scheduler.Tick()
+	scheduler.SetRunner(func(ctx context.Context, item goal.ScheduledGoal) error {
+		return context.Canceled
+	})
+	scheduler.ConsumeAvailable(context.Background())
+
+	summary := goalSchedulerSummaryForCommands(scheduler)
+	if summary.LastRunAt.IsZero() {
+		t.Fatalf("expected last run time: %#v", summary)
+	}
+	if summary.LastRunErr != context.Canceled.Error() {
+		t.Fatalf("last run error = %q", summary.LastRunErr)
+	}
+}
+
+func TestRunScheduledGoalResumesSessionAndCompletes(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+	session, err := database.CreateSession(nil, "scheduled session")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	if err := database.SaveMessage(&types.Message{
+		Role:      types.RoleUser,
+		SessionID: session.ID,
+		Parts:     []types.ContentPart{types.TextContent{Text: "previous work"}},
+	}); err != nil {
+		t.Fatalf("save message: %v", err)
+	}
+
+	cfg := &config.Config{
+		WorkingDir:          t.TempDir(),
+		MaxTurns:            3,
+		MaxToolCallsPerTurn: 4,
+		PermissionMode:      types.ModeAcceptEdits,
+	}
+	application := &App{
+		Config:         cfg,
+		DB:             database,
+		MultiProvider:  provider.NewMultiProvider(),
+		SandboxManager: sandbox.NewManager(sandbox.Config{Enabled: false}),
+		ToolRuntime:    &ToolRuntime{},
+		GoalManager:    goal.NewManager(),
+	}
+	application.MultiProvider.Register(appTestProvider{})
+	application.MultiProvider.SetDefault(types.ProviderLocal)
+	g := application.GoalManager.Create("scheduled goal", 1000, 0)
+	g.Pause()
+	if err := application.saveGoal(g, session.ID); err != nil {
+		t.Fatalf("save goal: %v", err)
+	}
+	application.CommandServices = application.buildServiceContext()
+
+	err = application.runScheduledGoal(context.Background(), goal.ScheduledGoal{
+		GoalID:      g.ID,
+		Description: g.Description,
+		Status:      goal.StatusPaused,
+		QueuedAt:    time.Now(),
+	})
+	if err != nil {
+		t.Fatalf("runScheduledGoal failed: %v", err)
+	}
+	rec, err := database.GetGoal(g.ID)
+	if err != nil {
+		t.Fatalf("get goal: %v", err)
+	}
+	if rec.Goal.Status != goal.StatusComplete {
+		t.Fatalf("goal status = %s, want complete", rec.Goal.Status)
+	}
+}
+
 func TestLoadHookConfigFromProject(t *testing.T) {
 	workingDir := t.TempDir()
 	hookDir := filepath.Join(workingDir, ".z9")

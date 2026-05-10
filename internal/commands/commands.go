@@ -138,6 +138,9 @@ type GoalSchedulerSummary struct {
 	State       string              `json:"state"`
 	Queued      int                 `json:"queued"`
 	LastTickAt  time.Time           `json:"last_tick_at,omitempty"`
+	LastRunAt   time.Time           `json:"last_run_at,omitempty"`
+	LastRunErr  string              `json:"last_run_error,omitempty"`
+	RunningGoal *GoalScheduledInfo  `json:"running_goal,omitempty"`
 	QueuedGoals []GoalScheduledInfo `json:"queued_goals"`
 }
 
@@ -580,6 +583,13 @@ func formatGoalList(goals []GoalInfo) string {
 	return b.String()
 }
 
+func shortGoalIDForDisplay(id string) string {
+	if len(id) > 8 {
+		return id[:8]
+	}
+	return id
+}
+
 func resolveGoalID(arg string, list func() []GoalInfo) (string, error) {
 	arg = strings.TrimSpace(arg)
 	if arg == "" {
@@ -806,21 +816,31 @@ func (h *doctorHandler) Handle(ctx context.Context, args []string, sessionCtx Co
 			if !summary.LastTickAt.IsZero() {
 				sb.WriteString(fmt.Sprintf("最近扫描:    %s\n", summary.LastTickAt.Format("2006-01-02 15:04:05")))
 			}
+			if summary.RunningGoal != nil {
+				item := summary.RunningGoal
+				desc := strings.TrimSpace(item.Description)
+				if desc == "" {
+					desc = "未命名 Goal"
+				}
+				sb.WriteString(fmt.Sprintf("正在执行:      [%s] %s id:%s\n", item.Status, desc, shortGoalIDForDisplay(item.ID)))
+			}
+			if !summary.LastRunAt.IsZero() {
+				sb.WriteString(fmt.Sprintf("最近执行:      %s\n", summary.LastRunAt.Format("2006-01-02 15:04:05")))
+			}
+			if summary.LastRunErr != "" {
+				sb.WriteString(fmt.Sprintf("最近错误:      %s\n", summary.LastRunErr))
+			}
 			limit := len(summary.QueuedGoals)
 			if limit > 5 {
 				limit = 5
 			}
 			for i := 0; i < limit; i++ {
 				item := summary.QueuedGoals[i]
-				shortID := item.ID
-				if len(shortID) > 8 {
-					shortID = shortID[:8]
-				}
 				desc := strings.TrimSpace(item.Description)
 				if desc == "" {
 					desc = "未命名 Goal"
 				}
-				sb.WriteString(fmt.Sprintf("  - [%s] %s id:%s\n", item.Status, desc, shortID))
+				sb.WriteString(fmt.Sprintf("  - [%s] %s id:%s\n", item.Status, desc, shortGoalIDForDisplay(item.ID)))
 			}
 		}
 

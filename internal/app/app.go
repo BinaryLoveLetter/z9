@@ -138,12 +138,13 @@ func New(cfg *config.Config) (*App, error) {
 	if err := app.loadPersistedGoals(); err != nil {
 		return nil, fmt.Errorf("加载 Goal 状态失败: %w", err)
 	}
-	app.GoalScheduler.Start()
 
 	// 8. 初始化命令注册中心
 	app.CommandRegistry = commands.NewRegistry()
 	app.CommandServices = app.buildServiceContext()
 	app.CommandRegistry.RegisterAll(commands.BuiltinCommands(app.CommandServices))
+	app.GoalScheduler.SetRunner(app.runScheduledGoal)
+	app.GoalScheduler.Start()
 
 	return app, nil
 }
@@ -872,7 +873,17 @@ func goalSchedulerSummaryForCommands(scheduler *goal.Scheduler) commands.GoalSch
 		State:       string(snap.State),
 		Queued:      snap.Queued,
 		LastTickAt:  snap.LastTickAt,
+		LastRunAt:   snap.LastRunAt,
+		LastRunErr:  snap.LastRunErr,
 		QueuedGoals: make([]commands.GoalScheduledInfo, 0, len(snap.QueuedGoals)),
+	}
+	if snap.RunningGoal != nil {
+		out.RunningGoal = &commands.GoalScheduledInfo{
+			ID:          snap.RunningGoal.GoalID,
+			Description: snap.RunningGoal.Description,
+			Status:      string(snap.RunningGoal.Status),
+			QueuedAt:    snap.RunningGoal.QueuedAt,
+		}
 	}
 	for _, item := range snap.QueuedGoals {
 		out.QueuedGoals = append(out.QueuedGoals, commands.GoalScheduledInfo{
@@ -925,6 +936,51 @@ func lspSummaryForCommands(manager *lsp.Manager) commands.LSPSummary {
 		}
 	}
 	return out
+}
+
+func (a *App) runScheduledGoal(ctx context.Context, item goal.ScheduledGoal) error {
+	if a == nil {
+		return fmt.Errorf("app unavailable")
+	}
+	goalID := strings.TrimSpace(item.GoalID)
+	if goalID == "" {
+		return fmt.Errorf("scheduled goal id is empty")
+	}
+	if a.CommandServices == nil || a.CommandServices.GoalResume == nil {
+		return fmt.Errorf("goal resume service unavailable")
+	}
+	info, err := a.CommandServices.GoalResume(goalID)
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(info.SessionID) == "" {
+		return fmt.Errorf("scheduled goal %s has no session", goalID)
+	}
+	sessionID := info.SessionID
+	h, _, err := a.NewHarness(&sessionID, a.Config.MaxTurns)
+	if err != nil {
+		return err
+	}
+	defer h.CloseEvents()
+	go drainHarnessEvents(h.Events())
+	prompt := fmt.Sprintf("继续执行后台 Goal。\n\nGoal ID: %s\n目标: %s\n\n请基于已恢复的历史上下文继续推进，完成后总结结果。", info.ID, info.Description)
+	userMsg := types.Message{
+		Role: types.RoleUser,
+		Parts: []types.ContentPart{
+			types.TextContent{Text: prompt},
+		},
+	}
+	_, err = h.Run(ctx, []types.Message{userMsg})
+	a.finishGoalFromMetadata(map[string]any{"goal_id": info.ID}, err)
+	if err != nil {
+		return err
+	}
+	return nil
+}
+
+func drainHarnessEvents(events <-chan harness.Event) {
+	for range events {
+	}
 }
 
 // RunInteractive 交互模式入口（CLI 流式输出）
