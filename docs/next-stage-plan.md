@@ -839,4 +839,5 @@ Acceptance checks:
 
 Current execution status:
 - Completed steps 1-3 in the first implementation pass: chat stream cleanup, sticky scroll control, and message/list typography.
-- Remaining follow-up: header/quickbar/mobile density and side panel hierarchy polish.
+- Completed steps 4-5 in the second implementation pass: header/quickbar/mobile density and side panel/session hierarchy polish.
+- Remaining follow-up: run longer real Web workflows and collect any remaining visual friction from actual use.

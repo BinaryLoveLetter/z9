@@ -1678,6 +1678,44 @@ Result: all command checks passed. Browser screenshot capture timed out twice in
 - Simplify narrow mobile navigation into fewer primary destinations.
 - Reduce Inspector visual density and improve session row hierarchy.
 
+## 2026-05-11 Web density and side panel comfort pass
+
+### Completed
+
+1. Header and shortcut density
+   - Added priority classes to header badges and hide lower-priority provider/permission badges on narrow layouts.
+   - Replaced the always-expanded shortcut strip with a compact quickbar.
+   - Quickbar now auto-collapses when a conversation has messages while keeping shortcuts and command search reachable.
+2. Mobile navigation
+   - Reduced mobile nav to Chat, Sessions, and Status.
+   - Status opens the Inspector area; Inspector tab changes stay under the Status mobile entry.
+   - Added a dedicated mobile status layout so the Inspector can use the full narrow viewport instead of sharing space with Chat.
+3. Runtime panel hierarchy
+   - Grouped Runtime metrics into Run, Automation, Project, and Tools sections.
+   - Reduced metric card visual weight so the panel scans more like a status board.
+4. Sessions panel hierarchy
+   - Session rows now show title, active state, message counts, and last update metadata in a two-line layout.
+   - Active session selection is more visible without changing the existing scroll ownership.
+5. Tests
+   - Updated Web template marker tests for the compact quickbar, three-item mobile nav, mobile status layout, Runtime groups, and session row hierarchy.
+
+### Verification
+
+```powershell
+go test -count=1 ./internal/app
+go test -count=1 ./...
+go vet ./...
+git diff --check
+```
+
+Browser smoke:
+- Restarted the local Web server at `http://localhost:9876`.
+- Reloaded the in-app browser and confirmed the updated template loaded.
+- Verified DOM markers for Status nav, quickbar toggle/search, and Send.
+- Confirmed browser console had no errors or warnings.
+
+Result: all command checks passed. Browser click verification for the Status panel timed out in the tooling; template tests cover the Status layout markers.
+
 ## 2026-05-11 Command center ranking
 
 ### Completed
