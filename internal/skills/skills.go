@@ -384,16 +384,16 @@ func (inj *Injector) BuildPrompt() string {
 
 // Manager 技能管理器
 type Manager struct {
-	loader   *Loader
-	renderer *Renderer
-	cache    []Skill
+	loader *Loader
+	budget int
+	cache  []Skill
 }
 
 // NewManager 创建管理器
 func NewManager(roots []string, budget int) *Manager {
 	return &Manager{
-		loader:   NewLoader(roots),
-		renderer: NewRenderer(NewBudget(budget)),
+		loader: NewLoader(roots),
+		budget: budget,
 	}
 }
 
@@ -412,7 +412,7 @@ func (m *Manager) GetPrompt() string {
 	if len(m.cache) == 0 {
 		m.Reload()
 	}
-	return m.renderer.Render(m.cache)
+	return NewRenderer(NewBudget(m.budget)).Render(m.cache)
 }
 
 // List 列出所有技能

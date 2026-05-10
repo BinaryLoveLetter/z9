@@ -170,6 +170,17 @@ P0 已完成：
 - 支持项目级 `.z9/skills/*/skill.md`。
 - 将技能渲染结果注入 system prompt。
 
+交付状态：
+
+- 已完成：`internal/skills` 可扫描项目级 `.z9/skills/*/skill.md`。
+- 已完成：`App.NewHarness` 会把项目级 Skills 渲染文本追加到 system prompt。
+- 已完成：Skills prompt 多次获取保持稳定，不会因 renderer 预算复用导致后续注入为空。
+
+剩余工作：
+
+- 暂未从 `.z9.toml` 配置额外 skills roots。
+- 暂未在 Web/TUI 状态面板展示已加载 Skills 列表。
+
 ### 5. LSP 诊断注入
 
 目标：

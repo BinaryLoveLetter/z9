@@ -15,6 +15,8 @@ import (
 	"github.com/z9-ai/z9/internal/hooks"
 	"github.com/z9-ai/z9/internal/provider"
 	"github.com/z9-ai/z9/internal/sandbox"
+	"github.com/z9-ai/z9/internal/skills"
+	"github.com/z9-ai/z9/internal/tools"
 	"github.com/z9-ai/z9/internal/types"
 )
 
@@ -480,6 +482,71 @@ func TestBuildServiceContextIncludesHookSummary(t *testing.T) {
 	}
 	if summary.ByEvent[string(hooks.EventPreToolUse)] != 1 {
 		t.Fatalf("ByEvent = %#v", summary.ByEvent)
+	}
+}
+
+func TestNewHarnessInjectsProjectSkills(t *testing.T) {
+	workingDir := t.TempDir()
+	skillDir := filepath.Join(workingDir, ".z9", "skills", "project-rule")
+	if err := os.MkdirAll(skillDir, 0700); err != nil {
+		t.Fatalf("MkdirAll failed: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(skillDir, "skill.md"), []byte(`---
+name: project-rule
+description: 项目规则
+when_to_use: 处理本项目任务时
+---
+始终遵循项目级技能。
+`), 0600); err != nil {
+		t.Fatalf("WriteFile failed: %v", err)
+	}
+
+	application := &App{
+		Config: &config.Config{
+			WorkingDir:          workingDir,
+			MaxTurns:            5,
+			MaxToolCallsPerTurn: 8,
+			PermissionMode:      types.ModeAcceptEdits,
+		},
+		MultiProvider: provider.NewMultiProvider(),
+		SkillManager:  skills.NewManager(projectSkillRoots(workingDir), 4000),
+	}
+	application.MultiProvider.Register(appTestProvider{})
+	application.MultiProvider.SetDefault(types.ProviderLocal)
+
+	h, _, err := application.NewHarness(nil, 5)
+	if err != nil {
+		t.Fatalf("NewHarness failed: %v", err)
+	}
+
+	if !strings.Contains(h.SystemPrompt(), "project-rule") {
+		t.Fatalf("system prompt missing skill name: %q", h.SystemPrompt())
+	}
+	if !strings.Contains(h.SystemPrompt(), "始终遵循项目级技能") {
+		t.Fatalf("system prompt missing skill content: %q", h.SystemPrompt())
+	}
+}
+
+type appTestProvider struct{}
+
+func (appTestProvider) SendMessages(context.Context, []types.Message, string, []tools.ToolDef) (*types.ProviderResponse, error) {
+	return nil, nil
+}
+
+func (appTestProvider) StreamResponse(context.Context, []types.Message, string, []tools.ToolDef) <-chan types.ProviderEvent {
+	ch := make(chan types.ProviderEvent)
+	close(ch)
+	return ch
+}
+
+func (appTestProvider) Model() types.Model {
+	return types.Model{
+		ID:               types.ModelID("app-test-model"),
+		Name:             "App Test",
+		Provider:         types.ProviderLocal,
+		APIModel:         "app-test-model",
+		ContextWindow:    128000,
+		DefaultMaxTokens: 4096,
 	}
 }
 

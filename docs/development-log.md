@@ -734,6 +734,40 @@ git diff --check
 
 - 会话恢复仍需要用户手动选择会话，尚未自动推荐最相关历史会话。
 
+## 2026-05-10 P2 项目级 Skills 注入
+
+### 完成内容
+
+1. App 注入链路
+   - `App.New` 会初始化项目级 `SkillManager`，扫描 `.z9/skills`。
+   - `NewHarness` 会把已渲染的项目 Skills 追加到 system prompt。
+   - 缺失 `.z9/skills` 时会静默跳过，不影响 Harness 创建。
+
+2. Skills 稳定性
+   - 修复 `skills.Manager.GetPrompt` 复用 renderer 导致预算被连续消费的问题。
+   - 多次创建 Harness 或多次读取 Skills prompt 时，渲染结果保持稳定。
+
+3. 诊断辅助
+   - `Harness` 新增只读 `SystemPrompt()`，用于测试和后续状态诊断。
+
+### 新增测试
+
+- `skills.Manager.GetPrompt` 多次调用结果稳定。
+- `NewHarness` 会把 `.z9/skills/*/skill.md` 的名称和内容注入 system prompt。
+
+### 自检结果
+
+```powershell
+go test -count=1 ./internal/skills ./internal/app ./internal/harness
+```
+
+结果：全部通过。
+
+### 已知限制
+
+- 暂未从 `.z9.toml` 配置额外 skills roots。
+- 暂未在 Web/TUI 状态面板展示已加载 Skills 列表。
+
 ## 2026-05-10 P1 Goal 历史列表与恢复执行
 
 ### 完成内容

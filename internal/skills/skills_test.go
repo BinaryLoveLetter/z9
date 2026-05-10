@@ -177,6 +177,27 @@ description: 代码审查技能
 	}
 }
 
+func TestManager_GetPromptStableAcrossCalls(t *testing.T) {
+	tmpDir := t.TempDir()
+	os.MkdirAll(filepath.Join(tmpDir, "project-rule"), 0755)
+	os.WriteFile(filepath.Join(tmpDir, "project-rule", "skill.md"), []byte(`---
+name: project-rule
+description: 项目规则
+---
+始终先阅读项目约定。
+`), 0644)
+
+	m := NewManager([]string{tmpDir}, 2000)
+	first := m.GetPrompt()
+	second := m.GetPrompt()
+	if first == "" || second == "" {
+		t.Fatalf("prompt should not be empty across calls: first=%q second=%q", first, second)
+	}
+	if first != second {
+		t.Fatalf("prompt should be stable across calls\nfirst=%q\nsecond=%q", first, second)
+	}
+}
+
 func contains(s, substr string) bool {
 	return len(s) >= len(substr) && (s == substr || len(s) > 0 && findInString(s, substr))
 }

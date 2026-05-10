@@ -23,6 +23,7 @@ import (
 	"github.com/z9-ai/z9/internal/provider"
 	"github.com/z9-ai/z9/internal/safety"
 	"github.com/z9-ai/z9/internal/sandbox"
+	"github.com/z9-ai/z9/internal/skills"
 	"github.com/z9-ai/z9/internal/tools"
 	"github.com/z9-ai/z9/internal/types"
 )
@@ -49,6 +50,7 @@ type App struct {
 	FileChecker      *safety.FileChecker
 	ExecPolicy       *safety.ExecPolicy
 	SandboxManager   *sandbox.Manager
+	SkillManager     *skills.Manager
 }
 
 // New 创建应用实例
@@ -119,6 +121,7 @@ func New(cfg *config.Config) (*App, error) {
 	app.AgentRegistry = agent.NewRegistry()
 	app.AgentMailbox = agent.NewMailbox()
 	app.GoalManager = goal.NewManager()
+	app.SkillManager = skills.NewManager(projectSkillRoots(cfg.WorkingDir), 12000)
 	if err := app.loadPersistedGoals(); err != nil {
 		return nil, fmt.Errorf("加载 Goal 状态失败: %w", err)
 	}
@@ -162,6 +165,9 @@ func (a *App) NewHarness(sessionID *string, maxTurns int) (*harness.Harness, *ty
 	}
 
 	systemPrompt := "你是 Z9，一个高效的 AI 编程智能体。你帮助用户完成软件工程任务。\n\n行为准则:\n- 始终用简体中文回复用户\n- 工具操作成功后不要再次验证（如不要 read 刚 write 的文件，不要 ls 刚创建的目录）\n- 当任务完成时直接总结结果，避免多余的检查步骤\n- 优先使用尽可能少的工具调用完成任务"
+	if skillPrompt := a.skillPrompt(); skillPrompt != "" {
+		systemPrompt += "\n\n" + skillPrompt
+	}
 
 	h := harness.New(defaultProvider, systemPrompt, tools.BuiltinTools(a.Config.WorkingDir), a.DB, sid, maxTurns, a.Config.MaxToolCallsPerTurn, a.Config.PermissionMode, a.PermissionEngine)
 	h.SetRuntime(a.ToolRuntime)
@@ -300,6 +306,20 @@ func hookHandlersFromConfig(entries []config.HookConfig, defaultSourcePath strin
 		handlers = append(handlers, handler)
 	}
 	return handlers, nil
+}
+
+func projectSkillRoots(workingDir string) []string {
+	if workingDir == "" {
+		return nil
+	}
+	return []string{filepath.Join(workingDir, ".z9", "skills")}
+}
+
+func (a *App) skillPrompt() string {
+	if a == nil || a.SkillManager == nil {
+		return ""
+	}
+	return strings.TrimSpace(a.SkillManager.GetPrompt())
 }
 
 func (a *App) loadPersistedGoals() error {

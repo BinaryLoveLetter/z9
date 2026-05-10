@@ -828,6 +828,13 @@ func (h *Harness) Model() types.Model {
 	return h.state.Provider.Model()
 }
 
+// SystemPrompt returns the current system prompt.
+func (h *Harness) SystemPrompt() string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.state.SystemPrompt
+}
+
 // SetRuntime 注入工具执行运行时扩展
 func (h *Harness) SetRuntime(runtime types.ToolRuntime) {
 	h.mu.Lock()
