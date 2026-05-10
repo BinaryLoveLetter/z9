@@ -90,8 +90,18 @@ type LSPSummary struct {
 	OpenFiles      []string          `json:"open_files,omitempty"`
 	ErrorCount     int               `json:"error_count"`
 	WarningCount   int               `json:"warning_count"`
+	Diagnostics    []LSPDiagnostic   `json:"diagnostics,omitempty"`
 	LastRefreshAt  time.Time         `json:"last_refresh_at,omitempty"`
 	LastRefreshErr string            `json:"last_refresh_error,omitempty"`
+}
+
+// LSPDiagnostic 是前端可浏览的单条诊断摘要。
+type LSPDiagnostic struct {
+	File     string `json:"file"`
+	Line     int    `json:"line"`
+	Column   int    `json:"column"`
+	Severity string `json:"severity"`
+	Message  string `json:"message"`
 }
 
 // SessionRecommendation 是历史会话相关性推荐结果。

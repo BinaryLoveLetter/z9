@@ -1273,3 +1273,54 @@ git diff --check
 
 - 当前 Plan / Goal 面板展示已有 Goal 与 scheduler 队列状态；后台 scheduler 仍未自动消费队列并长期运行 Harness。
 - Goal 事件以 active / complete / failed 为主，尚未实现更细粒度的 plan step / checkpoint 流式事件。
+
+## 2026-05-10 Web v0.3 剩余工作台能力闭环
+
+### 完成内容
+
+1. Diagnostics / Tests 面板
+   - `LSPSummary` 增加可浏览 diagnostics 列表，Web status 会返回文件、行列、severity 和 message。
+   - Web 右侧新增 Diagnostics 与 Tests 区块，诊断项可直接浏览，测试运行按包展示 pass/fail 和失败片段。
+   - `go test` 的 bash 工具结果会解析 package 状态、耗时和失败摘要，并与对应工具卡片互相定位。
+
+2. 会话历史搜索与推荐 UI
+   - Web 新增 `/api/session/recommend`，复用现有 `SessionRecommend` 服务，只返回会话安全摘要、分数和原因。
+   - Sessions 侧栏新增搜索框、推荐入口和推荐结果列表。
+   - 推荐结果可一键恢复会话；搜索只过滤本地会话列表，不自动切换上下文。
+
+3. Runtime / Logs / Git 状态面板
+   - `/api/status` 新增 Git 摘要：branch、dirty files、staged files 和最近提交。
+   - `/api/status` 新增运行日志摘要：最近错误、待处理权限数量、最近权限请求工具和最近 Hook 结果。
+   - Runtime / Workspace 侧栏补充 Git 与 Logs 区块，减少仅靠数字状态判断的盲区。
+
+4. 整体布局与移动端优化
+   - 右侧 inspector 增加折叠按钮和 Runtime / Workspace / Goal / Changes / Diagnostics / Commands tabs。
+   - 移动端新增顶部 Chat / Sessions / Runtime / Changes / Diagnostics 入口，Sessions 不再只能在桌面三栏中访问。
+   - 工具元数据、指标卡片、长路径、命令和代码区域在窄屏下使用单列和溢出裁切，降低布局溢出风险。
+
+### 新增测试
+
+- `TestHandleStatus`
+  - 覆盖 diagnostics、Git 和 Logs status 字段。
+- `TestHarnessEventToMapToolResultIncludesGoTestSummary`
+  - 覆盖 `go test` 输出解析、package pass/fail 和失败摘要。
+- `TestHandleSessionRecommendUsesService`
+  - 覆盖 Web 推荐接口参数透传和安全摘要输出。
+- `TestChatPageContainsEnhancedToolTimelineUI`
+  - 覆盖 Diagnostics / Tests / Git / 移动端入口 / inspector tabs 相关模板标记。
+
+### 自检结果
+
+```powershell
+go test -count=1 ./internal/app ./internal/commands
+go test ./...
+git diff --check
+```
+
+结果：全部通过。
+
+### 已知限制
+
+- Tests 面板当前优先解析 `go test` 文本输出；后续可扩展到 JSON 输出、pytest、cargo test 等格式。
+- Git 摘要通过短超时 `git` 命令读取，非 Git 工作目录会返回安全错误摘要，不阻断 Web status。
+- Runtime Logs 是轻量摘要，不持久化完整运行日志，也不记录工具输入或环境变量值。

@@ -900,6 +900,29 @@ func lspSummaryForCommands(manager *lsp.Manager) commands.LSPSummary {
 	if summary := manager.BuildDiagnosticsSummary(); summary != nil {
 		out.ErrorCount = summary.ErrorCount
 		out.WarningCount = summary.WarningCount
+		for _, file := range summary.Files {
+			for _, diag := range file.Errors {
+				out.Diagnostics = append(out.Diagnostics, commands.LSPDiagnostic{
+					File:     file.Path,
+					Line:     diag.Line + 1,
+					Column:   diag.Column + 1,
+					Severity: "error",
+					Message:  diag.Message,
+				})
+			}
+			for _, diag := range file.Warnings {
+				out.Diagnostics = append(out.Diagnostics, commands.LSPDiagnostic{
+					File:     file.Path,
+					Line:     diag.Line + 1,
+					Column:   diag.Column + 1,
+					Severity: "warning",
+					Message:  diag.Message,
+				})
+			}
+		}
+		if len(out.Diagnostics) > 20 {
+			out.Diagnostics = out.Diagnostics[:20]
+		}
 	}
 	return out
 }

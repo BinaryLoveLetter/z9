@@ -529,6 +529,13 @@ func TestHandleStatus(t *testing.T) {
 				OpenFiles:     []string{workingDir + "/main.go"},
 				ErrorCount:    2,
 				WarningCount:  1,
+				Diagnostics: []commands.LSPDiagnostic{{
+					File:     workingDir + "/main.go",
+					Line:     10,
+					Column:   2,
+					Severity: "error",
+					Message:  "undefined: thing",
+				}},
 			}
 		},
 	}
@@ -567,6 +574,8 @@ func TestHandleStatus(t *testing.T) {
 		LSP           commands.LSPSummary           `json:"lsp"`
 		GoalScheduler commands.GoalSchedulerSummary `json:"goal_scheduler"`
 		Goals         []commands.GoalInfo           `json:"goals"`
+		Git           webGitSummary                 `json:"git"`
+		Logs          webLogSummary                 `json:"logs"`
 	}
 	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
 		t.Fatalf("decode status: %v", err)
@@ -622,6 +631,15 @@ func TestHandleStatus(t *testing.T) {
 	}
 	if got.LSP.ActiveServers != 1 || got.LSP.ErrorCount != 2 || got.LSP.WarningCount != 1 {
 		t.Fatalf("unexpected lsp summary: %#v", got.LSP)
+	}
+	if len(got.LSP.Diagnostics) != 1 || got.LSP.Diagnostics[0].Severity != "error" {
+		t.Fatalf("unexpected lsp diagnostics: %#v", got.LSP.Diagnostics)
+	}
+	if got.Git.Branch == "" {
+		t.Fatalf("expected git summary: %#v", got.Git)
+	}
+	if got.Logs.RecentErrors == nil {
+		t.Fatalf("expected log summary: %#v", got.Logs)
 	}
 	if len(got.Commands) == 0 {
 		t.Fatal("expected commands in status response")
@@ -758,6 +776,40 @@ func TestHarnessEventToMapToolResultIncludesWriteDiff(t *testing.T) {
 	}
 }
 
+func TestHarnessEventToMapToolResultIncludesGoTestSummary(t *testing.T) {
+	state := make(map[string]webToolCallState)
+	harnessEventToMapWithState(harness.Event{
+		Type: harness.EventToolCall,
+		Data: harness.ToolCallData{
+			ID:     "call-test",
+			Name:   "bash",
+			Input:  map[string]any{"command": "go test ./..."},
+			Status: "running",
+		},
+	}, state)
+
+	resultEvt := harnessEventToMapWithState(harness.Event{
+		Type: harness.EventToolResult,
+		Data: harness.ToolResultData{
+			CallID:  "call-test",
+			Name:    "bash",
+			Content: "ok  \tgithub.com/z9-ai/z9/internal/app\t0.12s\nFAIL\tgithub.com/z9-ai/z9/internal/web\t0.01s\n--- FAIL: TestThing (0.00s)\n",
+			IsError: true,
+		},
+	}, state)
+	resultData := resultEvt["data"].(map[string]any)
+	summary, ok := resultData["test_summary"].(*webTestSummary)
+	if !ok || summary == nil {
+		t.Fatalf("expected test summary, got %#v", resultData["test_summary"])
+	}
+	if summary.Status != "failed" || len(summary.Packages) != 2 || len(summary.Failures) != 1 {
+		t.Fatalf("unexpected test summary: %#v", summary)
+	}
+	if summary.Packages[0].Status != "passed" || summary.Packages[1].Status != "failed" {
+		t.Fatalf("unexpected package statuses: %#v", summary.Packages)
+	}
+}
+
 func TestWebGoalEventFromMetadata(t *testing.T) {
 	evt := webGoalEventFromMetadata(map[string]any{
 		"goal_id":      "goal-1",
@@ -781,17 +833,32 @@ func TestChatPageContainsEnhancedToolTimelineUI(t *testing.T) {
 	required := []string{
 		"var toolCards={}",
 		"var changes=[]",
+		"var testSummaries=[]",
 		"var activeGoal=null",
+		"function setInspectorTab",
 		"function buildToolCard",
 		"function finishToolCard",
 		"function recordChange",
+		"function recordTestSummary",
 		"function renderChanges",
+		"function renderDiagnostics",
+		"function renderTests",
+		"function renderGit",
+		"function renderLogs",
+		"function recommendSessions",
 		"function renderGoals",
 		"function handleGoalUpdate",
 		"function toolSection",
 		"function addFlow",
 		`<span>Changes</span><span id="chgCount">0</span>`,
 		`<span>Plan / Goal</span><span id="goalCount">0</span>`,
+		`<span>Diagnostics</span><span id="diagCount">0</span>`,
+		`<span>Tests</span><span id="testCount">0</span>`,
+		`<span>Git</span><span id="gitBranch">unknown</span>`,
+		`id="sessionSearch"`,
+		`data-panel="diagnostics"`,
+		`class="mobile-nav"`,
+		"function setMobileView",
 		"tool-state running",
 		"tool-copy",
 		"chg-list",
@@ -932,6 +999,44 @@ func TestHandleNewSessionAndSessionUseDB(t *testing.T) {
 	}
 	if len(got.Messages) != 1 || got.Messages[0].Role != "user" || got.Messages[0].Content != "hello db" {
 		t.Fatalf("unexpected messages: %#v", got.Messages)
+	}
+}
+
+func TestHandleSessionRecommendUsesService(t *testing.T) {
+	now := time.Now()
+	svc := &commands.ServiceContext{
+		SessionRecommend: func(query string, currentSessionID string, limit int) ([]commands.SessionRecommendation, error) {
+			if query != "retry" || currentSessionID != "current" || limit != 3 {
+				t.Fatalf("unexpected recommend args: query=%q current=%q limit=%d", query, currentSessionID, limit)
+			}
+			return []commands.SessionRecommendation{{
+				Session: types.Session{
+					ID:           "session-related",
+					Title:        "retry workflow",
+					MessageCount: 4,
+					CreatedAt:    now,
+					UpdatedAt:    now,
+				},
+				Score:  9.5,
+				Reason: "关键词匹配",
+			}}, nil
+		},
+	}
+	srv := &webServer{app: &App{CommandServices: svc}}
+	req := httptest.NewRequest(http.MethodGet, "/api/session/recommend?q=retry&current_session_id=current&limit=3", nil)
+	rr := httptest.NewRecorder()
+
+	srv.handleSessionRecommend(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d", rr.Code)
+	}
+	var got []webSessionRecommendationInfo
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode recommendations: %v", err)
+	}
+	if len(got) != 1 || got[0].ID != "session-related" || got[0].Score != 9.5 {
+		t.Fatalf("unexpected recommendations: %#v", got)
 	}
 }
 

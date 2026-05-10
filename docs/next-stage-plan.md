@@ -382,38 +382,58 @@ P0 已完成：
 
 ### 4. Diagnostics / Tests 面板
 
-状态：下一项。
+状态：已完成。
 
-计划：
+交付内容：
 - 将 LSP diagnostics 从 Runtime 数字升级为可浏览列表。
 - 增加测试运行摘要区域，优先解析 `go test` 工具输出中的 package、pass/fail 和错误片段。
 - 工具结果与 diagnostics / tests 面板互相定位。
 
+验证：
+- `go test -count=1 ./internal/app ./internal/commands`
+- `go test ./...`
+- `git diff --check`
+
 ### 5. 会话历史搜索与推荐 UI
 
-状态：待开始。
+状态：已完成。
 
-计划：
+交付内容：
 - Sessions 侧栏增加搜索框和推荐入口。
 - Web 直接调用现有 `SessionRecommend` 服务，展示匹配分、标题、最近消息和恢复按钮。
 - 新任务输入时根据关键词提示相关历史会话，但不自动切换。
 
+验证：
+- `go test -count=1 ./internal/app ./internal/commands`
+- `go test ./...`
+- `git diff --check`
+
 ### 6. Runtime / Logs / Git 状态面板
 
-状态：待开始。
+状态：已完成。
 
-计划：
+交付内容：
 - Runtime 面板拆分为模型、权限、沙箱、Hooks、LSP、Goal、Git 七类状态。
 - 新增 Git 摘要：当前分支、dirty 文件数、staged 文件数、最近提交。
 - 新增运行日志摘要：最近错误、最近权限请求、最近 hook 结果。
 
+验证：
+- `go test -count=1 ./internal/app ./internal/commands`
+- `go test ./...`
+- `git diff --check`
+
 ### 7. 整体布局与移动端优化
 
-状态：待开始。
+状态：已完成。
 
-计划：
+交付内容：
 - 桌面端保留三栏，但让右侧 inspector 可折叠。
 - 移动端把 Sessions / Runtime / Changes 改为顶部 tab 或底部抽屉。
 - 检查按钮、工具卡、长路径、长命令和代码块在窄屏不溢出。
 
-当前剩余：4 项，下一步按顺序执行“Diagnostics / Tests 面板”。
+验证：
+- `go test -count=1 ./internal/app ./internal/commands`
+- `go test ./...`
+- `git diff --check`
+
+当前剩余：0 项，Web v0.3 计划内 7 项已完成。
