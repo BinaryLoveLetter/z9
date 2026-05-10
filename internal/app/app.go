@@ -459,6 +459,9 @@ func (a *App) buildServiceContext() *commands.ServiceContext {
 		SkillSummary: func() commands.SkillSummary {
 			return skillSummaryForCommands(a.SkillManager)
 		},
+		SandboxSummary: func() commands.SandboxSummary {
+			return sandboxSummaryForCommands(a.SandboxManager)
+		},
 	}
 
 	if a.GoalManager != nil {
@@ -640,6 +643,20 @@ func skillSummaryForCommands(manager *skills.Manager) commands.SkillSummary {
 		})
 	}
 	return out
+}
+
+func sandboxSummaryForCommands(manager *sandbox.Manager) commands.SandboxSummary {
+	if manager == nil {
+		return commands.SandboxSummary{Level: "none", Driver: "none"}
+	}
+	status := manager.Status()
+	return commands.SandboxSummary{
+		Enabled:         status.Enabled,
+		Level:           status.Level,
+		Driver:          status.Driver,
+		NativeAvailable: status.NativeAvailable,
+		FallbackReason:  status.FallbackReason,
+	}
 }
 
 func goalSchedulerSummaryForCommands(scheduler *goal.Scheduler) commands.GoalSchedulerSummary {

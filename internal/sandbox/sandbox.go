@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -57,6 +58,14 @@ type Config struct {
 	Timeout         time.Duration `json:"timeout"`
 	AllowedCommands []string      `json:"allowed_commands"`
 	DeniedCommands  []string      `json:"denied_commands"`
+}
+
+type Status struct {
+	Enabled         bool   `json:"enabled"`
+	Level           string `json:"level"`
+	Driver          string `json:"driver"`
+	NativeAvailable bool   `json:"native_available"`
+	FallbackReason  string `json:"fallback_reason,omitempty"`
 }
 
 // DefaultConfig 默认沙箱配置
@@ -117,6 +126,15 @@ func NewPolicySandbox(config Config) *PolicySandbox {
 
 func (s *PolicySandbox) SandboxLevel() Level {
 	return LevelPolicy
+}
+
+func (s *PolicySandbox) Status() Status {
+	return Status{
+		Enabled:         true,
+		Level:           LevelPolicy.String(),
+		Driver:          "policy",
+		NativeAvailable: true,
+	}
 }
 
 // Validate 策略级验证
@@ -201,8 +219,13 @@ func (s *PolicySandbox) Wrap(ctx context.Context, cmd *exec.Cmd) (*exec.Cmd, err
 type PlatformSandbox struct {
 	config    Config
 	inner     *PolicySandbox
+	driver    string
 	cleanupMu sync.Mutex
 	cleanups  map[*exec.Cmd]func()
+
+	mu             sync.Mutex
+	nativeUsed     bool
+	fallbackReason string
 }
 
 // NewPlatformSandbox 创建平台沙箱
@@ -210,12 +233,29 @@ func NewPlatformSandbox(config Config) *PlatformSandbox {
 	return &PlatformSandbox{
 		config:   config,
 		inner:    NewPolicySandbox(config),
+		driver:   platformDriverName(),
 		cleanups: make(map[*exec.Cmd]func()),
 	}
 }
 
 func (s *PlatformSandbox) SandboxLevel() Level {
 	return LevelPlatform
+}
+
+func (s *PlatformSandbox) Status() Status {
+	if s == nil {
+		return Status{Enabled: false, Level: LevelNone.String(), Driver: "none"}
+	}
+	s.mu.Lock()
+	fallbackReason := s.fallbackReason
+	s.mu.Unlock()
+	return Status{
+		Enabled:         true,
+		Level:           LevelPlatform.String(),
+		Driver:          s.driver,
+		NativeAvailable: platformNativeAvailable(),
+		FallbackReason:  fallbackReason,
+	}
 }
 
 func (s *PlatformSandbox) Validate(cmd string, args []string) error {
@@ -236,11 +276,61 @@ func (s *PlatformSandbox) Wrap(ctx context.Context, cmd *exec.Cmd) (*exec.Cmd, e
 	}
 }
 
+func platformDriverName() string {
+	switch runtime.GOOS {
+	case "windows":
+		return "restricted_token"
+	case "darwin":
+		return "seatbelt"
+	case "linux":
+		return "bubblewrap"
+	default:
+		return "none"
+	}
+}
+
+func platformNativeAvailable() bool {
+	switch runtime.GOOS {
+	case "windows":
+		return true
+	case "darwin":
+		_, err := exec.LookPath("sandbox-exec")
+		return err == nil
+	case "linux":
+		_, err := exec.LookPath("bwrap")
+		return err == nil
+	default:
+		return false
+	}
+}
+
+func (s *PlatformSandbox) markNativeUsed() {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.nativeUsed = true
+	s.fallbackReason = ""
+}
+
+func (s *PlatformSandbox) markFallback(reason string) {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.nativeUsed = false
+	s.fallbackReason = reason
+}
+
 // wrapDarwin macOS — 使用 sandbox-exec（Seatbelt）
 // 参考: Codex sandboxing/src/seatbelt.rs
 func (s *PlatformSandbox) wrapDarwin(ctx context.Context, cmd *exec.Cmd) (*exec.Cmd, error) {
 	// 检查 sandbox-exec 是否可用
-	if _, err := exec.LookPath("sandbox-exec"); err != nil {
+	sandboxExec, err := exec.LookPath("sandbox-exec")
+	if err != nil {
+		s.markFallback("sandbox-exec not found")
 		// 降级到策略层
 		return cmd, nil
 	}
@@ -248,6 +338,7 @@ func (s *PlatformSandbox) wrapDarwin(ctx context.Context, cmd *exec.Cmd) (*exec.
 	// 构建 Seatbelt 策略
 	profile := s.buildSeatbeltProfile()
 	if profile == "" {
+		s.markFallback("seatbelt profile is empty")
 		return cmd, nil
 	}
 
@@ -259,13 +350,14 @@ func (s *PlatformSandbox) wrapDarwin(ctx context.Context, cmd *exec.Cmd) (*exec.
 	}
 	newArgs = append(newArgs, originalArgs...)
 
-	wrapped := exec.CommandContext(ctx, "sandbox-exec", newArgs...)
-	wrapped.Env = cmd.Env
+	wrapped := exec.CommandContext(ctx, sandboxExec, newArgs...)
+	wrapped.Env = ensureCommandEnv(cmd.Env)
 	wrapped.Dir = cmd.Dir
 	wrapped.Stdin = cmd.Stdin
 	wrapped.Stdout = cmd.Stdout
 	wrapped.Stderr = cmd.Stderr
 
+	s.markNativeUsed()
 	return wrapped, nil
 }
 
@@ -278,17 +370,33 @@ func (s *PlatformSandbox) buildSeatbeltProfile() string {
 	// 基础系统权限
 	sb.WriteString("(allow sysctl-read)\n")
 	sb.WriteString("(allow signal (target self))\n")
-	sb.WriteString("(allow process-exec (literal \"/usr/bin/*\"))\n")
-	sb.WriteString("(allow process-exec (literal \"/bin/*\"))\n")
+	sb.WriteString("(allow process-exec)\n")
 
 	// 可读路径
 	for _, path := range s.config.ReadablePaths {
-		sb.WriteString(fmt.Sprintf("(allow file-read* (subpath \"%s\"))\n", path))
+		clean := cleanSeatbeltPath(path)
+		if clean == "" {
+			continue
+		}
+		sb.WriteString(fmt.Sprintf("(allow file-read* (subpath %q))\n", clean))
 	}
 
 	// 可写路径
 	for _, path := range s.config.WritablePaths {
-		sb.WriteString(fmt.Sprintf("(allow file-write* (subpath \"%s\"))\n", path))
+		clean := cleanSeatbeltPath(path)
+		if clean == "" {
+			continue
+		}
+		sb.WriteString(fmt.Sprintf("(allow file-read* (subpath %q))\n", clean))
+		sb.WriteString(fmt.Sprintf("(allow file-write* (subpath %q))\n", clean))
+	}
+
+	for _, path := range s.config.DeniedPaths {
+		clean := cleanSeatbeltPath(path)
+		if clean == "" {
+			continue
+		}
+		sb.WriteString(fmt.Sprintf("(deny file-read* file-write* (subpath %q))\n", clean))
 	}
 
 	// 网络
@@ -303,44 +411,80 @@ func (s *PlatformSandbox) buildSeatbeltProfile() string {
 // 参考: Codex sandboxing/src/bwrap.rs
 func (s *PlatformSandbox) wrapLinux(ctx context.Context, cmd *exec.Cmd) (*exec.Cmd, error) {
 	// 检查 bubblewrap 是否可用
-	if _, err := exec.LookPath("bwrap"); err != nil {
+	bwrap, err := exec.LookPath("bwrap")
+	if err != nil {
+		s.markFallback("bwrap not found")
 		return cmd, nil
 	}
 
-	// 构建 bwrap 参数
-	bwrapArgs := []string{
-		"--unshare-all",
-		"--die-with-parent",
-		"--proc", "/proc",
-		"--dev", "/dev",
-	}
+	bwrapArgs := s.buildBubblewrapArgs(cmd)
 
-	// 文件系统绑定挂载
-	for _, path := range s.config.ReadablePaths {
-		bwrapArgs = append(bwrapArgs, "--ro-bind", path, path)
-	}
-	for _, path := range s.config.WritablePaths {
-		bwrapArgs = append(bwrapArgs, "--bind", path, path)
-	}
-
-	// 网络隔离
-	if !s.config.NetworkAllowed {
-		bwrapArgs = append(bwrapArgs, "--unshare-net")
-	}
-
-	// 原命令
-	bwrapArgs = append(bwrapArgs, "--")
-	originalArgs := append([]string{cmd.Path}, cmd.Args[1:]...)
-	bwrapArgs = append(bwrapArgs, originalArgs...)
-
-	wrapped := exec.CommandContext(ctx, "bwrap", bwrapArgs...)
-	wrapped.Env = cmd.Env
+	wrapped := exec.CommandContext(ctx, bwrap, bwrapArgs...)
+	wrapped.Env = ensureCommandEnv(cmd.Env)
 	wrapped.Dir = cmd.Dir
 	wrapped.Stdin = cmd.Stdin
 	wrapped.Stdout = cmd.Stdout
 	wrapped.Stderr = cmd.Stderr
 
+	s.markNativeUsed()
 	return wrapped, nil
+}
+
+func (s *PlatformSandbox) buildBubblewrapArgs(cmd *exec.Cmd) []string {
+	args := []string{
+		"--unshare-all",
+		"--die-with-parent",
+		"--proc", "/proc",
+		"--dev", "/dev",
+		"--tmpfs", "/tmp",
+		"--ro-bind-try", "/usr", "/usr",
+		"--ro-bind-try", "/bin", "/bin",
+		"--ro-bind-try", "/lib", "/lib",
+		"--ro-bind-try", "/lib64", "/lib64",
+		"--ro-bind-try", "/etc", "/etc",
+	}
+
+	for _, path := range s.config.ReadablePaths {
+		clean := cleanUnixPath(path)
+		if clean == "" {
+			continue
+		}
+		args = append(args, "--ro-bind-try", clean, clean)
+	}
+	for _, path := range s.config.WritablePaths {
+		clean := cleanUnixPath(path)
+		if clean == "" {
+			continue
+		}
+		args = append(args, "--bind-try", clean, clean)
+	}
+	for _, path := range s.config.DeniedPaths {
+		clean := cleanUnixPath(path)
+		if clean == "" {
+			continue
+		}
+		args = append(args, "--tmpfs", clean)
+	}
+
+	if !s.config.NetworkAllowed {
+		args = append(args, "--unshare-net")
+	}
+
+	if cmd == nil {
+		return args
+	}
+	executable := cmd.Path
+	if executable == "" && len(cmd.Args) > 0 {
+		executable = cmd.Args[0]
+	}
+	if executable == "" {
+		return args
+	}
+	args = append(args, "--", executable)
+	if len(cmd.Args) > 1 {
+		args = append(args, cmd.Args[1:]...)
+	}
+	return args
 }
 
 // wrapWindows Windows — 使用 Restricted Token
@@ -399,6 +543,40 @@ func setCommandEnv(env []string, kv string) []string {
 		}
 	}
 	return append(env, kv)
+}
+
+func ensureCommandEnv(env []string) []string {
+	if env != nil {
+		return env
+	}
+	return os.Environ()
+}
+
+func cleanSeatbeltPath(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return ""
+	}
+	clean := filepath.ToSlash(filepath.Clean(raw))
+	if clean == "." {
+		return ""
+	}
+	return clean
+}
+
+func cleanUnixPath(raw string) string {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return ""
+	}
+	clean := filepath.ToSlash(filepath.Clean(raw))
+	if clean == "." {
+		return ""
+	}
+	if !path.IsAbs(clean) {
+		return ""
+	}
+	return path.Clean(clean)
 }
 
 // ============================================================================
@@ -478,6 +656,28 @@ func (m *Manager) CleanupCommand(cmd *exec.Cmd) {
 }
 
 // Level 返回当前沙箱层级
+func (m *Manager) Status() Status {
+	if m == nil || !m.config.Enabled || m.sandbox == nil {
+		return Status{
+			Enabled: false,
+			Level:   LevelNone.String(),
+			Driver:  "none",
+		}
+	}
+	reporter, ok := m.sandbox.(interface {
+		Status() Status
+	})
+	if ok {
+		return reporter.Status()
+	}
+	return Status{
+		Enabled:         true,
+		Level:           m.sandbox.SandboxLevel().String(),
+		Driver:          "unknown",
+		NativeAvailable: m.sandbox.SandboxLevel() == LevelPolicy,
+	}
+}
+
 func unwrapShellCommand(cmd *exec.Cmd) (string, bool) {
 	if cmd == nil || len(cmd.Args) < 2 {
 		return "", false

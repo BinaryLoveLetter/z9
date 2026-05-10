@@ -337,6 +337,7 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 		Commands       []commandInfo                 `json:"commands"`
 		Hooks          commands.HookSummary          `json:"hooks"`
 		Skills         commands.SkillSummary         `json:"skills"`
+		Sandbox        commands.SandboxSummary       `json:"sandbox"`
 		GoalScheduler  commands.GoalSchedulerSummary `json:"goal_scheduler"`
 	}
 
@@ -354,6 +355,7 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 			ByScope: map[string]int{},
 			Skills:  []commands.SkillInfo{},
 		},
+		Sandbox:       commands.SandboxSummary{Level: "unknown", Driver: "unknown"},
 		GoalScheduler: commands.GoalSchedulerSummary{State: "stopped"},
 	}
 	if s.cfg != nil {
@@ -392,6 +394,9 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 		if svc.SkillSummary != nil {
 			out.Skills = svc.SkillSummary()
 		}
+		if svc.SandboxSummary != nil {
+			out.Sandbox = svc.SandboxSummary()
+		}
 		if svc.GoalScheduler != nil {
 			out.GoalScheduler = svc.GoalScheduler()
 		}
@@ -404,6 +409,7 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	if s.app != nil && s.app.SandboxManager != nil {
 		out.SandboxLevel = s.app.SandboxManager.Level().String()
+		out.Sandbox = sandboxSummaryForCommands(s.app.SandboxManager)
 	}
 	if s.app != nil && s.app.CommandRegistry != nil {
 		for _, def := range s.app.CommandRegistry.List() {
@@ -1561,6 +1567,16 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 
 function safeText(v){return v==null||v===''?'-':String(v);}
 function setText(id,v){var el=document.getElementById(id);if(el)el.textContent=safeText(v);}
+function setSandboxStatus(d){
+  var el=document.getElementById('rtSandbox');if(!el)return;
+  var s=d&&d.sandbox?d.sandbox:{};
+  var level=s.level||d.sandbox_level||'unknown';
+  var text=level;
+  if(s.driver)text+=' / '+s.driver;
+  if(s.native_available===false)text+=' / fallback';
+  el.textContent=safeText(text);
+  el.title=s.fallback_reason||text;
+}
 function xhrJSON(method,url,body,cb){
   var x=new XMLHttpRequest();
   x.open(method,url,true);
@@ -1617,7 +1633,7 @@ function renderStatus(){
   setText('rtModel',d.model);
   setText('rtProvider',d.provider);
   setText('rtPerm',d.permission_mode);
-  setText('rtSandbox',d.sandbox_level);
+  setSandboxStatus(d);
   setText('rtWorkdir',d.working_dir);
   setText('rtTurns',d.max_turns||0);
   setText('cmdCount',(d.commands&&d.commands.length)||0);

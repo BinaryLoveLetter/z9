@@ -1,5 +1,35 @@
 # Z9 开发记录
 
+## 2026-05-10 P1 Linux/macOS 平台沙箱增强
+
+### 完成内容
+
+1. Unix 平台沙箱增强
+   - Linux `PlatformSandbox` 使用 `bwrap` 真实路径包装命令，补齐 `/usr`、`/bin`、`/lib`、`/lib64`、`/etc` 只读绑定、`/tmp` 临时挂载和可读/可写/拒绝路径映射。
+   - macOS Seatbelt profile 修正为统一允许 `process-exec`，路径统一清理和转义，并支持 denied paths 生成读写拒绝规则。
+   - 缺少 `bwrap` 或 `sandbox-exec` 时保留策略层降级执行，并记录明确 fallback reason。
+2. 沙箱可观测性
+   - `sandbox.Manager.Status()` 返回 enabled、level、driver、native_available 和 fallback_reason。
+   - `/doctor` 展示沙箱驱动、原生能力可用状态和降级原因。
+   - Web `/api/status` 返回 `sandbox` 摘要，Runtime 面板展示沙箱层级、驱动和 fallback 状态。
+3. 测试覆盖
+   - 新增 disabled sandbox status、Linux bubblewrap 参数构造、macOS Seatbelt 路径转义测试。
+   - `/doctor` 和 Web status 均覆盖 sandbox summary 输出。
+
+### 自检结果
+
+```powershell
+go test -count=1 ./internal/sandbox
+go test -count=1 ./internal/commands ./internal/app
+```
+
+结果：全部通过。
+
+### 已知限制
+
+- Linux/macOS 强隔离依赖系统安装 `bwrap` 或 `sandbox-exec`；缺失时会降级到现有 policy 校验并在诊断中暴露原因。
+- 本次未实现 Linux Landlock，也未接入 macOS/Unix 文件系统 ACL 级别的更强策略。
+
 ## 2026-05-10 P1 Windows Sandbox Restricted Token
 
 ### 完成内容

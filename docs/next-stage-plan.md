@@ -80,6 +80,9 @@ P0 已完成：
 - `SandboxEnabled=false` 可真实禁用 sandbox。
 - 已完成：Windows 默认 sandbox level 升级到 `platform`，Bash 子进程会通过 Restricted Token 启动，并保留 `Z9_SANDBOX_ENABLED` 诊断环境标识。
 - 已完成：`ToolRuntime.CleanupCommand` 会在 Bash 命令结束后释放平台沙箱资源，避免 Windows token 句柄泄漏。
+- 已完成：Linux `bubblewrap` 参数补齐系统只读绑定、`/tmp` 临时挂载、可读/可写/拒绝路径映射与网络隔离开关。
+- 已完成：macOS Seatbelt profile 支持安全路径转义、可写路径读写授权和 denied paths 读写拒绝规则。
+- 已完成：`/doctor` 和 Web `/api/status` 展示 sandbox driver、native available 与 fallback reason。
 
 已覆盖测试：
 
@@ -89,10 +92,13 @@ P0 已完成：
 - 禁用沙箱时允许未知命令。
 - Windows 平台会为命令附加 Restricted Token。
 - Windows Restricted Token 可以实际启动安全命令。
+- Linux bubblewrap 参数构造覆盖系统绑定、项目路径、拒绝路径、网络隔离和原命令分隔符。
+- macOS Seatbelt profile 覆盖路径转义、process exec、可写路径和 denied paths。
+- `/doctor` 与 Web status 覆盖 sandbox summary 输出。
 
 剩余工作：
 
-- Linux/macOS 平台沙箱仍需进一步验证和增强。
+- Sandbox 当前阶段闭环完成；后续如需更强隔离，再接入 Linux Landlock、Windows Job Object 或平台 ACL 级策略。
 
 ### 4. 接入 Hooks
 

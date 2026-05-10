@@ -69,6 +69,16 @@ type ServiceContext struct {
 	SessionList      func() ([]types.Session, error)
 	HookSummary      func() HookSummary
 	SkillSummary     func() SkillSummary
+	SandboxSummary   func() SandboxSummary
+}
+
+// SandboxSummary 沙箱状态摘要。
+type SandboxSummary struct {
+	Enabled         bool   `json:"enabled"`
+	Level           string `json:"level"`
+	Driver          string `json:"driver"`
+	NativeAvailable bool   `json:"native_available"`
+	FallbackReason  string `json:"fallback_reason,omitempty"`
 }
 
 // GoalInfo 目标信息（给命令层使用）
@@ -703,6 +713,14 @@ func (h *doctorHandler) Handle(ctx context.Context, args []string, sessionCtx Co
 		sb.WriteString(fmt.Sprintf("默认 Provider: %s\n", h.svc.DefaultProvider))
 		sb.WriteString(fmt.Sprintf("权限模式:    %s\n", h.svc.PermissionMode))
 		sb.WriteString(fmt.Sprintf("沙箱层级:    %s\n", h.svc.SandboxLevel))
+		if h.svc.SandboxSummary != nil {
+			summary := h.svc.SandboxSummary()
+			sb.WriteString(fmt.Sprintf("沙箱驱动:    %s\n", summary.Driver))
+			sb.WriteString(fmt.Sprintf("原生可用:    %t\n", summary.NativeAvailable))
+			if summary.FallbackReason != "" {
+				sb.WriteString(fmt.Sprintf("沙箱降级:    %s\n", summary.FallbackReason))
+			}
+		}
 		sb.WriteString(fmt.Sprintf("数据目录:    %s\n", h.svc.DBPath))
 		sb.WriteString(fmt.Sprintf("最大轮次:    %d\n", h.svc.MaxTurns))
 

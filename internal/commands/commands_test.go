@@ -219,6 +219,39 @@ func TestDoctorCommandIncludesHookSummary(t *testing.T) {
 	}
 }
 
+func TestDoctorCommandIncludesSandboxSummary(t *testing.T) {
+	svc := &ServiceContext{
+		WorkingDir:     t.TempDir(),
+		PermissionMode: types.ModePlan,
+		SandboxLevel:   "platform",
+		SandboxSummary: func() SandboxSummary {
+			return SandboxSummary{
+				Enabled:         true,
+				Level:           "platform",
+				Driver:          "bubblewrap",
+				NativeAvailable: false,
+				FallbackReason:  "bwrap not found",
+			}
+		},
+	}
+	reg := NewRegistry()
+	reg.RegisterAll(BuiltinCommands(svc))
+
+	cmd, ok := reg.Get("/doctor")
+	if !ok {
+		t.Fatal("/doctor not registered")
+	}
+	result, err := cmd.Handler.Handle(context.Background(), nil, CommandContext{WorkingDir: svc.WorkingDir})
+	if err != nil {
+		t.Fatalf("Handle failed: %v", err)
+	}
+	for _, want := range []string{"bubblewrap", "false", "bwrap not found"} {
+		if !strings.Contains(result.Content, want) {
+			t.Fatalf("doctor output missing %q: %s", want, result.Content)
+		}
+	}
+}
+
 func TestDoctorCommandIncludesSkillSummary(t *testing.T) {
 	svc := &ServiceContext{
 		WorkingDir:     t.TempDir(),

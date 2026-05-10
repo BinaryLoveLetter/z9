@@ -62,6 +62,67 @@ func TestDefaultConfig_UsesPlatformSandboxOnWindows(t *testing.T) {
 	}
 }
 
+func TestManagerStatus_Disabled(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.Enabled = false
+	manager := NewManager(cfg)
+
+	status := manager.Status()
+	if status.Enabled || status.Level != "none" || status.Driver != "none" {
+		t.Fatalf("unexpected disabled status: %#v", status)
+	}
+}
+
+func TestPlatformSandbox_BubblewrapArgs(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.ReadablePaths = []string{"/repo", "relative"}
+	cfg.WritablePaths = []string{"/repo/out"}
+	cfg.DeniedPaths = []string{"/repo/.git"}
+	cfg.NetworkAllowed = false
+	s := NewPlatformSandbox(cfg)
+	cmd := exec.CommandContext(context.Background(), "/bin/sh", "-c", "echo ok")
+
+	args := s.buildBubblewrapArgs(cmd)
+	joined := strings.Join(args, " ")
+	for _, want := range []string{
+		"--unshare-all",
+		"--die-with-parent",
+		"--tmpfs /tmp",
+		"--ro-bind-try /repo /repo",
+		"--bind-try /repo/out /repo/out",
+		"--tmpfs /repo/.git",
+		"--unshare-net",
+		"-- /bin/sh -c echo ok",
+	} {
+		if !strings.Contains(joined, want) {
+			t.Fatalf("bubblewrap args missing %q in %#v", want, args)
+		}
+	}
+	if strings.Contains(joined, "relative") {
+		t.Fatalf("relative paths should be ignored in bubblewrap args: %#v", args)
+	}
+}
+
+func TestPlatformSandbox_SeatbeltProfileEscapesPaths(t *testing.T) {
+	cfg := DefaultConfig()
+	cfg.ReadablePaths = []string{`/tmp/read "quoted"`}
+	cfg.WritablePaths = []string{"/tmp/write"}
+	cfg.DeniedPaths = []string{"/tmp/write/.git"}
+	s := NewPlatformSandbox(cfg)
+
+	profile := s.buildSeatbeltProfile()
+	for _, want := range []string{
+		`(allow process-exec)`,
+		`(allow file-read* (subpath "/tmp/read \"quoted\""))`,
+		`(allow file-write* (subpath "/tmp/write"))`,
+		`(deny file-read* file-write* (subpath "/tmp/write/.git"))`,
+	} {
+		if !strings.Contains(profile, want) {
+			t.Fatalf("seatbelt profile missing %q in:\n%s", want, profile)
+		}
+	}
+}
+
 func TestPlatformSandbox_WrapWindowsRestrictedToken(t *testing.T) {
 	if runtime.GOOS != "windows" {
 		t.Skip("windows-only restricted token check")

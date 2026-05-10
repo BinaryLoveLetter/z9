@@ -459,6 +459,15 @@ func TestHandleStatus(t *testing.T) {
 		PermissionMode:  types.ModePlan,
 		SandboxLevel:    "restricted",
 		MaxTurns:        12,
+		SandboxSummary: func() commands.SandboxSummary {
+			return commands.SandboxSummary{
+				Enabled:         true,
+				Level:           "platform",
+				Driver:          "bubblewrap",
+				NativeAvailable: false,
+				FallbackReason:  "bwrap not found",
+			}
+		},
 		HookSummary: func() commands.HookSummary {
 			return commands.HookSummary{
 				TotalHandlers: 1,
@@ -526,6 +535,7 @@ func TestHandleStatus(t *testing.T) {
 		} `json:"commands"`
 		Hooks         commands.HookSummary          `json:"hooks"`
 		Skills        commands.SkillSummary         `json:"skills"`
+		Sandbox       commands.SandboxSummary       `json:"sandbox"`
 		GoalScheduler commands.GoalSchedulerSummary `json:"goal_scheduler"`
 	}
 	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
@@ -546,6 +556,9 @@ func TestHandleStatus(t *testing.T) {
 	}
 	if got.SandboxLevel != svc.SandboxLevel {
 		t.Fatalf("unexpected sandbox level: %q", got.SandboxLevel)
+	}
+	if got.Sandbox.Driver != "bubblewrap" || got.Sandbox.FallbackReason != "bwrap not found" {
+		t.Fatalf("unexpected sandbox summary: %#v", got.Sandbox)
 	}
 	if got.MaxTurns != svc.MaxTurns {
 		t.Fatalf("unexpected max turns: %d", got.MaxTurns)
