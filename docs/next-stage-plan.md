@@ -78,6 +78,8 @@ P0 已完成：
 - bash 执行前已统一走 `PrepareCommand`。
 - `Manager.Prepare` 已识别 shell 包装器，校验用户实际命令。
 - `SandboxEnabled=false` 可真实禁用 sandbox。
+- 已完成：Windows 默认 sandbox level 升级到 `platform`，Bash 子进程会通过 Restricted Token 启动，并保留 `Z9_SANDBOX_ENABLED` 诊断环境标识。
+- 已完成：`ToolRuntime.CleanupCommand` 会在 Bash 命令结束后释放平台沙箱资源，避免 Windows token 句柄泄漏。
 
 已覆盖测试：
 
@@ -85,10 +87,11 @@ P0 已完成：
 - 拒绝 shell 包装中的 `sudo`。
 - 拒绝 `dd if=...` 危险模式。
 - 禁用沙箱时允许未知命令。
+- Windows 平台会为命令附加 Restricted Token。
+- Windows Restricted Token 可以实际启动安全命令。
 
 剩余工作：
 
-- Windows 目前仍是 policy + 环境变量标识，未实现 Restricted Token。
 - Linux/macOS 平台沙箱仍需进一步验证和增强。
 
 ### 4. 接入 Hooks

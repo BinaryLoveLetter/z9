@@ -296,6 +296,7 @@ func (t *BashTool) Execute(ctx context.Context, input map[string]any, toolCtx ty
 			return types.ToolResult{Error: fmt.Sprintf("沙箱拒绝命令: %v", err), IsError: true}, nil
 		}
 		cmd = wrapped
+		defer toolCtx.Runtime.CleanupCommand(cmd)
 	}
 
 	output, err := cmd.CombinedOutput()

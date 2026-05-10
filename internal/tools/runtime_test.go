@@ -24,6 +24,8 @@ func (r *recordingRuntime) PrepareCommand(ctx context.Context, cmd *exec.Cmd) (*
 	return cmd, nil
 }
 
+func (r *recordingRuntime) CleanupCommand(cmd *exec.Cmd) {}
+
 func (r *recordingRuntime) PreToolUse(ctx context.Context, data types.ToolHookData) types.HookDecision {
 	r.preCalls++
 	if r.preDecision.Outcome != "" {

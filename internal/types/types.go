@@ -285,6 +285,7 @@ type HookDecision struct {
 type ToolRuntime interface {
 	PermissionRequester
 	PrepareCommand(ctx context.Context, cmd *exec.Cmd) (*exec.Cmd, error)
+	CleanupCommand(cmd *exec.Cmd)
 	PreToolUse(ctx context.Context, data ToolHookData) HookDecision
 	PostToolUse(ctx context.Context, data ToolHookData, result ToolResult)
 }

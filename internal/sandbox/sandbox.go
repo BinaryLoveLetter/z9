@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -62,7 +63,7 @@ type Config struct {
 func DefaultConfig() Config {
 	return Config{
 		Enabled:        true,
-		Level:          LevelPolicy,
+		Level:          defaultSandboxLevel(),
 		NetworkAllowed: true,
 		Timeout:        30 * time.Second,
 		MaxFileSize:    100 * 1024 * 1024, // 100MB
@@ -77,6 +78,13 @@ func DefaultConfig() Config {
 			"kill", "killall", "pkill", "passwd",
 		},
 	}
+}
+
+func defaultSandboxLevel() Level {
+	if runtime.GOOS == "windows" {
+		return LevelPlatform
+	}
+	return LevelPolicy
 }
 
 // ============================================================================
@@ -191,15 +199,18 @@ func (s *PolicySandbox) Wrap(ctx context.Context, cmd *exec.Cmd) (*exec.Cmd, err
 
 // PlatformSandbox 平台原生沙箱
 type PlatformSandbox struct {
-	config Config
-	inner  *PolicySandbox
+	config    Config
+	inner     *PolicySandbox
+	cleanupMu sync.Mutex
+	cleanups  map[*exec.Cmd]func()
 }
 
 // NewPlatformSandbox 创建平台沙箱
 func NewPlatformSandbox(config Config) *PlatformSandbox {
 	return &PlatformSandbox{
-		config: config,
-		inner:  NewPolicySandbox(config),
+		config:   config,
+		inner:    NewPolicySandbox(config),
+		cleanups: make(map[*exec.Cmd]func()),
 	}
 }
 
@@ -335,12 +346,59 @@ func (s *PlatformSandbox) wrapLinux(ctx context.Context, cmd *exec.Cmd) (*exec.C
 // wrapWindows Windows — 使用 Restricted Token
 // 参考: Codex sandboxing via PseudoConsole
 func (s *PlatformSandbox) wrapWindows(ctx context.Context, cmd *exec.Cmd) (*exec.Cmd, error) {
-	// Windows 上通过环境变量实现策略限制
-	cmd.Env = append(cmd.Env, "Z9_SANDBOX_ENABLED=1")
+	cmd.Env = setCommandEnv(cmd.Env, "Z9_SANDBOX_ENABLED=1")
 	if !s.config.NetworkAllowed {
-		cmd.Env = append(cmd.Env, "Z9_SANDBOX_NETWORK_DISABLED=1")
+		cmd.Env = setCommandEnv(cmd.Env, "Z9_SANDBOX_NETWORK_DISABLED=1")
 	}
+	cleanup, err := applyWindowsRestrictedToken(cmd, s.config)
+	if err != nil {
+		return nil, err
+	}
+	s.registerCleanup(cmd, cleanup)
 	return cmd, nil
+}
+
+func (s *PlatformSandbox) registerCleanup(cmd *exec.Cmd, cleanup func()) {
+	if s == nil || cmd == nil || cleanup == nil {
+		return
+	}
+	s.cleanupMu.Lock()
+	defer s.cleanupMu.Unlock()
+	s.cleanups[cmd] = cleanup
+}
+
+func (s *PlatformSandbox) CleanupCommand(cmd *exec.Cmd) {
+	if s == nil || cmd == nil {
+		return
+	}
+	var cleanup func()
+	s.cleanupMu.Lock()
+	if s.cleanups != nil {
+		cleanup = s.cleanups[cmd]
+		delete(s.cleanups, cmd)
+	}
+	s.cleanupMu.Unlock()
+	if cleanup != nil {
+		cleanup()
+	}
+}
+
+func setCommandEnv(env []string, kv string) []string {
+	if env == nil {
+		env = os.Environ()
+	}
+	key, _, ok := strings.Cut(kv, "=")
+	if !ok {
+		return append(env, kv)
+	}
+	for i, existing := range env {
+		existingKey, _, existingOK := strings.Cut(existing, "=")
+		if existingOK && strings.EqualFold(existingKey, key) {
+			env[i] = kv
+			return env
+		}
+	}
+	return append(env, kv)
 }
 
 // ============================================================================
@@ -405,6 +463,18 @@ func (m *Manager) Prepare(ctx context.Context, cmd *exec.Cmd) (*exec.Cmd, error)
 
 	// 2. 沙箱包装
 	return m.sandbox.Wrap(ctx, cmd)
+}
+
+func (m *Manager) CleanupCommand(cmd *exec.Cmd) {
+	if m == nil || m.sandbox == nil {
+		return
+	}
+	cleaner, ok := m.sandbox.(interface {
+		CleanupCommand(*exec.Cmd)
+	})
+	if ok {
+		cleaner.CleanupCommand(cmd)
+	}
 }
 
 // Level 返回当前沙箱层级

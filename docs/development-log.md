@@ -1,5 +1,43 @@
 # Z9 开发记录
 
+## 2026-05-10 P1 Windows Sandbox Restricted Token
+
+### 完成内容
+
+1. Windows 平台沙箱
+   - `sandbox.DefaultConfig()` 在 Windows 上默认使用 `LevelPlatform`，非 Windows 仍保持 policy 默认行为。
+   - Windows `PlatformSandbox` 会通过 `CreateRestrictedToken` 创建受限主 token，并挂到 `exec.Cmd.SysProcAttr.Token`。
+   - 受限 token 禁用最高权限、将管理员/Power Users/Account Operators 等高权限组设为 deny-only，并设置限制 SID 集合。
+
+2. Bash 工具资源释放
+   - `ToolRuntime` 新增 `CleanupCommand`。
+   - App runtime、permission runtime 和 sandbox manager 串起命令 cleanup。
+   - `BashTool.Execute` 在命令执行结束后释放 Windows restricted token 句柄。
+
+3. 兼容性
+   - 非 Windows 平台提供空实现，保持现有构建和 policy 行为。
+   - Windows 仍保留 `Z9_SANDBOX_ENABLED` / `Z9_SANDBOX_NETWORK_DISABLED` 环境标识，方便诊断。
+
+### 新增测试
+
+- Windows 默认 sandbox level 为 platform，非 Windows 默认为 policy。
+- Windows platform sandbox 会为命令附加 restricted token。
+- Windows restricted token 子进程可以实际执行安全命令。
+- 现有 shell unwrap、deny command、dangerous pattern 和 disabled sandbox 行为保持不变。
+
+### 自检结果
+
+```powershell
+go test -count=1 ./internal/sandbox
+go test -count=1 ./internal/tools ./internal/app ./internal/harness
+```
+
+结果：全部通过。
+
+### 已知限制
+
+- Windows Restricted Token 目前只覆盖 Bash 子进程启动权限收紧，尚未实现 Job Object、文件系统 ACL 或网络层强隔离。
+
 ## 2026-05-09 P0 核心闭环加固
 
 ### 背景

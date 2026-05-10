@@ -216,6 +216,13 @@ func (r *ToolRuntime) PrepareCommand(ctx context.Context, cmd *exec.Cmd) (*exec.
 	return r.SandboxManager.Prepare(ctx, cmd)
 }
 
+func (r *ToolRuntime) CleanupCommand(cmd *exec.Cmd) {
+	if r == nil || r.SandboxManager == nil {
+		return
+	}
+	r.SandboxManager.CleanupCommand(cmd)
+}
+
 func (r *ToolRuntime) PreToolUse(ctx context.Context, data types.ToolHookData) types.HookDecision {
 	if r == nil || r.HookEngine == nil {
 		return types.HookDecision{Outcome: "allow"}

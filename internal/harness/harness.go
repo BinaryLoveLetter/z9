@@ -875,6 +875,12 @@ func (r *permissionRuntime) PrepareCommand(ctx context.Context, cmd *exec.Cmd) (
 	return cmd, nil
 }
 
+func (r *permissionRuntime) CleanupCommand(cmd *exec.Cmd) {
+	if r != nil && r.base != nil {
+		r.base.CleanupCommand(cmd)
+	}
+}
+
 func (r *permissionRuntime) PreToolUse(ctx context.Context, data types.ToolHookData) types.HookDecision {
 	if r != nil && r.base != nil {
 		return r.base.PreToolUse(ctx, data)
