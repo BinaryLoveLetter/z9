@@ -57,7 +57,7 @@ func TestPlanInteractivePrompt_UnknownSlashCommandFails(t *testing.T) {
 	}
 }
 
-func TestPlanInteractivePrompt_SessionRestoreStaysLocal(t *testing.T) {
+func TestPlanInteractivePrompt_SessionRestoreRunsHarness(t *testing.T) {
 	application := testCommandApp(t)
 	session := types.Session{
 		ID:        "abcdef123456",
@@ -72,11 +72,14 @@ func TestPlanInteractivePrompt_SessionRestoreStaysLocal(t *testing.T) {
 	if err != nil {
 		t.Fatalf("planInteractivePrompt failed: %v", err)
 	}
-	if plan.runHarness {
-		t.Fatal("CLI session restore command should not invoke harness yet")
+	if !plan.runHarness {
+		t.Fatal("CLI session restore command should invoke harness")
 	}
-	if !strings.Contains(plan.output, "暂不支持恢复历史会话") {
-		t.Fatalf("expected CLI restore limitation output, got %q", plan.output)
+	if got, _ := plan.metadata["restore_session_id"].(string); got != session.ID {
+		t.Fatalf("restore_session_id = %q, want %q", got, session.ID)
+	}
+	if !strings.Contains(plan.prompt, "恢复会话") || !strings.Contains(plan.prompt, "已恢复的历史会话") {
+		t.Fatalf("restore prompt unexpected: %q", plan.prompt)
 	}
 }
 

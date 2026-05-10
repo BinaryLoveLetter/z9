@@ -670,12 +670,12 @@ func (a *App) planInteractivePrompt(ctx context.Context, input string) (interact
 		return interactivePromptPlan{runHarness: true, prompt: result.Content, metadata: result.Metadata}, nil
 	}
 	if restoreID, _ := result.Metadata["restore_session_id"].(string); restoreID != "" {
-		output := strings.TrimSpace(result.Content)
-		if output != "" {
-			output += "\n"
+		prompt := strings.TrimSpace(result.Content)
+		if prompt != "" {
+			prompt += "\n\n"
 		}
-		output += "CLI 直接 prompt 模式暂不支持恢复历史会话；请在 TUI/Web 中选择会话。"
-		return interactivePromptPlan{output: output}, nil
+		prompt += "请基于已恢复的历史会话继续。先简要说明你已恢复上下文，并提示用户下一步可以继续提出任务。"
+		return interactivePromptPlan{runHarness: true, prompt: prompt, metadata: result.Metadata}, nil
 	}
 	return interactivePromptPlan{output: result.Content}, nil
 }
