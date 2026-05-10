@@ -6,6 +6,9 @@ max_turns = 50
 max_tool_calls_per_turn = 8
 permission_mode = "default"
 
+[sandbox]
+enabled = true
+
 [hook_settings]
 profiles = ["default"]
 include = [
@@ -24,6 +27,14 @@ roots = [
 [provider.openai]
 base_url = "https://api.openai.com/v1"
 model = "gpt-4o-mini"
+
+[mcp_servers.filesystem]
+command = "npx"
+args = ["-y", "@modelcontextprotocol/server-filesystem", "."]
+enabled = true
+
+[mcp_servers.filesystem.env]
+Z9_MCP_SAFE_MODE = "1"
 
 [[hooks]]
 id = "example-allow"

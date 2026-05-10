@@ -1,4 +1,33 @@
 # Z9 开发记录
+## 2026-05-10 P1 配置体系补齐 MCP servers 字段
+
+### 完成内容
+
+1. 项目配置聚合
+   - 新增 `LoadProjectConfig`，统一读取 `.z9.toml` 中的 max turns、permission、sandbox、hooks、skills roots 和 MCP servers。
+   - `Config.Load` 复用项目配置聚合结果，避免 hooks 与 skills roots 分别重复解析。
+   - `[sandbox].enabled` 可覆盖运行时 `SandboxEnabled`。
+2. MCP servers 配置字段
+   - `Config` 新增 `MCPServers` 字段，`.z9.toml` 支持 `[mcp_servers.<name>]`。
+   - MCP server 配置支持 `command`、`args`、`env`、`enabled`，加载时会清理空名称、空命令、重复/空参数和空 env key。
+   - `.z9.example.toml` 增加无敏感值的 filesystem MCP 示例。
+3. 兼容性
+   - `LoadProjectHooks`、`LoadProjectHookConfig`、`LoadProjectSkillRoots` 保持原有入口，同时复用新的项目配置解析。
+
+### 自检结果
+
+```powershell
+go test -count=1 ./internal/config
+go test ./...
+git diff --check
+```
+
+结果：全部通过。
+
+### 已知限制
+
+- 本次完成配置 schema、示例和运行时配置对象注入；MCP server 进程启动、工具发现和工具注册仍未接入主运行链路。
+
 ## 2026-05-10 P1 会话历史自动推荐
 
 ### 完成内容

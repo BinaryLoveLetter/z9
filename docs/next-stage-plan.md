@@ -173,6 +173,16 @@ P0 已完成：
 - 提供 `.z9.example.toml`。
 - 加载 `.z9/hooks.json`。
 
+交付状态：
+
+- 已完成：`.z9.toml` 支持 `permission_mode`、`max_turns`、`max_tool_calls_per_turn`、`[sandbox].enabled`、hooks、hook settings、hook disabled、skills roots 和 MCP servers。
+- 已完成：`Config.Load` 会统一合并项目级非 Provider 配置，避免 hooks 与 skills roots 重复解析。
+- 已完成：`.z9.example.toml` 提供无真实密钥的 sandbox、hooks、skills roots 和 MCP servers 示例。
+
+剩余工作：
+
+- MCP servers 当前只完成配置读取与注入，尚未接入 MCP 进程启动、工具发现和工具注册。
+
 ### 4. Skills 注入
 
 目标：

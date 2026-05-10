@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"github.com/z9-ai/z9/internal/types"
 )
 
 func TestLoadProjectHooksFromTOML(t *testing.T) {
@@ -97,6 +99,75 @@ enabled = true
 func TestLoadProjectHooksMissingFile(t *testing.T) {
 	if _, err := LoadProjectHooks(t.TempDir()); err == nil {
 		t.Fatal("expected missing .z9.toml error")
+	}
+}
+
+func TestLoadProjectConfigFromTOML(t *testing.T) {
+	workingDir := t.TempDir()
+	path := filepath.Join(workingDir, ".z9.toml")
+	content := `
+max_turns = 12
+max_tool_calls_per_turn = 3
+permission_mode = "plan"
+
+[sandbox]
+enabled = false
+
+[skills]
+roots = ["team/skills"]
+
+[mcp_servers.filesystem]
+command = "npx"
+args = ["-y", "@modelcontextprotocol/server-filesystem", "."]
+enabled = true
+
+[mcp_servers.filesystem.env]
+SAFE_ENV = "1"
+`
+	if err := os.WriteFile(path, []byte(content), 0600); err != nil {
+		t.Fatalf("WriteFile failed: %v", err)
+	}
+
+	cfg, err := LoadProjectConfig(workingDir)
+	if err != nil {
+		t.Fatalf("LoadProjectConfig failed: %v", err)
+	}
+	if cfg.MaxTurns != 12 {
+		t.Fatalf("MaxTurns = %d, want 12", cfg.MaxTurns)
+	}
+	if cfg.MaxToolCallsPerTurn != 3 {
+		t.Fatalf("MaxToolCallsPerTurn = %d, want 3", cfg.MaxToolCallsPerTurn)
+	}
+	if cfg.PermissionMode != types.ModePlan {
+		t.Fatalf("PermissionMode = %q, want %q", cfg.PermissionMode, types.ModePlan)
+	}
+	if cfg.SandboxEnabled == nil || *cfg.SandboxEnabled {
+		t.Fatalf("SandboxEnabled = %#v, want false pointer", cfg.SandboxEnabled)
+	}
+	if len(cfg.SkillRoots) != 1 || cfg.SkillRoots[0] != filepath.Join(workingDir, "team", "skills") {
+		t.Fatalf("SkillRoots = %#v", cfg.SkillRoots)
+	}
+	server, ok := cfg.MCPServers["filesystem"]
+	if !ok {
+		t.Fatalf("MCPServers missing filesystem: %#v", cfg.MCPServers)
+	}
+	if server.Command != "npx" {
+		t.Fatalf("server.Command = %q", server.Command)
+	}
+	wantArgs := []string{"-y", "@modelcontextprotocol/server-filesystem", "."}
+	if len(server.Args) != len(wantArgs) {
+		t.Fatalf("server.Args = %#v, want %#v", server.Args, wantArgs)
+	}
+	for i := range wantArgs {
+		if server.Args[i] != wantArgs[i] {
+			t.Fatalf("server.Args[%d] = %q, want %q", i, server.Args[i], wantArgs[i])
+		}
+	}
+	if server.Enabled == nil || !*server.Enabled {
+		t.Fatalf("server.Enabled = %#v, want true pointer", server.Enabled)
+	}
+	if server.Env["SAFE_ENV"] != "1" {
+		t.Fatalf("server.Env = %#v", server.Env)
 	}
 }
 

@@ -45,6 +45,9 @@ type Config struct {
 	// Skills（从项目 .z9.toml 加载）
 	SkillRoots []string `json:"skill_roots,omitempty"`
 
+	// MCP servers（从项目 .z9.toml 加载）
+	MCPServers map[string]MCPServerConfig `json:"mcp_servers,omitempty"`
+
 	// 权限模式
 	PermissionMode types.PermissionMode `json:"permission_mode"`
 
@@ -101,6 +104,27 @@ type SkillsConfig struct {
 	Roots []string `json:"roots,omitempty" toml:"roots"`
 }
 
+// MCPServerConfig 是 .z9.toml 中的 MCP server 配置。
+type MCPServerConfig struct {
+	Command string            `json:"command" toml:"command"`
+	Args    []string          `json:"args,omitempty" toml:"args"`
+	Env     map[string]string `json:"env,omitempty" toml:"env"`
+	Enabled *bool             `json:"enabled,omitempty" toml:"enabled"`
+}
+
+// ProjectConfig 是项目 .z9.toml 的非 Provider 配置集合。
+type ProjectConfig struct {
+	MaxTurns            int
+	MaxToolCallsPerTurn int
+	PermissionMode      types.PermissionMode
+	SandboxEnabled      *bool
+	Hooks               []HookConfig
+	HookSettings        HookSettingsConfig
+	HookDisabled        []HookDisabledRule
+	SkillRoots          []string
+	MCPServers          map[string]MCPServerConfig
+}
+
 // Default 返回默认配置
 func Default() *Config {
 	return &Config{
@@ -110,6 +134,7 @@ func Default() *Config {
 		PermissionMode:      types.ModeDefault,
 		SandboxEnabled:      true,
 		Providers:           make(map[types.ModelProvider]provider.ProviderConfig),
+		MCPServers:          make(map[string]MCPServerConfig),
 	}
 }
 
@@ -217,21 +242,27 @@ func detectFromConfigFile() ([]ProviderEntry, string, int, int) {
 
 // z9TOMLConfig 对应 .z9.toml 文件结构
 type z9TOMLConfig struct {
-	DefaultProvider string                    `toml:"default_provider"`
-	Provider        map[string]z9TOMLProvider `toml:"provider"`
-	MaxTurns        int                       `toml:"max_turns"`
-	MaxToolCalls    int                       `toml:"max_tool_calls_per_turn"`
-	PermissionMode  string                    `toml:"permission_mode"`
-	Hooks           []HookConfig              `toml:"hooks"`
-	HookSettings    HookSettingsConfig        `toml:"hook_settings"`
-	HookDisabled    []HookDisabledRule        `toml:"hook_disabled"`
-	Skills          SkillsConfig              `toml:"skills"`
+	DefaultProvider string                     `toml:"default_provider"`
+	Provider        map[string]z9TOMLProvider  `toml:"provider"`
+	MaxTurns        int                        `toml:"max_turns"`
+	MaxToolCalls    int                        `toml:"max_tool_calls_per_turn"`
+	PermissionMode  string                     `toml:"permission_mode"`
+	Hooks           []HookConfig               `toml:"hooks"`
+	HookSettings    HookSettingsConfig         `toml:"hook_settings"`
+	HookDisabled    []HookDisabledRule         `toml:"hook_disabled"`
+	Skills          SkillsConfig               `toml:"skills"`
+	Sandbox         SandboxConfig              `toml:"sandbox"`
+	MCPServers      map[string]MCPServerConfig `toml:"mcp_servers"`
 }
 
 type z9TOMLProvider struct {
 	APIKey  string `toml:"api_key"`
 	BaseURL string `toml:"base_url"`
 	Model   string `toml:"model"`
+}
+
+type SandboxConfig struct {
+	Enabled *bool `toml:"enabled"`
 }
 
 // parseTOMLConfig 使用 BurntSushi/toml 解析 .z9.toml 配置
@@ -252,30 +283,54 @@ func parseTOMLConfig(content string) ([]ProviderEntry, string, int, int) {
 	return entries, cfg.DefaultProvider, cfg.MaxTurns, cfg.MaxToolCalls
 }
 
-// LoadProjectHooks 从项目 .z9.toml 读取 Hook 配置。
-func LoadProjectHooks(workingDir string) ([]HookConfig, error) {
-	hooks, _, _, err := LoadProjectHookConfig(workingDir)
-	return hooks, err
-}
-
-// LoadProjectHookConfig 从项目 .z9.toml 读取 Hook 配置和加载规则。
-func LoadProjectHookConfig(workingDir string) ([]HookConfig, HookSettingsConfig, []HookDisabledRule, error) {
+// LoadProjectConfig 从项目 .z9.toml 读取非 Provider 配置。
+func LoadProjectConfig(workingDir string) (*ProjectConfig, error) {
 	path := filepath.Join(workingDir, ".z9.toml")
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return nil, HookSettingsConfig{}, nil, err
+		return nil, err
 	}
 
 	var cfg z9TOMLConfig
 	if _, err := toml.Decode(string(data), &cfg); err != nil {
-		return nil, HookSettingsConfig{}, nil, err
+		return nil, err
 	}
-	for i := range cfg.Hooks {
-		if cfg.Hooks[i].SourcePath == "" {
-			cfg.Hooks[i].SourcePath = path
+	mode := types.PermissionMode(strings.TrimSpace(cfg.PermissionMode))
+	out := &ProjectConfig{
+		MaxTurns:            cfg.MaxTurns,
+		MaxToolCallsPerTurn: cfg.MaxToolCalls,
+		PermissionMode:      mode,
+		SandboxEnabled:      cfg.Sandbox.Enabled,
+		Hooks:               cfg.Hooks,
+		HookSettings:        normalizeHookSettings(workingDir, cfg.HookSettings),
+		HookDisabled:        normalizeHookDisabledRules(workingDir, cfg.HookDisabled),
+		SkillRoots:          normalizeSkillRoots(workingDir, cfg.Skills.Roots),
+		MCPServers:          normalizeMCPServers(cfg.MCPServers),
+	}
+	for i := range out.Hooks {
+		if out.Hooks[i].SourcePath == "" {
+			out.Hooks[i].SourcePath = path
 		}
 	}
-	return cfg.Hooks, normalizeHookSettings(workingDir, cfg.HookSettings), normalizeHookDisabledRules(workingDir, cfg.HookDisabled), nil
+	return out, nil
+}
+
+// LoadProjectHooks 从项目 .z9.toml 读取 Hook 配置。
+func LoadProjectHooks(workingDir string) ([]HookConfig, error) {
+	cfg, err := LoadProjectConfig(workingDir)
+	if err != nil {
+		return nil, err
+	}
+	return cfg.Hooks, nil
+}
+
+// LoadProjectHookConfig 从项目 .z9.toml 读取 Hook 配置和加载规则。
+func LoadProjectHookConfig(workingDir string) ([]HookConfig, HookSettingsConfig, []HookDisabledRule, error) {
+	cfg, err := LoadProjectConfig(workingDir)
+	if err != nil {
+		return nil, HookSettingsConfig{}, nil, err
+	}
+	return cfg.Hooks, cfg.HookSettings, cfg.HookDisabled, nil
 }
 
 func normalizeHookSettings(workingDir string, settings HookSettingsConfig) HookSettingsConfig {
@@ -336,19 +391,58 @@ func normalizeStringList(values []string) []string {
 	return out
 }
 
+func normalizeMCPServers(servers map[string]MCPServerConfig) map[string]MCPServerConfig {
+	if len(servers) == 0 {
+		return nil
+	}
+	out := make(map[string]MCPServerConfig, len(servers))
+	seen := make(map[string]struct{}, len(servers))
+	for name, server := range servers {
+		name = strings.TrimSpace(name)
+		if name == "" {
+			continue
+		}
+		key := strings.ToLower(name)
+		if _, ok := seen[key]; ok {
+			continue
+		}
+		seen[key] = struct{}{}
+
+		server.Command = strings.TrimSpace(server.Command)
+		if server.Command == "" {
+			continue
+		}
+		server.Args = normalizeStringList(server.Args)
+		if len(server.Env) > 0 {
+			env := make(map[string]string, len(server.Env))
+			for envKey, envValue := range server.Env {
+				envKey = strings.TrimSpace(envKey)
+				if envKey == "" {
+					continue
+				}
+				env[envKey] = envValue
+			}
+			if len(env) > 0 {
+				server.Env = env
+			} else {
+				server.Env = nil
+			}
+		}
+		out[name] = server
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
 // LoadProjectSkillRoots 从项目 .z9.toml 读取额外 Skills roots。
 func LoadProjectSkillRoots(workingDir string) ([]string, error) {
-	path := filepath.Join(workingDir, ".z9.toml")
-	data, err := os.ReadFile(path)
+	cfg, err := LoadProjectConfig(workingDir)
 	if err != nil {
 		return nil, err
 	}
-
-	var cfg z9TOMLConfig
-	if _, err := toml.Decode(string(data), &cfg); err != nil {
-		return nil, err
-	}
-	return normalizeSkillRoots(workingDir, cfg.Skills.Roots), nil
+	return cfg.SkillRoots, nil
 }
 
 func normalizeSkillRoots(workingDir string, roots []string) []string {
@@ -454,18 +548,30 @@ func Load(workingDir string, debug bool) (*Config, error) {
 			Model:   m,
 		}
 	}
-	if hooks, hookSettings, disabledRules, err := LoadProjectHookConfig(workingDir); err == nil {
-		cfg.Hooks = hooks
-		cfg.HookProfiles = hookSettings.Profiles
-		cfg.HookIncludes = append(hookSettings.Include, hookSettings.Includes...)
-		cfg.HookDisabled = disabledRules
+
+	if projectCfg, err := LoadProjectConfig(workingDir); err == nil {
+		if projectCfg.MaxTurns > 0 {
+			cfg.MaxTurns = projectCfg.MaxTurns
+		}
+		if projectCfg.MaxToolCallsPerTurn > 0 {
+			cfg.MaxToolCallsPerTurn = projectCfg.MaxToolCallsPerTurn
+		}
+		if projectCfg.PermissionMode != "" {
+			cfg.PermissionMode = projectCfg.PermissionMode
+		}
+		if projectCfg.SandboxEnabled != nil {
+			cfg.SandboxEnabled = *projectCfg.SandboxEnabled
+		}
+		cfg.Hooks = projectCfg.Hooks
+		cfg.HookProfiles = projectCfg.HookSettings.Profiles
+		cfg.HookIncludes = append(projectCfg.HookSettings.Include, projectCfg.HookSettings.Includes...)
+		cfg.HookDisabled = projectCfg.HookDisabled
+		cfg.SkillRoots = projectCfg.SkillRoots
+		if projectCfg.MCPServers != nil {
+			cfg.MCPServers = projectCfg.MCPServers
+		}
 	} else if !errors.Is(err, os.ErrNotExist) {
-		return nil, fmt.Errorf("读取 .z9.toml Hook 配置失败: %w", err)
-	}
-	if roots, err := LoadProjectSkillRoots(workingDir); err == nil {
-		cfg.SkillRoots = roots
-	} else if !errors.Is(err, os.ErrNotExist) {
-		return nil, fmt.Errorf("读取 .z9.toml Skills 配置失败: %w", err)
+		return nil, fmt.Errorf("读取 .z9.toml 项目配置失败: %w", err)
 	}
 
 	return cfg, nil
