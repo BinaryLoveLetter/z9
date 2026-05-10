@@ -18,6 +18,7 @@ import (
 	"github.com/z9-ai/z9/internal/config"
 	"github.com/z9-ai/z9/internal/db"
 	"github.com/z9-ai/z9/internal/harness"
+	"github.com/z9-ai/z9/internal/provider"
 	"github.com/z9-ai/z9/internal/types"
 )
 
@@ -609,6 +610,7 @@ func TestHandleStatus(t *testing.T) {
 		Goals         []commands.GoalInfo           `json:"goals"`
 		Git           webGitSummary                 `json:"git"`
 		Logs          webLogSummary                 `json:"logs"`
+		Credentials   webCredentialSummary          `json:"credentials"`
 	}
 	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
 		t.Fatalf("decode status: %v", err)
@@ -688,6 +690,9 @@ func TestHandleStatus(t *testing.T) {
 	}
 	if got.Logs.RecentErrors == nil {
 		t.Fatalf("expected log summary: %#v", got.Logs)
+	}
+	if got.Credentials.Provider == "" {
+		t.Fatalf("expected credential summary: %#v", got.Credentials)
 	}
 	if len(got.Commands) == 0 {
 		t.Fatal("expected commands in status response")
@@ -893,6 +898,33 @@ func TestRuntimeLogMessageRedactsCredentials(t *testing.T) {
 	}
 	if !strings.Contains(got, "<redacted>") {
 		t.Fatalf("expected redacted marker in %q", got)
+	}
+}
+
+func TestFriendlyRuntimeErrorExplainsAuthenticationFailure(t *testing.T) {
+	got := webFriendlyRuntimeError("stream processing error: API error (401): Authentication Fails")
+	if strings.Contains(got, "Authentication Fails") {
+		t.Fatalf("expected user-friendly auth error, got %q", got)
+	}
+	if !strings.Contains(got, "Provider authentication failed") || !strings.Contains(got, "environment variable") {
+		t.Fatalf("auth error should explain next action, got %q", got)
+	}
+}
+
+func TestWebCredentialSummaryForDeepSeekEnv(t *testing.T) {
+	t.Setenv("DEEPSEEK_API_KEY", "test-key")
+	cfg := &config.Config{
+		DefaultProvider: types.ProviderDeepSeek,
+		Providers: map[types.ModelProvider]provider.ProviderConfig{
+			types.ProviderDeepSeek: {APIKey: "test-key"},
+		},
+	}
+	got := webCredentialSummaryFor(cfg)
+	if !got.Loaded || got.EnvVar != "DEEPSEEK_API_KEY" || got.Source != "environment" {
+		t.Fatalf("unexpected credential summary: %#v", got)
+	}
+	if strings.Contains(fmt.Sprintf("%#v", got), "test-key") {
+		t.Fatalf("credential summary leaked key: %#v", got)
 	}
 }
 
@@ -1230,6 +1262,7 @@ func TestChatPageLayoutCSSSupportsScrollablePanels(t *testing.T) {
 		".inspector{background:var(--bg2);border-left:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;min-width:0;min-height:0}",
 		".inspector-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable}",
 		".metric-groups{display:grid;gap:10px}",
+		".metric.ok{border-color:rgba(63,185,80,.45)}",
 		".msgs{flex:1 1 auto;min-height:0;overflow-y:auto;padding:16px 24px;overscroll-behavior:contain;scrollbar-gutter:stable}",
 		`id="newUpdates"`,
 		"function nearBottom",
@@ -1239,7 +1272,8 @@ func TestChatPageLayoutCSSSupportsScrollablePanels(t *testing.T) {
 		`aria-label="Toggle inspector">></button>`,
 		"toggle.textContent=inspectorCollapsed?'<':'>'",
 		"@media(max-width:1200px){.main{grid-template-columns:240px minmax(0,1fr) 300px}",
-		".main.mobile-sessions .sidebar{display:flex;position:fixed;z-index:20;left:0;right:0;top:81px;bottom:0;border-right:none;min-height:0;overflow:hidden}",
+		".main.mobile-sessions .sidebar{display:flex;position:fixed;z-index:20;left:0;right:0;top:80px;height:calc(100dvh - 80px);border-right:none;min-height:0;overflow:hidden}",
+		".main.mobile-sessions .sidebar-list{overflow-y:auto;-webkit-overflow-scrolling:touch}",
 		".main.mobile-status .chat,.main.mobile-status .sidebar{display:none}",
 		"#bProvider,#bPerm{display:none}",
 		"window.matchMedia('(max-width: 980px)')",
@@ -1298,8 +1332,13 @@ func TestChatPageWorkbenchWelcomeMarkers(t *testing.T) {
 		`id="welGoal"`,
 		`id="welDiag"`,
 		`id="welLogs"`,
+		`id="welCredentials"`,
+		`id="rtCredentials"`,
 		"function showWelcome",
 		"function markWelcomeTile",
+		"function renderCredentialStatus",
+		"function runtimeErrorInfo",
+		"function clientSafeText",
 		"setConnectionState('offline','offline')",
 		"setConnectionState('error','error')",
 	}

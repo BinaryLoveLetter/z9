@@ -1899,3 +1899,43 @@ Browser smoke:
 - Reloaded the app in the in-app browser and confirmed the Workbench page loads with `deepseek-v4-pro` and no console errors.
 
 Result: all checks passed.
+
+## 2026-05-11 Web credential and UX diagnostics pass
+
+### Completed
+
+1. DeepSeek 401 diagnosis
+   - Reproduced the Web workflow after a restart with the local user environment variable loaded.
+   - Confirmed `/api/status` reports `provider=deepseek` and `model=deepseek-v4-pro`.
+   - Confirmed a minimal real model request returns successfully without a 401 error.
+2. Credential visibility
+   - Added a safe credential summary to `/api/status`.
+   - The summary reports provider, environment variable name, source, and loaded/missing state only.
+   - The Web Runtime panel now shows `Credentials` so users can see whether the current Web process inherited the provider environment variable.
+   - The Workbench welcome state also includes credential health.
+3. Error readability
+   - Authentication failures are now converted into a user-facing action message instead of raw provider text.
+   - Chat errors render as structured cards with title, action text, and sanitized detail.
+   - Runtime logs reuse the same friendlier error classification.
+4. Mobile session comfort
+   - Adjusted the mobile Sessions panel height to use `100dvh` and kept the session list independently scrollable.
+
+### Verification
+
+```powershell
+go test -count=1 ./internal/app
+go test -count=1 ./...
+go vet ./...
+```
+
+Browser and API smoke:
+- Restarted local Web server at `http://localhost:9876` with `DEEPSEEK_API_KEY` loaded from the local user environment.
+- Confirmed `/api/status.credentials.loaded=true`, `source=environment`, and no key value is exposed.
+- Confirmed the in-app browser Status view shows `Credentials -> DEEPSEEK_API_KEY loaded`.
+- Confirmed browser console has no errors.
+- Sent ASCII provider smoke prompt `Reply with exactly UX_OK. Do not call tools.` and received `UX_OK` with no runtime errors.
+
+### Credential handling
+
+- Real DeepSeek credential remains only in the local user environment variable `DEEPSEEK_API_KEY`.
+- No real API key value was written to tracked files, logs, or documentation.

@@ -7,6 +7,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"os"
 	"os/exec"
 	"regexp"
 	"strconv"
@@ -18,6 +19,7 @@ import (
 	"github.com/z9-ai/z9/internal/commands"
 	"github.com/z9-ai/z9/internal/config"
 	"github.com/z9-ai/z9/internal/harness"
+	"github.com/z9-ai/z9/internal/provider"
 	"github.com/z9-ai/z9/internal/types"
 )
 
@@ -131,6 +133,14 @@ type webLogSummary struct {
 	RecentPermissions int      `json:"recent_permissions"`
 	LastPermission    string   `json:"last_permission,omitempty"`
 	LastHook          string   `json:"last_hook,omitempty"`
+}
+
+type webCredentialSummary struct {
+	Provider string `json:"provider"`
+	EnvVar   string `json:"env_var,omitempty"`
+	Source   string `json:"source"`
+	Loaded   bool   `json:"loaded"`
+	Message  string `json:"message"`
 }
 
 type webRuntimeLogEntry struct {
@@ -652,6 +662,18 @@ func webRuntimeLogMessage(message string) string {
 	return message
 }
 
+func webFriendlyRuntimeError(message string) string {
+	message = webRuntimeLogMessage(message)
+	if message == "" {
+		return ""
+	}
+	lower := strings.ToLower(message)
+	if strings.Contains(lower, "401") || strings.Contains(lower, "authentication fails") || strings.Contains(lower, "unauthorized") {
+		return "Provider authentication failed. Check the provider API key environment variable and restart the Web server so the process can inherit it."
+	}
+	return message
+}
+
 func (s *webServer) runtimeLogSummary(hooks commands.HookSummary) webLogSummary {
 	out := webLogSummary{RecentErrors: []string{}}
 	if len(hooks.Recent) > 0 {
@@ -689,6 +711,52 @@ func (s *webServer) runtimeLogSummary(hooks commands.HookSummary) webLogSummary 
 			}
 		}
 	}
+	return out
+}
+
+func webCredentialSummaryFor(cfg *config.Config) webCredentialSummary {
+	out := webCredentialSummary{Provider: "unknown", Source: "unknown", Message: "Credential status unavailable"}
+	if cfg == nil {
+		return out
+	}
+	providerName := cfg.DefaultProvider
+	out.Provider = string(providerName)
+	pcfg, ok := cfg.Providers[providerName]
+	if !ok {
+		out.Message = "Provider is not initialized"
+		return out
+	}
+	for _, d := range provider.DetectableProviders {
+		if d.Provider == providerName {
+			out.EnvVar = d.EnvAPIKey
+			break
+		}
+	}
+	if out.EnvVar == "" {
+		out.Source = "not required"
+		out.Loaded = true
+		out.Message = "No API key is required for this provider"
+		return out
+	}
+	if strings.TrimSpace(pcfg.APIKey) != "" {
+		out.Loaded = true
+		out.Source = "process"
+		if strings.TrimSpace(os.Getenv(out.EnvVar)) != "" {
+			out.Source = "environment"
+			out.Message = out.EnvVar + " is loaded in this Web process"
+		} else {
+			out.Message = "Credential is loaded in configuration, but the environment variable is not visible to this Web process"
+		}
+		return out
+	}
+	if strings.TrimSpace(os.Getenv(out.EnvVar)) != "" {
+		out.Loaded = true
+		out.Source = "environment"
+		out.Message = out.EnvVar + " is available"
+		return out
+	}
+	out.Source = "missing"
+	out.Message = out.EnvVar + " is missing in this Web process. Set it locally and restart the Web server."
 	return out
 }
 
@@ -735,6 +803,7 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 		Goals          []commands.GoalInfo           `json:"goals"`
 		Git            webGitSummary                 `json:"git"`
 		Logs           webLogSummary                 `json:"logs"`
+		Credentials    webCredentialSummary          `json:"credentials"`
 	}
 
 	out := statusInfo{
@@ -758,6 +827,7 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 		Goals:         []commands.GoalInfo{},
 		Git:           webGitSummary{Branch: "unknown", Files: []webGitFileSummary{}},
 		Logs:          webLogSummary{RecentErrors: []string{}},
+		Credentials:   webCredentialSummaryFor(s.cfg),
 	}
 	if s.cfg != nil {
 		if s.cfg.WorkingDir != "" {
@@ -842,6 +912,7 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	out.Git = webGitSummaryFor(out.WorkingDir)
 	out.Logs = s.runtimeLogSummary(out.Hooks)
+	out.Credentials = webCredentialSummaryFor(s.cfg)
 
 	json.NewEncoder(w).Encode(out)
 }
@@ -1474,8 +1545,9 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 				if goalEvt := webGoalEventFromMetadata(plan.metadata, "failed"); goalEvt != nil {
 					pr.appendEvent(goalEvt)
 				}
-				s.recordRuntimeLog("error", runErr.Error())
-				pr.appendEvent(map[string]any{"event": "error", "data": runErr.Error()})
+				errMsg := webFriendlyRuntimeError(runErr.Error())
+				s.recordRuntimeLog("error", errMsg)
+				pr.appendEvent(map[string]any{"event": "error", "data": errMsg})
 				pr.appendEvent(webStatusEvent(req.SessionID, ws, false, nil))
 			} else {
 				s.app.finishGoalFromMetadata(plan.metadata, nil)
@@ -2220,7 +2292,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
 .side-act{display:flex;align-items:center;gap:6px}.icon{width:24px;height:24px;border:1px solid var(--border);border-radius:6px;background:var(--bg3);color:var(--text2);cursor:pointer;font-size:14px;line-height:1}.icon:hover{border-color:var(--accent);color:var(--text)}
 .chat{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden;position:relative}
 .quickbar{display:flex;align-items:center;gap:8px;padding:7px 16px;background:var(--bg2);border-bottom:1px solid var(--border);min-height:40px;overflow:hidden;flex-shrink:0}.quickbar.compact{min-height:32px;padding:4px 16px}.quickbar.compact #quickList{display:none}.q-toggle,.q-search{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:6px;padding:4px 9px;font-size:12px;cursor:pointer;white-space:nowrap;flex:0 0 auto}.q-toggle:hover,.q-search:hover{border-color:var(--accent);color:var(--text)}.q-search{margin-left:auto}.quickbar.compact .q-toggle{color:var(--accent);border-color:rgba(88,166,255,.45)}#quickList{display:flex;align-items:center;gap:8px;flex:1 1 auto;min-width:0;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain}.qbtn{border:1px solid var(--border);background:var(--bg3);color:var(--text);border-radius:6px;padding:5px 9px;font-size:12px;cursor:pointer;white-space:nowrap}.qbtn:hover{border-color:var(--accent);color:#fff}
-.inspector{background:var(--bg2);border-left:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;min-width:0;min-height:0}.inspector-top{display:flex;align-items:center;gap:8px;padding:8px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--bg2);z-index:3;flex:0 0 auto}.inspector-toggle{width:26px;height:26px;border:1px solid var(--border);border-radius:6px;background:var(--bg3);color:var(--text2);cursor:pointer}.inspector-toggle:hover{border-color:var(--accent);color:var(--text)}.inspect-tabs{display:flex;gap:6px;overflow-x:auto;min-width:0}.it{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:999px;padding:4px 8px;font-size:11px;cursor:pointer;white-space:nowrap}.it.active{background:var(--accent);border-color:var(--accent);color:#fff}.inspector-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable}.sec{border-bottom:1px solid var(--border);padding:11px 14px}.sec.hidden{display:none}.sec-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text2);letter-spacing:0}.kv{display:grid;gap:8px}.kv-row{display:grid;grid-template-columns:92px minmax(0,1fr);gap:10px;align-items:start;font-size:12px}.kv-k{color:var(--text2)}.kv-v{color:var(--text);font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kv-v.wrap{white-space:normal;word-break:break-all}.metric-groups{display:grid;gap:10px}.metric-group{display:grid;gap:7px}.metric-group-title{font-size:10px;color:var(--text2);text-transform:uppercase;font-weight:700}.metric-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.metric{border:1px solid rgba(48,54,61,.72);border-radius:6px;padding:7px;background:rgba(13,17,23,.72);min-width:0}.metric .m-k{font-size:11px;color:var(--text2);margin-bottom:4px}.metric .m-v{font-size:13px;font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cmd-tools{display:grid;gap:8px;margin-bottom:10px}.cmd-search{width:100%;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);padding:7px 9px;font-size:12px;outline:none}.cmd-search:focus{border-color:var(--accent)}.cmd-tabs{display:flex;gap:6px;flex-wrap:wrap}.cmd-tab{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:999px;padding:3px 8px;font-size:11px;cursor:pointer}.cmd-tab:hover{border-color:var(--accent);color:var(--text)}.cmd-tab.active{background:var(--accent);border-color:var(--accent);color:#fff}.cmd-list{display:flex;flex-direction:column;gap:8px}.cmd-row{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:8px;display:grid;gap:6px}.cmd-top{display:flex;align-items:center;gap:8px}.cmd-name{font-family:var(--mono);font-size:12px;color:var(--accent)}.cmd-type{margin-left:auto;font-size:10px;color:var(--text2);border:1px solid var(--border);border-radius:999px;padding:1px 6px}.cmd-cat{font-size:10px;color:var(--text2);border:1px solid var(--border);border-radius:999px;padding:1px 6px}.cmd-desc{font-size:12px;color:var(--text2);line-height:1.45}.cmd-actions{display:flex;gap:6px}.mini{border:1px solid var(--border);background:var(--bg3);color:var(--text);border-radius:6px;padding:4px 8px;font-size:11px;cursor:pointer}.mini:hover{border-color:var(--accent)}.mini.primary{background:var(--accent);border-color:var(--accent);color:#fff}.empty{font-size:12px;color:var(--text2);line-height:1.5}
+.inspector{background:var(--bg2);border-left:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;min-width:0;min-height:0}.inspector-top{display:flex;align-items:center;gap:8px;padding:8px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--bg2);z-index:3;flex:0 0 auto}.inspector-toggle{width:26px;height:26px;border:1px solid var(--border);border-radius:6px;background:var(--bg3);color:var(--text2);cursor:pointer}.inspector-toggle:hover{border-color:var(--accent);color:var(--text)}.inspect-tabs{display:flex;gap:6px;overflow-x:auto;min-width:0}.it{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:999px;padding:4px 8px;font-size:11px;cursor:pointer;white-space:nowrap}.it.active{background:var(--accent);border-color:var(--accent);color:#fff}.inspector-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable}.sec{border-bottom:1px solid var(--border);padding:11px 14px}.sec.hidden{display:none}.sec-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text2);letter-spacing:0}.kv{display:grid;gap:8px}.kv-row{display:grid;grid-template-columns:92px minmax(0,1fr);gap:10px;align-items:start;font-size:12px}.kv-k{color:var(--text2)}.kv-v{color:var(--text);font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kv-v.wrap{white-space:normal;word-break:break-all}.metric-groups{display:grid;gap:10px}.metric-group{display:grid;gap:7px}.metric-group-title{font-size:10px;color:var(--text2);text-transform:uppercase;font-weight:700}.metric-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.metric{border:1px solid rgba(48,54,61,.72);border-radius:6px;padding:7px;background:rgba(13,17,23,.72);min-width:0}.metric.ok{border-color:rgba(63,185,80,.45)}.metric.warn{border-color:rgba(210,153,29,.45)}.metric.error{border-color:rgba(248,81,73,.45)}.metric .m-k{font-size:11px;color:var(--text2);margin-bottom:4px}.metric .m-v{font-size:13px;font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cmd-tools{display:grid;gap:8px;margin-bottom:10px}.cmd-search{width:100%;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);padding:7px 9px;font-size:12px;outline:none}.cmd-search:focus{border-color:var(--accent)}.cmd-tabs{display:flex;gap:6px;flex-wrap:wrap}.cmd-tab{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:999px;padding:3px 8px;font-size:11px;cursor:pointer}.cmd-tab:hover{border-color:var(--accent);color:var(--text)}.cmd-tab.active{background:var(--accent);border-color:var(--accent);color:#fff}.cmd-list{display:flex;flex-direction:column;gap:8px}.cmd-row{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:8px;display:grid;gap:6px}.cmd-top{display:flex;align-items:center;gap:8px}.cmd-name{font-family:var(--mono);font-size:12px;color:var(--accent)}.cmd-type{margin-left:auto;font-size:10px;color:var(--text2);border:1px solid var(--border);border-radius:999px;padding:1px 6px}.cmd-cat{font-size:10px;color:var(--text2);border:1px solid var(--border);border-radius:999px;padding:1px 6px}.cmd-desc{font-size:12px;color:var(--text2);line-height:1.45}.cmd-actions{display:flex;gap:6px}.mini{border:1px solid var(--border);background:var(--bg3);color:var(--text);border-radius:6px;padding:4px 8px;font-size:11px;cursor:pointer}.mini:hover{border-color:var(--accent)}.mini.primary{background:var(--accent);border-color:var(--accent);color:#fff}.empty{font-size:12px;color:var(--text2);line-height:1.5}
 .skill-list{display:flex;flex-direction:column;gap:8px}.skill-row{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:8px;display:grid;gap:5px}.skill-top{display:flex;align-items:center;gap:8px;min-width:0}.skill-name{font-family:var(--mono);font-size:12px;color:var(--accent);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.skill-scope{margin-left:auto;font-size:10px;color:var(--text2);border:1px solid var(--border);border-radius:999px;padding:1px 6px;white-space:nowrap}.skill-desc{font-size:12px;color:var(--text2);line-height:1.45}.skill-path{font-family:var(--mono);font-size:11px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .msgs{flex:1 1 auto;min-height:0;overflow-y:auto;padding:16px 24px;overscroll-behavior:contain;scrollbar-gutter:stable}
 .new-updates{position:absolute;left:50%;bottom:78px;transform:translateX(-50%) translateY(8px);border:1px solid rgba(88,166,255,.45);background:var(--bg3);color:var(--accent);border-radius:999px;padding:5px 11px;font-size:12px;box-shadow:0 8px 24px rgba(0,0,0,.25);cursor:pointer;opacity:0;pointer-events:none;transition:opacity .16s ease,transform .16s ease;z-index:6}.new-updates.show{opacity:1;pointer-events:auto;transform:translateX(-50%) translateY(0)}.new-updates:hover{border-color:var(--accent);color:#fff}
@@ -2253,7 +2325,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
 .step-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;margin-bottom:8px}.step-input{width:100%;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);padding:7px 9px;font-size:12px;outline:none;min-width:0}.step-input:focus{border-color:var(--accent)}.step-list{display:flex;flex-direction:column;gap:8px}.step-row{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:8px;display:grid;gap:5px}.step-row.persisted{border-color:rgba(88,166,255,.25)}.step-title{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text);min-width:0}.step-title span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.step-meta{font-size:11px;color:var(--text2);font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.step-actions,.step-detail-actions{display:flex;gap:5px;flex-wrap:wrap}.step-action{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:5px;padding:2px 6px;font-size:10px;cursor:pointer}.step-action:hover{border-color:var(--accent);color:var(--text)}.step-detail-editor{border:1px solid var(--border);border-radius:6px;background:var(--bg2);padding:7px;display:grid;gap:6px}.step-detail-label{font-size:11px;color:var(--text2);text-transform:uppercase}.step-detail-input{width:100%;min-height:58px;resize:vertical;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);padding:7px 9px;font-size:12px;line-height:1.45;outline:none}.step-detail-input:focus{border-color:var(--accent)}.step-state{font-size:10px;text-transform:uppercase;border:1px solid var(--border);border-radius:999px;padding:1px 6px;white-space:nowrap}.step-state.pending{color:var(--text2)}.step-state.running,.step-state.retrying{color:var(--accent);border-color:rgba(88,166,255,.45)}.step-state.complete{color:var(--green);border-color:rgba(63,185,80,.45)}.step-state.failed{color:var(--red);border-color:rgba(248,81,73,.45)}.step-state.skipped,.test-state.skipped,.chg-kind.git{color:var(--orange);border-color:rgba(210,153,29,.45)}
 .perm{border-left:3px solid var(--orange)}.perm .tc-bd{display:block}.perm-diff{margin-top:10px;border:1px solid var(--border);border-radius:6px;overflow:hidden;background:var(--bg)}.perm-meta{padding:6px 10px;border-bottom:1px solid var(--border);font-size:12px;color:var(--text2);font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.perm-diff-body{margin:0;max-height:260px;overflow:auto;background:#0d1117;font-family:var(--mono);font-size:12px;line-height:1.45}.perm-line{display:block;padding:1px 10px;white-space:pre-wrap;word-break:break-word}.perm-line.add{color:var(--green);background:rgba(63,185,80,.08)}.perm-line.remove{color:var(--red);background:rgba(248,81,73,.08)}.perm-line.context{color:var(--text2)}.perm-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.perm-actions button{padding:6px 10px;border:1px solid var(--border);border-radius:6px;background:var(--bg3);color:var(--text);cursor:pointer;font-size:12px}.perm-actions button:hover{border-color:var(--accent)}.perm-actions button.deny:hover{border-color:var(--red);color:var(--red)}.perm-res{margin-top:8px;font-size:12px;color:var(--text2)}
 .tb{display:flex;align-items:center;gap:10px;margin:14px 0;color:var(--text2)}.tb::before,.tb::after{content:'';flex:1;height:1px;background:var(--border)}.tb span{font-size:11px;font-weight:600;white-space:nowrap}
-.eb{background:rgba(248,81,73,.08);border:1px solid rgba(248,81,73,.3);border-radius:var(--radius);padding:10px 14px;margin:8px 0;font-size:13px;color:var(--red)}
+.eb{background:rgba(248,81,73,.08);border:1px solid rgba(248,81,73,.3);border-radius:var(--radius);padding:10px 14px;margin:8px 0;font-size:13px;color:var(--text);display:grid;gap:5px;max-width:min(95%,760px)}.eb-title{font-size:11px;text-transform:uppercase;font-weight:700;color:var(--red)}.eb-body{line-height:1.45}.eb-detail{font-family:var(--mono);font-size:11px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .thk{margin:6px 0;border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
 .thk-hd{padding:6px 12px;background:var(--bg3);cursor:pointer;font-size:12px;color:var(--text2);display:flex;align-items:center;gap:6px;user-select:none}
 .thk-bd{display:none;padding:8px 14px;font-size:13px;color:var(--text2);line-height:1.55;background:var(--bg);font-style:italic;max-height:250px;overflow-y:auto}
@@ -2272,7 +2344,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
 .cursor{display:inline-block;width:8px;height:16px;background:var(--accent);animation:blink .8s infinite;vertical-align:text-bottom;margin-left:2px}
 ::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
 @media(max-width:1200px){.main{grid-template-columns:240px minmax(0,1fr) 300px}.main.inspector-collapsed{grid-template-columns:240px minmax(0,1fr) 42px}.kv-row{grid-template-columns:80px minmax(0,1fr)}}
-@media(max-width:980px){.header{padding:0 10px}.header-search{flex:0 1 220px;min-width:130px}.header-right{justify-content:flex-end;overflow:hidden}#bProvider,#bPerm{display:none}.header-right .badge{flex:0 1 auto;max-width:150px}.mobile-nav{display:flex;gap:6px;overflow-x:auto;border-bottom:1px solid var(--border);background:var(--bg2);padding:6px 8px;flex-shrink:0}.mobile-nav button{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:999px;padding:4px 10px;font-size:12px;white-space:nowrap}.mobile-nav button.active{background:var(--accent);border-color:var(--accent);color:#fff}.main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) 40vh}.main.inspector-collapsed,.main.mobile-status{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}.sidebar{display:none}.main.mobile-sessions .sidebar{display:flex;position:fixed;z-index:20;left:0;right:0;top:81px;bottom:0;border-right:none;min-height:0;overflow:hidden}.main.mobile-sessions .chat,.main.mobile-sessions .inspector{display:none}.main.mobile-status .chat,.main.mobile-status .sidebar{display:none}.inspector{border-left:none;border-top:1px solid var(--border);min-height:0}.main.inspector-collapsed .inspector{display:none}.mb.asst{max-width:100%}.quickbar{padding:7px 12px;overflow:hidden}.quickbar.compact{padding:4px 12px}#quickList{min-width:0;flex-wrap:nowrap;overflow-x:auto}.msgs{padding:14px}.welcome{padding:16px 0}.welcome-top{flex-direction:column;gap:8px}.welcome-grid{grid-template-columns:1fr}.hints{max-width:100%;flex-direction:column;align-items:stretch}.hint{max-width:100%;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center}.ia{padding:12px}.btn{padding:8px 12px}.tool-meta,.metric-grid{grid-template-columns:1fr}.tc{max-width:100%}}
+@media(max-width:980px){.header{padding:0 10px}.header-search{flex:0 1 220px;min-width:130px}.header-right{justify-content:flex-end;overflow:hidden}#bProvider,#bPerm{display:none}.header-right .badge{flex:0 1 auto;max-width:150px}.mobile-nav{display:flex;gap:6px;overflow-x:auto;border-bottom:1px solid var(--border);background:var(--bg2);padding:6px 8px;flex-shrink:0}.mobile-nav button{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:999px;padding:4px 10px;font-size:12px;white-space:nowrap}.mobile-nav button.active{background:var(--accent);border-color:var(--accent);color:#fff}.main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) 40vh}.main.inspector-collapsed,.main.mobile-status{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}.sidebar{display:none}.main.mobile-sessions .sidebar{display:flex;position:fixed;z-index:20;left:0;right:0;top:80px;height:calc(100dvh - 80px);border-right:none;min-height:0;overflow:hidden}.main.mobile-sessions .sidebar-list{overflow-y:auto;-webkit-overflow-scrolling:touch}.main.mobile-sessions .chat,.main.mobile-sessions .inspector{display:none}.main.mobile-status .chat,.main.mobile-status .sidebar{display:none}.inspector{border-left:none;border-top:1px solid var(--border);min-height:0}.main.inspector-collapsed .inspector{display:none}.mb.asst{max-width:100%}.quickbar{padding:7px 12px;overflow:hidden}.quickbar.compact{padding:4px 12px}#quickList{min-width:0;flex-wrap:nowrap;overflow-x:auto}.msgs{padding:14px}.welcome{padding:16px 0}.welcome-top{flex-direction:column;gap:8px}.welcome-grid{grid-template-columns:1fr}.hints{max-width:100%;flex-direction:column;align-items:stretch}.hint{max-width:100%;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center}.ia{padding:12px}.btn{padding:8px 12px}.tool-meta,.metric-grid{grid-template-columns:1fr}.tc{max-width:100%}}
 @media(max-width:480px){#bProvider,#bPerm,#bToken,#bTurn{display:none}.header-search{flex:1 1 auto;min-width:112px}.search-trigger{padding:0 8px}.search-trigger .st-badge{display:none}.header-right .badge{max-width:150px}}
 </style>
 </head>
@@ -2361,6 +2433,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
           <div class="metric-grid">
             <div class="metric"><div class="m-k">Model</div><div class="m-v" id="rtModel">unknown</div></div>
             <div class="metric"><div class="m-k">Provider</div><div class="m-v" id="rtProvider">unknown</div></div>
+            <div class="metric"><div class="m-k">Credentials</div><div class="m-v" id="rtCredentials">unknown</div></div>
             <div class="metric"><div class="m-k">Permission</div><div class="m-v" id="rtPerm">default</div></div>
             <div class="metric"><div class="m-k">Sandbox</div><div class="m-v" id="rtSandbox">unknown</div></div>
           </div>
@@ -2516,7 +2589,7 @@ function init(){
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 
 function welcomeHTML(){
-  return '<div class="welcome" id="wel"><div class="welcome-top"><div><div class="welcome-kicker">Workbench</div><h2 id="welTitle">Ready</h2></div><div class="welcome-state" id="welState">loading</div></div><div class="welcome-grid"><div class="wtile"><div class="wt-k">Model</div><div class="wt-v" id="welModel">-</div></div><div class="wtile"><div class="wt-k">Session</div><div class="wt-v" id="welSession">-</div></div><div class="wtile"><div class="wt-k">Git</div><div class="wt-v" id="welGit">-</div></div><div class="wtile"><div class="wt-k">Goal</div><div class="wt-v" id="welGoal">-</div></div><div class="wtile"><div class="wt-k">Diagnostics</div><div class="wt-v" id="welDiag">-</div></div><div class="wtile"><div class="wt-k">Logs</div><div class="wt-v" id="welLogs">-</div></div></div><div class="hints"><button class="hint" onclick="fillCmd(&quot;/review&quot;)">/review</button><button class="hint" onclick="fillCmd(&quot;/doctor&quot;)">/doctor</button><button class="hint" onclick="fillCmd(&quot;/goal &quot;)">/goal</button><button class="hint" onclick="fillCmd(&quot;run tests&quot;)">run tests</button><button class="hint" onclick="fillCmd(&quot;find and fix bugs&quot;)">find bugs</button></div></div>';
+  return '<div class="welcome" id="wel"><div class="welcome-top"><div><div class="welcome-kicker">Workbench</div><h2 id="welTitle">Ready</h2></div><div class="welcome-state" id="welState">loading</div></div><div class="welcome-grid"><div class="wtile"><div class="wt-k">Model</div><div class="wt-v" id="welModel">-</div></div><div class="wtile"><div class="wt-k">Credentials</div><div class="wt-v" id="welCredentials">-</div></div><div class="wtile"><div class="wt-k">Session</div><div class="wt-v" id="welSession">-</div></div><div class="wtile"><div class="wt-k">Git</div><div class="wt-v" id="welGit">-</div></div><div class="wtile"><div class="wt-k">Goal</div><div class="wt-v" id="welGoal">-</div></div><div class="wtile"><div class="wt-k">Diagnostics</div><div class="wt-v" id="welDiag">-</div></div><div class="wtile"><div class="wt-k">Logs</div><div class="wt-v" id="welLogs">-</div></div></div><div class="hints"><button class="hint" onclick="fillCmd(&quot;/review&quot;)">/review</button><button class="hint" onclick="fillCmd(&quot;/doctor&quot;)">/doctor</button><button class="hint" onclick="fillCmd(&quot;/goal &quot;)">/goal</button><button class="hint" onclick="fillCmd(&quot;run tests&quot;)">run tests</button><button class="hint" onclick="fillCmd(&quot;find and fix bugs&quot;)">find bugs</button></div></div>';
 }
 
 function showWelcome(){
@@ -2539,6 +2612,7 @@ function renderWelcome(){
   var git=d.git||{};
   var lsp=d.lsp||{};
   var logs=d.logs||{};
+  var credentials=d.credentials||{};
   var scheduler=d.goal_scheduler||{};
   var s=curS?curS():null;
   var errorCount=(logs.recent_errors&&logs.recent_errors.length)||0;
@@ -2548,11 +2622,14 @@ function renderWelcome(){
   var stateEl=document.getElementById('welState');
   if(stateEl){stateEl.className='welcome-state '+state;stateEl.textContent=state;}
   setText('welModel',[d.provider,d.model].filter(Boolean).join(' / ')||'-');
+  setText('welCredentials',credentialLabel(credentials));
   setText('welSession',s?(s.title||s.id):sid);
   setText('welGit',[(git.branch||'unknown'),(git.dirty_files||0)+' dirty'].join(' / '));
   setText('welGoal',[(scheduler.state||'stopped'),((scheduler.queued||0)+' queued')].join(' / '));
   setText('welDiag',[(lsp.error_count||0)+' errors',(lsp.warning_count||0)+' warnings'].join(' / '));
   setText('welLogs',errorCount+' errors');
+  var credTone=credentialTone(credentials);
+  markWelcomeTile('welCredentials',credTone==='error'?'error':(credTone==='warn'?'warn':''));
   markWelcomeTile('welLogs',errorCount?'error':'');
   markWelcomeTile('welDiag',(lsp.error_count||0)?'error':((lsp.warning_count||0)?'warn':''));
   markWelcomeTile('welGit',(git.dirty_files||0)?'warn':'');
@@ -2561,6 +2638,37 @@ function renderWelcome(){
 function markWelcomeTile(id,cls){
   var v=document.getElementById(id);if(!v||!v.parentElement)return;
   v.parentElement.classList.remove('warn','error');
+  if(cls)v.parentElement.classList.add(cls);
+}
+
+function credentialLabel(c){
+  if(!c||!c.source)return 'unknown';
+  if(c.loaded){
+    if(c.env_var)return c.env_var+' loaded';
+    return 'ready';
+  }
+  if(c.env_var)return c.env_var+' missing';
+  return 'missing';
+}
+
+function credentialTone(c){
+  if(!c||!c.source)return 'warn';
+  if(c.loaded)return 'ok';
+  return 'error';
+}
+
+function renderCredentialStatus(c){
+  var el=document.getElementById('rtCredentials');
+  if(!el)return;
+  var label=credentialLabel(c);
+  setText('rtCredentials',label);
+  el.title=(c&&c.message)?c.message:label;
+  markMetricTile('rtCredentials',credentialTone(c));
+}
+
+function markMetricTile(id,cls){
+  var v=document.getElementById(id);if(!v||!v.parentElement)return;
+  v.parentElement.classList.remove('ok','warn','error');
   if(cls)v.parentElement.classList.add(cls);
 }
 
@@ -2930,6 +3038,7 @@ function renderStatus(){
   setText('bPerm','perm '+safeText(d.permission_mode));
   setText('rtModel',d.model);
   setText('rtProvider',d.provider);
+  renderCredentialStatus(d.credentials||{});
   setText('rtPerm',d.permission_mode);
   setSandboxStatus(d);
   setText('rtWorkdir',d.working_dir);
@@ -3422,7 +3531,9 @@ function renderLogs(){
     row.className='log-row';
     var meta=document.createElement('div');
     meta.className='log-meta';
-    meta.textContent='error: '+errors[i];
+    var err=runtimeErrorInfo(errors[i]);
+    meta.textContent=err.title+': '+err.body;
+    if(err.detail)meta.title=err.detail;
     row.appendChild(meta);
     host.appendChild(row);
   }
@@ -4226,7 +4337,60 @@ function renderS(){if(!curBlock)return;var c=curBlock.querySelector('.ct');if(c)
 function endBlk(){if(!curBlock)return;var c=curBlock.querySelector('.ct');if(c)c.innerHTML=md(streamBuf);curBlock=null;streamBuf='';}
 
 function addBlk(role,txt,forceScroll){var d=document.createElement('div');d.className='mb '+role;d.innerHTML='<div class="ct">'+(role==='user'?esc(txt):txt)+'</div>';M.appendChild(d);renderRuntime();sd(!!forceScroll);}
-function addErr(msg){setConnectionState('error','error');var el=document.createElement('div');el.className='eb';el.textContent='X '+msg;M.appendChild(el);sd();}
+function addErr(msg){
+  setConnectionState('error','error');
+  var raw=String(msg||'');
+  var friendly=runtimeErrorInfo(raw);
+  var el=document.createElement('div');
+  el.className='eb';
+  var title=document.createElement('div');
+  title.className='eb-title';
+  title.textContent=friendly.title;
+  el.appendChild(title);
+  var body=document.createElement('div');
+  body.className='eb-body';
+  body.textContent=friendly.body;
+  el.appendChild(body);
+  if(friendly.detail){
+    var detail=document.createElement('div');
+    detail.className='eb-detail';
+    detail.textContent=friendly.detail;
+    el.appendChild(detail);
+  }
+  M.appendChild(el);
+  sd();
+}
+
+function runtimeErrorInfo(msg){
+  var text=clientSafeText(String(msg||'').trim());
+  var lower=text.toLowerCase();
+  if(lower.indexOf('401')>=0||lower.indexOf('authentication fails')>=0||lower.indexOf('unauthorized')>=0){
+    return {
+      title:'Authentication failed',
+      body:'The provider rejected the request. Check the provider API key for this process, then restart the Web server so the new environment is inherited.',
+      detail:text
+    };
+  }
+  if(lower.indexOf('network')>=0||lower.indexOf('timeout')>=0||lower.indexOf('econn')>=0){
+    return {
+      title:'Network error',
+      body:'The Web client could not complete the request. Check local connectivity and try again.',
+      detail:text
+    };
+  }
+  return {
+    title:'Runtime error',
+    body:text||'An unexpected runtime error occurred.',
+    detail:''
+  };
+}
+
+function clientSafeText(text){
+  return String(text||'')
+    .replace(/\bsk-[A-Za-z0-9_-]{8,}\b/g,'sk-<redacted>')
+    .replace(/\bbearer\s+[a-z0-9._~+/-]+=*/ig,'bearer <redacted>')
+    .replace(/\b([a-z0-9_.-]*(?:api[_-]?key|secret|token|password)[a-z0-9_.-]*)\b\s*[:=]\s*("[^"]*"|'[^']*'|[^\s,;]+)/ig,'$1=<redacted>');
+}
 
 function addPerm(data){
   finishThinkingDock();

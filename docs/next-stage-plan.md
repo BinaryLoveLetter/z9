@@ -840,4 +840,5 @@ Acceptance checks:
 Current execution status:
 - Completed steps 1-3 in the first implementation pass: chat stream cleanup, sticky scroll control, and message/list typography.
 - Completed steps 4-5 in the second implementation pass: header/quickbar/mobile density and side panel/session hierarchy polish.
-- Remaining follow-up: run longer real Web workflows and collect any remaining visual friction from actual use.
+- Completed the first real workflow follow-up: DeepSeek credential inheritance was verified after Web restart, `/api/status` now exposes safe credential health, authentication errors are translated into actionable UI messages, and mobile Sessions scrolling was tightened.
+- Remaining follow-up: run longer real Goal and permission workflows, then fix any remaining visual friction found in actual use.
