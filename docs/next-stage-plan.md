@@ -671,7 +671,30 @@ Verification completed:
 - In-app browser DOM/console smoke against `http://localhost:9876`.
 
 Recommended next UX batch:
-- Improve command center ranking with recency, command priority, and exact-prefix weighting across Chinese/English labels.
+- No remaining items in this UX batch. Next recommended phase: end-to-end workflow hardening with real Goal runs, issue triage, and focused fixes from observed user workflows.
+
+## 2026-05-11 Command center ranking execution update
+
+Status: completed and ready to commit.
+
+Completed:
+- Replaced simple command center substring sorting with a weighted ranking model.
+- Added exact, slash-insensitive command, prefix, compact-prefix, word-prefix, and contains match tiers.
+- Added command priority weighting from `/api/status`.
+- Added local-only activation recency via browser `localStorage`.
+- Added timestamp recency for sessions, Goals, queued Goals, and runtime changes.
+- Added template coverage for the new ranking helpers and weighted sort.
+
+Verification completed:
+- `go test -count=1 ./internal/app`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+- In-app browser smoke against `http://localhost:9876`, including `doctor` and `goal` searches.
+
+Recommended next phase:
+- The current UX batch is complete.
+- Run real end-to-end development workflows through the Web UI, capture any friction or failures, then prioritize fixes from those observed issues.
 
 ## 2026-05-11 Main chat Goal status strip execution update
 

@@ -1630,6 +1630,38 @@ Browser smoke:
 
 Result: all checks passed.
 
+## 2026-05-11 Command center ranking
+
+### Completed
+
+1. Ranking model
+   - Replaced the command center's simple substring order with a weighted ranker.
+   - Added exact match, slash-insensitive command match, prefix match, compact-prefix match, word-prefix match, and fallback contains match.
+   - Added type boosts so commands, sessions, goals, Git files, and runtime changes have predictable ordering.
+2. Priority and recency
+   - Commands now use server-provided command priority in Web search ranking.
+   - Sessions, Goals, queued Goals, and runtime changes use update/activity timestamps where available.
+   - Command center activations are recorded in local browser storage as a local-only recency signal.
+3. Regression coverage
+   - Added Web template markers for the ranking helpers, recency storage, timestamp parsing, and weighted sort.
+
+### Verification
+
+```powershell
+go test -count=1 ./internal/app
+go test -count=1 ./...
+go vet ./...
+git diff --check
+```
+
+Browser smoke:
+- Restarted local Web server at `http://localhost:9876`.
+- Opened the command center in the in-app browser.
+- Confirmed `doctor` ranks `/doctor` first and `goal` ranks `/goal` first.
+- Confirmed no browser console errors.
+
+Result: all checks passed.
+
 ## 2026-05-11 Main chat Goal status strip
 
 ### Completed

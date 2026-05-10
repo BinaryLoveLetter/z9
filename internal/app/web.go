@@ -2470,6 +2470,7 @@ var commandCenterOpen=false;
 var commandCenterItems=[];
 var commandCenterIndex=0;
 var commandCenterKeysBound=false;
+var commandCenterRecency=loadCommandCenterRecency();
 
 function isNarrowLayout(){
   return window.matchMedia&&window.matchMedia('(max-width: 980px)').matches;
@@ -2655,54 +2656,153 @@ function syncCommandCenterActive(){
 }
 
 function collectCommandCenterItems(query){
-  var q=String(query||'').toLowerCase();
+  var q=normalizeCommandQuery(query);
   var items=[];
-  function add(kind,label,detail,action,payload,order){
+  function add(kind,label,detail,action,payload,order,rank){
     label=String(label||'');
     detail=String(detail||'');
-    var hay=(kind+' '+label+' '+detail).toLowerCase();
-    if(q&&hay.indexOf(q)<0)return;
-    var score=q?(label.toLowerCase().indexOf(q)===0?0:(hay.indexOf(q)>=0?1:2)):1;
-    items.push({kind:kind,label:label,detail:detail,action:action,payload:payload,score:score,order:order||0});
+    rank=rank||{};
+    var match=commandCenterMatch(q,kind,label,detail,rank.aliases||[]);
+    if(!match)return;
+    var key=commandCenterKey(kind,payload||label);
+    var priority=Number(rank.priority)||0;
+    var recency=commandCenterRecencyScore(key,rank.updatedAt||rank.time||0);
+    var typeBoost=commandCenterTypeBoost(kind);
+    var score=match.score-priority-typeBoost-recency;
+    items.push({kind:kind,label:label,detail:detail,action:action,payload:payload,score:score,order:order||0,match:match.type,priority:priority,recency:recency});
   }
   var order=0;
   var cmds=statusData&&statusData.commands?statusData.commands:[];
   for(var i=0;i<cmds.length;i++){
     var c=cmds[i]||{};
-    add('command',c.name||'',(c.description||c.category||'')+' '+(c.argument_hint||''),'command',c.name||'',order++);
+    add('command',c.name||'',(c.description||c.category||'')+' '+(c.argument_hint||''),'command',c.name||'',order++,{priority:commandCenterCommandPriority(c),aliases:[c.name,c.description,c.category,c.argument_hint,c.when_to_use]});
   }
   var keys=Object.keys(sess||{}).sort(function(a,b){return (sess[b].updated_at||0)-(sess[a].updated_at||0);});
   for(var s=0;s<keys.length;s++){
     var ss=sess[keys[s]]||{};
-    add('session',ss.title||ss.id,(sessionMsgCount(ss)+' local / '+serverMsgCount(ss.id)+' remote'),'session',ss.id,order++);
+    add('session',ss.title||ss.id,(sessionMsgCount(ss)+' local / '+serverMsgCount(ss.id)+' remote'),'session',ss.id,order++,{updatedAt:ss.updated_at||0,aliases:[ss.title,ss.id]});
   }
   var goals=statusData&&statusData.goals?statusData.goals:[];
   for(var g=0;g<goals.length;g++){
     var goal=goals[g]||{};
-    add('goal',goal.description||goal.id,(goal.status||'unknown')+' / '+shortGoalID(goal.id),'goal',goal.id,order++);
+    add('goal',goal.description||goal.id,(goal.status||'unknown')+' / '+shortGoalID(goal.id),'goal',goal.id,order++,{priority:commandCenterGoalPriority(goal),updatedAt:commandCenterTimestamp(goal.last_active_at||goal.updated_at),aliases:[goal.description,goal.id,goal.status]});
   }
   var queued=statusData&&statusData.goal_scheduler&&statusData.goal_scheduler.queued_goals?statusData.goal_scheduler.queued_goals:[];
   for(var qg=0;qg<queued.length;qg++){
     var queuedGoal=queued[qg]||{};
-    add('goal',queuedGoal.description||queuedGoal.id,'queued / '+(queuedGoal.status||'unknown'),'goal',queuedGoal.id,order++);
+    add('goal',queuedGoal.description||queuedGoal.id,'queued / '+(queuedGoal.status||'unknown'),'goal',queuedGoal.id,order++,{priority:32,updatedAt:commandCenterTimestamp(queuedGoal.queued_at),aliases:[queuedGoal.description,queuedGoal.id,queuedGoal.status,'queued']});
   }
   var git=statusData&&statusData.git?statusData.git:{};
   var files=git.files||[];
   for(var f=0;f<files.length;f++){
     var file=files[f]||{};
-    add('git',file.path||'-',[file.staged?'staged '+file.staged:'',file.unstaged?'worktree '+file.unstaged:''].filter(Boolean).join(' / ')||'changed','git',file.path||'',order++);
+    add('git',file.path||'-',[file.staged?'staged '+file.staged:'',file.unstaged?'worktree '+file.unstaged:''].filter(Boolean).join(' / ')||'changed','git',file.path||'',order++,{priority:file.staged?18:12,aliases:[file.path,file.staged,file.unstaged,'git changed']});
   }
   for(var ch=0;ch<changes.length;ch++){
     var change=changes[ch]||{};
-    add('change',change.file||'-',(change.kind||'change')+' / '+(change.summary||''),'change',change.callId||'',order++);
+    add('change',change.file||'-',(change.kind||'change')+' / '+(change.summary||''),'change',change.callId||'',order++,{priority:16,updatedAt:change.time||0,aliases:[change.file,change.kind,change.summary,change.tool]});
   }
-  items.sort(function(a,b){return (a.score-b.score)||(a.order-b.order);});
+  items.sort(function(a,b){return (a.score-b.score)||(b.priority-a.priority)||(b.recency-a.recency)||(a.order-b.order);});
   return items;
+}
+
+function normalizeCommandQuery(query){
+  return String(query||'').trim().toLowerCase();
+}
+
+function commandCenterMatch(q,kind,label,detail,aliases){
+  var fields=[kind,label,detail].concat(aliases||[]);
+  var normalized=[];
+  for(var i=0;i<fields.length;i++){
+    var value=String(fields[i]||'').toLowerCase();
+    if(value)normalized.push(value);
+  }
+  if(!q)return {score:800,type:'empty'};
+  var best=null;
+  for(var j=0;j<normalized.length;j++){
+    var text=normalized[j];
+    var bare=text.charAt(0)==='/'?text.substring(1):text;
+    var compact=text.replace(/\s+/g,'');
+    var compactQ=q.replace(/\s+/g,'');
+    var idx=text.indexOf(q);
+    var bareIdx=bare.indexOf(q);
+    var compactIdx=compact.indexOf(compactQ);
+    if(idx<0&&bareIdx<0&&compactIdx<0)continue;
+    var firstIdx=idx>=0?idx:(bareIdx>=0?bareIdx:compactIdx);
+    var score=500+firstIdx;
+    var type='contains';
+    if(text===q||bare===q){score=0;type='exact';}
+    else if(text.indexOf(q)===0||bare.indexOf(q)===0){score=60;type='prefix';}
+    else if(compact.indexOf(compactQ)===0){score=90;type='compact-prefix';}
+    else if(text.indexOf(' '+q)>=0||text.indexOf('/'+q)>=0){score=180+(idx>=0?idx:bareIdx);type='word-prefix';}
+    if(!best||score<best.score)best={score:score,type:type};
+  }
+  return best;
+}
+
+function commandCenterCommandPriority(command){
+  return (Number(command&&command.priority)||0)*2;
+}
+
+function commandCenterGoalPriority(goal){
+  var status=String((goal&&goal.status)||'');
+  if(status==='active'||status==='running')return 50;
+  if(status==='paused'||status==='budget_limited')return 35;
+  if(status==='failed')return 28;
+  if(status==='complete')return 8;
+  return 18;
+}
+
+function commandCenterTypeBoost(kind){
+  if(kind==='command')return 35;
+  if(kind==='session')return 22;
+  if(kind==='goal')return 18;
+  if(kind==='git')return 10;
+  return 0;
+}
+
+function commandCenterKey(kind,payload){
+  return String(kind||'item')+':'+String(payload||'');
+}
+
+function commandCenterRecencyScore(key,updatedAt){
+  var now=Date.now();
+  var score=0;
+  var used=Number(commandCenterRecency&&commandCenterRecency[key])||0;
+  if(used>0)score+=Math.max(0,120-Math.min(120,(now-used)/60000));
+  var updated=Number(updatedAt)||0;
+  if(updated>0){
+    if(updated<1000000000000)updated*=1000;
+    score+=Math.max(0,80-Math.min(80,(now-updated)/60000));
+  }
+  return score;
+}
+
+function commandCenterTimestamp(value){
+  if(value==null||value==='')return 0;
+  if(typeof value==='number')return value;
+  var parsed=Date.parse(value);
+  return isNaN(parsed)?0:parsed;
+}
+
+function rememberCommandCenterItem(item){
+  if(!item)return;
+  commandCenterRecency[commandCenterKey(item.kind,item.payload||item.label)]=Date.now();
+  try{localStorage.setItem('z9.cc.recency',JSON.stringify(commandCenterRecency));}catch(e){}
+}
+
+function loadCommandCenterRecency(){
+  try{
+    var raw=localStorage.getItem('z9.cc.recency');
+    var parsed=raw?JSON.parse(raw):{};
+    return parsed&&typeof parsed==='object'?parsed:{};
+  }catch(e){return {};}
 }
 
 function activateCommandCenterItem(idx){
   var item=commandCenterItems[idx];
   if(!item)return;
+  rememberCommandCenterItem(item);
   if(item.action==='command'){
     fillCmd(item.payload);
     closeCommandCenter();

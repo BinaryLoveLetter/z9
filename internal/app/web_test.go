@@ -1332,6 +1332,7 @@ func TestChatPageCommandCenterMarkers(t *testing.T) {
 		`placeholder="Search workspace..."`,
 		"var commandCenterOpen=false",
 		"var commandCenterItems=[]",
+		"var commandCenterRecency=loadCommandCenterRecency()",
 		"function bindCommandCenterKeys",
 		"function renderCommandCenterRows",
 		"function syncCommandCenterActive",
@@ -1347,6 +1348,33 @@ func TestChatPageCommandCenterMarkers(t *testing.T) {
 	for _, marker := range required {
 		if !strings.Contains(chatPage, marker) {
 			t.Fatalf("chat page missing command center marker %q", marker)
+		}
+	}
+}
+
+func TestChatPageCommandCenterRankingMarkers(t *testing.T) {
+	required := []string{
+		"function normalizeCommandQuery",
+		"function commandCenterMatch",
+		"function commandCenterCommandPriority",
+		"function commandCenterGoalPriority",
+		"function commandCenterTypeBoost",
+		"function commandCenterRecencyScore",
+		"function commandCenterTimestamp",
+		"function rememberCommandCenterItem",
+		"function loadCommandCenterRecency",
+		"commandCenterMatch(q,kind,label,detail,rank.aliases||[])",
+		"commandCenterCommandPriority(c)",
+		"commandCenterGoalPriority(goal)",
+		"commandCenterTimestamp(goal.last_active_at||goal.updated_at)",
+		"items.sort(function(a,b){return (a.score-b.score)||(b.priority-a.priority)||(b.recency-a.recency)||(a.order-b.order);})",
+		"rememberCommandCenterItem(item)",
+		"localStorage.setItem('z9.cc.recency'",
+		"type='compact-prefix'",
+	}
+	for _, marker := range required {
+		if !strings.Contains(chatPage, marker) {
+			t.Fatalf("chat page missing command center ranking marker %q", marker)
 		}
 	}
 }
