@@ -1630,6 +1630,38 @@ Browser smoke:
 
 Result: all checks passed.
 
+## 2026-05-11 Main chat Goal status strip
+
+### Completed
+
+1. Main chat Goal feedback
+   - Added a compact Goal status strip between the shortcut bar and message stream.
+   - The strip stays hidden when no Goal is active, queued, or running.
+   - It shows queued, running, paused, complete, and failed states with state-specific color treatment.
+2. Status sources
+   - Reuses existing `/api/status` `goal_scheduler.running_goal`, `queued_goals`, and current Goal summaries.
+   - Reuses `goal_update` events so completion and failure transitions remain visible in the main chat area.
+   - Clicking the strip opens the Goal inspector for the detailed plan and step view.
+3. Regression coverage
+   - Added template coverage for the Goal strip DOM, state classes, render functions, and scheduler fields.
+
+### Verification
+
+```powershell
+go test -count=1 ./internal/app
+go test -count=1 ./...
+go vet ./...
+git diff --check
+```
+
+Browser smoke:
+- Restarted local Web server at `http://localhost:9876`.
+- Confirmed `/api/status` reports `provider=deepseek`, `model=deepseek-v4-pro`, and scheduler state.
+- Reloaded the app in the in-app browser and confirmed the Workbench page loads with no console errors.
+- Confirmed the Goal strip DOM exists and remains hidden in the expected idle state when there are no queued or active Goals.
+
+Result: all checks passed.
+
 ### Known limits
 
 - This pass focuses on layout stability and first-screen comfort. Deeper interaction improvements, such as command palette polish, inline step editing, and richer empty states, remain future UX work.

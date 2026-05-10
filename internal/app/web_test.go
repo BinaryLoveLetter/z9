@@ -1163,6 +1163,9 @@ func TestChatPageContainsEnhancedToolTimelineUI(t *testing.T) {
 		"function welcomeHTML",
 		"function renderWelcome",
 		"function setConnectionState",
+		"function renderGoalStrip",
+		"function goalStripInfo",
+		"function openGoalStrip",
 		"function renderGoals",
 		"function renderSteps",
 		"function displaySteps",
@@ -1193,6 +1196,7 @@ func TestChatPageContainsEnhancedToolTimelineUI(t *testing.T) {
 		`id="ccInput"`,
 		`id="connState"`,
 		`id="wel"`,
+		`id="goalStrip"`,
 		`class="search-trigger"`,
 		`data-mobile="goal"`,
 		`data-panel="diagnostics"`,
@@ -1286,6 +1290,33 @@ func TestChatPageGoalStepInlineDetailEditorMarkers(t *testing.T) {
 	for _, marker := range required {
 		if !strings.Contains(chatPage, marker) {
 			t.Fatalf("chat page missing inline step detail marker %q", marker)
+		}
+	}
+}
+
+func TestChatPageGoalStripMarkers(t *testing.T) {
+	required := []string{
+		".goal-strip{border-top:1px solid var(--border)",
+		".goal-strip.show{display:flex}",
+		".goal-strip.running .goal-dot{background:var(--accent)",
+		".goal-strip.complete .goal-strip-state{color:var(--green)",
+		".goal-strip.failed .goal-strip-state{color:var(--red)",
+		`<div class="goal-strip" id="goalStrip" onclick="openGoalStrip()" title="Open Goal panel">`,
+		`id="goalStripState"`,
+		`id="goalStripTitle"`,
+		`id="goalStripMeta"`,
+		"function renderGoalStrip",
+		"function goalStripInfo",
+		"function goalStripKind",
+		"function goalStripPayload",
+		"function openGoalStrip",
+		"renderGoalStrip();",
+		"scheduler.running_goal",
+		"scheduler.queued_goals",
+	}
+	for _, marker := range required {
+		if !strings.Contains(chatPage, marker) {
+			t.Fatalf("chat page missing goal strip marker %q", marker)
 		}
 	}
 }

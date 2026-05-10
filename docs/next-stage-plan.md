@@ -671,7 +671,28 @@ Verification completed:
 - In-app browser DOM/console smoke against `http://localhost:9876`.
 
 Recommended next UX batch:
-- Add richer long-running Goal feedback, including queued/running/completed state transitions in the main chat area.
+- Improve command center ranking with recency, command priority, and exact-prefix weighting across Chinese/English labels.
+
+## 2026-05-11 Main chat Goal status strip execution update
+
+Status: completed and ready to commit.
+
+Completed:
+- Added a compact Goal status strip between the Web shortcut bar and message stream.
+- The strip is hidden when idle and displays queued, running, paused, complete, and failed states when Goal activity exists.
+- The strip reads existing scheduler and Goal data from `/api/status`, including `running_goal` and `queued_goals`.
+- `goal_update` events refresh the strip so completion and failure remain visible in the main chat area.
+- Clicking the strip opens the Goal inspector for detailed plan and step controls.
+- Added template coverage for the strip DOM, render functions, state classes, and scheduler fields.
+
+Verification completed:
+- `go test -count=1 ./internal/app`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+- In-app browser smoke against `http://localhost:9876`.
+
+Recommended next UX batch:
 - Improve command center ranking with recency, command priority, and exact-prefix weighting across Chinese/English labels.
 
 ## 2026-05-11 Goal step inline detail editor execution update
