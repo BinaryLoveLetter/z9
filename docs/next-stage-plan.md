@@ -738,3 +738,105 @@ Verification completed:
 Recommended next UX batch:
 - Add richer long-running Goal feedback, including queued/running/completed state transitions in the main chat area.
 - Improve command center ranking with recency, command priority, and exact-prefix weighting across Chinese/English labels.
+
+## 2026-05-11 Chat UX comfort optimization plan
+
+Goal: make the Web UI read like a focused chat product instead of a mixed runtime log, while keeping detailed execution data available in side panels.
+
+### 1. Chat stream cleanup
+
+Problem:
+- `thinking`, turn markers, usage events, tool running/done events, and frequent Goal updates are appended into the main message stream.
+- The conversation becomes visually noisy and routine runtime events interrupt the user's reading flow.
+
+Execution steps:
+1. Move live `thinking` output into a compact dock attached to the current assistant message.
+2. Keep the dock collapsed by default and mark it complete when the assistant response or usage event finishes.
+3. Stop adding routine `turn_start`, `turn_done`, and `usage` separators to the chat stream.
+4. Keep permission cards and errors visible because they require user attention or explain failures.
+5. Make normal tool cards collapsed by default; detailed input/output remains available on click and in the Inspector panels.
+6. Show active Goal state through the existing Goal strip; only terminal or attention states should create a chat note.
+
+Acceptance checks:
+- Sending a message no longer places `Thinking...` as a separate block below the user message.
+- Routine runtime events no longer create repeated divider rows in the chat stream.
+- Permission and error states are still visible.
+
+### 2. Scroll behavior
+
+Problem:
+- The current scroll helper always forces the message area to the bottom.
+- When the user scrolls up to read history, any new runtime event pulls them away from the content they were reading.
+
+Execution steps:
+1. Track whether the user is currently pinned near the bottom of the message stream.
+2. Auto-scroll only when pinned, or when the user sends a new message.
+3. Add a compact "New updates" control when new output arrives while the user is reading older content.
+4. Clicking the control jumps to the latest message and restores pinned scrolling.
+
+Acceptance checks:
+- New output keeps following the bottom when the user is already at the bottom.
+- New output does not steal scroll position when the user has scrolled upward.
+- The user has a visible way to return to the latest output.
+
+### 3. Message typography and Markdown rhythm
+
+Problem:
+- Markdown lists are rendered as bare `li` nodes without a parent list, causing bullets to hug the left edge.
+- Assistant content has no stable reading width and can feel uneven across screen sizes.
+
+Execution steps:
+1. Render simple Markdown bullet groups as valid `ul/li` blocks.
+2. Add list spacing, indentation, and paragraph rhythm inside assistant messages.
+3. Cap assistant message reading width on wide layouts while keeping mobile width flexible.
+4. Keep user message bubbles compact and visually secondary to the assistant response.
+
+Acceptance checks:
+- Bulleted assistant messages no longer touch the viewport edge.
+- Long assistant answers stay readable on desktop and do not overflow on mobile.
+
+### 4. Header, quickbar, and mobile density
+
+Problem:
+- On narrow layouts the header badges, mobile nav, quickbar, and Goal strip stack too heavily.
+- The chat viewport loses vertical space before the user reaches messages.
+
+Execution steps:
+1. Collapse the shortcut bar after the first message or when a non-empty session is loaded.
+2. Keep shortcuts accessible through the command center and a compact shortcut entry.
+3. Reduce mobile nav to primary destinations first, then route secondary panels through Status/Inspector.
+4. Hide lower-priority header badges at narrower breakpoints and keep the status visible.
+
+Acceptance checks:
+- First screen has more room for messages.
+- Command shortcuts remain reachable.
+- Mobile header/nav no longer dominates the viewport.
+
+### 5. Side panels and session comfort
+
+Problem:
+- Inspector panels are useful but visually dense.
+- Sessions and runtime cards need stronger hierarchy for scanning.
+
+Execution steps:
+1. Group Runtime metrics into status, project, tools, and diagnostics clusters.
+2. Reduce repeated borders where data is already grouped.
+3. Improve session rows with stronger active/recent states and compact metadata.
+4. Keep side panels independently scrollable and verify session list scrolling after changes.
+
+Acceptance checks:
+- Runtime and session panels are easier to scan.
+- Side panel scrolling remains stable on desktop and mobile.
+
+### Execution order
+
+1. Implement chat stream cleanup.
+2. Implement sticky scroll and the new updates control.
+3. Fix Markdown/list typography.
+4. Run Web template tests and browser smoke.
+5. Update `docs/development-log.md`.
+6. Commit the verified change set locally without pushing.
+
+Current execution status:
+- Completed steps 1-3 in the first implementation pass: chat stream cleanup, sticky scroll control, and message/list typography.
+- Remaining follow-up: header/quickbar/mobile density and side panel hierarchy polish.

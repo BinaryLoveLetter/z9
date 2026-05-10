@@ -1630,6 +1630,54 @@ Browser smoke:
 
 Result: all checks passed.
 
+## 2026-05-11 Chat UX comfort pass
+
+### Completed
+
+1. Saved the next-stage UX plan
+   - Added a detailed chat comfort optimization plan to `docs/next-stage-plan.md`.
+   - Split the work into chat stream cleanup, sticky scrolling, typography, header/mobile density, and side panel comfort.
+2. Chat stream cleanup
+   - Moved live `thinking` deltas into a compact assistant-level thinking dock instead of appending a standalone chat block.
+   - Mark the thinking dock complete when the response, permission, tool call, usage, or run state finishes.
+   - Suppressed routine `turn_start`, `turn_done`, `usage`, and normal tool running/done dividers from the main chat stream.
+   - Kept permission cards, error cards, budget notices, and compact notices visible.
+   - Normal tool cards now start collapsed, with details still available by expanding the card and through Inspector panels.
+   - Goal updates continue to refresh the Goal strip; chat notes are limited to terminal or attention states.
+3. Scroll behavior
+   - Replaced unconditional bottom scrolling with pinned-bottom tracking.
+   - Added a `New updates` control when output arrives while the user is reading older content.
+   - Sending a user message still jumps to the latest content.
+4. Message typography
+   - Added simple Markdown bullet grouping into `ul/li` blocks.
+   - Added assistant list spacing and a desktop reading-width cap.
+   - Empty assistant content blocks are visually hidden.
+5. Tests
+   - Added Web template markers for thinking dock placement, chat stream event suppression, sticky scroll helpers, collapsed tool cards, and list styling.
+
+### Verification
+
+```powershell
+go test -count=1 ./internal/app
+go test -count=1 ./...
+go vet ./...
+git diff --check
+```
+
+Browser smoke:
+- Restarted the local Web server at `http://localhost:9876`.
+- Reloaded the in-app browser and confirmed the updated template loaded.
+- Verified DOM markers for `New updates`, Chat, Send, and command center.
+- Confirmed browser console had no errors or warnings.
+
+Result: all command checks passed. Browser screenshot capture timed out twice in the tooling, but DOM and console smoke checks passed.
+
+### Remaining UX follow-up
+
+- Collapse or reduce the shortcut bar/header density after the first message.
+- Simplify narrow mobile navigation into fewer primary destinations.
+- Reduce Inspector visual density and improve session row hierarchy.
+
 ## 2026-05-11 Command center ranking
 
 ### Completed
