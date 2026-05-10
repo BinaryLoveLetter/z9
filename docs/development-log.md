@@ -1361,3 +1361,27 @@ git diff --check
 ### 已知限制
 
 - `go vet ./...` 仍失败在既有 TUI `Model` 复制 `sync.Mutex` 问题：`internal/tui/tui.go:147`、`162`、`168`、`177`、`872`、`889`、`920`、`982`。本轮未改 TUI，后续应作为单独技术债处理。
+
+## 2026-05-10 TUI `go vet` Mutex 复制修复
+
+### 完成内容
+
+1. TUI Model 指针化
+   - `NewModel` 改为返回 `*Model`。
+   - Bubble Tea `Init` / `Update` / `View` 改为指针接收器，避免复制包含 `sync.Mutex` 的 `Model`。
+   - `chatView`、`renderMessages`、`renderInputLine` 同步改为指针接收器，消除渲染路径中的锁复制。
+
+2. 启动入口适配
+   - `cmd/z9` 直接把 `*Model` 传给 `tea.NewProgram`。
+   - 现有 TUI 单测继续通过，说明 session 恢复、Goal resume、Skills 状态栏行为保持兼容。
+
+### 自检结果
+
+```powershell
+go test -count=1 ./internal/tui ./cmd/z9
+go vet ./...
+go test ./...
+git diff --check
+```
+
+结果：全部通过；针对本次 diff 的敏感内容扫描无命中。

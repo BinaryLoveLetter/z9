@@ -442,3 +442,60 @@ P0 已完成：
 - 已完成：Web Runtime Logs 改为 server 级脱敏 ring buffer，完成请求被 `/api/poll` 清理后，最近错误和最近权限请求工具仍可通过 `/api/status` 查看。
 - 已完成：运行日志摘要增加长度限制和常见凭据脱敏，权限摘要只记录工具名，不记录工具输入。
 - 待后续专项：`go vet ./...` 仍受 TUI `Model` 复制 `sync.Mutex` 既有问题影响，需单独重构 TUI model 传值方式。
+
+## 2026-05-10 下一阶段五项执行规划
+
+总体顺序：先修质量门禁，再补后台自动化能力，随后扩展外部工具生态和语言服务配置，最后继续增强 Web 工作台体验。每一项按“小闭环实现 -> 针对性测试 -> 全量回归 -> 更新记录 -> 提交”的节奏推进。
+
+### 1. TUI `go vet` 技术债修复
+
+目标：让 `go vet ./...` 不再因为 TUI `Model` 复制 `sync.Mutex` 失败，恢复基础质量门禁。
+
+执行步骤：
+- 定位 `internal/tui/tui.go` 中所有 `Model` 值接收器和返回值复制点。
+- 将 Bubble Tea `Init` / `Update` / `View` 以及内部渲染方法改为指针接收器，避免复制包含 `sync.Mutex` 的结构体。
+- 检查 `cmd/z9/main.go` 和 TUI 单测中 `NewModel` / `tea.NewProgram` 的使用方式，保证指针模型仍实现 `tea.Model`。
+- 验证 `go test -count=1 ./internal/tui ./cmd/z9`、`go vet ./...`、`go test ./...`。
+
+### 2. Goal Scheduler 自动消费队列
+
+目标：把当前“发现并排队可恢复 Goal”的 scheduler 推进到“可自动消费队列并运行 Harness”的后台执行闭环。
+
+执行步骤：
+- 阅读 `internal/goal`、`internal/app` 中 scheduler、Goal manager、Goal DB 持久化和 `finishGoalFromMetadata` 的现有边界。
+- 设计单 worker 消费模型：防止同一个 Goal 重复运行，支持 context 取消、失败回写和运行状态诊断。
+- 从队列中恢复 session、创建 Harness、执行恢复 prompt，并在完成/失败后更新 Goal 状态和 checkpoint。
+- 将 scheduler 当前状态、正在运行的 Goal、最近错误暴露到 `/doctor` 和 Web `/api/status`。
+- 增加单元测试覆盖排队、消费、成功、失败、重复运行保护和关闭流程。
+
+### 3. MCP servers 运行链路接入
+
+目标：让 `.z9.toml` 中已解析的 MCP server 配置进入运行时，完成进程启动、工具发现和工具注册的最小闭环。
+
+执行步骤：
+- 阅读 `internal/mcp`、`internal/config` 和工具注册接口，确认现有 MCP client 能力和缺口。
+- 为 App 初始化增加 MCP manager：按配置启动 enabled server，记录启动失败但不阻断主流程。
+- 实现工具发现到 Z9 tool registry 的适配层，统一权限、sandbox/hook runtime 和错误摘要。
+- 在 App shutdown 时关闭 MCP 进程，并在 `/doctor` / Web status 暴露 server 状态、工具数量和最近错误。
+- 增加测试覆盖配置禁用、启动失败降级、工具发现映射和诊断输出。
+
+### 4. LSP 自定义配置
+
+目标：允许用户通过 `.z9.toml` 自定义 LSP server 命令、参数和文件匹配规则，同时保留默认懒启动行为。
+
+执行步骤：
+- 扩展 config schema，支持 `[lsp.servers.<name>]` 的 command、args、extensions、enabled 等字段。
+- 将配置注入 LSP Manager，优先使用项目配置，缺失时回退默认 server。
+- 在 `/doctor` 和 Web Runtime 中显示自定义 server 来源、禁用原因和启动失败摘要。
+- 增加解析测试、默认兼容测试、自定义扩展匹配测试和缺失命令降级测试。
+
+### 5. Web 工作台继续增强
+
+目标：在 Web v0.3 已完成基础工作台后，补齐更贴近真实开发任务的 Git diff、计划步骤和测试视图。
+
+执行步骤：
+- Git：新增真实工作树 diff 摘要接口或 status 字段，展示 unstaged / staged 文件和可浏览 diff 片段。
+- Plan steps：把 Goal/plan 运行过程拆成 step event，前端展示当前步骤、完成步骤和失败点。
+- Tests：优先支持 `go test -json` 解析，同时保留现有文本解析；预留 pytest / cargo test 扩展点。
+- 前端增加对应面板和空态/失败态，避免只显示数字状态。
+- 增加事件映射、API status、模板字符串和解析器测试；必要时用本地 Web smoke 检查布局。

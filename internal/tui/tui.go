@@ -119,7 +119,7 @@ type ChatMessage struct {
 // 初始化
 // ============================================================================
 
-func NewModel() Model {
+func NewModel() *Model {
 	eventCh := make(chan Event, 100)
 	permissionBroker := NewPermissionBroker()
 	permissionBroker.SetNotify(func() {
@@ -129,7 +129,7 @@ func NewModel() Model {
 		}
 	})
 
-	return Model{
+	return &Model{
 		page:             PageChat,
 		chat:             NewChatModel(),
 		help:             NewHelpModel(),
@@ -144,7 +144,7 @@ func NewModel() Model {
 	}
 }
 
-func (m Model) Init() tea.Cmd {
+func (m *Model) Init() tea.Cmd {
 	return m.listenEvents()
 }
 
@@ -159,7 +159,7 @@ func (m *Model) listenEvents() tea.Cmd {
 // Update — 事件处理
 // ============================================================================
 
-func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
@@ -869,7 +869,7 @@ func (m *Model) submitPromptFromCommand(prompt string) (tea.Model, tea.Cmd) {
 // View — 渲染
 // ============================================================================
 
-func (m Model) View() string {
+func (m *Model) View() string {
 	switch m.page {
 	case PageHelp:
 		return m.help.View(m.width, m.height)
@@ -886,7 +886,7 @@ func (m Model) View() string {
 	}
 }
 
-func (m Model) chatView() string {
+func (m *Model) chatView() string {
 	var sb strings.Builder
 
 	// 消息列表
@@ -917,7 +917,7 @@ func (m Model) chatView() string {
 	return sb.String()
 }
 
-func (m Model) renderMessages() string {
+func (m *Model) renderMessages() string {
 	var sb strings.Builder
 	startIdx := len(m.messages) - m.scrollOffset
 	maxVisible := m.height - 5
@@ -979,7 +979,7 @@ func (m Model) renderMessages() string {
 	return sb.String()
 }
 
-func (m Model) renderInputLine() string {
+func (m *Model) renderInputLine() string {
 	prompt := InputPromptStyle.Render("> ")
 
 	var inputLine string

@@ -131,7 +131,7 @@ func runTUI(a *app.App, cfg *config.Config) error {
 	}
 
 	p := tea.NewProgram(
-		&model,
+		model,
 		tea.WithAltScreen(),
 		tea.WithMouseCellMotion(),
 	)
