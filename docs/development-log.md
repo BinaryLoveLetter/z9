@@ -1633,3 +1633,44 @@ Result: all checks passed.
 ### Known limits
 
 - This pass focuses on layout stability and first-screen comfort. Deeper interaction improvements, such as command palette polish, inline step editing, and richer empty states, remain future UX work.
+
+## 2026-05-11 Web command center
+
+### Completed
+
+1. Global workspace entry
+   - Added a header search trigger that opens a command center overlay.
+   - Added keyboard support for opening, filtering, arrow navigation, Enter activation, and Escape close.
+   - Kept implementation client-side by reusing existing Web status, session, goal, Git, and change state.
+2. Search coverage
+   - Commands can be searched and filled into the chat input.
+   - Sessions can be searched and opened from the same overlay.
+   - Goals and queued goals can be found and opened in the Goal inspector.
+   - Git status files and runtime change records are included as searchable workspace items.
+3. Mobile navigation
+   - Added a mobile Goal tab so command center Goal navigation has a visible destination on narrow layouts.
+4. Tests
+   - Added template marker coverage for the command center overlay, search trigger, keyboard functions, item collectors, and panel navigation.
+
+### Verification
+
+```powershell
+go test -count=1 ./internal/app
+go test -count=1 ./...
+go vet ./...
+git diff --check
+```
+
+Browser smoke:
+- Restarted local Web server at `http://localhost:9876`.
+- Opened the command center from the header.
+- Searched `doctor`, pressed Enter, and verified `/doctor` was filled into the prompt.
+- Searched `git` and verified Git workspace entries were listed.
+- Confirmed browser console had no errors.
+
+Result: all checks passed.
+
+### Known limits
+
+- The command center currently fills commands instead of auto-running them, which keeps accidental destructive command execution out of the search flow.
+- Search is a simple local substring match; ranking can be improved later with recency and command priority.

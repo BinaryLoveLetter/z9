@@ -619,6 +619,34 @@ Verification completed:
 
 Recommended next UX batch:
 - Improve first-run empty states and shorten the welcome copy so the app feels more like a working console than a landing page.
-- Add a denser command palette/search entry for commands, sessions, goals, and recent files.
 - Replace prompt-based step fail/skip details with inline editing controls.
 - Add user-facing visual states for loading, offline/reconnect, and long-running background Goal execution.
+
+## 2026-05-11 Web command center execution update
+
+Status: completed and ready to commit.
+
+Completed:
+- Added a global command center trigger in the Web header.
+- Search now covers commands, sessions, active/recent/queued goals, Git status files, and runtime change records.
+- Activation behavior:
+  - Commands fill the chat prompt for review before running.
+  - Sessions switch the active conversation.
+  - Goals open the Goal inspector.
+  - Git files open the Workspace/Git inspector.
+  - Runtime changes open the Changes inspector and focus the related tool card when available.
+- Added a mobile Goal tab so search navigation has a stable destination on narrow screens.
+- Added template tests for the overlay, keyboard handling, search collectors, and inspector routing.
+
+Verification completed:
+- `go test -count=1 ./internal/app`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+- In-app browser smoke against `http://localhost:9876`, including searching `doctor` and `git`.
+
+Recommended next UX batch:
+- Improve first-run empty states and shorten the welcome copy so the app feels more like a working console than a landing page.
+- Replace prompt-based step fail/skip details with inline editing controls.
+- Add user-facing visual states for loading, offline/reconnect, and long-running background Goal execution.
+- Improve command center ranking with recency, command priority, and exact-prefix weighting across Chinese/English labels.

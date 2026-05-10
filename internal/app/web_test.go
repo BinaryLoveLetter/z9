@@ -1155,6 +1155,10 @@ func TestChatPageContainsEnhancedToolTimelineUI(t *testing.T) {
 		"function renderLSP",
 		"function renderMCP",
 		"function recommendSessions",
+		"function openCommandCenter",
+		"function closeCommandCenter",
+		"function collectCommandCenterItems",
+		"function activateCommandCenterItem",
 		"function renderGoals",
 		"function renderSteps",
 		"function displaySteps",
@@ -1177,6 +1181,10 @@ func TestChatPageContainsEnhancedToolTimelineUI(t *testing.T) {
 		`<span>LSP</span><span id="lspCount">0</span>`,
 		`<span>MCP</span><span id="mcpCount">0</span>`,
 		`id="sessionSearch"`,
+		`id="commandCenter"`,
+		`id="ccInput"`,
+		`class="search-trigger"`,
+		`data-mobile="goal"`,
 		`data-panel="diagnostics"`,
 		`class="mobile-nav"`,
 		"function setMobileView",
@@ -1212,6 +1220,36 @@ func TestChatPageLayoutCSSSupportsScrollablePanels(t *testing.T) {
 	for _, marker := range required {
 		if !strings.Contains(chatPage, marker) {
 			t.Fatalf("chat page missing layout marker %q", marker)
+		}
+	}
+}
+
+func TestChatPageCommandCenterMarkers(t *testing.T) {
+	required := []string{
+		".command-center{position:fixed;inset:0;z-index:1000;display:none}",
+		".command-center.open{display:block}",
+		".cc-panel{position:absolute;top:56px;left:50%;transform:translateX(-50%)",
+		".cc-row:hover,.cc-row.active{background:var(--bg3);border-color:var(--border)}",
+		`<button class="search-trigger" onclick="openCommandCenter()"`,
+		`role="dialog" aria-label="Command center"`,
+		`placeholder="Search workspace..."`,
+		"var commandCenterOpen=false",
+		"var commandCenterItems=[]",
+		"function bindCommandCenterKeys",
+		"function renderCommandCenterRows",
+		"function syncCommandCenterActive",
+		"add('command',c.name||''",
+		"add('session',ss.title||ss.id",
+		"add('goal',goal.description||goal.id",
+		"add('git',file.path||'-'",
+		"add('change',change.file||'-'",
+		"openInspectorPanel('goal')",
+		"openInspectorPanel('workspace')",
+		"openInspectorPanel('changes')",
+	}
+	for _, marker := range required {
+		if !strings.Contains(chatPage, marker) {
+			t.Fatalf("chat page missing command center marker %q", marker)
 		}
 	}
 }

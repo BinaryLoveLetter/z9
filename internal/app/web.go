@@ -2206,8 +2206,10 @@ html{width:100%;height:100%;overflow:hidden}
 body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;height:100vh;display:flex;flex-direction:column;overflow:hidden}
 .header{background:var(--bg2);border-bottom:1px solid var(--border);padding:0 16px;height:44px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-shrink:0}
 .logo{font-size:18px;font-weight:700;color:var(--accent);flex:0 0 auto}.logo span{color:var(--text2);font-weight:400}
+.header-search{flex:0 1 360px;min-width:180px}.search-trigger{width:100%;height:30px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text2);display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 10px;font-size:12px;cursor:pointer;text-align:left}.search-trigger:hover,.search-trigger:focus{border-color:var(--accent);color:var(--text);outline:none}.search-trigger .st-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.search-trigger .st-badge{font-family:var(--mono);font-size:10px;color:var(--text2);border:1px solid var(--border);border-radius:5px;padding:1px 5px;flex:0 0 auto}
 .header-right{display:flex;align-items:center;justify-content:flex-end;gap:6px;min-width:0;overflow:hidden;flex:1}
 .badge{display:flex;align-items:center;gap:5px;padding:3px 10px;border-radius:12px;font-size:11px;background:var(--bg3);border:1px solid var(--border);white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis}
+.command-center{position:fixed;inset:0;z-index:1000;display:none}.command-center.open{display:block}.cc-backdrop{position:absolute;inset:0;background:rgba(1,4,9,.62)}.cc-panel{position:absolute;top:56px;left:50%;transform:translateX(-50%);width:min(720px,calc(100vw - 24px));max-height:min(72vh,640px);background:var(--bg2);border:1px solid var(--border);border-radius:8px;box-shadow:0 18px 60px rgba(0,0,0,.35);display:flex;flex-direction:column;overflow:hidden}.cc-input{width:100%;border:none;border-bottom:1px solid var(--border);background:var(--bg);color:var(--text);padding:13px 16px;font-size:15px;outline:none}.cc-input::placeholder{color:var(--text2)}.cc-list{overflow-y:auto;padding:8px;display:flex;flex-direction:column;gap:4px;min-height:96px}.cc-row{border:1px solid transparent;border-radius:6px;background:transparent;padding:8px 10px;display:grid;gap:4px;cursor:pointer}.cc-row:hover,.cc-row.active{background:var(--bg3);border-color:var(--border)}.cc-top{display:flex;align-items:center;gap:8px;min-width:0}.cc-kind{font-size:10px;text-transform:uppercase;border:1px solid var(--border);border-radius:999px;padding:1px 6px;color:var(--text2);white-space:nowrap}.cc-label{font-size:13px;color:var(--text);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cc-detail{font-size:12px;color:var(--text2);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cc-empty{font-size:13px;color:var(--text2);padding:18px 10px;text-align:center}
 .mobile-nav{display:none}
 .main{flex:1;display:grid;grid-template-columns:280px minmax(0,1fr) 340px;overflow:hidden;min-height:0;width:100%}.main.inspector-collapsed{grid-template-columns:280px minmax(0,1fr) 42px}.main.inspector-collapsed .inspector-body{display:none}.main.inspector-collapsed .inspect-tabs{display:none}.main.inspector-collapsed .inspector{overflow:hidden}.main.inspector-collapsed .inspector-toggle{margin:10px auto}
 .sidebar{background:var(--bg2);border-right:1px solid var(--border);display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
@@ -2268,13 +2270,19 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
 .cursor{display:inline-block;width:8px;height:16px;background:var(--accent);animation:blink .8s infinite;vertical-align:text-bottom;margin-left:2px}
 ::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
 @media(max-width:1200px){.main{grid-template-columns:240px minmax(0,1fr) 300px}.main.inspector-collapsed{grid-template-columns:240px minmax(0,1fr) 42px}.kv-row{grid-template-columns:80px minmax(0,1fr)}}
-@media(max-width:980px){.header{padding:0 10px}.header-right{justify-content:flex-start;overflow-x:auto}.header-right .badge{flex:0 0 auto;max-width:130px}.mobile-nav{display:flex;gap:6px;overflow-x:auto;border-bottom:1px solid var(--border);background:var(--bg2);padding:6px 8px;flex-shrink:0}.mobile-nav button{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:999px;padding:4px 10px;font-size:12px;white-space:nowrap}.mobile-nav button.active{background:var(--accent);border-color:var(--accent);color:#fff}.main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) 40vh}.main.inspector-collapsed{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}.sidebar{display:none}.main.mobile-sessions .sidebar{display:flex;position:fixed;z-index:20;left:0;right:0;top:81px;bottom:0;border-right:none;min-height:0;overflow:hidden}.main.mobile-sessions .chat,.main.mobile-sessions .inspector{display:none}.inspector{border-left:none;border-top:1px solid var(--border);min-height:0}.main.inspector-collapsed .inspector{display:none}.mb.asst{max-width:100%}.quickbar{padding:7px 12px;overflow:hidden}#quickList{min-width:0;flex-wrap:nowrap;overflow-x:auto}.msgs{padding:14px}.welcome{padding:0 12px}.welcome p{max-width:100%}.hints{max-width:100%;padding:0 8px;flex-direction:column;align-items:stretch}.hint{max-width:100%;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center}.ia{padding:12px}.btn{padding:8px 12px}.tool-meta,.metric-grid{grid-template-columns:1fr}.tc{max-width:100%}}
-@media(max-width:480px){#bProvider,#bPerm,#bToken,#bTurn{display:none}.header-right .badge{max-width:150px}}
+@media(max-width:980px){.header{padding:0 10px}.header-search{flex:0 1 220px;min-width:130px}.header-right{justify-content:flex-start;overflow-x:auto}.header-right .badge{flex:0 0 auto;max-width:130px}.mobile-nav{display:flex;gap:6px;overflow-x:auto;border-bottom:1px solid var(--border);background:var(--bg2);padding:6px 8px;flex-shrink:0}.mobile-nav button{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:999px;padding:4px 10px;font-size:12px;white-space:nowrap}.mobile-nav button.active{background:var(--accent);border-color:var(--accent);color:#fff}.main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) 40vh}.main.inspector-collapsed{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}.sidebar{display:none}.main.mobile-sessions .sidebar{display:flex;position:fixed;z-index:20;left:0;right:0;top:81px;bottom:0;border-right:none;min-height:0;overflow:hidden}.main.mobile-sessions .chat,.main.mobile-sessions .inspector{display:none}.inspector{border-left:none;border-top:1px solid var(--border);min-height:0}.main.inspector-collapsed .inspector{display:none}.mb.asst{max-width:100%}.quickbar{padding:7px 12px;overflow:hidden}#quickList{min-width:0;flex-wrap:nowrap;overflow-x:auto}.msgs{padding:14px}.welcome{padding:0 12px}.welcome p{max-width:100%}.hints{max-width:100%;padding:0 8px;flex-direction:column;align-items:stretch}.hint{max-width:100%;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center}.ia{padding:12px}.btn{padding:8px 12px}.tool-meta,.metric-grid{grid-template-columns:1fr}.tc{max-width:100%}}
+@media(max-width:480px){#bProvider,#bPerm,#bToken,#bTurn{display:none}.header-search{flex:1 1 auto;min-width:112px}.search-trigger{padding:0 8px}.search-trigger .st-badge{display:none}.header-right .badge{max-width:150px}}
 </style>
 </head>
 <body>
 <div class="header">
   <div class="logo">Z9<span>.ai</span></div>
+  <div class="header-search">
+    <button class="search-trigger" onclick="openCommandCenter()" title="Open command center" aria-label="Open command center">
+      <span class="st-label">Search workspace</span>
+      <span class="st-badge">Open</span>
+    </button>
+  </div>
   <div class="header-right">
     <div class="badge" id="bModel">model unknown</div>
     <div class="badge" id="bProvider">provider unknown</div>
@@ -2287,6 +2295,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
   <button data-mobile="chat" class="active" onclick="setMobileView('chat')">Chat</button>
   <button data-mobile="sessions" onclick="setMobileView('sessions')">Sessions</button>
   <button data-mobile="runtime" onclick="setMobileView('runtime')">Runtime</button>
+  <button data-mobile="goal" onclick="setMobileView('goal')">Goal</button>
   <button data-mobile="changes" onclick="setMobileView('changes')">Changes</button>
   <button data-mobile="diagnostics" onclick="setMobileView('diagnostics')">Diagnostics</button>
 </div>
@@ -2433,6 +2442,13 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
   </div>
 </div>
 <div class="dbg" id="dbg"></div>
+<div class="command-center" id="commandCenter" aria-hidden="true">
+  <div class="cc-backdrop" onclick="closeCommandCenter()"></div>
+  <div class="cc-panel" role="dialog" aria-label="Command center">
+    <input class="cc-input" id="ccInput" placeholder="Search workspace..." oninput="renderCommandCenter()" onkeydown="commandCenterKey(event)">
+    <div class="cc-list" id="ccList"></div>
+  </div>
+</div>
 <script>
 var M,I,sB,xB;
 var running=false,exited=false,curReq=null,pollTimer=null,curBlock=null,streamBuf='',totalTok=0;
@@ -2451,6 +2467,10 @@ var activeGoal=null;
 var inspectorTab='runtime';
 var inspectorCollapsed=false;
 var mobileView='chat';
+var commandCenterOpen=false;
+var commandCenterItems=[];
+var commandCenterIndex=0;
+var commandCenterKeysBound=false;
 
 function isNarrowLayout(){
   return window.matchMedia&&window.matchMedia('(max-width: 980px)').matches;
@@ -2465,10 +2485,208 @@ function init(){
   syncResponsiveLayout();
   applyInspectorLayout();
   refreshStatus();loadS();I.focus();
+  bindCommandCenterKeys();
   window.addEventListener('resize',function(){syncResponsiveLayout();applyInspectorLayout();});
   setInterval(refreshStatus,15000);setInterval(refreshSessions,12000);
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
+
+function bindCommandCenterKeys(){
+  if(commandCenterKeysBound)return;
+  commandCenterKeysBound=true;
+  document.addEventListener('keydown',function(e){
+    var key=(e.key||'').toLowerCase();
+    if((e.ctrlKey||e.metaKey)&&key==='k'){
+      e.preventDefault();
+      openCommandCenter();
+      return;
+    }
+    if(commandCenterOpen&&e.key==='Escape'){
+      e.preventDefault();
+      closeCommandCenter();
+    }
+  });
+}
+
+function openCommandCenter(){
+  var panel=document.getElementById('commandCenter');
+  var input=document.getElementById('ccInput');
+  if(!panel||!input)return;
+  commandCenterOpen=true;
+  commandCenterIndex=0;
+  panel.classList.add('open');
+  panel.setAttribute('aria-hidden','false');
+  renderCommandCenter();
+  setTimeout(function(){input.focus();input.select();},0);
+}
+
+function closeCommandCenter(focusPrompt){
+  var panel=document.getElementById('commandCenter');
+  if(panel){
+    panel.classList.remove('open');
+    panel.setAttribute('aria-hidden','true');
+  }
+  commandCenterOpen=false;
+  if(focusPrompt!==false&&I)I.focus();
+}
+
+function commandCenterKey(e){
+  if(e.key==='ArrowDown'){
+    e.preventDefault();
+    setCommandCenterIndex(commandCenterIndex+1);
+  }else if(e.key==='ArrowUp'){
+    e.preventDefault();
+    setCommandCenterIndex(commandCenterIndex-1);
+  }else if(e.key==='Enter'){
+    e.preventDefault();
+    activateCommandCenterItem(commandCenterIndex);
+  }else if(e.key==='Escape'){
+    e.preventDefault();
+    closeCommandCenter();
+  }
+}
+
+function setCommandCenterIndex(idx){
+  if(!commandCenterItems.length){commandCenterIndex=0;return;}
+  commandCenterIndex=(idx+commandCenterItems.length)%commandCenterItems.length;
+  syncCommandCenterActive();
+}
+
+function renderCommandCenter(){
+  var input=document.getElementById('ccInput');
+  var q=input?input.value.trim():'';
+  commandCenterItems=collectCommandCenterItems(q).slice(0,40);
+  if(commandCenterIndex>=commandCenterItems.length)commandCenterIndex=0;
+  renderCommandCenterRows();
+}
+
+function renderCommandCenterRows(){
+  var host=document.getElementById('ccList');if(!host)return;
+  host.innerHTML='';
+  if(!commandCenterItems.length){
+    var empty=document.createElement('div');
+    empty.className='cc-empty';
+    empty.textContent='No matching items';
+    host.appendChild(empty);
+    return;
+  }
+  for(var i=0;i<commandCenterItems.length;i++){
+    var item=commandCenterItems[i]||{};
+    var row=document.createElement('div');
+    row.className='cc-row'+(i===commandCenterIndex?' active':'');
+    row.setAttribute('role','option');
+    row.onclick=(function(idx){return function(){activateCommandCenterItem(idx);};})(i);
+    row.onmouseenter=(function(idx){return function(){commandCenterIndex=idx;syncCommandCenterActive();};})(i);
+    var top=document.createElement('div');
+    top.className='cc-top';
+    var kind=document.createElement('span');
+    kind.className='cc-kind';
+    kind.textContent=item.kind||'item';
+    top.appendChild(kind);
+    var label=document.createElement('div');
+    label.className='cc-label';
+    label.textContent=item.label||'-';
+    top.appendChild(label);
+    row.appendChild(top);
+    var detail=document.createElement('div');
+    detail.className='cc-detail';
+    detail.textContent=item.detail||'';
+    row.appendChild(detail);
+    host.appendChild(row);
+  }
+}
+
+function syncCommandCenterActive(){
+  var host=document.getElementById('ccList');if(!host)return;
+  var rows=host.querySelectorAll('.cc-row');
+  for(var i=0;i<rows.length;i++){
+    rows[i].classList.toggle('active',i===commandCenterIndex);
+    if(i===commandCenterIndex)rows[i].scrollIntoView({block:'nearest'});
+  }
+}
+
+function collectCommandCenterItems(query){
+  var q=String(query||'').toLowerCase();
+  var items=[];
+  function add(kind,label,detail,action,payload,order){
+    label=String(label||'');
+    detail=String(detail||'');
+    var hay=(kind+' '+label+' '+detail).toLowerCase();
+    if(q&&hay.indexOf(q)<0)return;
+    var score=q?(label.toLowerCase().indexOf(q)===0?0:(hay.indexOf(q)>=0?1:2)):1;
+    items.push({kind:kind,label:label,detail:detail,action:action,payload:payload,score:score,order:order||0});
+  }
+  var order=0;
+  var cmds=statusData&&statusData.commands?statusData.commands:[];
+  for(var i=0;i<cmds.length;i++){
+    var c=cmds[i]||{};
+    add('command',c.name||'',(c.description||c.category||'')+' '+(c.argument_hint||''),'command',c.name||'',order++);
+  }
+  var keys=Object.keys(sess||{}).sort(function(a,b){return (sess[b].updated_at||0)-(sess[a].updated_at||0);});
+  for(var s=0;s<keys.length;s++){
+    var ss=sess[keys[s]]||{};
+    add('session',ss.title||ss.id,(sessionMsgCount(ss)+' local / '+serverMsgCount(ss.id)+' remote'),'session',ss.id,order++);
+  }
+  var goals=statusData&&statusData.goals?statusData.goals:[];
+  for(var g=0;g<goals.length;g++){
+    var goal=goals[g]||{};
+    add('goal',goal.description||goal.id,(goal.status||'unknown')+' / '+shortGoalID(goal.id),'goal',goal.id,order++);
+  }
+  var queued=statusData&&statusData.goal_scheduler&&statusData.goal_scheduler.queued_goals?statusData.goal_scheduler.queued_goals:[];
+  for(var qg=0;qg<queued.length;qg++){
+    var queuedGoal=queued[qg]||{};
+    add('goal',queuedGoal.description||queuedGoal.id,'queued / '+(queuedGoal.status||'unknown'),'goal',queuedGoal.id,order++);
+  }
+  var git=statusData&&statusData.git?statusData.git:{};
+  var files=git.files||[];
+  for(var f=0;f<files.length;f++){
+    var file=files[f]||{};
+    add('git',file.path||'-',[file.staged?'staged '+file.staged:'',file.unstaged?'worktree '+file.unstaged:''].filter(Boolean).join(' / ')||'changed','git',file.path||'',order++);
+  }
+  for(var ch=0;ch<changes.length;ch++){
+    var change=changes[ch]||{};
+    add('change',change.file||'-',(change.kind||'change')+' / '+(change.summary||''),'change',change.callId||'',order++);
+  }
+  items.sort(function(a,b){return (a.score-b.score)||(a.order-b.order);});
+  return items;
+}
+
+function activateCommandCenterItem(idx){
+  var item=commandCenterItems[idx];
+  if(!item)return;
+  if(item.action==='command'){
+    fillCmd(item.payload);
+    closeCommandCenter();
+  }else if(item.action==='session'){
+    closeCommandCenter(false);
+    switchS(item.payload);
+  }else if(item.action==='goal'){
+    var goal=findGoalByID(statusData.goals||[],item.payload);
+    if(goal)activeGoal=goal;
+    openInspectorPanel('goal');
+    renderGoals();renderSteps();
+    closeCommandCenter();
+  }else if(item.action==='git'){
+    openInspectorPanel('workspace');
+    setInfo('Git '+item.label);
+    closeCommandCenter();
+  }else if(item.action==='change'){
+    openInspectorPanel('changes');
+    focusToolCard(item.payload);
+    closeCommandCenter();
+  }
+}
+
+function openInspectorPanel(tab){
+  inspectorTab=tab||'runtime';
+  if(isNarrowLayout()){
+    mobileView=inspectorTab;
+    inspectorCollapsed=false;
+  }else{
+    inspectorCollapsed=false;
+  }
+  applyInspectorLayout();
+}
 
 function safeText(v){return v==null||v===''?'-':String(v);}
 function setText(id,v){var el=document.getElementById(id);if(el)el.textContent=safeText(v);}
@@ -2506,6 +2724,7 @@ function refreshStatus(){
     renderQuickActions();
     renderCommandTabs();
     renderCommands();
+    if(commandCenterOpen)renderCommandCenter();
   });
 }
 function refreshSessions(){
@@ -2528,6 +2747,7 @@ function refreshSessions(){
     }
     renderSL();
     renderRuntime();
+    if(commandCenterOpen)renderCommandCenter();
   });
 }
 function renderStatus(){
@@ -2622,6 +2842,7 @@ function renderRuntime(){
 function setInspectorTab(tab){
   inspectorTab=tab||'runtime';
   inspectorCollapsed=false;
+  if(isNarrowLayout())mobileView=inspectorTab;
   applyInspectorLayout();
 }
 function toggleInspector(){
@@ -3938,6 +4159,7 @@ function recordChange(diff,card,toolName,doneAt){
   if(existing>=0)changes.splice(existing,1);
   changes.unshift(item);
   renderChanges();
+  if(commandCenterOpen)renderCommandCenter();
 }
 
 function recordTestSummary(summary,card,doneAt){
