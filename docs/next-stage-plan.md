@@ -591,3 +591,34 @@ Remaining follow-up candidates:
 - Add automatic plan extraction from assistant-authored task plans into persisted Goal steps.
 - Split steps into a normalized DB table if cross-goal querying or analytics becomes necessary.
 - Replace the fail/skip prompt with an inline detail editor if Goal step editing becomes a common workflow.
+
+## 2026-05-11 Web UX optimization plan
+
+Status: first pass completed and ready to commit.
+
+Execution order:
+- Priority 1: fix blocking layout defects that users feel immediately after opening the app.
+- Priority 2: remove obvious low-quality UI artifacts such as mojibake controls.
+- Priority 3: reduce first-screen crowding without changing the underlying Web workbench feature set.
+- Priority 4: verify the browser behavior directly, then lock the important CSS decisions with tests.
+
+Completed in this pass:
+- Sidebar/session scrolling: the sidebar, session list, chat, message list, inspector, and inspector body now have explicit flex/grid shrink boundaries and owned scroll areas.
+- Mobile session view: the fixed mobile Sessions panel now preserves a scrollable list and no longer depends on page-level scrolling.
+- Quick shortcuts: shortcut buttons are a single horizontal scroller instead of wrapping into extra rows.
+- Three-column proportions: desktop and medium breakpoints now give more space to sessions and slightly less to the inspector.
+- Inspector toggle: collapse/expand text uses ASCII `<` and `>` with an accessible label.
+- Regression coverage: Web template tests now assert the scroll, quickbar, mobile, and toggle markers.
+
+Verification completed:
+- `go test -count=1 ./internal/app`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+- In-app browser smoke against `http://localhost:9876`, including scrolling the Sessions view down and back up.
+
+Recommended next UX batch:
+- Improve first-run empty states and shorten the welcome copy so the app feels more like a working console than a landing page.
+- Add a denser command palette/search entry for commands, sessions, goals, and recent files.
+- Replace prompt-based step fail/skip details with inline editing controls.
+- Add user-facing visual states for loading, offline/reconnect, and long-running background Goal execution.

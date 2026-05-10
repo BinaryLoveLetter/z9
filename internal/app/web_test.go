@@ -1180,6 +1180,7 @@ func TestChatPageContainsEnhancedToolTimelineUI(t *testing.T) {
 		`data-panel="diagnostics"`,
 		`class="mobile-nav"`,
 		"function setMobileView",
+		"function syncResponsiveLayout",
 		"tool-state running",
 		"tool-copy",
 		"chg-list",
@@ -1187,6 +1188,30 @@ func TestChatPageContainsEnhancedToolTimelineUI(t *testing.T) {
 	for _, marker := range required {
 		if !strings.Contains(chatPage, marker) {
 			t.Fatalf("chat page missing marker %q", marker)
+		}
+	}
+}
+
+func TestChatPageLayoutCSSSupportsScrollablePanels(t *testing.T) {
+	required := []string{
+		".main{flex:1;display:grid;grid-template-columns:280px minmax(0,1fr) 340px",
+		".sidebar{background:var(--bg2);border-right:1px solid var(--border);display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}",
+		".session-tools{padding:10px 12px;border-bottom:1px solid var(--border);display:grid;gap:8px;flex:0 0 auto;max-height:38vh;overflow:auto}",
+		".sidebar-list{flex:1 1 auto;min-height:0;overflow-y:auto;padding:6px 4px;overscroll-behavior:contain;scrollbar-gutter:stable}",
+		".chat{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}",
+		"#quickList{display:flex;align-items:center;gap:8px;flex:1 1 auto;min-width:0;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain}",
+		".inspector{background:var(--bg2);border-left:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;min-width:0;min-height:0}",
+		".inspector-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable}",
+		".msgs{flex:1 1 auto;min-height:0;overflow-y:auto;padding:16px 24px;overscroll-behavior:contain;scrollbar-gutter:stable}",
+		`aria-label="Toggle inspector">></button>`,
+		"toggle.textContent=inspectorCollapsed?'<':'>'",
+		"@media(max-width:1200px){.main{grid-template-columns:240px minmax(0,1fr) 300px}",
+		".main.mobile-sessions .sidebar{display:flex;position:fixed;z-index:20;left:0;right:0;top:81px;bottom:0;border-right:none;min-height:0;overflow:hidden}",
+		"window.matchMedia('(max-width: 980px)')",
+	}
+	for _, marker := range required {
+		if !strings.Contains(chatPage, marker) {
+			t.Fatalf("chat page missing layout marker %q", marker)
 		}
 	}
 }

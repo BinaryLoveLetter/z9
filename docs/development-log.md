@@ -1594,3 +1594,42 @@ Result: all checks passed. Staged sensitive-content scan will be run before comm
 
 - Fail/skip reasons are collected with a simple browser prompt; a richer inline editor is still future UI work.
 - The Web panel manages explicit steps only; automatic plan extraction remains a separate follow-up.
+
+## 2026-05-11 Web UX layout pass
+
+### Completed
+
+1. Scroll and height fixes
+   - Added explicit `min-height:0` and overflow boundaries to the main grid, sidebar, chat, messages, inspector, and inspector body.
+   - Made the session list the dedicated scroll area, with contained overscroll and stable scrollbar gutter.
+   - Bounded the session tools/recommendation area so it cannot consume the full sidebar height.
+2. Layout density improvements
+   - Adjusted the desktop grid from a cramped left rail and wide inspector to `280px / 1fr / 340px`.
+   - Tuned the medium breakpoint to `240px / 1fr / 300px`.
+   - Changed shortcuts from wrapping rows to a single horizontal scroller so the chat viewport is not pushed down.
+3. Control cleanup
+   - Replaced the inspector collapse glyph with ASCII `<` and `>` to avoid mojibake in the template.
+   - Added an accessible label to the inspector toggle.
+   - Added responsive sync so narrow chat view starts with the inspector collapsed.
+4. Tests
+   - Added template marker coverage for scrollable panel CSS, mobile session layout, quickbar behavior, and inspector toggle text.
+
+### Verification
+
+```powershell
+go test -count=1 ./internal/app
+go test -count=1 ./...
+go vet ./...
+git diff --check
+```
+
+Browser smoke:
+- Restarted local Web server at `http://localhost:9876`.
+- Loaded the app in the in-app browser and confirmed no console errors.
+- Opened the mobile Sessions view and verified the session list scrolls down and back up.
+
+Result: all checks passed.
+
+### Known limits
+
+- This pass focuses on layout stability and first-screen comfort. Deeper interaction improvements, such as command palette polish, inline step editing, and richer empty states, remain future UX work.
