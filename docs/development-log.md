@@ -2188,3 +2188,40 @@ Browser smoke:
 Secret scan:
 - Scanned the code diff for key-like `sk-...`, bearer-token, and direct credential assignment patterns.
 - No real API key value was written to tracked files, tests, or documentation.
+
+## 2026-05-11 Web Git Review filters pass
+
+### Completed
+
+1. Read-only Git review filters
+   - Added Changes-panel search for changed file paths and states.
+   - Added Git Review filter chips for all, mixed, staged, unstaged, and untracked files.
+   - Updated the Changes count and summary strip so filtered and total Git file counts remain visible.
+2. Diff source control
+   - Extended `/api/git/diff` with an optional read-only `source` query parameter: `auto`, `worktree`, `staged`, or `untracked`.
+   - Added explicit Git Diff source buttons that enable only the sources available for the selected file.
+   - Added row-level source shortcuts for mixed files so staged and worktree diffs can be opened directly.
+3. Regression coverage
+   - Added endpoint coverage for worktree and staged diff source selection.
+   - Added invalid source rejection coverage.
+   - Added Web template markers for the new filter, search, and source-control functions.
+
+### Verification
+
+```powershell
+go test -count=1 ./internal/app
+go test -count=1 ./...
+go vet ./...
+git diff --check
+```
+
+Browser smoke:
+- Restarted local Web server at `http://localhost:9876`.
+- Opened Status -> Changes in the in-app browser.
+- Confirmed Git Review search, filter, and diff source controls render with zero console errors.
+- Confirmed Staged 0 filter shows the empty state, Unstaged 2 restores the current changed files, and opening a Git row displays Worktree diff with unavailable sources disabled.
+- Browser automation could not type into the search box because the in-app automation layer reported a virtual clipboard limitation; search rendering and wiring remain covered by template markers and the same `renderGitReview()` path as filter changes.
+
+Secret scan:
+- Scanned the code and documentation diff for key-like `sk-...`, bearer-token, and direct credential assignment patterns.
+- No real API key value was written to tracked files, tests, or documentation.

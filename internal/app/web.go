@@ -894,7 +894,7 @@ func (s *webServer) handleGitDiff(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(out)
 		return
 	}
-	diff, source, err := webGitDiffFor(root, rel)
+	diff, source, err := webGitDiffFor(root, rel, r.URL.Query().Get("source"))
 	if err != nil {
 		w.WriteHeader(http.StatusBadRequest)
 		out.Error = err.Error()
@@ -1115,20 +1115,44 @@ func webPreviewLines(text string, limit int) ([]string, bool) {
 	return parts, truncated
 }
 
-func webGitDiffFor(workingDir, rel string) (string, string, error) {
+func webGitDiffFor(workingDir, rel, requestedSource string) (string, string, error) {
 	if strings.TrimSpace(workingDir) == "" {
 		return "", "", fmt.Errorf("working directory unavailable")
 	}
 	if strings.TrimSpace(rel) == "" {
 		return "", "", fmt.Errorf("path is required")
 	}
-	if diff, err := runGitSummaryCommand(workingDir, "diff", "--no-ext-diff", "--unified=4", "--", rel); err == nil && strings.TrimSpace(diff) != "" {
-		return diff, "worktree", nil
+	source := strings.ToLower(strings.TrimSpace(requestedSource))
+	if source == "" {
+		source = "auto"
 	}
-	if diff, err := runGitSummaryCommand(workingDir, "diff", "--cached", "--no-ext-diff", "--unified=4", "--", rel); err == nil && strings.TrimSpace(diff) != "" {
-		return diff, "staged", nil
-	}
-	if status, err := runGitSummaryCommand(workingDir, "status", "--porcelain", "--", rel); err == nil && strings.HasPrefix(strings.TrimSpace(status), "??") {
+	switch source {
+	case "auto":
+		if diff, _, err := webGitDiffFor(workingDir, rel, "worktree"); err == nil {
+			return diff, "worktree", nil
+		}
+		if diff, _, err := webGitDiffFor(workingDir, rel, "staged"); err == nil {
+			return diff, "staged", nil
+		}
+		if diff, _, err := webGitDiffFor(workingDir, rel, "untracked"); err == nil {
+			return diff, "untracked", nil
+		}
+		return "", "", fmt.Errorf("no diff available")
+	case "worktree":
+		if diff, err := runGitSummaryCommand(workingDir, "diff", "--no-ext-diff", "--unified=4", "--", rel); err == nil && strings.TrimSpace(diff) != "" {
+			return diff, "worktree", nil
+		}
+		return "", "", fmt.Errorf("no worktree diff available")
+	case "staged":
+		if diff, err := runGitSummaryCommand(workingDir, "diff", "--cached", "--no-ext-diff", "--unified=4", "--", rel); err == nil && strings.TrimSpace(diff) != "" {
+			return diff, "staged", nil
+		}
+		return "", "", fmt.Errorf("no staged diff available")
+	case "untracked":
+		status, err := runGitSummaryCommand(workingDir, "status", "--porcelain", "--", rel)
+		if err != nil || !strings.HasPrefix(strings.TrimSpace(status), "??") {
+			return "", "", fmt.Errorf("no untracked diff available")
+		}
 		abs := filepath.Join(workingDir, filepath.FromSlash(rel))
 		data, readErr := os.ReadFile(abs)
 		if readErr != nil {
@@ -1152,8 +1176,9 @@ func webGitDiffFor(workingDir, rel string) (string, string, error) {
 			sb.WriteString("\n")
 		}
 		return sb.String(), "untracked", nil
+	default:
+		return "", "", fmt.Errorf("invalid diff source")
 	}
-	return "", "", fmt.Errorf("no diff available")
 }
 
 func parseWebGitDiffLines(diff string, limit int) ([]webPermissionDiffLine, bool) {
@@ -3160,6 +3185,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
 @media(max-width:980px){.header{padding:0 10px}.header-search{flex:0 1 220px;min-width:130px}.header-right{justify-content:flex-end;overflow:hidden}#bProvider,#bPerm{display:none}.header-right .badge{flex:0 1 auto;max-width:150px}.mobile-nav{display:flex;gap:6px;overflow-x:auto;border-bottom:1px solid var(--border);background:var(--bg2);padding:6px 8px;flex-shrink:0}.mobile-nav button{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:999px;padding:4px 10px;font-size:12px;white-space:nowrap}.mobile-nav button.active{background:var(--accent);border-color:var(--accent);color:#fff}.main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) 40vh}.main.inspector-collapsed,.main.mobile-status{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}.sidebar{display:none}.main.mobile-sessions .sidebar{display:flex;position:fixed;z-index:20;left:0;right:0;top:80px;height:calc(100dvh - 80px);border-right:none;min-height:0;overflow:hidden}.main.mobile-sessions .sidebar-list{overflow-y:auto;-webkit-overflow-scrolling:touch}.main.mobile-sessions .chat,.main.mobile-sessions .inspector{display:none}.main.mobile-status .chat,.main.mobile-status .sidebar{display:none}.inspector{border-left:none;border-top:1px solid var(--border);min-height:0}.main.inspector-collapsed .inspector{display:none}.mb.asst{max-width:100%}.quickbar{padding:7px 12px;overflow:hidden}.quickbar.compact{padding:4px 12px}#quickList{min-width:0;flex-wrap:nowrap;overflow-x:auto}.msgs{padding:14px}.welcome{padding:16px 0}.welcome-top{flex-direction:column;gap:8px}.welcome-grid{grid-template-columns:1fr}.hints{max-width:100%;flex-direction:column;align-items:stretch}.hint{max-width:100%;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center}.ia{padding:12px}.btn{padding:8px 12px}.tool-meta,.metric-grid{grid-template-columns:1fr}.tc{max-width:100%}}
 @media(max-width:480px){#bProvider,#bPerm,#bToken,#bTurn{display:none}.header-search{flex:1 1 auto;min-width:112px}.search-trigger{padding:0 8px}.search-trigger .st-badge{display:none}.header-right .badge{max-width:150px}}
 .git-review-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:8px}.git-review-stat{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:7px;min-width:0}.git-review-stat .k{font-size:10px;color:var(--text2);text-transform:uppercase}.git-review-stat .v{font-family:var(--mono);font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.git-review-list{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}.git-review-group{border:1px solid var(--border);border-radius:6px;background:rgba(13,17,23,.55);overflow:hidden}.git-review-group-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 8px;border-bottom:1px solid var(--border);font-family:var(--mono);font-size:11px;color:var(--text2);text-transform:uppercase}.git-review-group-files{display:grid;gap:6px;padding:7px}.git-review-row{background:var(--bg2)}.git-review-row.active{border-color:var(--accent);box-shadow:0 0 0 1px rgba(88,166,255,.15)}.git-review-row .chg-kind.mixed{color:var(--purple);border-color:rgba(163,113,247,.45)}.git-review-row .chg-kind.staged{color:var(--green);border-color:rgba(63,185,80,.45)}.git-review-row .chg-kind.unstaged{color:var(--orange);border-color:rgba(210,153,29,.45)}.git-review-row .chg-kind.untracked{color:var(--accent);border-color:rgba(88,166,255,.45)}.tool-change-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 7px;color:var(--text2);font-family:var(--mono);font-size:11px;text-transform:uppercase}.tool-change-head span:last-child{text-transform:none}@media(max-width:720px){.git-review-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.git-review-tools{display:grid;gap:7px;margin-bottom:9px}.git-review-search{width:100%;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);padding:7px 9px;font-size:12px;outline:none}.git-review-search:focus{border-color:var(--accent)}.git-review-filters,.git-diff-tools{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}.git-review-filter,.git-diff-source{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:999px;padding:3px 8px;font-size:11px;cursor:pointer}.git-review-filter.active,.git-diff-source.active{background:var(--accent);border-color:var(--accent);color:#fff}.git-diff-source:disabled{opacity:.45;cursor:not-allowed}.chg-actions{display:flex;gap:5px;flex-wrap:wrap}.chg-action{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:5px;padding:2px 6px;font-size:10px;cursor:pointer}.chg-action:hover{border-color:var(--accent);color:var(--text)}
 </style>
 </head>
 <body>
@@ -3336,12 +3362,17 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
     <div class="sec" data-panel="changes">
       <div class="sec-hd"><span>Changes</span><span id="chgCount">0</span></div>
       <div class="git-review-summary" id="gitReviewSummary"></div>
+      <div class="git-review-tools">
+        <input class="git-review-search" id="gitReviewSearch" placeholder="Search changed files..." oninput="renderGitReview()">
+        <div class="git-review-filters" id="gitReviewFilters"></div>
+      </div>
       <div class="git-review-list" id="gitReviewList"><div class="empty">No Git changes yet</div></div>
       <div class="tool-change-head"><span>Tool changes</span><span id="toolChangeCount">0</span></div>
       <div class="chg-list" id="chgList"><div class="empty">No file changes yet</div></div>
     </div>
     <div class="sec" data-panel="changes">
       <div class="sec-hd"><span>Git Diff</span><span id="gitDiffMeta">none</span></div>
+      <div class="git-diff-tools" id="gitDiffSources"></div>
       <div class="diff-panel" id="gitDiffPanel"><div class="empty">Select a changed Git file</div></div>
     </div>
     <div class="sec" data-panel="diagnostics">
@@ -3411,6 +3442,8 @@ var workspaceSelected='';
 var workspaceCollapsed={};
 var workspaceFile=null;
 var gitDiffData=null;
+var gitReviewFilter='all';
+var gitDiffSource='auto';
 var goalFilter='all';
 var diagnosticHistory=[];
 
@@ -4720,14 +4753,20 @@ function renderGit(){
   }
 }
 
-function openGitDiff(path){
+function openGitDiff(path,source){
   if(!path)return;
+  if(source)gitDiffSource=String(source);
+  else if(!gitDiffData||gitDiffData.path!==path)gitDiffSource='auto';
   openInspectorPanel('changes');
   setText('gitDiffMeta',path);
-  xhrJSON('GET','/api/git/diff?path='+encodeURIComponent(path),null,function(data){
+  renderGitDiffSources(path);
+  var url='/api/git/diff?path='+encodeURIComponent(path);
+  if(gitDiffSource&&gitDiffSource!=='auto')url+='&source='+encodeURIComponent(gitDiffSource);
+  xhrJSON('GET',url,null,function(data){
     gitDiffData=data&&typeof data==='object'?data:{ok:false,error:'Diff failed',path:path,lines:[]};
     renderGitDiff(gitDiffData);
     renderGitReview();
+    renderGitDiffSources(path);
   });
 }
 
@@ -4766,6 +4805,27 @@ function renderGitDiff(data){
     pre.appendChild(row);
   }
   host.appendChild(pre);
+}
+
+function renderGitDiffSources(path){
+  var host=document.getElementById('gitDiffSources');if(!host)return;
+  host.innerHTML='';
+  var file=gitReviewFindFile(path||(gitDiffData&&gitDiffData.path));
+  var options=[
+    ['auto','Auto',true],
+    ['worktree','Worktree',!!(file&&file.unstaged&&file.unstaged!=='untracked')],
+    ['staged','Staged',!!(file&&file.staged)],
+    ['untracked','Untracked',!!(file&&file.unstaged==='untracked')]
+  ];
+  for(var i=0;i<options.length;i++){
+    var src=options[i][0],label=options[i][1],enabled=options[i][2];
+    var btn=document.createElement('button');
+    btn.className='git-diff-source'+(gitDiffSource===src?' active':'');
+    btn.textContent=label;
+    btn.disabled=!enabled;
+    btn.onclick=(function(source,target){return function(){openGitDiff(target,source);};})(src,file&&file.path?file.path:(path||(gitDiffData&&gitDiffData.path)||''));
+    host.appendChild(btn);
+  }
 }
 
 function gitStatsText(item){
@@ -4813,18 +4873,80 @@ function gitReviewGroups(files){
   return grouped;
 }
 
+function gitReviewFilterOptions(git){
+  git=git||{};
+  var groups=git.groups||{};
+  return [
+    ['all','All',git.files?git.files.length:0],
+    ['mixed','Mixed',groups.mixed||0],
+    ['staged','Staged',groups.staged||0],
+    ['unstaged','Unstaged',groups.unstaged||0],
+    ['untracked','Untracked',groups.untracked||0]
+  ];
+}
+
+function renderGitReviewFilters(git){
+  var host=document.getElementById('gitReviewFilters');if(!host)return;
+  host.innerHTML='';
+  var options=gitReviewFilterOptions(git);
+  for(var i=0;i<options.length;i++){
+    var opt=options[i];
+    var btn=document.createElement('button');
+    btn.className='git-review-filter'+(gitReviewFilter===opt[0]?' active':'');
+    btn.textContent=opt[1]+' '+opt[2];
+    btn.onclick=(function(value){return function(){setGitReviewFilter(value);};})(opt[0]);
+    host.appendChild(btn);
+  }
+}
+
+function setGitReviewFilter(filter){
+  gitReviewFilter=String(filter||'all');
+  renderGitReview();
+}
+
+function gitReviewSearchQuery(){
+  var input=document.getElementById('gitReviewSearch');
+  return input?String(input.value||'').trim().toLowerCase():'';
+}
+
+function gitReviewFilteredFiles(files){
+  files=files||[];
+  var q=gitReviewSearchQuery();
+  var out=[];
+  for(var i=0;i<files.length;i++){
+    var file=files[i]||{};
+    var group=String(file.group||'changed');
+    if(gitReviewFilter!=='all'&&group!==gitReviewFilter)continue;
+    if(q&&String([file.path,file.staged,file.unstaged,group].join(' ')).toLowerCase().indexOf(q)<0)continue;
+    out.push(file);
+  }
+  return out;
+}
+
+function gitReviewFindFile(path){
+  path=String(path||'');
+  if(!path)return null;
+  var files=(statusData&&statusData.git&&statusData.git.files)||[];
+  for(var i=0;i<files.length;i++){
+    if(String((files[i]&&files[i].path)||'')===path)return files[i];
+  }
+  return null;
+}
+
 function renderGitReview(){
   var summary=document.getElementById('gitReviewSummary');
   var host=document.getElementById('gitReviewList');
   if(!summary||!host)return;
   var git=statusData&&statusData.git?statusData.git:{};
   var files=git.files||[];
-  setText('chgCount',files.length+' git / '+changes.length+' tool');
+  var visibleFiles=gitReviewFilteredFiles(files);
+  setText('chgCount',visibleFiles.length+'/'+files.length+' git / '+changes.length+' tool');
+  renderGitReviewFilters(git);
   summary.innerHTML='';
   var stats=[
     ['Branch',git.branch||'unknown'],
     ['Changed',gitStatsText(git)],
-    ['Groups',gitGroupSummaryText(git)]
+    ['Visible',visibleFiles.length+' of '+files.length]
   ];
   for(var s=0;s<stats.length;s++){
     var stat=document.createElement('div');
@@ -4855,7 +4977,14 @@ function renderGitReview(){
     host.appendChild(empty);
     return;
   }
-  var grouped=gitReviewGroups(files);
+  if(!visibleFiles.length){
+    var none=document.createElement('div');
+    none.className='empty';
+    none.textContent='No Git changes match the current filter';
+    host.appendChild(none);
+    return;
+  }
+  var grouped=gitReviewGroups(visibleFiles);
   var order=[['mixed','Mixed'],['staged','Staged'],['unstaged','Unstaged'],['untracked','Untracked'],['changed','Changed']];
   for(var i=0;i<order.length;i++){
     var key=order[i][0],label=order[i][1],list=grouped[key]||[];
@@ -4885,7 +5014,7 @@ function gitReviewFileRow(file,showPreview){
   var row=document.createElement('div');
   row.className='chg-row git-review-row '+(gitDiffData&&gitDiffData.path===file.path?'active':'');
   row.title='Open Git diff';
-  row.onclick=(function(path){return function(){openGitDiff(path);};})(file.path||'');
+  row.onclick=(function(path){return function(){openGitDiff(path,'auto');};})(file.path||'');
   var top=document.createElement('div');
   top.className='chg-top';
   var kind=document.createElement('span');
@@ -4903,8 +5032,29 @@ function gitReviewFileRow(file,showPreview){
   meta.textContent=gitFileMetaText(file);
   meta.title=meta.textContent;
   row.appendChild(meta);
+  var actions=gitReviewDiffActions(file);
+  if(actions)row.appendChild(actions);
   if(showPreview&&file.lines&&file.lines.length)row.appendChild(changePreview(file.lines));
   return row;
+}
+
+function gitReviewDiffActions(file){
+  file=file||{};
+  var options=[];
+  if(file.unstaged&&file.unstaged!=='untracked')options.push(['worktree','Worktree']);
+  if(file.staged)options.push(['staged','Staged']);
+  if(file.unstaged==='untracked')options.push(['untracked','Untracked']);
+  if(options.length<2)return null;
+  var bar=document.createElement('div');
+  bar.className='chg-actions';
+  for(var i=0;i<options.length;i++){
+    var btn=document.createElement('button');
+    btn.className='chg-action';
+    btn.textContent=options[i][1];
+    btn.onclick=(function(path,source){return function(e){e.stopPropagation();openGitDiff(path,source);};})(file.path||'',options[i][0]);
+    bar.appendChild(btn);
+  }
+  return bar;
 }
 
 function renderLogs(){

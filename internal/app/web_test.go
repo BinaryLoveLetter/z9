@@ -995,6 +995,61 @@ func TestHandleGitDiffEndpoint(t *testing.T) {
 	}
 }
 
+func TestHandleGitDiffEndpointSupportsSourceSelection(t *testing.T) {
+	dir := t.TempDir()
+	runWebGitTestCommand(t, dir, "init")
+	runWebGitTestCommand(t, dir, "config", "user.email", "test@example.invalid")
+	runWebGitTestCommand(t, dir, "config", "user.name", "Test User")
+	path := filepath.Join(dir, "mixed.txt")
+	if err := os.WriteFile(path, []byte("base\n"), 0600); err != nil {
+		t.Fatalf("write base: %v", err)
+	}
+	runWebGitTestCommand(t, dir, "add", "mixed.txt")
+	runWebGitTestCommand(t, dir, "commit", "-m", "base")
+	if err := os.WriteFile(path, []byte("base\nstaged\n"), 0600); err != nil {
+		t.Fatalf("write staged: %v", err)
+	}
+	runWebGitTestCommand(t, dir, "add", "mixed.txt")
+	if err := os.WriteFile(path, []byte("base\nstaged\nworktree\n"), 0600); err != nil {
+		t.Fatalf("write worktree: %v", err)
+	}
+
+	srv := &webServer{app: &App{CommandServices: &commands.ServiceContext{WorkingDir: dir}}}
+	for _, tc := range []struct {
+		source string
+		want   string
+		text   string
+	}{
+		{source: "worktree", want: "worktree", text: "worktree"},
+		{source: "staged", want: "staged", text: "staged"},
+	} {
+		req := httptest.NewRequest(http.MethodGet, "/api/git/diff?path=mixed.txt&source="+tc.source, nil)
+		rr := httptest.NewRecorder()
+		srv.handleGitDiff(rr, req)
+		if rr.Code != http.StatusOK {
+			t.Fatalf("%s unexpected status: %d body=%s", tc.source, rr.Code, rr.Body.String())
+		}
+		var got webGitDiffResponse
+		if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+			t.Fatalf("decode %s diff: %v", tc.source, err)
+		}
+		joined := ""
+		for _, line := range got.Lines {
+			joined += line.Text + "\n"
+		}
+		if got.Source != tc.want || !strings.Contains(joined, tc.text) {
+			t.Fatalf("unexpected %s diff: %#v joined=%q", tc.source, got, joined)
+		}
+	}
+
+	badReq := httptest.NewRequest(http.MethodGet, "/api/git/diff?path=mixed.txt&source=invalid", nil)
+	badRR := httptest.NewRecorder()
+	srv.handleGitDiff(badRR, badReq)
+	if badRR.Code != http.StatusBadRequest {
+		t.Fatalf("expected invalid source to be rejected, got %d", badRR.Code)
+	}
+}
+
 func workspaceEntryExists(entries []webWorkspaceEntry, path string) bool {
 	for _, entry := range entries {
 		if entry.Path == path {
@@ -1471,7 +1526,12 @@ func TestChatPageContainsEnhancedToolTimelineUI(t *testing.T) {
 		"function recordTestSummary",
 		"function renderChanges",
 		"function renderGitReview",
+		"function renderGitReviewFilters",
+		"function setGitReviewFilter",
+		"function gitReviewFilteredFiles",
+		"function renderGitDiffSources",
 		"function gitReviewGroups",
+		"function gitReviewDiffActions",
 		"function gitStatsText",
 		"function gitFileMetaText",
 		"function renderDiagnostics",
@@ -1523,7 +1583,10 @@ func TestChatPageContainsEnhancedToolTimelineUI(t *testing.T) {
 		"function addFlow",
 		`<span>Changes</span><span id="chgCount">0</span>`,
 		`id="gitReviewSummary"`,
+		`id="gitReviewSearch"`,
+		`id="gitReviewFilters"`,
 		`id="gitReviewList"`,
+		`id="gitDiffSources"`,
 		`id="toolChangeCount"`,
 		`<span>Files</span><span id="wsCount">0</span>`,
 		`onclick="expandWorkspaceTree()"`,
@@ -1537,6 +1600,7 @@ func TestChatPageContainsEnhancedToolTimelineUI(t *testing.T) {
 		`/api/workspace/tree`,
 		`/api/workspace/file?path=`,
 		`/api/git/diff?path=`,
+		`&source=`,
 		`case 'permission_resolved':resolvePerm(d.data);break;`,
 		`<span>Diagnostics</span><span id="diagCount">0</span>`,
 		`<span>Tests</span><span id="testCount">0</span>`,

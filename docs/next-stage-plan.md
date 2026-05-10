@@ -964,6 +964,31 @@ Verification completed:
 - In-app browser smoke against `http://localhost:9876`, including grouped Command Center results, `git` search, ArrowDown navigation, Enter activation, and console error check.
 
 Remaining product opportunities:
-- Add optional compare/filter controls for Git Review once read-only review workflows are stable.
+- Git Review compare/filter controls completed in the follow-up pass.
 - Consider project diagnostics history persistence beyond the current in-memory run summaries.
 - Add optional file open-in-editor integration if the desktop environment exposes a safe local action.
+
+## 2026-05-11 Git Review filters execution update
+
+Status: completed and ready to commit.
+
+Completed:
+- Added changed-file search in the Changes panel.
+- Added Git Review filter chips for all, mixed, staged, unstaged, and untracked files.
+- Extended `/api/git/diff` with read-only source selection for auto, worktree, staged, and untracked diffs.
+- Added Git Diff source buttons that disable unavailable sources for the selected file.
+- Added direct source shortcuts for mixed Git rows.
+- Added regression coverage for source selection and invalid source rejection.
+
+Verification completed:
+- `go test -count=1 ./internal/app`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+- Diff secret scan for key-like and direct credential assignment patterns.
+- In-app browser smoke against `http://localhost:9876`, including Status -> Changes, Git Review filters, Git Diff source controls, disabled unavailable sources, and console error check.
+
+Remaining product opportunities:
+- Consider project diagnostics history persistence beyond the current in-memory run summaries.
+- Add optional file open-in-editor integration if the desktop environment exposes a safe local action.
+- Add deeper Git comparison views later only if the read-only UX needs it.
