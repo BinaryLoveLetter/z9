@@ -6,6 +6,12 @@ max_turns = 50
 max_tool_calls_per_turn = 8
 permission_mode = "default"
 
+[skills]
+roots = [
+  ".z9/skills",
+  "team/skills",
+]
+
 [provider.openai]
 base_url = "https://api.openai.com/v1"
 model = "gpt-4o-mini"

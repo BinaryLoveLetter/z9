@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 
 	"github.com/BurntSushi/toml"
@@ -38,6 +39,9 @@ type Config struct {
 	// Hooks（从项目 .z9.toml 加载）
 	Hooks []HookConfig `json:"hooks,omitempty"`
 
+	// Skills（从项目 .z9.toml 加载）
+	SkillRoots []string `json:"skill_roots,omitempty"`
+
 	// 权限模式
 	PermissionMode types.PermissionMode `json:"permission_mode"`
 
@@ -63,6 +67,11 @@ type HookConfig struct {
 	TimeoutSeconds float64           `json:"timeout_seconds,omitempty" toml:"timeout_seconds"`
 	Env            map[string]string `json:"env,omitempty" toml:"env"`
 	SourcePath     string            `json:"source_path,omitempty" toml:"source_path"`
+}
+
+// SkillsConfig 是 .z9.toml 中的 Skills 配置。
+type SkillsConfig struct {
+	Roots []string `json:"roots,omitempty" toml:"roots"`
 }
 
 // Default 返回默认配置
@@ -187,6 +196,7 @@ type z9TOMLConfig struct {
 	MaxToolCalls    int                       `toml:"max_tool_calls_per_turn"`
 	PermissionMode  string                    `toml:"permission_mode"`
 	Hooks           []HookConfig              `toml:"hooks"`
+	Skills          SkillsConfig              `toml:"skills"`
 }
 
 type z9TOMLProvider struct {
@@ -231,6 +241,47 @@ func LoadProjectHooks(workingDir string) ([]HookConfig, error) {
 		}
 	}
 	return cfg.Hooks, nil
+}
+
+// LoadProjectSkillRoots 从项目 .z9.toml 读取额外 Skills roots。
+func LoadProjectSkillRoots(workingDir string) ([]string, error) {
+	path := filepath.Join(workingDir, ".z9.toml")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+
+	var cfg z9TOMLConfig
+	if _, err := toml.Decode(string(data), &cfg); err != nil {
+		return nil, err
+	}
+	return normalizeSkillRoots(workingDir, cfg.Skills.Roots), nil
+}
+
+func normalizeSkillRoots(workingDir string, roots []string) []string {
+	seen := make(map[string]struct{}, len(roots))
+	out := make([]string, 0, len(roots))
+	for _, root := range roots {
+		root = strings.TrimSpace(root)
+		root = filepath.Clean(root)
+		if root == "." || root == "" {
+			continue
+		}
+		if !filepath.IsAbs(root) {
+			root = filepath.Join(workingDir, root)
+		}
+		root = filepath.Clean(root)
+		key := root
+		if vol := filepath.VolumeName(key); vol != "" {
+			key = strings.ToLower(vol) + key[len(vol):]
+		}
+		if _, ok := seen[key]; ok {
+			continue
+		}
+		seen[key] = struct{}{}
+		out = append(out, root)
+	}
+	return out
 }
 
 func makeEntry(provName, apiKey, baseURL, modelID string) ProviderEntry {
@@ -314,6 +365,11 @@ func Load(workingDir string, debug bool) (*Config, error) {
 		cfg.Hooks = hooks
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return nil, fmt.Errorf("读取 .z9.toml Hook 配置失败: %w", err)
+	}
+	if roots, err := LoadProjectSkillRoots(workingDir); err == nil {
+		cfg.SkillRoots = roots
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return nil, fmt.Errorf("读取 .z9.toml Skills 配置失败: %w", err)
 	}
 
 	return cfg, nil

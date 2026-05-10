@@ -127,7 +127,7 @@ func New(cfg *config.Config) (*App, error) {
 	app.AgentRegistry = agent.NewRegistry()
 	app.AgentMailbox = agent.NewMailbox()
 	app.GoalManager = goal.NewManager()
-	app.SkillManager = skills.NewManager(projectSkillRoots(cfg.WorkingDir), 12000)
+	app.SkillManager = skills.NewManager(projectSkillRoots(cfg.WorkingDir, cfg.SkillRoots), 12000)
 	if err := app.loadPersistedGoals(); err != nil {
 		return nil, fmt.Errorf("加载 Goal 状态失败: %w", err)
 	}
@@ -317,11 +317,35 @@ func hookHandlersFromConfig(entries []config.HookConfig, defaultSourcePath strin
 	return handlers, nil
 }
 
-func projectSkillRoots(workingDir string) []string {
+func projectSkillRoots(workingDir string, extraRoots []string) []string {
 	if workingDir == "" {
-		return nil
+		return uniqueSkillRoots(extraRoots)
 	}
-	return []string{filepath.Join(workingDir, ".z9", "skills")}
+	roots := []string{filepath.Join(workingDir, ".z9", "skills")}
+	roots = append(roots, extraRoots...)
+	return uniqueSkillRoots(roots)
+}
+
+func uniqueSkillRoots(roots []string) []string {
+	seen := make(map[string]struct{}, len(roots))
+	out := make([]string, 0, len(roots))
+	for _, root := range roots {
+		root = strings.TrimSpace(root)
+		if root == "" {
+			continue
+		}
+		root = filepath.Clean(root)
+		key := root
+		if vol := filepath.VolumeName(key); vol != "" {
+			key = strings.ToLower(vol) + key[len(vol):]
+		}
+		if _, ok := seen[key]; ok {
+			continue
+		}
+		seen[key] = struct{}{}
+		out = append(out, root)
+	}
+	return out
 }
 
 func (a *App) skillPrompt() string {

@@ -56,3 +56,38 @@ func TestLoadProjectHooksMissingFile(t *testing.T) {
 		t.Fatal("expected missing .z9.toml error")
 	}
 }
+
+func TestLoadProjectSkillRootsFromTOML(t *testing.T) {
+	workingDir := t.TempDir()
+	path := filepath.Join(workingDir, ".z9.toml")
+	content := `
+[skills]
+roots = ["team/skills", "./shared/skills", "team/skills"]
+`
+	if err := os.WriteFile(path, []byte(content), 0600); err != nil {
+		t.Fatalf("WriteFile failed: %v", err)
+	}
+
+	roots, err := LoadProjectSkillRoots(workingDir)
+	if err != nil {
+		t.Fatalf("LoadProjectSkillRoots failed: %v", err)
+	}
+	want := []string{
+		filepath.Join(workingDir, "team", "skills"),
+		filepath.Join(workingDir, "shared", "skills"),
+	}
+	if len(roots) != len(want) {
+		t.Fatalf("roots = %#v, want %#v", roots, want)
+	}
+	for i := range want {
+		if roots[i] != want[i] {
+			t.Fatalf("roots[%d] = %q, want %q", i, roots[i], want[i])
+		}
+	}
+}
+
+func TestLoadProjectSkillRootsMissingFile(t *testing.T) {
+	if _, err := LoadProjectSkillRoots(t.TempDir()); err == nil {
+		t.Fatal("expected missing .z9.toml error")
+	}
+}

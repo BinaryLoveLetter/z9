@@ -511,7 +511,7 @@ when_to_use: 处理本项目任务时
 		MultiProvider:  provider.NewMultiProvider(),
 		SandboxManager: sandbox.NewManager(sandbox.Config{Enabled: false}),
 		HookEngine:     hooks.NewEngine(),
-		SkillManager:   skills.NewManager(projectSkillRoots(workingDir), 4000),
+		SkillManager:   skills.NewManager(projectSkillRoots(workingDir, nil), 4000),
 	}
 
 	svc := application.buildServiceContext()
@@ -530,6 +530,25 @@ when_to_use: 处理本项目任务时
 	}
 	if strings.Contains(summary.Skills[0].Description, "技能正文") {
 		t.Fatalf("skill summary should not expose full content: %#v", summary.Skills[0])
+	}
+}
+
+func TestProjectSkillRootsCombinesDefaultAndConfigRoots(t *testing.T) {
+	workingDir := t.TempDir()
+	extra := filepath.Join(workingDir, "team", "skills")
+	roots := projectSkillRoots(workingDir, []string{extra, extra})
+
+	want := []string{
+		filepath.Join(workingDir, ".z9", "skills"),
+		extra,
+	}
+	if len(roots) != len(want) {
+		t.Fatalf("roots = %#v, want %#v", roots, want)
+	}
+	for i := range want {
+		if roots[i] != want[i] {
+			t.Fatalf("roots[%d] = %q, want %q", i, roots[i], want[i])
+		}
 	}
 }
 
@@ -557,7 +576,7 @@ when_to_use: 处理本项目任务时
 			PermissionMode:      types.ModeAcceptEdits,
 		},
 		MultiProvider: provider.NewMultiProvider(),
-		SkillManager:  skills.NewManager(projectSkillRoots(workingDir), 4000),
+		SkillManager:  skills.NewManager(projectSkillRoots(workingDir, nil), 4000),
 	}
 	application.MultiProvider.Register(appTestProvider{})
 	application.MultiProvider.SetDefault(types.ProviderLocal)
@@ -572,6 +591,49 @@ when_to_use: 处理本项目任务时
 	}
 	if !strings.Contains(h.SystemPrompt(), "始终遵循项目级技能") {
 		t.Fatalf("system prompt missing skill content: %q", h.SystemPrompt())
+	}
+}
+
+func TestNewHarnessInjectsConfiguredSkillRoots(t *testing.T) {
+	workingDir := t.TempDir()
+	extraRoot := filepath.Join(workingDir, "team", "skills")
+	skillDir := filepath.Join(extraRoot, "team-rule")
+	if err := os.MkdirAll(skillDir, 0700); err != nil {
+		t.Fatalf("MkdirAll failed: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(skillDir, "skill.md"), []byte(`---
+name: team-rule
+description: 团队规则
+---
+始终遵循团队级技能。
+`), 0600); err != nil {
+		t.Fatalf("WriteFile failed: %v", err)
+	}
+
+	application := &App{
+		Config: &config.Config{
+			WorkingDir:          workingDir,
+			SkillRoots:          []string{extraRoot},
+			MaxTurns:            5,
+			MaxToolCallsPerTurn: 8,
+			PermissionMode:      types.ModeAcceptEdits,
+		},
+		MultiProvider: provider.NewMultiProvider(),
+		SkillManager:  skills.NewManager(projectSkillRoots(workingDir, []string{extraRoot}), 4000),
+	}
+	application.MultiProvider.Register(appTestProvider{})
+	application.MultiProvider.SetDefault(types.ProviderLocal)
+
+	h, _, err := application.NewHarness(nil, 5)
+	if err != nil {
+		t.Fatalf("NewHarness failed: %v", err)
+	}
+
+	if !strings.Contains(h.SystemPrompt(), "team-rule") {
+		t.Fatalf("system prompt missing configured skill name: %q", h.SystemPrompt())
+	}
+	if !strings.Contains(h.SystemPrompt(), "始终遵循团队级技能") {
+		t.Fatalf("system prompt missing configured skill content: %q", h.SystemPrompt())
 	}
 }
 

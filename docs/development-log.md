@@ -624,6 +624,38 @@ git diff --check
 - 暂未从 `.z9.toml` 配置额外 skills roots。
 - TUI 当前通过统一 `/doctor` 查看 Skills 状态，尚未提供独立常驻面板。
 
+## 2026-05-10 P2 `.z9.toml` Skills Roots 配置
+
+### 完成内容
+
+1. 配置解析
+   - `.z9.toml` 新增 `[skills].roots` 配置，可声明额外 Skills roots。
+   - 相对路径会按项目工作目录解析为绝对路径。
+   - 空路径、`.` 和重复路径会被过滤，Windows 卷名大小写差异会去重。
+
+2. App 注入链路
+   - `Config` 新增 `SkillRoots` 字段。
+   - `App.New` 初始化 `SkillManager` 时会合并默认 `.z9/skills` 与配置的额外 roots。
+   - `.z9.example.toml` 增加无密钥的 Skills roots 示例。
+
+### 新增测试
+
+- `LoadProjectSkillRoots` 解析 `[skills].roots`、相对路径和重复项。
+- `projectSkillRoots` 合并默认 root 与配置 root 并去重。
+- `NewHarness` 会注入配置 root 下的 Skill。
+
+### 自检结果
+
+```powershell
+go test -count=1 ./internal/config ./internal/app ./internal/skills
+```
+
+结果：全部通过。
+
+### 已知限制
+
+- TUI 当前通过统一 `/doctor` 查看 Skills 状态，尚未提供独立常驻面板。
+
 ## 2026-05-10 P1 Hooks 配置文件加载
 
 ### 完成内容
