@@ -1142,6 +1142,7 @@ func TestChatPageContainsEnhancedToolTimelineUI(t *testing.T) {
 		"var testSummaries=[]",
 		"var planSteps=[]",
 		"var activeGoal=null",
+		"var stepDetailEditor=null",
 		"function setInspectorTab",
 		"function buildToolCard",
 		"function finishToolCard",
@@ -1166,6 +1167,10 @@ func TestChatPageContainsEnhancedToolTimelineUI(t *testing.T) {
 		"function renderSteps",
 		"function displaySteps",
 		"function stepMetaText",
+		"function stepDetailEditorEl",
+		"function openStepDetail",
+		"function cancelStepDetail",
+		"function submitStepDetail",
 		"function createGoalStep",
 		"function updateGoalStep",
 		"function postGoalStep",
@@ -1251,6 +1256,36 @@ func TestChatPageWorkbenchWelcomeMarkers(t *testing.T) {
 	for _, marker := range required {
 		if !strings.Contains(chatPage, marker) {
 			t.Fatalf("chat page missing workbench marker %q", marker)
+		}
+	}
+}
+
+func TestChatPageGoalStepInlineDetailEditorMarkers(t *testing.T) {
+	forbidden := []string{
+		"window.prompt",
+		"Failure reason','')",
+		"Skip reason','')",
+	}
+	for _, marker := range forbidden {
+		if strings.Contains(chatPage, marker) {
+			t.Fatalf("chat page should use inline step detail editor instead of %q", marker)
+		}
+	}
+	required := []string{
+		".step-detail-editor{border:1px solid var(--border)",
+		".step-detail-input{width:100%;min-height:58px",
+		"var stepDetailEditor=null",
+		"function stepDetailEditorEl",
+		"function openStepDetail",
+		"function cancelStepDetail",
+		"function submitStepDetail",
+		`input.id='stepDetailInput'`,
+		`if(a==='fail'||a==='skip')openStepDetail(a,id);`,
+		`updateGoalStep(action,stepID,detail);`,
+	}
+	for _, marker := range required {
+		if !strings.Contains(chatPage, marker) {
+			t.Fatalf("chat page missing inline step detail marker %q", marker)
 		}
 	}
 }

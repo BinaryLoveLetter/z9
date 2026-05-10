@@ -1718,3 +1718,34 @@ Result: all checks passed. Browser screenshot capture timed out in the tooling, 
 
 - Real DeepSeek credential is stored only in the local user environment variable `DEEPSEEK_API_KEY`.
 - No real key value was written to docs or config files.
+
+## 2026-05-11 Goal step inline detail editor
+
+### Completed
+
+1. Replaced prompt-based Goal step details
+   - Removed the browser `prompt()` flow from Web step fail/skip actions.
+   - Added an inline detail editor that opens inside the selected persisted step row.
+   - Added Apply and Cancel actions, Escape cancellation, and Ctrl/Cmd+Enter submission.
+2. Step panel state handling
+   - Added local editor state so only the selected step expands.
+   - Clear editor state when switching/restoring chat context.
+   - Preserve typed detail while the row re-renders.
+3. Regression coverage
+   - Added template marker coverage for the inline step detail editor.
+   - Added a guard that prevents `window.prompt` from returning to the chat page template.
+
+### Verification
+
+```powershell
+go test -count=1 ./internal/app
+go test -count=1 ./...
+go vet ./...
+git diff --check
+```
+
+Browser smoke:
+- Restarted local Web server at `http://localhost:9876`.
+- Reloaded the app in the in-app browser and confirmed the Workbench page loads with `deepseek-v4-pro` and no console errors.
+
+Result: all checks passed.

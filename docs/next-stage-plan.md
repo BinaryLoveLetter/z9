@@ -671,6 +671,26 @@ Verification completed:
 - In-app browser DOM/console smoke against `http://localhost:9876`.
 
 Recommended next UX batch:
-- Replace prompt-based step fail/skip details with inline editing controls.
+- Add richer long-running Goal feedback, including queued/running/completed state transitions in the main chat area.
+- Improve command center ranking with recency, command priority, and exact-prefix weighting across Chinese/English labels.
+
+## 2026-05-11 Goal step inline detail editor execution update
+
+Status: completed and ready to commit.
+
+Completed:
+- Replaced `Fail` / `Skip` browser prompts in the Web Steps panel with an inline detail editor.
+- The editor opens inside the selected persisted step row and supports Apply, Cancel, Escape, and Ctrl/Cmd+Enter.
+- Step editor state is cleared when restoring or clearing chat context.
+- Added template coverage for the editor and a regression guard against reintroducing `window.prompt`.
+
+Verification completed:
+- `go test -count=1 ./internal/app`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+- In-app browser smoke against `http://localhost:9876`.
+
+Recommended next UX batch:
 - Add richer long-running Goal feedback, including queued/running/completed state transitions in the main chat area.
 - Improve command center ranking with recency, command priority, and exact-prefix weighting across Chinese/English labels.
