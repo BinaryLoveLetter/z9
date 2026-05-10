@@ -71,6 +71,7 @@ type ServiceContext struct {
 	HookSummary      func() HookSummary
 	SkillSummary     func() SkillSummary
 	SandboxSummary   func() SandboxSummary
+	LSPSummary       func() LSPSummary
 }
 
 // SandboxSummary 沙箱状态摘要。
@@ -80,6 +81,17 @@ type SandboxSummary struct {
 	Driver          string `json:"driver"`
 	NativeAvailable bool   `json:"native_available"`
 	FallbackReason  string `json:"fallback_reason,omitempty"`
+}
+
+// LSPSummary summarizes language server lifecycle and cached diagnostics.
+type LSPSummary struct {
+	ActiveServers  int               `json:"active_servers"`
+	Disabled       map[string]string `json:"disabled,omitempty"`
+	OpenFiles      []string          `json:"open_files,omitempty"`
+	ErrorCount     int               `json:"error_count"`
+	WarningCount   int               `json:"warning_count"`
+	LastRefreshAt  time.Time         `json:"last_refresh_at,omitempty"`
+	LastRefreshErr string            `json:"last_refresh_error,omitempty"`
 }
 
 // SessionRecommendation 是历史会话相关性推荐结果。
@@ -790,6 +802,27 @@ func (h *doctorHandler) Handle(ctx context.Context, args []string, sessionCtx Co
 					desc = "未命名 Goal"
 				}
 				sb.WriteString(fmt.Sprintf("  - [%s] %s id:%s\n", item.Status, desc, shortID))
+			}
+		}
+
+		if h.svc.LSPSummary != nil {
+			summary := h.svc.LSPSummary()
+			sb.WriteString(fmt.Sprintf("\nLSP:         %d servers, %d files, %d errors, %d warnings\n",
+				summary.ActiveServers, len(summary.OpenFiles), summary.ErrorCount, summary.WarningCount))
+			if summary.LastRefreshErr != "" {
+				sb.WriteString(fmt.Sprintf("LSP refresh:  error=%s\n", summary.LastRefreshErr))
+			} else if !summary.LastRefreshAt.IsZero() {
+				sb.WriteString(fmt.Sprintf("LSP refresh:  %s\n", summary.LastRefreshAt.Format("2006-01-02 15:04:05")))
+			}
+			if len(summary.Disabled) > 0 {
+				keys := make([]string, 0, len(summary.Disabled))
+				for key := range summary.Disabled {
+					keys = append(keys, key)
+				}
+				sort.Strings(keys)
+				for _, key := range keys {
+					sb.WriteString(fmt.Sprintf("  - disabled %s: %s\n", key, summary.Disabled[key]))
+				}
 			}
 		}
 

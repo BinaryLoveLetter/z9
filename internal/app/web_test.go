@@ -503,6 +503,14 @@ func TestHandleStatus(t *testing.T) {
 				Queued: 2,
 			}
 		},
+		LSPSummary: func() commands.LSPSummary {
+			return commands.LSPSummary{
+				ActiveServers: 1,
+				OpenFiles:     []string{workingDir + "/main.go"},
+				ErrorCount:    2,
+				WarningCount:  1,
+			}
+		},
 	}
 	srv := &webServer{app: &App{
 		Config:          &config.Config{WorkingDir: workingDir},
@@ -536,6 +544,7 @@ func TestHandleStatus(t *testing.T) {
 		Hooks         commands.HookSummary          `json:"hooks"`
 		Skills        commands.SkillSummary         `json:"skills"`
 		Sandbox       commands.SandboxSummary       `json:"sandbox"`
+		LSP           commands.LSPSummary           `json:"lsp"`
 		GoalScheduler commands.GoalSchedulerSummary `json:"goal_scheduler"`
 	}
 	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
@@ -583,6 +592,9 @@ func TestHandleStatus(t *testing.T) {
 	}
 	if got.GoalScheduler.State != "running" || got.GoalScheduler.Queued != 2 {
 		t.Fatalf("unexpected goal scheduler: %#v", got.GoalScheduler)
+	}
+	if got.LSP.ActiveServers != 1 || got.LSP.ErrorCount != 2 || got.LSP.WarningCount != 1 {
+		t.Fatalf("unexpected lsp summary: %#v", got.LSP)
 	}
 	if len(got.Commands) == 0 {
 		t.Fatal("expected commands in status response")

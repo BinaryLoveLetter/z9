@@ -2,6 +2,7 @@ package lsp
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 )
 
@@ -12,19 +13,19 @@ import (
 
 // DiagnosticSummary 诊断汇总
 type DiagnosticSummary struct {
-	FileCount    int `json:"file_count"`
-	ErrorCount   int `json:"error_count"`
-	WarningCount int `json:"warning_count"`
-	HintCount    int `json:"hint_count"`
+	FileCount    int               `json:"file_count"`
+	ErrorCount   int               `json:"error_count"`
+	WarningCount int               `json:"warning_count"`
+	HintCount    int               `json:"hint_count"`
 	Files        []FileDiagnostics `json:"files"`
 }
 
 // FileDiagnostics 单个文件的诊断
 type FileDiagnostics struct {
-	Path    string       `json:"path"`
-	Errors  []Diagnostic `json:"errors"`
+	Path     string       `json:"path"`
+	Errors   []Diagnostic `json:"errors"`
 	Warnings []Diagnostic `json:"warnings"`
-	Hints   []Diagnostic `json:"hints"`
+	Hints    []Diagnostic `json:"hints"`
 }
 
 // ============================================================================
@@ -33,7 +34,10 @@ type FileDiagnostics struct {
 
 // BuildDiagnosticsSummary 构建诊断摘要
 func (c *Client) BuildDiagnosticsSummary() *DiagnosticSummary {
-	all := c.GetAllDiagnostics()
+	return BuildDiagnosticsSummary(c.GetAllDiagnostics())
+}
+
+func BuildDiagnosticsSummary(all map[string][]Diagnostic) *DiagnosticSummary {
 	summary := &DiagnosticSummary{}
 
 	for file, diags := range all {
@@ -103,19 +107,20 @@ func (s *DiagnosticSummary) ToPromptInjection() string {
 
 // IsFileOpen 检查文件是否已在 LSP 中打开
 func (c *Client) IsFileOpen(path string) bool {
-	c.diagMu.RLock()
-	defer c.diagMu.RUnlock()
-	_, ok := c.diagnostics[path]
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	_, ok := c.fileVersions[path]
 	return ok
 }
 
 // OpenFiles 返回已打开的文件列表
 func (c *Client) OpenFiles() []string {
-	c.diagMu.RLock()
-	defer c.diagMu.RUnlock()
-	files := make([]string, 0, len(c.diagnostics))
-	for f := range c.diagnostics {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	files := make([]string, 0, len(c.fileVersions))
+	for f := range c.fileVersions {
 		files = append(files, f)
 	}
+	sort.Strings(files)
 	return files
 }

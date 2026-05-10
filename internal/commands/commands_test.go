@@ -401,6 +401,39 @@ func TestDoctorCommandIncludesGoalSchedulerSummary(t *testing.T) {
 	}
 }
 
+func TestDoctorCommandIncludesLSPSummary(t *testing.T) {
+	svc := &ServiceContext{
+		WorkingDir:     t.TempDir(),
+		PermissionMode: types.ModePlan,
+		SandboxLevel:   "restricted",
+		LSPSummary: func() LSPSummary {
+			return LSPSummary{
+				ActiveServers: 1,
+				OpenFiles:     []string{"main.go"},
+				ErrorCount:    2,
+				WarningCount:  1,
+				Disabled:      map[string]string{"python": "not found"},
+			}
+		},
+	}
+	reg := NewRegistry()
+	reg.RegisterAll(BuiltinCommands(svc))
+
+	cmd, ok := reg.Get("/doctor")
+	if !ok {
+		t.Fatal("/doctor not registered")
+	}
+	result, err := cmd.Handler.Handle(context.Background(), nil, CommandContext{WorkingDir: svc.WorkingDir})
+	if err != nil {
+		t.Fatalf("Handle failed: %v", err)
+	}
+	for _, want := range []string{"LSP:", "1 servers", "2 errors", "python"} {
+		if !strings.Contains(result.Content, want) {
+			t.Fatalf("doctor output missing %q: %s", want, result.Content)
+		}
+	}
+}
+
 func TestSkillsCommandShowsLoadedSkills(t *testing.T) {
 	svc := &ServiceContext{
 		SkillSummary: func() SkillSummary {

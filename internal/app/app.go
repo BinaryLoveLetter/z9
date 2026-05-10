@@ -54,6 +54,7 @@ type App struct {
 	ExecPolicy       *safety.ExecPolicy
 	SandboxManager   *sandbox.Manager
 	SkillManager     *skills.Manager
+	LSPManager       *lsp.Manager
 	Diagnostics      DiagnosticProvider
 }
 
@@ -131,6 +132,9 @@ func New(cfg *config.Config) (*App, error) {
 	app.GoalManager = goal.NewManager()
 	app.GoalScheduler = goal.NewScheduler(app.GoalManager, 30*time.Second)
 	app.SkillManager = skills.NewManager(projectSkillRoots(cfg.WorkingDir, cfg.SkillRoots), 12000)
+	app.LSPManager = lsp.NewManager(cfg.WorkingDir, nil)
+	app.Diagnostics = app.LSPManager
+	app.ToolRuntime.Diagnostics = app.LSPManager
 	if err := app.loadPersistedGoals(); err != nil {
 		return nil, fmt.Errorf("加载 Goal 状态失败: %w", err)
 	}
@@ -197,6 +201,11 @@ func (a *App) Shutdown() error {
 	if a.GoalScheduler != nil {
 		a.GoalScheduler.Stop()
 	}
+	if a.LSPManager != nil {
+		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+		_ = a.LSPManager.Shutdown(ctx)
+		cancel()
+	}
 	if a.DB != nil {
 		return a.DB.Close()
 	}
@@ -207,7 +216,10 @@ func (a *App) Shutdown() error {
 type ToolRuntime struct {
 	SandboxManager *sandbox.Manager
 	HookEngine     *hooks.Engine
-	Permission     types.PermissionRequester
+	Diagnostics    interface {
+		RefreshFromTool(context.Context, types.ToolHookData, types.ToolResult) error
+	}
+	Permission types.PermissionRequester
 }
 
 func (r *ToolRuntime) PrepareCommand(ctx context.Context, cmd *exec.Cmd) (*exec.Cmd, error) {
@@ -241,20 +253,25 @@ func (r *ToolRuntime) PreToolUse(ctx context.Context, data types.ToolHookData) t
 }
 
 func (r *ToolRuntime) PostToolUse(ctx context.Context, data types.ToolHookData, result types.ToolResult) {
-	if r == nil || r.HookEngine == nil {
+	if r == nil {
 		return
 	}
-	output := result.Content
-	if result.IsError && result.Error != "" {
-		output = result.Error
+	if r.HookEngine != nil {
+		output := result.Content
+		if result.IsError && result.Error != "" {
+			output = result.Error
+		}
+		_ = r.HookEngine.OnPostToolUse(ctx, hooks.PostToolUseData{
+			ToolName:  data.ToolName,
+			Input:     data.Input,
+			Output:    output,
+			IsError:   result.IsError,
+			SessionID: data.SessionID,
+		})
 	}
-	_ = r.HookEngine.OnPostToolUse(ctx, hooks.PostToolUseData{
-		ToolName:  data.ToolName,
-		Input:     data.Input,
-		Output:    output,
-		IsError:   result.IsError,
-		SessionID: data.SessionID,
-	})
+	if r.Diagnostics != nil {
+		_ = r.Diagnostics.RefreshFromTool(ctx, data, result)
+	}
 }
 
 func (r *ToolRuntime) RequestPermission(ctx context.Context, data types.PermissionRequestData) types.PermissionDecision {
@@ -501,6 +518,9 @@ func (a *App) buildServiceContext() *commands.ServiceContext {
 		},
 		SandboxSummary: func() commands.SandboxSummary {
 			return sandboxSummaryForCommands(a.SandboxManager)
+		},
+		LSPSummary: func() commands.LSPSummary {
+			return lspSummaryForCommands(a.LSPManager)
 		},
 	}
 
@@ -846,6 +866,25 @@ func goalSchedulerSummaryForCommands(scheduler *goal.Scheduler) commands.GoalSch
 			Status:      string(item.Status),
 			QueuedAt:    item.QueuedAt,
 		})
+	}
+	return out
+}
+
+func lspSummaryForCommands(manager *lsp.Manager) commands.LSPSummary {
+	if manager == nil {
+		return commands.LSPSummary{}
+	}
+	status := manager.Status()
+	out := commands.LSPSummary{
+		ActiveServers:  status.ActiveServers,
+		Disabled:       status.Disabled,
+		OpenFiles:      append([]string(nil), status.OpenFiles...),
+		LastRefreshAt:  status.LastRefreshAt,
+		LastRefreshErr: status.LastRefreshErr,
+	}
+	if summary := manager.BuildDiagnosticsSummary(); summary != nil {
+		out.ErrorCount = summary.ErrorCount
+		out.WarningCount = summary.WarningCount
 	}
 	return out
 }

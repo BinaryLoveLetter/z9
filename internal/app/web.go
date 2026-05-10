@@ -338,6 +338,7 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 		Hooks          commands.HookSummary          `json:"hooks"`
 		Skills         commands.SkillSummary         `json:"skills"`
 		Sandbox        commands.SandboxSummary       `json:"sandbox"`
+		LSP            commands.LSPSummary           `json:"lsp"`
 		GoalScheduler  commands.GoalSchedulerSummary `json:"goal_scheduler"`
 	}
 
@@ -356,6 +357,7 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 			Skills:  []commands.SkillInfo{},
 		},
 		Sandbox:       commands.SandboxSummary{Level: "unknown", Driver: "unknown"},
+		LSP:           commands.LSPSummary{},
 		GoalScheduler: commands.GoalSchedulerSummary{State: "stopped"},
 	}
 	if s.cfg != nil {
@@ -397,6 +399,9 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 		if svc.SandboxSummary != nil {
 			out.Sandbox = svc.SandboxSummary()
 		}
+		if svc.LSPSummary != nil {
+			out.LSP = svc.LSPSummary()
+		}
 		if svc.GoalScheduler != nil {
 			out.GoalScheduler = svc.GoalScheduler()
 		}
@@ -410,6 +415,9 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 	if s.app != nil && s.app.SandboxManager != nil {
 		out.SandboxLevel = s.app.SandboxManager.Level().String()
 		out.Sandbox = sandboxSummaryForCommands(s.app.SandboxManager)
+	}
+	if s.app != nil && s.app.LSPManager != nil && out.LSP.ActiveServers == 0 && len(out.LSP.OpenFiles) == 0 {
+		out.LSP = lspSummaryForCommands(s.app.LSPManager)
 	}
 	if s.app != nil && s.app.CommandRegistry != nil {
 		for _, def := range s.app.CommandRegistry.List() {
@@ -1520,6 +1528,8 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
         <div class="metric"><div class="m-k">Last Hook</div><div class="m-v" id="rtHookLast">none</div></div>
         <div class="metric"><div class="m-k">Skills</div><div class="m-v" id="rtSkills">0 loaded</div></div>
         <div class="metric"><div class="m-k">Skill Scopes</div><div class="m-v" id="rtSkillScopes">none</div></div>
+        <div class="metric"><div class="m-k">LSP</div><div class="m-v" id="rtLSP">0 servers</div></div>
+        <div class="metric"><div class="m-k">Diagnostics</div><div class="m-v" id="rtDiagnostics">0 errors</div></div>
         <div class="metric"><div class="m-k">Goal Scheduler</div><div class="m-v" id="rtGoalScheduler">stopped</div></div>
         <div class="metric"><div class="m-k">Goal Queue</div><div class="m-v" id="rtGoalQueue">0 queued</div></div>
       </div>
@@ -1652,6 +1662,9 @@ function renderStatus(){
   setText('rtSkills',skillTotal+' loaded');
   setText('skillCount',skillTotal);
   setText('rtSkillScopes',skillScopeText(skills.by_scope||{}));
+  var lsp=d.lsp||{};
+  setText('rtLSP',(lsp.active_servers||0)+' servers / '+((lsp.open_files&&lsp.open_files.length)||0)+' files');
+  setText('rtDiagnostics',(lsp.error_count||0)+' errors / '+(lsp.warning_count||0)+' warnings');
   var goalScheduler=d.goal_scheduler||{};
   setText('rtGoalScheduler',safeText(goalScheduler.state));
   setText('rtGoalQueue',(goalScheduler.queued||0)+' queued');

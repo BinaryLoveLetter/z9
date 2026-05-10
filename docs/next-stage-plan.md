@@ -216,11 +216,14 @@ P0 已完成：
 - 已完成：App 支持接入 LSP 诊断摘要提供器。
 - 已完成：`NewHarness` 会把已有 `DiagnosticSummary.ToPromptInjection()` 追加到 system prompt。
 - 已完成：诊断摘要为空或没有错误/警告时不会注入额外文本。
+- 已完成：新增 LSP Manager，按文件类型懒启动语言服务器并在 App Shutdown 时关闭。
+- 已完成：工具执行后会刷新 LSP 诊断；`read` 打开/刷新文件，`write/edit/patch` 成功后刷新对应文件，`bash` 后刷新已打开文件。
+- 已完成：`/doctor`、Web `/api/status` 和 Runtime 面板展示 LSP server、打开文件与诊断计数。
 
 剩余工作：
 
-- 暂未自动启动/管理 LSP server 生命周期。
-- 暂未把文件打开、诊断刷新和工具执行后的诊断收集串成完整闭环。
+- LSP server 依赖本机命令可用，缺少时记录 disabled reason 并降级跳过。
+- 暂未支持从 `.z9.toml` 自定义 LSP server 配置。
 
 ## 暂不优先
 

@@ -1,4 +1,36 @@
 # Z9 开发记录
+## 2026-05-10 P1 LSP 生命周期与诊断刷新闭环
+
+### 完成内容
+
+1. LSP client 通信闭环
+   - LSP client 改为后台 read loop，支持同步响应和 `textDocument/publishDiagnostics` 通知同时处理。
+   - 诊断通知会写入本地缓存，`BuildDiagnosticsSummary` 可从缓存生成注入摘要。
+   - 打开文件状态改为跟踪实际 didOpen/didChange 版本，不再误用诊断缓存判断。
+2. LSP Manager 生命周期
+   - 新增 `lsp.Manager`，按文件类型懒启动语言服务器，缺少 `gopls` 等命令时记录 disabled reason 并降级跳过。
+   - Manager 维护 opened files、active servers、last refresh、disabled servers 和聚合诊断摘要。
+   - App 启动时创建 LSP Manager，Shutdown 时统一关闭。
+3. 工具执行后诊断刷新
+   - `ToolRuntime.PostToolUse` 在保留 PostToolUse hook 后，触发 LSP 诊断刷新。
+   - `read` 会打开/刷新对应文件，`write/edit/patch` 成功后刷新对应文件，`bash` 后刷新已打开文件。
+   - `/doctor`、Web `/api/status` 和 Runtime 面板暴露 LSP server、打开文件和诊断计数。
+
+### 自检结果
+
+```powershell
+go test -count=1 ./internal/lsp ./internal/app ./internal/commands
+go test ./...
+git diff --check
+```
+
+结果：全部通过。
+
+### 已知限制
+
+- LSP server 仍依赖本机已安装的语言服务器；缺少时只记录 disabled reason，不阻断主任务。
+- 当前按文件后缀选择默认语言服务器，尚未支持 `.z9.toml` 自定义 LSP servers。
+
 ## 2026-05-10 P1 配置体系补齐 MCP servers 字段
 
 ### 完成内容

@@ -19,18 +19,23 @@ import (
 
 // Client LSP 客户端
 type Client struct {
-	cmd    *exec.Cmd
-	stdin  io.WriteCloser
-	stdout *bufio.Reader
-	mu     sync.Mutex
-	nextID int
+	cmd     *exec.Cmd
+	stdin   io.WriteCloser
+	stdout  *bufio.Reader
+	mu      sync.Mutex
+	writeMu sync.Mutex
+	nextID  int
+	pending map[int]chan jsonRPCResponse
+	done    chan struct{}
+	readErr error
 
 	// 诊断缓存
-	diagnostics map[string][]Diagnostic
-	diagMu      sync.RWMutex
+	diagnostics  map[string][]Diagnostic
+	diagMu       sync.RWMutex
+	fileVersions map[string]int
 
 	// 服务端状态
-	initialized bool
+	initialized        bool
 	serverCapabilities ServerCapabilities
 }
 
@@ -45,11 +50,11 @@ type ServerCapabilities struct {
 
 // Diagnostic 诊断信息
 type Diagnostic struct {
-	File    string `json:"file"`
-	Line    int    `json:"line"`
-	Column  int    `json:"column"`
-	Message string `json:"message"`
-	Severity int   `json:"severity"` // 1=Error, 2=Warning, 3=Info, 4=Hint
+	File     string `json:"file"`
+	Line     int    `json:"line"`
+	Column   int    `json:"column"`
+	Message  string `json:"message"`
+	Severity int    `json:"severity"` // 1=Error, 2=Warning, 3=Info, 4=Hint
 }
 
 // ============================================================================
@@ -71,15 +76,19 @@ func NewClient(ctx context.Context, command string, args []string, workingDir st
 	}
 
 	c := &Client{
-		cmd:         cmd,
-		stdin:       stdin,
-		stdout:      bufio.NewReader(stdout),
-		diagnostics: make(map[string][]Diagnostic),
+		cmd:          cmd,
+		stdin:        stdin,
+		stdout:       bufio.NewReader(stdout),
+		pending:      make(map[int]chan jsonRPCResponse),
+		done:         make(chan struct{}),
+		diagnostics:  make(map[string][]Diagnostic),
+		fileVersions: make(map[string]int),
 	}
 
 	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("启动 LSP 服务失败: %w", err)
 	}
+	go c.readLoop()
 
 	// 发送 initialize 请求
 	if err := c.initialize(ctx, workingDir); err != nil {
@@ -96,9 +105,9 @@ func NewClient(ctx context.Context, command string, args []string, workingDir st
 
 func (c *Client) initialize(ctx context.Context, rootPath string) error {
 	params := map[string]any{
-		"processId":          nil,
-		"rootPath":           rootPath,
-		"rootUri":            pathToURI(rootPath),
+		"processId": nil,
+		"rootPath":  rootPath,
+		"rootUri":   pathToURI(rootPath),
 		"capabilities": map[string]any{
 			"textDocument": map[string]any{
 				"diagnostic": map[string]any{"dynamicRegistration": true},
@@ -116,10 +125,10 @@ func (c *Client) initialize(ctx context.Context, rootPath string) error {
 
 	var result struct {
 		Capabilities struct {
-			CompletionProvider  any `json:"completionProvider"`
-			HoverProvider       any `json:"hoverProvider"`
-			DefinitionProvider  any `json:"definitionProvider"`
-			ReferencesProvider  any `json:"referencesProvider"`
+			CompletionProvider any `json:"completionProvider"`
+			HoverProvider      any `json:"hoverProvider"`
+			DefinitionProvider any `json:"definitionProvider"`
+			ReferencesProvider any `json:"referencesProvider"`
 		} `json:"capabilities"`
 	}
 	if err := json.Unmarshal(resp, &result); err == nil {
@@ -172,30 +181,47 @@ func (c *Client) sendRequest(ctx context.Context, method string, params any) (js
 	c.mu.Lock()
 	c.nextID++
 	id := c.nextID
+	ch := make(chan jsonRPCResponse, 1)
+	c.pending[id] = ch
 	c.mu.Unlock()
 
 	req := jsonRPCRequest{JSONRPC: "2.0", ID: id, Method: method, Params: params}
-	data, _ := json.Marshal(req)
-
-	// Content-Length header
-	header := fmt.Sprintf("Content-Length: %d\r\n\r\n", len(data))
-
-	if _, err := c.stdin.Write([]byte(header)); err != nil {
+	if err := c.writeJSON(req); err != nil {
+		c.removePending(id)
 		return nil, fmt.Errorf("发送请求失败: %w", err)
 	}
-	if _, err := c.stdin.Write(data); err != nil {
-		return nil, fmt.Errorf("发送请求数据失败: %w", err)
-	}
 
-	// 读取响应
-	return c.readResponse(ctx)
+	select {
+	case resp := <-ch:
+		if resp.Error != nil {
+			return nil, fmt.Errorf("LSP 错误: %s (code %d)", resp.Error.Message, resp.Error.Code)
+		}
+		return resp.Result, nil
+	case <-ctx.Done():
+		c.removePending(id)
+		return nil, ctx.Err()
+	case <-c.done:
+		c.removePending(id)
+		if c.readErr != nil {
+			return nil, fmt.Errorf("LSP 连接已关闭: %w", c.readErr)
+		}
+		return nil, fmt.Errorf("LSP 连接已关闭")
+	}
 }
 
 func (c *Client) sendNotification(method string, params any) error {
 	notif := jsonRPCNotification{JSONRPC: "2.0", Method: method, Params: params}
-	data, _ := json.Marshal(notif)
-	header := fmt.Sprintf("Content-Length: %d\r\n\r\n", len(data))
+	return c.writeJSON(notif)
+}
 
+func (c *Client) writeJSON(v any) error {
+	data, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+	header := fmt.Sprintf("Content-Length: %d\r\n\r\n", len(data))
+	c.writeMu.Lock()
+	defer c.writeMu.Unlock()
 	if _, err := c.stdin.Write([]byte(header)); err != nil {
 		return err
 	}
@@ -205,34 +231,137 @@ func (c *Client) sendNotification(method string, params any) error {
 	return nil
 }
 
-func (c *Client) readResponse(ctx context.Context) (json.RawMessage, error) {
-	// 读取 Content-Length header
-	headerLine, err := c.stdout.ReadString('\n')
-	if err != nil {
-		return nil, fmt.Errorf("读取响应头失败: %w", err)
+func (c *Client) readLoop() {
+	defer close(c.done)
+	for {
+		body, err := readLSPMessage(c.stdout)
+		if err != nil {
+			c.failPending(err)
+			return
+		}
+		var envelope struct {
+			ID     *int            `json:"id,omitempty"`
+			Method string          `json:"method,omitempty"`
+			Params json.RawMessage `json:"params,omitempty"`
+		}
+		if err := json.Unmarshal(body, &envelope); err != nil {
+			continue
+		}
+		if envelope.ID != nil {
+			var resp jsonRPCResponse
+			if err := json.Unmarshal(body, &resp); err != nil {
+				continue
+			}
+			c.deliverResponse(resp)
+			continue
+		}
+		if envelope.Method != "" {
+			c.handleNotification(jsonRPCNotification{
+				JSONRPC: "2.0",
+				Method:  envelope.Method,
+				Params:  envelope.Params,
+			})
+		}
 	}
+}
 
-	var contentLength int
-	fmt.Sscanf(headerLine, "Content-Length: %d", &contentLength)
+func (c *Client) deliverResponse(resp jsonRPCResponse) {
+	c.mu.Lock()
+	ch, ok := c.pending[resp.ID]
+	if ok {
+		delete(c.pending, resp.ID)
+	}
+	c.mu.Unlock()
+	if ok {
+		ch <- resp
+	}
+}
 
-	// 跳过空行
-	c.stdout.ReadString('\n')
+func (c *Client) failPending(err error) {
+	c.mu.Lock()
+	c.readErr = err
+	pending := c.pending
+	c.pending = make(map[int]chan jsonRPCResponse)
+	c.mu.Unlock()
+	for _, ch := range pending {
+		ch <- jsonRPCResponse{
+			Error: &jsonRPCError{Code: -32000, Message: err.Error()},
+		}
+	}
+}
 
-	// 读取 body
+func (c *Client) removePending(id int) {
+	c.mu.Lock()
+	delete(c.pending, id)
+	c.mu.Unlock()
+}
+
+func readLSPMessage(r *bufio.Reader) ([]byte, error) {
+	contentLength := 0
+	for {
+		headerLine, err := r.ReadString('\n')
+		if err != nil {
+			return nil, fmt.Errorf("读取响应头失败: %w", err)
+		}
+		headerLine = strings.TrimRight(headerLine, "\r\n")
+		if headerLine == "" {
+			break
+		}
+		if strings.HasPrefix(strings.ToLower(headerLine), "content-length:") {
+			fmt.Sscanf(headerLine, "Content-Length: %d", &contentLength)
+			if contentLength == 0 {
+				fmt.Sscanf(headerLine, "content-length: %d", &contentLength)
+			}
+		}
+	}
+	if contentLength <= 0 {
+		return nil, fmt.Errorf("无效 LSP Content-Length")
+	}
 	body := make([]byte, contentLength)
-	if _, err := io.ReadFull(c.stdout, body); err != nil {
+	if _, err := io.ReadFull(r, body); err != nil {
 		return nil, fmt.Errorf("读取响应体失败: %w", err)
 	}
+	return body, nil
+}
 
-	var resp jsonRPCResponse
-	if err := json.Unmarshal(body, &resp); err != nil {
-		return nil, fmt.Errorf("解析响应失败: %w", err)
+func (c *Client) handleNotification(notif jsonRPCNotification) {
+	if notif.Method != "textDocument/publishDiagnostics" {
+		return
 	}
-	if resp.Error != nil {
-		return nil, fmt.Errorf("LSP 错误: %s (code %d)", resp.Error.Message, resp.Error.Code)
+	var params struct {
+		URI         string `json:"uri"`
+		Diagnostics []struct {
+			Range struct {
+				Start struct {
+					Line      int `json:"line"`
+					Character int `json:"character"`
+				} `json:"start"`
+			} `json:"range"`
+			Severity int    `json:"severity"`
+			Message  string `json:"message"`
+		} `json:"diagnostics"`
 	}
-
-	return resp.Result, nil
+	raw, _ := json.Marshal(notif.Params)
+	if len(raw) == 0 || string(raw) == "null" {
+		return
+	}
+	if err := json.Unmarshal(raw, &params); err != nil {
+		return
+	}
+	filePath := uriToPath(params.URI)
+	diagnostics := make([]Diagnostic, 0, len(params.Diagnostics))
+	for _, item := range params.Diagnostics {
+		diagnostics = append(diagnostics, Diagnostic{
+			File:     filePath,
+			Line:     item.Range.Start.Line,
+			Column:   item.Range.Start.Character,
+			Message:  item.Message,
+			Severity: item.Severity,
+		})
+	}
+	c.diagMu.Lock()
+	c.diagnostics[filePath] = diagnostics
+	c.diagMu.Unlock()
 }
 
 // ============================================================================
@@ -241,6 +370,9 @@ func (c *Client) readResponse(ctx context.Context) (json.RawMessage, error) {
 
 // OpenFile 打开文件通知
 func (c *Client) OpenFile(ctx context.Context, filePath, languageID, content string) error {
+	c.mu.Lock()
+	c.fileVersions[filePath] = 1
+	c.mu.Unlock()
 	return c.sendNotification("textDocument/didOpen", map[string]any{
 		"textDocument": map[string]any{
 			"uri":        pathToURI(filePath),
@@ -253,10 +385,17 @@ func (c *Client) OpenFile(ctx context.Context, filePath, languageID, content str
 
 // NotifyChange 通知文件内容变更
 func (c *Client) NotifyChange(ctx context.Context, filePath, content string) error {
+	c.mu.Lock()
+	version := c.fileVersions[filePath] + 1
+	if version <= 1 {
+		version = 2
+	}
+	c.fileVersions[filePath] = version
+	c.mu.Unlock()
 	return c.sendNotification("textDocument/didChange", map[string]any{
 		"textDocument": map[string]any{
-			"uri":    pathToURI(filePath),
-			"version": 2,
+			"uri":     pathToURI(filePath),
+			"version": version,
 		},
 		"contentChanges": []map[string]any{
 			{"text": content},
@@ -266,6 +405,9 @@ func (c *Client) NotifyChange(ctx context.Context, filePath, content string) err
 
 // CloseFile 关闭文件通知
 func (c *Client) CloseFile(ctx context.Context, filePath string) error {
+	c.mu.Lock()
+	delete(c.fileVersions, filePath)
+	c.mu.Unlock()
 	return c.sendNotification("textDocument/didClose", map[string]any{
 		"textDocument": map[string]any{
 			"uri": pathToURI(filePath),
@@ -290,7 +432,7 @@ func (c *Client) GetAllDiagnostics() map[string][]Diagnostic {
 	defer c.diagMu.RUnlock()
 	result := make(map[string][]Diagnostic)
 	for k, v := range c.diagnostics {
-		result[k] = v
+		result[k] = append([]Diagnostic(nil), v...)
 	}
 	return result
 }
@@ -309,7 +451,7 @@ func (c *Client) GetDefinition(ctx context.Context, filePath string, line, colum
 	}
 	// 简单解析 URI + position
 	var location struct {
-		URI string `json:"uri"`
+		URI   string `json:"uri"`
 		Range struct {
 			Start struct {
 				Line      int `json:"line"`
@@ -350,9 +492,9 @@ func (c *Client) GetReferences(ctx context.Context, filePath string, line, colum
 		return nil, fmt.Errorf("LSP 服务端不支持 references")
 	}
 	result, err := c.sendRequest(ctx, "textDocument/references", map[string]any{
-		"textDocument":       map[string]any{"uri": pathToURI(filePath)},
-		"position":           map[string]int{"line": line, "character": column},
-		"context":            map[string]bool{"includeDeclaration": true},
+		"textDocument": map[string]any{"uri": pathToURI(filePath)},
+		"position":     map[string]int{"line": line, "character": column},
+		"context":      map[string]bool{"includeDeclaration": true},
 	})
 	if err != nil {
 		return nil, err
@@ -380,7 +522,10 @@ func (c *Client) Shutdown(ctx context.Context) error {
 		_ = err // 忽略关闭错误
 	}
 	c.sendNotification("exit", nil)
-	return c.cmd.Process.Kill()
+	if c.cmd != nil && c.cmd.Process != nil {
+		return c.cmd.Process.Kill()
+	}
+	return nil
 }
 
 // ============================================================================
@@ -389,9 +534,9 @@ func (c *Client) Shutdown(ctx context.Context) error {
 
 // ServerConfig LSP 服务器配置
 type ServerConfig struct {
-	LanguageID  string   `json:"language_id"`
-	Command     string   `json:"command"`
-	Args        []string `json:"args"`
+	LanguageID   string   `json:"language_id"`
+	Command      string   `json:"command"`
+	Args         []string `json:"args"`
 	FilePatterns []string `json:"file_patterns"`
 }
 
