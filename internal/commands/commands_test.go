@@ -178,6 +178,80 @@ func TestHistoryCommandListsAndSelectsSession(t *testing.T) {
 	}
 }
 
+func TestHistoryCommandRecommendsSessions(t *testing.T) {
+	old := types.Session{
+		ID:           "old-session",
+		Title:        "fix payment webhook",
+		MessageCount: 4,
+		UpdatedAt:    time.Now().Add(-2 * time.Hour),
+	}
+	other := types.Session{
+		ID:           "other-session",
+		Title:        "write docs",
+		MessageCount: 2,
+		UpdatedAt:    time.Now(),
+	}
+	svc := &ServiceContext{
+		SessionList: func() ([]types.Session, error) {
+			return []types.Session{other, old}, nil
+		},
+	}
+	reg := NewRegistry()
+	reg.RegisterAll(BuiltinCommands(svc))
+	cmd, ok := reg.Get("/history")
+	if !ok {
+		t.Fatal("/history 未注册")
+	}
+
+	result, err := cmd.Handler.Handle(context.Background(), []string{"recommend", "payment"}, CommandContext{Services: svc})
+	if err != nil {
+		t.Fatalf("Handle recommend failed: %v", err)
+	}
+	if !strings.Contains(result.Content, "fix payment webhook") {
+		t.Fatalf("recommend output missing relevant session: %s", result.Content)
+	}
+	if strings.Contains(result.Content, "write docs") {
+		t.Fatalf("recommend output should filter unrelated sessions: %s", result.Content)
+	}
+}
+
+func TestHistoryCommandShowsRecommendationsForQuery(t *testing.T) {
+	related := types.Session{
+		ID:           "payment-session",
+		Title:        "payment retry investigation",
+		MessageCount: 5,
+		UpdatedAt:    time.Now(),
+	}
+	other := types.Session{
+		ID:           "docs-session",
+		Title:        "docs cleanup",
+		MessageCount: 2,
+		UpdatedAt:    time.Now(),
+	}
+	svc := &ServiceContext{
+		SessionList: func() ([]types.Session, error) {
+			return []types.Session{other, related}, nil
+		},
+	}
+	reg := NewRegistry()
+	reg.RegisterAll(BuiltinCommands(svc))
+	cmd, ok := reg.Get("/history")
+	if !ok {
+		t.Fatal("/history 未注册")
+	}
+
+	result, err := cmd.Handler.Handle(context.Background(), []string{"payment"}, CommandContext{Input: "/history payment", Services: svc})
+	if err != nil {
+		t.Fatalf("Handle query failed: %v", err)
+	}
+	if !strings.Contains(result.Content, "会话历史") || !strings.Contains(result.Content, "最相关") {
+		t.Fatalf("history query should include list and recommendations: %s", result.Content)
+	}
+	if !strings.Contains(result.Content, "payment retry investigation") {
+		t.Fatalf("history query missing recommendation: %s", result.Content)
+	}
+}
+
 func TestDoctorCommandIncludesHookSummary(t *testing.T) {
 	svc := &ServiceContext{
 		WorkingDir:     t.TempDir(),

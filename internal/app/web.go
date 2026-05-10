@@ -1012,7 +1012,7 @@ func (s *webServer) planWebStart(sessionID string, ws *webSession, input string)
 		}
 	}
 
-	result, err := command.Handler.Handle(context.Background(), args, s.webCommandContext(sessionID, ws, messages))
+	result, err := command.Handler.Handle(context.Background(), args, s.webCommandContext(sessionID, ws, messages, trimmed))
 	if err != nil {
 		return webStartPlan{
 			events: []map[string]any{{"event": "error", "data": fmt.Sprintf("command failed: %v", err)}},
@@ -1106,7 +1106,7 @@ func (s *webServer) parseWebSlashCommand(input string) (*commands.Command, []str
 	return cmd, fields[1:], true
 }
 
-func (s *webServer) webCommandContext(sessionID string, ws *webSession, messages []types.Message) commands.CommandContext {
+func (s *webServer) webCommandContext(sessionID string, ws *webSession, messages []types.Message, input string) commands.CommandContext {
 	workingDir := ""
 	services := (*commands.ServiceContext)(nil)
 	if s.app != nil {
@@ -1129,6 +1129,7 @@ func (s *webServer) webCommandContext(sessionID string, ws *webSession, messages
 	return commands.CommandContext{
 		SessionID:  sessionID,
 		WorkingDir: workingDir,
+		Input:      input,
 		Messages:   messages,
 		Services:   services,
 	}

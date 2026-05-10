@@ -302,3 +302,10 @@ P0 已完成：
 - 已完成：Hook 条目支持 id、name、profile/profiles、enabled、disabled；旧配置默认兼容。
 - 已完成：Hook summary 暴露 id/name/profiles 以便诊断，同时继续不暴露 env/stdin。
 - 剩余工作：Hooks profiles/include/禁用规则当前阶段闭环完成，后续仅保留运行时动态切换 profile 等增强。
+
+## 2026-05-10 会话历史推荐状态更新
+- 已完成：`/history recommend <关键词>` 和 `/sessions recommend <关键词>` 输出最相关历史会话。
+- 已完成：`/history <普通文本>` 会保留历史列表并附带推荐，不再误当作短 session id 选择。
+- 已完成：App `SessionRecommend` 会读取 DB 会话标题和最近消息内容参与评分。
+- 已完成：CLI/TUI/Web 命令上下文携带原始输入，统一支持推荐上下文。
+- 剩余工作：当前为轻量关键词评分，后续可升级为摘要/向量索引和 Web 主动推荐 UI。

@@ -702,7 +702,7 @@ func (m *Model) handleSlashCommand(cmd string) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 
-	result, err := command.Handler.Handle(context.Background(), args, m.commandContext())
+	result, err := command.Handler.Handle(context.Background(), args, m.commandContext(cmd))
 	if err != nil {
 		m.messages = append(m.messages, ChatMessage{
 			Role:    "error",
@@ -790,7 +790,7 @@ func parseSlashCommand(input string) (string, []string) {
 	return fields[0], fields[1:]
 }
 
-func (m *Model) commandContext() commands.CommandContext {
+func (m *Model) commandContext(input string) commands.CommandContext {
 	sessionID := ""
 	if m.session != nil {
 		sessionID = m.session.ID
@@ -802,6 +802,7 @@ func (m *Model) commandContext() commands.CommandContext {
 	return commands.CommandContext{
 		SessionID:  sessionID,
 		WorkingDir: workingDir,
+		Input:      input,
 		Messages:   m.harnessMessages(),
 		Services:   m.services,
 	}

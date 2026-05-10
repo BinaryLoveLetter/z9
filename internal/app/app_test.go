@@ -567,6 +567,48 @@ func TestBuildServiceContextIncludesHookSummary(t *testing.T) {
 	}
 }
 
+func TestSessionRecommendUsesRecentMessages(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+	related, err := database.CreateSession(nil, "old bug")
+	if err != nil {
+		t.Fatalf("CreateSession related failed: %v", err)
+	}
+	other, err := database.CreateSession(nil, "frontend layout")
+	if err != nil {
+		t.Fatalf("CreateSession other failed: %v", err)
+	}
+	if err := database.SaveMessage(&types.Message{
+		SessionID: related.ID,
+		Role:      types.RoleUser,
+		Parts:     []types.ContentPart{types.TextContent{Text: "payment webhook retry fails"}},
+	}); err != nil {
+		t.Fatalf("SaveMessage related failed: %v", err)
+	}
+	if err := database.SaveMessage(&types.Message{
+		SessionID: other.ID,
+		Role:      types.RoleUser,
+		Parts:     []types.ContentPart{types.TextContent{Text: "adjust sidebar spacing"}},
+	}); err != nil {
+		t.Fatalf("SaveMessage other failed: %v", err)
+	}
+	application := testCommandAppWithDB(t, database)
+
+	recs, err := application.CommandServices.SessionRecommend("webhook retry", "", 3)
+	if err != nil {
+		t.Fatalf("SessionRecommend failed: %v", err)
+	}
+	if len(recs) == 0 {
+		t.Fatal("expected recommendations")
+	}
+	if recs[0].Session.ID != related.ID {
+		t.Fatalf("top recommendation = %q, want %q: %#v", recs[0].Session.ID, related.ID, recs)
+	}
+}
+
 func TestBuildServiceContextIncludesSkillSummary(t *testing.T) {
 	workingDir := t.TempDir()
 	skillDir := filepath.Join(workingDir, ".z9", "skills", "project-rule")

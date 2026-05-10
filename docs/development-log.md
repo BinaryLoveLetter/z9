@@ -1,4 +1,33 @@
 # Z9 开发记录
+## 2026-05-10 P1 会话历史自动推荐
+
+### 完成内容
+
+1. 命令层推荐入口
+   - `/history recommend <关键词>` / `/sessions recommend <关键词>` 会输出最相关历史会话。
+   - `/history <普通文本>` 不再误当作会话选择，会展示历史列表并附带相关会话推荐。
+   - 会话选择继续支持序号、完整 session id 和较长 id 前缀。
+2. App 推荐服务
+   - `ServiceContext.SessionRecommend` 接入 App DB，会读取会话标题和最近用户/助手消息参与评分。
+   - 评分综合关键词命中、消息数量和更新时间，排除当前会话。
+3. 入口兼容
+   - CLI、TUI、Web 的命令上下文新增原始输入字段，统一支持历史推荐上下文。
+   - 无 DB 或无推荐服务时回退为基于会话标题的轻量排序。
+
+### 自检结果
+
+```powershell
+go test -count=1 ./internal/commands
+go test -count=1 ./internal/app ./internal/tui
+```
+
+结果：全部通过。
+
+### 已知限制
+
+- 当前推荐为本地轻量关键词评分，尚未接入向量索引或模型摘要。
+- Web 暂未做输入框旁的主动推荐 UI，用户可通过 `/history <任务关键词>` 或 `/history recommend <关键词>` 使用。
+
 ## 2026-05-10 P1 Hooks profiles/include/禁用规则
 
 ### 完成内容

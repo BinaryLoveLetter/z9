@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 
@@ -612,9 +613,135 @@ func (a *App) buildServiceContext() *commands.ServiceContext {
 		svc.SessionList = func() ([]types.Session, error) {
 			return a.DB.ListSessions()
 		}
+		svc.SessionRecommend = func(query string, currentSessionID string, limit int) ([]commands.SessionRecommendation, error) {
+			return a.recommendSessions(query, currentSessionID, limit)
+		}
 	}
 
 	return svc
+}
+
+func (a *App) recommendSessions(query string, currentSessionID string, limit int) ([]commands.SessionRecommendation, error) {
+	if a == nil || a.DB == nil {
+		return nil, nil
+	}
+	if limit <= 0 {
+		limit = 5
+	}
+	sessions, err := a.DB.ListSessions()
+	if err != nil {
+		return nil, err
+	}
+	terms := sessionRecommendationTerms(query)
+	now := time.Now()
+	out := make([]commands.SessionRecommendation, 0, len(sessions))
+	for _, session := range sessions {
+		if session.ID == currentSessionID {
+			continue
+		}
+		text := strings.ToLower(session.Title)
+		if messages, err := a.DB.GetMessages(session.ID); err == nil {
+			text += " " + strings.ToLower(recentMessageText(messages, 6))
+		}
+		matches := 0
+		score := 0.0
+		for _, term := range terms {
+			count := strings.Count(text, term)
+			if count > 0 {
+				matches++
+				score += 6 + float64(minInt(count, 3))
+			}
+		}
+		if len(terms) > 0 && matches == 0 {
+			continue
+		}
+		if session.MessageCount > 0 {
+			score += 1
+		}
+		ageHours := now.Sub(session.UpdatedAt).Hours()
+		if session.UpdatedAt.IsZero() {
+			ageHours = 24 * 365
+		}
+		recency := 4.0 / (1.0 + ageHours/24.0)
+		score += recency
+		out = append(out, commands.SessionRecommendation{
+			Session: session,
+			Score:   score,
+			Reason:  sessionRecommendationReason(matches, len(terms), recency),
+		})
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].Score == out[j].Score {
+			return out[i].Session.UpdatedAt.After(out[j].Session.UpdatedAt)
+		}
+		return out[i].Score > out[j].Score
+	})
+	if len(out) > limit {
+		out = out[:limit]
+	}
+	return out, nil
+}
+
+func sessionRecommendationTerms(query string) []string {
+	fields := strings.Fields(strings.ToLower(query))
+	seen := map[string]struct{}{}
+	out := make([]string, 0, len(fields))
+	for _, field := range fields {
+		field = strings.Trim(field, " \t\r\n.,;:!?()[]{}<>\"'`/\\|")
+		if len([]rune(field)) < 2 {
+			continue
+		}
+		if _, ok := seen[field]; ok {
+			continue
+		}
+		seen[field] = struct{}{}
+		out = append(out, field)
+	}
+	return out
+}
+
+func recentMessageText(messages []types.Message, limit int) string {
+	if limit <= 0 || limit > len(messages) {
+		limit = len(messages)
+	}
+	start := len(messages) - limit
+	if start < 0 {
+		start = 0
+	}
+	var b strings.Builder
+	for _, msg := range messages[start:] {
+		if msg.Role != types.RoleUser && msg.Role != types.RoleAssistant {
+			continue
+		}
+		for _, part := range msg.Parts {
+			if text, ok := part.(types.TextContent); ok {
+				b.WriteString(" ")
+				b.WriteString(text.Text)
+			}
+		}
+	}
+	return b.String()
+}
+
+func sessionRecommendationReason(matches int, total int, recency float64) string {
+	parts := []string{}
+	if total > 0 && matches > 0 {
+		parts = append(parts, fmt.Sprintf("关键词匹配 %d/%d", matches, total))
+	}
+	if recency >= 2 {
+		parts = append(parts, "最近更新")
+	}
+	if len(parts) == 0 {
+		return "按最近会话排序"
+	}
+	return strings.Join(parts, "，")
+}
+
+func minInt(a, b int) int {
+	if a < b {
+		return a
+	}
+	return b
 }
 
 func hookSummaryForCommands(engine *hooks.Engine) commands.HookSummary {
@@ -853,7 +980,7 @@ func (a *App) planInteractivePrompt(ctx context.Context, input string) (interact
 		return interactivePromptPlan{}, fmt.Errorf("unknown command: %s", fields[0])
 	}
 
-	result, err := command.Handler.Handle(ctx, fields[1:], a.cliCommandContext(nil))
+	result, err := command.Handler.Handle(ctx, fields[1:], a.cliCommandContext(nil, trimmed))
 	if err != nil {
 		return interactivePromptPlan{}, fmt.Errorf("command failed: %w", err)
 	}
@@ -874,7 +1001,7 @@ func (a *App) planInteractivePrompt(ctx context.Context, input string) (interact
 	return interactivePromptPlan{output: result.Content}, nil
 }
 
-func (a *App) cliCommandContext(messages []types.Message) commands.CommandContext {
+func (a *App) cliCommandContext(messages []types.Message, input string) commands.CommandContext {
 	workingDir := ""
 	if a != nil && a.Config != nil {
 		workingDir = a.Config.WorkingDir
@@ -889,6 +1016,7 @@ func (a *App) cliCommandContext(messages []types.Message) commands.CommandContex
 	}
 	return commands.CommandContext{
 		WorkingDir: workingDir,
+		Input:      input,
 		Messages:   messages,
 		Services:   services,
 	}
