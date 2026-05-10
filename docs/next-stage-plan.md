@@ -58,10 +58,10 @@ P0 已完成：
 - Goal 已持久化到 DB，创建、恢复、完成、失败都会写回状态。
 - Goal 会记录创建它的 session；CLI 直接 prompt 会在 Harness 创建 session 后补写关联。
 - App 启动时会从 DB 载入历史 Goal，避免服务重启后丢失目标状态。
+- `/goal list` 可以查看 DB 历史目标，`/goal resume <id>` 会恢复关联 session 并继续执行。
 
 剩余工作：
 
-- Goal 恢复目前恢复的是目标状态，还没有自动重建对应历史会话并继续长期任务流。
 - 当前仍是单次 Harness 多轮循环闭环，还不是后台长期调度器。
 
 ### 3. 接入 Sandbox 到 bash 工具
@@ -238,4 +238,5 @@ P0 已完成：
 - 已完成：DB 新增 `goals` 表，保存 Goal 描述、状态、预算计量、checkpoint 和创建/更新时间。
 - 已完成：Goal 创建时会写入 DB 并绑定创建它的 session；CLI 直接 prompt 会在 Harness session 创建后补写关联。
 - 已完成：Goal 完成、失败、恢复都会同步更新 DB，App 启动时会把历史 Goal 载入 `GoalManager`。
-- 待完成：Goal 与历史会话的深度恢复执行、后台长期调度器仍未实现。
+- 已完成：`/goal list` 显示历史 Goal，`/goal resume <序号或 goal id>` 会恢复关联 session 历史并继续 Harness 执行。
+- 待完成：后台长期调度器仍未实现。

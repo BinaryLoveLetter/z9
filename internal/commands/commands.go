@@ -61,7 +61,7 @@ type ServiceContext struct {
 	OnProviderSwitch func(provider types.ModelProvider) error
 	GoalCreate       func(description string, tokenBudget uint32, sessionID string) (string, error)
 	GoalList         func() []GoalInfo
-	GoalResume       func(id string) error
+	GoalResume       func(id string) (GoalInfo, error)
 	GoalComplete     func(id string) error
 	GoalFail         func(id string, reason string) error
 	SessionList      func() ([]types.Session, error)
@@ -70,6 +70,7 @@ type ServiceContext struct {
 // GoalInfo 目标信息（给命令层使用）
 type GoalInfo struct {
 	ID            string  `json:"id"`
+	SessionID     string  `json:"session_id,omitempty"`
 	Description   string  `json:"description"`
 	Status        string  `json:"status"`
 	TokenProgress float64 `json:"token_progress"`
@@ -134,6 +135,17 @@ const (
 type Command struct {
 	Def     CommandDef
 	Handler CommandHandler
+}
+
+// ShouldRunHarness reports whether a command result should continue into the model loop.
+func ShouldRunHarness(def CommandDef, result CommandResult) bool {
+	if def.Type != PromptCommand || result.Content == "" {
+		return false
+	}
+	if run, ok := result.Metadata["run_harness"].(bool); ok && !run {
+		return false
+	}
+	return true
 }
 
 // ============================================================================
@@ -323,11 +335,58 @@ func (h *goalHandler) Handle(ctx context.Context, args []string, sessionCtx Comm
 	if sessionCtx.Services != nil {
 		svc = sessionCtx.Services
 	}
-	if svc == nil || svc.GoalCreate == nil {
-		return CommandResult{
-			Content: "Goal 服务未初始化。",
-			Action:  ActionContinue,
-		}, nil
+	if svc == nil {
+		return localCommandResult("Goal 服务未初始化。"), nil
+	}
+
+	if len(args) > 0 {
+		switch strings.ToLower(args[0]) {
+		case "list", "ls":
+			if svc.GoalList == nil {
+				return localCommandResult("Goal 列表服务未初始化。"), nil
+			}
+			return localCommandResult(formatGoalList(svc.GoalList())), nil
+		case "resume", "continue":
+			if svc.GoalResume == nil {
+				return localCommandResult("Goal 恢复服务未初始化。"), nil
+			}
+			if len(args) < 2 || strings.TrimSpace(args[1]) == "" {
+				return localCommandResult("用法: /goal resume <goal id>"), nil
+			}
+			id, err := resolveGoalID(args[1], svc.GoalList)
+			if err != nil {
+				return localCommandResult(err.Error()), nil
+			}
+			info, err := svc.GoalResume(id)
+			if err != nil {
+				return localCommandResult(fmt.Sprintf("恢复 Goal 失败: %v", err)), nil
+			}
+			desc := strings.TrimSpace(info.Description)
+			if desc == "" {
+				desc = "执行编程任务"
+			}
+			prompt := goalResumePrompt(info.ID, desc)
+			metadata := map[string]any{
+				"goal_id":      info.ID,
+				"description":  desc,
+				"resume_goal":  true,
+				"run_harness":  true,
+				"token_budget": 100000,
+			}
+			if info.SessionID != "" {
+				metadata["session_id"] = info.SessionID
+				metadata["restore_session_id"] = info.SessionID
+			}
+			return CommandResult{
+				Content:  prompt,
+				Action:   ActionContinue,
+				Metadata: metadata,
+			}, nil
+		}
+	}
+
+	if svc.GoalCreate == nil {
+		return localCommandResult("Goal 服务未初始化。"), nil
 	}
 
 	desc := strings.Join(args, " ")
@@ -352,6 +411,86 @@ func (h *goalHandler) Handle(ctx context.Context, args []string, sessionCtx Comm
 	}, nil
 }
 
+func localCommandResult(content string) CommandResult {
+	return CommandResult{
+		Content:  content,
+		Action:   ActionContinue,
+		Metadata: map[string]any{"run_harness": false},
+	}
+}
+
+func formatGoalList(goals []GoalInfo) string {
+	if len(goals) == 0 {
+		return "Goal 历史为空。"
+	}
+	var b strings.Builder
+	b.WriteString("Goal 历史\n\n")
+	limit := len(goals)
+	if limit > 20 {
+		limit = 20
+	}
+	for i := 0; i < limit; i++ {
+		g := goals[i]
+		shortID := g.ID
+		if len(shortID) > 8 {
+			shortID = shortID[:8]
+		}
+		session := "-"
+		if g.SessionID != "" {
+			session = g.SessionID
+			if len(session) > 8 {
+				session = session[:8]
+			}
+		}
+		desc := strings.TrimSpace(g.Description)
+		if desc == "" {
+			desc = "未命名 Goal"
+		}
+		fmt.Fprintf(&b, "%2d. [%s] %s  id:%s  session:%s  token:%.1f%%\n",
+			i+1, g.Status, desc, shortID, session, g.TokenProgress)
+	}
+	if len(goals) > limit {
+		fmt.Fprintf(&b, "\n仅显示最近 %d 个，Goal 总数: %d。\n", limit, len(goals))
+	}
+	b.WriteString("\n使用 /goal resume <序号或 goal id> 继续一个可恢复 Goal。")
+	return b.String()
+}
+
+func resolveGoalID(arg string, list func() []GoalInfo) (string, error) {
+	arg = strings.TrimSpace(arg)
+	if arg == "" {
+		return "", fmt.Errorf("用法: /goal resume <goal id>")
+	}
+	if list == nil {
+		return arg, nil
+	}
+	goals := list()
+	if idx, err := strconv.Atoi(arg); err == nil {
+		if idx >= 1 && idx <= len(goals) {
+			return goals[idx-1].ID, nil
+		}
+		return "", fmt.Errorf("Goal 序号超出范围: %d", idx)
+	}
+	for _, g := range goals {
+		if g.ID == arg {
+			return g.ID, nil
+		}
+	}
+	var match string
+	for _, g := range goals {
+		if strings.HasPrefix(g.ID, arg) {
+			if match != "" {
+				return "", fmt.Errorf("Goal ID 前缀不唯一: %s", arg)
+			}
+			match = g.ID
+		}
+	}
+	if match != "" {
+		return match, nil
+	}
+	return arg, nil
+}
+
 func goalExecutionPrompt(id, description string) string {
 	return fmt.Sprintf(`你正在执行 Z9 Goal。
 
@@ -366,6 +505,19 @@ Goal ID: %s
 5. 最后用简洁总结说明完成内容、验证结果和剩余风险。
 
 如果目标信息不足，请明确指出缺少什么输入，不要编造需求。`, id, description)
+}
+
+func goalResumePrompt(id, description string) string {
+	return fmt.Sprintf(`你正在继续一个已存在的 Z9 Goal。
+
+Goal ID: %s
+目标: %s
+
+请先阅读当前对话历史和仓库状态，判断此前进展，然后从中断点继续推进：
+1. 不要重复已经完成的工作，优先识别剩余任务。
+2. 需要修改代码时保持变更范围聚焦，并遵循项目现有风格。
+3. 完成后运行相关测试或自检命令。
+4. 最后用简洁总结说明本次继续完成了什么、验证结果和剩余风险。`, id, description)
 }
 
 // ============================================================================

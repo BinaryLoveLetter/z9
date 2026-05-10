@@ -726,6 +726,12 @@ func (m *Model) handleSlashCommand(cmd string) (tea.Model, tea.Cmd) {
 			})
 			return m, nil
 		}
+		if commands.ShouldRunHarness(command.Def, result) {
+			if goalID, _ := result.Metadata["goal_id"].(string); goalID != "" {
+				m.activeGoalID = goalID
+			}
+			return m.submitPromptFromCommand(result.Content)
+		}
 		if result.Content != "" {
 			m.messages = append(m.messages, ChatMessage{
 				Role:    "system",
@@ -735,7 +741,7 @@ func (m *Model) handleSlashCommand(cmd string) (tea.Model, tea.Cmd) {
 		return m, nil
 	}
 
-	if command.Def.Type == commands.PromptCommand && result.Content != "" {
+	if commands.ShouldRunHarness(command.Def, result) {
 		if goalID, _ := result.Metadata["goal_id"].(string); goalID != "" {
 			m.activeGoalID = goalID
 		}

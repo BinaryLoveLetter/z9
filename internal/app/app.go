@@ -159,6 +159,11 @@ func (a *App) NewHarness(sessionID *string, maxTurns int) (*harness.Harness, *ty
 
 	h := harness.New(defaultProvider, systemPrompt, tools.BuiltinTools(a.Config.WorkingDir), a.DB, sid, maxTurns, a.Config.MaxToolCallsPerTurn, a.Config.PermissionMode, a.PermissionEngine)
 	h.SetRuntime(a.ToolRuntime)
+	if a.DB != nil && session != nil {
+		if messages, err := a.DB.GetMessages(session.ID); err == nil && len(messages) > 0 {
+			h.SetMessages(messages)
+		}
+	}
 	return h, session, nil
 }
 
@@ -327,6 +332,7 @@ func (a *App) buildServiceContext() *commands.ServiceContext {
 						snap := rec.Goal.Snapshot()
 						out = append(out, commands.GoalInfo{
 							ID:            snap.ID,
+							SessionID:     rec.SessionID,
 							Description:   snap.Description,
 							Status:        string(snap.Status),
 							TokenProgress: snap.Accounting.ProgressPercent(),
@@ -348,15 +354,42 @@ func (a *App) buildServiceContext() *commands.ServiceContext {
 			}
 			return out
 		}
-		svc.GoalResume = func(id string) error {
+		svc.GoalResume = func(id string) (commands.GoalInfo, error) {
+			var sessionID string
 			g, err := a.findGoal(id)
 			if err != nil {
-				return err
+				return commands.GoalInfo{}, err
 			}
-			if err := g.Resume(); err != nil {
-				return err
+			if a.DB != nil {
+				rec, err := a.DB.GetGoal(id)
+				if err == nil {
+					sessionID = rec.SessionID
+					g = rec.Goal
+					a.GoalManager.Upsert(g)
+				} else if !errors.Is(err, sql.ErrNoRows) {
+					return commands.GoalInfo{}, err
+				}
 			}
-			return a.saveGoal(g, "")
+			snap := g.Snapshot()
+			if snap.Status.IsTerminal() {
+				return commands.GoalInfo{}, fmt.Errorf("goal status is %s and cannot resume", snap.Status)
+			}
+			if snap.Status.CanResume() {
+				if err := g.Resume(); err != nil {
+					return commands.GoalInfo{}, err
+				}
+			}
+			if err := a.saveGoal(g, ""); err != nil {
+				return commands.GoalInfo{}, err
+			}
+			snap = g.Snapshot()
+			return commands.GoalInfo{
+				ID:            snap.ID,
+				SessionID:     sessionID,
+				Description:   snap.Description,
+				Status:        string(snap.Status),
+				TokenProgress: snap.Accounting.ProgressPercent(),
+			}, nil
 		}
 		svc.GoalComplete = func(id string) error {
 			g, err := a.findGoal(id)
@@ -398,7 +431,11 @@ func (a *App) RunInteractive(ctx context.Context, prompt string) error {
 	}
 	prompt = plan.prompt
 
-	h, session, err := a.NewHarness(nil, a.Config.MaxTurns)
+	var restoreSessionID *string
+	if id, _ := plan.metadata["restore_session_id"].(string); id != "" {
+		restoreSessionID = &id
+	}
+	h, session, err := a.NewHarness(restoreSessionID, a.Config.MaxTurns)
 	if err != nil {
 		return err
 	}
@@ -514,7 +551,7 @@ func (a *App) planInteractivePrompt(ctx context.Context, input string) (interact
 	if err != nil {
 		return interactivePromptPlan{}, fmt.Errorf("command failed: %w", err)
 	}
-	if command.Def.Type == commands.PromptCommand && result.Content != "" {
+	if commands.ShouldRunHarness(command.Def, result) {
 		return interactivePromptPlan{runHarness: true, prompt: result.Content, metadata: result.Metadata}, nil
 	}
 	if restoreID, _ := result.Metadata["restore_session_id"].(string); restoreID != "" {

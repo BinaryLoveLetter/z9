@@ -585,5 +585,34 @@ go test ./...
 
 ### 已知限制
 
-- Goal 与历史会话的深度恢复执行仍未实现。
+- 当前仍是单次 Harness 多轮循环闭环，还不是后台长期调度器。
+
+## 2026-05-10 P1 Goal 历史列表与恢复执行
+
+### 完成内容
+
+1. Goal 子命令
+   - `/goal list` 现在会读取 DB 历史 Goal 并输出状态、目标、session 关联和 token 进度。
+   - `/goal resume <序号或 goal id>` 会查找历史 Goal、恢复关联 session，并继续进入 Harness。
+   - Goal 命令结果区分本地输出和继续进入模型流程，避免把列表命令误送进 Harness。
+
+2. 恢复链路
+   - App 的 `NewHarness` 会在恢复已有 session 时自动加载 DB 历史消息到 Harness。
+   - CLI 直接 prompt 模式支持 `/goal resume` 后继续执行关联 session。
+   - Web 和 TUI 会在恢复 Goal 时切换到对应 session 的历史上下文再继续执行。
+
+3. 测试覆盖
+   - 命令层覆盖 `/goal list`、`/goal resume` 和继续进入 Harness 的判定。
+   - App/Web/TUI 分别覆盖 Goal 列表、本地恢复与 session 绑定恢复。
+
+### 自检结果
+
+```powershell
+go test -count=1 ./internal/commands ./internal/app ./internal/tui ./cmd/z9
+```
+
+结果：全部通过。
+
+### 已知限制
+
 - 当前仍是单次 Harness 多轮循环闭环，还不是后台长期调度器。

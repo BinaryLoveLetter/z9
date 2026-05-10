@@ -60,6 +60,7 @@ type webStartPlan struct {
 	updateSession   bool
 	sessionMessages []types.Message
 	metadata        map[string]any
+	sessionID       string
 }
 
 type webSessionMessageInfo struct {
@@ -849,6 +850,10 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 	ws.mu.Lock()
 	plan := s.planWebStart(req.SessionID, ws, req.Message)
 	ws.mu.Unlock()
+	if plan.sessionID != "" && plan.sessionID != req.SessionID {
+		req.SessionID = plan.sessionID
+		ws = s.getSession(req.SessionID)
+	}
 
 	reqID := fmt.Sprintf("req_%d", reqCounter.Add(1))
 	ctx, cancel := context.WithCancel(context.Background())
@@ -980,11 +985,23 @@ func (s *webServer) planWebStart(sessionID string, ws *webSession, input string)
 		}
 	}
 
-	if command.Def.Type == commands.PromptCommand && result.Content != "" {
+	if commands.ShouldRunHarness(command.Def, result) {
+		runSessionID := sessionID
+		if restoreID, _ := result.Metadata["restore_session_id"].(string); restoreID != "" {
+			runSessionID = restoreID
+			restored, err := s.webMessagesForSession(restoreID)
+			if err != nil {
+				return webStartPlan{
+					events: []map[string]any{{"event": "error", "data": fmt.Sprintf("restore session failed: %v", err)}},
+				}
+			}
+			messages = restored
+		}
 		return webStartPlan{
 			runHarness: true,
 			messages:   append(messages, makeUserMessage(result.Content)),
 			metadata:   result.Metadata,
+			sessionID:  runSessionID,
 		}
 	}
 
@@ -1016,6 +1033,28 @@ func (s *webServer) planWebStart(sessionID string, ws *webSession, input string)
 		updateSession:   updateSession,
 		sessionMessages: sessionMessages,
 	}
+}
+
+func (s *webServer) webMessagesForSession(sessionID string) ([]types.Message, error) {
+	if sessionID == "" {
+		return nil, nil
+	}
+	if s.app != nil && s.app.DB != nil {
+		if _, err := s.app.DB.GetSession(sessionID); err != nil {
+			return nil, err
+		}
+		messages, err := s.app.DB.GetMessages(sessionID)
+		if err != nil {
+			return nil, err
+		}
+		return messages, nil
+	}
+	ws := s.getSession(sessionID)
+	ws.mu.Lock()
+	defer ws.mu.Unlock()
+	messages := make([]types.Message, len(ws.messages))
+	copy(messages, ws.messages)
+	return messages, nil
 }
 
 func (s *webServer) parseWebSlashCommand(input string) (*commands.Command, []string, bool) {

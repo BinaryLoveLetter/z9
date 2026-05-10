@@ -115,13 +115,6 @@ func runTUI(a *app.App, cfg *config.Config) error {
 		if err != nil {
 			return nil, nil, err
 		}
-		if a.DB != nil && session != nil {
-			messages, err := a.DB.GetMessages(session.ID)
-			if err != nil {
-				return nil, nil, err
-			}
-			h.SetMessages(messages)
-		}
 		return h, session, nil
 	})
 

@@ -41,6 +41,73 @@ func TestGoalCommand_UsesServiceCallback(t *testing.T) {
 	if !strings.Contains(result.Content, "Goal ID: goal-1") || !strings.Contains(result.Content, "修复 bug") {
 		t.Fatalf("goal command should generate execution prompt, got %q", result.Content)
 	}
+	if !ShouldRunHarness(cmd.Def, result) {
+		t.Fatal("goal create should continue to harness")
+	}
+}
+
+func TestGoalCommand_ListIsLocal(t *testing.T) {
+	svc := &ServiceContext{
+		GoalList: func() []GoalInfo {
+			return []GoalInfo{{
+				ID:          "goal-123456",
+				SessionID:   "session-abcdef",
+				Description: "历史目标",
+				Status:      "paused",
+			}}
+		},
+	}
+
+	cmd := BuiltinCommands(svc)[0]
+	result, err := cmd.Handler.Handle(context.Background(), []string{"list"}, CommandContext{})
+	if err != nil {
+		t.Fatalf("Handle 失败: %v", err)
+	}
+	if ShouldRunHarness(cmd.Def, result) {
+		t.Fatal("/goal list should stay local")
+	}
+	if !strings.Contains(result.Content, "历史目标") || !strings.Contains(result.Content, "session") {
+		t.Fatalf("goal list output missing details: %q", result.Content)
+	}
+}
+
+func TestGoalCommand_ResumeRestoresSession(t *testing.T) {
+	svc := &ServiceContext{
+		GoalList: func() []GoalInfo {
+			return []GoalInfo{{
+				ID:          "goal-abcdef",
+				SessionID:   "session-123",
+				Description: "继续任务",
+				Status:      "paused",
+			}}
+		},
+		GoalResume: func(id string) (GoalInfo, error) {
+			if id != "goal-abcdef" {
+				t.Fatalf("id = %q", id)
+			}
+			return GoalInfo{
+				ID:          id,
+				SessionID:   "session-123",
+				Description: "继续任务",
+				Status:      "active",
+			}, nil
+		},
+	}
+
+	cmd := BuiltinCommands(svc)[0]
+	result, err := cmd.Handler.Handle(context.Background(), []string{"resume", "1"}, CommandContext{})
+	if err != nil {
+		t.Fatalf("Handle 失败: %v", err)
+	}
+	if !ShouldRunHarness(cmd.Def, result) {
+		t.Fatal("/goal resume should continue to harness")
+	}
+	if got, _ := result.Metadata["restore_session_id"].(string); got != "session-123" {
+		t.Fatalf("restore_session_id = %q", got)
+	}
+	if !strings.Contains(result.Content, "继续一个已存在的 Z9 Goal") || !strings.Contains(result.Content, "继续任务") {
+		t.Fatalf("resume prompt unexpected: %q", result.Content)
+	}
 }
 
 func TestClearCommand_Metadata(t *testing.T) {

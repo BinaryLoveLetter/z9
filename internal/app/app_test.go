@@ -101,6 +101,65 @@ func TestPlanInteractivePrompt_GoalCommandRunsHarness(t *testing.T) {
 	}
 }
 
+func TestPlanInteractivePrompt_GoalListStaysLocal(t *testing.T) {
+	application := testCommandApp(t)
+	application.CommandServices.GoalList = func() []commands.GoalInfo {
+		return []commands.GoalInfo{{
+			ID:          "goal-1",
+			Description: "listed goal",
+			Status:      "paused",
+		}}
+	}
+
+	plan, err := application.planInteractivePrompt(context.Background(), "/goal list")
+	if err != nil {
+		t.Fatalf("planInteractivePrompt failed: %v", err)
+	}
+	if plan.runHarness {
+		t.Fatal("/goal list should not invoke harness")
+	}
+	if !strings.Contains(plan.output, "listed goal") {
+		t.Fatalf("goal list output missing goal: %q", plan.output)
+	}
+}
+
+func TestPlanInteractivePrompt_GoalResumeUsesRestoreSession(t *testing.T) {
+	application := testCommandApp(t)
+	application.CommandServices.GoalList = func() []commands.GoalInfo {
+		return []commands.GoalInfo{{
+			ID:          "goal-resume",
+			SessionID:   "session-resume",
+			Description: "resume goal",
+			Status:      "paused",
+		}}
+	}
+	application.CommandServices.GoalResume = func(id string) (commands.GoalInfo, error) {
+		if id != "goal-resume" {
+			t.Fatalf("id = %q", id)
+		}
+		return commands.GoalInfo{
+			ID:          id,
+			SessionID:   "session-resume",
+			Description: "resume goal",
+			Status:      "active",
+		}, nil
+	}
+
+	plan, err := application.planInteractivePrompt(context.Background(), "/goal resume 1")
+	if err != nil {
+		t.Fatalf("planInteractivePrompt failed: %v", err)
+	}
+	if !plan.runHarness {
+		t.Fatal("/goal resume should invoke harness")
+	}
+	if got, _ := plan.metadata["restore_session_id"].(string); got != "session-resume" {
+		t.Fatalf("restore_session_id = %q", got)
+	}
+	if !strings.Contains(plan.prompt, "resume goal") {
+		t.Fatalf("resume prompt missing description: %q", plan.prompt)
+	}
+}
+
 func TestFinishGoalFromMetadataMarksGoalStatus(t *testing.T) {
 	manager := goal.NewManager()
 	g := manager.Create("finish", 100000, 0)
@@ -176,6 +235,29 @@ func TestGoalServicesPersistToDB(t *testing.T) {
 	}
 	if rec.SessionID != session.ID {
 		t.Fatalf("session association should be retained, got %q", rec.SessionID)
+	}
+
+	resumeID, err := application.CommandServices.GoalCreate("resume from app", 3000, session.ID)
+	if err != nil {
+		t.Fatalf("GoalCreate for resume failed: %v", err)
+	}
+	resumeGoal, ok := application.GoalManager.Get(resumeID)
+	if !ok {
+		t.Fatalf("resume goal missing from manager")
+	}
+	resumeGoal.Pause()
+	if err := database.SaveGoal(resumeGoal, session.ID); err != nil {
+		t.Fatalf("SaveGoal paused failed: %v", err)
+	}
+	info, err := application.CommandServices.GoalResume(resumeID)
+	if err != nil {
+		t.Fatalf("GoalResume failed: %v", err)
+	}
+	if info.SessionID != session.ID {
+		t.Fatalf("resume sessionID = %q, want %q", info.SessionID, session.ID)
+	}
+	if info.Status != string(goal.StatusActive) {
+		t.Fatalf("resume status = %q, want active", info.Status)
 	}
 }
 

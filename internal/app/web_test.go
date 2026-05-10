@@ -96,6 +96,70 @@ func TestPlanWebStart_GoalCommandContinuesToHarness(t *testing.T) {
 	}
 }
 
+func TestPlanWebStart_GoalResumeRestoresSessionMessages(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+
+	session, err := database.CreateSession(nil, "goal resume")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	if err := database.SaveMessage(&types.Message{
+		Role:      types.RoleUser,
+		SessionID: session.ID,
+		Parts:     []types.ContentPart{types.TextContent{Text: "previous context"}},
+	}); err != nil {
+		t.Fatalf("save message: %v", err)
+	}
+
+	svc := &commands.ServiceContext{
+		WorkingDir: t.TempDir(),
+		GoalList: func() []commands.GoalInfo {
+			return []commands.GoalInfo{{
+				ID:          "goal-1",
+				SessionID:   session.ID,
+				Description: "resume web goal",
+				Status:      "paused",
+			}}
+		},
+		GoalResume: func(id string) (commands.GoalInfo, error) {
+			return commands.GoalInfo{
+				ID:          id,
+				SessionID:   session.ID,
+				Description: "resume web goal",
+				Status:      "active",
+			}, nil
+		},
+	}
+	srv := &webServer{app: &App{
+		DB:              database,
+		Config:          &config.Config{WorkingDir: t.TempDir()},
+		CommandRegistry: commands.NewRegistry(),
+		CommandServices: svc,
+	}}
+	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
+
+	plan := srv.planWebStart("current-session", &webSession{}, "/goal resume 1")
+	if !plan.runHarness {
+		t.Fatal("/goal resume should continue to harness")
+	}
+	if plan.sessionID != session.ID {
+		t.Fatalf("plan sessionID = %q, want %q", plan.sessionID, session.ID)
+	}
+	if len(plan.messages) != 2 {
+		t.Fatalf("expected restored history plus resume prompt, got %d", len(plan.messages))
+	}
+	if got := textFromMessage(plan.messages[0]); got != "previous context" {
+		t.Fatalf("first message = %q", got)
+	}
+	if got := textFromMessage(plan.messages[1]); !strings.Contains(got, "resume web goal") {
+		t.Fatalf("resume prompt missing goal description: %q", got)
+	}
+}
+
 func TestPlanWebStart_CompactCommandCompactsSession(t *testing.T) {
 	ws := &webSession{
 		messages: []types.Message{
