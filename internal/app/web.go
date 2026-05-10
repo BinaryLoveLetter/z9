@@ -9,12 +9,15 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
+	"unicode/utf8"
 
 	"github.com/z9-ai/z9/internal/commands"
 	"github.com/z9-ai/z9/internal/config"
@@ -160,14 +163,61 @@ type webSessionRecommendationInfo struct {
 	Reason    string  `json:"reason,omitempty"`
 }
 
+type webWorkspaceTree struct {
+	OK         bool                `json:"ok"`
+	Root       string              `json:"root"`
+	Entries    []webWorkspaceEntry `json:"entries"`
+	EntryCount int                 `json:"entry_count"`
+	Truncated  bool                `json:"truncated,omitempty"`
+	Error      string              `json:"error,omitempty"`
+}
+
+type webWorkspaceEntry struct {
+	Name       string              `json:"name"`
+	Path       string              `json:"path"`
+	Type       string              `json:"type"`
+	Size       int64               `json:"size,omitempty"`
+	ModifiedAt int64               `json:"modified_at,omitempty"`
+	Children   []webWorkspaceEntry `json:"children,omitempty"`
+	Truncated  bool                `json:"truncated,omitempty"`
+}
+
+type webWorkspaceFile struct {
+	OK        bool     `json:"ok"`
+	Path      string   `json:"path"`
+	Name      string   `json:"name"`
+	Size      int64    `json:"size"`
+	Lines     []string `json:"lines"`
+	LineCount int      `json:"line_count"`
+	Truncated bool     `json:"truncated,omitempty"`
+	Redacted  bool     `json:"redacted,omitempty"`
+	Error     string   `json:"error,omitempty"`
+}
+
+type webGitDiffResponse struct {
+	OK        bool                    `json:"ok"`
+	Path      string                  `json:"path"`
+	Source    string                  `json:"source"`
+	Lines     []webPermissionDiffLine `json:"lines"`
+	Truncated bool                    `json:"truncated,omitempty"`
+	Redacted  bool                    `json:"redacted,omitempty"`
+	Error     string                  `json:"error,omitempty"`
+}
+
 var reqCounter atomic.Int64
 
 const (
-	webRuntimeLogLimit  = 50
-	webRuntimeLogMaxLen = 240
-	webTestFailureLimit = 8
-	webGitFileLimit     = 8
-	webGitDiffLineLimit = 80
+	webRuntimeLogLimit        = 50
+	webRuntimeLogMaxLen       = 240
+	webTestFailureLimit       = 8
+	webGitFileLimit           = 8
+	webGitDiffLineLimit       = 80
+	webWorkspaceMaxDepth      = 3
+	webWorkspaceEntryLimit    = 180
+	webWorkspaceDirEntryLimit = 80
+	webWorkspaceFileSizeLimit = 160 * 1024
+	webWorkspaceFileLineLimit = 260
+	webWorkspaceDiffLineLimit = 220
 )
 
 var goTestPackageLineRE = regexp.MustCompile(`^(ok|FAIL|\?)\s+(\S+)(?:\s+([0-9.]+s|\[[^\]]+\]))?`)
@@ -192,6 +242,9 @@ func RunWeb(ctx context.Context, a *App, cfg *config.Config) error {
 	mux.HandleFunc("/api/session/new", srv.handleNewSession)
 	mux.HandleFunc("/api/status", srv.handleStatus)
 	mux.HandleFunc("/api/goal/step", srv.handleGoalStep)
+	mux.HandleFunc("/api/workspace/tree", srv.handleWorkspaceTree)
+	mux.HandleFunc("/api/workspace/file", srv.handleWorkspaceFile)
+	mux.HandleFunc("/api/git/diff", srv.handleGitDiff)
 	mux.HandleFunc("/favicon.ico", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	})
@@ -615,6 +668,427 @@ func runGitSummaryCommand(workingDir string, args ...string) (string, error) {
 		return "", err
 	}
 	return string(out), nil
+}
+
+func (s *webServer) webWorkingDir() string {
+	if s != nil && s.app != nil && s.app.CommandServices != nil && strings.TrimSpace(s.app.CommandServices.WorkingDir) != "" {
+		return s.app.CommandServices.WorkingDir
+	}
+	if s != nil && s.cfg != nil && strings.TrimSpace(s.cfg.WorkingDir) != "" {
+		return s.cfg.WorkingDir
+	}
+	if wd, err := os.Getwd(); err == nil {
+		return wd
+	}
+	return ""
+}
+
+func (s *webServer) handleWorkspaceTree(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	root := s.webWorkingDir()
+	out := webWorkspaceTree{Root: root, Entries: []webWorkspaceEntry{}}
+	if strings.TrimSpace(root) == "" {
+		out.Error = "working directory unavailable"
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+	absRoot, err := filepath.Abs(root)
+	if err != nil {
+		out.Error = err.Error()
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+	count := 0
+	entries, truncated := webWorkspaceEntries(absRoot, "", 0, &count)
+	out.OK = true
+	out.Root = absRoot
+	out.Entries = entries
+	out.EntryCount = count
+	out.Truncated = truncated || count >= webWorkspaceEntryLimit
+	json.NewEncoder(w).Encode(out)
+}
+
+func (s *webServer) handleWorkspaceFile(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	root := s.webWorkingDir()
+	abs, rel, err := safeWorkspaceRelPath(root, r.URL.Query().Get("path"))
+	out := webWorkspaceFile{Path: rel, Lines: []string{}}
+	if err != nil {
+		w.WriteHeader(http.StatusBadRequest)
+		out.Error = err.Error()
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+	info, err := os.Stat(abs)
+	if err != nil {
+		w.WriteHeader(http.StatusNotFound)
+		out.Error = err.Error()
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+	out.Name = info.Name()
+	out.Size = info.Size()
+	if info.IsDir() {
+		w.WriteHeader(http.StatusBadRequest)
+		out.Error = "directories cannot be previewed"
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+	if webWorkspaceSkipRel(rel) || webWorkspaceSkipName(info.Name()) || info.Size() > webWorkspaceFileSizeLimit {
+		w.WriteHeader(http.StatusForbidden)
+		out.Error = "file is blocked from Web preview"
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+	data, err := os.ReadFile(abs)
+	if err != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+		out.Error = err.Error()
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+	if webWorkspaceIsBinary(data) {
+		w.WriteHeader(http.StatusForbidden)
+		out.Error = "binary files cannot be previewed"
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+	text, redacted := webSafeContent(string(data))
+	lines, truncated := webPreviewLines(text, webWorkspaceFileLineLimit)
+	out.OK = true
+	out.Path = rel
+	out.Name = info.Name()
+	out.Lines = lines
+	out.LineCount = len(lines)
+	out.Truncated = truncated
+	out.Redacted = redacted
+	json.NewEncoder(w).Encode(out)
+}
+
+func (s *webServer) handleGitDiff(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	root := s.webWorkingDir()
+	_, rel, err := safeWorkspaceRelPath(root, r.URL.Query().Get("path"))
+	out := webGitDiffResponse{Path: rel, Lines: []webPermissionDiffLine{}}
+	if err != nil {
+		w.WriteHeader(http.StatusBadRequest)
+		out.Error = err.Error()
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+	if webWorkspaceSkipRel(rel) {
+		w.WriteHeader(http.StatusForbidden)
+		out.Error = "file is blocked from Web diff preview"
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+	diff, source, err := webGitDiffFor(root, rel)
+	if err != nil {
+		w.WriteHeader(http.StatusBadRequest)
+		out.Error = err.Error()
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+	text, redacted := webSafeContent(diff)
+	lines, truncated := parseWebGitDiffLines(text, webWorkspaceDiffLineLimit)
+	out.OK = true
+	out.Path = rel
+	out.Source = source
+	out.Lines = lines
+	out.Truncated = truncated
+	out.Redacted = redacted
+	json.NewEncoder(w).Encode(out)
+}
+
+func webWorkspaceEntries(root, rel string, depth int, count *int) ([]webWorkspaceEntry, bool) {
+	if count == nil || *count >= webWorkspaceEntryLimit || depth > webWorkspaceMaxDepth {
+		return []webWorkspaceEntry{}, true
+	}
+	abs := filepath.Join(root, filepath.FromSlash(rel))
+	dirEntries, err := os.ReadDir(abs)
+	if err != nil {
+		return []webWorkspaceEntry{}, false
+	}
+	sort.Slice(dirEntries, func(i, j int) bool {
+		ia, _ := dirEntries[i].Info()
+		ja, _ := dirEntries[j].Info()
+		pi := webWorkspacePriority(dirEntries[i].Name())
+		pj := webWorkspacePriority(dirEntries[j].Name())
+		if pi != pj {
+			return pi < pj
+		}
+		if ia != nil && ja != nil && ia.IsDir() != ja.IsDir() {
+			return ia.IsDir()
+		}
+		return strings.ToLower(dirEntries[i].Name()) < strings.ToLower(dirEntries[j].Name())
+	})
+	out := []webWorkspaceEntry{}
+	truncated := false
+	seen := 0
+	for _, de := range dirEntries {
+		if *count >= webWorkspaceEntryLimit {
+			truncated = true
+			break
+		}
+		if seen >= webWorkspaceDirEntryLimit {
+			truncated = true
+			break
+		}
+		name := de.Name()
+		childRel := strings.Trim(strings.ReplaceAll(filepath.ToSlash(filepath.Join(rel, name)), "\\", "/"), "/")
+		if webWorkspaceSkipName(name) || webWorkspaceSkipRel(childRel) {
+			continue
+		}
+		info, err := de.Info()
+		if err != nil {
+			continue
+		}
+		seen++
+		*count++
+		item := webWorkspaceEntry{
+			Name:       name,
+			Path:       childRel,
+			Type:       "file",
+			Size:       info.Size(),
+			ModifiedAt: info.ModTime().Unix(),
+		}
+		if info.IsDir() {
+			item.Type = "dir"
+			if depth < webWorkspaceMaxDepth {
+				children, childTruncated := webWorkspaceEntries(root, childRel, depth+1, count)
+				item.Children = children
+				item.Truncated = childTruncated
+				truncated = truncated || childTruncated
+			} else {
+				item.Truncated = true
+				truncated = true
+			}
+		}
+		out = append(out, item)
+	}
+	return out, truncated
+}
+
+func safeWorkspaceRelPath(root, rel string) (string, string, error) {
+	if strings.TrimSpace(root) == "" {
+		return "", "", fmt.Errorf("working directory unavailable")
+	}
+	absRoot, err := filepath.Abs(root)
+	if err != nil {
+		return "", "", err
+	}
+	rel = strings.TrimSpace(strings.ReplaceAll(rel, "\\", "/"))
+	rel = strings.TrimPrefix(rel, "/")
+	if rel == "" || rel == "." {
+		return "", "", fmt.Errorf("path is required")
+	}
+	clean := filepath.Clean(filepath.FromSlash(rel))
+	if clean == "." || strings.HasPrefix(clean, "..") || filepath.IsAbs(clean) {
+		return "", "", fmt.Errorf("path escapes workspace")
+	}
+	abs := filepath.Join(absRoot, clean)
+	abs, err = filepath.Abs(abs)
+	if err != nil {
+		return "", "", err
+	}
+	relToRoot, err := filepath.Rel(absRoot, abs)
+	if err != nil || strings.HasPrefix(relToRoot, "..") || relToRoot == ".." || filepath.IsAbs(relToRoot) {
+		return "", "", fmt.Errorf("path escapes workspace")
+	}
+	return abs, filepath.ToSlash(relToRoot), nil
+}
+
+func webWorkspaceSkipName(name string) bool {
+	lower := strings.ToLower(strings.TrimSpace(name))
+	if lower == "" {
+		return true
+	}
+	if lower == ".git" || lower == ".idea" || lower == ".vscode" || lower == ".trae" || lower == "node_modules" || lower == "vendor" || lower == "dist" || lower == "build" || lower == "coverage" {
+		return true
+	}
+	if lower == "claude-code-rebuilt" || lower == "codex" || lower == "opencode" {
+		return true
+	}
+	if lower == ".z9.toml" || strings.HasPrefix(lower, ".z9.local") || lower == "z9.toml" {
+		return true
+	}
+	if lower == ".env" || strings.HasPrefix(lower, ".env.") || strings.HasSuffix(lower, ".env") {
+		return true
+	}
+	blockedExt := map[string]struct{}{
+		".exe": {}, ".dll": {}, ".so": {}, ".dylib": {}, ".bin": {}, ".db": {}, ".sqlite": {}, ".sqlite3": {},
+		".log": {}, ".key": {}, ".pem": {}, ".p12": {}, ".pfx": {}, ".crt": {}, ".cer": {},
+		".zip": {}, ".tar": {}, ".gz": {}, ".tgz": {}, ".rar": {}, ".7z": {},
+		".png": {}, ".jpg": {}, ".jpeg": {}, ".gif": {}, ".webp": {}, ".ico": {}, ".pdf": {},
+	}
+	_, blocked := blockedExt[filepath.Ext(lower)]
+	return blocked
+}
+
+func webWorkspacePriority(name string) int {
+	lower := strings.ToLower(strings.TrimSpace(name))
+	switch lower {
+	case "internal", "cmd", "docs":
+		return 0
+	case "go.mod", "go.sum", "readme.md":
+		return 1
+	}
+	if strings.HasPrefix(lower, ".") {
+		return 8
+	}
+	return 5
+}
+
+func webWorkspaceSkipRel(rel string) bool {
+	rel = strings.Trim(strings.ReplaceAll(rel, "\\", "/"), "/")
+	if rel == "" {
+		return false
+	}
+	for _, part := range strings.Split(rel, "/") {
+		if webWorkspaceSkipName(part) {
+			return true
+		}
+		lower := strings.ToLower(part)
+		if strings.Contains(lower, "apikey") || strings.Contains(lower, "api_key") || strings.Contains(lower, "secret") || strings.Contains(lower, "token") || strings.Contains(lower, "password") {
+			return true
+		}
+	}
+	return false
+}
+
+func webWorkspaceIsBinary(data []byte) bool {
+	if len(data) == 0 {
+		return false
+	}
+	limit := len(data)
+	if limit > 4096 {
+		limit = 4096
+	}
+	for _, b := range data[:limit] {
+		if b == 0 {
+			return true
+		}
+	}
+	return !utf8.Valid(data[:limit])
+}
+
+func webSafeContent(text string) (string, bool) {
+	original := text
+	text = webRuntimeCredentialRE.ReplaceAllString(text, "$1=<redacted>")
+	text = webRuntimeBearerRE.ReplaceAllString(text, "bearer <redacted>")
+	text = webRuntimeKeyRE.ReplaceAllString(text, "sk-<redacted>")
+	return text, text != original
+}
+
+func webPreviewLines(text string, limit int) ([]string, bool) {
+	if limit <= 0 {
+		return []string{}, strings.TrimSpace(text) != ""
+	}
+	text = strings.ReplaceAll(text, "\r\n", "\n")
+	text = strings.ReplaceAll(text, "\r", "\n")
+	parts := strings.Split(text, "\n")
+	truncated := len(parts) > limit
+	if truncated {
+		parts = parts[:limit]
+	}
+	for i := range parts {
+		if len([]rune(parts[i])) > 260 {
+			parts[i] = truncateForWebEvent(parts[i], 260)
+			truncated = true
+		}
+	}
+	return parts, truncated
+}
+
+func webGitDiffFor(workingDir, rel string) (string, string, error) {
+	if strings.TrimSpace(workingDir) == "" {
+		return "", "", fmt.Errorf("working directory unavailable")
+	}
+	if strings.TrimSpace(rel) == "" {
+		return "", "", fmt.Errorf("path is required")
+	}
+	if diff, err := runGitSummaryCommand(workingDir, "diff", "--no-ext-diff", "--unified=4", "--", rel); err == nil && strings.TrimSpace(diff) != "" {
+		return diff, "worktree", nil
+	}
+	if diff, err := runGitSummaryCommand(workingDir, "diff", "--cached", "--no-ext-diff", "--unified=4", "--", rel); err == nil && strings.TrimSpace(diff) != "" {
+		return diff, "staged", nil
+	}
+	if status, err := runGitSummaryCommand(workingDir, "status", "--porcelain", "--", rel); err == nil && strings.HasPrefix(strings.TrimSpace(status), "??") {
+		abs := filepath.Join(workingDir, filepath.FromSlash(rel))
+		data, readErr := os.ReadFile(abs)
+		if readErr != nil {
+			return "", "", readErr
+		}
+		if int64(len(data)) > webWorkspaceFileSizeLimit || webWorkspaceIsBinary(data) {
+			return "", "", fmt.Errorf("untracked file is too large or binary")
+		}
+		text := strings.ReplaceAll(string(data), "\r\n", "\n")
+		var sb strings.Builder
+		sb.WriteString("diff --git a/")
+		sb.WriteString(rel)
+		sb.WriteString(" b/")
+		sb.WriteString(rel)
+		sb.WriteString("\n--- /dev/null\n+++ b/")
+		sb.WriteString(rel)
+		sb.WriteString("\n")
+		for _, line := range strings.Split(text, "\n") {
+			sb.WriteString("+")
+			sb.WriteString(line)
+			sb.WriteString("\n")
+		}
+		return sb.String(), "untracked", nil
+	}
+	return "", "", fmt.Errorf("no diff available")
+}
+
+func parseWebGitDiffLines(diff string, limit int) ([]webPermissionDiffLine, bool) {
+	lines := []webPermissionDiffLine{}
+	truncated := false
+	for _, raw := range strings.Split(diff, "\n") {
+		line := strings.TrimRight(raw, "\r")
+		if strings.TrimSpace(line) == "" || strings.HasPrefix(line, "diff --git ") || strings.HasPrefix(line, "index ") || strings.HasPrefix(line, "new file mode ") {
+			continue
+		}
+		kind := "context"
+		text := line
+		switch {
+		case strings.HasPrefix(line, "+") && !strings.HasPrefix(line, "+++"):
+			kind = "add"
+			text = strings.TrimPrefix(line, "+")
+		case strings.HasPrefix(line, "-") && !strings.HasPrefix(line, "---"):
+			kind = "remove"
+			text = strings.TrimPrefix(line, "-")
+		case strings.HasPrefix(line, "@@"):
+			text = line
+		case strings.HasPrefix(line, " "):
+			text = strings.TrimPrefix(line, " ")
+		}
+		if strings.HasPrefix(line, "---") || strings.HasPrefix(line, "+++") {
+			text = line
+		}
+		if len([]rune(text)) > 260 {
+			text = truncateForWebEvent(text, 260)
+			truncated = true
+		}
+		if len(lines) >= limit {
+			truncated = true
+			continue
+		}
+		lines = append(lines, webPermissionDiffLine{Type: kind, Text: text})
+	}
+	return lines, truncated
 }
 
 func (s *webServer) recordRuntimeLog(kind, message string) {
@@ -2366,6 +2840,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
 .quickbar{display:flex;align-items:center;gap:8px;padding:7px 16px;background:var(--bg2);border-bottom:1px solid var(--border);min-height:40px;overflow:hidden;flex-shrink:0}.quickbar.compact{min-height:32px;padding:4px 16px}.quickbar.compact #quickList{display:none}.q-toggle,.q-search{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:6px;padding:4px 9px;font-size:12px;cursor:pointer;white-space:nowrap;flex:0 0 auto}.q-toggle:hover,.q-search:hover{border-color:var(--accent);color:var(--text)}.q-search{margin-left:auto}.quickbar.compact .q-toggle{color:var(--accent);border-color:rgba(88,166,255,.45)}#quickList{display:flex;align-items:center;gap:8px;flex:1 1 auto;min-width:0;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain}.qbtn{border:1px solid var(--border);background:var(--bg3);color:var(--text);border-radius:6px;padding:5px 9px;font-size:12px;cursor:pointer;white-space:nowrap}.qbtn:hover{border-color:var(--accent);color:#fff}
 .inspector{background:var(--bg2);border-left:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;min-width:0;min-height:0}.inspector-top{display:flex;align-items:center;gap:8px;padding:8px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--bg2);z-index:3;flex:0 0 auto}.inspector-toggle{width:26px;height:26px;border:1px solid var(--border);border-radius:6px;background:var(--bg3);color:var(--text2);cursor:pointer}.inspector-toggle:hover{border-color:var(--accent);color:var(--text)}.inspect-tabs{display:flex;gap:6px;overflow-x:auto;min-width:0}.it{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:999px;padding:4px 8px;font-size:11px;cursor:pointer;white-space:nowrap}.it.active{background:var(--accent);border-color:var(--accent);color:#fff}.inspector-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable}.sec{border-bottom:1px solid var(--border);padding:11px 14px}.sec.hidden{display:none}.sec-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text2);letter-spacing:0}.kv{display:grid;gap:8px}.kv-row{display:grid;grid-template-columns:92px minmax(0,1fr);gap:10px;align-items:start;font-size:12px}.kv-k{color:var(--text2)}.kv-v{color:var(--text);font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kv-v.wrap{white-space:normal;word-break:break-all}.metric-groups{display:grid;gap:10px}.metric-group{display:grid;gap:7px}.metric-group-title{font-size:10px;color:var(--text2);text-transform:uppercase;font-weight:700}.metric-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.metric{border:1px solid rgba(48,54,61,.72);border-radius:6px;padding:7px;background:rgba(13,17,23,.72);min-width:0}.metric.ok{border-color:rgba(63,185,80,.45)}.metric.warn{border-color:rgba(210,153,29,.45)}.metric.error{border-color:rgba(248,81,73,.45)}.metric .m-k{font-size:11px;color:var(--text2);margin-bottom:4px}.metric .m-v{font-size:13px;font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cmd-tools{display:grid;gap:8px;margin-bottom:10px}.cmd-search{width:100%;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);padding:7px 9px;font-size:12px;outline:none}.cmd-search:focus{border-color:var(--accent)}.cmd-tabs{display:flex;gap:6px;flex-wrap:wrap}.cmd-tab{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:999px;padding:3px 8px;font-size:11px;cursor:pointer}.cmd-tab:hover{border-color:var(--accent);color:var(--text)}.cmd-tab.active{background:var(--accent);border-color:var(--accent);color:#fff}.cmd-list{display:flex;flex-direction:column;gap:8px}.cmd-row{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:8px;display:grid;gap:6px}.cmd-top{display:flex;align-items:center;gap:8px}.cmd-name{font-family:var(--mono);font-size:12px;color:var(--accent)}.cmd-type{margin-left:auto;font-size:10px;color:var(--text2);border:1px solid var(--border);border-radius:999px;padding:1px 6px}.cmd-cat{font-size:10px;color:var(--text2);border:1px solid var(--border);border-radius:999px;padding:1px 6px}.cmd-desc{font-size:12px;color:var(--text2);line-height:1.45}.cmd-actions{display:flex;gap:6px}.mini{border:1px solid var(--border);background:var(--bg3);color:var(--text);border-radius:6px;padding:4px 8px;font-size:11px;cursor:pointer}.mini:hover{border-color:var(--accent)}.mini.primary{background:var(--accent);border-color:var(--accent);color:#fff}.empty{font-size:12px;color:var(--text2);line-height:1.5}
 .skill-list{display:flex;flex-direction:column;gap:8px}.skill-row{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:8px;display:grid;gap:5px}.skill-top{display:flex;align-items:center;gap:8px;min-width:0}.skill-name{font-family:var(--mono);font-size:12px;color:var(--accent);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.skill-scope{margin-left:auto;font-size:10px;color:var(--text2);border:1px solid var(--border);border-radius:999px;padding:1px 6px;white-space:nowrap}.skill-desc{font-size:12px;color:var(--text2);line-height:1.45}.skill-path{font-family:var(--mono);font-size:11px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ws-tools{display:grid;gap:8px;margin-bottom:10px}.ws-search{width:100%;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);padding:7px 9px;font-size:12px;outline:none}.ws-search:focus{border-color:var(--accent)}.ws-actions{display:flex;gap:6px;flex-wrap:wrap}.ws-tree,.ws-preview,.diff-panel{border:1px solid var(--border);border-radius:6px;background:var(--bg);overflow:hidden}.ws-tree{display:flex;flex-direction:column;max-height:360px;overflow-y:auto}.ws-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;border-bottom:1px solid rgba(48,54,61,.55);padding:6px 8px;cursor:pointer}.ws-row:last-child{border-bottom:none}.ws-row:hover,.ws-row.active{background:var(--bg3)}.ws-name{font-family:var(--mono);font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ws-row.dir .ws-name{color:var(--accent)}.ws-meta{font-family:var(--mono);font-size:10px;color:var(--text2);white-space:nowrap}.file-pre,.diff-pre{max-height:360px;overflow:auto;padding:8px 0}.file-line,.diff-line{display:grid;grid-template-columns:42px minmax(0,1fr);gap:8px;padding:1px 8px;font-family:var(--mono);font-size:11px;line-height:1.55}.file-ln{color:var(--text2);text-align:right;user-select:none}.file-code,.diff-code{white-space:pre;overflow:hidden;text-overflow:ellipsis}.diff-line.add{background:rgba(63,185,80,.08);color:var(--green)}.diff-line.remove{background:rgba(248,81,73,.08);color:var(--red)}.diff-line.context{color:var(--text2)}.diff-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 8px;border-bottom:1px solid var(--border);font-family:var(--mono);font-size:11px;color:var(--text2)}.goal-tools{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}.goal-filter{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:999px;padding:3px 8px;font-size:11px;cursor:pointer}.goal-filter.active{background:var(--accent);border-color:var(--accent);color:#fff}.goal-actions{display:flex;gap:6px;flex-wrap:wrap}
 .msgs{flex:1 1 auto;min-height:0;overflow-y:auto;padding:16px 24px;overscroll-behavior:contain;scrollbar-gutter:stable}
 .new-updates{position:absolute;left:50%;bottom:78px;transform:translateX(-50%) translateY(8px);border:1px solid rgba(88,166,255,.45);background:var(--bg3);color:var(--accent);border-radius:999px;padding:5px 11px;font-size:12px;box-shadow:0 8px 24px rgba(0,0,0,.25);cursor:pointer;opacity:0;pointer-events:none;transition:opacity .16s ease,transform .16s ease;z-index:6}.new-updates.show{opacity:1;pointer-events:auto;transform:translateX(-50%) translateY(0)}.new-updates:hover{border-color:var(--accent);color:#fff}
 .welcome{display:grid;gap:14px;align-content:start;min-height:100%;max-width:920px;margin:0 auto;padding:28px 4px;text-align:left}
@@ -2560,8 +3035,24 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
         <div class="kv-row"><div class="kv-k">Messages</div><div class="kv-v" id="rtMessages">0</div></div>
       </div>
     </div>
+    <div class="sec" data-panel="workspace">
+      <div class="sec-hd"><span>Files</span><span id="wsCount">0</span></div>
+      <div class="ws-tools">
+        <input class="ws-search" id="wsSearch" placeholder="Search files..." oninput="renderWorkspaceTree()">
+        <div class="ws-actions">
+          <button class="mini" onclick="refreshWorkspace()">Refresh</button>
+          <button class="mini" onclick="clearWorkspaceSearch()">Clear</button>
+        </div>
+      </div>
+      <div class="ws-tree" id="wsTree"><div class="empty">Loading workspace...</div></div>
+    </div>
+    <div class="sec" data-panel="workspace">
+      <div class="sec-hd"><span>Preview</span><span id="wsFileMeta">none</span></div>
+      <div class="ws-preview" id="wsPreview"><div class="empty">Select a file to preview</div></div>
+    </div>
     <div class="sec" data-panel="goal">
       <div class="sec-hd"><span>Plan / Goal</span><span id="goalCount">0</span></div>
+      <div class="goal-tools" id="goalFilters"></div>
       <div id="goalCurrent"><div class="empty">No active goal</div></div>
       <div class="goal-list" id="goalList"></div>
     </div>
@@ -2576,6 +3067,10 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
     <div class="sec" data-panel="changes">
       <div class="sec-hd"><span>Changes</span><span id="chgCount">0</span></div>
       <div class="chg-list" id="chgList"><div class="empty">No file changes yet</div></div>
+    </div>
+    <div class="sec" data-panel="changes">
+      <div class="sec-hd"><span>Git Diff</span><span id="gitDiffMeta">none</span></div>
+      <div class="diff-panel" id="gitDiffPanel"><div class="empty">Select a changed Git file</div></div>
     </div>
     <div class="sec" data-panel="diagnostics">
       <div class="sec-hd"><span>Diagnostics</span><span id="diagCount">0</span></div>
@@ -2638,6 +3133,12 @@ var commandCenterKeysBound=false;
 var commandCenterRecency=loadCommandCenterRecency();
 var userPinnedBottom=true;
 var quickbarExpanded=false;
+var workspaceTree=null;
+var workspaceFlat=[];
+var workspaceSelected='';
+var workspaceFile=null;
+var gitDiffData=null;
+var goalFilter='all';
 
 function isNarrowLayout(){
   return window.matchMedia&&window.matchMedia('(max-width: 980px)').matches;
@@ -2653,7 +3154,7 @@ function init(){
   syncResponsiveLayout();
   applyInspectorLayout();
   showWelcome();
-  refreshStatus();loadS();I.focus();
+  refreshStatus();refreshWorkspace();loadS();I.focus();
   bindCommandCenterKeys();
   window.addEventListener('resize',function(){syncResponsiveLayout();applyInspectorLayout();});
   setInterval(refreshStatus,15000);setInterval(refreshSessions,12000);
@@ -2661,7 +3162,7 @@ function init(){
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 
 function welcomeHTML(){
-  return '<div class="welcome" id="wel"><div class="welcome-top"><div><div class="welcome-kicker">Workbench</div><h2 id="welTitle">Ready</h2></div><div class="welcome-state" id="welState">loading</div></div><div class="welcome-grid"><div class="wtile"><div class="wt-k">Model</div><div class="wt-v" id="welModel">-</div></div><div class="wtile"><div class="wt-k">Credentials</div><div class="wt-v" id="welCredentials">-</div></div><div class="wtile"><div class="wt-k">Session</div><div class="wt-v" id="welSession">-</div></div><div class="wtile"><div class="wt-k">Git</div><div class="wt-v" id="welGit">-</div></div><div class="wtile"><div class="wt-k">Goal</div><div class="wt-v" id="welGoal">-</div></div><div class="wtile"><div class="wt-k">Diagnostics</div><div class="wt-v" id="welDiag">-</div></div><div class="wtile"><div class="wt-k">Logs</div><div class="wt-v" id="welLogs">-</div></div></div><div class="hints"><button class="hint" onclick="fillCmd(&quot;/review&quot;)">/review</button><button class="hint" onclick="fillCmd(&quot;/doctor&quot;)">/doctor</button><button class="hint" onclick="fillCmd(&quot;/goal &quot;)">/goal</button><button class="hint" onclick="fillCmd(&quot;run tests&quot;)">run tests</button><button class="hint" onclick="fillCmd(&quot;find and fix bugs&quot;)">find bugs</button></div></div>';
+  return '<div class="welcome" id="wel"><div class="welcome-top"><div><div class="welcome-kicker">Workbench</div><h2 id="welTitle">Ready</h2></div><div class="welcome-state" id="welState">loading</div></div><div class="welcome-grid"><div class="wtile"><div class="wt-k">Model</div><div class="wt-v" id="welModel">-</div></div><div class="wtile"><div class="wt-k">Credentials</div><div class="wt-v" id="welCredentials">-</div></div><div class="wtile"><div class="wt-k">Session</div><div class="wt-v" id="welSession">-</div></div><div class="wtile"><div class="wt-k">Git</div><div class="wt-v" id="welGit">-</div></div><div class="wtile"><div class="wt-k">Workspace</div><div class="wt-v" id="welWorkspace">-</div></div><div class="wtile"><div class="wt-k">Tests</div><div class="wt-v" id="welTests">-</div></div><div class="wtile"><div class="wt-k">Goal</div><div class="wt-v" id="welGoal">-</div></div><div class="wtile"><div class="wt-k">Diagnostics</div><div class="wt-v" id="welDiag">-</div></div><div class="wtile"><div class="wt-k">Logs</div><div class="wt-v" id="welLogs">-</div></div></div><div class="hints"><button class="hint" onclick="fillCmd(&quot;/review&quot;)">/review</button><button class="hint" onclick="fillCmd(&quot;/doctor&quot;)">/doctor</button><button class="hint" onclick="setInspectorTab(&quot;workspace&quot;)">workspace</button><button class="hint" onclick="setInspectorTab(&quot;changes&quot;)">changes</button><button class="hint" onclick="fillCmd(&quot;/goal &quot;)">/goal</button><button class="hint" onclick="fillCmd(&quot;run tests&quot;)">run tests</button></div></div>';
 }
 
 function showWelcome(){
@@ -2697,6 +3198,8 @@ function renderWelcome(){
   setText('welCredentials',credentialLabel(credentials));
   setText('welSession',s?(s.title||s.id):sid);
   setText('welGit',[(git.branch||'unknown'),(git.dirty_files||0)+' dirty'].join(' / '));
+  setText('welWorkspace',((workspaceFlat&&workspaceFlat.length)||0)+' indexed');
+  setText('welTests',testSummaries.length+' runs');
   setText('welGoal',[(scheduler.state||'stopped'),((scheduler.queued||0)+' queued')].join(' / '));
   setText('welDiag',[(lsp.error_count||0)+' errors',(lsp.warning_count||0)+' warnings'].join(' / '));
   setText('welLogs',errorCount+' errors');
@@ -2705,6 +3208,8 @@ function renderWelcome(){
   markWelcomeTile('welLogs',errorCount?'error':'');
   markWelcomeTile('welDiag',(lsp.error_count||0)?'error':((lsp.warning_count||0)?'warn':''));
   markWelcomeTile('welGit',(git.dirty_files||0)?'warn':'');
+  markWelcomeTile('welWorkspace',(workspaceTree&&workspaceTree.error)?'warn':'');
+  markWelcomeTile('welTests',testSummaries.length?'warn':'');
 }
 
 function markWelcomeTile(id,cls){
@@ -2901,6 +3406,10 @@ function collectCommandCenterItems(query){
     var file=files[f]||{};
     add('git',file.path||'-',[file.staged?'staged '+file.staged:'',file.unstaged?'worktree '+file.unstaged:''].filter(Boolean).join(' / ')||'changed','git',file.path||'',order++,{priority:file.staged?18:12,aliases:[file.path,file.staged,file.unstaged,'git changed']});
   }
+  for(var wf=0;wf<workspaceFlat.length;wf++){
+    var entry=workspaceFlat[wf]||{};
+    if(entry.type==='file')add('file',entry.path||entry.name,workspaceEntryMeta(entry),'workspace-file',entry.path||'',order++,{priority:6,updatedAt:(entry.modified_at||0)*1000,aliases:[entry.path,entry.name,'workspace file']});
+  }
   for(var ch=0;ch<changes.length;ch++){
     var change=changes[ch]||{};
     add('change',change.file||'-',(change.kind||'change')+' / '+(change.summary||''),'change',change.callId||'',order++,{priority:16,updatedAt:change.time||0,aliases:[change.file,change.kind,change.summary,change.tool]});
@@ -2961,6 +3470,7 @@ function commandCenterTypeBoost(kind){
   if(kind==='session')return 22;
   if(kind==='goal')return 18;
   if(kind==='git')return 10;
+  if(kind==='file')return 8;
   return 0;
 }
 
@@ -3019,8 +3529,10 @@ function activateCommandCenterItem(idx){
     renderGoals();renderSteps();renderGoalStrip();
     closeCommandCenter();
   }else if(item.action==='git'){
-    openInspectorPanel('workspace');
-    setInfo('Git '+item.label);
+    openGitDiff(item.payload);
+    closeCommandCenter();
+  }else if(item.action==='workspace-file'){
+    openWorkspaceFile(item.payload);
     closeCommandCenter();
   }else if(item.action==='change'){
     openInspectorPanel('changes');
@@ -3057,7 +3569,13 @@ function xhrJSON(method,url,body,cb){
   x.open(method,url,true);
   if(method!=='GET')x.setRequestHeader('Content-Type','application/json');
   x.onload=function(){
-    if(x.status!==200){setConnectionState('error','HTTP '+x.status);if(cb)cb(null);return;}
+    if(x.status!==200){
+      try{
+        var errPayload=JSON.parse(x.responseText);
+        if(errPayload&&typeof errPayload==='object'){if(cb)cb(errPayload);return;}
+      }catch(e){}
+      setConnectionState('error','HTTP '+x.status);if(cb)cb(null);return;
+    }
     setConnectionState(running?'running':'online',running?'running':'online');
     try{cb(JSON.parse(x.responseText));}catch(e){if(cb)cb(null);}
   };
@@ -3080,6 +3598,32 @@ function refreshStatus(){
     if(commandCenterOpen)renderCommandCenter();
   });
 }
+
+function refreshWorkspace(){
+  xhrJSON('GET','/api/workspace/tree',null,function(data){
+    workspaceTree=data&&typeof data==='object'?data:null;
+    workspaceFlat=[];
+    flattenWorkspace(workspaceTree&&workspaceTree.entries?workspaceTree.entries:[],workspaceFlat);
+    renderWorkspaceTree();
+    if(commandCenterOpen)renderCommandCenter();
+  });
+}
+
+function flattenWorkspace(entries,out){
+  entries=entries||[];out=out||[];
+  for(var i=0;i<entries.length;i++){
+    var e=entries[i]||{};
+    out.push(e);
+    if(e.children&&e.children.length)flattenWorkspace(e.children,out);
+  }
+  return out;
+}
+
+function clearWorkspaceSearch(){
+  var el=document.getElementById('wsSearch');if(el)el.value='';
+  renderWorkspaceTree();
+}
+
 function refreshSessions(){
   xhrJSON('GET','/api/sessions',null,function(data){
     var previous=sid;
@@ -3148,6 +3692,7 @@ function renderStatus(){
   renderSkills();
   renderLSP();
   renderMCP();
+  renderWorkspaceTree();
   renderGoals();
   renderSteps();
   renderGoalStrip();
@@ -3194,6 +3739,7 @@ function renderRuntime(){
   setText('sessCount',Object.keys(sess).length);
   renderChanges();
   renderTests();
+  renderWorkspaceTree();
   renderGoalStrip();
   renderWelcome();
 }
@@ -3532,6 +4078,121 @@ function renderTests(){
   }
 }
 
+function renderWorkspaceTree(){
+  var host=document.getElementById('wsTree');if(!host)return;
+  var q=(document.getElementById('wsSearch')||{}).value||'';
+  q=q.toLowerCase().trim();
+  var entries=workspaceFlat||[];
+  var visible=[];
+  for(var i=0;i<entries.length;i++){
+    var entry=entries[i]||{};
+    if(q&&String(entry.path||entry.name||'').toLowerCase().indexOf(q)<0)continue;
+    visible.push(entry);
+  }
+  setText('wsCount',visible.length+(workspaceTree&&workspaceTree.truncated?'+':''));
+  host.innerHTML='';
+  if(workspaceTree&&workspaceTree.error){
+    var err=document.createElement('div');
+    err.className='empty';
+    err.textContent=workspaceTree.error;
+    host.appendChild(err);
+    return;
+  }
+  if(!visible.length){
+    var empty=document.createElement('div');
+    empty.className='empty';
+    empty.textContent=entries.length?'No files match':'No workspace files loaded';
+    host.appendChild(empty);
+    return;
+  }
+  var limit=Math.min(visible.length,120);
+  for(var j=0;j<limit;j++){
+    host.appendChild(workspaceRow(visible[j]));
+  }
+  if(visible.length>limit){
+    var more=document.createElement('div');
+    more.className='empty';
+    more.textContent='+'+(visible.length-limit)+' more results';
+    host.appendChild(more);
+  }
+}
+
+function workspaceRow(entry){
+  entry=entry||{};
+  var row=document.createElement('div');
+  row.className='ws-row '+(entry.type==='dir'?'dir':'file')+(workspaceSelected===entry.path?' active':'');
+  row.title=entry.path||entry.name||'';
+  if(entry.type!=='dir'){
+    row.onclick=(function(path){return function(){openWorkspaceFile(path);};})(entry.path||'');
+  }
+  var name=document.createElement('div');
+  name.className='ws-name';
+  name.textContent=(entry.type==='dir'?'[] ':'')+(entry.path||entry.name||'-');
+  row.appendChild(name);
+  var meta=document.createElement('div');
+  meta.className='ws-meta';
+  meta.textContent=workspaceEntryMeta(entry);
+  row.appendChild(meta);
+  return row;
+}
+
+function workspaceEntryMeta(entry){
+  if(!entry)return'-';
+  if(entry.type==='dir')return (entry.children?entry.children.length:0)+(entry.truncated?'+':'')+' items';
+  var size=Number(entry.size)||0;
+  if(size>1024*1024)return(size/1024/1024).toFixed(1)+' MB';
+  if(size>1024)return(size/1024).toFixed(1)+' KB';
+  return size+' B';
+}
+
+function openWorkspaceFile(path){
+  if(!path)return;
+  workspaceSelected=String(path);
+  openInspectorPanel('workspace');
+  renderWorkspaceTree();
+  xhrJSON('GET','/api/workspace/file?path='+encodeURIComponent(path),null,function(data){
+    workspaceFile=data&&typeof data==='object'?data:{ok:false,error:'Preview failed',path:path,lines:[]};
+    renderWorkspaceFile(workspaceFile);
+  });
+}
+
+function renderWorkspaceFile(data){
+  var host=document.getElementById('wsPreview');if(!host)return;
+  data=data||{};
+  setText('wsFileMeta',data.path?(data.path+(data.redacted?' / redacted':'')):'none');
+  host.innerHTML='';
+  if(!data.ok){
+    var err=document.createElement('div');
+    err.className='empty';
+    err.textContent=data.error||'File cannot be previewed';
+    host.appendChild(err);
+    return;
+  }
+  var pre=document.createElement('div');
+  pre.className='file-pre';
+  var lines=data.lines||[];
+  for(var i=0;i<lines.length;i++){
+    var row=document.createElement('div');
+    row.className='file-line';
+    var ln=document.createElement('div');
+    ln.className='file-ln';
+    ln.textContent=String(i+1);
+    row.appendChild(ln);
+    var code=document.createElement('div');
+    code.className='file-code';
+    code.textContent=String(lines[i]||'');
+    row.appendChild(code);
+    pre.appendChild(row);
+  }
+  if(data.truncated){
+    var more=document.createElement('div');
+    more.className='empty';
+    more.textContent='Preview truncated';
+    pre.appendChild(more);
+  }
+  host.appendChild(pre);
+}
+
 function renderGit(){
   var host=document.getElementById('gitList');if(!host)return;
   var git=statusData&&statusData.git?statusData.git:{};
@@ -3559,6 +4220,8 @@ function renderGit(){
     var f=files[j]||{};
     var row2=document.createElement('div');
     row2.className='chg-row';
+    row2.title='Open Git diff';
+    row2.onclick=(function(path){return function(){openGitDiff(path);};})(f.path||'');
     var top=document.createElement('div');
     top.className='chg-top';
     var kind=document.createElement('span');
@@ -3578,6 +4241,53 @@ function renderGit(){
     if(f.lines&&f.lines.length)row2.appendChild(changePreview(f.lines));
     host.appendChild(row2);
   }
+}
+
+function openGitDiff(path){
+  if(!path)return;
+  openInspectorPanel('changes');
+  setText('gitDiffMeta',path);
+  xhrJSON('GET','/api/git/diff?path='+encodeURIComponent(path),null,function(data){
+    gitDiffData=data&&typeof data==='object'?data:{ok:false,error:'Diff failed',path:path,lines:[]};
+    renderGitDiff(gitDiffData);
+  });
+}
+
+function renderGitDiff(data){
+  var host=document.getElementById('gitDiffPanel');if(!host)return;
+  data=data||{};
+  setText('gitDiffMeta',data.path?(data.path+' / '+(data.source||'diff')+(data.redacted?' / redacted':'')):'none');
+  host.innerHTML='';
+  if(!data.ok){
+    var err=document.createElement('div');
+    err.className='empty';
+    err.textContent=data.error||'No diff available';
+    host.appendChild(err);
+    return;
+  }
+  var head=document.createElement('div');
+  head.className='diff-head';
+  head.textContent=(data.source||'diff')+' / '+(data.lines?data.lines.length:0)+' lines'+(data.truncated?' / truncated':'');
+  host.appendChild(head);
+  var pre=document.createElement('div');
+  pre.className='diff-pre';
+  var lines=data.lines||[];
+  for(var i=0;i<lines.length;i++){
+    var line=lines[i]||{};
+    var type=String(line.type||'context');
+    var row=document.createElement('div');
+    row.className='diff-line '+type;
+    var ln=document.createElement('div');
+    ln.className='file-ln';
+    ln.textContent=type==='add'?'+':(type==='remove'?'-':' ');
+    row.appendChild(ln);
+    var code=document.createElement('div');
+    code.className='diff-code';
+    code.textContent=String(line.text||'');
+    row.appendChild(code);
+    pre.appendChild(row);
+  }
+  host.appendChild(pre);
 }
 
 function renderLogs(){
@@ -3624,6 +4334,7 @@ function renderGoals(){
   var goals=statusData&&statusData.goals?statusData.goals:[];
   var scheduler=statusData&&statusData.goal_scheduler?statusData.goal_scheduler:{};
   setText('goalCount',goals.length+' goals');
+  renderGoalFilters(goals,scheduler);
   var current=currentGoalForSteps();
   currentHost.innerHTML='';
   if(current){
@@ -3636,22 +4347,57 @@ function renderGoals(){
   }
   listHost.innerHTML='';
   var queued=scheduler.queued_goals||[];
-  for(var q=0;q<queued.length&&q<3;q++){
-    listHost.appendChild(goalQueueRow(queued[q]));
+  var showQueued=goalFilter==='all'||goalFilter==='queued';
+  if(showQueued){
+    for(var q=0;q<queued.length&&q<3;q++){
+      listHost.appendChild(goalQueueRow(queued[q]));
+    }
   }
   var shown=0;
   for(var i=0;i<goals.length&&shown<5;i++){
     var g=goals[i]||{};
     if(current&&g.id===current.id)continue;
+    if(!goalMatchesFilter(g))continue;
     listHost.appendChild(goalPlanCard(g,false));
     shown++;
   }
-  if(!queued.length&&!shown){
+  if((!showQueued||!queued.length)&&!shown){
     var none=document.createElement('div');
     none.className='empty';
-    none.textContent='No queued or recent goals';
+    none.textContent=goalFilter==='all'?'No queued or recent goals':'No matching goals';
     listHost.appendChild(none);
   }
+}
+
+function renderGoalFilters(goals,scheduler){
+  var host=document.getElementById('goalFilters');if(!host)return;
+  goals=goals||[];scheduler=scheduler||{};
+  var counts={all:goals.length,active:0,paused:0,failed:0,complete:0,queued:(scheduler.queued_goals||[]).length};
+  for(var i=0;i<goals.length;i++){
+    var status=String((goals[i]&&goals[i].status)||'').toLowerCase();
+    if(status==='active'||status==='running'||status==='budget_limited')counts.active++;
+    else if(status==='paused')counts.paused++;
+    else if(status==='failed')counts.failed++;
+    else if(status==='complete'||status==='completed')counts.complete++;
+  }
+  var order=['all','active','paused','failed','complete','queued'];
+  host.innerHTML='';
+  for(var j=0;j<order.length;j++){
+    var key=order[j];
+    var b=document.createElement('button');
+    b.className='goal-filter'+(goalFilter===key?' active':'');
+    b.textContent=key+' '+(counts[key]||0);
+    b.onclick=(function(v){return function(){goalFilter=v;renderGoals();};})(key);
+    host.appendChild(b);
+  }
+}
+
+function goalMatchesFilter(goal){
+  if(goalFilter==='all')return true;
+  var status=String((goal&&goal.status)||'').toLowerCase();
+  if(goalFilter==='active')return status==='active'||status==='running'||status==='budget_limited';
+  if(goalFilter==='complete')return status==='complete'||status==='completed';
+  return status===goalFilter;
 }
 
 function renderSteps(){
@@ -3924,6 +4670,8 @@ function goalPlanCard(goal,current){
     meta.className='plan-meta';
     meta.textContent=goalProgressText(goal);
     row.appendChild(meta);
+    var actions=goalActionBar(goal);
+    if(actions)row.appendChild(actions);
     return row;
   }
   top.textContent=goal.description||'Untitled goal';
@@ -3933,7 +4681,31 @@ function goalPlanCard(goal,current){
   meta2.className='goal-meta';
   meta2.textContent=(goal.status||'unknown')+' / '+shortGoalID(goal.id)+' / '+goalProgressText(goal);
   row.appendChild(meta2);
+  var actions2=goalActionBar(goal);
+  if(actions2)row.appendChild(actions2);
   return row;
+}
+
+function goalActionBar(goal){
+  goal=goal||{};
+  var id=String(goal.id||'');
+  if(!id)return null;
+  var bar=document.createElement('div');
+  bar.className='goal-actions';
+  var inspect=document.createElement('button');
+  inspect.className='mini';
+  inspect.textContent='Inspect';
+  inspect.onclick=function(e){if(e)e.stopPropagation();activeGoal=goal;renderGoals();renderSteps();renderGoalStrip();};
+  bar.appendChild(inspect);
+  var status=String(goal.status||'').toLowerCase();
+  if(status==='paused'||status==='budget_limited'){
+    var resume=document.createElement('button');
+    resume.className='mini primary';
+    resume.textContent='Resume';
+    resume.onclick=function(e){if(e)e.stopPropagation();fillCmd('/goal resume '+id);};
+    bar.appendChild(resume);
+  }
+  return bar;
 }
 
 function goalQueueRow(goal){

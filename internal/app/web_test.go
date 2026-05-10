@@ -750,6 +750,142 @@ func TestWebGitSummaryIncludesDiffFiles(t *testing.T) {
 	}
 }
 
+func TestHandleWorkspaceTreeSkipsSensitiveFiles(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "README.md"), []byte("readme\n"), 0600); err != nil {
+		t.Fatalf("write readme: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, ".env"), []byte("API_"+"KEY=local-example-value\n"), 0600); err != nil {
+		t.Fatalf("write env: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, ".z9.toml"), []byte("provider_config\n"), 0600); err != nil {
+		t.Fatalf("write z9 config: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "secret-token.txt"), []byte("secret\n"), 0600); err != nil {
+		t.Fatalf("write blocked file: %v", err)
+	}
+	if err := os.Mkdir(filepath.Join(dir, ".git"), 0700); err != nil {
+		t.Fatalf("mkdir git: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, ".git", "config"), []byte("private\n"), 0600); err != nil {
+		t.Fatalf("write git config: %v", err)
+	}
+	if err := os.Mkdir(filepath.Join(dir, "opencode"), 0700); err != nil {
+		t.Fatalf("mkdir external reference: %v", err)
+	}
+
+	srv := &webServer{app: &App{CommandServices: &commands.ServiceContext{WorkingDir: dir}}}
+	req := httptest.NewRequest(http.MethodGet, "/api/workspace/tree", nil)
+	rr := httptest.NewRecorder()
+	srv.handleWorkspaceTree(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d", rr.Code)
+	}
+	var got webWorkspaceTree
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode tree: %v", err)
+	}
+	if !got.OK || !workspaceEntryExists(got.Entries, "README.md") {
+		t.Fatalf("expected README in tree: %#v", got)
+	}
+	for _, blocked := range []string{".env", ".z9.toml", "secret-token.txt", ".git", ".git/config", "opencode"} {
+		if workspaceEntryExists(got.Entries, blocked) {
+			t.Fatalf("sensitive path %q should not be exposed: %#v", blocked, got.Entries)
+		}
+	}
+}
+
+func TestHandleWorkspaceFileRedactsAndBlocksSensitiveFiles(t *testing.T) {
+	dir := t.TempDir()
+	credentialLine := "api_" + "key=local-example-value"
+	if err := os.WriteFile(filepath.Join(dir, "safe.txt"), []byte("hello\n"+credentialLine+"\n"), 0600); err != nil {
+		t.Fatalf("write safe: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, ".env"), []byte("API_"+"KEY=local-example-value\n"), 0600); err != nil {
+		t.Fatalf("write env: %v", err)
+	}
+	srv := &webServer{app: &App{CommandServices: &commands.ServiceContext{WorkingDir: dir}}}
+
+	req := httptest.NewRequest(http.MethodGet, "/api/workspace/file?path=safe.txt", nil)
+	rr := httptest.NewRecorder()
+	srv.handleWorkspaceFile(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d", rr.Code)
+	}
+	var got webWorkspaceFile
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode file: %v", err)
+	}
+	joined := strings.Join(got.Lines, "\n")
+	if !got.OK || !got.Redacted || strings.Contains(joined, "local-example-value") || !strings.Contains(joined, "<redacted>") {
+		t.Fatalf("expected redacted preview, got %#v text %q", got, joined)
+	}
+
+	blockedReq := httptest.NewRequest(http.MethodGet, "/api/workspace/file?path=.env", nil)
+	blockedRR := httptest.NewRecorder()
+	srv.handleWorkspaceFile(blockedRR, blockedReq)
+	if blockedRR.Code != http.StatusForbidden {
+		t.Fatalf("expected .env to be blocked, got %d", blockedRR.Code)
+	}
+
+	escapeReq := httptest.NewRequest(http.MethodGet, "/api/workspace/file?path=../outside.txt", nil)
+	escapeRR := httptest.NewRecorder()
+	srv.handleWorkspaceFile(escapeRR, escapeReq)
+	if escapeRR.Code != http.StatusBadRequest {
+		t.Fatalf("expected path escape to be rejected, got %d", escapeRR.Code)
+	}
+}
+
+func TestHandleGitDiffEndpoint(t *testing.T) {
+	dir := t.TempDir()
+	runWebGitTestCommand(t, dir, "init")
+	path := filepath.Join(dir, "tracked.txt")
+	if err := os.WriteFile(path, []byte("old\n"), 0600); err != nil {
+		t.Fatalf("write tracked: %v", err)
+	}
+	runWebGitTestCommand(t, dir, "add", "tracked.txt")
+	credentialLine := "api_" + "key=local-example-value"
+	if err := os.WriteFile(path, []byte("old\nnew\n"+credentialLine+"\n"), 0600); err != nil {
+		t.Fatalf("modify tracked: %v", err)
+	}
+
+	srv := &webServer{app: &App{CommandServices: &commands.ServiceContext{WorkingDir: dir}}}
+	req := httptest.NewRequest(http.MethodGet, "/api/git/diff?path=tracked.txt", nil)
+	rr := httptest.NewRecorder()
+	srv.handleGitDiff(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+	var got webGitDiffResponse
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode diff: %v", err)
+	}
+	var addedNew bool
+	for _, line := range got.Lines {
+		if line.Type == "add" && line.Text == "new" {
+			addedNew = true
+		}
+		if strings.Contains(line.Text, "local-example-value") {
+			t.Fatalf("diff line leaked sensitive value: %#v", line)
+		}
+	}
+	if !got.OK || got.Source != "worktree" || !got.Redacted || !addedNew {
+		t.Fatalf("unexpected diff response: %#v", got)
+	}
+}
+
+func workspaceEntryExists(entries []webWorkspaceEntry, path string) bool {
+	for _, entry := range entries {
+		if entry.Path == path {
+			return true
+		}
+		if workspaceEntryExists(entry.Children, path) {
+			return true
+		}
+	}
+	return false
+}
+
 func runWebGitTestCommand(t *testing.T, dir string, args ...string) {
 	t.Helper()
 	cmd := exec.Command("git", args...)
@@ -1230,6 +1366,7 @@ func TestChatPageContainsEnhancedToolTimelineUI(t *testing.T) {
 		"function goalStripInfo",
 		"function openGoalStrip",
 		"function renderGoals",
+		"function renderGoalFilters",
 		"function renderSteps",
 		"function displaySteps",
 		"function stepMetaText",
@@ -1240,16 +1377,28 @@ func TestChatPageContainsEnhancedToolTimelineUI(t *testing.T) {
 		"function createGoalStep",
 		"function updateGoalStep",
 		"function postGoalStep",
+		"function refreshWorkspace",
+		"function renderWorkspaceTree",
+		"function openWorkspaceFile",
+		"function renderWorkspaceFile",
+		"function openGitDiff",
+		"function renderGitDiff",
 		"function resolvePerm",
 		"function recordStep",
 		"function handleGoalUpdate",
 		"function toolSection",
 		"function addFlow",
 		`<span>Changes</span><span id="chgCount">0</span>`,
+		`<span>Files</span><span id="wsCount">0</span>`,
+		`<span>Preview</span><span id="wsFileMeta">none</span>`,
+		`<span>Git Diff</span><span id="gitDiffMeta">none</span>`,
 		`<span>Plan / Goal</span><span id="goalCount">0</span>`,
 		`<span>Steps</span><span id="stepCount">0</span>`,
 		`id="goalStepInput"`,
 		`/api/goal/step`,
+		`/api/workspace/tree`,
+		`/api/workspace/file?path=`,
+		`/api/git/diff?path=`,
 		`case 'permission_resolved':resolvePerm(d.data);break;`,
 		`<span>Diagnostics</span><span id="diagCount">0</span>`,
 		`<span>Tests</span><span id="testCount">0</span>`,
@@ -1296,6 +1445,8 @@ func TestChatPageLayoutCSSSupportsScrollablePanels(t *testing.T) {
 		".inspector-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable}",
 		".metric-groups{display:grid;gap:10px}",
 		".metric.ok{border-color:rgba(63,185,80,.45)}",
+		".ws-tree{display:flex;flex-direction:column;max-height:360px;overflow-y:auto}",
+		".file-pre,.diff-pre{max-height:360px;overflow:auto",
 		".msgs{flex:1 1 auto;min-height:0;overflow-y:auto;padding:16px 24px;overscroll-behavior:contain;scrollbar-gutter:stable}",
 		`id="newUpdates"`,
 		"function nearBottom",
@@ -1362,6 +1513,8 @@ func TestChatPageWorkbenchWelcomeMarkers(t *testing.T) {
 		`id="welModel"`,
 		`id="welSession"`,
 		`id="welGit"`,
+		`id="welWorkspace"`,
+		`id="welTests"`,
 		`id="welGoal"`,
 		`id="welDiag"`,
 		`id="welLogs"`,
@@ -1486,9 +1639,11 @@ func TestChatPageCommandCenterMarkers(t *testing.T) {
 		"add('session',ss.title||ss.id",
 		"add('goal',goal.description||goal.id",
 		"add('git',file.path||'-'",
+		"add('file',entry.path||entry.name",
 		"add('change',change.file||'-'",
 		"openInspectorPanel('goal')",
-		"openInspectorPanel('workspace')",
+		"openWorkspaceFile(item.payload)",
+		"openGitDiff(item.payload)",
 		"openInspectorPanel('changes')",
 	}
 	for _, marker := range required {

@@ -2004,3 +2004,46 @@ Browser and API smoke:
 
 - Provider credentials were referenced only by environment variable name: `DEEPSEEK_API_KEY`.
 - No real API key value was written to tracked files, runtime docs, or test fixtures.
+
+## 2026-05-11 Product surface expansion: Workspace and Changes
+
+### Completed
+
+1. Workspace file browser
+   - Added read-only `/api/workspace/tree` and `/api/workspace/file` endpoints.
+   - Workspace paths are constrained to the configured working directory.
+   - Sensitive, local runtime, binary, archive, log, database, executable, external reference, and provider config files are skipped or blocked from preview.
+   - File previews are capped, line-limited, and redacted before reaching the browser.
+   - The Web Workspace panel now has file search, safe preview, and core project-first ordering.
+2. Git changes center
+   - Added read-only `/api/git/diff` for a single changed file.
+   - Git diff output is line-limited and redacted before returning to the browser.
+   - Workspace Git rows open the new Changes diff panel.
+   - Command Center can now open Git diffs directly.
+3. Goal and Workbench UX
+   - Added Goal filters for all, active, paused, failed, complete, and queued states.
+   - Added Goal inspect and resume buttons for relevant persisted Goals.
+   - Added Workspace and Tests tiles plus direct Workspace/Changes shortcuts to the Workbench welcome view.
+4. Regression coverage
+   - Added handler tests for Workspace tree filtering, file preview redaction/blocking, path escape rejection, and Git diff redaction.
+   - Added Web template marker coverage for Workspace, Preview, Git Diff, Goal filters, and Command Center file/diff routing.
+
+### Verification
+
+```powershell
+go test -count=1 ./internal/app
+go test -count=1 ./...
+go vet ./...
+git diff --check
+```
+
+Browser smoke:
+- Restarted local Web server at `http://localhost:9876`.
+- Reloaded the in-app browser and opened Status -> Workspace.
+- Confirmed Files, Preview, and Git sections render with zero console errors.
+- Confirmed core project entries such as `internal`, `cmd`, and `docs` are visible.
+- Confirmed local config and external reference directories such as `.z9.toml`, `opencode`, and `claude-code-rebuilt` are not exposed in the Workspace browser.
+
+Secret scan:
+- Scanned the code diff for key-like `sk-...`, bearer-token, and direct credential assignment patterns.
+- No real API key value was written to tracked files, tests, or documentation.

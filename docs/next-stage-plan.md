@@ -844,3 +844,29 @@ Current execution status:
 - Completed the real workflow hardening follow-up: ran real Web Goal create, abort, step, and resume smoke checks; fixed permission card lifecycle feedback; removed duplicate Goal step rows; paused Goals on abort; and stopped intentional cancellation from appearing as runtime errors.
 - Verification completed with `go test -count=1 ./internal/app`, `go test -count=1 ./...`, `go vet ./...`, `git diff --check`, API smoke, and in-app browser DOM/console smoke.
 - Current status: no open item remains in this UX workflow batch. Next recommended phase is a broader product-surface pass for richer project/workspace features, not another fix for this batch.
+
+## 2026-05-11 Product surface expansion execution update
+
+Status: completed and ready to commit.
+
+Completed:
+- Added read-only Workspace tree and safe file preview APIs.
+- Added browser-side Workspace search and preview panels.
+- Added Git single-file diff API and Changes panel rendering.
+- Routed Command Center file items to Workspace preview and Git items to diff preview.
+- Added Goal filters and resume/inspect actions.
+- Added Workbench Workspace and Tests summary tiles plus direct Workspace/Changes shortcuts.
+- Hardened Workspace filtering so local config, runtime artifacts, binaries, logs, archives, external reference directories, and credential-looking files are not exposed.
+
+Verification completed:
+- `go test -count=1 ./internal/app`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+- Diff secret scan for key-like and direct credential assignment patterns.
+- In-app browser smoke against `http://localhost:9876`, including Workspace panel rendering, core project file visibility, filtered config/external directory visibility, and console error check.
+
+Remaining product opportunities:
+- Add project diagnostics history persistence beyond the current in-memory test/run summaries.
+- Add richer Git actions later only after explicit permission and safety design; the current implementation is intentionally read-only.
+- Add optional file open-in-editor integration if the desktop environment exposes a safe local action.
