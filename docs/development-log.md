@@ -768,6 +768,37 @@ go test -count=1 ./internal/skills ./internal/app ./internal/harness
 - 暂未从 `.z9.toml` 配置额外 skills roots。
 - 暂未在 Web/TUI 状态面板展示已加载 Skills 列表。
 
+## 2026-05-10 P2 LSP 诊断摘要注入
+
+### 完成内容
+
+1. App 注入接口
+   - App 新增 `DiagnosticProvider` 接口，可接入已有 LSP `DiagnosticSummary`。
+   - `NewHarness` 会在创建 system prompt 时追加诊断摘要注入文本。
+   - 诊断摘要为空、没有错误或没有警告时不注入额外内容。
+
+2. 复用现有 LSP 摘要
+   - 沿用 `DiagnosticSummary.ToPromptInjection()` 的 2000 字符限制和格式。
+   - 当前不主动启动语言服务器，只消费已经存在的诊断摘要，避免引入外部服务启动依赖。
+
+### 新增测试
+
+- `NewHarness` 会把 LSP 诊断标题和诊断消息注入 system prompt。
+- 保持 Skills 注入与诊断注入可以同时拼接到 system prompt。
+
+### 自检结果
+
+```powershell
+go test -count=1 ./internal/app ./internal/lsp ./internal/harness
+```
+
+结果：全部通过。
+
+### 已知限制
+
+- 暂未自动启动/管理 LSP server 生命周期。
+- 暂未把工具执行后的诊断刷新接入完整闭环。
+
 ## 2026-05-10 P1 Goal 历史列表与恢复执行
 
 ### 完成内容

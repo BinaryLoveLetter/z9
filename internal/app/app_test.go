@@ -13,6 +13,7 @@ import (
 	"github.com/z9-ai/z9/internal/db"
 	"github.com/z9-ai/z9/internal/goal"
 	"github.com/z9-ai/z9/internal/hooks"
+	"github.com/z9-ai/z9/internal/lsp"
 	"github.com/z9-ai/z9/internal/provider"
 	"github.com/z9-ai/z9/internal/sandbox"
 	"github.com/z9-ai/z9/internal/skills"
@@ -525,6 +526,52 @@ when_to_use: 处理本项目任务时
 	if !strings.Contains(h.SystemPrompt(), "始终遵循项目级技能") {
 		t.Fatalf("system prompt missing skill content: %q", h.SystemPrompt())
 	}
+}
+
+func TestNewHarnessInjectsLSPDiagnostics(t *testing.T) {
+	application := &App{
+		Config: &config.Config{
+			WorkingDir:          t.TempDir(),
+			MaxTurns:            5,
+			MaxToolCallsPerTurn: 8,
+			PermissionMode:      types.ModeAcceptEdits,
+		},
+		MultiProvider: provider.NewMultiProvider(),
+		Diagnostics: appTestDiagnostics{summary: &lsp.DiagnosticSummary{
+			FileCount:  1,
+			ErrorCount: 1,
+			Files: []lsp.FileDiagnostics{{
+				Path: "main.go",
+				Errors: []lsp.Diagnostic{{
+					Line:    2,
+					Column:  4,
+					Message: "undefined: thing",
+				}},
+			}},
+		}},
+	}
+	application.MultiProvider.Register(appTestProvider{})
+	application.MultiProvider.SetDefault(types.ProviderLocal)
+
+	h, _, err := application.NewHarness(nil, 5)
+	if err != nil {
+		t.Fatalf("NewHarness failed: %v", err)
+	}
+
+	if !strings.Contains(h.SystemPrompt(), "LSP 诊断信息") {
+		t.Fatalf("system prompt missing diagnostics header: %q", h.SystemPrompt())
+	}
+	if !strings.Contains(h.SystemPrompt(), "undefined: thing") {
+		t.Fatalf("system prompt missing diagnostic message: %q", h.SystemPrompt())
+	}
+}
+
+type appTestDiagnostics struct {
+	summary *lsp.DiagnosticSummary
+}
+
+func (d appTestDiagnostics) BuildDiagnosticsSummary() *lsp.DiagnosticSummary {
+	return d.summary
 }
 
 type appTestProvider struct{}

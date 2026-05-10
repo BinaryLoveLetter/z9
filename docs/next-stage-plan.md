@@ -187,6 +187,17 @@ P0 已完成：
 
 - 将已有 LSP diagnostic summary 作为可选上下文注入模型。
 
+交付状态：
+
+- 已完成：App 支持接入 LSP 诊断摘要提供器。
+- 已完成：`NewHarness` 会把已有 `DiagnosticSummary.ToPromptInjection()` 追加到 system prompt。
+- 已完成：诊断摘要为空或没有错误/警告时不会注入额外文本。
+
+剩余工作：
+
+- 暂未自动启动/管理 LSP server 生命周期。
+- 暂未把文件打开、诊断刷新和工具执行后的诊断收集串成完整闭环。
+
 ## 暂不优先
 
 以下能力先排到 P3：
