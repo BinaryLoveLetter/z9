@@ -1228,3 +1228,48 @@ git diff --check
 
 - 当前 Changes 面板基于工具输入生成预览 diff，不读取 Git 工作树真实 diff；后续 Git 状态面板可补充真实 unstaged / staged 视图。
 - 移动端仍沿用当前隐藏 inspector 的策略，完整移动端 Changes 抽屉会放到 Web v0.3 第 7 项处理。
+
+## 2026-05-10 Web v0.3 Plan / Goal 进度面板
+
+### 完成内容
+
+1. Goal 状态数据增强
+   - `GoalInfo` 增加 token count、token budget、checkpoint、has checkpoint 和 last active 字段。
+   - App 的 `GoalList` / `GoalResume` 会从真实 Goal snapshot 回填 accounting 与 checkpoint 信息。
+   - Web `/api/status` 新增 `goals` 字段，并继续暴露 scheduler 的 `queued_goals`。
+
+2. Plan / Goal 侧栏
+   - Web Runtime 侧栏新增 `Plan / Goal` 区块，展示当前 Goal、队列 Goal 和最近 Goal 列表。
+   - 当前 Goal 卡片展示状态、goal id、session id、token 进度、预算、checkpoint 和最近活跃时间。
+   - `/clear`、会话恢复和会话切换会清理前端 active goal，避免旧任务状态误挂到新上下文。
+
+3. 聊天流 Goal 事件
+   - `/goal` / `/goal resume` 进入 Harness 时会输出 `goal_update` active 事件。
+   - Harness 成功结束时输出 complete，失败时输出 failed，并在聊天流中插入 Goal 状态提示。
+   - `/goal resume` 的 Web goal 事件会优先使用恢复目标自身的 token budget。
+
+### 新增测试
+
+- `TestHandleStatus`
+  - 覆盖 Web status 返回 `goals` 和 scheduler `queued_goals`。
+- `TestWebGoalEventFromMetadata`
+  - 覆盖 `goal_update` 事件映射和 token budget 透传。
+- `TestGoalCommand_ResumeRestoresSession`
+  - 覆盖 `/goal resume` metadata 使用恢复目标自身预算。
+- `TestChatPageContainsEnhancedToolTimelineUI`
+  - 增加 Plan / Goal 面板、渲染函数和 goal event handler 的模板检查。
+
+### 自检结果
+
+```powershell
+go test -count=1 ./internal/app ./internal/commands
+go test ./...
+git diff --check
+```
+
+结果：全部通过。
+
+### 已知限制
+
+- 当前 Plan / Goal 面板展示已有 Goal 与 scheduler 队列状态；后台 scheduler 仍未自动消费队列并长期运行 Harness。
+- Goal 事件以 active / complete / failed 为主，尚未实现更细粒度的 plan step / checkpoint 流式事件。

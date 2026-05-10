@@ -367,16 +367,22 @@ P0 已完成：
 
 ### 3. Plan / Goal 进度面板
 
-状态：下一项。
+状态：已完成。
 
-计划：
+交付内容：
 - Web Runtime 侧栏新增 Plan / Goal 区块，展示当前 goal id、状态、预算、checkpoint 和最近更新时间。
-- `/goal list`、`/goal resume` 与后台 scheduler 状态在 Web 侧可见。
-- 聊天流中新增 plan checkpoint 事件展示。
+- `/api/status` 新增 `goals` 字段，并复用后台 scheduler 的 `queued_goals`，Web 侧可同时看到当前、队列和历史 Goal。
+- `/goal` / `/goal resume` 运行期间会向聊天流发送 `goal_update` 事件，展示 active / complete / failed 状态。
+- `GoalInfo` 补充 token count、token budget、checkpoint 和 last active 字段，前端进度条可基于真实 goal accounting 渲染。
+
+验证：
+- `go test -count=1 ./internal/app ./internal/commands`
+- `go test ./...`
+- `git diff --check`
 
 ### 4. Diagnostics / Tests 面板
 
-状态：待开始。
+状态：下一项。
 
 计划：
 - 将 LSP diagnostics 从 Runtime 数字升级为可浏览列表。
@@ -410,4 +416,4 @@ P0 已完成：
 - 移动端把 Sessions / Runtime / Changes 改为顶部 tab 或底部抽屉。
 - 检查按钮、工具卡、长路径、长命令和代码块在窄屏不溢出。
 
-当前剩余：5 项，下一步按顺序执行“Plan / Goal 进度面板”。
+当前剩余：4 项，下一步按顺序执行“Diagnostics / Tests 面板”。

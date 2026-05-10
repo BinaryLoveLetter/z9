@@ -501,7 +501,27 @@ func TestHandleStatus(t *testing.T) {
 			return commands.GoalSchedulerSummary{
 				State:  "running",
 				Queued: 2,
+				QueuedGoals: []commands.GoalScheduledInfo{{
+					ID:          "queued-goal",
+					Description: "queued task",
+					Status:      "paused",
+					QueuedAt:    time.Now(),
+				}},
 			}
+		},
+		GoalList: func() []commands.GoalInfo {
+			return []commands.GoalInfo{{
+				ID:            "goal-active",
+				SessionID:     "session-1",
+				Description:   "active web goal",
+				Status:        "active",
+				TokenProgress: 12.5,
+				TokenCount:    125,
+				TokenBudget:   1000,
+				Checkpoint:    100,
+				HasCheckpoint: true,
+				LastActiveAt:  time.Now(),
+			}}
 		},
 		LSPSummary: func() commands.LSPSummary {
 			return commands.LSPSummary{
@@ -546,6 +566,7 @@ func TestHandleStatus(t *testing.T) {
 		Sandbox       commands.SandboxSummary       `json:"sandbox"`
 		LSP           commands.LSPSummary           `json:"lsp"`
 		GoalScheduler commands.GoalSchedulerSummary `json:"goal_scheduler"`
+		Goals         []commands.GoalInfo           `json:"goals"`
 	}
 	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
 		t.Fatalf("decode status: %v", err)
@@ -592,6 +613,12 @@ func TestHandleStatus(t *testing.T) {
 	}
 	if got.GoalScheduler.State != "running" || got.GoalScheduler.Queued != 2 {
 		t.Fatalf("unexpected goal scheduler: %#v", got.GoalScheduler)
+	}
+	if len(got.GoalScheduler.QueuedGoals) != 1 || got.GoalScheduler.QueuedGoals[0].ID != "queued-goal" {
+		t.Fatalf("unexpected queued goals: %#v", got.GoalScheduler.QueuedGoals)
+	}
+	if len(got.Goals) != 1 || got.Goals[0].ID != "goal-active" || got.Goals[0].TokenBudget != 1000 || !got.Goals[0].HasCheckpoint {
+		t.Fatalf("unexpected goals: %#v", got.Goals)
 	}
 	if got.LSP.ActiveServers != 1 || got.LSP.ErrorCount != 2 || got.LSP.WarningCount != 1 {
 		t.Fatalf("unexpected lsp summary: %#v", got.LSP)
@@ -731,17 +758,40 @@ func TestHarnessEventToMapToolResultIncludesWriteDiff(t *testing.T) {
 	}
 }
 
+func TestWebGoalEventFromMetadata(t *testing.T) {
+	evt := webGoalEventFromMetadata(map[string]any{
+		"goal_id":      "goal-1",
+		"description":  "ship feature",
+		"session_id":   "session-1",
+		"token_budget": 5000,
+	}, "active")
+	if evt == nil || evt["event"] != "goal_update" {
+		t.Fatalf("expected goal_update event, got %#v", evt)
+	}
+	data := evt["data"].(map[string]any)
+	if data["id"] != "goal-1" || data["description"] != "ship feature" || data["status"] != "active" {
+		t.Fatalf("unexpected goal data: %#v", data)
+	}
+	if data["token_budget"] != 5000 {
+		t.Fatalf("unexpected token budget: %#v", data["token_budget"])
+	}
+}
+
 func TestChatPageContainsEnhancedToolTimelineUI(t *testing.T) {
 	required := []string{
 		"var toolCards={}",
 		"var changes=[]",
+		"var activeGoal=null",
 		"function buildToolCard",
 		"function finishToolCard",
 		"function recordChange",
 		"function renderChanges",
+		"function renderGoals",
+		"function handleGoalUpdate",
 		"function toolSection",
 		"function addFlow",
 		`<span>Changes</span><span id="chgCount">0</span>`,
+		`<span>Plan / Goal</span><span id="goalCount">0</span>`,
 		"tool-state running",
 		"tool-copy",
 		"chg-list",

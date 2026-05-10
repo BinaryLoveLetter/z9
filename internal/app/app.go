@@ -557,6 +557,11 @@ func (a *App) buildServiceContext() *commands.ServiceContext {
 							Description:   snap.Description,
 							Status:        string(snap.Status),
 							TokenProgress: snap.Accounting.ProgressPercent(),
+							TokenCount:    snap.Accounting.TokenCount,
+							TokenBudget:   snap.Accounting.TokenBudget,
+							Checkpoint:    snap.CheckpointToken,
+							HasCheckpoint: snap.CheckpointData != "",
+							LastActiveAt:  snap.Accounting.LastActiveAt,
 						})
 					}
 					return out
@@ -571,6 +576,11 @@ func (a *App) buildServiceContext() *commands.ServiceContext {
 					Description:   snap.Description,
 					Status:        string(snap.Status),
 					TokenProgress: snap.Accounting.ProgressPercent(),
+					TokenCount:    snap.Accounting.TokenCount,
+					TokenBudget:   snap.Accounting.TokenBudget,
+					Checkpoint:    snap.CheckpointToken,
+					HasCheckpoint: snap.CheckpointData != "",
+					LastActiveAt:  snap.Accounting.LastActiveAt,
 				})
 			}
 			return out
@@ -610,6 +620,11 @@ func (a *App) buildServiceContext() *commands.ServiceContext {
 				Description:   snap.Description,
 				Status:        string(snap.Status),
 				TokenProgress: snap.Accounting.ProgressPercent(),
+				TokenCount:    snap.Accounting.TokenCount,
+				TokenBudget:   snap.Accounting.TokenBudget,
+				Checkpoint:    snap.CheckpointToken,
+				HasCheckpoint: snap.CheckpointData != "",
+				LastActiveAt:  snap.Accounting.LastActiveAt,
 			}, nil
 		}
 		svc.GoalComplete = func(id string) error {

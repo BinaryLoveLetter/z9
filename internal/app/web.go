@@ -345,6 +345,7 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 		Sandbox        commands.SandboxSummary       `json:"sandbox"`
 		LSP            commands.LSPSummary           `json:"lsp"`
 		GoalScheduler  commands.GoalSchedulerSummary `json:"goal_scheduler"`
+		Goals          []commands.GoalInfo           `json:"goals"`
 	}
 
 	out := statusInfo{
@@ -364,6 +365,7 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 		Sandbox:       commands.SandboxSummary{Level: "unknown", Driver: "unknown"},
 		LSP:           commands.LSPSummary{},
 		GoalScheduler: commands.GoalSchedulerSummary{State: "stopped"},
+		Goals:         []commands.GoalInfo{},
 	}
 	if s.cfg != nil {
 		if s.cfg.WorkingDir != "" {
@@ -409,6 +411,9 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 		}
 		if svc.GoalScheduler != nil {
 			out.GoalScheduler = svc.GoalScheduler()
+		}
+		if svc.GoalList != nil {
+			out.Goals = svc.GoalList()
 		}
 	}
 	if s.app != nil && s.app.HookEngine != nil && out.Hooks.TotalHandlers == 0 && len(out.Hooks.Recent) == 0 {
@@ -907,6 +912,9 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 	pr := &pollRequest{cancelFn: cancel, sessionID: req.SessionID}
 	s.requests.Store(reqID, pr)
 	pr.appendEvent(webStatusEvent(req.SessionID, ws, true, map[string]any{"turn": 0}))
+	if goalEvt := webGoalEventFromMetadata(plan.metadata, "active"); goalEvt != nil {
+		pr.appendEvent(goalEvt)
+	}
 
 	if !plan.runHarness {
 		if plan.updateSession {
@@ -948,10 +956,16 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 			msgs, runErr := h.Run(ctx, plan.messages)
 			if runErr != nil {
 				s.app.finishGoalFromMetadata(plan.metadata, runErr)
+				if goalEvt := webGoalEventFromMetadata(plan.metadata, "failed"); goalEvt != nil {
+					pr.appendEvent(goalEvt)
+				}
 				pr.appendEvent(map[string]any{"event": "error", "data": runErr.Error()})
 				pr.appendEvent(webStatusEvent(req.SessionID, ws, false, nil))
 			} else {
 				s.app.finishGoalFromMetadata(plan.metadata, nil)
+				if goalEvt := webGoalEventFromMetadata(plan.metadata, "complete"); goalEvt != nil {
+					pr.appendEvent(goalEvt)
+				}
 				ws.mu.Lock()
 				ws.messages = msgs
 				ws.mu.Unlock()
@@ -1103,6 +1117,41 @@ func (s *webServer) webMessagesForSession(sessionID string) ([]types.Message, er
 	messages := make([]types.Message, len(ws.messages))
 	copy(messages, ws.messages)
 	return messages, nil
+}
+
+func webGoalEventFromMetadata(metadata map[string]any, status string) map[string]any {
+	if metadata == nil {
+		return nil
+	}
+	id, _ := metadata["goal_id"].(string)
+	if strings.TrimSpace(id) == "" {
+		return nil
+	}
+	description, _ := metadata["description"].(string)
+	sessionID, _ := metadata["session_id"].(string)
+	if restoreID, _ := metadata["restore_session_id"].(string); restoreID != "" {
+		sessionID = restoreID
+	}
+	tokenBudget := 0
+	switch v := metadata["token_budget"].(type) {
+	case int:
+		tokenBudget = v
+	case int64:
+		tokenBudget = int(v)
+	case float64:
+		tokenBudget = int(v)
+	case uint32:
+		tokenBudget = int(v)
+	}
+	return map[string]any{"event": "goal_update", "data": map[string]any{
+		"id":           id,
+		"description":  description,
+		"session_id":   sessionID,
+		"status":       status,
+		"token_budget": tokenBudget,
+		"resume":       metadata["resume_goal"],
+		"updated_at":   time.Now().Unix(),
+	}}
 }
 
 func (s *webServer) parseWebSlashCommand(input string) (*commands.Command, []string, bool) {
@@ -1543,7 +1592,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
 .tc.open .tc-bd{display:block}.tc.open .ch{transform:rotate(90deg)}
 .tc.call{border-left:3px solid var(--accent)}.tc.result{border-left:3px solid var(--green)}.tc.err{border-left:3px solid var(--red)}
 .tc .sp{display:inline-block;width:14px;height:14px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .6s linear infinite;vertical-align:middle;margin-right:6px}
-.tc-bd pre{font-family:var(--mono);font-size:12px;margin:0;white-space:pre-wrap;word-break:break-all}.tool-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:10px}.tool-meta .mi{border:1px solid var(--border);border-radius:6px;background:var(--bg2);padding:6px 8px;min-width:0}.tool-meta .mk{font-size:10px;color:var(--text2);text-transform:uppercase;margin-bottom:2px}.tool-meta .mv{font-family:var(--mono);font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tool-section{border:1px solid var(--border);border-radius:6px;overflow:hidden;background:#0d1117;margin-top:8px}.tool-section-hd{display:flex;align-items:center;gap:8px;justify-content:space-between;padding:6px 8px;background:var(--bg2);border-bottom:1px solid var(--border);font-size:11px;color:var(--text2);text-transform:uppercase}.tool-actions{display:flex;gap:6px}.tool-copy,.tool-more{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:5px;padding:2px 7px;font-size:11px;cursor:pointer;text-transform:none}.tool-copy:hover,.tool-more:hover{border-color:var(--accent);color:var(--text)}.tool-pre{padding:10px 12px;max-height:260px;overflow:auto}.tool-pre.collapsed{max-height:150px;overflow:hidden}.ev{display:flex;align-items:center;gap:8px;margin:8px 0;color:var(--text2);font-size:12px;max-width:95%}.ev::before,.ev::after{content:'';height:1px;background:var(--border);flex:1}.ev span{white-space:nowrap}.ev.done span{color:var(--green)}.ev.usage span{font-family:var(--mono)}.chg-list{display:flex;flex-direction:column;gap:8px}.chg-row{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:8px;display:grid;gap:6px;cursor:pointer}.chg-row:hover{border-color:var(--accent)}.chg-top{display:flex;align-items:center;gap:7px;min-width:0}.chg-kind{font-size:10px;color:var(--text);border:1px solid var(--border);border-radius:999px;padding:1px 6px;text-transform:uppercase;white-space:nowrap}.chg-kind.write{color:var(--green);border-color:rgba(63,185,80,.45)}.chg-kind.edit,.chg-kind.patch{color:var(--orange);border-color:rgba(210,153,29,.45)}.chg-file{font-family:var(--mono);font-size:12px;color:var(--accent);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.chg-meta{font-size:11px;color:var(--text2);font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.chg-summary{font-size:12px;color:var(--text2);line-height:1.4}.chg-mini{border:1px solid var(--border);border-radius:6px;overflow:hidden;max-height:118px;background:#0d1117}.chg-mini-line{display:block;padding:1px 8px;font-family:var(--mono);font-size:11px;white-space:pre;overflow:hidden;text-overflow:ellipsis}.chg-mini-line.add{color:var(--green);background:rgba(63,185,80,.08)}.chg-mini-line.remove{color:var(--red);background:rgba(248,81,73,.08)}.chg-mini-line.context{color:var(--text2)}.tc.focus{box-shadow:0 0 0 1px var(--accent),0 0 0 4px rgba(88,166,255,.12)}
+.tc-bd pre{font-family:var(--mono);font-size:12px;margin:0;white-space:pre-wrap;word-break:break-all}.tool-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:10px}.tool-meta .mi{border:1px solid var(--border);border-radius:6px;background:var(--bg2);padding:6px 8px;min-width:0}.tool-meta .mk{font-size:10px;color:var(--text2);text-transform:uppercase;margin-bottom:2px}.tool-meta .mv{font-family:var(--mono);font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tool-section{border:1px solid var(--border);border-radius:6px;overflow:hidden;background:#0d1117;margin-top:8px}.tool-section-hd{display:flex;align-items:center;gap:8px;justify-content:space-between;padding:6px 8px;background:var(--bg2);border-bottom:1px solid var(--border);font-size:11px;color:var(--text2);text-transform:uppercase}.tool-actions{display:flex;gap:6px}.tool-copy,.tool-more{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:5px;padding:2px 7px;font-size:11px;cursor:pointer;text-transform:none}.tool-copy:hover,.tool-more:hover{border-color:var(--accent);color:var(--text)}.tool-pre{padding:10px 12px;max-height:260px;overflow:auto}.tool-pre.collapsed{max-height:150px;overflow:hidden}.ev{display:flex;align-items:center;gap:8px;margin:8px 0;color:var(--text2);font-size:12px;max-width:95%}.ev::before,.ev::after{content:'';height:1px;background:var(--border);flex:1}.ev span{white-space:nowrap}.ev.done span{color:var(--green)}.ev.usage span{font-family:var(--mono)}.goal-note{border:1px solid var(--border);border-left:3px solid var(--purple);border-radius:var(--radius);background:rgba(163,113,247,.08);padding:9px 12px;margin:8px 0;max-width:95%;display:grid;gap:4px}.goal-note .g-title{display:flex;align-items:center;gap:8px;font-size:13px}.goal-note .g-state{font-family:var(--mono);font-size:11px;border:1px solid rgba(163,113,247,.45);border-radius:999px;padding:1px 7px;color:var(--purple);text-transform:uppercase}.goal-note .g-desc{font-size:12px;color:var(--text);line-height:1.45}.goal-note .g-id{font-family:var(--mono);font-size:11px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.plan-card{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:9px;display:grid;gap:7px;margin-bottom:8px}.plan-top{display:flex;align-items:center;gap:8px;min-width:0}.plan-state{font-size:10px;text-transform:uppercase;border:1px solid var(--border);border-radius:999px;padding:1px 6px;color:var(--text2);white-space:nowrap}.plan-state.active{color:var(--green);border-color:rgba(63,185,80,.45)}.plan-state.paused,.plan-state.budget_limited{color:var(--orange);border-color:rgba(210,153,29,.45)}.plan-state.complete{color:var(--green);border-color:rgba(63,185,80,.45)}.plan-state.failed{color:var(--red);border-color:rgba(248,81,73,.45)}.plan-title{font-size:12px;color:var(--text);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.plan-id{font-family:var(--mono);font-size:11px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.plan-progress{height:5px;border-radius:999px;background:var(--bg3);overflow:hidden}.plan-progress span{display:block;height:100%;background:var(--accent);width:0}.plan-meta{font-family:var(--mono);font-size:11px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.goal-list{display:flex;flex-direction:column;gap:8px}.goal-row{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:8px;display:grid;gap:5px}.goal-row .goal-title{font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.goal-row .goal-meta{font-size:11px;color:var(--text2);font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.chg-list{display:flex;flex-direction:column;gap:8px}.chg-row{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:8px;display:grid;gap:6px;cursor:pointer}.chg-row:hover{border-color:var(--accent)}.chg-top{display:flex;align-items:center;gap:7px;min-width:0}.chg-kind{font-size:10px;color:var(--text);border:1px solid var(--border);border-radius:999px;padding:1px 6px;text-transform:uppercase;white-space:nowrap}.chg-kind.write{color:var(--green);border-color:rgba(63,185,80,.45)}.chg-kind.edit,.chg-kind.patch{color:var(--orange);border-color:rgba(210,153,29,.45)}.chg-file{font-family:var(--mono);font-size:12px;color:var(--accent);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.chg-meta{font-size:11px;color:var(--text2);font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.chg-summary{font-size:12px;color:var(--text2);line-height:1.4}.chg-mini{border:1px solid var(--border);border-radius:6px;overflow:hidden;max-height:118px;background:#0d1117}.chg-mini-line{display:block;padding:1px 8px;font-family:var(--mono);font-size:11px;white-space:pre;overflow:hidden;text-overflow:ellipsis}.chg-mini-line.add{color:var(--green);background:rgba(63,185,80,.08)}.chg-mini-line.remove{color:var(--red);background:rgba(248,81,73,.08)}.chg-mini-line.context{color:var(--text2)}.tc.focus{box-shadow:0 0 0 1px var(--accent),0 0 0 4px rgba(88,166,255,.12)}
 .perm{border-left:3px solid var(--orange)}.perm .tc-bd{display:block}.perm-diff{margin-top:10px;border:1px solid var(--border);border-radius:6px;overflow:hidden;background:var(--bg)}.perm-meta{padding:6px 10px;border-bottom:1px solid var(--border);font-size:12px;color:var(--text2);font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.perm-diff-body{margin:0;max-height:260px;overflow:auto;background:#0d1117;font-family:var(--mono);font-size:12px;line-height:1.45}.perm-line{display:block;padding:1px 10px;white-space:pre-wrap;word-break:break-word}.perm-line.add{color:var(--green);background:rgba(63,185,80,.08)}.perm-line.remove{color:var(--red);background:rgba(248,81,73,.08)}.perm-line.context{color:var(--text2)}.perm-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.perm-actions button{padding:6px 10px;border:1px solid var(--border);border-radius:6px;background:var(--bg3);color:var(--text);cursor:pointer;font-size:12px}.perm-actions button:hover{border-color:var(--accent)}.perm-actions button.deny:hover{border-color:var(--red);color:var(--red)}.perm-res{margin-top:8px;font-size:12px;color:var(--text2)}
 .tb{display:flex;align-items:center;gap:10px;margin:14px 0;color:var(--text2)}.tb::before,.tb::after{content:'';flex:1;height:1px;background:var(--border)}.tb span{font-size:11px;font-weight:600;white-space:nowrap}
 .eb{background:rgba(248,81,73,.08);border:1px solid rgba(248,81,73,.3);border-radius:var(--radius);padding:10px 14px;margin:8px 0;font-size:13px;color:var(--red)}
@@ -1646,6 +1695,11 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
       </div>
     </div>
     <div class="sec">
+      <div class="sec-hd"><span>Plan / Goal</span><span id="goalCount">0</span></div>
+      <div id="goalCurrent"><div class="empty">No active goal</div></div>
+      <div class="goal-list" id="goalList"></div>
+    </div>
+    <div class="sec">
       <div class="sec-hd"><span>Changes</span><span id="chgCount">0</span></div>
       <div class="chg-list" id="chgList"><div class="empty">No file changes yet</div></div>
     </div>
@@ -1671,6 +1725,7 @@ var cmdFilter='all';
 var toolCards={};
 var changes=[];
 var changeSeq=0;
+var activeGoal=null;
 
 function init(){
   M=document.getElementById('msgs');I=document.getElementById('inp');
@@ -1774,6 +1829,7 @@ function renderStatus(){
   setText('rtGoalScheduler',safeText(goalScheduler.state));
   setText('rtGoalQueue',(goalScheduler.queued||0)+' queued');
   renderSkills();
+  renderGoals();
   renderRuntime();
 }
 function applyStatusEvent(d){
@@ -1868,6 +1924,136 @@ function renderSkills(){
     host.appendChild(more);
   }
 }
+
+function renderGoals(){
+  var currentHost=document.getElementById('goalCurrent');
+  var listHost=document.getElementById('goalList');
+  if(!currentHost||!listHost)return;
+  var goals=statusData&&statusData.goals?statusData.goals:[];
+  var scheduler=statusData&&statusData.goal_scheduler?statusData.goal_scheduler:{};
+  setText('goalCount',goals.length+' goals');
+  var current=activeGoal||findCurrentGoal(goals);
+  currentHost.innerHTML='';
+  if(current){
+    currentHost.appendChild(goalPlanCard(current,true));
+  }else{
+    var empty=document.createElement('div');
+    empty.className='empty';
+    empty.textContent='No active goal';
+    currentHost.appendChild(empty);
+  }
+  listHost.innerHTML='';
+  var queued=scheduler.queued_goals||[];
+  for(var q=0;q<queued.length&&q<3;q++){
+    listHost.appendChild(goalQueueRow(queued[q]));
+  }
+  var shown=0;
+  for(var i=0;i<goals.length&&shown<5;i++){
+    var g=goals[i]||{};
+    if(current&&g.id===current.id)continue;
+    listHost.appendChild(goalPlanCard(g,false));
+    shown++;
+  }
+  if(!queued.length&&!shown){
+    var none=document.createElement('div');
+    none.className='empty';
+    none.textContent='No queued or recent goals';
+    listHost.appendChild(none);
+  }
+}
+
+function findCurrentGoal(goals){
+  goals=goals||[];
+  for(var i=0;i<goals.length;i++){
+    var s=String((goals[i]&&goals[i].status)||'');
+    if(s==='active'||s==='budget_limited')return goals[i];
+  }
+  for(var j=0;j<goals.length;j++){
+    if(String((goals[j]&&goals[j].status)||'')==='paused')return goals[j];
+  }
+  return null;
+}
+
+function goalPlanCard(goal,current){
+  goal=goal||{};
+  var row=document.createElement('div');
+  row.className=current?'plan-card':'goal-row';
+  var top=document.createElement('div');
+  top.className=current?'plan-top':'goal-title';
+  if(current){
+    var state=document.createElement('span');
+    state.className='plan-state '+String(goal.status||'');
+    state.textContent=goal.status||'goal';
+    top.appendChild(state);
+    var title=document.createElement('div');
+    title.className='plan-title';
+    title.textContent=goal.description||'Untitled goal';
+    title.title=goal.description||'Untitled goal';
+    top.appendChild(title);
+    row.appendChild(top);
+    var id=document.createElement('div');
+    id.className='plan-id';
+    id.textContent=shortGoalID(goal.id)+' / '+(goal.session_id||sid||'-');
+    row.appendChild(id);
+    var pct=Number(goal.token_progress)||0;
+    var progress=document.createElement('div');
+    progress.className='plan-progress';
+    progress.innerHTML='<span style="width:'+Math.max(0,Math.min(100,pct)).toFixed(1)+'%"></span>';
+    row.appendChild(progress);
+    var meta=document.createElement('div');
+    meta.className='plan-meta';
+    meta.textContent=goalProgressText(goal);
+    row.appendChild(meta);
+    return row;
+  }
+  top.textContent=goal.description||'Untitled goal';
+  top.title=goal.description||'Untitled goal';
+  row.appendChild(top);
+  var meta2=document.createElement('div');
+  meta2.className='goal-meta';
+  meta2.textContent=(goal.status||'unknown')+' / '+shortGoalID(goal.id)+' / '+goalProgressText(goal);
+  row.appendChild(meta2);
+  return row;
+}
+
+function goalQueueRow(goal){
+  goal=goal||{};
+  var row=document.createElement('div');
+  row.className='goal-row';
+  var title=document.createElement('div');
+  title.className='goal-title';
+  title.textContent=goal.description||'Queued goal';
+  row.appendChild(title);
+  var meta=document.createElement('div');
+  meta.className='goal-meta';
+  meta.textContent='queued / '+(goal.status||'unknown')+' / '+shortGoalID(goal.id);
+  row.appendChild(meta);
+  return row;
+}
+
+function goalProgressText(goal){
+  var pct=Number(goal.token_progress)||0;
+  var count=Number(goal.token_count)||0;
+  var budget=Number(goal.token_budget)||0;
+  var parts=[pct.toFixed(1)+'%'];
+  if(budget>0)parts.push(count+'/'+budget+' tok');
+  if(goal.has_checkpoint)parts.push('checkpoint '+(goal.checkpoint_token||0));
+  if(goal.last_active_at)parts.push('active '+formatTimeValue(goal.last_active_at));
+  return parts.join(' / ');
+}
+
+function shortGoalID(id){
+  id=String(id||'-');
+  return id.length>8?id.substring(0,8):id;
+}
+
+function formatTimeValue(v){
+  if(!v)return'-';
+  var d=new Date(v);
+  if(isNaN(d.getTime()))return String(v);
+  return formatClock(d.getTime());
+}
+
 function renderQuickActions(){
   var host=document.getElementById('quickList');if(!host)return;
   host.innerHTML='';
@@ -2050,7 +2236,7 @@ function loadSession(id){
   });
 }
 function restoreC(){
-  toolCards={};changes=[];changeSeq=0;renderChanges();
+  toolCards={};changes=[];changeSeq=0;activeGoal=null;renderChanges();renderGoals();
   M.innerHTML='';var s=curS();
   if(s&&s.msgs&&s.msgs.length){for(var i=0;i<s.msgs.length;i++){var m=s.msgs[i];if(m.role==='user')addBlk('user',m.content);else if(m.role==='assistant')addBlk('assistant',md(m.content));else if(m.role==='turn')addTB(m.content);}}
   else{M.innerHTML='<div class="welcome" id="wel"><h2>Z9 Workbench</h2><p>Run coding tasks, inspect tool events, approve permissions, and use slash commands from one workspace.</p><div class="hints"><div class="hint" onclick="qs(this)">help me create a React component</div><div class="hint" onclick="qs(this)">find and fix bugs</div><div class="hint" onclick="qs(this)">refactor this file</div><div class="hint" onclick="qs(this)">run tests</div></div></div>';}
@@ -2163,12 +2349,13 @@ function handleEv(d){
     case 'exit':handleExit(d.data);break;
     case 'thinking':appendThk(d.data);break;
     case 'usage':updU(d.data);break;
+    case 'goal_update':handleGoalUpdate(d.data);break;
   }
 }
 
 function setInfo(t){var el=document.getElementById('sInfo');if(el)el.textContent=t;}
 
-function clearChat(){M.innerHTML='';streamBuf='';curBlock=null;toolCards={};changes=[];changeSeq=0;renderChanges();persistC();sd();}
+function clearChat(){M.innerHTML='';streamBuf='';curBlock=null;toolCards={};changes=[];changeSeq=0;activeGoal=null;renderChanges();renderGoals();persistC();sd();}
 function handleExit(msg){
   if(curBlock)endBlk();
   addComp(msg||'Session closed');
@@ -2177,6 +2364,45 @@ function handleExit(msg){
   if(I)I.placeholder='Session closed';
   setInfo('Session closed');
   setTimeout(function(){try{window.close();}catch(e){}},500);
+}
+
+function handleGoalUpdate(data){
+  if(!data||typeof data!=='object')return;
+  activeGoal={
+    id:String(data.id||''),
+    description:String(data.description||''),
+    session_id:String(data.session_id||sid||''),
+    status:String(data.status||'active'),
+    token_progress:Number(data.token_progress)||0,
+    token_count:Number(data.token_count)||0,
+    token_budget:Number(data.token_budget)||0,
+    updated_at:data.updated_at||Date.now()
+  };
+  renderGoals();
+  addGoalNote(activeGoal);
+}
+
+function addGoalNote(goal){
+  if(!goal||!goal.id)return;
+  var el=document.createElement('div');
+  el.className='goal-note';
+  var title=document.createElement('div');
+  title.className='g-title';
+  var state=document.createElement('span');
+  state.className='g-state';
+  state.textContent=goal.status||'goal';
+  title.appendChild(state);
+  var id=document.createElement('span');
+  id.className='g-id';
+  id.textContent=shortGoalID(goal.id);
+  title.appendChild(id);
+  el.appendChild(title);
+  var desc=document.createElement('div');
+  desc.className='g-desc';
+  desc.textContent=goal.description||'Goal updated';
+  el.appendChild(desc);
+  M.appendChild(el);
+  sd();
 }
 
 function createAsstBlk(){var b=document.createElement('div');b.className='mb asst';b.innerHTML='<div class="ct"><span class="cursor"></span></div>';M.appendChild(b);return b;}

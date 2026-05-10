@@ -103,11 +103,16 @@ type SessionRecommendation struct {
 
 // GoalInfo 目标信息（给命令层使用）
 type GoalInfo struct {
-	ID            string  `json:"id"`
-	SessionID     string  `json:"session_id,omitempty"`
-	Description   string  `json:"description"`
-	Status        string  `json:"status"`
-	TokenProgress float64 `json:"token_progress"`
+	ID            string    `json:"id"`
+	SessionID     string    `json:"session_id,omitempty"`
+	Description   string    `json:"description"`
+	Status        string    `json:"status"`
+	TokenProgress float64   `json:"token_progress"`
+	TokenCount    uint32    `json:"token_count,omitempty"`
+	TokenBudget   uint32    `json:"token_budget,omitempty"`
+	Checkpoint    uint32    `json:"checkpoint_token,omitempty"`
+	HasCheckpoint bool      `json:"has_checkpoint,omitempty"`
+	LastActiveAt  time.Time `json:"last_active_at,omitempty"`
 }
 
 // GoalScheduledInfo 是后台 Goal 调度队列中的安全摘要。
@@ -471,12 +476,16 @@ func (h *goalHandler) Handle(ctx context.Context, args []string, sessionCtx Comm
 				desc = "执行编程任务"
 			}
 			prompt := goalResumePrompt(info.ID, desc)
+			tokenBudget := info.TokenBudget
+			if tokenBudget == 0 {
+				tokenBudget = 100000
+			}
 			metadata := map[string]any{
 				"goal_id":      info.ID,
 				"description":  desc,
 				"resume_goal":  true,
 				"run_harness":  true,
-				"token_budget": 100000,
+				"token_budget": tokenBudget,
 			}
 			if info.SessionID != "" {
 				metadata["session_id"] = info.SessionID
