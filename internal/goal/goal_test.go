@@ -205,6 +205,65 @@ func TestGoal_Checkpoint(t *testing.T) {
 	}
 }
 
+func TestGoalStepLifecycleAndSnapshotCopy(t *testing.T) {
+	g := NewGoal("steps", 1000, time.Hour)
+	step, err := g.AddStep("inspect code")
+	if err != nil {
+		t.Fatalf("AddStep failed: %v", err)
+	}
+	if step.Status != GoalStepPending || step.Title != "inspect code" {
+		t.Fatalf("unexpected initial step: %#v", step)
+	}
+	if err := g.StartStep(step.ID); err != nil {
+		t.Fatalf("StartStep failed: %v", err)
+	}
+	if err := g.CompleteStep(step.ID); err != nil {
+		t.Fatalf("CompleteStep failed: %v", err)
+	}
+	steps := g.Steps()
+	if len(steps) != 1 || steps[0].Status != GoalStepComplete || steps[0].CompletedAt == nil {
+		t.Fatalf("unexpected completed step: %#v", steps)
+	}
+	steps[0].Title = "mutated"
+	if g.Steps()[0].Title != "inspect code" {
+		t.Fatal("Steps should return a defensive copy")
+	}
+
+	snap := g.Snapshot()
+	snap.Steps[0].Title = "snapshot mutated"
+	if g.Snapshot().Steps[0].Title != "inspect code" {
+		t.Fatal("Snapshot should return a defensive step copy")
+	}
+}
+
+func TestGoalStepRetryFailSkip(t *testing.T) {
+	g := NewGoal("steps", 1000, time.Hour)
+	steps := g.SetSteps([]string{"first", "second"})
+	if len(steps) != 2 {
+		t.Fatalf("steps = %#v", steps)
+	}
+	if err := g.FailStep(steps[0].ID, "broken"); err != nil {
+		t.Fatalf("FailStep failed: %v", err)
+	}
+	if err := g.RetryStep(steps[0].ID); err != nil {
+		t.Fatalf("RetryStep failed: %v", err)
+	}
+	if err := g.SkipStep(steps[1].ID, "not needed"); err != nil {
+		t.Fatalf("SkipStep failed: %v", err)
+	}
+	got := g.Steps()
+	if got[0].Status != GoalStepRetrying || got[0].Attempt != 1 || got[0].LastError != "" {
+		t.Fatalf("unexpected retrying step: %#v", got[0])
+	}
+	if got[1].Status != GoalStepSkipped || got[1].Detail != "not needed" || got[1].CompletedAt == nil {
+		t.Fatalf("unexpected skipped step: %#v", got[1])
+	}
+	restored := FromSnapshot(g.Snapshot())
+	if restored.Steps()[0].Status != GoalStepRetrying {
+		t.Fatalf("snapshot restore lost steps: %#v", restored.Steps())
+	}
+}
+
 func TestOrchestrator_MaybeContinue(t *testing.T) {
 	o := NewOrchestrator()
 	m := o.Manager()

@@ -1592,6 +1592,7 @@ func webGoalEventFromMetadata(metadata map[string]any, status string) map[string
 		"session_id":   sessionID,
 		"status":       status,
 		"token_budget": tokenBudget,
+		"steps":        metadata["steps"],
 		"resume":       metadata["resume_goal"],
 		"updated_at":   time.Now().Unix(),
 	}}
@@ -2920,17 +2921,18 @@ function renderGoals(){
 
 function renderSteps(){
   var host=document.getElementById('stepList');if(!host)return;
-  setText('stepCount',planSteps.length+' steps');
+  var steps=displaySteps();
+  setText('stepCount',steps.length+' steps');
   host.innerHTML='';
-  if(!planSteps.length){
+  if(!steps.length){
     var empty=document.createElement('div');
     empty.className='empty';
     empty.textContent='No steps yet';
     host.appendChild(empty);
     return;
   }
-  for(var i=0;i<planSteps.length&&i<12;i++){
-    var step=planSteps[i]||{};
+  for(var i=0;i<steps.length&&i<12;i++){
+    var step=steps[i]||{};
     var row=document.createElement('div');
     row.className='step-row';
     var title=document.createElement('div');
@@ -2945,10 +2947,40 @@ function renderSteps(){
     row.appendChild(title);
     var meta=document.createElement('div');
     meta.className='step-meta';
-    meta.textContent=formatClock(step.time||Date.now());
+    meta.textContent=stepMetaText(step);
     row.appendChild(meta);
     host.appendChild(row);
   }
+}
+
+function displaySteps(){
+  var current=activeGoal||findCurrentGoal(statusData&&statusData.goals?statusData.goals:[]);
+  var persisted=current&&Array.isArray(current.steps)?current.steps:[];
+  if(!persisted.length)return planSteps;
+  var out=[];
+  for(var i=0;i<persisted.length;i++){
+    var step=persisted[i]||{};
+    out.push({
+      id:String(step.id||('persisted_'+i)),
+      status:String(step.status||'pending'),
+      title:String(step.title||'Untitled step'),
+      detail:String(step.detail||step.last_error||''),
+      attempt:Number(step.attempt)||0,
+      time:Date.parse(step.updated_at||step.created_at||step.completed_at)||Date.now(),
+      persisted:true
+    });
+  }
+  for(var j=0;j<planSteps.length;j++){
+    out.push(planSteps[j]);
+  }
+  return out;
+}
+
+function stepMetaText(step){
+  var parts=[formatClock(step.time||Date.now())];
+  if(step.attempt)parts.push('attempt '+step.attempt);
+  if(step.detail)parts.push(step.detail);
+  return parts.join(' / ');
 }
 
 function recordStep(data){
@@ -2957,6 +2989,8 @@ function recordStep(data){
     id:String(data.id||('step_'+(++stepSeq))),
     status:String(data.status||'running'),
     title:String(data.title||'Step'),
+    detail:String(data.detail||data.last_error||''),
+    attempt:Number(data.attempt)||0,
     time:Number(data.timestamp_ms)||Date.now()
   };
   planSteps.unshift(item);
@@ -3420,6 +3454,7 @@ function handleGoalUpdate(data){
     token_progress:Number(data.token_progress)||0,
     token_count:Number(data.token_count)||0,
     token_budget:Number(data.token_budget)||0,
+    steps:Array.isArray(data.steps)?data.steps:[],
     updated_at:data.updated_at||Date.now()
   };
   recordStep({status:activeGoal.status==='failed'?'failed':(activeGoal.status==='complete'?'complete':'running'),title:'Goal '+activeGoal.status+': '+activeGoal.description,timestamp_ms:Date.now()});

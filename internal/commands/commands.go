@@ -65,6 +65,8 @@ type ServiceContext struct {
 	GoalResume       func(id string) (GoalInfo, error)
 	GoalComplete     func(id string) error
 	GoalFail         func(id string, reason string) error
+	GoalStepAdd      func(goalID string, title string) (GoalStepInfo, error)
+	GoalStepUpdate   func(goalID string, stepID string, action string, detail string) (GoalStepInfo, error)
 	GoalScheduler    func() GoalSchedulerSummary
 	SessionList      func() ([]types.Session, error)
 	SessionRecommend func(query string, currentSessionID string, limit int) ([]SessionRecommendation, error)
@@ -148,16 +150,30 @@ type SessionRecommendation struct {
 
 // GoalInfo 目标信息（给命令层使用）
 type GoalInfo struct {
-	ID            string    `json:"id"`
-	SessionID     string    `json:"session_id,omitempty"`
-	Description   string    `json:"description"`
-	Status        string    `json:"status"`
-	TokenProgress float64   `json:"token_progress"`
-	TokenCount    uint32    `json:"token_count,omitempty"`
-	TokenBudget   uint32    `json:"token_budget,omitempty"`
-	Checkpoint    uint32    `json:"checkpoint_token,omitempty"`
-	HasCheckpoint bool      `json:"has_checkpoint,omitempty"`
-	LastActiveAt  time.Time `json:"last_active_at,omitempty"`
+	ID            string         `json:"id"`
+	SessionID     string         `json:"session_id,omitempty"`
+	Description   string         `json:"description"`
+	Status        string         `json:"status"`
+	TokenProgress float64        `json:"token_progress"`
+	TokenCount    uint32         `json:"token_count,omitempty"`
+	TokenBudget   uint32         `json:"token_budget,omitempty"`
+	Checkpoint    uint32         `json:"checkpoint_token,omitempty"`
+	HasCheckpoint bool           `json:"has_checkpoint,omitempty"`
+	LastActiveAt  time.Time      `json:"last_active_at,omitempty"`
+	Steps         []GoalStepInfo `json:"steps,omitempty"`
+}
+
+// GoalStepInfo is the command/web-safe view of a persisted Goal step.
+type GoalStepInfo struct {
+	ID          string     `json:"id"`
+	Title       string     `json:"title"`
+	Status      string     `json:"status"`
+	Detail      string     `json:"detail,omitempty"`
+	Attempt     uint32     `json:"attempt,omitempty"`
+	CreatedAt   time.Time  `json:"created_at,omitempty"`
+	UpdatedAt   time.Time  `json:"updated_at,omitempty"`
+	CompletedAt *time.Time `json:"completed_at,omitempty"`
+	LastError   string     `json:"last_error,omitempty"`
 }
 
 // GoalScheduledInfo 是后台 Goal 调度队列中的安全摘要。
@@ -504,6 +520,8 @@ func (h *goalHandler) Handle(ctx context.Context, args []string, sessionCtx Comm
 				return localCommandResult("Goal 列表服务未初始化。"), nil
 			}
 			return localCommandResult(formatGoalList(svc.GoalList())), nil
+		case "step", "steps":
+			return h.handleStepCommand(args[1:], svc), nil
 		case "resume", "continue":
 			if svc.GoalResume == nil {
 				return localCommandResult("Goal 恢复服务未初始化。"), nil
@@ -581,6 +599,69 @@ func localCommandResult(content string) CommandResult {
 	}
 }
 
+func (h *goalHandler) handleStepCommand(args []string, svc *ServiceContext) CommandResult {
+	if len(args) < 1 {
+		return localCommandResult(goalStepUsage())
+	}
+	action := strings.ToLower(strings.TrimSpace(args[0]))
+	switch action {
+	case "add":
+		if svc.GoalStepAdd == nil {
+			return localCommandResult("Goal step service is not initialized.")
+		}
+		if len(args) < 3 {
+			return localCommandResult("Usage: /goal step add <goal id|index> <title>")
+		}
+		goalID, err := resolveGoalID(args[1], svc.GoalList)
+		if err != nil {
+			return localCommandResult(err.Error())
+		}
+		step, err := svc.GoalStepAdd(goalID, strings.Join(args[2:], " "))
+		if err != nil {
+			return localCommandResult(fmt.Sprintf("Goal step add failed: %v", err))
+		}
+		return localCommandResult(fmt.Sprintf("Step added: [%s] %s  id:%s", step.Status, step.Title, shortGoalIDForDisplay(step.ID)))
+	case "start", "run", "done", "complete", "fail", "skip", "retry":
+		if svc.GoalStepUpdate == nil {
+			return localCommandResult("Goal step service is not initialized.")
+		}
+		if len(args) < 3 {
+			return localCommandResult("Usage: /goal step <start|done|fail|skip|retry> <goal id|index> <step id|index> [detail]")
+		}
+		goalID, err := resolveGoalID(args[1], svc.GoalList)
+		if err != nil {
+			return localCommandResult(err.Error())
+		}
+		stepID, err := resolveGoalStepID(args[2], goalID, svc.GoalList)
+		if err != nil {
+			return localCommandResult(err.Error())
+		}
+		detail := ""
+		if len(args) > 3 {
+			detail = strings.Join(args[3:], " ")
+		}
+		step, err := svc.GoalStepUpdate(goalID, stepID, action, detail)
+		if err != nil {
+			return localCommandResult(fmt.Sprintf("Goal step update failed: %v", err))
+		}
+		return localCommandResult(fmt.Sprintf("Step updated: [%s] %s  id:%s", step.Status, step.Title, shortGoalIDForDisplay(step.ID)))
+	default:
+		return localCommandResult(goalStepUsage())
+	}
+}
+
+func goalStepUsage() string {
+	return strings.Join([]string{
+		"Usage:",
+		"  /goal step add <goal id|index> <title>",
+		"  /goal step start <goal id|index> <step id|index>",
+		"  /goal step done <goal id|index> <step id|index>",
+		"  /goal step fail <goal id|index> <step id|index> <reason>",
+		"  /goal step skip <goal id|index> <step id|index> <reason>",
+		"  /goal step retry <goal id|index> <step id|index>",
+	}, "\n")
+}
+
 func formatGoalList(goals []GoalInfo) string {
 	if len(goals) == 0 {
 		return "Goal 历史为空。"
@@ -610,6 +691,9 @@ func formatGoalList(goals []GoalInfo) string {
 		}
 		fmt.Fprintf(&b, "%2d. [%s] %s  id:%s  session:%s  token:%.1f%%\n",
 			i+1, g.Status, desc, shortID, session, g.TokenProgress)
+		if summary := goalStepSummary(g.Steps); summary != "" {
+			fmt.Fprintf(&b, "    steps: %s\n", summary)
+		}
 	}
 	if len(goals) > limit {
 		fmt.Fprintf(&b, "\n仅显示最近 %d 个，Goal 总数: %d。\n", limit, len(goals))
@@ -623,6 +707,29 @@ func shortGoalIDForDisplay(id string) string {
 		return id[:8]
 	}
 	return id
+}
+
+func goalStepSummary(steps []GoalStepInfo) string {
+	if len(steps) == 0 {
+		return ""
+	}
+	complete := 0
+	var current string
+	for i, step := range steps {
+		switch step.Status {
+		case "complete":
+			complete++
+		case "running", "retrying", "failed":
+			if current == "" {
+				current = fmt.Sprintf("%s #%d %s", step.Status, i+1, step.Title)
+			}
+		}
+	}
+	summary := fmt.Sprintf("%d/%d complete", complete, len(steps))
+	if current != "" {
+		summary += ", " + current
+	}
+	return summary
 }
 
 func resolveGoalID(arg string, list func() []GoalInfo) (string, error) {
@@ -656,6 +763,46 @@ func resolveGoalID(arg string, list func() []GoalInfo) (string, error) {
 	}
 	if match != "" {
 		return match, nil
+	}
+	return arg, nil
+}
+
+func resolveGoalStepID(arg, goalID string, list func() []GoalInfo) (string, error) {
+	arg = strings.TrimSpace(arg)
+	if arg == "" {
+		return "", fmt.Errorf("step id is required")
+	}
+	if list == nil {
+		return arg, nil
+	}
+	for _, g := range list() {
+		if g.ID != goalID {
+			continue
+		}
+		if idx, err := strconv.Atoi(arg); err == nil {
+			if idx >= 1 && idx <= len(g.Steps) {
+				return g.Steps[idx-1].ID, nil
+			}
+			return "", fmt.Errorf("Goal step index out of range: %d", idx)
+		}
+		for _, step := range g.Steps {
+			if step.ID == arg {
+				return step.ID, nil
+			}
+		}
+		var match string
+		for _, step := range g.Steps {
+			if strings.HasPrefix(step.ID, arg) {
+				if match != "" {
+					return "", fmt.Errorf("Goal step ID prefix is ambiguous: %s", arg)
+				}
+				match = step.ID
+			}
+		}
+		if match != "" {
+			return match, nil
+		}
+		return arg, nil
 	}
 	return arg, nil
 }

@@ -547,3 +547,26 @@ Item 5 delivery:
 - Verified with targeted Web tests, full test suite, `go vet ./...`, `git diff --check`, and HTTP smoke against `http://localhost:9876`.
 
 Current planned five-item batch remaining work: none.
+
+## 2026-05-10 Next stage execution update: Real Plan Steps / Checklist
+
+Status: completed and ready to commit.
+
+Execution plan completed:
+- Goal model: persisted checklist items with pending/running/complete/failed/skipped/retrying lifecycle.
+- Storage: Goal snapshots now carry step data through SQLite `steps_json`, including existing DB upgrade support.
+- Commands: `/goal step add/start/done/fail/skip/retry` manages steps locally without invoking the harness.
+- App services: Goal list/resume/status paths return shared step summaries and persist updates.
+- Web: Steps panel now prioritizes persisted Goal steps and keeps runtime step events as supplementary activity.
+- Tests: added coverage across `internal/goal`, `internal/db`, `internal/commands`, `internal/app`, and Web status/template behavior.
+
+Verification completed:
+- `go test -count=1 ./internal/goal ./internal/db ./internal/commands ./internal/app`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+
+Remaining follow-up candidates:
+- Add Web controls for creating/updating persisted steps directly from the Goal panel.
+- Add automatic plan extraction from assistant-authored task plans into persisted Goal steps.
+- Split steps into a normalized DB table if cross-goal querying or analytics becomes necessary.

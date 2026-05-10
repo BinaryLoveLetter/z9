@@ -115,6 +115,7 @@ func (db *DB) migrate() error {
 			parent_id        TEXT,
 			checkpoint_data  TEXT,
 			checkpoint_token INTEGER DEFAULT 0,
+			steps_json       TEXT,
 			created_at       INTEGER NOT NULL,
 			updated_at       INTEGER NOT NULL,
 			FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE SET NULL
@@ -127,6 +128,41 @@ func (db *DB) migrate() error {
 		if _, err := db.conn.Exec(m); err != nil {
 			return fmt.Errorf("迁移失败: %w\nSQL: %s", err, m)
 		}
+	}
+	if err := db.ensureColumn("goals", "steps_json", "TEXT"); err != nil {
+		return err
+	}
+	return nil
+}
+
+func (db *DB) ensureColumn(table, column, definition string) error {
+	rows, err := db.conn.Query(fmt.Sprintf("PRAGMA table_info(%s)", table))
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var (
+			cid        int
+			name       string
+			columnType string
+			notNull    int
+			defaultVal sql.NullString
+			pk         int
+		)
+		if err := rows.Scan(&cid, &name, &columnType, &notNull, &defaultVal, &pk); err != nil {
+			return err
+		}
+		if name == column {
+			return nil
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	_, err = db.conn.Exec(fmt.Sprintf("ALTER TABLE %s ADD COLUMN %s %s", table, column, definition))
+	if err != nil {
+		return fmt.Errorf("add column %s.%s failed: %w", table, column, err)
 	}
 	return nil
 }
@@ -321,14 +357,18 @@ func (db *DB) SaveGoal(g *goal.Goal, sessionID string) error {
 	if lastActiveAt.IsZero() {
 		lastActiveAt = startedAt
 	}
+	stepsJSON, err := marshalGoalSteps(snap.Steps)
+	if err != nil {
+		return err
+	}
 
-	_, err := db.conn.Exec(
+	_, err = db.conn.Exec(
 		`INSERT INTO goals (
 			id, session_id, description, status, turn_count, token_count,
 			token_budget, wall_clock_ms, time_budget_ms, started_at,
 			last_active_at, parent_id, checkpoint_data, checkpoint_token,
-			created_at, updated_at
-		 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			steps_json, created_at, updated_at
+		 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		 ON CONFLICT(id) DO UPDATE SET
 		   session_id=COALESCE(excluded.session_id, goals.session_id),
 		   description=excluded.description,
@@ -343,6 +383,7 @@ func (db *DB) SaveGoal(g *goal.Goal, sessionID string) error {
 		   parent_id=excluded.parent_id,
 		   checkpoint_data=excluded.checkpoint_data,
 		   checkpoint_token=excluded.checkpoint_token,
+		   steps_json=excluded.steps_json,
 		   updated_at=excluded.updated_at`,
 		snap.ID,
 		nullableString(sessionID),
@@ -358,6 +399,7 @@ func (db *DB) SaveGoal(g *goal.Goal, sessionID string) error {
 		nullableString(snap.ParentID),
 		nullableString(snap.CheckpointData),
 		int64(snap.CheckpointToken),
+		nullableString(stepsJSON),
 		now,
 		now,
 	)
@@ -376,7 +418,7 @@ func (db *DB) GetGoal(id string) (*GoalRecord, error) {
 		`SELECT id, session_id, description, status, turn_count, token_count,
 		        token_budget, wall_clock_ms, time_budget_ms, started_at,
 		        last_active_at, parent_id, checkpoint_data, checkpoint_token,
-		        created_at, updated_at
+		        steps_json, created_at, updated_at
 		 FROM goals WHERE id = ?`,
 		id,
 	)
@@ -392,7 +434,7 @@ func (db *DB) ListGoals() ([]GoalRecord, error) {
 		`SELECT id, session_id, description, status, turn_count, token_count,
 		        token_budget, wall_clock_ms, time_budget_ms, started_at,
 		        last_active_at, parent_id, checkpoint_data, checkpoint_token,
-		        created_at, updated_at
+		        steps_json, created_at, updated_at
 		 FROM goals ORDER BY updated_at DESC LIMIT 200`,
 	)
 	if err != nil {
@@ -532,6 +574,7 @@ func scanGoalRecord(scanner goalScanner) (*GoalRecord, error) {
 		parentID        sql.NullString
 		checkpointData  sql.NullString
 		checkpointToken int64
+		stepsJSON       sql.NullString
 		createdAt       int64
 		updatedAt       int64
 	)
@@ -550,6 +593,7 @@ func scanGoalRecord(scanner goalScanner) (*GoalRecord, error) {
 		&parentID,
 		&checkpointData,
 		&checkpointToken,
+		&stepsJSON,
 		&createdAt,
 		&updatedAt,
 	)
@@ -573,6 +617,24 @@ func scanGoalRecord(scanner goalScanner) (*GoalRecord, error) {
 		g.CheckpointData = checkpointData.String
 	}
 	g.CheckpointToken = uint32(checkpointToken)
+	var steps []goal.GoalStep
+	if stepsJSON.Valid && stepsJSON.String != "" {
+		var err error
+		steps, err = unmarshalGoalSteps(stepsJSON.String)
+		if err != nil {
+			return nil, err
+		}
+	}
+	g = *goal.FromSnapshot(goal.Snapshot{
+		ID:              g.ID,
+		Description:     g.Description,
+		Status:          g.Status,
+		Accounting:      g.Accounting,
+		ParentID:        g.ParentID,
+		CheckpointData:  g.CheckpointData,
+		CheckpointToken: g.CheckpointToken,
+		Steps:           steps,
+	})
 
 	rec := &GoalRecord{
 		Goal:      &g,
@@ -590,6 +652,25 @@ func nullableString(s string) any {
 		return nil
 	}
 	return s
+}
+
+func marshalGoalSteps(steps []goal.GoalStep) (string, error) {
+	if len(steps) == 0 {
+		return "", nil
+	}
+	data, err := json.Marshal(steps)
+	if err != nil {
+		return "", fmt.Errorf("serialize goal steps failed: %w", err)
+	}
+	return string(data), nil
+}
+
+func unmarshalGoalSteps(jsonStr string) ([]goal.GoalStep, error) {
+	var steps []goal.GoalStep
+	if err := json.Unmarshal([]byte(jsonStr), &steps); err != nil {
+		return nil, fmt.Errorf("parse goal steps failed: %w", err)
+	}
+	return steps, nil
 }
 
 func marshalParts(parts []types.ContentPart) (string, error) {

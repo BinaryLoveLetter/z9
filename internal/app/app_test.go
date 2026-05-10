@@ -300,6 +300,58 @@ func TestGoalServicesPersistToDB(t *testing.T) {
 	}
 }
 
+func TestGoalStepServicesPersistToDB(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("Connect failed: %v", err)
+	}
+	defer database.Close()
+
+	session, err := database.CreateSession(nil, "goal steps")
+	if err != nil {
+		t.Fatalf("CreateSession failed: %v", err)
+	}
+	application := testCommandAppWithDB(t, database)
+	id, err := application.CommandServices.GoalCreate("step goal", 3000, session.ID)
+	if err != nil {
+		t.Fatalf("GoalCreate failed: %v", err)
+	}
+	step, err := application.CommandServices.GoalStepAdd(id, "inspect code")
+	if err != nil {
+		t.Fatalf("GoalStepAdd failed: %v", err)
+	}
+	if step.Status != string(goal.GoalStepPending) {
+		t.Fatalf("step status = %q", step.Status)
+	}
+	step, err = application.CommandServices.GoalStepUpdate(id, step.ID, "start", "")
+	if err != nil {
+		t.Fatalf("GoalStepUpdate start failed: %v", err)
+	}
+	if step.Status != string(goal.GoalStepRunning) || step.Attempt != 1 {
+		t.Fatalf("unexpected running step: %#v", step)
+	}
+	step, err = application.CommandServices.GoalStepUpdate(id, step.ID, "done", "")
+	if err != nil {
+		t.Fatalf("GoalStepUpdate done failed: %v", err)
+	}
+	if step.Status != string(goal.GoalStepComplete) || step.CompletedAt == nil {
+		t.Fatalf("unexpected complete step: %#v", step)
+	}
+
+	rec, err := database.GetGoal(id)
+	if err != nil {
+		t.Fatalf("GetGoal failed: %v", err)
+	}
+	steps := rec.Goal.Steps()
+	if len(steps) != 1 || steps[0].Status != goal.GoalStepComplete {
+		t.Fatalf("persisted steps = %#v", steps)
+	}
+	list := application.CommandServices.GoalList()
+	if len(list) == 0 || len(list[0].Steps) != 1 || list[0].Steps[0].Title != "inspect code" {
+		t.Fatalf("GoalList missing steps: %#v", list)
+	}
+}
+
 func TestLoadPersistedGoalsRestoresGoalManager(t *testing.T) {
 	database, err := db.Connect(t.TempDir())
 	if err != nil {

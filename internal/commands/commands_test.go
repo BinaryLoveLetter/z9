@@ -54,6 +54,15 @@ func TestGoalCommand_ListIsLocal(t *testing.T) {
 				SessionID:   "session-abcdef",
 				Description: "历史目标",
 				Status:      "paused",
+				Steps: []GoalStepInfo{{
+					ID:     "step-1",
+					Title:  "inspect",
+					Status: "complete",
+				}, {
+					ID:     "step-2",
+					Title:  "implement",
+					Status: "running",
+				}},
 			}}
 		},
 	}
@@ -68,6 +77,55 @@ func TestGoalCommand_ListIsLocal(t *testing.T) {
 	}
 	if !strings.Contains(result.Content, "历史目标") || !strings.Contains(result.Content, "session") {
 		t.Fatalf("goal list output missing details: %q", result.Content)
+	}
+	if !strings.Contains(result.Content, "steps: 1/2 complete") || !strings.Contains(result.Content, "implement") {
+		t.Fatalf("goal list output missing step summary: %q", result.Content)
+	}
+}
+
+func TestGoalCommand_StepCommandsUseServices(t *testing.T) {
+	svc := &ServiceContext{
+		GoalList: func() []GoalInfo {
+			return []GoalInfo{{
+				ID:          "goal-abcdef",
+				Description: "goal",
+				Status:      "active",
+				Steps: []GoalStepInfo{{
+					ID:     "step-abcdef",
+					Title:  "inspect",
+					Status: "pending",
+				}},
+			}}
+		},
+		GoalStepAdd: func(goalID string, title string) (GoalStepInfo, error) {
+			if goalID != "goal-abcdef" || title != "write tests" {
+				t.Fatalf("unexpected add args goal=%q title=%q", goalID, title)
+			}
+			return GoalStepInfo{ID: "step-new", Title: title, Status: "pending"}, nil
+		},
+		GoalStepUpdate: func(goalID string, stepID string, action string, detail string) (GoalStepInfo, error) {
+			if goalID != "goal-abcdef" || stepID != "step-abcdef" || action != "done" {
+				t.Fatalf("unexpected update args goal=%q step=%q action=%q", goalID, stepID, action)
+			}
+			return GoalStepInfo{ID: stepID, Title: "inspect", Status: "complete"}, nil
+		},
+	}
+
+	cmd := BuiltinCommands(svc)[0]
+	result, err := cmd.Handler.Handle(context.Background(), []string{"step", "add", "1", "write", "tests"}, CommandContext{})
+	if err != nil {
+		t.Fatalf("Handle add failed: %v", err)
+	}
+	if ShouldRunHarness(cmd.Def, result) || !strings.Contains(result.Content, "Step added") {
+		t.Fatalf("unexpected add result: %#v", result)
+	}
+
+	result, err = cmd.Handler.Handle(context.Background(), []string{"step", "done", "1", "1"}, CommandContext{})
+	if err != nil {
+		t.Fatalf("Handle done failed: %v", err)
+	}
+	if ShouldRunHarness(cmd.Def, result) || !strings.Contains(result.Content, "complete") {
+		t.Fatalf("unexpected done result: %#v", result)
 	}
 }
 

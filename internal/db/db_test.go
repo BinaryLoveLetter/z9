@@ -353,6 +353,13 @@ func TestSaveAndGetGoal(t *testing.T) {
 	g := goal.NewGoal("persist goal", 1234, 2*time.Minute)
 	g.Account(42, 3*time.Second)
 	g.SaveCheckpoint("checkpoint", 21)
+	step, err := g.AddStep("persist step")
+	if err != nil {
+		t.Fatalf("AddStep failed: %v", err)
+	}
+	if err := g.StartStep(step.ID); err != nil {
+		t.Fatalf("StartStep failed: %v", err)
+	}
 	g.Pause()
 
 	if err := database.SaveGoal(g, session.ID); err != nil {
@@ -375,8 +382,15 @@ func TestSaveAndGetGoal(t *testing.T) {
 	if rec.Goal.Accounting.TokenCount != 42 || rec.Goal.Accounting.TokenBudget != 1234 {
 		t.Fatalf("unexpected accounting: %#v", rec.Goal.Accounting)
 	}
+	steps := rec.Goal.Steps()
+	if len(steps) != 1 || steps[0].Title != "persist step" || steps[0].Status != goal.GoalStepRunning {
+		t.Fatalf("unexpected persisted steps: %#v", steps)
+	}
 
 	g.Complete()
+	if err := g.CompleteStep(step.ID); err != nil {
+		t.Fatalf("CompleteStep failed: %v", err)
+	}
 	if err := database.SaveGoal(g, ""); err != nil {
 		t.Fatalf("SaveGoal update failed: %v", err)
 	}
@@ -390,6 +404,9 @@ func TestSaveAndGetGoal(t *testing.T) {
 	}
 	if updated.Goal.Status != goal.StatusComplete {
 		t.Fatalf("goal status should be complete, got %s", updated.Goal.Status)
+	}
+	if steps := updated.Goal.Steps(); len(steps) != 1 || steps[0].Status != goal.GoalStepComplete {
+		t.Fatalf("goal steps should be complete, got %#v", steps)
 	}
 
 	goals, err := database.ListGoals()

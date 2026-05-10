@@ -583,6 +583,47 @@ func (a *App) bindGoalFromMetadata(metadata map[string]any, sessionID string) er
 	return a.saveGoal(g, sessionID)
 }
 
+func goalInfoFromSnapshot(snap goal.Snapshot, sessionID string) commands.GoalInfo {
+	return commands.GoalInfo{
+		ID:            snap.ID,
+		SessionID:     sessionID,
+		Description:   snap.Description,
+		Status:        string(snap.Status),
+		TokenProgress: snap.Accounting.ProgressPercent(),
+		TokenCount:    snap.Accounting.TokenCount,
+		TokenBudget:   snap.Accounting.TokenBudget,
+		Checkpoint:    snap.CheckpointToken,
+		HasCheckpoint: snap.CheckpointData != "",
+		LastActiveAt:  snap.Accounting.LastActiveAt,
+		Steps:         goalStepInfosFromSnapshot(snap.Steps),
+	}
+}
+
+func goalStepInfosFromSnapshot(steps []goal.GoalStep) []commands.GoalStepInfo {
+	if len(steps) == 0 {
+		return nil
+	}
+	out := make([]commands.GoalStepInfo, len(steps))
+	for i, step := range steps {
+		out[i] = goalStepInfoFromStep(step)
+	}
+	return out
+}
+
+func goalStepInfoFromStep(step goal.GoalStep) commands.GoalStepInfo {
+	return commands.GoalStepInfo{
+		ID:          step.ID,
+		Title:       step.Title,
+		Status:      string(step.Status),
+		Detail:      step.Detail,
+		Attempt:     step.Attempt,
+		CreatedAt:   step.CreatedAt,
+		UpdatedAt:   step.UpdatedAt,
+		CompletedAt: step.CompletedAt,
+		LastError:   step.LastError,
+	}
+}
+
 // ============================================================================
 // buildServiceContext — 构建命令服务上下文
 // ============================================================================
@@ -641,18 +682,7 @@ func (a *App) buildServiceContext() *commands.ServiceContext {
 						}
 						a.GoalManager.Upsert(rec.Goal)
 						snap := rec.Goal.Snapshot()
-						out = append(out, commands.GoalInfo{
-							ID:            snap.ID,
-							SessionID:     rec.SessionID,
-							Description:   snap.Description,
-							Status:        string(snap.Status),
-							TokenProgress: snap.Accounting.ProgressPercent(),
-							TokenCount:    snap.Accounting.TokenCount,
-							TokenBudget:   snap.Accounting.TokenBudget,
-							Checkpoint:    snap.CheckpointToken,
-							HasCheckpoint: snap.CheckpointData != "",
-							LastActiveAt:  snap.Accounting.LastActiveAt,
-						})
+						out = append(out, goalInfoFromSnapshot(snap, rec.SessionID))
 					}
 					return out
 				}
@@ -661,17 +691,7 @@ func (a *App) buildServiceContext() *commands.ServiceContext {
 			out := make([]commands.GoalInfo, 0, len(goals))
 			for _, g := range goals {
 				snap := g.Snapshot()
-				out = append(out, commands.GoalInfo{
-					ID:            snap.ID,
-					Description:   snap.Description,
-					Status:        string(snap.Status),
-					TokenProgress: snap.Accounting.ProgressPercent(),
-					TokenCount:    snap.Accounting.TokenCount,
-					TokenBudget:   snap.Accounting.TokenBudget,
-					Checkpoint:    snap.CheckpointToken,
-					HasCheckpoint: snap.CheckpointData != "",
-					LastActiveAt:  snap.Accounting.LastActiveAt,
-				})
+				out = append(out, goalInfoFromSnapshot(snap, ""))
 			}
 			return out
 		}
@@ -704,18 +724,7 @@ func (a *App) buildServiceContext() *commands.ServiceContext {
 				return commands.GoalInfo{}, err
 			}
 			snap = g.Snapshot()
-			return commands.GoalInfo{
-				ID:            snap.ID,
-				SessionID:     sessionID,
-				Description:   snap.Description,
-				Status:        string(snap.Status),
-				TokenProgress: snap.Accounting.ProgressPercent(),
-				TokenCount:    snap.Accounting.TokenCount,
-				TokenBudget:   snap.Accounting.TokenBudget,
-				Checkpoint:    snap.CheckpointToken,
-				HasCheckpoint: snap.CheckpointData != "",
-				LastActiveAt:  snap.Accounting.LastActiveAt,
-			}, nil
+			return goalInfoFromSnapshot(snap, sessionID), nil
 		}
 		svc.GoalComplete = func(id string) error {
 			g, err := a.findGoal(id)
@@ -732,6 +741,52 @@ func (a *App) buildServiceContext() *commands.ServiceContext {
 			}
 			g.Fail(reason)
 			return a.saveGoal(g, "")
+		}
+		svc.GoalStepAdd = func(goalID string, title string) (commands.GoalStepInfo, error) {
+			g, err := a.findGoal(goalID)
+			if err != nil {
+				return commands.GoalStepInfo{}, err
+			}
+			step, err := g.AddStep(title)
+			if err != nil {
+				return commands.GoalStepInfo{}, err
+			}
+			if err := a.saveGoal(g, ""); err != nil {
+				return commands.GoalStepInfo{}, err
+			}
+			return goalStepInfoFromStep(step), nil
+		}
+		svc.GoalStepUpdate = func(goalID string, stepID string, action string, detail string) (commands.GoalStepInfo, error) {
+			g, err := a.findGoal(goalID)
+			if err != nil {
+				return commands.GoalStepInfo{}, err
+			}
+			switch action {
+			case "start", "run":
+				err = g.StartStep(stepID)
+			case "done", "complete":
+				err = g.CompleteStep(stepID)
+			case "fail":
+				err = g.FailStep(stepID, detail)
+			case "skip":
+				err = g.SkipStep(stepID, detail)
+			case "retry":
+				err = g.RetryStep(stepID)
+			default:
+				err = fmt.Errorf("unsupported step action: %s", action)
+			}
+			if err != nil {
+				return commands.GoalStepInfo{}, err
+			}
+			if err := a.saveGoal(g, ""); err != nil {
+				return commands.GoalStepInfo{}, err
+			}
+			for _, step := range g.Steps() {
+				if step.ID == stepID {
+					return goalStepInfoFromStep(step), nil
+				}
+			}
+			return commands.GoalStepInfo{}, fmt.Errorf("step not found after update: %s", stepID)
 		}
 	}
 	if a.DB != nil {

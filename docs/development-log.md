@@ -1530,3 +1530,35 @@ Result: all tests and checks passed. Browser automation connection timed out twi
 - Git diff preview is intentionally bounded to avoid large status payloads.
 - Untracked file content is not read into the Web status response.
 - Step tracking is derived from turn/tool/goal lifecycle events; it is not yet a model-authored task checklist.
+
+## 2026-05-10 Real Plan Steps / Checklist
+
+### Completed
+
+1. Persisted Goal step model
+   - Added `GoalStep` lifecycle states: pending, running, complete, failed, skipped, and retrying.
+   - Goal snapshots now include defensive copies of persisted steps.
+   - SQLite goals now store step snapshots in `steps_json`, with an automatic column upgrade for existing databases.
+2. Shared command/app/web surface
+   - `GoalInfo` now exposes steps for command output and Web `/api/status`.
+   - Added local `/goal step add/start/done/fail/skip/retry` commands with goal and step index/id resolution.
+   - App service callbacks update Goal steps and persist them back to DB.
+3. Web workbench integration
+   - The Steps panel now prefers persisted `goal.steps` and keeps transient runtime step events as supplementary activity.
+   - Goal update events can carry step data so Web state remains aligned with the persisted Goal.
+
+### Verification
+
+```powershell
+go test -count=1 ./internal/goal ./internal/db ./internal/commands ./internal/app
+go test -count=1 ./...
+go vet ./...
+git diff --check
+```
+
+Result: all checks passed. Staged sensitive-content scan will be run before commit.
+
+### Known limits
+
+- Steps are stored inside the Goal snapshot rather than a separate queryable `goal_steps` table.
+- Automatic model-authored plan extraction is not implemented yet; steps are managed explicitly through service/command paths or future UI controls.

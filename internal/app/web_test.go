@@ -524,6 +524,11 @@ func TestHandleStatus(t *testing.T) {
 				Checkpoint:    100,
 				HasCheckpoint: true,
 				LastActiveAt:  time.Now(),
+				Steps: []commands.GoalStepInfo{{
+					ID:     "step-active",
+					Title:  "inspect web",
+					Status: "running",
+				}},
 			}}
 		},
 		LSPSummary: func() commands.LSPSummary {
@@ -656,6 +661,9 @@ func TestHandleStatus(t *testing.T) {
 	}
 	if len(got.Goals) != 1 || got.Goals[0].ID != "goal-active" || got.Goals[0].TokenBudget != 1000 || !got.Goals[0].HasCheckpoint {
 		t.Fatalf("unexpected goals: %#v", got.Goals)
+	}
+	if len(got.Goals[0].Steps) != 1 || got.Goals[0].Steps[0].Title != "inspect web" {
+		t.Fatalf("unexpected goal steps: %#v", got.Goals[0].Steps)
 	}
 	if got.LSP.ActiveServers != 1 || got.LSP.ErrorCount != 2 || got.LSP.WarningCount != 1 {
 		t.Fatalf("unexpected lsp summary: %#v", got.LSP)
@@ -1038,6 +1046,11 @@ func TestWebGoalEventFromMetadata(t *testing.T) {
 		"description":  "ship feature",
 		"session_id":   "session-1",
 		"token_budget": 5000,
+		"steps": []commands.GoalStepInfo{{
+			ID:     "step-1",
+			Title:  "inspect",
+			Status: "running",
+		}},
 	}, "active")
 	if evt == nil || evt["event"] != "goal_update" {
 		t.Fatalf("expected goal_update event, got %#v", evt)
@@ -1048,6 +1061,10 @@ func TestWebGoalEventFromMetadata(t *testing.T) {
 	}
 	if data["token_budget"] != 5000 {
 		t.Fatalf("unexpected token budget: %#v", data["token_budget"])
+	}
+	steps, ok := data["steps"].([]commands.GoalStepInfo)
+	if !ok || len(steps) != 1 || steps[0].ID != "step-1" {
+		t.Fatalf("unexpected steps: %#v", data["steps"])
 	}
 }
 
@@ -1073,6 +1090,8 @@ func TestChatPageContainsEnhancedToolTimelineUI(t *testing.T) {
 		"function recommendSessions",
 		"function renderGoals",
 		"function renderSteps",
+		"function displaySteps",
+		"function stepMetaText",
 		"function recordStep",
 		"function handleGoalUpdate",
 		"function toolSection",
