@@ -2225,3 +2225,36 @@ Browser smoke:
 Secret scan:
 - Scanned the code and documentation diff for key-like `sk-...`, bearer-token, and direct credential assignment patterns.
 - No real API key value was written to tracked files, tests, or documentation.
+
+## 2026-05-11 Web history persistence pass
+
+### Completed
+
+1. Persistent status history
+   - Added project-scoped Web history storage under the local Z9 data directory.
+   - Test run summaries and diagnostic history now survive Web server restarts.
+   - History files are keyed by a hash of the working directory so separate projects do not share status history.
+2. Safe storage behavior
+   - Reused the existing Web redaction path before writing commands, failures, packages, diagnostic files, and diagnostic messages.
+   - Kept the same retention limits: 12 test runs and 24 diagnostics.
+   - Stored only sanitized status metadata; no raw test output, provider key, or runtime credential value is persisted.
+3. Regression coverage
+   - Added a restart-style test that writes history, reloads it from a new Web server instance, verifies project isolation, and checks the on-disk JSON for sanitized content.
+
+### Verification
+
+```powershell
+go test -count=1 ./internal/app
+go test -count=1 ./...
+go vet ./...
+git diff --check
+```
+
+Browser/HTTP smoke:
+- Restarted local Web server at `http://localhost:9876`.
+- Confirmed `/ping` returns 200 and `/api/status` returns the `history` payload.
+- Reloaded Status -> Diagnostics in the in-app browser and confirmed Diagnostics/Tests panels render with zero console errors.
+
+Secret scan:
+- Scanned the code and documentation diff for key-like `sk-...`, bearer-token, and direct credential assignment patterns.
+- No real API key value was written to tracked files, tests, or documentation.

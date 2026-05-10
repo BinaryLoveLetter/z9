@@ -2,6 +2,8 @@ package app
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -27,14 +29,15 @@ import (
 )
 
 type webServer struct {
-	app       *App
-	cfg       *config.Config
-	sessions  sync.Map
-	requests  sync.Map
-	logsMu    sync.Mutex
-	logs      []webRuntimeLogEntry
-	historyMu sync.Mutex
-	history   webHistorySummary
+	app           *App
+	cfg           *config.Config
+	sessions      sync.Map
+	requests      sync.Map
+	logsMu        sync.Mutex
+	logs          []webRuntimeLogEntry
+	historyMu     sync.Mutex
+	history       webHistorySummary
+	historyLoaded bool
 }
 
 type webSession struct {
@@ -137,6 +140,12 @@ type webHistoryDiagnostic struct {
 	Severity string `json:"severity"`
 	Message  string `json:"message"`
 	At       int64  `json:"at"`
+}
+
+type webHistoryStoreFile struct {
+	Version int               `json:"version"`
+	Project string            `json:"project"`
+	History webHistorySummary `json:"history"`
 }
 
 type webGitFileSummary struct {
@@ -1269,6 +1278,7 @@ func (s *webServer) recordTestHistory(summary *webTestSummary) {
 	if s == nil || summary == nil {
 		return
 	}
+	s.ensureHistoryLoaded()
 	item := webHistoryTestRun{
 		Command:  truncateForWebEvent(webRuntimeLogMessage(summary.Command), 160),
 		Status:   truncateForWebEvent(summary.Status, 40),
@@ -1280,18 +1290,21 @@ func (s *webServer) recordTestHistory(summary *webTestSummary) {
 		item.Status = "unknown"
 	}
 	s.historyMu.Lock()
-	defer s.historyMu.Unlock()
 	s.history.TestRuns = append([]webHistoryTestRun{item}, s.history.TestRuns...)
 	if len(s.history.TestRuns) > webHistoryTestLimit {
 		s.history.TestRuns = append([]webHistoryTestRun(nil), s.history.TestRuns[:webHistoryTestLimit]...)
 	}
 	s.history.UpdatedAt = item.At
+	history := sanitizeWebHistorySummary(s.history)
+	s.historyMu.Unlock()
+	s.saveHistorySummary(history)
 }
 
 func (s *webServer) recordDiagnosticsHistory(list []commands.LSPDiagnostic) {
 	if s == nil || len(list) == 0 {
 		return
 	}
+	s.ensureHistoryLoaded()
 	now := time.Now().UnixMilli()
 	items := make([]webHistoryDiagnostic, 0, len(list))
 	for _, diag := range list {
@@ -1315,7 +1328,6 @@ func (s *webServer) recordDiagnosticsHistory(list []commands.LSPDiagnostic) {
 		return
 	}
 	s.historyMu.Lock()
-	defer s.historyMu.Unlock()
 	seen := make(map[string]struct{}, len(items)+len(s.history.Diagnostics))
 	merged := make([]webHistoryDiagnostic, 0, len(items)+len(s.history.Diagnostics))
 	for _, item := range items {
@@ -1339,6 +1351,9 @@ func (s *webServer) recordDiagnosticsHistory(list []commands.LSPDiagnostic) {
 		s.history.Diagnostics = append([]webHistoryDiagnostic(nil), s.history.Diagnostics[:webHistoryDiagnosticLimit]...)
 	}
 	s.history.UpdatedAt = now
+	history := sanitizeWebHistorySummary(s.history)
+	s.historyMu.Unlock()
+	s.saveHistorySummary(history)
 }
 
 func webHistoryDiagnosticKey(item webHistoryDiagnostic) string {
@@ -1356,11 +1371,161 @@ func (s *webServer) historySummary() webHistorySummary {
 	if s == nil {
 		return out
 	}
+	s.ensureHistoryLoaded()
 	s.historyMu.Lock()
 	defer s.historyMu.Unlock()
 	out.UpdatedAt = s.history.UpdatedAt
 	out.TestRuns = append([]webHistoryTestRun(nil), s.history.TestRuns...)
 	out.Diagnostics = append([]webHistoryDiagnostic(nil), s.history.Diagnostics...)
+	return out
+}
+
+func (s *webServer) ensureHistoryLoaded() {
+	if s == nil {
+		return
+	}
+	s.historyMu.Lock()
+	if s.historyLoaded {
+		s.historyMu.Unlock()
+		return
+	}
+	s.historyLoaded = true
+	s.historyMu.Unlock()
+
+	history, err := s.loadHistorySummary()
+	if err != nil {
+		return
+	}
+	history = sanitizeWebHistorySummary(history)
+
+	s.historyMu.Lock()
+	defer s.historyMu.Unlock()
+	if len(s.history.TestRuns) == 0 {
+		s.history.TestRuns = history.TestRuns
+	}
+	if len(s.history.Diagnostics) == 0 {
+		s.history.Diagnostics = history.Diagnostics
+	}
+	if history.UpdatedAt > s.history.UpdatedAt {
+		s.history.UpdatedAt = history.UpdatedAt
+	}
+}
+
+func (s *webServer) loadHistorySummary() (webHistorySummary, error) {
+	path := s.historyStorePath()
+	if path == "" {
+		return webHistorySummary{}, fmt.Errorf("history store path unavailable")
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return webHistorySummary{}, err
+	}
+	var store webHistoryStoreFile
+	if err := json.Unmarshal(data, &store); err != nil {
+		return webHistorySummary{}, err
+	}
+	if store.Version != 1 {
+		return webHistorySummary{}, fmt.Errorf("unsupported history version")
+	}
+	return store.History, nil
+}
+
+func (s *webServer) saveHistorySummary(history webHistorySummary) {
+	path := s.historyStorePath()
+	if path == "" {
+		return
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		return
+	}
+	store := webHistoryStoreFile{
+		Version: 1,
+		Project: truncateForWebEvent(webRuntimeLogMessage(s.webWorkingDir()), 240),
+		History: sanitizeWebHistorySummary(history),
+	}
+	data, err := json.MarshalIndent(store, "", "  ")
+	if err != nil {
+		return
+	}
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, data, 0600); err != nil {
+		return
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		_ = os.WriteFile(path, data, 0600)
+		_ = os.Remove(tmp)
+	}
+}
+
+func (s *webServer) historyStorePath() string {
+	if s == nil {
+		return ""
+	}
+	dataDir := ""
+	if s.cfg != nil && strings.TrimSpace(s.cfg.DataDir) != "" {
+		dataDir = s.cfg.DataDir
+	} else if s.app != nil && s.app.Config != nil && strings.TrimSpace(s.app.Config.DataDir) != "" {
+		dataDir = s.app.Config.DataDir
+	}
+	if strings.TrimSpace(dataDir) == "" {
+		return ""
+	}
+	project := strings.TrimSpace(s.webWorkingDir())
+	if project == "" {
+		return ""
+	}
+	sum := sha256.Sum256([]byte(filepath.Clean(project)))
+	name := hex.EncodeToString(sum[:])[:16] + ".json"
+	return filepath.Join(dataDir, "web-history", name)
+}
+
+func sanitizeWebHistorySummary(in webHistorySummary) webHistorySummary {
+	out := webHistorySummary{TestRuns: []webHistoryTestRun{}, Diagnostics: []webHistoryDiagnostic{}, UpdatedAt: in.UpdatedAt}
+	for i, run := range in.TestRuns {
+		if i >= webHistoryTestLimit {
+			break
+		}
+		item := webHistoryTestRun{
+			Command:  truncateForWebEvent(webRuntimeLogMessage(run.Command), 160),
+			Status:   truncateForWebEvent(run.Status, 40),
+			Packages: sanitizeWebTestPackages(run.Packages, 12),
+			Failures: sanitizeWebStrings(run.Failures, webTestFailureLimit, 240),
+			At:       run.At,
+		}
+		if item.Status == "" {
+			item.Status = "unknown"
+		}
+		if item.At == 0 {
+			item.At = in.UpdatedAt
+		}
+		if item.At > out.UpdatedAt {
+			out.UpdatedAt = item.At
+		}
+		out.TestRuns = append(out.TestRuns, item)
+	}
+	for i, diag := range in.Diagnostics {
+		if i >= webHistoryDiagnosticLimit {
+			break
+		}
+		item := webHistoryDiagnostic{
+			File:     truncateForWebEvent(webRuntimeLogMessage(diag.File), 180),
+			Line:     diag.Line,
+			Column:   diag.Column,
+			Severity: truncateForWebEvent(diag.Severity, 40),
+			Message:  truncateForWebEvent(webRuntimeLogMessage(diag.Message), 240),
+			At:       diag.At,
+		}
+		if item.File == "" && item.Message == "" {
+			continue
+		}
+		if item.At == 0 {
+			item.At = in.UpdatedAt
+		}
+		if item.At > out.UpdatedAt {
+			out.UpdatedAt = item.At
+		}
+		out.Diagnostics = append(out.Diagnostics, item)
+	}
 	return out
 }
 

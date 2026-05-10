@@ -989,6 +989,29 @@ Verification completed:
 - In-app browser smoke against `http://localhost:9876`, including Status -> Changes, Git Review filters, Git Diff source controls, disabled unavailable sources, and console error check.
 
 Remaining product opportunities:
-- Consider project diagnostics history persistence beyond the current in-memory run summaries.
+- Project diagnostics and test history persistence completed in the follow-up pass.
+- Add optional file open-in-editor integration if the desktop environment exposes a safe local action.
+- Add deeper Git comparison views later only if the read-only UX needs it.
+
+## 2026-05-11 Web history persistence execution update
+
+Status: completed and ready to commit.
+
+Completed:
+- Added project-scoped local JSON persistence for Web test and diagnostic history.
+- Reused the existing sanitized Web history shape and retention limits.
+- Restored persisted history automatically when `/api/status` or history summary is read after Web restart.
+- Added regression coverage for persistence, restart restoration, project isolation, and sanitized on-disk content.
+
+Verification completed:
+- `go test -count=1 ./internal/app`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+- Diff secret scan for key-like and direct credential assignment patterns.
+- HTTP smoke against `http://localhost:9876`, including `/ping` and the `/api/status` history payload.
+- In-app browser smoke against Status -> Diagnostics with zero console errors.
+
+Remaining product opportunities:
 - Add optional file open-in-editor integration if the desktop environment exposes a safe local action.
 - Add deeper Git comparison views later only if the read-only UX needs it.

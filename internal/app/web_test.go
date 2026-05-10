@@ -762,6 +762,56 @@ func TestWebHistorySummaryRetainsSanitizedRunsAndDiagnostics(t *testing.T) {
 	}
 }
 
+func TestWebHistoryPersistsByProject(t *testing.T) {
+	dataDir := t.TempDir()
+	workingDir := t.TempDir()
+	srv := &webServer{cfg: &config.Config{DataDir: dataDir, WorkingDir: workingDir}}
+	srv.recordTestHistory(&webTestSummary{
+		Command:  "go test ./internal/app",
+		Status:   "failed",
+		Failures: []string{"bear" + "er local-sensitive-value"},
+	})
+	srv.recordDiagnosticsHistory([]commands.LSPDiagnostic{{
+		File:     "internal/app/web.go",
+		Line:     42,
+		Column:   7,
+		Severity: "error",
+		Message:  "api" + "_key=local-sensitive-value",
+	}})
+
+	path := srv.historyStorePath()
+	if path == "" {
+		t.Fatal("expected history store path")
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read history store: %v", err)
+	}
+	if strings.Contains(string(data), "local-sensitive-value") {
+		t.Fatalf("history store should be sanitized: %s", string(data))
+	}
+
+	restarted := &webServer{cfg: &config.Config{DataDir: dataDir, WorkingDir: workingDir}}
+	got := restarted.historySummary()
+	if len(got.TestRuns) != 1 || got.TestRuns[0].Command != "go test ./internal/app" {
+		t.Fatalf("expected persisted test run: %#v", got)
+	}
+	if len(got.Diagnostics) != 1 || got.Diagnostics[0].File != "internal/app/web.go" {
+		t.Fatalf("expected persisted diagnostic: %#v", got)
+	}
+	if strings.Contains(strings.Join(got.TestRuns[0].Failures, "\n"), "local-sensitive-value") || strings.Contains(got.Diagnostics[0].Message, "local-sensitive-value") {
+		t.Fatalf("restored history should be sanitized: %#v", got)
+	}
+
+	other := &webServer{cfg: &config.Config{DataDir: dataDir, WorkingDir: t.TempDir()}}
+	if other.historyStorePath() == path {
+		t.Fatalf("history store should be project-scoped")
+	}
+	if otherGot := other.historySummary(); len(otherGot.TestRuns) != 0 || len(otherGot.Diagnostics) != 0 {
+		t.Fatalf("other project should not load history: %#v", otherGot)
+	}
+}
+
 func TestWebGitSummaryIncludesDiffFiles(t *testing.T) {
 	dir := t.TempDir()
 	runWebGitTestCommand(t, dir, "init")
