@@ -2,8 +2,10 @@ package hooks
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -61,6 +63,98 @@ func TestRegisterAll(t *testing.T) {
 	if d.Outcome != OutcomeAllow {
 		t.Errorf("PostToolUse 应 allow")
 	}
+}
+
+func TestSummaryCountsHandlers(t *testing.T) {
+	e := NewEngine()
+	e.Register(Handler{
+		EventName:  string(EventPreToolUse),
+		Command:    "echo --verbose should-not-appear",
+		Timeout:    2 * time.Second,
+		Env:        map[string]string{"Z9_HOOK_ENV": "runtime-only-value"},
+		SourcePath: ".z9/hooks.json",
+	})
+	e.Register(Handler{
+		EventName:  string(EventPostToolUse),
+		Command:    "cmd /C echo {}",
+		SourcePath: ".z9/hooks.json",
+	})
+
+	summary := e.Summary()
+	if summary.TotalHandlers != 2 {
+		t.Fatalf("TotalHandlers = %d, want 2", summary.TotalHandlers)
+	}
+	if summary.ByEvent[string(EventPreToolUse)] != 1 {
+		t.Fatalf("PreToolUse count = %d, want 1", summary.ByEvent[string(EventPreToolUse)])
+	}
+	if summary.ByEvent[string(EventPostToolUse)] != 1 {
+		t.Fatalf("PostToolUse count = %d, want 1", summary.ByEvent[string(EventPostToolUse)])
+	}
+	if len(summary.Handlers) != 2 {
+		t.Fatalf("handlers = %d, want 2", len(summary.Handlers))
+	}
+	for _, handler := range summary.Handlers {
+		if strings.Contains(handler.Command, "should-not-appear") {
+			t.Fatalf("handler command should only expose command name: %#v", handler)
+		}
+		if strings.Contains(fmt.Sprintf("%+v", handler), "runtime-only-value") {
+			t.Fatalf("handler summary should not include env values: %#v", handler)
+		}
+	}
+}
+
+func TestDiagnosticsRecordHookExecution(t *testing.T) {
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatalf("os.Executable failed: %v", err)
+	}
+
+	e := NewEngine()
+	e.Register(Handler{
+		EventName:  string(EventPreToolUse),
+		Command:    exe + " -test.run=TestHookHelperProcess",
+		Timeout:    5 * time.Second,
+		Env:        map[string]string{"Z9_HOOK_HELPER": "1", "Z9_HOOK_ENV": "runtime-only-value"},
+		SourcePath: ".z9/hooks.json",
+	})
+
+	decision := e.OnPreToolUse(context.Background(), PreToolUseData{
+		ToolName: "read",
+		Input:    map[string]any{"marker": "input-only-marker"},
+	})
+	if decision.Outcome != OutcomeAllow {
+		t.Fatalf("decision = %s, want allow", decision.Outcome)
+	}
+
+	summary := e.Summary()
+	if len(summary.Recent) != 1 {
+		t.Fatalf("recent diagnostics = %d, want 1", len(summary.Recent))
+	}
+	diag := summary.Recent[0]
+	if diag.EventName != string(EventPreToolUse) {
+		t.Fatalf("EventName = %q, want %q", diag.EventName, EventPreToolUse)
+	}
+	if diag.Outcome != string(OutcomeAllow) {
+		t.Fatalf("Outcome = %q, want allow", diag.Outcome)
+	}
+	if diag.Message != "ok" {
+		t.Fatalf("Message = %q, want ok", diag.Message)
+	}
+	diagText := fmt.Sprintf("%+v", diag)
+	if strings.Contains(diagText, "input-only-marker") {
+		t.Fatalf("diagnostic should not include hook stdin data: %#v", diag)
+	}
+	if strings.Contains(diagText, "runtime-only-value") {
+		t.Fatalf("diagnostic should not include env values: %#v", diag)
+	}
+}
+
+func TestHookHelperProcess(t *testing.T) {
+	if os.Getenv("Z9_HOOK_HELPER") != "1" {
+		return
+	}
+	fmt.Fprintln(os.Stdout, `{"outcome":"allow","message":"ok"}`)
+	os.Exit(0)
 }
 
 func TestFire_DenyPriority(t *testing.T) {

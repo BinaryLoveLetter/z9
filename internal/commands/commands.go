@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/z9-ai/z9/internal/models"
 	"github.com/z9-ai/z9/internal/types"
@@ -65,6 +66,7 @@ type ServiceContext struct {
 	GoalComplete     func(id string) error
 	GoalFail         func(id string, reason string) error
 	SessionList      func() ([]types.Session, error)
+	HookSummary      func() HookSummary
 }
 
 // GoalInfo 目标信息（给命令层使用）
@@ -74,6 +76,34 @@ type GoalInfo struct {
 	Description   string  `json:"description"`
 	Status        string  `json:"status"`
 	TokenProgress float64 `json:"token_progress"`
+}
+
+// HookHandlerInfo 是已加载 Hook 的命令层摘要。
+type HookHandlerInfo struct {
+	EventName  string `json:"event_name"`
+	Command    string `json:"command,omitempty"`
+	SourcePath string `json:"source_path,omitempty"`
+	Timeout    string `json:"timeout,omitempty"`
+}
+
+// HookDiagnostic 是 Hook 最近执行结果的命令层摘要。
+type HookDiagnostic struct {
+	EventName  string    `json:"event_name"`
+	Command    string    `json:"command,omitempty"`
+	SourcePath string    `json:"source_path,omitempty"`
+	Outcome    string    `json:"outcome"`
+	Message    string    `json:"message,omitempty"`
+	DurationMS int64     `json:"duration_ms"`
+	Error      string    `json:"error,omitempty"`
+	StartedAt  time.Time `json:"started_at"`
+}
+
+// HookSummary 汇总已加载 Hook 和最近诊断。
+type HookSummary struct {
+	TotalHandlers int               `json:"total_handlers"`
+	ByEvent       map[string]int    `json:"by_event"`
+	Handlers      []HookHandlerInfo `json:"handlers"`
+	Recent        []HookDiagnostic  `json:"recent"`
 }
 
 // ============================================================================
@@ -639,6 +669,29 @@ func (h *doctorHandler) Handle(ctx context.Context, args []string, sessionCtx Co
 		for _, p := range h.svc.ProviderList {
 			models := models.ListModelsByProvider(p)
 			sb.WriteString(fmt.Sprintf("  ✅ %-12s (%d 模型)\n", p, len(models)))
+		}
+
+		if h.svc.HookSummary != nil {
+			summary := h.svc.HookSummary()
+			sb.WriteString(fmt.Sprintf("\nHooks:       %d 已加载\n", summary.TotalHandlers))
+			if len(summary.ByEvent) > 0 {
+				events := make([]string, 0, len(summary.ByEvent))
+				for eventName := range summary.ByEvent {
+					events = append(events, eventName)
+				}
+				sort.Strings(events)
+				for _, eventName := range events {
+					sb.WriteString(fmt.Sprintf("  %-18s %d\n", eventName+":", summary.ByEvent[eventName]))
+				}
+			}
+			if len(summary.Recent) > 0 {
+				latest := summary.Recent[0]
+				sb.WriteString(fmt.Sprintf("最近 Hook:   %s %s %dms", latest.EventName, latest.Outcome, latest.DurationMS))
+				if latest.Error != "" {
+					sb.WriteString(fmt.Sprintf(" error=%s", latest.Error))
+				}
+				sb.WriteString("\n")
+			}
 		}
 	}
 

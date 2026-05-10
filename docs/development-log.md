@@ -620,6 +620,43 @@ go test -count=1 ./internal/hooks ./internal/app
 - 还未从 `.z9.toml` 加载 Hooks 配置。
 - 还未把 hook 诊断日志暴露给 TUI/Web。
 
+## 2026-05-10 P1 Hook 诊断可见性
+
+### 完成内容
+
+1. Hook 引擎诊断
+   - `HookEngine` 现在会汇总已加载 handler 数量、事件分布和最近执行记录。
+   - 最近执行诊断只记录事件名、命令名、来源路径、结果、耗时和错误摘要。
+   - 诊断不记录工具输入、hook stdin、环境变量值或 API key 内容。
+
+2. 多入口状态暴露
+   - `/doctor` 会显示 Hooks 已加载数量、按事件分类的数量和最近一次 Hook 执行结果。
+   - Web `/api/status` 返回 `hooks` 摘要字段。
+   - Web Runtime 面板显示 Hooks 加载数量和最近一次 Hook 执行结果。
+   - TUI 通过统一 `/doctor` 命令可查看同一份 Hook 诊断信息。
+
+### 新增测试
+
+- Hook 摘要统计与最近执行诊断记录。
+- Hook 诊断不包含工具输入或环境变量值。
+- `/doctor` 输出 Hook 摘要和最近执行结果。
+- Web `/api/status` 输出 Hook 摘要。
+- App `ServiceContext` 映射 Hook 摘要回调。
+
+### 自检结果
+
+```powershell
+go test -count=1 ./internal/hooks ./internal/commands ./internal/app ./internal/tui
+go test ./...
+git diff --check
+```
+
+结果：全部通过。
+
+### 已知限制
+
+- 还未从 `.z9.toml` 加载 Hooks 配置。
+
 ## 2026-05-10 P1 Goal 历史列表与恢复执行
 
 ### 完成内容

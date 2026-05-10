@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -57,6 +58,40 @@ type Decision struct {
 	Outcome      Outcome `json:"outcome"`
 	Message      string  `json:"message,omitempty"`
 	ModifiedData any     `json:"modified_data,omitempty"`
+}
+
+const (
+	defaultHookTimeout     = 30 * time.Second
+	diagnosticLimit        = 50
+	maxDiagnosticTextBytes = 240
+)
+
+// HandlerInfo 是对已加载 Hook 的安全摘要，不包含 env 或 stdin 数据。
+type HandlerInfo struct {
+	EventName  string `json:"event_name"`
+	Command    string `json:"command,omitempty"`
+	SourcePath string `json:"source_path,omitempty"`
+	Timeout    string `json:"timeout,omitempty"`
+}
+
+// Diagnostic 记录最近一次 Hook 处理器执行的结果元数据。
+type Diagnostic struct {
+	EventName  string    `json:"event_name"`
+	Command    string    `json:"command,omitempty"`
+	SourcePath string    `json:"source_path,omitempty"`
+	Outcome    string    `json:"outcome"`
+	Message    string    `json:"message,omitempty"`
+	DurationMS int64     `json:"duration_ms"`
+	Error      string    `json:"error,omitempty"`
+	StartedAt  time.Time `json:"started_at"`
+}
+
+// Summary 汇总已加载 Hook 和最近执行诊断。
+type Summary struct {
+	TotalHandlers int            `json:"total_handlers"`
+	ByEvent       map[string]int `json:"by_event"`
+	Handlers      []HandlerInfo  `json:"handlers"`
+	Recent        []Diagnostic   `json:"recent"`
 }
 
 // ============================================================================
@@ -198,8 +233,10 @@ func parseHookTimeout(raw json.RawMessage) (time.Duration, error) {
 
 // Engine Hook 引擎
 type Engine struct {
-	handlers map[EventType][]Handler
-	mu       sync.RWMutex
+	handlers    map[EventType][]Handler
+	diagnostics []Diagnostic
+	mu          sync.RWMutex
+	diagMu      sync.RWMutex
 }
 
 // NewEngine 创建引擎
@@ -235,6 +272,67 @@ func (e *Engine) Clear() {
 	for et := range e.handlers {
 		e.handlers[et] = make([]Handler, 0)
 	}
+
+	e.diagMu.Lock()
+	e.diagnostics = nil
+	e.diagMu.Unlock()
+}
+
+// Summary 返回已注册 Hook 和最近执行结果的安全摘要。
+func (e *Engine) Summary() Summary {
+	if e == nil {
+		return Summary{
+			ByEvent:  map[string]int{},
+			Handlers: []HandlerInfo{},
+			Recent:   []Diagnostic{},
+		}
+	}
+
+	e.mu.RLock()
+	byEvent := make(map[string]int)
+	handlers := make([]HandlerInfo, 0)
+	total := 0
+	for eventType, list := range e.handlers {
+		if len(list) == 0 {
+			continue
+		}
+		name := string(eventType)
+		byEvent[name] = len(list)
+		total += len(list)
+		for _, handler := range list {
+			info := HandlerInfo{
+				EventName:  handler.EventName,
+				Command:    hookCommandName(handler.Command),
+				SourcePath: handler.SourcePath,
+			}
+			if handler.Timeout > 0 {
+				info.Timeout = handler.Timeout.String()
+			}
+			handlers = append(handlers, info)
+		}
+	}
+	e.mu.RUnlock()
+
+	return Summary{
+		TotalHandlers: total,
+		ByEvent:       byEvent,
+		Handlers:      handlers,
+		Recent:        e.Diagnostics(),
+	}
+}
+
+// Diagnostics 返回最近 Hook 执行诊断，按最新在前排序。
+func (e *Engine) Diagnostics() []Diagnostic {
+	if e == nil {
+		return []Diagnostic{}
+	}
+	e.diagMu.RLock()
+	defer e.diagMu.RUnlock()
+	out := make([]Diagnostic, 0, len(e.diagnostics))
+	for i := len(e.diagnostics) - 1; i >= 0; i-- {
+		out = append(out, e.diagnostics[i])
+	}
+	return out
 }
 
 // ============================================================================
@@ -245,7 +343,7 @@ func (e *Engine) Clear() {
 // 返回聚合决策：deny 优先，多个 allow 合并
 func (e *Engine) Fire(ctx context.Context, eventType EventType, data any) *Decision {
 	e.mu.RLock()
-	handlers := e.handlers[eventType]
+	handlers := append([]Handler(nil), e.handlers[eventType]...)
 	e.mu.RUnlock()
 
 	if len(handlers) == 0 {
@@ -286,24 +384,46 @@ func (e *Engine) Fire(ctx context.Context, eventType EventType, data any) *Decis
 }
 
 func (e *Engine) executeHandler(ctx context.Context, handler Handler, data any) *Decision {
+	startedAt := time.Now()
+	diag := Diagnostic{
+		EventName:  handler.EventName,
+		Command:    hookCommandName(handler.Command),
+		SourcePath: handler.SourcePath,
+		StartedAt:  startedAt,
+	}
+	record := func(decision *Decision) *Decision {
+		if decision == nil {
+			decision = &Decision{Outcome: OutcomeAllow}
+		}
+		if decision.Outcome == "" {
+			decision.Outcome = OutcomeAllow
+		}
+		diag.Outcome = string(decision.Outcome)
+		diag.Message = diagnosticText(decision.Message)
+		diag.DurationMS = time.Since(startedAt).Milliseconds()
+		e.recordDiagnostic(diag)
+		return decision
+	}
+
 	dataJSON, err := json.Marshal(data)
 	if err != nil {
 		dataJSON = []byte("{}")
 	}
 
-	timeoutCtx, cancel := context.WithTimeout(ctx, handler.Timeout)
-	if handler.Timeout == 0 {
-		timeoutCtx, cancel = context.WithTimeout(ctx, 30*time.Second)
+	timeout := handler.Timeout
+	if timeout == 0 {
+		timeout = defaultHookTimeout
 	}
+	timeoutCtx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 
-	var cmd *exec.Cmd
-	if strings.Contains(handler.Command, " ") {
-		parts := strings.Fields(handler.Command)
-		cmd = exec.CommandContext(timeoutCtx, parts[0], parts[1:]...)
-	} else {
-		cmd = exec.CommandContext(timeoutCtx, handler.Command)
+	parts := strings.Fields(handler.Command)
+	if len(parts) == 0 {
+		diag.Error = "empty hook command"
+		return record(&Decision{Outcome: OutcomeAllow, Message: "Hook 命令为空，默认允许"})
 	}
+
+	cmd := exec.CommandContext(timeoutCtx, parts[0], parts[1:]...)
 
 	cmd.Env = cmd.Environ()
 	for k, v := range handler.Env {
@@ -315,19 +435,52 @@ func (e *Engine) executeHandler(ctx context.Context, handler Handler, data any) 
 
 	if err != nil {
 		if timeoutCtx.Err() != nil {
-			return &Decision{Outcome: OutcomeAllow,
-				Message: fmt.Sprintf("Hook %s 超时，默认允许", handler.EventName)}
+			diag.Error = "timeout"
+			return record(&Decision{Outcome: OutcomeAllow,
+				Message: fmt.Sprintf("Hook %s 超时，默认允许", handler.EventName),
+			})
 		}
-		return &Decision{Outcome: OutcomeAllow,
-			Message: fmt.Sprintf("Hook 执行错误: %v", err)}
+		diag.Error = diagnosticText(err.Error())
+		return record(&Decision{Outcome: OutcomeAllow,
+			Message: fmt.Sprintf("Hook 执行错误: %v", err)})
 	}
 
 	var decision Decision
 	if err := json.Unmarshal(output, &decision); err != nil {
-		return &Decision{Outcome: OutcomeAllow}
+		diag.Error = diagnosticText(fmt.Sprintf("invalid hook JSON: %v", err))
+		return record(&Decision{Outcome: OutcomeAllow})
 	}
 
-	return &decision
+	return record(&decision)
+}
+
+func (e *Engine) recordDiagnostic(diag Diagnostic) {
+	if e == nil {
+		return
+	}
+	e.diagMu.Lock()
+	defer e.diagMu.Unlock()
+	e.diagnostics = append(e.diagnostics, diag)
+	if len(e.diagnostics) > diagnosticLimit {
+		start := len(e.diagnostics) - diagnosticLimit
+		e.diagnostics = append([]Diagnostic(nil), e.diagnostics[start:]...)
+	}
+}
+
+func hookCommandName(command string) string {
+	parts := strings.Fields(strings.TrimSpace(command))
+	if len(parts) == 0 {
+		return ""
+	}
+	return filepath.Base(strings.Trim(parts[0], `"'`))
+}
+
+func diagnosticText(text string) string {
+	text = strings.TrimSpace(text)
+	if len(text) <= maxDiagnosticTextBytes {
+		return text
+	}
+	return text[:maxDiagnosticTextBytes] + "..."
 }
 
 // ============================================================================

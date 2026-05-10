@@ -328,13 +328,14 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 		Priority     int    `json:"priority"`
 	}
 	type statusInfo struct {
-		Model          string        `json:"model"`
-		Provider       string        `json:"provider"`
-		WorkingDir     string        `json:"working_dir"`
-		PermissionMode string        `json:"permission_mode"`
-		SandboxLevel   string        `json:"sandbox_level"`
-		MaxTurns       int           `json:"max_turns"`
-		Commands       []commandInfo `json:"commands"`
+		Model          string               `json:"model"`
+		Provider       string               `json:"provider"`
+		WorkingDir     string               `json:"working_dir"`
+		PermissionMode string               `json:"permission_mode"`
+		SandboxLevel   string               `json:"sandbox_level"`
+		MaxTurns       int                  `json:"max_turns"`
+		Commands       []commandInfo        `json:"commands"`
+		Hooks          commands.HookSummary `json:"hooks"`
 	}
 
 	out := statusInfo{
@@ -342,6 +343,11 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 		Provider:       "unknown",
 		PermissionMode: "default",
 		SandboxLevel:   "unknown",
+		Hooks: commands.HookSummary{
+			ByEvent:  map[string]int{},
+			Handlers: []commands.HookHandlerInfo{},
+			Recent:   []commands.HookDiagnostic{},
+		},
 	}
 	if s.cfg != nil {
 		if s.cfg.WorkingDir != "" {
@@ -373,6 +379,12 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 		out.PermissionMode = string(svc.PermissionMode)
 		out.SandboxLevel = svc.SandboxLevel
 		out.MaxTurns = svc.MaxTurns
+		if svc.HookSummary != nil {
+			out.Hooks = svc.HookSummary()
+		}
+	}
+	if s.app != nil && s.app.HookEngine != nil && out.Hooks.TotalHandlers == 0 && len(out.Hooks.Recent) == 0 {
+		out.Hooks = hookSummaryForCommands(s.app.HookEngine)
 	}
 	if s.app != nil && s.app.SandboxManager != nil {
 		out.SandboxLevel = s.app.SandboxManager.Level().String()
@@ -1480,6 +1492,8 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
         <div class="metric"><div class="m-k">Provider</div><div class="m-v" id="rtProvider">unknown</div></div>
         <div class="metric"><div class="m-k">Permission</div><div class="m-v" id="rtPerm">default</div></div>
         <div class="metric"><div class="m-k">Sandbox</div><div class="m-v" id="rtSandbox">unknown</div></div>
+        <div class="metric"><div class="m-k">Hooks</div><div class="m-v" id="rtHooks">0 loaded</div></div>
+        <div class="metric"><div class="m-k">Last Hook</div><div class="m-v" id="rtHookLast">none</div></div>
       </div>
     </div>
     <div class="sec">
@@ -1582,6 +1596,15 @@ function renderStatus(){
   setText('rtWorkdir',d.working_dir);
   setText('rtTurns',d.max_turns||0);
   setText('cmdCount',(d.commands&&d.commands.length)||0);
+  var hooks=d.hooks||{};
+  setText('rtHooks',(hooks.total_handlers||0)+' loaded');
+  var recent=hooks.recent&&hooks.recent.length?hooks.recent[0]:null;
+  if(recent){
+    var hookText=[recent.event_name||'-',recent.outcome||'-',(recent.duration_ms||0)+'ms'].join(' ');
+    setText('rtHookLast',hookText);
+  }else{
+    setText('rtHookLast','none');
+  }
   renderRuntime();
 }
 function applyStatusEvent(d){

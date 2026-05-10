@@ -328,6 +328,9 @@ func (a *App) buildServiceContext() *commands.ServiceContext {
 		SandboxLevel:    a.SandboxManager.Level().String(),
 		DBPath:          a.Config.DataDir,
 		MaxTurns:        a.Config.MaxTurns,
+		HookSummary: func() commands.HookSummary {
+			return hookSummaryForCommands(a.HookEngine)
+		},
 	}
 
 	if a.GoalManager != nil {
@@ -437,6 +440,48 @@ func (a *App) buildServiceContext() *commands.ServiceContext {
 	}
 
 	return svc
+}
+
+func hookSummaryForCommands(engine *hooks.Engine) commands.HookSummary {
+	if engine == nil {
+		return commands.HookSummary{
+			ByEvent:  map[string]int{},
+			Handlers: []commands.HookHandlerInfo{},
+			Recent:   []commands.HookDiagnostic{},
+		}
+	}
+
+	summary := engine.Summary()
+	out := commands.HookSummary{
+		TotalHandlers: summary.TotalHandlers,
+		ByEvent:       make(map[string]int, len(summary.ByEvent)),
+		Handlers:      make([]commands.HookHandlerInfo, 0, len(summary.Handlers)),
+		Recent:        make([]commands.HookDiagnostic, 0, len(summary.Recent)),
+	}
+	for eventName, count := range summary.ByEvent {
+		out.ByEvent[eventName] = count
+	}
+	for _, handler := range summary.Handlers {
+		out.Handlers = append(out.Handlers, commands.HookHandlerInfo{
+			EventName:  handler.EventName,
+			Command:    handler.Command,
+			SourcePath: handler.SourcePath,
+			Timeout:    handler.Timeout,
+		})
+	}
+	for _, diag := range summary.Recent {
+		out.Recent = append(out.Recent, commands.HookDiagnostic{
+			EventName:  diag.EventName,
+			Command:    diag.Command,
+			SourcePath: diag.SourcePath,
+			Outcome:    diag.Outcome,
+			Message:    diag.Message,
+			DurationMS: diag.DurationMS,
+			Error:      diag.Error,
+			StartedAt:  diag.StartedAt,
+		})
+	}
+	return out
 }
 
 // RunInteractive 交互模式入口（CLI 流式输出）

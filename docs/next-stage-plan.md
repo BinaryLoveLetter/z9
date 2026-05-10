@@ -103,16 +103,19 @@ P0 已完成：
 - Pre hook deny 可阻断工具执行。
 - Post hook 可收到工具结果。
 - hook 失败默认不阻断。
+- Hook 引擎已记录已加载处理器摘要和最近执行诊断，诊断不记录工具输入、stdin 或 env 值。
+- `/doctor` 已显示 Hooks 加载数量、事件分布和最近执行结果。
+- Web `/api/status` 与 Runtime 面板已显示 Hooks 状态。
 
 已覆盖测试：
 
 - Pre hook deny 阻断执行。
 - Post hook 在工具执行后触发并收到结果。
+- Hook 摘要统计、执行诊断记录与 Web/命令层状态暴露。
 
 剩余工作：
 
 - 还未从 `.z9.toml` 加载 hook。
-- 还未把 hook 诊断日志暴露给 TUI/Web。
 
 ## P2：产品可用性
 
@@ -246,4 +249,5 @@ P0 已完成：
 - 已完成：`App.New` 会从项目目录 `.z9/hooks.json` 加载 Hooks 配置。
 - 已完成：Hooks 配置支持 JSON 里的 `timeout` 字符串或 `timeout_ms` / `timeout_seconds` 数值字段。
 - 已完成：缺失 `.z9/hooks.json` 时会静默跳过，不影响应用启动。
-- 待完成：还未从 `.z9.toml` 读取 Hooks 配置，也还未暴露 hook 诊断日志到 TUI/Web。
+- 已完成：Hook 摘要和最近执行诊断已暴露到 `/doctor`、Web `/api/status` 与 Web Runtime 面板。
+- 待完成：还未从 `.z9.toml` 读取 Hooks 配置。

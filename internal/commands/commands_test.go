@@ -166,3 +166,44 @@ func TestHistoryCommandListsAndSelectsSession(t *testing.T) {
 		t.Fatalf("restore_session_id = %q, want %q", got, session.ID)
 	}
 }
+
+func TestDoctorCommandIncludesHookSummary(t *testing.T) {
+	svc := &ServiceContext{
+		WorkingDir:     t.TempDir(),
+		PermissionMode: types.ModePlan,
+		SandboxLevel:   "restricted",
+		HookSummary: func() HookSummary {
+			return HookSummary{
+				TotalHandlers: 2,
+				ByEvent: map[string]int{
+					"PreToolUse":  1,
+					"PostToolUse": 1,
+				},
+				Recent: []HookDiagnostic{{
+					EventName:  "PreToolUse",
+					Command:    "hook",
+					Outcome:    "allow",
+					DurationMS: 12,
+					StartedAt:  time.Date(2026, 5, 10, 12, 0, 0, 0, time.UTC),
+				}},
+			}
+		},
+	}
+	reg := NewRegistry()
+	reg.RegisterAll(BuiltinCommands(svc))
+
+	cmd, ok := reg.Get("/doctor")
+	if !ok {
+		t.Fatal("/doctor 未注册")
+	}
+	result, err := cmd.Handler.Handle(context.Background(), nil, CommandContext{WorkingDir: svc.WorkingDir})
+	if err != nil {
+		t.Fatalf("Handle failed: %v", err)
+	}
+	if !strings.Contains(result.Content, "Hooks:") || !strings.Contains(result.Content, "2 已加载") {
+		t.Fatalf("doctor output missing hook summary: %s", result.Content)
+	}
+	if !strings.Contains(result.Content, "PreToolUse") || !strings.Contains(result.Content, "最近 Hook") {
+		t.Fatalf("doctor output missing hook details: %s", result.Content)
+	}
+}

@@ -350,6 +350,36 @@ func TestLoadHookConfigMissingFileIsIgnored(t *testing.T) {
 	}
 }
 
+func TestBuildServiceContextIncludesHookSummary(t *testing.T) {
+	application := &App{
+		Config: &config.Config{
+			WorkingDir: t.TempDir(),
+			DataDir:    t.TempDir(),
+			MaxTurns:   5,
+		},
+		MultiProvider:  provider.NewMultiProvider(),
+		SandboxManager: sandbox.NewManager(sandbox.Config{Enabled: false}),
+		HookEngine:     hooks.NewEngine(),
+	}
+	application.HookEngine.Register(hooks.Handler{
+		EventName: string(hooks.EventPreToolUse),
+		Command:   `echo {"outcome":"allow"}`,
+		Timeout:   time.Second,
+	})
+
+	svc := application.buildServiceContext()
+	if svc.HookSummary == nil {
+		t.Fatal("HookSummary callback should be set")
+	}
+	summary := svc.HookSummary()
+	if summary.TotalHandlers != 1 {
+		t.Fatalf("TotalHandlers = %d, want 1", summary.TotalHandlers)
+	}
+	if summary.ByEvent[string(hooks.EventPreToolUse)] != 1 {
+		t.Fatalf("ByEvent = %#v", summary.ByEvent)
+	}
+}
+
 func testCommandApp(t *testing.T) *App {
 	t.Helper()
 	svc := &commands.ServiceContext{WorkingDir: t.TempDir()}

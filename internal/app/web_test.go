@@ -459,6 +459,22 @@ func TestHandleStatus(t *testing.T) {
 		PermissionMode:  types.ModePlan,
 		SandboxLevel:    "restricted",
 		MaxTurns:        12,
+		HookSummary: func() commands.HookSummary {
+			return commands.HookSummary{
+				TotalHandlers: 1,
+				ByEvent:       map[string]int{"PreToolUse": 1},
+				Handlers: []commands.HookHandlerInfo{{
+					EventName: "PreToolUse",
+					Command:   "hook",
+					Timeout:   "1s",
+				}},
+				Recent: []commands.HookDiagnostic{{
+					EventName:  "PreToolUse",
+					Outcome:    "allow",
+					DurationMS: 9,
+				}},
+			}
+		},
 	}
 	srv := &webServer{app: &App{
 		Config:          &config.Config{WorkingDir: workingDir},
@@ -489,6 +505,7 @@ func TestHandleStatus(t *testing.T) {
 			Type        string `json:"type"`
 			Category    string `json:"category"`
 		} `json:"commands"`
+		Hooks commands.HookSummary `json:"hooks"`
 	}
 	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
 		t.Fatalf("decode status: %v", err)
@@ -511,6 +528,15 @@ func TestHandleStatus(t *testing.T) {
 	}
 	if got.MaxTurns != svc.MaxTurns {
 		t.Fatalf("unexpected max turns: %d", got.MaxTurns)
+	}
+	if got.Hooks.TotalHandlers != 1 {
+		t.Fatalf("unexpected hook count: %d", got.Hooks.TotalHandlers)
+	}
+	if got.Hooks.ByEvent["PreToolUse"] != 1 {
+		t.Fatalf("unexpected hook event counts: %#v", got.Hooks.ByEvent)
+	}
+	if len(got.Hooks.Recent) != 1 || got.Hooks.Recent[0].Outcome != "allow" {
+		t.Fatalf("unexpected hook diagnostics: %#v", got.Hooks.Recent)
 	}
 	if len(got.Commands) == 0 {
 		t.Fatal("expected commands in status response")
