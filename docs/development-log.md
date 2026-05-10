@@ -1939,3 +1939,28 @@ Browser and API smoke:
 
 - Real DeepSeek credential remains only in the local user environment variable `DEEPSEEK_API_KEY`.
 - No real API key value was written to tracked files, logs, or documentation.
+
+## 2026-05-11 Repository record hygiene
+
+### Completed
+
+1. Formal documentation placement
+   - Moved the original project research and方案 document into `docs/AI编程智能体-调研与方案.md`.
+   - Kept `docs/development-log.md` as the ongoing development record.
+   - Kept `docs/next-stage-plan.md` as the ongoing phase plan.
+2. Runtime artifact hygiene
+   - Cleaned malformed trailing bytes from `.gitignore`.
+   - Added explicit ignore rules for Web runtime logs and backup executables.
+   - Confirmed external reference directories remain ignored and are not staged.
+
+### Verification
+
+```powershell
+git check-ignore -v z9.exe~ z9_web.err z9_web.log opencode/
+git diff --check
+```
+
+Secret scan:
+- Scanned `.gitignore`, the migrated research document, and active project docs for real key patterns.
+- Only safe environment variable names such as `DEEPSEEK_API_KEY` are present in docs.
+- No real API key value was staged.
