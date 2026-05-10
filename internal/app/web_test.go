@@ -17,6 +17,7 @@ import (
 	"github.com/z9-ai/z9/internal/commands"
 	"github.com/z9-ai/z9/internal/config"
 	"github.com/z9-ai/z9/internal/db"
+	"github.com/z9-ai/z9/internal/goal"
 	"github.com/z9-ai/z9/internal/harness"
 	"github.com/z9-ai/z9/internal/provider"
 	"github.com/z9-ai/z9/internal/types"
@@ -271,6 +272,11 @@ func TestWebPermissionBroker_AllowsSessionAndSkipsSecondPrompt(t *testing.T) {
 
 	if !pr.resolvePermission(permID, types.PermissionDecision{Behavior: "allow", Reason: "approved for session"}, true) {
 		t.Fatal("permission request should resolve")
+	}
+	resolved := waitEventType(t, pr, "permission_resolved")
+	resolvedData := resolved["data"].(map[string]any)
+	if resolvedData["id"] != permID || resolvedData["action"] != "allow_session" || resolvedData["status"] != "resolved" || resolvedData["allowed"] != true {
+		t.Fatalf("unexpected permission resolution event: %#v", resolvedData)
 	}
 
 	select {
@@ -821,6 +827,31 @@ func TestRuntimeLogSummaryRecordsPermissionToolOnly(t *testing.T) {
 	}
 }
 
+func TestPollRequestDenyPendingPermissionsEmitsCanceledEvent(t *testing.T) {
+	pr := &pollRequest{}
+	decisionCh := make(chan types.PermissionDecision, 1)
+	pr.registerPermission(&webPermissionRequest{
+		id:       "perm_cancel",
+		response: decisionCh,
+	})
+
+	pr.denyPendingPermissions("request aborted")
+
+	resolved := waitEventType(t, pr, "permission_resolved")
+	data := resolved["data"].(map[string]any)
+	if data["id"] != "perm_cancel" || data["status"] != "canceled" || data["allowed"] != false {
+		t.Fatalf("unexpected canceled permission event: %#v", data)
+	}
+	select {
+	case decision := <-decisionCh:
+		if decision.Behavior != "deny" || decision.Reason != "request aborted" {
+			t.Fatalf("unexpected decision: %#v", decision)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("permission cancel decision was not delivered")
+	}
+}
+
 func TestHandleGoalStepEndpoint(t *testing.T) {
 	var steps []commands.GoalStepInfo
 	svc := &commands.ServiceContext{
@@ -1209,6 +1240,7 @@ func TestChatPageContainsEnhancedToolTimelineUI(t *testing.T) {
 		"function createGoalStep",
 		"function updateGoalStep",
 		"function postGoalStep",
+		"function resolvePerm",
 		"function recordStep",
 		"function handleGoalUpdate",
 		"function toolSection",
@@ -1218,6 +1250,7 @@ func TestChatPageContainsEnhancedToolTimelineUI(t *testing.T) {
 		`<span>Steps</span><span id="stepCount">0</span>`,
 		`id="goalStepInput"`,
 		`/api/goal/step`,
+		`case 'permission_resolved':resolvePerm(d.data);break;`,
 		`<span>Diagnostics</span><span id="diagCount">0</span>`,
 		`<span>Tests</span><span id="testCount">0</span>`,
 		`<span>Git</span><span id="gitBranch">unknown</span>`,
@@ -1379,6 +1412,34 @@ func TestChatPageGoalStepInlineDetailEditorMarkers(t *testing.T) {
 	}
 }
 
+func TestChatPageGoalStepResponseUsesPersistedStepsOnly(t *testing.T) {
+	forbidden := "\n  recordStep({id:step.id,status:step.status,title:'Step '+label+': '+(step.title||'step')"
+	if strings.Contains(chatPage, forbidden) {
+		t.Fatal("goal step API response should not always append a duplicate transient step")
+	}
+	required := `if(!data.goals)recordStep({id:step.id,status:step.status,title:'Step '+label+': '+(step.title||'step')`
+	if !strings.Contains(chatPage, required) {
+		t.Fatal("goal step API response should only record a transient step when no persisted goals were returned")
+	}
+}
+
+func TestChatPagePermissionResolutionMarkers(t *testing.T) {
+	required := []string{
+		`case 'permission_resolved':resolvePerm(d.data);break;`,
+		"function resolvePerm",
+		"dataset.permissionId=permID",
+		"perm-result",
+		"Allowed for session",
+		".perm.resolved",
+		".perm.canceled",
+	}
+	for _, marker := range required {
+		if !strings.Contains(chatPage, marker) {
+			t.Fatalf("chat page missing permission resolution marker %q", marker)
+		}
+	}
+}
+
 func TestChatPageGoalStripMarkers(t *testing.T) {
 	required := []string{
 		".goal-strip{border-top:1px solid var(--border)",
@@ -1532,6 +1593,67 @@ func TestHandleStartEmitsStatusForLocalCommand(t *testing.T) {
 	}
 	if !got.Done {
 		t.Fatal("local command request should be done after events are consumed")
+	}
+}
+
+func TestHandleAbortPausesActiveGoalAndEmitsGoalUpdate(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+
+	session, err := database.CreateSession(nil, "abort goal")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	application := &App{
+		DB:          database,
+		GoalManager: goal.NewManager(),
+	}
+	application.CommandServices = &commands.ServiceContext{
+		GoalCreate: func(description string, tokenBudget uint32, sessionID string) (string, error) {
+			g := application.GoalManager.Create(description, tokenBudget, 0)
+			if err := application.saveGoal(g, sessionID); err != nil {
+				return "", err
+			}
+			return g.ID, nil
+		},
+	}
+	goalID, err := application.CommandServices.GoalCreate("abortable goal", 1000, session.ID)
+	if err != nil {
+		t.Fatalf("GoalCreate failed: %v", err)
+	}
+	srv := &webServer{app: application}
+	reqID := "req_abort_goal"
+	pr := &pollRequest{
+		sessionID: session.ID,
+		metadata: map[string]any{
+			"goal_id":     goalID,
+			"description": "abortable goal",
+			"session_id":  session.ID,
+		},
+	}
+	srv.requests.Store(reqID, pr)
+
+	req := httptest.NewRequest(http.MethodPost, "/api/abort", bytes.NewReader([]byte(`{"request_id":"`+reqID+`"}`)))
+	rr := httptest.NewRecorder()
+	srv.handleAbort(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected abort status: %d body=%s", rr.Code, rr.Body.String())
+	}
+
+	rec, err := database.GetGoal(goalID)
+	if err != nil {
+		t.Fatalf("GetGoal failed: %v", err)
+	}
+	if rec.Goal.Snapshot().Status != goal.StatusPaused {
+		t.Fatalf("goal should be paused after abort, got %s", rec.Goal.Snapshot().Status)
+	}
+	goalEvt := waitEventType(t, pr, "goal_update")
+	data := goalEvt["data"].(map[string]any)
+	if data["id"] != goalID || data["status"] != "paused" {
+		t.Fatalf("unexpected goal update after abort: %#v", data)
 	}
 }
 
@@ -1720,11 +1842,16 @@ func TestHandleStartReplacesStaleSessionID(t *testing.T) {
 
 func waitPermissionEvent(t *testing.T, pr *pollRequest) map[string]any {
 	t.Helper()
+	return waitEventType(t, pr, "permission")
+}
+
+func waitEventType(t *testing.T, pr *pollRequest, eventType string) map[string]any {
+	t.Helper()
 	deadline := time.Now().Add(time.Second)
 	for time.Now().Before(deadline) {
 		pr.mu.Lock()
 		for _, evt := range pr.events {
-			if evt["event"] == "permission" {
+			if evt["event"] == eventType {
 				pr.mu.Unlock()
 				return evt
 			}
@@ -1732,6 +1859,6 @@ func waitPermissionEvent(t *testing.T, pr *pollRequest) map[string]any {
 		pr.mu.Unlock()
 		time.Sleep(10 * time.Millisecond)
 	}
-	t.Fatal("permission event not emitted")
+	t.Fatalf("%s event not emitted", eventType)
 	return nil
 }

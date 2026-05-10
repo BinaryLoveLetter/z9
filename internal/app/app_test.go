@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -218,6 +219,12 @@ func TestFinishGoalFromMetadataMarksGoalStatus(t *testing.T) {
 		t.Fatalf("goal should be complete, got %s", g.Status)
 	}
 
+	paused := manager.Create("pause", 100000, 0)
+	application.finishGoalFromMetadata(map[string]any{"goal_id": paused.ID}, context.Canceled)
+	if paused.Status != goal.StatusPaused {
+		t.Fatalf("goal should be paused on cancellation, got %s", paused.Status)
+	}
+
 	failed := manager.Create("fail", 100000, 0)
 	application.CommandServices.GoalFail = func(id string, reason string) error {
 		got, ok := manager.Get(id)
@@ -227,7 +234,7 @@ func TestFinishGoalFromMetadataMarksGoalStatus(t *testing.T) {
 		got.Fail(reason)
 		return nil
 	}
-	application.finishGoalFromMetadata(map[string]any{"goal_id": failed.ID}, context.Canceled)
+	application.finishGoalFromMetadata(map[string]any{"goal_id": failed.ID}, errors.New("provider failed"))
 	if failed.Status != goal.StatusFailed {
 		t.Fatalf("goal should be failed, got %s", failed.Status)
 	}

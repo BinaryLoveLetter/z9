@@ -841,4 +841,6 @@ Current execution status:
 - Completed steps 1-3 in the first implementation pass: chat stream cleanup, sticky scroll control, and message/list typography.
 - Completed steps 4-5 in the second implementation pass: header/quickbar/mobile density and side panel/session hierarchy polish.
 - Completed the first real workflow follow-up: DeepSeek credential inheritance was verified after Web restart, `/api/status` now exposes safe credential health, authentication errors are translated into actionable UI messages, and mobile Sessions scrolling was tightened.
-- Remaining follow-up: run longer real Goal and permission workflows, then fix any remaining visual friction found in actual use.
+- Completed the real workflow hardening follow-up: ran real Web Goal create, abort, step, and resume smoke checks; fixed permission card lifecycle feedback; removed duplicate Goal step rows; paused Goals on abort; and stopped intentional cancellation from appearing as runtime errors.
+- Verification completed with `go test -count=1 ./internal/app`, `go test -count=1 ./...`, `go vet ./...`, `git diff --check`, API smoke, and in-app browser DOM/console smoke.
+- Current status: no open item remains in this UX workflow batch. Next recommended phase is a broader product-surface pass for richer project/workspace features, not another fix for this batch.

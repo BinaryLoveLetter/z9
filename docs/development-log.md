@@ -1964,3 +1964,43 @@ Secret scan:
 - Scanned `.gitignore`, the migrated research document, and active project docs for real key patterns.
 - Only safe environment variable names such as `DEEPSEEK_API_KEY` are present in docs.
 - No real API key value was staged.
+
+## 2026-05-11 Goal and permission workflow hardening
+
+### Completed
+
+1. Permission card lifecycle
+   - Added a `permission_resolved` poll event after Allow, Allow Session, Deny, cancellation, and request abort.
+   - Web permission cards now move from pending to allowed, denied, or canceled state, disable completed actions, and show the final result inline.
+   - Canceled permission requests are removed from pending state so Runtime no longer reports stale approvals.
+2. Goal step panel cleanup
+   - Goal step API responses now refresh persisted steps without adding duplicate transient step rows.
+   - The Steps panel keeps the persisted checklist as the source of truth after add/start/done/fail/skip/retry.
+3. Goal abort and resume behavior
+   - Web requests now retain Goal metadata so abort can update the affected Goal.
+   - User-triggered abort pauses active Goals and emits a paused `goal_update`.
+   - Harness cancellation is treated as paused/aborted instead of failed, so Runtime Logs no longer show `context canceled` as an error for intentional aborts.
+   - `/goal resume` was smoke-tested against a paused Goal and emitted a fresh active `goal_update`.
+4. Regression coverage
+   - Added tests for permission resolution events, canceled permission events, Goal step API de-duplication, abort-to-paused behavior, and cancellation-to-paused Goal finalization.
+
+### Verification
+
+```powershell
+go test -count=1 ./internal/app
+go test -count=1 ./...
+go vet ./...
+git diff --check
+```
+
+Browser and API smoke:
+- Restarted local Web server at `http://localhost:9876` with the local provider environment inherited.
+- Created a real Web Goal, observed `goal_update`, aborted it, and confirmed `/api/status` reports `paused`.
+- Resumed the paused Goal and confirmed the resume run emits an active `goal_update`.
+- Re-tested abort logging and confirmed Runtime Logs do not add `context canceled` to `recent_errors`.
+- Reloaded the in-app browser and confirmed message input, Goal Steps, Runtime Logs, and Command Center selectors exist with zero console errors.
+
+### Credential handling
+
+- Provider credentials were referenced only by environment variable name: `DEEPSEEK_API_KEY`.
+- No real API key value was written to tracked files, runtime docs, or test fixtures.

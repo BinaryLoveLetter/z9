@@ -1350,6 +1350,10 @@ func (a *App) finishGoalFromMetadata(metadata map[string]any, runErr error) {
 	if goalID == "" {
 		return
 	}
+	if isGoalAbortError(runErr) {
+		_ = a.pauseGoalFromMetadata(metadata)
+		return
+	}
 	if runErr != nil {
 		if a.CommandServices.GoalFail != nil {
 			_ = a.CommandServices.GoalFail(goalID, runErr.Error())
@@ -1359,4 +1363,31 @@ func (a *App) finishGoalFromMetadata(metadata map[string]any, runErr error) {
 	if a.CommandServices.GoalComplete != nil {
 		_ = a.CommandServices.GoalComplete(goalID)
 	}
+}
+
+func isGoalAbortError(err error) bool {
+	if err == nil {
+		return false
+	}
+	if errors.Is(err, context.Canceled) {
+		return true
+	}
+	msg := strings.ToLower(err.Error())
+	return strings.Contains(msg, "aborted") || strings.Contains(msg, "context canceled") || strings.Contains(msg, "context cancelled")
+}
+
+func (a *App) pauseGoalFromMetadata(metadata map[string]any) error {
+	if a == nil || metadata == nil {
+		return nil
+	}
+	goalID, _ := metadata["goal_id"].(string)
+	if strings.TrimSpace(goalID) == "" {
+		return nil
+	}
+	g, err := a.findGoal(goalID)
+	if err != nil {
+		return err
+	}
+	g.Pause()
+	return a.saveGoal(g, "")
 }
