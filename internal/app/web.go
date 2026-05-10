@@ -3106,6 +3106,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
 .inspector{background:var(--bg2);border-left:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;min-width:0;min-height:0}.inspector-top{display:flex;align-items:center;gap:8px;padding:8px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--bg2);z-index:3;flex:0 0 auto}.inspector-toggle{width:26px;height:26px;border:1px solid var(--border);border-radius:6px;background:var(--bg3);color:var(--text2);cursor:pointer}.inspector-toggle:hover{border-color:var(--accent);color:var(--text)}.inspect-tabs{display:flex;gap:6px;overflow-x:auto;min-width:0}.it{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:999px;padding:4px 8px;font-size:11px;cursor:pointer;white-space:nowrap}.it.active{background:var(--accent);border-color:var(--accent);color:#fff}.inspector-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable}.sec{border-bottom:1px solid var(--border);padding:11px 14px}.sec.hidden{display:none}.sec-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text2);letter-spacing:0}.kv{display:grid;gap:8px}.kv-row{display:grid;grid-template-columns:92px minmax(0,1fr);gap:10px;align-items:start;font-size:12px}.kv-k{color:var(--text2)}.kv-v{color:var(--text);font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kv-v.wrap{white-space:normal;word-break:break-all}.metric-groups{display:grid;gap:10px}.metric-group{display:grid;gap:7px}.metric-group-title{font-size:10px;color:var(--text2);text-transform:uppercase;font-weight:700}.metric-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.metric{border:1px solid rgba(48,54,61,.72);border-radius:6px;padding:7px;background:rgba(13,17,23,.72);min-width:0}.metric.ok{border-color:rgba(63,185,80,.45)}.metric.warn{border-color:rgba(210,153,29,.45)}.metric.error{border-color:rgba(248,81,73,.45)}.metric .m-k{font-size:11px;color:var(--text2);margin-bottom:4px}.metric .m-v{font-size:13px;font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cmd-tools{display:grid;gap:8px;margin-bottom:10px}.cmd-search{width:100%;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);padding:7px 9px;font-size:12px;outline:none}.cmd-search:focus{border-color:var(--accent)}.cmd-tabs{display:flex;gap:6px;flex-wrap:wrap}.cmd-tab{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:999px;padding:3px 8px;font-size:11px;cursor:pointer}.cmd-tab:hover{border-color:var(--accent);color:var(--text)}.cmd-tab.active{background:var(--accent);border-color:var(--accent);color:#fff}.cmd-list{display:flex;flex-direction:column;gap:8px}.cmd-row{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:8px;display:grid;gap:6px}.cmd-top{display:flex;align-items:center;gap:8px}.cmd-name{font-family:var(--mono);font-size:12px;color:var(--accent)}.cmd-type{margin-left:auto;font-size:10px;color:var(--text2);border:1px solid var(--border);border-radius:999px;padding:1px 6px}.cmd-cat{font-size:10px;color:var(--text2);border:1px solid var(--border);border-radius:999px;padding:1px 6px}.cmd-desc{font-size:12px;color:var(--text2);line-height:1.45}.cmd-actions{display:flex;gap:6px}.mini{border:1px solid var(--border);background:var(--bg3);color:var(--text);border-radius:6px;padding:4px 8px;font-size:11px;cursor:pointer}.mini:hover{border-color:var(--accent)}.mini.primary{background:var(--accent);border-color:var(--accent);color:#fff}.empty{font-size:12px;color:var(--text2);line-height:1.5}
 .skill-list{display:flex;flex-direction:column;gap:8px}.skill-row{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:8px;display:grid;gap:5px}.skill-top{display:flex;align-items:center;gap:8px;min-width:0}.skill-name{font-family:var(--mono);font-size:12px;color:var(--accent);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.skill-scope{margin-left:auto;font-size:10px;color:var(--text2);border:1px solid var(--border);border-radius:999px;padding:1px 6px;white-space:nowrap}.skill-desc{font-size:12px;color:var(--text2);line-height:1.45}.skill-path{font-family:var(--mono);font-size:11px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ws-tools{display:grid;gap:8px;margin-bottom:10px}.ws-search{width:100%;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);padding:7px 9px;font-size:12px;outline:none}.ws-search:focus{border-color:var(--accent)}.ws-actions{display:flex;gap:6px;flex-wrap:wrap}.ws-tree,.ws-preview,.diff-panel{border:1px solid var(--border);border-radius:6px;background:var(--bg);overflow:hidden}.ws-tree{display:flex;flex-direction:column;max-height:360px;overflow-y:auto}.ws-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;border-bottom:1px solid rgba(48,54,61,.55);padding:6px 8px;cursor:pointer}.ws-row:last-child{border-bottom:none}.ws-row:hover,.ws-row.active{background:var(--bg3)}.ws-name{font-family:var(--mono);font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ws-row.dir .ws-name{color:var(--accent)}.ws-meta{font-family:var(--mono);font-size:10px;color:var(--text2);white-space:nowrap}.file-pre,.diff-pre{max-height:360px;overflow:auto;padding:8px 0}.file-line,.diff-line{display:grid;grid-template-columns:42px minmax(0,1fr);gap:8px;padding:1px 8px;font-family:var(--mono);font-size:11px;line-height:1.55}.file-ln{color:var(--text2);text-align:right;user-select:none}.file-code,.diff-code{white-space:pre;overflow:hidden;text-overflow:ellipsis}.diff-line.add{background:rgba(63,185,80,.08);color:var(--green)}.diff-line.remove{background:rgba(248,81,73,.08);color:var(--red)}.diff-line.context{color:var(--text2)}.diff-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 8px;border-bottom:1px solid var(--border);font-family:var(--mono);font-size:11px;color:var(--text2)}.goal-tools{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}.goal-filter{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:999px;padding:3px 8px;font-size:11px;cursor:pointer}.goal-filter.active{background:var(--accent);border-color:var(--accent);color:#fff}.goal-actions{display:flex;gap:6px;flex-wrap:wrap}
+.ws-row.collapsed .ws-name{color:var(--text2)}.ws-name{display:flex;align-items:center;gap:5px;min-width:0}.ws-indent{width:0;flex:0 0 auto}.ws-toggle{width:14px;color:var(--text2);flex:0 0 14px;text-align:center}.ws-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ws-mark{background:rgba(88,166,255,.18);color:var(--accent);border-radius:3px;padding:0 1px}
 .msgs{flex:1 1 auto;min-height:0;overflow-y:auto;padding:16px 24px;overscroll-behavior:contain;scrollbar-gutter:stable}
 .new-updates{position:absolute;left:50%;bottom:78px;transform:translateX(-50%) translateY(8px);border:1px solid rgba(88,166,255,.45);background:var(--bg3);color:var(--accent);border-radius:999px;padding:5px 11px;font-size:12px;box-shadow:0 8px 24px rgba(0,0,0,.25);cursor:pointer;opacity:0;pointer-events:none;transition:opacity .16s ease,transform .16s ease;z-index:6}.new-updates.show{opacity:1;pointer-events:auto;transform:translateX(-50%) translateY(0)}.new-updates:hover{border-color:var(--accent);color:#fff}
 .welcome{display:grid;gap:14px;align-content:start;min-height:100%;max-width:920px;margin:0 auto;padding:28px 4px;text-align:left}
@@ -3307,6 +3308,8 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
         <input class="ws-search" id="wsSearch" placeholder="Search files..." oninput="renderWorkspaceTree()">
         <div class="ws-actions">
           <button class="mini" onclick="refreshWorkspace()">Refresh</button>
+          <button class="mini" onclick="expandWorkspaceTree()">Expand</button>
+          <button class="mini" onclick="collapseWorkspaceTree()">Collapse</button>
           <button class="mini" onclick="clearWorkspaceSearch()">Clear</button>
         </div>
       </div>
@@ -3405,6 +3408,7 @@ var quickbarExpanded=false;
 var workspaceTree=null;
 var workspaceFlat=[];
 var workspaceSelected='';
+var workspaceCollapsed={};
 var workspaceFile=null;
 var gitDiffData=null;
 var goalFilter='all';
@@ -3880,18 +3884,35 @@ function refreshWorkspace(){
   });
 }
 
-function flattenWorkspace(entries,out){
+function flattenWorkspace(entries,out,depth){
   entries=entries||[];out=out||[];
+  depth=Number(depth)||0;
   for(var i=0;i<entries.length;i++){
     var e=entries[i]||{};
+    e.depth=depth;
     out.push(e);
-    if(e.children&&e.children.length)flattenWorkspace(e.children,out);
+    if(e.children&&e.children.length)flattenWorkspace(e.children,out,depth+1);
   }
   return out;
 }
 
 function clearWorkspaceSearch(){
   var el=document.getElementById('wsSearch');if(el)el.value='';
+  renderWorkspaceTree();
+}
+
+function expandWorkspaceTree(){
+  workspaceCollapsed={};
+  renderWorkspaceTree();
+}
+
+function collapseWorkspaceTree(){
+  workspaceCollapsed={};
+  var entries=workspaceFlat||[];
+  for(var i=0;i<entries.length;i++){
+    var entry=entries[i]||{};
+    if(entry.type==='dir'&&entry.path)workspaceCollapsed[entry.path]=true;
+  }
   renderWorkspaceTree();
 }
 
@@ -4391,14 +4412,9 @@ function renderWorkspaceTree(){
   var host=document.getElementById('wsTree');if(!host)return;
   var q=(document.getElementById('wsSearch')||{}).value||'';
   q=q.toLowerCase().trim();
-  var entries=workspaceFlat||[];
-  var visible=[];
-  for(var i=0;i<entries.length;i++){
-    var entry=entries[i]||{};
-    if(q&&String(entry.path||entry.name||'').toLowerCase().indexOf(q)<0)continue;
-    visible.push(entry);
-  }
-  setText('wsCount',visible.length+(workspaceTree&&workspaceTree.truncated?'+':''));
+  var entries=workspaceTree&&workspaceTree.entries?workspaceTree.entries:[];
+  var visible=workspaceVisibleEntries(entries,q,0);
+  setText('wsCount',(q?(visible.matchCount+' matches'):visible.rows.length)+(workspaceTree&&workspaceTree.truncated?'+':''));
   host.innerHTML='';
   if(workspaceTree&&workspaceTree.error){
     var err=document.createElement('div');
@@ -4407,42 +4423,127 @@ function renderWorkspaceTree(){
     host.appendChild(err);
     return;
   }
-  if(!visible.length){
+  if(!visible.rows.length){
     var empty=document.createElement('div');
     empty.className='empty';
-    empty.textContent=entries.length?'No files match':'No workspace files loaded';
+    empty.textContent=workspaceFlat.length?'No files match':'No workspace files loaded';
     host.appendChild(empty);
     return;
   }
-  var limit=Math.min(visible.length,120);
+  var limit=Math.min(visible.rows.length,160);
   for(var j=0;j<limit;j++){
-    host.appendChild(workspaceRow(visible[j]));
+    host.appendChild(workspaceRow(visible.rows[j],q));
   }
-  if(visible.length>limit){
+  if(visible.rows.length>limit){
     var more=document.createElement('div');
     more.className='empty';
-    more.textContent='+'+(visible.length-limit)+' more results';
+    more.textContent='+'+(visible.rows.length-limit)+' more results';
     host.appendChild(more);
   }
 }
 
-function workspaceRow(entry){
-  entry=entry||{};
+function workspaceVisibleEntries(entries,query,depth){
+  entries=entries||[];
+  depth=Number(depth)||0;
+  var out={rows:[],matchCount:0};
+  for(var i=0;i<entries.length;i++){
+    var entry=entries[i]||{};
+    var haystack=String((entry.path||entry.name||'')+' '+(entry.name||'')).toLowerCase();
+    var matched=!query||haystack.indexOf(query)>=0;
+    var children=workspaceVisibleEntries(entry.children||[],query,depth+1);
+    var hasChildMatch=query&&children.rows.length>0;
+    if(query){
+      if(matched||hasChildMatch){
+        out.rows.push({entry:entry,depth:depth,forceOpen:hasChildMatch,matched:matched});
+        Array.prototype.push.apply(out.rows,children.rows);
+      }
+      if(matched)out.matchCount++;
+      out.matchCount+=children.matchCount;
+      continue;
+    }
+    out.rows.push({entry:entry,depth:depth,forceOpen:false,matched:false});
+    if(!(entry.type==='dir'&&workspaceCollapsed[entry.path])){
+      Array.prototype.push.apply(out.rows,children.rows);
+    }
+  }
+  if(!query)out.matchCount=out.rows.length;
+  return out;
+}
+
+function workspaceRow(item,query){
+  item=item||{};
+  var entry=item.entry||item;
+  var depth=Number(item.depth)||0;
   var row=document.createElement('div');
-  row.className='ws-row '+(entry.type==='dir'?'dir':'file')+(workspaceSelected===entry.path?' active':'');
+  var hasChildren=entry.type==='dir'&&entry.children&&entry.children.length;
+  var collapsed=!!(entry.type==='dir'&&workspaceCollapsed[entry.path]&&!query);
+  row.className='ws-row '+(entry.type==='dir'?'dir':'file')+(workspaceSelected===entry.path?' active':'')+(collapsed?' collapsed':'');
   row.title=entry.path||entry.name||'';
-  if(entry.type!=='dir'){
+  row.dataset.path=entry.path||'';
+  if(entry.type==='dir'){
+    row.setAttribute('aria-expanded',String(!collapsed));
+    row.onclick=(function(path){return function(){toggleWorkspaceDir(path);};})(entry.path||'');
+  }else{
     row.onclick=(function(path){return function(){openWorkspaceFile(path);};})(entry.path||'');
   }
   var name=document.createElement('div');
   name.className='ws-name';
-  name.textContent=(entry.type==='dir'?'[] ':'')+(entry.path||entry.name||'-');
+  var indent=document.createElement('span');
+  indent.className='ws-indent';
+  indent.style.width=(depth*12)+'px';
+  name.appendChild(indent);
+  var toggle=document.createElement('span');
+  toggle.className='ws-toggle';
+  toggle.textContent=hasChildren?(collapsed?'>':'v'):'';
+  name.appendChild(toggle);
+  var label=document.createElement('span');
+  label.className='ws-label';
+  appendWorkspaceHighlight(label,workspaceEntryLabel(entry,query),query);
+  name.appendChild(label);
   row.appendChild(name);
   var meta=document.createElement('div');
   meta.className='ws-meta';
   meta.textContent=workspaceEntryMeta(entry);
   row.appendChild(meta);
   return row;
+}
+
+function workspaceEntryLabel(entry,query){
+  entry=entry||{};
+  var name=String(entry.name||entry.path||'-');
+  var path=String(entry.path||name);
+  var q=String(query||'').trim().toLowerCase();
+  if(q&&path.toLowerCase().indexOf(q)>=0&&name.toLowerCase().indexOf(q)<0)name=path;
+  return (entry.type==='dir'?'[] ':'')+name;
+}
+
+function toggleWorkspaceDir(path){
+  path=String(path||'');
+  if(!path)return;
+  workspaceCollapsed[path]=!workspaceCollapsed[path];
+  renderWorkspaceTree();
+}
+
+function appendWorkspaceHighlight(host,text,query){
+  text=String(text||'');
+  query=String(query||'').trim().toLowerCase();
+  if(!query){
+    host.textContent=text;
+    return;
+  }
+  var lower=text.toLowerCase();
+  var start=0;
+  var idx=lower.indexOf(query,start);
+  while(idx>=0){
+    if(idx>start)host.appendChild(document.createTextNode(text.slice(start,idx)));
+    var mark=document.createElement('span');
+    mark.className='ws-mark';
+    mark.textContent=text.slice(idx,idx+query.length);
+    host.appendChild(mark);
+    start=idx+query.length;
+    idx=lower.indexOf(query,start);
+  }
+  if(start<text.length)host.appendChild(document.createTextNode(text.slice(start)));
 }
 
 function workspaceEntryMeta(entry){
@@ -4457,12 +4558,22 @@ function workspaceEntryMeta(entry){
 function openWorkspaceFile(path){
   if(!path)return;
   workspaceSelected=String(path);
+  expandWorkspaceAncestors(workspaceSelected);
   openInspectorPanel('workspace');
   renderWorkspaceTree();
   xhrJSON('GET','/api/workspace/file?path='+encodeURIComponent(path),null,function(data){
     workspaceFile=data&&typeof data==='object'?data:{ok:false,error:'Preview failed',path:path,lines:[]};
     renderWorkspaceFile(workspaceFile);
   });
+}
+
+function expandWorkspaceAncestors(path){
+  var parts=String(path||'').split('/');
+  var current='';
+  for(var i=0;i<parts.length-1;i++){
+    current=current?current+'/'+parts[i]:parts[i];
+    if(current)delete workspaceCollapsed[current];
+  }
 }
 
 function renderWorkspaceFile(data){

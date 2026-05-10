@@ -2048,6 +2048,40 @@ Secret scan:
 - Scanned the code diff for key-like `sk-...`, bearer-token, and direct credential assignment patterns.
 - No real API key value was written to tracked files, tests, or documentation.
 
+## 2026-05-11 Web Workspace tree comfort pass
+
+### Completed
+
+1. Workspace tree controls
+   - Added Expand and Collapse actions to the Workspace file browser.
+   - Directory rows now preserve collapsed state and expose clear expanded/collapsed visual indicators.
+   - Opening a file from Workspace or Command Center expands its ancestor directories so the selected file remains visible.
+2. Search readability
+   - Workspace search now works against the nested tree and shows matching paths with ancestor context.
+   - Search results ignore collapsed state so matches are not hidden.
+   - Matching text is highlighted inline for faster scanning.
+3. Regression coverage
+   - Added Web template markers for workspace collapsed state, visible tree calculation, labels, toggles, highlighting, and ancestor expansion.
+
+### Verification
+
+```powershell
+go test -count=1 ./internal/app
+go test -count=1 ./...
+go vet ./...
+git diff --check
+```
+
+Browser smoke:
+- Restarted local Web server at `http://localhost:9876`.
+- Opened Status -> Workspace in the in-app browser.
+- Confirmed Collapse hides nested rows and Expand restores them.
+- Searched `web.go` and confirmed a single highlighted match with zero console errors.
+
+Secret scan:
+- Scanned the code diff for key-like `sk-...`, bearer-token, and direct credential assignment patterns.
+- No real API key value was written to tracked files, tests, or documentation.
+
 ## 2026-05-11 Web Git Review Center pass
 
 ### Completed

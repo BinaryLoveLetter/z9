@@ -916,6 +916,30 @@ Verification completed:
 - In-app browser smoke against `http://localhost:9876`, including Status -> Changes, grouped Git rows, diff opening, and console error check.
 
 Remaining product opportunities:
-- Add collapsible Workspace tree behavior and match highlighting.
+- Workspace tree collapse/expand and match highlighting completed in the follow-up pass.
 - Add Command Center category grouping and richer ranking.
 - Add optional compare/filter controls for Git Review once read-only review workflows are stable.
+
+## 2026-05-11 Workspace tree comfort execution update
+
+Status: completed and ready to commit.
+
+Completed:
+- Added Expand and Collapse controls for the Workspace file tree.
+- Preserved collapsed directory state while keeping file preview selection visible through ancestor expansion.
+- Reworked Workspace search to render nested matches with ancestor context.
+- Added inline match highlighting for Workspace search results.
+- Kept Command Center indexing backed by the full flattened workspace list.
+
+Verification completed:
+- `go test -count=1 ./internal/app`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+- Diff secret scan for key-like and direct credential assignment patterns.
+- In-app browser smoke against `http://localhost:9876`, including Workspace Collapse, Expand, `web.go` search highlighting, and console error check.
+
+Remaining product opportunities:
+- Add Command Center category grouping and richer ranking.
+- Add optional compare/filter controls for Git Review once read-only review workflows are stable.
+- Consider project diagnostics history persistence beyond the current in-memory run summaries.
