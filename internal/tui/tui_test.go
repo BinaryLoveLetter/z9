@@ -134,3 +134,21 @@ func TestModelGoalResumeRestoresSessionAndRunsPrompt(t *testing.T) {
 		t.Fatalf("resume prompt missing description: %#v", got.messages)
 	}
 }
+
+func TestModelStatusBarIncludesSkillCount(t *testing.T) {
+	model := NewModel()
+	svc := &commands.ServiceContext{
+		SkillSummary: func() commands.SkillSummary {
+			return commands.SkillSummary{TotalSkills: 3}
+		},
+	}
+	reg := commands.NewRegistry()
+	reg.RegisterAll(commands.BuiltinCommands(svc))
+
+	model.SetCommands(reg, svc)
+	model.SetStatus("test-model", 0, 0, "connected")
+
+	if !strings.Contains(model.statusBar, "Skills") || !strings.Contains(model.statusBar, "3") {
+		t.Fatalf("status bar missing skill count: %q", model.statusBar)
+	}
+}

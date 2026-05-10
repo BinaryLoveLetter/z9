@@ -323,6 +323,13 @@ func BuiltinCommands(svc *ServiceContext) []*Command {
 			Handler: &doctorHandler{svc: svc},
 		},
 		{
+			Def: CommandDef{Name: "/skills", Description: "查看已加载 Skills",
+				Type: LocalCommand, Category: CategorySystem,
+				WhenToUse: "当需要确认项目 Skills 是否已加载时使用",
+				IsEnabled: true, Priority: 55, Source: "builtin"},
+			Handler: &skillsHandler{svc: svc},
+		},
+		{
 			Def: CommandDef{Name: "/config", Aliases: []string{"/settings"},
 				Description: "查看或修改配置",
 				Type:        SlashCommand, Category: CategorySystem,
@@ -968,6 +975,70 @@ func resolveHistorySession(arg string, sessions []types.Session) (*types.Session
 }
 
 // ============================================================================
+// /skills — 已加载 Skills
+// ============================================================================
+
+type skillsHandler struct{ svc *ServiceContext }
+
+func (h *skillsHandler) Handle(ctx context.Context, args []string, sessionCtx CommandContext) (CommandResult, error) {
+	svc := h.svc
+	if sessionCtx.Services != nil {
+		svc = sessionCtx.Services
+	}
+	if svc == nil || svc.SkillSummary == nil {
+		return localCommandResult("Skills 服务未初始化。"), nil
+	}
+	return localCommandResult(formatSkillSummary(svc.SkillSummary(), 20)), nil
+}
+
+func formatSkillSummary(summary SkillSummary, limit int) string {
+	if summary.TotalSkills == 0 || len(summary.Skills) == 0 {
+		return "Skills: 0 已加载。"
+	}
+	if limit <= 0 || limit > len(summary.Skills) {
+		limit = len(summary.Skills)
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "Skills: %d 已加载\n\n", summary.TotalSkills)
+	if len(summary.ByScope) > 0 {
+		scopes := make([]string, 0, len(summary.ByScope))
+		for scope := range summary.ByScope {
+			scopes = append(scopes, scope)
+		}
+		sort.Strings(scopes)
+		b.WriteString("Scope 分布:\n")
+		for _, scope := range scopes {
+			fmt.Fprintf(&b, "  %-10s %d\n", scope, summary.ByScope[scope])
+		}
+		b.WriteString("\n")
+	}
+	b.WriteString("已加载列表:\n")
+	for i := 0; i < limit; i++ {
+		skill := summary.Skills[i]
+		name := strings.TrimSpace(skill.Name)
+		if name == "" {
+			name = "-"
+		}
+		scope := strings.TrimSpace(skill.Scope)
+		if scope == "" {
+			scope = "unknown"
+		}
+		fmt.Fprintf(&b, "%2d. %s [%s]", i+1, name, scope)
+		if desc := strings.TrimSpace(skill.Description); desc != "" {
+			fmt.Fprintf(&b, " - %s", desc)
+		}
+		if path := strings.TrimSpace(skill.Path); path != "" {
+			fmt.Fprintf(&b, "\n    %s", path)
+		}
+		b.WriteString("\n")
+	}
+	if len(summary.Skills) > limit {
+		fmt.Fprintf(&b, "\n仅显示前 %d 个，另有 %d 个 Skill。", limit, len(summary.Skills)-limit)
+	}
+	return b.String()
+}
+
+// ============================================================================
 // /help — 帮助
 // ============================================================================
 
@@ -983,6 +1054,7 @@ func (h *helpHandler) Handle(ctx context.Context, args []string, sessionCtx Comm
   /compact           压缩对话上下文
   /init     [名称]   初始化项目配置
   /doctor            诊断系统状态
+  /skills            查看已加载 Skills
   /config   [key] [val] 查看或修改配置
   /model    [名称]   切换或查看当前模型
   /history           查看会话历史

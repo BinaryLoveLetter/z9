@@ -255,3 +255,38 @@ func TestDoctorCommandIncludesSkillSummary(t *testing.T) {
 		t.Fatalf("doctor output missing skill details: %s", result.Content)
 	}
 }
+
+func TestSkillsCommandShowsLoadedSkills(t *testing.T) {
+	svc := &ServiceContext{
+		SkillSummary: func() SkillSummary {
+			return SkillSummary{
+				TotalSkills: 2,
+				ByScope:     map[string]int{"project": 2},
+				Skills: []SkillInfo{
+					{Name: "project-rule", Scope: "project", Description: "项目规则", Path: "/tmp/project-rule"},
+					{Name: "team-rule", Scope: "project", Description: "团队规则", Path: "/tmp/team-rule"},
+				},
+			}
+		},
+	}
+	reg := NewRegistry()
+	reg.RegisterAll(BuiltinCommands(svc))
+
+	cmd, ok := reg.Get("/skills")
+	if !ok {
+		t.Fatal("/skills 未注册")
+	}
+	result, err := cmd.Handler.Handle(context.Background(), nil, CommandContext{Services: svc})
+	if err != nil {
+		t.Fatalf("Handle failed: %v", err)
+	}
+	if !strings.Contains(result.Content, "Skills: 2 已加载") {
+		t.Fatalf("skills output missing count: %s", result.Content)
+	}
+	if !strings.Contains(result.Content, "project-rule") || !strings.Contains(result.Content, "team-rule") {
+		t.Fatalf("skills output missing names: %s", result.Content)
+	}
+	if result.Metadata["run_harness"] != false {
+		t.Fatalf("/skills should be local only: %#v", result.Metadata)
+	}
+}

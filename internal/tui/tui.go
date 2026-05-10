@@ -65,7 +65,12 @@ type Model struct {
 	dialog DialogModel
 	logs   LogsPage
 
-	statusBar string
+	statusBar    string
+	statusModel  string
+	statusTokens int
+	statusCost   float64
+	statusMode   string
+	statusSkills int
 
 	messages     []ChatMessage
 	input        string
@@ -132,6 +137,8 @@ func NewModel() Model {
 		logs:             NewLogsPage(),
 		eventCh:          eventCh,
 		statusBar:        statusBarContent("Demo 模式", 0, 0, "demo"),
+		statusModel:      "Demo 模式",
+		statusMode:       "demo",
 		demoMode:         true,
 		permissionBroker: permissionBroker,
 	}
@@ -1030,6 +1037,10 @@ func (m *Model) SetCommands(registry *commands.Registry, services *commands.Serv
 	m.commands = registry
 	m.services = services
 	if m.services != nil {
+		if m.services.SkillSummary != nil {
+			m.statusSkills = m.services.SkillSummary().TotalSkills
+			m.refreshStatusBar()
+		}
 		m.services.OnCompact = func() error {
 			if m.harness == nil {
 				return fmt.Errorf("Harness 未初始化")
@@ -1061,7 +1072,15 @@ func chatMessagesFromHarness(messages []types.Message) []ChatMessage {
 }
 
 func (m *Model) SetStatus(model string, tokens int, cost float64, mode string) {
-	m.statusBar = statusBarContent(model, tokens, cost, mode)
+	m.statusModel = model
+	m.statusTokens = tokens
+	m.statusCost = cost
+	m.statusMode = mode
+	m.refreshStatusBar()
+}
+
+func (m *Model) refreshStatusBar() {
+	m.statusBar = statusBarContentWithSkills(m.statusModel, m.statusTokens, m.statusCost, m.statusMode, m.statusSkills)
 }
 
 func (m *Model) navigateHistory(direction int) (tea.Model, tea.Cmd) {

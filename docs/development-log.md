@@ -656,6 +656,36 @@ go test -count=1 ./internal/config ./internal/app ./internal/skills
 
 - TUI 当前通过统一 `/doctor` 查看 Skills 状态，尚未提供独立常驻面板。
 
+## 2026-05-10 P2 TUI Skills 可见性
+
+### 完成内容
+
+1. `/skills` 命令
+   - 新增 `/skills` 本地命令，复用 `ServiceContext.SkillSummary`。
+   - 输出已加载 Skills 总数、scope 分布、名称、描述和路径。
+   - CLI、TUI、Web 都可通过统一命令层使用该命令。
+
+2. TUI 状态栏
+   - TUI `SetCommands` 会读取 `SkillSummary` 并把数量写入状态栏。
+   - 状态栏常驻显示 `Skills: N`，便于确认项目技能是否已加载。
+
+### 新增测试
+
+- `/skills` 输出已加载 Skills 列表并保持本地命令行为。
+- TUI 状态栏包含 Skills 计数。
+
+### 自检结果
+
+```powershell
+go test -count=1 ./internal/commands ./internal/tui ./internal/app
+```
+
+结果：全部通过。
+
+### 已知限制
+
+- Skills 注入当前阶段闭环完成，后续仅保留更细的 UX 增强。
+
 ## 2026-05-10 P1 Hooks 配置文件加载
 
 ### 完成内容

@@ -78,15 +78,19 @@ var (
 )
 
 func statusBarContent(model string, tokens int, cost float64, mode string) string {
+	return statusBarContentWithSkills(model, tokens, cost, mode, 0)
+}
+
+func statusBarContentWithSkills(model string, tokens int, cost float64, mode string, skills int) string {
 	status := lipgloss.NewStyle().Foreground(MutedColor)
-	return status.Render(
-		lipgloss.JoinHorizontal(lipgloss.Left,
-			statusBarItem("模型", model),
-			statusBarItem("Token", formatTokens(tokens)),
-			statusBarItem("费用", formatCost(cost)),
-			statusBarItem("模式", mode),
-		),
-	)
+	items := []string{
+		statusBarItem("模型", model),
+		statusBarItem("Token", formatTokens(tokens)),
+		statusBarItem("费用", formatCost(cost)),
+		statusBarItem("模式", mode),
+	}
+	items = append(items, statusBarItem("Skills", fmt.Sprintf("%d", skills)))
+	return status.Render(lipgloss.JoinHorizontal(lipgloss.Left, items...))
 }
 
 func statusBarItem(label, value string) string {

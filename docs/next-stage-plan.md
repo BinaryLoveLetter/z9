@@ -178,10 +178,12 @@ P0 已完成：
 - 已完成：`/doctor` 会显示已加载 Skills 数量、scope 分布和前 5 个 Skill 摘要。
 - 已完成：Web `/api/status` 返回 `skills` 摘要字段，Runtime 面板展示 Skills 数量、scope 和已加载列表。
 - 已完成：`.z9.toml` 支持 `[skills].roots` 配置额外 Skills roots，相对路径会按项目根目录解析，并与默认 `.z9/skills` 合并去重。
+- 已完成：新增 `/skills` 本地命令，TUI/Web/CLI 可通过统一命令层查看已加载 Skills 列表。
+- 已完成：TUI 状态栏常驻展示 Skills 已加载数量。
 
 剩余工作：
 
-- TUI 暂未提供独立常驻 Skills 状态面板；当前可通过统一 `/doctor` 命令查看。
+- Skills 注入当前阶段闭环完成，后续仅保留更细的 UX 增强。
 
 ### 5. LSP 诊断注入
 
