@@ -149,10 +149,11 @@ P0 已完成：
 - TUI `/history` 和 `/sessions` 已接入 DB 会话列表。
 - TUI 支持通过 `/sessions <序号或 session id>` 选择并恢复历史会话。
 - CLI 直接 prompt 模式支持 `/sessions <序号或 session id>` 恢复 DB 历史会话，并基于恢复上下文继续进入 Harness。
+- CLI `/sessions <序号或 session id> <新任务>` 支持恢复历史会话后直接执行新任务。
 
 剩余工作：
 
-- CLI 历史恢复当前只支持先恢复上下文并提示继续，尚未支持在同一条 `/sessions` 命令后直接附带新任务。
+- 会话历史当前仍是手动选择恢复，尚未支持自动推荐最相关历史会话。
 
 ### 3. 配置体系
 
@@ -223,7 +224,7 @@ P0 已完成：
 - 已完成：恢复时会重建 Harness，加载 DB 历史消息，并替换当前 TUI 聊天区上下文。
 - 已完成：恢复后会重新绑定当前 session 的 Allow Session 权限持久化上下文。
 - 已完成：CLI 直接 prompt 模式支持 `/sessions <序号或 session id>` 恢复历史会话并继续进入 Harness。
-- 待完成：CLI 历史恢复尚未支持在同一条 `/sessions` 命令后直接附带新任务。
+- 已完成：CLI `/sessions <序号或 session id> <新任务>` 支持恢复后直接把新任务作为用户 prompt 继续执行。
 
 ## 2026-05-10 CLI Slash Command 预处理状态更新
 
@@ -233,7 +234,7 @@ P0 已完成：
 - 已完成：未知 slash command 会返回明确错误。
 - 已完成：Web `/exit` 会关闭当前 Web 会话交互。
 - 已完成：CLI `/sessions <序号或 session id>` 会恢复历史会话并进入 Harness，让模型基于历史上下文继续响应。
-- 待完成：CLI `/sessions` 尚未支持在选择会话的同时携带新任务文本。
+- 已完成：CLI `/sessions <序号或 session id> <新任务>` 会恢复历史会话并直接执行新任务文本。
 
 ## 2026-05-10 Web `/exit` 状态更新
 

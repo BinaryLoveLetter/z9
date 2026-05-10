@@ -165,6 +165,17 @@ func TestHistoryCommandListsAndSelectsSession(t *testing.T) {
 	if got, _ := result.Metadata["restore_session_id"].(string); got != session.ID {
 		t.Fatalf("restore_session_id = %q, want %q", got, session.ID)
 	}
+
+	result, err = cmd.Handler.Handle(context.Background(), []string{"1", "继续", "修复测试"}, CommandContext{Services: svc})
+	if err != nil {
+		t.Fatalf("Handle select with prompt failed: %v", err)
+	}
+	if got, _ := result.Metadata["restore_session_id"].(string); got != session.ID {
+		t.Fatalf("restore_session_id = %q, want %q", got, session.ID)
+	}
+	if got, _ := result.Metadata["restore_prompt"].(string); got != "继续 修复测试" {
+		t.Fatalf("restore_prompt = %q", got)
+	}
 }
 
 func TestDoctorCommandIncludesHookSummary(t *testing.T) {

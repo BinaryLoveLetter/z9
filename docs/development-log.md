@@ -705,28 +705,34 @@ git diff --check
    - CLI 直接 prompt 模式执行 `/sessions <序号或 session id>` 时，不再停留在“不支持恢复”的本地提示。
    - 命令返回的 `restore_session_id` 会传给 `NewHarness`，由 App 加载对应 DB 历史消息。
    - 恢复后会追加一条继续提示，让模型基于已恢复上下文说明当前状态并等待用户继续任务。
+   - `/sessions <序号或 session id> <新任务>` 会把 `<新任务>` 作为恢复后的用户 prompt 直接继续执行。
 
 2. 行为边界
    - `/history` 和 `/sessions list` 仍是本地列表输出，不进入 Harness。
    - `/sessions <序号或 session id>` 会进入 Harness，因为它需要恢复历史上下文并让模型确认上下文。
+   - `/sessions <序号或 session id> <新任务>` 不再生成恢复说明，而是直接使用新任务文本。
 
 ### 新增测试
 
 - CLI `planInteractivePrompt("/sessions 1")` 会进入 Harness。
 - 恢复 metadata 会保留 `restore_session_id`。
 - 生成的 prompt 会明确要求基于已恢复历史会话继续。
+- 命令层会把 `/sessions 1 <新任务>` 写入 `restore_prompt` metadata。
+- CLI 会优先使用 `restore_prompt` 作为恢复后的 prompt。
 
 ### 自检结果
 
 ```powershell
 go test -count=1 ./internal/app ./internal/commands ./cmd/z9
+go test ./...
+git diff --check
 ```
 
 结果：全部通过。
 
 ### 已知限制
 
-- CLI `/sessions` 尚未支持在选择会话的同时携带新任务文本。
+- 会话恢复仍需要用户手动选择会话，尚未自动推荐最相关历史会话。
 
 ## 2026-05-10 P1 Goal 历史列表与恢复执行
 

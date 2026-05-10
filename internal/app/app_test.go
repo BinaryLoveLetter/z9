@@ -83,6 +83,35 @@ func TestPlanInteractivePrompt_SessionRestoreRunsHarness(t *testing.T) {
 	}
 }
 
+func TestPlanInteractivePrompt_SessionRestoreWithPrompt(t *testing.T) {
+	application := testCommandApp(t)
+	session := types.Session{
+		ID:        "abcdef123456",
+		Title:     "old session",
+		UpdatedAt: time.Now(),
+	}
+	application.CommandServices.SessionList = func() ([]types.Session, error) {
+		return []types.Session{session}, nil
+	}
+
+	plan, err := application.planInteractivePrompt(context.Background(), "/sessions 1 继续修复测试")
+	if err != nil {
+		t.Fatalf("planInteractivePrompt failed: %v", err)
+	}
+	if !plan.runHarness {
+		t.Fatal("CLI session restore command should invoke harness")
+	}
+	if got, _ := plan.metadata["restore_session_id"].(string); got != session.ID {
+		t.Fatalf("restore_session_id = %q, want %q", got, session.ID)
+	}
+	if got, _ := plan.metadata["restore_prompt"].(string); got != "继续修复测试" {
+		t.Fatalf("restore_prompt = %q", got)
+	}
+	if plan.prompt != "继续修复测试" {
+		t.Fatalf("prompt = %q", plan.prompt)
+	}
+}
+
 func TestPlanInteractivePrompt_GoalCommandRunsHarness(t *testing.T) {
 	application := testCommandApp(t)
 	application.GoalManager = goal.NewManager()

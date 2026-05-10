@@ -670,6 +670,9 @@ func (a *App) planInteractivePrompt(ctx context.Context, input string) (interact
 		return interactivePromptPlan{runHarness: true, prompt: result.Content, metadata: result.Metadata}, nil
 	}
 	if restoreID, _ := result.Metadata["restore_session_id"].(string); restoreID != "" {
+		if restorePrompt, _ := result.Metadata["restore_prompt"].(string); strings.TrimSpace(restorePrompt) != "" {
+			return interactivePromptPlan{runHarness: true, prompt: strings.TrimSpace(restorePrompt), metadata: result.Metadata}, nil
+		}
 		prompt := strings.TrimSpace(result.Content)
 		if prompt != "" {
 			prompt += "\n\n"

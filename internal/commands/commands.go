@@ -830,12 +830,17 @@ func (h *historyHandler) Handle(ctx context.Context, args []string, sessionCtx C
 		if session == nil {
 			return CommandResult{Content: reason, Action: ActionContinue}, nil
 		}
+		restorePrompt := strings.TrimSpace(strings.Join(args[1:], " "))
+		metadata := map[string]any{
+			"restore_session_id": session.ID,
+		}
+		if restorePrompt != "" {
+			metadata["restore_prompt"] = restorePrompt
+		}
 		return CommandResult{
-			Content: fmt.Sprintf("恢复会话: %s\nID: %s", session.Title, session.ID),
-			Metadata: map[string]any{
-				"restore_session_id": session.ID,
-			},
-			Action: ActionContinue,
+			Content:  fmt.Sprintf("恢复会话: %s\nID: %s", session.Title, session.ID),
+			Metadata: metadata,
+			Action:   ActionContinue,
 		}, nil
 	}
 	return CommandResult{
