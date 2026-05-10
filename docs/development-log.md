@@ -1491,3 +1491,42 @@ Result: all passed. Staged diff sensitive-content scan had no matches.
 
 - LSP servers still depend on local language-server commands being installed; missing commands are recorded as disabled/error status and do not block the main app.
 - Custom LSP configuration covers server processes and file matching only; deeper protocol-specific initialization options remain future work.
+
+## 2026-05-10 Web workbench enhancement
+
+### Completed
+
+1. Real Git worktree view
+   - Web `/api/status` now includes a bounded `git.files` list with staged/worktree status per file.
+   - Modified tracked files include a compact diff preview, while untracked files remain visible as file-level status.
+   - The Web Git panel renders branch, dirty/staged counts, recent commit, changed files, and diff snippets.
+2. Step tracking panel
+   - Harness turn/tool/error events are mirrored into `step_update` events for Web polling.
+   - The Goal inspector now includes a Steps panel showing recent running, completed, and failed steps.
+   - Goal lifecycle updates also add step records so task progress is visible outside the chat stream.
+3. Test result parsing
+   - Existing text `go test` parsing remains supported.
+   - `go test -json` output is now parsed into package status, duration, and failure snippets.
+   - The Tests panel continues to link summaries back to the tool card that produced them.
+
+### Verification
+
+```powershell
+go test -count=1 ./internal/app ./internal/commands
+go test -count=1 ./...
+go vet ./...
+git diff --check
+```
+
+Smoke checks:
+- Started local Web server at `http://localhost:9876`.
+- HTTP smoke returned 200 and confirmed Steps / Git template markers.
+- `/api/status` returned branch, dirty/staged counts, command metadata, logs, and Git file entries.
+
+Result: all tests and checks passed. Browser automation connection timed out twice, so visual smoke was replaced with HTTP/template/status verification.
+
+### Known limits
+
+- Git diff preview is intentionally bounded to avoid large status payloads.
+- Untracked file content is not read into the Web status response.
+- Step tracking is derived from turn/tool/goal lifecycle events; it is not yet a model-authored task checklist.

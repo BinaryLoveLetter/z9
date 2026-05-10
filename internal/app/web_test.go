@@ -7,6 +7,9 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -672,6 +675,9 @@ func TestHandleStatus(t *testing.T) {
 	if got.Git.Branch == "" {
 		t.Fatalf("expected git summary: %#v", got.Git)
 	}
+	if got.Git.Files == nil {
+		t.Fatalf("expected git files list: %#v", got.Git)
+	}
 	if got.Logs.RecentErrors == nil {
 		t.Fatalf("expected log summary: %#v", got.Logs)
 	}
@@ -688,6 +694,49 @@ func TestHandleStatus(t *testing.T) {
 	}
 	if !foundHelp {
 		t.Fatal("expected /help command in status response")
+	}
+}
+
+func TestWebGitSummaryIncludesDiffFiles(t *testing.T) {
+	dir := t.TempDir()
+	runWebGitTestCommand(t, dir, "init")
+	path := filepath.Join(dir, "tracked.txt")
+	if err := os.WriteFile(path, []byte("old\n"), 0600); err != nil {
+		t.Fatalf("write tracked: %v", err)
+	}
+	runWebGitTestCommand(t, dir, "add", "tracked.txt")
+	if err := os.WriteFile(path, []byte("old\nnew\n"), 0600); err != nil {
+		t.Fatalf("modify tracked: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "new.txt"), []byte("fresh\n"), 0600); err != nil {
+		t.Fatalf("write untracked: %v", err)
+	}
+
+	summary := webGitSummaryFor(dir)
+	if summary.StagedFiles == 0 || summary.DirtyFiles == 0 {
+		t.Fatalf("unexpected git counts: %#v", summary)
+	}
+	var tracked webGitFileSummary
+	for _, file := range summary.Files {
+		if file.Path == "tracked.txt" {
+			tracked = file
+			break
+		}
+	}
+	if tracked.Path == "" || tracked.Staged == "" || tracked.Unstaged == "" {
+		t.Fatalf("tracked file missing staged/unstaged status: %#v", summary.Files)
+	}
+	if len(tracked.Lines) == 0 {
+		t.Fatalf("expected diff lines for tracked file: %#v", tracked)
+	}
+}
+
+func runWebGitTestCommand(t *testing.T, dir string, args ...string) {
+	t.Helper()
+	cmd := exec.Command("git", args...)
+	cmd.Dir = dir
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("git %v failed: %v\n%s", args, err, string(out))
 	}
 }
 
@@ -925,6 +974,64 @@ func TestHarnessEventToMapToolResultIncludesGoTestSummary(t *testing.T) {
 	}
 }
 
+func TestHarnessEventToMapToolResultIncludesGoTestJSONSummary(t *testing.T) {
+	state := make(map[string]webToolCallState)
+	harnessEventToMapWithState(harness.Event{
+		Type: harness.EventToolCall,
+		Data: harness.ToolCallData{
+			ID:     "call-json-test",
+			Name:   "bash",
+			Input:  map[string]any{"command": "go test -json ./internal/app"},
+			Status: "running",
+		},
+	}, state)
+
+	output := strings.Join([]string{
+		`{"Action":"run","Package":"github.com/z9-ai/z9/internal/app","Test":"TestThing"}`,
+		`{"Action":"output","Package":"github.com/z9-ai/z9/internal/app","Test":"TestThing","Output":"--- FAIL: TestThing (0.00s)\n"}`,
+		`{"Action":"fail","Package":"github.com/z9-ai/z9/internal/app","Elapsed":0.12}`,
+	}, "\n")
+	resultEvt := harnessEventToMapWithState(harness.Event{
+		Type: harness.EventToolResult,
+		Data: harness.ToolResultData{
+			CallID:  "call-json-test",
+			Name:    "bash",
+			Content: output,
+			IsError: true,
+		},
+	}, state)
+	resultData := resultEvt["data"].(map[string]any)
+	summary, ok := resultData["test_summary"].(*webTestSummary)
+	if !ok || summary == nil {
+		t.Fatalf("expected JSON test summary, got %#v", resultData["test_summary"])
+	}
+	if summary.Status != "failed" || len(summary.Packages) != 1 || summary.Packages[0].Status != "failed" {
+		t.Fatalf("unexpected JSON summary: %#v", summary)
+	}
+	if len(summary.Failures) != 1 || !strings.Contains(summary.Failures[0], "TestThing") {
+		t.Fatalf("unexpected JSON failures: %#v", summary.Failures)
+	}
+}
+
+func TestWebStepEventForHarness(t *testing.T) {
+	evt := webStepEventForHarness(harness.Event{
+		Type: harness.EventToolCall,
+		Data: harness.ToolCallData{
+			ID:     "call-step",
+			Name:   "bash",
+			Input:  map[string]any{"command": "go test ./..."},
+			Status: "running",
+		},
+	})
+	if evt == nil || evt["event"] != "step_update" {
+		t.Fatalf("expected step_update event, got %#v", evt)
+	}
+	data := evt["data"].(map[string]any)
+	if data["status"] != "running" || !strings.Contains(fmt.Sprint(data["title"]), "go test ./...") {
+		t.Fatalf("unexpected step data: %#v", data)
+	}
+}
+
 func TestWebGoalEventFromMetadata(t *testing.T) {
 	evt := webGoalEventFromMetadata(map[string]any{
 		"goal_id":      "goal-1",
@@ -949,6 +1056,7 @@ func TestChatPageContainsEnhancedToolTimelineUI(t *testing.T) {
 		"var toolCards={}",
 		"var changes=[]",
 		"var testSummaries=[]",
+		"var planSteps=[]",
 		"var activeGoal=null",
 		"function setInspectorTab",
 		"function buildToolCard",
@@ -964,11 +1072,14 @@ func TestChatPageContainsEnhancedToolTimelineUI(t *testing.T) {
 		"function renderMCP",
 		"function recommendSessions",
 		"function renderGoals",
+		"function renderSteps",
+		"function recordStep",
 		"function handleGoalUpdate",
 		"function toolSection",
 		"function addFlow",
 		`<span>Changes</span><span id="chgCount">0</span>`,
 		`<span>Plan / Goal</span><span id="goalCount">0</span>`,
+		`<span>Steps</span><span id="stepCount">0</span>`,
 		`<span>Diagnostics</span><span id="diagCount">0</span>`,
 		`<span>Tests</span><span id="testCount">0</span>`,
 		`<span>Git</span><span id="gitBranch">unknown</span>`,

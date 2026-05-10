@@ -108,13 +108,22 @@ type webTestPackageInfo struct {
 	Duration string `json:"duration,omitempty"`
 }
 
+type webGitFileSummary struct {
+	Path      string                  `json:"path"`
+	Staged    string                  `json:"staged,omitempty"`
+	Unstaged  string                  `json:"unstaged,omitempty"`
+	Lines     []webPermissionDiffLine `json:"lines,omitempty"`
+	Truncated bool                    `json:"truncated,omitempty"`
+}
+
 type webGitSummary struct {
-	Branch        string `json:"branch"`
-	DirtyFiles    int    `json:"dirty_files"`
-	StagedFiles   int    `json:"staged_files"`
-	LastCommit    string `json:"last_commit,omitempty"`
-	LastCommitMsg string `json:"last_commit_message,omitempty"`
-	Error         string `json:"error,omitempty"`
+	Branch        string              `json:"branch"`
+	DirtyFiles    int                 `json:"dirty_files"`
+	StagedFiles   int                 `json:"staged_files"`
+	LastCommit    string              `json:"last_commit,omitempty"`
+	LastCommitMsg string              `json:"last_commit_message,omitempty"`
+	Error         string              `json:"error,omitempty"`
+	Files         []webGitFileSummary `json:"files"`
 }
 
 type webLogSummary struct {
@@ -146,6 +155,8 @@ const (
 	webRuntimeLogLimit  = 50
 	webRuntimeLogMaxLen = 240
 	webTestFailureLimit = 8
+	webGitFileLimit     = 8
+	webGitDiffLineLimit = 80
 )
 
 var goTestPackageLineRE = regexp.MustCompile(`^(ok|FAIL|\?)\s+(\S+)(?:\s+([0-9.]+s|\[[^\]]+\]))?`)
@@ -423,32 +434,43 @@ func webMessageText(msg types.Message) string {
 }
 
 func webGitSummaryFor(workingDir string) webGitSummary {
-	out := webGitSummary{Branch: "unknown"}
+	out := webGitSummary{Branch: "unknown", Files: []webGitFileSummary{}}
 	if strings.TrimSpace(workingDir) == "" {
 		out.Error = "working directory unavailable"
 		return out
 	}
 	branch, err := runGitSummaryCommand(workingDir, "rev-parse", "--abbrev-ref", "HEAD")
 	if err != nil {
-		out.Error = err.Error()
-		return out
+		if fallback, fallbackErr := runGitSummaryCommand(workingDir, "symbolic-ref", "--short", "HEAD"); fallbackErr == nil {
+			branch = fallback
+		} else {
+			out.Error = err.Error()
+		}
 	}
 	out.Branch = strings.TrimSpace(branch)
 	if out.Branch == "" {
 		out.Branch = "unknown"
 	}
 	if status, err := runGitSummaryCommand(workingDir, "status", "--porcelain"); err == nil {
-		for _, line := range strings.Split(status, "\n") {
-			if len(line) < 2 {
-				continue
-			}
-			if line[0] != ' ' && line[0] != '?' {
+		out.Files = parseWebGitStatus(status)
+		for i := range out.Files {
+			file := &out.Files[i]
+			if file.Staged != "" {
 				out.StagedFiles++
 			}
-			if line[1] != ' ' || line[0] == '?' {
+			if file.Unstaged != "" {
 				out.DirtyFiles++
 			}
 		}
+		if diff, err := runGitSummaryCommand(workingDir, "diff", "--no-ext-diff", "--unified=3"); err == nil {
+			attachWebGitDiff(out.Files, diff)
+		}
+		if stagedDiff, err := runGitSummaryCommand(workingDir, "diff", "--cached", "--no-ext-diff", "--unified=3"); err == nil {
+			attachWebGitDiff(out.Files, stagedDiff)
+		}
+	} else {
+		out.Error = err.Error()
+		return out
 	}
 	if commit, err := runGitSummaryCommand(workingDir, "log", "-1", "--pretty=format:%h%x00%s"); err == nil {
 		parts := strings.SplitN(commit, "\x00", 2)
@@ -458,6 +480,117 @@ func webGitSummaryFor(workingDir string) webGitSummary {
 		}
 	}
 	return out
+}
+
+func parseWebGitStatus(status string) []webGitFileSummary {
+	files := []webGitFileSummary{}
+	for _, line := range strings.Split(status, "\n") {
+		if len(line) < 3 {
+			continue
+		}
+		path := strings.TrimSpace(line[3:])
+		if idx := strings.LastIndex(path, " -> "); idx >= 0 {
+			path = strings.TrimSpace(path[idx+4:])
+		}
+		if path == "" {
+			continue
+		}
+		item := webGitFileSummary{Path: path}
+		if line[0] != ' ' && line[0] != '?' {
+			item.Staged = gitStatusName(line[0])
+		}
+		if line[1] != ' ' || line[0] == '?' {
+			if line[0] == '?' {
+				item.Unstaged = "untracked"
+			} else {
+				item.Unstaged = gitStatusName(line[1])
+			}
+		}
+		files = append(files, item)
+		if len(files) >= webGitFileLimit {
+			break
+		}
+	}
+	return files
+}
+
+func gitStatusName(b byte) string {
+	switch b {
+	case 'M':
+		return "modified"
+	case 'A':
+		return "added"
+	case 'D':
+		return "deleted"
+	case 'R':
+		return "renamed"
+	case 'C':
+		return "copied"
+	case 'U':
+		return "unmerged"
+	case '?':
+		return "untracked"
+	}
+	if b == 0 || b == ' ' {
+		return ""
+	}
+	return string(b)
+}
+
+func attachWebGitDiff(files []webGitFileSummary, diff string) {
+	if len(files) == 0 || strings.TrimSpace(diff) == "" {
+		return
+	}
+	index := make(map[string]int, len(files))
+	for i, file := range files {
+		index[file.Path] = i
+	}
+	var current string
+	for _, raw := range strings.Split(diff, "\n") {
+		line := strings.TrimRight(raw, "\r")
+		if strings.HasPrefix(line, "diff --git ") {
+			current = ""
+			parts := strings.Fields(line)
+			if len(parts) >= 4 {
+				current = strings.TrimPrefix(parts[3], "b/")
+			}
+			continue
+		}
+		if strings.HasPrefix(line, "+++ b/") {
+			current = strings.TrimPrefix(line, "+++ b/")
+			continue
+		}
+		if strings.HasPrefix(line, "--- a/") && current == "" {
+			current = strings.TrimPrefix(line, "--- a/")
+			continue
+		}
+		if current == "" || strings.HasPrefix(line, "index ") || strings.HasPrefix(line, "+++") || strings.HasPrefix(line, "---") {
+			continue
+		}
+		pos, ok := index[current]
+		if !ok {
+			continue
+		}
+		kind := "context"
+		text := line
+		switch {
+		case strings.HasPrefix(line, "+"):
+			kind = "add"
+			text = strings.TrimPrefix(line, "+")
+		case strings.HasPrefix(line, "-"):
+			kind = "remove"
+			text = strings.TrimPrefix(line, "-")
+		case strings.HasPrefix(line, "@@"):
+			text = line
+		case strings.HasPrefix(line, " "):
+			text = strings.TrimPrefix(line, " ")
+		}
+		if len(files[pos].Lines) >= webGitDiffLineLimit {
+			files[pos].Truncated = true
+			continue
+		}
+		files[pos].Lines = append(files[pos].Lines, webPermissionDiffLine{Type: kind, Text: text})
+	}
 }
 
 func runGitSummaryCommand(workingDir string, args ...string) (string, error) {
@@ -558,6 +691,20 @@ func (s *webServer) runtimeLogSummary(hooks commands.HookSummary) webLogSummary 
 	return out
 }
 
+func webStepEvent(status, title string) map[string]any {
+	status = strings.TrimSpace(status)
+	title = strings.TrimSpace(title)
+	if status == "" || title == "" {
+		return nil
+	}
+	return map[string]any{"event": "step_update", "data": map[string]any{
+		"id":           fmt.Sprintf("step_%d", time.Now().UnixNano()),
+		"status":       status,
+		"title":        truncateForWebEvent(title, 160),
+		"timestamp_ms": time.Now().UnixMilli(),
+	}}
+}
+
 func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 
@@ -608,7 +755,7 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 		MCP:           commands.MCPSummary{Servers: []commands.MCPServerInfo{}},
 		GoalScheduler: commands.GoalSchedulerSummary{State: "stopped"},
 		Goals:         []commands.GoalInfo{},
-		Git:           webGitSummary{Branch: "unknown"},
+		Git:           webGitSummary{Branch: "unknown", Files: []webGitFileSummary{}},
 		Logs:          webLogSummary{RecentErrors: []string{}},
 	}
 	if s.cfg != nil {
@@ -813,6 +960,34 @@ func webStatusEventForHarness(sessionID string, ws *webSession, event harness.Ev
 		return webStatusEvent(sessionID, ws, true, nil)
 	case harness.EventError, harness.EventBudgetExceeded:
 		return webStatusEvent(sessionID, ws, false, nil)
+	}
+	return nil
+}
+
+func webStepEventForHarness(event harness.Event) map[string]any {
+	switch event.Type {
+	case harness.EventTurnStarted:
+		if turn, ok := event.Data.(int); ok {
+			return webStepEvent("running", fmt.Sprintf("Turn %d", turn))
+		}
+	case harness.EventTurnComplete:
+		return webStepEvent("complete", "Turn complete")
+	case harness.EventToolCall:
+		if td, ok := event.Data.(harness.ToolCallData); ok {
+			return webStepEvent("running", "Run "+td.Name+": "+webToolTarget(td.Name, td.Input))
+		}
+	case harness.EventToolResult:
+		if tr, ok := event.Data.(harness.ToolResultData); ok {
+			status := "complete"
+			if tr.IsError {
+				status = "failed"
+			}
+			return webStepEvent(status, "Finish "+tr.Name+": "+webToolResultTarget(tr))
+		}
+	case harness.EventError:
+		if errStr, ok := event.Data.(string); ok {
+			return webStepEvent("failed", errStr)
+		}
 	}
 	return nil
 }
@@ -1254,6 +1429,10 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 				statusEvt := webStatusEventForHarness(req.SessionID, ws, event)
 				if statusEvt != nil {
 					pr.appendEvent(statusEvt)
+				}
+				stepEvt := webStepEventForHarness(event)
+				if stepEvt != nil {
+					pr.appendEvent(stepEvt)
 				}
 			}
 		}
@@ -1798,6 +1977,9 @@ func webTestSummaryForTool(name string, input map[string]any, output string, isE
 	if !strings.Contains(command, "go test") {
 		return nil
 	}
+	if summary := webGoTestJSONSummary(command, output, isErr); summary != nil {
+		return summary
+	}
 	summary := &webTestSummary{
 		Command: command,
 		Status:  "passed",
@@ -1845,6 +2027,70 @@ func webTestSummaryForTool(name string, input map[string]any, output string, isE
 		}
 	}
 	if len(summary.Packages) == 0 && len(summary.Failures) == 0 && strings.TrimSpace(output) == "" {
+		return nil
+	}
+	return summary
+}
+
+func webGoTestJSONSummary(command, output string, isErr bool) *webTestSummary {
+	lines := splitWebLines(output)
+	summary := &webTestSummary{Command: command, Status: "passed"}
+	if isErr {
+		summary.Status = "failed"
+	}
+	seenJSON := false
+	packages := make(map[string]int)
+	type goTestJSONEvent struct {
+		Action  string  `json:"Action"`
+		Package string  `json:"Package"`
+		Test    string  `json:"Test"`
+		Output  string  `json:"Output"`
+		Elapsed float64 `json:"Elapsed"`
+	}
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+		if line == "" || !strings.HasPrefix(line, "{") {
+			continue
+		}
+		var evt goTestJSONEvent
+		if err := json.Unmarshal([]byte(line), &evt); err != nil {
+			continue
+		}
+		seenJSON = true
+		pkg := strings.TrimSpace(evt.Package)
+		switch evt.Action {
+		case "pass", "fail", "skip":
+			if pkg == "" {
+				continue
+			}
+			status := map[string]string{"pass": "passed", "fail": "failed", "skip": "skipped"}[evt.Action]
+			item := webTestPackageInfo{Package: pkg, Status: status}
+			if evt.Elapsed > 0 {
+				item.Duration = fmt.Sprintf("%.2fs", evt.Elapsed)
+			}
+			if pos, ok := packages[pkg]; ok {
+				summary.Packages[pos] = item
+			} else {
+				packages[pkg] = len(summary.Packages)
+				summary.Packages = append(summary.Packages, item)
+			}
+			if evt.Action == "fail" {
+				summary.Status = "failed"
+			}
+		case "output":
+			text := strings.TrimSpace(evt.Output)
+			if text == "" {
+				continue
+			}
+			if strings.HasPrefix(text, "--- FAIL:") || strings.HasPrefix(text, "FAIL") || strings.Contains(text, "panic:") {
+				if len(summary.Failures) < webTestFailureLimit {
+					summary.Failures = append(summary.Failures, truncateForWebEvent(text, 240))
+				}
+				summary.Status = "failed"
+			}
+		}
+	}
+	if !seenJSON {
 		return nil
 	}
 	return summary
@@ -1922,6 +2168,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
 .tc.call{border-left:3px solid var(--accent)}.tc.result{border-left:3px solid var(--green)}.tc.err{border-left:3px solid var(--red)}
 .tc .sp{display:inline-block;width:14px;height:14px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .6s linear infinite;vertical-align:middle;margin-right:6px}
 .tc-bd pre{font-family:var(--mono);font-size:12px;margin:0;white-space:pre-wrap;word-break:break-all}.tool-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:10px}.tool-meta .mi{border:1px solid var(--border);border-radius:6px;background:var(--bg2);padding:6px 8px;min-width:0}.tool-meta .mk{font-size:10px;color:var(--text2);text-transform:uppercase;margin-bottom:2px}.tool-meta .mv{font-family:var(--mono);font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tool-section{border:1px solid var(--border);border-radius:6px;overflow:hidden;background:#0d1117;margin-top:8px}.tool-section-hd{display:flex;align-items:center;gap:8px;justify-content:space-between;padding:6px 8px;background:var(--bg2);border-bottom:1px solid var(--border);font-size:11px;color:var(--text2);text-transform:uppercase}.tool-actions{display:flex;gap:6px}.tool-copy,.tool-more{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:5px;padding:2px 7px;font-size:11px;cursor:pointer;text-transform:none}.tool-copy:hover,.tool-more:hover{border-color:var(--accent);color:var(--text)}.tool-pre{padding:10px 12px;max-height:260px;overflow:auto}.tool-pre.collapsed{max-height:150px;overflow:hidden}.ev{display:flex;align-items:center;gap:8px;margin:8px 0;color:var(--text2);font-size:12px;max-width:95%}.ev::before,.ev::after{content:'';height:1px;background:var(--border);flex:1}.ev span{white-space:nowrap}.ev.done span{color:var(--green)}.ev.usage span{font-family:var(--mono)}.goal-note{border:1px solid var(--border);border-left:3px solid var(--purple);border-radius:var(--radius);background:rgba(163,113,247,.08);padding:9px 12px;margin:8px 0;max-width:95%;display:grid;gap:4px}.goal-note .g-title{display:flex;align-items:center;gap:8px;font-size:13px}.goal-note .g-state{font-family:var(--mono);font-size:11px;border:1px solid rgba(163,113,247,.45);border-radius:999px;padding:1px 7px;color:var(--purple);text-transform:uppercase}.goal-note .g-desc{font-size:12px;color:var(--text);line-height:1.45}.goal-note .g-id{font-family:var(--mono);font-size:11px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.plan-card{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:9px;display:grid;gap:7px;margin-bottom:8px}.plan-top{display:flex;align-items:center;gap:8px;min-width:0}.plan-state{font-size:10px;text-transform:uppercase;border:1px solid var(--border);border-radius:999px;padding:1px 6px;color:var(--text2);white-space:nowrap}.plan-state.active{color:var(--green);border-color:rgba(63,185,80,.45)}.plan-state.paused,.plan-state.budget_limited{color:var(--orange);border-color:rgba(210,153,29,.45)}.plan-state.complete{color:var(--green);border-color:rgba(63,185,80,.45)}.plan-state.failed{color:var(--red);border-color:rgba(248,81,73,.45)}.plan-title{font-size:12px;color:var(--text);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.plan-id{font-family:var(--mono);font-size:11px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.plan-progress{height:5px;border-radius:999px;background:var(--bg3);overflow:hidden}.plan-progress span{display:block;height:100%;background:var(--accent);width:0}.plan-meta{font-family:var(--mono);font-size:11px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.goal-list,.diag-list,.test-list,.git-list,.log-list{display:flex;flex-direction:column;gap:8px}.goal-row,.diag-row,.test-row,.git-row,.log-row{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:8px;display:grid;gap:5px}.goal-row .goal-title,.diag-title,.test-title{font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.goal-row .goal-meta,.diag-meta,.test-meta,.git-meta,.log-meta{font-size:11px;color:var(--text2);font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.diag-sev,.test-state{font-size:10px;text-transform:uppercase;border:1px solid var(--border);border-radius:999px;padding:1px 6px;white-space:nowrap}.diag-sev.error,.test-state.failed{color:var(--red);border-color:rgba(248,81,73,.45)}.diag-sev.warning{color:var(--orange);border-color:rgba(210,153,29,.45)}.test-state.passed{color:var(--green);border-color:rgba(63,185,80,.45)}.test-row{cursor:pointer}.test-row:hover{border-color:var(--accent)}.chg-list{display:flex;flex-direction:column;gap:8px}.chg-row{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:8px;display:grid;gap:6px;cursor:pointer}.chg-row:hover{border-color:var(--accent)}.chg-top{display:flex;align-items:center;gap:7px;min-width:0}.chg-kind{font-size:10px;color:var(--text);border:1px solid var(--border);border-radius:999px;padding:1px 6px;text-transform:uppercase;white-space:nowrap}.chg-kind.write{color:var(--green);border-color:rgba(63,185,80,.45)}.chg-kind.edit,.chg-kind.patch{color:var(--orange);border-color:rgba(210,153,29,.45)}.chg-file{font-family:var(--mono);font-size:12px;color:var(--accent);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.chg-meta{font-size:11px;color:var(--text2);font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.chg-summary{font-size:12px;color:var(--text2);line-height:1.4}.chg-mini{border:1px solid var(--border);border-radius:6px;overflow:hidden;max-height:118px;background:#0d1117}.chg-mini-line{display:block;padding:1px 8px;font-family:var(--mono);font-size:11px;white-space:pre;overflow:hidden;text-overflow:ellipsis}.chg-mini-line.add{color:var(--green);background:rgba(63,185,80,.08)}.chg-mini-line.remove{color:var(--red);background:rgba(248,81,73,.08)}.chg-mini-line.context{color:var(--text2)}.tc.focus{box-shadow:0 0 0 1px var(--accent),0 0 0 4px rgba(88,166,255,.12)}
+.step-list{display:flex;flex-direction:column;gap:8px}.step-row{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:8px;display:grid;gap:5px}.step-title{font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.step-meta{font-size:11px;color:var(--text2);font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.step-state{font-size:10px;text-transform:uppercase;border:1px solid var(--border);border-radius:999px;padding:1px 6px;white-space:nowrap}.step-state.running{color:var(--accent);border-color:rgba(88,166,255,.45)}.step-state.complete{color:var(--green);border-color:rgba(63,185,80,.45)}.step-state.failed{color:var(--red);border-color:rgba(248,81,73,.45)}.test-state.skipped,.chg-kind.git{color:var(--orange);border-color:rgba(210,153,29,.45)}
 .perm{border-left:3px solid var(--orange)}.perm .tc-bd{display:block}.perm-diff{margin-top:10px;border:1px solid var(--border);border-radius:6px;overflow:hidden;background:var(--bg)}.perm-meta{padding:6px 10px;border-bottom:1px solid var(--border);font-size:12px;color:var(--text2);font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.perm-diff-body{margin:0;max-height:260px;overflow:auto;background:#0d1117;font-family:var(--mono);font-size:12px;line-height:1.45}.perm-line{display:block;padding:1px 10px;white-space:pre-wrap;word-break:break-word}.perm-line.add{color:var(--green);background:rgba(63,185,80,.08)}.perm-line.remove{color:var(--red);background:rgba(248,81,73,.08)}.perm-line.context{color:var(--text2)}.perm-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.perm-actions button{padding:6px 10px;border:1px solid var(--border);border-radius:6px;background:var(--bg3);color:var(--text);cursor:pointer;font-size:12px}.perm-actions button:hover{border-color:var(--accent)}.perm-actions button.deny:hover{border-color:var(--red);color:var(--red)}.perm-res{margin-top:8px;font-size:12px;color:var(--text2)}
 .tb{display:flex;align-items:center;gap:10px;margin:14px 0;color:var(--text2)}.tb::before,.tb::after{content:'';flex:1;height:1px;background:var(--border)}.tb span{font-size:11px;font-weight:600;white-space:nowrap}
 .eb{background:rgba(248,81,73,.08);border:1px solid rgba(248,81,73,.3);border-radius:var(--radius);padding:10px 14px;margin:8px 0;font-size:13px;color:var(--red)}
@@ -2067,6 +2314,10 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
       <div id="goalCurrent"><div class="empty">No active goal</div></div>
       <div class="goal-list" id="goalList"></div>
     </div>
+    <div class="sec" data-panel="goal">
+      <div class="sec-hd"><span>Steps</span><span id="stepCount">0</span></div>
+      <div class="step-list" id="stepList"><div class="empty">No steps yet</div></div>
+    </div>
     <div class="sec" data-panel="changes">
       <div class="sec-hd"><span>Changes</span><span id="chgCount">0</span></div>
       <div class="chg-list" id="chgList"><div class="empty">No file changes yet</div></div>
@@ -2110,7 +2361,9 @@ var cmdFilter='all';
 var toolCards={};
 var changes=[];
 var testSummaries=[];
+var planSteps=[];
 var changeSeq=0;
+var stepSeq=0;
 var activeGoal=null;
 var inspectorTab='runtime';
 var inspectorCollapsed=false;
@@ -2231,6 +2484,7 @@ function renderStatus(){
   renderLSP();
   renderMCP();
   renderGoals();
+  renderSteps();
   renderDiagnostics();
   renderGit();
   renderLogs();
@@ -2566,6 +2820,30 @@ function renderGit(){
     row.appendChild(meta);
     host.appendChild(row);
   }
+  var files=git.files||[];
+  for(var j=0;j<files.length&&j<8;j++){
+    var f=files[j]||{};
+    var row2=document.createElement('div');
+    row2.className='chg-row';
+    var top=document.createElement('div');
+    top.className='chg-top';
+    var kind=document.createElement('span');
+    kind.className='chg-kind git';
+    kind.textContent='git';
+    top.appendChild(kind);
+    var path=document.createElement('div');
+    path.className='chg-file';
+    path.textContent=f.path||'-';
+    path.title=f.path||'-';
+    top.appendChild(path);
+    row2.appendChild(top);
+    var meta2=document.createElement('div');
+    meta2.className='chg-meta';
+    meta2.textContent=[f.staged?'staged '+f.staged:'',f.unstaged?'worktree '+f.unstaged:''].filter(Boolean).join(' / ')||'changed';
+    row2.appendChild(meta2);
+    if(f.lines&&f.lines.length)row2.appendChild(changePreview(f.lines));
+    host.appendChild(row2);
+  }
 }
 
 function renderLogs(){
@@ -2638,6 +2916,52 @@ function renderGoals(){
     none.textContent='No queued or recent goals';
     listHost.appendChild(none);
   }
+}
+
+function renderSteps(){
+  var host=document.getElementById('stepList');if(!host)return;
+  setText('stepCount',planSteps.length+' steps');
+  host.innerHTML='';
+  if(!planSteps.length){
+    var empty=document.createElement('div');
+    empty.className='empty';
+    empty.textContent='No steps yet';
+    host.appendChild(empty);
+    return;
+  }
+  for(var i=0;i<planSteps.length&&i<12;i++){
+    var step=planSteps[i]||{};
+    var row=document.createElement('div');
+    row.className='step-row';
+    var title=document.createElement('div');
+    title.className='step-title';
+    var state=document.createElement('span');
+    state.className='step-state '+String(step.status||'');
+    state.textContent=step.status||'step';
+    title.appendChild(state);
+    var text=document.createElement('span');
+    text.textContent=' '+(step.title||'Untitled step');
+    title.appendChild(text);
+    row.appendChild(title);
+    var meta=document.createElement('div');
+    meta.className='step-meta';
+    meta.textContent=formatClock(step.time||Date.now());
+    row.appendChild(meta);
+    host.appendChild(row);
+  }
+}
+
+function recordStep(data){
+  if(!data||typeof data!=='object')return;
+  var item={
+    id:String(data.id||('step_'+(++stepSeq))),
+    status:String(data.status||'running'),
+    title:String(data.title||'Step'),
+    time:Number(data.timestamp_ms)||Date.now()
+  };
+  planSteps.unshift(item);
+  if(planSteps.length>30)planSteps=planSteps.slice(0,30);
+  renderSteps();
 }
 
 function findCurrentGoal(goals){
@@ -2914,7 +3238,7 @@ function loadSession(id){
   });
 }
 function restoreC(){
-  toolCards={};changes=[];testSummaries=[];changeSeq=0;activeGoal=null;renderChanges();renderTests();renderGoals();
+  toolCards={};changes=[];testSummaries=[];planSteps=[];changeSeq=0;stepSeq=0;activeGoal=null;renderChanges();renderTests();renderGoals();renderSteps();
   M.innerHTML='';var s=curS();
   if(s&&s.msgs&&s.msgs.length){for(var i=0;i<s.msgs.length;i++){var m=s.msgs[i];if(m.role==='user')addBlk('user',m.content);else if(m.role==='assistant')addBlk('assistant',md(m.content));else if(m.role==='turn')addTB(m.content);}}
   else{M.innerHTML='<div class="welcome" id="wel"><h2>Z9 Workbench</h2><p>Run coding tasks, inspect tool events, approve permissions, and use slash commands from one workspace.</p><div class="hints"><div class="hint" onclick="qs(this)">help me create a React component</div><div class="hint" onclick="qs(this)">find and fix bugs</div><div class="hint" onclick="qs(this)">refactor this file</div><div class="hint" onclick="qs(this)">run tests</div></div></div>';}
@@ -3062,6 +3386,7 @@ function handleEv(d){
     case 'error':addErr(typeof d.data==='string'?d.data:JSON.stringify(d.data));break;
     case 'turn_start':var td=d.data;if(td&&td.turn)addTB(td.turn);else addTB(d.data);break;
     case 'turn_done':addFlow('done','Turn complete');break;
+    case 'step_update':recordStep(d.data);break;
     case 'budget':addBud(d.data);break;
     case 'compact':addComp(d.data);break;
     case 'abort':addComp(d.data||'Command aborted');break;
@@ -3074,7 +3399,7 @@ function handleEv(d){
 
 function setInfo(t){var el=document.getElementById('sInfo');if(el)el.textContent=t;}
 
-function clearChat(){M.innerHTML='';streamBuf='';curBlock=null;toolCards={};changes=[];testSummaries=[];changeSeq=0;activeGoal=null;renderChanges();renderTests();renderGoals();persistC();sd();}
+function clearChat(){M.innerHTML='';streamBuf='';curBlock=null;toolCards={};changes=[];testSummaries=[];planSteps=[];changeSeq=0;stepSeq=0;activeGoal=null;renderChanges();renderTests();renderGoals();renderSteps();persistC();sd();}
 function handleExit(msg){
   if(curBlock)endBlk();
   addComp(msg||'Session closed');
@@ -3097,6 +3422,7 @@ function handleGoalUpdate(data){
     token_budget:Number(data.token_budget)||0,
     updated_at:data.updated_at||Date.now()
   };
+  recordStep({status:activeGoal.status==='failed'?'failed':(activeGoal.status==='complete'?'complete':'running'),title:'Goal '+activeGoal.status+': '+activeGoal.description,timestamp_ms:Date.now()});
   renderGoals();
   addGoalNote(activeGoal);
 }
@@ -3264,6 +3590,7 @@ function addTC(data){
   var c=buildToolCard(id,name,target,input,start);
   toolCards[id]=c;
   M.appendChild(c);
+  if(data.step)recordStep(data.step);
   addFlow('running','Tool running: '+name+(target&&target!==name?' - '+target:''));
   sd();
 }
@@ -3285,6 +3612,7 @@ function addTR(data){
   finishToolCard(c,{name:name,target:target,content:content,isError:isErr,doneAt:doneAt});
   if(!isErr&&data.diff)recordChange(data.diff,c,name,doneAt);
   if(data.test_summary)recordTestSummary(data.test_summary,c,doneAt);
+  if(data.step)recordStep(data.step);
   addFlow(isErr?'error':'done','Tool '+(isErr?'failed':'done')+': '+name);
   sd();
 }

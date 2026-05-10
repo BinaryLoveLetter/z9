@@ -531,3 +531,19 @@ Item 4 delivery:
 - LSP runtime merges project server definitions over defaults, keeps default fallback behavior, and supports disabling default servers by name.
 - `/doctor` and Web `/api/status` expose per-server source, command, state, patterns, and error summaries.
 - Verified with targeted package tests, full test suite, `go vet ./...`, and `git diff --check`.
+
+## 2026-05-10 Five-item plan completion update
+
+- Item 1 TUI `go vet` debt: completed and committed.
+- Item 2 Goal Scheduler queue consumption: completed and committed.
+- Item 3 MCP server runtime integration: completed and committed.
+- Item 4 LSP custom configuration: completed and committed.
+- Item 5 Web workbench enhancement: completed and ready to commit.
+
+Item 5 delivery:
+- Web status now exposes real Git worktree files with staged/worktree state and compact tracked-file diff snippets.
+- The Goal inspector has a Steps panel fed by turn/tool/error/goal lifecycle events.
+- Test summaries support both traditional `go test` text output and `go test -json` events.
+- Verified with targeted Web tests, full test suite, `go vet ./...`, `git diff --check`, and HTTP smoke against `http://localhost:9876`.
+
+Current planned five-item batch remaining work: none.
