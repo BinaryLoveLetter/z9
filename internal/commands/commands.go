@@ -67,6 +67,7 @@ type ServiceContext struct {
 	GoalFail         func(id string, reason string) error
 	SessionList      func() ([]types.Session, error)
 	HookSummary      func() HookSummary
+	SkillSummary     func() SkillSummary
 }
 
 // GoalInfo 目标信息（给命令层使用）
@@ -104,6 +105,22 @@ type HookSummary struct {
 	ByEvent       map[string]int    `json:"by_event"`
 	Handlers      []HookHandlerInfo `json:"handlers"`
 	Recent        []HookDiagnostic  `json:"recent"`
+}
+
+// SkillInfo 是已加载 Skill 的命令层安全摘要，不包含 skill.md 全文。
+type SkillInfo struct {
+	Name        string `json:"name"`
+	Path        string `json:"path,omitempty"`
+	Scope       string `json:"scope"`
+	Description string `json:"description,omitempty"`
+	WhenToUse   string `json:"when_to_use,omitempty"`
+}
+
+// SkillSummary 汇总已加载 Skills。
+type SkillSummary struct {
+	TotalSkills int            `json:"total_skills"`
+	ByScope     map[string]int `json:"by_scope"`
+	Skills      []SkillInfo    `json:"skills"`
 }
 
 // ============================================================================
@@ -691,6 +708,44 @@ func (h *doctorHandler) Handle(ctx context.Context, args []string, sessionCtx Co
 					sb.WriteString(fmt.Sprintf(" error=%s", latest.Error))
 				}
 				sb.WriteString("\n")
+			}
+		}
+
+		if h.svc.SkillSummary != nil {
+			summary := h.svc.SkillSummary()
+			sb.WriteString(fmt.Sprintf("\nSkills:      %d 已加载\n", summary.TotalSkills))
+			if len(summary.ByScope) > 0 {
+				scopes := make([]string, 0, len(summary.ByScope))
+				for scope := range summary.ByScope {
+					scopes = append(scopes, scope)
+				}
+				sort.Strings(scopes)
+				for _, scope := range scopes {
+					sb.WriteString(fmt.Sprintf("  %-18s %d\n", scope+":", summary.ByScope[scope]))
+				}
+			}
+			limit := len(summary.Skills)
+			if limit > 5 {
+				limit = 5
+			}
+			for i := 0; i < limit; i++ {
+				skill := summary.Skills[i]
+				name := strings.TrimSpace(skill.Name)
+				if name == "" {
+					name = "-"
+				}
+				scope := strings.TrimSpace(skill.Scope)
+				if scope == "" {
+					scope = "unknown"
+				}
+				sb.WriteString(fmt.Sprintf("  - %s [%s]", name, scope))
+				if desc := strings.TrimSpace(skill.Description); desc != "" {
+					sb.WriteString(fmt.Sprintf(" - %s", desc))
+				}
+				sb.WriteString("\n")
+			}
+			if len(summary.Skills) > limit {
+				sb.WriteString(fmt.Sprintf("  ... 另有 %d 个 Skill\n", len(summary.Skills)-limit))
 			}
 		}
 	}

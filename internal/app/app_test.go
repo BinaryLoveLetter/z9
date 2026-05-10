@@ -486,6 +486,53 @@ func TestBuildServiceContextIncludesHookSummary(t *testing.T) {
 	}
 }
 
+func TestBuildServiceContextIncludesSkillSummary(t *testing.T) {
+	workingDir := t.TempDir()
+	skillDir := filepath.Join(workingDir, ".z9", "skills", "project-rule")
+	if err := os.MkdirAll(skillDir, 0700); err != nil {
+		t.Fatalf("MkdirAll failed: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(skillDir, "skill.md"), []byte(`---
+name: project-rule
+description: 项目规则
+when_to_use: 处理本项目任务时
+---
+技能正文不应出现在状态摘要。
+`), 0600); err != nil {
+		t.Fatalf("WriteFile failed: %v", err)
+	}
+
+	application := &App{
+		Config: &config.Config{
+			WorkingDir: workingDir,
+			DataDir:    t.TempDir(),
+			MaxTurns:   5,
+		},
+		MultiProvider:  provider.NewMultiProvider(),
+		SandboxManager: sandbox.NewManager(sandbox.Config{Enabled: false}),
+		HookEngine:     hooks.NewEngine(),
+		SkillManager:   skills.NewManager(projectSkillRoots(workingDir), 4000),
+	}
+
+	svc := application.buildServiceContext()
+	if svc.SkillSummary == nil {
+		t.Fatal("SkillSummary callback should be set")
+	}
+	summary := svc.SkillSummary()
+	if summary.TotalSkills != 1 {
+		t.Fatalf("TotalSkills = %d, want 1", summary.TotalSkills)
+	}
+	if summary.ByScope["project"] != 1 {
+		t.Fatalf("ByScope = %#v", summary.ByScope)
+	}
+	if len(summary.Skills) != 1 || summary.Skills[0].Name != "project-rule" {
+		t.Fatalf("Skills = %#v", summary.Skills)
+	}
+	if strings.Contains(summary.Skills[0].Description, "技能正文") {
+		t.Fatalf("skill summary should not expose full content: %#v", summary.Skills[0])
+	}
+}
+
 func TestNewHarnessInjectsProjectSkills(t *testing.T) {
 	workingDir := t.TempDir()
 	skillDir := filepath.Join(workingDir, ".z9", "skills", "project-rule")

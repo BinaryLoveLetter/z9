@@ -589,6 +589,41 @@ go test ./...
 
 - 当前仍是单次 Harness 多轮循环闭环，还不是后台长期调度器。
 
+## 2026-05-10 P2 Skills 状态可见性
+
+### 完成内容
+
+1. 命令层安全摘要
+   - `ServiceContext` 新增 `SkillSummary` 回调。
+   - 新增 `SkillInfo` / `SkillSummary` 命令层结构，只暴露名称、路径、scope、描述和使用场景，不暴露 `skill.md` 全文。
+   - `/doctor` 会显示已加载 Skills 数量、scope 分布和前 5 个 Skill 摘要。
+
+2. App / Web 状态暴露
+   - App 会把 `skills.Manager` 的已加载列表映射为命令层安全摘要。
+   - Web `/api/status` 新增 `skills` 字段。
+   - Web Runtime 面板新增 Skills 数量、scope 汇总和已加载列表。
+
+### 新增测试
+
+- `/doctor` 输出 Skills 数量和摘要。
+- `buildServiceContext` 暴露 `SkillSummary` 回调，并确认状态摘要不包含 Skill 正文。
+- Web `/api/status` 返回 Skills 摘要 JSON。
+
+### 自检结果
+
+```powershell
+go test -count=1 ./internal/skills ./internal/commands ./internal/app
+go test ./...
+git diff --check
+```
+
+结果：全部通过。
+
+### 已知限制
+
+- 暂未从 `.z9.toml` 配置额外 skills roots。
+- TUI 当前通过统一 `/doctor` 查看 Skills 状态，尚未提供独立常驻面板。
+
 ## 2026-05-10 P1 Hooks 配置文件加载
 
 ### 完成内容

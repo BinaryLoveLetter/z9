@@ -475,6 +475,19 @@ func TestHandleStatus(t *testing.T) {
 				}},
 			}
 		},
+		SkillSummary: func() commands.SkillSummary {
+			return commands.SkillSummary{
+				TotalSkills: 1,
+				ByScope:     map[string]int{"project": 1},
+				Skills: []commands.SkillInfo{{
+					Name:        "project-rule",
+					Path:        workingDir + "/.z9/skills/project-rule",
+					Scope:       "project",
+					Description: "项目规则",
+					WhenToUse:   "处理本项目任务时",
+				}},
+			}
+		},
 	}
 	srv := &webServer{app: &App{
 		Config:          &config.Config{WorkingDir: workingDir},
@@ -505,7 +518,8 @@ func TestHandleStatus(t *testing.T) {
 			Type        string `json:"type"`
 			Category    string `json:"category"`
 		} `json:"commands"`
-		Hooks commands.HookSummary `json:"hooks"`
+		Hooks  commands.HookSummary  `json:"hooks"`
+		Skills commands.SkillSummary `json:"skills"`
 	}
 	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
 		t.Fatalf("decode status: %v", err)
@@ -537,6 +551,15 @@ func TestHandleStatus(t *testing.T) {
 	}
 	if len(got.Hooks.Recent) != 1 || got.Hooks.Recent[0].Outcome != "allow" {
 		t.Fatalf("unexpected hook diagnostics: %#v", got.Hooks.Recent)
+	}
+	if got.Skills.TotalSkills != 1 {
+		t.Fatalf("unexpected skill count: %d", got.Skills.TotalSkills)
+	}
+	if got.Skills.ByScope["project"] != 1 {
+		t.Fatalf("unexpected skill scopes: %#v", got.Skills.ByScope)
+	}
+	if len(got.Skills.Skills) != 1 || got.Skills.Skills[0].Name != "project-rule" {
+		t.Fatalf("unexpected skills: %#v", got.Skills.Skills)
 	}
 	if len(got.Commands) == 0 {
 		t.Fatal("expected commands in status response")

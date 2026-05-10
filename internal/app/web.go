@@ -328,14 +328,15 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 		Priority     int    `json:"priority"`
 	}
 	type statusInfo struct {
-		Model          string               `json:"model"`
-		Provider       string               `json:"provider"`
-		WorkingDir     string               `json:"working_dir"`
-		PermissionMode string               `json:"permission_mode"`
-		SandboxLevel   string               `json:"sandbox_level"`
-		MaxTurns       int                  `json:"max_turns"`
-		Commands       []commandInfo        `json:"commands"`
-		Hooks          commands.HookSummary `json:"hooks"`
+		Model          string                `json:"model"`
+		Provider       string                `json:"provider"`
+		WorkingDir     string                `json:"working_dir"`
+		PermissionMode string                `json:"permission_mode"`
+		SandboxLevel   string                `json:"sandbox_level"`
+		MaxTurns       int                   `json:"max_turns"`
+		Commands       []commandInfo         `json:"commands"`
+		Hooks          commands.HookSummary  `json:"hooks"`
+		Skills         commands.SkillSummary `json:"skills"`
 	}
 
 	out := statusInfo{
@@ -347,6 +348,10 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 			ByEvent:  map[string]int{},
 			Handlers: []commands.HookHandlerInfo{},
 			Recent:   []commands.HookDiagnostic{},
+		},
+		Skills: commands.SkillSummary{
+			ByScope: map[string]int{},
+			Skills:  []commands.SkillInfo{},
 		},
 	}
 	if s.cfg != nil {
@@ -382,9 +387,15 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 		if svc.HookSummary != nil {
 			out.Hooks = svc.HookSummary()
 		}
+		if svc.SkillSummary != nil {
+			out.Skills = svc.SkillSummary()
+		}
 	}
 	if s.app != nil && s.app.HookEngine != nil && out.Hooks.TotalHandlers == 0 && len(out.Hooks.Recent) == 0 {
 		out.Hooks = hookSummaryForCommands(s.app.HookEngine)
+	}
+	if s.app != nil && s.app.SkillManager != nil && out.Skills.TotalSkills == 0 && len(out.Skills.Skills) == 0 {
+		out.Skills = skillSummaryForCommands(s.app.SkillManager)
 	}
 	if s.app != nil && s.app.SandboxManager != nil {
 		out.SandboxLevel = s.app.SandboxManager.Level().String()
@@ -1388,6 +1399,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
 .chat{flex:1;display:flex;flex-direction:column;min-width:0}
 .quickbar{display:flex;align-items:center;gap:8px;padding:8px 16px;background:var(--bg2);border-bottom:1px solid var(--border);min-height:42px;overflow-x:auto;flex-shrink:0}.quickbar .qt{font-size:11px;font-weight:600;text-transform:uppercase;color:var(--text2);white-space:nowrap}#quickList{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.qbtn{border:1px solid var(--border);background:var(--bg3);color:var(--text);border-radius:6px;padding:5px 9px;font-size:12px;cursor:pointer;white-space:nowrap}.qbtn:hover{border-color:var(--accent);color:#fff}
 .inspector{background:var(--bg2);border-left:1px solid var(--border);display:flex;flex-direction:column;overflow-y:auto;min-width:0}.sec{border-bottom:1px solid var(--border);padding:12px 14px}.sec-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text2);letter-spacing:0}.kv{display:grid;gap:8px}.kv-row{display:grid;grid-template-columns:92px minmax(0,1fr);gap:10px;align-items:start;font-size:12px}.kv-k{color:var(--text2)}.kv-v{color:var(--text);font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kv-v.wrap{white-space:normal;word-break:break-all}.metric-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.metric{border:1px solid var(--border);border-radius:6px;padding:8px;background:var(--bg)}.metric .m-k{font-size:11px;color:var(--text2);margin-bottom:4px}.metric .m-v{font-size:13px;font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cmd-tools{display:grid;gap:8px;margin-bottom:10px}.cmd-search{width:100%;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);padding:7px 9px;font-size:12px;outline:none}.cmd-search:focus{border-color:var(--accent)}.cmd-tabs{display:flex;gap:6px;flex-wrap:wrap}.cmd-tab{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:999px;padding:3px 8px;font-size:11px;cursor:pointer}.cmd-tab:hover{border-color:var(--accent);color:var(--text)}.cmd-tab.active{background:var(--accent);border-color:var(--accent);color:#fff}.cmd-list{display:flex;flex-direction:column;gap:8px}.cmd-row{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:8px;display:grid;gap:6px}.cmd-top{display:flex;align-items:center;gap:8px}.cmd-name{font-family:var(--mono);font-size:12px;color:var(--accent)}.cmd-type{margin-left:auto;font-size:10px;color:var(--text2);border:1px solid var(--border);border-radius:999px;padding:1px 6px}.cmd-cat{font-size:10px;color:var(--text2);border:1px solid var(--border);border-radius:999px;padding:1px 6px}.cmd-desc{font-size:12px;color:var(--text2);line-height:1.45}.cmd-actions{display:flex;gap:6px}.mini{border:1px solid var(--border);background:var(--bg3);color:var(--text);border-radius:6px;padding:4px 8px;font-size:11px;cursor:pointer}.mini:hover{border-color:var(--accent)}.mini.primary{background:var(--accent);border-color:var(--accent);color:#fff}.empty{font-size:12px;color:var(--text2);line-height:1.5}
+.skill-list{display:flex;flex-direction:column;gap:8px}.skill-row{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:8px;display:grid;gap:5px}.skill-top{display:flex;align-items:center;gap:8px;min-width:0}.skill-name{font-family:var(--mono);font-size:12px;color:var(--accent);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.skill-scope{margin-left:auto;font-size:10px;color:var(--text2);border:1px solid var(--border);border-radius:999px;padding:1px 6px;white-space:nowrap}.skill-desc{font-size:12px;color:var(--text2);line-height:1.45}.skill-path{font-family:var(--mono);font-size:11px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .msgs{flex:1;overflow-y:auto;padding:16px 24px}
 .welcome{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;text-align:center;gap:16px}
 .welcome h2{font-size:24px;font-weight:600}.welcome p{color:var(--text2);font-size:14px;max-width:400px;line-height:1.6}
@@ -1494,7 +1506,13 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
         <div class="metric"><div class="m-k">Sandbox</div><div class="m-v" id="rtSandbox">unknown</div></div>
         <div class="metric"><div class="m-k">Hooks</div><div class="m-v" id="rtHooks">0 loaded</div></div>
         <div class="metric"><div class="m-k">Last Hook</div><div class="m-v" id="rtHookLast">none</div></div>
+        <div class="metric"><div class="m-k">Skills</div><div class="m-v" id="rtSkills">0 loaded</div></div>
+        <div class="metric"><div class="m-k">Skill Scopes</div><div class="m-v" id="rtSkillScopes">none</div></div>
       </div>
+    </div>
+    <div class="sec">
+      <div class="sec-hd"><span>Skills</span><span id="skillCount">0</span></div>
+      <div class="skill-list" id="skillList"><div class="empty">No skills loaded</div></div>
     </div>
     <div class="sec">
       <div class="sec-hd"><span>Workspace</span></div>
@@ -1605,6 +1623,12 @@ function renderStatus(){
   }else{
     setText('rtHookLast','none');
   }
+  var skills=d.skills||{};
+  var skillTotal=skills.total_skills||0;
+  setText('rtSkills',skillTotal+' loaded');
+  setText('skillCount',skillTotal);
+  setText('rtSkillScopes',skillScopeText(skills.by_scope||{}));
+  renderSkills();
   renderRuntime();
 }
 function applyStatusEvent(d){
@@ -1640,6 +1664,63 @@ function renderRuntime(){
   var liveCount=M?M.querySelectorAll('.mb').length:sessionMsgCount(s);
   setText('rtMessages',liveCount+' local / '+serverMsgCount(sid)+' remote');
   setText('sessCount',Object.keys(sess).length);
+}
+function skillScopeText(byScope){
+  var keys=Object.keys(byScope||{}).sort();
+  if(!keys.length)return'none';
+  var parts=[];
+  for(var i=0;i<keys.length;i++)parts.push(keys[i]+':'+byScope[keys[i]]);
+  return parts.join(' ');
+}
+function renderSkills(){
+  var host=document.getElementById('skillList');if(!host)return;
+  var summary=statusData&&statusData.skills?statusData.skills:{};
+  var list=summary.skills||[];
+  host.innerHTML='';
+  if(!list.length){
+    var empty=document.createElement('div');
+    empty.className='empty';
+    empty.textContent='No skills loaded';
+    host.appendChild(empty);
+    return;
+  }
+  var limit=Math.min(list.length,8);
+  for(var i=0;i<limit;i++){
+    var skill=list[i]||{};
+    var row=document.createElement('div');
+    row.className='skill-row';
+    var top=document.createElement('div');
+    top.className='skill-top';
+    var name=document.createElement('div');
+    name.className='skill-name';
+    name.textContent=skill.name||'-';
+    top.appendChild(name);
+    var scope=document.createElement('div');
+    scope.className='skill-scope';
+    scope.textContent=(skill.scope||'unknown').toString().toUpperCase();
+    top.appendChild(scope);
+    row.appendChild(top);
+    if(skill.description){
+      var desc=document.createElement('div');
+      desc.className='skill-desc';
+      desc.textContent=skill.description;
+      row.appendChild(desc);
+    }
+    if(skill.path){
+      var path=document.createElement('div');
+      path.className='skill-path';
+      path.textContent=skill.path;
+      path.title=skill.path;
+      row.appendChild(path);
+    }
+    host.appendChild(row);
+  }
+  if(list.length>limit){
+    var more=document.createElement('div');
+    more.className='empty';
+    more.textContent='+'+(list.length-limit)+' more skills';
+    host.appendChild(more);
+  }
 }
 function renderQuickActions(){
   var host=document.getElementById('quickList');if(!host)return;

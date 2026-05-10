@@ -419,6 +419,9 @@ func (a *App) buildServiceContext() *commands.ServiceContext {
 		HookSummary: func() commands.HookSummary {
 			return hookSummaryForCommands(a.HookEngine)
 		},
+		SkillSummary: func() commands.SkillSummary {
+			return skillSummaryForCommands(a.SkillManager)
+		},
 	}
 
 	if a.GoalManager != nil {
@@ -567,6 +570,31 @@ func hookSummaryForCommands(engine *hooks.Engine) commands.HookSummary {
 			DurationMS: diag.DurationMS,
 			Error:      diag.Error,
 			StartedAt:  diag.StartedAt,
+		})
+	}
+	return out
+}
+
+func skillSummaryForCommands(manager *skills.Manager) commands.SkillSummary {
+	out := commands.SkillSummary{
+		ByScope: map[string]int{},
+		Skills:  []commands.SkillInfo{},
+	}
+	if manager == nil {
+		return out
+	}
+	loaded := manager.List()
+	out.TotalSkills = len(loaded)
+	out.Skills = make([]commands.SkillInfo, 0, len(loaded))
+	for _, skill := range loaded {
+		scope := skill.Scope.String()
+		out.ByScope[scope]++
+		out.Skills = append(out.Skills, commands.SkillInfo{
+			Name:        skill.Name,
+			Path:        skill.Path,
+			Scope:       scope,
+			Description: skill.Description,
+			WhenToUse:   skill.WhenToUse,
 		})
 	}
 	return out

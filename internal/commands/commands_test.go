@@ -218,3 +218,40 @@ func TestDoctorCommandIncludesHookSummary(t *testing.T) {
 		t.Fatalf("doctor output missing hook details: %s", result.Content)
 	}
 }
+
+func TestDoctorCommandIncludesSkillSummary(t *testing.T) {
+	svc := &ServiceContext{
+		WorkingDir:     t.TempDir(),
+		PermissionMode: types.ModePlan,
+		SandboxLevel:   "restricted",
+		SkillSummary: func() SkillSummary {
+			return SkillSummary{
+				TotalSkills: 1,
+				ByScope:     map[string]int{"project": 1},
+				Skills: []SkillInfo{{
+					Name:        "project-rule",
+					Scope:       "project",
+					Description: "项目规则",
+					Path:        "/tmp/project-rule",
+				}},
+			}
+		},
+	}
+	reg := NewRegistry()
+	reg.RegisterAll(BuiltinCommands(svc))
+
+	cmd, ok := reg.Get("/doctor")
+	if !ok {
+		t.Fatal("/doctor 未注册")
+	}
+	result, err := cmd.Handler.Handle(context.Background(), nil, CommandContext{WorkingDir: svc.WorkingDir})
+	if err != nil {
+		t.Fatalf("Handle failed: %v", err)
+	}
+	if !strings.Contains(result.Content, "Skills:") || !strings.Contains(result.Content, "1 已加载") {
+		t.Fatalf("doctor output missing skill summary: %s", result.Content)
+	}
+	if !strings.Contains(result.Content, "project-rule") || !strings.Contains(result.Content, "项目规则") {
+		t.Fatalf("doctor output missing skill details: %s", result.Content)
+	}
+}
