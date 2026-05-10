@@ -328,15 +328,16 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 		Priority     int    `json:"priority"`
 	}
 	type statusInfo struct {
-		Model          string                `json:"model"`
-		Provider       string                `json:"provider"`
-		WorkingDir     string                `json:"working_dir"`
-		PermissionMode string                `json:"permission_mode"`
-		SandboxLevel   string                `json:"sandbox_level"`
-		MaxTurns       int                   `json:"max_turns"`
-		Commands       []commandInfo         `json:"commands"`
-		Hooks          commands.HookSummary  `json:"hooks"`
-		Skills         commands.SkillSummary `json:"skills"`
+		Model          string                        `json:"model"`
+		Provider       string                        `json:"provider"`
+		WorkingDir     string                        `json:"working_dir"`
+		PermissionMode string                        `json:"permission_mode"`
+		SandboxLevel   string                        `json:"sandbox_level"`
+		MaxTurns       int                           `json:"max_turns"`
+		Commands       []commandInfo                 `json:"commands"`
+		Hooks          commands.HookSummary          `json:"hooks"`
+		Skills         commands.SkillSummary         `json:"skills"`
+		GoalScheduler  commands.GoalSchedulerSummary `json:"goal_scheduler"`
 	}
 
 	out := statusInfo{
@@ -353,6 +354,7 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 			ByScope: map[string]int{},
 			Skills:  []commands.SkillInfo{},
 		},
+		GoalScheduler: commands.GoalSchedulerSummary{State: "stopped"},
 	}
 	if s.cfg != nil {
 		if s.cfg.WorkingDir != "" {
@@ -389,6 +391,9 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 		}
 		if svc.SkillSummary != nil {
 			out.Skills = svc.SkillSummary()
+		}
+		if svc.GoalScheduler != nil {
+			out.GoalScheduler = svc.GoalScheduler()
 		}
 	}
 	if s.app != nil && s.app.HookEngine != nil && out.Hooks.TotalHandlers == 0 && len(out.Hooks.Recent) == 0 {
@@ -1508,6 +1513,8 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
         <div class="metric"><div class="m-k">Last Hook</div><div class="m-v" id="rtHookLast">none</div></div>
         <div class="metric"><div class="m-k">Skills</div><div class="m-v" id="rtSkills">0 loaded</div></div>
         <div class="metric"><div class="m-k">Skill Scopes</div><div class="m-v" id="rtSkillScopes">none</div></div>
+        <div class="metric"><div class="m-k">Goal Scheduler</div><div class="m-v" id="rtGoalScheduler">stopped</div></div>
+        <div class="metric"><div class="m-k">Goal Queue</div><div class="m-v" id="rtGoalQueue">0 queued</div></div>
       </div>
     </div>
     <div class="sec">
@@ -1628,6 +1635,9 @@ function renderStatus(){
   setText('rtSkills',skillTotal+' loaded');
   setText('skillCount',skillTotal);
   setText('rtSkillScopes',skillScopeText(skills.by_scope||{}));
+  var goalScheduler=d.goal_scheduler||{};
+  setText('rtGoalScheduler',safeText(goalScheduler.state));
+  setText('rtGoalQueue',(goalScheduler.queued||0)+' queued');
   renderSkills();
   renderRuntime();
 }

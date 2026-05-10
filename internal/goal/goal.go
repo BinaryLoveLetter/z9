@@ -391,6 +391,8 @@ const (
 	EventGoalFailed     EventType = "goal_failed"
 	EventBudgetWarning  EventType = "budget_warning"
 	EventBudgetExceeded EventType = "budget_exceeded"
+	EventGoalQueued     EventType = "goal_queued"
+	EventGoalDequeued   EventType = "goal_dequeued"
 )
 
 // Orchestrator Goal 编排器
@@ -465,5 +467,212 @@ func (o *Orchestrator) CheckBudgets() {
 				Data:   fmt.Sprintf("Token 预算已使用 %.1f%%", g.Accounting.ProgressPercent()),
 			})
 		}
+	}
+}
+
+// ============================================================================
+// Scheduler — 后台 Goal 调度队列
+// ============================================================================
+
+// SchedulerState 调度器状态。
+type SchedulerState string
+
+const (
+	SchedulerStopped SchedulerState = "stopped"
+	SchedulerRunning SchedulerState = "running"
+)
+
+// ScheduledGoal 是后台调度器发现的待恢复 Goal 快照。
+type ScheduledGoal struct {
+	GoalID      string    `json:"goal_id"`
+	Description string    `json:"description"`
+	Status      Status    `json:"status"`
+	QueuedAt    time.Time `json:"queued_at"`
+}
+
+// SchedulerSnapshot 是调度器可安全展示的状态快照。
+type SchedulerSnapshot struct {
+	State       SchedulerState  `json:"state"`
+	Queued      int             `json:"queued"`
+	LastTickAt  time.Time       `json:"last_tick_at,omitempty"`
+	QueuedGoals []ScheduledGoal `json:"queued_goals"`
+}
+
+// Scheduler 负责在后台发现可恢复 Goal，并维护待执行队列。
+type Scheduler struct {
+	manager *GoalManager
+	tick    time.Duration
+	events  chan Event
+
+	mu         sync.Mutex
+	state      SchedulerState
+	queued     map[string]ScheduledGoal
+	lastTickAt time.Time
+	stopCh     chan struct{}
+	doneCh     chan struct{}
+}
+
+// NewScheduler 创建后台 Goal 调度器。
+func NewScheduler(manager *GoalManager, tick time.Duration) *Scheduler {
+	if tick <= 0 {
+		tick = time.Second
+	}
+	return &Scheduler{
+		manager: manager,
+		tick:    tick,
+		events:  make(chan Event, 100),
+		state:   SchedulerStopped,
+		queued:  make(map[string]ScheduledGoal),
+	}
+}
+
+// Events 返回调度器事件流。
+func (s *Scheduler) Events() <-chan Event {
+	if s == nil {
+		return nil
+	}
+	return s.events
+}
+
+// Start 启动后台扫描循环。
+func (s *Scheduler) Start() {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	if s.state == SchedulerRunning {
+		s.mu.Unlock()
+		return
+	}
+	s.state = SchedulerRunning
+	s.stopCh = make(chan struct{})
+	s.doneCh = make(chan struct{})
+	stopCh := s.stopCh
+	doneCh := s.doneCh
+	tick := s.tick
+	s.mu.Unlock()
+
+	go s.loop(stopCh, doneCh, tick)
+}
+
+func (s *Scheduler) loop(stopCh <-chan struct{}, doneCh chan<- struct{}, tick time.Duration) {
+	defer close(doneCh)
+	ticker := time.NewTicker(tick)
+	defer ticker.Stop()
+	s.Tick()
+	for {
+		select {
+		case <-ticker.C:
+			s.Tick()
+		case <-stopCh:
+			return
+		}
+	}
+}
+
+// Stop 停止后台扫描循环。
+func (s *Scheduler) Stop() {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	if s.state == SchedulerStopped {
+		s.mu.Unlock()
+		return
+	}
+	stopCh := s.stopCh
+	doneCh := s.doneCh
+	s.state = SchedulerStopped
+	s.stopCh = nil
+	s.doneCh = nil
+	s.mu.Unlock()
+
+	if stopCh != nil {
+		close(stopCh)
+	}
+	if doneCh != nil {
+		<-doneCh
+	}
+}
+
+// Tick 扫描可恢复 Goal 并入队。
+func (s *Scheduler) Tick() []ScheduledGoal {
+	if s == nil || s.manager == nil {
+		return nil
+	}
+	now := time.Now()
+	var added []ScheduledGoal
+	for _, g := range s.manager.ListResumable() {
+		snap := g.Snapshot()
+		if snap.ID == "" {
+			continue
+		}
+		s.mu.Lock()
+		if _, ok := s.queued[snap.ID]; ok {
+			s.lastTickAt = now
+			s.mu.Unlock()
+			continue
+		}
+		item := ScheduledGoal{
+			GoalID:      snap.ID,
+			Description: snap.Description,
+			Status:      snap.Status,
+			QueuedAt:    now,
+		}
+		s.queued[snap.ID] = item
+		s.lastTickAt = now
+		s.mu.Unlock()
+		added = append(added, item)
+		s.emit(Event{Type: EventGoalQueued, GoalID: snap.ID, Data: item})
+	}
+	s.mu.Lock()
+	s.lastTickAt = now
+	s.mu.Unlock()
+	return added
+}
+
+// Dequeue 取出一个待恢复 Goal。
+func (s *Scheduler) Dequeue() (ScheduledGoal, bool) {
+	if s == nil {
+		return ScheduledGoal{}, false
+	}
+	s.mu.Lock()
+	var item ScheduledGoal
+	for id, queued := range s.queued {
+		item = queued
+		delete(s.queued, id)
+		break
+	}
+	s.mu.Unlock()
+	if item.GoalID == "" {
+		return ScheduledGoal{}, false
+	}
+	s.emit(Event{Type: EventGoalDequeued, GoalID: item.GoalID, Data: item})
+	return item, true
+}
+
+// Snapshot 返回调度器当前状态。
+func (s *Scheduler) Snapshot() SchedulerSnapshot {
+	if s == nil {
+		return SchedulerSnapshot{State: SchedulerStopped}
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := SchedulerSnapshot{
+		State:       s.state,
+		Queued:      len(s.queued),
+		LastTickAt:  s.lastTickAt,
+		QueuedGoals: make([]ScheduledGoal, 0, len(s.queued)),
+	}
+	for _, item := range s.queued {
+		out.QueuedGoals = append(out.QueuedGoals, item)
+	}
+	return out
+}
+
+func (s *Scheduler) emit(event Event) {
+	select {
+	case s.events <- event:
+	default:
 	}
 }

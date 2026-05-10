@@ -589,6 +589,40 @@ go test ./...
 
 - 当前仍是单次 Harness 多轮循环闭环，还不是后台长期调度器。
 
+## 2026-05-10 P1 Goal 后台调度器基础闭环
+
+### 完成内容
+
+1. Goal Scheduler 核心
+   - 新增 `goal.Scheduler`，支持 `Start` / `Stop` / `Tick` / `Dequeue` / `Snapshot`。
+   - Scheduler 会扫描 `GoalManager.ListResumable()`，把 paused / budget_limited Goal 入队。
+   - 调度队列对同一 Goal 去重，并发送 `goal_queued` / `goal_dequeued` 事件。
+
+2. App 生命周期与诊断
+   - `App.New` 会创建并启动 `GoalScheduler`，`Shutdown` 时停止。
+   - `ServiceContext` 新增 `GoalScheduler` 摘要回调。
+   - `/doctor` 会显示 Goal 调度器状态、队列长度、最近扫描时间和排队 Goal 摘要。
+   - Web `/api/status` 和 Runtime 面板显示 Goal Scheduler 状态与队列数量。
+
+### 新增测试
+
+- Scheduler 只入队可恢复 Goal，不重复入队。
+- Scheduler `Dequeue` 会移除队列项并发送事件。
+- Scheduler `Start` / `Stop` 会更新状态并触发扫描。
+- App/命令/Web 状态可暴露 Scheduler 摘要。
+
+### 自检结果
+
+```powershell
+go test -count=1 ./internal/goal ./internal/app ./internal/commands
+```
+
+结果：全部通过。
+
+### 已知限制
+
+- 当前后台调度器只负责发现和排队可恢复 Goal，尚未自动消费队列并运行 Harness。
+
 ## 2026-05-10 P2 Skills 状态可见性
 
 ### 完成内容

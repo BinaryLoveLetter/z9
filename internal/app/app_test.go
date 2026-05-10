@@ -346,6 +346,28 @@ func TestFinishGoalFromMetadataPersistsStatus(t *testing.T) {
 	}
 }
 
+func TestGoalSchedulerSummaryForCommands(t *testing.T) {
+	manager := goal.NewManager()
+	g := manager.Create("scheduled goal", 1000, time.Hour)
+	g.Pause()
+	scheduler := goal.NewScheduler(manager, time.Hour)
+	scheduler.Tick()
+
+	summary := goalSchedulerSummaryForCommands(scheduler)
+	if summary.State != string(goal.SchedulerStopped) {
+		t.Fatalf("state = %q, want stopped", summary.State)
+	}
+	if summary.Queued != 1 {
+		t.Fatalf("queued = %d, want 1", summary.Queued)
+	}
+	if len(summary.QueuedGoals) != 1 || summary.QueuedGoals[0].ID != g.ID {
+		t.Fatalf("queued goals = %#v", summary.QueuedGoals)
+	}
+	if summary.QueuedGoals[0].Description != "scheduled goal" {
+		t.Fatalf("description = %q", summary.QueuedGoals[0].Description)
+	}
+}
+
 func TestLoadHookConfigFromProject(t *testing.T) {
 	workingDir := t.TempDir()
 	hookDir := filepath.Join(workingDir, ".z9")

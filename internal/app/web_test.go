@@ -488,6 +488,12 @@ func TestHandleStatus(t *testing.T) {
 				}},
 			}
 		},
+		GoalScheduler: func() commands.GoalSchedulerSummary {
+			return commands.GoalSchedulerSummary{
+				State:  "running",
+				Queued: 2,
+			}
+		},
 	}
 	srv := &webServer{app: &App{
 		Config:          &config.Config{WorkingDir: workingDir},
@@ -518,8 +524,9 @@ func TestHandleStatus(t *testing.T) {
 			Type        string `json:"type"`
 			Category    string `json:"category"`
 		} `json:"commands"`
-		Hooks  commands.HookSummary  `json:"hooks"`
-		Skills commands.SkillSummary `json:"skills"`
+		Hooks         commands.HookSummary          `json:"hooks"`
+		Skills        commands.SkillSummary         `json:"skills"`
+		GoalScheduler commands.GoalSchedulerSummary `json:"goal_scheduler"`
 	}
 	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
 		t.Fatalf("decode status: %v", err)
@@ -560,6 +567,9 @@ func TestHandleStatus(t *testing.T) {
 	}
 	if len(got.Skills.Skills) != 1 || got.Skills.Skills[0].Name != "project-rule" {
 		t.Fatalf("unexpected skills: %#v", got.Skills.Skills)
+	}
+	if got.GoalScheduler.State != "running" || got.GoalScheduler.Queued != 2 {
+		t.Fatalf("unexpected goal scheduler: %#v", got.GoalScheduler)
 	}
 	if len(got.Commands) == 0 {
 		t.Fatal("expected commands in status response")

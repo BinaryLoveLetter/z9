@@ -240,6 +240,103 @@ func TestOrchestrator_CheckBudgets(t *testing.T) {
 	_ = g // 防止 unused
 }
 
+func TestScheduler_TickQueuesResumableGoals(t *testing.T) {
+	m := NewManager()
+	active := m.Create("active", 100, time.Hour)
+	paused := m.Create("paused", 100, time.Hour)
+	paused.Pause()
+	done := m.Create("done", 100, time.Hour)
+	done.Complete()
+
+	s := NewScheduler(m, time.Hour)
+	added := s.Tick()
+	if len(added) != 1 {
+		t.Fatalf("queued = %d, want 1", len(added))
+	}
+	if added[0].GoalID != paused.ID {
+		t.Fatalf("queued goal = %q, want %q", added[0].GoalID, paused.ID)
+	}
+	if added[0].Status != StatusPaused {
+		t.Fatalf("queued status = %s, want paused", added[0].Status)
+	}
+	if active.Status != StatusActive {
+		t.Fatalf("active goal should remain active")
+	}
+
+	added = s.Tick()
+	if len(added) != 0 {
+		t.Fatalf("duplicate tick should not queue again: %#v", added)
+	}
+	snap := s.Snapshot()
+	if snap.Queued != 1 {
+		t.Fatalf("snapshot queued = %d, want 1", snap.Queued)
+	}
+}
+
+func TestScheduler_DequeueEmitsEvent(t *testing.T) {
+	m := NewManager()
+	g := m.Create("paused", 100, time.Hour)
+	g.Pause()
+	s := NewScheduler(m, time.Hour)
+	s.Tick()
+
+	item, ok := s.Dequeue()
+	if !ok {
+		t.Fatal("expected queued goal")
+	}
+	if item.GoalID != g.ID {
+		t.Fatalf("dequeued = %q, want %q", item.GoalID, g.ID)
+	}
+	if snap := s.Snapshot(); snap.Queued != 0 {
+		t.Fatalf("queued after dequeue = %d", snap.Queued)
+	}
+
+	foundQueued := false
+	foundDequeued := false
+	for i := 0; i < 2; i++ {
+		select {
+		case evt := <-s.Events():
+			if evt.Type == EventGoalQueued {
+				foundQueued = true
+			}
+			if evt.Type == EventGoalDequeued {
+				foundDequeued = true
+			}
+		case <-time.After(time.Second):
+			t.Fatal("expected scheduler event")
+		}
+	}
+	if !foundQueued || !foundDequeued {
+		t.Fatalf("missing events queued=%v dequeued=%v", foundQueued, foundDequeued)
+	}
+}
+
+func TestScheduler_StartStop(t *testing.T) {
+	m := NewManager()
+	g := m.Create("paused", 100, time.Hour)
+	g.Pause()
+	s := NewScheduler(m, 10*time.Millisecond)
+	s.Start()
+	defer s.Stop()
+
+	deadline := time.After(time.Second)
+	for {
+		if snap := s.Snapshot(); snap.State == SchedulerRunning && snap.Queued == 1 {
+			break
+		}
+		select {
+		case <-deadline:
+			t.Fatal("scheduler did not queue resumable goal")
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
+
+	s.Stop()
+	if snap := s.Snapshot(); snap.State != SchedulerStopped {
+		t.Fatalf("state = %s, want stopped", snap.State)
+	}
+}
+
 func TestAccounting_IsTokenExhausted_ZeroBudget(t *testing.T) {
 	a := Accounting{TokenBudget: 0, TokenCount: 100}
 	if a.IsTokenExhausted() {

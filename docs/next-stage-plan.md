@@ -59,10 +59,11 @@ P0 已完成：
 - Goal 会记录创建它的 session；CLI 直接 prompt 会在 Harness 创建 session 后补写关联。
 - App 启动时会从 DB 载入历史 Goal，避免服务重启后丢失目标状态。
 - `/goal list` 可以查看 DB 历史目标，`/goal resume <id>` 会恢复关联 session 并继续执行。
+- 已完成：后台 Goal Scheduler 基础闭环，App 启动后会定期扫描可恢复 Goal，维护待恢复队列，并在 `/doctor` 与 Web Runtime 状态中展示调度器状态。
 
 剩余工作：
 
-- 当前仍是单次 Harness 多轮循环闭环，还不是后台长期调度器。
+- 后台调度器当前只负责发现和排队可恢复 Goal，尚未自动消费队列并运行 Harness。
 
 ### 3. 接入 Sandbox 到 bash 工具
 

@@ -256,6 +256,44 @@ func TestDoctorCommandIncludesSkillSummary(t *testing.T) {
 	}
 }
 
+func TestDoctorCommandIncludesGoalSchedulerSummary(t *testing.T) {
+	svc := &ServiceContext{
+		WorkingDir:     t.TempDir(),
+		PermissionMode: types.ModePlan,
+		SandboxLevel:   "restricted",
+		GoalScheduler: func() GoalSchedulerSummary {
+			return GoalSchedulerSummary{
+				State:      "running",
+				Queued:     1,
+				LastTickAt: time.Date(2026, 5, 10, 12, 0, 0, 0, time.UTC),
+				QueuedGoals: []GoalScheduledInfo{{
+					ID:          "goal-123456",
+					Description: "继续后台任务",
+					Status:      "paused",
+					QueuedAt:    time.Date(2026, 5, 10, 12, 0, 0, 0, time.UTC),
+				}},
+			}
+		},
+	}
+	reg := NewRegistry()
+	reg.RegisterAll(BuiltinCommands(svc))
+
+	cmd, ok := reg.Get("/doctor")
+	if !ok {
+		t.Fatal("/doctor 未注册")
+	}
+	result, err := cmd.Handler.Handle(context.Background(), nil, CommandContext{WorkingDir: svc.WorkingDir})
+	if err != nil {
+		t.Fatalf("Handle failed: %v", err)
+	}
+	if !strings.Contains(result.Content, "Goal 调度器: running, 队列 1") {
+		t.Fatalf("doctor output missing scheduler summary: %s", result.Content)
+	}
+	if !strings.Contains(result.Content, "继续后台任务") || !strings.Contains(result.Content, "goal-123") {
+		t.Fatalf("doctor output missing queued goal: %s", result.Content)
+	}
+}
+
 func TestSkillsCommandShowsLoadedSkills(t *testing.T) {
 	svc := &ServiceContext{
 		SkillSummary: func() SkillSummary {

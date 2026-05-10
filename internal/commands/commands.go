@@ -65,6 +65,7 @@ type ServiceContext struct {
 	GoalResume       func(id string) (GoalInfo, error)
 	GoalComplete     func(id string) error
 	GoalFail         func(id string, reason string) error
+	GoalScheduler    func() GoalSchedulerSummary
 	SessionList      func() ([]types.Session, error)
 	HookSummary      func() HookSummary
 	SkillSummary     func() SkillSummary
@@ -77,6 +78,22 @@ type GoalInfo struct {
 	Description   string  `json:"description"`
 	Status        string  `json:"status"`
 	TokenProgress float64 `json:"token_progress"`
+}
+
+// GoalScheduledInfo 是后台 Goal 调度队列中的安全摘要。
+type GoalScheduledInfo struct {
+	ID          string    `json:"id"`
+	Description string    `json:"description"`
+	Status      string    `json:"status"`
+	QueuedAt    time.Time `json:"queued_at"`
+}
+
+// GoalSchedulerSummary 汇总后台 Goal 调度器状态。
+type GoalSchedulerSummary struct {
+	State       string              `json:"state"`
+	Queued      int                 `json:"queued"`
+	LastTickAt  time.Time           `json:"last_tick_at,omitempty"`
+	QueuedGoals []GoalScheduledInfo `json:"queued_goals"`
 }
 
 // HookHandlerInfo 是已加载 Hook 的命令层摘要。
@@ -715,6 +732,34 @@ func (h *doctorHandler) Handle(ctx context.Context, args []string, sessionCtx Co
 					sb.WriteString(fmt.Sprintf(" error=%s", latest.Error))
 				}
 				sb.WriteString("\n")
+			}
+		}
+
+		if h.svc.GoalScheduler != nil {
+			summary := h.svc.GoalScheduler()
+			state := strings.TrimSpace(summary.State)
+			if state == "" {
+				state = "unknown"
+			}
+			sb.WriteString(fmt.Sprintf("\nGoal 调度器: %s, 队列 %d\n", state, summary.Queued))
+			if !summary.LastTickAt.IsZero() {
+				sb.WriteString(fmt.Sprintf("最近扫描:    %s\n", summary.LastTickAt.Format("2006-01-02 15:04:05")))
+			}
+			limit := len(summary.QueuedGoals)
+			if limit > 5 {
+				limit = 5
+			}
+			for i := 0; i < limit; i++ {
+				item := summary.QueuedGoals[i]
+				shortID := item.ID
+				if len(shortID) > 8 {
+					shortID = shortID[:8]
+				}
+				desc := strings.TrimSpace(item.Description)
+				if desc == "" {
+					desc = "未命名 Goal"
+				}
+				sb.WriteString(fmt.Sprintf("  - [%s] %s id:%s\n", item.Status, desc, shortID))
 			}
 		}
 

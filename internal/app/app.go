@@ -44,6 +44,7 @@ type App struct {
 	AgentRegistry    *agent.Registry
 	AgentMailbox     *agent.Mailbox
 	GoalManager      *goal.GoalManager
+	GoalScheduler    *goal.Scheduler
 	CommandServices  *commands.ServiceContext
 	HookEngine       *hooks.Engine
 	ToolRuntime      *ToolRuntime
@@ -127,10 +128,12 @@ func New(cfg *config.Config) (*App, error) {
 	app.AgentRegistry = agent.NewRegistry()
 	app.AgentMailbox = agent.NewMailbox()
 	app.GoalManager = goal.NewManager()
+	app.GoalScheduler = goal.NewScheduler(app.GoalManager, 30*time.Second)
 	app.SkillManager = skills.NewManager(projectSkillRoots(cfg.WorkingDir, cfg.SkillRoots), 12000)
 	if err := app.loadPersistedGoals(); err != nil {
 		return nil, fmt.Errorf("加载 Goal 状态失败: %w", err)
 	}
+	app.GoalScheduler.Start()
 
 	// 8. 初始化命令注册中心
 	app.CommandRegistry = commands.NewRegistry()
@@ -190,6 +193,9 @@ func (a *App) NewHarness(sessionID *string, maxTurns int) (*harness.Harness, *ty
 
 // Shutdown 优雅关闭
 func (a *App) Shutdown() error {
+	if a.GoalScheduler != nil {
+		a.GoalScheduler.Stop()
+	}
 	if a.DB != nil {
 		return a.DB.Close()
 	}
@@ -449,6 +455,11 @@ func (a *App) buildServiceContext() *commands.ServiceContext {
 	}
 
 	if a.GoalManager != nil {
+		if a.GoalScheduler != nil {
+			svc.GoalScheduler = func() commands.GoalSchedulerSummary {
+				return goalSchedulerSummaryForCommands(a.GoalScheduler)
+			}
+		}
 		svc.GoalCreate = func(description string, tokenBudget uint32, sessionID string) (string, error) {
 			if tokenBudget == 0 {
 				tokenBudget = 100000
@@ -619,6 +630,28 @@ func skillSummaryForCommands(manager *skills.Manager) commands.SkillSummary {
 			Scope:       scope,
 			Description: skill.Description,
 			WhenToUse:   skill.WhenToUse,
+		})
+	}
+	return out
+}
+
+func goalSchedulerSummaryForCommands(scheduler *goal.Scheduler) commands.GoalSchedulerSummary {
+	if scheduler == nil {
+		return commands.GoalSchedulerSummary{State: string(goal.SchedulerStopped)}
+	}
+	snap := scheduler.Snapshot()
+	out := commands.GoalSchedulerSummary{
+		State:       string(snap.State),
+		Queued:      snap.Queued,
+		LastTickAt:  snap.LastTickAt,
+		QueuedGoals: make([]commands.GoalScheduledInfo, 0, len(snap.QueuedGoals)),
+	}
+	for _, item := range snap.QueuedGoals {
+		out.QueuedGoals = append(out.QueuedGoals, commands.GoalScheduledInfo{
+			ID:          item.GoalID,
+			Description: item.Description,
+			Status:      string(item.Status),
+			QueuedAt:    item.QueuedAt,
 		})
 	}
 	return out
