@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
 	"os/exec"
 	"strings"
 	"sync"
@@ -126,9 +127,69 @@ type Handler struct {
 	SourcePath string            `json:"source_path"`
 }
 
+// UnmarshalJSON accepts user-friendly timeout values in hooks.json.
+func (h *Handler) UnmarshalJSON(data []byte) error {
+	type rawHandler struct {
+		EventName      string            `json:"event_name"`
+		Command        string            `json:"command"`
+		Matcher        string            `json:"matcher"`
+		Timeout        json.RawMessage   `json:"timeout"`
+		TimeoutMS      int64             `json:"timeout_ms"`
+		TimeoutSeconds float64           `json:"timeout_seconds"`
+		Env            map[string]string `json:"env"`
+		SourcePath     string            `json:"source_path"`
+	}
+	var raw rawHandler
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	h.EventName = raw.EventName
+	h.Command = raw.Command
+	h.Matcher = raw.Matcher
+	h.Env = raw.Env
+	h.SourcePath = raw.SourcePath
+	h.Timeout = 0
+	if raw.TimeoutMS > 0 {
+		h.Timeout = time.Duration(raw.TimeoutMS) * time.Millisecond
+	}
+	if raw.TimeoutSeconds > 0 {
+		h.Timeout = time.Duration(raw.TimeoutSeconds * float64(time.Second))
+	}
+	if len(raw.Timeout) > 0 && string(raw.Timeout) != "null" {
+		timeout, err := parseHookTimeout(raw.Timeout)
+		if err != nil {
+			return err
+		}
+		h.Timeout = timeout
+	}
+	return nil
+}
+
 // Matches 检查事件是否匹配
 func (h *Handler) Matches(eventType EventType) bool {
 	return string(eventType) == h.EventName
+}
+
+func parseHookTimeout(raw json.RawMessage) (time.Duration, error) {
+	var text string
+	if err := json.Unmarshal(raw, &text); err == nil {
+		if text == "" {
+			return 0, nil
+		}
+		d, err := time.ParseDuration(text)
+		if err != nil {
+			return 0, fmt.Errorf("invalid hook timeout %q: %w", text, err)
+		}
+		return d, nil
+	}
+	var seconds float64
+	if err := json.Unmarshal(raw, &seconds); err != nil {
+		return 0, fmt.Errorf("invalid hook timeout: %w", err)
+	}
+	if seconds <= 0 {
+		return 0, nil
+	}
+	return time.Duration(seconds * float64(time.Second)), nil
 }
 
 // ============================================================================
@@ -317,6 +378,25 @@ type ConfigFile struct {
 // LoadFromConfig 从配置加载
 func (e *Engine) LoadFromConfig(config ConfigFile) {
 	e.RegisterAll(config.Hooks)
+}
+
+// LoadFromFile loads hooks from a JSON config file.
+func (e *Engine) LoadFromFile(path string) error {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return err
+	}
+	var cfg ConfigFile
+	if err := json.Unmarshal(data, &cfg); err != nil {
+		return fmt.Errorf("解析 Hook 配置失败: %w", err)
+	}
+	for i := range cfg.Hooks {
+		if cfg.Hooks[i].SourcePath == "" {
+			cfg.Hooks[i].SourcePath = path
+		}
+	}
+	e.LoadFromConfig(cfg)
+	return nil
 }
 
 // ============================================================================

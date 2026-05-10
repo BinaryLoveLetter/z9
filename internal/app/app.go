@@ -5,7 +5,9 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -97,6 +99,9 @@ func New(cfg *config.Config) (*App, error) {
 
 	app.ExecPolicy = safety.NewExecPolicy()
 	app.HookEngine = hooks.NewEngine()
+	if err := app.loadHookConfig(); err != nil {
+		return nil, err
+	}
 
 	// 6. 初始化沙箱
 	sboxConfig := sandbox.DefaultConfig()
@@ -230,6 +235,23 @@ func (r *ToolRuntime) RequestPermission(ctx context.Context, data types.Permissi
 		Behavior: "deny",
 		Reason:   "interactive permission approval is unavailable",
 	}
+}
+
+func (a *App) loadHookConfig() error {
+	if a == nil || a.Config == nil || a.HookEngine == nil {
+		return nil
+	}
+	path := filepath.Join(a.Config.WorkingDir, ".z9", "hooks.json")
+	if _, err := os.Stat(path); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return nil
+		}
+		return fmt.Errorf("读取 Hook 配置失败: %w", err)
+	}
+	if err := a.HookEngine.LoadFromFile(path); err != nil {
+		return fmt.Errorf("加载 Hook 配置失败: %w", err)
+	}
+	return nil
 }
 
 func (a *App) loadPersistedGoals() error {

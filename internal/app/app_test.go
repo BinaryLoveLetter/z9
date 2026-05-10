@@ -2,6 +2,8 @@ package app
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -10,6 +12,7 @@ import (
 	"github.com/z9-ai/z9/internal/config"
 	"github.com/z9-ai/z9/internal/db"
 	"github.com/z9-ai/z9/internal/goal"
+	"github.com/z9-ai/z9/internal/hooks"
 	"github.com/z9-ai/z9/internal/provider"
 	"github.com/z9-ai/z9/internal/sandbox"
 	"github.com/z9-ai/z9/internal/types"
@@ -305,6 +308,45 @@ func TestFinishGoalFromMetadataPersistsStatus(t *testing.T) {
 	}
 	if rec.Goal.Status != goal.StatusComplete {
 		t.Fatalf("status = %s, want complete", rec.Goal.Status)
+	}
+}
+
+func TestLoadHookConfigFromProject(t *testing.T) {
+	workingDir := t.TempDir()
+	hookDir := filepath.Join(workingDir, ".z9")
+	if err := os.MkdirAll(hookDir, 0700); err != nil {
+		t.Fatalf("MkdirAll failed: %v", err)
+	}
+	configPath := filepath.Join(hookDir, "hooks.json")
+	if err := os.WriteFile(configPath, []byte(`{
+		"hooks": [
+			{"event_name":"PreToolUse","command":"echo {\"outcome\":\"allow\"}","timeout":"1s"}
+		]
+	}`), 0600); err != nil {
+		t.Fatalf("WriteFile failed: %v", err)
+	}
+
+	application := &App{
+		Config:     &config.Config{WorkingDir: workingDir},
+		HookEngine: hooks.NewEngine(),
+	}
+	if err := application.loadHookConfig(); err != nil {
+		t.Fatalf("loadHookConfig failed: %v", err)
+	}
+
+	decision := application.HookEngine.OnPreToolUse(context.Background(), hooks.PreToolUseData{ToolName: "read"})
+	if decision.Outcome != hooks.OutcomeAllow {
+		t.Fatalf("expected allow, got %s", decision.Outcome)
+	}
+}
+
+func TestLoadHookConfigMissingFileIsIgnored(t *testing.T) {
+	application := &App{
+		Config:     &config.Config{WorkingDir: t.TempDir()},
+		HookEngine: hooks.NewEngine(),
+	}
+	if err := application.loadHookConfig(); err != nil {
+		t.Fatalf("missing hooks config should be ignored, got %v", err)
 	}
 }
 

@@ -111,7 +111,7 @@ P0 已完成：
 
 剩余工作：
 
-- 还未从 `.z9.toml` 或 `.z9/hooks.json` 加载 hook。
+- 还未从 `.z9.toml` 加载 hook。
 - 还未把 hook 诊断日志暴露给 TUI/Web。
 
 ## P2：产品可用性
@@ -240,3 +240,10 @@ P0 已完成：
 - 已完成：Goal 完成、失败、恢复都会同步更新 DB，App 启动时会把历史 Goal 载入 `GoalManager`。
 - 已完成：`/goal list` 显示历史 Goal，`/goal resume <序号或 goal id>` 会恢复关联 session 历史并继续 Harness 执行。
 - 待完成：后台长期调度器仍未实现。
+
+## 2026-05-10 Hooks 配置加载状态更新
+
+- 已完成：`App.New` 会从项目目录 `.z9/hooks.json` 加载 Hooks 配置。
+- 已完成：Hooks 配置支持 JSON 里的 `timeout` 字符串或 `timeout_ms` / `timeout_seconds` 数值字段。
+- 已完成：缺失 `.z9/hooks.json` 时会静默跳过，不影响应用启动。
+- 待完成：还未从 `.z9.toml` 读取 Hooks 配置，也还未暴露 hook 诊断日志到 TUI/Web。

@@ -587,6 +587,39 @@ go test ./...
 
 - 当前仍是单次 Harness 多轮循环闭环，还不是后台长期调度器。
 
+## 2026-05-10 P1 Hooks 配置文件加载
+
+### 完成内容
+
+1. `.z9/hooks.json` 加载
+   - `App.New` 初始化 `HookEngine` 后会读取项目目录下的 `.z9/hooks.json`。
+   - 配置文件缺失时静默跳过，不影响正常启动。
+   - 配置文件存在但 JSON 格式错误时会返回明确的加载错误。
+
+2. Hook 配置格式增强
+   - `Handler` 支持从 JSON 反序列化用户友好的 `timeout` 字符串，例如 `1s`、`500ms`。
+   - 同时支持 `timeout_ms` 和 `timeout_seconds` 数值字段。
+   - 从文件加载的 handler 会记录 `source_path`，便于后续做诊断展示。
+
+### 新增测试
+
+- Hooks 从文件加载、超时字段解析、source path 回填。
+- 无 `.z9/hooks.json` 时 App 加载不报错。
+- App 可从项目 `.z9/hooks.json` 注册并触发 Hook。
+
+### 自检结果
+
+```powershell
+go test -count=1 ./internal/hooks ./internal/app
+```
+
+结果：全部通过。
+
+### 已知限制
+
+- 还未从 `.z9.toml` 加载 Hooks 配置。
+- 还未把 hook 诊断日志暴露给 TUI/Web。
+
 ## 2026-05-10 P1 Goal 历史列表与恢复执行
 
 ### 完成内容
