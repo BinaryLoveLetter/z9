@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -241,6 +242,14 @@ func (a *App) loadHookConfig() error {
 	if a == nil || a.Config == nil || a.HookEngine == nil {
 		return nil
 	}
+	if len(a.Config.Hooks) > 0 {
+		handlers, err := hookHandlersFromConfig(a.Config.Hooks, filepath.Join(a.Config.WorkingDir, ".z9.toml"))
+		if err != nil {
+			return fmt.Errorf("加载 .z9.toml Hook 配置失败: %w", err)
+		}
+		a.HookEngine.RegisterAll(handlers)
+	}
+
 	path := filepath.Join(a.Config.WorkingDir, ".z9", "hooks.json")
 	if _, err := os.Stat(path); err != nil {
 		if errors.Is(err, os.ErrNotExist) {
@@ -252,6 +261,45 @@ func (a *App) loadHookConfig() error {
 		return fmt.Errorf("加载 Hook 配置失败: %w", err)
 	}
 	return nil
+}
+
+func hookHandlersFromConfig(entries []config.HookConfig, defaultSourcePath string) ([]hooks.Handler, error) {
+	handlers := make([]hooks.Handler, 0, len(entries))
+	for i, entry := range entries {
+		payload := map[string]any{
+			"event_name": entry.EventName,
+			"command":    entry.Command,
+			"matcher":    entry.Matcher,
+			"env":        entry.Env,
+		}
+		if entry.Timeout != "" {
+			payload["timeout"] = entry.Timeout
+		}
+		if entry.TimeoutMS > 0 {
+			payload["timeout_ms"] = entry.TimeoutMS
+		}
+		if entry.TimeoutSeconds > 0 {
+			payload["timeout_seconds"] = entry.TimeoutSeconds
+		}
+		sourcePath := entry.SourcePath
+		if sourcePath == "" {
+			sourcePath = defaultSourcePath
+		}
+		if sourcePath != "" {
+			payload["source_path"] = sourcePath
+		}
+
+		data, err := json.Marshal(payload)
+		if err != nil {
+			return nil, fmt.Errorf("第 %d 个 Hook 配置编码失败: %w", i+1, err)
+		}
+		var handler hooks.Handler
+		if err := json.Unmarshal(data, &handler); err != nil {
+			return nil, fmt.Errorf("第 %d 个 Hook 配置无效: %w", i+1, err)
+		}
+		handlers = append(handlers, handler)
+	}
+	return handlers, nil
 }
 
 func (a *App) loadPersistedGoals() error {

@@ -106,16 +106,18 @@ P0 已完成：
 - Hook 引擎已记录已加载处理器摘要和最近执行诊断，诊断不记录工具输入、stdin 或 env 值。
 - `/doctor` 已显示 Hooks 加载数量、事件分布和最近执行结果。
 - Web `/api/status` 与 Runtime 面板已显示 Hooks 状态。
+- `.z9.toml` 已支持 `[[hooks]]` 配置，并会与 `.z9/hooks.json` 一起加载。
 
 已覆盖测试：
 
 - Pre hook deny 阻断执行。
 - Post hook 在工具执行后触发并收到结果。
 - Hook 摘要统计、执行诊断记录与 Web/命令层状态暴露。
+- `.z9.toml` Hook 配置解析、source path 回填和 App 注册。
 
 剩余工作：
 
-- 还未从 `.z9.toml` 加载 hook。
+- Hook 当前仍以项目级配置为主，尚未接入更完整的 profiles / include / 禁用规则。
 
 ## P2：产品可用性
 
@@ -250,4 +252,6 @@ P0 已完成：
 - 已完成：Hooks 配置支持 JSON 里的 `timeout` 字符串或 `timeout_ms` / `timeout_seconds` 数值字段。
 - 已完成：缺失 `.z9/hooks.json` 时会静默跳过，不影响应用启动。
 - 已完成：Hook 摘要和最近执行诊断已暴露到 `/doctor`、Web `/api/status` 与 Web Runtime 面板。
-- 待完成：还未从 `.z9.toml` 读取 Hooks 配置。
+- 已完成：`.z9.toml` 支持 `[[hooks]]` 配置，App 初始化时会与 `.z9/hooks.json` 合并加载。
+- 已完成：新增 `.z9.example.toml`，提供无真实密钥的 provider 与 Hook 示例。
+- 待完成：Hooks 配置尚未支持 profiles / include / 禁用规则。

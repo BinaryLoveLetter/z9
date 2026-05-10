@@ -1,0 +1,20 @@
+# Z9 project configuration example.
+# Keep provider credentials in environment variables.
+
+default_provider = "openai"
+max_turns = 50
+max_tool_calls_per_turn = 8
+permission_mode = "default"
+
+[provider.openai]
+base_url = "https://api.openai.com/v1"
+model = "gpt-4o-mini"
+
+[[hooks]]
+event_name = "PreToolUse"
+command = "echo {\"outcome\":\"allow\"}"
+timeout = "1s"
+matcher = ""
+
+[hooks.env]
+Z9_HOOK_EXAMPLE = "1"

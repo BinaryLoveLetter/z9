@@ -1,8 +1,10 @@
 package config
 
 import (
+	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"sync"
 
 	"github.com/BurntSushi/toml"
@@ -33,6 +35,9 @@ type Config struct {
 	// 多 Provider（从配置文件加载的全部）
 	AllProviders []ProviderEntry `json:"all_providers"`
 
+	// Hooks（从项目 .z9.toml 加载）
+	Hooks []HookConfig `json:"hooks,omitempty"`
+
 	// 权限模式
 	PermissionMode types.PermissionMode `json:"permission_mode"`
 
@@ -46,6 +51,18 @@ type ProviderEntry struct {
 	APIKey  string              `json:"api_key"`
 	BaseURL string              `json:"base_url"`
 	Model   types.ModelID       `json:"model"`
+}
+
+// HookConfig 是 .z9.toml 中的 Hook 配置条目。
+type HookConfig struct {
+	EventName      string            `json:"event_name" toml:"event_name"`
+	Command        string            `json:"command" toml:"command"`
+	Matcher        string            `json:"matcher,omitempty" toml:"matcher"`
+	Timeout        string            `json:"timeout,omitempty" toml:"timeout"`
+	TimeoutMS      int64             `json:"timeout_ms,omitempty" toml:"timeout_ms"`
+	TimeoutSeconds float64           `json:"timeout_seconds,omitempty" toml:"timeout_seconds"`
+	Env            map[string]string `json:"env,omitempty" toml:"env"`
+	SourcePath     string            `json:"source_path,omitempty" toml:"source_path"`
 }
 
 // Default 返回默认配置
@@ -169,6 +186,7 @@ type z9TOMLConfig struct {
 	MaxTurns        int                       `toml:"max_turns"`
 	MaxToolCalls    int                       `toml:"max_tool_calls_per_turn"`
 	PermissionMode  string                    `toml:"permission_mode"`
+	Hooks           []HookConfig              `toml:"hooks"`
 }
 
 type z9TOMLProvider struct {
@@ -193,6 +211,26 @@ func parseTOMLConfig(content string) ([]ProviderEntry, string, int, int) {
 	}
 
 	return entries, cfg.DefaultProvider, cfg.MaxTurns, cfg.MaxToolCalls
+}
+
+// LoadProjectHooks 从项目 .z9.toml 读取 Hook 配置。
+func LoadProjectHooks(workingDir string) ([]HookConfig, error) {
+	path := filepath.Join(workingDir, ".z9.toml")
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+
+	var cfg z9TOMLConfig
+	if _, err := toml.Decode(string(data), &cfg); err != nil {
+		return nil, err
+	}
+	for i := range cfg.Hooks {
+		if cfg.Hooks[i].SourcePath == "" {
+			cfg.Hooks[i].SourcePath = path
+		}
+	}
+	return cfg.Hooks, nil
 }
 
 func makeEntry(provName, apiKey, baseURL, modelID string) ProviderEntry {
@@ -271,6 +309,11 @@ func Load(workingDir string, debug bool) (*Config, error) {
 			BaseURL: e.BaseURL,
 			Model:   m,
 		}
+	}
+	if hooks, err := LoadProjectHooks(workingDir); err == nil {
+		cfg.Hooks = hooks
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return nil, fmt.Errorf("读取 .z9.toml Hook 配置失败: %w", err)
 	}
 
 	return cfg, nil

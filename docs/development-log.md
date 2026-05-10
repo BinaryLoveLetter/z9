@@ -657,6 +657,44 @@ git diff --check
 
 - 还未从 `.z9.toml` 加载 Hooks 配置。
 
+## 2026-05-10 P1 `.z9.toml` Hooks 配置
+
+### 完成内容
+
+1. TOML 配置读取
+   - `internal/config` 新增 `HookConfig`，支持 `.z9.toml` 中的 `[[hooks]]` 数组配置。
+   - 支持 `event_name`、`command`、`matcher`、`timeout`、`timeout_ms`、`timeout_seconds` 和 `[hooks.env]`。
+   - 从 `.z9.toml` 读取的 Hook 会回填 `source_path`，方便 `/doctor` 和 Web 状态诊断。
+
+2. App 加载链路
+   - `App.loadHookConfig` 现在会先注册 `.z9.toml` 中的 Hooks，再兼容加载 `.z9/hooks.json`。
+   - 两个来源可以合并加载，便于项目逐步迁移配置。
+   - `Config.Load` 会读取项目 `.z9.toml` 的 Hooks，缺失文件仍按现有行为跳过。
+
+3. 示例文件
+   - 新增 `.z9.example.toml`，展示 provider 与 Hook 配置格式。
+   - 示例不包含 provider 凭据字段，只提示通过环境变量提供凭据。
+
+### 新增测试
+
+- `.z9.toml` Hook 配置解析、env 字段和 source path 回填。
+- App 从 `.z9.toml` 注册 Hook。
+- App 合并加载 `.z9.toml` 与 `.z9/hooks.json` 两个来源。
+
+### 自检结果
+
+```powershell
+go test -count=1 ./internal/config ./internal/hooks ./internal/app
+go test ./...
+git diff --check
+```
+
+结果：全部通过。
+
+### 已知限制
+
+- Hooks 配置尚未支持 profiles / include / 禁用规则。
+
 ## 2026-05-10 P1 Goal 历史列表与恢复执行
 
 ### 完成内容

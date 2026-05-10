@@ -340,6 +340,77 @@ func TestLoadHookConfigFromProject(t *testing.T) {
 	}
 }
 
+func TestLoadHookConfigFromTOML(t *testing.T) {
+	workingDir := t.TempDir()
+	application := &App{
+		Config: &config.Config{
+			WorkingDir: workingDir,
+			Hooks: []config.HookConfig{{
+				EventName: "PreToolUse",
+				Command:   `echo {"outcome":"allow"}`,
+				Timeout:   "1s",
+			}},
+		},
+		HookEngine: hooks.NewEngine(),
+	}
+	if err := application.loadHookConfig(); err != nil {
+		t.Fatalf("loadHookConfig failed: %v", err)
+	}
+
+	summary := application.HookEngine.Summary()
+	if summary.TotalHandlers != 1 {
+		t.Fatalf("TotalHandlers = %d, want 1", summary.TotalHandlers)
+	}
+	if len(summary.Handlers) != 1 {
+		t.Fatalf("handlers = %d, want 1", len(summary.Handlers))
+	}
+	if summary.Handlers[0].SourcePath != filepath.Join(workingDir, ".z9.toml") {
+		t.Fatalf("SourcePath = %q", summary.Handlers[0].SourcePath)
+	}
+}
+
+func TestLoadHookConfigCombinesTOMLAndJSON(t *testing.T) {
+	workingDir := t.TempDir()
+	hookDir := filepath.Join(workingDir, ".z9")
+	if err := os.MkdirAll(hookDir, 0700); err != nil {
+		t.Fatalf("MkdirAll failed: %v", err)
+	}
+	configPath := filepath.Join(hookDir, "hooks.json")
+	if err := os.WriteFile(configPath, []byte(`{
+		"hooks": [
+			{"event_name":"PostToolUse","command":"echo {\"outcome\":\"allow\"}","timeout":"1s"}
+		]
+	}`), 0600); err != nil {
+		t.Fatalf("WriteFile failed: %v", err)
+	}
+
+	application := &App{
+		Config: &config.Config{
+			WorkingDir: workingDir,
+			Hooks: []config.HookConfig{{
+				EventName: "PreToolUse",
+				Command:   `echo {"outcome":"allow"}`,
+				Timeout:   "1s",
+			}},
+		},
+		HookEngine: hooks.NewEngine(),
+	}
+	if err := application.loadHookConfig(); err != nil {
+		t.Fatalf("loadHookConfig failed: %v", err)
+	}
+
+	summary := application.HookEngine.Summary()
+	if summary.TotalHandlers != 2 {
+		t.Fatalf("TotalHandlers = %d, want 2", summary.TotalHandlers)
+	}
+	if summary.ByEvent[string(hooks.EventPreToolUse)] != 1 {
+		t.Fatalf("PreToolUse count = %d", summary.ByEvent[string(hooks.EventPreToolUse)])
+	}
+	if summary.ByEvent[string(hooks.EventPostToolUse)] != 1 {
+		t.Fatalf("PostToolUse count = %d", summary.ByEvent[string(hooks.EventPostToolUse)])
+	}
+}
+
 func TestLoadHookConfigMissingFileIsIgnored(t *testing.T) {
 	application := &App{
 		Config:     &config.Config{WorkingDir: t.TempDir()},
