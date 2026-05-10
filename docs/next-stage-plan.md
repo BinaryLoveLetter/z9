@@ -940,6 +940,30 @@ Verification completed:
 - In-app browser smoke against `http://localhost:9876`, including Workspace Collapse, Expand, `web.go` search highlighting, and console error check.
 
 Remaining product opportunities:
-- Add Command Center category grouping and richer ranking.
+- Command Center category grouping and richer ranking completed in the follow-up pass.
 - Add optional compare/filter controls for Git Review once read-only review workflows are stable.
 - Consider project diagnostics history persistence beyond the current in-memory run summaries.
+
+## 2026-05-11 Command Center grouping execution update
+
+Status: completed and ready to commit.
+
+Completed:
+- Added Command Center grouped result headers for Commands, Goals, Changes, Files, Sessions, and Other.
+- Added per-group result counts and row-level match labels.
+- Added group-aware result ordering and per-group limits for balanced empty-query results.
+- Preserved existing command priority, goal priority, updated-at, and recency ranking.
+- Fixed the Command Center keyboard handler naming collision so keyboard navigation works reliably.
+
+Verification completed:
+- `go test -count=1 ./internal/app`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+- Diff secret scan for key-like and direct credential assignment patterns.
+- In-app browser smoke against `http://localhost:9876`, including grouped Command Center results, `git` search, ArrowDown navigation, Enter activation, and console error check.
+
+Remaining product opportunities:
+- Add optional compare/filter controls for Git Review once read-only review workflows are stable.
+- Consider project diagnostics history persistence beyond the current in-memory run summaries.
+- Add optional file open-in-editor integration if the desktop environment exposes a safe local action.

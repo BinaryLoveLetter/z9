@@ -3092,7 +3092,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
 .header-search{flex:0 1 360px;min-width:180px}.search-trigger{width:100%;height:30px;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text2);display:flex;align-items:center;justify-content:space-between;gap:10px;padding:0 10px;font-size:12px;cursor:pointer;text-align:left}.search-trigger:hover,.search-trigger:focus{border-color:var(--accent);color:var(--text);outline:none}.search-trigger .st-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.search-trigger .st-badge{font-family:var(--mono);font-size:10px;color:var(--text2);border:1px solid var(--border);border-radius:5px;padding:1px 5px;flex:0 0 auto}
 .header-right{display:flex;align-items:center;justify-content:flex-end;gap:6px;min-width:0;overflow:hidden;flex:1}
 .badge{display:flex;align-items:center;gap:5px;padding:3px 10px;border-radius:12px;font-size:11px;background:var(--bg3);border:1px solid var(--border);white-space:nowrap;max-width:260px;overflow:hidden;text-overflow:ellipsis}.badge.core{border-color:rgba(88,166,255,.3)}
-.command-center{position:fixed;inset:0;z-index:1000;display:none}.command-center.open{display:block}.cc-backdrop{position:absolute;inset:0;background:rgba(1,4,9,.62)}.cc-panel{position:absolute;top:56px;left:50%;transform:translateX(-50%);width:min(720px,calc(100vw - 24px));max-height:min(72vh,640px);background:var(--bg2);border:1px solid var(--border);border-radius:8px;box-shadow:0 18px 60px rgba(0,0,0,.35);display:flex;flex-direction:column;overflow:hidden}.cc-input{width:100%;border:none;border-bottom:1px solid var(--border);background:var(--bg);color:var(--text);padding:13px 16px;font-size:15px;outline:none}.cc-input::placeholder{color:var(--text2)}.cc-list{overflow-y:auto;padding:8px;display:flex;flex-direction:column;gap:4px;min-height:96px}.cc-row{border:1px solid transparent;border-radius:6px;background:transparent;padding:8px 10px;display:grid;gap:4px;cursor:pointer}.cc-row:hover,.cc-row.active{background:var(--bg3);border-color:var(--border)}.cc-top{display:flex;align-items:center;gap:8px;min-width:0}.cc-kind{font-size:10px;text-transform:uppercase;border:1px solid var(--border);border-radius:999px;padding:1px 6px;color:var(--text2);white-space:nowrap}.cc-label{font-size:13px;color:var(--text);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cc-detail{font-size:12px;color:var(--text2);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cc-empty{font-size:13px;color:var(--text2);padding:18px 10px;text-align:center}
+.command-center{position:fixed;inset:0;z-index:1000;display:none}.command-center.open{display:block}.cc-backdrop{position:absolute;inset:0;background:rgba(1,4,9,.62)}.cc-panel{position:absolute;top:56px;left:50%;transform:translateX(-50%);width:min(720px,calc(100vw - 24px));max-height:min(72vh,640px);background:var(--bg2);border:1px solid var(--border);border-radius:8px;box-shadow:0 18px 60px rgba(0,0,0,.35);display:flex;flex-direction:column;overflow:hidden}.cc-input{width:100%;border:none;border-bottom:1px solid var(--border);background:var(--bg);color:var(--text);padding:13px 16px;font-size:15px;outline:none}.cc-input::placeholder{color:var(--text2)}.cc-list{overflow-y:auto;padding:8px;display:flex;flex-direction:column;gap:4px;min-height:96px}.cc-group{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 8px 3px;color:var(--text2);font-family:var(--mono);font-size:10px;text-transform:uppercase}.cc-group span:last-child{text-transform:none}.cc-row{border:1px solid transparent;border-radius:6px;background:transparent;padding:8px 10px;display:grid;gap:4px;cursor:pointer}.cc-row:hover,.cc-row.active{background:var(--bg3);border-color:var(--border)}.cc-top{display:flex;align-items:center;gap:8px;min-width:0}.cc-kind{font-size:10px;text-transform:uppercase;border:1px solid var(--border);border-radius:999px;padding:1px 6px;color:var(--text2);white-space:nowrap}.cc-label{font-size:13px;color:var(--text);min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cc-detail{font-size:12px;color:var(--text2);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cc-match{font-family:var(--mono);font-size:10px;color:var(--text2);white-space:nowrap}.cc-empty{font-size:13px;color:var(--text2);padding:18px 10px;text-align:center}
 .mobile-nav{display:none}
 .main{flex:1;display:grid;grid-template-columns:280px minmax(0,1fr) 340px;overflow:hidden;min-height:0;width:100%}.main.inspector-collapsed{grid-template-columns:280px minmax(0,1fr) 42px}.main.inspector-collapsed .inspector-body{display:none}.main.inspector-collapsed .inspect-tabs{display:none}.main.inspector-collapsed .inspector{overflow:hidden}.main.inspector-collapsed .inspector-toggle{margin:10px auto}
 .sidebar{background:var(--bg2);border-right:1px solid var(--border);display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden}
@@ -3375,7 +3375,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
 <div class="command-center" id="commandCenter" aria-hidden="true">
   <div class="cc-backdrop" onclick="closeCommandCenter()"></div>
   <div class="cc-panel" role="dialog" aria-label="Command center">
-    <input class="cc-input" id="ccInput" placeholder="Search workspace..." oninput="renderCommandCenter()" onkeydown="commandCenterKey(event)">
+    <input class="cc-input" id="ccInput" placeholder="Search workspace..." oninput="renderCommandCenter()" onkeydown="commandCenterKeyNav(event)">
     <div class="cc-list" id="ccList"></div>
   </div>
 </div>
@@ -3563,7 +3563,7 @@ function closeCommandCenter(focusPrompt){
   if(focusPrompt!==false&&I)I.focus();
 }
 
-function commandCenterKey(e){
+function commandCenterKeyNav(e){
   if(e.key==='ArrowDown'){
     e.preventDefault();
     setCommandCenterIndex(commandCenterIndex+1);
@@ -3588,7 +3588,7 @@ function setCommandCenterIndex(idx){
 function renderCommandCenter(){
   var input=document.getElementById('ccInput');
   var q=input?input.value.trim():'';
-  commandCenterItems=collectCommandCenterItems(q).slice(0,40);
+  commandCenterItems=collectCommandCenterItems(q);
   if(commandCenterIndex>=commandCenterItems.length)commandCenterIndex=0;
   renderCommandCenterRows();
 }
@@ -3603,8 +3603,23 @@ function renderCommandCenterRows(){
     host.appendChild(empty);
     return;
   }
+  var lastGroup='';
   for(var i=0;i<commandCenterItems.length;i++){
     var item=commandCenterItems[i]||{};
+    var group=commandCenterGroupLabel(item);
+    if(group!==lastGroup){
+      lastGroup=group;
+      var gh=document.createElement('div');
+      gh.className='cc-group';
+      var gl=document.createElement('span');
+      gl.textContent=group;
+      gh.appendChild(gl);
+      var gc=document.createElement('span');
+      var groupCount=commandCenterGroupCount(commandCenterItems,item.group);
+      gc.textContent=groupCount+' item'+(groupCount===1?'':'s');
+      gh.appendChild(gc);
+      host.appendChild(gh);
+    }
     var row=document.createElement('div');
     row.className='cc-row'+(i===commandCenterIndex?' active':'');
     row.setAttribute('role','option');
@@ -3620,6 +3635,10 @@ function renderCommandCenterRows(){
     label.className='cc-label';
     label.textContent=item.label||'-';
     top.appendChild(label);
+    var match=document.createElement('span');
+    match.className='cc-match';
+    match.textContent=commandCenterMatchLabel(item);
+    top.appendChild(match);
     row.appendChild(top);
     var detail=document.createElement('div');
     detail.className='cc-detail';
@@ -3627,6 +3646,14 @@ function renderCommandCenterRows(){
     row.appendChild(detail);
     host.appendChild(row);
   }
+}
+
+function commandCenterGroupCount(items,group){
+  var count=0;
+  for(var i=0;i<(items||[]).length;i++){
+    if((items[i]&&items[i].group)===group)count++;
+  }
+  return count;
 }
 
 function syncCommandCenterActive(){
@@ -3647,12 +3674,14 @@ function collectCommandCenterItems(query){
     rank=rank||{};
     var match=commandCenterMatch(q,kind,label,detail,rank.aliases||[]);
     if(!match)return;
-    var key=commandCenterKey(kind,payload||label);
+    var key=commandCenterItemKey(kind,payload||label);
     var priority=Number(rank.priority)||0;
     var recency=commandCenterRecencyScore(key,rank.updatedAt||rank.time||0);
     var typeBoost=commandCenterTypeBoost(kind);
+    var group=commandCenterGroupFor(kind);
+    var groupOrder=commandCenterGroupOrder(group,q);
     var score=match.score-priority-typeBoost-recency;
-    items.push({kind:kind,label:label,detail:detail,action:action,payload:payload,score:score,order:order||0,match:match.type,priority:priority,recency:recency});
+    items.push({kind:kind,group:group,label:label,detail:detail,action:action,payload:payload,score:score,groupOrder:groupOrder,order:order||0,match:match.type,priority:priority,recency:recency});
   }
   var order=0;
   var cmds=statusData&&statusData.commands?statusData.commands:[];
@@ -3689,8 +3718,8 @@ function collectCommandCenterItems(query){
     var change=changes[ch]||{};
     add('change',change.file||'-',(change.kind||'change')+' / '+(change.summary||''),'change',change.callId||'',order++,{priority:16,updatedAt:change.time||0,aliases:[change.file,change.kind,change.summary,change.tool]});
   }
-  items.sort(function(a,b){return (a.score-b.score)||(b.priority-a.priority)||(b.recency-a.recency)||(a.order-b.order);});
-  return items;
+  items.sort(function(a,b){return (a.groupOrder-b.groupOrder)||(a.score-b.score)||(b.priority-a.priority)||(b.recency-a.recency)||(a.order-b.order);});
+  return commandCenterLimitItems(items,q);
 }
 
 function normalizeCommandQuery(query){
@@ -3727,6 +3756,56 @@ function commandCenterMatch(q,kind,label,detail,aliases){
   return best;
 }
 
+function commandCenterGroupFor(kind){
+  if(kind==='command')return 'commands';
+  if(kind==='goal')return 'goals';
+  if(kind==='git'||kind==='change')return 'changes';
+  if(kind==='file')return 'files';
+  if(kind==='session')return 'sessions';
+  return 'other';
+}
+
+function commandCenterGroupLabel(item){
+  var group=String((item&&item.group)||'other');
+  var labels={commands:'Commands',goals:'Goals',changes:'Changes',files:'Files',sessions:'Sessions',other:'Other'};
+  return labels[group]||'Other';
+}
+
+function commandCenterGroupOrder(group,q){
+  var compact=String(q||'');
+  var base={commands:10,goals:20,changes:30,files:40,sessions:50,other:90};
+  if(compact){
+    base={commands:20,goals:25,changes:30,files:35,sessions:45,other:90};
+  }
+  return base[group]||90;
+}
+
+function commandCenterLimitItems(items,q){
+  items=items||[];
+  var query=String(q||'');
+  var limit=query?50:36;
+  var groupLimits=query?{commands:12,goals:10,changes:10,files:14,sessions:8,other:4}:{commands:8,goals:6,changes:6,files:8,sessions:6,other:2};
+  var counts={};
+  var out=[];
+  for(var i=0;i<items.length;i++){
+    var item=items[i]||{};
+    var group=item.group||'other';
+    counts[group]=counts[group]||0;
+    if(counts[group]>=(groupLimits[group]||4))continue;
+    counts[group]++;
+    out.push(item);
+    if(out.length>=limit)break;
+  }
+  return out;
+}
+
+function commandCenterMatchLabel(item){
+  item=item||{};
+  var label=String(item.match||'match');
+  if(item.recency>0)label+=' / recent';
+  return label;
+}
+
 function commandCenterCommandPriority(command){
   return (Number(command&&command.priority)||0)*2;
 }
@@ -3749,7 +3828,7 @@ function commandCenterTypeBoost(kind){
   return 0;
 }
 
-function commandCenterKey(kind,payload){
+function commandCenterItemKey(kind,payload){
   return String(kind||'item')+':'+String(payload||'');
 }
 
@@ -3775,7 +3854,7 @@ function commandCenterTimestamp(value){
 
 function rememberCommandCenterItem(item){
   if(!item)return;
-  commandCenterRecency[commandCenterKey(item.kind,item.payload||item.label)]=Date.now();
+  commandCenterRecency[commandCenterItemKey(item.kind,item.payload||item.label)]=Date.now();
   try{localStorage.setItem('z9.cc.recency',JSON.stringify(commandCenterRecency));}catch(e){}
 }
 

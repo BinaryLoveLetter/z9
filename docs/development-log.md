@@ -2048,6 +2048,40 @@ Secret scan:
 - Scanned the code diff for key-like `sk-...`, bearer-token, and direct credential assignment patterns.
 - No real API key value was written to tracked files, tests, or documentation.
 
+## 2026-05-11 Web Command Center grouping pass
+
+### Completed
+
+1. Command Center grouping
+   - Added grouped result headers for Commands, Goals, Changes, Files, Sessions, and Other.
+   - Added per-group item counts and match labels so search results are easier to scan.
+   - Added per-group limits to keep empty-query and broad-query results balanced instead of file-heavy.
+2. Ranking and navigation
+   - Preserved per-type boosts, command/goal priority, recency scoring, and updated-at scoring.
+   - Added group-aware ordering before item-level ranking.
+   - Fixed the Command Center keyboard handler naming collision so ArrowUp, ArrowDown, Enter, and Escape keep working.
+3. Regression coverage
+   - Added Web template markers for group headers, match labels, group ordering, item limiting, and the renamed keyboard handler.
+
+### Verification
+
+```powershell
+go test -count=1 ./internal/app
+go test -count=1 ./...
+go vet ./...
+git diff --check
+```
+
+Browser smoke:
+- Restarted local Web server at `http://localhost:9876`.
+- Opened the Command Center and confirmed grouped headers and match labels render.
+- Searched `git`, confirmed results are grouped under Changes and Files, and verified ArrowDown plus Enter opens the selected Git diff.
+- Confirmed zero console errors.
+
+Secret scan:
+- Scanned the code diff for key-like `sk-...`, bearer-token, and direct credential assignment patterns.
+- No real API key value was written to tracked files, tests, or documentation.
+
 ## 2026-05-11 Web Workspace tree comfort pass
 
 ### Completed
