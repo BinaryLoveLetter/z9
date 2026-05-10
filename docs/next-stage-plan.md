@@ -347,22 +347,27 @@ P0 已完成：
 
 ### 2. 文件变更 Diff 面板
 
-状态：下一项。
+状态：已完成。
 
-计划：
-- 后端为 Web 维护本轮工具写入摘要，覆盖 `write`、`edit`、`patch` 成功结果。
-- 前端新增 Workspace Changes 面板，按文件展示 added / modified / deleted、最近工具、时间和变更摘要。
-- 对 `edit` / `patch` 优先复用已有 diff 结构，避免前端只显示原始文本。
-- 支持点击变更项在聊天区定位相关工具卡片。
-- 增加 Web 事件映射和页面模板测试。
+交付内容：
+- Web 事件映射维护本轮工具调用输入，`write`、`edit`、`patch` 成功结果会带结构化 diff。
+- 前端新增 Changes 面板，按文件展示工具、时间、类型、摘要和迷你 diff。
+- 同一文件多次变更只展示最新记录，避免重复堆积。
+- 点击变更项可定位并高亮对应工具卡片。
+- 已增加 Web 事件映射和页面模板测试。
 
-验收：
-- 写入类工具完成后，前端能看到文件级变更列表。
-- 长 diff 不撑破布局，移动端隐藏到主聊天流中的紧凑摘要。
+验证：
+- `go test -count=1 ./internal/app`
+- `go test ./...`
+- `git diff --check`
+
+限制：
+- 当前基于工具输入生成预览 diff，不读取 Git 工作树真实 diff；真实 Git diff 归入第 6 项 Runtime / Logs / Git 状态面板。
+- 移动端仍暂时隐藏 inspector，完整移动端 Changes 入口归入第 7 项整体布局优化。
 
 ### 3. Plan / Goal 进度面板
 
-状态：待开始。
+状态：下一项。
 
 计划：
 - Web Runtime 侧栏新增 Plan / Goal 区块，展示当前 goal id、状态、预算、checkpoint 和最近更新时间。
@@ -405,4 +410,4 @@ P0 已完成：
 - 移动端把 Sessions / Runtime / Changes 改为顶部 tab 或底部抽屉。
 - 检查按钮、工具卡、长路径、长命令和代码块在窄屏不溢出。
 
-当前剩余：6 项，下一步按顺序执行“文件变更 Diff 面板”。
+当前剩余：5 项，下一步按顺序执行“Plan / Goal 进度面板”。

@@ -691,15 +691,60 @@ func TestHarnessEventToMapToolEventsIncludeTimelineMetadata(t *testing.T) {
 	}
 }
 
+func TestHarnessEventToMapToolResultIncludesWriteDiff(t *testing.T) {
+	state := make(map[string]webToolCallState)
+	toolEvt := harnessEventToMapWithState(harness.Event{
+		Type: harness.EventToolCall,
+		Data: harness.ToolCallData{
+			ID:   "call-write",
+			Name: "write",
+			Input: map[string]any{
+				"file_path": "hello.txt",
+				"content":   "hello\nworld",
+			},
+			Status: "running",
+		},
+	}, state)
+	toolData := toolEvt["data"].(map[string]any)
+	if diff, ok := toolData["diff"].(*webPermissionDiff); !ok || diff == nil || diff.Kind != "write" || diff.File != "hello.txt" {
+		t.Fatalf("tool call should include write diff, got %#v", toolData["diff"])
+	}
+
+	resultEvt := harnessEventToMapWithState(harness.Event{
+		Type: harness.EventToolResult,
+		Data: harness.ToolResultData{
+			CallID:  "call-write",
+			Name:    "write",
+			Content: "ok",
+		},
+	}, state)
+	resultData := resultEvt["data"].(map[string]any)
+	diff, ok := resultData["diff"].(*webPermissionDiff)
+	if !ok || diff == nil {
+		t.Fatalf("tool result should include write diff, got %#v", resultData["diff"])
+	}
+	if resultData["target"] != "hello.txt" {
+		t.Fatalf("tool result target should use diff file, got %#v", resultData["target"])
+	}
+	if diff.Kind != "write" || diff.File != "hello.txt" || len(diff.Lines) != 2 {
+		t.Fatalf("unexpected write diff: %#v", diff)
+	}
+}
+
 func TestChatPageContainsEnhancedToolTimelineUI(t *testing.T) {
 	required := []string{
 		"var toolCards={}",
+		"var changes=[]",
 		"function buildToolCard",
 		"function finishToolCard",
+		"function recordChange",
+		"function renderChanges",
 		"function toolSection",
 		"function addFlow",
+		`<span>Changes</span><span id="chgCount">0</span>`,
 		"tool-state running",
 		"tool-copy",
+		"chg-list",
 	}
 	for _, marker := range required {
 		if !strings.Contains(chatPage, marker) {

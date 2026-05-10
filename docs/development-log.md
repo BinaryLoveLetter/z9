@@ -1188,3 +1188,43 @@ git diff --check
 ### 已知限制
 
 - 本轮只完成工具执行流 UI，尚未实现文件 Diff 面板、Plan / Goal 面板、Tests 面板和历史推荐 UI。
+
+## 2026-05-10 Web v0.3 文件变更 Diff 面板
+
+### 完成内容
+
+1. 写入类工具 diff 事件
+   - Web 事件映射会记录本轮工具调用输入，并在 `write`、`edit`、`patch` 成功结果中回填结构化 diff。
+   - 复用已有 `webPermissionDiffFor`，统一生成 write / edit / patch 的文件、类型、摘要、增删行和截断标记。
+   - 写入类工具结果的 target 优先使用 diff 文件名，避免完成时把工具卡片目标从文件名覆盖成工具名。
+
+2. Changes 面板
+   - Web 右侧新增 `Changes` 区块，展示当前请求中的文件变更数。
+   - 每条变更展示文件、工具、时间、类型、摘要和迷你 diff。
+   - 同一文件多次变更会保留最新记录，避免面板重复堆积。
+   - 点击变更项会定位到对应工具卡片并短暂高亮。
+
+3. 状态清理
+   - `/clear`、会话恢复和会话切换会清理 Changes 面板，避免历史变更误挂到新上下文。
+
+### 新增测试
+
+- `TestHarnessEventToMapToolResultIncludesWriteDiff`
+  - 覆盖工具调用状态映射、写入 diff 回填和结果 target 使用文件名。
+- `TestChatPageContainsEnhancedToolTimelineUI`
+  - 增加 Changes 面板、变更记录和渲染函数模板检查。
+
+### 自检结果
+
+```powershell
+go test -count=1 ./internal/app
+go test ./...
+git diff --check
+```
+
+结果：全部通过。
+
+### 已知限制
+
+- 当前 Changes 面板基于工具输入生成预览 diff，不读取 Git 工作树真实 diff；后续 Git 状态面板可补充真实 unstaged / staged 视图。
+- 移动端仍沿用当前隐藏 inspector 的策略，完整移动端 Changes 抽屉会放到 Web v0.3 第 7 项处理。

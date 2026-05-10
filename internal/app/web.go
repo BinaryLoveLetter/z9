@@ -85,6 +85,11 @@ type webPermissionDiffLine struct {
 
 const webPermissionDiffLineLimit = 120
 
+type webToolCallState struct {
+	Name  string
+	Input map[string]any
+}
+
 var reqCounter atomic.Int64
 
 func RunWeb(ctx context.Context, a *App, cfg *config.Config) error {
@@ -955,6 +960,7 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 			}
 		}()
 
+		toolCalls := make(map[string]webToolCallState)
 		for {
 			select {
 			case <-ctx.Done():
@@ -963,7 +969,7 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 				if !ok {
 					return
 				}
-				evt := harnessEventToMap(event)
+				evt := harnessEventToMapWithState(event, toolCalls)
 				if evt != nil {
 					pr.appendEvent(evt)
 				}
@@ -1338,6 +1344,10 @@ func (s *webServer) handlePermission(w http.ResponseWriter, r *http.Request) {
 // ============================================================================
 
 func harnessEventToMap(event harness.Event) map[string]any {
+	return harnessEventToMapWithState(event, nil)
+}
+
+func harnessEventToMapWithState(event harness.Event, toolCalls map[string]webToolCallState) map[string]any {
 	switch event.Type {
 	case harness.EventTurnStarted:
 		if turn, ok := event.Data.(int); ok {
@@ -1355,9 +1365,13 @@ func harnessEventToMap(event harness.Event) map[string]any {
 		}
 	case harness.EventToolCall:
 		if td, ok := event.Data.(harness.ToolCallData); ok {
+			if toolCalls != nil && td.ID != "" {
+				toolCalls[td.ID] = webToolCallState{Name: td.Name, Input: copyWebToolInput(td.Input)}
+			}
 			return map[string]any{"event": "tool", "data": map[string]any{
 				"id": td.ID, "name": td.Name, "input": td.Input, "status": td.Status,
 				"target": webToolTarget(td.Name, td.Input), "timestamp_ms": time.Now().UnixMilli(),
+				"diff": webToolDiffFor(td.Name, td.Input),
 			}}
 		}
 	case harness.EventToolResult:
@@ -1366,10 +1380,21 @@ func harnessEventToMap(event harness.Event) map[string]any {
 			if tr.IsError {
 				status = "error"
 			}
+			var diff *webPermissionDiff
+			if toolCalls != nil {
+				if call, ok := toolCalls[tr.CallID]; ok {
+					diff = webToolDiffFor(call.Name, call.Input)
+				}
+			}
+			target := webToolResultTarget(tr)
+			if diff != nil && strings.TrimSpace(diff.File) != "" {
+				target = truncateForWebEvent(diff.File, 120)
+			}
 			return map[string]any{"event": "tool_result", "data": map[string]any{
 				"name": tr.Name, "content": tr.Content, "isError": tr.IsError,
 				"callId": tr.CallID, "file": tr.File, "status": status,
-				"target": webToolResultTarget(tr), "timestamp_ms": time.Now().UnixMilli(),
+				"target": target, "timestamp_ms": time.Now().UnixMilli(),
+				"diff": diff,
 			}}
 		}
 	case harness.EventError:
@@ -1394,6 +1419,27 @@ func harnessEventToMap(event harness.Event) map[string]any {
 		}
 	}
 	return nil
+}
+
+func copyWebToolInput(input map[string]any) map[string]any {
+	if input == nil {
+		return nil
+	}
+	out := make(map[string]any, len(input))
+	for key, val := range input {
+		out[key] = val
+	}
+	return out
+}
+
+func webToolDiffFor(toolName string, input map[string]any) *webPermissionDiff {
+	if toolName == "" || input == nil {
+		return nil
+	}
+	return webPermissionDiffFor(types.PermissionRequestData{
+		ToolName: toolName,
+		Input:    input,
+	})
 }
 
 func webToolTarget(name string, input map[string]any) string {
@@ -1497,7 +1543,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
 .tc.open .tc-bd{display:block}.tc.open .ch{transform:rotate(90deg)}
 .tc.call{border-left:3px solid var(--accent)}.tc.result{border-left:3px solid var(--green)}.tc.err{border-left:3px solid var(--red)}
 .tc .sp{display:inline-block;width:14px;height:14px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .6s linear infinite;vertical-align:middle;margin-right:6px}
-.tc-bd pre{font-family:var(--mono);font-size:12px;margin:0;white-space:pre-wrap;word-break:break-all}.tool-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:10px}.tool-meta .mi{border:1px solid var(--border);border-radius:6px;background:var(--bg2);padding:6px 8px;min-width:0}.tool-meta .mk{font-size:10px;color:var(--text2);text-transform:uppercase;margin-bottom:2px}.tool-meta .mv{font-family:var(--mono);font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tool-section{border:1px solid var(--border);border-radius:6px;overflow:hidden;background:#0d1117;margin-top:8px}.tool-section-hd{display:flex;align-items:center;gap:8px;justify-content:space-between;padding:6px 8px;background:var(--bg2);border-bottom:1px solid var(--border);font-size:11px;color:var(--text2);text-transform:uppercase}.tool-actions{display:flex;gap:6px}.tool-copy,.tool-more{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:5px;padding:2px 7px;font-size:11px;cursor:pointer;text-transform:none}.tool-copy:hover,.tool-more:hover{border-color:var(--accent);color:var(--text)}.tool-pre{padding:10px 12px;max-height:260px;overflow:auto}.tool-pre.collapsed{max-height:150px;overflow:hidden}.ev{display:flex;align-items:center;gap:8px;margin:8px 0;color:var(--text2);font-size:12px;max-width:95%}.ev::before,.ev::after{content:'';height:1px;background:var(--border);flex:1}.ev span{white-space:nowrap}.ev.done span{color:var(--green)}.ev.usage span{font-family:var(--mono)}
+.tc-bd pre{font-family:var(--mono);font-size:12px;margin:0;white-space:pre-wrap;word-break:break-all}.tool-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:10px}.tool-meta .mi{border:1px solid var(--border);border-radius:6px;background:var(--bg2);padding:6px 8px;min-width:0}.tool-meta .mk{font-size:10px;color:var(--text2);text-transform:uppercase;margin-bottom:2px}.tool-meta .mv{font-family:var(--mono);font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tool-section{border:1px solid var(--border);border-radius:6px;overflow:hidden;background:#0d1117;margin-top:8px}.tool-section-hd{display:flex;align-items:center;gap:8px;justify-content:space-between;padding:6px 8px;background:var(--bg2);border-bottom:1px solid var(--border);font-size:11px;color:var(--text2);text-transform:uppercase}.tool-actions{display:flex;gap:6px}.tool-copy,.tool-more{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:5px;padding:2px 7px;font-size:11px;cursor:pointer;text-transform:none}.tool-copy:hover,.tool-more:hover{border-color:var(--accent);color:var(--text)}.tool-pre{padding:10px 12px;max-height:260px;overflow:auto}.tool-pre.collapsed{max-height:150px;overflow:hidden}.ev{display:flex;align-items:center;gap:8px;margin:8px 0;color:var(--text2);font-size:12px;max-width:95%}.ev::before,.ev::after{content:'';height:1px;background:var(--border);flex:1}.ev span{white-space:nowrap}.ev.done span{color:var(--green)}.ev.usage span{font-family:var(--mono)}.chg-list{display:flex;flex-direction:column;gap:8px}.chg-row{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:8px;display:grid;gap:6px;cursor:pointer}.chg-row:hover{border-color:var(--accent)}.chg-top{display:flex;align-items:center;gap:7px;min-width:0}.chg-kind{font-size:10px;color:var(--text);border:1px solid var(--border);border-radius:999px;padding:1px 6px;text-transform:uppercase;white-space:nowrap}.chg-kind.write{color:var(--green);border-color:rgba(63,185,80,.45)}.chg-kind.edit,.chg-kind.patch{color:var(--orange);border-color:rgba(210,153,29,.45)}.chg-file{font-family:var(--mono);font-size:12px;color:var(--accent);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.chg-meta{font-size:11px;color:var(--text2);font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.chg-summary{font-size:12px;color:var(--text2);line-height:1.4}.chg-mini{border:1px solid var(--border);border-radius:6px;overflow:hidden;max-height:118px;background:#0d1117}.chg-mini-line{display:block;padding:1px 8px;font-family:var(--mono);font-size:11px;white-space:pre;overflow:hidden;text-overflow:ellipsis}.chg-mini-line.add{color:var(--green);background:rgba(63,185,80,.08)}.chg-mini-line.remove{color:var(--red);background:rgba(248,81,73,.08)}.chg-mini-line.context{color:var(--text2)}.tc.focus{box-shadow:0 0 0 1px var(--accent),0 0 0 4px rgba(88,166,255,.12)}
 .perm{border-left:3px solid var(--orange)}.perm .tc-bd{display:block}.perm-diff{margin-top:10px;border:1px solid var(--border);border-radius:6px;overflow:hidden;background:var(--bg)}.perm-meta{padding:6px 10px;border-bottom:1px solid var(--border);font-size:12px;color:var(--text2);font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.perm-diff-body{margin:0;max-height:260px;overflow:auto;background:#0d1117;font-family:var(--mono);font-size:12px;line-height:1.45}.perm-line{display:block;padding:1px 10px;white-space:pre-wrap;word-break:break-word}.perm-line.add{color:var(--green);background:rgba(63,185,80,.08)}.perm-line.remove{color:var(--red);background:rgba(248,81,73,.08)}.perm-line.context{color:var(--text2)}.perm-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.perm-actions button{padding:6px 10px;border:1px solid var(--border);border-radius:6px;background:var(--bg3);color:var(--text);cursor:pointer;font-size:12px}.perm-actions button:hover{border-color:var(--accent)}.perm-actions button.deny:hover{border-color:var(--red);color:var(--red)}.perm-res{margin-top:8px;font-size:12px;color:var(--text2)}
 .tb{display:flex;align-items:center;gap:10px;margin:14px 0;color:var(--text2)}.tb::before,.tb::after{content:'';flex:1;height:1px;background:var(--border)}.tb span{font-size:11px;font-weight:600;white-space:nowrap}
 .eb{background:rgba(248,81,73,.08);border:1px solid rgba(248,81,73,.3);border-radius:var(--radius);padding:10px 14px;margin:8px 0;font-size:13px;color:var(--red)}
@@ -1600,6 +1646,10 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
       </div>
     </div>
     <div class="sec">
+      <div class="sec-hd"><span>Changes</span><span id="chgCount">0</span></div>
+      <div class="chg-list" id="chgList"><div class="empty">No file changes yet</div></div>
+    </div>
+    <div class="sec">
       <div class="sec-hd"><span>Commands</span><span id="cmdCount">0</span></div>
       <div class="cmd-tools">
         <input class="cmd-search" id="cmdSearch" placeholder="Search commands..." oninput="renderCommands()">
@@ -1619,6 +1669,8 @@ var statusData={commands:[]};
 var serverSessions={};
 var cmdFilter='all';
 var toolCards={};
+var changes=[];
+var changeSeq=0;
 
 function init(){
   M=document.getElementById('msgs');I=document.getElementById('inp');
@@ -1757,6 +1809,7 @@ function renderRuntime(){
   var liveCount=M?M.querySelectorAll('.mb').length:sessionMsgCount(s);
   setText('rtMessages',liveCount+' local / '+serverMsgCount(sid)+' remote');
   setText('sessCount',Object.keys(sess).length);
+  renderChanges();
 }
 function skillScopeText(byScope){
   var keys=Object.keys(byScope||{}).sort();
@@ -1997,7 +2050,7 @@ function loadSession(id){
   });
 }
 function restoreC(){
-  toolCards={};
+  toolCards={};changes=[];changeSeq=0;renderChanges();
   M.innerHTML='';var s=curS();
   if(s&&s.msgs&&s.msgs.length){for(var i=0;i<s.msgs.length;i++){var m=s.msgs[i];if(m.role==='user')addBlk('user',m.content);else if(m.role==='assistant')addBlk('assistant',md(m.content));else if(m.role==='turn')addTB(m.content);}}
   else{M.innerHTML='<div class="welcome" id="wel"><h2>Z9 Workbench</h2><p>Run coding tasks, inspect tool events, approve permissions, and use slash commands from one workspace.</p><div class="hints"><div class="hint" onclick="qs(this)">help me create a React component</div><div class="hint" onclick="qs(this)">find and fix bugs</div><div class="hint" onclick="qs(this)">refactor this file</div><div class="hint" onclick="qs(this)">run tests</div></div></div>';}
@@ -2115,7 +2168,7 @@ function handleEv(d){
 
 function setInfo(t){var el=document.getElementById('sInfo');if(el)el.textContent=t;}
 
-function clearChat(){M.innerHTML='';streamBuf='';curBlock=null;toolCards={};persistC();sd();}
+function clearChat(){M.innerHTML='';streamBuf='';curBlock=null;toolCards={};changes=[];changeSeq=0;renderChanges();persistC();sd();}
 function handleExit(msg){
   if(curBlock)endBlk();
   addComp(msg||'Session closed');
@@ -2285,6 +2338,7 @@ function addTR(data){
     M.appendChild(c);
   }
   finishToolCard(c,{name:name,target:target,content:content,isError:isErr,doneAt:doneAt});
+  if(!isErr&&data.diff)recordChange(data.diff,c,name,doneAt);
   addFlow(isErr?'error':'done','Tool '+(isErr?'failed':'done')+': '+name);
   sd();
 }
@@ -2375,6 +2429,120 @@ function finishToolCard(c,result){
   if(bd&&!bd.querySelector('.tool-section.output')){
     bd.appendChild(toolSection(isErr?'Error':'Output',toolOutputText(result.content),'output'));
   }
+}
+
+function recordChange(diff,card,toolName,doneAt){
+  if(!diff||!diff.file)return;
+  var existing=-1;
+  for(var i=0;i<changes.length;i++){
+    if(changes[i].file===diff.file)existing=i;
+  }
+  var item={
+    id:'chg_'+(++changeSeq),
+    file:String(diff.file),
+    kind:String(diff.kind||toolName||'change'),
+    summary:String(diff.summary||'file changed'),
+    lines:diff.lines||[],
+    truncated:!!diff.truncated,
+    tool:String(toolName||diff.kind||'tool'),
+    callId:card&&card.dataset?card.dataset.callId:'',
+    time:doneAt||Date.now()
+  };
+  if(existing>=0)changes.splice(existing,1);
+  changes.unshift(item);
+  renderChanges();
+}
+
+function renderChanges(){
+  var host=document.getElementById('chgList');if(!host)return;
+  setText('chgCount',changes.length);
+  host.innerHTML='';
+  if(!changes.length){
+    var empty=document.createElement('div');
+    empty.className='empty';
+    empty.textContent='No file changes yet';
+    host.appendChild(empty);
+    return;
+  }
+  for(var i=0;i<changes.length;i++){
+    var chg=changes[i];
+    var row=document.createElement('div');
+    row.className='chg-row';
+    row.title='Show tool event';
+    row.onclick=(function(callId){return function(){focusToolCard(callId);};})(chg.callId);
+
+    var top=document.createElement('div');
+    top.className='chg-top';
+    var kind=document.createElement('span');
+    kind.className='chg-kind '+chg.kind;
+    kind.textContent=chg.kind;
+    top.appendChild(kind);
+    var file=document.createElement('div');
+    file.className='chg-file';
+    file.textContent=chg.file;
+    file.title=chg.file;
+    top.appendChild(file);
+    row.appendChild(top);
+
+    var meta=document.createElement('div');
+    meta.className='chg-meta';
+    meta.textContent=chg.tool+' / '+formatClock(chg.time)+(chg.truncated?' / truncated':'');
+    row.appendChild(meta);
+
+    var summary=document.createElement('div');
+    summary.className='chg-summary';
+    summary.textContent=chg.summary;
+    row.appendChild(summary);
+
+    if(chg.lines&&chg.lines.length){
+      row.appendChild(changePreview(chg.lines));
+    }
+    host.appendChild(row);
+  }
+}
+
+function changePreview(lines){
+  var wrap=document.createElement('div');
+  wrap.className='chg-mini';
+  var limit=Math.min(lines.length,6);
+  for(var i=0;i<limit;i++){
+    var line=lines[i]||{};
+    var type=String(line.type||'context');
+    var sp=document.createElement('span');
+    sp.className='chg-mini-line '+type;
+    var prefix=type==='add'?'+':(type==='remove'?'-':' ');
+    sp.textContent=prefix+' '+(line.text==null?'':String(line.text));
+    wrap.appendChild(sp);
+  }
+  if(lines.length>limit){
+    var more=document.createElement('span');
+    more.className='chg-mini-line context';
+    more.textContent='... '+(lines.length-limit)+' more line(s)';
+    wrap.appendChild(more);
+  }
+  return wrap;
+}
+
+function focusToolCard(callId){
+  if(!callId)return;
+  var card=toolCards[callId]||M.querySelector('[data-call-id="'+cssEscape(callId)+'"]');
+  if(!card)return;
+  card.classList.add('open','focus');
+  card.scrollIntoView({block:'center',behavior:'smooth'});
+  setTimeout(function(){card.classList.remove('focus');},1800);
+}
+
+function formatClock(ms){
+  var d=new Date(Number(ms)||Date.now());
+  var h=String(d.getHours()).padStart(2,'0');
+  var m=String(d.getMinutes()).padStart(2,'0');
+  var s=String(d.getSeconds()).padStart(2,'0');
+  return h+':'+m+':'+s;
+}
+
+function cssEscape(s){
+  if(window.CSS&&CSS.escape)return CSS.escape(s);
+  return String(s).replace(/"/g,'\\"');
 }
 
 function findRunningTool(name){
