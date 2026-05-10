@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 
@@ -47,6 +48,9 @@ type Config struct {
 
 	// MCP servers（从项目 .z9.toml 加载）
 	MCPServers map[string]MCPServerConfig `json:"mcp_servers,omitempty"`
+
+	// LSP servers（从项目 .z9.toml 加载）
+	LSPServers map[string]LSPServerConfig `json:"lsp_servers,omitempty"`
 
 	// 权限模式
 	PermissionMode types.PermissionMode `json:"permission_mode"`
@@ -112,6 +116,21 @@ type MCPServerConfig struct {
 	Enabled *bool             `json:"enabled,omitempty" toml:"enabled"`
 }
 
+// LSPConfig 是 .z9.toml 中的 LSP 配置。
+type LSPConfig struct {
+	Servers map[string]LSPServerConfig `json:"servers,omitempty" toml:"servers"`
+}
+
+// LSPServerConfig 是 .z9.toml 中的 LSP server 配置。
+type LSPServerConfig struct {
+	Command      string   `json:"command,omitempty" toml:"command"`
+	Args         []string `json:"args,omitempty" toml:"args"`
+	LanguageID   string   `json:"language_id,omitempty" toml:"language_id"`
+	Extensions   []string `json:"extensions,omitempty" toml:"extensions"`
+	FilePatterns []string `json:"file_patterns,omitempty" toml:"file_patterns"`
+	Enabled      *bool    `json:"enabled,omitempty" toml:"enabled"`
+}
+
 // ProjectConfig 是项目 .z9.toml 的非 Provider 配置集合。
 type ProjectConfig struct {
 	MaxTurns            int
@@ -123,6 +142,7 @@ type ProjectConfig struct {
 	HookDisabled        []HookDisabledRule
 	SkillRoots          []string
 	MCPServers          map[string]MCPServerConfig
+	LSPServers          map[string]LSPServerConfig
 }
 
 // Default 返回默认配置
@@ -135,6 +155,7 @@ func Default() *Config {
 		SandboxEnabled:      true,
 		Providers:           make(map[types.ModelProvider]provider.ProviderConfig),
 		MCPServers:          make(map[string]MCPServerConfig),
+		LSPServers:          make(map[string]LSPServerConfig),
 	}
 }
 
@@ -253,6 +274,7 @@ type z9TOMLConfig struct {
 	Skills          SkillsConfig               `toml:"skills"`
 	Sandbox         SandboxConfig              `toml:"sandbox"`
 	MCPServers      map[string]MCPServerConfig `toml:"mcp_servers"`
+	LSP             LSPConfig                  `toml:"lsp"`
 }
 
 type z9TOMLProvider struct {
@@ -306,6 +328,7 @@ func LoadProjectConfig(workingDir string) (*ProjectConfig, error) {
 		HookDisabled:        normalizeHookDisabledRules(workingDir, cfg.HookDisabled),
 		SkillRoots:          normalizeSkillRoots(workingDir, cfg.Skills.Roots),
 		MCPServers:          normalizeMCPServers(cfg.MCPServers),
+		LSPServers:          normalizeLSPServers(cfg.LSP.Servers),
 	}
 	for i := range out.Hooks {
 		if out.Hooks[i].SourcePath == "" {
@@ -445,6 +468,53 @@ func LoadProjectSkillRoots(workingDir string) ([]string, error) {
 	return cfg.SkillRoots, nil
 }
 
+func normalizeLSPServers(servers map[string]LSPServerConfig) map[string]LSPServerConfig {
+	if len(servers) == 0 {
+		return nil
+	}
+	names := make([]string, 0, len(servers))
+	for name := range servers {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+
+	out := make(map[string]LSPServerConfig, len(servers))
+	seen := make(map[string]struct{}, len(servers))
+	for _, rawName := range names {
+		name := strings.TrimSpace(rawName)
+		if name == "" {
+			continue
+		}
+		key := strings.ToLower(name)
+		if _, ok := seen[key]; ok {
+			continue
+		}
+		seen[key] = struct{}{}
+
+		server := servers[rawName]
+		server.Command = strings.TrimSpace(server.Command)
+		server.LanguageID = strings.TrimSpace(server.LanguageID)
+		if server.LanguageID == "" {
+			server.LanguageID = name
+		}
+		server.Args = normalizeStringList(server.Args)
+		server.Extensions = normalizeStringList(server.Extensions)
+		server.FilePatterns = normalizeStringList(server.FilePatterns)
+		if server.Enabled != nil && !*server.Enabled {
+			out[name] = server
+			continue
+		}
+		if server.Command == "" {
+			continue
+		}
+		out[name] = server
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
 func normalizeSkillRoots(workingDir string, roots []string) []string {
 	seen := make(map[string]struct{}, len(roots))
 	out := make([]string, 0, len(roots))
@@ -569,6 +639,9 @@ func Load(workingDir string, debug bool) (*Config, error) {
 		cfg.SkillRoots = projectCfg.SkillRoots
 		if projectCfg.MCPServers != nil {
 			cfg.MCPServers = projectCfg.MCPServers
+		}
+		if projectCfg.LSPServers != nil {
+			cfg.LSPServers = projectCfg.LSPServers
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return nil, fmt.Errorf("读取 .z9.toml 项目配置失败: %w", err)

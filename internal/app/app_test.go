@@ -424,6 +424,79 @@ func TestBuildServiceContextIncludesMCPSummary(t *testing.T) {
 	}
 }
 
+func TestBuildServiceContextIncludesLSPServers(t *testing.T) {
+	application := &App{
+		Config: &config.Config{
+			WorkingDir: t.TempDir(),
+			DataDir:    t.TempDir(),
+			MaxTurns:   5,
+		},
+		MultiProvider:  provider.NewMultiProvider(),
+		SandboxManager: sandbox.NewManager(sandbox.Config{Enabled: false}),
+		HookEngine:     hooks.NewEngine(),
+		LSPManager: lsp.NewManager(t.TempDir(), []lsp.ServerConfig{{
+			Name:         "gopls",
+			LanguageID:   "go",
+			Command:      "custom-gopls",
+			FilePatterns: []string{"*.go"},
+			Enabled:      true,
+			Source:       "project",
+		}}),
+	}
+
+	svc := application.buildServiceContext()
+	if svc.LSPSummary == nil {
+		t.Fatal("LSPSummary callback should be set")
+	}
+	summary := svc.LSPSummary()
+	if len(summary.Servers) != 4 {
+		t.Fatalf("unexpected LSP servers: %#v", summary.Servers)
+	}
+	var goServer commands.LSPServerInfo
+	for _, server := range summary.Servers {
+		if server.Name == "gopls" {
+			goServer = server
+			break
+		}
+	}
+	if goServer.Command != "custom-gopls" || goServer.LanguageID != "go" || goServer.Source != "project" || !goServer.Enabled {
+		t.Fatalf("unexpected gopls summary: %#v", goServer)
+	}
+}
+
+func TestLSPConfigsFromProjectConvertsExtensions(t *testing.T) {
+	disabled := false
+	configs := lspConfigsFromProject(map[string]config.LSPServerConfig{
+		"templ": {
+			Command:      "templ-lsp",
+			LanguageID:   "templ",
+			Extensions:   []string{".templ", "go"},
+			FilePatterns: []string{"templates/*.tmpl"},
+		},
+		"pyright": {
+			Enabled: &disabled,
+		},
+	})
+	if len(configs) != 2 {
+		t.Fatalf("configs = %#v", configs)
+	}
+	if configs[0].Name != "pyright" || configs[0].Enabled {
+		t.Fatalf("disabled config = %#v", configs[0])
+	}
+	if configs[1].Name != "templ" || configs[1].Command != "templ-lsp" || configs[1].Source != "project" {
+		t.Fatalf("templ config = %#v", configs[1])
+	}
+	want := []string{"templates/*.tmpl", "*.templ", "*.go"}
+	if len(configs[1].FilePatterns) != len(want) {
+		t.Fatalf("patterns = %#v, want %#v", configs[1].FilePatterns, want)
+	}
+	for i := range want {
+		if configs[1].FilePatterns[i] != want[i] {
+			t.Fatalf("patterns[%d] = %q, want %q", i, configs[1].FilePatterns[i], want[i])
+		}
+	}
+}
+
 func TestAllToolsIncludesMCPTools(t *testing.T) {
 	manager := mcp.NewManager(context.Background(), map[string]config.MCPServerConfig{
 		"fake": {

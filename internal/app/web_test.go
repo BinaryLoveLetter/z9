@@ -529,6 +529,14 @@ func TestHandleStatus(t *testing.T) {
 				OpenFiles:     []string{workingDir + "/main.go"},
 				ErrorCount:    2,
 				WarningCount:  1,
+				Servers: []commands.LSPServerInfo{{
+					Name:         "gopls",
+					LanguageID:   "go",
+					Command:      "custom-gopls",
+					Enabled:      true,
+					Source:       "project",
+					FilePatterns: []string{"*.go"},
+				}},
 				Diagnostics: []commands.LSPDiagnostic{{
 					File:     workingDir + "/main.go",
 					Line:     10,
@@ -651,6 +659,9 @@ func TestHandleStatus(t *testing.T) {
 	}
 	if len(got.LSP.Diagnostics) != 1 || got.LSP.Diagnostics[0].Severity != "error" {
 		t.Fatalf("unexpected lsp diagnostics: %#v", got.LSP.Diagnostics)
+	}
+	if len(got.LSP.Servers) != 1 || got.LSP.Servers[0].Name != "gopls" || got.LSP.Servers[0].Source != "project" {
+		t.Fatalf("unexpected lsp servers: %#v", got.LSP.Servers)
 	}
 	if got.MCP.Configured != 1 || got.MCP.Connected != 1 || got.MCP.ToolCount != 2 {
 		t.Fatalf("unexpected mcp summary: %#v", got.MCP)
@@ -949,6 +960,7 @@ func TestChatPageContainsEnhancedToolTimelineUI(t *testing.T) {
 		"function renderTests",
 		"function renderGit",
 		"function renderLogs",
+		"function renderLSP",
 		"function renderMCP",
 		"function recommendSessions",
 		"function renderGoals",
@@ -960,6 +972,7 @@ func TestChatPageContainsEnhancedToolTimelineUI(t *testing.T) {
 		`<span>Diagnostics</span><span id="diagCount">0</span>`,
 		`<span>Tests</span><span id="testCount">0</span>`,
 		`<span>Git</span><span id="gitBranch">unknown</span>`,
+		`<span>LSP</span><span id="lspCount">0</span>`,
 		`<span>MCP</span><span id="mcpCount">0</span>`,
 		`id="sessionSearch"`,
 		`data-panel="diagnostics"`,

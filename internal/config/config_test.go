@@ -123,6 +123,15 @@ enabled = true
 
 [mcp_servers.filesystem.env]
 SAFE_ENV = "1"
+
+[lsp.servers.gopls]
+command = "custom-gopls"
+args = ["serve"]
+extensions = [".go", "go"]
+enabled = true
+
+[lsp.servers.pyright]
+enabled = false
 `
 	if err := os.WriteFile(path, []byte(content), 0600); err != nil {
 		t.Fatalf("WriteFile failed: %v", err)
@@ -168,6 +177,29 @@ SAFE_ENV = "1"
 	}
 	if server.Env["SAFE_ENV"] != "1" {
 		t.Fatalf("server.Env = %#v", server.Env)
+	}
+	goLSP, ok := cfg.LSPServers["gopls"]
+	if !ok {
+		t.Fatalf("LSPServers missing gopls: %#v", cfg.LSPServers)
+	}
+	if goLSP.Command != "custom-gopls" || goLSP.LanguageID != "gopls" {
+		t.Fatalf("gopls config = %#v", goLSP)
+	}
+	if len(goLSP.Args) != 1 || goLSP.Args[0] != "serve" {
+		t.Fatalf("gopls args = %#v", goLSP.Args)
+	}
+	if len(goLSP.Extensions) != 2 || goLSP.Extensions[0] != ".go" || goLSP.Extensions[1] != "go" {
+		t.Fatalf("gopls extensions = %#v", goLSP.Extensions)
+	}
+	if goLSP.Enabled == nil || !*goLSP.Enabled {
+		t.Fatalf("gopls enabled = %#v", goLSP.Enabled)
+	}
+	pyright, ok := cfg.LSPServers["pyright"]
+	if !ok {
+		t.Fatalf("LSPServers missing disabled pyright: %#v", cfg.LSPServers)
+	}
+	if pyright.Enabled == nil || *pyright.Enabled {
+		t.Fatalf("pyright enabled = %#v, want false pointer", pyright.Enabled)
 	}
 }
 

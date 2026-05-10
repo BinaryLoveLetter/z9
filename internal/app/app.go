@@ -132,7 +132,7 @@ func New(cfg *config.Config) (*App, error) {
 	app.GoalManager = goal.NewManager()
 	app.GoalScheduler = goal.NewScheduler(app.GoalManager, 30*time.Second)
 	app.SkillManager = skills.NewManager(projectSkillRoots(cfg.WorkingDir, cfg.SkillRoots), 12000)
-	app.LSPManager = lsp.NewManager(cfg.WorkingDir, nil)
+	app.LSPManager = lsp.NewManager(cfg.WorkingDir, lspConfigsFromProject(cfg.LSPServers))
 	app.MCPManager = mcp.NewManager(context.Background(), cfg.MCPServers)
 	app.Diagnostics = app.LSPManager
 	app.ToolRuntime.Diagnostics = app.LSPManager
@@ -432,6 +432,75 @@ func uniqueSkillRoots(roots []string) []string {
 		}
 		seen[key] = struct{}{}
 		out = append(out, root)
+	}
+	return out
+}
+
+func lspConfigsFromProject(servers map[string]config.LSPServerConfig) []lsp.ServerConfig {
+	if len(servers) == 0 {
+		return nil
+	}
+	names := make([]string, 0, len(servers))
+	for name := range servers {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+
+	out := make([]lsp.ServerConfig, 0, len(names))
+	for _, name := range names {
+		server := servers[name]
+		enabled := true
+		if server.Enabled != nil {
+			enabled = *server.Enabled
+		}
+		patterns := append([]string(nil), server.FilePatterns...)
+		for _, ext := range server.Extensions {
+			if pattern := lspExtensionPattern(ext); pattern != "" {
+				patterns = append(patterns, pattern)
+			}
+		}
+		out = append(out, lsp.ServerConfig{
+			Name:         name,
+			LanguageID:   server.LanguageID,
+			Command:      server.Command,
+			Args:         append([]string(nil), server.Args...),
+			FilePatterns: uniqueLSPPatterns(patterns),
+			Enabled:      enabled,
+			Source:       "project",
+		})
+	}
+	return out
+}
+
+func lspExtensionPattern(ext string) string {
+	ext = strings.TrimSpace(ext)
+	if ext == "" {
+		return ""
+	}
+	if strings.ContainsAny(ext, "*?[") {
+		return ext
+	}
+	ext = strings.TrimPrefix(ext, ".")
+	if ext == "" {
+		return ""
+	}
+	return "*." + ext
+}
+
+func uniqueLSPPatterns(patterns []string) []string {
+	seen := make(map[string]struct{}, len(patterns))
+	out := make([]string, 0, len(patterns))
+	for _, pattern := range patterns {
+		pattern = strings.TrimSpace(pattern)
+		if pattern == "" {
+			continue
+		}
+		key := strings.ToLower(pattern)
+		if _, ok := seen[key]; ok {
+			continue
+		}
+		seen[key] = struct{}{}
+		out = append(out, pattern)
 	}
 	return out
 }
@@ -924,9 +993,22 @@ func lspSummaryForCommands(manager *lsp.Manager) commands.LSPSummary {
 	out := commands.LSPSummary{
 		ActiveServers:  status.ActiveServers,
 		Disabled:       status.Disabled,
+		Servers:        make([]commands.LSPServerInfo, 0, len(status.Servers)),
 		OpenFiles:      append([]string(nil), status.OpenFiles...),
 		LastRefreshAt:  status.LastRefreshAt,
 		LastRefreshErr: status.LastRefreshErr,
+	}
+	for _, server := range status.Servers {
+		out.Servers = append(out.Servers, commands.LSPServerInfo{
+			Name:         server.Name,
+			LanguageID:   server.LanguageID,
+			Command:      server.Command,
+			Enabled:      server.Enabled,
+			Active:       server.Active,
+			Source:       server.Source,
+			FilePatterns: append([]string(nil), server.FilePatterns...),
+			LastError:    server.LastError,
+		})
 	}
 	if summary := manager.BuildDiagnosticsSummary(); summary != nil {
 		out.ErrorCount = summary.ErrorCount

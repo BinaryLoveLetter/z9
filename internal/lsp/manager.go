@@ -42,15 +42,25 @@ type Manager struct {
 type ManagerStatus struct {
 	ActiveServers  int               `json:"active_servers"`
 	Disabled       map[string]string `json:"disabled,omitempty"`
+	Servers        []ServerStatus    `json:"servers"`
 	OpenFiles      []string          `json:"open_files,omitempty"`
 	LastRefreshAt  time.Time         `json:"last_refresh_at,omitempty"`
 	LastRefreshErr string            `json:"last_refresh_error,omitempty"`
 }
 
+type ServerStatus struct {
+	Name         string   `json:"name"`
+	LanguageID   string   `json:"language_id,omitempty"`
+	Command      string   `json:"command,omitempty"`
+	Enabled      bool     `json:"enabled"`
+	Active       bool     `json:"active"`
+	Source       string   `json:"source,omitempty"`
+	FilePatterns []string `json:"file_patterns,omitempty"`
+	LastError    string   `json:"last_error,omitempty"`
+}
+
 func NewManager(workingDir string, configs []ServerConfig) *Manager {
-	if len(configs) == 0 {
-		configs = DefaultServerConfigs()
-	}
+	configs = mergeServerConfigs(configs)
 	m := &Manager{
 		workingDir: workingDir,
 		configs:    append([]ServerConfig(nil), configs...),
@@ -61,6 +71,11 @@ func NewManager(workingDir string, configs []ServerConfig) *Manager {
 	}
 	m.newClient = func(ctx context.Context, cfg ServerConfig, workingDir string) (managedClient, error) {
 		return NewClient(ctx, cfg.Command, cfg.Args, workingDir)
+	}
+	for _, cfg := range m.configs {
+		if !cfg.Enabled {
+			m.disabled[managerKey(cfg)] = "disabled by configuration"
+		}
 	}
 	return m
 }
@@ -171,6 +186,7 @@ func (m *Manager) BuildDiagnosticsSummary() *DiagnosticSummary {
 func (m *Manager) Status() ManagerStatus {
 	out := ManagerStatus{
 		Disabled: map[string]string{},
+		Servers:  []ServerStatus{},
 	}
 	if m == nil {
 		return out
@@ -183,10 +199,27 @@ func (m *Manager) Status() ManagerStatus {
 	for key, reason := range m.disabled {
 		out.Disabled[key] = reason
 	}
+	for _, cfg := range m.configs {
+		key := managerKey(cfg)
+		status := ServerStatus{
+			Name:         displayName(cfg),
+			LanguageID:   cfg.LanguageID,
+			Command:      cfg.Command,
+			Enabled:      cfg.Enabled,
+			Active:       m.clients[key] != nil,
+			Source:       cfg.Source,
+			FilePatterns: append([]string(nil), cfg.FilePatterns...),
+			LastError:    m.disabled[key],
+		}
+		out.Servers = append(out.Servers, status)
+	}
 	for file := range m.openFiles {
 		out.OpenFiles = append(out.OpenFiles, file)
 	}
 	sort.Strings(out.OpenFiles)
+	sort.Slice(out.Servers, func(i, j int) bool {
+		return out.Servers[i].Name < out.Servers[j].Name
+	})
 	if len(out.Disabled) == 0 {
 		out.Disabled = nil
 	}
@@ -222,12 +255,21 @@ func (m *Manager) ensureClient(ctx context.Context, cfg ServerConfig) (managedCl
 		m.mu.Unlock()
 		return client, nil
 	}
+	if !cfg.Enabled {
+		m.mu.Unlock()
+		return nil, fmt.Errorf("LSP server %s disabled by configuration", key)
+	}
 	if reason := m.disabled[key]; reason != "" {
 		m.mu.Unlock()
 		return nil, fmt.Errorf("LSP server %s disabled: %s", key, reason)
 	}
 	m.mu.Unlock()
 
+	if strings.TrimSpace(cfg.Command) == "" {
+		err := fmt.Errorf("LSP server %s command is required", key)
+		m.disable(key, err.Error())
+		return nil, err
+	}
 	if m.lookPath != nil {
 		if _, err := m.lookPath(cfg.Command); err != nil {
 			m.disable(key, err.Error())
@@ -282,6 +324,9 @@ func (m *Manager) configForFile(filePath string) (ServerConfig, bool) {
 	}
 	base := filepath.Base(filePath)
 	for _, cfg := range m.configs {
+		if !cfg.Enabled {
+			continue
+		}
 		for _, pattern := range cfg.FilePatterns {
 			if matchPattern(pattern, base) || matchPattern(filepath.ToSlash(pattern), filepath.ToSlash(rel)) {
 				return cfg, true
@@ -325,11 +370,120 @@ func matchPattern(pattern, value string) bool {
 	return err == nil && ok
 }
 
+func mergeServerConfigs(project []ServerConfig) []ServerConfig {
+	defaults := DefaultServerConfigs()
+	if len(project) == 0 {
+		return defaults
+	}
+	merged := make([]ServerConfig, 0, len(defaults)+len(project))
+	index := make(map[string]int, len(defaults)+len(project))
+	for _, cfg := range defaults {
+		cfg = normalizeServerConfig(cfg, "default")
+		key := configIdentity(cfg)
+		index[key] = len(merged)
+		merged = append(merged, cfg)
+	}
+	for _, cfg := range project {
+		cfg = normalizeServerConfig(cfg, "project")
+		key := configIdentity(cfg)
+		if pos, ok := index[key]; ok {
+			merged[pos] = overlayServerConfig(merged[pos], cfg)
+			continue
+		}
+		index[key] = len(merged)
+		merged = append(merged, cfg)
+	}
+	return merged
+}
+
+func overlayServerConfig(base, override ServerConfig) ServerConfig {
+	out := base
+	out.Source = override.Source
+	out.Enabled = override.Enabled
+	if override.Name != "" {
+		out.Name = override.Name
+	}
+	if override.LanguageID != "" && override.LanguageID != override.Name {
+		out.LanguageID = override.LanguageID
+	}
+	if override.Command != "" {
+		out.Command = override.Command
+	}
+	if len(override.Args) > 0 {
+		out.Args = override.Args
+	}
+	if len(override.FilePatterns) > 0 {
+		out.FilePatterns = override.FilePatterns
+	}
+	return normalizeServerConfig(out, out.Source)
+}
+
+func normalizeServerConfig(cfg ServerConfig, fallbackSource string) ServerConfig {
+	cfg.Name = strings.TrimSpace(cfg.Name)
+	cfg.LanguageID = strings.TrimSpace(cfg.LanguageID)
+	cfg.Command = strings.TrimSpace(cfg.Command)
+	cfg.Source = strings.TrimSpace(cfg.Source)
+	if cfg.Source == "" {
+		cfg.Source = fallbackSource
+	}
+	if cfg.Name == "" {
+		cfg.Name = cfg.LanguageID
+	}
+	if cfg.LanguageID == "" {
+		cfg.LanguageID = cfg.Name
+	}
+	if !cfg.Enabled && cfg.Source == "default" {
+		cfg.Enabled = true
+	}
+	cfg.Args = normalizeList(cfg.Args)
+	cfg.FilePatterns = normalizeList(cfg.FilePatterns)
+	return cfg
+}
+
+func normalizeList(values []string) []string {
+	seen := make(map[string]struct{}, len(values))
+	out := make([]string, 0, len(values))
+	for _, value := range values {
+		value = strings.TrimSpace(value)
+		if value == "" {
+			continue
+		}
+		key := strings.ToLower(value)
+		if _, ok := seen[key]; ok {
+			continue
+		}
+		seen[key] = struct{}{}
+		out = append(out, value)
+	}
+	return out
+}
+
+func configIdentity(cfg ServerConfig) string {
+	key := strings.TrimSpace(cfg.Name)
+	if key == "" {
+		key = strings.TrimSpace(cfg.LanguageID)
+	}
+	if key == "" {
+		key = strings.TrimSpace(cfg.Command)
+	}
+	return strings.ToLower(key)
+}
+
 func managerKey(cfg ServerConfig) string {
+	if cfg.Name != "" {
+		return cfg.Name
+	}
 	if cfg.LanguageID != "" {
 		return cfg.LanguageID
 	}
 	return cfg.Command
+}
+
+func displayName(cfg ServerConfig) string {
+	if cfg.Name != "" {
+		return cfg.Name
+	}
+	return managerKey(cfg)
 }
 
 func inputString(input map[string]any, key string) string {

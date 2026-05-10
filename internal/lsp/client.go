@@ -534,19 +534,22 @@ func (c *Client) Shutdown(ctx context.Context) error {
 
 // ServerConfig LSP 服务器配置
 type ServerConfig struct {
+	Name         string   `json:"name,omitempty"`
 	LanguageID   string   `json:"language_id"`
 	Command      string   `json:"command"`
 	Args         []string `json:"args"`
 	FilePatterns []string `json:"file_patterns"`
+	Enabled      bool     `json:"enabled"`
+	Source       string   `json:"source,omitempty"`
 }
 
 // DefaultServerConfigs 默认 LSP 服务器配置
 func DefaultServerConfigs() []ServerConfig {
 	return []ServerConfig{
-		{LanguageID: "go", Command: "gopls", FilePatterns: []string{"*.go"}},
-		{LanguageID: "typescript", Command: "typescript-language-server", Args: []string{"--stdio"}, FilePatterns: []string{"*.ts", "*.tsx"}},
-		{LanguageID: "rust", Command: "rust-analyzer", FilePatterns: []string{"*.rs"}},
-		{LanguageID: "python", Command: "pyright-langserver", Args: []string{"--stdio"}, FilePatterns: []string{"*.py"}},
+		{Name: "gopls", LanguageID: "go", Command: "gopls", FilePatterns: []string{"*.go"}, Enabled: true, Source: "default"},
+		{Name: "typescript", LanguageID: "typescript", Command: "typescript-language-server", Args: []string{"--stdio"}, FilePatterns: []string{"*.ts", "*.tsx"}, Enabled: true, Source: "default"},
+		{Name: "rust-analyzer", LanguageID: "rust", Command: "rust-analyzer", FilePatterns: []string{"*.rs"}, Enabled: true, Source: "default"},
+		{Name: "pyright", LanguageID: "python", Command: "pyright-langserver", Args: []string{"--stdio"}, FilePatterns: []string{"*.py"}, Enabled: true, Source: "default"},
 	}
 }
 

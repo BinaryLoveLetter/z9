@@ -418,6 +418,13 @@ func TestDoctorCommandIncludesLSPSummary(t *testing.T) {
 				ErrorCount:    2,
 				WarningCount:  1,
 				Disabled:      map[string]string{"python": "not found"},
+				Servers: []LSPServerInfo{{
+					Name:       "gopls",
+					LanguageID: "go",
+					Command:    "custom-gopls",
+					Enabled:    true,
+					Source:     "project",
+				}},
 			}
 		},
 	}
@@ -432,7 +439,7 @@ func TestDoctorCommandIncludesLSPSummary(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Handle failed: %v", err)
 	}
-	for _, want := range []string{"LSP:", "1 servers", "2 errors", "python"} {
+	for _, want := range []string{"LSP:", "1 servers", "2 errors", "python", "gopls", "source:project", "custom-gopls"} {
 		if !strings.Contains(result.Content, want) {
 			t.Fatalf("doctor output missing %q: %s", want, result.Content)
 		}

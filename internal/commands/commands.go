@@ -88,6 +88,7 @@ type SandboxSummary struct {
 type LSPSummary struct {
 	ActiveServers  int               `json:"active_servers"`
 	Disabled       map[string]string `json:"disabled,omitempty"`
+	Servers        []LSPServerInfo   `json:"servers"`
 	OpenFiles      []string          `json:"open_files,omitempty"`
 	ErrorCount     int               `json:"error_count"`
 	WarningCount   int               `json:"warning_count"`
@@ -97,6 +98,17 @@ type LSPSummary struct {
 }
 
 // LSPDiagnostic 是前端可浏览的单条诊断摘要。
+type LSPServerInfo struct {
+	Name         string   `json:"name"`
+	LanguageID   string   `json:"language_id,omitempty"`
+	Command      string   `json:"command,omitempty"`
+	Enabled      bool     `json:"enabled"`
+	Active       bool     `json:"active"`
+	Source       string   `json:"source,omitempty"`
+	FilePatterns []string `json:"file_patterns,omitempty"`
+	LastError    string   `json:"last_error,omitempty"`
+}
+
 type LSPDiagnostic struct {
 	File     string `json:"file"`
 	Line     int    `json:"line"`
@@ -884,6 +896,36 @@ func (h *doctorHandler) Handle(ctx context.Context, args []string, sessionCtx Co
 				sort.Strings(keys)
 				for _, key := range keys {
 					sb.WriteString(fmt.Sprintf("  - disabled %s: %s\n", key, summary.Disabled[key]))
+				}
+			}
+			limit := len(summary.Servers)
+			if limit > 5 {
+				limit = 5
+			}
+			for i := 0; i < limit; i++ {
+				server := summary.Servers[i]
+				state := "disabled"
+				if server.Enabled {
+					state = "available"
+				}
+				if server.Active {
+					state = "active"
+				}
+				name := strings.TrimSpace(server.Name)
+				if name == "" {
+					name = "-"
+				}
+				source := strings.TrimSpace(server.Source)
+				if source == "" {
+					source = "-"
+				}
+				command := strings.TrimSpace(server.Command)
+				if command == "" {
+					command = "-"
+				}
+				sb.WriteString(fmt.Sprintf("  - %s [%s] source:%s command:%s\n", name, state, source, command))
+				if server.LastError != "" {
+					sb.WriteString(fmt.Sprintf("    error: %s\n", server.LastError))
 				}
 			}
 		}

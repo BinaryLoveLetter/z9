@@ -2046,6 +2046,10 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
       <div class="skill-list" id="skillList"><div class="empty">No skills loaded</div></div>
     </div>
     <div class="sec" data-panel="runtime">
+      <div class="sec-hd"><span>LSP</span><span id="lspCount">0</span></div>
+      <div class="skill-list" id="lspList"><div class="empty">No LSP servers configured</div></div>
+    </div>
+    <div class="sec" data-panel="runtime">
       <div class="sec-hd"><span>MCP</span><span id="mcpCount">0</span></div>
       <div class="skill-list" id="mcpList"><div class="empty">No MCP servers configured</div></div>
     </div>
@@ -2211,6 +2215,7 @@ function renderStatus(){
   var lsp=d.lsp||{};
   setText('rtLSP',(lsp.active_servers||0)+' servers / '+((lsp.open_files&&lsp.open_files.length)||0)+' files');
   setText('rtDiagnostics',(lsp.error_count||0)+' errors / '+(lsp.warning_count||0)+' warnings');
+  setText('lspCount',((lsp.servers&&lsp.servers.length)||0)+' servers');
   var mcp=d.mcp||{};
   setText('rtMCP',(mcp.connected||0)+' / '+(mcp.configured||0)+' connected');
   setText('rtMCPTools',(mcp.tool_count||0)+' tools');
@@ -2223,6 +2228,7 @@ function renderStatus(){
   var logs=d.logs||{};
   setText('rtLogs',((logs.recent_errors&&logs.recent_errors.length)||0)+' errors');
   renderSkills();
+  renderLSP();
   renderMCP();
   renderGoals();
   renderDiagnostics();
@@ -2364,6 +2370,57 @@ function renderSkills(){
     more.className='empty';
     more.textContent='+'+(list.length-limit)+' more skills';
     host.appendChild(more);
+  }
+}
+
+function renderLSP(){
+  var host=document.getElementById('lspList');if(!host)return;
+  var summary=statusData&&statusData.lsp?statusData.lsp:{};
+  var list=summary.servers||[];
+  setText('lspCount',list.length+' servers');
+  host.innerHTML='';
+  if(!list.length){
+    var empty=document.createElement('div');
+    empty.className='empty';
+    empty.textContent='No LSP servers configured';
+    host.appendChild(empty);
+    return;
+  }
+  for(var i=0;i<list.length&&i<8;i++){
+    var server=list[i]||{};
+    var row=document.createElement('div');
+    row.className='skill-row';
+    var top=document.createElement('div');
+    top.className='skill-top';
+    var name=document.createElement('div');
+    name.className='skill-name';
+    name.textContent=server.name||server.language_id||'-';
+    top.appendChild(name);
+    var state=document.createElement('div');
+    state.className='skill-scope';
+    state.textContent=server.active?'ACTIVE':(server.enabled?'AVAILABLE':'DISABLED');
+    top.appendChild(state);
+    row.appendChild(top);
+    var desc=document.createElement('div');
+    desc.className='skill-desc';
+    desc.textContent=(server.source||'-')+' / '+(server.command||'-');
+    row.appendChild(desc);
+    var patterns=server.file_patterns||[];
+    if(patterns.length){
+      var path=document.createElement('div');
+      path.className='skill-path';
+      path.textContent=patterns.join(', ');
+      path.title=path.textContent;
+      row.appendChild(path);
+    }
+    if(server.last_error){
+      var err=document.createElement('div');
+      err.className='skill-path';
+      err.textContent=server.last_error;
+      err.title=server.last_error;
+      row.appendChild(err);
+    }
+    host.appendChild(row);
   }
 }
 

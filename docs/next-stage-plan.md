@@ -517,3 +517,17 @@ P0 已完成：
 - Tests：优先支持 `go test -json` 解析，同时保留现有文本解析；预留 pytest / cargo test 扩展点。
 - 前端增加对应面板和空态/失败态，避免只显示数字状态。
 - 增加事件映射、API status、模板字符串和解析器测试；必要时用本地 Web smoke 检查布局。
+
+## 2026-05-10 Five-item plan progress update
+
+- Item 1 TUI `go vet` debt: completed and committed.
+- Item 2 Goal Scheduler queue consumption: completed and committed.
+- Item 3 MCP server runtime integration: completed and committed.
+- Item 4 LSP custom configuration: completed and committed locally after verification.
+- Item 5 Web workbench enhancement: next remaining item.
+
+Item 4 delivery:
+- `.z9.toml` supports `[lsp.servers.<name>]` with command, args, language id, extensions, file patterns, and enabled state.
+- LSP runtime merges project server definitions over defaults, keeps default fallback behavior, and supports disabling default servers by name.
+- `/doctor` and Web `/api/status` expose per-server source, command, state, patterns, and error summaries.
+- Verified with targeted package tests, full test suite, `go vet ./...`, and `git diff --check`.

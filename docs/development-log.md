@@ -1459,3 +1459,35 @@ git diff --check
 
 - 目前仅接入 MCP tools，resources/prompts 仍未暴露到 Z9 运行时。
 - MCP server 启动超时按单 server 处理，失败 server 需要用户修正本地命令或配置后重启应用。
+
+## 2026-05-10 LSP custom configuration
+
+### Completed
+
+1. Project-level LSP schema
+   - `.z9.toml` now supports `[lsp.servers.<name>]` with `command`, `args`, `language_id`, `extensions`, `file_patterns`, and `enabled`.
+   - Disabled server entries are retained so a project can turn off a default server without providing a command.
+   - Extension entries such as `.go` and `go` are normalized into file patterns at App startup.
+2. Runtime merge and status
+   - `lsp.Manager` now merges project server definitions over default Go / TypeScript / Rust / Python servers.
+   - Project entries can override defaults by name, add custom servers, or disable defaults while preserving safe fallback behavior.
+   - LSP status now includes per-server name, language id, command, source, enabled/active state, patterns, and last error.
+3. Observability
+   - `/doctor` shows LSP server source, command, state, and error summaries.
+   - Web `/api/status` returns LSP server details, and the Runtime panel includes an LSP server list.
+
+### Verification
+
+```powershell
+go test -count=1 ./internal/config ./internal/lsp ./internal/app ./internal/commands
+go test -count=1 ./...
+go vet ./...
+git diff --check
+```
+
+Result: all passed. Staged diff sensitive-content scan had no matches.
+
+### Known limits
+
+- LSP servers still depend on local language-server commands being installed; missing commands are recorded as disabled/error status and do not block the main app.
+- Custom LSP configuration covers server processes and file matching only; deeper protocol-specific initialization options remain future work.
