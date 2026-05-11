@@ -2070,30 +2070,64 @@ func TestChatPageChatStreamComfortMarkers(t *testing.T) {
 func TestChatPageDraftSourceMarkers(t *testing.T) {
 	required := []string{
 		`class="composer-wrap"`,
+		`class="composer-intent" id="composerIntent"`,
+		`id="composerIntentKind"`,
+		`id="composerIntentText"`,
+		`id="runHint"`,
+		`class="command-confirm" id="commandConfirm"`,
+		`id="commandConfirmTitle"`,
+		`id="commandConfirmNote"`,
+		`onclick="confirmCommandIntent()"`,
 		`class="draft-source" id="draftSource"`,
 		`id="draftSourceKind"`,
 		`id="draftSourceTitle"`,
 		`id="draftSourceNote"`,
 		`onclick="clearDraftSource()"`,
+		`onclick="clearComposerInput()"`,
 		`oninput="onComposerInput()"`,
+		".composer-intent{display:flex;align-items:center;gap:8px",
+		".command-confirm{border:1px solid rgba(210,153,29,.45)",
 		".draft-source{border:1px solid rgba(88,166,255,.28)",
 		".draft-source.edited{border-color:rgba(210,153,29,.45)",
+		".draft-source.appended{border-color:rgba(163,113,247,.45)",
 		"var draftSource=null;",
+		"var commandIntentConfirmed=false;",
+		"var lastComposerIntent=null;",
 		"function setDraftSource",
 		"function clearDraftSource",
+		"function clearComposerInput",
 		"function onComposerInput",
 		"function renderDraftSource",
+		"function commandDescription",
+		"function composerIntent",
+		"function updateComposerIntent",
+		"function renderCommandConfirm",
+		"function confirmCommandIntent",
+		"function renderRunHint",
 		"setDraftSource('任务模板',label||'任务'",
 		"setDraftSource('建议草稿',label||'建议'",
 		"setDraftSource('Goal 步骤',(step&&step.title)||'步骤'",
 		"setDraftSource(text.charAt(0)==='/'?'命令':'手动草稿'",
-		"clearDraftSource();setInfo('正在发送...')",
-		"draftSource=null;renderDraftSource();",
+		"commandIntentConfirmed=false;clearDraftSource();setInfo('正在发送...')",
+		"draftSource=null;commandIntentConfirmed=false;renderDraftSource();updateComposerIntent();",
 		"已手动修改草稿，发送前再确认。",
+		"已追加到现有输入后方，发送前请整体确认。",
+		"请先确认这个命令再发送",
+		"命令已确认，按发送继续",
+		"if(draftSource&&draftSource.kind==='Goal 步骤')pendingGoalStepRun=null;",
 	}
 	for _, marker := range required {
 		if !strings.Contains(chatPage, marker) {
 			t.Fatalf("chat page missing draft source marker %q", marker)
+		}
+	}
+	forbidden := []string{
+		"function runCmd(text){if(!text||exited)return;fillCmd(text);doSend();}",
+		"function qs(el){if(I&&!exited)I.value=el.textContent;doSend();}",
+	}
+	for _, marker := range forbidden {
+		if strings.Contains(chatPage, marker) {
+			t.Fatalf("composer guardrail should avoid auto-send marker %q", marker)
 		}
 	}
 }
@@ -2434,7 +2468,7 @@ func TestChatPageTaskLauncherMarkers(t *testing.T) {
 		"当前 Goal：",
 		"existing+'\\n\\n---\\n'+text",
 		"setInfo('已填入任务模板：'",
-		"fillTaskTemplate(text,tpl.label);",
+		"fillTaskTemplate(text,tpl.label,appended);",
 	}
 	for _, marker := range required {
 		if !strings.Contains(chatPage, marker) {

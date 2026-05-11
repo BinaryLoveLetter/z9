@@ -3961,8 +3961,9 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
 .thk-bd{display:none;padding:8px 14px;font-size:13px;color:var(--text2);line-height:1.55;background:var(--bg);font-style:italic;max-height:250px;overflow-y:auto}
 .thk.open .thk-bd{display:block}
 .thinking-dock{border:1px solid rgba(88,166,255,.25);border-radius:6px;background:rgba(88,166,255,.06);margin:2px 0 8px;overflow:hidden;max-width:680px}.thinking-head{width:100%;border:0;background:transparent;color:var(--text2);padding:6px 10px;display:flex;align-items:center;gap:7px;cursor:pointer;font-size:12px;text-align:left}.thinking-head:hover{color:var(--text)}.thinking-dot{width:7px;height:7px;border-radius:999px;background:var(--accent);box-shadow:0 0 0 3px rgba(88,166,255,.12);flex:0 0 auto}.thinking-label{font-weight:600}.thinking-size{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--text2)}.thinking-body{display:none;border-top:1px solid rgba(88,166,255,.18);padding:8px 10px;font-size:12px;color:var(--text2);line-height:1.55;font-style:italic;max-height:180px;overflow:auto;white-space:pre-wrap}.thinking-dock.open .thinking-body{display:block}.thinking-dock.done{border-color:var(--border);background:rgba(139,148,158,.06)}.thinking-dock.done .thinking-dot{background:var(--text2);box-shadow:none}
-.ia{background:var(--bg2);border-top:1px solid var(--border);padding:12px 16px;display:flex;gap:10px;align-items:flex-end;flex-shrink:0}.composer-wrap{flex:1;min-width:0;display:grid;gap:6px}
-.draft-source{border:1px solid rgba(88,166,255,.28);border-radius:6px;background:rgba(88,166,255,.06);padding:6px 8px;display:none;align-items:center;justify-content:space-between;gap:8px;min-width:0}.draft-source.show{display:flex}.draft-source.edited{border-color:rgba(210,153,29,.45);background:rgba(210,153,29,.06)}.draft-source-main{display:flex;align-items:center;gap:7px;min-width:0}.draft-source-k{font-family:var(--mono);font-size:10px;color:var(--accent);text-transform:uppercase;white-space:nowrap}.draft-source-title{font-size:12px;color:var(--text);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.draft-source-note{font-size:11px;color:var(--text2);white-space:nowrap}.draft-clear{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:5px;padding:2px 7px;font-size:11px;cursor:pointer;white-space:nowrap}.draft-clear:hover{border-color:var(--accent);color:var(--text)}
+.ia{background:var(--bg2);border-top:1px solid var(--border);padding:12px 16px;display:flex;gap:10px;align-items:flex-end;flex-shrink:0}.composer-wrap{flex:1;min-width:0;display:grid;gap:6px}.composer-intent{display:flex;align-items:center;gap:8px;min-width:0;font-size:11px;color:var(--text2)}.intent-pill{border:1px solid var(--border);border-radius:999px;padding:1px 7px;font-family:var(--mono);font-size:10px;color:var(--text2);white-space:nowrap}.intent-pill.command{color:var(--orange);border-color:rgba(210,153,29,.45);background:rgba(210,153,29,.06)}.intent-pill.goal{color:var(--purple);border-color:rgba(163,113,247,.45);background:rgba(163,113,247,.06)}.intent-pill.draft{color:var(--accent);border-color:rgba(88,166,255,.45);background:rgba(88,166,255,.06)}.intent-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.run-hint{margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--mono);font-size:11px;color:var(--text2)}.run-hint.active{color:var(--accent)}
+.command-confirm{border:1px solid rgba(210,153,29,.45);border-radius:6px;background:rgba(210,153,29,.07);padding:6px 8px;display:none;align-items:center;justify-content:space-between;gap:8px;min-width:0}.command-confirm.show{display:flex}.command-confirm-main{display:grid;gap:2px;min-width:0}.command-confirm-title{font-size:12px;color:var(--text);font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.command-confirm-note{font-size:11px;color:var(--text2);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.command-confirm-action{border:1px solid rgba(210,153,29,.6);background:rgba(210,153,29,.12);color:var(--orange);border-radius:5px;padding:3px 8px;font-size:11px;cursor:pointer;white-space:nowrap}.command-confirm-action:hover{border-color:var(--orange);color:var(--text)}
+.draft-source{border:1px solid rgba(88,166,255,.28);border-radius:6px;background:rgba(88,166,255,.06);padding:6px 8px;display:none;align-items:center;justify-content:space-between;gap:8px;min-width:0}.draft-source.show{display:flex}.draft-source.edited{border-color:rgba(210,153,29,.45);background:rgba(210,153,29,.06)}.draft-source.appended{border-color:rgba(163,113,247,.45);background:rgba(163,113,247,.06)}.draft-source-main{display:flex;align-items:center;gap:7px;min-width:0}.draft-source-k{font-family:var(--mono);font-size:10px;color:var(--accent);text-transform:uppercase;white-space:nowrap}.draft-source-title{font-size:12px;color:var(--text);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.draft-source-note{font-size:11px;color:var(--text2);white-space:nowrap}.draft-source-actions{display:flex;align-items:center;gap:5px;flex:0 0 auto}.draft-clear{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:5px;padding:2px 7px;font-size:11px;cursor:pointer;white-space:nowrap}.draft-clear:hover{border-color:var(--accent);color:var(--text)}
 .ia textarea{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);padding:10px 14px;color:var(--text);font-size:14px;font-family:var(--font);resize:none;min-height:40px;max-height:150px;outline:none;line-height:1.5}.ia textarea:focus{border-color:var(--accent)}.ia textarea::placeholder{color:var(--border)}
 .btn{padding:8px 18px;border:none;border-radius:var(--radius);font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}
 .btn-p{background:var(--accent);color:#fff}.btn-p:hover{filter:brightness(1.15)}.btn-p:disabled{opacity:.35;cursor:not-allowed}
@@ -3975,7 +3976,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
 .cursor{display:inline-block;width:8px;height:16px;background:var(--accent);animation:blink .8s infinite;vertical-align:text-bottom;margin-left:2px}
 ::-webkit-scrollbar{width:6px;height:6px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
 @media(max-width:1200px){.main{grid-template-columns:240px minmax(0,1fr) 300px}.main.inspector-collapsed{grid-template-columns:240px minmax(0,1fr) 42px}.kv-row{grid-template-columns:80px minmax(0,1fr)}}
-@media(max-width:980px){.header{padding:0 10px}.header-search{flex:0 1 220px;min-width:130px}.header-right{justify-content:flex-end;overflow:hidden}#bProvider,#bPerm{display:none}.header-right .badge{flex:0 1 auto;max-width:150px}.mobile-nav{display:flex;gap:6px;overflow-x:auto;border-bottom:1px solid var(--border);background:var(--bg2);padding:6px 8px;flex-shrink:0}.mobile-nav button{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:999px;padding:4px 10px;font-size:12px;white-space:nowrap}.mobile-nav button.active{background:var(--accent);border-color:var(--accent);color:#fff}.main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) 40vh}.main.inspector-collapsed,.main.mobile-status{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}.sidebar{display:none}.main.mobile-sessions .sidebar{display:flex;position:fixed;z-index:20;left:0;right:0;top:80px;height:calc(100dvh - 80px);border-right:none;min-height:0;overflow:hidden}.main.mobile-sessions .sidebar-list{overflow-y:auto;-webkit-overflow-scrolling:touch}.main.mobile-sessions .chat,.main.mobile-sessions .inspector{display:none}.main.mobile-status .chat,.main.mobile-status .sidebar{display:none}.inspector{border-left:none;border-top:1px solid var(--border);min-height:0}.main.inspector-collapsed .inspector{display:none}.mb.asst{max-width:100%}.quickbar{padding:7px 12px;overflow:hidden}.quickbar.compact{padding:4px 12px}#quickList{min-width:0;flex-wrap:nowrap;overflow-x:auto}.starter{padding:7px 12px 0}.msgs{padding:14px}.welcome{padding:16px 0}.welcome-top{flex-direction:column;gap:8px}.welcome-grid{grid-template-columns:1fr}.hints{max-width:100%;flex-direction:column;align-items:stretch}.hint{max-width:100%;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center}.ia{padding:12px}.draft-source{align-items:flex-start;flex-direction:column}.draft-source-main{width:100%}.draft-source-note{white-space:normal}.btn{padding:8px 12px}.tool-meta,.metric-grid{grid-template-columns:1fr}.tc{max-width:100%}}
+@media(max-width:980px){.header{padding:0 10px}.header-search{flex:0 1 220px;min-width:130px}.header-right{justify-content:flex-end;overflow:hidden}#bProvider,#bPerm{display:none}.header-right .badge{flex:0 1 auto;max-width:150px}.mobile-nav{display:flex;gap:6px;overflow-x:auto;border-bottom:1px solid var(--border);background:var(--bg2);padding:6px 8px;flex-shrink:0}.mobile-nav button{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:999px;padding:4px 10px;font-size:12px;white-space:nowrap}.mobile-nav button.active{background:var(--accent);border-color:var(--accent);color:#fff}.main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) 40vh}.main.inspector-collapsed,.main.mobile-status{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}.sidebar{display:none}.main.mobile-sessions .sidebar{display:flex;position:fixed;z-index:20;left:0;right:0;top:80px;height:calc(100dvh - 80px);border-right:none;min-height:0;overflow:hidden}.main.mobile-sessions .sidebar-list{overflow-y:auto;-webkit-overflow-scrolling:touch}.main.mobile-sessions .chat,.main.mobile-sessions .inspector{display:none}.main.mobile-status .chat,.main.mobile-status .sidebar{display:none}.inspector{border-left:none;border-top:1px solid var(--border);min-height:0}.main.inspector-collapsed .inspector{display:none}.mb.asst{max-width:100%}.quickbar{padding:7px 12px;overflow:hidden}.quickbar.compact{padding:4px 12px}#quickList{min-width:0;flex-wrap:nowrap;overflow-x:auto}.starter{padding:7px 12px 0}.msgs{padding:14px}.welcome{padding:16px 0}.welcome-top{flex-direction:column;gap:8px}.welcome-grid{grid-template-columns:1fr}.hints{max-width:100%;flex-direction:column;align-items:stretch}.hint{max-width:100%;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center}.ia{padding:12px}.composer-intent{align-items:flex-start;flex-direction:column;gap:4px}.run-hint{margin-left:0}.command-confirm,.draft-source{align-items:flex-start;flex-direction:column}.command-confirm-main,.draft-source-main{width:100%}.command-confirm-note,.draft-source-note{white-space:normal}.draft-source-actions{width:100%;flex-wrap:wrap}.btn{padding:8px 12px}.tool-meta,.metric-grid{grid-template-columns:1fr}.tc{max-width:100%}}
 @media(max-width:480px){#bProvider,#bPerm,#bToken,#bTurn{display:none}.header-search{flex:1 1 auto;min-width:112px}.search-trigger{padding:0 8px}.search-trigger .st-badge{display:none}.header-right .badge{max-width:150px}}
 .git-review-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:8px}.git-review-stat{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:7px;min-width:0}.git-review-stat .k{font-size:10px;color:var(--text2);text-transform:uppercase}.git-review-stat .v{font-family:var(--mono);font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.git-delivery-check{border:1px solid var(--border);border-radius:6px;background:rgba(13,17,23,.62);padding:8px;margin-bottom:8px;display:grid;gap:7px}.git-delivery-check.clean{border-color:rgba(63,185,80,.38);background:rgba(63,185,80,.05)}.git-delivery-check.warn{border-color:rgba(210,153,29,.45);background:rgba(210,153,29,.06)}.git-delivery-check.block{border-color:rgba(248,81,73,.45);background:rgba(248,81,73,.06)}.git-delivery-top{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}.git-delivery-title{font-size:12px;color:var(--text);font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.git-delivery-state{border:1px solid var(--border);border-radius:999px;padding:1px 8px;font-family:var(--mono);font-size:10px;white-space:nowrap}.git-delivery-state.ready{color:var(--green);border-color:rgba(63,185,80,.45);background:rgba(63,185,80,.08)}.git-delivery-state.review{color:var(--orange);border-color:rgba(210,153,29,.45);background:rgba(210,153,29,.08)}.git-delivery-state.block{color:var(--red);border-color:rgba(248,81,73,.45);background:rgba(248,81,73,.08)}.git-delivery-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.git-delivery-metric{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:6px;min-width:0}.git-delivery-metric .k{font-size:10px;color:var(--text2);text-transform:uppercase}.git-delivery-metric .v{font-family:var(--mono);font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.git-delivery-notes{display:grid;gap:4px}.git-delivery-note{font-size:11px;color:var(--text2);line-height:1.45}.git-delivery-note.warn{color:var(--orange)}.git-delivery-note.block{color:var(--red)}.git-delivery-actions{display:flex;gap:5px;flex-wrap:wrap}.git-delivery-action{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:5px;padding:2px 6px;font-size:10px;cursor:pointer}.git-delivery-action:hover{border-color:var(--accent);color:var(--text)}.git-review-list{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}.git-review-group{border:1px solid var(--border);border-radius:6px;background:rgba(13,17,23,.55);overflow:hidden}.git-review-group-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 8px;border-bottom:1px solid var(--border);font-family:var(--mono);font-size:11px;color:var(--text2);text-transform:uppercase}.git-review-group-files{display:grid;gap:6px;padding:7px}.git-review-row{background:var(--bg2)}.git-review-row.active{border-color:var(--accent);box-shadow:0 0 0 1px rgba(88,166,255,.15)}.git-review-row .chg-kind.mixed{color:var(--purple);border-color:rgba(163,113,247,.45)}.git-review-row .chg-kind.staged{color:var(--green);border-color:rgba(63,185,80,.45)}.git-review-row .chg-kind.unstaged{color:var(--orange);border-color:rgba(210,153,29,.45)}.git-review-row .chg-kind.untracked{color:var(--accent);border-color:rgba(88,166,255,.45)}.git-review-row .chg-kind.saved{color:var(--green);border-color:rgba(63,185,80,.45);background:rgba(63,185,80,.07)}.chg-kind.risk-medium{color:var(--orange);border-color:rgba(210,153,29,.45);background:rgba(210,153,29,.07)}.chg-kind.risk-high{color:var(--red);border-color:rgba(248,81,73,.45);background:rgba(248,81,73,.07)}.git-diff-review-tools{display:grid;gap:7px;padding:8px;border-bottom:1px solid var(--border);background:rgba(13,17,23,.5)}.git-diff-summary{display:grid;gap:5px}.git-diff-summary-title{font-size:10px;color:var(--text2);font-family:var(--mono);text-transform:uppercase}.git-diff-summary-body{font-size:11px;color:var(--text);font-family:var(--mono);line-height:1.45;word-break:break-word}.git-diff-risk{display:flex;align-items:center;gap:7px;min-width:0;font-size:11px;color:var(--text2);line-height:1.4}.git-risk-pill{border:1px solid var(--border);border-radius:999px;padding:1px 7px;font-family:var(--mono);font-size:10px;white-space:nowrap}.git-risk-pill.low{color:var(--green);border-color:rgba(63,185,80,.45);background:rgba(63,185,80,.07)}.git-risk-pill.medium{color:var(--orange);border-color:rgba(210,153,29,.45);background:rgba(210,153,29,.07)}.git-risk-pill.high{color:var(--red);border-color:rgba(248,81,73,.45);background:rgba(248,81,73,.07)}.git-risk-reasons{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.git-diff-review-actions{display:flex;gap:5px;flex-wrap:wrap}.tool-change-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 7px;color:var(--text2);font-family:var(--mono);font-size:11px;text-transform:uppercase}.tool-change-head span:last-child{text-transform:none}@media(max-width:720px){.git-review-summary,.git-delivery-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.git-diff-risk{align-items:flex-start;flex-direction:column}.git-risk-reasons{white-space:normal}}@media(max-width:480px){.git-delivery-grid{grid-template-columns:1fr}.git-delivery-top{align-items:flex-start;flex-direction:column}}
 .git-candidate-review{border:1px solid var(--border);border-radius:6px;background:rgba(13,17,23,.58);padding:8px;margin-bottom:8px;display:grid;gap:7px}.git-candidate-review.ready{border-color:rgba(63,185,80,.32);background:rgba(63,185,80,.04)}.git-candidate-review.review{border-color:rgba(210,153,29,.42);background:rgba(210,153,29,.05)}.git-candidate-review.block{border-color:rgba(248,81,73,.42);background:rgba(248,81,73,.05)}.git-candidate-top{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0}.git-candidate-title{font-size:12px;color:var(--text);font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.git-candidate-state{border:1px solid var(--border);border-radius:999px;padding:1px 8px;font-family:var(--mono);font-size:10px;white-space:nowrap}.git-candidate-state.ready{color:var(--green);border-color:rgba(63,185,80,.45);background:rgba(63,185,80,.08)}.git-candidate-state.review{color:var(--orange);border-color:rgba(210,153,29,.45);background:rgba(210,153,29,.08)}.git-candidate-state.block{color:var(--red);border-color:rgba(248,81,73,.45);background:rgba(248,81,73,.08)}.git-candidate-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.git-candidate-metric{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:6px;min-width:0}.git-candidate-metric .k{font-size:10px;color:var(--text2);text-transform:uppercase}.git-candidate-metric .v{font-family:var(--mono);font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.git-candidate-sections{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.git-candidate-section{border:1px solid var(--border);border-radius:6px;background:rgba(1,4,9,.28);padding:6px;min-width:0}.git-candidate-section-title{font-size:10px;color:var(--text2);font-family:var(--mono);text-transform:uppercase;margin-bottom:4px}.git-candidate-file{font-family:var(--mono);font-size:11px;color:var(--text);line-height:1.45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.git-candidate-file.muted{color:var(--text2)}.git-candidate-notes{display:grid;gap:4px}.git-candidate-note{font-size:11px;color:var(--text2);line-height:1.45}.git-candidate-note.warn{color:var(--orange)}.git-candidate-note.block{color:var(--red)}.git-candidate-actions{display:flex;gap:5px;flex-wrap:wrap}.git-candidate-action{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:5px;padding:2px 6px;font-size:10px;cursor:pointer}.git-candidate-action:hover{border-color:var(--accent);color:var(--text)}@media(max-width:720px){.git-candidate-grid,.git-candidate-sections{grid-template-columns:1fr}}
@@ -4042,13 +4043,28 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
     <button class="new-updates" id="newUpdates" onclick="jumpToLatest()" type="button">新内容</button>
     <div class="ia">
       <div class="composer-wrap">
+        <div class="composer-intent" id="composerIntent">
+          <span class="intent-pill" id="composerIntentKind">普通消息</span>
+          <span class="intent-text" id="composerIntentText">输入后按 Enter 发送，Shift+Enter 换行。</span>
+          <span class="run-hint" id="runHint">就绪</span>
+        </div>
+        <div class="command-confirm" id="commandConfirm">
+          <div class="command-confirm-main">
+            <div class="command-confirm-title" id="commandConfirmTitle">命令需要确认</div>
+            <div class="command-confirm-note" id="commandConfirmNote">再次确认后发送。</div>
+          </div>
+          <button class="command-confirm-action" id="commandConfirmAction" onclick="confirmCommandIntent()" type="button">确认发送</button>
+        </div>
         <div class="draft-source" id="draftSource">
           <div class="draft-source-main">
             <span class="draft-source-k" id="draftSourceKind">草稿</span>
             <span class="draft-source-title" id="draftSourceTitle">已填入草稿</span>
           </div>
           <span class="draft-source-note" id="draftSourceNote">检查后点击发送，不会自动提交。</span>
-          <button class="draft-clear" id="draftSourceClear" onclick="clearDraftSource()" type="button">清除标记</button>
+          <div class="draft-source-actions">
+            <button class="draft-clear" id="draftSourceClear" onclick="clearDraftSource()" type="button">清除标记</button>
+            <button class="draft-clear" id="draftInputClear" onclick="clearComposerInput()" type="button">清空输入</button>
+          </div>
         </div>
         <textarea id="inp" rows="1" placeholder="描述你的任务..." oninput="onComposerInput()" onkeydown="hk(event)"></textarea>
       </div>
@@ -4275,6 +4291,8 @@ var commandCenterIndex=0;
 var commandCenterKeysBound=false;
 var commandCenterRecency=loadCommandCenterRecency();
 var draftSource=null;
+var commandIntentConfirmed=false;
+var lastComposerIntent=null;
 var userPinnedBottom=true;
 var quickbarExpanded=false;
 var workspaceTree=null;
@@ -4324,6 +4342,7 @@ function init(){
   renderTaskLauncher();
   renderRunReviews();
   refreshStatus();refreshWorkspace();loadS();I.focus();
+  updateComposerIntent();
   bindCommandCenterKeys();
   window.addEventListener('resize',function(){syncResponsiveLayout();applyInspectorLayout();});
   setInterval(refreshStatus,15000);setInterval(refreshSessions,12000);
@@ -4432,53 +4451,134 @@ function applyTaskTemplate(id){
   if(!tpl||!I||exited)return;
   var text=tpl.body+taskTemplateContext();
   var existing=I.value.trim();
-  if(existing&&existing!==text)text=existing+'\n\n---\n'+text;
-  fillTaskTemplate(text,tpl.label);
+  var appended=!!(existing&&existing!==text);
+  if(appended)text=existing+'\n\n---\n'+text;
+  fillTaskTemplate(text,tpl.label,appended);
 }
 
-function fillTaskTemplate(text,label){
+function fillTaskTemplate(text,label,appended){
   if(!I||!text||exited)return;
   I.value=text;
-  setDraftSource('任务模板',label||'任务','检查模板内容后发送，不会自动运行。');
+  setDraftSource('任务模板',label||'任务','检查模板内容后发送，不会自动运行。',!!appended);
   I.focus();
   setInfo('已填入任务模板：'+(label||'任务'));
 }
 
-function setDraftSource(kind,title,note){
+function setDraftSource(kind,title,note,appended){
   draftSource={
     kind:String(kind||'草稿'),
     title:String(title||'已填入草稿'),
     note:String(note||'检查后点击发送，不会自动提交。'),
     text:I?I.value:'',
-    edited:false
+    edited:false,
+    appended:!!appended
   };
+  commandIntentConfirmed=false;
   renderDraftSource();
+  updateComposerIntent();
 }
 
 function clearDraftSource(){
+  if(draftSource&&draftSource.kind==='Goal 步骤')pendingGoalStepRun=null;
   draftSource=null;
   renderDraftSource();
+  updateComposerIntent();
   if(I&&!exited)I.focus();
 }
 
+function clearComposerInput(){
+  if(!I||exited)return;
+  I.value='';
+  pendingGoalStepRun=null;
+  clearDraftSource();
+  setInfo('输入已清空');
+}
+
 function onComposerInput(){
-  if(!draftSource)return;
-  if(!I||!I.value.trim()){clearDraftSource();return;}
-  draftSource.edited=!!I&&I.value!==draftSource.text;
-  renderDraftSource();
+  commandIntentConfirmed=false;
+  if(draftSource){
+    if(!I||!I.value.trim()){clearDraftSource();return;}
+    draftSource.edited=!!I&&I.value!==draftSource.text;
+    renderDraftSource();
+  }
+  updateComposerIntent();
 }
 
 function renderDraftSource(){
   var box=document.getElementById('draftSource');if(!box)return;
   if(!draftSource){
-    box.classList.remove('show','edited');
+    box.classList.remove('show','edited','appended');
     return;
   }
   box.classList.add('show');
   box.classList.toggle('edited',!!draftSource.edited);
+  box.classList.toggle('appended',!!draftSource.appended);
   setText('draftSourceKind',draftSource.kind);
-  setText('draftSourceTitle',draftSource.title);
-  setText('draftSourceNote',draftSource.edited?'已手动修改草稿，发送前再确认。':draftSource.note);
+  setText('draftSourceTitle',(draftSource.appended?'追加草稿：':'')+draftSource.title);
+  setText('draftSourceNote',draftSource.edited?'已手动修改草稿，发送前再确认。':(draftSource.appended?'已追加到现有输入后方，发送前请整体确认。':draftSource.note));
+}
+
+function commandDescription(cmd){
+  var name=String(cmd||'').trim().split(/\s+/)[0].toLowerCase();
+  var map={
+    '/clear':['清空当前会话内容','会清空当前 Web 会话显示和上下文，建议确认后发送。',true],
+    '/compact':['压缩当前上下文','会改写当前会话上下文摘要，适合长会话整理。',true],
+    '/review':['审查当前变更','会让助手检查当前代码变更和风险，不会自动提交。',false],
+    '/doctor':['诊断项目状态','会收集项目状态并生成诊断建议。',false],
+    '/goal':['Goal 工作流','会创建、继续或管理 Goal，发送前确认目标描述。',false],
+    '/history':['查看历史会话','会读取本地会话历史。',false],
+    '/help':['查看命令帮助','展示可用命令说明。',false]
+  };
+  return map[name]||['命令草稿','这是命令输入，发送后会进入命令处理流程。',false];
+}
+
+function composerIntent(){
+  var text=I?I.value.trim():'';
+  if(!text)return {kind:'empty',label:'普通消息',tone:'',text:'输入后按 Enter 发送，Shift+Enter 换行。',button:'发送'};
+  if(pendingGoalStepRun)return {kind:'goal',label:'Goal 步骤',tone:'goal',text:'将作为 Goal 步骤执行请求发送。',button:'执行步骤草稿'};
+  if(text.charAt(0)==='/'){
+    var info=commandDescription(text);
+    return {kind:'command',label:'命令',tone:'command',text:info[0]+'：'+info[1],button:'发送命令',confirm:!!info[2],confirmTitle:info[0],confirmNote:info[1]};
+  }
+  if(draftSource)return {kind:'draft',label:draftSource.appended?'追加草稿':'草稿',tone:'draft',text:(draftSource.edited?'草稿已手动修改。':draftSource.note),button:'发送草稿'};
+  return {kind:'message',label:'普通消息',tone:'',text:'将作为普通对话消息发送。',button:'发送'};
+}
+
+function updateComposerIntent(){
+  if(!I||!sB)return;
+  var info=composerIntent();
+  lastComposerIntent=info;
+  var pill=document.getElementById('composerIntentKind');
+  if(pill){pill.className='intent-pill '+(info.tone||'');pill.textContent=info.label;}
+  setText('composerIntentText',info.text);
+  sB.textContent=running?'发送中':(info.button||'发送');
+  sB.title=info.text||'发送';
+  renderCommandConfirm(info);
+  renderRunHint();
+}
+
+function renderCommandConfirm(info){
+  var box=document.getElementById('commandConfirm');if(!box)return;
+  var show=!!(info&&info.kind==='command'&&info.confirm&&!commandIntentConfirmed);
+  box.classList.toggle('show',show);
+  if(!show)return;
+  setText('commandConfirmTitle',info.confirmTitle||'命令需要确认');
+  setText('commandConfirmNote',info.confirmNote||'再次确认后发送。');
+}
+
+function confirmCommandIntent(){
+  commandIntentConfirmed=true;
+  updateComposerIntent();
+  if(I&&!exited)I.focus();
+  setInfo('命令已确认，按发送继续');
+}
+
+function renderRunHint(){
+  var el=document.getElementById('runHint');if(!el)return;
+  el.classList.toggle('active',!!running);
+  if(running)el.textContent=curReq?'运行中，可停止':'正在启动...';
+  else if(lastComposerIntent&&lastComposerIntent.kind==='command'&&lastComposerIntent.confirm&&!commandIntentConfirmed)el.textContent='需要确认';
+  else el.textContent='就绪';
 }
 
 function goalFilterLabel(name){
@@ -8044,9 +8144,10 @@ function draftRunReviewNextStep(review){
 function fillReviewSuggestion(text,label){
   if(!I||!text||exited)return;
   var existing=I.value.trim();
-  if(existing&&existing!==text)text=existing+'\n\n---\n'+text;
+  var appended=!!(existing&&existing!==text);
+  if(appended)text=existing+'\n\n---\n'+text;
   I.value=text;
-  setDraftSource('建议草稿',label||'建议','来自复盘/变更/验证面板，只填入输入框。');
+  setDraftSource('建议草稿',label||'建议','来自复盘/变更/验证面板，只填入输入框。',appended);
   I.focus();
   setInfo('已填入建议：'+(label||'建议'));
 }
@@ -8112,9 +8213,10 @@ function prepareGoalStepRun(stepID){
 function fillGoalStepPrompt(text,step){
   if(!I||!text||exited)return;
   var existing=I.value.trim();
-  if(existing&&existing!==text)text=existing+'\n\n---\n'+text;
+  var appended=!!(existing&&existing!==text);
+  if(appended)text=existing+'\n\n---\n'+text;
   I.value=text;
-  setDraftSource('Goal 步骤',(step&&step.title)||'步骤','来自 Goal 步骤执行入口，只填入输入框。');
+  setDraftSource('Goal 步骤',(step&&step.title)||'步骤','来自 Goal 步骤执行入口，只填入输入框。',appended);
   I.focus();
   setInfo('已填入步骤执行：'+((step&&step.title)||'步骤'));
 }
@@ -8767,7 +8869,7 @@ function renderCommands(){
 
     var runBtn=document.createElement('button');
     runBtn.className='mini primary';
-    runBtn.textContent='运行';
+    runBtn.textContent='准备';
     runBtn.onclick=(function(v){return function(){runCmd(v);};})(cmd.name||'');
     actions.appendChild(runBtn);
 
@@ -8798,11 +8900,11 @@ function renderCommandTabs(){
 function fillCmd(text){
   if(!I||!text||exited)return;
   I.value=text;
-  setDraftSource(text.charAt(0)==='/'?'命令':'手动草稿',text,'检查后点击发送，不会自动执行。');
+  setDraftSource(text.charAt(0)==='/'?'命令':'手动草稿',text,'检查后点击发送，不会自动执行。',false);
   I.focus();
   setInfo('已准备 '+text);
 }
-function runCmd(text){if(!text||exited)return;fillCmd(text);doSend();}
+function runCmd(text){if(!text||exited)return;fillCmd(text);setInfo('已准备命令，确认后发送');}
 
 function loadS(){
   xhrJSON('GET','/api/sessions',null,function(data){
@@ -8854,7 +8956,7 @@ function loadSession(id){
   });
 }
 function restoreC(){
-  draftSource=null;renderDraftSource();
+  draftSource=null;commandIntentConfirmed=false;renderDraftSource();updateComposerIntent();
   toolCards={};changes=[];testSummaries=[];planSteps=[];changeSeq=0;stepSeq=0;activeGoal=null;stepDetailEditor=null;pendingGoalStepRun=null;currentGoalStepRun=null;stepRunReviews=[];stepRunSeq=0;selectedStepRunReviewID='';expandedStepRunReviewID='';loadStepRunReviews();renderChanges();renderTests();renderGoals();renderSteps();renderRunReviews();renderGoalStrip();
   M.innerHTML='';var s=curS();
   if(s&&s.msgs&&s.msgs.length){for(var i=0;i<s.msgs.length;i++){var m=s.msgs[i];if(m.role==='user')addBlk('user',m.content);else if(m.role==='assistant')addBlk('assistant',m.content);else if(m.role==='turn')addTB(m.content);}}
@@ -8946,13 +9048,14 @@ function setR(v){
     if(!conn||(!conn.classList.contains('error')&&!conn.classList.contains('offline')))setConnectionState('online','在线');
   }
   if(!v){finishThinkingDock();curBlock=null;streamBuf='';}
+  updateComposerIntent();
 }
 function nearBottom(){return !M||(M.scrollHeight-M.scrollTop-M.clientHeight)<72;}
 function setUpdatePill(show){var el=document.getElementById('newUpdates');if(el)el.classList.toggle('show',!!show);}
 function onMsgScroll(){userPinnedBottom=nearBottom();if(userPinnedBottom)setUpdatePill(false);}
 function sd(force){if(!M)return;if(force||userPinnedBottom||nearBottom()){M.scrollTop=M.scrollHeight;userPinnedBottom=true;setUpdatePill(false);}else{setUpdatePill(true);}}
 function jumpToLatest(){sd(true);if(I&&!exited)I.focus();}
-function qs(el){if(I&&!exited)I.value=el.textContent;doSend();}
+function qs(el){if(I&&!exited)fillCmd(el.textContent||'');}
 function hk(e){if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();doSend();}}
 
 function doStop(){
@@ -8963,13 +9066,19 @@ function doStop(){
     x.send(JSON.stringify({request_id:curReq}));curReq=null;
   }
   finishCurrentStepRunReview('canceled','用户停止');
-  setR(false);setInfo('已停止');
+  setR(false);setInfo('已停止');renderRunHint();
 }
 
 function doSend(){
   if(!I||exited)return;var text=I.value.trim();if(!text||running)return;
+  var intent=composerIntent();
+  if(intent.kind==='command'&&intent.confirm&&!commandIntentConfirmed){
+    renderCommandConfirm(intent);
+    setInfo('请先确认这个命令再发送');
+    return;
+  }
   var stepRun=pendingGoalStepRun;
-  setR(true);I.value='';clearDraftSource();setInfo('正在发送...');
+  setR(true);I.value='';commandIntentConfirmed=false;clearDraftSource();setInfo('正在发送...');
   var wel=document.getElementById('wel');if(wel)wel.remove();
   addBlk('user',text,true);streamBuf='';
   if(text.charAt(0)==='/')curBlock=null;else curBlock=createAsstBlk();
@@ -8977,7 +9086,7 @@ function doSend(){
   var x=new XMLHttpRequest();x.open('POST','/api/start',true);x.setRequestHeader('Content-Type','application/json');
   x.onload=function(){
     if(x.status!==200){setConnectionState('error','HTTP '+x.status);addErr('启动失败：'+x.status);if(stepRun)failPendingStepRunReview(stepRun,'启动失败：HTTP '+x.status);setR(false);return;}
-    try{var r=JSON.parse(x.responseText);if(r.session_id&&r.session_id!==sid){sid=r.session_id;}curReq=r.request_id;if(stepRun)beginStepRunReview(stepRun,r.request_id);pendingGoalStepRun=null;renderSteps();startPoll(r.request_id);setInfo(stepRun?'步骤执行中...':'运行中...');}
+    try{var r=JSON.parse(x.responseText);if(r.session_id&&r.session_id!==sid){sid=r.session_id;}curReq=r.request_id;if(stepRun)beginStepRunReview(stepRun,r.request_id);pendingGoalStepRun=null;renderSteps();startPoll(r.request_id);setInfo(stepRun?'步骤执行中...':'运行中...');renderRunHint();}
     catch(e){addErr('解析失败');setR(false);}
   };
   x.onerror=function(){setConnectionState('offline','离线');addErr('网络错误');setR(false);};
@@ -9038,9 +9147,9 @@ function handleEv(d){
   }
 }
 
-function setInfo(t){var el=document.getElementById('sInfo');if(el)el.textContent=t;renderWelcome();}
+function setInfo(t){var el=document.getElementById('sInfo');if(el)el.textContent=t;renderWelcome();renderRunHint();}
 
-function clearChat(){M.innerHTML='';draftSource=null;renderDraftSource();streamBuf='';curBlock=null;toolCards={};changes=[];testSummaries=[];planSteps=[];changeSeq=0;stepSeq=0;activeGoal=null;stepDetailEditor=null;pendingGoalStepRun=null;currentGoalStepRun=null;stepRunReviews=[];stepRunSeq=0;selectedStepRunReviewID='';expandedStepRunReviewID='';persistStepRunReviews();renderChanges();renderTests();renderGoals();renderSteps();renderRunReviews();renderGoalStrip();persistC();sd();}
+function clearChat(){M.innerHTML='';draftSource=null;commandIntentConfirmed=false;renderDraftSource();updateComposerIntent();streamBuf='';curBlock=null;toolCards={};changes=[];testSummaries=[];planSteps=[];changeSeq=0;stepSeq=0;activeGoal=null;stepDetailEditor=null;pendingGoalStepRun=null;currentGoalStepRun=null;stepRunReviews=[];stepRunSeq=0;selectedStepRunReviewID='';expandedStepRunReviewID='';persistStepRunReviews();renderChanges();renderTests();renderGoals();renderSteps();renderRunReviews();renderGoalStrip();persistC();sd();}
 function handleExit(msg){
   if(curBlock)endBlk();
   addComp(msg||'会话已关闭');

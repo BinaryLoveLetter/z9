@@ -1403,6 +1403,64 @@ Current position:
 - Web v0.9 Phase 2 is complete for chat main-flow readability and draft-source clarity.
 - Recommended next stage: Web v0.9 Phase 3, composer workflow guardrails and command safety affordances.
 
+## 2026-05-12 Web v0.9 Phase 3 detailed plan: Composer workflow guardrails and command safety affordances
+
+Status: completed and ready to commit.
+
+Goal:
+- Make the send area explain what will happen before the user clicks send.
+- Prevent command shortcuts and command panel actions from silently entering a running state.
+- Preserve explicit user control for context-changing commands and Goal Step execution metadata.
+
+Execution plan:
+1. Intent row
+   - Add a compact `composerIntent` row above the textarea.
+   - Classify composer content as ordinary message, command, draft, appended draft, or Goal Step draft.
+   - Change the send button label based on the current intent.
+2. Command confirmation
+   - Add `commandConfirm` inline confirmation for guarded commands.
+   - Treat `/clear` and `/compact` as guarded because they change conversation context.
+   - Keep safer commands descriptive without requiring extra confirmation.
+3. Fill-only command preparation
+   - Change the command panel's run affordance into `准备`.
+   - Make `runCmd` fill the composer and show status without calling `doSend`.
+   - Make legacy quick-send helper `qs` fill the composer rather than auto-send.
+4. Draft and metadata cleanup
+   - Mark appended drafts when filling behind existing text.
+   - Add a clear-input action near the draft source strip.
+   - When clearing a Goal Step draft source, also clear pending Goal Step metadata.
+5. Regression and safety
+   - Extend Web marker tests for intent UI, confirmation UI, command guardrails, appended draft labels, and no-auto-send markers.
+   - Verify with JavaScript parse, focused Web tests, full Go tests, vet, whitespace check, HTTP smoke, browser smoke, and diff/staged secret scans.
+
+Completed:
+- Added `composerIntent`, `commandConfirm`, `runHint`, and clear-input controls.
+- Added `commandDescription`, `composerIntent`, `updateComposerIntent`, `renderCommandConfirm`, `confirmCommandIntent`, and `renderRunHint`.
+- Guarded `/clear` and `/compact` with inline confirmation.
+- Reworked command preparation so command panel actions fill the composer without auto-sending.
+- Added appended-draft styling and source copy.
+- Cleared hidden Goal Step metadata when the Goal Step draft source is cleared.
+- Added Web marker coverage for Phase 3 behavior.
+
+Verification completed:
+- JavaScript parse smoke for the embedded Web script.
+- Focused Web marker tests for draft source, task launcher, Goal Step execution, Command Center, and ranking markers.
+- `go test -count=1 ./internal/app`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+- Restarted local Web server at `http://localhost:9876`.
+- HTTP smoke confirmed `/ping`, served Phase 3 markers, and safe `/api/status`.
+- In-app browser smoke confirmed `/clear` requires confirmation, appended task templates are labeled `追加草稿`, command preparation does not auto-send, and console errors remain `0`.
+
+Secret handling:
+- No real API key, token, password, or private value was written to tracked code, tests, or documentation.
+- Command guardrails use safe command names and local UI state only.
+
+Current position:
+- Web v0.9 Phase 3 is complete for composer workflow guardrails and command safety affordances.
+- Recommended next stage: Web v0.9 Phase 4, mobile density and long-session navigation polish.
+
 ## 2026-05-11 Web v0.7 Phase 2 detailed plan: Changes pre-delivery self-review
 
 Status: completed and ready to commit.

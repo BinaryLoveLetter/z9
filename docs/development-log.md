@@ -3292,3 +3292,60 @@ Secret handling:
 
 - Web v0.9 Phase 2 is complete for chat main-flow readability and draft-source clarity.
 - Recommended next stage: Web v0.9 Phase 3, composer workflow guardrails and command safety affordances.
+
+## 2026-05-12 Web v0.9 Phase 3: Composer workflow guardrails and command safety affordances
+
+### Detailed execution plan
+
+1. Composer intent
+   - Add an intent row above the input that distinguishes normal messages, command drafts, Goal Step drafts, and appended drafts.
+   - Change the send button label based on intent, such as `发送命令` or `执行步骤草稿`.
+2. Command safety
+   - Add inline confirmation for context-changing commands such as `/clear` and `/compact`.
+   - Keep command shortcuts and command panel actions fill-only unless the user explicitly confirms and sends.
+3. Draft controls
+   - Mark appended drafts explicitly when a template/suggestion is added behind existing text.
+   - Add a clear-input control and keep draft-source clearing from leaving hidden Goal Step metadata behind.
+4. Runtime feedback
+   - Show compact run hints near the composer: ready, needs confirmation, starting, running, or stoppable.
+   - Keep routine run state out of the main chat stream.
+5. Regression and smoke
+   - Extend Web marker coverage for the intent row, command confirmation, appended draft state, clear-input action, and no-auto-send command preparation.
+   - Verify with JavaScript parse, focused Web tests, full Go tests, vet, HTTP smoke, browser smoke, whitespace check, and secret scans.
+
+### Completed
+
+- Added `composerIntent`, `commandConfirm`, and `runHint` UI around the composer.
+- Added command descriptions and inline confirmation for `/clear` and `/compact`.
+- Updated send behavior so unconfirmed guarded commands stop at the confirmation row.
+- Changed command panel `运行` action into a safer `准备` action that fills the composer without auto-sending.
+- Added appended-draft state and clear-input handling.
+- Ensured clearing a Goal Step draft source also clears hidden pending step metadata.
+- Added Web marker coverage for the Phase 3 guardrails.
+
+### Verification
+
+```powershell
+node - <embedded Web script parse smoke>
+go test -count=1 ./internal/app -run "TestChatPage(DraftSourceMarkers|TaskLauncherMarkers|GoalStepExecutionMarkers|CommandCenterMarkers|CommandCenterRankingMarkers)"
+go test -count=1 ./internal/app
+go test -count=1 ./...
+go vet ./...
+git diff --check
+```
+
+Additional checks:
+- Restarted local Web server at `http://localhost:9876`.
+- Confirmed HTTP `/ping`, served Phase 3 markers, and safe `/api/status`.
+- In-app browser smoke confirmed `/clear` shows an inline confirmation row.
+- In-app browser smoke confirmed an `优化 UI` template appended after existing text is labeled `追加草稿`.
+- In-app browser smoke confirmed command panel `准备` fills a command without entering running state and browser console errors remain `0`.
+
+Secret handling:
+- No real API key, token, password, or private value was written to tracked code, tests, or documentation.
+- The new guardrails use local UI state and command names only.
+
+### Current position
+
+- Web v0.9 Phase 3 is complete for composer workflow guardrails and command safety affordances.
+- Recommended next stage: Web v0.9 Phase 4, mobile density and long-session navigation polish.
