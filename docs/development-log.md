@@ -2480,3 +2480,58 @@ Browser/HTTP smoke:
 Secret scan:
 - Scanned the code and documentation diff for key-like `sk-...`, bearer-token, and direct credential assignment patterns.
 - No real API key value was written to tracked files, tests, or documentation.
+
+## 2026-05-11 Web v0.4 Phase 4: Goal Step execution tracking loop
+
+### Detailed execution plan
+
+1. Request metadata
+   - Extend Web start requests with optional `goal_id`, `goal_step_id`, and source metadata.
+   - Bind the metadata to the next Harness run only when both Goal and Step IDs are present.
+   - Pull safe Goal description and step snapshots from `GoalList` when available.
+2. Backend lifecycle
+   - Mark the selected Goal Step as running when the request starts.
+   - Mark it complete on successful Harness completion.
+   - Mark it failed on runtime error, abort, or Harness initialization failure with a safe truncated reason.
+   - Keep single-step runs from calling whole-Goal complete, fail, or pause handlers.
+3. Frontend lifecycle
+   - Preserve pending step metadata after the user clicks `执行`.
+   - Send that metadata with `/api/start` only for the next request.
+   - Highlight the active step and show `本轮执行中` while the run is active.
+   - Clear pending/current step state after finish, stop, clear, or restore.
+4. Regression and verification
+   - Cover metadata binding, lifecycle updates, fallback event steps, Goal boundary behavior, and template markers.
+   - Re-run targeted tests, full tests, vet, diff checks, JavaScript parse smoke, HTTP smoke, and secret scan.
+
+### Completed
+
+- Added `webStartRequest` with Goal Step run metadata fields.
+- Added server-side Goal Step run metadata attachment and lifecycle helpers.
+- Updated Harness success, error, abort, and initialization-failure paths to update the step without incorrectly closing the whole Goal.
+- Added fallback step merging so `goal_update.steps` stays current when only `GoalStepUpdate` is present.
+- Added frontend pending/current step run state, request payload metadata, active-step highlight, and completion cleanup.
+- Added tests for metadata binding, step start/finish, fallback event metadata, whole-Goal boundary behavior, and front-end markers.
+
+### Verification
+
+```powershell
+go test -count=1 ./internal/app
+go test -count=1 ./...
+go vet ./...
+git diff --check
+```
+
+Additional checks:
+- JavaScript parse smoke for the embedded Web script.
+- Restarted local Web server at `http://localhost:9876`.
+- Confirmed `/ping` returns 200.
+- Confirmed the served page includes Goal Step run markers: `goal_step_id`, `步骤执行中`, `本轮执行中`, `.step-row.current`, `pendingGoalStepRun`, and `currentGoalStepRun`.
+- Confirmed `/api/status` did not expose key-like values.
+
+Secret handling:
+- No real API key, token, password, or private value was written to tracked code, tests, or documentation.
+- The project continues to use only safe credential metadata such as environment variable names.
+
+Current position:
+- Web v0.4 Phase 4 is complete. The current Web task workflow now covers task templates, plan extraction to Goal Steps, step execution prompt entry points, and visible step execution tracking.
+- No open numbered item remains in this Phase 4 plan. The next logical product phase is richer post-run review, such as linking a completed step to changed files, verification summaries, and follow-up suggestions.

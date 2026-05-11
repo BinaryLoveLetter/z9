@@ -313,6 +313,14 @@ var startWorkspaceEditorCommand = func(name string, args ...string) error {
 	return exec.Command(name, args...).Start()
 }
 
+type webStartRequest struct {
+	Message    string `json:"message"`
+	SessionID  string `json:"session_id"`
+	GoalID     string `json:"goal_id,omitempty"`
+	GoalStepID string `json:"goal_step_id,omitempty"`
+	Source     string `json:"source,omitempty"`
+}
+
 func RunWeb(ctx context.Context, a *App, cfg *config.Config) error {
 	srv := &webServer{app: a, cfg: cfg}
 
@@ -2089,6 +2097,13 @@ func (s *webServer) handleGoalStep(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+func (s *webServer) goalsForStatus() []commands.GoalInfo {
+	if s == nil || s.app == nil || s.app.CommandServices == nil || s.app.CommandServices.GoalList == nil {
+		return nil
+	}
+	return s.app.CommandServices.GoalList()
+}
+
 func (s *webServer) getSession(id string) *webSession {
 	if val, ok := s.sessions.Load(id); ok {
 		return val.(*webSession)
@@ -2596,10 +2611,7 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	var req struct {
-		Message   string `json:"message"`
-		SessionID string `json:"session_id"`
-	}
+	var req webStartRequest
 	if err := json.Unmarshal(body, &req); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
@@ -2624,7 +2636,7 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 
 	ws := s.getSession(req.SessionID)
 	ws.mu.Lock()
-	plan := s.planWebStart(req.SessionID, ws, req.Message)
+	plan := s.planWebStart(req.SessionID, ws, req)
 	ws.mu.Unlock()
 	if plan.sessionID != "" && plan.sessionID != req.SessionID {
 		req.SessionID = plan.sessionID
@@ -2639,8 +2651,14 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 	if goalEvt := webGoalEventFromMetadata(plan.metadata, "active"); goalEvt != nil {
 		pr.appendEvent(goalEvt)
 	}
+	if stepEvt := s.startGoalStepRun(plan.metadata); stepEvt != nil {
+		pr.appendEvent(stepEvt)
+	}
 
 	if !plan.runHarness {
+		if stepEvt := s.finishGoalStepRun(plan.metadata, nil); stepEvt != nil {
+			pr.appendEvent(stepEvt)
+		}
 		if plan.updateSession {
 			ws.mu.Lock()
 			ws.messages = plan.sessionMessages
@@ -2664,6 +2682,9 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		log.Printf("[start] NewHarness error: %v", err)
 		s.recordRuntimeLog("error", err.Error())
+		if stepEvt := s.finishGoalStepRun(plan.metadata, err); stepEvt != nil {
+			pr.appendEvent(stepEvt)
+		}
 		s.requests.Delete(reqID)
 		cancel()
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -2681,27 +2702,18 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 			defer h.CloseEvents()
 			msgs, runErr := h.Run(ctx, plan.messages)
 			if runErr != nil {
-				s.app.finishGoalFromMetadata(plan.metadata, runErr)
+				s.finishWebGoalRunState(pr, plan.metadata, runErr)
 				if isGoalAbortError(runErr) {
-					if goalEvt := webGoalEventFromMetadata(plan.metadata, "paused"); goalEvt != nil {
-						pr.appendEvent(goalEvt)
-					}
 					pr.appendEvent(map[string]any{"event": "abort", "data": "Command aborted"})
 					pr.appendEvent(webStatusEvent(req.SessionID, ws, false, nil))
 				} else {
-					if goalEvt := webGoalEventFromMetadata(plan.metadata, "failed"); goalEvt != nil {
-						pr.appendEvent(goalEvt)
-					}
 					errMsg := webFriendlyRuntimeError(runErr.Error())
 					s.recordRuntimeLog("error", errMsg)
 					pr.appendEvent(map[string]any{"event": "error", "data": errMsg})
 					pr.appendEvent(webStatusEvent(req.SessionID, ws, false, nil))
 				}
 			} else {
-				s.app.finishGoalFromMetadata(plan.metadata, nil)
-				if goalEvt := webGoalEventFromMetadata(plan.metadata, "complete"); goalEvt != nil {
-					pr.appendEvent(goalEvt)
-				}
+				s.finishWebGoalRunState(pr, plan.metadata, nil)
 				ws.mu.Lock()
 				ws.messages = msgs
 				ws.mu.Unlock()
@@ -2753,7 +2765,7 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 // 参数: ?request_id=xxx&after=0  (after 是上次已消费的事件索引)
 // ============================================================================
 
-func (s *webServer) planWebStart(sessionID string, ws *webSession, input string) webStartPlan {
+func (s *webServer) planWebStart(sessionID string, ws *webSession, req webStartRequest) webStartPlan {
 	messages := make([]types.Message, len(ws.messages))
 	copy(messages, ws.messages)
 
@@ -2764,12 +2776,15 @@ func (s *webServer) planWebStart(sessionID string, ws *webSession, input string)
 		}
 	}
 
+	input := req.Message
 	trimmed := strings.TrimSpace(input)
 	if !strings.HasPrefix(trimmed, "/") {
-		return webStartPlan{
+		plan := webStartPlan{
 			runHarness: true,
 			messages:   append(messages, makeUserMessage(input)),
 		}
+		s.attachGoalStepRunMetadata(plan.metadata, &plan, sessionID, req)
+		return plan
 	}
 
 	command, args, ok := s.parseWebSlashCommand(trimmed)
@@ -2807,12 +2822,14 @@ func (s *webServer) planWebStart(sessionID string, ws *webSession, input string)
 			}
 			messages = restored
 		}
-		return webStartPlan{
+		plan := webStartPlan{
 			runHarness: true,
 			messages:   append(messages, makeUserMessage(result.Content)),
 			metadata:   result.Metadata,
 			sessionID:  runSessionID,
 		}
+		s.attachGoalStepRunMetadata(plan.metadata, &plan, runSessionID, req)
+		return plan
 	}
 
 	events := make([]map[string]any, 0, 4)
@@ -2843,6 +2860,144 @@ func (s *webServer) planWebStart(sessionID string, ws *webSession, input string)
 		updateSession:   updateSession,
 		sessionMessages: sessionMessages,
 	}
+}
+
+func (s *webServer) attachGoalStepRunMetadata(metadata map[string]any, plan *webStartPlan, sessionID string, req webStartRequest) {
+	if plan == nil {
+		return
+	}
+	goalID := strings.TrimSpace(req.GoalID)
+	stepID := strings.TrimSpace(req.GoalStepID)
+	if goalID == "" || stepID == "" {
+		return
+	}
+	if metadata == nil {
+		metadata = map[string]any{}
+	}
+	metadata["goal_id"] = goalID
+	metadata["goal_step_id"] = stepID
+	metadata["goal_step_run"] = true
+	metadata["goal_step_source"] = strings.TrimSpace(req.Source)
+	if _, ok := metadata["session_id"]; !ok && strings.TrimSpace(sessionID) != "" {
+		metadata["session_id"] = sessionID
+	}
+	if _, ok := metadata["description"]; !ok {
+		if goalInfo := s.webGoalInfo(goalID); goalInfo != nil {
+			metadata["description"] = goalInfo.Description
+			metadata["steps"] = goalInfo.Steps
+		}
+	}
+	plan.metadata = metadata
+}
+
+func (s *webServer) startGoalStepRun(metadata map[string]any) map[string]any {
+	return s.updateGoalStepRun(metadata, "start", "")
+}
+
+func webGoalStepRunMetadata(metadata map[string]any) bool {
+	if metadata == nil {
+		return false
+	}
+	run, _ := metadata["goal_step_run"].(bool)
+	return run
+}
+
+func (s *webServer) finishGoalStepRun(metadata map[string]any, runErr error) map[string]any {
+	if runErr == nil {
+		return s.updateGoalStepRun(metadata, "done", "自动完成：本轮执行已结束")
+	}
+	reason := webFriendlyRuntimeError(runErr.Error())
+	if isGoalAbortError(runErr) {
+		reason = "执行已中止"
+	}
+	return s.updateGoalStepRun(metadata, "fail", reason)
+}
+
+func (s *webServer) finishWebGoalRunState(pr *pollRequest, metadata map[string]any, runErr error) {
+	stepEvt := s.finishGoalStepRun(metadata, runErr)
+	if stepEvt != nil && pr != nil {
+		pr.appendEvent(stepEvt)
+	}
+	if webGoalStepRunMetadata(metadata) {
+		if stepEvt == nil && pr != nil {
+			if goalEvt := webGoalEventFromMetadata(metadata, "active"); goalEvt != nil {
+				pr.appendEvent(goalEvt)
+			}
+		}
+		return
+	}
+	if s != nil && s.app != nil {
+		s.app.finishGoalFromMetadata(metadata, runErr)
+	}
+	status := "complete"
+	if isGoalAbortError(runErr) {
+		status = "paused"
+	} else if runErr != nil {
+		status = "failed"
+	}
+	if pr != nil {
+		if goalEvt := webGoalEventFromMetadata(metadata, status); goalEvt != nil {
+			pr.appendEvent(goalEvt)
+		}
+	}
+}
+
+func (s *webServer) updateGoalStepRun(metadata map[string]any, action string, detail string) map[string]any {
+	if s == nil || s.app == nil || s.app.CommandServices == nil || metadata == nil {
+		return nil
+	}
+	if run, _ := metadata["goal_step_run"].(bool); !run {
+		return nil
+	}
+	goalID, _ := metadata["goal_id"].(string)
+	stepID, _ := metadata["goal_step_id"].(string)
+	goalID = strings.TrimSpace(goalID)
+	stepID = strings.TrimSpace(stepID)
+	if goalID == "" || stepID == "" || s.app.CommandServices.GoalStepUpdate == nil {
+		return nil
+	}
+	step, err := s.app.CommandServices.GoalStepUpdate(goalID, stepID, action, truncateForWebEvent(detail, 220))
+	if err != nil {
+		s.recordRuntimeLog("error", err.Error())
+		return nil
+	}
+	metadata["goal_step"] = step
+	metadata["steps"] = mergeGoalStepMetadata(metadata["steps"], step)
+	if goals := s.goalsForStatus(); len(goals) > 0 {
+		for _, goalInfo := range goals {
+			if goalInfo.ID == goalID {
+				metadata["description"] = goalInfo.Description
+				metadata["steps"] = goalInfo.Steps
+				return webGoalEventFromGoalInfo(goalInfo)
+			}
+		}
+	}
+	return webGoalEventFromMetadata(metadata, "active")
+}
+
+func mergeGoalStepMetadata(existing any, step commands.GoalStepInfo) []commands.GoalStepInfo {
+	steps, ok := existing.([]commands.GoalStepInfo)
+	if !ok {
+		return []commands.GoalStepInfo{step}
+	}
+	out := append([]commands.GoalStepInfo(nil), steps...)
+	for i := range out {
+		if out[i].ID == step.ID {
+			out[i] = step
+			return out
+		}
+	}
+	return append(out, step)
+}
+
+func (s *webServer) webGoalInfo(goalID string) *commands.GoalInfo {
+	goals := s.goalsForStatus()
+	for i := range goals {
+		if goals[i].ID == goalID {
+			return &goals[i]
+		}
+	}
+	return nil
 }
 
 func (s *webServer) webMessagesForSession(sessionID string) ([]types.Message, error) {
@@ -2900,6 +3055,20 @@ func webGoalEventFromMetadata(metadata map[string]any, status string) map[string
 		"steps":        metadata["steps"],
 		"resume":       metadata["resume_goal"],
 		"updated_at":   time.Now().Unix(),
+	}}
+}
+
+func webGoalEventFromGoalInfo(info commands.GoalInfo) map[string]any {
+	return map[string]any{"event": "goal_update", "data": map[string]any{
+		"id":             info.ID,
+		"description":    info.Description,
+		"session_id":     info.SessionID,
+		"status":         info.Status,
+		"token_progress": info.TokenProgress,
+		"token_count":    info.TokenCount,
+		"token_budget":   info.TokenBudget,
+		"steps":          info.Steps,
+		"updated_at":     time.Now().Unix(),
 	}}
 }
 
@@ -3076,7 +3245,9 @@ func (s *webServer) handleAbort(w http.ResponseWriter, r *http.Request) {
 		}
 		s.recordRuntimeLog("abort", req.RequestID)
 		pr.denyPendingPermissions("request aborted")
-		if goalEvt := s.pauseGoalFromRequest(pr); goalEvt != nil {
+		if stepEvt := s.finishGoalStepRun(pr.metadata, context.Canceled); stepEvt != nil {
+			pr.appendEvent(stepEvt)
+		} else if goalEvt := s.pauseGoalFromRequest(pr); goalEvt != nil {
 			pr.appendEvent(goalEvt)
 		}
 		if pr.sessionID != "" {
@@ -3497,7 +3668,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
 .tc .sp{display:inline-block;width:14px;height:14px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .6s linear infinite;vertical-align:middle;margin-right:6px}
 .tc-bd pre{font-family:var(--mono);font-size:12px;margin:0;white-space:pre-wrap;word-break:break-all}.tool-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:10px}.tool-meta .mi{border:1px solid var(--border);border-radius:6px;background:var(--bg2);padding:6px 8px;min-width:0}.tool-meta .mk{font-size:10px;color:var(--text2);text-transform:uppercase;margin-bottom:2px}.tool-meta .mv{font-family:var(--mono);font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tool-section{border:1px solid var(--border);border-radius:6px;overflow:hidden;background:#0d1117;margin-top:8px}.tool-section-hd{display:flex;align-items:center;gap:8px;justify-content:space-between;padding:6px 8px;background:var(--bg2);border-bottom:1px solid var(--border);font-size:11px;color:var(--text2);text-transform:uppercase}.tool-actions{display:flex;gap:6px}.tool-copy,.tool-more{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:5px;padding:2px 7px;font-size:11px;cursor:pointer;text-transform:none}.tool-copy:hover,.tool-more:hover{border-color:var(--accent);color:var(--text)}.tool-pre{padding:10px 12px;max-height:260px;overflow:auto}.tool-pre.collapsed{max-height:150px;overflow:hidden}.ev{display:flex;align-items:center;gap:8px;margin:8px 0;color:var(--text2);font-size:12px;max-width:95%}.ev::before,.ev::after{content:'';height:1px;background:var(--border);flex:1}.ev span{white-space:nowrap}.ev.done span{color:var(--green)}.ev.usage span{font-family:var(--mono)}.goal-note{border:1px solid var(--border);border-left:3px solid var(--purple);border-radius:var(--radius);background:rgba(163,113,247,.08);padding:9px 12px;margin:8px 0;max-width:95%;display:grid;gap:4px}.goal-note .g-title{display:flex;align-items:center;gap:8px;font-size:13px}.goal-note .g-state{font-family:var(--mono);font-size:11px;border:1px solid rgba(163,113,247,.45);border-radius:999px;padding:1px 7px;color:var(--purple);text-transform:uppercase}.goal-note .g-desc{font-size:12px;color:var(--text);line-height:1.45}.goal-note .g-id{font-family:var(--mono);font-size:11px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.plan-card{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:9px;display:grid;gap:7px;margin-bottom:8px}.plan-top{display:flex;align-items:center;gap:8px;min-width:0}.plan-state{font-size:10px;text-transform:uppercase;border:1px solid var(--border);border-radius:999px;padding:1px 6px;color:var(--text2);white-space:nowrap}.plan-state.active{color:var(--green);border-color:rgba(63,185,80,.45)}.plan-state.paused,.plan-state.budget_limited{color:var(--orange);border-color:rgba(210,153,29,.45)}.plan-state.complete{color:var(--green);border-color:rgba(63,185,80,.45)}.plan-state.failed{color:var(--red);border-color:rgba(248,81,73,.45)}.plan-title{font-size:12px;color:var(--text);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.plan-id{font-family:var(--mono);font-size:11px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.plan-progress{height:5px;border-radius:999px;background:var(--bg3);overflow:hidden}.plan-progress span{display:block;height:100%;background:var(--accent);width:0}.plan-meta{font-family:var(--mono);font-size:11px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.goal-list,.diag-list,.test-list,.git-list,.log-list{display:flex;flex-direction:column;gap:8px}.goal-row,.diag-row,.test-row,.git-row,.log-row{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:8px;display:grid;gap:5px}.goal-row .goal-title,.diag-title,.test-title{font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.goal-row .goal-meta,.diag-meta,.test-meta,.git-meta,.log-meta{font-size:11px;color:var(--text2);font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.diag-sev,.test-state{font-size:10px;text-transform:uppercase;border:1px solid var(--border);border-radius:999px;padding:1px 6px;white-space:nowrap}.diag-sev.error,.test-state.failed{color:var(--red);border-color:rgba(248,81,73,.45)}.diag-sev.warning{color:var(--orange);border-color:rgba(210,153,29,.45)}.test-state.passed{color:var(--green);border-color:rgba(63,185,80,.45)}.test-row{cursor:pointer}.test-row:hover{border-color:var(--accent)}.chg-list{display:flex;flex-direction:column;gap:8px}.chg-row{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:8px;display:grid;gap:6px;cursor:pointer}.chg-row:hover{border-color:var(--accent)}.chg-top{display:flex;align-items:center;gap:7px;min-width:0}.chg-kind{font-size:10px;color:var(--text);border:1px solid var(--border);border-radius:999px;padding:1px 6px;text-transform:uppercase;white-space:nowrap}.chg-kind.write{color:var(--green);border-color:rgba(63,185,80,.45)}.chg-kind.edit,.chg-kind.patch{color:var(--orange);border-color:rgba(210,153,29,.45)}.chg-file{font-family:var(--mono);font-size:12px;color:var(--accent);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.chg-meta{font-size:11px;color:var(--text2);font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.chg-summary{font-size:12px;color:var(--text2);line-height:1.4}.chg-mini{border:1px solid var(--border);border-radius:6px;overflow:hidden;max-height:118px;background:#0d1117}.chg-mini-line{display:block;padding:1px 8px;font-family:var(--mono);font-size:11px;white-space:pre;overflow:hidden;text-overflow:ellipsis}.chg-mini-line.add{color:var(--green);background:rgba(63,185,80,.08)}.chg-mini-line.remove{color:var(--red);background:rgba(248,81,73,.08)}.chg-mini-line.context{color:var(--text2)}.tc.focus{box-shadow:0 0 0 1px var(--accent),0 0 0 4px rgba(88,166,255,.12)}
 .goal-strip{border-top:1px solid var(--border);border-bottom:1px solid var(--border);background:var(--bg2);padding:7px 16px;display:none;align-items:center;gap:8px;min-width:0;cursor:pointer;flex-shrink:0}.goal-strip.show{display:flex}.goal-strip:hover{background:var(--bg3)}.goal-dot{width:8px;height:8px;border-radius:999px;background:var(--border);flex:0 0 auto}.goal-strip.running .goal-dot{background:var(--accent);box-shadow:0 0 0 3px rgba(88,166,255,.12)}.goal-strip.queued .goal-dot,.goal-strip.paused .goal-dot{background:var(--orange)}.goal-strip.complete .goal-dot{background:var(--green)}.goal-strip.failed .goal-dot{background:var(--red)}.goal-strip-state{font-size:10px;text-transform:uppercase;border:1px solid var(--border);border-radius:999px;padding:1px 6px;font-family:var(--mono);white-space:nowrap;color:var(--text2)}.goal-strip.running .goal-strip-state{color:var(--accent);border-color:rgba(88,166,255,.45)}.goal-strip.queued .goal-strip-state,.goal-strip.paused .goal-strip-state{color:var(--orange);border-color:rgba(210,153,29,.45)}.goal-strip.complete .goal-strip-state{color:var(--green);border-color:rgba(63,185,80,.45)}.goal-strip.failed .goal-strip-state{color:var(--red);border-color:rgba(248,81,73,.45)}.goal-strip-title{font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}.goal-strip-meta{font-family:var(--mono);font-size:11px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:38%}
-.step-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;margin-bottom:8px}.step-input{width:100%;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);padding:7px 9px;font-size:12px;outline:none;min-width:0}.step-input:focus{border-color:var(--accent)}.step-list{display:flex;flex-direction:column;gap:8px}.step-row{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:8px;display:grid;gap:5px}.step-row.persisted{border-color:rgba(88,166,255,.25)}.step-title{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text);min-width:0}.step-title span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.step-meta{font-size:11px;color:var(--text2);font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.step-actions,.step-detail-actions{display:flex;gap:5px;flex-wrap:wrap}.step-action{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:5px;padding:2px 6px;font-size:10px;cursor:pointer}.step-action:hover{border-color:var(--accent);color:var(--text)}.step-detail-editor{border:1px solid var(--border);border-radius:6px;background:var(--bg2);padding:7px;display:grid;gap:6px}.step-detail-label{font-size:11px;color:var(--text2);text-transform:uppercase}.step-detail-input{width:100%;min-height:58px;resize:vertical;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);padding:7px 9px;font-size:12px;line-height:1.45;outline:none}.step-detail-input:focus{border-color:var(--accent)}.step-state{font-size:10px;text-transform:uppercase;border:1px solid var(--border);border-radius:999px;padding:1px 6px;white-space:nowrap}.step-state.pending{color:var(--text2)}.step-state.running,.step-state.retrying{color:var(--accent);border-color:rgba(88,166,255,.45)}.step-state.complete{color:var(--green);border-color:rgba(63,185,80,.45)}.step-state.failed{color:var(--red);border-color:rgba(248,81,73,.45)}.step-state.skipped,.test-state.skipped,.chg-kind.git{color:var(--orange);border-color:rgba(210,153,29,.45)}
+.step-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;margin-bottom:8px}.step-input{width:100%;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);padding:7px 9px;font-size:12px;outline:none;min-width:0}.step-input:focus{border-color:var(--accent)}.step-list{display:flex;flex-direction:column;gap:8px}.step-row{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:8px;display:grid;gap:5px}.step-row.persisted{border-color:rgba(88,166,255,.25)}.step-row.current{border-color:rgba(88,166,255,.6);box-shadow:0 0 0 1px rgba(88,166,255,.18);background:rgba(88,166,255,.06)}.step-title{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text);min-width:0}.step-title span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.step-meta{font-size:11px;color:var(--text2);font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.step-actions,.step-detail-actions{display:flex;gap:5px;flex-wrap:wrap}.step-action{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:5px;padding:2px 6px;font-size:10px;cursor:pointer}.step-action:hover{border-color:var(--accent);color:var(--text)}.step-detail-editor{border:1px solid var(--border);border-radius:6px;background:var(--bg2);padding:7px;display:grid;gap:6px}.step-detail-label{font-size:11px;color:var(--text2);text-transform:uppercase}.step-detail-input{width:100%;min-height:58px;resize:vertical;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);padding:7px 9px;font-size:12px;line-height:1.45;outline:none}.step-detail-input:focus{border-color:var(--accent)}.step-state{font-size:10px;text-transform:uppercase;border:1px solid var(--border);border-radius:999px;padding:1px 6px;white-space:nowrap}.step-state.pending{color:var(--text2)}.step-state.running,.step-state.retrying{color:var(--accent);border-color:rgba(88,166,255,.45)}.step-state.complete{color:var(--green);border-color:rgba(63,185,80,.45)}.step-state.failed{color:var(--red);border-color:rgba(248,81,73,.45)}.step-state.skipped,.test-state.skipped,.chg-kind.git{color:var(--orange);border-color:rgba(210,153,29,.45)}
 .perm{border-left:3px solid var(--orange)}.perm .tc-bd{display:block}.perm.resolved,.perm.allowed{border-left-color:var(--green)}.perm.denied,.perm.canceled{border-left-color:var(--red)}.perm.resolved .sp,.perm.denied .sp,.perm.canceled .sp{animation:none;border-color:transparent}.perm.allowed .sp::before{content:'V';color:var(--green);font-size:12px}.perm.denied .sp::before,.perm.canceled .sp::before{content:'X';color:var(--red);font-size:12px}.perm-diff{margin-top:10px;border:1px solid var(--border);border-radius:6px;overflow:hidden;background:var(--bg)}.perm-meta{padding:6px 10px;border-bottom:1px solid var(--border);font-size:12px;color:var(--text2);font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.perm-diff-body{margin:0;max-height:260px;overflow:auto;background:#0d1117;font-family:var(--mono);font-size:12px;line-height:1.45}.perm-line{display:block;padding:1px 10px;white-space:pre-wrap;word-break:break-word}.perm-line.add{color:var(--green);background:rgba(63,185,80,.08)}.perm-line.remove{color:var(--red);background:rgba(248,81,73,.08)}.perm-line.context{color:var(--text2)}.perm-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.perm-actions button{padding:6px 10px;border:1px solid var(--border);border-radius:6px;background:var(--bg3);color:var(--text);cursor:pointer;font-size:12px}.perm-actions button:hover{border-color:var(--accent)}.perm-actions button.deny:hover{border-color:var(--red);color:var(--red)}.perm-res{margin-top:8px;font-size:12px;color:var(--text2)}
 .tb{display:flex;align-items:center;gap:10px;margin:14px 0;color:var(--text2)}.tb::before,.tb::after{content:'';flex:1;height:1px;background:var(--border)}.tb span{font-size:11px;font-weight:600;white-space:nowrap}
 .eb{background:rgba(248,81,73,.08);border:1px solid rgba(248,81,73,.3);border-radius:var(--radius);padding:10px 14px;margin:8px 0;font-size:13px;color:var(--text);display:grid;gap:5px;max-width:min(95%,760px)}.eb-title{font-size:11px;text-transform:uppercase;font-weight:700;color:var(--red)}.eb-body{line-height:1.45}.eb-detail{font-family:var(--mono);font-size:11px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -3764,6 +3935,8 @@ var changeSeq=0;
 var stepSeq=0;
 var activeGoal=null;
 var stepDetailEditor=null;
+var pendingGoalStepRun=null;
+var currentGoalStepRun=null;
 var inspectorTab='runtime';
 var inspectorCollapsed=false;
 var mobileView='chat';
@@ -5774,7 +5947,7 @@ function renderSteps(){
   for(var i=0;i<steps.length&&i<12;i++){
     var step=steps[i]||{};
     var row=document.createElement('div');
-    row.className='step-row'+(step.persisted?' persisted':'');
+    row.className='step-row'+(step.persisted?' persisted':'')+(isCurrentGoalStepRun(step)?' current':'');
     var title=document.createElement('div');
     title.className='step-title';
     var state=document.createElement('span');
@@ -5826,9 +5999,15 @@ function displaySteps(){
 
 function stepMetaText(step){
   var parts=[formatClock(step.time||Date.now())];
+  if(isCurrentGoalStepRun(step))parts.push('本轮执行中');
   if(step.attempt)parts.push('第 '+step.attempt+' 次尝试');
   if(step.detail)parts.push(step.detail);
   return parts.join(' / ');
+}
+
+function isCurrentGoalStepRun(step){
+  if(!step||!currentGoalStepRun)return false;
+  return String(step.id||'')===String(currentGoalStepRun.step_id||'')&&String((currentGoalForSteps()||{}).id||'')===String(currentGoalStepRun.goal_id||'');
 }
 
 function stepActionBar(step){
@@ -5885,6 +6064,7 @@ function prepareGoalStepRun(stepID){
   var step=goalStepByID(stepID);
   if(!goal||!goal.id){setInfo('暂无可执行步骤的活跃 Goal');return;}
   if(!step){setInfo('找不到这个步骤');return;}
+  pendingGoalStepRun={goal_id:goal.id,step_id:step.id,title:step.title||'步骤',source:'goal_step'};
   fillGoalStepPrompt(goalStepRunPrompt(step,goal),step);
 }
 
@@ -6513,7 +6693,7 @@ function loadSession(id){
   });
 }
 function restoreC(){
-  toolCards={};changes=[];testSummaries=[];planSteps=[];changeSeq=0;stepSeq=0;activeGoal=null;stepDetailEditor=null;renderChanges();renderTests();renderGoals();renderSteps();renderGoalStrip();
+  toolCards={};changes=[];testSummaries=[];planSteps=[];changeSeq=0;stepSeq=0;activeGoal=null;stepDetailEditor=null;pendingGoalStepRun=null;currentGoalStepRun=null;renderChanges();renderTests();renderGoals();renderSteps();renderGoalStrip();
   M.innerHTML='';var s=curS();
   if(s&&s.msgs&&s.msgs.length){for(var i=0;i<s.msgs.length;i++){var m=s.msgs[i];if(m.role==='user')addBlk('user',m.content);else if(m.role==='assistant')addBlk('assistant',m.content);else if(m.role==='turn')addTB(m.content);}}
   else{showWelcome();}
@@ -6620,11 +6800,13 @@ function doStop(){
     var x=new XMLHttpRequest();x.open('POST','/api/abort',true);x.setRequestHeader('Content-Type','application/json');
     x.send(JSON.stringify({request_id:curReq}));curReq=null;
   }
+  currentGoalStepRun=null;renderSteps();
   setR(false);setInfo('已停止');
 }
 
 function doSend(){
   if(!I||exited)return;var text=I.value.trim();if(!text||running)return;
+  var stepRun=pendingGoalStepRun;
   setR(true);I.value='';setInfo('正在发送...');
   var wel=document.getElementById('wel');if(wel)wel.remove();
   addBlk('user',text,true);streamBuf='';
@@ -6633,11 +6815,17 @@ function doSend(){
   var x=new XMLHttpRequest();x.open('POST','/api/start',true);x.setRequestHeader('Content-Type','application/json');
   x.onload=function(){
     if(x.status!==200){setConnectionState('error','HTTP '+x.status);addErr('启动失败：'+x.status);setR(false);return;}
-    try{var r=JSON.parse(x.responseText);if(r.session_id&&r.session_id!==sid){sid=r.session_id;}curReq=r.request_id;startPoll(r.request_id);setInfo('运行中...');}
+    try{var r=JSON.parse(x.responseText);if(r.session_id&&r.session_id!==sid){sid=r.session_id;}curReq=r.request_id;if(stepRun)currentGoalStepRun=stepRun;pendingGoalStepRun=null;renderSteps();startPoll(r.request_id);setInfo(stepRun?'步骤执行中...':'运行中...');}
     catch(e){addErr('解析失败');setR(false);}
   };
   x.onerror=function(){setConnectionState('offline','离线');addErr('网络错误');setR(false);};
-  x.send(JSON.stringify({message:text,session_id:sid}));
+  var payload={message:text,session_id:sid};
+  if(stepRun&&stepRun.goal_id&&stepRun.step_id){
+    payload.goal_id=stepRun.goal_id;
+    payload.goal_step_id=stepRun.step_id;
+    payload.source=stepRun.source||'goal_step';
+  }
+  x.send(JSON.stringify(payload));
 }
 
 function startPoll(reqID){
@@ -6655,6 +6843,7 @@ function startPoll(reqID){
         if(r.done){
           clearInterval(pollTimer);pollTimer=null;curReq=null;
           if(curBlock)endBlk();finishThinkingDock();persistC();refreshSessions();setR(false);setInfo('完成');
+          currentGoalStepRun=null;renderSteps();
         }
       }catch(e){}
     };
@@ -6689,7 +6878,7 @@ function handleEv(d){
 
 function setInfo(t){var el=document.getElementById('sInfo');if(el)el.textContent=t;renderWelcome();}
 
-function clearChat(){M.innerHTML='';streamBuf='';curBlock=null;toolCards={};changes=[];testSummaries=[];planSteps=[];changeSeq=0;stepSeq=0;activeGoal=null;stepDetailEditor=null;renderChanges();renderTests();renderGoals();renderSteps();renderGoalStrip();persistC();sd();}
+function clearChat(){M.innerHTML='';streamBuf='';curBlock=null;toolCards={};changes=[];testSummaries=[];planSteps=[];changeSeq=0;stepSeq=0;activeGoal=null;stepDetailEditor=null;pendingGoalStepRun=null;currentGoalStepRun=null;renderChanges();renderTests();renderGoals();renderSteps();renderGoalStrip();persistC();sd();}
 function handleExit(msg){
   if(curBlock)endBlk();
   addComp(msg||'会话已关闭');

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -31,7 +32,7 @@ func TestPlanWebStart_ClearCommandIsLocal(t *testing.T) {
 	}}
 	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
 
-	plan := srv.planWebStart("session-1", &webSession{}, "/clear")
+	plan := srv.planWebStart("session-1", &webSession{}, webStartRequest{Message: "/clear"})
 	if plan.runHarness {
 		t.Fatal("/clear should not invoke harness")
 	}
@@ -54,7 +55,7 @@ func TestPlanWebStart_PromptCommandContinuesToHarness(t *testing.T) {
 	}}
 	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
 
-	plan := srv.planWebStart("session-1", &webSession{}, "/review")
+	plan := srv.planWebStart("session-1", &webSession{}, webStartRequest{Message: "/review"})
 	if !plan.runHarness {
 		t.Fatal("/review should continue to harness with generated prompt")
 	}
@@ -86,7 +87,7 @@ func TestPlanWebStart_GoalCommandContinuesToHarness(t *testing.T) {
 	}}
 	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
 
-	plan := srv.planWebStart("session-1", &webSession{}, "/goal fix tests")
+	plan := srv.planWebStart("session-1", &webSession{}, webStartRequest{Message: "/goal fix tests"})
 	if !plan.runHarness {
 		t.Fatal("/goal should continue to harness with generated prompt")
 	}
@@ -147,7 +148,7 @@ func TestPlanWebStart_GoalResumeRestoresSessionMessages(t *testing.T) {
 	}}
 	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
 
-	plan := srv.planWebStart("current-session", &webSession{}, "/goal resume 1")
+	plan := srv.planWebStart("current-session", &webSession{}, webStartRequest{Message: "/goal resume 1"})
 	if !plan.runHarness {
 		t.Fatal("/goal resume should continue to harness")
 	}
@@ -183,7 +184,7 @@ func TestPlanWebStart_CompactCommandCompactsSession(t *testing.T) {
 	}}
 	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
 
-	plan := srv.planWebStart("session-1", ws, "/compact")
+	plan := srv.planWebStart("session-1", ws, webStartRequest{Message: "/compact"})
 	if plan.runHarness {
 		t.Fatal("/compact should not invoke harness")
 	}
@@ -203,7 +204,7 @@ func TestPlanWebStart_ExitCommandEmitsExitEvent(t *testing.T) {
 	}}
 	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
 
-	plan := srv.planWebStart("session-1", &webSession{}, "/exit")
+	plan := srv.planWebStart("session-1", &webSession{}, webStartRequest{Message: "/exit"})
 	if plan.runHarness {
 		t.Fatal("/exit should not invoke harness")
 	}
@@ -1980,15 +1981,26 @@ func TestChatPageCommandCenterMarkers(t *testing.T) {
 
 func TestChatPageGoalStepExecutionMarkers(t *testing.T) {
 	required := []string{
+		".step-row.current{border-color:rgba(88,166,255,.6)",
+		"var pendingGoalStepRun=null",
+		"var currentGoalStepRun=null",
 		"actions.push(['execute','执行']);",
 		"if(a==='execute')prepareGoalStepRun(id);",
 		"function goalStepByID",
 		"function goalStepRunPrompt",
 		"function prepareGoalStepRun",
 		"function fillGoalStepPrompt",
+		"function isCurrentGoalStepRun",
 		"请继续执行当前 Goal 的这个步骤：",
 		"要求：",
 		"existing+'\\n\\n---\\n'+text",
+		"pendingGoalStepRun={goal_id:goal.id,step_id:step.id,title:step.title||'步骤',source:'goal_step'}",
+		"var stepRun=pendingGoalStepRun",
+		"payload.goal_step_id=stepRun.step_id;",
+		"payload.source=stepRun.source||'goal_step';",
+		"currentGoalStepRun=stepRun",
+		"currentGoalStepRun=null;renderSteps();",
+		"本轮执行中",
 		"setInfo('已填入步骤执行：'",
 		"function commandCenterStepPriority",
 		"add('step',step.title||stepID",
@@ -2206,6 +2218,187 @@ func TestHandleStartEmitsStatusForLocalCommand(t *testing.T) {
 	}
 }
 
+func TestHandleStartBindsGoalStepMetadataForPlainPrompt(t *testing.T) {
+	var updates []string
+	srv := &webServer{app: &App{
+		CommandServices: &commands.ServiceContext{
+			GoalList: func() []commands.GoalInfo {
+				return []commands.GoalInfo{{
+					ID:          "goal-1",
+					Description: "ship tracked step",
+					Status:      "active",
+					Steps: []commands.GoalStepInfo{{
+						ID:     "step-1",
+						Title:  "run focused task",
+						Status: "pending",
+					}},
+				}}
+			},
+			GoalStepUpdate: func(goalID string, stepID string, action string, detail string) (commands.GoalStepInfo, error) {
+				updates = append(updates, goalID+":"+stepID+":"+action)
+				return commands.GoalStepInfo{ID: stepID, Title: "run focused task", Status: "running"}, nil
+			},
+		},
+	}}
+	ws := &webSession{}
+	req := webStartRequest{Message: "run this step", SessionID: "session-1", GoalID: "goal-1", GoalStepID: "step-1", Source: "goal_step"}
+	plan := srv.planWebStart("session-1", ws, req)
+	if !plan.runHarness {
+		t.Fatal("plain prompt should run harness")
+	}
+	if got, _ := plan.metadata["goal_id"].(string); got != "goal-1" {
+		t.Fatalf("goal_id metadata missing: %#v", plan.metadata)
+	}
+	if got, _ := plan.metadata["goal_step_id"].(string); got != "step-1" {
+		t.Fatalf("goal_step_id metadata missing: %#v", plan.metadata)
+	}
+	if run, _ := plan.metadata["goal_step_run"].(bool); !run {
+		t.Fatalf("goal_step_run metadata missing: %#v", plan.metadata)
+	}
+	evt := srv.startGoalStepRun(plan.metadata)
+	if evt == nil || evt["event"] != "goal_update" {
+		t.Fatalf("expected goal_update event, got %#v", evt)
+	}
+	if len(updates) != 1 || updates[0] != "goal-1:step-1:start" {
+		t.Fatalf("unexpected step updates: %#v", updates)
+	}
+}
+
+func TestGoalStepRunFinishUpdatesStepStatus(t *testing.T) {
+	var actions []string
+	srv := &webServer{app: &App{CommandServices: &commands.ServiceContext{
+		GoalList: func() []commands.GoalInfo {
+			return []commands.GoalInfo{{ID: "goal-1", Description: "tracked", Status: "active"}}
+		},
+		GoalStepUpdate: func(goalID string, stepID string, action string, detail string) (commands.GoalStepInfo, error) {
+			actions = append(actions, action+":"+detail)
+			status := "complete"
+			if action == "fail" {
+				status = "failed"
+			}
+			return commands.GoalStepInfo{ID: stepID, Title: "tracked step", Status: status, Detail: detail}, nil
+		},
+	}}}
+	metadata := map[string]any{"goal_id": "goal-1", "goal_step_id": "step-1", "goal_step_run": true}
+	if evt := srv.finishGoalStepRun(metadata, nil); evt == nil || evt["event"] != "goal_update" {
+		t.Fatalf("expected success goal update, got %#v", evt)
+	}
+	if evt := srv.finishGoalStepRun(metadata, errors.New("boom")); evt == nil || evt["event"] != "goal_update" {
+		t.Fatalf("expected failure goal update, got %#v", evt)
+	}
+	if len(actions) != 2 || actions[0] != "done:自动完成：本轮执行已结束" || !strings.HasPrefix(actions[1], "fail:boom") {
+		t.Fatalf("unexpected finish actions: %#v", actions)
+	}
+}
+
+func TestGoalStepRunEventFallsBackToUpdatedStepMetadata(t *testing.T) {
+	srv := &webServer{app: &App{CommandServices: &commands.ServiceContext{
+		GoalStepUpdate: func(goalID string, stepID string, action string, detail string) (commands.GoalStepInfo, error) {
+			return commands.GoalStepInfo{ID: stepID, Title: "tracked step", Status: "running", Detail: detail}, nil
+		},
+	}}}
+	metadata := map[string]any{
+		"goal_id":       "goal-1",
+		"description":   "tracked",
+		"goal_step_id":  "step-1",
+		"goal_step_run": true,
+		"steps": []commands.GoalStepInfo{{
+			ID:     "step-1",
+			Title:  "tracked step",
+			Status: "pending",
+		}},
+	}
+
+	evt := srv.startGoalStepRun(metadata)
+
+	data, ok := evt["data"].(map[string]any)
+	if !ok {
+		t.Fatalf("expected goal update data, got %#v", evt)
+	}
+	steps, ok := data["steps"].([]commands.GoalStepInfo)
+	if !ok || len(steps) != 1 || steps[0].Status != "running" {
+		t.Fatalf("expected updated fallback steps, got %#v", data["steps"])
+	}
+}
+
+func TestFinishWebGoalRunStateKeepsGoalActiveForStepRun(t *testing.T) {
+	var completed []string
+	var failed []string
+	var actions []string
+	srv := &webServer{app: &App{CommandServices: &commands.ServiceContext{
+		GoalComplete: func(id string) error {
+			completed = append(completed, id)
+			return nil
+		},
+		GoalFail: func(id string, reason string) error {
+			failed = append(failed, id+":"+reason)
+			return nil
+		},
+		GoalList: func() []commands.GoalInfo {
+			return []commands.GoalInfo{{
+				ID:          "goal-1",
+				Description: "tracked",
+				Status:      "active",
+				Steps: []commands.GoalStepInfo{{
+					ID:     "step-1",
+					Title:  "tracked step",
+					Status: "complete",
+				}},
+			}}
+		},
+		GoalStepUpdate: func(goalID string, stepID string, action string, detail string) (commands.GoalStepInfo, error) {
+			actions = append(actions, action+":"+detail)
+			return commands.GoalStepInfo{ID: stepID, Title: "tracked step", Status: "complete", Detail: detail}, nil
+		},
+	}}}
+	pr := &pollRequest{}
+	metadata := map[string]any{"goal_id": "goal-1", "goal_step_id": "step-1", "goal_step_run": true}
+
+	srv.finishWebGoalRunState(pr, metadata, nil)
+	srv.finishWebGoalRunState(pr, metadata, errors.New("boom"))
+
+	if len(completed) != 0 || len(failed) != 0 {
+		t.Fatalf("step run should not finish whole goal, completed=%#v failed=%#v", completed, failed)
+	}
+	if len(actions) != 2 || actions[0] != "done:自动完成：本轮执行已结束" || !strings.HasPrefix(actions[1], "fail:boom") {
+		t.Fatalf("unexpected step actions: %#v", actions)
+	}
+	if len(pr.events) != 2 {
+		t.Fatalf("expected two goal update events, got %#v", pr.events)
+	}
+	for _, evt := range pr.events {
+		data, ok := evt["data"].(map[string]any)
+		if !ok || data["status"] != "active" {
+			t.Fatalf("step run should keep goal active in event, got %#v", evt)
+		}
+	}
+}
+
+func TestFinishWebGoalRunStateCompletesPlainGoalRun(t *testing.T) {
+	var completed []string
+	srv := &webServer{app: &App{CommandServices: &commands.ServiceContext{
+		GoalComplete: func(id string) error {
+			completed = append(completed, id)
+			return nil
+		},
+	}}}
+	pr := &pollRequest{}
+	metadata := map[string]any{"goal_id": "goal-1", "description": "plain goal"}
+
+	srv.finishWebGoalRunState(pr, metadata, nil)
+
+	if len(completed) != 1 || completed[0] != "goal-1" {
+		t.Fatalf("plain goal run should complete whole goal, got %#v", completed)
+	}
+	if len(pr.events) != 1 {
+		t.Fatalf("expected one goal update event, got %#v", pr.events)
+	}
+	data, ok := pr.events[0]["data"].(map[string]any)
+	if !ok || data["status"] != "complete" {
+		t.Fatalf("plain goal should emit complete event, got %#v", pr.events[0])
+	}
+}
+
 func TestHandleAbortPausesActiveGoalAndEmitsGoalUpdate(t *testing.T) {
 	database, err := db.Connect(t.TempDir())
 	if err != nil {
@@ -2400,7 +2593,7 @@ func TestPlanWebStart_ClearCommandClearsDBMessages(t *testing.T) {
 		}},
 	}
 
-	plan := srv.planWebStart(session.ID, ws, "/clear")
+	plan := srv.planWebStart(session.ID, ws, webStartRequest{Message: "/clear"})
 	if !plan.updateSession || len(plan.sessionMessages) != 0 {
 		t.Fatalf("expected clear plan, got %#v", plan)
 	}

@@ -1194,3 +1194,51 @@ Verification completed:
 - `git diff --check`
 - JavaScript parse smoke for the embedded Web script.
 - JavaScript step prompt behavior smoke.
+
+## 2026-05-11 Web v0.4 Phase 4 detailed plan: Goal Step execution tracking loop
+
+Status: completed and ready to commit.
+
+Goal:
+- Close the visible execution loop for Goal Steps after Phase 3's fill-only entry points.
+- When a user sends a prepared step execution prompt, keep the selected Goal Step synchronized with the actual run lifecycle.
+- Preserve the broader Goal state: running one step should not automatically complete, fail, or pause the entire Goal.
+
+Execution plan:
+1. Request metadata binding
+   - Extend `/api/start` to accept optional `goal_id`, `goal_step_id`, and safe source metadata.
+   - Attach this metadata only to plain prompt or generated-prompt Harness runs.
+   - Backfill safe Goal description and steps from `GoalList` when available.
+2. Step lifecycle updates
+   - Mark the selected step as `running` when the run starts.
+   - Mark the selected step as `complete` when the Harness run succeeds.
+   - Mark the selected step as `failed` with a safe, truncated reason when the Harness run errors, aborts, or cannot initialize.
+3. Goal boundary handling
+   - Keep `goal_step_run` separate from normal Goal runs.
+   - Do not call whole-Goal complete/fail/pause handlers for a single step run.
+   - Continue to complete, fail, or pause whole Goals for normal `/goal` and `/goal resume` Harness runs.
+4. Frontend run state
+   - Store pending step execution metadata when the user clicks `执行`.
+   - Send step metadata with the next `/api/start` request.
+   - Highlight the currently running step and show `本轮执行中`.
+   - Clear the highlight when the request finishes, stops, clears, or restores.
+5. Regression and smoke
+   - Cover metadata binding, step start/finish actions, Goal boundary behavior, fallback step event metadata, and frontend markers.
+   - Verify with targeted Web tests, full Go tests, vet, whitespace check, JavaScript parse smoke, HTTP smoke, and diff secret scan.
+
+Completed:
+- Added `webStartRequest` and `/api/start` metadata handling for Goal Step runs.
+- Added backend helpers for `startGoalStepRun`, `finishGoalStepRun`, and Goal-vs-step run state finalization.
+- Added a fallback so `goal_update.steps` reflects the updated step even if only `GoalStepUpdate` is available.
+- Updated abort and Harness initialization failure paths so a running step does not remain stuck.
+- Updated the Web UI to send step metadata, show `步骤执行中...`, highlight the current step, and clear run state after completion or stop.
+- Added regression coverage for backend lifecycle updates, whole-Goal boundary behavior, fallback metadata, and frontend markers.
+
+Verification completed:
+- `go test -count=1 ./internal/app`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+- JavaScript parse smoke for the embedded Web script.
+- Restarted local Web server at `http://localhost:9876`.
+- Confirmed `/ping`, served Goal Step run markers, and `/api/status` without key-like value leakage.
