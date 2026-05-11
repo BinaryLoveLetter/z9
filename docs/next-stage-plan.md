@@ -1147,6 +1147,56 @@ Verification completed:
 - `go vet ./...`
 - `git diff --check`
 - JavaScript parse smoke for the embedded Web script.
+
+## 2026-05-11 Web v0.5 Phase 2 detailed plan: Run Review panel and next-step suggestions
+
+Status: completed and ready to commit.
+
+Goal:
+- Make Step Run review history available from a dedicated right-side Inspector panel instead of only inside the current Step row.
+- Let the user turn a completed, failed, or canceled Step Run review into a safe next action without manually rewriting context.
+- Keep all suggestion actions fill-only; they never auto-send a model request.
+
+Execution plan:
+1. Dedicated Run Review panel
+   - Add a `复盘` Inspector tab and a `运行复盘` list.
+   - Render recent Step Run review records with status, Goal/Step metadata, changed-file/test summary, and error summary.
+   - Support selecting a review and locating the related Goal Step.
+2. Review navigation
+   - Keep `查看变更` and `查看测试` actions available from review rows.
+   - Reuse existing tool-card focus behavior instead of duplicating diff/test rendering.
+   - Preserve the selected review highlight while the review list updates.
+3. Next-step suggestion chips
+   - Add context-aware chips: `继续下一个步骤`, `重试失败步骤`, `补充测试`, `做代码审查`, and `更新文档`.
+   - For retry/continue, reuse the existing Goal Step execution prompt path when a matching Step exists.
+   - For tests/review/docs, fill a Chinese prompt with safe metadata only.
+4. Command Center integration
+   - Index recent Step Run reviews as searchable `复盘` items.
+   - Activating a review opens the Review panel and selects the matching record.
+   - Keep group limits and ranking balanced with existing Commands, Goals, Changes, Files, and Sessions.
+5. Regression and safety
+   - Extend Web template marker coverage for the Review panel, suggestion helpers, Command Center review items, and fill-only behavior.
+   - Run targeted Web tests, full Go tests, vet, JavaScript parse smoke, whitespace check, HTTP smoke, and diff secret scan.
+
+Completed:
+- Added the `复盘` Inspector tab, `reviewList`, `reviewCount`, and review row rendering.
+- Added Step Run review selection, Goal/Step lookup, active review highlighting, and `定位步骤`.
+- Added suggestion chips under Step review cards and review history rows.
+- Added fill-only suggestion prompts that include only safe metadata: Goal/Step title/id, changed file paths, test status summaries, and safe error text.
+- Added Command Center `复盘` grouping and activation path.
+- Updated Web template marker tests for the new UI and no-auto-send guarantees.
+
+Verification completed:
+- `node -e "... new Function(script) ..."` JavaScript parse smoke for the embedded Web script.
+- `go test -count=1 ./internal/app`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+- Diff secret scan for key-like `sk-...`, bearer-token, and direct credential assignment patterns.
+
+Remaining product opportunities:
+- Optional persistence for sanitized Step Run review summaries beyond the current browser runtime.
+- Optional filtering for the Review panel once enough review history accumulates.
 - JavaScript extraction behavior smoke for numbered, bullet, and code-fence filtering.
 - Restarted local Web server at `http://localhost:9876`.
 - Confirmed `/ping`, served extraction markers, and safe `/api/status` credential metadata.

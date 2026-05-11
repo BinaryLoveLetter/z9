@@ -2590,3 +2590,53 @@ Secret handling:
 Current position:
 - Web v0.5 Phase 1 is complete. The latest completed milestone is Step Run review summaries in the Steps panel.
 - Remaining planned Web v0.5 items: follow-up suggestion chips, a dedicated Run Review history panel, and optional persistence for sanitized Step Run review summaries.
+
+## 2026-05-11 Web v0.5 Phase 2: Run Review panel and next-step suggestions
+
+### Detailed execution plan
+
+1. Dedicated Review panel
+   - Add a right-side `复盘` Inspector tab.
+   - Render recent Step Run reviews in a `运行复盘` list.
+   - Show review status, Goal/Step metadata, changed-file count, latest test status, and safe error summary.
+2. Review selection and navigation
+   - Track a selected Step Run review id.
+   - Let users locate the related Goal Step from a review row.
+   - Reuse existing `查看变更` and `查看测试` tool-card focus behavior.
+3. Suggestion chips
+   - Add context-aware chips for `继续下一个步骤`, `重试失败步骤`, `补充测试`, `做代码审查`, and `更新文档`.
+   - Reuse the existing Goal Step execution prompt for retry/continue when possible.
+   - Fill prompt text only; suggestions never call `doSend()`.
+4. Command Center integration
+   - Index Step Run reviews as `复盘` items.
+   - Add group ordering, limits, label, kind label, type boost, and activation routing for review results.
+5. Verification and safety
+   - Add Web template marker coverage for the panel, review helpers, suggestion helpers, Command Center routing, and no-auto-send behavior.
+   - Run focused and full verification, then scan the diff for secret-like values.
+
+### Completed
+
+- Added the `复盘` Inspector tab and dedicated review list.
+- Added review row rendering, active review highlighting, `定位步骤`, and Goal/Step lookup helpers.
+- Added suggestion chips to both the inline Step review card and the Review panel rows.
+- Added fill-only prompts for testing, code review, docs, and general follow-up actions using safe review metadata only.
+- Added Command Center review indexing and activation.
+- Updated Web marker tests for the new review panel, suggestion chip helpers, and no-auto-send guarantees.
+
+### Verification
+
+```powershell
+node -e "const fs=require('fs'); const s=fs.readFileSync('internal/app/web.go','utf8'); const m=s.match(/<script>([\s\S]*?)<\/script>/); if(!m) throw new Error('script not found'); new Function(m[1]); console.log('js parse ok');"
+go test -count=1 ./internal/app
+go test -count=1 ./...
+go vet ./...
+git diff --check
+```
+
+Secret handling:
+- Scanned the code and documentation diff for key-like `sk-...`, bearer-token, and direct credential assignment patterns.
+- No real API key, token, password, or private value was written to tracked code, tests, or documentation.
+
+Current position:
+- Web v0.5 Phase 2 is complete for the planned Review panel and next-step suggestion chips.
+- Remaining planned Web v0.5 opportunity: optional persistence for sanitized Step Run review summaries and optional Review panel filtering.

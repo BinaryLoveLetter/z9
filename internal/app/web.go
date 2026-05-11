@@ -3669,7 +3669,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
 .tc-bd pre{font-family:var(--mono);font-size:12px;margin:0;white-space:pre-wrap;word-break:break-all}.tool-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:10px}.tool-meta .mi{border:1px solid var(--border);border-radius:6px;background:var(--bg2);padding:6px 8px;min-width:0}.tool-meta .mk{font-size:10px;color:var(--text2);text-transform:uppercase;margin-bottom:2px}.tool-meta .mv{font-family:var(--mono);font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tool-section{border:1px solid var(--border);border-radius:6px;overflow:hidden;background:#0d1117;margin-top:8px}.tool-section-hd{display:flex;align-items:center;gap:8px;justify-content:space-between;padding:6px 8px;background:var(--bg2);border-bottom:1px solid var(--border);font-size:11px;color:var(--text2);text-transform:uppercase}.tool-actions{display:flex;gap:6px}.tool-copy,.tool-more{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:5px;padding:2px 7px;font-size:11px;cursor:pointer;text-transform:none}.tool-copy:hover,.tool-more:hover{border-color:var(--accent);color:var(--text)}.tool-pre{padding:10px 12px;max-height:260px;overflow:auto}.tool-pre.collapsed{max-height:150px;overflow:hidden}.ev{display:flex;align-items:center;gap:8px;margin:8px 0;color:var(--text2);font-size:12px;max-width:95%}.ev::before,.ev::after{content:'';height:1px;background:var(--border);flex:1}.ev span{white-space:nowrap}.ev.done span{color:var(--green)}.ev.usage span{font-family:var(--mono)}.goal-note{border:1px solid var(--border);border-left:3px solid var(--purple);border-radius:var(--radius);background:rgba(163,113,247,.08);padding:9px 12px;margin:8px 0;max-width:95%;display:grid;gap:4px}.goal-note .g-title{display:flex;align-items:center;gap:8px;font-size:13px}.goal-note .g-state{font-family:var(--mono);font-size:11px;border:1px solid rgba(163,113,247,.45);border-radius:999px;padding:1px 7px;color:var(--purple);text-transform:uppercase}.goal-note .g-desc{font-size:12px;color:var(--text);line-height:1.45}.goal-note .g-id{font-family:var(--mono);font-size:11px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.plan-card{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:9px;display:grid;gap:7px;margin-bottom:8px}.plan-top{display:flex;align-items:center;gap:8px;min-width:0}.plan-state{font-size:10px;text-transform:uppercase;border:1px solid var(--border);border-radius:999px;padding:1px 6px;color:var(--text2);white-space:nowrap}.plan-state.active{color:var(--green);border-color:rgba(63,185,80,.45)}.plan-state.paused,.plan-state.budget_limited{color:var(--orange);border-color:rgba(210,153,29,.45)}.plan-state.complete{color:var(--green);border-color:rgba(63,185,80,.45)}.plan-state.failed{color:var(--red);border-color:rgba(248,81,73,.45)}.plan-title{font-size:12px;color:var(--text);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.plan-id{font-family:var(--mono);font-size:11px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.plan-progress{height:5px;border-radius:999px;background:var(--bg3);overflow:hidden}.plan-progress span{display:block;height:100%;background:var(--accent);width:0}.plan-meta{font-family:var(--mono);font-size:11px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.goal-list,.diag-list,.test-list,.git-list,.log-list{display:flex;flex-direction:column;gap:8px}.goal-row,.diag-row,.test-row,.git-row,.log-row{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:8px;display:grid;gap:5px}.goal-row .goal-title,.diag-title,.test-title{font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.goal-row .goal-meta,.diag-meta,.test-meta,.git-meta,.log-meta{font-size:11px;color:var(--text2);font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.diag-sev,.test-state{font-size:10px;text-transform:uppercase;border:1px solid var(--border);border-radius:999px;padding:1px 6px;white-space:nowrap}.diag-sev.error,.test-state.failed{color:var(--red);border-color:rgba(248,81,73,.45)}.diag-sev.warning{color:var(--orange);border-color:rgba(210,153,29,.45)}.test-state.passed{color:var(--green);border-color:rgba(63,185,80,.45)}.test-row{cursor:pointer}.test-row:hover{border-color:var(--accent)}.chg-list{display:flex;flex-direction:column;gap:8px}.chg-row{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:8px;display:grid;gap:6px;cursor:pointer}.chg-row:hover{border-color:var(--accent)}.chg-top{display:flex;align-items:center;gap:7px;min-width:0}.chg-kind{font-size:10px;color:var(--text);border:1px solid var(--border);border-radius:999px;padding:1px 6px;text-transform:uppercase;white-space:nowrap}.chg-kind.write{color:var(--green);border-color:rgba(63,185,80,.45)}.chg-kind.edit,.chg-kind.patch{color:var(--orange);border-color:rgba(210,153,29,.45)}.chg-file{font-family:var(--mono);font-size:12px;color:var(--accent);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.chg-meta{font-size:11px;color:var(--text2);font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.chg-summary{font-size:12px;color:var(--text2);line-height:1.4}.chg-mini{border:1px solid var(--border);border-radius:6px;overflow:hidden;max-height:118px;background:#0d1117}.chg-mini-line{display:block;padding:1px 8px;font-family:var(--mono);font-size:11px;white-space:pre;overflow:hidden;text-overflow:ellipsis}.chg-mini-line.add{color:var(--green);background:rgba(63,185,80,.08)}.chg-mini-line.remove{color:var(--red);background:rgba(248,81,73,.08)}.chg-mini-line.context{color:var(--text2)}.tc.focus{box-shadow:0 0 0 1px var(--accent),0 0 0 4px rgba(88,166,255,.12)}
 .goal-strip{border-top:1px solid var(--border);border-bottom:1px solid var(--border);background:var(--bg2);padding:7px 16px;display:none;align-items:center;gap:8px;min-width:0;cursor:pointer;flex-shrink:0}.goal-strip.show{display:flex}.goal-strip:hover{background:var(--bg3)}.goal-dot{width:8px;height:8px;border-radius:999px;background:var(--border);flex:0 0 auto}.goal-strip.running .goal-dot{background:var(--accent);box-shadow:0 0 0 3px rgba(88,166,255,.12)}.goal-strip.queued .goal-dot,.goal-strip.paused .goal-dot{background:var(--orange)}.goal-strip.complete .goal-dot{background:var(--green)}.goal-strip.failed .goal-dot{background:var(--red)}.goal-strip-state{font-size:10px;text-transform:uppercase;border:1px solid var(--border);border-radius:999px;padding:1px 6px;font-family:var(--mono);white-space:nowrap;color:var(--text2)}.goal-strip.running .goal-strip-state{color:var(--accent);border-color:rgba(88,166,255,.45)}.goal-strip.queued .goal-strip-state,.goal-strip.paused .goal-strip-state{color:var(--orange);border-color:rgba(210,153,29,.45)}.goal-strip.complete .goal-strip-state{color:var(--green);border-color:rgba(63,185,80,.45)}.goal-strip.failed .goal-strip-state{color:var(--red);border-color:rgba(248,81,73,.45)}.goal-strip-title{font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}.goal-strip-meta{font-family:var(--mono);font-size:11px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:38%}
 .step-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;margin-bottom:8px}.step-input{width:100%;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);padding:7px 9px;font-size:12px;outline:none;min-width:0}.step-input:focus{border-color:var(--accent)}.step-list{display:flex;flex-direction:column;gap:8px}.step-row{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:8px;display:grid;gap:5px}.step-row.persisted{border-color:rgba(88,166,255,.25)}.step-row.current{border-color:rgba(88,166,255,.6);box-shadow:0 0 0 1px rgba(88,166,255,.18);background:rgba(88,166,255,.06)}.step-title{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text);min-width:0}.step-title span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.step-meta{font-size:11px;color:var(--text2);font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.step-actions,.step-detail-actions{display:flex;gap:5px;flex-wrap:wrap}.step-action{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:5px;padding:2px 6px;font-size:10px;cursor:pointer}.step-action:hover{border-color:var(--accent);color:var(--text)}.step-detail-editor{border:1px solid var(--border);border-radius:6px;background:var(--bg2);padding:7px;display:grid;gap:6px}.step-detail-label{font-size:11px;color:var(--text2);text-transform:uppercase}.step-detail-input{width:100%;min-height:58px;resize:vertical;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);padding:7px 9px;font-size:12px;line-height:1.45;outline:none}.step-detail-input:focus{border-color:var(--accent)}.step-state{font-size:10px;text-transform:uppercase;border:1px solid var(--border);border-radius:999px;padding:1px 6px;white-space:nowrap}.step-state.pending{color:var(--text2)}.step-state.running,.step-state.retrying{color:var(--accent);border-color:rgba(88,166,255,.45)}.step-state.complete{color:var(--green);border-color:rgba(63,185,80,.45)}.step-state.failed{color:var(--red);border-color:rgba(248,81,73,.45)}.step-state.skipped,.test-state.skipped,.chg-kind.git{color:var(--orange);border-color:rgba(210,153,29,.45)}
-.step-review{border:1px solid rgba(48,54,61,.75);border-radius:6px;background:rgba(13,17,23,.62);padding:7px;display:grid;gap:5px}.step-review.running{border-color:rgba(88,166,255,.35)}.step-review.complete{border-color:rgba(63,185,80,.35)}.step-review.failed,.step-review.canceled{border-color:rgba(248,81,73,.35)}.step-review-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-family:var(--mono);font-size:11px;color:var(--text2)}.step-review-meta{font-size:11px;color:var(--text2);line-height:1.4;word-break:break-word}.step-review-actions{display:flex;gap:5px;flex-wrap:wrap}
+.step-review{border:1px solid rgba(48,54,61,.75);border-radius:6px;background:rgba(13,17,23,.62);padding:7px;display:grid;gap:5px}.step-review.running{border-color:rgba(88,166,255,.35)}.step-review.complete{border-color:rgba(63,185,80,.35)}.step-review.failed,.step-review.canceled{border-color:rgba(248,81,73,.35)}.step-review-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-family:var(--mono);font-size:11px;color:var(--text2)}.step-review-meta{font-size:11px;color:var(--text2);line-height:1.4;word-break:break-word}.step-review-actions,.step-review-suggestions{display:flex;gap:5px;flex-wrap:wrap}.suggestion-chip{border:1px solid rgba(88,166,255,.28);background:rgba(88,166,255,.08);color:var(--accent);border-radius:999px;padding:2px 7px;font-size:10px;cursor:pointer}.suggestion-chip:hover{border-color:var(--accent);color:#fff}.review-list{display:flex;flex-direction:column;gap:8px}.review-row{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:8px;display:grid;gap:6px;cursor:pointer}.review-row:hover,.review-row.active{border-color:var(--accent);box-shadow:0 0 0 1px rgba(88,166,255,.12)}.review-top{display:flex;align-items:center;gap:7px;min-width:0}.review-title{font-size:12px;color:var(--text);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.review-meta{font-family:var(--mono);font-size:11px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.review-detail{font-size:11px;color:var(--text2);line-height:1.45;word-break:break-word}.review-actions{display:flex;gap:5px;flex-wrap:wrap}
 .perm{border-left:3px solid var(--orange)}.perm .tc-bd{display:block}.perm.resolved,.perm.allowed{border-left-color:var(--green)}.perm.denied,.perm.canceled{border-left-color:var(--red)}.perm.resolved .sp,.perm.denied .sp,.perm.canceled .sp{animation:none;border-color:transparent}.perm.allowed .sp::before{content:'V';color:var(--green);font-size:12px}.perm.denied .sp::before,.perm.canceled .sp::before{content:'X';color:var(--red);font-size:12px}.perm-diff{margin-top:10px;border:1px solid var(--border);border-radius:6px;overflow:hidden;background:var(--bg)}.perm-meta{padding:6px 10px;border-bottom:1px solid var(--border);font-size:12px;color:var(--text2);font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.perm-diff-body{margin:0;max-height:260px;overflow:auto;background:#0d1117;font-family:var(--mono);font-size:12px;line-height:1.45}.perm-line{display:block;padding:1px 10px;white-space:pre-wrap;word-break:break-word}.perm-line.add{color:var(--green);background:rgba(63,185,80,.08)}.perm-line.remove{color:var(--red);background:rgba(248,81,73,.08)}.perm-line.context{color:var(--text2)}.perm-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.perm-actions button{padding:6px 10px;border:1px solid var(--border);border-radius:6px;background:var(--bg3);color:var(--text);cursor:pointer;font-size:12px}.perm-actions button:hover{border-color:var(--accent)}.perm-actions button.deny:hover{border-color:var(--red);color:var(--red)}.perm-res{margin-top:8px;font-size:12px;color:var(--text2)}
 .tb{display:flex;align-items:center;gap:10px;margin:14px 0;color:var(--text2)}.tb::before,.tb::after{content:'';flex:1;height:1px;background:var(--border)}.tb span{font-size:11px;font-weight:600;white-space:nowrap}
 .eb{background:rgba(248,81,73,.08);border:1px solid rgba(248,81,73,.3);border-radius:var(--radius);padding:10px 14px;margin:8px 0;font-size:13px;color:var(--text);display:grid;gap:5px;max-width:min(95%,760px)}.eb-title{font-size:11px;text-transform:uppercase;font-weight:700;color:var(--red)}.eb-body{line-height:1.45}.eb-detail{font-family:var(--mono);font-size:11px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -3771,6 +3771,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
         <button class="it" data-tab="goal" onclick="setInspectorTab('goal')">Goal</button>
         <button class="it" data-tab="changes" onclick="setInspectorTab('changes')">变更</button>
         <button class="it" data-tab="diagnostics" onclick="setInspectorTab('diagnostics')">诊断</button>
+        <button class="it" data-tab="review" onclick="setInspectorTab('review')">复盘</button>
         <button class="it" data-tab="commands" onclick="setInspectorTab('commands')">命令</button>
       </div>
     </div>
@@ -3893,6 +3894,10 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
       <div class="sec-hd"><span>测试</span><span id="testCount">0</span></div>
       <div class="test-list" id="testList"><div class="empty">暂无测试运行</div></div>
     </div>
+    <div class="sec" data-panel="review">
+      <div class="sec-hd"><span>运行复盘</span><span id="reviewCount">0</span></div>
+      <div class="review-list" id="reviewList"><div class="empty">暂无步骤复盘</div></div>
+    </div>
     <div class="sec" data-panel="workspace">
       <div class="sec-hd"><span>Git</span><span id="gitBranch">未知</span></div>
       <div class="git-list" id="gitList"></div>
@@ -3940,6 +3945,7 @@ var pendingGoalStepRun=null;
 var currentGoalStepRun=null;
 var stepRunReviews=[];
 var stepRunSeq=0;
+var selectedStepRunReviewID='';
 var inspectorTab='runtime';
 var inspectorCollapsed=false;
 var mobileView='chat';
@@ -3984,6 +3990,7 @@ function init(){
   applyInspectorLayout();
   showWelcome();
   renderTaskLauncher();
+  renderRunReviews();
   refreshStatus();refreshWorkspace();loadS();I.focus();
   bindCommandCenterKeys();
   window.addEventListener('resize',function(){syncResponsiveLayout();applyInspectorLayout();});
@@ -4025,7 +4032,7 @@ function statusLabel(value){
 }
 
 function commandCenterKindLabel(kind){
-  var labels={command:'命令',task:'任务',step:'步骤',session:'会话',goal:'Goal',git:'Git',file:'文件',change:'变更',item:'项目'};
+  var labels={command:'命令',task:'任务',step:'步骤',review:'复盘',session:'会话',goal:'Goal',git:'Git',file:'文件',change:'变更',item:'项目'};
   return labels[String(kind||'item')]||String(kind||'项目');
 }
 
@@ -4419,6 +4426,10 @@ function collectCommandCenterItems(query){
     var change=changes[ch]||{};
     add('change',change.file||'-',(change.kind||'change')+' / '+(change.summary||''),'change',change.callId||'',order++,{priority:16,updatedAt:change.time||0,aliases:[change.file,change.kind,change.summary,change.tool]});
   }
+  for(var rr=0;rr<stepRunReviews.length;rr++){
+    var review=stepRunReviews[rr]||{};
+    add('review',review.title||review.id,stepRunReviewText(review),'review',review.id||'',order++,{priority:26,updatedAt:review.ended_at||review.started_at||0,aliases:[review.title,review.goal_id,review.step_id,review.status,'复盘','运行复盘','review']});
+  }
   items.sort(function(a,b){return (a.groupOrder-b.groupOrder)||(a.score-b.score)||(b.priority-a.priority)||(b.recency-a.recency)||(a.order-b.order);});
   return commandCenterLimitItems(items,q);
 }
@@ -4461,6 +4472,7 @@ function commandCenterGroupFor(kind){
   if(kind==='task')return 'tasks';
   if(kind==='command')return 'commands';
   if(kind==='goal'||kind==='step')return 'goals';
+  if(kind==='review')return 'reviews';
   if(kind==='git'||kind==='change')return 'changes';
   if(kind==='file')return 'files';
   if(kind==='session')return 'sessions';
@@ -4469,15 +4481,15 @@ function commandCenterGroupFor(kind){
 
 function commandCenterGroupLabel(item){
   var group=String((item&&item.group)||'other');
-  var labels={tasks:'任务模板',commands:'命令',goals:'Goal',changes:'变更',files:'文件',sessions:'会话',other:'其他'};
+  var labels={tasks:'任务模板',commands:'命令',goals:'Goal',reviews:'复盘',changes:'变更',files:'文件',sessions:'会话',other:'其他'};
   return labels[group]||'其他';
 }
 
 function commandCenterGroupOrder(group,q){
   var compact=String(q||'');
-  var base={tasks:5,commands:10,goals:20,changes:30,files:40,sessions:50,other:90};
+  var base={tasks:5,commands:10,goals:20,reviews:25,changes:30,files:40,sessions:50,other:90};
   if(compact){
-    base={tasks:8,commands:20,goals:25,changes:30,files:35,sessions:45,other:90};
+    base={tasks:8,commands:20,goals:25,reviews:28,changes:30,files:35,sessions:45,other:90};
   }
   return base[group]||90;
 }
@@ -4486,7 +4498,7 @@ function commandCenterLimitItems(items,q){
   items=items||[];
   var query=String(q||'');
   var limit=query?50:36;
-  var groupLimits=query?{tasks:8,commands:12,goals:10,changes:10,files:14,sessions:8,other:4}:{tasks:6,commands:8,goals:6,changes:6,files:8,sessions:6,other:2};
+  var groupLimits=query?{tasks:8,commands:12,goals:10,reviews:8,changes:10,files:14,sessions:8,other:4}:{tasks:6,commands:8,goals:6,reviews:5,changes:6,files:8,sessions:6,other:2};
   var counts={};
   var out=[];
   for(var i=0;i<items.length;i++){
@@ -4537,6 +4549,7 @@ function commandCenterTypeBoost(kind){
   if(kind==='task')return 38;
   if(kind==='command')return 35;
   if(kind==='step')return 24;
+  if(kind==='review')return 23;
   if(kind==='session')return 22;
   if(kind==='goal')return 18;
   if(kind==='git')return 10;
@@ -4599,14 +4612,14 @@ function activateCommandCenterItem(idx){
     var goal=findGoalByID(statusData.goals||[],item.payload);
     if(goal)activeGoal=goal;
     openInspectorPanel('goal');
-    renderGoals();renderSteps();renderGoalStrip();
+    renderGoals();renderSteps();renderRunReviews();renderGoalStrip();
     closeCommandCenter();
   }else if(item.action==='goal-step'){
     var parts=String(item.payload||'').split('|');
     var stepGoal=findGoalByID(statusData.goals||[],parts[0]||'');
     if(stepGoal)activeGoal=stepGoal;
     openInspectorPanel('goal');
-    renderGoals();renderSteps();renderGoalStrip();
+    renderGoals();renderSteps();renderRunReviews();renderGoalStrip();
     prepareGoalStepRun(parts[1]||'');
     closeCommandCenter();
   }else if(item.action==='git'){
@@ -4618,6 +4631,10 @@ function activateCommandCenterItem(idx){
   }else if(item.action==='change'){
     openInspectorPanel('changes');
     focusToolCard(item.payload);
+    closeCommandCenter();
+  }else if(item.action==='review'){
+    activateRunReview(item.payload);
+    openInspectorPanel('review');
     closeCommandCenter();
   }
 }
@@ -4816,6 +4833,7 @@ function renderStatus(){
   renderWorkspaceTree();
   renderGoals();
   renderSteps();
+  renderRunReviews();
   renderGoalStrip();
   renderDiagnostics();
   renderGit();
@@ -6027,6 +6045,31 @@ function latestStepRunReview(step){
   return null;
 }
 
+function stepRunReviewByID(id){
+  id=String(id||'');
+  if(!id)return null;
+  for(var i=0;i<stepRunReviews.length;i++){
+    var review=stepRunReviews[i]||{};
+    if(String(review.id||'')===id)return review;
+  }
+  return null;
+}
+
+function findStepRunGoal(review){
+  if(!review)return null;
+  return findGoalByID(statusData.goals||[],review.goal_id)||((activeGoal&&String(activeGoal.id||'')===String(review.goal_id||''))?activeGoal:null);
+}
+
+function findStepRunStep(review){
+  var goal=findStepRunGoal(review);
+  var steps=goal&&Array.isArray(goal.steps)?goal.steps:[];
+  for(var i=0;i<steps.length;i++){
+    var step=steps[i]||{};
+    if(String(step.id||'')===String((review&&review.step_id)||''))return step;
+  }
+  return null;
+}
+
 function stepRunReviewEl(review){
   var box=document.createElement('div');
   box.className='step-review '+String(review.status||'');
@@ -6046,6 +6089,8 @@ function stepRunReviewEl(review){
   box.appendChild(meta);
   var actions=stepRunReviewActions(review);
   if(actions)box.appendChild(actions);
+  var suggestions=stepRunSuggestionBar(review);
+  if(suggestions)box.appendChild(suggestions);
   return box;
 }
 
@@ -6075,14 +6120,14 @@ function stepRunReviewActions(review){
     var changesBtn=document.createElement('button');
     changesBtn.className='step-action';
     changesBtn.textContent='查看变更';
-    changesBtn.onclick=function(){setInspectorTab('changes');openStepRunReviewFirstChange(review);};
+    changesBtn.onclick=function(e){if(e)e.stopPropagation();setInspectorTab('changes');openStepRunReviewFirstChange(review);};
     bar.appendChild(changesBtn);
   }
   if(hasTests){
     var testsBtn=document.createElement('button');
     testsBtn.className='step-action';
     testsBtn.textContent='查看测试';
-    testsBtn.onclick=function(){setInspectorTab('diagnostics');focusStepRunReviewTest(review);};
+    testsBtn.onclick=function(e){if(e)e.stopPropagation();setInspectorTab('diagnostics');focusStepRunReviewTest(review);};
     bar.appendChild(testsBtn);
   }
   return bar;
@@ -6098,6 +6143,179 @@ function focusStepRunReviewTest(review){
   if(!review||!review.tests||!review.tests.length)return;
   var test=review.tests[0];
   if(test&&test.callId)focusToolCard(test.callId);
+}
+
+function renderRunReviews(){
+  var host=document.getElementById('reviewList');if(!host)return;
+  setText('reviewCount',stepRunReviews.length+' 条');
+  if(selectedStepRunReviewID&&!stepRunReviewByID(selectedStepRunReviewID))selectedStepRunReviewID='';
+  host.innerHTML='';
+  if(!stepRunReviews.length){
+    var empty=document.createElement('div');
+    empty.className='empty';
+    empty.textContent='暂无步骤复盘';
+    host.appendChild(empty);
+    return;
+  }
+  for(var i=0;i<stepRunReviews.length&&i<24;i++){
+    host.appendChild(runReviewRow(stepRunReviews[i]||{}));
+  }
+}
+
+function runReviewRow(review){
+  var row=document.createElement('div');
+  row.className='review-row'+(String(review.id||'')===selectedStepRunReviewID?' active':'');
+  row.onclick=function(){activateRunReview(review.id||review);};
+  var top=document.createElement('div');
+  top.className='review-top';
+  var state=document.createElement('span');
+  state.className='step-state '+String(review.status||'running');
+  state.textContent=statusLabel(review.status||'running');
+  top.appendChild(state);
+  var title=document.createElement('div');
+  title.className='review-title';
+  title.textContent=review.title||'步骤复盘';
+  title.title=title.textContent;
+  top.appendChild(title);
+  row.appendChild(top);
+  var meta=document.createElement('div');
+  meta.className='review-meta';
+  meta.textContent=stepRunReviewMeta(review);
+  meta.title=meta.textContent;
+  row.appendChild(meta);
+  var detail=document.createElement('div');
+  detail.className='review-detail';
+  detail.textContent=stepRunReviewText(review);
+  row.appendChild(detail);
+  var actions=runReviewActions(review);
+  if(actions)row.appendChild(actions);
+  var suggestions=stepRunSuggestionBar(review);
+  if(suggestions)row.appendChild(suggestions);
+  return row;
+}
+
+function stepRunReviewMeta(review){
+  review=review||{};
+  var parts=[formatClock(review.ended_at||review.started_at||Date.now())];
+  if(review.goal_id)parts.push('Goal '+shortGoalID(review.goal_id));
+  if(review.step_id)parts.push('Step '+String(review.step_id).substring(0,8));
+  return parts.join(' / ');
+}
+
+function activateRunReview(reviewOrID){
+  var review=typeof reviewOrID==='object'?reviewOrID:stepRunReviewByID(reviewOrID);
+  if(!review)return;
+  selectedStepRunReviewID=String(review.id||'');
+  var goal=findStepRunGoal(review);
+  if(goal)activeGoal=goal;
+  renderGoals();renderSteps();renderRunReviews();renderGoalStrip();
+  setInfo('已定位复盘：'+(review.title||'步骤'));
+}
+
+function runReviewActions(review){
+  var bar=document.createElement('div');
+  bar.className='review-actions';
+  var locate=document.createElement('button');
+  locate.className='step-action';
+  locate.textContent='定位步骤';
+  locate.onclick=function(e){if(e)e.stopPropagation();activateRunReview(review);openInspectorPanel('goal');};
+  bar.appendChild(locate);
+  var actions=stepRunReviewActions(review);
+  if(actions){
+    while(actions.firstChild)bar.appendChild(actions.firstChild);
+  }
+  return bar;
+}
+
+function stepRunSuggestions(review){
+  review=review||{};
+  var status=String(review.status||'').toLowerCase();
+  var out=[];
+  if(status==='failed'||status==='canceled')out.push(['retry','重试失败步骤']);
+  out.push(['continue','继续下一个步骤']);
+  if(!review.tests||!review.tests.length)out.push(['tests','补充测试']);
+  if(review.files&&review.files.length)out.push(['review','做代码审查']);
+  if(status==='complete'||status==='completed'||(review.files&&review.files.length))out.push(['docs','更新文档']);
+  return out;
+}
+
+function stepRunSuggestionBar(review){
+  var list=stepRunSuggestions(review);
+  if(!list.length)return null;
+  var bar=document.createElement('div');
+  bar.className='step-review-suggestions';
+  for(var i=0;i<list.length;i++){
+    var item=list[i];
+    var b=document.createElement('button');
+    b.className='suggestion-chip';
+    b.type='button';
+    b.textContent=item[1];
+    b.onclick=(function(kind,label){return function(e){if(e)e.stopPropagation();applyStepRunSuggestion(kind,review,label);};})(item[0],item[1]);
+    bar.appendChild(b);
+  }
+  return bar;
+}
+
+function applyStepRunSuggestion(kind,review,label){
+  review=review||{};
+  kind=String(kind||'');
+  if(review.id)activateRunReview(review);
+  if(kind==='retry'){
+    var step=findStepRunStep(review);
+    if(step&&review.step_id){prepareGoalStepRun(review.step_id);return;}
+  }
+  if(kind==='continue'){
+    var next=nextStepAfterReview(review);
+    if(next&&next.id){prepareGoalStepRun(next.id);return;}
+  }
+  fillReviewSuggestion(stepRunSuggestionPrompt(kind,review),label||'建议');
+}
+
+function nextStepAfterReview(review){
+  var goal=findStepRunGoal(review)||currentGoalForSteps();
+  var steps=goal&&Array.isArray(goal.steps)?goal.steps:[];
+  var seen=false;
+  var fallback=null;
+  for(var i=0;i<steps.length;i++){
+    var step=steps[i]||{};
+    var status=String(step.status||'pending').toLowerCase();
+    var runnable=status==='pending'||status==='retrying'||status==='failed';
+    if(String(step.id||'')===String((review&&review.step_id)||'')){seen=true;continue;}
+    if(runnable&&seen)return step;
+    if(runnable&&!fallback)fallback=step;
+  }
+  return fallback;
+}
+
+function stepRunSuggestionPrompt(kind,review){
+  review=review||{};
+  var goal=findStepRunGoal(review)||{};
+  var step=findStepRunStep(review)||{};
+  var files=(review.files||[]).map(function(f){return f.file||'';}).filter(Boolean).slice(0,6);
+  var tests=(review.tests||[]).map(function(t){return (t.command||'测试')+' / '+statusLabel(t.status||'unknown');}).slice(0,3);
+  var lines=[];
+  if(kind==='tests')lines.push('请为这个步骤补充或运行相关测试：');
+  else if(kind==='review')lines.push('/review');
+  else if(kind==='docs')lines.push('请根据这个步骤的执行结果更新开发记录和相关文档：');
+  else lines.push('请继续处理这个步骤复盘后的后续工作：');
+  lines.push('', 'Goal：'+(goal.description||review.goal_id||'未命名 Goal'), '步骤：'+(step.title||review.title||'未命名步骤'), '复盘状态：'+statusLabel(review.status||'unknown'));
+  if(files.length)lines.push('相关文件：'+files.join(', '));
+  if(tests.length)lines.push('已有测试：'+tests.join('；'));
+  if(review.error)lines.push('错误摘要：'+review.error);
+  if(kind==='tests')lines.push('', '要求：补齐关键回归覆盖，运行相关测试，并把结果记录到开发记录。');
+  else if(kind==='review')lines.push('', '请重点审查这些变更的行为风险、测试缺口和可维护性问题。');
+  else if(kind==='docs')lines.push('', '要求：只记录安全元数据，不写入任何 API Key、Token 或私密值。');
+  else lines.push('', '要求：先确认下一步，再按项目现有流程执行并自审。');
+  return lines.join('\n');
+}
+
+function fillReviewSuggestion(text,label){
+  if(!I||!text||exited)return;
+  var existing=I.value.trim();
+  if(existing&&existing!==text)text=existing+'\n\n---\n'+text;
+  I.value=text;
+  I.focus();
+  setInfo('已填入建议：'+(label||'建议'));
 }
 
 function stepActionBar(step){
@@ -6185,8 +6403,10 @@ function beginStepRunReview(stepRun,requestID){
   };
   stepRunReviews.unshift(review);
   if(stepRunReviews.length>24)stepRunReviews=stepRunReviews.slice(0,24);
+  selectedStepRunReviewID=review.id;
   currentGoalStepRun={goal_id:review.goal_id,step_id:review.step_id,title:review.title,source:stepRun.source||'goal_step',request_id:review.request_id,review_id:review.id};
   renderSteps();
+  renderRunReviews();
   return review;
 }
 
@@ -6214,6 +6434,7 @@ function finishCurrentStepRunReview(status,error){
   }
   currentGoalStepRun=null;
   renderSteps();
+  renderRunReviews();
 }
 
 function failPendingStepRunReview(stepRun,error){
@@ -6227,6 +6448,7 @@ function failPendingStepRunReview(stepRun,error){
   currentGoalStepRun=null;
   pendingGoalStepRun=null;
   renderSteps();
+  renderRunReviews();
 }
 
 function attachChangeToCurrentStepRun(change){
@@ -6239,6 +6461,7 @@ function attachChangeToCurrentStepRun(change){
   files.unshift({file:change.file,kind:change.kind,summary:change.summary,callId:change.callId,time:change.time});
   review.files=files.slice(0,8);
   renderSteps();
+  renderRunReviews();
 }
 
 function attachTestToCurrentStepRun(test){
@@ -6248,6 +6471,7 @@ function attachTestToCurrentStepRun(test){
   tests.unshift({command:test.command,status:test.status,packages:test.packages||[],failures:test.failures||[],callId:test.callId,time:test.time});
   review.tests=tests.slice(0,4);
   renderSteps();
+  renderRunReviews();
 }
 
 function updateCurrentStepRunFromGoal(goal){
@@ -6263,6 +6487,7 @@ function updateCurrentStepRunFromGoal(goal){
     else if(status==='running'||status==='retrying')review.status='running';
     var err=String(step.last_error||step.detail||'');
     if(err&&review.status==='failed')review.error=err.substring(0,180);
+    renderRunReviews();
     return;
   }
 }
@@ -6520,7 +6745,7 @@ function extractPlanStepsFromBlock(block){
       block.dataset.planStepExtracted='true';
       block.dataset.planStepExtractedCount=String(items.length);
       setInfo('已提取 '+items.length+' 个步骤');
-      renderGoals();renderSteps();renderGoalStrip();refreshPlanExtractActions();
+      renderGoals();renderSteps();renderRunReviews();renderGoalStrip();refreshPlanExtractActions();
       return;
     }
     var title=items[done];
@@ -6631,7 +6856,7 @@ function goalActionBar(goal){
   var inspect=document.createElement('button');
   inspect.className='mini';
   inspect.textContent='查看';
-  inspect.onclick=function(e){if(e)e.stopPropagation();activeGoal=goal;renderGoals();renderSteps();renderGoalStrip();};
+  inspect.onclick=function(e){if(e)e.stopPropagation();activeGoal=goal;renderGoals();renderSteps();renderRunReviews();renderGoalStrip();};
   bar.appendChild(inspect);
   var status=String(goal.status||'').toLowerCase();
   if(status==='paused'||status==='budget_limited'){
@@ -6883,7 +7108,7 @@ function loadSession(id){
   });
 }
 function restoreC(){
-  toolCards={};changes=[];testSummaries=[];planSteps=[];changeSeq=0;stepSeq=0;activeGoal=null;stepDetailEditor=null;pendingGoalStepRun=null;currentGoalStepRun=null;stepRunReviews=[];stepRunSeq=0;renderChanges();renderTests();renderGoals();renderSteps();renderGoalStrip();
+  toolCards={};changes=[];testSummaries=[];planSteps=[];changeSeq=0;stepSeq=0;activeGoal=null;stepDetailEditor=null;pendingGoalStepRun=null;currentGoalStepRun=null;stepRunReviews=[];stepRunSeq=0;selectedStepRunReviewID='';renderChanges();renderTests();renderGoals();renderSteps();renderRunReviews();renderGoalStrip();
   M.innerHTML='';var s=curS();
   if(s&&s.msgs&&s.msgs.length){for(var i=0;i<s.msgs.length;i++){var m=s.msgs[i];if(m.role==='user')addBlk('user',m.content);else if(m.role==='assistant')addBlk('assistant',m.content);else if(m.role==='turn')addTB(m.content);}}
   else{showWelcome();}
@@ -7068,7 +7293,7 @@ function handleEv(d){
 
 function setInfo(t){var el=document.getElementById('sInfo');if(el)el.textContent=t;renderWelcome();}
 
-function clearChat(){M.innerHTML='';streamBuf='';curBlock=null;toolCards={};changes=[];testSummaries=[];planSteps=[];changeSeq=0;stepSeq=0;activeGoal=null;stepDetailEditor=null;pendingGoalStepRun=null;currentGoalStepRun=null;stepRunReviews=[];stepRunSeq=0;renderChanges();renderTests();renderGoals();renderSteps();renderGoalStrip();persistC();sd();}
+function clearChat(){M.innerHTML='';streamBuf='';curBlock=null;toolCards={};changes=[];testSummaries=[];planSteps=[];changeSeq=0;stepSeq=0;activeGoal=null;stepDetailEditor=null;pendingGoalStepRun=null;currentGoalStepRun=null;stepRunReviews=[];stepRunSeq=0;selectedStepRunReviewID='';renderChanges();renderTests();renderGoals();renderSteps();renderRunReviews();renderGoalStrip();persistC();sd();}
 function handleExit(msg){
   if(curBlock)endBlk();
   addComp(msg||'会话已关闭');
@@ -7096,6 +7321,7 @@ function handleGoalUpdate(data){
   recordStep({status:activeGoal.status==='failed'?'failed':(activeGoal.status==='complete'?'complete':'running'),title:'Goal '+statusLabel(activeGoal.status)+': '+activeGoal.description,timestamp_ms:Date.now()});
   renderGoals();
   renderSteps();
+  renderRunReviews();
   renderGoalStrip();
   if(activeGoal.status==='complete'||activeGoal.status==='failed'||activeGoal.status==='paused'||activeGoal.status==='budget_limited')addGoalNote(activeGoal);
 }
