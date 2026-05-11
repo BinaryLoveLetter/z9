@@ -1294,6 +1294,61 @@ Current position:
 - Web v0.8 Phase 3 is complete for staged candidate review.
 - Recommended next stage: explicit confirmation UX for staging/unstaging actions, or a broader frontend usability pass if we want to avoid write-side Git controls for now.
 
+## 2026-05-12 Web v0.9 Phase 1 detailed plan: Inspector information architecture
+
+Status: completed and ready to commit.
+
+Goal:
+- Start the broader usability pass by making the right-side Inspector easier to understand before adding more features.
+- Give every major panel a consistent "where am I, what matters, what can I do next" summary.
+- Keep this phase presentation-only: no backend behavior changes and no new write-side Git operations.
+
+Execution plan:
+1. Navigation order
+   - Keep high-frequency panels first: `运行`, `工作区`, `变更`, `Goal`, `复盘`.
+   - Move support panels after the primary workflow: `诊断`, `命令`.
+   - Preserve existing tab ids and panel ids so deep links and existing code paths still work.
+2. Unified panel summary
+   - Add a compact summary block at the top of the Inspector body.
+   - Show panel title, status pill, short context text, and one or two recommended actions.
+   - Derive summary from safe runtime metadata already present in the browser.
+3. Recommended actions
+   - Runtime: refresh status and open command center.
+   - Workspace: refresh files and focus content search.
+   - Changes: draft candidate review and validation task prompts.
+   - Goal: focus step creation and open command center.
+   - Review: focus review search or return to Goal.
+   - Diagnostics: refresh status or draft app-test validation.
+   - Commands: focus command search or open command center.
+4. Regression and safety
+   - Extend Web template marker coverage for the panel summary helpers, container ids, tab order markers, and action dispatch.
+   - Verify with JavaScript parse smoke, focused Web tests, full Go tests, vet, whitespace check, HTTP smoke, browser smoke, and diff/staged secret scans.
+
+Completed:
+- Reordered Inspector tabs so the primary workflow reads `运行 / 工作区 / 变更 / Goal / 复盘 / 诊断 / 命令`.
+- Added `panelSummary` with title, status, context, and action slots.
+- Added `inspectorPanelSummary`, `renderPanelSummary`, `runPanelSummaryAction`, and `focusElementById`.
+- Wired summary refresh into status/render/layout updates.
+- Added marker coverage for the summary UI and action dispatch.
+
+Verification completed:
+- JavaScript parse smoke for the embedded Web script.
+- `go test -count=1 ./internal/app`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+- HTTP smoke for `/ping`, served panel summary markers, and safe `/api/status`.
+- In-app browser smoke for the Inspector summary across primary tabs and summary actions.
+- Diff and staged secret scans for key-like, bearer-like, and direct credential assignment patterns.
+
+Secret handling:
+- No real API key, token, password, or private value was written to tracked code, tests, or documentation.
+- The summary block uses safe runtime/Git/test metadata only.
+
+Current position:
+- Web v0.9 Phase 1 is complete for Inspector information architecture.
+- Recommended next stage: Web v0.9 Phase 2, chat main-flow readability and draft-source clarity.
+
 ## 2026-05-11 Web v0.7 Phase 2 detailed plan: Changes pre-delivery self-review
 
 Status: completed and ready to commit.

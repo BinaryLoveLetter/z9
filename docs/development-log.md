@@ -3180,3 +3180,60 @@ Secret handling:
 
 - Web v0.8 Phase 3 is complete for staged candidate review.
 - Recommended next stage: explicit confirmation UX for staging/unstaging actions, or a broader frontend usability pass before adding write-side Git controls.
+
+## 2026-05-12 Web v0.9 Phase 1: Inspector information architecture
+
+### Detailed execution plan
+
+1. Navigation order
+   - Put the primary workflow first: `运行`, `工作区`, `变更`, `Goal`, `复盘`.
+   - Move supporting panels after that: `诊断`, `命令`.
+   - Preserve tab ids and panel ids to avoid breaking existing routing.
+2. Unified panel summary
+   - Add a compact `panelSummary` block at the top of the Inspector body.
+   - Show current panel title, status pill, context text, and recommended actions.
+   - Generate summaries from safe browser-side runtime metadata.
+3. Recommended actions
+   - Runtime: refresh status and open command center.
+   - Workspace: refresh files and focus content search.
+   - Changes: draft candidate review and validation task prompts.
+   - Goal: focus step creation and open command center.
+   - Review: focus review search or return to Goal.
+   - Diagnostics: refresh status or draft app-test validation.
+   - Commands: focus command search or open command center.
+4. Regression and safety
+   - Extend Web template markers for summary helpers, container ids, action dispatch, and key action labels.
+   - Run JavaScript parse, Go tests, vet, whitespace check, HTTP smoke, browser smoke, and diff/staged secret scans.
+
+### Completed
+
+- Reordered Inspector tabs into a more natural workflow sequence: `运行 / 工作区 / 变更 / Goal / 复盘 / 诊断 / 命令`.
+- Added `panelSummary` with title, status, context, and action area.
+- Added `inspectorPanelSummary`, `renderPanelSummary`, `runPanelSummaryAction`, and `focusElementById`.
+- Wired summary refresh into status rendering, runtime rendering, and Inspector layout application.
+- Added Web marker coverage for the Phase 1 information architecture changes.
+
+### Verification
+
+```powershell
+node - <embedded Web script parse smoke>
+go test -count=1 ./internal/app
+go test -count=1 ./...
+go vet ./...
+git diff --check
+```
+
+Additional checks:
+- Restarted local Web server at `http://localhost:9876`.
+- Confirmed `/ping`, served panel summary markers, and safe `/api/status`.
+- Confirmed in-app browser can switch Inspector tabs, see the summary update, and use summary actions without console errors.
+
+Secret handling:
+- Scanned the code and documentation diff for key-like, bearer-like, and direct credential assignment patterns.
+- No real API key, token, password, or private value was written to tracked code, tests, or documentation.
+- Panel summaries use safe runtime metadata only.
+
+### Current position
+
+- Web v0.9 Phase 1 is complete for Inspector information architecture.
+- Recommended next stage: Web v0.9 Phase 2, chat main-flow readability and draft-source clarity.
