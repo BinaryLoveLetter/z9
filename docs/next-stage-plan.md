@@ -1061,3 +1061,46 @@ Verification completed:
 
 Remaining product opportunities:
 - If multi-language support becomes a goal, extract the localized strings into a small i18n dictionary instead of keeping them inline in the embedded Web template.
+
+## 2026-05-11 Web v0.4 Phase 1 detailed plan: Task launcher and templates
+
+Status: completed and ready to commit.
+
+Goal:
+- Let users start common development tasks from the Web UI without remembering slash commands or manually writing structured prompts.
+- Keep the action safe by filling the composer only; templates never auto-send.
+
+Execution plan:
+1. Composer task launcher
+   - Add a compact horizontal task launcher above the chat composer.
+   - Provide six first-batch task types: bug fix, feature work, UI optimization, test writing, code review, and documentation.
+   - Keep the layout single-row and horizontally scrollable so it does not crowd mobile chat space.
+2. Prompt templates
+   - Define Chinese templates with structured fields and acceptance hints.
+   - Preserve technical terms where useful, such as `Bug`, `UI`, `HTTP`, and slash commands.
+   - Use append behavior when the composer already has content, separated by `---`, so user text is not overwritten.
+3. Context injection
+   - Add safe context lines for the currently selected workspace file, current Git diff/changed files, and current Goal.
+   - Avoid including file contents, tool input, command output, environment values, or secrets.
+4. Command Center integration
+   - Add task templates as a first-class Command Center result group.
+   - Support search aliases such as `bug`, `fix`, `UI`, `测试`, `审查`, and `文档`.
+   - Activating a task result fills the composer and closes Command Center without sending.
+5. Regression coverage and verification
+   - Add Web template marker tests for launcher DOM, template catalog, context helpers, append behavior, and Command Center routing.
+   - Run targeted Web tests, full Go tests, vet, diff whitespace check, HTTP smoke, and diff secret scan.
+
+Completed:
+- Added `taskLauncher` to the Web chat surface with six Chinese task chips.
+- Added `taskTemplates`, template lookup/rendering, safe context extraction, append-only fill behavior, and no-auto-send routing.
+- Added Command Center `任务模板` grouping and activation support.
+- Updated Web template tests for the new launcher and routing markers.
+
+Verification completed:
+- `go test -count=1 ./internal/app`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+- Diff secret scan for key-like and direct credential assignment patterns.
+- JavaScript parse smoke for the embedded Web script.
+- Restarted local Web server at `http://localhost:9876` and confirmed `/ping`, served task template markers, and safe credential metadata from `/api/status`.

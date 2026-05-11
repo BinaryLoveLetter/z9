@@ -1948,12 +1948,14 @@ func TestChatPageCommandCenterMarkers(t *testing.T) {
 		"var commandCenterOpen=false",
 		"var commandCenterItems=[]",
 		"var commandCenterRecency=loadCommandCenterRecency()",
+		"var taskTemplates=[",
 		"function bindCommandCenterKeys",
 		"function commandCenterKeyNav",
 		"function renderCommandCenterRows",
 		"function commandCenterGroupLabel",
 		"function commandCenterGroupCount",
 		"function syncCommandCenterActive",
+		"add('task',tpl.label||''",
 		"add('command',c.name||''",
 		"add('session',ss.title||ss.id",
 		"add('goal',goal.description||goal.id",
@@ -1965,10 +1967,54 @@ func TestChatPageCommandCenterMarkers(t *testing.T) {
 		"openWorkspaceFile(item.payload)",
 		"openGitDiff(item.payload)",
 		"openInspectorPanel('changes')",
+		"applyTaskTemplate(item.payload)",
 	}
 	for _, marker := range required {
 		if !strings.Contains(chatPage, marker) {
 			t.Fatalf("chat page missing command center marker %q", marker)
+		}
+	}
+}
+
+func TestChatPageTaskLauncherMarkers(t *testing.T) {
+	required := []string{
+		".starter{display:flex;gap:7px",
+		".starter-chip{border:1px solid var(--border)",
+		`<div class="starter" id="taskLauncher" aria-label="任务启动器"></div>`,
+		"renderTaskLauncher();",
+		"id:'bug',label:'修 Bug'",
+		"id:'feature',label:'加功能'",
+		"id:'ui',label:'优化 UI'",
+		"id:'test',label:'写测试'",
+		"id:'review',label:'代码审查'",
+		"id:'docs',label:'整理文档'",
+		"function taskTemplateByID",
+		"function renderTaskLauncher",
+		"function selectedWorkspaceContext",
+		"function selectedGitContext",
+		"function currentGoalContext",
+		"function taskTemplateContext",
+		"function applyTaskTemplate",
+		"function fillTaskTemplate",
+		"当前文件：",
+		"当前变更：",
+		"当前 Goal：",
+		"existing+'\\n\\n---\\n'+text",
+		"setInfo('已填入任务模板：'",
+		"fillTaskTemplate(text,tpl.label);",
+	}
+	for _, marker := range required {
+		if !strings.Contains(chatPage, marker) {
+			t.Fatalf("chat page missing task starter marker %q", marker)
+		}
+	}
+	forbidden := []string{
+		"applyTaskTemplate(id);doSend()",
+		"fillTaskTemplate(text,tpl.label);doSend()",
+	}
+	for _, marker := range forbidden {
+		if strings.Contains(chatPage, marker) {
+			t.Fatalf("task starter should fill composer without auto-sending, found %q", marker)
 		}
 	}
 }

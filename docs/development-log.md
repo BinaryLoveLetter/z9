@@ -2264,6 +2264,53 @@ Secret scan:
 Remaining notes:
 - This pass focuses on the current Web UI surface. A future i18n layer can centralize translations if the product later needs multiple languages or user-selectable locales.
 
+## 2026-05-11 Web v0.4 Phase 1: task launcher and templates
+
+### Detailed execution plan
+
+1. Composer task launcher
+   - Add a compact, horizontally scrollable task launcher above the chat composer.
+   - Provide six common development entries: bug fix, feature work, UI optimization, test writing, code review, and documentation.
+   - Keep template use fill-only so selecting a task does not automatically send a request.
+2. Safe template context
+   - Build templates in Chinese with structured fields for user input.
+   - Append safe context for selected workspace file, current Git diff/changed files, and current Goal when available.
+   - Do not include file contents, command output, tool input, environment values, or credential values.
+3. Command Center integration
+   - Add task templates to Command Center as a dedicated `任务模板` result group.
+   - Support Chinese and English aliases for common searches.
+   - Activating a task result fills the composer and closes Command Center without submitting.
+4. Regression and smoke
+   - Add Web template marker coverage for launcher DOM, task catalog, context helpers, append behavior, and Command Center routing.
+   - Verify with Go tests, vet, whitespace check, HTTP smoke, and diff secret scan.
+
+### Completed
+
+- Added the Web task launcher above the composer with six task chips.
+- Added `taskTemplates`, template lookup/rendering, safe context extraction, append-only fill behavior, and composer status feedback.
+- Added Command Center task template results and activation routing.
+- Added Web template marker tests for the task launcher.
+
+### Verification
+
+```powershell
+go test -count=1 ./internal/app
+go test -count=1 ./...
+go vet ./...
+git diff --check
+```
+
+Additional checks:
+- JavaScript parse smoke for the embedded Web script.
+- Restarted local Web server at `http://localhost:9876`.
+- Confirmed `/ping` returns 200.
+- Confirmed the served page contains task launcher/template markers including `任务启动器`, `修 Bug`, `加功能`, `优化 UI`, `写测试`, `代码审查`, `整理文档`, `任务模板`, and `template-fill`.
+- Confirmed `/api/status` reports `DEEPSEEK_API_KEY` loaded from the local user environment without exposing the key value.
+- Diff secret scan found no key-like, bearer-token, or direct credential assignment patterns.
+
+Secret handling:
+- Templates and docs mention only safe credential concepts and environment variable names from existing policy; no real secret value was written.
+
 ## 2026-05-11 Workspace open and Git compare pass
 
 ### Completed
