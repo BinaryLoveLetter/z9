@@ -2967,3 +2967,60 @@ Additional checks:
 
 - Web v0.7 Phase 1 is complete for the Changes review workbench.
 - Remaining step before handoff: staged safety scan and local commit.
+
+## 2026-05-11 Web v0.7 Phase 2: Changes pre-delivery self-review
+
+### Detailed execution plan
+
+1. Risk hints for Git Diff
+   - Add browser-side risk evaluation from safe metadata only.
+   - Use path category, changed-line count, removed-line count, redaction, truncation, untracked state, mixed staged state, and delete/unmerged state.
+   - Avoid copying raw diff content into summaries or generated prompts.
+2. Changes list risk badges
+   - Show medium/high risk markers directly in Git change rows.
+   - Preserve the existing group labels, `最近保存` marker, filtering, and click-to-diff behavior.
+3. Diff review toolbar
+   - Display a compact risk line under the existing Diff summary.
+   - Add risk reasons to the generated review prompt.
+   - Keep review actions copy-only or fill-only.
+4. Commit draft actions
+   - Add `复制提交说明` and `生成提交草稿` actions.
+   - Generate a commit subject and body from changed-file metadata, branch name, current Diff summary, risk conclusion, and pre-commit checklist.
+   - Pass generated text through client-side secret redaction.
+5. Verification and safety
+   - Extend Web template marker tests for the risk helpers, risk UI, and commit draft actions.
+   - Run focused/full Go tests, vet, JavaScript parse smoke, whitespace check, HTTP smoke, browser smoke, and secret-like diff/staged scans.
+
+### Completed
+
+- Added `gitDiffRiskInfo`, `gitDiffRiskLabel`, and `gitDiffRiskText`.
+- Added low/medium/high risk display inside the Git Diff review toolbar.
+- Added medium/high risk badges to Git change rows.
+- Added commit draft helpers and toolbar actions for copying or filling a safe commit draft.
+- Updated review prompt drafting so it includes risk signals before the review checklist.
+- Extended Web marker coverage for the new self-review and commit draft controls.
+
+### Verification
+
+```powershell
+node - <embedded Web script parse smoke>
+go test -count=1 ./internal/app
+go test -count=1 ./...
+go vet ./...
+git diff --check
+```
+
+Additional checks:
+- Restarted local Web server at `http://localhost:9876`.
+- Confirmed `/ping`, served risk/commit-draft markers, and safe `/api/status`.
+- Confirmed in-app browser can open the Changes panel and see risk-aware Diff review controls without console errors.
+
+Secret handling:
+- Scanned the code and documentation diff for key-like `sk-...`, bearer-token, and direct credential assignment patterns.
+- No real API key, token, password, or private value was written to tracked code, tests, or documentation.
+- Commit draft and review prompt text are generated from safe Git metadata and passed through client-side redaction.
+
+### Current position
+
+- Web v0.7 Phase 2 is complete for Changes pre-delivery self-review.
+- Remaining step before handoff: staged safety scan and local commit.

@@ -3975,7 +3975,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
 @media(max-width:1200px){.main{grid-template-columns:240px minmax(0,1fr) 300px}.main.inspector-collapsed{grid-template-columns:240px minmax(0,1fr) 42px}.kv-row{grid-template-columns:80px minmax(0,1fr)}}
 @media(max-width:980px){.header{padding:0 10px}.header-search{flex:0 1 220px;min-width:130px}.header-right{justify-content:flex-end;overflow:hidden}#bProvider,#bPerm{display:none}.header-right .badge{flex:0 1 auto;max-width:150px}.mobile-nav{display:flex;gap:6px;overflow-x:auto;border-bottom:1px solid var(--border);background:var(--bg2);padding:6px 8px;flex-shrink:0}.mobile-nav button{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:999px;padding:4px 10px;font-size:12px;white-space:nowrap}.mobile-nav button.active{background:var(--accent);border-color:var(--accent);color:#fff}.main{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) 40vh}.main.inspector-collapsed,.main.mobile-status{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}.sidebar{display:none}.main.mobile-sessions .sidebar{display:flex;position:fixed;z-index:20;left:0;right:0;top:80px;height:calc(100dvh - 80px);border-right:none;min-height:0;overflow:hidden}.main.mobile-sessions .sidebar-list{overflow-y:auto;-webkit-overflow-scrolling:touch}.main.mobile-sessions .chat,.main.mobile-sessions .inspector{display:none}.main.mobile-status .chat,.main.mobile-status .sidebar{display:none}.inspector{border-left:none;border-top:1px solid var(--border);min-height:0}.main.inspector-collapsed .inspector{display:none}.mb.asst{max-width:100%}.quickbar{padding:7px 12px;overflow:hidden}.quickbar.compact{padding:4px 12px}#quickList{min-width:0;flex-wrap:nowrap;overflow-x:auto}.starter{padding:7px 12px 0}.msgs{padding:14px}.welcome{padding:16px 0}.welcome-top{flex-direction:column;gap:8px}.welcome-grid{grid-template-columns:1fr}.hints{max-width:100%;flex-direction:column;align-items:stretch}.hint{max-width:100%;width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center}.ia{padding:12px}.btn{padding:8px 12px}.tool-meta,.metric-grid{grid-template-columns:1fr}.tc{max-width:100%}}
 @media(max-width:480px){#bProvider,#bPerm,#bToken,#bTurn{display:none}.header-search{flex:1 1 auto;min-width:112px}.search-trigger{padding:0 8px}.search-trigger .st-badge{display:none}.header-right .badge{max-width:150px}}
-.git-review-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:8px}.git-review-stat{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:7px;min-width:0}.git-review-stat .k{font-size:10px;color:var(--text2);text-transform:uppercase}.git-review-stat .v{font-family:var(--mono);font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.git-review-list{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}.git-review-group{border:1px solid var(--border);border-radius:6px;background:rgba(13,17,23,.55);overflow:hidden}.git-review-group-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 8px;border-bottom:1px solid var(--border);font-family:var(--mono);font-size:11px;color:var(--text2);text-transform:uppercase}.git-review-group-files{display:grid;gap:6px;padding:7px}.git-review-row{background:var(--bg2)}.git-review-row.active{border-color:var(--accent);box-shadow:0 0 0 1px rgba(88,166,255,.15)}.git-review-row .chg-kind.mixed{color:var(--purple);border-color:rgba(163,113,247,.45)}.git-review-row .chg-kind.staged{color:var(--green);border-color:rgba(63,185,80,.45)}.git-review-row .chg-kind.unstaged{color:var(--orange);border-color:rgba(210,153,29,.45)}.git-review-row .chg-kind.untracked{color:var(--accent);border-color:rgba(88,166,255,.45)}.git-review-row .chg-kind.saved{color:var(--green);border-color:rgba(63,185,80,.45);background:rgba(63,185,80,.07)}.git-diff-review-tools{display:grid;gap:7px;padding:8px;border-bottom:1px solid var(--border);background:rgba(13,17,23,.5)}.git-diff-summary{display:grid;gap:4px}.git-diff-summary-title{font-size:10px;color:var(--text2);font-family:var(--mono);text-transform:uppercase}.git-diff-summary-body{font-size:11px;color:var(--text);font-family:var(--mono);line-height:1.45;word-break:break-word}.git-diff-review-actions{display:flex;gap:5px;flex-wrap:wrap}.tool-change-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 7px;color:var(--text2);font-family:var(--mono);font-size:11px;text-transform:uppercase}.tool-change-head span:last-child{text-transform:none}@media(max-width:720px){.git-review-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.git-review-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:8px}.git-review-stat{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:7px;min-width:0}.git-review-stat .k{font-size:10px;color:var(--text2);text-transform:uppercase}.git-review-stat .v{font-family:var(--mono);font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.git-review-list{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}.git-review-group{border:1px solid var(--border);border-radius:6px;background:rgba(13,17,23,.55);overflow:hidden}.git-review-group-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 8px;border-bottom:1px solid var(--border);font-family:var(--mono);font-size:11px;color:var(--text2);text-transform:uppercase}.git-review-group-files{display:grid;gap:6px;padding:7px}.git-review-row{background:var(--bg2)}.git-review-row.active{border-color:var(--accent);box-shadow:0 0 0 1px rgba(88,166,255,.15)}.git-review-row .chg-kind.mixed{color:var(--purple);border-color:rgba(163,113,247,.45)}.git-review-row .chg-kind.staged{color:var(--green);border-color:rgba(63,185,80,.45)}.git-review-row .chg-kind.unstaged{color:var(--orange);border-color:rgba(210,153,29,.45)}.git-review-row .chg-kind.untracked{color:var(--accent);border-color:rgba(88,166,255,.45)}.git-review-row .chg-kind.saved{color:var(--green);border-color:rgba(63,185,80,.45);background:rgba(63,185,80,.07)}.chg-kind.risk-medium{color:var(--orange);border-color:rgba(210,153,29,.45);background:rgba(210,153,29,.07)}.chg-kind.risk-high{color:var(--red);border-color:rgba(248,81,73,.45);background:rgba(248,81,73,.07)}.git-diff-review-tools{display:grid;gap:7px;padding:8px;border-bottom:1px solid var(--border);background:rgba(13,17,23,.5)}.git-diff-summary{display:grid;gap:5px}.git-diff-summary-title{font-size:10px;color:var(--text2);font-family:var(--mono);text-transform:uppercase}.git-diff-summary-body{font-size:11px;color:var(--text);font-family:var(--mono);line-height:1.45;word-break:break-word}.git-diff-risk{display:flex;align-items:center;gap:7px;min-width:0;font-size:11px;color:var(--text2);line-height:1.4}.git-risk-pill{border:1px solid var(--border);border-radius:999px;padding:1px 7px;font-family:var(--mono);font-size:10px;white-space:nowrap}.git-risk-pill.low{color:var(--green);border-color:rgba(63,185,80,.45);background:rgba(63,185,80,.07)}.git-risk-pill.medium{color:var(--orange);border-color:rgba(210,153,29,.45);background:rgba(210,153,29,.07)}.git-risk-pill.high{color:var(--red);border-color:rgba(248,81,73,.45);background:rgba(248,81,73,.07)}.git-risk-reasons{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.git-diff-review-actions{display:flex;gap:5px;flex-wrap:wrap}.tool-change-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 0 7px;color:var(--text2);font-family:var(--mono);font-size:11px;text-transform:uppercase}.tool-change-head span:last-child{text-transform:none}@media(max-width:720px){.git-review-summary{grid-template-columns:repeat(2,minmax(0,1fr))}.git-diff-risk{align-items:flex-start;flex-direction:column}.git-risk-reasons{white-space:normal}}
 .git-review-tools{display:grid;gap:7px;margin-bottom:9px}.git-review-search{width:100%;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);padding:7px 9px;font-size:12px;outline:none}.git-review-search:focus{border-color:var(--accent)}.git-review-filters,.git-diff-tools{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}.git-review-filter,.git-diff-source{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:999px;padding:3px 8px;font-size:11px;cursor:pointer}.git-review-filter.active,.git-diff-source.active{background:var(--accent);border-color:var(--accent);color:#fff}.git-diff-source:disabled{opacity:.45;cursor:not-allowed}.workspace-open-tools{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:8px}.workspace-open-status{font-size:11px;color:var(--text2);font-family:var(--mono);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.workspace-open-status.error{color:var(--red)}.git-compare-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:8px}.git-compare-card{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:7px;display:grid;gap:4px;text-align:left;color:var(--text2);cursor:pointer}.git-compare-card.available:hover{border-color:var(--accent);color:var(--text)}.git-compare-card.unavailable{opacity:.55;cursor:not-allowed}.git-compare-name{font-size:10px;text-transform:uppercase;font-family:var(--mono)}.git-compare-stat{font-size:12px;color:var(--text);font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.git-compare-note{font-size:11px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.chg-actions{display:flex;gap:5px;flex-wrap:wrap}.chg-action{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:5px;padding:2px 6px;font-size:10px;cursor:pointer}.chg-action:hover{border-color:var(--accent);color:var(--text)}@media(max-width:720px){.git-compare-grid{grid-template-columns:1fr}}
 </style>
 </head>
@@ -6091,6 +6091,7 @@ function renderGitDiff(data){
 
 function renderGitDiffReviewTools(host,data){
   if(!host||!data||!data.path)return;
+  var risk=gitDiffRiskInfo(data,gitReviewFindFile(data.path));
   var wrap=document.createElement('div');
   wrap.className='git-diff-review-tools';
   var summary=document.createElement('div');
@@ -6103,6 +6104,18 @@ function renderGitDiffReviewTools(host,data){
   body.className='git-diff-summary-body';
   body.textContent=formatGitDiffSummary(data);
   summary.appendChild(body);
+  var riskLine=document.createElement('div');
+  riskLine.className='git-diff-risk '+risk.level;
+  var riskPill=document.createElement('span');
+  riskPill.className='git-risk-pill '+risk.level;
+  riskPill.textContent='风险：'+gitDiffRiskLabel(risk.level);
+  riskLine.appendChild(riskPill);
+  var riskReasons=document.createElement('span');
+  riskReasons.className='git-risk-reasons';
+  riskReasons.textContent=gitDiffRiskText(risk);
+  riskReasons.title=riskReasons.textContent;
+  riskLine.appendChild(riskReasons);
+  summary.appendChild(riskLine);
   wrap.appendChild(summary);
   var actions=document.createElement('div');
   actions.className='git-diff-review-actions';
@@ -6121,6 +6134,11 @@ function renderGitDiffReviewTools(host,data){
   copySummary.textContent='复制摘要';
   copySummary.onclick=function(){cpText(formatGitDiffSummary(data),copySummary,'复制摘要');};
   actions.appendChild(copySummary);
+  var copyCommit=document.createElement('button');
+  copyCommit.className='chg-action';
+  copyCommit.textContent='复制提交说明';
+  copyCommit.onclick=function(){cpText(formatGitCommitDraft(data),copyCommit,'复制提交说明');};
+  actions.appendChild(copyCommit);
   var refresh=document.createElement('button');
   refresh.className='chg-action';
   refresh.textContent='刷新 Diff';
@@ -6131,29 +6149,96 @@ function renderGitDiffReviewTools(host,data){
   draft.textContent='生成审查提示';
   draft.onclick=function(){draftGitDiffReviewPrompt(data);};
   actions.appendChild(draft);
+  var commitDraft=document.createElement('button');
+  commitDraft.className='chg-action';
+  commitDraft.textContent='生成提交草稿';
+  commitDraft.onclick=function(){draftGitCommitMessage(data);};
+  actions.appendChild(commitDraft);
   wrap.appendChild(actions);
   host.appendChild(wrap);
 }
 
+function gitDiffRiskLabel(level){
+  level=String(level||'low');
+  if(level==='high')return '高';
+  if(level==='medium')return '中';
+  return '低';
+}
+
+function gitDiffRiskText(risk){
+  risk=risk||{};
+  var reasons=Array.isArray(risk.reasons)?risk.reasons:[];
+  return reasons.length?reasons.join('；'):'未发现明显高风险信号';
+}
+
+function gitDiffRiskInfo(data,file){
+  data=data||{};
+  file=file||gitReviewFindFile(data.path)||{};
+  var path=String(data.path||file.path||'');
+  var lower=path.toLowerCase().replace(/\\/g,'/');
+  var added=Number(data.added!=null?data.added:file.added)||0;
+  var removed=Number(data.removed!=null?data.removed:file.removed)||0;
+  var changed=added+removed;
+  var score=0;
+  var reasons=[];
+  function addReason(points,text){score+=points;if(text&&reasons.indexOf(text)<0)reasons.push(text);}
+  if(data.redacted) addReason(2,'Diff 已脱敏，需确认没有凭据或私密值');
+  if(data.truncated||file.truncated) addReason(2,'Diff 已截断，需查看完整变更');
+  if(changed>=250) addReason(2,'变更规模较大：'+changed+' 行');
+  else if(changed>=80) addReason(1,'变更规模中等：'+changed+' 行');
+  if(removed>=80) addReason(2,'删除较多：'+removed+' 行');
+  else if(removed>=30) addReason(1,'删除较多：'+removed+' 行');
+  var statusText=String([file.staged,file.unstaged].join(' '));
+  if(statusText.indexOf('deleted')>=0) addReason(2,'包含删除文件或删除状态');
+  if(statusText.indexOf('unmerged')>=0) addReason(3,'包含未合并状态');
+  if(file.unstaged==='untracked'||data.source==='untracked') addReason(1,'包含未跟踪文件');
+  if(file.group==='mixed') addReason(1,'同一文件同时有暂存和未暂存变更');
+  var risky=[
+    ['internal/','核心 internal 路径'],
+    ['cmd/','启动入口路径'],
+    ['config','配置路径'],
+    ['auth','认证路径'],
+    ['permission','权限路径'],
+    ['provider','服务商路径'],
+    ['mcp','MCP 路径'],
+    ['sandbox','沙箱路径'],
+    ['hook','Hook 路径'],
+    ['database','持久化路径'],
+    ['migration','数据库迁移'],
+    ['credential','凭据相关路径']
+  ];
+  for(var i=0;i<risky.length;i++){
+    if(lower.indexOf(risky[i][0])>=0){addReason(1,risky[i][1]);break;}
+  }
+  if(/\.(toml|ya?ml|json|env|pem|key)$/i.test(path)) addReason(1,'配置或凭据相邻文件类型');
+  var level=score>=4?'high':(score>=2?'medium':'low');
+  if(!reasons.length)reasons.push('小范围元数据变更');
+  return {level:level,score:score,reasons:reasons};
+}
+
 function formatGitDiffSummary(data){
   data=data||{};
+  var risk=gitDiffRiskInfo(data,gitReviewFindFile(data.path));
   var parts=[
     '文件：'+(data.path||'-'),
     '来源：'+gitSourceLabel(data.source||gitDiffSource||'diff'),
     '变更：+'+(data.added||0)+' / -'+(data.removed||0),
-    '行数：'+((data.lines&&data.lines.length)||0)
+    '行数：'+((data.lines&&data.lines.length)||0),
+    '风险：'+gitDiffRiskLabel(risk.level)
   ];
   if(data.redacted)parts.push('已脱敏');
   if(data.truncated)parts.push('已截断，摘要可能不完整');
-  return parts.join(' / ');
+  return clientSafeText(parts.join(' / '));
 }
 
 function gitDiffReviewPrompt(data){
   data=data||gitDiffData||{};
+  var risk=gitDiffRiskInfo(data,gitReviewFindFile(data.path));
   var lines=[
     '请审查当前 Git 变更：',
     '',
     formatGitDiffSummary(data),
+    '风险信号：'+gitDiffRiskText(risk),
     '',
     '重点检查：',
     '- 逻辑错误或行为回归',
@@ -6168,6 +6253,72 @@ function gitDiffReviewPrompt(data){
 
 function draftGitDiffReviewPrompt(data){
   fillReviewSuggestion(gitDiffReviewPrompt(data),'审查提示');
+}
+
+function gitCommitChangedFiles(data){
+  data=data||{};
+  var files=((statusData&&statusData.git&&statusData.git.files)||[]).slice();
+  if(!files.length&&data.path)files.push({path:data.path,added:data.added||0,removed:data.removed||0,group:data.source||'changed'});
+  files.sort(function(a,b){
+    var ap=String((a&&a.path)||''),bp=String((b&&b.path)||'');
+    if(data.path&&ap===data.path)return -1;
+    if(data.path&&bp===data.path)return 1;
+    return ap.localeCompare(bp);
+  });
+  return files;
+}
+
+function gitCommitSubject(data,files){
+  data=data||{};
+  files=files||[];
+  var paths=files.map(function(f){return String((f&&f.path)||'');}).filter(Boolean);
+  if(data.path&&paths.indexOf(data.path)<0)paths.unshift(data.path);
+  var joined=paths.join(' ').toLowerCase();
+  var docsOnly=paths.length>0&&paths.every(function(p){return /^docs\//i.test(p)||/\.md$/i.test(p);});
+  var testsOnly=paths.length>0&&paths.every(function(p){return /(^|[\\/])test/i.test(p)||/_test\.go$/i.test(p);});
+  if(docsOnly)return 'docs: update project records';
+  if(testsOnly)return 'test: update web coverage';
+  if(joined.indexOf('internal/app/web.go')>=0)return 'feat: refine changes review workbench';
+  if(joined.indexOf('internal/app')>=0)return 'feat: update web experience';
+  return 'chore: update workspace changes';
+}
+
+function gitCommitFileLine(file){
+  file=file||{};
+  var meta=gitFileMetaText(file);
+  return '- '+(file.path||'-')+'（'+meta+'）';
+}
+
+function formatGitCommitDraft(data){
+  data=data||gitDiffData||{};
+  var git=statusData&&statusData.git?statusData.git:{};
+  var files=gitCommitChangedFiles(data);
+  var focus=gitReviewFindFile(data.path)||files[0]||{};
+  var risk=gitDiffRiskInfo(data,focus);
+  var lines=[
+    gitCommitSubject(data,files),
+    '',
+    '变更范围：'
+  ];
+  if(files.length){
+    for(var i=0;i<files.length&&i<8;i++)lines.push(gitCommitFileLine(files[i]));
+    if(files.length>8)lines.push('- 另外 '+(files.length-8)+' 个文件未展开');
+  }else{
+    lines.push('- '+(data.path||'当前工作区变更'));
+  }
+  lines.push('', '摘要：');
+  lines.push('- 分支：'+(git.branch||'unknown'));
+  lines.push('- 当前 Diff：'+formatGitDiffSummary(data));
+  lines.push('- 自审风险：'+gitDiffRiskLabel(risk.level)+'（'+gitDiffRiskText(risk)+'）');
+  lines.push('', '提交前确认：');
+  lines.push('- 已运行相关测试和静态检查');
+  lines.push('- 已检查 Diff，不包含 API Key、token 或私密值');
+  lines.push('- 已更新开发记录或文档');
+  return clientSafeText(lines.join('\n'));
+}
+
+function draftGitCommitMessage(data){
+  fillReviewSuggestion(formatGitCommitDraft(data),'提交草稿');
 }
 
 function renderGitCompareSummary(host,data){
@@ -6425,6 +6576,14 @@ function gitReviewFileRow(file,showPreview){
     saved.className='chg-kind saved';
     saved.textContent='最近保存';
     top.appendChild(saved);
+  }
+  var risk=gitDiffRiskInfo({path:file.path,added:file.added||0,removed:file.removed||0,truncated:file.truncated},file);
+  if(risk.level==='high'||risk.level==='medium'){
+    var riskKind=document.createElement('span');
+    riskKind.className='chg-kind risk-'+risk.level;
+    riskKind.textContent=gitDiffRiskLabel(risk.level)+'风险';
+    riskKind.title=gitDiffRiskText(risk);
+    top.appendChild(riskKind);
   }
   var path=document.createElement('div');
   path.className='chg-file';

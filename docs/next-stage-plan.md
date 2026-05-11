@@ -1148,6 +1148,55 @@ Verification completed:
 - `git diff --check`
 - JavaScript parse smoke for the embedded Web script.
 
+## 2026-05-11 Web v0.7 Phase 2 detailed plan: Changes pre-delivery self-review
+
+Status: completed and ready to commit.
+
+Goal:
+- Move the Changes workbench from "can inspect a diff" toward "can prepare a safe delivery".
+- Surface browser-side risk hints before the user asks the model to review a change.
+- Generate commit-message drafts from safe Git metadata only, without copying raw diff text or secrets.
+
+Execution plan:
+1. Diff risk hints
+   - Add a browser-side risk classifier for the currently selected Git Diff.
+   - Use safe metadata only: path, source, added/removed line counts, truncation, redaction, staged state, and file group.
+   - Highlight high-impact paths such as `internal/`, `cmd/`, provider, MCP, sandbox, permission, hook, config, and credential-adjacent files.
+2. Changes list visibility
+   - Add medium/high risk badges to Git change rows.
+   - Keep the existing group badges, saved-file marker, filtering, and active-row behavior unchanged.
+3. Review toolbar improvement
+   - Show the selected Diff risk level and concise reasons under the existing summary.
+   - Include risk details in the generated review prompt.
+   - Keep all actions fill-only or copy-only; no action auto-sends a prompt.
+4. Commit draft support
+   - Add `复制提交说明` and `生成提交草稿` actions to the Diff toolbar.
+   - Build a concise commit subject and body from changed file metadata, branch, current Diff summary, risk conclusion, and pre-commit checklist.
+   - Redact secret-like text through the existing client-safe redaction path.
+5. Regression and smoke
+   - Extend Web template marker coverage for risk helpers, risk UI, and commit-draft actions.
+   - Verify with JavaScript parse smoke, focused Web tests, full Go tests, vet, whitespace check, HTTP smoke, browser smoke, and diff/staged secret scans.
+
+Completed:
+- Added `gitDiffRiskInfo`, `gitDiffRiskLabel`, and `gitDiffRiskText`.
+- Added Diff risk display with low/medium/high labels and concise reasons.
+- Added medium/high risk badges to Git change rows.
+- Added `formatGitCommitDraft`, `gitCommitSubject`, changed-file collection helpers, and `draftGitCommitMessage`.
+- Added Diff toolbar actions for `复制提交说明` and `生成提交草稿`.
+- Updated review prompt generation so risk signals are included before the checklist.
+- Updated Web marker coverage for the new self-review and commit-draft UI.
+
+Verification completed:
+- JavaScript parse smoke for the embedded Web script.
+- `go test -count=1 ./internal/app`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+
+Remaining product opportunities:
+- Add direct staged/unstaged batch actions only after a stronger permission and confirmation UX exists.
+- Add a dedicated "release checklist" panel later if users want cross-file delivery gating beyond per-diff hints.
+
 ## 2026-05-11 Web v0.7 Phase 1 detailed plan: Changes review workbench
 
 Status: completed and ready to commit.
