@@ -4268,6 +4268,7 @@ var workspaceEditText='';
 var workspaceEditBaseHash='';
 var workspaceSaveStatus='';
 var workspaceSaving=false;
+var workspaceLastSavedPath='';
 var gitDiffData=null;
 var gitReviewFilter='all';
 var gitDiffSource='auto';
@@ -5828,6 +5829,7 @@ function startWorkspaceEdit(data){
   workspaceEditText=workspaceFileEditText(data);
   workspaceEditBaseHash=String(data.hash||'');
   workspaceSaveStatus='编辑中';
+  workspaceLastSavedPath='';
   renderWorkspaceFile(data);
   setTimeout(function(){var area=document.getElementById('wsEditArea');if(area)area.focus();},0);
 }
@@ -5838,6 +5840,7 @@ function cancelWorkspaceEdit(){
   workspaceEditText='';
   workspaceEditBaseHash='';
   workspaceSaveStatus='已取消编辑';
+  workspaceLastSavedPath='';
   renderWorkspaceFile(workspaceFile);
 }
 
@@ -5859,14 +5862,25 @@ function saveWorkspaceFile(){
       workspaceEditing=false;
       workspaceEditText='';
       workspaceEditBaseHash=data.hash||'';
+      workspaceLastSavedPath=data.path||workspaceFile.path||'';
       workspaceSaveStatus='已保存';
       refreshWorkspace();
+      refreshStatus();
       openWorkspaceFile(data.path||workspaceFile.path,workspaceFocusLine);
       return;
     }
     workspaceSaveStatus=(data&&data.error)?data.error:'保存失败';
     renderWorkspaceFile(workspaceFile);
   });
+}
+
+function openWorkspaceSavedDiff(path){
+  path=String(path||workspaceLastSavedPath||workspaceSelected||'');
+  if(!path)return;
+  workspaceSaveStatus='正在打开变更...';
+  if(workspaceFile)renderWorkspaceFile(workspaceFile);
+  refreshStatus();
+  openGitDiff(path,'auto');
 }
 
 function renderWorkspaceFile(data){
@@ -5896,6 +5910,14 @@ function renderWorkspaceFile(data){
   editBtn.title=data.can_edit?'在网页中编辑该文件':(data.edit_blocked_reason||'该文件暂不支持网页编辑');
   editBtn.onclick=function(){startWorkspaceEdit(data);};
   tools.appendChild(editBtn);
+  if(!workspaceEditing&&workspaceLastSavedPath&&workspaceLastSavedPath===data.path){
+    var diffBtn=document.createElement('button');
+    diffBtn.className='mini';
+    diffBtn.textContent='查看变更';
+    diffBtn.title='打开该文件的 Git Diff';
+    diffBtn.onclick=function(){openWorkspaceSavedDiff(data.path);};
+    tools.appendChild(diffBtn);
+  }
   if(workspaceEditing&&workspaceSelected===data.path){
     var saveBtn=document.createElement('button');
     saveBtn.className='mini primary';

@@ -1148,6 +1148,48 @@ Verification completed:
 - `git diff --check`
 - JavaScript parse smoke for the embedded Web script.
 
+## 2026-05-11 Web v0.6 Phase 3 detailed plan: Saved-file diff review loop
+
+Status: completed and ready to commit.
+
+Goal:
+- Close the browser editing loop after Phase 2 by making saved file changes immediately reviewable.
+- Keep the Workspace preview as the editing surface and the Changes panel as the verification surface.
+- Avoid adding backend scope; reuse existing Git diff and status endpoints.
+
+Execution plan:
+1. Save lifecycle state
+   - Track the most recently saved workspace path in the browser.
+   - Clear that state when a new edit begins or is canceled.
+2. Post-save refresh
+   - Refresh Workspace metadata after a successful save.
+   - Refresh runtime/Git status so the Changes panel can pick up the new dirty file.
+3. Review action
+   - Add a `查看变更` action beside the saved file preview.
+   - Route the action to the existing Git Diff panel with automatic source selection.
+   - Keep inline status feedback while opening the diff.
+4. Regression coverage
+   - Extend Web template markers for saved-path state, post-save status refresh, review action, and diff routing.
+5. Verification and delivery
+   - Run embedded JavaScript parse, targeted Web tests, full Go tests, vet, diff whitespace check, HTTP smoke, browser smoke, and safety scans.
+
+Completed so far:
+- Added browser-side saved-path state.
+- Save success now refreshes Git/status data and keeps a post-save review affordance.
+- Added `openWorkspaceSavedDiff` to jump from Workspace preview to Changes/Git Diff.
+- Added Web marker coverage for the new save-to-diff flow.
+- Fixed an MCP client process lifetime issue uncovered by full verification.
+
+Verification completed:
+- JavaScript parse smoke for the embedded Web script.
+- `go test -count=1 ./internal/app`
+- `go test -count=1 ./internal/mcp`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+- HTTP smoke for `/ping`, served save-to-diff markers, and safe `/api/status`.
+- In-app browser smoke for Workspace preview, Changes panel, Diff controls, and console errors.
+
 ## 2026-05-11 Web v0.6 Phase 2 detailed plan: Workspace safe edit and save
 
 Status: completed and ready to commit.

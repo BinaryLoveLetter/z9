@@ -2872,3 +2872,50 @@ Additional checks:
 
 - Web v0.6 Phase 2 is complete for Workspace safe edit and save.
 - Remaining step before handoff: staged safety scan and local commit.
+
+## 2026-05-11 Web v0.6 Phase 3: Saved-file diff review loop
+
+### Detailed execution plan
+
+1. Save lifecycle state
+   - Track the most recently saved Workspace path in browser state.
+   - Clear the saved-path state when the user starts a new edit or cancels editing.
+2. Post-save refresh
+   - Keep the existing Workspace refresh after save.
+   - Also refresh runtime/Git status so the Changes panel sees the newly dirty file.
+3. Workspace review action
+   - Add `查看变更` beside the saved file preview after a successful browser save.
+   - Route it through the existing Git Diff panel with automatic source selection.
+   - Show inline status while the diff is opening.
+4. Regression and smoke
+   - Extend Web marker coverage for saved-path state, status refresh, `查看变更`, and diff routing.
+   - Verify with JavaScript parse, focused/full Go tests, vet, whitespace check, HTTP smoke, browser smoke, and safety scans.
+
+### Completed
+
+- Added `workspaceLastSavedPath` to track the latest browser-saved file.
+- Save success now refreshes Workspace and runtime/Git status.
+- Added `openWorkspaceSavedDiff` and the `查看变更` action in the Workspace preview toolbar.
+- Added frontend marker coverage for the save-to-diff flow.
+- Fixed MCP client process lifetime so startup timeout cancellation does not kill an already initialized stdio MCP server.
+
+### Verification completed
+
+```powershell
+node - <embedded Web script parse smoke>
+go test -count=1 ./internal/app
+go test -count=1 ./internal/mcp
+go test -count=1 ./...
+go vet ./...
+git diff --check
+```
+
+Additional checks:
+- Restarted local Web server at `http://localhost:9876`.
+- Confirmed `/ping`, served save-to-diff markers, and safe `/api/status`.
+- Confirmed in-app browser Workspace preview, Changes panel, Diff controls, and zero console errors.
+
+### Current position
+
+- Web v0.6 Phase 3 is complete for saved-file diff review.
+- Remaining step before handoff: staged safety scan and local commit.

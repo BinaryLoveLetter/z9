@@ -54,7 +54,7 @@ func NewClient(cfg ClientConfig) *Client {
 
 // Connect 启动 MCP 服务进程并握手
 func (c *Client) Connect(ctx context.Context, cfg ClientConfig) error {
-	c.cmd = exec.CommandContext(ctx, cfg.Command, cfg.Args...)
+	c.cmd = exec.Command(cfg.Command, cfg.Args...)
 	if len(cfg.Env) > 0 {
 		c.cmd.Env = append([]string(nil), c.cmd.Environ()...)
 		for key, val := range cfg.Env {
@@ -81,6 +81,17 @@ func (c *Client) Connect(ctx context.Context, cfg ClientConfig) error {
 	if err := c.cmd.Start(); err != nil {
 		return fmt.Errorf("启动 MCP 进程失败: %w", err)
 	}
+	startupDone := make(chan struct{})
+	go func() {
+		select {
+		case <-ctx.Done():
+			if c.cmd != nil && c.cmd.Process != nil {
+				_ = c.cmd.Process.Kill()
+			}
+		case <-startupDone:
+		}
+	}()
+	defer close(startupDone)
 
 	// 发送 initialize 请求
 	result, err := c.sendRequest(ctx, MethodInitialize, InitializeParams{
