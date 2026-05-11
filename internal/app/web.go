@@ -3670,6 +3670,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
 .goal-strip{border-top:1px solid var(--border);border-bottom:1px solid var(--border);background:var(--bg2);padding:7px 16px;display:none;align-items:center;gap:8px;min-width:0;cursor:pointer;flex-shrink:0}.goal-strip.show{display:flex}.goal-strip:hover{background:var(--bg3)}.goal-dot{width:8px;height:8px;border-radius:999px;background:var(--border);flex:0 0 auto}.goal-strip.running .goal-dot{background:var(--accent);box-shadow:0 0 0 3px rgba(88,166,255,.12)}.goal-strip.queued .goal-dot,.goal-strip.paused .goal-dot{background:var(--orange)}.goal-strip.complete .goal-dot{background:var(--green)}.goal-strip.failed .goal-dot{background:var(--red)}.goal-strip-state{font-size:10px;text-transform:uppercase;border:1px solid var(--border);border-radius:999px;padding:1px 6px;font-family:var(--mono);white-space:nowrap;color:var(--text2)}.goal-strip.running .goal-strip-state{color:var(--accent);border-color:rgba(88,166,255,.45)}.goal-strip.queued .goal-strip-state,.goal-strip.paused .goal-strip-state{color:var(--orange);border-color:rgba(210,153,29,.45)}.goal-strip.complete .goal-strip-state{color:var(--green);border-color:rgba(63,185,80,.45)}.goal-strip.failed .goal-strip-state{color:var(--red);border-color:rgba(248,81,73,.45)}.goal-strip-title{font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}.goal-strip-meta{font-family:var(--mono);font-size:11px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:38%}
 .step-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;margin-bottom:8px}.step-input{width:100%;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);padding:7px 9px;font-size:12px;outline:none;min-width:0}.step-input:focus{border-color:var(--accent)}.step-list{display:flex;flex-direction:column;gap:8px}.step-row{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:8px;display:grid;gap:5px}.step-row.persisted{border-color:rgba(88,166,255,.25)}.step-row.current{border-color:rgba(88,166,255,.6);box-shadow:0 0 0 1px rgba(88,166,255,.18);background:rgba(88,166,255,.06)}.step-title{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text);min-width:0}.step-title span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.step-meta{font-size:11px;color:var(--text2);font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.step-actions,.step-detail-actions{display:flex;gap:5px;flex-wrap:wrap}.step-action{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:5px;padding:2px 6px;font-size:10px;cursor:pointer}.step-action:hover{border-color:var(--accent);color:var(--text)}.step-detail-editor{border:1px solid var(--border);border-radius:6px;background:var(--bg2);padding:7px;display:grid;gap:6px}.step-detail-label{font-size:11px;color:var(--text2);text-transform:uppercase}.step-detail-input{width:100%;min-height:58px;resize:vertical;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);padding:7px 9px;font-size:12px;line-height:1.45;outline:none}.step-detail-input:focus{border-color:var(--accent)}.step-state{font-size:10px;text-transform:uppercase;border:1px solid var(--border);border-radius:999px;padding:1px 6px;white-space:nowrap}.step-state.pending{color:var(--text2)}.step-state.running,.step-state.retrying{color:var(--accent);border-color:rgba(88,166,255,.45)}.step-state.complete{color:var(--green);border-color:rgba(63,185,80,.45)}.step-state.failed{color:var(--red);border-color:rgba(248,81,73,.45)}.step-state.skipped,.test-state.skipped,.chg-kind.git{color:var(--orange);border-color:rgba(210,153,29,.45)}
 .step-review{border:1px solid rgba(48,54,61,.75);border-radius:6px;background:rgba(13,17,23,.62);padding:7px;display:grid;gap:5px}.step-review.running{border-color:rgba(88,166,255,.35)}.step-review.complete{border-color:rgba(63,185,80,.35)}.step-review.failed,.step-review.canceled{border-color:rgba(248,81,73,.35)}.step-review-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-family:var(--mono);font-size:11px;color:var(--text2)}.step-review-meta{font-size:11px;color:var(--text2);line-height:1.4;word-break:break-word}.step-review-actions,.step-review-suggestions{display:flex;gap:5px;flex-wrap:wrap}.suggestion-chip{border:1px solid rgba(88,166,255,.28);background:rgba(88,166,255,.08);color:var(--accent);border-radius:999px;padding:2px 7px;font-size:10px;cursor:pointer}.suggestion-chip:hover{border-color:var(--accent);color:#fff}.review-list{display:flex;flex-direction:column;gap:8px}.review-row{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:8px;display:grid;gap:6px;cursor:pointer}.review-row:hover,.review-row.active{border-color:var(--accent);box-shadow:0 0 0 1px rgba(88,166,255,.12)}.review-top{display:flex;align-items:center;gap:7px;min-width:0}.review-title{font-size:12px;color:var(--text);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.review-meta{font-family:var(--mono);font-size:11px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.review-detail{font-size:11px;color:var(--text2);line-height:1.45;word-break:break-word}.review-actions{display:flex;gap:5px;flex-wrap:wrap}
+.review-tools{display:grid;gap:8px;margin-bottom:10px}.review-search{width:100%;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);padding:7px 9px;font-size:12px;outline:none}.review-search:focus{border-color:var(--accent)}.review-filters{display:flex;gap:6px;flex-wrap:wrap}.review-filter{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:999px;padding:3px 8px;font-size:11px;cursor:pointer}.review-filter.active{background:var(--accent);border-color:var(--accent);color:#fff}.review-filter:hover{border-color:var(--accent);color:var(--text)}
 .perm{border-left:3px solid var(--orange)}.perm .tc-bd{display:block}.perm.resolved,.perm.allowed{border-left-color:var(--green)}.perm.denied,.perm.canceled{border-left-color:var(--red)}.perm.resolved .sp,.perm.denied .sp,.perm.canceled .sp{animation:none;border-color:transparent}.perm.allowed .sp::before{content:'V';color:var(--green);font-size:12px}.perm.denied .sp::before,.perm.canceled .sp::before{content:'X';color:var(--red);font-size:12px}.perm-diff{margin-top:10px;border:1px solid var(--border);border-radius:6px;overflow:hidden;background:var(--bg)}.perm-meta{padding:6px 10px;border-bottom:1px solid var(--border);font-size:12px;color:var(--text2);font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.perm-diff-body{margin:0;max-height:260px;overflow:auto;background:#0d1117;font-family:var(--mono);font-size:12px;line-height:1.45}.perm-line{display:block;padding:1px 10px;white-space:pre-wrap;word-break:break-word}.perm-line.add{color:var(--green);background:rgba(63,185,80,.08)}.perm-line.remove{color:var(--red);background:rgba(248,81,73,.08)}.perm-line.context{color:var(--text2)}.perm-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.perm-actions button{padding:6px 10px;border:1px solid var(--border);border-radius:6px;background:var(--bg3);color:var(--text);cursor:pointer;font-size:12px}.perm-actions button:hover{border-color:var(--accent)}.perm-actions button.deny:hover{border-color:var(--red);color:var(--red)}.perm-res{margin-top:8px;font-size:12px;color:var(--text2)}
 .tb{display:flex;align-items:center;gap:10px;margin:14px 0;color:var(--text2)}.tb::before,.tb::after{content:'';flex:1;height:1px;background:var(--border)}.tb span{font-size:11px;font-weight:600;white-space:nowrap}
 .eb{background:rgba(248,81,73,.08);border:1px solid rgba(248,81,73,.3);border-radius:var(--radius);padding:10px 14px;margin:8px 0;font-size:13px;color:var(--text);display:grid;gap:5px;max-width:min(95%,760px)}.eb-title{font-size:11px;text-transform:uppercase;font-weight:700;color:var(--red)}.eb-body{line-height:1.45}.eb-detail{font-family:var(--mono);font-size:11px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -3896,6 +3897,10 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
     </div>
     <div class="sec" data-panel="review">
       <div class="sec-hd"><span>运行复盘</span><span id="reviewCount">0</span></div>
+      <div class="review-tools">
+        <input class="review-search" id="reviewSearch" placeholder="搜索复盘..." oninput="renderRunReviews()">
+        <div class="review-filters" id="reviewFilters"></div>
+      </div>
       <div class="review-list" id="reviewList"><div class="empty">暂无步骤复盘</div></div>
     </div>
     <div class="sec" data-panel="workspace">
@@ -3946,6 +3951,7 @@ var currentGoalStepRun=null;
 var stepRunReviews=[];
 var stepRunSeq=0;
 var selectedStepRunReviewID='';
+var reviewFilter='all';
 var inspectorTab='runtime';
 var inspectorCollapsed=false;
 var mobileView='chat';
@@ -4119,6 +4125,11 @@ function goalFilterLabel(name){
 function gitGroupLabel(name){
   var labels={all:'全部',mixed:'混合',staged:'已暂存',unstaged:'未暂存',untracked:'未跟踪',changed:'已变更'};
   return labels[String(name||'changed')]||String(name||'已变更');
+}
+
+function reviewFilterLabel(name){
+  var labels={all:'全部',running:'运行中',complete:'完成',failed:'失败',canceled:'已取消',changed:'有变更',tested:'有测试'};
+  return labels[String(name||'all')]||String(name||'全部');
 }
 
 function gitSourceLabel(name){
@@ -6145,21 +6156,168 @@ function focusStepRunReviewTest(review){
   if(test&&test.callId)focusToolCard(test.callId);
 }
 
+function stepRunReviewStorageKey(){
+  return 'z9.stepRunReviews.'+String(sid||'local');
+}
+
+function safeReviewString(value,limit){
+  limit=Number(limit)||180;
+  return clientSafeText(String(value||'')).substring(0,limit);
+}
+
+function sanitizeStepRunReview(review){
+  review=review||{};
+  var files=[];
+  var rawFiles=Array.isArray(review.files)?review.files:[];
+  for(var i=0;i<rawFiles.length&&i<8;i++){
+    var file=rawFiles[i]||{};
+    files.push({
+      file:safeReviewString(file.file,220),
+      kind:safeReviewString(file.kind,40),
+      summary:safeReviewString(file.summary,160),
+      callId:safeReviewString(file.callId,80),
+      time:Number(file.time)||0
+    });
+  }
+  var tests=[];
+  var rawTests=Array.isArray(review.tests)?review.tests:[];
+  for(var j=0;j<rawTests.length&&j<4;j++){
+    var test=rawTests[j]||{};
+    var packages=Array.isArray(test.packages)?test.packages:[];
+    var failures=Array.isArray(test.failures)?test.failures:[];
+    tests.push({
+      command:safeReviewString(test.command,180),
+      status:safeReviewString(test.status,40),
+      packages:packages.slice(0,10).map(function(pkg){
+        if(pkg&&typeof pkg==='object')return {package:safeReviewString(pkg.package||pkg.name,160),status:safeReviewString(pkg.status,40),duration:safeReviewString(pkg.duration,40)};
+        return {package:safeReviewString(pkg,160),status:'',duration:''};
+      }),
+      failures:failures.slice(0,5).map(function(f){return safeReviewString(f,180);}),
+      callId:safeReviewString(test.callId,80),
+      time:Number(test.time)||0
+    });
+  }
+  return {
+    id:safeReviewString(review.id,80)||'step_run_'+(++stepRunSeq),
+    request_id:safeReviewString(review.request_id,80),
+    goal_id:safeReviewString(review.goal_id,120),
+    step_id:safeReviewString(review.step_id,120),
+    title:safeReviewString(review.title||'步骤',120),
+    status:safeReviewString(review.status||'running',40),
+    started_at:Number(review.started_at)||Date.now(),
+    ended_at:Number(review.ended_at)||0,
+    files:files,
+    tests:tests,
+    error:safeReviewString(review.error,180)
+  };
+}
+
+function maxStepRunSeq(reviews){
+  var max=0;
+  reviews=reviews||[];
+  for(var i=0;i<reviews.length;i++){
+    var m=String((reviews[i]&&reviews[i].id)||'').match(/^step_run_(\d+)$/);
+    if(m)max=Math.max(max,Number(m[1])||0);
+  }
+  return max;
+}
+
+function persistStepRunReviews(){
+  try{
+    var safe=(stepRunReviews||[]).slice(0,24).map(sanitizeStepRunReview);
+    localStorage.setItem(stepRunReviewStorageKey(),JSON.stringify(safe));
+  }catch(e){}
+}
+
+function loadStepRunReviews(){
+  try{
+    var raw=localStorage.getItem(stepRunReviewStorageKey());
+    var parsed=raw?JSON.parse(raw):[];
+    stepRunReviews=Array.isArray(parsed)?parsed.slice(0,24).map(sanitizeStepRunReview):[];
+    stepRunSeq=Math.max(stepRunSeq,maxStepRunSeq(stepRunReviews));
+    if(selectedStepRunReviewID&&!stepRunReviewByID(selectedStepRunReviewID))selectedStepRunReviewID='';
+  }catch(e){
+    stepRunReviews=[];
+  }
+}
+
 function renderRunReviews(){
   var host=document.getElementById('reviewList');if(!host)return;
-  setText('reviewCount',stepRunReviews.length+' 条');
+  renderReviewFilters();
+  var reviews=reviewFilteredReviews();
+  var search=(document.getElementById('reviewSearch')||{}).value||'';
+  setText('reviewCount',(search.trim()||reviewFilter!=='all')?(reviews.length+'/'+stepRunReviews.length):stepRunReviews.length+' 条');
   if(selectedStepRunReviewID&&!stepRunReviewByID(selectedStepRunReviewID))selectedStepRunReviewID='';
   host.innerHTML='';
-  if(!stepRunReviews.length){
+  if(!reviews.length){
     var empty=document.createElement('div');
     empty.className='empty';
-    empty.textContent='暂无步骤复盘';
+    empty.textContent=stepRunReviews.length?'没有匹配的步骤复盘':'暂无步骤复盘';
     host.appendChild(empty);
     return;
   }
-  for(var i=0;i<stepRunReviews.length&&i<24;i++){
-    host.appendChild(runReviewRow(stepRunReviews[i]||{}));
+  for(var i=0;i<reviews.length&&i<24;i++){
+    host.appendChild(runReviewRow(reviews[i]||{}));
   }
+}
+
+function renderReviewFilters(){
+  var host=document.getElementById('reviewFilters');if(!host)return;
+  var counts={all:stepRunReviews.length,running:0,complete:0,failed:0,canceled:0,changed:0,tested:0};
+  for(var i=0;i<stepRunReviews.length;i++){
+    var review=stepRunReviews[i]||{};
+    var status=String(review.status||'').toLowerCase();
+    if(status==='complete'||status==='completed')counts.complete++;
+    else if(status==='failed')counts.failed++;
+    else if(status==='canceled'||status==='cancelled')counts.canceled++;
+    else if(status==='running')counts.running++;
+    if(review.files&&review.files.length)counts.changed++;
+    if(review.tests&&review.tests.length)counts.tested++;
+  }
+  var order=['all','running','complete','failed','canceled','changed','tested'];
+  host.innerHTML='';
+  for(var j=0;j<order.length;j++){
+    var key=order[j];
+    var b=document.createElement('button');
+    b.className='review-filter'+(reviewFilter===key?' active':'');
+    b.type='button';
+    b.textContent=reviewFilterLabel(key)+' '+(counts[key]||0);
+    b.onclick=(function(v){return function(){reviewFilter=v;renderRunReviews();};})(key);
+    host.appendChild(b);
+  }
+}
+
+function reviewFilteredReviews(){
+  var q=((document.getElementById('reviewSearch')||{}).value||'').toLowerCase().trim();
+  var out=[];
+  for(var i=0;i<stepRunReviews.length;i++){
+    var review=stepRunReviews[i]||{};
+    if(!reviewMatchesFilter(review,reviewFilter))continue;
+    if(q&&reviewSearchText(review).indexOf(q)<0)continue;
+    out.push(review);
+  }
+  return out;
+}
+
+function reviewMatchesFilter(review,filter){
+  filter=String(filter||'all');
+  if(filter==='all')return true;
+  var status=String((review&&review.status)||'').toLowerCase();
+  if(filter==='complete')return status==='complete'||status==='completed';
+  if(filter==='canceled')return status==='canceled'||status==='cancelled';
+  if(filter==='changed')return !!(review&&review.files&&review.files.length);
+  if(filter==='tested')return !!(review&&review.tests&&review.tests.length);
+  return status===filter;
+}
+
+function reviewSearchText(review){
+  review=review||{};
+  var bits=[review.title,review.status,review.goal_id,review.step_id,review.error];
+  var files=review.files||[];
+  for(var i=0;i<files.length;i++)bits.push(files[i].file,files[i].kind,files[i].summary);
+  var tests=review.tests||[];
+  for(var j=0;j<tests.length;j++)bits.push(tests[j].command,tests[j].status,(tests[j].failures||[]).join(' '));
+  return bits.join(' ').toLowerCase();
 }
 
 function runReviewRow(review){
@@ -6405,6 +6563,7 @@ function beginStepRunReview(stepRun,requestID){
   if(stepRunReviews.length>24)stepRunReviews=stepRunReviews.slice(0,24);
   selectedStepRunReviewID=review.id;
   currentGoalStepRun={goal_id:review.goal_id,step_id:review.step_id,title:review.title,source:stepRun.source||'goal_step',request_id:review.request_id,review_id:review.id};
+  persistStepRunReviews();
   renderSteps();
   renderRunReviews();
   return review;
@@ -6433,6 +6592,7 @@ function finishCurrentStepRunReview(status,error){
     review.ended_at=Date.now();
   }
   currentGoalStepRun=null;
+  persistStepRunReviews();
   renderSteps();
   renderRunReviews();
 }
@@ -6447,6 +6607,7 @@ function failPendingStepRunReview(stepRun,error){
   }
   currentGoalStepRun=null;
   pendingGoalStepRun=null;
+  persistStepRunReviews();
   renderSteps();
   renderRunReviews();
 }
@@ -6460,6 +6621,7 @@ function attachChangeToCurrentStepRun(change){
   }
   files.unshift({file:change.file,kind:change.kind,summary:change.summary,callId:change.callId,time:change.time});
   review.files=files.slice(0,8);
+  persistStepRunReviews();
   renderSteps();
   renderRunReviews();
 }
@@ -6470,6 +6632,7 @@ function attachTestToCurrentStepRun(test){
   var tests=review.tests||[];
   tests.unshift({command:test.command,status:test.status,packages:test.packages||[],failures:test.failures||[],callId:test.callId,time:test.time});
   review.tests=tests.slice(0,4);
+  persistStepRunReviews();
   renderSteps();
   renderRunReviews();
 }
@@ -6487,6 +6650,7 @@ function updateCurrentStepRunFromGoal(goal){
     else if(status==='running'||status==='retrying')review.status='running';
     var err=String(step.last_error||step.detail||'');
     if(err&&review.status==='failed')review.error=err.substring(0,180);
+    persistStepRunReviews();
     renderRunReviews();
     return;
   }
@@ -7108,7 +7272,7 @@ function loadSession(id){
   });
 }
 function restoreC(){
-  toolCards={};changes=[];testSummaries=[];planSteps=[];changeSeq=0;stepSeq=0;activeGoal=null;stepDetailEditor=null;pendingGoalStepRun=null;currentGoalStepRun=null;stepRunReviews=[];stepRunSeq=0;selectedStepRunReviewID='';renderChanges();renderTests();renderGoals();renderSteps();renderRunReviews();renderGoalStrip();
+  toolCards={};changes=[];testSummaries=[];planSteps=[];changeSeq=0;stepSeq=0;activeGoal=null;stepDetailEditor=null;pendingGoalStepRun=null;currentGoalStepRun=null;stepRunReviews=[];stepRunSeq=0;selectedStepRunReviewID='';loadStepRunReviews();renderChanges();renderTests();renderGoals();renderSteps();renderRunReviews();renderGoalStrip();
   M.innerHTML='';var s=curS();
   if(s&&s.msgs&&s.msgs.length){for(var i=0;i<s.msgs.length;i++){var m=s.msgs[i];if(m.role==='user')addBlk('user',m.content);else if(m.role==='assistant')addBlk('assistant',m.content);else if(m.role==='turn')addTB(m.content);}}
   else{showWelcome();}
@@ -7293,7 +7457,7 @@ function handleEv(d){
 
 function setInfo(t){var el=document.getElementById('sInfo');if(el)el.textContent=t;renderWelcome();}
 
-function clearChat(){M.innerHTML='';streamBuf='';curBlock=null;toolCards={};changes=[];testSummaries=[];planSteps=[];changeSeq=0;stepSeq=0;activeGoal=null;stepDetailEditor=null;pendingGoalStepRun=null;currentGoalStepRun=null;stepRunReviews=[];stepRunSeq=0;selectedStepRunReviewID='';renderChanges();renderTests();renderGoals();renderSteps();renderRunReviews();renderGoalStrip();persistC();sd();}
+function clearChat(){M.innerHTML='';streamBuf='';curBlock=null;toolCards={};changes=[];testSummaries=[];planSteps=[];changeSeq=0;stepSeq=0;activeGoal=null;stepDetailEditor=null;pendingGoalStepRun=null;currentGoalStepRun=null;stepRunReviews=[];stepRunSeq=0;selectedStepRunReviewID='';persistStepRunReviews();renderChanges();renderTests();renderGoals();renderSteps();renderRunReviews();renderGoalStrip();persistC();sd();}
 function handleExit(msg){
   if(curBlock)endBlk();
   addComp(msg||'会话已关闭');

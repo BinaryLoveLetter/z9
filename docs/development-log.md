@@ -2640,3 +2640,61 @@ Secret handling:
 Current position:
 - Web v0.5 Phase 2 is complete for the planned Review panel and next-step suggestion chips.
 - Remaining planned Web v0.5 opportunity: optional persistence for sanitized Step Run review summaries and optional Review panel filtering.
+
+## 2026-05-11 Web v0.5 Phase 3: Review persistence and filtering
+
+### Detailed execution plan
+
+1. Safe local persistence
+   - Persist only sanitized Step Run review summaries in browser `localStorage`.
+   - Scope the storage key by session id so separate browser sessions do not overwrite each other.
+   - Restore saved reviews when chat state is restored, and reset sequence ids from restored data.
+2. Review data sanitizer
+   - Keep compact review metadata only: id, Goal/Step ids, title, status, timestamps, safe file summaries, safe test summaries, and safe error text.
+   - Truncate user-visible strings before persistence and avoid storing raw stream or tool output.
+   - Limit retained reviews to the latest 24 items.
+3. Review panel filters
+   - Add a search box to the Review panel.
+   - Add filter chips for all, running, complete, failed, canceled, changed, and tested reviews.
+   - Show filtered counts and a dedicated empty state when no review matches the current filter.
+4. Lifecycle integration
+   - Persist after review creation, completion, failure, cancellation, Goal update, file change attachment, and test attachment.
+   - Clear persisted reviews when the user clears chat.
+   - Keep existing Step review cards and Command Center routes working with restored data.
+5. Regression and smoke
+   - Add Web template marker coverage for persistence helpers, search/filter UI, storage key usage, restore wiring, and localized labels.
+   - Verify with targeted Web tests, full Go tests, vet, whitespace check, JavaScript parse smoke, HTTP smoke, browser smoke, and diff secret scans.
+
+### Completed
+
+- Added sanitized `localStorage` persistence for Step Run review summaries.
+- Added session-scoped review storage keys, restore loading, sequence recovery, and clear-chat cleanup.
+- Added Review panel search and filter chips with localized labels and filtered-count feedback.
+- Added filter matching for run status, changed reviews, and tested reviews.
+- Updated Web marker tests for persistence helpers, restore wiring, search/filter controls, and localized empty states.
+
+### Verification
+
+```powershell
+node -e "const fs=require('fs'); const s=fs.readFileSync('internal/app/web.go','utf8'); const m=s.match(/<script>([\s\S]*?)<\/script>/); if(!m) throw new Error('script not found'); new Function(m[1]); console.log('js parse ok');"
+go test -count=1 ./internal/app
+go test -count=1 ./...
+go vet ./...
+git diff --check
+```
+
+Additional checks:
+- Restarted local Web server at `http://localhost:9876`.
+- Confirmed `/ping` returns 200.
+- Confirmed the served page includes review persistence and filtering markers.
+- Confirmed `/api/status` does not expose key-like values.
+- Confirmed the in-app browser can open the Review panel and see the search/filter controls without console errors.
+
+Secret handling:
+- Scanned the code and documentation diff for key-like `sk-...`, bearer-token, and direct credential assignment patterns.
+- No real API key, token, password, or private value was written to tracked code, tests, or documentation.
+- Persisted review data stores compact UI metadata only and does not store raw tool output or credentials.
+
+Current position:
+- Web v0.5 Phase 3 is complete for browser-local Review persistence and filtering.
+- Remaining optional opportunity: export/copy review summaries or add server-side review history if cross-device persistence becomes a requirement.

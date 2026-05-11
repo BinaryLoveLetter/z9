@@ -1201,6 +1201,50 @@ Remaining product opportunities:
 - Restarted local Web server at `http://localhost:9876`.
 - Confirmed `/ping`, served extraction markers, and safe `/api/status` credential metadata.
 
+## 2026-05-11 Web v0.5 Phase 3 detailed plan: Review persistence and filtering
+
+Status: completed and ready to commit.
+
+Goal:
+- Preserve Step Run review summaries across Web reloads and session switches.
+- Make the Review panel useful once more than a few reviews exist by adding search and focused filters.
+- Keep persisted content limited to sanitized UI metadata, not raw tool output or credential values.
+
+Execution plan:
+1. Session-scoped persistence
+   - Store Step Run reviews under a localStorage key derived from the current Web session id.
+   - Load the current session's reviews during chat/session restoration.
+   - Clear the current session's stored reviews when the chat is cleared.
+2. Safe review sanitization
+   - Persist only compact review metadata: ids, title, status, timestamps, changed file path summaries, test status summaries, and safe error text.
+   - Redact secret-like text through the existing client-safe text path before saving.
+   - Retain the existing 24-review runtime limit.
+3. Review panel filtering
+   - Add a search input for title, Goal id, Step id, status, files, test summaries, and error text.
+   - Add filter chips for all, running, complete, failed, canceled, changed, and tested reviews.
+   - Show filtered counts without mutating the underlying review list.
+4. Regression and safety
+   - Extend Web template marker coverage for persistence helpers, search/filter controls, and restore/clear hooks.
+   - Run targeted Web tests, full Go tests, vet, JavaScript parse smoke, whitespace check, HTTP smoke, browser smoke, and diff secret scan.
+
+Completed:
+- Added `stepRunReviewStorageKey`, `sanitizeStepRunReview`, `persistStepRunReviews`, and `loadStepRunReviews`.
+- Wired persistence into review creation, completion, failure, change/test attachment, Goal status updates, session restoration, and chat clearing.
+- Added Review panel search and filter chips with live counts.
+- Added marker coverage for storage, filtering, restore, and no raw secret persistence expectations.
+
+Verification completed:
+- JavaScript parse smoke for the embedded Web script.
+- `go test -count=1 ./internal/app`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+- Diff secret scan for key-like `sk-...`, bearer-token, and direct credential assignment patterns.
+
+Remaining product opportunities:
+- Add a small Review export/copy summary action if users start sharing run outcomes outside the app.
+- Consider server-side persistence later if review history needs to follow users across browsers.
+
 ## 2026-05-11 Web v0.4 Phase 3 detailed plan: Goal Step execution entry points
 
 Status: completed and ready to commit.
