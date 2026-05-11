@@ -3349,3 +3349,60 @@ Secret handling:
 
 - Web v0.9 Phase 3 is complete for composer workflow guardrails and command safety affordances.
 - Recommended next stage: Web v0.9 Phase 4, mobile density and long-session navigation polish.
+
+## 2026-05-12 Web v0.9 Phase 4: Mobile density and long-session navigation polish
+
+### Detailed execution plan
+
+1. Mobile density
+   - Reduce header/nav/tool/input vertical pressure on narrow screens.
+   - Tighten quickbar, starter chips, composer, status panel, and mobile session overlay spacing.
+   - Keep all panels scrollable without letting nested content push the viewport.
+2. Long chat navigation
+   - Add lightweight top/bottom scroll controls that appear only when the chat has meaningful scroll depth.
+   - Keep the new-content pill tied to unpinned streaming behavior so pinned-bottom users are not interrupted.
+   - Preserve focus recovery to the composer after jumping to latest.
+3. Session sidebar comfort
+   - Make the active session visually stronger.
+   - Automatically keep the active session in view after the session list rerenders or mobile session view opens.
+   - Reduce mobile session tools height so the session list remains reachable.
+4. Inspector/status small-screen polish
+   - Tighten inspector header, panel summary, and sections on narrow screens.
+   - Preserve existing panel summary behavior and status tabs.
+5. Regression and smoke
+   - Extend Web marker tests for the new scroll tools, session active-state affordance, mobile density rules, and active-session auto-positioning.
+   - Verify with JavaScript parse, focused Web tests, full Go tests, vet, HTTP smoke, browser smoke, whitespace check, and secret scans.
+
+### Completed
+
+- Added `scrollTools` with `顶部` and `底部` actions beside the existing new-content pill.
+- Added `scrollMetrics`, `updateScrollTools`, and `jumpToTop` while preserving `jumpToLatest` and pinned-bottom auto-scroll behavior.
+- Strengthened the active session style and added `scrollActiveSessionIntoView` after session list renders and mobile session view opens.
+- Tightened mobile layout density for nav, quickbar, starter chips, session tools, inspector summary, message padding, and composer controls.
+- Added marker coverage in `TestChatPageLayoutCSSSupportsScrollablePanels` for Phase 4 scroll/navigation/density behavior.
+
+### Verification
+
+```powershell
+node - <embedded Web script parse smoke>
+go test -count=1 ./internal/app -run "TestChatPage(LayoutCSSSupportsScrollablePanels|DraftSourceMarkers|TaskLauncherMarkers)"
+go test -count=1 ./...
+go vet ./...
+git diff --check
+```
+
+Additional checks:
+- Restarted local Web server at `http://localhost:9876`.
+- Confirmed HTTP `/ping` returned `ok`.
+- Confirmed served page contains `scrollTools`, `updateScrollTools`, and `scrollActiveSessionIntoView` markers.
+- Confirmed `/api/status` did not expose key-like values.
+- In-app browser smoke confirmed the page reloads, `scrollTools`, `newUpdates`, and `sList` exist, and browser console error count is `0`.
+
+Secret handling:
+- No real API key, token, password, bearer value, or private value was written to tracked code, tests, or documentation.
+- Runtime smoke used only the existing `DEEPSEEK_API_KEY` environment variable location and did not print or persist its value.
+
+### Current position
+
+- Web v0.9 Phase 4 is complete for mobile density and long-session navigation polish.
+- Recommended next stage: Web v0.9 Phase 5, inspector panel detail polish and empty-state consistency.

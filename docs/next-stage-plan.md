@@ -1148,6 +1148,59 @@ Verification completed:
 - `git diff --check`
 - JavaScript parse smoke for the embedded Web script.
 
+## 2026-05-12 Web v0.9 Phase 4 detailed plan: Mobile density and long-session navigation polish
+
+Status: completed and ready to commit.
+
+Goal:
+- Improve the daily-use feel of the Web UI on small screens and long-running sessions.
+- Make long chat history and long session lists easier to navigate without adding backend scope.
+- Preserve the existing chat, inspector, command, and Goal workflows.
+
+Execution plan:
+1. Mobile density
+   - Reduce mobile header/nav/tool/input vertical pressure.
+   - Tighten quickbar, starter chips, composer, panel summary, and status-section spacing.
+   - Keep sidebar, chat, and inspector panels scroll-contained.
+2. Long chat navigation
+   - Add a small top/bottom scroll tool group near the chat viewport controls.
+   - Show it only when the message area has meaningful scroll depth and the user is away from the top.
+   - Keep the new-content pill for unpinned incoming content and preserve jump-to-latest focus behavior.
+3. Session navigation
+   - Strengthen active-session styling.
+   - Keep the active session scrolled into view after rerendering and after opening mobile session view.
+   - Reduce mobile session-tools height so the list remains usable.
+4. Inspector/status small-screen polish
+   - Tighten inspector top bar, panel summary, and section padding on narrow screens.
+   - Avoid changing backend status payloads or panel data models.
+5. Regression and smoke
+   - Add Web template markers for the scroll tools, scroll helpers, active-session auto-positioning, and mobile density overrides.
+   - Verify with JavaScript parse, focused Web tests, full Go tests, vet, HTTP smoke, browser smoke, whitespace check, and secret scans.
+
+Completed:
+- Added `scrollTools` with `顶部` and `底部` actions.
+- Added `scrollMetrics`, `updateScrollTools`, `jumpToTop`, and active-session auto-positioning.
+- Tightened mobile CSS for header/nav/session tools/quickbar/starter/messages/inspector/composer.
+- Strengthened `.si.active` visual feedback.
+- Updated `TestChatPageLayoutCSSSupportsScrollablePanels` marker coverage.
+
+Verification completed:
+- `node - <embedded Web script parse smoke>`
+- `go test -count=1 ./internal/app -run "TestChatPage(LayoutCSSSupportsScrollablePanels|DraftSourceMarkers|TaskLauncherMarkers)"`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+- HTTP smoke for `/ping`, `/`, and `/api/status`.
+- In-app browser smoke for page reload, required nodes, and console errors.
+
+Secret handling:
+- No real API key, token, password, bearer value, or private value was written to tracked files.
+- Credential notes remain limited to environment variable names only.
+
+Current position:
+- Web v0.9 Phase 4 is complete for mobile density and long-session navigation polish.
+- Recommended next stage: Web v0.9 Phase 5, inspector panel detail polish and empty-state consistency.
+
 ## 2026-05-11 Web v0.8 Phase 1 detailed plan: Delivery check panel
 
 Status: completed and ready to commit.
