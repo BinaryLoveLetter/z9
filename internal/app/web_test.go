@@ -1959,11 +1959,13 @@ func TestChatPageCommandCenterMarkers(t *testing.T) {
 		"add('command',c.name||''",
 		"add('session',ss.title||ss.id",
 		"add('goal',goal.description||goal.id",
+		"add('step',step.title||stepID",
 		"add('git',file.path||'-'",
 		"gitFileMetaText(file)",
 		"add('file',entry.path||entry.name",
 		"add('change',change.file||'-'",
 		"openInspectorPanel('goal')",
+		"prepareGoalStepRun(parts[1]||'')",
 		"openWorkspaceFile(item.payload)",
 		"openGitDiff(item.payload)",
 		"openInspectorPanel('changes')",
@@ -1972,6 +1974,44 @@ func TestChatPageCommandCenterMarkers(t *testing.T) {
 	for _, marker := range required {
 		if !strings.Contains(chatPage, marker) {
 			t.Fatalf("chat page missing command center marker %q", marker)
+		}
+	}
+}
+
+func TestChatPageGoalStepExecutionMarkers(t *testing.T) {
+	required := []string{
+		"actions.push(['execute','执行']);",
+		"if(a==='execute')prepareGoalStepRun(id);",
+		"function goalStepByID",
+		"function goalStepRunPrompt",
+		"function prepareGoalStepRun",
+		"function fillGoalStepPrompt",
+		"请继续执行当前 Goal 的这个步骤：",
+		"要求：",
+		"existing+'\\n\\n---\\n'+text",
+		"setInfo('已填入步骤执行：'",
+		"function commandCenterStepPriority",
+		"add('step',step.title||stepID",
+		"'goal-step',goal.id+'|'+stepID",
+		"aliases:[step.title,step.detail,step.status,goal.description,goal.id,stepID,'goal step','步骤执行','执行步骤']",
+		"if(kind==='goal'||kind==='step')return 'goals';",
+		"if(kind==='step')return 24;",
+		"prepareGoalStepRun(parts[1]||'')",
+		"commandCenterKindLabel(kind)",
+		"step:'步骤'",
+	}
+	for _, marker := range required {
+		if !strings.Contains(chatPage, marker) {
+			t.Fatalf("chat page missing goal step execution marker %q", marker)
+		}
+	}
+	forbidden := []string{
+		"prepareGoalStepRun(parts[1]||'');doSend()",
+		"fillGoalStepPrompt(text,step);doSend()",
+	}
+	for _, marker := range forbidden {
+		if strings.Contains(chatPage, marker) {
+			t.Fatalf("goal step execution should fill composer without auto-sending, found %q", marker)
 		}
 	}
 }

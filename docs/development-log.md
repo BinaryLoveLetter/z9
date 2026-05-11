@@ -2364,6 +2364,53 @@ Additional checks:
 Secret handling:
 - No real API key, token, or private value was written to tracked code, tests, or documentation.
 
+## 2026-05-11 Web v0.4 Phase 3: Goal Step execution entry points
+
+### Detailed execution plan
+
+1. Step execution prompt
+   - Generate a focused Chinese execution prompt from current Goal description, selected step title, and optional step detail.
+   - Include expectations for file inspection, minimal implementation, verification, development record updates, and final reporting.
+   - Append to existing composer text with `---` instead of overwriting user input.
+2. Steps panel action
+   - Add `执行` to Goal Step action rows.
+   - Resolve the selected step from the rendered step list.
+   - Fill the composer and show a status message; never auto-send.
+3. Command Center support
+   - Index persisted Goal Steps as Command Center items.
+   - Keep them grouped under Goal while giving them a `步骤` kind label.
+   - Add aliases for `goal step`, `步骤执行`, and `执行步骤`.
+4. Ranking
+   - Rank pending, retrying, and failed steps above completed or skipped steps.
+   - Include parent Goal priority so active Goals surface first.
+5. Verification
+   - Add template marker tests for helpers, action wiring, Command Center indexing/routing, ranking, and fill-only safety.
+   - Run targeted Web tests, full Go tests, vet, whitespace check, JS parse smoke, step prompt smoke, HTTP smoke, and secret scan.
+
+### Completed
+
+- Added `执行` action for Goal Steps in the right-side Steps panel.
+- Added `goalStepRunPrompt`, `prepareGoalStepRun`, and `fillGoalStepPrompt` helpers.
+- Added append-only composer fill behavior for step execution prompts.
+- Added Goal Step results to Command Center with status-aware ranking and activation routing.
+- Added Web template marker coverage for the Phase 3 flow.
+
+### Verification
+
+```powershell
+go test -count=1 ./internal/app
+go test -count=1 ./...
+go vet ./...
+git diff --check
+```
+
+Additional checks:
+- JavaScript parse smoke for the embedded Web script.
+- JavaScript step prompt behavior smoke.
+
+Secret handling:
+- No real API key, token, or private value was written to tracked code, tests, or documentation.
+
 ## 2026-05-11 Workspace open and Git compare pass
 
 ### Completed

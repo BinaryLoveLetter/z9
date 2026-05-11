@@ -3849,7 +3849,7 @@ function statusLabel(value){
 }
 
 function commandCenterKindLabel(kind){
-  var labels={command:'命令',task:'任务',session:'会话',goal:'Goal',git:'Git',file:'文件',change:'变更',item:'项目'};
+  var labels={command:'命令',task:'任务',step:'步骤',session:'会话',goal:'Goal',git:'Git',file:'文件',change:'变更',item:'项目'};
   return labels[String(kind||'item')]||String(kind||'项目');
 }
 
@@ -4216,6 +4216,13 @@ function collectCommandCenterItems(query){
   for(var g=0;g<goals.length;g++){
     var goal=goals[g]||{};
     add('goal',goal.description||goal.id,statusLabel(goal.status||'unknown')+' / '+shortGoalID(goal.id),'goal',goal.id,order++,{priority:commandCenterGoalPriority(goal),updatedAt:commandCenterTimestamp(goal.last_active_at||goal.updated_at),aliases:[goal.description,goal.id,goal.status]});
+    var steps=Array.isArray(goal.steps)?goal.steps:[];
+    for(var gs=0;gs<steps.length;gs++){
+      var step=steps[gs]||{};
+      var stepID=String(step.id||'');
+      if(!stepID)continue;
+      add('step',step.title||stepID,(goal.description||goal.id||'Goal')+' / '+statusLabel(step.status||'pending'),'goal-step',goal.id+'|'+stepID,order++,{priority:commandCenterStepPriority(step,goal),updatedAt:commandCenterTimestamp(step.updated_at||step.created_at||step.completed_at||goal.updated_at),aliases:[step.title,step.detail,step.status,goal.description,goal.id,stepID,'goal step','步骤执行','执行步骤']});
+    }
   }
   var queued=statusData&&statusData.goal_scheduler&&statusData.goal_scheduler.queued_goals?statusData.goal_scheduler.queued_goals:[];
   for(var qg=0;qg<queued.length;qg++){
@@ -4277,7 +4284,7 @@ function commandCenterMatch(q,kind,label,detail,aliases){
 function commandCenterGroupFor(kind){
   if(kind==='task')return 'tasks';
   if(kind==='command')return 'commands';
-  if(kind==='goal')return 'goals';
+  if(kind==='goal'||kind==='step')return 'goals';
   if(kind==='git'||kind==='change')return 'changes';
   if(kind==='file')return 'files';
   if(kind==='session')return 'sessions';
@@ -4340,9 +4347,20 @@ function commandCenterGoalPriority(goal){
   return 18;
 }
 
+function commandCenterStepPriority(step,goal){
+  var status=String((step&&step.status)||'pending');
+  var score=20;
+  if(status==='pending')score=45;
+  else if(status==='retrying'||status==='failed')score=38;
+  else if(status==='running')score=30;
+  else if(status==='complete'||status==='completed'||status==='skipped')score=6;
+  return score+Math.floor(commandCenterGoalPriority(goal)/3);
+}
+
 function commandCenterTypeBoost(kind){
   if(kind==='task')return 38;
   if(kind==='command')return 35;
+  if(kind==='step')return 24;
   if(kind==='session')return 22;
   if(kind==='goal')return 18;
   if(kind==='git')return 10;
@@ -4406,6 +4424,14 @@ function activateCommandCenterItem(idx){
     if(goal)activeGoal=goal;
     openInspectorPanel('goal');
     renderGoals();renderSteps();renderGoalStrip();
+    closeCommandCenter();
+  }else if(item.action==='goal-step'){
+    var parts=String(item.payload||'').split('|');
+    var stepGoal=findGoalByID(statusData.goals||[],parts[0]||'');
+    if(stepGoal)activeGoal=stepGoal;
+    openInspectorPanel('goal');
+    renderGoals();renderSteps();renderGoalStrip();
+    prepareGoalStepRun(parts[1]||'');
     closeCommandCenter();
   }else if(item.action==='git'){
     openGitDiff(item.payload);
@@ -5810,6 +5836,7 @@ function stepActionBar(step){
   bar.className='step-actions';
   var status=String(step.status||'pending');
   var actions=[];
+  actions.push(['execute','执行']);
   if(status==='pending'||status==='retrying')actions.push(['start','开始']);
   if(status==='running'||status==='retrying')actions.push(['done','完成'],['fail','失败']);
   if(status==='pending'||status==='failed')actions.push(['skip','跳过']);
@@ -5821,12 +5848,53 @@ function stepActionBar(step){
     b.className='step-action';
     b.textContent=label;
     b.onclick=(function(a,id){return function(){
-      if(a==='fail'||a==='skip')openStepDetail(a,id);
+      if(a==='execute')prepareGoalStepRun(id);
+      else if(a==='fail'||a==='skip')openStepDetail(a,id);
       else updateGoalStep(a,id,'');
     };})(action,step.id);
     bar.appendChild(b);
   }
   return bar;
+}
+
+function goalStepByID(stepID){
+  var steps=displaySteps();
+  stepID=String(stepID||'');
+  for(var i=0;i<steps.length;i++){
+    if(String((steps[i]&&steps[i].id)||'')===stepID)return steps[i];
+  }
+  return null;
+}
+
+function goalStepRunPrompt(step,goal){
+  step=step||{};
+  goal=goal||currentGoalForSteps()||{};
+  var lines=[
+    '请继续执行当前 Goal 的这个步骤：',
+    '',
+    'Goal：'+(goal.description||goal.id||'未命名 Goal'),
+    '步骤：'+(step.title||'未命名步骤')
+  ];
+  if(step.detail)lines.push('补充信息：'+step.detail);
+  lines.push('', '要求：', '- 先确认这一步需要改哪些文件或验证哪些行为。', '- 按项目现有风格完成最小必要改动。', '- 执行相关测试或冒烟检查。', '- 完成后更新开发记录并报告结果。');
+  return lines.join('\n');
+}
+
+function prepareGoalStepRun(stepID){
+  var goal=currentGoalForSteps();
+  var step=goalStepByID(stepID);
+  if(!goal||!goal.id){setInfo('暂无可执行步骤的活跃 Goal');return;}
+  if(!step){setInfo('找不到这个步骤');return;}
+  fillGoalStepPrompt(goalStepRunPrompt(step,goal),step);
+}
+
+function fillGoalStepPrompt(text,step){
+  if(!I||!text||exited)return;
+  var existing=I.value.trim();
+  if(existing&&existing!==text)text=existing+'\n\n---\n'+text;
+  I.value=text;
+  I.focus();
+  setInfo('已填入步骤执行：'+((step&&step.title)||'步骤'));
 }
 
 function stepDetailEditorEl(step){

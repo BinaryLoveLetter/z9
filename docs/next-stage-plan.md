@@ -1150,3 +1150,47 @@ Verification completed:
 - JavaScript extraction behavior smoke for numbered, bullet, and code-fence filtering.
 - Restarted local Web server at `http://localhost:9876`.
 - Confirmed `/ping`, served extraction markers, and safe `/api/status` credential metadata.
+
+## 2026-05-11 Web v0.4 Phase 3 detailed plan: Goal Step execution entry points
+
+Status: completed and ready to commit.
+
+Goal:
+- Close the Web workflow loop from task templates to extracted steps to executable next prompts.
+- Let a user run a persisted Goal Step without hand-copying its title or surrounding Goal context.
+- Keep execution safe and explicit: Step actions fill the composer only and never auto-send.
+
+Execution plan:
+1. Step execution prompt
+   - Build a focused Chinese prompt from current Goal description, step title, and optional step detail.
+   - Include execution expectations: inspect needed files, make minimal changes, run relevant verification, update development records, and report outcome.
+   - Append to existing composer text with `---` instead of overwriting user input.
+2. Steps panel integration
+   - Add an `执行` action to persisted step rows.
+   - Resolve the clicked step from the currently displayed step list.
+   - Fill the composer and show a clear status message.
+3. Command Center integration
+   - Index persisted Goal Steps as searchable Command Center items under the existing Goal group.
+   - Include aliases such as `goal step`, `步骤执行`, and `执行步骤`.
+   - Activating a step result selects the Goal, opens the Goal panel, and fills the composer without sending.
+4. Ranking and labels
+   - Prioritize pending/retrying/failed steps above completed or skipped steps.
+   - Add a `步骤` kind label while preserving the existing Goal grouping.
+5. Regression and smoke
+   - Add Web template marker coverage for step execution helpers, fill-only behavior, Command Center indexing, ranking, and activation.
+   - Verify with targeted Web tests, full Go tests, vet, whitespace check, JavaScript parse smoke, step prompt behavior smoke, HTTP smoke, and diff secret scan.
+
+Completed:
+- Added `执行` action to Goal Step rows.
+- Added `goalStepRunPrompt`, `prepareGoalStepRun`, and fill-only composer behavior for step execution.
+- Indexed Goal Steps in Command Center with status-aware ranking.
+- Added Command Center activation routing for `goal-step` items.
+- Added Web template marker coverage for the Phase 3 behavior.
+
+Verification completed:
+- `go test -count=1 ./internal/app`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+- JavaScript parse smoke for the embedded Web script.
+- JavaScript step prompt behavior smoke.
