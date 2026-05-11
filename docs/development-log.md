@@ -2535,3 +2535,58 @@ Secret handling:
 Current position:
 - Web v0.4 Phase 4 is complete. The current Web task workflow now covers task templates, plan extraction to Goal Steps, step execution prompt entry points, and visible step execution tracking.
 - No open numbered item remains in this Phase 4 plan. The next logical product phase is richer post-run review, such as linking a completed step to changed files, verification summaries, and follow-up suggestions.
+
+## 2026-05-11 Web v0.5 Phase 1: Step run review summary
+
+### Detailed execution plan
+
+1. Review state model
+   - Add browser-runtime Step Run review records for the active Web session.
+   - Track request id, Goal id, Step id, title, status, started/ended time, associated files, associated tests, and safe error text.
+   - Keep this pass in-memory to avoid introducing a persistence migration before the UX shape is proven.
+2. Lifecycle wiring
+   - Start a review when a step-bound `/api/start` succeeds.
+   - Finish it on poll completion, stream error, abort, or manual stop.
+   - Update the review status from `goal_update` so persisted step state is reflected in the UI.
+3. Change and test association
+   - Attach successful tool file-change previews to the current Step Run review.
+   - Attach test summaries, including failed `go test` summaries, to the current Step Run review.
+   - Store compact metadata only; no raw command output or credential values.
+4. Steps panel review UI
+   - Render a `复盘` block under the latest reviewed persisted Step.
+   - Show changed file count, latest test status, and safe error summary.
+   - Add `查看变更` and `查看测试` actions that jump to the inspector/tool card context.
+5. Verification
+   - Add Web template marker coverage for review state, lifecycle helpers, association helpers, and review UI.
+   - Run targeted Web tests, full Go tests, vet, diff whitespace check, JS parse smoke, HTTP smoke, and secret scan.
+
+### Completed
+
+- Added `stepRunReviews` and lifecycle helpers for Step Run review records.
+- Wired Step Run reviews into send, poll completion, error, abort, stop, clear, restore, and `goal_update` paths.
+- Associated current-run file changes and test summaries with the active Step Run review.
+- Rendered compact Step review cards in the Steps panel with status, changed-file count, test status, safe error text, and navigation actions.
+- Added marker regression coverage for the review data flow and UI.
+
+### Verification
+
+```powershell
+go test -count=1 ./internal/app
+go test -count=1 ./...
+go vet ./...
+git diff --check
+```
+
+Additional checks:
+- JavaScript parse smoke for the embedded Web script.
+- Restarted local Web server at `http://localhost:9876`.
+- Confirmed `/ping` returns 200.
+- Confirmed the served page includes Step Run review markers: `stepRunReviews`, `beginStepRunReview`, `attachChangeToCurrentStepRun`, `attachTestToCurrentStepRun`, `复盘`, `查看变更`, and `查看测试`.
+
+Secret handling:
+- No real API key, token, password, or private value was written to tracked code, tests, or documentation.
+- Step Run review records store compact UI metadata only and do not persist raw tool output.
+
+Current position:
+- Web v0.5 Phase 1 is complete. The latest completed milestone is Step Run review summaries in the Steps panel.
+- Remaining planned Web v0.5 items: follow-up suggestion chips, a dedicated Run Review history panel, and optional persistence for sanitized Step Run review summaries.

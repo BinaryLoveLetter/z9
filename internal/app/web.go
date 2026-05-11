@@ -3669,6 +3669,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
 .tc-bd pre{font-family:var(--mono);font-size:12px;margin:0;white-space:pre-wrap;word-break:break-all}.tool-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:10px}.tool-meta .mi{border:1px solid var(--border);border-radius:6px;background:var(--bg2);padding:6px 8px;min-width:0}.tool-meta .mk{font-size:10px;color:var(--text2);text-transform:uppercase;margin-bottom:2px}.tool-meta .mv{font-family:var(--mono);font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tool-section{border:1px solid var(--border);border-radius:6px;overflow:hidden;background:#0d1117;margin-top:8px}.tool-section-hd{display:flex;align-items:center;gap:8px;justify-content:space-between;padding:6px 8px;background:var(--bg2);border-bottom:1px solid var(--border);font-size:11px;color:var(--text2);text-transform:uppercase}.tool-actions{display:flex;gap:6px}.tool-copy,.tool-more{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:5px;padding:2px 7px;font-size:11px;cursor:pointer;text-transform:none}.tool-copy:hover,.tool-more:hover{border-color:var(--accent);color:var(--text)}.tool-pre{padding:10px 12px;max-height:260px;overflow:auto}.tool-pre.collapsed{max-height:150px;overflow:hidden}.ev{display:flex;align-items:center;gap:8px;margin:8px 0;color:var(--text2);font-size:12px;max-width:95%}.ev::before,.ev::after{content:'';height:1px;background:var(--border);flex:1}.ev span{white-space:nowrap}.ev.done span{color:var(--green)}.ev.usage span{font-family:var(--mono)}.goal-note{border:1px solid var(--border);border-left:3px solid var(--purple);border-radius:var(--radius);background:rgba(163,113,247,.08);padding:9px 12px;margin:8px 0;max-width:95%;display:grid;gap:4px}.goal-note .g-title{display:flex;align-items:center;gap:8px;font-size:13px}.goal-note .g-state{font-family:var(--mono);font-size:11px;border:1px solid rgba(163,113,247,.45);border-radius:999px;padding:1px 7px;color:var(--purple);text-transform:uppercase}.goal-note .g-desc{font-size:12px;color:var(--text);line-height:1.45}.goal-note .g-id{font-family:var(--mono);font-size:11px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.plan-card{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:9px;display:grid;gap:7px;margin-bottom:8px}.plan-top{display:flex;align-items:center;gap:8px;min-width:0}.plan-state{font-size:10px;text-transform:uppercase;border:1px solid var(--border);border-radius:999px;padding:1px 6px;color:var(--text2);white-space:nowrap}.plan-state.active{color:var(--green);border-color:rgba(63,185,80,.45)}.plan-state.paused,.plan-state.budget_limited{color:var(--orange);border-color:rgba(210,153,29,.45)}.plan-state.complete{color:var(--green);border-color:rgba(63,185,80,.45)}.plan-state.failed{color:var(--red);border-color:rgba(248,81,73,.45)}.plan-title{font-size:12px;color:var(--text);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.plan-id{font-family:var(--mono);font-size:11px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.plan-progress{height:5px;border-radius:999px;background:var(--bg3);overflow:hidden}.plan-progress span{display:block;height:100%;background:var(--accent);width:0}.plan-meta{font-family:var(--mono);font-size:11px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.goal-list,.diag-list,.test-list,.git-list,.log-list{display:flex;flex-direction:column;gap:8px}.goal-row,.diag-row,.test-row,.git-row,.log-row{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:8px;display:grid;gap:5px}.goal-row .goal-title,.diag-title,.test-title{font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.goal-row .goal-meta,.diag-meta,.test-meta,.git-meta,.log-meta{font-size:11px;color:var(--text2);font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.diag-sev,.test-state{font-size:10px;text-transform:uppercase;border:1px solid var(--border);border-radius:999px;padding:1px 6px;white-space:nowrap}.diag-sev.error,.test-state.failed{color:var(--red);border-color:rgba(248,81,73,.45)}.diag-sev.warning{color:var(--orange);border-color:rgba(210,153,29,.45)}.test-state.passed{color:var(--green);border-color:rgba(63,185,80,.45)}.test-row{cursor:pointer}.test-row:hover{border-color:var(--accent)}.chg-list{display:flex;flex-direction:column;gap:8px}.chg-row{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:8px;display:grid;gap:6px;cursor:pointer}.chg-row:hover{border-color:var(--accent)}.chg-top{display:flex;align-items:center;gap:7px;min-width:0}.chg-kind{font-size:10px;color:var(--text);border:1px solid var(--border);border-radius:999px;padding:1px 6px;text-transform:uppercase;white-space:nowrap}.chg-kind.write{color:var(--green);border-color:rgba(63,185,80,.45)}.chg-kind.edit,.chg-kind.patch{color:var(--orange);border-color:rgba(210,153,29,.45)}.chg-file{font-family:var(--mono);font-size:12px;color:var(--accent);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.chg-meta{font-size:11px;color:var(--text2);font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.chg-summary{font-size:12px;color:var(--text2);line-height:1.4}.chg-mini{border:1px solid var(--border);border-radius:6px;overflow:hidden;max-height:118px;background:#0d1117}.chg-mini-line{display:block;padding:1px 8px;font-family:var(--mono);font-size:11px;white-space:pre;overflow:hidden;text-overflow:ellipsis}.chg-mini-line.add{color:var(--green);background:rgba(63,185,80,.08)}.chg-mini-line.remove{color:var(--red);background:rgba(248,81,73,.08)}.chg-mini-line.context{color:var(--text2)}.tc.focus{box-shadow:0 0 0 1px var(--accent),0 0 0 4px rgba(88,166,255,.12)}
 .goal-strip{border-top:1px solid var(--border);border-bottom:1px solid var(--border);background:var(--bg2);padding:7px 16px;display:none;align-items:center;gap:8px;min-width:0;cursor:pointer;flex-shrink:0}.goal-strip.show{display:flex}.goal-strip:hover{background:var(--bg3)}.goal-dot{width:8px;height:8px;border-radius:999px;background:var(--border);flex:0 0 auto}.goal-strip.running .goal-dot{background:var(--accent);box-shadow:0 0 0 3px rgba(88,166,255,.12)}.goal-strip.queued .goal-dot,.goal-strip.paused .goal-dot{background:var(--orange)}.goal-strip.complete .goal-dot{background:var(--green)}.goal-strip.failed .goal-dot{background:var(--red)}.goal-strip-state{font-size:10px;text-transform:uppercase;border:1px solid var(--border);border-radius:999px;padding:1px 6px;font-family:var(--mono);white-space:nowrap;color:var(--text2)}.goal-strip.running .goal-strip-state{color:var(--accent);border-color:rgba(88,166,255,.45)}.goal-strip.queued .goal-strip-state,.goal-strip.paused .goal-strip-state{color:var(--orange);border-color:rgba(210,153,29,.45)}.goal-strip.complete .goal-strip-state{color:var(--green);border-color:rgba(63,185,80,.45)}.goal-strip.failed .goal-strip-state{color:var(--red);border-color:rgba(248,81,73,.45)}.goal-strip-title{font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:1}.goal-strip-meta{font-family:var(--mono);font-size:11px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:38%}
 .step-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;margin-bottom:8px}.step-input{width:100%;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);padding:7px 9px;font-size:12px;outline:none;min-width:0}.step-input:focus{border-color:var(--accent)}.step-list{display:flex;flex-direction:column;gap:8px}.step-row{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:8px;display:grid;gap:5px}.step-row.persisted{border-color:rgba(88,166,255,.25)}.step-row.current{border-color:rgba(88,166,255,.6);box-shadow:0 0 0 1px rgba(88,166,255,.18);background:rgba(88,166,255,.06)}.step-title{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--text);min-width:0}.step-title span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.step-meta{font-size:11px;color:var(--text2);font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.step-actions,.step-detail-actions{display:flex;gap:5px;flex-wrap:wrap}.step-action{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:5px;padding:2px 6px;font-size:10px;cursor:pointer}.step-action:hover{border-color:var(--accent);color:var(--text)}.step-detail-editor{border:1px solid var(--border);border-radius:6px;background:var(--bg2);padding:7px;display:grid;gap:6px}.step-detail-label{font-size:11px;color:var(--text2);text-transform:uppercase}.step-detail-input{width:100%;min-height:58px;resize:vertical;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);padding:7px 9px;font-size:12px;line-height:1.45;outline:none}.step-detail-input:focus{border-color:var(--accent)}.step-state{font-size:10px;text-transform:uppercase;border:1px solid var(--border);border-radius:999px;padding:1px 6px;white-space:nowrap}.step-state.pending{color:var(--text2)}.step-state.running,.step-state.retrying{color:var(--accent);border-color:rgba(88,166,255,.45)}.step-state.complete{color:var(--green);border-color:rgba(63,185,80,.45)}.step-state.failed{color:var(--red);border-color:rgba(248,81,73,.45)}.step-state.skipped,.test-state.skipped,.chg-kind.git{color:var(--orange);border-color:rgba(210,153,29,.45)}
+.step-review{border:1px solid rgba(48,54,61,.75);border-radius:6px;background:rgba(13,17,23,.62);padding:7px;display:grid;gap:5px}.step-review.running{border-color:rgba(88,166,255,.35)}.step-review.complete{border-color:rgba(63,185,80,.35)}.step-review.failed,.step-review.canceled{border-color:rgba(248,81,73,.35)}.step-review-top{display:flex;align-items:center;justify-content:space-between;gap:8px;font-family:var(--mono);font-size:11px;color:var(--text2)}.step-review-meta{font-size:11px;color:var(--text2);line-height:1.4;word-break:break-word}.step-review-actions{display:flex;gap:5px;flex-wrap:wrap}
 .perm{border-left:3px solid var(--orange)}.perm .tc-bd{display:block}.perm.resolved,.perm.allowed{border-left-color:var(--green)}.perm.denied,.perm.canceled{border-left-color:var(--red)}.perm.resolved .sp,.perm.denied .sp,.perm.canceled .sp{animation:none;border-color:transparent}.perm.allowed .sp::before{content:'V';color:var(--green);font-size:12px}.perm.denied .sp::before,.perm.canceled .sp::before{content:'X';color:var(--red);font-size:12px}.perm-diff{margin-top:10px;border:1px solid var(--border);border-radius:6px;overflow:hidden;background:var(--bg)}.perm-meta{padding:6px 10px;border-bottom:1px solid var(--border);font-size:12px;color:var(--text2);font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.perm-diff-body{margin:0;max-height:260px;overflow:auto;background:#0d1117;font-family:var(--mono);font-size:12px;line-height:1.45}.perm-line{display:block;padding:1px 10px;white-space:pre-wrap;word-break:break-word}.perm-line.add{color:var(--green);background:rgba(63,185,80,.08)}.perm-line.remove{color:var(--red);background:rgba(248,81,73,.08)}.perm-line.context{color:var(--text2)}.perm-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.perm-actions button{padding:6px 10px;border:1px solid var(--border);border-radius:6px;background:var(--bg3);color:var(--text);cursor:pointer;font-size:12px}.perm-actions button:hover{border-color:var(--accent)}.perm-actions button.deny:hover{border-color:var(--red);color:var(--red)}.perm-res{margin-top:8px;font-size:12px;color:var(--text2)}
 .tb{display:flex;align-items:center;gap:10px;margin:14px 0;color:var(--text2)}.tb::before,.tb::after{content:'';flex:1;height:1px;background:var(--border)}.tb span{font-size:11px;font-weight:600;white-space:nowrap}
 .eb{background:rgba(248,81,73,.08);border:1px solid rgba(248,81,73,.3);border-radius:var(--radius);padding:10px 14px;margin:8px 0;font-size:13px;color:var(--text);display:grid;gap:5px;max-width:min(95%,760px)}.eb-title{font-size:11px;text-transform:uppercase;font-weight:700;color:var(--red)}.eb-body{line-height:1.45}.eb-detail{font-family:var(--mono);font-size:11px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -3937,6 +3938,8 @@ var activeGoal=null;
 var stepDetailEditor=null;
 var pendingGoalStepRun=null;
 var currentGoalStepRun=null;
+var stepRunReviews=[];
+var stepRunSeq=0;
 var inspectorTab='runtime';
 var inspectorCollapsed=false;
 var mobileView='chat';
@@ -5963,6 +5966,8 @@ function renderSteps(){
     meta.textContent=stepMetaText(step);
     row.appendChild(meta);
     if(step.persisted){
+      var review=latestStepRunReview(step);
+      if(review)row.appendChild(stepRunReviewEl(review));
       var actions=stepActionBar(step);
       if(actions)row.appendChild(actions);
       if(stepDetailEditor&&stepDetailEditor.stepID===String(step.id)){
@@ -6008,6 +6013,91 @@ function stepMetaText(step){
 function isCurrentGoalStepRun(step){
   if(!step||!currentGoalStepRun)return false;
   return String(step.id||'')===String(currentGoalStepRun.step_id||'')&&String((currentGoalForSteps()||{}).id||'')===String(currentGoalStepRun.goal_id||'');
+}
+
+function latestStepRunReview(step){
+  if(!step)return null;
+  var goal=currentGoalForSteps()||{};
+  var goalID=String(goal.id||'');
+  var stepID=String(step.id||'');
+  for(var i=0;i<stepRunReviews.length;i++){
+    var review=stepRunReviews[i]||{};
+    if(String(review.step_id||'')===stepID&&(!goalID||String(review.goal_id||'')===goalID))return review;
+  }
+  return null;
+}
+
+function stepRunReviewEl(review){
+  var box=document.createElement('div');
+  box.className='step-review '+String(review.status||'');
+  var top=document.createElement('div');
+  top.className='step-review-top';
+  var state=document.createElement('span');
+  state.className='step-state '+String(review.status||'');
+  state.textContent='复盘 '+statusLabel(review.status||'running');
+  top.appendChild(state);
+  var time=document.createElement('span');
+  time.textContent=formatClock(review.ended_at||review.started_at||Date.now());
+  top.appendChild(time);
+  box.appendChild(top);
+  var meta=document.createElement('div');
+  meta.className='step-review-meta';
+  meta.textContent=stepRunReviewText(review);
+  box.appendChild(meta);
+  var actions=stepRunReviewActions(review);
+  if(actions)box.appendChild(actions);
+  return box;
+}
+
+function stepRunReviewText(review){
+  review=review||{};
+  var parts=[];
+  var files=review.files||[];
+  var tests=review.tests||[];
+  parts.push(files.length+' 个文件变更');
+  if(tests.length){
+    var latest=tests[0]||{};
+    parts.push('测试 '+statusLabel(latest.status||'unknown'));
+  }else{
+    parts.push('暂无测试摘要');
+  }
+  if(review.error)parts.push(review.error);
+  return parts.join(' / ');
+}
+
+function stepRunReviewActions(review){
+  var hasFiles=review&&review.files&&review.files.length;
+  var hasTests=review&&review.tests&&review.tests.length;
+  if(!hasFiles&&!hasTests)return null;
+  var bar=document.createElement('div');
+  bar.className='step-review-actions';
+  if(hasFiles){
+    var changesBtn=document.createElement('button');
+    changesBtn.className='step-action';
+    changesBtn.textContent='查看变更';
+    changesBtn.onclick=function(){setInspectorTab('changes');openStepRunReviewFirstChange(review);};
+    bar.appendChild(changesBtn);
+  }
+  if(hasTests){
+    var testsBtn=document.createElement('button');
+    testsBtn.className='step-action';
+    testsBtn.textContent='查看测试';
+    testsBtn.onclick=function(){setInspectorTab('diagnostics');focusStepRunReviewTest(review);};
+    bar.appendChild(testsBtn);
+  }
+  return bar;
+}
+
+function openStepRunReviewFirstChange(review){
+  if(!review||!review.files||!review.files.length)return;
+  var file=review.files[0];
+  if(file&&file.callId)focusToolCard(file.callId);
+}
+
+function focusStepRunReviewTest(review){
+  if(!review||!review.tests||!review.tests.length)return;
+  var test=review.tests[0];
+  if(test&&test.callId)focusToolCard(test.callId);
 }
 
 function stepActionBar(step){
@@ -6075,6 +6165,106 @@ function fillGoalStepPrompt(text,step){
   I.value=text;
   I.focus();
   setInfo('已填入步骤执行：'+((step&&step.title)||'步骤'));
+}
+
+function beginStepRunReview(stepRun,requestID){
+  if(!stepRun||!stepRun.goal_id||!stepRun.step_id)return null;
+  var now=Date.now();
+  var review={
+    id:'step_run_'+(++stepRunSeq),
+    request_id:String(requestID||''),
+    goal_id:String(stepRun.goal_id||''),
+    step_id:String(stepRun.step_id||''),
+    title:String(stepRun.title||'步骤'),
+    status:'running',
+    started_at:now,
+    ended_at:0,
+    files:[],
+    tests:[],
+    error:''
+  };
+  stepRunReviews.unshift(review);
+  if(stepRunReviews.length>24)stepRunReviews=stepRunReviews.slice(0,24);
+  currentGoalStepRun={goal_id:review.goal_id,step_id:review.step_id,title:review.title,source:stepRun.source||'goal_step',request_id:review.request_id,review_id:review.id};
+  renderSteps();
+  return review;
+}
+
+function currentStepRunReview(){
+  if(!currentGoalStepRun)return null;
+  var reviewID=String(currentGoalStepRun.review_id||'');
+  for(var i=0;i<stepRunReviews.length;i++){
+    var review=stepRunReviews[i]||{};
+    if(reviewID&&String(review.id||'')===reviewID)return review;
+  }
+  for(var j=0;j<stepRunReviews.length;j++){
+    var r=stepRunReviews[j]||{};
+    if(String(r.goal_id||'')===String(currentGoalStepRun.goal_id||'')&&String(r.step_id||'')===String(currentGoalStepRun.step_id||''))return r;
+  }
+  return null;
+}
+
+function finishCurrentStepRunReview(status,error){
+  var review=currentStepRunReview();
+  if(review){
+    if(status)review.status=status;
+    else if(review.status==='running')review.status='complete';
+    if(error)review.error=String(error).substring(0,180);
+    review.ended_at=Date.now();
+  }
+  currentGoalStepRun=null;
+  renderSteps();
+}
+
+function failPendingStepRunReview(stepRun,error){
+  if(!stepRun)return;
+  var review=beginStepRunReview(stepRun,'');
+  if(review){
+    review.status='failed';
+    review.error=String(error||'启动失败').substring(0,180);
+    review.ended_at=Date.now();
+  }
+  currentGoalStepRun=null;
+  pendingGoalStepRun=null;
+  renderSteps();
+}
+
+function attachChangeToCurrentStepRun(change){
+  var review=currentStepRunReview();
+  if(!review||!change||!change.file)return;
+  var files=review.files||[];
+  for(var i=0;i<files.length;i++){
+    if(files[i].file===change.file){files.splice(i,1);break;}
+  }
+  files.unshift({file:change.file,kind:change.kind,summary:change.summary,callId:change.callId,time:change.time});
+  review.files=files.slice(0,8);
+  renderSteps();
+}
+
+function attachTestToCurrentStepRun(test){
+  var review=currentStepRunReview();
+  if(!review||!test)return;
+  var tests=review.tests||[];
+  tests.unshift({command:test.command,status:test.status,packages:test.packages||[],failures:test.failures||[],callId:test.callId,time:test.time});
+  review.tests=tests.slice(0,4);
+  renderSteps();
+}
+
+function updateCurrentStepRunFromGoal(goal){
+  var review=currentStepRunReview();
+  if(!review||!goal||String(goal.id||'')!==String(review.goal_id||''))return;
+  var steps=goal.steps||[];
+  for(var i=0;i<steps.length;i++){
+    var step=steps[i]||{};
+    if(String(step.id||'')!==String(review.step_id||''))continue;
+    var status=String(step.status||'');
+    if(status==='complete'||status==='completed')review.status='complete';
+    else if(status==='failed')review.status='failed';
+    else if(status==='running'||status==='retrying')review.status='running';
+    var err=String(step.last_error||step.detail||'');
+    if(err&&review.status==='failed')review.error=err.substring(0,180);
+    return;
+  }
 }
 
 function stepDetailEditorEl(step){
@@ -6693,7 +6883,7 @@ function loadSession(id){
   });
 }
 function restoreC(){
-  toolCards={};changes=[];testSummaries=[];planSteps=[];changeSeq=0;stepSeq=0;activeGoal=null;stepDetailEditor=null;pendingGoalStepRun=null;currentGoalStepRun=null;renderChanges();renderTests();renderGoals();renderSteps();renderGoalStrip();
+  toolCards={};changes=[];testSummaries=[];planSteps=[];changeSeq=0;stepSeq=0;activeGoal=null;stepDetailEditor=null;pendingGoalStepRun=null;currentGoalStepRun=null;stepRunReviews=[];stepRunSeq=0;renderChanges();renderTests();renderGoals();renderSteps();renderGoalStrip();
   M.innerHTML='';var s=curS();
   if(s&&s.msgs&&s.msgs.length){for(var i=0;i<s.msgs.length;i++){var m=s.msgs[i];if(m.role==='user')addBlk('user',m.content);else if(m.role==='assistant')addBlk('assistant',m.content);else if(m.role==='turn')addTB(m.content);}}
   else{showWelcome();}
@@ -6800,7 +6990,7 @@ function doStop(){
     var x=new XMLHttpRequest();x.open('POST','/api/abort',true);x.setRequestHeader('Content-Type','application/json');
     x.send(JSON.stringify({request_id:curReq}));curReq=null;
   }
-  currentGoalStepRun=null;renderSteps();
+  finishCurrentStepRunReview('canceled','用户停止');
   setR(false);setInfo('已停止');
 }
 
@@ -6814,8 +7004,8 @@ function doSend(){
 
   var x=new XMLHttpRequest();x.open('POST','/api/start',true);x.setRequestHeader('Content-Type','application/json');
   x.onload=function(){
-    if(x.status!==200){setConnectionState('error','HTTP '+x.status);addErr('启动失败：'+x.status);setR(false);return;}
-    try{var r=JSON.parse(x.responseText);if(r.session_id&&r.session_id!==sid){sid=r.session_id;}curReq=r.request_id;if(stepRun)currentGoalStepRun=stepRun;pendingGoalStepRun=null;renderSteps();startPoll(r.request_id);setInfo(stepRun?'步骤执行中...':'运行中...');}
+    if(x.status!==200){setConnectionState('error','HTTP '+x.status);addErr('启动失败：'+x.status);if(stepRun)failPendingStepRunReview(stepRun,'启动失败：HTTP '+x.status);setR(false);return;}
+    try{var r=JSON.parse(x.responseText);if(r.session_id&&r.session_id!==sid){sid=r.session_id;}curReq=r.request_id;if(stepRun)beginStepRunReview(stepRun,r.request_id);pendingGoalStepRun=null;renderSteps();startPoll(r.request_id);setInfo(stepRun?'步骤执行中...':'运行中...');}
     catch(e){addErr('解析失败');setR(false);}
   };
   x.onerror=function(){setConnectionState('offline','离线');addErr('网络错误');setR(false);};
@@ -6843,7 +7033,7 @@ function startPoll(reqID){
         if(r.done){
           clearInterval(pollTimer);pollTimer=null;curReq=null;
           if(curBlock)endBlk();finishThinkingDock();persistC();refreshSessions();setR(false);setInfo('完成');
-          currentGoalStepRun=null;renderSteps();
+          finishCurrentStepRunReview(null,'');
         }
       }catch(e){}
     };
@@ -6862,13 +7052,13 @@ function handleEv(d){
     case 'tool_result':addTR(d.data);break;
     case 'permission':addPerm(d.data);break;
     case 'permission_resolved':resolvePerm(d.data);break;
-    case 'error':addErr(typeof d.data==='string'?d.data:JSON.stringify(d.data));break;
+    case 'error':finishCurrentStepRunReview('failed',typeof d.data==='string'?d.data:JSON.stringify(d.data));addErr(typeof d.data==='string'?d.data:JSON.stringify(d.data));break;
     case 'turn_start':var td=d.data;if(td&&td.turn)addTB(td.turn);else addTB(d.data);break;
     case 'turn_done':addFlow('done','轮次完成');break;
     case 'step_update':recordStep(d.data);break;
     case 'budget':addBud(d.data);break;
     case 'compact':addComp(d.data);break;
-    case 'abort':addComp(d.data||'命令已中止');break;
+    case 'abort':finishCurrentStepRunReview('canceled',d.data||'命令已中止');addComp(d.data||'命令已中止');break;
     case 'exit':handleExit(d.data);break;
     case 'thinking':appendThk(d.data);break;
     case 'usage':updU(d.data);break;
@@ -6878,7 +7068,7 @@ function handleEv(d){
 
 function setInfo(t){var el=document.getElementById('sInfo');if(el)el.textContent=t;renderWelcome();}
 
-function clearChat(){M.innerHTML='';streamBuf='';curBlock=null;toolCards={};changes=[];testSummaries=[];planSteps=[];changeSeq=0;stepSeq=0;activeGoal=null;stepDetailEditor=null;pendingGoalStepRun=null;currentGoalStepRun=null;renderChanges();renderTests();renderGoals();renderSteps();renderGoalStrip();persistC();sd();}
+function clearChat(){M.innerHTML='';streamBuf='';curBlock=null;toolCards={};changes=[];testSummaries=[];planSteps=[];changeSeq=0;stepSeq=0;activeGoal=null;stepDetailEditor=null;pendingGoalStepRun=null;currentGoalStepRun=null;stepRunReviews=[];stepRunSeq=0;renderChanges();renderTests();renderGoals();renderSteps();renderGoalStrip();persistC();sd();}
 function handleExit(msg){
   if(curBlock)endBlk();
   addComp(msg||'会话已关闭');
@@ -6902,8 +7092,10 @@ function handleGoalUpdate(data){
     steps:Array.isArray(data.steps)?data.steps:[],
     updated_at:data.updated_at||Date.now()
   };
+  updateCurrentStepRunFromGoal(activeGoal);
   recordStep({status:activeGoal.status==='failed'?'failed':(activeGoal.status==='complete'?'complete':'running'),title:'Goal '+statusLabel(activeGoal.status)+': '+activeGoal.description,timestamp_ms:Date.now()});
   renderGoals();
+  renderSteps();
   renderGoalStrip();
   if(activeGoal.status==='complete'||activeGoal.status==='failed'||activeGoal.status==='paused'||activeGoal.status==='budget_limited')addGoalNote(activeGoal);
 }
@@ -7301,6 +7493,7 @@ function recordChange(diff,card,toolName,doneAt){
   };
   if(existing>=0)changes.splice(existing,1);
   changes.unshift(item);
+  attachChangeToCurrentStepRun(item);
   renderChanges();
   if(commandCenterOpen)renderCommandCenter();
 }
@@ -7318,6 +7511,7 @@ function recordTestSummary(summary,card,doneAt){
   };
   testSummaries.unshift(item);
   if(testSummaries.length>12)testSummaries=testSummaries.slice(0,12);
+  attachTestToCurrentStepRun(item);
   renderTests();
   renderWelcome();
 }

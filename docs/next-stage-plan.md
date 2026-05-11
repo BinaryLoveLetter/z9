@@ -1242,3 +1242,47 @@ Verification completed:
 - JavaScript parse smoke for the embedded Web script.
 - Restarted local Web server at `http://localhost:9876`.
 - Confirmed `/ping`, served Goal Step run markers, and `/api/status` without key-like value leakage.
+
+## 2026-05-11 Web v0.5 Phase 1 detailed plan: Step run review summary
+
+Status: completed and ready to commit.
+
+Goal:
+- Make a completed Goal Step run understandable immediately from the Steps panel.
+- Show what the step run changed and whether it produced a test summary without requiring the user to inspect the whole chat stream.
+- Keep this first pass lightweight and browser-runtime scoped; no database migration or new persistent schema yet.
+
+Execution plan:
+1. Runtime review model
+   - Add a browser-side `stepRunReviews` collection keyed by Goal and Step.
+   - Create a review when a step-bound `/api/start` request succeeds.
+   - Track request id, title, status, started/ended time, files, tests, and safe error text.
+2. Lifecycle integration
+   - Finish the review as complete when polling reports done.
+   - Mark it failed on stream error and canceled on abort/stop.
+   - Update the review from `goal_update` so persisted step status can drive the visible result.
+3. Change and test association
+   - Attach tool-generated file changes to the current Step Run review.
+   - Attach `go test` summaries, including failing test summaries, to the current Step Run review.
+   - Keep only compact metadata: file path, kind, summary, call id, command, status, package/failure counts, and time.
+4. Steps panel UX
+   - Render a compact `复盘` block under the latest reviewed step.
+   - Show changed file count, latest test status, and error summary when present.
+   - Add `查看变更` and `查看测试` buttons that jump to the relevant inspector/tool card.
+5. Regression and smoke
+   - Add Web template marker coverage for review state, lifecycle helpers, change/test attachment, and review UI.
+   - Verify with targeted Web tests, full Go tests, vet, whitespace check, JavaScript parse smoke, HTTP smoke, and diff secret scan.
+
+Completed:
+- Added runtime Step Run review state and lifecycle helpers.
+- Attached current run file changes and test summaries to the active Step Run review.
+- Rendered Step Run review cards inside persisted Steps rows.
+- Added quick actions to jump from a step review to Changes or Tests context.
+- Added marker coverage for the review data flow and UI.
+
+Verification completed:
+- `go test -count=1 ./internal/app`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+- JavaScript parse smoke for the embedded Web script.
