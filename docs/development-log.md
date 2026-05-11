@@ -2919,3 +2919,51 @@ Additional checks:
 
 - Web v0.6 Phase 3 is complete for saved-file diff review.
 - Remaining step before handoff: staged safety scan and local commit.
+
+## 2026-05-11 Web v0.7 Phase 1: Changes review workbench
+
+### Detailed execution plan
+
+1. Saved-file visibility
+   - Mark the most recently browser-saved file inside the Git change list.
+   - Preserve current Git grouping, filtering, and active-file highlight.
+2. Diff review toolbar
+   - Add `回到编辑`, `复制路径`, `复制摘要`, `刷新 Diff`, and `生成审查提示` actions above the Git Diff view.
+   - Reuse existing Workspace file preview/edit and Git diff loading functions.
+3. Safe browser-side summaries
+   - Generate a compact summary from file path, diff source, additions, removals, visible line count, redaction, and truncation metadata.
+   - Copy only metadata summaries, not raw diff content.
+4. Review prompt drafting
+   - Fill the chat composer with a review request for the current diff.
+   - Do not auto-send the prompt.
+   - Include safety reminders so generated work does not write API keys, tokens, or private values.
+5. Verification and delivery
+   - Extend Web marker coverage for the review toolbar, summary functions, prompt drafting, and saved marker.
+   - Run focused/full tests, vet, whitespace checks, HTTP smoke, browser smoke, and secret-like diff scans before commit.
+
+### Completed
+
+- Added `最近保存` marker to Git change rows when a browser-saved file is present.
+- Added `renderGitDiffReviewTools`, `formatGitDiffSummary`, `gitDiffReviewPrompt`, and `draftGitDiffReviewPrompt`.
+- Added Diff toolbar actions for returning to Workspace edit mode, copying path, copying summary, refreshing diff, and drafting a review prompt.
+- Extended frontend marker coverage for the Changes review workbench.
+
+### Verification completed
+
+```powershell
+node - <embedded Web script parse smoke>
+go test -count=1 ./internal/app
+go test -count=1 ./...
+go vet ./...
+git diff --check
+```
+
+Additional checks:
+- Restarted local Web server at `http://localhost:9876`.
+- Confirmed `/ping`, served Changes review markers, and safe `/api/status`.
+- Confirmed in-app browser Changes list, Git Diff panel, review toolbar, summary, and zero console errors.
+
+### Current position
+
+- Web v0.7 Phase 1 is complete for the Changes review workbench.
+- Remaining step before handoff: staged safety scan and local commit.

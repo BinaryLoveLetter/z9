@@ -1148,6 +1148,45 @@ Verification completed:
 - `git diff --check`
 - JavaScript parse smoke for the embedded Web script.
 
+## 2026-05-11 Web v0.7 Phase 1 detailed plan: Changes review workbench
+
+Status: completed and ready to commit.
+
+Goal:
+- Upgrade the Changes panel from passive diff viewing into a practical review workbench.
+- Keep raw diff viewing in the existing Git Diff panel while adding safe metadata summaries and action shortcuts.
+- Make the edit-review loop faster: saved files should be easy to identify, reopen, summarize, refresh, and turn into a review prompt.
+
+Execution plan:
+1. Saved-file visibility
+   - Mark the most recently browser-saved file in the Git change list.
+   - Keep existing grouping and filtering behavior intact.
+2. Diff review toolbar
+   - Add `回到编辑`, `复制路径`, `复制摘要`, `刷新 Diff`, and `生成审查提示` actions above the current diff.
+   - Reuse existing Workspace preview/edit and Git diff APIs instead of adding backend scope.
+3. Safe summary and prompt drafting
+   - Generate a browser-side summary from path, source, line counts, additions, removals, redaction, and truncation metadata.
+   - Draft a review prompt into the chat composer without auto-sending.
+   - Avoid copying raw diff content into the prompt so secret-handling stays conservative.
+4. Regression and smoke
+   - Extend Web template marker coverage for the new toolbar, summary, prompt, and saved-file marker.
+   - Verify with JavaScript parse, focused/full Go tests, vet, whitespace check, HTTP smoke, browser smoke, and safety scans.
+
+Completed so far:
+- Added saved-file marker rendering in Git change rows.
+- Added Diff review toolbar and summary block.
+- Added copy path, copy summary, refresh, back-to-edit, and review-prompt draft actions.
+- Extended Web marker coverage for the Changes workbench controls.
+
+Verification completed:
+- JavaScript parse smoke for the embedded Web script.
+- `go test -count=1 ./internal/app`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+- HTTP smoke for `/ping`, served Changes review markers, and safe `/api/status`.
+- In-app browser smoke for Changes list, Git Diff panel, review toolbar, summary, and console errors.
+
 ## 2026-05-11 Web v0.6 Phase 3 detailed plan: Saved-file diff review loop
 
 Status: completed and ready to commit.
