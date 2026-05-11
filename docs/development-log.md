@@ -3406,3 +3406,47 @@ Secret handling:
 
 - Web v0.9 Phase 4 is complete for mobile density and long-session navigation polish.
 - Recommended next stage: Web v0.9 Phase 5, inspector panel detail polish and empty-state consistency.
+
+## 2026-05-12 Web v0.9 UX hotfix: Session entry clarity and chat header declutter
+
+### Problem
+
+- The primary session actions were hard to discover: new session was only a small `+` icon in the sidebar.
+- Clearing the current session required knowing `/clear`, so the UI did not expose an obvious safe path.
+- The top of the chat area still felt busy after long-session navigation polish.
+
+### Completed
+
+- Added a persistent chat session bar above the message area.
+- Promoted `新建会话`, `会话列表`, `搜索`, and `清空当前` to explicit text buttons.
+- Added a two-click `清空当前` confirmation that calls the existing `/api/start` `/clear` command path without asking users to type slash commands.
+- Kept the clear action safe by disabling it while running, when no session is selected, or when the current session has no messages.
+- Updated session count/title rendering in the new bar after status updates, session switches, new sessions, and clears.
+- Reduced visual clutter by hiding the quick action strip after a conversation has content while preserving Command Center access.
+- Added Web marker coverage for the new session action bar and clear-session helpers.
+
+### Verification
+
+```powershell
+node - <embedded Web script parse smoke>
+go test -count=1 ./internal/app -run "TestChatPage(ContainsEnhancedToolTimelineUI|LayoutCSSSupportsScrollablePanels|DraftSourceMarkers|TaskLauncherMarkers)"
+go test -count=1 ./...
+go vet ./...
+git diff --check
+```
+
+Additional checks:
+- Restarted local Web server at `http://localhost:9876`.
+- Confirmed HTTP `/ping` returned `ok`.
+- Confirmed served page contains `sessionBar`, `requestClearCurrentSession`, `新建会话`, and `清空当前` markers.
+- Confirmed `/api/status` did not expose key-like values.
+- In-app browser smoke confirmed exactly one visible `新建会话`, `会话列表`, and `清空当前` button, plus no browser console errors.
+- HTTP smoke created a temporary session and confirmed `/clear` returns a `clear` event through the poll stream.
+
+Secret handling:
+- No real API key, token, password, bearer value, or private value was written to tracked code, tests, or documentation.
+
+### Current position
+
+- The immediate UX issue around finding new/clear session actions is fixed.
+- Recommended next stage remains Web v0.9 Phase 5, inspector panel detail polish and empty-state consistency, after another visual pass on the simplified chat header.

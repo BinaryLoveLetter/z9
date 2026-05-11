@@ -1201,6 +1201,56 @@ Current position:
 - Web v0.9 Phase 4 is complete for mobile density and long-session navigation polish.
 - Recommended next stage: Web v0.9 Phase 5, inspector panel detail polish and empty-state consistency.
 
+## 2026-05-12 Web v0.9 UX hotfix plan: Session entry clarity and chat header declutter
+
+Status: completed and ready to commit.
+
+Goal:
+- Make the most common session actions discoverable without requiring sidebar hunting or slash-command knowledge.
+- Reduce the clutter the user sees at the top of the chat while preserving quick access to search and command workflows.
+
+Execution plan:
+1. Primary session bar
+   - Add a persistent chat-level session bar.
+   - Show current session title and local/remote message counts.
+   - Add explicit `新建会话`, `会话列表`, `搜索`, and `清空当前` actions.
+2. Clear-session safety
+   - Add a two-click confirmation state for `清空当前`.
+   - Reuse the existing `/api/start` `/clear` command path so backend behavior stays consistent.
+   - Disable clearing while a run is active or when the session is already empty.
+3. Header declutter
+   - Keep Command Center available from the session bar and header search.
+   - Hide the quick action strip after chat content exists so it does not compete with session controls.
+4. Mobile behavior
+   - Make `会话列表` switch to the mobile session view on narrow screens.
+   - Keep the session bar horizontally scrollable instead of wrapping into the message area.
+5. Regression and smoke
+   - Add Web template markers for the session bar, clear-session helper, and mobile density.
+   - Verify with JavaScript parse, focused Web tests, full Go tests, vet, HTTP smoke, browser smoke, whitespace check, and secret scans.
+
+Completed:
+- Added the `sessionBar` UI and direct text buttons for session actions.
+- Added `renderSessionBar`, `openSessionList`, `resetClearSessionConfirm`, and `requestClearCurrentSession`.
+- Wired `清空当前` through the existing `/clear` command over `/api/start`.
+- Updated quickbar compaction to hide the extra shortcut strip after chat content exists.
+- Added marker coverage for the new session controls.
+
+Verification completed:
+- `node - <embedded Web script parse smoke>`
+- `go test -count=1 ./internal/app -run "TestChatPage(ContainsEnhancedToolTimelineUI|LayoutCSSSupportsScrollablePanels|DraftSourceMarkers|TaskLauncherMarkers)"`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+- HTTP smoke for `/ping`, `/`, `/api/status`, and `/clear` poll event.
+- In-app browser smoke for the visible session controls and console errors.
+
+Secret handling:
+- No real API key, token, password, bearer value, or private value was written to tracked files.
+
+Current position:
+- The session discovery hotfix is complete.
+- Recommended next stage: Web v0.9 Phase 5, inspector panel detail polish and empty-state consistency, with another small visual review of the new session bar after use.
+
 ## 2026-05-11 Web v0.8 Phase 1 detailed plan: Delivery check panel
 
 Status: completed and ready to commit.
