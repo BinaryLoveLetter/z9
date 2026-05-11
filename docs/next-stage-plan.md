@@ -1297,6 +1297,56 @@ Remaining product opportunities:
 - Consider server-side Review history only if cross-browser review persistence becomes important.
 - Consider a dedicated export file action later if users need batch review reports.
 
+## 2026-05-11 Web v0.6 Phase 1 detailed plan: Workspace content search
+
+Status: completed and ready to commit.
+
+Goal:
+- Move from a basic file tree toward a useful project workspace center.
+- Let users search file contents safely from the Web UI and jump directly to matching lines in file preview.
+- Reuse the existing workspace safety rules so sensitive files and secret-like values are not exposed.
+
+Execution plan:
+1. Safe search API
+   - Add `/api/workspace/search?q=` with minimum query length validation.
+   - Walk the current working directory while skipping the existing blocked names and sensitive paths.
+   - Ignore large and binary files, cap scanned files and returned results, and redact preview content through `webSafeContent`.
+2. Search result model
+   - Return path, file name, line number, redacted preview, modified time, scanned count, and truncation status.
+   - Keep result payload compact enough for repeated interactive use.
+3. Workspace UI
+   - Add a content-search input below the file tree.
+   - Render result rows with path, line number, preview, redaction marker, empty state, and status text.
+   - Keep file-name search and tree expand/collapse behavior unchanged.
+4. Jump to file preview
+   - Clicking a result opens the file preview and focuses the matched line.
+   - Expand ancestor directories and keep the selected file highlighted in the file tree.
+5. Regression and smoke
+   - Add backend coverage for safe matches, sensitive path skipping, redacted previews, and short-query rejection.
+   - Extend Web template marker coverage for the new API, controls, result rendering, and focused line style.
+   - Verify with JavaScript parse smoke, targeted Web tests, full Go tests, vet, whitespace check, HTTP smoke, browser smoke, and diff secret scans.
+
+Completed:
+- Added `webWorkspaceSearch` and `webWorkspaceSearchResult` response models.
+- Added `/api/workspace/search` and safe workspace content scanning.
+- Added content-search controls, result rendering, status text, and clear behavior to the Workspace panel.
+- Added search result click-through to file preview with focused line highlighting.
+- Added regression coverage for safe search results and UI markers.
+
+Verification completed:
+- JavaScript parse smoke for the embedded Web script.
+- `go test -count=1 ./internal/app`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+- Diff and staged secret scans for key-like `sk-...`, bearer-token, and direct credential assignment patterns.
+- Restarted local Web server at `http://localhost:9876`.
+- Confirmed `/ping`, `/api/workspace/search`, served workspace search markers, safe `/api/status`, and in-app browser Workspace controls without console errors.
+
+Remaining product opportunities:
+- Add in-browser editing as the next high-value workspace feature.
+- Add cross-file symbol navigation later if LSP data is exposed to the Web UI.
+
 ## 2026-05-11 Web v0.4 Phase 3 detailed plan: Goal Step execution entry points
 
 Status: completed and ready to commit.

@@ -245,6 +245,25 @@ type webWorkspaceFile struct {
 	Error     string   `json:"error,omitempty"`
 }
 
+type webWorkspaceSearch struct {
+	OK        bool                       `json:"ok"`
+	Query     string                     `json:"query"`
+	Results   []webWorkspaceSearchResult `json:"results"`
+	Count     int                        `json:"count"`
+	Scanned   int                        `json:"scanned"`
+	Truncated bool                       `json:"truncated,omitempty"`
+	Error     string                     `json:"error,omitempty"`
+}
+
+type webWorkspaceSearchResult struct {
+	Path       string `json:"path"`
+	Name       string `json:"name"`
+	Line       int    `json:"line"`
+	Preview    string `json:"preview"`
+	Redacted   bool   `json:"redacted,omitempty"`
+	ModifiedAt int64  `json:"modified_at,omitempty"`
+}
+
 type webWorkspaceOpenResponse struct {
 	OK      bool   `json:"ok"`
 	Path    string `json:"path"`
@@ -286,19 +305,22 @@ type webGitDiffCompare struct {
 var reqCounter atomic.Int64
 
 const (
-	webRuntimeLogLimit        = 50
-	webRuntimeLogMaxLen       = 240
-	webTestFailureLimit       = 8
-	webGitFileLimit           = 40
-	webGitDiffLineLimit       = 80
-	webWorkspaceMaxDepth      = 3
-	webWorkspaceEntryLimit    = 180
-	webWorkspaceDirEntryLimit = 80
-	webWorkspaceFileSizeLimit = 160 * 1024
-	webWorkspaceFileLineLimit = 260
-	webWorkspaceDiffLineLimit = 220
-	webHistoryTestLimit       = 12
-	webHistoryDiagnosticLimit = 24
+	webRuntimeLogLimit            = 50
+	webRuntimeLogMaxLen           = 240
+	webTestFailureLimit           = 8
+	webGitFileLimit               = 40
+	webGitDiffLineLimit           = 80
+	webWorkspaceMaxDepth          = 3
+	webWorkspaceEntryLimit        = 180
+	webWorkspaceDirEntryLimit     = 80
+	webWorkspaceFileSizeLimit     = 160 * 1024
+	webWorkspaceFileLineLimit     = 260
+	webWorkspaceDiffLineLimit     = 220
+	webWorkspaceSearchFileLimit   = 320
+	webWorkspaceSearchResultLimit = 48
+	webWorkspaceSearchLineLimit   = 260
+	webHistoryTestLimit           = 12
+	webHistoryDiagnosticLimit     = 24
 )
 
 var goTestPackageLineRE = regexp.MustCompile(`^(ok|FAIL|\?)\s+(\S+)(?:\s+([0-9.]+s|\[[^\]]+\]))?`)
@@ -337,6 +359,7 @@ func RunWeb(ctx context.Context, a *App, cfg *config.Config) error {
 	mux.HandleFunc("/api/goal/step", srv.handleGoalStep)
 	mux.HandleFunc("/api/workspace/tree", srv.handleWorkspaceTree)
 	mux.HandleFunc("/api/workspace/file", srv.handleWorkspaceFile)
+	mux.HandleFunc("/api/workspace/search", srv.handleWorkspaceSearch)
 	mux.HandleFunc("/api/workspace/open", srv.handleWorkspaceOpen)
 	mux.HandleFunc("/api/git/diff", srv.handleGitDiff)
 	mux.HandleFunc("/favicon.ico", func(w http.ResponseWriter, r *http.Request) {
@@ -922,6 +945,44 @@ func (s *webServer) handleWorkspaceFile(w http.ResponseWriter, r *http.Request) 
 	json.NewEncoder(w).Encode(out)
 }
 
+func (s *webServer) handleWorkspaceSearch(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	root := s.webWorkingDir()
+	query := strings.TrimSpace(r.URL.Query().Get("q"))
+	out := webWorkspaceSearch{Query: query, Results: []webWorkspaceSearchResult{}}
+	if query == "" {
+		w.WriteHeader(http.StatusBadRequest)
+		out.Error = "query is required"
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+	if len([]rune(query)) < 2 {
+		w.WriteHeader(http.StatusBadRequest)
+		out.Error = "query must be at least 2 characters"
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+	absRoot, err := filepath.Abs(root)
+	if err != nil || strings.TrimSpace(root) == "" {
+		w.WriteHeader(http.StatusBadRequest)
+		if err != nil {
+			out.Error = err.Error()
+		} else {
+			out.Error = "working directory unavailable"
+		}
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+	out.Results, out.Scanned, out.Truncated = webWorkspaceSearchFiles(absRoot, query)
+	out.OK = true
+	out.Count = len(out.Results)
+	json.NewEncoder(w).Encode(out)
+}
+
 func (s *webServer) handleWorkspaceOpen(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	if r.Method != http.MethodPost {
@@ -1076,6 +1137,84 @@ func webWorkspaceEntries(root, rel string, depth int, count *int) ([]webWorkspac
 		out = append(out, item)
 	}
 	return out, truncated
+}
+
+func webWorkspaceSearchFiles(root, query string) ([]webWorkspaceSearchResult, int, bool) {
+	query = strings.ToLower(strings.TrimSpace(query))
+	results := []webWorkspaceSearchResult{}
+	scanned := 0
+	truncated := false
+	if query == "" {
+		return results, scanned, false
+	}
+	_ = filepath.WalkDir(root, func(abs string, de os.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		if abs == root {
+			return nil
+		}
+		rel, relErr := filepath.Rel(root, abs)
+		if relErr != nil {
+			return nil
+		}
+		rel = filepath.ToSlash(rel)
+		name := de.Name()
+		if de.IsDir() {
+			if webWorkspaceSkipName(name) || webWorkspaceSkipRel(rel) {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if scanned >= webWorkspaceSearchFileLimit || len(results) >= webWorkspaceSearchResultLimit {
+			truncated = true
+			return filepath.SkipAll
+		}
+		if webWorkspaceSkipName(name) || webWorkspaceSkipRel(rel) {
+			return nil
+		}
+		info, infoErr := de.Info()
+		if infoErr != nil || info.Size() > webWorkspaceFileSizeLimit {
+			return nil
+		}
+		data, readErr := os.ReadFile(abs)
+		if readErr != nil || webWorkspaceIsBinary(data) {
+			return nil
+		}
+		scanned++
+		text, redacted := webSafeContent(string(data))
+		lines := strings.Split(text, "\n")
+		if len(lines) > webWorkspaceFileLineLimit {
+			lines = lines[:webWorkspaceFileLineLimit]
+		}
+		for i, line := range lines {
+			if strings.Contains(strings.ToLower(line), query) {
+				results = append(results, webWorkspaceSearchResult{
+					Path:       rel,
+					Name:       name,
+					Line:       i + 1,
+					Preview:    webWorkspaceSearchPreview(line, webWorkspaceSearchLineLimit),
+					Redacted:   redacted,
+					ModifiedAt: info.ModTime().Unix(),
+				})
+				if len(results) >= webWorkspaceSearchResultLimit {
+					truncated = true
+					return filepath.SkipAll
+				}
+			}
+		}
+		return nil
+	})
+	return results, scanned, truncated
+}
+
+func webWorkspaceSearchPreview(line string, limit int) string {
+	line = strings.TrimSpace(line)
+	if limit <= 0 || len([]rune(line)) <= limit {
+		return line
+	}
+	runes := []rune(line)
+	return string(runes[:limit]) + "..."
 }
 
 func safeWorkspaceRelPath(root, rel string) (string, string, error) {
@@ -3638,7 +3777,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
 .quickbar{display:flex;align-items:center;gap:8px;padding:7px 16px;background:var(--bg2);border-bottom:1px solid var(--border);min-height:40px;overflow:hidden;flex-shrink:0}.quickbar.compact{min-height:32px;padding:4px 16px}.quickbar.compact #quickList{display:none}.q-toggle,.q-search{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:6px;padding:4px 9px;font-size:12px;cursor:pointer;white-space:nowrap;flex:0 0 auto}.q-toggle:hover,.q-search:hover{border-color:var(--accent);color:var(--text)}.q-search{margin-left:auto}.quickbar.compact .q-toggle{color:var(--accent);border-color:rgba(88,166,255,.45)}#quickList{display:flex;align-items:center;gap:8px;flex:1 1 auto;min-width:0;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain}.qbtn{border:1px solid var(--border);background:var(--bg3);color:var(--text);border-radius:6px;padding:5px 9px;font-size:12px;cursor:pointer;white-space:nowrap}.qbtn:hover{border-color:var(--accent);color:#fff}.starter{display:flex;gap:7px;padding:8px 16px 0;background:var(--bg2);overflow-x:auto;overflow-y:hidden;scrollbar-gutter:stable;flex-shrink:0}.starter-chip{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:999px;padding:4px 10px;font-size:12px;cursor:pointer;white-space:nowrap;flex:0 0 auto}.starter-chip:hover,.starter-chip:focus{border-color:var(--accent);color:var(--text);outline:none}.starter-chip.active{border-color:rgba(88,166,255,.55);color:var(--accent)}
 .inspector{background:var(--bg2);border-left:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;min-width:0;min-height:0}.inspector-top{display:flex;align-items:center;gap:8px;padding:8px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--bg2);z-index:3;flex:0 0 auto}.inspector-toggle{width:26px;height:26px;border:1px solid var(--border);border-radius:6px;background:var(--bg3);color:var(--text2);cursor:pointer}.inspector-toggle:hover{border-color:var(--accent);color:var(--text)}.inspect-tabs{display:flex;gap:6px;overflow-x:auto;min-width:0}.it{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:999px;padding:4px 8px;font-size:11px;cursor:pointer;white-space:nowrap}.it.active{background:var(--accent);border-color:var(--accent);color:#fff}.inspector-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable}.sec{border-bottom:1px solid var(--border);padding:11px 14px}.sec.hidden{display:none}.sec-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text2);letter-spacing:0}.kv{display:grid;gap:8px}.kv-row{display:grid;grid-template-columns:92px minmax(0,1fr);gap:10px;align-items:start;font-size:12px}.kv-k{color:var(--text2)}.kv-v{color:var(--text);font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kv-v.wrap{white-space:normal;word-break:break-all}.metric-groups{display:grid;gap:10px}.metric-group{display:grid;gap:7px}.metric-group-title{font-size:10px;color:var(--text2);text-transform:uppercase;font-weight:700}.metric-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.metric{border:1px solid rgba(48,54,61,.72);border-radius:6px;padding:7px;background:rgba(13,17,23,.72);min-width:0}.metric.ok{border-color:rgba(63,185,80,.45)}.metric.warn{border-color:rgba(210,153,29,.45)}.metric.error{border-color:rgba(248,81,73,.45)}.metric .m-k{font-size:11px;color:var(--text2);margin-bottom:4px}.metric .m-v{font-size:13px;font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cmd-tools{display:grid;gap:8px;margin-bottom:10px}.cmd-search{width:100%;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);padding:7px 9px;font-size:12px;outline:none}.cmd-search:focus{border-color:var(--accent)}.cmd-tabs{display:flex;gap:6px;flex-wrap:wrap}.cmd-tab{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:999px;padding:3px 8px;font-size:11px;cursor:pointer}.cmd-tab:hover{border-color:var(--accent);color:var(--text)}.cmd-tab.active{background:var(--accent);border-color:var(--accent);color:#fff}.cmd-list{display:flex;flex-direction:column;gap:8px}.cmd-row{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:8px;display:grid;gap:6px}.cmd-top{display:flex;align-items:center;gap:8px}.cmd-name{font-family:var(--mono);font-size:12px;color:var(--accent)}.cmd-type{margin-left:auto;font-size:10px;color:var(--text2);border:1px solid var(--border);border-radius:999px;padding:1px 6px}.cmd-cat{font-size:10px;color:var(--text2);border:1px solid var(--border);border-radius:999px;padding:1px 6px}.cmd-desc{font-size:12px;color:var(--text2);line-height:1.45}.cmd-actions{display:flex;gap:6px}.mini{border:1px solid var(--border);background:var(--bg3);color:var(--text);border-radius:6px;padding:4px 8px;font-size:11px;cursor:pointer}.mini:hover{border-color:var(--accent)}.mini.primary{background:var(--accent);border-color:var(--accent);color:#fff}.empty{font-size:12px;color:var(--text2);line-height:1.5}
 .skill-list{display:flex;flex-direction:column;gap:8px}.skill-row{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:8px;display:grid;gap:5px}.skill-top{display:flex;align-items:center;gap:8px;min-width:0}.skill-name{font-family:var(--mono);font-size:12px;color:var(--accent);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.skill-scope{margin-left:auto;font-size:10px;color:var(--text2);border:1px solid var(--border);border-radius:999px;padding:1px 6px;white-space:nowrap}.skill-desc{font-size:12px;color:var(--text2);line-height:1.45}.skill-path{font-family:var(--mono);font-size:11px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ws-tools{display:grid;gap:8px;margin-bottom:10px}.ws-search{width:100%;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);padding:7px 9px;font-size:12px;outline:none}.ws-search:focus{border-color:var(--accent)}.ws-actions{display:flex;gap:6px;flex-wrap:wrap}.ws-tree,.ws-preview,.diff-panel{border:1px solid var(--border);border-radius:6px;background:var(--bg);overflow:hidden}.ws-tree{display:flex;flex-direction:column;max-height:360px;overflow-y:auto}.ws-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;border-bottom:1px solid rgba(48,54,61,.55);padding:6px 8px;cursor:pointer}.ws-row:last-child{border-bottom:none}.ws-row:hover,.ws-row.active{background:var(--bg3)}.ws-name{font-family:var(--mono);font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ws-row.dir .ws-name{color:var(--accent)}.ws-meta{font-family:var(--mono);font-size:10px;color:var(--text2);white-space:nowrap}.file-pre,.diff-pre{max-height:360px;overflow:auto;padding:8px 0}.file-line,.diff-line{display:grid;grid-template-columns:42px minmax(0,1fr);gap:8px;padding:1px 8px;font-family:var(--mono);font-size:11px;line-height:1.55}.file-ln{color:var(--text2);text-align:right;user-select:none}.file-code,.diff-code{white-space:pre;overflow:hidden;text-overflow:ellipsis}.diff-line.add{background:rgba(63,185,80,.08);color:var(--green)}.diff-line.remove{background:rgba(248,81,73,.08);color:var(--red)}.diff-line.context{color:var(--text2)}.diff-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 8px;border-bottom:1px solid var(--border);font-family:var(--mono);font-size:11px;color:var(--text2)}.goal-tools{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}.goal-filter{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:999px;padding:3px 8px;font-size:11px;cursor:pointer}.goal-filter.active{background:var(--accent);border-color:var(--accent);color:#fff}.goal-actions{display:flex;gap:6px;flex-wrap:wrap}
+.ws-tools{display:grid;gap:8px;margin-bottom:10px}.ws-search{width:100%;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);padding:7px 9px;font-size:12px;outline:none}.ws-search:focus{border-color:var(--accent)}.ws-actions{display:flex;gap:6px;flex-wrap:wrap}.ws-tree,.ws-preview,.diff-panel,.ws-search-results{border:1px solid var(--border);border-radius:6px;background:var(--bg);overflow:hidden}.ws-tree{display:flex;flex-direction:column;max-height:360px;overflow-y:auto}.ws-row,.ws-search-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;border-bottom:1px solid rgba(48,54,61,.55);padding:6px 8px;cursor:pointer}.ws-row:last-child,.ws-search-row:last-child{border-bottom:none}.ws-row:hover,.ws-row.active,.ws-search-row:hover{background:var(--bg3)}.ws-name{font-family:var(--mono);font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ws-row.dir .ws-name{color:var(--accent)}.ws-meta{font-family:var(--mono);font-size:10px;color:var(--text2);white-space:nowrap}.ws-content-search{display:grid;gap:7px;margin-top:10px}.ws-search-status{font-size:11px;color:var(--text2);font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ws-search-results{display:flex;flex-direction:column;max-height:260px;overflow-y:auto}.ws-search-preview{font-size:11px;color:var(--text2);line-height:1.4;word-break:break-word}.file-pre,.diff-pre{max-height:360px;overflow:auto;padding:8px 0}.file-line,.diff-line{display:grid;grid-template-columns:42px minmax(0,1fr);gap:8px;padding:1px 8px;font-family:var(--mono);font-size:11px;line-height:1.55}.file-line.focus{background:rgba(88,166,255,.14);box-shadow:inset 2px 0 0 var(--accent)}.file-ln{color:var(--text2);text-align:right;user-select:none}.file-code,.diff-code{white-space:pre;overflow:hidden;text-overflow:ellipsis}.diff-line.add{background:rgba(63,185,80,.08);color:var(--green)}.diff-line.remove{background:rgba(248,81,73,.08);color:var(--red)}.diff-line.context{color:var(--text2)}.diff-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 8px;border-bottom:1px solid var(--border);font-family:var(--mono);font-size:11px;color:var(--text2)}.goal-tools{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}.goal-filter{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:999px;padding:3px 8px;font-size:11px;cursor:pointer}.goal-filter.active{background:var(--accent);border-color:var(--accent);color:#fff}.goal-actions{display:flex;gap:6px;flex-wrap:wrap}
 .ws-row.collapsed .ws-name{color:var(--text2)}.ws-name{display:flex;align-items:center;gap:5px;min-width:0}.ws-indent{width:0;flex:0 0 auto}.ws-toggle{width:14px;color:var(--text2);flex:0 0 14px;text-align:center}.ws-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ws-mark{background:rgba(88,166,255,.18);color:var(--accent);border-radius:3px;padding:0 1px}
 .msgs{flex:1 1 auto;min-height:0;overflow-y:auto;padding:16px 24px;overscroll-behavior:contain;scrollbar-gutter:stable}
 .new-updates{position:absolute;left:50%;bottom:78px;transform:translateX(-50%) translateY(8px);border:1px solid rgba(88,166,255,.45);background:var(--bg3);color:var(--accent);border-radius:999px;padding:5px 11px;font-size:12px;box-shadow:0 8px 24px rgba(0,0,0,.25);cursor:pointer;opacity:0;pointer-events:none;transition:opacity .16s ease,transform .16s ease;z-index:6}.new-updates.show{opacity:1;pointer-events:auto;transform:translateX(-50%) translateY(0)}.new-updates:hover{border-color:var(--accent);color:#fff}
@@ -3852,6 +3991,15 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
         </div>
       </div>
       <div class="ws-tree" id="wsTree"><div class="empty">正在加载工作区...</div></div>
+      <div class="ws-content-search">
+        <input class="ws-search" id="wsContentSearch" placeholder="搜索文件内容..." onkeydown="if(event.key==='Enter')searchWorkspaceContent()">
+        <div class="ws-actions">
+          <button class="mini" onclick="searchWorkspaceContent()">搜索内容</button>
+          <button class="mini" onclick="clearWorkspaceContentSearch()">清空结果</button>
+          <span class="ws-search-status" id="wsContentStatus">输入至少 2 个字符</span>
+        </div>
+        <div class="ws-search-results" id="wsContentResults"><div class="empty">暂无内容搜索结果</div></div>
+      </div>
     </div>
     <div class="sec" data-panel="workspace">
       <div class="sec-hd"><span>预览</span><span id="wsFileMeta">无</span></div>
@@ -3968,6 +4116,11 @@ var workspaceFlat=[];
 var workspaceSelected='';
 var workspaceCollapsed={};
 var workspaceFile=null;
+var workspaceFocusLine=0;
+var workspaceContentResults=[];
+var workspaceContentQuery='';
+var workspaceContentStatus='';
+var workspaceContentTruncated=false;
 var gitDiffData=null;
 var gitReviewFilter='all';
 var gitDiffSource='auto';
@@ -4715,6 +4868,7 @@ function refreshWorkspace(){
     workspaceFlat=[];
     flattenWorkspace(workspaceTree&&workspaceTree.entries?workspaceTree.entries:[],workspaceFlat);
     renderWorkspaceTree();
+    renderWorkspaceContentResults();
     if(commandCenterOpen)renderCommandCenter();
   });
 }
@@ -4734,6 +4888,89 @@ function flattenWorkspace(entries,out,depth){
 function clearWorkspaceSearch(){
   var el=document.getElementById('wsSearch');if(el)el.value='';
   renderWorkspaceTree();
+}
+
+function searchWorkspaceContent(){
+  var input=document.getElementById('wsContentSearch');
+  var q=(input&&input.value?input.value:'').trim();
+  workspaceContentQuery=q;
+  workspaceContentStatus='';
+  if(q.length<2){
+    workspaceContentResults=[];
+    workspaceContentTruncated=false;
+    workspaceContentStatus='请输入至少 2 个字符';
+    renderWorkspaceContentResults();
+    return;
+  }
+  workspaceContentStatus='搜索中...';
+  renderWorkspaceContentResults();
+  xhrJSON('GET','/api/workspace/search?q='+encodeURIComponent(q),null,function(data){
+    if(!data||!data.ok){
+      workspaceContentResults=[];
+      workspaceContentTruncated=false;
+      workspaceContentStatus=(data&&data.error)?data.error:'搜索失败';
+      renderWorkspaceContentResults();
+      return;
+    }
+    workspaceContentQuery=data.query||q;
+    workspaceContentResults=Array.isArray(data.results)?data.results:[];
+    workspaceContentTruncated=!!data.truncated;
+    workspaceContentStatus=workspaceContentResults.length+' 个结果 / 扫描 '+(data.scanned||0)+' 个文件'+(workspaceContentTruncated?' / 已截断':'');
+    renderWorkspaceContentResults();
+  });
+}
+
+function clearWorkspaceContentSearch(){
+  var input=document.getElementById('wsContentSearch');if(input)input.value='';
+  workspaceContentQuery='';
+  workspaceContentResults=[];
+  workspaceContentTruncated=false;
+  workspaceContentStatus='输入至少 2 个字符';
+  renderWorkspaceContentResults();
+}
+
+function renderWorkspaceContentResults(){
+  setText('wsContentStatus',workspaceContentStatus||'输入至少 2 个字符');
+  var host=document.getElementById('wsContentResults');if(!host)return;
+  host.innerHTML='';
+  var results=workspaceContentResults||[];
+  if(!results.length){
+    var empty=document.createElement('div');
+    empty.className='empty';
+    empty.textContent=workspaceContentQuery?'没有匹配的内容':'暂无内容搜索结果';
+    host.appendChild(empty);
+    return;
+  }
+  for(var i=0;i<results.length;i++)host.appendChild(workspaceSearchResultRow(results[i]));
+}
+
+function workspaceSearchResultRow(result){
+  result=result||{};
+  var row=document.createElement('div');
+  row.className='ws-search-row';
+  row.title=(result.path||'')+':'+(result.line||1);
+  row.onclick=function(){openWorkspaceSearchResult(result);};
+  var left=document.createElement('div');
+  left.className='ws-name';
+  var label=document.createElement('span');
+  label.className='ws-label';
+  appendWorkspaceHighlight(label,(result.path||result.name||'-')+':'+(result.line||1),workspaceContentQuery);
+  left.appendChild(label);
+  var preview=document.createElement('div');
+  preview.className='ws-search-preview';
+  appendWorkspaceHighlight(preview,result.preview||'',workspaceContentQuery);
+  left.appendChild(preview);
+  row.appendChild(left);
+  var meta=document.createElement('div');
+  meta.className='ws-meta';
+  meta.textContent=result.redacted?'已脱敏':'匹配';
+  row.appendChild(meta);
+  return row;
+}
+
+function openWorkspaceSearchResult(result){
+  if(!result||!result.path)return;
+  openWorkspaceFile(result.path,result.line||1);
 }
 
 function expandWorkspaceTree(){
@@ -5391,9 +5628,10 @@ function workspaceEntryMeta(entry){
   return size+' B';
 }
 
-function openWorkspaceFile(path){
+function openWorkspaceFile(path,line){
   if(!path)return;
   workspaceSelected=String(path);
+  workspaceFocusLine=Number(line)||0;
   expandWorkspaceAncestors(workspaceSelected);
   openInspectorPanel('workspace');
   renderWorkspaceTree();
@@ -5444,6 +5682,11 @@ function renderWorkspaceFile(data){
   for(var i=0;i<lines.length;i++){
     var row=document.createElement('div');
     row.className='file-line';
+    row.dataset.line=String(i+1);
+    if(workspaceFocusLine&&workspaceFocusLine===i+1){
+      row.className+=' focus';
+      setTimeout((function(target){return function(){if(target.scrollIntoView)target.scrollIntoView({block:'center'});};})(row),0);
+    }
     var ln=document.createElement('div');
     ln.className='file-ln';
     ln.textContent=String(i+1);

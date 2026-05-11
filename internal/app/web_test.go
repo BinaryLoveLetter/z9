@@ -1005,6 +1005,68 @@ func TestHandleWorkspaceFileRedactsAndBlocksSensitiveFiles(t *testing.T) {
 	}
 }
 
+func TestHandleWorkspaceSearchReturnsSafeMatches(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "README.md"), []byte("hello needle\nsecond line\n"), 0600); err != nil {
+		t.Fatalf("write readme: %v", err)
+	}
+	if err := os.Mkdir(filepath.Join(dir, "internal"), 0700); err != nil {
+		t.Fatalf("mkdir internal: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "internal", "app.go"), []byte("package app\n// needle inside code\n"), 0600); err != nil {
+		t.Fatalf("write app: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, ".env"), []byte("needle API_"+"KEY=local-example-value\n"), 0600); err != nil {
+		t.Fatalf("write env: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "safe.txt"), []byte("needle api_"+"key=local-example-value\n"), 0600); err != nil {
+		t.Fatalf("write safe: %v", err)
+	}
+	srv := &webServer{app: &App{CommandServices: &commands.ServiceContext{WorkingDir: dir}}}
+
+	req := httptest.NewRequest(http.MethodGet, "/api/workspace/search?q=needle", nil)
+	rr := httptest.NewRecorder()
+	srv.handleWorkspaceSearch(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+	var got webWorkspaceSearch
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode search: %v", err)
+	}
+	if !got.OK || got.Count < 2 {
+		t.Fatalf("expected safe search results, got %#v", got)
+	}
+	var sawReadme, sawInternal, sawRedacted bool
+	for _, result := range got.Results {
+		if strings.Contains(result.Path, ".env") {
+			t.Fatalf("sensitive path should not be searched: %#v", got.Results)
+		}
+		if strings.Contains(result.Preview, "local-example-value") {
+			t.Fatalf("secret-like value should be redacted in preview: %#v", result)
+		}
+		if result.Path == "README.md" && result.Line == 1 {
+			sawReadme = true
+		}
+		if result.Path == "internal/app.go" && result.Line == 2 {
+			sawInternal = true
+		}
+		if result.Path == "safe.txt" && result.Redacted && strings.Contains(result.Preview, "<redacted>") {
+			sawRedacted = true
+		}
+	}
+	if !sawReadme || !sawInternal || !sawRedacted {
+		t.Fatalf("missing expected results: readme=%v internal=%v redacted=%v %#v", sawReadme, sawInternal, sawRedacted, got.Results)
+	}
+
+	shortReq := httptest.NewRequest(http.MethodGet, "/api/workspace/search?q=n", nil)
+	shortRR := httptest.NewRecorder()
+	srv.handleWorkspaceSearch(shortRR, shortReq)
+	if shortRR.Code != http.StatusBadRequest {
+		t.Fatalf("expected short query to be rejected, got %d", shortRR.Code)
+	}
+}
+
 func TestHandleWorkspaceOpenUsesSafeEditorLaunch(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "safe.txt"), []byte("hello\n"), 0600); err != nil {
@@ -1622,6 +1684,8 @@ func TestChatPageContainsEnhancedToolTimelineUI(t *testing.T) {
 		"var toolCards={}",
 		"var changes=[]",
 		"var workspaceCollapsed={}",
+		"var workspaceFocusLine=0",
+		"var workspaceContentResults=[]",
 		"var testSummaries=[]",
 		"var planSteps=[]",
 		"var activeGoal=null",
@@ -1673,6 +1737,11 @@ func TestChatPageContainsEnhancedToolTimelineUI(t *testing.T) {
 		"function updateGoalStep",
 		"function postGoalStep",
 		"function refreshWorkspace",
+		"function searchWorkspaceContent",
+		"function clearWorkspaceContentSearch",
+		"function renderWorkspaceContentResults",
+		"function workspaceSearchResultRow",
+		"function openWorkspaceSearchResult",
 		"function renderWorkspaceTree",
 		"function workspaceVisibleEntries",
 		"function workspaceEntryLabel",
@@ -1698,6 +1767,12 @@ func TestChatPageContainsEnhancedToolTimelineUI(t *testing.T) {
 		`id="gitReviewList"`,
 		`id="gitDiffSources"`,
 		`id="toolChangeCount"`,
+		`id="wsContentSearch"`,
+		`id="wsContentResults"`,
+		`id="wsContentStatus"`,
+		`/api/workspace/search?q=`,
+		`.file-line.focus`,
+		`workspaceFocusLine=Number(line)||0`,
 		`<span>文件</span><span id="wsCount">0</span>`,
 		`onclick="expandWorkspaceTree()"`,
 		`onclick="collapseWorkspaceTree()"`,

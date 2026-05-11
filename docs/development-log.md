@@ -2757,3 +2757,63 @@ Secret handling:
 Current position:
 - Web v0.5 Phase 4 is complete for Review delivery and action-loop UX.
 - Remaining optional opportunities: server-side Review history for cross-browser persistence, or batch export if users need larger reports.
+
+## 2026-05-11 Web v0.6 Phase 1: Workspace content search
+
+### Detailed execution plan
+
+1. Safe backend search
+   - Add a Web endpoint for content search under the current working directory.
+   - Reuse existing workspace path filters so `.env`, project config, secret-like file names, binary files, large files, and external reference folders are skipped.
+   - Redact result previews with `webSafeContent`.
+2. Result limits and response shape
+   - Cap scanned files and total returned matches.
+   - Return path, file name, line number, preview, redaction flag, modified time, scanned count, and truncation flag.
+   - Reject empty or one-character queries.
+3. Workspace UI
+   - Add a file-content search box in the Workspace panel.
+   - Render results with path, line number, preview, redaction status, search status, and empty states.
+   - Keep existing file-tree search, refresh, expand, collapse, and file preview behavior intact.
+4. Result navigation
+   - Clicking a content-search result opens the matching file.
+   - Expand parent directories and focus the matched preview line.
+   - Preserve selected-file highlight in the tree.
+5. Verification and safety
+   - Add backend tests for safe matches, sensitive path skipping, redacted previews, and short-query rejection.
+   - Extend Web marker tests for content search controls, result rendering, API path, and focused line style.
+   - Run focused and full verification, restart Web, smoke test the browser, and scan diffs/staged content for secret-like values.
+
+### Completed
+
+- Added `webWorkspaceSearch` and `webWorkspaceSearchResult`.
+- Added `/api/workspace/search?q=` with safe walking, result limits, binary/large-file skips, and redacted previews.
+- Added Workspace panel content-search input, result list, status text, and clear action.
+- Added click-through from a content result to file preview with line focus.
+- Updated Web regression tests and template marker coverage.
+
+### Verification
+
+```powershell
+node -e "const fs=require('fs'); const s=fs.readFileSync('internal/app/web.go','utf8'); const m=s.match(/<script>([\s\S]*?)<\/script>/); if(!m) throw new Error('script not found'); new Function(m[1]); console.log('js parse ok');"
+go test -count=1 ./internal/app
+go test -count=1 ./...
+go vet ./...
+git diff --check
+```
+
+Additional checks:
+- Restarted local Web server at `http://localhost:9876`.
+- Confirmed `/ping` returns 200.
+- Confirmed `/api/workspace/search?q=func` returns safe JSON without key-like leakage.
+- Confirmed the served page includes workspace content-search markers.
+- Confirmed `/api/status` does not expose key-like values.
+- Confirmed the in-app browser opens the Workspace panel and sees the content-search controls without console errors.
+
+Secret handling:
+- Scanned the code and documentation diff for key-like `sk-...`, bearer-token, and direct credential assignment patterns.
+- No real API key, token, password, or private value was written to tracked code, tests, or documentation.
+- Search previews are generated from redacted file content and sensitive paths are skipped.
+
+Current position:
+- Web v0.6 Phase 1 is complete for Workspace content search.
+- Recommended next task: in-browser file editing or richer file/diff navigation, because those have more direct product value than additional review tooling.
