@@ -3450,3 +3450,65 @@ Secret handling:
 
 - The immediate UX issue around finding new/clear session actions is fixed.
 - Recommended next stage remains Web v0.9 Phase 5, inspector panel detail polish and empty-state consistency, after another visual pass on the simplified chat header.
+
+## 2026-05-12 Web v0.9 Phase 5: Workspace declutter and empty-state consistency
+
+### Detailed execution plan
+
+1. Chat top density
+   - Keep explicit session actions visible.
+   - Hide secondary starter/template affordances after a conversation has content.
+   - Preserve access to task templates before the first message.
+2. Empty welcome state
+   - Replace the busy 9-tile welcome board with a calmer 3-section status view.
+   - Keep existing status element IDs so runtime refreshes and tests remain stable.
+   - Reduce quick-start actions to the most useful entry points.
+3. Inspector summary polish
+   - Shorten panel summary copy to one compact sentence.
+   - Reduce summary padding/action weight and clamp long text.
+   - Keep existing actions and panel routing intact.
+4. Mobile consistency
+   - Make welcome actions stack cleanly on narrow screens.
+   - Avoid horizontal overflow in the welcome state and chat workspace.
+5. Regression, smoke, and record keeping
+   - Add marker tests for the compact starter and simplified welcome state.
+   - Verify JavaScript parsing, focused Web tests, full Go tests, vet, whitespace, HTTP smoke, browser smoke, and secret handling.
+
+### Completed
+
+- Simplified the welcome state from a dense 9-tile dashboard to 3 compact status groups: model/credentials, session/Git, and checks.
+- Reduced welcome actions to `优化 UI`, `工作区`, and `运行检查`.
+- Added `shouldCompactStarter` and `updateStarterState` so the task launcher hides after chat content or remote session messages exist.
+- Kept the launcher visible on empty sessions and restored it after session clear.
+- Shortened Inspector panel summaries and reduced panel summary visual weight.
+- Added mobile styling so welcome actions stack without horizontal overflow.
+- Updated Web marker tests for the simplified welcome state and compact starter behavior.
+
+### Verification
+
+```powershell
+node - <embedded Web script parse smoke>
+go test -count=1 ./internal/app -run "TestChatPage(ContainsEnhancedToolTimelineUI|LayoutCSSSupportsScrollablePanels|WorkbenchWelcomeMarkers|TaskLauncherMarkers|DraftSourceMarkers)"
+go test -count=1 ./...
+go vet ./...
+git diff --check
+```
+
+Additional checks:
+- Restarted local Web server at `http://localhost:9876`.
+- Confirmed HTTP `/ping` returned `ok`.
+- Confirmed served page contains `welcome-summary`, `welcome-actions`, `.starter.compact`, `shouldCompactStarter`, and `panel-summary` markers.
+- Confirmed `/api/status` did not expose key-like values.
+- Browser automation with bundled Playwright confirmed desktop and 390px mobile views had no console errors and no horizontal overflow.
+- Browser automation confirmed the starter is visible on an empty session and compacts after a local chat message is added.
+
+Secret handling:
+- No real API key, token, password, bearer value, or private value was written to tracked code, tests, or documentation.
+- Runtime smoke used only the existing `DEEPSEEK_API_KEY` environment variable location and did not print or persist its value.
+
+### Current position
+
+- Web v0.9 Phase 5 is complete for workspace declutter and empty-state consistency.
+- Completed plan items: 5/5.
+- No planned Phase 5 items remain.
+- Recommended next stage: Web v0.9 Phase 6, end-to-end visual consistency and keyboard/focus usability audit.

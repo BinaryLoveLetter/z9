@@ -1148,6 +1148,76 @@ Verification completed:
 - `git diff --check`
 - JavaScript parse smoke for the embedded Web script.
 
+## 2026-05-12 Web v0.9 Phase 5 detailed plan: Workspace declutter and empty-state consistency
+
+Status: completed and ready to commit.
+
+Goal:
+- Make the Web workspace feel calmer without removing core functionality.
+- Keep the obvious session controls added in the prior UX hotfix.
+- Reduce first-screen and Inspector copy density so users can find the next action faster.
+
+Execution plan:
+1. Chat top density
+   - Preserve the explicit `新建会话`, `会话列表`, `搜索`, and `清空当前` controls.
+   - Keep task templates visible only before the session has chat content.
+   - Recompute starter visibility after status events, session restore, runtime render, quickbar toggles, and clear-session reset.
+2. Empty state simplification
+   - Replace the dense 9-tile welcome board with 3 compact groups.
+   - Keep legacy status IDs such as `welModel`, `welGit`, `welDiag`, and `welCredentials` so existing refresh logic remains stable.
+   - Limit welcome actions to `优化 UI`, `工作区`, and `运行检查`.
+3. Inspector summary polish
+   - Shorten each panel summary body to one compact sentence.
+   - Reduce panel summary padding and action button weight.
+   - Clamp long summary text to keep the panel header from dominating the Inspector.
+4. Mobile polish
+   - Stack welcome actions on narrow screens.
+   - Confirm the welcome state does not create horizontal overflow on mobile.
+5. Regression and smoke
+   - Extend Web marker tests for simplified welcome state and compact starter behavior.
+   - Verify with JS parse, focused Web tests, full Go tests, vet, whitespace check, HTTP smoke, browser automation, and diff/staged secret scans.
+
+Completed:
+- Simplified the welcome state to 3 status groups and 3 action buttons.
+- Added compact starter behavior through `shouldCompactStarter` and `updateStarterState`.
+- Shortened Inspector summary text and reduced its visual weight.
+- Preserved empty-session task template access and restored it after clear-session reset.
+- Added regression markers for welcome structure and starter compaction.
+
+Verification completed:
+- JavaScript parse smoke for the embedded Web script.
+- `go test -count=1 ./internal/app -run "TestChatPage(ContainsEnhancedToolTimelineUI|LayoutCSSSupportsScrollablePanels|WorkbenchWelcomeMarkers|TaskLauncherMarkers|DraftSourceMarkers)"`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+- HTTP smoke for `/ping`, served page markers, and safe `/api/status`.
+- Browser automation with bundled Playwright for desktop/mobile overflow and console-error checks.
+
+## 2026-05-12 Web v0.9 Phase 6 recommended plan: Visual consistency and focus usability audit
+
+Status: planned.
+
+Goal:
+- Move from isolated UX fixes to a full interaction pass across the Web workspace.
+- Catch remaining small issues in spacing, keyboard focus, scroll containment, and action discoverability before adding more product surface.
+
+Execution plan:
+1. Visual consistency audit
+   - Review chat, sidebar, Inspector, command center, workspace, changes, diagnostics, and composer surfaces as one system.
+   - Normalize repeated button sizes, panel paddings, empty states, status pills, and action group spacing.
+2. Keyboard and focus usability
+   - Verify Command Center, composer, session controls, Inspector actions, and workspace search have predictable focus return.
+   - Add or adjust focus styles where mouse-only affordances still exist.
+3. Scroll containment and small screens
+   - Re-check sidebar, chat, Inspector, workspace tree, diff viewer, and overlays at desktop, tablet, and mobile widths.
+   - Ensure no critical control is hidden behind fixed bars or unreachable nested scroll areas.
+4. User-facing wording
+   - Scan non-professional UI text for consistent Chinese wording.
+   - Keep developer terms only where they are accurate and useful.
+5. Verification
+   - Add focused marker or behavioral tests for any changed contract.
+   - Run JS parse, targeted Web tests, full Go tests, vet, whitespace check, HTTP smoke, browser automation, and secret scans.
+
 ## 2026-05-12 Web v0.9 Phase 4 detailed plan: Mobile density and long-session navigation polish
 
 Status: completed and ready to commit.
