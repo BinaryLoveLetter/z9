@@ -3076,3 +3076,54 @@ Secret handling:
 
 - Web v0.8 Phase 1 is complete for the read-only delivery readiness panel.
 - Remaining Web v0.8 work: verification task shortcuts, then staged-file candidate review after stronger confirmation UX.
+
+## 2026-05-11 Web v0.8 Phase 2: Verification task shortcuts
+
+### Detailed execution plan
+
+1. Validation task model
+   - Add browser-side delivery validation task definitions for focused app tests, full tests, `go vet`, whitespace checks, and sensitive-value scans.
+   - Keep entries metadata-only: labels, suggested command text, and safe scan descriptions.
+2. Prompt drafting
+   - Build validation prompts from the current delivery check, changed-file metadata, risk totals, untracked count, latest test label, and delivery notes.
+   - Keep prompts fill-only and sanitize through `clientSafeText`.
+   - For sensitive-value scans, require scanning only diff/staged content and never printing real secret values.
+3. Delivery card actions
+   - Render compact shortcut buttons under the existing `交付检查` notes.
+   - Fill the composer via `fillReviewSuggestion` without auto-sending, staging, committing, or running commands directly.
+4. Regression and safety
+   - Extend Web template markers for helper functions, labels, action container, and fill-only behavior.
+   - Run JavaScript parse, Go tests, vet, whitespace check, HTTP smoke, browser smoke, and diff/staged secret scans.
+
+### Completed
+
+- Added `deliveryValidationActions`, `deliveryValidationPrompt`, and `draftDeliveryValidation`.
+- Added validation shortcut buttons to the `交付检查` card for `应用测试`, `全量测试`, `go vet`, `空白检查`, and `敏感扫描`.
+- Validation prompts include delivery conclusion, changed-file count, high/medium risk counts, untracked count, latest test status, changed paths, and delivery notes.
+- Sensitive-scan prompts explicitly require not outputting real secret values and stopping before commit when suspicious credentials are found.
+- Added Web template marker coverage for the Phase 2 shortcut helpers and UI.
+
+### Verification
+
+```powershell
+node - <embedded Web script parse smoke>
+go test -count=1 ./internal/app
+go test -count=1 ./...
+go vet ./...
+git diff --check
+```
+
+Additional checks:
+- Restarted local Web server at `http://localhost:9876`.
+- Confirmed `/ping`, served validation shortcut markers, and safe `/api/status`.
+- Confirmed in-app browser can open the Changes panel, show validation shortcuts, and fill a validation prompt without sending.
+
+Secret handling:
+- Scanned the code and documentation diff for key-like `sk-...`, bearer-token, and direct credential assignment patterns.
+- No real API key, token, password, or private value was written to tracked code, tests, or documentation.
+- Validation shortcuts use safe Git/test metadata only and do not copy raw diff content.
+
+### Current position
+
+- Web v0.8 Phase 2 is complete for delivery validation task shortcuts.
+- Remaining Web v0.8 work: staged-file candidate review after stronger confirmation UX.

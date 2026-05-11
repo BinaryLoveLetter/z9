@@ -1191,6 +1191,57 @@ Remaining Web v0.8 work:
 - Phase 2: add verification task shortcuts that generate safe run/check prompts.
 - Phase 3: add a staged-file candidate view after the confirmation UX is strong enough.
 
+## 2026-05-11 Web v0.8 Phase 2 detailed plan: Verification task shortcuts
+
+Status: completed and ready to commit.
+
+Goal:
+- Turn the delivery check panel from a passive readiness view into a guided pre-delivery validation entry point.
+- Let users quickly ask Z9 to run the right verification task without memorizing commands or manually restating current Git risk context.
+- Keep the workflow explicit and safe: shortcut actions fill the composer only and never auto-run commands or auto-send messages.
+
+Execution plan:
+1. Validation task model
+   - Add a browser-side list of delivery validation tasks for app tests, full tests, `go vet`, whitespace checks, and sensitive-value scans.
+   - Store only safe labels and suggested commands or scan descriptions.
+   - Avoid embedding raw diff contents, tool output, or private values in shortcut metadata.
+2. Prompt drafting
+   - Generate a compact Chinese validation prompt from the delivery check result, changed-file count, risk totals, untracked count, latest test label, changed file paths, and delivery notes.
+   - Include per-task requirements, especially for sensitive-value scans: scan diff and staged diff only, do not output real secret values, and stop before committing if suspicious values are found.
+   - Pass the generated prompt through the existing client-side safe text sanitizer.
+3. Delivery card UX
+   - Add validation shortcut buttons below the existing delivery check notes.
+   - Keep each action fill-only through `fillReviewSuggestion`; do not call `doSend`, shell APIs, staging, or commit actions.
+   - Use compact wrapping buttons so the card remains readable on narrow layouts.
+4. Regression and safety
+   - Extend Web template marker coverage for the new helpers, action container, labels, and fill-only behavior.
+   - Verify with JavaScript parse smoke, focused Web tests, full Go tests, vet, whitespace check, HTTP smoke, browser smoke, and diff/staged secret scans.
+
+Completed:
+- Added `deliveryValidationActions`, `deliveryValidationPrompt`, and `draftDeliveryValidation`.
+- Added fill-only validation shortcuts to the `交付检查` card: `应用测试`, `全量测试`, `go vet`, `空白检查`, and `敏感扫描`.
+- Validation prompts now include current delivery conclusion, risk counts, untracked count, latest test status, changed-file metadata, and delivery notes.
+- Sensitive scan prompts explicitly forbid printing real secret values and require stopping before commit if API Key, token, password, or bearer-like values are found.
+- Extended Web template marker coverage for the new validation shortcut helpers and UI markers.
+
+Verification completed:
+- JavaScript parse smoke for the embedded Web script.
+- `go test -count=1 ./internal/app`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+- HTTP smoke for `/ping`, served Web markers, and safe `/api/status`.
+- In-app browser smoke for the Changes panel validation shortcuts.
+- Diff and staged secret scans for key-like `sk-...`, bearer-token, and direct credential assignment patterns.
+
+Secret handling:
+- No real API key, token, password, or private value was written to tracked code, tests, or documentation.
+- Validation shortcuts are prompt drafts only and use safe Git/test metadata instead of raw diff content.
+
+Current position:
+- Web v0.8 Phase 2 is complete for delivery validation task shortcuts.
+- Remaining Web v0.8 work: staged-file candidate review after stronger confirmation UX.
+
 ## 2026-05-11 Web v0.7 Phase 2 detailed plan: Changes pre-delivery self-review
 
 Status: completed and ready to commit.
