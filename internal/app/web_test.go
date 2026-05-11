@@ -2030,6 +2030,14 @@ func TestChatPageChatStreamComfortMarkers(t *testing.T) {
 	required := []string{
 		".thinking-dock{border:1px solid rgba(88,166,255,.25)",
 		".mb.asst{max-width:min(90%,820px)}",
+		".mb{margin-bottom:18px;animation:fadeIn .2s ease;display:flex;flex-direction:column",
+		".msg-head{display:flex;align-items:center;gap:7px",
+		".mb.streaming .msg-state{color:var(--accent)",
+		"function createMsgHead",
+		"function updateMsgState",
+		"b.appendChild(createMsgHead('assistant','生成中'))",
+		"d.appendChild(createMsgHead(role,role==='user'?'已发送':'完成'))",
+		"updateMsgState(curBlock,'完成',true)",
 		".mb.asst .ct ul{margin:8px 0 8px 18px",
 		"function currentThinkingDock",
 		"function lastAssistantBlock",
@@ -2055,6 +2063,37 @@ func TestChatPageChatStreamComfortMarkers(t *testing.T) {
 	for _, marker := range forbidden {
 		if strings.Contains(chatPage, marker) {
 			t.Fatalf("chat page should not keep noisy chat stream marker %q", marker)
+		}
+	}
+}
+
+func TestChatPageDraftSourceMarkers(t *testing.T) {
+	required := []string{
+		`class="composer-wrap"`,
+		`class="draft-source" id="draftSource"`,
+		`id="draftSourceKind"`,
+		`id="draftSourceTitle"`,
+		`id="draftSourceNote"`,
+		`onclick="clearDraftSource()"`,
+		`oninput="onComposerInput()"`,
+		".draft-source{border:1px solid rgba(88,166,255,.28)",
+		".draft-source.edited{border-color:rgba(210,153,29,.45)",
+		"var draftSource=null;",
+		"function setDraftSource",
+		"function clearDraftSource",
+		"function onComposerInput",
+		"function renderDraftSource",
+		"setDraftSource('任务模板',label||'任务'",
+		"setDraftSource('建议草稿',label||'建议'",
+		"setDraftSource('Goal 步骤',(step&&step.title)||'步骤'",
+		"setDraftSource(text.charAt(0)==='/'?'命令':'手动草稿'",
+		"clearDraftSource();setInfo('正在发送...')",
+		"draftSource=null;renderDraftSource();",
+		"已手动修改草稿，发送前再确认。",
+	}
+	for _, marker := range required {
+		if !strings.Contains(chatPage, marker) {
+			t.Fatalf("chat page missing draft source marker %q", marker)
 		}
 	}
 }

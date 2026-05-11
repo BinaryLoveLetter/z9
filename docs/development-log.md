@@ -3237,3 +3237,58 @@ Secret handling:
 
 - Web v0.9 Phase 1 is complete for Inspector information architecture.
 - Recommended next stage: Web v0.9 Phase 2, chat main-flow readability and draft-source clarity.
+
+## 2026-05-12 Web v0.9 Phase 2: Chat main-flow readability and draft-source clarity
+
+### Detailed execution plan
+
+1. Message hierarchy
+   - Add lightweight role headers to chat message blocks so user and assistant output are easier to scan.
+   - Show assistant streaming state as `生成中` and mark completed assistant output as `完成`.
+   - Preserve existing Markdown rendering, plan extraction actions, and thinking dock behavior.
+2. Draft-source visibility
+   - Add a compact draft-source strip above the composer.
+   - Show whether the current composer text came from a task template, command, Goal step, or review/suggestion draft.
+   - Make the strip explicit that drafts fill the input only and require the user to send.
+3. Composer state safety
+   - Mark draft source as edited when the user changes the filled text.
+   - Clear draft metadata when the user sends, clears chat, restores a session, or empties the composer.
+   - Keep all existing draft actions fill-only; do not auto-send messages.
+4. Regression and smoke
+   - Extend Web template marker tests for message headers, draft-source UI, draft-source helpers, and send cleanup.
+   - Verify with JavaScript parse, focused Web tests, full Go tests, vet, whitespace check, browser smoke, and secret scans.
+
+### Completed
+
+- Added role/status headers to user and assistant message blocks.
+- Added `draftSource` state and the `draftSource` composer strip with kind, title, note, edited state, and clear action.
+- Wired task templates, command fills, review suggestions, validation drafts, candidate-review drafts, and Goal Step prompts into the same draft-source model.
+- Cleared draft-source state on send, chat restore, chat clear, and empty composer input.
+- Added marker coverage for the Phase 2 chat readability and draft-source behavior.
+
+### Verification
+
+```powershell
+node - <embedded Web script parse smoke>
+go test -count=1 ./internal/app -run "TestChatPage(ChatStreamComfortMarkers|DraftSourceMarkers|TaskStarterMarkers|GoalStepExecutionMarkers|RunReviewPanelMarkers)"
+go test -count=1 ./internal/app
+go test -count=1 ./...
+go vet ./...
+git diff --check
+```
+
+Additional checks:
+- Restarted local Web server at `http://localhost:9876`.
+- Confirmed HTTP `/ping`, served Phase 2 markers, and safe `/api/status`.
+- Confirmed in-app browser shows the draft-source strip after choosing `优化 UI`.
+- Confirmed manual edits switch the strip to the edited warning state.
+- Confirmed draft actions fill the composer without sending and browser console errors remain `0`.
+
+Secret handling:
+- No real API key, token, password, or private value was written to tracked code, tests, or documentation.
+- Draft-source labels and message headers use browser-side UI metadata only.
+
+### Current position
+
+- Web v0.9 Phase 2 is complete for chat main-flow readability and draft-source clarity.
+- Recommended next stage: Web v0.9 Phase 3, composer workflow guardrails and command safety affordances.

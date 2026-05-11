@@ -1349,6 +1349,60 @@ Current position:
 - Web v0.9 Phase 1 is complete for Inspector information architecture.
 - Recommended next stage: Web v0.9 Phase 2, chat main-flow readability and draft-source clarity.
 
+## 2026-05-12 Web v0.9 Phase 2 detailed plan: Chat main-flow readability and draft-source clarity
+
+Status: completed and ready to commit.
+
+Goal:
+- Make the center chat flow easier to scan during long work sessions.
+- Make every generated/prefilled composer draft explain where it came from and whether the user edited it.
+- Preserve the safe fill-only workflow: shortcut actions never auto-send, auto-run commands, stage files, commit, or push.
+
+Execution plan:
+1. Message hierarchy
+   - Add compact role headers for user and assistant messages.
+   - Show assistant streaming state as `生成中`.
+   - Mark finished assistant messages as `完成`.
+   - Preserve the existing thinking dock, Markdown rendering, and message-level plan extraction.
+2. Draft-source strip
+   - Add a `draftSource` strip above the composer with kind, title, note, and clear action.
+   - Support sources from task templates, command fills, review suggestions, validation drafts, candidate-review drafts, and Goal Step prompts.
+   - Keep source text short enough for mobile and desktop layouts.
+3. Edited-state and cleanup
+   - Track the original draft text and mark the strip as edited when the composer differs.
+   - Clear draft-source state after sending.
+   - Clear draft-source state when restoring a session, clearing chat, or deleting composer content.
+4. Regression and safety
+   - Extend Web template marker tests for message headers, draft-source markup, helper functions, source registrations, edited-state text, and send cleanup.
+   - Verify with JavaScript parse, focused Web tests, full Go tests, vet, whitespace check, browser smoke, and diff/staged secret scans.
+
+Completed:
+- Added message headers with role and status labels for user/assistant blocks.
+- Added `draftSource` UI above the composer and responsive styling for narrow layouts.
+- Added `setDraftSource`, `clearDraftSource`, `onComposerInput`, and `renderDraftSource`.
+- Wired all existing fill-only draft paths into the same visible draft-source model.
+- Cleared draft-source metadata on send, chat clear, session restore, and empty composer input.
+- Added Web marker coverage for the new chat readability and draft-source behavior.
+
+Verification completed:
+- JavaScript parse smoke for the embedded Web script.
+- Focused Web marker tests for chat comfort, draft source, task starter, Goal Step execution, and Run Review panels.
+- `go test -count=1 ./internal/app`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+- Restarted local Web server at `http://localhost:9876`.
+- HTTP smoke confirmed `/ping`, served Phase 2 markers, and safe `/api/status`.
+- In-app browser smoke confirmed the `优化 UI` task template shows the draft-source strip, manual edits show the edited warning, and console errors remain `0`.
+
+Secret handling:
+- No real API key, token, password, or private value was written to tracked code, tests, or documentation.
+- The new UI uses local browser state and safe source labels only.
+
+Current position:
+- Web v0.9 Phase 2 is complete for chat main-flow readability and draft-source clarity.
+- Recommended next stage: Web v0.9 Phase 3, composer workflow guardrails and command safety affordances.
+
 ## 2026-05-11 Web v0.7 Phase 2 detailed plan: Changes pre-delivery self-review
 
 Status: completed and ready to commit.
