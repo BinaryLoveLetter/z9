@@ -1355,7 +1355,7 @@ func TestFriendlyRuntimeErrorExplainsAuthenticationFailure(t *testing.T) {
 	if strings.Contains(got, "Authentication Fails") {
 		t.Fatalf("expected user-friendly auth error, got %q", got)
 	}
-	if !strings.Contains(got, "Provider authentication failed") || !strings.Contains(got, "environment variable") {
+	if !strings.Contains(got, "服务商认证失败") || !strings.Contains(got, "环境变量") {
 		t.Fatalf("auth error should explain next action, got %q", got)
 	}
 }
@@ -1689,20 +1689,20 @@ func TestChatPageContainsEnhancedToolTimelineUI(t *testing.T) {
 		"function handleGoalUpdate",
 		"function toolSection",
 		"function addFlow",
-		`<span>Changes</span><span id="chgCount">0</span>`,
+		`<span>变更</span><span id="chgCount">0</span>`,
 		`id="gitReviewSummary"`,
 		`id="gitReviewSearch"`,
 		`id="gitReviewFilters"`,
 		`id="gitReviewList"`,
 		`id="gitDiffSources"`,
 		`id="toolChangeCount"`,
-		`<span>Files</span><span id="wsCount">0</span>`,
+		`<span>文件</span><span id="wsCount">0</span>`,
 		`onclick="expandWorkspaceTree()"`,
 		`onclick="collapseWorkspaceTree()"`,
-		`<span>Preview</span><span id="wsFileMeta">none</span>`,
-		`<span>Git Diff</span><span id="gitDiffMeta">none</span>`,
-		`<span>Plan / Goal</span><span id="goalCount">0</span>`,
-		`<span>Steps</span><span id="stepCount">0</span>`,
+		`<span>预览</span><span id="wsFileMeta">无</span>`,
+		`<span>Git Diff</span><span id="gitDiffMeta">无</span>`,
+		`<span>计划 / Goal</span><span id="goalCount">0</span>`,
+		`<span>步骤</span><span id="stepCount">0</span>`,
 		`id="goalStepInput"`,
 		`/api/goal/step`,
 		`/api/workspace/tree`,
@@ -1711,10 +1711,10 @@ func TestChatPageContainsEnhancedToolTimelineUI(t *testing.T) {
 		`/api/git/diff?path=`,
 		`&source=`,
 		`case 'permission_resolved':resolvePerm(d.data);break;`,
-		`<span>Diagnostics</span><span id="diagCount">0</span>`,
-		`<span>Tests</span><span id="testCount">0</span>`,
+		`<span>诊断</span><span id="diagCount">0</span>`,
+		`<span>测试</span><span id="testCount">0</span>`,
 		"var diagnosticHistory=[]",
-		`<span>Git</span><span id="gitBranch">unknown</span>`,
+		`<span>Git</span><span id="gitBranch">未知</span>`,
 		`<span>LSP</span><span id="lspCount">0</span>`,
 		`<span>MCP</span><span id="mcpCount">0</span>`,
 		`id="sessionSearch"`,
@@ -1767,7 +1767,7 @@ func TestChatPageLayoutCSSSupportsScrollablePanels(t *testing.T) {
 		"function setUpdatePill",
 		"function jumpToLatest",
 		"function sd(force)",
-		`aria-label="Toggle inspector">></button>`,
+		`aria-label="切换检查器">></button>`,
 		"toggle.textContent=inspectorCollapsed?'<':'>'",
 		"@media(max-width:1200px){.main{grid-template-columns:240px minmax(0,1fr) 300px}",
 		".main.mobile-sessions .sidebar{display:flex;position:fixed;z-index:20;left:0;right:0;top:80px;height:calc(100dvh - 80px);border-right:none;min-height:0;overflow:hidden}",
@@ -1822,7 +1822,7 @@ func TestChatPageWorkbenchWelcomeMarkers(t *testing.T) {
 		".welcome-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}",
 		".welcome-state.ready{color:var(--green)",
 		".conn{border:1px solid var(--border);border-radius:999px",
-		`<span class="conn sync" id="connState">loading</span>`,
+		`<span class="conn sync" id="connState">加载中</span>`,
 		`<div class="welcome" id="wel"></div>`,
 		`id="welModel"`,
 		`id="welSession"`,
@@ -1839,7 +1839,7 @@ func TestChatPageWorkbenchWelcomeMarkers(t *testing.T) {
 		"function renderCredentialStatus",
 		"function runtimeErrorInfo",
 		"function clientSafeText",
-		"setConnectionState('offline','offline')",
+		"setConnectionState('offline','离线')",
 		"setConnectionState('error','error')",
 	}
 	for _, marker := range required {
@@ -1880,11 +1880,11 @@ func TestChatPageGoalStepInlineDetailEditorMarkers(t *testing.T) {
 }
 
 func TestChatPageGoalStepResponseUsesPersistedStepsOnly(t *testing.T) {
-	forbidden := "\n  recordStep({id:step.id,status:step.status,title:'Step '+label+': '+(step.title||'step')"
+	forbidden := "\n  recordStep({id:step.id,status:step.status,title:'步骤 '+statusLabel(label)+': '+(step.title||'步骤')"
 	if strings.Contains(chatPage, forbidden) {
 		t.Fatal("goal step API response should not always append a duplicate transient step")
 	}
-	required := `if(!data.goals)recordStep({id:step.id,status:step.status,title:'Step '+label+': '+(step.title||'step')`
+	required := `if(!data.goals)recordStep({id:step.id,status:step.status,title:'步骤 '+statusLabel(label)+': '+(step.title||'步骤')`
 	if !strings.Contains(chatPage, required) {
 		t.Fatal("goal step API response should only record a transient step when no persisted goals were returned")
 	}
@@ -1896,7 +1896,7 @@ func TestChatPagePermissionResolutionMarkers(t *testing.T) {
 		"function resolvePerm",
 		"dataset.permissionId=permID",
 		"perm-result",
-		"Allowed for session",
+		"本会话已允许",
 		".perm.resolved",
 		".perm.canceled",
 	}
@@ -1914,7 +1914,7 @@ func TestChatPageGoalStripMarkers(t *testing.T) {
 		".goal-strip.running .goal-dot{background:var(--accent)",
 		".goal-strip.complete .goal-strip-state{color:var(--green)",
 		".goal-strip.failed .goal-strip-state{color:var(--red)",
-		`<div class="goal-strip" id="goalStrip" onclick="openGoalStrip()" title="Open Goal panel">`,
+		`<div class="goal-strip" id="goalStrip" onclick="openGoalStrip()" title="打开 Goal 面板">`,
 		`id="goalStripState"`,
 		`id="goalStripTitle"`,
 		`id="goalStripMeta"`,
@@ -1943,8 +1943,8 @@ func TestChatPageCommandCenterMarkers(t *testing.T) {
 		".cc-row:hover,.cc-row.active{background:var(--bg3);border-color:var(--border)}",
 		".cc-match{font-family:var(--mono);font-size:10px",
 		`<button class="search-trigger" onclick="openCommandCenter()"`,
-		`role="dialog" aria-label="Command center"`,
-		`placeholder="Search workspace..."`,
+		`role="dialog" aria-label="命令中心"`,
+		`placeholder="搜索工作区..."`,
 		"var commandCenterOpen=false",
 		"var commandCenterItems=[]",
 		"var commandCenterRecency=loadCommandCenterRecency()",

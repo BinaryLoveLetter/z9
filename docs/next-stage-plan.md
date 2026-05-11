@@ -1038,3 +1038,26 @@ Verification completed:
 
 Remaining product opportunities:
 - No open planned product-surface items remain in the current batch.
+
+## 2026-05-11 Web UI Chinese localization execution update
+
+Status: completed and ready to commit.
+
+Completed:
+- Localized user-facing Web UI copy across header search, mobile navigation, sessions, chat composer, inspector tabs, runtime metrics, workspace tree/preview, Goal/Steps, Git Review/Changes, Diagnostics/Tests, logs, Command Center, permission cards, tool cards, thinking dock, and copy/expand controls.
+- Preserved technical terms and identifiers where changing them would reduce clarity or risk behavior: `Git`, `Git Diff`, `LSP`, `MCP`, `API`, `Token`, `Goal`, slash commands, model/provider names, environment variables, file paths, and endpoint/code identifiers.
+- Added display label helpers for common status, permission mode, sandbox level, command type/category, skill scope, Goal filter, Git group, and diff source values so runtime values remain stable while UI text is Chinese.
+- Localized authentication failure and credential visibility messages while keeping safe technical labels such as `API Key`, `Web`, and environment variable names intact.
+- Updated Web template tests to assert the localized labels and placeholders.
+
+Verification completed:
+- `go test -count=1 ./internal/app`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+- Diff secret scan for key-like and direct credential assignment patterns.
+- Restarted local Web server at `http://localhost:9876`, confirmed `/ping`, `/api/status`, and served-page localized markers.
+- Confirmed the Web process inherits `DEEPSEEK_API_KEY` from the local user environment and only reports safe credential metadata.
+
+Remaining product opportunities:
+- If multi-language support becomes a goal, extract the localized strings into a small i18n dictionary instead of keeping them inline in the embedded Web template.

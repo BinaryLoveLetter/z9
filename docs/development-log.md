@@ -2226,6 +2226,44 @@ Secret scan:
 - Scanned the code and documentation diff for key-like `sk-...`, bearer-token, and direct credential assignment patterns.
 - No real API key value was written to tracked files, tests, or documentation.
 
+## 2026-05-11 Web UI Chinese localization pass
+
+### Completed
+
+1. User-facing copy localization
+   - Localized the Web workspace chrome, mobile nav, sidebar, inspector tabs, panel headings, buttons, placeholders, empty states, inline status text, and error cards to Chinese.
+   - Kept technical/product terms readable where appropriate: `Git`, `Git Diff`, `LSP`, `MCP`, `API`, `Token`, `Goal`, slash commands, model/provider names, command names, file paths, and environment variable names.
+2. Dynamic interaction copy
+   - Added front-end display label helpers for runtime status, permission modes, sandbox levels, command types/categories, skill scopes, Goal filters, Git groups, and Git diff sources.
+   - Localized runtime-generated UI for Command Center groups, Workspace file preview/open status, Git Review filters and summaries, Diagnostics/Tests summaries, Goal/Steps controls, permission approval cards, tool cards, Thinking dock labels, copy/expand controls, and session recommendation empty states.
+   - Localized authentication failure and credential visibility messages while keeping safe technical labels such as `API Key`, `Web`, and environment variable names intact.
+3. Regression coverage
+   - Updated Web template marker tests to assert the localized UI labels and placeholders.
+   - Preserved the existing behavior markers for workspace browsing, Git diff review, Goal steps, permission resolution, Command Center routing, and status/history rendering.
+
+### Verification
+
+```powershell
+go test -count=1 ./internal/app
+go test -count=1 ./...
+go vet ./...
+git diff --check
+```
+
+Browser/HTTP smoke:
+- Restarted local Web server at `http://localhost:9876`.
+- Confirmed `/ping` returns 200 and `/api/status` returns runtime metadata.
+- Confirmed the restarted Web process inherits `DEEPSEEK_API_KEY` from the local user environment and reports the credential as loaded without exposing the key value.
+- Confirmed the served page contains localized front-end markers including `搜索工作区`, `聊天`, `会话`, `状态`, `运行`, `工作区`, `变更`, `诊断`, `命令`, `描述你的任务`, `发送`, `暂无活跃 Goal`, `命令中心`, `思考中`, and `复制`.
+- Playwright is not installed in the local Node environment, so this pass used HTTP/template smoke instead of a browser console capture.
+
+Secret scan:
+- Scanned the code and documentation diff for key-like `sk-...`, bearer-token, and direct credential assignment patterns.
+- No real API key value was written to tracked files, tests, or documentation.
+
+Remaining notes:
+- This pass focuses on the current Web UI surface. A future i18n layer can centralize translations if the product later needs multiple languages or user-selectable locales.
+
 ## 2026-05-11 Workspace open and Git compare pass
 
 ### Completed

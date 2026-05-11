@@ -1757,8 +1757,8 @@ func webFriendlyRuntimeError(message string) string {
 		return ""
 	}
 	lower := strings.ToLower(message)
-	if strings.Contains(lower, "401") || strings.Contains(lower, "authentication fails") || strings.Contains(lower, "unauthorized") {
-		return "Provider authentication failed. Check the provider API key environment variable and restart the Web server so the process can inherit it."
+	if strings.Contains(lower, "401") || strings.Contains(lower, "authentication fails") || strings.Contains(lower, "authentication failed") || strings.Contains(lower, "unauthorized") {
+		return "服务商认证失败。请检查当前进程可读取的服务商 API Key 环境变量，然后重启 Web 服务。"
 	}
 	return message
 }
@@ -1804,7 +1804,7 @@ func (s *webServer) runtimeLogSummary(hooks commands.HookSummary) webLogSummary 
 }
 
 func webCredentialSummaryFor(cfg *config.Config) webCredentialSummary {
-	out := webCredentialSummary{Provider: "unknown", Source: "unknown", Message: "Credential status unavailable"}
+	out := webCredentialSummary{Provider: "unknown", Source: "unknown", Message: "凭据状态不可用"}
 	if cfg == nil {
 		return out
 	}
@@ -1812,7 +1812,7 @@ func webCredentialSummaryFor(cfg *config.Config) webCredentialSummary {
 	out.Provider = string(providerName)
 	pcfg, ok := cfg.Providers[providerName]
 	if !ok {
-		out.Message = "Provider is not initialized"
+		out.Message = "服务商尚未初始化"
 		return out
 	}
 	for _, d := range provider.DetectableProviders {
@@ -1824,7 +1824,7 @@ func webCredentialSummaryFor(cfg *config.Config) webCredentialSummary {
 	if out.EnvVar == "" {
 		out.Source = "not required"
 		out.Loaded = true
-		out.Message = "No API key is required for this provider"
+		out.Message = "当前服务商不需要 API Key"
 		return out
 	}
 	if strings.TrimSpace(pcfg.APIKey) != "" {
@@ -1832,20 +1832,20 @@ func webCredentialSummaryFor(cfg *config.Config) webCredentialSummary {
 		out.Source = "process"
 		if strings.TrimSpace(os.Getenv(out.EnvVar)) != "" {
 			out.Source = "environment"
-			out.Message = out.EnvVar + " is loaded in this Web process"
+			out.Message = out.EnvVar + " 已加载到当前 Web 进程"
 		} else {
-			out.Message = "Credential is loaded in configuration, but the environment variable is not visible to this Web process"
+			out.Message = "凭据已从配置加载，但当前 Web 进程看不到对应环境变量"
 		}
 		return out
 	}
 	if strings.TrimSpace(os.Getenv(out.EnvVar)) != "" {
 		out.Loaded = true
 		out.Source = "environment"
-		out.Message = out.EnvVar + " is available"
+		out.Message = out.EnvVar + " 可用于当前 Web 进程"
 		return out
 	}
 	out.Source = "missing"
-	out.Message = out.EnvVar + " is missing in this Web process. Set it locally and restart the Web server."
+	out.Message = out.EnvVar + " 未加载到当前 Web 进程。请在本地设置后重启 Web 服务。"
 	return out
 }
 
@@ -3529,38 +3529,38 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
 <div class="header">
   <div class="logo">Z9<span>.ai</span></div>
   <div class="header-search">
-    <button class="search-trigger" onclick="openCommandCenter()" title="Open command center" aria-label="Open command center">
-      <span class="st-label">Search workspace</span>
-      <span class="st-badge">Open</span>
+    <button class="search-trigger" onclick="openCommandCenter()" title="打开命令中心" aria-label="打开命令中心">
+      <span class="st-label">搜索工作区</span>
+      <span class="st-badge">打开</span>
     </button>
   </div>
   <div class="header-right">
-    <div class="badge core" id="bModel">model unknown</div>
-    <div class="badge secondary" id="bProvider">provider unknown</div>
-    <div class="badge secondary" id="bPerm">perm default</div>
+    <div class="badge core" id="bModel">模型未知</div>
+    <div class="badge secondary" id="bProvider">服务商未知</div>
+    <div class="badge secondary" id="bPerm">权限 默认</div>
     <div class="badge live" id="bToken">0 tok</div>
-    <div class="badge live" id="bTurn">Turn 0</div>
+    <div class="badge live" id="bTurn">轮次 0</div>
   </div>
 </div>
 <div class="mobile-nav" id="mobileNav">
-  <button data-mobile="chat" class="active" onclick="setMobileView('chat')">Chat</button>
-  <button data-mobile="sessions" onclick="setMobileView('sessions')">Sessions</button>
-  <button data-mobile="status" onclick="setMobileView('status')">Status</button>
+  <button data-mobile="chat" class="active" onclick="setMobileView('chat')">聊天</button>
+  <button data-mobile="sessions" onclick="setMobileView('sessions')">会话</button>
+  <button data-mobile="status" onclick="setMobileView('status')">状态</button>
 </div>
 <div class="main">
   <div class="sidebar">
     <div class="sidebar-hd">
-      <span>Sessions <span id="sessCount">0</span></span>
+      <span>会话 <span id="sessCount">0</span></span>
       <div class="side-act">
-        <button class="icon" onclick="refreshSessions()" title="Refresh sessions">R</button>
-        <button class="icon" onclick="newSess()" title="New session">+</button>
+        <button class="icon" onclick="refreshSessions()" title="刷新会话">刷</button>
+        <button class="icon" onclick="newSess()" title="新建会话">+</button>
       </div>
     </div>
     <div class="session-tools">
-      <input class="session-search" id="sessionSearch" placeholder="Search sessions..." oninput="renderSL()">
+      <input class="session-search" id="sessionSearch" placeholder="搜索会话..." oninput="renderSL()">
       <div class="session-actions">
-        <button class="mini" onclick="recommendSessions()">Recommend</button>
-        <button class="mini" onclick="clearSessionSearch()">Clear</button>
+        <button class="mini" onclick="recommendSessions()">推荐</button>
+        <button class="mini" onclick="clearSessionSearch()">清空</button>
       </div>
       <div class="session-recs" id="sessionRecs"></div>
     </div>
@@ -3568,173 +3568,173 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
   </div>
   <div class="chat">
     <div class="quickbar" id="quickbar">
-      <button class="q-toggle" id="quickbarToggle" onclick="toggleQuickbar()" type="button">Shortcuts</button>
+      <button class="q-toggle" id="quickbarToggle" onclick="toggleQuickbar()" type="button">快捷操作</button>
       <div id="quickList"></div>
-      <button class="q-search" onclick="openCommandCenter()" type="button">Search</button>
+      <button class="q-search" onclick="openCommandCenter()" type="button">搜索</button>
     </div>
-    <div class="goal-strip" id="goalStrip" onclick="openGoalStrip()" title="Open Goal panel">
+    <div class="goal-strip" id="goalStrip" onclick="openGoalStrip()" title="打开 Goal 面板">
       <span class="goal-dot"></span>
-      <span class="goal-strip-state" id="goalStripState">idle</span>
-      <span class="goal-strip-title" id="goalStripTitle">No active goal</span>
-      <span class="goal-strip-meta" id="goalStripMeta">0 queued</span>
+      <span class="goal-strip-state" id="goalStripState">空闲</span>
+      <span class="goal-strip-title" id="goalStripTitle">暂无活跃 Goal</span>
+      <span class="goal-strip-meta" id="goalStripMeta">0 个排队</span>
     </div>
     <div class="msgs" id="msgs">
       <div class="welcome" id="wel"></div>
     </div>
-    <button class="new-updates" id="newUpdates" onclick="jumpToLatest()" type="button">New updates</button>
+    <button class="new-updates" id="newUpdates" onclick="jumpToLatest()" type="button">新内容</button>
     <div class="ia">
-      <textarea id="inp" rows="1" placeholder="Describe your task..." onkeydown="hk(event)"></textarea>
-      <button class="btn btn-p" id="sBtn" onclick="doSend()">Send</button>
-      <button class="btn btn-d" id="xBtn" onclick="doStop()" style="display:none">Stop</button>
+      <textarea id="inp" rows="1" placeholder="描述你的任务..." onkeydown="hk(event)"></textarea>
+      <button class="btn btn-p" id="sBtn" onclick="doSend()">发送</button>
+      <button class="btn btn-d" id="xBtn" onclick="doStop()" style="display:none">停止</button>
     </div>
-    <div class="sb"><span class="conn sync" id="connState">loading</span><span id="sInfo">Ready</span></div>
+    <div class="sb"><span class="conn sync" id="connState">加载中</span><span id="sInfo">就绪</span></div>
   </div>
   <div class="inspector">
     <div class="inspector-top">
-      <button class="inspector-toggle" onclick="toggleInspector()" title="Toggle inspector" aria-label="Toggle inspector">></button>
+      <button class="inspector-toggle" onclick="toggleInspector()" title="切换检查器" aria-label="切换检查器">></button>
       <div class="inspect-tabs" id="inspectTabs">
-        <button class="it active" data-tab="runtime" onclick="setInspectorTab('runtime')">Runtime</button>
-        <button class="it" data-tab="workspace" onclick="setInspectorTab('workspace')">Workspace</button>
+        <button class="it active" data-tab="runtime" onclick="setInspectorTab('runtime')">运行</button>
+        <button class="it" data-tab="workspace" onclick="setInspectorTab('workspace')">工作区</button>
         <button class="it" data-tab="goal" onclick="setInspectorTab('goal')">Goal</button>
-        <button class="it" data-tab="changes" onclick="setInspectorTab('changes')">Changes</button>
-        <button class="it" data-tab="diagnostics" onclick="setInspectorTab('diagnostics')">Diagnostics</button>
-        <button class="it" data-tab="commands" onclick="setInspectorTab('commands')">Commands</button>
+        <button class="it" data-tab="changes" onclick="setInspectorTab('changes')">变更</button>
+        <button class="it" data-tab="diagnostics" onclick="setInspectorTab('diagnostics')">诊断</button>
+        <button class="it" data-tab="commands" onclick="setInspectorTab('commands')">命令</button>
       </div>
     </div>
     <div class="inspector-body">
     <div class="sec" data-panel="runtime">
-      <div class="sec-hd"><span>Runtime</span><button class="mini" onclick="refreshStatus()">Refresh</button></div>
+      <div class="sec-hd"><span>运行</span><button class="mini" onclick="refreshStatus()">刷新</button></div>
       <div class="metric-groups">
         <div class="metric-group">
-          <div class="metric-group-title">Run</div>
+          <div class="metric-group-title">运行状态</div>
           <div class="metric-grid">
-            <div class="metric"><div class="m-k">Model</div><div class="m-v" id="rtModel">unknown</div></div>
-            <div class="metric"><div class="m-k">Provider</div><div class="m-v" id="rtProvider">unknown</div></div>
-            <div class="metric"><div class="m-k">Credentials</div><div class="m-v" id="rtCredentials">unknown</div></div>
-            <div class="metric"><div class="m-k">Permission</div><div class="m-v" id="rtPerm">default</div></div>
-            <div class="metric"><div class="m-k">Sandbox</div><div class="m-v" id="rtSandbox">unknown</div></div>
+            <div class="metric"><div class="m-k">模型</div><div class="m-v" id="rtModel">未知</div></div>
+            <div class="metric"><div class="m-k">服务商</div><div class="m-v" id="rtProvider">未知</div></div>
+            <div class="metric"><div class="m-k">凭据</div><div class="m-v" id="rtCredentials">未知</div></div>
+            <div class="metric"><div class="m-k">权限</div><div class="m-v" id="rtPerm">默认</div></div>
+            <div class="metric"><div class="m-k">沙箱</div><div class="m-v" id="rtSandbox">未知</div></div>
           </div>
         </div>
         <div class="metric-group">
-          <div class="metric-group-title">Automation</div>
+          <div class="metric-group-title">自动化</div>
           <div class="metric-grid">
-            <div class="metric"><div class="m-k">Goal Scheduler</div><div class="m-v" id="rtGoalScheduler">stopped</div></div>
-            <div class="metric"><div class="m-k">Goal Queue</div><div class="m-v" id="rtGoalQueue">0 queued</div></div>
-            <div class="metric"><div class="m-k">Hooks</div><div class="m-v" id="rtHooks">0 loaded</div></div>
-            <div class="metric"><div class="m-k">Last Hook</div><div class="m-v" id="rtHookLast">none</div></div>
+            <div class="metric"><div class="m-k">Goal 调度器</div><div class="m-v" id="rtGoalScheduler">已停止</div></div>
+            <div class="metric"><div class="m-k">Goal 队列</div><div class="m-v" id="rtGoalQueue">0 个排队</div></div>
+            <div class="metric"><div class="m-k">Hooks</div><div class="m-v" id="rtHooks">0 个已加载</div></div>
+            <div class="metric"><div class="m-k">最近 Hook</div><div class="m-v" id="rtHookLast">无</div></div>
           </div>
         </div>
         <div class="metric-group">
-          <div class="metric-group-title">Project</div>
+          <div class="metric-group-title">项目</div>
           <div class="metric-grid">
-            <div class="metric"><div class="m-k">Skills</div><div class="m-v" id="rtSkills">0 loaded</div></div>
-            <div class="metric"><div class="m-k">Skill Scopes</div><div class="m-v" id="rtSkillScopes">none</div></div>
-            <div class="metric"><div class="m-k">Git</div><div class="m-v" id="rtGit">unknown</div></div>
-            <div class="metric"><div class="m-k">Logs</div><div class="m-v" id="rtLogs">0 errors</div></div>
+            <div class="metric"><div class="m-k">技能</div><div class="m-v" id="rtSkills">0 个已加载</div></div>
+            <div class="metric"><div class="m-k">技能范围</div><div class="m-v" id="rtSkillScopes">无</div></div>
+            <div class="metric"><div class="m-k">Git</div><div class="m-v" id="rtGit">未知</div></div>
+            <div class="metric"><div class="m-k">日志</div><div class="m-v" id="rtLogs">0 个错误</div></div>
           </div>
         </div>
         <div class="metric-group">
-          <div class="metric-group-title">Tools</div>
+          <div class="metric-group-title">工具</div>
           <div class="metric-grid">
-            <div class="metric"><div class="m-k">LSP</div><div class="m-v" id="rtLSP">0 servers</div></div>
-            <div class="metric"><div class="m-k">Diagnostics</div><div class="m-v" id="rtDiagnostics">0 errors</div></div>
-            <div class="metric"><div class="m-k">MCP</div><div class="m-v" id="rtMCP">0 connected</div></div>
-            <div class="metric"><div class="m-k">MCP Tools</div><div class="m-v" id="rtMCPTools">0 tools</div></div>
+            <div class="metric"><div class="m-k">LSP</div><div class="m-v" id="rtLSP">0 个服务器</div></div>
+            <div class="metric"><div class="m-k">诊断</div><div class="m-v" id="rtDiagnostics">0 个错误</div></div>
+            <div class="metric"><div class="m-k">MCP</div><div class="m-v" id="rtMCP">0 个已连接</div></div>
+            <div class="metric"><div class="m-k">MCP 工具</div><div class="m-v" id="rtMCPTools">0 个工具</div></div>
           </div>
         </div>
       </div>
     </div>
     <div class="sec" data-panel="runtime">
-      <div class="sec-hd"><span>Skills</span><span id="skillCount">0</span></div>
-      <div class="skill-list" id="skillList"><div class="empty">No skills loaded</div></div>
+      <div class="sec-hd"><span>技能</span><span id="skillCount">0</span></div>
+      <div class="skill-list" id="skillList"><div class="empty">暂无加载的技能</div></div>
     </div>
     <div class="sec" data-panel="runtime">
       <div class="sec-hd"><span>LSP</span><span id="lspCount">0</span></div>
-      <div class="skill-list" id="lspList"><div class="empty">No LSP servers configured</div></div>
+      <div class="skill-list" id="lspList"><div class="empty">暂无配置的 LSP 服务器</div></div>
     </div>
     <div class="sec" data-panel="runtime">
       <div class="sec-hd"><span>MCP</span><span id="mcpCount">0</span></div>
-      <div class="skill-list" id="mcpList"><div class="empty">No MCP servers configured</div></div>
+      <div class="skill-list" id="mcpList"><div class="empty">暂无配置的 MCP 服务器</div></div>
     </div>
     <div class="sec" data-panel="workspace">
-      <div class="sec-hd"><span>Workspace</span></div>
+      <div class="sec-hd"><span>工作区</span></div>
       <div class="kv">
-        <div class="kv-row"><div class="kv-k">Path</div><div class="kv-v wrap" id="rtWorkdir">-</div></div>
-        <div class="kv-row"><div class="kv-k">Max turns</div><div class="kv-v" id="rtTurns">0</div></div>
-        <div class="kv-row"><div class="kv-k">Session</div><div class="kv-v" id="rtSession">-</div></div>
-        <div class="kv-row"><div class="kv-k">Messages</div><div class="kv-v" id="rtMessages">0</div></div>
+        <div class="kv-row"><div class="kv-k">路径</div><div class="kv-v wrap" id="rtWorkdir">-</div></div>
+        <div class="kv-row"><div class="kv-k">最大轮次</div><div class="kv-v" id="rtTurns">0</div></div>
+        <div class="kv-row"><div class="kv-k">会话</div><div class="kv-v" id="rtSession">-</div></div>
+        <div class="kv-row"><div class="kv-k">消息</div><div class="kv-v" id="rtMessages">0</div></div>
       </div>
     </div>
     <div class="sec" data-panel="workspace">
-      <div class="sec-hd"><span>Files</span><span id="wsCount">0</span></div>
+      <div class="sec-hd"><span>文件</span><span id="wsCount">0</span></div>
       <div class="ws-tools">
-        <input class="ws-search" id="wsSearch" placeholder="Search files..." oninput="renderWorkspaceTree()">
+        <input class="ws-search" id="wsSearch" placeholder="搜索文件..." oninput="renderWorkspaceTree()">
         <div class="ws-actions">
-          <button class="mini" onclick="refreshWorkspace()">Refresh</button>
-          <button class="mini" onclick="expandWorkspaceTree()">Expand</button>
-          <button class="mini" onclick="collapseWorkspaceTree()">Collapse</button>
-          <button class="mini" onclick="clearWorkspaceSearch()">Clear</button>
+          <button class="mini" onclick="refreshWorkspace()">刷新</button>
+          <button class="mini" onclick="expandWorkspaceTree()">展开</button>
+          <button class="mini" onclick="collapseWorkspaceTree()">折叠</button>
+          <button class="mini" onclick="clearWorkspaceSearch()">清空</button>
         </div>
       </div>
-      <div class="ws-tree" id="wsTree"><div class="empty">Loading workspace...</div></div>
+      <div class="ws-tree" id="wsTree"><div class="empty">正在加载工作区...</div></div>
     </div>
     <div class="sec" data-panel="workspace">
-      <div class="sec-hd"><span>Preview</span><span id="wsFileMeta">none</span></div>
-      <div class="ws-preview" id="wsPreview"><div class="empty">Select a file to preview</div></div>
+      <div class="sec-hd"><span>预览</span><span id="wsFileMeta">无</span></div>
+      <div class="ws-preview" id="wsPreview"><div class="empty">选择文件进行预览</div></div>
     </div>
     <div class="sec" data-panel="goal">
-      <div class="sec-hd"><span>Plan / Goal</span><span id="goalCount">0</span></div>
+      <div class="sec-hd"><span>计划 / Goal</span><span id="goalCount">0</span></div>
       <div class="goal-tools" id="goalFilters"></div>
-      <div id="goalCurrent"><div class="empty">No active goal</div></div>
+      <div id="goalCurrent"><div class="empty">暂无活跃 Goal</div></div>
       <div class="goal-list" id="goalList"></div>
     </div>
     <div class="sec" data-panel="goal">
-      <div class="sec-hd"><span>Steps</span><span id="stepCount">0</span></div>
+      <div class="sec-hd"><span>步骤</span><span id="stepCount">0</span></div>
       <div class="step-form">
-        <input id="goalStepInput" class="step-input" placeholder="Add checklist step..." onkeydown="if(event.key==='Enter')createGoalStep()">
-        <button class="mini primary" onclick="createGoalStep()">Add</button>
+        <input id="goalStepInput" class="step-input" placeholder="添加检查项..." onkeydown="if(event.key==='Enter')createGoalStep()">
+        <button class="mini primary" onclick="createGoalStep()">添加</button>
       </div>
-      <div class="step-list" id="stepList"><div class="empty">No steps yet</div></div>
+      <div class="step-list" id="stepList"><div class="empty">暂无步骤</div></div>
     </div>
     <div class="sec" data-panel="changes">
-      <div class="sec-hd"><span>Changes</span><span id="chgCount">0</span></div>
+      <div class="sec-hd"><span>变更</span><span id="chgCount">0</span></div>
       <div class="git-review-summary" id="gitReviewSummary"></div>
       <div class="git-review-tools">
-        <input class="git-review-search" id="gitReviewSearch" placeholder="Search changed files..." oninput="renderGitReview()">
+        <input class="git-review-search" id="gitReviewSearch" placeholder="搜索变更文件..." oninput="renderGitReview()">
         <div class="git-review-filters" id="gitReviewFilters"></div>
       </div>
-      <div class="git-review-list" id="gitReviewList"><div class="empty">No Git changes yet</div></div>
-      <div class="tool-change-head"><span>Tool changes</span><span id="toolChangeCount">0</span></div>
-      <div class="chg-list" id="chgList"><div class="empty">No file changes yet</div></div>
+      <div class="git-review-list" id="gitReviewList"><div class="empty">暂无 Git 变更</div></div>
+      <div class="tool-change-head"><span>工具变更</span><span id="toolChangeCount">0</span></div>
+      <div class="chg-list" id="chgList"><div class="empty">暂无文件变更</div></div>
     </div>
     <div class="sec" data-panel="changes">
-      <div class="sec-hd"><span>Git Diff</span><span id="gitDiffMeta">none</span></div>
+      <div class="sec-hd"><span>Git Diff</span><span id="gitDiffMeta">无</span></div>
       <div class="git-diff-tools" id="gitDiffSources"></div>
-      <div class="diff-panel" id="gitDiffPanel"><div class="empty">Select a changed Git file</div></div>
+      <div class="diff-panel" id="gitDiffPanel"><div class="empty">选择一个 Git 变更文件</div></div>
     </div>
     <div class="sec" data-panel="diagnostics">
-      <div class="sec-hd"><span>Diagnostics</span><span id="diagCount">0</span></div>
-      <div class="diag-list" id="diagList"><div class="empty">No diagnostics</div></div>
+      <div class="sec-hd"><span>诊断</span><span id="diagCount">0</span></div>
+      <div class="diag-list" id="diagList"><div class="empty">暂无诊断</div></div>
     </div>
     <div class="sec" data-panel="diagnostics">
-      <div class="sec-hd"><span>Tests</span><span id="testCount">0</span></div>
-      <div class="test-list" id="testList"><div class="empty">No test runs yet</div></div>
+      <div class="sec-hd"><span>测试</span><span id="testCount">0</span></div>
+      <div class="test-list" id="testList"><div class="empty">暂无测试运行</div></div>
     </div>
     <div class="sec" data-panel="workspace">
-      <div class="sec-hd"><span>Git</span><span id="gitBranch">unknown</span></div>
+      <div class="sec-hd"><span>Git</span><span id="gitBranch">未知</span></div>
       <div class="git-list" id="gitList"></div>
     </div>
     <div class="sec" data-panel="runtime">
-      <div class="sec-hd"><span>Logs</span><span id="logCount">0</span></div>
-      <div class="log-list" id="logList"><div class="empty">No recent runtime logs</div></div>
+      <div class="sec-hd"><span>日志</span><span id="logCount">0</span></div>
+      <div class="log-list" id="logList"><div class="empty">暂无最近运行日志</div></div>
     </div>
     <div class="sec" data-panel="commands">
-      <div class="sec-hd"><span>Commands</span><span id="cmdCount">0</span></div>
+      <div class="sec-hd"><span>命令</span><span id="cmdCount">0</span></div>
       <div class="cmd-tools">
-        <input class="cmd-search" id="cmdSearch" placeholder="Search commands..." oninput="renderCommands()">
+        <input class="cmd-search" id="cmdSearch" placeholder="搜索命令..." oninput="renderCommands()">
         <div class="cmd-tabs" id="cmdTabs"></div>
       </div>
-      <div class="cmd-list" id="cmdList"><div class="empty">Loading commands...</div></div>
+      <div class="cmd-list" id="cmdList"><div class="empty">正在加载命令...</div></div>
     </div>
     </div>
   </div>
@@ -3742,8 +3742,8 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
 <div class="dbg" id="dbg"></div>
 <div class="command-center" id="commandCenter" aria-hidden="true">
   <div class="cc-backdrop" onclick="closeCommandCenter()"></div>
-  <div class="cc-panel" role="dialog" aria-label="Command center">
-    <input class="cc-input" id="ccInput" placeholder="Search workspace..." oninput="renderCommandCenter()" onkeydown="commandCenterKeyNav(event)">
+  <div class="cc-panel" role="dialog" aria-label="命令中心">
+    <input class="cc-input" id="ccInput" placeholder="搜索工作区..." oninput="renderCommandCenter()" onkeydown="commandCenterKeyNav(event)">
     <div class="cc-list" id="ccList"></div>
   </div>
 </div>
@@ -3806,7 +3806,7 @@ function init(){
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 
 function welcomeHTML(){
-  return '<div class="welcome" id="wel"><div class="welcome-top"><div><div class="welcome-kicker">Workbench</div><h2 id="welTitle">Ready</h2></div><div class="welcome-state" id="welState">loading</div></div><div class="welcome-grid"><div class="wtile"><div class="wt-k">Model</div><div class="wt-v" id="welModel">-</div></div><div class="wtile"><div class="wt-k">Credentials</div><div class="wt-v" id="welCredentials">-</div></div><div class="wtile"><div class="wt-k">Session</div><div class="wt-v" id="welSession">-</div></div><div class="wtile"><div class="wt-k">Git</div><div class="wt-v" id="welGit">-</div></div><div class="wtile"><div class="wt-k">Workspace</div><div class="wt-v" id="welWorkspace">-</div></div><div class="wtile"><div class="wt-k">Tests</div><div class="wt-v" id="welTests">-</div></div><div class="wtile"><div class="wt-k">Goal</div><div class="wt-v" id="welGoal">-</div></div><div class="wtile"><div class="wt-k">Diagnostics</div><div class="wt-v" id="welDiag">-</div></div><div class="wtile"><div class="wt-k">Logs</div><div class="wt-v" id="welLogs">-</div></div></div><div class="hints"><button class="hint" onclick="fillCmd(&quot;/review&quot;)">/review</button><button class="hint" onclick="fillCmd(&quot;/doctor&quot;)">/doctor</button><button class="hint" onclick="setInspectorTab(&quot;workspace&quot;)">workspace</button><button class="hint" onclick="setInspectorTab(&quot;changes&quot;)">changes</button><button class="hint" onclick="fillCmd(&quot;/goal &quot;)">/goal</button><button class="hint" onclick="fillCmd(&quot;run tests&quot;)">run tests</button></div></div>';
+  return '<div class="welcome" id="wel"><div class="welcome-top"><div><div class="welcome-kicker">工作台</div><h2 id="welTitle">就绪</h2></div><div class="welcome-state" id="welState">加载中</div></div><div class="welcome-grid"><div class="wtile"><div class="wt-k">模型</div><div class="wt-v" id="welModel">-</div></div><div class="wtile"><div class="wt-k">凭据</div><div class="wt-v" id="welCredentials">-</div></div><div class="wtile"><div class="wt-k">会话</div><div class="wt-v" id="welSession">-</div></div><div class="wtile"><div class="wt-k">Git</div><div class="wt-v" id="welGit">-</div></div><div class="wtile"><div class="wt-k">工作区</div><div class="wt-v" id="welWorkspace">-</div></div><div class="wtile"><div class="wt-k">测试</div><div class="wt-v" id="welTests">-</div></div><div class="wtile"><div class="wt-k">Goal</div><div class="wt-v" id="welGoal">-</div></div><div class="wtile"><div class="wt-k">诊断</div><div class="wt-v" id="welDiag">-</div></div><div class="wtile"><div class="wt-k">日志</div><div class="wt-v" id="welLogs">-</div></div></div><div class="hints"><button class="hint" onclick="fillCmd(&quot;/review&quot;)">/review</button><button class="hint" onclick="fillCmd(&quot;/doctor&quot;)">/doctor</button><button class="hint" onclick="setInspectorTab(&quot;workspace&quot;)">工作区</button><button class="hint" onclick="setInspectorTab(&quot;changes&quot;)">变更</button><button class="hint" onclick="fillCmd(&quot;/goal &quot;)">/goal</button><button class="hint" onclick="fillCmd(&quot;run tests&quot;)">运行测试</button></div></div>';
 }
 
 function showWelcome(){
@@ -3819,8 +3819,72 @@ function setConnectionState(state,label){
   var el=document.getElementById('connState');if(!el)return;
   state=state||'online';
   el.className='conn '+state;
-  el.textContent=label||state;
+  el.textContent=statusLabel(label||state);
   renderWelcome();
+}
+
+function statusLabel(value){
+  var key=String(value||'unknown').toLowerCase();
+  var labels={
+    ready:'就绪',running:'运行中',error:'错误',online:'在线',offline:'离线',loading:'加载中',
+    idle:'空闲',stopped:'已停止',active:'活跃',paused:'已暂停',budget_limited:'预算受限',
+    complete:'完成',completed:'完成',failed:'失败',queued:'排队中',pending:'待处理',
+    retrying:'重试中',skipped:'已跳过',done:'完成',added:'已添加',start:'已开始',
+    fail:'失败',skip:'已跳过',retry:'重试',allowed:'已允许',denied:'已拒绝',
+    warning:'警告',warn:'警告',passed:'通过',
+    canceled:'已取消',resolved:'已处理',unknown:'未知',clean:'干净',diagnostic:'诊断',
+    tests:'测试',step:'步骤'
+  };
+  return labels[key]||String(value||'未知');
+}
+
+function commandCenterKindLabel(kind){
+  var labels={command:'命令',session:'会话',goal:'Goal',git:'Git',file:'文件',change:'变更',item:'项目'};
+  return labels[String(kind||'item')]||String(kind||'项目');
+}
+
+function commandCategoryLabel(name){
+  var labels={all:'全部',general:'通用',code:'代码',debug:'调试',system:'系统',git:'Git'};
+  return labels[String(name||'general')]||String(name||'通用');
+}
+
+function goalFilterLabel(name){
+  var labels={all:'全部',active:'活跃',paused:'已暂停',failed:'失败',complete:'完成',queued:'排队'};
+  return labels[String(name||'all')]||String(name||'全部');
+}
+
+function gitGroupLabel(name){
+  var labels={all:'全部',mixed:'混合',staged:'已暂存',unstaged:'未暂存',untracked:'未跟踪',changed:'已变更'};
+  return labels[String(name||'changed')]||String(name||'已变更');
+}
+
+function gitSourceLabel(name){
+  var labels={auto:'自动',worktree:'工作树',staged:'已暂存',untracked:'未跟踪',diff:'Diff',source:'来源'};
+  return labels[String(name||'source')]||String(name||'来源');
+}
+
+function permissionModeLabel(value){
+  var key=String(value||'default').toLowerCase();
+  var labels={default:'默认',plan:'计划',accept_edits:'自动接受编辑',bypass_permissions:'绕过权限',dont_ask:'不询问',auto:'自动'};
+  return labels[key]||String(value||'默认');
+}
+
+function sandboxLevelLabel(value){
+  var key=String(value||'unknown').toLowerCase();
+  var labels={unknown:'未知',none:'无',policy:'策略',platform:'平台',kernel:'内核',enabled:'已启用',disabled:'已禁用',restricted:'受限'};
+  return labels[key]||String(value||'未知');
+}
+
+function commandTypeLabel(value){
+  var key=String(value||'').toLowerCase();
+  var labels={prompt:'提示词',local:'本地',slash:'命令'};
+  return labels[key]||String(value||'').toUpperCase();
+}
+
+function skillScopeLabel(value){
+  var key=String(value||'unknown').toLowerCase();
+  var labels={project:'项目',user:'用户',system:'系统',workspace:'工作区',global:'全局',unknown:'未知'};
+  return labels[key]||String(value||'未知');
 }
 
 function renderWelcome(){
@@ -3834,20 +3898,20 @@ function renderWelcome(){
   var s=curS?curS():null;
   var errorCount=(logs.recent_errors&&logs.recent_errors.length)||0;
   var state=running?'running':(errorCount?'error':'ready');
-  var title=running?'Running':(errorCount?'Needs attention':'Ready');
+  var title=running?'运行中':(errorCount?'需要关注':'就绪');
   setText('welTitle',title);
   var stateEl=document.getElementById('welState');
-  if(stateEl){stateEl.className='welcome-state '+state;stateEl.textContent=state;}
+  if(stateEl){stateEl.className='welcome-state '+state;stateEl.textContent=statusLabel(state);}
   setText('welModel',[d.provider,d.model].filter(Boolean).join(' / ')||'-');
   setText('welCredentials',credentialLabel(credentials));
   setText('welSession',s?(s.title||s.id):sid);
-  setText('welGit',[(git.branch||'unknown'),gitStatsText(git)].join(' / '));
-  setText('welWorkspace',((workspaceFlat&&workspaceFlat.length)||0)+' indexed');
+  setText('welGit',[(git.branch||'未知'),gitStatsText(git)].join(' / '));
+  setText('welWorkspace',((workspaceFlat&&workspaceFlat.length)||0)+' 个已索引');
   var latestTest=(testSummaries&&testSummaries.length)?testSummaries[0]:null;
-  setText('welTests',latestTest?((latestTest.status||'unknown')+' / '+formatTimeValue(latestTest.time||latestTest.at)):testSummaries.length+' runs');
-  setText('welGoal',[(scheduler.state||'stopped'),((scheduler.queued||0)+' queued')].join(' / '));
-  setText('welDiag',[(lsp.error_count||0)+' errors',(lsp.warning_count||0)+' warnings',diagnosticHistory.length+' recent'].join(' / '));
-  setText('welLogs',errorCount+' errors');
+  setText('welTests',latestTest?(statusLabel(latestTest.status||'unknown')+' / '+formatTimeValue(latestTest.time||latestTest.at)):testSummaries.length+' 次运行');
+  setText('welGoal',[statusLabel(scheduler.state||'stopped'),((scheduler.queued||0)+' 个排队')].join(' / '));
+  setText('welDiag',[(lsp.error_count||0)+' 个错误',(lsp.warning_count||0)+' 个警告',diagnosticHistory.length+' 条最近'].join(' / '));
+  setText('welLogs',errorCount+' 个错误');
   var credTone=credentialTone(credentials);
   markWelcomeTile('welCredentials',credTone==='error'?'error':(credTone==='warn'?'warn':''));
   markWelcomeTile('welLogs',errorCount?'error':'');
@@ -3864,13 +3928,13 @@ function markWelcomeTile(id,cls){
 }
 
 function credentialLabel(c){
-  if(!c||!c.source)return 'unknown';
+  if(!c||!c.source)return '未知';
   if(c.loaded){
-    if(c.env_var)return c.env_var+' loaded';
-    return 'ready';
+    if(c.env_var)return c.env_var+' 已加载';
+    return '已就绪';
   }
-  if(c.env_var)return c.env_var+' missing';
-  return 'missing';
+  if(c.env_var)return c.env_var+' 缺失';
+  return '缺失';
 }
 
 function credentialTone(c){
@@ -3969,7 +4033,7 @@ function renderCommandCenterRows(){
   if(!commandCenterItems.length){
     var empty=document.createElement('div');
     empty.className='cc-empty';
-    empty.textContent='No matching items';
+    empty.textContent='没有匹配项';
     host.appendChild(empty);
     return;
   }
@@ -3986,7 +4050,7 @@ function renderCommandCenterRows(){
       gh.appendChild(gl);
       var gc=document.createElement('span');
       var groupCount=commandCenterGroupCount(commandCenterItems,item.group);
-      gc.textContent=groupCount+' item'+(groupCount===1?'':'s');
+      gc.textContent=groupCount+' 项';
       gh.appendChild(gc);
       host.appendChild(gh);
     }
@@ -3999,7 +4063,7 @@ function renderCommandCenterRows(){
     top.className='cc-top';
     var kind=document.createElement('span');
     kind.className='cc-kind';
-    kind.textContent=item.kind||'item';
+    kind.textContent=commandCenterKindLabel(item.kind||'item');
     top.appendChild(kind);
     var label=document.createElement('div');
     label.className='cc-label';
@@ -4062,17 +4126,17 @@ function collectCommandCenterItems(query){
   var keys=Object.keys(sess||{}).sort(function(a,b){return (sess[b].updated_at||0)-(sess[a].updated_at||0);});
   for(var s=0;s<keys.length;s++){
     var ss=sess[keys[s]]||{};
-    add('session',ss.title||ss.id,(sessionMsgCount(ss)+' local / '+serverMsgCount(ss.id)+' remote'),'session',ss.id,order++,{updatedAt:ss.updated_at||0,aliases:[ss.title,ss.id]});
+    add('session',ss.title||ss.id,(sessionMsgCount(ss)+' 本地 / '+serverMsgCount(ss.id)+' 远端'),'session',ss.id,order++,{updatedAt:ss.updated_at||0,aliases:[ss.title,ss.id]});
   }
   var goals=statusData&&statusData.goals?statusData.goals:[];
   for(var g=0;g<goals.length;g++){
     var goal=goals[g]||{};
-    add('goal',goal.description||goal.id,(goal.status||'unknown')+' / '+shortGoalID(goal.id),'goal',goal.id,order++,{priority:commandCenterGoalPriority(goal),updatedAt:commandCenterTimestamp(goal.last_active_at||goal.updated_at),aliases:[goal.description,goal.id,goal.status]});
+    add('goal',goal.description||goal.id,statusLabel(goal.status||'unknown')+' / '+shortGoalID(goal.id),'goal',goal.id,order++,{priority:commandCenterGoalPriority(goal),updatedAt:commandCenterTimestamp(goal.last_active_at||goal.updated_at),aliases:[goal.description,goal.id,goal.status]});
   }
   var queued=statusData&&statusData.goal_scheduler&&statusData.goal_scheduler.queued_goals?statusData.goal_scheduler.queued_goals:[];
   for(var qg=0;qg<queued.length;qg++){
     var queuedGoal=queued[qg]||{};
-    add('goal',queuedGoal.description||queuedGoal.id,'queued / '+(queuedGoal.status||'unknown'),'goal',queuedGoal.id,order++,{priority:32,updatedAt:commandCenterTimestamp(queuedGoal.queued_at),aliases:[queuedGoal.description,queuedGoal.id,queuedGoal.status,'queued']});
+    add('goal',queuedGoal.description||queuedGoal.id,'排队中 / '+statusLabel(queuedGoal.status||'unknown'),'goal',queuedGoal.id,order++,{priority:32,updatedAt:commandCenterTimestamp(queuedGoal.queued_at),aliases:[queuedGoal.description,queuedGoal.id,queuedGoal.status,'queued']});
   }
   var git=statusData&&statusData.git?statusData.git:{};
   var files=git.files||[];
@@ -4137,8 +4201,8 @@ function commandCenterGroupFor(kind){
 
 function commandCenterGroupLabel(item){
   var group=String((item&&item.group)||'other');
-  var labels={commands:'Commands',goals:'Goals',changes:'Changes',files:'Files',sessions:'Sessions',other:'Other'};
-  return labels[group]||'Other';
+  var labels={commands:'命令',goals:'Goal',changes:'变更',files:'文件',sessions:'会话',other:'其他'};
+  return labels[group]||'其他';
 }
 
 function commandCenterGroupOrder(group,q){
@@ -4172,7 +4236,9 @@ function commandCenterLimitItems(items,q){
 function commandCenterMatchLabel(item){
   item=item||{};
   var label=String(item.match||'match');
-  if(item.recency>0)label+=' / recent';
+  var labels={empty:'浏览',exact:'精确',prefix:'前缀',contains:'包含','compact-prefix':'紧凑前缀','word-prefix':'词首',match:'匹配'};
+  label=labels[label]||'匹配';
+  if(item.recency>0)label+=' / 最近';
   return label;
 }
 
@@ -4282,11 +4348,11 @@ function setSandboxStatus(d){
   var el=document.getElementById('rtSandbox');if(!el)return;
   var s=d&&d.sandbox?d.sandbox:{};
   var level=s.level||d.sandbox_level||'unknown';
-  var text=level;
+  var text=sandboxLevelLabel(level);
   if(s.driver)text+=' / '+s.driver;
-  if(s.native_available===false)text+=' / fallback';
+  if(s.native_available===false)text+=' / 回退';
   el.textContent=safeText(text);
-  el.title=s.fallback_reason||text;
+  el.title=s.fallback_reason||level;
 }
 function xhrJSON(method,url,body,cb){
   var x=new XMLHttpRequest();
@@ -4300,10 +4366,10 @@ function xhrJSON(method,url,body,cb){
       }catch(e){}
       setConnectionState('error','HTTP '+x.status);if(cb)cb(null);return;
     }
-    setConnectionState(running?'running':'online',running?'running':'online');
+    setConnectionState(running?'running':'online',running?'运行中':'在线');
     try{cb(JSON.parse(x.responseText));}catch(e){if(cb)cb(null);}
   };
-  x.onerror=function(){setConnectionState('offline','offline');if(cb)cb(null);};
+  x.onerror=function(){setConnectionState('offline','离线');if(cb)cb(null);};
   x.send(body?JSON.stringify(body):null);
 }
 function sessionMsgCount(s){return s&&s.msgs?s.msgs.length:0;}
@@ -4413,46 +4479,46 @@ function applyHistory(history){
 function renderStatus(){
   var d=statusData||{};
   applyHistory(d.history||{});
-  setText('bModel','model '+safeText(d.model));
-  setText('bProvider','provider '+safeText(d.provider));
-  setText('bPerm','perm '+safeText(d.permission_mode));
+  setText('bModel','模型 '+safeText(d.model));
+  setText('bProvider','服务商 '+safeText(d.provider));
+  setText('bPerm','权限 '+permissionModeLabel(d.permission_mode));
   setText('rtModel',d.model);
   setText('rtProvider',d.provider);
   renderCredentialStatus(d.credentials||{});
-  setText('rtPerm',d.permission_mode);
+  setText('rtPerm',permissionModeLabel(d.permission_mode));
   setSandboxStatus(d);
   setText('rtWorkdir',d.working_dir);
   setText('rtTurns',d.max_turns||0);
   setText('cmdCount',(d.commands&&d.commands.length)||0);
   var hooks=d.hooks||{};
-  setText('rtHooks',(hooks.total_handlers||0)+' loaded');
+  setText('rtHooks',(hooks.total_handlers||0)+' 个已加载');
   var recent=hooks.recent&&hooks.recent.length?hooks.recent[0]:null;
   if(recent){
     var hookText=[recent.event_name||'-',recent.outcome||'-',(recent.duration_ms||0)+'ms'].join(' ');
     setText('rtHookLast',hookText);
   }else{
-    setText('rtHookLast','none');
+    setText('rtHookLast','无');
   }
   var skills=d.skills||{};
   var skillTotal=skills.total_skills||0;
-  setText('rtSkills',skillTotal+' loaded');
+  setText('rtSkills',skillTotal+' 个已加载');
   setText('skillCount',skillTotal);
   setText('rtSkillScopes',skillScopeText(skills.by_scope||{}));
   var lsp=d.lsp||{};
-  setText('rtLSP',(lsp.active_servers||0)+' servers / '+((lsp.open_files&&lsp.open_files.length)||0)+' files');
-  setText('rtDiagnostics',(lsp.error_count||0)+' errors / '+(lsp.warning_count||0)+' warnings');
-  setText('lspCount',((lsp.servers&&lsp.servers.length)||0)+' servers');
+  setText('rtLSP',(lsp.active_servers||0)+' 个服务器 / '+((lsp.open_files&&lsp.open_files.length)||0)+' 个文件');
+  setText('rtDiagnostics',(lsp.error_count||0)+' 个错误 / '+(lsp.warning_count||0)+' 个警告');
+  setText('lspCount',((lsp.servers&&lsp.servers.length)||0)+' 个服务器');
   var mcp=d.mcp||{};
-  setText('rtMCP',(mcp.connected||0)+' / '+(mcp.configured||0)+' connected');
-  setText('rtMCPTools',(mcp.tool_count||0)+' tools');
-  setText('mcpCount',(mcp.configured||0)+' servers');
+  setText('rtMCP',(mcp.connected||0)+' / '+(mcp.configured||0)+' 个已连接');
+  setText('rtMCPTools',(mcp.tool_count||0)+' 个工具');
+  setText('mcpCount',(mcp.configured||0)+' 个服务器');
   var goalScheduler=d.goal_scheduler||{};
-  setText('rtGoalScheduler',safeText(goalScheduler.state));
-  setText('rtGoalQueue',(goalScheduler.queued||0)+' queued');
+  setText('rtGoalScheduler',statusLabel(goalScheduler.state||'stopped'));
+  setText('rtGoalQueue',(goalScheduler.queued||0)+' 个排队');
   var git=d.git||{};
-  setText('rtGit',(git.branch||'unknown')+' / '+(git.dirty_files||0)+' dirty');
+  setText('rtGit',(git.branch||'未知')+' / '+(git.dirty_files||0)+' 个变更');
   var logs=d.logs||{};
-  setText('rtLogs',((logs.recent_errors&&logs.recent_errors.length)||0)+' errors');
+  setText('rtLogs',((logs.recent_errors&&logs.recent_errors.length)||0)+' 个错误');
   renderSkills();
   renderLSP();
   renderMCP();
@@ -4483,7 +4549,7 @@ function applyStatusEvent(d){
     if(s)s.count=count;
   }
   if(d.updated_at!=null&&s)s.updated_at=Number(d.updated_at)||s.updated_at;
-  if(d.turn!=null)setText('bTurn','Turn '+d.turn);
+  if(d.turn!=null)setText('bTurn','轮次 '+d.turn);
   if(d.total_tokens!=null){
     totalTok=Number(d.total_tokens)||0;
     setText('bToken',totalTok+' tok');
@@ -4499,7 +4565,7 @@ function renderRuntime(){
   var s=curS();
   setText('rtSession',sid);
   var liveCount=M?M.querySelectorAll('.mb').length:sessionMsgCount(s);
-  setText('rtMessages',liveCount+' local / '+serverMsgCount(sid)+' remote');
+  setText('rtMessages',liveCount+' 本地 / '+serverMsgCount(sid)+' 远端');
   setText('sessCount',Object.keys(sess).length);
   renderChanges();
   renderTests();
@@ -4513,13 +4579,13 @@ function renderGoalStrip(){
   var info=goalStripInfo();
   if(!info){
     strip.className='goal-strip';
-    setText('goalStripState','idle');
-    setText('goalStripTitle','No active goal');
-    setText('goalStripMeta','0 queued');
+    setText('goalStripState','空闲');
+    setText('goalStripTitle','暂无活跃 Goal');
+    setText('goalStripMeta','0 个排队');
     return;
   }
   strip.className='goal-strip show '+info.kind;
-  setText('goalStripState',info.state);
+  setText('goalStripState',statusLabel(info.state));
   setText('goalStripTitle',info.title);
   setText('goalStripMeta',info.meta);
 }
@@ -4559,7 +4625,7 @@ function goalStripPayload(kind,title,id,scheduler,goal){
   var progress=goal.token_progress!=null?Number(goal.token_progress).toFixed(1)+'%':'';
   var bits=[shortGoalID(id)];
   if(progress)bits.push(progress);
-  bits.push(queued+' queued');
+  bits.push(queued+' 个排队');
   return {kind:kind,state:kind,title:title||'Goal',meta:bits.filter(Boolean).join(' / ')};
 }
 
@@ -4615,9 +4681,9 @@ function setMobileView(view){
 }
 function skillScopeText(byScope){
   var keys=Object.keys(byScope||{}).sort();
-  if(!keys.length)return'none';
+  if(!keys.length)return'无';
   var parts=[];
-  for(var i=0;i<keys.length;i++)parts.push(keys[i]+':'+byScope[keys[i]]);
+  for(var i=0;i<keys.length;i++)parts.push(skillScopeLabel(keys[i])+':'+byScope[keys[i]]);
   return parts.join(' ');
 }
 function renderSkills(){
@@ -4628,7 +4694,7 @@ function renderSkills(){
   if(!list.length){
     var empty=document.createElement('div');
     empty.className='empty';
-    empty.textContent='No skills loaded';
+    empty.textContent='暂无加载的技能';
     host.appendChild(empty);
     return;
   }
@@ -4645,7 +4711,7 @@ function renderSkills(){
     top.appendChild(name);
     var scope=document.createElement('div');
     scope.className='skill-scope';
-    scope.textContent=(skill.scope||'unknown').toString().toUpperCase();
+    scope.textContent=skillScopeLabel(skill.scope||'unknown');
     top.appendChild(scope);
     row.appendChild(top);
     if(skill.description){
@@ -4666,7 +4732,7 @@ function renderSkills(){
   if(list.length>limit){
     var more=document.createElement('div');
     more.className='empty';
-    more.textContent='+'+(list.length-limit)+' more skills';
+    more.textContent='还有 '+(list.length-limit)+' 个技能';
     host.appendChild(more);
   }
 }
@@ -4675,12 +4741,12 @@ function renderLSP(){
   var host=document.getElementById('lspList');if(!host)return;
   var summary=statusData&&statusData.lsp?statusData.lsp:{};
   var list=summary.servers||[];
-  setText('lspCount',list.length+' servers');
+  setText('lspCount',list.length+' 个服务器');
   host.innerHTML='';
   if(!list.length){
     var empty=document.createElement('div');
     empty.className='empty';
-    empty.textContent='No LSP servers configured';
+    empty.textContent='暂无配置的 LSP 服务器';
     host.appendChild(empty);
     return;
   }
@@ -4696,7 +4762,7 @@ function renderLSP(){
     top.appendChild(name);
     var state=document.createElement('div');
     state.className='skill-scope';
-    state.textContent=server.active?'ACTIVE':(server.enabled?'AVAILABLE':'DISABLED');
+    state.textContent=server.active?'活跃':(server.enabled?'可用':'禁用');
     top.appendChild(state);
     row.appendChild(top);
     var desc=document.createElement('div');
@@ -4726,12 +4792,12 @@ function renderMCP(){
   var host=document.getElementById('mcpList');if(!host)return;
   var summary=statusData&&statusData.mcp?statusData.mcp:{};
   var list=summary.servers||[];
-  setText('mcpCount',(summary.configured||0)+' servers');
+  setText('mcpCount',(summary.configured||0)+' 个服务器');
   host.innerHTML='';
   if(!list.length){
     var empty=document.createElement('div');
     empty.className='empty';
-    empty.textContent='No MCP servers configured';
+    empty.textContent='暂无配置的 MCP 服务器';
     host.appendChild(empty);
     return;
   }
@@ -4747,12 +4813,12 @@ function renderMCP(){
     top.appendChild(name);
     var state=document.createElement('div');
     state.className='skill-scope';
-    state.textContent=server.connected?'CONNECTED':(server.enabled?'FAILED':'DISABLED');
+    state.textContent=server.connected?'已连接':(server.enabled?'失败':'禁用');
     top.appendChild(state);
     row.appendChild(top);
     var desc=document.createElement('div');
     desc.className='skill-desc';
-    desc.textContent=(server.tool_count||0)+' tools / '+(server.command||'-');
+    desc.textContent=(server.tool_count||0)+' 个工具 / '+(server.command||'-');
     row.appendChild(desc);
     if(server.last_error){
       var err=document.createElement('div');
@@ -4770,12 +4836,12 @@ function renderDiagnostics(){
   var lsp=statusData&&statusData.lsp?statusData.lsp:{};
   var list=lsp.diagnostics||[];
   var history=diagnosticHistory||[];
-  setText('diagCount',list.length+' live / '+history.length+' recent');
+  setText('diagCount',list.length+' 当前 / '+history.length+' 最近');
   host.innerHTML='';
   if(!list.length&&!history.length){
     var empty=document.createElement('div');
     empty.className='empty';
-    empty.textContent='No diagnostics';
+    empty.textContent='暂无诊断';
     host.appendChild(empty);
     return;
   }
@@ -4786,7 +4852,7 @@ function renderDiagnostics(){
   if(history.length){
     var label=document.createElement('div');
     label.className='empty';
-    label.textContent=list.length?'Recent diagnostics':'Recent diagnostics from previous refreshes';
+    label.textContent=list.length?'最近诊断':'上次刷新留下的最近诊断';
     host.appendChild(label);
     for(var h=0;h<history.length&&h<12;h++){
       host.appendChild(diagnosticRow(history[h],true));
@@ -4802,7 +4868,7 @@ function diagnosticRow(d,persisted){
   title.className='diag-title';
   var sev=document.createElement('span');
   sev.className='diag-sev '+String(d.severity||'');
-  sev.textContent=d.severity||'diagnostic';
+  sev.textContent=statusLabel(d.severity||'diagnostic');
   title.appendChild(sev);
   var msg=document.createElement('span');
   msg.textContent=' '+(d.message||'');
@@ -4810,7 +4876,7 @@ function diagnosticRow(d,persisted){
   row.appendChild(title);
   var meta=document.createElement('div');
   meta.className='diag-meta';
-  meta.textContent=(persisted?'recent / ':'')+(d.file||'-')+':'+(d.line||0)+':'+(d.column||0)+(d.at?' / '+formatTimeValue(d.at):'');
+  meta.textContent=(persisted?'最近 / ':'')+(d.file||'-')+':'+(d.line||0)+':'+(d.column||0)+(d.at?' / '+formatTimeValue(d.at):'');
   meta.title=meta.textContent;
   row.appendChild(meta);
   return row;
@@ -4818,12 +4884,12 @@ function diagnosticRow(d,persisted){
 
 function renderTests(){
   var host=document.getElementById('testList');if(!host)return;
-  setText('testCount',testSummaries.length+' runs');
+  setText('testCount',testSummaries.length+' 次运行');
   host.innerHTML='';
   if(!testSummaries.length){
     var empty=document.createElement('div');
     empty.className='empty';
-    empty.textContent='No test runs yet';
+    empty.textContent='暂无测试运行';
     host.appendChild(empty);
     return;
   }
@@ -4836,7 +4902,7 @@ function renderTests(){
     title.className='test-title';
     var state=document.createElement('span');
     state.className='test-state '+String(t.status||'');
-    state.textContent=t.status||'tests';
+    state.textContent=statusLabel(t.status||'tests');
     title.appendChild(state);
     var cmd=document.createElement('span');
     cmd.textContent=' '+(t.command||'go test');
@@ -4844,7 +4910,7 @@ function renderTests(){
     row.appendChild(title);
     var meta=document.createElement('div');
     meta.className='test-meta';
-    meta.textContent=(t.persisted?'recent / ':'')+(t.packages?t.packages.length:0)+' packages / '+((t.failures&&t.failures.length)||0)+' failures / '+formatTimeValue(t.time||t.at);
+    meta.textContent=(t.persisted?'最近 / ':'')+(t.packages?t.packages.length:0)+' 个包 / '+((t.failures&&t.failures.length)||0)+' 个失败 / '+formatTimeValue(t.time||t.at);
     row.appendChild(meta);
     if(t.failures&&t.failures.length){
       var fail=document.createElement('div');
@@ -4863,7 +4929,7 @@ function renderWorkspaceTree(){
   q=q.toLowerCase().trim();
   var entries=workspaceTree&&workspaceTree.entries?workspaceTree.entries:[];
   var visible=workspaceVisibleEntries(entries,q,0);
-  setText('wsCount',(q?(visible.matchCount+' matches'):visible.rows.length)+(workspaceTree&&workspaceTree.truncated?'+':''));
+  setText('wsCount',(q?(visible.matchCount+' 个匹配'):visible.rows.length)+(workspaceTree&&workspaceTree.truncated?'+':''));
   host.innerHTML='';
   if(workspaceTree&&workspaceTree.error){
     var err=document.createElement('div');
@@ -4875,7 +4941,7 @@ function renderWorkspaceTree(){
   if(!visible.rows.length){
     var empty=document.createElement('div');
     empty.className='empty';
-    empty.textContent=workspaceFlat.length?'No files match':'No workspace files loaded';
+    empty.textContent=workspaceFlat.length?'没有匹配的文件':'暂无加载的工作区文件';
     host.appendChild(empty);
     return;
   }
@@ -4886,7 +4952,7 @@ function renderWorkspaceTree(){
   if(visible.rows.length>limit){
     var more=document.createElement('div');
     more.className='empty';
-    more.textContent='+'+(visible.rows.length-limit)+' more results';
+    more.textContent='还有 '+(visible.rows.length-limit)+' 个结果';
     host.appendChild(more);
   }
 }
@@ -4997,7 +5063,7 @@ function appendWorkspaceHighlight(host,text,query){
 
 function workspaceEntryMeta(entry){
   if(!entry)return'-';
-  if(entry.type==='dir')return (entry.children?entry.children.length:0)+(entry.truncated?'+':'')+' items';
+  if(entry.type==='dir')return (entry.children?entry.children.length:0)+(entry.truncated?'+':'')+' 项';
   var size=Number(entry.size)||0;
   if(size>1024*1024)return(size/1024/1024).toFixed(1)+' MB';
   if(size>1024)return(size/1024).toFixed(1)+' KB';
@@ -5011,7 +5077,7 @@ function openWorkspaceFile(path){
   openInspectorPanel('workspace');
   renderWorkspaceTree();
   xhrJSON('GET','/api/workspace/file?path='+encodeURIComponent(path),null,function(data){
-    workspaceFile=data&&typeof data==='object'?data:{ok:false,error:'Preview failed',path:path,lines:[]};
+    workspaceFile=data&&typeof data==='object'?data:{ok:false,error:'预览失败',path:path,lines:[]};
     renderWorkspaceFile(workspaceFile);
   });
 }
@@ -5028,12 +5094,12 @@ function expandWorkspaceAncestors(path){
 function renderWorkspaceFile(data){
   var host=document.getElementById('wsPreview');if(!host)return;
   data=data||{};
-  setText('wsFileMeta',data.path?(data.path+(data.redacted?' / redacted':'')):'none');
+  setText('wsFileMeta',data.path?(data.path+(data.redacted?' / 已脱敏':'')):'无');
   host.innerHTML='';
   if(!data.ok){
     var err=document.createElement('div');
     err.className='empty';
-    err.textContent=data.error||'File cannot be previewed';
+    err.textContent=data.error||'文件无法预览';
     host.appendChild(err);
     return;
   }
@@ -5041,14 +5107,14 @@ function renderWorkspaceFile(data){
   tools.className='workspace-open-tools';
   var openBtn=document.createElement('button');
   openBtn.className='mini';
-  openBtn.textContent='Open';
-  openBtn.title='Open this file with the local editor or system default app';
+  openBtn.textContent='打开';
+  openBtn.title='用本地编辑器或系统默认应用打开该文件';
   openBtn.onclick=function(){openWorkspaceFileExternal(data.path);};
   tools.appendChild(openBtn);
   var status=document.createElement('span');
   status.className='workspace-open-status';
   status.id='wsOpenStatus';
-  status.textContent=data.redacted?'preview redacted':'ready';
+  status.textContent=data.redacted?'预览已脱敏':'就绪';
   tools.appendChild(status);
   host.appendChild(tools);
   var pre=document.createElement('div');
@@ -5070,8 +5136,14 @@ function renderWorkspaceFile(data){
   if(data.truncated){
     var more=document.createElement('div');
     more.className='empty';
-    more.textContent='Preview truncated';
+    more.textContent='预览已截断';
     pre.appendChild(more);
+  }
+  if(!lines.length){
+    var empty=document.createElement('div');
+    empty.className='empty';
+    empty.textContent='文件为空';
+    pre.appendChild(empty);
   }
   host.appendChild(pre);
 }
@@ -5079,31 +5151,31 @@ function renderWorkspaceFile(data){
 function openWorkspaceFileExternal(path){
   path=String(path||'');
   var status=document.getElementById('wsOpenStatus');
-  if(status){status.className='workspace-open-status';status.textContent='opening...';}
+  if(status){status.className='workspace-open-status';status.textContent='正在打开...';}
   xhrJSON('POST','/api/workspace/open',{path:path},function(data){
     if(!status)return;
     if(data&&data.ok){
       status.className='workspace-open-status';
-      status.textContent=(data.editor?('opened via '+data.editor):'opened');
+      status.textContent=(data.editor?('已通过 '+data.editor+' 打开'):'已打开');
       return;
     }
     status.className='workspace-open-status error';
-    status.textContent=(data&&data.error)?data.error:'open failed';
+    status.textContent=(data&&data.error)?data.error:'打开失败';
   });
 }
 
 function renderGit(){
   var host=document.getElementById('gitList');if(!host)return;
   var git=statusData&&statusData.git?statusData.git:{};
-  setText('gitBranch',git.branch||'unknown');
+  setText('gitBranch',git.branch||'未知');
   host.innerHTML='';
   var rows=[
-    ['Branch',git.branch||'unknown'],
-    ['Changed',gitStatsText(git)],
-    ['Groups',gitGroupSummaryText(git)],
-    ['Last',[(git.last_commit||''),(git.last_commit_message||'')].join(' ').trim()||'-']
+    ['分支',git.branch||'未知'],
+    ['变更',gitStatsText(git)],
+    ['分组',gitGroupSummaryText(git)],
+    ['最近提交',[(git.last_commit||''),(git.last_commit_message||'')].join(' ').trim()||'-']
   ];
-  if(git.error)rows.push(['Error',git.error]);
+  if(git.error)rows.push(['错误',git.error]);
   for(var i=0;i<rows.length;i++){
     var row=document.createElement('div');
     row.className='git-row';
@@ -5130,7 +5202,7 @@ function openGitDiff(path,source){
   var url='/api/git/diff?path='+encodeURIComponent(path);
   if(gitDiffSource&&gitDiffSource!=='auto')url+='&source='+encodeURIComponent(gitDiffSource);
   xhrJSON('GET',url,null,function(data){
-    gitDiffData=data&&typeof data==='object'?data:{ok:false,error:'Diff failed',path:path,lines:[]};
+    gitDiffData=data&&typeof data==='object'?data:{ok:false,error:'Diff 加载失败',path:path,lines:[]};
     renderGitDiff(gitDiffData);
     renderGitReview();
     renderGitDiffSources(path);
@@ -5140,19 +5212,19 @@ function openGitDiff(path,source){
 function renderGitDiff(data){
   var host=document.getElementById('gitDiffPanel');if(!host)return;
   data=data||{};
-  setText('gitDiffMeta',data.path?(data.path+' / '+(data.source||'diff')+(data.redacted?' / redacted':'')):'none');
+  setText('gitDiffMeta',data.path?(data.path+' / '+gitSourceLabel(data.source||'diff')+(data.redacted?' / 已脱敏':'')):'无');
   host.innerHTML='';
   if(!data.ok){
     var err=document.createElement('div');
     err.className='empty';
-    err.textContent=data.error||'No diff available';
+    err.textContent=data.error||'暂无可用 diff';
     host.appendChild(err);
     return;
   }
   renderGitCompareSummary(host,data);
   var head=document.createElement('div');
   head.className='diff-head';
-  head.textContent=(data.source||'diff')+' / '+gitStatsText(data)+' / '+(data.lines?data.lines.length:0)+' lines'+(data.truncated?' / truncated':'');
+  head.textContent=gitSourceLabel(data.source||'diff')+' / '+gitStatsText(data)+' / '+(data.lines?data.lines.length:0)+' 行'+(data.truncated?' / 已截断':'');
   host.appendChild(head);
   var pre=document.createElement('div');
   pre.className='diff-pre';
@@ -5189,15 +5261,15 @@ function renderGitCompareSummary(host,data){
     card.onclick=(function(src,path){return function(){openGitDiff(path,src);};})(item.source,data.path||'');
     var name=document.createElement('div');
     name.className='git-compare-name';
-    name.textContent=item.source||'source';
+    name.textContent=gitSourceLabel(item.source||'source');
     card.appendChild(name);
     var stat=document.createElement('div');
     stat.className='git-compare-stat';
-    stat.textContent=item.available?('+'+(item.added||0)+' / -'+(item.removed||0)):'not available';
+    stat.textContent=item.available?('+'+(item.added||0)+' / -'+(item.removed||0)):'不可用';
     card.appendChild(stat);
     var note=document.createElement('div');
     note.className='git-compare-note';
-    note.textContent=item.available?((item.lines||0)+' lines'+(item.truncated?' / truncated':'')):(item.error||'no diff');
+    note.textContent=item.available?((item.lines||0)+' 行'+(item.truncated?' / 已截断':'')):(item.error||'无 diff');
     note.title=note.textContent;
     card.appendChild(note);
     grid.appendChild(card);
@@ -5206,7 +5278,7 @@ function renderGitCompareSummary(host,data){
   if(compare.summary){
     var summary=document.createElement('div');
     summary.className='diff-head';
-    summary.textContent='Compare: '+compare.summary;
+    summary.textContent='对比：'+compare.summary;
     host.appendChild(summary);
   }
 }
@@ -5216,10 +5288,10 @@ function renderGitDiffSources(path){
   host.innerHTML='';
   var file=gitReviewFindFile(path||(gitDiffData&&gitDiffData.path));
   var options=[
-    ['auto','Auto',true],
-    ['worktree','Worktree',!!(file&&file.unstaged&&file.unstaged!=='untracked')],
-    ['staged','Staged',!!(file&&file.staged)],
-    ['untracked','Untracked',!!(file&&file.unstaged==='untracked')]
+    ['auto','自动',true],
+    ['worktree','工作树',!!(file&&file.unstaged&&file.unstaged!=='untracked')],
+    ['staged','已暂存',!!(file&&file.staged)],
+    ['untracked','未跟踪',!!(file&&file.unstaged==='untracked')]
   ];
   for(var i=0;i<options.length;i++){
     var src=options[i][0],label=options[i][1],enabled=options[i][2];
@@ -5238,31 +5310,31 @@ function gitStatsText(item){
   var added=Number(item.added_lines!=null?item.added_lines:item.added)||0;
   var removed=Number(item.removed_lines!=null?item.removed_lines:item.removed)||0;
   var parts=[];
-  if(changed)parts.push(changed+' changed');
+  if(changed)parts.push(changed+' 个变更');
   if(added||removed)parts.push('+'+added+' / -'+removed);
-  return parts.join(' / ')||'clean';
+  return parts.join(' / ')||'干净';
 }
 
 function gitGroupSummaryText(git){
   git=git||{};
   var groups=git.groups||{};
   return [
-    (groups.staged||0)+' staged',
-    (groups.unstaged||0)+' unstaged',
-    (groups.untracked||0)+' untracked',
-    (groups.mixed||0)+' mixed'
+    (groups.staged||0)+' 已暂存',
+    (groups.unstaged||0)+' 未暂存',
+    (groups.untracked||0)+' 未跟踪',
+    (groups.mixed||0)+' 混合'
   ].join(' / ');
 }
 
 function gitFileMetaText(file){
   file=file||{};
   var parts=[];
-  if(file.staged)parts.push('staged '+file.staged);
-  if(file.unstaged)parts.push((file.unstaged==='untracked'?'worktree ':'worktree ')+file.unstaged);
+  if(file.staged)parts.push('已暂存 '+file.staged);
+  if(file.unstaged)parts.push((file.unstaged==='untracked'?'工作树 ':'工作树 ')+file.unstaged);
   var stats=gitStatsText(file);
-  if(stats!=='clean')parts.push(stats);
-  if(file.truncated)parts.push('truncated');
-  return parts.join(' / ')||'changed';
+  if(stats!=='干净')parts.push(stats);
+  if(file.truncated)parts.push('已截断');
+  return parts.join(' / ')||'已变更';
 }
 
 function gitReviewGroups(files){
@@ -5281,11 +5353,11 @@ function gitReviewFilterOptions(git){
   git=git||{};
   var groups=git.groups||{};
   return [
-    ['all','All',git.files?git.files.length:0],
-    ['mixed','Mixed',groups.mixed||0],
-    ['staged','Staged',groups.staged||0],
-    ['unstaged','Unstaged',groups.unstaged||0],
-    ['untracked','Untracked',groups.untracked||0]
+    ['all','全部',git.files?git.files.length:0],
+    ['mixed','混合',groups.mixed||0],
+    ['staged','已暂存',groups.staged||0],
+    ['unstaged','未暂存',groups.unstaged||0],
+    ['untracked','未跟踪',groups.untracked||0]
   ];
 }
 
@@ -5344,13 +5416,13 @@ function renderGitReview(){
   var git=statusData&&statusData.git?statusData.git:{};
   var files=git.files||[];
   var visibleFiles=gitReviewFilteredFiles(files);
-  setText('chgCount',visibleFiles.length+'/'+files.length+' git / '+changes.length+' tool');
+  setText('chgCount',visibleFiles.length+'/'+files.length+' Git / '+changes.length+' 工具');
   renderGitReviewFilters(git);
   summary.innerHTML='';
   var stats=[
-    ['Branch',git.branch||'unknown'],
-    ['Changed',gitStatsText(git)],
-    ['Visible',visibleFiles.length+' of '+files.length]
+    ['分支',git.branch||'未知'],
+    ['变更',gitStatsText(git)],
+    ['可见',visibleFiles.length+' / '+files.length]
   ];
   for(var s=0;s<stats.length;s++){
     var stat=document.createElement('div');
@@ -5377,19 +5449,19 @@ function renderGitReview(){
   if(!files.length){
     var empty=document.createElement('div');
     empty.className='empty';
-    empty.textContent='No Git changes yet';
+    empty.textContent='暂无 Git 变更';
     host.appendChild(empty);
     return;
   }
   if(!visibleFiles.length){
     var none=document.createElement('div');
     none.className='empty';
-    none.textContent='No Git changes match the current filter';
+    none.textContent='没有匹配当前筛选的 Git 变更';
     host.appendChild(none);
     return;
   }
   var grouped=gitReviewGroups(visibleFiles);
-  var order=[['mixed','Mixed'],['staged','Staged'],['unstaged','Unstaged'],['untracked','Untracked'],['changed','Changed']];
+  var order=[['mixed','混合'],['staged','已暂存'],['unstaged','未暂存'],['untracked','未跟踪'],['changed','已变更']];
   for(var i=0;i<order.length;i++){
     var key=order[i][0],label=order[i][1],list=grouped[key]||[];
     if(!list.length)continue;
@@ -5401,7 +5473,7 @@ function renderGitReview(){
     title.textContent=label;
     hd.appendChild(title);
     var count=document.createElement('span');
-    count.textContent=list.length+' file'+(list.length===1?'':'s');
+    count.textContent=list.length+' 个文件';
     hd.appendChild(count);
     group.appendChild(hd);
     var body=document.createElement('div');
@@ -5417,13 +5489,13 @@ function gitReviewFileRow(file,showPreview){
   var group=String(file.group||'changed');
   var row=document.createElement('div');
   row.className='chg-row git-review-row '+(gitDiffData&&gitDiffData.path===file.path?'active':'');
-  row.title='Open Git diff';
+  row.title='打开 Git diff';
   row.onclick=(function(path){return function(){openGitDiff(path,'auto');};})(file.path||'');
   var top=document.createElement('div');
   top.className='chg-top';
   var kind=document.createElement('span');
   kind.className='chg-kind '+group;
-  kind.textContent=group;
+  kind.textContent=gitGroupLabel(group);
   top.appendChild(kind);
   var path=document.createElement('div');
   path.className='chg-file';
@@ -5445,9 +5517,9 @@ function gitReviewFileRow(file,showPreview){
 function gitReviewDiffActions(file){
   file=file||{};
   var options=[];
-  if(file.unstaged&&file.unstaged!=='untracked')options.push(['worktree','Worktree']);
-  if(file.staged)options.push(['staged','Staged']);
-  if(file.unstaged==='untracked')options.push(['untracked','Untracked']);
+  if(file.unstaged&&file.unstaged!=='untracked')options.push(['worktree','工作树']);
+  if(file.staged)options.push(['staged','已暂存']);
+  if(file.unstaged==='untracked')options.push(['untracked','未跟踪']);
   if(options.length<2)return null;
   var bar=document.createElement('div');
   bar.className='chg-actions';
@@ -5465,18 +5537,18 @@ function renderLogs(){
   var host=document.getElementById('logList');if(!host)return;
   var logs=statusData&&statusData.logs?statusData.logs:{};
   var errors=logs.recent_errors||[];
-  setText('logCount',errors.length+' errors');
+  setText('logCount',errors.length+' 个错误');
   host.innerHTML='';
   if(logs.last_hook){
     var hook=document.createElement('div');
     hook.className='log-row';
-    hook.innerHTML='<div class="log-meta">hook: '+esc(logs.last_hook)+'</div>';
+    hook.innerHTML='<div class="log-meta">Hook：'+esc(logs.last_hook)+'</div>';
     host.appendChild(hook);
   }
   if(logs.last_permission){
     var perm=document.createElement('div');
     perm.className='log-row';
-    perm.innerHTML='<div class="log-meta">permission: '+esc(logs.last_permission)+'</div>';
+    perm.innerHTML='<div class="log-meta">权限：'+esc(logs.last_permission)+'</div>';
     host.appendChild(perm);
   }
   for(var i=0;i<errors.length;i++){
@@ -5493,7 +5565,7 @@ function renderLogs(){
   if(!host.children.length){
     var empty=document.createElement('div');
     empty.className='empty';
-    empty.textContent='No recent runtime logs';
+    empty.textContent='暂无最近运行日志';
     host.appendChild(empty);
   }
 }
@@ -5504,7 +5576,7 @@ function renderGoals(){
   if(!currentHost||!listHost)return;
   var goals=statusData&&statusData.goals?statusData.goals:[];
   var scheduler=statusData&&statusData.goal_scheduler?statusData.goal_scheduler:{};
-  setText('goalCount',goals.length+' goals');
+  setText('goalCount',goals.length+' 个 Goal');
   renderGoalFilters(goals,scheduler);
   var current=currentGoalForSteps();
   currentHost.innerHTML='';
@@ -5513,7 +5585,7 @@ function renderGoals(){
   }else{
     var empty=document.createElement('div');
     empty.className='empty';
-    empty.textContent='No active goal';
+    empty.textContent='暂无活跃 Goal';
     currentHost.appendChild(empty);
   }
   listHost.innerHTML='';
@@ -5535,7 +5607,7 @@ function renderGoals(){
   if((!showQueued||!queued.length)&&!shown){
     var none=document.createElement('div');
     none.className='empty';
-    none.textContent=goalFilter==='all'?'No queued or recent goals':'No matching goals';
+    none.textContent=goalFilter==='all'?'暂无排队或最近 Goal':'没有匹配的 Goal';
     listHost.appendChild(none);
   }
 }
@@ -5557,7 +5629,7 @@ function renderGoalFilters(goals,scheduler){
     var key=order[j];
     var b=document.createElement('button');
     b.className='goal-filter'+(goalFilter===key?' active':'');
-    b.textContent=key+' '+(counts[key]||0);
+    b.textContent=goalFilterLabel(key)+' '+(counts[key]||0);
     b.onclick=(function(v){return function(){goalFilter=v;renderGoals();};})(key);
     host.appendChild(b);
   }
@@ -5574,12 +5646,12 @@ function goalMatchesFilter(goal){
 function renderSteps(){
   var host=document.getElementById('stepList');if(!host)return;
   var steps=displaySteps();
-  setText('stepCount',steps.length+' steps');
+  setText('stepCount',steps.length+' 个步骤');
   host.innerHTML='';
   if(!steps.length){
     var empty=document.createElement('div');
     empty.className='empty';
-    empty.textContent='No steps yet';
+    empty.textContent='暂无步骤';
     host.appendChild(empty);
     return;
   }
@@ -5591,10 +5663,10 @@ function renderSteps(){
     title.className='step-title';
     var state=document.createElement('span');
     state.className='step-state '+String(step.status||'');
-    state.textContent=step.status||'step';
+    state.textContent=statusLabel(step.status||'step');
     title.appendChild(state);
     var text=document.createElement('span');
-    text.textContent=' '+(step.title||'Untitled step');
+    text.textContent=' '+(step.title||'未命名步骤');
     title.appendChild(text);
     row.appendChild(title);
     var meta=document.createElement('div');
@@ -5622,7 +5694,7 @@ function displaySteps(){
     out.push({
       id:String(step.id||('persisted_'+i)),
       status:String(step.status||'pending'),
-      title:String(step.title||'Untitled step'),
+      title:String(step.title||'未命名步骤'),
       detail:String(step.detail||step.last_error||''),
       attempt:Number(step.attempt)||0,
       time:Date.parse(step.updated_at||step.created_at||step.completed_at)||Date.now(),
@@ -5637,7 +5709,7 @@ function displaySteps(){
 
 function stepMetaText(step){
   var parts=[formatClock(step.time||Date.now())];
-  if(step.attempt)parts.push('attempt '+step.attempt);
+  if(step.attempt)parts.push('第 '+step.attempt+' 次尝试');
   if(step.detail)parts.push(step.detail);
   return parts.join(' / ');
 }
@@ -5647,10 +5719,10 @@ function stepActionBar(step){
   bar.className='step-actions';
   var status=String(step.status||'pending');
   var actions=[];
-  if(status==='pending'||status==='retrying')actions.push(['start','Start']);
-  if(status==='running'||status==='retrying')actions.push(['done','Done'],['fail','Fail']);
-  if(status==='pending'||status==='failed')actions.push(['skip','Skip']);
-  if(status==='failed')actions.push(['retry','Retry']);
+  if(status==='pending'||status==='retrying')actions.push(['start','开始']);
+  if(status==='running'||status==='retrying')actions.push(['done','完成'],['fail','失败']);
+  if(status==='pending'||status==='failed')actions.push(['skip','跳过']);
+  if(status==='failed')actions.push(['retry','重试']);
   if(!actions.length)return null;
   for(var i=0;i<actions.length;i++){
     var action=actions[i][0],label=actions[i][1];
@@ -5672,12 +5744,12 @@ function stepDetailEditorEl(step){
   var action=stepDetailEditor&&stepDetailEditor.action==='skip'?'skip':'fail';
   var label=document.createElement('div');
   label.className='step-detail-label';
-  label.textContent=action==='fail'?'Failure reason':'Skip reason';
+  label.textContent=action==='fail'?'失败原因':'跳过原因';
   wrap.appendChild(label);
   var input=document.createElement('textarea');
   input.className='step-detail-input';
   input.id='stepDetailInput';
-  input.placeholder=action==='fail'?'What failed?':'Why skip this step?';
+  input.placeholder=action==='fail'?'哪里失败了？':'为什么跳过这一步？';
   input.value=stepDetailEditor&&stepDetailEditor.detail?stepDetailEditor.detail:(step.detail||'');
   input.oninput=function(){if(stepDetailEditor)stepDetailEditor.detail=input.value;};
   input.onkeydown=function(e){
@@ -5689,12 +5761,12 @@ function stepDetailEditorEl(step){
   actions.className='step-detail-actions';
   var apply=document.createElement('button');
   apply.className='mini primary';
-  apply.textContent='Apply';
+  apply.textContent='应用';
   apply.onclick=submitStepDetail;
   actions.appendChild(apply);
   var cancel=document.createElement('button');
   cancel.className='mini';
-  cancel.textContent='Cancel';
+  cancel.textContent='取消';
   cancel.onclick=cancelStepDetail;
   actions.appendChild(cancel);
   wrap.appendChild(actions);
@@ -5733,10 +5805,10 @@ function currentGoalForSteps(){
 
 function createGoalStep(){
   var goal=currentGoalForSteps();
-  if(!goal||!goal.id){setInfo('No active goal for step');return;}
+  if(!goal||!goal.id){setInfo('暂无可添加步骤的活跃 Goal');return;}
   var input=document.getElementById('goalStepInput');
   var title=input?input.value.trim():'';
-  if(!title){setInfo('Step title required');return;}
+  if(!title){setInfo('需要填写步骤标题');return;}
   postGoalStep({goal_id:goal.id,action:'add',title:title},function(data){
     if(input)input.value='';
     applyGoalStepResponse(data,'added');
@@ -5754,7 +5826,7 @@ function updateGoalStep(action,stepID,detail){
 
 function postGoalStep(payload,cb){
   xhrJSON('POST','/api/goal/step',payload,function(data){
-    if(!data||data.ok!==true){addErr('Goal step update failed');return;}
+    if(!data||data.ok!==true){addErr('Goal 步骤更新失败');return;}
     if(cb)cb(data);
   });
 }
@@ -5767,8 +5839,8 @@ function applyGoalStepResponse(data,label){
     if(match)activeGoal=match;
   }
   var step=data.step||{};
-  if(!data.goals)recordStep({id:step.id,status:step.status,title:'Step '+label+': '+(step.title||'step'),detail:step.detail||step.last_error||'',attempt:step.attempt||0,timestamp_ms:Date.now()});
-  setInfo('Goal step '+label);
+  if(!data.goals)recordStep({id:step.id,status:step.status,title:'步骤 '+statusLabel(label)+': '+(step.title||'步骤'),detail:step.detail||step.last_error||'',attempt:step.attempt||0,timestamp_ms:Date.now()});
+  setInfo('Goal 步骤 '+statusLabel(label));
   renderGoals();
   renderSteps();
   renderGoalStrip();
@@ -5788,7 +5860,7 @@ function recordStep(data){
   var item={
     id:String(data.id||('step_'+(++stepSeq))),
     status:String(data.status||'running'),
-    title:String(data.title||'Step'),
+    title:String(data.title||'步骤'),
     detail:String(data.detail||data.last_error||''),
     attempt:Number(data.attempt)||0,
     time:Number(data.timestamp_ms)||Date.now()
@@ -5820,12 +5892,12 @@ function goalPlanCard(goal,current){
   if(current){
     var state=document.createElement('span');
     state.className='plan-state '+String(goal.status||'');
-    state.textContent=goal.status||'goal';
+    state.textContent=statusLabel(goal.status||'goal');
     top.appendChild(state);
     var title=document.createElement('div');
     title.className='plan-title';
-    title.textContent=goal.description||'Untitled goal';
-    title.title=goal.description||'Untitled goal';
+    title.textContent=goal.description||'未命名 Goal';
+    title.title=goal.description||'未命名 Goal';
     top.appendChild(title);
     row.appendChild(top);
     var id=document.createElement('div');
@@ -5845,12 +5917,12 @@ function goalPlanCard(goal,current){
     if(actions)row.appendChild(actions);
     return row;
   }
-  top.textContent=goal.description||'Untitled goal';
-  top.title=goal.description||'Untitled goal';
+  top.textContent=goal.description||'未命名 Goal';
+  top.title=goal.description||'未命名 Goal';
   row.appendChild(top);
   var meta2=document.createElement('div');
   meta2.className='goal-meta';
-  meta2.textContent=(goal.status||'unknown')+' / '+shortGoalID(goal.id)+' / '+goalProgressText(goal);
+  meta2.textContent=statusLabel(goal.status||'unknown')+' / '+shortGoalID(goal.id)+' / '+goalProgressText(goal);
   row.appendChild(meta2);
   var actions2=goalActionBar(goal);
   if(actions2)row.appendChild(actions2);
@@ -5865,14 +5937,14 @@ function goalActionBar(goal){
   bar.className='goal-actions';
   var inspect=document.createElement('button');
   inspect.className='mini';
-  inspect.textContent='Inspect';
+  inspect.textContent='查看';
   inspect.onclick=function(e){if(e)e.stopPropagation();activeGoal=goal;renderGoals();renderSteps();renderGoalStrip();};
   bar.appendChild(inspect);
   var status=String(goal.status||'').toLowerCase();
   if(status==='paused'||status==='budget_limited'){
     var resume=document.createElement('button');
     resume.className='mini primary';
-    resume.textContent='Resume';
+    resume.textContent='继续';
     resume.onclick=function(e){if(e)e.stopPropagation();fillCmd('/goal resume '+id);};
     bar.appendChild(resume);
   }
@@ -5885,11 +5957,11 @@ function goalQueueRow(goal){
   row.className='goal-row';
   var title=document.createElement('div');
   title.className='goal-title';
-  title.textContent=goal.description||'Queued goal';
+  title.textContent=goal.description||'排队中的 Goal';
   row.appendChild(title);
   var meta=document.createElement('div');
   meta.className='goal-meta';
-  meta.textContent='queued / '+(goal.status||'unknown')+' / '+shortGoalID(goal.id);
+  meta.textContent='排队中 / '+statusLabel(goal.status||'unknown')+' / '+shortGoalID(goal.id);
   row.appendChild(meta);
   return row;
 }
@@ -5901,7 +5973,7 @@ function goalProgressText(goal){
   var parts=[pct.toFixed(1)+'%'];
   if(budget>0)parts.push(count+'/'+budget+' tok');
   if(goal.has_checkpoint)parts.push('checkpoint '+(goal.checkpoint_token||0));
-  if(goal.last_active_at)parts.push('active '+formatTimeValue(goal.last_active_at));
+  if(goal.last_active_at)parts.push('活跃于 '+formatTimeValue(goal.last_active_at));
   return parts.join(' / ');
 }
 
@@ -5938,7 +6010,7 @@ function renderQuickActions(){
   if(!shown){
     var empty=document.createElement('span');
     empty.className='empty';
-    empty.textContent='No shortcuts loaded';
+    empty.textContent='暂无快捷操作';
     host.appendChild(empty);
   }
   updateQuickbarState();
@@ -5954,7 +6026,7 @@ function updateQuickbarState(){
   var bar=document.getElementById('quickbar');if(!bar)return;
   bar.classList.toggle('compact',shouldCompactQuickbar());
   var toggle=document.getElementById('quickbarToggle');
-  if(toggle)toggle.textContent=bar.classList.contains('compact')?'Shortcuts':'Shortcuts';
+  if(toggle)toggle.textContent=bar.classList.contains('compact')?'快捷操作':'快捷操作';
 }
 
 function toggleQuickbar(){
@@ -5982,7 +6054,7 @@ function renderCommands(){
   if(!filtered.length){
     var empty=document.createElement('div');
     empty.className='empty';
-    empty.textContent=cmds.length?'No commands match the current filter':'No commands loaded';
+    empty.textContent=cmds.length?'没有匹配当前筛选的命令':'暂无加载的命令';
     host.appendChild(empty);
     return;
   }
@@ -6000,11 +6072,11 @@ function renderCommands(){
 
     var type=document.createElement('div');
     type.className='cmd-type';
-    type.textContent=((cmd.type||'').toString()).toUpperCase();
+    type.textContent=commandTypeLabel(cmd.type||'');
     top.appendChild(type);
     var cat=document.createElement('div');
     cat.className='cmd-cat';
-    cat.textContent=((cmd.category||'general').toString()).toUpperCase();
+    cat.textContent=commandCategoryLabel(cmd.category||'general');
     top.appendChild(cat);
     row.appendChild(top);
 
@@ -6017,7 +6089,7 @@ function renderCommands(){
     if(cmd.argument_hint){
       var hint=document.createElement('div');
       hint.className='cmd-desc';
-      hint.textContent='Args: '+cmd.argument_hint;
+      hint.textContent='参数：'+cmd.argument_hint;
       row.appendChild(hint);
     }
     if(cmd.when_to_use){
@@ -6031,13 +6103,13 @@ function renderCommands(){
     actions.className='cmd-actions';
     var fillBtn=document.createElement('button');
     fillBtn.className='mini';
-    fillBtn.textContent='Fill';
+    fillBtn.textContent='填入';
     fillBtn.onclick=(function(v){return function(){fillCmd(v);};})(cmd.name||'');
     actions.appendChild(fillBtn);
 
     var runBtn=document.createElement('button');
     runBtn.className='mini primary';
-    runBtn.textContent='Run';
+    runBtn.textContent='运行';
     runBtn.onclick=(function(v){return function(){runCmd(v);};})(cmd.name||'');
     actions.appendChild(runBtn);
 
@@ -6060,12 +6132,12 @@ function renderCommandTabs(){
     if(cats[name]==null)continue;
     var b=document.createElement('button');
     b.className='cmd-tab'+(cmdFilter===name?' active':'');
-    b.textContent=name+' '+cats[name];
+    b.textContent=commandCategoryLabel(name)+' '+cats[name];
     b.onclick=(function(v){return function(){cmdFilter=v;renderCommandTabs();renderCommands();};})(name);
     host.appendChild(b);
   }
 }
-function fillCmd(text){if(!I||!text||exited)return;I.value=text;I.focus();setInfo('Ready '+text);}
+function fillCmd(text){if(!I||!text||exited)return;I.value=text;I.focus();setInfo('已准备 '+text);}
 function runCmd(text){if(!text||exited)return;fillCmd(text);doSend();}
 
 function loadS(){
@@ -6093,7 +6165,7 @@ function saveS(){}
 function curS(){return sess[sid]||null;}
 function createRemoteSession(){
   xhrJSON('POST','/api/session/new',{title:'Web '+new Date().toLocaleTimeString()},function(data){
-    if(!data||!data.id){addErr('Create session failed');return;}
+    if(!data||!data.id){addErr('创建会话失败');return;}
     var id=String(data.id);
     sess[id]={id:id,title:data.title||id,msgs:[],count:data.count||0,updated_at:data.updated_at||0};
     serverSessions[id]=data.count||0;
@@ -6147,8 +6219,8 @@ function renderSL(){
     d.className='si'+(s.id===sid?' active':'');
     var title=esc(s.title||s.id);
     var updated=s.updated_at?formatTimeValue(s.updated_at):'-';
-    var active=s.id===sid?'<span class="si-pill">active</span>':'';
-    d.innerHTML='<div class="si-main"><span class="si-title">'+title+'</span>'+active+'</div><div class="si-meta">'+localCount+'/'+remoteCount+' msgs / '+esc(updated)+'</div>';
+    var active=s.id===sid?'<span class="si-pill">当前</span>':'';
+    d.innerHTML='<div class="si-main"><span class="si-title">'+title+'</span>'+active+'</div><div class="si-meta">'+localCount+'/'+remoteCount+' 条消息 / '+esc(updated)+'</div>';
     d.title=s.title||s.id;
     d.onclick=(function(id){return function(){switchS(id)}})(s.id);
     L.appendChild(d);
@@ -6173,7 +6245,7 @@ function renderSessionRecommendations(list){
   if(!list.length){
     var empty=document.createElement('div');
     empty.className='empty';
-    empty.textContent='No recommendations';
+    empty.textContent='暂无推荐';
     host.appendChild(empty);
     return;
   }
@@ -6188,7 +6260,7 @@ function renderSessionRecommendations(list){
     row.appendChild(title);
     var meta=document.createElement('div');
     meta.className='rec-meta';
-    meta.textContent=(Number(rec.score)||0).toFixed(1)+' / '+(rec.reason||'related')+' / '+(rec.count||0)+' msgs';
+    meta.textContent=(Number(rec.score)||0).toFixed(1)+' / '+(rec.reason||'相关')+' / '+(rec.count||0)+' 条消息';
     row.appendChild(meta);
     host.appendChild(row);
   }
@@ -6203,10 +6275,10 @@ function setR(v){
   sB.disabled=false;if(I)I.disabled=false;
   sB.style.display=v?'none':'';xB.style.display=v?'':'none';
   if(v){
-    setConnectionState('running','running');
+    setConnectionState('running','运行中');
   }else{
     var conn=document.getElementById('connState');
-    if(!conn||(!conn.classList.contains('error')&&!conn.classList.contains('offline')))setConnectionState('online','online');
+    if(!conn||(!conn.classList.contains('error')&&!conn.classList.contains('offline')))setConnectionState('online','在线');
   }
   if(!v){finishThinkingDock();curBlock=null;streamBuf='';}
 }
@@ -6225,23 +6297,23 @@ function doStop(){
     var x=new XMLHttpRequest();x.open('POST','/api/abort',true);x.setRequestHeader('Content-Type','application/json');
     x.send(JSON.stringify({request_id:curReq}));curReq=null;
   }
-  setR(false);setInfo('Stopped');
+  setR(false);setInfo('已停止');
 }
 
 function doSend(){
   if(!I||exited)return;var text=I.value.trim();if(!text||running)return;
-  setR(true);I.value='';setInfo('Sending...');
+  setR(true);I.value='';setInfo('正在发送...');
   var wel=document.getElementById('wel');if(wel)wel.remove();
   addBlk('user',text,true);streamBuf='';
   if(text.charAt(0)==='/')curBlock=null;else curBlock=createAsstBlk();
 
   var x=new XMLHttpRequest();x.open('POST','/api/start',true);x.setRequestHeader('Content-Type','application/json');
   x.onload=function(){
-    if(x.status!==200){setConnectionState('error','HTTP '+x.status);addErr('Start failed: '+x.status);setR(false);return;}
-    try{var r=JSON.parse(x.responseText);if(r.session_id&&r.session_id!==sid){sid=r.session_id;}curReq=r.request_id;startPoll(r.request_id);setInfo('Running...');}
-    catch(e){addErr('Parse error');setR(false);}
+    if(x.status!==200){setConnectionState('error','HTTP '+x.status);addErr('启动失败：'+x.status);setR(false);return;}
+    try{var r=JSON.parse(x.responseText);if(r.session_id&&r.session_id!==sid){sid=r.session_id;}curReq=r.request_id;startPoll(r.request_id);setInfo('运行中...');}
+    catch(e){addErr('解析失败');setR(false);}
   };
-  x.onerror=function(){setConnectionState('offline','offline');addErr('Network error');setR(false);};
+  x.onerror=function(){setConnectionState('offline','离线');addErr('网络错误');setR(false);};
   x.send(JSON.stringify({message:text,session_id:sid}));
 }
 
@@ -6252,14 +6324,14 @@ function startPoll(reqID){
     x.open('GET','/api/poll?request_id='+encodeURIComponent(reqID)+'&after='+after,true);
     x.onload=function(){
       if(x.status!==200){setConnectionState('error','HTTP '+x.status);return;}
-      setConnectionState(running?'running':'online',running?'running':'online');
+      setConnectionState(running?'running':'online',running?'运行中':'在线');
       try{
         var r=JSON.parse(x.responseText);
         if(r.events&&r.events.length){for(var i=0;i<r.events.length;i++)handleEv(r.events[i]);sd();}
         after=r.next||after;
         if(r.done){
           clearInterval(pollTimer);pollTimer=null;curReq=null;
-          if(curBlock)endBlk();finishThinkingDock();persistC();refreshSessions();setR(false);setInfo('Done');
+          if(curBlock)endBlk();finishThinkingDock();persistC();refreshSessions();setR(false);setInfo('完成');
         }
       }catch(e){}
     };
@@ -6280,11 +6352,11 @@ function handleEv(d){
     case 'permission_resolved':resolvePerm(d.data);break;
     case 'error':addErr(typeof d.data==='string'?d.data:JSON.stringify(d.data));break;
     case 'turn_start':var td=d.data;if(td&&td.turn)addTB(td.turn);else addTB(d.data);break;
-    case 'turn_done':addFlow('done','Turn complete');break;
+    case 'turn_done':addFlow('done','轮次完成');break;
     case 'step_update':recordStep(d.data);break;
     case 'budget':addBud(d.data);break;
     case 'compact':addComp(d.data);break;
-    case 'abort':addComp(d.data||'Command aborted');break;
+    case 'abort':addComp(d.data||'命令已中止');break;
     case 'exit':handleExit(d.data);break;
     case 'thinking':appendThk(d.data);break;
     case 'usage':updU(d.data);break;
@@ -6297,11 +6369,11 @@ function setInfo(t){var el=document.getElementById('sInfo');if(el)el.textContent
 function clearChat(){M.innerHTML='';streamBuf='';curBlock=null;toolCards={};changes=[];testSummaries=[];planSteps=[];changeSeq=0;stepSeq=0;activeGoal=null;stepDetailEditor=null;renderChanges();renderTests();renderGoals();renderSteps();renderGoalStrip();persistC();sd();}
 function handleExit(msg){
   if(curBlock)endBlk();
-  addComp(msg||'Session closed');
+  addComp(msg||'会话已关闭');
   exited=true;
   setR(false);
-  if(I)I.placeholder='Session closed';
-  setInfo('Session closed');
+  if(I)I.placeholder='会话已关闭';
+  setInfo('会话已关闭');
   setTimeout(function(){try{window.close();}catch(e){}},500);
 }
 
@@ -6318,7 +6390,7 @@ function handleGoalUpdate(data){
     steps:Array.isArray(data.steps)?data.steps:[],
     updated_at:data.updated_at||Date.now()
   };
-  recordStep({status:activeGoal.status==='failed'?'failed':(activeGoal.status==='complete'?'complete':'running'),title:'Goal '+activeGoal.status+': '+activeGoal.description,timestamp_ms:Date.now()});
+  recordStep({status:activeGoal.status==='failed'?'failed':(activeGoal.status==='complete'?'complete':'running'),title:'Goal '+statusLabel(activeGoal.status)+': '+activeGoal.description,timestamp_ms:Date.now()});
   renderGoals();
   renderGoalStrip();
   if(activeGoal.status==='complete'||activeGoal.status==='failed'||activeGoal.status==='paused'||activeGoal.status==='budget_limited')addGoalNote(activeGoal);
@@ -6332,7 +6404,7 @@ function addGoalNote(goal){
   title.className='g-title';
   var state=document.createElement('span');
   state.className='g-state';
-  state.textContent=goal.status||'goal';
+  state.textContent=statusLabel(goal.status||'goal');
   title.appendChild(state);
   var id=document.createElement('span');
   id.className='g-id';
@@ -6341,7 +6413,7 @@ function addGoalNote(goal){
   el.appendChild(title);
   var desc=document.createElement('div');
   desc.className='g-desc';
-  desc.textContent=goal.description||'Goal updated';
+  desc.textContent=goal.description||'Goal 已更新';
   el.appendChild(desc);
   M.appendChild(el);
   sd();
@@ -6380,23 +6452,23 @@ function addErr(msg){
 function runtimeErrorInfo(msg){
   var text=clientSafeText(String(msg||'').trim());
   var lower=text.toLowerCase();
-  if(lower.indexOf('401')>=0||lower.indexOf('authentication fails')>=0||lower.indexOf('unauthorized')>=0){
+  if(lower.indexOf('401')>=0||lower.indexOf('authentication fails')>=0||lower.indexOf('authentication failed')>=0||lower.indexOf('unauthorized')>=0||text.indexOf('认证失败')>=0){
     return {
-      title:'Authentication failed',
-      body:'The provider rejected the request. Check the provider API key for this process, then restart the Web server so the new environment is inherited.',
+      title:'认证失败',
+      body:'服务商拒绝了请求。请检查当前进程继承到的服务商 API Key，然后重启 Web 服务。',
       detail:text
     };
   }
   if(lower.indexOf('network')>=0||lower.indexOf('timeout')>=0||lower.indexOf('econn')>=0){
     return {
-      title:'Network error',
-      body:'The Web client could not complete the request. Check local connectivity and try again.',
+      title:'网络错误',
+      body:'Web 客户端未能完成请求。请检查本地网络后重试。',
       detail:text
     };
   }
   return {
-    title:'Runtime error',
-    body:text||'An unexpected runtime error occurred.',
+    title:'运行错误',
+    body:text||'发生了未预期的运行错误。',
     detail:''
   };
 }
@@ -6426,19 +6498,19 @@ function addPerm(data){
 
   var hd=document.createElement('div');
   hd.className='tc-hd';
-  hd.innerHTML='<span class="sp"></span><span class="nm">permission</span><span class="dt">'+esc(tool)+'</span><span class="tool-state running">pending</span><span class="ch">&#x25B6;</span>';
+  hd.innerHTML='<span class="sp"></span><span class="nm">权限</span><span class="dt">'+esc(tool)+'</span><span class="tool-state running">待处理</span><span class="ch">&#x25B6;</span>';
 
   var bd=document.createElement('div');
   bd.className='tc-bd';
 
   var title=document.createElement('div');
-  title.innerHTML='<strong>'+esc(tool)+' requires approval</strong>';
+  title.innerHTML='<strong>'+esc(tool)+' 需要批准</strong>';
   bd.appendChild(title);
 
   if(reason){
     var reasonEl=document.createElement('div');
     reasonEl.className='perm-res';
-    reasonEl.textContent='Reason: '+reason;
+    reasonEl.textContent='原因：'+reason;
     bd.appendChild(reasonEl);
   }
 
@@ -6454,17 +6526,17 @@ function addPerm(data){
   actions.className='perm-actions';
 
   var allowBtn=document.createElement('button');
-  allowBtn.textContent='Allow';
+  allowBtn.textContent='允许';
   allowBtn.onclick=function(){sendPerm(reqID,permID,'allow',c,allowBtn);};
   actions.appendChild(allowBtn);
 
   var allowSessionBtn=document.createElement('button');
-  allowSessionBtn.textContent='Allow Session';
+  allowSessionBtn.textContent='本会话允许';
   allowSessionBtn.onclick=function(){sendPerm(reqID,permID,'allow_session',c,allowSessionBtn);};
   actions.appendChild(allowSessionBtn);
 
   var denyBtn=document.createElement('button');
-  denyBtn.textContent='Deny';
+  denyBtn.textContent='拒绝';
   denyBtn.className='deny';
   denyBtn.onclick=function(){sendPerm(reqID,permID,'deny',c,denyBtn);};
   actions.appendChild(denyBtn);
@@ -6497,7 +6569,7 @@ function resolvePerm(data){
   var state=card.querySelector('.tool-state');
   if(state){
     state.className='tool-state '+(allowed?'done':'error');
-    state.textContent=status==='canceled'?'canceled':(allowed?'allowed':'denied');
+    state.textContent=status==='canceled'?'已取消':(allowed?'已允许':'已拒绝');
   }
   var res=card.querySelector('.perm-result');
   if(!res){
@@ -6506,7 +6578,7 @@ function resolvePerm(data){
     var body=card.querySelector('.tc-bd');
     if(body)body.appendChild(res);
   }
-  var text=status==='canceled'?'Canceled':(action==='allow_session'?'Allowed for session':(allowed?'Allowed':'Denied'));
+  var text=status==='canceled'?'已取消':(action==='allow_session'?'本会话已允许':(allowed?'已允许':'已拒绝'));
   var reason=clientSafeText(data.reason||'');
   res.textContent=reason?text+': '+reason:text;
 }
@@ -6520,7 +6592,7 @@ function renderPermDiff(diff){
   if(diff.kind)bits.push(String(diff.kind));
   if(diff.file)bits.push(String(diff.file));
   if(diff.summary)bits.push(String(diff.summary));
-  if(diff.truncated)bits.push('truncated');
+  if(diff.truncated)bits.push('已截断');
   meta.textContent=bits.join(' · ');
   wrap.appendChild(meta);
   var body=document.createElement('pre');
@@ -6547,14 +6619,14 @@ function sendPerm(reqID,permID,action,card,btn){
   x.setRequestHeader('Content-Type','application/json');
   x.onload=function(){
     if(x.status!==200){
-      addErr('Permission failed: '+x.status);
+      addErr('权限请求失败：'+x.status);
       for(var i=0;i<buttons.length;i++)buttons[i].disabled=false;
       return;
     }
     resolvePerm({id:permID,status:'resolved',action:action,allowed:action!=='deny'});
   };
   x.onerror=function(){
-    addErr('Permission network error');
+    addErr('权限请求网络错误');
     for(var i=0;i<buttons.length;i++)buttons[i].disabled=false;
   };
   x.send(JSON.stringify({request_id:reqID,permission_id:permID,action:action}));
@@ -6594,7 +6666,7 @@ function addTR(data){
   if(!isErr&&data.diff)recordChange(data.diff,c,name,doneAt);
   if(data.test_summary)recordTestSummary(data.test_summary,c,doneAt);
   if(data.step)recordStep(data.step);
-  if(isErr)addFlow('error','Tool failed: '+name);
+  if(isErr)addFlow('error','工具失败：'+name);
   sd();
 }
 
@@ -6631,7 +6703,7 @@ function buildToolCard(id,name,target,input,startMs){
 
   var state=document.createElement('span');
   state.className='tool-state running';
-  state.textContent='running';
+  state.textContent='运行中';
   hd.appendChild(state);
 
   var ch=document.createElement('span');
@@ -6642,12 +6714,12 @@ function buildToolCard(id,name,target,input,startMs){
   var bd=document.createElement('div');
   bd.className='tc-bd';
   bd.appendChild(toolMeta([
-    ['Tool',name],
-    ['Target',target||name],
+    ['工具',name],
+    ['目标',target||name],
     ['Call ID',id||'-'],
-    ['Status','running']
+    ['状态','运行中']
   ]));
-  bd.appendChild(toolSection('Input',toolInputText(input),'input'));
+  bd.appendChild(toolSection('输入',toolInputText(input),'input'));
 
   c.appendChild(hd);
   c.appendChild(bd);
@@ -6661,7 +6733,7 @@ function finishToolCard(c,result){
   var state=c.querySelector('.tool-state');
   if(state){
     state.className='tool-state '+(isErr?'error':'done');
-    state.textContent=isErr?'failed':'done';
+    state.textContent=isErr?'失败':'完成';
   }
   var icon=c.querySelector('.tool-icon');
   if(icon){
@@ -6678,11 +6750,11 @@ function finishToolCard(c,result){
     var start=Number(c.dataset.startMs)||result.doneAt;
     dur.textContent=fmtDuration(Math.max(0,result.doneAt-start));
   }
-  var statusValue=c.querySelector('.tool-meta [data-meta="Status"]');
-  if(statusValue)statusValue.textContent=isErr?'failed':'done';
+  var statusValue=c.querySelector('.tool-meta [data-meta="状态"]');
+  if(statusValue)statusValue.textContent=isErr?'失败':'完成';
   var bd=c.querySelector('.tc-bd');
   if(bd&&!bd.querySelector('.tool-section.output')){
-    bd.appendChild(toolSection(isErr?'Error':'Output',toolOutputText(result.content),'output'));
+    bd.appendChild(toolSection(isErr?'错误':'输出',toolOutputText(result.content),'output'));
   }
 }
 
@@ -6696,7 +6768,7 @@ function recordChange(diff,card,toolName,doneAt){
     id:'chg_'+(++changeSeq),
     file:String(diff.file),
     kind:String(diff.kind||toolName||'change'),
-    summary:String(diff.summary||'file changed'),
+    summary:String(diff.summary||'文件已变更'),
     lines:diff.lines||[],
     truncated:!!diff.truncated,
     tool:String(toolName||diff.kind||'tool'),
@@ -6729,12 +6801,12 @@ function recordTestSummary(summary,card,doneAt){
 function renderChanges(){
   var host=document.getElementById('chgList');if(!host)return;
   renderGitReview();
-  setText('toolChangeCount',changes.length+' item'+(changes.length===1?'':'s'));
+  setText('toolChangeCount',changes.length+' 项');
   host.innerHTML='';
   if(!changes.length){
     var empty=document.createElement('div');
     empty.className='empty';
-    empty.textContent='No tool changes yet';
+    empty.textContent='暂无工具变更';
     host.appendChild(empty);
     return;
   }
@@ -6742,7 +6814,7 @@ function renderChanges(){
     var chg=changes[i];
     var row=document.createElement('div');
     row.className='chg-row';
-    row.title='Show tool event';
+    row.title='查看工具事件';
     row.onclick=(function(callId){return function(){focusToolCard(callId);};})(chg.callId);
 
     var top=document.createElement('div');
@@ -6760,7 +6832,7 @@ function renderChanges(){
 
     var meta=document.createElement('div');
     meta.className='chg-meta';
-    meta.textContent=chg.tool+' / '+formatClock(chg.time)+(chg.truncated?' / truncated':'');
+    meta.textContent=chg.tool+' / '+formatClock(chg.time)+(chg.truncated?' / 已截断':'');
     row.appendChild(meta);
 
     var summary=document.createElement('div');
@@ -6791,7 +6863,7 @@ function changePreview(lines){
   if(lines.length>limit){
     var more=document.createElement('span');
     more.className='chg-mini-line context';
-    more.textContent='... '+(lines.length-limit)+' more line(s)';
+    more.textContent='... 还有 '+(lines.length-limit)+' 行';
     wrap.appendChild(more);
   }
   return wrap;
@@ -6853,7 +6925,7 @@ function toolMeta(rows){
 function toolSection(title,text,kind){
   var raw=text==null?'':String(text);
   var display=raw;
-  if(display.length>12000)display=display.substring(0,12000)+'\n... output truncated in browser view';
+  if(display.length>12000)display=display.substring(0,12000)+'\n... 浏览器视图中已截断输出';
   var sec=document.createElement('div');
   sec.className='tool-section '+(kind||'');
   var hd=document.createElement('div');
@@ -6866,7 +6938,7 @@ function toolSection(title,text,kind){
   var copy=document.createElement('button');
   copy.className='tool-copy';
   copy.type='button';
-  copy.textContent='copy';
+  copy.textContent='复制';
   copy.onclick=function(e){e.stopPropagation();cpText(display,copy);};
   actions.appendChild(copy);
   var more=null;
@@ -6874,18 +6946,18 @@ function toolSection(title,text,kind){
     more=document.createElement('button');
     more.className='tool-more';
     more.type='button';
-    more.textContent='expand';
+    more.textContent='展开';
     actions.appendChild(more);
   }
   hd.appendChild(actions);
   var pre=document.createElement('pre');
   pre.className='tool-pre'+(more?' collapsed':'');
-  pre.textContent=display||'(empty)';
+  pre.textContent=display||'(空)';
   if(more){
     more.onclick=function(e){
       e.stopPropagation();
       var collapsed=pre.classList.toggle('collapsed');
-      more.textContent=collapsed?'expand':'collapse';
+      more.textContent=collapsed?'展开':'折叠';
     };
   }
   sec.appendChild(hd);
@@ -6894,11 +6966,11 @@ function toolSection(title,text,kind){
 }
 
 function toolInputText(input){
-  if(!input||!Object.keys(input).length)return'(no params)';
+  if(!input||!Object.keys(input).length)return'(无参数)';
   try{return JSON.stringify(input,null,2);}catch(e){return String(input);}
 }
 
-function toolOutputText(text){return text?String(text):'(no output)';}
+function toolOutputText(text){return text?String(text):'(无输出)';}
 
 function toolTarget(name,input){
   input=input||{};
@@ -6925,13 +6997,13 @@ function addFlow(kind,text){
   var el=document.createElement('div');
   el.className='ev '+(kind||'');
   var sp=document.createElement('span');
-  sp.textContent=text||'event';
+  sp.textContent=text||'事件';
   el.appendChild(sp);
   M.appendChild(el);
 }
 
-function addTB(n){finishThinkingDock();var el=document.getElementById('bTurn');if(el)el.textContent='Turn '+n;}
-function addBud(msg){var el=document.createElement('div');el.className='eb';el.textContent='Budget: '+msg;M.appendChild(el);sd();}
+function addTB(n){finishThinkingDock();var el=document.getElementById('bTurn');if(el)el.textContent='轮次 '+n;}
+function addBud(msg){var el=document.createElement('div');el.className='eb';el.textContent='预算：'+msg;M.appendChild(el);sd();}
 function addComp(msg){var el=document.createElement('div');el.className='eb';el.style.borderColor='var(--purple)';el.style.color='var(--purple)';el.textContent=msg;M.appendChild(el);sd();}
 
 function appendThk(delta){
@@ -6952,7 +7024,7 @@ function currentThinkingDock(){
   if(!b){
     b=document.createElement('div');
     b.className='thinking-dock';
-    b.innerHTML='<button class="thinking-head" type="button" onclick="this.parentElement.classList.toggle(\'open\')"><span class="thinking-dot"></span><span class="thinking-label">Thinking</span><span class="thinking-size">0 chars</span></button><div class="thinking-body"></div>';
+    b.innerHTML='<button class="thinking-head" type="button" onclick="this.parentElement.classList.toggle(\'open\')"><span class="thinking-dot"></span><span class="thinking-label">思考中</span><span class="thinking-size">0 字</span></button><div class="thinking-body"></div>';
     host.insertBefore(b,host.firstChild);
   }
   return b;
@@ -6968,7 +7040,7 @@ function updateThinkingDock(b){
   if(!b)return;
   var bd=b.querySelector('.thinking-body');
   var size=b.querySelector('.thinking-size');
-  if(size)size.textContent=((bd&&bd.textContent)||'').length+' chars';
+  if(size)size.textContent=((bd&&bd.textContent)||'').length+' 字';
 }
 
 function finishThinkingDock(){
@@ -6977,9 +7049,9 @@ function finishThinkingDock(){
   for(var i=0;i<bl.length;i++){
     bl[i].classList.add('done');
     var label=bl[i].querySelector('.thinking-label');
-    if(label)label.textContent='Thought';
+    if(label)label.textContent='思考';
     var old=bl[i].querySelector('.thk-hd span:first-child');
-    if(old)old.textContent='Thought';
+    if(old)old.textContent='思考';
   }
 }
 
@@ -6991,7 +7063,7 @@ function updU(d){
 
 function md(text){
   if(!text)return'';var h=esc(text);
-  h=h.replace(/\x60\x60\x60(\w*)\n([\s\S]*?)\x60\x60\x60/g,function(_,lang,code){return'<div class="code-block"><span class="lang">'+(lang||'text')+'</span><button class="cpb" onclick="cpC(this)">copy</button><pre><code>'+code+'</code></pre></div>';});
+  h=h.replace(/\x60\x60\x60(\w*)\n([\s\S]*?)\x60\x60\x60/g,function(_,lang,code){return'<div class="code-block"><span class="lang">'+(lang||'text')+'</span><button class="cpb" onclick="cpC(this)">复制</button><pre><code>'+code+'</code></pre></div>';});
   h=h.replace(/^### (.+)$/gm,'<h3>$1</h3>');h=h.replace(/^## (.+)$/gm,'<h2>$1</h2>');h=h.replace(/^# (.+)$/gm,'<h1>$1</h1>');
   h=h.replace(/^&gt; (.+)$/gm,'<blockquote>$1</blockquote>');h=h.replace(/((?:^- .+(?:\n|$))+)/gm,function(block){var items=block.trim().split(/\n/).map(function(line){return'<li>'+line.replace(/^- /,'')+'</li>';}).join('');return'<ul>'+items+'</ul>';});
   h=h.replace(/\*\*(.+?)\*\*/g,'<strong>$1</strong>');h=h.replace(/\*(.+?)\*/g,'<em>$1</em>');
@@ -7004,8 +7076,8 @@ function cpC(btn){var code=btn.parentElement.querySelector('code').textContent;
 }
 
 function cpText(text,btn){
-  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(function(){if(btn){btn.textContent='ok';setTimeout(function(){btn.textContent='copy'},1500);}});}
-  else{var ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();document.execCommand('copy');document.body.removeChild(ta);if(btn){btn.textContent='ok';setTimeout(function(){btn.textContent='copy'},1500);}}
+  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(function(){if(btn){btn.textContent='已复制';setTimeout(function(){btn.textContent='复制'},1500);}});}
+  else{var ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();document.execCommand('copy');document.body.removeChild(ta);if(btn){btn.textContent='已复制';setTimeout(function(){btn.textContent='复制'},1500);}}
 }
 
 function esc(s){if(s==null)return'';var d=document.createElement('div');d.textContent=String(s);return d.innerHTML;}
