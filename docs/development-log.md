@@ -2698,3 +2698,62 @@ Secret handling:
 Current position:
 - Web v0.5 Phase 3 is complete for browser-local Review persistence and filtering.
 - Remaining optional opportunity: export/copy review summaries or add server-side review history if cross-device persistence becomes a requirement.
+
+## 2026-05-11 Web v0.5 Phase 4: Review delivery and action loop
+
+### Detailed execution plan
+
+1. Safe summary formatting
+   - Format each Step Run review as plain text and Markdown.
+   - Include only sanitized metadata: title, status, time, Goal/Step ids, file summaries, test summaries, safe error text, and next-step recommendation.
+   - Avoid raw stream output, raw tool payloads, credentials, or private values.
+2. Copy actions
+   - Add `复制摘要` and `复制 Markdown` actions to inline Step review cards and Review panel rows.
+   - Preserve the button label after the copied-state flash.
+   - Keep a fallback textarea copy path for browsers without Clipboard API support.
+3. Expandable details
+   - Add a one-at-a-time expanded Review panel detail block.
+   - Show summary, changed files, test results, and failure reason as compact sections.
+   - Keep the existing locate-step row behavior intact.
+4. Next-step draft
+   - Add `下一步草稿` to fill the composer with a safe follow-up prompt.
+   - Tune prompt wording for failed, canceled, untested, changed, and completed reviews.
+   - Keep the action fill-only and never auto-send.
+5. Verification and safety
+   - Extend Web marker coverage for formatting, copy, detail expansion, next-step draft, and fallback copy helpers.
+   - Run focused and full verification, restart Web, smoke test the browser, and scan diffs/staged content for secret-like values.
+
+### Completed
+
+- Added `formatRunReviewSummary` and `formatRunReviewMarkdown`.
+- Added `复制摘要` and `复制 Markdown` actions for Step review cards and Review panel rows.
+- Added expandable Review panel details with summary, file, test, and failure sections.
+- Added `下一步草稿` fill-only prompt generation from sanitized review metadata.
+- Updated copy helper behavior so copied buttons restore their original labels.
+- Updated Web marker tests for the Phase 4 delivery loop.
+
+### Verification
+
+```powershell
+node -e "const fs=require('fs'); const s=fs.readFileSync('internal/app/web.go','utf8'); const m=s.match(/<script>([\s\S]*?)<\/script>/); if(!m) throw new Error('script not found'); new Function(m[1]); console.log('js parse ok');"
+go test -count=1 ./internal/app
+go test -count=1 ./...
+go vet ./...
+git diff --check
+```
+
+Additional checks:
+- Restarted local Web server at `http://localhost:9876`.
+- Confirmed `/ping` returns 200.
+- Confirmed the served page includes Phase 4 copy/detail/draft markers.
+- Confirmed `/api/status` does not expose key-like values.
+- Confirmed the in-app browser opens the Review panel and sees the Phase 4 controls without console errors.
+
+Secret handling:
+- Scanned the code and documentation diff for key-like `sk-...`, bearer-token, and direct credential assignment patterns.
+- No real API key, token, password, or private value was written to tracked code, tests, or documentation.
+- Copied and drafted review content is generated from sanitized Step Run review metadata only.
+
+Current position:
+- Web v0.5 Phase 4 is complete for Review delivery and action-loop UX.
+- Remaining optional opportunities: server-side Review history for cross-browser persistence, or batch export if users need larger reports.

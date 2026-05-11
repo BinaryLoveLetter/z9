@@ -1245,6 +1245,58 @@ Remaining product opportunities:
 - Add a small Review export/copy summary action if users start sharing run outcomes outside the app.
 - Consider server-side persistence later if review history needs to follow users across browsers.
 
+## 2026-05-11 Web v0.5 Phase 4 detailed plan: Review delivery and action loop
+
+Status: completed and ready to commit.
+
+Goal:
+- Turn Step Run reviews from passive history into shareable, actionable work summaries.
+- Let users copy a safe plain-text or Markdown review summary directly from the Steps panel or Review panel.
+- Make review details scannable without expanding the whole chat stream, and generate a safe next-step draft without auto-sending.
+
+Execution plan:
+1. Review summary formatting
+   - Add plain-text and Markdown formatters for sanitized Step Run review metadata.
+   - Include status, time, Goal/Step ids, changed files, test summaries, failure reason, and next-step recommendation.
+   - Avoid raw tool output and pass copied content through the existing safe review sanitizer.
+2. Copy actions
+   - Add `复制摘要` and `复制 Markdown` actions to Step review cards and Review panel rows.
+   - Preserve each button's original label after the copied-state flash.
+   - Keep fallback copy behavior for browsers without Clipboard API support.
+3. Expandable review details
+   - Add one-review-at-a-time expanded details in the Review panel.
+   - Show summary, changed files, test results, and failure reason in compact sections.
+   - Keep the existing row click behavior for locating the related Goal Step.
+4. Next-step draft
+   - Add a `下一步草稿` action that fills the composer with a safe prompt based on the review state.
+   - Prefer repair wording for failed/canceled reviews, test wording for untested reviews, and review/docs wording for changed reviews.
+   - Keep the action fill-only; it never calls `doSend()`.
+5. Regression and smoke
+   - Extend Web marker coverage for formatting, copy, detail expansion, next-step draft, and copy fallback helpers.
+   - Verify with JavaScript parse smoke, targeted Web tests, full Go tests, vet, whitespace check, HTTP smoke, browser smoke, and diff secret scans.
+
+Completed:
+- Added plain-text and Markdown Step Run review summary formatting.
+- Added copy actions for both inline Step reviews and Review panel rows.
+- Added expandable Review panel detail sections.
+- Added `下一步草稿` fill-only prompt generation from sanitized review metadata.
+- Updated copy helper behavior so buttons restore their original labels.
+- Added marker coverage for the new delivery and action-loop helpers.
+
+Verification completed:
+- JavaScript parse smoke for the embedded Web script.
+- `go test -count=1 ./internal/app`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+- Diff and staged secret scans for key-like `sk-...`, bearer-token, and direct credential assignment patterns.
+- Restarted local Web server at `http://localhost:9876`.
+- Confirmed `/ping`, served Phase 4 markers, safe `/api/status`, and in-app browser Review panel controls without console errors.
+
+Remaining product opportunities:
+- Consider server-side Review history only if cross-browser review persistence becomes important.
+- Consider a dedicated export file action later if users need batch review reports.
+
 ## 2026-05-11 Web v0.4 Phase 3 detailed plan: Goal Step execution entry points
 
 Status: completed and ready to commit.
