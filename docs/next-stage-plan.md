@@ -1148,6 +1148,53 @@ Verification completed:
 - `git diff --check`
 - JavaScript parse smoke for the embedded Web script.
 
+## 2026-05-11 Web v0.6 Phase 2 detailed plan: Workspace safe edit and save
+
+Status: completed and ready to commit.
+
+Goal:
+- Turn the Workspace preview from read-only inspection into a practical small-file editing surface.
+- Avoid overwriting external changes by tying every browser save to the previewed file hash.
+- Keep the browser path conservative for credential-looking files and redacted previews.
+
+Execution plan:
+1. Backend save contract
+   - Add `/api/workspace/save` for POST-only text saves.
+   - Require `base_hash` from the preview response before writing.
+   - Return updated file hash, size, path, message, and structured errors.
+2. Workspace safety boundaries
+   - Reuse the existing safe path normalization and blocked-name rules.
+   - Reject directories, blocked config paths, binary files, and oversized files.
+   - Reject browser saves when current content or submitted content looks credential-like.
+3. Preview metadata
+   - Add content hash, editable content, `can_edit`, and a blocked reason to `/api/workspace/file`.
+   - Allow Web editing only when the preview is not redacted and not truncated.
+4. Frontend editor flow
+   - Add `编辑`, `保存`, and `取消` controls to Workspace preview.
+   - Render an in-panel textarea only while editing.
+   - Keep `打开` available for local editor handoff.
+   - Show conflict or blocked-save feedback inline without discarding the draft.
+5. Regression and delivery
+   - Cover successful save, stale hash conflict, blocked `.env`, path escape, and credential-looking content rejection.
+   - Extend Web marker coverage for editor state, save endpoint, and controls.
+   - Run focused and full checks, HTTP smoke, in-app browser smoke, diff/staged safety scans, then commit.
+
+Completed:
+- Added safe save models and `/api/workspace/save`.
+- Added file preview hash and editability metadata.
+- Added Workspace browser edit state, textarea editor, save/cancel actions, and status feedback.
+- Added save regression tests and frontend marker coverage.
+
+Verification completed:
+- JavaScript parse smoke for the embedded Web script.
+- `go test -count=1 ./internal/app`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+- HTTP smoke for `/ping`, served editor markers, safe `/api/status`, preview hash, and stale-save conflict.
+- In-app browser smoke for Workspace search, safe edit entry, save/cancel controls, and console errors.
+- Diff safety scan for key-like, bearer-like, and direct credential assignment patterns.
+
 ## 2026-05-11 Web v0.5 Phase 2 detailed plan: Run Review panel and next-step suggestions
 
 Status: completed and ready to commit.

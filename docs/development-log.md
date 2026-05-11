@@ -2817,3 +2817,58 @@ Secret handling:
 Current position:
 - Web v0.6 Phase 1 is complete for Workspace content search.
 - Recommended next task: in-browser file editing or richer file/diff navigation, because those have more direct product value than additional review tooling.
+
+## 2026-05-11 Web v0.6 Phase 2: Workspace safe edit and save
+
+### Detailed execution plan
+
+1. Backend save API
+   - Add `/api/workspace/save` for safe text-file saves inside the configured working directory.
+   - Require a preview-provided `base_hash` so browser saves cannot silently overwrite outside edits.
+   - Return structured success, conflict, blocked, and validation responses.
+2. Safety and credential handling
+   - Keep existing Workspace path, name, size, and binary-file guards.
+   - Block browser editing for redacted previews so placeholder text cannot be saved over original content.
+   - Reject credential-looking submitted content and keep any real API key or private value out of code, tests, docs, and commits.
+3. Preview/edit metadata
+   - Include file hash, editable content, `can_edit`, and a blocked reason in `/api/workspace/file`.
+   - Mark redacted or truncated previews as read-only in the browser.
+4. Frontend editing UX
+   - Add `编辑`, `保存`, and `取消` controls to the Workspace preview tools.
+   - Show a textarea editor only while editing a safe small text file.
+   - Preserve the existing local `打开` handoff.
+   - Keep failed saves in edit mode with inline status so the user can fix or copy the draft.
+5. Verification and delivery
+   - Add regression tests for success, stale hash conflict, blocked `.env`, path escape, and credential-looking content rejection.
+   - Extend Web template marker coverage for the edit state and controls.
+   - Run targeted/full tests, vet, whitespace checks, HTTP smoke, browser smoke, and secret-like diff scans before commit.
+
+### Completed
+
+- Added `webWorkspaceSaveRequest` and `webWorkspaceSaveResponse`.
+- Registered `/api/workspace/save`.
+- Added `webWorkspaceContentHash` and returned preview hashes.
+- Added save guards for safe path, blocked file, directory, size, binary content, stale hash, redacted current content, and credential-looking submitted content.
+- Added Workspace editor state, edit/cancel/save functions, textarea rendering, save status, and disabled edit state for unsafe previews.
+- Added backend save regression coverage and frontend marker coverage.
+
+### Verification completed
+
+```powershell
+node - <embedded Web script parse smoke>
+go test -count=1 ./internal/app
+go test -count=1 ./...
+go vet ./...
+git diff --check
+```
+
+Additional checks:
+- Restarted local Web server at `http://localhost:9876`.
+- Confirmed `/ping`, served editor markers, safe `/api/status`, Workspace preview hash, and stale-save conflict behavior.
+- Confirmed in-app browser Workspace search, safe edit entry, save/cancel controls, and zero console errors.
+- Scanned the diff for key-like, bearer-like, and direct credential assignment patterns.
+
+### Current position
+
+- Web v0.6 Phase 2 is complete for Workspace safe edit and save.
+- Remaining step before handoff: staged safety scan and local commit.

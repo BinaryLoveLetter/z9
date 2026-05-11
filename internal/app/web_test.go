@@ -1120,6 +1120,84 @@ func TestHandleWorkspaceOpenUsesSafeEditorLaunch(t *testing.T) {
 	}
 }
 
+func TestHandleWorkspaceSaveUsesHashAndSafetyGuards(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "safe.txt")
+	if err := os.WriteFile(path, []byte("hello\n"), 0600); err != nil {
+		t.Fatalf("write safe: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, ".env"), []byte("API_"+"KEY=local-example-value\n"), 0600); err != nil {
+		t.Fatalf("write env: %v", err)
+	}
+	srv := &webServer{app: &App{CommandServices: &commands.ServiceContext{WorkingDir: dir}}}
+
+	fileReq := httptest.NewRequest(http.MethodGet, "/api/workspace/file?path=safe.txt", nil)
+	fileRR := httptest.NewRecorder()
+	srv.handleWorkspaceFile(fileRR, fileReq)
+	if fileRR.Code != http.StatusOK {
+		t.Fatalf("unexpected file status: %d body=%s", fileRR.Code, fileRR.Body.String())
+	}
+	var file webWorkspaceFile
+	if err := json.NewDecoder(fileRR.Body).Decode(&file); err != nil {
+		t.Fatalf("decode file: %v", err)
+	}
+	if !file.OK || !file.CanEdit || file.Hash == "" || file.Content != "hello\n" {
+		t.Fatalf("expected editable file with hash and content, got %#v", file)
+	}
+
+	saveBody, _ := json.Marshal(webWorkspaceSaveRequest{Path: "safe.txt", Content: "hello\nsaved\n", BaseHash: file.Hash})
+	saveReq := httptest.NewRequest(http.MethodPost, "/api/workspace/save", bytes.NewReader(saveBody))
+	saveRR := httptest.NewRecorder()
+	srv.handleWorkspaceSave(saveRR, saveReq)
+	if saveRR.Code != http.StatusOK {
+		t.Fatalf("unexpected save status: %d body=%s", saveRR.Code, saveRR.Body.String())
+	}
+	var saved webWorkspaceSaveResponse
+	if err := json.NewDecoder(saveRR.Body).Decode(&saved); err != nil {
+		t.Fatalf("decode save: %v", err)
+	}
+	if !saved.OK || saved.Path != "safe.txt" || saved.Hash == "" || saved.Hash == file.Hash || saved.Size == 0 {
+		t.Fatalf("unexpected save response: %#v", saved)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read saved file: %v", err)
+	}
+	if string(raw) != "hello\nsaved\n" {
+		t.Fatalf("unexpected saved content: %q", string(raw))
+	}
+
+	staleBody, _ := json.Marshal(webWorkspaceSaveRequest{Path: "safe.txt", Content: "stale\n", BaseHash: file.Hash})
+	staleReq := httptest.NewRequest(http.MethodPost, "/api/workspace/save", bytes.NewReader(staleBody))
+	staleRR := httptest.NewRecorder()
+	srv.handleWorkspaceSave(staleRR, staleReq)
+	if staleRR.Code != http.StatusConflict {
+		t.Fatalf("expected stale hash conflict, got %d body=%s", staleRR.Code, staleRR.Body.String())
+	}
+
+	blockedReq := httptest.NewRequest(http.MethodPost, "/api/workspace/save", strings.NewReader(`{"path":".env","content":"x","base_hash":"abc"}`))
+	blockedRR := httptest.NewRecorder()
+	srv.handleWorkspaceSave(blockedRR, blockedReq)
+	if blockedRR.Code != http.StatusForbidden {
+		t.Fatalf("expected .env save to be blocked, got %d", blockedRR.Code)
+	}
+
+	escapeReq := httptest.NewRequest(http.MethodPost, "/api/workspace/save", strings.NewReader(`{"path":"../outside.txt","content":"x","base_hash":"abc"}`))
+	escapeRR := httptest.NewRecorder()
+	srv.handleWorkspaceSave(escapeRR, escapeReq)
+	if escapeRR.Code != http.StatusBadRequest {
+		t.Fatalf("expected path escape to be rejected, got %d", escapeRR.Code)
+	}
+
+	secretBody, _ := json.Marshal(webWorkspaceSaveRequest{Path: "safe.txt", Content: "api_" + "key=local-example-value\n", BaseHash: saved.Hash})
+	secretReq := httptest.NewRequest(http.MethodPost, "/api/workspace/save", bytes.NewReader(secretBody))
+	secretRR := httptest.NewRecorder()
+	srv.handleWorkspaceSave(secretRR, secretReq)
+	if secretRR.Code != http.StatusForbidden {
+		t.Fatalf("expected secret-like content to be blocked, got %d", secretRR.Code)
+	}
+}
+
 func TestHandleGitDiffEndpoint(t *testing.T) {
 	dir := t.TempDir()
 	runWebGitTestCommand(t, dir, "init")
@@ -1686,6 +1764,8 @@ func TestChatPageContainsEnhancedToolTimelineUI(t *testing.T) {
 		"var workspaceCollapsed={}",
 		"var workspaceFocusLine=0",
 		"var workspaceContentResults=[]",
+		"var workspaceEditing=false",
+		"var workspaceEditBaseHash=''",
 		"var testSummaries=[]",
 		"var planSteps=[]",
 		"var activeGoal=null",
@@ -1748,6 +1828,10 @@ func TestChatPageContainsEnhancedToolTimelineUI(t *testing.T) {
 		"function toggleWorkspaceDir",
 		"function appendWorkspaceHighlight",
 		"function expandWorkspaceAncestors",
+		"function workspaceFileEditText",
+		"function startWorkspaceEdit",
+		"function cancelWorkspaceEdit",
+		"function saveWorkspaceFile",
 		"function openWorkspaceFile",
 		"function openWorkspaceFileExternal",
 		"function renderWorkspaceFile",
@@ -1771,8 +1855,14 @@ func TestChatPageContainsEnhancedToolTimelineUI(t *testing.T) {
 		`id="wsContentResults"`,
 		`id="wsContentStatus"`,
 		`/api/workspace/search?q=`,
+		`/api/workspace/save`,
 		`.file-line.focus`,
+		`.workspace-edit-area`,
 		`workspaceFocusLine=Number(line)||0`,
+		`base_hash:workspaceEditBaseHash`,
+		`textContent='编辑'`,
+		`workspaceSaving?'保存中':'保存'`,
+		`textContent='取消'`,
 		`<span>文件</span><span id="wsCount">0</span>`,
 		`onclick="expandWorkspaceTree()"`,
 		`onclick="collapseWorkspaceTree()"`,

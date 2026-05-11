@@ -234,15 +234,19 @@ type webWorkspaceEntry struct {
 }
 
 type webWorkspaceFile struct {
-	OK        bool     `json:"ok"`
-	Path      string   `json:"path"`
-	Name      string   `json:"name"`
-	Size      int64    `json:"size"`
-	Lines     []string `json:"lines"`
-	LineCount int      `json:"line_count"`
-	Truncated bool     `json:"truncated,omitempty"`
-	Redacted  bool     `json:"redacted,omitempty"`
-	Error     string   `json:"error,omitempty"`
+	OK                bool     `json:"ok"`
+	Path              string   `json:"path"`
+	Name              string   `json:"name"`
+	Size              int64    `json:"size"`
+	Hash              string   `json:"hash,omitempty"`
+	Lines             []string `json:"lines"`
+	LineCount         int      `json:"line_count"`
+	Content           string   `json:"content,omitempty"`
+	CanEdit           bool     `json:"can_edit,omitempty"`
+	EditBlockedReason string   `json:"edit_blocked_reason,omitempty"`
+	Truncated         bool     `json:"truncated,omitempty"`
+	Redacted          bool     `json:"redacted,omitempty"`
+	Error             string   `json:"error,omitempty"`
 }
 
 type webWorkspaceSearch struct {
@@ -268,6 +272,21 @@ type webWorkspaceOpenResponse struct {
 	OK      bool   `json:"ok"`
 	Path    string `json:"path"`
 	Editor  string `json:"editor,omitempty"`
+	Message string `json:"message,omitempty"`
+	Error   string `json:"error,omitempty"`
+}
+
+type webWorkspaceSaveRequest struct {
+	Path     string `json:"path"`
+	Content  string `json:"content"`
+	BaseHash string `json:"base_hash"`
+}
+
+type webWorkspaceSaveResponse struct {
+	OK      bool   `json:"ok"`
+	Path    string `json:"path"`
+	Hash    string `json:"hash,omitempty"`
+	Size    int64  `json:"size,omitempty"`
 	Message string `json:"message,omitempty"`
 	Error   string `json:"error,omitempty"`
 }
@@ -361,6 +380,7 @@ func RunWeb(ctx context.Context, a *App, cfg *config.Config) error {
 	mux.HandleFunc("/api/workspace/file", srv.handleWorkspaceFile)
 	mux.HandleFunc("/api/workspace/search", srv.handleWorkspaceSearch)
 	mux.HandleFunc("/api/workspace/open", srv.handleWorkspaceOpen)
+	mux.HandleFunc("/api/workspace/save", srv.handleWorkspaceSave)
 	mux.HandleFunc("/api/git/diff", srv.handleGitDiff)
 	mux.HandleFunc("/favicon.ico", func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
@@ -935,13 +955,23 @@ func (s *webServer) handleWorkspaceFile(w http.ResponseWriter, r *http.Request) 
 	}
 	text, redacted := webSafeContent(string(data))
 	lines, truncated := webPreviewLines(text, webWorkspaceFileLineLimit)
+	canEdit := !redacted && !truncated
 	out.OK = true
 	out.Path = rel
 	out.Name = info.Name()
+	out.Hash = webWorkspaceContentHash(data)
 	out.Lines = lines
 	out.LineCount = len(lines)
 	out.Truncated = truncated
 	out.Redacted = redacted
+	out.CanEdit = canEdit
+	if canEdit {
+		out.Content = string(data)
+	} else if redacted {
+		out.EditBlockedReason = "预览已脱敏，请用本地编辑器修改"
+	} else if truncated {
+		out.EditBlockedReason = "文件过长或行过长，请用本地编辑器修改"
+	}
 	json.NewEncoder(w).Encode(out)
 }
 
@@ -1023,6 +1053,112 @@ func (s *webServer) handleWorkspaceOpen(w http.ResponseWriter, r *http.Request) 
 	out.Path = rel
 	out.Editor = editor
 	out.Message = "Opened " + rel
+	json.NewEncoder(w).Encode(out)
+}
+
+func (s *webServer) handleWorkspaceSave(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var req webWorkspaceSaveRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil && err != io.EOF {
+		http.Error(w, "invalid request", http.StatusBadRequest)
+		return
+	}
+	root := s.webWorkingDir()
+	abs, rel, err := safeWorkspaceRelPath(root, req.Path)
+	out := webWorkspaceSaveResponse{Path: rel}
+	if err != nil {
+		w.WriteHeader(http.StatusBadRequest)
+		out.Error = err.Error()
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+	if strings.TrimSpace(req.BaseHash) == "" {
+		w.WriteHeader(http.StatusBadRequest)
+		out.Error = "base_hash is required"
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+	info, err := os.Stat(abs)
+	if err != nil {
+		w.WriteHeader(http.StatusNotFound)
+		out.Error = err.Error()
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+	out.Size = info.Size()
+	if info.IsDir() {
+		w.WriteHeader(http.StatusBadRequest)
+		out.Error = "directories cannot be edited from Web"
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+	if webWorkspaceSkipRel(rel) || webWorkspaceSkipName(info.Name()) || info.Size() > webWorkspaceFileSizeLimit {
+		w.WriteHeader(http.StatusForbidden)
+		out.Error = "file is blocked from Web editing"
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+	current, err := os.ReadFile(abs)
+	if err != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+		out.Error = err.Error()
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+	if webWorkspaceIsBinary(current) {
+		w.WriteHeader(http.StatusForbidden)
+		out.Error = "binary files cannot be edited from Web"
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+	currentHash := webWorkspaceContentHash(current)
+	out.Hash = currentHash
+	if !strings.EqualFold(strings.TrimSpace(req.BaseHash), currentHash) {
+		w.WriteHeader(http.StatusConflict)
+		out.Error = "file changed outside Web; reload before saving"
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+	if _, redacted := webSafeContent(string(current)); redacted {
+		w.WriteHeader(http.StatusForbidden)
+		out.Error = "files with redacted preview cannot be edited from Web"
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+	next := []byte(req.Content)
+	if len(next) > webWorkspaceFileSizeLimit {
+		w.WriteHeader(http.StatusRequestEntityTooLarge)
+		out.Error = "content is too large for Web editing"
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+	if webWorkspaceIsBinary(next) {
+		w.WriteHeader(http.StatusForbidden)
+		out.Error = "binary content cannot be saved from Web"
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+	if _, redacted := webSafeContent(req.Content); redacted {
+		w.WriteHeader(http.StatusForbidden)
+		out.Error = "content looks like it contains a secret; use a local editor instead"
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+	if err := os.WriteFile(abs, next, info.Mode().Perm()); err != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+		out.Error = err.Error()
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+	out.OK = true
+	out.Path = rel
+	out.Hash = webWorkspaceContentHash(next)
+	out.Size = int64(len(next))
+	out.Message = "Saved " + rel
 	json.NewEncoder(w).Encode(out)
 }
 
@@ -1318,6 +1454,11 @@ func webWorkspaceIsBinary(data []byte) bool {
 		}
 	}
 	return !utf8.Valid(data[:limit])
+}
+
+func webWorkspaceContentHash(data []byte) string {
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])
 }
 
 func webWorkspaceOpenAllowed(abs, rel string) error {
@@ -3778,6 +3919,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
 .inspector{background:var(--bg2);border-left:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;min-width:0;min-height:0}.inspector-top{display:flex;align-items:center;gap:8px;padding:8px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--bg2);z-index:3;flex:0 0 auto}.inspector-toggle{width:26px;height:26px;border:1px solid var(--border);border-radius:6px;background:var(--bg3);color:var(--text2);cursor:pointer}.inspector-toggle:hover{border-color:var(--accent);color:var(--text)}.inspect-tabs{display:flex;gap:6px;overflow-x:auto;min-width:0}.it{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:999px;padding:4px 8px;font-size:11px;cursor:pointer;white-space:nowrap}.it.active{background:var(--accent);border-color:var(--accent);color:#fff}.inspector-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable}.sec{border-bottom:1px solid var(--border);padding:11px 14px}.sec.hidden{display:none}.sec-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text2);letter-spacing:0}.kv{display:grid;gap:8px}.kv-row{display:grid;grid-template-columns:92px minmax(0,1fr);gap:10px;align-items:start;font-size:12px}.kv-k{color:var(--text2)}.kv-v{color:var(--text);font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kv-v.wrap{white-space:normal;word-break:break-all}.metric-groups{display:grid;gap:10px}.metric-group{display:grid;gap:7px}.metric-group-title{font-size:10px;color:var(--text2);text-transform:uppercase;font-weight:700}.metric-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.metric{border:1px solid rgba(48,54,61,.72);border-radius:6px;padding:7px;background:rgba(13,17,23,.72);min-width:0}.metric.ok{border-color:rgba(63,185,80,.45)}.metric.warn{border-color:rgba(210,153,29,.45)}.metric.error{border-color:rgba(248,81,73,.45)}.metric .m-k{font-size:11px;color:var(--text2);margin-bottom:4px}.metric .m-v{font-size:13px;font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cmd-tools{display:grid;gap:8px;margin-bottom:10px}.cmd-search{width:100%;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);padding:7px 9px;font-size:12px;outline:none}.cmd-search:focus{border-color:var(--accent)}.cmd-tabs{display:flex;gap:6px;flex-wrap:wrap}.cmd-tab{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:999px;padding:3px 8px;font-size:11px;cursor:pointer}.cmd-tab:hover{border-color:var(--accent);color:var(--text)}.cmd-tab.active{background:var(--accent);border-color:var(--accent);color:#fff}.cmd-list{display:flex;flex-direction:column;gap:8px}.cmd-row{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:8px;display:grid;gap:6px}.cmd-top{display:flex;align-items:center;gap:8px}.cmd-name{font-family:var(--mono);font-size:12px;color:var(--accent)}.cmd-type{margin-left:auto;font-size:10px;color:var(--text2);border:1px solid var(--border);border-radius:999px;padding:1px 6px}.cmd-cat{font-size:10px;color:var(--text2);border:1px solid var(--border);border-radius:999px;padding:1px 6px}.cmd-desc{font-size:12px;color:var(--text2);line-height:1.45}.cmd-actions{display:flex;gap:6px}.mini{border:1px solid var(--border);background:var(--bg3);color:var(--text);border-radius:6px;padding:4px 8px;font-size:11px;cursor:pointer}.mini:hover{border-color:var(--accent)}.mini.primary{background:var(--accent);border-color:var(--accent);color:#fff}.empty{font-size:12px;color:var(--text2);line-height:1.5}
 .skill-list{display:flex;flex-direction:column;gap:8px}.skill-row{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:8px;display:grid;gap:5px}.skill-top{display:flex;align-items:center;gap:8px;min-width:0}.skill-name{font-family:var(--mono);font-size:12px;color:var(--accent);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.skill-scope{margin-left:auto;font-size:10px;color:var(--text2);border:1px solid var(--border);border-radius:999px;padding:1px 6px;white-space:nowrap}.skill-desc{font-size:12px;color:var(--text2);line-height:1.45}.skill-path{font-family:var(--mono);font-size:11px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ws-tools{display:grid;gap:8px;margin-bottom:10px}.ws-search{width:100%;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);padding:7px 9px;font-size:12px;outline:none}.ws-search:focus{border-color:var(--accent)}.ws-actions{display:flex;gap:6px;flex-wrap:wrap}.ws-tree,.ws-preview,.diff-panel,.ws-search-results{border:1px solid var(--border);border-radius:6px;background:var(--bg);overflow:hidden}.ws-tree{display:flex;flex-direction:column;max-height:360px;overflow-y:auto}.ws-row,.ws-search-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;border-bottom:1px solid rgba(48,54,61,.55);padding:6px 8px;cursor:pointer}.ws-row:last-child,.ws-search-row:last-child{border-bottom:none}.ws-row:hover,.ws-row.active,.ws-search-row:hover{background:var(--bg3)}.ws-name{font-family:var(--mono);font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ws-row.dir .ws-name{color:var(--accent)}.ws-meta{font-family:var(--mono);font-size:10px;color:var(--text2);white-space:nowrap}.ws-content-search{display:grid;gap:7px;margin-top:10px}.ws-search-status{font-size:11px;color:var(--text2);font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ws-search-results{display:flex;flex-direction:column;max-height:260px;overflow-y:auto}.ws-search-preview{font-size:11px;color:var(--text2);line-height:1.4;word-break:break-word}.file-pre,.diff-pre{max-height:360px;overflow:auto;padding:8px 0}.file-line,.diff-line{display:grid;grid-template-columns:42px minmax(0,1fr);gap:8px;padding:1px 8px;font-family:var(--mono);font-size:11px;line-height:1.55}.file-line.focus{background:rgba(88,166,255,.14);box-shadow:inset 2px 0 0 var(--accent)}.file-ln{color:var(--text2);text-align:right;user-select:none}.file-code,.diff-code{white-space:pre;overflow:hidden;text-overflow:ellipsis}.diff-line.add{background:rgba(63,185,80,.08);color:var(--green)}.diff-line.remove{background:rgba(248,81,73,.08);color:var(--red)}.diff-line.context{color:var(--text2)}.diff-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 8px;border-bottom:1px solid var(--border);font-family:var(--mono);font-size:11px;color:var(--text2)}.goal-tools{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}.goal-filter{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:999px;padding:3px 8px;font-size:11px;cursor:pointer}.goal-filter.active{background:var(--accent);border-color:var(--accent);color:#fff}.goal-actions{display:flex;gap:6px;flex-wrap:wrap}
+.workspace-edit-area{display:block;width:100%;min-height:340px;max-height:55vh;resize:vertical;border:0;border-top:1px solid var(--border);background:#0d1117;color:var(--text);font-family:var(--mono);font-size:12px;line-height:1.55;padding:10px 12px;outline:none;white-space:pre;overflow:auto}.workspace-edit-area:focus{box-shadow:inset 0 0 0 1px rgba(88,166,255,.35)}.workspace-edit-note{border-top:1px solid var(--border);padding:7px 9px;color:var(--text2);font-family:var(--mono);font-size:11px;background:var(--bg2)}
 .ws-row.collapsed .ws-name{color:var(--text2)}.ws-name{display:flex;align-items:center;gap:5px;min-width:0}.ws-indent{width:0;flex:0 0 auto}.ws-toggle{width:14px;color:var(--text2);flex:0 0 14px;text-align:center}.ws-label{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.ws-mark{background:rgba(88,166,255,.18);color:var(--accent);border-radius:3px;padding:0 1px}
 .msgs{flex:1 1 auto;min-height:0;overflow-y:auto;padding:16px 24px;overscroll-behavior:contain;scrollbar-gutter:stable}
 .new-updates{position:absolute;left:50%;bottom:78px;transform:translateX(-50%) translateY(8px);border:1px solid rgba(88,166,255,.45);background:var(--bg3);color:var(--accent);border-radius:999px;padding:5px 11px;font-size:12px;box-shadow:0 8px 24px rgba(0,0,0,.25);cursor:pointer;opacity:0;pointer-events:none;transition:opacity .16s ease,transform .16s ease;z-index:6}.new-updates.show{opacity:1;pointer-events:auto;transform:translateX(-50%) translateY(0)}.new-updates:hover{border-color:var(--accent);color:#fff}
@@ -4121,6 +4263,11 @@ var workspaceContentResults=[];
 var workspaceContentQuery='';
 var workspaceContentStatus='';
 var workspaceContentTruncated=false;
+var workspaceEditing=false;
+var workspaceEditText='';
+var workspaceEditBaseHash='';
+var workspaceSaveStatus='';
+var workspaceSaving=false;
 var gitDiffData=null;
 var gitReviewFilter='all';
 var gitDiffSource='auto';
@@ -5630,6 +5777,13 @@ function workspaceEntryMeta(entry){
 
 function openWorkspaceFile(path,line){
   if(!path)return;
+  if(workspaceSelected&&workspaceSelected!==String(path)){
+    workspaceEditing=false;
+    workspaceEditText='';
+    workspaceEditBaseHash='';
+    workspaceSaveStatus='';
+    workspaceSaving=false;
+  }
   workspaceSelected=String(path);
   workspaceFocusLine=Number(line)||0;
   expandWorkspaceAncestors(workspaceSelected);
@@ -5650,10 +5804,75 @@ function expandWorkspaceAncestors(path){
   }
 }
 
+function workspaceFileEditText(data){
+  if(data&&typeof data.content==='string')return data.content;
+  var lines=data&&Array.isArray(data.lines)?data.lines:[];
+  return lines.join('\n');
+}
+
+function startWorkspaceEdit(data){
+  data=data||workspaceFile||{};
+  if(!data.ok)return;
+  if(!data.can_edit){
+    workspaceSaveStatus=data.edit_blocked_reason||'该文件暂不支持网页编辑';
+    renderWorkspaceFile(data);
+    return;
+  }
+  if(!data.hash){
+    workspaceSaveStatus='缺少文件版本信息，请刷新后再编辑';
+    renderWorkspaceFile(data);
+    return;
+  }
+  workspaceEditing=true;
+  workspaceSaving=false;
+  workspaceEditText=workspaceFileEditText(data);
+  workspaceEditBaseHash=String(data.hash||'');
+  workspaceSaveStatus='编辑中';
+  renderWorkspaceFile(data);
+  setTimeout(function(){var area=document.getElementById('wsEditArea');if(area)area.focus();},0);
+}
+
+function cancelWorkspaceEdit(){
+  workspaceEditing=false;
+  workspaceSaving=false;
+  workspaceEditText='';
+  workspaceEditBaseHash='';
+  workspaceSaveStatus='已取消编辑';
+  renderWorkspaceFile(workspaceFile);
+}
+
+function saveWorkspaceFile(){
+  if(!workspaceFile||!workspaceFile.path||workspaceSaving)return;
+  var area=document.getElementById('wsEditArea');
+  if(area)workspaceEditText=area.value;
+  if(!workspaceEditBaseHash){
+    workspaceSaveStatus='缺少文件版本信息，请刷新后再保存';
+    renderWorkspaceFile(workspaceFile);
+    return;
+  }
+  workspaceSaving=true;
+  workspaceSaveStatus='正在保存...';
+  renderWorkspaceFile(workspaceFile);
+  xhrJSON('POST','/api/workspace/save',{path:workspaceFile.path,content:workspaceEditText,base_hash:workspaceEditBaseHash},function(data){
+    workspaceSaving=false;
+    if(data&&data.ok){
+      workspaceEditing=false;
+      workspaceEditText='';
+      workspaceEditBaseHash=data.hash||'';
+      workspaceSaveStatus='已保存';
+      refreshWorkspace();
+      openWorkspaceFile(data.path||workspaceFile.path,workspaceFocusLine);
+      return;
+    }
+    workspaceSaveStatus=(data&&data.error)?data.error:'保存失败';
+    renderWorkspaceFile(workspaceFile);
+  });
+}
+
 function renderWorkspaceFile(data){
   var host=document.getElementById('wsPreview');if(!host)return;
   data=data||{};
-  setText('wsFileMeta',data.path?(data.path+(data.redacted?' / 已脱敏':'')):'无');
+  setText('wsFileMeta',data.path?(data.path+(data.redacted?' / 已脱敏':'')+(data.truncated?' / 已截断':'')):'无');
   host.innerHTML='';
   if(!data.ok){
     var err=document.createElement('div');
@@ -5670,12 +5889,47 @@ function renderWorkspaceFile(data){
   openBtn.title='用本地编辑器或系统默认应用打开该文件';
   openBtn.onclick=function(){openWorkspaceFileExternal(data.path);};
   tools.appendChild(openBtn);
+  var editBtn=document.createElement('button');
+  editBtn.className='mini';
+  editBtn.textContent='编辑';
+  editBtn.disabled=!data.can_edit||workspaceSaving;
+  editBtn.title=data.can_edit?'在网页中编辑该文件':(data.edit_blocked_reason||'该文件暂不支持网页编辑');
+  editBtn.onclick=function(){startWorkspaceEdit(data);};
+  tools.appendChild(editBtn);
+  if(workspaceEditing&&workspaceSelected===data.path){
+    var saveBtn=document.createElement('button');
+    saveBtn.className='mini primary';
+    saveBtn.textContent=workspaceSaving?'保存中':'保存';
+    saveBtn.disabled=workspaceSaving;
+    saveBtn.onclick=function(){saveWorkspaceFile();};
+    tools.appendChild(saveBtn);
+    var cancelBtn=document.createElement('button');
+    cancelBtn.className='mini';
+    cancelBtn.textContent='取消';
+    cancelBtn.disabled=workspaceSaving;
+    cancelBtn.onclick=function(){cancelWorkspaceEdit();};
+    tools.appendChild(cancelBtn);
+  }
   var status=document.createElement('span');
-  status.className='workspace-open-status';
-  status.id='wsOpenStatus';
-  status.textContent=data.redacted?'预览已脱敏':'就绪';
+  status.className='workspace-open-status'+(workspaceSaveStatus&&workspaceSaveStatus.indexOf('失败')>=0?' error':'');
+  status.id=workspaceEditing?'wsSaveStatus':'wsOpenStatus';
+  status.textContent=workspaceSaveStatus||data.edit_blocked_reason||(data.redacted?'预览已脱敏':'就绪');
   tools.appendChild(status);
   host.appendChild(tools);
+  if(workspaceEditing&&workspaceSelected===data.path){
+    var editor=document.createElement('textarea');
+    editor.className='workspace-edit-area';
+    editor.id='wsEditArea';
+    editor.spellcheck=false;
+    editor.value=workspaceEditText;
+    editor.oninput=function(){workspaceEditText=editor.value;};
+    host.appendChild(editor);
+    var note=document.createElement('div');
+    note.className='workspace-edit-note';
+    note.textContent='保存时会检查文件版本，若外部已修改会要求重新加载。';
+    host.appendChild(note);
+    return;
+  }
   var pre=document.createElement('div');
   pre.className='file-pre';
   var lines=data.lines||[];
