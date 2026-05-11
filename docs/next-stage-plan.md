@@ -1242,6 +1242,58 @@ Current position:
 - Web v0.8 Phase 2 is complete for delivery validation task shortcuts.
 - Remaining Web v0.8 work: staged-file candidate review after stronger confirmation UX.
 
+## 2026-05-11 Web v0.8 Phase 3 detailed plan: Staged candidate review
+
+Status: completed and ready to commit.
+
+Goal:
+- Make the Changes panel explain what would enter the next commit and what remains outside it.
+- Reduce confusion around mixed staged/worktree files, untracked files, missing test evidence, and missing documentation records.
+- Keep the workflow review-first: no automatic staging, unstaging, committing, command execution, or message sending.
+
+Execution plan:
+1. Candidate model
+   - Add a browser-side candidate review derived from safe Git metadata.
+   - Count files that will enter the next commit from staged metadata.
+   - Count mixed, untracked, and unstaged worktree changes as not included or needing confirmation.
+   - Evaluate candidate risk, truncation, redaction, latest test status, and documentation presence from safe metadata only.
+2. Changes panel card
+   - Add a `候选提交` card below the delivery check.
+   - Show compact metrics for files entering commit, files not included, mixed files, untracked files, candidate risk, and latest test status.
+   - Show two short file lists: `会进入提交` and `未纳入/需确认`.
+3. Fill-only review actions
+   - Add shortcut actions for candidate review, excluded-change review, pre-commit checklist generation, and commit-message draft generation.
+   - Keep all actions fill-only through `fillReviewSuggestion`.
+   - Avoid raw diff content in prompts and drafts.
+4. Regression and safety
+   - Extend Web template marker coverage for the candidate model, card, actions, and fill-only behavior.
+   - Verify with JavaScript parse smoke, focused Web tests, full Go tests, vet, whitespace check, HTTP smoke, browser smoke, and diff/staged secret scans.
+
+Completed:
+- Added `gitCandidateReview`, `renderGitCandidateReview`, candidate prompt helpers, and candidate commit draft formatting.
+- Added the `候选提交` card to the Changes panel below `交付检查`.
+- Added separate `会进入提交` and `未纳入/需确认` sections for staged vs. outside-worktree changes.
+- Added fill-only actions: `审查候选提交`, `检查未纳入`, `提交前清单`, and `提交说明草稿`.
+- Extended Web template marker coverage for the new candidate review flow.
+
+Verification completed:
+- JavaScript parse smoke for the embedded Web script.
+- `go test -count=1 ./internal/app`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+- HTTP smoke for `/ping`, served candidate review markers, and safe `/api/status`.
+- In-app browser smoke for the Changes panel candidate card and fill-only actions.
+- Diff and staged secret scans for key-like, bearer-like, and direct credential assignment patterns.
+
+Secret handling:
+- No real API key, token, password, or private value was written to tracked code, tests, or documentation.
+- Candidate review prompts and drafts use safe Git/test metadata only and do not copy raw diff content.
+
+Current position:
+- Web v0.8 Phase 3 is complete for staged candidate review.
+- Recommended next stage: explicit confirmation UX for staging/unstaging actions, or a broader frontend usability pass if we want to avoid write-side Git controls for now.
+
 ## 2026-05-11 Web v0.7 Phase 2 detailed plan: Changes pre-delivery self-review
 
 Status: completed and ready to commit.

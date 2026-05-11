@@ -3127,3 +3127,56 @@ Secret handling:
 
 - Web v0.8 Phase 2 is complete for delivery validation task shortcuts.
 - Remaining Web v0.8 work: staged-file candidate review after stronger confirmation UX.
+
+## 2026-05-11 Web v0.8 Phase 3: Staged candidate review
+
+### Detailed execution plan
+
+1. Candidate model
+   - Add a browser-side candidate review from safe Git metadata.
+   - Count staged files as content that would enter the next commit.
+   - Count unstaged, mixed, and untracked content as outside the candidate or requiring confirmation.
+   - Evaluate candidate risk, truncation, redaction, latest test status, and documentation presence without copying raw diff content.
+2. Changes panel card
+   - Add a `候选提交` card below the existing `交付检查` card.
+   - Show metrics for files entering commit, not included files, mixed files, untracked files, candidate risk, and latest test status.
+   - Show compact `会进入提交` and `未纳入/需确认` file sections.
+3. Fill-only actions
+   - Add actions for candidate review, excluded-change review, pre-commit checklist generation, and commit-message draft generation.
+   - Fill the composer via `fillReviewSuggestion`; do not auto-send, stage, unstage, commit, or execute commands.
+4. Regression and safety
+   - Extend Web template markers for helper functions, UI markers, action labels, and fill-only behavior.
+   - Run JavaScript parse, Go tests, vet, whitespace check, HTTP smoke, browser smoke, and diff/staged secret scans.
+
+### Completed
+
+- Added `gitCandidateReview`, `gitCandidateReviewActions`, `gitCandidatePrompt`, `formatGitCandidateCommitDraft`, `draftGitCandidateReview`, and `renderGitCandidateReview`.
+- Added the `候选提交` card to the Changes panel below `交付检查`.
+- Added staged vs. not-included sections so mixed, unstaged, and untracked content is visible before handoff.
+- Added fill-only candidate actions: `审查候选提交`, `检查未纳入`, `提交前清单`, and `提交说明草稿`.
+- Updated Web marker coverage for the Phase 3 candidate review flow.
+
+### Verification
+
+```powershell
+node - <embedded Web script parse smoke>
+go test -count=1 ./internal/app
+go test -count=1 ./...
+go vet ./...
+git diff --check
+```
+
+Additional checks:
+- Restarted local Web server at `http://localhost:9876`.
+- Confirmed `/ping`, served candidate review markers, and safe `/api/status`.
+- Confirmed in-app browser can open the Changes panel, show the `候选提交` card, and fill candidate-review prompts without sending.
+
+Secret handling:
+- Scanned the code and documentation diff for key-like, bearer-like, and direct credential assignment patterns.
+- No real API key, token, password, or private value was written to tracked code, tests, or documentation.
+- Candidate review uses safe Git/test metadata only and does not copy raw diff content.
+
+### Current position
+
+- Web v0.8 Phase 3 is complete for staged candidate review.
+- Recommended next stage: explicit confirmation UX for staging/unstaging actions, or a broader frontend usability pass before adding write-side Git controls.
