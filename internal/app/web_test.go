@@ -2019,6 +2019,49 @@ func TestChatPageTaskLauncherMarkers(t *testing.T) {
 	}
 }
 
+func TestChatPagePlanStepExtractionMarkers(t *testing.T) {
+	required := []string{
+		".msg-actions{display:flex;align-items:center",
+		".msg-action.done{border-color:rgba(63,185,80,.45)",
+		"function candidatePlanStepLines",
+		"function extractPlanSteps",
+		"function normalizePlanStepTitle",
+		"function planStepTitleKey",
+		"function planExtractableSteps",
+		"function planExtractHash",
+		"function updatePlanExtractAction",
+		"function refreshPlanExtractActions",
+		"function extractPlanStepsFromBlock",
+		"dataset.rawText",
+		"block.dataset.planStepHash=planExtractHash(all)",
+		"block.dataset.planStepExtracted='true'",
+		"btn.dataset.action='extract-plan-steps'",
+		"btn.textContent=available.length?'提取步骤 '+available.length:'无新步骤';",
+		"btn.disabled=!final||!available.length",
+		"return out.length>=2?out:[];",
+		"postGoalStep({goal_id:goal.id,action:'add',title:title}",
+		"setInfo('暂无可写入步骤的活跃 Goal')",
+		"setInfo('已提取 '+items.length+' 个步骤')",
+		"function postGoalStep(payload,cb,errCb)",
+		"if(!data||data.ok!==true){addErr('Goal 步骤更新失败');if(errCb)errCb(data);return;}",
+		"refreshPlanExtractActions();",
+	}
+	for _, marker := range required {
+		if !strings.Contains(chatPage, marker) {
+			t.Fatalf("chat page missing plan extraction marker %q", marker)
+		}
+	}
+	forbidden := []string{
+		"extractPlanStepsFromBlock(block);doSend()",
+		"postGoalStep({goal_id:goal.id,action:'add',title:title});",
+	}
+	for _, marker := range forbidden {
+		if strings.Contains(chatPage, marker) {
+			t.Fatalf("plan extraction should remain user-triggered and callback-driven, found %q", marker)
+		}
+	}
+}
+
 func TestChatPageCommandCenterRankingMarkers(t *testing.T) {
 	required := []string{
 		"function normalizeCommandQuery",

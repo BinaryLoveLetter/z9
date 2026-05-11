@@ -3479,7 +3479,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
 .mb.user{display:flex;justify-content:flex-end}
 .mb.user .ct{max-width:75%;background:var(--bg3);border:1px solid var(--border);border-radius:var(--radius);padding:10px 14px;font-size:14px;line-height:1.55}
 .mb.asst{max-width:min(90%,820px)}
-.mb.asst .ct{font-size:14px;line-height:1.6}.mb.asst .ct:empty{display:none}.mb.asst .ct p{margin:6px 0}.mb.asst .ct a{color:var(--accent)}.mb.asst .ct blockquote{border-left:3px solid var(--border);padding-left:12px;color:var(--text2);margin:8px 0}.mb.asst .ct ul{margin:8px 0 8px 18px;padding-left:14px}.mb.asst .ct li{margin:4px 0;padding-left:2px}
+.mb.asst .ct{font-size:14px;line-height:1.6}.mb.asst .ct:empty{display:none}.mb.asst .ct p{margin:6px 0}.mb.asst .ct a{color:var(--accent)}.mb.asst .ct blockquote{border-left:3px solid var(--border);padding-left:12px;color:var(--text2);margin:8px 0}.mb.asst .ct ul{margin:8px 0 8px 18px;padding-left:14px}.mb.asst .ct li{margin:4px 0;padding-left:2px}.msg-actions{display:flex;align-items:center;gap:7px;margin-top:7px;flex-wrap:wrap}.msg-action{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:999px;padding:3px 9px;font-size:11px;cursor:pointer}.msg-action:hover{border-color:var(--accent);color:var(--text)}.msg-action:disabled{opacity:.55;cursor:not-allowed}.msg-action.done{border-color:rgba(63,185,80,.45);color:var(--green)}.msg-action.warn{border-color:rgba(210,153,29,.45);color:var(--orange)}.msg-action-meta{font-family:var(--mono);font-size:11px;color:var(--text2)}
 .code-block{position:relative;margin:10px 0;border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
 .code-block .lang{position:absolute;top:0;right:0;padding:2px 8px;font-size:11px;color:var(--text2);background:rgba(0,0,0,.3);font-family:var(--mono)}
 .code-block .cpb{position:absolute;top:4px;right:50px;padding:2px 8px;font-size:11px;color:var(--text2);background:rgba(0,0,0,.3);border:none;border-radius:4px;cursor:pointer;opacity:0;transition:opacity .15s}
@@ -5742,6 +5742,7 @@ function renderSteps(){
     empty.className='empty';
     empty.textContent='暂无步骤';
     host.appendChild(empty);
+    refreshPlanExtractActions();
     return;
   }
   for(var i=0;i<steps.length&&i<12;i++){
@@ -5771,6 +5772,7 @@ function renderSteps(){
     }
     host.appendChild(row);
   }
+  refreshPlanExtractActions();
 }
 
 function displaySteps(){
@@ -5913,9 +5915,9 @@ function updateGoalStep(action,stepID,detail){
   });
 }
 
-function postGoalStep(payload,cb){
+function postGoalStep(payload,cb,errCb){
   xhrJSON('POST','/api/goal/step',payload,function(data){
-    if(!data||data.ok!==true){addErr('Goal 步骤更新失败');return;}
+    if(!data||data.ok!==true){addErr('Goal 步骤更新失败');if(errCb)errCb(data);return;}
     if(cb)cb(data);
   });
 }
@@ -5933,6 +5935,170 @@ function applyGoalStepResponse(data,label){
   renderGoals();
   renderSteps();
   renderGoalStrip();
+}
+
+function normalizePlanStepTitle(text){
+  var s=String(text||'').trim();
+  if(!s)return'';
+  s=s.replace(/^\s*(?:[-*+]\s+\[[ xX]\]|[-*+]|(?:\d+|[一二三四五六七八九十]+)[\.、\)]|第[一二三四五六七八九十\d]+[步阶段项]?[：:]?)\s*/,'');
+  s=s.replace(/^\s*(?:步骤|任务|阶段|计划|事项|Step|Task)\s*(?:\d+|[一二三四五六七八九十]+)?[：:\.\-、)]?\s*/i,'');
+  s=s.replace(/\s+/g,' ').trim();
+  s=s.replace(/[。；;，,]+$/,'').trim();
+  if(s.length>96)s=s.substring(0,96).trim()+'...';
+  return s;
+}
+
+function planStepTitleKey(text){
+  return normalizePlanStepTitle(text).toLowerCase().replace(/[ \t\r\n"'*_~<>()[\]{}。，、：:；;,.!?！？\-]+/g,'');
+}
+
+function currentGoalStepTitleKeys(goal){
+  var keys={};
+  var steps=goal&&Array.isArray(goal.steps)?goal.steps:[];
+  for(var i=0;i<steps.length;i++){
+    var key=planStepTitleKey(steps[i]&&steps[i].title);
+    if(key)keys[key]=true;
+  }
+  return keys;
+}
+
+function candidatePlanStepLines(text){
+  var lines=String(text||'').split(/\r?\n/);
+  var out=[];
+  var inCode=false;
+  for(var i=0;i<lines.length;i++){
+    var raw=String(lines[i]||'');
+    if(raw.trim().indexOf('\x60\x60\x60')===0){inCode=!inCode;continue;}
+    if(inCode)continue;
+    var line=raw.trim();
+    if(!line)continue;
+    if(/^#{1,6}\s+/.test(line))continue;
+    if(/^[-*+]\s*(?:\[[ xX]\]\s*)?/.test(line)||/^(?:\d+|[一二三四五六七八九十]+)[\.、\)]\s+/.test(line)||/^第[一二三四五六七八九十\d]+[步阶段项]?[：:]\s*/.test(line)||/^(?:步骤|任务|阶段|计划|事项)\s*(?:\d+|[一二三四五六七八九十]+)?[：:\.\-、)]\s+/.test(line)){
+      out.push(line);
+    }
+  }
+  return out;
+}
+
+function extractPlanSteps(text){
+  var lines=candidatePlanStepLines(text);
+  var out=[],seen={};
+  for(var i=0;i<lines.length;i++){
+    var title=normalizePlanStepTitle(lines[i]);
+    var key=planStepTitleKey(title);
+    if(!title||title.length<4||key.length<4)continue;
+    if(/^(完成|通过|暂无|没有|无|ok|done)$/i.test(title))continue;
+    if(!seen[key]){
+      seen[key]=true;
+      out.push(title);
+    }
+  }
+  return out.length>=2?out:[];
+}
+
+function planExtractHash(items){
+  return items.map(planStepTitleKey).join('|');
+}
+
+function planExtractableSteps(text,goal){
+  var items=extractPlanSteps(text);
+  var existing=currentGoalStepTitleKeys(goal);
+  var out=[];
+  for(var i=0;i<items.length;i++){
+    var key=planStepTitleKey(items[i]);
+    if(key&&!existing[key])out.push(items[i]);
+  }
+  return out;
+}
+
+function updatePlanExtractAction(block,text,final){
+  if(!block||!block.classList||!block.classList.contains('asst'))return;
+  text=String(text!=null?text:(block.dataset.rawText||''));
+  var all=extractPlanSteps(text);
+  var actions=block.querySelector('.msg-actions');
+  if(!final&&!actions)return;
+  if(!all.length){
+    if(actions)actions.remove();
+    return;
+  }
+  if(!actions){
+    actions=document.createElement('div');
+    actions.className='msg-actions';
+    block.appendChild(actions);
+  }
+  var btn=actions.querySelector('[data-action="extract-plan-steps"]');
+  if(!btn){
+    btn=document.createElement('button');
+    btn.type='button';
+    btn.className='msg-action';
+    btn.dataset.action='extract-plan-steps';
+    btn.onclick=function(){extractPlanStepsFromBlock(block);};
+    actions.appendChild(btn);
+  }
+  var meta=actions.querySelector('.msg-action-meta');
+  if(!meta){
+    meta=document.createElement('span');
+    meta.className='msg-action-meta';
+    actions.appendChild(meta);
+  }
+  var goal=currentGoalForSteps();
+  var available=planExtractableSteps(text,goal);
+  block.dataset.planStepHash=planExtractHash(all);
+  if(block.dataset.planStepExtracted==='true'){
+    btn.textContent='已提取 '+(block.dataset.planStepExtractedCount||0)+' 项';
+    btn.className='msg-action done';
+    btn.disabled=true;
+    meta.textContent='已写入 Goal Steps';
+  }else{
+    btn.disabled=!final||!available.length;
+    btn.className=available.length?'msg-action':'msg-action warn';
+    btn.textContent=available.length?'提取步骤 '+available.length:'无新步骤';
+    meta.textContent=goal&&goal.id?'写入当前 Goal':'暂无可写入 Goal';
+  }
+}
+
+function refreshPlanExtractActions(){
+  if(!M)return;
+  var blocks=M.querySelectorAll('.mb.asst');
+  for(var i=0;i<blocks.length;i++){
+    updatePlanExtractAction(blocks[i],blocks[i].dataset.rawText||'',true);
+  }
+}
+
+function extractPlanStepsFromBlock(block){
+  if(!block||block.dataset.planStepExtracting==='true')return;
+  var goal=currentGoalForSteps();
+  if(!goal||!goal.id){setInfo('暂无可写入步骤的活跃 Goal');updatePlanExtractAction(block,block.dataset.rawText||'',true);return;}
+  var items=planExtractableSteps(block.dataset.rawText||'',goal);
+  if(!items.length){setInfo('没有可提取的新步骤');updatePlanExtractAction(block,block.dataset.rawText||'',true);return;}
+  var btn=block.querySelector('[data-action="extract-plan-steps"]');
+  var meta=block.querySelector('.msg-action-meta');
+  block.dataset.planStepExtracting='true';
+  var done=0;
+  if(btn){btn.disabled=true;btn.textContent='提取中 0/'+items.length;}
+  function next(){
+    if(done>=items.length){
+      block.dataset.planStepExtracting='false';
+      block.dataset.planStepExtracted='true';
+      block.dataset.planStepExtractedCount=String(items.length);
+      setInfo('已提取 '+items.length+' 个步骤');
+      renderGoals();renderSteps();renderGoalStrip();refreshPlanExtractActions();
+      return;
+    }
+    var title=items[done];
+    postGoalStep({goal_id:goal.id,action:'add',title:title},function(data){
+      applyGoalStepResponse(data,'added');
+      done++;
+      if(btn)btn.textContent='提取中 '+done+'/'+items.length;
+      if(meta)meta.textContent=title;
+      next();
+    },function(){
+      block.dataset.planStepExtracting='false';
+      setInfo('步骤提取失败，已添加 '+done+' 个步骤');
+      updatePlanExtractAction(block,block.dataset.rawText||'',true);
+    });
+  }
+  next();
 }
 
 function findGoalByID(goals,id){
@@ -6281,7 +6447,7 @@ function loadSession(id){
 function restoreC(){
   toolCards={};changes=[];testSummaries=[];planSteps=[];changeSeq=0;stepSeq=0;activeGoal=null;stepDetailEditor=null;renderChanges();renderTests();renderGoals();renderSteps();renderGoalStrip();
   M.innerHTML='';var s=curS();
-  if(s&&s.msgs&&s.msgs.length){for(var i=0;i<s.msgs.length;i++){var m=s.msgs[i];if(m.role==='user')addBlk('user',m.content);else if(m.role==='assistant')addBlk('assistant',md(m.content));else if(m.role==='turn')addTB(m.content);}}
+  if(s&&s.msgs&&s.msgs.length){for(var i=0;i<s.msgs.length;i++){var m=s.msgs[i];if(m.role==='user')addBlk('user',m.content);else if(m.role==='assistant')addBlk('assistant',m.content);else if(m.role==='turn')addTB(m.content);}}
   else{showWelcome();}
   sd(true);updateQuickbarState();renderRuntime();
 }
@@ -6289,7 +6455,7 @@ function persistC(){
   var s=curS();if(!s)return;s.msgs=[];var ch=M.children;
   for(var i=0;i<ch.length;i++){var el=ch[i];
     if(el.classList.contains('mb')){var c=el.querySelector('.ct');var t=c?c.textContent:'';
-      if(el.classList.contains('user'))s.msgs.push({role:'user',content:t});else s.msgs.push({role:'assistant',content:t});}
+      if(el.classList.contains('user'))s.msgs.push({role:'user',content:t});else s.msgs.push({role:'assistant',content:el.dataset.rawText||t});}
     else if(el.classList.contains('tb'))s.msgs.push({role:'turn',content:el.textContent.trim()});}
   renderSL();renderRuntime();
 }
@@ -6509,11 +6675,23 @@ function addGoalNote(goal){
 }
 
 function createAsstBlk(){var b=document.createElement('div');b.className='mb asst';b.innerHTML='<div class="ct"><span class="cursor"></span></div>';M.appendChild(b);return b;}
-function appendS(t){if(!curBlock)return;streamBuf+=t;var c=curBlock.querySelector('.ct');if(c)c.innerHTML=md(streamBuf)+'<span class="cursor"></span>';}
-function renderS(){if(!curBlock)return;var c=curBlock.querySelector('.ct');if(c)c.innerHTML=md(streamBuf);}
-function endBlk(){if(!curBlock)return;var c=curBlock.querySelector('.ct');if(c)c.innerHTML=md(streamBuf);curBlock=null;streamBuf='';}
+function appendS(t){if(!curBlock)return;streamBuf+=t;curBlock.dataset.rawText=streamBuf;var c=curBlock.querySelector('.ct');if(c)c.innerHTML=md(streamBuf)+'<span class="cursor"></span>';updatePlanExtractAction(curBlock,streamBuf,false);}
+function renderS(){if(!curBlock)return;curBlock.dataset.rawText=streamBuf;var c=curBlock.querySelector('.ct');if(c)c.innerHTML=md(streamBuf);updatePlanExtractAction(curBlock,streamBuf,false);}
+function endBlk(){if(!curBlock)return;curBlock.dataset.rawText=streamBuf;var c=curBlock.querySelector('.ct');if(c)c.innerHTML=md(streamBuf);updatePlanExtractAction(curBlock,streamBuf,true);curBlock=null;streamBuf='';}
 
-function addBlk(role,txt,forceScroll){var d=document.createElement('div');d.className='mb '+role;d.innerHTML='<div class="ct">'+(role==='user'?esc(txt):txt)+'</div>';M.appendChild(d);renderRuntime();sd(!!forceScroll);}
+function addBlk(role,txt,forceScroll){
+  var d=document.createElement('div');
+  d.className='mb '+role;
+  var content=String(txt||'');
+  if(role==='user'){
+    d.innerHTML='<div class="ct">'+esc(content)+'</div>';
+  }else{
+    d.dataset.rawText=content;
+    d.innerHTML='<div class="ct">'+md(content)+'</div>';
+    updatePlanExtractAction(d,content,true);
+  }
+  M.appendChild(d);renderRuntime();sd(!!forceScroll);
+}
 function addErr(msg){
   setConnectionState('error','error');
   var raw=String(msg||'');

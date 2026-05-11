@@ -1104,3 +1104,49 @@ Verification completed:
 - Diff secret scan for key-like and direct credential assignment patterns.
 - JavaScript parse smoke for the embedded Web script.
 - Restarted local Web server at `http://localhost:9876` and confirmed `/ping`, served task template markers, and safe credential metadata from `/api/status`.
+
+## 2026-05-11 Web v0.4 Phase 2 detailed plan: Plan extraction to Goal Steps
+
+Status: completed and ready to commit.
+
+Goal:
+- Let users turn assistant-authored plans and checklists into persisted Goal Steps from the chat surface.
+- Keep extraction explicit and user-triggered; assistant messages never auto-create steps.
+
+Execution plan:
+1. Candidate detection
+   - Detect numbered items, Markdown checkboxes, bullet items, and common Chinese step/task prefixes in assistant text.
+   - Ignore headings and fenced code blocks.
+   - Require at least two useful candidates to avoid noisy single-line suggestions.
+2. Normalization and duplicate control
+   - Strip list markers and step/task prefixes before persisting titles.
+   - Normalize title keys for case, spacing, and punctuation.
+   - Skip candidates already present in the current Goal's persisted steps.
+3. Message-level action UI
+   - Add a compact `提取步骤` action under assistant messages that contain candidates.
+   - Disable the action while streaming and only expose it after the assistant block is complete.
+   - Show `无新步骤` when all candidates already exist, and show a clear no-Goal status when no writable Goal is active.
+4. Persist to Goal Steps
+   - Reuse the existing `/api/goal/step` endpoint with `action:add`.
+   - Submit extracted titles sequentially to preserve order and avoid request bursts.
+   - Refresh Goal and Steps panels after each persisted response.
+5. Regression and smoke
+   - Add Web template marker coverage for extraction functions, dataset guards, action UI, callback-driven persistence, and non-auto-send behavior.
+   - Verify with targeted Web tests, full Go tests, vet, whitespace check, JavaScript parse smoke, HTTP smoke, and diff secret scan.
+
+Completed:
+- Added raw assistant message preservation so extraction uses Markdown source instead of rendered HTML.
+- Added conservative plan/checklist extraction, title normalization, duplicate filtering, and extraction hashes.
+- Added message-level `提取步骤` / `无新步骤` UI with in-progress and completed feedback.
+- Wired extraction to the existing Goal Step persistence flow and kept the right-side Steps panel synchronized.
+- Added Web template marker coverage for the Phase 2 behavior.
+
+Verification completed:
+- `go test -count=1 ./internal/app`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+- JavaScript parse smoke for the embedded Web script.
+- JavaScript extraction behavior smoke for numbered, bullet, and code-fence filtering.
+- Restarted local Web server at `http://localhost:9876`.
+- Confirmed `/ping`, served extraction markers, and safe `/api/status` credential metadata.

@@ -2302,6 +2302,7 @@ git diff --check
 
 Additional checks:
 - JavaScript parse smoke for the embedded Web script.
+- JavaScript extraction behavior smoke for numbered, bullet, and code-fence filtering.
 - Restarted local Web server at `http://localhost:9876`.
 - Confirmed `/ping` returns 200.
 - Confirmed the served page contains task launcher/template markers including `任务启动器`, `修 Bug`, `加功能`, `优化 UI`, `写测试`, `代码审查`, `整理文档`, `任务模板`, and `template-fill`.
@@ -2310,6 +2311,58 @@ Additional checks:
 
 Secret handling:
 - Templates and docs mention only safe credential concepts and environment variable names from existing policy; no real secret value was written.
+
+## 2026-05-11 Web v0.4 Phase 2: assistant plan extraction to Goal Steps
+
+### Detailed execution plan
+
+1. Extractable plan detection
+   - Detect assistant reply lines that look like numbered steps, Markdown checkbox items, bullet items, or Chinese step/task prefixes.
+   - Ignore headings and fenced code blocks.
+   - Require two or more useful candidates before showing extraction UI.
+2. Duplicate and safety handling
+   - Normalize extracted titles before comparison.
+   - Skip items already persisted on the current Goal.
+   - Keep extraction explicitly user-triggered and never auto-send or auto-create steps.
+3. Chat UI integration
+   - Preserve raw assistant Markdown on message blocks so extraction does not depend on rendered HTML.
+   - Add a compact `提取步骤` action below completed assistant messages.
+   - Show `无新步骤`, `暂无可写入 Goal`, in-progress, and completed states.
+4. Goal Step persistence
+   - Reuse `/api/goal/step` with `action:add`.
+   - Create steps sequentially to preserve order.
+   - Refresh Goal, Steps, and Goal strip UI after persisted responses.
+5. Verification
+   - Add template marker tests for the extraction functions, UI markers, dataset guards, sequential callback path, and non-auto-send behavior.
+   - Run targeted Web tests, full Go tests, vet, diff whitespace check, JS parse smoke, HTTP smoke, and secret scan.
+
+### Completed
+
+- Added assistant message raw-text preservation for restored and streaming chat blocks.
+- Added plan/checklist candidate parsing, title normalization, duplicate filtering, and extraction hash tracking.
+- Added message-level `提取步骤` action that appears only after assistant output is complete.
+- Added sequential Goal Step creation through the existing Web endpoint.
+- Added error handling for Goal Step persistence callbacks and kept manual Goal Step behavior unchanged.
+- Added Web template marker coverage for the new extraction flow.
+
+### Verification
+
+```powershell
+go test -count=1 ./internal/app
+go test -count=1 ./...
+go vet ./...
+git diff --check
+```
+
+Additional checks:
+- JavaScript parse smoke for the embedded Web script.
+- Restarted local Web server at `http://localhost:9876`.
+- Confirmed `/ping` returns 200.
+- Confirmed the served page contains extraction markers including `提取步骤`, `无新步骤`, and `extract-plan-steps`.
+- Confirmed `/api/status` exposes only safe credential metadata and no key-like value.
+
+Secret handling:
+- No real API key, token, or private value was written to tracked code, tests, or documentation.
 
 ## 2026-05-11 Workspace open and Git compare pass
 
