@@ -3024,3 +3024,55 @@ Secret handling:
 
 - Web v0.7 Phase 2 is complete for Changes pre-delivery self-review.
 - Remaining step before handoff: staged safety scan and local commit.
+
+## 2026-05-11 Web v0.8 Phase 1: Delivery check panel
+
+### Detailed execution plan
+
+1. Delivery readiness model
+   - Add a browser-side delivery check derived from safe metadata already present in the Web runtime.
+   - Use changed-file count, visible-file count, high/medium risk totals, untracked files, mixed staged state, truncated/redacted metadata, latest test run, and documentation/change-log presence.
+   - Classify the current state as `可提交`, `需要复查`, `高风险，建议先处理`, or `无变更`.
+2. Changes panel card
+   - Add a `交付检查` card above the Git change filters.
+   - Show six compact metrics: changed files, visible files, risk totals, untracked files, latest test, and documentation record status.
+   - Show concise warning/blocker notes without hiding the existing Git summary.
+3. Refresh behavior
+   - Recalculate the delivery card when Git status, the current filter, or test summaries change.
+   - Re-render after `recordTestSummary` so a new test run immediately updates the delivery conclusion.
+4. Regression and safety
+   - Extend Web template marker tests for helper functions, the new container, conclusion label, and metrics.
+   - Keep the phase read-only: no staging, commit, or filesystem mutation actions are added.
+
+### Completed
+
+- Added `gitDeliveryCheck`, `renderGitDeliveryCheck`, `latestDeliveryTest`, `deliveryTestLabel`, and `deliveryDocsChanged`.
+- Added a `交付检查` card to the Changes panel between the Git summary and filters.
+- Added clean/warning/blocker styling and compact metrics for readiness review.
+- Wired the card into `renderGitReview` and test-summary refresh.
+- Updated Web template marker coverage for the delivery check panel.
+
+### Verification
+
+```powershell
+node - <embedded Web script parse smoke>
+go test -count=1 ./internal/app
+go test -count=1 ./...
+go vet ./...
+git diff --check
+```
+
+Additional checks:
+- Restarted local Web server at `http://localhost:9876`.
+- Confirmed `/ping`, served delivery-check markers, and safe `/api/status`.
+- Confirmed in-app browser can open the Changes panel and see the `交付检查` card without console errors.
+
+Secret handling:
+- Scanned the code and documentation diff for key-like `sk-...`, bearer-token, and direct credential assignment patterns.
+- No real API key, token, password, or private value was written to tracked code, tests, or documentation.
+- The delivery check uses safe Git/test metadata only and does not copy raw diff content.
+
+### Current position
+
+- Web v0.8 Phase 1 is complete for the read-only delivery readiness panel.
+- Remaining Web v0.8 work: verification task shortcuts, then staged-file candidate review after stronger confirmation UX.

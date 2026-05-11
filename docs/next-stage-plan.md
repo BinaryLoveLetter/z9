@@ -1148,6 +1148,49 @@ Verification completed:
 - `git diff --check`
 - JavaScript parse smoke for the embedded Web script.
 
+## 2026-05-11 Web v0.8 Phase 1 detailed plan: Delivery check panel
+
+Status: completed and ready to commit.
+
+Goal:
+- Start the Web v0.8 delivery loop by making the Changes panel answer one question quickly: is the current working tree ready to hand off?
+- Summarize risk, test, documentation, and Git state before the user opens individual diffs.
+- Keep this phase read-only and browser-side; do not add staging or commit side effects yet.
+
+Execution plan:
+1. Delivery check model
+   - Add a browser-side `gitDeliveryCheck` calculation from existing safe metadata.
+   - Use Git file count, risk hints, untracked files, mixed staged state, truncated/redacted metadata, latest test summary, and documentation-change presence.
+   - Return one of `可提交`, `需要复查`, `高风险，建议先处理`, or `无变更`.
+2. Changes panel UI
+   - Add a `交付检查` card between Git summary and Git filters.
+   - Show compact metrics: changed files, visible files, high/medium risk count, untracked files, latest test, and documentation-record status.
+   - Show concise notes for blockers and warnings.
+3. State refresh integration
+   - Re-render the delivery card when Git status, filters, or test summaries change.
+   - Keep the existing Git summary, filters, change grouping, and Diff workbench behavior unchanged.
+4. Regression and smoke
+   - Extend Web template marker coverage for the delivery check container, helper functions, metrics, and conclusion label.
+   - Verify with JavaScript parse smoke, focused Web tests, full Go tests, vet, whitespace check, HTTP smoke, browser smoke, and diff/staged secret scans.
+
+Completed:
+- Added `gitDeliveryCheck`, `renderGitDeliveryCheck`, `latestDeliveryTest`, `deliveryTestLabel`, and `deliveryDocsChanged`.
+- Added the `gitDeliveryCheck` card to the Changes panel.
+- Added delivery metrics and conclusion styling for clean, warning, and blocker states.
+- Updated test-summary recording so the delivery check refreshes after a new test run.
+- Extended Web template marker coverage for the new delivery panel.
+
+Verification completed:
+- JavaScript parse smoke for the embedded Web script.
+- `go test -count=1 ./internal/app`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+
+Remaining Web v0.8 work:
+- Phase 2: add verification task shortcuts that generate safe run/check prompts.
+- Phase 3: add a staged-file candidate view after the confirmation UX is strong enough.
+
 ## 2026-05-11 Web v0.7 Phase 2 detailed plan: Changes pre-delivery self-review
 
 Status: completed and ready to commit.
