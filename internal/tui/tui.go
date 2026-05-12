@@ -25,6 +25,15 @@ const (
 	PagePermDialog
 )
 
+// SidebarTab 侧边栏标签
+type SidebarTab int
+
+const (
+	SidebarSessions SidebarTab = iota
+	SidebarStatus
+	SidebarAgent
+)
+
 // Event 内部事件类型
 type Event int
 
@@ -102,6 +111,9 @@ type Model struct {
 	permissionBroker *PermissionBroker
 	activePermission *permissionRequest
 	permissionStore  PermissionStore
+
+	showSidebar bool
+	sidebarTab  SidebarTab
 }
 
 // ChatMessage 聊天消息（UI 层）
@@ -301,6 +313,25 @@ func (m *Model) handleChatKey(key string) (tea.Model, tea.Cmd) {
 
 	case "ctrl+l":
 		m.page = PageLogs
+		return m, m.listenEvents()
+
+	case "ctrl+b":
+		m.showSidebar = !m.showSidebar
+		return m, m.listenEvents()
+
+	case "ctrl+1":
+		m.sidebarTab = SidebarSessions
+		m.showSidebar = true
+		return m, m.listenEvents()
+
+	case "ctrl+2":
+		m.sidebarTab = SidebarStatus
+		m.showSidebar = true
+		return m, m.listenEvents()
+
+	case "ctrl+3":
+		m.sidebarTab = SidebarAgent
+		m.showSidebar = true
 		return m, m.listenEvents()
 
 	case "up":
@@ -887,13 +918,18 @@ func (m *Model) View() string {
 }
 
 func (m *Model) chatView() string {
+	if m.showSidebar && m.width >= 80 {
+		return m.chatViewWithSidebar()
+	}
+	return m.chatViewPlain()
+}
+
+func (m *Model) chatViewPlain() string {
 	var sb strings.Builder
 
-	// 消息列表
 	messagesStr := m.renderMessages()
 	sb.WriteString(messagesStr)
 
-	// 流式内容
 	if m.streaming {
 		m.streamMu.Lock()
 		bufLen := m.streamBuf.Len()
@@ -906,15 +942,294 @@ func (m *Model) chatView() string {
 		}
 	}
 
-	// 输入行
 	inputLine := m.renderInputLine()
 	sb.WriteString(inputLine)
 
-	// 状态栏
 	statusBar := StatusStyle.Width(m.width).Render(m.statusBar)
 	sb.WriteString("\n" + statusBar)
 
 	return sb.String()
+}
+
+func (m *Model) chatViewWithSidebar() string {
+	sidebarWidth := 28
+	chatWidth := m.width - sidebarWidth
+	if chatWidth < 30 {
+		sidebarWidth = m.width - 30
+		chatWidth = 30
+	}
+
+	sidebarContent := m.renderSidebar(sidebarWidth)
+
+	chatContent := m.renderMessagesWithWidth(chatWidth)
+
+	if m.streaming {
+		m.streamMu.Lock()
+		bufLen := m.streamBuf.Len()
+		bufStr := m.streamBuf.String()
+		m.streamMu.Unlock()
+		if bufLen > 0 {
+			chatContent += "\n" + AssistantBlockStyle.Width(chatWidth-4).Render(bufStr)
+		} else {
+			chatContent += "\n" + SpinnerStyle.Render("● 思考中...")
+		}
+	}
+
+	inputLine := InputPromptStyle.Render("> ")
+	cursorDisplay := m.input
+	if m.cursorPos >= len(m.input) {
+		cursorDisplay += "█"
+	} else {
+		cursorDisplay = m.input[:m.cursorPos] + "|" + m.input[m.cursorPos:]
+	}
+	if m.running {
+		cursorDisplay = "[处理中...按 Ctrl+C 中断]"
+	}
+	hint := HelpTextStyle.Render(" [Ctrl+H 帮助] [Ctrl+B 侧栏]")
+	inputLine = InputPromptStyle.Render("> ") + cursorDisplay + hint
+	inputLine = lipgloss.NewStyle().Width(chatWidth).Render(inputLine)
+
+	chatFull := chatContent + "\n" + inputLine
+
+	sidebarStyle := lipgloss.NewStyle().
+		Width(sidebarWidth).
+		BorderRight(true).
+		BorderStyle(lipgloss.NormalBorder()).
+		BorderForeground(DimColor).
+		Padding(0, 1)
+
+	sidebarRendered := sidebarStyle.Render(sidebarContent)
+	chatRendered := lipgloss.NewStyle().Width(chatWidth).Render(chatFull)
+
+	statusBar := StatusStyle.Width(m.width).Render(m.statusBar)
+
+	return lipgloss.JoinHorizontal(lipgloss.Top, sidebarRendered, chatRendered) + "\n" + statusBar
+}
+
+func (m *Model) renderMessagesWithWidth(w int) string {
+	var sb strings.Builder
+	startIdx := len(m.messages) - m.scrollOffset
+	maxVisible := m.height - 5
+	if startIdx < 0 {
+		startIdx = 0
+	}
+	endIdx := startIdx + maxVisible
+	if endIdx > len(m.messages) {
+		endIdx = len(m.messages)
+	}
+
+	if m.scrollOffset > 0 {
+		hint := HelpTextStyle.Render(fmt.Sprintf("[↑ 历史 %d/%d ↑]", len(m.messages)-endIdx, len(m.messages)))
+		sb.WriteString(hint + "\n")
+	}
+
+	for i := startIdx; i < endIdx; i++ {
+		msg := m.messages[i]
+		var rendered string
+
+		switch msg.Role {
+		case "user":
+			rendered = UserBlockStyle.Width(w - 4).Render("> " + msg.Content)
+		case "assistant", "system":
+			rendered = RenderMarkdown(msg.Content, w-6)
+			rendered = AssistantBlockStyle.Width(w - 6).Render(rendered)
+		case "tool":
+			rendered = ToolBlockStyle.Width(w - 6).Render(msg.Content)
+		case "tool_result":
+			rendered = RenderMarkdown(msg.Content, w-6)
+			rendered = ToolResultStyle.Width(w - 6).Render(rendered)
+		case "error":
+			rendered = ErrorBlockStyle.Width(w - 6).Render("[错误] " + msg.Content)
+		default:
+			rendered = msg.Content
+		}
+
+		sb.WriteString(rendered)
+		sb.WriteString("\n")
+	}
+
+	if m.streaming {
+		m.streamMu.Lock()
+		bufLen := m.streamBuf.Len()
+		bufStr := m.streamBuf.String()
+		m.streamMu.Unlock()
+		if bufLen > 0 {
+			rendered := RenderStreamingMarkdown(bufStr, w-6)
+			rendered = AssistantBlockStyle.Width(w - 6).Render(rendered)
+			sb.WriteString(rendered)
+			sb.WriteString("\n")
+		}
+	}
+
+	return sb.String()
+}
+
+func (m *Model) renderSidebar(w int) string {
+	var sb strings.Builder
+
+	headerStyle := lipgloss.NewStyle().
+		Foreground(PrimaryColor).
+		Bold(true).
+		Width(w).
+		Align(lipgloss.Center).
+		Padding(0, 0, 1, 0)
+	sb.WriteString(headerStyle.Render("Z9 控制台") + "\n")
+
+	tabs := []struct {
+		name string
+		tab  SidebarTab
+	}{
+		{"会话", SidebarSessions},
+		{"状态", SidebarStatus},
+		{"智能体", SidebarAgent},
+	}
+	var tabRenders []string
+	for _, t := range tabs {
+		style := lipgloss.NewStyle().
+			Padding(0, 2).
+			Foreground(MutedColor)
+		if m.sidebarTab == t.tab {
+			style = style.
+				Foreground(PrimaryColor).
+				Bold(true).
+				BorderBottom(true).
+				BorderForeground(PrimaryColor)
+		}
+		tabRenders = append(tabRenders, style.Render(t.name))
+	}
+	tabLine := lipgloss.JoinHorizontal(lipgloss.Top, tabRenders...)
+	sb.WriteString(lipgloss.NewStyle().Width(w).Render(tabLine) + "\n\n")
+
+	switch m.sidebarTab {
+	case SidebarSessions:
+		sb.WriteString(m.renderSidebarSessions(w))
+	case SidebarStatus:
+		sb.WriteString(m.renderSidebarStatus(w))
+	case SidebarAgent:
+		sb.WriteString(m.renderSidebarAgent(w))
+	}
+
+	return sb.String()
+}
+
+func (m *Model) renderSidebarSessions(w int) string {
+	var sb strings.Builder
+	labelStyle := lipgloss.NewStyle().Foreground(SecondaryColor).Bold(true)
+	mutedStyle := lipgloss.NewStyle().Foreground(MutedColor)
+
+	if m.session != nil {
+		sb.WriteString(labelStyle.Render("当前会话") + "\n")
+		sb.WriteString(mutedStyle.Render(truncateStr(m.session.Title, w-4)) + "\n")
+		sb.WriteString(mutedStyle.Render("ID: "+truncateStr(m.session.ID, w-8)) + "\n")
+		if m.session.MessageCount > 0 {
+			sb.WriteString(mutedStyle.Render(fmt.Sprintf("消息: %d 条", m.session.MessageCount)) + "\n")
+		}
+	} else {
+		sb.WriteString(mutedStyle.Render("无活跃会话") + "\n")
+	}
+
+	sb.WriteString("\n" + mutedStyle.Render("快捷键") + "\n")
+	sb.WriteString(mutedStyle.Render("Ctrl+B 切换侧栏") + "\n")
+	sb.WriteString(mutedStyle.Render("Ctrl+1/2/3 切标签") + "\n")
+	sb.WriteString(mutedStyle.Render("Ctrl+H 帮助") + "\n")
+	sb.WriteString(mutedStyle.Render("Ctrl+C 退出") + "\n")
+
+	if m.activeGoalID != "" {
+		sb.WriteString("\n" + labelStyle.Render("活跃 Goal") + "\n")
+		sb.WriteString(mutedStyle.Render(m.activeGoalID) + "\n")
+	}
+
+	return sb.String()
+}
+
+func (m *Model) renderSidebarStatus(w int) string {
+	var sb strings.Builder
+	labelStyle := lipgloss.NewStyle().Foreground(SecondaryColor).Bold(true)
+	valStyle := lipgloss.NewStyle().Foreground(TextColor)
+	mutedStyle := lipgloss.NewStyle().Foreground(MutedColor)
+
+	sb.WriteString(labelStyle.Render("模型") + "\n")
+	sb.WriteString(valStyle.Render(m.statusModel) + "\n\n")
+
+	sb.WriteString(labelStyle.Render("Token 用量") + "\n")
+	sb.WriteString(valStyle.Render(fmt.Sprintf("%d tokens", m.statusTokens)) + "\n\n")
+
+	sb.WriteString(labelStyle.Render("成本") + "\n")
+	sb.WriteString(valStyle.Render(fmt.Sprintf("$%.4f", m.statusCost)) + "\n\n")
+
+	sb.WriteString(labelStyle.Render("权限模式") + "\n")
+	sb.WriteString(valStyle.Render(m.statusMode) + "\n\n")
+
+	if m.statusSkills > 0 {
+		sb.WriteString(labelStyle.Render("注入技能") + "\n")
+		sb.WriteString(valStyle.Render(fmt.Sprintf("%d 个已加载", m.statusSkills)) + "\n\n")
+	}
+
+	sb.WriteString(labelStyle.Render("消息") + "\n")
+	sb.WriteString(valStyle.Render(fmt.Sprintf("%d 条", len(m.messages))) + "\n\n")
+
+	sb.WriteString(mutedStyle.Render(fmt.Sprintf("窗口: %dx%d", m.width, m.height)) + "\n")
+
+	return sb.String()
+}
+
+func (m *Model) renderSidebarAgent(w int) string {
+	var sb strings.Builder
+	labelStyle := lipgloss.NewStyle().Foreground(SecondaryColor).Bold(true)
+	mutedStyle := lipgloss.NewStyle().Foreground(MutedColor)
+
+	sb.WriteString(labelStyle.Render("系统提示词") + "\n")
+	sb.WriteString(mutedStyle.Render("Z9 AI 编程智能体 — 帮助完成软件工程任务，使用简体中文回复。") + "\n\n")
+
+	sb.WriteString(labelStyle.Render("注入技能") + "\n")
+	if m.services != nil && m.services.SkillSummary != nil {
+		skillSum := m.services.SkillSummary()
+		sb.WriteString(mutedStyle.Render(fmt.Sprintf("%d 个已加载", skillSum.TotalSkills)) + "\n")
+		for _, s := range skillSum.Skills {
+			sb.WriteString(mutedStyle.Render(fmt.Sprintf("· %s", s.Name)) + "\n")
+		}
+	} else {
+		sb.WriteString(mutedStyle.Render("0 个已加载") + "\n")
+	}
+
+	sb.WriteString("\n" + labelStyle.Render("工具清单") + "\n")
+	if m.harness != nil {
+		tools := m.harness.Tools()
+		for _, t := range tools {
+			sb.WriteString(mutedStyle.Render(fmt.Sprintf("· %s", t.Info().Name)) + "\n")
+		}
+	} else {
+		sb.WriteString(mutedStyle.Render("未初始化") + "\n")
+	}
+
+	sb.WriteString("\n" + labelStyle.Render("LSP 服务器") + "\n")
+	if m.services != nil && m.services.LSPSummary != nil {
+		lspSum := m.services.LSPSummary()
+		sb.WriteString(mutedStyle.Render(fmt.Sprintf("%d 活跃 / %d 已配置", lspSum.ActiveServers, len(lspSum.Servers))) + "\n")
+	} else {
+		sb.WriteString(mutedStyle.Render("未初始化") + "\n")
+	}
+
+	sb.WriteString("\n" + labelStyle.Render("MCP 服务器") + "\n")
+	if m.services != nil && m.services.MCPSummary != nil {
+		mcpSum := m.services.MCPSummary()
+		sb.WriteString(mutedStyle.Render(fmt.Sprintf("%d 连接 / %d 配置", mcpSum.Connected, mcpSum.Configured)) + "\n")
+		sb.WriteString(mutedStyle.Render(fmt.Sprintf("工具: %d  资源: %d  提示: %d", mcpSum.ToolCount, mcpSum.ResourceCount, mcpSum.PromptCount)) + "\n")
+	} else {
+		sb.WriteString(mutedStyle.Render("未初始化") + "\n")
+	}
+
+	return sb.String()
+}
+
+func truncateStr(s string, maxLen int) string {
+	if maxLen < 4 {
+		maxLen = 4
+	}
+	if len(s) <= maxLen {
+		return s
+	}
+	return s[:maxLen-3] + "..."
 }
 
 func (m *Model) renderMessages() string {

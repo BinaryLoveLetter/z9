@@ -1104,19 +1104,23 @@ func mcpSummaryForCommands(manager *mcp.Manager) commands.MCPSummary {
 	out.Configured = status.Configured
 	out.Connected = status.Connected
 	out.ToolCount = status.ToolCount
+	out.ResourceCount = status.ResourceCount
+	out.PromptCount = status.PromptCount
 	out.LastError = status.LastError
 	out.Servers = make([]commands.MCPServerInfo, 0, len(status.Servers))
 	for _, server := range status.Servers {
 		out.Servers = append(out.Servers, commands.MCPServerInfo{
-			Name:       server.Name,
-			Command:    server.Command,
-			Enabled:    server.Enabled,
-			Connected:  server.Connected,
-			ToolCount:  server.ToolCount,
-			LastError:  server.LastError,
-			StartedAt:  server.StartedAt,
-			ServerName: server.ServerName,
-			Version:    server.Version,
+			Name:          server.Name,
+			Command:       server.Command,
+			Enabled:       server.Enabled,
+			Connected:     server.Connected,
+			ToolCount:     server.ToolCount,
+			ResourceCount: server.ResourceCount,
+			PromptCount:   server.PromptCount,
+			LastError:     server.LastError,
+			StartedAt:     server.StartedAt,
+			ServerName:    server.ServerName,
+			Version:       server.Version,
 		})
 	}
 	sort.Slice(out.Servers, func(i, j int) bool {

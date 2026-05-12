@@ -17,24 +17,28 @@ import (
 
 // ServerStatus is the safe runtime summary for one configured MCP server.
 type ServerStatus struct {
-	Name       string    `json:"name"`
-	Command    string    `json:"command,omitempty"`
-	Enabled    bool      `json:"enabled"`
-	Connected  bool      `json:"connected"`
-	ToolCount  int       `json:"tool_count"`
-	LastError  string    `json:"last_error,omitempty"`
-	StartedAt  time.Time `json:"started_at,omitempty"`
-	ServerName string    `json:"server_name,omitempty"`
-	Version    string    `json:"version,omitempty"`
+	Name          string    `json:"name"`
+	Command       string    `json:"command,omitempty"`
+	Enabled       bool      `json:"enabled"`
+	Connected     bool      `json:"connected"`
+	ToolCount     int       `json:"tool_count"`
+	ResourceCount int       `json:"resource_count"`
+	PromptCount   int       `json:"prompt_count"`
+	LastError     string    `json:"last_error,omitempty"`
+	StartedAt     time.Time `json:"started_at,omitempty"`
+	ServerName    string    `json:"server_name,omitempty"`
+	Version       string    `json:"version,omitempty"`
 }
 
 // Status summarizes all configured MCP servers.
 type Status struct {
-	Servers    []ServerStatus `json:"servers"`
-	ToolCount  int            `json:"tool_count"`
-	LastError  string         `json:"last_error,omitempty"`
-	Configured int            `json:"configured"`
-	Connected  int            `json:"connected"`
+	Servers       []ServerStatus `json:"servers"`
+	ToolCount     int            `json:"tool_count"`
+	ResourceCount int            `json:"resource_count"`
+	PromptCount   int            `json:"prompt_count"`
+	LastError     string         `json:"last_error,omitempty"`
+	Configured    int            `json:"configured"`
+	Connected     int            `json:"connected"`
 }
 
 type managedServer struct {
@@ -42,15 +46,19 @@ type managedServer struct {
 	config    config.MCPServerConfig
 	client    *Client
 	tools     []tools.Tool
+	resources []Resource
+	prompts   []Prompt
 	status    ServerStatus
 	startedAt time.Time
 }
 
 // Manager owns configured MCP clients and exposes discovered tools.
 type Manager struct {
-	mu      sync.Mutex
-	servers map[string]*managedServer
-	tools   []tools.Tool
+	mu        sync.Mutex
+	servers   map[string]*managedServer
+	tools     []tools.Tool
+	resources []Resource
+	prompts   []Prompt
 }
 
 // NewManager starts enabled MCP servers and discovers tools. Individual server
@@ -120,8 +128,16 @@ func (m *Manager) addServer(ctx context.Context, name string, cfg config.MCPServ
 	}
 	ms.status.ToolCount = len(ms.tools)
 
+	// 收集 MCP 资源与提示词
+	ms.resources = append([]Resource(nil), client.Resources()...)
+	ms.prompts = append([]Prompt(nil), client.Prompts()...)
+	ms.status.ResourceCount = len(ms.resources)
+	ms.status.PromptCount = len(ms.prompts)
+
 	m.mu.Lock()
 	m.tools = append(m.tools, ms.tools...)
+	m.resources = append(m.resources, ms.resources...)
+	m.prompts = append(m.prompts, ms.prompts...)
 	m.mu.Unlock()
 }
 
@@ -137,6 +153,30 @@ func (m *Manager) Tools() []tools.Tool {
 	return out
 }
 
+// Resources returns all discovered MCP resources.
+func (m *Manager) Resources() []Resource {
+	if m == nil {
+		return nil
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := make([]Resource, len(m.resources))
+	copy(out, m.resources)
+	return out
+}
+
+// Prompts returns all discovered MCP prompt templates.
+func (m *Manager) Prompts() []Prompt {
+	if m == nil {
+		return nil
+	}
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	out := make([]Prompt, len(m.prompts))
+	copy(out, m.prompts)
+	return out
+}
+
 // Status returns a safe runtime summary without env values or arguments.
 func (m *Manager) Status() Status {
 	if m == nil {
@@ -145,9 +185,11 @@ func (m *Manager) Status() Status {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	out := Status{
-		Configured: len(m.servers),
-		ToolCount:  len(m.tools),
-		Servers:    make([]ServerStatus, 0, len(m.servers)),
+		Configured:    len(m.servers),
+		ToolCount:     len(m.tools),
+		ResourceCount: len(m.resources),
+		PromptCount:   len(m.prompts),
+		Servers:       make([]ServerStatus, 0, len(m.servers)),
 	}
 	for _, srv := range m.servers {
 		status := srv.status

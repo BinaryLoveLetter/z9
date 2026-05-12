@@ -29,6 +29,8 @@ type Client struct {
 	initialized bool
 	serverInfo  *ServerInfo
 	tools       []ToolDef
+	resources   []Resource
+	prompts     []Prompt
 }
 
 // ClientConfig 客户端配置
@@ -120,6 +122,12 @@ func (c *Client) Connect(ctx context.Context, cfg ClientConfig) error {
 	if initResult.Capabilities.Tools != nil {
 		c.refreshTools(ctx)
 	}
+	if initResult.Capabilities.Resources != nil {
+		c.refreshResources(ctx)
+	}
+	if initResult.Capabilities.Prompts != nil {
+		c.refreshPrompts(ctx)
+	}
 
 	return nil
 }
@@ -148,6 +156,69 @@ func (c *Client) refreshTools(ctx context.Context) error {
 // Tools 返回已获取的工具列表
 func (c *Client) Tools() []ToolDef {
 	return c.tools
+}
+
+// ============================================================================
+// ListResources — 获取远程资源列表
+// ============================================================================
+
+func (c *Client) refreshResources(ctx context.Context) error {
+	result, err := c.sendRequest(ctx, MethodListResources, nil)
+	if err != nil {
+		return err
+	}
+	var listResult struct {
+		Resources []Resource `json:"resources"`
+	}
+	if err := json.Unmarshal(result, &listResult); err != nil {
+		return err
+	}
+	c.resources = listResult.Resources
+	return nil
+}
+
+// Resources 返回已获取的资源列表。
+func (c *Client) Resources() []Resource {
+	return c.resources
+}
+
+// ============================================================================
+// ListPrompts — 获取远程提示词列表
+// ============================================================================
+
+func (c *Client) refreshPrompts(ctx context.Context) error {
+	result, err := c.sendRequest(ctx, MethodListPrompts, nil)
+	if err != nil {
+		return err
+	}
+	var listResult struct {
+		Prompts []Prompt `json:"prompts"`
+	}
+	if err := json.Unmarshal(result, &listResult); err != nil {
+		return err
+	}
+	c.prompts = listResult.Prompts
+	return nil
+}
+
+// Prompts 返回已获取的提示词模板列表。
+func (c *Client) Prompts() []Prompt {
+	return c.prompts
+}
+
+// GetPrompt 获取一个命名提示词模板的执行结果。
+func (c *Client) GetPrompt(ctx context.Context, name string, args map[string]string) (*GetPromptResult, error) {
+	params := GetPromptParams{Name: name, Arguments: args}
+	paramsJSON, _ := json.Marshal(params)
+	result, err := c.sendRequest(ctx, MethodGetPrompt, json.RawMessage(paramsJSON))
+	if err != nil {
+		return nil, err
+	}
+	var promptResult GetPromptResult
+	if err := json.Unmarshal(result, &promptResult); err != nil {
+		return nil, fmt.Errorf("解析提示词结果失败: %w", err)
+	}
+	return &promptResult, nil
 }
 
 // ============================================================================

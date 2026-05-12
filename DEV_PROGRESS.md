@@ -4,7 +4,7 @@
 - **技术栈**: Go 1.23.0 + Bubble Tea TUI + SQLite + Google GenAI SDK
 - **模块路径**: github.com/z9-ai/z9
 - **开始日期**: 2026-05-07
-- **最后更新**: 2026-05-12
+- **最后更新**: 2026-05-13
 
 ## 里程碑
 
@@ -35,10 +35,14 @@
 
 ### M4: v0.2-alpha — 真实任务可用版 🔄
 - **日期**: 2026-05-11 ~ 进行中
-- **当前状态**: P1/P2 主体已闭环，进入打磨阶段
+- **当前状态**: 核心能力闭环，前端重构 + 后台自动化 + MCP 增强完成
+- **已完成**:
+  - [x] 前端侧边栏重构（Header 精简 + Sidebar 三标签 + Quickbar 融合 + Inspector 折叠 + 响应式 + 快捷键）
+  - [x] Goal Scheduler Web API 端点（入列/启停）+ 前端控制面板
+  - [x] TUI 面板化（Ctrl+B 侧边栏 + Ctrl+1/2/3 三标签 + Agent 面板）
+  - [x] MCP resources/prompts 协议实现（Client 发现 + Manager 聚合 + Status/TUI/Web 展示）
 - **待完成**:
-  - [ ] 后台 Goal Scheduler 自动消费队列运行 Harness
-  - [ ] MCP server resources/prompts 增强（非阻塞）
+  - [ ] 后台 Goal Scheduler 自动消费队列的端到端测试（框架已完成，需真实验证）
 
 ## API Key 与凭证
 > ⚠️ 本节追踪 API Key 的使用位置。绝不写入实际 Key 值。
@@ -57,12 +61,19 @@
 | # | 问题 | 严重度 | 状态 |
 |---|------|--------|------|
 | 1 | `go build` / `go vet` 在当前终端环境无法正常执行 | 🟡 | 待排查 |
-| 2 | 后台 Goal Scheduler 只负责发现和排队，尚未自动消费队列 | 🟡 | 待实现 |
+| 2 | Goal Scheduler 后台消费循环需真实验证（框架已完整） | 🟢 | 待验证 |
 | 3 | LSP server 依赖本机已安装的语言服务器，缺命令时降级跳过 | 🟢 | 已知限制 |
-| 4 | MCP resources/prompts 尚未接入主运行链路 | 🟢 | P3 增强 |
-| 5 | 会话历史推荐为本地关键词评分，未接入向量索引 | 🟢 | P3 增强 |
+| 4 | 会话历史推荐为本地关键词评分，未接入向量索引 | 🟢 | P3 增强 |
 
 ## 变更日志
+
+### 2026-05-13
+- 前端侧边栏重构 5 步完成：Header 精简、Sidebar 三标签（会话/状态/智能体）、SessionBar+Quickbar 删除融合、Inspector 默认折叠+localStorage、响应式打磨（260px sidebar、320px inspector、0.25s 过渡）+ Ctrl+N/I 快捷键
+- Goal Scheduler: 新增 `Enqueue()` 手动入列、Web API `/api/goal/scheduler`（GET 状态 / POST enqueue/start/stop）、前端"加入队列"按钮+启停开关
+- TUI 面板化: Ctrl+B 切换 28px 侧边栏、Ctrl+1/2/3 切换三标签、Agent 面板展示系统提示词/技能/工具/LSP/MCP
+- MCP 增强: Resource/Prompt 协议类型、Client `refreshResources()`/`refreshPrompts()`/`GetPrompt()`、Manager `Resources()`/`Prompts()`、Status 含 ResourceCount/PromptCount、Web+TUI 面板展示
+- Harness: 新增 `Tools()` 公开方法
+- 全部改动 `go build` 通过、18 个测试包全部通过
 
 ### 2026-05-12
 - 项目状态巡检：22 个内部包、28 个测试文件、17 个测试包全部通过

@@ -135,6 +135,64 @@ type ContentBlock struct {
 }
 
 // ============================================================================
+// MCP 资源 (Resources) 与提示词 (Prompts)
+// ============================================================================
+
+// Resource MCP 资源定义（URI 可读内容，如文件、数据库记录）。
+type Resource struct {
+	URI         string `json:"uri"`
+	Name        string `json:"name"`
+	Description string `json:"description,omitempty"`
+	MimeType    string `json:"mimeType,omitempty"`
+}
+
+// ResourceContent 读取到的资源内容。
+type ResourceContent struct {
+	URI      string `json:"uri"`
+	MimeType string `json:"mimeType,omitempty"`
+	Text     string `json:"text,omitempty"`
+}
+
+// Prompt 提示词模板定义。
+type Prompt struct {
+	Name        string          `json:"name"`
+	Description string          `json:"description,omitempty"`
+	Arguments   []PromptArgument `json:"arguments,omitempty"`
+}
+
+// PromptArgument 提示词模板参数。
+type PromptArgument struct {
+	Name        string `json:"name"`
+	Description string `json:"description,omitempty"`
+	Required    bool   `json:"required,omitempty"`
+}
+
+// GetPromptParams prompts/get 参数。
+type GetPromptParams struct {
+	Name      string            `json:"name"`
+	Arguments map[string]string `json:"arguments,omitempty"`
+}
+
+// GetPromptResult prompts/get 返回。
+type GetPromptResult struct {
+	Description string            `json:"description,omitempty"`
+	Messages    []PromptMessage   `json:"messages"`
+}
+
+// PromptMessage 提示词中嵌入的消息。
+type PromptMessage struct {
+	Role    string         `json:"role"`
+	Content PromptContent  `json:"content"`
+}
+
+// PromptContent 提示词消息内容。
+type PromptContent struct {
+	Type     string `json:"type"`
+	Text     string `json:"text,omitempty"`
+	MimeType string `json:"mimeType,omitempty"`
+}
+
+// ============================================================================
 // Transport — 传输层抽象
 // ============================================================================
 

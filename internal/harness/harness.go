@@ -828,6 +828,13 @@ func (h *Harness) Model() types.Model {
 	return h.state.Provider.Model()
 }
 
+// Tools returns the registered tool list.
+func (h *Harness) Tools() []tools.Tool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.state.Tools
+}
+
 // SystemPrompt returns the current system prompt.
 func (h *Harness) SystemPrompt() string {
 	h.mu.Lock()

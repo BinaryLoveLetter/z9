@@ -865,6 +865,36 @@ func (s *Scheduler) Tick() []ScheduledGoal {
 	return added
 }
 
+// Enqueue 手动将一个 Goal 加入调度队列（如有 GoalID 对应的活跃 Goal 也一并入列）。
+func (s *Scheduler) Enqueue(goalID string) {
+	if s == nil || s.manager == nil || goalID == "" {
+		return
+	}
+	g, ok := s.manager.Get(goalID)
+	if !ok {
+		return
+	}
+	snap := g.Snapshot()
+	if snap.ID == "" {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, ok := s.queued[snap.ID]; ok || (s.running != nil && s.running.GoalID == snap.ID) {
+		return
+	}
+	now := time.Now()
+	item := ScheduledGoal{
+		GoalID:      snap.ID,
+		Description: snap.Description,
+		Status:      snap.Status,
+		QueuedAt:    now,
+	}
+	s.queued[snap.ID] = item
+	s.lastTickAt = now
+	s.emit(Event{Type: EventGoalQueued, GoalID: snap.ID, Data: item})
+}
+
 // Dequeue 取出一个待恢复 Goal。
 func (s *Scheduler) Dequeue() (ScheduledGoal, bool) {
 	if s == nil {

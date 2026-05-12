@@ -121,21 +121,25 @@ type LSPDiagnostic struct {
 
 // MCPSummary summarizes configured MCP server runtime status.
 type MCPSummary struct {
-	Configured int             `json:"configured"`
-	Connected  int             `json:"connected"`
-	ToolCount  int             `json:"tool_count"`
-	LastError  string          `json:"last_error,omitempty"`
-	Servers    []MCPServerInfo `json:"servers"`
+	Configured    int             `json:"configured"`
+	Connected     int             `json:"connected"`
+	ToolCount     int             `json:"tool_count"`
+	ResourceCount int             `json:"resource_count"`
+	PromptCount   int             `json:"prompt_count"`
+	LastError     string          `json:"last_error,omitempty"`
+	Servers       []MCPServerInfo `json:"servers"`
 }
 
 // MCPServerInfo is a safe per-server summary. It excludes args and env values.
 type MCPServerInfo struct {
-	Name       string    `json:"name"`
-	Command    string    `json:"command,omitempty"`
-	Enabled    bool      `json:"enabled"`
-	Connected  bool      `json:"connected"`
-	ToolCount  int       `json:"tool_count"`
-	LastError  string    `json:"last_error,omitempty"`
+	Name          string    `json:"name"`
+	Command       string    `json:"command,omitempty"`
+	Enabled       bool      `json:"enabled"`
+	Connected     bool      `json:"connected"`
+	ToolCount     int       `json:"tool_count"`
+	ResourceCount int       `json:"resource_count"`
+	PromptCount   int       `json:"prompt_count"`
+	LastError     string    `json:"last_error,omitempty"`
 	StartedAt  time.Time `json:"started_at,omitempty"`
 	ServerName string    `json:"server_name,omitempty"`
 	Version    string    `json:"version,omitempty"`
