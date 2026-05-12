@@ -62,7 +62,7 @@ type Config struct {
 // ProviderEntry 配置文件中的 Provider 条目
 type ProviderEntry struct {
 	Name    types.ModelProvider `json:"name"`
-	APIKey  string              `json:"api_key"`
+	APIKey  string              `json:"-"`
 	BaseURL string              `json:"base_url"`
 	Model   types.ModelID       `json:"model"`
 }

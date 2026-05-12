@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/z9-ai/z9/internal/patch"
+	"github.com/z9-ai/z9/internal/vault"
 )
 
 // ============================================================================
@@ -72,7 +73,7 @@ type FileChecker struct {
 // DefaultFileChecker 创建默认安全检查器
 func DefaultFileChecker() *FileChecker {
 	return &FileChecker{
-		DenyPaths: defaultDenyPaths(),
+		DenyPaths:                defaultDenyPaths(),
 		SensitiveContentPatterns: defaultSensitivePatterns(),
 	}
 }
@@ -273,8 +274,8 @@ func (c *FileChecker) checkFileContent(path string, content string) *SafetyResul
 
 // ExecPolicy 执行策略
 type ExecPolicy struct {
-	rules       []ExecRule
-	hostExes    map[string]ExecRule
+	rules    []ExecRule
+	hostExes map[string]ExecRule
 }
 
 // ExecRule 执行规则
@@ -287,9 +288,9 @@ type ExecRule struct {
 
 // ExecCheckResult 执行检查结果
 type ExecCheckResult struct {
-	Fatal    []ExecRule `json:"fatal"`
-	Warning  []ExecRule `json:"warning"`
-	Allowed  []ExecRule `json:"allowed"`
+	Fatal   []ExecRule `json:"fatal"`
+	Warning []ExecRule `json:"warning"`
+	Allowed []ExecRule `json:"allowed"`
 }
 
 // NewExecPolicy 创建执行策略引擎
@@ -408,21 +409,7 @@ func matchExecPattern(command string, pattern string) bool {
 
 // detectSecrets 检测机密信息
 func detectSecrets(content string) bool {
-	patterns := []*regexp.Regexp{
-		regexp.MustCompile(`(?i)(api[_-]?key|apikey|secret[_-]?key|access[_-]?key)\s*[:=]\s*['"]?[\w-]{20,}['"]?`),
-		regexp.MustCompile(`(?i)(password|passwd|pwd)\s*[:=]\s*['"]?[^\s'"]{6,}['"]?`),
-		regexp.MustCompile(`(?i)(token|auth[_-]?token)\s*[:=]\s*['"]?[\w.-]{20,}['"]?`),
-		regexp.MustCompile(`\b[A-Za-z0-9+/]{40,}\b`), // 疑似 base64 编码的密钥
-		regexp.MustCompile(`\bghp_[A-Za-z0-9]{36}\b`), // GitHub Personal Access Token
-		regexp.MustCompile(`\bsk-[A-Za-z0-9]{32,}\b`), // OpenAI API Key
-		regexp.MustCompile(`\bAKIA[0-9A-Z]{16}\b`), // AWS Access Key
-	}
-	for _, pat := range patterns {
-		if pat.MatchString(content) {
-			return true
-		}
-	}
-	return false
+	return vault.HasSecrets(content)
 }
 
 // ============================================================================

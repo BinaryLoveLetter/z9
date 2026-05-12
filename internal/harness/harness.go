@@ -2,10 +2,8 @@ package harness
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"os/exec"
-	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -15,6 +13,7 @@ import (
 	"github.com/z9-ai/z9/internal/executor"
 	"github.com/z9-ai/z9/internal/tools"
 	"github.com/z9-ai/z9/internal/types"
+	"github.com/z9-ai/z9/internal/vault"
 )
 
 // ============================================================================
@@ -1063,64 +1062,11 @@ func messageSummary(msg types.Message) string {
 }
 
 func sanitizeEventData(value any) any {
-	switch v := value.(type) {
-	case nil:
-		return nil
-	case bool,
-		int, int8, int16, int32, int64,
-		uint, uint8, uint16, uint32, uint64,
-		float32, float64:
-		return v
-	case string:
-		return sanitizeEventString(v)
-	case map[string]any:
-		out := make(map[string]any, len(v))
-		for k, item := range v {
-			out[k] = sanitizeEventData(item)
-		}
-		return out
-	case map[string]string:
-		out := make(map[string]string, len(v))
-		for k, item := range v {
-			out[k] = sanitizeEventString(item)
-		}
-		return out
-	case []any:
-		out := make([]any, len(v))
-		for i, item := range v {
-			out[i] = sanitizeEventData(item)
-		}
-		return out
-	case []string:
-		out := make([]string, len(v))
-		for i, item := range v {
-			out[i] = sanitizeEventString(item)
-		}
-		return out
-	default:
-		data, err := json.Marshal(v)
-		if err != nil {
-			return sanitizeEventString(fmt.Sprint(v))
-		}
-		var decoded any
-		if err := json.Unmarshal(data, &decoded); err != nil {
-			return sanitizeEventString(string(data))
-		}
-		return sanitizeEventData(decoded)
-	}
+	return vault.ScrubEventData(value)
 }
 
-var (
-	eventCredentialRE = regexp.MustCompile(`(?i)\b([a-z0-9_.-]*(?:api[_-]?key|secret|token|password)[a-z0-9_.-]*)\b\s*[:=]\s*("[^"]*"|'[^']*'|[^\s,;]+)`)
-	eventBearerRE     = regexp.MustCompile(`(?i)\bbearer\s+[a-z0-9._~+/-]+=*`)
-	eventKeyRE        = regexp.MustCompile(`\bsk-[A-Za-z0-9_-]{8,}\b`)
-)
-
 func sanitizeEventString(text string) string {
-	text = eventCredentialRE.ReplaceAllString(text, "$1=<redacted>")
-	text = eventBearerRE.ReplaceAllString(text, "bearer <redacted>")
-	text = eventKeyRE.ReplaceAllString(text, "sk-<redacted>")
-	return text
+	return vault.ScrubSecrets(text)
 }
 
 // ============================================================================

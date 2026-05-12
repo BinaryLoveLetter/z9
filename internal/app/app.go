@@ -30,6 +30,7 @@ import (
 	"github.com/z9-ai/z9/internal/skills"
 	"github.com/z9-ai/z9/internal/tools"
 	"github.com/z9-ai/z9/internal/types"
+	"github.com/z9-ai/z9/internal/vault"
 )
 
 // ============================================================================
@@ -59,6 +60,7 @@ type App struct {
 	LSPManager       *lsp.Manager
 	MCPManager       *mcp.Manager
 	Diagnostics      DiagnosticProvider
+	Vault            *vault.Vault
 }
 
 type DiagnosticProvider interface {
@@ -136,6 +138,10 @@ func New(cfg *config.Config) (*App, error) {
 		SandboxManager: app.SandboxManager,
 		HookEngine:     app.HookEngine,
 	}
+
+	// 6.5 初始化 Vault（凭证引用模型）
+	app.Vault = vault.New()
+	app.syncVaultFromProviders()
 
 	// 7. 初始化 Agent 注册表
 	app.AgentRegistry = agent.NewRegistry()
@@ -241,6 +247,34 @@ func (a *App) ApplyEnvironmentProfile(profileID string) error {
 		a.ToolRuntime.SandboxManager = a.SandboxManager
 	}
 	return nil
+}
+
+// syncVaultFromProviders 从 Provider 配置同步凭证元数据到 Vault
+func (a *App) syncVaultFromProviders() {
+	if a.Vault == nil || a.Config == nil {
+		return
+	}
+	for _, d := range provider.DetectableProviders {
+		entry := a.Vault.ResolveCredential(d.Provider)
+		if a.DB != nil {
+			persisted, err := a.DB.ListVaultEntriesByScope(vault.ScopeProvider)
+			if err == nil {
+				for _, pe := range persisted {
+					if pe.Provider == string(d.Provider) {
+						entry.ID = pe.ID
+						entry.CreatedAt = pe.CreatedAt
+						break
+					}
+				}
+			}
+			if entry.ID == "" {
+				_ = a.DB.SaveVaultEntry(&entry)
+			} else {
+				_ = a.DB.SaveVaultEntry(&entry)
+			}
+		}
+		a.Vault.Register(entry)
+	}
 }
 
 // Shutdown gracefully closes long-lived services.
