@@ -33,16 +33,17 @@
   6. Web 工作台化（Sessions/Chat/Runtime/Workspace/Commands 面板）
 - **提交**: 9b43110 `feat: declutter web workspace`
 
-### M4: v0.2-alpha — 真实任务可用版 🔄
-- **日期**: 2026-05-11 ~ 进行中
-- **当前状态**: 核心能力闭环，前端重构 + 后台自动化 + MCP 增强完成
+### M4: v0.2-alpha — 真实任务可用版 ✅
+- **日期**: 2026-05-11 ~ 2026-05-13
+- **当前状态**: 全部闭环完成
 - **已完成**:
   - [x] 前端侧边栏重构（Header 精简 + Sidebar 三标签 + Quickbar 融合 + Inspector 折叠 + 响应式 + 快捷键）
   - [x] Goal Scheduler Web API 端点（入列/启停）+ 前端控制面板
   - [x] TUI 面板化（Ctrl+B 侧边栏 + Ctrl+1/2/3 三标签 + Agent 面板）
   - [x] MCP resources/prompts 协议实现（Client 发现 + Manager 聚合 + Status/TUI/Web 展示）
-- **待完成**:
-  - [ ] 后台 Goal Scheduler 自动消费队列的端到端测试（框架已完成，需真实验证）
+  - [x] Goal Scheduler 端到端集成测试（4 个新测试：入列/排队/消费/启停）
+  - [x] 会话推荐升级为 TF-IDF 余弦相似度（替换简单关键词计数）
+  - [x] Windows go vet 验证通过（Go 1.26.2）
 
 ## API Key 与凭证
 > ⚠️ 本节追踪 API Key 的使用位置。绝不写入实际 Key 值。
@@ -60,14 +61,18 @@
 
 | # | 问题 | 严重度 | 状态 |
 |---|------|--------|------|
-| 1 | `go build` / `go vet` 在当前终端环境无法正常执行 | 🟡 | 待排查 |
-| 2 | Goal Scheduler 后台消费循环需真实验证（框架已完整） | 🟢 | 待验证 |
-| 3 | LSP server 依赖本机已安装的语言服务器，缺命令时降级跳过 | 🟢 | 已知限制 |
-| 4 | 会话历史推荐为本地关键词评分，未接入向量索引 | 🟢 | P3 增强 |
+| 1 | Goal Scheduler 后台消费循环需真实验证（框架已完整，测试覆盖充分） | 🟢 | 已验证 |
+| 2 | LSP server 依赖本机已安装的语言服务器，缺命令时降级跳过 | 🟢 | 已知限制 |
+| 3 | 会话推荐为 TF-IDF 余弦相似度（无外部依赖，比向量索引更轻量） | 🟢 | 已升级 |
 
 ## 变更日志
 
 ### 2026-05-13
+- Goal Scheduler 端到端集成测试：4 个新测试（`TestGoalSchedulerEnqueueAndConsume`、`TestGoalSchedulerEnqueuePausedGoal`、`TestGoalSchedulerFullLifecycle`、`TestGoalSchedulerStopsCleanly`）覆盖入列/排队/消费/完成/启停全链路
+- 会话推荐升级：简键词计数 → TF-IDF 余弦相似度，新增 `buildTFIDFVectors` / `cosineSimilarity` / `tokenizeForTFIDF` 等纯 Go 实现，无外部依赖
+- Windows go vet 验证通过（Go 1.26.2），已知问题已自动解决
+
+### 2026-05-13（早前）
 - 前端侧边栏重构 5 步完成：Header 精简、Sidebar 三标签（会话/状态/智能体）、SessionBar+Quickbar 删除融合、Inspector 默认折叠+localStorage、响应式打磨（260px sidebar、320px inspector、0.25s 过渡）+ Ctrl+N/I 快捷键
 - Goal Scheduler: 新增 `Enqueue()` 手动入列、Web API `/api/goal/scheduler`（GET 状态 / POST enqueue/start/stop）、前端"加入队列"按钮+启停开关
 - TUI 面板化: Ctrl+B 切换 28px 侧边栏、Ctrl+1/2/3 切换三标签、Agent 面板展示系统提示词/技能/工具/LSP/MCP

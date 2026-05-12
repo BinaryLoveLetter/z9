@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -814,7 +815,9 @@ func (a *App) recommendSessions(query string, currentSessionID string, limit int
 	}
 	terms := sessionRecommendationTerms(query)
 	now := time.Now()
-	out := make([]commands.SessionRecommendation, 0, len(sessions))
+
+	sessionTexts := make([]string, 0, len(sessions))
+	sessionIndex := make([]types.Session, 0, len(sessions))
 	for _, session := range sessions {
 		if session.ID == currentSessionID {
 			continue
@@ -823,18 +826,21 @@ func (a *App) recommendSessions(query string, currentSessionID string, limit int
 		if messages, err := a.DB.GetMessages(session.ID); err == nil {
 			text += " " + strings.ToLower(recentMessageText(messages, 6))
 		}
-		matches := 0
-		score := 0.0
-		for _, term := range terms {
-			count := strings.Count(text, term)
-			if count > 0 {
-				matches++
-				score += 6 + float64(minInt(count, 3))
-			}
-		}
-		if len(terms) > 0 && matches == 0 {
+		sessionTexts = append(sessionTexts, text)
+		sessionIndex = append(sessionIndex, session)
+	}
+
+	tfidfVectors, idf := buildTFIDFVectors(sessionTexts, len(sessions))
+
+	queryVec := buildTFIDFQueryVector(terms, idf)
+
+	out := make([]commands.SessionRecommendation, 0, len(sessionIndex))
+	for i, session := range sessionIndex {
+		cosim := cosineSimilarity(queryVec, tfidfVectors[i])
+		if len(terms) > 0 && cosim <= 0 {
 			continue
 		}
+		score := cosim * 10
 		if session.MessageCount > 0 {
 			score += 1
 		}
@@ -844,10 +850,17 @@ func (a *App) recommendSessions(query string, currentSessionID string, limit int
 		}
 		recency := 4.0 / (1.0 + ageHours/24.0)
 		score += recency
+
+		matches := 0
+		for _, term := range terms {
+			if strings.Contains(sessionTexts[i], term) {
+				matches++
+			}
+		}
 		out = append(out, commands.SessionRecommendation{
 			Session: session,
 			Score:   score,
-			Reason:  sessionRecommendationReason(matches, len(terms), recency),
+			Reason:  sessionRecommendationReasonCosim(cosim, matches, len(terms), recency),
 		})
 	}
 	sort.SliceStable(out, func(i, j int) bool {
@@ -860,6 +873,106 @@ func (a *App) recommendSessions(query string, currentSessionID string, limit int
 		out = out[:limit]
 	}
 	return out, nil
+}
+
+func buildTFIDFVectors(texts []string, corpusSize int) ([]map[string]float64, map[string]float64) {
+	df := make(map[string]int)
+	for _, text := range texts {
+		seen := make(map[string]struct{})
+		for _, term := range tokenizeForTFIDF(text) {
+			if _, ok := seen[term]; ok {
+				continue
+			}
+			seen[term] = struct{}{}
+			df[term]++
+		}
+	}
+	idf := make(map[string]float64, len(df))
+	for term, count := range df {
+		idf[term] = math.Log(float64(corpusSize+1) / (float64(count) + 1))
+	}
+	vectors := make([]map[string]float64, len(texts))
+	for i, text := range texts {
+		vec := make(map[string]float64)
+		termFreq := make(map[string]int)
+		total := 0
+		for _, term := range tokenizeForTFIDF(text) {
+			termFreq[term]++
+			total++
+		}
+		if total == 0 {
+			vectors[i] = vec
+			continue
+		}
+		for term, tf := range termFreq {
+			normalizedTF := float64(tf) / float64(total)
+			vec[term] = normalizedTF * idf[term]
+		}
+		vectors[i] = vec
+	}
+	return vectors, idf
+}
+
+func buildTFIDFQueryVector(terms []string, idf map[string]float64) map[string]float64 {
+	vec := make(map[string]float64)
+	total := len(terms)
+	if total == 0 {
+		return vec
+	}
+	termFreq := make(map[string]int)
+	for _, term := range terms {
+		termFreq[term]++
+	}
+	for term, tf := range termFreq {
+		normalizedTF := float64(tf) / float64(total)
+		vec[term] = normalizedTF * idf[term]
+	}
+	return vec
+}
+
+func tokenizeForTFIDF(text string) []string {
+	fields := strings.Fields(text)
+	out := make([]string, 0, len(fields))
+	for _, f := range fields {
+		f = strings.Trim(f, " \t\r\n.,;:!?()[]{}<>\"'`/\\|")
+		if len([]rune(f)) < 2 {
+			continue
+		}
+		out = append(out, strings.ToLower(f))
+	}
+	return out
+}
+
+func cosineSimilarity(a, b map[string]float64) float64 {
+	if len(a) == 0 || len(b) == 0 {
+		return 0
+	}
+	var dot, normA, normB float64
+	for k, va := range a {
+		vb := b[k]
+		dot += va * vb
+		normA += va * va
+	}
+	for _, vb := range b {
+		normB += vb * vb
+	}
+	if normA == 0 || normB == 0 {
+		return 0
+	}
+	return dot / (math.Sqrt(normA) * math.Sqrt(normB))
+}
+
+func sessionRecommendationReasonCosim(cosim float64, matches int, total int, recency float64) string {
+	if total == 0 {
+		return fmt.Sprintf("时效相近 ∙ %.2f", recency)
+	}
+	if cosim > 0.8 {
+		return fmt.Sprintf("高度相似 ∙ %.2f", cosim)
+	}
+	if cosim > 0.4 {
+		return fmt.Sprintf("部分匹配 (%d/%d) ∙ 相似度 %.2f", matches, total, cosim)
+	}
+	return fmt.Sprintf("部分匹配 (%d/%d) ∙ %.2f", matches, total, cosim)
 }
 
 func sessionRecommendationTerms(query string) []string {
@@ -901,20 +1014,6 @@ func recentMessageText(messages []types.Message, limit int) string {
 		}
 	}
 	return b.String()
-}
-
-func sessionRecommendationReason(matches int, total int, recency float64) string {
-	parts := []string{}
-	if total > 0 && matches > 0 {
-		parts = append(parts, fmt.Sprintf("关键词匹配 %d/%d", matches, total))
-	}
-	if recency >= 2 {
-		parts = append(parts, "最近更新")
-	}
-	if len(parts) == 0 {
-		return "按最近会话排序"
-	}
-	return strings.Join(parts, "，")
 }
 
 func minInt(a, b int) int {

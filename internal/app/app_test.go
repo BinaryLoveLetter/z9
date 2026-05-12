@@ -632,6 +632,129 @@ func TestRunScheduledGoalResumesSessionAndCompletes(t *testing.T) {
 	}
 }
 
+func TestGoalSchedulerEnqueueAndConsume(t *testing.T) {
+	manager := goal.NewManager()
+	g := manager.Create("入列测试目标", 1000, time.Hour)
+
+	scheduler := goal.NewScheduler(manager, time.Hour)
+
+	if scheduler.Snapshot().Queued != 0 {
+		t.Fatal("初始队列应为 0")
+	}
+	scheduler.Enqueue(g.ID)
+	if scheduler.Snapshot().Queued != 1 {
+		t.Fatalf("入列后应为 1，得到 %d", scheduler.Snapshot().Queued)
+	}
+
+	scheduler.Enqueue(g.ID)
+	if scheduler.Snapshot().Queued != 1 {
+		t.Fatal("重复入列不应增加")
+	}
+
+	nonExist := "non-existent-id"
+	scheduler.Enqueue(nonExist)
+	if scheduler.Snapshot().Queued != 1 {
+		t.Fatal("不存在 Goal 入列不应改变队列")
+	}
+}
+
+func TestGoalSchedulerEnqueuePausedGoal(t *testing.T) {
+	manager := goal.NewManager()
+	g := manager.Create("暂停入列测试", 1000, time.Hour)
+	g.Pause()
+
+	scheduler := goal.NewScheduler(manager, time.Hour)
+
+	scheduler.Enqueue(g.ID)
+	snap := scheduler.Snapshot()
+	if snap.Queued != 1 {
+		t.Fatalf("暂停目标入列后队列应为 1，得到 %d", snap.Queued)
+	}
+	if len(snap.QueuedGoals) != 1 {
+		t.Fatal("QueuedGoals 应包含入列目标")
+	}
+	if snap.QueuedGoals[0].GoalID != g.ID {
+		t.Fatalf("入列目标 ID 应匹配，得到 %s", snap.QueuedGoals[0].GoalID)
+	}
+}
+
+func TestGoalSchedulerFullLifecycle(t *testing.T) {
+	manager := goal.NewManager()
+	g := manager.Create("端到端测试目标", 5000, time.Hour)
+	g.Pause()
+
+	scheduler := goal.NewScheduler(manager, time.Hour)
+	scheduler.Tick()
+
+	snap := scheduler.Snapshot()
+	if snap.Queued != 1 {
+		t.Fatalf("Tick 后队列应为 1，得到 %d", snap.Queued)
+	}
+	if len(snap.QueuedGoals) != 1 {
+		t.Fatal("QueuedGoals 应包含暂停目标")
+	}
+
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+
+	var consumptionCount int
+	scheduler.SetRunner(func(ctx context.Context, item goal.ScheduledGoal) error {
+		consumptionCount++
+		finalG, ok := manager.Get(item.GoalID)
+		if !ok {
+			return errors.New("goal not found")
+		}
+		finalG.Complete()
+		return nil
+	})
+
+	scheduler.Start()
+	scheduler.Tick()
+	scheduler.ConsumeAvailable(ctx)
+
+	if consumptionCount != 1 {
+		t.Fatalf("消费次数应为 1，得到 %d", consumptionCount)
+	}
+
+	finalG, ok := manager.Get(g.ID)
+	if !ok {
+		t.Fatal("Goal 应仍存在")
+	}
+	finalSnap := finalG.Snapshot()
+	if finalSnap.Status != goal.StatusComplete {
+		t.Fatalf("端到端完成后状态应为 Complete，得到 %s", finalSnap.Status)
+	}
+	if scheduler.Snapshot().Queued != 0 {
+		t.Fatal("消费后队列应为 0")
+	}
+	if scheduler.Snapshot().LastRunAt.IsZero() {
+		t.Fatal("应有最后运行时间")
+	}
+}
+
+func TestGoalSchedulerStopsCleanly(t *testing.T) {
+	manager := goal.NewManager()
+	g := manager.Create("停止测试", 1000, time.Hour)
+	g.Pause()
+
+	scheduler := goal.NewScheduler(manager, time.Hour)
+	scheduler.Tick()
+
+	scheduler.Start()
+	if scheduler.Snapshot().State != goal.SchedulerRunning {
+		t.Fatalf("启动后状态应为 running，得到 %s", scheduler.Snapshot().State)
+	}
+
+	scheduler.Stop()
+	if scheduler.Snapshot().State != goal.SchedulerStopped {
+		t.Fatalf("停止后状态应为 stopped，得到 %s", scheduler.Snapshot().State)
+	}
+
+	if scheduler.Snapshot().Queued != 1 {
+		t.Fatal("停止不应清空队列")
+	}
+}
+
 func TestLoadHookConfigFromProject(t *testing.T) {
 	workingDir := t.TempDir()
 	hookDir := filepath.Join(workingDir, ".z9")
