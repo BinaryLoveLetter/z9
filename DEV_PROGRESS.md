@@ -35,7 +35,7 @@
 
 ### M4: v0.2-alpha — 真实任务可用版 ✅
 - **日期**: 2026-05-11 ~ 2026-05-13
-- **当前状态**: 全部闭环完成
+- **提交**: `6bf74ab`、`5b395bf`
 - **已完成**:
   - [x] 前端侧边栏重构（Header 精简 + Sidebar 三标签 + Quickbar 融合 + Inspector 折叠 + 响应式 + 快捷键）
   - [x] Goal Scheduler Web API 端点（入列/启停）+ 前端控制面板
@@ -44,6 +44,31 @@
   - [x] Goal Scheduler 端到端集成测试（4 个新测试：入列/排队/消费/启停）
   - [x] 会话推荐升级为 TF-IDF 余弦相似度（替换简单关键词计数）
   - [x] Windows go vet 验证通过（Go 1.26.2）
+
+### Phase 1: Session Event Log 基座 ✅
+- **日期**: 2026-05-13
+- **提交**: `fcb95a2`
+- **摘要**: Session Event Log 完整实现，为后续多阶段提供事件溯源基础设施。
+
+### Phase 2: Agent Thread / Multi-Agent 最小闭环 ✅
+- **日期**: 2026-05-13
+- **提交**: `4fb15ef`
+- **摘要**: Agent Thread 与 Multi-Agent 协作最小闭环实现。
+
+### Phase 3: Outcome / Rubric 质量闭环 ✅
+- **日期**: 2026-05-13
+- **提交**: `69a0db6`
+- **摘要**: Outcome 结果评估与 Rubric 评分标准质量闭环完整实现。
+
+### Phase 4: EnvironmentProfile / Sandbox 收敛 ✅
+- **日期**: 2026-05-13
+- **提交**: `625e2f4`
+- **摘要**: EnvironmentProfile 环境配置与 Sandbox 沙箱策略收敛，统一环境管理。
+
+### Phase 5: Vault / Credential Reference Model ✅
+- **日期**: 2026-05-13
+- **提交**: `5a812cd`
+- **摘要**: Vault 凭证引用模型，新增 `internal/vault` 包（1.8s 测试通过），实现凭证安全管理与引用。
 
 ## API Key 与凭证
 > ⚠️ 本节追踪 API Key 的使用位置。绝不写入实际 Key 值。
@@ -67,7 +92,17 @@
 
 ## 变更日志
 
-### 2026-05-13
+### 2026-05-13（Phase 1~5）
+- Phase 1: Session Event Log 基座完整实现 (`fcb95a2`)
+- Phase 2: Agent Thread / Multi-Agent 最小闭环 (`4fb15ef`)
+- Phase 3: Outcome / Rubric 质量闭环 (`69a0db6`)
+- Phase 4: EnvironmentProfile / Sandbox 收敛 (`625e2f4`)
+- Phase 5: Vault 凭证引用模型，新增 `internal/vault` 包 (`5a812cd`)
+- 新增包: `vault`（23 个内部包，+1）
+- 源文件: 65 → 73，测试文件: 28 → 30
+- 新增 `agent` 包测试覆盖，20 个测试包全部通过
+
+### 2026-05-13（M4 收尾）
 - Goal Scheduler 端到端集成测试：4 个新测试（`TestGoalSchedulerEnqueueAndConsume`、`TestGoalSchedulerEnqueuePausedGoal`、`TestGoalSchedulerFullLifecycle`、`TestGoalSchedulerStopsCleanly`）覆盖入列/排队/消费/完成/启停全链路
 - 会话推荐升级：简键词计数 → TF-IDF 余弦相似度，新增 `buildTFIDFVectors` / `cosineSimilarity` / `tokenizeForTFIDF` 等纯 Go 实现，无外部依赖
 - Windows go vet 验证通过（Go 1.26.2），已知问题已自动解决
