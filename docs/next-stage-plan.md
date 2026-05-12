@@ -1,5 +1,42 @@
 # Z9 下一阶段开发方案
 
+## 2026-05-13 Managed Agents 当前状态与下一阶段
+
+### 已完成
+
+- Phase 1: Session Event Log 基座。
+- Phase 2: Agent Thread / Multi-Agent 最小闭环。
+- Phase 3: Outcome / Rubric 质量闭环。
+- Phase 4: EnvironmentProfile / Sandbox 收敛。
+- Phase 5: Vault / Credential Reference Model。
+- 自审加固：事件日志并发追加与事件 API 增量读取测试已补齐。
+
+### 当前结论
+
+- Managed Agents 的第一轮架构落地已完成，可以进入下一轮产品化阶段。
+- 现阶段不建议继续堆底层表结构；下一步应优先把多 Agent 能力做成用户能看懂、能控制、能复盘的工作流。
+
+### 推荐下一阶段：Managed Agents Phase 6 — 可视化编排与复盘
+
+1. Agent 协作视图
+   - 在 Web Inspector 中展示 coordinator / worker / reviewer 之间的父子关系。
+   - 将 Agent Thread 状态、最近事件、结果摘要合并到同一视图。
+   - 支持按线程筛选事件时间线。
+2. 事件复盘体验
+   - 把 `user.message`、`agent.message`、`agent.tool_use`、`agent.tool_result`、`error` 转成中文可读事件卡。
+   - 支持错误优先筛选、工具调用折叠、按 position 跳转。
+   - 保持敏感字段脱敏。
+3. 多 Agent 启动入口
+   - 在 Command Center 增加“多 Agent 处理当前任务”入口。
+   - 提供保守默认编排：主 Agent 拆解，worker 执行，reviewer 自审。
+   - 先限制并发数和工具权限，避免不可控自动化。
+4. 运行治理
+   - 为多 Agent run 增加 max thread、max event、max duration 保护。
+   - 失败时生成简短中文失败摘要，并保留可复盘事件。
+5. 验证
+   - 增加 Web marker/API 测试、agent orchestration 测试、事件筛选测试。
+   - 继续执行 `go test -count=1 ./...`、`go vet ./...`、`go build ./...`、`git diff --check` 和密钥扫描。
+
 ## 阶段目标
 
 下一阶段继续围绕 `v0.2-alpha：真实任务可用版` 推进。核心目标是：

@@ -2975,6 +2975,56 @@ func TestHandleNewSessionAndSessionUseDB(t *testing.T) {
 	}
 }
 
+func TestHandleSessionEventsReadsIncrementalEvents(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+
+	session, err := database.CreateSession(nil, "events api")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	for i := 0; i < 3; i++ {
+		if _, err := database.AppendSessionEvent(&types.SessionEvent{
+			SessionID: session.ID,
+			ThreadID:  "main",
+			Type:      types.SessionEventAgentMessage,
+			Data:      map[string]any{"summary": fmt.Sprintf("event-%d", i)},
+		}); err != nil {
+			t.Fatalf("append event %d: %v", i, err)
+		}
+	}
+
+	srv := &webServer{app: &App{DB: database}}
+	req := httptest.NewRequest(http.MethodGet, "/api/session/events?session_id="+session.ID+"&after=1&limit=2", nil)
+	rr := httptest.NewRecorder()
+
+	srv.handleSessionEvents(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d", rr.Code)
+	}
+	var got struct {
+		OK     bool                 `json:"ok"`
+		Events []types.SessionEvent `json:"events"`
+		Latest int64                `json:"latest_position"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode session events: %v", err)
+	}
+	if len(got.Events) != 2 {
+		t.Fatalf("expected 2 incremental events, got %d", len(got.Events))
+	}
+	if !got.OK {
+		t.Fatal("expected ok response")
+	}
+	if got.Events[0].Position != 2 || got.Events[1].Position != 3 || got.Latest != 3 {
+		t.Fatalf("unexpected event positions: latest=%d events=%#v", got.Latest, got.Events)
+	}
+}
+
 func TestHandleSessionRecommendUsesService(t *testing.T) {
 	now := time.Now()
 	svc := &commands.ServiceContext{

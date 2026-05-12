@@ -2,6 +2,7 @@ package db
 
 import (
 	"os"
+	"sync"
 	"testing"
 	"time"
 
@@ -337,6 +338,60 @@ func TestSessionEventPositionMonotonic(t *testing.T) {
 			t.Fatalf("position not monotonic: expected %d, got %d at index %d", lastPos+1, pos, i)
 		}
 		lastPos = pos
+	}
+}
+
+func TestSessionEventConcurrentAppendPositions(t *testing.T) {
+	database, err := Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("Connect failed: %v", err)
+	}
+	defer database.Close()
+
+	session, err := database.CreateSession(nil, "concurrent-events")
+	if err != nil {
+		t.Fatalf("CreateSession failed: %v", err)
+	}
+
+	const writers = 8
+	const perWriter = 15
+	var wg sync.WaitGroup
+	errCh := make(chan error, writers*perWriter)
+	for w := 0; w < writers; w++ {
+		w := w
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := 0; i < perWriter; i++ {
+				if _, err := database.AppendSessionEvent(&types.SessionEvent{
+					SessionID: session.ID,
+					ThreadID:  "worker",
+					Type:      types.SessionEventAgentToolResult,
+					Data:      map[string]any{"writer": w, "idx": i},
+				}); err != nil {
+					errCh <- err
+				}
+			}
+		}()
+	}
+	wg.Wait()
+	close(errCh)
+	for err := range errCh {
+		t.Fatalf("AppendSessionEvent failed under concurrency: %v", err)
+	}
+
+	events, err := database.ListSessionEvents(session.ID, types.SessionEventFilter{Limit: writers * perWriter})
+	if err != nil {
+		t.Fatalf("ListSessionEvents failed: %v", err)
+	}
+	if len(events) != writers*perWriter {
+		t.Fatalf("expected %d events, got %d", writers*perWriter, len(events))
+	}
+	for i, event := range events {
+		want := int64(i + 1)
+		if event.Position != want {
+			t.Fatalf("position %d = %d, want %d", i, event.Position, want)
+		}
 	}
 }
 

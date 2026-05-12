@@ -1,4 +1,42 @@
 # Z9 开发记录
+
+## 2026-05-13 Managed Agents Phase 1~5 自审加固
+
+### 检查结果
+
+- Phase 1~5 已完成并提交：Session Event Log、Agent Thread/Multi-Agent、Outcome/Rubric、EnvironmentProfile/Sandbox、Vault/Credential Reference Model。
+- 发现一个需要修复的稳定性问题：Session Event Log 在多 Agent 并发写同一会话时，`MAX(position)+1` 可能产生 position 冲突。
+- 未发现真实密钥写入 tracked diff；现有测试中的 key/token 字符串均为脱敏逻辑用例。
+
+### 完成内容
+
+1. Session Event Log 并发加固
+   - `AppendSessionEvent` 增加 DB 实例级事件追加互斥。
+   - 保证同一进程内并发追加时，事件 position 单调、唯一、可按顺序回放。
+2. Web 事件 API 回归
+   - `/api/session/events` 成功响应补充 `ok: true`。
+   - 新增事件 API 增量读取测试，覆盖 `after` 和 `limit` 行为。
+3. 回归覆盖
+   - 新增并发追加测试，模拟多个 writer 同时写入同一 session。
+   - 保留原有顺序读取、线程过滤、latest event、Harness 持久化和脱敏测试。
+
+### 自检结果
+
+```powershell
+go test -count=1 ./internal/db ./internal/app ./internal/harness
+go test -count=1 ./...
+go vet ./...
+go build ./...
+git diff --check
+```
+
+结果：全部通过。
+
+### 密钥处理
+
+- 执行 diff 级密钥扫描，未命中新增真实凭证。
+- 未记录 DeepSeek/OpenAI 等任何真实 Key 值；仅保留环境变量/配置位置说明。
+
 ## 2026-05-10 P1 LSP 生命周期与诊断刷新闭环
 
 ### 完成内容

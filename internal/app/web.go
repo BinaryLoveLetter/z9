@@ -593,6 +593,7 @@ func (s *webServer) handleSessionEvents(w http.ResponseWriter, r *http.Request) 
 		latestPos = after
 	}
 	json.NewEncoder(w).Encode(map[string]any{
+		"ok":              true,
 		"events":          events,
 		"latest_position": latestPos,
 	})

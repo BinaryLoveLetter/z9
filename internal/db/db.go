@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"github.com/z9-ai/z9/internal/goal"
@@ -25,7 +26,8 @@ import (
 
 // DB 数据库封装
 type DB struct {
-	conn *sql.DB
+	conn    *sql.DB
+	eventMu sync.Mutex
 }
 
 // Connect 连接数据库并初始化表
@@ -662,6 +664,9 @@ func (db *DB) AppendSessionEvent(event *types.SessionEvent) (int64, error) {
 	if err != nil {
 		return 0, fmt.Errorf("serialize session event data failed: %w", err)
 	}
+
+	db.eventMu.Lock()
+	defer db.eventMu.Unlock()
 
 	tx, err := db.conn.Begin()
 	if err != nil {

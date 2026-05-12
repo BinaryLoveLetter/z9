@@ -70,6 +70,11 @@
 - **提交**: `5a812cd`
 - **摘要**: Vault 凭证引用模型，新增 `internal/vault` 包（1.8s 测试通过），实现凭证安全管理与引用。
 
+### Phase 1~5 自审加固 ✅
+- **日期**: 2026-05-13
+- **提交**: 本次提交
+- **摘要**: 复查 Managed Agents Phase 1~5 后，修复 Session Event Log 并发追加风险，补齐事件增量 API 回归测试，并确认全量构建、测试、vet 均通过。
+
 ## API Key 与凭证
 > ⚠️ 本节追踪 API Key 的使用位置。绝不写入实际 Key 值。
 
@@ -80,7 +85,7 @@
 ## 需手动操作事项
 > AI 无法执行、需要用户手动操作的事项。
 
-- [ ] `go build` 和 `go vet` 在本地终端环境退出码 `-1073741510`（DLL/路径问题），需排查 Go 工具链环境配置
+- 当前无阻塞性手动事项。
 
 ## 已知问题与技术债
 
@@ -89,8 +94,17 @@
 | 1 | Goal Scheduler 后台消费循环需真实验证（框架已完整，测试覆盖充分） | 🟢 | 已验证 |
 | 2 | LSP server 依赖本机已安装的语言服务器，缺命令时降级跳过 | 🟢 | 已知限制 |
 | 3 | 会话推荐为 TF-IDF 余弦相似度（无外部依赖，比向量索引更轻量） | 🟢 | 已升级 |
+| 4 | Session Event Log 并发追加需保证 position 单调唯一 | 🟢 | 已加固 |
 
 ## 变更日志
+
+### 2026-05-13（Phase 1~5 自审加固）
+- 检查结果：Phase 1~5 主功能已实现并提交，但发现 Session Event Log 在多 Agent 并发写入同一 DB 实例时，`MAX(position)+1` 存在唯一索引冲突风险。
+- 修复内容：`AppendSessionEvent` 增加 DB 实例级事件追加互斥，保证同一进程内事件位置单调追加。
+- API 加固：`/api/session/events` 成功响应补充 `ok: true`，与其它 Web API 响应习惯一致。
+- 新增回归测试：`TestSessionEventConcurrentAppendPositions` 覆盖并发追加；`TestHandleSessionEventsReadsIncrementalEvents` 覆盖事件 API 增量读取。
+- 验证通过：`go test -count=1 ./internal/db ./internal/app ./internal/harness`、`go test -count=1 ./...`、`go vet ./...`、`go build ./...`、`git diff --check`、diff 级密钥扫描。
+- 凭证处理：未写入真实 API key、token、password 或 bearer 值；文档仅记录环境变量位置，不记录密钥值。
 
 ### 2026-05-13（Phase 1~5）
 - Phase 1: Session Event Log 基座完整实现 (`fcb95a2`)
