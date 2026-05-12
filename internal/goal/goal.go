@@ -125,25 +125,59 @@ type Goal struct {
 	Accounting  Accounting `json:"accounting"`
 	ParentID    string     `json:"parent_id,omitempty"`
 
-	// 用于跨会话恢复
 	CheckpointData  string `json:"checkpoint_data,omitempty"`
 	CheckpointToken uint32 `json:"checkpoint_token,omitempty"`
+
+	OutcomeDescription string            `json:"outcome_description,omitempty"`
+	Rubric             []RubricItem      `json:"rubric,omitempty"`
+	MaxIterations      int               `json:"max_iterations,omitempty"`
+	IterationCount     int               `json:"iteration_count,omitempty"`
+	EvaluationResult   *EvaluationResult `json:"evaluation_result,omitempty"`
 
 	steps []GoalStep
 
 	mu sync.Mutex
 }
 
+// RubricItem 评分规则条目
+type RubricItem struct {
+	Criterion     string  `json:"criterion"`
+	Weight        float64 `json:"weight"`
+	PassThreshold float64 `json:"pass_threshold"`
+}
+
+// Gap 评估缺口
+type Gap struct {
+	Criterion string  `json:"criterion"`
+	Score     float64 `json:"score"`
+	Required  float64 `json:"required"`
+	Message   string  `json:"message"`
+}
+
+// EvaluationResult 评估结果
+type EvaluationResult struct {
+	Score            float64   `json:"score"`
+	Passed           bool      `json:"passed"`
+	Gaps             []Gap     `json:"gaps,omitempty"`
+	SuggestedActions []string  `json:"suggested_actions,omitempty"`
+	EvaluatedAt      time.Time `json:"evaluated_at"`
+}
+
 // Snapshot is a copy of a Goal's persisted fields.
 type Snapshot struct {
-	ID              string
-	Description     string
-	Status          Status
-	Accounting      Accounting
-	ParentID        string
-	CheckpointData  string
-	CheckpointToken uint32
-	Steps           []GoalStep
+	ID                 string
+	Description        string
+	Status             Status
+	Accounting         Accounting
+	ParentID           string
+	CheckpointData     string
+	CheckpointToken    uint32
+	OutcomeDescription string
+	Rubric             []RubricItem
+	MaxIterations      int
+	IterationCount     int
+	EvaluationResult   *EvaluationResult
+	Steps              []GoalStep
 }
 
 // NewGoal 创建新目标
@@ -165,14 +199,19 @@ func NewGoal(description string, tokenBudget uint32, timeBudget time.Duration) *
 // FromSnapshot restores a Goal from persisted fields.
 func FromSnapshot(s Snapshot) *Goal {
 	return &Goal{
-		ID:              s.ID,
-		Description:     s.Description,
-		Status:          s.Status,
-		Accounting:      s.Accounting,
-		ParentID:        s.ParentID,
-		CheckpointData:  s.CheckpointData,
-		CheckpointToken: s.CheckpointToken,
-		steps:           cloneGoalSteps(s.Steps),
+		ID:                 s.ID,
+		Description:        s.Description,
+		Status:             s.Status,
+		Accounting:         s.Accounting,
+		ParentID:           s.ParentID,
+		CheckpointData:     s.CheckpointData,
+		CheckpointToken:    s.CheckpointToken,
+		OutcomeDescription: s.OutcomeDescription,
+		Rubric:             s.Rubric,
+		MaxIterations:      s.MaxIterations,
+		IterationCount:     s.IterationCount,
+		EvaluationResult:   s.EvaluationResult,
+		steps:              cloneGoalSteps(s.Steps),
 	}
 }
 
@@ -184,14 +223,19 @@ func (g *Goal) Snapshot() Snapshot {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	return Snapshot{
-		ID:              g.ID,
-		Description:     g.Description,
-		Status:          g.Status,
-		Accounting:      g.Accounting,
-		ParentID:        g.ParentID,
-		CheckpointData:  g.CheckpointData,
-		CheckpointToken: g.CheckpointToken,
-		Steps:           cloneGoalSteps(g.steps),
+		ID:                 g.ID,
+		Description:        g.Description,
+		Status:             g.Status,
+		Accounting:         g.Accounting,
+		ParentID:           g.ParentID,
+		CheckpointData:     g.CheckpointData,
+		CheckpointToken:    g.CheckpointToken,
+		OutcomeDescription: g.OutcomeDescription,
+		Rubric:             g.Rubric,
+		MaxIterations:      g.MaxIterations,
+		IterationCount:     g.IterationCount,
+		EvaluationResult:   g.EvaluationResult,
+		Steps:              cloneGoalSteps(g.steps),
 	}
 }
 
@@ -387,6 +431,43 @@ func (g *Goal) SaveCheckpoint(data string, tokens uint32) {
 	defer g.mu.Unlock()
 	g.CheckpointData = data
 	g.CheckpointToken = tokens
+}
+
+// SetOutcome 设置验收标准和评分规则
+func (g *Goal) SetOutcome(outcomeDescription string, rubric []RubricItem, maxIterations int) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.OutcomeDescription = outcomeDescription
+	g.Rubric = rubric
+	if maxIterations > 0 {
+		g.MaxIterations = maxIterations
+	}
+}
+
+// SetEvaluation 设置评估结果
+func (g *Goal) SetEvaluation(result *EvaluationResult) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	g.EvaluationResult = result
+	if result != nil {
+		g.IterationCount++
+	}
+}
+
+// ShouldIterate 判断是否需要下一轮迭代
+func (g *Goal) ShouldIterate() bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	if g.EvaluationResult == nil {
+		return true
+	}
+	if g.EvaluationResult.Passed {
+		return false
+	}
+	if g.MaxIterations <= 0 {
+		return true
+	}
+	return g.IterationCount < g.MaxIterations
 }
 
 func (g *Goal) updateStep(id string, update func(step *GoalStep, now time.Time)) error {

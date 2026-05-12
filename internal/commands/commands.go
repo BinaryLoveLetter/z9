@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/z9-ai/z9/internal/goal"
 	"github.com/z9-ai/z9/internal/models"
 	"github.com/z9-ai/z9/internal/types"
 )
@@ -68,6 +69,8 @@ type ServiceContext struct {
 	GoalStepAdd      func(goalID string, title string) (GoalStepInfo, error)
 	GoalStepUpdate   func(goalID string, stepID string, action string, detail string) (GoalStepInfo, error)
 	GoalScheduler    func() GoalSchedulerSummary
+	GoalSetOutcome   func(goalID string, outcome string, rubric []goal.RubricItem, maxIterations int) error
+	GoalEvaluate     func(goalID string) (*goal.EvaluationResult, error)
 	SessionList      func() ([]types.Session, error)
 	SessionRecommend func(query string, currentSessionID string, limit int) ([]SessionRecommendation, error)
 	HookSummary      func() HookSummary
@@ -140,9 +143,9 @@ type MCPServerInfo struct {
 	ResourceCount int       `json:"resource_count"`
 	PromptCount   int       `json:"prompt_count"`
 	LastError     string    `json:"last_error,omitempty"`
-	StartedAt  time.Time `json:"started_at,omitempty"`
-	ServerName string    `json:"server_name,omitempty"`
-	Version    string    `json:"version,omitempty"`
+	StartedAt     time.Time `json:"started_at,omitempty"`
+	ServerName    string    `json:"server_name,omitempty"`
+	Version       string    `json:"version,omitempty"`
 }
 
 // SessionRecommendation 是历史会话相关性推荐结果。

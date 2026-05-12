@@ -790,6 +790,30 @@ func (a *App) buildServiceContext() *commands.ServiceContext {
 			return commands.GoalStepInfo{}, fmt.Errorf("step not found after update: %s", stepID)
 		}
 	}
+
+	svc.GoalSetOutcome = func(goalID string, outcome string, rubric []goal.RubricItem, maxIterations int) error {
+		g, err := a.findGoal(goalID)
+		if err != nil {
+			return err
+		}
+		g.SetOutcome(outcome, rubric, maxIterations)
+		return a.saveGoal(g, "")
+	}
+
+	svc.GoalEvaluate = func(goalID string) (*goal.EvaluationResult, error) {
+		g, err := a.findGoal(goalID)
+		if err != nil {
+			return nil, err
+		}
+		eval := goal.NewEvaluator()
+		result := eval.Evaluate(g)
+		g.SetEvaluation(result)
+		if err := a.saveGoal(g, ""); err != nil {
+			return nil, err
+		}
+		return result, nil
+	}
+
 	if a.DB != nil {
 		svc.SessionList = func() ([]types.Session, error) {
 			return a.DB.ListSessions()

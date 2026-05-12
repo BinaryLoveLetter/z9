@@ -162,6 +162,21 @@ func (db *DB) migrate() error {
 	if err := db.ensureColumn("goals", "steps_json", "TEXT"); err != nil {
 		return err
 	}
+	if err := db.ensureColumn("goals", "outcome_description", "TEXT"); err != nil {
+		return err
+	}
+	if err := db.ensureColumn("goals", "rubric_json", "TEXT"); err != nil {
+		return err
+	}
+	if err := db.ensureColumn("goals", "max_iterations", "INTEGER"); err != nil {
+		return err
+	}
+	if err := db.ensureColumn("goals", "iteration_count", "INTEGER"); err != nil {
+		return err
+	}
+	if err := db.ensureColumn("goals", "evaluation_json", "TEXT"); err != nil {
+		return err
+	}
 	if err := db.ensureColumn("session_events", "processed_at", "INTEGER"); err != nil {
 		return err
 	}
@@ -394,14 +409,23 @@ func (db *DB) SaveGoal(g *goal.Goal, sessionID string) error {
 	if err != nil {
 		return err
 	}
+	rubricJSON, err := marshalRubric(snap.Rubric)
+	if err != nil {
+		return err
+	}
+	evalJSON, err := marshalEvaluation(snap.EvaluationResult)
+	if err != nil {
+		return err
+	}
 
 	_, err = db.conn.Exec(
 		`INSERT INTO goals (
 			id, session_id, description, status, turn_count, token_count,
 			token_budget, wall_clock_ms, time_budget_ms, started_at,
 			last_active_at, parent_id, checkpoint_data, checkpoint_token,
-			steps_json, created_at, updated_at
-		 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			steps_json, outcome_description, rubric_json, max_iterations,
+			iteration_count, evaluation_json, created_at, updated_at
+		 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		 ON CONFLICT(id) DO UPDATE SET
 		   session_id=COALESCE(excluded.session_id, goals.session_id),
 		   description=excluded.description,
@@ -417,6 +441,11 @@ func (db *DB) SaveGoal(g *goal.Goal, sessionID string) error {
 		   checkpoint_data=excluded.checkpoint_data,
 		   checkpoint_token=excluded.checkpoint_token,
 		   steps_json=excluded.steps_json,
+		   outcome_description=excluded.outcome_description,
+		   rubric_json=excluded.rubric_json,
+		   max_iterations=excluded.max_iterations,
+		   iteration_count=excluded.iteration_count,
+		   evaluation_json=excluded.evaluation_json,
 		   updated_at=excluded.updated_at`,
 		snap.ID,
 		nullableString(sessionID),
@@ -433,6 +462,11 @@ func (db *DB) SaveGoal(g *goal.Goal, sessionID string) error {
 		nullableString(snap.CheckpointData),
 		int64(snap.CheckpointToken),
 		nullableString(stepsJSON),
+		nullableString(snap.OutcomeDescription),
+		nullableString(rubricJSON),
+		int64(snap.MaxIterations),
+		int64(snap.IterationCount),
+		nullableString(evalJSON),
 		now,
 		now,
 	)
@@ -451,7 +485,8 @@ func (db *DB) GetGoal(id string) (*GoalRecord, error) {
 		`SELECT id, session_id, description, status, turn_count, token_count,
 		        token_budget, wall_clock_ms, time_budget_ms, started_at,
 		        last_active_at, parent_id, checkpoint_data, checkpoint_token,
-		        steps_json, created_at, updated_at
+		        steps_json, outcome_description, rubric_json, max_iterations,
+		        iteration_count, evaluation_json, created_at, updated_at
 		 FROM goals WHERE id = ?`,
 		id,
 	)
@@ -467,7 +502,8 @@ func (db *DB) ListGoals() ([]GoalRecord, error) {
 		`SELECT id, session_id, description, status, turn_count, token_count,
 		        token_budget, wall_clock_ms, time_budget_ms, started_at,
 		        last_active_at, parent_id, checkpoint_data, checkpoint_token,
-		        steps_json, created_at, updated_at
+		        steps_json, outcome_description, rubric_json, max_iterations,
+		        iteration_count, evaluation_json, created_at, updated_at
 		 FROM goals ORDER BY updated_at DESC LIMIT 200`,
 	)
 	if err != nil {
@@ -838,22 +874,27 @@ func scanAgentThread(scanner goalScanner) (types.AgentThread, error) {
 
 func scanGoalRecord(scanner goalScanner) (*GoalRecord, error) {
 	var (
-		g               goal.Goal
-		sessionID       sql.NullString
-		status          string
-		turnCount       int64
-		tokenCount      int64
-		tokenBudget     int64
-		wallClockMS     int64
-		timeBudgetMS    int64
-		startedAt       int64
-		lastActiveAt    int64
-		parentID        sql.NullString
-		checkpointData  sql.NullString
-		checkpointToken int64
-		stepsJSON       sql.NullString
-		createdAt       int64
-		updatedAt       int64
+		g                  goal.Goal
+		sessionID          sql.NullString
+		status             string
+		turnCount          int64
+		tokenCount         int64
+		tokenBudget        int64
+		wallClockMS        int64
+		timeBudgetMS       int64
+		startedAt          int64
+		lastActiveAt       int64
+		parentID           sql.NullString
+		checkpointData     sql.NullString
+		checkpointToken    int64
+		stepsJSON          sql.NullString
+		outcomeDescription sql.NullString
+		rubricJSON         sql.NullString
+		maxIterations      int64
+		iterationCount     int64
+		evaluationJSON     sql.NullString
+		createdAt          int64
+		updatedAt          int64
 	)
 	err := scanner.Scan(
 		&g.ID,
@@ -871,6 +912,11 @@ func scanGoalRecord(scanner goalScanner) (*GoalRecord, error) {
 		&checkpointData,
 		&checkpointToken,
 		&stepsJSON,
+		&outcomeDescription,
+		&rubricJSON,
+		&maxIterations,
+		&iterationCount,
+		&evaluationJSON,
 		&createdAt,
 		&updatedAt,
 	)
@@ -894,6 +940,17 @@ func scanGoalRecord(scanner goalScanner) (*GoalRecord, error) {
 		g.CheckpointData = checkpointData.String
 	}
 	g.CheckpointToken = uint32(checkpointToken)
+	if outcomeDescription.Valid {
+		g.OutcomeDescription = outcomeDescription.String
+	}
+	if rubricJSON.Valid && rubricJSON.String != "" {
+		g.Rubric = unmarshalRubric(rubricJSON.String)
+	}
+	g.MaxIterations = int(maxIterations)
+	g.IterationCount = int(iterationCount)
+	if evaluationJSON.Valid && evaluationJSON.String != "" {
+		g.EvaluationResult = unmarshalEvaluation(evaluationJSON.String)
+	}
 	var steps []goal.GoalStep
 	if stepsJSON.Valid && stepsJSON.String != "" {
 		var err error
@@ -948,6 +1005,44 @@ func unmarshalGoalSteps(jsonStr string) ([]goal.GoalStep, error) {
 		return nil, fmt.Errorf("parse goal steps failed: %w", err)
 	}
 	return steps, nil
+}
+
+func marshalRubric(rubric []goal.RubricItem) (string, error) {
+	if len(rubric) == 0 {
+		return "", nil
+	}
+	b, err := json.Marshal(rubric)
+	if err != nil {
+		return "", fmt.Errorf("marshal rubric failed: %w", err)
+	}
+	return string(b), nil
+}
+
+func unmarshalRubric(jsonStr string) []goal.RubricItem {
+	var rubric []goal.RubricItem
+	if err := json.Unmarshal([]byte(jsonStr), &rubric); err != nil {
+		return nil
+	}
+	return rubric
+}
+
+func marshalEvaluation(result *goal.EvaluationResult) (string, error) {
+	if result == nil {
+		return "", nil
+	}
+	b, err := json.Marshal(result)
+	if err != nil {
+		return "", fmt.Errorf("marshal evaluation failed: %w", err)
+	}
+	return string(b), nil
+}
+
+func unmarshalEvaluation(jsonStr string) *goal.EvaluationResult {
+	var result goal.EvaluationResult
+	if err := json.Unmarshal([]byte(jsonStr), &result); err != nil {
+		return nil
+	}
+	return &result
 }
 
 func marshalParts(parts []types.ContentPart) (string, error) {

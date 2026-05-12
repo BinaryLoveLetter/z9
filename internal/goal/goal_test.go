@@ -23,6 +23,126 @@ func TestNewGoal_InitialState(t *testing.T) {
 	}
 }
 
+func TestEvaluator_BySteps_AllComplete(t *testing.T) {
+	g := NewGoal("完成所有步骤", 10000, 10*time.Minute)
+	g.SetSteps([]string{"步骤1", "步骤2", "步骤3"})
+	steps := g.Steps()
+	g.CompleteStep(steps[0].ID)
+	g.CompleteStep(steps[1].ID)
+	g.CompleteStep(steps[2].ID)
+
+	eval := NewEvaluator()
+	result := eval.Evaluate(g)
+	if !result.Passed {
+		t.Fatalf("expected passed, got score=%f gaps=%v", result.Score, result.Gaps)
+	}
+	if result.Score != 1.0 {
+		t.Fatalf("expected score 1.0, got %f", result.Score)
+	}
+}
+
+func TestEvaluator_BySteps_PartialComplete(t *testing.T) {
+	g := NewGoal("部分完成", 10000, 10*time.Minute)
+	g.SetSteps([]string{"步骤1", "步骤2", "步骤3"})
+	steps := g.Steps()
+	g.CompleteStep(steps[0].ID)
+	g.FailStep(steps[1].ID, "出错")
+
+	eval := NewEvaluator()
+	result := eval.Evaluate(g)
+	if result.Passed {
+		t.Fatal("should not pass with incomplete steps")
+	}
+	if len(result.Gaps) == 0 {
+		t.Fatal("expected gaps for failed steps")
+	}
+}
+
+func TestEvaluator_ByRubric_Pass(t *testing.T) {
+	g := NewGoal("Rubric 通过", 10000, 10*time.Minute)
+	g.SetSteps([]string{"步骤1", "步骤2"})
+	steps := g.Steps()
+	g.CompleteStep(steps[0].ID)
+	g.CompleteStep(steps[1].ID)
+	g.SetOutcome("所有步骤完成", []RubricItem{
+		{Criterion: "步骤完成率", Weight: 1.0, PassThreshold: 1.0},
+	}, 3)
+
+	eval := NewEvaluator()
+	result := eval.Evaluate(g)
+	if !result.Passed {
+		t.Fatalf("expected passed with rubric, got score=%f gaps=%v", result.Score, result.Gaps)
+	}
+}
+
+func TestEvaluator_ByRubric_Fail(t *testing.T) {
+	g := NewGoal("Rubric 失败", 10000, 10*time.Minute)
+	g.SetSteps([]string{"步骤1", "步骤2"})
+	steps := g.Steps()
+	g.CompleteStep(steps[0].ID)
+	g.SetOutcome("所有步骤完成", []RubricItem{
+		{Criterion: "步骤完成率", Weight: 1.0, PassThreshold: 1.0},
+	}, 3)
+
+	eval := NewEvaluator()
+	result := eval.Evaluate(g)
+	if result.Passed {
+		t.Fatal("should not pass with incomplete rubric")
+	}
+	if len(result.Gaps) == 0 {
+		t.Fatal("expected gaps")
+	}
+	if len(result.SuggestedActions) == 0 {
+		t.Fatal("expected suggested actions")
+	}
+}
+
+func TestGoal_ShouldIterate(t *testing.T) {
+	g := NewGoal("迭代测试", 10000, 10*time.Minute)
+	g.SetOutcome("完成", nil, 2)
+
+	if !g.ShouldIterate() {
+		t.Fatal("should iterate when no evaluation yet")
+	}
+
+	g.SetEvaluation(&EvaluationResult{Score: 0.5, Passed: false, EvaluatedAt: time.Now()})
+	if !g.ShouldIterate() {
+		t.Fatal("should iterate when failed and under max")
+	}
+
+	g.SetEvaluation(&EvaluationResult{Score: 1.0, Passed: true, EvaluatedAt: time.Now()})
+	if g.ShouldIterate() {
+		t.Fatal("should not iterate when passed")
+	}
+}
+
+func TestGoal_SetOutcomePersistence(t *testing.T) {
+	g := NewGoal("持久化测试", 10000, 10*time.Minute)
+	g.SetOutcome("验收标准描述", []RubricItem{
+		{Criterion: "测试通过", Weight: 0.6, PassThreshold: 0.8},
+		{Criterion: "无错误", Weight: 0.4, PassThreshold: 1.0},
+	}, 5)
+
+	snap := g.Snapshot()
+	if snap.OutcomeDescription != "验收标准描述" {
+		t.Fatalf("outcome description mismatch: %s", snap.OutcomeDescription)
+	}
+	if len(snap.Rubric) != 2 {
+		t.Fatalf("expected 2 rubric items, got %d", len(snap.Rubric))
+	}
+	if snap.MaxIterations != 5 {
+		t.Fatalf("expected max_iterations=5, got %d", snap.MaxIterations)
+	}
+
+	restored := FromSnapshot(snap)
+	if restored.OutcomeDescription != g.OutcomeDescription {
+		t.Fatal("FromSnapshot outcome mismatch")
+	}
+	if len(restored.Rubric) != len(g.Rubric) {
+		t.Fatal("FromSnapshot rubric length mismatch")
+	}
+}
+
 func TestGoal_StateTransitions(t *testing.T) {
 	g := NewGoal("test", 1000, time.Hour)
 	if g.Status != StatusActive {
