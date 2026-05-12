@@ -316,6 +316,40 @@ type Session struct {
 	UpdatedAt        time.Time `json:"updated_at"`
 }
 
+// SessionEventType describes an append-only runtime event for a session.
+type SessionEventType string
+
+const (
+	SessionEventUserMessage      SessionEventType = "user.message"
+	SessionEventAgentMessage     SessionEventType = "agent.message"
+	SessionEventAgentToolUse     SessionEventType = "agent.tool_use"
+	SessionEventAgentToolResult  SessionEventType = "agent.tool_result"
+	SessionEventSessionStatus    SessionEventType = "session.status"
+	SessionEventContextTransform SessionEventType = "context.transform"
+	SessionEventUsage            SessionEventType = "usage"
+	SessionEventError            SessionEventType = "error"
+)
+
+// SessionEvent is the durable event-log unit used to replay or inspect a run.
+type SessionEvent struct {
+	ID          string           `json:"id"`
+	SessionID   string           `json:"session_id"`
+	ThreadID    string           `json:"thread_id,omitempty"`
+	Type        SessionEventType `json:"type"`
+	Position    int64            `json:"position"`
+	Data        any              `json:"data,omitempty"`
+	ProcessedAt *time.Time       `json:"processed_at,omitempty"`
+	CreatedAt   time.Time        `json:"created_at"`
+}
+
+// SessionEventFilter constrains event-log reads.
+type SessionEventFilter struct {
+	ThreadID string
+	Type     SessionEventType
+	From     int64
+	Limit    int
+}
+
 // SessionService 会话服务接口
 type SessionService interface {
 	Create(ctx any, parentSessionID *string, title string) (*Session, error)

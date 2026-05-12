@@ -2,9 +2,11 @@ package harness
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"testing"
 
+	"github.com/z9-ai/z9/internal/db"
 	"github.com/z9-ai/z9/internal/tools"
 	"github.com/z9-ai/z9/internal/types"
 )
@@ -14,6 +16,7 @@ type mockProvider struct {
 	callCount         int
 	toolCalls         []types.ToolCall
 	seenMessageCounts []int
+	usage             *types.TokenUsage
 }
 
 func (m *mockProvider) StreamResponse(ctx context.Context, messages []types.Message, systemPrompt string, tls []tools.ToolDef) <-chan types.ProviderEvent {
@@ -37,7 +40,7 @@ func (m *mockProvider) StreamResponse(ctx context.Context, messages []types.Mess
 				ch <- types.ProviderEvent{Type: types.EventContentStop}
 			}
 		}
-		ch <- types.ProviderEvent{Type: types.EventComplete}
+		ch <- types.ProviderEvent{Type: types.EventComplete, Usage: m.usage}
 	}()
 
 	return ch
@@ -94,6 +97,90 @@ func TestSetMessagesReplacesConversation(t *testing.T) {
 	if messages[0].ID == "" {
 		t.Fatal("restored messages should receive ids")
 	}
+}
+
+func TestRunPersistsSessionEvents(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("Connect failed: %v", err)
+	}
+	defer database.Close()
+	session, err := database.CreateSession(nil, "harness events")
+	if err != nil {
+		t.Fatalf("CreateSession failed: %v", err)
+	}
+	provider := &mockProvider{
+		responses: []string{"事件回复"},
+		usage:     &types.TokenUsage{InputTokens: 12, OutputTokens: 4},
+	}
+	h := New(provider, "system", nil, database, session.ID, 10, 8, types.ModeAcceptEdits, nil)
+
+	if _, err := h.Run(context.Background(), []types.Message{{
+		Role:  types.RoleUser,
+		Parts: []types.ContentPart{types.TextContent{Text: "记录事件"}},
+	}}); err != nil {
+		t.Fatalf("Run failed: %v", err)
+	}
+
+	events, err := database.ListSessionEvents(session.ID, types.SessionEventFilter{Limit: 20})
+	if err != nil {
+		t.Fatalf("ListSessionEvents failed: %v", err)
+	}
+	var sawUser, sawAgent, sawUsage, sawStatus bool
+	for _, event := range events {
+		if event.Position == 0 || event.ThreadID != "main" {
+			t.Fatalf("event should have position and main thread: %#v", event)
+		}
+		switch event.Type {
+		case types.SessionEventUserMessage:
+			sawUser = true
+		case types.SessionEventAgentMessage:
+			sawAgent = true
+		case types.SessionEventUsage:
+			sawUsage = true
+		case types.SessionEventSessionStatus:
+			sawStatus = true
+		}
+	}
+	if !sawUser || !sawAgent || !sawUsage || !sawStatus {
+		t.Fatalf("missing expected events user=%v agent=%v usage=%v status=%v events=%#v", sawUser, sawAgent, sawUsage, sawStatus, events)
+	}
+}
+
+func TestSessionEventsRedactSecrets(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("Connect failed: %v", err)
+	}
+	defer database.Close()
+	session, err := database.CreateSession(nil, "redact events")
+	if err != nil {
+		t.Fatalf("CreateSession failed: %v", err)
+	}
+	provider := &mockProvider{responses: []string{"api_key=local-example-value sk-local-example-value-secret"}}
+	h := New(provider, "system", nil, database, session.ID, 10, 8, types.ModeAcceptEdits, nil)
+
+	if _, err := h.Run(context.Background(), []types.Message{{
+		Role:  types.RoleUser,
+		Parts: []types.ContentPart{types.TextContent{Text: "bearer local-example-value-secret"}},
+	}}); err != nil {
+		t.Fatalf("Run failed: %v", err)
+	}
+
+	events, err := database.ListSessionEvents(session.ID, types.SessionEventFilter{Limit: 20})
+	if err != nil {
+		t.Fatalf("ListSessionEvents failed: %v", err)
+	}
+	for _, event := range events {
+		if strings.Contains(anyToString(event.Data), "local-example-value") {
+			t.Fatalf("event data should be redacted: %#v", event)
+		}
+	}
+}
+
+func anyToString(value any) string {
+	data, _ := json.Marshal(value)
+	return string(data)
 }
 
 func (m *mockProvider) Model() types.Model {

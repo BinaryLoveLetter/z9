@@ -2,8 +2,10 @@ package harness
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"os/exec"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -48,8 +50,15 @@ type State struct {
 	Transition          Transition
 
 	// Session 持久化
-	SessionID string
-	DB        *db.DB
+	SessionID     string
+	ThreadID      string
+	DB            *db.DB
+	eventRecorder SessionEventRecorder
+}
+
+// SessionEventRecorder persists append-only session runtime events.
+type SessionEventRecorder interface {
+	AppendSessionEvent(event *types.SessionEvent) (int64, error)
 }
 
 // CompactTracking 自动压缩追踪
@@ -160,6 +169,8 @@ func New(provider LLMProvider, systemPrompt string, tls []tools.Tool, database *
 			MaxToolCallsPerTurn: maxToolCallsPerTurn,
 			Transition:          TransitionContinue,
 			SessionID:           sessionID,
+			ThreadID:            "main",
+			eventRecorder:       database,
 			DB:                  database,
 			ToolContext: types.ToolContext{
 				Permissions: &types.PermissionContext{Mode: permMode},
@@ -184,11 +195,12 @@ func New(provider LLMProvider, systemPrompt string, tls []tools.Tool, database *
 // Run 启动编排循环
 func (h *Harness) Run(ctx context.Context, messages []types.Message) ([]types.Message, error) {
 	h.mu.Lock()
-	h.appendMessagesLocked(messages)
+	appended := h.appendMessagesLocked(messages)
 	if len(messages) > 0 && h.state.Transition != TransitionContinue {
 		h.state.Transition = TransitionContinue
 	}
 	h.mu.Unlock()
+	h.recordMessages(types.SessionEventUserMessage, appended)
 
 	for {
 		h.mu.Lock()
@@ -204,12 +216,14 @@ func (h *Harness) Run(ctx context.Context, messages []types.Message) ([]types.Me
 			h.state.Transition = TransitionAborted
 			msgs := h.copyMessages()
 			h.mu.Unlock()
+			h.recordSessionEvent(types.SessionEventSessionStatus, map[string]any{"status": string(TransitionAborted), "reason": ctx.Err().Error()})
 			return msgs, ctx.Err()
 		case <-h.abortChan:
 			h.mu.Lock()
 			h.state.Transition = TransitionAborted
 			msgs := h.copyMessages()
 			h.mu.Unlock()
+			h.recordSessionEvent(types.SessionEventSessionStatus, map[string]any{"status": string(TransitionAborted), "reason": "aborted"})
 			return msgs, fmt.Errorf("aborted")
 		default:
 		}
@@ -220,6 +234,7 @@ func (h *Harness) Run(ctx context.Context, messages []types.Message) ([]types.Me
 				h.state.Transition = TransitionError
 				msgs := h.copyMessages()
 				h.mu.Unlock()
+				h.recordSessionEvent(types.SessionEventError, map[string]any{"error": sanitizeEventString(recoveryErr.Error()), "original_error": sanitizeEventString(err.Error())})
 				return msgs, fmt.Errorf("unrecoverable error: %w", recoveryErr)
 			}
 			continue
@@ -240,9 +255,9 @@ func (h *Harness) copyMessages() []types.Message {
 	return result
 }
 
-func (h *Harness) appendMessagesLocked(messages []types.Message) {
+func (h *Harness) appendMessagesLocked(messages []types.Message) []types.Message {
 	if len(messages) == 0 {
-		return
+		return nil
 	}
 
 	copied := make([]types.Message, len(messages))
@@ -253,9 +268,10 @@ func (h *Harness) appendMessagesLocked(messages []types.Message) {
 
 	if len(h.state.Messages) == 0 {
 		h.state.Messages = copied
-		return
+		return copied
 	}
 	h.state.Messages = append(h.state.Messages, copied...)
+	return copied
 }
 
 func ensureMessageIdentity(msg *types.Message) {
@@ -374,6 +390,7 @@ func (h *Harness) runTurn(ctx context.Context) error {
 	ensureMessageIdentity(&assistantMsg)
 	h.state.Messages = append(h.state.Messages, assistantMsg)
 	h.mu.Unlock()
+	h.recordMessages(types.SessionEventAgentMessage, []types.Message{assistantMsg})
 
 	// 8. 处理工具调用
 	if len(toolCalls) > 0 {
@@ -385,6 +402,7 @@ func (h *Harness) runTurn(ctx context.Context) error {
 	h.state.Transition = TransitionComplete
 	h.mu.Unlock()
 	h.emitEvent(EventTurnComplete, nil)
+	h.recordSessionEvent(types.SessionEventSessionStatus, map[string]any{"status": string(TransitionComplete), "turn": h.state.TurnCount})
 	return nil
 }
 
@@ -435,6 +453,10 @@ func (h *Harness) processStream(ctx context.Context, eventCh <-chan types.Provid
 				h.emitEvent(EventUsage, UsageData{
 					InputTokens:  totalUsage.InputTokens,
 					OutputTokens: totalUsage.OutputTokens,
+				})
+				h.recordSessionEvent(types.SessionEventUsage, map[string]any{
+					"input_tokens":  totalUsage.InputTokens,
+					"output_tokens": totalUsage.OutputTokens,
 				})
 			}
 			if textBuf != "" && !textFinalized {
@@ -520,6 +542,12 @@ func (h *Harness) processToolCalls(ctx context.Context, toolCalls []types.ToolCa
 			Input:  input,
 			Status: "running",
 		})
+		h.recordSessionEvent(types.SessionEventAgentToolUse, map[string]any{
+			"call_id": call.ID,
+			"name":    call.Name,
+			"input":   sanitizeEventData(input),
+			"status":  "running",
+		})
 	}
 
 	results := h.executor.WaitAll(ctx)
@@ -555,6 +583,12 @@ func (h *Harness) processToolCalls(ctx context.Context, toolCalls []types.ToolCa
 			Name:    toolName,
 			Content: content,
 			IsError: r.Result.IsError,
+		})
+		h.recordSessionEvent(types.SessionEventAgentToolResult, map[string]any{
+			"call_id":  r.CallID,
+			"name":     toolName,
+			"content":  sanitizeEventString(content),
+			"is_error": r.Result.IsError,
 		})
 	}
 
@@ -674,6 +708,12 @@ func (h *Harness) compact(ctx context.Context) error {
 	h.state.AutoCompactTracking.TokenBudget = int64(float64(h.state.Provider.Model().ContextWindow) * decayFactor)
 
 	h.emitEvent(EventCompact, fmt.Sprintf("compact #%d: %d → %d 条消息", h.state.AutoCompactTracking.CompactCount, len(recentMsgs)+keepFrom, len(newMessages)))
+	h.recordSessionEvent(types.SessionEventContextTransform, map[string]any{
+		"type":          "compact",
+		"compact_count": h.state.AutoCompactTracking.CompactCount,
+		"before":        len(recentMsgs) + keepFrom,
+		"after":         len(newMessages),
+	})
 	return nil
 }
 
@@ -931,6 +971,130 @@ func (h *Harness) emitEvent(eventType EventType, data any) {
 	case h.eventCh <- Event{Type: eventType, Data: data}:
 	default:
 	}
+}
+
+func (h *Harness) recordMessages(eventType types.SessionEventType, messages []types.Message) {
+	for _, msg := range messages {
+		h.recordSessionEvent(eventType, sessionMessageEventData(msg))
+	}
+}
+
+func (h *Harness) recordSessionEvent(eventType types.SessionEventType, data any) {
+	if h == nil || eventType == "" {
+		return
+	}
+	h.mu.Lock()
+	sessionID := h.state.SessionID
+	threadID := h.state.ThreadID
+	recorder := h.state.eventRecorder
+	h.mu.Unlock()
+	if recorder == nil || sessionID == "" {
+		return
+	}
+	_, _ = recorder.AppendSessionEvent(&types.SessionEvent{
+		SessionID: sessionID,
+		ThreadID:  threadID,
+		Type:      eventType,
+		Data:      sanitizeEventData(data),
+	})
+}
+
+func sessionMessageEventData(msg types.Message) map[string]any {
+	return map[string]any{
+		"message_id": msg.ID,
+		"role":       string(msg.Role),
+		"model":      msg.Model,
+		"summary":    messageSummary(msg),
+		"parts":      len(msg.Parts),
+	}
+}
+
+func messageSummary(msg types.Message) string {
+	var parts []string
+	for _, part := range msg.Parts {
+		switch p := part.(type) {
+		case types.TextContent:
+			parts = append(parts, p.Text)
+		case types.ToolCall:
+			parts = append(parts, "tool_call:"+p.Name)
+		case types.ToolResult:
+			if p.IsError {
+				parts = append(parts, "tool_result:error")
+			} else {
+				parts = append(parts, "tool_result")
+			}
+		case types.ReasoningContent:
+			parts = append(parts, "thinking")
+		case types.Finish:
+			parts = append(parts, "finish:"+p.Reason)
+		}
+	}
+	summary := sanitizeEventString(strings.Join(parts, "\n"))
+	if len(summary) > 800 {
+		summary = summary[:800] + "..."
+	}
+	return summary
+}
+
+func sanitizeEventData(value any) any {
+	switch v := value.(type) {
+	case nil:
+		return nil
+	case bool,
+		int, int8, int16, int32, int64,
+		uint, uint8, uint16, uint32, uint64,
+		float32, float64:
+		return v
+	case string:
+		return sanitizeEventString(v)
+	case map[string]any:
+		out := make(map[string]any, len(v))
+		for k, item := range v {
+			out[k] = sanitizeEventData(item)
+		}
+		return out
+	case map[string]string:
+		out := make(map[string]string, len(v))
+		for k, item := range v {
+			out[k] = sanitizeEventString(item)
+		}
+		return out
+	case []any:
+		out := make([]any, len(v))
+		for i, item := range v {
+			out[i] = sanitizeEventData(item)
+		}
+		return out
+	case []string:
+		out := make([]string, len(v))
+		for i, item := range v {
+			out[i] = sanitizeEventString(item)
+		}
+		return out
+	default:
+		data, err := json.Marshal(v)
+		if err != nil {
+			return sanitizeEventString(fmt.Sprint(v))
+		}
+		var decoded any
+		if err := json.Unmarshal(data, &decoded); err != nil {
+			return sanitizeEventString(string(data))
+		}
+		return sanitizeEventData(decoded)
+	}
+}
+
+var (
+	eventCredentialRE = regexp.MustCompile(`(?i)\b([a-z0-9_.-]*(?:api[_-]?key|secret|token|password)[a-z0-9_.-]*)\b\s*[:=]\s*("[^"]*"|'[^']*'|[^\s,;]+)`)
+	eventBearerRE     = regexp.MustCompile(`(?i)\bbearer\s+[a-z0-9._~+/-]+=*`)
+	eventKeyRE        = regexp.MustCompile(`\bsk-[A-Za-z0-9_-]{8,}\b`)
+)
+
+func sanitizeEventString(text string) string {
+	text = eventCredentialRE.ReplaceAllString(text, "$1=<redacted>")
+	text = eventBearerRE.ReplaceAllString(text, "bearer <redacted>")
+	text = eventKeyRE.ReplaceAllString(text, "sk-<redacted>")
+	return text
 }
 
 // ============================================================================
