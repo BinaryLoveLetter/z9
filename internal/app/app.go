@@ -116,11 +116,21 @@ func New(cfg *config.Config) (*App, error) {
 		return nil, err
 	}
 
-	// 6. 初始化沙箱
-	sboxConfig := sandbox.DefaultConfig()
-	sboxConfig.Enabled = cfg.SandboxEnabled
-	sboxConfig.ReadablePaths = []string{cfg.WorkingDir}
-	sboxConfig.WritablePaths = []string{cfg.WorkingDir}
+	// 6. 初始化沙箱（优先从 DB 加载 EnvironmentProfile）
+	var sboxConfig sandbox.Config
+	if app.DB != nil {
+		activeProfile, err := app.DB.GetActiveEnvironmentProfile()
+		if err == nil && activeProfile != nil {
+			sboxConfig = sandbox.ConfigFromProfile(*activeProfile)
+			sboxConfig.Enabled = cfg.SandboxEnabled
+		}
+	}
+	if sboxConfig.Level == 0 {
+		sboxConfig = sandbox.DefaultConfig()
+		sboxConfig.Enabled = cfg.SandboxEnabled
+		sboxConfig.ReadablePaths = []string{cfg.WorkingDir}
+		sboxConfig.WritablePaths = []string{cfg.WorkingDir}
+	}
 	app.SandboxManager = sandbox.NewManager(sboxConfig)
 	app.ToolRuntime = &ToolRuntime{
 		SandboxManager: app.SandboxManager,
@@ -210,6 +220,27 @@ func (a *App) allTools() []tools.Tool {
 		tls = append(tls, a.MCPManager.Tools()...)
 	}
 	return tls
+}
+
+// ApplyEnvironmentProfile 应用指定环境配置到当前沙箱
+func (a *App) ApplyEnvironmentProfile(profileID string) error {
+	if a.DB == nil {
+		return fmt.Errorf("database not available")
+	}
+	profile, err := a.DB.GetEnvironmentProfile(profileID)
+	if err != nil {
+		return fmt.Errorf("get profile failed: %w", err)
+	}
+	if err := a.DB.ActivateEnvironmentProfile(profileID); err != nil {
+		return fmt.Errorf("activate profile failed: %w", err)
+	}
+	sboxConfig := sandbox.ConfigFromProfile(*profile)
+	sboxConfig.Enabled = a.SandboxManager != nil && a.SandboxManager.Status().Enabled
+	a.SandboxManager = sandbox.NewManager(sboxConfig)
+	if a.ToolRuntime != nil {
+		a.ToolRuntime.SandboxManager = a.SandboxManager
+	}
+	return nil
 }
 
 // Shutdown gracefully closes long-lived services.

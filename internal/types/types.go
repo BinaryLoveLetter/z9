@@ -385,6 +385,47 @@ type AgentThread struct {
 	UpdatedAt      time.Time        `json:"updated_at"`
 }
 
+// SandboxLevel 沙箱级别
+type SandboxLevel string
+
+const (
+	SandboxLevelNone     SandboxLevel = "none"
+	SandboxLevelPolicy   SandboxLevel = "policy"
+	SandboxLevelPlatform SandboxLevel = "platform"
+	SandboxLevelKernel   SandboxLevel = "kernel"
+)
+
+// PackageManager 包管理器类型
+type PackageManager string
+
+const (
+	PackageManagerNpm   PackageManager = "npm"
+	PackageManagerPip   PackageManager = "pip"
+	PackageManagerGo    PackageManager = "go"
+	PackageManagerCargo PackageManager = "cargo"
+)
+
+// EnvironmentProfile 可配置的运行环境配置
+type EnvironmentProfile struct {
+	ID               string         `json:"id"`
+	Name             string         `json:"name"`
+	Description      string         `json:"description,omitempty"`
+	WorkingDir       string         `json:"working_dir"`
+	SandboxLevel     SandboxLevel   `json:"sandbox_level"`
+	NetworkAllowed   bool           `json:"network_allowed"`
+	ReadablePaths    []string       `json:"readable_paths,omitempty"`
+	WritablePaths    []string       `json:"writable_paths,omitempty"`
+	DeniedPaths      []string       `json:"denied_paths,omitempty"`
+	AllowedCommands  []string       `json:"allowed_commands,omitempty"`
+	DeniedCommands   []string       `json:"denied_commands,omitempty"`
+	MaxFileSize      int64          `json:"max_file_size"`
+	Timeout          int64          `json:"timeout"`
+	PackageManagers  []PackageManager `json:"package_managers,omitempty"`
+	IsActive         bool           `json:"is_active"`
+	CreatedAt        time.Time      `json:"created_at"`
+	UpdatedAt        time.Time      `json:"updated_at"`
+}
+
 // SessionService 会话服务接口
 type SessionService interface {
 	Create(ctx any, parentSessionID *string, title string) (*Session, error)

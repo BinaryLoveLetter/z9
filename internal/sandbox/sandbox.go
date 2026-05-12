@@ -11,6 +11,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/z9-ai/z9/internal/types"
 )
 
 // ============================================================================
@@ -94,6 +96,59 @@ func defaultSandboxLevel() Level {
 		return LevelPlatform
 	}
 	return LevelPolicy
+}
+
+// ConfigFromProfile 从 EnvironmentProfile 生成 sandbox.Config
+func ConfigFromProfile(p types.EnvironmentProfile) Config {
+	level := LevelPolicy
+	switch p.SandboxLevel {
+	case types.SandboxLevelNone:
+		level = LevelNone
+	case types.SandboxLevelPolicy:
+		level = LevelPolicy
+	case types.SandboxLevelPlatform:
+		level = LevelPlatform
+	case types.SandboxLevelKernel:
+		level = LevelKernel
+	}
+
+	timeout := time.Duration(p.Timeout) * time.Millisecond
+	if timeout <= 0 {
+		timeout = 30 * time.Second
+	}
+
+	return Config{
+		Enabled:         level != LevelNone,
+		Level:           level,
+		ReadablePaths:   p.ReadablePaths,
+		WritablePaths:   p.WritablePaths,
+		DeniedPaths:     p.DeniedPaths,
+		NetworkAllowed:  p.NetworkAllowed,
+		MaxFileSize:     p.MaxFileSize,
+		Timeout:         timeout,
+		AllowedCommands: p.AllowedCommands,
+		DeniedCommands:  p.DeniedCommands,
+	}
+}
+
+// DefaultEnvironmentProfile 返回默认环境配置
+func DefaultEnvironmentProfile(workingDir string) types.EnvironmentProfile {
+	cfg := DefaultConfig()
+	return types.EnvironmentProfile{
+		Name:            "默认环境",
+		Description:     "系统默认沙箱配置",
+		WorkingDir:      workingDir,
+		SandboxLevel:    types.SandboxLevelPlatform,
+		NetworkAllowed:  cfg.NetworkAllowed,
+		ReadablePaths:   []string{workingDir},
+		WritablePaths:   []string{workingDir},
+		AllowedCommands: cfg.AllowedCommands,
+		DeniedCommands:  cfg.DeniedCommands,
+		MaxFileSize:     cfg.MaxFileSize,
+		Timeout:         cfg.Timeout.Milliseconds(),
+		PackageManagers: []types.PackageManager{types.PackageManagerGo, types.PackageManagerNpm},
+		IsActive:        true,
+	}
 }
 
 // ============================================================================

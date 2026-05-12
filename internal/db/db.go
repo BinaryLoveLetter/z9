@@ -152,6 +152,26 @@ func (db *DB) migrate() error {
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_goals_session ON goals(session_id)`,
 		`CREATE INDEX IF NOT EXISTS idx_goals_updated ON goals(updated_at DESC)`,
+		`CREATE TABLE IF NOT EXISTS environment_profiles (
+			id               TEXT PRIMARY KEY,
+			name             TEXT NOT NULL,
+			description      TEXT,
+			working_dir      TEXT NOT NULL,
+			sandbox_level    TEXT NOT NULL DEFAULT 'platform',
+			network_allowed  INTEGER NOT NULL DEFAULT 1,
+			readable_paths   TEXT,
+			writable_paths   TEXT,
+			denied_paths     TEXT,
+			allowed_commands TEXT,
+			denied_commands  TEXT,
+			max_file_size    INTEGER DEFAULT 0,
+			timeout          INTEGER DEFAULT 30000,
+			package_managers TEXT,
+			is_active        INTEGER NOT NULL DEFAULT 0,
+			created_at       INTEGER NOT NULL,
+			updated_at       INTEGER NOT NULL
+		)`,
+		`CREATE INDEX IF NOT EXISTS idx_env_profiles_active ON environment_profiles(is_active)`,
 	}
 
 	for _, m := range migrations {
@@ -803,6 +823,176 @@ func (db *DB) ListAgentThreads(sessionID string) ([]types.AgentThread, error) {
 		threads = append(threads, t)
 	}
 	return threads, rows.Err()
+}
+
+// ============================================================================
+// Environment Profile CRUD
+// ============================================================================
+
+// SaveEnvironmentProfile 创建或更新环境配置
+func (db *DB) SaveEnvironmentProfile(p *types.EnvironmentProfile) error {
+	if db == nil || db.conn == nil {
+		return fmt.Errorf("database is not connected")
+	}
+	if p.ID == "" {
+		p.ID = newUUID()
+	}
+	now := time.Now().Unix()
+	p.UpdatedAt = time.Unix(now, 0)
+	if p.CreatedAt.IsZero() {
+		p.CreatedAt = time.Unix(now, 0)
+	}
+
+	readableJSON, _ := json.Marshal(p.ReadablePaths)
+	writableJSON, _ := json.Marshal(p.WritablePaths)
+	deniedJSON, _ := json.Marshal(p.DeniedPaths)
+	allowedCmdJSON, _ := json.Marshal(p.AllowedCommands)
+	deniedCmdJSON, _ := json.Marshal(p.DeniedCommands)
+	pkgMgrJSON, _ := json.Marshal(p.PackageManagers)
+
+	activeInt := int64(0)
+	if p.IsActive {
+		activeInt = 1
+	}
+
+	_, err := db.conn.Exec(
+		`INSERT INTO environment_profiles (
+			id, name, description, working_dir, sandbox_level, network_allowed,
+			readable_paths, writable_paths, denied_paths, allowed_commands,
+			denied_commands, max_file_size, timeout, package_managers,
+			is_active, created_at, updated_at
+		 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		 ON CONFLICT(id) DO UPDATE SET
+		   name=excluded.name, description=excluded.description,
+		   working_dir=excluded.working_dir, sandbox_level=excluded.sandbox_level,
+		   network_allowed=excluded.network_allowed,
+		   readable_paths=excluded.readable_paths, writable_paths=excluded.writable_paths,
+		   denied_paths=excluded.denied_paths, allowed_commands=excluded.allowed_commands,
+		   denied_commands=excluded.denied_commands, max_file_size=excluded.max_file_size,
+		   timeout=excluded.timeout, package_managers=excluded.package_managers,
+		   is_active=excluded.is_active, updated_at=excluded.updated_at`,
+		p.ID, p.Name, nullableString(p.Description), p.WorkingDir,
+		string(p.SandboxLevel), boolToInt(p.NetworkAllowed),
+		string(readableJSON), string(writableJSON), string(deniedJSON),
+		string(allowedCmdJSON), string(deniedCmdJSON),
+		p.MaxFileSize, p.Timeout, string(pkgMgrJSON),
+		activeInt, now, now,
+	)
+	if err != nil {
+		return fmt.Errorf("save environment profile failed: %w", err)
+	}
+	return nil
+}
+
+// GetEnvironmentProfile 按 ID 获取环境配置
+func (db *DB) GetEnvironmentProfile(id string) (*types.EnvironmentProfile, error) {
+	row := db.conn.QueryRow(
+		`SELECT id, name, description, working_dir, sandbox_level, network_allowed,
+		        readable_paths, writable_paths, denied_paths, allowed_commands,
+		        denied_commands, max_file_size, timeout, package_managers,
+		        is_active, created_at, updated_at
+		 FROM environment_profiles WHERE id = ?`, id)
+	return scanEnvironmentProfile(row)
+}
+
+// ListEnvironmentProfiles 列出所有环境配置
+func (db *DB) ListEnvironmentProfiles() ([]types.EnvironmentProfile, error) {
+	rows, err := db.conn.Query(
+		`SELECT id, name, description, working_dir, sandbox_level, network_allowed,
+		        readable_paths, writable_paths, denied_paths, allowed_commands,
+		        denied_commands, max_file_size, timeout, package_managers,
+		        is_active, created_at, updated_at
+		 FROM environment_profiles ORDER BY created_at ASC`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var profiles []types.EnvironmentProfile
+	for rows.Next() {
+		p, err := scanEnvironmentProfile(rows)
+		if err != nil {
+			return nil, err
+		}
+		profiles = append(profiles, *p)
+	}
+	return profiles, rows.Err()
+}
+
+// GetActiveEnvironmentProfile 获取当前激活的环境配置
+func (db *DB) GetActiveEnvironmentProfile() (*types.EnvironmentProfile, error) {
+	row := db.conn.QueryRow(
+		`SELECT id, name, description, working_dir, sandbox_level, network_allowed,
+		        readable_paths, writable_paths, denied_paths, allowed_commands,
+		        denied_commands, max_file_size, timeout, package_managers,
+		        is_active, created_at, updated_at
+		 FROM environment_profiles WHERE is_active = 1 LIMIT 1`)
+	return scanEnvironmentProfile(row)
+}
+
+// ActivateEnvironmentProfile 激活指定 profile（取消其他激活）
+func (db *DB) ActivateEnvironmentProfile(id string) error {
+	tx, err := db.conn.Begin()
+	if err != nil {
+		return err
+	}
+	now := time.Now().Unix()
+	tx.Exec(`UPDATE environment_profiles SET is_active = 0, updated_at = ?`, now)
+	tx.Exec(`UPDATE environment_profiles SET is_active = 1, updated_at = ? WHERE id = ?`, now, id)
+	return tx.Commit()
+}
+
+// DeleteEnvironmentProfile 删除环境配置
+func (db *DB) DeleteEnvironmentProfile(id string) error {
+	_, err := db.conn.Exec(`DELETE FROM environment_profiles WHERE id = ?`, id)
+	return err
+}
+
+func scanEnvironmentProfile(scanner goalScanner) (*types.EnvironmentProfile, error) {
+	var p types.EnvironmentProfile
+	var sandboxLevel string
+	var networkAllowed int64
+	var description sql.NullString
+	var readableJSON, writableJSON, deniedJSON string
+	var allowedCmdJSON, deniedCmdJSON string
+	var pkgMgrJSON string
+	var isActive int64
+	var createdAt, updatedAt int64
+
+	if err := scanner.Scan(
+		&p.ID, &p.Name, &description, &p.WorkingDir,
+		&sandboxLevel, &networkAllowed,
+		&readableJSON, &writableJSON, &deniedJSON,
+		&allowedCmdJSON, &deniedCmdJSON,
+		&p.MaxFileSize, &p.Timeout, &pkgMgrJSON,
+		&isActive, &createdAt, &updatedAt,
+	); err != nil {
+		return nil, err
+	}
+
+	if description.Valid {
+		p.Description = description.String
+	}
+	p.SandboxLevel = types.SandboxLevel(sandboxLevel)
+	p.NetworkAllowed = networkAllowed == 1
+	p.IsActive = isActive == 1
+	p.CreatedAt = time.Unix(createdAt, 0)
+	p.UpdatedAt = time.Unix(updatedAt, 0)
+
+	json.Unmarshal([]byte(readableJSON), &p.ReadablePaths)
+	json.Unmarshal([]byte(writableJSON), &p.WritablePaths)
+	json.Unmarshal([]byte(deniedJSON), &p.DeniedPaths)
+	json.Unmarshal([]byte(allowedCmdJSON), &p.AllowedCommands)
+	json.Unmarshal([]byte(deniedCmdJSON), &p.DeniedCommands)
+	json.Unmarshal([]byte(pkgMgrJSON), &p.PackageManagers)
+
+	return &p, nil
+}
+
+func boolToInt(b bool) int64 {
+	if b {
+		return 1
+	}
+	return 0
 }
 
 // ============================================================================

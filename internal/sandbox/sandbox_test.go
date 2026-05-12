@@ -6,6 +6,9 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/z9-ai/z9/internal/types"
 )
 
 func TestManagerPrepare_UnwrapsShellCommandForAllowedCommand(t *testing.T) {
@@ -177,4 +180,78 @@ func hasEnv(env []string, want string) bool {
 		}
 	}
 	return false
+}
+
+func TestConfigFromProfile(t *testing.T) {
+	p := types.EnvironmentProfile{
+		Name:            "test",
+		WorkingDir:      "/workspace",
+		SandboxLevel:    types.SandboxLevelPlatform,
+		NetworkAllowed:  false,
+		ReadablePaths:   []string{"/workspace"},
+		WritablePaths:   []string{"/workspace/out"},
+		DeniedPaths:     []string{"/etc"},
+		AllowedCommands: []string{"go", "npm"},
+		DeniedCommands:  []string{"sudo"},
+		MaxFileSize:     10 * 1024 * 1024,
+		Timeout:         20000,
+	}
+
+	cfg := ConfigFromProfile(p)
+
+	if !cfg.Enabled {
+		t.Fatal("expected enabled for platform level")
+	}
+	if cfg.Level != LevelPlatform {
+		t.Fatalf("expected LevelPlatform, got %d", cfg.Level)
+	}
+	if cfg.NetworkAllowed {
+		t.Fatal("expected network_allowed=false")
+	}
+	if len(cfg.ReadablePaths) != 1 || cfg.ReadablePaths[0] != "/workspace" {
+		t.Fatalf("readable paths mismatch: %v", cfg.ReadablePaths)
+	}
+	if len(cfg.AllowedCommands) != 2 {
+		t.Fatalf("expected 2 allowed commands, got %d", len(cfg.AllowedCommands))
+	}
+	if cfg.MaxFileSize != 10*1024*1024 {
+		t.Fatalf("max_file_size mismatch: %d", cfg.MaxFileSize)
+	}
+	if cfg.Timeout != 20*time.Second {
+		t.Fatalf("timeout mismatch: %v", cfg.Timeout)
+	}
+}
+
+func TestConfigFromProfile_NoneLevel(t *testing.T) {
+	p := types.EnvironmentProfile{
+		Name:         "no-sandbox",
+		WorkingDir:   ".",
+		SandboxLevel: types.SandboxLevelNone,
+	}
+	cfg := ConfigFromProfile(p)
+	if cfg.Enabled {
+		t.Fatal("expected disabled for none level")
+	}
+	if cfg.Level != LevelNone {
+		t.Fatalf("expected LevelNone, got %d", cfg.Level)
+	}
+}
+
+func TestDefaultEnvironmentProfile(t *testing.T) {
+	p := DefaultEnvironmentProfile("/tmp")
+	if p.Name != "默认环境" {
+		t.Fatalf("name mismatch: %s", p.Name)
+	}
+	if p.WorkingDir != "/tmp" {
+		t.Fatalf("working_dir mismatch: %s", p.WorkingDir)
+	}
+	if !p.NetworkAllowed {
+		t.Fatal("expected network_allowed=true")
+	}
+	if !p.IsActive {
+		t.Fatal("expected is_active=true")
+	}
+	if len(p.PackageManagers) == 0 {
+		t.Fatal("expected package managers")
+	}
 }
