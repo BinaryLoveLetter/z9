@@ -350,6 +350,41 @@ type SessionEventFilter struct {
 	Limit    int
 }
 
+// AgentProfile 预置 Agent 配置
+type AgentProfile struct {
+	Name         string   `json:"name"`
+	Role         string   `json:"role"`
+	SystemPrompt string   `json:"system_prompt"`
+	Tools        []string `json:"tools"`
+	Model        string   `json:"model,omitempty"`
+}
+
+// AgentThreadStatus Agent 线程状态
+type AgentThreadStatus string
+
+const (
+	AgentThreadPending   AgentThreadStatus = "pending"
+	AgentThreadRunning   AgentThreadStatus = "running"
+	AgentThreadCompleted AgentThreadStatus = "completed"
+	AgentThreadFailed    AgentThreadStatus = "failed"
+	AgentThreadAborted   AgentThreadStatus = "aborted"
+)
+
+// AgentThread 持久化的 Agent 线程元数据
+type AgentThread struct {
+	ID             string           `json:"id"`
+	SessionID      string           `json:"session_id"`
+	ThreadID       string           `json:"thread_id"`
+	AgentName      string           `json:"agent_name"`
+	AgentRole      string           `json:"agent_role"`
+	ParentThreadID string           `json:"parent_thread_id,omitempty"`
+	Status         AgentThreadStatus `json:"status"`
+	ResultSummary  string           `json:"result_summary,omitempty"`
+	ErrorMessage   string           `json:"error_message,omitempty"`
+	CreatedAt      time.Time        `json:"created_at"`
+	UpdatedAt      time.Time        `json:"updated_at"`
+}
+
 // SessionService 会话服务接口
 type SessionService interface {
 	Create(ctx any, parentSessionID *string, title string) (*Session, error)

@@ -149,8 +149,30 @@ const (
 	EventUsage                    = "usage"
 )
 
+// Option 编排引擎可选配置
+type Option func(*Harness)
+
+// WithThreadID 设置 Agent 线程 ID
+func WithThreadID(threadID string) Option {
+	if threadID == "" {
+		threadID = "main"
+	}
+	return func(h *Harness) {
+		h.state.ThreadID = threadID
+	}
+}
+
+// WithMaxTurns 覆盖最大轮次
+func WithMaxTurns(n int) Option {
+	return func(h *Harness) {
+		if n > 0 {
+			h.state.MaxTurns = n
+		}
+	}
+}
+
 // New 创建编排引擎
-func New(provider LLMProvider, systemPrompt string, tls []tools.Tool, database *db.DB, sessionID string, maxTurns, maxToolCallsPerTurn int, permMode types.PermissionMode, permChecker types.PermissionChecker) *Harness {
+func New(provider LLMProvider, systemPrompt string, tls []tools.Tool, database *db.DB, sessionID string, maxTurns, maxToolCallsPerTurn int, permMode types.PermissionMode, permChecker types.PermissionChecker, opts ...Option) *Harness {
 	if maxTurns <= 0 {
 		maxTurns = 50
 	}
@@ -160,7 +182,7 @@ func New(provider LLMProvider, systemPrompt string, tls []tools.Tool, database *
 	if permMode == "" {
 		permMode = types.ModeAcceptEdits
 	}
-	return &Harness{
+	h := &Harness{
 		state: &State{
 			SystemPrompt:        systemPrompt,
 			Tools:               tls,
@@ -186,6 +208,10 @@ func New(provider LLMProvider, systemPrompt string, tls []tools.Tool, database *
 		abortChan: make(chan struct{}),
 		eventCh:   make(chan Event, 100),
 	}
+	for _, opt := range opts {
+		opt(h)
+	}
+	return h
 }
 
 // ============================================================================

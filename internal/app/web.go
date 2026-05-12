@@ -375,6 +375,8 @@ func RunWeb(ctx context.Context, a *App, cfg *config.Config) error {
 	mux.HandleFunc("/api/session", srv.handleSession)
 	mux.HandleFunc("/api/session/events", srv.handleSessionEvents)
 	mux.HandleFunc("/api/session/new", srv.handleNewSession)
+	mux.HandleFunc("/api/agent/threads", srv.handleAgentThreads)
+	mux.HandleFunc("/api/agent/abort", srv.handleAgentAbort)
 	mux.HandleFunc("/api/status", srv.handleStatus)
 	mux.HandleFunc("/api/goal/step", srv.handleGoalStep)
 	mux.HandleFunc("/api/goal/scheduler", srv.handleGoalScheduler)
@@ -589,6 +591,62 @@ func (s *webServer) handleSessionEvents(w http.ResponseWriter, r *http.Request) 
 		"events":          events,
 		"latest_position": latestPos,
 	})
+}
+
+func (s *webServer) handleAgentThreads(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	sessionID := strings.TrimSpace(r.URL.Query().Get("session_id"))
+	if sessionID == "" {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "session_id required"})
+		return
+	}
+	if s.app == nil || s.app.DB == nil {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "db not available"})
+		return
+	}
+	threads, err := s.app.DB.ListAgentThreads(sessionID)
+	if err != nil {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	if threads == nil {
+		threads = []types.AgentThread{}
+	}
+	json.NewEncoder(w).Encode(map[string]any{"ok": true, "threads": threads})
+}
+
+func (s *webServer) handleAgentAbort(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	type req struct {
+		ThreadID string `json:"thread_id"`
+	}
+	var body req
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "invalid json"})
+		return
+	}
+	body.ThreadID = strings.TrimSpace(body.ThreadID)
+	if body.ThreadID == "" {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "thread_id required"})
+		return
+	}
+	if s.app == nil || s.app.DB == nil {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "db not available"})
+		return
+	}
+	if err := s.app.DB.UpdateAgentThreadStatus(body.ThreadID, types.AgentThreadAborted, "", "用户手动中断"); err != nil {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	json.NewEncoder(w).Encode(map[string]any{"ok": true, "action": "aborted", "thread_id": body.ThreadID})
 }
 
 func (s *webServer) handleSession(w http.ResponseWriter, r *http.Request) {
@@ -4026,7 +4084,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
 .side-act{display:flex;align-items:center;gap:6px}.icon{width:24px;height:24px;border:1px solid var(--border);border-radius:6px;background:var(--bg3);color:var(--text2);cursor:pointer;font-size:14px;line-height:1}.icon:hover{border-color:var(--accent);color:var(--text)}
 .chat{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0;overflow:hidden;position:relative}
 .starter{display:flex;gap:7px;padding:8px 16px 0;background:var(--bg2);overflow-x:auto;overflow-y:hidden;scrollbar-gutter:stable;flex-shrink:0}.starter.compact{display:none}.starter-chip{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:999px;padding:4px 10px;font-size:12px;cursor:pointer;white-space:nowrap;flex:0 0 auto}.starter-chip:hover,.starter-chip:focus{border-color:var(--accent);color:var(--text);outline:none}.starter-chip.active{border-color:rgba(88,166,255,.55);color:var(--accent)}
-.inspector{background:var(--bg2);border-left:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;min-width:0;min-height:0}.inspector-top{display:flex;align-items:center;gap:8px;padding:8px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--bg2);z-index:3;flex:0 0 auto}.inspector-toggle{width:26px;height:26px;border:1px solid var(--border);border-radius:6px;background:var(--bg3);color:var(--text2);cursor:pointer}.inspector-toggle:hover{border-color:var(--accent);color:var(--text)}.inspect-tabs{display:flex;gap:6px;overflow-x:auto;min-width:0}.it{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:999px;padding:4px 8px;font-size:11px;cursor:pointer;white-space:nowrap}.it.active{background:var(--accent);border-color:var(--accent);color:#fff}.inspector-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable}.panel-summary{border-bottom:1px solid var(--border);padding:10px 14px;background:rgba(13,17,23,.55);display:grid;gap:7px}.panel-summary-main{display:flex;align-items:center;gap:8px;min-width:0}.panel-summary-title{font-size:13px;color:var(--text);font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.panel-summary-status{margin-left:auto;border:1px solid var(--border);border-radius:999px;padding:1px 8px;font-size:10px;font-family:var(--mono);color:var(--text2);white-space:nowrap}.panel-summary.ready .panel-summary-status{color:var(--green);border-color:rgba(63,185,80,.45);background:rgba(63,185,80,.08)}.panel-summary.warn .panel-summary-status{color:var(--orange);border-color:rgba(210,153,29,.45);background:rgba(210,153,29,.08)}.panel-summary.error .panel-summary-status{color:var(--red);border-color:rgba(248,81,73,.45);background:rgba(248,81,73,.08)}.panel-summary-body{font-size:12px;color:var(--text2);line-height:1.45}.panel-summary-actions{display:flex;gap:6px;flex-wrap:wrap}.panel-summary-action{border:1px solid var(--border);background:var(--bg3);color:var(--text);border-radius:6px;padding:4px 8px;font-size:11px;cursor:pointer}.panel-summary-action:hover{border-color:var(--accent)}.panel-summary-action.primary{background:var(--accent);border-color:var(--accent);color:#fff}.sec{border-bottom:1px solid var(--border);padding:11px 14px}.sec.hidden{display:none}.sec-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text2);letter-spacing:0}.kv{display:grid;gap:8px}.kv-row{display:grid;grid-template-columns:92px minmax(0,1fr);gap:10px;align-items:start;font-size:12px}.kv-k{color:var(--text2)}.kv-v{color:var(--text);font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kv-v.wrap{white-space:normal;word-break:break-all}.metric-groups{display:grid;gap:10px}.metric-group{display:grid;gap:7px}.metric-group-title{font-size:10px;color:var(--text2);text-transform:uppercase;font-weight:700}.metric-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.metric{border:1px solid rgba(48,54,61,.72);border-radius:6px;padding:7px;background:rgba(13,17,23,.72);min-width:0}.metric.ok{border-color:rgba(63,185,80,.45)}.metric.warn{border-color:rgba(210,153,29,.45)}.metric.error{border-color:rgba(248,81,73,.45)}.metric .m-k{font-size:11px;color:var(--text2);margin-bottom:4px}.metric .m-v{font-size:13px;font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cmd-tools{display:grid;gap:8px;margin-bottom:10px}.cmd-search{width:100%;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);padding:7px 9px;font-size:12px;outline:none}.cmd-search:focus{border-color:var(--accent)}.cmd-tabs{display:flex;gap:6px;flex-wrap:wrap}.cmd-tab{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:999px;padding:3px 8px;font-size:11px;cursor:pointer}.cmd-tab:hover{border-color:var(--accent);color:var(--text)}.cmd-tab.active{background:var(--accent);border-color:var(--accent);color:#fff}.cmd-list{display:flex;flex-direction:column;gap:8px}.cmd-row{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:8px;display:grid;gap:6px}.cmd-top{display:flex;align-items:center;gap:8px}.cmd-name{font-family:var(--mono);font-size:12px;color:var(--accent)}.cmd-type{margin-left:auto;font-size:10px;color:var(--text2);border:1px solid var(--border);border-radius:999px;padding:1px 6px}.cmd-cat{font-size:10px;color:var(--text2);border:1px solid var(--border);border-radius:999px;padding:1px 6px}.cmd-desc{font-size:12px;color:var(--text2);line-height:1.45}.cmd-actions{display:flex;gap:6px}.mini{border:1px solid var(--border);background:var(--bg3);color:var(--text);border-radius:6px;padding:4px 8px;font-size:11px;cursor:pointer}.mini:hover{border-color:var(--accent)}.mini.primary{background:var(--accent);border-color:var(--accent);color:#fff}.evt-timeline{display:flex;flex-direction:column;gap:6px}.evt-row{display:flex;gap:8px;padding:5px 0;border-bottom:1px solid rgba(48,54,61,.4);align-items:flex-start;font-size:12px;line-height:1.4}.evt-row:last-child{border-bottom:none}.evt-dot{width:6px;height:6px;border-radius:50%;margin-top:5px;flex-shrink:0}.evt-dot.user{background:var(--accent);box-shadow:0 0 5px rgba(88,166,255,.45)}.evt-dot.agent{background:var(--green);box-shadow:0 0 5px rgba(63,185,80,.45)}.evt-dot.tool{background:var(--orange);box-shadow:0 0 5px rgba(210,153,29,.45)}.evt-dot.result{background:rgba(139,148,158,.6)}.evt-dot.error{background:var(--red);box-shadow:0 0 5px rgba(248,81,73,.45)}.evt-dot.status{background:rgba(139,148,158,.45)}.evt-dot.context{background:#a371f7;box-shadow:0 0 5px rgba(163,113,247,.35)}.evt-dot.usage{background:rgba(139,148,158,.35)}.evt-body{flex:1;min-width:0}.evt-type{font-size:10px;color:var(--text2);margin-bottom:2px}.evt-summary{color:var(--text);word-break:break-all}.evt-summary.is-trunc{color:var(--text2)}.evt-meta{font-size:10px;color:var(--text2);margin-top:1px}.empty{font-size:12px;color:var(--text2);line-height:1.5}
+.inspector{background:var(--bg2);border-left:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;min-width:0;min-height:0}.inspector-top{display:flex;align-items:center;gap:8px;padding:8px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--bg2);z-index:3;flex:0 0 auto}.inspector-toggle{width:26px;height:26px;border:1px solid var(--border);border-radius:6px;background:var(--bg3);color:var(--text2);cursor:pointer}.inspector-toggle:hover{border-color:var(--accent);color:var(--text)}.inspect-tabs{display:flex;gap:6px;overflow-x:auto;min-width:0}.it{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:999px;padding:4px 8px;font-size:11px;cursor:pointer;white-space:nowrap}.it.active{background:var(--accent);border-color:var(--accent);color:#fff}.inspector-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable}.panel-summary{border-bottom:1px solid var(--border);padding:10px 14px;background:rgba(13,17,23,.55);display:grid;gap:7px}.panel-summary-main{display:flex;align-items:center;gap:8px;min-width:0}.panel-summary-title{font-size:13px;color:var(--text);font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.panel-summary-status{margin-left:auto;border:1px solid var(--border);border-radius:999px;padding:1px 8px;font-size:10px;font-family:var(--mono);color:var(--text2);white-space:nowrap}.panel-summary.ready .panel-summary-status{color:var(--green);border-color:rgba(63,185,80,.45);background:rgba(63,185,80,.08)}.panel-summary.warn .panel-summary-status{color:var(--orange);border-color:rgba(210,153,29,.45);background:rgba(210,153,29,.08)}.panel-summary.error .panel-summary-status{color:var(--red);border-color:rgba(248,81,73,.45);background:rgba(248,81,73,.08)}.panel-summary-body{font-size:12px;color:var(--text2);line-height:1.45}.panel-summary-actions{display:flex;gap:6px;flex-wrap:wrap}.panel-summary-action{border:1px solid var(--border);background:var(--bg3);color:var(--text);border-radius:6px;padding:4px 8px;font-size:11px;cursor:pointer}.panel-summary-action:hover{border-color:var(--accent)}.panel-summary-action.primary{background:var(--accent);border-color:var(--accent);color:#fff}.sec{border-bottom:1px solid var(--border);padding:11px 14px}.sec.hidden{display:none}.sec-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;font-size:11px;font-weight:700;text-transform:uppercase;color:var(--text2);letter-spacing:0}.kv{display:grid;gap:8px}.kv-row{display:grid;grid-template-columns:92px minmax(0,1fr);gap:10px;align-items:start;font-size:12px}.kv-k{color:var(--text2)}.kv-v{color:var(--text);font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kv-v.wrap{white-space:normal;word-break:break-all}.metric-groups{display:grid;gap:10px}.metric-group{display:grid;gap:7px}.metric-group-title{font-size:10px;color:var(--text2);text-transform:uppercase;font-weight:700}.metric-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.metric{border:1px solid rgba(48,54,61,.72);border-radius:6px;padding:7px;background:rgba(13,17,23,.72);min-width:0}.metric.ok{border-color:rgba(63,185,80,.45)}.metric.warn{border-color:rgba(210,153,29,.45)}.metric.error{border-color:rgba(248,81,73,.45)}.metric .m-k{font-size:11px;color:var(--text2);margin-bottom:4px}.metric .m-v{font-size:13px;font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cmd-tools{display:grid;gap:8px;margin-bottom:10px}.cmd-search{width:100%;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);padding:7px 9px;font-size:12px;outline:none}.cmd-search:focus{border-color:var(--accent)}.cmd-tabs{display:flex;gap:6px;flex-wrap:wrap}.cmd-tab{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:999px;padding:3px 8px;font-size:11px;cursor:pointer}.cmd-tab:hover{border-color:var(--accent);color:var(--text)}.cmd-tab.active{background:var(--accent);border-color:var(--accent);color:#fff}.cmd-list{display:flex;flex-direction:column;gap:8px}.cmd-row{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:8px;display:grid;gap:6px}.cmd-top{display:flex;align-items:center;gap:8px}.cmd-name{font-family:var(--mono);font-size:12px;color:var(--accent)}.cmd-type{margin-left:auto;font-size:10px;color:var(--text2);border:1px solid var(--border);border-radius:999px;padding:1px 6px}.cmd-cat{font-size:10px;color:var(--text2);border:1px solid var(--border);border-radius:999px;padding:1px 6px}.cmd-desc{font-size:12px;color:var(--text2);line-height:1.45}.cmd-actions{display:flex;gap:6px}.mini{border:1px solid var(--border);background:var(--bg3);color:var(--text);border-radius:6px;padding:4px 8px;font-size:11px;cursor:pointer}.mini:hover{border-color:var(--accent)}.mini.primary{background:var(--accent);border-color:var(--accent);color:#fff}.evt-timeline{display:flex;flex-direction:column;gap:6px}.evt-row{display:flex;gap:8px;padding:5px 0;border-bottom:1px solid rgba(48,54,61,.4);align-items:flex-start;font-size:12px;line-height:1.4}.evt-row:last-child{border-bottom:none}.evt-dot{width:6px;height:6px;border-radius:50%;margin-top:5px;flex-shrink:0}.evt-dot.user{background:var(--accent);box-shadow:0 0 5px rgba(88,166,255,.45)}.evt-dot.agent{background:var(--green);box-shadow:0 0 5px rgba(63,185,80,.45)}.evt-dot.tool{background:var(--orange);box-shadow:0 0 5px rgba(210,153,29,.45)}.evt-dot.result{background:rgba(139,148,158,.6)}.evt-dot.error{background:var(--red);box-shadow:0 0 5px rgba(248,81,73,.45)}.evt-dot.status{background:rgba(139,148,158,.45)}.evt-dot.context{background:#a371f7;box-shadow:0 0 5px rgba(163,113,247,.35)}.evt-dot.usage{background:rgba(139,148,158,.35)}.evt-body{flex:1;min-width:0}.evt-type{font-size:10px;color:var(--text2);margin-bottom:2px}.evt-summary{color:var(--text);word-break:break-all}.evt-summary.is-trunc{color:var(--text2)}.evt-meta{font-size:10px;color:var(--text2);margin-top:1px}.agent-list{display:flex;flex-direction:column;gap:8px}.agent-card{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:8px;display:grid;gap:5px}.agent-card.pending{border-color:rgba(139,148,158,.35)}.agent-card.running{border-color:rgba(88,166,255,.45);background:rgba(88,166,255,.04)}.agent-card.completed{border-color:rgba(63,185,80,.45);background:rgba(63,185,80,.04)}.agent-card.failed{border-color:rgba(248,81,73,.45);background:rgba(248,81,73,.04)}.agent-card.aborted{border-color:rgba(210,153,29,.45);background:rgba(210,153,29,.04)}.agent-card-top{display:flex;align-items:center;gap:8px;min-width:0}.agent-card-name{font-size:12px;color:var(--accent);font-weight:600}.agent-card-role{font-size:10px;color:var(--text2);border:1px solid var(--border);border-radius:999px;padding:1px 6px}.agent-card-status{margin-left:auto;font-size:10px;border:1px solid var(--border);border-radius:999px;padding:1px 7px;white-space:nowrap}.agent-card-status.pending{color:var(--text2)}.agent-card-status.running{color:var(--accent);border-color:rgba(88,166,255,.45)}.agent-card-status.completed{color:var(--green);border-color:rgba(63,185,80,.45)}.agent-card-status.failed{color:var(--red);border-color:rgba(248,81,73,.45)}.agent-card-status.aborted{color:var(--orange);border-color:rgba(210,153,29,.45)}.agent-card-thread{font-family:var(--mono);font-size:10px;color:var(--text2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.agent-card-summary{font-size:12px;color:var(--text);line-height:1.45;word-break:break-all}.agent-card-error{font-size:11px;color:var(--red);line-height:1.4;word-break:break-all}.agent-card-actions{display:flex;gap:6px}.empty{font-size:12px;color:var(--text2);line-height:1.5}
 .skill-list{display:flex;flex-direction:column;gap:8px}.skill-row{border:1px solid var(--border);border-radius:6px;background:var(--bg);padding:8px;display:grid;gap:5px}.skill-top{display:flex;align-items:center;gap:8px;min-width:0}.skill-name{font-family:var(--mono);font-size:12px;color:var(--accent);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.skill-scope{margin-left:auto;font-size:10px;color:var(--text2);border:1px solid var(--border);border-radius:999px;padding:1px 6px;white-space:nowrap}.skill-desc{font-size:12px;color:var(--text2);line-height:1.45}.skill-path{font-family:var(--mono);font-size:11px;color:var(--text2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ws-tools{display:grid;gap:8px;margin-bottom:10px}.ws-search{width:100%;border:1px solid var(--border);border-radius:6px;background:var(--bg);color:var(--text);padding:7px 9px;font-size:12px;outline:none}.ws-search:focus{border-color:var(--accent)}.ws-actions{display:flex;gap:6px;flex-wrap:wrap}.ws-tree,.ws-preview,.diff-panel,.ws-search-results{border:1px solid var(--border);border-radius:6px;background:var(--bg);overflow:hidden}.ws-tree{display:flex;flex-direction:column;max-height:360px;overflow-y:auto}.ws-row,.ws-search-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;border-bottom:1px solid rgba(48,54,61,.55);padding:6px 8px;cursor:pointer}.ws-row:last-child,.ws-search-row:last-child{border-bottom:none}.ws-row:hover,.ws-row.active,.ws-search-row:hover{background:var(--bg3)}.ws-name{font-family:var(--mono);font-size:12px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ws-row.dir .ws-name{color:var(--accent)}.ws-meta{font-family:var(--mono);font-size:10px;color:var(--text2);white-space:nowrap}.ws-content-search{display:grid;gap:7px;margin-top:10px}.ws-search-status{font-size:11px;color:var(--text2);font-family:var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ws-search-results{display:flex;flex-direction:column;max-height:260px;overflow-y:auto}.ws-search-preview{font-size:11px;color:var(--text2);line-height:1.4;word-break:break-word}.file-pre,.diff-pre{max-height:360px;overflow:auto;padding:8px 0}.file-line,.diff-line{display:grid;grid-template-columns:42px minmax(0,1fr);gap:8px;padding:1px 8px;font-family:var(--mono);font-size:11px;line-height:1.55}.file-line.focus{background:rgba(88,166,255,.14);box-shadow:inset 2px 0 0 var(--accent)}.file-ln{color:var(--text2);text-align:right;user-select:none}.file-code,.diff-code{white-space:pre;overflow:hidden;text-overflow:ellipsis}.diff-line.add{background:rgba(63,185,80,.08);color:var(--green)}.diff-line.remove{background:rgba(248,81,73,.08);color:var(--red)}.diff-line.context{color:var(--text2)}.diff-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 8px;border-bottom:1px solid var(--border);font-family:var(--mono);font-size:11px;color:var(--text2)}.goal-tools{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}.goal-filter{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:999px;padding:3px 8px;font-size:11px;cursor:pointer}.goal-filter.active{background:var(--accent);border-color:var(--accent);color:#fff}.goal-actions{display:flex;gap:6px;flex-wrap:wrap}
 .workspace-edit-area{display:block;width:100%;min-height:340px;max-height:55vh;resize:vertical;border:0;border-top:1px solid var(--border);background:#0d1117;color:var(--text);font-family:var(--mono);font-size:12px;line-height:1.55;padding:10px 12px;outline:none;white-space:pre;overflow:auto}.workspace-edit-area:focus{box-shadow:inset 0 0 0 1px rgba(88,166,255,.35)}.workspace-edit-note{border-top:1px solid var(--border);padding:7px 9px;color:var(--text2);font-family:var(--mono);font-size:11px;background:var(--bg2)}
@@ -4218,6 +4276,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
         <button class="it" data-tab="diagnostics" onclick="setInspectorTab('diagnostics')">诊断</button>
         <button class="it" data-tab="commands" onclick="setInspectorTab('commands')">命令</button>
         <button class="it" data-tab="events" onclick="setInspectorTab('events')">事件</button>
+        <button class="it" data-tab="agents" onclick="setInspectorTab('agents')">Agent</button>
       </div>
     </div>
     <div class="inspector-body">
@@ -4386,6 +4445,10 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
     <div class="sec" data-panel="events">
       <div class="sec-hd"><span>事件时间线</span><span id="eventCount">0</span></div>
       <div class="evt-timeline" id="evtTimeline"><div class="empty">运行会话后显示事件</div></div>
+    </div>
+    <div class="sec" data-panel="agents">
+      <div class="sec-hd"><span>Agent 线程</span><span id="agentThreadCount">0</span></div>
+      <div class="agent-list" id="agentList"><div class="empty">暂无活跃 Agent 线程</div></div>
     </div>
     </div>
   </div>
@@ -5353,6 +5416,45 @@ function resetEventTimeline(){
   var host=document.getElementById('evtTimeline');if(host)host.innerHTML='<div class="empty">运行会话后显示事件</div>';
   setText('eventCount','0');
 }
+function fetchAgentThreads(){
+  if(!sid)return;
+  xhrJSON('GET','/api/agent/threads?session_id='+encodeURIComponent(sid),null,function(data){
+    if(!data||!data.ok)return;
+    renderAgentThreads(data.threads||[]);
+    if(inspectorTab==='agents')renderPanelSummary();
+  });
+}
+function renderAgentThreads(threads){
+  var host=document.getElementById('agentList');if(!host)return;
+  host.innerHTML='';
+  if(!threads||!threads.length){host.innerHTML='<div class="empty">暂无活跃 Agent 线程</div>';setText('agentThreadCount','0');return;}
+  setText('agentThreadCount',threads.length);
+  threads.sort(function(a,b){return (b.created_at||0)-(a.created_at||0);});
+  for(var i=0;i<threads.length;i++){
+    var t=threads[i];
+    var statusLabel={'pending':'等待','running':'运行','completed':'完成','failed':'失败','aborted':'中断'}[t.status]||t.status;
+    var card=document.createElement('div');
+    card.className='agent-card '+t.status;
+    card.innerHTML=
+      '<div class="agent-card-top">'+
+        '<span class="agent-card-name">'+escHtml(t.agent_name)+'</span>'+
+        '<span class="agent-card-role">'+escHtml(t.agent_role)+'</span>'+
+        '<span class="agent-card-status '+t.status+'">'+statusLabel+'</span>'+
+      '</div>'+
+      '<div class="agent-card-thread">'+escHtml(t.thread_id||'')+'</div>'+
+      (t.result_summary?'<div class="agent-card-summary">'+escHtml(t.result_summary)+'</div>':'')+
+      (t.error_message?'<div class="agent-card-error">'+escHtml(t.error_message)+'</div>':'')+
+      ((t.status==='running'||t.status==='pending')?'<div class="agent-card-actions"><button class="mini error-hint" onclick="abortAgentThread(\''+escHtml(t.id)+'\',\''+escHtml(t.thread_id||'')+'\')">中断</button></div>':'');
+    host.appendChild(card);
+  }
+}
+function abortAgentThread(dbID,threadID){
+  if(!confirm('确认中断 Agent 线程 '+threadID+' ?'))return;
+  xhrJSON('POST','/api/agent/abort',{thread_id:dbID},function(data){
+    if(data&&data.ok)fetchAgentThreads();
+    else alert('中断失败: '+(data&&data.error||'unknown'));
+  });
+}
 function renderEventTimeline(events,append){
   var host=document.getElementById('evtTimeline');if(!host)return;
   if(!append){host.innerHTML='';if(!events||!events.length){host.innerHTML='<div class="empty">运行会话后显示事件</div>';return;}}
@@ -5795,6 +5897,13 @@ function inspectorPanelSummary(tab){
       status:(eventLatestPos||0)+' 条事件',
       body:'实时显示会话运行时事件，包括消息、工具调用、错误。',
       actions:[['刷新事件','fetchEvents',true]]
+    },
+    agents:{
+      title:'Agent 线程',
+      tone:'ready',
+      status:'5 种角色可用',
+      body:'协调多 Agent 并行执行审查、测试、文档、调研任务。',
+      actions:[['刷新线程','fetchAgentThreads',true]]
     }
   };
   return summaries[tab]||summaries.runtime;
@@ -5833,6 +5942,7 @@ function runPanelSummaryAction(fn,arg){
   else if(fn==='focusCommandSearch')focusElementById('cmdSearch');
   else if(fn==='setInspectorTab')setInspectorTab(arg||'runtime');
   else if(fn==='fetchEvents')fetchEvents();
+  else if(fn==='fetchAgentThreads')fetchAgentThreads();
 }
 
 function focusElementById(id){
@@ -5951,6 +6061,10 @@ function applyInspectorLayout(){
     if(!eventsPollTimer){eventLatestPos=0;fetchEvents();eventsPollTimer=setInterval(fetchEvents,3000);}
   }else{
     if(eventsPollTimer){clearInterval(eventsPollTimer);eventsPollTimer=null;}
+  }
+  if(inspectorTab==='agents'){
+    fetchAgentThreads();
+    if(!eventsPollTimer){eventsPollTimer=setInterval(function(){fetchAgentThreads();fetchEvents();},3000);}
   }
   var mobileBtns=document.querySelectorAll('#mobileNav button');
   for(var k=0;k<mobileBtns.length;k++){

@@ -114,6 +114,22 @@ func (db *DB) migrate() error {
 			FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_session_permissions_session ON session_permissions(session_id)`,
+		`CREATE TABLE IF NOT EXISTS agent_threads (
+			id              TEXT PRIMARY KEY,
+			session_id      TEXT NOT NULL,
+			thread_id       TEXT NOT NULL,
+			agent_name      TEXT NOT NULL,
+			agent_role      TEXT NOT NULL,
+			parent_thread_id TEXT,
+			status          TEXT NOT NULL DEFAULT 'pending',
+			result_summary  TEXT,
+			error_message   TEXT,
+			created_at      INTEGER NOT NULL,
+			updated_at      INTEGER NOT NULL,
+			FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE
+		)`,
+		`CREATE INDEX IF NOT EXISTS idx_agent_threads_session ON agent_threads(session_id)`,
+		`CREATE INDEX IF NOT EXISTS idx_agent_threads_parent ON agent_threads(session_id, parent_thread_id)`,
 		`CREATE TABLE IF NOT EXISTS goals (
 			id               TEXT PRIMARY KEY,
 			session_id       TEXT,
@@ -690,6 +706,70 @@ func (db *DB) ReadEventsFrom(sessionID string, afterPosition int64, limit int) (
 }
 
 // ============================================================================
+// Agent Thread CRUD
+// ============================================================================
+
+// CreateAgentThread 创建 Agent 线程记录
+func (db *DB) CreateAgentThread(thread *types.AgentThread) error {
+	if thread.ID == "" {
+		thread.ID = newUUID()
+	}
+	now := time.Now().Unix()
+	thread.CreatedAt = time.Unix(now, 0)
+	thread.UpdatedAt = time.Unix(now, 0)
+	if thread.Status == "" {
+		thread.Status = types.AgentThreadPending
+	}
+	_, err := db.conn.Exec(
+		`INSERT INTO agent_threads (id, session_id, thread_id, agent_name, agent_role, parent_thread_id, status, result_summary, error_message, created_at, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		thread.ID, thread.SessionID, thread.ThreadID, thread.AgentName, thread.AgentRole,
+		nullableString(thread.ParentThreadID), string(thread.Status),
+		nullableString(thread.ResultSummary), nullableString(thread.ErrorMessage),
+		now, now,
+	)
+	if err != nil {
+		return fmt.Errorf("create agent thread failed: %w", err)
+	}
+	return nil
+}
+
+// UpdateAgentThreadStatus 更新 Agent 线程状态
+func (db *DB) UpdateAgentThreadStatus(threadID string, status types.AgentThreadStatus, resultSummary, errorMessage string) error {
+	now := time.Now().Unix()
+	_, err := db.conn.Exec(
+		`UPDATE agent_threads SET status = ?, result_summary = ?, error_message = ?, updated_at = ? WHERE id = ?`,
+		string(status), nullableString(resultSummary), nullableString(errorMessage), now, threadID,
+	)
+	if err != nil {
+		return fmt.Errorf("update agent thread status failed: %w", err)
+	}
+	return nil
+}
+
+// ListAgentThreads 查询会话下所有 Agent 线程
+func (db *DB) ListAgentThreads(sessionID string) ([]types.AgentThread, error) {
+	rows, err := db.conn.Query(
+		`SELECT id, session_id, thread_id, agent_name, agent_role, COALESCE(parent_thread_id, ''), status,
+		        COALESCE(result_summary, ''), COALESCE(error_message, ''), created_at, updated_at
+		 FROM agent_threads WHERE session_id = ? ORDER BY created_at ASC`, sessionID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var threads []types.AgentThread
+	for rows.Next() {
+		t, err := scanAgentThread(rows)
+		if err != nil {
+			return nil, err
+		}
+		threads = append(threads, t)
+	}
+	return threads, rows.Err()
+}
+
+// ============================================================================
 // 辅助函数
 // ============================================================================
 
@@ -738,6 +818,22 @@ func scanSessionEvent(scanner sessionEventScanner) (types.SessionEvent, error) {
 	}
 	event.Data = data
 	return event, nil
+}
+
+func scanAgentThread(scanner goalScanner) (types.AgentThread, error) {
+	var t types.AgentThread
+	var status string
+	var createdAt int64
+	var updatedAt int64
+	if err := scanner.Scan(&t.ID, &t.SessionID, &t.ThreadID, &t.AgentName, &t.AgentRole,
+		&t.ParentThreadID, &status, &t.ResultSummary, &t.ErrorMessage,
+		&createdAt, &updatedAt); err != nil {
+		return t, err
+	}
+	t.Status = types.AgentThreadStatus(status)
+	t.CreatedAt = time.Unix(createdAt, 0)
+	t.UpdatedAt = time.Unix(updatedAt, 0)
+	return t, nil
 }
 
 func scanGoalRecord(scanner goalScanner) (*GoalRecord, error) {
