@@ -15,13 +15,30 @@ import (
 
 // AgentResult 子 Agent 执行结果
 type AgentResult struct {
-	ThreadID   string
-	AgentName  string
-	AgentRole  string
-	Status     types.AgentThreadStatus
-	Summary    string
-	Error      string
-	FinishedAt time.Time
+	ThreadID    string
+	AgentName   string
+	AgentRole   string
+	Status      types.AgentThreadStatus
+	Summary     string
+	Error       string
+	FinishedAt  time.Time
+	Timeout     bool
+	DurationMs  int64
+}
+
+// RunResult 一次编排运行的全部结果
+type RunResult struct {
+	SessionID      string
+	ParentThreadID string
+	Tasks          []string
+	Profiles       []string
+	Results        []AgentResult
+	StartedAt      time.Time
+	FinishedAt     time.Time
+	Timeout        bool
+	LimitReached   bool
+	LimitKind      string
+	TotalDurationMs int64
 }
 
 // Orchestrator 多 Agent 编排器
@@ -142,26 +159,39 @@ func (o *Orchestrator) Spawn(
 		harness.WithThreadID(threadID),
 	)
 
+	governance := o.GovernancePolicy()
+	parentCtx, parentCancel := context.WithTimeout(context.Background(), time.Duration(governance.MaxDurationSeconds)*time.Second)
+	defer parentCancel()
+
 	go func() {
 		defer o.registry.Unregister(state.ID)
+		defer parentCancel()
 
 		state.Status = StatusRunning
 		if o.db != nil && threadRec != nil {
 			o.db.UpdateAgentThreadStatus(threadRec.ID, types.AgentThreadRunning, "", "")
 		}
 
-		ctx := context.Background()
+		start := time.Now()
 		msgs := []types.Message{
 			{Role: "user", Parts: []types.ContentPart{types.TextContent{Text: task}}},
 		}
-		finalMsgs, runErr := h.Run(ctx, msgs)
+		finalMsgs, runErr := h.Run(parentCtx, msgs)
+		elapsed := time.Since(start)
 		var summary string
 		var threadStatus types.AgentThreadStatus
 		var errMsg string
+		timeout := false
 
 		if runErr != nil {
-			threadStatus = types.AgentThreadFailed
-			errMsg = runErr.Error()
+			if parentCtx.Err() != nil {
+				threadStatus = types.AgentThreadStopped
+				errMsg = fmt.Sprintf("运行超时（%s）: %s", elapsed.Round(time.Second), runErr.Error())
+				timeout = true
+			} else {
+				threadStatus = types.AgentThreadFailed
+				errMsg = runErr.Error()
+			}
 			if len(finalMsgs) > 0 {
 				if last := finalMsgs[len(finalMsgs)-1]; last.Role == "assistant" {
 					summary = extractText(last)
@@ -177,6 +207,21 @@ func (o *Orchestrator) Spawn(
 			if summary == "" {
 				summary = task + " — 已完成"
 			}
+		}
+
+		if timeout && o.db != nil {
+			o.db.AppendSessionEvent(&types.SessionEvent{
+				SessionID: sessionID,
+				ThreadID:  threadID,
+				Type:      types.SessionEventSessionStatus,
+				Data: map[string]any{
+					"status":          string(threadStatus),
+					"reason":          "timeout",
+					"duration_ms":     elapsed.Milliseconds(),
+					"failure_summary": governance.FailureSummary("运行超时"),
+					"governance":      governance,
+				},
+			})
 		}
 
 		state.Status = StatusStopped
@@ -247,44 +292,111 @@ func (o *Orchestrator) SpawnParallel(
 	return states, threads, nil
 }
 
-// CollectAndSummarize 汇总所有子 Agent 结果
-func CollectAndSummarize(threads []*types.AgentThread) string {
-	if len(threads) == 0 {
+// BuildRunSummary 生成结构化中文失败摘要
+func BuildRunSummary(result *RunResult) string {
+	if result == nil || len(result.Results) == 0 {
 		return "无子 Agent 任务"
 	}
-	summary := fmt.Sprintf("## 子 Agent 执行汇总 (%d 个线程)\n\n", len(threads))
-	for _, t := range threads {
-		if t == nil {
-			continue
-		}
-		statusIcon := "✓"
-		switch t.Status {
+	completed := 0
+	failed := 0
+	stopped := 0
+	timeout := 0
+	var lines []string
+
+	lines = append(lines, fmt.Sprintf("## 多 Agent 编排摘要 (%d 个线程)", len(result.Results)))
+	if result.Timeout {
+		lines = append(lines, "> ⏱ 运行超时，部分 Agent 未完成。")
+	}
+	if result.LimitReached {
+		lines = append(lines, fmt.Sprintf("> ⚠ 触发 %s 上限停止。", result.LimitKind))
+	}
+	lines = append(lines, "")
+
+	for _, r := range result.Results {
+		icon := "✓"
+		switch r.Status {
 		case types.AgentThreadCompleted:
-			statusIcon = "✓"
+			completed++
+			icon = "✓"
+		case types.AgentThreadStopped:
+			stopped++
+			icon = "⏱"
 		case types.AgentThreadFailed:
-			statusIcon = "✗"
-		case types.AgentThreadRunning, types.AgentThreadPending:
-			statusIcon = "○"
+			failed++
+			icon = "✗"
 		case types.AgentThreadAborted:
-			statusIcon = "⊘"
+			stopped++
+			icon = "⊘"
+		default:
+			stopped++
+			icon = "○"
 		}
-		summary += fmt.Sprintf("- %s **%s** (%s): %s\n", statusIcon, t.AgentName, t.AgentRole, t.Status)
-		if t.ResultSummary != "" {
-			if len(t.ResultSummary) > 200 {
-				summary += fmt.Sprintf("  > %s...\n", t.ResultSummary[:200])
-			} else {
-				summary += fmt.Sprintf("  > %s\n", t.ResultSummary)
-			}
+		duration := ""
+		if r.DurationMs > 0 {
+			duration = fmt.Sprintf(" (%s)", time.Duration(r.DurationMs)*time.Millisecond)
 		}
-		if t.ErrorMessage != "" {
-			if len(t.ErrorMessage) > 100 {
-				summary += fmt.Sprintf("  ⚠ %s...\n", t.ErrorMessage[:100])
-			} else {
-				summary += fmt.Sprintf("  ⚠ %s\n", t.ErrorMessage)
+		lines = append(lines, fmt.Sprintf("- %s **%s** (%s): %s%s", icon, r.AgentName, r.AgentRole, r.Status, duration))
+		if r.Summary != "" {
+			s := r.Summary
+			if len(s) > 200 {
+				s = s[:200] + "..."
 			}
+			lines = append(lines, fmt.Sprintf("  > %s", s))
+		}
+		if r.Error != "" && r.Status != types.AgentThreadCompleted {
+			e := r.Error
+			if len(e) > 120 {
+				e = e[:120] + "..."
+			}
+			lines = append(lines, fmt.Sprintf("  ⚠ %s", e))
 		}
 	}
-	return summary
+	lines = append(lines, "")
+
+	// 状态汇总
+	lines = append(lines, fmt.Sprintf("| 状态 | 数量 |"))
+	lines = append(lines, "|------|------|")
+	if completed > 0 {
+		lines = append(lines, fmt.Sprintf("| ✓ 已完成 | %d |", completed))
+	}
+	if failed > 0 {
+		lines = append(lines, fmt.Sprintf("| ✗ 失败 | %d |", failed))
+	}
+	if stopped > 0 {
+		lines = append(lines, fmt.Sprintf("| ⏱/⊘ 已停止 | %d |", stopped))
+	}
+	if timeout > 0 {
+		lines = append(lines, fmt.Sprintf("| ⏱ 超时 | %d |", timeout))
+	}
+	lines = append(lines, "")
+
+	// 建议下一步
+	lines = append(lines, "### 建议下一步")
+	if timeout > 0 || stopped > 0 {
+		if len(result.Tasks) > 2 {
+			lines = append(lines, "- 建议减少并发 Agent 数量，降低编排复杂度。")
+		}
+		lines = append(lines, "- 可将任务拆分为更小的独立步骤，分批运行。")
+		lines = append(lines, "- 检查当前治理边界：`POST /api/agent/run` 先 dry_run 查看预算。")
+	} else if failed > 0 {
+		lines = append(lines, "- 查看失败线程的错误信息，修正输入后重试。")
+		lines = append(lines, "- 确认任务描述清晰、路径和依赖明确。")
+	} else {
+		lines = append(lines, "- 所有 Agent 已完成，可查看各线程摘要。")
+	}
+
+	return stringsJoin(lines, "\n")
+}
+
+func stringsJoin(lines []string, sep string) string {
+	if len(lines) == 0 {
+		return ""
+	}
+	result := lines[0]
+	for _, l := range lines[1:] {
+		result += sep + l
+	}
+	return result
 }
 
 func extractText(msg types.Message) string {

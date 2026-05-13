@@ -368,6 +368,7 @@ const (
 	AgentThreadCompleted AgentThreadStatus = "completed"
 	AgentThreadFailed    AgentThreadStatus = "failed"
 	AgentThreadAborted   AgentThreadStatus = "aborted"
+	AgentThreadStopped   AgentThreadStatus = "stopped"
 )
 
 // AgentThread 持久化的 Agent 线程元数据

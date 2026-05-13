@@ -132,6 +132,20 @@
 - 已通过针对性测试：`go test -count=1 ./internal/agent`、`go test -count=1 ./internal/db -run "TestAgentThreadCreateUpdateList"`、`go test -count=1 ./internal/app -run "Test(HandleAgentThreadsIncludesGovernance|HandleAgentAbortWritesGovernanceEvent|ChatPageManagedAgentGovernanceMarkers|ChatPageManagedAgent(EventCardMarkers|ReviewMarkers|DraftEntryMarkers))$"`、`git diff --check`。
 - 下一步仍是 Phase 6.4.2：在治理基线之上接真实后端编排运行入口和更完整的超时/上限触发执行路径。
 
+### 2026-05-13（Phase 6.4.3 超时/上限自动停止 + 失败摘要）
+- **Orchestrator 超时控制**：每个子 Agent goroutine 使用 `context.WithTimeout` 绑定治理策略 `MaxDurationSeconds`，超时自动停止并写入 `session.status` 事件。
+- **后台收集器**：`handleAgentRun` 中新增结果收集 goroutine，每 2s 轮询线程状态，全部完成后调用 `BuildRunSummary` 产出结构化中文摘要并写入 DB 事件。
+  - 摘要含 ✓/✗/⏱/⊘ 状态图标、已完成/失败/已停止统计表、建议下一步。
+  - 收集器本身也有治理超时兜底，超时后标记未完成线程为 `stopped`。
+- **新类型**：`types.AgentThreadStopped`（`"stopped"`）用于超时停止状态，区别于 `aborted`。
+- **BuildRunSummary**：替代 `CollectAndSummarize`，产出完整中文 Markdown 摘要：
+  - 线程列表含状态图标、摘要截断（200 字）、错误截断（120 字）。
+  - 状态汇总表（已完成/失败/已停止）。
+  - 智能建议：多任务建议减少并发/拆分；单失败建议修正重试；全完成确认。
+- **前端**：`stopped` 线程卡片紫色边框 + 紫色状态标签（`.agent-card.stopped` / `.agent-card-status.stopped`）。
+- **测试**：新增 6 个 `TestBuildRunSummary*` + 1 个治理摘要测试，覆盖全部完成/超时/混合失败/空结果场景。
+- 验证通过：`go build ./...`、`go test -count=1 ./...`（20 包全绿）。
+
 ### 2026-05-13（Phase 6.4.2 后端编排入口 + 前端治理运行按钮）
 - **后端**：新增 `POST /api/agent/run` API 端点，支持 `{session_id, task, roles, dry_run}` 请求体。
   - 默认 roles: `["worker", "reviewer"]`，支持 `coordinator`、`worker`、`reviewer` 三种角色。
