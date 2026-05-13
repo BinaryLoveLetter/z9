@@ -15,35 +15,53 @@ import (
 
 // AgentResult 子 Agent 执行结果
 type AgentResult struct {
-	ThreadID    string
-	AgentName   string
-	AgentRole   string
-	Status      types.AgentThreadStatus
-	Summary     string
-	Error       string
-	FinishedAt  time.Time
+	ThreadID   string
+	AgentName  string
+	AgentRole  string
+	Status     types.AgentThreadStatus
+	Summary    string
+	Error      string
+	FinishedAt time.Time
 }
 
 // Orchestrator 多 Agent 编排器
 // 一级 delegation：coordinator 创建子线程并行执行，不递归创建孙 Agent
 type Orchestrator struct {
-	registry *Registry
-	db       *db.DB
-	mailbox  *Mailbox
+	registry   *Registry
+	db         *db.DB
+	mailbox    *Mailbox
+	governance GovernancePolicy
 }
 
 // NewOrchestrator 创建编排器
 func NewOrchestrator(reg *Registry, database *db.DB) *Orchestrator {
 	return &Orchestrator{
-		registry: reg,
-		db:       database,
-		mailbox:  NewMailbox(),
+		registry:   reg,
+		db:         database,
+		mailbox:    NewMailbox(),
+		governance: DefaultGovernancePolicy(0),
 	}
 }
 
 // HasDB 是否绑定了数据库（用于持久化）
 func (o *Orchestrator) HasDB() bool {
 	return o.db != nil
+}
+
+// SetGovernancePolicy updates the run-level policy used before spawning agents.
+func (o *Orchestrator) SetGovernancePolicy(policy GovernancePolicy) {
+	if o == nil {
+		return
+	}
+	o.governance = policy.Normalize()
+}
+
+// GovernancePolicy returns the normalized run-level policy.
+func (o *Orchestrator) GovernancePolicy() GovernancePolicy {
+	if o == nil {
+		return DefaultGovernancePolicy(0)
+	}
+	return o.governance.Normalize()
 }
 
 // Spawn 启动一个子 Agent 线程
@@ -60,6 +78,17 @@ func (o *Orchestrator) Spawn(
 	permMode types.PermissionMode,
 	permChecker types.PermissionChecker,
 ) (*State, *types.AgentThread, error) {
+	activeAgents := 0
+	if o.registry != nil {
+		activeAgents = o.registry.Count()
+	}
+	if err := o.GovernancePolicy().Validate(GovernanceRequest{
+		AgentCount:        activeAgents + 1,
+		ToolCallsPerAgent: maxToolCallsPerTurn,
+	}); err != nil {
+		return nil, nil, err
+	}
+
 	profile := GetProfile(profileName)
 	if profile == nil {
 		return nil, nil, fmt.Errorf("unknown agent profile: %s", profileName)
@@ -174,6 +203,16 @@ func (o *Orchestrator) SpawnParallel(
 ) ([]*State, []*types.AgentThread, error) {
 	if len(tasks) != len(profileNames) {
 		return nil, nil, fmt.Errorf("tasks and profileNames must have same length: %d vs %d", len(tasks), len(profileNames))
+	}
+	activeAgents := 0
+	if o.registry != nil {
+		activeAgents = o.registry.Count()
+	}
+	if err := o.GovernancePolicy().Validate(GovernanceRequest{
+		AgentCount:        activeAgents + len(tasks),
+		ToolCallsPerAgent: maxToolCallsPerTurn,
+	}); err != nil {
+		return nil, nil, err
 	}
 
 	var mu sync.Mutex

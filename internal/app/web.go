@@ -22,6 +22,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/z9-ai/z9/internal/agent"
 	"github.com/z9-ai/z9/internal/commands"
 	"github.com/z9-ai/z9/internal/config"
 	"github.com/z9-ai/z9/internal/goal"
@@ -191,6 +192,23 @@ type webLogSummary struct {
 	RecentPermissions int      `json:"recent_permissions"`
 	LastPermission    string   `json:"last_permission,omitempty"`
 	LastHook          string   `json:"last_hook,omitempty"`
+}
+
+type webAgentGovernance struct {
+	Mode                 string `json:"mode"`
+	MaxAgents            int    `json:"max_agents"`
+	MaxEvents            int    `json:"max_events"`
+	MaxDurationSeconds   int    `json:"max_duration_seconds"`
+	MaxToolCallsPerAgent int    `json:"max_tool_calls_per_agent"`
+	ActiveAgents         int    `json:"active_agents"`
+	SessionThreads       int    `json:"session_threads,omitempty"`
+	RunningThreads       int    `json:"running_threads,omitempty"`
+	PendingThreads       int    `json:"pending_threads,omitempty"`
+	CurrentEvents        int    `json:"current_events,omitempty"`
+	RemainingAgents      int    `json:"remaining_agents"`
+	RemainingEvents      int    `json:"remaining_events"`
+	Summary              string `json:"summary"`
+	StopReason           string `json:"stop_reason,omitempty"`
 }
 
 type webCredentialSummary struct {
@@ -653,7 +671,7 @@ func (s *webServer) handleAgentThreads(w http.ResponseWriter, r *http.Request) {
 	if threads == nil {
 		threads = []types.AgentThread{}
 	}
-	json.NewEncoder(w).Encode(map[string]any{"ok": true, "threads": threads})
+	json.NewEncoder(w).Encode(map[string]any{"ok": true, "threads": threads, "governance": s.agentGovernanceForSession(sessionID)})
 }
 
 func (s *webServer) handleAgentAbort(w http.ResponseWriter, r *http.Request) {
@@ -663,7 +681,9 @@ func (s *webServer) handleAgentAbort(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	type req struct {
-		ThreadID string `json:"thread_id"`
+		ThreadID      string `json:"thread_id"`
+		SessionID     string `json:"session_id,omitempty"`
+		AgentThreadID string `json:"agent_thread_id,omitempty"`
 	}
 	var body req
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
@@ -671,6 +691,8 @@ func (s *webServer) handleAgentAbort(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	body.ThreadID = strings.TrimSpace(body.ThreadID)
+	body.SessionID = strings.TrimSpace(body.SessionID)
+	body.AgentThreadID = strings.TrimSpace(body.AgentThreadID)
 	if body.ThreadID == "" {
 		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "thread_id required"})
 		return
@@ -679,11 +701,54 @@ func (s *webServer) handleAgentAbort(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "db not available"})
 		return
 	}
+	thread, _ := s.app.DB.GetAgentThread(body.ThreadID)
 	if err := s.app.DB.UpdateAgentThreadStatus(body.ThreadID, types.AgentThreadAborted, "", "用户手动中断"); err != nil {
 		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
 		return
 	}
-	json.NewEncoder(w).Encode(map[string]any{"ok": true, "action": "aborted", "thread_id": body.ThreadID})
+	sessionID := body.SessionID
+	agentThreadID := body.AgentThreadID
+	if thread != nil {
+		if sessionID == "" {
+			sessionID = thread.SessionID
+		}
+		if agentThreadID == "" {
+			agentThreadID = thread.ThreadID
+		}
+	}
+	summary := s.appendAgentAbortEvent(sessionID, agentThreadID, "用户手动中断")
+	resp := map[string]any{"ok": true, "action": "aborted", "thread_id": body.ThreadID}
+	if summary != "" {
+		resp["summary"] = summary
+	}
+	json.NewEncoder(w).Encode(resp)
+}
+
+func (s *webServer) appendAgentAbortEvent(sessionID, threadID, reason string) string {
+	if s == nil || s.app == nil || s.app.DB == nil || strings.TrimSpace(sessionID) == "" {
+		return ""
+	}
+	maxToolCalls := 0
+	if s.cfg != nil {
+		maxToolCalls = s.cfg.MaxToolCallsPerTurn
+	}
+	if s.app.Config != nil && s.app.Config.MaxToolCallsPerTurn > 0 {
+		maxToolCalls = s.app.Config.MaxToolCallsPerTurn
+	}
+	policy := agent.DefaultGovernancePolicy(maxToolCalls)
+	summary := policy.FailureSummary(reason)
+	_, _ = s.app.DB.AppendSessionEvent(&types.SessionEvent{
+		SessionID: sessionID,
+		ThreadID:  threadID,
+		Type:      types.SessionEventSessionStatus,
+		Data: map[string]any{
+			"status":          string(types.AgentThreadAborted),
+			"reason":          reason,
+			"failure_summary": summary,
+			"governance":      s.agentGovernanceForSession(sessionID),
+		},
+	})
+	return summary
 }
 
 func (s *webServer) handleEnvProfiles(w http.ResponseWriter, r *http.Request) {
@@ -2401,6 +2466,65 @@ func webCredentialSummaryFor(cfg *config.Config) webCredentialSummary {
 	return out
 }
 
+func (s *webServer) agentGovernanceForSession(sessionID string) webAgentGovernance {
+	maxToolCalls := 0
+	if s != nil && s.cfg != nil {
+		maxToolCalls = s.cfg.MaxToolCallsPerTurn
+	}
+	if s != nil && s.app != nil && s.app.Config != nil && s.app.Config.MaxToolCallsPerTurn > 0 {
+		maxToolCalls = s.app.Config.MaxToolCallsPerTurn
+	}
+	policy := agent.DefaultGovernancePolicy(maxToolCalls).Normalize()
+	out := webAgentGovernance{
+		Mode:                 policy.Mode,
+		MaxAgents:            policy.MaxAgents,
+		MaxEvents:            policy.MaxEvents,
+		MaxDurationSeconds:   policy.MaxDurationSeconds,
+		MaxToolCallsPerAgent: policy.MaxToolCallsPerAgent,
+		RemainingAgents:      policy.MaxAgents,
+		RemainingEvents:      policy.MaxEvents,
+		Summary:              policy.LimitText(),
+	}
+	if s == nil || s.app == nil {
+		return out
+	}
+	if s.app.AgentRegistry != nil {
+		out.ActiveAgents = s.app.AgentRegistry.Count()
+		out.RemainingAgents = clampNonNegative(policy.MaxAgents - out.ActiveAgents)
+		if out.ActiveAgents >= policy.MaxAgents {
+			out.StopReason = "已达到 Agent 上限"
+		}
+	}
+	if sessionID != "" && s.app.DB != nil {
+		if threads, err := s.app.DB.ListAgentThreads(sessionID); err == nil {
+			out.SessionThreads = len(threads)
+			for _, thread := range threads {
+				switch thread.Status {
+				case types.AgentThreadRunning:
+					out.RunningThreads++
+				case types.AgentThreadPending:
+					out.PendingThreads++
+				}
+			}
+		}
+		if latest, err := s.app.DB.LatestSessionEvent(sessionID); err == nil && latest != nil {
+			out.CurrentEvents = int(latest.Position)
+			out.RemainingEvents = clampNonNegative(policy.MaxEvents - out.CurrentEvents)
+			if out.CurrentEvents >= policy.MaxEvents && out.StopReason == "" {
+				out.StopReason = "已达到事件上限"
+			}
+		}
+	}
+	return out
+}
+
+func clampNonNegative(v int) int {
+	if v < 0 {
+		return 0
+	}
+	return v
+}
+
 func webStepEvent(status, title string) map[string]any {
 	status = strings.TrimSpace(status)
 	title = strings.TrimSpace(title)
@@ -2417,6 +2541,7 @@ func webStepEvent(status, title string) map[string]any {
 
 func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
+	sessionID := strings.TrimSpace(r.URL.Query().Get("session_id"))
 
 	type commandInfo struct {
 		Name         string `json:"name"`
@@ -2428,24 +2553,25 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 		Priority     int    `json:"priority"`
 	}
 	type statusInfo struct {
-		Model          string                        `json:"model"`
-		Provider       string                        `json:"provider"`
-		WorkingDir     string                        `json:"working_dir"`
-		PermissionMode string                        `json:"permission_mode"`
-		SandboxLevel   string                        `json:"sandbox_level"`
-		MaxTurns       int                           `json:"max_turns"`
-		Commands       []commandInfo                 `json:"commands"`
-		Hooks          commands.HookSummary          `json:"hooks"`
-		Skills         commands.SkillSummary         `json:"skills"`
-		Sandbox        commands.SandboxSummary       `json:"sandbox"`
-		LSP            commands.LSPSummary           `json:"lsp"`
-		MCP            commands.MCPSummary           `json:"mcp"`
-		GoalScheduler  commands.GoalSchedulerSummary `json:"goal_scheduler"`
-		Goals          []commands.GoalInfo           `json:"goals"`
-		Git            webGitSummary                 `json:"git"`
-		Logs           webLogSummary                 `json:"logs"`
-		Credentials    webCredentialSummary          `json:"credentials"`
-		History        webHistorySummary             `json:"history"`
+		Model           string                        `json:"model"`
+		Provider        string                        `json:"provider"`
+		WorkingDir      string                        `json:"working_dir"`
+		PermissionMode  string                        `json:"permission_mode"`
+		SandboxLevel    string                        `json:"sandbox_level"`
+		MaxTurns        int                           `json:"max_turns"`
+		Commands        []commandInfo                 `json:"commands"`
+		Hooks           commands.HookSummary          `json:"hooks"`
+		Skills          commands.SkillSummary         `json:"skills"`
+		Sandbox         commands.SandboxSummary       `json:"sandbox"`
+		LSP             commands.LSPSummary           `json:"lsp"`
+		MCP             commands.MCPSummary           `json:"mcp"`
+		GoalScheduler   commands.GoalSchedulerSummary `json:"goal_scheduler"`
+		Goals           []commands.GoalInfo           `json:"goals"`
+		Git             webGitSummary                 `json:"git"`
+		Logs            webLogSummary                 `json:"logs"`
+		AgentGovernance webAgentGovernance            `json:"agent_governance"`
+		Credentials     webCredentialSummary          `json:"credentials"`
+		History         webHistorySummary             `json:"history"`
 	}
 
 	out := statusInfo{
@@ -2462,15 +2588,16 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 			ByScope: map[string]int{},
 			Skills:  []commands.SkillInfo{},
 		},
-		Sandbox:       commands.SandboxSummary{Level: "unknown", Driver: "unknown"},
-		LSP:           commands.LSPSummary{},
-		MCP:           commands.MCPSummary{Servers: []commands.MCPServerInfo{}},
-		GoalScheduler: commands.GoalSchedulerSummary{State: "stopped"},
-		Goals:         []commands.GoalInfo{},
-		Git:           webGitSummary{Branch: "unknown", Files: []webGitFileSummary{}},
-		Logs:          webLogSummary{RecentErrors: []string{}},
-		Credentials:   webCredentialSummaryFor(s.cfg),
-		History:       webHistorySummary{TestRuns: []webHistoryTestRun{}, Diagnostics: []webHistoryDiagnostic{}},
+		Sandbox:         commands.SandboxSummary{Level: "unknown", Driver: "unknown"},
+		LSP:             commands.LSPSummary{},
+		MCP:             commands.MCPSummary{Servers: []commands.MCPServerInfo{}},
+		GoalScheduler:   commands.GoalSchedulerSummary{State: "stopped"},
+		Goals:           []commands.GoalInfo{},
+		Git:             webGitSummary{Branch: "unknown", Files: []webGitFileSummary{}},
+		Logs:            webLogSummary{RecentErrors: []string{}},
+		AgentGovernance: s.agentGovernanceForSession(sessionID),
+		Credentials:     webCredentialSummaryFor(s.cfg),
+		History:         webHistorySummary{TestRuns: []webHistoryTestRun{}, Diagnostics: []webHistoryDiagnostic{}},
 	}
 	if s.cfg != nil {
 		if s.cfg.WorkingDir != "" {
@@ -2555,6 +2682,7 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	out.Git = webGitSummaryFor(out.WorkingDir)
 	out.Logs = s.runtimeLogSummary(out.Hooks)
+	out.AgentGovernance = s.agentGovernanceForSession(sessionID)
 	out.Credentials = webCredentialSummaryFor(s.cfg)
 	if len(out.LSP.Diagnostics) > 0 {
 		s.recordDiagnosticsHistory(out.LSP.Diagnostics)
@@ -4334,6 +4462,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
 .hints{display:flex;flex-wrap:wrap;gap:7px}.welcome-actions{display:flex;flex-wrap:wrap;gap:7px}.welcome-hidden{display:none}.hint{padding:6px 12px;border-radius:6px;font-size:12px;background:var(--bg3);border:1px solid var(--border);cursor:pointer;color:var(--text2)}.hint:hover{border-color:var(--accent);color:var(--text)}
 .panel-summary{padding:8px 12px;gap:6px}.panel-summary-body{line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.panel-summary-actions{gap:5px}.panel-summary-action{padding:3px 7px}
 .evt-tools,.agent-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px}.evt-filter,.agent-filter{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:999px;padding:3px 8px;font-size:11px;cursor:pointer}.evt-filter:hover,.agent-filter:hover{border-color:var(--accent);color:var(--text)}.evt-filter.active,.agent-filter.active{background:var(--accent);border-color:var(--accent);color:#fff}.evt-filter-label,.agent-filter-label{font-size:11px;color:var(--text2);font-family:var(--mono);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.evt-row.error{border-color:rgba(248,81,73,.38);background:rgba(248,81,73,.04);border-radius:6px;padding:6px}.agent-card.selected{border-color:var(--accent);box-shadow:0 0 0 1px rgba(88,166,255,.16);background:rgba(88,166,255,.06)}.agent-card-rel{font-size:10px;color:var(--text2);font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.agent-card-actions .primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.agent-governance{border:1px solid var(--border);border-radius:6px;background:rgba(13,17,23,.62);padding:8px;margin-bottom:8px;display:grid;gap:5px}.agent-gov-row{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;color:var(--text2)}.agent-gov-row b{font-family:var(--mono);font-size:11px;color:var(--text);font-weight:600;text-align:right}.agent-gov-row.warn b{color:var(--orange)}.agent-gov-row.error b{color:var(--red)}
 .evt-row{scroll-margin-top:12px}.evt-row.highlight{background:rgba(88,166,255,.06);border-color:rgba(88,166,255,.45);border-radius:6px;padding:7px 8px}.evt-row.tool-pair{background:rgba(210,153,29,.03);border-radius:6px;padding:6px 8px}.evt-head{display:flex;align-items:center;gap:6px;min-width:0;margin-bottom:2px}.evt-title{font-size:11px;font-weight:700;color:var(--text);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.evt-badge{font-size:9px;color:var(--text2);border:1px solid var(--border);border-radius:999px;padding:1px 6px;white-space:nowrap}.evt-badge.error{color:var(--red);border-color:rgba(248,81,73,.45)}.evt-badge.warn{color:var(--orange);border-color:rgba(210,153,29,.45)}.evt-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.evt-actions{display:flex;gap:5px;flex-wrap:wrap;margin-top:4px}.evt-action{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:6px;padding:2px 6px;font-size:10px;cursor:pointer}.evt-action:hover{border-color:var(--accent);color:var(--text)}.evt-action.primary{background:var(--accent);border-color:var(--accent);color:#fff}.evt-detail{margin-top:5px}.evt-detail>summary{cursor:pointer;font-size:10px;color:var(--text2);list-style:none}.evt-detail>summary::-webkit-details-marker{display:none}.evt-detail>summary::before{content:'+';display:inline-block;width:10px;color:var(--accent)}.evt-detail[open]>summary::before{content:'-'}.evt-detail-body{margin-top:4px;padding:6px;border:1px solid var(--border);border-radius:6px;background:rgba(1,4,9,.35);font-family:var(--mono);font-size:10px;line-height:1.45;white-space:pre-wrap;word-break:break-word;max-height:220px;overflow:auto}
 .mb{margin-bottom:18px;animation:fadeIn .2s ease;display:flex;flex-direction:column;align-items:flex-start;gap:5px}
 .mb.user{align-items:flex-end}
@@ -4547,6 +4676,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
             <div class="metric"><div class="m-k">Goal 队列</div><div class="m-v" id="rtGoalQueue">0 个排队</div></div>
             <div class="metric"><div class="m-k">Hooks</div><div class="m-v" id="rtHooks">0 个已加载</div></div>
             <div class="metric"><div class="m-k">最近 Hook</div><div class="m-v" id="rtHookLast">无</div></div>
+            <div class="metric"><div class="m-k">Agent 治理</div><div class="m-v" id="rtAgentGovernance">未加载</div></div>
           </div>
         </div>
         <div class="metric-group">
@@ -4715,6 +4845,11 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
     </div>
     <div class="sec" data-panel="agents">
       <div class="sec-hd"><span>Agent 线程</span><span id="agentThreadCount">0</span></div>
+      <div class="agent-governance" id="agentGovernance">
+        <div class="agent-gov-row"><span>运行边界</span><b id="agentGovLimits">未加载</b></div>
+        <div class="agent-gov-row"><span>当前预算</span><b id="agentGovBudget">-</b></div>
+        <div class="agent-gov-row" id="agentGovStopRow"><span>停止原因</span><b id="agentGovStop">无</b></div>
+      </div>
       <div class="agent-tools" id="agentFilters"></div>
       <div class="agent-list" id="agentList"><div class="empty">暂无活跃 Agent 线程</div></div>
     </div>
@@ -4770,6 +4905,7 @@ var eventHighlightTimer=null;
 var eventsPollTimer=null;
 var agentThreads=[];
 var selectedAgentThreadID='';
+var agentGovernance=null;
 var currentGoalStepRun=null;
 var stepRunReviews=[];
 var stepRunSeq=0;
@@ -5208,7 +5344,7 @@ function initSidebarPanels(d){
   setText('sideSysPrompt','系统提示词加载中...');
   setText('sideTools','初始化中...');
   setText('sideSkills','检测中...');
-  fetch('/api/status').then(function(r){return r.json();}).then(function(s){
+  fetch('/api/status?session_id='+encodeURIComponent(sid)).then(function(r){return r.json();}).then(function(s){
     if(s.provider){setText('sideProvider',[s.provider,s.model].filter(Boolean).join(' / '));setText('sideModel',s.model);}
     if(s.tools){var t=s.tools.map(function(x){return x.name||x}).join(', ');setText('sideTools',t||'无');}
     if(s.skills){setText('sideSkills',s.skills.join(', ')||'无');}
@@ -5769,7 +5905,9 @@ function fetchAgentThreads(){
   xhrJSON('GET','/api/agent/threads?session_id='+encodeURIComponent(sid),null,function(data){
     if(!data||!data.ok)return;
     agentThreads=data.threads||[];
+    agentGovernance=data.governance||agentGovernance;
     renderAgentThreads(agentThreads);
+    renderAgentGovernance(agentGovernance);
     renderEventFilters();
     if(inspectorTab==='agents'||inspectorTab==='events')renderPanelSummary();
   });
@@ -5878,6 +6016,7 @@ function renderAgentThreads(threads){
   var host=document.getElementById('agentList');if(!host)return;
   host.innerHTML='';
   renderAgentFilters();
+  renderAgentGovernance(agentGovernance);
   if(!threads||!threads.length){host.innerHTML='<div class="empty">暂无活跃 Agent 线程</div>';setText('agentThreadCount','0');return;}
   setText('agentThreadCount',threads.length);
   threads.sort(function(a,b){return (b.created_at||0)-(a.created_at||0);});
@@ -5904,6 +6043,31 @@ function renderAgentThreads(threads){
     host.appendChild(card);
   }
 }
+function agentGovernanceSummary(gov){
+  gov=gov||{};
+  var maxAgents=Number(gov.max_agents)||0;
+  var maxEvents=Number(gov.max_events)||0;
+  var duration=Number(gov.max_duration_seconds)||0;
+  var calls=Number(gov.max_tool_calls_per_agent)||0;
+  if(!maxAgents&&!maxEvents&&!duration&&!calls)return '未加载';
+  var mins=duration?Math.round(duration/60):0;
+  return maxAgents+' Agent / '+maxEvents+' 事件 / '+mins+' 分钟 / '+calls+' 工具';
+}
+function renderAgentGovernance(gov){
+  gov=gov||{};
+  setText('rtAgentGovernance',agentGovernanceSummary(gov));
+  setText('agentGovLimits',agentGovernanceSummary(gov));
+  var budget='剩余 '+(gov.remaining_agents!=null?gov.remaining_agents:'-')+' Agent / '+(gov.remaining_events!=null?gov.remaining_events:'-')+' 事件';
+  var active=Number(gov.active_agents)||0;
+  var running=Number(gov.running_threads)||0;
+  var pending=Number(gov.pending_threads)||0;
+  if(active||running||pending)budget+='；活跃 '+active+'，运行 '+running+'，等待 '+pending;
+  setText('agentGovBudget',budget);
+  var stop=String(gov.stop_reason||'');
+  setText('agentGovStop',stop||'无');
+  var row=document.getElementById('agentGovStopRow');
+  if(row)row.className='agent-gov-row '+(stop?'error':'');
+}
 function renderAgentFilters(){
   var host=document.getElementById('agentFilters');if(!host)return;
   host.innerHTML='';
@@ -5922,8 +6086,8 @@ function renderAgentFilters(){
 }
 function abortAgentThread(dbID,threadID){
   if(!confirm('确认中断 Agent 线程 '+threadID+' ?'))return;
-  xhrJSON('POST','/api/agent/abort',{thread_id:dbID},function(data){
-    if(data&&data.ok)fetchAgentThreads();
+  xhrJSON('POST','/api/agent/abort',{thread_id:dbID,session_id:sid,agent_thread_id:threadID},function(data){
+    if(data&&data.ok){fetchAgentThreads();fetchEvents();}
     else alert('中断失败: '+(data&&data.error||'unknown'));
   });
 }
@@ -6483,7 +6647,7 @@ function preferredCommands(){
   return ['/help','/review','/doctor','/model','/history','/compact','/clear','/init','/goal'];
 }
 function refreshStatus(){
-  xhrJSON('GET','/api/status',null,function(data){
+  xhrJSON('GET','/api/status?session_id='+encodeURIComponent(sid),null,function(data){
     statusData=data&&typeof data==='object'?data:{commands:[]};
     if(!statusData.commands)statusData.commands=[];
     renderStatus();
@@ -6707,6 +6871,8 @@ function renderStatus(){
   var goalScheduler=d.goal_scheduler||{};
   setText('rtGoalScheduler',statusLabel(goalScheduler.state||'stopped'));
   setText('rtGoalQueue',(goalScheduler.queued||0)+' 个排队');
+  agentGovernance=d.agent_governance||agentGovernance;
+  renderAgentGovernance(agentGovernance);
   var schedBtn=document.getElementById('goalSchedulerToggle');
   if(schedBtn){
     var isRunning=String(goalScheduler.state||'').toLowerCase()==='running';
@@ -6857,9 +7023,9 @@ function inspectorPanelSummary(tab){
     },
     agents:{
       title:'Agent 线程',
-      tone:'ready',
+      tone:agentGovernance&&agentGovernance.stop_reason?'warn':'ready',
       status:(agentThreads&&agentThreads.length?agentThreads.length+' 个线程':'暂无线程'),
-      body:selectedAgentThreadID?('正在查看 '+selectedAgentThreadID+' 的事件'):('点击任一线程即可跳到对应事件复盘。'),
+      body:(agentGovernance?('边界 '+agentGovernanceSummary(agentGovernance)+'；'):'')+(selectedAgentThreadID?('正在查看 '+selectedAgentThreadID+' 的事件'):('点击任一线程即可跳到对应事件复盘。')),
       actions:[['刷新线程','fetchAgentThreads',true],['清除筛选','clearEventThreadFilter']]
     }
   };

@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/z9-ai/z9/internal/agent"
 	"github.com/z9-ai/z9/internal/commands"
 	"github.com/z9-ai/z9/internal/config"
 	"github.com/z9-ai/z9/internal/db"
@@ -612,17 +613,18 @@ func TestHandleStatus(t *testing.T) {
 			Type        string `json:"type"`
 			Category    string `json:"category"`
 		} `json:"commands"`
-		Hooks         commands.HookSummary          `json:"hooks"`
-		Skills        commands.SkillSummary         `json:"skills"`
-		Sandbox       commands.SandboxSummary       `json:"sandbox"`
-		LSP           commands.LSPSummary           `json:"lsp"`
-		MCP           commands.MCPSummary           `json:"mcp"`
-		GoalScheduler commands.GoalSchedulerSummary `json:"goal_scheduler"`
-		Goals         []commands.GoalInfo           `json:"goals"`
-		Git           webGitSummary                 `json:"git"`
-		Logs          webLogSummary                 `json:"logs"`
-		Credentials   webCredentialSummary          `json:"credentials"`
-		History       webHistorySummary             `json:"history"`
+		Hooks           commands.HookSummary          `json:"hooks"`
+		Skills          commands.SkillSummary         `json:"skills"`
+		Sandbox         commands.SandboxSummary       `json:"sandbox"`
+		LSP             commands.LSPSummary           `json:"lsp"`
+		MCP             commands.MCPSummary           `json:"mcp"`
+		GoalScheduler   commands.GoalSchedulerSummary `json:"goal_scheduler"`
+		Goals           []commands.GoalInfo           `json:"goals"`
+		Git             webGitSummary                 `json:"git"`
+		Logs            webLogSummary                 `json:"logs"`
+		AgentGovernance webAgentGovernance            `json:"agent_governance"`
+		Credentials     webCredentialSummary          `json:"credentials"`
+		History         webHistorySummary             `json:"history"`
 	}
 	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
 		t.Fatalf("decode status: %v", err)
@@ -702,6 +704,9 @@ func TestHandleStatus(t *testing.T) {
 	}
 	if got.Logs.RecentErrors == nil {
 		t.Fatalf("expected log summary: %#v", got.Logs)
+	}
+	if got.AgentGovernance.MaxAgents != 4 || got.AgentGovernance.MaxEvents != 500 || got.AgentGovernance.Summary == "" {
+		t.Fatalf("expected agent governance summary: %#v", got.AgentGovernance)
 	}
 	if got.Credentials.Provider == "" {
 		t.Fatalf("expected credential summary: %#v", got.Credentials)
@@ -2699,6 +2704,42 @@ func TestChatPageManagedAgentEventCardMarkers(t *testing.T) {
 	}
 }
 
+func TestChatPageManagedAgentGovernanceMarkers(t *testing.T) {
+	required := []string{
+		".agent-governance{border:1px solid var(--border)",
+		`id="rtAgentGovernance"`,
+		`id="agentGovernance"`,
+		`id="agentGovLimits"`,
+		`id="agentGovBudget"`,
+		`id="agentGovStop"`,
+		"var agentGovernance=null",
+		"function agentGovernanceSummary",
+		"function renderAgentGovernance",
+		"agentGovernance=data.governance||agentGovernance",
+		"agentGovernance=d.agent_governance||agentGovernance",
+		"运行边界",
+		"当前预算",
+		"停止原因",
+		"Agent 治理",
+		"/api/agent/abort',{thread_id:dbID,session_id:sid,agent_thread_id:threadID}",
+		"fetchEvents();",
+	}
+	for _, marker := range required {
+		if !strings.Contains(chatPage, marker) {
+			t.Fatalf("chat page missing managed agent governance marker %q", marker)
+		}
+	}
+	forbidden := []string{
+		"renderAgentGovernance(agentGovernance);doSend()",
+		"abortAgentThread(dbID,threadID);doSend()",
+	}
+	for _, marker := range forbidden {
+		if strings.Contains(chatPage, marker) {
+			t.Fatalf("managed agent governance controls should not auto-send, found %q", marker)
+		}
+	}
+}
+
 func TestChatPageManagedAgentDraftEntryMarkers(t *testing.T) {
 	required := []string{
 		`onclick="draftMultiAgentTask()"`,
@@ -3196,6 +3237,123 @@ func TestHandleSessionEventsReadsIncrementalEvents(t *testing.T) {
 	}
 	if got.Events[0].Position != 2 || got.Events[1].Position != 3 || got.Latest != 3 {
 		t.Fatalf("unexpected event positions: latest=%d events=%#v", got.Latest, got.Events)
+	}
+}
+
+func TestHandleAgentThreadsIncludesGovernance(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+
+	session, err := database.CreateSession(nil, "agent governance")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	if _, err := database.AppendSessionEvent(&types.SessionEvent{
+		SessionID: session.ID,
+		ThreadID:  "agent-worker-1",
+		Type:      types.SessionEventSessionStatus,
+		Data:      map[string]any{"status": "running"},
+	}); err != nil {
+		t.Fatalf("append event: %v", err)
+	}
+	thread := &types.AgentThread{
+		SessionID: session.ID,
+		ThreadID:  "agent-worker-1",
+		AgentName: "worker",
+		AgentRole: "实现",
+		Status:    types.AgentThreadRunning,
+	}
+	if err := database.CreateAgentThread(thread); err != nil {
+		t.Fatalf("create thread: %v", err)
+	}
+	srv := &webServer{
+		app: &App{DB: database, AgentRegistry: agent.NewRegistry(), Config: &config.Config{MaxToolCallsPerTurn: 6}},
+		cfg: &config.Config{MaxToolCallsPerTurn: 6},
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/api/agent/threads?session_id="+session.ID, nil)
+	rr := httptest.NewRecorder()
+	srv.handleAgentThreads(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d", rr.Code)
+	}
+	var got struct {
+		OK         bool                `json:"ok"`
+		Threads    []types.AgentThread `json:"threads"`
+		Governance webAgentGovernance  `json:"governance"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode threads: %v", err)
+	}
+	if !got.OK || len(got.Threads) != 1 {
+		t.Fatalf("unexpected threads payload: %#v", got)
+	}
+	if got.Governance.MaxAgents != 4 || got.Governance.MaxToolCallsPerAgent != 6 {
+		t.Fatalf("unexpected governance policy: %#v", got.Governance)
+	}
+	if got.Governance.SessionThreads != 1 || got.Governance.RunningThreads != 1 || got.Governance.CurrentEvents != 1 {
+		t.Fatalf("unexpected governance counts: %#v", got.Governance)
+	}
+}
+
+func TestHandleAgentAbortWritesGovernanceEvent(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+
+	session, err := database.CreateSession(nil, "agent abort")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	thread := &types.AgentThread{
+		SessionID: session.ID,
+		ThreadID:  "agent-reviewer-1",
+		AgentName: "reviewer",
+		AgentRole: "审查",
+		Status:    types.AgentThreadRunning,
+	}
+	if err := database.CreateAgentThread(thread); err != nil {
+		t.Fatalf("create thread: %v", err)
+	}
+	srv := &webServer{
+		app: &App{DB: database, AgentRegistry: agent.NewRegistry(), Config: &config.Config{MaxToolCallsPerTurn: 5}},
+		cfg: &config.Config{MaxToolCallsPerTurn: 5},
+	}
+
+	body := fmt.Sprintf(`{"thread_id":"%s","session_id":"%s","agent_thread_id":"%s"}`, thread.ID, session.ID, thread.ThreadID)
+	req := httptest.NewRequest(http.MethodPost, "/api/agent/abort", strings.NewReader(body))
+	rr := httptest.NewRecorder()
+	srv.handleAgentAbort(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d", rr.Code)
+	}
+	updated, err := database.GetAgentThread(thread.ID)
+	if err != nil {
+		t.Fatalf("get updated thread: %v", err)
+	}
+	if updated.Status != types.AgentThreadAborted {
+		t.Fatalf("expected aborted thread, got %s", updated.Status)
+	}
+	events, err := database.ListSessionEvents(session.ID, types.SessionEventFilter{Limit: 10})
+	if err != nil {
+		t.Fatalf("list events: %v", err)
+	}
+	if len(events) != 1 || events[0].ThreadID != thread.ThreadID || events[0].Type != types.SessionEventSessionStatus {
+		t.Fatalf("expected abort governance event, got %#v", events)
+	}
+	data, ok := events[0].Data.(map[string]any)
+	if !ok {
+		t.Fatalf("expected map data, got %T", events[0].Data)
+	}
+	if data["status"] != string(types.AgentThreadAborted) || !strings.Contains(fmt.Sprint(data["failure_summary"]), "用户手动中断") {
+		t.Fatalf("unexpected abort event data: %#v", data)
 	}
 }
 

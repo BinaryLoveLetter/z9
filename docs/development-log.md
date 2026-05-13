@@ -1,5 +1,49 @@
 # Z9 开发记录
 
+## 2026-05-14 Managed Agents Phase 6.4.1: 运行治理基线
+
+### 完成内容
+
+1. Run-level 治理策略
+   - 新增 `agent.GovernancePolicy`、`GovernanceRequest`、`GovernanceError`。
+   - 默认策略为保守模式：最多 4 个 Agent、500 条事件、15 分钟、每 Agent 8 次工具调用。
+   - 当应用配置已有 `MaxToolCallsPerTurn` 时，治理策略会沿用该工具调用上限。
+2. Orchestrator 入口校验
+   - `Spawn` 和 `SpawnParallel` 在创建子 Agent 前先校验治理预算。
+   - 并发 Agent 数或每 Agent 工具调用数超限时，直接返回结构化治理错误。
+   - 这一轮先做运行前治理基线，不自动开启真实多 Agent 编排。
+3. Web 可视化
+   - `/api/status` 新增 `agent_governance`。
+   - `/api/agent/threads` 返回当前会话治理快照：线程数、运行/等待数、当前事件位置、剩余 Agent 与事件预算。
+   - Runtime 概览新增 `Agent 治理` 指标。
+   - Agent 面板新增 `运行边界`、`当前预算`、`停止原因`。
+4. 中断复盘
+   - Agent 中断请求携带 `session_id` 和 `agent_thread_id`。
+   - 后端将中断状态、治理快照和中文失败摘要写入 Session Event Log。
+   - 中断成功后前端刷新 Agent 线程与事件时间线，方便继续复盘。
+
+### 自检结果
+
+```powershell
+gofmt -w internal/agent/orchestrator.go internal/agent/governance.go internal/agent/governance_test.go internal/app/web.go internal/app/web_test.go internal/db/db.go internal/db/db_test.go
+go test -count=1 ./internal/agent
+go test -count=1 ./internal/db -run "TestAgentThreadCreateUpdateList"
+go test -count=1 ./internal/app -run "Test(HandleAgentThreadsIncludesGovernance|HandleAgentAbortWritesGovernanceEvent|ChatPageManagedAgentGovernanceMarkers|ChatPageManagedAgent(EventCardMarkers|ReviewMarkers|DraftEntryMarkers))$"
+git diff --check
+```
+
+结果：阶段性测试通过。完整验证在提交前执行。
+
+### 密钥处理
+
+- 未写入真实 API key、token、password、bearer 值。
+- 新增治理与中断事件只记录配置上限、线程 id、状态和脱敏摘要。
+
+### 当前位置
+
+- Managed Agents Phase 6.4.1 已完成代码实现并进入完整验证。
+- Phase 6.4 仍有后续：真实后端编排运行入口、超时/事件上限触发路径、更完整的 run 级停止与失败摘要。
+
 ## 2026-05-13 Managed Agents Phase 6.3: 事件卡片复盘增强
 
 ### 完成内容

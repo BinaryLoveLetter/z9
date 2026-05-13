@@ -583,6 +583,14 @@ func TestAgentThreadCreateUpdateList(t *testing.T) {
 	if len(threads) != 0 {
 		t.Fatalf("expected 0 threads for nonexistent session, got %d", len(threads))
 	}
+
+	gotThread, err := database.GetAgentThread(thread1.ID)
+	if err != nil {
+		t.Fatalf("GetAgentThread failed: %v", err)
+	}
+	if gotThread.ThreadID != thread1.ThreadID || gotThread.SessionID != session.ID {
+		t.Fatalf("GetAgentThread mismatch: %#v", gotThread)
+	}
 }
 
 func TestEnvironmentProfileCRUD(t *testing.T) {

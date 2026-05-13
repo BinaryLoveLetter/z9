@@ -1,6 +1,6 @@
 # Z9 下一阶段开发方案
 
-## 2026-05-13 Managed Agents 当前状态与下一阶段
+## 2026-05-14 Managed Agents 当前状态与下一阶段
 
 ### 已完成
 
@@ -13,6 +13,7 @@
 - Phase 6.1: Agent 线程与事件时间线联动筛选，旧 Goal NULL 计数字段启动兼容。
 - Phase 6.2: 多 Agent 安全启动入口，欢迎区与 Command Center 可生成协作草稿，不自动发送、不自动运行。
 - Phase 6.3: 事件卡片复盘增强，事件时间线已支持中文卡片、工具链折叠、错误优先、position 跳转和脱敏详情。
+- Phase 6.4.1: 运行治理基线，新增保守预算、治理 API/UI 暴露，以及中断事件中文失败摘要。
 
 ### 当前结论
 
@@ -52,9 +53,9 @@
    - 错误事件置顶入口与 position 跳转。
    - 将 usage/context/status 事件压缩为中文摘要卡片。
 3. Phase 6.4: 运行治理
-   - 后端暴露保守默认编排入口：coordinator 拆解、worker 执行、reviewer 自审。
-   - 增加 max agents、max events、max duration 的 run-level 保护。
-   - 中断/超时写入事件日志，并生成中文失败摘要。
+   - Phase 6.4.1 已完成：增加 max agents、max events、max duration、max tool calls 的 run-level 治理基线。
+   - 下一步 Phase 6.4.2：后端暴露保守默认编排入口：coordinator 拆解、worker 执行、reviewer 自审。
+   - 后续 Phase 6.4.3：超时/上限触发写入事件日志，并生成更完整的中文失败摘要。
 
 ### Phase 6.3 完成记录：事件卡片复盘增强
 
@@ -74,13 +75,13 @@
    - 增加 Web marker 测试覆盖中文化、折叠、错误入口、position 跳转。
    - HTTP smoke 检查页面标记、脚本解析、`/api/status` 无 key-like 泄露。
 
-### Phase 6.4 详细执行计划：运行治理与真实编排入口
+### Phase 6.4 执行计划：运行治理与真实编排入口
 
 目标：
 - 在 Phase 6.2 的安全草稿入口和 Phase 6.3 的复盘能力之上，开始收敛真实多 Agent 编排入口。
 - 入口必须默认保守、可中断、可复盘，不允许无上限并发或无上限事件写入。
 
-1. Run-level 治理模型
+1. Run-level 治理模型 ✅
    - 新增运行配置：`max_agents`、`max_events`、`max_duration`、`max_tool_calls_per_agent`。
    - 默认值使用保守配置，优先保证本地项目不会被长时间或高并发任务拖住。
    - 将实际限制写入运行事件，便于复盘时知道本轮 run 的边界。
@@ -89,17 +90,36 @@
    - 入口接收明确任务文本，不直接读取或提交 API Key、Token、密码、私密值。
    - 与现有 Agent Thread / Session Event Log 绑定，每个子 Agent 都有 thread_id 与父子关系。
 3. 中断、超时与失败摘要
-   - 运行超时或触达事件/Agent 上限时写入 `session.status` 或 `error` 事件。
-   - 生成简短中文失败摘要，包括触发的限制、已完成线程、失败线程和建议下一步。
+   - 已完成手动中断写入 `session.status` 事件与治理快照。
+   - 待完成：运行超时或触达事件/Agent 上限时写入 `session.status` 或 `error` 事件。
+   - 待完成：生成包含已完成线程、失败线程和建议下一步的完整中文失败摘要。
    - 保证中断后事件时间线仍能复盘到最后一条稳定事件。
-4. Web 控制面
-   - 在 Inspector Agent 面板展示 run 级限制、剩余预算和中断原因。
+4. Web 控制面 ✅ / 继续增强
+   - 已完成：在 Inspector Agent 面板展示 run 级限制、剩余预算和中断原因。
    - 多 Agent 入口继续保持“草稿优先”，真实运行按钮需要明确标识运行边界。
    - 运行中展示可停止状态，停止后跳转到事件复盘。
 5. 验证与安全
-   - 增加 orchestration 单元测试和 Web marker 测试。
-   - 覆盖上限触发、超时、中断、失败摘要、事件写入和线程父子关系。
+   - 已增加治理策略、API 和 Web marker 测试。
+   - 待补齐真实编排入口后覆盖上限触发、超时、完整失败摘要、事件写入和线程父子关系。
    - 继续执行 `go test -count=1 ./...`、`go vet ./...`、`go build ./...`、`git diff --check`、HTTP smoke 与密钥扫描。
+
+### Phase 6.4.2 建议下一步：真实后端编排入口
+
+1. 新增 Web API
+   - `POST /api/agent/run` 或复用 `/api/start` 的明确 `source=multi-agent-run`。
+   - 请求体包含 `session_id`、任务文本、可选角色列表和是否 dry-run。
+   - 后端先执行治理校验，返回本轮 run 的治理边界。
+2. 最小编排链路
+   - 创建 root/coordinator thread，写入 `session.status` 事件。
+   - 由 coordinator 生成 worker/reviewer 任务，先限制在 2-3 个子 Agent 内。
+   - 使用现有 Agent Thread / Orchestrator / Harness 组合，不引入新表结构。
+3. 前端入口
+   - 保留草稿入口为默认。
+   - 在草稿来源条或 Agent 面板提供明确的“按治理边界运行”按钮。
+   - 运行前展示 max agents / max events / max duration / max tool calls。
+4. 验证
+   - 覆盖 dry-run、治理拒绝、成功创建线程、事件写入、手动中断。
+   - HTTP smoke 检查 `/api/status`、`/api/agent/threads` 和事件时间线标记。
 
 ## 阶段目标
 

@@ -822,6 +822,20 @@ func (db *DB) UpdateAgentThreadStatus(threadID string, status types.AgentThreadS
 	return nil
 }
 
+// GetAgentThread 查询单个 Agent 线程记录
+func (db *DB) GetAgentThread(id string) (*types.AgentThread, error) {
+	row := db.conn.QueryRow(
+		`SELECT id, session_id, thread_id, agent_name, agent_role, COALESCE(parent_thread_id, ''), status,
+		        COALESCE(result_summary, ''), COALESCE(error_message, ''), created_at, updated_at
+		 FROM agent_threads WHERE id = ?`, id,
+	)
+	t, err := scanAgentThread(row)
+	if err != nil {
+		return nil, err
+	}
+	return &t, nil
+}
+
 // ListAgentThreads 查询会话下所有 Agent 线程
 func (db *DB) ListAgentThreads(sessionID string) ([]types.AgentThread, error) {
 	rows, err := db.conn.Query(
