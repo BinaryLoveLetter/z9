@@ -758,6 +758,37 @@ func TestVaultEntryCRUD(t *testing.T) {
 	}
 }
 
+func TestGoalScanAllowsLegacyNullOutcomeCounters(t *testing.T) {
+	database, err := Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("Connect failed: %v", err)
+	}
+	defer database.Close()
+
+	now := time.Now().Unix()
+	_, err = database.Conn().Exec(
+		`INSERT INTO goals (
+			id, description, status, turn_count, token_count, token_budget,
+			wall_clock_ms, time_budget_ms, started_at, last_active_at,
+			checkpoint_token, max_iterations, iteration_count, created_at, updated_at
+		 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?)`,
+		"legacy-null-goal", "legacy goal", string(goal.StatusActive),
+		0, 0, 0, 0, 0, now, now, 0, now, now,
+	)
+	if err != nil {
+		t.Fatalf("insert legacy goal failed: %v", err)
+	}
+
+	rec, err := database.GetGoal("legacy-null-goal")
+	if err != nil {
+		t.Fatalf("GetGoal failed for legacy NULL counters: %v", err)
+	}
+	snap := rec.Goal.Snapshot()
+	if snap.MaxIterations != 0 || snap.IterationCount != 0 {
+		t.Fatalf("legacy NULL counters should default to zero, got max=%d iteration=%d", snap.MaxIterations, snap.IterationCount)
+	}
+}
+
 func TestClearMessages(t *testing.T) {
 	database, err := Connect(t.TempDir())
 	if err != nil {

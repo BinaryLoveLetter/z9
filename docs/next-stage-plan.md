@@ -10,6 +10,7 @@
 - Phase 4: EnvironmentProfile / Sandbox 收敛。
 - Phase 5: Vault / Credential Reference Model。
 - 自审加固：事件日志并发追加与事件 API 增量读取测试已补齐。
+- Phase 6.1: Agent 线程与事件时间线联动筛选，旧 Goal NULL 计数字段启动兼容。
 
 ### 当前结论
 
@@ -21,10 +22,10 @@
 1. Agent 协作视图
    - 在 Web Inspector 中展示 coordinator / worker / reviewer 之间的父子关系。
    - 将 Agent Thread 状态、最近事件、结果摘要合并到同一视图。
-   - 支持按线程筛选事件时间线。
+   - 支持按线程筛选事件时间线。（Phase 6.1 已完成基础联动）
 2. 事件复盘体验
    - 把 `user.message`、`agent.message`、`agent.tool_use`、`agent.tool_result`、`error` 转成中文可读事件卡。
-   - 支持错误优先筛选、工具调用折叠、按 position 跳转。
+   - 支持错误优先筛选、工具调用折叠、按 position 跳转。（Phase 6.1 已完成类型筛选，折叠/跳转待做）
    - 保持敏感字段脱敏。
 3. 多 Agent 启动入口
    - 在 Command Center 增加“多 Agent 处理当前任务”入口。
@@ -36,6 +37,20 @@
 5. 验证
    - 增加 Web marker/API 测试、agent orchestration 测试、事件筛选测试。
    - 继续执行 `go test -count=1 ./...`、`go vet ./...`、`go build ./...`、`git diff --check` 和密钥扫描。
+
+### Phase 6 剩余建议顺序
+
+1. Phase 6.2: 多 Agent 启动入口
+   - Command Center 增加“多 Agent 处理当前任务”。
+   - 后端暴露保守默认编排入口：coordinator 拆解、worker 执行、reviewer 自审。
+   - 前端填入可编辑草稿，不自动发送。
+2. Phase 6.3: 事件卡片复盘增强
+   - 工具调用/结果按 call_id 成对折叠。
+   - 错误事件置顶入口与 position 跳转。
+   - 将 usage/context/status 事件压缩成轻量系统行。
+3. Phase 6.4: 运行治理
+   - 增加 max agents、max events、max duration 的 run-level 保护。
+   - 中断/超时写入事件日志，并生成中文失败摘要。
 
 ## 阶段目标
 

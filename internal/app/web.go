@@ -4302,6 +4302,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
 .welcome-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.wtile{border:1px solid var(--border);border-radius:8px;background:var(--bg2);padding:9px;display:grid;gap:4px;min-width:0}.wt-k{font-size:11px;color:var(--text2);text-transform:uppercase}.wt-v,.wt-s{font-family:var(--mono);font-size:13px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wt-s{font-size:12px;color:var(--text2)}.wtile.warn{border-color:rgba(210,153,29,.45)}.wtile.error{border-color:rgba(248,81,73,.45)}
 .hints{display:flex;flex-wrap:wrap;gap:7px}.welcome-actions{display:flex;flex-wrap:wrap;gap:7px}.welcome-hidden{display:none}.hint{padding:6px 12px;border-radius:6px;font-size:12px;background:var(--bg3);border:1px solid var(--border);cursor:pointer;color:var(--text2)}.hint:hover{border-color:var(--accent);color:var(--text)}
 .panel-summary{padding:8px 12px;gap:6px}.panel-summary-body{line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.panel-summary-actions{gap:5px}.panel-summary-action{padding:3px 7px}
+.evt-tools,.agent-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px}.evt-filter,.agent-filter{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:999px;padding:3px 8px;font-size:11px;cursor:pointer}.evt-filter:hover,.agent-filter:hover{border-color:var(--accent);color:var(--text)}.evt-filter.active,.agent-filter.active{background:var(--accent);border-color:var(--accent);color:#fff}.evt-filter-label,.agent-filter-label{font-size:11px;color:var(--text2);font-family:var(--mono);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.evt-row.error{border-color:rgba(248,81,73,.38);background:rgba(248,81,73,.04);border-radius:6px;padding:6px}.agent-card.selected{border-color:var(--accent);box-shadow:0 0 0 1px rgba(88,166,255,.16);background:rgba(88,166,255,.06)}.agent-card-rel{font-size:10px;color:var(--text2);font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.agent-card-actions .primary{background:var(--accent);border-color:var(--accent);color:#fff}
 .mb{margin-bottom:18px;animation:fadeIn .2s ease;display:flex;flex-direction:column;align-items:flex-start;gap:5px}
 .mb.user{align-items:flex-end}
 .msg-head{display:flex;align-items:center;gap:7px;max-width:min(90%,820px);font-size:11px;color:var(--text2);line-height:1}.msg-role{font-weight:700;color:var(--text)}.msg-state{font-family:var(--mono);font-size:10px;border:1px solid var(--border);border-radius:999px;padding:1px 6px;color:var(--text2);white-space:nowrap}.mb.user .msg-head{max-width:min(75%,720px);justify-content:flex-end}.mb.user .msg-role{color:var(--accent)}.mb.streaming .msg-state{color:var(--accent);border-color:rgba(88,166,255,.45);background:rgba(88,166,255,.07)}.mb.done .msg-state{color:var(--green);border-color:rgba(63,185,80,.45);background:rgba(63,185,80,.07)}
@@ -4677,10 +4678,12 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
     </div>
     <div class="sec" data-panel="events">
       <div class="sec-hd"><span>事件时间线</span><span id="eventCount">0</span></div>
+      <div class="evt-tools" id="eventFilters"></div>
       <div class="evt-timeline" id="evtTimeline"><div class="empty">运行会话后显示事件</div></div>
     </div>
     <div class="sec" data-panel="agents">
       <div class="sec-hd"><span>Agent 线程</span><span id="agentThreadCount">0</span></div>
+      <div class="agent-tools" id="agentFilters"></div>
       <div class="agent-list" id="agentList"><div class="empty">暂无活跃 Agent 线程</div></div>
     </div>
     <div class="sec" data-panel="runtime">
@@ -4726,7 +4729,12 @@ var activeGoal=null;
 var stepDetailEditor=null;
 var pendingGoalStepRun=null;
 var eventLatestPos=0;
+var sessionEvents=[];
+var eventTypeFilter='all';
+var eventThreadFilter='';
 var eventsPollTimer=null;
+var agentThreads=[];
+var selectedAgentThreadID='';
 var currentGoalStepRun=null;
 var stepRunReviews=[];
 var stepRunSeq=0;
@@ -5618,6 +5626,7 @@ function openInspectorPanel(tab){
 
 function safeText(v){return v==null||v===''?'-':String(v);}
 function escHtml(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+function escJS(s){return String(s||'').replace(/\\/g,'\\\\').replace(/'/g,"\\'").replace(/\r?\n/g,' ');}
 function timeLabel(ts){if(!ts)return '-';var d=new Date((typeof ts==='number'&&ts<1e12)?ts*1000:ts);return d.toLocaleTimeString();}
 function setText(id,v){var el=document.getElementById(id);if(el)el.textContent=safeText(v);}
 function setSandboxStatus(d){
@@ -5652,28 +5661,83 @@ function fetchEvents(){
   xhrJSON('GET','/api/session/events?session_id='+encodeURIComponent(sid)+'&after='+eventLatestPos+'&limit=50',null,function(data){
     if(!data||!data.ok&&data.ok!==undefined&&!data.events)return;
     var events=data.events||[];
-    if(events.length)renderEventTimeline(events,true);
+    if(events.length){
+      mergeSessionEvents(events);
+      if(sessionEvents.length>500)sessionEvents=sessionEvents.slice(sessionEvents.length-500);
+      renderEventTimeline(sessionEvents,false);
+    }else if(inspectorTab==='events'||inspectorTab==='agents'){
+      renderEventTimeline(sessionEvents,false);
+    }
     if(typeof data.latest_position==='number'&&data.latest_position>eventLatestPos)eventLatestPos=data.latest_position;
-    setText('eventCount',eventLatestPos);
-    if(inspectorTab==='events')renderPanelSummary();
+    if(inspectorTab==='events'||inspectorTab==='agents')renderPanelSummary();
   });
 }
 function resetEventTimeline(){
   eventLatestPos=0;
+  sessionEvents=[];
+  eventTypeFilter='all';
+  eventThreadFilter='';
+  selectedAgentThreadID='';
   var host=document.getElementById('evtTimeline');if(host)host.innerHTML='<div class="empty">运行会话后显示事件</div>';
+  renderEventFilters();
   setText('eventCount','0');
 }
 function fetchAgentThreads(){
   if(!sid)return;
   xhrJSON('GET','/api/agent/threads?session_id='+encodeURIComponent(sid),null,function(data){
     if(!data||!data.ok)return;
-    renderAgentThreads(data.threads||[]);
-    if(inspectorTab==='agents')renderPanelSummary();
+    agentThreads=data.threads||[];
+    renderAgentThreads(agentThreads);
+    renderEventFilters();
+    if(inspectorTab==='agents'||inspectorTab==='events')renderPanelSummary();
   });
+}
+function selectAgentThread(threadID){
+  selectedAgentThreadID=threadID||'';
+  eventThreadFilter=selectedAgentThreadID;
+  setInspectorTab('events');
+  renderAgentThreads(agentThreads);
+  renderEventTimeline(sessionEvents,false);
+  renderEventFilters();
+}
+function setEventTypeFilter(type){
+  eventTypeFilter=type||'all';
+  renderEventTimeline(sessionEvents,false);
+  renderEventFilters();
+  renderPanelSummary();
+}
+function clearEventThreadFilter(){
+  selectedAgentThreadID='';
+  eventThreadFilter='';
+  renderAgentThreads(agentThreads);
+  renderEventTimeline(sessionEvents,false);
+  renderEventFilters();
+  renderPanelSummary();
+}
+function clearEventFilters(){
+  eventTypeFilter='all';
+  clearEventThreadFilter();
+}
+function mergeSessionEvents(events){
+  var seen={};
+  for(var i=0;i<sessionEvents.length;i++){
+    var old=sessionEvents[i]||{};
+    seen[(old.position||'')+'|'+(old.id||'')]=true;
+  }
+  for(var j=0;j<events.length;j++){
+    var e=events[j]||{};
+    var key=(e.position||'')+'|'+(e.id||'');
+    if(!seen[key]){
+      sessionEvents.push(e);
+      seen[key]=true;
+    }
+  }
+  sessionEvents.sort(function(a,b){return (a.position||0)-(b.position||0);});
 }
 function renderAgentThreads(threads){
   var host=document.getElementById('agentList');if(!host)return;
   host.innerHTML='';
+  renderAgentFilters();
   if(!threads||!threads.length){host.innerHTML='<div class="empty">暂无活跃 Agent 线程</div>';setText('agentThreadCount','0');return;}
   setText('agentThreadCount',threads.length);
   threads.sort(function(a,b){return (b.created_at||0)-(a.created_at||0);});
@@ -5681,18 +5745,39 @@ function renderAgentThreads(threads){
     var t=threads[i];
     var statusLabel={'pending':'等待','running':'运行','completed':'完成','failed':'失败','aborted':'中断'}[t.status]||t.status;
     var card=document.createElement('div');
-    card.className='agent-card '+t.status;
+    var threadID=t.thread_id||'';
+    card.className='agent-card '+t.status+(selectedAgentThreadID&&selectedAgentThreadID===threadID?' selected':'');
     card.innerHTML=
       '<div class="agent-card-top">'+
         '<span class="agent-card-name">'+escHtml(t.agent_name)+'</span>'+
         '<span class="agent-card-role">'+escHtml(t.agent_role)+'</span>'+
         '<span class="agent-card-status '+t.status+'">'+statusLabel+'</span>'+
       '</div>'+
-      '<div class="agent-card-thread">'+escHtml(t.thread_id||'')+'</div>'+
+      '<div class="agent-card-thread">'+escHtml(threadID)+'</div>'+
+      (t.parent_thread_id?'<div class="agent-card-rel">父线程: '+escHtml(t.parent_thread_id)+'</div>':'')+
       (t.result_summary?'<div class="agent-card-summary">'+escHtml(t.result_summary)+'</div>':'')+
       (t.error_message?'<div class="agent-card-error">'+escHtml(t.error_message)+'</div>':'')+
-      ((t.status==='running'||t.status==='pending')?'<div class="agent-card-actions"><button class="mini error-hint" onclick="abortAgentThread(\''+escHtml(t.id)+'\',\''+escHtml(t.thread_id||'')+'\')">中断</button></div>':'');
+      '<div class="agent-card-actions">'+
+        '<button class="mini primary" onclick="selectAgentThread(\''+escJS(threadID)+'\')">查看事件</button>'+
+        ((t.status==='running'||t.status==='pending')?'<button class="mini error-hint" onclick="abortAgentThread(\''+escJS(t.id)+'\',\''+escJS(threadID)+'\')">中断</button>':'')+
+      '</div>';
     host.appendChild(card);
+  }
+}
+function renderAgentFilters(){
+  var host=document.getElementById('agentFilters');if(!host)return;
+  host.innerHTML='';
+  var label=document.createElement('span');
+  label.className='agent-filter-label';
+  label.textContent=selectedAgentThreadID?'已筛选 '+selectedAgentThreadID:'点击线程查看对应事件';
+  host.appendChild(label);
+  if(selectedAgentThreadID){
+    var clear=document.createElement('button');
+    clear.className='agent-filter';
+    clear.type='button';
+    clear.textContent='清除筛选';
+    clear.onclick=clearEventThreadFilter;
+    host.appendChild(clear);
   }
 }
 function abortAgentThread(dbID,threadID){
@@ -5860,16 +5945,19 @@ function fetchVaultEntries(){
 }
 function renderEventTimeline(events,append){
   var host=document.getElementById('evtTimeline');if(!host)return;
-  if(!append){host.innerHTML='';if(!events||!events.length){host.innerHTML='<div class="empty">运行会话后显示事件</div>';return;}}
+  renderEventFilters();
+  var visible=filteredSessionEvents(events||[]);
+  setText('eventCount',visible.length===sessionEvents.length?String(sessionEvents.length):(visible.length+'/'+sessionEvents.length));
+  if(!append){host.innerHTML='';if(!visible.length){host.innerHTML='<div class="empty">'+eventEmptyText()+'</div>';return;}}
   var frag=document.createDocumentFragment();
-  for(var i=0;i<events.length;i++){
-    var e=events[i];
-    var row=document.createElement('div');row.className='evt-row';
+  for(var i=0;i<visible.length;i++){
+    var e=visible[i];
+    var row=document.createElement('div');row.className='evt-row '+evtDotClass(e.type);
     var dotCls=evtDotClass(e.type);
     row.innerHTML='<div class="evt-dot '+dotCls+'"></div>'+
       '<div class="evt-body">'+
         '<div class="evt-type">'+evtTypeLabel(e.type)+(e.thread_id?' &middot; '+escHtml(e.thread_id):'')+'</div>'+
-        '<div class="evt-summary">'+evtSummary(e)+'</div>'+
+        '<div class="evt-summary">'+escHtml(evtSummary(e))+'</div>'+
         '<div class="evt-meta">#'+e.position+' &middot; '+timeLabel(e.created_at)+'</div>'+
       '</div>';
     frag.appendChild(row);
@@ -5880,6 +5968,52 @@ function renderEventTimeline(events,append){
     host.innerHTML='';host.appendChild(frag);
   }
   host.scrollTop=host.scrollHeight;
+}
+function filteredSessionEvents(events){
+  var out=[];
+  for(var i=0;i<events.length;i++){
+    var e=events[i]||{};
+    if(eventTypeFilter&&eventTypeFilter!=='all'&&e.type!==eventTypeFilter)continue;
+    if(eventThreadFilter&&e.thread_id!==eventThreadFilter)continue;
+    out.push(e);
+  }
+  return out;
+}
+function eventEmptyText(){
+  if(eventTypeFilter!=='all'||eventThreadFilter)return '没有符合筛选条件的事件';
+  return '运行会话后显示事件';
+}
+function renderEventFilters(){
+  var host=document.getElementById('eventFilters');if(!host)return;
+  var types=[
+    ['all','全部'],
+    ['agent.message','回复'],
+    ['agent.tool_use','工具'],
+    ['agent.tool_result','结果'],
+    ['error','错误']
+  ];
+  host.innerHTML='';
+  for(var i=0;i<types.length;i++){
+    var type=types[i][0],label=types[i][1];
+    var btn=document.createElement('button');
+    btn.type='button';
+    btn.className='evt-filter '+(eventTypeFilter===type?'active':'');
+    btn.textContent=label;
+    btn.onclick=(function(t){return function(){setEventTypeFilter(t);};})(type);
+    host.appendChild(btn);
+  }
+  if(eventThreadFilter){
+    var thread=document.createElement('span');
+    thread.className='evt-filter-label';
+    thread.textContent='线程 '+eventThreadFilter;
+    host.appendChild(thread);
+    var clear=document.createElement('button');
+    clear.type='button';
+    clear.className='evt-filter';
+    clear.textContent='清除线程';
+    clear.onclick=clearEventThreadFilter;
+    host.appendChild(clear);
+  }
 }
 function evtDotClass(t){
   var m={
@@ -5908,7 +6042,7 @@ function evtSummary(e){
   }
   if(e.type==='agent.tool_use'){
     var n=e.data.name||e.data.tool||'';
-    return '调用: '+escHtml(n);
+    return '调用: '+n;
   }
   if(e.type==='agent.tool_result'){
     var ok=e.data.is_error?'失败':'成功';
@@ -5916,10 +6050,10 @@ function evtSummary(e){
     return ok+(cid?' ('+escHtml(String(cid).slice(0,8))+')':'');
   }
   if(e.type==='error'){
-    return escHtml(String(e.data.error||e.data.message||e.data||'').slice(0,120));
+    return String(e.data.error||e.data.message||e.data||'').slice(0,120);
   }
   if(e.type==='session.status'){
-    return escHtml(String(e.data.status||e.data||'').slice(0,120));
+    return String(e.data.status||e.data||'').slice(0,120);
   }
   var j=JSON.stringify(e.data);return j.length>120?j.slice(0,120)+'...':j;
 }
@@ -6297,16 +6431,16 @@ function inspectorPanelSummary(tab){
     events:{
       title:'事件时间线',
       tone:'ready',
-      status:(eventLatestPos||0)+' 条事件',
-      body:'实时显示会话运行时事件，包括消息、工具调用、错误。',
-      actions:[['刷新事件','fetchEvents',true]]
+      status:filteredSessionEvents(sessionEvents||[]).length+' / '+(eventLatestPos||0)+' 条',
+      body:(eventThreadFilter?'线程 '+eventThreadFilter+'；':'')+'实时显示会话运行时事件，可按类型和 Agent 线程筛选。',
+      actions:[['刷新事件','fetchEvents',true],['清除筛选','clearEventFilters']]
     },
     agents:{
       title:'Agent 线程',
       tone:'ready',
-      status:'5 种角色可用',
-      body:'协调多 Agent 并行执行审查、测试、文档、调研任务。',
-      actions:[['刷新线程','fetchAgentThreads',true]]
+      status:(agentThreads&&agentThreads.length?agentThreads.length+' 个线程':'暂无线程'),
+      body:selectedAgentThreadID?('正在查看 '+selectedAgentThreadID+' 的事件'):('点击任一线程即可跳到对应事件复盘。'),
+      actions:[['刷新线程','fetchAgentThreads',true],['清除筛选','clearEventThreadFilter']]
     }
   };
   return summaries[tab]||summaries.runtime;
@@ -6346,6 +6480,8 @@ function runPanelSummaryAction(fn,arg){
   else if(fn==='setInspectorTab')setInspectorTab(arg||'runtime');
   else if(fn==='fetchEvents')fetchEvents();
   else if(fn==='fetchAgentThreads')fetchAgentThreads();
+  else if(fn==='clearEventThreadFilter')clearEventThreadFilter();
+  else if(fn==='clearEventFilters')clearEventFilters();
 }
 
 function focusElementById(id){

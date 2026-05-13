@@ -72,8 +72,13 @@
 
 ### Phase 1~5 自审加固 ✅
 - **日期**: 2026-05-13
-- **提交**: 本次提交
+- **提交**: `18bddf4`
 - **摘要**: 复查 Managed Agents Phase 1~5 后，修复 Session Event Log 并发追加风险，补齐事件增量 API 回归测试，并确认全量构建、测试、vet 均通过。
+
+### Phase 6.1: Agent 事件复盘联动 ✅
+- **日期**: 2026-05-13
+- **提交**: 本次提交
+- **摘要**: Web Inspector 增加 Agent 线程与事件时间线联动筛选，补齐旧 Goal 记录 NULL 计数字段兼容，确保本地 Web 能正常启动和复盘多 Agent 运行。
 
 ## API Key 与凭证
 > ⚠️ 本节追踪 API Key 的使用位置。绝不写入实际 Key 值。
@@ -95,8 +100,19 @@
 | 2 | LSP server 依赖本机已安装的语言服务器，缺命令时降级跳过 | 🟢 | 已知限制 |
 | 3 | 会话推荐为 TF-IDF 余弦相似度（无外部依赖，比向量索引更轻量） | 🟢 | 已升级 |
 | 4 | Session Event Log 并发追加需保证 position 单调唯一 | 🟢 | 已加固 |
+| 5 | 旧数据库 Goal 的 `max_iterations` / `iteration_count` 可能为 NULL 导致 Web 启动失败 | 🟢 | 已兼容 |
 
 ## 变更日志
+
+### 2026-05-13（Phase 6.1 Agent 事件复盘联动）
+- Web Inspector 的 Agent 面板增加“查看事件”入口，点击线程后自动切到事件面板并筛选对应 `thread_id`。
+- 事件时间线新增类型筛选：全部、回复、工具、结果、错误；支持清除线程筛选，并展示筛选后的计数。
+- 前端保留最多 500 条会话事件并去重合并，避免轮询重复渲染；onclick 参数增加 JS 字符串转义。
+- 兼容旧数据库：`scanGoalRecord` 对 `max_iterations` / `iteration_count` 的 NULL 值按 0 处理，修复本地 Web 启动时的旧数据扫描错误。
+- 新增回归测试：`TestChatPageManagedAgentReviewMarkers`、`TestGoalScanAllowsLegacyNullOutcomeCounters`。
+- 验证通过：`go test -count=1 ./internal/db ./internal/app`、`go test -count=1 ./...`、`go vet ./...`、`go build ./...`、`git diff --check`、diff 级密钥扫描。
+- HTTP smoke：重新启动本地 Web 服务，确认 `/ping` 返回 `ok`，首页包含事件/Agent 联动标记，嵌入脚本解析通过，`/api/status` 未暴露 key-like 值。
+- 浏览器自动化：内置浏览器连接连续超时，已用 HTTP 与脚本解析 smoke 覆盖页面服务与脚本可用性。
 
 ### 2026-05-13（Phase 1~5 自审加固）
 - 检查结果：Phase 1~5 主功能已实现并提交，但发现 Session Event Log 在多 Agent 并发写入同一 DB 实例时，`MAX(position)+1` 存在唯一索引冲突风险。

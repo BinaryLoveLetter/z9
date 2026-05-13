@@ -2601,6 +2601,35 @@ func TestChatPageCommandCenterRankingMarkers(t *testing.T) {
 	}
 }
 
+func TestChatPageManagedAgentReviewMarkers(t *testing.T) {
+	required := []string{
+		"var sessionEvents=[]",
+		"var eventTypeFilter='all'",
+		"var eventThreadFilter=''",
+		"var agentThreads=[]",
+		"var selectedAgentThreadID=''",
+		`<div class="evt-tools" id="eventFilters"></div>`,
+		`<div class="agent-tools" id="agentFilters"></div>`,
+		"function selectAgentThread",
+		"function setEventTypeFilter",
+		"function clearEventThreadFilter",
+		"function clearEventFilters",
+		"function mergeSessionEvents",
+		"function filteredSessionEvents",
+		"function renderEventFilters",
+		"function renderAgentFilters",
+		"function escJS",
+		"查看事件",
+		"清除线程",
+		"点击任一线程即可跳到对应事件复盘",
+	}
+	for _, marker := range required {
+		if !strings.Contains(chatPage, marker) {
+			t.Fatalf("chat page missing managed agent review marker %q", marker)
+		}
+	}
+}
+
 func TestHandleStartEmitsStatusForLocalCommand(t *testing.T) {
 	database, err := db.Connect(t.TempDir())
 	if err != nil {

@@ -1099,8 +1099,8 @@ func scanGoalRecord(scanner goalScanner) (*GoalRecord, error) {
 		stepsJSON          sql.NullString
 		outcomeDescription sql.NullString
 		rubricJSON         sql.NullString
-		maxIterations      int64
-		iterationCount     int64
+		maxIterations      sql.NullInt64
+		iterationCount     sql.NullInt64
 		evaluationJSON     sql.NullString
 		createdAt          int64
 		updatedAt          int64
@@ -1155,8 +1155,12 @@ func scanGoalRecord(scanner goalScanner) (*GoalRecord, error) {
 	if rubricJSON.Valid && rubricJSON.String != "" {
 		g.Rubric = unmarshalRubric(rubricJSON.String)
 	}
-	g.MaxIterations = int(maxIterations)
-	g.IterationCount = int(iterationCount)
+	if maxIterations.Valid {
+		g.MaxIterations = int(maxIterations.Int64)
+	}
+	if iterationCount.Valid {
+		g.IterationCount = int(iterationCount.Int64)
+	}
 	if evaluationJSON.Valid && evaluationJSON.String != "" {
 		g.EvaluationResult = unmarshalEvaluation(evaluationJSON.String)
 	}

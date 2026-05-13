@@ -1,5 +1,51 @@
 # Z9 开发记录
 
+## 2026-05-13 Managed Agents Phase 6.1: Agent 事件复盘联动
+
+### 完成内容
+
+1. Agent 线程到事件时间线联动
+   - Agent 面板中的线程卡片增加 `查看事件` 操作。
+   - 点击后自动切到事件面板，并用该线程的 `thread_id` 筛选事件。
+   - Agent 卡片展示父线程信息，并高亮当前选中的线程。
+2. 事件时间线筛选
+   - 新增事件类型筛选：全部、回复、工具、结果、错误。
+   - 支持线程筛选标签和一键清除。
+   - 面板摘要显示当前筛选数量和总事件位置。
+3. 前端事件缓存与安全
+   - 前端最多保留 500 条 session event，按 position 排序并去重。
+   - 事件摘要统一进行 HTML 转义。
+   - `onclick` 参数增加 JS 字符串转义，避免特殊字符破坏交互。
+4. 旧数据启动兼容
+   - `scanGoalRecord` 对旧数据库中 NULL 的 `max_iterations` / `iteration_count` 按 0 处理。
+   - 修复本地 Web 启动时报 `converting NULL to int64 is unsupported` 的问题。
+
+### 自检结果
+
+```powershell
+go test -count=1 ./internal/db ./internal/app
+go test -count=1 ./...
+go vet ./...
+go build ./...
+git diff --check
+```
+
+结果：全部通过。
+
+### Smoke
+
+- 已重新启动本地 Web 服务：`http://localhost:9876`
+- `/ping` 返回 `ok`。
+- 首页包含 `eventFilters`、`agentFilters`、`selectAgentThread`、`setEventTypeFilter`、`mergeSessionEvents` 等标记。
+- 嵌入脚本通过 Node `new Function(...)` 解析。
+- `/api/status` 未发现 key-like 值泄露。
+- 内置浏览器自动化连接连续超时，因此本轮用 HTTP smoke + 脚本解析替代页面级浏览器 smoke。
+
+### 密钥处理
+
+- 未写入真实 API key、token、password、bearer 值。
+- diff 级密钥扫描通过。
+
 ## 2026-05-13 Managed Agents Phase 1~5 自审加固
 
 ### 检查结果
