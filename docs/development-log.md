@@ -1,5 +1,53 @@
 # Z9 开发记录
 
+## 2026-05-13 Managed Agents Phase 6.2: 多 Agent 安全启动入口
+
+### 完成内容
+
+1. 多 Agent 草稿入口
+   - 欢迎区增加“多 Agent”快捷按钮。
+   - Command Center 增加“多 Agent 处理当前任务”项，并归入 Agent 分组。
+   - 支持通过 `multi agent`、`多智能体`、`协作`、`coordinator`、`tester`、`reviewer` 等别名搜索。
+2. 协作草稿生成
+   - 新增 `multiAgentPromptFromInput`，会把当前输入框内容包装为多 Agent 协作任务。
+   - 默认角色包括 coordinator、explorer、worker、tester、reviewer。
+   - 草稿要求保护用户已有改动，不写入或提交 API Key / Token / 密码 / 私密值，不自动提交、不自动推送。
+3. 安全交互边界
+   - 新增 `draftMultiAgentTask`，只填入输入框并显示草稿来源，不自动发送、不自动运行真实编排。
+   - 入口复用既有 `setDraftSource` 提示，用户需要检查后再手动发送。
+4. 本地 Web 验证便利性
+   - 新增 `Z9_WEB_ADDR` 监听地址覆盖；默认仍为 `:9876`。
+   - 当 `localhost:9876` 已被旧服务占用时，可用备用端口启动当前构建做 smoke。
+
+### 自检结果
+
+```powershell
+go test -count=1 ./internal/app -run "Test(ChatPage(CommandCenterMarkers|ManagedAgentDraftEntryMarkers|ManagedAgentReviewMarkers|TaskLauncherMarkers)|WebListenAddrFromEnvironment|WebDisplayURL)$"
+go test -count=1 ./internal/app
+go test -count=1 ./internal/agent
+go test -count=1 ./...
+go vet ./...
+go build ./...
+git diff --check
+```
+
+结果：全部通过。
+
+### Smoke
+
+- 现有 `localhost:9876` 已有旧 `z9-web` 进程占用，本轮未停止用户现有服务。
+- 使用 `Z9_WEB_ADDR=127.0.0.1:19987` 启动当前构建。
+- `/ping` 返回 `ok`。
+- 首页包含 `draftMultiAgentTask`、`multiAgentPromptFromInput`、`多 Agent 处理当前任务`、`multi-agent-draft` 等标记。
+- 嵌入脚本通过 Node `new Function(...)` 解析。
+- `/api/status` 未发现 key-like 值泄露。
+- 内置浏览器自动化连接超时，因此本轮用 HTTP smoke + 脚本解析替代页面级浏览器 smoke。
+
+### 密钥处理
+
+- 未写入真实 API key、token、password、bearer 值。
+- diff 级密钥扫描通过。
+
 ## 2026-05-13 Managed Agents Phase 6.1: Agent 事件复盘联动
 
 ### 完成内容

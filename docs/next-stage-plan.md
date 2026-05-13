@@ -11,6 +11,7 @@
 - Phase 5: Vault / Credential Reference Model。
 - 自审加固：事件日志并发追加与事件 API 增量读取测试已补齐。
 - Phase 6.1: Agent 线程与事件时间线联动筛选，旧 Goal NULL 计数字段启动兼容。
+- Phase 6.2: 多 Agent 安全启动入口，欢迎区与 Command Center 可生成协作草稿，不自动发送、不自动运行。
 
 ### 当前结论
 
@@ -30,7 +31,7 @@
 3. 多 Agent 启动入口
    - 在 Command Center 增加“多 Agent 处理当前任务”入口。
    - 提供保守默认编排：主 Agent 拆解，worker 执行，reviewer 自审。
-   - 先限制并发数和工具权限，避免不可控自动化。
+   - 前端安全草稿入口已完成；真实后端编排入口与并发/权限限制待 Phase 6.4 收敛。
 4. 运行治理
    - 为多 Agent run 增加 max thread、max event、max duration 保护。
    - 失败时生成简短中文失败摘要，并保留可复盘事件。
@@ -40,17 +41,37 @@
 
 ### Phase 6 剩余建议顺序
 
-1. Phase 6.2: 多 Agent 启动入口
+1. Phase 6.2: 多 Agent 启动入口 ✅
    - Command Center 增加“多 Agent 处理当前任务”。
-   - 后端暴露保守默认编排入口：coordinator 拆解、worker 执行、reviewer 自审。
+   - 欢迎区增加“多 Agent”快捷入口。
    - 前端填入可编辑草稿，不自动发送。
+   - 当前阶段暂不自动运行真实编排，避免入口未治理前产生不可控自动化。
 2. Phase 6.3: 事件卡片复盘增强
    - 工具调用/结果按 call_id 成对折叠。
    - 错误事件置顶入口与 position 跳转。
    - 将 usage/context/status 事件压缩成轻量系统行。
 3. Phase 6.4: 运行治理
+   - 后端暴露保守默认编排入口：coordinator 拆解、worker 执行、reviewer 自审。
    - 增加 max agents、max events、max duration 的 run-level 保护。
    - 中断/超时写入事件日志，并生成中文失败摘要。
+
+### Phase 6.3 详细执行计划：事件卡片复盘增强
+
+1. 事件类型中文化
+   - 为 `agent.message`、`agent.tool_use`、`agent.tool_result`、`error`、`status`、`usage` 增加稳定的中文标题和摘要规则。
+   - 保留原始事件类型作为轻量 metadata，避免排查时丢失技术信息。
+2. 工具调用折叠
+   - 按 `call_id` 将 tool_use 与 tool_result 成对聚合。
+   - 默认折叠长输入、长输出和重复状态，只展示工具名、目标文件/命令、状态、耗时或错误摘要。
+3. 错误优先复盘
+   - 增加“只看错误”或“错误优先”入口。
+   - 错误卡展示线程、position、工具名、原因摘要和跳转操作。
+4. position 跳转
+   - 事件列表支持按 position 定位，Agent 线程卡和错误入口可跳转到对应事件。
+   - 跳转后短暂高亮目标卡片。
+5. 验证与安全
+   - 增加 Web marker 测试覆盖中文化、折叠、错误入口、position 跳转。
+   - HTTP smoke 检查页面标记、脚本解析、`/api/status` 无 key-like 泄露。
 
 ## 阶段目标
 

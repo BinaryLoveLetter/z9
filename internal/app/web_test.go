@@ -2307,6 +2307,7 @@ func TestChatPageCommandCenterMarkers(t *testing.T) {
 		"function commandCenterGroupCount",
 		"function syncCommandCenterActive",
 		"add('task',tpl.label||''",
+		"add('multi-agent','多 Agent 处理当前任务'",
 		"add('command',c.name||''",
 		"add('session',ss.title||ss.id",
 		"add('goal',goal.description||goal.id",
@@ -2323,6 +2324,7 @@ func TestChatPageCommandCenterMarkers(t *testing.T) {
 		"openInspectorPanel('changes')",
 		"activateRunReview(item.payload)",
 		"applyTaskTemplate(item.payload)",
+		"draftMultiAgentTask()",
 	}
 	for _, marker := range required {
 		if !strings.Contains(chatPage, marker) {
@@ -2626,6 +2628,82 @@ func TestChatPageManagedAgentReviewMarkers(t *testing.T) {
 	for _, marker := range required {
 		if !strings.Contains(chatPage, marker) {
 			t.Fatalf("chat page missing managed agent review marker %q", marker)
+		}
+	}
+}
+
+func TestChatPageManagedAgentDraftEntryMarkers(t *testing.T) {
+	required := []string{
+		`onclick="draftMultiAgentTask()"`,
+		"function multiAgentPromptFromInput",
+		"function draftMultiAgentTask",
+		"多 Agent 处理当前任务",
+		"coordinator：拆解任务",
+		"explorer：快速阅读相关代码",
+		"worker：按最小必要改动实现",
+		"tester：运行相关测试",
+		"reviewer：自审风险",
+		"不写入、展示或提交任何 API Key、Token、密码或私密值",
+		"不自动提交、不自动推送",
+		"setDraftSource('多 Agent','多 Agent 处理当前任务','只填入输入框，不会自动运行。'",
+		"add('multi-agent','多 Agent 处理当前任务'",
+		"'multi-agent-draft'",
+		"aliases:['multi agent','agent','多 Agent','多智能体','协作','coordinator','explorer','worker','tester','reviewer','编排','并行']",
+		"if(kind==='multi-agent')return 'agents';",
+		"'multi-agent':'多 Agent'",
+		"agents:'Agent'",
+		"agents:7",
+		"agents:10",
+		"agents:4",
+		"agents:2",
+		"if(kind==='multi-agent')return 36;",
+		"setInfo('已填入多 Agent 协作草稿')",
+	}
+	for _, marker := range required {
+		if !strings.Contains(chatPage, marker) {
+			t.Fatalf("chat page missing managed agent draft entry marker %q", marker)
+		}
+	}
+	forbidden := []string{
+		"draftMultiAgentTask();doSend()",
+		"multiAgentPromptFromInput();doSend()",
+		"item.action==='multi-agent-draft'){draftMultiAgentTask();doSend()",
+	}
+	for _, marker := range forbidden {
+		if strings.Contains(chatPage, marker) {
+			t.Fatalf("managed agent draft entry should fill composer without auto-sending, found %q", marker)
+		}
+	}
+}
+
+func TestWebListenAddrFromEnvironment(t *testing.T) {
+	t.Setenv("Z9_WEB_ADDR", "")
+	if got := webListenAddr(); got != ":9876" {
+		t.Fatalf("default web listen addr = %q, want :9876", got)
+	}
+
+	t.Setenv("Z9_WEB_ADDR", "19987")
+	if got := webListenAddr(); got != ":19987" {
+		t.Fatalf("numeric web listen addr = %q, want :19987", got)
+	}
+
+	t.Setenv("Z9_WEB_ADDR", "127.0.0.1:19988")
+	if got := webListenAddr(); got != "127.0.0.1:19988" {
+		t.Fatalf("host web listen addr = %q", got)
+	}
+}
+
+func TestWebDisplayURL(t *testing.T) {
+	cases := map[string]string{
+		"":               "http://localhost:9876",
+		":19987":         "http://localhost:19987",
+		"0.0.0.0:19987":  "http://localhost:19987",
+		"[::]:19987":     "http://localhost:19987",
+		"127.0.0.1:1998": "http://127.0.0.1:1998",
+	}
+	for input, want := range cases {
+		if got := webDisplayURL(input); got != want {
+			t.Fatalf("webDisplayURL(%q) = %q, want %q", input, got, want)
 		}
 	}
 }

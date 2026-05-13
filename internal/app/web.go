@@ -400,8 +400,8 @@ func RunWeb(ctx context.Context, a *App, cfg *config.Config) error {
 	})
 	mux.HandleFunc("/", srv.handleIndex)
 
-	addr := ":9876"
-	fmt.Printf("Z9 Web: http://localhost%s\n", addr)
+	addr := webListenAddr()
+	fmt.Printf("Z9 Web: %s\n", webDisplayURL(addr))
 
 	server := &http.Server{
 		Addr:              addr,
@@ -416,6 +416,37 @@ func RunWeb(ctx context.Context, a *App, cfg *config.Config) error {
 	}()
 
 	return server.ListenAndServe()
+}
+
+func webListenAddr() string {
+	addr := strings.TrimSpace(os.Getenv("Z9_WEB_ADDR"))
+	if addr == "" {
+		return ":9876"
+	}
+	if _, err := strconv.Atoi(addr); err == nil {
+		return ":" + addr
+	}
+	return addr
+}
+
+func webDisplayURL(addr string) string {
+	addr = strings.TrimSpace(addr)
+	if addr == "" {
+		return "http://localhost:9876"
+	}
+	if strings.HasPrefix(addr, "http://") || strings.HasPrefix(addr, "https://") {
+		return addr
+	}
+	if strings.HasPrefix(addr, ":") {
+		return "http://localhost" + addr
+	}
+	if strings.HasPrefix(addr, "0.0.0.0:") {
+		return "http://localhost:" + strings.TrimPrefix(addr, "0.0.0.0:")
+	}
+	if strings.HasPrefix(addr, "[::]:") {
+		return "http://localhost:" + strings.TrimPrefix(addr, "[::]:")
+	}
+	return "http://" + addr
 }
 
 func (s *webServer) handleIndex(w http.ResponseWriter, r *http.Request) {
@@ -4813,7 +4844,7 @@ function init(){
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 
 function welcomeHTML(){
-  return '<div class="welcome" id="wel"><div class="welcome-panel"><div class="welcome-top"><div><div class="welcome-kicker">工作台</div><h2 id="welTitle">准备开始</h2></div><div class="welcome-state" id="welState">加载中</div></div><div class="welcome-summary" id="welSummary">正在整理当前项目状态...</div><div class="welcome-grid"><div class="wtile"><div class="wt-k">模型与凭据</div><div class="wt-v" id="welModel">-</div><div class="wt-s" id="welCredentials">-</div></div><div class="wtile"><div class="wt-k">会话与 Git</div><div class="wt-v" id="welSession">-</div><div class="wt-s" id="welGit">-</div></div><div class="wtile"><div class="wt-k">检查</div><div class="wt-v" id="welDiag">-</div><div class="wt-s" id="welTests">-</div></div></div><div class="welcome-actions"><button class="hint" onclick="applyTaskTemplate(&quot;ui&quot;)">优化 UI</button><button class="hint" onclick="setInspectorTab(&quot;workspace&quot;)">工作区</button><button class="hint" onclick="fillCmd(&quot;/doctor&quot;)">运行检查</button></div><div class="welcome-hidden" aria-hidden="true"><span id="welWorkspace">-</span><span id="welGoal">-</span><span id="welLogs">-</span></div></div></div>';
+  return '<div class="welcome" id="wel"><div class="welcome-panel"><div class="welcome-top"><div><div class="welcome-kicker">工作台</div><h2 id="welTitle">准备开始</h2></div><div class="welcome-state" id="welState">加载中</div></div><div class="welcome-summary" id="welSummary">正在整理当前项目状态...</div><div class="welcome-grid"><div class="wtile"><div class="wt-k">模型与凭据</div><div class="wt-v" id="welModel">-</div><div class="wt-s" id="welCredentials">-</div></div><div class="wtile"><div class="wt-k">会话与 Git</div><div class="wt-v" id="welSession">-</div><div class="wt-s" id="welGit">-</div></div><div class="wtile"><div class="wt-k">检查</div><div class="wt-v" id="welDiag">-</div><div class="wt-s" id="welTests">-</div></div></div><div class="welcome-actions"><button class="hint" onclick="applyTaskTemplate(&quot;ui&quot;)">优化 UI</button><button class="hint" onclick="draftMultiAgentTask()">多 Agent</button><button class="hint" onclick="setInspectorTab(&quot;workspace&quot;)">工作区</button><button class="hint" onclick="fillCmd(&quot;/doctor&quot;)">运行检查</button></div><div class="welcome-hidden" aria-hidden="true"><span id="welWorkspace">-</span><span id="welGoal">-</span><span id="welLogs">-</span></div></div></div>';
 }
 
 function showWelcome(){
@@ -4848,7 +4879,7 @@ function statusLabel(value){
 }
 
 function commandCenterKindLabel(kind){
-  var labels={command:'命令',task:'任务',step:'步骤',review:'复盘',session:'会话',goal:'Goal',git:'Git',file:'文件',change:'变更',item:'项目'};
+  var labels={command:'命令',task:'任务','multi-agent':'多 Agent',step:'步骤',review:'复盘',session:'会话',goal:'Goal',git:'Git',file:'文件',change:'变更',item:'项目'};
   return labels[String(kind||'item')]||String(kind||'项目');
 }
 
@@ -4928,6 +4959,44 @@ function fillTaskTemplate(text,label,appended){
   setDraftSource('任务模板',label||'任务','检查模板内容后发送，不会自动运行。',!!appended);
   I.focus();
   setInfo('已填入任务模板：'+(label||'任务'));
+}
+
+function multiAgentPromptFromInput(){
+  var task=I?I.value.trim():'';
+  if(draftSource&&draftSource.kind==='多 Agent'&&draftSource.text===task)return task;
+  if(!task)task='请根据当前项目状态选择一个适合多 Agent 协作处理的任务，并先给出执行计划。';
+  var lines=[
+    '请用多 Agent 协作方式处理当前任务：',
+    '',
+    task,
+    '',
+    '协作角色：',
+    '- coordinator：拆解任务、确定执行顺序和交付标准。',
+    '- explorer：快速阅读相关代码、资料和现有约束。',
+    '- worker：按最小必要改动实现。',
+    '- tester：运行相关测试、构建或冒烟检查。',
+    '- reviewer：自审风险、回归点和遗漏项。',
+    '',
+    '执行要求：',
+    '- 先列出简短计划，再逐项推进。',
+    '- 保护用户已有改动，不覆盖无关文件。',
+    '- 不写入、展示或提交任何 API Key、Token、密码或私密值。',
+    '- 不自动提交、不自动推送；需要提交时先汇总变更和验证结果。',
+    '- 完成后汇总每个 Agent 的产出、验证结果、剩余风险和下一步建议。'
+  ];
+  var context=taskTemplateContext().trim();
+  if(context)lines.push('',context);
+  return lines.join('\n');
+}
+
+function draftMultiAgentTask(){
+  if(!I||exited)return;
+  var existing=I.value.trim();
+  var text=multiAgentPromptFromInput();
+  I.value=text;
+  setDraftSource('多 Agent','多 Agent 处理当前任务','只填入输入框，不会自动运行。',!!existing);
+  I.focus();
+  setInfo('已填入多 Agent 协作草稿');
 }
 
 function setDraftSource(kind,title,note,appended){
@@ -5359,6 +5428,7 @@ function collectCommandCenterItems(query){
     var tpl=taskTemplates[t]||{};
     add('task',tpl.label||'',tpl.detail||'填入任务模板','template-fill',tpl.id||'',order++,{priority:40,aliases:[tpl.label,tpl.detail,tpl.id].concat(tpl.aliases||[])});
   }
+  add('multi-agent','多 Agent 处理当前任务','coordinator 拆解，worker 执行，reviewer 自审','multi-agent-draft','current-task',order++,{priority:46,aliases:['multi agent','agent','多 Agent','多智能体','协作','coordinator','explorer','worker','tester','reviewer','编排','并行']});
   var cmds=statusData&&statusData.commands?statusData.commands:[];
   for(var i=0;i<cmds.length;i++){
     var c=cmds[i]||{};
@@ -5444,6 +5514,7 @@ function commandCenterMatch(q,kind,label,detail,aliases){
 
 function commandCenterGroupFor(kind){
   if(kind==='task')return 'tasks';
+  if(kind==='multi-agent')return 'agents';
   if(kind==='command')return 'commands';
   if(kind==='goal'||kind==='step')return 'goals';
   if(kind==='review')return 'reviews';
@@ -5455,15 +5526,15 @@ function commandCenterGroupFor(kind){
 
 function commandCenterGroupLabel(item){
   var group=String((item&&item.group)||'other');
-  var labels={tasks:'任务模板',commands:'命令',goals:'Goal',reviews:'复盘',changes:'变更',files:'文件',sessions:'会话',other:'其他'};
+  var labels={tasks:'任务模板',agents:'Agent',commands:'命令',goals:'Goal',reviews:'复盘',changes:'变更',files:'文件',sessions:'会话',other:'其他'};
   return labels[group]||'其他';
 }
 
 function commandCenterGroupOrder(group,q){
   var compact=String(q||'');
-  var base={tasks:5,commands:10,goals:20,reviews:25,changes:30,files:40,sessions:50,other:90};
+  var base={tasks:5,agents:7,commands:10,goals:20,reviews:25,changes:30,files:40,sessions:50,other:90};
   if(compact){
-    base={tasks:8,commands:20,goals:25,reviews:28,changes:30,files:35,sessions:45,other:90};
+    base={tasks:8,agents:10,commands:20,goals:25,reviews:28,changes:30,files:35,sessions:45,other:90};
   }
   return base[group]||90;
 }
@@ -5472,7 +5543,7 @@ function commandCenterLimitItems(items,q){
   items=items||[];
   var query=String(q||'');
   var limit=query?50:36;
-  var groupLimits=query?{tasks:8,commands:12,goals:10,reviews:8,changes:10,files:14,sessions:8,other:4}:{tasks:6,commands:8,goals:6,reviews:5,changes:6,files:8,sessions:6,other:2};
+  var groupLimits=query?{tasks:8,agents:4,commands:12,goals:10,reviews:8,changes:10,files:14,sessions:8,other:4}:{tasks:6,agents:2,commands:8,goals:6,reviews:5,changes:6,files:8,sessions:6,other:2};
   var counts={};
   var out=[];
   for(var i=0;i<items.length;i++){
@@ -5521,6 +5592,7 @@ function commandCenterStepPriority(step,goal){
 
 function commandCenterTypeBoost(kind){
   if(kind==='task')return 38;
+  if(kind==='multi-agent')return 36;
   if(kind==='command')return 35;
   if(kind==='step')return 24;
   if(kind==='review')return 23;
@@ -5578,6 +5650,9 @@ function activateCommandCenterItem(idx){
     closeCommandCenter();
   }else if(item.action==='template-fill'){
     applyTaskTemplate(item.payload);
+    closeCommandCenter();
+  }else if(item.action==='multi-agent-draft'){
+    draftMultiAgentTask();
     closeCommandCenter();
   }else if(item.action==='session'){
     closeCommandCenter(false);
