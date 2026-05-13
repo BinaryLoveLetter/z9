@@ -4763,9 +4763,9 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
 .welcome-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.wtile{border:1px solid var(--border);border-radius:8px;background:var(--bg2);padding:9px;display:grid;gap:4px;min-width:0}.wt-k{font-size:11px;color:var(--text2);text-transform:uppercase}.wt-v,.wt-s{font-family:var(--mono);font-size:13px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wt-s{font-size:12px;color:var(--text2)}.wtile.warn{border-color:rgba(210,153,29,.45)}.wtile.error{border-color:rgba(248,81,73,.45)}
 .hints{display:flex;flex-wrap:wrap;gap:7px}.welcome-actions{display:flex;flex-wrap:wrap;gap:7px}.welcome-hidden{display:none}.hint{padding:6px 12px;border-radius:6px;font-size:12px;background:var(--bg3);border:1px solid var(--border);cursor:pointer;color:var(--text2)}.hint:hover{border-color:var(--accent);color:var(--text)}
 .panel-summary{padding:8px 12px;gap:6px}.panel-summary-body{line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}.panel-summary-actions{gap:5px}.panel-summary-action{padding:3px 7px}
-.evt-tools,.agent-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px}.evt-filter,.agent-filter{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:999px;padding:3px 8px;font-size:11px;cursor:pointer}.evt-filter:hover,.agent-filter:hover{border-color:var(--accent);color:var(--text)}.evt-filter.active,.agent-filter.active{background:var(--accent);border-color:var(--accent);color:#fff}.evt-filter-label,.agent-filter-label{font-size:11px;color:var(--text2);font-family:var(--mono);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.evt-row.error{border-color:rgba(248,81,73,.38);background:rgba(248,81,73,.04);border-radius:6px;padding:6px}.agent-card.selected{border-color:var(--accent);box-shadow:0 0 0 1px rgba(88,166,255,.16);background:rgba(88,166,255,.06)}.agent-card-rel{font-size:10px;color:var(--text2);font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.agent-card-actions .primary{background:var(--accent);border-color:var(--accent);color:#fff}
+.evt-tools,.agent-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:8px}.evt-filter,.agent-filter{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:999px;padding:3px 8px;font-size:11px;cursor:pointer}.evt-filter:hover,.agent-filter:hover{border-color:var(--accent);color:var(--text)}.evt-filter.active,.agent-filter.active{background:var(--accent);border-color:var(--accent);color:#fff}.evt-filter-label,.agent-filter-label{font-size:11px;color:var(--text2);font-family:var(--mono);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.evt-row.error{border-color:rgba(248,81,73,.38);background:rgba(248,81,73,.04);border-radius:6px;padding:6px}.agent-card.selected{border-color:var(--accent);box-shadow:0 0 0 1px rgba(88,166,255,.16);background:rgba(88,166,255,.06)}.agent-card-rel{font-size:10px;color:var(--text2);font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.agent-child-group{margin-left:16px;border-left:1.5px solid rgba(88,166,255,.18);padding-left:8px}.agent-card-child{margin-left:0}.agent-card-actions .primary{background:var(--accent);border-color:var(--accent);color:#fff}
 .agent-governance{border:1px solid var(--border);border-radius:6px;background:rgba(13,17,23,.62);padding:8px;margin-bottom:8px;display:grid;gap:5px}.agent-gov-row{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;color:var(--text2)}.agent-gov-row b{font-family:var(--mono);font-size:11px;color:var(--text);font-weight:600;text-align:right}.agent-gov-row.warn b{color:var(--orange)}.agent-gov-row.error b{color:var(--red)}
-.evt-row{scroll-margin-top:12px}.evt-row.highlight{background:rgba(88,166,255,.06);border-color:rgba(88,166,255,.45);border-radius:6px;padding:7px 8px}.evt-row.tool-pair{background:rgba(210,153,29,.03);border-radius:6px;padding:6px 8px}.evt-head{display:flex;align-items:center;gap:6px;min-width:0;margin-bottom:2px}.evt-title{font-size:11px;font-weight:700;color:var(--text);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.evt-badge{font-size:9px;color:var(--text2);border:1px solid var(--border);border-radius:999px;padding:1px 6px;white-space:nowrap}.evt-badge.error{color:var(--red);border-color:rgba(248,81,73,.45)}.evt-badge.warn{color:var(--orange);border-color:rgba(210,153,29,.45)}.evt-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.evt-actions{display:flex;gap:5px;flex-wrap:wrap;margin-top:4px}.evt-action{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:6px;padding:2px 6px;font-size:10px;cursor:pointer}.evt-action:hover{border-color:var(--accent);color:var(--text)}.evt-action.primary{background:var(--accent);border-color:var(--accent);color:#fff}.evt-detail{margin-top:5px}.evt-detail>summary{cursor:pointer;font-size:10px;color:var(--text2);list-style:none}.evt-detail>summary::-webkit-details-marker{display:none}.evt-detail>summary::before{content:'+';display:inline-block;width:10px;color:var(--accent)}.evt-detail[open]>summary::before{content:'-'}.evt-detail-body{margin-top:4px;padding:6px;border:1px solid var(--border);border-radius:6px;background:rgba(1,4,9,.35);font-family:var(--mono);font-size:10px;line-height:1.45;white-space:pre-wrap;word-break:break-word;max-height:220px;overflow:auto}
+.evt-row{scroll-margin-top:12px}.evt-row.highlight{background:rgba(88,166,255,.06);border-color:rgba(88,166,255,.45);border-radius:6px;padding:7px 8px}.evt-row.tool-pair{background:rgba(210,153,29,.03);border-radius:6px;padding:6px 8px}.evt-head{display:flex;align-items:center;gap:6px;min-width:0;margin-bottom:2px}.evt-title{font-size:11px;font-weight:700;color:var(--text);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.evt-badge{font-size:9px;color:var(--text2);border:1px solid var(--border);border-radius:999px;padding:1px 6px;white-space:nowrap}.evt-badge.error{color:var(--red);border-color:rgba(248,81,73,.45)}.evt-badge.warn{color:var(--orange);border-color:rgba(210,153,29,.45)}.evt-thread-badge{font-size:9px;color:var(--purple);border:1px solid rgba(163,113,247,.45);border-radius:999px;padding:1px 6px;white-space:nowrap;background:rgba(163,113,247,.08)}.evt-meta{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.evt-actions{display:flex;gap:5px;flex-wrap:wrap;margin-top:4px}.evt-action{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:6px;padding:2px 6px;font-size:10px;cursor:pointer}.evt-action:hover{border-color:var(--accent);color:var(--text)}.evt-action.primary{background:var(--accent);border-color:var(--accent);color:#fff}.evt-detail{margin-top:5px}.evt-detail>summary{cursor:pointer;font-size:10px;color:var(--text2);list-style:none}.evt-detail>summary::-webkit-details-marker{display:none}.evt-detail>summary::before{content:'+';display:inline-block;width:10px;color:var(--accent)}.evt-detail[open]>summary::before{content:'-'}.evt-detail-body{margin-top:4px;padding:6px;border:1px solid var(--border);border-radius:6px;background:rgba(1,4,9,.35);font-family:var(--mono);font-size:10px;line-height:1.45;white-space:pre-wrap;word-break:break-word;max-height:220px;overflow:auto}
 .mb{margin-bottom:18px;animation:fadeIn .2s ease;display:flex;flex-direction:column;align-items:flex-start;gap:5px}
 .mb.user{align-items:flex-end}
 .msg-head{display:flex;align-items:center;gap:7px;max-width:min(90%,820px);font-size:11px;color:var(--text2);line-height:1}.msg-role{font-weight:700;color:var(--text)}.msg-state{font-family:var(--mono);font-size:10px;border:1px solid var(--border);border-radius:999px;padding:1px 6px;color:var(--text2);white-space:nowrap}.mb.user .msg-head{max-width:min(75%,720px);justify-content:flex-end}.mb.user .msg-role{color:var(--accent)}.mb.streaming .msg-state{color:var(--accent);border-color:rgba(88,166,255,.45);background:rgba(88,166,255,.07)}.mb.done .msg-state{color:var(--green);border-color:rgba(63,185,80,.45);background:rgba(63,185,80,.07)}
@@ -6244,13 +6244,26 @@ function fetchAgentThreads(){
   if(!sid)return;
   xhrJSON('GET','/api/agent/threads?session_id='+encodeURIComponent(sid),null,function(data){
     if(!data||!data.ok)return;
+    var prevRunning=agentThreads.filter(function(t){return t.status==='running'||t.status==='pending';}).length;
     agentThreads=data.threads||[];
     agentGovernance=data.governance||agentGovernance;
     renderAgentThreads(agentThreads);
     renderAgentGovernance(agentGovernance);
     renderEventFilters();
     if(inspectorTab==='agents'||inspectorTab==='events')renderPanelSummary();
+    var currRunning=agentThreads.filter(function(t){return t.status==='running'||t.status==='pending';}).length;
+    if(!agentPollTimer&&currRunning>0){startAgentPoll();}
+    if(currRunning===0&&agentPollTimer){stopAgentPoll();}
   });
+}
+
+var agentPollTimer=null;
+function startAgentPoll(){
+  if(agentPollTimer)return;
+  agentPollTimer=setInterval(function(){fetchAgentThreads();},3000);
+}
+function stopAgentPoll(){
+  if(agentPollTimer){clearInterval(agentPollTimer);agentPollTimer=null;}
 }
 function selectAgentThread(threadID){
   selectedAgentThreadID=threadID||'';
@@ -6290,6 +6303,26 @@ function clearEventFilters(){
   eventErrorPriority=false;
   if(eventHighlightTimer){clearTimeout(eventHighlightTimer);eventHighlightTimer=null;}
   clearEventThreadFilter();
+}
+function buildAgentSummaryBody(){
+  var govText=agentGovernance?('边界 '+agentGovernanceSummary(agentGovernance)+'；'):'';
+  if(selectedAgentThreadID){return govText+'正在查看 '+selectedAgentThreadID+' 的事件';}
+  if(sessionEvents&&sessionEvents.length){
+    for(var i=sessionEvents.length-1;i>=0;i--){
+      var e=sessionEvents[i];
+      if(e&&e.type==='session.status'&&e.data&&e.data.summary){
+        var completed=e.data.completed_count||0;
+        var failed=e.data.failed_count||0;
+        var stopped=e.data.stopped_count||0;
+        var parts=[];
+        if(completed)parts.push('完成 '+completed);
+        if(failed)parts.push('失败 '+failed);
+        if(stopped)parts.push('停止 '+stopped);
+        return govText+'编排摘要: '+parts.join(' / ')+' （最近运行结果）';
+      }
+    }
+  }
+  return govText+'点击任一线程即可跳到对应事件复盘。';
 }
 function latestEventPositionForThread(threadID){
   threadID=String(threadID||'');
@@ -6359,13 +6392,33 @@ function renderAgentThreads(threads){
   renderAgentGovernance(agentGovernance);
   if(!threads||!threads.length){host.innerHTML='<div class="empty">暂无活跃 Agent 线程</div>';setText('agentThreadCount','0');return;}
   setText('agentThreadCount',threads.length);
-  threads.sort(function(a,b){return (b.created_at||0)-(a.created_at||0);});
+
+  var childrenMap={};
+  var topThreads=[];
   for(var i=0;i<threads.length;i++){
     var t=threads[i];
-    var statusLabel={'pending':'等待','running':'运行','completed':'完成','failed':'失败','aborted':'中断'}[t.status]||t.status;
+    var pid=t.parent_thread_id||'';
+    if(pid){
+      if(!childrenMap[pid])childrenMap[pid]=[];
+      childrenMap[pid].push(t);
+    }else{
+      topThreads.push(t);
+    }
+  }
+  // 部分线程的 parent_thread_id 可能不在当前列表（跨 run），归入 top
+  for(var i=0;i<threads.length;i++){
+    var t=threads[i];
+    var pid=t.parent_thread_id||'';
+    if(pid&&!findThread(threads,pid)){topThreads.push(t);}
+  }
+  topThreads.sort(function(a,b){return (b.created_at||0)-(a.created_at||0);});
+
+  function renderCard(t,isChild){
+    var statusLabel={'pending':'等待','running':'运行','completed':'完成','failed':'失败','aborted':'中断','stopped':'停止'}[t.status]||t.status;
     var card=document.createElement('div');
     var threadID=t.thread_id||'';
-    card.className='agent-card '+t.status+(selectedAgentThreadID&&selectedAgentThreadID===threadID?' selected':'');
+    card.className='agent-card '+(isChild?' agent-card-child ':'')+t.status+(selectedAgentThreadID&&selectedAgentThreadID===threadID?' selected':'');
+    if(isChild)card.setAttribute('data-child','1');
     card.innerHTML=
       '<div class="agent-card-top">'+
         '<span class="agent-card-name">'+escHtml(t.agent_name)+'</span>'+
@@ -6373,7 +6426,7 @@ function renderAgentThreads(threads){
         '<span class="agent-card-status '+t.status+'">'+statusLabel+'</span>'+
       '</div>'+
       '<div class="agent-card-thread">'+escHtml(threadID)+'</div>'+
-      (t.parent_thread_id?'<div class="agent-card-rel">父线程: '+escHtml(t.parent_thread_id)+'</div>':'')+
+      (t.parent_thread_id&&!isChild?'<div class="agent-card-rel">子线程: '+(childrenMap[t.thread_id]?childrenMap[t.thread_id].length:0)+' 个</div>':'')+
       (t.result_summary?'<div class="agent-card-summary">'+escHtml(t.result_summary)+'</div>':'')+
       (t.error_message?'<div class="agent-card-error">'+escHtml(t.error_message)+'</div>':'')+
       '<div class="agent-card-actions">'+
@@ -6381,7 +6434,32 @@ function renderAgentThreads(threads){
         ((t.status==='running'||t.status==='pending')?'<button class="mini error-hint" onclick="abortAgentThread(\''+escJS(t.id)+'\',\''+escJS(threadID)+'\')">中断</button>':'')+
       '</div>';
     host.appendChild(card);
+
+    var children=childrenMap[t.thread_id];
+    if(children&&children.length){
+      children.sort(function(a,b){return (a.created_at||0)-(b.created_at||0);});
+      var group=document.createElement('div');
+      group.className='agent-child-group';
+      for(var j=0;j<children.length;j++){renderCard(children[j],true);}
+      host.appendChild(group);
+    }
   }
+
+  for(var i=0;i<topThreads.length;i++){
+    var t=topThreads[i];
+    if(t.parent_thread_id&&!findThread(threads,t.parent_thread_id))continue; // orphan with known parent not in list
+    if(t.thread_id&&childrenMap[t.thread_id]&&!topThreads.some(function(x){return x.thread_id===t.thread_id;}))continue;
+    renderCard(t,false);
+  }
+
+  var orphanIds={};
+  for(var i=0;i<topThreads.length;i++){orphanIds[topThreads[i].thread_id]=true;}
+  for(var i=0;i<threads.length;i++){if(!orphanIds[threads[i].thread_id]&&!threads[i].parent_thread_id){renderCard(threads[i],false);orphanIds[threads[i].thread_id]=true;}}
+}
+
+function findThread(threads,tid){
+  for(var i=0;i<threads.length;i++){if(threads[i].thread_id===tid)return threads[i];}
+  return null;
 }
 function agentGovernanceSummary(gov){
   gov=gov||{};
@@ -6710,6 +6788,11 @@ function eventRowHTML(row){
   else if(firstPos)meta.push('#'+firstPos);
   if(row.thread_id)meta.push(row.thread_id);
   if(row.kind==='tool_pair'&&row.call_id)meta.push('call '+eventShortText(row.call_id,16));
+  var threadLabel='';
+  if(row.thread_id){
+    var shortTID=row.thread_id.length>10?row.thread_id.substring(0,8):row.thread_id;
+    threadLabel='<span class="evt-thread-badge">'+escHtml(shortTID)+'</span>';
+  }
   var badge=eventRowErrorScore(row)?'<span class="evt-badge error">错误</span>':(row.kind==='tool_pair'?'<span class="evt-badge warn">折叠</span>':'');
   var actions=['<button class="evt-action primary" onclick="jumpToEventPosition('+firstPos+')">定位</button>'];
   if(row.thread_id)actions.push('<button class="evt-action" onclick="selectAgentThread(\''+escHtml(escJS(row.thread_id))+'\')">线程</button>');
@@ -6717,7 +6800,7 @@ function eventRowHTML(row){
   return '<div class="'+cls+'" data-position="'+firstPos+'" data-positions="'+escHtml(positions)+'" id="evt-pos-'+firstPos+'">'+
     '<div class="evt-dot '+eventRowDotClass(row)+'"></div>'+
     '<div class="evt-body">'+
-      '<div class="evt-head"><div class="evt-title">'+escHtml(eventRowTitle(row))+'</div>'+badge+'</div>'+
+      '<div class="evt-head"><div class="evt-title">'+escHtml(eventRowTitle(row))+'</div>'+threadLabel+badge+'</div>'+
       '<div class="evt-summary">'+escHtml(eventRowSummary(row))+'</div>'+
       '<div class="evt-meta">'+escHtml(meta.join(' · '))+'</div>'+
       '<div class="evt-actions">'+actions.join('')+'</div>'+
@@ -7362,10 +7445,10 @@ function inspectorPanelSummary(tab){
       actions:[['刷新事件','fetchEvents',true],['清除筛选','clearEventFilters']]
     },
     agents:{
-      title:'Agent 线程',
+      title:'Agent 协作',
       tone:agentGovernance&&agentGovernance.stop_reason?'warn':'ready',
       status:(agentThreads&&agentThreads.length?agentThreads.length+' 个线程':'暂无线程'),
-      body:(agentGovernance?('边界 '+agentGovernanceSummary(agentGovernance)+'；'):'')+(selectedAgentThreadID?('正在查看 '+selectedAgentThreadID+' 的事件'):('点击任一线程即可跳到对应事件复盘。')),
+      body:buildAgentSummaryBody(),
       actions:[['刷新线程','fetchAgentThreads',true],['清除筛选','clearEventThreadFilter']]
     }
   };

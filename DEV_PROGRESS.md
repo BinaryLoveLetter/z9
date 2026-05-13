@@ -132,6 +132,29 @@
 - 已通过针对性测试：`go test -count=1 ./internal/agent`、`go test -count=1 ./internal/db -run "TestAgentThreadCreateUpdateList"`、`go test -count=1 ./internal/app -run "Test(HandleAgentThreadsIncludesGovernance|HandleAgentAbortWritesGovernanceEvent|ChatPageManagedAgentGovernanceMarkers|ChatPageManagedAgent(EventCardMarkers|ReviewMarkers|DraftEntryMarkers))$"`、`git diff --check`。
 - 下一步仍是 Phase 6.4.2：在治理基线之上接真实后端编排运行入口和更完整的超时/上限触发执行路径。
 
+### 2026-05-13（Phase 7.1 Agent 协作视图与编排可视化）
+
+**目标**：将 coordinator → worker → reviewer 的父子协作链路在 Web Inspector 中可视化为可点、可读、可复盘的工作流视图。
+
+- **线程父子关系**：`AgentThread.ParentThreadID` 已有 JSON 标签 `parent_thread_id,omitempty`，API 自动返回，无需额外改动。
+- **协作树视图**：`renderAgentThreads` 重构为层级树渲染。
+  - 按 `parent_thread_id` 分组，顶线线程优先展示，子线程缩进归入 `agent-child-group`。
+  - 子线程卡片带 `agent-card-child` 类，左侧蓝色竖线连接线（`border-left: 1.5px solid`）。
+  - 新增 `findThread()` 辅助函数，处理孤儿线程和跨 run 父级。
+- **事件时间线线程标签**：每条事件行新增紫色 `.evt-thread-badge`，显示截断 8 字符的 `thread_id`，便于在事件流中快速定位线程归属。
+  - 同时保留原有错误/折叠 badge，线程标签前置展示。
+- **编排摘要卡片**：`buildAgentSummaryBody()` 从 `sessionEvents` 中提取最近 `session.status` 事件的 `summary/completed_count/failed_count/stopped_count`，在 Agent 面板摘要栏显示"完成 N / 失败 N / 停止 N"统计。
+  - 无摘要时回退到治理边界信息 + 线程查看提示。
+- **实时状态轮询**：`fetchAgentThreads` 增加 `startAgentPoll / stopAgentPoll` 机制。
+  - 线程中有 running/pending 状态时自动启动 3s 间隔轮询，全部完成后自动停止。
+  - 状态变化时卡片立即更新颜色和摘要。
+- **前端样式新增**：
+  - `.agent-child-group`：子线程容器，左缩进 16px + 蓝色竖线
+  - `.agent-card-child`：子线程卡片标记
+  - `.evt-thread-badge`：紫色圆角线程标签
+  - Agent 面板摘要标题从"Agent 线程"改为"Agent 协作"
+- **验证**：`go build ./...` + `go test -count=1 ./...`（20 包全绿）。
+
 ### 2026-05-13（Phase 6.4.3 超时/上限自动停止 + 失败摘要）
 - **Orchestrator 超时控制**：每个子 Agent goroutine 使用 `context.WithTimeout` 绑定治理策略 `MaxDurationSeconds`，超时自动停止并写入 `session.status` 事件。
 - **后台收集器**：`handleAgentRun` 中新增结果收集 goroutine，每 2s 轮询线程状态，全部完成后调用 `BuildRunSummary` 产出结构化中文摘要并写入 DB 事件。
