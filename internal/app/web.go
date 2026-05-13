@@ -22,6 +22,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/google/uuid"
 	"github.com/z9-ai/z9/internal/agent"
 	"github.com/z9-ai/z9/internal/commands"
 	"github.com/z9-ai/z9/internal/config"
@@ -392,6 +393,7 @@ func RunWeb(ctx context.Context, a *App, cfg *config.Config) error {
 	mux.HandleFunc("/api/session/new", srv.handleNewSession)
 	mux.HandleFunc("/api/agent/threads", srv.handleAgentThreads)
 	mux.HandleFunc("/api/agent/abort", srv.handleAgentAbort)
+	mux.HandleFunc("/api/agent/run", srv.handleAgentRun)
 	mux.HandleFunc("/api/environment/profiles", srv.handleEnvProfiles)
 	mux.HandleFunc("/api/environment/profile", srv.handleEnvProfileSave)
 	mux.HandleFunc("/api/environment/active", srv.handleEnvActive)
@@ -749,6 +751,151 @@ func (s *webServer) appendAgentAbortEvent(sessionID, threadID, reason string) st
 		},
 	})
 	return summary
+}
+
+func (s *webServer) handleAgentRun(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	type reqBody struct {
+		SessionID string   `json:"session_id"`
+		Task      string   `json:"task"`
+		Roles     []string `json:"roles,omitempty"`
+		DryRun    bool     `json:"dry_run,omitempty"`
+	}
+	var body reqBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "invalid json"})
+		return
+	}
+	body.SessionID = strings.TrimSpace(body.SessionID)
+	body.Task = strings.TrimSpace(body.Task)
+	if body.Task == "" {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "task required"})
+		return
+	}
+	if len(body.Roles) == 0 {
+		body.Roles = []string{"worker", "reviewer"}
+	}
+	if s.app == nil {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "app not available"})
+		return
+	}
+
+	governance := s.agentGovernanceForSession(body.SessionID)
+
+	if err := agent.DefaultGovernancePolicy(s.maxToolCallsPerTurn()).Validate(agent.GovernanceRequest{
+		AgentCount:        governance.ActiveAgents + len(body.Roles),
+		ToolCallsPerAgent: s.maxToolCallsPerTurn(),
+	}); err != nil {
+		json.NewEncoder(w).Encode(map[string]any{
+			"ok":         false,
+			"error":      err.Error(),
+			"governance": governance,
+		})
+		return
+	}
+
+	if body.DryRun {
+		json.NewEncoder(w).Encode(map[string]any{
+			"ok":         true,
+			"dry_run":    true,
+			"governance": governance,
+		})
+		return
+	}
+
+	defaultProvider, err := s.app.MultiProvider.Default()
+	if err != nil {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+
+	allTools := s.app.AllTools()
+	if body.SessionID == "" {
+		body.SessionID, _ = s.ensureWebSession("")
+	} else {
+		body.SessionID, _ = s.ensureWebSession(body.SessionID)
+	}
+
+	maxTurns := 2
+	maxToolCalls := s.maxToolCallsPerTurn()
+	permMode := types.ModeDefault
+	if s.cfg != nil {
+		permMode = s.cfg.PermissionMode
+		if s.cfg.MaxTurns > 0 {
+			maxTurns = s.cfg.MaxTurns
+		}
+	}
+	permChecker := s.app.PermissionEngine
+
+	tasks := make([]string, len(body.Roles))
+	for i, role := range body.Roles {
+		switch role {
+		case "coordinator":
+			tasks[i] = "分解以下任务并指定子 Agent 角色:\n\n" + body.Task
+		case "reviewer":
+			tasks[i] = "审查以下任务的执行结果:\n\n" + body.Task
+		default:
+			tasks[i] = "执行以下任务:\n\n" + body.Task
+		}
+	}
+
+	parentThreadID := fmt.Sprintf("run-%s", uuid.New().String()[:8])
+	states, threads, runErr := s.app.AgentOrchestrator.SpawnParallel(
+		defaultProvider, allTools, body.SessionID, parentThreadID,
+		tasks, body.Roles,
+		maxTurns, maxToolCalls, permMode, permChecker,
+	)
+
+	if s.app.DB != nil {
+		_, _ = s.app.DB.AppendSessionEvent(&types.SessionEvent{
+			SessionID: body.SessionID,
+			ThreadID:  parentThreadID,
+			Type:      types.SessionEventSessionStatus,
+			Data: map[string]any{
+				"status":      "running",
+				"task":        body.Task,
+				"roles":       body.Roles,
+				"agent_count": len(states),
+				"governance":  governance,
+			},
+		})
+	}
+
+	resp := map[string]any{
+		"ok":          true,
+		"session_id":  body.SessionID,
+		"thread_id":   parentThreadID,
+		"agent_count": len(states),
+		"governance":  governance,
+	}
+	if runErr != nil {
+		resp["error"] = runErr.Error()
+	}
+
+	type threadSummary struct {
+		ThreadID  string `json:"thread_id"`
+		AgentName string `json:"agent_name"`
+		AgentRole string `json:"agent_role"`
+		Status    string `json:"status"`
+	}
+	ts := make([]threadSummary, 0, len(threads))
+	for _, th := range threads {
+		if th == nil {
+			continue
+		}
+		ts = append(ts, threadSummary{
+			ThreadID:  th.ThreadID,
+			AgentName: th.AgentName,
+			AgentRole: th.AgentRole,
+			Status:    string(th.Status),
+		})
+	}
+	resp["threads"] = ts
+	json.NewEncoder(w).Encode(resp)
 }
 
 func (s *webServer) handleEnvProfiles(w http.ResponseWriter, r *http.Request) {
@@ -2464,6 +2611,17 @@ func webCredentialSummaryFor(cfg *config.Config) webCredentialSummary {
 	out.Source = "missing"
 	out.Message = out.EnvVar + " 未加载到当前 Web 进程。请在本地设置后重启 Web 服务。"
 	return out
+}
+
+func (s *webServer) maxToolCallsPerTurn() int {
+	maxToolCalls := 0
+	if s.cfg != nil {
+		maxToolCalls = s.cfg.MaxToolCallsPerTurn
+	}
+	if s.app != nil && s.app.Config != nil && s.app.Config.MaxToolCallsPerTurn > 0 {
+		maxToolCalls = s.app.Config.MaxToolCallsPerTurn
+	}
+	return maxToolCalls
 }
 
 func (s *webServer) agentGovernanceForSession(sessionID string) webAgentGovernance {
@@ -4500,7 +4658,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
 .thinking-dock{border:1px solid rgba(88,166,255,.25);border-radius:6px;background:rgba(88,166,255,.06);margin:2px 0 8px;overflow:hidden;max-width:680px}.thinking-head{width:100%;border:0;background:transparent;color:var(--text2);padding:6px 10px;display:flex;align-items:center;gap:7px;cursor:pointer;font-size:12px;text-align:left}.thinking-head:hover{color:var(--text)}.thinking-dot{width:7px;height:7px;border-radius:999px;background:var(--accent);box-shadow:0 0 0 3px rgba(88,166,255,.12);flex:0 0 auto}.thinking-label{font-weight:600}.thinking-size{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--text2)}.thinking-body{display:none;border-top:1px solid rgba(88,166,255,.18);padding:8px 10px;font-size:12px;color:var(--text2);line-height:1.55;font-style:italic;max-height:180px;overflow:auto;white-space:pre-wrap}.thinking-dock.open .thinking-body{display:block}.thinking-dock.done{border-color:var(--border);background:rgba(139,148,158,.06)}.thinking-dock.done .thinking-dot{background:var(--text2);box-shadow:none}
 .ia{background:var(--bg2);border-top:1px solid var(--border);padding:12px 16px;display:flex;gap:10px;align-items:flex-end;flex-shrink:0}.composer-wrap{flex:1;min-width:0;display:grid;gap:6px}.composer-intent{display:flex;align-items:center;gap:8px;min-width:0;font-size:11px;color:var(--text2)}.intent-pill{border:1px solid var(--border);border-radius:999px;padding:1px 7px;font-family:var(--mono);font-size:10px;color:var(--text2);white-space:nowrap}.intent-pill.command{color:var(--orange);border-color:rgba(210,153,29,.45);background:rgba(210,153,29,.06)}.intent-pill.goal{color:var(--purple);border-color:rgba(163,113,247,.45);background:rgba(163,113,247,.06)}.intent-pill.draft{color:var(--accent);border-color:rgba(88,166,255,.45);background:rgba(88,166,255,.06)}.intent-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.run-hint{margin-left:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--mono);font-size:11px;color:var(--text2)}.run-hint.active{color:var(--accent)}
 .command-confirm{border:1px solid rgba(210,153,29,.45);border-radius:6px;background:rgba(210,153,29,.07);padding:6px 8px;display:none;align-items:center;justify-content:space-between;gap:8px;min-width:0}.command-confirm.show{display:flex}.command-confirm-main{display:grid;gap:2px;min-width:0}.command-confirm-title{font-size:12px;color:var(--text);font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.command-confirm-note{font-size:11px;color:var(--text2);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.command-confirm-action{border:1px solid rgba(210,153,29,.6);background:rgba(210,153,29,.12);color:var(--orange);border-radius:5px;padding:3px 8px;font-size:11px;cursor:pointer;white-space:nowrap}.command-confirm-action:hover{border-color:var(--orange);color:var(--text)}
-.draft-source{border:1px solid rgba(88,166,255,.28);border-radius:6px;background:rgba(88,166,255,.06);padding:6px 8px;display:none;align-items:center;justify-content:space-between;gap:8px;min-width:0}.draft-source.show{display:flex}.draft-source.edited{border-color:rgba(210,153,29,.45);background:rgba(210,153,29,.06)}.draft-source.appended{border-color:rgba(163,113,247,.45);background:rgba(163,113,247,.06)}.draft-source-main{display:flex;align-items:center;gap:7px;min-width:0}.draft-source-k{font-family:var(--mono);font-size:10px;color:var(--accent);text-transform:uppercase;white-space:nowrap}.draft-source-title{font-size:12px;color:var(--text);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.draft-source-note{font-size:11px;color:var(--text2);white-space:nowrap}.draft-source-actions{display:flex;align-items:center;gap:5px;flex:0 0 auto}.draft-clear{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:5px;padding:2px 7px;font-size:11px;cursor:pointer;white-space:nowrap}.draft-clear:hover{border-color:var(--accent);color:var(--text)}
+.draft-source{border:1px solid rgba(88,166,255,.28);border-radius:6px;background:rgba(88,166,255,.06);padding:6px 8px;display:none;align-items:center;justify-content:space-between;gap:8px;min-width:0}.draft-source.show{display:flex}.draft-source.edited{border-color:rgba(210,153,29,.45);background:rgba(210,153,29,.06)}.draft-source.appended{border-color:rgba(163,113,247,.45);background:rgba(163,113,247,.06)}.draft-source-main{display:flex;align-items:center;gap:7px;min-width:0}.draft-source-k{font-family:var(--mono);font-size:10px;color:var(--accent);text-transform:uppercase;white-space:nowrap}.draft-source-title{font-size:12px;color:var(--text);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.draft-source-note{font-size:11px;color:var(--text2);white-space:nowrap}.draft-source-actions{display:flex;align-items:center;gap:5px;flex:0 0 auto}.draft-clear{border:1px solid var(--border);background:var(--bg3);color:var(--text2);border-radius:5px;padding:2px 7px;font-size:11px;cursor:pointer;white-space:nowrap}.draft-clear:hover{border-color:var(--accent);color:var(--text)}.run-btn{border-color:rgba(163,113,247,.45);background:rgba(163,113,247,.08);color:var(--purple)}.run-btn:hover{border-color:var(--purple);background:rgba(163,113,247,.18)}
 .ia textarea{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);padding:10px 14px;color:var(--text);font-size:14px;font-family:var(--font);resize:none;min-height:40px;max-height:150px;outline:none;line-height:1.5}.ia textarea:focus{border-color:var(--accent)}.ia textarea::placeholder{color:var(--border)}
 .btn{padding:8px 18px;border:none;border-radius:var(--radius);font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}
 .btn-p{background:var(--accent);color:#fff}.btn-p:hover{filter:brightness(1.15)}.btn-p:disabled{opacity:.35;cursor:not-allowed}
@@ -4622,6 +4780,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
           <div class="draft-source-actions">
             <button class="draft-clear" id="draftSourceClear" onclick="clearDraftSource()" type="button">清除标记</button>
             <button class="draft-clear" id="draftInputClear" onclick="clearComposerInput()" type="button">清空输入</button>
+            <button class="draft-clear run-btn" id="draftRunManaged" onclick="runManagedAgents()" type="button" style="display:none">治理运行</button>
           </div>
         </div>
         <textarea id="inp" rows="1" placeholder="描述你的任务..." oninput="onComposerInput()" onkeydown="hk(event)"></textarea>
@@ -5169,6 +5328,41 @@ function clearComposerInput(){
   setInfo('输入已清空');
 }
 
+function runManagedAgents(){
+  if(!I||exited)return;
+  var task=I.value.trim();
+  if(!task){setInfo('请先输入任务描述');return;}
+  var roles=['worker','reviewer'];
+  var payload={session_id:SID||'',task:task,roles:roles,dry_run:true};
+  setInfo('正在检测治理边界...');
+  fetch('/api/agent/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
+    .then(function(r){return r.json();})
+    .then(function(data){
+      if(!data.ok){setInfo('治理拒绝: '+data.error);return;}
+      var g=data.governance;
+      var confirmMsg='治理边界:\n· Agent 上限: '+g.max_agents
+        +'\n· 当前活跃: '+g.active_agents
+        +'\n· 工具调用/Agent: '+g.max_tool_calls_per_agent
+        +'\n· 事件上限: '+g.max_events
+        +'\n· 时长上限: '+g.max_duration_seconds+'s'
+        +'\n\n确认按此边界运行?';
+      if(!confirm(confirmMsg)){setInfo('已取消治理运行');return;}
+      payload.dry_run=false;
+      setInfo('正在启动多 Agent 编排...');
+      return fetch('/api/agent/run',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    })
+    .then(function(r){if(r)return r.json();})
+    .then(function(data){
+      if(!data||!data.ok){setInfo('编排失败');return;}
+      setInfo('已启动 '+data.agent_count+' 个 Agent');
+      if(data.threads&&data.threads.length>0){
+        var names=data.threads.map(function(t){return t.agent_name+'('+t.agent_role+')';}).join(', ');
+        setInfo('编排运行中: '+names);
+      }
+    })
+    .catch(function(e){setInfo('请求失败: '+e);});
+}
+
 function onComposerInput(){
   commandIntentConfirmed=false;
   if(draftSource){
@@ -5181,6 +5375,7 @@ function onComposerInput(){
 
 function renderDraftSource(){
   var box=document.getElementById('draftSource');if(!box)return;
+  var runBtn=document.getElementById('draftRunManaged');if(runBtn)runBtn.style.display='none';
   if(!draftSource){
     box.classList.remove('show','edited','appended');
     return;
@@ -5191,6 +5386,7 @@ function renderDraftSource(){
   setText('draftSourceKind',draftSource.kind);
   setText('draftSourceTitle',(draftSource.appended?'追加草稿：':'')+draftSource.title);
   setText('draftSourceNote',draftSource.edited?'已手动修改草稿，发送前再确认。':(draftSource.appended?'已追加到现有输入后方，发送前请整体确认。':draftSource.note));
+  if(runBtn&&draftSource.title){runBtn.style.display='';}
 }
 
 function commandDescription(cmd){

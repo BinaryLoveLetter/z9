@@ -3357,6 +3357,146 @@ func TestHandleAgentAbortWritesGovernanceEvent(t *testing.T) {
 	}
 }
 
+func TestHandleAgentRunMethodNotAllowed(t *testing.T) {
+	srv := &webServer{}
+	req := httptest.NewRequest(http.MethodGet, "/api/agent/run", nil)
+	rr := httptest.NewRecorder()
+	srv.handleAgentRun(rr, req)
+	if rr.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("expected 405, got %d", rr.Code)
+	}
+}
+
+func TestHandleAgentRunMissingTask(t *testing.T) {
+	srv := &webServer{app: &App{}}
+	body := `{"session_id":"s1","task":""}`
+	req := httptest.NewRequest(http.MethodPost, "/api/agent/run", strings.NewReader(body))
+	rr := httptest.NewRecorder()
+	srv.handleAgentRun(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", rr.Code)
+	}
+	var resp map[string]any
+	json.NewDecoder(rr.Body).Decode(&resp)
+	if resp["ok"] != false {
+		t.Fatalf("expected ok=false, got %#v", resp)
+	}
+	if resp["error"] != "task required" {
+		t.Fatalf("unexpected error: %v", resp["error"])
+	}
+}
+
+func TestHandleAgentRunNoApp(t *testing.T) {
+	srv := &webServer{}
+	body := `{"session_id":"s1","task":"build a web server"}`
+	req := httptest.NewRequest(http.MethodPost, "/api/agent/run", strings.NewReader(body))
+	rr := httptest.NewRecorder()
+	srv.handleAgentRun(rr, req)
+	var resp map[string]any
+	json.NewDecoder(rr.Body).Decode(&resp)
+	if resp["ok"] != false || resp["error"] != "app not available" {
+		t.Fatalf("expected app not available, got %#v", resp)
+	}
+}
+
+func TestHandleAgentRunDryRun(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+	session, err := database.CreateSession(nil, "dry run")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	srv := &webServer{
+		app: &App{DB: database, AgentRegistry: agent.NewRegistry(), Config: &config.Config{MaxToolCallsPerTurn: 4}},
+		cfg: &config.Config{MaxToolCallsPerTurn: 4},
+	}
+	body := fmt.Sprintf(`{"session_id":"%s","task":"test task","roles":["worker"],"dry_run":true}`, session.ID)
+	req := httptest.NewRequest(http.MethodPost, "/api/agent/run", strings.NewReader(body))
+	rr := httptest.NewRecorder()
+	srv.handleAgentRun(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", rr.Code)
+	}
+	var resp struct {
+		OK         bool               `json:"ok"`
+		DryRun     bool               `json:"dry_run"`
+		Governance webAgentGovernance `json:"governance"`
+	}
+	json.NewDecoder(rr.Body).Decode(&resp)
+	if !resp.OK || !resp.DryRun {
+		t.Fatalf("expected dry run response, got %#v", resp)
+	}
+	if resp.Governance.MaxAgents != 4 {
+		t.Fatalf("unexpected max agents: %d", resp.Governance.MaxAgents)
+	}
+	if resp.Governance.MaxToolCallsPerAgent != 4 {
+		t.Fatalf("unexpected max tool calls: %d", resp.Governance.MaxToolCallsPerAgent)
+	}
+}
+
+func TestHandleAgentRunGovernanceRejection(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+	session, err := database.CreateSession(nil, "governance reject")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	reg := agent.NewRegistry()
+	for i := 0; i < 4; i++ {
+		guard, err := reg.AttemptEntry()
+		if err != nil {
+			t.Fatalf("attempt entry: %v", err)
+		}
+		st := &agent.State{
+			ID:     fmt.Sprintf("agent-%d", i),
+			Name:   "worker",
+			Role:   "实现",
+			Status: agent.StatusRunning,
+		}
+		reg.Register(st, "")
+		guard.Commit()
+		thread := &types.AgentThread{
+			SessionID: session.ID,
+			ThreadID:  st.ID,
+			AgentName: "worker",
+			AgentRole: "实现",
+			Status:    types.AgentThreadRunning,
+		}
+		database.CreateAgentThread(thread)
+	}
+	srv := &webServer{
+		app: &App{DB: database, AgentRegistry: reg, Config: &config.Config{MaxToolCallsPerTurn: 3}},
+		cfg: &config.Config{MaxToolCallsPerTurn: 3},
+	}
+	body := fmt.Sprintf(`{"session_id":"%s","task":"new task","roles":["worker","reviewer"]}`, session.ID)
+	req := httptest.NewRequest(http.MethodPost, "/api/agent/run", strings.NewReader(body))
+	rr := httptest.NewRecorder()
+	srv.handleAgentRun(rr, req)
+
+	var resp struct {
+		OK         bool               `json:"ok"`
+		Error      string             `json:"error"`
+		Governance webAgentGovernance `json:"governance"`
+	}
+	json.NewDecoder(rr.Body).Decode(&resp)
+	if resp.OK {
+		t.Fatalf("expected ok=false for rejection, got %#v", resp)
+	}
+	if !strings.Contains(resp.Error, "agents") {
+		t.Fatalf("expected agents error, got: %s", resp.Error)
+	}
+	if resp.Governance.ActiveAgents != 4 || resp.Governance.RunningThreads != 4 {
+		t.Fatalf("unexpected governance counts: active=%d running=%d", resp.Governance.ActiveAgents, resp.Governance.RunningThreads)
+	}
+}
+
 func TestHandleSessionRecommendUsesService(t *testing.T) {
 	now := time.Now()
 	svc := &commands.ServiceContext{

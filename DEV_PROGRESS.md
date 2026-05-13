@@ -4,7 +4,7 @@
 - **技术栈**: Go 1.23.0 + Bubble Tea TUI + SQLite + Google GenAI SDK
 - **模块路径**: github.com/z9-ai/z9
 - **开始日期**: 2026-05-07
-- **最后更新**: 2026-05-13
+- **最后更新**: 2026-05-14
 
 ## 里程碑
 
@@ -87,8 +87,13 @@
 
 ### Phase 6.3: 事件卡片复盘增强 ✅
 - **日期**: 2026-05-13
-- **提交**: 本次提交
+- **提交**: `69e54cf`
 - **摘要**: Web Inspector 事件时间线升级为中文事件卡片，支持工具调用/结果按 `call_id` 折叠、错误优先排序、position 定位高亮、详情展开与前端事件内容脱敏，便于复盘多 Agent 运行过程。
+
+### Phase 6.4.1: 运行治理基线 ✅
+- **日期**: 2026-05-14
+- **提交**: 本次提交
+- **摘要**: 新增多 Agent run-level 治理策略与保守默认预算，在 Web `/api/status`、`/api/agent/threads` 和 Agent 面板暴露运行边界、剩余预算与停止原因；手动中断 Agent 线程会写入可复盘事件和中文失败摘要。
 
 ## API Key 与凭证
 > ⚠️ 本节追踪 API Key 的使用位置。绝不写入实际 Key 值。
@@ -113,8 +118,32 @@
 | 5 | 旧数据库 Goal 的 `max_iterations` / `iteration_count` 可能为 NULL 导致 Web 启动失败 | 🟢 | 已兼容 |
 | 6 | 多 Agent 启动入口需要避免误运行真实编排 | 🟢 | 已用草稿化入口收敛 |
 | 7 | 事件复盘中工具调用与错误事件可读性不足 | 🟢 | 已升级为卡片复盘 |
+| 8 | 多 Agent 真实编排入口运行前需要预算治理与中断可复盘 | 🟢 | 已完成治理基线 |
 
 ## 变更日志
+
+### 2026-05-14（Phase 6.4.1 运行治理基线）
+- 新增 `internal/agent` 治理策略：默认最多 4 个 Agent、500 条事件、15 分钟、每 Agent 8 次工具调用（或沿用当前配置的工具调用上限）。
+- `Orchestrator` 在 `Spawn` / `SpawnParallel` 前执行治理校验，超出预算时返回结构化治理错误，避免真实编排入口裸跑。
+- Web `/api/status` 新增 `agent_governance`，`/api/agent/threads` 同步返回当前会话线程数、运行/等待数、当前事件位置、剩余 Agent 与事件预算。
+- Web Agent 面板新增“运行边界 / 当前预算 / 停止原因”，运行概览新增“Agent 治理”指标。
+- Agent 手动中断请求携带 session 与 thread 信息，后端将中断状态、治理快照和中文失败摘要写入 Session Event Log，便于事件时间线复盘。
+- 新增回归测试：`TestGovernancePolicyNormalizeAndValidate`、`TestGovernancePolicyRejectsOverBudgetRun`、`TestGovernanceFailureSummary`、`TestOrchestratorRejectsParallelRunOverGovernanceBudget`、`TestHandleAgentThreadsIncludesGovernance`、`TestHandleAgentAbortWritesGovernanceEvent`、`TestChatPageManagedAgentGovernanceMarkers`。
+- 已通过针对性测试：`go test -count=1 ./internal/agent`、`go test -count=1 ./internal/db -run "TestAgentThreadCreateUpdateList"`、`go test -count=1 ./internal/app -run "Test(HandleAgentThreadsIncludesGovernance|HandleAgentAbortWritesGovernanceEvent|ChatPageManagedAgentGovernanceMarkers|ChatPageManagedAgent(EventCardMarkers|ReviewMarkers|DraftEntryMarkers))$"`、`git diff --check`。
+- 下一步仍是 Phase 6.4.2：在治理基线之上接真实后端编排运行入口和更完整的超时/上限触发执行路径。
+
+### 2026-05-13（Phase 6.4.2 后端编排入口 + 前端治理运行按钮）
+- **后端**：新增 `POST /api/agent/run` API 端点，支持 `{session_id, task, roles, dry_run}` 请求体。
+  - 默认 roles: `["worker", "reviewer"]`，支持 `coordinator`、`worker`、`reviewer` 三种角色。
+  - `dry_run=true` 时仅返回治理边界预览（Agent 上限、活跃数、工具调用上限等），不实际运行。
+  - 实际运行时通过 `Orchestrator.SpawnParallel` 以治理策略并行启动 Agent，写入 `session.status` 事件。
+  - 返回 `{threads: [{thread_id, agent_name, agent_role, status}]}` 供前端追踪。
+- **App 集成**：`App` 新增 `AgentOrchestrator *agent.Orchestrator` 字段，`New()` 中初始化；`allTools()` 改为公开 `AllTools()`。
+- **前端**：草稿栏新增"治理运行"按钮（紫色边框样式），有草稿时自动显示。
+  - 点击后先 dry_run 查询治理边界 → `confirm()` 弹窗展示上限/活跃/工具调用等 → 确认后 POST 执行。
+  - 结果在状态栏反馈已启动 Agent 数量和角色名称。
+- **测试**：新增 5 个 handler 测试（`TestHandleAgentRun*`），覆盖 405、无 task、无 app、dry_run、治理拒绝场景。
+- 验证通过：`go build ./...`、`go test -count=1 ./...`（20 包全绿）。
 
 ### 2026-05-13（Phase 6.3 事件卡片复盘增强）
 - 事件时间线改为中文事件卡片，保留原始 position、thread_id、call_id 等排查元信息。

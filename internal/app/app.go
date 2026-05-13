@@ -40,27 +40,28 @@ import (
 
 // App 应用实例
 type App struct {
-	Config           *config.Config
-	DB               *db.DB
-	MultiProvider    *provider.MultiProvider
-	ToolExecutor     *tools.ToolExecutor
-	CommandRegistry  *commands.Registry
-	AgentRegistry    *agent.Registry
-	AgentMailbox     *agent.Mailbox
-	GoalManager      *goal.GoalManager
-	GoalScheduler    *goal.Scheduler
-	CommandServices  *commands.ServiceContext
-	HookEngine       *hooks.Engine
-	ToolRuntime      *ToolRuntime
-	PermissionEngine *permission.Engine
-	FileChecker      *safety.FileChecker
-	ExecPolicy       *safety.ExecPolicy
-	SandboxManager   *sandbox.Manager
-	SkillManager     *skills.Manager
-	LSPManager       *lsp.Manager
-	MCPManager       *mcp.Manager
-	Diagnostics      DiagnosticProvider
-	Vault            *vault.Vault
+	Config            *config.Config
+	DB                *db.DB
+	MultiProvider     *provider.MultiProvider
+	ToolExecutor      *tools.ToolExecutor
+	CommandRegistry   *commands.Registry
+	AgentRegistry     *agent.Registry
+	AgentMailbox      *agent.Mailbox
+	AgentOrchestrator *agent.Orchestrator
+	GoalManager       *goal.GoalManager
+	GoalScheduler     *goal.Scheduler
+	CommandServices   *commands.ServiceContext
+	HookEngine        *hooks.Engine
+	ToolRuntime       *ToolRuntime
+	PermissionEngine  *permission.Engine
+	FileChecker       *safety.FileChecker
+	ExecPolicy        *safety.ExecPolicy
+	SandboxManager    *sandbox.Manager
+	SkillManager      *skills.Manager
+	LSPManager        *lsp.Manager
+	MCPManager        *mcp.Manager
+	Diagnostics       DiagnosticProvider
+	Vault             *vault.Vault
 }
 
 type DiagnosticProvider interface {
@@ -146,6 +147,7 @@ func New(cfg *config.Config) (*App, error) {
 	// 7. 初始化 Agent 注册表
 	app.AgentRegistry = agent.NewRegistry()
 	app.AgentMailbox = agent.NewMailbox()
+	app.AgentOrchestrator = agent.NewOrchestrator(app.AgentRegistry, app.DB)
 	app.GoalManager = goal.NewManager()
 	app.GoalScheduler = goal.NewScheduler(app.GoalManager, 30*time.Second)
 	app.SkillManager = skills.NewManager(projectSkillRoots(cfg.WorkingDir, cfg.SkillRoots), 12000)
@@ -153,7 +155,7 @@ func New(cfg *config.Config) (*App, error) {
 	app.MCPManager = mcp.NewManager(context.Background(), cfg.MCPServers)
 	app.Diagnostics = app.LSPManager
 	app.ToolRuntime.Diagnostics = app.LSPManager
-	app.ToolExecutor = tools.NewToolExecutor(app.allTools())
+	app.ToolExecutor = tools.NewToolExecutor(app.AllTools())
 	if err := app.loadPersistedGoals(); err != nil {
 		return nil, fmt.Errorf("加载 Goal 状态失败: %w", err)
 	}
@@ -206,7 +208,7 @@ func (a *App) NewHarness(sessionID *string, maxTurns int) (*harness.Harness, *ty
 		systemPrompt += "\n\n" + diagnosticPrompt
 	}
 
-	h := harness.New(defaultProvider, systemPrompt, a.allTools(), a.DB, sid, maxTurns, a.Config.MaxToolCallsPerTurn, a.Config.PermissionMode, a.PermissionEngine)
+	h := harness.New(defaultProvider, systemPrompt, a.AllTools(), a.DB, sid, maxTurns, a.Config.MaxToolCallsPerTurn, a.Config.PermissionMode, a.PermissionEngine)
 	h.SetRuntime(a.ToolRuntime)
 	if a.DB != nil && session != nil {
 		if messages, err := a.DB.GetMessages(session.ID); err == nil && len(messages) > 0 {
@@ -217,7 +219,7 @@ func (a *App) NewHarness(sessionID *string, maxTurns int) (*harness.Harness, *ty
 }
 
 // allTools returns builtin tools plus connected MCP tools.
-func (a *App) allTools() []tools.Tool {
+func (a *App) AllTools() []tools.Tool {
 	if a == nil || a.Config == nil {
 		return nil
 	}

@@ -567,7 +567,7 @@ func TestAllToolsIncludesMCPTools(t *testing.T) {
 		Config:     &config.Config{WorkingDir: t.TempDir()},
 		MCPManager: manager,
 	}
-	tls := application.allTools()
+	tls := application.AllTools()
 	if len(tls) != len(tools.BuiltinTools(application.Config.WorkingDir)) {
 		t.Fatalf("failed MCP server should not add tools: %d", len(tls))
 	}
