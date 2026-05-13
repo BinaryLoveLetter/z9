@@ -1,5 +1,62 @@
 # Z9 开发记录
 
+## 2026-05-13 Managed Agents Phase 6.3: 事件卡片复盘增强
+
+### 完成内容
+
+1. 中文事件卡片
+   - 事件时间线从紧凑文本行升级为可读卡片。
+   - `user.message`、`agent.message`、`agent.tool_use`、`agent.tool_result`、`session.status`、`context.transform`、`usage`、`error` 均生成中文标题和摘要。
+   - 卡片保留 position、thread_id、call_id 等排查元信息。
+2. 工具链折叠
+   - 新增 `eventTimelineRows`，按 `call_id` 聚合工具调用和工具结果。
+   - 工具链卡片展示工具名、目标文件/命令、结果状态和错误摘要。
+   - 详情区可展开查看脱敏后的调用与结果数据。
+3. 错误优先与定位
+   - 事件筛选区新增 `错误优先` 开关。
+   - 失败工具结果和 `error` 事件可置顶显示。
+   - 卡片新增 `定位` 操作，按 position 跳转并短暂高亮目标卡片。
+   - 选择 Agent 线程后自动切到事件面板，并高亮该线程最新事件。
+4. 安全与体验加固
+   - 新增 `eventSafeText` / `eventStringifyText` 等前端脱敏与摘要工具。
+   - 覆盖 `sk-...`、Bearer、常见 key/token/secret/password 赋值和 JSON 字段形态。
+   - inline 线程操作同时进行 JS 与 HTML 属性转义。
+
+### 自检结果
+
+```powershell
+gofmt -w internal/app/web.go internal/app/web_test.go
+go test -count=1 ./internal/app -run "TestChatPageManagedAgent(EventCardMarkers|ReviewMarkers|DraftEntryMarkers)$"
+go test -count=1 ./internal/app
+go test -count=1 ./internal/agent
+go test -count=1 ./...
+go vet ./...
+go build ./...
+git diff --check
+```
+
+结果：全部通过。
+
+### Smoke
+
+- 现有 `localhost:9876` 已有旧 `z9-web` 进程占用，本轮未停止用户现有服务。
+- 使用 `Z9_WEB_ADDR=127.0.0.1:19988` 启动当前构建。
+- `/ping` 返回 `ok`。
+- 首页包含 `eventTimelineRows`、`eventRowHTML`、`错误优先`、`查看详情`、`data-positions`、`evt-pos-`、`jumpToEventPosition`、`eventSafeText` 等标记。
+- 嵌入脚本通过 Node `new Function(...)` 解析。
+- `/api/status` 未发现 key-like 值泄露。
+
+### 密钥处理
+
+- 未写入真实 API key、token、password、bearer 值。
+- diff 与 staged diff 密钥扫描通过。
+
+### 当前位置
+
+- Managed Agents Phase 6.3 已完成。
+- Phase 6 当前完成项：6.1、6.2、6.3。
+- 下一项建议：Phase 6.4 运行治理，收敛真实后端编排入口、max agents/max events/max duration 保护、中断/超时事件记录和中文失败摘要。
+
 ## 2026-05-13 Managed Agents Phase 6.2: 多 Agent 安全启动入口
 
 ### 完成内容

@@ -12,6 +12,7 @@
 - 自审加固：事件日志并发追加与事件 API 增量读取测试已补齐。
 - Phase 6.1: Agent 线程与事件时间线联动筛选，旧 Goal NULL 计数字段启动兼容。
 - Phase 6.2: 多 Agent 安全启动入口，欢迎区与 Command Center 可生成协作草稿，不自动发送、不自动运行。
+- Phase 6.3: 事件卡片复盘增强，事件时间线已支持中文卡片、工具链折叠、错误优先、position 跳转和脱敏详情。
 
 ### 当前结论
 
@@ -26,7 +27,7 @@
    - 支持按线程筛选事件时间线。（Phase 6.1 已完成基础联动）
 2. 事件复盘体验
    - 把 `user.message`、`agent.message`、`agent.tool_use`、`agent.tool_result`、`error` 转成中文可读事件卡。
-   - 支持错误优先筛选、工具调用折叠、按 position 跳转。（Phase 6.1 已完成类型筛选，折叠/跳转待做）
+   - 支持错误优先筛选、工具调用折叠、按 position 跳转。（Phase 6.3 已完成）
    - 保持敏感字段脱敏。
 3. 多 Agent 启动入口
    - 在 Command Center 增加“多 Agent 处理当前任务”入口。
@@ -46,16 +47,16 @@
    - 欢迎区增加“多 Agent”快捷入口。
    - 前端填入可编辑草稿，不自动发送。
    - 当前阶段暂不自动运行真实编排，避免入口未治理前产生不可控自动化。
-2. Phase 6.3: 事件卡片复盘增强
+2. Phase 6.3: 事件卡片复盘增强 ✅
    - 工具调用/结果按 call_id 成对折叠。
    - 错误事件置顶入口与 position 跳转。
-   - 将 usage/context/status 事件压缩成轻量系统行。
+   - 将 usage/context/status 事件压缩为中文摘要卡片。
 3. Phase 6.4: 运行治理
    - 后端暴露保守默认编排入口：coordinator 拆解、worker 执行、reviewer 自审。
    - 增加 max agents、max events、max duration 的 run-level 保护。
    - 中断/超时写入事件日志，并生成中文失败摘要。
 
-### Phase 6.3 详细执行计划：事件卡片复盘增强
+### Phase 6.3 完成记录：事件卡片复盘增强
 
 1. 事件类型中文化
    - 为 `agent.message`、`agent.tool_use`、`agent.tool_result`、`error`、`status`、`usage` 增加稳定的中文标题和摘要规则。
@@ -72,6 +73,33 @@
 5. 验证与安全
    - 增加 Web marker 测试覆盖中文化、折叠、错误入口、position 跳转。
    - HTTP smoke 检查页面标记、脚本解析、`/api/status` 无 key-like 泄露。
+
+### Phase 6.4 详细执行计划：运行治理与真实编排入口
+
+目标：
+- 在 Phase 6.2 的安全草稿入口和 Phase 6.3 的复盘能力之上，开始收敛真实多 Agent 编排入口。
+- 入口必须默认保守、可中断、可复盘，不允许无上限并发或无上限事件写入。
+
+1. Run-level 治理模型
+   - 新增运行配置：`max_agents`、`max_events`、`max_duration`、`max_tool_calls_per_agent`。
+   - 默认值使用保守配置，优先保证本地项目不会被长时间或高并发任务拖住。
+   - 将实际限制写入运行事件，便于复盘时知道本轮 run 的边界。
+2. 后端编排入口
+   - 暴露保守默认编排入口，先支持 coordinator 拆解、worker 执行、reviewer 自审的最小链路。
+   - 入口接收明确任务文本，不直接读取或提交 API Key、Token、密码、私密值。
+   - 与现有 Agent Thread / Session Event Log 绑定，每个子 Agent 都有 thread_id 与父子关系。
+3. 中断、超时与失败摘要
+   - 运行超时或触达事件/Agent 上限时写入 `session.status` 或 `error` 事件。
+   - 生成简短中文失败摘要，包括触发的限制、已完成线程、失败线程和建议下一步。
+   - 保证中断后事件时间线仍能复盘到最后一条稳定事件。
+4. Web 控制面
+   - 在 Inspector Agent 面板展示 run 级限制、剩余预算和中断原因。
+   - 多 Agent 入口继续保持“草稿优先”，真实运行按钮需要明确标识运行边界。
+   - 运行中展示可停止状态，停止后跳转到事件复盘。
+5. 验证与安全
+   - 增加 orchestration 单元测试和 Web marker 测试。
+   - 覆盖上限触发、超时、中断、失败摘要、事件写入和线程父子关系。
+   - 继续执行 `go test -count=1 ./...`、`go vet ./...`、`go build ./...`、`git diff --check`、HTTP smoke 与密钥扫描。
 
 ## 阶段目标
 

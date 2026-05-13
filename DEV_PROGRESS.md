@@ -82,8 +82,13 @@
 
 ### Phase 6.2: 多 Agent 安全启动入口 ✅
 - **日期**: 2026-05-13
-- **提交**: 本次提交
+- **提交**: `bd626af`
 - **摘要**: Web 欢迎区与 Command Center 增加“多 Agent 处理当前任务”入口，先生成可编辑协作草稿，不自动发送、不自动运行；同时支持 `Z9_WEB_ADDR` 备用监听地址，便于不打断现有 9876 服务时做 smoke 验证。
+
+### Phase 6.3: 事件卡片复盘增强 ✅
+- **日期**: 2026-05-13
+- **提交**: 本次提交
+- **摘要**: Web Inspector 事件时间线升级为中文事件卡片，支持工具调用/结果按 `call_id` 折叠、错误优先排序、position 定位高亮、详情展开与前端事件内容脱敏，便于复盘多 Agent 运行过程。
 
 ## API Key 与凭证
 > ⚠️ 本节追踪 API Key 的使用位置。绝不写入实际 Key 值。
@@ -107,8 +112,19 @@
 | 4 | Session Event Log 并发追加需保证 position 单调唯一 | 🟢 | 已加固 |
 | 5 | 旧数据库 Goal 的 `max_iterations` / `iteration_count` 可能为 NULL 导致 Web 启动失败 | 🟢 | 已兼容 |
 | 6 | 多 Agent 启动入口需要避免误运行真实编排 | 🟢 | 已用草稿化入口收敛 |
+| 7 | 事件复盘中工具调用与错误事件可读性不足 | 🟢 | 已升级为卡片复盘 |
 
 ## 变更日志
+
+### 2026-05-13（Phase 6.3 事件卡片复盘增强）
+- 事件时间线改为中文事件卡片，保留原始 position、thread_id、call_id 等排查元信息。
+- 新增 `eventTimelineRows` 聚合逻辑，按 `call_id` 将 `agent.tool_use` 与 `agent.tool_result` 折叠成同一张工具链卡片。
+- 新增“错误优先”筛选入口，错误事件与失败工具结果可置顶复盘，并在面板摘要中显示当前状态。
+- 新增 position 定位与短暂高亮，Agent 线程选择、事件卡片定位按钮可以跳到对应事件卡。
+- 事件详情统一使用前端脱敏逻辑，覆盖 `sk-...`、Bearer 值、常见 key/token/secret/password 赋值与 JSON 字段形态。
+- 新增回归测试：`TestChatPageManagedAgentEventCardMarkers`，覆盖卡片样式、折叠、错误优先、定位、详情展开、脱敏标记与不自动发送保护。
+- 验证通过：`go test -count=1 ./internal/app`、`go test -count=1 ./internal/agent`、`go test -count=1 ./...`、`go vet ./...`、`go build ./...`、`git diff --check`、diff/staged 密钥扫描。
+- HTTP smoke：在不停止现有 `localhost:9876` 服务的情况下，用 `Z9_WEB_ADDR=127.0.0.1:19988` 启动当前构建，确认 `/ping` 返回 `ok`，首页包含事件卡片标记，嵌入脚本解析通过，`/api/status` 未发现 key-like 值。
 
 ### 2026-05-13（Phase 6.2 多 Agent 安全启动入口）
 - 欢迎区新增“多 Agent”快捷入口，Command Center 新增“多 Agent 处理当前任务”项。

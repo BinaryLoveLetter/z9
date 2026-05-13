@@ -2632,6 +2632,73 @@ func TestChatPageManagedAgentReviewMarkers(t *testing.T) {
 	}
 }
 
+func TestChatPageManagedAgentEventCardMarkers(t *testing.T) {
+	required := []string{
+		".evt-row.highlight{background:rgba(88,166,255,.06)",
+		".evt-row.tool-pair{background:rgba(210,153,29,.03)",
+		".evt-head{display:flex;align-items:center",
+		".evt-detail-body{margin-top:4px",
+		"var highlightedEventPosition=0",
+		"var eventErrorPriority=false",
+		"var eventHighlightTimer=null",
+		"function setEventErrorPriority",
+		"function latestEventPositionForThread",
+		"function jumpToEventPosition",
+		"function scrollToEventPosition",
+		"function eventSafeText",
+		"function eventShortText",
+		"function eventStringifyText",
+		"function eventCallID",
+		"function eventToolName",
+		"function eventToolTarget",
+		"function eventToolResultText",
+		"function eventToolResultStatus",
+		"function eventIsToolType",
+		"function eventRowFromEvent",
+		"function eventRowFromToolPair",
+		"function eventTimelineRows",
+		"function eventRowErrorScore",
+		"function eventRowPositions",
+		"function eventRowMatchesPosition",
+		"function eventRowTypeLabel",
+		"function eventRowDotClass",
+		"function eventRowTitle",
+		"function eventRowSummary",
+		"function eventRowDetail",
+		"function eventRowHTML",
+		"pairMap[cid]",
+		"row.tool_result&&row.tool_result.data&&row.tool_result.data.is_error",
+		"rows.sort(function(a,b){",
+		"eventRowErrorScore(b)-eventRowErrorScore(a)",
+		"data-positions",
+		"evt-pos-",
+		"查看详情",
+		"错误优先",
+		"定位",
+		"折叠",
+		"工具失败",
+		"工具链",
+		"sk-...",
+		"$1 ...",
+		"$1=...",
+	}
+	for _, marker := range required {
+		if !strings.Contains(chatPage, marker) {
+			t.Fatalf("chat page missing managed agent event card marker %q", marker)
+		}
+	}
+	forbidden := []string{
+		"jumpToEventPosition(position);doSend()",
+		"setEventErrorPriority(enabled);doSend()",
+		"selectAgentThread(threadID);doSend()",
+	}
+	for _, marker := range forbidden {
+		if strings.Contains(chatPage, marker) {
+			t.Fatalf("event card controls should not auto-send, found %q", marker)
+		}
+	}
+}
+
 func TestChatPageManagedAgentDraftEntryMarkers(t *testing.T) {
 	required := []string{
 		`onclick="draftMultiAgentTask()"`,
