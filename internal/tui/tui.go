@@ -3,6 +3,8 @@ package tui
 import (
 	"context"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 
@@ -23,6 +25,9 @@ const (
 	PageLogs
 	PageDialog
 	PagePermDialog
+	PageFileTree
+	PageAgents
+	PageGoal
 )
 
 // SidebarTab 侧边栏标签
@@ -31,6 +36,7 @@ type SidebarTab int
 const (
 	SidebarSessions SidebarTab = iota
 	SidebarStatus
+	SidebarFiles
 	SidebarAgent
 )
 
@@ -114,6 +120,12 @@ type Model struct {
 
 	showSidebar bool
 	sidebarTab  SidebarTab
+	// Phase 2 新增组件
+	fileTree    FileTreeModel
+	diffView    DiffView
+	agentsTable AgentsTable
+	goalProg    GoalProgress
+	workingDir  string
 }
 
 // ChatMessage 聊天消息（UI 层）
@@ -133,6 +145,8 @@ type ChatMessage struct {
 
 func NewModel() *Model {
 	eventCh := make(chan Event, 100)
+
+	wd, _ := os.Getwd()
 	permissionBroker := NewPermissionBroker()
 	permissionBroker.SetNotify(func() {
 		select {
@@ -153,6 +167,11 @@ func NewModel() *Model {
 		statusMode:       "demo",
 		demoMode:         true,
 		permissionBroker: permissionBroker,
+		fileTree:         NewFileTree(wd),
+		diffView:         NewDiffView(),
+		agentsTable:      NewAgentsTable(),
+		goalProg:         NewGoalProgress(),
+		workingDir:       wd,
 	}
 }
 
@@ -177,6 +196,27 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.width = msg.Width
 		m.height = msg.Height
 		m.chat.SetSize(msg.Width, msg.Height-3)
+		m.fileTree.SetSize(msg.Width-4, msg.Height-4)
+		m.diffView.SetSize(msg.Width-4, msg.Height-4)
+		m.agentsTable.SetSize(msg.Width-4, msg.Height-4)
+		m.goalProg.SetSize(msg.Width-4, msg.Height-4)
+	// Delegate to sub-models based on current page
+	switch m.page {
+	case PageFileTree:
+		ft, cmd := m.fileTree.Update(msg)
+		m.fileTree = ft
+		return m, cmd
+	case PageAgents:
+		at, cmd := m.agentsTable.Update(msg)
+		m.agentsTable = at
+		return m, cmd
+	case PageGoal:
+		gp, cmd := m.goalProg.Update(msg)
+		m.goalProg = gp
+		return m, cmd
+	}
+
+
 		return m, nil
 
 	case Event:
@@ -289,6 +329,12 @@ func (m *Model) handleKey(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case PagePermDialog:
 		return m.handlePermDialogKey(key)
 
+	case PageFileTree, PageAgents, PageGoal:
+		if key == "esc" {
+			m.page = PageChat
+		}
+		return m, m.listenEvents()
+
 	default:
 		return m.handleChatKey(key)
 	}
@@ -330,9 +376,30 @@ func (m *Model) handleChatKey(key string) (tea.Model, tea.Cmd) {
 		return m, m.listenEvents()
 
 	case "ctrl+3":
+		m.sidebarTab = SidebarFiles
+		m.showSidebar = true
+		return m, m.listenEvents()
+
+	case "ctrl+4":
 		m.sidebarTab = SidebarAgent
 		m.showSidebar = true
 		return m, m.listenEvents()
+
+	case "ctrl+f":
+		m.page = PageFileTree
+		return m, m.listenEvents()
+
+	case "ctrl+g":
+		m.page = PageGoal
+		return m, m.listenEvents()
+
+	case "ctrl+t":
+		m.page = PageAgents
+		return m, m.listenEvents()
+
+	case "ctrl+p":
+		return m.showCommandPalette()
+
 
 	case "up":
 		return m.navigateHistory(-1)
@@ -911,6 +978,12 @@ func (m *Model) View() string {
 
 	case PagePermDialog:
 		return m.permDialog.View(m.width, m.height)
+	case PageFileTree:
+		return m.fileTree.View()
+	case PageAgents:
+		return m.agentsTable.View()
+	case PageGoal:
+		return m.goalProg.View()
 
 	default:
 		return m.chatView()
@@ -1081,6 +1154,7 @@ func (m *Model) renderSidebar(w int) string {
 	}{
 		{"会话", SidebarSessions},
 		{"状态", SidebarStatus},
+		{"文件", SidebarFiles},
 		{"智能体", SidebarAgent},
 	}
 	var tabRenders []string
@@ -1105,6 +1179,8 @@ func (m *Model) renderSidebar(w int) string {
 		sb.WriteString(m.renderSidebarSessions(w))
 	case SidebarStatus:
 		sb.WriteString(m.renderSidebarStatus(w))
+	case SidebarFiles:
+		sb.WriteString(m.renderSidebarFiles(w))
 	case SidebarAgent:
 		sb.WriteString(m.renderSidebarAgent(w))
 	}
@@ -1169,6 +1245,34 @@ func (m *Model) renderSidebarStatus(w int) string {
 	sb.WriteString(valStyle.Render(fmt.Sprintf("%d 条", len(m.messages))) + "\n\n")
 
 	sb.WriteString(mutedStyle.Render(fmt.Sprintf("窗口: %dx%d", m.width, m.height)) + "\n")
+
+	return sb.String()
+}
+
+func (m *Model) renderSidebarFiles(w int) string {
+	var sb strings.Builder
+	labelStyle := lipgloss.NewStyle().Foreground(SecondaryColor).Bold(true)
+	mutedStyle := lipgloss.NewStyle().Foreground(MutedColor)
+
+	sb.WriteString(labelStyle.Render("工作目录") + "\n")
+	sb.WriteString(mutedStyle.Render(truncateStr(m.workingDir, w-4)) + "\n\n")
+
+	files := FilterDirFiles(m.workingDir)
+	count := len(files)
+	sb.WriteString(labelStyle.Render(fmt.Sprintf("Go 文件 (%d)", count)) + "\n")
+	for i, f := range files {
+		if i >= 15 {
+			sb.WriteString(mutedStyle.Render(fmt.Sprintf("... 还有 %d 个文件", count-15)) + "\n")
+			break
+		}
+		rel, _ := filepath.Rel(m.workingDir, f)
+		if rel == "" {
+			rel = f
+		}
+		sb.WriteString(mutedStyle.Render("📄 "+rel) + "\n")
+	}
+
+	sb.WriteString("\n" + mutedStyle.Render("Ctrl+F 文件树 Ctrl+G Goal") + "\n")
 
 	return sb.String()
 }
@@ -1397,6 +1501,16 @@ func (m *Model) SetStatus(model string, tokens int, cost float64, mode string) {
 
 func (m *Model) refreshStatusBar() {
 	m.statusBar = statusBarContentWithSkills(m.statusModel, m.statusTokens, m.statusCost, m.statusMode, m.statusSkills)
+}
+
+func (m *Model) showCommandPalette() (tea.Model, tea.Cmd) {
+	m.dialog = DialogModel{
+		Title:   "命令面板",
+		Message: "Ctrl+F 文件 | Ctrl+G Goal | Ctrl+T Agent\nCtrl+L 日志 | Ctrl+1-4 侧栏 | Ctrl+H 帮助\nCtrl+P 面板 | Esc 返回",
+		IsQuit:  false,
+	}
+	m.page = PageDialog
+	return m, m.listenEvents()
 }
 
 func (m *Model) navigateHistory(direction int) (tea.Model, tea.Cmd) {

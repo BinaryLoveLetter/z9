@@ -4056,3 +4056,69 @@ Secret handling:
 
 - Phase 1.1-1.4 完成 (项目骨架 + 布局 + 聊天 + SSE)。
 - 下一步: Phase 1.5 (Monaco 编辑器 + Tab 系统), Phase 1.6 (终端 WebSocket)。
+
+
+## 2026-05-14 前端 Phase 1.5-1.11: Monaco + 终端 + 检查器 + 设置 + Embed
+
+### 完成内容
+
+1. **Monaco 编辑器** (MonacoEditor.tsx): CDN 加载 Monaco 0.52.2, vs-dark/light 主题跟随, Ctrl+Enter 发送
+2. **Tab 标签页** (TabBar.tsx): 文件打开/关闭/切换, 未保存指示器
+3. **Diff 视图** (DiffView.tsx): Monaco createDiffEditor 并排对比, ESC 关闭
+4. **终端 WebSocket** (TerminalPanel.tsx + terminal.go): xterm.js + gorilla/websocket, PowerShell/bash
+5. **检查器补全**: GoalTab (进度条), EventsTab (时间线), AgentsTab (线程表格)
+6. **设置面板** (SettingsPanel.tsx): 主题切换, API Token, 快捷键参考
+7. **Go embed**: //go:embed dist/* 内嵌前端, SPA 路由 (handleIndex 升级)
+8. **构建脚本**: scripts/build.bat + build.sh (npm build → embed → go build)
+
+### 验证
+-  +  + ?   	github.com/z9-ai/z9/cmd/z9	[no test files]
+?   	github.com/z9-ai/z9/frontend/node_modules/flatted/golang/pkg/flatted	[no test files]
+ok  	github.com/z9-ai/z9/internal/agent	(cached)
+ok  	github.com/z9-ai/z9/internal/app	6.898s
+ok  	github.com/z9-ai/z9/internal/commands	(cached)
+ok  	github.com/z9-ai/z9/internal/config	(cached)
+ok  	github.com/z9-ai/z9/internal/db	(cached)
+ok  	github.com/z9-ai/z9/internal/executor	(cached)
+ok  	github.com/z9-ai/z9/internal/goal	(cached)
+ok  	github.com/z9-ai/z9/internal/harness	(cached)
+ok  	github.com/z9-ai/z9/internal/hooks	(cached)
+ok  	github.com/z9-ai/z9/internal/lsp	(cached)
+ok  	github.com/z9-ai/z9/internal/mcp	(cached)
+?   	github.com/z9-ai/z9/internal/models	[no test files]
+ok  	github.com/z9-ai/z9/internal/patch	(cached)
+ok  	github.com/z9-ai/z9/internal/permission	(cached)
+ok  	github.com/z9-ai/z9/internal/provider	(cached)
+ok  	github.com/z9-ai/z9/internal/safety	(cached)
+ok  	github.com/z9-ai/z9/internal/sandbox	(cached)
+ok  	github.com/z9-ai/z9/internal/schema	(cached)
+ok  	github.com/z9-ai/z9/internal/skills	(cached)
+ok  	github.com/z9-ai/z9/internal/tools	(cached)
+ok  	github.com/z9-ai/z9/internal/tui	0.333s
+?   	github.com/z9-ai/z9/internal/types	[no test files]
+ok  	github.com/z9-ai/z9/internal/vault	(cached)
+?   	github.com/z9-ai/z9/workspace/cmd/hello	[no test files]
+?   	github.com/z9-ai/z9/workspace/hello	[no test files] 全通过
+
+---
+
+## 2026-05-14 TUI Phase 2: 组件升级
+
+### 完成内容
+
+1. **bubbles 集成**: textinput, list, viewport, table, progress, spinner
+2. **文件树** (filetree.go): bubbles/list 递归渲染, 过滤搜索
+3. **差异视图** (diff.go): 解析 unified diff, lipgloss 着色
+4. **Agent 表格** (agentstable.go): bubbles/table 多列展示
+5. **Goal 进度** (goalprogress.go): bubbles/progress 完成度条
+6. **命令面板** (Ctrl+P): 快捷命令列表弹窗
+7. **新增页面**: Ctrl+F 文件树, Ctrl+G Goal, Ctrl+T Agent, Ctrl+4 侧栏
+8. **侧栏扩展**: 新增文件标签, 显示工作目录 Go 文件列表
+
+### 验证
+-  + ok  	github.com/z9-ai/z9/internal/tui	(cached) (8 测试全通过)
+
+### 当前位置
+- Web Phase 1 全部完成 (Vite + React 19 + TS + Tailwind + SSE + Monaco + Terminal)
+- TUI Phase 2 完成 (bubbles + 文件树 + diff + Agent + Goal + 命令面板)
+- 下一步: Phase 3 最终验证 + 开源文档
