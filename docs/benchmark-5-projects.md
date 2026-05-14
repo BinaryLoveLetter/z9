@@ -177,6 +177,124 @@
 
 ---
 
+---
+
+## Codex CLI 深度分析
+
+> 注意: Codex 已从早期 Go 版本演进为 Rust 重写版本 (codex-rs)，功能集有变化。
+
+### 架构演进
+
+| | 早期 Codex (Go) | 当前 Codex (Rust) |
+|---|:---:|:---:|
+| 语言 | Go + TypeScript | **Rust 96.2%** |
+| Stars | — | **82,600** |
+| 最新版本 | — | **v0.130.0** (785 releases) |
+| 安装方式 | go install | npm / Homebrew / 二进制 |
+
+### 功能对比
+
+| 功能 | Alaric 已实现 | Codex 对应 |
+|------|:---:|------|
+| TDD 自动修复 | ✅ 3 次重试 | ❌ 未提及 |
+| Build 自动修复 | ✅ 5 次重试 | ❌ 未提及 |
+| 事务性编辑 (git stash) | ✅ | ❌ 但支持 Worktrees |
+| AST 搜索 (go/parser) | ✅ 6 种查询 | ❌ 未提及 |
+| 沙箱执行 | ✅ 4 级 | ✅ Sandbox + Auto-review |
+| 记忆系统 | ✅ ALARIC.md + FTS5 | ✅ Memories + **Chronicle** |
+| 多 Agent | ✅ 串/并 + 可视化 | ✅ Subagents |
+| 工作流编排 | ✅ RunSequential | ✅ Workflows |
+| Computer Use | ✅ chromedp | ✅ **App 内置** |
+| Plugin 系统 | ✅ Go .so | ✅ Plugins |
+| MCP | ✅ Client+Server | ✅ |
+| Hooks | ✅ Event+Hook | ✅ |
+| AGENTS.md | ✅ ALARIC.md | ✅ AGENTS.md |
+| 非交互模式 | ❌ | ✅ `codex run` |
+| GitHub Action | ❌ | ✅ CI/CD 集成 |
+| Slack/Linear 集成 | ❌ | ✅ |
+| 桌面应用 | ❌ | ✅ macOS/Windows |
+| **SDK** | ❌ | ✅ `@openai/codex` |
+
+### Codex 领先 Alaric 的
+
+- **Rust 性能**: 原生编译，内存占用更低
+- **Chronicle 记忆**: 比 Alaric 的 MEMORY.md 更系统化
+- **Worktrees**: Git worktree 级别的事务隔离比 git stash 更强
+- **非交互 / CI**: 完整的 `codex run` + GitHub Action
+- **生态集成**: Slack / Linear / GitHub 全打通
+- **社区**: 82K stars, 12K forks
+
+### Alaric 领先 Codex 的
+
+- TDD/Build 自动修复循环
+- AST 结构化搜索 (Go 代码精确符号查询)
+- 事务性编辑 (git stash checkpoint)
+- 中英双语 i18n
+- E2E 测试 + Benchmark
+- 成本追踪仪表盘
+- 网络隔离 none/local/all
+- Plugin 使用 Go 原生 (无需额外运行时)
+
+---
+
+## Hermes Agent 深度分析
+
+### 记忆架构 (核心差异)
+
+```
+Hermes Agent 记忆模型:
+┌──────────────────────────────────────────┐
+│  Honcho Dialectic User Modeling         │
+│  (对话式用户画像，随时间深化)              │
+├──────────────────────────────────────────┤
+│  FTS5 + trigram 双分词                  │
+│  (unicode61 + trigram → CJK 搜索更强)    │
+├──────────────────────────────────────────┤
+│  LLM 策展记忆                           │
+│  (Agent 自主决定什么值得记)               │
+├──────────────────────────────────────────┤
+│  Periodic Nudges                        │
+│  (定期自检记忆是否过期)                   │
+├──────────────────────────────────────────┤
+│  技能自主习得                            │
+│  (完成复杂任务 → 自动创建可复用 Skill)     │
+└──────────────────────────────────────────┘
+```
+
+### 记忆系统逐项对比
+
+| 能力 | Hermes Agent | Alaric | 差距 |
+|------|:---:|:---:|---|
+| **FTS5 分词** | unicode61 + **trigram** | unicode61 | Hermes CJK 搜索更好 |
+| **真实 Tokenizer** | **HuggingFace** | 字符估算 | 精度差距 5-15% |
+| **LLM 策展** | ✅ Agent 自主决定 | ❌ 关键词匹配 | Hermes 更智能 |
+| **Periodic Nudges** | ✅ 定期复查 | ❌ | Hermes 记忆不会过期 |
+| **技能习得** | ✅ 自动创建 Skill | ⚠️ Plugin 手动 | Hermes 更自动化 |
+| **轨迹压缩** | ✅ **LLM 摘要替换** | ✅ 分层压缩 | 各有优劣 |
+| **文件记忆** | ❌ | ✅ ALARIC.md | Alaric 有文件级 |
+| **前端编辑** | ❌ | ✅ MemoryTab | Alaric 可可视化编辑 |
+| **全文搜索 API** | ✅ | ✅ /api/search | 持平 |
+
+### Hermes 领先 Alaric 的
+
+- **trigram 分词**: CJK (中日韩) 搜索准确度更高
+- **HuggingFace tokenizer**: 真实 token 计数而非估算
+- **LLM 策展**: 记忆质量更高（Agent 判断重要性 vs 关键词匹配）
+- **Periodic nudges**: 记忆保鲜机制
+- **自主技能习得**: 无需手动写 Plugin
+
+### Alaric 领先 Hermes 的
+
+- **三端界面** (Hermes 仅终端)
+- **安全系统** (Hermes 无沙箱/权限)
+- **多 Agent 编排** (Hermes 无)
+- **成本追踪** (Hermes 无)
+- **E2E 测试** (Hermes 无)
+- **工程完整度** (测试/bench/vet 全覆盖)
+- **后端语言** (Go 1.23 vs Python 启动慢)
+
+---
+
 ## 短板对照
 
 | 短板 | 谁做得好 | Alaric 差距 |
