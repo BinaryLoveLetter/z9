@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ChevronRight, ChevronLeft, Activity, FolderGit2, GitBranch, Target, ClipboardCheck, Bug, Terminal, Zap, Bot, Brain } from 'lucide-react'
+import { ChevronRight, ChevronLeft, Activity, FolderGit2, GitBranch, Target, ClipboardCheck, Bug, Terminal, Zap, Bot, Brain, BookOpen } from 'lucide-react'
 import { useSettingsStore } from '../../store/settingsStore'
 import RuntimeTab from '../inspector/RuntimeTab'
 import WorkspaceTab from '../inspector/WorkspaceTab'
@@ -8,8 +8,9 @@ import GoalTab from '../inspector/GoalTab'
 import EventsTab from '../inspector/EventsTab'
 import AgentsTab from '../inspector/AgentsTab'
 import MemoryTab from '../inspector/MemoryTab'
+import ChronicleTab from '../inspector/ChronicleTab'
 
-type InspectorTab = 'runtime' | 'workspace' | 'changes' | 'goal' | 'review' | 'diagnostics' | 'commands' | 'events' | 'agents' | 'memory'
+type InspectorTab = 'runtime' | 'workspace' | 'changes' | 'goal' | 'review' | 'diagnostics' | 'commands' | 'events' | 'agents' | 'memory' | 'chronicle'
 
 const tabs: { id: InspectorTab; icon: typeof Activity; label: string }[] = [
   { id: 'runtime', icon: Activity, label: '运行' },
@@ -22,6 +23,7 @@ const tabs: { id: InspectorTab; icon: typeof Activity; label: string }[] = [
   { id: 'events', icon: Zap, label: '事件' },
   { id: 'agents', icon: Bot, label: 'Agent' },
   { id: 'memory', icon: Brain, label: '记忆' },
+  { id: 'chronicle', icon: BookOpen, label: 'Chronicle' },
 ]
 
 export default function Inspector() {
@@ -76,6 +78,7 @@ export default function Inspector() {
         {activeTab === 'events' && <EventsTab />}
         {activeTab === 'agents' && <AgentsTab />}
         {activeTab === 'memory' && <MemoryTab />}
+        {activeTab === 'chronicle' && <ChronicleTab />}
       </div>
     </aside>
   )
