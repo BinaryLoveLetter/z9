@@ -511,6 +511,7 @@ func NewTestHandler(a *App, cfg *config.Config) http.Handler {
 	mux.HandleFunc("/api/usage", srv.handleUsage)
 	mux.HandleFunc("/api/search", srv.handleSearch)
 	mux.HandleFunc("/api/session/title", srv.handleSessionTitle)
+	mux.HandleFunc("/api/chronicle", srv.handleChronicle)
 	mux.HandleFunc("/favicon.ico", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusNoContent) })
 	mux.HandleFunc("/ping", func(w http.ResponseWriter, r *http.Request) { w.Header().Set("Content-Type", "text/plain"); w.Write([]byte("ok")) })
 	mux.HandleFunc("/", srv.handleIndex)
@@ -2038,6 +2039,14 @@ func (s *webServer) handleSessionTitle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	json.NewEncoder(w).Encode(map[string]any{"ok": true})
+}
+
+func (s *webServer) handleChronicle(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	cat := r.URL.Query().Get("category")
+	results, _ := s.app.DB.GetChronicle(cat, 20)
+	if results == nil { results = []map[string]any{} }
+	json.NewEncoder(w).Encode(map[string]any{"entries": results})
 }
 
 func (s *webServer) handleSearch(w http.ResponseWriter, r *http.Request) {
