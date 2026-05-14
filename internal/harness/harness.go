@@ -62,6 +62,9 @@ type State struct {
 	ThreadID      string
 	DB            *db.DB
 	eventRecorder SessionEventRecorder
+
+	// 对话记忆：跨会话传递的关键发现
+	SessionMemory []string
 }
 
 // SessionEventRecorder persists append-only session runtime events.
@@ -407,10 +410,42 @@ func (h *Harness) Run(ctx context.Context, messages []types.Message) ([]types.Me
 		h.persistMessages()
 	}
 
+	h.extractSessionMemory()
 	h.mu.Lock()
 	msgs := h.copyMessages()
 	h.mu.Unlock()
 	return msgs, nil
+}
+
+// extractSessionMemory 从最终消息中提取跨会话关键发现
+// extractSessionMemory 从最终消息中提取跨会话关键发现
+// extractSessionMemory extracts cross-session key learnings from final messages
+func (h *Harness) extractSessionMemory() {
+	if len(h.state.Messages) < 2 {
+		return
+	}
+	nl := string([]byte{10}) // newline, avoids escape issues
+	for i := len(h.state.Messages) - 1; i >= 0 && i >= len(h.state.Messages)-5; i-- {
+		if h.state.Messages[i].Role != types.RoleAssistant {
+			continue
+		}
+		for _, part := range h.state.Messages[i].Parts {
+			if text, ok := part.(types.TextContent); ok && len(text.Text) > 100 {
+				for _, line := range strings.Split(text.Text, nl) {
+					line = strings.TrimSpace(line)
+					if len(line) < 20 || len(line) > 200 { continue }
+					lower := strings.ToLower(line)
+					if strings.Contains(lower, "总结") || strings.Contains(lower, "建议") ||
+						strings.Contains(lower, "完成") || strings.Contains(lower, "修复") ||
+						strings.Contains(lower, "发现") || strings.Contains(lower, "关键") ||
+						strings.Contains(lower, "结论") {
+						h.state.SessionMemory = append(h.state.SessionMemory, line)
+						if len(h.state.SessionMemory) >= 5 { return }
+					}
+				}
+			}
+		}
+	}
 }
 
 func (h *Harness) copyMessages() []types.Message {
@@ -567,6 +602,20 @@ func (h *Harness) runTurn(ctx context.Context) error {
 			h.state.Messages = append(h.state.Messages, taskMsg)
 			h.mu.Unlock()
 		}
+	}
+
+	// 注入历史会话记忆（第 1 轮时）
+	if h.state.TurnCount == 1 && len(h.state.SessionMemory) > 0 {
+		memoryText := "[Previous Session Learnings]\n"
+		for _, m := range h.state.SessionMemory {
+			memoryText += "- " + m + "\n"
+		}
+		memoryText += "\nUse the above learnings to inform your work."
+		memoryMsg := types.Message{Role: types.RoleUser, Parts: []types.ContentPart{types.TextContent{Text: memoryText}}}
+		ensureMessageIdentity(&memoryMsg)
+		h.mu.Lock()
+		h.state.Messages = append(h.state.Messages, memoryMsg)
+		h.mu.Unlock()
 	}
 
 	// 4. 构建工具定义列表（智能分发：长对话时只发送最近使用的工具 + 核心工具）
@@ -1495,9 +1544,11 @@ func estimateTextTokens(text string) int64 {
 func (h *Harness) generateToolSummary(results map[string]*executor.ToolTaskResult) {
 	turnCount := h.state.TurnCount
 	go func() {
-		summary := fmt.Sprintf("Tools used in turn %d:\n", turnCount)
+		var sb strings.Builder
+		sb.WriteString(fmt.Sprintf("Turn %d tool results:\n", turnCount))
+
 		for id, r := range results {
-			status := "success"
+			status := "ok"
 			if r.Result.IsError {
 				status = "failed: " + r.Result.Error
 			}
@@ -1505,13 +1556,131 @@ func (h *Harness) generateToolSummary(results map[string]*executor.ToolTaskResul
 			if len(content) > 500 {
 				content = content[:500] + "..."
 			}
-			summary += fmt.Sprintf("- [%s] status=%s output=%s\n", id, status, content)
+			sb.WriteString(fmt.Sprintf("- [%s] %s\n  %s\n", id, status, content))
+		}
+
+		// 智能分析: 从工具输出中提取可操作信息
+		analysis := analyzeToolOutputs(results)
+		if analysis != "" {
+			sb.WriteString("\n[Analysis]\n")
+			sb.WriteString(analysis)
 		}
 
 		h.mu.Lock()
-		h.state.PendingToolSummary = summary
+		h.state.PendingToolSummary = sb.String()
 		h.mu.Unlock()
 	}()
+}
+
+// analyzeToolOutputs 分析工具输出，提取可操作的结构化信息
+func analyzeToolOutputs(results map[string]*executor.ToolTaskResult) string {
+	var insights []string
+
+	for _, r := range results {
+		content := r.Result.Content
+		if content == "" {
+			continue
+		}
+
+		// 检测 Go 测试输出
+		if strings.Contains(content, "--- FAIL") || strings.Contains(content, "--- PASS") {
+			analysis := parseGoTestOutput(content)
+			if analysis != "" {
+				insights = append(insights, analysis)
+			}
+		}
+
+		// 检测构建/编译错误
+		if strings.Contains(content, "cannot find package") ||
+			strings.Contains(content, "undefined:") ||
+			strings.Contains(content, "syntax error") {
+			lines := strings.Split(content, "\n")
+			for _, line := range lines {
+				line = strings.TrimSpace(line)
+				if strings.Contains(line, ".go:") &&
+					(strings.Contains(line, "error") || strings.Contains(line, "undefined") || strings.Contains(line, "cannot")) {
+					insights = append(insights, "Build error: "+line)
+				}
+			}
+		}
+
+		// 检测 lint/vet 输出
+		if strings.Contains(content, ".go:") &&
+			(strings.Contains(content, "warning") || strings.Contains(content, "vet:")) {
+			lines := strings.Split(content, "\n")
+			count := 0
+			for _, line := range lines {
+				line = strings.TrimSpace(line)
+				if strings.Contains(line, ".go:") && count < 5 {
+					insights = append(insights, "Lint: "+line)
+					count++
+				}
+			}
+		}
+
+		// 检测 panic/goroutine 泄漏
+		if strings.Contains(content, "panic:") {
+			lines := strings.Split(content, "\n")
+			for _, line := range lines {
+				line = strings.TrimSpace(line)
+				if strings.HasPrefix(line, "panic:") {
+					insights = append(insights, "Panic detected: "+line)
+					break
+				}
+			}
+		}
+	}
+
+	if len(insights) == 0 {
+		return ""
+	}
+
+	result := "Key findings:\n"
+	for i, insight := range insights {
+		if i >= 8 {
+			result += fmt.Sprintf("  ... and %d more issues\n", len(insights)-8)
+			break
+		}
+		result += "  - " + insight + "\n"
+	}
+	return result
+}
+
+// parseGoTestOutput 解析 Go 测试输出，提取失败测试和位置
+func parseGoTestOutput(content string) string {
+	var failedTests []string
+	var failedPkgs []string
+	lines := strings.Split(content, "\n")
+
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+		// --- FAIL: TestName (0.00s)
+		if strings.HasPrefix(line, "--- FAIL:") {
+			failedTests = append(failedTests, line)
+		}
+		// FAIL    package   0.000s
+		if strings.HasPrefix(line, "FAIL\t") || strings.HasPrefix(line, "FAIL ") {
+			failedPkgs = append(failedPkgs, line)
+		}
+	}
+
+	if len(failedTests) == 0 && len(failedPkgs) == 0 {
+		return ""
+	}
+
+	summary := "Go test results:\n"
+	for _, ft := range failedTests {
+		summary += fmt.Sprintf("  %s\n", ft)
+	}
+	for _, fp := range failedPkgs {
+		if !strings.Contains(summary, fp) {
+			summary += fmt.Sprintf("  %s\n", fp)
+		}
+	}
+	if len(failedTests) > 0 {
+		summary += fmt.Sprintf("  → %d tests failed, review the test output above for details\n", len(failedTests))
+	}
+	return summary
 }
 
 // ============================================================================
