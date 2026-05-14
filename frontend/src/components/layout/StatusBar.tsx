@@ -1,8 +1,11 @@
 import { useChatStore } from '../../store/chatStore'
+import { useSettingsStore } from '../../store/settingsStore'
+import { Terminal } from 'lucide-react'
 
 export default function StatusBar() {
   const running = useChatStore((s) => s.running)
   const turnCount = useChatStore((s) => s.turnCount)
+  const toggleTerminal = useSettingsStore((s) => s.toggleTerminal)
 
   return (
     <footer className="h-6 flex items-center px-3 text-xs shrink-0 border-t"
@@ -15,6 +18,10 @@ export default function StatusBar() {
         {turnCount > 0 && <span>Turn {turnCount}/50</span>}
       </div>
       <div className="ml-auto flex items-center gap-2">
+        <button onClick={toggleTerminal} className="flex items-center gap-1 hover:opacity-80 transition-colors" title="切换终端 (Ctrl+J)">
+          <Terminal size={12} />
+          <span>终端</span>
+        </button>
         <span>? 帮助</span>
       </div>
     </footer>

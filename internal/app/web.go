@@ -465,6 +465,7 @@ func RunWeb(ctx context.Context, a *App, cfg *config.Config) error {
 	mux.HandleFunc("/api/start", srv.handleStart)
 	mux.HandleFunc("/api/poll", srv.handlePoll)
 	mux.HandleFunc("/api/stream", srv.handleStream)
+	mux.HandleFunc("/api/terminal", srv.handleTerminal)
 	mux.HandleFunc("/api/abort", srv.handleAbort)
 	mux.HandleFunc("/api/permission", srv.handlePermission)
 	mux.HandleFunc("/api/sessions", srv.handleSessions)

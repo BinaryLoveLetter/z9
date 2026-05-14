@@ -1,20 +1,24 @@
 import { useRef, useCallback } from 'react'
 import { Send, Square } from 'lucide-react'
 import { useChatStore } from '../../store/chatStore'
+import { useWorkspaceStore } from '../../store/workspaceStore'
 import { api, createSSEStream } from '../../services/api'
+import TabBar from '../editor/TabBar'
+import MonacoEditor from '../editor/MonacoEditor'
 
 export default function InputArea() {
   const { input, setInput, running, setRunning, addMessage, setCurReq, setStreaming, setTurnCount } = useChatStore()
+  const { openTabs, activeTab } = useWorkspaceStore()
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const hasOpenTabs = Object.keys(openTabs).length > 0
 
-  const send = useCallback(async () => {
+  const doSend = useCallback(async () => {
     const text = input.trim()
     if (!text || running) return
 
     setInput('')
     setRunning(true)
     setStreaming(true)
-
     addMessage({ id: '', role: 'user', content: text })
 
     try {
@@ -22,7 +26,6 @@ export default function InputArea() {
       const requestId = data.request_id as string
       setCurReq(requestId)
 
-      // Stream via SSE (falls back to polling if SSE not available)
       const controller = createSSEStream(
         requestId,
         (event: string, data: unknown) => {
@@ -53,31 +56,19 @@ export default function InputArea() {
           setCurReq(null)
         },
         () => {
-          // Fall back to polling
           pollEvents(requestId, (event: string, payload: Record<string, unknown>) => {
             switch (event) {
-              case 'delta':
-                setStreaming(true)
-                break
+              case 'delta': setStreaming(true); break
               case 'content_done':
-                setStreaming(false)
-                setRunning(false)
-                setCurReq(null)
-                break
+                setStreaming(false); setRunning(false); setCurReq(null); break
               case 'error':
                 addMessage({ id: '', role: 'error', content: payload.message as string || 'Unknown error', isError: true })
-                setStreaming(false)
-                setRunning(false)
-                setCurReq(null)
-                break
-              case 'turn_start':
-                setTurnCount((payload.turn as number) || 0)
-                break
+                setStreaming(false); setRunning(false); setCurReq(null); break
+              case 'turn_start': setTurnCount((payload.turn as number) || 0); break
             }
           })
         }
       )
-      // Store controller for abort
       ;(window as unknown as Record<string, unknown>).__sseController = controller
     } catch (err) {
       addMessage({ id: '', role: 'error', content: `请求失败: ${err}`, isError: true })
@@ -102,13 +93,35 @@ export default function InputArea() {
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
-      send()
+      doSend()
     }
   }
 
+  // Monaco editor content for active tab
+  const activeContent = activeTab && openTabs[activeTab] ? openTabs[activeTab].content : ''
+
   return (
-    <div className="p-3 border-t shrink-0" style={{ background: 'var(--bg2)', borderColor: 'var(--border)' }}>
-      <div className="flex items-end gap-2 rounded-lg p-2" style={{ background: 'var(--bg3)' }}>
+    <div className="border-t shrink-0" style={{ background: 'var(--bg2)', borderColor: 'var(--border)' }}>
+      {/* File tabs bar when files are open */}
+      <TabBar />
+
+      {/* Monaco editor for open files */}
+      {hasOpenTabs && activeTab && (
+        <div className="border-b" style={{ borderColor: 'var(--border)' }}>
+          <MonacoEditor
+            value={activeContent}
+            filename={activeTab}
+            height="220px"
+            onChange={(content) => {
+              useWorkspaceStore.getState().updateTabContent(activeTab, content)
+            }}
+            onSend={doSend}
+          />
+        </div>
+      )}
+
+      {/* Chat input area */}
+      <div className="flex items-end gap-2 rounded-lg p-2 m-2" style={{ background: 'var(--bg3)' }}>
         <textarea
           ref={textareaRef}
           value={input}
@@ -116,7 +129,7 @@ export default function InputArea() {
           onKeyDown={handleKeyDown}
           placeholder={running ? '处理中...' : '输入消息或任务描述...'}
           disabled={running}
-          rows={2}
+          rows={hasOpenTabs ? 1 : 3}
           className="flex-1 bg-transparent border-none outline-none resize-none text-sm"
           style={{ color: 'var(--text)' }}
         />
@@ -127,8 +140,8 @@ export default function InputArea() {
               <Square size={14} fill="#fff" />
             </button>
           ) : (
-            <button onClick={send} className="p-1.5 rounded transition-colors"
-              style={{ background: input.trim() ? 'var(--accent)' : 'var(--bg3)', color: input.trim() ? '#fff' : 'var(--text2)' }}>
+            <button onClick={doSend} className="p-1.5 rounded transition-colors"
+              style={{ background: input.trim() || hasOpenTabs ? 'var(--accent)' : 'var(--bg3)', color: input.trim() || hasOpenTabs ? '#fff' : 'var(--text2)' }}>
               <Send size={14} />
             </button>
           )}
@@ -138,7 +151,6 @@ export default function InputArea() {
   )
 }
 
-// Temporary poll-based event stream (replaced by SSE in Phase 1.4)
 function pollEvents(
   requestId: string,
   handler: (event: string, payload: Record<string, unknown>) => void,
@@ -163,6 +175,5 @@ function pollEvents(
       clearInterval(timer)
     }
   }, 300)
-
   return timer
 }

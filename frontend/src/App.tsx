@@ -7,6 +7,7 @@ import Inspector from './components/layout/Inspector'
 import StatusBar from './components/layout/StatusBar'
 import CommandCenter from './components/common/CommandCenter'
 import KeyboardHelp from './components/common/KeyboardHelp'
+import TerminalPanel from './components/terminal/TerminalPanel'
 
 export default function App() {
   const theme = useSettingsStore((s) => s.theme)
@@ -24,6 +25,7 @@ export default function App() {
         <Inspector />
       </div>
       <StatusBar />
+      <TerminalPanel />
       <CommandCenter />
       <KeyboardHelp />
     </>

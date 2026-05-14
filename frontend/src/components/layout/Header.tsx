@@ -1,9 +1,12 @@
-import { Search, Sun, Moon } from 'lucide-react'
+import { useState } from 'react'
+import { Search, Sun, Moon, Settings } from 'lucide-react'
 import { useSettingsStore } from '../../store/settingsStore'
+import SettingsPanel from '../settings/SettingsPanel'
 
 export default function Header() {
   const theme = useSettingsStore((s) => s.theme)
   const toggleTheme = useSettingsStore((s) => s.toggleTheme)
+  const [settingsOpen, setSettingsOpen] = useState(false)
 
   return (
     <header className="h-11 flex items-center justify-between px-3 border-b shrink-0"
@@ -27,6 +30,14 @@ export default function Header() {
           deepseek-v4-pro
         </span>
         <button
+          onClick={() => setSettingsOpen(true)}
+          className="p-1 rounded transition-colors hover:opacity-80"
+          style={{ color: 'var(--text2)' }}
+          title="设置"
+        >
+          <Settings size={14} />
+        </button>
+        <button
           onClick={toggleTheme}
           className="p-1 rounded transition-colors hover:opacity-80"
           style={{ color: 'var(--text2)' }}
@@ -35,6 +46,7 @@ export default function Header() {
           {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
         </button>
       </div>
+      {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
     </header>
   )
 }

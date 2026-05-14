@@ -4,6 +4,9 @@ import { useSettingsStore } from '../../store/settingsStore'
 import RuntimeTab from '../inspector/RuntimeTab'
 import WorkspaceTab from '../inspector/WorkspaceTab'
 import ChangesTab from '../inspector/ChangesTab'
+import GoalTab from '../inspector/GoalTab'
+import EventsTab from '../inspector/EventsTab'
+import AgentsTab from '../inspector/AgentsTab'
 
 type InspectorTab = 'runtime' | 'workspace' | 'changes' | 'goal' | 'review' | 'diagnostics' | 'commands' | 'events' | 'agents'
 
@@ -64,21 +67,13 @@ export default function Inspector() {
         {activeTab === 'runtime' && <RuntimeTab />}
         {activeTab === 'workspace' && <WorkspaceTab />}
         {activeTab === 'changes' && <ChangesTab />}
-        {activeTab === 'goal' && <PlaceholderTab text="Goal 进度" />}
-        {activeTab === 'review' && <PlaceholderTab text="复盘记录" />}
-        {activeTab === 'diagnostics' && <PlaceholderTab text="诊断信息" />}
-        {activeTab === 'commands' && <PlaceholderTab text="命令列表" />}
-        {activeTab === 'events' && <PlaceholderTab text="事件时间线" />}
-        {activeTab === 'agents' && <PlaceholderTab text="Agent 线程" />}
+        {activeTab === 'goal' && <GoalTab />}
+        {activeTab === 'review' && <div className="p-3 text-xs" style={{ color: 'var(--text2)' }}>复盘记录 — 执行后可回顾</div>}
+        {activeTab === 'diagnostics' && <div className="p-3 text-xs" style={{ color: 'var(--text2)' }}>诊断信息 — 运行 go vet / lint 后显示</div>}
+        {activeTab === 'commands' && <div className="p-3 text-xs" style={{ color: 'var(--text2)' }}>命令列表 — 使用 /help 查看</div>}
+        {activeTab === 'events' && <EventsTab />}
+        {activeTab === 'agents' && <AgentsTab />}
       </div>
     </aside>
-  )
-}
-
-function PlaceholderTab({ text }: { text: string }) {
-  return (
-    <div className="p-4 text-xs" style={{ color: 'var(--text2)' }}>
-      {text} — 即将上线
-    </div>
   )
 }
