@@ -169,11 +169,18 @@ func (p *anthropicProvider) StreamResponse(ctx context.Context, messages []types
 }
 
 func (p *anthropicProvider) buildRequestBody(messages []types.Message, systemPrompt string, tools []tools.ToolDef, stream bool) ([]byte, error) {
+	// Wrap system prompt with cache_control for prompt caching
+	var system any = systemPrompt
+	if systemPrompt != "" {
+		system = []anthropicContentBlock{
+			{Type: "text", Text: systemPrompt, CacheControl: &anthropicCacheCtrl{Type: "ephemeral"}},
+		}
+	}
 	req := anthropicRequest{
 		Model:     p.cfg.Model.APIModel,
 		MaxTokens: p.cfg.Model.DefaultMaxTokens,
 		Stream:    stream,
-		System:    systemPrompt,
+		System:    system,
 		Messages:  p.convertMessages(messages),
 	}
 
@@ -191,7 +198,17 @@ func (p *anthropicProvider) buildRequestBody(messages []types.Message, systemPro
 func (p *anthropicProvider) convertMessages(messages []types.Message) []anthropicMessage {
 	result := make([]anthropicMessage, 0)
 
-	for _, msg := range messages {
+	// Mark first 3 messages for prompt caching (system context + initial turns)
+	cacheEphemeral := &anthropicCacheCtrl{Type: "ephemeral"}
+	cacheCount := 3
+	if cacheCount > len(messages)-1 {
+		cacheCount = len(messages) - 1
+	}
+	if cacheCount < 0 {
+		cacheCount = 0
+	}
+
+	for msgIdx, msg := range messages {
 		role := string(msg.Role)
 		if msg.Role == types.RoleTool {
 			role = "user"
@@ -233,6 +250,11 @@ func (p *anthropicProvider) convertMessages(messages []types.Message) []anthropi
 					Input: mustParseJSON(string(tc.Input)),
 				})
 			}
+		}
+
+		// Mark the last content block of cached messages for prompt caching
+		if msgIdx < cacheCount && len(content) > 0 {
+			content[len(content)-1].CacheControl = cacheEphemeral
 		}
 
 		if len(content) == 0 {
@@ -426,7 +448,7 @@ type anthropicRequest struct {
 	Model     string             `json:"model"`
 	MaxTokens int64              `json:"max_tokens"`
 	Stream    bool               `json:"stream"`
-	System    string             `json:"system,omitempty"`
+	System    any                `json:"system,omitempty"`
 	Messages  []anthropicMessage `json:"messages"`
 	Tools     []anthropicTool    `json:"tools,omitempty"`
 }
@@ -437,15 +459,20 @@ type anthropicMessage struct {
 }
 
 type anthropicContentBlock struct {
-	Type      string `json:"type"`
-	Text      string `json:"text,omitempty"`
-	Thinking  string `json:"thinking,omitempty"`
-	ID        string `json:"id,omitempty"`
-	Name      string `json:"name,omitempty"`
-	Input     any    `json:"input,omitempty"`
-	ToolUseID string `json:"tool_use_id,omitempty"`
-	Content   string `json:"content,omitempty"`
-	IsError   bool   `json:"is_error,omitempty"`
+	Type         string              `json:"type"`
+	Text         string              `json:"text,omitempty"`
+	Thinking     string              `json:"thinking,omitempty"`
+	ID           string              `json:"id,omitempty"`
+	Name         string              `json:"name,omitempty"`
+	Input        any                 `json:"input,omitempty"`
+	ToolUseID    string              `json:"tool_use_id,omitempty"`
+	Content      string              `json:"content,omitempty"`
+	IsError      bool                `json:"is_error,omitempty"`
+	CacheControl *anthropicCacheCtrl `json:"cache_control,omitempty"`
+}
+
+type anthropicCacheCtrl struct {
+	Type string `json:"type"`
 }
 
 type anthropicTool struct {
