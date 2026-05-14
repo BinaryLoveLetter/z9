@@ -48,6 +48,15 @@ func (l Level) String() string {
 // Config 沙箱配置
 // ============================================================================
 
+// NetworkLevel 网络隔离级别
+type NetworkLevel string
+
+const (
+	NetworkNone  NetworkLevel = "none"  // 完全禁止网络
+	NetworkLocal NetworkLevel = "local" // 仅允许 localhost
+	NetworkAll   NetworkLevel = "all"   // 允许所有网络
+)
+
 // Config 沙箱配置
 type Config struct {
 	Enabled         bool          `json:"enabled"`
@@ -55,11 +64,15 @@ type Config struct {
 	ReadablePaths   []string      `json:"readable_paths"`
 	WritablePaths   []string      `json:"writable_paths"`
 	DeniedPaths     []string      `json:"denied_paths"`
-	NetworkAllowed  bool          `json:"network_allowed"`
-	MaxFileSize     int64         `json:"max_file_size"` // 0 = 无限制
+	NetworkAllowed  bool          `json:"network_allowed"`            // Deprecated: use NetworkLevel
+	NetworkLevel    NetworkLevel  `json:"network_level"`              // none/local/all
+	MaxFileSize     int64         `json:"max_file_size"`              // 0 = 无限制
 	Timeout         time.Duration `json:"timeout"`
 	AllowedCommands []string      `json:"allowed_commands"`
 	DeniedCommands  []string      `json:"denied_commands"`
+	ProtectSensitive bool         `json:"protect_sensitive"`          // 保护 .env/.git/config 等
+  	KillProcessTree  bool         `json:"kill_process_tree"`          // 超时时 Kill 进程树
+  	MaxMemoryMB      int64         `json:"max_memory_mb"`             // 最大内存 (MB), 0=不限
 }
 
 type Status struct {
@@ -73,11 +86,15 @@ type Status struct {
 // DefaultConfig 默认沙箱配置
 func DefaultConfig() Config {
 	return Config{
-		Enabled:        true,
-		Level:          defaultSandboxLevel(),
-		NetworkAllowed: true,
-		Timeout:        30 * time.Second,
-		MaxFileSize:    100 * 1024 * 1024, // 100MB
+		Enabled:          true,
+		Level:            defaultSandboxLevel(),
+		NetworkAllowed:   true,
+		NetworkLevel:     NetworkLocal,
+		Timeout:          30 * time.Second,
+		MaxFileSize:      100 * 1024 * 1024, // 100MB
+		MaxMemoryMB:      0,
+		ProtectSensitive: true,
+		KillProcessTree:  true,
 		AllowedCommands: []string{
 			"go", "cargo", "npm", "yarn", "pnpm", "node", "python", "python3",
 			"git", "ls", "cat", "grep", "find", "echo", "mkdir", "touch",
@@ -227,6 +244,58 @@ func (s *PolicySandbox) Validate(cmd string, args []string) error {
 		return err
 	}
 
+	// 4. 敏感文件保护
+	if s.config.ProtectSensitive {
+		if err := s.checkSensitivePaths(fullCmd); err != nil {
+			return err
+		}
+	}
+
+	// 5. 网络隔离
+	if s.config.NetworkLevel == NetworkNone {
+		if err := s.checkNetworkAccess(fullCmd); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// Sensitive file patterns that should be protected by default.
+var sensitiveFilePatterns = []string{
+	".env", ".env.local", ".env.production",
+	".git/config", ".git/credentials",
+	"credentials.json", "service-account.json",
+	"id_rsa", "id_ed25519", "*.pem", "*.key",
+	"secrets.yml", "secrets.yaml",
+}
+
+func (s *PolicySandbox) checkSensitivePaths(fullCmd string) error {
+	lower := strings.ToLower(fullCmd)
+	for _, pattern := range sensitiveFilePatterns {
+		check := strings.ToLower(pattern)
+		if strings.Contains(lower, check) {
+			// Allow read (cat, ls) but block write/delete (>, rm, mv, cp to)
+			if strings.Contains(lower, "> "+check) ||
+				strings.Contains(lower, "rm "+check) ||
+				strings.Contains(lower, "mv "+check) ||
+				strings.Contains(lower, "chmod "+check) {
+				return fmt.Errorf("敏感文件写操作被阻止: %s", pattern)
+			}
+		}
+	}
+	return nil
+}
+
+// checkNetworkAccess blocks commands that access external network.
+func (s *PolicySandbox) checkNetworkAccess(fullCmd string) error {
+	networkCommands := []string{"curl", "wget", "nc", "ncat", "telnet", "ssh", "scp", "rsync", "git clone", "git fetch"}
+	lower := strings.ToLower(fullCmd)
+	for _, nc := range networkCommands {
+		if strings.Contains(lower, nc) {
+			return fmt.Errorf("网络命令被阻止 (network=none): %s", nc)
+		}
+	}
 	return nil
 }
 
@@ -713,11 +782,28 @@ func (m *Manager) CleanupCommand(cmd *exec.Cmd) {
 	if m == nil || m.sandbox == nil {
 		return
 	}
+	// Kill process tree if configured
+	if m.config.KillProcessTree && cmd != nil && cmd.Process != nil {
+		killProcessTree(cmd.Process.Pid)
+	}
 	cleaner, ok := m.sandbox.(interface {
 		CleanupCommand(*exec.Cmd)
 	})
 	if ok {
 		cleaner.CleanupCommand(cmd)
+	}
+}
+
+// killProcessTree kills a process and all its children.
+func killProcessTree(pid int) {
+	if pid <= 0 {
+		return
+	}
+	if runtime.GOOS == "windows" {
+		exec.Command("taskkill", "/F", "/T", "/PID", fmt.Sprint(pid)).Run()
+	} else {
+		// Unix: kill process group via shell
+		exec.Command("sh", "-c", fmt.Sprintf("kill -9 -%d 2>/dev/null; kill -9 %d 2>/dev/null", pid, pid)).Run()
 	}
 }
 
