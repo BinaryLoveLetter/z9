@@ -4930,6 +4930,8 @@ const chatPage = `<!DOCTYPE html>
 <meta charset="UTF-8">
 <script>window.Z9_API_TOKEN=(function(){try{return new URLSearchParams(location.search).get('token')||localStorage.getItem('z9_token')||''}catch(e){return''}})()</script>
 <script src="https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs/loader.js"></script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@5.3.0/css/xterm.css">
+<script src="https://cdn.jsdelivr.net/npm/xterm@5.3.0/lib/xterm.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Z9 AI</title>
 <style>
@@ -12330,6 +12332,22 @@ function openDiffView(filename,original,modified){
       });
       diffEditor.setModel({original:origModel,modified:modModel});
     });
+  }
+}
+
+function toggleTerminal(){
+  var existing=document.getElementById('termPanel');
+  if(existing){existing.remove();return;}
+  var term=document.createElement('div');term.id='termPanel';
+  term.style='position:fixed;bottom:0;left:0;right:0;height:300px;background:#000;z-index:9990;border-top:2px solid var(--border)';
+  term.innerHTML='<div style="display:flex;justify-content:space-between;padding:4px 12px;background:var(--bg2);border-bottom:1px solid var(--border);font-size:11px;color:var(--text2)"><span>Terminal</span><button onclick="document.getElementById('termPanel').remove()" style="border:1px solid var(--border);background:var(--bg3);color:var(--text);border-radius:4px;padding:2px 8px;cursor:pointer">Close</button></div><div id="termBody" style="height:calc(100% - 28px)"></div>';
+  document.body.appendChild(term);
+  if(typeof Terminal!=='undefined'){
+    var t=new Terminal({theme:{background:'#0d1117',foreground:'#c9d1d9'},fontSize:13,fontFamily:'var(--mono),monospace',rows:15});
+    t.open(document.getElementById('termBody'));
+    t.write('Z9 Terminal - connected via bash tool
+$ ');
+    window.z9Terminal=t;
   }
 }
 function esc(s){if(s==null)return'';var d=document.createElement('div');d.textContent=String(s);return d.innerHTML;}
