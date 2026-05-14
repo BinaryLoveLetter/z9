@@ -937,7 +937,7 @@ func TestHandleWorkspaceTreeSkipsSensitiveFiles(t *testing.T) {
 		t.Fatalf("write env: %v", err)
 	}
 	if err := os.WriteFile(filepath.Join(dir, ".alaric.toml"), []byte("provider_config\n"), 0600); err != nil {
-		t.Fatalf("write z9 config: %v", err)
+		t.Fatalf("write alaric config: %v", err)
 	}
 	if err := os.WriteFile(filepath.Join(dir, "secret-token.txt"), []byte("secret\n"), 0600); err != nil {
 		t.Fatalf("write blocked file: %v", err)

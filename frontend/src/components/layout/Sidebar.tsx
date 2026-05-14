@@ -85,7 +85,7 @@ export default function Sidebar() {
           </div>
           <div className="flex-1 overflow-y-auto px-2">
             <button
-              onClick={() => document.dispatchEvent(new CustomEvent('z9-new-session'))}
+              onClick={() => document.dispatchEvent(new CustomEvent('alaric-new-session'))}
               className="w-full flex items-center gap-2 px-2 py-2 rounded text-xs mb-1 transition-colors"
               style={{ color: 'var(--text2)' }}
               onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--bg3)')}

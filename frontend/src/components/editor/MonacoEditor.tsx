@@ -105,7 +105,7 @@ export default function MonacoEditor({ value, onChange, language, filename, read
       if (onSend) {
         editor.addAction({
           id: 'alaric-send',
-          label: 'Send to Z9',
+          label: 'Send to Alaric',
           keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter],
           run: () => onSend(),
         })

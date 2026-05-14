@@ -11677,7 +11677,7 @@ function createMsgHead(role,state){
   head.className='msg-head';
   var r=document.createElement('span');
   r.className='msg-role';
-  r.textContent=role==='user'?'你':'Z9';
+  r.textContent=role==='user'?'你':'Alaric';
   head.appendChild(r);
   var st=document.createElement('span');
   st.className='msg-state';

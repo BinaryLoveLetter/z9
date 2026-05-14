@@ -9,13 +9,13 @@ export function activate(context: vscode.ExtensionContext) {
   // Chat panel
   const chatProvider = new ChatPanelProvider(context.extensionUri, ALARIC_URL);
   context.subscriptions.push(
-    vscode.window.registerWebviewViewProvider('z9.chatView', chatProvider)
+    vscode.window.registerWebviewViewProvider('alaric.chatView', chatProvider)
   );
 
   // Commands
   context.subscriptions.push(
     vscode.commands.registerCommand('alaric.openChat', () => {
-      vscode.commands.executeCommand('z9.chatView.focus');
+      vscode.commands.executeCommand('alaric.chatView.focus');
     })
   );
 
@@ -62,7 +62,7 @@ export function activate(context: vscode.ExtensionContext) {
 
   // Status bar
   const statusBar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 100);
-  statusBar.text = '$(hubot) Z9';
+  statusBar.text = '$(hubot) Alaric';
   statusBar.tooltip = 'Alaric — Connected';
   statusBar.command = 'alaric.openChat';
   statusBar.show();

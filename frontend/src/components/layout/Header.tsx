@@ -13,12 +13,12 @@ export default function Header() {
       style={{ background: 'var(--bg2)', borderColor: 'var(--border)' }}>
       <div className="flex items-center gap-3">
         <span className="text-sm font-bold tracking-wide" style={{ color: 'var(--accent)' }}>
-          Z9
+          Alaric
         </span>
         <button
           className="flex items-center gap-1.5 px-2 py-1 rounded text-xs transition-colors"
           style={{ background: 'var(--bg3)', color: 'var(--text2)' }}
-          onClick={() => document.dispatchEvent(new CustomEvent('z9-open-command-center'))}
+          onClick={() => document.dispatchEvent(new CustomEvent('alaric-open-command-center'))}
         >
           <Search size={12} />
           <span>Ctrl+K</span>
