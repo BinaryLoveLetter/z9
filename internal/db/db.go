@@ -321,6 +321,22 @@ func (db *DB) GetSession(id string) (*types.Session, error) {
 	return &s, nil
 }
 
+// SetSessionTitle updates the session title.
+func (db *DB) SetSessionTitle(sessionID, title string) error {
+	if db == nil || db.conn == nil {
+		return nil
+	}
+	title = strings.TrimSpace(title)
+	if len(title) > 100 {
+		title = title[:100]
+	}
+	_, err := db.executeWrite(
+		`UPDATE sessions SET title = ?, updated_at = ? WHERE id = ?`,
+		title, time.Now().Unix(), sessionID,
+	)
+	return err
+}
+
 // ListSessions 列出所有顶级会话
 func (db *DB) ListSessions() ([]types.Session, error) {
 	rows, err := db.conn.Query(
@@ -603,7 +619,7 @@ func (db *DB) SaveMessage(msg *types.Message) error {
 		createdAt = msg.CreatedAt.Unix()
 	}
 
-	_, err = db.conn.Exec(
+	_, err = db.executeWrite(
 		`INSERT INTO messages (id, session_id, role, parts, model, created_at, updated_at)
 		 VALUES (?, ?, ?, ?, ?, ?, ?)
 		 ON CONFLICT(id) DO UPDATE SET
@@ -1551,6 +1567,55 @@ func extractMessageText(msg *types.Message) string {
 		}
 	}
 	return sb.String()
+}
+
+// executeWrite wraps a write query with retry + jitter + WAL checkpoint.
+var writeCount int
+
+func (db *DB) executeWrite(query string, args ...any) (sql.Result, error) {
+	if db == nil || db.conn == nil {
+		return nil, fmt.Errorf("database not connected")
+	}
+	var lastErr error
+	for attempt := 0; attempt < 3; attempt++ {
+		if attempt > 0 {
+			time.Sleep(time.Duration(20+attempt*30) * time.Millisecond)
+		}
+		result, err := db.conn.Exec(query, args...)
+		if err == nil {
+			writeCount++
+			if writeCount%50 == 0 {
+				db.conn.Exec("PRAGMA wal_checkpoint(PASSIVE)")
+			}
+			return result, nil
+		}
+		lastErr = err
+	}
+	return nil, lastErr
+}
+
+// encodeField serializes complex fields for SQLite storage.
+func encodeField(v any) string {
+	switch val := v.(type) {
+	case string:
+		return val
+	case []byte:
+		return string(val)
+	default:
+		data, _ := json.Marshal(v)
+		return "\x00json:" + string(data)
+	}
+}
+
+// decodeField deserializes a field from SQLite storage.
+func decodeField(s string) any {
+	if strings.HasPrefix(s, "\x00json:") {
+		var v any
+		if err := json.Unmarshal([]byte(s[6:]), &v); err == nil {
+			return v
+		}
+	}
+	return s
 }
 
 // SyncToFTS inserts a message into the FTS5 index.
