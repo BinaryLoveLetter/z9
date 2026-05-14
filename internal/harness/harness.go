@@ -504,11 +504,41 @@ func (h *Harness) loadMemories() {
 	h.loadFileMemories()
 }
 
+// loadAGENTSMD walks from the working directory up, collecting AGENTS.md files.
+// Files are accumulated root-first (most general → most specific).
+func (h *Harness) loadAGENTSMD() {
+	if h.state.WorkingDir == "" {
+		return
+	}
+	var files []string
+	dir := h.state.WorkingDir
+	for {
+		md := filepath.Join(dir, "AGENTS.md")
+		if _, err := os.Stat(md); err == nil {
+			files = append(files, md)
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			break
+		}
+		dir = parent
+	}
+	// Inject root → leaf order
+	for i := len(files) - 1; i >= 0; i-- {
+		data, err := os.ReadFile(files[i])
+		if err == nil && len(data) > 0 {
+			h.state.SessionMemory = append(h.state.SessionMemory,
+			fmt.Sprintf("[AGENTS.md:%s] %s", files[i], string(data)))
+		}
+	}
+}
+
 // loadFileMemories 读取 ALARIC.md（项目根目录）和 MEMORY.md（数据目录）作为记忆。
 func (h *Harness) loadFileMemories() {
 	if h.state.WorkingDir == "" {
 		return
 	}
+	h.loadAGENTSMD()
 	// 1. 读取项目根目录 ALARIC.md (类似 Claude Code CLAUDE.md)
 	alaricMD := filepath.Join(h.state.WorkingDir, "ALARIC.md")
 	if data, err := os.ReadFile(alaricMD); err == nil {
