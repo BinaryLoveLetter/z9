@@ -38,6 +38,7 @@ type StreamingExecutor struct {
 	pending      map[string]context.CancelFunc
 	pendingCount int
 	done         chan struct{}
+	interrupted  bool
 }
 
 // NewStreamingExecutor 创建流式执行器
@@ -171,6 +172,11 @@ func (e *StreamingExecutor) WaitAll(ctx context.Context) map[string]*ToolTaskRes
 func (e *StreamingExecutor) Interrupt() {
 	e.mu.Lock()
 	defer e.mu.Unlock()
+
+	if e.interrupted {
+		return // Already interrupted
+	}
+	e.interrupted = true
 
 	for id, cancel := range e.pending {
 		cancel()

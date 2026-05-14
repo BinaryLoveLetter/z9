@@ -127,11 +127,12 @@ const (
 
 // ProviderEvent LLM 流式事件
 type ProviderEvent struct {
-	Type  EventType   `json:"type"`
-	Delta string      `json:"delta,omitempty"`
-	Tool  *ToolCall   `json:"tool,omitempty"`
-	Usage *TokenUsage `json:"usage,omitempty"`
-	Error error       `json:"-"`
+	Type         EventType   `json:"type"`
+	Delta        string      `json:"delta,omitempty"`
+	Tool         *ToolCall   `json:"tool,omitempty"`
+	Usage        *TokenUsage `json:"usage,omitempty"`
+	Error        error       `json:"-"`
+	FinishReason string      `json:"finish_reason,omitempty"`
 }
 
 // ProviderResponse 非流式响应

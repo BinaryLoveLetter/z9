@@ -59,10 +59,11 @@ type State struct {
 	Transition          Transition
 
 	// Session 持久化
-	SessionID     string
-	ThreadID      string
-	DB            *db.DB
-	eventRecorder SessionEventRecorder
+	SessionID        string
+	ThreadID         string
+	DB               *db.DB
+	eventRecorder    SessionEventRecorder
+	LastPersistedIdx int
 
 	// 对话记忆：跨会话传递的关键发现
 	SessionMemory []string
