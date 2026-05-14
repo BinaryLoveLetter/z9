@@ -472,9 +472,9 @@ func webFriendlyError(err error) string {
 	return msg
 }
 
-func RunWeb(ctx context.Context, a *App, cfg *config.Config) error {
+// NewTestHandler returns the web handler for testing without starting a server.
+func NewTestHandler(a *App, cfg *config.Config) http.Handler {
 	srv := &webServer{app: a, cfg: cfg}
-
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/start", srv.handleStart)
 	mux.HandleFunc("/api/poll", srv.handlePoll)
@@ -507,19 +507,19 @@ func RunWeb(ctx context.Context, a *App, cfg *config.Config) error {
 	mux.HandleFunc("/api/workspace/open", srv.handleWorkspaceOpen)
 	mux.HandleFunc("/api/workspace/save", srv.handleWorkspaceSave)
 	mux.HandleFunc("/api/git/diff", srv.handleGitDiff)
-	mux.HandleFunc("/favicon.ico", func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusNoContent)
-	})
-	mux.HandleFunc("/ping", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/plain")
-		w.Write([]byte("ok"))
-	})
+	mux.HandleFunc("/favicon.ico", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusNoContent) })
+	mux.HandleFunc("/ping", func(w http.ResponseWriter, r *http.Request) { w.Header().Set("Content-Type", "text/plain"); w.Write([]byte("ok")) })
 	mux.HandleFunc("/", srv.handleIndex)
+	return checkAPIToken(securityHeaders(mux))
+}
+
+func RunWeb(ctx context.Context, a *App, cfg *config.Config) error {
+	mux := NewTestHandler(a, cfg)
 
 	addr := webListenAddr()
 	fmt.Printf("Alaric Web: %s\n", webDisplayURL(addr))
 
-		handler := checkAPIToken(securityHeaders(mux))
+		handler := mux
 		server := &http.Server{
 			Addr:              addr,
 			Handler:           handler,
