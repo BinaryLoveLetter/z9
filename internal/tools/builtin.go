@@ -31,6 +31,7 @@ func BuiltinTools(workingDir string) []Tool {
 		NewGrepTool(workingDir),
 		NewGlobTool(workingDir),
 		NewLSTool(workingDir),
+		NewAstTool(workingDir),
 	}
 }
 
