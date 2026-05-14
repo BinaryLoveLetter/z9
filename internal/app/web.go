@@ -3,10 +3,12 @@ package app
 import (
 	"context"
 	"crypto/sha256"
+	"embed"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
+	"io/fs"
 	"log"
 	"net/http"
 	"os"
@@ -33,6 +35,18 @@ import (
 	"github.com/z9-ai/z9/internal/types"
 	"github.com/z9-ai/z9/internal/vault"
 )
+
+//go:embed dist/*
+var embeddedFrontend embed.FS
+
+// frontendFS returns the embedded frontend filesystem, or os.DirFS
+// pointing to the dist directory in development mode.
+func frontendFS() fs.FS {
+	if _, err := os.Stat("frontend/dist"); err == nil {
+		return os.DirFS("frontend/dist")
+	}
+	return embeddedFrontend
+}
 
 type webServer struct {
 	app           *App
@@ -555,10 +569,47 @@ func webDisplayURL(addr string) string {
 }
 
 func (s *webServer) handleIndex(w http.ResponseWriter, r *http.Request) {
-	if r.URL.Path != "/" {
-		http.NotFound(w, r)
+	// Serve SPA: try embedded/development frontend first, fall back to inline chatPage
+	fs := frontendFS()
+	path := r.URL.Path
+	if path == "/" {
+		path = "/index.html"
+	}
+	f, err := fs.Open(path)
+	if err == nil {
+		defer f.Close()
+		// Detect content type from extension
+		ct := "application/octet-stream"
+		switch {
+		case strings.HasSuffix(path, ".html"):
+			ct = "text/html; charset=utf-8"
+		case strings.HasSuffix(path, ".js"):
+			ct = "application/javascript"
+		case strings.HasSuffix(path, ".css"):
+			ct = "text/css"
+		case strings.HasSuffix(path, ".svg"):
+			ct = "image/svg+xml"
+		case strings.HasSuffix(path, ".png"):
+			ct = "image/png"
+		case strings.HasSuffix(path, ".ico"):
+			ct = "image/x-icon"
+		}
+		w.Header().Set("Content-Type", ct)
+		w.Header().Set("Cache-Control", "public, max-age=3600")
+		io.Copy(w, f)
 		return
 	}
+	// SPA fallback: serve index.html for all routes
+	if !strings.HasPrefix(path, "/api/") {
+		f, err := fs.Open("/index.html")
+		if err == nil {
+			defer f.Close()
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			io.Copy(w, f)
+			return
+		}
+	}
+	// Ultimate fallback
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	io.WriteString(w, chatPage)

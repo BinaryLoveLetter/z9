@@ -25,6 +25,10 @@ z9_web.err
 .env
 .env.local
 
+# Frontend build artifacts (embedded at build time)
+internal/app/dist/*
+!internal/app/dist/.gitkeep
+
 # Go dependency cache
 vendor/
 
