@@ -5,8 +5,11 @@
   "version": "0.4.0",
   "publisher": "alaric-ai",
   "license": "MIT",
+  "icon": "icon.png",
+  "repository": { "type": "git", "url": "https://github.com/alaric-ai/alaric" },
   "engines": { "vscode": "^1.90.0" },
   "categories": ["Chat", "Programming Languages", "Machine Learning"],
+  "keywords": ["ai", "coding", "agent", "chat", "copilot"],
   "activationEvents": [],
   "main": "./out/extension.js",
   "contributes": {

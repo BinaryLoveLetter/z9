@@ -2,12 +2,34 @@ import * as vscode from 'vscode';
 import { ChatPanelProvider } from './chatProvider';
 import { InlineCompletionProvider } from './inlineCompletion';
 import { DiffHandler } from './diffHandler';
-
-const ALARIC_URL = 'http://127.0.0.1:9876';
+import { apiClient } from './apiClient';
 
 export function activate(context: vscode.ExtensionContext) {
+  const config = vscode.workspace.getConfiguration('alaric');
+  const apiUrl = config.get<string>('apiUrl') || 'http://127.0.0.1:9876';
+  apiClient.setBaseUrl(apiUrl);
+
+  // Status bar — shows connection state
+  const statusBar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 100);
+  statusBar.text = '$(hubot) Alaric';
+  statusBar.tooltip = 'Alaric — Checking connection...';
+  statusBar.command = 'alaric.openChat';
+  statusBar.show();
+  context.subscriptions.push(statusBar);
+
+  // Check connection
+  apiClient.ping().then((ok) => {
+    if (ok) {
+      statusBar.text = '$(hubot) Alaric';
+      statusBar.tooltip = 'Alaric — Connected';
+    } else {
+      statusBar.text = '$(circle-slash) Alaric';
+      statusBar.tooltip = 'Alaric — Not connected. Run `alaric --web` to start.';
+    }
+  });
+
   // Chat panel
-  const chatProvider = new ChatPanelProvider(context.extensionUri, ALARIC_URL);
+  const chatProvider = new ChatPanelProvider(context.extensionUri);
   context.subscriptions.push(
     vscode.window.registerWebviewViewProvider('alaric.chatView', chatProvider)
   );
@@ -27,9 +49,9 @@ export function activate(context: vscode.ExtensionContext) {
       const diagnostics = vscode.languages.getDiagnostics(editor.document.uri);
       const errors = diagnostics
         .filter((d) => d.severity === vscode.DiagnosticSeverity.Error)
-        .map((d) => d.message)
+        .map((d) => `- Line ${d.range.start.line + 1}: ${d.message}`)
         .join('\n');
-      const prompt = `Fix the following code issues:\n\nCode:\n\`\`\`\n${selection}\n\`\`\`\n\nErrors:\n${errors}`;
+      const prompt = `Fix the following code issues:\n\nFile: ${editor.document.fileName}\n\n\`\`\`\n${selection}\n\`\`\`\n\nErrors:\n${errors || 'none'}`;
       chatProvider.sendMessage(prompt);
     })
   );
@@ -38,14 +60,14 @@ export function activate(context: vscode.ExtensionContext) {
     vscode.commands.registerCommand('alaric.explainCode', async () => {
       const editor = vscode.window.activeTextEditor;
       if (!editor) return;
-      const selection = editor.document.getText(editor.selection);
+      const selection = editor.document.getText(editor.selection) || editor.document.getText();
       const prompt = `Explain the following code:\n\n\`\`\`\n${selection}\n\`\`\``;
       chatProvider.sendMessage(prompt);
     })
   );
 
   // Inline completions
-  const completionProvider = new InlineCompletionProvider(ALARIC_URL);
+  const completionProvider = new InlineCompletionProvider(apiUrl);
   context.subscriptions.push(
     vscode.languages.registerInlineCompletionItemProvider(
       { pattern: '**' },
@@ -53,20 +75,12 @@ export function activate(context: vscode.ExtensionContext) {
     )
   );
 
-  // Diff handler
+  // Diff commands
   const diffHandler = new DiffHandler();
   context.subscriptions.push(
     vscode.commands.registerCommand('alaric.acceptDiff', () => diffHandler.accept()),
     vscode.commands.registerCommand('alaric.rejectDiff', () => diffHandler.reject())
   );
-
-  // Status bar
-  const statusBar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 100);
-  statusBar.text = '$(hubot) Alaric';
-  statusBar.tooltip = 'Alaric — Connected';
-  statusBar.command = 'alaric.openChat';
-  statusBar.show();
-  context.subscriptions.push(statusBar);
 }
 
 export function deactivate() {}
