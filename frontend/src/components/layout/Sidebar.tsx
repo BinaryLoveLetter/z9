@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { MessageSquare, Activity, Bot, Plus, Search, X } from 'lucide-react'
+import { MessageSquare, Activity, Bot, Plus, Search, X, Sparkles } from 'lucide-react'
 import { useSettingsStore } from '../../store/settingsStore'
 import { useSessionStore } from '../../store/sessionStore'
 import { useChatStore } from '../../store/chatStore'
@@ -12,9 +12,11 @@ export default function Sidebar() {
   const { sessions, currentSessionId, setSessions, setCurrentSession } = useSessionStore()
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(false)
+  const [recommended, setRecommended] = useState<Array<{ id: string; title: string; message_count: number; reason?: string }>>([])
 
   useEffect(() => {
     loadSessions()
+    loadRecommendations()
   }, [])
 
   const loadSessions = async () => {
@@ -32,6 +34,15 @@ export default function Sidebar() {
       }
     } catch { /* ignore */ }
     setLoading(false)
+  }
+
+  const loadRecommendations = async () => {
+    try {
+      const data = await api.get<Array<{ id: string; title: string; message_count: number; reason?: string }>>(
+        `/session/recommend?current_session_id=${currentSessionId || ''}&limit=3`
+      )
+      if (Array.isArray(data)) setRecommended(data.slice(0, 3))
+    } catch { /* ignore */ }
   }
 
   const filtered = sessions.filter((s: Session) =>
@@ -95,6 +106,28 @@ export default function Sidebar() {
               <Plus size={13} />
               新会话
             </button>
+            {recommended.length > 0 && (
+              <div className="mb-2">
+                <div className="flex items-center gap-1 px-2 py-1 text-xs" style={{ color: 'var(--accent)' }}>
+                  <Sparkles size={10} />
+                  <span className="font-medium">推荐</span>
+                </div>
+                {recommended.map((r) => (
+                  <button
+                    key={r.id}
+                    onClick={() => setCurrentSession(r.id)}
+                    className="w-full text-left px-3 py-1.5 rounded text-xs mb-0.5 transition-colors hover:opacity-80"
+                    style={{ background: 'rgba(88,166,255,0.06)', color: 'var(--text)' }}
+                  >
+                    <div className="font-medium truncate">{r.title || 'Untitled'}</div>
+                    <div className="flex items-center gap-2 mt-0.5" style={{ color: 'var(--text2)' }}>
+                      <span>{r.message_count} 消息</span>
+                      {r.reason && <span className="truncate">· {r.reason}</span>}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
             {loading && <div className="text-xs p-2" style={{ color: 'var(--text2)' }}>加载中...</div>}
             {filtered.map((s: Session) => (
               <button
