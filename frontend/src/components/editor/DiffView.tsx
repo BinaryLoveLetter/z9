@@ -53,8 +53,8 @@ export default function DiffView({ original, modified, originalName = 'Original'
     <div className="fixed inset-0 z-50 flex flex-col" style={{ background: 'rgba(0,0,0,0.5)' }}>
       <div className="flex items-center justify-between px-4 py-2" style={{ background: 'var(--bg2)', borderBottom: '1px solid var(--border)' }}>
         <div className="flex items-center gap-3 text-sm">
-          <span style={{ color: 'var(--red' }}>- {originalName}</span>
-          <span style={{ color: 'var(--green' }}>+ {modifiedName}</span>
+          <span style={{ color: 'var(--red)' }}>- {originalName}</span>
+          <span style={{ color: 'var(--green)' }}>+ {modifiedName}</span>
         </div>
         <button onClick={onClose} className="p-1 rounded transition-colors" style={{ color: 'var(--text2)' }}>
           <X size={18} />

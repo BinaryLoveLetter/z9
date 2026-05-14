@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback, useMemo } from 'react'
 import { Search, MessageSquare, FolderGit2, Terminal, Target, File } from 'lucide-react'
 import { useSessionStore } from '../../store/sessionStore'
 import { useWorkspaceStore } from '../../store/workspaceStore'
+import { useSettingsStore } from '../../store/settingsStore'
+import { useChatStore } from '../../store/chatStore'
 import { api } from '../../services/api'
 
 interface CommandItem {
@@ -128,9 +130,11 @@ export default function CommandCenter() {
 
   const execute = (item: CommandItem) => {
     item.action()
-    if (item.id === 'toggle-theme') document.dispatchEvent(new Event('alaric-toggle-theme'))
-    if (item.id === 'toggle-inspector') document.dispatchEvent(new Event('alaric-toggle-inspector'))
-    if (item.id === 'toggle-terminal') document.dispatchEvent(new Event('alaric-toggle-terminal'))
+    if (item.id === 'toggle-theme') useSettingsStore.getState().toggleTheme()
+    if (item.id === 'toggle-inspector') useSettingsStore.getState().toggleInspector()
+    if (item.id === 'toggle-terminal') useSettingsStore.getState().toggleTerminal()
+    if (item.id === 'new-session') useChatStore.getState().clearMessages()
+    if (item.id === 'help') document.dispatchEvent(new CustomEvent('alaric-toggle-help'))
   }
 
   const handleKeyDown = (e: React.KeyboardEvent) => {

@@ -8,19 +8,7 @@ export function useKeyboardShortcuts() {
       const tag = (document.activeElement?.tagName || '').toLowerCase()
       const isInput = tag === 'input' || tag === 'textarea' || tag === 'select'
 
-      // Escape: close all popups/panels (works anywhere)
-      if (e.key === 'Escape') {
-        document.dispatchEvent(new CustomEvent('alaric-close-all'))
-        return
-      }
-
-      // Question mark: help (only when not in input)
-      if (e.key === '?' && !e.ctrlKey && !e.metaKey && !isInput) {
-        document.dispatchEvent(new CustomEvent('alaric-toggle-help'))
-        return
-      }
-
-      // ctrl/cmd shortcuts
+      // Escape: close panels (CommandCenter/Help handle their own Escape)
       const mod = e.ctrlKey || e.metaKey
 
       if (mod && e.key === 'k') {
@@ -31,7 +19,7 @@ export function useKeyboardShortcuts() {
 
       if (mod && e.key === 'n') {
         e.preventDefault()
-        document.dispatchEvent(new CustomEvent('alaric-new-session'))
+        useChatStore.getState().clearMessages()
         return
       }
 

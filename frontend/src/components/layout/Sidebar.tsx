@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { MessageSquare, Activity, Bot, Plus, Search, X } from 'lucide-react'
 import { useSettingsStore } from '../../store/settingsStore'
 import { useSessionStore } from '../../store/sessionStore'
+import { useChatStore } from '../../store/chatStore'
 import type { Session } from '../../store/sessionStore'
 import { api } from '../../services/api'
 
@@ -19,7 +20,7 @@ export default function Sidebar() {
   const loadSessions = async () => {
     setLoading(true)
     try {
-      const data = await api.get('/api/sessions')
+      const data = await api.get('/sessions')
       if (Array.isArray(data)) {
         setSessions((data as Array<Record<string, unknown>>).map((s) => ({
           id: String(s.id || ''),
@@ -85,7 +86,7 @@ export default function Sidebar() {
           </div>
           <div className="flex-1 overflow-y-auto px-2">
             <button
-              onClick={() => document.dispatchEvent(new CustomEvent('alaric-new-session'))}
+              onClick={() => useChatStore.getState().clearMessages()}
               className="w-full flex items-center gap-2 px-2 py-2 rounded text-xs mb-1 transition-colors"
               style={{ color: 'var(--text2)' }}
               onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--bg3)')}
