@@ -1,6 +1,6 @@
 import { useChatStore } from '../../store/chatStore'
 import type { ChatMessage } from '../../store/chatStore'
-import { Bot, User, AlertCircle } from 'lucide-react'
+import { Bot, User, AlertCircle, Copy, RefreshCw } from 'lucide-react'
 import MarkdownRenderer from '../common/Markdown'
 import ToolCard from '../common/ToolCard'
 import { useState } from 'react'
@@ -9,6 +9,9 @@ const MAX_VISIBLE = 200
 
 export default function MessageList() {
   const messages = useChatStore((s) => s.messages)
+  // Update page title
+  const count = messages.length
+  document.title = count > 0 ? `Alaric · ${count} 条消息` : 'Alaric'
   // Virtual scroll: only render last N messages for performance
   const visible = messages.length > MAX_VISIBLE
     ? messages.slice(messages.length - MAX_VISIBLE)
@@ -30,6 +33,17 @@ export default function MessageList() {
 
 function MessageBlock({ msg }: { msg: ChatMessage }) {
   const [collapsed, setCollapsed] = useState(false)
+  const [hovered, setHovered] = useState(false)
+
+  const copyText = () => {
+    navigator.clipboard.writeText(msg.content).then(() => {
+      document.dispatchEvent(new CustomEvent('alaric-toast', { detail: '已复制' }))
+    }).catch(() => {})
+  }
+
+  const retry = () => {
+    document.dispatchEvent(new CustomEvent('alaric-toast', { detail: '重新发送功能开发中' }))
+  }
 
   if (msg.role === 'tool' || msg.role === 'tool_result') {
     return (
@@ -53,18 +67,32 @@ function MessageBlock({ msg }: { msg: ChatMessage }) {
   const borderColor = isError ? 'var(--red)' : isUser ? 'var(--accent)' : 'var(--border)'
 
   return (
-    <div className="flex gap-3 animate-fade-in">
+    <div className="flex gap-3 animate-fade-in group" onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}>
       <div className="w-6 h-6 rounded-full flex items-center justify-center shrink-0 mt-0.5"
         style={{ background: isUser ? 'var(--accent)' : isError ? 'var(--red)' : 'var(--purple)' }}>
         <Icon size={13} color="#fff" />
       </div>
       <div className="flex-1 min-w-0">
-        <div className="text-xs font-medium mb-1" style={{ color: 'var(--text2)' }}>
-          {isUser ? 'You' : isError ? 'Error' : 'Alaric'}
-          {msg.turnNumber && <span className="ml-2">Turn {msg.turnNumber}</span>}
-          {msg.isStreaming && (
-            <span className="ml-2 inline-block w-1.5 h-4 align-middle animate-blink"
-              style={{ background: 'var(--accent)' }} />
+        <div className="flex items-center gap-2">
+          <div className="text-xs font-medium mb-1 flex-1" style={{ color: 'var(--text2)' }}>
+            {isUser ? 'You' : isError ? 'Error' : 'Alaric'}
+            {msg.turnNumber && <span className="ml-2">Turn {msg.turnNumber}</span>}
+            {msg.isStreaming && (
+              <span className="ml-2 inline-block w-1.5 h-4 align-middle animate-blink"
+                style={{ background: 'var(--accent)' }} />
+            )}
+          </div>
+          {hovered && !msg.isStreaming && (
+            <div className="flex items-center gap-1 mb-1">
+              <button onClick={copyText} className="p-0.5 rounded transition-colors hover:opacity-80" style={{ color: 'var(--text2)' }} title="复制">
+                <Copy size={11} />
+              </button>
+              {isUser && (
+                <button onClick={retry} className="p-0.5 rounded transition-colors hover:opacity-80" style={{ color: 'var(--text2)' }} title="重新发送">
+                  <RefreshCw size={11} />
+                </button>
+              )}
+            </div>
           )}
         </div>
         <div className="rounded-lg p-3 text-sm leading-relaxed" style={{ background: bgColor, borderLeft: `3px solid ${borderColor}` }}>

@@ -33,9 +33,10 @@ export default function StatusBar() {
         )}
       </div>
       <div className="ml-auto flex items-center gap-2">
+        <span style={{ fontSize: '10px', opacity: 0.6 }}>Ctrl+K 命令</span>
         <button onClick={toggleTerminal} className="flex items-center gap-1 hover:opacity-80 transition-colors" title="切换终端 (Ctrl+J)">
           <Terminal size={12} />
-          <span>终端</span>
+          <span>Ctrl+J</span>
         </button>
         <span>? 帮助</span>
       </div>

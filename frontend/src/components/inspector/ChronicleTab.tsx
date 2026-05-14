@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { BookOpen, Star } from 'lucide-react'
 import { api } from '../../services/api'
+import Skeleton from '../common/Skeleton'
 
 interface ChronicleEntry {
   id: number
@@ -39,7 +40,7 @@ export default function ChronicleTab() {
           </button>
         ))}
       </div>
-      {loading && <div className="text-xs" style={{ color: 'var(--text2)' }}>加载中...</div>}
+      {loading && <Skeleton lines={2} />}
       {!loading && entries.length === 0 && (
         <div className="text-xs p-2" style={{ color: 'var(--text2)' }}>暂无结构化记忆</div>
       )}

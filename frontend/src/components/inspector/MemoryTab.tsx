@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Brain, Trash2, Edit3, Check, X } from 'lucide-react'
 import { api } from '../../services/api'
+import Skeleton from '../common/Skeleton'
 
 interface Memory {
   key: string
@@ -48,7 +49,7 @@ export default function MemoryTab() {
         </div>
         <button onClick={load} className="text-xs px-2 py-0.5 rounded" style={{ color: 'var(--text2)', background: 'var(--bg3)' }}>刷新</button>
       </div>
-      {loading && <div className="text-xs" style={{ color: 'var(--text2)' }}>加载中...</div>}
+      {loading && <Skeleton lines={2} />}
       {!loading && memories.length === 0 && (
         <div className="text-xs p-2" style={{ color: 'var(--text2)' }}>暂无跨会话记忆</div>
       )}

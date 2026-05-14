@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { Bot, Clock, CheckCircle, XCircle, Play, Square } from 'lucide-react'
 import { api } from '../../services/api'
+import Skeleton from '../common/Skeleton'
 
 interface AgentThread {
   thread_id: string
@@ -58,7 +59,7 @@ export default function AgentsTab() {
           <Play size={10} />运行
         </button>
       </div>
-      {loading && <div className="text-xs" style={{ color: 'var(--text2)' }}>加载中...</div>}
+      {loading && <Skeleton lines={2} />}
       {!loading && threads.length === 0 && (
         <div className="text-xs" style={{ color: 'var(--text2)' }}>暂无 Agent 线程</div>
       )}

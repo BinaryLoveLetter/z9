@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { GitBranch, Plus, Minus } from 'lucide-react'
 import { api } from '../../services/api'
+import Skeleton from '../common/Skeleton'
 
 interface Change {
   file: string
@@ -38,7 +39,7 @@ export default function ChangesTab() {
         <GitBranch size={14} style={{ color: 'var(--text2)' }} />
         <span className="text-xs font-medium" style={{ color: 'var(--text)' }}>Git 变更</span>
       </div>
-      {loading && <div className="text-xs p-2" style={{ color: 'var(--text2)' }}>加载中...</div>}
+      {loading && <Skeleton lines={2} />}
       {!loading && changes.length === 0 && (
         <div className="text-xs p-2" style={{ color: 'var(--text2)' }}>无变更</div>
       )}

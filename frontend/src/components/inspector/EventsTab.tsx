@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Zap, MessageSquare, Wrench, AlertCircle } from 'lucide-react'
 import { api } from '../../services/api'
+import Skeleton from '../common/Skeleton'
 
 interface SessionEvent {
   id: string
@@ -31,7 +32,7 @@ export default function EventsTab() {
   return (
     <div className="p-2">
       <div className="text-xs font-medium mb-2" style={{ color: 'var(--text)' }}>事件时间线</div>
-      {loading && <div className="text-xs" style={{ color: 'var(--text2)' }}>加载中...</div>}
+      {loading && <Skeleton lines={2} />}
       {!loading && events.length === 0 && (
         <div className="text-xs" style={{ color: 'var(--text2)' }}>暂无事件</div>
       )}
