@@ -60,8 +60,19 @@ type Config struct {
 	// Plugin 插件（从项目 .alaric.toml 加载）
 	PluginLoad []string `json:"plugin_load,omitempty"`
 
+	// 模型路由
+	ModelRouting ModelRouting `json:"model_routing,omitempty"`
+
 	// 沙箱
 	SandboxEnabled bool `json:"sandbox_enabled"`
+}
+
+// ModelRouting 模型路由配置：按任务类型分派不同模型
+type ModelRouting struct {
+	Enabled  bool          `json:"enabled"`
+	Planner  types.ModelID `json:"planner"`  // 决策/规划用强模型
+	Executor types.ModelID `json:"executor"` // 执行/编辑用便宜模型
+	Fallback types.ModelID `json:"fallback"` // 限速/失败回退
 }
 
 // CompactionConfig 上下文压缩配置
@@ -166,6 +177,7 @@ type ProjectConfig struct {
 	MCPServers          map[string]MCPServerConfig
 	LSPServers          map[string]LSPServerConfig
 	PluginLoad          []string
+	ModelRouting        ModelRouting
 }
 
 // Default 返回默认配置
@@ -300,6 +312,7 @@ type z9TOMLConfig struct {
 	MCPServers      map[string]MCPServerConfig `toml:"mcp_servers"`
 	LSP             LSPConfig                  `toml:"lsp"`
 	Plugins         []string                   `toml:"plugins"`
+	ModelRouting    ModelRouting               `toml:"model_routing"`
 }
 
 type z9TOMLProvider struct {
@@ -356,6 +369,7 @@ func LoadProjectConfig(workingDir string) (*ProjectConfig, error) {
 		MCPServers:          normalizeMCPServers(cfg.MCPServers),
 		LSPServers:          normalizeLSPServers(cfg.LSP.Servers),
 		PluginLoad:          cfg.Plugins,
+		ModelRouting:        cfg.ModelRouting,
 	}
 	for i := range out.Hooks {
 		if out.Hooks[i].SourcePath == "" {
@@ -697,6 +711,9 @@ func Load(workingDir string, debug bool) (*Config, error) {
 			cfg.LSPServers = projectCfg.LSPServers
 		}
 		cfg.PluginLoad = projectCfg.PluginLoad
+	if projectCfg.ModelRouting.Enabled {
+		cfg.ModelRouting = projectCfg.ModelRouting
+	}
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return nil, fmt.Errorf("读取 .alaric.toml 项目配置失败: %w", err)
 	}

@@ -249,6 +249,41 @@ type Harness struct {
 
 	// 事件流
 	eventCh chan Event
+
+	// 模型路由: 简单任务用便宜 executor
+	executorProvider LLMProvider
+}
+
+// routeForTask selects the right provider based on task complexity.
+func (h *Harness) routeForTask(messages []types.Message) LLMProvider {
+	if h.executorProvider == nil {
+		return h.state.Provider
+	}
+	// Simple task detection: short message, basic keywords
+	for _, m := range messages {
+		if m.Role != types.RoleUser {
+			continue
+		}
+		for _, p := range m.Parts {
+			if tc, ok := p.(types.TextContent); ok {
+				lower := strings.ToLower(tc.Text)
+				// Complex tasks → use default provider (planner)
+				if strings.Contains(lower, "refactor") ||
+					strings.Contains(lower, "review") ||
+					strings.Contains(lower, "debug") ||
+					strings.Contains(lower, "analyze") ||
+					strings.Contains(lower, "explain") ||
+					strings.Contains(lower, "design") ||
+					strings.Contains(lower, "architecture") ||
+					len(tc.Text) > 200 {
+					return h.state.Provider
+				}
+				// Simple tasks → use executor
+				return h.executorProvider
+			}
+		}
+	}
+	return h.state.Provider
 }
 
 // Event 编排事件
@@ -307,6 +342,13 @@ func WithThreadID(threadID string) Option {
 	}
 	return func(h *Harness) {
 		h.state.ThreadID = threadID
+	}
+}
+
+// WithRouter sets a cheaper executor provider for simple tasks.
+func WithRouter(executor LLMProvider) Option {
+	return func(h *Harness) {
+		h.executorProvider = executor
 	}
 }
 
@@ -789,7 +831,8 @@ func (h *Harness) runTurn(ctx context.Context) error {
 	h.mu.Lock()
 	currentMsgs := h.copyMessages()
 	h.mu.Unlock()
-	eventCh := h.state.Provider.StreamResponse(ctx, currentMsgs, h.state.SystemPrompt, toolDefs)
+	provider := h.routeForTask(currentMsgs)
+	eventCh := provider.StreamResponse(ctx, currentMsgs, h.state.SystemPrompt, toolDefs)
 
 	// 6. 流式处理事件
 	assistantMsg, toolCalls, err := h.processStream(ctx, eventCh)
