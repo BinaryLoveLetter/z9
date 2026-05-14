@@ -1,5 +1,5 @@
 {
-  "name": "z9",
+  "name": "alaric",
   "displayName": "Alaric",
   "description": "AI-powered coding agent — chat, edit, and review code in VS Code",
   "version": "0.4.0",
@@ -11,22 +11,22 @@
   "main": "./out/extension.js",
   "contributes": {
     "commands": [
-      { "command": "z9.openChat", "title": "Alaric: Open Chat" },
-      { "command": "z9.fixCode", "title": "Alaric: Fix Selected Code" },
-      { "command": "z9.explainCode", "title": "Alaric: Explain Selected Code" },
-      { "command": "z9.acceptDiff", "title": "Alaric: Accept Suggested Changes" },
-      { "command": "z9.rejectDiff", "title": "Alaric: Reject Suggested Changes" }
+      { "command": "alaric.openChat", "title": "Alaric: Open Chat" },
+      { "command": "alaric.fixCode", "title": "Alaric: Fix Selected Code" },
+      { "command": "alaric.explainCode", "title": "Alaric: Explain Selected Code" },
+      { "command": "alaric.acceptDiff", "title": "Alaric: Accept Suggested Changes" },
+      { "command": "alaric.rejectDiff", "title": "Alaric: Reject Suggested Changes" }
     ],
     "keybindings": [
-      { "command": "z9.openChat", "key": "ctrl+shift+l", "mac": "cmd+shift+l" },
-      { "command": "z9.fixCode", "key": "ctrl+shift+f", "mac": "cmd+shift+f" },
-      { "command": "z9.acceptDiff", "key": "ctrl+shift+y", "mac": "cmd+shift+y" },
-      { "command": "z9.rejectDiff", "key": "ctrl+shift+n", "mac": "cmd+shift+n" }
+      { "command": "alaric.openChat", "key": "ctrl+shift+l", "mac": "cmd+shift+l" },
+      { "command": "alaric.fixCode", "key": "ctrl+shift+f", "mac": "cmd+shift+f" },
+      { "command": "alaric.acceptDiff", "key": "ctrl+shift+y", "mac": "cmd+shift+y" },
+      { "command": "alaric.rejectDiff", "key": "ctrl+shift+n", "mac": "cmd+shift+n" }
     ],
     "menus": {
       "editor/context": [
-        { "command": "z9.fixCode", "group": "navigation", "when": "editorHasSelection" },
-        { "command": "z9.explainCode", "group": "navigation", "when": "editorHasSelection" }
+        { "command": "alaric.fixCode", "group": "navigation", "when": "editorHasSelection" },
+        { "command": "alaric.explainCode", "group": "navigation", "when": "editorHasSelection" }
       ]
     }
   },

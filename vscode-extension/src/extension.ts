@@ -14,13 +14,13 @@ export function activate(context: vscode.ExtensionContext) {
 
   // Commands
   context.subscriptions.push(
-    vscode.commands.registerCommand('z9.openChat', () => {
+    vscode.commands.registerCommand('alaric.openChat', () => {
       vscode.commands.executeCommand('z9.chatView.focus');
     })
   );
 
   context.subscriptions.push(
-    vscode.commands.registerCommand('z9.fixCode', async () => {
+    vscode.commands.registerCommand('alaric.fixCode', async () => {
       const editor = vscode.window.activeTextEditor;
       if (!editor) return;
       const selection = editor.document.getText(editor.selection);
@@ -35,7 +35,7 @@ export function activate(context: vscode.ExtensionContext) {
   );
 
   context.subscriptions.push(
-    vscode.commands.registerCommand('z9.explainCode', async () => {
+    vscode.commands.registerCommand('alaric.explainCode', async () => {
       const editor = vscode.window.activeTextEditor;
       if (!editor) return;
       const selection = editor.document.getText(editor.selection);
@@ -56,15 +56,15 @@ export function activate(context: vscode.ExtensionContext) {
   // Diff handler
   const diffHandler = new DiffHandler();
   context.subscriptions.push(
-    vscode.commands.registerCommand('z9.acceptDiff', () => diffHandler.accept()),
-    vscode.commands.registerCommand('z9.rejectDiff', () => diffHandler.reject())
+    vscode.commands.registerCommand('alaric.acceptDiff', () => diffHandler.accept()),
+    vscode.commands.registerCommand('alaric.rejectDiff', () => diffHandler.reject())
   );
 
   // Status bar
   const statusBar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 100);
   statusBar.text = '$(hubot) Z9';
   statusBar.tooltip = 'Alaric — Connected';
-  statusBar.command = 'z9.openChat';
+  statusBar.command = 'alaric.openChat';
   statusBar.show();
   context.subscriptions.push(statusBar);
 }
