@@ -149,6 +149,11 @@ func (e *ToolExecutor) Get(name string) (Tool, bool) {
 	return t, ok
 }
 
+// Add 动态添加工具（用于插件加载）
+func (e *ToolExecutor) Add(t Tool) {
+	e.tools[t.Info().Name] = t
+}
+
 // List 列出所有工具名称
 func (e *ToolExecutor) List() []string {
 	names := make([]string, 0, len(e.tools))

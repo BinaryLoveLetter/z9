@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"math"
 	"os"
 	"os/exec"
@@ -24,6 +25,7 @@ import (
 	"github.com/alaric-ai/alaric/internal/lsp"
 	"github.com/alaric-ai/alaric/internal/mcp"
 	"github.com/alaric-ai/alaric/internal/permission"
+	alaricplugin "github.com/alaric-ai/alaric/internal/plugin"
 	"github.com/alaric-ai/alaric/internal/provider"
 	"github.com/alaric-ai/alaric/internal/safety"
 	"github.com/alaric-ai/alaric/internal/sandbox"
@@ -62,6 +64,7 @@ type App struct {
 	MCPManager        *mcp.Manager
 	Diagnostics       DiagnosticProvider
 	Vault             *vault.Vault
+	PluginRegistry    *alaricplugin.Registry
 }
 
 type DiagnosticProvider interface {
@@ -166,6 +169,23 @@ func New(cfg *config.Config) (*App, error) {
 	app.CommandRegistry.RegisterAll(commands.BuiltinCommands(app.CommandServices))
 	app.GoalScheduler.SetRunner(app.runScheduledGoal)
 	app.GoalScheduler.Start()
+
+	// 加载 Plugin 插件
+	app.PluginRegistry = alaricplugin.NewRegistry()
+	for _, p := range cfg.PluginLoad {
+		if err := alaricplugin.LoadFile(app.PluginRegistry, p, nil); err != nil {
+			log.Printf("[app] plugin load %s: %v", p, err)
+		}
+	}
+	// 将插件工具注入到 ToolExecutor
+	for _, t := range app.PluginRegistry.AllTools() {
+		app.ToolExecutor.Add(t)
+	}
+	// 将插件命令注册到 CommandRegistry
+	for _, cmd := range app.PluginRegistry.AllCommands() {
+		cmdCopy := cmd
+		app.CommandRegistry.Register(&cmdCopy)
+	}
 
 	return app, nil
 }

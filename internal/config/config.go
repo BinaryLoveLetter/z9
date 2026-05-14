@@ -57,6 +57,9 @@ type Config struct {
 	// 权限模式
 	PermissionMode types.PermissionMode `json:"permission_mode"`
 
+	// Plugin 插件（从项目 .alaric.toml 加载）
+	PluginLoad []string `json:"plugin_load,omitempty"`
+
 	// 沙箱
 	SandboxEnabled bool `json:"sandbox_enabled"`
 }
@@ -162,6 +165,7 @@ type ProjectConfig struct {
 	SkillRoots          []string
 	MCPServers          map[string]MCPServerConfig
 	LSPServers          map[string]LSPServerConfig
+	PluginLoad          []string
 }
 
 // Default 返回默认配置
@@ -295,6 +299,7 @@ type z9TOMLConfig struct {
 	Sandbox         SandboxConfig              `toml:"sandbox"`
 	MCPServers      map[string]MCPServerConfig `toml:"mcp_servers"`
 	LSP             LSPConfig                  `toml:"lsp"`
+	Plugins         []string                   `toml:"plugins"`
 }
 
 type z9TOMLProvider struct {
@@ -350,6 +355,7 @@ func LoadProjectConfig(workingDir string) (*ProjectConfig, error) {
 		SkillRoots:          normalizeSkillRoots(workingDir, cfg.Skills.Roots),
 		MCPServers:          normalizeMCPServers(cfg.MCPServers),
 		LSPServers:          normalizeLSPServers(cfg.LSP.Servers),
+		PluginLoad:          cfg.Plugins,
 	}
 	for i := range out.Hooks {
 		if out.Hooks[i].SourcePath == "" {
@@ -690,6 +696,7 @@ func Load(workingDir string, debug bool) (*Config, error) {
 		if projectCfg.LSPServers != nil {
 			cfg.LSPServers = projectCfg.LSPServers
 		}
+		cfg.PluginLoad = projectCfg.PluginLoad
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return nil, fmt.Errorf("读取 .alaric.toml 项目配置失败: %w", err)
 	}
