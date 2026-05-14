@@ -47,6 +47,9 @@ type State struct {
 	// 任务追踪
 	TaskTracker TaskTracker
 
+	// Prompt Caching: 前 N 条消息永不修改，保证多模型缓存命中
+	PrefixLockCount int
+
 	// 流控制
 	TurnCount           int
 	MaxTurns            int
@@ -431,6 +434,28 @@ func (h *Harness) appendMessagesLocked(messages []types.Message) []types.Message
 		return copied
 	}
 	h.state.Messages = append(h.state.Messages, copied...)
+
+	// 第一次用户+助手对完成后，锁定前缀（保证缓存命中）
+	if h.state.PrefixLockCount == 0 {
+		userCount := 0
+		assistantCount := 0
+		for _, m := range h.state.Messages {
+			if m.Role == types.RoleUser {
+				userCount++
+			} else if m.Role == types.RoleAssistant {
+				assistantCount++
+			}
+		}
+		if userCount >= 1 && assistantCount >= 1 {
+			// 找到第一个助手消息的位置作为锁边界
+			for i, m := range h.state.Messages {
+				if m.Role == types.RoleAssistant {
+					h.state.PrefixLockCount = i + 1
+					break
+				}
+			}
+		}
+	}
 	return copied
 }
 
@@ -869,15 +894,18 @@ func (h *Harness) compact(ctx context.Context) error {
 	h.state.AutoCompactTracking.CompactCount++
 	h.state.AutoCompactTracking.LastCompactAt = time.Now()
 
-	// 至少 6 条消息才触发压缩
-	if len(h.state.Messages) < 6 {
+	lockCount := h.state.PrefixLockCount
+	unlockedLen := len(h.state.Messages) - lockCount
+
+	// 至少 6 条可压缩消息才触发
+	if unlockedLen < 6 {
 		return nil
 	}
 
-	// 统计总 user 消息数，动态计算保留数量
+	// 只统计可压缩区域的 user 消息数
 	totalUsers := 0
-	for _, m := range h.state.Messages {
-		if m.Role == types.RoleUser {
+	for i := lockCount; i < len(h.state.Messages); i++ {
+		if h.state.Messages[i].Role == types.RoleUser {
 			totalUsers++
 		}
 	}
@@ -889,10 +917,10 @@ func (h *Harness) compact(ctx context.Context) error {
 		retainUser = 2
 	}
 
-	// 倒序扫描，找到保留起始位置
+	// 倒序扫描可压缩区域，找到保留起始位置（但不会低于 lockCount）
 	userCount := 0
 	keepFrom := len(h.state.Messages)
-	for i := len(h.state.Messages) - 1; i >= 0; i-- {
+	for i := len(h.state.Messages) - 1; i >= lockCount; i-- {
 		if h.state.Messages[i].Role == types.RoleUser {
 			userCount++
 			if userCount >= retainUser {
@@ -902,17 +930,18 @@ func (h *Harness) compact(ctx context.Context) error {
 		}
 	}
 
-	// 确保至少压缩了部分消息
-	if keepFrom <= 0 || keepFrom >= len(h.state.Messages)-2 {
-		// 强制压缩前半部分
-		keepFrom = len(h.state.Messages) / 2
-		// 找到最近的用户消息边界
+	// 确保至少压缩了部分消息（且不碰锁定的前缀）
+	if keepFrom <= lockCount || keepFrom >= len(h.state.Messages)-2 {
+		keepFrom = lockCount + unlockedLen/2
 		for i := keepFrom; i < len(h.state.Messages); i++ {
 			if h.state.Messages[i].Role == types.RoleUser {
 				keepFrom = i
 				break
 			}
 		}
+	}
+	if keepFrom <= lockCount {
+		return nil
 	}
 
 	if keepFrom <= 0 {
@@ -928,8 +957,11 @@ func (h *Harness) compact(ctx context.Context) error {
 	}
 	ensureMessageIdentity(&compactMsg)
 
+	// 保留锁定前缀 + 压缩摘要 + 最近消息
+	lockedPrefix := h.state.Messages[:lockCount]
 	recentMsgs := h.state.Messages[keepFrom:]
-	newMessages := make([]types.Message, 0, len(recentMsgs)+1)
+	newMessages := make([]types.Message, 0, len(lockedPrefix)+1+len(recentMsgs))
+	newMessages = append(newMessages, lockedPrefix...)
 	newMessages = append(newMessages, compactMsg)
 	newMessages = append(newMessages, recentMsgs...)
 	h.state.Messages = newMessages
@@ -1171,8 +1203,14 @@ func (h *Harness) buildCompactSummaryV2(keepFrom int) string {
 		return "对话开始"
 	}
 
+	// 只压缩锁定的前缀之后的中间段
+	lockCount := h.state.PrefixLockCount
+	if lockCount >= keepFrom {
+		return "对话开始"
+	}
+
 	var sb strings.Builder
-	sb.WriteString(fmt.Sprintf("历史上下文摘要（前 %d 条消息）:\n\n", keepFrom))
+	sb.WriteString(fmt.Sprintf("历史上下文摘要（第 %d 到 %d 条消息）:\n\n", lockCount+1, keepFrom))
 
 	userCount := 0
 	toolCount := 0
@@ -1180,7 +1218,7 @@ func (h *Harness) buildCompactSummaryV2(keepFrom int) string {
 	totalChars := 0
 	maxChars := 6000
 
-	for i := 0; i < keepFrom; i++ {
+	for i := lockCount; i < keepFrom; i++ {
 		msg := h.state.Messages[i]
 		switch msg.Role {
 		case types.RoleUser:
