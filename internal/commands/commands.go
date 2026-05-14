@@ -444,7 +444,15 @@ func BuiltinCommands(svc *ServiceContext) []*Command {
 			Handler: &prHandler{},
 		},
 		{
-			Def: CommandDef{Name: "/compact", Description: "压缩对话上下文",
+			Def: CommandDef{Name: "/ship", Description: "自审变更并暂存",
+			Aliases: []string{"/commit --execute"},
+			Type:    LocalCommand, Category: CategoryGit,
+			WhenToUse: "当代码变更完成需要安全提交时使用",
+			IsEnabled: true, Priority: 83, Source: "builtin"},
+		Handler: &shipHandler{svc: svc},
+	},
+	{
+		Def: CommandDef{Name: "/compact", Description: "压缩对话上下文",
 				Type: LocalCommand, Category: CategorySystem,
 				WhenToUse: "当对话历史过长、上下文窗口紧张时使用",
 				IsEnabled: true, Priority: 80, Source: "builtin"},
