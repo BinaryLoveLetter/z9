@@ -36,7 +36,7 @@ func Connect(dataDir string) (*DB, error) {
 		return nil, fmt.Errorf("创建数据目录失败: %w", err)
 	}
 
-	dbPath := filepath.Join(dataDir, "z9.db")
+	dbPath := filepath.Join(dataDir, "alaric.db")
 	conn, err := sql.Open("sqlite", dbPath)
 	if err != nil {
 		return nil, fmt.Errorf("打开数据库失败: %w", err)

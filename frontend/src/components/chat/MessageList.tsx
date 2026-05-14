@@ -60,7 +60,7 @@ function MessageBlock({ msg }: { msg: ChatMessage }) {
       </div>
       <div className="flex-1 min-w-0">
         <div className="text-xs font-medium mb-1" style={{ color: 'var(--text2)' }}>
-          {isUser ? 'You' : isError ? 'Error' : 'Z9'}
+          {isUser ? 'You' : isError ? 'Error' : 'Alaric'}
           {msg.turnNumber && <span className="ml-2">Turn {msg.turnNumber}</span>}
           {msg.isStreaming && (
             <span className="ml-2 inline-block w-1.5 h-4 align-middle animate-blink"

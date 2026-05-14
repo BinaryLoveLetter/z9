@@ -1,6 +1,6 @@
 @echo off
 echo ========================================
-echo Z9 Build Script
+echo Alaric Build Script
 echo ========================================
 
 echo [1/3] Building frontend...
@@ -22,4 +22,4 @@ go build -o alaric.exe ./cmd/alaric
 
 echo.
 echo Build complete: alaric.exe
-echo Run: z9 --web  (Web mode) or z9 --tui  (Terminal mode)
+echo Run: alaric --web  (Web mode) or alaric --tui  (Terminal mode)

@@ -136,7 +136,7 @@ export default function Sidebar() {
         <div className="p-3 text-xs space-y-3 overflow-y-auto" style={{ color: 'var(--text2)' }}>
           <div>
             <div className="font-medium mb-1" style={{ color: 'var(--text)' }}>系统提示词</div>
-            <div>Z9 AI 编程智能体 — 帮助完成软件工程任务，使用简体中文回复。</div>
+            <div>Alaric — 帮助完成软件工程任务，使用简体中文回复。</div>
           </div>
           <div>
             <div className="font-medium mb-1" style={{ color: 'var(--text)' }}>工具清单</div>

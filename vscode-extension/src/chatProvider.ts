@@ -98,7 +98,7 @@ button.primary{background:#58a6ff;color:#fff;border-color:#58a6ff}
 <body>
 <div id="messages"></div>
 <div id="input-area">
-  <textarea id="input" rows="2" placeholder="Message Z9..." onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();send()}"></textarea>
+  <textarea id="input" rows="2" placeholder="Message Alaric..." onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();send()}"></textarea>
   <button class="primary" onclick="send()">Send</button>
   <button onclick="abort()">Stop</button>
 </div>

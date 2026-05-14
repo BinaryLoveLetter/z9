@@ -623,9 +623,9 @@ func Load(workingDir string, debug bool) (*Config, error) {
 
 	homeDir, err := os.UserHomeDir()
 	if err == nil {
-		cfg.DataDir = homeDir + "/.z9"
+		cfg.DataDir = homeDir + "/.alaric"
 	} else {
-		cfg.DataDir = workingDir + "/.z9"
+		cfg.DataDir = workingDir + "/.alaric"
 	}
 
 	allEntries, result, err := AutoDetect()

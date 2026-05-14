@@ -19,7 +19,7 @@ timeout = "1500ms"
 matcher = "read"
 
 [hooks.env]
-Z9_TEST_HOOK = "1"
+ALARIC_TEST_HOOK = "1"
 `
 	if err := os.WriteFile(path, []byte(content), 0600); err != nil {
 		t.Fatalf("WriteFile failed: %v", err)
@@ -45,7 +45,7 @@ Z9_TEST_HOOK = "1"
 	if hook.Matcher != "read" {
 		t.Fatalf("Matcher = %q", hook.Matcher)
 	}
-	if hook.Env["Z9_TEST_HOOK"] != "1" {
+	if hook.Env["ALARIC_TEST_HOOK"] != "1" {
 		t.Fatalf("Env = %#v", hook.Env)
 	}
 	if hook.SourcePath != path {

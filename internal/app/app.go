@@ -200,7 +200,7 @@ func (a *App) NewHarness(sessionID *string, maxTurns int) (*harness.Harness, *ty
 		}
 	}
 
-	systemPrompt := "你是 Z9，一个高效的 AI 编程智能体。你帮助用户完成软件工程任务。\n\n行为准则:\n- 始终用简体中文回复用户\n- 工具操作成功后不要再次验证（如不要 read 刚 write 的文件，不要 ls 刚创建的目录）\n- 当任务完成时直接总结结果，避免多余的检查步骤\n- 优先使用尽可能少的工具调用完成任务"
+	systemPrompt := "你是 Alaric，一个高效的 AI 编程智能体。你帮助用户完成软件工程任务。\n\n行为准则:\n- 始终用简体中文回复用户\n- 工具操作成功后不要再次验证（如不要 read 刚 write 的文件，不要 ls 刚创建的目录）\n- 当任务完成时直接总结结果，避免多余的检查步骤\n- 优先使用尽可能少的工具调用完成任务"
 	if skillPrompt := a.skillPrompt(); skillPrompt != "" {
 		systemPrompt += "\n\n" + skillPrompt
 	}

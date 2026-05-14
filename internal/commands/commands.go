@@ -854,7 +854,7 @@ func resolveGoalStepID(arg, goalID string, list func() []GoalInfo) (string, erro
 }
 
 func goalExecutionPrompt(id, description string) string {
-	return fmt.Sprintf(`你正在执行 Z9 Goal。
+	return fmt.Sprintf(`你正在执行 Alaric Goal。
 
 Goal ID: %s
 目标: %s
@@ -870,7 +870,7 @@ Goal ID: %s
 }
 
 func goalResumePrompt(id, description string) string {
-	return fmt.Sprintf(`你正在继续一个已存在的 Z9 Goal。
+	return fmt.Sprintf(`你正在继续一个已存在的 Alaric Goal。
 
 Goal ID: %s
 目标: %s
@@ -1054,7 +1054,7 @@ type doctorHandler struct{ svc *ServiceContext }
 func (h *doctorHandler) Handle(ctx context.Context, args []string, sessionCtx CommandContext) (CommandResult, error) {
 	var sb strings.Builder
 	sb.WriteString("┌─────────────────────────────────────────┐\n")
-	sb.WriteString("│          Z9 系统诊断报告                  │\n")
+	sb.WriteString("│          Alaric 系统诊断报告                  │\n")
 	sb.WriteString("├─────────────────────────────────────────┤\n\n")
 
 	sb.WriteString(fmt.Sprintf("Go 版本:     %s\n", runtime.Version()))

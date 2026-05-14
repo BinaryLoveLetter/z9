@@ -5077,7 +5077,7 @@ const chatPage = `<!DOCTYPE html>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@5.3.0/css/xterm.css">
 <script src="https://cdn.jsdelivr.net/npm/xterm@5.3.0/lib/xterm.js"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Z9 AI</title>
+<title>Alaric</title>
 <style>
 :root{--bg:#0d1117;--bg2:#161b22;--bg3:#21262d;--border:#30363d;--text:#c9d1d9;--text2:#8b949e;--accent:#58a6ff;--green:#3fb950;--red:#f85149;--orange:#d2991d;--purple:#a371f7;--radius:8px;--font:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;--mono:'Consolas','Courier New',monospace}
 *{margin:0;padding:0;box-sizing:border-box}
@@ -5178,7 +5178,7 @@ body{font-family:var(--font);background:var(--bg);color:var(--text);width:100vw;
 </head>
 <body>
 <div class="header">
-  <div class="logo">Z9<span>.ai</span></div>
+  <div class="logo">Alaric<span>.ai</span></div>
   <div class="header-search">
     <button class="search-trigger" onclick="openCommandCenter()" title="打开命令中心" aria-label="打开命令中心">
       <span class="st-label">搜索工作区</span>
@@ -6502,12 +6502,12 @@ function commandCenterTimestamp(value){
 function rememberCommandCenterItem(item){
   if(!item)return;
   commandCenterRecency[commandCenterItemKey(item.kind,item.payload||item.label)]=Date.now();
-  try{localStorage.setItem('z9.cc.recency',JSON.stringify(commandCenterRecency));}catch(e){}
+  try{localStorage.setItem('alaric.cc.recency',JSON.stringify(commandCenterRecency));}catch(e){}
 }
 
 function loadCommandCenterRecency(){
   try{
-    var raw=localStorage.getItem('z9.cc.recency');
+    var raw=localStorage.getItem('alaric.cc.recency');
     var parsed=raw?JSON.parse(raw):{};
     return parsed&&typeof parsed==='object'?parsed:{};
   }catch(e){return {};}
@@ -7960,11 +7960,11 @@ function setInspectorTab(tab){
   applyInspectorLayout();
 }
 function loadInspectorState(){
-  try{var v=localStorage.getItem('z9.inspector.collapsed');return v==='1';}
+  try{var v=localStorage.getItem('alaric.inspector.collapsed');return v==='1';}
   catch(e){return true;}
 }
 function saveInspectorState(){
-  try{localStorage.setItem('z9.inspector.collapsed',inspectorCollapsed?'1':'0');}catch(e){}
+  try{localStorage.setItem('alaric.inspector.collapsed',inspectorCollapsed?'1':'0');}catch(e){}
 }
 function toggleInspector(){
   inspectorCollapsed=!inspectorCollapsed;
@@ -10122,7 +10122,7 @@ function focusStepRunReviewTest(review){
 }
 
 function stepRunReviewStorageKey(){
-  return 'z9.stepRunReviews.'+String(sid||'local');
+  return 'alaric.stepRunReviews.'+String(sid||'local');
 }
 
 function safeReviewString(value,limit){
@@ -12492,7 +12492,7 @@ function toggleTerminal(){
     t.write('Alaric Terminal - connected via bash tool
 
 $ ');
-    window.z9Terminal=t;
+    window.alaricTerminal=t;
   }
 }
 function esc(s){if(s==null)return'';var d=document.createElement('div');d.textContent=String(s);return d.innerHTML;}

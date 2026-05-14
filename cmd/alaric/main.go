@@ -18,7 +18,7 @@ import (
 
 func main() {
 	if err := run(); err != nil {
-		fmt.Fprintf(os.Stderr, "z9: %v\n", err)
+		fmt.Fprintf(os.Stderr, "alaric: %v\n", err)
 		os.Exit(1)
 	}
 }
@@ -46,7 +46,7 @@ func run() error {
 	if showHelp {
 		fmt.Println("Alaric v0.3.0")
 		fmt.Println()
-		fmt.Println("Usage: z9 [flags] [prompt]")
+		fmt.Println("Usage: alaric [flags] [prompt]")
 		fmt.Println()
 		fmt.Println("Flags:")
 		fmt.Println("  --web, -w        启动 Web 界面 (http://localhost:9876)")
@@ -60,11 +60,11 @@ func run() error {
 		fmt.Println("  --no-sandbox     禁用沙箱")
 		fmt.Println()
 		fmt.Println("Examples:")
-		fmt.Println("  z9                        启动 TUI 交互界面")
-		fmt.Println("  z9 --web                  启动 Web 界面")
-		fmt.Println("  z9 --model deepseek-v4-pro 指定模型启动")
-		fmt.Println("  z9 --session <id>         恢复历史会话")
-		fmt.Println("  z9 '帮我写一个 HTTP 服务'   直接提问（TUI 模式）")
+		fmt.Println("  alaric                        启动 TUI 交互界面")
+		fmt.Println("  alaric --web                  启动 Web 界面")
+		fmt.Println("  alaric --model deepseek-v4-pro 指定模型启动")
+		fmt.Println("  alaric --session <id>         恢复历史会话")
+		fmt.Println("  alaric '帮我写一个 HTTP 服务'   直接提问（TUI 模式）")
 		fmt.Println()
 		fmt.Println("Configuration:")
 		fmt.Println("  在项目目录或 $HOME 创建 .alaric.toml 配置 Provider")

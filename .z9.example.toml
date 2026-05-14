@@ -1,4 +1,4 @@
-# Z9 project configuration example.
+# Alaric project configuration example.
 # Keep provider credentials in environment variables.
 
 default_provider = "openai"
@@ -34,7 +34,7 @@ args = ["-y", "@modelcontextprotocol/server-filesystem", "."]
 enabled = true
 
 [mcp_servers.filesystem.env]
-Z9_MCP_SAFE_MODE = "1"
+ALARIC_MCP_SAFE_MODE = "1"
 
 [[hooks]]
 id = "example-allow"
@@ -47,4 +47,4 @@ profile = "default"
 enabled = true
 
 [hooks.env]
-Z9_HOOK_EXAMPLE = "1"
+ALARIC_HOOK_EXAMPLE = "1"

@@ -3,11 +3,11 @@ import { ChatPanelProvider } from './chatProvider';
 import { InlineCompletionProvider } from './inlineCompletion';
 import { DiffHandler } from './diffHandler';
 
-const Z9_URL = 'http://127.0.0.1:9876';
+const ALARIC_URL = 'http://127.0.0.1:9876';
 
 export function activate(context: vscode.ExtensionContext) {
   // Chat panel
-  const chatProvider = new ChatPanelProvider(context.extensionUri, Z9_URL);
+  const chatProvider = new ChatPanelProvider(context.extensionUri, ALARIC_URL);
   context.subscriptions.push(
     vscode.window.registerWebviewViewProvider('z9.chatView', chatProvider)
   );
@@ -45,7 +45,7 @@ export function activate(context: vscode.ExtensionContext) {
   );
 
   // Inline completions
-  const completionProvider = new InlineCompletionProvider(Z9_URL);
+  const completionProvider = new InlineCompletionProvider(ALARIC_URL);
   context.subscriptions.push(
     vscode.languages.registerInlineCompletionItemProvider(
       { pattern: '**' },

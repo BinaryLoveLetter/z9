@@ -350,7 +350,7 @@ func (m *Model) handleChatKey(key string) (tea.Model, tea.Cmd) {
 			return m, m.listenEvents()
 		}
 		m.page = PageDialog
-		m.dialog = NewConfirmDialog("确认退出", "确定要退出 Z9 吗？(y/n)")
+		m.dialog = NewConfirmDialog("确认退出", "确定要退出 Alaric 吗？(y/n)")
 		return m, m.listenEvents()
 
 	case "ctrl+h", "?":
@@ -777,7 +777,7 @@ func (m *Model) handleSlashCommand(cmd string) (tea.Model, tea.Cmd) {
 	name, args := parseSlashCommand(cmd)
 	if name == "/exit" || name == "/quit" || name == "/q" {
 		m.page = PageDialog
-		m.dialog = NewConfirmDialog("确认退出", "确定要退出 Z9 吗？(y/n)")
+		m.dialog = NewConfirmDialog("确认退出", "确定要退出 Alaric 吗？(y/n)")
 		return m, nil
 	}
 
@@ -817,7 +817,7 @@ func (m *Model) handleSlashCommand(cmd string) (tea.Model, tea.Cmd) {
 	switch result.Action {
 	case commands.ActionAbort:
 		m.page = PageDialog
-		m.dialog = NewConfirmDialog("确认退出", "确定要退出 Z9 吗？(y/n)")
+		m.dialog = NewConfirmDialog("确认退出", "确定要退出 Alaric 吗？(y/n)")
 	case commands.ActionCompact:
 		// 已由服务回调完成压缩，UI 只展示命令结果。
 	}

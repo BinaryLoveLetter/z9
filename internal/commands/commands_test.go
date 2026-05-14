@@ -168,7 +168,7 @@ func TestGoalCommand_ResumeRestoresSession(t *testing.T) {
 	if got, _ := result.Metadata["token_budget"].(uint32); got != 9000 {
 		t.Fatalf("token_budget = %d", got)
 	}
-	if !strings.Contains(result.Content, "继续一个已存在的 Z9 Goal") || !strings.Contains(result.Content, "继续任务") {
+	if !strings.Contains(result.Content, "继续一个已存在的 Alaric Goal") || !strings.Contains(result.Content, "继续任务") {
 		t.Fatalf("resume prompt unexpected: %q", result.Content)
 	}
 }

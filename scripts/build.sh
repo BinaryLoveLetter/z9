@@ -1,7 +1,7 @@
 #!/bin/bash
 set -e
 echo "========================================"
-echo "Z9 Build Script"
+echo "Alaric Build Script"
 echo "========================================"
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -18,8 +18,8 @@ rm -rf internal/app/dist
 cp -r frontend/dist internal/app/dist
 
 echo "[3/3] Building Go binary..."
-go build -o z9 ./cmd/alaric
+go build -o alaric ./cmd/alaric
 
 echo ""
-echo "Build complete: ./z9"
-echo "Run: ./z9 --web  (Web mode) or ./z9 --tui  (Terminal mode)"
+echo "Build complete: ./alaric"
+echo "Run: ./alaric --web  (Web mode) or ./alaric --tui  (Terminal mode)"

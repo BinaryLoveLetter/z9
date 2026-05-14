@@ -2408,7 +2408,7 @@ func TestChatPageGoalStepExecutionMarkers(t *testing.T) {
 		"function updateCurrentStepRunFromGoal",
 		"localStorage.setItem(stepRunReviewStorageKey(),JSON.stringify(safe))",
 		"localStorage.getItem(stepRunReviewStorageKey())",
-		"return 'z9.stepRunReviews.'+String(sid||'local')",
+		"return 'alaric.stepRunReviews.'+String(sid||'local')",
 		"persistStepRunReviews();",
 		"copyRunReviewSummary(review,'markdown',mdBtn)",
 		"draftRunReviewNextStep(review)",
@@ -2598,7 +2598,7 @@ func TestChatPageCommandCenterRankingMarkers(t *testing.T) {
 		"items.sort(function(a,b){return (a.groupOrder-b.groupOrder)||(a.score-b.score)||(b.priority-a.priority)||(b.recency-a.recency)||(a.order-b.order);})",
 		"return commandCenterLimitItems(items,q)",
 		"rememberCommandCenterItem(item)",
-		"localStorage.setItem('z9.cc.recency'",
+		"localStorage.setItem('alaric.cc.recency'",
 		"type='compact-prefix'",
 	}
 	for _, marker := range required {

@@ -1000,7 +1000,7 @@ func TestGoalSessionCascadeOnDelete(t *testing.T) {
 
 func TestDataDirCreation(t *testing.T) {
 	baseDir := t.TempDir()
-	dataDir := baseDir + "/.z9/data"
+	dataDir := baseDir + "/.alaric/data"
 
 	db, err := Connect(dataDir)
 	if err != nil {

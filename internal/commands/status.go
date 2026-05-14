@@ -19,7 +19,7 @@ func (h *statusHandler) Handle(ctx context.Context, args []string, sessionCtx Co
 	}
 
 	var sb strings.Builder
-	sb.WriteString("== Z9 Runtime Status ==\n\n")
+	sb.WriteString("== Alaric Runtime Status ==\n\n")
 
 	sb.WriteString(fmt.Sprintf("Model:     %s (%s)\n", svc.DefaultModel, svc.DefaultProvider))
 	sb.WriteString(fmt.Sprintf("Sandbox:   %s\n", svc.SandboxLevel))
