@@ -208,6 +208,11 @@ func (db *DB) migrate() error {
 		content, session_id UNINDEXED, role UNINDEXED, message_id UNINDEXED,
 		tokenize='unicode61', prefix='2,3'
 	)`,
+	// FTS5 trigram for CJK
+	`CREATE VIRTUAL TABLE IF NOT EXISTS messages_fts_trigram USING fts5(
+		content, role UNINDEXED,
+		tokenize='trigram'
+	)`,
 
 	}
 
@@ -1535,7 +1540,12 @@ func (db *DB) SearchMessages(query string, limit int) ([]SearchResult, error) {
 	rows, err := db.conn.Query(
 		`SELECT session_id, message_id, role, content,
 			snippet(messages_fts, 1, '<mark>', '</mark>', '...', 40) as snippet
-		 FROM messages_fts WHERE messages_fts MATCH ? ORDER BY rank LIMIT ?`,
+		 FROM messages_fts WHERE messages_fts MATCH ?1
+		 UNION ALL
+		 SELECT '', '' as message_id, role, content,
+			snippet(messages_fts_trigram, 1, '<mark>', '</mark>', '...', 40) as snippet
+		 FROM messages_fts_trigram WHERE messages_fts_trigram MATCH ?1
+		 ORDER BY rank LIMIT ?2`,
 		sanitized, limit,
 	)
 	if err != nil {
@@ -1653,6 +1663,10 @@ func (db *DB) SyncToFTS(messageID, sessionID, role, content string) {
 	if db == nil || db.conn == nil {
 		return
 	}
+	db.conn.Exec(
+		`INSERT OR REPLACE INTO messages_fts_trigram(rowid, content, role) VALUES((SELECT rowid FROM messages_fts_trigram WHERE rowid = (SELECT rowid FROM messages WHERE id = ?)), ?, ?)`,
+		messageID, content, role,
+	)
 	db.conn.Exec(
 		`INSERT OR REPLACE INTO messages_fts(rowid, content, session_id, role, message_id)
 		 VALUES((SELECT rowid FROM messages_fts WHERE message_id = ?), ?, ?, ?, ?)`,

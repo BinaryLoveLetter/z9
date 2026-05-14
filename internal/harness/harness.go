@@ -491,6 +491,7 @@ func (h *Harness) Run(ctx context.Context, messages []types.Message) ([]types.Me
 	}
 
 	h.extractSessionMemory()
+	h.extractSkill()
 	h.mu.Lock()
 	msgs := h.copyMessages()
 	h.mu.Unlock()
@@ -619,6 +620,88 @@ func (h *Harness) extractSessionMemory() {
 			}
 		}
 	}
+}
+
+// extractSkill 检测复杂任务完成，自动创建可复用 Skill。
+func (h *Harness) extractSkill() {
+	if h.state.TurnCount < 3 || h.state.WorkingDir == "" {
+		return
+	}
+	// Count tool calls in the last turn
+	toolCount := 0
+	for i := len(h.state.Messages) - 1; i >= 0 && i >= len(h.state.Messages)-5; i-- {
+		for _, p := range h.state.Messages[i].Parts {
+			if _, ok := p.(types.ToolCall); ok {
+				toolCount++
+			}
+		}
+	}
+	if toolCount < 3 {
+		return // Not complex enough
+	}
+
+	// Generate skill name from first user message
+	var taskDesc string
+	for _, m := range h.state.Messages {
+		if m.Role == types.RoleUser {
+			for _, p := range m.Parts {
+				if tc, ok := p.(types.TextContent); ok {
+					taskDesc = tc.Text
+					break
+				}
+			}
+			break
+		}
+	}
+	if taskDesc == "" {
+		return
+	}
+
+	// Create skill file
+	skillDir := filepath.Join(h.state.WorkingDir, ".alaric", "skills", "auto")
+	os.MkdirAll(skillDir, 0700)
+	skillName := sanitizeSkillName(taskDesc)
+	skillPath := filepath.Join(skillDir, skillName+".md")
+	if _, err := os.Stat(skillPath); err == nil {
+		return // Already exists
+	}
+
+	// Collect tool sequence
+	var tools []string
+	for _, m := range h.state.Messages {
+		if m.Role == types.RoleAssistant {
+			for _, p := range m.Parts {
+				if tc, ok := p.(types.ToolCall); ok {
+					tools = append(tools, tc.Name)
+				}
+			}
+		}
+	}
+
+	content := fmt.Sprintf("# %s\n\n## Trigger\n%s\n\n## Tool Sequence\n", skillName, taskDesc)
+	for i, t := range tools {
+		content += fmt.Sprintf("%d. %s\n", i+1, t)
+	}
+	content += "\n## Auto-generated\nThis skill was auto-created by Alaric after a successful complex task.\n"
+	os.WriteFile(skillPath, []byte(content), 0644)
+}
+
+func sanitizeSkillName(desc string) string {
+	name := strings.ToLower(desc)
+	name = strings.Map(func(r rune) rune {
+		if (r >= 'a' && r <= 'z') || (r >= '0' && r <= '9') || r == '-' {
+			return r
+		}
+		return '-'
+	}, name)
+	name = strings.Trim(name, "-")
+	if len(name) > 40 {
+		name = name[:40]
+	}
+	if name == "" {
+		name = "auto-skill"
+	}
+	return name
 }
 
 // appendToMemoryFile 追加记忆到 MEMORY.md 文件。
