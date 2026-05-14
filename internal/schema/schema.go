@@ -280,7 +280,7 @@ var WebFetchSchema = []Field{
 
 // AstToolSchema AST 结构搜索工具的 schema
 var AstToolSchema = []Field{
-	{Name: "kind", Type: TypeString, Required: true, Description: "搜索类型: func(函数定义), type(类型定义), call(函数调用), impl(接口实现), symbols(导出符号)"},
+	{Name: "kind", Type: TypeString, Required: true, Description: "搜索类型: func(函数定义), type(类型定义), call(函数调用), impl(接口实现), ref(引用查找), symbols(导出符号)"},
 	{Name: "name", Type: TypeString, Description: "符号名称或部分匹配"},
 	{Name: "path", Type: TypeString, Description: "搜索目录(默认从项目根目录开始)"},
 }

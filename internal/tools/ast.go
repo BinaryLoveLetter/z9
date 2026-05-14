@@ -191,6 +191,21 @@ func searchFile(path string, q astQuery) ([]astMatch, error) {
 					})
 				}
 			}
+
+		case "ref", "reference":
+			// 查找符号的所有引用位置
+			if matchName == "" {
+				break
+			}
+			switch n := n.(type) {
+			case *ast.Ident:
+				if n.Name == q.Name && !isDefinition(n) {
+					results = append(results, astMatch{
+						File: relPath, Line: pos.Line, Kind: "ref",
+						Name: n.Name,
+					})
+				}
+			}
 		}
 
 		return true
@@ -219,6 +234,15 @@ func formatReceiver(expr ast.Expr) string {
 	default:
 		return fmt.Sprintf("%T", expr)
 	}
+}
+
+// isDefinition checks if an Ident node is a definition (not a reference).
+// In Go AST, definitions have Obj != nil (resolved by parser within the file).
+func isDefinition(id *ast.Ident) bool {
+	if id.Obj != nil {
+		return true
+	}
+	return false
 }
 
 func formatAstResults(results []astMatch, kind string) string {

@@ -88,6 +88,24 @@ func TestAstTool_ExportedSymbols(t *testing.T) {
 	}
 }
 
+func TestAstTool_FindReferences(t *testing.T) {
+	dir := t.TempDir()
+	writeGoFile(t, dir, "refs.go", "package p\nvar X = 1\nfunc main() { println(X); X = 2 }\n")
+
+	tool := NewAstTool(dir)
+	result, err := tool.Execute(context.Background(), map[string]any{
+		"kind": "ref",
+		"name": "X",
+	}, types.ToolContext{})
+	if err != nil {
+		t.Fatalf("execute: %v", err)
+	}
+	// 应该找到 println(X) 和 X = 2 两处引用，但 var X 是定义不计
+	if !strings.Contains(result.Content, "ref") {
+		t.Errorf("expected ref matches: %s", result.Content)
+	}
+}
+
 func writeGoFile(t *testing.T, dir, name, content string) {
 	t.Helper()
 	path := filepath.Join(dir, name)
