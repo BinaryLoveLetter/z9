@@ -65,6 +65,10 @@ type State struct {
 
 	// 对话记忆：跨会话传递的关键发现
 	SessionMemory []string
+
+	// TDD 自动修复循环
+	TDDLoop TDDLoop
+	WorkingDir string
 }
 
 // SessionEventRecorder persists append-only session runtime events.
@@ -169,6 +173,26 @@ func (tt *TaskTracker) Summary() string {
 		summary += fmt.Sprintf("  %s %s\n", icon, t.Title)
 	}
 	return summary
+}
+
+// TDDLoop TDD 自动修复循环
+// 检测测试失败 → 通知模型 → 模型修复 → 重新测试 → 循环直到通过
+type TDDLoop struct {
+	Active      bool
+	MaxRetries  int      // 默认 3
+	RetryCount  int
+	LastTestCmd string   // 最后一次执行的测试命令
+	FailedTests []string // 失败的测试名称列表
+	ErrorOutput string   // 最后一次测试失败的详细输出
+}
+
+// Reset 重置 TDD 循环状态
+func (t *TDDLoop) Reset() {
+	t.Active = false
+	t.RetryCount = 0
+	t.LastTestCmd = ""
+	t.FailedTests = nil
+	t.ErrorOutput = ""
 }
 
 // CompactTracking 自动压缩追踪
@@ -602,6 +626,28 @@ func (h *Harness) runTurn(ctx context.Context) error {
 			h.state.Messages = append(h.state.Messages, taskMsg)
 			h.mu.Unlock()
 		}
+	}
+
+	// TDD 修复模式：注入失败详情和修复指令
+	if h.state.TDDLoop.Active && h.state.TDDLoop.RetryCount <= h.state.TDDLoop.MaxRetries {
+		tddPrompt := fmt.Sprintf("[TDD Fix Mode] 第 %d/%d 次修复\n以下测试失败:\n",
+			h.state.TDDLoop.RetryCount, h.state.TDDLoop.MaxRetries)
+		for _, ft := range h.state.TDDLoop.FailedTests {
+			tddPrompt += ft + "\n"
+		}
+		if h.state.TDDLoop.ErrorOutput != "" {
+			out := h.state.TDDLoop.ErrorOutput
+			if len(out) > 1500 {
+				out = out[:1500] + "...(truncated)"
+			}
+			tddPrompt += "\n详细输出:\n" + out + "\n"
+		}
+		tddPrompt += "\n请分析失败原因并修复代码。只修改必要的文件。"
+		tddMsg := types.Message{Role: types.RoleUser, Parts: []types.ContentPart{types.TextContent{Text: tddPrompt}}}
+		ensureMessageIdentity(&tddMsg)
+		h.mu.Lock()
+		h.state.Messages = append(h.state.Messages, tddMsg)
+		h.mu.Unlock()
 	}
 
 	// 注入历史会话记忆（第 1 轮时）
@@ -1540,23 +1586,66 @@ func estimateTextTokens(text string) int64 {
 // 参考: Claude Code Tool Use Summary 系统
 // ============================================================================
 
-// generateToolSummary 异步生成工具摘要
+// generateToolSummary 异步生成工具摘要 + TDD 检测
 func (h *Harness) generateToolSummary(results map[string]*executor.ToolTaskResult) {
 	turnCount := h.state.TurnCount
 	go func() {
 		var sb strings.Builder
 		sb.WriteString(fmt.Sprintf("Turn %d tool results:\n", turnCount))
 
-		for id, r := range results {
+		// 检测是否运行了测试命令
+		var testCmd string
+		var testOutput string
+		for _, r := range results {
+			content := r.Result.Content
 			status := "ok"
 			if r.Result.IsError {
 				status = "failed: " + r.Result.Error
 			}
-			content := r.Result.Content
 			if len(content) > 500 {
 				content = content[:500] + "..."
 			}
-			sb.WriteString(fmt.Sprintf("- [%s] %s\n  %s\n", id, status, content))
+			sb.WriteString(fmt.Sprintf("- [%s] %s\n  %s\n", r.CallID, status, content))
+
+			// 检测 go test 命令的输出
+			if strings.Contains(content, "--- FAIL") || strings.Contains(content, "--- PASS") ||
+				strings.Contains(content, "FAIL\t") {
+				testOutput = r.Result.Content
+				// 反查是哪个工具调用的
+				testCmd = "go test" // 默认
+			}
+		}
+
+		// TDD 循环: 检测到测试失败时激活自动修复模式
+		if testOutput != "" && strings.Contains(testOutput, "--- FAIL") {
+			h.state.TDDLoop.Active = true
+			if h.state.TDDLoop.MaxRetries == 0 {
+				h.state.TDDLoop.MaxRetries = 3
+			}
+			h.state.TDDLoop.RetryCount++
+			h.state.TDDLoop.LastTestCmd = testCmd
+			h.state.TDDLoop.ErrorOutput = testOutput
+
+			// 提取失败测试名称
+			h.state.TDDLoop.FailedTests = nil
+			for _, line := range strings.Split(testOutput, "\n") {
+				line = strings.TrimSpace(line)
+				if strings.HasPrefix(line, "--- FAIL:") {
+					h.state.TDDLoop.FailedTests = append(h.state.TDDLoop.FailedTests, line)
+				}
+			}
+
+			sb.WriteString(fmt.Sprintf("\n[TDD Fix Mode] 第 %d/%d 次修复\n", h.state.TDDLoop.RetryCount, h.state.TDDLoop.MaxRetries))
+			if h.state.TDDLoop.RetryCount >= h.state.TDDLoop.MaxRetries {
+				sb.WriteString("已达到最大重试次数，请手动介入。\n")
+				h.state.TDDLoop.Reset()
+			}
+		} else if testOutput != "" && !strings.Contains(testOutput, "FAIL") {
+			// 测试全部通过，清除 TDD 状态
+			if h.state.TDDLoop.Active {
+				sb.WriteString("\n[TDD] 全部测试通过! 修复成功。\n")
+				h.state.TDDLoop.Reset()
+			}
 		}
 
 		// 智能分析: 从工具输出中提取可操作信息
