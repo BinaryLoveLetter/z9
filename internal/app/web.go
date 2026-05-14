@@ -28,6 +28,7 @@ import (
 	"github.com/alaric-ai/alaric/internal/agent"
 	"github.com/alaric-ai/alaric/internal/commands"
 	"github.com/alaric-ai/alaric/internal/config"
+	"github.com/alaric-ai/alaric/internal/db"
 	"github.com/alaric-ai/alaric/internal/goal"
 	"github.com/alaric-ai/alaric/internal/harness"
 	"github.com/alaric-ai/alaric/internal/provider"
@@ -508,6 +509,7 @@ func NewTestHandler(a *App, cfg *config.Config) http.Handler {
 	mux.HandleFunc("/api/workspace/save", srv.handleWorkspaceSave)
 	mux.HandleFunc("/api/git/diff", srv.handleGitDiff)
 	mux.HandleFunc("/api/usage", srv.handleUsage)
+	mux.HandleFunc("/api/search", srv.handleSearch)
 	mux.HandleFunc("/favicon.ico", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusNoContent) })
 	mux.HandleFunc("/ping", func(w http.ResponseWriter, r *http.Request) { w.Header().Set("Content-Type", "text/plain"); w.Write([]byte("ok")) })
 	mux.HandleFunc("/", srv.handleIndex)
@@ -2014,6 +2016,20 @@ func (s *webServer) handleUsage(w http.ResponseWriter, r *http.Request) {
 		"today_cost":   todayCost,
 		"month_cost":   monthCost,
 	})
+}
+
+func (s *webServer) handleSearch(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	q := r.URL.Query().Get("q")
+	if q == "" {
+		json.NewEncoder(w).Encode(map[string]any{"results": []any{}})
+		return
+	}
+	results, _ := s.app.DB.SearchMessages(q, 10)
+	if results == nil {
+		results = make([]db.SearchResult, 0)
+	}
+	json.NewEncoder(w).Encode(map[string]any{"results": results})
 }
 
 func (s *webServer) handleGitDiff(w http.ResponseWriter, r *http.Request) {

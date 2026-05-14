@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -202,6 +203,12 @@ func (db *DB) migrate() error {
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_usage_logs_session ON usage_logs(session_id)`,
 		`CREATE INDEX IF NOT EXISTS idx_usage_logs_date ON usage_logs(created_at)`,
+	// FTS5 full-text search for messages
+	`CREATE VIRTUAL TABLE IF NOT EXISTS messages_fts USING fts5(
+		content, session_id UNINDEXED, role UNINDEXED, message_id UNINDEXED,
+		tokenize='unicode61', prefix='2,3'
+	)`,
+
 	}
 
 	for _, m := range migrations {
@@ -613,6 +620,10 @@ func (db *DB) SaveMessage(msg *types.Message) error {
 
 	msg.CreatedAt = time.Unix(createdAt, 0)
 	msg.UpdatedAt = time.Unix(now, 0)
+
+	// Sync to FTS5 index
+	content := extractMessageText(msg)
+	db.SyncToFTS(msg.ID, msg.SessionID, string(msg.Role), content)
 
 	// 更新会话的真实消息计数
 	db.conn.Exec(
@@ -1474,6 +1485,84 @@ func (db *DB) GetCostSummary() (today, month float64) {
 	db.conn.QueryRow(`SELECT COALESCE(SUM(cost), 0) FROM usage_logs WHERE created_at >= ?`, todayStart).Scan(&today)
 	db.conn.QueryRow(`SELECT COALESCE(SUM(cost), 0) FROM usage_logs WHERE created_at >= ?`, monthStart).Scan(&month)
 	return
+}
+
+// SearchResult holds a full-text search result.
+type SearchResult struct {
+	SessionID string `json:"session_id"`
+	MessageID string `json:"message_id"`
+	Role      string `json:"role"`
+	Content   string `json:"content"`
+	Snippet   string `json:"snippet"`
+}
+
+// SearchMessages performs FTS5 full-text search across all messages.
+func (db *DB) SearchMessages(query string, limit int) ([]SearchResult, error) {
+	if db == nil || db.conn == nil {
+		return nil, nil
+	}
+	if limit <= 0 {
+		limit = 10
+	}
+	// Sanitize query: remove FTS5 special characters
+	sanitized := strings.Map(func(r rune) rune {
+		if r == '*' || r == '"' || r == '-' || r == '(' || r == ')' || r == ':' {
+			return ' '
+		}
+		return r
+	}, query)
+	sanitized = strings.TrimSpace(sanitized)
+	if sanitized == "" {
+		return nil, nil
+	}
+
+	rows, err := db.conn.Query(
+		`SELECT session_id, message_id, role, content,
+			snippet(messages_fts, 1, '<mark>', '</mark>', '...', 40) as snippet
+		 FROM messages_fts WHERE messages_fts MATCH ? ORDER BY rank LIMIT ?`,
+		sanitized, limit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var results []SearchResult
+	for rows.Next() {
+		var r SearchResult
+		if err := rows.Scan(&r.SessionID, &r.MessageID, &r.Role, &r.Content, &r.Snippet); err != nil {
+			continue
+		}
+		results = append(results, r)
+	}
+	return results, nil
+}
+
+func extractMessageText(msg *types.Message) string {
+	var sb strings.Builder
+	for _, p := range msg.Parts {
+		if tc, ok := p.(types.TextContent); ok {
+			sb.WriteString(tc.Text)
+			sb.WriteByte(' ')
+		}
+		if tc, ok := p.(types.ReasoningContent); ok {
+			sb.WriteString(tc.Content)
+			sb.WriteByte(' ')
+		}
+	}
+	return sb.String()
+}
+
+// SyncToFTS inserts a message into the FTS5 index.
+func (db *DB) SyncToFTS(messageID, sessionID, role, content string) {
+	if db == nil || db.conn == nil {
+		return
+	}
+	db.conn.Exec(
+		`INSERT OR REPLACE INTO messages_fts(rowid, content, session_id, role, message_id)
+		 VALUES((SELECT rowid FROM messages_fts WHERE message_id = ?), ?, ?, ?, ?)`,
+		messageID, content, sessionID, role, messageID,
+	)
 }
 
 func scanVaultEntry(scanner goalScanner) (*vault.CredentialEntry, error) {
