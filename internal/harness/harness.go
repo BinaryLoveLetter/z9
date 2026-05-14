@@ -178,19 +178,21 @@ func (tt *TaskTracker) Summary() string {
 }
 
 // TDDLoop TDD 自动修复循环
-// 检测测试失败 → 通知模型 → 模型修复 → 重新测试 → 循环直到通过
+// 检测测试失败/build错误 → 通知模型 → 模型修复 → 重试 → 循环直到通过
 type TDDLoop struct {
 	Active      bool
+	Mode        string   // "test" or "build"
 	MaxRetries  int      // 默认 3
 	RetryCount  int
-	LastTestCmd string   // 最后一次执行的测试命令
-	FailedTests []string // 失败的测试名称列表
-	ErrorOutput string   // 最后一次测试失败的详细输出
+	LastTestCmd string   // 最后一次执行的命令
+	FailedTests []string // 失败的测试/错误列表
+	ErrorOutput string   // 最后一次失败的详细输出
 }
 
 // Reset 重置 TDD 循环状态
 func (t *TDDLoop) Reset() {
 	t.Active = false
+	t.Mode = ""
 	t.RetryCount = 0
 	t.LastTestCmd = ""
 	t.FailedTests = nil
@@ -636,21 +638,27 @@ func (h *Harness) runTurn(ctx context.Context) error {
 		}
 	}
 
-	// TDD 修复模式：注入失败详情和修复指令
+	// TDD/Build 修复模式：注入失败详情和修复指令
 	if h.state.TDDLoop.Active && h.state.TDDLoop.RetryCount <= h.state.TDDLoop.MaxRetries {
-		tddPrompt := fmt.Sprintf("[TDD Fix Mode] 第 %d/%d 次修复\n以下测试失败:\n",
-			h.state.TDDLoop.RetryCount, h.state.TDDLoop.MaxRetries)
-		for _, ft := range h.state.TDDLoop.FailedTests {
-			tddPrompt += ft + "\n"
-		}
-		if h.state.TDDLoop.ErrorOutput != "" {
-			out := h.state.TDDLoop.ErrorOutput
-			if len(out) > 1500 {
-				out = out[:1500] + "...(truncated)"
+		var tddPrompt string
+		if h.state.TDDLoop.Mode == "build" {
+			tddPrompt = fmt.Sprintf("[Build Fix Mode] 第 %d/%d 次修复\n编译错误:\n%s\n请分析错误原因并修复代码。只修改必要的文件。",
+				h.state.TDDLoop.RetryCount, h.state.TDDLoop.MaxRetries, h.state.TDDLoop.ErrorOutput)
+		} else {
+			tddPrompt = fmt.Sprintf("[TDD Fix Mode] 第 %d/%d 次修复\n以下测试失败:\n",
+				h.state.TDDLoop.RetryCount, h.state.TDDLoop.MaxRetries)
+			for _, ft := range h.state.TDDLoop.FailedTests {
+				tddPrompt += ft + "\n"
 			}
-			tddPrompt += "\n详细输出:\n" + out + "\n"
+			if h.state.TDDLoop.ErrorOutput != "" {
+				out := h.state.TDDLoop.ErrorOutput
+				if len(out) > 1500 {
+					out = out[:1500] + "...(truncated)"
+				}
+				tddPrompt += "\n详细输出:\n" + out + "\n"
+			}
+			tddPrompt += "\n请分析失败原因并修复代码。只修改必要的文件。"
 		}
-		tddPrompt += "\n请分析失败原因并修复代码。只修改必要的文件。"
 		tddMsg := types.Message{Role: types.RoleUser, Parts: []types.ContentPart{types.TextContent{Text: tddPrompt}}}
 		ensureMessageIdentity(&tddMsg)
 		h.mu.Lock()
@@ -1655,6 +1663,7 @@ func (h *Harness) generateToolSummary(results map[string]*executor.ToolTaskResul
 		// TDD 循环: 检测到测试失败时激活自动修复模式
 		if testOutput != "" && strings.Contains(testOutput, "--- FAIL") {
 			h.state.TDDLoop.Active = true
+			h.state.TDDLoop.Mode = "test"
 			if h.state.TDDLoop.MaxRetries == 0 {
 				h.state.TDDLoop.MaxRetries = 3
 			}
@@ -1672,6 +1681,22 @@ func (h *Harness) generateToolSummary(results map[string]*executor.ToolTaskResul
 			}
 
 			sb.WriteString(fmt.Sprintf("\n[TDD Fix Mode] 第 %d/%d 次修复\n", h.state.TDDLoop.RetryCount, h.state.TDDLoop.MaxRetries))
+			if h.state.TDDLoop.RetryCount >= h.state.TDDLoop.MaxRetries {
+				sb.WriteString("已达到最大重试次数，请手动介入。\n")
+				h.state.TDDLoop.Reset()
+			}
+		// Build 循环: 检测到编译/构建错误时激活自动修复
+		} else if hasBuildErrors(results) {
+			h.state.TDDLoop.Active = true
+			h.state.TDDLoop.Mode = "build"
+			if h.state.TDDLoop.MaxRetries == 0 {
+				h.state.TDDLoop.MaxRetries = 3
+			}
+			h.state.TDDLoop.RetryCount++
+			h.state.TDDLoop.ErrorOutput = extractBuildErrors(results)
+
+			sb.WriteString(fmt.Sprintf("\n[Build Fix Mode] 第 %d/%d 次修复\n", h.state.TDDLoop.RetryCount, h.state.TDDLoop.MaxRetries))
+			sb.WriteString(h.state.TDDLoop.ErrorOutput)
 			if h.state.TDDLoop.RetryCount >= h.state.TDDLoop.MaxRetries {
 				sb.WriteString("已达到最大重试次数，请手动介入。\n")
 				h.state.TDDLoop.Reset()
@@ -1695,6 +1720,47 @@ func (h *Harness) generateToolSummary(results map[string]*executor.ToolTaskResul
 		h.state.PendingToolSummary = sb.String()
 		h.mu.Unlock()
 	}()
+}
+
+// hasBuildErrors 检测工具结果中是否包含编译/构建错误
+func hasBuildErrors(results map[string]*executor.ToolTaskResult) bool {
+	for _, r := range results {
+		content := r.Result.Content
+		if strings.Contains(content, ".go:") &&
+			(strings.Contains(content, ": error") ||
+				strings.Contains(content, "cannot find package") ||
+				strings.Contains(content, "undefined:") ||
+				strings.Contains(content, "syntax error") ||
+				strings.Contains(content, "imported and not used") ||
+				strings.Contains(content, "declared and not used")) {
+			return true
+		}
+	}
+	return false
+}
+
+// extractBuildErrors 从工具结果中提取 build 错误信息（文件:行号:错误）
+func extractBuildErrors(results map[string]*executor.ToolTaskResult) string {
+	for _, r := range results {
+		content := r.Result.Content
+		var errors []string
+		lines := strings.Split(content, "\n")
+		for _, line := range lines {
+			line = strings.TrimSpace(line)
+			if strings.Contains(line, ".go:") &&
+				(strings.Contains(line, "error") || strings.Contains(line, "undefined") ||
+					strings.Contains(line, "cannot") || strings.Contains(line, "not used")) {
+				errors = append(errors, line)
+				if len(errors) >= 10 {
+					break
+				}
+			}
+		}
+		if len(errors) > 0 {
+			return strings.Join(errors, "\n")
+		}
+	}
+	return ""
 }
 
 // analyzeToolOutputs 分析工具输出，提取可操作的结构化信息
