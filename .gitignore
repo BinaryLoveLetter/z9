@@ -18,6 +18,9 @@ cmd/debug_api/
 z9_web.log
 z9_web.err
 
+# Local Claude Code settings (may contain sensitive info)
+.claude/settings.local.json
+
 # Environment files that may contain API keys
 .env
 .env.local

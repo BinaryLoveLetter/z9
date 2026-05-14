@@ -49,7 +49,7 @@ func registerAnthropicModels() {
 			Provider: types.ProviderAnthropic, APIModel: "claude-sonnet-4-20250514",
 			CostPer1MInput: 3.00, CostPer1MInputCached: 3.75,
 			CostPer1MOutput: 15.00, CostPer1MOutputCached: 0.30,
-			ContextWindow: 200000, DefaultMaxTokens: 64000,
+			ContextWindow: 1048576, DefaultMaxTokens: 64000,
 			CanReason: true, SupportsAttachments: true,
 		},
 		{
@@ -57,7 +57,7 @@ func registerAnthropicModels() {
 			Provider: types.ProviderAnthropic, APIModel: "claude-opus-4-20250514",
 			CostPer1MInput: 15.00, CostPer1MInputCached: 18.75,
 			CostPer1MOutput: 75.00, CostPer1MOutputCached: 1.50,
-			ContextWindow: 200000, DefaultMaxTokens: 32000,
+			ContextWindow: 1048576, DefaultMaxTokens: 32000,
 			CanReason: false, SupportsAttachments: true,
 		},
 		{
@@ -246,7 +246,7 @@ func registerOpenRouterModels() {
 			ID: "openrouter-claude-sonnet-4", Name: "Claude Sonnet 4 (OpenRouter)",
 			Provider: types.ProviderOpenRouter, APIModel: "anthropic/claude-sonnet-4-20250514",
 			CostPer1MInput: 3.00, CostPer1MOutput: 15.00,
-			ContextWindow: 200000, DefaultMaxTokens: 64000,
+			ContextWindow: 1048576, DefaultMaxTokens: 64000,
 			CanReason: true, SupportsAttachments: true,
 		},
 	}

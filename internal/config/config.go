@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -82,6 +83,7 @@ type ProviderEntry struct {
 	APIKey  string              `json:"-"`
 	BaseURL string              `json:"base_url"`
 	Model   types.ModelID       `json:"model"`
+	ContextWindow int64               `json:"context_window,omitempty"`
 }
 
 // HookConfig 是 .z9.toml 中的 Hook 配置条目。
@@ -299,6 +301,7 @@ type z9TOMLProvider struct {
 	APIKey  string `toml:"api_key"`
 	BaseURL string `toml:"base_url"`
 	Model   string `toml:"model"`
+	ContextWindow string `toml:"context_window"` // "1M", "200K", "1048576"
 }
 
 type SandboxConfig struct {
@@ -317,7 +320,7 @@ func parseTOMLConfig(content string) ([]ProviderEntry, string, int, int) {
 		if p.APIKey == "" && p.BaseURL == "" {
 			continue
 		}
-		entries = append(entries, makeEntry(name, p.APIKey, p.BaseURL, p.Model))
+		entries = append(entries, makeEntry(name, p.APIKey, p.BaseURL, p.Model, p.ContextWindow))
 	}
 
 	return entries, cfg.DefaultProvider, cfg.MaxTurns, cfg.MaxToolCalls
@@ -559,7 +562,28 @@ func normalizeSkillRoots(workingDir string, roots []string) []string {
 	return out
 }
 
-func makeEntry(provName, apiKey, baseURL, modelID string) ProviderEntry {
+// parseContextWindow converts "1M"->1048576, "200K"->204800, "1048576"->1048576
+func parseContextWindow(s string) int64 {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return 0
+	}
+	multiplier := int64(1)
+	if strings.HasSuffix(s, "M") || strings.HasSuffix(s, "m") {
+		multiplier = 1048576
+		s = strings.TrimSuffix(strings.TrimSuffix(s, "M"), "m")
+	} else if strings.HasSuffix(s, "K") || strings.HasSuffix(s, "k") {
+		multiplier = 1024
+		s = strings.TrimSuffix(strings.TrimSuffix(s, "K"), "k")
+	}
+	v, err := strconv.ParseInt(strings.TrimSpace(s), 10, 64)
+	if err != nil {
+		return 0
+	}
+	return v * multiplier
+}
+
+func makeEntry(provName, apiKey, baseURL, modelID, contextWindow string) ProviderEntry {
 	p := types.ModelProvider(provName)
 	m, _ := models.DefaultModel(p)
 	if modelID != "" {
@@ -583,7 +607,8 @@ func makeEntry(provName, apiKey, baseURL, modelID string) ProviderEntry {
 			}
 		}
 	}
-	return ProviderEntry{Name: p, APIKey: apiKey, BaseURL: baseURL, Model: m.ID}
+	cw := parseContextWindow(contextWindow)
+	return ProviderEntry{Name: p, APIKey: apiKey, BaseURL: baseURL, Model: m.ID, ContextWindow: cw}
 }
 
 // ============================================================================
@@ -630,10 +655,14 @@ func Load(workingDir string, debug bool) (*Config, error) {
 		if !ok {
 			m, _ = models.DefaultModel(e.Name)
 		}
+		if e.ContextWindow > 0 {
+			m.ContextWindow = e.ContextWindow
+		}
 		cfg.Providers[e.Name] = provider.ProviderConfig{
-			APIKey:  e.APIKey,
-			BaseURL: e.BaseURL,
-			Model:   m,
+			APIKey:        e.APIKey,
+			BaseURL:       e.BaseURL,
+			Model:         m,
+			ContextWindow: e.ContextWindow,
 		}
 	}
 

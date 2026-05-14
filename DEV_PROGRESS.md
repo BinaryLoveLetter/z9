@@ -1,10 +1,10 @@
 # Z9 AI 编程智能体 - 开发进度
 
 ## 项目信息
-- **技术栈**: Go 1.23.0 + Bubble Tea TUI + SQLite + Google GenAI SDK
+- **技术栈**: Go 1.23.0 + React 19 + TypeScript 5.8 + Tailwind CSS 4 + Bubble Tea TUI + SQLite + Chromedp
 - **模块路径**: github.com/z9-ai/z9
 - **开始日期**: 2026-05-07
-- **最后更新**: 2026-05-14
+- **最后更新**: 2026-05-14 (晚间)
 
 ## 里程碑
 
@@ -90,6 +90,26 @@
 - **提交**: `69e54cf`
 - **摘要**: Web Inspector 事件时间线升级为中文事件卡片，支持工具调用/结果按 `call_id` 折叠、错误优先排序、position 定位高亮、详情展开与前端事件内容脱敏，便于复盘多 Agent 运行过程。
 
+
+
+### Phase 7.1-13: 框架增强 + Codex 对齐 ✅
+- **日期**: 2026-05-13 ~ 2026-05-14
+- **提交**: `fce33c3` ~ `e8c0e4a`
+- **摘要**: Agent 协作视图、上下文压缩、Git 工作流、Token 计数、工具超时、智能分发、依赖分析、TODO 追踪、TDD 循环、/ship 命令、事务性编辑、构建自动修复、AST 搜索、对话记忆、Prompt Caching、Computer Use 浏览器工具、Monaco IDE 体验。
+
+### 1M 上下文窗口 + 可配置化 ✅
+- **日期**: 2026-05-14
+- **摘要**: Claude 4 / OpenRouter 模型 ContextWindow 升级到 1M；ProviderConfig 新增 ContextWindow 字段；.z9.toml 支持 context_window 配置；任意模型可通过配置文件覆盖上下文大小。
+
+### 前端双轨重构 (Web + TUI) 启动 ✅
+- **日期**: 2026-05-14
+- **提交**: 本次
+- **摘要**:
+  - Web: Vite + React 19 + TypeScript 5.8 + Tailwind 4 + Zustand 前端项目
+  - Phase 1.1-1.4 完成: 布局/聊天/SSE/命令中心/快捷键/主题切换
+  - Go 后端: 新增 SSE 端点 (GET /api/stream) 替代 HTTP 轮询
+  - TUI: 已规划 Phase 2 升级 (bubbles 组件 + 文件树 + diff + 命令面板)
+  - 构建: `npm run build` → dist/ + `go build ./...` 双通过
 ### Phase 6.4.1: 运行治理基线 ✅
 - **日期**: 2026-05-14
 - **提交**: 本次提交
@@ -122,6 +142,49 @@
 
 ## 变更日志
 
+
+### 2026-05-14（前端双轨重构 Phase 1.1-1.4）
+- 创建 `frontend/` Vite + React 19 + TS 5.8 + Tailwind 4 项目。
+- 实现 4 个 Zustand stores (chat/session/workspace/settings)。
+- 实现布局组件: Header (Logo + Ctrl+K + 主题切换)、Sidebar (会话/状态/Agent 三标签)、Inspector (9 标签)、StatusBar。
+- 实现聊天核心: MessageList (4 种消息类型)、InputArea (发送/停止)、TaskLauncher (6 个任务模板)、Markdown 渲染、ToolCard 可折叠卡片。
+- 实现通用组件: CommandCenter (Ctrl+K 面板)、KeyboardHelp (? 帮助)。
+- 实现检查器标签: RuntimeTab (指标)、WorkspaceTab (文件树)、ChangesTab (Git 变更)。
+- 后端新增 `GET /api/stream` SSE 端点，pollRequest 新增 notifyCh 通知机制。
+- 前端 API 服务层: SSE 优先，轮询兜底。
+- 双主题设计系统: light/dark CSS 变量 + Tailwind 集成。
+- 构建验证: `npm run build` + `go build ./...` + `go test ./...` 全通过。
+
+### 2026-05-14（1M 上下文 + 可配置化）
+- Claude Sonnet 4 / Opus 4 / OpenRouter 模型 ContextWindow 升级到 1,048,576 (1M)。
+- ProviderConfig 新增 ContextWindow 字段，支持配置覆盖。
+- .z9.toml provider 段新增 context_window 字段 ("1M"/"200K"/"1048576")。
+- parseContextWindow() 解析人类可读格式。
+
+### 2026-05-14（Computer Use — BrowserTool）
+- 新增 browser 工具，基于 chromedp + headless Chrome。
+- 10 种操作: screenshot/navigate/click/type/scroll/read_page/find/key/hover/back/forward。
+- 懒加载启动，30s 超时，base64 PNG 截图。
+- 4 项测试验证通过。
+
+### 2026-05-14（Monaco Editor IDE 体验）
+- Monaco Editor 0.52.2 嵌入 Web 界面，vs-dark 主题，Ctrl+Enter 发送。
+- 多标签页编辑系统 (openTab/closeTab/activateTab)。
+- Monaco Diff Editor 并排差异对比 (openDiffView)。
+- xterm.js 5.3.0 终端面板 (toggleTerminal，前端存根，待 WebSocket 连接)。
+
+### 2026-05-13（Phase 7.1-13 框架增强）
+- Phase 7.1: Agent 协作树视图 + 实时状态轮询。
+- Phase 8: 上下文分层压缩 + PrefixLockCount + Token 预算衰减。
+- Phase 9: 错误恢复 + CLI 参数完善 + 键盘快捷键。
+- Phase 10: Web 编排实时状态轮询 (pollRequest + 300ms 增量事件)。
+- Phase 11: Token 准确计数 (CJK 感知) + 工具超时保护 + 智能工具分发 + 结果智能截断。
+- Phase 12: 工具依赖分析 + TODO 追踪 + 工具结果分析 + 对话记忆提取。
+- Phase 13: TDD 自动修复循环 + /ship 命令 + 事务性编辑 (git stash) + /test + /status。
+- AST 结构化搜索工具 (go/parser + go/ast, 6 种查询)。
+- 构建错误自动修复循环 (最大 5 次)。
+- 对话记忆跨 session 持久化 (SessionEventMemory)。
+- Prompt Caching 多模型支持 (前缀稳定化 + 工具定义排序)。
 ### 2026-05-14（Phase 6.4.1 运行治理基线）
 - 新增 `internal/agent` 治理策略：默认最多 4 个 Agent、500 条事件、15 分钟、每 Agent 8 次工具调用（或沿用当前配置的工具调用上限）。
 - `Orchestrator` 在 `Spawn` / `SpawnParallel` 前执行治理校验，超出预算时返回结构化治理错误，避免真实编排入口裸跑。

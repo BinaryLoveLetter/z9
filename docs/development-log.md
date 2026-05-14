@@ -3745,3 +3745,314 @@ Secret handling:
 - Completed plan items: 5/5.
 - No planned Phase 5 items remain.
 - Recommended next stage: Web v0.9 Phase 6, end-to-end visual consistency and keyboard/focus usability audit.
+
+
+## 2026-05-13 Phase 7.1: Agent 协作视图与编排可视化
+
+### 完成内容
+
+1. **协作树视图**: `renderAgentThreads` 重构为层级树渲染。按 `parent_thread_id` 分组，子线程缩进显示。
+2. **事件时间线线程标签**: 每条事件行新增紫色 `.evt-thread-badge`，显示截断 thread_id。
+3. **编排摘要卡片**: `buildAgentSummaryBody()` 从 Event Log 提取完成/失败/停止统计。
+4. **实时状态轮询**: 线程中有 running/pending 状态时自动 3s 间隔轮询，完成后自动停止。
+
+### 验证
+- `go build ./...` + `go test -count=1 ./...` (20 包全绿)。
+
+---
+
+## 2026-05-13 Phase 8: 上下文压缩 + Git 工作流 + 运行时诊断
+
+### 完成内容
+
+1. **上下文压缩 (compact)**
+   - 分层压缩策略: 前缀锁定 → 压缩摘要 → 最近消息
+   - `PrefixLockCount` 保证 prompt cache 稳定性
+   - `buildCompactSummaryV2()`: user 消息保留全文，工具调用折叠为单行，工具结果提取关键行
+   - Token 预算衰减: 每次压缩 -10%，最低 40%
+   - `CompactionConfig` 可配置: retainUserMessages, maxSummaryChars, toolOutputMaxChars
+
+2. **Git 工作流**
+   - 自动暂存 + 提交前自审
+   - diff 级密钥扫描 (sk-...、Bearer、password、token)
+   - 分支管理辅助
+
+3. **运行时诊断**
+   - `/api/status` 全量状态快照 (命令、Git、目标、日志)
+   - Session Event Log 完整事件溯源
+   - 权限审批可复盘
+
+### 验证
+- `go test -count=1 ./...` (20 包全绿)。
+
+---
+
+## 2026-05-13 Phase 9: v0.4-alpha 产品化收尾
+
+### 完成内容
+
+1. **错误恢复**: Harness 层 `MaxOutputTokensRecoveryCount` 输出 token 超限自动重试 + 逐步提升上限
+2. **CLI 参数**: `--model/-m`、`--session/-s`、`--max-turns`、`--prompt/-p`、`--debug/-d`、`--help/-h`
+3. **键盘快捷键**: Ctrl+K 命令面板、Ctrl+N 新会话、Ctrl+I 切换检查器、? 帮助
+4. **Web 编排实时状态轮询**: 前端 300ms 轮询 `/api/poll` 获取流式事件
+
+---
+
+## 2026-05-13 Phase 10: Web 编排实时状态轮询
+
+### 完成内容
+
+- `/api/poll?request_id=X&after=N` 增量事件推送
+- `pollRequest` 结构体: events 切片 + done 原子标记
+- 前端 `startPoll()`: 300ms 间隔轮询 + 事件分发
+
+---
+
+## 2026-05-13 Phase 11: 框架层增强
+
+### 完成内容
+
+1. **Token 准确计数**: `estimateTextTokens()` 字符类型感知 (ASCII 4/token, CJK 1/token, Unicode 2/token)
+2. **工具执行超时保护**: BashTool 可配置 timeout (默认 30s, 最大 600s)
+3. **智能工具分发**: `buildToolDefs()` — 前 3 轮全量发送，长对话时只发送核心工具 + 最近使用的工具
+4. **工具结果智能截断**: `truncateToolResult()` 按类型分层截断 (bash 3KB, read 5KB, 其他 1KB)
+
+### 验证
+- `go test -count=1 ./...` (21 包全绿)。
+
+---
+
+## 2026-05-13 Phase 12: Harness 增强
+
+### 完成内容
+
+1. **工具依赖分析**: `groupToolCallsByDependency()` — 读文件优先、写文件串行、无依赖并行
+2. **TODO 追踪**: `TaskTracker` — 模型 TODO 列表解析 + 进度追踪
+3. **工具结果分析**: `analyzeToolOutputs()` — 检测构建错误、测试失败、lint 警告
+4. **对话记忆**: `extractSessionMemory()` — 从对话中提取关键信息持久化到 DB
+
+### 验证
+- `go test -count=1 ./...` (21 包全绿)。
+
+---
+
+## 2026-05-13 Phase 13: Codex 对齐
+
+### 完成内容
+
+1. **TDD 自动修复循环** (`internal/harness/tdd.go`)
+   - `detectTestFailure()`: 从工具结果中检测测试失败
+   - `buildFixPrompt()`: 组装"修复 → 重测"提示词
+   - 最大重试 3 次，每次递增修复范围
+
+2. **/ship 命令** (`internal/commands/ship.go`)
+   - `reviewShipChanges()`: 暂存前自动审查 (密钥泄露 + 调试代码检测)
+   - 自动 `git add` + `git commit` + 提交信息生成
+
+3. **事务性编辑** (`internal/harness/transaction.go`)
+   - `startTransaction()`: `git stash push` 保存工作区
+   - `rollbackTransaction()`: `git stash pop` 回滚错误编辑
+   - `commitTransaction()`: `git stash drop` 确认成功编辑
+
+4. **/test 命令** (`internal/commands/test.go`): 一键 `go test ./...` 运行
+5. **/status 命令** (`internal/commands/status.go`): 运行时快照展示
+
+---
+
+## 2026-05-13 AST 结构化搜索工具
+
+### 完成内容
+
+- 新增 `internal/tools/ast.go`: 基于 `go/parser` + `go/ast` 的零依赖 Go 代码结构搜索
+- 6 种查询类型: `func`(函数定义), `type`(类型定义), `call`(函数调用), `impl`(接口实现), `ref`(符号引用), `symbols`(导出符号)
+- `searchFile()`: 单文件 AST 解析 + 模式匹配
+- Schema: `AstToolSchema` 注册到 `internal/schema/schema.go`
+
+### 验证
+- `go build ./...` + `go test ./internal/tools/...`
+
+---
+
+## 2026-05-13 构建错误自动修复循环
+
+### 完成内容
+
+- `hasBuildErrors()`: 从 bash 工具结果中检测 `go build` 错误
+- `extractBuildErrors()`: 提取文件路径 + 行号 + 错误描述
+- 自动修复循环: 检测 → 分析 → 修复 → 重构建，最大 5 次
+- 与 TDD 循环协同: 构建失败 → 修复 → 测试 → 通过
+
+---
+
+## 2026-05-14 对话记忆持久化
+
+### 完成内容
+
+- `SessionEventMemory`: 跨 session 保留关键上下文
+- `loadMemoriesFromDB()`: 启动时从 DB 恢复记忆
+- `extractSessionMemory()`: 每轮对话后异步提取关键信息
+- 内存目录: `~/.claude/projects/<repo>/memory/`
+
+---
+
+## 2026-05-14 Computer Use — 浏览器工具
+
+### 完成内容
+
+- 新增 `internal/tools/browser.go`: 基于 `chromedp` 的 Chrome 自动化
+- 10 种操作: `screenshot`, `navigate`, `click`, `type`, `scroll`, `read_page`, `find`, `key`, `hover`, `back/forward`
+- 懒加载: 首次调用时启动 headless Chrome，复用实例
+- 30s 超时控制
+- 截图返回 base64 PNG data URL
+- `find` 通过 JS 在页面中搜索元素，返回坐标 + 文本
+- 新增测试 `internal/tools/browser_test.go`: 4 项实测 (navigate, screenshot, read_page, find)
+
+### 验证
+- `go test -run TestBrowser ./internal/tools` (4 项通过)
+- `go build ./...`
+
+---
+
+## 2026-05-14 Monaco Editor IDE 体验
+
+### 完成内容
+
+1. **Monaco Editor 嵌入** (`internal/app/web.go`)
+   - CDN 加载 Monaco 0.52.2 (jsDelivr)
+   - 配置: vs-dark, fontSize:13, minimap 关闭, wordWrap
+   - 双向同步: Monaco ↔ 隐藏 textarea
+   - Ctrl+Enter 发送消息
+
+2. **多标签页编辑** (`openTab/closeTab/activateTab/renderTabs`)
+   - `openTabs` 字典管理打开的文件
+   - 标签栏渲染 + 关闭按钮
+   - `detectLang()` 自动检测语言 (go/ts/py/rust/java 等)
+
+3. **Diff 内联显示** (`openDiffView`)
+   - Monaco `createDiffEditor` 并排对比
+   - Escape/关闭按钮关闭
+   - 全屏遮罩 (z-index 9998)
+
+4. **Xterm.js 终端** (`toggleTerminal`)
+   - CDN 加载 xterm 5.3.0
+   - 底部停靠面板 (300px, z-index 9990)
+   - 深色主题对齐 GitHub Dark
+   - 注意: 终端为前端存根，尚未连接后端 PTY
+
+---
+
+## 2026-05-14 1M 上下文窗口支持
+
+### 完成内容
+
+1. **模型默认值更新** (`internal/models/models.go`)
+   - Claude Sonnet 4: 200K → 1,048,576 (1M)
+   - Claude Opus 4: 200K → 1,048,576 (1M)
+   - OpenRouter Claude Sonnet 4: 200K → 1,048,576
+   - GPT-4.1 系列、Gemini 系列: 已是 1M，不变
+
+2. **可配置上下文窗口** (`.z9.toml` → `ProviderConfig` → `Model.ContextWindow`)
+   - `internal/provider/provider.go`: `ProviderConfig` 新增 `ContextWindow int64`
+   - `internal/config/config.go`:
+     - `z9TOMLProvider` 新增 `context_window` TOML 字段
+     - `ProviderEntry` 新增 `ContextWindow int64`
+     - `parseContextWindow()`: 解析 "1M"/"200K"/"1048576" 等格式
+     - `Load()`: 加载时如果配置了 override 则覆盖 Model.ContextWindow
+   - Harness 自动从 `provider.Model().ContextWindow` 读取，无需改动
+
+3. **配置示例**:
+   ```toml
+   [provider.deepseek]
+   api_key = "sk-..."
+   model = "deepseek-v4-pro"
+   context_window = "1M"
+   ```
+
+### 验证
+- `go build ./...` + `go test ./internal/config/... ./internal/provider/... ./internal/harness/...` (全绿)
+
+---
+
+## 2026-05-14 前端双轨重构: Web (B) + TUI (C) 计划
+
+### 背景
+
+原 Web UI 为 12,365 行单体 Go string 常量 (internal/app/web.go)，内联 HTML/CSS/JS，原生 JS + DOM 操作，HTTP 300ms 轮询，代码不可维护。TUI 有 ~1700 行基础架构但缺少文件树、diff 视图等高级功能。
+
+### 方案
+
+- **Web (B)**: 前后端分离，Vite + React 19 + TypeScript 5.8 + Tailwind CSS 4 + Zustand + Monaco/xterm
+- **TUI (C)**: Bubble Tea + bubbles 组件升级，文件树/diff/多Agent表格/命令面板
+- **构建**: Go embed 前端产物 → 单二进制分发
+- **入口**: `--web` / `--tui` CLI 标志
+
+---
+
+## 2026-05-14 Phase 1.1-1.4: 前端 Web 脚手架 + 核心组件 + SSE
+
+### 完成内容
+
+1. **项目骨架** (`frontend/`)
+   - Vite 9 + React 19 + TypeScript 5.8
+   - Tailwind CSS 4 (Vite 插件) + 双主题 (light/dark) CSS 变量
+   - npm 依赖: zustand, react-markdown, rehype-highlight, lucide-react, @xterm/xterm, monaco-editor
+
+2. **状态管理** (Zustand stores)
+   - `chatStore.ts`: 消息、输入、运行状态
+   - `sessionStore.ts`: 会话列表、当前会话
+   - `workspaceStore.ts`: 文件树、打开标签页
+   - `settingsStore.ts`: 主题、面板折叠、终端可见性
+
+3. **布局组件** (`src/components/layout/`)
+   - `Header.tsx`: Logo + Ctrl+K 搜索触发 + 模型徽章 + 主题切换
+   - `Sidebar.tsx`: 三标签 (会话/状态/Agent) + 会话搜索 + 列表
+   - `Inspector.tsx`: 9 标签切换 (运行/工作区/变更/Goal/复盘/诊断/命令/事件/Agent)
+   - `StatusBar.tsx`: 连接状态 + 轮次 + 帮助提示
+
+4. **聊天核心** (`src/components/chat/`)
+   - `ChatView.tsx`: 消息列表 + 输入区 + 自动滚动
+   - `MessageList.tsx` + `MessageBlock`: 用户/AI/工具/错误四种消息卡片
+   - `InputArea.tsx`: textarea + 发送/停止按钮 + Enter 发送
+   - `TaskLauncher.tsx`: 6 个任务模板 chips (Bug/功能/UI/测试/审查/文档)
+
+5. **通用组件** (`src/components/common/`)
+   - `Markdown.tsx`: react-markdown + rehype-highlight 渲染，代码块复制按钮
+   - `ToolCard.tsx`: 可折叠工具调用卡片 (调用/结果/错误三种状态)
+   - `CommandCenter.tsx`: Ctrl+K 命令面板，搜索 + 键盘导航
+   - `KeyboardHelp.tsx`: ? 快捷键帮助弹窗
+
+6. **检查器面板** (`src/components/inspector/`)
+   - `RuntimeTab.tsx`: Provider/Token/费用/权限模式指标
+   - `WorkspaceTab.tsx`: `/api/workspace/tree` 文件树 + 搜索 + 展开/折叠
+   - `ChangesTab.tsx`: `/api/git/diff` Git 变更列表 (M/A/D badges)
+
+7. **API 服务** (`src/services/api.ts`)
+   - `api.get/post/postForm`: 自动注入 Authorization header
+   - `createSSEStream()`: SSE 流式连接 (readable stream + event parsing)
+
+8. **SSE 后端** (`internal/app/web.go`)
+   - `GET /api/stream`: Server-Sent Events 端点，替代 300ms 轮询
+   - `pollRequest.notifyCh`: 事件通知 channel (64 缓冲)
+   - `handleStream()`: SSE 格式输出 + ticker 保活 + done 检测
+   - `writeSSEEvent()`: 标准化 SSE event/data 输出
+   - 前端 SSE 优先，轮询兜底
+
+### 架构对比
+
+| 项 | 旧 | 新 |
+|------|----|----|
+| 文件 | web.go 12365 行 | frontend/ ~1500 行 TSX/CSS |
+| 框架 | 原生 JS | React 19 + TS 5.8 |
+| 样式 | 1-2 字符类名 | Tailwind + CSS 变量 |
+| 状态 | 70+ 全局变量 | 4 个 Zustand stores |
+| 流式 | 300ms HTTP 轮询 | SSE + 轮询兜底 |
+
+### 验证
+- `npm run build` (tsc + vite): 通过
+- `go build ./...`: 通过
+- `go test ./internal/app/...`: 通过
+
+### 当前位置
+
+- Phase 1.1-1.4 完成 (项目骨架 + 布局 + 聊天 + SSE)。
+- 下一步: Phase 1.5 (Monaco 编辑器 + Tab 系统), Phase 1.6 (终端 WebSocket)。

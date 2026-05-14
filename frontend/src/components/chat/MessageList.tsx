@@ -1,0 +1,69 @@
+import { useChatStore } from '../../store/chatStore'
+import type { ChatMessage } from '../../store/chatStore'
+import { Bot, User, AlertCircle } from 'lucide-react'
+import MarkdownRenderer from '../common/Markdown'
+import ToolCard from '../common/ToolCard'
+import { useState } from 'react'
+
+export default function MessageList() {
+  const messages = useChatStore((s) => s.messages)
+
+  return (
+    <div className="px-4 py-3 space-y-3">
+      {messages.map((msg) => (
+        <MessageBlock key={msg.id} msg={msg} />
+      ))}
+    </div>
+  )
+}
+
+function MessageBlock({ msg }: { msg: ChatMessage }) {
+  const [collapsed, setCollapsed] = useState(false)
+
+  if (msg.role === 'tool' || msg.role === 'tool_result') {
+    return (
+      <ToolCard
+        name={msg.toolName || 'tool'}
+        input={msg.toolInput}
+        result={msg.toolResult || msg.content}
+        isError={msg.isError}
+        isResult={msg.role === 'tool_result'}
+        collapsed={collapsed}
+        onToggle={() => setCollapsed(!collapsed)}
+      />
+    )
+  }
+
+  const isUser = msg.role === 'user'
+  const isError = msg.role === 'error'
+
+  const Icon = isUser ? User : isError ? AlertCircle : Bot
+  const bgColor = isError ? 'rgba(248,81,73,0.08)' : isUser ? 'var(--bg2)' : 'transparent'
+  const borderColor = isError ? 'var(--red)' : isUser ? 'var(--accent)' : 'var(--border)'
+
+  return (
+    <div className="flex gap-3 animate-fade-in">
+      <div className="w-6 h-6 rounded-full flex items-center justify-center shrink-0 mt-0.5"
+        style={{ background: isUser ? 'var(--accent)' : isError ? 'var(--red)' : 'var(--purple)' }}>
+        <Icon size={13} color="#fff" />
+      </div>
+      <div className="flex-1 min-w-0">
+        <div className="text-xs font-medium mb-1" style={{ color: 'var(--text2)' }}>
+          {isUser ? 'You' : isError ? 'Error' : 'Z9'}
+          {msg.turnNumber && <span className="ml-2">Turn {msg.turnNumber}</span>}
+          {msg.isStreaming && (
+            <span className="ml-2 inline-block w-1.5 h-4 align-middle animate-blink"
+              style={{ background: 'var(--accent)' }} />
+          )}
+        </div>
+        <div className="rounded-lg p-3 text-sm leading-relaxed" style={{ background: bgColor, borderLeft: `3px solid ${borderColor}` }}>
+          {isUser ? (
+            <p className="whitespace-pre-wrap">{msg.content}</p>
+          ) : (
+            <MarkdownRenderer content={msg.content} />
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}

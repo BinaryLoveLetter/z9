@@ -60,6 +60,7 @@ type pollRequest struct {
 	cancelFn    context.CancelFunc
 	sessionID   string
 	metadata    map[string]any
+	notifyCh    chan struct{} // SSE notification
 }
 
 type webPermissionRequest struct {
@@ -463,6 +464,7 @@ func RunWeb(ctx context.Context, a *App, cfg *config.Config) error {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/start", srv.handleStart)
 	mux.HandleFunc("/api/poll", srv.handlePoll)
+	mux.HandleFunc("/api/stream", srv.handleStream)
 	mux.HandleFunc("/api/abort", srv.handleAbort)
 	mux.HandleFunc("/api/permission", srv.handlePermission)
 	mux.HandleFunc("/api/sessions", srv.handleSessions)
@@ -3496,6 +3498,13 @@ func (pr *pollRequest) appendEvent(evt map[string]any) {
 	pr.mu.Lock()
 	pr.events = append(pr.events, evt)
 	pr.mu.Unlock()
+	// Notify SSE listeners (non-blocking)
+	if pr.notifyCh != nil {
+		select {
+		case pr.notifyCh <- struct{}{}:
+		default:
+		}
+	}
 }
 
 func webSessionMessageCount(ws *webSession) int {
@@ -3960,7 +3969,7 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 
 	reqID := fmt.Sprintf("req_%d", reqCounter.Add(1))
 	ctx, cancel := context.WithCancel(context.Background())
-	pr := &pollRequest{cancelFn: cancel, sessionID: req.SessionID, metadata: plan.metadata}
+	pr := &pollRequest{cancelFn: cancel, sessionID: req.SessionID, metadata: plan.metadata, notifyCh: make(chan struct{}, 64)}
 	s.requests.Store(reqID, pr)
 	pr.appendEvent(webStatusEvent(req.SessionID, ws, true, map[string]any{"turn": 0}))
 	if goalEvt := webGoalEventFromMetadata(plan.metadata, "active"); goalEvt != nil {
@@ -4497,6 +4506,89 @@ func summarizeWebMessages(messages []types.Message) string {
 		}
 	}
 	return sb.String()
+}
+
+// ============================================================================
+// handleStream — SSE 流式端点 (替代轮询)
+// ============================================================================
+
+func (s *webServer) handleStream(w http.ResponseWriter, r *http.Request) {
+	reqID := r.URL.Query().Get("request_id")
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		http.Error(w, "streaming not supported", http.StatusInternalServerError)
+		return
+	}
+
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("Connection", "keep-alive")
+
+	val, ok := s.requests.Load(reqID)
+	if !ok {
+		fmt.Fprintf(w, "event: done\ndata: {}\n\n")
+		flusher.Flush()
+		return
+	}
+
+	pr := val.(*pollRequest)
+	ctx := r.Context()
+	after := 0
+
+	// Send existing events first
+	pr.mu.Lock()
+	for i, evt := range pr.events {
+		if i >= after {
+			writeSSEEvent(w, evt)
+		}
+	}
+	after = len(pr.events)
+	pr.mu.Unlock()
+	flusher.Flush()
+
+	// Listen for new events via notifyCh
+	ticker := time.NewTicker(100 * time.Millisecond)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-pr.notifyCh:
+			pr.mu.Lock()
+			for i := after; i < len(pr.events); i++ {
+				writeSSEEvent(w, pr.events[i])
+			}
+			after = len(pr.events)
+			isDone := pr.done.Load()
+			pr.mu.Unlock()
+			flusher.Flush()
+			if isDone {
+				fmt.Fprintf(w, "event: done\ndata: {}\n\n")
+				flusher.Flush()
+				return
+			}
+		case <-ticker.C:
+			pr.mu.Lock()
+			isDone := pr.done.Load()
+			hasNew := len(pr.events) > after
+			pr.mu.Unlock()
+			if isDone && !hasNew {
+				fmt.Fprintf(w, "event: done\ndata: {}\n\n")
+				flusher.Flush()
+				return
+			}
+		}
+	}
+}
+
+func writeSSEEvent(w io.Writer, evt map[string]any) {
+	eventType, _ := evt["type"].(string)
+	if eventType == "" {
+		eventType = "message"
+	}
+	data, _ := json.Marshal(evt)
+	fmt.Fprintf(w, "event: %s\ndata: %s\n\n", eventType, data)
 }
 
 func (s *webServer) handlePoll(w http.ResponseWriter, r *http.Request) {
@@ -12345,7 +12437,8 @@ function toggleTerminal(){
   if(typeof Terminal!=='undefined'){
     var t=new Terminal({theme:{background:'#0d1117',foreground:'#c9d1d9'},fontSize:13,fontFamily:'var(--mono),monospace',rows:15});
     t.open(document.getElementById('termBody'));
-    t.write('Z9 Terminal - connected via bash tool
+    t.write('Z9 Terminal - connected via bash tool
+
 $ ');
     window.z9Terminal=t;
   }

@@ -23,12 +23,13 @@ type Provider interface {
 
 // ProviderConfig Provider 配置
 type ProviderConfig struct {
-	APIKey       string
-	BaseURL      string
-	Model        types.Model
-	MaxTokens    int64
-	SystemPrompt string
-	ExtraHeaders map[string]string
+	APIKey        string
+	BaseURL       string
+	Model         types.Model
+	MaxTokens     int64
+	ContextWindow int64 // 0=使用模型默认值, >0=覆盖 ContextWindow
+	SystemPrompt  string
+	ExtraHeaders  map[string]string
 }
 
 // NewProvider 工厂函数 — 根据 Provider 类型创建对应的实现
