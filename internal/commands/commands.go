@@ -474,6 +474,13 @@ func BuiltinCommands(svc *ServiceContext) []*Command {
 			Handler: &doctorHandler{svc: svc},
 		},
 		{
+			Def: CommandDef{Name: "/status", Description: "查看运行时状态快照",
+				Type: LocalCommand, Category: CategoryDebug,
+				WhenToUse: "当需要快速查看状态时使用",
+				IsEnabled: true, Priority: 58, Source: "builtin"},
+			Handler: &statusHandler{svc: svc},
+		},
+		{
 			Def: CommandDef{Name: "/skills", Description: "查看已加载 Skills",
 				Type: LocalCommand, Category: CategorySystem,
 				WhenToUse: "当需要确认项目 Skills 是否已加载时使用",
