@@ -1,0 +1,125 @@
+package executor
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/z9-ai/z9/internal/tools"
+	"github.com/z9-ai/z9/internal/types"
+)
+
+type mockTool struct{ name string }
+
+func (m mockTool) Info() tools.ToolDef {
+	return tools.ToolDef{Name: m.name, IsConcurrencySafe: true}
+}
+func (m mockTool) ValidateInput(input map[string]any) error { return nil }
+func (m mockTool) CheckPermissions(input map[string]any, ctx types.ToolContext) types.PermissionDecision {
+	return types.PermissionDecision{Behavior: "allow"}
+}
+func (m mockTool) Execute(ctx context.Context, input map[string]any, tc types.ToolContext) (types.ToolResult, error) {
+	return types.ToolResult{Content: "ok"}, nil
+}
+
+func TestNewStreamingExecutor(t *testing.T) {
+	e := NewStreamingExecutor()
+	if e == nil || e.HasPending() || e.HasCompleted() {
+		t.Fatal("new executor should have no pending or completed tasks")
+	}
+}
+
+func TestQueueTaskAndWaitAll(t *testing.T) {
+	e := NewStreamingExecutor()
+	ctx := context.Background()
+	tool := mockTool{name: "mock"}
+
+	e.QueueTask(ctx, ToolTask{
+		Call:    types.ToolCall{ID: "call1", Input: "{}"},
+		Tool:    tool,
+		Input:   map[string]any{},
+		Context: types.ToolContext{},
+	})
+
+	results := e.WaitAll(ctx)
+	if len(results) != 1 {
+		t.Fatalf("expected 1 result, got %d", len(results))
+	}
+	if r, ok := results["call1"]; !ok || r.CallID != "call1" {
+		t.Fatal("unexpected result")
+	}
+	if e.HasPending() {
+		t.Fatal("should have no pending tasks")
+	}
+}
+
+func TestQueueTaskSync(t *testing.T) {
+	e := NewStreamingExecutor()
+	ctx := context.Background()
+	tool := mockTool{name: "mock"}
+
+	result := e.QueueTaskSync(ctx, ToolTask{
+		Call:    types.ToolCall{ID: "call_sync", Input: "{}"},
+		Tool:    tool,
+		Input:   map[string]any{},
+		Context: types.ToolContext{},
+	})
+	if result == nil || result.CallID != "call_sync" {
+		t.Fatal("unexpected sync result")
+	}
+	if e.HasPending() {
+		t.Fatal("sync task should not be pending")
+	}
+}
+
+func TestInterrupt(t *testing.T) {
+	e := NewStreamingExecutor()
+	ctx := context.Background()
+
+	e.QueueTask(ctx, ToolTask{
+		Call:    types.ToolCall{ID: "block1", Input: "{}"},
+		Tool:    mockTool{name: "blocker"},
+		Input:   map[string]any{},
+		Context: types.ToolContext{},
+	})
+	time.Sleep(10 * time.Millisecond)
+	e.Interrupt()
+
+	if e.HasPending() {
+		t.Fatal("interrupt should clear pending tasks")
+	}
+	if !e.HasCompleted() {
+		t.Fatal("interrupted tasks should appear in completed")
+	}
+}
+
+func TestBuildToolResultMessages(t *testing.T) {
+	results := map[string]*ToolTaskResult{
+		"call1": {CallID: "call1", Result: types.ToolResult{Content: "hello"}},
+		"call2": {CallID: "call2", Result: types.ToolResult{IsError: true, Error: "something went wrong"}},
+	}
+	msgs := BuildToolResultMessages(results)
+	if len(msgs) != 2 {
+		t.Fatalf("expected 2 messages, got %d", len(msgs))
+	}
+	for _, msg := range msgs {
+		if msg.Role != types.RoleTool {
+			t.Fatalf("expected tool role, got %s", msg.Role)
+		}
+	}
+}
+
+func TestParseToolInput(t *testing.T) {
+	input, err := ParseToolInput(types.ToolCall{ID: "1", Input: ""})
+	if err != nil || len(input) != 0 {
+		t.Fatal("empty input should return empty map")
+	}
+	input, err = ParseToolInput(types.ToolCall{ID: "2", Input: `{"key":"value"}`})
+	if err != nil || input["key"] != "value" {
+		t.Fatal("failed to parse valid JSON input")
+	}
+	_, err = ParseToolInput(types.ToolCall{ID: "3", Input: "not json"})
+	if err == nil {
+		t.Fatal("expected error for invalid JSON")
+	}
+}

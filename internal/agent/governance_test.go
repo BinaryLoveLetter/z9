@@ -4,6 +4,8 @@ import (
 	"errors"
 	"strings"
 	"testing"
+
+	"github.com/z9-ai/z9/internal/types"
 )
 
 func TestGovernancePolicyNormalizeAndValidate(t *testing.T) {
@@ -164,5 +166,87 @@ func TestBuildRunSummaryEmpty(t *testing.T) {
 	s = BuildRunSummary(&RunResult{})
 	if s != "无子 Agent 任务" {
 		t.Fatalf("empty results mismatch: %s", s)
+	}
+}
+
+func TestParseSubtasksFromNumberedList(t *testing.T) {
+	msgs := []types.Message{
+		{Role: "assistant", Parts: []types.ContentPart{types.TextContent{Text: "1. 修复登录页面的样式问题\n2. 补充单元测试\n3. 审查代码安全"}}},
+	}
+	tasks := parseSubtasks(msgs, "fallback")
+	if len(tasks) != 3 {
+		t.Fatalf("expected 3 subtasks, got %d", len(tasks))
+	}
+	if tasks[0].role != "worker" {
+		t.Fatalf("task 0 should be worker, got %s", tasks[0].role)
+	}
+	if tasks[2].role != "reviewer" {
+		t.Fatalf("task 2 should be reviewer, got %s", tasks[2].role)
+	}
+}
+
+func TestParseSubtasksFromDashList(t *testing.T) {
+	msgs := []types.Message{
+		{Role: "assistant", Parts: []types.ContentPart{types.TextContent{Text: "- explore the codebase structure\n- write API documentation"}}},
+	}
+	tasks := parseSubtasks(msgs, "fallback")
+	if len(tasks) != 2 {
+		t.Fatalf("expected 2 subtasks, got %d", len(tasks))
+	}
+	if tasks[0].role != "explorer" {
+		t.Fatalf("task 0 should be explorer, got %s", tasks[0].role)
+	}
+	if tasks[1].role != "docs" {
+		t.Fatalf("task 1 should be docs, got %s", tasks[1].role)
+	}
+}
+
+func TestParseSubtasksFallback(t *testing.T) {
+	msgs := []types.Message{
+		{Role: "assistant", Parts: []types.ContentPart{types.TextContent{Text: "This is just a single summary without any list format."}}},
+	}
+	tasks := parseSubtasks(msgs, "fallback")
+	if len(tasks) != 1 {
+		t.Fatalf("expected 1 fallback task, got %d", len(tasks))
+	}
+	if tasks[0].text != "This is just a single summary without any list format." {
+		t.Fatalf("unexpected fallback text: %s", tasks[0].text)
+	}
+}
+
+func TestParseSubtasksEmptyMessages(t *testing.T) {
+	tasks := parseSubtasks(nil, "fallback")
+	if len(tasks) != 0 {
+		t.Fatalf("expected 0 tasks for nil messages, got %d", len(tasks))
+	}
+	tasks = parseSubtasks([]types.Message{}, "fallback")
+	if len(tasks) != 0 {
+		t.Fatalf("expected 0 tasks for empty messages, got %d", len(tasks))
+	}
+}
+
+func TestBuildReviewContext(t *testing.T) {
+	run := &CoordinatedRun{
+		SessionID:      "s1",
+		ParentThreadID: "run-1",
+		Task:           "修复登录页面bug",
+		Coordinator:    &AgentResult{ThreadID: "t1", AgentName: "coordinator", AgentRole: "coordinator", Summary: "分解为2个子任务"},
+		Workers: []AgentResult{
+			{ThreadID: "t2", AgentName: "worker1", AgentRole: "worker", Status: "completed", Summary: "修复完成"},
+			{ThreadID: "t3", AgentName: "reviewer1", AgentRole: "reviewer", Status: "failed", Error: "审查超时"},
+		},
+	}
+	ctx := buildReviewContext(run, []subtask{{text: "修复样式", role: "worker"}, {text: "审查代码", role: "reviewer"}})
+	if !strings.Contains(ctx, "修复登录页面bug") {
+		t.Fatal("review context should contain original task")
+	}
+	if !strings.Contains(ctx, "分解为2个子任务") {
+		t.Fatal("review context should contain coordinator summary")
+	}
+	if !strings.Contains(ctx, "审查代码") {
+		t.Fatal("review context should contain subtask text")
+	}
+	if !strings.Contains(ctx, "修复完成") {
+		t.Fatal("review context should contain worker summary")
 	}
 }

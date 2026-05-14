@@ -28,6 +28,7 @@ type Config struct {
 	AutoCompact         bool   `json:"auto_compact"`
 	MaxTurns            int    `json:"max_turns"`
 	MaxToolCallsPerTurn int    `json:"max_tool_calls_per_turn"`
+	Compaction          CompactionConfig `json:"compaction"`
 
 	// Provider 配置
 	DefaultModel    types.ModelID                                   `json:"default_model"`
@@ -57,6 +58,22 @@ type Config struct {
 
 	// 沙箱
 	SandboxEnabled bool `json:"sandbox_enabled"`
+}
+
+// CompactionConfig 上下文压缩配置
+type CompactionConfig struct {
+	RetainUserMessages int `json:"retain_user_messages"` // 保留最近 N 条用户消息（默认 10）
+	MaxSummaryChars    int `json:"max_summary_chars"`    // 压缩摘要最大字符数（默认 6000）
+	ToolOutputMaxChars int `json:"tool_output_max_chars"` // 单条工具输出最大保留字符（默认 500）
+}
+
+// DefaultCompactionConfig 返回默认压缩配置
+func DefaultCompactionConfig() CompactionConfig {
+	return CompactionConfig{
+		RetainUserMessages: 10,
+		MaxSummaryChars:    6000,
+		ToolOutputMaxChars: 500,
+	}
 }
 
 // ProviderEntry 配置文件中的 Provider 条目
@@ -151,6 +168,7 @@ func Default() *Config {
 		AutoCompact:         true,
 		MaxTurns:            50,
 		MaxToolCallsPerTurn: 8,
+		Compaction:          DefaultCompactionConfig(),
 		PermissionMode:      types.ModeDefault,
 		SandboxEnabled:      true,
 		Providers:           make(map[types.ModelProvider]provider.ProviderConfig),

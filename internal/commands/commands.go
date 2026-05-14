@@ -1,9 +1,11 @@
 package commands
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"os"
+	"os/exec"
 	"runtime"
 	"sort"
 	"strconv"
@@ -426,6 +428,20 @@ func BuiltinCommands(svc *ServiceContext) []*Command {
 				WhenToUse: "当需要审查代码变更、检查代码质量时使用",
 				IsEnabled: true, Priority: 90, Source: "builtin"},
 			Handler: &reviewHandler{},
+		},
+		{
+			Def: CommandDef{Name: "/commit", Description: "分析变更生成中文 commit message",
+				Type: PromptCommand, Category: CategoryGit,
+				WhenToUse: "当需要提交代码变更时使用，自动分析 diff 生成规范的中文提交信息",
+				IsEnabled: true, Priority: 95, Source: "builtin"},
+			Handler: &commitHandler{},
+		},
+		{
+			Def: CommandDef{Name: "/pr", Description: "生成 PR 标题和描述",
+				Type: PromptCommand, Category: CategoryGit,
+				WhenToUse: "当需要创建 Pull Request 时使用，基于分支 diff 生成标题和描述",
+				IsEnabled: true, Priority: 85, Source: "builtin"},
+			Handler: &prHandler{},
 		},
 		{
 			Def: CommandDef{Name: "/compact", Description: "压缩对话上下文",
@@ -868,7 +884,80 @@ func (h *reviewHandler) Handle(ctx context.Context, args []string, sessionCtx Co
 }
 
 // ============================================================================
-// /compact — 压缩上下文
+// /commit — 分析变更生成中文 commit message
+// ============================================================================
+// ============================================================================
+// /commit — analyze diff and generate Chinese commit message
+// ============================================================================
+
+type commitHandler struct{}
+
+func (h *commitHandler) Handle(ctx context.Context, args []string, sessionCtx CommandContext) (CommandResult, error) {
+	diff := runGitCmd(sessionCtx.WorkingDir, "diff", "--staged", "--stat")
+	diffDetail := runGitCmd(sessionCtx.WorkingDir, "diff", "--staged")
+	status := runGitCmd(sessionCtx.WorkingDir, "status", "--short")
+
+	if strings.TrimSpace(status) == "" {
+		return CommandResult{
+			Content: "No staged changes. Use git add to stage files first.",
+			Action:  ActionContinue,
+		}, nil
+	}
+
+	diffText := diff
+	if len(diffDetail) > 0 && len(diffDetail) < 4000 {
+		diffText += "\n\nDetail:\n" + diffDetail
+	} else if len(diffDetail) >= 4000 {
+		diffText += "\n\nDetail(truncated):\n" + diffDetail[:4000] + "..."
+	}
+
+	prompt := "Generate a Chinese commit message following Conventional Commits for these changes:\n\nStaged files:\n" + status + "\n\n" + diffText
+
+	return CommandResult{
+		Content:  prompt,
+		Action:   ActionContinue,
+		Metadata: map[string]any{"commit_generate": true},
+	}, nil
+}
+
+// ============================================================================
+// /pr — generate PR title and description
+// ============================================================================
+
+type prHandler struct{}
+
+func (h *prHandler) Handle(ctx context.Context, args []string, sessionCtx CommandContext) (CommandResult, error) {
+	branchLog := runGitCmd(sessionCtx.WorkingDir, "log", "main..HEAD", "--oneline", "-20")
+	diffStat := runGitCmd(sessionCtx.WorkingDir, "diff", "main...HEAD", "--stat")
+	branchName := strings.TrimSpace(runGitCmd(sessionCtx.WorkingDir, "branch", "--show-current"))
+
+	if strings.TrimSpace(branchLog) == "" {
+		branchLog = "(no commits yet)"
+	}
+
+	prompt := "Generate a Pull Request title and description in Chinese for branch " + branchName + ":\n\nCommits:\n" + branchLog + "\n\nChanges:\n" + diffStat + "\n\nFormat:\n## Title\n...\n## Summary\n...\n## Test Plan\n- [ ] ..."
+
+	return CommandResult{
+		Content:  prompt,
+		Action:   ActionContinue,
+		Metadata: map[string]any{"pr_generate": true},
+	}, nil
+}
+
+// runGitCmd runs a git command in the working directory, returns empty on error
+func runGitCmd(workingDir string, args ...string) string {
+	cmd := exec.Command("git", args...)
+	cmd.Dir = workingDir
+	var stdout bytes.Buffer
+	cmd.Stdout = &stdout
+	cmd.Stderr = nil
+	if err := cmd.Run(); err != nil {
+		return ""
+	}
+	return stdout.String()
+
+}
+// ============================================================================
 // ============================================================================
 
 type compactHandler struct{ svc *ServiceContext }

@@ -2786,8 +2786,13 @@ func TestChatPageManagedAgentDraftEntryMarkers(t *testing.T) {
 
 func TestWebListenAddrFromEnvironment(t *testing.T) {
 	t.Setenv("Z9_WEB_ADDR", "")
+	t.Setenv("Z9_API_TOKEN", "test")
 	if got := webListenAddr(); got != ":9876" {
-		t.Fatalf("default web listen addr = %q, want :9876", got)
+		t.Fatalf("default web listen addr with token = %q, want :9876", got)
+	}
+	t.Setenv("Z9_API_TOKEN", "")
+	if got := webListenAddr(); got != "127.0.0.1:9876" {
+		t.Fatalf("default web listen addr without token = %q, want 127.0.0.1:9876", got)
 	}
 
 	t.Setenv("Z9_WEB_ADDR", "19987")
@@ -3454,12 +3459,12 @@ func TestHandleAgentRunGovernanceRejection(t *testing.T) {
 		if err != nil {
 			t.Fatalf("attempt entry: %v", err)
 		}
-		st := &agent.State{
-			ID:     fmt.Sprintf("agent-%d", i),
-			Name:   "worker",
-			Role:   "实现",
-			Status: agent.StatusRunning,
-		}
+	st := &agent.State{
+		ID:   fmt.Sprintf("agent-%d", i),
+		Name: "worker",
+		Role: "实现",
+	}
+	st.SetStatus(agent.StatusRunning)
 		reg.Register(st, "")
 		guard.Commit()
 		thread := &types.AgentThread{

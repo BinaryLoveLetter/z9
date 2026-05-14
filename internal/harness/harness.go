@@ -2,7 +2,9 @@ package harness
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"log"
 	"os/exec"
 	"strings"
 	"sync"
@@ -191,7 +193,7 @@ func New(provider LLMProvider, systemPrompt string, tls []tools.Tool, database *
 			Transition:          TransitionContinue,
 			SessionID:           sessionID,
 			ThreadID:            "main",
-			eventRecorder:       database,
+		eventRecorder:       dbIfNotNil(database),
 			DB:                  database,
 			ToolContext: types.ToolContext{
 				Permissions: &types.PermissionContext{Mode: permMode},
@@ -331,7 +333,7 @@ func (h *Harness) persistMessages() {
 			msg.SessionID = sessionID
 		}
 		if err := h.state.DB.SaveMessage(&msg); err != nil {
-			_ = err
+			log.Printf("[harness] persist message %s failed: %v", msg.ID, err)
 		}
 	}
 
@@ -685,32 +687,67 @@ func (h *Harness) escalateOutputTokens() error {
 // 参考: Codex compact.rs + Claude Code autoCompactTracking
 // ============================================================================
 
-// compact 执行上下文压缩
+// compact 执行上下文压缩（分层策略）
+// 三层保留规则:
+//   1. 系统 prompt（首条 system 消息）— 永久保留
+//   2. 首条用户消息（任务定义）— 永久保留
+//   3. 最近 N 条用户消息及其上下文 — 保留
+// 中间层压缩为结构化摘要：用户消息保留全文，工具调用折叠为单行，工具结果提取关键行
 func (h *Harness) compact(ctx context.Context) error {
 	h.state.AutoCompactTracking.CompactCount++
 	h.state.AutoCompactTracking.LastCompactAt = time.Now()
 
-	// 保留最近 5 条用户消息
-	keepRecent := 5
-	if len(h.state.Messages) <= keepRecent {
+	// 至少 6 条消息才触发压缩
+	if len(h.state.Messages) < 6 {
 		return nil
 	}
 
-	// 找到最近 5 条 user 消息的起始位置
+	// 统计总 user 消息数，动态计算保留数量
+	totalUsers := 0
+	for _, m := range h.state.Messages {
+		if m.Role == types.RoleUser {
+			totalUsers++
+		}
+	}
+	retainUser := 10
+	if totalUsers/2 < retainUser {
+		retainUser = totalUsers / 2
+	}
+	if retainUser < 2 {
+		retainUser = 2
+	}
+
+	// 倒序扫描，找到保留起始位置
 	userCount := 0
 	keepFrom := len(h.state.Messages)
 	for i := len(h.state.Messages) - 1; i >= 0; i-- {
 		if h.state.Messages[i].Role == types.RoleUser {
 			userCount++
-			if userCount >= keepRecent {
+			if userCount >= retainUser {
 				keepFrom = i
 				break
 			}
 		}
 	}
 
-	// 构建压缩历史：[摘要消息] + [保留的最近消息]
-	summaryText := h.buildCompactSummary(keepFrom)
+	// 确保至少压缩了部分消息
+	if keepFrom <= 0 || keepFrom >= len(h.state.Messages)-2 {
+		// 强制压缩前半部分
+		keepFrom = len(h.state.Messages) / 2
+		// 找到最近的用户消息边界
+		for i := keepFrom; i < len(h.state.Messages); i++ {
+			if h.state.Messages[i].Role == types.RoleUser {
+				keepFrom = i
+				break
+			}
+		}
+	}
+
+	if keepFrom <= 0 {
+		return nil
+	}
+
+	summaryText := h.buildCompactSummaryV2(keepFrom)
 	compactMsg := types.Message{
 		Role: types.RoleSystem,
 		Parts: []types.ContentPart{
@@ -725,70 +762,253 @@ func (h *Harness) compact(ctx context.Context) error {
 	newMessages = append(newMessages, recentMsgs...)
 	h.state.Messages = newMessages
 
-	// Token 预算衰减
+	// Token 预算衰减（每次压缩减少 10%，最低保留 40%）
 	decayFactor := 1.0 - float64(h.state.AutoCompactTracking.CompactCount)*0.1
-	if decayFactor < 0.5 {
-		decayFactor = 0.5
+	if decayFactor < 0.4 {
+		decayFactor = 0.4
 	}
 	h.state.AutoCompactTracking.TokenBudget = int64(float64(h.state.Provider.Model().ContextWindow) * decayFactor)
 
-	h.emitEvent(EventCompact, fmt.Sprintf("compact #%d: %d → %d 条消息", h.state.AutoCompactTracking.CompactCount, len(recentMsgs)+keepFrom, len(newMessages)))
+	h.emitEvent(EventCompact, fmt.Sprintf("compact #%d: %d → %d 条消息 (保留最近 %d 条用户消息)",
+		h.state.AutoCompactTracking.CompactCount, len(recentMsgs)+keepFrom, len(newMessages), retainUser))
 	h.recordSessionEvent(types.SessionEventContextTransform, map[string]any{
 		"type":          "compact",
 		"compact_count": h.state.AutoCompactTracking.CompactCount,
 		"before":        len(recentMsgs) + keepFrom,
 		"after":         len(newMessages),
+		"retain_user":   retainUser,
 	})
 	return nil
 }
 
-// buildCompactSummary 为早期消息构建摘要
-func (h *Harness) buildCompactSummary(keepFrom int) string {
+// buildCompactSummaryV2 分层构建结构化压缩摘要
+// - 用户消息: 保留全文（任务指令是关键上下文）
+// - 助手文本: 超过 300 字符则截断
+// - 工具调用: 折叠为 1 行（工具名 + 关键参数）
+// - 工具结果: 提取关键行（错误、文件路径、测试结果）
+func (h *Harness) buildCompactSummaryV2(keepFrom int) string {
 	if keepFrom <= 0 {
 		return "对话开始"
 	}
 
 	var sb strings.Builder
-	sb.WriteString(fmt.Sprintf("对话前 %d 条消息的摘要:\n\n", keepFrom))
+	sb.WriteString(fmt.Sprintf("历史上下文摘要（前 %d 条消息）:\n\n", keepFrom))
 
-	userMsgCount := 0
-	toolCallCount := 0
+	userCount := 0
+	toolCount := 0
+	errorCount := 0
+	totalChars := 0
+	maxChars := 6000
+
 	for i := 0; i < keepFrom; i++ {
 		msg := h.state.Messages[i]
 		switch msg.Role {
 		case types.RoleUser:
-			userMsgCount++
+			userCount++
+			sb.WriteString("### 用户\n")
 			for _, part := range msg.Parts {
 				if text, ok := part.(types.TextContent); ok {
-					content := text.Text
-					if len(content) > 200 {
-						content = content[:200] + "..."
-					}
-					sb.WriteString(fmt.Sprintf("[用户] %s\n", content))
+					sb.WriteString(text.Text)
+					totalChars += len(text.Text)
+					sb.WriteString("\n\n")
 				}
 			}
+
 		case types.RoleAssistant:
+			var toolCalls []string
 			for _, part := range msg.Parts {
+				if tc, ok := part.(types.ToolCall); ok {
+					toolCount++
+					toolCalls = append(toolCalls, summarizeToolCall(tc))
+				}
 				if text, ok := part.(types.TextContent); ok {
 					content := text.Text
 					if len(content) > 300 {
 						content = content[:300] + "..."
 					}
 					sb.WriteString(fmt.Sprintf("[助手] %s\n", content))
+					totalChars += len(content)
 				}
-				if _, ok := part.(types.ToolCall); ok {
-					toolCallCount++
+			}
+			if len(toolCalls) > 0 {
+				sb.WriteString("工具调用:\n")
+				for _, tc := range toolCalls {
+					sb.WriteString("  - " + tc + "\n")
+				}
+			}
+			sb.WriteString("\n")
+
+		case types.RoleTool:
+			for _, part := range msg.Parts {
+				if tr, ok := part.(types.ToolResult); ok {
+					summary := summarizeToolResult(tr)
+					sb.WriteString(summary + "\n")
+					totalChars += len(summary)
+					if tr.IsError {
+						errorCount++
+					}
 				}
 			}
 		}
-		if sb.Len() > 4000 {
-			sb.WriteString("\n... [摘要已截断]")
+
+		if totalChars > maxChars {
+			sb.WriteString("\n... [摘要截断，已保留关键信息]\n")
 			break
 		}
 	}
 
-	sb.WriteString(fmt.Sprintf("\n共计 %d 条用户消息, %d 次工具调用", userMsgCount, toolCallCount))
+	sb.WriteString(fmt.Sprintf("\n---\n统计: %d 条用户消息 | %d 次工具调用 | %d 个错误", userCount, toolCount, errorCount))
 	return sb.String()
+}
+
+// summarizeToolCall 将工具调用折叠为单行摘要
+func summarizeToolCall(tc types.ToolCall) string {
+	// Input 是 JSON 字符串，尝试解析关键字段
+	path := extractJSONField(tc.Input, "file_path")
+	cmd := extractJSONField(tc.Input, "command")
+	pattern := extractJSONField(tc.Input, "pattern")
+
+	switch tc.Name {
+	case "read":
+		if path != "" {
+			return fmt.Sprintf("read %s", path)
+		}
+	case "write":
+		if path != "" {
+			return fmt.Sprintf("write %s", path)
+		}
+	case "edit":
+		if path != "" {
+			return fmt.Sprintf("edit %s", path)
+		}
+	case "bash":
+		if cmd != "" {
+			if len(cmd) > 80 {
+				cmd = cmd[:80] + "..."
+			}
+			return fmt.Sprintf("bash %s", cmd)
+		}
+	case "grep":
+		if pattern != "" {
+			return fmt.Sprintf("grep %s", pattern)
+		}
+	case "glob":
+		if pattern != "" {
+			return fmt.Sprintf("glob %s", pattern)
+		}
+	}
+	// 回退：尝试解析 input JSON 的第一个有意义字段
+	if inputMap, err := parseSimpleJSON(tc.Input); err == nil {
+		for k, v := range inputMap {
+			if k != "working_dir" && k != "session_id" {
+				val := fmt.Sprintf("%v", v)
+				if len(val) > 60 {
+					val = val[:60] + "..."
+				}
+				return fmt.Sprintf("%s(%s=%s)", tc.Name, k, val)
+			}
+		}
+	}
+	return tc.Name
+}
+
+// extractJSONField 从 JSON 字符串中提取指定字段的值
+func extractJSONField(jsonStr, field string) string {
+	if jsonStr == "" {
+		return ""
+	}
+	m, err := parseSimpleJSON(jsonStr)
+	if err != nil {
+		return ""
+	}
+	if v, ok := m[field]; ok {
+		return fmt.Sprintf("%v", v)
+	}
+	return ""
+}
+
+// parseSimpleJSON 简单的 JSON 键值提取（避免导入 encoding/json 对紧凑字符串的开销）
+func parseSimpleJSON(s string) (map[string]any, error) {
+	result := make(map[string]any)
+	s = strings.TrimSpace(s)
+	if s == "" || s == "{}" {
+		return result, nil
+	}
+	// 简单的 key:value 提取，适用于工具输入 JSON
+	if err := json.Unmarshal([]byte(s), &result); err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
+// summarizeToolResult 提取工具结果中的关键行
+func summarizeToolResult(tr types.ToolResult) string {
+	content := tr.Content
+	if tr.IsError && tr.Error != "" {
+		content = tr.Error
+	}
+	if content == "" {
+		return ""
+	}
+
+	// 提取关键行：错误信息、文件路径、测试结果
+	lines := strings.Split(content, "\n")
+	var keyLines []string
+	for _, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" {
+			continue
+		}
+		// 错误/警告/失败行
+		lower := strings.ToLower(trimmed)
+		if strings.Contains(lower, "error") ||
+			strings.Contains(lower, "fail") ||
+			strings.Contains(lower, "warn") ||
+			strings.Contains(lower, "panic") ||
+			strings.Contains(lower, "undefined") ||
+			strings.Contains(lower, "cannot") ||
+			strings.Contains(lower, "not found") {
+			keyLines = append(keyLines, trimmed)
+		}
+		// 测试结果行
+		if strings.Contains(lower, "--- pass") || strings.Contains(lower, "--- fail") ||
+			strings.Contains(lower, "ok ") && strings.Contains(lower, ".go") {
+			keyLines = append(keyLines, trimmed)
+		}
+		// 文件路径行
+		if strings.Contains(trimmed, ".go:") || strings.Contains(trimmed, ".ts:") ||
+			strings.Contains(trimmed, ".tsx:") || strings.Contains(trimmed, ".js:") {
+			keyLines = append(keyLines, trimmed)
+		}
+	}
+
+	if len(keyLines) == 0 {
+		// 没有关键行，取前 3 行非空行
+		for _, line := range lines {
+			if t := strings.TrimSpace(line); t != "" {
+				if len(t) > 200 {
+					t = t[:200] + "..."
+				}
+				keyLines = append(keyLines, t)
+				if len(keyLines) >= 3 {
+					break
+				}
+			}
+		}
+	}
+
+	result := strings.Join(keyLines, "\n  ")
+	status := "✓"
+	if tr.IsError {
+		status = "✗"
+	}
+	if len(result) > 600 {
+		result = result[:600] + "..."
+	}
+	if result == "" {
+		return fmt.Sprintf("[工具结果 %s]", status)
+	}
+	return fmt.Sprintf("[工具结果 %s]\n  %s", status, result)
 }
 
 // checkTokenBudget 检查 Token 预算（使用更精确的估算）
@@ -846,6 +1066,14 @@ func (h *Harness) generateToolSummary(results map[string]*executor.ToolTaskResul
 // ============================================================================
 
 // Abort 中止编排循环
+// dbIfNotNil 避免将 typed nil 赋值给 interface（经典 Go nil interface 陷阱）
+func dbIfNotNil(database *db.DB) SessionEventRecorder {
+	if database == nil {
+		return nil
+	}
+	return database
+}
+
 func (h *Harness) Abort() {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -1016,13 +1244,15 @@ func (h *Harness) recordSessionEvent(eventType types.SessionEventType, data any)
 	if recorder == nil || sessionID == "" {
 		return
 	}
-	_, _ = recorder.AppendSessionEvent(&types.SessionEvent{
+	if _, err := recorder.AppendSessionEvent(&types.SessionEvent{
 		SessionID: sessionID,
 		ThreadID:  threadID,
 		Type:      eventType,
 		Data:      sanitizeEventData(data),
-	})
-}
+	}); err != nil {
+		log.Printf("[harness] record session event failed: %v", err)
+	}
+	}
 
 func sessionMessageEventData(msg types.Message) map[string]any {
 	return map[string]any{

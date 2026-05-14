@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
@@ -118,14 +119,14 @@ func (o *Orchestrator) Spawn(
 
 	threadID := fmt.Sprintf("agent-%s-%s", profileName, uuid.New().String()[:8])
 
-	state := &State{
+		state := &State{
 		ID:        uuid.New().String(),
 		Name:      profileName + "-" + uuid.New().String()[:6],
 		Role:      profile.Role,
-		Status:    StatusStarting,
 		ThreadID:  threadID,
 		CreatedAt: time.Now(),
-	}
+		}
+		state.SetStatus(StatusStarting)
 
 	if err := o.registry.Register(state, parentThreadID); err != nil {
 		guard.Release()
@@ -161,13 +162,12 @@ func (o *Orchestrator) Spawn(
 
 	governance := o.GovernancePolicy()
 	parentCtx, parentCancel := context.WithTimeout(context.Background(), time.Duration(governance.MaxDurationSeconds)*time.Second)
-	defer parentCancel()
 
 	go func() {
 		defer o.registry.Unregister(state.ID)
 		defer parentCancel()
 
-		state.Status = StatusRunning
+		state.SetStatus(StatusRunning)
 		if o.db != nil && threadRec != nil {
 			o.db.UpdateAgentThreadStatus(threadRec.ID, types.AgentThreadRunning, "", "")
 		}
@@ -224,7 +224,7 @@ func (o *Orchestrator) Spawn(
 			})
 		}
 
-		state.Status = StatusStopped
+		state.SetStatus(StatusStopped)
 		if o.db != nil && threadRec != nil {
 			o.db.UpdateAgentThreadStatus(threadRec.ID, threadStatus, summary, errMsg)
 		}
@@ -388,6 +388,51 @@ func BuildRunSummary(result *RunResult) string {
 	return stringsJoin(lines, "\n")
 }
 
+// waitForWorkers 轮询等待所有 worker 线程完成
+func (o *Orchestrator) waitForWorkers(sessionID string, threads []*types.AgentThread) {
+	if o.db == nil || len(threads) == 0 {
+		return
+	}
+	threadIDs := make(map[string]bool)
+	for _, th := range threads {
+		if th != nil {
+			threadIDs[th.ThreadID] = true
+		}
+	}
+	deadline := time.Now().Add(time.Duration(o.GovernancePolicy().MaxDurationSeconds) * time.Second)
+	ticker := time.NewTicker(500 * time.Millisecond)
+	defer ticker.Stop()
+
+	for {
+		select {
+		case <-ticker.C:
+			allDone := true
+			allThreads, err := o.db.ListAgentThreads(sessionID)
+			if err == nil {
+				for tid := range threadIDs {
+					var found *types.AgentThread
+					for i := range allThreads {
+						if allThreads[i].ThreadID == tid {
+							found = &allThreads[i]
+							break
+						}
+					}
+					if found == nil || found.Status == types.AgentThreadPending || found.Status == types.AgentThreadRunning {
+						allDone = false
+						break
+					}
+				}
+			}
+			if allDone {
+				return
+			}
+		}
+		if time.Now().After(deadline) {
+			return
+		}
+	}
+}
+
 func stringsJoin(lines []string, sep string) string {
 	if len(lines) == 0 {
 		return ""
@@ -397,6 +442,392 @@ func stringsJoin(lines []string, sep string) string {
 		result += sep + l
 	}
 	return result
+}
+
+// ============================================================================
+// SpawnSync — 同步启动子 Agent，阻塞直到完成
+// ============================================================================
+
+// SpawnSync 同步启动子 Agent，返回最终消息和错误
+func (o *Orchestrator) SpawnSync(
+	provider harness.LLMProvider,
+	allTools []tools.Tool,
+	sessionID string,
+	parentThreadID string,
+	task string,
+	profileName string,
+	maxTurns int,
+	maxToolCallsPerTurn int,
+	permMode types.PermissionMode,
+	permChecker types.PermissionChecker,
+) (*State, *types.AgentThread, []types.Message, error) {
+	activeAgents := 0
+	if o.registry != nil {
+		activeAgents = o.registry.Count()
+	}
+	if err := o.GovernancePolicy().Validate(GovernanceRequest{
+		AgentCount:        activeAgents + 1,
+		ToolCallsPerAgent: maxToolCallsPerTurn,
+	}); err != nil {
+		return nil, nil, nil, err
+	}
+
+	profile := GetProfile(profileName)
+	if profile == nil {
+		return nil, nil, nil, fmt.Errorf("unknown agent profile: %s", profileName)
+	}
+
+	guard, err := o.registry.AttemptEntry()
+	if err != nil {
+		return nil, nil, nil, fmt.Errorf("registry entry failed: %w", err)
+	}
+
+	threadID := fmt.Sprintf("agent-%s-%s", profileName, uuid.New().String()[:8])
+
+	state := &State{
+		ID:        uuid.New().String(),
+		Name:      profileName + "-" + uuid.New().String()[:6],
+		Role:      profile.Role,
+		ThreadID:  threadID,
+		CreatedAt: time.Now(),
+	}
+	state.SetStatus(StatusStarting)
+
+	if err := o.registry.Register(state, parentThreadID); err != nil {
+		guard.Release()
+		return nil, nil, nil, fmt.Errorf("register agent failed: %w", err)
+	}
+	guard.Commit()
+
+	var threadRec *types.AgentThread
+	if o.db != nil {
+		threadRec = &types.AgentThread{
+			SessionID:      sessionID,
+			ThreadID:       threadID,
+			AgentName:      profile.Name,
+			AgentRole:      profile.Role,
+			ParentThreadID: parentThreadID,
+			Status:         types.AgentThreadPending,
+		}
+		if err := o.db.CreateAgentThread(threadRec); err != nil {
+			o.registry.Unregister(state.ID)
+			return nil, nil, nil, fmt.Errorf("create agent thread record failed: %w", err)
+		}
+	}
+
+	systemPrompt := profile.SystemPrompt + "\n\n任务: " + task
+
+	h := harness.New(
+		provider, systemPrompt, allTools,
+		o.db, sessionID,
+		maxTurns, maxToolCallsPerTurn,
+		permMode, permChecker,
+		harness.WithThreadID(threadID),
+	)
+
+	governance := o.GovernancePolicy()
+	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(governance.MaxDurationSeconds)*time.Second)
+	defer cancel()
+
+	if o.db != nil && threadRec != nil {
+		o.db.UpdateAgentThreadStatus(threadRec.ID, types.AgentThreadRunning, "", "")
+		threadRec.Status = types.AgentThreadRunning
+	}
+
+	state.SetStatus(StatusRunning)
+	start := time.Now()
+	msgs := []types.Message{
+		{Role: "user", Parts: []types.ContentPart{types.TextContent{Text: task}}},
+	}
+	finalMsgs, runErr := h.Run(ctx, msgs)
+	elapsed := time.Since(start)
+
+	var summary string
+	var threadStatus types.AgentThreadStatus
+	var errMsg string
+
+	if runErr != nil {
+		if ctx.Err() != nil {
+			threadStatus = types.AgentThreadStopped
+			errMsg = fmt.Sprintf("运行超时（%s）: %s", elapsed.Round(time.Second), runErr.Error())
+		} else {
+			threadStatus = types.AgentThreadFailed
+			errMsg = runErr.Error()
+		}
+		if len(finalMsgs) > 0 {
+			if last := finalMsgs[len(finalMsgs)-1]; last.Role == "assistant" {
+				summary = extractText(last)
+			}
+		}
+	} else {
+		threadStatus = types.AgentThreadCompleted
+		if len(finalMsgs) > 0 {
+			if last := finalMsgs[len(finalMsgs)-1]; last.Role == "assistant" {
+				summary = extractText(last)
+			}
+		}
+		if summary == "" {
+			summary = task + " — 已完成"
+		}
+	}
+
+	state.SetStatus(StatusStopped)
+	if o.db != nil && threadRec != nil {
+		o.db.UpdateAgentThreadStatus(threadRec.ID, threadStatus, summary, errMsg)
+		threadRec.Status = threadStatus
+		threadRec.ResultSummary = summary
+		threadRec.ErrorMessage = errMsg
+	}
+	o.registry.Unregister(state.ID)
+
+	return state, threadRec, finalMsgs, runErr
+}
+
+// ============================================================================
+// RunSequential — 串行编排: coordinator → workers → reviewer
+// ============================================================================
+
+// CoordinatedRun 一次完整编排运行的结果
+type CoordinatedRun struct {
+	SessionID      string
+	ParentThreadID string
+	Task           string
+	Coordinator    *AgentResult
+	Workers        []AgentResult
+	Reviewer       *AgentResult
+}
+
+// RunSequential 执行 coordinator → workers → reviewer 串行链路
+// 此方法会阻塞直到全部完成，适合在后台 goroutine 中调用
+func (o *Orchestrator) RunSequential(
+	provider harness.LLMProvider,
+	allTools []tools.Tool,
+	sessionID string,
+	task string,
+	maxTurns int,
+	maxToolCallsPerTurn int,
+	permMode types.PermissionMode,
+	permChecker types.PermissionChecker,
+) *CoordinatedRun {
+	parentThreadID := fmt.Sprintf("run-%s", uuid.New().String()[:8])
+	result := &CoordinatedRun{
+		SessionID:      sessionID,
+		ParentThreadID: parentThreadID,
+		Task:           task,
+	}
+
+	// Phase 1: Coordinator 分解任务
+	coordState, coordThread, coordMsgs, coordErr := o.SpawnSync(
+		provider, allTools, sessionID, parentThreadID,
+		"将以下任务分解为2-3个可并行的子任务。每行一个子任务，格式：\"- [角色] 任务描述\"。角色可选：worker/reviewer/tester/explorer。不要用表格，只返回清单:\n\n"+task,
+		"coordinator", maxTurns, maxToolCallsPerTurn, permMode, permChecker,
+	)
+	if coordState != nil && coordThread != nil {
+		result.Coordinator = &AgentResult{
+			ThreadID:  coordThread.ThreadID,
+			AgentName: coordThread.AgentName,
+			AgentRole: coordThread.AgentRole,
+			Status:    coordThread.Status,
+			Summary:   coordThread.ResultSummary,
+			Error:     coordThread.ErrorMessage,
+		}
+	}
+
+	// 解析 coordinator 输出为子任务
+	subtasks := parseSubtasks(coordMsgs, task)
+	if len(subtasks) == 0 {
+		// 解析失败时，至少创建一个 worker 执行原任务
+		subtasks = []subtask{{text: task, role: "worker"}}
+	}
+
+	// Phase 2: Workers 串行执行子任务（避免 SQLite 并发写冲突）
+	if coordErr == nil || len(subtasks) > 0 {
+		result.Workers = make([]AgentResult, len(subtasks))
+		for i, st := range subtasks {
+			_, thread, _, wErr := o.SpawnSync(
+				provider, allTools, sessionID, parentThreadID,
+				st.text, st.role,
+				maxTurns, maxToolCallsPerTurn, permMode, permChecker,
+			)
+			if thread != nil {
+				result.Workers[i] = AgentResult{
+					ThreadID:  thread.ThreadID,
+					AgentName: thread.AgentName,
+					AgentRole: thread.AgentRole,
+					Status:    thread.Status,
+					Summary:   thread.ResultSummary,
+					Error:     thread.ErrorMessage,
+				}
+			}
+			_ = wErr
+		}
+	}
+
+	// Phase 3: Reviewer 质量审查
+	reviewCtx := buildReviewContext(result, subtasks)
+	_, reviewThread, _, _ := o.SpawnSync(
+		provider, allTools, sessionID, parentThreadID,
+		reviewCtx,
+		"reviewer", maxTurns, maxToolCallsPerTurn, permMode, permChecker,
+	)
+	if reviewThread != nil {
+		result.Reviewer = &AgentResult{
+			ThreadID:  reviewThread.ThreadID,
+			AgentName: reviewThread.AgentName,
+			AgentRole: reviewThread.AgentRole,
+			Status:    reviewThread.Status,
+			Summary:   reviewThread.ResultSummary,
+			Error:     reviewThread.ErrorMessage,
+		}
+	}
+
+	return result
+}
+
+// subtask 从 coordinator 输出中解析的子任务
+type subtask struct {
+	text string
+	role string
+}
+
+// parseSubtasks 从 coordinator 的输出消息中提取子任务列表
+// 合并所有 assistant 文本内容，避免只取最后一条消息导致截断
+func parseSubtasks(msgs []types.Message, fallbackTask string) []subtask {
+	var text string
+	for _, msg := range msgs {
+		if msg.Role != types.RoleAssistant {
+			continue
+		}
+		for _, part := range msg.Parts {
+			if tc, ok := part.(types.TextContent); ok && tc.Text != "" {
+				text += tc.Text + "\n"
+			}
+		}
+	}
+	if text == "" {
+		return nil
+	}
+
+	var tasks []subtask
+	const maxSubtasks = 5
+	lines := strings.Split(text, "\n")
+	for _, line := range lines {
+		if len(tasks) >= maxSubtasks {
+			break
+		}
+		line = strings.TrimSpace(line)
+		// 跳过空行、标题、表格分隔行
+		if line == "" || strings.HasPrefix(line, "#") ||
+			strings.HasPrefix(line, "---") || strings.HasPrefix(line, "===") ||
+			strings.HasPrefix(line, "| #") || strings.HasPrefix(line, "|#") ||
+			strings.Contains(line, "|---|---") {
+			continue
+		}
+		// 处理 markdown 表格行: | 1 | **标题** — 描述 | worker |
+		if strings.HasPrefix(line, "|") && strings.Count(line, "|") >= 3 {
+			parts := strings.Split(line, "|")
+			// 取第三个字段（索引2）作为任务描述
+			if len(parts) >= 3 {
+				cleaned := strings.TrimSpace(parts[2])
+				cleaned = strings.TrimLeft(cleaned, "0123456789.-•*)> ")
+				cleaned = strings.TrimSpace(cleaned)
+				// 去除 markdown bold 标记
+				cleaned = strings.ReplaceAll(cleaned, "**", "")
+				if len([]rune(cleaned)) >= 4 {
+					cleaned = stripRolePrefix(cleaned)
+		tasks = append(tasks, subtask{text: cleaned, role: detectRole(cleaned)})
+				}
+			}
+			continue
+		}
+		// 识别编号列表项: "1. xxx", "- xxx", "• xxx"
+		cleaned := strings.TrimLeft(line, "0123456789.-•*)> ")
+		cleaned = strings.TrimSpace(cleaned)
+		// 去除 markdown bold
+		cleaned = strings.ReplaceAll(cleaned, "**", "")
+		if cleaned == "" || len([]rune(cleaned)) < 4 {
+			continue
+		}
+		cleaned = stripRolePrefix(cleaned)
+		tasks = append(tasks, subtask{text: cleaned, role: detectRole(cleaned)})
+	}
+	if len(tasks) == 0 && text != "" {
+		// 取前 200 字符作为单个 fallback 任务
+		t := text
+		if len([]rune(t)) > 200 {
+			t = string([]rune(t)[:200])
+		}
+		tasks = append(tasks, subtask{text: t, role: "worker"})
+	}
+	return tasks
+}
+
+// detectRole 从任务描述中推断推荐的 Agent 角色
+// stripRolePrefix 去除任务描述中的 [role] 或 【role】 前缀
+func stripRolePrefix(s string) string {
+	// 匹配 "[worker] xxx" 或 "【worker】xxx" 模式
+	if strings.HasPrefix(s, "[") {
+		if idx := strings.Index(s, "]"); idx > 0 && idx < 20 {
+			s = strings.TrimSpace(s[idx+1:])
+		}
+	} else if strings.HasPrefix(s, "【") {
+		if idx := strings.Index(s, "】"); idx > 0 && idx < 20 {
+			s = strings.TrimSpace(s[idx+1:])
+		}
+	}
+	return s
+}
+
+func detectRole(text string) string {
+	lower := strings.ToLower(text)
+	if strings.Contains(lower, "review") || strings.Contains(lower, "审查") {
+		return "reviewer"
+	} else if strings.Contains(lower, "test") || strings.Contains(lower, "测试") {
+		return "tester"
+	} else if strings.Contains(lower, "explor") || strings.Contains(lower, "调研") {
+		return "explorer"
+	} else if strings.Contains(lower, "doc") || strings.Contains(lower, "文档") {
+		return "docs"
+	}
+	return "worker"
+}
+
+// buildReviewContext 构建 reviewer 的审查上下文
+func buildReviewContext(run *CoordinatedRun, subtasks []subtask) string {
+	var b strings.Builder
+	b.WriteString("审查以下多 Agent 编排执行结果:\n\n")
+	b.WriteString("## 原始任务\n")
+	b.WriteString(run.Task)
+	b.WriteString("\n\n")
+
+	if run.Coordinator != nil {
+		b.WriteString("## Coordinator 拆解\n")
+		b.WriteString(run.Coordinator.Summary)
+		b.WriteString("\n\n")
+	}
+
+	b.WriteString("## Worker 执行结果\n")
+	for i, w := range run.Workers {
+		label := fmt.Sprintf("Worker %d", i+1)
+		if i < len(subtasks) {
+			label = subtasks[i].text
+			if len([]rune(label)) > 60 {
+				label = string([]rune(label)[:60]) + "..."
+			}
+		}
+		icon := "✓"
+		if w.Status == types.AgentThreadFailed {
+			icon = "✗"
+		}
+		b.WriteString(fmt.Sprintf("- %s %s (%s): %s", icon, label, w.Status, w.Summary))
+		if w.Error != "" {
+			b.WriteString(fmt.Sprintf("\n  错误: %s", w.Error))
+		}
+		b.WriteString("\n")
+	}
+
+	b.WriteString("\n请给出审查结论：通过 / 需修改（附建议）/ 不通过（附原因）")
+	return b.String()
 }
 
 func extractText(msg types.Message) string {

@@ -382,7 +382,9 @@ func (e *Engine) Fire(ctx context.Context, eventType EventType, data any) *Decis
 		go func(h Handler) {
 			defer wg.Done()
 
-			decision := e.executeHandler(ctx, h, data)
+			hctx, hcancel := context.WithTimeout(ctx, 30*time.Second)
+			defer hcancel()
+			decision := e.executeHandler(hctx, h, data)
 
 			resultsMu.Lock()
 			defer resultsMu.Unlock()

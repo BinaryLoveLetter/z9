@@ -92,6 +92,17 @@ type webSessionMessageInfo struct {
 	CreatedAt int64  `json:"created_at"`
 }
 
+type webSessionRuntimeStats struct {
+	MessageCount  int   `json:"message_count"`
+	TurnCount     int   `json:"turn_count"`
+	MaxTurns      int   `json:"max_turns"`
+	TokensUsed    int64 `json:"tokens_used"`
+	TokensLimit   int64 `json:"tokens_limit"`
+	AgentThreads  int   `json:"agent_threads"`
+	ToolCallCount int   `json:"tool_call_count"`
+	ErrorCount    int   `json:"error_count"`
+}
+
 type webPermissionDiff struct {
 	File      string                  `json:"file,omitempty"`
 	Kind      string                  `json:"kind"`
@@ -378,6 +389,74 @@ type webStartRequest struct {
 	Source     string `json:"source,omitempty"`
 }
 
+
+// securityHeaders adds basic security headers to every response.
+func securityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("X-Frame-Options", "DENY")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'")
+		next.ServeHTTP(w, r)
+	})
+}
+
+// apiToken returns the configured API token (empty if auth is disabled).
+func apiToken() string {
+	return strings.TrimSpace(os.Getenv("Z9_API_TOKEN"))
+}
+
+// checkAPIToken validates the request against the configured API token.
+// Special paths (/ping, /, /favicon.ico) skip token validation.
+func checkAPIToken(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		token := apiToken()
+		if token == "" {
+			next.ServeHTTP(w, r)
+			return
+		}
+		// Skip auth for static/frontend paths and health check
+		if r.URL.Path == "/" || r.URL.Path == "/ping" || r.URL.Path == "/favicon.ico" {
+			next.ServeHTTP(w, r)
+			return
+		}
+		// Check Authorization header and ?token query param
+		if r.Header.Get("Authorization") == "Bearer "+token || r.URL.Query().Get("token") == token {
+			next.ServeHTTP(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusUnauthorized)
+		w.Write([]byte(`{"error":"unauthorized"}` + "\n"))
+	})
+}
+
+
+// webFriendlyError returns a user-safe error message for HTTP responses.
+// Internal details are logged; the client only sees a sanitized message.
+func webFriendlyError(err error) string {
+	if err == nil {
+		return ""
+	}
+	msg := err.Error()
+	// Scrub secrets before exposing
+	msg = vault.ScrubSecrets(msg)
+	// Classify common errors into user-friendly messages
+	lower := strings.ToLower(msg)
+	if strings.Contains(lower, "api key") || strings.Contains(lower, "unauthorized") || strings.Contains(lower, "401") {
+		return "认证失败，请检查 API Key 配置"
+	}
+	if strings.Contains(lower, "timeout") || strings.Contains(lower, "deadline") {
+		return "请求超时，请重试"
+	}
+	if strings.Contains(lower, "connection refused") || strings.Contains(lower, "no such host") {
+		return "网络连接失败，请检查网络配置"
+	}
+	if len(msg) > 200 {
+		msg = msg[:200] + "..."
+	}
+	return msg
+}
+
 func RunWeb(ctx context.Context, a *App, cfg *config.Config) error {
 	srv := &webServer{app: a, cfg: cfg}
 
@@ -423,10 +502,10 @@ func RunWeb(ctx context.Context, a *App, cfg *config.Config) error {
 	addr := webListenAddr()
 	fmt.Printf("Z9 Web: %s\n", webDisplayURL(addr))
 
-	server := &http.Server{
-		Addr:              addr,
-		Handler:           mux,
-		ReadHeaderTimeout: 10 * time.Second,
+		handler := checkAPIToken(securityHeaders(mux))
+		server := &http.Server{
+			Addr:              addr,
+			Handler:           handler,
 		IdleTimeout:       120 * time.Second,
 	}
 
@@ -441,6 +520,9 @@ func RunWeb(ctx context.Context, a *App, cfg *config.Config) error {
 func webListenAddr() string {
 	addr := strings.TrimSpace(os.Getenv("Z9_WEB_ADDR"))
 	if addr == "" {
+		if apiToken() == "" {
+			return "127.0.0.1:9876"
+		}
 		return ":9876"
 	}
 	if _, err := strconv.Atoi(addr); err == nil {
@@ -508,11 +590,15 @@ func (s *webServer) handleSessions(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.sessions.Range(func(key, val any) bool {
-		ws := val.(*webSession)
+		ws, ok := val.(*webSession)
+		if !ok {
+			return true
+		}
 		ws.mu.Lock()
 		count := int32(len(ws.messages))
 		ws.mu.Unlock()
-		list = append(list, sessInfo{ID: key.(string), Title: key.(string), Count: count})
+		id, _ := key.(string)
+		list = append(list, sessInfo{ID: id, Title: id, Count: count})
 		return true
 	})
 	json.NewEncoder(w).Encode(list)
@@ -565,7 +651,10 @@ func (s *webServer) handleNewSession(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		Title string `json:"title"`
 	}
-	_ = json.NewDecoder(r.Body).Decode(&req)
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "invalid JSON body", http.StatusBadRequest)
+		return
+	}
 	title := strings.TrimSpace(req.Title)
 	if title == "" {
 		title = fmt.Sprintf("Web %s", time.Now().Format("01-02 15:04"))
@@ -739,7 +828,7 @@ func (s *webServer) appendAgentAbortEvent(sessionID, threadID, reason string) st
 	}
 	policy := agent.DefaultGovernancePolicy(maxToolCalls)
 	summary := policy.FailureSummary(reason)
-	_, _ = s.app.DB.AppendSessionEvent(&types.SessionEvent{
+	if _, err := s.app.DB.AppendSessionEvent(&types.SessionEvent{
 		SessionID: sessionID,
 		ThreadID:  threadID,
 		Type:      types.SessionEventSessionStatus,
@@ -749,7 +838,9 @@ func (s *webServer) appendAgentAbortEvent(sessionID, threadID, reason string) st
 			"failure_summary": summary,
 			"governance":      s.agentGovernanceForSession(sessionID),
 		},
-	})
+	}); err != nil {
+		log.Printf("[web] record abort event failed: %v", err)
+	}
 	return summary
 }
 
@@ -831,18 +922,94 @@ func (s *webServer) handleAgentRun(w http.ResponseWriter, r *http.Request) {
 	}
 	permChecker := s.app.PermissionEngine
 
-	tasks := make([]string, len(body.Roles))
-	for i, role := range body.Roles {
-		switch role {
-		case "coordinator":
-			tasks[i] = "分解以下任务并指定子 Agent 角色:\n\n" + body.Task
-		case "reviewer":
-			tasks[i] = "审查以下任务的执行结果:\n\n" + body.Task
-		default:
-			tasks[i] = "执行以下任务:\n\n" + body.Task
+	// 检查是否包含 coordinator — 走串行编排链路
+	hasCoordinator := false
+	for _, role := range body.Roles {
+		if role == "coordinator" {
+			hasCoordinator = true
+			break
 		}
 	}
 
+	if hasCoordinator {
+		// 串行链路: coordinator → workers → reviewer，后台 goroutine 执行
+		parentThreadID := fmt.Sprintf("run-%s", uuid.New().String()[:8])
+		if s.app.DB != nil {
+			s.app.DB.AppendSessionEvent(&types.SessionEvent{
+				SessionID: body.SessionID,
+				ThreadID:  parentThreadID,
+				Type:      types.SessionEventSessionStatus,
+				Data: map[string]any{
+					"status":     "running",
+					"task":       body.Task,
+					"roles":      body.Roles,
+					"mode":       "sequential",
+					"governance": governance,
+				},
+			})
+		}
+		go func(sessionID, parentID string) {
+			run := s.app.AgentOrchestrator.RunSequential(
+				defaultProvider, allTools, sessionID, body.Task,
+				maxTurns, maxToolCalls, permMode, permChecker,
+			)
+			// 收集所有结果并写入摘要事件
+			var allResults []agent.AgentResult
+			if run.Coordinator != nil {
+				allResults = append(allResults, *run.Coordinator)
+			}
+			allResults = append(allResults, run.Workers...)
+			if run.Reviewer != nil {
+				allResults = append(allResults, *run.Reviewer)
+			}
+			runResult := &agent.RunResult{
+				SessionID:      sessionID,
+				ParentThreadID: parentID,
+				Tasks:          []string{body.Task},
+				Profiles:       body.Roles,
+				Results:        allResults,
+			}
+			summary := agent.BuildRunSummary(runResult)
+			if s.app.DB != nil {
+				s.app.DB.AppendSessionEvent(&types.SessionEvent{
+					SessionID: sessionID,
+					ThreadID:  parentID,
+					Type:      types.SessionEventSessionStatus,
+					Data: map[string]any{
+						"status":          "completed",
+						"summary":         summary,
+						"mode":            "sequential",
+						"agent_count":     len(allResults),
+						"governance":      governance,
+						"completed_count": countResultsByStatus(allResults, types.AgentThreadCompleted),
+						"failed_count":    countResultsByStatus(allResults, types.AgentThreadFailed),
+						"stopped_count":   countResultsByStatus(allResults, types.AgentThreadStopped) + countResultsByStatus(allResults, types.AgentThreadAborted),
+					},
+				})
+			}
+		}(body.SessionID, parentThreadID)
+
+		resp := map[string]any{
+			"ok":         true,
+			"session_id": body.SessionID,
+			"thread_id":  parentThreadID,
+			"mode":       "sequential",
+			"governance": governance,
+		}
+		json.NewEncoder(w).Encode(resp)
+		return
+	}
+
+	// 原有并行 fan-out 链路（无 coordinator 时）
+	tasks := make([]string, len(body.Roles))
+	for i, role := range body.Roles {
+		switch role {
+		case "reviewer":
+			tasks[i] = "审查以下任务的执行结果:" + body.Task
+		default:
+			tasks[i] = "执行以下任务:" + body.Task
+		}
+	}
 	parentThreadID := fmt.Sprintf("run-%s", uuid.New().String()[:8])
 	states, threads, runErr := s.app.AgentOrchestrator.SpawnParallel(
 		defaultProvider, allTools, body.SessionID, parentThreadID,
@@ -851,7 +1018,7 @@ func (s *webServer) handleAgentRun(w http.ResponseWriter, r *http.Request) {
 	)
 
 	if s.app.DB != nil {
-		_, _ = s.app.DB.AppendSessionEvent(&types.SessionEvent{
+		if _, err := s.app.DB.AppendSessionEvent(&types.SessionEvent{
 			SessionID: body.SessionID,
 			ThreadID:  parentThreadID,
 			Type:      types.SessionEventSessionStatus,
@@ -862,7 +1029,9 @@ func (s *webServer) handleAgentRun(w http.ResponseWriter, r *http.Request) {
 				"agent_count": len(states),
 				"governance":  governance,
 			},
-		})
+		}); err != nil {
+		log.Printf("[web] record agent run event failed: %v", err)
+	}
 
 		// 后台收集器：等待所有子线程完成后写入摘要事件
 		go func(sessionID, parentID string, task string, roles []string, sts []*agent.State, gov webAgentGovernance) {
@@ -2701,6 +2870,39 @@ func (s *webServer) runtimeLogSummary(hooks commands.HookSummary) webLogSummary 
 	return out
 }
 
+func (s *webServer) sessionRuntimeStats(sessionID string) *webSessionRuntimeStats {
+	if s.app == nil || s.app.DB == nil || sessionID == "" {
+		return nil
+	}
+	database := s.app.DB
+	session, err := database.GetSession(sessionID)
+	if err != nil || session == nil {
+		return nil
+	}
+	stats := &webSessionRuntimeStats{
+		MessageCount: int(session.MessageCount),
+		TokensUsed:   session.PromptTokens + session.CompletionTokens,
+	}
+	events, err := database.ListSessionEvents(sessionID, types.SessionEventFilter{Limit: 500})
+	if err == nil {
+		for _, evt := range events {
+			switch evt.Type {
+			case types.SessionEventAgentMessage:
+				stats.TurnCount++
+			case types.SessionEventAgentToolUse:
+				stats.ToolCallCount++
+			case types.SessionEventError:
+				stats.ErrorCount++
+			}
+		}
+	}
+	threads, err := database.ListAgentThreads(sessionID)
+	if err == nil {
+		stats.AgentThreads = len(threads)
+	}
+	return stats
+}
+
 func webCredentialSummaryFor(cfg *config.Config) webCredentialSummary {
 	out := webCredentialSummary{Provider: "unknown", Source: "unknown", Message: "凭据状态不可用"}
 	if cfg == nil {
@@ -2874,6 +3076,7 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 		AgentGovernance webAgentGovernance            `json:"agent_governance"`
 		Credentials     webCredentialSummary          `json:"credentials"`
 		History         webHistorySummary             `json:"history"`
+		SessionStats    *webSessionRuntimeStats       `json:"session_stats,omitempty"`
 	}
 
 	out := statusInfo{
@@ -2985,6 +3188,9 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 	out.Git = webGitSummaryFor(out.WorkingDir)
 	out.Logs = s.runtimeLogSummary(out.Hooks)
 	out.AgentGovernance = s.agentGovernanceForSession(sessionID)
+	if sessionID != "" && s.app != nil && s.app.DB != nil {
+		out.SessionStats = s.sessionRuntimeStats(sessionID)
+	}
 	out.Credentials = webCredentialSummaryFor(s.cfg)
 	if len(out.LSP.Diagnostics) > 0 {
 		s.recordDiagnosticsHistory(out.LSP.Diagnostics)
@@ -3741,7 +3947,7 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 		req.SessionID = sessionID
 	}
 
-	log.Printf("[start] session=%s msg=%q", req.SessionID, req.Message)
+	log.Printf("[start] session=%s msg=%q", req.SessionID, vault.ScrubSecrets(req.Message))
 
 	ws := s.getSession(req.SessionID)
 	ws.mu.Lock()
@@ -4722,6 +4928,7 @@ const chatPage = `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<script>window.Z9_API_TOKEN=(function(){try{return new URLSearchParams(location.search).get('token')||localStorage.getItem('z9_token')||''}catch(e){return''}})()</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Z9 AI</title>
 <style>
@@ -12002,6 +12209,7 @@ function fallbackCopyText(text){
 }
 
 function esc(s){if(s==null)return'';var d=document.createElement('div');d.textContent=String(s);return d.innerHTML;}
+var _origFetch=window.fetch;window.fetch=function(u,o){o=o||{};o.headers=o.headers||{};var t=window.Z9_API_TOKEN;if(t&&!o.headers['Authorization']){o.headers['Authorization']='Bearer '+t}return _origFetch(u,o)};
 </script>
 </body>
 </html>`

@@ -377,7 +377,7 @@ func TestBuildCompactSummary(t *testing.T) {
 		{Role: types.RoleAssistant, Parts: []types.ContentPart{types.TextContent{Text: "助手回复"}}},
 	}
 
-	summary := h.buildCompactSummary(2)
+	summary := h.buildCompactSummaryV2(2)
 	if !strings.Contains(summary, "用户") {
 		t.Error("摘要应包含'用户'")
 	}

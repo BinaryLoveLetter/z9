@@ -277,17 +277,18 @@ func (m *Manager) ensureClient(ctx context.Context, cfg ServerConfig) (managedCl
 		}
 	}
 
+	m.mu.Lock()
+	if existing := m.clients[key]; existing != nil {
+		m.mu.Unlock()
+		return existing, nil
+	}
+	m.mu.Unlock()
 	client, err := m.newClient(ctx, cfg, m.workingDir)
 	if err != nil {
 		m.disable(key, err.Error())
 		return nil, err
 	}
 	m.mu.Lock()
-	if existing := m.clients[key]; existing != nil {
-		m.mu.Unlock()
-		_ = client.Shutdown(ctx)
-		return existing, nil
-	}
 	m.clients[key] = client
 	m.mu.Unlock()
 	return client, nil

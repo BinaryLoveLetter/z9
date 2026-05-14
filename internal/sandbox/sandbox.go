@@ -253,6 +253,17 @@ func (s *PolicySandbox) checkDangerousArgs(fullCmd string) error {
 		"fork bomb",
 		":(){ :|:& };:",
 	}
+	// 检测命令注入分隔符：攻击者可能通过 ; && || | 等注入额外命令
+	injectionSeps := []string{";", "&&", "||", "`"}
+	for _, sep := range injectionSeps {
+		if strings.Contains(fullCmd, sep) {
+			return fmt.Errorf("命令包含注入分隔符: %s", sep)
+		}
+	}
+	// 检测反引号命令替换
+	if strings.Contains(fullCmd, "$(") {
+		return fmt.Errorf("命令包含注入模式: $()")
+	}
 	for _, pattern := range dangerousPatterns {
 		if strings.Contains(fullCmd, pattern) {
 			return fmt.Errorf("检测到危险操作: %s", pattern)

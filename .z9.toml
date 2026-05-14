@@ -1,20 +1,16 @@
 # Z9 AI 编程智能体 配置文件
-# 支持多个 Provider，启动后可用 /model 命令切换
-# 第一个 [provider.xxx] 段落为默认 Provider
-
-default_provider = "deepseek"
+default_provider = "anthropic"
 
 [provider.deepseek]
-# api_key stays empty in tracked config; use the local user environment for credentials.
-# Do not store real credentials in this file.
 api_key = ""
 base_url = "https://api.deepseek.com"
 model = "deepseek-v4-pro"
 
-[provider.openai]
-# Store OpenAI credentials in your local environment, not this file.
-# model = "gpt-4.1"
-
 [provider.anthropic]
-# Store Anthropic credentials in your local environment, not this file.
-# model = "claude-sonnet-4-20250514"
+# 设置环境变量 ANTHROPIC_API_KEY 或在此填入 api_key
+api_key = ""
+base_url = "https://api.deepseek.com/anthropic"
+model = "deepseek-v4-pro"
+
+[provider.openai]
+# model = "gpt-4.1"

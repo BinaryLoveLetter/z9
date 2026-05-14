@@ -21,10 +21,24 @@ type State struct {
 	ID         string            `json:"id"`
 	Name       string            `json:"name"`
 	Role       string            `json:"role"`
-	Status     Status            `json:"status"`
+	statusVal  atomic.Value      // Status (concurrent-safe)
 	ThreadID   string            `json:"thread_id"`
 	ParentID   string            `json:"parent_id,omitempty"`
 	CreatedAt  time.Time         `json:"created_at"`
+}
+
+// Status returns the current agent status (concurrent-safe).
+func (s *State) Status() Status {
+	v := s.statusVal.Load()
+	if v == nil {
+		return ""
+	}
+	return v.(Status)
+}
+
+// SetStatus updates the agent status (concurrent-safe).
+func (s *State) SetStatus(st Status) {
+	s.statusVal.Store(st)
 }
 
 // Status Agent 状态
@@ -182,7 +196,7 @@ func (r *Registry) ShutdownAgentTree(rootID string, timeout time.Duration) error
 	// Phase 3: 依次关闭
 	for _, id := range reversed {
 		if agent, ok := r.Get(id); ok {
-			agent.Status = StatusStopping
+			agent.SetStatus(StatusStopping)
 		}
 		r.Unregister(id)
 	}

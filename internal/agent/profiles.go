@@ -6,6 +6,16 @@ import "github.com/z9-ai/z9/internal/types"
 // 参考: Codex 多 Agent 角色分工模式（reviewer/tester/docs/explorer）
 
 var defaultProfiles = map[string]*types.AgentProfile{
+	"worker": {
+		Name: "worker",
+		Role: "worker",
+		SystemPrompt: `你是任务执行者(worker)。你的职责是：
+1. 按照指令完成具体的编码和工具操作任务
+2. 使用 read/write/edit/bash/grep 等工具执行文件操作
+3. 遇到错误时分析原因并尝试修复
+4. 完成后汇报结果摘要`,
+		Tools: []string{"bash", "read", "write", "edit", "grep", "glob", "ls"},
+	},
 	"coordinator": {
 		Name: "coordinator",
 		Role: "coordinator",
@@ -15,7 +25,7 @@ var defaultProfiles = map[string]*types.AgentProfile{
 3. 汇总所有子 Agent 的产出，形成最终交付物
 4. 当子任务失败时，决定重试、替代方案或降级
 
-输出格式：先列出子任务清单，标注每个子任务的推荐 Agent 角色，再依次分发执行。
+输出格式：每行一个子任务，用"- [角色] 任务描述"的简单列表格式。角色可选：worker/reviewer/tester/explorer/docs。不要用表格。
 不要自己执行具体子任务，你只负责分解、分发和汇总。`,
 		Tools: []string{"bash", "read", "write", "edit", "search"},
 	},

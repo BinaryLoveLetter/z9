@@ -1107,12 +1107,6 @@ func recentMessageText(messages []types.Message, limit int) string {
 	return b.String()
 }
 
-func minInt(a, b int) int {
-	if a < b {
-		return a
-	}
-	return b
-}
 
 func hookSummaryForCommands(engine *hooks.Engine) commands.HookSummary {
 	if engine == nil {
