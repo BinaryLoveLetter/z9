@@ -481,6 +481,14 @@ func BuiltinCommands(svc *ServiceContext) []*Command {
 			Handler: &statusHandler{svc: svc},
 		},
 		{
+			Def: CommandDef{Name: "/test", Description: "运行测试并显示结果",
+				Type: LocalCommand, Category: CategoryCode,
+				ArgumentHint: "[package]",
+				WhenToUse: "当需要快速运行 Go 测试时使用",
+				IsEnabled: true, Priority: 56, Source: "builtin"},
+			Handler: &testHandler{svc: svc},
+		},
+		{
 			Def: CommandDef{Name: "/skills", Description: "查看已加载 Skills",
 				Type: LocalCommand, Category: CategorySystem,
 				WhenToUse: "当需要确认项目 Skills 是否已加载时使用",
