@@ -1,4 +1,4 @@
-import { useRef, useCallback } from 'react'
+import { useRef, useCallback, useEffect } from 'react'
 import { Send, Square } from 'lucide-react'
 import { useChatStore } from '../../store/chatStore'
 import { useWorkspaceStore } from '../../store/workspaceStore'
@@ -119,6 +119,14 @@ export default function InputArea() {
       setCurReq(null)
     }
   }, [input, running, addMessage, setInput, setRunning, setStreaming, setCurReq, setTurnCount, appendToLastMessage])
+
+  // Auto-focus + Ctrl+Enter send via custom event
+  useEffect(() => {
+    textareaRef.current?.focus()
+    const handler = () => doSend()
+    document.addEventListener('alaric-send-message', handler)
+    return () => document.removeEventListener('alaric-send-message', handler)
+  }, [doSend])
 
   const saveFile = useCallback(async () => {
     const { activeTab, openTabs, markTabSaved } = useWorkspaceStore.getState()
