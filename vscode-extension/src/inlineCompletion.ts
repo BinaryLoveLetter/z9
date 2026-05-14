@@ -1,24 +1,30 @@
 import * as vscode from 'vscode';
 
 export class InlineCompletionProvider implements vscode.InlineCompletionItemProvider {
-  private _debounceTimer: ReturnType<typeof setTimeout> | null = null;
+  private _lastCall = 0;
+  private _debounceMs = 300;
 
   constructor(private readonly _apiUrl: string) {}
 
   async provideInlineCompletionItems(
     document: vscode.TextDocument,
-    position: vscode.Position
+    position: vscode.Position,
+    _context: vscode.InlineCompletionContext,
+    _token: vscode.CancellationToken
   ): Promise<vscode.InlineCompletionItem[]> {
     // Skip large files
     if (document.lineCount > 500) return [];
-    // Skip if typing very fast (debounce)
-    if (this._debounceTimer) return [];
-    this._debounceTimer = setTimeout(() => { this._debounceTimer = null; }, 300);
+
+    // Debounce: only trigger after user stops typing for 300ms
+    const now = Date.now();
+    this._lastCall = now;
+    await new Promise((r) => setTimeout(r, this._debounceMs));
+    if (this._lastCall !== now) return []; // Another call came in during wait
 
     const line = position.line;
     const prefix = document.lineAt(line).text.substring(0, position.character);
-    // Only trigger when at least 3 chars typed or on empty line
-    if (prefix.trim().length < 3 && prefix.trim().length > 0) return [];
+    // Need at least 3 chars typed
+    if (prefix.trim().length < 3) return [];
 
     try {
       const code = document.getText();
@@ -26,51 +32,58 @@ export class InlineCompletionProvider implements vscode.InlineCompletionItemProv
       const context = code.substring(Math.max(0, cursorOffset - 500), cursorOffset);
       const suffix = code.substring(cursorOffset, Math.min(code.length, cursorOffset + 200));
 
+      // Detect language
+      const lang = document.languageId || '';
+
       const res = await fetch(`${this._apiUrl}/api/start`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          message: `Complete the code at the cursor. Only output the completion, no explanation.\n\nFile context:\n\`\`\`\n${context}[CURSOR]${suffix}\n\`\`\``,
+          message: `Complete ONLY the code at [CURSOR]. Return ONLY the completion text, no explanation, no markdown.\n\nLanguage: ${lang}\n\nContext:\n\`\`\`${lang}\n${context}[CURSOR]${suffix}\n\`\`\``,
         }),
       });
 
-      const data = await res.json() as { request_id: string };
+      if (!res.ok) return [];
+      const data = (await res.json()) as { request_id: string };
       const completion = await this._waitForCompletion(data.request_id);
       if (!completion || completion.length < 2) return [];
 
-      return [new vscode.InlineCompletionItem(completion)];
+      // Clean: remove code fences if present
+      const cleaned = completion
+        .replace(/^```[\s\S]*?\n/, '')
+        .replace(/\n```$/, '')
+        .trim();
+
+      if (cleaned.length < 2) return [];
+
+      return [new vscode.InlineCompletionItem(cleaned)];
     } catch {
       return [];
     }
   }
 
   private async _waitForCompletion(requestId: string): Promise<string | null> {
-    for (let i = 0; i < 20; i++) {
+    const start = Date.now();
+    const timeout = 15000; // 15s max
+
+    while (Date.now() - start < timeout) {
       try {
         const res = await fetch(`${this._apiUrl}/api/poll?request_id=${requestId}&after=0`);
-        const data = await res.json() as { events?: Array<{ type: string; data?: { text?: string } }>; done?: boolean };
-        if (data.events) {
-          for (const ev of data.events) {
-            if (ev.type === 'delta' && ev.data?.text) {
-              // Continue polling
-            }
-          }
+        const data = (await res.json()) as {
+          events?: Array<{ type: string; data?: { text?: string } }>;
+          done?: boolean;
+        };
+        if (data.done && data.events) {
+          return data.events
+            .filter((e) => e.type === 'delta')
+            .map((e) => e.data?.text || '')
+            .join('')
+            .trim() || null;
         }
-        if (data.done) {
-          // Collect all text from events
-          const res2 = await fetch(`${this._apiUrl}/api/poll?request_id=${requestId}&after=0`);
-          const data2 = await res2.json() as { events?: Array<{ type: string; data?: { text?: string } }> };
-          if (data2.events) {
-            return data2.events
-              .filter((e) => e.type === 'delta')
-              .map((e) => e.data?.text || '')
-              .join('')
-              .trim() || null;
-          }
-          return null;
-        }
-      } catch { return null; }
-      await new Promise((r) => setTimeout(r, 300));
+      } catch {
+        return null;
+      }
+      await new Promise((r) => setTimeout(r, 500));
     }
     return null;
   }
