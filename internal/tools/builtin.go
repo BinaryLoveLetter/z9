@@ -32,6 +32,7 @@ func BuiltinTools(workingDir string) []Tool {
 		NewGlobTool(workingDir),
 		NewLSTool(workingDir),
 		NewAstTool(workingDir),
+		NewBrowserTool(),
 	}
 }
 
