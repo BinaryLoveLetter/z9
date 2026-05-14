@@ -28,6 +28,27 @@
 
 ---
 
+## 记忆系统
+
+| 功能 | Claude Code | Codex CLI | Alaric |
+|---|:---:|:---:|:---:|
+| **文件记忆** | ✅ CLAUDE.md / MEMORY.md | ✅ 项目级 memory 文件 | ❌ |
+| **对话提取记忆** | ❌ | ❌ | ✅ 正则提取 + 关键词匹配 |
+| **跨会话记忆** | ✅ (文件持久) | ✅ (DB) | ✅ SessionEventMemory + DB |
+| **记忆数量限制** | 无限制 (文件) | 无限制 | ⚠️ 最多 5 条 |
+| **记忆可编辑** | ✅ (手动编辑文件) | ✅ | ⚠️ MemoryTab 前端骨架 |
+| **记忆注入 system prompt** | ✅ | ✅ | ✅ line 714 |
+| **自动记忆提取** | ❌ | ❌ | ✅ "重要"/"记住" 关键词触发 |
+| **启动时加载记忆** | ✅ 自动读文件 | ✅ | ✅ loadMemoriesFromDB() |
+
+**Alaric 记忆系统薄弱点：**
+- 无文件级记忆 (不能像 CLAUDE.md 那样持久化规则/偏好)
+- 5 条硬限制，超出就截断
+- MemoryTab 前端 UI 只有骨架，无法编辑/删除
+- 只匹配中文 "重要" "记住" 关键词，英文记忆无法提取
+
+---
+
 ## 核心引擎
 
 | 功能 | Claude Code | Codex CLI | Alaric |
@@ -129,6 +150,7 @@
 |------|------------|------------|
 | 界面 | Web+TUI+VS Code 三端, 中英双语, 移动端 | — |
 | 引擎 | 多模型 Prompt Caching, CJK Token 估算, 1M 可配 | — |
+| 记忆 | 自动提取对话记忆 | 无文件级记忆 (CLAUDE.md), 5条限制, 英文不提取 |
 | 安全 | 敏感文件保护, 网络隔离, 进程树 Kill | — |
 | 扩展 | Plugin 系统, 12 Provider, Ollama 本地 | MCP 生态不如 Claude Code |
 | 工程 | E2E 测试, Benchmark, go vet 全覆盖 | 未在真实项目大规模验证 |
