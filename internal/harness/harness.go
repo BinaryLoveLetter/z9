@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"sort"
 	"os/exec"
 	"strings"
 	"sync"
@@ -966,6 +967,9 @@ func (h *Harness) compact(ctx context.Context) error {
 	newMessages = append(newMessages, recentMsgs...)
 	h.state.Messages = newMessages
 
+	// 压缩后锁往前移到包含摘要，后续压缩不再触碰这个摘要
+	h.state.PrefixLockCount = len(lockedPrefix) + 1
+
 	// Token 预算衰减（每次压缩减少 10%，最低保留 40%）
 	decayFactor := 1.0 - float64(h.state.AutoCompactTracking.CompactCount)*0.1
 	if decayFactor < 0.4 {
@@ -995,6 +999,11 @@ func (h *Harness) compact(ctx context.Context) error {
 func (h *Harness) buildToolDefs() []tools.ToolDef {
 	allTools := h.state.Tools
 	turnCount := h.state.TurnCount
+
+	// 始终按名称排序，保证工具定义字节序列稳定（对 Prompt Caching 关键）
+	sort.Slice(allTools, func(i, j int) bool {
+		return allTools[i].Info().Name < allTools[j].Info().Name
+	})
 
 	// 前 3 轮或工具数不多时，发送全部
 	if turnCount <= 3 || len(allTools) <= 5 {
