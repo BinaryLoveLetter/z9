@@ -34,6 +34,7 @@ func run() error {
 	usePrompts := hasFlag(args, "--prompt") || hasFlag(args, "-p")
 	showVersion := hasFlag(args, "--version") || hasFlag(args, "-v")
 	useWeb := hasFlag(args, "--web") || hasFlag(args, "-w")
+	useRun := hasFlag(args, "--run")
 	showHelp := hasFlag(args, "--help") || hasFlag(args, "-h")
 	noSandbox := hasFlag(args, "--no-sandbox")
 	modelName := getFlagValue(args, "--model", "-m")
@@ -111,6 +112,19 @@ func run() error {
 		return fmt.Errorf("应用初始化失败: %w", appErr)
 	}
 	defer application.Shutdown()
+
+	if useRun {
+		prompt := getFlagValue(args, "--run", "")
+		if prompt == "" {
+			return fmt.Errorf("--run requires a prompt argument, e.g.: alaric --run 'fix this bug'")
+		}
+		result, err := application.RunNonInteractive(ctx, prompt)
+		if err != nil {
+			return err
+		}
+		fmt.Println(result)
+		return nil
+	}
 
 	if usePrompts || hasAnyArg(args) {
 		prompt := getPrompt(args)

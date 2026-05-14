@@ -1378,6 +1378,35 @@ func drainHarnessEvents(events <-chan harness.Event) {
 	}
 }
 
+// RunNonInteractive runs a prompt and returns the response text (for CI/CD).
+func (a *App) RunNonInteractive(ctx context.Context, prompt string) (string, error) {
+	h, _, err := a.NewHarness(nil, a.Config.MaxTurns)
+	if err != nil {
+		return "", err
+	}
+	userMsg := types.Message{
+		Role: types.RoleUser,
+		Parts: []types.ContentPart{
+			types.TextContent{Text: prompt},
+		},
+	}
+	msgs, err := h.Run(ctx, []types.Message{userMsg})
+	if err != nil {
+		return "", err
+	}
+	// Extract last assistant message text
+	for i := len(msgs) - 1; i >= 0; i-- {
+		if msgs[i].Role == types.RoleAssistant {
+			for _, p := range msgs[i].Parts {
+				if tc, ok := p.(types.TextContent); ok {
+					return tc.Text, nil
+				}
+			}
+		}
+	}
+	return "", fmt.Errorf("no assistant response")
+}
+
 // RunInteractive 交互模式入口（CLI 流式输出）
 func (a *App) RunInteractive(ctx context.Context, prompt string) error {
 	plan, err := a.planInteractivePrompt(ctx, prompt)
