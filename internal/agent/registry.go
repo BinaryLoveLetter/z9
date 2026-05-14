@@ -47,10 +47,12 @@ type Status string
 const (
 	StatusStarting Status = "starting"
 	StatusRunning  Status = "running"
-	StatusIdle     Status = "idle"
-	StatusPaused   Status = "paused"
-	StatusStopping Status = "stopping"
-	StatusStopped  Status = "stopped"
+	StatusIdle      Status = "idle"
+	StatusPaused    Status = "paused"
+	StatusStopping  Status = "stopping"
+	StatusStopped   Status = "stopped"
+	StatusCompleted Status = "completed"
+	StatusFailed    Status = "failed"
 )
 
 // Registry Agent 注册表

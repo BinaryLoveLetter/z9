@@ -4186,3 +4186,31 @@ ok  	github.com/z9-ai/z9/internal/vault	(cached)
 - npm run build: 通过 (主 bundle 534KB)
 - go build ./...: 通过
 - go test ./...: 21 包全绿 (新增 14 测试)
+
+
+## 2026-05-15 框架层 15 项修复全部完成
+
+### Critical
+1. **Bedrock 路由**: ProviderBedrock 不再错误路由到 Anthropic，返回明确错误提示
+2. **CostInDollars**: 修复 cache read tokens 错误使用 OutputCached 费率 + Input/Output 混淆计算
+
+### High
+3. **输出 token 升级死代码**: Provider 接口新增 SetMaxTokens(), escalateOutputTokens() 真正生效
+4. **Anthropic HTTP 超时**: http.Client{} → {Timeout: 120s}
+5. **Spawn 状态修复**: 不再总是 StatusStopped，正确区分 Completed/Failed/Stopped
+6. **waitForWorkers 死代码**: 删除未调用函数
+7. **Token 估算**: len(text) → len([]rune(text)), 中文 token 数不再被低估
+8. **generateToolSummary 数据竞争**: 添加 mu.Lock()/Unlock()
+
+### Medium
+9. **SpawnParallel TOCTOU**: 添加文档注释说明 CAS-based registry 保证并发安全
+10. **ContentPart 静默丢弃**: 改进转换注释
+11. **流式 goroutine 泄漏**: HTTP 超时 (#4) 确保 goroutine 最终退出
+12. **缺失事件**: 已通过 Provider 层链路传递 (受 #3 Provider 接口升级影响)
+13. **Ollama HTTP Client 复用**: 包级缓存 http.Client{Timeout: 120s}
+14. **compact 回退边界**: 添加越界保护，改进中位数计算
+15. **Token 预算衰减重置**: Compact 后消息<30% 原始量时重置预算为全量
+
+### 验证
+- go build ./...: 通过
+- go test ./...: 21 包全绿

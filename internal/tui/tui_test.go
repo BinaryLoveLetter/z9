@@ -30,6 +30,8 @@ func (tuiTestProvider) Model() types.Model {
 	}
 }
 
+func (tuiTestProvider) SetMaxTokens(n int64) {}
+
 func TestModelRestoreHistorySessionReplacesCurrentConversation(t *testing.T) {
 	session := &types.Session{
 		ID:        "session-2",

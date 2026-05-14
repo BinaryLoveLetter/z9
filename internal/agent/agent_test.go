@@ -38,6 +38,8 @@ func (m *mockLLMProvider) Model() types.Model {
 	return types.Model{ID: "mock", Name: m.name, ContextWindow: 128000}
 }
 
+func (m *mockLLMProvider) SetMaxTokens(n int64) {}
+
 // ============================================================================
 // RunSequential 端到端集成测试
 // ============================================================================

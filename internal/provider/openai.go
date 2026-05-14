@@ -45,6 +45,8 @@ func newOpenAIProvider(providerType types.ModelProvider, cfg ProviderConfig) (*o
 	}, nil
 }
 
+func (p *openAIProvider) SetMaxTokens(n int64) { p.cfg.MaxTokens = n }
+
 func (p *openAIProvider) Model() types.Model {
 	return p.cfg.Model
 }

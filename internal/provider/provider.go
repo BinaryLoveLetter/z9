@@ -19,6 +19,7 @@ type Provider interface {
 	SendMessages(ctx context.Context, messages []types.Message, systemPrompt string, tls []tools.ToolDef) (*types.ProviderResponse, error)
 	StreamResponse(ctx context.Context, messages []types.Message, systemPrompt string, tls []tools.ToolDef) <-chan types.ProviderEvent
 	Model() types.Model
+	SetMaxTokens(n int64)
 }
 
 // ProviderConfig Provider 配置
@@ -40,8 +41,11 @@ func NewProvider(provider types.ModelProvider, cfg ProviderConfig) (Provider, er
 		types.ProviderDeepSeek:
 		return newOpenAIProvider(provider, cfg)
 
-	case types.ProviderAnthropic, types.ProviderCopilot:
+	case types.ProviderAnthropic:
 		return newAnthropicProvider(provider, cfg)
+
+	case types.ProviderCopilot:
+		return newCopilotProvider(provider, cfg)
 
 	case types.ProviderGemini, types.ProviderVertexAI:
 		return newGeminiProvider(provider, cfg)
@@ -50,7 +54,7 @@ func NewProvider(provider types.ModelProvider, cfg ProviderConfig) (Provider, er
 		return newOllamaProvider(cfg), nil
 
 	case types.ProviderBedrock:
-		return newAnthropicProvider(provider, cfg)
+		return nil, fmt.Errorf("AWS Bedrock 暂未支持 (需要 SigV4 签名 + 独立 endpoint)，请使用标准 Anthropic API")
 
 	default:
 		return nil, fmt.Errorf("不支持的 Provider: %s", provider)
@@ -63,7 +67,7 @@ func NewProvider(provider types.ModelProvider, cfg ProviderConfig) (Provider, er
 
 // 简单 token 估算: 英文约 4 char/token, 中文约 1.5 char/token
 func estimateTokens(text string) int {
-	chars := len(text)
+	chars := len([]rune(text))
 	if chars == 0 {
 		return 0
 	}

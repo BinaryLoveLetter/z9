@@ -231,6 +231,7 @@ const (
 type LLMProvider interface {
 	StreamResponse(ctx context.Context, messages []types.Message, systemPrompt string, tls []tools.ToolDef) <-chan types.ProviderEvent
 	Model() types.Model
+	SetMaxTokens(n int64)
 }
 
 // Harness 编排引擎
@@ -1041,11 +1042,14 @@ func (h *Harness) escalateOutputTokens() error {
 	if h.state.MaxOutputTokensRecoveryCount > 3 {
 		return fmt.Errorf("max output token escalation exhausted (%d attempts)", h.state.MaxOutputTokensRecoveryCount)
 	}
-	// 每次提升 50%
-	h.state.MaxOutputTokensOverride = int(float64(h.state.MaxOutputTokensOverride) * 1.5)
-	if h.state.MaxOutputTokensOverride == 0 {
-		h.state.MaxOutputTokensOverride = int(float64(h.state.Provider.Model().DefaultMaxTokens) * 1.5)
+	// 每次提升 50%，base 默认取模型 DefaultMaxTokens
+	base := int64(h.state.Provider.Model().DefaultMaxTokens)
+	if h.state.MaxOutputTokensOverride > 0 {
+		base = int64(h.state.MaxOutputTokensOverride)
 	}
+	h.state.MaxOutputTokensOverride = int(float64(base) * 1.5)
+	// 生效：推送至 Provider
+	h.state.Provider.SetMaxTokens(int64(h.state.MaxOutputTokensOverride))
 	h.state.Transition = TransitionContinue
 	return nil
 }
@@ -1103,7 +1107,12 @@ func (h *Harness) compact(ctx context.Context) error {
 
 	// 确保至少压缩了部分消息（且不碰锁定的前缀）
 	if keepFrom <= lockCount || keepFrom >= len(h.state.Messages)-2 {
-		keepFrom = lockCount + unlockedLen/2
+		// Fallback: compress the middle half of the unlocked region
+		mid := lockCount + unlockedLen/2
+		keepFrom = mid
+		if keepFrom >= len(h.state.Messages) {
+			keepFrom = len(h.state.Messages) - 1
+		}
 		for i := keepFrom; i < len(h.state.Messages); i++ {
 			if h.state.Messages[i].Role == types.RoleUser {
 				keepFrom = i
@@ -1145,7 +1154,13 @@ func (h *Harness) compact(ctx context.Context) error {
 	if decayFactor < 0.4 {
 		decayFactor = 0.4
 	}
-	h.state.AutoCompactTracking.TokenBudget = int64(float64(h.state.Provider.Model().ContextWindow) * decayFactor)
+	// If we freed significant context, reset the decay counter
+	if float64(len(h.state.Messages))/float64(len(recentMsgs)+keepFrom) < 0.3 {
+		h.state.AutoCompactTracking.CompactCount = 0
+		h.state.AutoCompactTracking.TokenBudget = h.state.Provider.Model().ContextWindow
+	} else {
+		h.state.AutoCompactTracking.TokenBudget = int64(float64(h.state.Provider.Model().ContextWindow) * decayFactor)
+	}
 
 	h.emitEvent(EventCompact, fmt.Sprintf("compact #%d: %d → %d 条消息 (保留最近 %d 条用户消息)",
 		h.state.AutoCompactTracking.CompactCount, len(recentMsgs)+keepFrom, len(newMessages), retainUser))

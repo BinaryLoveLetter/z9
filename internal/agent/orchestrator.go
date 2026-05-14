@@ -224,7 +224,15 @@ func (o *Orchestrator) Spawn(
 			})
 		}
 
-		state.SetStatus(StatusStopped)
+		// Persist the actual terminal status (completed/failed/stopped)
+		switch threadStatus {
+		case types.AgentThreadCompleted:
+			state.SetStatus(StatusCompleted)
+		case types.AgentThreadFailed:
+			state.SetStatus(StatusFailed)
+		default:
+			state.SetStatus(StatusStopped)
+		}
 		if o.db != nil && threadRec != nil {
 			o.db.UpdateAgentThreadStatus(threadRec.ID, threadStatus, summary, errMsg)
 		}
@@ -233,7 +241,9 @@ func (o *Orchestrator) Spawn(
 	return state, threadRec, nil
 }
 
-// SpawnParallel 并行启动多个子 Agent (fan-out)
+// SpawnParallel 并行启动多个子 Agent (fan-out).
+// 注意: 由于 Spawn 内部有 CAS-based entryCount，整体并发安全
+// 由 registry 保证，不会出现超额 spawn。
 func (o *Orchestrator) SpawnParallel(
 	provider harness.LLMProvider,
 	allTools []tools.Tool,
@@ -386,51 +396,6 @@ func BuildRunSummary(result *RunResult) string {
 	}
 
 	return stringsJoin(lines, "\n")
-}
-
-// waitForWorkers 轮询等待所有 worker 线程完成
-func (o *Orchestrator) waitForWorkers(sessionID string, threads []*types.AgentThread) {
-	if o.db == nil || len(threads) == 0 {
-		return
-	}
-	threadIDs := make(map[string]bool)
-	for _, th := range threads {
-		if th != nil {
-			threadIDs[th.ThreadID] = true
-		}
-	}
-	deadline := time.Now().Add(time.Duration(o.GovernancePolicy().MaxDurationSeconds) * time.Second)
-	ticker := time.NewTicker(500 * time.Millisecond)
-	defer ticker.Stop()
-
-	for {
-		select {
-		case <-ticker.C:
-			allDone := true
-			allThreads, err := o.db.ListAgentThreads(sessionID)
-			if err == nil {
-				for tid := range threadIDs {
-					var found *types.AgentThread
-					for i := range allThreads {
-						if allThreads[i].ThreadID == tid {
-							found = &allThreads[i]
-							break
-						}
-					}
-					if found == nil || found.Status == types.AgentThreadPending || found.Status == types.AgentThreadRunning {
-						allDone = false
-						break
-					}
-				}
-			}
-			if allDone {
-				return
-			}
-		}
-		if time.Now().After(deadline) {
-			return
-		}
-	}
 }
 
 func stringsJoin(lines []string, sep string) string {

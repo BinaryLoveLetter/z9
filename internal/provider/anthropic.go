@@ -29,13 +29,13 @@ func newAnthropicProvider(providerType types.ModelProvider, cfg ProviderConfig) 
 	}
 	return &anthropicProvider{
 		cfg:    cfg,
-		client: &http.Client{},
+		client: &http.Client{Timeout: 120 * time.Second},
 	}, nil
 }
 
-func (p *anthropicProvider) Model() types.Model {
-	return p.cfg.Model
-}
+func (p *anthropicProvider) Model() types.Model { return p.cfg.Model }
+
+func (p *anthropicProvider) SetMaxTokens(n int64) { p.cfg.MaxTokens = n }
 
 func (p *anthropicProvider) SendMessages(ctx context.Context, messages []types.Message, systemPrompt string, tools []tools.ToolDef) (*types.ProviderResponse, error) {
 	body, err := p.buildRequestBody(messages, systemPrompt, tools, false)

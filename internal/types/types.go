@@ -192,10 +192,19 @@ type ModelID string
 
 // CostInDollars 计算本次调用的总费用（美元）
 func (m Model) CostInDollars(usage TokenUsage) float64 {
-	return (float64(usage.CacheCreationTokens) * m.CostPer1MInputCached / 1e6) +
-		(float64(usage.CacheReadTokens) * m.CostPer1MOutputCached / 1e6) +
-		(float64(usage.InputTokens-usage.CacheCreationTokens) * m.CostPer1MInput / 1e6) +
-		(float64(usage.OutputTokens-usage.CacheReadTokens) * m.CostPer1MOutput / 1e6)
+	input := float64(usage.InputTokens)
+	output := float64(usage.OutputTokens)
+	cacheCreate := float64(usage.CacheCreationTokens)
+	cacheRead := float64(usage.CacheReadTokens)
+	// Fresh input = total input minus cached (both creation and read are input tokens)
+	freshInput := input - cacheCreate - cacheRead
+	if freshInput < 0 {
+		freshInput = 0
+	}
+	return (cacheCreate * m.CostPer1MInputCached / 1e6) +
+		(cacheRead * m.CostPer1MInputCached / 1e6) +
+		(freshInput * m.CostPer1MInput / 1e6) +
+		(output * m.CostPer1MOutput / 1e6)
 }
 
 // ============================================================================

@@ -1259,6 +1259,8 @@ func (appTestProvider) Model() types.Model {
 	}
 }
 
+func (appTestProvider) SetMaxTokens(n int64) {}
+
 func testCommandApp(t *testing.T) *App {
 	t.Helper()
 	svc := &commands.ServiceContext{WorkingDir: t.TempDir()}

@@ -191,6 +191,8 @@ func (m *mockProvider) Model() types.Model {
 	}
 }
 
+func (m *mockProvider) SetMaxTokens(n int64) {}
+
 func TestRun_SingleTurn(t *testing.T) {
 	provider := &mockProvider{
 		responses: []string{"你好！我是 Z9 智能体。"},

@@ -43,6 +43,8 @@ func newGeminiProvider(providerType types.ModelProvider, cfg ProviderConfig) (*g
 
 func (p *geminiProvider) Model() types.Model { return p.cfg.Model }
 
+func (p *geminiProvider) SetMaxTokens(n int64) { p.cfg.MaxTokens = n }
+
 func (p *geminiProvider) SendMessages(ctx context.Context, messages []types.Message, systemPrompt string, tools []tools.ToolDef) (*types.ProviderResponse, error) {
 	geminiMsgs := p.convertMessages(messages)
 	if len(geminiMsgs) == 0 {
