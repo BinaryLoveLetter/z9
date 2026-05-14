@@ -4160,3 +4160,29 @@ ok  	github.com/z9-ai/z9/internal/vault	(cached)
 - npm run build: 通过
 - go build ./...: 通过
 - go test ./...: 21 包全绿
+
+
+## 2026-05-15 四个已知问题修复
+
+### #1 Code-split 懒加载
+- TerminalPanel.tsx: xterm.js 改为  动态加载
+- 主 bundle: 873KB → 534KB (-39%)
+- xterm 独立 chunk: 340KB (仅打开终端时加载)
+
+### #2 VS Code 插件编译
+- vscode-extension/ npm install + npx tsc
+- 修复 diffHandler.ts TypeScript strict 类型错误
+
+### #3 Ollama Provider 测试
+- internal/provider/ollama_test.go: 8 个测试用例
+- 覆盖: provider 创建、自定义 URL、模型列表、HTTP 错误、无服务、预设注册、消息发送、模型信息
+
+### #4 MCP Stdio Client 测试
+- internal/mcp/stdio_client_test.go: 6 个测试用例
+- 使用 Go 编译的 echo helper 子进程模拟 JSON-RPC server
+- 覆盖: initialize、ListTools、CallTool、进程失败、context cancel、配置
+
+### 验证
+- npm run build: 通过 (主 bundle 534KB)
+- go build ./...: 通过
+- go test ./...: 21 包全绿 (新增 14 测试)

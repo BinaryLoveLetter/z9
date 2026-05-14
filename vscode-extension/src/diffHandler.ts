@@ -15,7 +15,7 @@ export class DiffHandler {
     const origEditor = await vscode.window.showTextDocument(origDoc);
     await origEditor.edit((edit) => edit.insert(new vscode.Position(0, 0), original));
 
-    this._targetEditor = vscode.window.activeTextEditor;
+    this._targetEditor = vscode.window.activeTextEditor || null;
     await vscode.commands.executeCommand('vscode.diff',
       this._originalUri,
       this._modifiedUri,
