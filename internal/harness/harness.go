@@ -5,8 +5,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
-	"sort"
+	"os"
 	"os/exec"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -622,6 +623,10 @@ func (h *Harness) runTurn(ctx context.Context) error {
 		return nil
 	}
 
+	// Per-turn recovery budget reset
+	h.state.HasAttemptedReactiveCompact = false
+	h.state.MaxOutputTokensRecoveryCount = 0
+
 	if h.state.AutoCompactTracking.Enabled {
 		if exceeded := h.checkTokenBudget(); exceeded {
 			h.state.Transition = TransitionTokenBudgetExceeded
@@ -666,19 +671,29 @@ func (h *Harness) runTurn(ctx context.Context) error {
 	}
 
 	// TDD/Build 修复模式：注入失败详情和修复指令
-	if h.state.TDDLoop.Active && h.state.TDDLoop.RetryCount <= h.state.TDDLoop.MaxRetries {
+	h.mu.Lock()
+	tddActive := h.state.TDDLoop.Active
+	tddRetry := h.state.TDDLoop.RetryCount
+	tddMax := h.state.TDDLoop.MaxRetries
+	tddMode := h.state.TDDLoop.Mode
+	tddErrOut := h.state.TDDLoop.ErrorOutput
+	tddFailed := make([]string, len(h.state.TDDLoop.FailedTests))
+	copy(tddFailed, h.state.TDDLoop.FailedTests)
+	h.mu.Unlock()
+
+	if tddActive && tddRetry <= tddMax {
 		var tddPrompt string
-		if h.state.TDDLoop.Mode == "build" {
+		if tddMode == "build" {
 			tddPrompt = fmt.Sprintf("[Build Fix Mode] 第 %d/%d 次修复\n编译错误:\n%s\n请分析错误原因并修复代码。只修改必要的文件。",
-				h.state.TDDLoop.RetryCount, h.state.TDDLoop.MaxRetries, h.state.TDDLoop.ErrorOutput)
+				tddRetry, tddMax, tddErrOut)
 		} else {
 			tddPrompt = fmt.Sprintf("[TDD Fix Mode] 第 %d/%d 次修复\n以下测试失败:\n",
-				h.state.TDDLoop.RetryCount, h.state.TDDLoop.MaxRetries)
-			for _, ft := range h.state.TDDLoop.FailedTests {
+				tddRetry, tddMax)
+			for _, ft := range tddFailed {
 				tddPrompt += ft + "\n"
 			}
-			if h.state.TDDLoop.ErrorOutput != "" {
-				out := h.state.TDDLoop.ErrorOutput
+			if tddErrOut != "" {
+				out := tddErrOut
 				if len(out) > 1500 {
 					out = out[:1500] + "...(truncated)"
 				}
@@ -760,6 +775,7 @@ func (h *Harness) processStream(ctx context.Context, eventCh <-chan types.Provid
 	}
 	var toolCalls []types.ToolCall
 	var textBuf string
+	var reasoningBuf string
 	var totalUsage types.TokenUsage
 	textFinalized := false
 
@@ -780,10 +796,14 @@ func (h *Harness) processStream(ctx context.Context, eventCh <-chan types.Provid
 				msg.Parts = append(msg.Parts, types.TextContent{Text: textBuf})
 				textFinalized = true
 			}
+			if reasoningBuf != "" {
+				msg.Parts = append(msg.Parts, types.ReasoningContent{Content: reasoningBuf})
+				reasoningBuf = ""
+			}
 			h.emitEvent(EventContentDone, textBuf)
 
 		case types.EventThinkingDelta:
-			msg.Parts = append(msg.Parts, types.ReasoningContent{Content: event.Delta})
+			reasoningBuf += event.Delta
 			h.emitEvent(EventThinking, event.Delta)
 
 		case types.EventToolUseStart:
@@ -873,7 +893,9 @@ func (h *Harness) processToolCalls(ctx context.Context, toolCalls []types.ToolCa
 					},
 				}
 				ensureMessageIdentity(&errMsg)
+				h.mu.Lock()
 				h.state.Messages = append(h.state.Messages, errMsg)
+				h.mu.Unlock()
 				continue
 			}
 
@@ -886,7 +908,9 @@ func (h *Harness) processToolCalls(ctx context.Context, toolCalls []types.ToolCa
 					},
 				}
 				ensureMessageIdentity(&msg)
+				h.mu.Lock()
 				h.state.Messages = append(h.state.Messages, msg)
+				h.mu.Unlock()
 				continue
 			}
 
@@ -936,7 +960,9 @@ func (h *Harness) processToolCalls(ctx context.Context, toolCalls []types.ToolCa
 		}
 		ensureMessageIdentity(&toolMsgs[i])
 	}
+	h.mu.Lock()
 	h.state.Messages = append(h.state.Messages, toolMsgs...)
+	h.mu.Unlock()
 
 	for _, r := range results {
 		toolName := ""
@@ -973,7 +999,10 @@ func (h *Harness) processToolCalls(ctx context.Context, toolCalls []types.ToolCa
 	}
 
 	// 事务提交或回滚
-	if h.state.Transaction.Active {
+	h.mu.Lock()
+	txActive := h.state.Transaction.Active
+	h.mu.Unlock()
+	if txActive {
 		hasErrors := false
 		for _, r := range results {
 			if r.Result.IsError {
@@ -1930,9 +1959,12 @@ func (h *Harness) startTransaction() {
 	}
 	cmd := exec.Command("git", "stash", "push", "-m", "alaric-checkpoint")
 	cmd.Dir = h.state.WorkingDir
-	if out, err := cmd.CombinedOutput(); err == nil {
+	out, err := cmd.CombinedOutput()
+	if err == nil {
 		h.state.Transaction.Active = true
 		h.state.Transaction.StashRef = strings.TrimSpace(string(out))
+	} else {
+		h.emitEvent(EventError, fmt.Sprintf("git stash push failed: %v — %s", err, strings.TrimSpace(string(out))))
 	}
 }
 
@@ -1943,7 +1975,10 @@ func (h *Harness) rollbackTransaction() {
 	}
 	cmd := exec.Command("git", "stash", "pop")
 	cmd.Dir = h.state.WorkingDir
-	cmd.Run()
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		h.emitEvent(EventError, fmt.Sprintf("git stash pop failed: %v — %s", err, strings.TrimSpace(string(out))))
+	}
 	h.state.Transaction.Active = false
 }
 
@@ -1954,7 +1989,10 @@ func (h *Harness) commitTransaction() {
 	}
 	cmd := exec.Command("git", "stash", "drop")
 	cmd.Dir = h.state.WorkingDir
-	cmd.Run()
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		h.emitEvent(EventError, fmt.Sprintf("git stash drop failed: %v — %s", err, strings.TrimSpace(string(out))))
+	}
 	h.state.Transaction.Active = false
 }
 
@@ -2112,7 +2150,11 @@ func (h *Harness) CloseEvents() {
 
 // emitEvent 发送事件
 func (h *Harness) emitEvent(eventType EventType, data any) {
-	defer func() { recover() }()
+	defer func() {
+		if r := recover(); r != nil {
+			fmt.Fprintf(os.Stderr, "[alaric] panic in emitEvent(%v): %v\n", eventType, r)
+		}
+	}()
 	select {
 	case h.eventCh <- Event{Type: eventType, Data: data}:
 	default:
@@ -2217,7 +2259,7 @@ func isOutputTokenLimit(errMsg string) bool {
 }
 
 func isCancellation(errMsg string) bool {
-	keywords := []string{"aborted", "cancelled", "canceled", "timeout", "context canceled"}
+	keywords := []string{"aborted", "cancelled", "canceled", "context canceled"}
 	for _, kw := range keywords {
 		if strings.Contains(errMsg, kw) {
 			return true
