@@ -451,12 +451,32 @@ func (h *Harness) Run(ctx context.Context, messages []types.Message) ([]types.Me
 	return msgs, nil
 }
 
-// extractSessionMemory extracts cross-session key learnings from final messages
+// loadMemoriesFromDB 从事件日志中加载历史会话记忆
+func (h *Harness) loadMemoriesFromDB() {
+	events, err := h.state.DB.ListSessionEvents(h.state.SessionID, types.SessionEventFilter{Limit: 100})
+	if err != nil {
+		return
+	}
+	for _, evt := range events {
+		if evt.Type == types.SessionEventMemory {
+			if data, ok := evt.Data.(map[string]any); ok {
+				if mem, ok2 := data["memory"].(string); ok2 && mem != "" {
+				h.state.SessionMemory = append(h.state.SessionMemory, mem)
+				if len(h.state.SessionMemory) >= 5 {
+					break
+				}
+			}
+		}
+		}
+	}
+}
+
+// extractSessionMemory extracts cross-session key learnings and persists them.
 func (h *Harness) extractSessionMemory() {
 	if len(h.state.Messages) < 2 {
 		return
 	}
-	nl := string([]byte{10}) // newline, avoids escape issues
+	nl := string([]byte{10})
 	for i := len(h.state.Messages) - 1; i >= 0 && i >= len(h.state.Messages)-5; i-- {
 		if h.state.Messages[i].Role != types.RoleAssistant {
 			continue
@@ -465,14 +485,22 @@ func (h *Harness) extractSessionMemory() {
 			if text, ok := part.(types.TextContent); ok && len(text.Text) > 100 {
 				for _, line := range strings.Split(text.Text, nl) {
 					line = strings.TrimSpace(line)
-					if len(line) < 20 || len(line) > 200 { continue }
+					if len(line) < 20 || len(line) > 200 {
+						continue
+					}
 					lower := strings.ToLower(line)
 					if strings.Contains(lower, "总结") || strings.Contains(lower, "建议") ||
 						strings.Contains(lower, "完成") || strings.Contains(lower, "修复") ||
 						strings.Contains(lower, "发现") || strings.Contains(lower, "关键") ||
 						strings.Contains(lower, "结论") {
 						h.state.SessionMemory = append(h.state.SessionMemory, line)
-						if len(h.state.SessionMemory) >= 5 { return }
+						// 持久化到事件日志
+						h.recordSessionEvent(types.SessionEventMemory, map[string]any{
+							"memory": line,
+						})
+						if len(h.state.SessionMemory) >= 5 {
+							return
+						}
 					}
 				}
 			}
@@ -664,7 +692,12 @@ func (h *Harness) runTurn(ctx context.Context) error {
 		h.mu.Unlock()
 	}
 
-	// 注入历史会话记忆（第 1 轮时）
+	// 注入历史会话记忆（第 1 轮时，从 DB 加载）
+	if h.state.TurnCount == 1 {
+		if len(h.state.SessionMemory) == 0 && h.state.DB != nil && h.state.SessionID != "" {
+			h.loadMemoriesFromDB()
+		}
+	}
 	if h.state.TurnCount == 1 && len(h.state.SessionMemory) > 0 {
 		memoryText := "[Previous Session Learnings]\n"
 		for _, m := range h.state.SessionMemory {

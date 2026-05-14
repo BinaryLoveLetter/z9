@@ -328,6 +328,7 @@ const (
 	SessionEventContextTransform SessionEventType = "context.transform"
 	SessionEventUsage            SessionEventType = "usage"
 	SessionEventError            SessionEventType = "error"
+	SessionEventMemory           SessionEventType = "session.memory"
 )
 
 // SessionEvent is the durable event-log unit used to replay or inspect a run.
