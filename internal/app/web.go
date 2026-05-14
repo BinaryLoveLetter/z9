@@ -5679,6 +5679,33 @@ function clearComposerInput(){
   setInfo('输入已清空');
 }
 
+
+var orchPollTimer=null;
+function startOrchPoll(runThreadId){
+  if(orchPollTimer)clearInterval(orchPollTimer);
+  orchPollTimer=setInterval(function(){
+    fetch('/api/agent/threads?session_id='+encodeURIComponent(SID||''))
+      .then(function(r){return r.json();})
+      .then(function(d){
+        var threads=d.threads||[];
+        if(threads.length===0)return;
+        var running=threads.filter(function(t){return t.status==='running'||t.status==='pending';});
+        var done=threads.filter(function(t){return t.status==='completed';});
+        var failed=threads.filter(function(t){return t.status==='failed'||t.status==='stopped';});
+        setInfo('编排: '+done.length+'/'+threads.length+' 完成'+(failed.length>0?', '+failed.length+' 失败':'')+(running.length>0?', '+running.length+' 运行中':''));
+        if(running.length===0){
+          stopOrchPoll();
+          refreshAgentThreads();
+          setInfo('编排完成: '+done.length+' 成功'+(failed.length>0?', '+failed.length+' 失败':''));
+        }
+      })
+      .catch(function(){stopOrchPoll();});
+  },3000);
+}
+function stopOrchPoll(){
+  if(orchPollTimer){clearInterval(orchPollTimer);orchPollTimer=null;}
+}
+
 function runManagedAgents(){
   if(!I||exited)return;
   var task=I.value.trim();
@@ -5705,7 +5732,7 @@ function runManagedAgents(){
     .then(function(r){if(r)return r.json();})
     .then(function(data){
       if(!data||!data.ok){setInfo('编排失败');return;}
-      setInfo('已启动 '+data.agent_count+' 个 Agent');
+      setInfo('已启动 '+data.agent_count+' 个 Agent');if(data.thread_id){startOrchPoll(data.thread_id);}
       if(data.threads&&data.threads.length>0){
         var names=data.threads.map(function(t){return t.agent_name+'('+t.agent_role+')';}).join(', ');
         setInfo('编排运行中: '+names);
