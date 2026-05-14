@@ -16,7 +16,7 @@ export default function TaskLauncher() {
   return (
     <div className="flex flex-col items-center justify-center py-12 px-4">
       <div className="text-lg font-bold mb-1" style={{ color: 'var(--text)' }}>
-        Z9 AI Coding Agent
+        Alaric
       </div>
       <div className="text-sm mb-6" style={{ color: 'var(--text2)' }}>
         你的 AI 编程智能体，可以直接描述任务开始

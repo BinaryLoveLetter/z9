@@ -11,9 +11,9 @@ import (
 	"sync"
 
 	"github.com/BurntSushi/toml"
-	"github.com/z9-ai/z9/internal/models"
-	"github.com/z9-ai/z9/internal/provider"
-	"github.com/z9-ai/z9/internal/types"
+	"github.com/alaric-ai/alaric/internal/models"
+	"github.com/alaric-ai/alaric/internal/provider"
+	"github.com/alaric-ai/alaric/internal/types"
 )
 
 // ============================================================================
@@ -39,19 +39,19 @@ type Config struct {
 	// 多 Provider（从配置文件加载的全部）
 	AllProviders []ProviderEntry `json:"all_providers"`
 
-	// Hooks（从项目 .z9.toml 加载）
+	// Hooks（从项目 .alaric.toml 加载）
 	Hooks        []HookConfig       `json:"hooks,omitempty"`
 	HookProfiles []string           `json:"hook_profiles,omitempty"`
 	HookIncludes []string           `json:"hook_includes,omitempty"`
 	HookDisabled []HookDisabledRule `json:"hook_disabled,omitempty"`
 
-	// Skills（从项目 .z9.toml 加载）
+	// Skills（从项目 .alaric.toml 加载）
 	SkillRoots []string `json:"skill_roots,omitempty"`
 
-	// MCP servers（从项目 .z9.toml 加载）
+	// MCP servers（从项目 .alaric.toml 加载）
 	MCPServers map[string]MCPServerConfig `json:"mcp_servers,omitempty"`
 
-	// LSP servers（从项目 .z9.toml 加载）
+	// LSP servers（从项目 .alaric.toml 加载）
 	LSPServers map[string]LSPServerConfig `json:"lsp_servers,omitempty"`
 
 	// 权限模式
@@ -86,7 +86,7 @@ type ProviderEntry struct {
 	ContextWindow int64               `json:"context_window,omitempty"`
 }
 
-// HookConfig 是 .z9.toml 中的 Hook 配置条目。
+// HookConfig 是 .alaric.toml 中的 Hook 配置条目。
 type HookConfig struct {
 	ID             string            `json:"id,omitempty" toml:"id"`
 	Name           string            `json:"name,omitempty" toml:"name"`
@@ -104,14 +104,14 @@ type HookConfig struct {
 	Enabled        *bool             `json:"enabled,omitempty" toml:"enabled"`
 }
 
-// HookSettingsConfig 是 .z9.toml 中的 Hook 加载控制配置。
+// HookSettingsConfig 是 .alaric.toml 中的 Hook 加载控制配置。
 type HookSettingsConfig struct {
 	Profiles []string `json:"profiles,omitempty" toml:"profiles"`
 	Include  []string `json:"include,omitempty" toml:"include"`
 	Includes []string `json:"includes,omitempty" toml:"includes"`
 }
 
-// HookDisabledRule 是 .z9.toml 中的 Hook 禁用规则。
+// HookDisabledRule 是 .alaric.toml 中的 Hook 禁用规则。
 type HookDisabledRule struct {
 	ID         string   `json:"id,omitempty" toml:"id"`
 	Name       string   `json:"name,omitempty" toml:"name"`
@@ -122,12 +122,12 @@ type HookDisabledRule struct {
 	Command    string   `json:"command,omitempty" toml:"command"`
 }
 
-// SkillsConfig 是 .z9.toml 中的 Skills 配置。
+// SkillsConfig 是 .alaric.toml 中的 Skills 配置。
 type SkillsConfig struct {
 	Roots []string `json:"roots,omitempty" toml:"roots"`
 }
 
-// MCPServerConfig 是 .z9.toml 中的 MCP server 配置。
+// MCPServerConfig 是 .alaric.toml 中的 MCP server 配置。
 type MCPServerConfig struct {
 	Command string            `json:"command" toml:"command"`
 	Args    []string          `json:"args,omitempty" toml:"args"`
@@ -135,12 +135,12 @@ type MCPServerConfig struct {
 	Enabled *bool             `json:"enabled,omitempty" toml:"enabled"`
 }
 
-// LSPConfig 是 .z9.toml 中的 LSP 配置。
+// LSPConfig 是 .alaric.toml 中的 LSP 配置。
 type LSPConfig struct {
 	Servers map[string]LSPServerConfig `json:"servers,omitempty" toml:"servers"`
 }
 
-// LSPServerConfig 是 .z9.toml 中的 LSP server 配置。
+// LSPServerConfig 是 .alaric.toml 中的 LSP server 配置。
 type LSPServerConfig struct {
 	Command      string   `json:"command,omitempty" toml:"command"`
 	Args         []string `json:"args,omitempty" toml:"args"`
@@ -150,7 +150,7 @@ type LSPServerConfig struct {
 	Enabled      *bool    `json:"enabled,omitempty" toml:"enabled"`
 }
 
-// ProjectConfig 是项目 .z9.toml 的非 Provider 配置集合。
+// ProjectConfig 是项目 .alaric.toml 的非 Provider 配置集合。
 type ProjectConfig struct {
 	MaxTurns            int
 	MaxToolCallsPerTurn int
@@ -194,7 +194,7 @@ type AutoDetectResult struct {
 }
 
 // AutoDetect 自动检测可用的 Provider
-// 按优先级依次检查: 1) 配置文件 .z9.toml  2) 环境变量
+// 按优先级依次检查: 1) 配置文件 .alaric.toml  2) 环境变量
 func AutoDetect() ([]ProviderEntry, *AutoDetectResult, error) {
 	// 1. 尝试读取配置文件
 	if entries, defaultProv, maxTurns, maxToolCalls := detectFromConfigFile(); len(entries) > 0 {
@@ -254,10 +254,10 @@ func detectFromEnv() (*AutoDetectResult, error) {
 		}, nil
 	}
 
-	return nil, fmt.Errorf("未检测到任何可用的 AI Provider。请设置 API Key 环境变量或创建 .z9.toml 配置文件")
+	return nil, fmt.Errorf("未检测到任何可用的 AI Provider。请设置 API Key 环境变量或创建 .alaric.toml 配置文件")
 }
 
-// detectFromConfigFile 从 .z9.toml 读取多 Provider 配置
+// detectFromConfigFile 从 .alaric.toml 读取多 Provider 配置
 func detectFromConfigFile() ([]ProviderEntry, string, int, int) {
 	dirs := []string{"."}
 	homeDir, err := os.UserHomeDir()
@@ -266,7 +266,7 @@ func detectFromConfigFile() ([]ProviderEntry, string, int, int) {
 	}
 
 	for _, dir := range dirs {
-		path := dir + "/.z9.toml"
+		path := dir + "/.alaric.toml"
 		data, err := os.ReadFile(path)
 		if err != nil {
 			continue
@@ -281,7 +281,7 @@ func detectFromConfigFile() ([]ProviderEntry, string, int, int) {
 	return nil, "", 0, 0
 }
 
-// z9TOMLConfig 对应 .z9.toml 文件结构
+// z9TOMLConfig 对应 .alaric.toml 文件结构
 type z9TOMLConfig struct {
 	DefaultProvider string                     `toml:"default_provider"`
 	Provider        map[string]z9TOMLProvider  `toml:"provider"`
@@ -308,7 +308,7 @@ type SandboxConfig struct {
 	Enabled *bool `toml:"enabled"`
 }
 
-// parseTOMLConfig 使用 BurntSushi/toml 解析 .z9.toml 配置
+// parseTOMLConfig 使用 BurntSushi/toml 解析 .alaric.toml 配置
 func parseTOMLConfig(content string) ([]ProviderEntry, string, int, int) {
 	var cfg z9TOMLConfig
 	if _, err := toml.Decode(content, &cfg); err != nil {
@@ -326,9 +326,9 @@ func parseTOMLConfig(content string) ([]ProviderEntry, string, int, int) {
 	return entries, cfg.DefaultProvider, cfg.MaxTurns, cfg.MaxToolCalls
 }
 
-// LoadProjectConfig 从项目 .z9.toml 读取非 Provider 配置。
+// LoadProjectConfig 从项目 .alaric.toml 读取非 Provider 配置。
 func LoadProjectConfig(workingDir string) (*ProjectConfig, error) {
-	path := filepath.Join(workingDir, ".z9.toml")
+	path := filepath.Join(workingDir, ".alaric.toml")
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, err
@@ -359,7 +359,7 @@ func LoadProjectConfig(workingDir string) (*ProjectConfig, error) {
 	return out, nil
 }
 
-// LoadProjectHooks 从项目 .z9.toml 读取 Hook 配置。
+// LoadProjectHooks 从项目 .alaric.toml 读取 Hook 配置。
 func LoadProjectHooks(workingDir string) ([]HookConfig, error) {
 	cfg, err := LoadProjectConfig(workingDir)
 	if err != nil {
@@ -368,7 +368,7 @@ func LoadProjectHooks(workingDir string) ([]HookConfig, error) {
 	return cfg.Hooks, nil
 }
 
-// LoadProjectHookConfig 从项目 .z9.toml 读取 Hook 配置和加载规则。
+// LoadProjectHookConfig 从项目 .alaric.toml 读取 Hook 配置和加载规则。
 func LoadProjectHookConfig(workingDir string) ([]HookConfig, HookSettingsConfig, []HookDisabledRule, error) {
 	cfg, err := LoadProjectConfig(workingDir)
 	if err != nil {
@@ -480,7 +480,7 @@ func normalizeMCPServers(servers map[string]MCPServerConfig) map[string]MCPServe
 	return out
 }
 
-// LoadProjectSkillRoots 从项目 .z9.toml 读取额外 Skills roots。
+// LoadProjectSkillRoots 从项目 .alaric.toml 读取额外 Skills roots。
 func LoadProjectSkillRoots(workingDir string) ([]string, error) {
 	cfg, err := LoadProjectConfig(workingDir)
 	if err != nil {
@@ -691,7 +691,7 @@ func Load(workingDir string, debug bool) (*Config, error) {
 			cfg.LSPServers = projectCfg.LSPServers
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
-		return nil, fmt.Errorf("读取 .z9.toml 项目配置失败: %w", err)
+		return nil, fmt.Errorf("读取 .alaric.toml 项目配置失败: %w", err)
 	}
 
 	return cfg, nil

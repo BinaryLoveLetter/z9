@@ -104,7 +104,7 @@ export default function MonacoEditor({ value, onChange, language, filename, read
       // Ctrl+Enter to send
       if (onSend) {
         editor.addAction({
-          id: 'z9-send',
+          id: 'alaric-send',
           label: 'Send to Z9',
           keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter],
           run: () => onSend(),
@@ -113,7 +113,7 @@ export default function MonacoEditor({ value, onChange, language, filename, read
       // Ctrl+S to save
       if (onSave) {
         editor.addAction({
-          id: 'z9-save',
+          id: 'alaric-save',
           label: 'Save File',
           keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS],
           run: () => onSave(),

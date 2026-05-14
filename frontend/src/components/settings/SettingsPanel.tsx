@@ -9,14 +9,14 @@ interface SettingsPanelProps {
 export default function SettingsPanel({ onClose }: SettingsPanelProps) {
   const theme = useSettingsStore((s) => s.theme)
   const toggleTheme = useSettingsStore((s) => s.toggleTheme)
-  const [apiToken, setApiToken] = useState(localStorage.getItem('z9_token') || '')
+  const [apiToken, setApiToken] = useState(localStorage.getItem('alaric_token') || '')
   const [saved, setSaved] = useState(false)
 
   const save = () => {
     if (apiToken) {
-      localStorage.setItem('z9_token', apiToken)
+      localStorage.setItem('alaric_token', apiToken)
     } else {
-      localStorage.removeItem('z9_token')
+      localStorage.removeItem('alaric_token')
     }
     setSaved(true)
     setTimeout(() => setSaved(false), 2000)

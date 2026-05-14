@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/z9-ai/z9/internal/schema"
-	"github.com/z9-ai/z9/internal/types"
+	"github.com/alaric-ai/alaric/internal/schema"
+	"github.com/alaric-ai/alaric/internal/types"
 )
 
 // ============================================================================

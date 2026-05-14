@@ -5,12 +5,12 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/z9-ai/z9/internal/types"
+	"github.com/alaric-ai/alaric/internal/types"
 )
 
 func TestLoadProjectHooksFromTOML(t *testing.T) {
 	workingDir := t.TempDir()
-	path := filepath.Join(workingDir, ".z9.toml")
+	path := filepath.Join(workingDir, ".alaric.toml")
 	content := `
 [[hooks]]
 event_name = "PreToolUse"
@@ -55,7 +55,7 @@ Z9_TEST_HOOK = "1"
 
 func TestLoadProjectHookConfigFromTOML(t *testing.T) {
 	workingDir := t.TempDir()
-	path := filepath.Join(workingDir, ".z9.toml")
+	path := filepath.Join(workingDir, ".alaric.toml")
 	content := `
 [hook_settings]
 profiles = ["default", "ci"]
@@ -98,13 +98,13 @@ enabled = true
 
 func TestLoadProjectHooksMissingFile(t *testing.T) {
 	if _, err := LoadProjectHooks(t.TempDir()); err == nil {
-		t.Fatal("expected missing .z9.toml error")
+		t.Fatal("expected missing .alaric.toml error")
 	}
 }
 
 func TestLoadProjectConfigFromTOML(t *testing.T) {
 	workingDir := t.TempDir()
-	path := filepath.Join(workingDir, ".z9.toml")
+	path := filepath.Join(workingDir, ".alaric.toml")
 	content := `
 max_turns = 12
 max_tool_calls_per_turn = 3
@@ -205,7 +205,7 @@ enabled = false
 
 func TestLoadProjectSkillRootsFromTOML(t *testing.T) {
 	workingDir := t.TempDir()
-	path := filepath.Join(workingDir, ".z9.toml")
+	path := filepath.Join(workingDir, ".alaric.toml")
 	content := `
 [skills]
 roots = ["team/skills", "./shared/skills", "team/skills"]
@@ -234,6 +234,6 @@ roots = ["team/skills", "./shared/skills", "team/skills"]
 
 func TestLoadProjectSkillRootsMissingFile(t *testing.T) {
 	if _, err := LoadProjectSkillRoots(t.TempDir()); err == nil {
-		t.Fatal("expected missing .z9.toml error")
+		t.Fatal("expected missing .alaric.toml error")
 	}
 }

@@ -31,13 +31,13 @@ export default function TerminalPanel() {
       }) as ITerminal
 
       term.open(containerRef.current)
-      term.writeln('\x1b[1;35mZ9 Terminal\x1b[0m')
+      term.writeln('\x1b[1;35mAlaric Terminal\x1b[0m')
       term.writeln('')
 
       // Connect WebSocket
       const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
       const wsUrl = `${protocol}//${location.host}/api/terminal`
-      const token = localStorage.getItem('z9_token') || ''
+      const token = localStorage.getItem('alaric_token') || ''
 
       try {
         const ws = new WebSocket(token ? `${wsUrl}?token=${encodeURIComponent(token)}` : wsUrl)

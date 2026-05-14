@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"testing"
 
-	"github.com/z9-ai/z9/internal/schema"
-	"github.com/z9-ai/z9/internal/tools"
-	"github.com/z9-ai/z9/internal/types"
+	"github.com/alaric-ai/alaric/internal/schema"
+	"github.com/alaric-ai/alaric/internal/tools"
+	"github.com/alaric-ai/alaric/internal/types"
 )
 
 type testTool struct {
@@ -36,7 +36,7 @@ func (t *testTool) CheckPermissions(input map[string]any, ctx types.ToolContext)
 }
 
 func TestServer_Initialize(t *testing.T) {
-	s := NewServer("z9-test", "1.0.0", nil)
+	s := NewServer("alaric-test", "1.0.0", nil)
 
 	params, _ := json.Marshal(InitializeParams{
 		ProtocolVersion: "2024-11-05",

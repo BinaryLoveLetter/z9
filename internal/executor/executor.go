@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/z9-ai/z9/internal/tools"
-	"github.com/z9-ai/z9/internal/types"
+	"github.com/alaric-ai/alaric/internal/tools"
+	"github.com/alaric-ai/alaric/internal/types"
 )
 
 // ============================================================================

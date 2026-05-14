@@ -6,8 +6,8 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 
-	"github.com/z9-ai/z9/internal/harness"
-	"github.com/z9-ai/z9/internal/types"
+	"github.com/alaric-ai/alaric/internal/harness"
+	"github.com/alaric-ai/alaric/internal/types"
 )
 
 // ============================================================================

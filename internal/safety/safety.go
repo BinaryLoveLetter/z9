@@ -6,8 +6,8 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/z9-ai/z9/internal/patch"
-	"github.com/z9-ai/z9/internal/vault"
+	"github.com/alaric-ai/alaric/internal/patch"
+	"github.com/alaric-ai/alaric/internal/vault"
 )
 
 // ============================================================================

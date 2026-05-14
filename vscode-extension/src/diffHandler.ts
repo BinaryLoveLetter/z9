@@ -19,7 +19,7 @@ export class DiffHandler {
     await vscode.commands.executeCommand('vscode.diff',
       this._originalUri,
       this._modifiedUri,
-      'Z9: Suggested Changes (Left: Original, Right: Modified)'
+      'Alaric: Suggested Changes (Left: Original, Right: Modified)'
     );
   }
 

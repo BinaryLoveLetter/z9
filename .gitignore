@@ -1,5 +1,5 @@
 # Binaries
-z9.exe
+alaric.exe
 *.exe
 *.exe~
 *.test
@@ -15,8 +15,8 @@ tmp_*
 debug_js.txt
 test-sse.html
 cmd/debug_api/
-z9_web.log
-z9_web.err
+alaric_web.log
+alaric_web.err
 
 # Local Claude Code settings (may contain sensitive info)
 .claude/settings.local.json

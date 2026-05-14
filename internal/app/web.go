@@ -25,15 +25,15 @@ import (
 	"unicode/utf8"
 
 	"github.com/google/uuid"
-	"github.com/z9-ai/z9/internal/agent"
-	"github.com/z9-ai/z9/internal/commands"
-	"github.com/z9-ai/z9/internal/config"
-	"github.com/z9-ai/z9/internal/goal"
-	"github.com/z9-ai/z9/internal/harness"
-	"github.com/z9-ai/z9/internal/provider"
-	"github.com/z9-ai/z9/internal/sandbox"
-	"github.com/z9-ai/z9/internal/types"
-	"github.com/z9-ai/z9/internal/vault"
+	"github.com/alaric-ai/alaric/internal/agent"
+	"github.com/alaric-ai/alaric/internal/commands"
+	"github.com/alaric-ai/alaric/internal/config"
+	"github.com/alaric-ai/alaric/internal/goal"
+	"github.com/alaric-ai/alaric/internal/harness"
+	"github.com/alaric-ai/alaric/internal/provider"
+	"github.com/alaric-ai/alaric/internal/sandbox"
+	"github.com/alaric-ai/alaric/internal/types"
+	"github.com/alaric-ai/alaric/internal/vault"
 )
 
 //go:embed dist/*
@@ -417,7 +417,7 @@ func securityHeaders(next http.Handler) http.Handler {
 
 // apiToken returns the configured API token (empty if auth is disabled).
 func apiToken() string {
-	return strings.TrimSpace(os.Getenv("Z9_API_TOKEN"))
+	return strings.TrimSpace(os.Getenv("ALARIC_API_TOKEN"))
 }
 
 // checkAPIToken validates the request against the configured API token.
@@ -517,7 +517,7 @@ func RunWeb(ctx context.Context, a *App, cfg *config.Config) error {
 	mux.HandleFunc("/", srv.handleIndex)
 
 	addr := webListenAddr()
-	fmt.Printf("Z9 Web: %s\n", webDisplayURL(addr))
+	fmt.Printf("Alaric Web: %s\n", webDisplayURL(addr))
 
 		handler := checkAPIToken(securityHeaders(mux))
 		server := &http.Server{
@@ -535,7 +535,7 @@ func RunWeb(ctx context.Context, a *App, cfg *config.Config) error {
 }
 
 func webListenAddr() string {
-	addr := strings.TrimSpace(os.Getenv("Z9_WEB_ADDR"))
+	addr := strings.TrimSpace(os.Getenv("ALARIC_WEB_ADDR"))
 	if addr == "" {
 		if apiToken() == "" {
 			return "127.0.0.1:9876"
@@ -2230,7 +2230,7 @@ func webWorkspaceSkipName(name string) bool {
 	if lower == "claude-code-rebuilt" || lower == "codex" || lower == "opencode" {
 		return true
 	}
-	if lower == ".z9.toml" || strings.HasPrefix(lower, ".z9.local") || lower == "z9.toml" {
+	if lower == ".alaric.toml" || strings.HasPrefix(lower, ".alaric.local") || lower == ".alaric.toml" {
 		return true
 	}
 	if lower == ".env" || strings.HasPrefix(lower, ".env.") || strings.HasSuffix(lower, ".env") {
@@ -5072,7 +5072,7 @@ const chatPage = `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<script>window.Z9_API_TOKEN=(function(){try{return new URLSearchParams(location.search).get('token')||localStorage.getItem('z9_token')||''}catch(e){return''}})()</script>
+<script>window.ALARIC_API_TOKEN=(function(){try{return new URLSearchParams(location.search).get('token')||localStorage.getItem('alaric_token')||''}catch(e){return''}})()</script>
 <script src="https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs/loader.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@5.3.0/css/xterm.css">
 <script src="https://cdn.jsdelivr.net/npm/xterm@5.3.0/lib/xterm.js"></script>
@@ -12408,7 +12408,7 @@ function closeTab(filename){
 }
 function activateTab(filename){
   activeTab=filename;var t=openTabs[filename];if(!t)return;
-  if(window.z9Editor){window.z9Editor.setValue(t.content||'');monaco.editor.setModelLanguage(window.z9Editor.getModel(),t.lang);}
+  if(window.alaricEditor){window.alaricEditor.setValue(t.content||'');monaco.editor.setModelLanguage(window.alaricEditor.getModel(),t.lang);}
   renderTabs();
 }
 function renderTabs(){
@@ -12435,7 +12435,7 @@ function initMonacoEditor(){
   require.config({paths:{vs:'https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs'}});
   require(['vs/editor/editor.main'],function(){
     var inp=document.getElementById('inp');
-    window.z9Editor=monaco.editor.create(container,{
+    window.alaricEditor=monaco.editor.create(container,{
       value:'',language:'plaintext',theme:'vs-dark',
       fontSize:13,fontFamily:'var(--mono),Consolas,monospace',
       minimap:{enabled:false},lineNumbers:'on',scrollBeyondLastLine:false,
@@ -12444,19 +12444,19 @@ function initMonacoEditor(){
       scrollbar:{vertical:'hidden',horizontal:'hidden'}
     });
     // Sync editor content to hidden textarea
-    window.z9Editor.onDidChangeModelContent(function(){
-      var val=window.z9Editor.getValue();inp.value=val;onComposerInput();
+    window.alaricEditor.onDidChangeModelContent(function(){
+      var val=window.alaricEditor.getValue();inp.value=val;onComposerInput();
     });
     // Hook send: Ctrl+Enter from editor
-    window.z9Editor.addAction({id:'z9-send',label:'Send to Z9',
+    window.alaricEditor.addAction({id:'alaric-send',label:'Send to Z9',
       keybindings:[monaco.KeyMod.CtrlCmd|monaco.KeyCode.Enter],
       run:function(){if(typeof send==='function')send();}
     });
     // Set initial height
     container.style.height='200px';
     // Expose get/set for backward compat
-    window.getEditorValue=function(){return window.z9Editor.getValue();};
-    window.setEditorValue=function(v){window.z9Editor.setValue(v);inp.value=v;};
+    window.getEditorValue=function(){return window.alaricEditor.getValue();};
+    window.setEditorValue=function(v){window.alaricEditor.setValue(v);inp.value=v;};
   });
 }
 function openDiffView(filename,original,modified){
@@ -12489,14 +12489,14 @@ function toggleTerminal(){
   if(typeof Terminal!=='undefined'){
     var t=new Terminal({theme:{background:'#0d1117',foreground:'#c9d1d9'},fontSize:13,fontFamily:'var(--mono),monospace',rows:15});
     t.open(document.getElementById('termBody'));
-    t.write('Z9 Terminal - connected via bash tool
+    t.write('Alaric Terminal - connected via bash tool
 
 $ ');
     window.z9Terminal=t;
   }
 }
 function esc(s){if(s==null)return'';var d=document.createElement('div');d.textContent=String(s);return d.innerHTML;}
-var _origFetch=window.fetch;window.fetch=function(u,o){o=o||{};o.headers=o.headers||{};var t=window.Z9_API_TOKEN;if(t&&!o.headers['Authorization']){o.headers['Authorization']='Bearer '+t}return _origFetch(u,o)};
+var _origFetch=window.fetch;window.fetch=function(u,o){o=o||{};o.headers=o.headers||{};var t=window.ALARIC_API_TOKEN;if(t&&!o.headers['Authorization']){o.headers['Authorization']='Bearer '+t}return _origFetch(u,o)};
 
 function showKeyboardHelp(){
   var d=document.createElement('div');d.id='kbdHelp';

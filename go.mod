@@ -1,4 +1,4 @@
-module github.com/z9-ai/z9
+module github.com/alaric-ai/alaric
 
 go 1.26
 

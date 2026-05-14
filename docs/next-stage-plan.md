@@ -237,14 +237,14 @@ P0 已完成：
 - Hook 引擎已记录已加载处理器摘要和最近执行诊断，诊断不记录工具输入、stdin 或 env 值。
 - `/doctor` 已显示 Hooks 加载数量、事件分布和最近执行结果。
 - Web `/api/status` 与 Runtime 面板已显示 Hooks 状态。
-- `.z9.toml` 已支持 `[[hooks]]` 配置，并会与 `.z9/hooks.json` 一起加载。
+- `.alaric.toml` 已支持 `[[hooks]]` 配置，并会与 `.z9/hooks.json` 一起加载。
 
 已覆盖测试：
 
 - Pre hook deny 阻断执行。
 - Post hook 在工具执行后触发并收到结果。
 - Hook 摘要统计、执行诊断记录与 Web/命令层状态暴露。
-- `.z9.toml` Hook 配置解析、source path 回填和 App 注册。
+- `.alaric.toml` Hook 配置解析、source path 回填和 App 注册。
 
 剩余工作：
 
@@ -290,13 +290,13 @@ P0 已完成：
 
 目标：
 
-- 扩展 `.z9.toml` 字段：permission、sandbox、max turns、hooks、skills roots、mcp servers。
+- 扩展 `.alaric.toml` 字段：permission、sandbox、max turns、hooks、skills roots、mcp servers。
 - 提供 `.z9.example.toml`。
 - 加载 `.z9/hooks.json`。
 
 交付状态：
 
-- 已完成：`.z9.toml` 支持 `permission_mode`、`max_turns`、`max_tool_calls_per_turn`、`[sandbox].enabled`、hooks、hook settings、hook disabled、skills roots 和 MCP servers。
+- 已完成：`.alaric.toml` 支持 `permission_mode`、`max_turns`、`max_tool_calls_per_turn`、`[sandbox].enabled`、hooks、hook settings、hook disabled、skills roots 和 MCP servers。
 - 已完成：`Config.Load` 会统一合并项目级非 Provider 配置，避免 hooks 与 skills roots 重复解析。
 - 已完成：`.z9.example.toml` 提供无真实密钥的 sandbox、hooks、skills roots 和 MCP servers 示例。
 
@@ -318,7 +318,7 @@ P0 已完成：
 - 已完成：Skills prompt 多次获取保持稳定，不会因 renderer 预算复用导致后续注入为空。
 - 已完成：`/doctor` 会显示已加载 Skills 数量、scope 分布和前 5 个 Skill 摘要。
 - 已完成：Web `/api/status` 返回 `skills` 摘要字段，Runtime 面板展示 Skills 数量、scope 和已加载列表。
-- 已完成：`.z9.toml` 支持 `[skills].roots` 配置额外 Skills roots，相对路径会按项目根目录解析，并与默认 `.z9/skills` 合并去重。
+- 已完成：`.alaric.toml` 支持 `[skills].roots` 配置额外 Skills roots，相对路径会按项目根目录解析，并与默认 `.z9/skills` 合并去重。
 - 已完成：新增 `/skills` 本地命令，TUI/Web/CLI 可通过统一命令层查看已加载 Skills 列表。
 - 已完成：TUI 状态栏常驻展示 Skills 已加载数量。
 
@@ -344,7 +344,7 @@ P0 已完成：
 剩余工作：
 
 - LSP server 依赖本机命令可用，缺少时记录 disabled reason 并降级跳过。
-- 暂未支持从 `.z9.toml` 自定义 LSP server 配置。
+- 暂未支持从 `.alaric.toml` 自定义 LSP server 配置。
 
 ## 暂不优先
 
@@ -426,12 +426,12 @@ P0 已完成：
 - 已完成：Hooks 配置支持 JSON 里的 `timeout` 字符串或 `timeout_ms` / `timeout_seconds` 数值字段。
 - 已完成：缺失 `.z9/hooks.json` 时会静默跳过，不影响应用启动。
 - 已完成：Hook 摘要和最近执行诊断已暴露到 `/doctor`、Web `/api/status` 与 Web Runtime 面板。
-- 已完成：`.z9.toml` 支持 `[[hooks]]` 配置，App 初始化时会与 `.z9/hooks.json` 合并加载。
+- 已完成：`.alaric.toml` 支持 `[[hooks]]` 配置，App 初始化时会与 `.z9/hooks.json` 合并加载。
 - 已完成：新增 `.z9.example.toml`，提供无真实密钥的 provider 与 Hook 示例。
 - 待完成：Hooks 配置尚未支持 profiles / include / 禁用规则。
 
 ## 2026-05-10 Hooks profiles/include/禁用规则状态更新
-- 已完成：`.z9.toml` 支持 `[hook_settings]` profiles、include/includes 和 `[[hook_disabled]]` 禁用规则。
+- 已完成：`.alaric.toml` 支持 `[hook_settings]` profiles、include/includes 和 `[[hook_disabled]]` 禁用规则。
 - 已完成：`.z9/hooks.json` 支持 profiles/active_profiles、include/includes、disabled，并按文件目录解析相对 include，避免循环加载。
 - 已完成：Hook 条目支持 id、name、profile/profiles、enabled、disabled；旧配置默认兼容。
 - 已完成：Hook summary 暴露 id/name/profiles 以便诊断，同时继续不暴露 env/stdin。
@@ -575,8 +575,8 @@ P0 已完成：
 执行步骤：
 - 定位 `internal/tui/tui.go` 中所有 `Model` 值接收器和返回值复制点。
 - 将 Bubble Tea `Init` / `Update` / `View` 以及内部渲染方法改为指针接收器，避免复制包含 `sync.Mutex` 的结构体。
-- 检查 `cmd/z9/main.go` 和 TUI 单测中 `NewModel` / `tea.NewProgram` 的使用方式，保证指针模型仍实现 `tea.Model`。
-- 验证 `go test -count=1 ./internal/tui ./cmd/z9`、`go vet ./...`、`go test ./...`。
+- 检查 `cmd/alaric/main.go` 和 TUI 单测中 `NewModel` / `tea.NewProgram` 的使用方式，保证指针模型仍实现 `tea.Model`。
+- 验证 `go test -count=1 ./internal/tui ./cmd/alaric`、`go vet ./...`、`go test ./...`。
 
 ### 2. Goal Scheduler 自动消费队列
 
@@ -599,7 +599,7 @@ P0 已完成：
 
 ### 3. MCP servers 运行链路接入
 
-目标：让 `.z9.toml` 中已解析的 MCP server 配置进入运行时，完成进程启动、工具发现和工具注册的最小闭环。
+目标：让 `.alaric.toml` 中已解析的 MCP server 配置进入运行时，完成进程启动、工具发现和工具注册的最小闭环。
 
 状态：已完成。
 
@@ -620,7 +620,7 @@ P0 已完成：
 
 ### 4. LSP 自定义配置
 
-目标：允许用户通过 `.z9.toml` 自定义 LSP server 命令、参数和文件匹配规则，同时保留默认懒启动行为。
+目标：允许用户通过 `.alaric.toml` 自定义 LSP server 命令、参数和文件匹配规则，同时保留默认懒启动行为。
 
 执行步骤：
 - 扩展 config schema，支持 `[lsp.servers.<name>]` 的 command、args、extensions、enabled 等字段。
@@ -648,7 +648,7 @@ P0 已完成：
 - Item 5 Web workbench enhancement: next remaining item.
 
 Item 4 delivery:
-- `.z9.toml` supports `[lsp.servers.<name>]` with command, args, language id, extensions, file patterns, and enabled state.
+- `.alaric.toml` supports `[lsp.servers.<name>]` with command, args, language id, extensions, file patterns, and enabled state.
 - LSP runtime merges project server definitions over defaults, keeps default fallback behavior, and supports disabling default servers by name.
 - `/doctor` and Web `/api/status` expose per-server source, command, state, patterns, and error summaries.
 - Verified with targeted package tests, full test suite, `go vet ./...`, and `git diff --check`.

@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/z9-ai/z9/internal/types"
+	"github.com/alaric-ai/alaric/internal/types"
 )
 
 func TestProcessStream_MultiToolCalls(t *testing.T) {

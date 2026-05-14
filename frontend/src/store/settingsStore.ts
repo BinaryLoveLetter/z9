@@ -12,20 +12,20 @@ interface SettingsState {
 }
 
 export const useSettingsStore = create<SettingsState>((set) => ({
-  theme: (localStorage.getItem('z9-theme') as 'dark' | 'light') || 'dark',
-  inspectorCollapsed: localStorage.getItem('z9-inspector-collapsed') === 'true',
+  theme: (localStorage.getItem('alaric-theme') as 'dark' | 'light') || 'dark',
+  inspectorCollapsed: localStorage.getItem('alaric-inspector-collapsed') === 'true',
   terminalVisible: false,
   sidebarTab: 'sessions',
   toggleTheme: () =>
     set((s) => {
       const next = s.theme === 'dark' ? 'light' : 'dark'
-      localStorage.setItem('z9-theme', next)
+      localStorage.setItem('alaric-theme', next)
       document.documentElement.className = next
       return { theme: next }
     }),
   toggleInspector: () =>
     set((s) => {
-      localStorage.setItem('z9-inspector-collapsed', String(!s.inspectorCollapsed))
+      localStorage.setItem('alaric-inspector-collapsed', String(!s.inspectorCollapsed))
       return { inspectorCollapsed: !s.inspectorCollapsed }
     }),
   toggleTerminal: () => set((s) => ({ terminalVisible: !s.terminalVisible })),

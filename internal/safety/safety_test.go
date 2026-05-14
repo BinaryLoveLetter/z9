@@ -3,7 +3,7 @@ package safety
 import (
 	"testing"
 
-	"github.com/z9-ai/z9/internal/patch"
+	"github.com/alaric-ai/alaric/internal/patch"
 )
 
 func TestFileChecker_DenySystemFile(t *testing.T) {

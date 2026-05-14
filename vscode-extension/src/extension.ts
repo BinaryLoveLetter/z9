@@ -63,7 +63,7 @@ export function activate(context: vscode.ExtensionContext) {
   // Status bar
   const statusBar = vscode.window.createStatusBarItem(vscode.StatusBarAlignment.Left, 100);
   statusBar.text = '$(hubot) Z9';
-  statusBar.tooltip = 'Z9 AI Coding Agent — Connected';
+  statusBar.tooltip = 'Alaric — Connected';
   statusBar.command = 'z9.openChat';
   statusBar.show();
   context.subscriptions.push(statusBar);

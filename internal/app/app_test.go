@@ -9,18 +9,18 @@ import (
 	"testing"
 	"time"
 
-	"github.com/z9-ai/z9/internal/commands"
-	"github.com/z9-ai/z9/internal/config"
-	"github.com/z9-ai/z9/internal/db"
-	"github.com/z9-ai/z9/internal/goal"
-	"github.com/z9-ai/z9/internal/hooks"
-	"github.com/z9-ai/z9/internal/lsp"
-	"github.com/z9-ai/z9/internal/mcp"
-	"github.com/z9-ai/z9/internal/provider"
-	"github.com/z9-ai/z9/internal/sandbox"
-	"github.com/z9-ai/z9/internal/skills"
-	"github.com/z9-ai/z9/internal/tools"
-	"github.com/z9-ai/z9/internal/types"
+	"github.com/alaric-ai/alaric/internal/commands"
+	"github.com/alaric-ai/alaric/internal/config"
+	"github.com/alaric-ai/alaric/internal/db"
+	"github.com/alaric-ai/alaric/internal/goal"
+	"github.com/alaric-ai/alaric/internal/hooks"
+	"github.com/alaric-ai/alaric/internal/lsp"
+	"github.com/alaric-ai/alaric/internal/mcp"
+	"github.com/alaric-ai/alaric/internal/provider"
+	"github.com/alaric-ai/alaric/internal/sandbox"
+	"github.com/alaric-ai/alaric/internal/skills"
+	"github.com/alaric-ai/alaric/internal/tools"
+	"github.com/alaric-ai/alaric/internal/types"
 )
 
 func TestPlanInteractivePrompt_LocalCommandDoesNotRunHarness(t *testing.T) {
@@ -559,7 +559,7 @@ func TestLSPConfigsFromProjectConvertsExtensions(t *testing.T) {
 func TestAllToolsIncludesMCPTools(t *testing.T) {
 	manager := mcp.NewManager(context.Background(), map[string]config.MCPServerConfig{
 		"fake": {
-			Command: "missing-z9-mcp-server",
+			Command: "missing-alaric-mcp-server",
 		},
 	})
 	defer manager.Close()
@@ -757,7 +757,7 @@ func TestGoalSchedulerStopsCleanly(t *testing.T) {
 
 func TestLoadHookConfigFromProject(t *testing.T) {
 	workingDir := t.TempDir()
-	hookDir := filepath.Join(workingDir, ".z9")
+	hookDir := filepath.Join(workingDir, ".alaric")
 	if err := os.MkdirAll(hookDir, 0700); err != nil {
 		t.Fatalf("MkdirAll failed: %v", err)
 	}
@@ -808,14 +808,14 @@ func TestLoadHookConfigFromTOML(t *testing.T) {
 	if len(summary.Handlers) != 1 {
 		t.Fatalf("handlers = %d, want 1", len(summary.Handlers))
 	}
-	if summary.Handlers[0].SourcePath != filepath.Join(workingDir, ".z9.toml") {
+	if summary.Handlers[0].SourcePath != filepath.Join(workingDir, ".alaric.toml") {
 		t.Fatalf("SourcePath = %q", summary.Handlers[0].SourcePath)
 	}
 }
 
 func TestLoadHookConfigCombinesTOMLAndJSON(t *testing.T) {
 	workingDir := t.TempDir()
-	hookDir := filepath.Join(workingDir, ".z9")
+	hookDir := filepath.Join(workingDir, ".alaric")
 	if err := os.MkdirAll(hookDir, 0700); err != nil {
 		t.Fatalf("MkdirAll failed: %v", err)
 	}
@@ -857,7 +857,7 @@ func TestLoadHookConfigCombinesTOMLAndJSON(t *testing.T) {
 
 func TestLoadHookConfigSupportsProfilesIncludesAndDisabledRules(t *testing.T) {
 	workingDir := t.TempDir()
-	hookDir := filepath.Join(workingDir, ".z9")
+	hookDir := filepath.Join(workingDir, ".alaric")
 	if err := os.MkdirAll(hookDir, 0700); err != nil {
 		t.Fatalf("MkdirAll failed: %v", err)
 	}
@@ -998,7 +998,7 @@ func TestSessionRecommendUsesRecentMessages(t *testing.T) {
 
 func TestBuildServiceContextIncludesSkillSummary(t *testing.T) {
 	workingDir := t.TempDir()
-	skillDir := filepath.Join(workingDir, ".z9", "skills", "project-rule")
+	skillDir := filepath.Join(workingDir, ".alaric", "skills", "project-rule")
 	if err := os.MkdirAll(skillDir, 0700); err != nil {
 		t.Fatalf("MkdirAll failed: %v", err)
 	}
@@ -1049,7 +1049,7 @@ func TestProjectSkillRootsCombinesDefaultAndConfigRoots(t *testing.T) {
 	roots := projectSkillRoots(workingDir, []string{extra, extra})
 
 	want := []string{
-		filepath.Join(workingDir, ".z9", "skills"),
+		filepath.Join(workingDir, ".alaric", "skills"),
 		extra,
 	}
 	if len(roots) != len(want) {
@@ -1064,7 +1064,7 @@ func TestProjectSkillRootsCombinesDefaultAndConfigRoots(t *testing.T) {
 
 func TestNewHarnessInjectsProjectSkills(t *testing.T) {
 	workingDir := t.TempDir()
-	skillDir := filepath.Join(workingDir, ".z9", "skills", "project-rule")
+	skillDir := filepath.Join(workingDir, ".alaric", "skills", "project-rule")
 	if err := os.MkdirAll(skillDir, 0700); err != nil {
 		t.Fatalf("MkdirAll failed: %v", err)
 	}

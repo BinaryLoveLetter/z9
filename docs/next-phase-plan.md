@@ -14,7 +14,7 @@
 - [ ] 实现分层压缩策略：system prompt 永远保留，工具结果优先压缩，用户消息优先保留
 - [ ] 工具结果压缩：长输出截断 + 保留关键行（错误行、文件路径、行号）
 - [ ] 添加 `--verbose` 模式，显示每轮 token 消耗
-- [ ] 压缩阈值可配置（`.z9.toml` 的 `[compaction]` 段）
+- [ ] 压缩阈值可配置（`.alaric.toml` 的 `[compaction]` 段）
 
 **涉及文件：** `internal/harness/harness.go`
 

@@ -15,14 +15,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/z9-ai/z9/internal/agent"
-	"github.com/z9-ai/z9/internal/commands"
-	"github.com/z9-ai/z9/internal/config"
-	"github.com/z9-ai/z9/internal/db"
-	"github.com/z9-ai/z9/internal/goal"
-	"github.com/z9-ai/z9/internal/harness"
-	"github.com/z9-ai/z9/internal/provider"
-	"github.com/z9-ai/z9/internal/types"
+	"github.com/alaric-ai/alaric/internal/agent"
+	"github.com/alaric-ai/alaric/internal/commands"
+	"github.com/alaric-ai/alaric/internal/config"
+	"github.com/alaric-ai/alaric/internal/db"
+	"github.com/alaric-ai/alaric/internal/goal"
+	"github.com/alaric-ai/alaric/internal/harness"
+	"github.com/alaric-ai/alaric/internal/provider"
+	"github.com/alaric-ai/alaric/internal/types"
 )
 
 func TestPlanWebStart_ClearCommandIsLocal(t *testing.T) {
@@ -736,7 +736,7 @@ func TestWebHistorySummaryRetainsSanitizedRunsAndDiagnostics(t *testing.T) {
 		Command: "go test ./internal/app",
 		Status:  "failed",
 		Packages: []webTestPackageInfo{{
-			Package:  "github.com/z9-ai/z9/internal/app",
+			Package:  "github.com/alaric-ai/alaric/internal/app",
 			Status:   "failed",
 			Duration: "0.12s",
 		}},
@@ -936,7 +936,7 @@ func TestHandleWorkspaceTreeSkipsSensitiveFiles(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, ".env"), []byte("API_"+"KEY=local-example-value\n"), 0600); err != nil {
 		t.Fatalf("write env: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, ".z9.toml"), []byte("provider_config\n"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, ".alaric.toml"), []byte("provider_config\n"), 0600); err != nil {
 		t.Fatalf("write z9 config: %v", err)
 	}
 	if err := os.WriteFile(filepath.Join(dir, "secret-token.txt"), []byte("secret\n"), 0600); err != nil {
@@ -966,7 +966,7 @@ func TestHandleWorkspaceTreeSkipsSensitiveFiles(t *testing.T) {
 	if !got.OK || !workspaceEntryExists(got.Entries, "README.md") {
 		t.Fatalf("expected README in tree: %#v", got)
 	}
-	for _, blocked := range []string{".env", ".z9.toml", "secret-token.txt", ".git", ".git/config", "opencode"} {
+	for _, blocked := range []string{".env", ".alaric.toml", "secret-token.txt", ".git", ".git/config", "opencode"} {
 		if workspaceEntryExists(got.Entries, blocked) {
 			t.Fatalf("sensitive path %q should not be exposed: %#v", blocked, got.Entries)
 		}
@@ -1663,7 +1663,7 @@ func TestHarnessEventToMapToolResultIncludesGoTestSummary(t *testing.T) {
 		Data: harness.ToolResultData{
 			CallID:  "call-test",
 			Name:    "bash",
-			Content: "ok  \tgithub.com/z9-ai/z9/internal/app\t0.12s\nFAIL\tgithub.com/z9-ai/z9/internal/web\t0.01s\n--- FAIL: TestThing (0.00s)\n",
+			Content: "ok  \tgithub.com/alaric-ai/alaric/internal/app\t0.12s\nFAIL\tgithub.com/alaric-ai/alaric/internal/web\t0.01s\n--- FAIL: TestThing (0.00s)\n",
 			IsError: true,
 		},
 	}, state)
@@ -1693,9 +1693,9 @@ func TestHarnessEventToMapToolResultIncludesGoTestJSONSummary(t *testing.T) {
 	}, state)
 
 	output := strings.Join([]string{
-		`{"Action":"run","Package":"github.com/z9-ai/z9/internal/app","Test":"TestThing"}`,
-		`{"Action":"output","Package":"github.com/z9-ai/z9/internal/app","Test":"TestThing","Output":"--- FAIL: TestThing (0.00s)\n"}`,
-		`{"Action":"fail","Package":"github.com/z9-ai/z9/internal/app","Elapsed":0.12}`,
+		`{"Action":"run","Package":"github.com/alaric-ai/alaric/internal/app","Test":"TestThing"}`,
+		`{"Action":"output","Package":"github.com/alaric-ai/alaric/internal/app","Test":"TestThing","Output":"--- FAIL: TestThing (0.00s)\n"}`,
+		`{"Action":"fail","Package":"github.com/alaric-ai/alaric/internal/app","Elapsed":0.12}`,
 	}, "\n")
 	resultEvt := harnessEventToMapWithState(harness.Event{
 		Type: harness.EventToolResult,
@@ -2785,22 +2785,22 @@ func TestChatPageManagedAgentDraftEntryMarkers(t *testing.T) {
 }
 
 func TestWebListenAddrFromEnvironment(t *testing.T) {
-	t.Setenv("Z9_WEB_ADDR", "")
-	t.Setenv("Z9_API_TOKEN", "test")
+	t.Setenv("ALARIC_WEB_ADDR", "")
+	t.Setenv("ALARIC_API_TOKEN", "test")
 	if got := webListenAddr(); got != ":9876" {
 		t.Fatalf("default web listen addr with token = %q, want :9876", got)
 	}
-	t.Setenv("Z9_API_TOKEN", "")
+	t.Setenv("ALARIC_API_TOKEN", "")
 	if got := webListenAddr(); got != "127.0.0.1:9876" {
 		t.Fatalf("default web listen addr without token = %q, want 127.0.0.1:9876", got)
 	}
 
-	t.Setenv("Z9_WEB_ADDR", "19987")
+	t.Setenv("ALARIC_WEB_ADDR", "19987")
 	if got := webListenAddr(); got != ":19987" {
 		t.Fatalf("numeric web listen addr = %q, want :19987", got)
 	}
 
-	t.Setenv("Z9_WEB_ADDR", "127.0.0.1:19988")
+	t.Setenv("ALARIC_WEB_ADDR", "127.0.0.1:19988")
 	if got := webListenAddr(); got != "127.0.0.1:19988" {
 		t.Fatalf("host web listen addr = %q", got)
 	}

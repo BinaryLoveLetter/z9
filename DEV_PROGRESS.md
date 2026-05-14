@@ -1,8 +1,8 @@
-# Z9 AI 编程智能体 - 开发进度
+# Alaric - 开发进度
 
 ## 项目信息
 - **技术栈**: Go 1.23.0 + React 19 + TypeScript 5.8 + Tailwind CSS 4 + Bubble Tea TUI + SQLite + Chromedp
-- **模块路径**: github.com/z9-ai/z9
+- **模块路径**: github.com/alaric-ai/alaric
 - **开始日期**: 2026-05-07
 - **最后更新**: 2026-05-15 (凌晨)
 
@@ -27,7 +27,7 @@
 - **摘要**:
   1. 交互式权限审批（Allow/Allow Session/Deny，TUI + Web 双向支持）
   2. 会话历史（DB 持久化、恢复、推荐）
-  3. 配置体系（`.z9.toml` 完整字段、`.z9.example.toml`、`.z9/hooks.json` 合并加载）
+  3. 配置体系（`.alaric.toml` 完整字段、`.z9.example.toml`、`.z9/hooks.json` 合并加载）
   4. Skills 注入（项目级 `.z9/skills/*/skill.md` 扫描 + 渲染 + system prompt 注入）
   5. LSP 诊断注入（Manager 生命周期、工具执行后刷新、诊断上下文注入）
   6. Web 工作台化（Sessions/Chat/Runtime/Workspace/Commands 面板）
@@ -83,7 +83,7 @@
 ### Phase 6.2: 多 Agent 安全启动入口 ✅
 - **日期**: 2026-05-13
 - **提交**: `bd626af`
-- **摘要**: Web 欢迎区与 Command Center 增加“多 Agent 处理当前任务”入口，先生成可编辑协作草稿，不自动发送、不自动运行；同时支持 `Z9_WEB_ADDR` 备用监听地址，便于不打断现有 9876 服务时做 smoke 验证。
+- **摘要**: Web 欢迎区与 Command Center 增加“多 Agent 处理当前任务”入口，先生成可编辑协作草稿，不自动发送、不自动运行；同时支持 `ALARIC_WEB_ADDR` 备用监听地址，便于不打断现有 9876 服务时做 smoke 验证。
 
 ### Phase 6.3: 事件卡片复盘增强 ✅
 - **日期**: 2026-05-13
@@ -99,7 +99,7 @@
 
 ### 1M 上下文窗口 + 可配置化 ✅
 - **日期**: 2026-05-14
-- **摘要**: Claude 4 / OpenRouter 模型 ContextWindow 升级到 1M；ProviderConfig 新增 ContextWindow 字段；.z9.toml 支持 context_window 配置；任意模型可通过配置文件覆盖上下文大小。
+- **摘要**: Claude 4 / OpenRouter 模型 ContextWindow 升级到 1M；ProviderConfig 新增 ContextWindow 字段；.alaric.toml 支持 context_window 配置；任意模型可通过配置文件覆盖上下文大小。
 
 ### 前端双轨重构 (Web + TUI) 启动 ✅
 - **日期**: 2026-05-14
@@ -120,7 +120,7 @@
 
 | 服务 | 配置文件 | 环境变量 | 状态 |
 |------|---------|---------|------|
-| DeepSeek | `.z9.toml` → `[provider.deepseek]` | 本地环境 | ✅ 已配置 |
+| DeepSeek | `.alaric.toml` → `[provider.deepseek]` | 本地环境 | ✅ 已配置 |
 
 ## 需手动操作事项
 > AI 无法执行、需要用户手动操作的事项。
@@ -158,7 +158,7 @@
 ### 2026-05-14（1M 上下文 + 可配置化）
 - Claude Sonnet 4 / Opus 4 / OpenRouter 模型 ContextWindow 升级到 1,048,576 (1M)。
 - ProviderConfig 新增 ContextWindow 字段，支持配置覆盖。
-- .z9.toml provider 段新增 context_window 字段 ("1M"/"200K"/"1048576")。
+- .alaric.toml provider 段新增 context_window 字段 ("1M"/"200K"/"1048576")。
 - parseContextWindow() 解析人类可读格式。
 
 ### 2026-05-14（Computer Use — BrowserTool）
@@ -253,17 +253,17 @@
 - 事件详情统一使用前端脱敏逻辑，覆盖 `sk-...`、Bearer 值、常见 key/token/secret/password 赋值与 JSON 字段形态。
 - 新增回归测试：`TestChatPageManagedAgentEventCardMarkers`，覆盖卡片样式、折叠、错误优先、定位、详情展开、脱敏标记与不自动发送保护。
 - 验证通过：`go test -count=1 ./internal/app`、`go test -count=1 ./internal/agent`、`go test -count=1 ./...`、`go vet ./...`、`go build ./...`、`git diff --check`、diff/staged 密钥扫描。
-- HTTP smoke：在不停止现有 `localhost:9876` 服务的情况下，用 `Z9_WEB_ADDR=127.0.0.1:19988` 启动当前构建，确认 `/ping` 返回 `ok`，首页包含事件卡片标记，嵌入脚本解析通过，`/api/status` 未发现 key-like 值。
+- HTTP smoke：在不停止现有 `localhost:9876` 服务的情况下，用 `ALARIC_WEB_ADDR=127.0.0.1:19988` 启动当前构建，确认 `/ping` 返回 `ok`，首页包含事件卡片标记，嵌入脚本解析通过，`/api/status` 未发现 key-like 值。
 
 ### 2026-05-13（Phase 6.2 多 Agent 安全启动入口）
 - 欢迎区新增“多 Agent”快捷入口，Command Center 新增“多 Agent 处理当前任务”项。
 - 新增 `multiAgentPromptFromInput` / `draftMultiAgentTask`，将当前输入包装为 coordinator、explorer、worker、tester、reviewer 协作草稿。
 - 草稿明确要求保护用户改动、不写入或提交 API Key / Token / 密码 / 私密值、不自动提交、不自动推送，并通过 `setDraftSource` 标记“只填入输入框，不会自动运行”。
 - Command Center 增加 `multi-agent` 类型、Agent 分组、排序优先级、组内数量限制与搜索别名。
-- Web 运行增加 `Z9_WEB_ADDR` 覆盖，默认仍为 `:9876`，用于本地已有服务占用时启动当前构建做验证。
+- Web 运行增加 `ALARIC_WEB_ADDR` 覆盖，默认仍为 `:9876`，用于本地已有服务占用时启动当前构建做验证。
 - 新增回归测试：`TestChatPageManagedAgentDraftEntryMarkers`、`TestWebListenAddrFromEnvironment`、`TestWebDisplayURL`。
 - 验证通过：`go test -count=1 ./internal/app`、`go test -count=1 ./internal/agent`、`go test -count=1 ./...`、`go vet ./...`、`go build ./...`、`git diff --check`、diff 级密钥扫描。
-- HTTP smoke：在不停止现有 `localhost:9876` 服务的情况下，用 `Z9_WEB_ADDR=127.0.0.1:19987` 启动当前构建，确认 `/ping` 返回 `ok`，首页包含多 Agent 草稿入口标记，嵌入脚本解析通过，`/api/status` 未发现 key-like 值。
+- HTTP smoke：在不停止现有 `localhost:9876` 服务的情况下，用 `ALARIC_WEB_ADDR=127.0.0.1:19987` 启动当前构建，确认 `/ping` 返回 `ok`，首页包含多 Agent 草稿入口标记，嵌入脚本解析通过，`/api/status` 未发现 key-like 值。
 - 浏览器自动化：内置浏览器连接超时，本轮以 HTTP smoke + 脚本解析覆盖页面服务与脚本可用性。
 
 ### 2026-05-13（Phase 6.1 Agent 事件复盘联动）

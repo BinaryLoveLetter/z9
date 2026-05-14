@@ -3,8 +3,8 @@ package tools
 import (
 	"testing"
 
-	"github.com/z9-ai/z9/internal/permission"
-	"github.com/z9-ai/z9/internal/types"
+	"github.com/alaric-ai/alaric/internal/permission"
+	"github.com/alaric-ai/alaric/internal/types"
 )
 
 func TestResolveSafePath_RejectsEscape(t *testing.T) {

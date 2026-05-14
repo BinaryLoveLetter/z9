@@ -83,8 +83,8 @@ git diff --check
 
 ### Smoke
 
-- 现有 `localhost:9876` 已有旧 `z9-web` 进程占用，本轮未停止用户现有服务。
-- 使用 `Z9_WEB_ADDR=127.0.0.1:19988` 启动当前构建。
+- 现有 `localhost:9876` 已有旧 `alaric-web` 进程占用，本轮未停止用户现有服务。
+- 使用 `ALARIC_WEB_ADDR=127.0.0.1:19988` 启动当前构建。
 - `/ping` 返回 `ok`。
 - 首页包含 `eventTimelineRows`、`eventRowHTML`、`错误优先`、`查看详情`、`data-positions`、`evt-pos-`、`jumpToEventPosition`、`eventSafeText` 等标记。
 - 嵌入脚本通过 Node `new Function(...)` 解析。
@@ -117,7 +117,7 @@ git diff --check
    - 新增 `draftMultiAgentTask`，只填入输入框并显示草稿来源，不自动发送、不自动运行真实编排。
    - 入口复用既有 `setDraftSource` 提示，用户需要检查后再手动发送。
 4. 本地 Web 验证便利性
-   - 新增 `Z9_WEB_ADDR` 监听地址覆盖；默认仍为 `:9876`。
+   - 新增 `ALARIC_WEB_ADDR` 监听地址覆盖；默认仍为 `:9876`。
    - 当 `localhost:9876` 已被旧服务占用时，可用备用端口启动当前构建做 smoke。
 
 ### 自检结果
@@ -136,8 +136,8 @@ git diff --check
 
 ### Smoke
 
-- 现有 `localhost:9876` 已有旧 `z9-web` 进程占用，本轮未停止用户现有服务。
-- 使用 `Z9_WEB_ADDR=127.0.0.1:19987` 启动当前构建。
+- 现有 `localhost:9876` 已有旧 `alaric-web` 进程占用，本轮未停止用户现有服务。
+- 使用 `ALARIC_WEB_ADDR=127.0.0.1:19987` 启动当前构建。
 - `/ping` 返回 `ok`。
 - 首页包含 `draftMultiAgentTask`、`multiAgentPromptFromInput`、`多 Agent 处理当前任务`、`multi-agent-draft` 等标记。
 - 嵌入脚本通过 Node `new Function(...)` 解析。
@@ -262,18 +262,18 @@ git diff --check
 ### 已知限制
 
 - LSP server 仍依赖本机已安装的语言服务器；缺少时只记录 disabled reason，不阻断主任务。
-- 当前按文件后缀选择默认语言服务器，尚未支持 `.z9.toml` 自定义 LSP servers。
+- 当前按文件后缀选择默认语言服务器，尚未支持 `.alaric.toml` 自定义 LSP servers。
 
 ## 2026-05-10 P1 配置体系补齐 MCP servers 字段
 
 ### 完成内容
 
 1. 项目配置聚合
-   - 新增 `LoadProjectConfig`，统一读取 `.z9.toml` 中的 max turns、permission、sandbox、hooks、skills roots 和 MCP servers。
+   - 新增 `LoadProjectConfig`，统一读取 `.alaric.toml` 中的 max turns、permission、sandbox、hooks、skills roots 和 MCP servers。
    - `Config.Load` 复用项目配置聚合结果，避免 hooks 与 skills roots 分别重复解析。
    - `[sandbox].enabled` 可覆盖运行时 `SandboxEnabled`。
 2. MCP servers 配置字段
-   - `Config` 新增 `MCPServers` 字段，`.z9.toml` 支持 `[mcp_servers.<name>]`。
+   - `Config` 新增 `MCPServers` 字段，`.alaric.toml` 支持 `[mcp_servers.<name>]`。
    - MCP server 配置支持 `command`、`args`、`env`、`enabled`，加载时会清理空名称、空命令、重复/空参数和空 env key。
    - `.z9.example.toml` 增加无敏感值的 filesystem MCP 示例。
 3. 兼容性
@@ -327,8 +327,8 @@ go test -count=1 ./internal/app ./internal/tui
 ### 完成内容
 
 1. Hooks 加载规则扩展
-   - `.z9.toml` 新增 `[hook_settings]`，支持 `profiles`、`include` / `includes`。
-   - `.z9.toml` 新增 `[[hook_disabled]]`，可按 id、name、event_name、profile、source_path、command 禁用 Hook。
+   - `.alaric.toml` 新增 `[hook_settings]`，支持 `profiles`、`include` / `includes`。
+   - `.alaric.toml` 新增 `[[hook_disabled]]`，可按 id、name、event_name、profile、source_path、command 禁用 Hook。
    - JSON `.z9/hooks.json` 支持 `profiles` / `active_profiles`、`include` / `includes`、`disabled`，include 会按当前文件目录解析相对路径并避免循环加载。
 2. Hook 条目扩展
    - Hook handler 支持 `id`、`name`、`profile` / `profiles`、`enabled`、`disabled`。
@@ -349,7 +349,7 @@ go test -count=1 ./internal/hooks ./internal/config ./internal/app ./internal/co
 ### 已知限制
 
 - 禁用规则是加载期过滤，不提供运行中动态切换 profile。
-- include 文件当前支持 JSON Hook 配置；TOML include 仍通过 `.z9.toml` 顶层配置承载。
+- include 文件当前支持 JSON Hook 配置；TOML include 仍通过 `.alaric.toml` 顶层配置承载。
 
 
 ## 2026-05-10 P1 Linux/macOS 平台沙箱增强
@@ -543,7 +543,7 @@ go test ./internal/app ./internal/commands ./internal/tools ./internal/sandbox
 ### 已知限制
 
 - 权限 `ask` 仍是保守拒绝，还没有接入 TUI/Web 交互式审批。
-- Hooks 还没有从 `.z9.toml` 或 `.z9/hooks.json` 加载配置。
+- Hooks 还没有从 `.alaric.toml` 或 `.z9/hooks.json` 加载配置。
 - `/goal` 仍是最小可用接入，尚未驱动完整自主循环。
 - Web 会话仍以内存为主，尚未迁移到 DB 历史会话。
 
@@ -620,7 +620,7 @@ go test ./...
 ### 已知限制
 
 - Web Allow Session 仍是内存缓存，刷新服务后失效。
-- 权限规则还没有持久化写回 `.z9.toml` 或 DB。
+- 权限规则还没有持久化写回 `.alaric.toml` 或 DB。
 - Web 审批预览仍是基础文本，尚未提供 edit/patch 的结构化 diff。
 
 ## 2026-05-10 P2 Web v0.2 工作台化
@@ -802,7 +802,7 @@ go test ./...
 
 3. TUI 权限持久化
    - TUI `PermissionBroker` 增加可选 `PermissionStore`。
-   - `cmd/z9` 创建真实 Harness 和 session 后，会把 DB 与 session id 注入 TUI broker。
+   - `cmd/alaric` 创建真实 Harness 和 session 后，会把 DB 与 session id 注入 TUI broker。
    - TUI Allow Session 写回 DB，后续同一 session 的同一工具输入自动放行。
 
 ### 新增测试
@@ -852,7 +852,7 @@ go test -count=1 ./internal/db ./internal/app ./internal/tui
 ### 自检结果
 
 ```powershell
-go test -count=1 ./internal/commands ./internal/harness ./internal/tui ./internal/app ./cmd/z9
+go test -count=1 ./internal/commands ./internal/harness ./internal/tui ./internal/app ./cmd/alaric
 ```
 
 结果：全部通过。
@@ -889,7 +889,7 @@ go test -count=1 ./internal/commands ./internal/harness ./internal/tui ./interna
 ### 自检结果
 
 ```powershell
-go test -count=1 ./internal/app ./internal/commands ./cmd/z9
+go test -count=1 ./internal/app ./internal/commands ./cmd/alaric
 go test ./...
 git diff --check
 ```
@@ -959,7 +959,7 @@ go test -count=1 ./internal/app
 ### 自检结果
 
 ```powershell
-go test -count=1 ./internal/commands ./internal/app ./internal/tui ./cmd/z9
+go test -count=1 ./internal/commands ./internal/app ./internal/tui ./cmd/alaric
 ```
 
 结果：全部通过。
@@ -1075,15 +1075,15 @@ git diff --check
 
 ### 已知限制
 
-- 暂未从 `.z9.toml` 配置额外 skills roots。
+- 暂未从 `.alaric.toml` 配置额外 skills roots。
 - TUI 当前通过统一 `/doctor` 查看 Skills 状态，尚未提供独立常驻面板。
 
-## 2026-05-10 P2 `.z9.toml` Skills Roots 配置
+## 2026-05-10 P2 `.alaric.toml` Skills Roots 配置
 
 ### 完成内容
 
 1. 配置解析
-   - `.z9.toml` 新增 `[skills].roots` 配置，可声明额外 Skills roots。
+   - `.alaric.toml` 新增 `[skills].roots` 配置，可声明额外 Skills roots。
    - 相对路径会按项目工作目录解析为绝对路径。
    - 空路径、`.` 和重复路径会被过滤，Windows 卷名大小写差异会去重。
 
@@ -1170,7 +1170,7 @@ go test -count=1 ./internal/hooks ./internal/app
 
 ### 已知限制
 
-- 还未从 `.z9.toml` 加载 Hooks 配置。
+- 还未从 `.alaric.toml` 加载 Hooks 配置。
 - 还未把 hook 诊断日志暴露给 TUI/Web。
 
 ## 2026-05-10 P1 Hook 诊断可见性
@@ -1208,21 +1208,21 @@ git diff --check
 
 ### 已知限制
 
-- 还未从 `.z9.toml` 加载 Hooks 配置。
+- 还未从 `.alaric.toml` 加载 Hooks 配置。
 
-## 2026-05-10 P1 `.z9.toml` Hooks 配置
+## 2026-05-10 P1 `.alaric.toml` Hooks 配置
 
 ### 完成内容
 
 1. TOML 配置读取
-   - `internal/config` 新增 `HookConfig`，支持 `.z9.toml` 中的 `[[hooks]]` 数组配置。
+   - `internal/config` 新增 `HookConfig`，支持 `.alaric.toml` 中的 `[[hooks]]` 数组配置。
    - 支持 `event_name`、`command`、`matcher`、`timeout`、`timeout_ms`、`timeout_seconds` 和 `[hooks.env]`。
-   - 从 `.z9.toml` 读取的 Hook 会回填 `source_path`，方便 `/doctor` 和 Web 状态诊断。
+   - 从 `.alaric.toml` 读取的 Hook 会回填 `source_path`，方便 `/doctor` 和 Web 状态诊断。
 
 2. App 加载链路
-   - `App.loadHookConfig` 现在会先注册 `.z9.toml` 中的 Hooks，再兼容加载 `.z9/hooks.json`。
+   - `App.loadHookConfig` 现在会先注册 `.alaric.toml` 中的 Hooks，再兼容加载 `.z9/hooks.json`。
    - 两个来源可以合并加载，便于项目逐步迁移配置。
-   - `Config.Load` 会读取项目 `.z9.toml` 的 Hooks，缺失文件仍按现有行为跳过。
+   - `Config.Load` 会读取项目 `.alaric.toml` 的 Hooks，缺失文件仍按现有行为跳过。
 
 3. 示例文件
    - 新增 `.z9.example.toml`，展示 provider 与 Hook 配置格式。
@@ -1230,9 +1230,9 @@ git diff --check
 
 ### 新增测试
 
-- `.z9.toml` Hook 配置解析、env 字段和 source path 回填。
-- App 从 `.z9.toml` 注册 Hook。
-- App 合并加载 `.z9.toml` 与 `.z9/hooks.json` 两个来源。
+- `.alaric.toml` Hook 配置解析、env 字段和 source path 回填。
+- App 从 `.alaric.toml` 注册 Hook。
+- App 合并加载 `.alaric.toml` 与 `.z9/hooks.json` 两个来源。
 
 ### 自检结果
 
@@ -1274,7 +1274,7 @@ git diff --check
 ### 自检结果
 
 ```powershell
-go test -count=1 ./internal/app ./internal/commands ./cmd/z9
+go test -count=1 ./internal/app ./internal/commands ./cmd/alaric
 go test ./...
 git diff --check
 ```
@@ -1316,7 +1316,7 @@ go test -count=1 ./internal/skills ./internal/app ./internal/harness
 
 ### 已知限制
 
-- 暂未从 `.z9.toml` 配置额外 skills roots。
+- 暂未从 `.alaric.toml` 配置额外 skills roots。
 - 暂未在 Web/TUI 状态面板展示已加载 Skills 列表。
 
 ## 2026-05-10 P2 LSP 诊断摘要注入
@@ -1371,7 +1371,7 @@ go test -count=1 ./internal/app ./internal/lsp ./internal/harness
 ### 自检结果
 
 ```powershell
-go test -count=1 ./internal/commands ./internal/app ./internal/tui ./cmd/z9
+go test -count=1 ./internal/commands ./internal/app ./internal/tui ./cmd/alaric
 ```
 
 结果：全部通过。
@@ -1605,13 +1605,13 @@ git diff --check
    - `chatView`、`renderMessages`、`renderInputLine` 同步改为指针接收器，消除渲染路径中的锁复制。
 
 2. 启动入口适配
-   - `cmd/z9` 直接把 `*Model` 传给 `tea.NewProgram`。
+   - `cmd/alaric` 直接把 `*Model` 传给 `tea.NewProgram`。
    - 现有 TUI 单测继续通过，说明 session 恢复、Goal resume、Skills 状态栏行为保持兼容。
 
 ### 自检结果
 
 ```powershell
-go test -count=1 ./internal/tui ./cmd/z9
+go test -count=1 ./internal/tui ./cmd/alaric
 go vet ./...
 go test ./...
 git diff --check
@@ -1663,7 +1663,7 @@ git diff --check
 ### 完成内容
 
 1. MCP manager 接入
-   - 新增 `mcp.Manager`，按 `.z9.toml` 中的 MCP server 配置启动 enabled server。
+   - 新增 `mcp.Manager`，按 `.alaric.toml` 中的 MCP server 配置启动 enabled server。
    - 单个 server 启动、初始化或工具发现失败时只记录状态与错误摘要，不阻断 App 主流程。
    - App shutdown 会关闭已连接的 MCP 子进程。
 
@@ -1698,7 +1698,7 @@ git diff --check
 ### Completed
 
 1. Project-level LSP schema
-   - `.z9.toml` now supports `[lsp.servers.<name>]` with `command`, `args`, `language_id`, `extensions`, `file_patterns`, and `enabled`.
+   - `.alaric.toml` now supports `[lsp.servers.<name>]` with `command`, `args`, `language_id`, `extensions`, `file_patterns`, and `enabled`.
    - Disabled server entries are retained so a project can turn off a default server without providing a command.
    - Extension entries such as `.go` and `go` are normalized into file patterns at App startup.
 2. Runtime merge and status
@@ -2064,7 +2064,7 @@ Result: all checks passed.
 
 1. DeepSeek V4 configuration
    - Set local user environment variable `DEEPSEEK_API_KEY`.
-   - Kept `.z9.toml` `api_key` empty so no credential is stored in the repository.
+   - Kept `.alaric.toml` `api_key` empty so no credential is stored in the repository.
    - Switched project DeepSeek model configuration to `deepseek-v4-pro`.
    - Updated the built-in DeepSeek default model to `deepseek-v4-pro`.
 2. Provider smoke check
@@ -2189,7 +2189,7 @@ Browser and API smoke:
 ### Verification
 
 ```powershell
-git check-ignore -v z9.exe~ z9_web.err z9_web.log opencode/
+git check-ignore -v alaric.exe~ alaric_web.err alaric_web.log opencode/
 git diff --check
 ```
 
@@ -2275,7 +2275,7 @@ Browser smoke:
 - Reloaded the in-app browser and opened Status -> Workspace.
 - Confirmed Files, Preview, and Git sections render with zero console errors.
 - Confirmed core project entries such as `internal`, `cmd`, and `docs` are visible.
-- Confirmed local config and external reference directories such as `.z9.toml`, `opencode`, and `claude-code-rebuilt` are not exposed in the Workspace browser.
+- Confirmed local config and external reference directories such as `.alaric.toml`, `opencode`, and `claude-code-rebuilt` are not exposed in the Workspace browser.
 
 Secret scan:
 - Scanned the code diff for key-like `sk-...`, bearer-token, and direct credential assignment patterns.
@@ -3951,7 +3951,7 @@ Secret handling:
    - OpenRouter Claude Sonnet 4: 200K → 1,048,576
    - GPT-4.1 系列、Gemini 系列: 已是 1M，不变
 
-2. **可配置上下文窗口** (`.z9.toml` → `ProviderConfig` → `Model.ContextWindow`)
+2. **可配置上下文窗口** (`.alaric.toml` → `ProviderConfig` → `Model.ContextWindow`)
    - `internal/provider/provider.go`: `ProviderConfig` 新增 `ContextWindow int64`
    - `internal/config/config.go`:
      - `z9TOMLProvider` 新增 `context_window` TOML 字段
@@ -4072,33 +4072,33 @@ Secret handling:
 8. **构建脚本**: scripts/build.bat + build.sh (npm build → embed → go build)
 
 ### 验证
--  +  + ?   	github.com/z9-ai/z9/cmd/z9	[no test files]
-?   	github.com/z9-ai/z9/frontend/node_modules/flatted/golang/pkg/flatted	[no test files]
-ok  	github.com/z9-ai/z9/internal/agent	(cached)
-ok  	github.com/z9-ai/z9/internal/app	6.898s
-ok  	github.com/z9-ai/z9/internal/commands	(cached)
-ok  	github.com/z9-ai/z9/internal/config	(cached)
-ok  	github.com/z9-ai/z9/internal/db	(cached)
-ok  	github.com/z9-ai/z9/internal/executor	(cached)
-ok  	github.com/z9-ai/z9/internal/goal	(cached)
-ok  	github.com/z9-ai/z9/internal/harness	(cached)
-ok  	github.com/z9-ai/z9/internal/hooks	(cached)
-ok  	github.com/z9-ai/z9/internal/lsp	(cached)
-ok  	github.com/z9-ai/z9/internal/mcp	(cached)
-?   	github.com/z9-ai/z9/internal/models	[no test files]
-ok  	github.com/z9-ai/z9/internal/patch	(cached)
-ok  	github.com/z9-ai/z9/internal/permission	(cached)
-ok  	github.com/z9-ai/z9/internal/provider	(cached)
-ok  	github.com/z9-ai/z9/internal/safety	(cached)
-ok  	github.com/z9-ai/z9/internal/sandbox	(cached)
-ok  	github.com/z9-ai/z9/internal/schema	(cached)
-ok  	github.com/z9-ai/z9/internal/skills	(cached)
-ok  	github.com/z9-ai/z9/internal/tools	(cached)
-ok  	github.com/z9-ai/z9/internal/tui	0.333s
-?   	github.com/z9-ai/z9/internal/types	[no test files]
-ok  	github.com/z9-ai/z9/internal/vault	(cached)
-?   	github.com/z9-ai/z9/workspace/cmd/hello	[no test files]
-?   	github.com/z9-ai/z9/workspace/hello	[no test files] 全通过
+-  +  + ?   	github.com/alaric-ai/alaric/cmd/alaric	[no test files]
+?   	github.com/alaric-ai/alaric/frontend/node_modules/flatted/golang/pkg/flatted	[no test files]
+ok  	github.com/alaric-ai/alaric/internal/agent	(cached)
+ok  	github.com/alaric-ai/alaric/internal/app	6.898s
+ok  	github.com/alaric-ai/alaric/internal/commands	(cached)
+ok  	github.com/alaric-ai/alaric/internal/config	(cached)
+ok  	github.com/alaric-ai/alaric/internal/db	(cached)
+ok  	github.com/alaric-ai/alaric/internal/executor	(cached)
+ok  	github.com/alaric-ai/alaric/internal/goal	(cached)
+ok  	github.com/alaric-ai/alaric/internal/harness	(cached)
+ok  	github.com/alaric-ai/alaric/internal/hooks	(cached)
+ok  	github.com/alaric-ai/alaric/internal/lsp	(cached)
+ok  	github.com/alaric-ai/alaric/internal/mcp	(cached)
+?   	github.com/alaric-ai/alaric/internal/models	[no test files]
+ok  	github.com/alaric-ai/alaric/internal/patch	(cached)
+ok  	github.com/alaric-ai/alaric/internal/permission	(cached)
+ok  	github.com/alaric-ai/alaric/internal/provider	(cached)
+ok  	github.com/alaric-ai/alaric/internal/safety	(cached)
+ok  	github.com/alaric-ai/alaric/internal/sandbox	(cached)
+ok  	github.com/alaric-ai/alaric/internal/schema	(cached)
+ok  	github.com/alaric-ai/alaric/internal/skills	(cached)
+ok  	github.com/alaric-ai/alaric/internal/tools	(cached)
+ok  	github.com/alaric-ai/alaric/internal/tui	0.333s
+?   	github.com/alaric-ai/alaric/internal/types	[no test files]
+ok  	github.com/alaric-ai/alaric/internal/vault	(cached)
+?   	github.com/alaric-ai/alaric/workspace/cmd/hello	[no test files]
+?   	github.com/alaric-ai/alaric/workspace/hello	[no test files] 全通过
 
 ---
 
@@ -4116,7 +4116,7 @@ ok  	github.com/z9-ai/z9/internal/vault	(cached)
 8. **侧栏扩展**: 新增文件标签, 显示工作目录 Go 文件列表
 
 ### 验证
--  + ok  	github.com/z9-ai/z9/internal/tui	(cached) (8 测试全通过)
+-  + ok  	github.com/alaric-ai/alaric/internal/tui	(cached) (8 测试全通过)
 
 ### 当前位置
 - Web Phase 1 全部完成 (Vite + React 19 + TS + Tailwind + SSE + Monaco + Terminal)

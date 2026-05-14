@@ -11,9 +11,9 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
-	"github.com/z9-ai/z9/internal/commands"
-	"github.com/z9-ai/z9/internal/harness"
-	"github.com/z9-ai/z9/internal/types"
+	"github.com/alaric-ai/alaric/internal/commands"
+	"github.com/alaric-ai/alaric/internal/harness"
+	"github.com/alaric-ai/alaric/internal/types"
 )
 
 // Page 页面标识
@@ -1146,7 +1146,7 @@ func (m *Model) renderSidebar(w int) string {
 		Width(w).
 		Align(lipgloss.Center).
 		Padding(0, 0, 1, 0)
-	sb.WriteString(headerStyle.Render("Z9 控制台") + "\n")
+	sb.WriteString(headerStyle.Render("Alaric 控制台") + "\n")
 
 	tabs := []struct {
 		name string
@@ -1283,7 +1283,7 @@ func (m *Model) renderSidebarAgent(w int) string {
 	mutedStyle := lipgloss.NewStyle().Foreground(MutedColor)
 
 	sb.WriteString(labelStyle.Render("系统提示词") + "\n")
-	sb.WriteString(mutedStyle.Render("Z9 AI 编程智能体 — 帮助完成软件工程任务，使用简体中文回复。") + "\n\n")
+	sb.WriteString(mutedStyle.Render("Alaric — 帮助完成软件工程任务，使用简体中文回复。") + "\n\n")
 
 	sb.WriteString(labelStyle.Render("注入技能") + "\n")
 	if m.services != nil && m.services.SkillSummary != nil {
@@ -1643,7 +1643,7 @@ func (h HelpModel) View(width, height int) string {
 		BorderForeground(PrimaryColor)
 
 	var sb strings.Builder
-	sb.WriteString(HeaderStyle.Render("Z9 AI 编程智能体"))
+	sb.WriteString(HeaderStyle.Render("Alaric"))
 	sb.WriteString("\n\n")
 
 	items := [][2]string{
@@ -1690,7 +1690,7 @@ func generateDemoResponse(input string) string {
 	lower := strings.ToLower(input)
 	switch {
 	case strings.Contains(lower, "hello") || strings.Contains(lower, "你好"):
-		return "你好！我是 Z9 AI 编程智能体。\n\n我可以帮你：\n- 编写和修改代码\n- 搜索和浏览代码库\n- 执行 shell 命令\n- 进行代码审查\n\n当前项目集成了三个顶级 AI 编程工具的精华：\n- Claude Code 的框架层（工具调用+编排+权限）\n- Codex CLI 的引擎层（精确编辑+安全+Goal 驱动）\n- OpenCode 的适配层（多模型+LSP+持久化）\n\n有什么可以帮你的？"
+		return "你好！我是 Alaric。\n\n我可以帮你：\n- 编写和修改代码\n- 搜索和浏览代码库\n- 执行 shell 命令\n- 进行代码审查\n\n当前项目集成了三个顶级 AI 编程工具的精华：\n- Claude Code 的框架层（工具调用+编排+权限）\n- Codex CLI 的引擎层（精确编辑+安全+Goal 驱动）\n- OpenCode 的适配层（多模型+LSP+持久化）\n\n有什么可以帮你的？"
 
 	case strings.Contains(lower, "help") || strings.Contains(lower, "帮助"):
 		return "可用命令：\n\n`/help` — 显示帮助信息\n`/exit` — 退出程序\n`/clear` — 清空对话历史\n\n可用工具：\n- `read` — 读取文件\n- `write` — 写入文件\n- `edit` — 精确编辑（Git风格）\n- `patch` — 精确编辑（Codex风格，内容锚定）\n- `bash` — 执行 shell 命令\n- `grep` — 正则搜索\n- `glob` — 文件匹配\n- `ls` — 列出目录"
@@ -1699,7 +1699,7 @@ func generateDemoResponse(input string) string {
 		return "我可以帮你处理代码相关任务。\n\n请告诉我你需要什么：\n1. 读取某个文件\n2. 搜索特定代码模式\n3. 执行代码重构\n4. 进行代码审查\n5. 编写新功能\n\n直接描述你的需求即可。"
 
 	default:
-		return fmt.Sprintf("收到你的消息：「%s」\n\n我是 Z9 AI 编程智能体。当前处于 Demo 模式，消息由本地模板生成。\n\n配置 API Key 后即可连接真实的 LLM：\n  export OPENAI_API_KEY=sk-...\n  export ANTHROPIC_API_KEY=sk-ant-...\n\n然后重新启动即可使用真实的 AI 能力。", input)
+		return fmt.Sprintf("收到你的消息：「%s」\n\n我是 Alaric。当前处于 Demo 模式，消息由本地模板生成。\n\n配置 API Key 后即可连接真实的 LLM：\n  export OPENAI_API_KEY=sk-...\n  export ANTHROPIC_API_KEY=sk-ant-...\n\n然后重新启动即可使用真实的 AI 能力。", input)
 	}
 }
 

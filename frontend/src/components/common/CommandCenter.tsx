@@ -78,8 +78,8 @@ export default function CommandCenter() {
 
   useEffect(() => {
     const handler = () => toggle()
-    document.addEventListener('z9-open-command-center', handler)
-    return () => document.removeEventListener('z9-open-command-center', handler)
+    document.addEventListener('alaric-open-command-center', handler)
+    return () => document.removeEventListener('alaric-open-command-center', handler)
   }, [toggle])
 
   useEffect(() => {
@@ -128,9 +128,9 @@ export default function CommandCenter() {
 
   const execute = (item: CommandItem) => {
     item.action()
-    if (item.id === 'toggle-theme') document.dispatchEvent(new Event('z9-toggle-theme'))
-    if (item.id === 'toggle-inspector') document.dispatchEvent(new Event('z9-toggle-inspector'))
-    if (item.id === 'toggle-terminal') document.dispatchEvent(new Event('z9-toggle-terminal'))
+    if (item.id === 'toggle-theme') document.dispatchEvent(new Event('alaric-toggle-theme'))
+    if (item.id === 'toggle-inspector') document.dispatchEvent(new Event('alaric-toggle-inspector'))
+    if (item.id === 'toggle-terminal') document.dispatchEvent(new Event('alaric-toggle-terminal'))
   }
 
   const handleKeyDown = (e: React.KeyboardEvent) => {

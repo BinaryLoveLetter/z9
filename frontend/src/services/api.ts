@@ -5,7 +5,7 @@ async function request<T = unknown>(
   path: string,
   body?: unknown
 ): Promise<T> {
-  const token = localStorage.getItem('z9_token') || ''
+  const token = localStorage.getItem('alaric_token') || ''
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
   }
@@ -32,7 +32,7 @@ export const api = {
   get: <T = unknown>(path: string) => request<T>('GET', path),
   post: <T = unknown>(path: string, body?: unknown) => request<T>('POST', path, body),
   postForm: async (path: string, body: Record<string, string>) => {
-    const token = localStorage.getItem('z9_token') || ''
+    const token = localStorage.getItem('alaric_token') || ''
     const fd = new FormData()
     Object.entries(body).forEach(([k, v]) => fd.append(k, v))
     const res = await fetch(`${API_BASE}${path}`, {
@@ -51,7 +51,7 @@ export function createSSEStream(
   onDone: () => void,
   onError: (err: Error) => void
 ): AbortController {
-  const token = localStorage.getItem('z9_token') || ''
+  const token = localStorage.getItem('alaric_token') || ''
   const controller = new AbortController()
 
   fetch(`${API_BASE}/stream?request_id=${requestId}`, {

@@ -13,9 +13,9 @@ import (
 	"sync"
 	"time"
 
-	"github.com/z9-ai/z9/internal/goal"
-	"github.com/z9-ai/z9/internal/models"
-	"github.com/z9-ai/z9/internal/types"
+	"github.com/alaric-ai/alaric/internal/goal"
+	"github.com/alaric-ai/alaric/internal/models"
+	"github.com/alaric-ai/alaric/internal/types"
 )
 
 // ============================================================================
@@ -1020,7 +1020,7 @@ type initHandler struct{}
 func (h *initHandler) Handle(ctx context.Context, args []string, sessionCtx CommandContext) (CommandResult, error) {
 	projectName := strings.Join(args, " ")
 	if projectName == "" {
-		projectName = "z9-project"
+		projectName = "alaric-project"
 	}
 
 	wd := sessionCtx.WorkingDir
@@ -1765,7 +1765,7 @@ type helpHandler struct{}
 
 func (h *helpHandler) Handle(ctx context.Context, args []string, sessionCtx CommandContext) (CommandResult, error) {
 	return CommandResult{
-		Content: `Z9 AI 编程智能体
+		Content: `Alaric
 
 命令列表:
   /goal     <描述>   启动目标驱动的自主编程循环

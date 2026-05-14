@@ -10,8 +10,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/z9-ai/z9/internal/schema"
-	"github.com/z9-ai/z9/internal/types"
+	"github.com/alaric-ai/alaric/internal/schema"
+	"github.com/alaric-ai/alaric/internal/types"
 )
 
 // AstTool searches Go source code by structure (AST), not text.

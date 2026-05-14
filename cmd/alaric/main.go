@@ -9,11 +9,11 @@ import (
 
 	tea "github.com/charmbracelet/bubbletea"
 
-	"github.com/z9-ai/z9/internal/app"
-	"github.com/z9-ai/z9/internal/config"
-	"github.com/z9-ai/z9/internal/harness"
-	"github.com/z9-ai/z9/internal/tui"
-	"github.com/z9-ai/z9/internal/types"
+	"github.com/alaric-ai/alaric/internal/app"
+	"github.com/alaric-ai/alaric/internal/config"
+	"github.com/alaric-ai/alaric/internal/harness"
+	"github.com/alaric-ai/alaric/internal/tui"
+	"github.com/alaric-ai/alaric/internal/types"
 )
 
 func main() {
@@ -44,7 +44,7 @@ func run() error {
 	}
 
 	if showHelp {
-		fmt.Println("Z9 AI Coding Agent v0.3.0")
+		fmt.Println("Alaric v0.3.0")
 		fmt.Println()
 		fmt.Println("Usage: z9 [flags] [prompt]")
 		fmt.Println()
@@ -67,13 +67,13 @@ func run() error {
 		fmt.Println("  z9 '帮我写一个 HTTP 服务'   直接提问（TUI 模式）")
 		fmt.Println()
 		fmt.Println("Configuration:")
-		fmt.Println("  在项目目录或 $HOME 创建 .z9.toml 配置 Provider")
+		fmt.Println("  在项目目录或 $HOME 创建 .alaric.toml 配置 Provider")
 		fmt.Println("  或设置环境变量: OPENAI_API_KEY / ANTHROPIC_API_KEY / GEMINI_API_KEY")
 		return nil
 	}
 
 	if showVersion {
-		fmt.Println("Z9 AI Coding Agent v0.3.0")
+		fmt.Println("Alaric v0.3.0")
 		fmt.Println("架构: Claude Code(框架) + Codex CLI(引擎) + OpenCode(适配)")
 		fmt.Println("语言: Go")
 		return nil

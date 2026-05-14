@@ -6,9 +6,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/z9-ai/z9/internal/goal"
-	"github.com/z9-ai/z9/internal/types"
-	"github.com/z9-ai/z9/internal/vault"
+	"github.com/alaric-ai/alaric/internal/goal"
+	"github.com/alaric-ai/alaric/internal/types"
+	"github.com/alaric-ai/alaric/internal/vault"
 )
 
 func TestConnectAndCreateSession(t *testing.T) {

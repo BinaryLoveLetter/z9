@@ -1,6 +1,6 @@
 package agent
 
-import "github.com/z9-ai/z9/internal/types"
+import "github.com/alaric-ai/alaric/internal/types"
 
 // 预置 Agent Profile 注册表
 // 参考: Codex 多 Agent 角色分工模式（reviewer/tester/docs/explorer）

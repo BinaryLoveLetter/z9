@@ -27,7 +27,7 @@ func AtomicWriteFileWithPerm(filename string, data []byte, perm os.FileMode) err
 	}
 
 	// 创建临时文件（同目录下以确保 rename 原子性）
-	tmpPath := filename + ".z9-tmp"
+	tmpPath := filename + ".alaric-tmp"
 
 	if err := os.WriteFile(tmpPath, data, perm); err != nil {
 		return fmt.Errorf("写入临时文件失败 %s: %w", tmpPath, err)

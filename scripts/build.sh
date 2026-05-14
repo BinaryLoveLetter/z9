@@ -18,7 +18,7 @@ rm -rf internal/app/dist
 cp -r frontend/dist internal/app/dist
 
 echo "[3/3] Building Go binary..."
-go build -o z9 ./cmd/z9
+go build -o z9 ./cmd/alaric
 
 echo ""
 echo "Build complete: ./z9"

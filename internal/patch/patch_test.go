@@ -260,7 +260,7 @@ func TestAtomicWriteFile(t *testing.T) {
 	// 不应遗留临时文件
 	files, _ := os.ReadDir(tmpDir)
 	for _, f := range files {
-		if strings.HasSuffix(f.Name(), "-tmp") || strings.HasSuffix(f.Name(), ".z9-tmp") {
+		if strings.HasSuffix(f.Name(), "-tmp") || strings.HasSuffix(f.Name(), ".alaric-tmp") {
 			t.Errorf("临时文件残留: %s", f.Name())
 		}
 	}

@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/z9-ai/z9/internal/types"
+	"github.com/alaric-ai/alaric/internal/types"
 )
 
 func TestManagerPrepare_UnwrapsShellCommandForAllowedCommand(t *testing.T) {
@@ -156,7 +156,7 @@ func TestPlatformSandbox_WindowsRestrictedTokenRunsCommand(t *testing.T) {
 	cfg := DefaultConfig()
 	cfg.Level = LevelPlatform
 	manager := NewManager(cfg)
-	cmd := exec.CommandContext(context.Background(), "cmd", "/C", "echo z9-sandbox")
+	cmd := exec.CommandContext(context.Background(), "cmd", "/C", "echo alaric-sandbox")
 
 	wrapped, err := manager.Prepare(context.Background(), cmd)
 	if err != nil {
@@ -168,7 +168,7 @@ func TestPlatformSandbox_WindowsRestrictedTokenRunsCommand(t *testing.T) {
 	if err != nil {
 		t.Fatalf("restricted command failed: %v\n%s", err, string(output))
 	}
-	if !strings.Contains(string(output), "z9-sandbox") {
+	if !strings.Contains(string(output), "alaric-sandbox") {
 		t.Fatalf("unexpected restricted command output: %q", string(output))
 	}
 }

@@ -18,8 +18,8 @@ if exist "internal\app\dist" rmdir /s /q "internal\app\dist"
 xcopy /e /i /q "frontend\dist" "internal\app\dist"
 
 echo [3/3] Building Go binary...
-go build -o z9.exe ./cmd/z9
+go build -o alaric.exe ./cmd/alaric
 
 echo.
-echo Build complete: z9.exe
+echo Build complete: alaric.exe
 echo Run: z9 --web  (Web mode) or z9 --tui  (Terminal mode)

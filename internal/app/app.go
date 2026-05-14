@@ -14,23 +14,23 @@ import (
 	"strings"
 	"time"
 
-	"github.com/z9-ai/z9/internal/agent"
-	"github.com/z9-ai/z9/internal/commands"
-	"github.com/z9-ai/z9/internal/config"
-	"github.com/z9-ai/z9/internal/db"
-	"github.com/z9-ai/z9/internal/goal"
-	"github.com/z9-ai/z9/internal/harness"
-	"github.com/z9-ai/z9/internal/hooks"
-	"github.com/z9-ai/z9/internal/lsp"
-	"github.com/z9-ai/z9/internal/mcp"
-	"github.com/z9-ai/z9/internal/permission"
-	"github.com/z9-ai/z9/internal/provider"
-	"github.com/z9-ai/z9/internal/safety"
-	"github.com/z9-ai/z9/internal/sandbox"
-	"github.com/z9-ai/z9/internal/skills"
-	"github.com/z9-ai/z9/internal/tools"
-	"github.com/z9-ai/z9/internal/types"
-	"github.com/z9-ai/z9/internal/vault"
+	"github.com/alaric-ai/alaric/internal/agent"
+	"github.com/alaric-ai/alaric/internal/commands"
+	"github.com/alaric-ai/alaric/internal/config"
+	"github.com/alaric-ai/alaric/internal/db"
+	"github.com/alaric-ai/alaric/internal/goal"
+	"github.com/alaric-ai/alaric/internal/harness"
+	"github.com/alaric-ai/alaric/internal/hooks"
+	"github.com/alaric-ai/alaric/internal/lsp"
+	"github.com/alaric-ai/alaric/internal/mcp"
+	"github.com/alaric-ai/alaric/internal/permission"
+	"github.com/alaric-ai/alaric/internal/provider"
+	"github.com/alaric-ai/alaric/internal/safety"
+	"github.com/alaric-ai/alaric/internal/sandbox"
+	"github.com/alaric-ai/alaric/internal/skills"
+	"github.com/alaric-ai/alaric/internal/tools"
+	"github.com/alaric-ai/alaric/internal/types"
+	"github.com/alaric-ai/alaric/internal/vault"
 )
 
 // ============================================================================
@@ -97,7 +97,7 @@ func New(cfg *config.Config) (*App, error) {
 		if len(providerErrors) > 0 {
 			return nil, fmt.Errorf("所有 Provider 初始化失败: %s", strings.Join(providerErrors, "; "))
 		}
-		return nil, fmt.Errorf("没有配置任何可用的 Provider，请在 .z9.toml 中配置或设置环境变量")
+		return nil, fmt.Errorf("没有配置任何可用的 Provider，请在 .alaric.toml 中配置或设置环境变量")
 	}
 
 	// 3. 初始化工具执行器
@@ -375,9 +375,9 @@ func (a *App) loadHookConfig() error {
 		return nil
 	}
 	if len(a.Config.Hooks) > 0 {
-		handlers, err := hookHandlersFromConfig(a.Config.Hooks, filepath.Join(a.Config.WorkingDir, ".z9.toml"), a.Config.HookProfiles, a.Config.HookDisabled)
+		handlers, err := hookHandlersFromConfig(a.Config.Hooks, filepath.Join(a.Config.WorkingDir, ".alaric.toml"), a.Config.HookProfiles, a.Config.HookDisabled)
 		if err != nil {
-			return fmt.Errorf("加载 .z9.toml Hook 配置失败: %w", err)
+			return fmt.Errorf("加载 .alaric.toml Hook 配置失败: %w", err)
 		}
 		a.HookEngine.RegisterAll(handlers)
 	}
@@ -387,7 +387,7 @@ func (a *App) loadHookConfig() error {
 		}
 	}
 
-	path := filepath.Join(a.Config.WorkingDir, ".z9", "hooks.json")
+	path := filepath.Join(a.Config.WorkingDir, ".alaric", "hooks.json")
 	if _, err := os.Stat(path); err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return nil
@@ -477,7 +477,7 @@ func projectSkillRoots(workingDir string, extraRoots []string) []string {
 	if workingDir == "" {
 		return uniqueSkillRoots(extraRoots)
 	}
-	roots := []string{filepath.Join(workingDir, ".z9", "skills")}
+	roots := []string{filepath.Join(workingDir, ".alaric", "skills")}
 	roots = append(roots, extraRoots...)
 	return uniqueSkillRoots(roots)
 }

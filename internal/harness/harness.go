@@ -12,11 +12,11 @@ import (
 	"time"
 
 	"github.com/google/uuid"
-	"github.com/z9-ai/z9/internal/db"
-	"github.com/z9-ai/z9/internal/executor"
-	"github.com/z9-ai/z9/internal/tools"
-	"github.com/z9-ai/z9/internal/types"
-	"github.com/z9-ai/z9/internal/vault"
+	"github.com/alaric-ai/alaric/internal/db"
+	"github.com/alaric-ai/alaric/internal/executor"
+	"github.com/alaric-ai/alaric/internal/tools"
+	"github.com/alaric-ai/alaric/internal/types"
+	"github.com/alaric-ai/alaric/internal/vault"
 )
 
 // ============================================================================
@@ -1928,7 +1928,7 @@ func (h *Harness) startTransaction() {
 	if h.state.WorkingDir == "" || h.state.Transaction.Active {
 		return
 	}
-	cmd := exec.Command("git", "stash", "push", "-m", "z9-checkpoint")
+	cmd := exec.Command("git", "stash", "push", "-m", "alaric-checkpoint")
 	cmd.Dir = h.state.WorkingDir
 	if out, err := cmd.CombinedOutput(); err == nil {
 		h.state.Transaction.Active = true

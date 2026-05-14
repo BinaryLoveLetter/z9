@@ -1,9 +1,9 @@
 {
   "name": "z9",
-  "displayName": "Z9 AI Coding Agent",
+  "displayName": "Alaric",
   "description": "AI-powered coding agent — chat, edit, and review code in VS Code",
   "version": "0.4.0",
-  "publisher": "z9-ai",
+  "publisher": "alaric-ai",
   "license": "MIT",
   "engines": { "vscode": "^1.90.0" },
   "categories": ["Chat", "Programming Languages", "Machine Learning"],
@@ -11,11 +11,11 @@
   "main": "./out/extension.js",
   "contributes": {
     "commands": [
-      { "command": "z9.openChat", "title": "Z9: Open Chat" },
-      { "command": "z9.fixCode", "title": "Z9: Fix Selected Code" },
-      { "command": "z9.explainCode", "title": "Z9: Explain Selected Code" },
-      { "command": "z9.acceptDiff", "title": "Z9: Accept Suggested Changes" },
-      { "command": "z9.rejectDiff", "title": "Z9: Reject Suggested Changes" }
+      { "command": "z9.openChat", "title": "Alaric: Open Chat" },
+      { "command": "z9.fixCode", "title": "Alaric: Fix Selected Code" },
+      { "command": "z9.explainCode", "title": "Alaric: Explain Selected Code" },
+      { "command": "z9.acceptDiff", "title": "Alaric: Accept Suggested Changes" },
+      { "command": "z9.rejectDiff", "title": "Alaric: Reject Suggested Changes" }
     ],
     "keybindings": [
       { "command": "z9.openChat", "key": "ctrl+shift+l", "mac": "cmd+shift+l" },

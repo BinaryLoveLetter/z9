@@ -1,7 +1,7 @@
 package provider
 
 import (
-	"github.com/z9-ai/z9/internal/types"
+	"github.com/alaric-ai/alaric/internal/types"
 )
 
 // copilotProvider wraps Anthropic provider with Copilot-specific configuration.

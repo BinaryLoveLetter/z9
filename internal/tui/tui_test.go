@@ -6,10 +6,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/z9-ai/z9/internal/commands"
-	"github.com/z9-ai/z9/internal/harness"
-	"github.com/z9-ai/z9/internal/tools"
-	"github.com/z9-ai/z9/internal/types"
+	"github.com/alaric-ai/alaric/internal/commands"
+	"github.com/alaric-ai/alaric/internal/harness"
+	"github.com/alaric-ai/alaric/internal/tools"
+	"github.com/alaric-ai/alaric/internal/types"
 )
 
 type tuiTestProvider struct{}

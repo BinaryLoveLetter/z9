@@ -3,8 +3,8 @@ package vault
 import (
 	"os"
 
-	"github.com/z9-ai/z9/internal/provider"
-	"github.com/z9-ai/z9/internal/types"
+	"github.com/alaric-ai/alaric/internal/provider"
+	"github.com/alaric-ai/alaric/internal/types"
 )
 
 // ============================================================================

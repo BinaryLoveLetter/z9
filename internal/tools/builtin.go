@@ -9,10 +9,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/z9-ai/z9/internal/patch"
-	"github.com/z9-ai/z9/internal/permission"
-	"github.com/z9-ai/z9/internal/schema"
-	"github.com/z9-ai/z9/internal/types"
+	"github.com/alaric-ai/alaric/internal/patch"
+	"github.com/alaric-ai/alaric/internal/permission"
+	"github.com/alaric-ai/alaric/internal/schema"
+	"github.com/alaric-ai/alaric/internal/types"
 )
 
 // ============================================================================

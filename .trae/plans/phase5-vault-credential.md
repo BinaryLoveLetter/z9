@@ -4,7 +4,7 @@
 把当前分散的凭证处理统一为 Vault 模型，确保 API Key 永远不进入日志、事件、工具输出和 Web 响应。
 
 ## 当前状态
-- API Key 通过 `.z9.toml` 或环境变量加载，存储在 `ProviderConfig.APIKey` 和 `ProviderEntry.APIKey` 中
+- API Key 通过 `.alaric.toml` 或环境变量加载，存储在 `ProviderConfig.APIKey` 和 `ProviderEntry.APIKey` 中
 - 三层独立脱敏逻辑：`web.go`、`harness.go`、`safety.go`（正则基本一致但有微妙差异）
 - `webCredentialSummary` 已只显示环境变量名，不显示值
 - `ProviderEntry.APIKey` 有 `json:"api_key"` 标签，存在序列化泄露风险

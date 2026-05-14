@@ -8,10 +8,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/z9-ai/z9/internal/config"
-	"github.com/z9-ai/z9/internal/schema"
-	"github.com/z9-ai/z9/internal/tools"
-	"github.com/z9-ai/z9/internal/types"
+	"github.com/alaric-ai/alaric/internal/config"
+	"github.com/alaric-ai/alaric/internal/schema"
+	"github.com/alaric-ai/alaric/internal/tools"
+	"github.com/alaric-ai/alaric/internal/types"
 )
 
 func TestFakeMCPServerHelper(t *testing.T) {
@@ -80,7 +80,7 @@ func TestManagerRecordsDisabledAndFailedServers(t *testing.T) {
 			Enabled: &disabled,
 		},
 		"bad": {
-			Command: "definitely-missing-z9-mcp-server",
+			Command: "definitely-missing-alaric-mcp-server",
 			Env: map[string]string{
 				"Z9_MCP_HIDDEN_ENV": "hidden-value",
 			},
