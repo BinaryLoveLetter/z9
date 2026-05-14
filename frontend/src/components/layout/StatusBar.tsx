@@ -1,11 +1,16 @@
 import { useChatStore } from '../../store/chatStore'
 import { useSettingsStore } from '../../store/settingsStore'
-import { Terminal } from 'lucide-react'
+import { useWorkspaceStore } from '../../store/workspaceStore'
+import { Terminal, AlertCircle, AlertTriangle } from 'lucide-react'
 
 export default function StatusBar() {
   const running = useChatStore((s) => s.running)
   const turnCount = useChatStore((s) => s.turnCount)
   const toggleTerminal = useSettingsStore((s) => s.toggleTerminal)
+  const diagnostics = useWorkspaceStore((s) => s.diagnostics)
+
+  const errors = diagnostics.filter((d) => d.severity === 'error').length
+  const warnings = diagnostics.filter((d) => d.severity === 'warning').length
 
   return (
     <footer className="h-6 flex items-center px-3 text-xs shrink-0 border-t"
@@ -16,6 +21,16 @@ export default function StatusBar() {
           {running ? 'Running' : 'Idle'}
         </span>
         {turnCount > 0 && <span>Turn {turnCount}/50</span>}
+        {errors > 0 && (
+          <span className="flex items-center gap-0.5" style={{ color: 'var(--red)' }}>
+            <AlertCircle size={10} />{errors}
+          </span>
+        )}
+        {warnings > 0 && (
+          <span className="flex items-center gap-0.5" style={{ color: 'var(--orange)' }}>
+            <AlertTriangle size={10} />{warnings}
+          </span>
+        )}
       </div>
       <div className="ml-auto flex items-center gap-2">
         <button onClick={toggleTerminal} className="flex items-center gap-1 hover:opacity-80 transition-colors" title="切换终端 (Ctrl+J)">

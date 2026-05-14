@@ -64,9 +64,10 @@ interface MonacoEditorProps {
   height?: string
   onSend?: () => void
   onSave?: () => void
+  diagnostics?: Array<{ line: number; column: number; message: string; severity: 'error' | 'warning' | 'info' }>
 }
 
-export default function MonacoEditor({ value, onChange, language, filename, readOnly, height = '200px', onSend, onSave }: MonacoEditorProps) {
+export default function MonacoEditor({ value, onChange, language, filename, readOnly, height = '200px', onSend, onSave, diagnostics }: MonacoEditorProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const editorRef = useRef<import('monaco-editor').editor.IStandaloneCodeEditor | null>(null)
   const [loading, setLoading] = useState(true)
@@ -129,6 +130,27 @@ export default function MonacoEditor({ value, onChange, language, filename, read
       editorRef.current = null
     }
   }, []) // Mount once
+
+  // Set LSP diagnostic markers
+  useEffect(() => {
+    if (!editorRef.current || !window.monaco) return
+    const monaco = window.monaco
+    const model = editorRef.current.getModel()
+    if (!model || !diagnostics) return
+
+    const markers: import('monaco-editor').editor.IMarkerData[] = diagnostics.map((d) => ({
+      severity: d.severity === 'error' ? monaco.MarkerSeverity.Error
+        : d.severity === 'warning' ? monaco.MarkerSeverity.Warning
+        : monaco.MarkerSeverity.Info,
+      message: d.message,
+      startLineNumber: Math.max(1, d.line),
+      startColumn: Math.max(1, d.column),
+      endLineNumber: Math.max(1, d.line),
+      endColumn: 999,
+    }))
+
+    monaco.editor.setModelMarkers(model, 'lsp', markers)
+  }, [diagnostics])
 
   // Update content when value changes externally
   useEffect(() => {

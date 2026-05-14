@@ -8,7 +8,7 @@ import MonacoEditor from '../editor/MonacoEditor'
 
 export default function InputArea() {
   const { input, setInput, running, setRunning, addMessage, setCurReq, setStreaming, setTurnCount, appendToLastMessage } = useChatStore()
-  const { openTabs, activeTab } = useWorkspaceStore()
+  const { openTabs, activeTab, diagnostics } = useWorkspaceStore()
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const hasOpenTabs = Object.keys(openTabs).length > 0
 
@@ -129,11 +129,21 @@ export default function InputArea() {
   }, [doSend])
 
   const saveFile = useCallback(async () => {
-    const { activeTab, openTabs, markTabSaved } = useWorkspaceStore.getState()
+    const { activeTab, openTabs, markTabSaved, setDiagnostics } = useWorkspaceStore.getState()
     if (!activeTab || !openTabs[activeTab]) return
     try {
       await api.post('/workspace/save', { path: activeTab, content: openTabs[activeTab].content })
       markTabSaved(activeTab)
+      // Fetch diagnostics after save
+      api.get<{ diagnostics?: Array<{ line: number; column: number; message: string; severity: string }> }>('/status')
+        .then((data) => {
+          if (data.diagnostics) {
+            setDiagnostics(data.diagnostics.map((d) => ({
+              line: d.line, column: d.column, message: d.message,
+              severity: (d.severity === 'error' ? 'error' : d.severity === 'warning' ? 'warning' : 'info') as 'error' | 'warning' | 'info',
+            })))
+          }
+        }).catch(() => {})
     } catch {
       // ignore save errors for now
     }
@@ -175,6 +185,7 @@ export default function InputArea() {
             }}
             onSend={doSend}
             onSave={saveFile}
+            diagnostics={diagnostics}
           />
         </div>
       )}
