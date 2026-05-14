@@ -31,6 +31,17 @@ export default function MessageList() {
   )
 }
 
+function formatTime(ts: number): string {
+  const diff = Date.now() - ts
+  const sec = Math.floor(diff / 1000)
+  if (sec < 60) return '刚刚'
+  const min = Math.floor(sec / 60)
+  if (min < 60) return `${min}分钟前`
+  const hour = Math.floor(min / 60)
+  if (hour < 24) return `${hour}小时前`
+  return new Date(ts).toLocaleDateString('zh-CN')
+}
+
 function MessageBlock({ msg }: { msg: ChatMessage }) {
   const [collapsed, setCollapsed] = useState(false)
   const [hovered, setHovered] = useState(false)
@@ -76,6 +87,7 @@ function MessageBlock({ msg }: { msg: ChatMessage }) {
         <div className="flex items-center gap-2">
           <div className="text-xs font-medium mb-1 flex-1" style={{ color: 'var(--text2)' }}>
             {isUser ? 'You' : isError ? 'Error' : 'Alaric'}
+            {msg.timestamp && <span className="ml-2" style={{ opacity: 0.5, fontSize: '10px' }}>{formatTime(msg.timestamp)}</span>}
             {msg.turnNumber && <span className="ml-2">Turn {msg.turnNumber}</span>}
             {msg.isStreaming && (
               <span className="ml-2 inline-block w-1.5 h-4 align-middle animate-blink"

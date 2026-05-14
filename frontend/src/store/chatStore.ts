@@ -5,6 +5,7 @@ export interface ChatMessage {
   role: 'user' | 'assistant' | 'system' | 'tool' | 'tool_result' | 'error'
   content: string
   isStreaming?: boolean
+  timestamp?: number
   toolName?: string
   toolInput?: Record<string, unknown>
   toolResult?: string
@@ -44,7 +45,7 @@ export const useChatStore = create<ChatState>((set) => ({
   turnCount: 0,
   activeGoalId: null,
   addMessage: (msg) =>
-    set((s) => ({ messages: [...s.messages, { ...msg, id: msg.id || nextId() }] })),
+    set((s) => ({ messages: [...s.messages, { ...msg, id: msg.id || nextId(), timestamp: Date.now() }] })),
   updateLastMessage: (content) =>
     set((s) => {
       const msgs = [...s.messages]
