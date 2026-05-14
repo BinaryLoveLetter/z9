@@ -7,6 +7,7 @@ import (
 	"log"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"sort"
 	"strings"
 	"sync"
@@ -454,8 +455,41 @@ func (h *Harness) Run(ctx context.Context, messages []types.Message) ([]types.Me
 	return msgs, nil
 }
 
-// loadMemoriesFromDB 从事件日志中加载历史会话记忆
+// loadMemories 从 DB 和文件加载历史记忆。
+// 优先级: DB 中的 SessionEventMemory > MEMORY.md 文件 > ALARIC.md 文件
+func (h *Harness) loadMemories() {
+	h.loadMemoriesFromDB()
+	h.loadFileMemories()
+}
+
+// loadFileMemories 读取 ALARIC.md（项目根目录）和 MEMORY.md（数据目录）作为记忆。
+func (h *Harness) loadFileMemories() {
+	if h.state.WorkingDir == "" {
+		return
+	}
+	// 1. 读取项目根目录 ALARIC.md (类似 Claude Code CLAUDE.md)
+	alaricMD := filepath.Join(h.state.WorkingDir, "ALARIC.md")
+	if data, err := os.ReadFile(alaricMD); err == nil {
+		h.state.SessionMemory = append(h.state.SessionMemory,
+			"[ALARIC.md] "+string(data))
+	}
+	// 2. 读取 MEMORY.md (类似 Claude Code memory 文件)
+	memoryDir := os.ExpandEnv("${HOME}/.alaric/projects")
+	if memoryDir == "" || memoryDir == "/.alaric/projects" {
+		memoryDir = filepath.Join(h.state.WorkingDir, ".alaric", "memory")
+	}
+	memoryMD := filepath.Join(memoryDir, "MEMORY.md")
+	if data, err := os.ReadFile(memoryMD); err == nil {
+		h.state.SessionMemory = append(h.state.SessionMemory,
+			"[MEMORY.md] "+string(data))
+	}
+}
+
+// loadMemoriesFromDB 从事件日志中加载历史会话记忆。
 func (h *Harness) loadMemoriesFromDB() {
+	if h.state.DB == nil || h.state.SessionID == "" {
+		return
+	}
 	events, err := h.state.DB.ListSessionEvents(h.state.SessionID, types.SessionEventFilter{Limit: 100})
 	if err != nil {
 		return
@@ -464,14 +498,18 @@ func (h *Harness) loadMemoriesFromDB() {
 		if evt.Type == types.SessionEventMemory {
 			if data, ok := evt.Data.(map[string]any); ok {
 				if mem, ok2 := data["memory"].(string); ok2 && mem != "" {
-				h.state.SessionMemory = append(h.state.SessionMemory, mem)
-				if len(h.state.SessionMemory) >= 5 {
-					break
+					h.state.SessionMemory = append(h.state.SessionMemory, mem)
 				}
 			}
 		}
-		}
 	}
+}
+
+// memoryKeywords for both Chinese and English extraction.
+var memoryKeywords = []string{
+	"总结", "建议", "完成", "修复", "发现", "关键", "结论",
+	"IMPORTANT", "REMEMBER", "KEY", "NOTE", "SUMMARY", "CONCLUSION",
+	"重要", "记住", "注意", "关键点",
 }
 
 // extractSessionMemory extracts cross-session key learnings and persists them.
@@ -480,6 +518,7 @@ func (h *Harness) extractSessionMemory() {
 		return
 	}
 	nl := string([]byte{10})
+	count := 0
 	for i := len(h.state.Messages) - 1; i >= 0 && i >= len(h.state.Messages)-5; i-- {
 		if h.state.Messages[i].Role != types.RoleAssistant {
 			continue
@@ -488,27 +527,42 @@ func (h *Harness) extractSessionMemory() {
 			if text, ok := part.(types.TextContent); ok && len(text.Text) > 100 {
 				for _, line := range strings.Split(text.Text, nl) {
 					line = strings.TrimSpace(line)
-					if len(line) < 20 || len(line) > 200 {
+					if len(line) < 20 || len(line) > 300 {
 						continue
 					}
 					lower := strings.ToLower(line)
-					if strings.Contains(lower, "总结") || strings.Contains(lower, "建议") ||
-						strings.Contains(lower, "完成") || strings.Contains(lower, "修复") ||
-						strings.Contains(lower, "发现") || strings.Contains(lower, "关键") ||
-						strings.Contains(lower, "结论") {
-						h.state.SessionMemory = append(h.state.SessionMemory, line)
-						// 持久化到事件日志
-						h.recordSessionEvent(types.SessionEventMemory, map[string]any{
-							"memory": line,
-						})
-						if len(h.state.SessionMemory) >= 5 {
-							return
+					for _, kw := range memoryKeywords {
+						if strings.Contains(lower, strings.ToLower(kw)) {
+							h.state.SessionMemory = append(h.state.SessionMemory, line)
+							h.recordSessionEvent(types.SessionEventMemory, map[string]any{
+								"memory": line,
+							})
+							// Append to MEMORY.md file
+							h.appendToMemoryFile(line)
+							count++
+							break
 						}
 					}
 				}
 			}
 		}
 	}
+}
+
+// appendToMemoryFile 追加记忆到 MEMORY.md 文件。
+func (h *Harness) appendToMemoryFile(line string) {
+	memoryDir := os.ExpandEnv("${HOME}/.alaric/projects")
+	if memoryDir == "" || memoryDir == "/.alaric/projects" {
+		memoryDir = filepath.Join(h.state.WorkingDir, ".alaric", "memory")
+	}
+	os.MkdirAll(memoryDir, 0700)
+	memoryPath := filepath.Join(memoryDir, "MEMORY.md")
+	f, err := os.OpenFile(memoryPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
+	if err != nil {
+		return
+	}
+	defer f.Close()
+	f.WriteString(fmt.Sprintf("- %s\n", line))
 }
 
 func (h *Harness) copyMessages() []types.Message {
@@ -711,8 +765,8 @@ func (h *Harness) runTurn(ctx context.Context) error {
 
 	// 注入历史会话记忆（第 1 轮时，从 DB 加载）
 	if h.state.TurnCount == 1 {
-		if len(h.state.SessionMemory) == 0 && h.state.DB != nil && h.state.SessionID != "" {
-			h.loadMemoriesFromDB()
+		if len(h.state.SessionMemory) == 0 {
+			h.loadMemories()
 		}
 	}
 	if h.state.TurnCount == 1 && len(h.state.SessionMemory) > 0 {
