@@ -65,11 +65,7 @@ export default function Sidebar() {
           <button
             key={id}
             onClick={() => setSidebarTab(id)}
-            className="flex-1 flex items-center justify-center gap-1 py-2 text-xs font-medium transition-colors"
-            style={{
-              color: sidebarTab === id ? 'var(--accent)' : 'var(--text2)',
-              borderBottom: sidebarTab === id ? '2px solid var(--accent)' : '2px solid transparent',
-            }}
+            className={`sidebar-tab ${sidebarTab === id ? 'active' : 'inactive'}`}
           >
             <Icon size={13} />
             {label}

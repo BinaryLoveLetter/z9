@@ -13,13 +13,17 @@ declare global {
   }
 }
 
+function loadMonacoWithTimeout(ms = 10000): Promise<void> {
+  const timeout = new Promise<void>((_, reject) => setTimeout(() => reject(new Error('Monaco load timeout')), ms))
+  return Promise.race([loadMonaco(), timeout])
+}
+
 function loadMonaco(): Promise<void> {
   if (window.monaco) return Promise.resolve()
   if (window.monacoReady) return window.monacoReady
 
   window.monacoReady = new Promise<void>((resolve) => {
     window.resolveMonaco = resolve
-    // If already loaded by another component
     if (window.monaco) { resolve(); return }
   })
 
@@ -75,7 +79,7 @@ export default function MonacoEditor({ value, onChange, language, filename, read
   const lang = filename ? detectLang(filename) : language || 'plaintext'
 
   useEffect(() => {
-    loadMonaco().then(() => {
+    loadMonacoWithTimeout(8000).then(() => {
       if (!containerRef.current || !window.monaco) return
 
       const monaco = window.monaco
@@ -123,6 +127,8 @@ export default function MonacoEditor({ value, onChange, language, filename, read
 
       editorRef.current = editor
       setLoading(false)
+    }).catch(() => {
+      setLoading(false) // Show fallback textarea
     })
 
     return () => {
