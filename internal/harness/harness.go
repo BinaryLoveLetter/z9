@@ -418,11 +418,8 @@ func (h *Harness) runTurn(ctx context.Context) error {
 		h.mu.Unlock()
 	}
 
-	// 4. 构建工具定义列表
-	toolDefs := make([]tools.ToolDef, len(h.state.Tools))
-	for i, t := range h.state.Tools {
-		toolDefs[i] = t.Info()
-	}
+	// 4. 构建工具定义列表（智能分发：长对话时只发送最近使用的工具 + 核心工具）
+	toolDefs := h.buildToolDefs()
 
 	// 5. API 流式调用
 	h.mu.Lock()
@@ -604,7 +601,14 @@ func (h *Harness) processToolCalls(ctx context.Context, toolCalls []types.ToolCa
 	results := h.executor.WaitAll(ctx)
 
 	toolMsgs := executor.BuildToolResultMessages(results)
+	// 截断过长的工具输出，节省上下文
 	for i := range toolMsgs {
+		for j, part := range toolMsgs[i].Parts {
+			if tr, ok := part.(types.ToolResult); ok {
+				tr.Content = truncateToolResult(tr.Content)
+				toolMsgs[i].Parts[j] = tr
+			}
+		}
 		ensureMessageIdentity(&toolMsgs[i])
 	}
 	h.state.Messages = append(h.state.Messages, toolMsgs...)
@@ -810,6 +814,107 @@ func (h *Harness) compact(ctx context.Context) error {
 // - 助手文本: 超过 300 字符则截断
 // - 工具调用: 折叠为 1 行（工具名 + 关键参数）
 // - 工具结果: 提取关键行（错误、文件路径、测试结果）
+// buildToolDefs 智能工具分发：长对话时只发送核心工具 + 最近使用过的工具
+// 短对话或前 3 轮发送全部工具，保证模型有完整的工具上下文
+func (h *Harness) buildToolDefs() []tools.ToolDef {
+	allTools := h.state.Tools
+	turnCount := h.state.TurnCount
+
+	// 前 3 轮或工具数不多时，发送全部
+	if turnCount <= 3 || len(allTools) <= 5 {
+		defs := make([]tools.ToolDef, len(allTools))
+		for i, t := range allTools {
+			defs[i] = t.Info()
+		}
+		return defs
+	}
+
+	// 核心工具：始终发送
+	coreTools := map[string]bool{
+		"bash": true, "read": true, "write": true, "edit": true,
+	}
+	// 统计最近使用过的工具
+	recentTools := make(map[string]bool)
+	msgs := h.state.Messages
+	scanStart := len(msgs) - 10
+	if scanStart < 0 {
+		scanStart = 0
+	}
+	for i := scanStart; i < len(msgs); i++ {
+		for _, part := range msgs[i].Parts {
+			if tc, ok := part.(types.ToolCall); ok {
+				recentTools[tc.Name] = true
+			}
+			if tr, ok := part.(types.ToolResult); ok && tr.Error != "" {
+				// 工具出错时扩大工具集，方便模型排查
+				recentTools["grep"] = true
+				recentTools["glob"] = true
+			}
+		}
+	}
+
+	// 过滤工具
+	var defs []tools.ToolDef
+	for _, t := range allTools {
+		name := t.Info().Name
+		if coreTools[name] || recentTools[name] {
+			defs = append(defs, t.Info())
+		}
+	}
+	if len(defs) == 0 {
+		// fallback: 至少发送核心工具
+		for _, t := range allTools {
+			if coreTools[t.Info().Name] {
+				defs = append(defs, t.Info())
+			}
+		}
+	}
+	return defs
+}
+
+// truncateToolResult 截断过长的工具输出，保留关键行
+func truncateToolResult(content string) string {
+	const maxLen = 2000
+	if len(content) <= maxLen {
+		return content
+	}
+	lines := strings.Split(content, "\n")
+	var keyLines []string
+	totalChars := 0
+	for _, line := range lines {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" {
+			continue
+		}
+		lower := strings.ToLower(trimmed)
+		isKey := strings.Contains(lower, "error") ||
+			strings.Contains(lower, "fail") ||
+			strings.Contains(lower, "warn") ||
+			strings.Contains(lower, "panic") ||
+			strings.Contains(lower, "--- pass") ||
+			strings.Contains(lower, "--- fail") ||
+			strings.Contains(lower, "ok ") ||
+			strings.Contains(lower, "? ") ||
+			strings.Contains(trimmed, ".go:") ||
+			strings.Contains(trimmed, ".ts:")
+		if isKey || totalChars < maxLen/2 {
+			s := trimmed
+			if len(s) > 200 {
+				s = s[:200] + "..."
+			}
+			keyLines = append(keyLines, s)
+			totalChars += len(s)
+		}
+		if totalChars > maxLen {
+			break
+		}
+	}
+	if len(keyLines) == 0 {
+		return content[:maxLen] + fmt.Sprintf("\n... [截断 %d 字符]", len(content)-maxLen)
+	}
+	return strings.Join(keyLines, "\n") + fmt.Sprintf("\n... [从 %d 字符中提取关键行，省略 %d 字符]", len(content), len(content)-totalChars)
+}
+
 func (h *Harness) buildCompactSummaryV2(keepFrom int) string {
 	if keepFrom <= 0 {
 		return "对话开始"
