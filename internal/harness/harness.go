@@ -68,7 +68,9 @@ type State struct {
 
 	// TDD 自动修复循环
 	TDDLoop TDDLoop
-	WorkingDir string
+	// 事务性编辑
+	Transaction Transaction
+	WorkingDir  string
 }
 
 // SessionEventRecorder persists append-only session runtime events.
@@ -193,6 +195,12 @@ func (t *TDDLoop) Reset() {
 	t.LastTestCmd = ""
 	t.FailedTests = nil
 	t.ErrorOutput = ""
+}
+
+// Transaction 事务性编辑：写操作前 git stash，失败自动回滚
+type Transaction struct {
+	Active   bool
+	StashRef string
 }
 
 // CompactTracking 自动压缩追踪
@@ -794,6 +802,18 @@ func (h *Harness) processToolCalls(ctx context.Context, toolCalls []types.ToolCa
 		toolMap[t.Info().Name] = t
 	}
 
+	// 事务性编辑：写操作前创建 git stash checkpoint
+	hasWriteOps := false
+	for _, call := range toolCalls {
+		if call.Name == "write" || call.Name == "edit" || call.Name == "patch" || call.Name == "bash" {
+			hasWriteOps = true
+			break
+		}
+	}
+	if hasWriteOps {
+		h.startTransaction()
+	}
+
 	// 依赖分析：按文件路径分组，同一文件的读必须在写之前
 	groups := groupToolCallsByDependency(toolCalls, toolMap)
 	var allResults map[string]*executor.ToolTaskResult
@@ -910,6 +930,22 @@ func (h *Harness) processToolCalls(ctx context.Context, toolCalls []types.ToolCa
 			"content":  sanitizeEventString(content),
 			"is_error": r.Result.IsError,
 		})
+	}
+
+	// 事务提交或回滚
+	if h.state.Transaction.Active {
+		hasErrors := false
+		for _, r := range results {
+			if r.Result.IsError {
+				hasErrors = true
+				break
+			}
+		}
+		if hasErrors {
+			h.rollbackTransaction()
+		} else {
+			h.commitTransaction()
+		}
 	}
 
 	h.generateToolSummary(results)
@@ -1775,6 +1811,41 @@ func parseGoTestOutput(content string) string {
 // ============================================================================
 // 控制方法
 // ============================================================================
+
+// startTransaction creates a git stash checkpoint before write operations.
+func (h *Harness) startTransaction() {
+	if h.state.WorkingDir == "" || h.state.Transaction.Active {
+		return
+	}
+	cmd := exec.Command("git", "stash", "push", "-m", "z9-checkpoint")
+	cmd.Dir = h.state.WorkingDir
+	if out, err := cmd.CombinedOutput(); err == nil {
+		h.state.Transaction.Active = true
+		h.state.Transaction.StashRef = strings.TrimSpace(string(out))
+	}
+}
+
+// rollbackTransaction restores files from stash checkpoint.
+func (h *Harness) rollbackTransaction() {
+	if !h.state.Transaction.Active {
+		return
+	}
+	cmd := exec.Command("git", "stash", "pop")
+	cmd.Dir = h.state.WorkingDir
+	cmd.Run()
+	h.state.Transaction.Active = false
+}
+
+// commitTransaction drops the stash checkpoint on success.
+func (h *Harness) commitTransaction() {
+	if !h.state.Transaction.Active {
+		return
+	}
+	cmd := exec.Command("git", "stash", "drop")
+	cmd.Dir = h.state.WorkingDir
+	cmd.Run()
+	h.state.Transaction.Active = false
+}
 
 // Abort 中止编排循环
 // dbIfNotNil 避免将 typed nil 赋值给 interface（经典 Go nil interface 陷阱）
