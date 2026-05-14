@@ -1,24 +1,55 @@
+import { useState, useEffect } from 'react'
+import { Activity, DollarSign, Zap } from 'lucide-react'
+import { api } from '../../services/api'
+
 export default function RuntimeTab() {
-  const metrics = [
-    { label: 'Provider', value: 'DeepSeek V4 Pro' },
-    { label: 'Token 用量', value: '0 tokens' },
-    { label: '费用', value: '$0.00' },
-    { label: '权限模式', value: 'default' },
-    { label: '会话 ID', value: '-' },
-    { label: '消息数', value: '0' },
-  ]
+  const [status, setStatus] = useState<Record<string, unknown>>({})
+  const [cost, setCost] = useState({ session: 0, today: 0, month: 0 })
+
+  useEffect(() => {
+    api.get<Record<string, unknown>>('/status').then(setStatus).catch(() => {})
+    api.get<{ session_cost: number; today_cost: number; month_cost: number }>('/usage')
+      .then((d) => setCost({ session: d.session_cost || 0, today: d.today_cost || 0, month: d.month_cost || 0 }))
+      .catch(() => {})
+  }, [])
 
   return (
-    <div className="p-3 space-y-3">
-      <div className="text-xs font-medium" style={{ color: 'var(--text)' }}>运行时状态</div>
-      <div className="grid grid-cols-2 gap-2">
-        {metrics.map((m) => (
-          <div key={m.label} className="rounded-lg p-2" style={{ background: 'var(--bg3)' }}>
-            <div className="text-xs mb-0.5" style={{ color: 'var(--text2)' }}>{m.label}</div>
-            <div className="text-xs font-medium" style={{ color: 'var(--text)', fontFamily: 'var(--font-mono)' }}>{m.value}</div>
-          </div>
-        ))}
+    <div className="p-3 text-xs space-y-3">
+      <Section icon={Activity} label="运行">
+        <KV k="Provider" v={(status.provider as string) || '—'} />
+        <KV k="Token 用量" v={String(status.tokens || 0)} />
+        <KV k="权限模式" v={(status.mode as string) || '—'} />
+      </Section>
+      <Section icon={DollarSign} label="费用">
+        <KV k="本次会话" v={'$' + cost.session.toFixed(4)} />
+        <KV k="今日" v={'$' + cost.today.toFixed(4)} />
+        <KV k="本月" v={'$' + cost.month.toFixed(4)} />
+      </Section>
+      <Section icon={Zap} label="工具">
+        <div style={{ color: 'var(--text2)' }}>
+          {((status.tools as string[]) || []).slice(0, 6).join(', ') || '—'}
+        </div>
+      </Section>
+    </div>
+  )
+}
+
+function Section({ icon: Icon, label, children }: { icon: typeof Activity; label: string; children: React.ReactNode }) {
+  return (
+    <div>
+      <div className="flex items-center gap-1.5 mb-1.5 font-medium" style={{ color: 'var(--text)' }}>
+        <Icon size={12} />{label}
       </div>
+      {children}
+    </div>
+  )
+}
+
+function KV({ k, v }: { k: string; v: string }) {
+  return (
+    <div className="flex items-center justify-between py-0.5">
+      <span style={{ color: 'var(--text2)' }}>{k}</span>
+      <span style={{ color: 'var(--text)', fontFamily: 'var(--font-mono)', fontSize: '11px' }}>{v}</span>
     </div>
   )
 }

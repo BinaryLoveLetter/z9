@@ -23,6 +23,8 @@ import (
 // Plugin 是插件入口符号。
 var Plugin = &helloPlugin{greeting: "Hello from Alaric Plugin!"}
 
+func main() {} // Required for plugin build mode
+
 type helloPlugin struct {
 	greeting string
 }

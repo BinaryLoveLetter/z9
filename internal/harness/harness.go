@@ -823,6 +823,14 @@ func (h *Harness) processStream(ctx context.Context, eventCh <-chan types.Provid
 					"input_tokens":  totalUsage.InputTokens,
 					"output_tokens": totalUsage.OutputTokens,
 				})
+				// Record cost to usage_logs
+				if h.state.DB != nil && h.state.SessionID != "" {
+					modelName := string(h.state.Provider.Model().ID)
+					cost := h.state.Provider.Model().CostInDollars(totalUsage)
+					go h.state.DB.RecordUsage(h.state.SessionID, modelName,
+						totalUsage.InputTokens, totalUsage.OutputTokens,
+						totalUsage.CacheReadTokens, totalUsage.CacheCreationTokens, cost)
+				}
 			}
 			if textBuf != "" && !textFinalized {
 				msg.Parts = append(msg.Parts, types.TextContent{Text: textBuf})

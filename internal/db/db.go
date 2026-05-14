@@ -188,6 +188,20 @@ func (db *DB) migrate() error {
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_vault_entries_provider ON vault_entries(provider)`,
 		`CREATE INDEX IF NOT EXISTS idx_vault_entries_scope ON vault_entries(scope)`,
+		`CREATE TABLE IF NOT EXISTS usage_logs (
+			id              INTEGER PRIMARY KEY AUTOINCREMENT,
+			session_id      TEXT NOT NULL,
+			model           TEXT NOT NULL DEFAULT '',
+			input_tokens    INTEGER DEFAULT 0,
+			output_tokens   INTEGER DEFAULT 0,
+			cache_read      INTEGER DEFAULT 0,
+			cache_create    INTEGER DEFAULT 0,
+			cost            REAL DEFAULT 0.0,
+			created_at      INTEGER NOT NULL,
+			FOREIGN KEY (session_id) REFERENCES sessions(id) ON DELETE CASCADE
+		)`,
+		`CREATE INDEX IF NOT EXISTS idx_usage_logs_session ON usage_logs(session_id)`,
+		`CREATE INDEX IF NOT EXISTS idx_usage_logs_date ON usage_logs(created_at)`,
 	}
 
 	for _, m := range migrations {
@@ -1423,6 +1437,43 @@ func (db *DB) DeleteVaultEntry(id string) error {
 	}
 	_, err := db.conn.Exec(`DELETE FROM vault_entries WHERE id = ?`, id)
 	return err
+}
+
+// RecordUsage inserts a usage log entry.
+func (db *DB) RecordUsage(sessionID, model string, input, output, cacheRead, cacheCreate int64, cost float64) error {
+	if db == nil || db.conn == nil {
+		return nil
+	}
+	_, err := db.conn.Exec(
+		`INSERT INTO usage_logs (session_id, model, input_tokens, output_tokens, cache_read, cache_create, cost, created_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		sessionID, model, input, output, cacheRead, cacheCreate, cost, time.Now().Unix(),
+	)
+	return err
+}
+
+// GetSessionCost returns total cost for a session.
+func (db *DB) GetSessionCost(sessionID string) float64 {
+	if db == nil || db.conn == nil {
+		return 0
+	}
+	var cost float64
+	db.conn.QueryRow(`SELECT COALESCE(SUM(cost), 0) FROM usage_logs WHERE session_id = ?`, sessionID).Scan(&cost)
+	return cost
+}
+
+// GetCostSummary returns cost for today and this month.
+func (db *DB) GetCostSummary() (today, month float64) {
+	if db == nil || db.conn == nil {
+		return 0, 0
+	}
+	now := time.Now()
+	todayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location()).Unix()
+	monthStart := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, now.Location()).Unix()
+
+	db.conn.QueryRow(`SELECT COALESCE(SUM(cost), 0) FROM usage_logs WHERE created_at >= ?`, todayStart).Scan(&today)
+	db.conn.QueryRow(`SELECT COALESCE(SUM(cost), 0) FROM usage_logs WHERE created_at >= ?`, monthStart).Scan(&month)
+	return
 }
 
 func scanVaultEntry(scanner goalScanner) (*vault.CredentialEntry, error) {

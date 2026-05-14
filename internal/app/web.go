@@ -507,6 +507,7 @@ func NewTestHandler(a *App, cfg *config.Config) http.Handler {
 	mux.HandleFunc("/api/workspace/open", srv.handleWorkspaceOpen)
 	mux.HandleFunc("/api/workspace/save", srv.handleWorkspaceSave)
 	mux.HandleFunc("/api/git/diff", srv.handleGitDiff)
+	mux.HandleFunc("/api/usage", srv.handleUsage)
 	mux.HandleFunc("/favicon.ico", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusNoContent) })
 	mux.HandleFunc("/ping", func(w http.ResponseWriter, r *http.Request) { w.Header().Set("Content-Type", "text/plain"); w.Write([]byte("ok")) })
 	mux.HandleFunc("/", srv.handleIndex)
@@ -1997,6 +1998,22 @@ func (s *webServer) handleWorkspaceSave(w http.ResponseWriter, r *http.Request) 
 	out.Size = int64(len(next))
 	out.Message = "Saved " + rel
 	json.NewEncoder(w).Encode(out)
+}
+
+func (s *webServer) handleUsage(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	sessionID := r.URL.Query().Get("session_id")
+	if sessionID == "" {
+		json.NewEncoder(w).Encode(map[string]any{"error": "session_id required"})
+		return
+	}
+	sessionCost := s.app.DB.GetSessionCost(sessionID)
+	todayCost, monthCost := s.app.DB.GetCostSummary()
+	json.NewEncoder(w).Encode(map[string]any{
+		"session_cost": sessionCost,
+		"today_cost":   todayCost,
+		"month_cost":   monthCost,
+	})
 }
 
 func (s *webServer) handleGitDiff(w http.ResponseWriter, r *http.Request) {
