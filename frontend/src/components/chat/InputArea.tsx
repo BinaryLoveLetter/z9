@@ -7,7 +7,7 @@ import TabBar from '../editor/TabBar'
 import MonacoEditor from '../editor/MonacoEditor'
 
 export default function InputArea() {
-  const { input, setInput, running, setRunning, addMessage, setCurReq, setStreaming, setTurnCount, appendToLastMessage } = useChatStore()
+  const { input, setInput, running, setRunning, addMessage, setCurReq, setStreaming, setTurnCount, appendToLastMessage, messages } = useChatStore()
   const { openTabs, activeTab, diagnostics } = useWorkspaceStore()
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const hasOpenTabs = Object.keys(openTabs).length > 0
@@ -167,6 +167,13 @@ export default function InputArea() {
     setCurReq(null)
   }, [setRunning, setStreaming, setCurReq])
 
+  const handleInput = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
+    setInput(e.target.value)
+    const el = e.target
+    el.style.height = 'auto'
+    el.style.height = Math.min(el.scrollHeight, 200) + 'px'
+  }
+
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
@@ -199,9 +206,9 @@ export default function InputArea() {
         <textarea
           ref={textareaRef}
           value={input}
-          onChange={(e) => setInput(e.target.value)}
+          onChange={handleInput}
           onKeyDown={handleKeyDown}
-          placeholder={running ? '处理中...' : '输入消息或任务描述...'}
+          placeholder={running ? '处理中...' : hasOpenTabs ? '编辑代码或输入指令... (Ctrl+Enter 发送)' : messages.length > 0 ? '继续对话... (Shift+Enter 换行)' : '描述任务，例如：帮我写一个 HTTP 服务...'}
           disabled={running}
           rows={hasOpenTabs ? 1 : 3}
           className="flex-1 bg-transparent border-none outline-none resize-none text-sm"

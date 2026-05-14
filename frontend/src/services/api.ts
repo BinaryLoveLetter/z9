@@ -19,7 +19,8 @@ async function request<T = unknown>(
   })
   if (!res.ok) {
     const text = await res.text()
-    throw new Error(text || `HTTP ${res.status}`)
+    try { document.dispatchEvent(new CustomEvent("alaric-toast", { detail: "API error: "+String(res.status) })) } catch {}
+		throw new Error(text || `HTTP ${res.status}`)
   }
   const contentType = res.headers.get('content-type')
   if (contentType?.includes('application/json')) {
