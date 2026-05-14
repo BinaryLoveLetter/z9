@@ -3,6 +3,7 @@ package tools
 import (
 	"context"
 	"fmt"
+	"time"
 
 	"github.com/z9-ai/z9/internal/schema"
 	"github.com/z9-ai/z9/internal/types"
@@ -107,8 +108,10 @@ func ExecuteTool(ctx context.Context, tool Tool, input map[string]any, toolCtx t
 		}
 	}
 
-	// Step 3: 执行工具
-	result, err := tool.Execute(ctx, input, toolCtx)
+	// Step 3: 执行工具（带超时保护，默认 2 分钟）
+	execCtx, execCancel := context.WithTimeout(ctx, 120*time.Second)
+	defer execCancel()
+	result, err := tool.Execute(execCtx, input, toolCtx)
 	if toolCtx.Runtime != nil {
 		toolCtx.Runtime.PostToolUse(ctx, types.ToolHookData{
 			ToolName:  tool.Info().Name,

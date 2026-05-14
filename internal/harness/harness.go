@@ -367,9 +367,9 @@ func (h *Harness) persistMessages() {
 		for _, part := range msg.Parts {
 			if text, ok := part.(types.TextContent); ok {
 				if msg.Role == types.RoleAssistant {
-					completionTokens += int64(len(text.Text) / 4)
+					completionTokens += estimateTextTokens(text.Text)
 				} else {
-					promptTokens += int64(len(text.Text) / 4)
+					promptTokens += estimateTextTokens(text.Text)
 				}
 			}
 		}
@@ -1048,13 +1048,39 @@ func (h *Harness) estimateTotalTokens() int64 {
 	for _, msg := range h.state.Messages {
 		for _, part := range msg.Parts {
 			if text, ok := part.(types.TextContent); ok {
-				total += int64(len(text.Text)/4 + 1) // 英文 4 char/token
+				total += estimateTextTokens(text.Text)
 			} else {
 				total += 50 // 工具调用/结果占用约 50 token
 			}
 		}
 	}
 	return total
+}
+
+// estimateTextTokens 使用字符类型感知的 token 估算
+// ASCII 字母/数字: ~4 字符/token
+// CJK 字符 (中日韩): ~1 字符/token
+// 其他 Unicode: ~2 字符/token
+func estimateTextTokens(text string) int64 {
+	var tokens float64
+	for _, r := range text {
+		if r <= 127 {
+			tokens += 0.25 // ASCII
+		} else if (r >= 0x4E00 && r <= 0x9FFF) || // CJK Unified
+			(r >= 0x3400 && r <= 0x4DBF) || // CJK Ext-A
+			(r >= 0x3000 && r <= 0x303F) || // CJK 标点
+			(r >= 0xFF00 && r <= 0xFFEF) || // 全角字符
+			(r >= 0x3040 && r <= 0x309F) || // 平假名
+			(r >= 0x30A0 && r <= 0x30FF) || // 片假名
+			(r >= 0xAC00 && r <= 0xD7AF) { // 韩文
+			tokens += 1.0
+		} else if r <= 0x7FF {
+			tokens += 0.5 // Latin 扩展/希腊/西里尔
+		} else {
+			tokens += 0.5 // 其他 Unicode
+		}
+	}
+	return int64(tokens) + 1
 }
 
 // ============================================================================
