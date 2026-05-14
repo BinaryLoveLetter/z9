@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/z9-ai/z9/internal/db"
+	"github.com/z9-ai/z9/internal/executor"
 	"github.com/z9-ai/z9/internal/tools"
 	"github.com/z9-ai/z9/internal/types"
 )
@@ -474,5 +475,44 @@ func TestBuildCompactSummary(t *testing.T) {
 	}
 	if !strings.Contains(summary, "助手") {
 		t.Error("摘要应包含'助手'")
+	}
+}
+
+func TestHasBuildErrors(t *testing.T) {
+	// 包含 Go 编译错误
+	withErrors := map[string]*executor.ToolTaskResult{
+		"1": {CallID: "1", Result: types.ToolResult{Content: "main.go:10:2: syntax error: unexpected }"}},
+	}
+	if !hasBuildErrors(withErrors) {
+		t.Error("should detect build error with .go:line: pattern")
+	}
+
+	// 无错误
+	clean := map[string]*executor.ToolTaskResult{
+		"1": {CallID: "1", Result: types.ToolResult{Content: "ok"}},
+	}
+	if hasBuildErrors(clean) {
+		t.Error("should not flag clean output")
+	}
+
+	// undefined 错误
+	undefined := map[string]*executor.ToolTaskResult{
+		"1": {CallID: "1", Result: types.ToolResult{Content: "undefined: someVar"}},
+	}
+	if !hasBuildErrors(undefined) {
+		t.Error("should detect undefined error")
+	}
+}
+
+func TestExtractBuildErrors(t *testing.T) {
+	results := map[string]*executor.ToolTaskResult{
+		"1": {CallID: "1", Result: types.ToolResult{Content: "main.go:10:2: syntax error: unexpected }\nutil.go:5:7: undefined: fmt"}},
+	}
+	extracted := extractBuildErrors(results)
+	if !strings.Contains(extracted, "main.go:10") {
+		t.Errorf("should contain first error: %s", extracted)
+	}
+	if !strings.Contains(extracted, "util.go:5") {
+		t.Errorf("should contain second error: %s", extracted)
 	}
 }

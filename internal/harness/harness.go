@@ -451,8 +451,6 @@ func (h *Harness) Run(ctx context.Context, messages []types.Message) ([]types.Me
 	return msgs, nil
 }
 
-// extractSessionMemory 从最终消息中提取跨会话关键发现
-// extractSessionMemory 从最终消息中提取跨会话关键发现
 // extractSessionMemory extracts cross-session key learnings from final messages
 func (h *Harness) extractSessionMemory() {
 	if len(h.state.Messages) < 2 {
@@ -1726,13 +1724,12 @@ func (h *Harness) generateToolSummary(results map[string]*executor.ToolTaskResul
 func hasBuildErrors(results map[string]*executor.ToolTaskResult) bool {
 	for _, r := range results {
 		content := r.Result.Content
-		if strings.Contains(content, ".go:") &&
-			(strings.Contains(content, ": error") ||
-				strings.Contains(content, "cannot find package") ||
-				strings.Contains(content, "undefined:") ||
-				strings.Contains(content, "syntax error") ||
-				strings.Contains(content, "imported and not used") ||
-				strings.Contains(content, "declared and not used")) {
+		if strings.Contains(content, "syntax error") ||
+			strings.Contains(content, "cannot find package") ||
+			strings.Contains(content, "imported and not used") ||
+			strings.Contains(content, "declared and not used") ||
+			(strings.Contains(content, ".go:") && strings.Contains(content, "error")) ||
+			strings.Contains(content, "undefined:") {
 			return true
 		}
 	}
