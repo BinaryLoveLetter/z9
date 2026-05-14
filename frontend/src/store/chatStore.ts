@@ -22,6 +22,7 @@ interface ChatState {
   activeGoalId: string | null
   addMessage: (msg: ChatMessage) => void
   updateLastMessage: (content: string) => void
+  appendToLastMessage: (text: string) => void
   setInput: (text: string) => void
   setRunning: (v: boolean) => void
   setStreaming: (v: boolean) => void
@@ -49,6 +50,17 @@ export const useChatStore = create<ChatState>((set) => ({
       const msgs = [...s.messages]
       if (msgs.length > 0) {
         msgs[msgs.length - 1] = { ...msgs[msgs.length - 1], content }
+      }
+      return { messages: msgs }
+    }),
+  appendToLastMessage: (text) =>
+    set((s) => {
+      const msgs = [...s.messages]
+      if (msgs.length > 0) {
+        const last = msgs[msgs.length - 1]
+        msgs[msgs.length - 1] = { ...last, content: last.content + text, isStreaming: true }
+      } else {
+        msgs.push({ id: nextId(), role: 'assistant', content: text, isStreaming: true })
       }
       return { messages: msgs }
     }),

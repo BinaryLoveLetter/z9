@@ -21,6 +21,7 @@ interface WorkspaceState {
   closeTab: (filename: string) => void
   activateTab: (filename: string) => void
   updateTabContent: (filename: string, content: string) => void
+  markTabSaved: (filename: string) => void
 }
 
 export const useWorkspaceStore = create<WorkspaceState>((set) => ({
@@ -54,6 +55,16 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
         openTabs: {
           ...s.openTabs,
           [filename]: { ...s.openTabs[filename], content, saved: false },
+        },
+      }
+    }),
+  markTabSaved: (filename) =>
+    set((s) => {
+      if (!s.openTabs[filename]) return s
+      return {
+        openTabs: {
+          ...s.openTabs,
+          [filename]: { ...s.openTabs[filename], saved: true },
         },
       }
     }),

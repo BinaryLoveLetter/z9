@@ -46,6 +46,9 @@ func NewProvider(provider types.ModelProvider, cfg ProviderConfig) (Provider, er
 	case types.ProviderGemini, types.ProviderVertexAI:
 		return newGeminiProvider(provider, cfg)
 
+	case types.ProviderOllama:
+		return newOllamaProvider(cfg), nil
+
 	case types.ProviderBedrock:
 		return newAnthropicProvider(provider, cfg)
 

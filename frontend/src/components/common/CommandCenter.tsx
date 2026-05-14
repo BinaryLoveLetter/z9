@@ -1,19 +1,80 @@
-import { useState, useEffect, useCallback } from 'react'
-import { Search } from 'lucide-react'
+import { useState, useEffect, useCallback, useMemo } from 'react'
+import { Search, MessageSquare, FolderGit2, Terminal, Target, File } from 'lucide-react'
+import { useSessionStore } from '../../store/sessionStore'
+import { useWorkspaceStore } from '../../store/workspaceStore'
+import { api } from '../../services/api'
 
 interface CommandItem {
   id: string
   label: string
   kind: string
+  detail: string
+  icon: typeof Search
   action: () => void
 }
+
+// Static commands always available
+const staticCommands: CommandItem[] = [
+  { id: 'new-session', label: '新会话', kind: '命令', detail: '', icon: MessageSquare, action: () => {} },
+  { id: 'toggle-theme', label: '切换主题', kind: '命令', detail: '', icon: Terminal, action: () => {} },
+  { id: 'toggle-inspector', label: '切换检查器', kind: '命令', detail: '', icon: Terminal, action: () => {} },
+  { id: 'toggle-terminal', label: '切换终端', kind: '命令', detail: '', icon: Terminal, action: () => {} },
+  { id: 'help', label: '快捷键帮助', kind: '命令', detail: '? 键打开', icon: Search, action: () => {} },
+]
 
 export default function CommandCenter() {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [index, setIndex] = useState(0)
+  const [sessionData, setSessionData] = useState<CommandItem[]>([])
+  const [goalData, setGoalData] = useState<CommandItem[]>([])
+  const [commandData, setCommandData] = useState<CommandItem[]>([])
 
   const toggle = useCallback(() => setOpen((v) => !v), [])
+
+  // Load real data when opened
+  useEffect(() => {
+    if (!open) return
+    // Sessions
+    const sessions = useSessionStore.getState().sessions
+    setSessionData(sessions.slice(0, 10).map((s) => ({
+      id: `session-${s.id}`,
+      label: s.title || 'Untitled',
+      kind: '会话',
+      detail: `${s.messageCount} 消息`,
+      icon: MessageSquare,
+      action: () => {
+        useSessionStore.getState().setCurrentSession(s.id)
+        setOpen(false)
+      },
+    })))
+    // Goals
+    api.get<{ goals?: Array<{ id: string; title: string; status: string }> }>('/status').then((data) => {
+      if (data.goals) {
+        setGoalData(data.goals.slice(0, 10).map((g) => ({
+          id: `goal-${g.id}`,
+          label: g.title,
+          kind: 'Goal',
+          detail: g.status,
+          icon: Target,
+          action: () => setOpen(false),
+        })))
+      }
+    }).catch(() => {})
+    // Commands
+    api.get<{ commands?: Array<{ name: string; description: string }> }>('/status').then((data) => {
+      if (data.commands) {
+        setCommandData(data.commands.slice(0, 10).map((c) => ({
+          id: `cmd-${c.name}`,
+          label: c.name,
+          kind: '命令',
+          detail: c.description || '',
+          icon: Terminal,
+          action: () => setOpen(false),
+        })))
+      }
+    }).catch(() => {})
+  }, [open])
 
   useEffect(() => {
     const handler = () => toggle()
@@ -23,31 +84,54 @@ export default function CommandCenter() {
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
-        e.preventDefault()
-        toggle()
-      }
+      if ((e.ctrlKey || e.metaKey) && e.key === 'k') { e.preventDefault(); toggle() }
       if (e.key === 'Escape') setOpen(false)
     }
     document.addEventListener('keydown', handler)
     return () => document.removeEventListener('keydown', handler)
   }, [toggle])
 
-  const items: CommandItem[] = [
-    { id: 'new-session', label: '新会话', kind: '会话', action: () => { setOpen(false) } },
-    { id: 'toggle-theme', label: '切换主题', kind: '设置', action: () => { setOpen(false) } },
-    { id: 'toggle-inspector', label: '切换检查器', kind: '视图', action: () => { setOpen(false) } },
-    { id: 'toggle-terminal', label: '切换终端', kind: '视图', action: () => { setOpen(false) } },
-    { id: 'help', label: '快捷键帮助', kind: '帮助', action: () => { setOpen(false) } },
-  ]
+  // Build workspace file items
+  const workspaceData = useMemo(() => {
+    const tree = useWorkspaceStore.getState().tree
+    const flatten = (entries: typeof tree, prefix = ''): CommandItem[] => {
+      return entries.flatMap((e) => {
+        const item: CommandItem = {
+          id: `file-${e.path}`,
+          label: e.name,
+          kind: '文件',
+          detail: prefix || e.path,
+          icon: e.isDir ? FolderGit2 : File,
+          action: () => setOpen(false),
+        }
+        if (e.children) return [item, ...flatten(e.children, e.path)]
+        return [item]
+      })
+    }
+    return flatten(tree).slice(0, 20)
+  }, [open])
 
-  const filtered = items.filter((item) =>
-    item.label.toLowerCase().includes(query.toLowerCase())
+  const allItems = useMemo(() =>
+    [...staticCommands, ...commandData, ...sessionData, ...goalData, ...workspaceData],
+    [commandData, sessionData, goalData, workspaceData]
   )
+
+  const filtered = useMemo(() => {
+    if (!query.trim()) return allItems.slice(0, 20)
+    const q = query.toLowerCase()
+    return allItems
+      .filter((item) => item.label.toLowerCase().includes(q) || item.detail.toLowerCase().includes(q))
+      .slice(0, 15)
+  }, [allItems, query])
 
   useEffect(() => { setIndex(0) }, [query])
 
-  const execute = (item: CommandItem) => item.action()
+  const execute = (item: CommandItem) => {
+    item.action()
+    if (item.id === 'toggle-theme') document.dispatchEvent(new Event('z9-toggle-theme'))
+    if (item.id === 'toggle-inspector') document.dispatchEvent(new Event('z9-toggle-inspector'))
+    if (item.id === 'toggle-terminal') document.dispatchEvent(new Event('z9-toggle-terminal'))
+  }
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'ArrowDown') { e.preventDefault(); setIndex((i) => Math.min(i + 1, filtered.length - 1)) }
@@ -71,27 +155,34 @@ export default function CommandCenter() {
             autoFocus
             className="flex-1 bg-transparent border-none outline-none text-sm"
             style={{ color: 'var(--text)' }}
-            placeholder="搜索命令、会话、文件..."
+            placeholder="搜索会话、文件、命令、Goal..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
           />
         </div>
         <div className="overflow-y-auto max-h-[300px] p-2">
-          {filtered.map((item, i) => (
-            <button
-              key={item.id}
-              className={`w-full flex items-center gap-3 px-3 py-2 rounded text-sm text-left transition-colors ${i === index ? 'bg-[var(--bg3)]' : ''}`}
-              style={{ color: i === index ? 'var(--accent)' : 'var(--text)' }}
-              onMouseEnter={() => setIndex(i)}
-              onClick={() => execute(item)}
-            >
-              <span className="text-xs px-1.5 py-0.5 rounded" style={{ background: 'var(--bg3)', color: 'var(--text2)' }}>
-                {item.kind}
-              </span>
-              {item.label}
-            </button>
-          ))}
+          {filtered.map((item, i) => {
+            const Icon = item.icon
+            return (
+              <button
+                key={item.id}
+                className={`w-full flex items-center gap-3 px-3 py-2 rounded text-sm text-left transition-colors ${i === index ? 'bg-[var(--bg3)]' : ''}`}
+                style={{ color: i === index ? 'var(--accent)' : 'var(--text)' }}
+                onMouseEnter={() => setIndex(i)}
+                onClick={() => execute(item)}
+              >
+                <Icon size={14} style={{ color: 'var(--text2)' }} />
+                <span className="flex-1 truncate">{item.label}</span>
+                {item.detail && (
+                  <span className="text-xs truncate max-w-[120px]" style={{ color: 'var(--text2)' }}>{item.detail}</span>
+                )}
+                <span className="text-xs px-1.5 py-0.5 rounded" style={{ background: 'var(--bg3)', color: 'var(--text2)' }}>
+                  {item.kind}
+                </span>
+              </button>
+            )
+          })}
           {filtered.length === 0 && (
             <div className="text-center py-6 text-sm" style={{ color: 'var(--text2)' }}>无匹配结果</div>
           )}

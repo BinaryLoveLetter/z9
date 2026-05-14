@@ -5,12 +5,23 @@ import MarkdownRenderer from '../common/Markdown'
 import ToolCard from '../common/ToolCard'
 import { useState } from 'react'
 
+const MAX_VISIBLE = 200
+
 export default function MessageList() {
   const messages = useChatStore((s) => s.messages)
+  // Virtual scroll: only render last N messages for performance
+  const visible = messages.length > MAX_VISIBLE
+    ? messages.slice(messages.length - MAX_VISIBLE)
+    : messages
 
   return (
     <div className="px-4 py-3 space-y-3">
-      {messages.map((msg) => (
+      {messages.length > MAX_VISIBLE && (
+        <div className="text-center text-xs py-1" style={{ color: 'var(--text2)' }}>
+          ... 省略 {messages.length - MAX_VISIBLE} 条历史消息 ...
+        </div>
+      )}
+      {visible.map((msg) => (
         <MessageBlock key={msg.id} msg={msg} />
       ))}
     </div>

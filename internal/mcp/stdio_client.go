@@ -1,0 +1,192 @@
+package mcp
+
+import (
+	"bufio"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"os/exec"
+	"sync"
+)
+
+// StdioClient connects to an MCP server via stdio (subprocess).
+type StdioClient struct {
+	cmd    *exec.Cmd
+	stdin  io.WriteCloser
+	stdout io.ReadCloser
+	mu     sync.Mutex
+	idSeq  int
+	pending map[int]chan json.RawMessage
+}
+
+// StdioServerConfig describes how to launch an MCP server subprocess.
+type StdioServerConfig struct {
+	Command string
+	Args    []string
+	Env     map[string]string
+}
+
+// NewStdioClient starts the MCP server subprocess and performs initialization.
+func NewStdioClient(ctx context.Context, cfg StdioServerConfig) (*StdioClient, error) {
+	cmd := exec.CommandContext(ctx, cfg.Command, cfg.Args...)
+	for k, v := range cfg.Env {
+		cmd.Env = append(cmd.Env, k+"="+v)
+	}
+
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		return nil, fmt.Errorf("stdin pipe: %w", err)
+	}
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		return nil, fmt.Errorf("stdout pipe: %w", err)
+	}
+	stderr, err := cmd.StderrPipe()
+	if err != nil {
+		return nil, fmt.Errorf("stderr pipe: %w", err)
+	}
+
+	if err := cmd.Start(); err != nil {
+		return nil, fmt.Errorf("start %s: %w", cfg.Command, err)
+	}
+
+	client := &StdioClient{
+		cmd:     cmd,
+		stdin:   stdin,
+		stdout:  stdout,
+		pending: make(map[int]chan json.RawMessage),
+	}
+
+	// Read stderr for diagnostics
+	go func() {
+		scanner := bufio.NewScanner(stderr)
+		for scanner.Scan() {
+			// Log stderr as diagnostic
+			_ = scanner.Text()
+		}
+	}()
+
+	// Read responses
+	go client.readLoop()
+
+	// Initialize
+	if _, err := client.call(ctx, "initialize", map[string]any{
+		"protocolVersion": "2024-11-05",
+		"capabilities":    map[string]any{},
+		"clientInfo": map[string]string{
+			"name":    "z9",
+			"version": "0.4.0",
+		},
+	}); err != nil {
+		cmd.Process.Kill()
+		return nil, fmt.Errorf("initialize: %w", err)
+	}
+
+	return client, nil
+}
+
+// ListTools returns the tools available from this MCP server.
+func (c *StdioClient) ListTools(ctx context.Context) ([]map[string]any, error) {
+	result, err := c.call(ctx, "tools/list", nil)
+	if err != nil {
+		return nil, err
+	}
+	var resp struct {
+		Tools []map[string]any `json:"tools"`
+	}
+	if err := json.Unmarshal(result, &resp); err != nil {
+		return nil, fmt.Errorf("parse tools: %w", err)
+	}
+	return resp.Tools, nil
+}
+
+// CallTool invokes a tool on the MCP server.
+func (c *StdioClient) CallTool(ctx context.Context, name string, args map[string]any) (string, error) {
+	result, err := c.call(ctx, "tools/call", map[string]any{
+		"name":      name,
+		"arguments": args,
+	})
+	if err != nil {
+		return "", err
+	}
+	return string(result), nil
+}
+
+// Close stops the subprocess.
+func (c *StdioClient) Close() error {
+	c.stdin.Close()
+	return c.cmd.Process.Kill()
+}
+
+type jsonrpcRequest struct {
+	JSONRPC string `json:"jsonrpc"`
+	ID      int    `json:"id"`
+	Method  string `json:"method"`
+	Params  any    `json:"params,omitempty"`
+}
+
+type jsonrpcResponse struct {
+	JSONRPC string          `json:"jsonrpc"`
+	ID      int             `json:"id"`
+	Result  json.RawMessage `json:"result,omitempty"`
+	Error   *jsonrpcError   `json:"error,omitempty"`
+}
+
+type jsonrpcError struct {
+	Code    int    `json:"code"`
+	Message string `json:"message"`
+}
+
+func (c *StdioClient) call(ctx context.Context, method string, params any) (json.RawMessage, error) {
+	c.mu.Lock()
+	c.idSeq++
+	id := c.idSeq
+	ch := make(chan json.RawMessage, 1)
+	c.pending[id] = ch
+	c.mu.Unlock()
+
+	defer func() {
+		c.mu.Lock()
+		delete(c.pending, id)
+		c.mu.Unlock()
+	}()
+
+	req := jsonrpcRequest{
+		JSONRPC: "2.0",
+		ID:      id,
+		Method:  method,
+		Params:  params,
+	}
+	data, _ := json.Marshal(req)
+	data = append(data, '\n')
+	if _, err := c.stdin.Write(data); err != nil {
+		return nil, err
+	}
+
+	select {
+	case result := <-ch:
+		return result, nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
+func (c *StdioClient) readLoop() {
+	scanner := bufio.NewScanner(c.stdout)
+	// Increase buffer for large responses
+	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
+	for scanner.Scan() {
+		line := scanner.Bytes()
+		var resp jsonrpcResponse
+		if err := json.Unmarshal(line, &resp); err != nil {
+			continue
+		}
+		c.mu.Lock()
+		ch, ok := c.pending[resp.ID]
+		c.mu.Unlock()
+		if ok {
+			ch <- resp.Result
+		}
+	}
+}

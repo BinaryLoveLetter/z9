@@ -7,7 +7,7 @@ import TabBar from '../editor/TabBar'
 import MonacoEditor from '../editor/MonacoEditor'
 
 export default function InputArea() {
-  const { input, setInput, running, setRunning, addMessage, setCurReq, setStreaming, setTurnCount } = useChatStore()
+  const { input, setInput, running, setRunning, addMessage, setCurReq, setStreaming, setTurnCount, appendToLastMessage } = useChatStore()
   const { openTabs, activeTab } = useWorkspaceStore()
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const hasOpenTabs = Object.keys(openTabs).length > 0
@@ -20,53 +20,95 @@ export default function InputArea() {
     setRunning(true)
     setStreaming(true)
     addMessage({ id: '', role: 'user', content: text })
+    // Create placeholder for streaming assistant response
+    addMessage({ id: '', role: 'assistant', content: '', isStreaming: true })
 
     try {
       const data: Record<string, unknown> = await api.post('/start', { message: text })
       const requestId = data.request_id as string
       setCurReq(requestId)
 
+      let streamingContent = ''
+      const handleEvent = (event: string, payload: Record<string, unknown>) => {
+        switch (event) {
+          case 'delta': {
+            const deltaText = (payload.text || payload.delta || '') as string
+            if (deltaText) {
+              streamingContent += deltaText
+              appendToLastMessage(deltaText)
+            }
+            break
+          }
+          case 'tool_call': {
+            // Finalize streaming content, add tool card
+            addMessage({
+              id: '',
+              role: 'tool',
+              content: '',
+              toolName: (payload.name || payload.tool_name || 'tool') as string,
+              toolInput: (payload.input || payload.arguments || {}) as Record<string, unknown>,
+            })
+            streamingContent = ''
+            break
+          }
+          case 'tool_result': {
+            addMessage({
+              id: '',
+              role: 'tool_result',
+              content: (payload.content || payload.result || '') as string,
+              toolName: (payload.name || payload.tool_name || 'tool') as string,
+              isError: (payload.is_error as boolean) || false,
+            })
+            break
+          }
+          case 'thinking': {
+            const thinkText = (payload.text || payload.thinking || '') as string
+            if (thinkText) {
+              addMessage({ id: '', role: 'system', content: thinkText })
+            }
+            break
+          }
+          case 'content_done':
+          case 'done': {
+            // Update last message to remove streaming flag
+            useChatStore.getState().updateLastMessage(streamingContent || ' ')
+            setStreaming(false)
+            setRunning(false)
+            setCurReq(null)
+            break
+          }
+          case 'error': {
+            addMessage({ id: '', role: 'error', content: payload.message as string || 'Unknown error', isError: true })
+            setStreaming(false)
+            setRunning(false)
+            setCurReq(null)
+            break
+          }
+          case 'turn_start': {
+            setTurnCount((payload.turn as number) || 0)
+            break
+          }
+          case 'usage': {
+            // Token usage - could update status bar
+            break
+          }
+        }
+      }
+
       const controller = createSSEStream(
         requestId,
-        (event: string, data: unknown) => {
-          const payload = (data as Record<string, unknown>) || {}
-          switch (event) {
-            case 'delta':
-              setStreaming(true)
-              break
-            case 'content_done':
-              setStreaming(false)
-              setRunning(false)
-              setCurReq(null)
-              break
-            case 'error':
-              addMessage({ id: '', role: 'error', content: payload.message as string || 'Unknown error', isError: true })
-              setStreaming(false)
-              setRunning(false)
-              setCurReq(null)
-              break
-            case 'turn_start':
-              setTurnCount((payload.turn as number) || 0)
-              break
-          }
-        },
+        (event: string, data: unknown) => handleEvent(event, (data as Record<string, unknown>) || {}),
         () => {
+          if (streamingContent) {
+            useChatStore.getState().updateLastMessage(streamingContent)
+          }
           setStreaming(false)
           setRunning(false)
           setCurReq(null)
         },
         () => {
-          pollEvents(requestId, (event: string, payload: Record<string, unknown>) => {
-            switch (event) {
-              case 'delta': setStreaming(true); break
-              case 'content_done':
-                setStreaming(false); setRunning(false); setCurReq(null); break
-              case 'error':
-                addMessage({ id: '', role: 'error', content: payload.message as string || 'Unknown error', isError: true })
-                setStreaming(false); setRunning(false); setCurReq(null); break
-              case 'turn_start': setTurnCount((payload.turn as number) || 0); break
-            }
-          })
+          // Fall back to polling
+          pollEvents(requestId, handleEvent)
         }
       )
       ;(window as unknown as Record<string, unknown>).__sseController = controller
@@ -76,7 +118,18 @@ export default function InputArea() {
       setStreaming(false)
       setCurReq(null)
     }
-  }, [input, running])
+  }, [input, running, addMessage, setInput, setRunning, setStreaming, setCurReq, setTurnCount, appendToLastMessage])
+
+  const saveFile = useCallback(async () => {
+    const { activeTab, openTabs, markTabSaved } = useWorkspaceStore.getState()
+    if (!activeTab || !openTabs[activeTab]) return
+    try {
+      await api.post('/workspace/save', { path: activeTab, content: openTabs[activeTab].content })
+      markTabSaved(activeTab)
+    } catch {
+      // ignore save errors for now
+    }
+  }, [])
 
   const abort = useCallback(async () => {
     const { curReq } = useChatStore.getState()
@@ -88,7 +141,7 @@ export default function InputArea() {
     setRunning(false)
     setStreaming(false)
     setCurReq(null)
-  }, [])
+  }, [setRunning, setStreaming, setCurReq])
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey) {
@@ -102,10 +155,7 @@ export default function InputArea() {
 
   return (
     <div className="border-t shrink-0" style={{ background: 'var(--bg2)', borderColor: 'var(--border)' }}>
-      {/* File tabs bar when files are open */}
       <TabBar />
-
-      {/* Monaco editor for open files */}
       {hasOpenTabs && activeTab && (
         <div className="border-b" style={{ borderColor: 'var(--border)' }}>
           <MonacoEditor
@@ -116,11 +166,10 @@ export default function InputArea() {
               useWorkspaceStore.getState().updateTabContent(activeTab, content)
             }}
             onSend={doSend}
+            onSave={saveFile}
           />
         </div>
       )}
-
-      {/* Chat input area */}
       <div className="flex items-end gap-2 rounded-lg p-2 m-2" style={{ background: 'var(--bg3)' }}>
         <textarea
           ref={textareaRef}
@@ -169,7 +218,7 @@ function pollEvents(
       }
       if (data.done) {
         clearInterval(timer)
-        handler('content_done', {})
+        handler('done', {})
       }
     } catch {
       clearInterval(timer)

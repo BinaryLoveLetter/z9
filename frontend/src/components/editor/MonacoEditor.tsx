@@ -63,9 +63,10 @@ interface MonacoEditorProps {
   readOnly?: boolean
   height?: string
   onSend?: () => void
+  onSave?: () => void
 }
 
-export default function MonacoEditor({ value, onChange, language, filename, readOnly, height = '200px', onSend }: MonacoEditorProps) {
+export default function MonacoEditor({ value, onChange, language, filename, readOnly, height = '200px', onSend, onSave }: MonacoEditorProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const editorRef = useRef<import('monaco-editor').editor.IStandaloneCodeEditor | null>(null)
   const [loading, setLoading] = useState(true)
@@ -107,6 +108,15 @@ export default function MonacoEditor({ value, onChange, language, filename, read
           label: 'Send to Z9',
           keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter],
           run: () => onSend(),
+        })
+      }
+      // Ctrl+S to save
+      if (onSave) {
+        editor.addAction({
+          id: 'z9-save',
+          label: 'Save File',
+          keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS],
+          run: () => onSave(),
         })
       }
 

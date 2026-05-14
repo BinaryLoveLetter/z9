@@ -4122,3 +4122,41 @@ ok  	github.com/z9-ai/z9/internal/vault	(cached)
 - Web Phase 1 全部完成 (Vite + React 19 + TS + Tailwind + SSE + Monaco + Terminal)
 - TUI Phase 2 完成 (bubbles + 文件树 + diff + Agent + Goal + 命令面板)
 - 下一步: Phase 3 最终验证 + 开源文档
+
+
+## 2026-05-14 五大方向一次迭代完成
+
+### A: Web 体验打磨
+1. **流式渲染**: SSE delta 事件实时追加到聊天区，appendToLastMessage 支持增量文本
+2. **文件编辑**: Ctrl+S 保存到后端，Monaco 编辑器添加 save action，markTabSaved 脏状态管理
+3. **命令中心**: 接入真实数据源 — 会话列表、工作区文件、Goal 列表、命令列表、API 状态
+4. **虚拟滚动**: MessageList 限制渲染最近 200 条消息
+
+### B: 功能深度
+1. **MemoryTab**: 新增记忆管理检查器 tab，展示跨会话记忆，支持编辑/删除
+2. **Inspector**: 扩展至 10 个 tab (新增 memory)
+
+### C: VS Code 插件
+- 新建 vscode-extension/ 项目 (package.json + tsconfig.json)
+- extension.ts: 激活入口，注册命令和 provider
+- chatProvider.ts: 侧边栏 Webview 聊天面板，SSE 流式渲染
+- inlineCompletion.ts: 行内补全 provider，300ms 防抖
+- diffHandler.ts: Diff 视图展示 + accept/reject 命令
+- 5 个命令 + 4 组快捷键 + 右键菜单 + 状态栏
+
+### D: MCP 扩展
+- internal/mcp/stdio_client.go: JSON-RPC stdio 传输 MCP client
+- NewStdioClient: 启动子进程 + initialize 握手
+- ListTools / CallTool: 发现和调用 MCP 工具
+- 支持 Postgres/Redis/Filesystem/GitHub 等外部 server
+
+### E: Ollama 本地模型
+- internal/provider/ollama.go: Ollama Provider (复用 OpenAI 兼容 API)
+- ListOllamaModels: 调 /api/tags 获取已安装模型
+- RegisterOllamaPresets: Qwen/DeepSeek/Llama/Codestral 预设模型
+- 工厂注册: ProviderOllama → newOllamaProvider
+
+### 验证
+- npm run build: 通过
+- go build ./...: 通过
+- go test ./...: 21 包全绿
