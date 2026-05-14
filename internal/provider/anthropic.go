@@ -230,7 +230,7 @@ func (p *anthropicProvider) convertMessages(messages []types.Message) []anthropi
 					Type:  "tool_use",
 					ID:    tc.ID,
 					Name:  tc.Name,
-					Input: mustParseJSON(tc.Input),
+					Input: mustParseJSON(string(tc.Input)),
 				})
 			}
 		}
@@ -287,7 +287,7 @@ func (p *anthropicProvider) parseResponse(resp *anthropicResponse) *types.Provid
 			result.Content = append(result.Content, types.ToolCall{
 				ID:    block.ID,
 				Name:  block.Name,
-				Input: string(inputJSON),
+				Input: json.RawMessage(inputJSON),
 			})
 		}
 	}
@@ -355,7 +355,7 @@ func (p *anthropicProvider) processStream(body io.Reader, ch chan<- types.Provid
 					Tool: &types.ToolCall{
 						ID:    currentToolID,
 						Name:  currentToolName,
-						Input: currentToolInput.String(),
+						Input: json.RawMessage(currentToolInput.String()),
 					},
 				}
 				currentToolID = ""

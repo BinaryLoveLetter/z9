@@ -2,6 +2,7 @@ package types
 
 import (
 	"context"
+	"encoding/json"
 	"os/exec"
 	"time"
 )
@@ -79,10 +80,10 @@ func (i ImageURLContent) Type() ContentType { return ContentImage }
 
 // ToolCall 工具调用请求
 type ToolCall struct {
-	ID     string `json:"id"`
-	Name   string `json:"name"`
-	Input  string `json:"input"`  // JSON 字符串
-	Status string `json:"status"` // pending | running | completed | failed
+	ID     string          `json:"id"`
+	Name   string          `json:"name"`
+	Input  json.RawMessage `json:"input"`  // JSON (避免二次序列化)
+	Status string          `json:"status"` // pending | running | completed | failed
 }
 
 func (t ToolCall) Type() ContentType { return ContentToolCall }
@@ -440,9 +441,9 @@ type EnvironmentProfile struct {
 
 // SessionService 会话服务接口
 type SessionService interface {
-	Create(ctx any, parentSessionID *string, title string) (*Session, error)
-	Get(ctx any, id string) (*Session, error)
-	List(ctx any) ([]Session, error)
-	Save(ctx any, session *Session) error
-	Delete(ctx any, id string) error
+	Create(ctx context.Context, parentSessionID *string, title string) (*Session, error)
+	Get(ctx context.Context, id string) (*Session, error)
+	List(ctx context.Context) ([]Session, error)
+	Save(ctx context.Context, session *Session) error
+	Delete(ctx context.Context, id string) error
 }

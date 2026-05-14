@@ -173,7 +173,7 @@ func (e *ToolExecutor) ValidateAll(calls []types.ToolCall) []error {
 			continue
 		}
 		// 简单的 JSON 解析检查（完整 schema 验证在 ExecuteTool 中完成）
-		if call.Input == "" || call.Input == "{}" {
+		if len(call.Input) == 0 || string(call.Input) == "{}" {
 			errors[i] = tool.ValidateInput(map[string]any{})
 		}
 	}

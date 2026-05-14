@@ -163,7 +163,7 @@ func (p *geminiProvider) StreamResponse(ctx context.Context, messages []types.Me
 							id := "call_" + uuid.New().String()
 							newCall := types.ToolCall{
 								ID: id, Name: part.FunctionCall.Name,
-								Input: string(args), Status: "completed",
+								Input: json.RawMessage(args), Status: "completed",
 							}
 							toolCalls = append(toolCalls, newCall)
 						}
@@ -216,7 +216,7 @@ func (p *geminiProvider) convertMessages(messages []types.Message) []*genai.Cont
 				case types.TextContent:
 					parts = append(parts, &genai.Part{Text: v.Text})
 				case types.ToolCall:
-					argsMap, _ := parseJSONToMap(v.Input)
+					argsMap, _ := parseJSONToMap(string(v.Input))
 					parts = append(parts, &genai.Part{
 						FunctionCall: &genai.FunctionCall{Name: v.Name, Args: argsMap},
 					})
@@ -295,7 +295,7 @@ func (p *geminiProvider) parseResponse(resp *genai.GenerateContentResponse) *typ
 				args, _ := json.Marshal(part.FunctionCall.Args)
 				result.Content = append(result.Content, types.ToolCall{
 					ID: "call_" + uuid.New().String(),
-					Name: part.FunctionCall.Name, Input: string(args),
+					Name: part.FunctionCall.Name, Input: json.RawMessage(args),
 				})
 			}
 		}

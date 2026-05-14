@@ -7,7 +7,8 @@ import (
 
 	"github.com/alaric-ai/alaric/internal/tools"
 	"github.com/alaric-ai/alaric/internal/types"
-)
+
+	"encoding/json")
 
 type mockTool struct{ name string }
 
@@ -35,7 +36,7 @@ func TestQueueTaskAndWaitAll(t *testing.T) {
 	tool := mockTool{name: "mock"}
 
 	e.QueueTask(ctx, ToolTask{
-		Call:    types.ToolCall{ID: "call1", Input: "{}"},
+		Call:    types.ToolCall{ID: "call1", Input: json.RawMessage("{}")},
 		Tool:    tool,
 		Input:   map[string]any{},
 		Context: types.ToolContext{},
@@ -59,7 +60,7 @@ func TestQueueTaskSync(t *testing.T) {
 	tool := mockTool{name: "mock"}
 
 	result := e.QueueTaskSync(ctx, ToolTask{
-		Call:    types.ToolCall{ID: "call_sync", Input: "{}"},
+		Call:    types.ToolCall{ID: "call_sync", Input: json.RawMessage("{}")},
 		Tool:    tool,
 		Input:   map[string]any{},
 		Context: types.ToolContext{},
@@ -77,7 +78,7 @@ func TestInterrupt(t *testing.T) {
 	ctx := context.Background()
 
 	e.QueueTask(ctx, ToolTask{
-		Call:    types.ToolCall{ID: "block1", Input: "{}"},
+		Call:    types.ToolCall{ID: "block1", Input: json.RawMessage("{}")},
 		Tool:    mockTool{name: "blocker"},
 		Input:   map[string]any{},
 		Context: types.ToolContext{},
@@ -110,15 +111,15 @@ func TestBuildToolResultMessages(t *testing.T) {
 }
 
 func TestParseToolInput(t *testing.T) {
-	input, err := ParseToolInput(types.ToolCall{ID: "1", Input: ""})
+	input, err := ParseToolInput(types.ToolCall{ID: "1", Input: json.RawMessage("{}")})
 	if err != nil || len(input) != 0 {
 		t.Fatal("empty input should return empty map")
 	}
-	input, err = ParseToolInput(types.ToolCall{ID: "2", Input: `{"key":"value"}`})
+	input, err = ParseToolInput(types.ToolCall{ID: "2", Input: json.RawMessage(`{"key":"value"}`)})
 	if err != nil || input["key"] != "value" {
 		t.Fatal("failed to parse valid JSON input")
 	}
-	_, err = ParseToolInput(types.ToolCall{ID: "3", Input: "not json"})
+	_, err = ParseToolInput(types.ToolCall{ID: "3", Input: json.RawMessage("not json")})
 	if err == nil {
 		t.Fatal("expected error for invalid JSON")
 	}

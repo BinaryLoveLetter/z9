@@ -33,7 +33,7 @@ func TestProcessStream_MultiToolCalls(t *testing.T) {
 	if len(toolCalls) != 2 {
 		t.Fatalf("应聚合出 2 个工具调用，得到 %d", len(toolCalls))
 	}
-	if toolCalls[0].Name != "read" || !strings.Contains(toolCalls[0].Input, "main.go") {
+	if toolCalls[0].Name != "read" || !strings.Contains(string(toolCalls[0].Input), "main.go") {
 		t.Fatalf("第一个工具调用未正确聚合: %#v", toolCalls[0])
 	}
 	if toolCalls[1].Name != "ls" {

@@ -278,11 +278,11 @@ func (e *StreamingExecutor) notifyDone() {
 
 // ParseToolInput 将 JSON 字符串解析为 map
 func ParseToolInput(call types.ToolCall) (map[string]any, error) {
-	if call.Input == "" {
+	if len(call.Input) == 0 {
 		return map[string]any{}, nil
 	}
 	var input map[string]any
-	if err := json.Unmarshal([]byte(call.Input), &input); err != nil {
+	if err := json.Unmarshal(call.Input, &input); err != nil {
 		return nil, fmt.Errorf("invalid tool input JSON: %w", err)
 	}
 	return input, nil

@@ -1514,9 +1514,9 @@ func (h *Harness) buildCompactSummaryV2(keepFrom int) string {
 // summarizeToolCall 将工具调用折叠为单行摘要
 func summarizeToolCall(tc types.ToolCall) string {
 	// Input 是 JSON 字符串，尝试解析关键字段
-	path := extractJSONField(tc.Input, "file_path")
-	cmd := extractJSONField(tc.Input, "command")
-	pattern := extractJSONField(tc.Input, "pattern")
+	path := extractJSONField(string(tc.Input), "file_path")
+	cmd := extractJSONField(string(tc.Input), "command")
+	pattern := extractJSONField(string(tc.Input), "pattern")
 
 	switch tc.Name {
 	case "read":
@@ -1548,7 +1548,7 @@ func summarizeToolCall(tc types.ToolCall) string {
 		}
 	}
 	// 回退：尝试解析 input JSON 的第一个有意义字段
-	if inputMap, err := parseSimpleJSON(tc.Input); err == nil {
+	if inputMap, err := parseSimpleJSON(string(tc.Input)); err == nil {
 		for k, v := range inputMap {
 			if k != "working_dir" && k != "session_id" {
 				val := fmt.Sprintf("%v", v)
@@ -1718,6 +1718,11 @@ func estimateTextTokens(text string) int64 {
 func (h *Harness) generateToolSummary(results map[string]*executor.ToolTaskResult) {
 	turnCount := h.state.TurnCount
 	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				fmt.Fprintf(os.Stderr, "[alaric] generateToolSummary panic: %v\n", r)
+			}
+		}()
 		var sb strings.Builder
 		sb.WriteString(fmt.Sprintf("Turn %d tool results:\n", turnCount))
 

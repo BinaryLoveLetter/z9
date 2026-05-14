@@ -9,7 +9,8 @@ import (
 	"github.com/alaric-ai/alaric/internal/goal"
 	"github.com/alaric-ai/alaric/internal/types"
 	"github.com/alaric-ai/alaric/internal/vault"
-)
+
+	"encoding/json")
 
 func TestConnectAndCreateSession(t *testing.T) {
 	tmpDir := t.TempDir()
@@ -171,7 +172,7 @@ func TestSaveMessage_WithToolCalls(t *testing.T) {
 		SessionID: s.ID,
 		Parts: []types.ContentPart{
 			types.TextContent{Text: "我来读一下文件"},
-			types.ToolCall{ID: "call_1", Name: "read", Input: `{"file_path":"main.go"}`},
+			types.ToolCall{ID: "call_1", Name: "read", Input: json.RawMessage(`{"file_path":"main.go"}`)},
 		},
 	}
 	err := db.SaveMessage(msg)

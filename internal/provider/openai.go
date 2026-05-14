@@ -277,7 +277,7 @@ func (p *openAIProvider) convertContentParts(parts []types.ContentPart) ([]openA
 				Type: "function",
 				Function: openAIFunctionCall{
 					Name:      v.Name,
-					Arguments: v.Input,
+					Arguments: string(v.Input),
 				},
 			})
 		}
@@ -346,7 +346,7 @@ func (p *openAIProvider) parseResponse(resp *openAIChatResponse) *types.Provider
 		result.Content = append(result.Content, types.ToolCall{
 			ID:    tc.ID,
 			Name:  tc.Function.Name,
-			Input: tc.Function.Arguments,
+			Input: json.RawMessage(tc.Function.Arguments),
 		})
 	}
 
@@ -474,7 +474,7 @@ func emitStreamToolCalls(ch chan<- types.ProviderEvent, tools map[int]*streamToo
 			Tool: &types.ToolCall{
 				ID:    state.id,
 				Name:  state.name,
-				Input: state.arguments.String(),
+				Input: json.RawMessage(state.arguments.String()),
 			},
 		}
 	}
