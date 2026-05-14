@@ -510,6 +510,7 @@ func NewTestHandler(a *App, cfg *config.Config) http.Handler {
 	mux.HandleFunc("/api/git/diff", srv.handleGitDiff)
 	mux.HandleFunc("/api/usage", srv.handleUsage)
 	mux.HandleFunc("/api/search", srv.handleSearch)
+	mux.HandleFunc("/api/session/title", srv.handleSessionTitle)
 	mux.HandleFunc("/favicon.ico", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusNoContent) })
 	mux.HandleFunc("/ping", func(w http.ResponseWriter, r *http.Request) { w.Header().Set("Content-Type", "text/plain"); w.Write([]byte("ok")) })
 	mux.HandleFunc("/", srv.handleIndex)
@@ -2016,6 +2017,27 @@ func (s *webServer) handleUsage(w http.ResponseWriter, r *http.Request) {
 		"today_cost":   todayCost,
 		"month_cost":   monthCost,
 	})
+}
+
+func (s *webServer) handleSessionTitle(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	if r.Method != http.MethodPost {
+		http.Error(w, "POST required", http.StatusMethodNotAllowed)
+		return
+	}
+	var req struct {
+		SessionID string `json:"session_id"`
+		Title     string `json:"title"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.SessionID == "" || req.Title == "" {
+		json.NewEncoder(w).Encode(map[string]any{"error": "session_id and title required"})
+		return
+	}
+	if err := s.app.DB.SetSessionTitle(req.SessionID, req.Title); err != nil {
+		json.NewEncoder(w).Encode(map[string]any{"error": err.Error()})
+		return
+	}
+	json.NewEncoder(w).Encode(map[string]any{"ok": true})
 }
 
 func (s *webServer) handleSearch(w http.ResponseWriter, r *http.Request) {

@@ -70,11 +70,17 @@ export default function InputArea() {
           }
           case 'content_done':
           case 'done': {
-            // Update last message to remove streaming flag
             useChatStore.getState().updateLastMessage(streamingContent || ' ')
             setStreaming(false)
             setRunning(false)
             setCurReq(null)
+            // Auto-generate title from first user message
+            const msgs = useChatStore.getState().messages
+            const firstUser = msgs.find((m) => m.role === 'user')
+            if (firstUser?.content) {
+              const title = firstUser.content.slice(0, 30).replace(/\n/g, ' ')
+              api.post('/session/title', { session_id: '', title }).catch(() => {})
+            }
             break
           }
           case 'error': {

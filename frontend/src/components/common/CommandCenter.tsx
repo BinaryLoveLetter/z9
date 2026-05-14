@@ -31,8 +31,30 @@ export default function CommandCenter() {
   const [sessionData, setSessionData] = useState<CommandItem[]>([])
   const [goalData, setGoalData] = useState<CommandItem[]>([])
   const [commandData, setCommandData] = useState<CommandItem[]>([])
+  const [searchResults, setSearchResults] = useState<CommandItem[]>([])
 
   const toggle = useCallback(() => setOpen((v) => !v), [])
+
+  // FTS5 search
+  useEffect(() => {
+    if (!open || query.trim().length < 2) { setSearchResults([]); return }
+    const timer = setTimeout(() => {
+      api.get<{ results?: Array<{ session_id: string; message_id: string; role: string; snippet: string; content: string }> }>(`/search?q=${encodeURIComponent(query)}`)
+        .then((data) => {
+          if (data.results) {
+            setSearchResults(data.results.map((r) => ({
+              id: `mem-${r.message_id}`,
+              label: r.snippet?.replace(/<mark>/g, '').replace(/<\/mark>/g, '') || r.content?.slice(0, 60) || '',
+              kind: '记忆',
+              detail: r.role,
+              icon: Search,
+              action: () => setOpen(false),
+            })))
+          }
+        }).catch(() => setSearchResults([]))
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [query, open])
 
   // Load real data when opened
   useEffect(() => {
@@ -114,8 +136,8 @@ export default function CommandCenter() {
   }, [open])
 
   const allItems = useMemo(() =>
-    [...staticCommands, ...commandData, ...sessionData, ...goalData, ...workspaceData],
-    [commandData, sessionData, goalData, workspaceData]
+    [...staticCommands, ...commandData, ...sessionData, ...goalData, ...workspaceData, ...searchResults],
+    [commandData, sessionData, goalData, workspaceData, searchResults]
   )
 
   const filtered = useMemo(() => {
