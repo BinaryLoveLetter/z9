@@ -242,15 +242,31 @@ func (h *Harness) Run(ctx context.Context, messages []types.Message) ([]types.Me
 			h.mu.Lock()
 			h.state.Transition = TransitionAborted
 			msgs := h.copyMessages()
+			turnCount := h.state.TurnCount
 			h.mu.Unlock()
-			h.recordSessionEvent(types.SessionEventSessionStatus, map[string]any{"status": string(TransitionAborted), "reason": ctx.Err().Error()})
+			h.persistMessages()
+			h.recordSessionEvent(types.SessionEventSessionStatus, map[string]any{
+				"status":       string(TransitionAborted),
+				"reason":       ctx.Err().Error(),
+				"turn_count":   turnCount,
+				"message_count": len(msgs),
+				"needs_review": true,
+			})
 			return msgs, ctx.Err()
 		case <-h.abortChan:
 			h.mu.Lock()
 			h.state.Transition = TransitionAborted
 			msgs := h.copyMessages()
+			turnCount := h.state.TurnCount
 			h.mu.Unlock()
-			h.recordSessionEvent(types.SessionEventSessionStatus, map[string]any{"status": string(TransitionAborted), "reason": "aborted"})
+			h.persistMessages()
+			h.recordSessionEvent(types.SessionEventSessionStatus, map[string]any{
+				"status":        string(TransitionAborted),
+				"reason":        "aborted",
+				"turn_count":    turnCount,
+				"message_count": len(msgs),
+				"needs_review":  true,
+			})
 			return msgs, fmt.Errorf("aborted")
 		default:
 		}
@@ -260,8 +276,16 @@ func (h *Harness) Run(ctx context.Context, messages []types.Message) ([]types.Me
 				h.mu.Lock()
 				h.state.Transition = TransitionError
 				msgs := h.copyMessages()
+					turnCount := h.state.TurnCount
 				h.mu.Unlock()
-				h.recordSessionEvent(types.SessionEventError, map[string]any{"error": sanitizeEventString(recoveryErr.Error()), "original_error": sanitizeEventString(err.Error())})
+				h.persistMessages()
+					h.recordSessionEvent(types.SessionEventError, map[string]any{
+						"error":          sanitizeEventString(recoveryErr.Error()),
+						"original_error": sanitizeEventString(err.Error()),
+						"turn_count":     turnCount,
+						"message_count":  len(msgs),
+						"needs_review":   true,
+					})
 				return msgs, fmt.Errorf("unrecoverable error: %w", recoveryErr)
 			}
 			continue

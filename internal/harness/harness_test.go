@@ -368,6 +368,103 @@ func TestEstimateTotalTokens(t *testing.T) {
 	}
 }
 
+func TestRun_MultiTurnWithDB(t *testing.T) {
+	dbPath := t.TempDir()
+	database, err := db.Connect(dbPath)
+	if err != nil {
+		t.Fatalf("db: %v", err)
+	}
+	defer database.Close()
+
+	session, err := database.CreateSession(nil, "multi-turn-test")
+	if err != nil {
+		t.Fatalf("session: %v", err)
+	}
+
+	provider := &mockProvider{
+		responses: []string{"第一轮回复", "第二轮回复", "第三轮回复"},
+	}
+	h := New(provider, "system prompt", nil, database, session.ID, 10, 8, types.ModeAcceptEdits, nil)
+
+	// 第一轮
+	msgs, err := h.Run(context.Background(), []types.Message{
+		{Role: types.RoleUser, Parts: []types.ContentPart{types.TextContent{Text: "Q1"}}},
+	})
+	if err != nil {
+		t.Fatalf("turn 1: %v", err)
+	}
+	if len(msgs) != 2 {
+		t.Fatalf("turn 1: want 2 msgs, got %d", len(msgs))
+	}
+
+	// 第二轮
+	msgs, err = h.Run(context.Background(), []types.Message{
+		{Role: types.RoleUser, Parts: []types.ContentPart{types.TextContent{Text: "Q2"}}},
+	})
+	if err != nil {
+		t.Fatalf("turn 2: %v", err)
+	}
+	if len(msgs) != 4 {
+		t.Fatalf("turn 2: want 4 msgs, got %d", len(msgs))
+	}
+
+	// 验证 DB 中有消息记录
+	dbMsgs, err := database.GetMessages(session.ID)
+	if err != nil {
+		t.Fatalf("get messages: %v", err)
+	}
+	if len(dbMsgs) < 2 {
+		t.Errorf("want >= 2 messages in DB, got %d", len(dbMsgs))
+	}
+}
+
+func TestRun_AbortMidExecution(t *testing.T) {
+	provider := &mockProvider{
+		responses: []string{"回复"},
+	}
+	h := New(provider, "system", nil, nil, "", 10, 8, types.ModeAcceptEdits, nil)
+
+	ctx, cancel := context.WithCancel(context.Background())
+
+	// 在第一轮开始后立即取消
+	go func() {
+		cancel()
+	}()
+
+	_, err := h.Run(ctx, []types.Message{
+		{Role: types.RoleUser, Parts: []types.ContentPart{types.TextContent{Text: "Q"}}},
+	})
+	if err == nil {
+		t.Error("expected error from cancelled context")
+	}
+}
+
+func TestCompact_ReducesMessageCount(t *testing.T) {
+	provider := &mockProvider{responses: []string{""}}
+	h := New(provider, "system", nil, nil, "", 10, 8, types.ModeAcceptEdits, nil)
+
+	// 构建足够的消息触发压缩
+	h.state.Messages = []types.Message{
+		{Role: types.RoleUser, Parts: []types.ContentPart{types.TextContent{Text: "Q1"}}},
+		{Role: types.RoleAssistant, Parts: []types.ContentPart{types.TextContent{Text: "A1"}}},
+		{Role: types.RoleUser, Parts: []types.ContentPart{types.TextContent{Text: "Q2"}}},
+		{Role: types.RoleAssistant, Parts: []types.ContentPart{types.TextContent{Text: "A2"}}},
+		{Role: types.RoleUser, Parts: []types.ContentPart{types.TextContent{Text: "Q3"}}},
+		{Role: types.RoleAssistant, Parts: []types.ContentPart{types.TextContent{Text: "A3"}}},
+	}
+
+	before := len(h.state.Messages)
+	if err := h.compact(context.Background()); err != nil {
+		t.Fatalf("compact: %v", err)
+	}
+	if len(h.state.Messages) >= before {
+		t.Errorf("compact should reduce messages: %d >= %d", len(h.state.Messages), before)
+	}
+	if h.state.Messages[0].Role != types.RoleSystem {
+		t.Error("first message after compact should be system summary")
+	}
+}
+
 func TestBuildCompactSummary(t *testing.T) {
 	provider := &mockProvider{responses: []string{""}}
 	h := New(provider, "system", nil, nil, "", 10, 8, types.ModeAcceptEdits, nil)

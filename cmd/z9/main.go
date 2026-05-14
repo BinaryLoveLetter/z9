@@ -35,22 +35,35 @@ func run() error {
 	showVersion := hasFlag(args, "--version") || hasFlag(args, "-v")
 	useWeb := hasFlag(args, "--web") || hasFlag(args, "-w")
 	showHelp := hasFlag(args, "--help") || hasFlag(args, "-h")
+	noSandbox := hasFlag(args, "--no-sandbox")
+	modelName := getFlagValue(args, "--model", "-m")
+	sessionID := getFlagValue(args, "--session", "-s")
+	maxTurns := 0
+	if v := getFlagValue(args, "--max-turns", ""); v != "" {
+		fmt.Sscanf(v, "%d", &maxTurns)
+	}
 
 	if showHelp {
-		fmt.Println("Z9 AI Coding Agent v0.1.0")
+		fmt.Println("Z9 AI Coding Agent v0.3.0")
 		fmt.Println()
 		fmt.Println("Usage: z9 [flags] [prompt]")
 		fmt.Println()
 		fmt.Println("Flags:")
-		fmt.Println("  --web, -w       启动 Web 界面 (http://localhost:9876)")
-		fmt.Println("  --debug, -d     启用调试模式")
-		fmt.Println("  --version, -v   显示版本信息")
-		fmt.Println("  --help, -h      显示帮助信息")
-		fmt.Println("  --prompt, -p    从命令行发送消息给 AI（TUI 模式）")
+		fmt.Println("  --web, -w        启动 Web 界面 (http://localhost:9876)")
+		fmt.Println("  --debug, -d      启用调试模式")
+		fmt.Println("  --version, -v    显示版本信息")
+		fmt.Println("  --help, -h       显示帮助信息")
+		fmt.Println("  --prompt, -p     从命令行发送消息给 AI（TUI 模式）")
+		fmt.Println("  --model, -m <n>  指定使用的模型")
+		fmt.Println("  --max-turns <n>  最大对话轮次（默认 50）")
+		fmt.Println("  --session, -s <id> 恢复指定会话")
+		fmt.Println("  --no-sandbox     禁用沙箱")
 		fmt.Println()
 		fmt.Println("Examples:")
-		fmt.Println("  z9                   启动 TUI 交互界面")
-		fmt.Println("  z9 --web             启动 Web 界面")
+		fmt.Println("  z9                        启动 TUI 交互界面")
+		fmt.Println("  z9 --web                  启动 Web 界面")
+		fmt.Println("  z9 --model deepseek-v4-pro 指定模型启动")
+		fmt.Println("  z9 --session <id>         恢复历史会话")
 		fmt.Println("  z9 '帮我写一个 HTTP 服务'   直接提问（TUI 模式）")
 		fmt.Println()
 		fmt.Println("Configuration:")
@@ -60,7 +73,7 @@ func run() error {
 	}
 
 	if showVersion {
-		fmt.Println("Z9 AI Coding Agent v0.1.0")
+		fmt.Println("Z9 AI Coding Agent v0.3.0")
 		fmt.Println("架构: Claude Code(框架) + Codex CLI(引擎) + OpenCode(适配)")
 		fmt.Println("语言: Go")
 		return nil
@@ -71,6 +84,17 @@ func run() error {
 		return err
 	}
 	config.SetGlobal(cfg)
+
+	// CLI 参数覆盖配置
+	if modelName != "" {
+		cfg.DefaultModel = types.ModelID(modelName)
+	}
+	if noSandbox {
+		cfg.SandboxEnabled = false
+	}
+	if maxTurns > 0 {
+		cfg.MaxTurns = maxTurns
+	}
 
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
@@ -99,10 +123,10 @@ func run() error {
 		return app.RunWeb(ctx, application, cfg)
 	}
 
-	return runTUI(application, cfg)
+	return runTUI(application, cfg, &sessionID)
 }
 
-func runTUI(a *app.App, cfg *config.Config) error {
+func runTUI(a *app.App, cfg *config.Config, sessionID *string) error {
 	model := tui.NewModel()
 	model.SetStatus(
 		string(cfg.DefaultModel),
@@ -110,16 +134,19 @@ func runTUI(a *app.App, cfg *config.Config) error {
 		string(cfg.PermissionMode),
 	)
 	model.SetCommands(a.CommandRegistry, a.CommandServices)
-	model.SetSessionRestorer(func(sessionID string) (*harness.Harness, *types.Session, error) {
-		h, session, err := a.NewHarness(&sessionID, cfg.MaxTurns)
+	model.SetSessionRestorer(func(sid string) (*harness.Harness, *types.Session, error) {
+		h, session, err := a.NewHarness(&sid, cfg.MaxTurns)
 		if err != nil {
 			return nil, nil, err
 		}
 		return h, session, nil
 	})
 
-	// 创建 Harness（自动创建/恢复 Session）
-	h, session, err := a.NewHarness(nil, cfg.MaxTurns)
+	var restoreSessionID *string
+	if sessionID != nil && *sessionID != "" {
+		restoreSessionID = sessionID
+	}
+	h, session, err := a.NewHarness(restoreSessionID, cfg.MaxTurns)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "z9: Provider 初始化失败: %v\n", err)
 		model.Error("Provider 初始化失败: %v\n\n请设置 API Key 环境变量后重启，例如:\n  $env:DEEPSEEK_API_KEY=\"sk-...\"\n\n当前为 Demo 模式，功能受限。", err)
@@ -149,6 +176,17 @@ func hasFlag(args []string, flag string) bool {
 		}
 	}
 	return false
+}
+
+func getFlagValue(args []string, flag, shortFlag string) string {
+	for i, a := range args {
+		if a == flag || (shortFlag != "" && a == shortFlag) {
+			if i+1 < len(args) {
+				return args[i+1]
+			}
+		}
+	}
+	return ""
 }
 
 func hasAnyArg(args []string) bool {

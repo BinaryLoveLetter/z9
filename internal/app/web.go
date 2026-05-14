@@ -5961,9 +5961,17 @@ function bindCommandCenterKeys(){
       toggleInspector();
       return;
     }
+    if(e.key==='?'&&!e.ctrlKey&&!e.metaKey&&!document.getElementById('kbdHelp')){
+      e.preventDefault();
+      showKeyboardHelp();
+      return;
+    }
     if(commandCenterOpen&&e.key==='Escape'){
       e.preventDefault();
       closeCommandCenter();
+    }
+    if(e.key==='Escape'&&document.getElementById('kbdHelp')){
+      document.getElementById('kbdHelp').remove();
     }
   });
 }
@@ -12210,6 +12218,14 @@ function fallbackCopyText(text){
 
 function esc(s){if(s==null)return'';var d=document.createElement('div');d.textContent=String(s);return d.innerHTML;}
 var _origFetch=window.fetch;window.fetch=function(u,o){o=o||{};o.headers=o.headers||{};var t=window.Z9_API_TOKEN;if(t&&!o.headers['Authorization']){o.headers['Authorization']='Bearer '+t}return _origFetch(u,o)};
+
+function showKeyboardHelp(){
+  var d=document.createElement('div');d.id='kbdHelp';
+  d.style='position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.7);z-index:9999;display:flex;align-items:center;justify-content:center';
+  d.onclick=function(e){if(e.target===d)d.remove();};
+  d.innerHTML='<div style="background:var(--bg2);border:1px solid var(--border);border-radius:12px;padding:24px 32px;max-width:440px;width:90%;box-shadow:0 8px 32px rgba(0,0,0,.5)"><h3 style="margin:0 0 16px;font-size:16px">键盘快捷键</h3><table style="width:100%;font-size:13px;line-height:2.2"><tr><td style="color:var(--text2);padding-right:16px">Ctrl+K</td><td>命令面板</td></tr><tr><td style="color:var(--text2)">Ctrl+N</td><td>新建会话</td></tr><tr><td style="color:var(--text2)">Ctrl+I</td><td>切换检查器</td></tr><tr><td style="color:var(--text2)">?</td><td>显示此帮助</td></tr><tr><td style="color:var(--text2)">Esc</td><td>关闭面板</td></tr></table><p style="margin:12px 0 0;color:var(--text2);font-size:11px">按 Esc 关闭</p></div>';
+  document.body.appendChild(d);
+}
 </script>
 </body>
 </html>`
