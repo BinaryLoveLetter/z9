@@ -44,6 +44,9 @@ type State struct {
 	// 工具摘要
 	PendingToolSummary string
 
+	// 任务追踪
+	TaskTracker TaskTracker
+
 	// 流控制
 	TurnCount           int
 	MaxTurns            int
@@ -60,6 +63,105 @@ type State struct {
 // SessionEventRecorder persists append-only session runtime events.
 type SessionEventRecorder interface {
 	AppendSessionEvent(event *types.SessionEvent) (int64, error)
+}
+
+// TaskTracker 内部任务追踪
+// 参考: Claude Code 内部 TODO 系统
+type TaskTracker struct {
+	Tasks   []TrackedTask
+	Enabled bool
+}
+
+// TrackedTask 追踪中的任务
+type TrackedTask struct {
+	ID     string
+	Title  string
+	Status string // pending / in_progress / completed / failed
+}
+
+// UpdateFromMessages 从最近的 assistant 消息中提取任务更新
+func (tt *TaskTracker) UpdateFromMessages(msgs []types.Message) {
+	if !tt.Enabled {
+		return
+	}
+	// 扫描最近的消息，查找任务模式
+	for i := len(msgs) - 1; i >= 0 && i >= len(msgs)-3; i-- {
+		for _, part := range msgs[i].Parts {
+			if text, ok := part.(types.TextContent); ok {
+				tt.parseTaskLines(text.Text)
+			}
+		}
+	}
+}
+
+func (tt *TaskTracker) parseTaskLines(text string) {
+	lines := strings.Split(text, "\n")
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+		// 匹配 "- [x] 任务描述" (完成) 或 "- [ ] 任务描述" (待办)
+		if strings.HasPrefix(line, "- [x]") || strings.HasPrefix(line, "- [X]") {
+			title := strings.TrimSpace(line[5:])
+			if title != "" {
+				tt.upsert(title, "completed")
+			}
+		} else if strings.HasPrefix(line, "- [ ]") {
+			title := strings.TrimSpace(line[5:])
+			if title != "" {
+				tt.upsert(title, "pending")
+			}
+		} else if strings.HasPrefix(line, "- [-]") {
+			title := strings.TrimSpace(line[5:])
+			if title != "" {
+				tt.upsert(title, "in_progress")
+			}
+		}
+	}
+}
+
+func (tt *TaskTracker) upsert(title, status string) {
+	for i, t := range tt.Tasks {
+		if t.Title == title {
+			tt.Tasks[i].Status = status
+			return
+		}
+	}
+	tt.Tasks = append(tt.Tasks, TrackedTask{
+		ID:     fmt.Sprintf("task-%d", len(tt.Tasks)+1),
+		Title:  title,
+		Status: status,
+	})
+}
+
+// Summary 生成当前任务状态的文本摘要
+func (tt *TaskTracker) Summary() string {
+	if len(tt.Tasks) == 0 {
+		return ""
+	}
+	var pending, inProgress, completed int
+	for _, t := range tt.Tasks {
+		switch t.Status {
+		case "pending":
+			pending++
+		case "in_progress":
+			inProgress++
+		case "completed":
+			completed++
+		}
+	}
+	summary := fmt.Sprintf("任务追踪: %d 待办 / %d 进行中 / %d 已完成\n", pending, inProgress, completed)
+	for _, t := range tt.Tasks {
+		icon := "○"
+		switch t.Status {
+		case "completed":
+			icon = "✓"
+		case "in_progress":
+			icon = "●"
+		case "failed":
+			icon = "✗"
+		}
+		summary += fmt.Sprintf("  %s %s\n", icon, t.Title)
+	}
+	return summary
 }
 
 // CompactTracking 自动压缩追踪
@@ -199,7 +301,8 @@ func New(provider LLMProvider, systemPrompt string, tls []tools.Tool, database *
 				Permissions: &types.PermissionContext{Mode: permMode},
 				PermChecker: permChecker,
 			},
-			AutoCompactTracking: CompactTracking{
+			TaskTracker: TaskTracker{Enabled: true},
+				AutoCompactTracking: CompactTracking{
 				Enabled:     true,
 				TokenBudget: provider.Model().ContextWindow,
 				TaskBudget:  10,
@@ -228,6 +331,12 @@ func (h *Harness) Run(ctx context.Context, messages []types.Message) ([]types.Me
 	}
 	h.mu.Unlock()
 	h.recordMessages(types.SessionEventUserMessage, appended)
+
+	// 入口处检查 context 是否已取消
+	if err := ctx.Err(); err != nil {
+		h.state.Transition = TransitionAborted
+		return h.copyMessages(), err
+	}
 
 	for {
 		h.mu.Lock()
@@ -418,6 +527,22 @@ func (h *Harness) runTurn(ctx context.Context) error {
 		h.mu.Unlock()
 	}
 
+	// 每 3 轮注入一次任务追踪状态
+	if h.state.TaskTracker.Enabled && h.state.TurnCount%3 == 0 {
+		if taskSummary := h.state.TaskTracker.Summary(); taskSummary != "" {
+			taskMsg := types.Message{
+				Role: types.RoleUser,
+				Parts: []types.ContentPart{
+					types.TextContent{Text: "[Task Tracker]\n" + taskSummary + "\n继续推进未完成的任务。"},
+				},
+			}
+			ensureMessageIdentity(&taskMsg)
+			h.mu.Lock()
+			h.state.Messages = append(h.state.Messages, taskMsg)
+			h.mu.Unlock()
+		}
+	}
+
 	// 4. 构建工具定义列表（智能分发：长对话时只发送最近使用的工具 + 核心工具）
 	toolDefs := h.buildToolDefs()
 
@@ -437,6 +562,8 @@ func (h *Harness) runTurn(ctx context.Context) error {
 	h.mu.Lock()
 	ensureMessageIdentity(&assistantMsg)
 	h.state.Messages = append(h.state.Messages, assistantMsg)
+	// 更新任务追踪
+	h.state.TaskTracker.UpdateFromMessages([]types.Message{assistantMsg})
 	h.mu.Unlock()
 	h.recordMessages(types.SessionEventAgentMessage, []types.Message{assistantMsg})
 
@@ -546,59 +673,76 @@ func (h *Harness) processToolCalls(ctx context.Context, toolCalls []types.ToolCa
 		toolMap[t.Info().Name] = t
 	}
 
-	for _, call := range toolCalls {
-		tool, ok := toolMap[call.Name]
-		if !ok {
-			errMsg := types.Message{
-				Role: types.RoleTool,
-				Parts: []types.ContentPart{
-					types.ToolResult{
-						ToolCallID: call.ID,
-						Content:    fmt.Sprintf("Error: Unknown tool '%s'", call.Name),
-						IsError:    true,
+	// 依赖分析：按文件路径分组，同一文件的读必须在写之前
+	groups := groupToolCallsByDependency(toolCalls, toolMap)
+	var allResults map[string]*executor.ToolTaskResult
+
+	for _, group := range groups {
+		for _, call := range group {
+			tool, ok := toolMap[call.Name]
+			if !ok {
+				errMsg := types.Message{
+					Role: types.RoleTool,
+					Parts: []types.ContentPart{
+						types.ToolResult{
+							ToolCallID: call.ID,
+							Content:    fmt.Sprintf("Error: Unknown tool '%s'", call.Name),
+							IsError:    true,
+						},
 					},
-				},
+				}
+				ensureMessageIdentity(&errMsg)
+				h.state.Messages = append(h.state.Messages, errMsg)
+				continue
 			}
-			ensureMessageIdentity(&errMsg)
-			h.state.Messages = append(h.state.Messages, errMsg)
-			continue
-		}
 
-		input, err := executor.ParseToolInput(call)
-		if err != nil {
-			msg := types.Message{
-				Role: types.RoleTool,
-				Parts: []types.ContentPart{
-					types.ToolResult{ToolCallID: call.ID, Content: err.Error(), IsError: true},
-				},
+			input, err := executor.ParseToolInput(call)
+			if err != nil {
+				msg := types.Message{
+					Role: types.RoleTool,
+					Parts: []types.ContentPart{
+						types.ToolResult{ToolCallID: call.ID, Content: err.Error(), IsError: true},
+					},
+				}
+				ensureMessageIdentity(&msg)
+				h.state.Messages = append(h.state.Messages, msg)
+				continue
 			}
-			ensureMessageIdentity(&msg)
-			h.state.Messages = append(h.state.Messages, msg)
-			continue
-		}
 
-		task := executor.ToolTask{
-			Call:    call,
-			Tool:    tool,
-			Input:   input,
-			Context: h.state.ToolContext,
+			task := executor.ToolTask{
+				Call:    call,
+				Tool:    tool,
+				Input:   input,
+				Context: h.state.ToolContext,
+			}
+			h.executor.QueueTask(ctx, task)
+			h.emitEvent(EventToolCall, ToolCallData{
+				ID:     call.ID,
+				Name:   call.Name,
+				Input:  input,
+				Status: "running",
+			})
+			h.recordSessionEvent(types.SessionEventAgentToolUse, map[string]any{
+				"call_id": call.ID,
+				"name":    call.Name,
+				"input":   sanitizeEventData(input),
+				"status":  "running",
+			})
 		}
-		h.executor.QueueTask(ctx, task)
-		h.emitEvent(EventToolCall, ToolCallData{
-			ID:     call.ID,
-			Name:   call.Name,
-			Input:  input,
-			Status: "running",
-		})
-		h.recordSessionEvent(types.SessionEventAgentToolUse, map[string]any{
-			"call_id": call.ID,
-			"name":    call.Name,
-			"input":   sanitizeEventData(input),
-			"status":  "running",
-		})
+		// 等待当前组完成后再执行下一组
+		groupResults := h.executor.WaitAll(ctx)
+		if allResults == nil {
+			allResults = groupResults
+		} else {
+			for k, v := range groupResults {
+				allResults[k] = v
+			}
+		}
 	}
-
-	results := h.executor.WaitAll(ctx)
+	if allResults == nil {
+		allResults = make(map[string]*executor.ToolTaskResult)
+	}
+	results := allResults
 
 	toolMsgs := executor.BuildToolResultMessages(results)
 	// 截断过长的工具输出，节省上下文
@@ -870,6 +1014,113 @@ func (h *Harness) buildToolDefs() []tools.ToolDef {
 		}
 	}
 	return defs
+}
+
+// toolTarget 从工具调用中提取操作目标（文件路径或命令类型）
+func toolTarget(call types.ToolCall) string {
+	input, _ := executor.ParseToolInput(call)
+	switch call.Name {
+	case "read", "write", "edit", "patch":
+		if path, ok := input["file_path"]; ok {
+			return fmt.Sprintf("file:%v", path)
+		}
+	case "bash":
+		if cmd, ok := input["command"]; ok {
+			cmdStr := fmt.Sprintf("%v", cmd)
+			// 识别构建/测试命令的依赖关系
+			if strings.Contains(cmdStr, "go build") || strings.Contains(cmdStr, "cargo build") {
+				return "cmd:build"
+			}
+			if strings.Contains(cmdStr, "go test") || strings.Contains(cmdStr, "cargo test") {
+				return "cmd:test"
+			}
+			if strings.Contains(cmdStr, "go vet") || strings.Contains(cmdStr, "cargo clippy") {
+				return "cmd:lint"
+			}
+			return "cmd:other"
+		}
+	case "grep", "glob", "ls":
+		return "cmd:search" // 搜索类工具互不依赖，同组并行
+	}
+	return "other:" + call.ID
+}
+
+// groupToolCallsByDependency 按文件依赖关系分组工具调用
+// 规则：同一文件的操作按序执行（读→写），不同文件可并行；build→test→lint 有顺序依赖
+func groupToolCallsByDependency(calls []types.ToolCall, toolMap map[string]tools.Tool) [][]types.ToolCall {
+	if len(calls) <= 1 {
+		return [][]types.ToolCall{calls}
+	}
+
+	// 为每个调用分配组号
+	groupIdx := make([]int, len(calls))
+	targetToGroup := make(map[string]int)
+	nextGroup := 0
+
+	for i, call := range calls {
+		target := toolTarget(call)
+		if g, ok := targetToGroup[target]; ok {
+			groupIdx[i] = g
+		} else {
+			// 检查是否需要新组：write/edit/bash 不能和同文件的 read 并行
+			needsNewGroup := false
+			if call.Name == "write" || call.Name == "edit" || call.Name == "patch" || call.Name == "bash" {
+				// 查找之前同文件的操作在哪个组，确保它们在下一组
+				for j := 0; j < i; j++ {
+					if toolTarget(calls[j]) == target {
+						needsNewGroup = true
+						break
+					}
+				}
+			}
+
+			// 特殊依赖检查：test 应该在 build 之后
+			if strings.HasPrefix(target, "cmd:test") {
+				for t, g := range targetToGroup {
+					if strings.HasPrefix(t, "cmd:build") {
+						groupIdx[i] = g + 1
+						targetToGroup[target] = g + 1
+						if g+1 > nextGroup {
+							nextGroup = g + 1
+						}
+						goto placed
+					}
+				}
+			}
+
+			if needsNewGroup {
+				nextGroup++
+			}
+			groupIdx[i] = nextGroup
+			targetToGroup[target] = nextGroup
+			if !needsNewGroup {
+				// 同目标的后续操作可能在同一组（如果都是只读的话）
+			}
+		}
+	placed:
+	}
+
+	// 按组号收集
+	maxGroup := nextGroup
+	for _, g := range groupIdx {
+		if g > maxGroup {
+			maxGroup = g
+		}
+	}
+	groups := make([][]types.ToolCall, maxGroup+1)
+	for i, call := range calls {
+		g := groupIdx[i]
+		groups[g] = append(groups[g], call)
+	}
+
+	// 移除空组
+	var result [][]types.ToolCall
+	for _, g := range groups {
+		if len(g) > 0 {
+			result = append(result, g)
+		}
+	}
+	return result
 }
 
 // truncateToolResult 截断过长的工具输出，保留关键行

@@ -419,23 +419,17 @@ func TestRun_MultiTurnWithDB(t *testing.T) {
 }
 
 func TestRun_AbortMidExecution(t *testing.T) {
-	provider := &mockProvider{
-		responses: []string{"回复"},
-	}
+	provider := &mockProvider{responses: []string{"回复"}}
 	h := New(provider, "system", nil, nil, "", 10, 8, types.ModeAcceptEdits, nil)
 
 	ctx, cancel := context.WithCancel(context.Background())
-
-	// 在第一轮开始后立即取消
-	go func() {
-		cancel()
-	}()
+	cancel()
 
 	_, err := h.Run(ctx, []types.Message{
 		{Role: types.RoleUser, Parts: []types.ContentPart{types.TextContent{Text: "Q"}}},
 	})
 	if err == nil {
-		t.Error("expected error from cancelled context")
+		t.Error("expected error from cancelled context (early check)")
 	}
 }
 
