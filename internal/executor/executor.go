@@ -220,9 +220,15 @@ func BuildToolResultMessages(results map[string]*ToolTaskResult) []types.Message
 	for _, r := range results {
 		content := r.Result.Content
 		if r.Result.IsError {
-			content = fmt.Sprintf("Error: %s", r.Result.Error)
-			if content == "Error: " {
-				content = "Error: " + r.Result.Content
+			// Preserve original content alongside error message for debugging context
+			errMsg := r.Result.Error
+			if errMsg == "" {
+				errMsg = "unknown error"
+			}
+			if content != "" && content != errMsg {
+				content = fmt.Sprintf("Error: %s\n---\n%s", errMsg, content)
+			} else {
+				content = fmt.Sprintf("Error: %s", errMsg)
 			}
 		}
 		msgs = append(msgs, types.Message{
