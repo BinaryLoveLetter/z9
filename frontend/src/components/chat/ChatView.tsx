@@ -4,7 +4,8 @@ import MessageList from './MessageList'
 import InputArea from './InputArea'
 import TaskLauncher from './TaskLauncher'
 import SessionTabs from './SessionTabs'
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, FolderOpen } from 'lucide-react'
+import { api } from '../../services/api'
 
 export default function ChatView() {
   const messages = useChatStore((s) => s.messages)
@@ -39,6 +40,14 @@ export default function ChatView() {
     <main className="flex-1 flex flex-col min-w-0 relative" style={{ background: 'var(--bg)' }}>
       <SessionTabs />
       <div ref={containerRef} className="flex-1 overflow-y-auto" id="messages-container">
+        {/* Open project button — bottom-left corner of chat */}
+        {messages.length === 0 && (
+          <button onClick={async () => { try { const d = await api.post<{ path?: string }>('/status', { action: 'pick_folder' }); if (d.path) location.reload() } catch {} }}
+            className="absolute bottom-3 left-3 flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs transition-colors hover:opacity-80 z-10 shadow-lg"
+            style={{ background: 'var(--bg3)', color: 'var(--text2)', border: '1px solid var(--border)' }}>
+            <FolderOpen size={13} /> 打开本地项目...
+          </button>
+        )}
         {messages.length === 0 && <TaskLauncher />}
         <MessageList />
         <div ref={bottomRef} />

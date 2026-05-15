@@ -4,7 +4,7 @@
 - **技术栈**: Go 1.23.0 + React 19 + TypeScript 5.8 + Tailwind CSS 4 + Bubble Tea TUI + SQLite + Chromedp
 - **模块路径**: github.com/alaric-ai/alaric
 - **开始日期**: 2026-05-07
-- **最后更新**: 2026-05-15 (深夜 — 第二轮大打磨 + Phase 1-4 完成)
+- **最后更新**: 2026-05-15 (深夜 — Finder 风格前端重构 + 全链路修复)
 
 ## 里程碑
 

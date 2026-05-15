@@ -1,10 +1,9 @@
 import { useEffect } from 'react'
 import { useSettingsStore } from './store/settingsStore'
 import Header from './components/layout/Header'
-import Sidebar from './components/layout/Sidebar'
+import LeftTree from './components/layout/LeftTree'
 import ChatView from './components/chat/ChatView'
-import Inspector from './components/layout/Inspector'
-import RightPanel from './components/layout/RightPanel'
+import RightContext from './components/layout/RightContext'
 import StatusBar from './components/layout/StatusBar'
 import CommandCenter from './components/common/CommandCenter'
 import KeyboardHelp from './components/common/KeyboardHelp'
@@ -70,12 +69,12 @@ export default function App() {
     <>
       <Header />
       <ErrorBoundary>
-        <div className="flex flex-1 overflow-hidden" style={{ resize: 'horizontal' }}>
-          {!zenMode && <Sidebar />}
-          <div className="w-1 cursor-col-resize hover:bg-[var(--accent)] transition-colors shrink-0" style={{ background: 'var(--border)' }} />
+        <div className="flex flex-1 overflow-hidden">
+          {!zenMode && <LeftTree />}
+          <div className="w-0.5 cursor-col-resize hover:bg-[var(--accent)] transition-colors shrink-0" style={{ background: 'var(--border)' }} />
           <ChatView />
-          <div className="w-1 cursor-col-resize hover:bg-[var(--accent)] transition-colors shrink-0" style={{ background: 'var(--border)' }} />
-          {!zenMode && <RightPanel />}
+          <div className="w-0.5 cursor-col-resize hover:bg-[var(--accent)] transition-colors shrink-0" style={{ background: 'var(--border)' }} />
+          {!zenMode && <RightContext />}
         </div>
       </ErrorBoundary>
       {/* Mobile overlay */}

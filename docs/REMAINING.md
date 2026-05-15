@@ -1,60 +1,63 @@
 # 遗留任务执行计划
 
-## 执行顺序（由简到难）
+## 已完成 (本轮)
 
-### 1. 消息撤回 Undo Send
-**难度**: 低 | **预估**: 30min  
-**前端**: chatStore 加 `recallLastUserMessage()`, MessageList 加撤回按钮  
-**后端**: 无  
-**自审**: 撤回后消息列表正确,输入框恢复原内容
+### Phase 1-4
+- [x] Verbose/Summary 工具输出切换
+- [x] StatusBar 实时 token 用量
+- [x] 会话归档 + 删除
+- [x] SSE 自动重连
+- [x] 会话快速切换标签
+- [x] 跟随系统自动主题
+- [x] 自定义斜杠命令
+- [x] MCP 安装引导
+- [x] 消息撤回
+- [x] 快捷键展示
+- [x] PWA manifest
 
-### 2. 行号引用增强
-**难度**: 低 | **预估**: 30min  
-**前端**: InputArea @ 文件引用提示支持 #L10-20 格式  
-**后端**: `/workspace/file` 支持 `?from=10&to=20` 参数截取行范围  
-**自审**: @file#L10-20 正确截取行范围
+### 代码重构 (Batch 1)
+- [x] hooks/useMonaco.ts
+- [x] common/FileTree.tsx
+- [x] services/sse.ts
 
-### 3. MCP 一键安装引导
-**难度**: 低 | **预估**: 1h  
-**前端**: MCPTab 加「安装指南」展示配置文件模板  
-**后端**: 无（MCP 配置在 .z9.toml）  
-**自审**: 安装指南文案正确,路径指向正确
+### 对标优化
+- [x] Transcript 对话记录
+- [x] 消息气泡 Claude Code 风格
+- [x] ToolCard 美化
+- [x] 侧边栏 16 tab (已改为 Finder 树形)
+- [x] @ 文件引用 + ! 终端 + / 斜杠
+- [x] Zen 模式 + 桌面通知
+- [x] 代码片段库 + 成本仪表板
+- [x] Diff 对比 + 右键菜单
+- [x] 原生文件夹选择器
+- [x] API 错误人性化
+- [x] AppDialog 自定义弹窗
+- [x] 拖拽面板分隔线
+- [x] 5 层上下文管理
+- [x] Circuit Breaker
 
-### 4. Model Effort 控制
-**难度**: 中 | **预估**: 1.5h  
-**前端**: settingsStore + SettingsPanel + Header 显示当前 effort  
-**后端**: 将 effort 参数注入 system prompt 或 API 请求  
-**自审**: 三种模式切换生效,不影响正常对话
+### 全链路修复
+- [x] Memory: 每 5 轮注入 + System 角色 + 去重
+- [x] Chronicle → 上下文注入
+- [x] Goal → harness 注入
+- [x] Agent → harness 注入 (defaultAgentContextProvider)
+- [x] 工具错误结果保留原始输出
+- [x] go vet sync.RWMutex 警告
 
-### 5. i18n 组件全覆盖
-**难度**: 低（体力活）| **预估**: 2h  
-**前端**: 所有组件硬编码中文 → t('key')  
-**后端**: 无  
-**自审**: 切换到英文后所有 UI 文案正确
-
-### 6. 快捷键自定义面板
-**难度**: 中 | **预估**: 2h  
-**前端**: SettingsPanel 新 section,键位捕获+冲突检测  
-**后端**: 无  
-**自审**: 修改快捷键后立即生效,冲突提示正确
-
-### 7. PWA 离线支持
-**难度**: 中 | **预估**: 2h  
-**前端**: manifest.json + service-worker.js  
-**后端**: 静态文件缓存策略  
-**自审**: 离线可打开,已缓存页面正常显示
-
-### 8. 拖拽调整面板宽度
-**难度**: 中高 | **预估**: 3h  
-**前端**: CSS resize + 拖拽手柄 + localStorage 持久化  
-**后端**: 无  
-**自审**: 拖拽流畅,宽度持久化,最小/最大宽度限制
+### 前端重构
+- [x] Finder 风格三栏布局
+- [x] LeftTree 树形导航 (5 组可折叠)
+- [x] RightContext 多 Tab 面板
+- [x] 项目文件夹 → 聊天区左下角
+- [x] Windows DirFS 路径修复
+- [x] CORS 头 ES module 修复
 
 ---
 
-## 检查清单（每项完成后）
-- [ ] TypeScript 编译零错误
-- [ ] Vite 构建成功
-- [ ] Go 编译成功
-- [ ] 现有功能无回归
-- [ ] 后端改动已对齐
+## 真正遗留
+
+| # | 任务 | 说明 |
+|---|------|------|
+| 1 | Model Effort 后端传参 | 需将 effort 传给模型 API |
+| 2 | i18n 逐组件替换 | 翻译文件已就绪 (90+ key) |
+| 3 | 快捷键自定义面板 | 键位映射表 + 冲突检测 |
