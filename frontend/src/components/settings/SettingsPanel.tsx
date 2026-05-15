@@ -1,116 +1,215 @@
-import { useState } from 'react'
-import { X, Key, Monitor, Zap, Save } from 'lucide-react'
-import { useSettingsStore } from '../../store/settingsStore'
+import { useState, useEffect } from 'react'
+import { X, Monitor, Key, Zap, Settings, Shield, Eye, Sparkles, Bell, Wrench } from 'lucide-react'
+import { useSettingsStore, type ApprovalMode } from '../../store/settingsStore'
 
 interface SettingsPanelProps {
   onClose: () => void
 }
 
+// Feature toggle definitions
+interface ToggleDef {
+  key: keyof ReturnType<typeof useSettingsStore.getState>
+  label: string
+  desc: string
+  icon: typeof Sparkles
+  category: 'features' | 'upcoming'
+}
+
+const toggles: ToggleDef[] = [
+  // Active features
+  { key: 'storylineEnabled',    label: '代码故事线',    desc: 'Inspector → 展示 AI 生成的项目演进故事',             icon: Sparkles, category: 'features' },
+  { key: 'achievementsEnabled', label: '小火人成就',    desc: '完成里程碑时弹出成就通知',                             icon: Bell,     category: 'features' },
+  { key: 'mcpEnabled',          label: 'MCP 插件市场',  desc: 'Inspector → 管理 MCP 服务器连接和工具',               icon: Wrench,   category: 'features' },
+  { key: 'healthReportEnabled', label: '代码健康报告',  desc: 'Inspector → 展示代码评分、LSP 诊断、Git 状态',        icon: Monitor,  category: 'features' },
+  { key: 'digestEnabled',       label: 'AI 工作报告',   desc: '会话结束后自动生成人话版工作总结',                     icon: Settings, category: 'features' },
+  { key: 'contextHintsEnabled', label: '智能嗅探建议',  desc: '根据打开的文件自动推荐下一步操作',                     icon: Eye,      category: 'features' },
+  // Upcoming features
+  { key: 'reviewEnabled',       label: '一键验收审查',  desc: 'AI 改完代码后展示改动说明+风险提示（审批模式）',        icon: Shield,   category: 'upcoming' },
+  { key: 'warRoomEnabled',      label: '项目作战室',    desc: '打开即见项目状态、当前任务、下一步建议',               icon: Monitor,  category: 'upcoming' },
+  { key: 'workshopEnabled',     label: '需求工坊',      desc: '结构化需求表单，无需反复描述需求',                     icon: Settings, category: 'upcoming' },
+  { key: 'memoryEnabled',       label: '项目记忆',      desc: '自动学习你的偏好，永久记住项目规范',                   icon: Sparkles, category: 'upcoming' },
+  { key: 'releaseNotesEnabled', label: '发布说明生成',  desc: '一键生成面向用户的 Release Notes',                     icon: Sparkles, category: 'upcoming' },
+]
+
+const approvalModes: { mode: ApprovalMode; label: string; desc: string }[] = [
+  { mode: 'manual',   label: '手动审批',   desc: '每次 AI 改动都需要你确认后才执行' },
+  { mode: 'review-only', label: '仅审查',  desc: 'AI 自动执行改动，完成后通知你审查' },
+  { mode: 'auto',     label: '全权代劳',   desc: 'AI 自动执行所有改动，无需确认（高风险）' },
+]
+
 export default function SettingsPanel({ onClose }: SettingsPanelProps) {
-  const theme = useSettingsStore((s) => s.theme)
-  const toggleTheme = useSettingsStore((s) => s.toggleTheme)
+  const store = useSettingsStore()
+
+  // Close on Escape
+  useEffect(() => {
+    const handler = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose() }
+    document.addEventListener('keydown', handler)
+    return () => document.removeEventListener('keydown', handler)
+  }, [onClose])
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center settings-panel" style={{ background: 'rgba(0,0,0,0.5)' }} onClick={onClose}>
+      <div className="w-[520px] max-h-[85vh] rounded-xl overflow-hidden shadow-2xl flex flex-col" style={{ background: 'var(--bg2)', border: '1px solid var(--border)' }} onClick={(e) => e.stopPropagation()}>
+        {/* Header */}
+        <div className="flex items-center justify-between px-4 py-3 border-b shrink-0" style={{ borderColor: 'var(--border)' }}>
+          <div className="flex items-center gap-2">
+            <Settings size={16} style={{ color: 'var(--accent)' }} />
+            <span className="text-sm font-bold" style={{ color: 'var(--text)' }}>设置</span>
+          </div>
+          <button onClick={onClose} className="p-1 rounded transition-colors hover:opacity-80" style={{ color: 'var(--text2)' }}><X size={16} /></button>
+        </div>
+
+        <div className="overflow-y-auto flex-1">
+          {/* Appearance */}
+          <Section icon={Monitor} title="外观">
+            <div className="flex items-center gap-2">
+              {(['dark', 'light'] as const).map((t) => (
+                <button key={t}
+                  onClick={() => store.theme !== t && store.toggleTheme()}
+                  className="flex-1 px-3 py-2 rounded text-xs transition-colors"
+                  style={{
+                    background: store.theme === t ? 'var(--accent)' : 'var(--bg3)',
+                    color: store.theme === t ? '#fff' : 'var(--text2)',
+                  }}>
+                  {t === 'dark' ? '🌙 深色' : '☀️ 浅色'}
+                </button>
+              ))}
+            </div>
+          </Section>
+
+          {/* API Token */}
+          <Section icon={Key} title="API Token">
+            <TokenInput />
+          </Section>
+
+          {/* Approval Mode */}
+          <Section icon={Shield} title="AI 改动审批模式">
+            <div className="space-y-1.5">
+              {approvalModes.map(({ mode, label, desc }) => (
+                <label key={mode}
+                  className="flex items-start gap-2.5 px-3 py-2 rounded cursor-pointer transition-colors"
+                  style={{ background: store.approvalMode === mode ? 'var(--bg3)' : 'transparent' }}>
+                  <input
+                    type="radio"
+                    name="approval"
+                    checked={store.approvalMode === mode}
+                    onChange={() => store.setApprovalMode(mode)}
+                    className="mt-0.5"
+                  />
+                  <div className="flex-1 min-w-0">
+                    <div className="text-xs font-medium" style={{ color: 'var(--text)' }}>{label}</div>
+                    <div className="text-xs mt-0.5" style={{ color: 'var(--text2)' }}>{desc}</div>
+                  </div>
+                </label>
+              ))}
+            </div>
+          </Section>
+
+          {/* Active Features */}
+          <Section icon={Zap} title="已上线功能">
+            <div className="space-y-0.5">
+              {toggles.filter((t) => t.category === 'features').map(({ key, label, desc, icon: Icon }) => (
+                <ToggleRow key={key} icon={Icon} label={label} desc={desc} checked={store[key] as boolean} onChange={() => store.toggleSetting(key)} />
+              ))}
+            </div>
+          </Section>
+
+          {/* Upcoming Features */}
+          <Section icon={Sparkles} title="即将上线（可提前开启预览）">
+            <div className="space-y-0.5">
+              {toggles.filter((t) => t.category === 'upcoming').map(({ key, label, desc, icon: Icon }) => (
+                <ToggleRow key={key} icon={Icon} label={label} desc={desc} checked={store[key] as boolean} onChange={() => store.toggleSetting(key)} />
+              ))}
+            </div>
+          </Section>
+        </div>
+
+        {/* Footer */}
+        <div className="px-4 py-3 border-t shrink-0 flex items-center justify-between" style={{ borderColor: 'var(--border)' }}>
+          <span className="text-xs" style={{ color: 'var(--text2)' }}>设置自动保存</span>
+          <button onClick={onClose}
+            className="px-4 py-1.5 rounded text-xs font-medium transition-colors"
+            style={{ background: 'var(--accent)', color: '#fff' }}>
+            完成
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// ---- Sub-components ----
+
+function Section({ icon: Icon, title, children }: { icon: typeof Settings; title: string; children: React.ReactNode }) {
+  return (
+    <div className="px-4 py-3" style={{ borderBottom: '1px solid var(--border)' }}>
+      <div className="flex items-center gap-2 mb-2 text-xs font-medium" style={{ color: 'var(--text)' }}>
+        <Icon size={13} />
+        {title}
+      </div>
+      {children}
+    </div>
+  )
+}
+
+function ToggleRow({ icon: Icon, label, desc, checked, onChange }: {
+  icon: typeof Sparkles; label: string; desc: string; checked: boolean; onChange: () => void
+}) {
+  return (
+    <label className="flex items-center gap-2.5 px-2 py-1.5 rounded cursor-pointer transition-colors hover:opacity-90"
+      style={{ background: checked ? 'var(--bg3)' : 'transparent' }}>
+      <Icon size={13} style={{ color: checked ? 'var(--accent)' : 'var(--text2)', flexShrink: 0 }} />
+      <div className="flex-1 min-w-0">
+        <div className="text-xs font-medium" style={{ color: checked ? 'var(--text)' : 'var(--text2)' }}>{label}</div>
+        <div className="text-xs mt-0.5" style={{ color: 'var(--text2)', fontSize: '10px' }}>{desc}</div>
+      </div>
+      <ToggleSwitch checked={checked} onChange={onChange} />
+    </label>
+  )
+}
+
+function ToggleSwitch({ checked, onChange }: { checked: boolean; onChange: () => void }) {
+  return (
+    <div
+      onClick={(e) => { e.preventDefault(); onChange() }}
+      className="relative w-9 h-5 rounded-full cursor-pointer transition-colors shrink-0"
+      style={{ background: checked ? 'var(--accent)' : 'var(--border)' }}>
+      <div className="absolute top-0.5 w-4 h-4 rounded-full bg-white transition-all shadow"
+        style={{ left: checked ? 'calc(100% - 18px)' : '2px' }} />
+    </div>
+  )
+}
+
+function TokenInput() {
   const [apiToken, setApiToken] = useState(localStorage.getItem('alaric_token') || '')
   const [saved, setSaved] = useState(false)
 
   const save = () => {
-    if (apiToken) {
-      localStorage.setItem('alaric_token', apiToken)
-    } else {
-      localStorage.removeItem('alaric_token')
-    }
+    if (apiToken) localStorage.setItem('alaric_token', apiToken)
+    else localStorage.removeItem('alaric_token')
     setSaved(true)
     setTimeout(() => setSaved(false), 2000)
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center" style={{ background: 'rgba(0,0,0,0.5)' }} onClick={onClose}>
-      <div className="w-[480px] max-h-[80vh] rounded-xl overflow-hidden shadow-2xl" style={{ background: 'var(--bg2)', border: '1px solid var(--border)' }} onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between px-4 py-3 border-b" style={{ borderColor: 'var(--border)' }}>
-          <span className="text-sm font-medium" style={{ color: 'var(--text)' }}>设置</span>
-          <button onClick={onClose} style={{ color: 'var(--text2)' }}><X size={16} /></button>
-        </div>
-
-        <div className="p-4 space-y-4 overflow-y-auto max-h-[60vh]">
-          {/* Theme */}
-          <section>
-            <div className="flex items-center gap-2 mb-2 text-xs font-medium" style={{ color: 'var(--text)' }}>
-              <Monitor size={14} />
-              外观
-            </div>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={() => theme !== 'dark' && toggleTheme()}
-                className="flex-1 px-3 py-2 rounded text-xs transition-colors"
-                style={{
-                  background: theme === 'dark' ? 'var(--accent)' : 'var(--bg3)',
-                  color: theme === 'dark' ? '#fff' : 'var(--text2)',
-                }}
-              >深色</button>
-              <button
-                onClick={() => theme !== 'light' && toggleTheme()}
-                className="flex-1 px-3 py-2 rounded text-xs transition-colors"
-                style={{
-                  background: theme === 'light' ? 'var(--accent)' : 'var(--bg3)',
-                  color: theme === 'light' ? '#fff' : 'var(--text2)',
-                }}
-              >浅色</button>
-            </div>
-          </section>
-
-          {/* API Token */}
-          <section>
-            <div className="flex items-center gap-2 mb-2 text-xs font-medium" style={{ color: 'var(--text)' }}>
-              <Key size={14} />
-              API Token
-            </div>
-            <input
-              type="password"
-              value={apiToken}
-              onChange={(e) => setApiToken(e.target.value)}
-              placeholder="用于 Web 访问认证"
-              className="w-full px-3 py-2 rounded text-xs border-none outline-none"
-              style={{ background: 'var(--bg3)', color: 'var(--text)' }}
-            />
-            <div className="text-xs mt-1" style={{ color: 'var(--text2)' }}>
-              设置后需在请求头携带 Authorization: Bearer 或 ?token=
-            </div>
-          </section>
-
-          {/* Shortcuts */}
-          <section>
-            <div className="flex items-center gap-2 mb-2 text-xs font-medium" style={{ color: 'var(--text)' }}>
-              <Zap size={14} />
-              快捷键
-            </div>
-            <div className="space-y-1">
-              {[
-                ['Ctrl+K', '命令面板'],
-                ['Ctrl+N', '新会话'],
-                ['Ctrl+I', '切换检查器'],
-                ['Ctrl+J', '切换终端'],
-                ['Ctrl+Enter', '发送消息'],
-                ['?', '键盘帮助'],
-              ].map(([key, desc]) => (
-                <div key={key} className="flex items-center justify-between text-xs">
-                  <span style={{ color: 'var(--text2)' }}>{desc}</span>
-                  <kbd className="px-2 py-0.5 rounded" style={{ background: 'var(--bg3)', color: 'var(--accent)', fontFamily: 'var(--font-mono)', fontSize: '11px' }}>{key}</kbd>
-                </div>
-              ))}
-            </div>
-          </section>
-        </div>
-
-        <div className="px-4 py-3 border-t flex items-center justify-between" style={{ borderColor: 'var(--border)' }}>
-          <span className="text-xs" style={{ color: saved ? 'var(--green)' : 'transparent' }}>已保存</span>
-          <button
-            onClick={save}
-            className="flex items-center gap-1.5 px-4 py-1.5 rounded text-xs font-medium transition-colors"
-            style={{ background: 'var(--accent)', color: '#fff' }}
-          >
-            <Save size={12} />
-            保存设置
-          </button>
-        </div>
+    <div className="space-y-1.5">
+      <div className="flex items-center gap-2">
+        <input
+          type="password"
+          value={apiToken}
+          onChange={(e) => setApiToken(e.target.value)}
+          placeholder="用于 Web API 访问认证"
+          className="flex-1 px-3 py-1.5 rounded text-xs border-none outline-none"
+          style={{ background: 'var(--bg3)', color: 'var(--text)' }}
+        />
+        <button onClick={save}
+          className="px-3 py-1.5 rounded text-xs font-medium transition-colors shrink-0"
+          style={{ background: saved ? 'var(--green)' : 'var(--accent)', color: '#fff' }}>
+          {saved ? '已保存' : '保存'}
+        </button>
+      </div>
+      <div className="text-xs" style={{ color: 'var(--text2)' }}>
+        设置后需在请求头携带 Authorization: Bearer 或 ?token=
       </div>
     </div>
   )

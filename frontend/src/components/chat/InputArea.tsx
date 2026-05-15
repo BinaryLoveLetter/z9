@@ -1,10 +1,13 @@
 import { useRef, useCallback, useEffect } from 'react'
 import { Send, Square } from 'lucide-react'
 import { useChatStore } from '../../store/chatStore'
+import { useSessionStore } from '../../store/sessionStore'
 import { useWorkspaceStore } from '../../store/workspaceStore'
+import { trackConversationComplete, trackMessages, trackToolUsed } from '../../store/achievementStore'
 import { api, createSSEStream } from '../../services/api'
 import TabBar from '../editor/TabBar'
 import MonacoEditor from '../editor/MonacoEditor'
+import ContextHints from './ContextHints'
 
 export default function InputArea() {
   const { input, setInput, running, setRunning, addMessage, setCurReq, setStreaming, setTurnCount, appendToLastMessage, messages } = useChatStore()
@@ -41,13 +44,15 @@ export default function InputArea() {
           }
           case 'tool_call': {
             // Finalize streaming content, add tool card
+            const toolName = (payload.name || payload.tool_name || 'tool') as string
             addMessage({
               id: '',
               role: 'tool',
               content: '',
-              toolName: (payload.name || payload.tool_name || 'tool') as string,
+              toolName,
               toolInput: (payload.input || payload.arguments || {}) as Record<string, unknown>,
             })
+            trackToolUsed(toolName)
             streamingContent = ''
             break
           }
@@ -74,6 +79,11 @@ export default function InputArea() {
             setStreaming(false)
             setRunning(false)
             setCurReq(null)
+            // Track achievements
+            trackConversationComplete()
+            trackMessages(useChatStore.getState().messages.length)
+            // Auto-generate digest report
+            document.dispatchEvent(new CustomEvent('alaric-digest-auto'))
             // Auto-generate title from first user message
             const msgs = useChatStore.getState().messages
             const firstUser = msgs.find((m) => m.role === 'user')
@@ -84,6 +94,12 @@ export default function InputArea() {
             break
           }
           case 'error': {
+            // Remove any stale streaming placeholder
+            const all = useChatStore.getState().messages
+            const tail = all[all.length - 1]
+            if (tail?.isStreaming && tail?.role === 'assistant' && !tail.content) {
+              useChatStore.setState({ messages: all.slice(0, -1) })
+            }
             addMessage({ id: '', role: 'error', content: payload.message as string || 'Unknown error', isError: true })
             setStreaming(false)
             setRunning(false)
@@ -95,7 +111,6 @@ export default function InputArea() {
             break
           }
           case 'usage': {
-            // Token usage - could update status bar
             break
           }
         }
@@ -114,11 +129,18 @@ export default function InputArea() {
         },
         () => {
           // Fall back to polling
+          document.dispatchEvent(new CustomEvent('alaric-toast', { detail: 'SSE 连接失败，已切换到轮询模式' }))
           pollEvents(requestId, handleEvent)
         }
       )
       ;(window as unknown as Record<string, unknown>).__sseController = controller
     } catch (err) {
+      // Remove stale streaming placeholder before adding error
+      const msgs = useChatStore.getState().messages
+      const last = msgs[msgs.length - 1]
+      if (last?.isStreaming && last?.role === 'assistant') {
+        useChatStore.setState({ messages: msgs.slice(0, -1) })
+      }
       addMessage({ id: '', role: 'error', content: `请求失败: ${err}`, isError: true })
       setRunning(false)
       setStreaming(false)
@@ -126,12 +148,32 @@ export default function InputArea() {
     }
   }, [input, running, addMessage, setInput, setRunning, setStreaming, setCurReq, setTurnCount, appendToLastMessage])
 
-  // Auto-focus + Ctrl+Enter send via custom event
+  // Auto-focus + Ctrl+Enter send + new-session via custom events
   useEffect(() => {
     textareaRef.current?.focus()
     const handler = () => doSend()
+    const focusHandler = () => textareaRef.current?.focus()
+    const newSessionHandler = () => {
+      // Abort running request, clear messages, reset state
+      const chat = useChatStore.getState()
+      if (chat.running) {
+        const ctrl = (window as unknown as Record<string, unknown>).__sseController as AbortController | undefined
+        if (ctrl) ctrl.abort()
+      }
+      chat.clearMessages()
+      chat.setRunning(false)
+      chat.setStreaming(false)
+      chat.setCurReq(null)
+      useSessionStore.getState().setCurrentSession(null) // clear session selection
+    }
     document.addEventListener('alaric-send-message', handler)
-    return () => document.removeEventListener('alaric-send-message', handler)
+    document.addEventListener('alaric-focus-input', focusHandler)
+    document.addEventListener('alaric-new-session', newSessionHandler)
+    return () => {
+      document.removeEventListener('alaric-send-message', handler)
+      document.removeEventListener('alaric-focus-input', focusHandler)
+      document.removeEventListener('alaric-new-session', newSessionHandler)
+    }
   }, [doSend])
 
   const saveFile = useCallback(async () => {
@@ -202,6 +244,7 @@ export default function InputArea() {
           />
         </div>
       )}
+      <ContextHints />
       <div className="flex items-end gap-2 rounded-lg p-2 m-2" style={{ background: 'var(--bg3)' }}>
         <textarea
           ref={textareaRef}
@@ -235,8 +278,10 @@ export default function InputArea() {
 function pollEvents(
   requestId: string,
   handler: (event: string, payload: Record<string, unknown>) => void,
-  after = 0
+  after = 0,
+  retryCount = 0
 ) {
+  const MAX_RETRIES = 3
   const timer = setInterval(async () => {
     try {
       const data = await api.get<{ events?: Array<{ type: string; data?: unknown }>; done?: boolean }>(
@@ -254,7 +299,21 @@ function pollEvents(
       }
     } catch {
       clearInterval(timer)
+      // Auto-retry SSE with backoff
+      if (retryCount < MAX_RETRIES) {
+        const delay = Math.min(1000 * Math.pow(2, retryCount), 8000)
+        document.dispatchEvent(new CustomEvent('alaric-toast', {
+          detail: `连接中断，${delay / 1000}s 后自动重试 (${retryCount + 1}/${MAX_RETRIES})`
+        }))
+        setTimeout(() => {
+          pollEvents(requestId, handler, after, retryCount + 1)
+        }, delay)
+      } else {
+        document.dispatchEvent(new CustomEvent('alaric-toast', {
+          detail: '连接失败，请检查网络后重试'
+        }))
+      }
     }
-  }, 300)
+  }, Math.min(300 + retryCount * 200, 1000))
   return timer
 }

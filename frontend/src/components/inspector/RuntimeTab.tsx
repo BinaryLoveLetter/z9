@@ -7,10 +7,15 @@ export default function RuntimeTab() {
   const [cost, setCost] = useState({ session: 0, today: 0, month: 0 })
 
   useEffect(() => {
-    api.get<Record<string, unknown>>('/status').then(setStatus).catch(() => {})
-    api.get<{ session_cost: number; today_cost: number; month_cost: number }>('/usage')
-      .then((d) => setCost({ session: d.session_cost || 0, today: d.today_cost || 0, month: d.month_cost || 0 }))
-      .catch(() => {})
+    const fetchData = () => {
+      api.get<Record<string, unknown>>('/status').then(setStatus).catch(() => {})
+      api.get<{ session_cost: number; today_cost: number; month_cost: number }>('/usage')
+        .then((d) => setCost({ session: d.session_cost || 0, today: d.today_cost || 0, month: d.month_cost || 0 }))
+        .catch(() => {})
+    }
+    fetchData()
+    const timer = setInterval(fetchData, 15000) // Refresh every 15s
+    return () => clearInterval(timer)
   }, [])
 
   return (
@@ -27,7 +32,7 @@ export default function RuntimeTab() {
       </Section>
       <Section icon={Zap} label="工具">
         <div style={{ color: 'var(--text2)' }}>
-          {((status.tools as string[]) || []).slice(0, 6).join(', ') || '—'}
+          {Array.isArray(status.tools) ? (status.tools as string[]).slice(0, 6).join(', ') : '—'}
         </div>
       </Section>
     </div>

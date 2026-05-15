@@ -4,7 +4,7 @@
 - **技术栈**: Go 1.23.0 + React 19 + TypeScript 5.8 + Tailwind CSS 4 + Bubble Tea TUI + SQLite + Chromedp
 - **模块路径**: github.com/alaric-ai/alaric
 - **开始日期**: 2026-05-07
-- **最后更新**: 2026-05-15 (凌晨)
+- **最后更新**: 2026-05-15 (深夜 — 全天打磨)
 
 ## 里程碑
 
@@ -306,6 +306,57 @@
 - MCP 增强: Resource/Prompt 协议类型、Client `refreshResources()`/`refreshPrompts()`/`GetPrompt()`、Manager `Resources()`/`Prompts()`、Status 含 ResourceCount/PromptCount、Web+TUI 面板展示
 - Harness: 新增 `Tools()` 公开方法
 - 全部改动 `go build` 通过、18 个测试包全部通过
+
+### 2026-05-15 — 前端大打磨 + 7 项特色功能 + 健壮性优化
+
+#### UX 打磨 (25 项修复)
+- Monaco 加载失败降级 textarea、streaming 消息错误残留清理、移动端面板接入、未保存文件关闭确认
+- 重发按钮实现、SSE 回退轮询提示、Terminal 断开重连、代码块浅色主题适配
+- Inspector 折叠过渡动画、消息列表回到底部 FAB、Session 切换清空消息
+- 运行时数据 15s 自动刷新、document.title 修复、历史消息可展开
+- Ctrl+Enter 全局可用、时间戳定时刷新、主题切换过渡动画
+- Header 状态点接入 running 状态、StatusBar Turn 去硬编码
+- TaskLauncher 点击自动聚焦、ToolCard 参数展示优化
+
+#### 关键 Bug 修复 (5 个上线阻塞问题)
+- CSP 阻止 Monaco CDN → 白名单 cdn.jsdelivr.net
+- embed FS 路径错误 (dist/ 前缀) → fs.Sub 剥离
+- Vite 代理端口不匹配 8080→9876
+- tools 字段非数组时 .join() 崩溃 → Array.isArray 保护
+- internal/app/dist 旧产物 → 重新构建嵌入
+
+#### 品牌设计
+- Logo: 几何 "A" + 代码括号 + AI 火花（public/logo.svg）
+- Favicon: 双层火花标记（public/favicon.svg）
+- MascotAvatar: 可呼吸的卡通小火人组件（A 身形 × D 水晶质感融合）
+
+#### 7 项特色功能
+1. **代码故事线** — Chronicle 升级为时间线视图 + AI 摘要生成（/api/chronicle/generate）
+2. **小火人成就系统** — 10 种成就自动追踪 + 弹窗通知
+3. **MCP 插件市场** — Inspector 新增 MCP Tab 可视化管理
+4. **代码健康报告** — 评分 A-D + LSP/Git/费用汇总
+5. **AI 工作报告** — 会话结束自动生成人话版工作总结（DigestTab）
+6. **智能嗅探** — 根据打开文件自动推荐下一步操作（ContextHints）
+7. **记忆宫殿** — Memory Tab 升级为分类卡片（语言/风格/结构/安全/工作流）
+
+#### 设置系统重构
+- 从 localStorage 迁移到 .alaric/settings.json（项目文件）
+- AI 可用现有 edit 工具直接管理设置
+- SettingsPanel 重写：分类 toggle + 三种审批模式（手动/审查/全权）
+- 11 个功能开关可单独启用/关闭
+- 前端 30s 自动从服务器拉取设置变更
+
+#### 健壮性优化
+- i18n 翻译文件补全 90+ key（zh.json + en.json）
+- Ctrl+, 快捷键打开设置面板
+- SSE 断连指数退避自动重连（最多 3 次）
+- Terminal WebSocket 断连自动重连
+- AppDialog 自定义弹窗系统（替换浏览器 prompt/confirm）
+- 统一会话管理（切换会话时中止运行中请求）
+
+#### 技术指标
+- 前端 42 源文件 | Go 23 测试包全部通过 | TypeScript 零错误 | Vite 构建 ~400ms
+- Go binary ~42MB（含嵌入式前端 SPA）
 
 ### 2026-05-12
 - 项目状态巡检：22 个内部包、28 个测试文件、17 个测试包全部通过

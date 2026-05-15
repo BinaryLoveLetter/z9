@@ -73,8 +73,10 @@ interface MonacoEditorProps {
 
 export default function MonacoEditor({ value, onChange, language, filename, readOnly, height = '200px', onSend, onSave, diagnostics }: MonacoEditorProps) {
   const containerRef = useRef<HTMLDivElement>(null)
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
   const editorRef = useRef<import('monaco-editor').editor.IStandaloneCodeEditor | null>(null)
   const [loading, setLoading] = useState(true)
+  const [loadFailed, setLoadFailed] = useState(false)
 
   const lang = filename ? detectLang(filename) : language || 'plaintext'
 
@@ -128,7 +130,8 @@ export default function MonacoEditor({ value, onChange, language, filename, read
       editorRef.current = editor
       setLoading(false)
     }).catch(() => {
-      setLoading(false) // Show fallback textarea
+      setLoading(false)
+      setLoadFailed(true)
     })
 
     return () => {
@@ -188,6 +191,13 @@ export default function MonacoEditor({ value, onChange, language, filename, read
     return () => observer.disconnect()
   }, [])
 
+  // Sync fallback textarea value with external changes
+  useEffect(() => {
+    if (loadFailed && textareaRef.current && textareaRef.current.value !== value) {
+      textareaRef.current.value = value
+    }
+  }, [value, loadFailed])
+
   return (
     <div className="relative" style={{ height }}>
       {loading && (
@@ -195,7 +205,27 @@ export default function MonacoEditor({ value, onChange, language, filename, read
           Loading editor...
         </div>
       )}
-      <div ref={containerRef} style={{ height: '100%', borderRadius: 'var(--radius)', overflow: 'hidden' }} />
+      {loadFailed ? (
+        <textarea
+          ref={textareaRef}
+          defaultValue={value}
+          onChange={(e) => onChange?.(e.target.value)}
+          readOnly={readOnly}
+          className="w-full h-full resize-none p-3 text-xs font-mono outline-none rounded"
+          style={{
+            background: 'var(--bg)',
+            color: 'var(--text)',
+            border: '1px solid var(--border)',
+            borderRadius: 'var(--radius)',
+            fontFamily: 'var(--font-mono), Consolas, Courier New, monospace',
+            lineHeight: 1.6,
+            tabSize: 2,
+          }}
+          spellCheck={false}
+        />
+      ) : (
+        <div ref={containerRef} style={{ height: '100%', borderRadius: 'var(--radius)', overflow: 'hidden' }} />
+      )}
     </div>
   )
 }

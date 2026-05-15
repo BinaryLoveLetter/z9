@@ -20,7 +20,7 @@ export default function StatusBar() {
           <span className="w-1.5 h-1.5 rounded-full" style={{ background: running ? 'var(--green)' : 'var(--text2)' }} />
           {running ? 'Running' : 'Idle'}
         </span>
-        {turnCount > 0 && <span>Turn {turnCount}/50</span>}
+        {turnCount > 0 && <span>Turn {turnCount}</span>}
         {errors > 0 && (
           <span className="flex items-center gap-0.5" style={{ color: 'var(--red)' }}>
             <AlertCircle size={10} />{errors}

@@ -25,7 +25,7 @@ export default function TaskLauncher() {
         {templates.map(({ icon: Icon, label, prompt, color }) => (
           <button
             key={label}
-            onClick={() => setInput(prompt)}
+            onClick={() => { setInput(prompt); document.dispatchEvent(new CustomEvent('alaric-focus-input')) }}
             className="flex items-center gap-2 px-3 py-2 rounded-full text-xs font-medium transition-all hover:scale-105"
             style={{ background: 'var(--bg2)', color, border: `1px solid var(--border)` }}
           >

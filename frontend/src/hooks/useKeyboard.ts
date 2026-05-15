@@ -6,9 +6,6 @@ export function useKeyboardShortcuts() {
   useEffect(() => {
     function handler(e: KeyboardEvent) {
       const tag = (document.activeElement?.tagName || '').toLowerCase()
-      const isInput = tag === 'input' || tag === 'textarea' || tag === 'select'
-
-      // Escape: close panels (CommandCenter/Help handle their own Escape)
       const mod = e.ctrlKey || e.metaKey
 
       if (mod && e.key === 'k') {
@@ -19,7 +16,7 @@ export function useKeyboardShortcuts() {
 
       if (mod && e.key === 'n') {
         e.preventDefault()
-        useChatStore.getState().clearMessages()
+        document.dispatchEvent(new CustomEvent('alaric-new-session'))
         return
       }
 
@@ -35,7 +32,17 @@ export function useKeyboardShortcuts() {
         return
       }
 
-      if (mod && e.key === 'Enter' && isInput) {
+      // Ctrl+, → open settings
+      if (mod && e.key === ',') {
+        e.preventDefault()
+        document.dispatchEvent(new CustomEvent('alaric-open-settings'))
+        return
+      }
+
+      if (mod && e.key === 'Enter') {
+        // Skip if in modals or non-chat inputs (settings, command center, etc.)
+        const parent = document.activeElement?.closest('.settings-panel, .modal-overlay')
+        if ((tag === 'input' || tag === 'textarea') && parent) return
         e.preventDefault()
         document.dispatchEvent(new CustomEvent('alaric-send-message'))
         return

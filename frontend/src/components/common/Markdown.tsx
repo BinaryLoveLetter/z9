@@ -72,8 +72,8 @@ function CodeBlock({ lang, code }: { lang: string; code: string }) {
   }
 
   return (
-    <div className="rounded-lg my-2 overflow-hidden" style={{ background: '#0d1117', border: '1px solid var(--border)' }}>
-      <div className="flex items-center justify-between px-3 py-1.5 text-xs" style={{ background: 'var(--bg3)', color: 'var(--text2)' }}>
+    <div className="rounded-lg my-2 overflow-hidden" style={{ background: 'var(--code-bg)', border: '1px solid var(--border)' }}>
+      <div className="flex items-center justify-between px-3 py-1.5 text-xs" style={{ background: 'var(--code-header)', color: 'var(--text2)' }}>
         <span>{lang}</span>
         <button onClick={copy} className="flex items-center gap-1 transition-colors hover:opacity-80">
           {copied ? <Check size={12} /> : <Copy size={12} />}

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ChevronRight, ChevronLeft, Activity, FolderGit2, GitBranch, Target, ClipboardCheck, Bug, Terminal, Zap, Bot, Brain, BookOpen } from 'lucide-react'
+import { ChevronRight, ChevronLeft, Activity, FolderGit2, GitBranch, Target, ClipboardCheck, Bug, Terminal, Zap, Bot, Brain, BookOpen, Plug } from 'lucide-react'
 import { useSettingsStore } from '../../store/settingsStore'
 import RuntimeTab from '../inspector/RuntimeTab'
 import WorkspaceTab from '../inspector/WorkspaceTab'
@@ -8,78 +8,104 @@ import GoalTab from '../inspector/GoalTab'
 import EventsTab from '../inspector/EventsTab'
 import AgentsTab from '../inspector/AgentsTab'
 import MemoryTab from '../inspector/MemoryTab'
+import MCPTab from '../inspector/MCPTab'
 import ChronicleTab from '../inspector/ChronicleTab'
+import HealthTab from '../inspector/HealthTab'
+import DigestTab from '../inspector/DigestTab'
 
-type InspectorTab = 'runtime' | 'workspace' | 'changes' | 'goal' | 'review' | 'diagnostics' | 'commands' | 'events' | 'agents' | 'memory' | 'chronicle'
+type InspectorTab = 'runtime' | 'workspace' | 'changes' | 'goal' | 'review' | 'diagnostics' | 'commands' | 'events' | 'agents' | 'memory' | 'mcp' | 'chronicle'
 
-const tabs: { id: InspectorTab; icon: typeof Activity; label: string }[] = [
+const allTabs: { id: InspectorTab; icon: typeof Activity; label: string; gate?: boolean }[] = [
   { id: 'runtime', icon: Activity, label: '运行' },
   { id: 'workspace', icon: FolderGit2, label: '工作区' },
   { id: 'changes', icon: GitBranch, label: '变更' },
   { id: 'goal', icon: Target, label: 'Goal' },
-  { id: 'review', icon: ClipboardCheck, label: '复盘' },
-  { id: 'diagnostics', icon: Bug, label: '诊断' },
+  { id: 'review', icon: ClipboardCheck, label: '复盘', gate: settings.digestEnabled },
+  { id: 'diagnostics', icon: Bug, label: '诊断', gate: settings.healthReportEnabled },
   { id: 'commands', icon: Terminal, label: '命令' },
   { id: 'events', icon: Zap, label: '事件' },
   { id: 'agents', icon: Bot, label: 'Agent' },
   { id: 'memory', icon: Brain, label: '记忆' },
-  { id: 'chronicle', icon: BookOpen, label: 'Chronicle' },
+  { id: 'mcp', icon: Plug, label: 'MCP', gate: settings.mcpEnabled },
+  { id: 'chronicle', icon: BookOpen, label: '故事线', gate: settings.storylineEnabled },
 ]
+const tabs = allTabs.filter((t) => t.gate !== false) // show if gate is true or undefined
 
 export default function Inspector() {
   const [activeTab, setActiveTab] = useState<InspectorTab>('runtime')
   const inspectorCollapsed = useSettingsStore((s) => s.inspectorCollapsed)
   const toggleInspector = useSettingsStore((s) => s.toggleInspector)
+  const isMobile = useSettingsStore((s) => s.isMobile)
+  const mobileInspectorOpen = useSettingsStore((s) => s.mobileInspectorOpen)
+  const setMobileInspectorOpen = useSettingsStore((s) => s.setMobileInspectorOpen)
+  // Feature gates
+  const settings = useSettingsStore((s) => s)
 
-  if (inspectorCollapsed) {
-    return (
-      <aside className="w-[42px] shrink-0 border-l flex flex-col items-center pt-2"
-        style={{ background: 'var(--bg2)', borderColor: 'var(--border)' }}>
-        <button onClick={toggleInspector} className="p-1 rounded transition-colors"
-          style={{ color: 'var(--text2)' }}>
-          <ChevronLeft size={16} />
-        </button>
-      </aside>
-    )
-  }
+  if (isMobile && !mobileInspectorOpen) return null
+
+  const collapsed = inspectorCollapsed && !isMobile
 
   return (
-    <aside className="w-[340px] shrink-0 border-l flex flex-col max-lg:w-[280px] max-md:hidden"
-      style={{ background: 'var(--bg2)', borderColor: 'var(--border)' }}>
-      <div className="flex items-center border-b overflow-x-auto shrink-0"
-        style={{ borderColor: 'var(--border)' }}>
-        {tabs.map(({ id, icon: Icon, label }) => (
-          <button
-            key={id}
-            onClick={() => setActiveTab(id)}
-            className="flex items-center gap-1 px-2.5 py-2 text-xs whitespace-nowrap transition-colors border-b-2 shrink-0"
-            style={{
-              color: activeTab === id ? 'var(--accent)' : 'var(--text2)',
-              borderBottomColor: activeTab === id ? 'var(--accent)' : 'transparent',
-            }}
-          >
-            <Icon size={12} />
-            {label}
+    <aside
+      className={`${isMobile ? `mobile-panel right ${mobileInspectorOpen ? 'open' : ''}` : ''} border-l flex flex-col shrink-0 overflow-hidden transition-all duration-200`}
+      style={{
+        background: 'var(--bg2)',
+        borderColor: 'var(--border)',
+        width: isMobile ? '300px' : collapsed ? '42px' : '340px',
+        maxWidth: isMobile ? '300px' : collapsed ? '42px' : '100%',
+      }}>
+      {collapsed ? (
+        <div className="flex flex-col items-center pt-2 flex-1">
+          <button onClick={toggleInspector} className="p-1 rounded transition-colors"
+            style={{ color: 'var(--text2)' }}>
+            <ChevronLeft size={16} />
           </button>
-        ))}
-        <button onClick={toggleInspector} className="ml-auto px-2 py-2 shrink-0"
-          style={{ color: 'var(--text2)' }}>
-          <ChevronRight size={14} />
-        </button>
-      </div>
-      <div className="flex-1 overflow-y-auto">
-        {activeTab === 'runtime' && <RuntimeTab />}
-        {activeTab === 'workspace' && <WorkspaceTab />}
-        {activeTab === 'changes' && <ChangesTab />}
-        {activeTab === 'goal' && <GoalTab />}
-        {activeTab === 'review' && <div className="p-3 text-xs" style={{ color: 'var(--text2)' }}>复盘记录 — 执行后可回顾</div>}
-        {activeTab === 'diagnostics' && <div className="p-3 text-xs" style={{ color: 'var(--text2)' }}>诊断信息 — 运行 go vet / lint 后显示</div>}
-        {activeTab === 'commands' && <div className="p-3 text-xs" style={{ color: 'var(--text2)' }}>命令列表 — 使用 /help 查看</div>}
-        {activeTab === 'events' && <EventsTab />}
-        {activeTab === 'agents' && <AgentsTab />}
-        {activeTab === 'memory' && <MemoryTab />}
-        {activeTab === 'chronicle' && <ChronicleTab />}
-      </div>
+        </div>
+      ) : (
+        <>
+          <div className="flex items-center border-b overflow-x-auto shrink-0"
+            style={{ borderColor: 'var(--border)' }}>
+            {tabs.map(({ id, icon: Icon, label }) => (
+              <button
+                key={id}
+                onClick={() => setActiveTab(id)}
+                className="flex items-center gap-1 px-2.5 py-2 text-xs whitespace-nowrap transition-colors border-b-2 shrink-0"
+                style={{
+                  color: activeTab === id ? 'var(--accent)' : 'var(--text2)',
+                  borderBottomColor: activeTab === id ? 'var(--accent)' : 'transparent',
+                }}
+              >
+                <Icon size={12} />
+                {label}
+              </button>
+            ))}
+            <button onClick={() => isMobile ? setMobileInspectorOpen(false) : toggleInspector()} className="ml-auto px-2 py-2 shrink-0"
+              style={{ color: 'var(--text2)' }}>
+              <ChevronRight size={14} />
+            </button>
+          </div>
+          <div className="flex-1 overflow-y-auto">
+            {activeTab === 'runtime' && <RuntimeTab />}
+            {activeTab === 'workspace' && <WorkspaceTab />}
+            {activeTab === 'changes' && <ChangesTab />}
+            {activeTab === 'goal' && <GoalTab />}
+            {activeTab === 'review' && <DigestTab />}
+            {activeTab === 'diagnostics' && <HealthTab />}
+            {activeTab === 'commands' && (
+              <div className="p-4 text-xs space-y-2" style={{ color: 'var(--text2)' }}>
+                <div className="font-medium" style={{ color: 'var(--text)' }}>可用命令</div>
+                <p>输入 <code className="px-1 rounded" style={{ background: 'var(--bg3)' }}>/help</code> 查看所有命令。</p>
+                <p className="opacity-60">常用：/help, /clear, /compact, /theme</p>
+              </div>
+            )}
+            {activeTab === 'events' && <EventsTab />}
+            {activeTab === 'agents' && <AgentsTab />}
+            {activeTab === 'memory' && <MemoryTab />}
+            {activeTab === 'mcp' && <MCPTab />}
+            {activeTab === 'chronicle' && <ChronicleTab />}
+          </div>
+        </>
+      )}
     </aside>
   )
 }

@@ -155,7 +155,7 @@ export default function CommandCenter() {
     if (item.id === 'toggle-theme') useSettingsStore.getState().toggleTheme()
     if (item.id === 'toggle-inspector') useSettingsStore.getState().toggleInspector()
     if (item.id === 'toggle-terminal') useSettingsStore.getState().toggleTerminal()
-    if (item.id === 'new-session') useChatStore.getState().clearMessages()
+    if (item.id === 'new-session') document.dispatchEvent(new CustomEvent('alaric-new-session'))
     if (item.id === 'help') document.dispatchEvent(new CustomEvent('alaric-toggle-help'))
   }
 
@@ -169,7 +169,7 @@ export default function CommandCenter() {
   if (!open) return null
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center pt-[15vh]"
+    <div className="fixed inset-0 z-50 flex items-start justify-center pt-[15vh] modal-overlay"
       style={{ background: 'rgba(0,0,0,0.5)' }}
       onClick={() => setOpen(false)}>
       <div className="w-[560px] max-h-[400px] rounded-xl overflow-hidden shadow-2xl"

@@ -1,5 +1,6 @@
 import { X, Circle } from 'lucide-react'
 import { useWorkspaceStore } from '../../store/workspaceStore'
+import { appConfirm } from '../common/AppDialog'
 
 export default function TabBar() {
   const { openTabs, activeTab, closeTab, activateTab } = useWorkspaceStore()
@@ -27,8 +28,10 @@ export default function TabBar() {
           <span className="truncate">{filename}</span>
           <span
             className="ml-1 rounded p-0.5 hover:opacity-80"
-            onClick={(e) => {
+            title={saved ? '关闭' : '文件未保存，点击关闭将丢失更改'}
+            onClick={async (e) => {
               e.stopPropagation()
+              if (!saved && !(await appConfirm(`"${filename}" 有未保存的更改，确定关闭？`, '关闭文件'))) return
               closeTab(filename)
             }}
           >

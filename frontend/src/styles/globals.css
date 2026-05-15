@@ -12,6 +12,7 @@
   --color-red: var(--red);
   --color-orange: var(--orange);
   --color-purple: var(--purple);
+  --color-code-bg: var(--code-bg);
   --font-mono: 'Consolas', 'Courier New', monospace;
 }
 
@@ -27,6 +28,8 @@
   --red: #cf222e;
   --orange: #bf8700;
   --purple: #8250df;
+  --code-bg: #f6f8fa;
+  --code-header: #e1e4e8;
   --radius: 8px;
   color-scheme: light;
 }
@@ -43,6 +46,8 @@
   --red: #f85149;
   --orange: #d2991d;
   --purple: #a371f7;
+  --code-bg: #0d1117;
+  --code-header: #21262d;
   color-scheme: dark;
 }
 
@@ -58,6 +63,7 @@ body {
   color: var(--text);
   overflow: hidden;
   height: 100dvh;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 #root {
@@ -136,6 +142,22 @@ body {
   to { opacity: 1; transform: translateY(0); }
 }
 .animate-toast-in { animation: toastIn 0.2s ease; }
+
+@keyframes slideUp {
+  from { transform: translateY(100%); }
+  to { transform: translateY(0); }
+}
+.animate-slide-up { animation: slideUp 0.2s ease-out; }
+
+/* Mascot breathing animation */
+@keyframes mascotBreathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.08); }
+}
+.mascot-breathe {
+  animation: mascotBreathe 1.6s ease-in-out infinite;
+  transform-origin: center center;
+}
 
 /* Sidebar shared styles */
 .sidebar-btn {

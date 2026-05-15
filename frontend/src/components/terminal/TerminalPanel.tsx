@@ -1,14 +1,69 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState, useCallback } from 'react'
 import type { Terminal as ITerminal } from '@xterm/xterm'
-import { X } from 'lucide-react'
+import { X, RefreshCw } from 'lucide-react'
 import { useSettingsStore } from '../../store/settingsStore'
 
 export default function TerminalPanel() {
   const containerRef = useRef<HTMLDivElement>(null)
   const termRef = useRef<ITerminal | null>(null)
   const wsRef = useRef<WebSocket | null>(null)
+  const dataDisposerRef = useRef<{ dispose: () => void } | null>(null)
+  const [connected, setConnected] = useState(false)
   const terminalVisible = useSettingsStore((s) => s.terminalVisible)
   const toggleTerminal = useSettingsStore((s) => s.toggleTerminal)
+
+  const connect = useCallback(() => {
+    if (!containerRef.current || !termRef.current) return
+    const term = termRef.current
+
+    // Close existing WebSocket
+    wsRef.current?.close()
+
+    const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
+    const wsUrl = `${protocol}//${location.host}/api/terminal`
+    const token = localStorage.getItem('alaric_token') || ''
+
+    try {
+      const ws = new WebSocket(token ? `${wsUrl}?token=${encodeURIComponent(token)}` : wsUrl)
+      wsRef.current = ws
+
+      ws.onopen = () => {
+        setConnected(true)
+        term.writeln('\x1b[32mConnected\x1b[0m')
+      }
+
+      ws.onmessage = (event) => {
+        if (typeof event.data === 'string') term.write(event.data)
+        else if (event.data instanceof Blob) event.data.text().then((t: string) => term.write(t))
+      }
+
+      ws.onclose = () => {
+        setConnected(false)
+        term.writeln('\r\n\x1b[31mDisconnected — 3s 后自动重连…\x1b[0m')
+        // Auto-reconnect after 3s
+        setTimeout(() => {
+          if (termRef.current && containerRef.current) connect()
+        }, 3000)
+      }
+
+      ws.onerror = () => {
+        setConnected(false)
+        term.writeln('\r\n\x1b[31mConnection error — 5s 后自动重连…\x1b[0m')
+        setTimeout(() => {
+          if (termRef.current && containerRef.current) connect()
+        }, 5000)
+      }
+
+      // Dispose old data listener before setting new one
+      dataDisposerRef.current?.dispose()
+      dataDisposerRef.current = term.onData((data: string) => {
+        if (ws.readyState === WebSocket.OPEN) ws.send(data)
+      })
+    } catch {
+      setConnected(false)
+      term.writeln('\x1b[31mFailed to connect terminal\x1b[0m')
+    }
+  }, [])
 
   useEffect(() => {
     if (!terminalVisible || !containerRef.current) return
@@ -34,37 +89,17 @@ export default function TerminalPanel() {
       term.writeln('\x1b[1;35mAlaric Terminal\x1b[0m')
       term.writeln('')
 
-      // Connect WebSocket
-      const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
-      const wsUrl = `${protocol}//${location.host}/api/terminal`
-      const token = localStorage.getItem('alaric_token') || ''
-
-      try {
-        const ws = new WebSocket(token ? `${wsUrl}?token=${encodeURIComponent(token)}` : wsUrl)
-        wsRef.current = ws
-
-        ws.onopen = () => term.writeln('\x1b[32mConnected\x1b[0m')
-
-        ws.onmessage = (event) => {
-          if (typeof event.data === 'string') term.write(event.data)
-          else if (event.data instanceof Blob) event.data.text().then((t: string) => term.write(t))
-        }
-
-        ws.onclose = () => term.writeln('\r\n\x1b[31mDisconnected\x1b[0m')
-        ws.onerror = () => term.writeln('\r\n\x1b[31mConnection error\x1b[0m')
-
-        term.onData((data: string) => {
-          if (ws.readyState === WebSocket.OPEN) ws.send(data)
-        })
-      } catch {
-        term.writeln('\x1b[31mFailed to connect terminal\x1b[0m')
-      }
-
       termRef.current = term
+      connect()
+    }).catch(() => {
+      if (containerRef.current) {
+        containerRef.current.innerHTML = '<div style="color:var(--red);padding:12px;font-size:13px">终端模块加载失败，请检查网络连接后刷新页面</div>'
+      }
     })
-  }, [terminalVisible])
+  }, [terminalVisible, connect])
 
   useEffect(() => () => {
+    dataDisposerRef.current?.dispose()
     wsRef.current?.close()
     termRef.current?.dispose()
     termRef.current = null
@@ -73,11 +108,21 @@ export default function TerminalPanel() {
   if (!terminalVisible) return null
 
   return (
-    <div className="fixed bottom-0 left-0 right-0 z-40 flex flex-col"
+    <div className="fixed bottom-0 left-0 right-0 z-40 flex flex-col animate-slide-up"
       style={{ height: '300px', background: '#0d1117', borderTop: '1px solid var(--border)' }}>
       <div className="flex items-center justify-between px-3 py-1.5 text-xs shrink-0"
         style={{ background: 'var(--bg2)', color: 'var(--text2)', borderBottom: '1px solid var(--border)' }}>
-        <span style={{ color: 'var(--text)' }}>Terminal</span>
+        <div className="flex items-center gap-2">
+          <span className="w-1.5 h-1.5 rounded-full" style={{ background: connected ? 'var(--green)' : 'var(--red)' }} />
+          <span style={{ color: 'var(--text)' }}>Terminal</span>
+          {!connected && (
+            <button onClick={connect} className="flex items-center gap-1 px-2 py-0.5 rounded text-xs transition-colors"
+              style={{ background: 'var(--accent)', color: '#fff' }}>
+              <RefreshCw size={10} />
+              Reconnect
+            </button>
+          )}
+        </div>
         <button onClick={toggleTerminal} className="p-0.5 rounded transition-colors hover:opacity-80">
           <X size={14} />
         </button>

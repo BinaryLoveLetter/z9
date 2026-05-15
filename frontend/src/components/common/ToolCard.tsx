@@ -27,8 +27,12 @@ export default function ToolCard({ name, input, result, isError, isResult, colla
         <Icon size={13} style={{ color: iconColor }} />
         <span style={{ color: 'var(--text)', fontFamily: 'var(--font-mono)' }}>{name}</span>
         {input && !isResult && (
-          <span className="truncate ml-2" style={{ color: 'var(--text2)' }}>
-            {Object.entries(input).map(([k, v]) => `${k}=${String(v).substring(0, 40)}`).join(', ')}
+          <span className="truncate ml-2" style={{ color: 'var(--text2)', fontSize: '11px' }}>
+            {Object.entries(input).slice(0, 2).map(([k, v]) => {
+              const s = typeof v === 'string' ? v : JSON.stringify(v)
+              return `${k}=${s.length > 30 ? s.slice(0, 30) + '…' : s}`
+            }).join(', ')}
+            {Object.keys(input).length > 2 && ` +${Object.keys(input).length - 2}`}
           </span>
         )}
         {isResult && (

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { MessageSquare, Activity, Bot, Plus, Search, X, Sparkles } from 'lucide-react'
+import { MessageSquare, Activity, Bot, Plus, Search, X, Sparkles, ChevronLeft } from 'lucide-react'
 import { useSettingsStore } from '../../store/settingsStore'
 import { useSessionStore } from '../../store/sessionStore'
 import { useChatStore } from '../../store/chatStore'
@@ -9,15 +9,29 @@ import { api } from '../../services/api'
 export default function Sidebar() {
   const sidebarTab = useSettingsStore((s) => s.sidebarTab)
   const setSidebarTab = useSettingsStore((s) => s.setSidebarTab)
+  const isMobile = useSettingsStore((s) => s.isMobile)
+  const mobileSidebarOpen = useSettingsStore((s) => s.mobileSidebarOpen)
+  const setMobileSidebarOpen = useSettingsStore((s) => s.setMobileSidebarOpen)
   const { sessions, currentSessionId, setSessions, setCurrentSession } = useSessionStore()
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(false)
   const [recommended, setRecommended] = useState<Array<{ id: string; title: string; message_count: number; reason?: string }>>([])
+  const [statusData, setStatusData] = useState<Record<string, unknown>>({})
+  const [skills, setSkills] = useState<string[]>([])
 
   useEffect(() => {
     loadSessions()
     loadRecommendations()
+    loadStatus()
   }, [])
+
+  const loadStatus = async () => {
+    try {
+      const data = await api.get<{ provider?: string; tokens?: number; mode?: string; tools?: string[]; skills?: string[] }>('/status')
+      setStatusData(data as Record<string, unknown>)
+      if (Array.isArray(data.skills)) setSkills(data.skills)
+    } catch { /* ignore */ }
+  }
 
   const loadSessions = async () => {
     setLoading(true)
@@ -57,10 +71,15 @@ export default function Sidebar() {
 
   return (
     <aside
-      className="w-[260px] shrink-0 flex flex-col border-r max-md:hidden"
-      style={{ background: 'var(--bg2)', borderColor: 'var(--border)' }}
+      className={`${isMobile ? `mobile-panel left ${mobileSidebarOpen ? 'open' : ''}` : 'w-[260px] shrink-0 max-md:hidden'} flex flex-col border-r`}
+      style={{ background: 'var(--bg2)', borderColor: 'var(--border)', width: isMobile ? '280px' : undefined }}
     >
       <div className="flex border-b" style={{ borderColor: 'var(--border)' }}>
+        {isMobile && (
+          <button onClick={() => setMobileSidebarOpen(false)} className="sidebar-tab shrink-0 px-2" style={{ flex: '0 0 auto' }}>
+            <ChevronLeft size={15} />
+          </button>
+        )}
         {tabs.map(({ id, icon: Icon, label }) => (
           <button
             key={id}
@@ -93,7 +112,10 @@ export default function Sidebar() {
           </div>
           <div className="flex-1 overflow-y-auto px-2">
             <button
-              onClick={() => useChatStore.getState().clearMessages()}
+              onClick={() => {
+                document.dispatchEvent(new CustomEvent('alaric-new-session'))
+                if (isMobile) setMobileSidebarOpen(false)
+              }}
               className="w-full flex items-center gap-2 px-2 py-2 rounded text-xs mb-1 transition-colors"
               style={{ color: 'var(--text2)' }}
               onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--bg3)')}
@@ -111,7 +133,10 @@ export default function Sidebar() {
                 {recommended.map((r) => (
                   <button
                     key={r.id}
-                    onClick={() => setCurrentSession(r.id)}
+                    onClick={() => {
+                      setCurrentSession(r.id)
+                      if (isMobile) setMobileSidebarOpen(false)
+                    }}
                     className="w-full text-left px-3 py-1.5 rounded text-xs mb-0.5 transition-colors hover:opacity-80"
                     style={{ background: 'rgba(88,166,255,0.06)', color: 'var(--text)' }}
                   >
@@ -128,7 +153,10 @@ export default function Sidebar() {
             {filtered.map((s: Session) => (
               <button
                 key={s.id}
-                onClick={() => setCurrentSession(s.id)}
+                onClick={() => {
+                  setCurrentSession(s.id)
+                  if (isMobile) setMobileSidebarOpen(false)
+                }}
                 className="w-full text-left px-2 py-2 rounded text-xs mb-0.5 transition-colors"
                 style={{
                   background: s.id === currentSessionId ? 'var(--bg3)' : 'transparent',
@@ -149,15 +177,15 @@ export default function Sidebar() {
         <div className="p-3 text-xs space-y-3 overflow-y-auto" style={{ color: 'var(--text2)' }}>
           <div>
             <div className="font-medium mb-1" style={{ color: 'var(--text)' }}>Provider</div>
-            <div>DeepSeek V4 Pro</div>
+            <div>{(statusData.provider as string) || '—'}</div>
           </div>
           <div>
             <div className="font-medium mb-1" style={{ color: 'var(--text)' }}>Token 用量</div>
-            <div>0 tokens</div>
+            <div>{statusData.tokens != null ? `${statusData.tokens} tokens` : '—'}</div>
           </div>
           <div>
             <div className="font-medium mb-1" style={{ color: 'var(--text)' }}>权限模式</div>
-            <div>default</div>
+            <div>{(statusData.mode as string) || '—'}</div>
           </div>
         </div>
       )}
@@ -170,11 +198,11 @@ export default function Sidebar() {
           </div>
           <div>
             <div className="font-medium mb-1" style={{ color: 'var(--text)' }}>工具清单</div>
-            <div>read, write, edit, patch, bash, grep, glob, ls, ast, browser</div>
+            <div>{Array.isArray(statusData.tools) ? (statusData.tools as string[]).slice(0, 8).join(', ') : '—'}</div>
           </div>
           <div>
             <div className="font-medium mb-1" style={{ color: 'var(--text)' }}>注入技能</div>
-            <div>0 个已加载</div>
+            <div>{skills.length > 0 ? skills.join(', ') : `${skills.length} 个已加载`}</div>
           </div>
         </div>
       )}

@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="80" height="100" viewBox="0 0 80 100">
+  <defs>
+    <radialGradient id="gA" cx="50%" cy="40%" r="50%">
+      <stop offset="0%" stop-color="#fff7c2"/>
+      <stop offset="30%" stop-color="#ffb347"/>
+      <stop offset="70%" stop-color="#ff6b35"/>
+      <stop offset="100%" stop-color="#e63946"/>
+    </radialGradient>
+  </defs>
+
+  <!-- Body: classic flame droplet -->
+  <path d="M40 10 C55 30 70 55 68 72 C66 88 54 96 40 96 C26 96 14 88 12 72 C10 55 25 30 40 10Z"
+        fill="url(#gA)"/>
+
+  <!-- Inner glow -->
+  <path d="M40 25 C50 40 58 58 56 70 C54 80 48 86 40 86 C32 86 26 80 24 70 C22 58 30 40 40 25Z"
+        fill="#fff7c2" opacity="0.35"/>
+
+  <!-- Eyes -->
+  <ellipse cx="32" cy="52" rx="4" ry="5" fill="#3d1f00"/>
+  <ellipse cx="48" cy="52" rx="4" ry="5" fill="#3d1f00"/>
+  <!-- Eye highlights -->
+  <ellipse cx="33" cy="50" rx="1.5" ry="2" fill="white" opacity="0.8"/>
+  <ellipse cx="49" cy="50" rx="1.5" ry="2" fill="white" opacity="0.8"/>
+
+  <!-- Smile -->
+  <path d="M34 64 Q40 72 46 64" stroke="#3d1f00" stroke-width="2.5" stroke-linecap="round" fill="none"/>
+
+  <!-- Cheek blush -->
+  <ellipse cx="24" cy="60" rx="5" ry="3" fill="#ff6b35" opacity="0.5"/>
+  <ellipse cx="56" cy="60" rx="5" ry="3" fill="#ff6b35" opacity="0.5"/>
+
+  <!-- Little flame arms -->
+  <path d="M12 65 C6 58 4 50 8 42" stroke="#ff6b35" stroke-width="5" stroke-linecap="round" fill="none"/>
+  <path d="M68 65 C74 58 76 50 72 42" stroke="#ff6b35" stroke-width="5" stroke-linecap="round" fill="none"/>
+</svg>

@@ -46,12 +46,19 @@ func frontendFS() fs.FS {
 	if _, err := os.Stat("frontend/dist"); err == nil {
 		return os.DirFS("frontend/dist")
 	}
-	return embeddedFrontend
+	// Strip "dist/" prefix from embedded paths so fs.Open("/index.html") works
+	sub, err := fs.Sub(embeddedFrontend, "dist")
+	if err != nil {
+		// Fallback: return raw embed FS (paths have dist/ prefix)
+		return embeddedFrontend
+	}
+	return sub
 }
 
 type webServer struct {
 	app           *App
 	cfg           *config.Config
+	settings      *WebSettings
 	sessions      sync.Map
 	requests      sync.Map
 	logsMu        sync.Mutex
@@ -411,7 +418,7 @@ func securityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("X-Frame-Options", "DENY")
-		w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'")
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; worker-src 'self' blob: https://cdn.jsdelivr.net; connect-src 'self' https://cdn.jsdelivr.net")
 		next.ServeHTTP(w, r)
 	})
 }
@@ -475,7 +482,7 @@ func webFriendlyError(err error) string {
 
 // NewTestHandler returns the web handler for testing without starting a server.
 func NewTestHandler(a *App, cfg *config.Config) http.Handler {
-	srv := &webServer{app: a, cfg: cfg}
+	srv := &webServer{app: a, cfg: cfg, settings: loadSettings(cfg.WorkingDir)}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/api/start", srv.handleStart)
 	mux.HandleFunc("/api/poll", srv.handlePoll)
@@ -511,7 +518,9 @@ func NewTestHandler(a *App, cfg *config.Config) http.Handler {
 	mux.HandleFunc("/api/usage", srv.handleUsage)
 	mux.HandleFunc("/api/search", srv.handleSearch)
 	mux.HandleFunc("/api/session/title", srv.handleSessionTitle)
+	mux.HandleFunc("/api/settings", srv.handleSettings)
 	mux.HandleFunc("/api/chronicle", srv.handleChronicle)
+	mux.HandleFunc("/api/chronicle/generate", srv.handleChronicleGenerate)
 	mux.HandleFunc("/favicon.ico", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusNoContent) })
 	mux.HandleFunc("/ping", func(w http.ResponseWriter, r *http.Request) { w.Header().Set("Content-Type", "text/plain"); w.Write([]byte("ok")) })
 	mux.HandleFunc("/", srv.handleIndex)
@@ -2041,12 +2050,135 @@ func (s *webServer) handleSessionTitle(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(map[string]any{"ok": true})
 }
 
+// handleSettings serves GET (read) and POST (update) for web settings.
+// The AI can also modify the underlying file with its edit tool.
+func (s *webServer) handleSettings(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	switch r.Method {
+	case "GET":
+		// Reload from disk in case AI edited the file
+		s.settings.Reload()
+		json.NewEncoder(w).Encode(s.settings.Snapshot())
+	case "POST":
+		var update WebSettings
+		if err := json.NewDecoder(r.Body).Decode(&update); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		s.settings.mu.Lock()
+		// Merge non-zero values from update
+		if update.StorylineEnabled != s.settings.StorylineEnabled {
+			s.settings.StorylineEnabled = update.StorylineEnabled
+		}
+		// For booleans, we can't distinguish "false" from "not set".
+		// Use a map approach instead.
+		s.settings.mu.Unlock()
+
+		// Re-decode into a map for proper merge
+		var raw map[string]interface{}
+		json.NewDecoder(r.Body).Decode(&raw)
+
+		s.settings.mu.Lock()
+		if v, ok := raw["storyline_enabled"]; ok { s.settings.StorylineEnabled = v.(bool) }
+		if v, ok := raw["achievements_enabled"]; ok { s.settings.AchievementsEnabled = v.(bool) }
+		if v, ok := raw["mcp_enabled"]; ok { s.settings.MCPEnabled = v.(bool) }
+		if v, ok := raw["health_report_enabled"]; ok { s.settings.HealthReportEnabled = v.(bool) }
+		if v, ok := raw["digest_enabled"]; ok { s.settings.DigestEnabled = v.(bool) }
+		if v, ok := raw["context_hints_enabled"]; ok { s.settings.ContextHintsEnabled = v.(bool) }
+		if v, ok := raw["review_enabled"]; ok { s.settings.ReviewEnabled = v.(bool) }
+		if v, ok := raw["war_room_enabled"]; ok { s.settings.WarRoomEnabled = v.(bool) }
+		if v, ok := raw["workshop_enabled"]; ok { s.settings.WorkshopEnabled = v.(bool) }
+		if v, ok := raw["memory_enabled"]; ok { s.settings.MemoryEnabled = v.(bool) }
+		if v, ok := raw["release_notes_enabled"]; ok { s.settings.ReleaseNotesEnabled = v.(bool) }
+		if v, ok := raw["approval_mode"]; ok { s.settings.ApprovalMode = v.(string) }
+		if v, ok := raw["auto_approve_safe"]; ok { s.settings.AutoApproveSafe = v.(bool) }
+		s.settings.mu.Unlock()
+
+		s.settings.Save()
+		json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
+	default:
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+	}
+}
+
 func (s *webServer) handleChronicle(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	cat := r.URL.Query().Get("category")
 	results, _ := s.app.DB.GetChronicle(cat, 20)
 	if results == nil { results = []map[string]any{} }
 	json.NewEncoder(w).Encode(map[string]any{"entries": results})
+}
+
+// handleChronicleGenerate generates a chronicle entry from recent session messages.
+func (s *webServer) handleChronicleGenerate(w http.ResponseWriter, r *http.Request) {
+	if r.Method != "POST" {
+		http.Error(w, "POST required", http.StatusMethodNotAllowed)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+
+	// Collect recent session messages as context
+	type msgInfo struct{ role, text string }
+	var recentMsgs []msgInfo
+	s.sessions.Range(func(key, value any) bool {
+		ws := value.(*webSession)
+		ws.mu.Lock()
+		for _, m := range ws.messages {
+			if m.Role == "user" || m.Role == "assistant" {
+				// Extract text from ContentPart interface
+				var text string
+				for _, part := range m.Parts {
+					switch p := part.(type) {
+					case types.TextContent:
+						text += p.Text
+					case types.ReasoningContent:
+						text += p.Content
+					}
+				}
+				if len(text) > 200 {
+					text = text[:200] + "..."
+				}
+				recentMsgs = append(recentMsgs, msgInfo{string(m.Role), text})
+			}
+		}
+		ws.mu.Unlock()
+		return true
+	})
+
+	// Generate a chronicle entry based on recent context
+	if len(recentMsgs) > 0 {
+		summary := fmt.Sprintf("会话摘要 (%d 条消息)", len(recentMsgs)/2)
+		// Try to extract a meaningful summary from the last user message
+		for i := len(recentMsgs) - 1; i >= 0; i-- {
+			if recentMsgs[i].role == "user" {
+				summary = recentMsgs[i].text
+				if len(summary) > 80 {
+					summary = summary[:80] + "..."
+				}
+				break
+			}
+		}
+
+		// Determine category from message content
+		category := "general"
+		lower := strings.ToLower(summary)
+		switch {
+		case strings.Contains(lower, "bug") || strings.Contains(lower, "fix") || strings.Contains(lower, "修复") || strings.Contains(lower, "错误"):
+			category = "bug_fix"
+		case strings.Contains(lower, "new") || strings.Contains(lower, "add") || strings.Contains(lower, "新增") || strings.Contains(lower, "实现"):
+			category = "feature"
+		case strings.Contains(lower, "refactor") || strings.Contains(lower, "重构") || strings.Contains(lower, "优化") || strings.Contains(lower, "改进"):
+			category = "refactor"
+		case strings.Contains(lower, "doc") || strings.Contains(lower, "文档") || strings.Contains(lower, "注释"):
+			category = "docs"
+		case strings.Contains(lower, "test") || strings.Contains(lower, "测试"):
+			category = "test"
+		}
+
+		s.app.DB.WriteChronicle(summary, category, "", 3)
+	}
+
+	json.NewEncoder(w).Encode(map[string]any{"ok": true})
 }
 
 func (s *webServer) handleSearch(w http.ResponseWriter, r *http.Request) {

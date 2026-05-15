@@ -1,0 +1,166 @@
+import { useState, useEffect } from 'react'
+import { Plug, CheckCircle, XCircle, Wrench, Plus, RefreshCw, Link } from 'lucide-react'
+import { api } from '../../services/api'
+import { appPrompt } from '../common/AppDialog'
+import Skeleton from '../common/Skeleton'
+
+interface MCPServerInfo {
+  name: string
+  transport: string
+  status: string
+  tool_count: number
+  resource_count: number
+  error?: string
+  tools?: string[]
+}
+
+interface MCPStatus {
+  configured: number
+  connected: number
+  tool_count: number
+  servers: MCPServerInfo[]
+}
+
+export default function MCPTab() {
+  const [status, setStatus] = useState<MCPStatus | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [expanded, setExpanded] = useState<Set<string>>(new Set())
+
+  const load = () => {
+    setLoading(true)
+    api.get<{ mcp?: MCPStatus }>('/status').then((data) => {
+      if (data.mcp) setStatus(data.mcp)
+    }).catch(() => {}).finally(() => setLoading(false))
+  }
+
+  useEffect(() => { load() }, [])
+
+  const toggle = (name: string) => {
+    setExpanded((prev) => {
+      const next = new Set(prev)
+      if (next.has(name)) next.delete(name); else next.add(name)
+      return next
+    })
+  }
+
+  const addServer = async () => {
+    const name = await appPrompt('输入 MCP 服务器名称（在配置文件中定义）:', '添加 MCP 插件')
+    if (name) {
+      document.dispatchEvent(new CustomEvent('alaric-toast', {
+        detail: `请在 .z9.toml 的 [mcp.${name}] 中配置服务器，然后重启`
+      }))
+    }
+  }
+
+  return (
+    <div className="flex flex-col h-full">
+      {/* Header */}
+      <div className="flex items-center justify-between px-2 pt-2 pb-1">
+        <div className="flex items-center gap-1.5 text-xs font-medium" style={{ color: 'var(--text)' }}>
+          <Plug size={13} style={{ color: 'var(--accent)' }} />
+          MCP 插件
+        </div>
+        <button onClick={load} className="p-0.5 rounded transition-colors" style={{ color: 'var(--text2)' }} title="刷新">
+          <RefreshCw size={12} />
+        </button>
+      </div>
+
+      {/* Summary bar */}
+      {status && (
+        <div className="flex items-center gap-2 px-2 pb-2 text-xs" style={{ color: 'var(--text2)' }}>
+          <span style={{ color: 'var(--green)' }}>
+            <CheckCircle size={10} className="inline mr-0.5" />
+            {status.connected}
+          </span>
+          <span>/</span>
+          <span>{status.configured} 已配置</span>
+          <span className="ml-auto">{status.tool_count} 工具可用</span>
+        </div>
+      )}
+
+      {/* Server list */}
+      <div className="flex-1 overflow-y-auto px-2 pb-2">
+        {loading && <Skeleton lines={2} />}
+        {!loading && (!status || status.servers.length === 0) && (
+          <div className="text-xs text-center py-6" style={{ color: 'var(--text2)' }}>
+            <Plug size={24} className="mx-auto mb-2 opacity-30" />
+            <p>暂无 MCP 插件连接</p>
+            <p className="opacity-50 mt-1">在 .z9.toml 中配置 MCP 服务器后</p>
+            <p className="opacity-50">即可在此管理</p>
+          </div>
+        )}
+
+        {status?.servers.map((srv) => {
+          const isConnected = srv.status === 'connected'
+          const isExpanded = expanded.has(srv.name)
+          return (
+            <div key={srv.name} className="rounded-lg mb-1.5 overflow-hidden"
+              style={{ background: 'var(--bg3)' }}>
+              <button onClick={() => toggle(srv.name)} className="w-full flex items-center gap-2 px-2.5 py-2 text-left text-xs transition-colors hover:opacity-90">
+                {/* Status icon */}
+                {isConnected
+                  ? <CheckCircle size={12} style={{ color: 'var(--green)' }} />
+                  : <XCircle size={12} style={{ color: 'var(--red)' }} />
+                }
+                {/* Name */}
+                <span className="font-medium flex-1 truncate" style={{ color: 'var(--text)' }}>
+                  {srv.name}
+                </span>
+                {/* Transport badge */}
+                <span className="text-xs px-1.5 py-0.5 rounded shrink-0"
+                  style={{ background: 'var(--bg)', color: 'var(--text2)', fontSize: '10px' }}>
+                  {srv.transport || 'stdio'}
+                </span>
+                {/* Tool count */}
+                <span className="shrink-0" style={{ color: 'var(--text2)' }}>
+                  <Wrench size={10} className="inline mr-0.5" />
+                  {srv.tool_count}
+                </span>
+              </button>
+
+              {/* Expanded details */}
+              {isExpanded && (
+                <div className="px-2.5 pb-2 text-xs"
+                  style={{ borderTop: '1px solid var(--border)', color: 'var(--text2)' }}>
+                  {srv.error && (
+                    <div className="mt-1.5 px-2 py-1 rounded text-xs"
+                      style={{ background: 'rgba(248,81,73,0.08)', color: 'var(--red)' }}>
+                      {srv.error}
+                    </div>
+                  )}
+                  {srv.tools && srv.tools.length > 0 && (
+                    <div className="mt-1.5">
+                      <div className="font-medium mb-1" style={{ color: 'var(--text)' }}>可用工具</div>
+                      <div className="flex flex-wrap gap-1">
+                        {srv.tools.map((t) => (
+                          <span key={t} className="text-xs px-1.5 py-0.5 rounded"
+                            style={{ background: 'var(--bg)', color: 'var(--accent)', fontSize: '10px' }}>
+                            {t}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                  {srv.resource_count > 0 && (
+                    <div className="mt-1.5 flex items-center gap-1">
+                      <Link size={10} />
+                      <span>{srv.resource_count} 资源</span>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )
+        })}
+
+        {/* Add button */}
+        <button onClick={addServer}
+          className="w-full flex items-center justify-center gap-1 py-2 rounded-lg text-xs border-dashed transition-colors hover:opacity-80"
+          style={{ color: 'var(--text2)', border: '1px dashed var(--border)' }}>
+          <Plus size={12} />
+          添加 MCP 插件
+        </button>
+      </div>
+    </div>
+  )
+}
