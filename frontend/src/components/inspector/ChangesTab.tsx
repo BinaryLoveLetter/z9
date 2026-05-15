@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react'
-import { GitBranch, Plus, Minus } from 'lucide-react'
+import { GitBranch, Plus, Minus, X } from 'lucide-react'
 import { api } from '../../services/api'
+import { useSettingsStore } from '../../store/settingsStore'
+import DiffView from '../editor/DiffView'
 import Skeleton from '../common/Skeleton'
 
 interface Change {
@@ -13,16 +15,25 @@ interface Change {
 export default function ChangesTab() {
   const [changes, setChanges] = useState<Change[]>([])
   const [loading, setLoading] = useState(false)
+  const [diffFile, setDiffFile] = useState<string | null>(null)
+  const [diffContent, setDiffContent] = useState('')
+  const diffEnabled = useSettingsStore((s) => s.diffEditorEnabled)
 
   useEffect(() => {
     setLoading(true)
     api.get<{ files?: Change[] }>('/git/diff?source=worktree')
-      .then((data) => {
-        if (data.files) setChanges(data.files)
-      })
-      .catch(() => {})
-      .finally(() => setLoading(false))
+      .then((data) => { if (data.files) setChanges(data.files) })
+      .catch(() => {}).finally(() => setLoading(false))
   }, [])
+
+  const showDiff = async (file: string) => {
+    if (!diffEnabled) return
+    setDiffFile(file)
+    try {
+      const resp = await fetch(`/api/git/diff?file=${encodeURIComponent(file)}`)
+      setDiffContent(await resp.text())
+    } catch { setDiffContent('加载 diff 失败') }
+  }
 
   const kindColor = (kind: string) => {
     switch (kind) {
@@ -44,7 +55,9 @@ export default function ChangesTab() {
         <div className="text-xs p-2" style={{ color: 'var(--text2)' }}>无变更</div>
       )}
       {changes.map((ch) => (
-        <div key={ch.file} className="flex items-center gap-2 px-2 py-1.5 rounded text-xs" style={{ background: 'var(--bg3)' }}>
+        <button key={ch.file} onClick={() => showDiff(ch.file)}
+          className="w-full flex items-center gap-2 px-2 py-1.5 rounded text-xs text-left transition-colors hover:opacity-80"
+          style={{ background: 'var(--bg3)', cursor: diffEnabled ? 'pointer' : 'default' }}>
           <span className="text-xs px-1 py-0.5 rounded" style={{ background: kindColor(ch.kind), color: '#fff' }}>
             {ch.kind === 'added' ? 'A' : ch.kind === 'deleted' ? 'D' : 'M'}
           </span>
@@ -61,8 +74,24 @@ export default function ChangesTab() {
               <Minus size={10} />{ch.deletions}
             </span>
           )}
-        </div>
+        </button>
       ))}
+
+      {/* Diff viewer */}
+      {diffFile && (
+        <div className="mt-2">
+          <div className="flex items-center justify-between mb-1">
+            <span className="text-xs font-mono" style={{ color: 'var(--text)' }}>{diffFile}</span>
+            <button onClick={() => { setDiffFile(null); setDiffContent('') }} className="p-0.5 rounded" style={{ color: 'var(--text2)' }}>
+              <X size={12} />
+            </button>
+          </div>
+          <pre className="text-xs font-mono p-2 rounded overflow-x-auto max-h-60"
+            style={{ background: 'var(--code-bg)', color: 'var(--text)', border: '1px solid var(--border)' }}>
+            {diffContent || '加载中...'}
+          </pre>
+        </div>
+      )}
     </div>
   )
 }

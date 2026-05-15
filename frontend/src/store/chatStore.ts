@@ -20,6 +20,7 @@ interface ChatState {
   streaming: boolean
   curReq: string | null
   turnCount: number
+  tokensUsed: number
   activeGoalId: string | null
   addMessage: (msg: ChatMessage) => void
   updateLastMessage: (content: string) => void
@@ -29,8 +30,10 @@ interface ChatState {
   setStreaming: (v: boolean) => void
   setCurReq: (id: string | null) => void
   setTurnCount: (n: number) => void
+  setTokensUsed: (n: number) => void
   setActiveGoalId: (id: string | null) => void
   clearMessages: () => void
+  recallLastUserMessage: () => string | null
 }
 
 let msgId = 0
@@ -43,6 +46,7 @@ export const useChatStore = create<ChatState>((set) => ({
   streaming: false,
   curReq: null,
   turnCount: 0,
+  tokensUsed: 0,
   activeGoalId: null,
   addMessage: (msg) =>
     set((s) => ({ messages: [...s.messages, { ...msg, id: msg.id || nextId(), timestamp: Date.now() }] })),
@@ -70,6 +74,18 @@ export const useChatStore = create<ChatState>((set) => ({
   setStreaming: (v) => set({ streaming: v }),
   setCurReq: (id) => set({ curReq: id }),
   setTurnCount: (n) => set({ turnCount: n }),
+  setTokensUsed: (n) => set({ tokensUsed: n }),
   setActiveGoalId: (id) => set({ activeGoalId: id }),
   clearMessages: () => set({ messages: [] }),
+  recallLastUserMessage: () => {
+    const msgs = useChatStore.getState().messages
+    for (let i = msgs.length - 1; i >= 0; i--) {
+      if (msgs[i].role === 'user') {
+        const content = msgs[i].content
+        set({ messages: msgs.slice(0, i) })
+        return content
+      }
+    }
+    return null
+  },
 }))

@@ -3,6 +3,7 @@ import { useChatStore } from '../../store/chatStore'
 import MessageList from './MessageList'
 import InputArea from './InputArea'
 import TaskLauncher from './TaskLauncher'
+import SessionTabs from './SessionTabs'
 import { ChevronDown } from 'lucide-react'
 
 export default function ChatView() {
@@ -36,6 +37,7 @@ export default function ChatView() {
 
   return (
     <main className="flex-1 flex flex-col min-w-0 relative" style={{ background: 'var(--bg)' }}>
+      <SessionTabs />
       <div ref={containerRef} className="flex-1 overflow-y-auto" id="messages-container">
         {messages.length === 0 && <TaskLauncher />}
         <MessageList />

@@ -1,0 +1,10 @@
+{
+  "name": "Alaric",
+  "short_name": "Alaric",
+  "description": "AI Coding Agent",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0d1117",
+  "theme_color": "#58a6ff",
+  "icons": [{"src": "/favicon.svg", "sizes": "32x32", "type": "image/svg+xml"}]
+}

@@ -44,11 +44,15 @@ export default function MCPTab() {
   }
 
   const addServer = async () => {
-    const name = await appPrompt('输入 MCP 服务器名称（在配置文件中定义）:', '添加 MCP 插件')
+    const name = await appPrompt('输入 MCP 服务器名称:', '添加 MCP 插件')
     if (name) {
-      document.dispatchEvent(new CustomEvent('alaric-toast', {
-        detail: `请在 .z9.toml 的 [mcp.${name}] 中配置服务器，然后重启`
-      }))
+      navigator.clipboard.writeText(
+        `[mcp.${name}]\ncommand = "npx"\nargs = ["-y", "@anthropic/mcp-${name}"]`
+      ).then(() => {
+        document.dispatchEvent(new CustomEvent('alaric-toast', {
+          detail: `已复制配置模板，粘贴到 .z9.toml 中并重启即可`
+        }))
+      }).catch(() => {})
     }
   }
 

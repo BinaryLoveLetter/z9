@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/alaric-ai/alaric/internal/config"
 	"github.com/alaric-ai/alaric/internal/db"
 	"github.com/alaric-ai/alaric/internal/executor"
 	"github.com/alaric-ai/alaric/internal/tools"
@@ -74,7 +75,15 @@ type State struct {
 	// 事务性编辑
 	Transaction Transaction
 	WorkingDir  string
+
+	// Circuit breaker: stop after N consecutive failures to avoid runaway retry loops
+	ConsecutiveFailures int
+
+	// 5-Layer context shaping config
+	CompactionCfg config.CompactionConfig
 }
+
+const maxConsecutiveFailures = 3
 
 // SessionEventRecorder persists append-only session runtime events.
 type SessionEventRecorder interface {
@@ -393,7 +402,9 @@ func New(provider LLMProvider, systemPrompt string, tls []tools.Tool, database *
 				Enabled:     true,
 				TokenBudget: provider.Model().ContextWindow,
 				TaskBudget:  10,
+				
 			},
+				CompactionCfg: config.DefaultCompactionConfig(),
 		},
 		executor:  executor.NewStreamingExecutor(),
 		abortChan: make(chan struct{}),
@@ -470,22 +481,51 @@ func (h *Harness) Run(ctx context.Context, messages []types.Message) ([]types.Me
 		if err := h.runTurn(ctx); err != nil {
 			if recoveryErr := h.attemptRecovery(ctx, err); recoveryErr != nil {
 				h.mu.Lock()
-				h.state.Transition = TransitionError
-				msgs := h.copyMessages()
-					turnCount := h.state.TurnCount
+				h.state.ConsecutiveFailures++
+				failures := h.state.ConsecutiveFailures
 				h.mu.Unlock()
-				h.persistMessages()
+
+				// Circuit breaker: stop after N consecutive unrecoverable failures
+				if failures >= maxConsecutiveFailures {
+					h.mu.Lock()
+					h.state.Transition = TransitionError
+					msgs := h.copyMessages()
+					turnCount := h.state.TurnCount
+					h.mu.Unlock()
+					h.persistMessages()
 					h.recordSessionEvent(types.SessionEventError, map[string]any{
 						"error":          sanitizeEventString(recoveryErr.Error()),
 						"original_error": sanitizeEventString(err.Error()),
 						"turn_count":     turnCount,
 						"message_count":  len(msgs),
-						"needs_review":   true,
+						"circuit_breaker": true,
+						"consecutive_failures": failures,
 					})
+					return msgs, fmt.Errorf("circuit breaker: %d consecutive failures, last error: %w", failures, recoveryErr)
+				}
+				// Under threshold: report error and stop (don't continue looping)
+				h.mu.Lock()
+				h.state.Transition = TransitionError
+				msgs := h.copyMessages()
+				turnCount := h.state.TurnCount
+				h.mu.Unlock()
+				h.persistMessages()
+				h.recordSessionEvent(types.SessionEventError, map[string]any{
+					"error":          sanitizeEventString(recoveryErr.Error()),
+					"original_error": sanitizeEventString(err.Error()),
+					"turn_count":     turnCount,
+					"message_count":  len(msgs),
+					"needs_review":   true,
+				})
 				return msgs, fmt.Errorf("unrecoverable error: %w", recoveryErr)
 			}
 			continue
 		}
+
+		// Reset circuit breaker on successful turn
+		h.mu.Lock()
+		h.state.ConsecutiveFailures = 0
+		h.mu.Unlock()
 
 		h.persistMessages()
 	}
@@ -940,10 +980,17 @@ func (h *Harness) runTurn(ctx context.Context) error {
 	// 4. 构建工具定义列表（智能分发：长对话时只发送最近使用的工具 + 核心工具）
 	toolDefs := h.buildToolDefs()
 
-	// 5. API 流式调用
+	// 5. 5-Layer Context Shaping (cheapest first)
 	h.mu.Lock()
 	currentMsgs := h.copyMessages()
+	cfg := h.state.CompactionCfg
 	h.mu.Unlock()
+
+	currentMsgs = h.applyBudgetReduction(currentMsgs, cfg)   // L1: cap per-message size
+	currentMsgs = h.applySnip(currentMsgs, cfg)              // L2: trim oldest messages
+	currentMsgs = h.applyMicrocompact(currentMsgs, cfg)       // L3: condense tool results
+	currentMsgs = h.applyContextCollapse(currentMsgs, cfg)    // L4: virtual projection
+
 	provider := h.routeForTask(currentMsgs)
 	eventCh := provider.StreamResponse(ctx, currentMsgs, h.state.SystemPrompt, toolDefs)
 

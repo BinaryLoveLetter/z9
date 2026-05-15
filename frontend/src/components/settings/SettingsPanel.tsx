@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react'
-import { X, Monitor, Key, Zap, Settings, Shield, Eye, Sparkles, Bell, Wrench } from 'lucide-react'
+import { useEffect } from 'react'
+import { X, Monitor, Zap, Settings, Shield, Eye, Sparkles, Bell, BellRing, Wrench, GitBranch } from 'lucide-react'
 import { useSettingsStore, type ApprovalMode } from '../../store/settingsStore'
 
 interface SettingsPanelProps {
@@ -23,6 +23,11 @@ const toggles: ToggleDef[] = [
   { key: 'healthReportEnabled', label: '代码健康报告',  desc: 'Inspector → 展示代码评分、LSP 诊断、Git 状态',        icon: Monitor,  category: 'features' },
   { key: 'digestEnabled',       label: 'AI 工作报告',   desc: '会话结束后自动生成人话版工作总结',                     icon: Settings, category: 'features' },
   { key: 'contextHintsEnabled', label: '智能嗅探建议',  desc: '根据打开的文件自动推荐下一步操作',                     icon: Eye,      category: 'features' },
+{ key: 'verboseTools',   label: '详细工具输出',   desc: '关闭后工具调用默认折叠为一行摘要',             icon: Eye,       category: 'features' },
+	{ key: 'diffEditorEnabled',   label: 'Diff 对比编辑器', desc: 'Changes Tab 点击文件查看 git diff 内容',             icon: GitBranch, category: 'features' },
+	{ key: 'onboardingEnabled',   label: '首次引导流程',   desc: '新用户首次打开时显示 3 步上手指南',                   icon: Sparkles,  category: 'features' },
+	{ key: 'contextMenuEnabled',  label: '消息右键菜单',   desc: '右键消息弹出操作菜单（复制/引用/收藏）',             icon: Monitor,   category: 'features' },
+	{ key: 'dataExportEnabled',   label: '数据导出导入',   desc: '设置 → 一键备份/恢复所有 Alaric 数据',               icon: Settings,  category: 'features' },
   // Upcoming features
   { key: 'reviewEnabled',       label: '一键验收审查',  desc: 'AI 改完代码后展示改动说明+风险提示（审批模式）',        icon: Shield,   category: 'upcoming' },
   { key: 'warRoomEnabled',      label: '项目作战室',    desc: '打开即见项目状态、当前任务、下一步建议',               icon: Monitor,  category: 'upcoming' },
@@ -62,7 +67,7 @@ export default function SettingsPanel({ onClose }: SettingsPanelProps) {
         <div className="overflow-y-auto flex-1">
           {/* Appearance */}
           <Section icon={Monitor} title="外观">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 mb-2">
               {(['dark', 'light'] as const).map((t) => (
                 <button key={t}
                   onClick={() => store.theme !== t && store.toggleTheme()}
@@ -75,11 +80,16 @@ export default function SettingsPanel({ onClose }: SettingsPanelProps) {
                 </button>
               ))}
             </div>
-          </Section>
-
-          {/* API Token */}
-          <Section icon={Key} title="API Token">
-            <TokenInput />
+            <label className="flex items-center gap-2.5 cursor-pointer">
+              <Bell size={13} style={{ color: store.desktopNotify ? 'var(--accent)' : 'var(--text2)' }} />
+              <span className="text-xs flex-1" style={{ color: store.desktopNotify ? 'var(--text)' : 'var(--text2)' }}>桌面通知（任务完成时提醒）</span>
+              <ToggleSwitch checked={store.desktopNotify} onChange={() => store.toggleDesktopNotify()} />
+            </label>
+            <label className="flex items-center gap-2.5 cursor-pointer mt-2">
+              <Monitor size={13} style={{ color: store.themeAuto ? 'var(--accent)' : 'var(--text2)' }} />
+              <span className="text-xs flex-1" style={{ color: store.themeAuto ? 'var(--text)' : 'var(--text2)' }}>跟随系统自动切换主题</span>
+              <ToggleSwitch checked={store.themeAuto} onChange={() => store.setThemeAuto(!store.themeAuto)} />
+            </label>
           </Section>
 
           {/* Approval Mode */}
@@ -119,6 +129,21 @@ export default function SettingsPanel({ onClose }: SettingsPanelProps) {
             <div className="space-y-0.5">
               {toggles.filter((t) => t.category === 'upcoming').map(({ key, label, desc, icon: Icon }) => (
                 <ToggleRow key={key} icon={Icon} label={label} desc={desc} checked={store[key] as boolean} onChange={() => store.toggleSetting(key)} />
+              ))}
+            </div>
+          </Section>
+          {/* Shortcuts */}
+          <Section icon={Zap} title="快捷键">
+            <div className="space-y-1 text-xs">
+              {[
+                ['Ctrl+K','命令面板'],['Ctrl+N','新会话'],['Ctrl+J','终端'],
+                ['Ctrl+I','检查器'],['Ctrl+Enter','发送'],['Ctrl+Z','Zen模式'],
+                ['Ctrl+,','设置'],['Ctrl+Shift+C','复制AI回复'],['?','键盘帮助']
+              ].map(([key, desc]) => (
+                <div key={key} className="flex justify-between py-0.5">
+                  <span style={{color:'var(--text2)'}}>{desc}</span>
+                  <kbd className="px-2 py-0.5 rounded text-xs" style={{background:'var(--bg3)',color:'var(--accent)',fontFamily:'var(--font-mono)'}}>{key}</kbd>
+                </div>
               ))}
             </div>
           </Section>
@@ -180,37 +205,3 @@ function ToggleSwitch({ checked, onChange }: { checked: boolean; onChange: () =>
   )
 }
 
-function TokenInput() {
-  const [apiToken, setApiToken] = useState(localStorage.getItem('alaric_token') || '')
-  const [saved, setSaved] = useState(false)
-
-  const save = () => {
-    if (apiToken) localStorage.setItem('alaric_token', apiToken)
-    else localStorage.removeItem('alaric_token')
-    setSaved(true)
-    setTimeout(() => setSaved(false), 2000)
-  }
-
-  return (
-    <div className="space-y-1.5">
-      <div className="flex items-center gap-2">
-        <input
-          type="password"
-          value={apiToken}
-          onChange={(e) => setApiToken(e.target.value)}
-          placeholder="用于 Web API 访问认证"
-          className="flex-1 px-3 py-1.5 rounded text-xs border-none outline-none"
-          style={{ background: 'var(--bg3)', color: 'var(--text)' }}
-        />
-        <button onClick={save}
-          className="px-3 py-1.5 rounded text-xs font-medium transition-colors shrink-0"
-          style={{ background: saved ? 'var(--green)' : 'var(--accent)', color: '#fff' }}>
-          {saved ? '已保存' : '保存'}
-        </button>
-      </div>
-      <div className="text-xs" style={{ color: 'var(--text2)' }}>
-        设置后需在请求头携带 Authorization: Bearer 或 ?token=
-      </div>
-    </div>
-  )
-}

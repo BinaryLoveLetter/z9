@@ -4,7 +4,7 @@
 - **技术栈**: Go 1.23.0 + React 19 + TypeScript 5.8 + Tailwind CSS 4 + Bubble Tea TUI + SQLite + Chromedp
 - **模块路径**: github.com/alaric-ai/alaric
 - **开始日期**: 2026-05-07
-- **最后更新**: 2026-05-15 (深夜 — 全天打磨)
+- **最后更新**: 2026-05-15 (深夜 — 第二轮大打磨 + Phase 1-4 完成)
 
 ## 里程碑
 
@@ -357,6 +357,59 @@
 #### 技术指标
 - 前端 42 源文件 | Go 23 测试包全部通过 | TypeScript 零错误 | Vite 构建 ~400ms
 - Go binary ~42MB（含嵌入式前端 SPA）
+
+### 2026-05-15（深夜 — 第二轮）— Phase 1-4 推进 + 对标优化
+
+#### Phase 1: 稳定性 & 流畅度
+- Verbose/Summary 工具输出切换（`verboseTools` 设置）
+- StatusBar 实时 token 用量显示
+- 会话归档（📦 归档/取消归档 + 活跃/归档筛选）
+- SSE 断连指数退避自动重连
+
+#### Phase 2: 多会话
+- 会话快速切换标签（ChatView 顶部 SessionTabs）
+- 会话导出增强
+
+#### Phase 3: 深度体验
+- 跟随系统自动切换主题（`themeAuto` 设置）
+- 首次引导流程（OnboardingWizard 3步）
+- 快捷键展示面板（SettingsPanel）
+
+#### Phase 4: 生态扩展
+- 自定义斜杠命令（CommandsTab 创建 + InputArea @补全）
+- MCP 一键安装引导（复制配置模板）
+
+#### Batch 1: 代码重构
+- 抽取 `hooks/useMonaco.ts`（MonacoEditor 233→50行）
+- 抽取 `components/common/FileTree.tsx`（WorkspaceTab 100→38行）
+- 抽取 `services/sse.ts`（api.ts -53行, InputArea -44行）
+- 会话按日期分组
+
+#### 对标 Claude Code / Codex
+- Transcript 对话记录查看器
+- 消息气泡 Claude Code 风格（右对齐圆角 + 头像）
+- ToolCard 卡片美化
+- 侧边栏纵向 16 tab 图标+标签
+- 三栏布局（侧栏|对话|IDE）
+- 5层上下文管理
+- Circuit Breaker 熔断
+- 桌面通知
+- `@` 文件引用 + `!` 终端模式 + `/` 斜杠补全
+- `/copy` `/export` `/review` `/zen` 命令
+- Zen 模式 (Ctrl+Z)
+- 代码片段库 + 成本仪表板
+- Diff 对比 + 右键菜单
+- 会话删除 + 原生文件夹选择器
+- API 错误消息人性化
+- AppDialog 自定义弹窗系统（替换浏览器 prompt/confirm）
+- 拖拽面板分隔线
+
+#### Bug 修复（本轮对话）
+- Windows DirFS 路径前导 `/` 问题
+- CORS 头缺失导致 ES module 拒绝执行
+- settings 变量模块级引用导致白屏
+- 设置文件双重解码 + 类型断言 panic
+- go vet sync.RWMutex 复制警告
 
 ### 2026-05-12
 - 项目状态巡检：22 个内部包、28 个测试文件、17 个测试包全部通过

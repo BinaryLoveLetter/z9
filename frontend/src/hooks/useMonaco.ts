@@ -1,0 +1,165 @@
+import { useEffect, useRef, useState } from 'react'
+
+declare global {
+  interface Window {
+    monaco?: typeof import('monaco-editor')
+    monacoReady?: Promise<void>
+    resolveMonaco?: () => void
+    require?: {
+      config: (cfg: { paths: Record<string, string> }) => void
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (deps: string[], callback: (...args: any[]) => void): void
+    }
+  }
+}
+
+// Language detection from file extension
+export function detectLang(filename: string): string {
+  const ext = filename.split('.').pop()?.toLowerCase()
+  const map: Record<string, string> = {
+    go: 'go', ts: 'typescript', tsx: 'typescript', js: 'javascript', jsx: 'javascript',
+    py: 'python', rs: 'rust', java: 'java', c: 'c', cpp: 'cpp', h: 'c', hpp: 'cpp',
+    css: 'css', html: 'html', json: 'json', xml: 'xml', yaml: 'yaml', yml: 'yaml',
+    md: 'markdown', sql: 'sql', sh: 'shell', bash: 'shell', proto: 'protobuf',
+    toml: 'ini', cfg: 'ini', ini: 'ini', txt: 'plaintext',
+  }
+  return map[ext || ''] || 'plaintext'
+}
+
+// Load Monaco from CDN with timeout
+export function loadMonacoWithTimeout(ms = 10000): Promise<void> {
+  const timeout = new Promise<void>((_, reject) => setTimeout(() => reject(new Error('Monaco load timeout')), ms))
+  return Promise.race([loadMonaco(), timeout])
+}
+
+function loadMonaco(): Promise<void> {
+  if (window.monaco) return Promise.resolve()
+  if (window.monacoReady) return window.monacoReady
+
+  window.monacoReady = new Promise<void>((resolve) => {
+    window.resolveMonaco = resolve
+    if (window.monaco) { resolve(); return }
+  })
+
+  const script = document.createElement('script')
+  script.src = 'https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs/loader.js'
+  script.onload = () => {
+    const req = window.require
+    if (req?.config) {
+      req.config({
+        paths: { vs: 'https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs' },
+      })
+      req(['vs/editor/editor.main'], () => { window.resolveMonaco?.() })
+    } else {
+      setTimeout(() => { window.resolveMonaco?.() }, 200)
+    }
+  }
+  document.head.appendChild(script)
+  return window.monacoReady
+}
+
+export interface UseMonacoOptions {
+  value: string
+  language?: string
+  filename?: string
+  readOnly?: boolean
+  onSend?: () => void
+  onSave?: () => void
+  diagnostics?: Array<{ line: number; column: number; message: string; severity: 'error' | 'warning' | 'info' }>
+  onChange?: (value: string) => void
+}
+
+export function useMonaco(opts: UseMonacoOptions) {
+  const containerRef = useRef<HTMLDivElement>(null)
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const editorRef = useRef<import('monaco-editor').editor.IStandaloneCodeEditor | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [loadFailed, setLoadFailed] = useState(false)
+
+  const { value, filename, language, readOnly, onSend, onSave, onChange, diagnostics } = opts
+  const lang = filename ? detectLang(filename) : language || 'plaintext'
+
+  // Create/destroy editor
+  useEffect(() => {
+    loadMonacoWithTimeout(8000).then(() => {
+      if (!containerRef.current || !window.monaco) return
+      const monaco = window.monaco
+      const editor = monaco.editor.create(containerRef.current, {
+        value,
+        language: lang,
+        theme: document.documentElement.className === 'dark' ? 'vs-dark' : 'vs',
+        fontSize: 13,
+        fontFamily: "var(--font-mono), Consolas, 'Courier New', monospace",
+        minimap: { enabled: false },
+        lineNumbers: 'on',
+        scrollBeyondLastLine: false,
+        automaticLayout: true,
+        wordWrap: 'on',
+        readOnly: readOnly || false,
+        tabSize: 2,
+        renderLineHighlight: 'none',
+        overviewRulerBorder: false,
+        hideCursorInOverviewRuler: true,
+        scrollbar: { vertical: 'auto', horizontal: 'auto' },
+      })
+      editor.onDidChangeModelContent(() => { onChange?.(editor.getValue()) })
+      if (onSend) editor.addAction({ id: 'alaric-send', label: 'Send', keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter], run: () => onSend() })
+      if (onSave) editor.addAction({ id: 'alaric-save', label: 'Save', keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS], run: () => onSave() })
+      editorRef.current = editor
+      setLoading(false)
+    }).catch(() => { setLoading(false); setLoadFailed(true) })
+
+    return () => { editorRef.current?.dispose(); editorRef.current = null }
+  }, [])
+
+  // LSP diagnostic markers
+  useEffect(() => {
+    if (!editorRef.current || !window.monaco || !diagnostics) return
+    const monaco = window.monaco
+    const model = editorRef.current.getModel()
+    if (!model) return
+    const markers = diagnostics.map((d) => ({
+      severity: d.severity === 'error' ? monaco.MarkerSeverity.Error : d.severity === 'warning' ? monaco.MarkerSeverity.Warning : monaco.MarkerSeverity.Info,
+      message: d.message,
+      startLineNumber: Math.max(1, d.line),
+      startColumn: Math.max(1, d.column),
+      endLineNumber: Math.max(1, d.line),
+      endColumn: 999,
+    }))
+    monaco.editor.setModelMarkers(model, 'lsp', markers)
+  }, [diagnostics])
+
+  // Sync value externally
+  useEffect(() => {
+    if (editorRef.current) {
+      const currentVal = editorRef.current.getValue()
+      if (currentVal !== value) editorRef.current.setValue(value)
+    }
+  }, [value])
+
+  // Sync language
+  useEffect(() => {
+    if (editorRef.current && lang) {
+      const model = editorRef.current.getModel()
+      if (model) window.monaco?.editor.setModelLanguage(model, lang)
+    }
+  }, [lang])
+
+  // Sync theme
+  useEffect(() => {
+    const observer = new MutationObserver(() => {
+      window.monaco?.editor.setTheme(document.documentElement.className === 'dark' ? 'vs-dark' : 'vs')
+    })
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
+    return () => observer.disconnect()
+  }, [])
+
+  // Sync fallback textarea
+  useEffect(() => {
+    if (loadFailed && textareaRef.current && textareaRef.current.value !== value) {
+      textareaRef.current.value = value
+    }
+  }, [value, loadFailed])
+
+  return { containerRef, textareaRef, loading, loadFailed, lang }
+}

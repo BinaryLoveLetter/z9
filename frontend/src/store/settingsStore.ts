@@ -8,7 +8,7 @@ interface SettingsState {
   // Layout
   inspectorCollapsed: boolean
   terminalVisible: boolean
-  sidebarTab: 'sessions' | 'status' | 'agent'
+  sidebarTab: string
   // Mobile
   mobileSidebarOpen: boolean
   mobileInspectorOpen: boolean
@@ -27,15 +27,22 @@ interface SettingsState {
   memoryEnabled: boolean
   releaseNotesEnabled: boolean
 
+  // Zen mode
+  zenMode: boolean
+
   // Approval mode
   approvalMode: ApprovalMode
   autoApproveSafe: boolean
 
   // Actions
   toggleTheme: () => void
+  setThemeAuto: (v: boolean) => void
   toggleInspector: () => void
   toggleTerminal: () => void
-  setSidebarTab: (tab: 'sessions' | 'status' | 'agent') => void
+  toggleZenMode: () => void
+  toggleDesktopNotify: () => void
+  toggleVerboseTools: () => void
+  setSidebarTab: (tab: string) => void
   setMobileSidebarOpen: (v: boolean) => void
   setMobileInspectorOpen: (v: boolean) => void
   setIsMobile: (v: boolean) => void
@@ -48,6 +55,13 @@ interface SettingsState {
 
 // Defaults — server is the source of truth, these are fallback
 const defaults = {
+  zenMode: false,
+  desktopNotify: true,
+  verboseTools: true,
+  diffEditorEnabled: true,
+  onboardingEnabled: true,
+  contextMenuEnabled: true,
+  dataExportEnabled: true,
   storylineEnabled: true,
   achievementsEnabled: true,
   mcpEnabled: true,
@@ -75,6 +89,7 @@ function postSettings(patch: Record<string, unknown>) {
 export const useSettingsStore = create<SettingsState>((set, get) => ({
   // Appearance / Layout — local only (no server sync needed)
   theme: (localStorage.getItem('alaric-theme') as 'dark' | 'light') || 'dark',
+  themeAuto: localStorage.getItem("alaric-theme-auto") === "true",
   inspectorCollapsed: localStorage.getItem('alaric-inspector-collapsed') === 'true',
   terminalVisible: false,
   sidebarTab: 'sessions',
@@ -93,12 +108,16 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       document.documentElement.className = next
       return { theme: next }
     }),
+  setThemeAuto: (v) => { localStorage.setItem("alaric-theme-auto", String(v)); set({ themeAuto: v }) },
   toggleInspector: () =>
     set((s) => {
       localStorage.setItem('alaric-inspector-collapsed', String(!s.inspectorCollapsed))
       return { inspectorCollapsed: !s.inspectorCollapsed }
     }),
   toggleTerminal: () => set((s) => ({ terminalVisible: !s.terminalVisible })),
+  toggleZenMode: () => set((s) => ({ zenMode: !s.zenMode })),
+  toggleDesktopNotify: () => set((s) => ({ desktopNotify: !s.desktopNotify })),
+  toggleVerboseTools: () => set((s) => ({ verboseTools: !s.verboseTools })),
   setSidebarTab: (tab) => set({ sidebarTab: tab }),
   setMobileSidebarOpen: (v) => set(() => ({ mobileSidebarOpen: v, mobileInspectorOpen: false })),
   setMobileInspectorOpen: (v) => set(() => ({ mobileInspectorOpen: v, mobileSidebarOpen: false })),

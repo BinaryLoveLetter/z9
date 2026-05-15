@@ -1,0 +1,214 @@
+import { useState, useEffect } from 'react'
+import { Terminal, Search, Zap, GitBranch, Code, Settings, Plus, Trash2, Star } from 'lucide-react'
+import { api } from '../../services/api'
+import Skeleton from '../common/Skeleton'
+
+interface CustomCommand { name: string; description: string; prompt: string }
+
+interface CommandInfo {
+  name: string
+  description: string
+  type: string
+  category: string
+  argument_hint: string
+  when_to_use: string
+  priority: number
+}
+
+const typeIcons: Record<string, typeof Terminal> = {
+  slash: Terminal,
+  prompt: Zap,
+  local: Code,
+  internal: Settings,
+}
+
+const typeLabels: Record<string, string> = {
+  slash: '斜杠命令',
+  prompt: '快捷提示',
+  local: '本地命令',
+  internal: '系统命令',
+}
+
+const categoryIcons: Record<string, typeof Terminal> = {
+  general: Terminal,
+  code: Code,
+  git: GitBranch,
+  debug: Zap,
+  system: Settings,
+}
+
+function loadCustom(): CustomCommand[] {
+  try { return JSON.parse(localStorage.getItem('alaric-custom-commands') || '[]') } catch { return [] }
+}
+function saveCustom(cmds: CustomCommand[]) { localStorage.setItem('alaric-custom-commands', JSON.stringify(cmds)) }
+
+// Export for use in InputArea slash autocomplete
+export function getCustomCommands(): CustomCommand[] { return loadCustom() }
+
+export default function CommandsTab() {
+  const [commands, setCommands] = useState<CommandInfo[]>([])
+  const [loading, setLoading] = useState(false)
+  const [search, setSearch] = useState('')
+  const [filterType, setFilterType] = useState('')
+  const [customCmds, setCustomCmds] = useState<CustomCommand[]>(loadCustom)
+  const [adding, setAdding] = useState(false)
+  const [newName, setNewName] = useState('')
+  const [newDesc, setNewDesc] = useState('')
+  const [newPrompt, setNewPrompt] = useState('')
+
+  useEffect(() => {
+    setLoading(true)
+    api.get<{ commands?: CommandInfo[] }>('/status').then((data) => {
+      if (data.commands) setCommands(data.commands.sort((a, b) => (b.priority || 0) - (a.priority || 0)))
+    }).catch(() => {}).finally(() => setLoading(false))
+  }, [])
+
+  const filtered = commands.filter((c) => {
+    if (filterType && c.type !== filterType) return false
+    if (search && !c.name.includes(search) && !c.description.includes(search)) return false
+    return true
+  })
+
+  return (
+    <div className="flex flex-col h-full">
+      <div className="flex items-center justify-between px-2 pt-2 pb-1">
+        <div className="flex items-center gap-1.5 text-xs font-medium" style={{ color: 'var(--text)' }}>
+          <Terminal size={13} style={{ color: 'var(--accent)' }} />
+          命令面板
+        </div>
+        <span className="text-xs" style={{ color: 'var(--text2)' }}>
+          {commands.length} 个命令
+        </span>
+      </div>
+
+      {/* Search */}
+      <div className="px-2 pb-1">
+        <div className="flex items-center gap-1.5 px-2 py-1 rounded text-xs"
+          style={{ background: 'var(--bg3)', color: 'var(--text2)' }}>
+          <Search size={10} />
+          <input
+            className="flex-1 bg-transparent border-none outline-none text-xs"
+            style={{ color: 'var(--text)' }}
+            placeholder="搜索命令..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
+      </div>
+
+      {/* Type filter */}
+      <div className="flex gap-1 px-2 pb-2">
+        {['', 'slash', 'prompt', 'local', 'internal'].map((t) => (
+          <button key={t} onClick={() => setFilterType(t)}
+            className="text-xs px-1.5 py-0.5 rounded-full transition-colors"
+            style={{
+              background: filterType === t ? 'var(--accent)' : 'var(--bg3)',
+              color: filterType === t ? '#fff' : 'var(--text2)',
+            }}>
+            {t ? typeLabels[t] || t : '全部'}
+          </button>
+        ))}
+      </div>
+
+      {/* Command list */}
+      <div className="flex-1 overflow-y-auto px-2 pb-2 space-y-1">
+        {loading && <Skeleton lines={3} />}
+        {!loading && filtered.length === 0 && (
+          <div className="text-xs text-center py-6" style={{ color: 'var(--text2)' }}>
+            <Terminal size={24} className="mx-auto mb-2 opacity-25" />
+            <p>无匹配命令</p>
+          </div>
+        )}
+
+        {filtered.map((cmd) => {
+          const TypeIcon = typeIcons[cmd.type] || Terminal
+          const CatIcon = categoryIcons[cmd.category] || Terminal
+          return (
+            <div key={cmd.name}
+              className="rounded-lg p-2 transition-colors"
+              style={{ background: 'var(--bg3)' }}>
+              <div className="flex items-center gap-1.5">
+                <TypeIcon size={11} style={{ color: 'var(--accent)' }} />
+                <span className="text-xs font-mono font-bold" style={{ color: 'var(--text)' }}>
+                  /{cmd.name}
+                </span>
+                {cmd.argument_hint && (
+                  <span className="text-xs" style={{ color: 'var(--text2)', fontFamily: 'var(--font-mono)' }}>
+                    {cmd.argument_hint}
+                  </span>
+                )}
+                <span className="ml-auto text-xs px-1 py-0.5 rounded shrink-0" style={{ background: 'var(--bg)', color: 'var(--text2)', fontSize: '9px' }}>
+                  {typeLabels[cmd.type] || cmd.type}
+                </span>
+              </div>
+              <div className="text-xs mt-1" style={{ color: 'var(--text2)' }}>
+                {cmd.description}
+              </div>
+              {cmd.when_to_use && (
+                <div className="flex items-start gap-1 mt-1 text-xs" style={{ color: 'var(--text2)', fontSize: '10px', opacity: 0.7 }}>
+                  <CatIcon size={9} className="mt-0.5 shrink-0" />
+                  <span>{cmd.when_to_use}</span>
+                </div>
+              )}
+            </div>
+          )
+        })}
+
+        {/* Custom commands section */}
+        <div className="mt-2 pt-2" style={{ borderTop: '1px solid var(--border)' }}>
+          <div className="flex items-center justify-between mb-1.5">
+            <span className="text-xs font-medium flex items-center gap-1" style={{ color: 'var(--text)' }}>
+              <Star size={10} style={{ color: 'var(--orange)' }} />
+              我的命令
+            </span>
+            <button onClick={() => setAdding(!adding)}
+              className="text-xs px-2 py-0.5 rounded" style={{ background: adding ? 'var(--bg3)' : 'var(--accent)', color: adding ? 'var(--text2)' : '#fff' }}>
+              <Plus size={10} className="inline mr-0.5" />{adding ? '取消' : '新建'}
+            </button>
+          </div>
+
+          {/* Add form */}
+          {adding && (
+            <div className="space-y-1 mb-2 p-2 rounded" style={{ background: 'var(--bg3)' }}>
+              <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="命令名 (如: review)"
+                className="w-full px-2 py-1 rounded text-xs border-none outline-none" style={{ background: 'var(--bg)', color: 'var(--text)' }} />
+              <input value={newDesc} onChange={(e) => setNewDesc(e.target.value)} placeholder="描述"
+                className="w-full px-2 py-1 rounded text-xs border-none outline-none" style={{ background: 'var(--bg)', color: 'var(--text)' }} />
+              <textarea value={newPrompt} onChange={(e) => setNewPrompt(e.target.value)} placeholder="发送给 AI 的提示词..."
+                className="w-full px-2 py-1 rounded text-xs border-none outline-none resize-none" rows={2}
+                style={{ background: 'var(--bg)', color: 'var(--text)' }} />
+              <button onClick={() => {
+                if (!newName || !newPrompt) return
+                const updated = [{ name: newName, description: newDesc, prompt: newPrompt }, ...customCmds]
+                setCustomCmds(updated); saveCustom(updated)
+                setNewName(''); setNewDesc(''); setNewPrompt(''); setAdding(false)
+              }}
+                className="px-3 py-1 rounded text-xs font-medium" style={{ background: 'var(--accent)', color: '#fff' }}>保存</button>
+            </div>
+          )}
+
+          {/* Custom command list */}
+          {customCmds.map((cmd) => (
+            <div key={cmd.name} className="flex items-center gap-2 px-2 py-1.5 rounded text-xs mb-0.5"
+              style={{ background: 'var(--bg3)' }}>
+              <Star size={10} style={{ color: 'var(--orange)' }} />
+              <span className="font-mono font-bold" style={{ color: 'var(--text)' }}>/{cmd.name}</span>
+              <span className="flex-1 truncate" style={{ color: 'var(--text2)' }}>{cmd.description}</span>
+              <button onClick={() => {
+                const updated = customCmds.filter((c) => c.name !== cmd.name)
+                setCustomCmds(updated); saveCustom(updated)
+              }} className="p-0.5 rounded shrink-0" style={{ color: 'var(--red)' }}>
+                <Trash2 size={10} />
+              </button>
+            </div>
+          ))}
+          {!adding && customCmds.length === 0 && (
+            <div className="text-xs py-2" style={{ color: 'var(--text2)', opacity: 0.6 }}>
+              点击「新建」创建自定义命令，之后输入 / 即可使用
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}

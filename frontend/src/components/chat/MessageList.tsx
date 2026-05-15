@@ -4,6 +4,8 @@ import { Bot, User, AlertCircle, Copy, RefreshCw } from 'lucide-react'
 import MarkdownRenderer from '../common/Markdown'
 import ToolCard from '../common/ToolCard'
 import MascotAvatar from '../common/MascotAvatar'
+import MessageContextMenu from './MessageContextMenu'
+import { useSettingsStore } from '../../store/settingsStore'
 import { useState, useEffect } from 'react'
 
 const MAX_VISIBLE = 200
@@ -24,7 +26,7 @@ export default function MessageList() {
     : messages
 
   return (
-    <div className="px-4 py-3 space-y-3">
+    <div className="px-4 py-4 space-y-5 max-w-3xl mx-auto">
       {messages.length > MAX_VISIBLE && !showAll && (
         <button
           onClick={() => setShowAll(true)}
@@ -62,9 +64,17 @@ function formatTime(ts: number): string {
 }
 
 function MessageBlock({ msg }: { msg: ChatMessage }) {
-  const [collapsed, setCollapsed] = useState(false)
+  const verbose = useSettingsStore((s) => s.verboseTools)
+  const [collapsed, setCollapsed] = useState(!verbose)
   const [hovered, setHovered] = useState(false)
+  const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number } | null>(null)
   const [, setTick] = useState(0)
+
+  const onContextMenu = (e: React.MouseEvent) => {
+    if (!useSettingsStore.getState().contextMenuEnabled) return
+    e.preventDefault()
+    setCtxMenu({ x: e.clientX, y: e.clientY })
+  }
 
   // Refresh relative timestamps every 30s
   useEffect(() => {
@@ -104,51 +114,57 @@ function MessageBlock({ msg }: { msg: ChatMessage }) {
   const isError = msg.role === 'error'
   const isAssistant = msg.role === 'assistant'
 
-  const Icon = isUser ? User : isError ? AlertCircle : Bot
-  const bgColor = isError ? 'rgba(248,81,73,0.08)' : isUser ? 'var(--bg2)' : 'transparent'
-  const borderColor = isError ? 'var(--red)' : isUser ? 'var(--accent)' : 'var(--border)'
-
   return (
-    <div className="flex gap-3 animate-fade-in group" onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}>
-      {/* Avatar: mascot when streaming (thinking), icon otherwise */}
-      {isAssistant && msg.isStreaming ? (
-        <div className="shrink-0 mt-0.5" style={{ width: 22, height: 22 }}>
-          <MascotAvatar active size={22} />
-        </div>
-      ) : (
-        <div className="w-6 h-6 rounded-full flex items-center justify-center shrink-0 mt-0.5"
-          style={{ background: isUser ? 'var(--accent)' : isError ? 'var(--red)' : 'var(--purple)' }}>
-          <Icon size={13} color="#fff" />
-        </div>
-      )}
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2">
-          <div className="text-xs font-medium mb-1 flex-1" style={{ color: 'var(--text2)' }}>
-            {isUser ? 'You' : isError ? 'Error' : 'Alaric'}
-            {msg.timestamp && <span className="ml-2" style={{ opacity: 0.5, fontSize: '10px' }}>{formatTime(msg.timestamp)}</span>}
-            {msg.turnNumber && <span className="ml-2">Turn {msg.turnNumber}</span>}
-          </div>
-          {hovered && !msg.isStreaming && (
-            <div className="flex items-center gap-1 mb-1">
-              <button onClick={copyText} className="p-0.5 rounded transition-colors hover:opacity-80" style={{ color: 'var(--text2)' }} title="复制">
-                <Copy size={11} />
-              </button>
-              {isUser && (
-                <button onClick={retry} className="p-0.5 rounded transition-colors hover:opacity-80" style={{ color: 'var(--text2)' }} title="重新发送">
-                  <RefreshCw size={11} />
-                </button>
-              )}
+    <div className={`flex gap-3 animate-fade-in group ${isUser ? 'justify-end' : ''}`}
+      onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)} onContextMenu={onContextMenu}>
+      {/* Assistant avatar */}
+      {!isUser && (
+        <div className="shrink-0 mt-0.5">
+          {isAssistant && msg.isStreaming ? (
+            <div style={{ width: 26, height: 26 }}><MascotAvatar active size={26} /></div>
+          ) : (
+            <div className="w-7 h-7 rounded-full flex items-center justify-center"
+              style={{ background: isError ? 'var(--red)' : 'var(--purple)' }}>
+              {isError ? <AlertCircle size={14} color="#fff" /> : <Bot size={14} color="#fff" />}
             </div>
           )}
         </div>
-        <div className="rounded-lg p-3 text-sm leading-relaxed" style={{ background: bgColor, borderLeft: `3px solid ${borderColor}` }}>
+      )}
+      <div className={`min-w-0 ${isUser ? 'max-w-[75%]' : 'flex-1 max-w-[85%]'}`}>
+        {/* Role label */}
+        <div className="flex items-center gap-2 mb-0.5">
+          <span className="text-xs font-semibold" style={{ color: isUser ? 'var(--accent)' : isError ? 'var(--red)' : 'var(--text2)' }}>
+            {isUser ? 'You' : isError ? 'Error' : 'Alaric'}
+          </span>
+          {msg.timestamp && <span className="text-xs" style={{ color: 'var(--text2)', opacity: 0.4, fontSize: '10px' }}>{formatTime(msg.timestamp)}</span>}
+          {msg.turnNumber && <span className="text-xs" style={{ color: 'var(--text2)', opacity: 0.4, fontSize: '10px' }}>· Turn {msg.turnNumber}</span>}
+        </div>
+        {/* Content */}
+        <div className={`text-sm leading-relaxed ${isUser ? 'rounded-2xl rounded-tr-md px-4 py-2.5' : 'py-0.5'}`}
+          style={isUser ? { background: 'var(--bg3)', color: 'var(--text)' } : {}}>
           {isUser ? (
             <p className="whitespace-pre-wrap">{msg.content}</p>
           ) : (
             <MarkdownRenderer content={msg.content} />
           )}
         </div>
+        {/* Hover actions */}
+        <div className={`flex items-center gap-1 mt-0.5 transition-opacity ${hovered && !msg.isStreaming ? 'opacity-100' : 'opacity-0'}`}>
+          <button onClick={copyText} className="p-0.5 rounded hover:opacity-80" style={{ color: 'var(--text2)' }} title="复制"><Copy size={11} /></button>
+          {isUser && <button onClick={retry} className="p-0.5 rounded hover:opacity-80" style={{ color: 'var(--text2)' }} title="重新发送"><RefreshCw size={11} /></button>}
+        </div>
       </div>
+      {/* User avatar */}
+      {isUser && (
+        <div className="shrink-0 mt-0.5">
+          <div className="w-7 h-7 rounded-full flex items-center justify-center" style={{ background: 'var(--accent)' }}>
+            <User size={14} color="#fff" />
+          </div>
+        </div>
+      )}
+      {ctxMenu && (
+        <MessageContextMenu x={ctxMenu.x} y={ctxMenu.y} role={msg.role} content={msg.content} onClose={() => setCtxMenu(null)} />
+      )}
     </div>
   )
 }

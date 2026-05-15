@@ -32,12 +32,9 @@ export function useKeyboardShortcuts() {
         return
       }
 
-      // Ctrl+, → open settings
-      if (mod && e.key === ',') {
-        e.preventDefault()
-        document.dispatchEvent(new CustomEvent('alaric-open-settings'))
-        return
-      }
+      // Ctrl+, → settings. Ctrl+Z → zen mode
+      if (mod && e.key === ',') { e.preventDefault(); document.dispatchEvent(new CustomEvent('alaric-open-settings')); return }
+      if (mod && e.key === 'z' && !e.shiftKey) { e.preventDefault(); useSettingsStore.getState().toggleZenMode(); return }
 
       if (mod && e.key === 'Enter') {
         // Skip if in modals or non-chat inputs (settings, command center, etc.)

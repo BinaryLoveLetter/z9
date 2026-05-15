@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ChevronRight, ChevronLeft, Activity, FolderGit2, GitBranch, Target, ClipboardCheck, Bug, Terminal, Zap, Bot, Brain, BookOpen, Plug } from 'lucide-react'
+import { ChevronRight, ChevronLeft, Activity, FolderGit2, GitBranch, Target, ClipboardCheck, Bug, Terminal, Zap, Bot, Brain, BookOpen, Plug, DollarSign, Code2 } from 'lucide-react'
 import { useSettingsStore } from '../../store/settingsStore'
 import RuntimeTab from '../inspector/RuntimeTab'
 import WorkspaceTab from '../inspector/WorkspaceTab'
@@ -12,24 +12,11 @@ import MCPTab from '../inspector/MCPTab'
 import ChronicleTab from '../inspector/ChronicleTab'
 import HealthTab from '../inspector/HealthTab'
 import DigestTab from '../inspector/DigestTab'
+import CommandsTab from '../inspector/CommandsTab'
+import CostTab from '../inspector/CostTab'
+import SnippetsTab from '../inspector/SnippetsTab'
 
-type InspectorTab = 'runtime' | 'workspace' | 'changes' | 'goal' | 'review' | 'diagnostics' | 'commands' | 'events' | 'agents' | 'memory' | 'mcp' | 'chronicle'
-
-const allTabs: { id: InspectorTab; icon: typeof Activity; label: string; gate?: boolean }[] = [
-  { id: 'runtime', icon: Activity, label: '运行' },
-  { id: 'workspace', icon: FolderGit2, label: '工作区' },
-  { id: 'changes', icon: GitBranch, label: '变更' },
-  { id: 'goal', icon: Target, label: 'Goal' },
-  { id: 'review', icon: ClipboardCheck, label: '复盘', gate: settings.digestEnabled },
-  { id: 'diagnostics', icon: Bug, label: '诊断', gate: settings.healthReportEnabled },
-  { id: 'commands', icon: Terminal, label: '命令' },
-  { id: 'events', icon: Zap, label: '事件' },
-  { id: 'agents', icon: Bot, label: 'Agent' },
-  { id: 'memory', icon: Brain, label: '记忆' },
-  { id: 'mcp', icon: Plug, label: 'MCP', gate: settings.mcpEnabled },
-  { id: 'chronicle', icon: BookOpen, label: '故事线', gate: settings.storylineEnabled },
-]
-const tabs = allTabs.filter((t) => t.gate !== false) // show if gate is true or undefined
+type InspectorTab = 'runtime' | 'workspace' | 'changes' | 'goal' | 'review' | 'diagnostics' | 'commands' | 'events' | 'agents' | 'memory' | 'mcp' | 'chronicle' | 'cost' | 'snippets'
 
 export default function Inspector() {
   const [activeTab, setActiveTab] = useState<InspectorTab>('runtime')
@@ -40,6 +27,24 @@ export default function Inspector() {
   const setMobileInspectorOpen = useSettingsStore((s) => s.setMobileInspectorOpen)
   // Feature gates
   const settings = useSettingsStore((s) => s)
+
+  const allTabs: { id: InspectorTab; icon: typeof Activity; label: string; gate?: boolean }[] = [
+    { id: 'runtime', icon: Activity, label: '运行' },
+    { id: 'workspace', icon: FolderGit2, label: '工作区' },
+    { id: 'changes', icon: GitBranch, label: '变更' },
+    { id: 'goal', icon: Target, label: 'Goal' },
+    { id: 'review', icon: ClipboardCheck, label: '复盘', gate: settings.digestEnabled },
+    { id: 'diagnostics', icon: Bug, label: '诊断', gate: settings.healthReportEnabled },
+    { id: 'commands', icon: Terminal, label: '命令' },
+    { id: 'events', icon: Zap, label: '事件' },
+    { id: 'agents', icon: Bot, label: 'Agent' },
+    { id: 'memory', icon: Brain, label: '记忆' },
+    { id: 'mcp', icon: Plug, label: 'MCP', gate: settings.mcpEnabled },
+    { id: 'chronicle', icon: BookOpen, label: '故事线', gate: settings.storylineEnabled },
+    { id: 'cost', icon: DollarSign, label: '成本' },
+    { id: 'snippets', icon: Code2, label: '片段' },
+  ]
+  const tabs = allTabs.filter((t) => t.gate !== false)
 
   if (isMobile && !mobileInspectorOpen) return null
 
@@ -91,18 +96,14 @@ export default function Inspector() {
             {activeTab === 'goal' && <GoalTab />}
             {activeTab === 'review' && <DigestTab />}
             {activeTab === 'diagnostics' && <HealthTab />}
-            {activeTab === 'commands' && (
-              <div className="p-4 text-xs space-y-2" style={{ color: 'var(--text2)' }}>
-                <div className="font-medium" style={{ color: 'var(--text)' }}>可用命令</div>
-                <p>输入 <code className="px-1 rounded" style={{ background: 'var(--bg3)' }}>/help</code> 查看所有命令。</p>
-                <p className="opacity-60">常用：/help, /clear, /compact, /theme</p>
-              </div>
-            )}
+            {activeTab === 'commands' && <CommandsTab />}
             {activeTab === 'events' && <EventsTab />}
             {activeTab === 'agents' && <AgentsTab />}
             {activeTab === 'memory' && <MemoryTab />}
             {activeTab === 'mcp' && <MCPTab />}
             {activeTab === 'chronicle' && <ChronicleTab />}
+            {activeTab === 'cost' && <CostTab />}
+            {activeTab === 'snippets' && <SnippetsTab />}
           </div>
         </>
       )}

@@ -1,0 +1,15 @@
+{
+  "storyline_enabled": true,
+  "achievements_enabled": true,
+  "mcp_enabled": true,
+  "health_report_enabled": true,
+  "digest_enabled": true,
+  "context_hints_enabled": true,
+  "review_enabled": false,
+  "war_room_enabled": false,
+  "workshop_enabled": false,
+  "memory_enabled": false,
+  "release_notes_enabled": false,
+  "approval_mode": "manual",
+  "auto_approve_safe": false
+}

@@ -1,6 +1,7 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { Bot, Clock, CheckCircle, XCircle, Play, Square } from 'lucide-react'
 import { api } from '../../services/api'
+import { appPrompt } from '../common/AppDialog'
 import Skeleton from '../common/Skeleton'
 
 interface AgentThread {
@@ -14,6 +15,8 @@ interface AgentThread {
 export default function AgentsTab() {
   const [threads, setThreads] = useState<AgentThread[]>([])
   const [loading, setLoading] = useState(false)
+  const mountedRef = useRef(true)
+  useEffect(() => () => { mountedRef.current = false }, [])
 
   const load = useCallback(() => {
     setLoading(true)
@@ -25,11 +28,11 @@ export default function AgentsTab() {
   useEffect(() => { load() }, [load])
 
   const runAgent = async () => {
-    const task = prompt('输入 Agent 任务描述:')
+    const task = await appPrompt('输入 Agent 任务描述:')
     if (!task) return
     try {
       await api.post('/agent/run', { task, role: 'worker' })
-      setTimeout(load, 500)
+      const timer = setTimeout(() => { if (mountedRef.current) load() }, 500)
     } catch { /* ignore */ }
   }
 

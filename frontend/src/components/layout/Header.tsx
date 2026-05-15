@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Search, Sun, Moon, Settings, Menu, PanelRight } from 'lucide-react'
+import { Search, Sun, Moon, Settings, Menu, PanelRight, Maximize2, Minimize2 } from 'lucide-react'
 import { useSettingsStore } from '../../store/settingsStore'
 import { useChatStore } from '../../store/chatStore'
 import { t } from '../../i18n'
@@ -7,7 +7,9 @@ import SettingsPanel from '../settings/SettingsPanel'
 
 export default function Header() {
   const theme = useSettingsStore((s) => s.theme)
+  const zenMode = useSettingsStore((s) => s.zenMode)
   const toggleTheme = useSettingsStore((s) => s.toggleTheme)
+  const toggleZenMode = useSettingsStore((s) => s.toggleZenMode)
   const isMobile = useSettingsStore((s) => s.isMobile)
   const setMobileSidebarOpen = useSettingsStore((s) => s.setMobileSidebarOpen)
   const setMobileInspectorOpen = useSettingsStore((s) => s.setMobileInspectorOpen)
@@ -79,6 +81,10 @@ export default function Header() {
           title="设置"
         >
           <Settings size={14} />
+        </button>
+        <button onClick={toggleZenMode} className="p-1 rounded transition-colors hover:opacity-80"
+          style={{ color: zenMode ? 'var(--accent)' : 'var(--text2)' }} title={zenMode ? '退出 Zen 模式 (Ctrl+Z)' : 'Zen 模式 (Ctrl+Z)'}>
+          {zenMode ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
         </button>
         <button
           onClick={toggleTheme}

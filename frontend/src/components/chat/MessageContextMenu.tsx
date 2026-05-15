@@ -1,0 +1,45 @@
+import { Copy, CornerDownLeft, RefreshCw, BookmarkPlus } from 'lucide-react'
+import { useChatStore } from '../../store/chatStore'
+import { useSettingsStore } from '../../store/settingsStore'
+
+interface Props { x: number; y: number; role: string; content: string; onClose: () => void }
+
+export default function MessageContextMenu({ x, y, role, content, onClose }: Props) {
+  if (!useSettingsStore.getState().contextMenuEnabled) return null
+
+  const actions = [
+    { icon: Copy, label: '复制', action: () => {
+      navigator.clipboard.writeText(content)
+      document.dispatchEvent(new CustomEvent('alaric-toast', { detail: '已复制' }))
+    }},
+    { icon: CornerDownLeft, label: '引用回复', action: () => {
+      useChatStore.getState().setInput(content.split('\n').map((l: string) => '> ' + l).join('\n') + '\n\n')
+    }},
+    ...(role === 'user' ? [{ icon: RefreshCw, label: '重新发送', action: () => {
+      useChatStore.getState().setInput(content)
+      document.dispatchEvent(new CustomEvent('alaric-send-message'))
+    }}] : []),
+    { icon: BookmarkPlus, label: '收藏到片段', action: () => {
+      const snippets = JSON.parse(localStorage.getItem('alaric-snippets') || '[]')
+      snippets.unshift({ id: 'snip-' + Date.now(), title: content.slice(0, 40), code: content, language: 'text', tags: [], createdAt: Date.now() })
+      localStorage.setItem('alaric-snippets', JSON.stringify(snippets.slice(0, 100)))
+      document.dispatchEvent(new CustomEvent('alaric-toast', { detail: '已收藏' }))
+    }},
+  ]
+
+  return (
+    <div className="fixed z-[160] rounded-lg overflow-hidden shadow-2xl border py-1"
+      style={{ left: Math.min(x, window.innerWidth - 170), top: Math.min(y, window.innerHeight - 160), background: 'var(--bg2)', borderColor: 'var(--border)', minWidth: 150 }}
+      onClick={onClose}>
+      {actions.map((a, i) => (
+        <button key={i} onClick={() => { a.action(); onClose() }}
+          className="w-full flex items-center gap-2 px-3 py-1.5 text-xs text-left hover:opacity-80"
+          style={{ color: 'var(--text2)' }}
+          onMouseEnter={(e) => (e.currentTarget.style.background = 'var(--bg3)')}
+          onMouseLeave={(e) => (e.currentTarget.style.background = 'transparent')}>
+          <a.icon size={12} />{a.label}
+        </button>
+      ))}
+    </div>
+  )
+}

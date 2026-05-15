@@ -80,6 +80,37 @@ type CompactionConfig struct {
 	RetainUserMessages int `json:"retain_user_messages"` // 保留最近 N 条用户消息（默认 10）
 	MaxSummaryChars    int `json:"max_summary_chars"`    // 压缩摘要最大字符数（默认 6000）
 	ToolOutputMaxChars int `json:"tool_output_max_chars"` // 单条工具输出最大保留字符（默认 500）
+
+	// 5-Layer Context Shaping（参考 Claude Code）
+	BudgetReduction  BudgetReductionConfig  `json:"budget_reduction"`   // Layer 1
+	Snip             SnipConfig             `json:"snip"`               // Layer 2
+	Microcompact     MicrocompactConfig     `json:"microcompact"`       // Layer 3
+	ContextCollapse  ContextCollapseConfig  `json:"context_collapse"`   // Layer 4
+}
+
+type BudgetReductionConfig struct {
+	Enabled           bool `json:"enabled"`             // 默认 true
+	MaxUserMsgChars   int  `json:"max_user_msg_chars"`  // 用户消息最大字符（默认 4000）
+	MaxAssistantChars int  `json:"max_assistant_chars"`  // 助手消息最大字符（默认 8000）
+	MaxToolResultChars int `json:"max_tool_result_chars"` // 工具结果最大字符（默认 2000）
+}
+
+type SnipConfig struct {
+	Enabled       bool `json:"enabled"`        // 默认 true
+	MaxMessages   int  `json:"max_messages"`   // 最多保留消息数（默认 200）
+	MinKeepTurns  int  `json:"min_keep_turns"` // 最少保留轮次（默认 5）
+}
+
+type MicrocompactConfig struct {
+	Enabled            bool `json:"enabled"`              // 默认 true
+	MaxConsecutiveTools int `json:"max_consecutive_tools"` // 连续工具调用合并阈值（默认 5）
+	IntervalTurns      int  `json:"interval_turns"`        // 每 N 轮触发一次（默认 10）
+}
+
+type ContextCollapseConfig struct {
+	Enabled      bool  `json:"enabled"`       // 默认 true
+	MaxTokens    int64 `json:"max_tokens"`    // 超过此 token 数触发折叠（默认 80000）
+	CollapseTo   int64 `json:"collapse_to"`   // 折叠后目标 token 数（默认 40000）
 }
 
 // DefaultCompactionConfig 返回默认压缩配置
@@ -88,6 +119,27 @@ func DefaultCompactionConfig() CompactionConfig {
 		RetainUserMessages: 10,
 		MaxSummaryChars:    6000,
 		ToolOutputMaxChars: 500,
+		BudgetReduction: BudgetReductionConfig{
+			Enabled:            true,
+			MaxUserMsgChars:    4000,
+			MaxAssistantChars:  8000,
+			MaxToolResultChars: 2000,
+		},
+		Snip: SnipConfig{
+			Enabled:      true,
+			MaxMessages:  200,
+			MinKeepTurns: 5,
+		},
+		Microcompact: MicrocompactConfig{
+			Enabled:             true,
+			MaxConsecutiveTools: 5,
+			IntervalTurns:       10,
+		},
+		ContextCollapse: ContextCollapseConfig{
+			Enabled:    true,
+			MaxTokens:  80000,
+			CollapseTo: 40000,
+		},
 	}
 }
 

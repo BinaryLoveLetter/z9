@@ -108,8 +108,20 @@ func (s *WebSettings) Reload() {
 func (s *WebSettings) Snapshot() *WebSettings {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	copy_ := *s
-	copy_.mu = sync.RWMutex{}
-	copy_.path = ""
-	return &copy_
+	// Manual copy to avoid copying sync.RWMutex
+	return &WebSettings{
+		StorylineEnabled:    s.StorylineEnabled,
+		AchievementsEnabled: s.AchievementsEnabled,
+		MCPEnabled:          s.MCPEnabled,
+		HealthReportEnabled: s.HealthReportEnabled,
+		DigestEnabled:       s.DigestEnabled,
+		ContextHintsEnabled: s.ContextHintsEnabled,
+		ReviewEnabled:       s.ReviewEnabled,
+		WarRoomEnabled:      s.WarRoomEnabled,
+		WorkshopEnabled:     s.WorkshopEnabled,
+		MemoryEnabled:       s.MemoryEnabled,
+		ReleaseNotesEnabled: s.ReleaseNotesEnabled,
+		ApprovalMode:        s.ApprovalMode,
+		AutoApproveSafe:     s.AutoApproveSafe,
+	}
 }

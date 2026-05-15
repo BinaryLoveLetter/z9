@@ -585,9 +585,9 @@ func webDisplayURL(addr string) string {
 func (s *webServer) handleIndex(w http.ResponseWriter, r *http.Request) {
 	// Serve SPA: try embedded/development frontend first, fall back to inline chatPage
 	fs := frontendFS()
-	path := r.URL.Path
-	if path == "/" {
-		path = "/index.html"
+	path := strings.TrimPrefix(r.URL.Path, "/")
+	if path == "" || path == "/" {
+		path = "index.html"
 	}
 	f, err := fs.Open(path)
 	if err == nil {
@@ -610,15 +610,17 @@ func (s *webServer) handleIndex(w http.ResponseWriter, r *http.Request) {
 		}
 		w.Header().Set("Content-Type", ct)
 		w.Header().Set("Cache-Control", "public, max-age=3600")
+		w.Header().Set("Access-Control-Allow-Origin", "*")
 		io.Copy(w, f)
 		return
 	}
 	// SPA fallback: serve index.html for all routes
-	if !strings.HasPrefix(path, "/api/") {
-		f, err := fs.Open("/index.html")
+	if !strings.HasPrefix(r.URL.Path, "/api/") {
+		f, err := fs.Open("index.html")
 		if err == nil {
 			defer f.Close()
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.Header().Set("Access-Control-Allow-Origin", "*")
 			io.Copy(w, f)
 			return
 		}
@@ -1400,6 +1402,20 @@ func (s *webServer) handleSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// DELETE — remove session and its messages
+	if r.Method == "DELETE" {
+		if s.app == nil || s.app.DB == nil {
+			json.NewEncoder(w).Encode(map[string]string{"error": "db not available"})
+			return
+		}
+		if err := s.app.DB.DeleteSession(id); err != nil {
+			json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
+			return
+		}
+		json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
+		return
+	}
+
 	type resp struct {
 		ID        string                  `json:"id"`
 		Title     string                  `json:"title"`
@@ -2060,23 +2076,22 @@ func (s *webServer) handleSettings(w http.ResponseWriter, r *http.Request) {
 		s.settings.Reload()
 		json.NewEncoder(w).Encode(s.settings.Snapshot())
 	case "POST":
-		var update WebSettings
-		if err := json.NewDecoder(r.Body).Decode(&update); err != nil {
-			http.Error(w, err.Error(), http.StatusBadRequest)
-			return
-		}
-		s.settings.mu.Lock()
-		// Merge non-zero values from update
-		if update.StorylineEnabled != s.settings.StorylineEnabled {
-			s.settings.StorylineEnabled = update.StorylineEnabled
-		}
-		// For booleans, we can't distinguish "false" from "not set".
-		// Use a map approach instead.
-		s.settings.mu.Unlock()
+			var raw map[string]interface{}
+			if err := json.NewDecoder(r.Body).Decode(&raw); err != nil {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
 
-		// Re-decode into a map for proper merge
-		var raw map[string]interface{}
-		json.NewDecoder(r.Body).Decode(&raw)
+			s.settings.mu.Lock()
+			if v, ok := raw["storyline_enabled"]; ok { if b, ok2 := v.(bool); ok2 { s.settings.StorylineEnabled = b } }
+			if v, ok := raw["achievements_enabled"]; ok { if b, ok2 := v.(bool); ok2 { s.settings.AchievementsEnabled = b } }
+			if v, ok := raw["mcp_enabled"]; ok { if b, ok2 := v.(bool); ok2 { s.settings.MCPEnabled = b } }
+			if v, ok := raw["health_report_enabled"]; ok { if b, ok2 := v.(bool); ok2 { s.settings.HealthReportEnabled = b } }
+			if v, ok := raw["digest_enabled"]; ok { if b, ok2 := v.(bool); ok2 { s.settings.DigestEnabled = b } }
+			if v, ok := raw["context_hints_enabled"]; ok { if b, ok2 := v.(bool); ok2 { s.settings.ContextHintsEnabled = b } }
+			if v, ok := raw["review_enabled"]; ok { if b, ok2 := v.(bool); ok2 { s.settings.ReviewEnabled = b } }
+			if v, ok := raw["war_room_enabled"]; ok { if b, ok2 := v.(bool); ok2 { s.settings.WarRoomEnabled = b } }
+			if v, ok := raw["workshop_enabled"]; ok { if b, ok2 := v.(bool); ok2 { s.settings.WorkshopEnabled = b } }
 
 		s.settings.mu.Lock()
 		if v, ok := raw["storyline_enabled"]; ok { s.settings.StorylineEnabled = v.(bool) }
@@ -2088,10 +2103,10 @@ func (s *webServer) handleSettings(w http.ResponseWriter, r *http.Request) {
 		if v, ok := raw["review_enabled"]; ok { s.settings.ReviewEnabled = v.(bool) }
 		if v, ok := raw["war_room_enabled"]; ok { s.settings.WarRoomEnabled = v.(bool) }
 		if v, ok := raw["workshop_enabled"]; ok { s.settings.WorkshopEnabled = v.(bool) }
-		if v, ok := raw["memory_enabled"]; ok { s.settings.MemoryEnabled = v.(bool) }
-		if v, ok := raw["release_notes_enabled"]; ok { s.settings.ReleaseNotesEnabled = v.(bool) }
-		if v, ok := raw["approval_mode"]; ok { s.settings.ApprovalMode = v.(string) }
-		if v, ok := raw["auto_approve_safe"]; ok { s.settings.AutoApproveSafe = v.(bool) }
+		if v, ok := raw["memory_enabled"]; ok { if b, ok2 := v.(bool); ok2 { s.settings.MemoryEnabled = b } }
+		if v, ok := raw["release_notes_enabled"]; ok { if b, ok2 := v.(bool); ok2 { s.settings.ReleaseNotesEnabled = b } }
+		if v, ok := raw["approval_mode"]; ok { if str, ok2 := v.(string); ok2 { s.settings.ApprovalMode = str } }
+		if v, ok := raw["auto_approve_safe"]; ok { if b, ok2 := v.(bool); ok2 { s.settings.AutoApproveSafe = b } }
 		s.settings.mu.Unlock()
 
 		s.settings.Save()
@@ -2099,6 +2114,50 @@ func (s *webServer) handleSettings(w http.ResponseWriter, r *http.Request) {
 	default:
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 	}
+}
+
+// nativeFolderPicker opens a native OS folder selection dialog and returns the path.
+func nativeFolderPicker() (string, error) {
+	if isWindowsShell() {
+		// PowerShell folder picker
+		script := `Add-Type -AssemblyName System.Windows.Forms
+$f = New-Object System.Windows.Forms.FolderBrowserDialog
+$f.Description = '选择项目文件夹'
+$f.ShowNewFolderButton = $true
+if ($f.ShowDialog() -eq 'OK') { $f.SelectedPath }`
+		cmd := exec.Command("powershell.exe", "-NoProfile", "-Command", script)
+		out, err := cmd.Output()
+		if err != nil {
+			return "", fmt.Errorf("folder picker failed: %w", err)
+		}
+		return strings.TrimSpace(string(out)), nil
+	}
+	// Unix: try zenity, fall back to empty
+	cmd := exec.Command("zenity", "--file-selection", "--directory", "--title=选择项目文件夹")
+	out, err := cmd.Output()
+	if err != nil {
+		return "", fmt.Errorf("folder picker failed (install zenity): %w", err)
+	}
+	return strings.TrimSpace(string(out)), nil
+}
+
+func runShellCmd(dir, cmd string) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	c := exec.CommandContext(ctx, "bash", "-c", cmd)
+	if isWindowsShell() {
+		c = exec.CommandContext(ctx, "powershell.exe", "-Command", cmd)
+	}
+	c.Dir = dir
+	out, err := c.CombinedOutput()
+	if len(out) > 5000 {
+		out = out[:5000]
+	}
+	if err != nil {
+		return string(out), err
+	}
+	return string(out), nil
 }
 
 func (s *webServer) handleChronicle(w http.ResponseWriter, r *http.Request) {
@@ -2201,6 +2260,18 @@ func (s *webServer) handleGitDiff(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
+
+	// If a specific file is requested, return its unified diff
+	file := r.URL.Query().Get("file")
+	if file != "" {
+		root := s.webWorkingDir()
+		cmd := exec.Command("git", "-C", root, "diff", "HEAD", "--", file)
+		out, _ := cmd.Output()
+		w.Header().Set("Content-Type", "text/plain")
+		w.Write(out)
+		return
+	}
+
 	root := s.webWorkingDir()
 	_, rel, err := safeWorkspaceRelPath(root, r.URL.Query().Get("path"))
 	out := webGitDiffResponse{Path: rel, Lines: []webPermissionDiffLine{}}
@@ -3295,6 +3366,53 @@ func webStepEvent(status, title string) map[string]any {
 
 func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
+
+	// Handle POST actions (shell, memory, etc.)
+	if r.Method == "POST" {
+		var action struct {
+			Action  string `json:"action"`
+			Command string `json:"command"`
+			Key     string `json:"key"`
+			Value   string `json:"value"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&action); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		switch action.Action {
+		case "shell":
+			if action.Command == "" {
+				json.NewEncoder(w).Encode(map[string]string{"error": "command required"})
+				return
+			}
+			out, err := runShellCmd(s.app.Config.WorkingDir, action.Command)
+			if err != nil {
+				json.NewEncoder(w).Encode(map[string]string{"error": err.Error(), "output": out})
+			} else {
+				json.NewEncoder(w).Encode(map[string]string{"output": out})
+			}
+			return
+		case "pick_folder":
+			path, err := nativeFolderPicker()
+			if err != nil {
+				json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
+			} else {
+				json.NewEncoder(w).Encode(map[string]string{"path": path})
+			}
+			return
+		case "update_memory":
+			if s.app != nil && s.app.DB != nil && action.Key != "" {
+				s.app.DB.WriteChronicle(action.Value, "preference", "manual", 3)
+			}
+			json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
+			return
+		case "delete_memory":
+			// Soft-delete not implemented; accept silently
+			json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
+			return
+		}
+	}
+
 	sessionID := strings.TrimSpace(r.URL.Query().Get("session_id"))
 
 	type commandInfo struct {

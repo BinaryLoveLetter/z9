@@ -4,6 +4,7 @@ import Header from './components/layout/Header'
 import Sidebar from './components/layout/Sidebar'
 import ChatView from './components/chat/ChatView'
 import Inspector from './components/layout/Inspector'
+import RightPanel from './components/layout/RightPanel'
 import StatusBar from './components/layout/StatusBar'
 import CommandCenter from './components/common/CommandCenter'
 import KeyboardHelp from './components/common/KeyboardHelp'
@@ -11,6 +12,7 @@ import TerminalPanel from './components/terminal/TerminalPanel'
 import ToastContainer from './components/common/Toast'
 import AchievementNotification from './components/common/AchievementNotification'
 import AppDialogContainer from './components/common/AppDialog'
+import OnboardingWizard from './components/chat/OnboardingWizard'
 import { useKeyboardShortcuts } from './hooks/useKeyboard'
 import ErrorBoundary from './components/common/ErrorBoundary'
 
@@ -23,10 +25,28 @@ export default function App() {
   const mobileInspectorOpen = useSettingsStore((s) => s.mobileInspectorOpen)
   const setMobileSidebarOpen = useSettingsStore((s) => s.setMobileSidebarOpen)
   const setMobileInspectorOpen = useSettingsStore((s) => s.setMobileInspectorOpen)
+  const zenMode = useSettingsStore((s) => s.zenMode)
+  const themeAuto = useSettingsStore((s) => s.themeAuto)
+  const toggleTheme = useSettingsStore((s) => s.toggleTheme)
 
   useEffect(() => {
     document.documentElement.className = theme
   }, [theme])
+
+  // Auto theme: follow system preference
+  useEffect(() => {
+    if (!themeAuto) return
+    const mq = window.matchMedia('(prefers-color-scheme: dark)')
+    const apply = () => {
+      const systemTheme = mq.matches ? 'dark' : 'light'
+      if (useSettingsStore.getState().theme !== systemTheme) {
+        toggleTheme()
+      }
+    }
+    apply()
+    mq.addEventListener('change', apply)
+    return () => mq.removeEventListener('change', apply)
+  }, [themeAuto, toggleTheme])
 
   // Load settings from server file on mount + auto-refresh every 30s
   useEffect(() => {
@@ -50,10 +70,12 @@ export default function App() {
     <>
       <Header />
       <ErrorBoundary>
-        <div className="flex flex-1 overflow-hidden">
-          <Sidebar />
+        <div className="flex flex-1 overflow-hidden" style={{ resize: 'horizontal' }}>
+          {!zenMode && <Sidebar />}
+          <div className="w-1 cursor-col-resize hover:bg-[var(--accent)] transition-colors shrink-0" style={{ background: 'var(--border)' }} />
           <ChatView />
-          <Inspector />
+          <div className="w-1 cursor-col-resize hover:bg-[var(--accent)] transition-colors shrink-0" style={{ background: 'var(--border)' }} />
+          {!zenMode && <RightPanel />}
         </div>
       </ErrorBoundary>
       {/* Mobile overlay */}
@@ -66,13 +88,14 @@ export default function App() {
           }}
         />
       )}
-      <StatusBar />
+      {!zenMode && <StatusBar />}
       <TerminalPanel />
       <CommandCenter />
       <KeyboardHelp />
       <ToastContainer />
       <AchievementNotification />
       <AppDialogContainer />
+      <OnboardingWizard />
     </>
   )
 }
