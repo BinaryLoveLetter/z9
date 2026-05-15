@@ -340,6 +340,7 @@ const (
 	SessionEventUsage            SessionEventType = "usage"
 	SessionEventError            SessionEventType = "error"
 	SessionEventMemory           SessionEventType = "session.memory"
+	SessionEventRunArtifact      SessionEventType = "run.artifact"
 )
 
 // SessionEvent is the durable event-log unit used to replay or inspect a run.

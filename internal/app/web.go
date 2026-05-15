@@ -113,6 +113,9 @@ type webSessionMessageInfo struct {
 	Role      string `json:"role"`
 	Content   string `json:"content"`
 	CreatedAt int64  `json:"created_at"`
+	ToolName  string `json:"tool_name,omitempty"`
+	ToolInput string `json:"tool_input,omitempty"`
+	IsError   bool   `json:"is_error,omitempty"`
 }
 
 type webSessionRuntimeStats struct {
@@ -498,6 +501,16 @@ func NewTestHandler(a *App, cfg *config.Config) http.Handler {
 	mux.HandleFunc("/api/agent/threads", srv.handleAgentThreads)
 	mux.HandleFunc("/api/agent/abort", srv.handleAgentAbort)
 	mux.HandleFunc("/api/agent/run", srv.handleAgentRun)
+	mux.HandleFunc("/api/agent/artifact", srv.handleAgentArtifact)
+	mux.HandleFunc("/api/review/diff", srv.handleReviewDiff)
+	mux.HandleFunc("/api/review/apply", srv.handleReviewApply)
+	mux.HandleFunc("/api/review/discard", srv.handleReviewDiscard)
+	mux.HandleFunc("/api/git/branch", srv.handleGitBranch)
+	mux.HandleFunc("/api/git/commit", srv.handleGitCommit)
+	mux.HandleFunc("/api/git/pr", srv.handleGitPR)
+	mux.HandleFunc("/api/automations", srv.handleAutomations)
+	mux.HandleFunc("/api/automation", srv.handleAutomation)
+	mux.HandleFunc("/api/hooks/github", srv.handleGitHubHook)
 	mux.HandleFunc("/api/environment/profiles", srv.handleEnvProfiles)
 	mux.HandleFunc("/api/environment/profile", srv.handleEnvProfileSave)
 	mux.HandleFunc("/api/environment/active", srv.handleEnvActive)
@@ -1462,20 +1475,35 @@ func (s *webServer) handleSession(w http.ResponseWriter, r *http.Request) {
 func webMessageInfos(messages []types.Message) []webSessionMessageInfo {
 	out := make([]webSessionMessageInfo, 0, len(messages))
 	for _, msg := range messages {
-		content := webMessageText(msg)
-		if content == "" {
-			continue
-		}
 		createdAt := int64(0)
 		if !msg.CreatedAt.IsZero() {
 			createdAt = msg.CreatedAt.Unix()
 		}
-		out = append(out, webSessionMessageInfo{
+		info := webSessionMessageInfo{
 			ID:        msg.ID,
 			Role:      string(msg.Role),
-			Content:   content,
 			CreatedAt: createdAt,
-		})
+		}
+		// Extract tool info from parts
+		for _, part := range msg.Parts {
+			switch p := part.(type) {
+			case types.TextContent:
+				info.Content = p.Text
+			case types.ToolCall:
+				info.Role = "tool"
+				info.ToolName = p.Name
+				info.ToolInput = string(p.Input)
+			case types.ToolResult:
+				info.Role = "tool_result"
+				info.Content = p.Content
+				info.IsError = p.IsError
+			}
+		}
+		// Only skip truly empty messages (no content and no tool info)
+		if info.Content == "" && info.ToolName == "" {
+			continue
+		}
+		out = append(out, info)
 	}
 	return out
 }
@@ -1943,11 +1971,9 @@ func (s *webServer) handleWorkspaceSave(w http.ResponseWriter, r *http.Request) 
 		json.NewEncoder(w).Encode(out)
 		return
 	}
-	if strings.TrimSpace(req.BaseHash) == "" {
-		w.WriteHeader(http.StatusBadRequest)
-		out.Error = "base_hash is required"
-		json.NewEncoder(w).Encode(out)
-		return
+	// base_hash is optional (React frontend does not compute hashes)
+	if req.BaseHash != "" {
+		// Future: verify hash to prevent overwriting external changes
 	}
 	info, err := os.Stat(abs)
 	if err != nil {
@@ -1984,7 +2010,8 @@ func (s *webServer) handleWorkspaceSave(w http.ResponseWriter, r *http.Request) 
 	}
 	currentHash := webWorkspaceContentHash(current)
 	out.Hash = currentHash
-	if !strings.EqualFold(strings.TrimSpace(req.BaseHash), currentHash) {
+	// Only check hash conflict if client provided a base_hash (React frontend doesn't)
+	if req.BaseHash != "" && !strings.EqualFold(strings.TrimSpace(req.BaseHash), currentHash) {
 		w.WriteHeader(http.StatusConflict)
 		out.Error = "file changed outside Web; reload before saving"
 		json.NewEncoder(w).Encode(out)
@@ -2033,7 +2060,7 @@ func (s *webServer) handleUsage(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	sessionID := r.URL.Query().Get("session_id")
 	if sessionID == "" {
-		json.NewEncoder(w).Encode(map[string]any{"error": "session_id required"})
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "session_id required"})
 		return
 	}
 	sessionCost := s.app.DB.GetSessionCost(sessionID)
@@ -2082,27 +2109,16 @@ func (s *webServer) handleSettings(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 
-			s.settings.mu.Lock()
-			if v, ok := raw["storyline_enabled"]; ok { if b, ok2 := v.(bool); ok2 { s.settings.StorylineEnabled = b } }
-			if v, ok := raw["achievements_enabled"]; ok { if b, ok2 := v.(bool); ok2 { s.settings.AchievementsEnabled = b } }
-			if v, ok := raw["mcp_enabled"]; ok { if b, ok2 := v.(bool); ok2 { s.settings.MCPEnabled = b } }
-			if v, ok := raw["health_report_enabled"]; ok { if b, ok2 := v.(bool); ok2 { s.settings.HealthReportEnabled = b } }
-			if v, ok := raw["digest_enabled"]; ok { if b, ok2 := v.(bool); ok2 { s.settings.DigestEnabled = b } }
-			if v, ok := raw["context_hints_enabled"]; ok { if b, ok2 := v.(bool); ok2 { s.settings.ContextHintsEnabled = b } }
-			if v, ok := raw["review_enabled"]; ok { if b, ok2 := v.(bool); ok2 { s.settings.ReviewEnabled = b } }
-			if v, ok := raw["war_room_enabled"]; ok { if b, ok2 := v.(bool); ok2 { s.settings.WarRoomEnabled = b } }
-			if v, ok := raw["workshop_enabled"]; ok { if b, ok2 := v.(bool); ok2 { s.settings.WorkshopEnabled = b } }
-
 		s.settings.mu.Lock()
-		if v, ok := raw["storyline_enabled"]; ok { s.settings.StorylineEnabled = v.(bool) }
-		if v, ok := raw["achievements_enabled"]; ok { s.settings.AchievementsEnabled = v.(bool) }
-		if v, ok := raw["mcp_enabled"]; ok { s.settings.MCPEnabled = v.(bool) }
-		if v, ok := raw["health_report_enabled"]; ok { s.settings.HealthReportEnabled = v.(bool) }
-		if v, ok := raw["digest_enabled"]; ok { s.settings.DigestEnabled = v.(bool) }
-		if v, ok := raw["context_hints_enabled"]; ok { s.settings.ContextHintsEnabled = v.(bool) }
-		if v, ok := raw["review_enabled"]; ok { s.settings.ReviewEnabled = v.(bool) }
-		if v, ok := raw["war_room_enabled"]; ok { s.settings.WarRoomEnabled = v.(bool) }
-		if v, ok := raw["workshop_enabled"]; ok { s.settings.WorkshopEnabled = v.(bool) }
+		if v, ok := raw["storyline_enabled"]; ok { if b, ok2 := v.(bool); ok2 { s.settings.StorylineEnabled = b } }
+		if v, ok := raw["achievements_enabled"]; ok { if b, ok2 := v.(bool); ok2 { s.settings.AchievementsEnabled = b } }
+		if v, ok := raw["mcp_enabled"]; ok { if b, ok2 := v.(bool); ok2 { s.settings.MCPEnabled = b } }
+		if v, ok := raw["health_report_enabled"]; ok { if b, ok2 := v.(bool); ok2 { s.settings.HealthReportEnabled = b } }
+		if v, ok := raw["digest_enabled"]; ok { if b, ok2 := v.(bool); ok2 { s.settings.DigestEnabled = b } }
+		if v, ok := raw["context_hints_enabled"]; ok { if b, ok2 := v.(bool); ok2 { s.settings.ContextHintsEnabled = b } }
+		if v, ok := raw["review_enabled"]; ok { if b, ok2 := v.(bool); ok2 { s.settings.ReviewEnabled = b } }
+		if v, ok := raw["war_room_enabled"]; ok { if b, ok2 := v.(bool); ok2 { s.settings.WarRoomEnabled = b } }
+		if v, ok := raw["workshop_enabled"]; ok { if b, ok2 := v.(bool); ok2 { s.settings.WorkshopEnabled = b } }
 		if v, ok := raw["memory_enabled"]; ok { if b, ok2 := v.(bool); ok2 { s.settings.MemoryEnabled = b } }
 		if v, ok := raw["release_notes_enabled"]; ok { if b, ok2 := v.(bool); ok2 { s.settings.ReleaseNotesEnabled = b } }
 		if v, ok := raw["approval_mode"]; ok { if str, ok2 := v.(string); ok2 { s.settings.ApprovalMode = str } }
@@ -2110,6 +2126,7 @@ func (s *webServer) handleSettings(w http.ResponseWriter, r *http.Request) {
 		s.settings.mu.Unlock()
 
 		s.settings.Save()
+		syncApprovalMode(s, s.settings.ApprovalMode)
 		json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
 	default:
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
@@ -2262,7 +2279,16 @@ func (s *webServer) handleGitDiff(w http.ResponseWriter, r *http.Request) {
 	}
 
 	// If a specific file is requested, return its unified diff
+	source := r.URL.Query().Get("source")
 	file := r.URL.Query().Get("file")
+	path := r.URL.Query().Get("path")
+	if file == "" && path == "" {
+		if source == "worktree" || source == "staged" || source == "untracked" || source == "all" {
+			files := s.listGitChangedFiles(source)
+			json.NewEncoder(w).Encode(map[string]any{"ok": true, "files": files})
+			return
+		}
+	}
 	if file != "" {
 		root := s.webWorkingDir()
 		cmd := exec.Command("git", "-C", root, "diff", "HEAD", "--", file)
@@ -3402,12 +3428,14 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 			return
 		case "update_memory":
 			if s.app != nil && s.app.DB != nil && action.Key != "" {
-				s.app.DB.WriteChronicle(action.Value, "preference", "manual", 3)
+				s.app.DB.WriteChronicle(action.Key+": "+action.Value, "memory", "manual", 3)
 			}
 			json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
 			return
 		case "delete_memory":
-			// Soft-delete not implemented; accept silently
+			if s.app != nil && s.app.DB != nil && action.Key != "" {
+				s.app.DB.WriteChronicle(action.Key+": __deleted__", "memory", "manual", 99)
+			}
 			json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
 			return
 		}
@@ -3442,6 +3470,7 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 		Git             webGitSummary                 `json:"git"`
 		Logs            webLogSummary                 `json:"logs"`
 		AgentGovernance webAgentGovernance            `json:"agent_governance"`
+		Memories        []webMemoryItem               `json:"memories"`
 		Credentials     webCredentialSummary          `json:"credentials"`
 		History         webHistorySummary             `json:"history"`
 		SessionStats    *webSessionRuntimeStats       `json:"session_stats,omitempty"`
@@ -3469,6 +3498,7 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 		Git:             webGitSummary{Branch: "unknown", Files: []webGitFileSummary{}},
 		Logs:            webLogSummary{RecentErrors: []string{}},
 		AgentGovernance: s.agentGovernanceForSession(sessionID),
+		Memories:        s.loadMemoriesForStatus(),
 		Credentials:     webCredentialSummaryFor(s.cfg),
 		History:         webHistorySummary{TestRuns: []webHistoryTestRun{}, Diagnostics: []webHistoryDiagnostic{}},
 	}
@@ -4949,7 +4979,7 @@ func (s *webServer) handleStream(w http.ResponseWriter, r *http.Request) {
 }
 
 func writeSSEEvent(w io.Writer, evt map[string]any) {
-	eventType, _ := evt["type"].(string)
+	eventType, _ := evt["event"].(string)
 	if eventType == "" {
 		eventType = "message"
 	}

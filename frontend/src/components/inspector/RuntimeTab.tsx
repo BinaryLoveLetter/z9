@@ -1,22 +1,26 @@
 import { useState, useEffect } from 'react'
 import { Activity, DollarSign, Zap } from 'lucide-react'
 import { api } from '../../services/api'
+import { useSessionStore } from '../../store/sessionStore'
 
 export default function RuntimeTab() {
   const [status, setStatus] = useState<Record<string, unknown>>({})
   const [cost, setCost] = useState({ session: 0, today: 0, month: 0 })
+  const sid = useSessionStore((s) => s.currentSessionId) || ''
 
   useEffect(() => {
     const fetchData = () => {
       api.get<Record<string, unknown>>('/status').then(setStatus).catch(() => {})
-      api.get<{ session_cost: number; today_cost: number; month_cost: number }>('/usage')
-        .then((d) => setCost({ session: d.session_cost || 0, today: d.today_cost || 0, month: d.month_cost || 0 }))
-        .catch(() => {})
+      if (sid) {
+        api.get<{ session_cost: number; today_cost: number; month_cost: number }>(`/usage?session_id=${sid}`)
+          .then((d) => setCost({ session: d.session_cost || 0, today: d.today_cost || 0, month: d.month_cost || 0 }))
+          .catch(() => {})
+      }
     }
     fetchData()
-    const timer = setInterval(fetchData, 15000) // Refresh every 15s
+    const timer = setInterval(fetchData, 15000)
     return () => clearInterval(timer)
-  }, [])
+  }, [sid])
 
   return (
     <div className="p-3 text-xs space-y-3">

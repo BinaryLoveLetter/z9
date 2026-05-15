@@ -160,6 +160,7 @@ type SessionRecommendation struct {
 // GoalInfo 目标信息（给命令层使用）
 type GoalInfo struct {
 	ID            string         `json:"id"`
+	ParentID      string         `json:"parent_id,omitempty"`
 	SessionID     string         `json:"session_id,omitempty"`
 	Description   string         `json:"description"`
 	Status        string         `json:"status"`
@@ -441,7 +442,7 @@ func BuiltinCommands(svc *ServiceContext) []*Command {
 				Type: PromptCommand, Category: CategoryGit,
 				WhenToUse: "当需要创建 Pull Request 时使用，基于分支 diff 生成标题和描述",
 				IsEnabled: true, Priority: 85, Source: "builtin"},
-			Handler: &prHandler{},
+			Handler: &prHandler{svc: svc},
 		},
 		{
 			Def: CommandDef{Name: "/ship", Description: "自审变更并暂存",
@@ -947,7 +948,7 @@ func (h *commitHandler) Handle(ctx context.Context, args []string, sessionCtx Co
 // /pr — generate PR title and description
 // ============================================================================
 
-type prHandler struct{}
+type prHandler struct{ svc *ServiceContext }
 
 func (h *prHandler) Handle(ctx context.Context, args []string, sessionCtx CommandContext) (CommandResult, error) {
 	branchLog := runGitCmd(sessionCtx.WorkingDir, "log", "main..HEAD", "--oneline", "-20")
@@ -958,6 +959,7 @@ func (h *prHandler) Handle(ctx context.Context, args []string, sessionCtx Comman
 		branchLog = "(no commits yet)"
 	}
 
+	// Generate PR title & description via AI prompt
 	prompt := "Generate a Pull Request title and description in Chinese for branch " + branchName + ":\n\nCommits:\n" + branchLog + "\n\nChanges:\n" + diffStat + "\n\nFormat:\n## Title\n...\n## Summary\n...\n## Test Plan\n- [ ] ..."
 
 	return CommandResult{

@@ -13,15 +13,24 @@ export default function WorkspaceTab() {
 
   useEffect(() => {
     api.get<{ entries?: Entry[] }>('/workspace/tree').then((data) => {
-      if (data.entries) setTree(data.entries as FileTreeEntry[])
+      if (data.entries) setTree(data.entries as unknown as FileTreeEntry[])
     }).catch(() => {})
   }, [])
 
   const handleSelect = (entry: FileTreeEntry) => {
     if (entry.isDir) return
-    api.get<{ content?: string }>(`/workspace/file?path=${encodeURIComponent(entry.path)}`)
-      .then((data) => { openTab(entry.name, data.content || '', detectLang(entry.name)) })
-      .catch(() => { openTab(entry.name, '', detectLang(entry.name)) })
+    api.get<{ content?: string; hash?: string }>(`/workspace/file?path=${encodeURIComponent(entry.path)}`)
+      .then((data) => {
+        openTab(entry.path, data.content || '', detectLang(entry.name))
+        if (data.hash) {
+          useWorkspaceStore.setState((s) => {
+            const tab = s.openTabs[entry.path]
+            if (tab) return { openTabs: { ...s.openTabs, [entry.path]: { ...tab, hash: data.hash } } }
+            return {}
+          })
+        }
+      })
+      .catch(() => { openTab(entry.path, '', detectLang(entry.name)) })
   }
 
   return (

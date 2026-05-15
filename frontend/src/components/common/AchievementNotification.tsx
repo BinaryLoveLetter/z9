@@ -7,12 +7,12 @@ export default function AchievementNotification() {
   const enabled = useSettingsStore((s) => s.achievementsEnabled)
   const newUnlock = useAchievementStore((s) => s.newUnlock)
   const dismiss = useAchievementStore((s) => s.dismissNewUnlock)
-
-  if (!enabled) return null
   const [visible, setVisible] = useState(false)
   const [phase, setPhase] = useState<'enter' | 'show' | 'exit'>('enter')
 
+  // Always call hooks, render null early
   useEffect(() => {
+    if (!enabled) { setVisible(false); return }
     if (!newUnlock) {
       setVisible(false)
       return
@@ -31,9 +31,9 @@ export default function AchievementNotification() {
     const t3 = setTimeout(() => { dismiss(); setVisible(false) }, 4000)
 
     return () => { clearTimeout(t1); clearTimeout(t2); clearTimeout(t3) }
-  }, [newUnlock, dismiss])
+  }, [newUnlock, dismiss, enabled])
 
-  if (!visible || !newUnlock) return null
+  if (!enabled || !visible || !newUnlock) return null
   const ach = ACHIEVEMENTS.find((a) => a.id === newUnlock)
   if (!ach) return null
 

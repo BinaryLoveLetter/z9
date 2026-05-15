@@ -25,6 +25,9 @@ alaric_web.err
 .env
 .env.local
 
+# Alaric runtime artifacts (worktrees, memory, settings, skills)
+.alaric/
+
 # Frontend build artifacts (embedded at build time)
 internal/app/dist/*
 !internal/app/dist/.gitkeep

@@ -13,7 +13,7 @@ interface WorkspaceState {
   tree: FileEntry[]
   selectedFile: string | null
   fileContent: string | null
-  openTabs: Record<string, { content: string; lang: string; saved: boolean }>
+  openTabs: Record<string, { content: string; lang: string; saved: boolean; hash?: string }>
   activeTab: string | null
   diagnostics: Array<{ line: number; column: number; message: string; severity: 'error' | 'warning' | 'info' }>
   setTree: (tree: FileEntry[]) => void

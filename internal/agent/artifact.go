@@ -1,0 +1,199 @@
+package agent
+
+import (
+	"encoding/json"
+	"strings"
+	"time"
+
+	"github.com/alaric-ai/alaric/internal/types"
+)
+
+// RunArtifact represents the structured output of a single agent run.
+// It is emitted as a session event after the agent completes and persisted
+// to the session event log for frontend display and replay.
+type RunArtifact struct {
+	ThreadID      string    `json:"thread_id"`
+	AgentName     string    `json:"agent_name"`
+	AgentRole     string    `json:"agent_role"`
+	Status        string    `json:"status"` // completed / failed / stopped
+	DiffStat      string    `json:"diff_stat,omitempty"`
+	DiffFiles     []string  `json:"diff_files,omitempty"`
+	DiffCount     int       `json:"diff_count"`
+	TestOutput    string    `json:"test_output,omitempty"`
+	ErrorMessage  string    `json:"error_message,omitempty"`
+	Summary       string    `json:"summary,omitempty"`
+	FilesCreated  []string  `json:"files_created,omitempty"`
+	FilesModified []string  `json:"files_modified,omitempty"`
+	FilesDeleted  []string  `json:"files_deleted,omitempty"`
+	DurationMs    int64     `json:"duration_ms"`
+	ToolCalls     int       `json:"tool_calls"`
+	StartedAt     time.Time `json:"started_at"`
+	FinishedAt    time.Time `json:"finished_at"`
+	Worktree      string    `json:"worktree,omitempty"`
+}
+
+// ToJSON marshals the artifact to JSON bytes.
+func (a *RunArtifact) ToJSON() []byte {
+	b, _ := json.Marshal(a)
+	return b
+}
+
+// FromJSON unmarshals a RunArtifact from a raw JSON value.
+func RunArtifactFromJSON(raw any) (*RunArtifact, error) {
+	b, err := json.Marshal(raw)
+	if err != nil {
+		return nil, err
+	}
+	var a RunArtifact
+	if err := json.Unmarshal(b, &a); err != nil {
+		return nil, err
+	}
+	return &a, nil
+}
+
+// BuildRunArtifact constructs a RunArtifact from the outputs of an agent run.
+// It extracts structured data: diff, test output, tool call count, and file changes.
+func BuildRunArtifact(params ArtifactParams) *RunArtifact {
+	artifact := &RunArtifact{
+		ThreadID:   params.ThreadID,
+		AgentName:  params.AgentName,
+		AgentRole:  params.AgentRole,
+		Status:     string(params.Status),
+		DiffStat:   params.DiffStat,
+		DiffFiles:  params.DiffFiles,
+		DiffCount:  len(params.DiffFiles),
+		DurationMs: params.DurationMs,
+		StartedAt:  params.StartedAt,
+		FinishedAt: params.FinishedAt,
+		Worktree:   params.Worktree,
+	}
+
+	// Count tool calls and extract test output from messages
+	toolCount := 0
+	for _, msg := range params.FinalMessages {
+		for _, part := range msg.Parts {
+			if _, ok := part.(types.ToolCall); ok {
+				toolCount++
+			}
+			// Detect test output from tool results
+			if tr, ok := part.(types.ToolResult); ok {
+				if isTestOutput(tr.Content) {
+					artifact.TestOutput = truncateForArtifact(tr.Content, 5000)
+				}
+			}
+		}
+	}
+	artifact.ToolCalls = toolCount
+
+	// Use error message if failed
+	if params.Error != "" {
+		artifact.ErrorMessage = params.Error
+	}
+
+	// Use summary (without the embedded diff stat block)
+	artifact.Summary = cleanSummary(params.Summary)
+
+	// File change classification from diff files
+	for _, f := range params.DiffFiles {
+		// Simple heuristic: files that exist in both worktree and the diff
+		// are "modified", but we can't distinguish created from modified without
+		// more git analysis. For now, classify all as modified.
+		artifact.FilesModified = append(artifact.FilesModified, f)
+	}
+	// Categorize by git status if available
+	if len(params.DiffStat) > 0 {
+		classifyFilesFromDiffStat(params.DiffStat, artifact)
+	}
+
+	return artifact
+}
+
+// ArtifactParams holds the inputs needed to build a RunArtifact.
+type ArtifactParams struct {
+	ThreadID      string
+	AgentName     string
+	AgentRole     string
+	Status        types.AgentThreadStatus
+	DiffStat      string
+	DiffFiles     []string
+	Worktree      string
+	Summary       string
+	Error         string
+	FinalMessages []types.Message
+	DurationMs    int64
+	StartedAt     time.Time
+	FinishedAt    time.Time
+}
+
+// classifyFilesFromDiffStat parses git diff --stat output to categorize files
+// as created (lines starting with "create"), deleted, or modified.
+func classifyFilesFromDiffStat(stat string, a *RunArtifact) {
+	if a == nil {
+		return
+	}
+	lines := strings.Split(stat, "\n")
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		// Example: "file.go | 10 +++++-----"
+		before, _, _ := strings.Cut(line, "|")
+		before = strings.TrimSpace(before)
+		if before == "" {
+			continue
+		}
+		// Check if this file is already in modified
+		found := false
+		for i, f := range a.FilesModified {
+			if f == before {
+				// Remove from modified, it's classified more precisely
+				a.FilesModified = append(a.FilesModified[:i], a.FilesModified[i+1:]...)
+				found = true
+				break
+			}
+		}
+		if !found {
+			// New file not in diff files list — classify by change type
+			if strings.Contains(line, "Bin 0 ->") {
+				a.FilesCreated = append(a.FilesCreated, before)
+			} else {
+				a.FilesModified = append(a.FilesModified, before)
+			}
+		}
+	}
+}
+
+// isTestOutput detects whether a tool result content contains test runner output.
+func isTestOutput(content string) bool {
+	return strings.Contains(content, "--- FAIL") ||
+		strings.Contains(content, "--- PASS") ||
+		strings.Contains(content, "ok  \t") ||
+		strings.Contains(content, "FAIL\t") ||
+		strings.Contains(content, "PASS\t") ||
+		strings.Contains(content, "Test Suites:") ||
+		strings.Contains(content, "Tests:") ||
+		strings.Contains(content, "Ran ") && strings.Contains(content, "test")
+}
+
+// truncateForArtifact caps multi-line content to maxLen characters.
+func truncateForArtifact(content string, maxLen int) string {
+	if len(content) <= maxLen {
+		return content
+	}
+	return content[:maxLen] + "\n... [truncated]"
+}
+
+// cleanSummary removes embedded diff stat blocks from the summary text
+// to avoid duplication in the artifact view.
+func cleanSummary(summary string) string {
+	// Remove "### 变更摘要" block if present
+	idx := strings.Index(summary, "### 变更摘要")
+	if idx >= 0 {
+		summary = strings.TrimSpace(summary[:idx])
+	}
+	if len(summary) > 2000 {
+		summary = summary[:2000] + "..."
+	}
+	return summary
+}

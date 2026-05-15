@@ -61,11 +61,11 @@ export function pollEvents(
   const MAX_RETRIES = 3
   const timer = setInterval(async () => {
     try {
-      const data = await api.get<{ events?: Array<{ type: string; data?: unknown }>; done?: boolean }>(
+      const data = await api.get<{ events?: Array<{ event: string; data?: unknown }>; done?: boolean }>(
         `/poll?request_id=${requestId}&after=${after}`
       )
       if (data.events) {
-        for (const ev of data.events) { handler(ev.type, (ev.data as Record<string, unknown>) || {}) }
+        for (const ev of data.events) { handler(ev.event, (ev.data as Record<string, unknown>) || {}) }
         after += data.events.length
       }
       if (data.done) { clearInterval(timer); handler('done', {}) }

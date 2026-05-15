@@ -21,7 +21,7 @@ export default function ChangesTab() {
 
   useEffect(() => {
     setLoading(true)
-    api.get<{ files?: Change[] }>('/git/diff?source=worktree')
+    api.get<{ files?: Change[] }>('/git/diff?source=all')
       .then((data) => { if (data.files) setChanges(data.files) })
       .catch(() => {}).finally(() => setLoading(false))
   }, [])

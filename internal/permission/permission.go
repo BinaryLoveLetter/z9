@@ -37,6 +37,11 @@ func NewEngine(mode types.PermissionMode) *Engine {
 	}
 }
 
+// SetMode updates the permission mode at runtime (e.g. when settings change).
+func (e *Engine) SetMode(mode types.PermissionMode) {
+	e.mode = mode
+}
+
 // AddRule 添加权限规则
 func (e *Engine) AddRule(rule types.PermissionRule) {
 	e.rules[rule.ToolName] = append(e.rules[rule.ToolName], rule)

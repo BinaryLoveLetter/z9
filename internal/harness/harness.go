@@ -358,6 +358,15 @@ func WithThreadID(threadID string) Option {
 	}
 }
 
+// WithWorkingDir sets the working directory for the harness.
+// When set, memory files (ALARIC.md, MEMORY.md), git stash transactions,
+// and auto-skill extraction become active.
+func WithWorkingDir(dir string) Option {
+	return func(h *Harness) {
+		h.state.WorkingDir = dir
+	}
+}
+
 // WithRouter sets a cheaper executor provider for simple tasks.
 func WithRouter(executor LLMProvider) Option {
 	return func(h *Harness) {

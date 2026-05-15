@@ -18,6 +18,9 @@ import CostTab from '../inspector/CostTab'
 import SnippetsTab from '../inspector/SnippetsTab'
 import RuntimeTab from '../inspector/RuntimeTab'
 import TranscriptTab from '../inspector/TranscriptTab'
+import AutomationTab from '../inspector/AutomationTab'
+import VaultTab from '../inspector/VaultTab'
+import EnvironmentTab from '../inspector/EnvironmentTab'
 import MonacoEditor from '../editor/MonacoEditor'
 import TabBar from '../editor/TabBar'
 
@@ -30,7 +33,7 @@ export default function RightContext() {
 
   // When left tree clicks a feature, open it here
   useEffect(() => {
-    const contentTabs = ['workspace','changes','goal','review','diagnostics','commands','events','agents','memory','mcp','chronicle','cost','snippets','transcript','status']
+    const contentTabs = ['workspace','changes','goal','review','diagnostics','commands','events','agents','memory','mcp','chronicle','cost','snippets','transcript','automation','vault','environment','status']
     if (contentTabs.includes(sidebarTab)) setActiveTab(sidebarTab)
   }, [sidebarTab])
 
@@ -39,7 +42,15 @@ export default function RightContext() {
     const state = useWorkspaceStore.getState()
     if (!state.activeTab || !state.openTabs[state.activeTab]) return
     try {
-      await api.post('/workspace/save', { path: state.activeTab, content: state.openTabs[state.activeTab].content })
+      const tab = state.openTabs[state.activeTab]
+      const resp = await api.post<{ ok?: boolean; hash?: string }>('/workspace/save', { path: state.activeTab, content: tab.content, base_hash: tab.hash || '' })
+      if (resp.hash) {
+        useWorkspaceStore.setState((s) => {
+          const t = s.openTabs[state.activeTab!]
+          if (t) return { openTabs: { ...s.openTabs, [state.activeTab!]: { ...t, hash: resp.hash } } }
+          return {}
+        })
+      }
       state.markTabSaved(state.activeTab)
     } catch {}
   }, [])
@@ -75,6 +86,9 @@ export default function RightContext() {
       case 'cost': return <CostTab />
       case 'snippets': return <SnippetsTab />
       case 'transcript': return <TranscriptTab />
+      case 'automation': return <AutomationTab />
+      case 'vault': return <VaultTab />
+      case 'environment': return <EnvironmentTab />
       case 'status': return <RuntimeTab />
       default: return <div className="p-4 text-xs" style={{ color: 'var(--text2)' }}>选择功能</div>
     }
@@ -84,7 +98,7 @@ export default function RightContext() {
     { id: 'editor', icon: Code2, label: '编辑器' },
     { id: 'terminal', icon: TerminalIcon, label: '终端' },
   ]
-  const contentTabs = ['workspace','changes','goal','review','diagnostics','commands','events','agents','memory','mcp','chronicle','cost','snippets','transcript','status']
+  const contentTabs = ['workspace','changes','goal','review','diagnostics','commands','events','agents','memory','mcp','chronicle','cost','snippets','transcript','automation','vault','environment','status']
   if (contentTabs.includes(activeTab) && !tabs.find(t => t.id === activeTab)) {
     tabs.push({ id: activeTab, icon: Activity, label: activeTab })
   }

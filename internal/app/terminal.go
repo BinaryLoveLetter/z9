@@ -6,12 +6,23 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"strings"
+	"sync"
 
 	"github.com/gorilla/websocket"
 )
 
 var upgrader = websocket.Upgrader{
-	CheckOrigin: func(r *http.Request) bool { return true },
+	CheckOrigin: func(r *http.Request) bool {
+		// Only allow localhost / 127.0.0.1 origins
+		origin := strings.ToLower(r.Header.Get("Origin"))
+		if origin == "" {
+			return true // same-origin requests have no Origin header
+		}
+		return strings.HasPrefix(origin, "http://localhost") ||
+			strings.HasPrefix(origin, "http://127.0.0.1") ||
+			strings.HasPrefix(origin, "http://[::1]")
+	},
 }
 
 // handleTerminal provides a WebSocket-based terminal connected to a shell.
@@ -24,7 +35,6 @@ func (s *webServer) handleTerminal(w http.ResponseWriter, r *http.Request) {
 	defer conn.Close()
 
 	var cmd *exec.Cmd
-	// Use bash on Unix, cmd on Windows
 	if isWindowsShell() {
 		cmd = exec.Command("powershell.exe", "-NoLogo", "-NoExit")
 	} else {
@@ -44,7 +54,6 @@ func (s *webServer) handleTerminal(w http.ResponseWriter, r *http.Request) {
 
 	go func() {
 		defer cmd.Process.Kill()
-		// Read from WebSocket → write to shell stdin
 		for {
 			_, msg, err := conn.ReadMessage()
 			if err != nil {
@@ -54,19 +63,23 @@ func (s *webServer) handleTerminal(w http.ResponseWriter, r *http.Request) {
 		}
 	}()
 
-	// Copy shell stdout/stderr → WebSocket
-	go io.Copy(&wsWriter{conn}, stdout)
-	go io.Copy(&wsWriter{conn}, stderr)
+	// Single writer with mutex — Gorilla WebSocket is not concurrent-safe
+	wr := &wsWriter{conn: conn}
+	go io.Copy(wr, stdout)
+	go io.Copy(wr, stderr)
 
 	cmd.Wait()
 }
 
 type wsWriter struct {
+	mu   sync.Mutex
 	conn *websocket.Conn
 }
 
 func (w *wsWriter) Write(p []byte) (int, error) {
+	w.mu.Lock()
 	err := w.conn.WriteMessage(websocket.TextMessage, p)
+	w.mu.Unlock()
 	if err != nil {
 		return 0, err
 	}

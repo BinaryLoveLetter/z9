@@ -80,7 +80,8 @@ export default function DigestTab() {
           `本次会话共 ${messages.length} 条消息，${toolCalls.length} 次工具调用。`,
           errors.length > 0 ? `⚠️ 遇到 ${errors.length} 个错误。` : '✅ 无错误。',
           tabNames.length > 0 ? `涉及 ${tabNames.length} 个文件。` : '',
-        ].filter(Boolean).join(' '),
+          gitInfo ? gitInfo : '',
+        ].filter(Boolean).join('\n'),
         whatWasDone: extractActions(messages),
         filesChanged: tabNames,
         suggestions: generateSuggestions(messages, toolCalls),
@@ -222,13 +223,13 @@ ${d.filesChanged.map((f) => `- ${f}`).join('\n') || 'N/A'}
         <div className="mt-auto pt-2 space-y-1" style={{ borderTop: '1px solid var(--border)' }}>
           <div className="font-medium mb-1" style={{ color: 'var(--text)' }}>导出</div>
           <div className="flex gap-1">
-            {[
+            {([
               ['plain', '纯文本', FileText],
               ['issue', 'Issue', ClipboardCheck],
               ['pr', 'PR 描述', GitPullRequest],
-            ].map(([fmt, label, Icon]) => (
+            ] as [string, string, React.ComponentType<{size?: number}>][]).map(([fmt, label, Icon]) => (
               <button
-                key={fmt}
+                key={fmt as string}
                 onClick={() => copyDigest(selected, fmt as 'plain' | 'issue' | 'pr')}
                 className="flex-1 flex items-center justify-center gap-1 py-1.5 rounded text-xs transition-colors hover:opacity-80"
                 style={{ background: copied === fmt ? 'var(--green)' : 'var(--bg3)', color: copied === fmt ? '#fff' : 'var(--text2)' }}>
@@ -304,7 +305,7 @@ ${d.filesChanged.map((f) => `- ${f}`).join('\n') || 'N/A'}
 function extractActions(messages: import('../../store/chatStore').ChatMessage[]): string[] {
   const actions: string[] = []
   const toolCalls = messages.filter((m) => m.role === 'tool')
-  const toolNames = [...new Set(toolCalls.map((t) => t.toolName).filter(Boolean))]
+  const toolNames = [...new Set(toolCalls.map((t) => t.toolName).filter(Boolean))] as string[]
 
   // Map tool usage to human-readable actions
   const toolActionMap: Record<string, string> = {
@@ -335,7 +336,7 @@ function generateSuggestions(
   toolCalls: import('../../store/chatStore').ChatMessage[]
 ): string[] {
   const suggestions: string[] = []
-  const toolNames = [...new Set(toolCalls.map((t) => t.toolName).filter(Boolean))]
+  const toolNames = [...new Set(toolCalls.map((t) => t.toolName).filter(Boolean))] as string[]
 
   if (toolNames.includes('bash')) {
     suggestions.push('运行测试验证改动是否正常')

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Activity, AlertTriangle, AlertCircle, GitBranch, DollarSign } from 'lucide-react'
 import { api } from '../../services/api'
+import { useSessionStore } from '../../store/sessionStore'
 import Skeleton from '../common/Skeleton'
 
 interface HealthData {
@@ -14,17 +15,17 @@ export default function HealthTab() {
   const [data, setData] = useState<HealthData | null>(null)
   const [loading, setLoading] = useState(false)
   const [cost, setCost] = useState({ session: 0, today: 0, month: 0 })
+  const sid = useSessionStore((s) => s.currentSessionId) || ''
 
   useEffect(() => {
     setLoading(true)
-    Promise.all([
-      api.get<HealthData>('/status'),
-      api.get<{ session_cost: number; today_cost: number; month_cost: number }>('/usage'),
-    ]).then(([status, usage]) => {
-      setData(status)
-      if (usage) setCost({ session: usage.session_cost || 0, today: usage.today_cost || 0, month: usage.month_cost || 0 })
-    }).catch(() => {}).finally(() => setLoading(false))
-  }, [])
+    api.get<HealthData>('/status').then(setData).catch(() => {}).finally(() => setLoading(false))
+    if (sid) {
+      api.get<{ session_cost: number; today_cost: number; month_cost: number }>(`/usage?session_id=${sid}`)
+        .then((usage) => setCost({ session: usage.session_cost || 0, today: usage.today_cost || 0, month: usage.month_cost || 0 }))
+        .catch(() => {})
+    }
+  }, [sid])
 
   if (loading) return <div className="p-2"><Skeleton lines={4} /></div>
 

@@ -14,7 +14,16 @@ async function request<T = unknown>(method: string, path: string, body?: unknown
     throw new Error(text || `HTTP ${res.status}`)
   }
   const contentType = res.headers.get('content-type')
-  if (contentType?.includes('application/json')) return res.json()
+  if (contentType?.includes('application/json')) {
+    const data = await res.json()
+    // Check for application-level error: {ok: false, error: "..."}
+    if (data && typeof data === 'object' && data.ok === false) {
+      const errMsg = (data as Record<string, unknown>).error as string || '请求失败'
+      try { document.dispatchEvent(new CustomEvent("alaric-toast", { detail: errMsg })) } catch { /* */ }
+      throw new Error(errMsg)
+    }
+    return data as T
+  }
   return { content: await res.text() } as T
 }
 
@@ -22,6 +31,7 @@ export const api = {
   get: <T = unknown>(path: string) => request<T>('GET', path),
   post: <T = unknown>(path: string, body?: unknown) => request<T>('POST', path, body),
   delete: <T = unknown>(path: string) => request<T>('DELETE', path),
+  put: <T = unknown>(path: string, body?: unknown) => request<T>('PUT', path, body),
   postForm: async (path: string, body: Record<string, string>) => {
     const token = localStorage.getItem('alaric_token') || ''
     const fd = new FormData()

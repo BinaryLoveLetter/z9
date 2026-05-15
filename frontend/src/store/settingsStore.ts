@@ -5,6 +5,7 @@ export type ApprovalMode = 'manual' | 'review-only' | 'auto'
 interface SettingsState {
   // Appearance
   theme: 'dark' | 'light'
+  themeAuto: boolean
   // Layout
   inspectorCollapsed: boolean
   terminalVisible: boolean
@@ -13,6 +14,10 @@ interface SettingsState {
   mobileSidebarOpen: boolean
   mobileInspectorOpen: boolean
   isMobile: boolean
+
+  // Preferences
+  desktopNotify: boolean
+  verboseTools: boolean
 
   // Feature toggles (synced with server .alaric/settings.json)
   storylineEnabled: boolean
@@ -26,6 +31,12 @@ interface SettingsState {
   workshopEnabled: boolean
   memoryEnabled: boolean
   releaseNotesEnabled: boolean
+
+  // Feature toggles (UI-only)
+  diffEditorEnabled: boolean
+  onboardingEnabled: boolean
+  contextMenuEnabled: boolean
+  dataExportEnabled: boolean
 
   // Zen mode
   zenMode: boolean
@@ -46,7 +57,7 @@ interface SettingsState {
   setMobileSidebarOpen: (v: boolean) => void
   setMobileInspectorOpen: (v: boolean) => void
   setIsMobile: (v: boolean) => void
-  toggleSetting: (key: string) => void
+  toggleSetting: (key: keyof SettingsState) => void
   setApprovalMode: (mode: ApprovalMode) => void
   // Sync from server
   loadFromServer: () => Promise<void>
@@ -86,7 +97,7 @@ function postSettings(patch: Record<string, unknown>) {
   })
 }
 
-export const useSettingsStore = create<SettingsState>((set, get) => ({
+export const useSettingsStore = create<SettingsState>((set) => ({
   // Appearance / Layout — local only (no server sync needed)
   theme: (localStorage.getItem('alaric-theme') as 'dark' | 'light') || 'dark',
   themeAuto: localStorage.getItem("alaric-theme-auto") === "true",
@@ -123,21 +134,25 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   setMobileInspectorOpen: (v) => set(() => ({ mobileInspectorOpen: v, mobileSidebarOpen: false })),
   setIsMobile: (v) => set({ isMobile: v }),
 
-  // Toggle a feature flag — updates local state AND syncs to server file
-  toggleSetting: (key) =>
-    set((s) => {
-      const val = s[key as keyof SettingsState]
-      if (typeof val !== 'boolean') return {}
-      const next = !val
-      // Sync to server (fire-and-forget)
-      postSettings({ [key.replace(/Enabled$/, '_enabled').replace(/[A-Z]/g, (c) => '_' + c.toLowerCase())]: next })
-        .catch(() => {})
-      return { [key]: next } as Partial<SettingsState>
-    }),
+  // Toggle a feature flag — syncs to server, reverts local state on failure
+  toggleSetting: (key) => {
+    const state = useSettingsStore.getState()
+    const val = state[key]
+    if (typeof val !== 'boolean') return
+    const next = !val
+    const serverKey = String(key).replace(/Enabled$/, '_enabled').replace(/[A-Z]/g, (c: string) => '_' + c.toLowerCase())
+    set({ [key]: next } as Partial<SettingsState>)
+    postSettings({ [serverKey]: next }).then((res) => {
+      if (!res.ok) set({ [key]: val as never } as Partial<SettingsState>)
+    }).catch(() => { set({ [key]: val as never } as Partial<SettingsState>) })
+  },
 
   setApprovalMode: (mode) => {
-    postSettings({ approval_mode: mode }).catch(() => {})
+    const prev = useSettingsStore.getState().approvalMode
     set({ approvalMode: mode })
+    postSettings({ approval_mode: mode }).then((res) => {
+      if (!res.ok) set({ approvalMode: prev })
+    }).catch(() => { set({ approvalMode: prev }) })
   },
 
   // Load settings from server on startup

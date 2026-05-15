@@ -3,6 +3,8 @@ import { Zap, MessageSquare, Wrench, AlertCircle } from 'lucide-react'
 import { api } from '../../services/api'
 import Skeleton from '../common/Skeleton'
 
+import { useSessionStore } from '../../store/sessionStore'
+
 interface SessionEvent {
   id: string
   type: string
@@ -14,13 +16,15 @@ interface SessionEvent {
 export default function EventsTab() {
   const [events, setEvents] = useState<SessionEvent[]>([])
   const [loading, setLoading] = useState(false)
+  const sid = useSessionStore((s) => s.currentSessionId) || ''
 
   useEffect(() => {
+    if (!sid) return
     setLoading(true)
-    api.get<{ events?: SessionEvent[] }>('/session/events?limit=50').then((data) => {
+    api.get<{ events?: SessionEvent[] }>(`/session/events?session_id=${sid}&limit=50`).then((data) => {
       if (data.events) setEvents(data.events)
     }).catch(() => {}).finally(() => setLoading(false))
-  }, [])
+  }, [sid])
 
   const eventIcon = (type: string) => {
     if (type.includes('tool')) return <Wrench size={10} />

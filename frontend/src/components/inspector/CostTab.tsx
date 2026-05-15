@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { DollarSign, TrendingUp, BarChart3 } from 'lucide-react'
 import { api } from '../../services/api'
+import { useSessionStore } from '../../store/sessionStore'
 import Skeleton from '../common/Skeleton'
 
 interface CostData {
@@ -12,11 +13,13 @@ interface CostData {
 export default function CostTab() {
   const [data, setData] = useState<CostData | null>(null)
   const [loading, setLoading] = useState(false)
+  const sid = useSessionStore((s) => s.currentSessionId) || ''
 
   useEffect(() => {
+    if (!sid) { setLoading(false); return }
     setLoading(true)
-    api.get<CostData>('/usage').then(setData).catch(() => {}).finally(() => setLoading(false))
-  }, [])
+    api.get<CostData>(`/usage?session_id=${sid}`).then(setData).catch(() => {}).finally(() => setLoading(false))
+  }, [sid])
 
   if (loading) return <div className="p-2"><Skeleton lines={4} /></div>
   if (!data) return <div className="p-4 text-xs text-center" style={{ color: 'var(--text2)' }}>暂无数据</div>

@@ -90,9 +90,15 @@ export default function InputArea() {
     addMessage({ id: '', role: 'assistant', content: '', isStreaming: true })
 
     try {
-      const data: Record<string, unknown> = await api.post('/start', { message: text })
+      const sid = useSessionStore.getState().currentSessionId || ''
+      const data: Record<string, unknown> = await api.post('/start', { session_id: sid, message: text })
       const requestId = data.request_id as string
+      const sessionId = data.session_id as string
       setCurReq(requestId)
+      // Sync session_id to sessionStore
+      if (sessionId) {
+        useSessionStore.setState((s) => ({ currentSessionId: sessionId, sessions: s.sessions.some((x) => x.id === sessionId) ? s.sessions : [...s.sessions, { id: sessionId, title: text.slice(0, 30), messageCount: 1, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }] }))
+      }
 
       let streamingContent = ''
       const handleEvent = (event: string, payload: Record<string, unknown>) => {
@@ -101,7 +107,15 @@ export default function InputArea() {
             const deltaText = (payload.text || payload.delta || '') as string
             if (deltaText) {
               streamingContent += deltaText
-              appendToLastMessage(deltaText)
+              // Append to last streaming assistant (not tool results)
+              const dlMsgs = useChatStore.getState().messages
+              for (let i = dlMsgs.length - 1; i >= 0; i--) {
+                if (dlMsgs[i].role === 'assistant' && dlMsgs[i].isStreaming) {
+                  dlMsgs[i] = { ...dlMsgs[i], content: dlMsgs[i].content + deltaText }
+                  useChatStore.setState({ messages: dlMsgs })
+                  break
+                }
+              }
             }
             break
           }
@@ -138,7 +152,15 @@ export default function InputArea() {
           }
           case 'content_done':
           case 'done': {
-            useChatStore.getState().updateLastMessage(streamingContent || ' ')
+            // Update last streaming assistant message (not tool results)
+            const msgs = useChatStore.getState().messages
+            for (let i = msgs.length - 1; i >= 0; i--) {
+              if (msgs[i].role === 'assistant' && msgs[i].isStreaming) {
+                msgs[i] = { ...msgs[i], content: streamingContent || ' ', isStreaming: false }
+                useChatStore.setState({ messages: msgs })
+                break
+              }
+            }
             setStreaming(false)
             setRunning(false)
             setCurReq(null)
@@ -147,17 +169,18 @@ export default function InputArea() {
             trackMessages(useChatStore.getState().messages.length)
             // Auto-generate digest report
             document.dispatchEvent(new CustomEvent('alaric-digest-auto'))
+            // Auto-generate title from first user message
+            const latestMsgs = useChatStore.getState().messages
+            const firstUser = latestMsgs.find((m) => m.role === 'user')
             // Desktop notification (if enabled)
             if (useSettingsStore.getState().desktopNotify && document.hidden) {
               const taskTitle = firstUser?.content?.slice(0, 60) || '任务完成'
               showDesktopNotification('Alaric', `✅ ${taskTitle}`)
             }
-            // Auto-generate title from first user message
-            const msgs = useChatStore.getState().messages
-            const firstUser = msgs.find((m) => m.role === 'user')
             if (firstUser?.content) {
               const title = firstUser.content.slice(0, 30).replace(/\n/g, ' ')
-              api.post('/session/title', { session_id: '', title }).catch(() => {})
+              const sid2 = useSessionStore.getState().currentSessionId || ''
+              api.post('/session/title', { session_id: sid2, title }).catch(() => {})
             }
             break
           }
@@ -189,7 +212,14 @@ export default function InputArea() {
         (event: string, data: unknown) => handleEvent(event, (data as Record<string, unknown>) || {}),
         () => {
           if (streamingContent) {
-            useChatStore.getState().updateLastMessage(streamingContent)
+            const closeMsgs = useChatStore.getState().messages
+            for (let i = closeMsgs.length - 1; i >= 0; i--) {
+              if (closeMsgs[i].role === 'assistant' && closeMsgs[i].isStreaming) {
+                closeMsgs[i] = { ...closeMsgs[i], content: streamingContent, isStreaming: false }
+                useChatStore.setState({ messages: closeMsgs })
+                break
+              }
+            }
           }
           setStreaming(false)
           setRunning(false)

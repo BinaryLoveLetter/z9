@@ -1,0 +1,256 @@
+package git
+
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// helpers
+func initGitRepo(t *testing.T, dir string) {
+	runGit(t, dir, "init")
+	runGit(t, dir, "config", "user.email", "test@test.com")
+	runGit(t, dir, "config", "user.name", "Test")
+}
+
+func runGit(t *testing.T, dir string, args ...string) {
+	cmd := exec.Command("git", args...)
+	cmd.Dir = dir
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("git %s: %v\n%s", strings.Join(args, " "), err, string(out))
+	}
+}
+
+// ============================================================================
+// Branch
+// ============================================================================
+
+func TestCreateBranch(t *testing.T) {
+	dir := t.TempDir()
+	initGitRepo(t, dir)
+	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a"), 0644)
+	runGit(t, dir, "add", "a.txt")
+	runGit(t, dir, "commit", "-m", "init")
+
+	if err := CreateBranch(dir, "feature/test"); err != nil {
+		t.Fatalf("CreateBranch: %v", err)
+	}
+	branch, err := CurrentBranch(dir)
+	if err != nil {
+		t.Fatalf("CurrentBranch: %v", err)
+	}
+	if branch != "feature/test" {
+		t.Errorf("expected branch 'feature/test', got %q", branch)
+	}
+}
+
+func TestCreateBranch_AlreadyExists(t *testing.T) {
+	dir := t.TempDir()
+	initGitRepo(t, dir)
+	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a"), 0644)
+	runGit(t, dir, "add", "a.txt")
+	runGit(t, dir, "commit", "-m", "init")
+	_ = CreateBranch(dir, "feature/test")
+
+	if err := CreateBranch(dir, "feature/test"); err == nil {
+		t.Error("expected error for existing branch")
+	}
+}
+
+func TestCreateBranch_EmptyName(t *testing.T) {
+	if err := CreateBranch("/tmp", ""); err == nil {
+		t.Error("expected error for empty name")
+	}
+}
+
+// ============================================================================
+// Stage & Commit
+// ============================================================================
+
+func TestStageAllAndCommit(t *testing.T) {
+	dir := t.TempDir()
+	initGitRepo(t, dir)
+	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a"), 0644)
+	runGit(t, dir, "add", "a.txt")
+	runGit(t, dir, "commit", "-m", "init")
+
+	// Make a change
+	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("modified"), 0644)
+
+	if err := StageAll(dir); err != nil {
+		t.Fatalf("StageAll: %v", err)
+	}
+
+	has, err := HasStagedChanges(dir)
+	if err != nil {
+		t.Fatalf("HasStagedChanges: %v", err)
+	}
+	if !has {
+		t.Error("expected staged changes")
+	}
+
+	// Commit should pass (no secrets in this content)
+	if err := Commit(dir, "test: modify a.txt"); err != nil {
+		t.Fatalf("Commit: %v", err)
+	}
+
+	// After commit, no staged changes
+	has, _ = HasStagedChanges(dir)
+	if has {
+		t.Error("expected no staged changes after commit")
+	}
+}
+
+func TestCommit_NoStagedChanges(t *testing.T) {
+	dir := t.TempDir()
+	initGitRepo(t, dir)
+	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a"), 0644)
+	runGit(t, dir, "add", "a.txt")
+	runGit(t, dir, "commit", "-m", "init")
+
+	if err := Commit(dir, "empty commit"); err == nil {
+		t.Error("expected error for no staged changes")
+	}
+}
+
+func TestHasUnstagedChanges(t *testing.T) {
+	dir := t.TempDir()
+	initGitRepo(t, dir)
+	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a"), 0644)
+	runGit(t, dir, "add", "a.txt")
+	runGit(t, dir, "commit", "-m", "init")
+
+	// No changes initially
+	has, err := HasUnstagedChanges(dir)
+	if err != nil {
+		t.Fatalf("HasUnstagedChanges: %v", err)
+	}
+	if has {
+		t.Error("expected no unstaged changes")
+	}
+
+	// Make a change
+	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("modified"), 0644)
+	has, _ = HasUnstagedChanges(dir)
+	if !has {
+		t.Error("expected unstaged changes")
+	}
+}
+
+// ============================================================================
+// Secret scanning
+// ============================================================================
+
+func TestScanStagedForSecrets_CleanContent(t *testing.T) {
+	dir := t.TempDir()
+	initGitRepo(t, dir)
+	os.WriteFile(filepath.Join(dir, "main.go"), []byte("package main\n\nfunc main() {}"), 0644)
+	runGit(t, dir, "add", "main.go")
+	runGit(t, dir, "commit", "-m", "init")
+
+	// Modify with clean content
+	os.WriteFile(filepath.Join(dir, "main.go"), []byte("package main\n\nfunc main() { println(\"hello\") }"), 0644)
+	runGit(t, dir, "add", "main.go")
+
+	if err := ScanStagedForSecrets(dir); err != nil {
+		t.Errorf("expected no secrets, got: %v", err)
+	}
+}
+
+func TestScanStagedForSecrets_APIKey(t *testing.T) {
+	dir := t.TempDir()
+	initGitRepo(t, dir)
+	os.WriteFile(filepath.Join(dir, "main.go"), []byte("package main"), 0644)
+	runGit(t, dir, "add", "main.go")
+	runGit(t, dir, "commit", "-m", "init")
+
+	// Add an API key
+	os.WriteFile(filepath.Join(dir, "main.go"), []byte("package main\n\nconst key = \"sk-proj-deadbeef1234567890abcdef\"\n"), 0644)
+	runGit(t, dir, "add", "main.go")
+
+	if err := ScanStagedForSecrets(dir); err == nil {
+		t.Error("expected secrets detected for API key")
+	}
+}
+
+func TestScanStagedForSecrets_SensitiveFile(t *testing.T) {
+	dir := t.TempDir()
+	initGitRepo(t, dir)
+	os.WriteFile(filepath.Join(dir, "app.go"), []byte("package main"), 0644)
+	runGit(t, dir, "add", "app.go")
+	runGit(t, dir, "commit", "-m", "init")
+
+	// Try to stage a .env file
+	os.WriteFile(filepath.Join(dir, ".env"), []byte("PORT=3000"), 0644)
+	runGit(t, dir, "add", ".env")
+
+	if err := ScanStagedForSecrets(dir); err == nil {
+		t.Error("expected secrets detected for .env file")
+	}
+}
+
+func TestFindSecrets_InCode(t *testing.T) {
+	tests := []struct {
+		content  string
+		hasSecret bool
+	}{
+		{"func main() {}", false},
+		{"const key = \"sk-abc123def456ghi789jkl\"", true},
+		{"ghp_abcdefghijklmnopqrstuvwxyz1234567890", true},
+		{"api_key: 'normal config'", false},
+		{"api_key: 'sk-proj-longsecretkeyhere'", true},
+	}
+	for _, tt := range tests {
+		found := findSecrets(tt.content)
+		if tt.hasSecret && len(found) == 0 {
+			t.Errorf("expected secrets in: %s", tt.content)
+		}
+		if !tt.hasSecret && len(found) > 0 {
+			t.Errorf("unexpected secrets in: %s", tt.content)
+		}
+	}
+}
+
+func TestIsSensitiveFile(t *testing.T) {
+	tests := []struct {
+		name     string
+		sensitive bool
+	}{
+		{"main.go", false},
+		{".env", true},
+		{"app.env.local", true},
+		{"id_rsa", true},
+		{"server.key", true},
+		{"config.yml", false},
+	}
+	for _, tt := range tests {
+		if got := isSensitiveFile(tt.name); got != tt.sensitive {
+			t.Errorf("isSensitiveFile(%q) = %v, want %v", tt.name, got, tt.sensitive)
+		}
+	}
+}
+
+// ============================================================================
+// PR / URL parsing
+// ============================================================================
+
+func TestParseOwnerRepo(t *testing.T) {
+	tests := []struct {
+		url  string
+		want string
+	}{
+		{"git@github.com:owner/repo.git", "owner/repo"},
+		{"https://github.com/owner/repo.git", "owner/repo"},
+		{"https://github.com/owner/repo", "owner/repo"},
+		{"git@gitlab.com:other/repo.git", ""},
+	}
+	for _, tt := range tests {
+		got := parseOwnerRepo(tt.url)
+		if got != tt.want {
+			t.Errorf("parseOwnerRepo(%q) = %q, want %q", tt.url, got, tt.want)
+		}
+	}
+}

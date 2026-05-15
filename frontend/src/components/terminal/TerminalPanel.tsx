@@ -98,12 +98,22 @@ export default function TerminalPanel() {
     })
   }, [terminalVisible, connect])
 
-  useEffect(() => () => {
-    dataDisposerRef.current?.dispose()
-    wsRef.current?.close()
-    termRef.current?.dispose()
-    termRef.current = null
-  }, [])
+  // Cleanup on hide or unmount
+  useEffect(() => {
+    if (!terminalVisible) {
+      dataDisposerRef.current?.dispose()
+      wsRef.current?.close()
+      termRef.current?.dispose()
+      termRef.current = null
+      setConnected(false)
+    }
+    return () => {
+      dataDisposerRef.current?.dispose()
+      wsRef.current?.close()
+      termRef.current?.dispose()
+      termRef.current = null
+    }
+  }, [terminalVisible])
 
   if (!terminalVisible) return null
 

@@ -3,6 +3,7 @@ package agent
 import (
 	"context"
 	"fmt"
+	"log"
 	"strings"
 	"sync"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"github.com/alaric-ai/alaric/internal/harness"
 	"github.com/alaric-ai/alaric/internal/tools"
 	"github.com/alaric-ai/alaric/internal/types"
+	"github.com/alaric-ai/alaric/internal/worktree"
 )
 
 // AgentResult 子 Agent 执行结果
@@ -49,6 +51,10 @@ type Orchestrator struct {
 	db         *db.DB
 	mailbox    *Mailbox
 	governance GovernancePolicy
+	// Worktree isolation (optional). When set, each spawned agent runs in its own
+	// git worktree so that concurrent agents don't step on each other's files.
+	worktreeMgr  *worktree.Manager
+	toolsFactory func(workDir string) []tools.Tool // creates tools for a given worktree
 }
 
 // NewOrchestrator 创建编排器
@@ -74,6 +80,17 @@ func (o *Orchestrator) SetGovernancePolicy(policy GovernancePolicy) {
 	o.governance = policy.Normalize()
 }
 
+// SetWorktreeManager enables per-agent git worktree isolation.
+// toolsFactory is called with each worktree's path to create tool instances
+// that operate within that isolated directory.
+func (o *Orchestrator) SetWorktreeManager(mgr *worktree.Manager, factory func(workDir string) []tools.Tool) {
+	if o == nil {
+		return
+	}
+	o.worktreeMgr = mgr
+	o.toolsFactory = factory
+}
+
 // GovernancePolicy returns the normalized run-level policy.
 func (o *Orchestrator) GovernancePolicy() GovernancePolicy {
 	if o == nil {
@@ -84,6 +101,10 @@ func (o *Orchestrator) GovernancePolicy() GovernancePolicy {
 
 // Spawn 启动一个子 Agent 线程
 // 注册到 Registry → 写入 agent_threads 表 → 启动独立 Harness goroutine
+//
+// When worktree isolation is configured (via SetWorktreeManager), each agent gets
+// its own git worktree at .alaric/worktrees/{threadID}. Tools are created against
+// that worktree so concurrent agents don't step on each other's files.
 func (o *Orchestrator) Spawn(
 	provider harness.LLMProvider,
 	allTools []tools.Tool,
@@ -134,6 +155,21 @@ func (o *Orchestrator) Spawn(
 	}
 	guard.Commit()
 
+	// ── Worktree isolation (Phase A) ──
+	var wtPath string
+	agentTools := allTools
+	harnessOpts := []harness.Option{harness.WithThreadID(threadID)}
+
+	if o.worktreeMgr != nil && o.toolsFactory != nil {
+		wtPath, err = o.worktreeMgr.Create(threadID)
+		if err != nil {
+			o.registry.Unregister(state.ID)
+			return nil, nil, fmt.Errorf("create worktree failed: %w", err)
+		}
+		agentTools = o.toolsFactory(wtPath)
+		harnessOpts = append(harnessOpts, harness.WithWorkingDir(wtPath))
+	}
+
 	var threadRec *types.AgentThread
 	if o.db != nil {
 		threadRec = &types.AgentThread{
@@ -146,6 +182,9 @@ func (o *Orchestrator) Spawn(
 		}
 		if err := o.db.CreateAgentThread(threadRec); err != nil {
 			o.registry.Unregister(state.ID)
+			if wtPath != "" {
+				o.worktreeMgr.Remove(wtPath)
+			}
 			return nil, nil, fmt.Errorf("create agent thread record failed: %w", err)
 		}
 	}
@@ -153,11 +192,11 @@ func (o *Orchestrator) Spawn(
 	systemPrompt := profile.SystemPrompt + "\n\n任务: " + task
 
 	h := harness.New(
-		provider, systemPrompt, allTools,
+		provider, systemPrompt, agentTools,
 		o.db, sessionID,
 		maxTurns, maxToolCallsPerTurn,
 		permMode, permChecker,
-		harness.WithThreadID(threadID),
+		harnessOpts...,
 	)
 
 	governance := o.GovernancePolicy()
@@ -166,6 +205,16 @@ func (o *Orchestrator) Spawn(
 	go func() {
 		defer o.registry.Unregister(state.ID)
 		defer parentCancel()
+
+		// ── Worktree cleanup: keep if there are changes to review ──
+		needsCleanup := true
+		defer func() {
+			if needsCleanup && wtPath != "" {
+				if err := o.worktreeMgr.Remove(wtPath); err != nil {
+					log.Printf("[agent] worktree cleanup failed for %s: %v", threadID, err)
+				}
+			}
+		}()
 
 		state.SetStatus(StatusRunning)
 		if o.db != nil && threadRec != nil {
@@ -207,6 +256,50 @@ func (o *Orchestrator) Spawn(
 			if summary == "" {
 				summary = task + " — 已完成"
 			}
+		}
+
+		// ── Build RunArtifact ──
+		var diffStat string
+		var diffFiles []string
+		if wtPath != "" && o.worktreeMgr != nil {
+			if ds, err := o.worktreeMgr.DiffStat(wtPath); err == nil {
+				diffStat = ds
+				if ds != "" {
+					summary = summary + "\n\n### 变更摘要\n```\n" + ds + "\n```"
+				}
+			}
+			if df, err := o.worktreeMgr.DiffFiles(wtPath); err == nil {
+				diffFiles = df
+				if len(df) > 0 {
+					needsCleanup = false // keep worktree for review
+					if summary == "" {
+						summary = fmt.Sprintf("修改 %d 个文件", len(df))
+					}
+				}
+			}
+		}
+		artifact := BuildRunArtifact(ArtifactParams{
+			ThreadID:      threadID,
+			AgentName:     profile.Name,
+			AgentRole:     profile.Role,
+			Status:        threadStatus,
+			DiffStat:      diffStat,
+			DiffFiles:     diffFiles,
+			Worktree:      wtPath,
+			Summary:       summary,
+			Error:         errMsg,
+			FinalMessages: finalMsgs,
+			DurationMs:    elapsed.Milliseconds(),
+			StartedAt:     start,
+			FinishedAt:    time.Now(),
+		})
+		if o.db != nil {
+			o.db.AppendSessionEvent(&types.SessionEvent{
+				SessionID: sessionID,
+				ThreadID:  threadID,
+				Type:      types.SessionEventRunArtifact,
+				Data:      artifact,
+			})
 		}
 
 		if timeout && o.db != nil {
@@ -414,6 +507,8 @@ func stringsJoin(lines []string, sep string) string {
 // ============================================================================
 
 // SpawnSync 同步启动子 Agent，返回最终消息和错误
+// When worktree isolation is configured, creates a per-agent worktree and
+// per-agent tools that are cleaned up before returning.
 func (o *Orchestrator) SpawnSync(
 	provider harness.LLMProvider,
 	allTools []tools.Tool,
@@ -464,6 +559,29 @@ func (o *Orchestrator) SpawnSync(
 	}
 	guard.Commit()
 
+	// ── Worktree isolation ──
+	var wtPath string
+	agentTools := allTools
+	harnessOpts := []harness.Option{harness.WithThreadID(threadID)}
+	syncNeedsCleanup := true
+
+	if o.worktreeMgr != nil && o.toolsFactory != nil {
+		wtPath, err = o.worktreeMgr.Create(threadID)
+		if err != nil {
+			o.registry.Unregister(state.ID)
+			return nil, nil, nil, fmt.Errorf("create worktree failed: %w", err)
+		}
+		agentTools = o.toolsFactory(wtPath)
+		harnessOpts = append(harnessOpts, harness.WithWorkingDir(wtPath))
+		defer func() {
+			if syncNeedsCleanup {
+				if rmErr := o.worktreeMgr.Remove(wtPath); rmErr != nil {
+					log.Printf("[agent] worktree cleanup failed for %s: %v", threadID, rmErr)
+				}
+			}
+		}()
+	}
+
 	var threadRec *types.AgentThread
 	if o.db != nil {
 		threadRec = &types.AgentThread{
@@ -483,11 +601,11 @@ func (o *Orchestrator) SpawnSync(
 	systemPrompt := profile.SystemPrompt + "\n\n任务: " + task
 
 	h := harness.New(
-		provider, systemPrompt, allTools,
+		provider, systemPrompt, agentTools,
 		o.db, sessionID,
 		maxTurns, maxToolCallsPerTurn,
 		permMode, permChecker,
-		harness.WithThreadID(threadID),
+		harnessOpts...,
 	)
 
 	governance := o.GovernancePolicy()
@@ -534,6 +652,45 @@ func (o *Orchestrator) SpawnSync(
 		if summary == "" {
 			summary = task + " — 已完成"
 		}
+	}
+
+	// ── Build RunArtifact ──
+	var syncDiffStat string
+	var syncDiffFiles []string
+	if wtPath != "" && o.worktreeMgr != nil {
+		if ds, dErr := o.worktreeMgr.DiffStat(wtPath); dErr == nil && ds != "" {
+			syncDiffStat = ds
+			summary = summary + "\n\n### 变更摘要\n```\n" + ds + "\n```"
+		}
+		if df, dErr := o.worktreeMgr.DiffFiles(wtPath); dErr == nil {
+			syncDiffFiles = df
+			if len(df) > 0 {
+				syncNeedsCleanup = false // keep worktree for review
+			}
+		}
+	}
+	syncArtifact := BuildRunArtifact(ArtifactParams{
+		ThreadID:      threadID,
+		AgentName:     profile.Name,
+		AgentRole:     profile.Role,
+		Status:        threadStatus,
+		DiffStat:      syncDiffStat,
+		DiffFiles:     syncDiffFiles,
+		Worktree:      wtPath,
+		Summary:       summary,
+		Error:         errMsg,
+		FinalMessages: finalMsgs,
+		DurationMs:    elapsed.Milliseconds(),
+		StartedAt:     start,
+		FinishedAt:    time.Now(),
+	})
+	if o.db != nil {
+		o.db.AppendSessionEvent(&types.SessionEvent{
+			SessionID: sessionID,
+			ThreadID:  threadID,
+			Type:      types.SessionEventRunArtifact,
+			Data:      syncArtifact,
+		})
 	}
 
 	state.SetStatus(StatusStopped)

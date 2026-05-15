@@ -39,7 +39,7 @@ interface ChatState {
 let msgId = 0
 const nextId = () => `msg-${++msgId}`
 
-export const useChatStore = create<ChatState>((set) => ({
+export const useChatStore = create<ChatState>((set, get) => ({
   messages: [],
   input: '',
   running: false,
@@ -78,7 +78,7 @@ export const useChatStore = create<ChatState>((set) => ({
   setActiveGoalId: (id) => set({ activeGoalId: id }),
   clearMessages: () => set({ messages: [] }),
   recallLastUserMessage: () => {
-    const msgs = useChatStore.getState().messages
+    const msgs = get().messages
     for (let i = msgs.length - 1; i >= 0; i--) {
       if (msgs[i].role === 'user') {
         const content = msgs[i].content

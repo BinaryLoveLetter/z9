@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/alaric-ai/alaric/internal/agent"
+	"github.com/alaric-ai/alaric/internal/automation"
 	"github.com/alaric-ai/alaric/internal/commands"
 	"github.com/alaric-ai/alaric/internal/config"
 	"github.com/alaric-ai/alaric/internal/db"
@@ -33,6 +34,7 @@ import (
 	"github.com/alaric-ai/alaric/internal/tools"
 	"github.com/alaric-ai/alaric/internal/types"
 	"github.com/alaric-ai/alaric/internal/vault"
+	"github.com/alaric-ai/alaric/internal/worktree"
 )
 
 // ============================================================================
@@ -50,6 +52,9 @@ type App struct {
 	AgentRegistry     *agent.Registry
 	AgentMailbox      *agent.Mailbox
 	AgentOrchestrator *agent.Orchestrator
+	WorktreeManager   *worktree.Manager // per-agent git worktree isolation
+	AutomationStore   *automation.Store // cron-triggered automation schedules
+	automationStop    func()           // stops cron loop
 	GoalManager       *goal.GoalManager
 	GoalScheduler     *goal.Scheduler
 	CommandServices   *commands.ServiceContext
@@ -151,6 +156,13 @@ func New(cfg *config.Config) (*App, error) {
 	app.AgentRegistry = agent.NewRegistry()
 	app.AgentMailbox = agent.NewMailbox()
 	app.AgentOrchestrator = agent.NewOrchestrator(app.AgentRegistry, app.DB)
+	// Wire worktree isolation: each spawned agent runs in its own git worktree
+	if cfg.WorkingDir != "" {
+		if wm, err := worktree.NewManager(cfg.WorkingDir); err == nil {
+			app.WorktreeManager = wm
+			app.AgentOrchestrator.SetWorktreeManager(wm, app.AllToolsForDir)
+		}
+	}
 	app.GoalManager = goal.NewManager()
 	app.GoalScheduler = goal.NewScheduler(app.GoalManager, 30*time.Second)
 	app.SkillManager = skills.NewManager(projectSkillRoots(cfg.WorkingDir, cfg.SkillRoots), 12000)
@@ -169,6 +181,12 @@ func New(cfg *config.Config) (*App, error) {
 	app.CommandRegistry.RegisterAll(commands.BuiltinCommands(app.CommandServices))
 	app.GoalScheduler.SetRunner(app.runScheduledGoal)
 	app.GoalScheduler.Start()
+
+	// 9. Automation store & cron loop
+	if store, err := automation.NewStore(filepath.Join(cfg.DataDir, "automations")); err == nil {
+		app.AutomationStore = store
+		app.automationStop = automation.StartCronLoop(store, app.enqueueAutomationGoal)
+	}
 
 	// 加载 Plugin 插件
 	app.PluginRegistry = alaricplugin.NewRegistry()
@@ -244,6 +262,20 @@ func (a *App) AllTools() []tools.Tool {
 		return nil
 	}
 	tls := tools.BuiltinTools(a.Config.WorkingDir)
+	if a.MCPManager != nil {
+		tls = append(tls, a.MCPManager.Tools()...)
+	}
+	return tls
+}
+
+// AllToolsForDir is the factory used by the orchestrator to create per-agent
+// tool instances bound to a specific worktree directory. MCP tools are shared
+// (they don't depend on a working directory).
+func (a *App) AllToolsForDir(workDir string) []tools.Tool {
+	if a == nil {
+		return nil
+	}
+	tls := tools.BuiltinTools(workDir)
 	if a.MCPManager != nil {
 		tls = append(tls, a.MCPManager.Tools()...)
 	}
@@ -674,6 +706,7 @@ func (a *App) bindGoalFromMetadata(metadata map[string]any, sessionID string) er
 func goalInfoFromSnapshot(snap goal.Snapshot, sessionID string) commands.GoalInfo {
 	return commands.GoalInfo{
 		ID:            snap.ID,
+		ParentID:      snap.ParentID,
 		SessionID:     sessionID,
 		Description:   snap.Description,
 		Status:        string(snap.Status),
@@ -1333,6 +1366,30 @@ func mcpSummaryForCommands(manager *mcp.Manager) commands.MCPSummary {
 	return out
 }
 
+// enqueueAutomationGoal creates a Goal from an automation and enqueues it.
+func (a *App) enqueueAutomationGoal(am automation.Automation) error {
+	budget := am.GoalBudget
+	if budget == 0 {
+		budget = 100000
+	}
+	g := a.GoalManager.Create(am.Name+": "+am.GoalPrompt, uint32(budget), 0)
+	if g == nil {
+		return fmt.Errorf("goal manager create failed")
+	}
+	g.ParentID = am.ID
+
+	// Bind a session so runScheduledGoal can execute
+	session, err := a.DB.CreateSession(nil, am.Name)
+	if err != nil {
+		return fmt.Errorf("create automation session: %w", err)
+	}
+	if err := a.saveGoal(g, session.ID); err != nil {
+		return fmt.Errorf("save automation goal: %w", err)
+	}
+	a.GoalScheduler.Enqueue(g.ID)
+	return nil
+}
+
 func (a *App) runScheduledGoal(ctx context.Context, item goal.ScheduledGoal) error {
 	if a == nil {
 		return fmt.Errorf("app unavailable")
@@ -1365,10 +1422,15 @@ func (a *App) runScheduledGoal(ctx context.Context, item goal.ScheduledGoal) err
 			types.TextContent{Text: prompt},
 		},
 	}
-	_, err = h.Run(ctx, []types.Message{userMsg})
-	a.finishGoalFromMetadata(map[string]any{"goal_id": info.ID}, err)
-	if err != nil {
-		return err
+	_, runErr := h.Run(ctx, []types.Message{userMsg})
+	a.finishGoalFromMetadata(map[string]any{"goal_id": info.ID}, runErr)
+
+	// Record completion in automation store if this goal came from an automation
+	if a.AutomationStore != nil && info.ParentID != "" {
+		a.AutomationStore.RecordRun(info.ParentID, runErr)
+	}
+	if runErr != nil {
+		return runErr
 	}
 	return nil
 }

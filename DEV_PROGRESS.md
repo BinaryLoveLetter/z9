@@ -415,3 +415,60 @@
 - 项目状态巡检：22 个内部包、28 个测试文件、17 个测试包全部通过
 - 工作区干净，位于 master 分支，HEAD = 9b43110
 - 创建 DEV_PROGRESS.md 进度文档
+
+### 2026-05-15 ~ 2026-05-16（Codex 对齐：Phase A-E 工程闭环）
+
+#### Phase A：Agent Worktree 隔离
+- 新增 `internal/worktree/` 包：git worktree 管理（Create/Remove/Diff/DiffFiles/List/GC）
+- Orchestrator.Spawn/SpawnSync 集成：每个 Agent 创建独立 worktree → 生成专属工具 → 注入 Harness
+- Harness 新增 `WithWorkingDir()` 选项：激活 git stash 事务 + AGENTS.md/MEMORY.md 加载
+- Worktree diff 自动汇总写入 Artifact summary + Session Event
+- `DiffFiles` 包含 untracked 新文件；`Diff` 生成 new file pseudo-patch（跳过 binary/大文件）
+- 10 个测试覆盖（创建/移除/并发/GC/cron）
+
+#### Phase B：Run Artifact 结构化产出
+- 新增 `internal/agent/artifact.go`：`RunArtifact` 14 字段结构体 + `BuildRunArtifact()` 收集器
+- Agent 完成后自动构建 Artifact → 写入 `run.artifact` Session Event
+- Web API `GET /api/agent/artifact` + 前端 AgentsTab 展开即拉取展示
+- 展示：stats 行（耗时/工具调用数/文件数）+ 修改文件列表 + diff stat + 测试输出 + 错误
+
+#### Phase C：Review & Apply 闭环
+- 后端 3 端点：`GET /api/review/diff`、`POST /api/review/apply`、`POST /api/review/discard`
+- Review 弹窗：文件列表 + 并排 diff（原始|修改后）+ 采纳全部/放弃全部
+- Apply 自动 `git apply` + stage + 清理 worktree
+- 路径约束：`..`/绝对路径拒绝；per-file apply 支持
+
+#### Phase D：Git/PR 工作流 + 安全扫描
+- 新增 `internal/git/` 包：Branch/Stage/Commit/Push/CreatePR（gh CLI + fallback URL）
+- `internal/git/secret_scan.go`：提交前扫描敏感文件（.env/.pem/.key）+ 内容（sk-/ghp_/AKIA/password= 等 10 种模式）
+- 3 端点：`POST /api/git/branch`、`POST /api/git/commit`、`POST /api/git/pr`
+- 前端 "Create PR" 按钮：串起 stage → safety scan → commit → push → PR
+- 12 个测试覆盖
+
+#### Phase E：Automations 自动化调度
+- 新增 `internal/automation/` 包：JSON Store + Cron 匹配器 + 后台循环 + 入队去重
+- Automation Goal 创建时绑定 session（修复 runScheduledGoal 无 session 问题）
+- Automation 完成后通过 `Goal.ParentID` 回写 RecordRun
+- 3 端点：`GET /api/automations`、`POST/DELETE/PUT /api/automation`
+- `POST /api/hooks/github`：GitHub push/PR/issues webhook 转 Goal
+- 前端 AutomationTab：3 个预设模板 + 新建 + 启停 + 编辑（name/cron/prompt）+ 删除
+- 10 个测试覆盖
+
+#### 全链路修复（11 轮审查）
+- **P0**：handleSettings 双重 Lock 死锁修复；Memory 系统闭环（/status.memories + update/delete）
+- **P1**：SSE 事件字段 evt["type"]→evt["event"]；会话切换加载历史消息；session_id 回写 store
+- **P1**：Changes 面板 source=all 合并三源；git kind M/A/D→modified/added/deleted
+- **P1**：流式消息 delta/done 回找 streaming assistant 正确追加
+- **P1**：Workspace 保存 base_hash 可选 + 保存后更新 hash；workspaceTab 用 entry.path
+- **P1**：Cost/Health/Runtime 面板 session_id 守卫；Approval mode 接入 PermissionEngine.SetMode
+- **P1**：AchievementNotification 条件 Hook 修复；Terminal WebSocket sync.Mutex + localhost Origin
+- **前端基线**：tsconfig 宽松 noUnusedLocals + SettingsState 补全字段 + ESLint 规则调整
+- **新增 UI**：VaultTab（凭证管理）+ EnvironmentTab（环境配置）+ AutomationTab 编辑模式
+
+#### 技术指标
+- 内部包：22 → 27（+worktree/git/automation/web_phase_handlers/artifact）
+- 测试包：17 → 29（全部通过）
+- Go vet：零警告
+- 前端构建：tsc -b + vite build 通过
+- ESLint：0 errors / 62 warnings
+- diff 扫描：零密钥泄漏

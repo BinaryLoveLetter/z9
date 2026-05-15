@@ -8,7 +8,7 @@ import { appConfirm } from '../common/AppDialog'
 import {
   MessageSquare, FolderGit2, GitBranch, Target,
   Bug, Terminal, Zap, Bot, Brain, Plug, BookOpen,
-  DollarSign, Code2, FileText, Activity,
+  DollarSign, Code2, FileText, Activity, Clock, Key, Shield,
   ChevronRight, ChevronDown, Plus, FolderOpen, Search, X, Archive, Undo, Trash2, Sparkles
 } from 'lucide-react'
 
@@ -33,6 +33,9 @@ const NAV_ITEMS = [
     { id: 'chronicle', icon: BookOpen, label: '故事线' },
   ]},
   { id: 'more', icon: Activity, label: '更多', children: [
+    { id: 'automation', icon: Clock, label: '自动化' },
+    { id: 'vault', icon: Key, label: '凭证' },
+    { id: 'environment', icon: Shield, label: '环境' },
     { id: 'review', icon: FileText, label: '工作报告' },
     { id: 'cost', icon: DollarSign, label: '成本' },
     { id: 'snippets', icon: Code2, label: '片段' },

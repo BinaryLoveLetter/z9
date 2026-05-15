@@ -1,0 +1,561 @@
+package app
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+
+	"github.com/alaric-ai/alaric/internal/agent"
+	"github.com/alaric-ai/alaric/internal/automation"
+	alaricgit "github.com/alaric-ai/alaric/internal/git"
+	"github.com/alaric-ai/alaric/internal/types"
+)
+
+// ============================================================================
+// Shared helpers
+// ============================================================================
+
+type webMemoryItem struct {
+	Key    string `json:"key"`
+	Value  string `json:"value"`
+	Source string `json:"source"`
+}
+
+// findArtifactByThread scans session events for a run artifact.
+func findArtifactByThread(s *webServer, sessionID, threadID string) (*agent.RunArtifact, error) {
+	events, err := s.app.DB.ListSessionEvents(sessionID, types.SessionEventFilter{Limit: 200})
+	if err != nil {
+		return nil, err
+	}
+	for _, evt := range events {
+		if evt.Type == types.SessionEventRunArtifact && evt.ThreadID == threadID {
+			return agent.RunArtifactFromJSON(evt.Data)
+		}
+	}
+	return nil, fmt.Errorf("artifact not found")
+}
+
+// ============================================================================
+// Agent Artifact
+// ============================================================================
+
+func (s *webServer) handleAgentArtifact(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	sessionID := strings.TrimSpace(r.URL.Query().Get("session_id"))
+	threadID := strings.TrimSpace(r.URL.Query().Get("thread_id"))
+	if sessionID == "" {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "session_id required"})
+		return
+	}
+	if s.app == nil || s.app.DB == nil {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "db not available"})
+		return
+	}
+	events, err := s.app.DB.ListSessionEvents(sessionID, types.SessionEventFilter{Limit: 200})
+	if err != nil {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	var artifacts []*agent.RunArtifact
+	for _, evt := range events {
+		if evt.Type != types.SessionEventRunArtifact {
+			continue
+		}
+		if threadID != "" && evt.ThreadID != threadID {
+			continue
+		}
+		a, err := agent.RunArtifactFromJSON(evt.Data)
+		if err != nil {
+			continue
+		}
+		artifacts = append(artifacts, a)
+	}
+	if artifacts == nil {
+		artifacts = []*agent.RunArtifact{}
+	}
+	json.NewEncoder(w).Encode(map[string]any{
+		"ok":        true,
+		"artifacts": artifacts,
+		"count":     len(artifacts),
+	})
+}
+
+// ============================================================================
+// Review Diff / Apply / Discard
+// ============================================================================
+
+func (s *webServer) handleReviewDiff(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	sessionID := strings.TrimSpace(r.URL.Query().Get("session_id"))
+	threadID := strings.TrimSpace(r.URL.Query().Get("thread_id"))
+	fileName := strings.TrimSpace(r.URL.Query().Get("file"))
+	if sessionID == "" || threadID == "" || fileName == "" {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "session_id, thread_id, file required"})
+		return
+	}
+	if s.app == nil || s.app.DB == nil {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "db not available"})
+		return
+	}
+	art, err := findArtifactByThread(s, sessionID, threadID)
+	if err != nil || art.Worktree == "" {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "artifact or worktree not found"})
+		return
+	}
+	if strings.Contains(fileName, "..") || filepath.IsAbs(fileName) {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "invalid file path"})
+		return
+	}
+	original, _ := os.ReadFile(filepath.Join(s.app.Config.WorkingDir, fileName))
+	modified, _ := os.ReadFile(filepath.Join(art.Worktree, fileName))
+	json.NewEncoder(w).Encode(map[string]any{
+		"ok":       true,
+		"file":     fileName,
+		"original": string(original),
+		"modified": string(modified),
+		"worktree": art.Worktree,
+	})
+}
+
+func (s *webServer) handleReviewApply(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	type reqBody struct {
+		SessionID string   `json:"session_id"`
+		ThreadID  string   `json:"thread_id"`
+		Files     []string `json:"files,omitempty"`
+	}
+	var body reqBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "invalid json"})
+		return
+	}
+	if body.SessionID == "" || body.ThreadID == "" {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "session_id, thread_id required"})
+		return
+	}
+	if s.app == nil || s.app.DB == nil || s.app.WorktreeManager == nil {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "app not available"})
+		return
+	}
+	art, err := findArtifactByThread(s, body.SessionID, body.ThreadID)
+	if err != nil || art.Worktree == "" {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "artifact or worktree not found"})
+		return
+	}
+
+	// Per-file or full diff
+	var diff string
+	if len(body.Files) > 0 {
+		args := []string{"-C", art.Worktree, "diff", "HEAD", "--"}
+		args = append(args, body.Files...)
+		out, perr := exec.Command("git", args...).CombinedOutput()
+		if perr != nil {
+			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": fmt.Sprintf("per-file diff failed: %v — %s", perr, string(out))})
+			return
+		}
+		diff = string(out)
+	} else {
+		d, derr := s.app.WorktreeManager.Diff(art.Worktree)
+		if derr != nil {
+			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "diff failed: " + derr.Error()})
+			return
+		}
+		diff = d
+	}
+	cmd := exec.Command("git", "apply")
+	cmd.Dir = s.app.Config.WorkingDir
+	cmd.Stdin = strings.NewReader(diff)
+	if out, err := cmd.CombinedOutput(); err != nil {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": fmt.Sprintf("apply failed: %v — %s", err, string(out))})
+		return
+	}
+	// Auto-stage applied files for PR commit
+	filesToStage := art.DiffFiles
+	if len(body.Files) > 0 { filesToStage = body.Files }
+	for _, f := range filesToStage {
+		exec.Command("git", "-C", s.app.Config.WorkingDir, "add", f).Run()
+	}
+	// Cleanup worktree
+	s.app.WorktreeManager.Remove(art.Worktree)
+	json.NewEncoder(w).Encode(map[string]any{
+		"ok":              true,
+		"applied":         len(filesToStage),
+		"worktree_removed": true,
+	})
+}
+
+func (s *webServer) handleReviewDiscard(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	type reqBody struct {
+		SessionID string `json:"session_id"`
+		ThreadID  string `json:"thread_id"`
+	}
+	var body reqBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "invalid json"})
+		return
+	}
+	if s.app == nil || s.app.DB == nil || s.app.WorktreeManager == nil {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "app not available"})
+		return
+	}
+	art, err := findArtifactByThread(s, body.SessionID, body.ThreadID)
+	if err != nil || art.Worktree == "" {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "artifact or worktree not found"})
+		return
+	}
+	if err := s.app.WorktreeManager.Remove(art.Worktree); err != nil {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "remove failed: " + err.Error()})
+		return
+	}
+	json.NewEncoder(w).Encode(map[string]any{"ok": true, "discarded": true})
+}
+
+// ============================================================================
+// Git Branch / Commit / PR
+// ============================================================================
+
+func (s *webServer) handleGitBranch(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var body struct{ Name string `json:"name"` }
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "invalid json"})
+		return
+	}
+	if body.Name == "" {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "branch name required"})
+		return
+	}
+	if s.app == nil || s.app.Config.WorkingDir == "" {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "app not available"})
+		return
+	}
+	if err := alaricgit.CreateBranch(s.app.Config.WorkingDir, body.Name); err != nil {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	json.NewEncoder(w).Encode(map[string]any{"ok": true, "branch": body.Name})
+}
+
+func (s *webServer) handleGitCommit(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var body struct{ Message string `json:"message"` }
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "invalid json"})
+		return
+	}
+	if body.Message == "" {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "commit message required"})
+		return
+	}
+	if s.app == nil || s.app.Config.WorkingDir == "" {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "app not available"})
+		return
+	}
+	if err := alaricgit.Commit(s.app.Config.WorkingDir, body.Message); err != nil {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "commit failed: " + err.Error()})
+		return
+	}
+	branch, _ := alaricgit.CurrentBranch(s.app.Config.WorkingDir)
+	json.NewEncoder(w).Encode(map[string]any{"ok": true, "branch": branch})
+}
+
+func (s *webServer) handleGitPR(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var body struct {
+		Title  string `json:"title"`
+		Body   string `json:"body"`
+		Base   string `json:"base,omitempty"`
+		Draft  bool   `json:"draft,omitempty"`
+		Push   bool   `json:"push,omitempty"`
+		Commit bool   `json:"commit,omitempty"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "invalid json"})
+		return
+	}
+	if body.Title == "" {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "title required"})
+		return
+	}
+	if s.app == nil || s.app.Config.WorkingDir == "" {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "app not available"})
+		return
+	}
+	if body.Commit {
+		if err := alaricgit.Commit(s.app.Config.WorkingDir, body.Title); err != nil {
+			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "commit: " + err.Error()})
+			return
+		}
+	}
+	var pushWarn string
+	if body.Push {
+		if err := alaricgit.Push(s.app.Config.WorkingDir, ""); err != nil {
+			pushWarn = "push failed: " + err.Error()
+		}
+	}
+	url, automated, err := alaricgit.CreatePR(s.app.Config.WorkingDir, alaricgit.CreatePROpts{
+		Title: body.Title,
+		Body:  body.Body,
+		Base:  body.Base,
+		Draft: body.Draft,
+	})
+	if err != nil {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	resp := map[string]any{"ok": true, "url": url, "automated": automated}
+	if pushWarn != "" { resp["warn"] = pushWarn }
+	json.NewEncoder(w).Encode(resp)
+}
+
+// ============================================================================
+// Automations
+// ============================================================================
+
+func (s *webServer) handleAutomations(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	if s.app == nil || s.app.AutomationStore == nil {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "automation store not available"})
+		return
+	}
+	items, err := s.app.AutomationStore.List()
+	if err != nil {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	json.NewEncoder(w).Encode(map[string]any{"ok": true, "automations": items})
+}
+
+func (s *webServer) handleAutomation(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	if s.app == nil || s.app.AutomationStore == nil {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "automation store not available"})
+		return
+	}
+	switch r.Method {
+	case http.MethodPost:
+		var a automation.Automation
+		if err := json.NewDecoder(r.Body).Decode(&a); err != nil {
+			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "invalid json"})
+			return
+		}
+		if err := s.app.AutomationStore.Upsert(a); err != nil {
+			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
+			return
+		}
+		json.NewEncoder(w).Encode(map[string]any{"ok": true})
+	case http.MethodDelete:
+		id := r.URL.Query().Get("id")
+		if err := s.app.AutomationStore.Delete(id); err != nil {
+			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
+			return
+		}
+		json.NewEncoder(w).Encode(map[string]any{"ok": true})
+	case http.MethodPut:
+		var body struct {
+			ID      string `json:"id"`
+			Enabled bool   `json:"enabled"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "invalid json"})
+			return
+		}
+		if err := s.app.AutomationStore.Toggle(body.ID, body.Enabled); err != nil {
+			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
+			return
+		}
+		json.NewEncoder(w).Encode(map[string]any{"ok": true})
+	default:
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+	}
+}
+
+// ============================================================================
+// GitHub Webhook
+// ============================================================================
+
+func (s *webServer) handleGitHubHook(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	eventType := r.Header.Get("X-GitHub-Event")
+	var payload map[string]any
+	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "invalid payload"})
+		return
+	}
+	var goalDesc string
+	switch eventType {
+	case "push":
+		ref := ""
+		if refVal, ok := payload["ref"].(string); ok { ref = strings.TrimPrefix(refVal, "refs/heads/") }
+		repo := ""
+		if repoVal, ok := payload["repository"].(map[string]any); ok {
+			if name, ok := repoVal["full_name"].(string); ok { repo = name }
+		}
+		goalDesc = fmt.Sprintf("Process push: %s (branch: %s)", repo, ref)
+	case "pull_request":
+		action, _ := payload["action"].(string)
+		goalDesc = fmt.Sprintf("Review PR: %s", action)
+	case "issues":
+		action, _ := payload["action"].(string)
+		goalDesc = fmt.Sprintf("Handle issue: %s", action)
+	default:
+		goalDesc = fmt.Sprintf("GitHub event: %s", eventType)
+	}
+	if s.app != nil && s.app.GoalManager != nil {
+		g := s.app.GoalManager.Create(goalDesc, 50000, 0)
+		if g != nil && s.app.GoalScheduler != nil {
+			s.app.GoalScheduler.Enqueue(g.ID)
+		}
+	}
+	json.NewEncoder(w).Encode(map[string]any{"ok": true, "event": eventType, "goal": goalDesc})
+}
+
+// ============================================================================
+// Memory helpers (used by handleStatus)
+// ============================================================================
+
+func (s *webServer) loadMemoriesForStatus() []webMemoryItem {
+	if s.app == nil || s.app.DB == nil {
+		return nil
+	}
+	entries, err := s.app.DB.GetChronicle("memory", 50)
+	if err != nil || len(entries) == 0 {
+		return nil
+	}
+	deleted := map[string]bool{}
+	seen := map[string]bool{}
+	var out []webMemoryItem
+	for _, e := range entries {
+		content, _ := e["content"].(string)
+		if content == "" { continue }
+		idx := strings.Index(content, ": ")
+		if idx < 0 { continue }
+		key := strings.TrimSpace(content[:idx])
+		value := strings.TrimSpace(content[idx+2:])
+		if key == "" || seen[key] { continue }
+		if strings.HasSuffix(value, "__deleted__") { deleted[key] = true; continue }
+		if deleted[key] { continue }
+		seen[key] = true
+		source, _ := e["source_session"].(string)
+		if source == "" { source = "manual" }
+		out = append(out, webMemoryItem{Key: key, Value: value, Source: source})
+	}
+	return out
+}
+
+// ============================================================================
+// Git file listing helpers (used by handleGitDiff)
+// ============================================================================
+
+func (s *webServer) listGitChangedFiles(source string) []map[string]any {
+	root := s.webWorkingDir()
+	if root == "" { return nil }
+	var args []string
+	switch source {
+	case "staged":
+		args = []string{"-C", root, "diff", "--cached", "--name-status"}
+	case "untracked":
+		args = []string{"-C", root, "ls-files", "--others", "--exclude-standard"}
+	case "all":
+		return appendGitFiles(
+			s.listGitChangedFiles("worktree"),
+			s.listGitChangedFiles("staged"),
+			s.listGitChangedFiles("untracked"))
+	default:
+		args = []string{"-C", root, "diff", "--name-status"}
+	}
+	cmd := exec.Command("git", args...)
+	out, err := cmd.CombinedOutput()
+	if err != nil { return nil }
+	var files []map[string]any
+	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" { continue }
+		parts := strings.SplitN(line, "\t", 2)
+		kind := "modified"
+		name := line
+		if len(parts) == 2 { kind = gitKindToLabel(parts[0]); name = parts[1] }
+		adds, dels := 0, 0
+		if source != "untracked" {
+			statCmd := exec.Command("git", "-C", root, "diff", "--numstat", "HEAD", "--", name)
+			if statOut, statErr := statCmd.Output(); statErr == nil {
+				sp := strings.Fields(strings.TrimSpace(string(statOut)))
+				if len(sp) >= 2 { fmt.Sscanf(sp[0], "%d", &adds); fmt.Sscanf(sp[1], "%d", &dels) }
+			}
+		}
+		files = append(files, map[string]any{
+			"file": name, "kind": kind, "additions": adds, "deletions": dels,
+		})
+	}
+	if files == nil { files = []map[string]any{} }
+	return files
+}
+
+func gitKindToLabel(k string) string {
+	switch k {
+	case "A": return "added"
+	case "D": return "deleted"
+	case "M": return "modified"
+	case "R": return "renamed"
+	default: return "modified"
+	}
+}
+
+func appendGitFiles(lists ...[]map[string]any) []map[string]any {
+	seen := map[string]bool{}
+	var out []map[string]any
+	for _, list := range lists {
+		for _, f := range list {
+			if name, ok := f["file"].(string); ok && !seen[name] {
+				seen[name] = true; out = append(out, f)
+			}
+		}
+	}
+	if out == nil { out = []map[string]any{} }
+	return out
+}
+
+// ============================================================================
+// Approval mode sync
+// ============================================================================
+
+func syncApprovalMode(s *webServer, mode string) {
+	if s.cfg != nil {
+		switch mode {
+		case "auto": s.cfg.PermissionMode = types.ModeAcceptEdits
+		default: s.cfg.PermissionMode = types.ModeDefault
+		}
+	}
+	if s.app != nil && s.app.PermissionEngine != nil {
+		s.app.PermissionEngine.SetMode(s.cfg.PermissionMode)
+	}
+}

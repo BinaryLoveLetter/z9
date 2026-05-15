@@ -1,5 +1,6 @@
 import { useRef, useEffect, useState } from 'react'
 import { useChatStore } from '../../store/chatStore'
+import { useSessionStore } from '../../store/sessionStore'
 import MessageList from './MessageList'
 import InputArea from './InputArea'
 import TaskLauncher from './TaskLauncher'
@@ -13,6 +14,27 @@ export default function ChatView() {
   const bottomRef = useRef<HTMLDivElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
   const [showScrollBtn, setShowScrollBtn] = useState(false)
+  const currentSessionId = useSessionStore((s) => s.currentSessionId)
+
+  // Load historical messages when switching sessions
+  useEffect(() => {
+    if (!currentSessionId) return
+    api.get<{ messages?: Array<{ id: string; role: string; content: string; tool_name?: string; tool_input?: string; is_error?: boolean; created_at: number }> }>(`/session?id=${currentSessionId}`)
+      .then((data) => {
+        if (data.messages && data.messages.length > 0) {
+          useChatStore.setState({ messages: data.messages.map((m) => ({
+            id: m.id,
+            role: (m.role === 'tool_result' ? 'tool_result' : m.role === 'tool' ? 'tool' : m.role) as 'user'|'assistant'|'tool'|'system'|'tool_result',
+            content: m.content || '',
+            toolName: m.tool_name,
+            toolInput: (() => { try { return m.tool_input ? JSON.parse(m.tool_input) : undefined } catch { return undefined } })(),
+            isError: m.is_error,
+            timestamp: m.created_at * 1000,
+          })) })
+        }
+      })
+      .catch(() => {})
+  }, [currentSessionId])
 
   // Auto-scroll to bottom on new messages
   useEffect(() => {
