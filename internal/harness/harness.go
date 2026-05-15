@@ -81,6 +81,10 @@ type State struct {
 
 	// 5-Layer context shaping config
 	CompactionCfg config.CompactionConfig
+
+	// External context providers (set by app layer)
+	GoalContextProvider  func() string // returns active goal context
+	AgentContextProvider func() string // returns completed agent results
 }
 
 const maxConsecutiveFailures = 3
@@ -904,6 +908,28 @@ func (h *Harness) runTurn(ctx context.Context) error {
 		h.mu.Unlock()
 	}
 
+	// Inject goal context (every turn if available)
+	if h.state.GoalContextProvider != nil {
+		if goalCtx := h.state.GoalContextProvider(); goalCtx != "" {
+			goalMsg := types.Message{Role: types.RoleSystem, Parts: []types.ContentPart{types.TextContent{Text: "[Current Goals]\n" + goalCtx}}}
+			ensureMessageIdentity(&goalMsg)
+			h.mu.Lock()
+			h.state.Messages = append(h.state.Messages, goalMsg)
+			h.mu.Unlock()
+		}
+	}
+
+	// Inject completed agent results (every 3 turns)
+	if h.state.AgentContextProvider != nil && h.state.TurnCount%3 == 0 {
+		if agentCtx := h.state.AgentContextProvider(); agentCtx != "" {
+			agentMsg := types.Message{Role: types.RoleSystem, Parts: []types.ContentPart{types.TextContent{Text: "[Agent Results]\n" + agentCtx}}}
+			ensureMessageIdentity(&agentMsg)
+			h.mu.Lock()
+			h.state.Messages = append(h.state.Messages, agentMsg)
+			h.mu.Unlock()
+		}
+	}
+
 	// 每 3 轮注入一次任务追踪状态
 	if h.state.TaskTracker.Enabled && h.state.TurnCount%3 == 0 {
 		if taskSummary := h.state.TaskTracker.Summary(); taskSummary != "" {
@@ -957,25 +983,8 @@ func (h *Harness) runTurn(ctx context.Context) error {
 		h.state.Messages = append(h.state.Messages, tddMsg)
 		h.mu.Unlock()
 	}
-
-	// 注入历史会话记忆（第 1 轮时，从 DB 加载）
-	if h.state.TurnCount == 1 {
-		if len(h.state.SessionMemory) == 0 {
-			h.loadMemories()
-		}
-	}
-	if h.state.TurnCount == 1 && len(h.state.SessionMemory) > 0 {
-		memoryText := "[Previous Session Learnings]\n"
-		for _, m := range h.state.SessionMemory {
-			memoryText += "- " + m + "\n"
-		}
-		memoryText += "\nUse the above learnings to inform your work."
-		memoryMsg := types.Message{Role: types.RoleUser, Parts: []types.ContentPart{types.TextContent{Text: memoryText}}}
-		ensureMessageIdentity(&memoryMsg)
-		h.mu.Lock()
-		h.state.Messages = append(h.state.Messages, memoryMsg)
-		h.mu.Unlock()
-	}
+		// Inject session memory + chronicle context (System role, every 5 turns)
+		h.injectMemoryContext()
 
 	// 4. 构建工具定义列表（智能分发：长对话时只发送最近使用的工具 + 核心工具）
 	toolDefs := h.buildToolDefs()
