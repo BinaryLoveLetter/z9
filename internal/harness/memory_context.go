@@ -93,3 +93,27 @@ func (h *Harness) SetAgentContextProvider(fn func() string) {
 	defer h.mu.Unlock()
 	h.state.AgentContextProvider = fn
 }
+
+// defaultAgentContextProvider returns completed agent thread results from DB.
+func (h *Harness) defaultAgentContextProvider() string {
+	if h.state.DB == nil || h.state.SessionID == "" {
+		return ""
+	}
+	threads, err := h.state.DB.ListAgentThreads(h.state.SessionID)
+	if err != nil || len(threads) == 0 {
+		return ""
+	}
+	var sb strings.Builder
+	for _, t := range threads {
+		if t.Status == types.AgentThreadCompleted || t.Status == types.AgentThreadFailed {
+			result := t.ResultSummary
+			if result == "" {
+				result = t.ErrorMessage
+			}
+			if result != "" {
+				fmt.Fprintf(&sb, "- [%s] %s: %s\n", t.Status, t.AgentName, result)
+			}
+		}
+	}
+	return sb.String()
+}

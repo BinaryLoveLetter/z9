@@ -920,8 +920,10 @@ func (h *Harness) runTurn(ctx context.Context) error {
 	}
 
 	// Inject completed agent results (every 3 turns)
-	if h.state.AgentContextProvider != nil && h.state.TurnCount%3 == 0 {
-		if agentCtx := h.state.AgentContextProvider(); agentCtx != "" {
+	if h.state.TurnCount%3 == 0 {
+		provider := h.state.AgentContextProvider
+		if provider == nil { provider = h.defaultAgentContextProvider }
+		if agentCtx := provider(); agentCtx != "" {
 			agentMsg := types.Message{Role: types.RoleSystem, Parts: []types.ContentPart{types.TextContent{Text: "[Agent Results]\n" + agentCtx}}}
 			ensureMessageIdentity(&agentMsg)
 			h.mu.Lock()
