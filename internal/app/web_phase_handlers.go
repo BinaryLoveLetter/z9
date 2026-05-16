@@ -1,8 +1,13 @@
 package app
 
 import (
+	"bytes"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"os/exec"
@@ -405,6 +410,15 @@ func (s *webServer) handleGitHubHook(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
+	// Require webhook secret to be configured (refuse unsigned requests)
+	if s.cfg == nil || s.cfg.GitHubWebhookSecret == "" {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "webhook secret not configured"})
+		return
+	}
+	if !verifyGitHubSignature(r, s.cfg.GitHubWebhookSecret) {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "invalid signature"})
+		return
+	}
 	eventType := r.Header.Get("X-GitHub-Event")
 	var payload map[string]any
 	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
@@ -437,6 +451,25 @@ func (s *webServer) handleGitHubHook(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	json.NewEncoder(w).Encode(map[string]any{"ok": true, "event": eventType, "goal": goalDesc})
+}
+
+// verifyGitHubSignature validates the X-Hub-Signature-256 header against the secret.
+func verifyGitHubSignature(r *http.Request, secret string) bool {
+	sig := r.Header.Get("X-Hub-Signature-256")
+	if sig == "" {
+		return false
+	}
+	sig = strings.TrimPrefix(sig, "sha256=")
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
+		return false
+	}
+	// Restore body for later decoding
+	r.Body = io.NopCloser(bytes.NewReader(body))
+	mac := hmac.New(sha256.New, []byte(secret))
+	mac.Write(body)
+	expected := hex.EncodeToString(mac.Sum(nil))
+	return hmac.Equal([]byte(sig), []byte(expected))
 }
 
 // ============================================================================

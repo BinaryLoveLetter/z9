@@ -336,6 +336,9 @@ func (a *App) Shutdown() error {
 	if a.GoalScheduler != nil {
 		a.GoalScheduler.Stop()
 	}
+	if a.automationStop != nil {
+		a.automationStop()
+	}
 	if a.LSPManager != nil {
 		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 		_ = a.LSPManager.Shutdown(ctx)
@@ -652,7 +655,15 @@ func (a *App) loadPersistedGoals() error {
 		return err
 	}
 	for _, rec := range records {
+		// Reset stuck "active" goals to "paused" so scheduler can re-enqueue
+		if rec.Goal != nil && rec.Goal.Status == goal.StatusActive {
+			rec.Goal.Pause()
+		}
 		a.GoalManager.Upsert(rec.Goal)
+	}
+	// Re-enqueue resumable goals on restart
+	if a.GoalScheduler != nil {
+		a.GoalScheduler.Tick()
 	}
 	return nil
 }
@@ -759,6 +770,14 @@ func (a *App) buildServiceContext() *commands.ServiceContext {
 		SandboxLevel:    a.SandboxManager.Level().String(),
 		DBPath:          a.Config.DataDir,
 		MaxTurns:        a.Config.MaxTurns,
+		OnModelSwitch: func(modelID types.ModelID) error {
+			a.Config.DefaultModel = modelID
+			return nil
+		},
+		OnProviderSwitch: func(provider types.ModelProvider) error {
+			a.Config.DefaultProvider = provider
+			return nil
+		},
 		HookSummary: func() commands.HookSummary {
 			return hookSummaryForCommands(a.HookEngine)
 		},

@@ -12,19 +12,22 @@ interface EnvProfile {
 export default function EnvironmentTab() {
   const [profiles, setProfiles] = useState<EnvProfile[]>([])
   const [activeId, setActiveId] = useState('')
+  const [loaded, setLoaded] = useState(false)
 
   useEffect(() => {
     api.get<{ profiles?: EnvProfile[] }>('/environment/profiles').then((d) => {
       if (d.profiles) setProfiles(d.profiles)
     }).catch(() => {})
-    api.get<{ id?: string }>('/environment/active').then((d) => {
-      if (d.id) setActiveId(d.id)
+    // /environment/active returns {profile: {id, ...}, default: bool}
+    api.get<{ profile?: { id: string } }>('/environment/active').then((d) => {
+      if (d.profile?.id) setActiveId(d.profile.id)
     }).catch(() => {})
+    setLoaded(true)
   }, [])
 
   const activate = async (id: string) => {
     try {
-      await api.post('/environment/activate', { id })
+      await api.post('/environment/activate', { profile_id: id })
       setActiveId(id)
     } catch { /* */ }
   }
@@ -34,15 +37,15 @@ export default function EnvironmentTab() {
       <div className="text-xs font-medium mb-2" style={{ color: 'var(--text)' }}>
         <Shield size={12} className="inline mr-1" />环境配置
       </div>
-      {profiles.length === 0 && <div className="text-xs" style={{ color: 'var(--text2)' }}>暂无环境配置</div>}
+      {loaded && profiles.length === 0 && <div className="text-xs" style={{ color: 'var(--text2)' }}>暂无环境配置</div>}
       {profiles.map((p) => (
-        <div key={p.id} className="flex items-center gap-2 py-1.5 px-2 rounded mb-0.5" style={{ background: p.active || p.id === activeId ? 'var(--accent)' : 'var(--bg3)', color: p.active || p.id === activeId ? '#fff' : 'var(--text)' }}>
+        <div key={p.id} className="flex items-center gap-2 py-1.5 px-2 rounded mb-0.5" style={{ background: p.id === activeId ? 'var(--accent)' : 'var(--bg3)', color: p.id === activeId ? '#fff' : 'var(--text)' }}>
           <Shield size={12} />
           <div className="flex-1 min-w-0">
             <div className="text-xs">{p.name}</div>
             <div className="text-xs opacity-70">{p.sandbox_level}</div>
           </div>
-          {p.active || p.id === activeId ? (
+          {p.id === activeId ? (
             <Check size={12} />
           ) : (
             <button onClick={() => activate(p.id)} className="text-xs px-2 py-0.5 rounded" style={{ background: 'var(--bg)', color: 'var(--accent)' }}>启用</button>

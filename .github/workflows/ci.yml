@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+    branches: [master, main]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with: { go-version: '1.26' }
+
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+
+      - name: Go vet
+        run: go vet ./...
+
+      - name: Go test
+        run: go test -count=1 ./...
+
+      - name: Go build
+        run: go build ./...
+
+      - name: Frontend CI install
+        run: npm ci
+        working-directory: frontend
+
+      - name: Frontend typecheck
+        run: npx tsc -b
+        working-directory: frontend
+
+      - name: Frontend build
+        run: npx vite build
+        working-directory: frontend
+
+      - name: Frontend lint
+        run: npm run lint
+        working-directory: frontend
+
+      - name: Sync embed dist
+        run: cp -r frontend/dist/* internal/app/dist/
+
+      - name: Go build (release binary)
+        run: go build -o alaric ./cmd/alaric
+
+      - name: Secret scan
+        uses: gitleaks/gitleaks-action@v2
+        with:
+          args: detect --source . --verbose

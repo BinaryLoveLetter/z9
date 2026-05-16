@@ -18,12 +18,15 @@ cmd/debug_api/
 alaric_web.log
 alaric_web.err
 
-# Local Claude Code settings (may contain sensitive info)
-.claude/settings.local.json
+# Local Claude Code sessions and worktrees
+.claude/
 
-# Environment files that may contain API keys
+# Environment / config files that may contain API keys
 .env
 .env.local
+.alaric.toml
+.z9.toml
+.z9.local.toml
 
 # Alaric runtime artifacts (worktrees, memory, settings, skills)
 .alaric/

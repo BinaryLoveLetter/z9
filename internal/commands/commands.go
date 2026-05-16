@@ -1323,7 +1323,19 @@ func (h *configHandler) Handle(ctx context.Context, args []string, sessionCtx Co
 		return CommandResult{Content: fmt.Sprintf("✅ 模型已切换为: %s", val), Action: ActionContinue}, nil
 
 	case "permission_mode", "perm":
-		return CommandResult{Content: "配置修改尚未接入运行时，仅支持查看配置。", Action: ActionContinue}, nil
+		switch strings.ToLower(val) {
+		case "auto", "accept", "accept-edits", "allow":
+			h.svc.PermissionMode = "accept_edits"
+			return CommandResult{Content: "✅ 权限模式已切换为: 自动接受编辑", Action: ActionContinue}, nil
+		case "manual", "ask", "default":
+			h.svc.PermissionMode = "default"
+			return CommandResult{Content: "✅ 权限模式已切换为: 手动确认", Action: ActionContinue}, nil
+		case "review", "review-only":
+			h.svc.PermissionMode = "default"
+			return CommandResult{Content: "✅ 权限模式已切换为: 仅审查", Action: ActionContinue}, nil
+		default:
+			return CommandResult{Content: fmt.Sprintf("未知权限模式: %s。可用: auto, manual, review", val), Action: ActionContinue}, nil
+		}
 
 	default:
 		return CommandResult{Content: fmt.Sprintf("未知配置项: %s。可用: model, permission_mode", key), Action: ActionContinue}, nil

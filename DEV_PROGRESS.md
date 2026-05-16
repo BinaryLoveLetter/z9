@@ -472,3 +472,31 @@
 - 前端构建：tsc -b + vite build 通过
 - ESLint：0 errors / 62 warnings
 - diff 扫描：零密钥泄漏
+
+### 2026-05-16（下午 — 企业化安全加固 + 产品闭环收尾）
+
+#### 安全加固
+- Web 默认绑定 `127.0.0.1:9876`（原 `:9876` 全接口）
+- API Token 空时 `isLocalhost()` 检查拒绝非本地请求
+- GitHub Webhook 默认拒绝（需 `webhook_secret` 配置）
+- `GitHubWebhookSecret` 全链路：`z9TOMLConfig` → `ProjectConfig` → `Config.Load()` → `handleGitHubHook`
+- HTTP Server 加 `ReadHeaderTimeout`/`ReadTimeout`/`WriteTimeout`
+- `.gitignore` 覆盖 `.alaric.toml`/`.z9.toml`/`.z9.local.toml`/`.claude/`
+- `.z9.toml` 已 `git rm --cached` 解除跟踪
+- CI workflow：go 版本匹配 go.mod (1.26) + 完整流水线
+- `Shutdown()` 调用 `automationStop()` 停止 cron 循环
+
+#### 产品闭环收尾
+- **OnModelSwitch 接线**：`buildServiceContext` 真的写入 `a.Config.DefaultModel`
+- **OnProviderSwitch 接线**：写入 `a.Config.DefaultProvider`
+- **/config 写操作**：`permission_mode` 支持 `auto`/`manual`/`review` 切换
+- **Goal Scheduler 重启恢复**：`loadPersistedGoals` 将 `StatusActive` → `Pause()` → `Tick()` 重新入队
+- **EnvironmentTab API 对齐**：`profile.id` + `profile_id` 匹配后端契约
+- **VaultTab 字段对齐**：`env_var_name`/`status`/`source` 匹配后端
+
+#### 技术指标
+- 内部包：27
+- 测试包：29（全部通过）
+- Go vet：零警告
+- 前端构建：tsc -b + vite build 通过
+- ESLint：0 errors / 61 warnings

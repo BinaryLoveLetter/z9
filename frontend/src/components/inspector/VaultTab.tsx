@@ -4,9 +4,9 @@ import { api } from '../../services/api'
 
 interface VaultEntry {
   provider: string
-  key_env: string
-  loaded: boolean
-  masked: string
+  env_var_name: string
+  status: string
+  source: string
 }
 
 export default function VaultTab() {
@@ -19,6 +19,8 @@ export default function VaultTab() {
     }).catch(() => {})
     api.get<{ total: number; loaded: number; missing: number }>('/vault/health').then(setHealth).catch(() => {})
   }, [])
+
+  const isLoaded = (status: string) => status === 'loaded' || status === 'resolved'
 
   return (
     <div className="p-2">
@@ -33,10 +35,10 @@ export default function VaultTab() {
       {entries.length === 0 && <div className="text-xs" style={{ color: 'var(--text2)' }}>暂无凭证</div>}
       {entries.map((e, i) => (
         <div key={i} className="flex items-center gap-2 py-1.5 px-2 rounded mb-0.5" style={{ background: 'var(--bg3)' }}>
-          <Shield size={12} style={{ color: e.loaded ? 'var(--green)' : 'var(--red)' }} />
+          <Shield size={12} style={{ color: isLoaded(e.status) ? 'var(--green)' : 'var(--red)' }} />
           <div className="flex-1 min-w-0">
             <div className="text-xs" style={{ color: 'var(--text)' }}>{e.provider}</div>
-            <div className="text-xs" style={{ color: 'var(--text2)' }}>{e.key_env}: {e.masked}</div>
+            <div className="text-xs" style={{ color: 'var(--text2)' }}>{e.env_var_name}: {e.status} ({e.source})</div>
           </div>
         </div>
       ))}

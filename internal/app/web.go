@@ -431,13 +431,27 @@ func apiToken() string {
 	return strings.TrimSpace(os.Getenv("ALARIC_API_TOKEN"))
 }
 
+// isLocalhost returns true if the request originated from loopback.
+func isLocalhost(r *http.Request) bool {
+	host := r.Host
+	if idx := strings.LastIndex(host, ":"); idx > 0 {
+		host = host[:idx]
+	}
+	return host == "localhost" || host == "127.0.0.1" || host == "::1" || host == ""
+}
+
 // checkAPIToken validates the request against the configured API token.
 // Special paths (/ping, /, /favicon.ico) skip token validation.
 func checkAPIToken(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		token := apiToken()
 		if token == "" {
-			next.ServeHTTP(w, r)
+			// No token set: only accept localhost connections
+			if isLocalhost(r) {
+				next.ServeHTTP(w, r)
+				return
+			}
+			http.Error(w, "ALARIC_API_TOKEN not configured; refusing non-localhost connection", http.StatusForbidden)
 			return
 		}
 		// Skip auth for static/frontend paths and health check
@@ -550,8 +564,11 @@ func RunWeb(ctx context.Context, a *App, cfg *config.Config) error {
 		server := &http.Server{
 			Addr:              addr,
 			Handler:           handler,
-		IdleTimeout:       120 * time.Second,
-	}
+			ReadHeaderTimeout: 10 * time.Second,
+			ReadTimeout:       60 * time.Second,
+			WriteTimeout:      120 * time.Second,
+			IdleTimeout:       120 * time.Second,
+		}
 
 	go func() {
 		<-ctx.Done()
@@ -564,10 +581,7 @@ func RunWeb(ctx context.Context, a *App, cfg *config.Config) error {
 func webListenAddr() string {
 	addr := strings.TrimSpace(os.Getenv("ALARIC_WEB_ADDR"))
 	if addr == "" {
-		if apiToken() == "" {
-			return "127.0.0.1:9876"
-		}
-		return ":9876"
+		return "127.0.0.1:9876" // safe default: localhost only
 	}
 	if _, err := strconv.Atoi(addr); err == nil {
 		return ":" + addr

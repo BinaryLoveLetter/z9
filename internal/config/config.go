@@ -57,6 +57,9 @@ type Config struct {
 	// 权限模式
 	PermissionMode types.PermissionMode `json:"permission_mode"`
 
+	// GitHub webhook secret (optional, enables signature verification)
+	GitHubWebhookSecret string `json:"github_webhook_secret,omitempty"`
+
 	// Plugin 插件（从项目 .alaric.toml 加载）
 	PluginLoad []string `json:"plugin_load,omitempty"`
 
@@ -221,6 +224,7 @@ type ProjectConfig struct {
 	MaxTurns            int
 	MaxToolCallsPerTurn int
 	PermissionMode      types.PermissionMode
+	WebhookSecret       string // GitHub webhook HMAC secret
 	SandboxEnabled      *bool
 	Hooks               []HookConfig
 	HookSettings        HookSettingsConfig
@@ -365,6 +369,7 @@ type z9TOMLConfig struct {
 	LSP             LSPConfig                  `toml:"lsp"`
 	Plugins         []string                   `toml:"plugins"`
 	ModelRouting    ModelRouting               `toml:"model_routing"`
+	WebhookSecret   string                     `toml:"webhook_secret"` // GitHub webhook secret
 }
 
 type z9TOMLProvider struct {
@@ -422,6 +427,7 @@ func LoadProjectConfig(workingDir string) (*ProjectConfig, error) {
 		LSPServers:          normalizeLSPServers(cfg.LSP.Servers),
 		PluginLoad:          cfg.Plugins,
 		ModelRouting:        cfg.ModelRouting,
+		WebhookSecret:       cfg.WebhookSecret,
 	}
 	for i := range out.Hooks {
 		if out.Hooks[i].SourcePath == "" {
@@ -763,9 +769,12 @@ func Load(workingDir string, debug bool) (*Config, error) {
 			cfg.LSPServers = projectCfg.LSPServers
 		}
 		cfg.PluginLoad = projectCfg.PluginLoad
-	if projectCfg.ModelRouting.Enabled {
-		cfg.ModelRouting = projectCfg.ModelRouting
-	}
+		if projectCfg.ModelRouting.Enabled {
+			cfg.ModelRouting = projectCfg.ModelRouting
+		}
+		if projectCfg.WebhookSecret != "" {
+			cfg.GitHubWebhookSecret = projectCfg.WebhookSecret
+		}
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return nil, fmt.Errorf("读取 .alaric.toml 项目配置失败: %w", err)
 	}

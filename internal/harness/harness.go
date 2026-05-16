@@ -2288,11 +2288,14 @@ func (h *Harness) commitTransaction() {
 }
 
 // Abort 中止编排循环
-// dbIfNotNil 避免将 typed nil 赋值给 interface（经典 Go nil interface 陷阱）
+// dbIfNotNil avoids the classic Go nil-interface trap: when a typed nil *db.DB
+// is assigned to the SessionEventRecorder interface, the interface itself is
+// non-nil. The only correct way to get a nil interface is to return nil directly.
 func dbIfNotNil(database *db.DB) SessionEventRecorder {
 	if database == nil {
-		return nil
+		return nil // explicitly nil interface, not typed nil
 	}
+	// Safe: database is non-nil, so the interface won't be typed-nil
 	return database
 }
 
