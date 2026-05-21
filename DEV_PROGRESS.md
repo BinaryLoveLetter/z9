@@ -567,3 +567,29 @@
 #### Current position
 - `internal/app/web.go` is reduced to the server/type/router/template core plus shared constants.
 - Remaining Phase 3 cleanup can focus on extracting the inline template/front-end asset boundary, or proceed to Phase 4 command package splitting.
+
+### 2026-05-21 - Optimization Phase 4 slice 1: command core split
+
+#### Completed
+- Split command package core definitions out of `internal/commands/commands.go`:
+  - `internal/commands/registry.go` for command types, command definitions, registry, and `ShouldRunHarness`.
+  - `internal/commands/service.go` for `ServiceContext` and command-facing summary DTOs.
+  - `internal/commands/builtin.go` for builtin command registration order.
+- Kept existing command handler implementations in `internal/commands/commands.go` for this slice.
+- Fixed the split to preserve UTF-8 source content and avoid leaking key-like values.
+
+#### Verification
+- `go test -count=1 ./internal/commands`
+- `go test -count=1 ./internal/app ./internal/tui`
+- `go test -short -count=1 ./...`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `go build ./...`
+- `git diff --check`
+
+#### Current position
+- Optimization Phase 4 has started with the safest mechanical split.
+- Next optimization slice should move command handlers by domain (`goal`, `config/model/history`, `git`, `system/help`) while preserving `/help`, `/model`, `/config`, `/sessions`, and `/goal` behavior.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
