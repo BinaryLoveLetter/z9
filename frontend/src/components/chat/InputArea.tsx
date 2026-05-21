@@ -13,6 +13,7 @@ import { buildCustomCommands, builtinFrontendCommands, frontendOnlyCommands, get
 import ComposerInputBar from './composer/ComposerInputBar'
 import { runFrontendCommand } from './composer/frontendCommands'
 import type { PendingAutocomplete, SlashCommand } from './composer/types'
+import { useComposerEvents } from './composer/useComposerEvents'
 import { useComposerResources } from './composer/useComposerResources'
 
 export default function InputArea() {
@@ -222,33 +223,7 @@ export default function InputArea() {
     }
   }, [input, running, addMessage, setInput, setRunning, setStreaming, setCurReq, setTurnCount])
 
-  // Auto-focus + Ctrl+Enter send + new-session via custom events
-  useEffect(() => {
-    textareaRef.current?.focus()
-    const handler = () => doSend()
-    const focusHandler = () => textareaRef.current?.focus()
-    const newSessionHandler = () => {
-      // Abort running request, clear messages, reset state
-      const chat = useChatStore.getState()
-      if (chat.running) {
-        const ctrl = (window as unknown as Record<string, unknown>).__sseController as AbortController | undefined
-        if (ctrl) ctrl.abort()
-      }
-      chat.clearMessages()
-      chat.setRunning(false)
-      chat.setStreaming(false)
-      chat.setCurReq(null)
-      useSessionStore.getState().setCurrentSession(null) // clear session selection
-    }
-    document.addEventListener('alaric-send-message', handler)
-    document.addEventListener('alaric-focus-input', focusHandler)
-    document.addEventListener('alaric-new-session', newSessionHandler)
-    return () => {
-      document.removeEventListener('alaric-send-message', handler)
-      document.removeEventListener('alaric-focus-input', focusHandler)
-      document.removeEventListener('alaric-new-session', newSessionHandler)
-    }
-  }, [doSend])
+  useComposerEvents({ textareaRef, onSend: doSend })
 
 
   const abort = useCallback(async () => {

@@ -529,6 +529,24 @@
 #### Secret handling
 - No real API key, token, password, bearer value, or private value was written.
 
+### 2026-05-21 - Optimization Phase 8B slice 6: composer event hook extraction
+
+#### Completed
+- Added `frontend/src/components/chat/composer/useComposerEvents.ts`.
+- Moved global composer events for send, focus, and new-session reset out of `InputArea.tsx`.
+- Kept the `doSend` implementation and abort behavior unchanged.
+
+#### Verification
+- `cd frontend && npm run lint`
+- `cd frontend && npm run build`
+
+#### Current position
+- Phase 8B has split most low-risk composer UI/resource/event concerns.
+- Remaining major work is submit/stream/session orchestration, which should be split in a dedicated high-attention slice with backend smoke checks.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
+
 ### 2026-05-21 - Optimization Phase 8B slice 5: composer resource hook extraction
 
 #### Completed
