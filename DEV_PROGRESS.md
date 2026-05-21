@@ -1,5 +1,23 @@
 # Alaric - 开发进度
 
+### 2026-05-22 - Web Agent run success-flow smoke coverage
+
+#### Completed
+- Added a Web API success-path regression for `POST /api/agent/run` using a local mock provider and the real `AgentOrchestrator`.
+- Verified the endpoint returns a parent run id, creates one worker thread, lets the async harness path complete, and persists the completed thread summary.
+- Verified `/api/agent/threads` reads the completed thread back with governance counts after completion.
+
+#### Verification
+- `go test -count=1 ./internal/app -run "TestHandleAgentRun(CreatesThreadsAndThreadsAPIReadsBack|DryRun|GovernanceRejection|MissingTask|NoApp|MethodNotAllowed)|TestHandleAgentThreadsIncludesGovernance"`
+- `go test -count=1 ./internal/agent`
+- `git diff --check`
+
+#### Current position
+- Web main-flow smoke coverage now includes local commands, Harness/tool events, and successful Agent run creation/readback without live model credentials.
+- Remaining high-value readiness work is release-checklist run-all HTTP smoke and a real `NewTestHandler` endpoint smoke.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
 ### 2026-05-22 - Web Harness tool-flow smoke coverage
 
 #### Completed

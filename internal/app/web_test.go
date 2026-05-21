@@ -22,6 +22,7 @@ import (
 	"github.com/alaric-ai/alaric/internal/goal"
 	"github.com/alaric-ai/alaric/internal/harness"
 	"github.com/alaric-ai/alaric/internal/provider"
+	"github.com/alaric-ai/alaric/internal/tools"
 	"github.com/alaric-ai/alaric/internal/types"
 )
 
@@ -3843,6 +3844,129 @@ func TestHandleAgentRunDryRun(t *testing.T) {
 	}
 	if resp.Governance.MaxToolCallsPerAgent != 4 {
 		t.Fatalf("unexpected max tool calls: %d", resp.Governance.MaxToolCallsPerAgent)
+	}
+}
+
+type webAgentRunTestProvider struct{}
+
+func (webAgentRunTestProvider) SendMessages(context.Context, []types.Message, string, []tools.ToolDef) (*types.ProviderResponse, error) {
+	return nil, nil
+}
+
+func (webAgentRunTestProvider) StreamResponse(context.Context, []types.Message, string, []tools.ToolDef) <-chan types.ProviderEvent {
+	ch := make(chan types.ProviderEvent, 4)
+	go func() {
+		defer close(ch)
+		ch <- types.ProviderEvent{Type: types.EventContentDelta, Delta: "agent run complete"}
+		ch <- types.ProviderEvent{Type: types.EventContentStop}
+		ch <- types.ProviderEvent{Type: types.EventComplete}
+	}()
+	return ch
+}
+
+func (webAgentRunTestProvider) Model() types.Model {
+	return types.Model{
+		ID:               types.ModelID("web-agent-run-test"),
+		Name:             "Web Agent Run Test",
+		Provider:         types.ProviderLocal,
+		APIModel:         "web-agent-run-test",
+		ContextWindow:    128000,
+		DefaultMaxTokens: 4096,
+	}
+}
+
+func (webAgentRunTestProvider) SetMaxTokens(int64) {}
+
+func TestHandleAgentRunCreatesThreadsAndThreadsAPIReadsBack(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+	session, err := database.CreateSession(nil, "agent run flow")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	mp := provider.NewMultiProvider()
+	mp.Register(webAgentRunTestProvider{})
+	mp.SetDefault(types.ProviderLocal)
+	reg := agent.NewRegistry()
+	srv := &webServer{
+		app: &App{
+			DB:                database,
+			Config:            &config.Config{WorkingDir: t.TempDir(), MaxTurns: 1, MaxToolCallsPerTurn: 3},
+			MultiProvider:     mp,
+			AgentRegistry:     reg,
+			AgentOrchestrator: agent.NewOrchestrator(reg, database),
+		},
+		cfg: &config.Config{MaxTurns: 1, MaxToolCallsPerTurn: 3},
+	}
+
+	body := fmt.Sprintf(`{"session_id":"%s","task":"smoke agent run","roles":["worker"]}`, session.ID)
+	req := httptest.NewRequest(http.MethodPost, "/api/agent/run", strings.NewReader(body))
+	rr := httptest.NewRecorder()
+	srv.handleAgentRun(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+	var resp struct {
+		OK         bool   `json:"ok"`
+		SessionID  string `json:"session_id"`
+		ThreadID   string `json:"thread_id"`
+		AgentCount int    `json:"agent_count"`
+		Threads    []struct {
+			ThreadID string `json:"thread_id"`
+			Status   string `json:"status"`
+		} `json:"threads"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&resp); err != nil {
+		t.Fatalf("decode run response: %v", err)
+	}
+	if !resp.OK || resp.SessionID != session.ID || resp.ThreadID == "" || resp.AgentCount != 1 || len(resp.Threads) != 1 {
+		t.Fatalf("unexpected agent run response: %#v", resp)
+	}
+
+	deadline := time.Now().Add(2 * time.Second)
+	var threads []types.AgentThread
+	for time.Now().Before(deadline) {
+		threads, err = database.ListAgentThreads(session.ID)
+		if err != nil {
+			t.Fatalf("list agent threads: %v", err)
+		}
+		if len(threads) == 1 && threads[0].Status == types.AgentThreadCompleted {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if len(threads) != 1 {
+		t.Fatalf("expected one thread, got %#v", threads)
+	}
+	if threads[0].ParentThreadID != resp.ThreadID || threads[0].Status != types.AgentThreadCompleted {
+		t.Fatalf("unexpected completed thread: %#v", threads[0])
+	}
+	if !strings.Contains(threads[0].ResultSummary, "agent run complete") {
+		t.Fatalf("thread summary missing provider output: %q", threads[0].ResultSummary)
+	}
+
+	threadsReq := httptest.NewRequest(http.MethodGet, "/api/agent/threads?session_id="+session.ID, nil)
+	threadsRR := httptest.NewRecorder()
+	srv.handleAgentThreads(threadsRR, threadsReq)
+	if threadsRR.Code != http.StatusOK {
+		t.Fatalf("threads status: %d body=%s", threadsRR.Code, threadsRR.Body.String())
+	}
+	var listed struct {
+		OK         bool                `json:"ok"`
+		Threads    []types.AgentThread `json:"threads"`
+		Governance webAgentGovernance  `json:"governance"`
+	}
+	if err := json.NewDecoder(threadsRR.Body).Decode(&listed); err != nil {
+		t.Fatalf("decode threads response: %v", err)
+	}
+	if !listed.OK || len(listed.Threads) != 1 || listed.Threads[0].ThreadID != threads[0].ThreadID {
+		t.Fatalf("unexpected threads response: %#v", listed)
+	}
+	if listed.Governance.SessionThreads != 1 || listed.Governance.RunningThreads != 0 {
+		t.Fatalf("unexpected governance after completion: %#v", listed.Governance)
 	}
 }
 
