@@ -17,10 +17,13 @@ export default function GoalTab() {
   const [loading, setLoading] = useState(false)
 
   useEffect(() => {
-    setLoading(true)
-    api.get<{ goals?: Goal[] }>('/status').then((data) => {
-      if (data.goals) setGoals(data.goals)
-    }).catch(() => {}).finally(() => setLoading(false))
+    const timer = setTimeout(() => {
+      setLoading(true)
+      api.get<{ goals?: Goal[] }>('/status').then((data) => {
+        if (data.goals) setGoals(data.goals)
+      }).catch(() => {}).finally(() => setLoading(false))
+    }, 0)
+    return () => clearTimeout(timer)
   }, [])
 
   const statusIcon = (status: string) => {

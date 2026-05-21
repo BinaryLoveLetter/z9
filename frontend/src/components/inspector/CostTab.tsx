@@ -16,9 +16,12 @@ export default function CostTab() {
   const sid = useSessionStore((s) => s.currentSessionId) || ''
 
   useEffect(() => {
-    if (!sid) { setLoading(false); return }
-    setLoading(true)
-    api.get<CostData>(`/usage?session_id=${sid}`).then(setData).catch(() => {}).finally(() => setLoading(false))
+    const timer = setTimeout(() => {
+      if (!sid) { setLoading(false); return }
+      setLoading(true)
+      api.get<CostData>(`/usage?session_id=${sid}`).then(setData).catch(() => {}).finally(() => setLoading(false))
+    }, 0)
+    return () => clearTimeout(timer)
   }, [sid])
 
   if (loading) return <div className="p-2"><Skeleton lines={4} /></div>

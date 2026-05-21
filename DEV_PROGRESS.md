@@ -529,6 +529,32 @@
 #### Secret handling
 - No real API key, token, password, bearer value, or private value was written.
 
+### 2026-05-21 - Optimization Phase 8A slice 7: inspector data effect cleanup
+
+#### Completed
+- Deferred first-load state updates in these inspector panels:
+  - `frontend/src/components/inspector/ChangesTab.tsx`
+  - `frontend/src/components/inspector/ChronicleTab.tsx`
+  - `frontend/src/components/inspector/CommandsTab.tsx`
+  - `frontend/src/components/inspector/CostTab.tsx`
+  - `frontend/src/components/inspector/EnvironmentTab.tsx`
+  - `frontend/src/components/inspector/EventsTab.tsx`
+  - `frontend/src/components/inspector/GoalTab.tsx`
+  - `frontend/src/components/inspector/HealthTab.tsx`
+- Added a stable `useCallback` wrapper for Chronicle entry loading so filter changes and summary refresh share the same loader.
+- Current frontend lint baseline moved from 15 warnings to 7 warnings.
+
+#### Verification
+- `cd frontend && npm run lint`
+- `cd frontend && npm run build`
+
+#### Current position
+- Phase 8A structural React hook cleanup is close to complete.
+- Remaining warnings are in `InputArea.tsx`, `DigestTab.tsx`, `RightContext.tsx`, `Sidebar.tsx`, `TerminalPanel.tsx`, and `useMonaco.ts`.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
+
 ### 2026-05-21 - Optimization Phase 8A slice 6: inspector load effect cleanup
 
 #### Completed

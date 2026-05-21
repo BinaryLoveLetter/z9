@@ -57,10 +57,13 @@ export default function CommandsTab() {
   const [newPrompt, setNewPrompt] = useState('')
 
   useEffect(() => {
-    setLoading(true)
-    api.get<{ commands?: CommandInfo[] }>('/status').then((data) => {
-      if (data.commands) setCommands(data.commands.sort((a, b) => (b.priority || 0) - (a.priority || 0)))
-    }).catch(() => {}).finally(() => setLoading(false))
+    const timer = setTimeout(() => {
+      setLoading(true)
+      api.get<{ commands?: CommandInfo[] }>('/status').then((data) => {
+        if (data.commands) setCommands(data.commands.sort((a, b) => (b.priority || 0) - (a.priority || 0)))
+      }).catch(() => {}).finally(() => setLoading(false))
+    }, 0)
+    return () => clearTimeout(timer)
   }, [])
 
   const filtered = commands.filter((c) => {

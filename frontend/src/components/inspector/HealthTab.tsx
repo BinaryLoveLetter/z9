@@ -18,13 +18,16 @@ export default function HealthTab() {
   const sid = useSessionStore((s) => s.currentSessionId) || ''
 
   useEffect(() => {
-    setLoading(true)
-    api.get<HealthData>('/status').then(setData).catch(() => {}).finally(() => setLoading(false))
-    if (sid) {
-      api.get<{ session_cost: number; today_cost: number; month_cost: number }>(`/usage?session_id=${sid}`)
-        .then((usage) => setCost({ session: usage.session_cost || 0, today: usage.today_cost || 0, month: usage.month_cost || 0 }))
-        .catch(() => {})
-    }
+    const timer = setTimeout(() => {
+      setLoading(true)
+      api.get<HealthData>('/status').then(setData).catch(() => {}).finally(() => setLoading(false))
+      if (sid) {
+        api.get<{ session_cost: number; today_cost: number; month_cost: number }>(`/usage?session_id=${sid}`)
+          .then((usage) => setCost({ session: usage.session_cost || 0, today: usage.today_cost || 0, month: usage.month_cost || 0 }))
+          .catch(() => {})
+      }
+    }, 0)
+    return () => clearTimeout(timer)
   }, [sid])
 
   if (loading) return <div className="p-2"><Skeleton lines={4} /></div>

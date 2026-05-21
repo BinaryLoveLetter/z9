@@ -15,14 +15,17 @@ export default function EnvironmentTab() {
   const [loaded, setLoaded] = useState(false)
 
   useEffect(() => {
-    api.get<{ profiles?: EnvProfile[] }>('/environment/profiles').then((d) => {
-      if (d.profiles) setProfiles(d.profiles)
-    }).catch(() => {})
-    // /environment/active returns {profile: {id, ...}, default: bool}
-    api.get<{ profile?: { id: string } }>('/environment/active').then((d) => {
-      if (d.profile?.id) setActiveId(d.profile.id)
-    }).catch(() => {})
-    setLoaded(true)
+    const timer = setTimeout(() => {
+      api.get<{ profiles?: EnvProfile[] }>('/environment/profiles').then((d) => {
+        if (d.profiles) setProfiles(d.profiles)
+      }).catch(() => {})
+      // /environment/active returns {profile: {id, ...}, default: bool}
+      api.get<{ profile?: { id: string } }>('/environment/active').then((d) => {
+        if (d.profile?.id) setActiveId(d.profile.id)
+      }).catch(() => {})
+      setLoaded(true)
+    }, 0)
+    return () => clearTimeout(timer)
   }, [])
 
   const activate = async (id: string) => {

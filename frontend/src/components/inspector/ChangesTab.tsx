@@ -19,10 +19,13 @@ export default function ChangesTab() {
   const diffEnabled = useSettingsStore((s) => s.diffEditorEnabled)
 
   useEffect(() => {
-    setLoading(true)
-    api.get<{ files?: Change[] }>('/git/diff?source=all')
-      .then((data) => { if (data.files) setChanges(data.files) })
-      .catch(() => {}).finally(() => setLoading(false))
+    const timer = setTimeout(() => {
+      setLoading(true)
+      api.get<{ files?: Change[] }>('/git/diff?source=all')
+        .then((data) => { if (data.files) setChanges(data.files) })
+        .catch(() => {}).finally(() => setLoading(false))
+    }, 0)
+    return () => clearTimeout(timer)
   }, [])
 
   const showDiff = async (file: string) => {

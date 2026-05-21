@@ -20,10 +20,13 @@ export default function EventsTab() {
 
   useEffect(() => {
     if (!sid) return
-    setLoading(true)
-    api.get<{ events?: SessionEvent[] }>(`/session/events?session_id=${sid}&limit=50`).then((data) => {
-      if (data.events) setEvents(data.events)
-    }).catch(() => {}).finally(() => setLoading(false))
+    const timer = setTimeout(() => {
+      setLoading(true)
+      api.get<{ events?: SessionEvent[] }>(`/session/events?session_id=${sid}&limit=50`).then((data) => {
+        if (data.events) setEvents(data.events)
+      }).catch(() => {}).finally(() => setLoading(false))
+    }, 0)
+    return () => clearTimeout(timer)
   }, [sid])
 
   const eventIcon = (type: string) => {

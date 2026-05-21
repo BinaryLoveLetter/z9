@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { BookOpen, Star, Bug, Sparkles, Wrench, FileText, FlaskConical, Lightbulb, ChevronDown, ChevronRight, RefreshCw, Wand2 } from 'lucide-react'
 import { api } from '../../services/api'
 import Skeleton from '../common/Skeleton'
@@ -55,14 +55,17 @@ export default function ChronicleTab() {
   const [filter, setFilter] = useState('')
   const [expanded, setExpanded] = useState<Set<number>>(new Set())
 
-  const loadEntries = (cat: string) => {
+  const loadEntries = useCallback((cat: string) => {
     setLoading(true)
     api.get<{ entries?: ChronicleEntry[] }>(`/chronicle?category=${cat}`).then((data) => {
       if (data.entries) setEntries(data.entries)
     }).catch(() => {}).finally(() => setLoading(false))
-  }
+  }, [])
 
-  useEffect(() => { loadEntries(filter) }, [filter])
+  useEffect(() => {
+    const timer = setTimeout(() => loadEntries(filter), 0)
+    return () => clearTimeout(timer)
+  }, [filter, loadEntries])
 
   const toggle = (id: number) => {
     setExpanded((prev) => {
