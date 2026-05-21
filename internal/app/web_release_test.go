@@ -89,6 +89,22 @@ func TestHandleReleaseChecklistPostSelectedWebSmoke(t *testing.T) {
 	}
 }
 
+func TestHandleReleaseChecklistPostRejectsUnknownID(t *testing.T) {
+	srv := &webServer{app: &App{Config: &config.Config{WorkingDir: t.TempDir()}}}
+	body := bytes.NewBufferString(`{"ids":["missing-check"]}`)
+	req := httptest.NewRequest(http.MethodPost, "/api/release/checklist", body)
+	rr := httptest.NewRecorder()
+
+	srv.handleReleaseChecklist(rr, req)
+
+	if rr.Code != http.StatusBadRequest {
+		t.Fatalf("expected bad request, got %d body=%s", rr.Code, rr.Body.String())
+	}
+	if !bytes.Contains(rr.Body.Bytes(), []byte("missing-check")) {
+		t.Fatalf("error should name unknown check id, got %q", rr.Body.String())
+	}
+}
+
 func TestRequestBaseURL(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "http://example.test/api/release/checklist", nil)
 	req.Host = "example.test"

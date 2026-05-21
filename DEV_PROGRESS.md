@@ -1,5 +1,24 @@
 # Alaric - 开发进度
 
+### 2026-05-22 - Optimization Phase 10A release checklist API hardening
+
+#### Completed
+- Tightened `POST /api/release/checklist` so unknown check IDs now return `400 Bad Request` instead of silently producing skipped runs.
+- Switched release checklist execution to `r.Context()` so the server stops work when the request is canceled.
+- Added a regression test that proves invalid release-checklist IDs are rejected with a named error.
+
+#### Verification
+- `go test -count=1 ./internal/app -run "ReleaseChecklist|TestRequestBaseURL|TestHandleReleaseChecklistPostRejectsUnknownID"`
+- `go test -count=1 ./internal/release`
+- `cd frontend && npm run build`
+- `git diff --check`
+
+#### Current position
+- The release checklist model, runner, Web API, and UI are now connected end to end with input validation on the write path.
+- Remaining product-engineering work should focus on actual smoke execution of the user-facing workflow, not more placeholder plumbing.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
 ### 2026-05-22 - Optimization Phase 5 low-risk helper split
 
 #### Completed

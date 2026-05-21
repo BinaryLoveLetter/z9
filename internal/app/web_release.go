@@ -1,7 +1,6 @@
 package app
 
 import (
-	"context"
 	"encoding/json"
 	"net/http"
 	"time"
@@ -26,12 +25,17 @@ func (s *webServer) handleReleaseChecklist(w http.ResponseWriter, r *http.Reques
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return
 		}
+		defs := release.DefaultDefinitions()
+		if unknown := unknownReleaseCheckIDs(defs, req.IDs); len(unknown) > 0 {
+			http.Error(w, "unknown release check id: "+unknown[0], http.StatusBadRequest)
+			return
+		}
 		runner := release.Runner{
 			WorkingDir:   s.app.Config.WorkingDir,
 			Timeout:      10 * time.Minute,
 			SmokeBaseURL: requestBaseURL(r),
 		}
-		checklist := runner.Run(context.Background(), release.DefaultDefinitions(), req.IDs...)
+		checklist := runner.Run(r.Context(), defs, req.IDs...)
 		json.NewEncoder(w).Encode(map[string]any{
 			"checklist": checklist,
 			"counts":    checklist.Counts(),
@@ -39,6 +43,26 @@ func (s *webServer) handleReleaseChecklist(w http.ResponseWriter, r *http.Reques
 	default:
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 	}
+}
+
+func unknownReleaseCheckIDs(defs []release.Definition, ids []string) []string {
+	if len(ids) == 0 {
+		return nil
+	}
+	known := make(map[string]struct{}, len(defs))
+	for _, def := range defs {
+		known[def.ID] = struct{}{}
+	}
+	var unknown []string
+	for _, id := range ids {
+		if id == "" {
+			continue
+		}
+		if _, ok := known[id]; !ok {
+			unknown = append(unknown, id)
+		}
+	}
+	return unknown
 }
 
 func requestBaseURL(r *http.Request) string {
