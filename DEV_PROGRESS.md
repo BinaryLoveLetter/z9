@@ -529,6 +529,33 @@
 #### Secret handling
 - No real API key, token, password, bearer value, or private value was written.
 
+### 2026-05-21 - Optimization Phase 10B slice 2: release checklist panel extraction
+
+#### Completed
+- Continued Phase 10B Web release checklist UI.
+- Added `frontend/src/types/release.ts` for shared release checklist API types.
+- Added `frontend/src/components/inspector/release/ReleaseChecklistPanel.tsx`.
+- Moved release checklist rendering, status metadata, per-check rows, expandable summaries, and status count badges out of `HealthTab.tsx`.
+- Kept release checklist loading and run orchestration in `HealthTab.tsx`.
+
+#### Verification
+- `cd frontend && npm run lint`
+- `cd frontend && npm run build`
+- `go test -count=1 ./internal/app -run ReleaseChecklist`
+- `git diff --check`
+
+#### Current position
+- Phase 8B is complete.
+- Phase 8C UI split is effectively complete.
+- Phase 8D has safe storage helpers and shared session API types.
+- Phase 10A backend release checklist is complete enough for UI use.
+- Phase 10B has a dedicated release checklist panel component embedded in `HealthTab`.
+- Next Phase 10B slice can add last-run timestamps/durations in the UI or consider a standalone Release tab if the panel grows further.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
+- The UI continues to display only bounded summaries returned by the release API.
+
 ### 2026-05-21 - Optimization Phase 10B slice 1: release checklist health panel
 
 #### Completed
