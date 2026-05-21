@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Activity, AlertTriangle, AlertCircle, GitBranch, DollarSign } from 'lucide-react'
+import { Activity, AlertTriangle, AlertCircle, GitBranch, DollarSign, Rocket, Play, CheckCircle, XCircle, Clock } from 'lucide-react'
 import { api } from '../../services/api'
 import { useSessionStore } from '../../store/sessionStore'
 import Skeleton from '../common/Skeleton'
@@ -11,10 +11,33 @@ interface HealthData {
   diagnostics?: Array<{ file: string; line: number; column: number; severity: string; message: string }>
 }
 
+type ReleaseStatus = 'pending' | 'running' | 'passed' | 'failed' | 'skipped'
+
+interface ReleaseRun {
+  definition: {
+    id: string
+    title: string
+    kind: string
+    command?: string
+    description: string
+    required: boolean
+  }
+  status: ReleaseStatus
+  duration: number
+  summary?: string
+}
+
+interface ReleaseChecklistResponse {
+  checklist: { runs: ReleaseRun[] }
+  counts?: Partial<Record<ReleaseStatus, number>>
+}
+
 export default function HealthTab() {
   const [data, setData] = useState<HealthData | null>(null)
   const [loading, setLoading] = useState(false)
   const [cost, setCost] = useState({ session: 0, today: 0, month: 0 })
+  const [releaseRuns, setReleaseRuns] = useState<ReleaseRun[]>([])
+  const [releaseRunning, setReleaseRunning] = useState('')
   const sid = useSessionStore((s) => s.currentSessionId) || ''
 
   useEffect(() => {
@@ -26,9 +49,31 @@ export default function HealthTab() {
           .then((usage) => setCost({ session: usage.session_cost || 0, today: usage.today_cost || 0, month: usage.month_cost || 0 }))
           .catch(() => {})
       }
+      api.get<ReleaseChecklistResponse>('/release/checklist')
+        .then((release) => setReleaseRuns(release.checklist?.runs || []))
+        .catch(() => {})
     }, 0)
     return () => clearTimeout(timer)
   }, [sid])
+
+  const runReleaseChecks = async (ids?: string[]) => {
+    const runningLabel = ids?.length === 1 ? ids[0] : 'all'
+    setReleaseRunning(runningLabel)
+    try {
+      const result = await api.post<ReleaseChecklistResponse>('/release/checklist', ids ? { ids } : { ids: releaseRuns.map((r) => r.definition.id) })
+      const nextRuns = result.checklist?.runs || []
+      if (ids?.length === 1) {
+        const id = ids[0]
+        const next = nextRuns.find((run) => run.definition.id === id)
+        if (next) {
+          setReleaseRuns((prev) => prev.map((run) => run.definition.id === id ? next : run))
+        }
+      } else {
+        setReleaseRuns(nextRuns)
+      }
+    } catch { /* ignore */ }
+    finally { setReleaseRunning('') }
+  }
 
   if (loading) return <div className="p-2"><Skeleton lines={4} /></div>
 
@@ -142,6 +187,38 @@ export default function HealthTab() {
         </div>
       </div>
 
+      {/* Release checklist */}
+      <div>
+        <div className="flex items-center justify-between mb-1.5">
+          <div className="flex items-center gap-1.5 font-medium" style={{ color: 'var(--text)' }}>
+            <Rocket size={12} />
+            发布检查
+          </div>
+          <button
+            onClick={() => runReleaseChecks()}
+            disabled={releaseRunning !== '' || releaseRuns.length === 0}
+            className="flex items-center gap-1 text-xs px-2 py-0.5 rounded"
+            style={{ background: releaseRunning ? 'var(--bg3)' : 'var(--accent)', color: releaseRunning ? 'var(--text2)' : '#fff', opacity: releaseRunning ? 0.7 : 1 }}>
+            <Play size={10} />{releaseRunning === 'all' ? '运行中' : '全部运行'}
+          </button>
+        </div>
+        {releaseRuns.length === 0 ? (
+          <div style={{ color: 'var(--text2)' }}>暂无发布检查清单</div>
+        ) : (
+          <div className="space-y-1">
+            {releaseRuns.map((run) => (
+              <ReleaseCheckRow
+                key={run.definition.id}
+                run={run}
+                running={releaseRunning === run.definition.id}
+                disabled={releaseRunning !== ''}
+                onRun={() => runReleaseChecks([run.definition.id])}
+              />
+            ))}
+          </div>
+        )}
+      </div>
+
       {/* Top diagnostics */}
       {data?.diagnostics && data.diagnostics.length > 0 && (
         <div>
@@ -165,6 +242,49 @@ export default function HealthTab() {
       )}
     </div>
   )
+}
+
+function ReleaseCheckRow({ run, running, disabled, onRun }: { run: ReleaseRun; running: boolean; disabled: boolean; onRun: () => void }) {
+  const { color, Icon, label } = releaseStatusMeta(running ? 'running' : run.status)
+  return (
+    <div className="rounded p-2" style={{ background: 'var(--bg3)' }}>
+      <div className="flex items-start gap-2">
+        <Icon size={12} style={{ color, marginTop: 2 }} />
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-1.5">
+            <span className="font-medium truncate" style={{ color: 'var(--text)' }}>{run.definition.title}</span>
+            <span className="text-xs shrink-0" style={{ color, fontSize: 10 }}>{label}</span>
+          </div>
+          <div className="truncate" style={{ color: 'var(--text2)', fontSize: 10 }}>
+            {run.definition.command || run.definition.description}
+          </div>
+        </div>
+        <button
+          onClick={onRun}
+          disabled={disabled}
+          className="px-1.5 py-0.5 rounded text-xs shrink-0"
+          style={{ background: 'var(--bg)', color: disabled ? 'var(--text2)' : 'var(--accent)', opacity: disabled ? 0.6 : 1 }}>
+          运行
+        </button>
+      </div>
+      {run.summary && (
+        <details className="mt-1.5">
+          <summary className="cursor-pointer" style={{ color: 'var(--text2)', fontSize: 10 }}>摘要</summary>
+          <pre className="mt-1 p-1.5 rounded overflow-x-auto" style={{ background: 'var(--bg)', color: 'var(--text2)', maxHeight: 120, fontSize: 10 }}>{run.summary}</pre>
+        </details>
+      )}
+    </div>
+  )
+}
+
+function releaseStatusMeta(status: ReleaseStatus): { color: string; label: string; Icon: typeof Clock } {
+  switch (status) {
+    case 'passed': return { color: 'var(--green)', label: '通过', Icon: CheckCircle }
+    case 'failed': return { color: 'var(--red)', label: '失败', Icon: XCircle }
+    case 'running': return { color: 'var(--accent)', label: '运行中', Icon: Clock }
+    case 'skipped': return { color: 'var(--text2)', label: '跳过', Icon: Clock }
+    default: return { color: 'var(--text2)', label: '待运行', Icon: Clock }
+  }
 }
 
 function KVBadge({ label, value, color }: { label: string; value: number; color: string }) {
