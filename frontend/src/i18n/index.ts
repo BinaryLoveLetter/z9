@@ -1,16 +1,22 @@
 import zh from './zh.json'
 import en from './en.json'
+import { readString, writeString } from '../utils/storage'
 
 export type Locale = 'zh' | 'en'
 export type TranslationKey = keyof typeof zh
 
 const messages: Record<Locale, Record<string, string>> = { zh, en }
 
-let currentLocale: Locale = (localStorage.getItem('alaric-locale') as Locale) || 'zh'
+function readLocale(): Locale {
+  const locale = readString('alaric-locale', 'zh')
+  return locale === 'en' ? 'en' : 'zh'
+}
+
+let currentLocale: Locale = readLocale()
 
 export function setLocale(locale: Locale) {
   currentLocale = locale
-  localStorage.setItem('alaric-locale', locale)
+  writeString('alaric-locale', locale)
   // Notify components to re-render
   window.dispatchEvent(new CustomEvent('alaric-locale-changed', { detail: locale }))
 }

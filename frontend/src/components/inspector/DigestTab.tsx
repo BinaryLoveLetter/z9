@@ -3,6 +3,7 @@ import { useChatStore } from '../../store/chatStore'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { api } from '../../services/api'
 import { ClipboardCheck, FileText, GitPullRequest, Wand2 } from 'lucide-react'
+import { readJSONArray, writeJSON } from '../../utils/storage'
 
 interface Digest {
   id: string
@@ -21,14 +22,11 @@ interface Digest {
 }
 
 function loadDigests(): Digest[] {
-  try {
-    const raw = localStorage.getItem('alaric-digests')
-    return raw ? JSON.parse(raw) : []
-  } catch { return [] }
+  return readJSONArray<Digest>('alaric-digests')
 }
 
 function saveDigests(digests: Digest[]) {
-  localStorage.setItem('alaric-digests', JSON.stringify(digests.slice(0, 50)))
+  writeJSON('alaric-digests', digests.slice(0, 50))
 }
 
 export default function DigestTab() {

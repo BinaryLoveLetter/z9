@@ -529,6 +529,30 @@
 #### Secret handling
 - No real API key, token, password, bearer value, or private value was written.
 
+### 2026-05-21 - Optimization Phase 8D slice 1: frontend storage helpers
+
+#### Completed
+- Started Phase 8D shared frontend helpers.
+- Added `frontend/src/utils/storage.ts` with safe `readString`, `writeString`, `readJSON`, `readJSONArray`, and `writeJSON` helpers.
+- Replaced unsafe non-sensitive `localStorage` JSON reads/writes for archived sessions, snippets, digests, custom commands, achievements, locale, theme preferences, inspector collapsed state, and onboarding dismissal.
+- Added array-shape fallback for persisted arrays so valid-but-wrong local JSON values degrade to `[]` instead of breaking UI panels.
+- Kept `alaric_token` access separate and unchanged.
+
+#### Verification
+- `cd frontend && npm run lint`
+- `cd frontend && npm run build`
+- `git diff --check`
+
+#### Current position
+- Phase 8B is complete.
+- Phase 8C UI split is effectively complete.
+- Phase 8D has started with shared safe storage helpers.
+- Next Phase 8D slice can extract shared frontend API/session types or continue replacing remaining non-token storage access if new candidates appear.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
+- Token storage/read paths were intentionally not routed through the generic helper in this slice.
+
 ### 2026-05-21 - Optimization Phase 8C slice 4: Agent thread list extraction
 
 #### Completed

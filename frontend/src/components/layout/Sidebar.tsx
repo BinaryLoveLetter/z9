@@ -6,6 +6,7 @@ import { useChatStore } from '../../store/chatStore'
 import type { Session } from '../../store/sessionStore'
 import { api } from '../../services/api'
 import { appConfirm } from '../common/AppDialog'
+import { readJSONArray, writeJSON } from '../../utils/storage'
 import WorkspaceTab from '../inspector/WorkspaceTab'
 import ChangesTab from '../inspector/ChangesTab'
 import GoalTab from '../inspector/GoalTab'
@@ -33,9 +34,8 @@ export default function Sidebar() {
   const [loading, setLoading] = useState(false)
   const [recommended, setRecommended] = useState<Array<{ id: string; title: string; message_count: number; reason?: string }>>([])
   const [showArchived, setShowArchived] = useState(false)
-  const getArchived = (): string[] => { try { return JSON.parse(localStorage.getItem('alaric-archived') || '[]') } catch { return [] } }
-  const [archivedIds, setArchivedIds] = useState<string[]>(getArchived)
-  const toggleArchive = (id: string) => { setArchivedIds((prev) => { const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]; localStorage.setItem('alaric-archived', JSON.stringify(next)); return next }) }
+  const [archivedIds, setArchivedIds] = useState<string[]>(() => readJSONArray<string>('alaric-archived'))
+  const toggleArchive = (id: string) => { setArchivedIds((prev) => { const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]; writeJSON('alaric-archived', next); return next }) }
 
   const loadSessions = useCallback(async () => {
     setLoading(true)

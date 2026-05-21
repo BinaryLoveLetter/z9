@@ -1,0 +1,37 @@
+export function readString(key: string, fallback = ''): string {
+  try {
+    return localStorage.getItem(key) ?? fallback
+  } catch {
+    return fallback
+  }
+}
+
+export function writeString(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value)
+  } catch {
+    // Ignore storage quota or privacy-mode failures.
+  }
+}
+
+export function readJSON<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key)
+    return raw ? JSON.parse(raw) as T : fallback
+  } catch {
+    return fallback
+  }
+}
+
+export function readJSONArray<T>(key: string): T[] {
+  const value = readJSON<unknown>(key, [])
+  return Array.isArray(value) ? value as T[] : []
+}
+
+export function writeJSON<T>(key: string, value: T): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(value))
+  } catch {
+    // Ignore storage quota or privacy-mode failures.
+  }
+}

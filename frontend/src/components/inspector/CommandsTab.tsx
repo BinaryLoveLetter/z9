@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { Terminal, Search, Zap, GitBranch, Code, Settings, Plus, Trash2, Star } from 'lucide-react'
 import { api } from '../../services/api'
 import Skeleton from '../common/Skeleton'
+import { readJSONArray, writeJSON } from '../../utils/storage'
 
 interface CustomCommand { name: string; description: string; prompt: string }
 
@@ -38,9 +39,9 @@ const categoryIcons: Record<string, typeof Terminal> = {
 }
 
 function loadCustom(): CustomCommand[] {
-  try { return JSON.parse(localStorage.getItem('alaric-custom-commands') || '[]') } catch { return [] }
+  return readJSONArray<CustomCommand>('alaric-custom-commands')
 }
-function saveCustom(cmds: CustomCommand[]) { localStorage.setItem('alaric-custom-commands', JSON.stringify(cmds)) }
+function saveCustom(cmds: CustomCommand[]) { writeJSON('alaric-custom-commands', cmds) }
 
 // Export for use in InputArea slash autocomplete
 export function getCustomCommands(): CustomCommand[] { return loadCustom() }

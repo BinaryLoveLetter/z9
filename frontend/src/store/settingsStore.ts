@@ -1,10 +1,12 @@
 import { create } from 'zustand'
+import { readString, writeString } from '../utils/storage'
 
 export type ApprovalMode = 'manual' | 'review-only' | 'auto'
+type Theme = 'dark' | 'light'
 
 interface SettingsState {
   // Appearance
-  theme: 'dark' | 'light'
+  theme: Theme
   themeAuto: boolean
   // Layout
   inspectorCollapsed: boolean
@@ -97,11 +99,15 @@ function postSettings(patch: Record<string, unknown>) {
   })
 }
 
+function readTheme(): Theme {
+  return readString('alaric-theme', 'dark') === 'light' ? 'light' : 'dark'
+}
+
 export const useSettingsStore = create<SettingsState>((set) => ({
   // Appearance / Layout — local only (no server sync needed)
-  theme: (localStorage.getItem('alaric-theme') as 'dark' | 'light') || 'dark',
-  themeAuto: localStorage.getItem("alaric-theme-auto") === "true",
-  inspectorCollapsed: localStorage.getItem('alaric-inspector-collapsed') === 'true',
+  theme: readTheme(),
+  themeAuto: readString('alaric-theme-auto') === 'true',
+  inspectorCollapsed: readString('alaric-inspector-collapsed') === 'true',
   terminalVisible: false,
   sidebarTab: 'sessions',
   mobileSidebarOpen: false,
@@ -115,14 +121,14 @@ export const useSettingsStore = create<SettingsState>((set) => ({
   toggleTheme: () =>
     set((s) => {
       const next = s.theme === 'dark' ? 'light' : 'dark'
-      localStorage.setItem('alaric-theme', next)
+      writeString('alaric-theme', next)
       document.documentElement.className = next
       return { theme: next }
     }),
-  setThemeAuto: (v) => { localStorage.setItem("alaric-theme-auto", String(v)); set({ themeAuto: v }) },
+  setThemeAuto: (v) => { writeString('alaric-theme-auto', String(v)); set({ themeAuto: v }) },
   toggleInspector: () =>
     set((s) => {
-      localStorage.setItem('alaric-inspector-collapsed', String(!s.inspectorCollapsed))
+      writeString('alaric-inspector-collapsed', String(!s.inspectorCollapsed))
       return { inspectorCollapsed: !s.inspectorCollapsed }
     }),
   toggleTerminal: () => set((s) => ({ terminalVisible: !s.terminalVisible })),

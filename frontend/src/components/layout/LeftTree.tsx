@@ -5,6 +5,7 @@ import { useChatStore } from '../../store/chatStore'
 import type { Session } from '../../store/sessionStore'
 import { api } from '../../services/api'
 import { appConfirm } from '../common/AppDialog'
+import { readJSONArray, writeJSON } from '../../utils/storage'
 
 interface SessionResponse {
   id?: string
@@ -59,9 +60,8 @@ export default function LeftTree() {
   const [search, setSearch] = useState('')
   const [expanded, setExpanded] = useState<Set<string>>(new Set(['sessions', 'workspace', 'tools']))
   const [showArchived, setShowArchived] = useState(false)
-  const getArch = (): string[] => { try { return JSON.parse(localStorage.getItem('alaric-archived') || '[]') } catch { return [] } }
-  const [archivedIds, setArchivedIds] = useState<string[]>(getArch)
-  const toggleArchive = (id: string) => { setArchivedIds((p) => { const n = p.includes(id) ? p.filter((x) => x !== id) : [...p, id]; localStorage.setItem('alaric-archived', JSON.stringify(n)); return n }) }
+  const [archivedIds, setArchivedIds] = useState<string[]>(() => readJSONArray<string>('alaric-archived'))
+  const toggleArchive = (id: string) => { setArchivedIds((p) => { const n = p.includes(id) ? p.filter((x) => x !== id) : [...p, id]; writeJSON('alaric-archived', n); return n }) }
 
   useEffect(() => {
     api.get<SessionResponse[]>('/sessions')

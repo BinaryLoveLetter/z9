@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Code2, Copy, Trash2, Search, Plus, Tag } from 'lucide-react'
+import { readJSONArray, writeJSON } from '../../utils/storage'
 
 interface Snippet {
   id: string
@@ -11,9 +12,9 @@ interface Snippet {
 }
 
 function loadSnippets(): Snippet[] {
-  try { return JSON.parse(localStorage.getItem('alaric-snippets') || '[]') } catch { return [] }
+  return readJSONArray<Snippet>('alaric-snippets')
 }
-function saveSnippets(s: Snippet[]) { localStorage.setItem('alaric-snippets', JSON.stringify(s.slice(0, 100))) }
+function saveSnippets(s: Snippet[]) { writeJSON('alaric-snippets', s.slice(0, 100)) }
 
 export default function SnippetsTab() {
   const [snippets, setSnippets] = useState<Snippet[]>(loadSnippets)

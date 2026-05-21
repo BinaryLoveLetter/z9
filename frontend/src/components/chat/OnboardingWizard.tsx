@@ -4,6 +4,7 @@
 import { useState } from 'react'
 import { ArrowRight, Check, X } from 'lucide-react'
 import { useChatStore } from '../../store/chatStore'
+import { readString, writeString } from '../../utils/storage'
 
 const STEPS = [
   {
@@ -30,14 +31,14 @@ const STEPS = [
 
 export default function OnboardingWizard() {
   const [step, setStep] = useState(0)
-  const [dismissed, setDismissed] = useState(localStorage.getItem('alaric-onboarding-done') === 'true')
+  const [dismissed, setDismissed] = useState(readString('alaric-onboarding-done') === 'true')
   const setInput = useChatStore((s) => s.setInput)
   const messages = useChatStore((s) => s.messages)
 
   if (dismissed || messages.length > 0) return null
 
   const finish = () => {
-    localStorage.setItem('alaric-onboarding-done', 'true')
+    writeString('alaric-onboarding-done', 'true')
     setDismissed(true)
   }
 

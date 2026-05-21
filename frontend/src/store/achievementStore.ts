@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { readJSON, readJSONArray, writeJSON } from '../utils/storage'
 
 export interface Achievement {
   id: string
@@ -116,27 +117,19 @@ function defaultStats(): AchievementStats {
 }
 
 function loadStats(): AchievementStats {
-  try {
-    const raw = localStorage.getItem('alaric-achievements')
-    if (raw) return { ...defaultStats(), ...JSON.parse(raw) }
-  } catch { /* ignore */ }
-  return defaultStats()
+  return { ...defaultStats(), ...readJSON<Partial<AchievementStats>>('alaric-achievements', {}) }
 }
 
 function saveStats(stats: AchievementStats) {
-  localStorage.setItem('alaric-achievements', JSON.stringify(stats))
+  writeJSON('alaric-achievements', stats)
 }
 
 function loadUnlocked(): string[] {
-  try {
-    const raw = localStorage.getItem('alaric-achievements-unlocked')
-    if (raw) return JSON.parse(raw)
-  } catch { /* ignore */ }
-  return []
+  return readJSONArray<string>('alaric-achievements-unlocked')
 }
 
 function saveUnlocked(ids: string[]) {
-  localStorage.setItem('alaric-achievements-unlocked', JSON.stringify(ids))
+  writeJSON('alaric-achievements-unlocked', ids)
 }
 
 interface AchievementState {
