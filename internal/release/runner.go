@@ -5,6 +5,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"net/http"
+	"net/url"
 	"os/exec"
 	"runtime"
 	"strings"
@@ -15,10 +18,12 @@ import (
 )
 
 type Runner struct {
-	WorkingDir string
-	Timeout    time.Duration
-	Now        func() time.Time
-	RunCommand func(ctx context.Context, workingDir, command string) (string, error)
+	WorkingDir   string
+	Timeout      time.Duration
+	SmokeBaseURL string
+	Now          func() time.Time
+	RunCommand   func(ctx context.Context, workingDir, command string) (string, error)
+	HTTPClient   *http.Client
 }
 
 func (r Runner) Run(ctx context.Context, defs []Definition, ids ...string) Checklist {
@@ -93,10 +98,62 @@ func (r Runner) runAction(ctx context.Context, def Definition) (string, error) {
 		}
 		return "no secrets detected in staged or unstaged changes", nil
 	case "web-http-smoke":
-		return "", errors.New("web HTTP smoke runner is not configured")
+		return r.runHTTPSmoke(ctx)
 	default:
 		return "", fmt.Errorf("unsupported action check %q", def.ID)
 	}
+}
+
+func (r Runner) runHTTPSmoke(ctx context.Context) (string, error) {
+	base := strings.TrimSpace(r.SmokeBaseURL)
+	if base == "" {
+		return "", errors.New("web HTTP smoke base URL is not configured")
+	}
+	parsed, err := url.Parse(base)
+	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
+		return "", fmt.Errorf("invalid web HTTP smoke base URL")
+	}
+
+	client := r.HTTPClient
+	if client == nil {
+		client = http.DefaultClient
+	}
+
+	var lines []string
+	for _, path := range []string{"/ping", "/api/status"} {
+		status, body, err := smokeGET(ctx, client, parsed, path)
+		if err != nil {
+			return strings.Join(lines, "\n"), err
+		}
+		lines = append(lines, fmt.Sprintf("%s -> %d", path, status))
+		if status < 200 || status >= 300 {
+			return strings.Join(lines, "\n"), fmt.Errorf("%s returned HTTP %d", path, status)
+		}
+		if path == "/ping" && !strings.Contains(strings.ToLower(body), "ok") {
+			return strings.Join(lines, "\n"), fmt.Errorf("/ping did not return ok")
+		}
+	}
+	return strings.Join(lines, "\n"), nil
+}
+
+func smokeGET(ctx context.Context, client *http.Client, base *url.URL, path string) (int, string, error) {
+	target := *base
+	target.Path = strings.TrimRight(base.Path, "/") + path
+	target.RawQuery = ""
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, target.String(), nil)
+	if err != nil {
+		return 0, "", err
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		return 0, "", err
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 4096))
+	if err != nil {
+		return resp.StatusCode, "", err
+	}
+	return resp.StatusCode, string(body), nil
 }
 
 func (r Runner) scanDiffSecrets(ctx context.Context) ([]string, error) {

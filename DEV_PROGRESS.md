@@ -529,6 +529,31 @@
 #### Secret handling
 - No real API key, token, password, bearer value, or private value was written.
 
+### 2026-05-21 - Optimization Phase 10A slice 3: configurable web HTTP smoke
+
+#### Completed
+- Continued Phase 10A release checklist runner work.
+- Added configurable Web HTTP smoke support to `internal/release.Runner` via `SmokeBaseURL` and injectable `HTTPClient`.
+- Implemented smoke checks for `/ping` and `/api/status`.
+- Kept missing/invalid smoke configuration as an explicit failure instead of silently passing.
+- Added tests for missing base URL, passing smoke, and failing HTTP status.
+
+#### Verification
+- `go test -count=1 ./internal/release`
+- `go test -count=1 ./internal/app -run Release`
+- `git diff --check`
+
+#### Current position
+- Phase 8B is complete.
+- Phase 8C UI split is effectively complete.
+- Phase 8D has safe storage helpers and shared session API types.
+- Phase 10A now has release checklist model, runner, secret scan action, and configurable Web HTTP smoke.
+- Next Phase 10A slice should expose selected release checklist execution through an app/web API.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
+- HTTP smoke summaries only include endpoint paths and status codes.
+
 ### 2026-05-21 - Optimization Phase 10A slice 2: release checklist runner
 
 #### Completed

@@ -3,6 +3,9 @@ package release
 import (
 	"context"
 	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -114,6 +117,60 @@ func TestRunnerUnsupportedActionFails(t *testing.T) {
 	run := checklist.Find("unknown")
 	if run == nil || run.Status != StatusFailed {
 		t.Fatalf("expected unsupported action to fail: %+v", run)
+	}
+}
+
+func TestRunnerHTTPSmokeRequiresBaseURL(t *testing.T) {
+	defs := []Definition{{ID: "web-http-smoke", Title: "Web smoke", Kind: KindAction, Description: "smoke"}}
+	checklist := Runner{}.Run(context.Background(), defs)
+	run := checklist.Find("web-http-smoke")
+	if run == nil || run.Status != StatusFailed {
+		t.Fatalf("expected unconfigured smoke to fail: %+v", run)
+	}
+}
+
+func TestRunnerHTTPSmokePasses(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/ping":
+			fmt.Fprint(w, "ok")
+		case "/api/status":
+			fmt.Fprint(w, `{"ok":true}`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	defs := []Definition{{ID: "web-http-smoke", Title: "Web smoke", Kind: KindAction, Description: "smoke"}}
+	checklist := Runner{SmokeBaseURL: server.URL, HTTPClient: server.Client()}.Run(context.Background(), defs)
+	run := checklist.Find("web-http-smoke")
+	if run == nil {
+		t.Fatal("expected run")
+	}
+	if run.Status != StatusPassed {
+		t.Fatalf("expected smoke to pass, got %s summary=%q", run.Status, run.Summary)
+	}
+	if !strings.Contains(run.Summary, "/ping -> 200") || !strings.Contains(run.Summary, "/api/status -> 200") {
+		t.Fatalf("unexpected smoke summary: %q", run.Summary)
+	}
+}
+
+func TestRunnerHTTPSmokeFailsOnBadStatus(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/ping" {
+			fmt.Fprint(w, "ok")
+			return
+		}
+		http.Error(w, "no", http.StatusInternalServerError)
+	}))
+	defer server.Close()
+
+	defs := []Definition{{ID: "web-http-smoke", Title: "Web smoke", Kind: KindAction, Description: "smoke"}}
+	checklist := Runner{SmokeBaseURL: server.URL, HTTPClient: server.Client()}.Run(context.Background(), defs)
+	run := checklist.Find("web-http-smoke")
+	if run == nil || run.Status != StatusFailed {
+		t.Fatalf("expected smoke to fail: %+v", run)
 	}
 }
 
