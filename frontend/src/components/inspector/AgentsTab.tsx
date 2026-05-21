@@ -63,7 +63,10 @@ export default function AgentsTab() {
     }).catch(() => {}).finally(() => setLoading(false))
   }, [sid])
 
-  useEffect(() => { load() }, [load])
+  useEffect(() => {
+    const timer = setTimeout(load, 0)
+    return () => clearTimeout(timer)
+  }, [load])
 
   const runAgent = async () => {
     const task = await appPrompt('输入 Agent 任务描述:')

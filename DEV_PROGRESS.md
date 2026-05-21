@@ -529,6 +529,24 @@
 #### Secret handling
 - No real API key, token, password, bearer value, or private value was written.
 
+### 2026-05-21 - Optimization Phase 8A slice 5: AgentsTab load effect cleanup
+
+#### Completed
+- Reworked `frontend/src/components/inspector/AgentsTab.tsx` so the initial `load()` call is scheduled from the effect instead of invoked synchronously inside the effect body.
+- Preserved existing Agent thread loading, refresh, abort, review, and PR creation behavior.
+- Current frontend lint baseline moved from 19 warnings to 18 warnings.
+
+#### Verification
+- `cd frontend && npm run lint`
+- `cd frontend && npm run build`
+
+#### Current position
+- Phase 8A structural React hook cleanup is continuing.
+- Remaining warnings are concentrated in `InputArea.tsx`, inspector tabs, `RightContext.tsx`, `Sidebar.tsx`, `TerminalPanel.tsx`, and `useMonaco.ts`.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
+
 ### 2026-05-21 - Optimization Phase 8A slice 4: AchievementNotification hooks cleanup
 
 #### Completed
