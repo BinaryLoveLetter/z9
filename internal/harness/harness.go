@@ -13,13 +13,13 @@ import (
 	"sync"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/alaric-ai/alaric/internal/config"
 	"github.com/alaric-ai/alaric/internal/db"
 	"github.com/alaric-ai/alaric/internal/executor"
 	"github.com/alaric-ai/alaric/internal/tools"
 	"github.com/alaric-ai/alaric/internal/types"
 	"github.com/alaric-ai/alaric/internal/vault"
+	"github.com/google/uuid"
 )
 
 // ============================================================================
@@ -197,8 +197,8 @@ func (tt *TaskTracker) Summary() string {
 // 检测测试失败/build错误 → 通知模型 → 模型修复 → 重试 → 循环直到通过
 type TDDLoop struct {
 	Active      bool
-	Mode        string   // "test" or "build"
-	MaxRetries  int      // 默认 3
+	Mode        string // "test" or "build"
+	MaxRetries  int    // 默认 3
 	RetryCount  int
 	LastTestCmd string   // 最后一次执行的命令
 	FailedTests []string // 失败的测试/错误列表
@@ -272,6 +272,20 @@ func (h *Harness) routeForTask(messages []types.Message) LLMProvider {
 	if h.executorProvider == nil {
 		return h.state.Provider
 	}
+	if text := latestUserText(messages); text != "" {
+		lower := strings.ToLower(text)
+		if strings.Contains(lower, "refactor") ||
+			strings.Contains(lower, "review") ||
+			strings.Contains(lower, "debug") ||
+			strings.Contains(lower, "analyze") ||
+			strings.Contains(lower, "explain") ||
+			strings.Contains(lower, "design") ||
+			strings.Contains(lower, "architecture") ||
+			len(text) > 200 {
+			return h.state.Provider
+		}
+		return h.executorProvider
+	}
 	// Simple task detection: short message, basic keywords
 	for _, m := range messages {
 		if m.Role != types.RoleUser {
@@ -300,6 +314,20 @@ func (h *Harness) routeForTask(messages []types.Message) LLMProvider {
 }
 
 // Event 编排事件
+func latestUserText(messages []types.Message) string {
+	for i := len(messages) - 1; i >= 0; i-- {
+		if messages[i].Role != types.RoleUser {
+			continue
+		}
+		for j := len(messages[i].Parts) - 1; j >= 0; j-- {
+			if tc, ok := messages[i].Parts[j].(types.TextContent); ok {
+				return tc.Text
+			}
+		}
+	}
+	return ""
+}
+
 type Event struct {
 	Type EventType
 	Data any
@@ -404,20 +432,19 @@ func New(provider LLMProvider, systemPrompt string, tls []tools.Tool, database *
 			Transition:          TransitionContinue,
 			SessionID:           sessionID,
 			ThreadID:            "main",
-		eventRecorder:       dbIfNotNil(database),
+			eventRecorder:       dbIfNotNil(database),
 			DB:                  database,
 			ToolContext: types.ToolContext{
 				Permissions: &types.PermissionContext{Mode: permMode},
 				PermChecker: permChecker,
 			},
 			TaskTracker: TaskTracker{Enabled: true},
-				AutoCompactTracking: CompactTracking{
+			AutoCompactTracking: CompactTracking{
 				Enabled:     true,
 				TokenBudget: provider.Model().ContextWindow,
 				TaskBudget:  10,
-				
 			},
-				CompactionCfg: config.DefaultCompactionConfig(),
+			CompactionCfg: config.DefaultCompactionConfig(),
 		},
 		executor:  executor.NewStreamingExecutor(),
 		abortChan: make(chan struct{}),
@@ -466,11 +493,11 @@ func (h *Harness) Run(ctx context.Context, messages []types.Message) ([]types.Me
 			h.mu.Unlock()
 			h.persistMessages()
 			h.recordSessionEvent(types.SessionEventSessionStatus, map[string]any{
-				"status":       string(TransitionAborted),
-				"reason":       ctx.Err().Error(),
-				"turn_count":   turnCount,
+				"status":        string(TransitionAborted),
+				"reason":        ctx.Err().Error(),
+				"turn_count":    turnCount,
 				"message_count": len(msgs),
-				"needs_review": true,
+				"needs_review":  true,
 			})
 			return msgs, ctx.Err()
 		case <-h.abortChan:
@@ -507,11 +534,11 @@ func (h *Harness) Run(ctx context.Context, messages []types.Message) ([]types.Me
 					h.mu.Unlock()
 					h.persistMessages()
 					h.recordSessionEvent(types.SessionEventError, map[string]any{
-						"error":          sanitizeEventString(recoveryErr.Error()),
-						"original_error": sanitizeEventString(err.Error()),
-						"turn_count":     turnCount,
-						"message_count":  len(msgs),
-						"circuit_breaker": true,
+						"error":                sanitizeEventString(recoveryErr.Error()),
+						"original_error":       sanitizeEventString(err.Error()),
+						"turn_count":           turnCount,
+						"message_count":        len(msgs),
+						"circuit_breaker":      true,
 						"consecutive_failures": failures,
 					})
 					return msgs, fmt.Errorf("circuit breaker: %d consecutive failures, last error: %w", failures, recoveryErr)
@@ -582,7 +609,7 @@ func (h *Harness) loadAGENTSMD() {
 		data, err := os.ReadFile(files[i])
 		if err == nil && len(data) > 0 {
 			h.state.SessionMemory = append(h.state.SessionMemory,
-			fmt.Sprintf("[AGENTS.md:%s] %s", files[i], string(data)))
+				fmt.Sprintf("[AGENTS.md:%s] %s", files[i], string(data)))
 		}
 	}
 }
@@ -931,7 +958,9 @@ func (h *Harness) runTurn(ctx context.Context) error {
 	// Inject completed agent results (every 3 turns)
 	if h.state.TurnCount%3 == 0 {
 		provider := h.state.AgentContextProvider
-		if provider == nil { provider = h.defaultAgentContextProvider }
+		if provider == nil {
+			provider = h.defaultAgentContextProvider
+		}
 		if agentCtx := provider(); agentCtx != "" {
 			agentMsg := types.Message{Role: types.RoleSystem, Parts: []types.ContentPart{types.TextContent{Text: "[Agent Results]\n" + agentCtx}}}
 			ensureMessageIdentity(&agentMsg)
@@ -994,8 +1023,8 @@ func (h *Harness) runTurn(ctx context.Context) error {
 		h.state.Messages = append(h.state.Messages, tddMsg)
 		h.mu.Unlock()
 	}
-		// Inject session memory + chronicle context (System role, every 5 turns)
-		h.injectMemoryContext()
+	// Inject session memory + chronicle context (System role, every 5 turns)
+	h.injectMemoryContext()
 
 	// 4. 构建工具定义列表（智能分发：长对话时只发送最近使用的工具 + 核心工具）
 	toolDefs := h.buildToolDefs()
@@ -1006,10 +1035,10 @@ func (h *Harness) runTurn(ctx context.Context) error {
 	cfg := h.state.CompactionCfg
 	h.mu.Unlock()
 
-	currentMsgs = h.applyBudgetReduction(currentMsgs, cfg)   // L1: cap per-message size
-	currentMsgs = h.applySnip(currentMsgs, cfg)              // L2: trim oldest messages
-	currentMsgs = h.applyMicrocompact(currentMsgs, cfg)       // L3: condense tool results
-	currentMsgs = h.applyContextCollapse(currentMsgs, cfg)    // L4: virtual projection
+	currentMsgs = h.applyBudgetReduction(currentMsgs, cfg) // L1: cap per-message size
+	currentMsgs = h.applySnip(currentMsgs, cfg)            // L2: trim oldest messages
+	currentMsgs = h.applyMicrocompact(currentMsgs, cfg)    // L3: condense tool results
+	currentMsgs = h.applyContextCollapse(currentMsgs, cfg) // L4: virtual projection
 
 	provider := h.routeForTask(currentMsgs)
 	eventCh := provider.StreamResponse(ctx, currentMsgs, h.state.SystemPrompt, toolDefs)
@@ -1376,9 +1405,10 @@ func (h *Harness) escalateOutputTokens() error {
 
 // compact 执行上下文压缩（分层策略）
 // 三层保留规则:
-//   1. 系统 prompt（首条 system 消息）— 永久保留
-//   2. 首条用户消息（任务定义）— 永久保留
-//   3. 最近 N 条用户消息及其上下文 — 保留
+//  1. 系统 prompt（首条 system 消息）— 永久保留
+//  2. 首条用户消息（任务定义）— 永久保留
+//  3. 最近 N 条用户消息及其上下文 — 保留
+//
 // 中间层压缩为结构化摘要：用户消息保留全文，工具调用折叠为单行，工具结果提取关键行
 func (h *Harness) compact(ctx context.Context) error {
 	h.state.AutoCompactTracking.CompactCount++
@@ -2051,7 +2081,7 @@ func (h *Harness) generateToolSummary(results map[string]*executor.ToolTaskResul
 				sb.WriteString("已达到最大重试次数，请手动介入。\n")
 				h.state.TDDLoop.Reset()
 			}
-		// Build 循环: 检测到编译/构建错误时激活自动修复
+			// Build 循环: 检测到编译/构建错误时激活自动修复
 		} else if hasBuildErrors(results) {
 			h.state.TDDLoop.Active = true
 			h.state.TDDLoop.Mode = "build"
@@ -2481,7 +2511,7 @@ func (h *Harness) recordSessionEvent(eventType types.SessionEventType, data any)
 	}); err != nil {
 		log.Printf("[harness] record session event failed: %v", err)
 	}
-	}
+}
 
 func sessionMessageEventData(msg types.Message) map[string]any {
 	return map[string]any{

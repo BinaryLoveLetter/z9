@@ -1104,6 +1104,49 @@ when_to_use: 处理本项目任务时
 	}
 }
 
+func TestNewHarnessUsesConfiguredPlannerRoute(t *testing.T) {
+	application := &App{
+		Config: &config.Config{
+			WorkingDir:          t.TempDir(),
+			DefaultProvider:     types.ProviderOpenAI,
+			DefaultModel:        "gpt-4.1-mini",
+			MaxTurns:            5,
+			MaxToolCallsPerTurn: 8,
+			PermissionMode:      types.ModeAcceptEdits,
+			ModelRouting: config.ModelRouting{
+				Enabled:  true,
+				Planner:  "claude-sonnet-4-20250514",
+				Executor: "gpt-4.1-mini",
+			},
+		},
+		MultiProvider: provider.NewMultiProvider(),
+	}
+	application.MultiProvider.Register(appTestProvider{model: types.Model{
+		ID:               "gpt-4.1-mini",
+		Name:             "GPT-4.1 Mini",
+		Provider:         types.ProviderOpenAI,
+		APIModel:         "gpt-4.1-mini",
+		ContextWindow:    128000,
+		DefaultMaxTokens: 4096,
+	}})
+	application.MultiProvider.Register(appTestProvider{model: types.Model{
+		ID:               "claude-sonnet-4-20250514",
+		Name:             "Claude Sonnet 4",
+		Provider:         types.ProviderAnthropic,
+		APIModel:         "claude-sonnet-4-20250514",
+		ContextWindow:    128000,
+		DefaultMaxTokens: 4096,
+	}})
+
+	h, _, err := application.NewHarness(nil, 5)
+	if err != nil {
+		t.Fatalf("NewHarness failed: %v", err)
+	}
+	if got := h.Model().ID; got != "claude-sonnet-4-20250514" {
+		t.Fatalf("harness model = %q, want planner route", got)
+	}
+}
+
 func TestNewHarnessInjectsConfiguredSkillRoots(t *testing.T) {
 	workingDir := t.TempDir()
 	extraRoot := filepath.Join(workingDir, "team", "skills")
@@ -1236,7 +1279,9 @@ func TestToolRuntimeRefreshesDiagnosticsAfterPostHook(t *testing.T) {
 	}
 }
 
-type appTestProvider struct{}
+type appTestProvider struct {
+	model types.Model
+}
 
 func (appTestProvider) SendMessages(context.Context, []types.Message, string, []tools.ToolDef) (*types.ProviderResponse, error) {
 	return nil, nil
@@ -1248,7 +1293,10 @@ func (appTestProvider) StreamResponse(context.Context, []types.Message, string, 
 	return ch
 }
 
-func (appTestProvider) Model() types.Model {
+func (p appTestProvider) Model() types.Model {
+	if p.model.ID != "" {
+		return p.model
+	}
 	return types.Model{
 		ID:               types.ModelID("app-test-model"),
 		Name:             "App Test",

@@ -210,9 +210,19 @@ func New(cfg *config.Config) (*App, error) {
 
 // NewHarness 创建编排引擎（自动创建或恢复 Session）
 func (a *App) NewHarness(sessionID *string, maxTurns int) (*harness.Harness, *types.Session, error) {
-	defaultProvider, err := a.MultiProvider.Default()
+	defaultProvider, err := a.defaultHarnessProvider()
 	if err != nil {
 		return nil, nil, fmt.Errorf("没有可用的 Provider: %w", err)
+	}
+
+	var opts []harness.Option
+	if a.Config != nil && a.Config.ModelRouting.Enabled {
+		if plannerProvider, _, ok := a.providerForModelRoute(config.ModelRoutePlanner); ok {
+			defaultProvider = plannerProvider
+		}
+		if executorProvider, _, ok := a.providerForModelRoute(config.ModelRouteExecutor); ok {
+			opts = append(opts, harness.WithRouter(executorProvider))
+		}
 	}
 
 	var session *types.Session
@@ -246,7 +256,7 @@ func (a *App) NewHarness(sessionID *string, maxTurns int) (*harness.Harness, *ty
 		systemPrompt += "\n\n" + diagnosticPrompt
 	}
 
-	h := harness.New(defaultProvider, systemPrompt, a.AllTools(), a.DB, sid, maxTurns, a.Config.MaxToolCallsPerTurn, a.Config.PermissionMode, a.PermissionEngine)
+	h := harness.New(defaultProvider, systemPrompt, a.AllTools(), a.DB, sid, maxTurns, a.Config.MaxToolCallsPerTurn, a.Config.PermissionMode, a.PermissionEngine, opts...)
 	h.SetRuntime(a.ToolRuntime)
 	if a.DB != nil && session != nil {
 		if messages, err := a.DB.GetMessages(session.ID); err == nil && len(messages) > 0 {

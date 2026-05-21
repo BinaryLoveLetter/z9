@@ -1471,3 +1471,28 @@
 
 #### Secret handling
 - No real API key, token, password, bearer value, or private value was written.
+
+### 2026-05-21 - Optimization Phase 6A slice 5: runtime model routing
+
+#### Completed
+- Wired configured `model_routing` into `App.NewHarness`:
+  - planner route can become the default Harness provider,
+  - executor route is passed into the existing Harness router for simple tasks,
+  - missing or unavailable route providers fall back to the previous default behavior.
+- Updated Harness routing to evaluate the latest user message when deciding planner vs executor, instead of being biased by older conversation history.
+- Added focused tests for:
+  - App-level planner route selection,
+  - Harness simple-message executor routing,
+  - Harness complex-message planner routing.
+
+#### Verification
+- `go test -count=1 ./internal/harness -run "TestRun_RoutesLatest|TestRun_Appends"`
+- `go test -count=1 ./internal/app -run TestNewHarnessUsesConfiguredPlannerRoute`
+- `go test -count=1 ./internal/harness ./internal/app ./internal/config ./internal/provider` was attempted; `internal/harness`, `internal/config`, and `internal/provider` passed, while two existing `internal/app` Git diff endpoint tests failed with `no diff available` in temporary test repositories. This appears unrelated to the model-routing change and needs a separate focused pass.
+
+#### Current position
+- Model routing has moved from configuration/visibility into runtime Harness construction for provider-level routes.
+- Remaining limitation: routing between multiple models under the same provider still depends on constructing per-model provider instances from config.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.

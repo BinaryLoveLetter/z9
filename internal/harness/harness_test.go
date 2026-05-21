@@ -18,6 +18,7 @@ type mockProvider struct {
 	toolCalls         []types.ToolCall
 	seenMessageCounts []int
 	usage             *types.TokenUsage
+	model             types.Model
 }
 
 func (m *mockProvider) StreamResponse(ctx context.Context, messages []types.Message, systemPrompt string, tls []tools.ToolDef) <-chan types.ProviderEvent {
@@ -74,6 +75,66 @@ func TestRun_AppendsMessagesAcrossCalls(t *testing.T) {
 	}
 	if len(provider.seenMessageCounts) != 2 || provider.seenMessageCounts[1] != 3 {
 		t.Fatalf("第二轮 provider 应看到 3 条输入上下文，得到 %#v", provider.seenMessageCounts)
+	}
+}
+
+func TestRun_RoutesLatestSimpleUserMessageToExecutor(t *testing.T) {
+	planner := &mockProvider{
+		responses: []string{"planner"},
+		model:     types.Model{ID: "planner", Name: "Planner", APIModel: "planner", ContextWindow: 128000, DefaultMaxTokens: 4096},
+	}
+	executor := &mockProvider{
+		responses: []string{"executor"},
+		model:     types.Model{ID: "executor", Name: "Executor", APIModel: "executor", ContextWindow: 128000, DefaultMaxTokens: 4096},
+	}
+
+	h := New(planner, "system", nil, nil, "", 10, 8, types.ModeAcceptEdits, nil, WithRouter(executor))
+	msgs, err := h.Run(context.Background(), []types.Message{
+		{Role: types.RoleUser, Parts: []types.ContentPart{types.TextContent{Text: "review old design"}}},
+		{Role: types.RoleAssistant, Parts: []types.ContentPart{types.TextContent{Text: "ok"}}},
+		{Role: types.RoleUser, Parts: []types.ContentPart{types.TextContent{Text: "fix typo"}}},
+	})
+	if err != nil {
+		t.Fatalf("Run failed: %v", err)
+	}
+	if planner.callCount != 0 {
+		t.Fatalf("planner call count = %d, want 0", planner.callCount)
+	}
+	if executor.callCount != 1 {
+		t.Fatalf("executor call count = %d, want 1", executor.callCount)
+	}
+	if got := textContent(msgs[len(msgs)-1]); got != "executor" {
+		t.Fatalf("assistant response = %q, want executor", got)
+	}
+}
+
+func TestRun_RoutesLatestComplexUserMessageToPlanner(t *testing.T) {
+	planner := &mockProvider{
+		responses: []string{"planner"},
+		model:     types.Model{ID: "planner", Name: "Planner", APIModel: "planner", ContextWindow: 128000, DefaultMaxTokens: 4096},
+	}
+	executor := &mockProvider{
+		responses: []string{"executor"},
+		model:     types.Model{ID: "executor", Name: "Executor", APIModel: "executor", ContextWindow: 128000, DefaultMaxTokens: 4096},
+	}
+
+	h := New(planner, "system", nil, nil, "", 10, 8, types.ModeAcceptEdits, nil, WithRouter(executor))
+	msgs, err := h.Run(context.Background(), []types.Message{
+		{Role: types.RoleUser, Parts: []types.ContentPart{types.TextContent{Text: "fix typo"}}},
+		{Role: types.RoleAssistant, Parts: []types.ContentPart{types.TextContent{Text: "ok"}}},
+		{Role: types.RoleUser, Parts: []types.ContentPart{types.TextContent{Text: "review architecture"}}},
+	})
+	if err != nil {
+		t.Fatalf("Run failed: %v", err)
+	}
+	if planner.callCount != 1 {
+		t.Fatalf("planner call count = %d, want 1", planner.callCount)
+	}
+	if executor.callCount != 0 {
+		t.Fatalf("executor call count = %d, want 0", executor.callCount)
+	}
+	if got := textContent(msgs[len(msgs)-1]); got != "planner" {
+		t.Fatalf("assistant response = %q, want planner", got)
 	}
 }
 
@@ -184,7 +245,19 @@ func anyToString(value any) string {
 	return string(data)
 }
 
+func textContent(msg types.Message) string {
+	for _, part := range msg.Parts {
+		if text, ok := part.(types.TextContent); ok {
+			return text.Text
+		}
+	}
+	return ""
+}
+
 func (m *mockProvider) Model() types.Model {
+	if m.model.ID != "" {
+		return m.model
+	}
 	return types.Model{
 		ID: "mock-model", Name: "Mock", APIModel: "mock",
 		ContextWindow: 128000, DefaultMaxTokens: 4096,
