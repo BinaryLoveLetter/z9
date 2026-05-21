@@ -1,5 +1,25 @@
 # Alaric - 开发进度
 
+### 2026-05-22 - Optimization Phase 8E slice 5: Web smoke verification
+
+#### Completed
+- Started the Web server on `127.0.0.1:19987` with `go run ./cmd/alaric --web` and verified it served `/`, `/ping`, and `/api/status`.
+- Captured a Chromium screenshot through the Playwright CLI to confirm the React shell renders in a real browser.
+- Smoke-tested core Web APIs: new session, session readback, settings, Agent threads, Git diff, release checklist creation, async release polling, and selected `web-http-smoke` completion.
+- Stopped the temporary Web server and removed the temporary screenshot artifact.
+
+#### Verification
+- `npx playwright screenshot --wait-for-timeout 3000 --viewport-size 1440,900 http://127.0.0.1:19987 frontend/tmp-web-smoke.png`
+- PowerShell HTTP smoke for `/ping`, `/api/status`, `/api/session/new`, `/api/session`, `/api/settings`, `/api/agent/threads`, `/api/git/diff`, and `/api/release/checklist?job_id=...`.
+
+#### Current position
+- Browser-level render and core Web API smoke pass on the current master branch.
+- Remaining enterprise-readiness work should focus on a final low-frequency endpoint audit or full release checklist execution when acceptable for runtime cost.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
+
+
 ### 2026-05-22 - Optimization Phase 8E slice 4: review and git handler guards
 
 #### Completed
