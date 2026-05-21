@@ -1,23 +1,19 @@
-﻿import { useRef, useCallback, useEffect, useState } from 'react'
+﻿import { useRef, useEffect, useState } from 'react'
 import { useChatStore } from '../../store/chatStore'
-import { useSessionStore } from '../../store/sessionStore'
 import { useWorkspaceStore } from '../../store/workspaceStore'
-import { api } from '../../services/api'
-import { createSSEStream, pollEvents } from '../../services/sse'
 import ContextHints from './ContextHints'
 import { getCustomCommands } from '../inspector/CommandsTab'
 import AutocompleteDropdown from './composer/AutocompleteDropdown'
 import { buildCustomCommands, builtinFrontendCommands, frontendOnlyCommands, getAutocompleteItems, getMatchingCommands, getMatchingFiles } from './composer/autocomplete'
 import ComposerInputBar from './composer/ComposerInputBar'
 import { runFrontendCommand } from './composer/frontendCommands'
-import { runShellCommandMessage } from './composer/shellCommand'
 import type { PendingAutocomplete, SlashCommand } from './composer/types'
 import { useComposerEvents } from './composer/useComposerEvents'
 import { useComposerResources } from './composer/useComposerResources'
-import { createStreamEventHandler } from './composer/streamEvents'
+import { useComposerSubmit } from './composer/useComposerSubmit'
 
 export default function InputArea() {
-  const { input, setInput, running, setRunning, addMessage, setCurReq, setStreaming, setTurnCount, messages } = useChatStore()
+  const { input, setInput, running, messages } = useChatStore()
   const { openTabs } = useWorkspaceStore()
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const hasOpenTabs = Object.keys(openTabs).length > 0
@@ -29,74 +25,9 @@ export default function InputArea() {
   const [acQuery, setAcQuery] = useState('')
   const [pendingAutocomplete, setPendingAutocomplete] = useState<PendingAutocomplete | null>(null)
 
-  const doSend = useCallback(async () => {
-    const text = input.trim()
-    if (!text || running) return
-
-    if (await runShellCommandMessage(text, { setInput, setRunning, addMessage })) return
-
-    // Normal AI message
-    setInput('')
-    setRunning(true)
-    setStreaming(true)
-    addMessage({ id: '', role: 'user', content: text })
-    // Show undo toast
-    document.dispatchEvent(new CustomEvent('alaric-toast-undo', { detail: text.slice(0, 50) }))
-    // Create placeholder for streaming assistant response
-    addMessage({ id: '', role: 'assistant', content: '', isStreaming: true })
-
-    try {
-      const sid = useSessionStore.getState().currentSessionId || ''
-      const data: Record<string, unknown> = await api.post('/start', { session_id: sid, message: text })
-      const requestId = data.request_id as string
-      const sessionId = data.session_id as string
-      setCurReq(requestId)
-      // Sync session_id to sessionStore
-      if (sessionId) {
-        useSessionStore.setState((s) => ({ currentSessionId: sessionId, sessions: s.sessions.some((x) => x.id === sessionId) ? s.sessions : [...s.sessions, { id: sessionId, title: text.slice(0, 30), messageCount: 1, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }] }))
-      }
-
-      const { handleEvent, finalizeOnClose } = createStreamEventHandler({ addMessage, setStreaming, setRunning, setCurReq, setTurnCount })
-
-      const controller = createSSEStream(
-        requestId,
-        (event: string, data: unknown) => handleEvent(event, (data as Record<string, unknown>) || {}),
-        finalizeOnClose,
-        () => {
-          // Fall back to polling
-          document.dispatchEvent(new CustomEvent('alaric-toast', { detail: 'SSE 连接失败，已切换到轮询模式' }))
-          pollEvents(requestId, handleEvent)
-        }
-      )
-      ;(window as unknown as Record<string, unknown>).__sseController = controller
-    } catch (err) {
-      // Remove stale streaming placeholder before adding error
-      const msgs = useChatStore.getState().messages
-      const last = msgs[msgs.length - 1]
-      if (last?.isStreaming && last?.role === 'assistant') {
-        useChatStore.setState({ messages: msgs.slice(0, -1) })
-      }
-      addMessage({ id: '', role: 'error', content: `请求失败: ${err}`, isError: true })
-      setRunning(false)
-      setStreaming(false)
-      setCurReq(null)
-    }
-  }, [input, running, addMessage, setInput, setRunning, setStreaming, setCurReq, setTurnCount])
+  const { doSend, abort } = useComposerSubmit()
 
   useComposerEvents({ textareaRef, onSend: doSend })
-
-
-  const abort = useCallback(async () => {
-    const { curReq } = useChatStore.getState()
-    const ctrl = (window as unknown as Record<string, unknown>).__sseController as AbortController | undefined
-    if (ctrl) ctrl.abort()
-    if (curReq) {
-      await api.post('/abort', { request_id: curReq }).catch(() => {})
-    }
-    setRunning(false)
-    setStreaming(false)
-    setCurReq(null)
-  }, [setRunning, setStreaming, setCurReq])
 
   const handleInput = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const val = e.target.value

@@ -529,6 +529,27 @@
 #### Secret handling
 - No real API key, token, password, bearer value, or private value was written.
 
+### 2026-05-21 - Optimization Phase 8B slice 9: composer submit hook extraction
+
+#### Completed
+- Added `frontend/src/components/chat/composer/useComposerSubmit.ts`.
+- Moved AI submit, SSE startup, fallback polling, abort, and shell-mode delegation out of `InputArea.tsx`.
+- Reduced `InputArea.tsx` to the composer container, autocomplete state, input handling, and render wiring.
+- Current `InputArea.tsx` size is about 152 lines.
+
+#### Verification
+- `cd frontend && npm run lint`
+- `cd frontend && npm run build`
+- `go test -count=1 ./internal/app`
+- `git diff --check`
+
+#### Current position
+- Phase 8B is functionally complete for the planned `InputArea.tsx` split.
+- Next planned phase in `docs/NEXT_OPTIMIZATION_EXECUTION_PLAN.md` is Phase 8C: split `AgentsTab.tsx`.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
+
 ### 2026-05-21 - Optimization Phase 8B slice 8: composer stream event extraction
 
 #### Completed
