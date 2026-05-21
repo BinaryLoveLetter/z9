@@ -529,6 +529,25 @@
 #### Secret handling
 - No real API key, token, password, bearer value, or private value was written.
 
+### 2026-05-21 - Optimization Phase 8B slice 8: composer stream event extraction
+
+#### Completed
+- Added `frontend/src/components/chat/composer/streamEvents.ts`.
+- Moved AI stream event handling, stream completion, error cleanup, and title/digest side effects out of `InputArea.tsx`.
+- Kept SSE connection setup, shell-mode handling, autocomplete, and event wiring in the composer.
+
+#### Verification
+- `cd frontend && npm run lint`
+- `cd frontend && npm run build`
+- `go test -count=1 ./internal/app`
+
+#### Current position
+- Phase 8B has now separated the major stream-event handler from the submit path.
+- `InputArea.tsx` is substantially smaller and the remaining submit path is much easier to read, but the final AI submission orchestration still lives there.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
+
 ### 2026-05-21 - Optimization Phase 8B slice 7: shell command branch extraction
 
 #### Completed

@@ -1,0 +1,128 @@
+﻿import { trackConversationComplete, trackMessages, trackToolUsed } from '../../../store/achievementStore'
+import { useChatStore, type ChatMessage } from '../../../store/chatStore'
+import { useSessionStore } from '../../../store/sessionStore'
+import { useSettingsStore } from '../../../store/settingsStore'
+import { api } from '../../../services/api'
+import { showDesktopNotification } from '../../../services/sse'
+
+interface StreamEventOptions {
+  addMessage: (message: ChatMessage) => void
+  setStreaming: (streaming: boolean) => void
+  setRunning: (running: boolean) => void
+  setCurReq: (id: string | null) => void
+  setTurnCount: (turn: number) => void
+}
+
+export function createStreamEventHandler({ addMessage, setStreaming, setRunning, setCurReq, setTurnCount }: StreamEventOptions) {
+  let streamingContent = ''
+
+  const finalizeStreamingAssistant = (fallback = ' ') => {
+    const msgs = useChatStore.getState().messages
+    for (let i = msgs.length - 1; i >= 0; i--) {
+      if (msgs[i].role === 'assistant' && msgs[i].isStreaming) {
+        msgs[i] = { ...msgs[i], content: streamingContent || fallback, isStreaming: false }
+        useChatStore.setState({ messages: msgs })
+        break
+      }
+    }
+  }
+
+  const finish = () => {
+    setStreaming(false)
+    setRunning(false)
+    setCurReq(null)
+  }
+
+  const handler = (event: string, payload: Record<string, unknown>) => {
+    switch (event) {
+      case 'delta': {
+        const deltaText = (payload.text || payload.delta || '') as string
+        if (deltaText) {
+          streamingContent += deltaText
+          const dlMsgs = useChatStore.getState().messages
+          for (let i = dlMsgs.length - 1; i >= 0; i--) {
+            if (dlMsgs[i].role === 'assistant' && dlMsgs[i].isStreaming) {
+              dlMsgs[i] = { ...dlMsgs[i], content: dlMsgs[i].content + deltaText }
+              useChatStore.setState({ messages: dlMsgs })
+              break
+            }
+          }
+        }
+        break
+      }
+      case 'tool_call': {
+        const toolName = (payload.name || payload.tool_name || 'tool') as string
+        addMessage({
+          id: '',
+          role: 'tool',
+          content: '',
+          toolName,
+          toolInput: (payload.input || payload.arguments || {}) as Record<string, unknown>,
+        })
+        trackToolUsed(toolName)
+        streamingContent = ''
+        break
+      }
+      case 'tool_result': {
+        addMessage({
+          id: '',
+          role: 'tool_result',
+          content: (payload.content || payload.result || '') as string,
+          toolName: (payload.name || payload.tool_name || 'tool') as string,
+          isError: (payload.is_error as boolean) || false,
+        })
+        break
+      }
+      case 'thinking': {
+        const thinkText = (payload.text || payload.thinking || '') as string
+        if (thinkText) addMessage({ id: '', role: 'system', content: thinkText })
+        break
+      }
+      case 'content_done':
+      case 'done': {
+        finalizeStreamingAssistant()
+        finish()
+        trackConversationComplete()
+        trackMessages(useChatStore.getState().messages.length)
+        document.dispatchEvent(new CustomEvent('alaric-digest-auto'))
+
+        const latestMsgs = useChatStore.getState().messages
+        const firstUser = latestMsgs.find((m) => m.role === 'user')
+        if (useSettingsStore.getState().desktopNotify && document.hidden) {
+          const taskTitle = firstUser?.content?.slice(0, 60) || '任务完成'
+          showDesktopNotification('Alaric', `✅ ${taskTitle}`)
+        }
+        if (firstUser?.content) {
+          const title = firstUser.content.slice(0, 30).replace(/\n/g, ' ')
+          const sid = useSessionStore.getState().currentSessionId || ''
+          api.post('/session/title', { session_id: sid, title }).catch(() => {})
+        }
+        break
+      }
+      case 'error': {
+        const all = useChatStore.getState().messages
+        const tail = all[all.length - 1]
+        if (tail?.isStreaming && tail?.role === 'assistant' && !tail.content) {
+          useChatStore.setState({ messages: all.slice(0, -1) })
+        }
+        addMessage({ id: '', role: 'error', content: payload.message as string || 'Unknown error', isError: true })
+        finish()
+        break
+      }
+      case 'turn_start': {
+        setTurnCount((payload.turn as number) || 0)
+        break
+      }
+      case 'usage':
+        break
+    }
+  }
+
+  return {
+    handleEvent: handler,
+    finalizeOnClose: () => {
+      if (streamingContent) finalizeStreamingAssistant(streamingContent)
+      finish()
+    },
+  }
+}
