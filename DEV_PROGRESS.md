@@ -1,5 +1,23 @@
 # Alaric - 开发进度
 
+### 2026-05-22 - Optimization Phase 5 remaining-plan audit
+
+#### Completed
+- Audited the remaining `internal/harness/harness.go` responsibilities after the helper-split slices.
+- Documented low-risk, medium-risk, and high-risk remaining areas in `docs/PHASE5_HARNESS_REMAINING_PLAN.md`.
+- Recommended pausing broad helper extraction before touching the provider/tool runtime loop unless a dedicated runtime split design is written.
+
+#### Verification
+- `git status --short --branch`
+- `rg -n "^func |^func \\(h \\*Harness\\)|^type |^func \\(.*\\)" internal/harness/harness.go`
+
+#### Current position
+- Phase 5 helper extraction has reached the point where further runtime-loop splits are no longer low-risk mechanical cleanup.
+- Next recommended work is either a low-risk accessors/transactions/error-classifier move, or a pivot to product-engineering readiness work.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
+
 ### 2026-05-22 - Optimization Phase 5 slice 5: harness tool summary body helper
 
 #### Completed
