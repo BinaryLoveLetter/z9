@@ -1,0 +1,476 @@
+package app
+
+import (
+	"encoding/json"
+	"fmt"
+	"log"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/alaric-ai/alaric/internal/agent"
+	"github.com/alaric-ai/alaric/internal/types"
+	"github.com/google/uuid"
+)
+
+func (s *webServer) handleAgentThreads(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	sessionID := strings.TrimSpace(r.URL.Query().Get("session_id"))
+	if sessionID == "" {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "session_id required"})
+		return
+	}
+	if s.app == nil || s.app.DB == nil {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "db not available"})
+		return
+	}
+	threads, err := s.app.DB.ListAgentThreads(sessionID)
+	if err != nil {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	if threads == nil {
+		threads = []types.AgentThread{}
+	}
+	json.NewEncoder(w).Encode(map[string]any{"ok": true, "threads": threads, "governance": s.agentGovernanceForSession(sessionID)})
+}
+
+func (s *webServer) handleAgentAbort(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	type req struct {
+		ThreadID      string `json:"thread_id"`
+		SessionID     string `json:"session_id,omitempty"`
+		AgentThreadID string `json:"agent_thread_id,omitempty"`
+	}
+	var body req
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "invalid json"})
+		return
+	}
+	body.ThreadID = strings.TrimSpace(body.ThreadID)
+	body.SessionID = strings.TrimSpace(body.SessionID)
+	body.AgentThreadID = strings.TrimSpace(body.AgentThreadID)
+	if body.ThreadID == "" {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "thread_id required"})
+		return
+	}
+	if s.app == nil || s.app.DB == nil {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "db not available"})
+		return
+	}
+	thread, _ := s.app.DB.GetAgentThread(body.ThreadID)
+	if err := s.app.DB.UpdateAgentThreadStatus(body.ThreadID, types.AgentThreadAborted, "", "用户手动中断"); err != nil {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	sessionID := body.SessionID
+	agentThreadID := body.AgentThreadID
+	if thread != nil {
+		if sessionID == "" {
+			sessionID = thread.SessionID
+		}
+		if agentThreadID == "" {
+			agentThreadID = thread.ThreadID
+		}
+	}
+	summary := s.appendAgentAbortEvent(sessionID, agentThreadID, "用户手动中断")
+	resp := map[string]any{"ok": true, "action": "aborted", "thread_id": body.ThreadID}
+	if summary != "" {
+		resp["summary"] = summary
+	}
+	json.NewEncoder(w).Encode(resp)
+}
+
+func (s *webServer) appendAgentAbortEvent(sessionID, threadID, reason string) string {
+	if s == nil || s.app == nil || s.app.DB == nil || strings.TrimSpace(sessionID) == "" {
+		return ""
+	}
+	maxToolCalls := 0
+	if s.cfg != nil {
+		maxToolCalls = s.cfg.MaxToolCallsPerTurn
+	}
+	if s.app.Config != nil && s.app.Config.MaxToolCallsPerTurn > 0 {
+		maxToolCalls = s.app.Config.MaxToolCallsPerTurn
+	}
+	policy := agent.DefaultGovernancePolicy(maxToolCalls)
+	summary := policy.FailureSummary(reason)
+	if _, err := s.app.DB.AppendSessionEvent(&types.SessionEvent{
+		SessionID: sessionID,
+		ThreadID:  threadID,
+		Type:      types.SessionEventSessionStatus,
+		Data: map[string]any{
+			"status":          string(types.AgentThreadAborted),
+			"reason":          reason,
+			"failure_summary": summary,
+			"governance":      s.agentGovernanceForSession(sessionID),
+		},
+	}); err != nil {
+		log.Printf("[web] record abort event failed: %v", err)
+	}
+	return summary
+}
+
+func (s *webServer) handleAgentRun(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	type reqBody struct {
+		SessionID string   `json:"session_id"`
+		Task      string   `json:"task"`
+		Roles     []string `json:"roles,omitempty"`
+		DryRun    bool     `json:"dry_run,omitempty"`
+	}
+	var body reqBody
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "invalid json"})
+		return
+	}
+	body.SessionID = strings.TrimSpace(body.SessionID)
+	body.Task = strings.TrimSpace(body.Task)
+	if body.Task == "" {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "task required"})
+		return
+	}
+	if len(body.Roles) == 0 {
+		body.Roles = []string{"worker", "reviewer"}
+	}
+	if s.app == nil {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "app not available"})
+		return
+	}
+
+	governance := s.agentGovernanceForSession(body.SessionID)
+
+	if err := agent.DefaultGovernancePolicy(s.maxToolCallsPerTurn()).Validate(agent.GovernanceRequest{
+		AgentCount:        governance.ActiveAgents + len(body.Roles),
+		ToolCallsPerAgent: s.maxToolCallsPerTurn(),
+	}); err != nil {
+		json.NewEncoder(w).Encode(map[string]any{
+			"ok":         false,
+			"error":      err.Error(),
+			"governance": governance,
+		})
+		return
+	}
+
+	if body.DryRun {
+		json.NewEncoder(w).Encode(map[string]any{
+			"ok":         true,
+			"dry_run":    true,
+			"governance": governance,
+		})
+		return
+	}
+
+	defaultProvider, err := s.app.MultiProvider.Default()
+	if err != nil {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+
+	allTools := s.app.AllTools()
+	if body.SessionID == "" {
+		body.SessionID, _ = s.ensureWebSession("")
+	} else {
+		body.SessionID, _ = s.ensureWebSession(body.SessionID)
+	}
+
+	maxTurns := 2
+	maxToolCalls := s.maxToolCallsPerTurn()
+	permMode := types.ModeDefault
+	if s.cfg != nil {
+		permMode = s.cfg.PermissionMode
+		if s.cfg.MaxTurns > 0 {
+			maxTurns = s.cfg.MaxTurns
+		}
+	}
+	permChecker := s.app.PermissionEngine
+
+	// 检查是否包含 coordinator — 走串行编排链路
+	hasCoordinator := false
+	for _, role := range body.Roles {
+		if role == "coordinator" {
+			hasCoordinator = true
+			break
+		}
+	}
+
+	if hasCoordinator {
+		// 串行链路: coordinator → workers → reviewer，后台 goroutine 执行
+		parentThreadID := fmt.Sprintf("run-%s", uuid.New().String()[:8])
+		if s.app.DB != nil {
+			s.app.DB.AppendSessionEvent(&types.SessionEvent{
+				SessionID: body.SessionID,
+				ThreadID:  parentThreadID,
+				Type:      types.SessionEventSessionStatus,
+				Data: map[string]any{
+					"status":     "running",
+					"task":       body.Task,
+					"roles":      body.Roles,
+					"mode":       "sequential",
+					"governance": governance,
+				},
+			})
+		}
+		go func(sessionID, parentID string) {
+			run := s.app.AgentOrchestrator.RunSequential(
+				defaultProvider, allTools, sessionID, body.Task,
+				maxTurns, maxToolCalls, permMode, permChecker,
+			)
+			// 收集所有结果并写入摘要事件
+			var allResults []agent.AgentResult
+			if run.Coordinator != nil {
+				allResults = append(allResults, *run.Coordinator)
+			}
+			allResults = append(allResults, run.Workers...)
+			if run.Reviewer != nil {
+				allResults = append(allResults, *run.Reviewer)
+			}
+			runResult := &agent.RunResult{
+				SessionID:      sessionID,
+				ParentThreadID: parentID,
+				Tasks:          []string{body.Task},
+				Profiles:       body.Roles,
+				Results:        allResults,
+			}
+			summary := agent.BuildRunSummary(runResult)
+			if s.app.DB != nil {
+				s.app.DB.AppendSessionEvent(&types.SessionEvent{
+					SessionID: sessionID,
+					ThreadID:  parentID,
+					Type:      types.SessionEventSessionStatus,
+					Data: map[string]any{
+						"status":          "completed",
+						"summary":         summary,
+						"mode":            "sequential",
+						"agent_count":     len(allResults),
+						"governance":      governance,
+						"completed_count": countResultsByStatus(allResults, types.AgentThreadCompleted),
+						"failed_count":    countResultsByStatus(allResults, types.AgentThreadFailed),
+						"stopped_count":   countResultsByStatus(allResults, types.AgentThreadStopped) + countResultsByStatus(allResults, types.AgentThreadAborted),
+					},
+				})
+			}
+		}(body.SessionID, parentThreadID)
+
+		resp := map[string]any{
+			"ok":         true,
+			"session_id": body.SessionID,
+			"thread_id":  parentThreadID,
+			"mode":       "sequential",
+			"governance": governance,
+		}
+		json.NewEncoder(w).Encode(resp)
+		return
+	}
+
+	// 原有并行 fan-out 链路（无 coordinator 时）
+	tasks := make([]string, len(body.Roles))
+	for i, role := range body.Roles {
+		switch role {
+		case "reviewer":
+			tasks[i] = "审查以下任务的执行结果:" + body.Task
+		default:
+			tasks[i] = "执行以下任务:" + body.Task
+		}
+	}
+	parentThreadID := fmt.Sprintf("run-%s", uuid.New().String()[:8])
+	states, threads, runErr := s.app.AgentOrchestrator.SpawnParallel(
+		defaultProvider, allTools, body.SessionID, parentThreadID,
+		tasks, body.Roles,
+		maxTurns, maxToolCalls, permMode, permChecker,
+	)
+
+	if s.app.DB != nil {
+		if _, err := s.app.DB.AppendSessionEvent(&types.SessionEvent{
+			SessionID: body.SessionID,
+			ThreadID:  parentThreadID,
+			Type:      types.SessionEventSessionStatus,
+			Data: map[string]any{
+				"status":      "running",
+				"task":        body.Task,
+				"roles":       body.Roles,
+				"agent_count": len(states),
+				"governance":  governance,
+			},
+		}); err != nil {
+			log.Printf("[web] record agent run event failed: %v", err)
+		}
+
+		// 后台收集器：等待所有子线程完成后写入摘要事件
+		go func(sessionID, parentID string, task string, roles []string, sts []*agent.State, gov webAgentGovernance) {
+			collectPolicy := agent.DefaultGovernancePolicy(maxToolCalls)
+			collectTimeout := time.Duration(collectPolicy.MaxDurationSeconds) * time.Second
+			deadline := time.Now().Add(collectTimeout)
+			ticker := time.NewTicker(2 * time.Second)
+			defer ticker.Stop()
+
+			threadIDs := make(map[string]bool)
+			for _, st := range sts {
+				if st != nil {
+					threadIDs[st.ThreadID] = true
+				}
+			}
+
+			var results []agent.AgentResult
+			for {
+				select {
+				case <-ticker.C:
+					allDone := true
+					allThreads, listErr := s.app.DB.ListAgentThreads(sessionID)
+					if listErr == nil {
+						for tid := range threadIDs {
+							var found *types.AgentThread
+							for i := range allThreads {
+								if allThreads[i].ThreadID == tid {
+									found = &allThreads[i]
+									break
+								}
+							}
+							if found == nil || found.Status == types.AgentThreadPending || found.Status == types.AgentThreadRunning {
+								allDone = false
+								break
+							}
+						}
+					}
+					if allDone {
+						allThreads, _ := s.app.DB.ListAgentThreads(sessionID)
+						for tid := range threadIDs {
+							for i := range allThreads {
+								if allThreads[i].ThreadID == tid {
+									th := allThreads[i]
+									ar := agent.AgentResult{
+										ThreadID:  th.ThreadID,
+										AgentName: th.AgentName,
+										AgentRole: th.AgentRole,
+										Status:    th.Status,
+										Summary:   th.ResultSummary,
+										Error:     th.ErrorMessage,
+									}
+									if th.Status == types.AgentThreadStopped {
+										ar.Timeout = true
+									}
+									results = append(results, ar)
+									break
+								}
+							}
+						}
+						runResult := &agent.RunResult{
+							SessionID:      sessionID,
+							ParentThreadID: parentID,
+							Tasks:          []string{task},
+							Profiles:       roles,
+							Results:        results,
+						}
+						summary := agent.BuildRunSummary(runResult)
+						s.app.DB.AppendSessionEvent(&types.SessionEvent{
+							SessionID: sessionID,
+							ThreadID:  parentID,
+							Type:      types.SessionEventSessionStatus,
+							Data: map[string]any{
+								"status":          "completed",
+								"summary":         summary,
+								"agent_count":     len(results),
+								"governance":      gov,
+								"completed_count": countResultsByStatus(results, types.AgentThreadCompleted),
+								"failed_count":    countResultsByStatus(results, types.AgentThreadFailed),
+								"stopped_count":   countResultsByStatus(results, types.AgentThreadStopped) + countResultsByStatus(results, types.AgentThreadAborted),
+							},
+						})
+						return
+					}
+					if time.Now().After(deadline) {
+						allThreads, _ := s.app.DB.ListAgentThreads(sessionID)
+						for tid := range threadIDs {
+							for i := range allThreads {
+								if allThreads[i].ThreadID == tid {
+									th := allThreads[i]
+									ar := agent.AgentResult{
+										ThreadID:  th.ThreadID,
+										AgentName: th.AgentName,
+										AgentRole: th.AgentRole,
+										Status:    th.Status,
+										Summary:   th.ResultSummary,
+										Error:     th.ErrorMessage,
+									}
+									if th.Status == types.AgentThreadPending || th.Status == types.AgentThreadRunning {
+										ar.Status = types.AgentThreadStopped
+										ar.Error = "收集超时，Agent 状态未确定"
+									}
+									results = append(results, ar)
+									break
+								}
+							}
+						}
+						runResult := &agent.RunResult{
+							SessionID:      sessionID,
+							ParentThreadID: parentID,
+							Tasks:          []string{task},
+							Profiles:       roles,
+							Results:        results,
+							Timeout:        true,
+						}
+						summary := agent.BuildRunSummary(runResult)
+						s.app.DB.AppendSessionEvent(&types.SessionEvent{
+							SessionID: sessionID,
+							ThreadID:  parentID,
+							Type:      types.SessionEventSessionStatus,
+							Data: map[string]any{
+								"status":          "timeout",
+								"summary":         summary,
+								"agent_count":     len(results),
+								"governance":      gov,
+								"completed_count": countResultsByStatus(results, types.AgentThreadCompleted),
+								"failed_count":    countResultsByStatus(results, types.AgentThreadFailed),
+								"stopped_count":   countResultsByStatus(results, types.AgentThreadStopped) + countResultsByStatus(results, types.AgentThreadAborted),
+							},
+						})
+						return
+					}
+				}
+			}
+		}(body.SessionID, parentThreadID, body.Task, body.Roles, states, governance)
+	}
+
+	resp := map[string]any{
+		"ok":          true,
+		"session_id":  body.SessionID,
+		"thread_id":   parentThreadID,
+		"agent_count": len(states),
+		"governance":  governance,
+	}
+	if runErr != nil {
+		resp["error"] = runErr.Error()
+	}
+
+	type threadSummary struct {
+		ThreadID  string `json:"thread_id"`
+		AgentName string `json:"agent_name"`
+		AgentRole string `json:"agent_role"`
+		Status    string `json:"status"`
+	}
+	ts := make([]threadSummary, 0, len(threads))
+	for _, th := range threads {
+		if th == nil {
+			continue
+		}
+		ts = append(ts, threadSummary{
+			ThreadID:  th.ThreadID,
+			AgentName: th.AgentName,
+			AgentRole: th.AgentRole,
+			Status:    string(th.Status),
+		})
+	}
+	resp["threads"] = ts
+	json.NewEncoder(w).Encode(resp)
+}

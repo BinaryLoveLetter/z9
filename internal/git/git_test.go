@@ -15,6 +15,13 @@ func initGitRepo(t *testing.T, dir string) {
 	runGit(t, dir, "config", "user.name", "Test")
 }
 
+func skipShortGitIntegration(t *testing.T) {
+	t.Helper()
+	if testing.Short() {
+		t.Skip("skipping git integration test in short mode")
+	}
+}
+
 func runGit(t *testing.T, dir string, args ...string) {
 	cmd := exec.Command("git", args...)
 	cmd.Dir = dir
@@ -29,6 +36,7 @@ func runGit(t *testing.T, dir string, args ...string) {
 // ============================================================================
 
 func TestCreateBranch(t *testing.T) {
+	skipShortGitIntegration(t)
 	dir := t.TempDir()
 	initGitRepo(t, dir)
 	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a"), 0644)
@@ -48,6 +56,7 @@ func TestCreateBranch(t *testing.T) {
 }
 
 func TestCreateBranch_AlreadyExists(t *testing.T) {
+	skipShortGitIntegration(t)
 	dir := t.TempDir()
 	initGitRepo(t, dir)
 	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a"), 0644)
@@ -71,6 +80,7 @@ func TestCreateBranch_EmptyName(t *testing.T) {
 // ============================================================================
 
 func TestStageAllAndCommit(t *testing.T) {
+	skipShortGitIntegration(t)
 	dir := t.TempDir()
 	initGitRepo(t, dir)
 	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a"), 0644)
@@ -105,6 +115,7 @@ func TestStageAllAndCommit(t *testing.T) {
 }
 
 func TestCommit_NoStagedChanges(t *testing.T) {
+	skipShortGitIntegration(t)
 	dir := t.TempDir()
 	initGitRepo(t, dir)
 	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a"), 0644)
@@ -117,6 +128,7 @@ func TestCommit_NoStagedChanges(t *testing.T) {
 }
 
 func TestHasUnstagedChanges(t *testing.T) {
+	skipShortGitIntegration(t)
 	dir := t.TempDir()
 	initGitRepo(t, dir)
 	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a"), 0644)
@@ -145,6 +157,7 @@ func TestHasUnstagedChanges(t *testing.T) {
 // ============================================================================
 
 func TestScanStagedForSecrets_CleanContent(t *testing.T) {
+	skipShortGitIntegration(t)
 	dir := t.TempDir()
 	initGitRepo(t, dir)
 	os.WriteFile(filepath.Join(dir, "main.go"), []byte("package main\n\nfunc main() {}"), 0644)
@@ -161,6 +174,7 @@ func TestScanStagedForSecrets_CleanContent(t *testing.T) {
 }
 
 func TestScanStagedForSecrets_APIKey(t *testing.T) {
+	skipShortGitIntegration(t)
 	dir := t.TempDir()
 	initGitRepo(t, dir)
 	os.WriteFile(filepath.Join(dir, "main.go"), []byte("package main"), 0644)
@@ -177,6 +191,7 @@ func TestScanStagedForSecrets_APIKey(t *testing.T) {
 }
 
 func TestScanStagedForSecrets_SensitiveFile(t *testing.T) {
+	skipShortGitIntegration(t)
 	dir := t.TempDir()
 	initGitRepo(t, dir)
 	os.WriteFile(filepath.Join(dir, "app.go"), []byte("package main"), 0644)
@@ -194,7 +209,7 @@ func TestScanStagedForSecrets_SensitiveFile(t *testing.T) {
 
 func TestFindSecrets_InCode(t *testing.T) {
 	tests := []struct {
-		content  string
+		content   string
 		hasSecret bool
 	}{
 		{"func main() {}", false},
@@ -216,7 +231,7 @@ func TestFindSecrets_InCode(t *testing.T) {
 
 func TestIsSensitiveFile(t *testing.T) {
 	tests := []struct {
-		name     string
+		name      string
 		sensitive bool
 	}{
 		{"main.go", false},

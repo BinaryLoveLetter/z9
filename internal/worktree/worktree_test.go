@@ -10,6 +10,9 @@ import (
 )
 
 func TestNewManager_Success(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping git worktree integration test in short mode")
+	}
 	dir := t.TempDir()
 	// Initialize a git repo
 	runGit(t, dir, "init")
@@ -41,6 +44,9 @@ func TestNewManager_EmptyDir(t *testing.T) {
 }
 
 func TestCreateAndRemoveWorktree(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping git worktree integration test in short mode")
+	}
 	dir := t.TempDir()
 	runGit(t, dir, "init")
 	runGit(t, dir, "config", "user.email", "test@test.com")
@@ -77,6 +83,9 @@ func TestCreateAndRemoveWorktree(t *testing.T) {
 }
 
 func TestDiffAndDiffStat(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping git worktree integration test in short mode")
+	}
 	dir := t.TempDir()
 	runGit(t, dir, "init")
 	runGit(t, dir, "config", "user.email", "test@test.com")
@@ -117,6 +126,9 @@ func TestDiffAndDiffStat(t *testing.T) {
 }
 
 func TestDiffFiles(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping git worktree integration test in short mode")
+	}
 	dir := t.TempDir()
 	runGit(t, dir, "init")
 	runGit(t, dir, "config", "user.email", "test@test.com")
@@ -163,6 +175,9 @@ func TestDiffFiles(t *testing.T) {
 }
 
 func TestListWorktrees(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping git worktree integration test in short mode")
+	}
 	dir := t.TempDir()
 	runGit(t, dir, "init")
 	runGit(t, dir, "config", "user.email", "test@test.com")
@@ -191,6 +206,9 @@ func TestListWorktrees(t *testing.T) {
 }
 
 func TestGC(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping git worktree integration test in short mode")
+	}
 	dir := t.TempDir()
 	runGit(t, dir, "init")
 	runGit(t, dir, "config", "user.email", "test@test.com")
@@ -266,6 +284,9 @@ func TestNewManager_NonGitDir(t *testing.T) {
 
 // Concurrent worktree creation (regression test for file collisions)
 func TestConcurrentCreate(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping concurrent git worktree integration test in short mode")
+	}
 	dir := t.TempDir()
 	runGit(t, dir, "init")
 	runGit(t, dir, "config", "user.email", "test@test.com")

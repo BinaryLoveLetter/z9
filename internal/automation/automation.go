@@ -16,16 +16,16 @@ import (
 
 // Automation represents a scheduled or webhook-triggered task.
 type Automation struct {
-	ID          string `json:"id"`
-	Name        string `json:"name"`
-	CronExpr    string `json:"cron_expr,omitempty"`   // "0 9 * * *" = daily at 9am
-	GoalPrompt  string `json:"goal_prompt"`            // the task description
-	GoalBudget  int64  `json:"goal_budget,omitempty"`  // token budget
-	Enabled     bool   `json:"enabled"`
-	LastRunAt   string `json:"last_run_at,omitempty"`
-	LastRunErr  string `json:"last_run_err,omitempty"`
-	RunCount    int    `json:"run_count"`
-	CreatedAt   string `json:"created_at"`
+	ID         string `json:"id"`
+	Name       string `json:"name"`
+	CronExpr   string `json:"cron_expr,omitempty"`   // "0 9 * * *" = daily at 9am
+	GoalPrompt string `json:"goal_prompt"`           // the task description
+	GoalBudget int64  `json:"goal_budget,omitempty"` // token budget
+	Enabled    bool   `json:"enabled"`
+	LastRunAt  string `json:"last_run_at,omitempty"`
+	LastRunErr string `json:"last_run_err,omitempty"`
+	RunCount   int    `json:"run_count"`
+	CreatedAt  string `json:"created_at"`
 }
 
 // Store persists automations as a JSON file.
@@ -233,7 +233,14 @@ type EnqueueCallback func(a Automation) error
 // every minute and calls enqueue for any that match their cron expression.
 // Returns a stop function.
 func StartCronLoop(store *Store, enqueue EnqueueCallback) (stop func()) {
-	ticker := time.NewTicker(1 * time.Minute)
+	return startCronLoop(store, enqueue, 1*time.Minute)
+}
+
+func startCronLoop(store *Store, enqueue EnqueueCallback, interval time.Duration) (stop func()) {
+	if interval <= 0 {
+		interval = 1 * time.Minute
+	}
+	ticker := time.NewTicker(interval)
 	done := make(chan struct{})
 	// Track last enqueued minute to prevent duplicate enqueues within the same window
 	lastEnqueued := map[string]int64{} // automation ID → unix minute

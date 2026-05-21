@@ -5,7 +5,7 @@ echo ========================================
 
 echo [1/3] Building frontend...
 cd /d "%~dp0..\frontend"
-call npm install --silent 2>nul
+call npm ci --silent 2>nul
 call npm run build
 if %ERRORLEVEL% neq 0 (
     echo ERROR: Frontend build failed

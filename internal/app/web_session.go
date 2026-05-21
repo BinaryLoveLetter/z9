@@ -1,0 +1,323 @@
+package app
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/alaric-ai/alaric/internal/types"
+)
+
+type webSessionMessageInfo struct {
+	ID        string `json:"id"`
+	Role      string `json:"role"`
+	Content   string `json:"content"`
+	CreatedAt int64  `json:"created_at"`
+	ToolName  string `json:"tool_name,omitempty"`
+	ToolInput string `json:"tool_input,omitempty"`
+	IsError   bool   `json:"is_error,omitempty"`
+}
+
+func (s *webServer) handleSessions(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	type sessInfo struct {
+		ID        string `json:"id"`
+		Title     string `json:"title"`
+		Count     int32  `json:"count"`
+		CreatedAt int64  `json:"created_at"`
+		UpdatedAt int64  `json:"updated_at"`
+	}
+	var list []sessInfo
+	if s.app != nil && s.app.DB != nil {
+		sessions, err := s.app.DB.ListSessions()
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		for _, sess := range sessions {
+			list = append(list, sessInfo{
+				ID:        sess.ID,
+				Title:     sess.Title,
+				Count:     sess.MessageCount,
+				CreatedAt: sess.CreatedAt.Unix(),
+				UpdatedAt: sess.UpdatedAt.Unix(),
+			})
+		}
+		json.NewEncoder(w).Encode(list)
+		return
+	}
+	s.sessions.Range(func(key, val any) bool {
+		ws, ok := val.(*webSession)
+		if !ok {
+			return true
+		}
+		ws.mu.Lock()
+		count := int32(len(ws.messages))
+		ws.mu.Unlock()
+		id, _ := key.(string)
+		list = append(list, sessInfo{ID: id, Title: id, Count: count})
+		return true
+	})
+	json.NewEncoder(w).Encode(list)
+}
+
+func (s *webServer) handleSessionRecommend(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	query := strings.TrimSpace(r.URL.Query().Get("q"))
+	currentID := strings.TrimSpace(r.URL.Query().Get("current_session_id"))
+	limit := 5
+	if raw := strings.TrimSpace(r.URL.Query().Get("limit")); raw != "" {
+		if n, err := strconv.Atoi(raw); err == nil && n > 0 {
+			limit = n
+		}
+	}
+	if limit > 10 {
+		limit = 10
+	}
+	if s.app == nil || s.app.CommandServices == nil || s.app.CommandServices.SessionRecommend == nil {
+		json.NewEncoder(w).Encode([]webSessionRecommendationInfo{})
+		return
+	}
+	recs, err := s.app.CommandServices.SessionRecommend(query, currentID, limit)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	out := make([]webSessionRecommendationInfo, 0, len(recs))
+	for _, rec := range recs {
+		out = append(out, webSessionRecommendationInfo{
+			ID:        rec.Session.ID,
+			Title:     rec.Session.Title,
+			Count:     rec.Session.MessageCount,
+			CreatedAt: rec.Session.CreatedAt.Unix(),
+			UpdatedAt: rec.Session.UpdatedAt.Unix(),
+			Score:     rec.Score,
+			Reason:    rec.Reason,
+		})
+	}
+	json.NewEncoder(w).Encode(out)
+}
+
+func (s *webServer) handleNewSession(w http.ResponseWriter, r *http.Request) {
+	if r.Method != "POST" {
+		http.Error(w, "POST required", http.StatusMethodNotAllowed)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+
+	var req struct {
+		Title string `json:"title"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "invalid JSON body", http.StatusBadRequest)
+		return
+	}
+	title := strings.TrimSpace(req.Title)
+	if title == "" {
+		title = fmt.Sprintf("Web %s", time.Now().Format("01-02 15:04"))
+	}
+
+	type resp struct {
+		ID        string `json:"id"`
+		Title     string `json:"title"`
+		Count     int32  `json:"count"`
+		CreatedAt int64  `json:"created_at"`
+		UpdatedAt int64  `json:"updated_at"`
+	}
+	if s.app != nil && s.app.DB != nil {
+		sess, err := s.app.DB.CreateSession(nil, title)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		s.getSession(sess.ID)
+		json.NewEncoder(w).Encode(resp{
+			ID:        sess.ID,
+			Title:     sess.Title,
+			Count:     sess.MessageCount,
+			CreatedAt: sess.CreatedAt.Unix(),
+			UpdatedAt: sess.UpdatedAt.Unix(),
+		})
+		return
+	}
+
+	id := fmt.Sprintf("web_%d", reqCounter.Add(1))
+	s.sessions.Store(id, &webSession{permissionAllows: make(map[string]struct{})})
+	now := time.Now().Unix()
+	json.NewEncoder(w).Encode(resp{ID: id, Title: title, CreatedAt: now, UpdatedAt: now})
+}
+
+func (s *webServer) handleSessionEvents(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	sessionID := strings.TrimSpace(r.URL.Query().Get("session_id"))
+	if sessionID == "" {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "session_id required"})
+		return
+	}
+	var after int64
+	if v := r.URL.Query().Get("after"); v != "" {
+		if n, err := strconv.ParseInt(strings.TrimSpace(v), 10, 64); err == nil {
+			after = n
+		}
+	}
+	limitStr := strings.TrimSpace(r.URL.Query().Get("limit"))
+	limit := 50
+	if limitStr != "" {
+		if n, err := strconv.Atoi(limitStr); err == nil && n > 0 && n <= 200 {
+			limit = n
+		}
+	}
+	if s.app == nil || s.app.DB == nil {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "db not available"})
+		return
+	}
+	events, err := s.app.DB.ReadEventsFrom(sessionID, after, limit)
+	if err != nil {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	if events == nil {
+		events = []types.SessionEvent{}
+	}
+	var latestPos int64
+	if len(events) > 0 {
+		latestPos = events[len(events)-1].Position
+	} else {
+		latestPos = after
+	}
+	json.NewEncoder(w).Encode(map[string]any{
+		"ok":              true,
+		"events":          events,
+		"latest_position": latestPos,
+	})
+}
+
+func (s *webServer) handleSession(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	id := r.URL.Query().Get("id")
+	if id == "" {
+		http.Error(w, "id required", http.StatusBadRequest)
+		return
+	}
+
+	// DELETE — remove session and its messages
+	if r.Method == "DELETE" {
+		if s.app == nil || s.app.DB == nil {
+			json.NewEncoder(w).Encode(map[string]string{"error": "db not available"})
+			return
+		}
+		if err := s.app.DB.DeleteSession(id); err != nil {
+			json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
+			return
+		}
+		json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
+		return
+	}
+
+	type resp struct {
+		ID        string                  `json:"id"`
+		Title     string                  `json:"title"`
+		Count     int32                   `json:"count"`
+		CreatedAt int64                   `json:"created_at"`
+		UpdatedAt int64                   `json:"updated_at"`
+		Messages  []webSessionMessageInfo `json:"messages"`
+	}
+
+	if s.app != nil && s.app.DB != nil {
+		sess, err := s.app.DB.GetSession(id)
+		if err != nil {
+			http.Error(w, "session not found", http.StatusNotFound)
+			return
+		}
+		messages, err := s.app.DB.GetMessages(id)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		out := resp{
+			ID:        sess.ID,
+			Title:     sess.Title,
+			Count:     sess.MessageCount,
+			CreatedAt: sess.CreatedAt.Unix(),
+			UpdatedAt: sess.UpdatedAt.Unix(),
+			Messages:  webMessageInfos(messages),
+		}
+		ws := s.getSession(id)
+		ws.mu.Lock()
+		ws.messages = append([]types.Message(nil), messages...)
+		ws.mu.Unlock()
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+
+	ws := s.getSession(id)
+	ws.mu.Lock()
+	messages := append([]types.Message(nil), ws.messages...)
+	ws.mu.Unlock()
+	json.NewEncoder(w).Encode(resp{ID: id, Title: id, Count: int32(len(messages)), Messages: webMessageInfos(messages)})
+}
+
+func webMessageInfos(messages []types.Message) []webSessionMessageInfo {
+	out := make([]webSessionMessageInfo, 0, len(messages))
+	for _, msg := range messages {
+		createdAt := int64(0)
+		if !msg.CreatedAt.IsZero() {
+			createdAt = msg.CreatedAt.Unix()
+		}
+		info := webSessionMessageInfo{
+			ID:        msg.ID,
+			Role:      string(msg.Role),
+			CreatedAt: createdAt,
+		}
+		// Extract tool info from parts
+		for _, part := range msg.Parts {
+			switch p := part.(type) {
+			case types.TextContent:
+				info.Content = p.Text
+			case types.ToolCall:
+				info.Role = "tool"
+				info.ToolName = p.Name
+				info.ToolInput = string(p.Input)
+			case types.ToolResult:
+				info.Role = "tool_result"
+				info.Content = p.Content
+				info.IsError = p.IsError
+			}
+		}
+		// Only skip truly empty messages (no content and no tool info)
+		if info.Content == "" && info.ToolName == "" {
+			continue
+		}
+		out = append(out, info)
+	}
+	return out
+}
+
+func webMessageText(msg types.Message) string {
+	var sb strings.Builder
+	for _, part := range msg.Parts {
+		switch p := part.(type) {
+		case types.TextContent:
+			if sb.Len() > 0 {
+				sb.WriteString("\n")
+			}
+			sb.WriteString(p.Text)
+		case types.ToolResult:
+			if sb.Len() > 0 {
+				sb.WriteString("\n")
+			}
+			if p.IsError {
+				sb.WriteString("Error: ")
+			}
+			sb.WriteString(p.Content)
+		}
+	}
+	return sb.String()
+}

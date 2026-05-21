@@ -24,7 +24,6 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/google/uuid"
 	"github.com/alaric-ai/alaric/internal/agent"
 	"github.com/alaric-ai/alaric/internal/commands"
 	"github.com/alaric-ai/alaric/internal/config"
@@ -32,7 +31,6 @@ import (
 	"github.com/alaric-ai/alaric/internal/goal"
 	"github.com/alaric-ai/alaric/internal/harness"
 	"github.com/alaric-ai/alaric/internal/provider"
-	"github.com/alaric-ai/alaric/internal/sandbox"
 	"github.com/alaric-ai/alaric/internal/types"
 	"github.com/alaric-ai/alaric/internal/vault"
 )
@@ -106,16 +104,6 @@ type webStartPlan struct {
 	sessionMessages []types.Message
 	metadata        map[string]any
 	sessionID       string
-}
-
-type webSessionMessageInfo struct {
-	ID        string `json:"id"`
-	Role      string `json:"role"`
-	Content   string `json:"content"`
-	CreatedAt int64  `json:"created_at"`
-	ToolName  string `json:"tool_name,omitempty"`
-	ToolInput string `json:"tool_input,omitempty"`
-	IsError   bool   `json:"is_error,omitempty"`
 }
 
 type webSessionRuntimeStats struct {
@@ -415,7 +403,6 @@ type webStartRequest struct {
 	Source     string `json:"source,omitempty"`
 }
 
-
 // securityHeaders adds basic security headers to every response.
 func securityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -469,7 +456,6 @@ func checkAPIToken(next http.Handler) http.Handler {
 		w.Write([]byte(`{"error":"unauthorized"}` + "\n"))
 	})
 }
-
 
 // webFriendlyError returns a user-safe error message for HTTP responses.
 // Internal details are logged; the client only sees a sanitized message.
@@ -549,7 +535,10 @@ func NewTestHandler(a *App, cfg *config.Config) http.Handler {
 	mux.HandleFunc("/api/chronicle", srv.handleChronicle)
 	mux.HandleFunc("/api/chronicle/generate", srv.handleChronicleGenerate)
 	mux.HandleFunc("/favicon.ico", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusNoContent) })
-	mux.HandleFunc("/ping", func(w http.ResponseWriter, r *http.Request) { w.Header().Set("Content-Type", "text/plain"); w.Write([]byte("ok")) })
+	mux.HandleFunc("/ping", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/plain")
+		w.Write([]byte("ok"))
+	})
 	mux.HandleFunc("/", srv.handleIndex)
 	return checkAPIToken(securityHeaders(mux))
 }
@@ -560,15 +549,15 @@ func RunWeb(ctx context.Context, a *App, cfg *config.Config) error {
 	addr := webListenAddr()
 	fmt.Printf("Alaric Web: %s\n", webDisplayURL(addr))
 
-		handler := mux
-		server := &http.Server{
-			Addr:              addr,
-			Handler:           handler,
-			ReadHeaderTimeout: 10 * time.Second,
-			ReadTimeout:       60 * time.Second,
-			WriteTimeout:      120 * time.Second,
-			IdleTimeout:       120 * time.Second,
-		}
+	handler := mux
+	server := &http.Server{
+		Addr:              addr,
+		Handler:           handler,
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       60 * time.Second,
+		WriteTimeout:      120 * time.Second,
+		IdleTimeout:       120 * time.Second,
+	}
 
 	go func() {
 		<-ctx.Done()
@@ -656,892 +645,6 @@ func (s *webServer) handleIndex(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	io.WriteString(w, chatPage)
-}
-
-func (s *webServer) handleSessions(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-	type sessInfo struct {
-		ID        string `json:"id"`
-		Title     string `json:"title"`
-		Count     int32  `json:"count"`
-		CreatedAt int64  `json:"created_at"`
-		UpdatedAt int64  `json:"updated_at"`
-	}
-	var list []sessInfo
-	if s.app != nil && s.app.DB != nil {
-		sessions, err := s.app.DB.ListSessions()
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
-		}
-		for _, sess := range sessions {
-			list = append(list, sessInfo{
-				ID:        sess.ID,
-				Title:     sess.Title,
-				Count:     sess.MessageCount,
-				CreatedAt: sess.CreatedAt.Unix(),
-				UpdatedAt: sess.UpdatedAt.Unix(),
-			})
-		}
-		json.NewEncoder(w).Encode(list)
-		return
-	}
-	s.sessions.Range(func(key, val any) bool {
-		ws, ok := val.(*webSession)
-		if !ok {
-			return true
-		}
-		ws.mu.Lock()
-		count := int32(len(ws.messages))
-		ws.mu.Unlock()
-		id, _ := key.(string)
-		list = append(list, sessInfo{ID: id, Title: id, Count: count})
-		return true
-	})
-	json.NewEncoder(w).Encode(list)
-}
-
-func (s *webServer) handleSessionRecommend(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-	query := strings.TrimSpace(r.URL.Query().Get("q"))
-	currentID := strings.TrimSpace(r.URL.Query().Get("current_session_id"))
-	limit := 5
-	if raw := strings.TrimSpace(r.URL.Query().Get("limit")); raw != "" {
-		if n, err := strconv.Atoi(raw); err == nil && n > 0 {
-			limit = n
-		}
-	}
-	if limit > 10 {
-		limit = 10
-	}
-	if s.app == nil || s.app.CommandServices == nil || s.app.CommandServices.SessionRecommend == nil {
-		json.NewEncoder(w).Encode([]webSessionRecommendationInfo{})
-		return
-	}
-	recs, err := s.app.CommandServices.SessionRecommend(query, currentID, limit)
-	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
-	}
-	out := make([]webSessionRecommendationInfo, 0, len(recs))
-	for _, rec := range recs {
-		out = append(out, webSessionRecommendationInfo{
-			ID:        rec.Session.ID,
-			Title:     rec.Session.Title,
-			Count:     rec.Session.MessageCount,
-			CreatedAt: rec.Session.CreatedAt.Unix(),
-			UpdatedAt: rec.Session.UpdatedAt.Unix(),
-			Score:     rec.Score,
-			Reason:    rec.Reason,
-		})
-	}
-	json.NewEncoder(w).Encode(out)
-}
-
-func (s *webServer) handleNewSession(w http.ResponseWriter, r *http.Request) {
-	if r.Method != "POST" {
-		http.Error(w, "POST required", http.StatusMethodNotAllowed)
-		return
-	}
-	w.Header().Set("Content-Type", "application/json")
-
-	var req struct {
-		Title string `json:"title"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "invalid JSON body", http.StatusBadRequest)
-		return
-	}
-	title := strings.TrimSpace(req.Title)
-	if title == "" {
-		title = fmt.Sprintf("Web %s", time.Now().Format("01-02 15:04"))
-	}
-
-	type resp struct {
-		ID        string `json:"id"`
-		Title     string `json:"title"`
-		Count     int32  `json:"count"`
-		CreatedAt int64  `json:"created_at"`
-		UpdatedAt int64  `json:"updated_at"`
-	}
-	if s.app != nil && s.app.DB != nil {
-		sess, err := s.app.DB.CreateSession(nil, title)
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
-		}
-		s.getSession(sess.ID)
-		json.NewEncoder(w).Encode(resp{
-			ID:        sess.ID,
-			Title:     sess.Title,
-			Count:     sess.MessageCount,
-			CreatedAt: sess.CreatedAt.Unix(),
-			UpdatedAt: sess.UpdatedAt.Unix(),
-		})
-		return
-	}
-
-	id := fmt.Sprintf("web_%d", reqCounter.Add(1))
-	s.sessions.Store(id, &webSession{permissionAllows: make(map[string]struct{})})
-	now := time.Now().Unix()
-	json.NewEncoder(w).Encode(resp{ID: id, Title: title, CreatedAt: now, UpdatedAt: now})
-}
-
-func (s *webServer) handleSessionEvents(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-	if r.Method != http.MethodGet {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-	sessionID := strings.TrimSpace(r.URL.Query().Get("session_id"))
-	if sessionID == "" {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "session_id required"})
-		return
-	}
-	var after int64
-	if v := r.URL.Query().Get("after"); v != "" {
-		if n, err := strconv.ParseInt(strings.TrimSpace(v), 10, 64); err == nil {
-			after = n
-		}
-	}
-	limitStr := strings.TrimSpace(r.URL.Query().Get("limit"))
-	limit := 50
-	if limitStr != "" {
-		if n, err := strconv.Atoi(limitStr); err == nil && n > 0 && n <= 200 {
-			limit = n
-		}
-	}
-	if s.app == nil || s.app.DB == nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "db not available"})
-		return
-	}
-	events, err := s.app.DB.ReadEventsFrom(sessionID, after, limit)
-	if err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
-		return
-	}
-	if events == nil {
-		events = []types.SessionEvent{}
-	}
-	var latestPos int64
-	if len(events) > 0 {
-		latestPos = events[len(events)-1].Position
-	} else {
-		latestPos = after
-	}
-	json.NewEncoder(w).Encode(map[string]any{
-		"ok":              true,
-		"events":          events,
-		"latest_position": latestPos,
-	})
-}
-
-func (s *webServer) handleAgentThreads(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-	if r.Method != http.MethodGet {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-	sessionID := strings.TrimSpace(r.URL.Query().Get("session_id"))
-	if sessionID == "" {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "session_id required"})
-		return
-	}
-	if s.app == nil || s.app.DB == nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "db not available"})
-		return
-	}
-	threads, err := s.app.DB.ListAgentThreads(sessionID)
-	if err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
-		return
-	}
-	if threads == nil {
-		threads = []types.AgentThread{}
-	}
-	json.NewEncoder(w).Encode(map[string]any{"ok": true, "threads": threads, "governance": s.agentGovernanceForSession(sessionID)})
-}
-
-func (s *webServer) handleAgentAbort(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-	type req struct {
-		ThreadID      string `json:"thread_id"`
-		SessionID     string `json:"session_id,omitempty"`
-		AgentThreadID string `json:"agent_thread_id,omitempty"`
-	}
-	var body req
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "invalid json"})
-		return
-	}
-	body.ThreadID = strings.TrimSpace(body.ThreadID)
-	body.SessionID = strings.TrimSpace(body.SessionID)
-	body.AgentThreadID = strings.TrimSpace(body.AgentThreadID)
-	if body.ThreadID == "" {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "thread_id required"})
-		return
-	}
-	if s.app == nil || s.app.DB == nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "db not available"})
-		return
-	}
-	thread, _ := s.app.DB.GetAgentThread(body.ThreadID)
-	if err := s.app.DB.UpdateAgentThreadStatus(body.ThreadID, types.AgentThreadAborted, "", "用户手动中断"); err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
-		return
-	}
-	sessionID := body.SessionID
-	agentThreadID := body.AgentThreadID
-	if thread != nil {
-		if sessionID == "" {
-			sessionID = thread.SessionID
-		}
-		if agentThreadID == "" {
-			agentThreadID = thread.ThreadID
-		}
-	}
-	summary := s.appendAgentAbortEvent(sessionID, agentThreadID, "用户手动中断")
-	resp := map[string]any{"ok": true, "action": "aborted", "thread_id": body.ThreadID}
-	if summary != "" {
-		resp["summary"] = summary
-	}
-	json.NewEncoder(w).Encode(resp)
-}
-
-func (s *webServer) appendAgentAbortEvent(sessionID, threadID, reason string) string {
-	if s == nil || s.app == nil || s.app.DB == nil || strings.TrimSpace(sessionID) == "" {
-		return ""
-	}
-	maxToolCalls := 0
-	if s.cfg != nil {
-		maxToolCalls = s.cfg.MaxToolCallsPerTurn
-	}
-	if s.app.Config != nil && s.app.Config.MaxToolCallsPerTurn > 0 {
-		maxToolCalls = s.app.Config.MaxToolCallsPerTurn
-	}
-	policy := agent.DefaultGovernancePolicy(maxToolCalls)
-	summary := policy.FailureSummary(reason)
-	if _, err := s.app.DB.AppendSessionEvent(&types.SessionEvent{
-		SessionID: sessionID,
-		ThreadID:  threadID,
-		Type:      types.SessionEventSessionStatus,
-		Data: map[string]any{
-			"status":          string(types.AgentThreadAborted),
-			"reason":          reason,
-			"failure_summary": summary,
-			"governance":      s.agentGovernanceForSession(sessionID),
-		},
-	}); err != nil {
-		log.Printf("[web] record abort event failed: %v", err)
-	}
-	return summary
-}
-
-func (s *webServer) handleAgentRun(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-	type reqBody struct {
-		SessionID string   `json:"session_id"`
-		Task      string   `json:"task"`
-		Roles     []string `json:"roles,omitempty"`
-		DryRun    bool     `json:"dry_run,omitempty"`
-	}
-	var body reqBody
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "invalid json"})
-		return
-	}
-	body.SessionID = strings.TrimSpace(body.SessionID)
-	body.Task = strings.TrimSpace(body.Task)
-	if body.Task == "" {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "task required"})
-		return
-	}
-	if len(body.Roles) == 0 {
-		body.Roles = []string{"worker", "reviewer"}
-	}
-	if s.app == nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "app not available"})
-		return
-	}
-
-	governance := s.agentGovernanceForSession(body.SessionID)
-
-	if err := agent.DefaultGovernancePolicy(s.maxToolCallsPerTurn()).Validate(agent.GovernanceRequest{
-		AgentCount:        governance.ActiveAgents + len(body.Roles),
-		ToolCallsPerAgent: s.maxToolCallsPerTurn(),
-	}); err != nil {
-		json.NewEncoder(w).Encode(map[string]any{
-			"ok":         false,
-			"error":      err.Error(),
-			"governance": governance,
-		})
-		return
-	}
-
-	if body.DryRun {
-		json.NewEncoder(w).Encode(map[string]any{
-			"ok":         true,
-			"dry_run":    true,
-			"governance": governance,
-		})
-		return
-	}
-
-	defaultProvider, err := s.app.MultiProvider.Default()
-	if err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
-		return
-	}
-
-	allTools := s.app.AllTools()
-	if body.SessionID == "" {
-		body.SessionID, _ = s.ensureWebSession("")
-	} else {
-		body.SessionID, _ = s.ensureWebSession(body.SessionID)
-	}
-
-	maxTurns := 2
-	maxToolCalls := s.maxToolCallsPerTurn()
-	permMode := types.ModeDefault
-	if s.cfg != nil {
-		permMode = s.cfg.PermissionMode
-		if s.cfg.MaxTurns > 0 {
-			maxTurns = s.cfg.MaxTurns
-		}
-	}
-	permChecker := s.app.PermissionEngine
-
-	// 检查是否包含 coordinator — 走串行编排链路
-	hasCoordinator := false
-	for _, role := range body.Roles {
-		if role == "coordinator" {
-			hasCoordinator = true
-			break
-		}
-	}
-
-	if hasCoordinator {
-		// 串行链路: coordinator → workers → reviewer，后台 goroutine 执行
-		parentThreadID := fmt.Sprintf("run-%s", uuid.New().String()[:8])
-		if s.app.DB != nil {
-			s.app.DB.AppendSessionEvent(&types.SessionEvent{
-				SessionID: body.SessionID,
-				ThreadID:  parentThreadID,
-				Type:      types.SessionEventSessionStatus,
-				Data: map[string]any{
-					"status":     "running",
-					"task":       body.Task,
-					"roles":      body.Roles,
-					"mode":       "sequential",
-					"governance": governance,
-				},
-			})
-		}
-		go func(sessionID, parentID string) {
-			run := s.app.AgentOrchestrator.RunSequential(
-				defaultProvider, allTools, sessionID, body.Task,
-				maxTurns, maxToolCalls, permMode, permChecker,
-			)
-			// 收集所有结果并写入摘要事件
-			var allResults []agent.AgentResult
-			if run.Coordinator != nil {
-				allResults = append(allResults, *run.Coordinator)
-			}
-			allResults = append(allResults, run.Workers...)
-			if run.Reviewer != nil {
-				allResults = append(allResults, *run.Reviewer)
-			}
-			runResult := &agent.RunResult{
-				SessionID:      sessionID,
-				ParentThreadID: parentID,
-				Tasks:          []string{body.Task},
-				Profiles:       body.Roles,
-				Results:        allResults,
-			}
-			summary := agent.BuildRunSummary(runResult)
-			if s.app.DB != nil {
-				s.app.DB.AppendSessionEvent(&types.SessionEvent{
-					SessionID: sessionID,
-					ThreadID:  parentID,
-					Type:      types.SessionEventSessionStatus,
-					Data: map[string]any{
-						"status":          "completed",
-						"summary":         summary,
-						"mode":            "sequential",
-						"agent_count":     len(allResults),
-						"governance":      governance,
-						"completed_count": countResultsByStatus(allResults, types.AgentThreadCompleted),
-						"failed_count":    countResultsByStatus(allResults, types.AgentThreadFailed),
-						"stopped_count":   countResultsByStatus(allResults, types.AgentThreadStopped) + countResultsByStatus(allResults, types.AgentThreadAborted),
-					},
-				})
-			}
-		}(body.SessionID, parentThreadID)
-
-		resp := map[string]any{
-			"ok":         true,
-			"session_id": body.SessionID,
-			"thread_id":  parentThreadID,
-			"mode":       "sequential",
-			"governance": governance,
-		}
-		json.NewEncoder(w).Encode(resp)
-		return
-	}
-
-	// 原有并行 fan-out 链路（无 coordinator 时）
-	tasks := make([]string, len(body.Roles))
-	for i, role := range body.Roles {
-		switch role {
-		case "reviewer":
-			tasks[i] = "审查以下任务的执行结果:" + body.Task
-		default:
-			tasks[i] = "执行以下任务:" + body.Task
-		}
-	}
-	parentThreadID := fmt.Sprintf("run-%s", uuid.New().String()[:8])
-	states, threads, runErr := s.app.AgentOrchestrator.SpawnParallel(
-		defaultProvider, allTools, body.SessionID, parentThreadID,
-		tasks, body.Roles,
-		maxTurns, maxToolCalls, permMode, permChecker,
-	)
-
-	if s.app.DB != nil {
-		if _, err := s.app.DB.AppendSessionEvent(&types.SessionEvent{
-			SessionID: body.SessionID,
-			ThreadID:  parentThreadID,
-			Type:      types.SessionEventSessionStatus,
-			Data: map[string]any{
-				"status":      "running",
-				"task":        body.Task,
-				"roles":       body.Roles,
-				"agent_count": len(states),
-				"governance":  governance,
-			},
-		}); err != nil {
-		log.Printf("[web] record agent run event failed: %v", err)
-	}
-
-		// 后台收集器：等待所有子线程完成后写入摘要事件
-		go func(sessionID, parentID string, task string, roles []string, sts []*agent.State, gov webAgentGovernance) {
-			collectPolicy := agent.DefaultGovernancePolicy(maxToolCalls)
-			collectTimeout := time.Duration(collectPolicy.MaxDurationSeconds) * time.Second
-			deadline := time.Now().Add(collectTimeout)
-			ticker := time.NewTicker(2 * time.Second)
-			defer ticker.Stop()
-
-			threadIDs := make(map[string]bool)
-			for _, st := range sts {
-				if st != nil {
-					threadIDs[st.ThreadID] = true
-				}
-			}
-
-			var results []agent.AgentResult
-			for {
-				select {
-				case <-ticker.C:
-					allDone := true
-					allThreads, listErr := s.app.DB.ListAgentThreads(sessionID)
-					if listErr == nil {
-						for tid := range threadIDs {
-							var found *types.AgentThread
-							for i := range allThreads {
-								if allThreads[i].ThreadID == tid {
-									found = &allThreads[i]
-									break
-								}
-							}
-							if found == nil || found.Status == types.AgentThreadPending || found.Status == types.AgentThreadRunning {
-								allDone = false
-								break
-							}
-						}
-					}
-					if allDone {
-						allThreads, _ := s.app.DB.ListAgentThreads(sessionID)
-						for tid := range threadIDs {
-							for i := range allThreads {
-								if allThreads[i].ThreadID == tid {
-									th := allThreads[i]
-									ar := agent.AgentResult{
-										ThreadID:  th.ThreadID,
-										AgentName: th.AgentName,
-										AgentRole: th.AgentRole,
-										Status:    th.Status,
-										Summary:   th.ResultSummary,
-										Error:     th.ErrorMessage,
-									}
-									if th.Status == types.AgentThreadStopped {
-										ar.Timeout = true
-									}
-									results = append(results, ar)
-									break
-								}
-							}
-						}
-						runResult := &agent.RunResult{
-							SessionID:      sessionID,
-							ParentThreadID: parentID,
-							Tasks:          []string{task},
-							Profiles:       roles,
-							Results:        results,
-						}
-						summary := agent.BuildRunSummary(runResult)
-						s.app.DB.AppendSessionEvent(&types.SessionEvent{
-							SessionID: sessionID,
-							ThreadID:  parentID,
-							Type:      types.SessionEventSessionStatus,
-							Data: map[string]any{
-								"status":          "completed",
-								"summary":         summary,
-								"agent_count":     len(results),
-								"governance":      gov,
-								"completed_count": countResultsByStatus(results, types.AgentThreadCompleted),
-								"failed_count":    countResultsByStatus(results, types.AgentThreadFailed),
-								"stopped_count":   countResultsByStatus(results, types.AgentThreadStopped) + countResultsByStatus(results, types.AgentThreadAborted),
-							},
-						})
-						return
-					}
-					if time.Now().After(deadline) {
-						allThreads, _ := s.app.DB.ListAgentThreads(sessionID)
-						for tid := range threadIDs {
-							for i := range allThreads {
-								if allThreads[i].ThreadID == tid {
-									th := allThreads[i]
-									ar := agent.AgentResult{
-										ThreadID:  th.ThreadID,
-										AgentName: th.AgentName,
-										AgentRole: th.AgentRole,
-										Status:    th.Status,
-										Summary:   th.ResultSummary,
-										Error:     th.ErrorMessage,
-									}
-									if th.Status == types.AgentThreadPending || th.Status == types.AgentThreadRunning {
-										ar.Status = types.AgentThreadStopped
-										ar.Error = "收集超时，Agent 状态未确定"
-									}
-									results = append(results, ar)
-									break
-								}
-							}
-						}
-						runResult := &agent.RunResult{
-							SessionID:      sessionID,
-							ParentThreadID: parentID,
-							Tasks:          []string{task},
-							Profiles:       roles,
-							Results:        results,
-							Timeout:        true,
-						}
-						summary := agent.BuildRunSummary(runResult)
-						s.app.DB.AppendSessionEvent(&types.SessionEvent{
-							SessionID: sessionID,
-							ThreadID:  parentID,
-							Type:      types.SessionEventSessionStatus,
-							Data: map[string]any{
-								"status":          "timeout",
-								"summary":         summary,
-								"agent_count":     len(results),
-								"governance":      gov,
-								"completed_count": countResultsByStatus(results, types.AgentThreadCompleted),
-								"failed_count":    countResultsByStatus(results, types.AgentThreadFailed),
-								"stopped_count":   countResultsByStatus(results, types.AgentThreadStopped) + countResultsByStatus(results, types.AgentThreadAborted),
-							},
-						})
-						return
-					}
-				}
-			}
-		}(body.SessionID, parentThreadID, body.Task, body.Roles, states, governance)
-	}
-
-	resp := map[string]any{
-		"ok":          true,
-		"session_id":  body.SessionID,
-		"thread_id":   parentThreadID,
-		"agent_count": len(states),
-		"governance":  governance,
-	}
-	if runErr != nil {
-		resp["error"] = runErr.Error()
-	}
-
-	type threadSummary struct {
-		ThreadID  string `json:"thread_id"`
-		AgentName string `json:"agent_name"`
-		AgentRole string `json:"agent_role"`
-		Status    string `json:"status"`
-	}
-	ts := make([]threadSummary, 0, len(threads))
-	for _, th := range threads {
-		if th == nil {
-			continue
-		}
-		ts = append(ts, threadSummary{
-			ThreadID:  th.ThreadID,
-			AgentName: th.AgentName,
-			AgentRole: th.AgentRole,
-			Status:    string(th.Status),
-		})
-	}
-	resp["threads"] = ts
-	json.NewEncoder(w).Encode(resp)
-}
-
-func (s *webServer) handleEnvProfiles(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-	if r.Method != http.MethodGet {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-	if s.app == nil || s.app.DB == nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "db not available"})
-		return
-	}
-	profiles, err := s.app.DB.ListEnvironmentProfiles()
-	if err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
-		return
-	}
-	if profiles == nil {
-		profiles = []types.EnvironmentProfile{}
-	}
-	json.NewEncoder(w).Encode(map[string]any{"ok": true, "profiles": profiles})
-}
-
-func (s *webServer) handleEnvProfileSave(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-	var p types.EnvironmentProfile
-	if err := json.NewDecoder(r.Body).Decode(&p); err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "invalid json"})
-		return
-	}
-	if p.Name == "" {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "name required"})
-		return
-	}
-	if p.WorkingDir == "" {
-		p.WorkingDir = "."
-	}
-	if p.SandboxLevel == "" {
-		p.SandboxLevel = types.SandboxLevelPlatform
-	}
-	if s.app == nil || s.app.DB == nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "db not available"})
-		return
-	}
-	if err := s.app.DB.SaveEnvironmentProfile(&p); err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
-		return
-	}
-	json.NewEncoder(w).Encode(map[string]any{"ok": true, "id": p.ID})
-}
-
-func (s *webServer) handleEnvActive(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-	if r.Method != http.MethodGet {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-	if s.app == nil || s.app.DB == nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "db not available"})
-		return
-	}
-	profile, err := s.app.DB.GetActiveEnvironmentProfile()
-	if err != nil || profile == nil {
-		defaultP := sandbox.DefaultEnvironmentProfile(".")
-		json.NewEncoder(w).Encode(map[string]any{"ok": true, "profile": defaultP, "default": true})
-		return
-	}
-	json.NewEncoder(w).Encode(map[string]any{"ok": true, "profile": profile})
-}
-
-func (s *webServer) handleEnvActivate(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-	type req struct {
-		ProfileID string `json:"profile_id"`
-	}
-	var body req
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "invalid json"})
-		return
-	}
-	if body.ProfileID == "" {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "profile_id required"})
-		return
-	}
-	if s.app == nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "app not available"})
-		return
-	}
-	if err := s.app.ApplyEnvironmentProfile(body.ProfileID); err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
-		return
-	}
-	json.NewEncoder(w).Encode(map[string]any{"ok": true, "profile_id": body.ProfileID})
-}
-
-func (s *webServer) handleVaultEntries(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-	if s.app == nil || s.app.Vault == nil {
-		json.NewEncoder(w).Encode(map[string]any{"entries": []any{}})
-		return
-	}
-	entries := s.app.Vault.ResolveAll()
-	json.NewEncoder(w).Encode(map[string]any{"entries": entries})
-}
-
-func (s *webServer) handleVaultHealth(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-	if s.app == nil || s.app.Vault == nil {
-		json.NewEncoder(w).Encode(map[string]any{
-			"total": 0, "loaded": 0, "missing": 0, "not_needed": 0,
-		})
-		return
-	}
-	health := s.app.Vault.Health()
-	json.NewEncoder(w).Encode(health)
-}
-
-func (s *webServer) handleSession(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-	id := r.URL.Query().Get("id")
-	if id == "" {
-		http.Error(w, "id required", http.StatusBadRequest)
-		return
-	}
-
-	// DELETE — remove session and its messages
-	if r.Method == "DELETE" {
-		if s.app == nil || s.app.DB == nil {
-			json.NewEncoder(w).Encode(map[string]string{"error": "db not available"})
-			return
-		}
-		if err := s.app.DB.DeleteSession(id); err != nil {
-			json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
-			return
-		}
-		json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
-		return
-	}
-
-	type resp struct {
-		ID        string                  `json:"id"`
-		Title     string                  `json:"title"`
-		Count     int32                   `json:"count"`
-		CreatedAt int64                   `json:"created_at"`
-		UpdatedAt int64                   `json:"updated_at"`
-		Messages  []webSessionMessageInfo `json:"messages"`
-	}
-
-	if s.app != nil && s.app.DB != nil {
-		sess, err := s.app.DB.GetSession(id)
-		if err != nil {
-			http.Error(w, "session not found", http.StatusNotFound)
-			return
-		}
-		messages, err := s.app.DB.GetMessages(id)
-		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
-		}
-		out := resp{
-			ID:        sess.ID,
-			Title:     sess.Title,
-			Count:     sess.MessageCount,
-			CreatedAt: sess.CreatedAt.Unix(),
-			UpdatedAt: sess.UpdatedAt.Unix(),
-			Messages:  webMessageInfos(messages),
-		}
-		ws := s.getSession(id)
-		ws.mu.Lock()
-		ws.messages = append([]types.Message(nil), messages...)
-		ws.mu.Unlock()
-		json.NewEncoder(w).Encode(out)
-		return
-	}
-
-	ws := s.getSession(id)
-	ws.mu.Lock()
-	messages := append([]types.Message(nil), ws.messages...)
-	ws.mu.Unlock()
-	json.NewEncoder(w).Encode(resp{ID: id, Title: id, Count: int32(len(messages)), Messages: webMessageInfos(messages)})
-}
-
-func webMessageInfos(messages []types.Message) []webSessionMessageInfo {
-	out := make([]webSessionMessageInfo, 0, len(messages))
-	for _, msg := range messages {
-		createdAt := int64(0)
-		if !msg.CreatedAt.IsZero() {
-			createdAt = msg.CreatedAt.Unix()
-		}
-		info := webSessionMessageInfo{
-			ID:        msg.ID,
-			Role:      string(msg.Role),
-			CreatedAt: createdAt,
-		}
-		// Extract tool info from parts
-		for _, part := range msg.Parts {
-			switch p := part.(type) {
-			case types.TextContent:
-				info.Content = p.Text
-			case types.ToolCall:
-				info.Role = "tool"
-				info.ToolName = p.Name
-				info.ToolInput = string(p.Input)
-			case types.ToolResult:
-				info.Role = "tool_result"
-				info.Content = p.Content
-				info.IsError = p.IsError
-			}
-		}
-		// Only skip truly empty messages (no content and no tool info)
-		if info.Content == "" && info.ToolName == "" {
-			continue
-		}
-		out = append(out, info)
-	}
-	return out
-}
-
-func webMessageText(msg types.Message) string {
-	var sb strings.Builder
-	for _, part := range msg.Parts {
-		switch p := part.(type) {
-		case types.TextContent:
-			if sb.Len() > 0 {
-				sb.WriteString("\n")
-			}
-			sb.WriteString(p.Text)
-		case types.ToolResult:
-			if sb.Len() > 0 {
-				sb.WriteString("\n")
-			}
-			if p.IsError {
-				sb.WriteString("Error: ")
-			}
-			sb.WriteString(p.Content)
-		}
-	}
-	return sb.String()
 }
 
 func webGitSummaryFor(workingDir string) webGitSummary {
@@ -2117,26 +1220,78 @@ func (s *webServer) handleSettings(w http.ResponseWriter, r *http.Request) {
 		s.settings.Reload()
 		json.NewEncoder(w).Encode(s.settings.Snapshot())
 	case "POST":
-			var raw map[string]interface{}
-			if err := json.NewDecoder(r.Body).Decode(&raw); err != nil {
-				http.Error(w, err.Error(), http.StatusBadRequest)
-				return
-			}
+		var raw map[string]interface{}
+		if err := json.NewDecoder(r.Body).Decode(&raw); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
 
 		s.settings.mu.Lock()
-		if v, ok := raw["storyline_enabled"]; ok { if b, ok2 := v.(bool); ok2 { s.settings.StorylineEnabled = b } }
-		if v, ok := raw["achievements_enabled"]; ok { if b, ok2 := v.(bool); ok2 { s.settings.AchievementsEnabled = b } }
-		if v, ok := raw["mcp_enabled"]; ok { if b, ok2 := v.(bool); ok2 { s.settings.MCPEnabled = b } }
-		if v, ok := raw["health_report_enabled"]; ok { if b, ok2 := v.(bool); ok2 { s.settings.HealthReportEnabled = b } }
-		if v, ok := raw["digest_enabled"]; ok { if b, ok2 := v.(bool); ok2 { s.settings.DigestEnabled = b } }
-		if v, ok := raw["context_hints_enabled"]; ok { if b, ok2 := v.(bool); ok2 { s.settings.ContextHintsEnabled = b } }
-		if v, ok := raw["review_enabled"]; ok { if b, ok2 := v.(bool); ok2 { s.settings.ReviewEnabled = b } }
-		if v, ok := raw["war_room_enabled"]; ok { if b, ok2 := v.(bool); ok2 { s.settings.WarRoomEnabled = b } }
-		if v, ok := raw["workshop_enabled"]; ok { if b, ok2 := v.(bool); ok2 { s.settings.WorkshopEnabled = b } }
-		if v, ok := raw["memory_enabled"]; ok { if b, ok2 := v.(bool); ok2 { s.settings.MemoryEnabled = b } }
-		if v, ok := raw["release_notes_enabled"]; ok { if b, ok2 := v.(bool); ok2 { s.settings.ReleaseNotesEnabled = b } }
-		if v, ok := raw["approval_mode"]; ok { if str, ok2 := v.(string); ok2 { s.settings.ApprovalMode = str } }
-		if v, ok := raw["auto_approve_safe"]; ok { if b, ok2 := v.(bool); ok2 { s.settings.AutoApproveSafe = b } }
+		if v, ok := raw["storyline_enabled"]; ok {
+			if b, ok2 := v.(bool); ok2 {
+				s.settings.StorylineEnabled = b
+			}
+		}
+		if v, ok := raw["achievements_enabled"]; ok {
+			if b, ok2 := v.(bool); ok2 {
+				s.settings.AchievementsEnabled = b
+			}
+		}
+		if v, ok := raw["mcp_enabled"]; ok {
+			if b, ok2 := v.(bool); ok2 {
+				s.settings.MCPEnabled = b
+			}
+		}
+		if v, ok := raw["health_report_enabled"]; ok {
+			if b, ok2 := v.(bool); ok2 {
+				s.settings.HealthReportEnabled = b
+			}
+		}
+		if v, ok := raw["digest_enabled"]; ok {
+			if b, ok2 := v.(bool); ok2 {
+				s.settings.DigestEnabled = b
+			}
+		}
+		if v, ok := raw["context_hints_enabled"]; ok {
+			if b, ok2 := v.(bool); ok2 {
+				s.settings.ContextHintsEnabled = b
+			}
+		}
+		if v, ok := raw["review_enabled"]; ok {
+			if b, ok2 := v.(bool); ok2 {
+				s.settings.ReviewEnabled = b
+			}
+		}
+		if v, ok := raw["war_room_enabled"]; ok {
+			if b, ok2 := v.(bool); ok2 {
+				s.settings.WarRoomEnabled = b
+			}
+		}
+		if v, ok := raw["workshop_enabled"]; ok {
+			if b, ok2 := v.(bool); ok2 {
+				s.settings.WorkshopEnabled = b
+			}
+		}
+		if v, ok := raw["memory_enabled"]; ok {
+			if b, ok2 := v.(bool); ok2 {
+				s.settings.MemoryEnabled = b
+			}
+		}
+		if v, ok := raw["release_notes_enabled"]; ok {
+			if b, ok2 := v.(bool); ok2 {
+				s.settings.ReleaseNotesEnabled = b
+			}
+		}
+		if v, ok := raw["approval_mode"]; ok {
+			if str, ok2 := v.(string); ok2 {
+				s.settings.ApprovalMode = str
+			}
+		}
+		if v, ok := raw["auto_approve_safe"]; ok {
+			if b, ok2 := v.(bool); ok2 {
+				s.settings.AutoApproveSafe = b
+			}
+		}
 		s.settings.mu.Unlock()
 
 		s.settings.Save()
@@ -2195,7 +1350,9 @@ func (s *webServer) handleChronicle(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	cat := r.URL.Query().Get("category")
 	results, _ := s.app.DB.GetChronicle(cat, 20)
-	if results == nil { results = []map[string]any{} }
+	if results == nil {
+		results = []map[string]any{}
+	}
 	json.NewEncoder(w).Encode(map[string]any{"entries": results})
 }
 

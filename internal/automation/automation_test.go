@@ -180,7 +180,7 @@ func TestMatchCron_SpecificHour(t *testing.T) {
 func TestMatchCron_Weekday(t *testing.T) {
 	// Monday = 1 in Go
 	monday := time.Date(2026, 5, 11, 8, 0, 0, 0, time.UTC) // Monday
-	sunday := time.Date(2026, 5, 10, 8, 0, 0, 0, time.UTC)  // Sunday
+	sunday := time.Date(2026, 5, 10, 8, 0, 0, 0, time.UTC) // Sunday
 
 	if !MatchCron("0 8 * * 1-5", monday) {
 		t.Error("weekday cron should match Monday")
@@ -254,16 +254,15 @@ func TestStartCronLoop_Basic(t *testing.T) {
 		t.Fatalf("Upsert: %v", err)
 	}
 
-	stop := StartCronLoop(store, enqueue)
+	stop := startCronLoop(store, enqueue, 10*time.Millisecond)
 	defer stop()
 
-	// Wait for at most 90s for the ticker to fire
 	select {
 	case result := <-called:
 		if result.Name != "Test" {
 			t.Errorf("expected Test automation, got %q", result.Name)
 		}
-	case <-time.After(90 * time.Second):
-		t.Error("cron loop did not fire within 90s")
+	case <-time.After(2 * time.Second):
+		t.Error("cron loop did not fire within 2s")
 	}
 }

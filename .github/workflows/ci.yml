@@ -21,7 +21,11 @@ jobs:
       - name: Go vet
         run: go vet ./...
 
-      - name: Go test
+      - name: Go test (fast)
+        run: go test -short -count=1 ./...
+
+      - name: Go test (full)
+        if: github.event_name == 'push'
         run: go test -count=1 ./...
 
       - name: Go build

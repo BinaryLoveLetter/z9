@@ -45,6 +45,9 @@ func realProvider(t *testing.T) provider.Provider {
 
 // TestE2E_SimpleTask 用真实 API 执行单 Agent 简单任务
 func TestE2E_SimpleTask(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping real provider e2e test in short mode")
+	}
 	database, err := db.Connect(t.TempDir())
 	if err != nil {
 		t.Fatalf("db: %v", err)
@@ -90,6 +93,9 @@ func TestE2E_SimpleTask(t *testing.T) {
 
 // TestE2E_MultiAgent 用真实 API 跑完整多 Agent 编排
 func TestE2E_MultiAgent(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping real provider multi-agent e2e test in short mode")
+	}
 	database, err := db.Connect(t.TempDir())
 	if err != nil {
 		t.Fatalf("db: %v", err)

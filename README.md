@@ -226,7 +226,7 @@ internal/
 ./scripts/build.sh    # Unix
 
 # 或分步:
-cd frontend && npm install && npm run build
+cd frontend && npm ci && npm run build
 cd .. && go build -o alaric ./cmd/alaric
 ```
 

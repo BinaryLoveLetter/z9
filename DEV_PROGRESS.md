@@ -500,3 +500,49 @@
 - Go vet：零警告
 - 前端构建：tsc -b + vite build 通过
 - ESLint：0 errors / 61 warnings
+### 2026-05-21 - Optimization Phase 1/2: test tiers + reproducible build scripts
+
+#### Completed
+- Added a test-only cron loop interval hook so `internal/automation` cron-loop coverage no longer waits up to 90 seconds.
+- Added `testing.Short()` skips for slow/expensive integration paths:
+  - real-provider Agent E2E tests,
+  - git worktree create/diff/list/GC/concurrent tests,
+  - git commit/stage/secret-scan integration tests.
+- Updated CI to run `go test -short -count=1 ./...` on all pushes/PRs and reserve full `go test -count=1 ./...` for push builds.
+- Updated release build scripts to use `npm ci` instead of `npm install`:
+  - `scripts/build.bat`
+  - `scripts/build.sh`
+- Updated README build instructions to use `npm ci`.
+
+#### Verification
+- `go test -short -count=1 ./internal/automation ./internal/agent ./internal/git ./internal/worktree`
+- `go test -count=1 ./internal/automation ./internal/git ./internal/worktree`
+- `go test -short -count=1 ./...`
+- `go vet ./...`
+- `go build ./...`
+- `go test -count=1 ./...`
+
+#### Current position
+- Optimization plan Phase 1 and Phase 2 are implemented.
+- Remaining planned optimization work starts with Phase 3: split `internal/app/web.go` by Web domain while keeping route/API behavior unchanged.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
+
+### 2026-05-21 - Optimization Phase 3 slice: web handler split
+
+#### Completed
+- Split session handlers from `internal/app/web.go` into `internal/app/web_session.go`.
+- Split agent orchestration handlers from `internal/app/web.go` into `internal/app/web_agent.go`.
+- Split environment and vault handlers from `internal/app/web.go` into `internal/app/web_environment.go`.
+- Kept route registration and API behavior unchanged; moved original function bodies from the previous web file and formatted.
+
+#### Verification
+- `go test -count=1 ./internal/app`
+- `go test -short -count=1 ./...`
+- `go vet ./...`
+- `go build ./...`
+
+#### Current position
+- Phase 3 first slice is complete.
+- Next optimization slice should continue splitting `internal/app/web.go` by workspace/status/goal/template domains, then move to `internal/commands/commands.go`.
