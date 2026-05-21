@@ -1680,31 +1680,9 @@ func (h *Harness) generateToolSummary(results map[string]*executor.ToolTaskResul
 				fmt.Fprintf(os.Stderr, "[alaric] generateToolSummary panic: %v\n", r)
 			}
 		}()
+		summaryBody, testCmd, testOutput := buildToolSummaryBody(turnCount, results)
 		var sb strings.Builder
-		sb.WriteString(fmt.Sprintf("Turn %d tool results:\n", turnCount))
-
-		// 检测是否运行了测试命令
-		var testCmd string
-		var testOutput string
-		for _, r := range results {
-			content := r.Result.Content
-			status := "ok"
-			if r.Result.IsError {
-				status = "failed: " + r.Result.Error
-			}
-			if len(content) > 500 {
-				content = content[:500] + "..."
-			}
-			sb.WriteString(fmt.Sprintf("- [%s] %s\n  %s\n", r.CallID, status, content))
-
-			// 检测 go test 命令的输出
-			if strings.Contains(content, "--- FAIL") || strings.Contains(content, "--- PASS") ||
-				strings.Contains(content, "FAIL\t") {
-				testOutput = r.Result.Content
-				// 反查是哪个工具调用的
-				testCmd = "go test" // 默认
-			}
-		}
+		sb.WriteString(summaryBody)
 
 		// TDD 循环: 检测到测试失败时激活自动修复模式
 		if testOutput != "" && strings.Contains(testOutput, "--- FAIL") {
@@ -1753,13 +1731,6 @@ func (h *Harness) generateToolSummary(results map[string]*executor.ToolTaskResul
 				sb.WriteString("\n[TDD] 全部测试通过! 修复成功。\n")
 				h.state.TDDLoop.Reset()
 			}
-		}
-
-		// 智能分析: 从工具输出中提取可操作信息
-		analysis := analyzeToolOutputs(results)
-		if analysis != "" {
-			sb.WriteString("\n[Analysis]\n")
-			sb.WriteString(analysis)
 		}
 
 		h.mu.Lock()

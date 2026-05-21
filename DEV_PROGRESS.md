@@ -1,5 +1,25 @@
 # Alaric - 开发进度
 
+### 2026-05-22 - Optimization Phase 5 slice 5: harness tool summary body helper
+
+#### Completed
+- Continued Phase 5 Harness deep split inside the async tool summary path.
+- Extracted the pure tool-summary body builder into `internal/harness/tool_summary_body.go`.
+- Kept `generateToolSummary` responsible for goroutine recovery, TDD state changes, and final `PendingToolSummary` assignment.
+- Avoided changing provider flow, executor scheduling, and runtime state transition behavior.
+
+#### Verification
+- `go test -count=1 ./internal/harness ./internal/app -run "SessionEvent|HandleStatus|Search|Recommend"`
+- `git diff --check`
+- `git diff --cached -- . ':!*.sum' | rg -n "(?i)(api[_-]?key|secret|password|bearer|sk-)"`
+
+#### Current position
+- Phase 5 Harness deep split has isolated event helpers, tool-summary helpers, token helpers, tool-output analysis helpers, and the pure tool-summary body builder.
+- Remaining Phase 5 work should be cautious: either stop the helper split here and audit `harness.go`, or plan a dedicated stateful-runtime split for provider/tool execution.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
+
 ### 2026-05-22 - Optimization Phase 5 slice 4: harness tool analysis helper split
 
 #### Completed
