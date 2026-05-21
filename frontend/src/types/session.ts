@@ -1,4 +1,10 @@
-import type { Session } from '../store/sessionStore'
+export interface Session {
+  id: string
+  title: string
+  messageCount: number
+  createdAt: string
+  updatedAt: string
+}
 
 export interface SessionResponse {
   id?: string

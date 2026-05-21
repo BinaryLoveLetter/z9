@@ -1,13 +1,6 @@
 import { create } from 'zustand'
 import { useChatStore } from './chatStore'
-
-export interface Session {
-  id: string
-  title: string
-  messageCount: number
-  createdAt: string
-  updatedAt: string
-}
+import type { Session } from '../types/session'
 
 interface SessionState {
   sessions: Session[]

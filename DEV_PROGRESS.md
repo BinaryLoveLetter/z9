@@ -69,6 +69,29 @@
 #### Secret handling
 - The diff scan only found symbolic auth-token helper names and no real API key, token, password, bearer value, or private value.
 
+### 2026-05-22 - Optimization Phase 8D slice 3: shared session type boundary
+
+#### Completed
+- Moved the frontend `Session` interface from `frontend/src/store/sessionStore.ts` into `frontend/src/types/session.ts`.
+- Updated the session store and layout session list components to import `Session` from the shared type layer.
+- Removed the reverse dependency where `types/session.ts` imported a type from the store, keeping response mapping and UI state types in a cleaner direction.
+
+#### Verification
+- `cd frontend && npm run lint`
+- `cd frontend && npm run build`
+- `go test -count=1 ./internal/app -run "ChatPage|HandleStatus|WebStatus"`
+- `git diff --check`
+- `git diff -- . ':!*.sum' | rg -n "(?i)(api[_-]?key|secret|token|password|bearer|sk-)"`
+
+#### Current position
+- Phase 8D Shared Frontend Types and Storage Helpers continues.
+- Session response mapping and the frontend session model now live in the shared type boundary instead of the Zustand store.
+- Remaining Phase 8D work can inspect other API response shapes, but should avoid extracting one-off local component types unless they are reused.
+- Vite still reports the existing large-chunk advisory; this is not a build failure.
+
+#### Secret handling
+- The diff scan returned no sensitive matches; no real API key, token, password, bearer value, or private value was written.
+
 ### 2026-05-21 - Optimization Phase 6A slice 2: provider capability metadata
 
 #### Completed

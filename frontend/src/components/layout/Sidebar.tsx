@@ -3,7 +3,7 @@ import { MessageSquare, Activity, Bot, Plus, Search, X, Sparkles, ChevronLeft, F
 import { useSettingsStore } from '../../store/settingsStore'
 import { useSessionStore } from '../../store/sessionStore'
 import { useChatStore } from '../../store/chatStore'
-import type { Session } from '../../store/sessionStore'
+import type { Session } from '../../types/session'
 import { api } from '../../services/api'
 import { appConfirm } from '../common/AppDialog'
 import { readJSONArray, writeJSON } from '../../utils/storage'
