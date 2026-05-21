@@ -112,6 +112,29 @@
 #### Secret handling
 - The diff scan only found symbolic field names and capability labels; no real API key, token, password, bearer value, or private value was written.
 
+### 2026-05-22 - Optimization Phase 7A slice 1: CJK search result identity
+
+#### Completed
+- Updated the CJK trigram FTS table to store `session_id` and `message_id`, matching the unicode FTS search result shape.
+- Added a migration guard that detects legacy trigram FTS tables, rebuilds them, and repopulates the index from existing messages.
+- Fixed combined unicode/trigram FTS ranking by selecting `rank` inside the union subquery before ordering.
+- Added regression tests for new CJK search results and legacy trigram migration returning navigable session/message IDs.
+
+#### Verification
+- `go test -count=1 ./internal/db`
+- `go test -count=1 ./internal/app -run "Search|Recommend|HandleStatus"`
+- `gofmt -w internal/db/db.go internal/db/db_test.go`
+- `git diff --check`
+- `git diff -- . ':!*.sum' | rg -n "(?i)(api[_-]?key|secret|token|password|bearer|sk-)"`
+
+#### Current position
+- Phase 7A has started with a product-closure fix: CJK search results now retain message identity for UI navigation.
+- Remaining Phase 7A work can add clearer scoring/source explanations to search responses and improve recommendation display.
+- Later planned work still includes Phase 9 documentation cleanup and Phase 5 Harness deep split.
+
+#### Secret handling
+- The diff scan only found normal schema/token field names such as `tokenize` and token counters; no real API key, token, password, bearer value, or private value was written.
+
 ### 2026-05-21 - Optimization Phase 6A slice 2: provider capability metadata
 
 #### Completed

@@ -1,7 +1,9 @@
 package db
 
 import (
+	"database/sql"
 	"os"
+	"path/filepath"
 	"sync"
 	"testing"
 	"time"
@@ -10,7 +12,8 @@ import (
 	"github.com/alaric-ai/alaric/internal/types"
 	"github.com/alaric-ai/alaric/internal/vault"
 
-	"encoding/json")
+	"encoding/json"
+)
 
 func TestConnectAndCreateSession(t *testing.T) {
 	tmpDir := t.TempDir()
@@ -247,6 +250,129 @@ func TestSaveMessage_UpsertDoesNotDuplicate(t *testing.T) {
 	if s2.MessageCount != 1 {
 		t.Fatalf("message_count 应为真实消息数 1，得到 %d", s2.MessageCount)
 	}
+}
+
+func TestSearchMessagesCJKTrigramReturnsSessionAndMessageIDs(t *testing.T) {
+	tmpDir := t.TempDir()
+	db, err := Connect(tmpDir)
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer db.Close()
+
+	session, err := db.CreateSession(nil, "中文搜索")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	msg := &types.Message{
+		Role:      types.RoleUser,
+		SessionID: session.ID,
+		Parts: []types.ContentPart{
+			types.TextContent{Text: "需要排查模型路由诊断和中文召回问题"},
+		},
+	}
+	if err := db.SaveMessage(msg); err != nil {
+		t.Fatalf("save message: %v", err)
+	}
+
+	results, err := db.SearchMessages("中文召回", 10)
+	if err != nil {
+		t.Fatalf("search messages: %v", err)
+	}
+	if len(results) == 0 {
+		t.Fatal("expected CJK trigram search result")
+	}
+	found := false
+	for _, result := range results {
+		if result.SessionID == session.ID && result.MessageID == msg.ID {
+			found = true
+			if result.Role != string(types.RoleUser) {
+				t.Fatalf("unexpected role: %#v", result)
+			}
+			if result.Snippet == "" {
+				t.Fatalf("expected snippet: %#v", result)
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("search results should include session/message ids, got %#v", results)
+	}
+}
+
+func TestMigrateRebuildsLegacyTrigramFTSWithMessageIDs(t *testing.T) {
+	tmpDir := t.TempDir()
+	path := filepath.Join(tmpDir, "alaric.db")
+	raw, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatalf("open raw sqlite: %v", err)
+	}
+	_, err = raw.Exec(`
+		CREATE TABLE sessions (
+			id TEXT PRIMARY KEY,
+			parent_session_id TEXT,
+			title TEXT,
+			message_count INTEGER DEFAULT 0,
+			prompt_tokens INTEGER DEFAULT 0,
+			completion_tokens INTEGER DEFAULT 0,
+			cost REAL DEFAULT 0.0,
+			summary_message_id TEXT,
+			created_at INTEGER NOT NULL,
+			updated_at INTEGER NOT NULL
+		);
+		CREATE TABLE messages (
+			id TEXT PRIMARY KEY,
+			session_id TEXT NOT NULL,
+			role TEXT NOT NULL,
+			parts TEXT NOT NULL,
+			model TEXT,
+			created_at INTEGER NOT NULL,
+			updated_at INTEGER NOT NULL
+		);
+		CREATE VIRTUAL TABLE messages_fts_trigram USING fts5(
+			content, role UNINDEXED,
+			tokenize='trigram'
+		);
+	`)
+	if err != nil {
+		raw.Close()
+		t.Fatalf("create legacy schema: %v", err)
+	}
+	parts, err := marshalParts([]types.ContentPart{types.TextContent{Text: "迁移后中文召回应保留消息定位"}})
+	if err != nil {
+		raw.Close()
+		t.Fatalf("marshal parts: %v", err)
+	}
+	now := time.Now().Unix()
+	if _, err := raw.Exec(`INSERT INTO sessions (id, title, created_at, updated_at) VALUES (?, ?, ?, ?)`, "session-legacy", "legacy", now, now); err != nil {
+		raw.Close()
+		t.Fatalf("insert legacy session: %v", err)
+	}
+	if _, err := raw.Exec(`INSERT INTO messages (id, session_id, role, parts, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)`, "message-legacy", "session-legacy", string(types.RoleUser), parts, now, now); err != nil {
+		raw.Close()
+		t.Fatalf("insert legacy message: %v", err)
+	}
+	if _, err := raw.Exec(`INSERT INTO messages_fts_trigram (content, role) VALUES (?, ?)`, "迁移后中文召回应保留消息定位", string(types.RoleUser)); err != nil {
+		raw.Close()
+		t.Fatalf("insert legacy fts: %v", err)
+	}
+	raw.Close()
+
+	database, err := Connect(tmpDir)
+	if err != nil {
+		t.Fatalf("connect migrated db: %v", err)
+	}
+	defer database.Close()
+
+	results, err := database.SearchMessages("中文召回", 10)
+	if err != nil {
+		t.Fatalf("search migrated db: %v", err)
+	}
+	for _, result := range results {
+		if result.SessionID == "session-legacy" && result.MessageID == "message-legacy" {
+			return
+		}
+	}
+	t.Fatalf("migrated trigram results should include session/message ids, got %#v", results)
 }
 
 func TestSessionEventsAppendAndReadInOrder(t *testing.T) {

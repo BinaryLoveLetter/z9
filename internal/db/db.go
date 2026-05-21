@@ -203,17 +203,16 @@ func (db *DB) migrate() error {
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_usage_logs_session ON usage_logs(session_id)`,
 		`CREATE INDEX IF NOT EXISTS idx_usage_logs_date ON usage_logs(created_at)`,
-	// FTS5 full-text search for messages
-	`CREATE VIRTUAL TABLE IF NOT EXISTS messages_fts USING fts5(
+		// FTS5 full-text search for messages
+		`CREATE VIRTUAL TABLE IF NOT EXISTS messages_fts USING fts5(
 		content, session_id UNINDEXED, role UNINDEXED, message_id UNINDEXED,
 		tokenize='unicode61', prefix='2,3'
 	)`,
-	// FTS5 trigram for CJK
-	`CREATE VIRTUAL TABLE IF NOT EXISTS messages_fts_trigram USING fts5(
-		content, role UNINDEXED,
+		// FTS5 trigram for CJK
+		`CREATE VIRTUAL TABLE IF NOT EXISTS messages_fts_trigram USING fts5(
+		content, session_id UNINDEXED, role UNINDEXED, message_id UNINDEXED,
 		tokenize='trigram'
 	)`,
-
 	}
 
 	for _, m := range migrations {
@@ -240,6 +239,9 @@ func (db *DB) migrate() error {
 		return err
 	}
 	if err := db.ensureColumn("session_events", "processed_at", "INTEGER"); err != nil {
+		return err
+	}
+	if err := db.ensureTrigramFTSMessageColumns(); err != nil {
 		return err
 	}
 	return nil
@@ -275,6 +277,62 @@ func (db *DB) ensureColumn(table, column, definition string) error {
 		return fmt.Errorf("add column %s.%s failed: %w", table, column, err)
 	}
 	return nil
+}
+
+func (db *DB) ensureTrigramFTSMessageColumns() error {
+	rows, err := db.conn.Query("PRAGMA table_info(messages_fts_trigram)")
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	columns := map[string]bool{}
+	for rows.Next() {
+		var (
+			cid        int
+			name       string
+			columnType string
+			notNull    int
+			defaultVal sql.NullString
+			pk         int
+		)
+		if err := rows.Scan(&cid, &name, &columnType, &notNull, &defaultVal, &pk); err != nil {
+			return err
+		}
+		columns[name] = true
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	if columns["session_id"] && columns["message_id"] {
+		return nil
+	}
+	if _, err := db.conn.Exec(`DROP TABLE IF EXISTS messages_fts_trigram`); err != nil {
+		return fmt.Errorf("drop legacy messages_fts_trigram failed: %w", err)
+	}
+	if _, err := db.conn.Exec(`CREATE VIRTUAL TABLE IF NOT EXISTS messages_fts_trigram USING fts5(
+		content, session_id UNINDEXED, role UNINDEXED, message_id UNINDEXED,
+		tokenize='trigram'
+	)`); err != nil {
+		return fmt.Errorf("recreate messages_fts_trigram failed: %w", err)
+	}
+	rows, err = db.conn.Query(`SELECT id, session_id, role, parts FROM messages`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var id, sessionID, role, partsJSON string
+		if err := rows.Scan(&id, &sessionID, &role, &partsJSON); err != nil {
+			return err
+		}
+		parts, err := unmarshalParts(partsJSON)
+		if err != nil {
+			continue
+		}
+		msg := &types.Message{ID: id, SessionID: sessionID, Role: types.MessageRole(role), Parts: parts}
+		db.SyncToFTS(id, sessionID, role, extractMessageText(msg))
+	}
+	return rows.Err()
 }
 
 // ============================================================================
@@ -1538,14 +1596,17 @@ func (db *DB) SearchMessages(query string, limit int) ([]SearchResult, error) {
 	}
 
 	rows, err := db.conn.Query(
-		`SELECT session_id, message_id, role, content,
-			snippet(messages_fts, 1, '<mark>', '</mark>', '...', 40) as snippet
-		 FROM messages_fts WHERE messages_fts MATCH ?1
-		 UNION ALL
-		 SELECT '', '' as message_id, role, content,
-			snippet(messages_fts_trigram, 1, '<mark>', '</mark>', '...', 40) as snippet
-		 FROM messages_fts_trigram WHERE messages_fts_trigram MATCH ?1
-		 ORDER BY rank LIMIT ?2`,
+		`SELECT session_id, message_id, role, content, snippet FROM (
+			SELECT session_id, message_id, role, content,
+				snippet(messages_fts, 1, '<mark>', '</mark>', '...', 40) as snippet,
+				rank
+			 FROM messages_fts WHERE messages_fts MATCH ?1
+			 UNION ALL
+			 SELECT session_id, message_id, role, content,
+				snippet(messages_fts_trigram, 1, '<mark>', '</mark>', '...', 40) as snippet,
+				rank
+			 FROM messages_fts_trigram WHERE messages_fts_trigram MATCH ?1
+		) ORDER BY rank LIMIT ?2`,
 		sanitized, limit,
 	)
 	if err != nil {
@@ -1630,7 +1691,9 @@ func decodeField(s string) any {
 
 // WriteChronicle stores a structured memory entry.
 func (db *DB) WriteChronicle(content, category, sourceSession string, importance int) error {
-	if db == nil || db.conn == nil { return nil }
+	if db == nil || db.conn == nil {
+		return nil
+	}
 	_, err := db.conn.Exec(
 		`INSERT INTO chronicle (content, category, source_session, importance, created_at) VALUES (?,?,?,?,?)`,
 		content, category, sourceSession, importance, time.Now().Unix(),
@@ -1640,20 +1703,30 @@ func (db *DB) WriteChronicle(content, category, sourceSession string, importance
 
 // GetChronicle returns chronicle entries.
 func (db *DB) GetChronicle(category string, limit int) ([]map[string]any, error) {
-	if db == nil || db.conn == nil { return nil, nil }
-	if limit <= 0 { limit = 20 }
+	if db == nil || db.conn == nil {
+		return nil, nil
+	}
+	if limit <= 0 {
+		limit = 20
+	}
 	rows, err := db.conn.Query(
 		`SELECT id, content, category, source_session, importance, verified, created_at
 		 FROM chronicle WHERE (? = '' OR category = ?) ORDER BY importance DESC, created_at DESC LIMIT ?`,
 		category, category, limit,
 	)
-	if err != nil { return nil, err }
+	if err != nil {
+		return nil, err
+	}
 	defer rows.Close()
 	var results []map[string]any
 	for rows.Next() {
-		var id int64; var c, cat, ss string; var imp int; var v bool; var ca int64
+		var id int64
+		var c, cat, ss string
+		var imp int
+		var v bool
+		var ca int64
 		rows.Scan(&id, &c, &cat, &ss, &imp, &v, &ca)
-		results = append(results, map[string]any{"id":id,"content":c,"category":cat,"source_session":ss,"importance":imp,"verified":v,"created_at":ca})
+		results = append(results, map[string]any{"id": id, "content": c, "category": cat, "source_session": ss, "importance": imp, "verified": v, "created_at": ca})
 	}
 	return results, nil
 }
@@ -1664,8 +1737,9 @@ func (db *DB) SyncToFTS(messageID, sessionID, role, content string) {
 		return
 	}
 	db.conn.Exec(
-		`INSERT OR REPLACE INTO messages_fts_trigram(rowid, content, role) VALUES((SELECT rowid FROM messages_fts_trigram WHERE rowid = (SELECT rowid FROM messages WHERE id = ?)), ?, ?)`,
-		messageID, content, role,
+		`INSERT OR REPLACE INTO messages_fts_trigram(rowid, content, session_id, role, message_id)
+		 VALUES((SELECT rowid FROM messages_fts_trigram WHERE message_id = ?), ?, ?, ?, ?)`,
+		messageID, content, sessionID, role, messageID,
 	)
 	db.conn.Exec(
 		`INSERT OR REPLACE INTO messages_fts(rowid, content, session_id, role, message_id)
