@@ -1579,3 +1579,23 @@
 
 #### Secret handling
 - No real API key, token, password, bearer value, or private value was written.
+
+### 2026-05-21 - Optimization Phase 8C slice 3: agent threads hook
+
+#### Completed
+- Extracted thread loading, run/abort entry points, expand/collapse state, and artifact fetching from `useAgentsTab.ts` into `frontend/src/components/inspector/agents/useAgentsThreads.ts`.
+- Reduced `useAgentsTab.ts` to a coordinator that combines `useAgentsThreads` and `useAgentReview`.
+- Kept Agent thread, artifact, review, and PR API behavior unchanged.
+
+#### Verification
+- `cd frontend && npm run lint`
+- `cd frontend && npm run build`
+- `go test -count=1 ./internal/app -run "Agent|ChatPage|HandleStatus|WebStatus"`
+
+#### Current position
+- Phase 8C Agent inspector split is now structurally complete for the main tab: render shell, thread hook, and review hook are separated.
+- Remaining Phase 8C work is optional polish unless a specific agent UI behavior needs deeper extraction.
+- Vite still reports the existing large-chunk advisory; this is not a build failure.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
