@@ -643,3 +643,30 @@
 
 #### Secret handling
 - No real API key, token, password, bearer value, or private value was written.
+
+### 2026-05-21 - Next optimization execution planning
+
+#### Completed
+- Created `docs/NEXT_OPTIMIZATION_EXECUTION_PLAN.md` as the detailed next-wave execution plan.
+- Updated `docs/INDEX.md` with the new planning document entry.
+- Selected the next recommended order:
+  1. command package cleanup,
+  2. frontend quality baseline,
+  3. chat composer split,
+  4. Agent inspector split,
+  5. shared frontend types/storage helpers,
+  6. release checklist backend and Web panel,
+  7. model routing,
+  8. search enhancement,
+  9. Harness deep split last.
+
+#### Verification
+- Documentation-only change; no runtime test required.
+- `git diff --check`
+
+#### Current position
+- Optimization Phase 1-4 are complete.
+- The next implementation task should start with Phase 4.5 command package cleanup, then move to Phase 8A frontend quality baseline.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.

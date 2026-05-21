@@ -14,6 +14,7 @@
 - [comparison.md](comparison.md) — Claude Code / Codex 对比分析
 - [benchmark-5-projects.md](benchmark-5-projects.md) — 性能基准测试
 - [optimization-plan.md](optimization-plan.md) — 优化方案
+- [NEXT_OPTIMIZATION_EXECUTION_PLAN.md](NEXT_OPTIMIZATION_EXECUTION_PLAN.md) — 下一步优化执行方案
 
 ## 历史计划（已完成）
 - [v1.0-roadmap.md](v1.0-roadmap.md) — v1.0 规划 (已完成)
