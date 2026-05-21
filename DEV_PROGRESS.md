@@ -160,6 +160,31 @@
 #### Secret handling
 - The diff scan returned no sensitive matches; no real API key, token, password, bearer value, or private value was written.
 
+### 2026-05-22 - Optimization Phase 7A slice 3: CJK session recommendation UI
+
+#### Completed
+- Added CJK bigram tokens to the session recommendation TF-IDF path so Chinese queries without spaces can match related session titles and recent messages.
+- Replaced recommendation reason output with stable ASCII explanations such as similarity and partial-match scores to avoid mojibake in the React sidebar.
+- Added `message_count` alongside the existing `count` field in `/api/session/recommend` responses so the React sidebar recommendation cards show message counts correctly.
+- Updated frontend recommendation response types with `count` and `score` compatibility fields.
+
+#### Verification
+- `gofmt -w internal/app/app.go internal/app/app_test.go internal/app/web.go internal/app/web_session.go internal/app/web_test.go`
+- `go test -count=1 ./internal/app -run "SessionRecommend|HandleSessionRecommend|Search|Recommend|HandleStatus"`
+- `cd frontend && npm run lint`
+- `cd frontend && npm run build`
+- `git diff --check`
+- `git diff -- . ':!*.sum' | rg -n "(?i)(api[_-]?key|secret|token|password|bearer|sk-)"`
+
+#### Current position
+- Phase 7A search and recommendation enhancement is now functionally complete for the planned low-risk slices: CJK search identity, match explanations, and CJK session recommendations.
+- Remaining Phase 7A follow-up is optional UI polish around recommendation cards if desired.
+- Later planned work still includes Phase 9 documentation cleanup and Phase 5 Harness deep split.
+- Vite still reports the existing large-chunk advisory; this is not a build failure.
+
+#### Secret handling
+- The diff scan only matched normal code text such as `tokenize`; no real API key, token, password, bearer value, or private value was written.
+
 ### 2026-05-21 - Optimization Phase 6A slice 2: provider capability metadata
 
 #### Completed

@@ -243,13 +243,14 @@ type webRuntimeLogEntry struct {
 }
 
 type webSessionRecommendationInfo struct {
-	ID        string  `json:"id"`
-	Title     string  `json:"title"`
-	Count     int32   `json:"count"`
-	CreatedAt int64   `json:"created_at"`
-	UpdatedAt int64   `json:"updated_at"`
-	Score     float64 `json:"score"`
-	Reason    string  `json:"reason,omitempty"`
+	ID           string  `json:"id"`
+	Title        string  `json:"title"`
+	Count        int32   `json:"count"`
+	MessageCount int32   `json:"message_count"`
+	CreatedAt    int64   `json:"created_at"`
+	UpdatedAt    int64   `json:"updated_at"`
+	Score        float64 `json:"score"`
+	Reason       string  `json:"reason,omitempty"`
 }
 
 type webWorkspaceTree struct {

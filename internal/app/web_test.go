@@ -3656,6 +3656,9 @@ func TestHandleSessionRecommendUsesService(t *testing.T) {
 	if len(got) != 1 || got[0].ID != "session-related" || got[0].Score != 9.5 {
 		t.Fatalf("unexpected recommendations: %#v", got)
 	}
+	if got[0].Count != 4 || got[0].MessageCount != 4 {
+		t.Fatalf("recommendation should expose count and message_count: %#v", got[0])
+	}
 }
 
 func TestPlanWebStart_ClearCommandClearsDBMessages(t *testing.T) {

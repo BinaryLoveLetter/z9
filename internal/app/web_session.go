@@ -89,13 +89,14 @@ func (s *webServer) handleSessionRecommend(w http.ResponseWriter, r *http.Reques
 	out := make([]webSessionRecommendationInfo, 0, len(recs))
 	for _, rec := range recs {
 		out = append(out, webSessionRecommendationInfo{
-			ID:        rec.Session.ID,
-			Title:     rec.Session.Title,
-			Count:     rec.Session.MessageCount,
-			CreatedAt: rec.Session.CreatedAt.Unix(),
-			UpdatedAt: rec.Session.UpdatedAt.Unix(),
-			Score:     rec.Score,
-			Reason:    rec.Reason,
+			ID:           rec.Session.ID,
+			Title:        rec.Session.Title,
+			Count:        rec.Session.MessageCount,
+			MessageCount: rec.Session.MessageCount,
+			CreatedAt:    rec.Session.CreatedAt.Unix(),
+			UpdatedAt:    rec.Session.UpdatedAt.Unix(),
+			Score:        rec.Score,
+			Reason:       rec.Reason,
 		})
 	}
 	json.NewEncoder(w).Encode(out)

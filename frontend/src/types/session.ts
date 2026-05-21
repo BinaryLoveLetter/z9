@@ -17,7 +17,9 @@ export interface SessionResponse {
 export interface RecommendedSessionResponse {
   id: string
   title: string
+  count?: number
   message_count: number
+  score?: number
   reason?: string
 }
 

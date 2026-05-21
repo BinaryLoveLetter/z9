@@ -54,7 +54,7 @@ type App struct {
 	AgentOrchestrator *agent.Orchestrator
 	WorktreeManager   *worktree.Manager // per-agent git worktree isolation
 	AutomationStore   *automation.Store // cron-triggered automation schedules
-	automationStop    func()           // stops cron loop
+	automationStop    func()            // stops cron loop
 	GoalManager       *goal.GoalManager
 	GoalScheduler     *goal.Scheduler
 	CommandServices   *commands.ServiceContext
@@ -1036,7 +1036,7 @@ func (a *App) recommendSessions(query string, currentSessionID string, limit int
 		out = append(out, commands.SessionRecommendation{
 			Session: session,
 			Score:   score,
-			Reason:  sessionRecommendationReasonCosim(cosim, matches, len(terms), recency),
+			Reason:  sessionRecommendationReason(cosim, matches, len(terms), recency),
 		})
 	}
 	sort.SliceStable(out, func(i, j int) bool {
@@ -1115,6 +1115,7 @@ func tokenizeForTFIDF(text string) []string {
 			continue
 		}
 		out = append(out, strings.ToLower(f))
+		out = append(out, cjkBigrams(f)...)
 	}
 	return out
 }
@@ -1138,17 +1139,17 @@ func cosineSimilarity(a, b map[string]float64) float64 {
 	return dot / (math.Sqrt(normA) * math.Sqrt(normB))
 }
 
-func sessionRecommendationReasonCosim(cosim float64, matches int, total int, recency float64) string {
+func sessionRecommendationReason(cosim float64, matches int, total int, recency float64) string {
 	if total == 0 {
-		return fmt.Sprintf("时效相近 ∙ %.2f", recency)
+		return fmt.Sprintf("recent activity score %.2f", recency)
 	}
 	if cosim > 0.8 {
-		return fmt.Sprintf("高度相似 ∙ %.2f", cosim)
+		return fmt.Sprintf("high similarity %.2f", cosim)
 	}
 	if cosim > 0.4 {
-		return fmt.Sprintf("部分匹配 (%d/%d) ∙ 相似度 %.2f", matches, total, cosim)
+		return fmt.Sprintf("partial match %d/%d, similarity %.2f", matches, total, cosim)
 	}
-	return fmt.Sprintf("部分匹配 (%d/%d) ∙ %.2f", matches, total, cosim)
+	return fmt.Sprintf("weak match %d/%d, similarity %.2f", matches, total, cosim)
 }
 
 func sessionRecommendationTerms(query string) []string {
@@ -1165,8 +1166,33 @@ func sessionRecommendationTerms(query string) []string {
 		}
 		seen[field] = struct{}{}
 		out = append(out, field)
+		for _, gram := range cjkBigrams(field) {
+			if _, ok := seen[gram]; ok {
+				continue
+			}
+			seen[gram] = struct{}{}
+			out = append(out, gram)
+		}
 	}
 	return out
+}
+
+func cjkBigrams(text string) []string {
+	runes := []rune(strings.ToLower(text))
+	out := make([]string, 0, len(runes))
+	for i := 0; i < len(runes)-1; i++ {
+		if !isCJKRune(runes[i]) || !isCJKRune(runes[i+1]) {
+			continue
+		}
+		out = append(out, string(runes[i:i+2]))
+	}
+	return out
+}
+
+func isCJKRune(r rune) bool {
+	return (r >= 0x4E00 && r <= 0x9FFF) ||
+		(r >= 0x3400 && r <= 0x4DBF) ||
+		(r >= 0xF900 && r <= 0xFAFF)
 }
 
 func recentMessageText(messages []types.Message, limit int) string {
@@ -1191,7 +1217,6 @@ func recentMessageText(messages []types.Message, limit int) string {
 	}
 	return b.String()
 }
-
 
 func hookSummaryForCommands(engine *hooks.Engine) commands.HookSummary {
 	if engine == nil {
