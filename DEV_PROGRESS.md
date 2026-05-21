@@ -92,6 +92,26 @@
 #### Secret handling
 - The diff scan returned no sensitive matches; no real API key, token, password, bearer value, or private value was written.
 
+### 2026-05-22 - Optimization Phase 6A slice 4: route diagnostics in doctor/status
+
+#### Completed
+- Extended the safe model runtime summary with per-route diagnostics for `default`, `planner`, `executor`, and `fallback`.
+- Exposed the resolved model, provider, source, fallback reason, and capability flags for each route in `/doctor`.
+- Kept the existing `model_runtime` top-level fields and `/api/status` contract intact so current consumers remain compatible.
+
+#### Verification
+- `go test -count=1 ./internal/app ./internal/commands ./internal/config ./internal/provider`
+- `git diff --check`
+- `git diff -- . ':!*.sum' | rg -n "(?i)(api[_-]?key|secret|token|password|bearer|sk-)"`
+
+#### Current position
+- Phase 6A now has route resolution, capability gating, and visible effective-route diagnostics in both command and Web status surfaces.
+- Remaining Phase 6A follow-up is optional polish unless you want the UI to render the new route list explicitly.
+- Vite still reports the existing large-chunk advisory; this is not a build failure.
+
+#### Secret handling
+- The diff scan only found symbolic field names and capability labels; no real API key, token, password, bearer value, or private value was written.
+
 ### 2026-05-21 - Optimization Phase 6A slice 2: provider capability metadata
 
 #### Completed

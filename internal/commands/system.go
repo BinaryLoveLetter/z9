@@ -117,6 +117,28 @@ func (h *doctorHandler) Handle(ctx context.Context, args []string, sessionCtx Co
 				runtime.SupportsReasoningEffort,
 				runtime.SupportsThinkingBudget,
 			))
+			if len(runtime.Routes) > 0 {
+				sb.WriteString("Model routes:\n")
+				for _, route := range runtime.Routes {
+					modelID := route.ModelID
+					if modelID == "" {
+						modelID = "unresolved"
+					}
+					provider := route.Provider
+					if provider == "" {
+						provider = "unknown"
+					}
+					sb.WriteString(fmt.Sprintf("  - %s -> %s [%s] (%s)", route.Route, modelID, provider, route.Source))
+					if route.FallbackReason != "" {
+						sb.WriteString(fmt.Sprintf(" fallback=%s", route.FallbackReason))
+					}
+					sb.WriteString(fmt.Sprintf(" caps:max_completion_tokens=%t reasoning_effort=%t thinking_budget=%t\n",
+						route.UsesMaxCompletionTokens,
+						route.SupportsReasoningEffort,
+						route.SupportsThinkingBudget,
+					))
+				}
+			}
 		}
 		sb.WriteString(fmt.Sprintf("权限模式:    %s\n", h.svc.PermissionMode))
 		sb.WriteString(fmt.Sprintf("沙箱层级:    %s\n", h.svc.SandboxLevel))

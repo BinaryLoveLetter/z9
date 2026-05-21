@@ -75,6 +75,41 @@ func modelRuntimeSummaryForConfig(cfg *config.Config) commands.ModelRuntimeSumma
 			summary.ReasoningEffortEffective = string(effort)
 		}
 	}
+	summary.Routes = modelRouteRuntimeSummaries(cfg)
 
 	return summary
+}
+
+func modelRouteRuntimeSummaries(cfg *config.Config) []commands.ModelRouteRuntimeSummary {
+	if cfg == nil {
+		return nil
+	}
+	routes := []config.ModelRoute{
+		config.ModelRouteDefault,
+		config.ModelRoutePlanner,
+		config.ModelRouteExecutor,
+		config.ModelRouteFallback,
+	}
+	out := make([]commands.ModelRouteRuntimeSummary, 0, len(routes))
+	for _, route := range routes {
+		decision, ok := config.ResolveModelRoute(cfg.ModelRouting, config.ModelRouteRequest{
+			Route:        route,
+			DefaultModel: cfg.DefaultModel,
+		})
+		item := commands.ModelRouteRuntimeSummary{Route: string(route)}
+		if ok {
+			item.ModelID = string(decision.ModelID)
+			item.Provider = string(decision.Model.Provider)
+			item.Source = decision.Source
+			item.FallbackReason = decision.FallbackReason
+			caps := provider.ModelCapabilities(decision.Model.Provider, decision.Model)
+			item.UsesMaxCompletionTokens = caps.UsesMaxCompletionTokens
+			item.SupportsReasoningEffort = caps.SupportsReasoningEffort
+			item.SupportsThinkingBudget = caps.SupportsThinkingBudget
+		} else {
+			item.Source = "unresolved"
+		}
+		out = append(out, item)
+	}
+	return out
 }

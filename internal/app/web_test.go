@@ -630,6 +630,14 @@ func TestHandleStatus(t *testing.T) {
 			ReasoningEffortEffective  string `json:"reasoning_effort_effective"`
 			UsesMaxCompletionTokens   bool   `json:"uses_max_completion_tokens"`
 			SupportsReasoningEffort   bool   `json:"supports_reasoning_effort"`
+			Routes                    []struct {
+				Route                   string `json:"route"`
+				ModelID                 string `json:"model_id"`
+				Provider                string `json:"provider"`
+				Source                  string `json:"source"`
+				UsesMaxCompletionTokens bool   `json:"uses_max_completion_tokens"`
+				SupportsReasoningEffort bool   `json:"supports_reasoning_effort"`
+			} `json:"routes"`
 		} `json:"model_runtime"`
 		Commands []struct {
 			Name        string `json:"name"`
@@ -680,6 +688,9 @@ func TestHandleStatus(t *testing.T) {
 	}
 	if !got.ModelRuntime.UsesMaxCompletionTokens || !got.ModelRuntime.SupportsReasoningEffort {
 		t.Fatalf("unexpected model runtime capabilities: %+v", got.ModelRuntime)
+	}
+	if len(got.ModelRuntime.Routes) != 0 {
+		t.Fatalf("service-provided model runtime should be passed through unchanged, got routes: %+v", got.ModelRuntime.Routes)
 	}
 	if got.Hooks.TotalHandlers != 1 {
 		t.Fatalf("unexpected hook count: %d", got.Hooks.TotalHandlers)
@@ -757,6 +768,88 @@ func TestHandleStatus(t *testing.T) {
 	}
 	if !foundHelp {
 		t.Fatal("expected /help command in status response")
+	}
+}
+
+func TestHandleStatusBuildsModelRouteDiagnosticsFromConfig(t *testing.T) {
+	workingDir := t.TempDir()
+	cfg := &config.Config{
+		WorkingDir:      workingDir,
+		DefaultModel:    types.ModelID("gpt-4.1"),
+		DefaultProvider: types.ProviderOpenAI,
+		PermissionMode:  types.ModeDefault,
+		MaxTurns:        3,
+		SandboxEnabled:  true,
+		Providers:       map[types.ModelProvider]provider.ProviderConfig{},
+		ModelRouting: config.ModelRouting{
+			Enabled:  true,
+			Planner:  "claude-opus-4-20250514",
+			Executor: "gpt-4.1-mini",
+			Fallback: "gpt-4.1",
+		},
+	}
+	srv := &webServer{app: &App{Config: cfg}, cfg: cfg}
+
+	req := httptest.NewRequest(http.MethodGet, "/api/status", nil)
+	rr := httptest.NewRecorder()
+	srv.handleStatus(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d", rr.Code)
+	}
+
+	var got struct {
+		ModelRuntime struct {
+			RoutingEnabled bool `json:"routing_enabled"`
+			Routes         []struct {
+				Route                   string `json:"route"`
+				ModelID                 string `json:"model_id"`
+				Provider                string `json:"provider"`
+				Source                  string `json:"source"`
+				UsesMaxCompletionTokens bool   `json:"uses_max_completion_tokens"`
+				SupportsThinkingBudget  bool   `json:"supports_thinking_budget"`
+			} `json:"routes"`
+		} `json:"model_runtime"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode status: %v", err)
+	}
+	if !got.ModelRuntime.RoutingEnabled {
+		t.Fatal("expected routing enabled")
+	}
+	if len(got.ModelRuntime.Routes) != 4 {
+		t.Fatalf("expected four route diagnostics, got %+v", got.ModelRuntime.Routes)
+	}
+	byRoute := map[string]struct {
+		ModelID                 string
+		Provider                string
+		Source                  string
+		UsesMaxCompletionTokens bool
+		SupportsThinkingBudget  bool
+	}{}
+	for _, route := range got.ModelRuntime.Routes {
+		byRoute[route.Route] = struct {
+			ModelID                 string
+			Provider                string
+			Source                  string
+			UsesMaxCompletionTokens bool
+			SupportsThinkingBudget  bool
+		}{
+			ModelID:                 route.ModelID,
+			Provider:                route.Provider,
+			Source:                  route.Source,
+			UsesMaxCompletionTokens: route.UsesMaxCompletionTokens,
+			SupportsThinkingBudget:  route.SupportsThinkingBudget,
+		}
+	}
+	if byRoute["planner"].ModelID != "claude-opus-4-20250514" || byRoute["planner"].Provider != string(types.ProviderAnthropic) || byRoute["planner"].Source != "planner" {
+		t.Fatalf("unexpected planner route: %+v", byRoute["planner"])
+	}
+	if byRoute["executor"].ModelID != "gpt-4.1-mini" || byRoute["executor"].Source != "executor" {
+		t.Fatalf("unexpected executor route: %+v", byRoute["executor"])
+	}
+	if byRoute["default"].ModelID != "gpt-4.1" || byRoute["fallback"].ModelID != "gpt-4.1" {
+		t.Fatalf("unexpected default/fallback routes: %+v", byRoute)
 	}
 }
 
