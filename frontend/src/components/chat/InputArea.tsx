@@ -11,6 +11,7 @@ import { getCustomCommands } from '../inspector/CommandsTab'
 import AutocompleteDropdown from './composer/AutocompleteDropdown'
 import { buildCustomCommands, builtinFrontendCommands, frontendOnlyCommands, getAutocompleteItems, getMatchingCommands, getMatchingFiles } from './composer/autocomplete'
 import ComposerInputBar from './composer/ComposerInputBar'
+import { runFrontendCommand } from './composer/frontendCommands'
 import type { FileMention, PendingAutocomplete, SlashCommand } from './composer/types'
 
 export default function InputArea() {
@@ -319,44 +320,11 @@ export default function InputArea() {
   const allCommands = [...builtinFrontendCommands, ...customCommands, ...slashCommands]
   const matchingCommands = getMatchingCommands(acOpen, allCommands, acQuery)
 
-  // Execute frontend-only commands (copy/export/zen)
-  const executeFrontendCommand = (name: string) => {
-    switch (name) {
-      case 'copy': {
-        const msgs = useChatStore.getState().messages
-        const last = [...msgs].reverse().find((m) => m.role === 'assistant' && m.content)
-        if (last) {
-          navigator.clipboard.writeText(last.content).then(() => {
-            document.dispatchEvent(new CustomEvent('alaric-toast', { detail: '已复制最后一条 AI 回复' }))
-          }).catch(() => {})
-        }
-        break
-      }
-      case 'export': {
-        const msgs = useChatStore.getState().messages
-        const md = msgs.map((m) => {
-          const role = m.role === 'user' ? 'You' : m.role === 'assistant' ? 'Alaric' : m.role === 'tool' ? `🔧 ${m.toolName || 'tool'}` : m.role
-          return `### ${role}\n${m.content}\n`
-        }).join('\n')
-        const blob = new Blob([`# Alaric 对话记录\n\n${md}`], { type: 'text/markdown' })
-        const url = URL.createObjectURL(blob)
-        const a = document.createElement('a')
-        a.href = url; a.download = `alaric-export-${new Date().toISOString().slice(0, 10)}.md`
-        a.click(); URL.revokeObjectURL(url)
-        document.dispatchEvent(new CustomEvent('alaric-toast', { detail: '对话已导出为 Markdown 文件' }))
-        break
-      }
-      case 'zen':
-        useSettingsStore.getState().toggleZenMode()
-        break
-    }
-  }
-
   const insertAutocomplete = (text: string, trigger: string) => {
     // Frontend-only commands execute immediately (copy, export, zen)
     if (trigger === '/' && frontendOnlyCommands.includes(text)) {
       setAcOpen(null)
-      executeFrontendCommand(text)
+      runFrontendCommand(text)
       return
     }
     // Custom command: insert the prompt text instead of the command name

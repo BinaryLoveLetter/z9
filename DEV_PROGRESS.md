@@ -529,6 +529,24 @@
 #### Secret handling
 - No real API key, token, password, bearer value, or private value was written.
 
+### 2026-05-21 - Optimization Phase 8B slice 4: frontend command action extraction
+
+#### Completed
+- Added `frontend/src/components/chat/composer/frontendCommands.ts`.
+- Moved local slash command actions for `/copy`, `/export`, and `/zen` out of `InputArea.tsx`.
+- Kept autocomplete insertion and backend slash command behavior unchanged.
+
+#### Verification
+- `cd frontend && npm run lint`
+- `cd frontend && npm run build`
+
+#### Current position
+- Phase 8B now separates composer UI, autocomplete derivation, and local command actions.
+- Remaining high-risk logic in `InputArea.tsx` is primarily submit/stream/session orchestration and should be split last with focused smoke testing.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
+
 ### 2026-05-21 - Optimization Phase 8B slice 3: autocomplete helper extraction
 
 #### Completed
