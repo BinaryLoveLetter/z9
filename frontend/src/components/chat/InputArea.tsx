@@ -12,6 +12,7 @@ import AutocompleteDropdown from './composer/AutocompleteDropdown'
 import { buildCustomCommands, builtinFrontendCommands, frontendOnlyCommands, getAutocompleteItems, getMatchingCommands, getMatchingFiles } from './composer/autocomplete'
 import ComposerInputBar from './composer/ComposerInputBar'
 import { runFrontendCommand } from './composer/frontendCommands'
+import { runShellCommandMessage } from './composer/shellCommand'
 import type { PendingAutocomplete, SlashCommand } from './composer/types'
 import { useComposerEvents } from './composer/useComposerEvents'
 import { useComposerResources } from './composer/useComposerResources'
@@ -33,28 +34,7 @@ export default function InputArea() {
     const text = input.trim()
     if (!text || running) return
 
-    // ! shell mode: execute command directly without AI
-    if (text.startsWith('!')) {
-      const cmd = text.slice(1).trim()
-      if (!cmd) return
-      setInput('')
-      setRunning(true)
-      addMessage({ id: '', role: 'user', content: text })
-      try {
-        const result = await api.post<{ output?: string; error?: string }>('/status', { action: 'shell', command: cmd })
-        addMessage({
-          id: '',
-          role: 'tool_result',
-          content: result.output || result.error || '(no output)',
-          toolName: 'shell',
-          isError: !!result.error,
-        })
-      } catch (err) {
-        addMessage({ id: '', role: 'error', content: `命令执行失败: ${err}`, isError: true })
-      }
-      setRunning(false)
-      return
-    }
+    if (await runShellCommandMessage(text, { setInput, setRunning, addMessage })) return
 
     // Normal AI message
     setInput('')

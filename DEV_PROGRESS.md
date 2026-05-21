@@ -529,6 +529,25 @@
 #### Secret handling
 - No real API key, token, password, bearer value, or private value was written.
 
+### 2026-05-21 - Optimization Phase 8B slice 7: shell command branch extraction
+
+#### Completed
+- Added `frontend/src/components/chat/composer/shellCommand.ts`.
+- Moved the `!` shell-mode branch out of `InputArea.tsx`.
+- Kept normal AI submit, SSE streaming, session sync, and autocomplete behavior unchanged.
+
+#### Verification
+- `cd frontend && npm run lint`
+- `cd frontend && npm run build`
+- `go test -count=1 ./internal/app`
+
+#### Current position
+- Phase 8B has separated the shell command branch from the AI submit path.
+- The remaining `InputArea.tsx` submit logic is the core AI stream/session/event orchestration and should be extracted only in a focused follow-up with the same frontend + `internal/app` verification.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
+
 ### 2026-05-21 - Optimization Phase 8B slice 6: composer event hook extraction
 
 #### Completed
