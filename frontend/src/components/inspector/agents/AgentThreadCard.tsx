@@ -1,0 +1,103 @@
+import { Square, GitBranch, FileText, TestTube, Hash, Timer, Eye } from 'lucide-react'
+import { fmtDuration, statusStyle } from './helpers'
+import type { AgentThread, RunArtifact } from './types'
+
+interface AgentThreadCardProps {
+  thread: AgentThread
+  artifact?: RunArtifact
+  isOpen: boolean
+  onToggle: (thread: AgentThread) => void
+  onAbort: (threadId: string) => void
+  onOpenReview: (artifact: RunArtifact) => void
+}
+
+export default function AgentThreadCard({
+  thread,
+  artifact,
+  isOpen,
+  onToggle,
+  onAbort,
+  onOpenReview,
+}: AgentThreadCardProps) {
+  const status = statusStyle(thread.status)
+  const Icon = status.icon
+  const hasChanges = artifact && artifact.diff_count > 0
+
+  return (
+    <div className="rounded-lg mb-1.5 overflow-hidden" style={{ background: 'var(--bg3)' }}>
+      <button onClick={() => onToggle(thread)}
+        className="w-full flex items-center gap-2 p-2 text-left transition-colors hover:opacity-80">
+        <Icon size={12} style={{ color: status.bg }} />
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs font-medium truncate" style={{ color: 'var(--text)' }}>{thread.agent_name}</span>
+            {artifact && <GitBranch size={10} style={{ color: 'var(--purple)' }} />}
+          </div>
+          <div className="text-xs" style={{ color: 'var(--text2)' }}>{thread.agent_role} · {thread.status}</div>
+        </div>
+        {thread.status === 'running' && (
+          <button onClick={(e) => { e.stopPropagation(); onAbort(thread.thread_id) }} className="p-1 rounded" style={{ color: 'var(--red)' }}>
+            <Square size={12} />
+          </button>
+        )}
+      </button>
+
+      {isOpen && (
+        <div className="px-2 pb-2 space-y-1.5">
+          {artifact ? (
+            <>
+              <div className="flex items-center gap-3 text-xs" style={{ color: 'var(--text2)' }}>
+                <span className="flex items-center gap-1"><Timer size={10} />{fmtDuration(artifact.duration_ms)}</span>
+                <span className="flex items-center gap-1"><Hash size={10} />{artifact.tool_calls} 次工具调用</span>
+                {artifact.diff_count > 0 && <span className="flex items-center gap-1" style={{ color: 'var(--accent)' }}><FileText size={10} />{artifact.diff_count} 文件</span>}
+                {artifact.test_output && <span className="flex items-center gap-1" style={{ color: 'var(--green)' }}><TestTube size={10} />测试</span>}
+              </div>
+
+              {hasChanges && (
+                <button onClick={(e) => { e.stopPropagation(); onOpenReview(artifact) }}
+                  className="flex items-center gap-1.5 text-xs px-2 py-1 rounded w-full transition-colors hover:opacity-80"
+                  style={{ background: 'var(--accent)', color: '#fff' }}>
+                  <Eye size={11} />审查变更（{artifact.diff_count} 个文件）
+                </button>
+              )}
+
+              {artifact.files_modified && artifact.files_modified.length > 0 && (
+                <div className="text-xs" style={{ color: 'var(--text2)' }}>
+                  <span style={{ color: 'var(--text)' }}>修改:</span>
+                  {artifact.files_modified.map((file, index) => (
+                    <code key={index} className="ml-1 px-1 rounded text-xs" style={{ background: 'var(--bg)' }}>{file}</code>
+                  ))}
+                </div>
+              )}
+
+              {artifact.diff_stat && (
+                <pre className="text-xs p-1.5 rounded overflow-x-auto" style={{ background: 'var(--bg)', color: 'var(--text2)', maxHeight: '120px', overflowY: 'auto' }}>{artifact.diff_stat}</pre>
+              )}
+
+              {artifact.test_output && (
+                <details>
+                  <summary className="text-xs cursor-pointer" style={{ color: artifact.test_output.includes('FAIL') ? 'var(--red)' : 'var(--green)' }}>
+                    <TestTube size={10} className="inline mr-1" />测试输出
+                  </summary>
+                  <pre className="text-xs mt-1 p-1.5 rounded overflow-x-auto" style={{ background: 'var(--bg)', color: 'var(--text2)', maxHeight: '150px', overflowY: 'auto' }}>{artifact.test_output}</pre>
+                </details>
+              )}
+
+              {artifact.error_message && (
+                <div className="text-xs p-1.5 rounded" style={{ background: 'rgba(248,81,73,0.1)', color: 'var(--red)', border: '1px solid var(--red)' }}>{artifact.error_message}</div>
+              )}
+
+              {artifact.summary && (
+                <div className="text-xs" style={{ color: 'var(--text2)', maxHeight: '80px', overflowY: 'auto' }}>{artifact.summary.slice(0, 300)}{artifact.summary.length > 300 ? '...' : ''}</div>
+              )}
+            </>
+          ) : (
+            <div className="text-xs" style={{ color: 'var(--text2)' }}>
+              {thread.summary ? thread.summary.slice(0, 150) + (thread.summary.length > 150 ? '...' : '') : '加载中...'}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
