@@ -1,5 +1,5 @@
-import { useRef, useCallback, useEffect, useState } from 'react'
-import { Send, Square, Terminal } from 'lucide-react'
+﻿import { useRef, useCallback, useEffect, useState } from 'react'
+import { Send, Square } from 'lucide-react'
 import { useChatStore } from '../../store/chatStore'
 import { useSessionStore } from '../../store/sessionStore'
 import { useWorkspaceStore } from '../../store/workspaceStore'
@@ -9,13 +9,8 @@ import { api } from '../../services/api'
 import { createSSEStream, pollEvents, showDesktopNotification } from '../../services/sse'
 import ContextHints from './ContextHints'
 import { getCustomCommands } from '../inspector/CommandsTab'
-
-interface SlashCommand {
-  name: string
-  description: string
-  type: string
-  argument_hint?: string
-}
+import AutocompleteDropdown from './composer/AutocompleteDropdown'
+import type { FileMention, PendingAutocomplete, SlashCommand } from './composer/types'
 
 export default function InputArea() {
   const { input, setInput, running, setRunning, addMessage, setCurReq, setStreaming, setTurnCount, messages } = useChatStore()
@@ -25,11 +20,11 @@ export default function InputArea() {
 
   // Autocomplete state (unified for / commands and @ files)
   const [slashCommands, setSlashCommands] = useState<SlashCommand[]>([])
-  const [fileList, setFileList] = useState<{ name: string; path: string; isDir: boolean }[]>([])
+  const [fileList, setFileList] = useState<FileMention[]>([])
   const [acOpen, setAcOpen] = useState<'slash' | 'file' | null>(null)
   const [acIndex, setAcIndex] = useState(0)
   const [acQuery, setAcQuery] = useState('')
-  const [pendingAutocomplete, setPendingAutocomplete] = useState<{ text: string; trigger: string; id: number } | null>(null)
+  const [pendingAutocomplete, setPendingAutocomplete] = useState<PendingAutocomplete | null>(null)
 
   // Load commands and file tree on mount
   useEffect(() => {
@@ -40,7 +35,7 @@ export default function InputArea() {
     api.get<{ entries?: Array<{ name: string; path: string; is_dir: boolean; children?: unknown[] }> }>('/workspace/tree')
       .then((data) => {
         if (data.entries) {
-          const flat: { name: string; path: string; isDir: boolean }[] = []
+          const flat: FileMention[] = []
           const walk = (entries: typeof data.entries) => {
             for (const e of entries || []) {
               flat.push({ name: e.name, path: e.path, isDir: e.is_dir })
@@ -448,57 +443,14 @@ export default function InputArea() {
       <ContextHints />
       {/* Unified autocomplete dropdown */}
       {acOpen && acItems.length > 0 && (
-        <div className="mx-2 mb-0 rounded-lg overflow-hidden border shadow-lg"
-          style={{ background: 'var(--bg2)', borderColor: 'var(--border)', maxHeight: 260, overflowY: 'auto' }}>
-          {acOpen === 'file' && matchingFiles.map((f, i) => (
-            <button
-              key={f.path}
-              onMouseDown={(e) => { e.preventDefault(); setPendingAutocomplete({ text: f.path, trigger: '@', id: Date.now() }) }}
-              className="w-full flex items-center gap-2 px-3 py-2 text-left text-xs transition-colors"
-              style={{
-                background: i === acIndex ? 'var(--bg3)' : 'transparent',
-                color: i === acIndex ? 'var(--text)' : 'var(--text2)',
-              }}>
-              <span style={{ color: f.isDir ? 'var(--accent)' : 'var(--text2)', fontSize: '11px' }}>
-                {f.isDir ? '📁' : '📄'}
-              </span>
-              <span className="font-mono truncate" style={{ color: 'var(--text)' }}>@{f.path}</span>
-              <span className="ml-auto text-xs opacity-40" style={{ fontSize: '9px' }}>
-                {f.isDir ? '目录' : '文件'}
-              </span>
-            </button>
-          ))}
-          {/* Line number hint when typing # */}
-          {acOpen === 'file' && acQuery.includes('#') && (
-            <div className="px-3 py-1.5 text-xs" style={{ color: 'var(--text2)', fontSize: '10px', background: 'var(--bg3)' }}>
-              💡 行号引用：<code style={{ color: 'var(--accent)' }}>@文件#L10-20</code> 添加行号，如 <code style={{ color: 'var(--accent)' }}>@{matchingFiles[0]?.path}#L10</code>
-            </div>
-          )}
-          {acOpen === 'slash' && matchingCommands.map((cmd, i) => (
-            <button
-              key={cmd.name}
-              onMouseDown={(e) => { e.preventDefault(); setPendingAutocomplete({ text: cmd.name, trigger: '/', id: Date.now() }) }}
-              className="w-full flex items-center gap-2 px-3 py-2 text-left text-xs transition-colors"
-              style={{
-                background: i === acIndex ? 'var(--bg3)' : 'transparent',
-                color: i === acIndex ? 'var(--text)' : 'var(--text2)',
-              }}>
-              <Terminal size={10} style={{ color: 'var(--accent)', flexShrink: 0 }} />
-              <span className="font-mono font-bold" style={{ color: 'var(--text)' }}>/{cmd.name}</span>
-              {cmd.argument_hint && (
-                <span style={{ color: 'var(--text2)', opacity: 0.6, fontSize: '10px' }}>{cmd.argument_hint}</span>
-              )}
-              <span className="flex-1" />
-              <span className="truncate max-w-[140px]" style={{ fontSize: '10px', opacity: 0.5 }}>
-                {cmd.description}
-              </span>
-            </button>
-          ))}
-          <div className="px-3 py-1 text-xs flex items-center gap-3" style={{ color: 'var(--text2)', fontSize: '9px', background: 'var(--bg2)', borderTop: '1px solid var(--border)' }}>
-            <span>↑↓</span><span>↵/Tab</span><span>Esc</span>
-            <span className="ml-auto">{acOpen === 'file' ? `@文件引用 (${matchingFiles.length})` : `命令 (${matchingCommands.length})`}</span>
-          </div>
-        </div>
+        <AutocompleteDropdown
+          mode={acOpen}
+          index={acIndex}
+          query={acQuery}
+          files={matchingFiles}
+          commands={matchingCommands}
+          onSelect={setPendingAutocomplete}
+        />
       )}
       <div className="flex items-end gap-2 rounded-lg p-2 m-2" style={{ background: 'var(--bg3)' }}>
         <textarea
@@ -529,4 +481,3 @@ export default function InputArea() {
     </div>
   )
 }
-

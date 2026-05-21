@@ -529,6 +529,24 @@
 #### Secret handling
 - No real API key, token, password, bearer value, or private value was written.
 
+### 2026-05-21 - Optimization Phase 8B slice 1: chat composer dropdown extraction
+
+#### Completed
+- Extracted autocomplete display data/types into `frontend/src/components/chat/composer/types.ts`.
+- Extracted the slash/file autocomplete dropdown UI into `frontend/src/components/chat/composer/AutocompleteDropdown.tsx`.
+- Rewired `frontend/src/components/chat/InputArea.tsx` to use the new dropdown component while keeping send, stream, permission, and autocomplete behavior in place.
+
+#### Verification
+- `cd frontend && npm run lint`
+- `cd frontend && npm run build`
+
+#### Current position
+- Phase 8B has started with the least risky part of the composer split.
+- Remaining composer work still sits in `InputArea.tsx`; next steps should peel off state/shortcuts/submit helpers before moving more JSX out.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
+
 ### 2026-05-21 - Optimization Phase 8A slice 9: frontend lint baseline closed
 
 #### Completed
