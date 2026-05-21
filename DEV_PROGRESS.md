@@ -692,3 +692,36 @@
 
 #### Secret handling
 - No real API key, token, password, bearer value, or private value was written.
+
+### 2026-05-21 - Optimization Phase 8A slice 1: frontend baseline cleanup
+
+#### Completed
+- Ran frontend lint/build baseline.
+- Reduced low-risk lint warnings by removing unused imports, unused local variables, and a few empty-block/no-op patterns in:
+  - `frontend/src/components/chat/ChatView.tsx`
+  - `frontend/src/components/chat/ContextHints.tsx`
+  - `frontend/src/components/chat/InputArea.tsx`
+  - `frontend/src/components/chat/OnboardingWizard.tsx`
+  - `frontend/src/components/chat/SessionTabs.tsx`
+  - `frontend/src/components/editor/DiffView.tsx`
+  - `frontend/src/components/layout/RightContext.tsx`
+  - `frontend/src/components/layout/RightPanel.tsx`
+  - `frontend/src/components/layout/Sidebar.tsx`
+  - `frontend/src/components/layout/StatusBar.tsx`
+  - `frontend/src/components/settings/SettingsPanel.tsx`
+  - `frontend/src/components/common/CommandCenter.tsx`
+  - `frontend/src/components/inspector/ChangesTab.tsx`
+  - `frontend/src/components/inspector/DigestTab.tsx`
+- Reworked Sidebar session-loading callbacks with `useCallback` to remove the declaration-order warning.
+- Current frontend lint baseline moved from 61 warnings to 33 warnings.
+
+#### Verification
+- `cd frontend && npm run lint`
+- `cd frontend && npm run build`
+
+#### Current position
+- Phase 8A is in progress.
+- Remaining warnings are mostly structural React hooks issues and should be handled in the next focused frontend slice, not in the same cleanup pass.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.

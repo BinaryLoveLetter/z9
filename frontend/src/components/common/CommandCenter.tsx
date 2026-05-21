@@ -3,7 +3,6 @@ import { Search, MessageSquare, FolderGit2, Terminal, Target, File } from 'lucid
 import { useSessionStore } from '../../store/sessionStore'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { useSettingsStore } from '../../store/settingsStore'
-import { useChatStore } from '../../store/chatStore'
 import { api } from '../../services/api'
 
 interface CommandItem {

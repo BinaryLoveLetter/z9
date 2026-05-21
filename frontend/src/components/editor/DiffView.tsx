@@ -8,12 +8,10 @@ declare global { interface Window { monaco?: typeof import('monaco-editor') } }
 interface DiffViewProps {
   original: string
   modified: string
-  originalName?: string
-  modifiedName?: string
   height?: string
 }
 
-export default function DiffView({ original, modified, originalName = '原始', modifiedName = '修改后', height = '300px' }: DiffViewProps) {
+export default function DiffView({ original, modified, height = '300px' }: DiffViewProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const editorRef = useRef<import('monaco-editor').editor.IStandaloneDiffEditor | null>(null)
 

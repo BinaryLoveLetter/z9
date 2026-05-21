@@ -2,7 +2,7 @@
 // Toggle: settingsStore.onboardingEnabled
 
 import { useState } from 'react'
-import { Sparkles, ArrowRight, Check, X } from 'lucide-react'
+import { ArrowRight, Check, X } from 'lucide-react'
 import { useChatStore } from '../../store/chatStore'
 
 const STEPS = [

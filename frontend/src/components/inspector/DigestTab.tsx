@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { useChatStore } from '../../store/chatStore'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { api } from '../../services/api'
-import { ClipboardCheck, Copy, Download, FileText, GitPullRequest, RefreshCw, Sparkles, Wand2 } from 'lucide-react'
+import { ClipboardCheck, FileText, GitPullRequest, Wand2 } from 'lucide-react'
 
 interface Digest {
   id: string

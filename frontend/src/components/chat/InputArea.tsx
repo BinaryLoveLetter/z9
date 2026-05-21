@@ -18,8 +18,8 @@ interface SlashCommand {
 }
 
 export default function InputArea() {
-  const { input, setInput, running, setRunning, addMessage, setCurReq, setStreaming, setTurnCount, appendToLastMessage, messages } = useChatStore()
-  const { openTabs, activeTab, diagnostics } = useWorkspaceStore()
+  const { input, setInput, running, setRunning, addMessage, setCurReq, setStreaming, setTurnCount, messages } = useChatStore()
+  const { openTabs } = useWorkspaceStore()
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const hasOpenTabs = Object.keys(openTabs).length > 0
 
@@ -244,7 +244,7 @@ export default function InputArea() {
       setStreaming(false)
       setCurReq(null)
     }
-  }, [input, running, addMessage, setInput, setRunning, setStreaming, setCurReq, setTurnCount, appendToLastMessage])
+  }, [input, running, addMessage, setInput, setRunning, setStreaming, setCurReq, setTurnCount])
 
   // Auto-focus + Ctrl+Enter send + new-session via custom events
   useEffect(() => {

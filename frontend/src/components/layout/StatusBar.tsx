@@ -6,7 +6,6 @@ import { Terminal, AlertCircle, AlertTriangle } from 'lucide-react'
 export default function StatusBar() {
   const running = useChatStore((s) => s.running)
   const turnCount = useChatStore((s) => s.turnCount)
-  const tokensUsed = useChatStore((s) => s.tokensUsed)
   const toggleTerminal = useSettingsStore((s) => s.toggleTerminal)
   const diagnostics = useWorkspaceStore((s) => s.diagnostics)
 

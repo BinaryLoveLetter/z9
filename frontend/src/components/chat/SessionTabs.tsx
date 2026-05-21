@@ -1,6 +1,6 @@
 import { useSessionStore } from '../../store/sessionStore'
 import { useChatStore } from '../../store/chatStore'
-import { Plus, X } from 'lucide-react'
+import { Plus } from 'lucide-react'
 
 export default function SessionTabs() {
   const { sessions, currentSessionId, setCurrentSession } = useSessionStore()

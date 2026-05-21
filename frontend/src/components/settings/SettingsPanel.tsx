@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { X, Monitor, Zap, Settings, Shield, Eye, Sparkles, Bell, BellRing, Wrench, GitBranch } from 'lucide-react'
+import { X, Monitor, Zap, Settings, Shield, Eye, Sparkles, Bell, Wrench, GitBranch } from 'lucide-react'
 import { useSettingsStore, type ApprovalMode } from '../../store/settingsStore'
 
 interface SettingsPanelProps {

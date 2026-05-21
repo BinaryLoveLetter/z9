@@ -27,7 +27,7 @@ import TabBar from '../editor/TabBar'
 export default function RightContext() {
   const [activeTab, setActiveTab] = useState('editor')
   const sidebarTab = useSettingsStore((s) => s.sidebarTab)
-  const { openTabs, activeTab: wsActiveTab, diagnostics, updateTabContent, markTabSaved, setDiagnostics } = useWorkspaceStore()
+  const { openTabs, activeTab: wsActiveTab, diagnostics, updateTabContent } = useWorkspaceStore()
   const toggleTerminal = useSettingsStore((s) => s.toggleTerminal)
   const hasOpenTabs = Object.keys(openTabs).length > 0
 
@@ -52,7 +52,7 @@ export default function RightContext() {
         })
       }
       state.markTabSaved(state.activeTab)
-    } catch {}
+    } catch { /* ignore */ }
   }, [])
 
   const renderContent = (tab: string) => {

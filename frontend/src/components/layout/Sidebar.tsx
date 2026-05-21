@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { MessageSquare, Activity, Bot, Plus, Search, X, Sparkles, ChevronLeft, FolderGit2, GitBranch, Target, ClipboardCheck, Bug, Terminal, Zap, Brain, Plug, BookOpen, DollarSign, Code2, Trash2, FolderOpen, FileText, Archive, Undo } from 'lucide-react'
 import { useSettingsStore } from '../../store/settingsStore'
 import { useSessionStore } from '../../store/sessionStore'
@@ -32,17 +32,36 @@ export default function Sidebar() {
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(false)
   const [recommended, setRecommended] = useState<Array<{ id: string; title: string; message_count: number; reason?: string }>>([])
-  const [statusData, setStatusData] = useState<Record<string, unknown>>({})
-  const [skills, setSkills] = useState<string[]>([])
   const [showArchived, setShowArchived] = useState(false)
   const getArchived = (): string[] => { try { return JSON.parse(localStorage.getItem('alaric-archived') || '[]') } catch { return [] } }
   const [archivedIds, setArchivedIds] = useState<string[]>(getArchived)
   const toggleArchive = (id: string) => { setArchivedIds((prev) => { const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]; localStorage.setItem('alaric-archived', JSON.stringify(next)); return next }) }
 
-  useEffect(() => { loadSessions(); loadRecommendations(); loadStatus() }, [])
-  const loadStatus = async () => { try { const d = await api.get<{ provider?: string; tokens?: number; mode?: string; tools?: string[]; skills?: string[] }>('/status'); setStatusData(d as Record<string, unknown>); if (Array.isArray(d.skills)) setSkills(d.skills) } catch { /* ignore */ } }
-  const loadSessions = async () => { setLoading(true); try { const d = await api.get('/sessions'); if (Array.isArray(d)) setSessions((d as Array<Record<string, unknown>>).map((s) => ({ id: String(s.id || ''), title: String(s.title || 'Untitled'), messageCount: Number(s.message_count || 0), createdAt: String(s.created_at || ''), updatedAt: String(s.updated_at || '') }))) } catch { /* ignore */ } setLoading(false) }
-  const loadRecommendations = async () => { try { const d = await api.get<Array<{ id: string; title: string; message_count: number; reason?: string }>>('/session/recommend?current_session_id='+(currentSessionId||'')+'&limit=3'); if (Array.isArray(d)) setRecommended(d.slice(0, 3)) } catch { /* ignore */ } }
+  const loadSessions = useCallback(async () => {
+    setLoading(true)
+    try {
+      const d = await api.get('/sessions')
+      if (Array.isArray(d)) {
+        setSessions((d as Array<Record<string, unknown>>).map((s) => ({
+          id: String(s.id || ''),
+          title: String(s.title || 'Untitled'),
+          messageCount: Number(s.message_count || 0),
+          createdAt: String(s.created_at || ''),
+          updatedAt: String(s.updated_at || ''),
+        })))
+      }
+    } catch { /* ignore */ }
+    setLoading(false)
+  }, [setSessions])
+
+  const loadRecommendations = useCallback(async () => {
+    try {
+      const d = await api.get<Array<{ id: string; title: string; message_count: number; reason?: string }>>('/session/recommend?current_session_id='+(currentSessionId||'')+'&limit=3')
+      if (Array.isArray(d)) setRecommended(d.slice(0, 3))
+    } catch { /* ignore */ }
+  }, [currentSessionId])
+
+  useEffect(() => { loadSessions(); loadRecommendations() }, [loadRecommendations, loadSessions])
 
   const filtered = sessions.filter((s: Session) => { const isArchived = archivedIds.includes(s.id); if (!showArchived && isArchived) return false; if (showArchived && !isArchived) return false; return s.title.toLowerCase().includes(search.toLowerCase()) })
 

@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react'
 import { GitBranch, Plus, Minus, X } from 'lucide-react'
 import { api } from '../../services/api'
 import { useSettingsStore } from '../../store/settingsStore'
-import DiffView from '../editor/DiffView'
 import Skeleton from '../common/Skeleton'
 
 interface Change {

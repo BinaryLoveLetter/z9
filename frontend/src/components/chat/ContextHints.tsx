@@ -24,8 +24,6 @@ export default function ContextHints() {
   const testFiles = tabs.filter(([name]) => name.includes('_test.') || name.includes('.test.'))
   const sourceFiles = tabs.filter(([name]) => !name.includes('_test.') && !name.includes('.test.'))
   const hasErrors = diagnostics.some((d) => d.severity === 'error')
-  const hasWarnings = diagnostics.some((d) => d.severity === 'warning')
-
   const hints: Hint[] = []
 
   // Unsaved changes → offer to commit

@@ -33,7 +33,7 @@ export default function ChatView() {
           })) })
         }
       })
-      .catch(() => {})
+      .catch(() => undefined)
   }, [currentSessionId])
 
   // Auto-scroll to bottom on new messages

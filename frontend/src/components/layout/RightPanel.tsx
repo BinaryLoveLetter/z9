@@ -1,19 +1,14 @@
 import { useWorkspaceStore } from '../../store/workspaceStore'
-import { useChatStore } from '../../store/chatStore'
 import { api } from '../../services/api'
 import TabBar from '../editor/TabBar'
 import MonacoEditor from '../editor/MonacoEditor'
-import { X } from 'lucide-react'
 import { useCallback } from 'react'
 import { useSettingsStore } from '../../store/settingsStore'
 
 export default function RightPanel() {
-  const { openTabs, activeTab, diagnostics, updateTabContent, markTabSaved, setDiagnostics } = useWorkspaceStore()
+  const { openTabs, activeTab, diagnostics, updateTabContent, setDiagnostics } = useWorkspaceStore()
   const doSend = () => document.dispatchEvent(new CustomEvent('alaric-send-message'))
   const hasOpenTabs = Object.keys(openTabs).length > 0
-  const inspectorCollapsed = useSettingsStore((s) => s.inspectorCollapsed)
-  const toggleInspector = useSettingsStore((s) => s.toggleInspector)
-
   const saveFile = useCallback(async () => {
     const state = useWorkspaceStore.getState()
     if (!state.activeTab || !state.openTabs[state.activeTab]) return
