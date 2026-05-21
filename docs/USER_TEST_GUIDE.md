@@ -1,3 +1,84 @@
+# Fast Acceptance Path
+
+This section is intentionally ASCII-only so it stays readable in PowerShell, GitHub, and plain terminals.
+
+Use this path first when you need to confirm the project is usable end to end. The detailed Chinese checklist below remains the full reference.
+
+## 0. Security Rule
+
+Do not write real API keys, tokens, passwords, bearer values, or private values into repository files. Use local environment variables for provider credentials.
+
+## 1. Build And Test
+
+Run from the repository root:
+
+```powershell
+go test -short -count=1 ./...
+go vet ./...
+go build ./...
+go build -o alaric.exe ./cmd/alaric
+cd frontend
+npm ci
+npm run lint
+npm run build
+cd ..
+```
+
+Expected result:
+
+- Go tests pass.
+- `go vet` passes.
+- Go build passes.
+- Frontend lint and build pass.
+
+## 2. Configure Local Credentials
+
+Use local environment variables. Example placeholders:
+
+```powershell
+$env:OPENAI_API_KEY="your-local-key"
+$env:ANTHROPIC_API_KEY="your-local-key"
+```
+
+Expected result:
+
+- `/doctor` or the Web status panel reports provider/credential status.
+- No real credential value is printed or committed.
+
+## 3. Start Web
+
+```powershell
+.\alaric.exe --web
+```
+
+Open:
+
+```text
+http://127.0.0.1:9876
+```
+
+Smoke checks:
+
+- `http://127.0.0.1:9876/ping` returns `ok`.
+- `http://127.0.0.1:9876/api/status` returns JSON.
+- The Web UI loads without a blank page.
+- `/doctor` works from the chat input.
+
+## 4. Core Product Flow
+
+In the Web UI:
+
+1. Start a new session.
+2. Send: `Read README.md and summarize how to start the project.`
+3. Confirm tool permission behavior is visible and understandable.
+4. Open the session list and confirm the session persists after refresh.
+5. Use Command Center search and confirm results show match explanations.
+6. Open Health/Status and confirm release checklist/status panels are visible.
+
+## 5. Full Checklist
+
+After the fast path passes, continue with the detailed checklist below.
+
 # Alaric 全项目使用与验收手册
 
 本文档用于上线前逐项测试 Alaric 的主要功能链路。每个模块都包含用途、使用方法和建议验收点。测试时不要把真实 API Key、Token、密码或私密值写入仓库文件；Provider 凭证优先放在本机环境变量里。

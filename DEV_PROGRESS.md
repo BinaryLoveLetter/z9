@@ -206,6 +206,26 @@
 #### Secret handling
 - The diff scan found only removed placeholder text from the old README and environment variable names; no real API key, token, password, bearer value, or private value was written.
 
+### 2026-05-22 - Optimization Phase 9 slice 2: fast acceptance guide entry
+
+#### Completed
+- Added an ASCII-only "Fast Acceptance Path" section to the top of `docs/USER_TEST_GUIDE.md`.
+- Covered security rules, build/test commands, local credential setup, Web startup smoke checks, and the core Web product flow before the full detailed checklist.
+- Preserved the existing detailed checklist below the new fast path.
+
+#### Verification
+- `Get-Content docs/USER_TEST_GUIDE.md -TotalCount 80`
+- `git diff --check`
+- `git diff -- . ':!*.sum' | rg -n "(?i)(api[_-]?key|secret|token|password|bearer|sk-)"`
+
+#### Current position
+- Phase 9 has readable primary entry points: README, docs index, and fast acceptance path.
+- Remaining Phase 9 work is optional unless other user-facing docs are promoted as first-run entry points.
+- Later planned work still includes Phase 5 Harness deep split.
+
+#### Secret handling
+- The diff scan found only security wording and placeholder environment-variable examples; no real API key, token, password, bearer value, or private value was written.
+
 ### 2026-05-21 - Optimization Phase 6A slice 2: provider capability metadata
 
 #### Completed
