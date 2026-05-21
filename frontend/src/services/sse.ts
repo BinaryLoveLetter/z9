@@ -1,4 +1,5 @@
 import { api } from './api'
+import { readAuthToken } from '../utils/storage'
 
 // SSE stream helper — creates an EventSource-like stream from fetch
 export function createSSEStream(
@@ -7,7 +8,7 @@ export function createSSEStream(
   onDone: () => void,
   onError: (err: Error) => void
 ): AbortController {
-  const token = localStorage.getItem('alaric_token') || ''
+  const token = readAuthToken()
   const controller = new AbortController()
 
   fetch(`/api/stream?request_id=${requestId}`, {

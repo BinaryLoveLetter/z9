@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import { readString, writeString } from '../utils/storage'
+import { readAuthToken, readString, writeString } from '../utils/storage'
 
 export type ApprovalMode = 'manual' | 'review-only' | 'auto'
 type Theme = 'dark' | 'light'
@@ -91,7 +91,7 @@ const defaults = {
 }
 
 function postSettings(patch: Record<string, unknown>) {
-  const token = localStorage.getItem('alaric_token') || ''
+  const token = readAuthToken()
   return fetch('/api/settings', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
@@ -164,7 +164,7 @@ export const useSettingsStore = create<SettingsState>((set) => ({
   // Load settings from server on startup
   loadFromServer: async () => {
     try {
-      const token = localStorage.getItem('alaric_token') || ''
+      const token = readAuthToken()
       const res = await fetch('/api/settings', {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       })

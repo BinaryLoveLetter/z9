@@ -1,7 +1,9 @@
+import { readAuthToken } from '../utils/storage'
+
 const API_BASE = '/api'
 
 async function request<T = unknown>(method: string, path: string, body?: unknown): Promise<T> {
-  const token = localStorage.getItem('alaric_token') || ''
+  const token = readAuthToken()
   const headers: Record<string, string> = { 'Content-Type': 'application/json' }
   if (token) headers['Authorization'] = `Bearer ${token}`
   const res = await fetch(`${API_BASE}${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined })
@@ -33,7 +35,7 @@ export const api = {
   delete: <T = unknown>(path: string) => request<T>('DELETE', path),
   put: <T = unknown>(path: string, body?: unknown) => request<T>('PUT', path, body),
   postForm: async (path: string, body: Record<string, string>) => {
-    const token = localStorage.getItem('alaric_token') || ''
+    const token = readAuthToken()
     const fd = new FormData()
     Object.entries(body).forEach(([k, v]) => fd.append(k, v))
     const res = await fetch(`${API_BASE}${path}`, { method: 'POST', headers: token ? { Authorization: `Bearer ${token}` } : {}, body: fd })

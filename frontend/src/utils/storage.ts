@@ -1,3 +1,5 @@
+const AUTH_TOKEN_KEY = 'alaric_token'
+
 export function readString(key: string, fallback = ''): string {
   try {
     return localStorage.getItem(key) ?? fallback
@@ -34,4 +36,8 @@ export function writeJSON<T>(key: string, value: T): void {
   } catch {
     // Ignore storage quota or privacy-mode failures.
   }
+}
+
+export function readAuthToken(): string {
+  return readString(AUTH_TOKEN_KEY)
 }

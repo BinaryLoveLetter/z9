@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useCallback } from 'react'
 import type { Terminal as ITerminal } from '@xterm/xterm'
 import { X, RefreshCw } from 'lucide-react'
 import { useSettingsStore } from '../../store/settingsStore'
+import { readAuthToken } from '../../utils/storage'
 
 export default function TerminalPanel() {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -22,7 +23,7 @@ export default function TerminalPanel() {
 
     const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
     const wsUrl = `${protocol}//${location.host}/api/terminal`
-    const token = localStorage.getItem('alaric_token') || ''
+    const token = readAuthToken()
 
     try {
       const ws = new WebSocket(token ? `${wsUrl}?token=${encodeURIComponent(token)}` : wsUrl)

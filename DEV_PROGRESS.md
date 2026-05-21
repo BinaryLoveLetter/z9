@@ -24,6 +24,28 @@
 #### Secret handling
 - No real API key, token, password, bearer value, or private value was written.
 
+### 2026-05-22 - Optimization Phase 8D slice 1: frontend auth token storage
+
+#### Completed
+- Added `readAuthToken()` to `frontend/src/utils/storage.ts` so the frontend has one dedicated read path for the auth token storage key.
+- Replaced direct `localStorage.getItem('alaric_token')` usage in API requests, SSE streams, settings sync, and terminal WebSocket setup.
+- Kept auth header and terminal token query behavior unchanged while reducing scattered storage-key coupling.
+
+#### Verification
+- `cd frontend && npm run lint`
+- `cd frontend && npm run build`
+- `go test -count=1 ./internal/app -run "ChatPage|HandleStatus|WebStatus"`
+- `git diff --check`
+- `git diff -- . ':!*.sum' | rg -n "(?i)(api[_-]?key|secret|token|password|bearer|sk-)"`
+
+#### Current position
+- Phase 8D Shared Frontend Types and Storage Helpers has started.
+- The first storage-helper slice is complete for auth token reads; remaining Phase 8D work can target safe JSON parsing at UI boundaries or type extraction where duplication is still visible.
+- Vite still reports the existing large-chunk advisory; this is not a build failure.
+
+#### Secret handling
+- The diff scan only found symbolic token/key/header names and no real API key, token, password, bearer value, or private value.
+
 ### 2026-05-21 - Optimization Phase 6A slice 2: provider capability metadata
 
 #### Completed
