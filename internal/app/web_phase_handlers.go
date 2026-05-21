@@ -32,6 +32,9 @@ type webMemoryItem struct {
 
 // findArtifactByThread scans session events for a run artifact.
 func findArtifactByThread(s *webServer, sessionID, threadID string) (*agent.RunArtifact, error) {
+	if s == nil || s.app == nil || s.app.DB == nil {
+		return nil, fmt.Errorf("db not available")
+	}
 	events, err := s.app.DB.ListSessionEvents(sessionID, types.SessionEventFilter{Limit: 200})
 	if err != nil {
 		return nil, err
@@ -42,6 +45,13 @@ func findArtifactByThread(s *webServer, sessionID, threadID string) (*agent.RunA
 		}
 	}
 	return nil, fmt.Errorf("artifact not found")
+}
+
+func (s *webServer) phaseWorkingDir() (string, bool) {
+	if s == nil || s.app == nil || s.app.Config == nil || strings.TrimSpace(s.app.Config.WorkingDir) == "" {
+		return "", false
+	}
+	return s.app.Config.WorkingDir, true
 }
 
 // ============================================================================
@@ -102,8 +112,14 @@ func (s *webServer) handleReviewDiff(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "session_id, thread_id, file required"})
 		return
 	}
-	if s.app == nil || s.app.DB == nil {
+	if s == nil || s.app == nil || s.app.DB == nil {
 		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "db not available"})
+		return
+	}
+	workingDir, ok := s.phaseWorkingDir()
+	if !ok {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "working directory not configured"})
 		return
 	}
 	art, err := findArtifactByThread(s, sessionID, threadID)
@@ -115,7 +131,7 @@ func (s *webServer) handleReviewDiff(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "invalid file path"})
 		return
 	}
-	original, _ := os.ReadFile(filepath.Join(s.app.Config.WorkingDir, fileName))
+	original, _ := os.ReadFile(filepath.Join(workingDir, fileName))
 	modified, _ := os.ReadFile(filepath.Join(art.Worktree, fileName))
 	json.NewEncoder(w).Encode(map[string]any{
 		"ok":       true,
@@ -146,8 +162,14 @@ func (s *webServer) handleReviewApply(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "session_id, thread_id required"})
 		return
 	}
-	if s.app == nil || s.app.DB == nil || s.app.WorktreeManager == nil {
+	if s == nil || s.app == nil || s.app.DB == nil || s.app.WorktreeManager == nil {
 		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "app not available"})
+		return
+	}
+	workingDir, ok := s.phaseWorkingDir()
+	if !ok {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "working directory not configured"})
 		return
 	}
 	art, err := findArtifactByThread(s, body.SessionID, body.ThreadID)
@@ -176,7 +198,7 @@ func (s *webServer) handleReviewApply(w http.ResponseWriter, r *http.Request) {
 		diff = d
 	}
 	cmd := exec.Command("git", "apply")
-	cmd.Dir = s.app.Config.WorkingDir
+	cmd.Dir = workingDir
 	cmd.Stdin = strings.NewReader(diff)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": fmt.Sprintf("apply failed: %v — %s", err, string(out))})
@@ -184,15 +206,17 @@ func (s *webServer) handleReviewApply(w http.ResponseWriter, r *http.Request) {
 	}
 	// Auto-stage applied files for PR commit
 	filesToStage := art.DiffFiles
-	if len(body.Files) > 0 { filesToStage = body.Files }
+	if len(body.Files) > 0 {
+		filesToStage = body.Files
+	}
 	for _, f := range filesToStage {
-		exec.Command("git", "-C", s.app.Config.WorkingDir, "add", f).Run()
+		exec.Command("git", "-C", workingDir, "add", f).Run()
 	}
 	// Cleanup worktree
 	s.app.WorktreeManager.Remove(art.Worktree)
 	json.NewEncoder(w).Encode(map[string]any{
-		"ok":              true,
-		"applied":         len(filesToStage),
+		"ok":               true,
+		"applied":          len(filesToStage),
 		"worktree_removed": true,
 	})
 }
@@ -212,7 +236,7 @@ func (s *webServer) handleReviewDiscard(w http.ResponseWriter, r *http.Request) 
 		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "invalid json"})
 		return
 	}
-	if s.app == nil || s.app.DB == nil || s.app.WorktreeManager == nil {
+	if s == nil || s.app == nil || s.app.DB == nil || s.app.WorktreeManager == nil {
 		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "app not available"})
 		return
 	}
@@ -238,7 +262,9 @@ func (s *webServer) handleGitBranch(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	var body struct{ Name string `json:"name"` }
+	var body struct {
+		Name string `json:"name"`
+	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "invalid json"})
 		return
@@ -247,11 +273,13 @@ func (s *webServer) handleGitBranch(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "branch name required"})
 		return
 	}
-	if s.app == nil || s.app.Config.WorkingDir == "" {
+	workingDir, ok := s.phaseWorkingDir()
+	if !ok {
+		w.WriteHeader(http.StatusServiceUnavailable)
 		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "app not available"})
 		return
 	}
-	if err := alaricgit.CreateBranch(s.app.Config.WorkingDir, body.Name); err != nil {
+	if err := alaricgit.CreateBranch(workingDir, body.Name); err != nil {
 		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
 		return
 	}
@@ -264,7 +292,9 @@ func (s *webServer) handleGitCommit(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	var body struct{ Message string `json:"message"` }
+	var body struct {
+		Message string `json:"message"`
+	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "invalid json"})
 		return
@@ -273,15 +303,17 @@ func (s *webServer) handleGitCommit(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "commit message required"})
 		return
 	}
-	if s.app == nil || s.app.Config.WorkingDir == "" {
+	workingDir, ok := s.phaseWorkingDir()
+	if !ok {
+		w.WriteHeader(http.StatusServiceUnavailable)
 		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "app not available"})
 		return
 	}
-	if err := alaricgit.Commit(s.app.Config.WorkingDir, body.Message); err != nil {
+	if err := alaricgit.Commit(workingDir, body.Message); err != nil {
 		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "commit failed: " + err.Error()})
 		return
 	}
-	branch, _ := alaricgit.CurrentBranch(s.app.Config.WorkingDir)
+	branch, _ := alaricgit.CurrentBranch(workingDir)
 	json.NewEncoder(w).Encode(map[string]any{"ok": true, "branch": branch})
 }
 
@@ -307,23 +339,25 @@ func (s *webServer) handleGitPR(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "title required"})
 		return
 	}
-	if s.app == nil || s.app.Config.WorkingDir == "" {
+	workingDir, ok := s.phaseWorkingDir()
+	if !ok {
+		w.WriteHeader(http.StatusServiceUnavailable)
 		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "app not available"})
 		return
 	}
 	if body.Commit {
-		if err := alaricgit.Commit(s.app.Config.WorkingDir, body.Title); err != nil {
+		if err := alaricgit.Commit(workingDir, body.Title); err != nil {
 			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "commit: " + err.Error()})
 			return
 		}
 	}
 	var pushWarn string
 	if body.Push {
-		if err := alaricgit.Push(s.app.Config.WorkingDir, ""); err != nil {
+		if err := alaricgit.Push(workingDir, ""); err != nil {
 			pushWarn = "push failed: " + err.Error()
 		}
 	}
-	url, automated, err := alaricgit.CreatePR(s.app.Config.WorkingDir, alaricgit.CreatePROpts{
+	url, automated, err := alaricgit.CreatePR(workingDir, alaricgit.CreatePROpts{
 		Title: body.Title,
 		Body:  body.Body,
 		Base:  body.Base,
@@ -334,7 +368,9 @@ func (s *webServer) handleGitPR(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	resp := map[string]any{"ok": true, "url": url, "automated": automated}
-	if pushWarn != "" { resp["warn"] = pushWarn }
+	if pushWarn != "" {
+		resp["warn"] = pushWarn
+	}
 	json.NewEncoder(w).Encode(resp)
 }
 
@@ -429,10 +465,14 @@ func (s *webServer) handleGitHubHook(w http.ResponseWriter, r *http.Request) {
 	switch eventType {
 	case "push":
 		ref := ""
-		if refVal, ok := payload["ref"].(string); ok { ref = strings.TrimPrefix(refVal, "refs/heads/") }
+		if refVal, ok := payload["ref"].(string); ok {
+			ref = strings.TrimPrefix(refVal, "refs/heads/")
+		}
 		repo := ""
 		if repoVal, ok := payload["repository"].(map[string]any); ok {
-			if name, ok := repoVal["full_name"].(string); ok { repo = name }
+			if name, ok := repoVal["full_name"].(string); ok {
+				repo = name
+			}
 		}
 		goalDesc = fmt.Sprintf("Process push: %s (branch: %s)", repo, ref)
 	case "pull_request":
@@ -489,17 +529,30 @@ func (s *webServer) loadMemoriesForStatus() []webMemoryItem {
 	var out []webMemoryItem
 	for _, e := range entries {
 		content, _ := e["content"].(string)
-		if content == "" { continue }
+		if content == "" {
+			continue
+		}
 		idx := strings.Index(content, ": ")
-		if idx < 0 { continue }
+		if idx < 0 {
+			continue
+		}
 		key := strings.TrimSpace(content[:idx])
 		value := strings.TrimSpace(content[idx+2:])
-		if key == "" || seen[key] { continue }
-		if strings.HasSuffix(value, "__deleted__") { deleted[key] = true; continue }
-		if deleted[key] { continue }
+		if key == "" || seen[key] {
+			continue
+		}
+		if strings.HasSuffix(value, "__deleted__") {
+			deleted[key] = true
+			continue
+		}
+		if deleted[key] {
+			continue
+		}
 		seen[key] = true
 		source, _ := e["source_session"].(string)
-		if source == "" { source = "manual" }
+		if source == "" {
+			source = "manual"
+		}
 		out = append(out, webMemoryItem{Key: key, Value: value, Source: source})
 	}
 	return out
@@ -511,7 +564,9 @@ func (s *webServer) loadMemoriesForStatus() []webMemoryItem {
 
 func (s *webServer) listGitChangedFiles(source string) []map[string]any {
 	root := s.webWorkingDir()
-	if root == "" { return nil }
+	if root == "" {
+		return nil
+	}
 	var args []string
 	switch source {
 	case "staged":
@@ -528,38 +583,55 @@ func (s *webServer) listGitChangedFiles(source string) []map[string]any {
 	}
 	cmd := exec.Command("git", args...)
 	out, err := cmd.CombinedOutput()
-	if err != nil { return nil }
+	if err != nil {
+		return nil
+	}
 	var files []map[string]any
 	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
 		line = strings.TrimSpace(line)
-		if line == "" { continue }
+		if line == "" {
+			continue
+		}
 		parts := strings.SplitN(line, "\t", 2)
 		kind := "modified"
 		name := line
-		if len(parts) == 2 { kind = gitKindToLabel(parts[0]); name = parts[1] }
+		if len(parts) == 2 {
+			kind = gitKindToLabel(parts[0])
+			name = parts[1]
+		}
 		adds, dels := 0, 0
 		if source != "untracked" {
 			statCmd := exec.Command("git", "-C", root, "diff", "--numstat", "HEAD", "--", name)
 			if statOut, statErr := statCmd.Output(); statErr == nil {
 				sp := strings.Fields(strings.TrimSpace(string(statOut)))
-				if len(sp) >= 2 { fmt.Sscanf(sp[0], "%d", &adds); fmt.Sscanf(sp[1], "%d", &dels) }
+				if len(sp) >= 2 {
+					fmt.Sscanf(sp[0], "%d", &adds)
+					fmt.Sscanf(sp[1], "%d", &dels)
+				}
 			}
 		}
 		files = append(files, map[string]any{
 			"file": name, "kind": kind, "additions": adds, "deletions": dels,
 		})
 	}
-	if files == nil { files = []map[string]any{} }
+	if files == nil {
+		files = []map[string]any{}
+	}
 	return files
 }
 
 func gitKindToLabel(k string) string {
 	switch k {
-	case "A": return "added"
-	case "D": return "deleted"
-	case "M": return "modified"
-	case "R": return "renamed"
-	default: return "modified"
+	case "A":
+		return "added"
+	case "D":
+		return "deleted"
+	case "M":
+		return "modified"
+	case "R":
+		return "renamed"
+	default:
+		return "modified"
 	}
 }
 
@@ -569,11 +641,14 @@ func appendGitFiles(lists ...[]map[string]any) []map[string]any {
 	for _, list := range lists {
 		for _, f := range list {
 			if name, ok := f["file"].(string); ok && !seen[name] {
-				seen[name] = true; out = append(out, f)
+				seen[name] = true
+				out = append(out, f)
 			}
 		}
 	}
-	if out == nil { out = []map[string]any{} }
+	if out == nil {
+		out = []map[string]any{}
+	}
 	return out
 }
 
@@ -584,8 +659,10 @@ func appendGitFiles(lists ...[]map[string]any) []map[string]any {
 func syncApprovalMode(s *webServer, mode string) {
 	if s.cfg != nil {
 		switch mode {
-		case "auto": s.cfg.PermissionMode = types.ModeAcceptEdits
-		default: s.cfg.PermissionMode = types.ModeDefault
+		case "auto":
+			s.cfg.PermissionMode = types.ModeAcceptEdits
+		default:
+			s.cfg.PermissionMode = types.ModeDefault
 		}
 	}
 	if s.app != nil && s.app.PermissionEngine != nil {

@@ -24,6 +24,7 @@ import (
 	"github.com/alaric-ai/alaric/internal/provider"
 	"github.com/alaric-ai/alaric/internal/tools"
 	"github.com/alaric-ai/alaric/internal/types"
+	"github.com/alaric-ai/alaric/internal/worktree"
 )
 
 func TestPlanWebStart_ClearCommandIsLocal(t *testing.T) {
@@ -952,6 +953,72 @@ func TestHandleSearchNoDB(t *testing.T) {
 
 	if rr.Code != http.StatusServiceUnavailable {
 		t.Fatalf("expected service unavailable, got %d body=%s", rr.Code, rr.Body.String())
+	}
+}
+
+func TestHandleReviewDiffNoConfig(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+	srv := &webServer{app: &App{DB: database}}
+	req := httptest.NewRequest(http.MethodGet, "/api/review/diff?session_id=s1&thread_id=t1&file=a.txt", nil)
+	rr := httptest.NewRecorder()
+
+	srv.handleReviewDiff(rr, req)
+
+	if rr.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected service unavailable, got %d body=%s", rr.Code, rr.Body.String())
+	}
+	if !bytes.Contains(rr.Body.Bytes(), []byte("working directory not configured")) {
+		t.Fatalf("expected missing working dir error, got %q", rr.Body.String())
+	}
+}
+
+func TestHandleReviewApplyNoConfig(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+	manager, err := worktree.NewManager(t.TempDir())
+	if err != nil {
+		t.Fatalf("new worktree manager: %v", err)
+	}
+	srv := &webServer{app: &App{DB: database, WorktreeManager: manager}}
+	body := bytes.NewBufferString(`{"session_id":"s1","thread_id":"t1"}`)
+	req := httptest.NewRequest(http.MethodPost, "/api/review/apply", body)
+	rr := httptest.NewRecorder()
+
+	srv.handleReviewApply(rr, req)
+
+	if rr.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected service unavailable, got %d body=%s", rr.Code, rr.Body.String())
+	}
+}
+
+func TestHandleGitOperationsNoConfig(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		path    string
+		body    string
+		handler func(http.ResponseWriter, *http.Request)
+	}{
+		{name: "branch", path: "/api/git/branch", body: `{"name":"feature"}`, handler: (&webServer{app: &App{}}).handleGitBranch},
+		{name: "commit", path: "/api/git/commit", body: `{"message":"msg"}`, handler: (&webServer{app: &App{}}).handleGitCommit},
+		{name: "pr", path: "/api/git/pr", body: `{"title":"Title"}`, handler: (&webServer{app: &App{}}).handleGitPR},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPost, tc.path, bytes.NewBufferString(tc.body))
+			rr := httptest.NewRecorder()
+
+			tc.handler(rr, req)
+
+			if rr.Code != http.StatusServiceUnavailable {
+				t.Fatalf("expected service unavailable, got %d body=%s", rr.Code, rr.Body.String())
+			}
+		})
 	}
 }
 

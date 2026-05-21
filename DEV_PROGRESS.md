@@ -1,5 +1,24 @@
 # Alaric - 开发进度
 
+### 2026-05-22 - Optimization Phase 8E slice 4: review and git handler guards
+
+#### Completed
+- Added a shared Web phase working-directory guard for review and Git operation handlers.
+- Hardened review diff/apply/discard and Git branch/commit/PR handlers against missing app/config/db/worktree dependencies.
+- Added regression tests for review diff/apply and Git operation handlers when the working directory is not configured.
+
+#### Verification
+- `go test -count=1 ./internal/app -run "Review|GitOperations|GitBranch|GitCommit|GitPR"`
+- `go test -count=1 ./internal/app`
+
+#### Current position
+- Review/Git operation panic paths from missing configuration are now guarded.
+- Remaining enterprise-readiness work should run a browser smoke pass and then re-audit any remaining low-frequency Web endpoints.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
+
+
 ### 2026-05-22 - Optimization Phase 8E slice 3: Web handler guard hardening
 
 #### Completed
