@@ -1,0 +1,406 @@
+package app
+
+import (
+	"encoding/json"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/alaric-ai/alaric/internal/commands"
+	"github.com/alaric-ai/alaric/internal/goal"
+	"github.com/alaric-ai/alaric/internal/types"
+)
+
+func (s *webServer) handleGoalStep(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	if s == nil || s.app == nil || s.app.CommandServices == nil {
+		http.Error(w, "goal service is not initialized", http.StatusServiceUnavailable)
+		return
+	}
+	type request struct {
+		GoalID string `json:"goal_id"`
+		StepID string `json:"step_id"`
+		Action string `json:"action"`
+		Title  string `json:"title"`
+		Detail string `json:"detail"`
+	}
+	var req request
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		http.Error(w, "invalid json", http.StatusBadRequest)
+		return
+	}
+	req.GoalID = strings.TrimSpace(req.GoalID)
+	req.StepID = strings.TrimSpace(req.StepID)
+	req.Action = strings.ToLower(strings.TrimSpace(req.Action))
+	req.Title = strings.TrimSpace(req.Title)
+	req.Detail = strings.TrimSpace(req.Detail)
+	if req.GoalID == "" {
+		http.Error(w, "goal_id is required", http.StatusBadRequest)
+		return
+	}
+	svc := s.app.CommandServices
+	var (
+		step commands.GoalStepInfo
+		err  error
+	)
+	switch req.Action {
+	case "add":
+		if svc.GoalStepAdd == nil {
+			http.Error(w, "goal step add service is not initialized", http.StatusServiceUnavailable)
+			return
+		}
+		if req.Title == "" {
+			http.Error(w, "title is required", http.StatusBadRequest)
+			return
+		}
+		step, err = svc.GoalStepAdd(req.GoalID, req.Title)
+	case "start", "run", "done", "complete", "fail", "skip", "retry":
+		if svc.GoalStepUpdate == nil {
+			http.Error(w, "goal step update service is not initialized", http.StatusServiceUnavailable)
+			return
+		}
+		if req.StepID == "" {
+			http.Error(w, "step_id is required", http.StatusBadRequest)
+			return
+		}
+		step, err = svc.GoalStepUpdate(req.GoalID, req.StepID, req.Action, req.Detail)
+	default:
+		http.Error(w, "unsupported action", http.StatusBadRequest)
+		return
+	}
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	var goals []commands.GoalInfo
+	if svc.GoalList != nil {
+		goals = svc.GoalList()
+	}
+	json.NewEncoder(w).Encode(map[string]any{
+		"ok":      true,
+		"step":    step,
+		"goals":   goals,
+		"goal_id": req.GoalID,
+	})
+}
+
+func (s *webServer) handleGoalScheduler(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	if s == nil || s.app == nil || s.app.GoalScheduler == nil {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "scheduler not available"})
+		return
+	}
+	switch r.Method {
+	case http.MethodGet:
+		snap := s.app.GoalScheduler.Snapshot()
+		out := map[string]any{
+			"state":        string(snap.State),
+			"queued":       snap.Queued,
+			"running":      nil,
+			"last_tick":    snap.LastTickAt,
+			"last_run":     snap.LastRunAt,
+			"last_error":   snap.LastRunErr,
+			"queued_goals": snap.QueuedGoals,
+		}
+		if snap.RunningGoal != nil {
+			out["running"] = snap.RunningGoal
+		}
+		json.NewEncoder(w).Encode(out)
+	case http.MethodPost:
+		type req struct {
+			Action string `json:"action"`
+			GoalID string `json:"goal_id"`
+		}
+		var body req
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "invalid json"})
+			return
+		}
+		body.GoalID = strings.TrimSpace(body.GoalID)
+		switch body.Action {
+		case "enqueue":
+			if body.GoalID == "" {
+				json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "goal_id required"})
+				return
+			}
+			s.app.GoalScheduler.Enqueue(body.GoalID)
+			json.NewEncoder(w).Encode(map[string]any{"ok": true, "action": "enqueued", "goal_id": body.GoalID})
+		case "stop":
+			s.app.GoalScheduler.Stop()
+			json.NewEncoder(w).Encode(map[string]any{"ok": true, "action": "stopped"})
+		case "start":
+			s.app.GoalScheduler.Start()
+			json.NewEncoder(w).Encode(map[string]any{"ok": true, "action": "started"})
+		default:
+			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "unsupported action"})
+		}
+	default:
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+	}
+}
+
+func (s *webServer) handleGoalOutcome(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	type req struct {
+		GoalID        string            `json:"goal_id"`
+		Outcome       string            `json:"outcome_description"`
+		Rubric        []goal.RubricItem `json:"rubric"`
+		MaxIterations int               `json:"max_iterations"`
+	}
+	var body req
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "invalid json"})
+		return
+	}
+	if body.GoalID == "" {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "goal_id required"})
+		return
+	}
+	if s.app == nil || s.app.CommandServices == nil || s.app.CommandServices.GoalSetOutcome == nil {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "service not available"})
+		return
+	}
+	if err := s.app.CommandServices.GoalSetOutcome(body.GoalID, body.Outcome, body.Rubric, body.MaxIterations); err != nil {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	json.NewEncoder(w).Encode(map[string]any{"ok": true, "goal_id": body.GoalID})
+}
+
+func (s *webServer) handleGoalEvaluate(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	switch r.Method {
+	case http.MethodGet:
+		goalID := strings.TrimSpace(r.URL.Query().Get("goal_id"))
+		if goalID == "" {
+			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "goal_id required"})
+			return
+		}
+		if s.app == nil || s.app.DB == nil {
+			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "db not available"})
+			return
+		}
+		rec, err := s.app.DB.GetGoal(goalID)
+		if err != nil || rec == nil {
+			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "goal not found"})
+			return
+		}
+		result := rec.Goal.EvaluationResult
+		json.NewEncoder(w).Encode(map[string]any{"ok": true, "evaluation": result})
+	case http.MethodPost:
+		type req struct {
+			GoalID string `json:"goal_id"`
+		}
+		var body req
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "invalid json"})
+			return
+		}
+		if body.GoalID == "" {
+			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "goal_id required"})
+			return
+		}
+		if s.app == nil || s.app.CommandServices == nil || s.app.CommandServices.GoalEvaluate == nil {
+			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "service not available"})
+			return
+		}
+		result, err := s.app.CommandServices.GoalEvaluate(body.GoalID)
+		if err != nil {
+			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
+			return
+		}
+		json.NewEncoder(w).Encode(map[string]any{"ok": true, "evaluation": result, "goal_id": body.GoalID})
+	default:
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+	}
+}
+
+func (s *webServer) startGoalStepRun(metadata map[string]any) map[string]any {
+	return s.updateGoalStepRun(metadata, "start", "")
+}
+
+func webGoalStepRunMetadata(metadata map[string]any) bool {
+	if metadata == nil {
+		return false
+	}
+	run, _ := metadata["goal_step_run"].(bool)
+	return run
+}
+
+func (s *webServer) finishGoalStepRun(metadata map[string]any, runErr error) map[string]any {
+	if runErr == nil {
+		return s.updateGoalStepRun(metadata, "done", "自动完成：本轮执行已结束")
+	}
+	reason := webFriendlyRuntimeError(runErr.Error())
+	if isGoalAbortError(runErr) {
+		reason = "执行已中止"
+	}
+	return s.updateGoalStepRun(metadata, "fail", reason)
+}
+
+func (s *webServer) finishWebGoalRunState(pr *pollRequest, metadata map[string]any, runErr error) {
+	stepEvt := s.finishGoalStepRun(metadata, runErr)
+	if stepEvt != nil && pr != nil {
+		pr.appendEvent(stepEvt)
+	}
+	if webGoalStepRunMetadata(metadata) {
+		if stepEvt == nil && pr != nil {
+			if goalEvt := webGoalEventFromMetadata(metadata, "active"); goalEvt != nil {
+				pr.appendEvent(goalEvt)
+			}
+		}
+		return
+	}
+	if s != nil && s.app != nil {
+		s.app.finishGoalFromMetadata(metadata, runErr)
+	}
+	status := "complete"
+	if isGoalAbortError(runErr) {
+		status = "paused"
+	} else if runErr != nil {
+		status = "failed"
+	}
+	if pr != nil {
+		if goalEvt := webGoalEventFromMetadata(metadata, status); goalEvt != nil {
+			pr.appendEvent(goalEvt)
+		}
+	}
+}
+
+func (s *webServer) updateGoalStepRun(metadata map[string]any, action string, detail string) map[string]any {
+	if s == nil || s.app == nil || s.app.CommandServices == nil || metadata == nil {
+		return nil
+	}
+	if run, _ := metadata["goal_step_run"].(bool); !run {
+		return nil
+	}
+	goalID, _ := metadata["goal_id"].(string)
+	stepID, _ := metadata["goal_step_id"].(string)
+	goalID = strings.TrimSpace(goalID)
+	stepID = strings.TrimSpace(stepID)
+	if goalID == "" || stepID == "" || s.app.CommandServices.GoalStepUpdate == nil {
+		return nil
+	}
+	step, err := s.app.CommandServices.GoalStepUpdate(goalID, stepID, action, truncateForWebEvent(detail, 220))
+	if err != nil {
+		s.recordRuntimeLog("error", err.Error())
+		return nil
+	}
+	metadata["goal_step"] = step
+	metadata["steps"] = mergeGoalStepMetadata(metadata["steps"], step)
+	if goals := s.goalsForStatus(); len(goals) > 0 {
+		for _, goalInfo := range goals {
+			if goalInfo.ID == goalID {
+				metadata["description"] = goalInfo.Description
+				metadata["steps"] = goalInfo.Steps
+				return webGoalEventFromGoalInfo(goalInfo)
+			}
+		}
+	}
+	return webGoalEventFromMetadata(metadata, "active")
+}
+
+func mergeGoalStepMetadata(existing any, step commands.GoalStepInfo) []commands.GoalStepInfo {
+	steps, ok := existing.([]commands.GoalStepInfo)
+	if !ok {
+		return []commands.GoalStepInfo{step}
+	}
+	out := append([]commands.GoalStepInfo(nil), steps...)
+	for i := range out {
+		if out[i].ID == step.ID {
+			out[i] = step
+			return out
+		}
+	}
+	return append(out, step)
+}
+
+func (s *webServer) webGoalInfo(goalID string) *commands.GoalInfo {
+	goals := s.goalsForStatus()
+	for i := range goals {
+		if goals[i].ID == goalID {
+			return &goals[i]
+		}
+	}
+	return nil
+}
+
+func (s *webServer) webMessagesForSession(sessionID string) ([]types.Message, error) {
+	if sessionID == "" {
+		return nil, nil
+	}
+	if s.app != nil && s.app.DB != nil {
+		if _, err := s.app.DB.GetSession(sessionID); err != nil {
+			return nil, err
+		}
+		messages, err := s.app.DB.GetMessages(sessionID)
+		if err != nil {
+			return nil, err
+		}
+		return messages, nil
+	}
+	ws := s.getSession(sessionID)
+	ws.mu.Lock()
+	defer ws.mu.Unlock()
+	messages := make([]types.Message, len(ws.messages))
+	copy(messages, ws.messages)
+	return messages, nil
+}
+
+func webGoalEventFromMetadata(metadata map[string]any, status string) map[string]any {
+	if metadata == nil {
+		return nil
+	}
+	id, _ := metadata["goal_id"].(string)
+	if strings.TrimSpace(id) == "" {
+		return nil
+	}
+	description, _ := metadata["description"].(string)
+	sessionID, _ := metadata["session_id"].(string)
+	if restoreID, _ := metadata["restore_session_id"].(string); restoreID != "" {
+		sessionID = restoreID
+	}
+	tokenBudget := 0
+	switch v := metadata["token_budget"].(type) {
+	case int:
+		tokenBudget = v
+	case int64:
+		tokenBudget = int(v)
+	case float64:
+		tokenBudget = int(v)
+	case uint32:
+		tokenBudget = int(v)
+	}
+	return map[string]any{"event": "goal_update", "data": map[string]any{
+		"id":           id,
+		"description":  description,
+		"session_id":   sessionID,
+		"status":       status,
+		"token_budget": tokenBudget,
+		"steps":        metadata["steps"],
+		"resume":       metadata["resume_goal"],
+		"updated_at":   time.Now().Unix(),
+	}}
+}
+
+func webGoalEventFromGoalInfo(info commands.GoalInfo) map[string]any {
+	return map[string]any{"event": "goal_update", "data": map[string]any{
+		"id":             info.ID,
+		"description":    info.Description,
+		"session_id":     info.SessionID,
+		"status":         info.Status,
+		"token_progress": info.TokenProgress,
+		"token_count":    info.TokenCount,
+		"token_budget":   info.TokenBudget,
+		"steps":          info.Steps,
+		"updated_at":     time.Now().Unix(),
+	}}
+}

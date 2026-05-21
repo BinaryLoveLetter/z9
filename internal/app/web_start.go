@@ -1,0 +1,423 @@
+package app
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"log"
+	"net/http"
+	"strings"
+
+	"github.com/alaric-ai/alaric/internal/commands"
+	"github.com/alaric-ai/alaric/internal/harness"
+	"github.com/alaric-ai/alaric/internal/types"
+	"github.com/alaric-ai/alaric/internal/vault"
+)
+
+func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
+	if r.Method != "POST" {
+		http.Error(w, "POST required", http.StatusMethodNotAllowed)
+		return
+	}
+
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
+	var req webStartRequest
+	if err := json.Unmarshal(body, &req); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+	if req.SessionID == "" {
+		sessionID, err := s.ensureWebSession("")
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		req.SessionID = sessionID
+	} else {
+		sessionID, err := s.ensureWebSession(req.SessionID)
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		req.SessionID = sessionID
+	}
+
+	log.Printf("[start] session=%s msg=%q", req.SessionID, vault.ScrubSecrets(req.Message))
+
+	ws := s.getSession(req.SessionID)
+	ws.mu.Lock()
+	plan := s.planWebStart(req.SessionID, ws, req)
+	ws.mu.Unlock()
+	if plan.sessionID != "" && plan.sessionID != req.SessionID {
+		req.SessionID = plan.sessionID
+		ws = s.getSession(req.SessionID)
+	}
+
+	reqID := fmt.Sprintf("req_%d", reqCounter.Add(1))
+	ctx, cancel := context.WithCancel(context.Background())
+	pr := &pollRequest{cancelFn: cancel, sessionID: req.SessionID, metadata: plan.metadata, notifyCh: make(chan struct{}, 64)}
+	s.requests.Store(reqID, pr)
+	pr.appendEvent(webStatusEvent(req.SessionID, ws, true, map[string]any{"turn": 0}))
+	if goalEvt := webGoalEventFromMetadata(plan.metadata, "active"); goalEvt != nil {
+		pr.appendEvent(goalEvt)
+	}
+	if stepEvt := s.startGoalStepRun(plan.metadata); stepEvt != nil {
+		pr.appendEvent(stepEvt)
+	}
+
+	if !plan.runHarness {
+		if stepEvt := s.finishGoalStepRun(plan.metadata, nil); stepEvt != nil {
+			pr.appendEvent(stepEvt)
+		}
+		if plan.updateSession {
+			ws.mu.Lock()
+			ws.messages = plan.sessionMessages
+			ws.mu.Unlock()
+			s.sessions.Store(req.SessionID, ws)
+		}
+		for _, evt := range plan.events {
+			s.recordRuntimeEvent(evt)
+			pr.appendEvent(evt)
+		}
+		pr.appendEvent(webStatusEvent(req.SessionID, ws, false, nil))
+		pr.done.Store(true)
+
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]string{"request_id": reqID, "session_id": req.SessionID})
+		log.Printf("[start] created req=%s", reqID)
+		return
+	}
+
+	h, _, err := s.app.NewHarness(&req.SessionID, s.app.Config.MaxTurns)
+	if err != nil {
+		log.Printf("[start] NewHarness error: %v", err)
+		s.recordRuntimeLog("error", err.Error())
+		if stepEvt := s.finishGoalStepRun(plan.metadata, err); stepEvt != nil {
+			pr.appendEvent(stepEvt)
+		}
+		s.requests.Delete(reqID)
+		cancel()
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	h.SetPermissionRequester(newWebPermissionBrokerWithServer(s, reqID, req.SessionID, pr, ws, s.app.DB))
+
+	go func() {
+		defer func() {
+			pr.done.Store(true)
+			log.Printf("[start] req=%s done", reqID)
+		}()
+
+		go func() {
+			defer h.CloseEvents()
+			msgs, runErr := h.Run(ctx, plan.messages)
+			if runErr != nil {
+				s.finishWebGoalRunState(pr, plan.metadata, runErr)
+				if isGoalAbortError(runErr) {
+					pr.appendEvent(map[string]any{"event": "abort", "data": "Command aborted"})
+					pr.appendEvent(webStatusEvent(req.SessionID, ws, false, nil))
+				} else {
+					errMsg := webFriendlyRuntimeError(runErr.Error())
+					s.recordRuntimeLog("error", errMsg)
+					pr.appendEvent(map[string]any{"event": "error", "data": errMsg})
+					pr.appendEvent(webStatusEvent(req.SessionID, ws, false, nil))
+				}
+			} else {
+				s.finishWebGoalRunState(pr, plan.metadata, nil)
+				ws.mu.Lock()
+				ws.messages = msgs
+				ws.mu.Unlock()
+				s.sessions.Store(req.SessionID, ws)
+				pr.appendEvent(webStatusEvent(req.SessionID, ws, false, nil))
+			}
+		}()
+
+		toolCalls := make(map[string]webToolCallState)
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case event, ok := <-h.Events():
+				if !ok {
+					return
+				}
+				evt := harnessEventToMapWithState(event, toolCalls)
+				if evt != nil {
+					if event.Type == harness.EventToolResult {
+						if data, ok := evt["data"].(map[string]any); ok {
+							if summary, ok := data["test_summary"].(*webTestSummary); ok {
+								s.recordTestHistory(summary)
+							}
+						}
+					}
+					s.recordRuntimeEvent(evt)
+					pr.appendEvent(evt)
+				}
+				statusEvt := webStatusEventForHarness(req.SessionID, ws, event)
+				if statusEvt != nil {
+					pr.appendEvent(statusEvt)
+				}
+				stepEvt := webStepEventForHarness(event)
+				if stepEvt != nil {
+					pr.appendEvent(stepEvt)
+				}
+			}
+		}
+	}()
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(map[string]string{"request_id": reqID, "session_id": req.SessionID})
+	log.Printf("[start] created req=%s", reqID)
+}
+
+// ============================================================================
+// handlePoll — GET 轮询获取事件
+// 参数: ?request_id=xxx&after=0  (after 是上次已消费的事件索引)
+// ============================================================================
+
+func (s *webServer) planWebStart(sessionID string, ws *webSession, req webStartRequest) webStartPlan {
+	messages := make([]types.Message, len(ws.messages))
+	copy(messages, ws.messages)
+
+	makeUserMessage := func(text string) types.Message {
+		return types.Message{
+			Role:  types.RoleUser,
+			Parts: []types.ContentPart{types.TextContent{Text: text}},
+		}
+	}
+
+	input := req.Message
+	trimmed := strings.TrimSpace(input)
+	if !strings.HasPrefix(trimmed, "/") {
+		plan := webStartPlan{
+			runHarness: true,
+			messages:   append(messages, makeUserMessage(input)),
+		}
+		s.attachGoalStepRunMetadata(plan.metadata, &plan, sessionID, req)
+		return plan
+	}
+
+	command, args, ok := s.parseWebSlashCommand(trimmed)
+	if !ok {
+		return webStartPlan{
+			events: []map[string]any{{"event": "error", "data": "command system is not initialized"}},
+		}
+	}
+	if command == nil {
+		name := trimmed
+		if fields := strings.Fields(trimmed); len(fields) > 0 {
+			name = fields[0]
+		}
+		return webStartPlan{
+			events: []map[string]any{{"event": "error", "data": fmt.Sprintf("unknown command: %s", name)}},
+		}
+	}
+
+	result, err := command.Handler.Handle(context.Background(), args, s.webCommandContext(sessionID, ws, messages, trimmed))
+	if err != nil {
+		return webStartPlan{
+			events: []map[string]any{{"event": "error", "data": fmt.Sprintf("command failed: %v", err)}},
+		}
+	}
+
+	if commands.ShouldRunHarness(command.Def, result) {
+		runSessionID := sessionID
+		if restoreID, _ := result.Metadata["restore_session_id"].(string); restoreID != "" {
+			runSessionID = restoreID
+			restored, err := s.webMessagesForSession(restoreID)
+			if err != nil {
+				return webStartPlan{
+					events: []map[string]any{{"event": "error", "data": fmt.Sprintf("restore session failed: %v", err)}},
+				}
+			}
+			messages = restored
+		}
+		plan := webStartPlan{
+			runHarness: true,
+			messages:   append(messages, makeUserMessage(result.Content)),
+			metadata:   result.Metadata,
+			sessionID:  runSessionID,
+		}
+		s.attachGoalStepRunMetadata(plan.metadata, &plan, runSessionID, req)
+		return plan
+	}
+
+	events := make([]map[string]any, 0, 4)
+	updateSession := false
+	sessionMessages := messages
+	if clear, _ := result.Metadata["clear"].(bool); clear {
+		events = append(events, map[string]any{"event": "clear", "data": true})
+		sessionMessages = nil
+		updateSession = true
+		if s.app != nil && s.app.DB != nil {
+			_ = s.app.DB.ClearMessages(sessionID)
+		}
+	}
+	if result.Content != "" && result.Action != commands.ActionCompact && result.Action != commands.ActionAbort {
+		events = append(events,
+			map[string]any{"event": "delta", "data": result.Content},
+			map[string]any{"event": "content_done", "data": result.Content},
+		)
+	}
+	if result.Action == commands.ActionCompact {
+		events = append(events, map[string]any{"event": "compact", "data": result.Content})
+	}
+	if result.Action == commands.ActionAbort {
+		events = append(events, map[string]any{"event": "exit", "data": result.Content})
+	}
+	return webStartPlan{
+		events:          events,
+		updateSession:   updateSession,
+		sessionMessages: sessionMessages,
+	}
+}
+
+func (s *webServer) attachGoalStepRunMetadata(metadata map[string]any, plan *webStartPlan, sessionID string, req webStartRequest) {
+	if plan == nil {
+		return
+	}
+	goalID := strings.TrimSpace(req.GoalID)
+	stepID := strings.TrimSpace(req.GoalStepID)
+	if goalID == "" || stepID == "" {
+		return
+	}
+	if metadata == nil {
+		metadata = map[string]any{}
+	}
+	metadata["goal_id"] = goalID
+	metadata["goal_step_id"] = stepID
+	metadata["goal_step_run"] = true
+	metadata["goal_step_source"] = strings.TrimSpace(req.Source)
+	if _, ok := metadata["session_id"]; !ok && strings.TrimSpace(sessionID) != "" {
+		metadata["session_id"] = sessionID
+	}
+	if _, ok := metadata["description"]; !ok {
+		if goalInfo := s.webGoalInfo(goalID); goalInfo != nil {
+			metadata["description"] = goalInfo.Description
+			metadata["steps"] = goalInfo.Steps
+		}
+	}
+	plan.metadata = metadata
+}
+
+func (s *webServer) parseWebSlashCommand(input string) (*commands.Command, []string, bool) {
+	if s.app == nil || s.app.CommandRegistry == nil {
+		return nil, nil, false
+	}
+	fields := strings.Fields(input)
+	if len(fields) == 0 {
+		return nil, nil, true
+	}
+	cmd, ok := s.app.CommandRegistry.Get(fields[0])
+	if !ok {
+		return nil, fields[1:], true
+	}
+	return cmd, fields[1:], true
+}
+
+func (s *webServer) webCommandContext(sessionID string, ws *webSession, messages []types.Message, input string) commands.CommandContext {
+	workingDir := ""
+	services := (*commands.ServiceContext)(nil)
+	if s.app != nil {
+		if s.app.CommandServices != nil {
+			svcCopy := *s.app.CommandServices
+			services = &svcCopy
+		}
+		if s.app.Config != nil {
+			workingDir = s.app.Config.WorkingDir
+		}
+	}
+	if services != nil {
+		if services.WorkingDir != "" {
+			workingDir = services.WorkingDir
+		}
+		services.OnCompact = func() error {
+			return s.compactWebSession(sessionID, ws)
+		}
+	}
+	return commands.CommandContext{
+		SessionID:  sessionID,
+		WorkingDir: workingDir,
+		Input:      input,
+		Messages:   messages,
+		Services:   services,
+	}
+}
+
+func (s *webServer) compactWebSession(sessionID string, ws *webSession) error {
+	if ws == nil {
+		ws = s.getSession(sessionID)
+	}
+	if len(ws.messages) == 0 {
+		return nil
+	}
+	summary := types.Message{
+		Role: types.RoleSystem,
+		Parts: []types.ContentPart{types.TextContent{
+			Text: summarizeWebMessages(ws.messages),
+		}},
+	}
+	keepFrom := webCompactKeepFrom(ws.messages, 5)
+	recent := append([]types.Message(nil), ws.messages[keepFrom:]...)
+	ws.messages = append([]types.Message{summary}, recent...)
+	s.sessions.Store(sessionID, ws)
+	if s.app != nil && s.app.DB != nil {
+		if err := s.app.DB.ClearMessages(sessionID); err != nil {
+			return err
+		}
+		for i := range ws.messages {
+			ws.messages[i].SessionID = sessionID
+			if err := s.app.DB.SaveMessage(&ws.messages[i]); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
+}
+
+func webCompactKeepFrom(messages []types.Message, keepUsers int) int {
+	if keepUsers <= 0 {
+		return len(messages)
+	}
+	userCount := 0
+	for i := len(messages) - 1; i >= 0; i-- {
+		if messages[i].Role == types.RoleUser {
+			userCount++
+			if userCount >= keepUsers {
+				return i
+			}
+		}
+	}
+	return len(messages)
+}
+
+func summarizeWebMessages(messages []types.Message) string {
+	var sb strings.Builder
+	sb.WriteString(fmt.Sprintf("[context compact summary]\n%d earlier messages were compacted.\n", len(messages)))
+	for i, msg := range messages {
+		if i >= 8 {
+			sb.WriteString("...\n")
+			break
+		}
+		for _, part := range msg.Parts {
+			if text, ok := part.(types.TextContent); ok {
+				content := text.Text
+				if len(content) > 160 {
+					content = content[:160] + "..."
+				}
+				sb.WriteString(fmt.Sprintf("[%s] %s\n", msg.Role, content))
+			}
+		}
+	}
+	return sb.String()
+}
+
+// ============================================================================
+// handleStream — SSE 流式端点 (替代轮询)
+// ============================================================================

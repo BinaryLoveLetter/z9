@@ -1,0 +1,799 @@
+package app
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"runtime"
+	"sort"
+	"strings"
+	"unicode/utf8"
+
+	"github.com/alaric-ai/alaric/internal/vault"
+)
+
+func (s *webServer) handleWorkspaceTree(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	root := s.webWorkingDir()
+	out := webWorkspaceTree{Root: root, Entries: []webWorkspaceEntry{}}
+	if strings.TrimSpace(root) == "" {
+		out.Error = "working directory unavailable"
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+	absRoot, err := filepath.Abs(root)
+	if err != nil {
+		out.Error = err.Error()
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+	count := 0
+	entries, truncated := webWorkspaceEntries(absRoot, "", 0, &count)
+	out.OK = true
+	out.Root = absRoot
+	out.Entries = entries
+	out.EntryCount = count
+	out.Truncated = truncated || count >= webWorkspaceEntryLimit
+	json.NewEncoder(w).Encode(out)
+}
+
+func (s *webServer) handleWorkspaceFile(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	root := s.webWorkingDir()
+	abs, rel, err := safeWorkspaceRelPath(root, r.URL.Query().Get("path"))
+	out := webWorkspaceFile{Path: rel, Lines: []string{}}
+	if err != nil {
+		w.WriteHeader(http.StatusBadRequest)
+		out.Error = err.Error()
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+	info, err := os.Stat(abs)
+	if err != nil {
+		w.WriteHeader(http.StatusNotFound)
+		out.Error = err.Error()
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+	out.Name = info.Name()
+	out.Size = info.Size()
+	if info.IsDir() {
+		w.WriteHeader(http.StatusBadRequest)
+		out.Error = "directories cannot be previewed"
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+	if webWorkspaceSkipRel(rel) || webWorkspaceSkipName(info.Name()) || info.Size() > webWorkspaceFileSizeLimit {
+		w.WriteHeader(http.StatusForbidden)
+		out.Error = "file is blocked from Web preview"
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+	data, err := os.ReadFile(abs)
+	if err != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+		out.Error = err.Error()
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+	if webWorkspaceIsBinary(data) {
+		w.WriteHeader(http.StatusForbidden)
+		out.Error = "binary files cannot be previewed"
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+	text, redacted := webSafeContent(string(data))
+	lines, truncated := webPreviewLines(text, webWorkspaceFileLineLimit)
+	canEdit := !redacted && !truncated
+	out.OK = true
+	out.Path = rel
+	out.Name = info.Name()
+	out.Hash = webWorkspaceContentHash(data)
+	out.Lines = lines
+	out.LineCount = len(lines)
+	out.Truncated = truncated
+	out.Redacted = redacted
+	out.CanEdit = canEdit
+	if canEdit {
+		out.Content = string(data)
+	} else if redacted {
+		out.EditBlockedReason = "预览已脱敏，请用本地编辑器修改"
+	} else if truncated {
+		out.EditBlockedReason = "文件过长或行过长，请用本地编辑器修改"
+	}
+	json.NewEncoder(w).Encode(out)
+}
+
+func (s *webServer) handleWorkspaceSearch(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	root := s.webWorkingDir()
+	query := strings.TrimSpace(r.URL.Query().Get("q"))
+	out := webWorkspaceSearch{Query: query, Results: []webWorkspaceSearchResult{}}
+	if query == "" {
+		w.WriteHeader(http.StatusBadRequest)
+		out.Error = "query is required"
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+	if len([]rune(query)) < 2 {
+		w.WriteHeader(http.StatusBadRequest)
+		out.Error = "query must be at least 2 characters"
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+	absRoot, err := filepath.Abs(root)
+	if err != nil || strings.TrimSpace(root) == "" {
+		w.WriteHeader(http.StatusBadRequest)
+		if err != nil {
+			out.Error = err.Error()
+		} else {
+			out.Error = "working directory unavailable"
+		}
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+	out.Results, out.Scanned, out.Truncated = webWorkspaceSearchFiles(absRoot, query)
+	out.OK = true
+	out.Count = len(out.Results)
+	json.NewEncoder(w).Encode(out)
+}
+
+func (s *webServer) handleWorkspaceOpen(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	type request struct {
+		Path string `json:"path"`
+	}
+	var req request
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil && err != io.EOF {
+		http.Error(w, "invalid request", http.StatusBadRequest)
+		return
+	}
+	root := s.webWorkingDir()
+	abs, rel, err := safeWorkspaceRelPath(root, req.Path)
+	out := webWorkspaceOpenResponse{Path: rel}
+	if err != nil {
+		w.WriteHeader(http.StatusBadRequest)
+		out.Error = err.Error()
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+	if err := webWorkspaceOpenAllowed(abs, rel); err != nil {
+		w.WriteHeader(http.StatusForbidden)
+		out.Error = err.Error()
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+	editor, err := openWorkspacePath(abs)
+	if err != nil {
+		w.WriteHeader(http.StatusBadRequest)
+		out.Error = err.Error()
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+	out.OK = true
+	out.Path = rel
+	out.Editor = editor
+	out.Message = "Opened " + rel
+	json.NewEncoder(w).Encode(out)
+}
+
+func (s *webServer) handleWorkspaceSave(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var req webWorkspaceSaveRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil && err != io.EOF {
+		http.Error(w, "invalid request", http.StatusBadRequest)
+		return
+	}
+	root := s.webWorkingDir()
+	abs, rel, err := safeWorkspaceRelPath(root, req.Path)
+	out := webWorkspaceSaveResponse{Path: rel}
+	if err != nil {
+		w.WriteHeader(http.StatusBadRequest)
+		out.Error = err.Error()
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+	// base_hash is optional (React frontend does not compute hashes)
+	if req.BaseHash != "" {
+		// Future: verify hash to prevent overwriting external changes
+	}
+	info, err := os.Stat(abs)
+	if err != nil {
+		w.WriteHeader(http.StatusNotFound)
+		out.Error = err.Error()
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+	out.Size = info.Size()
+	if info.IsDir() {
+		w.WriteHeader(http.StatusBadRequest)
+		out.Error = "directories cannot be edited from Web"
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+	if webWorkspaceSkipRel(rel) || webWorkspaceSkipName(info.Name()) || info.Size() > webWorkspaceFileSizeLimit {
+		w.WriteHeader(http.StatusForbidden)
+		out.Error = "file is blocked from Web editing"
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+	current, err := os.ReadFile(abs)
+	if err != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+		out.Error = err.Error()
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+	if webWorkspaceIsBinary(current) {
+		w.WriteHeader(http.StatusForbidden)
+		out.Error = "binary files cannot be edited from Web"
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+	currentHash := webWorkspaceContentHash(current)
+	out.Hash = currentHash
+	// Only check hash conflict if client provided a base_hash (React frontend doesn't)
+	if req.BaseHash != "" && !strings.EqualFold(strings.TrimSpace(req.BaseHash), currentHash) {
+		w.WriteHeader(http.StatusConflict)
+		out.Error = "file changed outside Web; reload before saving"
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+	if _, redacted := webSafeContent(string(current)); redacted {
+		w.WriteHeader(http.StatusForbidden)
+		out.Error = "files with redacted preview cannot be edited from Web"
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+	next := []byte(req.Content)
+	if len(next) > webWorkspaceFileSizeLimit {
+		w.WriteHeader(http.StatusRequestEntityTooLarge)
+		out.Error = "content is too large for Web editing"
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+	if webWorkspaceIsBinary(next) {
+		w.WriteHeader(http.StatusForbidden)
+		out.Error = "binary content cannot be saved from Web"
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+	if _, redacted := webSafeContent(req.Content); redacted {
+		w.WriteHeader(http.StatusForbidden)
+		out.Error = "content looks like it contains a secret; use a local editor instead"
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+	if err := os.WriteFile(abs, next, info.Mode().Perm()); err != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+		out.Error = err.Error()
+		json.NewEncoder(w).Encode(out)
+		return
+	}
+	out.OK = true
+	out.Path = rel
+	out.Hash = webWorkspaceContentHash(next)
+	out.Size = int64(len(next))
+	out.Message = "Saved " + rel
+	json.NewEncoder(w).Encode(out)
+}
+
+func webWorkspaceEntries(root, rel string, depth int, count *int) ([]webWorkspaceEntry, bool) {
+	if count == nil || *count >= webWorkspaceEntryLimit || depth > webWorkspaceMaxDepth {
+		return []webWorkspaceEntry{}, true
+	}
+	abs := filepath.Join(root, filepath.FromSlash(rel))
+	dirEntries, err := os.ReadDir(abs)
+	if err != nil {
+		return []webWorkspaceEntry{}, false
+	}
+	sort.Slice(dirEntries, func(i, j int) bool {
+		ia, _ := dirEntries[i].Info()
+		ja, _ := dirEntries[j].Info()
+		pi := webWorkspacePriority(dirEntries[i].Name())
+		pj := webWorkspacePriority(dirEntries[j].Name())
+		if pi != pj {
+			return pi < pj
+		}
+		if ia != nil && ja != nil && ia.IsDir() != ja.IsDir() {
+			return ia.IsDir()
+		}
+		return strings.ToLower(dirEntries[i].Name()) < strings.ToLower(dirEntries[j].Name())
+	})
+	out := []webWorkspaceEntry{}
+	truncated := false
+	seen := 0
+	for _, de := range dirEntries {
+		if *count >= webWorkspaceEntryLimit {
+			truncated = true
+			break
+		}
+		if seen >= webWorkspaceDirEntryLimit {
+			truncated = true
+			break
+		}
+		name := de.Name()
+		childRel := strings.Trim(strings.ReplaceAll(filepath.ToSlash(filepath.Join(rel, name)), "\\", "/"), "/")
+		if webWorkspaceSkipName(name) || webWorkspaceSkipRel(childRel) {
+			continue
+		}
+		info, err := de.Info()
+		if err != nil {
+			continue
+		}
+		seen++
+		*count++
+		item := webWorkspaceEntry{
+			Name:       name,
+			Path:       childRel,
+			Type:       "file",
+			Size:       info.Size(),
+			ModifiedAt: info.ModTime().Unix(),
+		}
+		if info.IsDir() {
+			item.Type = "dir"
+			if depth < webWorkspaceMaxDepth {
+				children, childTruncated := webWorkspaceEntries(root, childRel, depth+1, count)
+				item.Children = children
+				item.Truncated = childTruncated
+				truncated = truncated || childTruncated
+			} else {
+				item.Truncated = true
+				truncated = true
+			}
+		}
+		out = append(out, item)
+	}
+	return out, truncated
+}
+
+func webWorkspaceSearchFiles(root, query string) ([]webWorkspaceSearchResult, int, bool) {
+	query = strings.ToLower(strings.TrimSpace(query))
+	results := []webWorkspaceSearchResult{}
+	scanned := 0
+	truncated := false
+	if query == "" {
+		return results, scanned, false
+	}
+	_ = filepath.WalkDir(root, func(abs string, de os.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		if abs == root {
+			return nil
+		}
+		rel, relErr := filepath.Rel(root, abs)
+		if relErr != nil {
+			return nil
+		}
+		rel = filepath.ToSlash(rel)
+		name := de.Name()
+		if de.IsDir() {
+			if webWorkspaceSkipName(name) || webWorkspaceSkipRel(rel) {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if scanned >= webWorkspaceSearchFileLimit || len(results) >= webWorkspaceSearchResultLimit {
+			truncated = true
+			return filepath.SkipAll
+		}
+		if webWorkspaceSkipName(name) || webWorkspaceSkipRel(rel) {
+			return nil
+		}
+		info, infoErr := de.Info()
+		if infoErr != nil || info.Size() > webWorkspaceFileSizeLimit {
+			return nil
+		}
+		data, readErr := os.ReadFile(abs)
+		if readErr != nil || webWorkspaceIsBinary(data) {
+			return nil
+		}
+		scanned++
+		text, redacted := webSafeContent(string(data))
+		lines := strings.Split(text, "\n")
+		if len(lines) > webWorkspaceFileLineLimit {
+			lines = lines[:webWorkspaceFileLineLimit]
+		}
+		for i, line := range lines {
+			if strings.Contains(strings.ToLower(line), query) {
+				results = append(results, webWorkspaceSearchResult{
+					Path:       rel,
+					Name:       name,
+					Line:       i + 1,
+					Preview:    webWorkspaceSearchPreview(line, webWorkspaceSearchLineLimit),
+					Redacted:   redacted,
+					ModifiedAt: info.ModTime().Unix(),
+				})
+				if len(results) >= webWorkspaceSearchResultLimit {
+					truncated = true
+					return filepath.SkipAll
+				}
+			}
+		}
+		return nil
+	})
+	return results, scanned, truncated
+}
+
+func webWorkspaceSearchPreview(line string, limit int) string {
+	line = strings.TrimSpace(line)
+	if limit <= 0 || len([]rune(line)) <= limit {
+		return line
+	}
+	runes := []rune(line)
+	return string(runes[:limit]) + "..."
+}
+
+func safeWorkspaceRelPath(root, rel string) (string, string, error) {
+	if strings.TrimSpace(root) == "" {
+		return "", "", fmt.Errorf("working directory unavailable")
+	}
+	absRoot, err := filepath.Abs(root)
+	if err != nil {
+		return "", "", err
+	}
+	rel = strings.TrimSpace(strings.ReplaceAll(rel, "\\", "/"))
+	rel = strings.TrimPrefix(rel, "/")
+	if rel == "" || rel == "." {
+		return "", "", fmt.Errorf("path is required")
+	}
+	clean := filepath.Clean(filepath.FromSlash(rel))
+	if clean == "." || strings.HasPrefix(clean, "..") || filepath.IsAbs(clean) {
+		return "", "", fmt.Errorf("path escapes workspace")
+	}
+	abs := filepath.Join(absRoot, clean)
+	abs, err = filepath.Abs(abs)
+	if err != nil {
+		return "", "", err
+	}
+	relToRoot, err := filepath.Rel(absRoot, abs)
+	if err != nil || strings.HasPrefix(relToRoot, "..") || relToRoot == ".." || filepath.IsAbs(relToRoot) {
+		return "", "", fmt.Errorf("path escapes workspace")
+	}
+	return abs, filepath.ToSlash(relToRoot), nil
+}
+
+func webWorkspaceSkipName(name string) bool {
+	lower := strings.ToLower(strings.TrimSpace(name))
+	if lower == "" {
+		return true
+	}
+	if lower == ".git" || lower == ".idea" || lower == ".vscode" || lower == ".trae" || lower == "node_modules" || lower == "vendor" || lower == "dist" || lower == "build" || lower == "coverage" {
+		return true
+	}
+	if lower == "claude-code-rebuilt" || lower == "codex" || lower == "opencode" {
+		return true
+	}
+	if lower == ".alaric.toml" || strings.HasPrefix(lower, ".alaric.local") || lower == ".alaric.toml" {
+		return true
+	}
+	if lower == ".env" || strings.HasPrefix(lower, ".env.") || strings.HasSuffix(lower, ".env") {
+		return true
+	}
+	blockedExt := map[string]struct{}{
+		".exe": {}, ".dll": {}, ".so": {}, ".dylib": {}, ".bin": {}, ".db": {}, ".sqlite": {}, ".sqlite3": {},
+		".log": {}, ".key": {}, ".pem": {}, ".p12": {}, ".pfx": {}, ".crt": {}, ".cer": {},
+		".zip": {}, ".tar": {}, ".gz": {}, ".tgz": {}, ".rar": {}, ".7z": {},
+		".png": {}, ".jpg": {}, ".jpeg": {}, ".gif": {}, ".webp": {}, ".ico": {}, ".pdf": {},
+	}
+	_, blocked := blockedExt[filepath.Ext(lower)]
+	return blocked
+}
+
+func webWorkspacePriority(name string) int {
+	lower := strings.ToLower(strings.TrimSpace(name))
+	switch lower {
+	case "internal", "cmd", "docs":
+		return 0
+	case "go.mod", "go.sum", "readme.md":
+		return 1
+	}
+	if strings.HasPrefix(lower, ".") {
+		return 8
+	}
+	return 5
+}
+
+func webWorkspaceSkipRel(rel string) bool {
+	rel = strings.Trim(strings.ReplaceAll(rel, "\\", "/"), "/")
+	if rel == "" {
+		return false
+	}
+	for _, part := range strings.Split(rel, "/") {
+		if webWorkspaceSkipName(part) {
+			return true
+		}
+		lower := strings.ToLower(part)
+		if strings.Contains(lower, "apikey") || strings.Contains(lower, "api_key") || strings.Contains(lower, "secret") || strings.Contains(lower, "token") || strings.Contains(lower, "password") {
+			return true
+		}
+	}
+	return false
+}
+
+func webWorkspaceIsBinary(data []byte) bool {
+	if len(data) == 0 {
+		return false
+	}
+	limit := len(data)
+	if limit > 4096 {
+		limit = 4096
+	}
+	for _, b := range data[:limit] {
+		if b == 0 {
+			return true
+		}
+	}
+	return !utf8.Valid(data[:limit])
+}
+
+func webWorkspaceContentHash(data []byte) string {
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])
+}
+
+func webWorkspaceOpenAllowed(abs, rel string) error {
+	info, err := os.Stat(abs)
+	if err != nil {
+		return err
+	}
+	if info.IsDir() {
+		return fmt.Errorf("directories cannot be opened from Web")
+	}
+	if webWorkspaceSkipRel(rel) || webWorkspaceSkipName(info.Name()) || info.Size() > webWorkspaceFileSizeLimit {
+		return fmt.Errorf("file is blocked from Web open")
+	}
+	data, err := os.ReadFile(abs)
+	if err != nil {
+		return err
+	}
+	if webWorkspaceIsBinary(data) {
+		return fmt.Errorf("binary files cannot be opened from Web")
+	}
+	return nil
+}
+
+func openWorkspacePath(abs string) (string, error) {
+	editor := strings.TrimSpace(os.Getenv("Z9_EDITOR"))
+	if editor != "" {
+		parts := strings.Fields(editor)
+		if len(parts) == 0 {
+			return "", fmt.Errorf("Z9_EDITOR is empty")
+		}
+		args := append([]string{}, parts[1:]...)
+		args = append(args, abs)
+		if err := startWorkspaceEditorCommand(parts[0], args...); err != nil {
+			return parts[0], err
+		}
+		return parts[0], nil
+	}
+	switch runtime.GOOS {
+	case "windows":
+		if err := startWorkspaceEditorCommand("rundll32.exe", "url.dll,FileProtocolHandler", abs); err != nil {
+			return "default", err
+		}
+		return "default", nil
+	case "darwin":
+		if err := startWorkspaceEditorCommand("open", abs); err != nil {
+			return "open", err
+		}
+		return "open", nil
+	default:
+		if err := startWorkspaceEditorCommand("xdg-open", abs); err != nil {
+			return "xdg-open", err
+		}
+		return "xdg-open", nil
+	}
+}
+
+func webSafeContent(text string) (string, bool) {
+	original := text
+	text = vault.ScrubSecrets(text)
+	return text, text != original
+}
+
+func webPreviewLines(text string, limit int) ([]string, bool) {
+	if limit <= 0 {
+		return []string{}, strings.TrimSpace(text) != ""
+	}
+	text = strings.ReplaceAll(text, "\r\n", "\n")
+	text = strings.ReplaceAll(text, "\r", "\n")
+	parts := strings.Split(text, "\n")
+	truncated := len(parts) > limit
+	if truncated {
+		parts = parts[:limit]
+	}
+	for i := range parts {
+		if len([]rune(parts[i])) > 260 {
+			parts[i] = truncateForWebEvent(parts[i], 260)
+			truncated = true
+		}
+	}
+	return parts, truncated
+}
+
+func webGitDiffFor(workingDir, rel, requestedSource string) (string, string, error) {
+	if strings.TrimSpace(workingDir) == "" {
+		return "", "", fmt.Errorf("working directory unavailable")
+	}
+	if strings.TrimSpace(rel) == "" {
+		return "", "", fmt.Errorf("path is required")
+	}
+	source := strings.ToLower(strings.TrimSpace(requestedSource))
+	if source == "" {
+		source = "auto"
+	}
+	switch source {
+	case "auto":
+		if diff, _, err := webGitDiffFor(workingDir, rel, "worktree"); err == nil {
+			return diff, "worktree", nil
+		}
+		if diff, _, err := webGitDiffFor(workingDir, rel, "staged"); err == nil {
+			return diff, "staged", nil
+		}
+		if diff, _, err := webGitDiffFor(workingDir, rel, "untracked"); err == nil {
+			return diff, "untracked", nil
+		}
+		return "", "", fmt.Errorf("no diff available")
+	case "worktree":
+		if diff, err := runGitSummaryCommand(workingDir, "diff", "--no-ext-diff", "--unified=4", "--", rel); err == nil && strings.TrimSpace(diff) != "" {
+			return diff, "worktree", nil
+		}
+		return "", "", fmt.Errorf("no worktree diff available")
+	case "staged":
+		if diff, err := runGitSummaryCommand(workingDir, "diff", "--cached", "--no-ext-diff", "--unified=4", "--", rel); err == nil && strings.TrimSpace(diff) != "" {
+			return diff, "staged", nil
+		}
+		return "", "", fmt.Errorf("no staged diff available")
+	case "untracked":
+		status, err := runGitSummaryCommand(workingDir, "status", "--porcelain", "--", rel)
+		if err != nil || !strings.HasPrefix(strings.TrimSpace(status), "??") {
+			return "", "", fmt.Errorf("no untracked diff available")
+		}
+		abs := filepath.Join(workingDir, filepath.FromSlash(rel))
+		data, readErr := os.ReadFile(abs)
+		if readErr != nil {
+			return "", "", readErr
+		}
+		if int64(len(data)) > webWorkspaceFileSizeLimit || webWorkspaceIsBinary(data) {
+			return "", "", fmt.Errorf("untracked file is too large or binary")
+		}
+		text := strings.ReplaceAll(string(data), "\r\n", "\n")
+		var sb strings.Builder
+		sb.WriteString("diff --git a/")
+		sb.WriteString(rel)
+		sb.WriteString(" b/")
+		sb.WriteString(rel)
+		sb.WriteString("\n--- /dev/null\n+++ b/")
+		sb.WriteString(rel)
+		sb.WriteString("\n")
+		for _, line := range strings.Split(text, "\n") {
+			sb.WriteString("+")
+			sb.WriteString(line)
+			sb.WriteString("\n")
+		}
+		return sb.String(), "untracked", nil
+	default:
+		return "", "", fmt.Errorf("invalid diff source")
+	}
+}
+
+func parseWebGitDiffLines(diff string, limit int) ([]webPermissionDiffLine, bool) {
+	lines := []webPermissionDiffLine{}
+	truncated := false
+	for _, raw := range strings.Split(diff, "\n") {
+		line := strings.TrimRight(raw, "\r")
+		if strings.TrimSpace(line) == "" || strings.HasPrefix(line, "diff --git ") || strings.HasPrefix(line, "index ") || strings.HasPrefix(line, "new file mode ") {
+			continue
+		}
+		kind := "context"
+		text := line
+		switch {
+		case strings.HasPrefix(line, "+") && !strings.HasPrefix(line, "+++"):
+			kind = "add"
+			text = strings.TrimPrefix(line, "+")
+		case strings.HasPrefix(line, "-") && !strings.HasPrefix(line, "---"):
+			kind = "remove"
+			text = strings.TrimPrefix(line, "-")
+		case strings.HasPrefix(line, "@@"):
+			text = line
+		case strings.HasPrefix(line, " "):
+			text = strings.TrimPrefix(line, " ")
+		}
+		if strings.HasPrefix(line, "---") || strings.HasPrefix(line, "+++") {
+			text = line
+		}
+		if len([]rune(text)) > 260 {
+			text = truncateForWebEvent(text, 260)
+			truncated = true
+		}
+		if len(lines) >= limit {
+			truncated = true
+			continue
+		}
+		lines = append(lines, webPermissionDiffLine{Type: kind, Text: text})
+	}
+	return lines, truncated
+}
+
+func webGitDiffStats(diff string) (int, int) {
+	added := 0
+	removed := 0
+	for _, raw := range strings.Split(diff, "\n") {
+		line := strings.TrimRight(raw, "\r")
+		switch {
+		case strings.HasPrefix(line, "+") && !strings.HasPrefix(line, "+++"):
+			added++
+		case strings.HasPrefix(line, "-") && !strings.HasPrefix(line, "---"):
+			removed++
+		}
+	}
+	return added, removed
+}
+
+func webGitDiffSourcesFor(workingDir, rel string) []webGitDiffSource {
+	sources := []string{"worktree", "staged", "untracked"}
+	out := make([]webGitDiffSource, 0, len(sources))
+	for _, source := range sources {
+		item := webGitDiffSource{Source: source}
+		diff, _, err := webGitDiffFor(workingDir, rel, source)
+		if err != nil {
+			item.Error = err.Error()
+			out = append(out, item)
+			continue
+		}
+		text, redacted := webSafeContent(diff)
+		lines, truncated := parseWebGitDiffLines(text, webWorkspaceDiffLineLimit)
+		added, removed := webGitDiffStats(text)
+		item.Available = true
+		item.Added = added
+		item.Removed = removed
+		item.Lines = len(lines)
+		item.Truncated = truncated
+		item.Redacted = redacted
+		out = append(out, item)
+	}
+	return out
+}
+
+func webGitDiffCompareFor(sources []webGitDiffSource) webGitDiffCompare {
+	out := webGitDiffCompare{Available: []webGitDiffSource{}}
+	parts := []string{}
+	for _, source := range sources {
+		if !source.Available {
+			continue
+		}
+		out.Available = append(out.Available, source)
+		parts = append(parts, fmt.Sprintf("%s +%d/-%d", source.Source, source.Added, source.Removed))
+	}
+	if len(parts) > 0 {
+		out.Summary = strings.Join(parts, " / ")
+	}
+	return out
+}

@@ -1,0 +1,484 @@
+package app
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/alaric-ai/alaric/internal/commands"
+	"github.com/alaric-ai/alaric/internal/config"
+	"github.com/alaric-ai/alaric/internal/provider"
+	"github.com/alaric-ai/alaric/internal/types"
+	"github.com/alaric-ai/alaric/internal/vault"
+)
+
+func (s *webServer) recordRuntimeLog(kind, message string) {
+	if s == nil {
+		return
+	}
+	kind = strings.TrimSpace(kind)
+	message = webRuntimeLogMessage(message)
+	if kind == "" || message == "" {
+		return
+	}
+
+	s.logsMu.Lock()
+	defer s.logsMu.Unlock()
+	s.logs = append(s.logs, webRuntimeLogEntry{Kind: kind, Message: message, At: time.Now()})
+	if extra := len(s.logs) - webRuntimeLogLimit; extra > 0 {
+		s.logs = append([]webRuntimeLogEntry(nil), s.logs[extra:]...)
+	}
+}
+
+func (s *webServer) recordRuntimeEvent(evt map[string]any) {
+	if s == nil || evt == nil {
+		return
+	}
+	name, _ := evt["event"].(string)
+	switch name {
+	case "error":
+		s.recordRuntimeLog("error", fmt.Sprintf("%v", evt["data"]))
+	case "budget":
+		s.recordRuntimeLog("error", fmt.Sprintf("%v", evt["data"]))
+	}
+}
+
+func (s *webServer) recordTestHistory(summary *webTestSummary) {
+	if s == nil || summary == nil {
+		return
+	}
+	s.ensureHistoryLoaded()
+	item := webHistoryTestRun{
+		Command:  truncateForWebEvent(webRuntimeLogMessage(summary.Command), 160),
+		Status:   truncateForWebEvent(summary.Status, 40),
+		Packages: sanitizeWebTestPackages(summary.Packages, 12),
+		Failures: sanitizeWebStrings(summary.Failures, webTestFailureLimit, 240),
+		At:       time.Now().UnixMilli(),
+	}
+	if item.Status == "" {
+		item.Status = "unknown"
+	}
+	s.historyMu.Lock()
+	s.history.TestRuns = append([]webHistoryTestRun{item}, s.history.TestRuns...)
+	if len(s.history.TestRuns) > webHistoryTestLimit {
+		s.history.TestRuns = append([]webHistoryTestRun(nil), s.history.TestRuns[:webHistoryTestLimit]...)
+	}
+	s.history.UpdatedAt = item.At
+	history := sanitizeWebHistorySummary(s.history)
+	s.historyMu.Unlock()
+	s.saveHistorySummary(history)
+}
+
+func (s *webServer) recordDiagnosticsHistory(list []commands.LSPDiagnostic) {
+	if s == nil || len(list) == 0 {
+		return
+	}
+	s.ensureHistoryLoaded()
+	now := time.Now().UnixMilli()
+	items := make([]webHistoryDiagnostic, 0, len(list))
+	for _, diag := range list {
+		item := webHistoryDiagnostic{
+			File:     truncateForWebEvent(webRuntimeLogMessage(diag.File), 180),
+			Line:     diag.Line,
+			Column:   diag.Column,
+			Severity: truncateForWebEvent(diag.Severity, 40),
+			Message:  truncateForWebEvent(webRuntimeLogMessage(diag.Message), 240),
+			At:       now,
+		}
+		if item.File == "" && item.Message == "" {
+			continue
+		}
+		items = append(items, item)
+		if len(items) >= webHistoryDiagnosticLimit {
+			break
+		}
+	}
+	if len(items) == 0 {
+		return
+	}
+	s.historyMu.Lock()
+	seen := make(map[string]struct{}, len(items)+len(s.history.Diagnostics))
+	merged := make([]webHistoryDiagnostic, 0, len(items)+len(s.history.Diagnostics))
+	for _, item := range items {
+		key := webHistoryDiagnosticKey(item)
+		if _, ok := seen[key]; ok {
+			continue
+		}
+		seen[key] = struct{}{}
+		merged = append(merged, item)
+	}
+	for _, item := range s.history.Diagnostics {
+		key := webHistoryDiagnosticKey(item)
+		if _, ok := seen[key]; ok {
+			continue
+		}
+		seen[key] = struct{}{}
+		merged = append(merged, item)
+	}
+	s.history.Diagnostics = merged
+	if len(s.history.Diagnostics) > webHistoryDiagnosticLimit {
+		s.history.Diagnostics = append([]webHistoryDiagnostic(nil), s.history.Diagnostics[:webHistoryDiagnosticLimit]...)
+	}
+	s.history.UpdatedAt = now
+	history := sanitizeWebHistorySummary(s.history)
+	s.historyMu.Unlock()
+	s.saveHistorySummary(history)
+}
+
+func webHistoryDiagnosticKey(item webHistoryDiagnostic) string {
+	return strings.Join([]string{
+		item.File,
+		strconv.Itoa(item.Line),
+		strconv.Itoa(item.Column),
+		item.Severity,
+		item.Message,
+	}, "\x00")
+}
+
+func (s *webServer) historySummary() webHistorySummary {
+	out := webHistorySummary{TestRuns: []webHistoryTestRun{}, Diagnostics: []webHistoryDiagnostic{}}
+	if s == nil {
+		return out
+	}
+	s.ensureHistoryLoaded()
+	s.historyMu.Lock()
+	defer s.historyMu.Unlock()
+	out.UpdatedAt = s.history.UpdatedAt
+	out.TestRuns = append([]webHistoryTestRun(nil), s.history.TestRuns...)
+	out.Diagnostics = append([]webHistoryDiagnostic(nil), s.history.Diagnostics...)
+	return out
+}
+
+func (s *webServer) ensureHistoryLoaded() {
+	if s == nil {
+		return
+	}
+	s.historyMu.Lock()
+	if s.historyLoaded {
+		s.historyMu.Unlock()
+		return
+	}
+	s.historyLoaded = true
+	s.historyMu.Unlock()
+
+	history, err := s.loadHistorySummary()
+	if err != nil {
+		return
+	}
+	history = sanitizeWebHistorySummary(history)
+
+	s.historyMu.Lock()
+	defer s.historyMu.Unlock()
+	if len(s.history.TestRuns) == 0 {
+		s.history.TestRuns = history.TestRuns
+	}
+	if len(s.history.Diagnostics) == 0 {
+		s.history.Diagnostics = history.Diagnostics
+	}
+	if history.UpdatedAt > s.history.UpdatedAt {
+		s.history.UpdatedAt = history.UpdatedAt
+	}
+}
+
+func (s *webServer) loadHistorySummary() (webHistorySummary, error) {
+	path := s.historyStorePath()
+	if path == "" {
+		return webHistorySummary{}, fmt.Errorf("history store path unavailable")
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return webHistorySummary{}, err
+	}
+	var store webHistoryStoreFile
+	if err := json.Unmarshal(data, &store); err != nil {
+		return webHistorySummary{}, err
+	}
+	if store.Version != 1 {
+		return webHistorySummary{}, fmt.Errorf("unsupported history version")
+	}
+	return store.History, nil
+}
+
+func (s *webServer) saveHistorySummary(history webHistorySummary) {
+	path := s.historyStorePath()
+	if path == "" {
+		return
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		return
+	}
+	store := webHistoryStoreFile{
+		Version: 1,
+		Project: truncateForWebEvent(webRuntimeLogMessage(s.webWorkingDir()), 240),
+		History: sanitizeWebHistorySummary(history),
+	}
+	data, err := json.MarshalIndent(store, "", "  ")
+	if err != nil {
+		return
+	}
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, data, 0600); err != nil {
+		return
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		_ = os.WriteFile(path, data, 0600)
+		_ = os.Remove(tmp)
+	}
+}
+
+func (s *webServer) historyStorePath() string {
+	if s == nil {
+		return ""
+	}
+	dataDir := ""
+	if s.cfg != nil && strings.TrimSpace(s.cfg.DataDir) != "" {
+		dataDir = s.cfg.DataDir
+	} else if s.app != nil && s.app.Config != nil && strings.TrimSpace(s.app.Config.DataDir) != "" {
+		dataDir = s.app.Config.DataDir
+	}
+	if strings.TrimSpace(dataDir) == "" {
+		return ""
+	}
+	project := strings.TrimSpace(s.webWorkingDir())
+	if project == "" {
+		return ""
+	}
+	sum := sha256.Sum256([]byte(filepath.Clean(project)))
+	name := hex.EncodeToString(sum[:])[:16] + ".json"
+	return filepath.Join(dataDir, "web-history", name)
+}
+
+func sanitizeWebHistorySummary(in webHistorySummary) webHistorySummary {
+	out := webHistorySummary{TestRuns: []webHistoryTestRun{}, Diagnostics: []webHistoryDiagnostic{}, UpdatedAt: in.UpdatedAt}
+	for i, run := range in.TestRuns {
+		if i >= webHistoryTestLimit {
+			break
+		}
+		item := webHistoryTestRun{
+			Command:  truncateForWebEvent(webRuntimeLogMessage(run.Command), 160),
+			Status:   truncateForWebEvent(run.Status, 40),
+			Packages: sanitizeWebTestPackages(run.Packages, 12),
+			Failures: sanitizeWebStrings(run.Failures, webTestFailureLimit, 240),
+			At:       run.At,
+		}
+		if item.Status == "" {
+			item.Status = "unknown"
+		}
+		if item.At == 0 {
+			item.At = in.UpdatedAt
+		}
+		if item.At > out.UpdatedAt {
+			out.UpdatedAt = item.At
+		}
+		out.TestRuns = append(out.TestRuns, item)
+	}
+	for i, diag := range in.Diagnostics {
+		if i >= webHistoryDiagnosticLimit {
+			break
+		}
+		item := webHistoryDiagnostic{
+			File:     truncateForWebEvent(webRuntimeLogMessage(diag.File), 180),
+			Line:     diag.Line,
+			Column:   diag.Column,
+			Severity: truncateForWebEvent(diag.Severity, 40),
+			Message:  truncateForWebEvent(webRuntimeLogMessage(diag.Message), 240),
+			At:       diag.At,
+		}
+		if item.File == "" && item.Message == "" {
+			continue
+		}
+		if item.At == 0 {
+			item.At = in.UpdatedAt
+		}
+		if item.At > out.UpdatedAt {
+			out.UpdatedAt = item.At
+		}
+		out.Diagnostics = append(out.Diagnostics, item)
+	}
+	return out
+}
+
+func sanitizeWebTestPackages(in []webTestPackageInfo, limit int) []webTestPackageInfo {
+	if limit <= 0 || len(in) == 0 {
+		return nil
+	}
+	if len(in) > limit {
+		in = in[:limit]
+	}
+	out := make([]webTestPackageInfo, 0, len(in))
+	for _, pkg := range in {
+		out = append(out, webTestPackageInfo{
+			Package:  truncateForWebEvent(webRuntimeLogMessage(pkg.Package), 180),
+			Status:   truncateForWebEvent(pkg.Status, 40),
+			Duration: truncateForWebEvent(pkg.Duration, 40),
+		})
+	}
+	return out
+}
+
+func sanitizeWebStrings(in []string, limit, textLimit int) []string {
+	if limit <= 0 || len(in) == 0 {
+		return nil
+	}
+	if len(in) > limit {
+		in = in[:limit]
+	}
+	out := make([]string, 0, len(in))
+	for _, item := range in {
+		text := truncateForWebEvent(webRuntimeLogMessage(item), textLimit)
+		if text != "" {
+			out = append(out, text)
+		}
+	}
+	return out
+}
+
+func webRuntimeLogMessage(message string) string {
+	message = strings.Join(strings.Fields(strings.TrimSpace(message)), " ")
+	if message == "" {
+		return ""
+	}
+	message = vault.ScrubSecrets(message)
+	runes := []rune(message)
+	if len(runes) > webRuntimeLogMaxLen {
+		message = string(runes[:webRuntimeLogMaxLen]) + "..."
+	}
+	return message
+}
+
+func webFriendlyRuntimeError(message string) string {
+	message = webRuntimeLogMessage(message)
+	if message == "" {
+		return ""
+	}
+	lower := strings.ToLower(message)
+	if strings.Contains(lower, "401") || strings.Contains(lower, "authentication fails") || strings.Contains(lower, "authentication failed") || strings.Contains(lower, "unauthorized") {
+		return "服务商认证失败。请检查当前进程可读取的服务商 API Key 环境变量，然后重启 Web 服务。"
+	}
+	return message
+}
+
+func (s *webServer) runtimeLogSummary(hooks commands.HookSummary) webLogSummary {
+	out := webLogSummary{RecentErrors: []string{}}
+	if len(hooks.Recent) > 0 {
+		last := hooks.Recent[0]
+		out.LastHook = strings.TrimSpace(strings.Join([]string{last.EventName, last.Outcome, last.Error}, " "))
+	}
+	if s == nil {
+		return out
+	}
+
+	s.requests.Range(func(_, val any) bool {
+		pr, ok := val.(*pollRequest)
+		if !ok || pr == nil {
+			return true
+		}
+		pr.mu.Lock()
+		out.RecentPermissions += len(pr.permissions)
+		pr.mu.Unlock()
+		return true
+	})
+
+	s.logsMu.Lock()
+	entries := append([]webRuntimeLogEntry(nil), s.logs...)
+	s.logsMu.Unlock()
+	for i := len(entries) - 1; i >= 0; i-- {
+		entry := entries[i]
+		switch entry.Kind {
+		case "error":
+			if len(out.RecentErrors) < 5 {
+				out.RecentErrors = append(out.RecentErrors, entry.Message)
+			}
+		case "permission":
+			if out.LastPermission == "" {
+				out.LastPermission = entry.Message
+			}
+		}
+	}
+	return out
+}
+
+func (s *webServer) sessionRuntimeStats(sessionID string) *webSessionRuntimeStats {
+	if s.app == nil || s.app.DB == nil || sessionID == "" {
+		return nil
+	}
+	database := s.app.DB
+	session, err := database.GetSession(sessionID)
+	if err != nil || session == nil {
+		return nil
+	}
+	stats := &webSessionRuntimeStats{
+		MessageCount: int(session.MessageCount),
+		TokensUsed:   session.PromptTokens + session.CompletionTokens,
+	}
+	events, err := database.ListSessionEvents(sessionID, types.SessionEventFilter{Limit: 500})
+	if err == nil {
+		for _, evt := range events {
+			switch evt.Type {
+			case types.SessionEventAgentMessage:
+				stats.TurnCount++
+			case types.SessionEventAgentToolUse:
+				stats.ToolCallCount++
+			case types.SessionEventError:
+				stats.ErrorCount++
+			}
+		}
+	}
+	threads, err := database.ListAgentThreads(sessionID)
+	if err == nil {
+		stats.AgentThreads = len(threads)
+	}
+	return stats
+}
+
+func webCredentialSummaryFor(cfg *config.Config) webCredentialSummary {
+	out := webCredentialSummary{Provider: "unknown", Source: "unknown", Message: "凭据状态不可用"}
+	if cfg == nil {
+		return out
+	}
+	providerName := cfg.DefaultProvider
+	out.Provider = string(providerName)
+	pcfg, ok := cfg.Providers[providerName]
+	if !ok {
+		out.Message = "服务商尚未初始化"
+		return out
+	}
+	for _, d := range provider.DetectableProviders {
+		if d.Provider == providerName {
+			out.EnvVar = d.EnvAPIKey
+			break
+		}
+	}
+	if out.EnvVar == "" {
+		out.Source = "not required"
+		out.Loaded = true
+		out.Message = "当前服务商不需要 API Key"
+		return out
+	}
+	if strings.TrimSpace(pcfg.APIKey) != "" {
+		out.Loaded = true
+		out.Source = "process"
+		if strings.TrimSpace(os.Getenv(out.EnvVar)) != "" {
+			out.Source = "environment"
+			out.Message = out.EnvVar + " 已加载到当前 Web 进程"
+		} else {
+			out.Message = "凭据已从配置加载，但当前 Web 进程看不到对应环境变量"
+		}
+		return out
+	}
+	if strings.TrimSpace(os.Getenv(out.EnvVar)) != "" {
+		out.Loaded = true
+		out.Source = "environment"
+		out.Message = out.EnvVar + " 可用于当前 Web 进程"
+		return out
+	}
+	out.Source = "missing"
+	out.Message = out.EnvVar + " 未加载到当前 Web 进程。请在本地设置后重启 Web 服务。"
+	return out
+}

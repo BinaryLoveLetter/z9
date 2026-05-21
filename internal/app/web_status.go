@@ -1,0 +1,217 @@
+package app
+
+import (
+	"encoding/json"
+	"net/http"
+	"strings"
+
+	"github.com/alaric-ai/alaric/internal/commands"
+)
+
+func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+
+	// Handle POST actions (shell, memory, etc.)
+	if r.Method == "POST" {
+		var action struct {
+			Action  string `json:"action"`
+			Command string `json:"command"`
+			Key     string `json:"key"`
+			Value   string `json:"value"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&action); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
+		switch action.Action {
+		case "shell":
+			if action.Command == "" {
+				json.NewEncoder(w).Encode(map[string]string{"error": "command required"})
+				return
+			}
+			out, err := runShellCmd(s.app.Config.WorkingDir, action.Command)
+			if err != nil {
+				json.NewEncoder(w).Encode(map[string]string{"error": err.Error(), "output": out})
+			} else {
+				json.NewEncoder(w).Encode(map[string]string{"output": out})
+			}
+			return
+		case "pick_folder":
+			path, err := nativeFolderPicker()
+			if err != nil {
+				json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
+			} else {
+				json.NewEncoder(w).Encode(map[string]string{"path": path})
+			}
+			return
+		case "update_memory":
+			if s.app != nil && s.app.DB != nil && action.Key != "" {
+				s.app.DB.WriteChronicle(action.Key+": "+action.Value, "memory", "manual", 3)
+			}
+			json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
+			return
+		case "delete_memory":
+			if s.app != nil && s.app.DB != nil && action.Key != "" {
+				s.app.DB.WriteChronicle(action.Key+": __deleted__", "memory", "manual", 99)
+			}
+			json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
+			return
+		}
+	}
+
+	sessionID := strings.TrimSpace(r.URL.Query().Get("session_id"))
+
+	type commandInfo struct {
+		Name         string `json:"name"`
+		Description  string `json:"description"`
+		Type         string `json:"type"`
+		Category     string `json:"category"`
+		ArgumentHint string `json:"argument_hint"`
+		WhenToUse    string `json:"when_to_use"`
+		Priority     int    `json:"priority"`
+	}
+	type statusInfo struct {
+		Model           string                        `json:"model"`
+		Provider        string                        `json:"provider"`
+		WorkingDir      string                        `json:"working_dir"`
+		PermissionMode  string                        `json:"permission_mode"`
+		SandboxLevel    string                        `json:"sandbox_level"`
+		MaxTurns        int                           `json:"max_turns"`
+		Commands        []commandInfo                 `json:"commands"`
+		Hooks           commands.HookSummary          `json:"hooks"`
+		Skills          commands.SkillSummary         `json:"skills"`
+		Sandbox         commands.SandboxSummary       `json:"sandbox"`
+		LSP             commands.LSPSummary           `json:"lsp"`
+		MCP             commands.MCPSummary           `json:"mcp"`
+		GoalScheduler   commands.GoalSchedulerSummary `json:"goal_scheduler"`
+		Goals           []commands.GoalInfo           `json:"goals"`
+		Git             webGitSummary                 `json:"git"`
+		Logs            webLogSummary                 `json:"logs"`
+		AgentGovernance webAgentGovernance            `json:"agent_governance"`
+		Memories        []webMemoryItem               `json:"memories"`
+		Credentials     webCredentialSummary          `json:"credentials"`
+		History         webHistorySummary             `json:"history"`
+		SessionStats    *webSessionRuntimeStats       `json:"session_stats,omitempty"`
+	}
+
+	out := statusInfo{
+		Model:          "unknown",
+		Provider:       "unknown",
+		PermissionMode: "default",
+		SandboxLevel:   "unknown",
+		Hooks: commands.HookSummary{
+			ByEvent:  map[string]int{},
+			Handlers: []commands.HookHandlerInfo{},
+			Recent:   []commands.HookDiagnostic{},
+		},
+		Skills: commands.SkillSummary{
+			ByScope: map[string]int{},
+			Skills:  []commands.SkillInfo{},
+		},
+		Sandbox:         commands.SandboxSummary{Level: "unknown", Driver: "unknown"},
+		LSP:             commands.LSPSummary{},
+		MCP:             commands.MCPSummary{Servers: []commands.MCPServerInfo{}},
+		GoalScheduler:   commands.GoalSchedulerSummary{State: "stopped"},
+		Goals:           []commands.GoalInfo{},
+		Git:             webGitSummary{Branch: "unknown", Files: []webGitFileSummary{}},
+		Logs:            webLogSummary{RecentErrors: []string{}},
+		AgentGovernance: s.agentGovernanceForSession(sessionID),
+		Memories:        s.loadMemoriesForStatus(),
+		Credentials:     webCredentialSummaryFor(s.cfg),
+		History:         webHistorySummary{TestRuns: []webHistoryTestRun{}, Diagnostics: []webHistoryDiagnostic{}},
+	}
+	if s.cfg != nil {
+		if s.cfg.WorkingDir != "" {
+			out.WorkingDir = s.cfg.WorkingDir
+		}
+		if s.cfg.DefaultModel != "" {
+			out.Model = string(s.cfg.DefaultModel)
+		}
+		if s.cfg.DefaultProvider != "" {
+			out.Provider = string(s.cfg.DefaultProvider)
+		}
+		if s.cfg.PermissionMode != "" {
+			out.PermissionMode = string(s.cfg.PermissionMode)
+		}
+		if s.cfg.MaxTurns > 0 {
+			out.MaxTurns = s.cfg.MaxTurns
+		}
+		if s.cfg.SandboxEnabled {
+			out.SandboxLevel = "enabled"
+		} else {
+			out.SandboxLevel = "disabled"
+		}
+	}
+	if s.app != nil && s.app.CommandServices != nil {
+		svc := s.app.CommandServices
+		out.Model = string(svc.DefaultModel)
+		out.Provider = string(svc.DefaultProvider)
+		out.WorkingDir = svc.WorkingDir
+		out.PermissionMode = string(svc.PermissionMode)
+		out.SandboxLevel = svc.SandboxLevel
+		out.MaxTurns = svc.MaxTurns
+		if svc.HookSummary != nil {
+			out.Hooks = svc.HookSummary()
+		}
+		if svc.SkillSummary != nil {
+			out.Skills = svc.SkillSummary()
+		}
+		if svc.SandboxSummary != nil {
+			out.Sandbox = svc.SandboxSummary()
+		}
+		if svc.LSPSummary != nil {
+			out.LSP = svc.LSPSummary()
+		}
+		if svc.MCPSummary != nil {
+			out.MCP = svc.MCPSummary()
+		}
+		if svc.GoalScheduler != nil {
+			out.GoalScheduler = svc.GoalScheduler()
+		}
+		if svc.GoalList != nil {
+			out.Goals = svc.GoalList()
+		}
+	}
+	if s.app != nil && s.app.HookEngine != nil && out.Hooks.TotalHandlers == 0 && len(out.Hooks.Recent) == 0 {
+		out.Hooks = hookSummaryForCommands(s.app.HookEngine)
+	}
+	if s.app != nil && s.app.SkillManager != nil && out.Skills.TotalSkills == 0 && len(out.Skills.Skills) == 0 {
+		out.Skills = skillSummaryForCommands(s.app.SkillManager)
+	}
+	if s.app != nil && s.app.SandboxManager != nil {
+		out.SandboxLevel = s.app.SandboxManager.Level().String()
+		out.Sandbox = sandboxSummaryForCommands(s.app.SandboxManager)
+	}
+	if s.app != nil && s.app.LSPManager != nil && out.LSP.ActiveServers == 0 && len(out.LSP.OpenFiles) == 0 {
+		out.LSP = lspSummaryForCommands(s.app.LSPManager)
+	}
+	if s.app != nil && s.app.MCPManager != nil && out.MCP.Configured == 0 && len(out.MCP.Servers) == 0 {
+		out.MCP = mcpSummaryForCommands(s.app.MCPManager)
+	}
+	if s.app != nil && s.app.CommandRegistry != nil {
+		for _, def := range s.app.CommandRegistry.List() {
+			out.Commands = append(out.Commands, commandInfo{
+				Name:         def.Name,
+				Description:  def.Description,
+				Type:         string(def.Type),
+				Category:     string(def.Category),
+				ArgumentHint: def.ArgumentHint,
+				WhenToUse:    def.WhenToUse,
+				Priority:     def.Priority,
+			})
+		}
+	}
+	out.Git = webGitSummaryFor(out.WorkingDir)
+	out.Logs = s.runtimeLogSummary(out.Hooks)
+	out.AgentGovernance = s.agentGovernanceForSession(sessionID)
+	if sessionID != "" && s.app != nil && s.app.DB != nil {
+		out.SessionStats = s.sessionRuntimeStats(sessionID)
+	}
+	out.Credentials = webCredentialSummaryFor(s.cfg)
+	if len(out.LSP.Diagnostics) > 0 {
+		s.recordDiagnosticsHistory(out.LSP.Diagnostics)
+	}
+	out.History = s.historySummary()
+
+	json.NewEncoder(w).Encode(out)
+}

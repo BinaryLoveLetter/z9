@@ -546,3 +546,24 @@
 #### Current position
 - Phase 3 first slice is complete.
 - Next optimization slice should continue splitting `internal/app/web.go` by workspace/status/goal/template domains, then move to `internal/commands/commands.go`.
+
+### 2026-05-21 - Optimization Phase 3 slice 2: web domain split
+
+#### Completed
+- Split miscellaneous Web handlers into `internal/app/web_misc_handlers.go`.
+- Split workspace and git diff Web logic into `internal/app/web_workspace.go`.
+- Split Goal HTTP handlers and Goal event helpers into `internal/app/web_goal.go`.
+- Split status endpoint and status/history helpers into `internal/app/web_status.go` and `internal/app/web_status_helpers.go`.
+- Split SSE/poll/abort/permission runtime handlers into `internal/app/web_runtime.go`.
+- Split harness event mapping and test summary helpers into `internal/app/web_events.go`.
+- Split Web start/slash-command planning and compact flow into `internal/app/web_start.go`.
+
+#### Verification
+- `go test -count=1 ./internal/app`
+- `go test -short -count=1 ./...`
+- `go vet ./...`
+- `go build ./...`
+
+#### Current position
+- `internal/app/web.go` is reduced to the server/type/router/template core plus shared constants.
+- Remaining Phase 3 cleanup can focus on extracting the inline template/front-end asset boundary, or proceed to Phase 4 command package splitting.
