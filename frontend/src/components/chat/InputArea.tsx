@@ -9,6 +9,7 @@ import { createSSEStream, pollEvents, showDesktopNotification } from '../../serv
 import ContextHints from './ContextHints'
 import { getCustomCommands } from '../inspector/CommandsTab'
 import AutocompleteDropdown from './composer/AutocompleteDropdown'
+import { buildCustomCommands, builtinFrontendCommands, frontendOnlyCommands, getAutocompleteItems, getMatchingCommands, getMatchingFiles } from './composer/autocomplete'
 import ComposerInputBar from './composer/ComposerInputBar'
 import type { FileMention, PendingAutocomplete, SlashCommand } from './composer/types'
 
@@ -312,24 +313,11 @@ export default function InputArea() {
     el.style.height = Math.min(el.scrollHeight, 200) + 'px'
   }
 
-  // Frontend-only commands (immediate execution, no backend needed)
-  const frontendOnlyCommands: string[] = ['copy', 'export', 'zen']
-
-  const builtinFrontendCommands: SlashCommand[] = [
-    { name: 'copy', description: '复制最后一条 AI 回复到剪贴板', type: 'slash' },
-    { name: 'export', description: '导出当前对话为 Markdown 文件', type: 'slash' },
-    { name: 'zen', description: '切换 Zen 模式（全屏沉浸编码）', type: 'slash' },
-  ]
-
   // Compute matching items — backend commands first, frontend-only appended
-  const matchingFiles = acOpen === 'file'
-    ? fileList.filter((f) => f.name.toLowerCase().includes(acQuery) || f.path.toLowerCase().includes(acQuery)).slice(0, 10)
-    : []
-  const customCommands: SlashCommand[] = getCustomCommands().map((c) => ({ name: c.name, description: c.description || '自定义命令', type: 'slash' as const }))
+  const matchingFiles = getMatchingFiles(acOpen, fileList, acQuery)
+  const customCommands: SlashCommand[] = buildCustomCommands(getCustomCommands())
   const allCommands = [...builtinFrontendCommands, ...customCommands, ...slashCommands]
-  const matchingCommands = acOpen === 'slash'
-    ? (acQuery ? allCommands.filter((c) => c.name.includes(acQuery)) : allCommands).slice(0, 8)
-    : []
+  const matchingCommands = getMatchingCommands(acOpen, allCommands, acQuery)
 
   // Execute frontend-only commands (copy/export/zen)
   const executeFrontendCommand = (name: string) => {
@@ -410,7 +398,7 @@ export default function InputArea() {
   }, [pendingAutocomplete]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // --- handleKeyDown with unified autocomplete nav ---
-  const acItems = acOpen === 'file' ? matchingFiles : acOpen === 'slash' ? matchingCommands : []
+  const acItems = getAutocompleteItems(acOpen, matchingFiles, matchingCommands)
   const handleKeyDown = (e: React.KeyboardEvent) => {
     // Autocomplete keyboard nav
     if (acOpen && acItems.length > 0) {

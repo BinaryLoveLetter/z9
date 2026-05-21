@@ -529,6 +529,24 @@
 #### Secret handling
 - No real API key, token, password, bearer value, or private value was written.
 
+### 2026-05-21 - Optimization Phase 8B slice 3: autocomplete helper extraction
+
+#### Completed
+- Added `frontend/src/components/chat/composer/autocomplete.ts` for pure autocomplete helpers.
+- Moved built-in frontend command definitions and matching-file/matching-command derivation out of `InputArea.tsx`.
+- Kept keyboard navigation, mouse selection, command execution, and file mention insertion behavior unchanged.
+
+#### Verification
+- `cd frontend && npm run lint`
+- `cd frontend && npm run build`
+
+#### Current position
+- Phase 8B composer split now has UI and pure autocomplete derivation separated.
+- Next recommended slice is extracting composer command actions or event shortcuts before touching submit/stream handling.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
+
 ### 2026-05-21 - Optimization Phase 8B slice 2: composer input bar extraction
 
 #### Completed
