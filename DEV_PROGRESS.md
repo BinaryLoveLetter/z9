@@ -725,3 +725,28 @@
 
 #### Secret handling
 - No real API key, token, password, bearer value, or private value was written.
+
+### 2026-05-21 - Optimization Phase 8A slice 2: LeftTree lint cleanup
+
+#### Completed
+- Cleaned `frontend/src/components/layout/LeftTree.tsx`:
+  - removed unused icon imports,
+  - replaced `any` session response parsing with a typed `SessionResponse`,
+  - added the missing `setSessions` effect dependency,
+  - replaced an empty catch block with an explicit no-op.
+- Cleaned two remaining low-risk warnings:
+  - `frontend/src/components/chat/ChatView.tsx` empty catch block,
+  - `frontend/src/components/layout/RightPanel.tsx` unused settings import.
+- Current frontend lint baseline moved from 33 warnings to 24 warnings.
+
+#### Verification
+- `cd frontend && npm run lint`
+- `cd frontend && npm run build`
+- `git diff --check`
+
+#### Current position
+- Phase 8A low-risk cleanup is effectively complete.
+- Remaining warnings are React hooks structural warnings and should be handled by focused component refactors, starting with `CommandCenter`, `InputArea`, or `AgentsTab`.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.

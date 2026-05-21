@@ -3,7 +3,6 @@ import { api } from '../../services/api'
 import TabBar from '../editor/TabBar'
 import MonacoEditor from '../editor/MonacoEditor'
 import { useCallback } from 'react'
-import { useSettingsStore } from '../../store/settingsStore'
 
 export default function RightPanel() {
   const { openTabs, activeTab, diagnostics, updateTabContent, setDiagnostics } = useWorkspaceStore()

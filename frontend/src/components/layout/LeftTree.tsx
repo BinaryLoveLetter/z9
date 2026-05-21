@@ -5,11 +5,19 @@ import { useChatStore } from '../../store/chatStore'
 import type { Session } from '../../store/sessionStore'
 import { api } from '../../services/api'
 import { appConfirm } from '../common/AppDialog'
+
+interface SessionResponse {
+  id?: string
+  title?: string
+  message_count?: number
+  created_at?: string
+  updated_at?: string
+}
 import {
   MessageSquare, FolderGit2, GitBranch, Target,
   Bug, Terminal, Zap, Bot, Brain, Plug, BookOpen,
   DollarSign, Code2, FileText, Activity, Clock, Key, Shield,
-  ChevronRight, ChevronDown, Plus, FolderOpen, Search, X, Archive, Undo, Trash2, Sparkles
+  ChevronRight, ChevronDown, Plus, Search, Archive, Undo, Trash2
 } from 'lucide-react'
 
 const NAV_ITEMS = [
@@ -55,7 +63,21 @@ export default function LeftTree() {
   const [archivedIds, setArchivedIds] = useState<string[]>(getArch)
   const toggleArchive = (id: string) => { setArchivedIds((p) => { const n = p.includes(id) ? p.filter((x) => x !== id) : [...p, id]; localStorage.setItem('alaric-archived', JSON.stringify(n)); return n }) }
 
-  useEffect(() => { api.get('/sessions').then((d) => { if (Array.isArray(d)) setSessions((d as any[]).map((s: any) => ({ id: String(s.id || ''), title: String(s.title || 'Untitled'), messageCount: Number(s.message_count || 0), createdAt: String(s.created_at || ''), updatedAt: String(s.updated_at || '') }))) }).catch(() => {}) }, [])
+  useEffect(() => {
+    api.get<SessionResponse[]>('/sessions')
+      .then((d) => {
+        if (Array.isArray(d)) {
+          setSessions(d.map((s) => ({
+            id: String(s.id || ''),
+            title: String(s.title || 'Untitled'),
+            messageCount: Number(s.message_count || 0),
+            createdAt: String(s.created_at || ''),
+            updatedAt: String(s.updated_at || ''),
+          })))
+        }
+      })
+      .catch(() => undefined)
+  }, [setSessions])
 
   const toggle = (id: string) => setExpanded((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n })
   const filtered = sessions.filter((s: Session) => { const a = archivedIds.includes(s.id); if (!showArchived && a) return false; if (showArchived && !a) return false; return s.title.toLowerCase().includes(search.toLowerCase()) })
@@ -96,7 +118,7 @@ export default function LeftTree() {
               <span className="flex-1 truncate">{s.title || 'Untitled'}</span>
               <span className="text-xs opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-0.5 ml-1" style={{ fontSize: '9px' }}>
                 <button onClick={(e) => { e.stopPropagation(); toggleArchive(s.id) }} style={{ color: archivedIds.includes(s.id) ? 'var(--green)' : 'var(--text2)' }}>{archivedIds.includes(s.id) ? <Undo size={9} /> : <Archive size={9} />}</button>
-                <button onClick={async (e) => { e.stopPropagation(); if (!(await appConfirm('删除 "' + (s.title || 'Untitled') + '"？', '删除'))) return; try { await api.delete('/session?id=' + s.id); setSessions(sessions.filter((x) => x.id !== s.id)); if (s.id === currentSessionId) useChatStore.getState().clearMessages() } catch {} }} style={{ color: 'var(--red)' }}><Trash2 size={9} /></button>
+                <button onClick={async (e) => { e.stopPropagation(); if (!(await appConfirm('删除 "' + (s.title || 'Untitled') + '"？', '删除'))) return; try { await api.delete('/session?id=' + s.id); setSessions(sessions.filter((x) => x.id !== s.id)); if (s.id === currentSessionId) useChatStore.getState().clearMessages() } catch { /* ignore */ } }} style={{ color: 'var(--red)' }}><Trash2 size={9} /></button>
               </span>
             </button>
           ))}
