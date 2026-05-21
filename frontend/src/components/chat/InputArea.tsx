@@ -12,7 +12,8 @@ import AutocompleteDropdown from './composer/AutocompleteDropdown'
 import { buildCustomCommands, builtinFrontendCommands, frontendOnlyCommands, getAutocompleteItems, getMatchingCommands, getMatchingFiles } from './composer/autocomplete'
 import ComposerInputBar from './composer/ComposerInputBar'
 import { runFrontendCommand } from './composer/frontendCommands'
-import type { FileMention, PendingAutocomplete, SlashCommand } from './composer/types'
+import type { PendingAutocomplete, SlashCommand } from './composer/types'
+import { useComposerResources } from './composer/useComposerResources'
 
 export default function InputArea() {
   const { input, setInput, running, setRunning, addMessage, setCurReq, setStreaming, setTurnCount, messages } = useChatStore()
@@ -21,34 +22,11 @@ export default function InputArea() {
   const hasOpenTabs = Object.keys(openTabs).length > 0
 
   // Autocomplete state (unified for / commands and @ files)
-  const [slashCommands, setSlashCommands] = useState<SlashCommand[]>([])
-  const [fileList, setFileList] = useState<FileMention[]>([])
+  const { slashCommands, fileList } = useComposerResources()
   const [acOpen, setAcOpen] = useState<'slash' | 'file' | null>(null)
   const [acIndex, setAcIndex] = useState(0)
   const [acQuery, setAcQuery] = useState('')
   const [pendingAutocomplete, setPendingAutocomplete] = useState<PendingAutocomplete | null>(null)
-
-  // Load commands and file tree on mount
-  useEffect(() => {
-    api.get<{ commands?: SlashCommand[] }>('/status').then((data) => {
-      if (data.commands) setSlashCommands(data.commands.filter((c) => c.type === 'slash' || c.type === 'prompt'))
-    }).catch(() => {})
-    // Load file tree for @ mentions
-    api.get<{ entries?: Array<{ name: string; path: string; is_dir: boolean; children?: unknown[] }> }>('/workspace/tree')
-      .then((data) => {
-        if (data.entries) {
-          const flat: FileMention[] = []
-          const walk = (entries: typeof data.entries) => {
-            for (const e of entries || []) {
-              flat.push({ name: e.name, path: e.path, isDir: e.is_dir })
-              if (e.children) walk(e.children as typeof data.entries)
-            }
-          }
-          walk(data.entries)
-          setFileList(flat)
-        }
-      }).catch(() => {})
-  }, [])
 
   const doSend = useCallback(async () => {
     const text = input.trim()

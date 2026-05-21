@@ -529,6 +529,24 @@
 #### Secret handling
 - No real API key, token, password, bearer value, or private value was written.
 
+### 2026-05-21 - Optimization Phase 8B slice 5: composer resource hook extraction
+
+#### Completed
+- Added `frontend/src/components/chat/composer/useComposerResources.ts`.
+- Moved slash command and workspace tree loading out of `InputArea.tsx`.
+- Kept autocomplete state, insertion, keyboard navigation, and submit flow in `InputArea.tsx`.
+
+#### Verification
+- `cd frontend && npm run lint`
+- `cd frontend && npm run build`
+
+#### Current position
+- Phase 8B has reduced `InputArea.tsx` to the remaining interaction and submit orchestration.
+- Next recommended slice is extracting keyboard shortcut/event wiring or autocomplete insertion helpers, leaving stream submission for the final split.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
+
 ### 2026-05-21 - Optimization Phase 8B slice 4: frontend command action extraction
 
 #### Completed
