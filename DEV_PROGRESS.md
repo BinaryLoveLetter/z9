@@ -1,5 +1,23 @@
 # Alaric - 开发进度
 
+### 2026-05-22 - Web base route smoke coverage
+
+#### Completed
+- Added a `NewTestHandler`-level smoke that exercises the real HTTP mux and middleware instead of calling handlers directly.
+- Verified `/ping` returns `ok` with security headers when requested as a local host URL.
+- Verified `/api/status` returns the configured app basics, and `/api/session/new` plus `/api/session` round-trip through the DB-backed Web session path.
+
+#### Verification
+- `go test -count=1 ./internal/app -run "TestNewTestHandlerCoreHTTPSmoke|TestHandleReleaseChecklistPostSelectedWebSmoke|TestHandleReleaseChecklistGet|TestHandleReleaseChecklistPostRejectsUnknownID"`
+- `go test -count=1 ./internal/app -run "TestNewTestHandlerCoreHTTPSmoke|TestHandleReleaseChecklist|TestHandleAgentRun(CreatesThreadsAndThreadsAPIReadsBack|DryRun|GovernanceRejection|MissingTask|NoApp|MethodNotAllowed)"`
+- `git diff --check`
+
+#### Current position
+- The HTTP base surface is now smoke-tested at the mux level, and the main Web flows remain covered by targeted success-path regressions.
+- Remaining high-value readiness work is the release checklist run-all HTTP smoke and, if needed, a final real-browser or deployed-server smoke.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
 ### 2026-05-22 - Web Agent run success-flow smoke coverage
 
 #### Completed

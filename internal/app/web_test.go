@@ -2940,6 +2940,95 @@ func TestWebDisplayURL(t *testing.T) {
 	}
 }
 
+func TestNewTestHandlerCoreHTTPSmoke(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+	workingDir := t.TempDir()
+	svc := &commands.ServiceContext{
+		WorkingDir:      workingDir,
+		DefaultModel:    types.ModelID("smoke-model"),
+		DefaultProvider: types.ProviderLocal,
+		MaxTurns:        5,
+	}
+	reg := commands.NewRegistry()
+	reg.RegisterAll(commands.BuiltinCommands(svc))
+	cfg := &config.Config{
+		WorkingDir:      workingDir,
+		DefaultModel:    types.ModelID("smoke-model"),
+		DefaultProvider: types.ProviderLocal,
+		MaxTurns:        5,
+	}
+	handler := NewTestHandler(&App{
+		DB:              database,
+		Config:          cfg,
+		CommandRegistry: reg,
+		CommandServices: svc,
+		AgentRegistry:   agent.NewRegistry(),
+	}, cfg)
+
+	pingRR := httptest.NewRecorder()
+	handler.ServeHTTP(pingRR, httptest.NewRequest(http.MethodGet, "http://127.0.0.1/ping", nil))
+	if pingRR.Code != http.StatusOK || strings.TrimSpace(pingRR.Body.String()) != "ok" {
+		t.Fatalf("unexpected /ping response: status=%d body=%q", pingRR.Code, pingRR.Body.String())
+	}
+	if got := pingRR.Header().Get("X-Content-Type-Options"); got != "nosniff" {
+		t.Fatalf("security header missing on /ping: %q", got)
+	}
+
+	statusRR := httptest.NewRecorder()
+	handler.ServeHTTP(statusRR, httptest.NewRequest(http.MethodGet, "http://127.0.0.1/api/status", nil))
+	if statusRR.Code != http.StatusOK {
+		t.Fatalf("unexpected /api/status response: status=%d body=%s", statusRR.Code, statusRR.Body.String())
+	}
+	var status struct {
+		Model      string `json:"model"`
+		Provider   string `json:"provider"`
+		WorkingDir string `json:"working_dir"`
+		MaxTurns   int    `json:"max_turns"`
+	}
+	if err := json.NewDecoder(statusRR.Body).Decode(&status); err != nil {
+		t.Fatalf("decode status response: %v", err)
+	}
+	if status.Model != "smoke-model" || status.Provider != string(types.ProviderLocal) || status.WorkingDir != workingDir || status.MaxTurns != 5 {
+		t.Fatalf("unexpected status payload: %#v", status)
+	}
+
+	newSessionRR := httptest.NewRecorder()
+	handler.ServeHTTP(newSessionRR, httptest.NewRequest(http.MethodPost, "http://127.0.0.1/api/session/new", strings.NewReader(`{"title":"Mux Smoke"}`)))
+	if newSessionRR.Code != http.StatusOK {
+		t.Fatalf("unexpected /api/session/new response: status=%d body=%s", newSessionRR.Code, newSessionRR.Body.String())
+	}
+	var created struct {
+		ID    string `json:"id"`
+		Title string `json:"title"`
+	}
+	if err := json.NewDecoder(newSessionRR.Body).Decode(&created); err != nil {
+		t.Fatalf("decode new session response: %v", err)
+	}
+	if created.ID == "" || created.Title != "Mux Smoke" {
+		t.Fatalf("unexpected created session: %#v", created)
+	}
+
+	sessionRR := httptest.NewRecorder()
+	handler.ServeHTTP(sessionRR, httptest.NewRequest(http.MethodGet, "http://127.0.0.1/api/session?id="+created.ID, nil))
+	if sessionRR.Code != http.StatusOK {
+		t.Fatalf("unexpected /api/session response: status=%d body=%s", sessionRR.Code, sessionRR.Body.String())
+	}
+	var session struct {
+		ID    string `json:"id"`
+		Title string `json:"title"`
+	}
+	if err := json.NewDecoder(sessionRR.Body).Decode(&session); err != nil {
+		t.Fatalf("decode session response: %v", err)
+	}
+	if session.ID != created.ID || session.Title != "Mux Smoke" {
+		t.Fatalf("unexpected session payload: %#v", session)
+	}
+}
+
 func TestHandleStartEmitsStatusForLocalCommand(t *testing.T) {
 	database, err := db.Connect(t.TempDir())
 	if err != nil {
