@@ -1,5 +1,23 @@
 # Alaric - 开发进度
 
+### 2026-05-22 - Web Harness tool-flow smoke coverage
+
+#### Completed
+- Added a narrow Web-layer `webHarnessRunner` interface and injectable harness factory for handler tests.
+- Kept production behavior on the existing `App.NewHarness` path when no test factory is provided.
+- Added a fake Harness smoke test that starts through `/api/start`, emits `tool` / `tool_result` / `turn_done` events, polls them through `/api/poll`, and verifies assistant message readback through `/api/session`.
+
+#### Verification
+- `go test -count=1 ./internal/app -run "TestWebHarnessHTTPFlowPollsToolEventsAndPersistsMessages|TestWebLocalCommandHTTPFlowClearsSessionAndPolls|TestHandleStartEmitsStatusForLocalCommand|TestHandleNewSessionAndSessionUseDB"`
+- `go test -count=1 ./internal/app -run "HarnessHTTPFlow|WebLocalCommandHTTPFlow|HandleStartEmitsStatusForLocalCommand|HandleNewSessionAndSessionUseDB"`
+- `git diff --check`
+
+#### Current position
+- Web start/poll now has stable smoke coverage for both local command flow and Harness/tool-event flow without requiring live model credentials.
+- Remaining smoke work can move to real HTTP `NewTestHandler` checks, release checklist run-all behavior, or multi-agent `/api/agent/run` orchestration.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
 ### 2026-05-22 - Web main-flow smoke coverage
 
 #### Completed

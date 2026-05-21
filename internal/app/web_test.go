@@ -3132,6 +3132,169 @@ func TestWebLocalCommandHTTPFlowClearsSessionAndPolls(t *testing.T) {
 	}
 }
 
+type fakeWebHarness struct {
+	events    chan harness.Event
+	database  *db.DB
+	sessionID string
+}
+
+func newFakeWebHarness() *fakeWebHarness {
+	return &fakeWebHarness{events: make(chan harness.Event, 8)}
+}
+
+func (f *fakeWebHarness) Run(ctx context.Context, messages []types.Message) ([]types.Message, error) {
+	f.events <- harness.Event{Type: harness.EventToolCall, Data: harness.ToolCallData{
+		ID:     "call-1",
+		Name:   "bash",
+		Input:  map[string]any{"command": "go test ./internal/app"},
+		Status: "running",
+	}}
+	f.events <- harness.Event{Type: harness.EventToolResult, Data: harness.ToolResultData{
+		CallID:  "call-1",
+		Name:    "bash",
+		Content: "ok github.com/alaric-ai/alaric/internal/app 0.01s",
+	}}
+	f.events <- harness.Event{Type: harness.EventTurnComplete}
+	out := append(messages, types.Message{
+		Role:  types.RoleAssistant,
+		Parts: []types.ContentPart{types.TextContent{Text: "tool flow complete"}},
+	})
+	if f.database != nil && f.sessionID != "" {
+		for i := range out {
+			out[i].SessionID = f.sessionID
+			if err := f.database.SaveMessage(&out[i]); err != nil {
+				return nil, err
+			}
+		}
+	}
+	return out, nil
+}
+
+func (f *fakeWebHarness) Events() <-chan harness.Event {
+	return f.events
+}
+
+func (f *fakeWebHarness) CloseEvents() {
+	close(f.events)
+}
+
+func (f *fakeWebHarness) SetPermissionRequester(types.PermissionRequester) {}
+
+func TestWebHarnessHTTPFlowPollsToolEventsAndPersistsMessages(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+
+	session, err := database.CreateSession(nil, "Harness Flow")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+
+	fakeHarness := newFakeWebHarness()
+	fakeHarness.database = database
+	fakeHarness.sessionID = session.ID
+	workingDir := t.TempDir()
+	srv := &webServer{app: &App{
+		DB:              database,
+		Config:          &config.Config{WorkingDir: workingDir, MaxTurns: 3},
+		CommandRegistry: commands.NewRegistry(),
+		CommandServices: &commands.ServiceContext{WorkingDir: workingDir},
+	}, newHarness: func(sessionID *string, maxTurns int) (webHarnessRunner, *types.Session, error) {
+		if sessionID == nil || *sessionID != session.ID {
+			t.Fatalf("unexpected harness session id: %v", sessionID)
+		}
+		if maxTurns != 3 {
+			t.Fatalf("unexpected max turns: %d", maxTurns)
+		}
+		return fakeHarness, session, nil
+	}}
+	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
+
+	startReq := httptest.NewRequest(http.MethodPost, "/api/start", bytes.NewReader([]byte(`{"session_id":"`+session.ID+`","message":"run tool smoke"}`)))
+	startRR := httptest.NewRecorder()
+	srv.handleStart(startRR, startReq)
+	if startRR.Code != http.StatusOK {
+		t.Fatalf("start status: %d body=%s", startRR.Code, startRR.Body.String())
+	}
+	var started struct {
+		RequestID string `json:"request_id"`
+		SessionID string `json:"session_id"`
+	}
+	if err := json.NewDecoder(startRR.Body).Decode(&started); err != nil {
+		t.Fatalf("decode start response: %v", err)
+	}
+	if started.RequestID == "" || started.SessionID != session.ID {
+		t.Fatalf("unexpected start response: %#v", started)
+	}
+
+	var polled struct {
+		Events []map[string]any `json:"events"`
+		Done   bool             `json:"done"`
+		Next   int              `json:"next"`
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		pollReq := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/poll?request_id=%s&after=%d", started.RequestID, polled.Next), nil)
+		pollRR := httptest.NewRecorder()
+		srv.handlePoll(pollRR, pollReq)
+		if pollRR.Code != http.StatusOK {
+			t.Fatalf("poll status: %d body=%s", pollRR.Code, pollRR.Body.String())
+		}
+		var next struct {
+			Events []map[string]any `json:"events"`
+			Done   bool             `json:"done"`
+			Next   int              `json:"next"`
+		}
+		if err := json.NewDecoder(pollRR.Body).Decode(&next); err != nil {
+			t.Fatalf("decode poll response: %v", err)
+		}
+		polled.Events = append(polled.Events, next.Events...)
+		polled.Done = next.Done
+		polled.Next = next.Next
+		if next.Done {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if !polled.Done {
+		t.Fatalf("harness request did not finish, events=%#v", polled.Events)
+	}
+
+	seen := map[string]bool{}
+	for _, evt := range polled.Events {
+		if name, _ := evt["event"].(string); name != "" {
+			seen[name] = true
+		}
+	}
+	for _, name := range []string{"status", "tool", "tool_result", "turn_done"} {
+		if !seen[name] {
+			t.Fatalf("expected %s event, got %#v", name, polled.Events)
+		}
+	}
+
+	sessionReq := httptest.NewRequest(http.MethodGet, "/api/session?id="+session.ID, nil)
+	sessionRR := httptest.NewRecorder()
+	srv.handleSession(sessionRR, sessionReq)
+	if sessionRR.Code != http.StatusOK {
+		t.Fatalf("session status: %d body=%s", sessionRR.Code, sessionRR.Body.String())
+	}
+	var gotSession struct {
+		Messages []webSessionMessageInfo `json:"messages"`
+	}
+	if err := json.NewDecoder(sessionRR.Body).Decode(&gotSession); err != nil {
+		t.Fatalf("decode session response: %v", err)
+	}
+	if len(gotSession.Messages) < 2 {
+		t.Fatalf("expected user and assistant messages to persist, got %#v", gotSession.Messages)
+	}
+	last := gotSession.Messages[len(gotSession.Messages)-1]
+	if last.Role != "assistant" || last.Content != "tool flow complete" {
+		t.Fatalf("unexpected final persisted message: %#v", last)
+	}
+}
+
 func TestHandleStartBindsGoalStepMetadataForPlainPrompt(t *testing.T) {
 	var updates []string
 	srv := &webServer{app: &App{

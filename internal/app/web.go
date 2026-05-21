@@ -48,6 +48,7 @@ type webServer struct {
 	app           *App
 	cfg           *config.Config
 	settings      *WebSettings
+	newHarness    webHarnessFactory
 	sessions      sync.Map
 	requests      sync.Map
 	logsMu        sync.Mutex
@@ -96,6 +97,15 @@ type webStartPlan struct {
 	metadata        map[string]any
 	sessionID       string
 }
+
+type webHarnessRunner interface {
+	Run(context.Context, []types.Message) ([]types.Message, error)
+	Events() <-chan harness.Event
+	CloseEvents()
+	SetPermissionRequester(types.PermissionRequester)
+}
+
+type webHarnessFactory func(sessionID *string, maxTurns int) (webHarnessRunner, *types.Session, error)
 
 type webSessionRuntimeStats struct {
 	MessageCount  int   `json:"message_count"`

@@ -94,7 +94,7 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h, _, err := s.app.NewHarness(&req.SessionID, s.app.Config.MaxTurns)
+	h, _, err := s.createWebHarness(&req.SessionID, s.app.Config.MaxTurns)
 	if err != nil {
 		log.Printf("[start] NewHarness error: %v", err)
 		s.recordRuntimeLog("error", err.Error())
@@ -174,6 +174,13 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]string{"request_id": reqID, "session_id": req.SessionID})
 	log.Printf("[start] created req=%s", reqID)
+}
+
+func (s *webServer) createWebHarness(sessionID *string, maxTurns int) (webHarnessRunner, *types.Session, error) {
+	if s != nil && s.newHarness != nil {
+		return s.newHarness(sessionID, maxTurns)
+	}
+	return s.app.NewHarness(sessionID, maxTurns)
 }
 
 // ============================================================================
