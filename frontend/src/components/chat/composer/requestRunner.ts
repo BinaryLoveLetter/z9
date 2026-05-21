@@ -1,0 +1,43 @@
+import { useSessionStore } from '../../../store/sessionStore'
+import { api } from '../../../services/api'
+import { createSSEStream, pollEvents } from '../../../services/sse'
+
+interface RunComposerRequestOptions {
+  message: string
+  onEvent: (event: string, payload: Record<string, unknown>) => void
+  onDone: () => void
+  onRequestStart: (requestId: string) => void
+}
+
+export async function runComposerRequest({
+  message,
+  onEvent,
+  onDone,
+  onRequestStart,
+}: RunComposerRequestOptions) {
+  const sid = useSessionStore.getState().currentSessionId || ''
+  const data: Record<string, unknown> = await api.post('/start', { session_id: sid, message })
+  const requestId = data.request_id as string
+  const sessionId = data.session_id as string
+  onRequestStart(requestId)
+
+  if (sessionId) {
+    useSessionStore.setState((s) => ({
+      currentSessionId: sessionId,
+      sessions: s.sessions.some((x) => x.id === sessionId)
+        ? s.sessions
+        : [...s.sessions, { id: sessionId, title: message.slice(0, 30), messageCount: 1, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }],
+    }))
+  }
+
+  const controller = createSSEStream(
+    requestId,
+    (event: string, data: unknown) => onEvent(event, (data as Record<string, unknown>) || {}),
+    onDone,
+    () => {
+      document.dispatchEvent(new CustomEvent('alaric-toast', { detail: 'SSE 连接失败，已切换到轮询模式' }))
+      pollEvents(requestId, onEvent)
+    },
+  )
+  ;(window as unknown as Record<string, unknown>).__sseController = controller
+}

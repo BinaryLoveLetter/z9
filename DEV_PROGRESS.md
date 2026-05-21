@@ -1518,3 +1518,24 @@
 
 #### Secret handling
 - No real API key, token, password, bearer value, or private value was written.
+
+### 2026-05-21 - Optimization Phase 8B slice 2: composer request runner
+
+#### Completed
+- Extracted the `/start` request, session store update, SSE stream setup, and polling fallback from `useComposerSubmit.ts` into `frontend/src/components/chat/composer/requestRunner.ts`.
+- Kept `useComposerSubmit.ts` focused on UI state transitions, shell-command short-circuiting, stream event handler wiring, error cleanup, and abort.
+- Left send, SSE, polling, and abort API behavior unchanged.
+
+#### Verification
+- `cd frontend && npm run lint`
+- `cd frontend && npm run build`
+- `go test -count=1 ./internal/app -run "ChatPage|PlanWebStart|HandleStatus|WebStatus"`
+
+#### Current position
+- Phase 8B InputArea split is still in progress.
+- Autocomplete and request-running concerns are now extracted from the composer.
+- Remaining Phase 8B work should focus on smaller pieces around submit lifecycle/error cleanup, then stop before broader chat/session orchestration changes.
+- Vite still reports the existing large-chunk advisory; this is not a build failure.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
