@@ -1,5 +1,4 @@
 ﻿import { useRef, useCallback, useEffect, useState } from 'react'
-import { Send, Square } from 'lucide-react'
 import { useChatStore } from '../../store/chatStore'
 import { useSessionStore } from '../../store/sessionStore'
 import { useWorkspaceStore } from '../../store/workspaceStore'
@@ -10,6 +9,7 @@ import { createSSEStream, pollEvents, showDesktopNotification } from '../../serv
 import ContextHints from './ContextHints'
 import { getCustomCommands } from '../inspector/CommandsTab'
 import AutocompleteDropdown from './composer/AutocompleteDropdown'
+import ComposerInputBar from './composer/ComposerInputBar'
 import type { FileMention, PendingAutocomplete, SlashCommand } from './composer/types'
 
 export default function InputArea() {
@@ -452,32 +452,17 @@ export default function InputArea() {
           onSelect={setPendingAutocomplete}
         />
       )}
-      <div className="flex items-end gap-2 rounded-lg p-2 m-2" style={{ background: 'var(--bg3)' }}>
-        <textarea
-          ref={textareaRef}
-          value={input}
-          onChange={handleInput}
-          onKeyDown={handleKeyDown}
-          placeholder={running ? '处理中...' : hasOpenTabs ? '编辑代码或输入指令... (Ctrl+Enter 发送)' : messages.length > 0 ? '继续对话... (Shift+Enter 换行)' : '描述任务，例如：帮我写一个 HTTP 服务...'}
-          disabled={running}
-          rows={hasOpenTabs ? 1 : 3}
-          className="flex-1 bg-transparent border-none outline-none resize-none text-sm"
-          style={{ color: 'var(--text)' }}
-        />
-        <div className="flex items-center gap-1">
-          {running ? (
-            <button onClick={abort} className="p-1.5 rounded transition-colors"
-              style={{ background: 'var(--red)', color: '#fff' }}>
-              <Square size={14} fill="#fff" />
-            </button>
-          ) : (
-            <button onClick={doSend} className="p-1.5 rounded transition-colors"
-              style={{ background: input.trim() || hasOpenTabs ? 'var(--accent)' : 'var(--bg3)', color: input.trim() || hasOpenTabs ? '#fff' : 'var(--text2)' }}>
-              <Send size={14} />
-            </button>
-          )}
-        </div>
-      </div>
+      <ComposerInputBar
+        textareaRef={textareaRef}
+        value={input}
+        disabled={running}
+        hasOpenTabs={hasOpenTabs}
+        messageCount={messages.length}
+        onChange={handleInput}
+        onKeyDown={handleKeyDown}
+        onAbort={abort}
+        onSend={doSend}
+      />
     </div>
   )
 }

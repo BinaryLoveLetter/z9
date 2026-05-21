@@ -529,6 +529,24 @@
 #### Secret handling
 - No real API key, token, password, bearer value, or private value was written.
 
+### 2026-05-21 - Optimization Phase 8B slice 2: composer input bar extraction
+
+#### Completed
+- Extracted the textarea and send/stop button UI from `frontend/src/components/chat/InputArea.tsx`.
+- Added `frontend/src/components/chat/composer/ComposerInputBar.tsx`.
+- Kept send, abort, keyboard handling, textarea resizing, and autocomplete state ownership in `InputArea.tsx`.
+
+#### Verification
+- `cd frontend && npm run lint`
+- `cd frontend && npm run build`
+
+#### Current position
+- Phase 8B composer split is progressing through low-risk UI extraction first.
+- Next recommended slice is extracting autocomplete loading/state helpers or composer shortcuts while keeping submit/stream handling untouched.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
+
 ### 2026-05-21 - Optimization Phase 8B slice 1: chat composer dropdown extraction
 
 #### Completed
