@@ -29,6 +29,7 @@ export default function InputArea() {
   const [acOpen, setAcOpen] = useState<'slash' | 'file' | null>(null)
   const [acIndex, setAcIndex] = useState(0)
   const [acQuery, setAcQuery] = useState('')
+  const [pendingAutocomplete, setPendingAutocomplete] = useState<{ text: string; trigger: string; id: number } | null>(null)
 
   // Load commands and file tree on mount
   useEffect(() => {
@@ -404,6 +405,15 @@ export default function InputArea() {
     }, 0)
   }
 
+  useEffect(() => {
+    if (!pendingAutocomplete) return
+    const timer = setTimeout(() => {
+      insertAutocomplete(pendingAutocomplete.text, pendingAutocomplete.trigger)
+      setPendingAutocomplete(null)
+    }, 0)
+    return () => clearTimeout(timer)
+  }, [pendingAutocomplete]) // eslint-disable-line react-hooks/exhaustive-deps
+
   // --- handleKeyDown with unified autocomplete nav ---
   const acItems = acOpen === 'file' ? matchingFiles : acOpen === 'slash' ? matchingCommands : []
   const handleKeyDown = (e: React.KeyboardEvent) => {
@@ -443,7 +453,7 @@ export default function InputArea() {
           {acOpen === 'file' && matchingFiles.map((f, i) => (
             <button
               key={f.path}
-              onMouseDown={(e) => { e.preventDefault(); insertAutocomplete(f.path, '@') }}
+              onMouseDown={(e) => { e.preventDefault(); setPendingAutocomplete({ text: f.path, trigger: '@', id: Date.now() }) }}
               className="w-full flex items-center gap-2 px-3 py-2 text-left text-xs transition-colors"
               style={{
                 background: i === acIndex ? 'var(--bg3)' : 'transparent',
@@ -467,7 +477,7 @@ export default function InputArea() {
           {acOpen === 'slash' && matchingCommands.map((cmd, i) => (
             <button
               key={cmd.name}
-              onMouseDown={(e) => { e.preventDefault(); insertAutocomplete(cmd.name, '/') }}
+              onMouseDown={(e) => { e.preventDefault(); setPendingAutocomplete({ text: cmd.name, trigger: '/', id: Date.now() }) }}
               className="w-full flex items-center gap-2 px-3 py-2 text-left text-xs transition-colors"
               style={{
                 background: i === acIndex ? 'var(--bg3)' : 'transparent',

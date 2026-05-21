@@ -78,6 +78,16 @@ export function useMonaco(opts: UseMonacoOptions) {
 
   const { value, filename, language, readOnly, onSend, onSave, onChange, diagnostics } = opts
   const lang = filename ? detectLang(filename) : language || 'plaintext'
+  const initialValueRef = useRef(value)
+  const initialLangRef = useRef(lang)
+  const initialReadOnlyRef = useRef(readOnly || false)
+  const onChangeRef = useRef(onChange)
+  const onSendRef = useRef(onSend)
+  const onSaveRef = useRef(onSave)
+
+  useEffect(() => { onChangeRef.current = onChange }, [onChange])
+  useEffect(() => { onSendRef.current = onSend }, [onSend])
+  useEffect(() => { onSaveRef.current = onSave }, [onSave])
 
   // Create/destroy editor
   useEffect(() => {
@@ -85,8 +95,8 @@ export function useMonaco(opts: UseMonacoOptions) {
       if (!containerRef.current || !window.monaco) return
       const monaco = window.monaco
       const editor = monaco.editor.create(containerRef.current, {
-        value,
-        language: lang,
+        value: initialValueRef.current,
+        language: initialLangRef.current,
         theme: document.documentElement.className === 'dark' ? 'vs-dark' : 'vs',
         fontSize: 13,
         fontFamily: "var(--font-mono), Consolas, 'Courier New', monospace",
@@ -95,16 +105,16 @@ export function useMonaco(opts: UseMonacoOptions) {
         scrollBeyondLastLine: false,
         automaticLayout: true,
         wordWrap: 'on',
-        readOnly: readOnly || false,
+        readOnly: initialReadOnlyRef.current,
         tabSize: 2,
         renderLineHighlight: 'none',
         overviewRulerBorder: false,
         hideCursorInOverviewRuler: true,
         scrollbar: { vertical: 'auto', horizontal: 'auto' },
       })
-      editor.onDidChangeModelContent(() => { onChange?.(editor.getValue()) })
-      if (onSend) editor.addAction({ id: 'alaric-send', label: 'Send', keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter], run: () => onSend() })
-      if (onSave) editor.addAction({ id: 'alaric-save', label: 'Save', keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS], run: () => onSave() })
+      editor.onDidChangeModelContent(() => { onChangeRef.current?.(editor.getValue()) })
+      editor.addAction({ id: 'alaric-send', label: 'Send', keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.Enter], run: () => onSendRef.current?.() })
+      editor.addAction({ id: 'alaric-save', label: 'Save', keybindings: [monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS], run: () => onSaveRef.current?.() })
       editorRef.current = editor
       setLoading(false)
     }).catch(() => { setLoading(false); setLoadFailed(true) })
@@ -144,6 +154,11 @@ export function useMonaco(opts: UseMonacoOptions) {
       if (model) window.monaco?.editor.setModelLanguage(model, lang)
     }
   }, [lang])
+
+  // Sync read-only state
+  useEffect(() => {
+    editorRef.current?.updateOptions({ readOnly: readOnly || false })
+  }, [readOnly])
 
   // Sync theme
   useEffect(() => {

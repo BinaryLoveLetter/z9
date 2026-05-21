@@ -529,6 +529,25 @@
 #### Secret handling
 - No real API key, token, password, bearer value, or private value was written.
 
+### 2026-05-21 - Optimization Phase 8A slice 9: frontend lint baseline closed
+
+#### Completed
+- Reworked `frontend/src/components/chat/InputArea.tsx` autocomplete mouse selection so ref-based text insertion is triggered from a pending state effect rather than directly from render-bound handlers.
+- Moved `frontend/src/components/inspector/DigestTab.tsx` auto-generation listener below the digest generator declaration to satisfy React compiler declaration-order checks.
+- Reworked `frontend/src/hooks/useMonaco.ts` editor initialization to use refs for latest callbacks and dedicated sync effects for value, language, and read-only state.
+- Frontend lint baseline moved from 3 warnings to 0 warnings.
+
+#### Verification
+- `cd frontend && npm run lint`
+- `cd frontend && npm run build`
+
+#### Current position
+- Phase 8A frontend lint cleanup is closed.
+- Production build still reports Vite's existing large-chunk advisory for the main bundle; that is not a lint/build failure and should be handled in a later bundle-splitting optimization phase.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
+
 ### 2026-05-21 - Optimization Phase 8A slice 8: layout and terminal hook cleanup
 
 #### Completed

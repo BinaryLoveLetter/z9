@@ -39,16 +39,6 @@ export default function DigestTab() {
   const [selected, setSelected] = useState<Digest | null>(null)
   const [copied, setCopied] = useState('')
 
-  // Auto-generate digest when conversation completes
-  useEffect(() => {
-    const handler = () => {
-      // Use setTimeout to let the messages settle (streaming cleanup)
-      setTimeout(() => generateDigest(), 500)
-    }
-    document.addEventListener('alaric-digest-auto', handler)
-    return () => document.removeEventListener('alaric-digest-auto', handler)
-  }, [messages.length]) // eslint-disable-line
-
   // Generate new digest from current session
   const generateDigest = async () => {
     if (messages.length === 0) return
@@ -100,6 +90,16 @@ export default function DigestTab() {
     } catch { /* ignore */ }
     setGenerating(false)
   }
+
+  // Auto-generate digest when conversation completes
+  useEffect(() => {
+    const handler = () => {
+      // Use setTimeout to let the messages settle (streaming cleanup)
+      setTimeout(() => generateDigest(), 500)
+    }
+    document.addEventListener('alaric-digest-auto', handler)
+    return () => document.removeEventListener('alaric-digest-auto', handler)
+  }, [messages.length]) // eslint-disable-line
 
   const copyDigest = (d: Digest, format: 'plain' | 'issue' | 'pr') => {
     let text = ''
