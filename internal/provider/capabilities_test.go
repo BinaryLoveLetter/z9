@@ -79,3 +79,29 @@ func TestNormalizeReasoningEffort(t *testing.T) {
 		})
 	}
 }
+
+func TestEffectiveReasoningEffortRequiresCapability(t *testing.T) {
+	got := effectiveReasoningEffort(types.ProviderOpenAI, types.Model{
+		APIModel:  "o3",
+		CanReason: true,
+	}, ReasoningEffortHigh)
+	if got != ReasoningEffortHigh {
+		t.Fatalf("effectiveReasoningEffort = %q, want high", got)
+	}
+
+	got = effectiveReasoningEffort(types.ProviderOpenAI, types.Model{
+		APIModel:  "gpt-4.1",
+		CanReason: false,
+	}, ReasoningEffortHigh)
+	if got != "" {
+		t.Fatalf("effectiveReasoningEffort for unsupported model = %q, want empty", got)
+	}
+
+	got = effectiveReasoningEffort(types.ProviderDeepSeek, types.Model{
+		APIModel:  "deepseek-reasoner",
+		CanReason: true,
+	}, ReasoningEffortHigh)
+	if got != "" {
+		t.Fatalf("effectiveReasoningEffort for DeepSeek = %q, want empty", got)
+	}
+}

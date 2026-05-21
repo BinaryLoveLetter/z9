@@ -138,6 +138,12 @@ enabled = true
 planner = "claude-opus-4-20250514"
 executor = "gpt-4.1-mini"
 fallback = "gpt-4.1"
+
+[model_effort]
+default = "HIGH"
+review = "invalid"
+edit = " medium "
+summary = "low"
 `
 	if err := os.WriteFile(path, []byte(content), 0600); err != nil {
 		t.Fatalf("WriteFile failed: %v", err)
@@ -218,6 +224,18 @@ fallback = "gpt-4.1"
 	}
 	if cfg.ModelRouting.Fallback != "gpt-4.1" {
 		t.Fatalf("ModelRouting.Fallback = %q", cfg.ModelRouting.Fallback)
+	}
+	if cfg.ModelEffort.Default != "high" {
+		t.Fatalf("ModelEffort.Default = %q", cfg.ModelEffort.Default)
+	}
+	if cfg.ModelEffort.Review != "" {
+		t.Fatalf("ModelEffort.Review = %q, want empty invalid value", cfg.ModelEffort.Review)
+	}
+	if cfg.ModelEffort.Edit != "medium" {
+		t.Fatalf("ModelEffort.Edit = %q", cfg.ModelEffort.Edit)
+	}
+	if cfg.ModelEffort.Summary != "low" {
+		t.Fatalf("ModelEffort.Summary = %q", cfg.ModelEffort.Summary)
 	}
 }
 

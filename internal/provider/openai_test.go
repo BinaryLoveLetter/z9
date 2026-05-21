@@ -1,6 +1,7 @@
 package provider
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -61,5 +62,53 @@ func TestBuildRequestBody_UsesReasoningTokens(t *testing.T) {
 	}
 	if !strings.Contains(string(body), "max_completion_tokens") {
 		t.Fatal("推理模型请求体应使用 max_completion_tokens")
+	}
+}
+
+func TestBuildRequestBody_UsesReasoningEffortWhenSupported(t *testing.T) {
+	p := &openAIProvider{
+		cfg: ProviderConfig{
+			Provider:        types.ProviderOpenAI,
+			ReasoningEffort: ReasoningEffortHigh,
+			Model: types.Model{
+				APIModel:         "o3",
+				DefaultMaxTokens: 100,
+				CanReason:        true,
+			},
+		},
+	}
+
+	body, err := p.buildRequestBody(nil, "", nil, true)
+	if err != nil {
+		t.Fatalf("buildRequestBody failed: %v", err)
+	}
+	var req map[string]any
+	if err := json.Unmarshal(body, &req); err != nil {
+		t.Fatalf("decode request: %v", err)
+	}
+	if req["reasoning_effort"] != "high" {
+		t.Fatalf("reasoning_effort = %#v, want high; body=%s", req["reasoning_effort"], body)
+	}
+}
+
+func TestBuildRequestBody_IgnoresReasoningEffortWhenUnsupported(t *testing.T) {
+	p := &openAIProvider{
+		cfg: ProviderConfig{
+			Provider:        types.ProviderOpenAI,
+			ReasoningEffort: ReasoningEffortHigh,
+			Model: types.Model{
+				APIModel:         "gpt-4.1",
+				DefaultMaxTokens: 100,
+				CanReason:        false,
+			},
+		},
+	}
+
+	body, err := p.buildRequestBody(nil, "", nil, true)
+	if err != nil {
+		t.Fatalf("buildRequestBody failed: %v", err)
+	}
+	if strings.Contains(string(body), "reasoning_effort") {
+		t.Fatalf("unsupported model should not include reasoning_effort: %s", body)
 	}
 }

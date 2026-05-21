@@ -29,6 +29,7 @@ type ProviderConfig struct {
 	Provider      types.ModelProvider
 	Model         types.Model
 	MaxTokens     int64
+	ReasoningEffort ReasoningEffort
 	ContextWindow int64 // 0=使用模型默认值, >0=覆盖 ContextWindow
 	SystemPrompt  string
 	ExtraHeaders  map[string]string

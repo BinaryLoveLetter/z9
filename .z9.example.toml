@@ -28,6 +28,12 @@ roots = [
 base_url = "https://api.openai.com/v1"
 model = "gpt-4o-mini"
 
+[model_effort]
+default = "medium"
+review = "high"
+edit = "medium"
+summary = "low"
+
 [mcp_servers.filesystem]
 command = "npx"
 args = ["-y", "@modelcontextprotocol/server-filesystem", "."]

@@ -1,5 +1,29 @@
 # Alaric - 开发进度
 
+### 2026-05-21 - Optimization Phase 6A slice 3: model effort config and request gating
+
+#### Completed
+- Continued Phase 6A model routing and effort work.
+- Added `[model_effort]` support to project config with normalized values for `default`, `review`, `edit`, and `summary`.
+- Added `ProviderConfig.ReasoningEffort` so request shaping can carry a default effort preference into providers.
+- Extended OpenAI-compatible request bodies with `reasoning_effort` only when `ModelCapabilities(...).SupportsReasoningEffort` is true.
+- Added tests that verify:
+  - config parsing normalizes invalid/whitespace-cased effort values safely,
+  - supported OpenAI reasoning models emit `reasoning_effort`,
+  - unsupported models/providers do not emit it.
+- Updated `.z9.example.toml` with a sample `[model_effort]` block.
+
+#### Verification
+- `go test -count=1 ./internal/provider ./internal/config ./internal/models ./internal/app ./internal/harness`
+- `git diff --check`
+
+#### Current position
+- Phase 6A now has a pure route resolver, provider capability metadata, and gated effort transport.
+- Remaining Phase 6A follow-up is to expose effective route/capability state in `/doctor` and Web status if desired.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
+
 ### 2026-05-21 - Optimization Phase 6A slice 2: provider capability metadata
 
 #### Completed

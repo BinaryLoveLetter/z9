@@ -222,6 +222,9 @@ func (p *openAIProvider) buildRequestBody(messages []types.Message, systemPrompt
 		req.MaxCompletionTokens = req.MaxTokens
 		req.MaxTokens = 0
 	}
+	if effort := effectiveReasoningEffort(providerType, p.cfg.Model, p.cfg.ReasoningEffort); effort != "" {
+		req.ReasoningEffort = string(effort)
+	}
 
 	return json.Marshal(req)
 }
@@ -532,6 +535,7 @@ type openAIChatRequest struct {
 	Messages            []openAIMessage `json:"messages"`
 	MaxTokens           int64           `json:"max_tokens,omitempty"`
 	MaxCompletionTokens int64           `json:"max_completion_tokens,omitempty"`
+	ReasoningEffort     string          `json:"reasoning_effort,omitempty"`
 	Temperature         float64         `json:"temperature,omitempty"`
 	Tools               []openAIToolDef `json:"tools,omitempty"`
 	Stream              bool            `json:"stream"`

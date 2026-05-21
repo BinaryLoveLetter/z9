@@ -65,6 +65,7 @@ type Config struct {
 
 	// 模型路由
 	ModelRouting ModelRouting `json:"model_routing,omitempty"`
+	ModelEffort  ModelEffort  `json:"model_effort,omitempty"`
 
 	// 沙箱
 	SandboxEnabled bool `json:"sandbox_enabled"`
@@ -76,6 +77,13 @@ type ModelRouting struct {
 	Planner  types.ModelID `json:"planner" toml:"planner"`   // 决策/规划用强模型
 	Executor types.ModelID `json:"executor" toml:"executor"` // 执行/编辑用便宜模型
 	Fallback types.ModelID `json:"fallback" toml:"fallback"` // 限速/失败回退
+}
+
+type ModelEffort struct {
+	Default string `json:"default" toml:"default"`
+	Review  string `json:"review" toml:"review"`
+	Edit    string `json:"edit" toml:"edit"`
+	Summary string `json:"summary" toml:"summary"`
 }
 
 // CompactionConfig 上下文压缩配置
@@ -234,6 +242,7 @@ type ProjectConfig struct {
 	LSPServers          map[string]LSPServerConfig
 	PluginLoad          []string
 	ModelRouting        ModelRouting
+	ModelEffort         ModelEffort
 }
 
 // Default 返回默认配置
@@ -369,6 +378,7 @@ type z9TOMLConfig struct {
 	LSP             LSPConfig                  `toml:"lsp"`
 	Plugins         []string                   `toml:"plugins"`
 	ModelRouting    ModelRouting               `toml:"model_routing"`
+	ModelEffort     ModelEffort                `toml:"model_effort"`
 	WebhookSecret   string                     `toml:"webhook_secret"` // GitHub webhook secret
 }
 
@@ -427,6 +437,7 @@ func LoadProjectConfig(workingDir string) (*ProjectConfig, error) {
 		LSPServers:          normalizeLSPServers(cfg.LSP.Servers),
 		PluginLoad:          cfg.Plugins,
 		ModelRouting:        cfg.ModelRouting,
+		ModelEffort:         normalizeModelEffort(cfg.ModelEffort),
 		WebhookSecret:       cfg.WebhookSecret,
 	}
 	for i := range out.Hooks {
@@ -435,6 +446,36 @@ func LoadProjectConfig(workingDir string) (*ProjectConfig, error) {
 		}
 	}
 	return out, nil
+}
+
+func normalizeModelEffort(in ModelEffort) ModelEffort {
+	return ModelEffort{
+		Default: normalizeEffortValue(in.Default),
+		Review:  normalizeEffortValue(in.Review),
+		Edit:    normalizeEffortValue(in.Edit),
+		Summary: normalizeEffortValue(in.Summary),
+	}
+}
+
+func normalizeEffortValue(value string) string {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case string(provider.ReasoningEffortLow):
+		return string(provider.ReasoningEffortLow)
+	case string(provider.ReasoningEffortMedium):
+		return string(provider.ReasoningEffortMedium)
+	case string(provider.ReasoningEffortHigh):
+		return string(provider.ReasoningEffortHigh)
+	default:
+		return ""
+	}
+}
+
+func applyModelEffortToProviders(providers map[types.ModelProvider]provider.ProviderConfig, effort ModelEffort) {
+	defaultEffort := provider.ReasoningEffort(effort.Default)
+	for name, cfg := range providers {
+		cfg.ReasoningEffort = defaultEffort
+		providers[name] = cfg
+	}
 }
 
 // LoadProjectHooks 从项目 .alaric.toml 读取 Hook 配置。
@@ -725,6 +766,7 @@ func Load(workingDir string, debug bool) (*Config, error) {
 		BaseURL:  result.BaseURL,
 		Provider: result.Provider,
 		Model:    defaultModel,
+		ReasoningEffort: provider.ReasoningEffort(cfg.ModelEffort.Default),
 	}
 
 	// 注册所有配置文件中的 Provider
@@ -742,6 +784,7 @@ func Load(workingDir string, debug bool) (*Config, error) {
 			BaseURL:       e.BaseURL,
 			Provider:      e.Name,
 			Model:         m,
+			ReasoningEffort: provider.ReasoningEffort(cfg.ModelEffort.Default),
 			ContextWindow: e.ContextWindow,
 		}
 	}
@@ -774,6 +817,8 @@ func Load(workingDir string, debug bool) (*Config, error) {
 		if projectCfg.ModelRouting.Enabled {
 			cfg.ModelRouting = projectCfg.ModelRouting
 		}
+		cfg.ModelEffort = projectCfg.ModelEffort
+		applyModelEffortToProviders(cfg.Providers, cfg.ModelEffort)
 		if projectCfg.WebhookSecret != "" {
 			cfg.GitHubWebhookSecret = projectCfg.WebhookSecret
 		}

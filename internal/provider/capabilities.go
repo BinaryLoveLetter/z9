@@ -55,6 +55,19 @@ func NormalizeReasoningEffort(value string) (ReasoningEffort, bool) {
 	}
 }
 
+func effectiveReasoningEffort(provider types.ModelProvider, model types.Model, effort ReasoningEffort) ReasoningEffort {
+	if effort == "" {
+		return ""
+	}
+	if !ModelCapabilities(provider, model).SupportsReasoningEffort {
+		return ""
+	}
+	if normalized, ok := NormalizeReasoningEffort(string(effort)); ok {
+		return normalized
+	}
+	return ""
+}
+
 func isOpenAIReasoningModel(model types.Model) bool {
 	switch model.APIModel {
 	case "o3", "o3-mini", "o4-mini":
