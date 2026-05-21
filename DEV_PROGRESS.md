@@ -593,3 +593,25 @@
 
 #### Secret handling
 - No real API key, token, password, bearer value, or private value was written.
+
+### 2026-05-21 - Optimization Phase 4 slice 2: goal and git command split
+
+#### Completed
+- Moved `/goal` handler and Goal helper functions from `internal/commands/commands.go` to `internal/commands/goal.go`.
+- Moved `/review`, `/commit`, `/pr`, and shared `runGitCmd` from `internal/commands/commands.go` to `internal/commands/git.go`.
+- Kept builtin command registration order unchanged and left remaining system/config/history/help handlers in `commands.go` for the next slice.
+
+#### Verification
+- `go test -count=1 ./internal/commands`
+- `go test -count=1 ./internal/app ./internal/tui`
+- `go test -short -count=1 ./...`
+- `go vet ./...`
+- `go build ./...`
+- `git diff --check`
+
+#### Current position
+- Phase 4 command package split is progressing by command domain.
+- Next optimization slice should split the remaining `commands.go` domains into `system.go`, `config.go`, `model.go`, `history.go`, and `help.go` or another similarly small grouping.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
