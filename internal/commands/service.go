@@ -20,6 +20,7 @@ type ServiceContext struct {
 	SandboxLevel    string
 	DBPath          string
 	MaxTurns        int
+	ModelRuntime    func() ModelRuntimeSummary
 
 	// 回调函数
 	OnCompact        func() error
@@ -42,6 +43,21 @@ type ServiceContext struct {
 	SandboxSummary   func() SandboxSummary
 	LSPSummary       func() LSPSummary
 	MCPSummary       func() MCPSummary
+}
+
+// ModelRuntimeSummary is the safe command/web view of effective model runtime settings.
+type ModelRuntimeSummary struct {
+	RoutingEnabled            bool   `json:"routing_enabled"`
+	Route                     string `json:"route"`
+	ModelID                   string `json:"model_id"`
+	Provider                  string `json:"provider"`
+	Source                    string `json:"source"`
+	FallbackReason            string `json:"fallback_reason,omitempty"`
+	ReasoningEffortConfigured string `json:"reasoning_effort_configured,omitempty"`
+	ReasoningEffortEffective  string `json:"reasoning_effort_effective,omitempty"`
+	UsesMaxCompletionTokens   bool   `json:"uses_max_completion_tokens"`
+	SupportsReasoningEffort   bool   `json:"supports_reasoning_effort"`
+	SupportsThinkingBudget    bool   `json:"supports_thinking_budget"`
 }
 
 // SandboxSummary 沙箱状态摘要。

@@ -1448,3 +1448,26 @@
 
 #### Secret handling
 - No real API key, token, password, bearer value, or private value was written.
+
+### 2026-05-21 - Optimization Phase 6A slice 4: model runtime visibility
+
+#### Completed
+- Added a safe `ModelRuntimeSummary` to the command service context.
+- Exposed effective model runtime state in `/doctor`:
+  - routing enabled,
+  - effective route and model id,
+  - fallback reason when present,
+  - reasoning effort status,
+  - capability flags for `max_completion_tokens`, `reasoning_effort`, and `thinking_budget`.
+- Added the same summary to Web `/api/status` as `model_runtime`.
+- Added focused tests for both command output and JSON status output.
+
+#### Verification
+- `go test -count=1 ./internal/commands ./internal/app ./internal/config ./internal/provider`
+
+#### Current position
+- The model routing/capability observability slice is complete.
+- The next useful optimization step is either wiring actual route selection into runtime execution or continuing the remaining product-engine closure backlog.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.

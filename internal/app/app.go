@@ -770,6 +770,9 @@ func (a *App) buildServiceContext() *commands.ServiceContext {
 		SandboxLevel:    a.SandboxManager.Level().String(),
 		DBPath:          a.Config.DataDir,
 		MaxTurns:        a.Config.MaxTurns,
+		ModelRuntime: func() commands.ModelRuntimeSummary {
+			return modelRuntimeSummaryForConfig(a.Config)
+		},
 		OnModelSwitch: func(modelID types.ModelID) error {
 			a.Config.DefaultModel = modelID
 			return nil

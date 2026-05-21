@@ -471,6 +471,19 @@ func TestHandleStatus(t *testing.T) {
 		PermissionMode:  types.ModePlan,
 		SandboxLevel:    "restricted",
 		MaxTurns:        12,
+		ModelRuntime: func() commands.ModelRuntimeSummary {
+			return commands.ModelRuntimeSummary{
+				RoutingEnabled:            true,
+				Route:                     "default",
+				ModelID:                   "o3",
+				Provider:                  "openai",
+				Source:                    "default",
+				ReasoningEffortConfigured: "high",
+				ReasoningEffortEffective:  "high",
+				UsesMaxCompletionTokens:   true,
+				SupportsReasoningEffort:   true,
+			}
+		},
 		SandboxSummary: func() commands.SandboxSummary {
 			return commands.SandboxSummary{
 				Enabled:         true,
@@ -607,7 +620,18 @@ func TestHandleStatus(t *testing.T) {
 		PermissionMode string `json:"permission_mode"`
 		SandboxLevel   string `json:"sandbox_level"`
 		MaxTurns       int    `json:"max_turns"`
-		Commands       []struct {
+		ModelRuntime   struct {
+			RoutingEnabled            bool   `json:"routing_enabled"`
+			Route                     string `json:"route"`
+			ModelID                   string `json:"model_id"`
+			Provider                  string `json:"provider"`
+			Source                    string `json:"source"`
+			ReasoningEffortConfigured string `json:"reasoning_effort_configured"`
+			ReasoningEffortEffective  string `json:"reasoning_effort_effective"`
+			UsesMaxCompletionTokens   bool   `json:"uses_max_completion_tokens"`
+			SupportsReasoningEffort   bool   `json:"supports_reasoning_effort"`
+		} `json:"model_runtime"`
+		Commands []struct {
 			Name        string `json:"name"`
 			Description string `json:"description"`
 			Type        string `json:"type"`
@@ -650,6 +674,12 @@ func TestHandleStatus(t *testing.T) {
 	}
 	if got.MaxTurns != svc.MaxTurns {
 		t.Fatalf("unexpected max turns: %d", got.MaxTurns)
+	}
+	if got.ModelRuntime.ModelID != "o3" || got.ModelRuntime.ReasoningEffortEffective != "high" {
+		t.Fatalf("unexpected model runtime summary: %+v", got.ModelRuntime)
+	}
+	if !got.ModelRuntime.UsesMaxCompletionTokens || !got.ModelRuntime.SupportsReasoningEffort {
+		t.Fatalf("unexpected model runtime capabilities: %+v", got.ModelRuntime)
 	}
 	if got.Hooks.TotalHandlers != 1 {
 		t.Fatalf("unexpected hook count: %d", got.Hooks.TotalHandlers)
@@ -3454,12 +3484,12 @@ func TestHandleAgentRunGovernanceRejection(t *testing.T) {
 		if err != nil {
 			t.Fatalf("attempt entry: %v", err)
 		}
-	st := &agent.State{
-		ID:   fmt.Sprintf("agent-%d", i),
-		Name: "worker",
-		Role: "实现",
-	}
-	st.SetStatus(agent.StatusRunning)
+		st := &agent.State{
+			ID:   fmt.Sprintf("agent-%d", i),
+			Name: "worker",
+			Role: "实现",
+		}
+		st.SetStatus(agent.StatusRunning)
 		reg.Register(st, "")
 		guard.Commit()
 		thread := &types.AgentThread{

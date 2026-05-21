@@ -97,6 +97,27 @@ func (h *doctorHandler) Handle(ctx context.Context, args []string, sessionCtx Co
 	if h.svc != nil {
 		sb.WriteString(fmt.Sprintf("\n默认模型:    %s\n", h.svc.DefaultModel))
 		sb.WriteString(fmt.Sprintf("默认 Provider: %s\n", h.svc.DefaultProvider))
+		if h.svc.ModelRuntime != nil {
+			runtime := h.svc.ModelRuntime()
+			sb.WriteString(fmt.Sprintf("Model routing: %t\n", runtime.RoutingEnabled))
+			sb.WriteString(fmt.Sprintf("Effective route: %s -> %s (%s)\n", runtime.Route, runtime.ModelID, runtime.Source))
+			if runtime.FallbackReason != "" {
+				sb.WriteString(fmt.Sprintf("Route fallback: %s\n", runtime.FallbackReason))
+			}
+			effort := runtime.ReasoningEffortEffective
+			if effort == "" {
+				effort = "disabled"
+				if runtime.ReasoningEffortConfigured != "" && !runtime.SupportsReasoningEffort {
+					effort = runtime.ReasoningEffortConfigured + " (unsupported)"
+				}
+			}
+			sb.WriteString(fmt.Sprintf("Reasoning effort: %s\n", effort))
+			sb.WriteString(fmt.Sprintf("Capabilities: max_completion_tokens=%t reasoning_effort=%t thinking_budget=%t\n",
+				runtime.UsesMaxCompletionTokens,
+				runtime.SupportsReasoningEffort,
+				runtime.SupportsThinkingBudget,
+			))
+		}
 		sb.WriteString(fmt.Sprintf("权限模式:    %s\n", h.svc.PermissionMode))
 		sb.WriteString(fmt.Sprintf("沙箱层级:    %s\n", h.svc.SandboxLevel))
 		if h.svc.SandboxSummary != nil {

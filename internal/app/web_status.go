@@ -77,6 +77,7 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 		PermissionMode  string                        `json:"permission_mode"`
 		SandboxLevel    string                        `json:"sandbox_level"`
 		MaxTurns        int                           `json:"max_turns"`
+		ModelRuntime    commands.ModelRuntimeSummary  `json:"model_runtime"`
 		Commands        []commandInfo                 `json:"commands"`
 		Hooks           commands.HookSummary          `json:"hooks"`
 		Skills          commands.SkillSummary         `json:"skills"`
@@ -121,6 +122,7 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 		History:         webHistorySummary{TestRuns: []webHistoryTestRun{}, Diagnostics: []webHistoryDiagnostic{}},
 	}
 	if s.cfg != nil {
+		out.ModelRuntime = modelRuntimeSummaryForConfig(s.cfg)
 		if s.cfg.WorkingDir != "" {
 			out.WorkingDir = s.cfg.WorkingDir
 		}
@@ -150,6 +152,9 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 		out.PermissionMode = string(svc.PermissionMode)
 		out.SandboxLevel = svc.SandboxLevel
 		out.MaxTurns = svc.MaxTurns
+		if svc.ModelRuntime != nil {
+			out.ModelRuntime = svc.ModelRuntime()
+		}
 		if svc.HookSummary != nil {
 			out.Hooks = svc.HookSummary()
 		}

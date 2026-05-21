@@ -389,6 +389,51 @@ func TestDoctorCommandIncludesSandboxSummary(t *testing.T) {
 	}
 }
 
+func TestDoctorCommandIncludesModelRuntimeSummary(t *testing.T) {
+	svc := &ServiceContext{
+		WorkingDir:      t.TempDir(),
+		DefaultModel:    "gpt-4.1",
+		DefaultProvider: types.ProviderOpenAI,
+		PermissionMode:  types.ModePlan,
+		SandboxLevel:    "restricted",
+		ModelRuntime: func() ModelRuntimeSummary {
+			return ModelRuntimeSummary{
+				RoutingEnabled:            true,
+				Route:                     "planner",
+				ModelID:                   "claude-opus-4-20250514",
+				Provider:                  "anthropic",
+				Source:                    "planner",
+				ReasoningEffortConfigured: "high",
+				ReasoningEffortEffective:  "high",
+				UsesMaxCompletionTokens:   false,
+				SupportsReasoningEffort:   false,
+				SupportsThinkingBudget:    true,
+			}
+		},
+	}
+	reg := NewRegistry()
+	reg.RegisterAll(BuiltinCommands(svc))
+
+	cmd, ok := reg.Get("/doctor")
+	if !ok {
+		t.Fatal("/doctor not registered")
+	}
+	result, err := cmd.Handler.Handle(context.Background(), nil, CommandContext{WorkingDir: svc.WorkingDir})
+	if err != nil {
+		t.Fatalf("Handle failed: %v", err)
+	}
+	for _, want := range []string{
+		"Model routing: true",
+		"Effective route: planner -> claude-opus-4-20250514 (planner)",
+		"Reasoning effort: high",
+		"Capabilities: max_completion_tokens=false reasoning_effort=false thinking_budget=true",
+	} {
+		if !strings.Contains(result.Content, want) {
+			t.Fatalf("doctor output missing %q: %s", want, result.Content)
+		}
+	}
+}
+
 func TestDoctorCommandIncludesSkillSummary(t *testing.T) {
 	svc := &ServiceContext{
 		WorkingDir:     t.TempDir(),
