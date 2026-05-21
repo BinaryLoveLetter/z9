@@ -1,5 +1,25 @@
 # Alaric - 开发进度
 
+### 2026-05-22 - Optimization Phase 5 slice 1: harness event helper split
+
+#### Completed
+- Started the low-risk Phase 5 Harness deep split.
+- Moved runtime event channel helpers, session event persistence helpers, message event summaries, and event redaction helpers from `internal/harness/harness.go` into `internal/harness/events.go`.
+- Kept provider flow, tool execution, compaction, and state transitions unchanged.
+
+#### Verification
+- `go test -count=1 ./internal/harness`
+- `go test -count=1 ./internal/app -run "SessionEvent|HandleStatus|Search|Recommend"`
+- `git diff --check`
+- `git diff -- . ':!*.sum' | rg -n "(?i)(api[_-]?key|secret|token|password|bearer|sk-)"`
+
+#### Current position
+- Phase 5 Harness deep split has begun with a pure helper extraction.
+- Remaining Phase 5 work should continue in small slices, likely tool target/grouping/summarization helpers next, then compaction helpers, before considering any stateful runtime flow split.
+
+#### Secret handling
+- The diff scan only found the symbolic `ScrubSecrets` helper reference and no real API key, token, password, bearer value, or private value.
+
 ### 2026-05-21 - Optimization Phase 6A slice 3: model effort config and request gating
 
 #### Completed

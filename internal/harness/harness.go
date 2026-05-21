@@ -18,7 +18,6 @@ import (
 	"github.com/alaric-ai/alaric/internal/executor"
 	"github.com/alaric-ai/alaric/internal/tools"
 	"github.com/alaric-ai/alaric/internal/types"
-	"github.com/alaric-ai/alaric/internal/vault"
 	"github.com/google/uuid"
 )
 
@@ -2460,102 +2459,6 @@ func (r *permissionRuntime) RequestPermission(ctx context.Context, data types.Pe
 		Behavior: "deny",
 		Reason:   "interactive permission approval is unavailable",
 	}
-}
-
-// Events 获取事件通道
-func (h *Harness) Events() <-chan Event {
-	return h.eventCh
-}
-
-// CloseEvents 关闭事件通道，通知消费者不再有新事件
-func (h *Harness) CloseEvents() {
-	close(h.eventCh)
-}
-
-// emitEvent 发送事件
-func (h *Harness) emitEvent(eventType EventType, data any) {
-	defer func() {
-		if r := recover(); r != nil {
-			fmt.Fprintf(os.Stderr, "[alaric] panic in emitEvent(%v): %v\n", eventType, r)
-		}
-	}()
-	select {
-	case h.eventCh <- Event{Type: eventType, Data: data}:
-	default:
-	}
-}
-
-func (h *Harness) recordMessages(eventType types.SessionEventType, messages []types.Message) {
-	for _, msg := range messages {
-		h.recordSessionEvent(eventType, sessionMessageEventData(msg))
-	}
-}
-
-func (h *Harness) recordSessionEvent(eventType types.SessionEventType, data any) {
-	if h == nil || eventType == "" {
-		return
-	}
-	h.mu.Lock()
-	sessionID := h.state.SessionID
-	threadID := h.state.ThreadID
-	recorder := h.state.eventRecorder
-	h.mu.Unlock()
-	if recorder == nil || sessionID == "" {
-		return
-	}
-	if _, err := recorder.AppendSessionEvent(&types.SessionEvent{
-		SessionID: sessionID,
-		ThreadID:  threadID,
-		Type:      eventType,
-		Data:      sanitizeEventData(data),
-	}); err != nil {
-		log.Printf("[harness] record session event failed: %v", err)
-	}
-}
-
-func sessionMessageEventData(msg types.Message) map[string]any {
-	return map[string]any{
-		"message_id": msg.ID,
-		"role":       string(msg.Role),
-		"model":      msg.Model,
-		"summary":    messageSummary(msg),
-		"parts":      len(msg.Parts),
-	}
-}
-
-func messageSummary(msg types.Message) string {
-	var parts []string
-	for _, part := range msg.Parts {
-		switch p := part.(type) {
-		case types.TextContent:
-			parts = append(parts, p.Text)
-		case types.ToolCall:
-			parts = append(parts, "tool_call:"+p.Name)
-		case types.ToolResult:
-			if p.IsError {
-				parts = append(parts, "tool_result:error")
-			} else {
-				parts = append(parts, "tool_result")
-			}
-		case types.ReasoningContent:
-			parts = append(parts, "thinking")
-		case types.Finish:
-			parts = append(parts, "finish:"+p.Reason)
-		}
-	}
-	summary := sanitizeEventString(strings.Join(parts, "\n"))
-	if len(summary) > 800 {
-		summary = summary[:800] + "..."
-	}
-	return summary
-}
-
-func sanitizeEventData(value any) any {
-	return vault.ScrubEventData(value)
-}
-
-func sanitizeEventString(text string) string {
-	return vault.ScrubSecrets(text)
 }
 
 // ============================================================================
