@@ -1,5 +1,24 @@
 # Alaric - 开发进度
 
+### 2026-05-22 - Optimization Phase 5 slice 4: harness tool analysis helper split
+
+#### Completed
+- Continued Phase 5 Harness deep split with tool-output analysis helpers.
+- Moved build-error detection, build-error extraction, tool-output analysis, and Go test output parsing from `internal/harness/harness.go` into `internal/harness/tool_analysis.go`.
+- Kept `generateToolSummary` orchestration, async execution, TDD state writes, provider flow, and executor scheduling unchanged.
+
+#### Verification
+- `go test -count=1 ./internal/harness ./internal/app -run "SessionEvent|HandleStatus|Search|Recommend"`
+- `git diff --check`
+- `git diff --cached -- . ':!*.sum' | rg -n "(?i)(api[_-]?key|secret|password|bearer|sk-)"`
+
+#### Current position
+- Phase 5 Harness deep split now has event, tool-summary, token, and tool-analysis helpers isolated.
+- Remaining Phase 5 work should evaluate whether `generateToolSummary` can be safely split without changing async/TDD behavior, then defer provider/tool runtime flow until last.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
+
 ### 2026-05-22 - Optimization Phase 5 slice 3: harness token helper split
 
 #### Completed
