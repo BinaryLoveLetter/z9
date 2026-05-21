@@ -1,5 +1,24 @@
 # Alaric - 开发进度
 
+### 2026-05-22 - Optimization Phase 5 slice 3: harness token helper split
+
+#### Completed
+- Continued Phase 5 Harness deep split with another pure helper extraction.
+- Moved token budget checking, total message token estimation, and CJK-aware text token estimation from `internal/harness/harness.go` into `internal/harness/compaction_helpers.go`.
+- Kept compact-summary construction, provider flow, executor scheduling, async tool summary generation, and runtime state transitions unchanged.
+
+#### Verification
+- `go test -count=1 ./internal/harness ./internal/app -run "SessionEvent|HandleStatus|Search|Recommend"`
+- `git diff --check`
+- `git diff --cached -- . ':!*.sum' | rg -n "(?i)(api[_-]?key|secret|password|bearer|sk-)"`
+
+#### Current position
+- Phase 5 Harness deep split now has event helpers, tool-summary helpers, and token/compaction helpers isolated.
+- Remaining Phase 5 work can inspect async tool summary / TDD detection helpers next; stateful provider/tool runtime flow should remain last.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
+
 ### 2026-05-22 - Optimization Phase 5 slice 2: harness tool summary helper split
 
 #### Completed
