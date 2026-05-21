@@ -529,6 +529,25 @@
 #### Secret handling
 - No real API key, token, password, bearer value, or private value was written.
 
+### 2026-05-21 - Optimization Phase 8A slice 3: CommandCenter hooks cleanup
+
+#### Completed
+- Reworked `frontend/src/components/common/CommandCenter.tsx` so session and workspace command items are derived from subscribed Zustand state instead of reading stores during render/effect cleanup paths.
+- Split search-result clearing and command-index reset into deferred effects to satisfy React compiler hook rules without changing command-center behavior.
+- Current frontend lint baseline moved from 24 warnings to 20 warnings.
+
+#### Verification
+- `cd frontend && npm run lint`
+- `cd frontend && npm run build`
+- `git diff --check`
+
+#### Current position
+- Phase 8A is still in progress for structural React hook warnings.
+- Next focused targets are `InputArea.tsx`, `AgentsTab.tsx`, and the inspector tabs that load data synchronously from effects.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
+
 ### 2026-05-21 - Optimization Phase 3 slice: web handler split
 
 #### Completed

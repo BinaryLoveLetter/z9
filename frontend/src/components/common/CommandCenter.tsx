@@ -27,16 +27,17 @@ export default function CommandCenter() {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [index, setIndex] = useState(0)
-  const [sessionData, setSessionData] = useState<CommandItem[]>([])
   const [goalData, setGoalData] = useState<CommandItem[]>([])
   const [commandData, setCommandData] = useState<CommandItem[]>([])
   const [searchResults, setSearchResults] = useState<CommandItem[]>([])
+  const sessions = useSessionStore((s) => s.sessions)
+  const tree = useWorkspaceStore((s) => s.tree)
 
   const toggle = useCallback(() => setOpen((v) => !v), [])
 
   // FTS5 search
   useEffect(() => {
-    if (!open || query.trim().length < 2) { setSearchResults([]); return }
+    if (!open || query.trim().length < 2) return
     const timer = setTimeout(() => {
       api.get<{ results?: Array<{ session_id: string; message_id: string; role: string; snippet: string; content: string }> }>(`/search?q=${encodeURIComponent(query)}`)
         .then((data) => {
@@ -55,22 +56,15 @@ export default function CommandCenter() {
     return () => clearTimeout(timer)
   }, [query, open])
 
+  useEffect(() => {
+    if (open && query.trim().length >= 2) return
+    const timer = setTimeout(() => setSearchResults([]), 0)
+    return () => clearTimeout(timer)
+  }, [open, query])
+
   // Load real data when opened
   useEffect(() => {
     if (!open) return
-    // Sessions
-    const sessions = useSessionStore.getState().sessions
-    setSessionData(sessions.slice(0, 10).map((s) => ({
-      id: `session-${s.id}`,
-      label: s.title || 'Untitled',
-      kind: '会话',
-      detail: `${s.messageCount} 消息`,
-      icon: MessageSquare,
-      action: () => {
-        useSessionStore.getState().setCurrentSession(s.id)
-        setOpen(false)
-      },
-    })))
     // Goals
     api.get<{ goals?: Array<{ id: string; title: string; status: string }> }>('/status').then((data) => {
       if (data.goals) {
@@ -99,6 +93,18 @@ export default function CommandCenter() {
     }).catch(() => {})
   }, [open])
 
+  const sessionData = useMemo(() => sessions.slice(0, 10).map((s) => ({
+    id: `session-${s.id}`,
+    label: s.title || 'Untitled',
+    kind: '会话',
+    detail: `${s.messageCount} 消息`,
+    icon: MessageSquare,
+    action: () => {
+      useSessionStore.getState().setCurrentSession(s.id)
+      setOpen(false)
+    },
+  })), [sessions])
+
   useEffect(() => {
     const handler = () => toggle()
     document.addEventListener('alaric-open-command-center', handler)
@@ -116,7 +122,6 @@ export default function CommandCenter() {
 
   // Build workspace file items
   const workspaceData = useMemo(() => {
-    const tree = useWorkspaceStore.getState().tree
     const flatten = (entries: typeof tree, prefix = ''): CommandItem[] => {
       return entries.flatMap((e) => {
         const item: CommandItem = {
@@ -132,7 +137,7 @@ export default function CommandCenter() {
       })
     }
     return flatten(tree).slice(0, 20)
-  }, [open])
+  }, [tree])
 
   const allItems = useMemo(() =>
     [...staticCommands, ...commandData, ...sessionData, ...goalData, ...workspaceData, ...searchResults],
@@ -147,7 +152,10 @@ export default function CommandCenter() {
       .slice(0, 15)
   }, [allItems, query])
 
-  useEffect(() => { setIndex(0) }, [query])
+  useEffect(() => {
+    const timer = setTimeout(() => setIndex(0), 0)
+    return () => clearTimeout(timer)
+  }, [query])
 
   const execute = (item: CommandItem) => {
     item.action()
