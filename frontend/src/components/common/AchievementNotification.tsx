@@ -12,25 +12,39 @@ export default function AchievementNotification() {
 
   // Always call hooks, render null early
   useEffect(() => {
-    if (!enabled) { setVisible(false); return }
+    const timers: ReturnType<typeof setTimeout>[] = []
+    const schedule = (fn: () => void, delay: number) => {
+      const timer = setTimeout(fn, delay)
+      timers.push(timer)
+    }
+
+    if (!enabled) {
+      schedule(() => setVisible(false), 0)
+      return () => timers.forEach(clearTimeout)
+    }
     if (!newUnlock) {
-      setVisible(false)
-      return
+      schedule(() => setVisible(false), 0)
+      return () => timers.forEach(clearTimeout)
     }
     const ach = ACHIEVEMENTS.find((a) => a.id === newUnlock)
-    if (!ach) return
+    if (!ach) {
+      schedule(() => setVisible(false), 0)
+      return () => timers.forEach(clearTimeout)
+    }
 
-    setVisible(true)
-    setPhase('enter')
+    schedule(() => {
+      setVisible(true)
+      setPhase('enter')
+    }, 0)
 
     // Enter → Show after 0.5s
-    const t1 = setTimeout(() => setPhase('show'), 500)
+    schedule(() => setPhase('show'), 500)
     // Show → Exit after 3.5s
-    const t2 = setTimeout(() => setPhase('exit'), 3500)
+    schedule(() => setPhase('exit'), 3500)
     // Dismiss after exit animation completes
-    const t3 = setTimeout(() => { dismiss(); setVisible(false) }, 4000)
+    schedule(() => { dismiss(); setVisible(false) }, 4000)
 
-    return () => { clearTimeout(t1); clearTimeout(t2); clearTimeout(t3) }
+    return () => timers.forEach(clearTimeout)
   }, [newUnlock, dismiss, enabled])
 
   if (!enabled || !visible || !newUnlock) return null

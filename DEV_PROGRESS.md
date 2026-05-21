@@ -529,6 +529,24 @@
 #### Secret handling
 - No real API key, token, password, bearer value, or private value was written.
 
+### 2026-05-21 - Optimization Phase 8A slice 4: AchievementNotification hooks cleanup
+
+#### Completed
+- Reworked `frontend/src/components/common/AchievementNotification.tsx` so visibility and phase updates are scheduled through timers instead of synchronous effect state writes.
+- Preserved the existing achievement notification enter/show/exit timing and cleanup behavior.
+- Current frontend lint baseline moved from 20 warnings to 19 warnings.
+
+#### Verification
+- `cd frontend && npm run lint`
+- `cd frontend && npm run build`
+
+#### Current position
+- Phase 8A structural React hook cleanup is continuing.
+- Next focused targets remain `InputArea.tsx`, `AgentsTab.tsx`, and the inspector tabs with effect-driven loading state.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
+
 ### 2026-05-21 - Optimization Phase 8A slice 3: CommandCenter hooks cleanup
 
 #### Completed
