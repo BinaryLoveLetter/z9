@@ -22,6 +22,25 @@
 #### Secret handling
 - No real API key, token, password, bearer value, or private value was written.
 
+### 2026-05-22 - Optimization Phase 8E: frontend production chunk split
+
+#### Completed
+- Added Vite/Rolldown production code-splitting groups for React, Markdown rendering dependencies, and UI/terminal vendor dependencies.
+- Reduced the production entry chunk from about 680 KB minified to about 190 KB minified.
+- Removed the previous Vite large-chunk advisory without changing runtime UI behavior.
+
+#### Verification
+- `cd frontend && npm run lint`
+- `cd frontend && npm run build`
+
+#### Current position
+- Phase 8B and 8C component/hook splits are structurally complete.
+- Phase 8D storage helper coverage is already present in `frontend/src/utils/storage.ts` and current direct `localStorage` usage is centralized through it.
+- Frontend production bundle readiness has improved; the next recommended optimization is a focused smoke of the Web chat/tool/session path or a backend release-checklist execution pass.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
+
 ### 2026-05-22 - Optimization Phase 5 remaining-plan audit
 
 #### Completed
