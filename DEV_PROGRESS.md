@@ -670,3 +670,25 @@
 
 #### Secret handling
 - No real API key, token, password, bearer value, or private value was written.
+
+### 2026-05-21 - Optimization Phase 4.5: command package cleanup
+
+#### Completed
+- Removed the now-empty `internal/commands/commands.go` shell left after the command domain split.
+- Added `internal/commands/doc.go` with a short package comment.
+- Kept all command definitions, registration, and handler behavior unchanged.
+
+#### Verification
+- `go test -count=1 ./internal/commands`
+- `go test -count=1 ./internal/app ./internal/tui`
+- `go test -short -count=1 ./...`
+- `go vet ./...`
+- `go build ./...`
+- `git diff --check`
+
+#### Current position
+- Phase 4 command package split and cleanup are fully closed.
+- Next task in `docs/NEXT_OPTIMIZATION_EXECUTION_PLAN.md` is Phase 8A: frontend quality baseline and low-risk lint cleanup.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
