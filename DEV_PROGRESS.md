@@ -135,6 +135,31 @@
 #### Secret handling
 - The diff scan only found normal schema/token field names such as `tokenize` and token counters; no real API key, token, password, bearer value, or private value was written.
 
+### 2026-05-22 - Optimization Phase 7A slice 2: search source explanation UI
+
+#### Completed
+- Added `source` and `reason` fields to DB search results so clients can distinguish unicode full-text matches from CJK trigram matches.
+- Updated Command Center search result details to show message role plus the backend match explanation.
+- Extended DB search regression tests to assert source/reason fields for both current and migrated trigram search results.
+
+#### Verification
+- `gofmt -w internal/db/db.go internal/db/db_test.go`
+- `go test -count=1 ./internal/db`
+- `go test -count=1 ./internal/app -run "Search|Recommend|HandleStatus"`
+- `cd frontend && npm run lint`
+- `cd frontend && npm run build`
+- `git diff --check`
+- `git diff -- . ':!*.sum' | rg -n "(?i)(api[_-]?key|secret|token|password|bearer|sk-)"`
+
+#### Current position
+- Phase 7A now has CJK search identity and visible search match explanation in the React Command Center.
+- Remaining Phase 7A work can improve session recommendation display/explanations, especially for Chinese queries.
+- Later planned work still includes Phase 9 documentation cleanup and Phase 5 Harness deep split.
+- Vite still reports the existing large-chunk advisory; this is not a build failure.
+
+#### Secret handling
+- The diff scan returned no sensitive matches; no real API key, token, password, bearer value, or private value was written.
+
 ### 2026-05-21 - Optimization Phase 6A slice 2: provider capability metadata
 
 #### Completed

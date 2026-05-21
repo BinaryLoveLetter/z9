@@ -39,14 +39,14 @@ export default function CommandCenter() {
   useEffect(() => {
     if (!open || query.trim().length < 2) return
     const timer = setTimeout(() => {
-      api.get<{ results?: Array<{ session_id: string; message_id: string; role: string; snippet: string; content: string }> }>(`/search?q=${encodeURIComponent(query)}`)
+      api.get<{ results?: Array<{ session_id: string; message_id: string; role: string; snippet: string; content: string; source?: string; reason?: string }> }>(`/search?q=${encodeURIComponent(query)}`)
         .then((data) => {
           if (data.results) {
             setSearchResults(data.results.map((r) => ({
               id: `mem-${r.message_id}`,
               label: r.snippet?.replace(/<mark>/g, '').replace(/<\/mark>/g, '') || r.content?.slice(0, 60) || '',
               kind: '记忆',
-              detail: r.role,
+              detail: [r.role, r.reason || r.source].filter(Boolean).join(' · '),
               icon: Search,
               action: () => setOpen(false),
             })))

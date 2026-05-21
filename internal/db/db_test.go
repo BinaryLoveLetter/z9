@@ -292,6 +292,9 @@ func TestSearchMessagesCJKTrigramReturnsSessionAndMessageIDs(t *testing.T) {
 			if result.Snippet == "" {
 				t.Fatalf("expected snippet: %#v", result)
 			}
+			if result.Source == "" || result.Reason == "" {
+				t.Fatalf("expected source and reason: %#v", result)
+			}
 		}
 	}
 	if !found {
@@ -369,6 +372,9 @@ func TestMigrateRebuildsLegacyTrigramFTSWithMessageIDs(t *testing.T) {
 	}
 	for _, result := range results {
 		if result.SessionID == "session-legacy" && result.MessageID == "message-legacy" {
+			if result.Source == "" || result.Reason == "" {
+				t.Fatalf("expected migrated source and reason: %#v", result)
+			}
 			return
 		}
 	}

@@ -1573,6 +1573,8 @@ type SearchResult struct {
 	Role      string `json:"role"`
 	Content   string `json:"content"`
 	Snippet   string `json:"snippet"`
+	Source    string `json:"source"`
+	Reason    string `json:"reason"`
 }
 
 // SearchMessages performs FTS5 full-text search across all messages.
@@ -1596,14 +1598,16 @@ func (db *DB) SearchMessages(query string, limit int) ([]SearchResult, error) {
 	}
 
 	rows, err := db.conn.Query(
-		`SELECT session_id, message_id, role, content, snippet FROM (
+		`SELECT session_id, message_id, role, content, snippet, source FROM (
 			SELECT session_id, message_id, role, content,
 				snippet(messages_fts, 1, '<mark>', '</mark>', '...', 40) as snippet,
+				'unicode' as source,
 				rank
 			 FROM messages_fts WHERE messages_fts MATCH ?1
 			 UNION ALL
 			 SELECT session_id, message_id, role, content,
 				snippet(messages_fts_trigram, 1, '<mark>', '</mark>', '...', 40) as snippet,
+				'trigram' as source,
 				rank
 			 FROM messages_fts_trigram WHERE messages_fts_trigram MATCH ?1
 		) ORDER BY rank LIMIT ?2`,
@@ -1617,12 +1621,24 @@ func (db *DB) SearchMessages(query string, limit int) ([]SearchResult, error) {
 	var results []SearchResult
 	for rows.Next() {
 		var r SearchResult
-		if err := rows.Scan(&r.SessionID, &r.MessageID, &r.Role, &r.Content, &r.Snippet); err != nil {
+		if err := rows.Scan(&r.SessionID, &r.MessageID, &r.Role, &r.Content, &r.Snippet, &r.Source); err != nil {
 			continue
 		}
+		r.Reason = searchResultReason(r.Source)
 		results = append(results, r)
 	}
 	return results, nil
+}
+
+func searchResultReason(source string) string {
+	switch source {
+	case "trigram":
+		return "CJK trigram content match"
+	case "unicode":
+		return "unicode full-text content match"
+	default:
+		return "full-text content match"
+	}
 }
 
 func extractMessageText(msg *types.Message) string {
