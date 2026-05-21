@@ -18,6 +18,27 @@
 
 #### Secret handling
 - No real API key, token, password, bearer value, or private value was written.
+
+### 2026-05-22 - Optimization Phase 8E slice 1: frontend API contract and text polish
+
+#### Completed
+- Aligned the React Agent run payload with the backend contract by sending `roles: ["worker"]` instead of the ignored singular `role` field.
+- Aligned React Agent abort with the backend database-ID contract by passing the Agent thread record `id` as `thread_id`, while still sending `session_id` and business `agent_thread_id` for event logging.
+- Extended the frontend `AgentThread` type with `id`, `session_id`, and optional `parent_thread_id` fields returned by the backend.
+- Repaired visible mojibake in the React Agent, Git changes, release checklist, and SSE retry/error text paths.
+
+#### Verification
+- `rg -n "鍔|璇|鏃|鈥|鐢|涓|浠|娴|瀹|淇|澶|寰|閫|璺|鎽|姝|杩|鏂|娆|龤|�" frontend/src | Select-Object -First 200`
+- `cd frontend && npm run build`
+- `go test -count=1 ./internal/app -run "Agent|GitDiff|ReleaseChecklist|WebStatus|HandleStatus"`
+
+#### Current position
+- The audited P1 frontend/API contract issues for Agent run and abort are fixed.
+- The high-visibility React UI mojibake found in the audit is fixed for the affected files.
+- Remaining enterprise-readiness work should address the release checklist long-running HTTP request by moving run-all execution to an async job/polling model, then harden remaining handler nil guards.
+
+#### Secret handling
+- Diff secret scan only found symbolic auth-token helper usage and no real API key, token, password, bearer value, or private value was written.
 ### 2026-05-22 - Live Web release smoke coverage
 
 #### Completed

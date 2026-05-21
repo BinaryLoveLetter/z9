@@ -102,7 +102,7 @@ function releaseRunMeta(run: ReleaseRun, running: boolean): string {
   if (run.duration > 0) parts.push(formatDuration(run.duration))
   const finished = formatFinishedAt(run.finished_at)
   if (finished) parts.push(finished)
-  return parts.join(' · ')
+  return parts.join(' / ')
 }
 
 function formatDuration(nanos: number): string {

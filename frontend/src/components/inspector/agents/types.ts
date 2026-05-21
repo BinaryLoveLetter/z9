@@ -1,7 +1,10 @@
 ﻿export interface AgentThread {
+  id: string
+  session_id: string
   thread_id: string
   agent_name: string
   agent_role: string
+  parent_thread_id?: string
   status: string
   summary?: string
   worktree?: string

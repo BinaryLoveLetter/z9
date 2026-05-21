@@ -6,7 +6,7 @@ interface AgentThreadListProps {
   artifacts: Map<string, RunArtifact>
   expanded: Set<string>
   onToggle: (thread: AgentThread) => void
-  onAbort: (threadId: string) => void
+  onAbort: (thread: AgentThread) => void
   onOpenReview: (artifact: RunArtifact) => void
 }
 

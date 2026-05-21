@@ -48,15 +48,15 @@ export default function AgentsTab() {
       )}
 
       <div className="flex items-center justify-between mb-2">
-        <span className="text-xs font-medium" style={{ color: 'var(--text)' }}>Agent 绾跨▼</span>
+        <span className="text-xs font-medium" style={{ color: 'var(--text)' }}>Agent 线程</span>
         <button onClick={runAgent} className="flex items-center gap-1 text-xs px-2 py-0.5 rounded"
           style={{ background: 'var(--accent)', color: '#fff' }}>
-          <Play size={10} />杩愯
+          <Play size={10} />运行
         </button>
       </div>
       {loading && <Skeleton lines={2} />}
       {!loading && threads.length === 0 && (
-        <div className="text-xs" style={{ color: 'var(--text2)' }}>鏆傛棤 Agent 绾跨▼</div>
+        <div className="text-xs" style={{ color: 'var(--text2)' }}>暂无 Agent 线程</div>
       )}
       <AgentThreadList
         threads={threads}

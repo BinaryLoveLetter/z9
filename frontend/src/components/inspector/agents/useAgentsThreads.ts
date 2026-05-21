@@ -31,7 +31,11 @@ export function useAgentsThreads() {
     const task = await appPrompt('输入 Agent 任务描述:')
     if (!task) return
     try {
-      const resp = await api.post<{ ok: boolean; session_id?: string }>('/agent/run', { session_id: sid || '', task, role: 'worker' })
+      const resp = await api.post<{ ok: boolean; session_id?: string }>('/agent/run', {
+        session_id: sid || '',
+        task,
+        roles: ['worker'],
+      })
       if (resp.session_id && !sid) {
         useSessionStore.setState({ currentSessionId: resp.session_id })
       }
@@ -41,14 +45,18 @@ export function useAgentsThreads() {
     }
   }, [load, sid])
 
-  const abortAgent = useCallback(async (threadId: string) => {
+  const abortAgent = useCallback(async (thread: AgentThread) => {
     try {
-      await api.post('/agent/abort', { thread_id: threadId })
+      await api.post('/agent/abort', {
+        thread_id: thread.id,
+        session_id: thread.session_id || sid,
+        agent_thread_id: thread.thread_id,
+      })
       load()
     } catch {
       // ignore
     }
-  }, [load])
+  }, [load, sid])
 
   const toggle = useCallback(async (thread: AgentThread) => {
     const id = thread.thread_id

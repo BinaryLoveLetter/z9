@@ -7,7 +7,7 @@ interface AgentThreadCardProps {
   artifact?: RunArtifact
   isOpen: boolean
   onToggle: (thread: AgentThread) => void
-  onAbort: (threadId: string) => void
+  onAbort: (thread: AgentThread) => void
   onOpenReview: (artifact: RunArtifact) => void
 }
 
@@ -33,10 +33,10 @@ export default function AgentThreadCard({
             <span className="text-xs font-medium truncate" style={{ color: 'var(--text)' }}>{thread.agent_name}</span>
             {artifact && <GitBranch size={10} style={{ color: 'var(--purple)' }} />}
           </div>
-          <div className="text-xs" style={{ color: 'var(--text2)' }}>{thread.agent_role} · {thread.status}</div>
+          <div className="text-xs" style={{ color: 'var(--text2)' }}>{thread.agent_role} / {thread.status}</div>
         </div>
         {thread.status === 'running' && (
-          <button onClick={(e) => { e.stopPropagation(); onAbort(thread.thread_id) }} className="p-1 rounded" style={{ color: 'var(--red)' }}>
+          <button onClick={(e) => { e.stopPropagation(); onAbort(thread) }} className="p-1 rounded" style={{ color: 'var(--red)' }}>
             <Square size={12} />
           </button>
         )}

@@ -1,7 +1,7 @@
 import { api } from './api'
 import { readAuthToken } from '../utils/storage'
 
-// SSE stream helper — creates an EventSource-like stream from fetch
+// SSE stream helper creates an EventSource-like stream from fetch.
 export function createSSEStream(
   requestId: string,
   onEvent: (event: string, data: unknown) => void,
@@ -52,7 +52,7 @@ export function createSSEStream(
   return controller
 }
 
-// Polling fallback — retries with exponential backoff
+// Polling fallback retries with exponential backoff.
 export function pollEvents(
   requestId: string,
   handler: (event: string, payload: Record<string, unknown>) => void,
@@ -86,7 +86,7 @@ export function pollEvents(
   return timer
 }
 
-// Desktop notification helper
+// Desktop notification helper.
 export function showDesktopNotification(title: string, body: string) {
   if (!('Notification' in window)) return
   if (Notification.permission === 'granted') {
