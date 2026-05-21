@@ -36,7 +36,10 @@ export default function AutomationTab() {
     } catch { /* */ } finally { setLoading(false) }
   }, [])
 
-  useEffect(() => { load() }, [load])
+  useEffect(() => {
+    const timer = setTimeout(load, 0)
+    return () => clearTimeout(timer)
+  }, [load])
 
   const add = async (preset?: { name: string; cron: string; prompt: string }) => {
     const a: Partial<Automation> = preset

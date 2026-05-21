@@ -529,6 +529,27 @@
 #### Secret handling
 - No real API key, token, password, bearer value, or private value was written.
 
+### 2026-05-21 - Optimization Phase 8A slice 6: inspector load effect cleanup
+
+#### Completed
+- Reworked initial load effects in:
+  - `frontend/src/components/inspector/AutomationTab.tsx`
+  - `frontend/src/components/inspector/MCPTab.tsx`
+  - `frontend/src/components/inspector/MemoryTab.tsx`
+- Added stable `useCallback` wrappers for the MCP and memory load handlers so refresh buttons and first-load effects share the same loading path.
+- Current frontend lint baseline moved from 18 warnings to 15 warnings.
+
+#### Verification
+- `cd frontend && npm run lint`
+- `cd frontend && npm run build`
+
+#### Current position
+- Phase 8A structural React hook cleanup is continuing.
+- Remaining warnings are now concentrated in chat autocomplete, git/status inspector tabs, digest/terminal declaration order, sidebar/right-context effect sync, and Monaco dependencies.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
+
 ### 2026-05-21 - Optimization Phase 8A slice 5: AgentsTab load effect cleanup
 
 #### Completed

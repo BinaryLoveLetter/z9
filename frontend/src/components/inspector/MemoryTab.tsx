@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { Brain, Trash2, Edit3, Check, X, Sparkles, Globe, Code, FolderTree, Shield, Bookmark, Plus } from 'lucide-react'
 import { api } from '../../services/api'
 import Skeleton from '../common/Skeleton'
@@ -38,14 +38,17 @@ export default function MemoryTab() {
   const [newValue, setNewValue] = useState('')
   const [expandedCat, setExpandedCat] = useState<Set<string>>(new Set(categories.map((c) => c.id)))
 
-  const load = () => {
+  const load = useCallback(() => {
     setLoading(true)
     api.get<{ memories?: Memory[] }>('/status').then((data) => {
       if (data.memories) setMemories(data.memories)
     }).catch(() => {}).finally(() => setLoading(false))
-  }
+  }, [])
 
-  useEffect(() => { load() }, [])
+  useEffect(() => {
+    const timer = setTimeout(load, 0)
+    return () => clearTimeout(timer)
+  }, [load])
 
   const startEdit = (m: Memory) => {
     setEditingKey(m.key)

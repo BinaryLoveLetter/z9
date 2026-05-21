@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { Plug, CheckCircle, XCircle, Wrench, Plus, RefreshCw, Link } from 'lucide-react'
 import { api } from '../../services/api'
 import { appPrompt } from '../common/AppDialog'
@@ -26,14 +26,17 @@ export default function MCPTab() {
   const [loading, setLoading] = useState(false)
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
 
-  const load = () => {
+  const load = useCallback(() => {
     setLoading(true)
     api.get<{ mcp?: MCPStatus }>('/status').then((data) => {
       if (data.mcp) setStatus(data.mcp)
     }).catch(() => {}).finally(() => setLoading(false))
-  }
+  }, [])
 
-  useEffect(() => { load() }, [])
+  useEffect(() => {
+    const timer = setTimeout(load, 0)
+    return () => clearTimeout(timer)
+  }, [load])
 
   const toggle = (name: string) => {
     setExpanded((prev) => {
