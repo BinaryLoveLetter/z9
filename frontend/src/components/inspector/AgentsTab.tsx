@@ -6,7 +6,7 @@ import { appPrompt, appConfirm } from '../common/AppDialog'
 import Skeleton from '../common/Skeleton'
 import type { AgentThread, ReviewState, RunArtifact } from './agents/types'
 import AgentReviewModal from './agents/AgentReviewModal'
-import AgentThreadCard from './agents/AgentThreadCard'
+import AgentThreadList from './agents/AgentThreadList'
 
 export default function AgentsTab() {
   const [threads, setThreads] = useState<AgentThread[]>([])
@@ -187,17 +187,14 @@ export default function AgentsTab() {
       {!loading && threads.length === 0 && (
         <div className="text-xs" style={{ color: 'var(--text2)' }}>暂无 Agent 线程</div>
       )}
-      {threads.map((thread) => (
-        <AgentThreadCard
-          key={thread.thread_id}
-          thread={thread}
-          artifact={artifacts.get(thread.thread_id)}
-          isOpen={expanded.has(thread.thread_id)}
-          onToggle={toggle}
-          onAbort={abortAgent}
-          onOpenReview={openReview}
-        />
-      ))}
+      <AgentThreadList
+        threads={threads}
+        artifacts={artifacts}
+        expanded={expanded}
+        onToggle={toggle}
+        onAbort={abortAgent}
+        onOpenReview={openReview}
+      />
     </div>
   )
 }

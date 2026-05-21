@@ -529,6 +529,28 @@
 #### Secret handling
 - No real API key, token, password, bearer value, or private value was written.
 
+### 2026-05-21 - Optimization Phase 8C slice 4: Agent thread list extraction
+
+#### Completed
+- Continued Phase 8C for `frontend/src/components/inspector/AgentsTab.tsx`.
+- Added `frontend/src/components/inspector/agents/AgentThreadList.tsx`.
+- Moved thread collection rendering into a dedicated list component that composes `AgentThreadCard`.
+- Kept artifact storage, expanded state, abort, toggle, and review handlers owned by `AgentsTab.tsx`.
+
+#### Verification
+- `cd frontend && npm run lint`
+- `cd frontend && npm run build`
+- `go test -count=1 ./internal/app -run Agent`
+- `go test -count=1 ./internal/app ./internal/agent`
+
+#### Current position
+- Phase 8B is complete.
+- Phase 8C has split Agent types/helpers, review modal, thread card, and thread list UI.
+- Remaining Phase 8C work is now optional/follow-up: consider a hook extraction for Agent thread loading/artifact fetching, or move to Phase 8D shared frontend types/storage helpers.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
+
 ### 2026-05-21 - Optimization Phase 8C slice 3: Agent thread card extraction
 
 #### Completed
