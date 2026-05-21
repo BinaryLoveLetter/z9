@@ -529,6 +529,28 @@
 #### Secret handling
 - No real API key, token, password, bearer value, or private value was written.
 
+### 2026-05-21 - Optimization Phase 8C slice 2: Agent review modal extraction
+
+#### Completed
+- Continued Phase 8C for `frontend/src/components/inspector/AgentsTab.tsx`.
+- Added `frontend/src/components/inspector/agents/AgentReviewModal.tsx`.
+- Moved review modal rendering, file list rendering, diff panes, and PR form rendering out of `AgentsTab.tsx`.
+- Kept review state ownership, API calls, apply/discard, file selection, and PR creation actions in the parent for this low-risk UI split.
+
+#### Verification
+- `cd frontend && npm run lint`
+- `cd frontend && npm run build`
+- `go test -count=1 ./internal/app -run Agent`
+- `go test -count=1 ./internal/app ./internal/agent`
+
+#### Current position
+- Phase 8B is complete.
+- Phase 8C is in progress with Agent types/helpers and review modal UI extracted.
+- Next Phase 8C slice should extract Agent thread card/list UI while keeping action handlers in the parent until the split is stable.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
+
 ### 2026-05-21 - Optimization Phase 8C slice 1: Agent inspector types and helpers
 
 #### Completed

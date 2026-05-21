@@ -1,11 +1,12 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { Play, Square, GitBranch, FileText, TestTube, Hash, Timer, Eye, Check, Trash2, GitPullRequest } from 'lucide-react'
+import { Play, Square, GitBranch, FileText, TestTube, Hash, Timer, Eye } from 'lucide-react'
 import { api } from '../../services/api'
 import { useSessionStore } from '../../store/sessionStore'
 import { appPrompt, appConfirm } from '../common/AppDialog'
 import Skeleton from '../common/Skeleton'
-import { allArtifactFiles, fmtDuration, statusStyle } from './agents/helpers'
+import { fmtDuration, statusStyle } from './agents/helpers'
 import type { AgentThread, ReviewState, RunArtifact } from './agents/types'
+import AgentReviewModal from './agents/AgentReviewModal'
 
 export default function AgentsTab() {
   const [threads, setThreads] = useState<AgentThread[]>([])
@@ -157,106 +158,21 @@ export default function AgentsTab() {
 
   return (
     <div className="p-2">
-      {/* Review modal */}
       {review && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center" style={{ background: 'rgba(0,0,0,0.5)' }}
-          onClick={(e) => { if (e.target === e.currentTarget) closeReview() }}>
-          <div className="rounded-lg shadow-2xl flex flex-col" style={{ width: '90vw', maxWidth: '900px', height: '80vh', background: 'var(--bg2)', border: '1px solid var(--border)' }}>
-            {/* Header */}
-            <div className="flex items-center justify-between p-3 border-b" style={{ borderColor: 'var(--border)' }}>
-              <div className="flex items-center gap-2">
-                <GitBranch size={14} style={{ color: 'var(--purple)' }} />
-                <span className="text-sm font-medium" style={{ color: 'var(--text)' }}>
-                  审查变更 — {review.artifact.agent_name}
-                </span>
-                <span className="text-xs" style={{ color: 'var(--text2)' }}>
-                  {review.artifact.diff_count} 个文件
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <button onClick={applyAll} className="flex items-center gap-1 text-xs px-3 py-1.5 rounded transition-colors hover:opacity-80"
-                  style={{ background: 'var(--green)', color: '#fff' }}>
-                  <Check size={12} />采纳全部
-                </button>
-                <button onClick={discardAll} className="flex items-center gap-1 text-xs px-3 py-1.5 rounded transition-colors hover:opacity-80"
-                  style={{ background: 'var(--red)', color: '#fff' }}>
-                  <Trash2 size={12} />放弃全部
-                </button>
-                {prMode && !prUrl && (
-                  <button onClick={createPR} className="flex items-center gap-1 text-xs px-3 py-1.5 rounded transition-colors hover:opacity-80"
-                    style={{ background: 'var(--purple)', color: '#fff' }}>
-                    <GitPullRequest size={12} />创建 PR
-                  </button>
-                )}
-                {prUrl && (
-                  <a href={prUrl} target="_blank" rel="noreferrer"
-                    className="text-xs px-2 py-1.5 rounded" style={{ color: 'var(--accent)', textDecoration: 'underline' }}>
-                    查看 PR →
-                  </a>
-                )}
-                <button onClick={closeReview} className="text-xs px-2 py-1.5 rounded" style={{ color: 'var(--text2)' }}>✕</button>
-              </div>
-            </div>
-            {/* PR creation form */}
-            {prMode && !prUrl && (
-              <div className="p-3 border-b space-y-2" style={{ borderColor: 'var(--border)', background: 'var(--bg)' }}>
-                <div className="flex items-center gap-1.5 text-xs font-medium" style={{ color: 'var(--text)' }}>
-                  <GitPullRequest size={12} style={{ color: 'var(--purple)' }} />创建 Pull Request
-                </div>
-                <input className="w-full text-xs px-2 py-1 rounded border" style={{ background: 'var(--bg2)', color: 'var(--text)', borderColor: 'var(--border)' }}
-                  placeholder="PR 标题" value={prTitle} onChange={(e) => setPrTitle(e.target.value)} />
-                <textarea className="w-full text-xs px-2 py-1 rounded border resize-none" rows={3}
-                  style={{ background: 'var(--bg2)', color: 'var(--text)', borderColor: 'var(--border)' }}
-                  placeholder="PR 描述" value={prBody} onChange={(e) => setPrBody(e.target.value)} />
-              </div>
-            )}
-            {/* Body: file list + diff */}
-            <div className="flex-1 flex overflow-hidden">
-              {/* File list sidebar */}
-              <div className="w-[200px] shrink-0 border-r overflow-y-auto" style={{ borderColor: 'var(--border)' }}>
-                {allArtifactFiles(review.artifact).map((f) => (
-                  <button key={f} onClick={() => selectFile(f)}
-                    className="w-full text-left px-3 py-1.5 text-xs truncate transition-colors block"
-                    style={{
-                      color: review.selectedFile === f ? 'var(--accent)' : 'var(--text2)',
-                      background: review.selectedFile === f ? 'var(--bg3)' : 'transparent',
-                    }}>
-                    <FileText size={10} className="inline mr-1" />{f}
-                  </button>
-                ))}
-              </div>
-              {/* Diff view */}
-              <div className="flex-1 overflow-auto p-3">
-                {review.loading ? (
-                  <div className="text-xs" style={{ color: 'var(--text2)' }}>加载中...</div>
-                ) : review.selectedFile ? (
-                  <div className="space-y-3">
-                    <div className="text-xs font-medium" style={{ color: 'var(--text)' }}>{review.selectedFile}</div>
-                    {/* Side-by-side diff: original | modified */}
-                    <div className="grid grid-cols-2 gap-2 text-xs" style={{ fontFamily: 'monospace' }}>
-                      <div>
-                        <div className="mb-1" style={{ color: 'var(--text2)' }}>原始</div>
-                        <pre className="p-2 rounded overflow-x-auto" style={{ background: 'var(--bg)', color: 'var(--text2)', maxHeight: '50vh', overflowY: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
-                          {review.original || '(空文件)'}
-                        </pre>
-                      </div>
-                      <div>
-                        <div className="mb-1" style={{ color: 'var(--text2)' }}>修改后</div>
-                        <pre className="p-2 rounded overflow-x-auto" style={{ background: 'var(--bg)', color: 'var(--text2)', maxHeight: '50vh', overflowY: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
-                          {review.modified || '(空文件)'}
-                        </pre>
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="flex items-center justify-center h-full text-xs" style={{ color: 'var(--text2)' }}>
-                    选择左侧文件查看变更
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
+        <AgentReviewModal
+          review={review}
+          prMode={prMode}
+          prTitle={prTitle}
+          prBody={prBody}
+          prUrl={prUrl}
+          onClose={closeReview}
+          onApplyAll={applyAll}
+          onDiscardAll={discardAll}
+          onCreatePR={createPR}
+          onSelectFile={selectFile}
+          onChangePrTitle={setPrTitle}
+          onChangePrBody={setPrBody}
+        />
       )}
 
       {/* Main content */}
