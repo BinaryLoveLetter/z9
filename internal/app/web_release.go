@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"time"
@@ -11,6 +12,12 @@ import (
 type webReleaseRunRequest struct {
 	IDs []string `json:"ids"`
 }
+
+type webReleaseRunner interface {
+	Run(context.Context, []release.Definition, ...string) release.Checklist
+}
+
+type webReleaseRunnerFactory func(workingDir string, smokeBaseURL string, timeout time.Duration) webReleaseRunner
 
 func (s *webServer) handleReleaseChecklist(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
@@ -30,11 +37,7 @@ func (s *webServer) handleReleaseChecklist(w http.ResponseWriter, r *http.Reques
 			http.Error(w, "unknown release check id: "+unknown[0], http.StatusBadRequest)
 			return
 		}
-		runner := release.Runner{
-			WorkingDir:   s.app.Config.WorkingDir,
-			Timeout:      10 * time.Minute,
-			SmokeBaseURL: requestBaseURL(r),
-		}
+		runner := s.createReleaseRunner(s.app.Config.WorkingDir, requestBaseURL(r), 10*time.Minute)
 		checklist := runner.Run(r.Context(), defs, req.IDs...)
 		json.NewEncoder(w).Encode(map[string]any{
 			"checklist": checklist,
@@ -42,6 +45,17 @@ func (s *webServer) handleReleaseChecklist(w http.ResponseWriter, r *http.Reques
 		})
 	default:
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+	}
+}
+
+func (s *webServer) createReleaseRunner(workingDir, smokeBaseURL string, timeout time.Duration) webReleaseRunner {
+	if s != nil && s.runRelease != nil {
+		return s.runRelease(workingDir, smokeBaseURL, timeout)
+	}
+	return release.Runner{
+		WorkingDir:   workingDir,
+		Timeout:      timeout,
+		SmokeBaseURL: smokeBaseURL,
 	}
 }
 

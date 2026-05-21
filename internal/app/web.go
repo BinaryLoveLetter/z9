@@ -49,6 +49,7 @@ type webServer struct {
 	cfg           *config.Config
 	settings      *WebSettings
 	newHarness    webHarnessFactory
+	runRelease    webReleaseRunnerFactory
 	sessions      sync.Map
 	requests      sync.Map
 	logsMu        sync.Mutex

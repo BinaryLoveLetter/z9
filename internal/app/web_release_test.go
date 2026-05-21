@@ -2,13 +2,27 @@ package app
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/alaric-ai/alaric/internal/config"
+	"github.com/alaric-ai/alaric/internal/release"
 )
+
+type fakeReleaseRunner struct {
+	run func(context.Context, []release.Definition, ...string) release.Checklist
+}
+
+func (f fakeReleaseRunner) Run(ctx context.Context, defs []release.Definition, ids ...string) release.Checklist {
+	if f.run != nil {
+		return f.run(ctx, defs, ids...)
+	}
+	return release.NewChecklist(defs)
+}
 
 func TestHandleReleaseChecklistGet(t *testing.T) {
 	srv := &webServer{app: &App{Config: &config.Config{WorkingDir: t.TempDir()}}}
@@ -86,6 +100,45 @@ func TestHandleReleaseChecklistPostSelectedWebSmoke(t *testing.T) {
 	}
 	if smokeStatus != "passed" {
 		t.Fatalf("expected web smoke passed, got %q summary=%q", smokeStatus, smokeSummary)
+	}
+}
+
+func TestHandleReleaseChecklistPostRunsAllWhenIDsEmpty(t *testing.T) {
+	var gotIDs []string
+	srv := &webServer{
+		app: &App{Config: &config.Config{WorkingDir: t.TempDir()}},
+		runRelease: func(workingDir, smokeBaseURL string, timeout time.Duration) webReleaseRunner {
+			if workingDir == "" || timeout <= 0 {
+				t.Fatalf("unexpected runner config: dir=%q timeout=%v", workingDir, timeout)
+			}
+			return fakeReleaseRunner{
+				run: func(ctx context.Context, defs []release.Definition, ids ...string) release.Checklist {
+					gotIDs = append([]string(nil), ids...)
+					return release.NewChecklist(defs)
+				},
+			}
+		},
+	}
+	body := bytes.NewBufferString(`{"ids":[]}`)
+	req := httptest.NewRequest(http.MethodPost, "/api/release/checklist", body)
+	rr := httptest.NewRecorder()
+
+	srv.handleReleaseChecklist(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+	if len(gotIDs) != 0 {
+		t.Fatalf("expected run-all call with no ids, got %#v", gotIDs)
+	}
+	var got struct {
+		Counts map[string]int `json:"counts"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if got.Counts["pending"] == 0 {
+		t.Fatalf("expected pending checks in response, got %#v", got.Counts)
 	}
 }
 

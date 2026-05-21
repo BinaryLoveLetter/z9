@@ -1,5 +1,24 @@
 # Alaric - 开发进度
 
+### 2026-05-22 - Release checklist run-all smoke coverage
+
+#### Completed
+- Added a test-injectable release runner hook inside the Web release checklist handler.
+- Verified that `POST /api/release/checklist` with an empty ID list still runs the full default checklist instead of silently skipping work.
+- Kept the existing `web-http-smoke` selection path and unknown-ID rejection behavior intact.
+
+#### Verification
+- `go test -count=1 ./internal/app -run "TestHandleReleaseChecklist(PostRunsAllWhenIDsEmpty|PostSelectedWebSmoke|Get|PostRejectsUnknownID)"`
+- `go test -count=1 ./internal/release`
+- `go test -count=1 ./internal/app -run "TestHandleReleaseChecklist(PostRunsAllWhenIDsEmpty|PostSelectedWebSmoke|Get|PostRejectsUnknownID)|TestNewTestHandlerCoreHTTPSmoke|TestHandleAgentRun(CreatesThreadsAndThreadsAPIReadsBack|DryRun|GovernanceRejection|MissingTask|NoApp|MethodNotAllowed)"`
+- `git diff --check`
+
+#### Current position
+- The release checklist Web path now has coverage for GET, selected smoke, run-all, and unknown-ID rejection.
+- Remaining readiness work is limited to broader real-environment smoke, if desired, rather than missing API wiring.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
 ### 2026-05-22 - Web base route smoke coverage
 
 #### Completed
