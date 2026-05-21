@@ -14,7 +14,8 @@ func (s *webServer) handleEnvProfiles(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	if s.app == nil || s.app.DB == nil {
+	if s == nil || s.app == nil || s.app.DB == nil {
+		w.WriteHeader(http.StatusServiceUnavailable)
 		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "db not available"})
 		return
 	}
@@ -50,7 +51,8 @@ func (s *webServer) handleEnvProfileSave(w http.ResponseWriter, r *http.Request)
 	if p.SandboxLevel == "" {
 		p.SandboxLevel = types.SandboxLevelPlatform
 	}
-	if s.app == nil || s.app.DB == nil {
+	if s == nil || s.app == nil || s.app.DB == nil {
+		w.WriteHeader(http.StatusServiceUnavailable)
 		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "db not available"})
 		return
 	}
@@ -67,7 +69,8 @@ func (s *webServer) handleEnvActive(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	if s.app == nil || s.app.DB == nil {
+	if s == nil || s.app == nil || s.app.DB == nil {
+		w.WriteHeader(http.StatusServiceUnavailable)
 		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "db not available"})
 		return
 	}
@@ -98,7 +101,8 @@ func (s *webServer) handleEnvActivate(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "profile_id required"})
 		return
 	}
-	if s.app == nil {
+	if s == nil || s.app == nil {
+		w.WriteHeader(http.StatusServiceUnavailable)
 		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "app not available"})
 		return
 	}

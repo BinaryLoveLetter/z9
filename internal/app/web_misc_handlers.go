@@ -18,6 +18,11 @@ func (s *webServer) handleUsage(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "session_id required"})
 		return
 	}
+	if s == nil || s.app == nil || s.app.DB == nil {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "db not available"})
+		return
+	}
 	sessionCost := s.app.DB.GetSessionCost(sessionID)
 	todayCost, monthCost := s.app.DB.GetCostSummary()
 	json.NewEncoder(w).Encode(map[string]any{
@@ -41,6 +46,11 @@ func (s *webServer) handleSessionTitle(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(map[string]any{"error": "session_id and title required"})
 		return
 	}
+	if s == nil || s.app == nil || s.app.DB == nil {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "db not available"})
+		return
+	}
 	if err := s.app.DB.SetSessionTitle(req.SessionID, req.Title); err != nil {
 		json.NewEncoder(w).Encode(map[string]any{"error": err.Error()})
 		return
@@ -52,6 +62,11 @@ func (s *webServer) handleSessionTitle(w http.ResponseWriter, r *http.Request) {
 // The AI can also modify the underlying file with its edit tool.
 func (s *webServer) handleSettings(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
+	if s == nil || s.settings == nil {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "settings not available"})
+		return
+	}
 	switch r.Method {
 	case "GET":
 		// Reload from disk in case AI edited the file
@@ -142,6 +157,11 @@ func (s *webServer) handleSettings(w http.ResponseWriter, r *http.Request) {
 
 func (s *webServer) handleChronicle(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
+	if s == nil || s.app == nil || s.app.DB == nil {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "db not available"})
+		return
+	}
 	cat := r.URL.Query().Get("category")
 	results, _ := s.app.DB.GetChronicle(cat, 20)
 	if results == nil {
@@ -157,6 +177,11 @@ func (s *webServer) handleChronicleGenerate(w http.ResponseWriter, r *http.Reque
 		return
 	}
 	w.Header().Set("Content-Type", "application/json")
+	if s == nil || s.app == nil || s.app.DB == nil {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "db not available"})
+		return
+	}
 
 	// Collect recent session messages as context
 	type msgInfo struct{ role, text string }
@@ -227,6 +252,11 @@ func (s *webServer) handleSearch(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query().Get("q")
 	if q == "" {
 		json.NewEncoder(w).Encode(map[string]any{"results": []any{}})
+		return
+	}
+	if s == nil || s.app == nil || s.app.DB == nil {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "db not available"})
 		return
 	}
 	results, _ := s.app.DB.SearchMessages(q, 10)

@@ -1,5 +1,24 @@
 # Alaric - 开发进度
 
+### 2026-05-22 - Optimization Phase 8E slice 3: Web handler guard hardening
+
+#### Completed
+- Added structured unavailable responses for Web status shell execution when the working directory is not configured.
+- Added DB/settings availability guards for usage, session title, settings, environment profile, chronicle, chronicle generation, and search handlers.
+- Added regression tests for missing app/config/db/settings cases so these routes return service errors instead of panicking.
+
+#### Verification
+- `go test -count=1 ./internal/app -run "Handle(Status|Usage|SessionTitle|Settings|Env|Chronicle|Search)|NewTestHandler"`
+- `go test -count=1 ./internal/app`
+
+#### Current position
+- The highest-frequency Web handler nil/panic paths are hardened.
+- Remaining enterprise-readiness work should continue with review/git operation handlers and a browser smoke pass.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
+
+
 ### 2026-05-22 - Optimization Phase 8E slice 2: async release checklist
 
 #### Completed

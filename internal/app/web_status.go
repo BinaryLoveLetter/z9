@@ -29,7 +29,16 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 				json.NewEncoder(w).Encode(map[string]string{"error": "command required"})
 				return
 			}
-			out, err := runShellCmd(s.app.Config.WorkingDir, action.Command)
+			workingDir := ""
+			if s != nil && s.app != nil && s.app.Config != nil {
+				workingDir = strings.TrimSpace(s.app.Config.WorkingDir)
+			}
+			if workingDir == "" {
+				w.WriteHeader(http.StatusServiceUnavailable)
+				json.NewEncoder(w).Encode(map[string]string{"error": "working directory not configured"})
+				return
+			}
+			out, err := runShellCmd(workingDir, action.Command)
 			if err != nil {
 				json.NewEncoder(w).Encode(map[string]string{"error": err.Error(), "output": out})
 			} else {

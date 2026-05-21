@@ -854,6 +854,107 @@ func TestHandleStatusBuildsModelRouteDiagnosticsFromConfig(t *testing.T) {
 	}
 }
 
+func TestHandleStatusPostShellNoConfig(t *testing.T) {
+	srv := &webServer{app: &App{}}
+	body := bytes.NewBufferString(`{"action":"shell","command":"echo hi"}`)
+	req := httptest.NewRequest(http.MethodPost, "/api/status", body)
+	rr := httptest.NewRecorder()
+
+	srv.handleStatus(rr, req)
+
+	if rr.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected service unavailable, got %d body=%s", rr.Code, rr.Body.String())
+	}
+	if !bytes.Contains(rr.Body.Bytes(), []byte("working directory not configured")) {
+		t.Fatalf("expected missing working dir error, got %q", rr.Body.String())
+	}
+}
+
+func TestHandleUsageNoDB(t *testing.T) {
+	srv := &webServer{app: &App{}}
+	req := httptest.NewRequest(http.MethodGet, "/api/usage?session_id=s1", nil)
+	rr := httptest.NewRecorder()
+
+	srv.handleUsage(rr, req)
+
+	if rr.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected service unavailable, got %d body=%s", rr.Code, rr.Body.String())
+	}
+}
+
+func TestHandleSessionTitleNoDB(t *testing.T) {
+	srv := &webServer{app: &App{}}
+	body := bytes.NewBufferString(`{"session_id":"s1","title":"T"}`)
+	req := httptest.NewRequest(http.MethodPost, "/api/session/title", body)
+	rr := httptest.NewRecorder()
+
+	srv.handleSessionTitle(rr, req)
+
+	if rr.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected service unavailable, got %d body=%s", rr.Code, rr.Body.String())
+	}
+}
+
+func TestHandleSettingsNoSettings(t *testing.T) {
+	srv := &webServer{}
+	req := httptest.NewRequest(http.MethodGet, "/api/settings", nil)
+	rr := httptest.NewRecorder()
+
+	srv.handleSettings(rr, req)
+
+	if rr.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected service unavailable, got %d body=%s", rr.Code, rr.Body.String())
+	}
+}
+
+func TestHandleEnvProfilesNoDB(t *testing.T) {
+	srv := &webServer{app: &App{}}
+	req := httptest.NewRequest(http.MethodGet, "/api/environment/profiles", nil)
+	rr := httptest.NewRecorder()
+
+	srv.handleEnvProfiles(rr, req)
+
+	if rr.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected service unavailable, got %d body=%s", rr.Code, rr.Body.String())
+	}
+}
+
+func TestHandleChronicleNoDB(t *testing.T) {
+	srv := &webServer{app: &App{}}
+	req := httptest.NewRequest(http.MethodGet, "/api/chronicle", nil)
+	rr := httptest.NewRecorder()
+
+	srv.handleChronicle(rr, req)
+
+	if rr.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected service unavailable, got %d body=%s", rr.Code, rr.Body.String())
+	}
+}
+
+func TestHandleChronicleGenerateNoDB(t *testing.T) {
+	srv := &webServer{app: &App{}}
+	req := httptest.NewRequest(http.MethodPost, "/api/chronicle/generate", nil)
+	rr := httptest.NewRecorder()
+
+	srv.handleChronicleGenerate(rr, req)
+
+	if rr.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected service unavailable, got %d body=%s", rr.Code, rr.Body.String())
+	}
+}
+
+func TestHandleSearchNoDB(t *testing.T) {
+	srv := &webServer{app: &App{}}
+	req := httptest.NewRequest(http.MethodGet, "/api/search?q=test", nil)
+	rr := httptest.NewRecorder()
+
+	srv.handleSearch(rr, req)
+
+	if rr.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected service unavailable, got %d body=%s", rr.Code, rr.Body.String())
+	}
+}
+
 func TestWebHistorySummaryRetainsSanitizedRunsAndDiagnostics(t *testing.T) {
 	srv := &webServer{}
 	srv.recordTestHistory(&webTestSummary{
