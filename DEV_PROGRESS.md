@@ -1559,3 +1559,23 @@
 
 #### Secret handling
 - No real API key, token, password, bearer value, or private value was written.
+
+### 2026-05-21 - Optimization Phase 8C slice 2: agent review hook
+
+#### Completed
+- Extracted review/PR state and actions from `useAgentsTab.ts` into `frontend/src/components/inspector/agents/useAgentReview.ts`.
+- Kept `useAgentsTab.ts` focused on thread loading, expand/collapse, artifact loading, and run/abort entry points.
+- Kept agent review, apply/discard, and PR creation API behavior unchanged.
+
+#### Verification
+- `cd frontend && npm run lint`
+- `cd frontend && npm run build`
+- `go test -count=1 ./internal/app -run "Agent|ChatPage|HandleStatus|WebStatus"`
+
+#### Current position
+- Phase 8C Agent inspector split continues to move outward into smaller hooks.
+- The agent review/PR path is now isolated; next sub-slice can focus on thread/artifact data flow or stop if the component is already at an acceptable maintenance size.
+- Vite still reports the existing large-chunk advisory; this is not a build failure.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
