@@ -1496,3 +1496,25 @@
 
 #### Secret handling
 - No real API key, token, password, bearer value, or private value was written.
+
+### 2026-05-21 - Optimization Phase 8B slice 1: composer autocomplete hook
+
+#### Completed
+- Confirmed the current frontend lint baseline is clean: `npm run lint` reports no warnings or errors.
+- Extracted `InputArea.tsx` autocomplete state, matching, insertion, pending selection, and keyboard navigation into `frontend/src/components/chat/composer/useComposerAutocomplete.ts`.
+- Reduced `InputArea.tsx` to a thin container that wires stores, submit/events hooks, autocomplete hook, dropdown, and input bar.
+- Kept send/SSE/permission behavior inside the existing submit/events hooks unchanged.
+
+#### Verification
+- `cd frontend && npm run lint`
+- `cd frontend && npm run build`
+- `go test -count=1 ./internal/app -run "ChatPage|HandleStatus|WebStatus"`
+
+#### Current position
+- Phase 8A frontend lint cleanup is complete at the current baseline.
+- Phase 8B InputArea split is in progress; autocomplete has been extracted.
+- Remaining Phase 8B work should split submit/stream/session orchestration carefully, with focused Web smoke checks.
+- Vite still reports the existing large-chunk advisory; this is not a build failure and should be handled in a later bundle-splitting phase.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
