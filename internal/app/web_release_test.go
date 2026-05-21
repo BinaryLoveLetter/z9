@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/alaric-ai/alaric/internal/config"
+	"github.com/alaric-ai/alaric/internal/db"
 	"github.com/alaric-ai/alaric/internal/release"
 )
 
@@ -100,6 +101,88 @@ func TestHandleReleaseChecklistPostSelectedWebSmoke(t *testing.T) {
 	}
 	if smokeStatus != "passed" {
 		t.Fatalf("expected web smoke passed, got %q summary=%q", smokeStatus, smokeSummary)
+	}
+}
+
+func TestNewTestHandlerLiveHTTPSmoke(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+	workingDir := t.TempDir()
+	srv := &App{
+		DB:     database,
+		Config: &config.Config{WorkingDir: workingDir},
+	}
+	server := httptest.NewServer(NewTestHandler(srv, srv.Config))
+	defer server.Close()
+
+	pingResp, err := http.Get(server.URL + "/ping")
+	if err != nil {
+		t.Fatalf("ping request: %v", err)
+	}
+	defer pingResp.Body.Close()
+	if pingResp.StatusCode != http.StatusOK {
+		t.Fatalf("unexpected ping status: %d", pingResp.StatusCode)
+	}
+
+	statusResp, err := http.Get(server.URL + "/api/status")
+	if err != nil {
+		t.Fatalf("status request: %v", err)
+	}
+	defer statusResp.Body.Close()
+	if statusResp.StatusCode != http.StatusOK {
+		t.Fatalf("unexpected status code: %d", statusResp.StatusCode)
+	}
+
+	newSessionResp, err := http.Post(server.URL+"/api/session/new", "application/json", bytes.NewBufferString(`{"title":"Live Smoke"}`))
+	if err != nil {
+		t.Fatalf("new session request: %v", err)
+	}
+	defer newSessionResp.Body.Close()
+	if newSessionResp.StatusCode != http.StatusOK {
+		t.Fatalf("unexpected new session status: %d", newSessionResp.StatusCode)
+	}
+	var created struct {
+		ID string `json:"id"`
+	}
+	if err := json.NewDecoder(newSessionResp.Body).Decode(&created); err != nil {
+		t.Fatalf("decode new session: %v", err)
+	}
+	if created.ID == "" {
+		t.Fatal("expected created session id")
+	}
+
+	relResp, err := http.Post(server.URL+"/api/release/checklist", "application/json", bytes.NewBufferString(`{"ids":["web-http-smoke"]}`))
+	if err != nil {
+		t.Fatalf("release checklist request: %v", err)
+	}
+	defer relResp.Body.Close()
+	if relResp.StatusCode != http.StatusOK {
+		t.Fatalf("unexpected release checklist status: %d", relResp.StatusCode)
+	}
+	var rel struct {
+		Checklist struct {
+			Runs []struct {
+				Definition struct {
+					ID string `json:"id"`
+				} `json:"definition"`
+				Status string `json:"status"`
+			} `json:"runs"`
+		} `json:"checklist"`
+	}
+	if err := json.NewDecoder(relResp.Body).Decode(&rel); err != nil {
+		t.Fatalf("decode release checklist: %v", err)
+	}
+	var smokeStatus string
+	for _, run := range rel.Checklist.Runs {
+		if run.Definition.ID == "web-http-smoke" {
+			smokeStatus = run.Status
+		}
+	}
+	if smokeStatus != "passed" {
+		t.Fatalf("expected web smoke passed, got %q", smokeStatus)
 	}
 }
 

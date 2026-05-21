@@ -1,5 +1,24 @@
 # Alaric - 开发进度
 
+### 2026-05-22 - Live Web release smoke coverage
+
+#### Completed
+- Added a live `httptest.NewServer(NewTestHandler(...))` smoke test for the real Web HTTP stack.
+- Verified `/ping`, `/api/status`, `/api/session/new`, and `POST /api/release/checklist` with `web-http-smoke` work over actual HTTP requests.
+- Confirmed release `web-http-smoke` can call back into the same live test server and pass `/ping` plus `/api/status`.
+
+#### Verification
+- `go test -count=1 ./internal/app -run "TestNewTestHandlerLiveHTTPSmoke|TestHandleReleaseChecklist(PostRunsAllWhenIDsEmpty|PostSelectedWebSmoke|Get|PostRejectsUnknownID)"`
+- `go test -count=1 ./internal/release`
+- `go test -count=1 ./internal/app -run "TestNewTestHandlerLiveHTTPSmoke|TestHandleReleaseChecklist(PostRunsAllWhenIDsEmpty|PostSelectedWebSmoke|Get|PostRejectsUnknownID)|TestNewTestHandlerCoreHTTPSmoke|TestHandleAgentRun(CreatesThreadsAndThreadsAPIReadsBack|DryRun|GovernanceRejection|MissingTask|NoApp|MethodNotAllowed)"`
+- `git diff --check`
+
+#### Current position
+- The Web base routes, release checklist selected/run-all paths, local command flow, Harness tool flow, and Agent run success path all have stable smoke coverage without live model credentials.
+- Remaining work is optional broader manual/browser smoke or full release-check execution in the user's real environment.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
 ### 2026-05-22 - Release checklist run-all smoke coverage
 
 #### Completed
