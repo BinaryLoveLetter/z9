@@ -1539,3 +1539,23 @@
 
 #### Secret handling
 - No real API key, token, password, bearer value, or private value was written.
+
+### 2026-05-21 - Optimization Phase 8C slice 1: AgentsTab state hook
+
+#### Completed
+- Extracted `AgentsTab.tsx` state and actions into `frontend/src/components/inspector/agents/useAgentsTab.ts`.
+- Reduced `AgentsTab.tsx` to a render shell that wires `AgentReviewModal`, `AgentThreadList`, loading state, and the run button.
+- Kept Agent thread loading, run, abort, artifact loading, review diff selection, apply/discard, and PR creation API behavior unchanged.
+
+#### Verification
+- `cd frontend && npm run lint`
+- `cd frontend && npm run build`
+- `go test -count=1 ./internal/app -run "Agent|ChatPage|HandleStatus|WebStatus"`
+
+#### Current position
+- Phase 8C Agent inspector split is in progress.
+- The main tab state/action layer is now isolated; remaining work can split smaller review/PR helpers or thread/artifact fetching hooks.
+- Vite still reports the existing large-chunk advisory; this is not a build failure.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
