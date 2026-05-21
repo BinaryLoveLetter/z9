@@ -185,6 +185,27 @@
 #### Secret handling
 - The diff scan only matched normal code text such as `tokenize`; no real API key, token, password, bearer value, or private value was written.
 
+### 2026-05-22 - Optimization Phase 9 slice 1: readable user documentation entry
+
+#### Completed
+- Replaced the mojibake-heavy README with a short ASCII quick-start document that is readable in PowerShell, GitHub, and editors.
+- Rewrote `docs/INDEX.md` as a concise documentation navigation page with clear user, active-plan, technical, historical, and progress-log sections.
+- Kept the detailed full-project usage and acceptance guide in `docs/USER_TEST_GUIDE.md` and linked it from the README.
+
+#### Verification
+- `Get-Content README.md`
+- `Get-Content docs/INDEX.md`
+- `git diff --check`
+- `git diff -- . ':!*.sum' | rg -n "(?i)(api[_-]?key|secret|token|password|bearer|sk-)"`
+
+#### Current position
+- Phase 9 documentation cleanup has started with the primary user entry points.
+- Remaining Phase 9 work can clean or replace other mojibake-heavy docs only if they are part of the user-facing path.
+- Later planned work still includes Phase 5 Harness deep split.
+
+#### Secret handling
+- The diff scan found only removed placeholder text from the old README and environment variable names; no real API key, token, password, bearer value, or private value was written.
+
 ### 2026-05-21 - Optimization Phase 6A slice 2: provider capability metadata
 
 #### Completed
