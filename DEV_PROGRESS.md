@@ -1,5 +1,32 @@
 # Alaric - 开发进度
 
+### 2026-05-22 - Release checklist full verification
+
+#### Completed
+- Ran the full release-readiness checklist manually in sequence to avoid resource contention from overlapping full-suite runs.
+- Verified Go short tests, full Go tests, vet, Go build, frontend build, frontend lint, diff check, secret scan, and Web HTTP smoke.
+- Confirmed a temporary Web server on `127.0.0.1:19987` served `/ping` and `/api/status`, then stopped the listener.
+
+#### Verification
+- `go test -short -count=1 ./...`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `go build ./...`
+- `cd frontend && npm run build`
+- `cd frontend && npm run lint`
+- `git diff --check`
+- `git diff -- . ':!*.sum' | rg -n "(?i)(api[_-]?key|secret|password|bearer|sk-)"` returned no matches.
+- Web HTTP smoke: `/ping` returned `ok`; `/api/status` returned model/provider metadata.
+
+#### Current position
+- Full release-readiness verification is green when run sequentially.
+- A prior overlapping short/full test run produced transient failures in app/hooks/mcp, and each failed test passed when rerun individually before the sequential checklist.
+- Remaining work is optional product-specific manual acceptance or deployment packaging.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
+
+
 ### 2026-05-22 - Optimization Phase 8E slice 6: low-frequency endpoint status hardening
 
 #### Completed
