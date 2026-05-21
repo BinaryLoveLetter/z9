@@ -615,3 +615,31 @@
 
 #### Secret handling
 - No real API key, token, password, bearer value, or private value was written.
+
+### 2026-05-21 - Optimization Phase 4 slice 3: remaining command domain split
+
+#### Completed
+- Split remaining command handlers out of `internal/commands/commands.go`:
+  - `internal/commands/system.go` for `/compact`, `/init`, `/doctor`, `/skills`, `/help`, `/clear`, and `/exit`.
+  - `internal/commands/config.go` for `/config` and `/settings`.
+  - `internal/commands/model.go` for `/model`.
+  - `internal/commands/history.go` for `/history` and `/sessions`.
+- Reduced `commands.go` to the package-level command-system header; command definitions, service DTOs, builtin registration, and handlers now live in domain files.
+- Kept builtin registration order and command behavior unchanged.
+
+#### Verification
+- `go test -count=1 ./internal/commands`
+- `go test -count=1 ./internal/app ./internal/tui`
+- `go test -count=1 ./internal/app -run TestWebGitSummaryGroupsChangedFiles`
+- `go test -short -count=1 ./...`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `go build ./...`
+- `git diff --check`
+
+#### Current position
+- Optimization Phase 4 command package split is effectively complete.
+- Next optimization work can proceed to Phase 8 frontend quality/component split, Phase 6 model routing, or a small cleanup pass to remove the now-empty `commands.go` shell if desired.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
