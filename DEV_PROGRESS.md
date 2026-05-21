@@ -529,6 +529,33 @@
 #### Secret handling
 - No real API key, token, password, bearer value, or private value was written.
 
+### 2026-05-21 - Optimization Phase 10A slice 4: release checklist web API
+
+#### Completed
+- Continued Phase 10A release checklist integration.
+- Added `internal/app/web_release.go` with `/api/release/checklist`.
+- `GET /api/release/checklist` returns the default pending checklist without executing checks.
+- `POST /api/release/checklist` runs selected check IDs through the release runner and returns checklist plus status counts.
+- Wired the route in `NewTestHandler`.
+- Added stable JSON tags to release checklist model structs.
+- Added focused Web tests for GET defaults, selected Web HTTP smoke execution, and request base URL derivation.
+
+#### Verification
+- `go test -count=1 ./internal/app -run ReleaseChecklist`
+- `go test -count=1 ./internal/release`
+- `git diff --check`
+
+#### Current position
+- Phase 8B is complete.
+- Phase 8C UI split is effectively complete.
+- Phase 8D has safe storage helpers and shared session API types.
+- Phase 10A now has model, runner, secret scan, Web HTTP smoke, and a backend Web API.
+- Next work can start Phase 10B by exposing this API in the Web UI, likely from `HealthTab` first.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
+- API responses use bounded, scrubbed runner summaries.
+
 ### 2026-05-21 - Optimization Phase 10A slice 3: configurable web HTTP smoke
 
 #### Completed

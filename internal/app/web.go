@@ -508,6 +508,7 @@ func NewTestHandler(a *App, cfg *config.Config) http.Handler {
 	mux.HandleFunc("/api/environment/activate", srv.handleEnvActivate)
 	mux.HandleFunc("/api/vault/entries", srv.handleVaultEntries)
 	mux.HandleFunc("/api/vault/health", srv.handleVaultHealth)
+	mux.HandleFunc("/api/release/checklist", srv.handleReleaseChecklist)
 	mux.HandleFunc("/api/status", srv.handleStatus)
 	mux.HandleFunc("/api/goal/step", srv.handleGoalStep)
 	mux.HandleFunc("/api/goal/scheduler", srv.handleGoalScheduler)

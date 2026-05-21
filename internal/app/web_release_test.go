@@ -1,0 +1,102 @@
+package app
+
+import (
+	"bytes"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/alaric-ai/alaric/internal/config"
+)
+
+func TestHandleReleaseChecklistGet(t *testing.T) {
+	srv := &webServer{app: &App{Config: &config.Config{WorkingDir: t.TempDir()}}}
+	req := httptest.NewRequest(http.MethodGet, "/api/release/checklist", nil)
+	rr := httptest.NewRecorder()
+
+	srv.handleReleaseChecklist(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+	var got struct {
+		Checklist struct {
+			Runs []struct {
+				Status string `json:"status"`
+			} `json:"runs"`
+		} `json:"checklist"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if len(got.Checklist.Runs) == 0 {
+		t.Fatal("expected default release checks")
+	}
+	for _, run := range got.Checklist.Runs {
+		if run.Status != "pending" {
+			t.Fatalf("GET should not execute checks, got status %q", run.Status)
+		}
+	}
+}
+
+func TestHandleReleaseChecklistPostSelectedWebSmoke(t *testing.T) {
+	srv := &webServer{app: &App{Config: &config.Config{WorkingDir: t.TempDir()}}}
+	mux := http.NewServeMux()
+	mux.HandleFunc("/api/release/checklist", srv.handleReleaseChecklist)
+	mux.HandleFunc("/api/status", func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte(`{"ok":true}`))
+	})
+	mux.HandleFunc("/ping", func(w http.ResponseWriter, r *http.Request) {
+		w.Write([]byte("ok"))
+	})
+	server := httptest.NewServer(mux)
+	defer server.Close()
+
+	body := bytes.NewBufferString(`{"ids":["web-http-smoke"]}`)
+	req := httptest.NewRequest(http.MethodPost, server.URL+"/api/release/checklist", body)
+	req.Host = server.Listener.Addr().String()
+	rr := httptest.NewRecorder()
+
+	srv.handleReleaseChecklist(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+	var got struct {
+		Checklist struct {
+			Runs []struct {
+				Definition struct {
+					ID string `json:"id"`
+				} `json:"definition"`
+				Status  string `json:"status"`
+				Summary string `json:"summary"`
+			} `json:"runs"`
+		} `json:"checklist"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	var smokeStatus, smokeSummary string
+	for _, run := range got.Checklist.Runs {
+		if run.Definition.ID == "web-http-smoke" {
+			smokeStatus = run.Status
+			smokeSummary = run.Summary
+		}
+	}
+	if smokeStatus != "passed" {
+		t.Fatalf("expected web smoke passed, got %q summary=%q", smokeStatus, smokeSummary)
+	}
+}
+
+func TestRequestBaseURL(t *testing.T) {
+	req := httptest.NewRequest(http.MethodGet, "http://example.test/api/release/checklist", nil)
+	req.Host = "example.test"
+	if got := requestBaseURL(req); got != "http://example.test" {
+		t.Fatalf("requestBaseURL = %q", got)
+	}
+	req.Header.Set("X-Forwarded-Proto", "https")
+	if got := requestBaseURL(req); got != "https://example.test" {
+		t.Fatalf("requestBaseURL forwarded = %q", got)
+	}
+}

@@ -23,25 +23,25 @@ const (
 )
 
 type Definition struct {
-	ID          string
-	Title       string
-	Kind        Kind
-	Command     string
-	Description string
-	Required    bool
+	ID          string `json:"id"`
+	Title       string `json:"title"`
+	Kind        Kind   `json:"kind"`
+	Command     string `json:"command,omitempty"`
+	Description string `json:"description"`
+	Required    bool   `json:"required"`
 }
 
 type Run struct {
-	Definition Definition
-	Status     Status
-	Duration   time.Duration
-	Summary    string
-	StartedAt  time.Time
-	FinishedAt time.Time
+	Definition Definition    `json:"definition"`
+	Status     Status        `json:"status"`
+	Duration   time.Duration `json:"duration"`
+	Summary    string        `json:"summary,omitempty"`
+	StartedAt  time.Time     `json:"started_at,omitempty"`
+	FinishedAt time.Time     `json:"finished_at,omitempty"`
 }
 
 type Checklist struct {
-	Runs []Run
+	Runs []Run `json:"runs"`
 }
 
 func DefaultDefinitions() []Definition {
