@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
+import { parseJSON } from '../../utils/storage'
 
 interface ToastItem {
   id: number
@@ -25,12 +26,12 @@ export default function ToastContainer() {
 
   useEffect(() => {
     const handler = (e: Event) => {
-      try {
-        const { message, type } = JSON.parse((e as CustomEvent).detail)
-        addToast(message, type)
-      } catch {
-        addToast((e as CustomEvent).detail || '', 'info')
-      }
+      const detail = (e as CustomEvent).detail
+      const parsed = typeof detail === 'string'
+        ? parseJSON<{ message?: string; type?: 'info' | 'success' | 'error' }>(detail, {})
+        : {}
+      if (parsed.message) addToast(parsed.message, parsed.type || 'info')
+      else addToast(typeof detail === 'string' ? detail : '', 'info')
     }
     document.addEventListener('alaric-toast', handler)
     return () => document.removeEventListener('alaric-toast', handler)

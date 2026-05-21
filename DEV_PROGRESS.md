@@ -46,6 +46,29 @@
 #### Secret handling
 - The diff scan only found symbolic token/key/header names and no real API key, token, password, bearer value, or private value.
 
+### 2026-05-22 - Optimization Phase 8D slice 2: safe frontend JSON parsing
+
+#### Completed
+- Added `parseJSON<T>()` to `frontend/src/utils/storage.ts` and reused it inside `readJSON<T>()`.
+- Replaced inline `try/catch JSON.parse` in `Toast.tsx` so toast events tolerate malformed string detail without duplicating parser logic.
+- Replaced inline `try/catch JSON.parse` in `ChatView.tsx` for historical `tool_input` hydration, preserving the previous fallback-to-undefined behavior.
+
+#### Verification
+- `cd frontend && npm run lint`
+- `cd frontend && npm run build`
+- `go test -count=1 ./internal/app -run "ChatPage|HandleStatus|WebStatus"`
+- `git diff --check`
+- `git diff -- . ':!*.sum' | rg -n "(?i)(api[_-]?key|secret|token|password|bearer|sk-)"`
+
+#### Current position
+- Phase 8D Shared Frontend Types and Storage Helpers continues.
+- Safe JSON parsing is now centralized for the highest-risk UI parse boundaries found in this slice.
+- Remaining Phase 8D work can inspect duplicated frontend response/message types and decide whether extracting shared types is worth the churn.
+- Vite still reports the existing large-chunk advisory; this is not a build failure.
+
+#### Secret handling
+- The diff scan only found symbolic auth-token helper names and no real API key, token, password, bearer value, or private value.
+
 ### 2026-05-21 - Optimization Phase 6A slice 2: provider capability metadata
 
 #### Completed

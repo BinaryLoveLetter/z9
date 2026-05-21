@@ -7,6 +7,7 @@ import TaskLauncher from './TaskLauncher'
 import SessionTabs from './SessionTabs'
 import { ChevronDown, FolderOpen } from 'lucide-react'
 import { api } from '../../services/api'
+import { parseJSON } from '../../utils/storage'
 
 export default function ChatView() {
   const messages = useChatStore((s) => s.messages)
@@ -27,7 +28,7 @@ export default function ChatView() {
             role: (m.role === 'tool_result' ? 'tool_result' : m.role === 'tool' ? 'tool' : m.role) as 'user'|'assistant'|'tool'|'system'|'tool_result',
             content: m.content || '',
             toolName: m.tool_name,
-            toolInput: (() => { try { return m.tool_input ? JSON.parse(m.tool_input) : undefined } catch { return undefined } })(),
+            toolInput: m.tool_input ? parseJSON<Record<string, unknown> | undefined>(m.tool_input, undefined) : undefined,
             isError: m.is_error,
             timestamp: m.created_at * 1000,
           })) })

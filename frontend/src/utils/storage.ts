@@ -19,7 +19,7 @@ export function writeString(key: string, value: string): void {
 export function readJSON<T>(key: string, fallback: T): T {
   try {
     const raw = localStorage.getItem(key)
-    return raw ? JSON.parse(raw) as T : fallback
+    return raw ? parseJSON<T>(raw, fallback) : fallback
   } catch {
     return fallback
   }
@@ -40,4 +40,12 @@ export function writeJSON<T>(key: string, value: T): void {
 
 export function readAuthToken(): string {
   return readString(AUTH_TOKEN_KEY)
+}
+
+export function parseJSON<T>(raw: string, fallback: T): T {
+  try {
+    return JSON.parse(raw) as T
+  } catch {
+    return fallback
+  }
 }
