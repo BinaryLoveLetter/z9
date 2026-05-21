@@ -3,6 +3,9 @@ package app
 import (
 	"bytes"
 	"context"
+	"crypto/hmac"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -1020,6 +1023,97 @@ func TestHandleGitOperationsNoConfig(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestHandleGoalOutcomeNoService(t *testing.T) {
+	srv := &webServer{app: &App{}}
+	body := bytes.NewBufferString(`{"goal_id":"g1","outcome_description":"ship"}`)
+	req := httptest.NewRequest(http.MethodPost, "/api/goal/outcome", body)
+	rr := httptest.NewRecorder()
+
+	srv.handleGoalOutcome(rr, req)
+
+	if rr.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected service unavailable, got %d body=%s", rr.Code, rr.Body.String())
+	}
+}
+
+func TestHandleGoalEvaluateNoService(t *testing.T) {
+	srv := &webServer{app: &App{}}
+	getReq := httptest.NewRequest(http.MethodGet, "/api/goal/evaluate?goal_id=g1", nil)
+	getRR := httptest.NewRecorder()
+	srv.handleGoalEvaluate(getRR, getReq)
+	if getRR.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected GET service unavailable, got %d body=%s", getRR.Code, getRR.Body.String())
+	}
+
+	postReq := httptest.NewRequest(http.MethodPost, "/api/goal/evaluate", bytes.NewBufferString(`{"goal_id":"g1"}`))
+	postRR := httptest.NewRecorder()
+	srv.handleGoalEvaluate(postRR, postReq)
+	if postRR.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected POST service unavailable, got %d body=%s", postRR.Code, postRR.Body.String())
+	}
+}
+
+func TestHandleAutomationNoStore(t *testing.T) {
+	srv := &webServer{app: &App{}}
+	for _, tc := range []struct {
+		name    string
+		method  string
+		path    string
+		body    string
+		handler func(http.ResponseWriter, *http.Request)
+	}{
+		{name: "list", method: http.MethodGet, path: "/api/automations", handler: srv.handleAutomations},
+		{name: "upsert", method: http.MethodPost, path: "/api/automation", body: `{}`, handler: srv.handleAutomation},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(tc.method, tc.path, strings.NewReader(tc.body))
+			rr := httptest.NewRecorder()
+
+			tc.handler(rr, req)
+
+			if rr.Code != http.StatusServiceUnavailable {
+				t.Fatalf("expected service unavailable, got %d body=%s", rr.Code, rr.Body.String())
+			}
+		})
+	}
+}
+
+func TestHandleGitHubHookStatusCodes(t *testing.T) {
+	payload := []byte(`{"ref":"refs/heads/main","repository":{"full_name":"org/repo"}}`)
+
+	noSecret := &webServer{cfg: &config.Config{}}
+	noSecretReq := httptest.NewRequest(http.MethodPost, "/api/hooks/github", bytes.NewReader(payload))
+	noSecretRR := httptest.NewRecorder()
+	noSecret.handleGitHubHook(noSecretRR, noSecretReq)
+	if noSecretRR.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected missing secret service unavailable, got %d body=%s", noSecretRR.Code, noSecretRR.Body.String())
+	}
+
+	signed := &webServer{cfg: &config.Config{GitHubWebhookSecret: "secret"}}
+	badReq := httptest.NewRequest(http.MethodPost, "/api/hooks/github", bytes.NewReader(payload))
+	badReq.Header.Set("X-Hub-Signature-256", "sha256=bad")
+	badRR := httptest.NewRecorder()
+	signed.handleGitHubHook(badRR, badReq)
+	if badRR.Code != http.StatusUnauthorized {
+		t.Fatalf("expected unauthorized, got %d body=%s", badRR.Code, badRR.Body.String())
+	}
+
+	goodReq := httptest.NewRequest(http.MethodPost, "/api/hooks/github", bytes.NewReader(payload))
+	goodReq.Header.Set("X-GitHub-Event", "push")
+	goodReq.Header.Set("X-Hub-Signature-256", "sha256="+hmacSHA256Hex("secret", payload))
+	goodRR := httptest.NewRecorder()
+	signed.handleGitHubHook(goodRR, goodReq)
+	if goodRR.Code != http.StatusOK {
+		t.Fatalf("expected ok, got %d body=%s", goodRR.Code, goodRR.Body.String())
+	}
+}
+
+func hmacSHA256Hex(secret string, body []byte) string {
+	mac := hmac.New(sha256.New, []byte(secret))
+	mac.Write(body)
+	return hex.EncodeToString(mac.Sum(nil))
 }
 
 func TestWebHistorySummaryRetainsSanitizedRunsAndDiagnostics(t *testing.T) {

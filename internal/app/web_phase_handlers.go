@@ -380,7 +380,8 @@ func (s *webServer) handleGitPR(w http.ResponseWriter, r *http.Request) {
 
 func (s *webServer) handleAutomations(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
-	if s.app == nil || s.app.AutomationStore == nil {
+	if s == nil || s.app == nil || s.app.AutomationStore == nil {
+		w.WriteHeader(http.StatusServiceUnavailable)
 		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "automation store not available"})
 		return
 	}
@@ -394,7 +395,8 @@ func (s *webServer) handleAutomations(w http.ResponseWriter, r *http.Request) {
 
 func (s *webServer) handleAutomation(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
-	if s.app == nil || s.app.AutomationStore == nil {
+	if s == nil || s.app == nil || s.app.AutomationStore == nil {
+		w.WriteHeader(http.StatusServiceUnavailable)
 		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "automation store not available"})
 		return
 	}
@@ -447,11 +449,13 @@ func (s *webServer) handleGitHubHook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Require webhook secret to be configured (refuse unsigned requests)
-	if s.cfg == nil || s.cfg.GitHubWebhookSecret == "" {
+	if s == nil || s.cfg == nil || s.cfg.GitHubWebhookSecret == "" {
+		w.WriteHeader(http.StatusServiceUnavailable)
 		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "webhook secret not configured"})
 		return
 	}
 	if !verifyGitHubSignature(r, s.cfg.GitHubWebhookSecret) {
+		w.WriteHeader(http.StatusUnauthorized)
 		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "invalid signature"})
 		return
 	}

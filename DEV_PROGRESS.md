@@ -1,5 +1,25 @@
 # Alaric - 开发进度
 
+### 2026-05-22 - Optimization Phase 8E slice 6: low-frequency endpoint status hardening
+
+#### Completed
+- Returned HTTP 503 for missing goal outcome/evaluation services instead of only JSON-level errors.
+- Returned HTTP 503 for missing automation store dependencies in automation list/write handlers.
+- Returned HTTP 503 for missing GitHub webhook secret and HTTP 401 for invalid webhook signatures.
+- Added regression tests for goal outcome/evaluate, automation store, and GitHub webhook status-code behavior.
+
+#### Verification
+- `go test -count=1 ./internal/app -run "Goal(Outcome|Evaluate)|Automation|GitHubHook"`
+- `go test -count=1 ./internal/app`
+
+#### Current position
+- Low-frequency integration endpoints now have clearer HTTP failure semantics.
+- Remaining work is optional full release checklist execution and any product-specific manual acceptance pass.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
+
+
 ### 2026-05-22 - Optimization Phase 8E slice 5: Web smoke verification
 
 #### Completed

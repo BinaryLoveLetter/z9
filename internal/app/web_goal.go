@@ -164,7 +164,8 @@ func (s *webServer) handleGoalOutcome(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "goal_id required"})
 		return
 	}
-	if s.app == nil || s.app.CommandServices == nil || s.app.CommandServices.GoalSetOutcome == nil {
+	if s == nil || s.app == nil || s.app.CommandServices == nil || s.app.CommandServices.GoalSetOutcome == nil {
+		w.WriteHeader(http.StatusServiceUnavailable)
 		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "service not available"})
 		return
 	}
@@ -184,7 +185,8 @@ func (s *webServer) handleGoalEvaluate(w http.ResponseWriter, r *http.Request) {
 			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "goal_id required"})
 			return
 		}
-		if s.app == nil || s.app.DB == nil {
+		if s == nil || s.app == nil || s.app.DB == nil {
+			w.WriteHeader(http.StatusServiceUnavailable)
 			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "db not available"})
 			return
 		}
@@ -208,7 +210,8 @@ func (s *webServer) handleGoalEvaluate(w http.ResponseWriter, r *http.Request) {
 			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "goal_id required"})
 			return
 		}
-		if s.app == nil || s.app.CommandServices == nil || s.app.CommandServices.GoalEvaluate == nil {
+		if s == nil || s.app == nil || s.app.CommandServices == nil || s.app.CommandServices.GoalEvaluate == nil {
+			w.WriteHeader(http.StatusServiceUnavailable)
 			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "service not available"})
 			return
 		}
