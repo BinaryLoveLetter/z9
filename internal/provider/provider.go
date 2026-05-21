@@ -26,6 +26,7 @@ type Provider interface {
 type ProviderConfig struct {
 	APIKey        string
 	BaseURL       string
+	Provider      types.ModelProvider
 	Model         types.Model
 	MaxTokens     int64
 	ContextWindow int64 // 0=使用模型默认值, >0=覆盖 ContextWindow

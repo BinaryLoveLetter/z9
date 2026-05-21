@@ -24,6 +24,7 @@ type anthropicProvider struct {
 }
 
 func newAnthropicProvider(providerType types.ModelProvider, cfg ProviderConfig) (*anthropicProvider, error) {
+	cfg.Provider = providerType
 	if cfg.BaseURL == "" {
 		cfg.BaseURL = anthropicDefaultBaseURL
 	}

@@ -1,5 +1,30 @@
 # Alaric - 开发进度
 
+### 2026-05-21 - Optimization Phase 6A slice 2: provider capability metadata
+
+#### Completed
+- Continued Phase 6A model routing and effort work.
+- Added provider/model capability metadata in `internal/provider/capabilities.go`.
+- Added conservative capability checks for:
+  - OpenAI/Azure reasoning models using `max_completion_tokens`,
+  - OpenAI reasoning effort eligibility,
+  - DeepSeek/OpenAI-compatible reasoning token behavior,
+  - Anthropic/Gemini thinking-budget style support.
+- Added `ProviderConfig.Provider` so request shaping can use the concrete provider type instead of guessing from model metadata.
+- Updated OpenAI-compatible request body construction to use the capability helper while preserving current `max_completion_tokens` behavior.
+
+#### Verification
+- `go test -count=1 ./internal/provider ./internal/config ./internal/models ./internal/app ./internal/harness`
+- `git diff --check`
+
+#### Current position
+- Phase 6A now has the pure route resolver and explicit provider/model capability metadata.
+- Routing is still not wired into provider/Harness runtime by default.
+- Next Phase 6A slice should add config fields for reasoning/effort preferences and pass them only when `ModelCapabilities(...).SupportsReasoningEffort` is true, or expose effective route/capability diagnostics in `/doctor` and Web status first.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
+
 ### 2026-05-21 - Optimization Phase 6A slice 1: pure model routing resolver
 
 #### Completed

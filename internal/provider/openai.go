@@ -27,6 +27,7 @@ type openAIProvider struct {
 }
 
 func newOpenAIProvider(providerType types.ModelProvider, cfg ProviderConfig) (*openAIProvider, error) {
+	cfg.Provider = providerType
 	if cfg.BaseURL == "" {
 		switch providerType {
 		case types.ProviderOpenAI:
@@ -213,7 +214,11 @@ func (p *openAIProvider) buildRequestBody(messages []types.Message, systemPrompt
 	}
 
 	// 推理模型使用 max_completion_tokens
-	if p.cfg.Model.CanReason {
+	providerType := p.cfg.Provider
+	if providerType == "" {
+		providerType = p.cfg.Model.Provider
+	}
+	if ModelCapabilities(providerType, p.cfg.Model).UsesMaxCompletionTokens {
 		req.MaxCompletionTokens = req.MaxTokens
 		req.MaxTokens = 0
 	}

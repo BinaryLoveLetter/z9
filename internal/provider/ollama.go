@@ -18,6 +18,7 @@ type ollamaProvider struct {
 }
 
 func newOllamaProvider(cfg ProviderConfig) Provider {
+	cfg.Provider = types.ProviderOllama
 	if cfg.BaseURL == "" {
 		cfg.BaseURL = "http://localhost:11434/v1"
 	}

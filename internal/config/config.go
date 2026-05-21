@@ -721,9 +721,10 @@ func Load(workingDir string, debug bool) (*Config, error) {
 	}
 	defaultModel, _ := models.GetModel(result.Model)
 	cfg.Providers[result.Provider] = provider.ProviderConfig{
-		APIKey:  result.APIKey,
-		BaseURL: result.BaseURL,
-		Model:   defaultModel,
+		APIKey:   result.APIKey,
+		BaseURL:  result.BaseURL,
+		Provider: result.Provider,
+		Model:    defaultModel,
 	}
 
 	// 注册所有配置文件中的 Provider
@@ -739,6 +740,7 @@ func Load(workingDir string, debug bool) (*Config, error) {
 		cfg.Providers[e.Name] = provider.ProviderConfig{
 			APIKey:        e.APIKey,
 			BaseURL:       e.BaseURL,
+			Provider:      e.Name,
 			Model:         m,
 			ContextWindow: e.ContextWindow,
 		}

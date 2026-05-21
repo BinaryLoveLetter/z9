@@ -44,6 +44,7 @@ func TestProcessStream_MultiToolCalls(t *testing.T) {
 func TestBuildRequestBody_UsesReasoningTokens(t *testing.T) {
 	p := &openAIProvider{
 		cfg: ProviderConfig{
+			Provider: types.ProviderOpenAI,
 			Model: types.Model{
 				APIModel:            "o3",
 				DefaultMaxTokens:    100,

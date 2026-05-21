@@ -28,6 +28,7 @@ type geminiProvider struct {
 }
 
 func newGeminiProvider(providerType types.ModelProvider, cfg ProviderConfig) (*geminiProvider, error) {
+	cfg.Provider = providerType
 	apiKey := cfg.APIKey
 	if apiKey == "" {
 		return nil, fmt.Errorf("GEMINI_API_KEY not set")
