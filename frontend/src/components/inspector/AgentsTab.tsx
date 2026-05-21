@@ -1,45 +1,11 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { Bot, Clock, CheckCircle, XCircle, Play, Square, GitBranch, FileText, TestTube, Hash, Timer, Eye, Check, Trash2, GitPullRequest } from 'lucide-react'
+import { Play, Square, GitBranch, FileText, TestTube, Hash, Timer, Eye, Check, Trash2, GitPullRequest } from 'lucide-react'
 import { api } from '../../services/api'
 import { useSessionStore } from '../../store/sessionStore'
 import { appPrompt, appConfirm } from '../common/AppDialog'
 import Skeleton from '../common/Skeleton'
-
-interface AgentThread {
-  thread_id: string
-  agent_name: string
-  agent_role: string
-  status: string
-  summary?: string
-  worktree?: string
-}
-
-interface RunArtifact {
-  thread_id: string
-  agent_name: string
-  agent_role: string
-  status: string
-  diff_stat?: string
-  diff_files?: string[]
-  diff_count: number
-  test_output?: string
-  error_message?: string
-  summary?: string
-  files_modified?: string[]
-  files_created?: string[]
-  files_deleted?: string[]
-  duration_ms: number
-  tool_calls: number
-  worktree?: string
-}
-
-interface ReviewState {
-  artifact: RunArtifact
-  selectedFile: string
-  original: string
-  modified: string
-  loading: boolean
-}
+import { allArtifactFiles, fmtDuration, statusStyle } from './agents/helpers'
+import type { AgentThread, ReviewState, RunArtifact } from './agents/types'
 
 export default function AgentsTab() {
   const [threads, setThreads] = useState<AgentThread[]>([])
@@ -189,26 +155,6 @@ export default function AgentsTab() {
     setPrUrl('')
   }
 
-  const statusStyle = (status: string) => {
-    switch (status) {
-      case 'completed': return { bg: 'var(--green)', icon: CheckCircle }
-      case 'running': return { bg: 'var(--accent)', icon: Clock }
-      case 'failed': return { bg: 'var(--red)', icon: XCircle }
-      case 'stopped': return { bg: 'var(--orange)', icon: XCircle }
-      default: return { bg: 'var(--text2)', icon: Bot }
-    }
-  }
-
-  const fmtDuration = (ms: number): string => {
-    if (ms < 1000) return `${ms}ms`
-    if (ms < 60000) return `${(ms / 1000).toFixed(1)}s`
-    return `${Math.floor(ms / 60000)}m ${Math.floor((ms % 60000) / 1000)}s`
-  }
-
-  const allFiles = (art: RunArtifact): string[] => {
-    return art.files_modified || art.diff_files || []
-  }
-
   return (
     <div className="p-2">
       {/* Review modal */}
@@ -268,7 +214,7 @@ export default function AgentsTab() {
             <div className="flex-1 flex overflow-hidden">
               {/* File list sidebar */}
               <div className="w-[200px] shrink-0 border-r overflow-y-auto" style={{ borderColor: 'var(--border)' }}>
-                {allFiles(review.artifact).map((f) => (
+                {allArtifactFiles(review.artifact).map((f) => (
                   <button key={f} onClick={() => selectFile(f)}
                     className="w-full text-left px-3 py-1.5 text-xs truncate transition-colors block"
                     style={{

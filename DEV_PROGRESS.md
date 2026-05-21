@@ -529,6 +529,27 @@
 #### Secret handling
 - No real API key, token, password, bearer value, or private value was written.
 
+### 2026-05-21 - Optimization Phase 8C slice 1: Agent inspector types and helpers
+
+#### Completed
+- Started Phase 8C for `frontend/src/components/inspector/AgentsTab.tsx`.
+- Added `frontend/src/components/inspector/agents/types.ts` for Agent thread, artifact, and review state types.
+- Added `frontend/src/components/inspector/agents/helpers.ts` for status style, duration formatting, and artifact file selection helpers.
+- Kept Agent thread loading, artifact review, abort, apply/discard, and PR creation behavior unchanged.
+
+#### Verification
+- `cd frontend && npm run lint`
+- `cd frontend && npm run build`
+- `go test -count=1 ./internal/app -run Agent`
+- `go test -count=1 ./internal/app ./internal/agent`
+
+#### Current position
+- Phase 8B is complete and Phase 8C has started.
+- Next Phase 8C slice should extract Agent thread list/card UI or review modal UI.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
+
 ### 2026-05-21 - Optimization Phase 8B slice 9: composer submit hook extraction
 
 #### Completed
