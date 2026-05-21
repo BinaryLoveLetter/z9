@@ -1,5 +1,23 @@
 # Alaric - 开发进度
 
+### 2026-05-22 - Smoke coverage checkpoint saved
+
+#### Completed
+- Synchronized the latest Web and release-readiness smoke coverage state after the local commit series.
+- Current committed smoke coverage includes Web local command flow, Harness tool-flow polling, Agent run success flow, base HTTP routes, release checklist selected/run-all paths, and live Web release smoke.
+- Latest committed baseline before this checkpoint: `53937a9 test: cover live web release smoke`.
+
+#### Verification
+- `git status --short`
+- `git log -5 --oneline`
+- Recent focused suites recorded above remain the verification baseline for this checkpoint.
+
+#### Current position
+- Product-engineering smoke coverage is now broad enough to catch normal Web startup, session, poll, release, and Agent-run wiring regressions without requiring live model credentials.
+- Remaining work is optional broader manual/browser smoke or full release-check execution against the user's real environment.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
 ### 2026-05-22 - Live Web release smoke coverage
 
 #### Completed

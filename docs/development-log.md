@@ -1,3 +1,29 @@
+
+## 2026-05-22 Smoke Coverage Checkpoint
+
+### Completed
+
+- Saved a checkpoint after the Web/release-readiness smoke coverage series.
+- Covered Web local command flow, Web Harness tool event polling, Web Agent run success/readback, base HTTP mux routes, release checklist selected/run-all behavior, and live Web release smoke through `httptest.NewServer(NewTestHandler(...))`.
+- Latest baseline commit before this checkpoint: `53937a9 test: cover live web release smoke`.
+
+### Verification
+
+```powershell
+git status --short
+git log -5 --oneline
+```
+
+Recent focused suites remain recorded in `DEV_PROGRESS.md` under the 2026-05-22 entries.
+
+### Secret Handling
+
+- No real API key, token, password, bearer value, or private value was written.
+
+### Current Position
+
+- Web, release checklist, and Agent-run product wiring now have stable smoke coverage without live model credentials.
+- Remaining validation is optional broader manual/browser smoke or full release-check execution in the real user environment.
 # Z9 开发记录
 
 ## 2026-05-14 Managed Agents Phase 6.4.1: 运行治理基线
