@@ -529,6 +529,32 @@
 #### Secret handling
 - No real API key, token, password, bearer value, or private value was written.
 
+### 2026-05-21 - Optimization Phase 10A slice 2: release checklist runner
+
+#### Completed
+- Continued Phase 10A release checklist backend work.
+- Added `internal/release/runner.go`.
+- Added a `Runner` that can run selected checklist items, skip unselected checks, execute shell checks, dispatch action checks, capture duration/timestamps, scrub secrets, and bound result summaries.
+- Implemented `secret-scan` action coverage for staged file scan plus staged and unstaged git diffs without emitting raw secret values.
+- Left `web-http-smoke` as an explicit not-configured failure until an HTTP target/config is wired in a later slice.
+- Added `internal/release/runner_test.go` for selected-check execution, skipped checks, failed output scrubbing/bounding, secret-scan failure scrubbing, unstaged diff detection without leaking the value, and unsupported action handling.
+
+#### Verification
+- `go test -count=1 ./internal/release`
+- `go test -count=1 ./internal/app -run Release`
+- `git diff --check`
+
+#### Current position
+- Phase 8B is complete.
+- Phase 8C UI split is effectively complete.
+- Phase 8D has safe storage helpers and shared session API types.
+- Phase 10A now has the release checklist model and a backend runner.
+- Next Phase 10A slice should expose this runner through an app/web API or add configurable Web HTTP smoke execution.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
+- Release runner output is scrubbed with the vault scrubber before summaries are stored.
+
 ### 2026-05-21 - Optimization Phase 10A slice 1: release checklist model
 
 #### Completed

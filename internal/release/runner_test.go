@@ -1,0 +1,127 @@
+package release
+
+import (
+	"context"
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestRunnerRunsSelectedChecksAndSkipsOthers(t *testing.T) {
+	defs := []Definition{
+		{ID: "ok", Title: "OK", Kind: KindShell, Command: "ok", Description: "ok"},
+		{ID: "skip", Title: "Skip", Kind: KindShell, Command: "skip", Description: "skip"},
+	}
+	runner := Runner{
+		Now: func() time.Time { return time.Unix(10, 0) },
+		RunCommand: func(ctx context.Context, workingDir, command string) (string, error) {
+			if command != "ok" {
+				t.Fatalf("unexpected command: %s", command)
+			}
+			return "ok output", nil
+		},
+	}
+
+	checklist := runner.Run(context.Background(), defs, "ok")
+	if got := checklist.Find("ok"); got == nil || got.Status != StatusPassed {
+		t.Fatalf("selected check should pass: %+v", got)
+	}
+	if got := checklist.Find("skip"); got == nil || got.Status != StatusSkipped {
+		t.Fatalf("unselected check should be skipped: %+v", got)
+	}
+}
+
+func TestRunnerBoundsAndScrubsFailingOutput(t *testing.T) {
+	defs := []Definition{{ID: "fail", Title: "Fail", Kind: KindShell, Command: "fail", Description: "fail"}}
+	runner := Runner{
+		RunCommand: func(ctx context.Context, workingDir, command string) (string, error) {
+			return strings.Repeat("line\n", 20) + "api_key=sk-local-example-secret-value", errors.New("failed")
+		},
+	}
+
+	checklist := runner.Run(context.Background(), defs)
+	run := checklist.Find("fail")
+	if run == nil {
+		t.Fatal("expected run")
+	}
+	if run.Status != StatusFailed {
+		t.Fatalf("expected failed status, got %s", run.Status)
+	}
+	if strings.Contains(run.Summary, "sk-local-example-secret-value") {
+		t.Fatalf("summary leaked secret: %q", run.Summary)
+	}
+	if len(run.Summary) > 1300 {
+		t.Fatalf("summary should be bounded, got %d chars", len(run.Summary))
+	}
+}
+
+func TestRunnerActionSecretScanIsScrubbed(t *testing.T) {
+	defs := []Definition{{ID: "secret-scan", Title: "Secret scan", Kind: KindAction, Description: "scan"}}
+	runner := Runner{WorkingDir: t.TempDir()}
+
+	checklist := runner.Run(context.Background(), defs)
+	run := checklist.Find("secret-scan")
+	if run == nil {
+		t.Fatal("expected run")
+	}
+	if run.Status != StatusFailed {
+		t.Fatalf("expected secret scan to fail outside git repo, got %s", run.Status)
+	}
+	if strings.Contains(strings.ToLower(run.Summary), "bearer ") || strings.Contains(run.Summary, "sk-") {
+		t.Fatalf("secret scan summary should be scrubbed: %q", run.Summary)
+	}
+}
+
+func TestRunnerActionSecretScanDetectsUnstagedDiffWithoutLeakingValue(t *testing.T) {
+	dir := t.TempDir()
+	runGit(t, dir, "init")
+	runGit(t, dir, "config", "user.email", "test@example.com")
+	runGit(t, dir, "config", "user.name", "Test")
+	path := filepath.Join(dir, "config.txt")
+	if err := os.WriteFile(path, []byte("safe=true\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	runGit(t, dir, "add", "config.txt")
+	runGit(t, dir, "commit", "-m", "init")
+	if err := os.WriteFile(path, []byte("api_key=sk-local-example-secret-value\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	defs := []Definition{{ID: "secret-scan", Title: "Secret scan", Kind: KindAction, Description: "scan"}}
+	checklist := Runner{WorkingDir: dir}.Run(context.Background(), defs)
+	run := checklist.Find("secret-scan")
+	if run == nil {
+		t.Fatal("expected run")
+	}
+	if run.Status != StatusFailed {
+		t.Fatalf("expected secret scan failure, got %s summary=%q", run.Status, run.Summary)
+	}
+	if strings.Contains(run.Summary, "sk-local-example-secret-value") {
+		t.Fatalf("summary leaked secret: %q", run.Summary)
+	}
+	if !strings.Contains(run.Summary, "unstaged diff") {
+		t.Fatalf("expected unstaged diff finding, got %q", run.Summary)
+	}
+}
+
+func TestRunnerUnsupportedActionFails(t *testing.T) {
+	defs := []Definition{{ID: "unknown", Title: "Unknown", Kind: KindAction, Description: "unknown"}}
+	checklist := Runner{}.Run(context.Background(), defs)
+	run := checklist.Find("unknown")
+	if run == nil || run.Status != StatusFailed {
+		t.Fatalf("expected unsupported action to fail: %+v", run)
+	}
+}
+
+func runGit(t *testing.T, dir string, args ...string) {
+	t.Helper()
+	cmd := exec.Command("git", args...)
+	cmd.Dir = dir
+	if out, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("git %v failed: %v\n%s", args, err, out)
+	}
+}
