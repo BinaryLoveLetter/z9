@@ -1,5 +1,27 @@
 # Alaric - 开发进度
 
+### 2026-05-22 - Optimization Phase 5 low-risk helper split
+
+#### Completed
+- Continued the documented low-risk Phase 5 cleanup.
+- Moved public Harness accessors/setters and the permission runtime wrapper into `internal/harness/accessors.go`.
+- Moved transaction helpers into `internal/harness/transactions.go`.
+- Moved error classifier helpers into `internal/harness/errors.go`.
+- Restored `dbIfNotNil` in the split accessor layer so `New()` keeps the same nil-interface behavior.
+- Kept provider stream handling, tool execution, compaction thresholds, session event payloads, and TDD counters unchanged.
+
+#### Verification
+- `go test -count=1 ./internal/harness ./internal/app -run "SessionEvent|HandleStatus|Search|Recommend"`
+- `git diff --check`
+- staged secret scan.
+
+#### Current position
+- The low-risk mechanical split listed in `docs/PHASE5_HARNESS_REMAINING_PLAN.md` is complete.
+- Further Harness work should either move into medium-risk memory/persistence/compaction areas with focused tests, or pause in favor of product-engineering readiness work.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
+
 ### 2026-05-22 - Optimization Phase 5 remaining-plan audit
 
 #### Completed
