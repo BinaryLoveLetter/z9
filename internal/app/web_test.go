@@ -3010,6 +3010,128 @@ func TestHandleStartEmitsStatusForLocalCommand(t *testing.T) {
 	}
 }
 
+func TestWebLocalCommandHTTPFlowClearsSessionAndPolls(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+
+	workingDir := t.TempDir()
+	srv := &webServer{app: &App{
+		DB:              database,
+		Config:          &config.Config{WorkingDir: workingDir},
+		CommandRegistry: commands.NewRegistry(),
+		CommandServices: &commands.ServiceContext{WorkingDir: workingDir},
+	}}
+	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
+
+	newReq := httptest.NewRequest(http.MethodPost, "/api/session/new", bytes.NewReader([]byte(`{"title":"Flow Smoke"}`)))
+	newRR := httptest.NewRecorder()
+	srv.handleNewSession(newRR, newReq)
+	if newRR.Code != http.StatusOK {
+		t.Fatalf("new session status: %d body=%s", newRR.Code, newRR.Body.String())
+	}
+	var created struct {
+		ID    string `json:"id"`
+		Title string `json:"title"`
+	}
+	if err := json.NewDecoder(newRR.Body).Decode(&created); err != nil {
+		t.Fatalf("decode new session: %v", err)
+	}
+	if created.ID == "" || created.Title != "Flow Smoke" {
+		t.Fatalf("unexpected new session response: %#v", created)
+	}
+
+	if err := database.SaveMessage(&types.Message{
+		Role:      types.RoleUser,
+		SessionID: created.ID,
+		Parts:     []types.ContentPart{types.TextContent{Text: "stale context"}},
+	}); err != nil {
+		t.Fatalf("save message: %v", err)
+	}
+
+	startBody := []byte(`{"session_id":"` + created.ID + `","message":"/clear"}`)
+	startReq := httptest.NewRequest(http.MethodPost, "/api/start", bytes.NewReader(startBody))
+	startRR := httptest.NewRecorder()
+	srv.handleStart(startRR, startReq)
+	if startRR.Code != http.StatusOK {
+		t.Fatalf("start status: %d body=%s", startRR.Code, startRR.Body.String())
+	}
+	var started struct {
+		RequestID string `json:"request_id"`
+		SessionID string `json:"session_id"`
+	}
+	if err := json.NewDecoder(startRR.Body).Decode(&started); err != nil {
+		t.Fatalf("decode start response: %v", err)
+	}
+	if started.RequestID == "" || started.SessionID != created.ID {
+		t.Fatalf("unexpected start response: %#v", started)
+	}
+
+	pollReq := httptest.NewRequest(http.MethodGet, "/api/poll?request_id="+started.RequestID, nil)
+	pollRR := httptest.NewRecorder()
+	srv.handlePoll(pollRR, pollReq)
+	if pollRR.Code != http.StatusOK {
+		t.Fatalf("poll status: %d body=%s", pollRR.Code, pollRR.Body.String())
+	}
+	var polled struct {
+		Events []map[string]any `json:"events"`
+		Done   bool             `json:"done"`
+		Next   int              `json:"next"`
+	}
+	if err := json.NewDecoder(pollRR.Body).Decode(&polled); err != nil {
+		t.Fatalf("decode poll response: %v", err)
+	}
+	if len(polled.Events) == 0 || polled.Next == 0 {
+		t.Fatalf("expected local command events, got %#v", polled)
+	}
+	hasClear := false
+	hasStatus := false
+	for _, evt := range polled.Events {
+		switch evt["event"] {
+		case "clear":
+			hasClear = true
+		case "status":
+			hasStatus = true
+		}
+	}
+	if !hasClear || !hasStatus {
+		t.Fatalf("expected clear and status events, got %#v", polled.Events)
+	}
+
+	finalPollReq := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/poll?request_id=%s&after=%d", started.RequestID, polled.Next), nil)
+	finalPollRR := httptest.NewRecorder()
+	srv.handlePoll(finalPollRR, finalPollReq)
+	var finalPoll struct {
+		Done bool `json:"done"`
+	}
+	if err := json.NewDecoder(finalPollRR.Body).Decode(&finalPoll); err != nil {
+		t.Fatalf("decode final poll response: %v", err)
+	}
+	if !finalPoll.Done {
+		t.Fatal("request should be done after all local-command events are consumed")
+	}
+
+	sessionReq := httptest.NewRequest(http.MethodGet, "/api/session?id="+created.ID, nil)
+	sessionRR := httptest.NewRecorder()
+	srv.handleSession(sessionRR, sessionReq)
+	if sessionRR.Code != http.StatusOK {
+		t.Fatalf("session status: %d body=%s", sessionRR.Code, sessionRR.Body.String())
+	}
+	var session struct {
+		ID       string                  `json:"id"`
+		Count    int32                   `json:"count"`
+		Messages []webSessionMessageInfo `json:"messages"`
+	}
+	if err := json.NewDecoder(sessionRR.Body).Decode(&session); err != nil {
+		t.Fatalf("decode session response: %v", err)
+	}
+	if session.ID != created.ID || session.Count != 0 || len(session.Messages) != 0 {
+		t.Fatalf("session should be cleared, got %#v", session)
+	}
+}
+
 func TestHandleStartBindsGoalStepMetadataForPlainPrompt(t *testing.T) {
 	var updates []string
 	srv := &webServer{app: &App{

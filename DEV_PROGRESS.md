@@ -1,5 +1,23 @@
 # Alaric - 开发进度
 
+### 2026-05-22 - Web main-flow smoke coverage
+
+#### Completed
+- Added a Web handler regression that creates a DB-backed session through `/api/session/new`.
+- Starts a real local Web command through `/api/start`, polls events through `/api/poll`, and verifies the final `/api/session` state.
+- Covered the no-model smoke path for request ID creation, poll completion, status events, clear events, DB message clearing, and session readback.
+
+#### Verification
+- `go test -count=1 ./internal/app -run "TestWebLocalCommandHTTPFlowClearsSessionAndPolls|TestHandleStartEmitsStatusForLocalCommand|TestHandleNewSessionAndSessionUseDB"`
+- `go test -count=1 ./internal/app -run "Start|Poll|Session"`
+- `git diff --check`
+
+#### Current position
+- The Web session/start/poll/session-read shell is now covered by a stable smoke test that does not require model credentials.
+- Remaining product smoke work should cover a mocked Harness/tool execution path or a real local-service HTTP smoke through `NewTestHandler`.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
 ### 2026-05-22 - Optimization Phase 10A release checklist API hardening
 
 #### Completed
