@@ -529,6 +529,27 @@
 #### Secret handling
 - No real API key, token, password, bearer value, or private value was written.
 
+### 2026-05-21 - Optimization Phase 8A slice 8: layout and terminal hook cleanup
+
+#### Completed
+- Deferred sidebar-to-right-panel tab synchronization in `frontend/src/components/layout/RightContext.tsx`.
+- Deferred initial session/recommendation loading in `frontend/src/components/layout/Sidebar.tsx`.
+- Reworked terminal reconnect recursion in `frontend/src/components/terminal/TerminalPanel.tsx` through a ref-backed reconnect handler and deferred disconnected-state cleanup on hide.
+- Current frontend lint baseline moved from 7 warnings to 3 warnings.
+
+#### Verification
+- `cd frontend && npm run lint`
+- `cd frontend && npm run build`
+
+#### Current position
+- Phase 8A has three warnings remaining:
+  - `InputArea.tsx` autocomplete ref access,
+  - `DigestTab.tsx` digest generator declaration order,
+  - `useMonaco.ts` effect dependency contract.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
+
 ### 2026-05-21 - Optimization Phase 8A slice 7: inspector data effect cleanup
 
 #### Completed

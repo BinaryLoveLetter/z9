@@ -34,7 +34,9 @@ export default function RightContext() {
   // When left tree clicks a feature, open it here
   useEffect(() => {
     const contentTabs = ['workspace','changes','goal','review','diagnostics','commands','events','agents','memory','mcp','chronicle','cost','snippets','transcript','automation','vault','environment','status']
-    if (contentTabs.includes(sidebarTab)) setActiveTab(sidebarTab)
+    if (!contentTabs.includes(sidebarTab)) return
+    const timer = setTimeout(() => setActiveTab(sidebarTab), 0)
+    return () => clearTimeout(timer)
   }, [sidebarTab])
 
   const doSend = () => document.dispatchEvent(new CustomEvent('alaric-send-message'))

@@ -61,7 +61,13 @@ export default function Sidebar() {
     } catch { /* ignore */ }
   }, [currentSessionId])
 
-  useEffect(() => { loadSessions(); loadRecommendations() }, [loadRecommendations, loadSessions])
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      loadSessions()
+      loadRecommendations()
+    }, 0)
+    return () => clearTimeout(timer)
+  }, [loadRecommendations, loadSessions])
 
   const filtered = sessions.filter((s: Session) => { const isArchived = archivedIds.includes(s.id); if (!showArchived && isArchived) return false; if (showArchived && !isArchived) return false; return s.title.toLowerCase().includes(search.toLowerCase()) })
 

@@ -8,6 +8,7 @@ export default function TerminalPanel() {
   const termRef = useRef<ITerminal | null>(null)
   const wsRef = useRef<WebSocket | null>(null)
   const dataDisposerRef = useRef<{ dispose: () => void } | null>(null)
+  const reconnectRef = useRef<() => void>(() => {})
   const [connected, setConnected] = useState(false)
   const terminalVisible = useSettingsStore((s) => s.terminalVisible)
   const toggleTerminal = useSettingsStore((s) => s.toggleTerminal)
@@ -42,7 +43,7 @@ export default function TerminalPanel() {
         term.writeln('\r\n\x1b[31mDisconnected — 3s 后自动重连…\x1b[0m')
         // Auto-reconnect after 3s
         setTimeout(() => {
-          if (termRef.current && containerRef.current) connect()
+          if (termRef.current && containerRef.current) reconnectRef.current()
         }, 3000)
       }
 
@@ -50,7 +51,7 @@ export default function TerminalPanel() {
         setConnected(false)
         term.writeln('\r\n\x1b[31mConnection error — 5s 后自动重连…\x1b[0m')
         setTimeout(() => {
-          if (termRef.current && containerRef.current) connect()
+          if (termRef.current && containerRef.current) reconnectRef.current()
         }, 5000)
       }
 
@@ -64,6 +65,10 @@ export default function TerminalPanel() {
       term.writeln('\x1b[31mFailed to connect terminal\x1b[0m')
     }
   }, [])
+
+  useEffect(() => {
+    reconnectRef.current = connect
+  }, [connect])
 
   useEffect(() => {
     if (!terminalVisible || !containerRef.current) return
@@ -105,7 +110,8 @@ export default function TerminalPanel() {
       wsRef.current?.close()
       termRef.current?.dispose()
       termRef.current = null
-      setConnected(false)
+      const timer = setTimeout(() => setConnected(false), 0)
+      return () => clearTimeout(timer)
     }
     return () => {
       dataDisposerRef.current?.dispose()
