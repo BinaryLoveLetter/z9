@@ -21,4 +21,7 @@ export interface ReleaseRun {
 export interface ReleaseChecklistResponse {
   checklist: { runs: ReleaseRun[] }
   counts?: Partial<Record<ReleaseStatus, number>>
+  job_id?: string
+  status?: ReleaseStatus
+  error?: string
 }

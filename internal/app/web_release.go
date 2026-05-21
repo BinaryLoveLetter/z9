@@ -3,14 +3,28 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
+	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/alaric-ai/alaric/internal/release"
 )
 
 type webReleaseRunRequest struct {
-	IDs []string `json:"ids"`
+	IDs   []string `json:"ids"`
+	Async bool     `json:"async,omitempty"`
+}
+
+type webReleaseJob struct {
+	ID         string                 `json:"id"`
+	Status     release.Status         `json:"status"`
+	Checklist  release.Checklist      `json:"checklist"`
+	Counts     map[release.Status]int `json:"counts"`
+	Error      string                 `json:"error,omitempty"`
+	StartedAt  time.Time              `json:"started_at"`
+	FinishedAt time.Time              `json:"finished_at,omitempty"`
 }
 
 type webReleaseRunner interface {
@@ -19,10 +33,28 @@ type webReleaseRunner interface {
 
 type webReleaseRunnerFactory func(workingDir string, smokeBaseURL string, timeout time.Duration) webReleaseRunner
 
+var webReleaseJobCounter atomic.Int64
+
 func (s *webServer) handleReleaseChecklist(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	switch r.Method {
 	case http.MethodGet:
+		if jobID := strings.TrimSpace(r.URL.Query().Get("job_id")); jobID != "" {
+			job := s.releaseJobSnapshot(jobID)
+			if job == nil {
+				http.Error(w, "release job not found", http.StatusNotFound)
+				return
+			}
+			json.NewEncoder(w).Encode(map[string]any{
+				"job":       job,
+				"job_id":    job.ID,
+				"status":    job.Status,
+				"checklist": job.Checklist,
+				"counts":    job.Counts,
+				"error":     job.Error,
+			})
+			return
+		}
 		json.NewEncoder(w).Encode(map[string]any{
 			"checklist": release.DefaultChecklist(),
 		})
@@ -37,7 +69,23 @@ func (s *webServer) handleReleaseChecklist(w http.ResponseWriter, r *http.Reques
 			http.Error(w, "unknown release check id: "+unknown[0], http.StatusBadRequest)
 			return
 		}
-		runner := s.createReleaseRunner(s.app.Config.WorkingDir, requestBaseURL(r), 10*time.Minute)
+		workingDir, err := s.releaseWorkingDir()
+		if err != nil {
+			http.Error(w, err.Error(), http.StatusServiceUnavailable)
+			return
+		}
+		runner := s.createReleaseRunner(workingDir, requestBaseURL(r), 10*time.Minute)
+		if req.Async {
+			job := s.startReleaseJob(runner, defs, req.IDs)
+			json.NewEncoder(w).Encode(map[string]any{
+				"job":       job,
+				"job_id":    job.ID,
+				"status":    job.Status,
+				"checklist": job.Checklist,
+				"counts":    job.Counts,
+			})
+			return
+		}
 		checklist := runner.Run(r.Context(), defs, req.IDs...)
 		json.NewEncoder(w).Encode(map[string]any{
 			"checklist": checklist,
@@ -46,6 +94,96 @@ func (s *webServer) handleReleaseChecklist(w http.ResponseWriter, r *http.Reques
 	default:
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 	}
+}
+
+func (s *webServer) releaseWorkingDir() (string, error) {
+	if s == nil || s.app == nil || s.app.Config == nil || strings.TrimSpace(s.app.Config.WorkingDir) == "" {
+		return "", fmt.Errorf("release checklist working directory is not configured")
+	}
+	return s.app.Config.WorkingDir, nil
+}
+
+func (s *webServer) startReleaseJob(runner webReleaseRunner, defs []release.Definition, ids []string) webReleaseJob {
+	job := webReleaseJob{
+		ID:        fmt.Sprintf("rel-%d", webReleaseJobCounter.Add(1)),
+		Status:    release.StatusRunning,
+		Checklist: markReleaseChecklistRunning(release.NewChecklist(defs), ids),
+		StartedAt: time.Now(),
+	}
+	job.Counts = job.Checklist.Counts()
+	s.storeReleaseJob(job)
+
+	go func(jobID string, selected []string) {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+		defer cancel()
+		checklist := runner.Run(ctx, defs, selected...)
+		done := webReleaseJob{
+			ID:         jobID,
+			Status:     release.StatusPassed,
+			Checklist:  checklist,
+			Counts:     checklist.Counts(),
+			StartedAt:  job.StartedAt,
+			FinishedAt: time.Now(),
+		}
+		if done.Counts[release.StatusFailed] > 0 {
+			done.Status = release.StatusFailed
+		}
+		if ctx.Err() != nil {
+			done.Status = release.StatusFailed
+			done.Error = ctx.Err().Error()
+		}
+		s.storeReleaseJob(done)
+	}(job.ID, append([]string(nil), ids...))
+
+	return job
+}
+
+func markReleaseChecklistRunning(checklist release.Checklist, ids []string) release.Checklist {
+	selected := map[string]struct{}{}
+	for _, id := range ids {
+		if strings.TrimSpace(id) != "" {
+			selected[id] = struct{}{}
+		}
+	}
+	for i := range checklist.Runs {
+		if len(selected) > 0 {
+			if _, ok := selected[checklist.Runs[i].Definition.ID]; !ok {
+				checklist.Runs[i].Status = release.StatusSkipped
+				checklist.Runs[i].Summary = "not selected"
+				continue
+			}
+		}
+		checklist.Runs[i].Status = release.StatusRunning
+		checklist.Runs[i].StartedAt = time.Now()
+	}
+	return checklist
+}
+
+func (s *webServer) storeReleaseJob(job webReleaseJob) {
+	if s == nil {
+		return
+	}
+	s.releaseJobsMu.Lock()
+	defer s.releaseJobsMu.Unlock()
+	if s.releaseJobs == nil {
+		s.releaseJobs = map[string]*webReleaseJob{}
+	}
+	cp := job
+	s.releaseJobs[job.ID] = &cp
+}
+
+func (s *webServer) releaseJobSnapshot(id string) *webReleaseJob {
+	if s == nil {
+		return nil
+	}
+	s.releaseJobsMu.Lock()
+	defer s.releaseJobsMu.Unlock()
+	job := s.releaseJobs[id]
+	if job == nil {
+		return nil
+	}
+	cp := *job
+	return &cp
 }
 
 func (s *webServer) createReleaseRunner(workingDir, smokeBaseURL string, timeout time.Duration) webReleaseRunner {

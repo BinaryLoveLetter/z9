@@ -241,6 +241,100 @@ func TestHandleReleaseChecklistPostRejectsUnknownID(t *testing.T) {
 	}
 }
 
+func TestHandleReleaseChecklistPostAsyncRunAndPoll(t *testing.T) {
+	srv := &webServer{
+		app: &App{Config: &config.Config{WorkingDir: t.TempDir()}},
+		runRelease: func(workingDir, smokeBaseURL string, timeout time.Duration) webReleaseRunner {
+			return fakeReleaseRunner{
+				run: func(ctx context.Context, defs []release.Definition, ids ...string) release.Checklist {
+					checklist := release.NewChecklist(defs)
+					checklist.SetResult("go-build", release.StatusPassed, "ok", time.Millisecond, time.Now(), time.Now())
+					for i := range checklist.Runs {
+						if checklist.Runs[i].Definition.ID != "go-build" {
+							checklist.Runs[i].Status = release.StatusSkipped
+							checklist.Runs[i].Summary = "not selected"
+						}
+					}
+					return checklist
+				},
+			}
+		},
+	}
+	body := bytes.NewBufferString(`{"ids":["go-build"],"async":true}`)
+	req := httptest.NewRequest(http.MethodPost, "/api/release/checklist", body)
+	rr := httptest.NewRecorder()
+
+	srv.handleReleaseChecklist(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+	var started struct {
+		JobID  string `json:"job_id"`
+		Status string `json:"status"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&started); err != nil {
+		t.Fatalf("decode start response: %v", err)
+	}
+	if started.JobID == "" {
+		t.Fatal("expected async job id")
+	}
+	if started.Status != string(release.StatusRunning) {
+		t.Fatalf("expected running job, got %q", started.Status)
+	}
+
+	var polled struct {
+		Status    string `json:"status"`
+		Checklist struct {
+			Runs []struct {
+				Definition struct {
+					ID string `json:"id"`
+				} `json:"definition"`
+				Status string `json:"status"`
+			} `json:"runs"`
+		} `json:"checklist"`
+	}
+	for i := 0; i < 20; i++ {
+		pollReq := httptest.NewRequest(http.MethodGet, "/api/release/checklist?job_id="+started.JobID, nil)
+		pollRR := httptest.NewRecorder()
+		srv.handleReleaseChecklist(pollRR, pollReq)
+		if pollRR.Code != http.StatusOK {
+			t.Fatalf("unexpected poll status: %d body=%s", pollRR.Code, pollRR.Body.String())
+		}
+		if err := json.NewDecoder(pollRR.Body).Decode(&polled); err != nil {
+			t.Fatalf("decode poll response: %v", err)
+		}
+		if polled.Status != string(release.StatusRunning) {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if polled.Status != string(release.StatusPassed) {
+		t.Fatalf("expected passed async job, got %q", polled.Status)
+	}
+	var buildStatus string
+	for _, run := range polled.Checklist.Runs {
+		if run.Definition.ID == "go-build" {
+			buildStatus = run.Status
+		}
+	}
+	if buildStatus != string(release.StatusPassed) {
+		t.Fatalf("expected go-build passed, got %q", buildStatus)
+	}
+}
+
+func TestHandleReleaseChecklistGetUnknownJob(t *testing.T) {
+	srv := &webServer{app: &App{Config: &config.Config{WorkingDir: t.TempDir()}}}
+	req := httptest.NewRequest(http.MethodGet, "/api/release/checklist?job_id=missing", nil)
+	rr := httptest.NewRecorder()
+
+	srv.handleReleaseChecklist(rr, req)
+
+	if rr.Code != http.StatusNotFound {
+		t.Fatalf("expected not found, got %d body=%s", rr.Code, rr.Body.String())
+	}
+}
+
 func TestRequestBaseURL(t *testing.T) {
 	req := httptest.NewRequest(http.MethodGet, "http://example.test/api/release/checklist", nil)
 	req.Host = "example.test"

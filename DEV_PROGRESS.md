@@ -1,5 +1,28 @@
 # Alaric - 开发进度
 
+### 2026-05-22 - Optimization Phase 8E slice 2: async release checklist
+
+#### Completed
+- Added an async release checklist job path for `POST /api/release/checklist` with `async: true`.
+- Added `GET /api/release/checklist?job_id=...` polling so long release runs survive browser navigation or request disconnects.
+- Kept the existing synchronous POST path intact for selected one-off checks and existing tests.
+- Updated the React Health tab so run-all starts an async job, renders the running checklist immediately, and polls until completion.
+- Cleaned the Health tab visible text while touching the release-check UI path.
+
+#### Verification
+- `cd frontend && npm run build`
+- `go test -count=1 ./internal/app -run "ReleaseChecklist|NewTestHandlerLiveHTTPSmoke"`
+- `go test -count=1 ./internal/app -run "Agent|GitDiff|ReleaseChecklist|WebStatus|HandleStatus|NewTestHandler"`
+- Frontend Health/release mojibake scan returned no matches.
+
+#### Current position
+- The audited release checklist long-request risk is addressed for Web run-all usage.
+- Remaining enterprise-readiness work should harden nil guards in remaining Web handlers and then run a broader manual browser smoke.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
+
+
 ### 2026-05-22 - Smoke coverage checkpoint saved
 
 #### Completed

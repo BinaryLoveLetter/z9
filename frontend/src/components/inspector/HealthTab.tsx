@@ -13,6 +13,8 @@ interface HealthData {
   diagnostics?: Array<{ file: string; line: number; column: number; severity: string; message: string }>
 }
 
+const RELEASE_POLL_MS = 1500
+
 export default function HealthTab() {
   const [data, setData] = useState<HealthData | null>(null)
   const [loading, setLoading] = useState(false)
@@ -37,11 +39,25 @@ export default function HealthTab() {
     return () => clearTimeout(timer)
   }, [sid])
 
+  const pollReleaseJob = async (jobId: string) => {
+    let active = true
+    while (active) {
+      await new Promise((resolve) => setTimeout(resolve, RELEASE_POLL_MS))
+      const result = await api.get<ReleaseChecklistResponse>(`/release/checklist?job_id=${encodeURIComponent(jobId)}`)
+      const nextRuns = result.checklist?.runs || []
+      if (nextRuns.length > 0) setReleaseRuns(nextRuns)
+      if (result.status !== 'running') {
+        active = false
+      }
+    }
+  }
+
   const runReleaseChecks = async (ids?: string[]) => {
     const runningLabel = ids?.length === 1 ? ids[0] : 'all'
     setReleaseRunning(runningLabel)
     try {
-      const result = await api.post<ReleaseChecklistResponse>('/release/checklist', ids ? { ids } : { ids: releaseRuns.map((r) => r.definition.id) })
+      const payload = ids ? { ids } : { ids: releaseRuns.map((r) => r.definition.id), async: true }
+      const result = await api.post<ReleaseChecklistResponse>('/release/checklist', payload)
       const nextRuns = result.checklist?.runs || []
       if (ids?.length === 1) {
         const id = ids[0]
@@ -50,7 +66,10 @@ export default function HealthTab() {
           setReleaseRuns((prev) => prev.map((run) => run.definition.id === id ? next : run))
         }
       } else {
-        setReleaseRuns(nextRuns)
+        if (nextRuns.length > 0) setReleaseRuns(nextRuns)
+        if (result.job_id) {
+          await pollReleaseJob(result.job_id)
+        }
       }
     } catch { /* ignore */ }
     finally { setReleaseRunning('') }
@@ -75,7 +94,6 @@ export default function HealthTab() {
 
   return (
     <div className="p-2 space-y-3 text-xs">
-      {/* Health Score */}
       <div className="flex items-center gap-3 p-3 rounded-lg" style={{ background: 'var(--bg3)' }}>
         <div className="text-2xl font-bold" style={{ color: gradeColor, fontFamily: 'var(--font-mono)' }}>
           {grade}
@@ -84,12 +102,11 @@ export default function HealthTab() {
           <div className="font-medium" style={{ color: 'var(--text)' }}>代码健康分</div>
           <div className="mt-0.5" style={{ color: 'var(--text2)' }}>
             {healthScore}/100
-            {healthScore >= 90 ? ' — 优秀' : healthScore >= 70 ? ' — 良好' : healthScore >= 50 ? ' — 一般' : ' — 需要关注'}
+            {healthScore >= 90 ? ' / 优秀' : healthScore >= 70 ? ' / 良好' : healthScore >= 50 ? ' / 一般' : ' / 需要关注'}
           </div>
         </div>
       </div>
 
-      {/* LSP */}
       <div>
         <div className="flex items-center gap-1.5 mb-1.5 font-medium" style={{ color: 'var(--text)' }}>
           <AlertCircle size={12} />
@@ -121,7 +138,6 @@ export default function HealthTab() {
         )}
       </div>
 
-      {/* Git */}
       <div>
         <div className="flex items-center gap-1.5 mb-1.5 font-medium" style={{ color: 'var(--text)' }}>
           <GitBranch size={12} />
@@ -131,14 +147,13 @@ export default function HealthTab() {
           <div className="grid grid-cols-3 gap-2">
             <KVBadge label="未暂存" value={git.dirty} color="var(--orange)" />
             <KVBadge label="已暂存" value={git.staged} color="var(--accent)" />
-            <KVBadge label="未追踪" value={git.untracked} color="var(--text2)" />
+            <KVBadge label="未跟踪" value={git.untracked} color="var(--text2)" />
           </div>
         ) : (
           <div style={{ color: 'var(--text2)' }}>无变更</div>
         )}
       </div>
 
-      {/* Session stats */}
       {stats && (
         <div>
           <div className="flex items-center gap-1.5 mb-1.5 font-medium" style={{ color: 'var(--text)' }}>
@@ -153,7 +168,6 @@ export default function HealthTab() {
         </div>
       )}
 
-      {/* Cost */}
       <div>
         <div className="flex items-center gap-1.5 mb-1.5 font-medium" style={{ color: 'var(--text)' }}>
           <DollarSign size={12} />
@@ -161,14 +175,13 @@ export default function HealthTab() {
         </div>
         <div className="flex gap-2 text-xs" style={{ color: 'var(--text2)' }}>
           <span>会话 ${cost.session.toFixed(4)}</span>
-          <span>·</span>
+          <span>/</span>
           <span>今日 ${cost.today.toFixed(4)}</span>
-          <span>·</span>
+          <span>/</span>
           <span>本月 ${cost.month.toFixed(4)}</span>
         </div>
       </div>
 
-      {/* Release checklist */}
       <ReleaseChecklistPanel
         runs={releaseRuns}
         runningId={releaseRunning}
@@ -176,7 +189,6 @@ export default function HealthTab() {
         onRunOne={(id) => runReleaseChecks([id])}
       />
 
-      {/* Top diagnostics */}
       {data?.diagnostics && data.diagnostics.length > 0 && (
         <div>
           <div className="flex items-center gap-1.5 mb-1.5 font-medium" style={{ color: 'var(--text)' }}>

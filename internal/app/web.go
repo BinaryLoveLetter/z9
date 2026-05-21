@@ -50,6 +50,8 @@ type webServer struct {
 	settings      *WebSettings
 	newHarness    webHarnessFactory
 	runRelease    webReleaseRunnerFactory
+	releaseJobsMu sync.Mutex
+	releaseJobs   map[string]*webReleaseJob
 	sessions      sync.Map
 	requests      sync.Map
 	logsMu        sync.Mutex
