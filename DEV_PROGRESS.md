@@ -1,5 +1,26 @@
 # Alaric - 开发进度
 
+### 2026-05-22 - Optimization Phase 5 slice 2: harness tool summary helper split
+
+#### Completed
+- Continued the low-risk Phase 5 Harness deep split.
+- Moved tool target detection, tool-call dependency grouping, tool-result truncation, tool-call summarization, JSON field extraction, and tool-result summarization helpers from `internal/harness/harness.go` into `internal/harness/tool_summary.go`.
+- Kept provider flow, executor scheduling, compaction flow, and runtime state transitions unchanged.
+- Verified the extracted file stores Chinese output text and `✓`/`✗` status markers as valid UTF-8; the PowerShell console displays them incorrectly, but the source bytes are correct.
+
+#### Verification
+- `go test -count=1 ./internal/harness`
+- `go test -count=1 ./internal/app -run "SessionEvent|HandleStatus|Search|Recommend"`
+- `git diff --check`
+- `rg -n "(?i)(api[_-]?key|secret|password|bearer|sk-)" DEV_PROGRESS.md internal/harness/harness.go internal/harness/tool_summary.go`
+
+#### Current position
+- Phase 5 Harness deep split now has event helpers and tool-summary helpers isolated.
+- Remaining Phase 5 work should continue with token/compaction helpers next, then only later evaluate stateful provider/tool runtime flow split.
+
+#### Secret handling
+- The direct file scan found only symbolic task IDs, documentation/security wording, and existing progress-log references; no real API key, token, password, bearer value, or private value was written.
+
 ### 2026-05-22 - Optimization Phase 5 slice 1: harness event helper split
 
 #### Completed
