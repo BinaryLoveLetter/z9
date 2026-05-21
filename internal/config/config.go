@@ -72,10 +72,10 @@ type Config struct {
 
 // ModelRouting 模型路由配置：按任务类型分派不同模型
 type ModelRouting struct {
-	Enabled  bool          `json:"enabled"`
-	Planner  types.ModelID `json:"planner"`  // 决策/规划用强模型
-	Executor types.ModelID `json:"executor"` // 执行/编辑用便宜模型
-	Fallback types.ModelID `json:"fallback"` // 限速/失败回退
+	Enabled  bool          `json:"enabled" toml:"enabled"`
+	Planner  types.ModelID `json:"planner" toml:"planner"`   // 决策/规划用强模型
+	Executor types.ModelID `json:"executor" toml:"executor"` // 执行/编辑用便宜模型
+	Fallback types.ModelID `json:"fallback" toml:"fallback"` // 限速/失败回退
 }
 
 // CompactionConfig 上下文压缩配置

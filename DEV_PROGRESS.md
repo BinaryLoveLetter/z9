@@ -1,5 +1,28 @@
 # Alaric - 开发进度
 
+### 2026-05-21 - Optimization Phase 6A slice 1: pure model routing resolver
+
+#### Completed
+- Started Phase 6A model routing and effort work with a disabled-by-default, pure routing resolver.
+- Added `internal/config/routing.go` with route lanes for default, planner, executor, and fallback.
+- Preserved current runtime behavior: no provider or Harness call path is wired to the resolver in this slice, so `DefaultModel` and manual `/model` behavior remain unchanged.
+- Added safe fallback behavior for missing route models and unknown default models.
+- Covered `[model_routing]` project TOML loading in `LoadProjectConfig`.
+
+#### Verification
+- `go test -count=1 ./internal/config ./internal/models ./internal/app ./internal/harness`
+- `git diff --check`
+
+#### Current position
+- Phase 8B is complete.
+- Phase 8C UI split is effectively complete.
+- Phase 8D has safe storage helpers and shared session API types.
+- Phase 10A/10B release checklist backend, API, and Health panel are complete enough for release-readiness use.
+- Phase 6A has started with the pure resolver; next slice should add provider capability metadata for effort/reasoning support or expose effective route diagnostics before runtime wiring.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
+
 ## 项目信息
 - **技术栈**: Go 1.23.0 + React 19 + TypeScript 5.8 + Tailwind CSS 4 + Bubble Tea TUI + SQLite + Chromedp
 - **模块路径**: github.com/alaric-ai/alaric

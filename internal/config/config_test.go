@@ -132,6 +132,12 @@ enabled = true
 
 [lsp.servers.pyright]
 enabled = false
+
+[model_routing]
+enabled = true
+planner = "claude-opus-4-20250514"
+executor = "gpt-4.1-mini"
+fallback = "gpt-4.1"
 `
 	if err := os.WriteFile(path, []byte(content), 0600); err != nil {
 		t.Fatalf("WriteFile failed: %v", err)
@@ -200,6 +206,18 @@ enabled = false
 	}
 	if pyright.Enabled == nil || *pyright.Enabled {
 		t.Fatalf("pyright enabled = %#v, want false pointer", pyright.Enabled)
+	}
+	if !cfg.ModelRouting.Enabled {
+		t.Fatal("ModelRouting.Enabled = false, want true")
+	}
+	if cfg.ModelRouting.Planner != "claude-opus-4-20250514" {
+		t.Fatalf("ModelRouting.Planner = %q", cfg.ModelRouting.Planner)
+	}
+	if cfg.ModelRouting.Executor != "gpt-4.1-mini" {
+		t.Fatalf("ModelRouting.Executor = %q", cfg.ModelRouting.Executor)
+	}
+	if cfg.ModelRouting.Fallback != "gpt-4.1" {
+		t.Fatalf("ModelRouting.Fallback = %q", cfg.ModelRouting.Fallback)
 	}
 }
 
