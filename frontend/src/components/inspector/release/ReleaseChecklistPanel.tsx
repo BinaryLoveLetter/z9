@@ -58,6 +58,7 @@ export default function ReleaseChecklistPanel({ runs, runningId, onRunAll, onRun
 
 function ReleaseCheckRow({ run, running, disabled, onRun }: { run: ReleaseRun; running: boolean; disabled: boolean; onRun: () => void }) {
   const { color, Icon, label } = releaseStatusMeta(running ? 'running' : run.status)
+  const meta = releaseRunMeta(run, running)
   return (
     <div className="rounded p-2" style={{ background: 'var(--bg3)' }}>
       <div className="flex items-start gap-2">
@@ -70,6 +71,11 @@ function ReleaseCheckRow({ run, running, disabled, onRun }: { run: ReleaseRun; r
           <div className="truncate" style={{ color: 'var(--text2)', fontSize: 10 }}>
             {run.definition.command || run.definition.description}
           </div>
+          {meta && (
+            <div className="mt-0.5" style={{ color: 'var(--text2)', fontSize: 10 }}>
+              {meta}
+            </div>
+          )}
         </div>
         <button
           onClick={onRun}
@@ -87,6 +93,31 @@ function ReleaseCheckRow({ run, running, disabled, onRun }: { run: ReleaseRun; r
       )}
     </div>
   )
+}
+
+function releaseRunMeta(run: ReleaseRun, running: boolean): string {
+  if (running) return '正在运行...'
+  if (run.status === 'pending') return ''
+  const parts: string[] = []
+  if (run.duration > 0) parts.push(formatDuration(run.duration))
+  const finished = formatFinishedAt(run.finished_at)
+  if (finished) parts.push(finished)
+  return parts.join(' · ')
+}
+
+function formatDuration(nanos: number): string {
+  const ms = nanos / 1_000_000
+  if (ms < 1000) return `${Math.max(1, Math.round(ms))}ms`
+  const seconds = ms / 1000
+  if (seconds < 60) return `${seconds.toFixed(1)}s`
+  return `${Math.floor(seconds / 60)}m ${Math.round(seconds % 60)}s`
+}
+
+function formatFinishedAt(value?: string): string {
+  if (!value) return ''
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return ''
+  return date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
 }
 
 function CountBadge({ label, value, color = 'var(--text2)' }: { label: string; value: number; color?: string }) {

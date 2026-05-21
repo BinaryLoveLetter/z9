@@ -529,6 +529,32 @@
 #### Secret handling
 - No real API key, token, password, bearer value, or private value was written.
 
+### 2026-05-21 - Optimization Phase 10B slice 3: release checklist run metadata
+
+#### Completed
+- Continued Phase 10B release checklist UI polish.
+- Extended `frontend/src/types/release.ts` with `started_at` and `finished_at`.
+- Updated `ReleaseChecklistPanel` to show running state text, completed run duration, and completion time per check.
+- Kept summaries bounded and collapsed behind details.
+
+#### Verification
+- `cd frontend && npm run lint`
+- `cd frontend && npm run build`
+- `go test -count=1 ./internal/app -run ReleaseChecklist`
+- `git diff --check`
+
+#### Current position
+- Phase 8B is complete.
+- Phase 8C UI split is effectively complete.
+- Phase 8D has safe storage helpers and shared session API types.
+- Phase 10A backend release checklist is complete enough for UI use.
+- Phase 10B release checklist panel now shows statuses, counts, summaries, durations, and completion times.
+- Next Phase 10B slice can add a dedicated Release tab if needed, otherwise the current embedded panel is a usable first release-readiness UI.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
+- The UI continues to display only bounded summaries returned by the release API.
+
 ### 2026-05-21 - Optimization Phase 10B slice 2: release checklist panel extraction
 
 #### Completed

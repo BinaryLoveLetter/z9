@@ -14,6 +14,8 @@ export interface ReleaseRun {
   status: ReleaseStatus
   duration: number
   summary?: string
+  started_at?: string
+  finished_at?: string
 }
 
 export interface ReleaseChecklistResponse {
