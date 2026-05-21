@@ -529,6 +529,32 @@
 #### Secret handling
 - No real API key, token, password, bearer value, or private value was written.
 
+### 2026-05-21 - Optimization Phase 10A slice 1: release checklist model
+
+#### Completed
+- Started Phase 10A release checklist backend model.
+- Added `internal/release/checklist.go`.
+- Added central release check definitions for short/full Go tests, vet, build, frontend build/lint, diff check, secret scan, and Web HTTP smoke.
+- Added checklist run status, result summary bounding, duration/timestamp fields, lookup, result update, and status counting helpers.
+- Added `internal/release/checklist_test.go` for stable defaults, pending initialization, bounded summaries, invalid excerpt limits, and status counts.
+- This slice only models checks; it does not execute commands, commit, push, or print secret values.
+
+#### Verification
+- `go test -count=1 ./internal/release`
+- `go test -count=1 ./internal/app -run Release`
+- `git diff --check`
+
+#### Current position
+- Phase 8B is complete.
+- Phase 8C UI split is effectively complete.
+- Phase 8D has safe storage helpers and shared session API types.
+- Phase 10A has started with the central release checklist model.
+- Next Phase 10A slice should add an executor/result service or API surface that runs selected checks with bounded output.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
+- Secret scan is modeled as a checklist item only; no secret values are emitted.
+
 ### 2026-05-21 - Optimization Phase 8D slice 2: shared session API types
 
 #### Completed

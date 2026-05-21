@@ -1,0 +1,80 @@
+package release
+
+import (
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestDefaultDefinitionsAreStable(t *testing.T) {
+	defs := DefaultDefinitions()
+	if len(defs) < 8 {
+		t.Fatalf("expected several release checks, got %d", len(defs))
+	}
+
+	seen := map[string]struct{}{}
+	for _, def := range defs {
+		if def.ID == "" || def.Title == "" || def.Description == "" {
+			t.Fatalf("definition missing required fields: %+v", def)
+		}
+		if _, ok := seen[def.ID]; ok {
+			t.Fatalf("duplicate check id: %s", def.ID)
+		}
+		seen[def.ID] = struct{}{}
+	}
+}
+
+func TestDefaultChecklistStartsPending(t *testing.T) {
+	checklist := DefaultChecklist()
+	if len(checklist.Runs) != len(DefaultDefinitions()) {
+		t.Fatalf("unexpected run count: %d", len(checklist.Runs))
+	}
+	for _, run := range checklist.Runs {
+		if run.Status != StatusPending {
+			t.Fatalf("expected pending status, got %s for %s", run.Status, run.Definition.ID)
+		}
+	}
+}
+
+func TestSetResultBoundsSummary(t *testing.T) {
+	checklist := DefaultChecklist()
+	summary := strings.Repeat("line\n", 20) + strings.Repeat("x", 2000)
+	ok := checklist.SetResult("go-test-full", StatusFailed, summary, 42*time.Second, time.Unix(10, 0), time.Unix(20, 0))
+	if !ok {
+		t.Fatal("expected result update to succeed")
+	}
+
+	run := checklist.Find("go-test-full")
+	if run == nil {
+		t.Fatal("expected run to exist")
+	}
+	if run.Status != StatusFailed {
+		t.Fatalf("unexpected status: %s", run.Status)
+	}
+	if len(run.Summary) > 1300 {
+		t.Fatalf("summary should be bounded, got %d chars", len(run.Summary))
+	}
+	if !strings.Contains(run.Summary, "line") {
+		t.Fatalf("bounded summary lost content: %q", run.Summary)
+	}
+}
+
+func TestBoundExcerptInvalidLimits(t *testing.T) {
+	if got := BoundExcerpt("content", 0, 10); got != "" {
+		t.Fatalf("expected empty excerpt for zero line limit, got %q", got)
+	}
+	if got := BoundExcerpt("content", 10, 0); got != "" {
+		t.Fatalf("expected empty excerpt for zero char limit, got %q", got)
+	}
+}
+
+func TestCounts(t *testing.T) {
+	checklist := DefaultChecklist()
+	checklist.SetResult("go-test-short", StatusPassed, "ok", time.Second, time.Unix(1, 0), time.Unix(2, 0))
+	checklist.SetResult("secret-scan", StatusSkipped, "not run", 0, time.Time{}, time.Time{})
+
+	counts := checklist.Counts()
+	if counts[StatusPassed] != 1 || counts[StatusSkipped] != 1 {
+		t.Fatalf("unexpected counts: %#v", counts)
+	}
+}
