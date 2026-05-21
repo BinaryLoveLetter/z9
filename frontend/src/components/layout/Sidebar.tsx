@@ -7,6 +7,7 @@ import type { Session } from '../../store/sessionStore'
 import { api } from '../../services/api'
 import { appConfirm } from '../common/AppDialog'
 import { readJSONArray, writeJSON } from '../../utils/storage'
+import { toSession, type RecommendedSessionResponse, type SessionResponse } from '../../types/session'
 import WorkspaceTab from '../inspector/WorkspaceTab'
 import ChangesTab from '../inspector/ChangesTab'
 import GoalTab from '../inspector/GoalTab'
@@ -32,7 +33,7 @@ export default function Sidebar() {
   const { sessions, currentSessionId, setSessions, setCurrentSession } = useSessionStore()
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(false)
-  const [recommended, setRecommended] = useState<Array<{ id: string; title: string; message_count: number; reason?: string }>>([])
+  const [recommended, setRecommended] = useState<RecommendedSessionResponse[]>([])
   const [showArchived, setShowArchived] = useState(false)
   const [archivedIds, setArchivedIds] = useState<string[]>(() => readJSONArray<string>('alaric-archived'))
   const toggleArchive = (id: string) => { setArchivedIds((prev) => { const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]; writeJSON('alaric-archived', next); return next }) }
@@ -40,15 +41,9 @@ export default function Sidebar() {
   const loadSessions = useCallback(async () => {
     setLoading(true)
     try {
-      const d = await api.get('/sessions')
+      const d = await api.get<SessionResponse[]>('/sessions')
       if (Array.isArray(d)) {
-        setSessions((d as Array<Record<string, unknown>>).map((s) => ({
-          id: String(s.id || ''),
-          title: String(s.title || 'Untitled'),
-          messageCount: Number(s.message_count || 0),
-          createdAt: String(s.created_at || ''),
-          updatedAt: String(s.updated_at || ''),
-        })))
+        setSessions(d.map(toSession))
       }
     } catch { /* ignore */ }
     setLoading(false)
@@ -56,7 +51,7 @@ export default function Sidebar() {
 
   const loadRecommendations = useCallback(async () => {
     try {
-      const d = await api.get<Array<{ id: string; title: string; message_count: number; reason?: string }>>('/session/recommend?current_session_id='+(currentSessionId||'')+'&limit=3')
+      const d = await api.get<RecommendedSessionResponse[]>('/session/recommend?current_session_id='+(currentSessionId||'')+'&limit=3')
       if (Array.isArray(d)) setRecommended(d.slice(0, 3))
     } catch { /* ignore */ }
   }, [currentSessionId])

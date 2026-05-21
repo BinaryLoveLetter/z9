@@ -529,6 +529,28 @@
 #### Secret handling
 - No real API key, token, password, bearer value, or private value was written.
 
+### 2026-05-21 - Optimization Phase 8D slice 2: shared session API types
+
+#### Completed
+- Continued Phase 8D shared frontend types.
+- Added `frontend/src/types/session.ts` with `SessionResponse`, `RecommendedSessionResponse`, and `toSession`.
+- Replaced duplicate session API response mapping in `LeftTree.tsx` and `Sidebar.tsx`.
+- Kept session store shape and UI behavior unchanged.
+
+#### Verification
+- `cd frontend && npm run lint`
+- `cd frontend && npm run build`
+- `git diff --check`
+
+#### Current position
+- Phase 8B is complete.
+- Phase 8C UI split is effectively complete.
+- Phase 8D now has safe storage helpers and shared session API types.
+- Next optimization slice can continue with small shared API types where duplication is obvious, or move to Phase 10A release checklist modeling.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
+
 ### 2026-05-21 - Optimization Phase 8D slice 1: frontend storage helpers
 
 #### Completed

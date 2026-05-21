@@ -6,14 +6,7 @@ import type { Session } from '../../store/sessionStore'
 import { api } from '../../services/api'
 import { appConfirm } from '../common/AppDialog'
 import { readJSONArray, writeJSON } from '../../utils/storage'
-
-interface SessionResponse {
-  id?: string
-  title?: string
-  message_count?: number
-  created_at?: string
-  updated_at?: string
-}
+import { toSession, type SessionResponse } from '../../types/session'
 import {
   MessageSquare, FolderGit2, GitBranch, Target,
   Bug, Terminal, Zap, Bot, Brain, Plug, BookOpen,
@@ -67,13 +60,7 @@ export default function LeftTree() {
     api.get<SessionResponse[]>('/sessions')
       .then((d) => {
         if (Array.isArray(d)) {
-          setSessions(d.map((s) => ({
-            id: String(s.id || ''),
-            title: String(s.title || 'Untitled'),
-            messageCount: Number(s.message_count || 0),
-            createdAt: String(s.created_at || ''),
-            updatedAt: String(s.updated_at || ''),
-          })))
+          setSessions(d.map(toSession))
         }
       })
       .catch(() => undefined)
