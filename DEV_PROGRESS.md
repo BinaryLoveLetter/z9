@@ -48,6 +48,30 @@
 - Only safe metadata was recorded: provider name, endpoint, model name, and local environment variable usage.
 - Because the real key was pasted into chat, it should be treated as exposed and rotated after validation.
 
+### 2026-05-22 - MiniMax product configuration closure
+
+#### Completed
+- Added first-class `minimax` provider support backed by the existing OpenAI-compatible provider implementation.
+- Registered `minimax-m2.7` with API model `MiniMax-M2.7`, default endpoint metadata, and `MINIMAX_API_KEY` auto-detection.
+- Updated OpenAI-compatible response parsing so `<think>...</think>` blocks become internal reasoning content instead of leaking tags into assistant text.
+- Added a commented MiniMax configuration example to `.z9.example.toml`.
+
+#### Verification
+- `go test -count=1 ./internal/provider ./internal/config ./internal/models ./internal/app`
+- `go test -count=1 ./internal/app -run TestWebGitSummaryIncludesDiffFiles -v`
+- `go test -count=1 ./internal/app`
+- `go test -count=1 ./...` was also attempted; all packages passed except one transient `internal/app` Git summary test, which passed on focused rerun and full `internal/app` rerun.
+- Real MiniMax smoke with the registered `minimax` provider returned the expected marker text, captured reasoning separately, and left no `<think>` tag in final text.
+
+#### Current position
+- The MiniMax acceptance gap is closed at provider, model registry, config, and parser levels.
+- Users can configure MiniMax with `default_provider = "minimax"`, `[provider.minimax]`, `model = "minimax-m2.7"`, and local `MINIMAX_API_KEY`.
+- Remaining work is normal release validation if this change is bundled for production.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
+- The real key was used only as a temporary process environment variable during smoke verification and then cleared.
+
 
 ### 2026-05-22 - Optimization Phase 8E slice 6: low-frequency endpoint status hardening
 

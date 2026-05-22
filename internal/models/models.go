@@ -25,7 +25,8 @@ var ProviderPopularity = map[types.ModelProvider]int{
 	types.ProviderVertexAI:   9,
 	types.ProviderXAI:        10,
 	types.ProviderDeepSeek:   11,
-	types.ProviderOllama:     12,
+	types.ProviderMiniMax:    12,
+	types.ProviderOllama:     13,
 }
 
 func init() {
@@ -36,6 +37,7 @@ func init() {
 	registerXAIModels()
 	registerOpenRouterModels()
 	registerDeepSeekModels()
+	registerMiniMaxModels()
 }
 
 // ============================================================================
@@ -289,6 +291,23 @@ func registerDeepSeekModels() {
 }
 
 // ============================================================================
+// MiniMax models
+// ============================================================================
+
+func registerMiniMaxModels() {
+	models := []types.Model{
+		{
+			ID: "minimax-m2.7", Name: "MiniMax M2.7", Provider: types.ProviderMiniMax,
+			APIModel: "MiniMax-M2.7", ContextWindow: 131072, DefaultMaxTokens: 8192,
+			CanReason: true,
+		},
+	}
+	for _, m := range models {
+		SupportedModels[m.ID] = m
+	}
+}
+
+// ============================================================================
 // GetModel / ListModels
 // ============================================================================
 
@@ -328,6 +347,7 @@ func DefaultModel(provider types.ModelProvider) (types.Model, bool) {
 		types.ProviderOpenRouter: "openrouter-claude-sonnet-4",
 		types.ProviderXAI:        "grok-4",
 		types.ProviderDeepSeek:   "deepseek-v4-pro",
+		types.ProviderMiniMax:    "minimax-m2.7",
 	}
 	if modelID, ok := defaults[provider]; ok {
 		return GetModel(modelID)

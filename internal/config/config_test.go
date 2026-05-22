@@ -239,6 +239,33 @@ summary = "low"
 	}
 }
 
+func TestParseTOMLConfigMiniMaxProvider(t *testing.T) {
+	content := `
+default_provider = "minimax"
+
+[provider.minimax]
+base_url = "https://api.minimaxi.com/v1"
+model = "minimax-m2.7"
+`
+	entries, defaultProvider, _, _ := parseTOMLConfig(content)
+	if defaultProvider != "minimax" {
+		t.Fatalf("defaultProvider = %q", defaultProvider)
+	}
+	if len(entries) != 1 {
+		t.Fatalf("entries = %d, want 1", len(entries))
+	}
+	entry := entries[0]
+	if entry.Name != types.ProviderMiniMax {
+		t.Fatalf("provider = %q", entry.Name)
+	}
+	if entry.Model != "minimax-m2.7" {
+		t.Fatalf("model = %q", entry.Model)
+	}
+	if entry.BaseURL != "https://api.minimaxi.com/v1" {
+		t.Fatalf("baseURL = %q", entry.BaseURL)
+	}
+}
+
 func TestLoadProjectSkillRootsFromTOML(t *testing.T) {
 	workingDir := t.TempDir()
 	path := filepath.Join(workingDir, ".alaric.toml")

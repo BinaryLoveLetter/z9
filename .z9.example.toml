@@ -28,6 +28,13 @@ roots = [
 base_url = "https://api.openai.com/v1"
 model = "gpt-4o-mini"
 
+# MiniMax OpenAI-compatible example.
+# Set MINIMAX_API_KEY in your local environment, then switch default_provider.
+# default_provider = "minimax"
+# [provider.minimax]
+# base_url = "https://api.minimaxi.com/v1"
+# model = "minimax-m2.7"
+
 [model_effort]
 default = "medium"
 review = "high"

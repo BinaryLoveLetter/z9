@@ -36,6 +36,8 @@ func newOpenAIProvider(providerType types.ModelProvider, cfg ProviderConfig) (*o
 			cfg.BaseURL = "https://api.groq.com/openai/v1"
 		case types.ProviderOllama:
 			cfg.BaseURL = "http://localhost:11434/v1"
+		case types.ProviderMiniMax:
+			cfg.BaseURL = "https://api.minimaxi.com/v1"
 		}
 	}
 	return &openAIProvider{
@@ -346,7 +348,7 @@ func (p *openAIProvider) parseResponse(resp *openAIChatResponse) *types.Provider
 
 	// 文本内容
 	if msg.Content != "" {
-		result.Content = append(result.Content, types.TextContent{Text: msg.Content})
+		result.Content = append(result.Content, splitThinkContent(msg.Content)...)
 	}
 
 	// 工具调用
@@ -377,6 +379,7 @@ func (p *openAIProvider) processStream(body io.Reader, ch chan<- types.ProviderE
 		textBuf strings.Builder
 		tools   = make(map[int]*streamToolState)
 		order   []int
+		think   thinkSplitter
 	)
 
 	for scanner.Scan() {
@@ -387,6 +390,10 @@ func (p *openAIProvider) processStream(body io.Reader, ch chan<- types.ProviderE
 
 		data := strings.TrimPrefix(line, "data: ")
 		if data == "[DONE]" {
+			emitThinkStreamParts(ch, think.flush(), &textBuf)
+			if textBuf.Len() > 0 {
+				ch <- types.ProviderEvent{Type: types.EventContentStop}
+			}
 			ch <- types.ProviderEvent{Type: types.EventComplete}
 			return
 		}
@@ -412,11 +419,7 @@ func (p *openAIProvider) processStream(body io.Reader, ch chan<- types.ProviderE
 
 		// 文本增量
 		if delta.Content != "" {
-			ch <- types.ProviderEvent{
-				Type:  types.EventContentDelta,
-				Delta: delta.Content,
-			}
-			textBuf.WriteString(delta.Content)
+			emitThinkStreamParts(ch, think.push(delta.Content), &textBuf)
 		}
 
 		// 工具调用增量
@@ -444,6 +447,7 @@ func (p *openAIProvider) processStream(body io.Reader, ch chan<- types.ProviderE
 		// finish_reason
 		finish := chunk.Choices[0].FinishReason
 		if finish != "" {
+			emitThinkStreamParts(ch, think.flush(), &textBuf)
 			emitStreamToolCalls(ch, tools, order)
 			if textBuf.Len() > 0 {
 				ch <- types.ProviderEvent{Type: types.EventContentStop}
@@ -458,11 +462,118 @@ func (p *openAIProvider) processStream(body io.Reader, ch chan<- types.ProviderE
 		return
 	}
 
+	emitThinkStreamParts(ch, think.flush(), &textBuf)
 	if textBuf.Len() > 0 {
 		ch <- types.ProviderEvent{Type: types.EventContentStop}
 	}
 	emitStreamToolCalls(ch, tools, order)
 	ch <- types.ProviderEvent{Type: types.EventComplete}
+}
+
+type thinkPart struct {
+	thinking bool
+	text     string
+}
+
+type thinkSplitter struct {
+	inThinking bool
+	pending    string
+}
+
+func splitThinkContent(text string) []types.ContentPart {
+	var splitter thinkSplitter
+	parts := splitter.push(text)
+	parts = append(parts, splitter.flush()...)
+	out := make([]types.ContentPart, 0, len(parts))
+	for _, part := range parts {
+		if part.text == "" {
+			continue
+		}
+		if part.thinking {
+			out = append(out, types.ReasoningContent{Content: part.text})
+		} else {
+			out = append(out, types.TextContent{Text: part.text})
+		}
+	}
+	return out
+}
+
+func emitThinkStreamParts(ch chan<- types.ProviderEvent, parts []thinkPart, textBuf *strings.Builder) {
+	for _, part := range parts {
+		if part.text == "" {
+			continue
+		}
+		if part.thinking {
+			ch <- types.ProviderEvent{Type: types.EventThinkingDelta, Delta: part.text}
+			continue
+		}
+		ch <- types.ProviderEvent{Type: types.EventContentDelta, Delta: part.text}
+		if textBuf != nil {
+			textBuf.WriteString(part.text)
+		}
+	}
+}
+
+func (s *thinkSplitter) push(text string) []thinkPart {
+	if text == "" {
+		return nil
+	}
+	s.pending += text
+	var out []thinkPart
+	for {
+		if s.inThinking {
+			idx := strings.Index(s.pending, "</think>")
+			if idx < 0 {
+				keep := keepThinkSuffixLen(s.pending, "</think>")
+				emitLen := len(s.pending) - keep
+				if emitLen > 0 {
+					out = append(out, thinkPart{thinking: true, text: s.pending[:emitLen]})
+					s.pending = s.pending[emitLen:]
+				}
+				return out
+			}
+			out = append(out, thinkPart{thinking: true, text: s.pending[:idx]})
+			s.pending = s.pending[idx+len("</think>"):]
+			s.inThinking = false
+			continue
+		}
+
+		idx := strings.Index(s.pending, "<think>")
+		if idx < 0 {
+			keep := keepThinkSuffixLen(s.pending, "<think>")
+			emitLen := len(s.pending) - keep
+			if emitLen > 0 {
+				out = append(out, thinkPart{text: s.pending[:emitLen]})
+				s.pending = s.pending[emitLen:]
+			}
+			return out
+		}
+		out = append(out, thinkPart{text: s.pending[:idx]})
+		s.pending = s.pending[idx+len("<think>"):]
+		s.inThinking = true
+	}
+}
+
+func (s *thinkSplitter) flush() []thinkPart {
+	if s.pending == "" {
+		return nil
+	}
+	part := thinkPart{thinking: s.inThinking, text: s.pending}
+	s.pending = ""
+	return []thinkPart{part}
+}
+
+func keepThinkSuffixLen(text, marker string) int {
+	max := len(marker) - 1
+	if len(text) < max {
+		max = len(text)
+	}
+	for n := max; n > 0; n-- {
+		if strings.HasPrefix(marker, text[len(text)-n:]) {
+			return n
+		}
+	}
+	return 0
 }
 
 type streamToolState struct {

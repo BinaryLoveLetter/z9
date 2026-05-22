@@ -33,7 +33,7 @@ func ModelCapabilities(provider types.ModelProvider, model types.Model) Capabili
 		}
 	case types.ProviderDeepSeek:
 		caps.UsesMaxCompletionTokens = true
-	case types.ProviderGroq, types.ProviderOpenRouter, types.ProviderXAI,
+	case types.ProviderGroq, types.ProviderOpenRouter, types.ProviderXAI, types.ProviderMiniMax,
 		types.ProviderLocal, types.ProviderOllama:
 		caps.UsesMaxCompletionTokens = true
 	case types.ProviderAnthropic, types.ProviderCopilot:

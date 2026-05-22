@@ -170,6 +170,7 @@ const (
 	ProviderCopilot    ModelProvider = "copilot"
 	ProviderOllama     ModelProvider = "ollama"
 	ProviderDeepSeek   ModelProvider = "deepseek"
+	ProviderMiniMax    ModelProvider = "minimax"
 	ProviderLocal      ModelProvider = "local"
 )
 
@@ -386,17 +387,17 @@ const (
 
 // AgentThread 持久化的 Agent 线程元数据
 type AgentThread struct {
-	ID             string           `json:"id"`
-	SessionID      string           `json:"session_id"`
-	ThreadID       string           `json:"thread_id"`
-	AgentName      string           `json:"agent_name"`
-	AgentRole      string           `json:"agent_role"`
-	ParentThreadID string           `json:"parent_thread_id,omitempty"`
+	ID             string            `json:"id"`
+	SessionID      string            `json:"session_id"`
+	ThreadID       string            `json:"thread_id"`
+	AgentName      string            `json:"agent_name"`
+	AgentRole      string            `json:"agent_role"`
+	ParentThreadID string            `json:"parent_thread_id,omitempty"`
 	Status         AgentThreadStatus `json:"status"`
-	ResultSummary  string           `json:"result_summary,omitempty"`
-	ErrorMessage   string           `json:"error_message,omitempty"`
-	CreatedAt      time.Time        `json:"created_at"`
-	UpdatedAt      time.Time        `json:"updated_at"`
+	ResultSummary  string            `json:"result_summary,omitempty"`
+	ErrorMessage   string            `json:"error_message,omitempty"`
+	CreatedAt      time.Time         `json:"created_at"`
+	UpdatedAt      time.Time         `json:"updated_at"`
 }
 
 // SandboxLevel 沙箱级别
@@ -421,23 +422,23 @@ const (
 
 // EnvironmentProfile 可配置的运行环境配置
 type EnvironmentProfile struct {
-	ID               string         `json:"id"`
-	Name             string         `json:"name"`
-	Description      string         `json:"description,omitempty"`
-	WorkingDir       string         `json:"working_dir"`
-	SandboxLevel     SandboxLevel   `json:"sandbox_level"`
-	NetworkAllowed   bool           `json:"network_allowed"`
-	ReadablePaths    []string       `json:"readable_paths,omitempty"`
-	WritablePaths    []string       `json:"writable_paths,omitempty"`
-	DeniedPaths      []string       `json:"denied_paths,omitempty"`
-	AllowedCommands  []string       `json:"allowed_commands,omitempty"`
-	DeniedCommands   []string       `json:"denied_commands,omitempty"`
-	MaxFileSize      int64          `json:"max_file_size"`
-	Timeout          int64          `json:"timeout"`
-	PackageManagers  []PackageManager `json:"package_managers,omitempty"`
-	IsActive         bool           `json:"is_active"`
-	CreatedAt        time.Time      `json:"created_at"`
-	UpdatedAt        time.Time      `json:"updated_at"`
+	ID              string           `json:"id"`
+	Name            string           `json:"name"`
+	Description     string           `json:"description,omitempty"`
+	WorkingDir      string           `json:"working_dir"`
+	SandboxLevel    SandboxLevel     `json:"sandbox_level"`
+	NetworkAllowed  bool             `json:"network_allowed"`
+	ReadablePaths   []string         `json:"readable_paths,omitempty"`
+	WritablePaths   []string         `json:"writable_paths,omitempty"`
+	DeniedPaths     []string         `json:"denied_paths,omitempty"`
+	AllowedCommands []string         `json:"allowed_commands,omitempty"`
+	DeniedCommands  []string         `json:"denied_commands,omitempty"`
+	MaxFileSize     int64            `json:"max_file_size"`
+	Timeout         int64            `json:"timeout"`
+	PackageManagers []PackageManager `json:"package_managers,omitempty"`
+	IsActive        bool             `json:"is_active"`
+	CreatedAt       time.Time        `json:"created_at"`
+	UpdatedAt       time.Time        `json:"updated_at"`
 }
 
 // SessionService 会话服务接口

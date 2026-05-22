@@ -42,6 +42,76 @@ func TestProcessStream_MultiToolCalls(t *testing.T) {
 	}
 }
 
+func TestParseResponse_SplitsThinkTags(t *testing.T) {
+	p := &openAIProvider{}
+	resp := p.parseResponse(&openAIChatResponse{
+		Choices: []openAIChoice{{
+			Message: openAIChatMessage{
+				Content: "<think>hidden reasoning</think>\n\nfinal answer",
+			},
+		}},
+		Usage: &openAIUsage{PromptTokens: 3, CompletionTokens: 4},
+	})
+
+	if len(resp.Content) != 2 {
+		t.Fatalf("content parts = %d, want 2: %#v", len(resp.Content), resp.Content)
+	}
+	reasoning, ok := resp.Content[0].(types.ReasoningContent)
+	if !ok || reasoning.Content != "hidden reasoning" {
+		t.Fatalf("first part = %#v, want reasoning", resp.Content[0])
+	}
+	text, ok := resp.Content[1].(types.TextContent)
+	if !ok || strings.Contains(text.Text, "<think>") || strings.TrimSpace(text.Text) != "final answer" {
+		t.Fatalf("second part = %#v, want clean text", resp.Content[1])
+	}
+	if resp.Usage.InputTokens != 3 || resp.Usage.OutputTokens != 4 {
+		t.Fatalf("usage = %#v", resp.Usage)
+	}
+}
+
+func TestProcessStream_SplitsThinkTagsAcrossChunks(t *testing.T) {
+	p := &openAIProvider{}
+	ch := make(chan types.ProviderEvent, 10)
+	stream := strings.NewReader(strings.Join([]string{
+		`data: {"choices":[{"delta":{"content":"<thi"}}]}`,
+		`data: {"choices":[{"delta":{"content":"nk>hidden"}}]}`,
+		`data: {"choices":[{"delta":{"content":" reasoning</think> final"}}]}`,
+		`data: {"choices":[{"finish_reason":"stop","delta":{}}]}`,
+		"",
+	}, "\n"))
+
+	go func() {
+		defer close(ch)
+		p.processStream(stream, ch)
+	}()
+
+	var thinking, text string
+	for ev := range ch {
+		switch ev.Type {
+		case types.EventThinkingDelta:
+			thinking += ev.Delta
+		case types.EventContentDelta:
+			text += ev.Delta
+		}
+	}
+	if thinking != "hidden reasoning" {
+		t.Fatalf("thinking = %q", thinking)
+	}
+	if strings.TrimSpace(text) != "final" || strings.Contains(text, "<think>") {
+		t.Fatalf("text = %q", text)
+	}
+}
+
+func TestNewOpenAIProvider_DefaultsMiniMaxBaseURL(t *testing.T) {
+	p, err := newOpenAIProvider(types.ProviderMiniMax, ProviderConfig{})
+	if err != nil {
+		t.Fatalf("newOpenAIProvider failed: %v", err)
+	}
+	if p.cfg.BaseURL != "https://api.minimaxi.com/v1" {
+		t.Fatalf("BaseURL = %q", p.cfg.BaseURL)
+	}
+}
+
 func TestBuildRequestBody_UsesReasoningTokens(t *testing.T) {
 	p := &openAIProvider{
 		cfg: ProviderConfig{

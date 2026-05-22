@@ -24,15 +24,15 @@ type Provider interface {
 
 // ProviderConfig Provider 配置
 type ProviderConfig struct {
-	APIKey        string
-	BaseURL       string
-	Provider      types.ModelProvider
-	Model         types.Model
-	MaxTokens     int64
+	APIKey          string
+	BaseURL         string
+	Provider        types.ModelProvider
+	Model           types.Model
+	MaxTokens       int64
 	ReasoningEffort ReasoningEffort
-	ContextWindow int64 // 0=使用模型默认值, >0=覆盖 ContextWindow
-	SystemPrompt  string
-	ExtraHeaders  map[string]string
+	ContextWindow   int64 // 0=使用模型默认值, >0=覆盖 ContextWindow
+	SystemPrompt    string
+	ExtraHeaders    map[string]string
 }
 
 // NewProvider 工厂函数 — 根据 Provider 类型创建对应的实现
@@ -40,7 +40,7 @@ func NewProvider(provider types.ModelProvider, cfg ProviderConfig) (Provider, er
 	switch provider {
 	case types.ProviderOpenAI, types.ProviderGroq, types.ProviderOpenRouter,
 		types.ProviderXAI, types.ProviderAzure, types.ProviderLocal,
-		types.ProviderDeepSeek:
+		types.ProviderDeepSeek, types.ProviderMiniMax:
 		return newOpenAIProvider(provider, cfg)
 
 	case types.ProviderAnthropic:
@@ -101,6 +101,7 @@ var DetectableProviders = []ProviderDetection{
 	{Provider: types.ProviderVertexAI, EnvAPIKey: "", Description: "Google Vertex AI"},
 	{Provider: types.ProviderOllama, EnvAPIKey: "", Description: "Ollama (本地)", BaseURL: "http://localhost:11434/v1"},
 	{Provider: types.ProviderDeepSeek, EnvAPIKey: "DEEPSEEK_API_KEY", Description: "DeepSeek", BaseURL: "https://api.deepseek.com"},
+	{Provider: types.ProviderMiniMax, EnvAPIKey: "MINIMAX_API_KEY", Description: "MiniMax", BaseURL: "https://api.minimaxi.com/v1"},
 }
 
 // ============================================================================
