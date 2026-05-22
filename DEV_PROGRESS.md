@@ -26,6 +26,28 @@
 #### Secret handling
 - No real API key, token, password, bearer value, or private value was written.
 
+### 2026-05-22 - MiniMax real-key acceptance smoke
+
+#### Completed
+- Validated the MiniMax OpenAI-compatible endpoint with a real credential held only in the current PowerShell process environment.
+- Confirmed `https://api.minimaxi.com/v1/chat/completions` accepts `model = "MiniMax-M2.7"` and returns a successful non-streaming chat completion with token usage.
+- Confirmed the repository's existing `internal/provider` OpenAI-compatible implementation can call MiniMax successfully when supplied with `BaseURL = "https://api.minimaxi.com/v1"` and `APIModel = "MiniMax-M2.7"` programmatically.
+
+#### Verification
+- Direct HTTP smoke against MiniMax returned the expected marker text and usage metadata.
+- Temporary Go smoke using `internal/provider.NewProvider(types.ProviderOpenAI, ...)` returned the expected marker text with `model = "MiniMax-M2.7"`.
+- Temporary smoke files were created outside the repository under `%TEMP%` and deleted after the run.
+
+#### Current position
+- Provider-level MiniMax compatibility is verified.
+- Product configuration is not fully closed for MiniMax yet: `.alaric.toml` model names are resolved through the built-in model registry, so an unregistered model such as `MiniMax-M2.7` is not safely expressible as a normal user configuration without adding a model registry entry or a custom-model passthrough path.
+- MiniMax-M2.7 responses include `<think>...</think>` content in the assistant text; the current OpenAI-compatible parser preserves that text as-is, so UI/CLI output may expose reasoning tags unless a provider/model-specific cleanup policy is added.
+
+#### Secret handling
+- The real MiniMax key was not written to repository files, logs, progress records, or commits.
+- Only safe metadata was recorded: provider name, endpoint, model name, and local environment variable usage.
+- Because the real key was pasted into chat, it should be treated as exposed and rotated after validation.
+
 
 ### 2026-05-22 - Optimization Phase 8E slice 6: low-frequency endpoint status hardening
 
