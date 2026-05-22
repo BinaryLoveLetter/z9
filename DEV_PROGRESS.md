@@ -1,5 +1,28 @@
 # Alaric - 开发进度
 
+### 2026-05-22 - Product acceptance smoke
+
+#### Completed
+- Built `alaric.exe` from `./cmd/alaric` and used the binary for Web product acceptance.
+- Smoke-tested Web status, settings, sessions, session readback, session events, Agent dry-run, workspace tree/file/search, clean-worktree Git diff behavior, release checklist async polling, `/status` slash execution, real DeepSeek LLM response, and message persistence.
+- Captured a real Chromium screenshot through the Playwright CLI to confirm the Web UI renders.
+
+#### Verification
+- `go build -o alaric.exe ./cmd/alaric`
+- Web API smoke on `http://127.0.0.1:9876` returned `ok` for `/ping` and valid model/provider metadata for `/api/status`.
+- Core API smoke passed: `/api/session/new`, `/api/session`, `/api/sessions`, `/api/session/events`, `/api/settings`, `/api/agent/threads`, `/api/agent/run` with `dry_run`, `/api/workspace/tree`, `/api/workspace/file`, `/api/workspace/search`, and async `/api/release/checklist`.
+- Real LLM smoke passed with locally configured `DEEPSEEK_API_KEY`; the session persisted the user/assistant messages.
+- Browser smoke passed via `npx playwright screenshot`; temporary screenshot and temporary scripts were not committed.
+
+#### Current position
+- Product acceptance fast path is green for the core Web workflow and real provider execution.
+- Observed non-blocking API nuance: `/api/poll` for `/status` slash execution emits `content_done` and final status events, but the `done` boolean remains false. The UI can still consume the completion event, but normalizing `done` would make API polling semantics clearer.
+- Remaining work is optional manual exploratory testing in the user's preferred browser and deployment packaging.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
+- The locally configured DeepSeek credential was detected only as present and was never printed or recorded.
+
 ### 2026-05-22 - Post-MiniMax final release verification
 
 #### Completed
