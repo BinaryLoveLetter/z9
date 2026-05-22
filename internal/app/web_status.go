@@ -6,6 +6,8 @@ import (
 	"strings"
 
 	"github.com/alaric-ai/alaric/internal/commands"
+	"github.com/alaric-ai/alaric/internal/tools"
+	"github.com/alaric-ai/alaric/internal/types"
 )
 
 func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
@@ -101,6 +103,7 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 		Memories        []webMemoryItem               `json:"memories"`
 		Credentials     webCredentialSummary          `json:"credentials"`
 		History         webHistorySummary             `json:"history"`
+		Vision          types.VisionCapabilities      `json:"vision"`
 		SessionStats    *webSessionRuntimeStats       `json:"session_stats,omitempty"`
 	}
 
@@ -129,6 +132,7 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 		Memories:        s.loadMemoriesForStatus(),
 		Credentials:     webCredentialSummaryFor(s.cfg),
 		History:         webHistorySummary{TestRuns: []webHistoryTestRun{}, Diagnostics: []webHistoryDiagnostic{}},
+		Vision:          tools.NewFallbackVisionService().Capabilities(),
 	}
 	if s.cfg != nil {
 		out.ModelRuntime = modelRuntimeSummaryForConfig(s.cfg)

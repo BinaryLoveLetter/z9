@@ -281,11 +281,13 @@ var WebFetchSchema = []Field{
 // AstToolSchema AST 结构搜索工具的 schema
 // BrowserToolSchema 浏览器自动化工具的 schema
 var BrowserToolSchema = []Field{
-	{Name: "action", Type: TypeString, Required: true, Description: "操作类型: navigate/screenshot/click/type/scroll/read_page/find/key/hover/back/forward"},
+	{Name: "action", Type: TypeString, Required: true, Description: "操作类型: navigate/screenshot/screenshot_analyze/click/type/scroll/read_page/find/key/hover/back/forward"},
 	{Name: "url", Type: TypeString, Description: "URL (navigate), 或 back/forward"},
 	{Name: "x", Type: TypeNumber, Description: "X 坐标 (click/hover)"},
 	{Name: "y", Type: TypeNumber, Description: "Y 坐标 (click/hover)"},
 	{Name: "text", Type: TypeString, Description: "文本内容 (type)"},
+	{Name: "prompt", Type: TypeString, Description: "Vision analysis prompt (screenshot_analyze)"},
+	{Name: "detail", Type: TypeString, Description: "Vision detail: low/high/auto (screenshot_analyze)"},
 	{Name: "query", Type: TypeString, Description: "自然语言查询 (find)"},
 	{Name: "keys", Type: TypeString, Description: "按键序列 (key)"},
 	{Name: "direction", Type: TypeString, Description: "滚动方向: up/down/left/right"},

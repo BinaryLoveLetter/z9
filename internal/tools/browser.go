@@ -2,34 +2,45 @@ package tools
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"strings"
 	"sync"
 	"time"
 
-	"github.com/chromedp/chromedp"
 	"github.com/alaric-ai/alaric/internal/schema"
 	"github.com/alaric-ai/alaric/internal/types"
+	"github.com/chromedp/chromedp"
 )
 
 // BrowserTool provides Computer Use capabilities: screenshot, navigate, click, type, etc.
 // Uses Chrome DevTools Protocol via chromedp (headless Chrome).
 type BrowserTool struct {
 	BaseTool
-	mu       sync.Mutex
-	allocCtx context.Context
+	mu          sync.Mutex
+	allocCtx    context.Context
 	allocCancel context.CancelFunc
-	tabCtx  context.Context
-	tabCancel context.CancelFunc
-	started bool
+	tabCtx      context.Context
+	tabCancel   context.CancelFunc
+	started     bool
+	vision      types.VisionService
 }
 
 func NewBrowserTool() *BrowserTool {
 	return &BrowserTool{
 		BaseTool: NewBaseTool("browser", "Browser automation: screenshot, navigate, click, type, scroll, find elements. Uses headless Chrome.", false, false, schema.BrowserToolSchema),
+		vision:   NewFallbackVisionService(),
 	}
+}
+
+func (t *BrowserTool) SetVisionService(service types.VisionService) {
+	if service == nil {
+		service = NewFallbackVisionService()
+	}
+	t.vision = service
 }
 
 func (t *BrowserTool) Execute(ctx context.Context, input map[string]any, tc types.ToolContext) (types.ToolResult, error) {
@@ -56,6 +67,8 @@ func (t *BrowserTool) Execute(ctx context.Context, input map[string]any, tc type
 		return t.doNavigate(timeoutCtx, input)
 	case "screenshot":
 		return t.doScreenshot(timeoutCtx)
+	case "screenshot_analyze":
+		return t.doScreenshotAnalyze(timeoutCtx, input)
 	case "click":
 		return t.doClick(timeoutCtx, input)
 	case "type", "input":
@@ -124,13 +137,58 @@ func (t *BrowserTool) doNavigate(ctx context.Context, input map[string]any) (typ
 }
 
 func (t *BrowserTool) doScreenshot(ctx context.Context) (types.ToolResult, error) {
-	var buf []byte
-	if err := chromedp.Run(ctx, chromedp.CaptureScreenshot(&buf)); err != nil {
+	image, err := t.captureScreenshot(ctx)
+	if err != nil {
 		return types.ToolResult{Error: err.Error(), IsError: true}, nil
 	}
-	// Return as base64 data URL for the model to "see"
+	return types.ToolResult{Content: image.DataURL, Images: []types.ImageArtifact{image}}, nil
+}
+
+func (t *BrowserTool) doScreenshotAnalyze(ctx context.Context, input map[string]any) (types.ToolResult, error) {
+	image, err := t.captureScreenshot(ctx)
+	if err != nil {
+		return types.ToolResult{Error: err.Error(), IsError: true}, nil
+	}
+	service := t.vision
+	if service == nil {
+		service = NewFallbackVisionService()
+	}
+	prompt := strings.TrimSpace(getString(input, "prompt"))
+	if prompt == "" {
+		prompt = "Analyze the current browser screenshot for visible UI state, layout issues, text overflow, blank areas, and actionable problems."
+	}
+	obs, err := service.Analyze(ctx, image, prompt, types.VisionOptions{Detail: getString(input, "detail")})
+	if err != nil {
+		return types.ToolResult{Error: err.Error(), IsError: true, Images: []types.ImageArtifact{image}}, nil
+	}
+	return types.ToolResult{
+		Content: FormatVisionObservation(obs),
+		Images:  []types.ImageArtifact{image},
+		Vision:  &obs,
+	}, nil
+}
+
+func (t *BrowserTool) captureScreenshot(ctx context.Context) (types.ImageArtifact, error) {
+	var buf []byte
+	if err := chromedp.Run(ctx, chromedp.CaptureScreenshot(&buf)); err != nil {
+		return types.ImageArtifact{}, err
+	}
+	var dims struct {
+		Width  int `json:"width"`
+		Height int `json:"height"`
+	}
+	_ = chromedp.Run(ctx, chromedp.Evaluate(`({width: window.innerWidth, height: window.innerHeight})`, &dims))
 	b64 := base64.StdEncoding.EncodeToString(buf)
-	return types.ToolResult{Content: fmt.Sprintf("data:image/png;base64,%s", b64)}, nil
+	sum := sha256.Sum256(buf)
+	return types.ImageArtifact{
+		ID:        "browser_" + hex.EncodeToString(sum[:8]),
+		MimeType:  "image/png",
+		DataURL:   fmt.Sprintf("data:image/png;base64,%s", b64),
+		Width:     dims.Width,
+		Height:    dims.Height,
+		Source:    "browser.screenshot",
+		CreatedAt: time.Now().Unix(),
+	}, nil
 }
 
 func (t *BrowserTool) doClick(ctx context.Context, input map[string]any) (types.ToolResult, error) {
@@ -286,5 +344,3 @@ func getFloat(input map[string]any, key string) float64 {
 	}
 	return 0
 }
-
-

@@ -662,6 +662,7 @@ func TestHandleStatus(t *testing.T) {
 		AgentGovernance webAgentGovernance            `json:"agent_governance"`
 		Credentials     webCredentialSummary          `json:"credentials"`
 		History         webHistorySummary             `json:"history"`
+		Vision          types.VisionCapabilities      `json:"vision"`
 	}
 	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
 		t.Fatalf("decode status: %v", err)
@@ -759,6 +760,9 @@ func TestHandleStatus(t *testing.T) {
 	}
 	if len(got.History.Diagnostics) == 0 || got.History.Diagnostics[0].Message != "undefined: thing" {
 		t.Fatalf("expected diagnostic history: %#v", got.History)
+	}
+	if !got.Vision.Enabled || !got.Vision.LocalFallback || got.Vision.Mode != "local_fallback" {
+		t.Fatalf("expected local fallback vision status, got %#v", got.Vision)
 	}
 	if len(got.Commands) == 0 {
 		t.Fatal("expected commands in status response")

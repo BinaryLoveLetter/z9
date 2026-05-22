@@ -90,13 +90,58 @@ func (t ToolCall) Type() ContentType { return ContentToolCall }
 
 // ToolResult 工具执行结果
 type ToolResult struct {
-	ToolCallID string `json:"tool_call_id"`
-	Content    string `json:"content"`
-	Error      string `json:"error,omitempty"`
-	IsError    bool   `json:"is_error"`
+	ToolCallID string             `json:"tool_call_id"`
+	Content    string             `json:"content"`
+	Error      string             `json:"error,omitempty"`
+	IsError    bool               `json:"is_error"`
+	Images     []ImageArtifact    `json:"images,omitempty"`
+	Vision     *VisionObservation `json:"vision,omitempty"`
 }
 
 func (t ToolResult) Type() ContentType { return ContentToolResult }
+
+type ImageArtifact struct {
+	ID        string `json:"id"`
+	MimeType  string `json:"mime_type"`
+	DataURL   string `json:"data_url,omitempty"`
+	FilePath  string `json:"file_path,omitempty"`
+	Width     int    `json:"width,omitempty"`
+	Height    int    `json:"height,omitempty"`
+	Source    string `json:"source,omitempty"`
+	CreatedAt int64  `json:"created_at,omitempty"`
+}
+
+type VisionObservation struct {
+	Mode             string   `json:"mode"`
+	Summary          string   `json:"summary"`
+	TextSeen         []string `json:"text_seen,omitempty"`
+	UIElements       []string `json:"ui_elements,omitempty"`
+	LayoutIssues     []string `json:"layout_issues,omitempty"`
+	RiskFlags        []string `json:"risk_flags,omitempty"`
+	SuggestedActions []string `json:"suggested_actions,omitempty"`
+	Confidence       string   `json:"confidence,omitempty"`
+}
+
+type VisionCapabilities struct {
+	Enabled        bool   `json:"enabled"`
+	Mode           string `json:"mode"`
+	Provider       string `json:"provider,omitempty"`
+	Model          string `json:"model,omitempty"`
+	NativeVision   bool   `json:"native_vision"`
+	AdapterVision  bool   `json:"adapter_vision"`
+	LocalFallback  bool   `json:"local_fallback"`
+	SupportsImages bool   `json:"supports_images"`
+	Status         string `json:"status"`
+}
+
+type VisionOptions struct {
+	Detail string `json:"detail,omitempty"`
+}
+
+type VisionService interface {
+	Analyze(ctx context.Context, image ImageArtifact, prompt string, opts VisionOptions) (VisionObservation, error)
+	Capabilities() VisionCapabilities
+}
 
 // Finish 结束标记
 type Finish struct {

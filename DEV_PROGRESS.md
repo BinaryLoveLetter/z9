@@ -22,6 +22,35 @@
 #### Secret handling
 - No real API key, token, password, bearer value, or private value was written.
 
+### 2026-05-22 - Vision Phase 1: screenshot artifact and fallback observation foundation
+
+#### Completed
+- Added `docs/vision-capability-plan.md` with the staged Codex-like visual understanding architecture.
+- Added image artifact, vision observation, vision capability, vision options, and vision service types.
+- Added a local fallback `VisionService` that reports screenshot metadata and explicitly marks semantic pixel understanding as unavailable until a real vision provider is configured.
+- Extended `browser.screenshot` to return an image artifact alongside the existing data URL content.
+- Added `browser.screenshot_analyze` to capture a screenshot and return a structured fallback vision observation.
+- Preserved image artifact and vision observation metadata through executor tool result message conversion.
+- Exposed current vision capability status in `/api/status`.
+
+#### Verification
+- `go test -count=1 ./internal/tools`
+- `go test -count=1 ./internal/executor`
+- `go test -count=1 ./internal/app -run TestHandleStatus`
+- `go test -short -count=1 ./...`
+- `go vet ./...`
+- `go build ./...`
+- `cd frontend && npm run build`
+- `cd frontend && npm run lint`
+
+#### Current position
+- Vision Phase 1 foundation is complete without requiring a real paid vision key.
+- The project can now carry screenshot metadata and return an explicit fallback visual observation.
+- Next recommended slice: add a real provider adapter behind config, preferably OpenAI or Gemini first, then route `screenshot_analyze` through it when configured.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
+
 ### 2026-05-22 - Release closure hardening: Web auth, stream payloads, settings persistence
 
 #### Completed

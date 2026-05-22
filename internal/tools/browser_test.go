@@ -8,6 +8,30 @@ import (
 	"github.com/alaric-ai/alaric/internal/types"
 )
 
+func TestFallbackVisionServiceAnalyze(t *testing.T) {
+	service := NewFallbackVisionService()
+	caps := service.Capabilities()
+	if !caps.Enabled || !caps.LocalFallback || caps.NativeVision {
+		t.Fatalf("unexpected fallback capabilities: %#v", caps)
+	}
+	obs, err := service.Analyze(context.Background(), types.ImageArtifact{
+		ID:       "img_test",
+		MimeType: "image/png",
+		Width:    1280,
+		Height:   800,
+	}, "check layout", types.VisionOptions{Detail: "high"})
+	if err != nil {
+		t.Fatalf("Analyze failed: %v", err)
+	}
+	if obs.Mode != "local_fallback" || obs.Confidence != "low" {
+		t.Fatalf("unexpected observation: %#v", obs)
+	}
+	formatted := FormatVisionObservation(obs)
+	if !strings.Contains(formatted, "Vision Observation") || !strings.Contains(formatted, "check layout") {
+		t.Fatalf("unexpected formatted observation: %q", formatted)
+	}
+}
+
 func TestBrowserTool_NavigateAndScreenshot(t *testing.T) {
 	tool := NewBrowserTool()
 	defer func() {
@@ -43,7 +67,52 @@ func TestBrowserTool_NavigateAndScreenshot(t *testing.T) {
 	if !strings.HasPrefix(result.Content, "data:image/png;base64,") {
 		t.Errorf("expected base64 PNG, got: %s...", result.Content[:50])
 	}
+	if len(result.Images) != 1 || result.Images[0].MimeType != "image/png" || result.Images[0].ID == "" {
+		t.Fatalf("expected screenshot image artifact, got %#v", result.Images)
+	}
 	t.Logf("screenshot: %d bytes (base64)", len(result.Content))
+}
+
+func TestBrowserTool_ScreenshotAnalyze(t *testing.T) {
+	tool := NewBrowserTool()
+	defer func() {
+		if tool.started {
+			tool.tabCancel()
+			tool.allocCancel()
+		}
+	}()
+
+	result, err := tool.Execute(context.Background(), map[string]any{
+		"action": "navigate",
+		"url":    "https://example.com",
+	}, types.ToolContext{})
+	if err != nil {
+		t.Fatalf("navigate: %v", err)
+	}
+	if result.IsError {
+		t.Fatalf("navigate error: %s", result.Error)
+	}
+
+	result, err = tool.Execute(context.Background(), map[string]any{
+		"action": "screenshot_analyze",
+		"prompt": "check visual layout",
+		"detail": "high",
+	}, types.ToolContext{})
+	if err != nil {
+		t.Fatalf("screenshot_analyze: %v", err)
+	}
+	if result.IsError {
+		t.Fatalf("screenshot_analyze error: %s", result.Error)
+	}
+	if result.Vision == nil || result.Vision.Mode != "local_fallback" {
+		t.Fatalf("expected fallback vision observation, got %#v", result.Vision)
+	}
+	if len(result.Images) != 1 || result.Images[0].DataURL == "" {
+		t.Fatalf("expected image artifact, got %#v", result.Images)
+	}
+	if !strings.Contains(result.Content, "Vision Observation") {
+		t.Fatalf("expected formatted vision content, got %q", result.Content)
+	}
 }
 
 func TestBrowserTool_ReadPage(t *testing.T) {

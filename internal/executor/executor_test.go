@@ -8,7 +8,8 @@ import (
 	"github.com/alaric-ai/alaric/internal/tools"
 	"github.com/alaric-ai/alaric/internal/types"
 
-	"encoding/json")
+	"encoding/json"
+)
 
 type mockTool struct{ name string }
 
@@ -98,15 +99,29 @@ func TestBuildToolResultMessages(t *testing.T) {
 	results := map[string]*ToolTaskResult{
 		"call1": {CallID: "call1", Result: types.ToolResult{Content: "hello"}},
 		"call2": {CallID: "call2", Result: types.ToolResult{IsError: true, Error: "something went wrong"}},
+		"call3": {CallID: "call3", Result: types.ToolResult{
+			Content: "vision",
+			Images:  []types.ImageArtifact{{ID: "img_1", MimeType: "image/png"}},
+			Vision:  &types.VisionObservation{Mode: "local_fallback", Summary: "captured"},
+		}},
 	}
 	msgs := BuildToolResultMessages(results)
-	if len(msgs) != 2 {
-		t.Fatalf("expected 2 messages, got %d", len(msgs))
+	if len(msgs) != 3 {
+		t.Fatalf("expected 3 messages, got %d", len(msgs))
 	}
+	foundVision := false
 	for _, msg := range msgs {
 		if msg.Role != types.RoleTool {
 			t.Fatalf("expected tool role, got %s", msg.Role)
 		}
+		for _, part := range msg.Parts {
+			if tr, ok := part.(types.ToolResult); ok && tr.ToolCallID == "call3" {
+				foundVision = len(tr.Images) == 1 && tr.Vision != nil
+			}
+		}
+	}
+	if !foundVision {
+		t.Fatal("expected image artifact and vision observation to be preserved")
 	}
 }
 

@@ -239,6 +239,8 @@ func BuildToolResultMessages(results map[string]*ToolTaskResult) []types.Message
 					Content:    content,
 					Error:      r.Result.Error,
 					IsError:    r.Result.IsError,
+					Images:     r.Result.Images,
+					Vision:     r.Result.Vision,
 				},
 			},
 		})
