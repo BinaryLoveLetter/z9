@@ -1,5 +1,30 @@
 # Alaric - 开发进度
 
+### 2026-05-22 - Post-MiniMax final release verification
+
+#### Completed
+- Re-ran the full release-readiness checklist after adding first-class MiniMax provider support.
+- Verified Go tests, vet, Go build, frontend build, frontend lint, diff check, secret scan, and Web HTTP smoke in sequence.
+- Confirmed a temporary Web server on `127.0.0.1:9876` served `/ping` and `/api/status`, then stopped the listener.
+
+#### Verification
+- `go test -short -count=1 ./...`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `go build ./...`
+- `cd frontend && npm run build`
+- `cd frontend && npm run lint`
+- `git diff --check`
+- Diff-level secret scan returned no matches.
+- Web HTTP smoke: `/ping` returned `ok`; `/api/status` returned model/provider metadata.
+
+#### Current position
+- Full release-readiness verification is green after the MiniMax integration.
+- Remaining work is optional product-specific manual acceptance, deployment packaging, and rotating the exposed MiniMax key outside the repository.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
+
 ### 2026-05-22 - Release checklist full verification
 
 #### Completed
