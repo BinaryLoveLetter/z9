@@ -23,12 +23,12 @@ import (
 
 // Config 应用配置
 type Config struct {
-	WorkingDir          string `json:"working_dir"`
-	DataDir             string `json:"data_dir"`
-	Debug               bool   `json:"debug"`
-	AutoCompact         bool   `json:"auto_compact"`
-	MaxTurns            int    `json:"max_turns"`
-	MaxToolCallsPerTurn int    `json:"max_tool_calls_per_turn"`
+	WorkingDir          string           `json:"working_dir"`
+	DataDir             string           `json:"data_dir"`
+	Debug               bool             `json:"debug"`
+	AutoCompact         bool             `json:"auto_compact"`
+	MaxTurns            int              `json:"max_turns"`
+	MaxToolCallsPerTurn int              `json:"max_tool_calls_per_turn"`
 	Compaction          CompactionConfig `json:"compaction"`
 
 	// Provider 配置
@@ -66,6 +66,7 @@ type Config struct {
 	// 模型路由
 	ModelRouting ModelRouting `json:"model_routing,omitempty"`
 	ModelEffort  ModelEffort  `json:"model_effort,omitempty"`
+	Vision       VisionConfig `json:"vision,omitempty"`
 
 	// 沙箱
 	SandboxEnabled bool `json:"sandbox_enabled"`
@@ -86,42 +87,52 @@ type ModelEffort struct {
 	Summary string `json:"summary" toml:"summary"`
 }
 
+type VisionConfig struct {
+	Enabled       bool                `json:"enabled" toml:"enabled"`
+	Provider      types.ModelProvider `json:"provider" toml:"provider"`
+	Model         types.ModelID       `json:"model" toml:"model"`
+	APIKey        string              `json:"-" toml:"api_key"`
+	BaseURL       string              `json:"base_url" toml:"base_url"`
+	Detail        string              `json:"detail" toml:"detail"`
+	MaxImageBytes int                 `json:"max_image_bytes" toml:"max_image_bytes"`
+}
+
 // CompactionConfig 上下文压缩配置
 type CompactionConfig struct {
-	RetainUserMessages int `json:"retain_user_messages"` // 保留最近 N 条用户消息（默认 10）
-	MaxSummaryChars    int `json:"max_summary_chars"`    // 压缩摘要最大字符数（默认 6000）
+	RetainUserMessages int `json:"retain_user_messages"`  // 保留最近 N 条用户消息（默认 10）
+	MaxSummaryChars    int `json:"max_summary_chars"`     // 压缩摘要最大字符数（默认 6000）
 	ToolOutputMaxChars int `json:"tool_output_max_chars"` // 单条工具输出最大保留字符（默认 500）
 
 	// 5-Layer Context Shaping（参考 Claude Code）
-	BudgetReduction  BudgetReductionConfig  `json:"budget_reduction"`   // Layer 1
-	Snip             SnipConfig             `json:"snip"`               // Layer 2
-	Microcompact     MicrocompactConfig     `json:"microcompact"`       // Layer 3
-	ContextCollapse  ContextCollapseConfig  `json:"context_collapse"`   // Layer 4
+	BudgetReduction BudgetReductionConfig `json:"budget_reduction"` // Layer 1
+	Snip            SnipConfig            `json:"snip"`             // Layer 2
+	Microcompact    MicrocompactConfig    `json:"microcompact"`     // Layer 3
+	ContextCollapse ContextCollapseConfig `json:"context_collapse"` // Layer 4
 }
 
 type BudgetReductionConfig struct {
-	Enabled           bool `json:"enabled"`             // 默认 true
-	MaxUserMsgChars   int  `json:"max_user_msg_chars"`  // 用户消息最大字符（默认 4000）
-	MaxAssistantChars int  `json:"max_assistant_chars"`  // 助手消息最大字符（默认 8000）
-	MaxToolResultChars int `json:"max_tool_result_chars"` // 工具结果最大字符（默认 2000）
+	Enabled            bool `json:"enabled"`               // 默认 true
+	MaxUserMsgChars    int  `json:"max_user_msg_chars"`    // 用户消息最大字符（默认 4000）
+	MaxAssistantChars  int  `json:"max_assistant_chars"`   // 助手消息最大字符（默认 8000）
+	MaxToolResultChars int  `json:"max_tool_result_chars"` // 工具结果最大字符（默认 2000）
 }
 
 type SnipConfig struct {
-	Enabled       bool `json:"enabled"`        // 默认 true
-	MaxMessages   int  `json:"max_messages"`   // 最多保留消息数（默认 200）
-	MinKeepTurns  int  `json:"min_keep_turns"` // 最少保留轮次（默认 5）
+	Enabled      bool `json:"enabled"`        // 默认 true
+	MaxMessages  int  `json:"max_messages"`   // 最多保留消息数（默认 200）
+	MinKeepTurns int  `json:"min_keep_turns"` // 最少保留轮次（默认 5）
 }
 
 type MicrocompactConfig struct {
-	Enabled            bool `json:"enabled"`              // 默认 true
-	MaxConsecutiveTools int `json:"max_consecutive_tools"` // 连续工具调用合并阈值（默认 5）
-	IntervalTurns      int  `json:"interval_turns"`        // 每 N 轮触发一次（默认 10）
+	Enabled             bool `json:"enabled"`               // 默认 true
+	MaxConsecutiveTools int  `json:"max_consecutive_tools"` // 连续工具调用合并阈值（默认 5）
+	IntervalTurns       int  `json:"interval_turns"`        // 每 N 轮触发一次（默认 10）
 }
 
 type ContextCollapseConfig struct {
-	Enabled      bool  `json:"enabled"`       // 默认 true
-	MaxTokens    int64 `json:"max_tokens"`    // 超过此 token 数触发折叠（默认 80000）
-	CollapseTo   int64 `json:"collapse_to"`   // 折叠后目标 token 数（默认 40000）
+	Enabled    bool  `json:"enabled"`     // 默认 true
+	MaxTokens  int64 `json:"max_tokens"`  // 超过此 token 数触发折叠（默认 80000）
+	CollapseTo int64 `json:"collapse_to"` // 折叠后目标 token 数（默认 40000）
 }
 
 // DefaultCompactionConfig 返回默认压缩配置
@@ -154,12 +165,22 @@ func DefaultCompactionConfig() CompactionConfig {
 	}
 }
 
+func DefaultVisionConfig() VisionConfig {
+	return VisionConfig{
+		Enabled:       false,
+		Provider:      types.ProviderOpenAI,
+		Model:         types.ModelID("gpt-4o-mini"),
+		Detail:        "auto",
+		MaxImageBytes: 4 * 1024 * 1024,
+	}
+}
+
 // ProviderEntry 配置文件中的 Provider 条目
 type ProviderEntry struct {
-	Name    types.ModelProvider `json:"name"`
-	APIKey  string              `json:"-"`
-	BaseURL string              `json:"base_url"`
-	Model   types.ModelID       `json:"model"`
+	Name          types.ModelProvider `json:"name"`
+	APIKey        string              `json:"-"`
+	BaseURL       string              `json:"base_url"`
+	Model         types.ModelID       `json:"model"`
 	ContextWindow int64               `json:"context_window,omitempty"`
 }
 
@@ -243,6 +264,7 @@ type ProjectConfig struct {
 	PluginLoad          []string
 	ModelRouting        ModelRouting
 	ModelEffort         ModelEffort
+	Vision              VisionConfig
 }
 
 // Default 返回默认配置
@@ -254,6 +276,7 @@ func Default() *Config {
 		Compaction:          DefaultCompactionConfig(),
 		PermissionMode:      types.ModeDefault,
 		SandboxEnabled:      true,
+		Vision:              DefaultVisionConfig(),
 		Providers:           make(map[types.ModelProvider]provider.ProviderConfig),
 		MCPServers:          make(map[string]MCPServerConfig),
 		LSPServers:          make(map[string]LSPServerConfig),
@@ -379,13 +402,14 @@ type z9TOMLConfig struct {
 	Plugins         []string                   `toml:"plugins"`
 	ModelRouting    ModelRouting               `toml:"model_routing"`
 	ModelEffort     ModelEffort                `toml:"model_effort"`
+	Vision          VisionConfig               `toml:"vision"`
 	WebhookSecret   string                     `toml:"webhook_secret"` // GitHub webhook secret
 }
 
 type z9TOMLProvider struct {
-	APIKey  string `toml:"api_key"`
-	BaseURL string `toml:"base_url"`
-	Model   string `toml:"model"`
+	APIKey        string `toml:"api_key"`
+	BaseURL       string `toml:"base_url"`
+	Model         string `toml:"model"`
 	ContextWindow string `toml:"context_window"` // "1M", "200K", "1048576"
 }
 
@@ -438,6 +462,7 @@ func LoadProjectConfig(workingDir string) (*ProjectConfig, error) {
 		PluginLoad:          cfg.Plugins,
 		ModelRouting:        cfg.ModelRouting,
 		ModelEffort:         normalizeModelEffort(cfg.ModelEffort),
+		Vision:              normalizeVisionConfig(cfg.Vision),
 		WebhookSecret:       cfg.WebhookSecret,
 	}
 	for i := range out.Hooks {
@@ -455,6 +480,48 @@ func normalizeModelEffort(in ModelEffort) ModelEffort {
 		Edit:    normalizeEffortValue(in.Edit),
 		Summary: normalizeEffortValue(in.Summary),
 	}
+}
+
+func normalizeVisionConfig(in VisionConfig) VisionConfig {
+	defaults := DefaultVisionConfig()
+	if in.Provider == "" {
+		in.Provider = defaults.Provider
+	}
+	if in.Model == "" {
+		in.Model = defaults.Model
+	}
+	if strings.TrimSpace(in.Detail) == "" {
+		in.Detail = defaults.Detail
+	}
+	if in.MaxImageBytes <= 0 {
+		in.MaxImageBytes = defaults.MaxImageBytes
+	}
+	if strings.TrimSpace(in.APIKey) == "" {
+		switch in.Provider {
+		case types.ProviderOpenAI:
+			in.APIKey = os.Getenv("OPENAI_API_KEY")
+		case types.ProviderOpenRouter:
+			in.APIKey = os.Getenv("OPENROUTER_API_KEY")
+		case types.ProviderXAI:
+			in.APIKey = os.Getenv("XAI_API_KEY")
+		case types.ProviderMiniMax:
+			in.APIKey = os.Getenv("MINIMAX_API_KEY")
+		case types.ProviderDeepSeek:
+			in.APIKey = os.Getenv("DEEPSEEK_API_KEY")
+		}
+	}
+	if strings.TrimSpace(in.BaseURL) == "" {
+		for _, d := range provider.DetectableProviders {
+			if d.Provider == in.Provider && strings.TrimSpace(d.BaseURL) != "" {
+				in.BaseURL = d.BaseURL
+				break
+			}
+		}
+		if in.BaseURL == "" && in.Provider == types.ProviderOpenAI {
+			in.BaseURL = "https://api.openai.com/v1"
+		}
+	}
+	return in
 }
 
 func normalizeEffortValue(value string) string {
@@ -762,10 +829,10 @@ func Load(workingDir string, debug bool) (*Config, error) {
 	}
 	defaultModel, _ := models.GetModel(result.Model)
 	cfg.Providers[result.Provider] = provider.ProviderConfig{
-		APIKey:   result.APIKey,
-		BaseURL:  result.BaseURL,
-		Provider: result.Provider,
-		Model:    defaultModel,
+		APIKey:          result.APIKey,
+		BaseURL:         result.BaseURL,
+		Provider:        result.Provider,
+		Model:           defaultModel,
 		ReasoningEffort: provider.ReasoningEffort(cfg.ModelEffort.Default),
 	}
 
@@ -780,12 +847,12 @@ func Load(workingDir string, debug bool) (*Config, error) {
 			m.ContextWindow = e.ContextWindow
 		}
 		cfg.Providers[e.Name] = provider.ProviderConfig{
-			APIKey:        e.APIKey,
-			BaseURL:       e.BaseURL,
-			Provider:      e.Name,
-			Model:         m,
+			APIKey:          e.APIKey,
+			BaseURL:         e.BaseURL,
+			Provider:        e.Name,
+			Model:           m,
 			ReasoningEffort: provider.ReasoningEffort(cfg.ModelEffort.Default),
-			ContextWindow: e.ContextWindow,
+			ContextWindow:   e.ContextWindow,
 		}
 	}
 
@@ -818,6 +885,7 @@ func Load(workingDir string, debug bool) (*Config, error) {
 			cfg.ModelRouting = projectCfg.ModelRouting
 		}
 		cfg.ModelEffort = projectCfg.ModelEffort
+		cfg.Vision = projectCfg.Vision
 		applyModelEffortToProviders(cfg.Providers, cfg.ModelEffort)
 		if projectCfg.WebhookSecret != "" {
 			cfg.GitHubWebhookSecret = projectCfg.WebhookSecret

@@ -144,6 +144,14 @@ default = "HIGH"
 review = "invalid"
 edit = " medium "
 summary = "low"
+
+[vision]
+enabled = true
+provider = "openai"
+model = "gpt-4o-mini"
+base_url = "https://example.invalid/v1"
+detail = "high"
+max_image_bytes = 123456
 `
 	if err := os.WriteFile(path, []byte(content), 0600); err != nil {
 		t.Fatalf("WriteFile failed: %v", err)
@@ -236,6 +244,12 @@ summary = "low"
 	}
 	if cfg.ModelEffort.Summary != "low" {
 		t.Fatalf("ModelEffort.Summary = %q", cfg.ModelEffort.Summary)
+	}
+	if !cfg.Vision.Enabled || cfg.Vision.Provider != types.ProviderOpenAI || cfg.Vision.Model != "gpt-4o-mini" {
+		t.Fatalf("Vision = %#v", cfg.Vision)
+	}
+	if cfg.Vision.BaseURL != "https://example.invalid/v1" || cfg.Vision.Detail != "high" || cfg.Vision.MaxImageBytes != 123456 {
+		t.Fatalf("Vision normalized fields = %#v", cfg.Vision)
 	}
 }
 

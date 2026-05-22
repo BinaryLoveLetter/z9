@@ -22,6 +22,34 @@
 #### Secret handling
 - No real API key, token, password, bearer value, or private value was written.
 
+### 2026-05-22 - Vision Phase 2: OpenAI-compatible vision adapter
+
+#### Completed
+- Added `VisionConfig` with disabled-by-default project configuration for a dedicated vision provider.
+- Added an OpenAI-compatible `VisionService` adapter that sends screenshots to the Responses API as `input_image` content.
+- Wired configured vision service injection into browser tools created by the main app and per-agent worktree tool factories.
+- Updated `/api/status` vision reporting to show adapter capability when configured, or fallback status otherwise.
+- Added mocked HTTP coverage for the vision adapter request shape and response parsing.
+- Added project TOML coverage for `[vision]` config parsing.
+
+#### Verification
+- `go test -count=1 ./internal/provider -run "TestOpenAIVisionService|TestNewOpenAIProvider"`
+- `go test -count=1 ./internal/config -run "TestLoadProjectConfigFromTOML"`
+- `go test -count=1 ./internal/app -run "TestWebVisionCapabilitiesOpenAIAdapter|TestHandleStatus"`
+- `go test -short -count=1 ./...`
+- `go vet ./...`
+- `go build ./...`
+- `cd frontend && npm run build`
+- `cd frontend && npm run lint`
+
+#### Current position
+- Vision Phase 2 has a real OpenAI-compatible adapter path, but it remains disabled until configured with a valid vision API key/model.
+- The main model can stay text-only while screenshots are analyzed by the dedicated adapter.
+- Next recommended slice: add UI/status controls and a documented local `.alaric.toml` example for enabling the vision adapter, then run one real-key acceptance test if the user provides a rotated key.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
+
 ### 2026-05-22 - Vision Phase 1: screenshot artifact and fallback observation foundation
 
 #### Completed

@@ -1,7 +1,10 @@
 package provider
 
 import (
+	"context"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -180,5 +183,71 @@ func TestBuildRequestBody_IgnoresReasoningEffortWhenUnsupported(t *testing.T) {
 	}
 	if strings.Contains(string(body), "reasoning_effort") {
 		t.Fatalf("unsupported model should not include reasoning_effort: %s", body)
+	}
+}
+
+func TestOpenAIVisionServiceAnalyzeSendsImageInput(t *testing.T) {
+	var gotAuth string
+	var gotPath string
+	var gotReq map[string]any
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotAuth = r.Header.Get("Authorization")
+		gotPath = r.URL.Path
+		if err := json.NewDecoder(r.Body).Decode(&gotReq); err != nil {
+			t.Fatalf("decode request: %v", err)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Write([]byte(`{"output":[{"content":[{"type":"output_text","text":"layout looks stable"}]}]}`))
+	}))
+	defer server.Close()
+
+	service := NewOpenAIVisionService(OpenAIVisionConfig{
+		APIKey:     "test",
+		BaseURL:    server.URL,
+		Model:      "gpt-4o-mini",
+		Provider:   types.ProviderOpenAI,
+		Detail:     "high",
+		HTTPClient: server.Client(),
+	})
+	obs, err := service.Analyze(context.Background(), types.ImageArtifact{
+		ID:       "img_1",
+		MimeType: "image/png",
+		DataURL:  "data:image/png;base64,AAAA",
+	}, "inspect ui", types.VisionOptions{})
+	if err != nil {
+		t.Fatalf("Analyze failed: %v", err)
+	}
+	if obs.Mode != "adapter" || obs.Summary != "layout looks stable" {
+		t.Fatalf("unexpected observation: %#v", obs)
+	}
+	if gotAuth != "Bearer test" {
+		t.Fatalf("Authorization = %q", gotAuth)
+	}
+	if gotPath != "/responses" {
+		t.Fatalf("path = %q", gotPath)
+	}
+	if gotReq["model"] != "gpt-4o-mini" {
+		t.Fatalf("model = %#v", gotReq["model"])
+	}
+	rawInput, ok := gotReq["input"].([]any)
+	if !ok || len(rawInput) != 1 {
+		t.Fatalf("input = %#v", gotReq["input"])
+	}
+	msg := rawInput[0].(map[string]any)
+	content := msg["content"].([]any)
+	if len(content) != 2 {
+		t.Fatalf("content = %#v", content)
+	}
+	image := content[1].(map[string]any)
+	if image["type"] != "input_image" || image["image_url"] != "data:image/png;base64,AAAA" || image["detail"] != "high" {
+		t.Fatalf("image content = %#v", image)
+	}
+}
+
+func TestOpenAIVisionServiceCapabilitiesMissingKey(t *testing.T) {
+	service := NewOpenAIVisionService(OpenAIVisionConfig{Model: "gpt-4o-mini"})
+	caps := service.Capabilities()
+	if caps.Enabled || !caps.SupportsImages || caps.Status == "" {
+		t.Fatalf("unexpected capabilities: %#v", caps)
 	}
 }

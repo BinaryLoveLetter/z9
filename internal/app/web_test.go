@@ -780,6 +780,22 @@ func TestHandleStatus(t *testing.T) {
 	}
 }
 
+func TestWebVisionCapabilitiesOpenAIAdapter(t *testing.T) {
+	cfg := &config.Config{
+		Vision: config.VisionConfig{
+			Enabled:  true,
+			Provider: types.ProviderOpenAI,
+			Model:    "gpt-4o-mini",
+			APIKey:   "test",
+			BaseURL:  "https://example.invalid/v1",
+		},
+	}
+	caps := webVisionCapabilities(cfg)
+	if !caps.Enabled || !caps.AdapterVision || caps.Mode != "adapter" || caps.Provider != "openai" {
+		t.Fatalf("unexpected adapter caps: %#v", caps)
+	}
+}
+
 func TestHandleStatusBuildsModelRouteDiagnosticsFromConfig(t *testing.T) {
 	workingDir := t.TempDir()
 	cfg := &config.Config{

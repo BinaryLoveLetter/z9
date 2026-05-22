@@ -1,0 +1,166 @@
+package provider
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+
+	"github.com/alaric-ai/alaric/internal/types"
+)
+
+type OpenAIVisionConfig struct {
+	APIKey        string
+	BaseURL       string
+	Model         string
+	Provider      types.ModelProvider
+	Detail        string
+	MaxImageBytes int
+	HTTPClient    *http.Client
+}
+
+type openAIVisionService struct {
+	cfg OpenAIVisionConfig
+}
+
+func NewOpenAIVisionService(cfg OpenAIVisionConfig) types.VisionService {
+	if strings.TrimSpace(cfg.BaseURL) == "" {
+		cfg.BaseURL = openAIDefaultBaseURL
+	}
+	if strings.TrimSpace(cfg.Model) == "" {
+		cfg.Model = "gpt-4o-mini"
+	}
+	if strings.TrimSpace(cfg.Detail) == "" {
+		cfg.Detail = "auto"
+	}
+	if cfg.Provider == "" {
+		cfg.Provider = types.ProviderOpenAI
+	}
+	if cfg.MaxImageBytes <= 0 {
+		cfg.MaxImageBytes = 4 * 1024 * 1024
+	}
+	if cfg.HTTPClient == nil {
+		cfg.HTTPClient = http.DefaultClient
+	}
+	return &openAIVisionService{cfg: cfg}
+}
+
+func (s *openAIVisionService) Capabilities() types.VisionCapabilities {
+	enabled := strings.TrimSpace(s.cfg.APIKey) != ""
+	status := "configured"
+	if !enabled {
+		status = "missing API key"
+	}
+	return types.VisionCapabilities{
+		Enabled:        enabled,
+		Mode:           "adapter",
+		Provider:       string(s.cfg.Provider),
+		Model:          s.cfg.Model,
+		NativeVision:   false,
+		AdapterVision:  enabled,
+		LocalFallback:  false,
+		SupportsImages: true,
+		Status:         status,
+	}
+}
+
+func (s *openAIVisionService) Analyze(ctx context.Context, image types.ImageArtifact, prompt string, opts types.VisionOptions) (types.VisionObservation, error) {
+	if strings.TrimSpace(s.cfg.APIKey) == "" {
+		return types.VisionObservation{}, fmt.Errorf("vision API key not configured")
+	}
+	dataURL := strings.TrimSpace(image.DataURL)
+	if dataURL == "" {
+		return types.VisionObservation{}, fmt.Errorf("image data_url required")
+	}
+	if s.cfg.MaxImageBytes > 0 && len(dataURL) > s.cfg.MaxImageBytes*2 {
+		return types.VisionObservation{}, fmt.Errorf("image data_url exceeds configured limit")
+	}
+	detail := strings.TrimSpace(opts.Detail)
+	if detail == "" {
+		detail = s.cfg.Detail
+	}
+	if detail == "" {
+		detail = "auto"
+	}
+	if strings.TrimSpace(prompt) == "" {
+		prompt = "Analyze this screenshot. Return concise UI observations, visible text, layout issues, risk flags, and suggested actions."
+	}
+
+	body := map[string]any{
+		"model": s.cfg.Model,
+		"input": []map[string]any{{
+			"role": "user",
+			"content": []map[string]any{
+				{"type": "input_text", "text": prompt},
+				{"type": "input_image", "image_url": dataURL, "detail": detail},
+			},
+		}},
+	}
+	raw, err := json.Marshal(body)
+	if err != nil {
+		return types.VisionObservation{}, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(s.cfg.BaseURL, "/")+"/responses", bytes.NewReader(raw))
+	if err != nil {
+		return types.VisionObservation{}, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", "Bearer "+s.cfg.APIKey)
+
+	resp, err := s.cfg.HTTPClient.Do(req)
+	if err != nil {
+		return types.VisionObservation{}, err
+	}
+	defer resp.Body.Close()
+	respBody, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return types.VisionObservation{}, fmt.Errorf("vision API error (%d): %s", resp.StatusCode, truncateVisionError(respBody))
+	}
+	text := extractOpenAIResponseText(respBody)
+	if strings.TrimSpace(text) == "" {
+		text = string(respBody)
+	}
+	return types.VisionObservation{
+		Mode:       "adapter",
+		Summary:    strings.TrimSpace(text),
+		Confidence: "model",
+	}, nil
+}
+
+func truncateVisionError(body []byte) string {
+	text := strings.TrimSpace(string(body))
+	if len(text) > 300 {
+		return text[:300] + "..."
+	}
+	return text
+}
+
+func extractOpenAIResponseText(body []byte) string {
+	var resp struct {
+		OutputText string `json:"output_text"`
+		Output     []struct {
+			Content []struct {
+				Type string `json:"type"`
+				Text string `json:"text"`
+			} `json:"content"`
+		} `json:"output"`
+	}
+	if err := json.Unmarshal(body, &resp); err != nil {
+		return ""
+	}
+	if strings.TrimSpace(resp.OutputText) != "" {
+		return resp.OutputText
+	}
+	var parts []string
+	for _, item := range resp.Output {
+		for _, content := range item.Content {
+			if strings.TrimSpace(content.Text) != "" {
+				parts = append(parts, content.Text)
+			}
+		}
+	}
+	return strings.Join(parts, "\n")
+}
