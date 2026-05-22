@@ -147,7 +147,11 @@ func (s *webServer) handleSettings(w http.ResponseWriter, r *http.Request) {
 		}
 		s.settings.mu.Unlock()
 
-		s.settings.Save()
+		if err := s.settings.Save(); err != nil {
+			w.WriteHeader(http.StatusInternalServerError)
+			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
+			return
+		}
 		syncApprovalMode(s, s.settings.ApprovalMode)
 		json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
 	default:

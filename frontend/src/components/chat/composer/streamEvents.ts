@@ -50,6 +50,7 @@ export function createStreamEventHandler({ addMessage, setStreaming, setRunning,
         }
         break
       }
+      case 'tool':
       case 'tool_call': {
         const toolName = (payload.name || payload.tool_name || 'tool') as string
         addMessage({
@@ -80,7 +81,9 @@ export function createStreamEventHandler({ addMessage, setStreaming, setRunning,
       }
       case 'content_done':
       case 'done': {
-        finalizeStreamingAssistant()
+        const finalText = (payload.content || payload.text || '') as string
+        if (finalText && !streamingContent) streamingContent = finalText
+        finalizeStreamingAssistant(finalText || undefined)
         finish()
         trackConversationComplete()
         trackMessages(useChatStore.getState().messages.length)

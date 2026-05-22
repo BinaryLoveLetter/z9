@@ -911,6 +911,23 @@ func TestHandleSettingsNoSettings(t *testing.T) {
 	}
 }
 
+func TestHandleSettingsReportsSaveFailure(t *testing.T) {
+	settings := defaultSettings()
+	settings.path = filepath.Join(t.TempDir(), "missing", "settings.json")
+	srv := &webServer{settings: settings}
+	req := httptest.NewRequest(http.MethodPost, "/api/settings", strings.NewReader(`{"digest_enabled":false}`))
+	rr := httptest.NewRecorder()
+
+	srv.handleSettings(rr, req)
+
+	if rr.Code != http.StatusInternalServerError {
+		t.Fatalf("expected internal server error, got %d body=%s", rr.Code, rr.Body.String())
+	}
+	if !bytes.Contains(rr.Body.Bytes(), []byte(`"ok":false`)) {
+		t.Fatalf("expected application error body, got %q", rr.Body.String())
+	}
+}
+
 func TestHandleEnvProfilesNoDB(t *testing.T) {
 	srv := &webServer{app: &App{}}
 	req := httptest.NewRequest(http.MethodGet, "/api/environment/profiles", nil)
@@ -1107,6 +1124,39 @@ func TestHandleGitHubHookStatusCodes(t *testing.T) {
 	signed.handleGitHubHook(goodRR, goodReq)
 	if goodRR.Code != http.StatusOK {
 		t.Fatalf("expected ok, got %d body=%s", goodRR.Code, goodRR.Body.String())
+	}
+}
+
+func TestCheckAPITokenAllowsStaticAssetsButProtectsAPI(t *testing.T) {
+	t.Setenv("ALARIC_API_TOKEN", "test")
+	handler := checkAPIToken(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}))
+
+	for _, path := range []string{"/", "/assets/index.js", "/manifest.json", "/favicon.svg", "/app/settings"} {
+		t.Run(path, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, path, nil)
+			rr := httptest.NewRecorder()
+			handler.ServeHTTP(rr, req)
+			if rr.Code == http.StatusUnauthorized {
+				t.Fatalf("static/frontend path should not require API token")
+			}
+		})
+	}
+
+	apiReq := httptest.NewRequest(http.MethodGet, "/api/status", nil)
+	apiRR := httptest.NewRecorder()
+	handler.ServeHTTP(apiRR, apiReq)
+	if apiRR.Code != http.StatusUnauthorized {
+		t.Fatalf("expected API path to require token, got %d", apiRR.Code)
+	}
+
+	authedReq := httptest.NewRequest(http.MethodGet, "/api/status", nil)
+	authedReq.Header.Set("Authorization", "Bearer test")
+	authedRR := httptest.NewRecorder()
+	handler.ServeHTTP(authedRR, authedReq)
+	if authedRR.Code != http.StatusNoContent {
+		t.Fatalf("expected authorized API request through, got %d", authedRR.Code)
 	}
 }
 

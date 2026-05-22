@@ -21,6 +21,31 @@
 
 #### Secret handling
 - No real API key, token, password, bearer value, or private value was written.
+
+### 2026-05-22 - Release closure hardening: Web auth, stream payloads, settings persistence
+
+#### Completed
+- Fixed Web token mode so static frontend assets, manifest, favicon, and SPA routes can load without `Authorization`, while `/api/*` endpoints remain token-protected.
+- Normalized React SSE and polling payloads from the backend `{event,data}` envelope into the payload shape expected by the chat stream handler.
+- Added frontend handling for backend `tool` stream events and final-text-only `content_done` events.
+- Changed Web settings updates to return an application error when disk persistence fails instead of reporting success.
+- Added Go regression coverage for static/API auth boundaries and settings save failure handling.
+
+#### Verification
+- `go test -count=1 ./internal/app -run "Test(CheckAPITokenAllowsStaticAssetsButProtectsAPI|HandleSettingsReportsSaveFailure|HandleSettingsNoSettings)$"`
+- `cd frontend && npm run build`
+- `cd frontend && npm run lint`
+- `go test -short -count=1 ./...`
+- `go vet ./...`
+- `go build ./...`
+
+#### Current position
+- Enterprise release-closure audit findings from this round are fixed.
+- Product can now be re-smoked in token-enabled Web mode and real chat streaming mode.
+- No active numbered plan items remain from this hardening pass.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
 - The locally configured DeepSeek credential was detected only as present and was never printed or recorded.
 
 ### 2026-05-22 - Post-MiniMax final release verification

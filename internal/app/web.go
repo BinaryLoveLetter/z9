@@ -423,6 +423,13 @@ func apiToken() string {
 	return strings.TrimSpace(os.Getenv("ALARIC_API_TOKEN"))
 }
 
+func isPublicWebPath(path string) bool {
+	if path == "" || path == "/" || path == "/ping" || path == "/favicon.ico" || path == "/favicon.svg" || path == "/manifest.json" {
+		return true
+	}
+	return !strings.HasPrefix(path, "/api/")
+}
+
 // isLocalhost returns true if the request originated from loopback.
 func isLocalhost(r *http.Request) bool {
 	host := r.Host
@@ -446,8 +453,8 @@ func checkAPIToken(next http.Handler) http.Handler {
 			http.Error(w, "ALARIC_API_TOKEN not configured; refusing non-localhost connection", http.StatusForbidden)
 			return
 		}
-		// Skip auth for static/frontend paths and health check
-		if r.URL.Path == "/" || r.URL.Path == "/ping" || r.URL.Path == "/favicon.ico" {
+		// Skip auth for static/frontend paths and health check. API endpoints remain protected.
+		if isPublicWebPath(r.URL.Path) {
 			next.ServeHTTP(w, r)
 			return
 		}

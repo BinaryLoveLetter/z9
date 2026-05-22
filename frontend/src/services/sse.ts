@@ -1,6 +1,31 @@
 import { api } from './api'
 import { readAuthToken } from '../utils/storage'
 
+type StreamEnvelope = { event?: string; data?: unknown }
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object' && !Array.isArray(value)
+}
+
+export function normalizeStreamPayload(event: string, payload: unknown): { event: string; payload: Record<string, unknown> } {
+  if (isRecord(payload) && 'data' in payload) {
+    const envelope = payload as StreamEnvelope
+    const normalizedEvent = typeof envelope.event === 'string' && envelope.event ? envelope.event : event
+    const data = envelope.data
+    if (isRecord(data)) return { event: normalizedEvent, payload: data }
+    if (typeof data === 'string') {
+      if (normalizedEvent === 'delta') return { event: normalizedEvent, payload: { delta: data, text: data } }
+      if (normalizedEvent === 'thinking') return { event: normalizedEvent, payload: { thinking: data, text: data } }
+      if (normalizedEvent === 'error') return { event: normalizedEvent, payload: { message: data } }
+      if (normalizedEvent === 'content_done' || normalizedEvent === 'done') return { event: normalizedEvent, payload: { content: data, text: data } }
+      return { event: normalizedEvent, payload: { data } }
+    }
+    return { event: normalizedEvent, payload: data == null ? {} : { data } }
+  }
+  if (isRecord(payload)) return { event, payload }
+  return { event, payload: payload == null ? {} : { data: payload } }
+}
+
 // SSE stream helper creates an EventSource-like stream from fetch.
 export function createSSEStream(
   requestId: string,
@@ -36,8 +61,13 @@ export function createSSEStream(
           if (line.startsWith('event: ')) { currentEvent = line.slice(7).trim() }
           else if (line.startsWith('data: ')) { currentData += line.slice(6) }
           else if (line === '') {
-            try { onEvent(currentEvent, currentData ? JSON.parse(currentData) : {}) }
-            catch { onEvent(currentEvent, currentData || {}) }
+            try {
+              const normalized = normalizeStreamPayload(currentEvent, currentData ? JSON.parse(currentData) : {})
+              onEvent(normalized.event, normalized.payload)
+            } catch {
+              const normalized = normalizeStreamPayload(currentEvent, currentData || {})
+              onEvent(normalized.event, normalized.payload)
+            }
             currentEvent = 'message'
             currentData = ''
           }
@@ -66,7 +96,10 @@ export function pollEvents(
         `/poll?request_id=${requestId}&after=${after}`
       )
       if (data.events) {
-        for (const ev of data.events) { handler(ev.event, (ev.data as Record<string, unknown>) || {}) }
+        for (const ev of data.events) {
+          const normalized = normalizeStreamPayload(ev.event, ev)
+          handler(normalized.event, normalized.payload)
+        }
         after += data.events.length
       }
       if (data.done) { clearInterval(timer); handler('done', {}) }
