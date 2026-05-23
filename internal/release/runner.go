@@ -3,6 +3,7 @@ package release
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -99,6 +100,8 @@ func (r Runner) runAction(ctx context.Context, def Definition) (string, error) {
 		return "no secrets detected in staged or unstaged changes", nil
 	case "web-http-smoke":
 		return r.runHTTPSmoke(ctx)
+	case "web-vision-smoke":
+		return r.runVisionSmoke(ctx)
 	default:
 		return "", fmt.Errorf("unsupported action check %q", def.ID)
 	}
@@ -134,6 +137,61 @@ func (r Runner) runHTTPSmoke(ctx context.Context) (string, error) {
 		}
 	}
 	return strings.Join(lines, "\n"), nil
+}
+
+func (r Runner) runVisionSmoke(ctx context.Context) (string, error) {
+	base := strings.TrimSpace(r.SmokeBaseURL)
+	if base == "" {
+		return "", errors.New("web vision smoke base URL is not configured")
+	}
+	parsed, err := url.Parse(base)
+	if err != nil || parsed.Scheme == "" || parsed.Host == "" {
+		return "", fmt.Errorf("invalid web vision smoke base URL")
+	}
+
+	client := r.HTTPClient
+	if client == nil {
+		client = http.DefaultClient
+	}
+	target := *parsed
+	target.Path = strings.TrimRight(parsed.Path, "/") + "/api/vision/analyze"
+	target.RawQuery = ""
+	body := bytes.NewBufferString(fmt.Sprintf(`{"url":%q,"prompt":"Release visual smoke: check blank page, visible text, layout issues, and serious overlap.","detail":"auto"}`, base))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, target.String(), body)
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := client.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer resp.Body.Close()
+	payload, err := io.ReadAll(io.LimitReader(resp.Body, 8192))
+	if err != nil {
+		return "", err
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return string(payload), fmt.Errorf("/api/vision/analyze returned HTTP %d", resp.StatusCode)
+	}
+	var decoded struct {
+		OK     bool `json:"ok"`
+		Vision struct {
+			Mode    string `json:"mode"`
+			Summary string `json:"summary"`
+		} `json:"vision"`
+	}
+	if err := json.Unmarshal(payload, &decoded); err != nil {
+		return string(payload), err
+	}
+	if !decoded.OK || strings.TrimSpace(decoded.Vision.Mode) == "" {
+		return string(payload), errors.New("vision smoke did not return an observation")
+	}
+	summary := strings.TrimSpace(decoded.Vision.Summary)
+	if summary == "" {
+		summary = "ok"
+	}
+	return fmt.Sprintf("/api/vision/analyze -> 200\nmode: %s\n%s", decoded.Vision.Mode, summary), nil
 }
 
 func smokeGET(ctx context.Context, client *http.Client, base *url.URL, path string) (int, string, error) {

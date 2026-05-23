@@ -2,6 +2,7 @@ package release
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -171,6 +172,43 @@ func TestRunnerHTTPSmokeFailsOnBadStatus(t *testing.T) {
 	run := checklist.Find("web-http-smoke")
 	if run == nil || run.Status != StatusFailed {
 		t.Fatalf("expected smoke to fail: %+v", run)
+	}
+}
+
+func TestRunnerVisionSmokePasses(t *testing.T) {
+	var server *httptest.Server
+	server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/vision/analyze":
+			var body struct {
+				URL string `json:"url"`
+			}
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+				t.Fatalf("decode body: %v", err)
+			}
+			if body.URL != server.URL {
+				t.Fatalf("unexpected analyze url: %q", body.URL)
+			}
+			fmt.Fprint(w, `{"ok":true,"vision":{"mode":"local_fallback","summary":"ok"}}`)
+		case "/ping", "/api/status":
+			fmt.Fprint(w, `{"ok":true}`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	defs := []Definition{{ID: "web-vision-smoke", Title: "Web vision smoke", Kind: KindAction, Description: "vision"}}
+	checklist := Runner{SmokeBaseURL: server.URL, HTTPClient: server.Client()}.Run(context.Background(), defs)
+	run := checklist.Find("web-vision-smoke")
+	if run == nil {
+		t.Fatal("expected run")
+	}
+	if run.Status != StatusPassed {
+		t.Fatalf("expected vision smoke to pass, got %s summary=%q", run.Status, run.Summary)
+	}
+	if !strings.Contains(run.Summary, "/api/vision/analyze -> 200") || !strings.Contains(run.Summary, "local_fallback") {
+		t.Fatalf("unexpected vision summary: %q", run.Summary)
 	}
 }
 

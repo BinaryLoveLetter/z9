@@ -1,5 +1,23 @@
 # Alaric - 开发进度
 
+### 2026-05-23 - Vision Phase 4: release visual smoke check
+
+#### Completed
+- Added `web-vision-smoke` to the release checklist definitions as an optional action check.
+- Implemented the release runner action by calling `/api/vision/analyze` against the running Web base URL and validating that a vision observation is returned.
+- Added runner coverage for the new visual smoke action and reran Web release/vision focused tests.
+
+#### Verification
+- `go test -count=1 ./internal/release`
+- `go test -count=1 ./internal/app -run "ReleaseChecklist|VisionAnalyze"`
+
+#### Current position
+- The Vision roadmap now has status visibility, a direct Web API, a Health-panel control, and a release-checklist visual smoke hook.
+- Remaining planned work: provider expansion beyond OpenAI-compatible vision and deeper native multimodal message routing.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
+
 ### 2026-05-23 - Vision Phase 3: Health panel analyze control
 
 #### Completed
