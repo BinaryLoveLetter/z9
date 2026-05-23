@@ -8,7 +8,6 @@ import ChangesTab from '../inspector/ChangesTab'
 import GoalTab from '../inspector/GoalTab'
 import DigestTab from '../inspector/DigestTab'
 import HealthTab from '../inspector/HealthTab'
-import TaskFlowTab from '../inspector/TaskFlowTab'
 import CommandsTab from '../inspector/CommandsTab'
 import EventsTab from '../inspector/EventsTab'
 import AgentsTab from '../inspector/AgentsTab'
@@ -34,7 +33,7 @@ export default function RightContext() {
 
   // When left tree clicks a feature, open it here
   useEffect(() => {
-    const contentTabs = ['taskflow','workspace','changes','goal','review','diagnostics','commands','events','agents','memory','mcp','chronicle','cost','snippets','transcript','automation','vault','environment','status']
+    const contentTabs = ['workspace','changes','goal','review','diagnostics','commands','events','agents','memory','mcp','chronicle','cost','snippets','transcript','automation','vault','environment','status']
     if (!contentTabs.includes(sidebarTab)) return
     const timer = setTimeout(() => setActiveTab(sidebarTab), 0)
     return () => clearTimeout(timer)
@@ -75,7 +74,6 @@ export default function RightContext() {
           <button onClick={toggleTerminal} className="px-4 py-2 rounded text-xs" style={{ background: 'var(--bg3)', color: 'var(--text2)' }}>打开终端面板 (Ctrl+J)</button>
         </div>
       )
-      case 'taskflow': return <TaskFlowTab />
       case 'workspace': return <WorkspaceTab />
       case 'changes': return <ChangesTab />
       case 'goal': return <GoalTab />
@@ -102,7 +100,7 @@ export default function RightContext() {
     { id: 'editor', icon: Code2, label: '编辑器' },
     { id: 'terminal', icon: TerminalIcon, label: '终端' },
   ]
-  const contentTabs = ['taskflow','workspace','changes','goal','review','diagnostics','commands','events','agents','memory','mcp','chronicle','cost','snippets','transcript','automation','vault','environment','status']
+  const contentTabs = ['workspace','changes','goal','review','diagnostics','commands','events','agents','memory','mcp','chronicle','cost','snippets','transcript','automation','vault','environment','status']
   if (contentTabs.includes(activeTab) && !tabs.find(t => t.id === activeTab)) {
     tabs.push({ id: activeTab, icon: Activity, label: activeTab })
   }

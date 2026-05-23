@@ -21,7 +21,6 @@ const NAV_ITEMS = [
     { id: 'changes', icon: GitBranch, label: 'Git 变更' },
   ]},
   { id: 'goals', icon: Target, label: '目标', children: [
-    { id: 'taskflow', icon: Target, label: '任务闭环' },
     { id: 'goal', icon: Target, label: 'Goal 追踪' },
   ]},
   { id: 'tools', icon: Terminal, label: '工具', children: [
