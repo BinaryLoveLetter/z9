@@ -1,4 +1,23 @@
 # Alaric - 开发进度
+### 2026-05-24 - 少 UI 强编排：自动验证策略切片
+
+#### Completed
+- 新增后端验证策略推导，根据 `task_intent` 和当前 Git 变更文件推荐验证清单。
+- Web `/api/start` 在启动 metadata 和 status 事件中附加 `validation_strategy`。
+- 当前仅生成推荐策略，不自动执行命令，不新增前端入口。
+- 覆盖 Go、前端、UI/视觉、文档、PR/提交前和默认轻量检查场景。
+
+#### Verification
+- `go test -count=1 ./internal/app -run "TestInferValidationStrategy|TestPlanWebStart_AttachesTaskIntentMetadata|TestInferWebTaskIntent"`
+- `go test -count=1 ./internal/app`
+
+#### Current position
+- 后端已经具备任务意图和推荐验证清单两个基础能力。
+- 下一步可以把验证策略接入执行摘要或自动验证触发点，但仍应保持少 UI。
+
+#### Secret handling
+- 没有写入真实 API key、token、password、bearer value 或 private value。
+
 ### 2026-05-23 - 少 UI 强编排：任务意图识别切片
 
 #### Completed

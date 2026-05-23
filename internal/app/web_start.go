@@ -67,6 +67,9 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 	if intent, ok := plan.metadata["task_intent"].(map[string]any); ok {
 		startExtra["task_intent"] = intent
 	}
+	if validation, ok := plan.metadata["validation_strategy"].(map[string]any); ok {
+		startExtra["validation_strategy"] = validation
+	}
 	pr.appendEvent(webStatusEvent(req.SessionID, ws, true, startExtra))
 	if goalEvt := webGoalEventFromMetadata(plan.metadata, "active"); goalEvt != nil {
 		pr.appendEvent(goalEvt)
@@ -226,6 +229,7 @@ func (s *webServer) planWebStart(sessionID string, ws *webSession, req webStartR
 		}
 	}
 	if !strings.HasPrefix(trimmed, "/") {
+		validation := s.validationStrategyForIntent(intent)
 		plan := webStartPlan{
 			runHarness: true,
 			messages:   append(messages, makeUserMessageWithImages(input, req.Images)),
@@ -235,6 +239,7 @@ func (s *webServer) planWebStart(sessionID string, ws *webSession, req webStartR
 					"confidence": intent.Confidence,
 					"reason":     intent.Reason,
 				},
+				"validation_strategy": validationStrategyPayload(validation),
 			},
 		}
 		s.attachGoalStepRunMetadata(plan.metadata, &plan, sessionID, req)
@@ -285,11 +290,13 @@ func (s *webServer) planWebStart(sessionID string, ws *webSession, req webStartR
 		if plan.metadata == nil {
 			plan.metadata = map[string]any{}
 		}
+		validation := s.validationStrategyForIntent(intent)
 		plan.metadata["task_intent"] = map[string]any{
 			"kind":       string(intent.Kind),
 			"confidence": intent.Confidence,
 			"reason":     intent.Reason,
 		}
+		plan.metadata["validation_strategy"] = validationStrategyPayload(validation)
 		s.attachGoalStepRunMetadata(plan.metadata, &plan, runSessionID, req)
 		return plan
 	}
@@ -350,6 +357,17 @@ func (s *webServer) attachGoalStepRunMetadata(metadata map[string]any, plan *web
 		}
 	}
 	plan.metadata = metadata
+}
+
+func (s *webServer) validationStrategyForIntent(intent taskIntent) validationStrategy {
+	if s == nil || s.app == nil || s.app.Config == nil {
+		return inferValidationStrategy(intent, nil)
+	}
+	workingDir := strings.TrimSpace(s.app.Config.WorkingDir)
+	if workingDir == "" {
+		return inferValidationStrategy(intent, nil)
+	}
+	return inferValidationStrategy(intent, webGitChangedPaths(webGitSummaryFor(workingDir)))
 }
 
 func (s *webServer) parseWebSlashCommand(input string) (*commands.Command, []string, bool) {

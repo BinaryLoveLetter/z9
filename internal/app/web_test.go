@@ -150,6 +150,40 @@ func TestPlanWebStart_AttachesTaskIntentMetadata(t *testing.T) {
 	if got := intent["kind"]; got != string(taskIntentDebug) {
 		t.Fatalf("task_intent.kind = %v", got)
 	}
+	if _, ok := plan.metadata["validation_strategy"].(map[string]any); !ok {
+		t.Fatalf("validation_strategy metadata missing: %#v", plan.metadata)
+	}
+}
+
+func TestInferValidationStrategy(t *testing.T) {
+	tests := []struct {
+		name   string
+		intent taskIntent
+		files  []string
+		want   string
+	}{
+		{name: "go fix", intent: taskIntent{Kind: taskIntentDebug}, files: []string{"internal/app/web_start.go"}, want: "go-test-short"},
+		{name: "frontend ui", intent: taskIntent{Kind: taskIntentUI}, files: []string{"frontend/src/App.tsx"}, want: "frontend-build"},
+		{name: "docs", intent: taskIntent{Kind: taskIntentDocument}, files: []string{"docs/plan.md"}, want: "secret-scan"},
+		{name: "validation", intent: taskIntent{Kind: taskIntentValidate}, files: nil, want: "frontend-lint"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := inferValidationStrategy(tt.intent, tt.files)
+			if !validationContains(got, tt.want) {
+				t.Fatalf("strategy %#v missing %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func validationContains(strategy validationStrategy, id string) bool {
+	for _, check := range strategy.Checks {
+		if check.ID == id {
+			return true
+		}
+	}
+	return false
 }
 
 func TestPlanWebStart_AttachesImagesToNormalChatMessage(t *testing.T) {
