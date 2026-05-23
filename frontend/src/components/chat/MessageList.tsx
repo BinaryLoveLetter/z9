@@ -143,7 +143,22 @@ function MessageBlock({ msg }: { msg: ChatMessage }) {
         <div className={`text-sm leading-relaxed ${isUser ? 'rounded-2xl rounded-tr-md px-4 py-2.5' : 'py-0.5'}`}
           style={isUser ? { background: 'var(--bg3)', color: 'var(--text)' } : {}}>
           {isUser ? (
-            <p className="whitespace-pre-wrap">{msg.content}</p>
+            <div className="space-y-2">
+              <p className="whitespace-pre-wrap">{msg.content}</p>
+              {msg.images?.length ? (
+                <div className="flex flex-wrap gap-2">
+                  {msg.images.map((img, idx) => (
+                    <img
+                      key={`${img.url}-${idx}`}
+                      src={img.url}
+                      alt={img.name || `attachment-${idx + 1}`}
+                      className="max-h-40 max-w-full rounded border"
+                      style={{ borderColor: 'var(--border)', background: 'var(--bg)' }}
+                    />
+                  ))}
+                </div>
+              ) : null}
+            </div>
           ) : (
             <MarkdownRenderer content={msg.content} />
           )}

@@ -12,13 +12,19 @@ import (
 )
 
 type webSessionMessageInfo struct {
-	ID        string `json:"id"`
-	Role      string `json:"role"`
-	Content   string `json:"content"`
-	CreatedAt int64  `json:"created_at"`
-	ToolName  string `json:"tool_name,omitempty"`
-	ToolInput string `json:"tool_input,omitempty"`
-	IsError   bool   `json:"is_error,omitempty"`
+	ID        string                `json:"id"`
+	Role      string                `json:"role"`
+	Content   string                `json:"content"`
+	CreatedAt int64                 `json:"created_at"`
+	ToolName  string                `json:"tool_name,omitempty"`
+	ToolInput string                `json:"tool_input,omitempty"`
+	IsError   bool                  `json:"is_error,omitempty"`
+	Images    []webSessionImageInfo `json:"images,omitempty"`
+}
+
+type webSessionImageInfo struct {
+	URL    string `json:"url"`
+	Detail string `json:"detail,omitempty"`
 }
 
 func (s *webServer) handleSessions(w http.ResponseWriter, r *http.Request) {
@@ -282,6 +288,8 @@ func webMessageInfos(messages []types.Message) []webSessionMessageInfo {
 			switch p := part.(type) {
 			case types.TextContent:
 				info.Content = p.Text
+			case types.ImageURLContent:
+				info.Images = append(info.Images, webSessionImageInfo{URL: p.URL, Detail: p.Detail})
 			case types.ToolCall:
 				info.Role = "tool"
 				info.ToolName = p.Name
@@ -293,7 +301,7 @@ func webMessageInfos(messages []types.Message) []webSessionMessageInfo {
 			}
 		}
 		// Only skip truly empty messages (no content and no tool info)
-		if info.Content == "" && info.ToolName == "" {
+		if info.Content == "" && info.ToolName == "" && len(info.Images) == 0 {
 			continue
 		}
 		out = append(out, info)

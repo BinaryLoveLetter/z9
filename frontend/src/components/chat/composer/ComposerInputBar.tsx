@@ -1,14 +1,18 @@
-﻿import { Send, Square } from 'lucide-react'
+import { ImagePlus, Send, Square, X } from 'lucide-react'
 import type { RefObject } from 'react'
+import type { ChatImageAttachment } from '../../../store/chatStore'
 
 interface ComposerInputBarProps {
   textareaRef: RefObject<HTMLTextAreaElement | null>
   value: string
   disabled: boolean
+  attachments: ChatImageAttachment[]
   hasOpenTabs: boolean
   messageCount: number
   onChange: (e: React.ChangeEvent<HTMLTextAreaElement>) => void
   onKeyDown: (e: React.KeyboardEvent) => void
+  onAttachClick: () => void
+  onRemoveAttachment: (id: string) => void
   onAbort: () => void
   onSend: () => void
 }
@@ -17,38 +21,74 @@ export default function ComposerInputBar({
   textareaRef,
   value,
   disabled,
+  attachments,
   hasOpenTabs,
   messageCount,
   onChange,
   onKeyDown,
+  onAttachClick,
+  onRemoveAttachment,
   onAbort,
   onSend,
 }: ComposerInputBarProps) {
+  const canSend = value.trim() || attachments.length > 0 || hasOpenTabs
   return (
-    <div className="flex items-end gap-2 rounded-lg p-2 m-2" style={{ background: 'var(--bg3)' }}>
-      <textarea
-        ref={textareaRef}
-        value={value}
-        onChange={onChange}
-        onKeyDown={onKeyDown}
-        placeholder={disabled ? '处理中...' : hasOpenTabs ? '编辑代码或输入指令... (Ctrl+Enter 发送)' : messageCount > 0 ? '继续对话... (Shift+Enter 换行)' : '描述任务，例如：帮我写一个 HTTP 服务...'}
-        disabled={disabled}
-        rows={hasOpenTabs ? 1 : 3}
-        className="flex-1 bg-transparent border-none outline-none resize-none text-sm"
-        style={{ color: 'var(--text)' }}
-      />
-      <div className="flex items-center gap-1">
-        {disabled ? (
-          <button onClick={onAbort} className="p-1.5 rounded transition-colors"
-            style={{ background: 'var(--red)', color: '#fff' }}>
-            <Square size={14} fill="#fff" />
-          </button>
-        ) : (
-          <button onClick={onSend} className="p-1.5 rounded transition-colors"
-            style={{ background: value.trim() || hasOpenTabs ? 'var(--accent)' : 'var(--bg3)', color: value.trim() || hasOpenTabs ? '#fff' : 'var(--text2)' }}>
-            <Send size={14} />
-          </button>
-        )}
+    <div className="rounded-lg p-2 m-2" style={{ background: 'var(--bg3)' }}>
+      {attachments.length > 0 && (
+        <div className="flex flex-wrap gap-2 mb-2">
+          {attachments.map((item, idx) => (
+            <div key={item.id || `${item.url}-${idx}`} className="relative">
+              <img
+                src={item.url}
+                alt={item.name || `attachment-${idx + 1}`}
+                className="h-16 w-16 object-cover rounded border"
+                style={{ borderColor: 'var(--border)', background: 'var(--bg)' }}
+              />
+              <button
+                type="button"
+                onClick={() => item.id && onRemoveAttachment(item.id)}
+                title="移除图片"
+                className="absolute -right-1 -top-1 rounded-full p-0.5"
+                style={{ background: 'var(--bg)', color: 'var(--text)' }}
+              >
+                <X size={11} />
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+      <div className="flex items-end gap-2">
+        <textarea
+          ref={textareaRef}
+          value={value}
+          onChange={onChange}
+          onKeyDown={onKeyDown}
+          placeholder={disabled ? '处理中...' : hasOpenTabs ? '编辑代码或输入指令... (Ctrl+Enter 发送)' : messageCount > 0 ? '继续对话... (Shift+Enter 换行)' : '描述任务，例如：帮我写一个 HTTP 服务...'}
+          disabled={disabled}
+          rows={hasOpenTabs ? 1 : 3}
+          className="flex-1 bg-transparent border-none outline-none resize-none text-sm"
+          style={{ color: 'var(--text)' }}
+        />
+        <div className="flex items-center gap-1">
+          {!disabled && (
+            <button onClick={onAttachClick} className="p-1.5 rounded transition-colors"
+              title="添加图片"
+              style={{ background: 'var(--bg3)', color: 'var(--text2)' }}>
+              <ImagePlus size={14} />
+            </button>
+          )}
+          {disabled ? (
+            <button onClick={onAbort} className="p-1.5 rounded transition-colors"
+              style={{ background: 'var(--red)', color: '#fff' }}>
+              <Square size={14} fill="#fff" />
+            </button>
+          ) : (
+            <button onClick={onSend} className="p-1.5 rounded transition-colors"
+              style={{ background: canSend ? 'var(--accent)' : 'var(--bg3)', color: canSend ? '#fff' : 'var(--text2)' }}>
+              <Send size={14} />
+            </button>
+          )}
+        </div>
       </div>
     </div>
   )

@@ -108,6 +108,53 @@ func TestPlanWebStart_GoalCommandContinuesToHarness(t *testing.T) {
 	}
 }
 
+func TestPlanWebStart_AttachesImagesToNormalChatMessage(t *testing.T) {
+	srv := &webServer{app: &App{
+		Config:          &config.Config{WorkingDir: t.TempDir()},
+		CommandRegistry: commands.NewRegistry(),
+		CommandServices: &commands.ServiceContext{WorkingDir: t.TempDir()},
+	}}
+	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
+
+	plan := srv.planWebStart("session-1", &webSession{}, webStartRequest{
+		Message: "inspect this",
+		Images:  []webStartImage{{URL: "data:image/png;base64,QUJD", Detail: "high"}},
+	})
+	if !plan.runHarness {
+		t.Fatal("normal message with image should invoke harness")
+	}
+	if len(plan.messages) != 1 {
+		t.Fatalf("expected one message, got %d", len(plan.messages))
+	}
+	if got := textFromMessage(plan.messages[0]); got != "inspect this" {
+		t.Fatalf("text part = %q", got)
+	}
+	image, ok := imageFromMessage(plan.messages[0])
+	if !ok || image.URL != "data:image/png;base64,QUJD" || image.Detail != "high" {
+		t.Fatalf("image part missing: %#v", plan.messages[0].Parts)
+	}
+}
+
+func TestPlanWebStart_RejectsImageSlashCommand(t *testing.T) {
+	srv := &webServer{app: &App{
+		Config:          &config.Config{WorkingDir: t.TempDir()},
+		CommandRegistry: commands.NewRegistry(),
+		CommandServices: &commands.ServiceContext{WorkingDir: t.TempDir()},
+	}}
+	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
+
+	plan := srv.planWebStart("session-1", &webSession{}, webStartRequest{
+		Message: "/clear",
+		Images:  []webStartImage{{URL: "data:image/png;base64,QUJD"}},
+	})
+	if plan.runHarness {
+		t.Fatal("image slash command should not invoke harness")
+	}
+	if len(plan.events) != 1 || plan.events[0]["event"] != "error" {
+		t.Fatalf("expected error event, got %#v", plan.events)
+	}
+}
+
 func TestPlanWebStart_GoalResumeRestoresSessionMessages(t *testing.T) {
 	database, err := db.Connect(t.TempDir())
 	if err != nil {
@@ -232,6 +279,15 @@ func textFromMessage(msg types.Message) string {
 		}
 	}
 	return ""
+}
+
+func imageFromMessage(msg types.Message) (types.ImageURLContent, bool) {
+	for _, part := range msg.Parts {
+		if image, ok := part.(types.ImageURLContent); ok {
+			return image, true
+		}
+	}
+	return types.ImageURLContent{}, false
 }
 
 func TestWebPermissionBroker_AllowsSessionAndSkipsSecondPrompt(t *testing.T) {
@@ -4641,6 +4697,38 @@ func TestHandleStartReplacesStaleSessionID(t *testing.T) {
 	}
 	if _, err := database.GetSession(got.SessionID); err != nil {
 		t.Fatalf("replacement session should exist in DB: %v", err)
+	}
+}
+
+func TestHandleStartRejectsOversizedBody(t *testing.T) {
+	srv := &webServer{app: &App{}}
+	req := httptest.NewRequest(http.MethodPost, "/api/start", strings.NewReader(strings.Repeat("x", 6*1024*1024+1)))
+	rr := httptest.NewRecorder()
+
+	srv.handleStart(rr, req)
+
+	if rr.Code != http.StatusBadRequest {
+		t.Fatalf("expected bad request for oversized body, got %d", rr.Code)
+	}
+}
+
+func TestWebMessageInfosIncludesImageAttachments(t *testing.T) {
+	infos := webMessageInfos([]types.Message{{
+		ID:   "msg-1",
+		Role: types.RoleUser,
+		Parts: []types.ContentPart{
+			types.TextContent{Text: "inspect"},
+			types.ImageURLContent{URL: "data:image/png;base64,QUJD", Detail: "high"},
+		},
+	}})
+	if len(infos) != 1 {
+		t.Fatalf("infos = %#v", infos)
+	}
+	if infos[0].Content != "inspect" || len(infos[0].Images) != 1 {
+		t.Fatalf("message info missing content/images: %#v", infos[0])
+	}
+	if infos[0].Images[0].URL != "data:image/png;base64,QUJD" || infos[0].Images[0].Detail != "high" {
+		t.Fatalf("image info = %#v", infos[0].Images[0])
 	}
 }
 

@@ -4,6 +4,7 @@ import { createSSEStream, pollEvents } from '../../../services/sse'
 
 interface RunComposerRequestOptions {
   message: string
+  images?: Array<{ url: string; detail?: 'low' | 'high' | 'auto'; name?: string }>
   onEvent: (event: string, payload: Record<string, unknown>) => void
   onDone: () => void
   onRequestStart: (requestId: string) => void
@@ -11,12 +12,13 @@ interface RunComposerRequestOptions {
 
 export async function runComposerRequest({
   message,
+  images,
   onEvent,
   onDone,
   onRequestStart,
 }: RunComposerRequestOptions) {
   const sid = useSessionStore.getState().currentSessionId || ''
-  const data: Record<string, unknown> = await api.post('/start', { session_id: sid, message })
+  const data: Record<string, unknown> = await api.post('/start', { session_id: sid, message, images })
   const requestId = data.request_id as string
   const sessionId = data.session_id as string
   onRequestStart(requestId)

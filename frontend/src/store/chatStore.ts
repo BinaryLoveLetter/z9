@@ -4,6 +4,7 @@ export interface ChatMessage {
   id: string
   role: 'user' | 'assistant' | 'system' | 'tool' | 'tool_result' | 'error'
   content: string
+  images?: ChatImageAttachment[]
   isStreaming?: boolean
   timestamp?: number
   toolName?: string
@@ -15,6 +16,7 @@ export interface ChatMessage {
 
 interface ChatState {
   messages: ChatMessage[]
+  attachments: ChatImageAttachment[]
   input: string
   running: boolean
   streaming: boolean
@@ -25,6 +27,10 @@ interface ChatState {
   addMessage: (msg: ChatMessage) => void
   updateLastMessage: (content: string) => void
   appendToLastMessage: (text: string) => void
+  setAttachments: (attachments: ChatImageAttachment[]) => void
+  addAttachments: (attachments: ChatImageAttachment[]) => void
+  removeAttachment: (id: string) => void
+  clearAttachments: () => void
   setInput: (text: string) => void
   setRunning: (v: boolean) => void
   setStreaming: (v: boolean) => void
@@ -36,11 +42,19 @@ interface ChatState {
   recallLastUserMessage: () => string | null
 }
 
+export interface ChatImageAttachment {
+  id?: string
+  url: string
+  detail?: 'low' | 'high' | 'auto'
+  name?: string
+}
+
 let msgId = 0
 const nextId = () => `msg-${++msgId}`
 
 export const useChatStore = create<ChatState>((set, get) => ({
   messages: [],
+  attachments: [],
   input: '',
   running: false,
   streaming: false,
@@ -69,6 +83,10 @@ export const useChatStore = create<ChatState>((set, get) => ({
       }
       return { messages: msgs }
     }),
+  setAttachments: (attachments) => set({ attachments }),
+  addAttachments: (attachments) => set((s) => ({ attachments: [...s.attachments, ...attachments] })),
+  removeAttachment: (id) => set((s) => ({ attachments: s.attachments.filter((item) => item.id !== id) })),
+  clearAttachments: () => set({ attachments: [] }),
   setInput: (text) => set({ input: text }),
   setRunning: (v) => set({ running: v }),
   setStreaming: (v) => set({ streaming: v }),

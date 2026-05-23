@@ -381,6 +381,44 @@ func TestMigrateRebuildsLegacyTrigramFTSWithMessageIDs(t *testing.T) {
 	t.Fatalf("migrated trigram results should include session/message ids, got %#v", results)
 }
 
+func TestSaveAndLoadMessagePreservesImageParts(t *testing.T) {
+	database, err := Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("Connect failed: %v", err)
+	}
+	defer database.Close()
+
+	session, err := database.CreateSession(nil, "image message")
+	if err != nil {
+		t.Fatalf("CreateSession failed: %v", err)
+	}
+	if err := database.SaveMessage(&types.Message{
+		Role:      types.RoleUser,
+		SessionID: session.ID,
+		Parts: []types.ContentPart{
+			types.TextContent{Text: "inspect"},
+			types.ImageURLContent{URL: "data:image/png;base64,QUJD", Detail: "high"},
+		},
+	}); err != nil {
+		t.Fatalf("SaveMessage failed: %v", err)
+	}
+
+	messages, err := database.GetMessages(session.ID)
+	if err != nil {
+		t.Fatalf("GetMessages failed: %v", err)
+	}
+	if len(messages) != 1 || len(messages[0].Parts) != 2 {
+		t.Fatalf("messages = %#v", messages)
+	}
+	image, ok := messages[0].Parts[1].(types.ImageURLContent)
+	if !ok {
+		t.Fatalf("second part = %#v, want image", messages[0].Parts[1])
+	}
+	if image.URL != "data:image/png;base64,QUJD" || image.Detail != "high" {
+		t.Fatalf("image = %#v", image)
+	}
+}
+
 func TestSessionEventsAppendAndReadInOrder(t *testing.T) {
 	database, err := Connect(t.TempDir())
 	if err != nil {

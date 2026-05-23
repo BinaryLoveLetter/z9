@@ -2602,3 +2602,32 @@
 
 #### Secret handling
 - No real API key, token, password, bearer value, or private value was written.
+
+### 2026-05-23 - Vision Phase: normal chat image attachments
+
+#### Completed
+- Added user-facing image attachment input in the Web chat composer with preview, remove action, image-only filtering, and a 4MB client-side per-file limit.
+- Extended `/api/start` to accept `images` alongside normal chat text and convert them into `ImageURLContent` parts for provider-native multimodal routing.
+- Blocked image attachments on slash-command requests so command parsing remains unambiguous.
+- Added a 6MB `/api/start` request body limit to protect the server from oversized data URL payloads.
+- Preserved image parts in DB message serialization/deserialization.
+- Returned image attachments from `/api/session` and rendered them in restored user messages.
+- Added focused tests for planning image messages, rejecting slash-command images, Web session image serialization, oversized request bodies, and DB image part round-tripping.
+
+#### Verification
+- `go test -count=1 ./internal/app -run "PlanWebStart_.*Image|WebMessageInfosIncludesImage|HandleStartRejectsOversizedBody"`
+- `go test -count=1 ./internal/db -run "ImageParts"`
+- `cd frontend && npm run lint`
+- `cd frontend && npm run build`
+- `go test -count=1 ./internal/app ./internal/db ./internal/provider`
+- `go test -short -count=1 ./...`
+- `go vet ./...`
+- `go build ./...`
+- Diff secret scan excluding `DEV_PROGRESS.md`; no real key values were matched.
+
+#### Current position
+- The manual image upload path is now product-visible and wired through frontend, `/api/start`, message persistence, session restore, and provider-native image routing.
+- Remaining recommended work: run a browser-level smoke with a real image attachment against the Web UI, then test with a real multimodal model key when available to validate semantic image understanding.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.

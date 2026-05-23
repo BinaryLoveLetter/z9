@@ -20,13 +20,14 @@ export default function ChatView() {
   // Load historical messages when switching sessions
   useEffect(() => {
     if (!currentSessionId) return
-    api.get<{ messages?: Array<{ id: string; role: string; content: string; tool_name?: string; tool_input?: string; is_error?: boolean; created_at: number }> }>(`/session?id=${currentSessionId}`)
+    api.get<{ messages?: Array<{ id: string; role: string; content: string; images?: Array<{ url: string; detail?: string }>; tool_name?: string; tool_input?: string; is_error?: boolean; created_at: number }> }>(`/session?id=${currentSessionId}`)
       .then((data) => {
         if (data.messages && data.messages.length > 0) {
           useChatStore.setState({ messages: data.messages.map((m) => ({
             id: m.id,
             role: (m.role === 'tool_result' ? 'tool_result' : m.role === 'tool' ? 'tool' : m.role) as 'user'|'assistant'|'tool'|'system'|'tool_result',
             content: m.content || '',
+            images: m.images?.map((img) => ({ url: img.url, detail: img.detail === 'low' || img.detail === 'high' ? img.detail : 'auto' })),
             toolName: m.tool_name,
             toolInput: m.tool_input ? parseJSON<Record<string, unknown> | undefined>(m.tool_input, undefined) : undefined,
             isError: m.is_error,

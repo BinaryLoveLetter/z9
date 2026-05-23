@@ -6,18 +6,18 @@ import { runShellCommandMessage } from './shellCommand'
 import { createStreamEventHandler } from './streamEvents'
 
 export function useComposerSubmit() {
-  const { input, running, setInput, setRunning, addMessage, setCurReq, setStreaming, setTurnCount } = useChatStore()
+  const { input, running, attachments, setInput, setRunning, addMessage, setCurReq, setStreaming, setTurnCount, clearAttachments } = useChatStore()
 
   const doSend = useCallback(async () => {
     const text = input.trim()
-    if (!text || running) return
+    if ((!text && attachments.length === 0) || running) return
 
-    if (await runShellCommandMessage(text, { setInput, setRunning, addMessage })) return
+    if (attachments.length === 0 && await runShellCommandMessage(text, { setInput, setRunning, addMessage })) return
 
     setInput('')
     setRunning(true)
     setStreaming(true)
-    addMessage({ id: '', role: 'user', content: text })
+    addMessage({ id: '', role: 'user', content: text, images: attachments })
     document.dispatchEvent(new CustomEvent('alaric-toast-undo', { detail: text.slice(0, 50) }))
     addMessage({ id: '', role: 'assistant', content: '', isStreaming: true })
 
@@ -25,10 +25,12 @@ export function useComposerSubmit() {
       const { handleEvent, finalizeOnClose } = createStreamEventHandler({ addMessage, setStreaming, setRunning, setCurReq, setTurnCount })
       await runComposerRequest({
         message: text,
+        images: attachments,
         onEvent: handleEvent,
         onDone: finalizeOnClose,
         onRequestStart: setCurReq,
       })
+      clearAttachments()
     } catch (err) {
       const msgs = useChatStore.getState().messages
       const last = msgs[msgs.length - 1]
@@ -40,7 +42,7 @@ export function useComposerSubmit() {
       setStreaming(false)
       setCurReq(null)
     }
-  }, [input, running, addMessage, setInput, setRunning, setStreaming, setCurReq, setTurnCount])
+  }, [input, running, attachments, addMessage, setInput, setRunning, setStreaming, setCurReq, setTurnCount, clearAttachments])
 
   const abort = useCallback(async () => {
     const { curReq } = useChatStore.getState()

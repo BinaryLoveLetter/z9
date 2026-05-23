@@ -19,6 +19,7 @@ export function useComposerEvents({ textareaRef, onSend }: ComposerEventsOptions
         if (ctrl) ctrl.abort()
       }
       chat.clearMessages()
+      chat.clearAttachments()
       chat.setRunning(false)
       chat.setStreaming(false)
       chat.setCurReq(null)

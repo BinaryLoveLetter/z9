@@ -401,11 +401,17 @@ var startWorkspaceEditorCommand = func(name string, args ...string) error {
 }
 
 type webStartRequest struct {
-	Message    string `json:"message"`
-	SessionID  string `json:"session_id"`
-	GoalID     string `json:"goal_id,omitempty"`
-	GoalStepID string `json:"goal_step_id,omitempty"`
-	Source     string `json:"source,omitempty"`
+	Message    string          `json:"message"`
+	SessionID  string          `json:"session_id"`
+	GoalID     string          `json:"goal_id,omitempty"`
+	GoalStepID string          `json:"goal_step_id,omitempty"`
+	Source     string          `json:"source,omitempty"`
+	Images     []webStartImage `json:"images,omitempty"`
+}
+
+type webStartImage struct {
+	URL    string `json:"url"`
+	Detail string `json:"detail,omitempty"`
 }
 
 // securityHeaders adds basic security headers to every response.

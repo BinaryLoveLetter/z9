@@ -1411,6 +1411,10 @@ func unmarshalParts(jsonStr string) ([]types.ContentPart, error) {
 			var t types.ReasoningContent
 			json.Unmarshal(w.Data, &t)
 			parts[i] = t
+		case types.ContentImage:
+			var t types.ImageURLContent
+			json.Unmarshal(w.Data, &t)
+			parts[i] = t
 		case types.ContentToolCall:
 			var t types.ToolCall
 			json.Unmarshal(w.Data, &t)

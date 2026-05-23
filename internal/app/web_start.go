@@ -21,7 +21,7 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	body, err := io.ReadAll(r.Body)
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 6*1024*1024))
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
@@ -198,13 +198,32 @@ func (s *webServer) planWebStart(sessionID string, ws *webSession, req webStartR
 			Parts: []types.ContentPart{types.TextContent{Text: text}},
 		}
 	}
+	makeUserMessageWithImages := func(text string, images []webStartImage) types.Message {
+		parts := make([]types.ContentPart, 0, 1+len(images))
+		if strings.TrimSpace(text) != "" {
+			parts = append(parts, types.TextContent{Text: text})
+		}
+		for _, img := range images {
+			url := strings.TrimSpace(img.URL)
+			if url == "" {
+				continue
+			}
+			parts = append(parts, types.ImageURLContent{URL: url, Detail: img.Detail})
+		}
+		return types.Message{Role: types.RoleUser, Parts: parts}
+	}
 
 	input := req.Message
 	trimmed := strings.TrimSpace(input)
+	if len(req.Images) > 0 && strings.HasPrefix(trimmed, "/") {
+		return webStartPlan{
+			events: []map[string]any{{"event": "error", "data": "image attachments are only supported for normal chat messages"}},
+		}
+	}
 	if !strings.HasPrefix(trimmed, "/") {
 		plan := webStartPlan{
 			runHarness: true,
-			messages:   append(messages, makeUserMessage(input)),
+			messages:   append(messages, makeUserMessageWithImages(input, req.Images)),
 		}
 		s.attachGoalStepRunMetadata(plan.metadata, &plan, sessionID, req)
 		return plan
