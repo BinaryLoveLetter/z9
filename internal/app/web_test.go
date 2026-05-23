@@ -828,6 +828,36 @@ func TestWebVisionCapabilitiesGeminiAdapter(t *testing.T) {
 	}
 }
 
+func TestWebVisionCapabilitiesReportsNativeChatModelWithoutAdapter(t *testing.T) {
+	cfg := &config.Config{
+		DefaultModel:    types.ModelID("gpt-4.1"),
+		DefaultProvider: types.ProviderOpenAI,
+		Providers:       map[types.ModelProvider]provider.ProviderConfig{},
+	}
+	caps := webVisionCapabilities(cfg)
+	if !caps.Enabled || !caps.LocalFallback || !caps.NativeVision || !caps.SupportsImages {
+		t.Fatalf("expected fallback plus native image support, got %#v", caps)
+	}
+	if caps.Provider != string(types.ProviderOpenAI) || caps.Model != "gpt-4.1" {
+		t.Fatalf("expected native model identity, got %#v", caps)
+	}
+}
+
+func TestWebVisionCapabilitiesReportsTextOnlyChatModel(t *testing.T) {
+	cfg := &config.Config{
+		DefaultModel:    types.ModelID("o3-mini"),
+		DefaultProvider: types.ProviderOpenAI,
+		Providers:       map[types.ModelProvider]provider.ProviderConfig{},
+	}
+	caps := webVisionCapabilities(cfg)
+	if caps.NativeVision {
+		t.Fatalf("text-only model should not report native vision: %#v", caps)
+	}
+	if !caps.LocalFallback || !caps.SupportsImages {
+		t.Fatalf("fallback screenshot path should remain available: %#v", caps)
+	}
+}
+
 func TestHandleStatusBuildsModelRouteDiagnosticsFromConfig(t *testing.T) {
 	workingDir := t.TempDir()
 	cfg := &config.Config{
@@ -865,6 +895,7 @@ func TestHandleStatusBuildsModelRouteDiagnosticsFromConfig(t *testing.T) {
 				Source                  string `json:"source"`
 				UsesMaxCompletionTokens bool   `json:"uses_max_completion_tokens"`
 				SupportsThinkingBudget  bool   `json:"supports_thinking_budget"`
+				SupportsAttachments     bool   `json:"supports_attachments"`
 			} `json:"routes"`
 		} `json:"model_runtime"`
 	}
@@ -883,6 +914,7 @@ func TestHandleStatusBuildsModelRouteDiagnosticsFromConfig(t *testing.T) {
 		Source                  string
 		UsesMaxCompletionTokens bool
 		SupportsThinkingBudget  bool
+		SupportsAttachments     bool
 	}{}
 	for _, route := range got.ModelRuntime.Routes {
 		byRoute[route.Route] = struct {
@@ -891,12 +923,14 @@ func TestHandleStatusBuildsModelRouteDiagnosticsFromConfig(t *testing.T) {
 			Source                  string
 			UsesMaxCompletionTokens bool
 			SupportsThinkingBudget  bool
+			SupportsAttachments     bool
 		}{
 			ModelID:                 route.ModelID,
 			Provider:                route.Provider,
 			Source:                  route.Source,
 			UsesMaxCompletionTokens: route.UsesMaxCompletionTokens,
 			SupportsThinkingBudget:  route.SupportsThinkingBudget,
+			SupportsAttachments:     route.SupportsAttachments,
 		}
 	}
 	if byRoute["planner"].ModelID != "claude-opus-4-20250514" || byRoute["planner"].Provider != string(types.ProviderAnthropic) || byRoute["planner"].Source != "planner" {
@@ -907,6 +941,9 @@ func TestHandleStatusBuildsModelRouteDiagnosticsFromConfig(t *testing.T) {
 	}
 	if byRoute["default"].ModelID != "gpt-4.1" || byRoute["fallback"].ModelID != "gpt-4.1" {
 		t.Fatalf("unexpected default/fallback routes: %+v", byRoute)
+	}
+	if !byRoute["planner"].SupportsAttachments || !byRoute["executor"].SupportsAttachments || !byRoute["default"].SupportsAttachments {
+		t.Fatalf("expected attachment capability diagnostics: %+v", byRoute)
 	}
 }
 

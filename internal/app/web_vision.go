@@ -15,20 +15,25 @@ import (
 )
 
 func webVisionCapabilities(cfg *config.Config) types.VisionCapabilities {
+	nativeCaps := nativeVisionCapabilities(cfg)
 	if cfg == nil || !cfg.Vision.Enabled {
-		return tools.NewFallbackVisionService().Capabilities()
+		caps := tools.NewFallbackVisionService().Capabilities()
+		mergeNativeVisionCapabilities(&caps, nativeCaps)
+		return caps
 	}
 	switch cfg.Vision.Provider {
 	case types.ProviderAnthropic:
-		return provider.NewAnthropicVisionService(provider.AnthropicVisionConfig{
+		caps := provider.NewAnthropicVisionService(provider.AnthropicVisionConfig{
 			APIKey:        cfg.Vision.APIKey,
 			BaseURL:       cfg.Vision.BaseURL,
 			Model:         string(cfg.Vision.Model),
 			Provider:      cfg.Vision.Provider,
 			MaxImageBytes: cfg.Vision.MaxImageBytes,
 		}).Capabilities()
+		mergeNativeVisionCapabilities(&caps, nativeCaps)
+		return caps
 	case "", types.ProviderOpenAI, types.ProviderOpenRouter, types.ProviderXAI:
-		return provider.NewOpenAIVisionService(provider.OpenAIVisionConfig{
+		caps := provider.NewOpenAIVisionService(provider.OpenAIVisionConfig{
 			APIKey:        cfg.Vision.APIKey,
 			BaseURL:       cfg.Vision.BaseURL,
 			Model:         string(cfg.Vision.Model),
@@ -36,6 +41,8 @@ func webVisionCapabilities(cfg *config.Config) types.VisionCapabilities {
 			Detail:        cfg.Vision.Detail,
 			MaxImageBytes: cfg.Vision.MaxImageBytes,
 		}).Capabilities()
+		mergeNativeVisionCapabilities(&caps, nativeCaps)
+		return caps
 	case types.ProviderGemini:
 		service, err := provider.NewGeminiVisionService(context.Background(), provider.GeminiVisionConfig{
 			APIKey:        cfg.Vision.APIKey,
@@ -51,9 +58,12 @@ func webVisionCapabilities(cfg *config.Config) types.VisionCapabilities {
 			caps.Provider = string(cfg.Vision.Provider)
 			caps.Model = string(cfg.Vision.Model)
 			caps.Status = "vision provider initialization failed"
+			mergeNativeVisionCapabilities(&caps, nativeCaps)
 			return caps
 		}
-		return service.Capabilities()
+		caps := service.Capabilities()
+		mergeNativeVisionCapabilities(&caps, nativeCaps)
+		return caps
 	default:
 		caps := tools.NewFallbackVisionService().Capabilities()
 		caps.Enabled = false
@@ -61,7 +71,44 @@ func webVisionCapabilities(cfg *config.Config) types.VisionCapabilities {
 		caps.Provider = string(cfg.Vision.Provider)
 		caps.Model = string(cfg.Vision.Model)
 		caps.Status = "vision provider is not supported yet"
+		mergeNativeVisionCapabilities(&caps, nativeCaps)
 		return caps
+	}
+}
+
+func nativeVisionCapabilities(cfg *config.Config) types.VisionCapabilities {
+	modelSummary := modelRuntimeSummaryForConfig(cfg)
+	if !modelSummary.SupportsAttachments {
+		return types.VisionCapabilities{}
+	}
+	return types.VisionCapabilities{
+		Enabled:        true,
+		Mode:           "native",
+		Provider:       modelSummary.Provider,
+		Model:          modelSummary.ModelID,
+		NativeVision:   true,
+		SupportsImages: true,
+		Status:         "current chat model supports native image input",
+	}
+}
+
+func mergeNativeVisionCapabilities(caps *types.VisionCapabilities, native types.VisionCapabilities) {
+	if caps == nil || !native.NativeVision {
+		return
+	}
+	caps.NativeVision = true
+	caps.SupportsImages = true
+	if caps.Provider == "" || caps.LocalFallback {
+		caps.Provider = native.Provider
+	}
+	if caps.Model == "" || caps.LocalFallback {
+		caps.Model = native.Model
+	}
+	if caps.Mode == "" || caps.Mode == "local_fallback" {
+		caps.Mode = "native"
+	}
+	if caps.Status == "" || caps.Status == "fallback only" {
+		caps.Status = native.Status
 	}
 }
 

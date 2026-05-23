@@ -2573,3 +2573,32 @@
 
 #### Secret handling
 - No real API key, token, password, bearer value, or private value was written.
+
+### 2026-05-23 - Vision Phase: capability fallback and product visibility
+
+#### Completed
+- Exposed `supports_attachments` in model runtime status and route diagnostics.
+- Updated `/doctor` capability output to include attachment/image input support.
+- Merged native chat-model image capability into Web vision status, so a project without a separate vision adapter key can still show whether the current chat model can accept images.
+- Kept fallback screenshot analysis explicit: local fallback remains marked separately from native/adapter semantic vision.
+- Added Health panel "Chat images" status to show whether the active chat model is image-capable or text-only.
+- Added tests for native-capable chat models without adapter keys, text-only models, route attachment diagnostics, and doctor capability output.
+
+#### Verification
+- `go test -count=1 ./internal/app -run "WebVisionCapabilities|HandleStatusBuildsModelRouteDiagnostics"`
+- `go test -count=1 ./internal/commands -run "DoctorCommandIncludesModelRuntimeSummary"`
+- `cd frontend && npm run lint`
+- `cd frontend && npm run build`
+- `go test -count=1 ./internal/app ./internal/commands ./internal/provider` was retried after an initial transient Windows Git-process cleanup failure in `TestWebGitSummaryIncludesDiffFiles`; the subsequent dedicated `go test -count=1 ./internal/app` passed.
+- `go test -short -count=1 ./...`
+- `go vet ./...`
+- `go build ./...`
+- `git diff --check`
+- Diff secret scan excluding `DEV_PROGRESS.md`; only safe `APIKey` field names were matched, no real key values.
+
+#### Current position
+- Users can now distinguish three states in-product: native image-capable chat model, configured adapter vision, and local fallback without semantic pixel understanding.
+- Remaining recommended work: add the actual user-facing image attachment input path for normal chat if the product should support manual image upload, with `/api/start` payload schema and E2E coverage.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.

@@ -70,6 +70,7 @@ func modelRuntimeSummaryForConfig(cfg *config.Config) commands.ModelRuntimeSumma
 	summary.UsesMaxCompletionTokens = caps.UsesMaxCompletionTokens
 	summary.SupportsReasoningEffort = caps.SupportsReasoningEffort
 	summary.SupportsThinkingBudget = caps.SupportsThinkingBudget
+	summary.SupportsAttachments = model.SupportsAttachments
 	if caps.SupportsReasoningEffort {
 		if effort, valid := provider.NormalizeReasoningEffort(summary.ReasoningEffortConfigured); valid {
 			summary.ReasoningEffortEffective = string(effort)
@@ -106,6 +107,7 @@ func modelRouteRuntimeSummaries(cfg *config.Config) []commands.ModelRouteRuntime
 			item.UsesMaxCompletionTokens = caps.UsesMaxCompletionTokens
 			item.SupportsReasoningEffort = caps.SupportsReasoningEffort
 			item.SupportsThinkingBudget = caps.SupportsThinkingBudget
+			item.SupportsAttachments = decision.Model.SupportsAttachments
 		} else {
 			item.Source = "unresolved"
 		}

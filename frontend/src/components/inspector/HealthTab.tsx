@@ -10,8 +10,15 @@ interface HealthData {
   lsp?: { error_count: number; warning_count: number; active_servers: number }
   git?: { branch: string; dirty: number; staged: number; untracked: number }
   session_stats?: { message_count: number; turn_count: number; tokens_used: number }
+  model_runtime?: ModelRuntimeStatus
   vision?: VisionStatus
   diagnostics?: Array<{ file: string; line: number; column: number; severity: string; message: string }>
+}
+
+interface ModelRuntimeStatus {
+  model_id?: string
+  provider?: string
+  supports_attachments?: boolean
 }
 
 interface VisionStatus {
@@ -108,6 +115,7 @@ export default function HealthTab() {
   const lsp = data?.lsp
   const git = data?.git
   const stats = data?.session_stats
+  const modelRuntime = data?.model_runtime
   const vision = data?.vision
   const healthScore = !data ? 0 : Math.max(0, 100
     - ((lsp?.error_count || 0) * 15)
@@ -211,7 +219,7 @@ export default function HealthTab() {
         </div>
       </div>
 
-      {vision && <VisionPanel vision={vision} />}
+      {vision && <VisionPanel vision={vision} modelRuntime={modelRuntime} />}
 
       <ReleaseChecklistPanel
         runs={releaseRuns}
@@ -253,7 +261,7 @@ function KVBadge({ label, value, color }: { label: string; value: number; color:
   )
 }
 
-function VisionPanel({ vision }: { vision: VisionStatus }) {
+function VisionPanel({ vision, modelRuntime }: { vision: VisionStatus; modelRuntime?: ModelRuntimeStatus }) {
   const [url, setURL] = useState('')
   const [prompt, setPrompt] = useState('Check visible UI state, layout issues, text overflow, and blank areas.')
   const [running, setRunning] = useState(false)
@@ -263,6 +271,9 @@ function VisionPanel({ vision }: { vision: VisionStatus }) {
   const modeLabel = vision.adapter_vision ? 'adapter' : vision.native_vision ? 'native' : vision.local_fallback ? 'fallback' : vision.mode || 'unknown'
   const color = active ? 'var(--green)' : vision.local_fallback ? 'var(--orange)' : 'var(--text2)'
   const target = [vision.provider, vision.model].filter(Boolean).join(' / ') || 'not configured'
+  const chatModel = [modelRuntime?.provider, modelRuntime?.model_id].filter(Boolean).join(' / ') || 'unknown'
+  const nativeImageLabel = modelRuntime?.supports_attachments ? 'native image input ready' : 'text-only chat model'
+  const nativeImageColor = modelRuntime?.supports_attachments ? 'var(--green)' : 'var(--orange)'
   const canRun = url.trim().length > 0 && !running
 
   const analyze = async () => {
@@ -299,6 +310,10 @@ function VisionPanel({ vision }: { vision: VisionStatus }) {
         <div className="flex items-center justify-between gap-2">
           <span style={{ color: 'var(--text2)' }}>Provider</span>
           <span className="truncate text-right" style={{ color: 'var(--text)', fontFamily: 'var(--font-mono)', fontSize: '11px', maxWidth: 180 }}>{target}</span>
+        </div>
+        <div className="flex items-center justify-between gap-2">
+          <span style={{ color: 'var(--text2)' }}>Chat images</span>
+          <span className="truncate text-right" title={chatModel} style={{ color: nativeImageColor, fontFamily: 'var(--font-mono)', fontSize: '11px', maxWidth: 180 }}>{nativeImageLabel}</span>
         </div>
         <div style={{ color: 'var(--text2)', fontSize: '11px' }}>{vision.status || 'vision status unavailable'}</div>
         <div className="pt-1 space-y-1">

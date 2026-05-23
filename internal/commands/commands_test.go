@@ -408,12 +408,14 @@ func TestDoctorCommandIncludesModelRuntimeSummary(t *testing.T) {
 				UsesMaxCompletionTokens:   false,
 				SupportsReasoningEffort:   false,
 				SupportsThinkingBudget:    true,
+				SupportsAttachments:       true,
 				Routes: []ModelRouteRuntimeSummary{{
 					Route:                  "planner",
 					ModelID:                "claude-opus-4-20250514",
 					Provider:               "anthropic",
 					Source:                 "planner",
 					SupportsThinkingBudget: true,
+					SupportsAttachments:    true,
 				}},
 			}
 		},
@@ -433,9 +435,10 @@ func TestDoctorCommandIncludesModelRuntimeSummary(t *testing.T) {
 		"Model routing: true",
 		"Effective route: planner -> claude-opus-4-20250514 (planner)",
 		"Reasoning effort: high",
-		"Capabilities: max_completion_tokens=false reasoning_effort=false thinking_budget=true",
+		"Capabilities: max_completion_tokens=false reasoning_effort=false thinking_budget=true attachments=true",
 		"Model routes:",
 		"planner -> claude-opus-4-20250514 [anthropic] (planner)",
+		"caps:max_completion_tokens=false reasoning_effort=false thinking_budget=true attachments=true",
 	} {
 		if !strings.Contains(result.Content, want) {
 			t.Fatalf("doctor output missing %q: %s", want, result.Content)

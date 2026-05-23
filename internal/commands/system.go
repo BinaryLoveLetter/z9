@@ -112,10 +112,11 @@ func (h *doctorHandler) Handle(ctx context.Context, args []string, sessionCtx Co
 				}
 			}
 			sb.WriteString(fmt.Sprintf("Reasoning effort: %s\n", effort))
-			sb.WriteString(fmt.Sprintf("Capabilities: max_completion_tokens=%t reasoning_effort=%t thinking_budget=%t\n",
+			sb.WriteString(fmt.Sprintf("Capabilities: max_completion_tokens=%t reasoning_effort=%t thinking_budget=%t attachments=%t\n",
 				runtime.UsesMaxCompletionTokens,
 				runtime.SupportsReasoningEffort,
 				runtime.SupportsThinkingBudget,
+				runtime.SupportsAttachments,
 			))
 			if len(runtime.Routes) > 0 {
 				sb.WriteString("Model routes:\n")
@@ -132,10 +133,11 @@ func (h *doctorHandler) Handle(ctx context.Context, args []string, sessionCtx Co
 					if route.FallbackReason != "" {
 						sb.WriteString(fmt.Sprintf(" fallback=%s", route.FallbackReason))
 					}
-					sb.WriteString(fmt.Sprintf(" caps:max_completion_tokens=%t reasoning_effort=%t thinking_budget=%t\n",
+					sb.WriteString(fmt.Sprintf(" caps:max_completion_tokens=%t reasoning_effort=%t thinking_budget=%t attachments=%t\n",
 						route.UsesMaxCompletionTokens,
 						route.SupportsReasoningEffort,
 						route.SupportsThinkingBudget,
+						route.SupportsAttachments,
 					))
 				}
 			}
