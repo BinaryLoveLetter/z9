@@ -18,6 +18,28 @@ interface ExecutionSummaryCheck {
   title?: string
 }
 
+interface ValidationSummaryResult {
+  id?: string
+  title?: string
+  status?: string
+  summary?: string
+}
+
+const validationStatusLabel = (status: string) => {
+  switch (status) {
+    case 'passed':
+      return '通过'
+    case 'failed':
+      return '失败'
+    case 'skipped':
+      return '跳过'
+    case 'running':
+      return '运行中'
+    default:
+      return status || '未知'
+  }
+}
+
 const formatExecutionSummary = (payload: Record<string, unknown>) => {
   const intentLabel = String(payload.intent_label || payload.intent || '常规任务')
   const confidence = payload.confidence ? `，置信度：${String(payload.confidence)}` : ''
@@ -32,6 +54,37 @@ const formatExecutionSummary = (payload: Record<string, unknown>) => {
     : []
   const validation = checks.length > 0 ? `。建议验证：${checks.join('、')}` : ''
   return `已识别任务：${intentLabel}${confidence}${validation}`
+}
+
+const formatValidationStart = (payload: Record<string, unknown>) => {
+  const checks = Array.isArray(payload.checks)
+    ? payload.checks
+        .map((item) => {
+          const check = item as ExecutionSummaryCheck
+          return check.title || check.id || ''
+        })
+        .filter(Boolean)
+        .slice(0, 4)
+    : []
+  return checks.length > 0 ? `开始自动验证：${checks.join('、')}` : '开始自动验证'
+}
+
+const formatValidationSummary = (payload: Record<string, unknown>) => {
+  const status = validationStatusLabel(String(payload.status || ''))
+  const message = payload.message ? `。${String(payload.message)}` : ''
+  const results = Array.isArray(payload.results)
+    ? payload.results
+        .map((item) => item as ValidationSummaryResult)
+        .filter((item) => item.title || item.id)
+        .slice(0, 4)
+    : []
+  if (results.length === 0) return `自动验证${status}${message}`
+  const detail = results
+    .map((item) => `${item.title || item.id}：${validationStatusLabel(String(item.status || ''))}`)
+    .join('、')
+  const failed = results.find((item) => item.status === 'failed' && item.summary)
+  const failure = failed?.summary ? `。失败摘要：${failed.summary}` : ''
+  return `自动验证${status}：${detail}${message}${failure}`
 }
 
 export function createStreamEventHandler({ addMessage, setStreaming, setRunning, setCurReq, setTurnCount }: StreamEventOptions) {
@@ -102,6 +155,14 @@ export function createStreamEventHandler({ addMessage, setStreaming, setRunning,
       }
       case 'execution_summary': {
         addMessage({ id: '', role: 'system', content: formatExecutionSummary(payload) })
+        break
+      }
+      case 'validation_start': {
+        addMessage({ id: '', role: 'system', content: formatValidationStart(payload) })
+        break
+      }
+      case 'validation_summary': {
+        addMessage({ id: '', role: 'system', content: formatValidationSummary(payload) })
         break
       }
       case 'content_done':

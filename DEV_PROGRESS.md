@@ -1,5 +1,26 @@
 # Alaric - 开发进度
 
+### 2026-05-24 - 少 UI 强编排：自动验证聊天反馈切片
+
+#### Completed
+- React 聊天流新增 `validation_start` 和 `validation_summary` 事件处理。
+- 自动验证开始时显示检查项，结束时显示通过、失败或跳过状态，并在失败时附带短摘要。
+- 继续沿用 system 消息，不新增前端面板、标签页或按钮。
+
+#### Verification
+- `cd frontend && npm run lint`
+- `cd frontend && npm run build`
+- `go test -count=1 ./internal/app -run "TestHandleStartEmitsValidationSummary|TestAutoValidationIDsFiltersToSafeChecks"`
+- `git diff --check`
+- 本轮改动文件的密钥扫描无匹配。
+
+#### Current position
+- 少 UI 强编排已经具备“识别任务 -> 推荐验证 -> 安全自动验证 -> 聊天流反馈”的闭环。
+- 下一步可考虑把更重的 `go test` / `frontend lint/build` 作为用户可配置或需确认的自动验证项。
+
+#### Secret handling
+- 没有写入真实 API key、token、password、bearer value 或 private value。
+
 ### 2026-05-24 - 少 UI 强编排：保守自动验证触发切片
 
 #### Completed
