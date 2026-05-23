@@ -1,5 +1,26 @@
 # Alaric - 开发进度
 
+### 2026-05-24 - 少 UI 强编排：保守自动验证触发切片
+
+#### Completed
+- 新增后端自动验证触发器，只对白名单里的 `git-diff-check` 和 `secret-scan` 做异步运行，不把 `go test` 或 `frontend build` 这类较重命令自动塞进启动链路。
+- Web `/api/start` 在执行摘要后会尝试启动自动验证，并通过 `validation_start` / `validation_summary` 事件回写结果。
+- 自动验证复用现有 release checklist 的执行与脱敏能力，前端仍然只看聊天流事件，不新增独立验证面板。
+
+#### Verification
+- `go test -count=1 ./internal/app -run "TestAutoValidationIDsFiltersToSafeChecks|TestHandleStartEmitsValidationSummary|TestWebExecutionSummaryEvent|TestInferValidationStrategy"`
+- `go test -count=1 ./...`
+- `cd frontend && npm run build`
+- `git diff --check`
+- 本轮改动文件的密钥扫描无匹配。
+
+#### Current position
+- Codex-like 少 UI 强编排已经从“识别任务 -> 给出建议验证 -> 保守自动验证”闭环到可执行状态。
+- 下一步建议只继续做验证结果摘要优化，或者把更复杂的检查仍然保留给用户手动触发。
+
+#### Secret handling
+- 没有写入真实 API key、token、password、bearer value 或 private value。
+
 ### 2026-05-24 - 少 UI 强编排：执行摘要事件切片
 
 #### Completed

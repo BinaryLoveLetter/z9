@@ -25,6 +25,7 @@ import (
 	"github.com/alaric-ai/alaric/internal/goal"
 	"github.com/alaric-ai/alaric/internal/harness"
 	"github.com/alaric-ai/alaric/internal/provider"
+	"github.com/alaric-ai/alaric/internal/release"
 	"github.com/alaric-ai/alaric/internal/tools"
 	"github.com/alaric-ai/alaric/internal/types"
 	"github.com/alaric-ai/alaric/internal/worktree"
@@ -209,6 +210,115 @@ func TestWebExecutionSummaryEvent(t *testing.T) {
 	}
 	if _, ok := checks[0]["command"]; ok {
 		t.Fatalf("summary checks should not expose command details: %#v", checks[0])
+	}
+}
+
+func TestHandleStartEmitsValidationSummary(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+
+	session, err := database.CreateSession(nil, "validation summary")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	runner := fakeValidationRunner{ids: make(chan []string, 1)}
+	fakeHarness := newFakeWebHarness()
+	fakeHarness.database = database
+	fakeHarness.sessionID = session.ID
+	workingDir := t.TempDir()
+	srv := &webServer{
+		app: &App{
+			DB:              database,
+			Config:          &config.Config{WorkingDir: workingDir, MaxTurns: 3},
+			CommandRegistry: commands.NewRegistry(),
+			CommandServices: &commands.ServiceContext{WorkingDir: workingDir},
+		},
+		newHarness: func(sessionID *string, maxTurns int) (webHarnessRunner, *types.Session, error) {
+			return fakeHarness, session, nil
+		},
+		runValidation: func(workingDir string, timeout time.Duration) webValidationRunner {
+			if workingDir == "" {
+				t.Fatal("expected working directory")
+			}
+			if timeout <= 0 {
+				t.Fatalf("unexpected timeout: %s", timeout)
+			}
+			return runner
+		},
+	}
+	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
+
+	startBody := []byte(fmt.Sprintf(`{"session_id":"%s","message":"整理这份文档并准备提交"}`, session.ID))
+	startReq := httptest.NewRequest(http.MethodPost, "/api/start", bytes.NewReader(startBody))
+	startRR := httptest.NewRecorder()
+	srv.handleStart(startRR, startReq)
+	if startRR.Code != http.StatusOK {
+		t.Fatalf("start status: %d body=%s", startRR.Code, startRR.Body.String())
+	}
+	var started struct {
+		RequestID string `json:"request_id"`
+	}
+	if err := json.NewDecoder(startRR.Body).Decode(&started); err != nil {
+		t.Fatalf("decode start response: %v", err)
+	}
+
+	var polled struct {
+		Events []map[string]any `json:"events"`
+		Done   bool             `json:"done"`
+		Next   int              `json:"next"`
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		pollReq := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/poll?request_id=%s&after=%d", started.RequestID, polled.Next), nil)
+		pollRR := httptest.NewRecorder()
+		srv.handlePoll(pollRR, pollReq)
+		if err := json.NewDecoder(pollRR.Body).Decode(&polled); err != nil {
+			t.Fatalf("decode poll response: %v", err)
+		}
+		found := false
+		for _, evt := range polled.Events {
+			if evt["event"] == "validation_summary" {
+				found = true
+				data, _ := evt["data"].(map[string]any)
+				if data["status"] != "passed" {
+					t.Fatalf("unexpected validation summary: %#v", evt)
+				}
+				break
+			}
+		}
+		if found {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if len(polled.Events) == 0 {
+		t.Fatal("expected events")
+	}
+	select {
+	case ids := <-runner.ids:
+		if len(ids) != 2 || ids[0] != "git-diff-check" || ids[1] != "secret-scan" {
+			t.Fatalf("unexpected validation ids: %#v", ids)
+		}
+	default:
+		t.Fatal("expected validation runner to be called")
+	}
+}
+
+func TestAutoValidationIDsFiltersToSafeChecks(t *testing.T) {
+	ids := autoValidationIDs(map[string]any{
+		"validation_strategy": map[string]any{
+			"checks": []any{
+				map[string]any{"id": "go-test-short", "title": "Go short tests"},
+				map[string]any{"id": "git-diff-check", "title": "Git diff check"},
+				map[string]any{"id": "secret-scan", "title": "Secret scan"},
+			},
+		},
+	})
+	if len(ids) != 2 || ids[0] != "git-diff-check" || ids[1] != "secret-scan" {
+		t.Fatalf("unexpected ids: %#v", ids)
 	}
 }
 
@@ -3839,6 +3949,30 @@ func (f *fakeWebHarness) CloseEvents() {
 }
 
 func (f *fakeWebHarness) SetPermissionRequester(types.PermissionRequester) {}
+
+type fakeValidationRunner struct {
+	ids    chan []string
+	status release.Status
+}
+
+func (f fakeValidationRunner) Run(ctx context.Context, defs []release.Definition, ids ...string) release.Checklist {
+	if f.ids != nil {
+		cp := append([]string(nil), ids...)
+		select {
+		case f.ids <- cp:
+		case <-ctx.Done():
+		}
+	}
+	status := f.status
+	if status == "" {
+		status = release.StatusPassed
+	}
+	checklist := release.NewChecklist(defs)
+	for _, id := range ids {
+		checklist.SetResult(id, status, "ok", time.Millisecond, time.Now(), time.Now())
+	}
+	return checklist
+}
 
 func TestWebHarnessHTTPFlowPollsToolEventsAndPersistsMessages(t *testing.T) {
 	database, err := db.Connect(t.TempDir())

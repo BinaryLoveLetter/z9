@@ -74,6 +74,7 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 	if summaryEvt := webExecutionSummaryEvent(plan.metadata); summaryEvt != nil {
 		pr.appendEvent(summaryEvt)
 	}
+	s.maybeStartAutoValidation(ctx, pr, plan.metadata)
 	if goalEvt := webGoalEventFromMetadata(plan.metadata, "active"); goalEvt != nil {
 		pr.appendEvent(goalEvt)
 	}
