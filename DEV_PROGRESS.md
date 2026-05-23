@@ -1,4 +1,39 @@
 # Alaric - 开发进度
+### 2026-05-23 - 本地任务闭环 UI 切片
+
+#### Completed
+- 给 Agent 卡片补充了工作树路径展示、变更数量与测试状态的更清晰提示。
+- 给 Agent 审查弹窗补充了工作树信息，并把主要操作文案统一为中文。
+- 保留现有 review/apply/PR 流程不变，只强化了本地任务闭环的可见性。
+
+#### Verification
+- `cd frontend && npm run lint`
+
+#### Current position
+- 本地任务闭环的 P0 切片已经开始落地。
+- 下一步可以继续把 Goal / Agent / Review / Vision 的信息串成更完整的一条运行向导。
+
+#### Secret handling
+- 没有写入真实 API key、token、password、bearer value 或 private value。
+
+### 2026-05-23 - Codex 功能对比整理
+
+#### Completed
+- 对比了当前 Alaric 项目能力与当前 OpenAI Codex 产品能力。
+- 新增 `docs/codex-feature-comparison-2026-05-23.md`，包含功能矩阵、Alaric 优势、Codex 优势、差距和优先补齐方案。
+- 在 `docs/INDEX.md` 中加入了新对比文档入口。
+
+#### Verification
+- 复查了 README、用户测试指南、开发进度记录，以及 Web / app / agent / worktree / automation / vision / provider 相关代码路径。
+- 查阅了 Codex 官方产品与文档口径，确认当前的云端、CLI / IDE / App、PR 审查、自动化、worktree、多模态和团队工作流定位。
+
+#### Current position
+- 本地编程智能体能力整体已经比较强。
+- 和完整 Codex 相比，最大差距仍然是托管云端任务执行、连接式 IDE / App / GitHub / 账号入口、GitHub 原生 PR 审查自动化、常驻团队自动化以及企业治理。
+
+#### Secret handling
+- 没有写入真实 API key、token、password、bearer value 或 private value。
+
 
 ### 2026-05-23 - Vision Phase 6: Anthropic vision adapter
 
