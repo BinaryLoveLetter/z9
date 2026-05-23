@@ -199,9 +199,13 @@ func (p *openAIProvider) StreamResponse(ctx context.Context, messages []types.Me
 // ============================================================================
 
 func (p *openAIProvider) buildRequestBody(messages []types.Message, systemPrompt string, tools []tools.ToolDef, stream bool) ([]byte, error) {
+	convertedMessages, err := p.convertMessages(messages, systemPrompt)
+	if err != nil {
+		return nil, err
+	}
 	req := openAIChatRequest{
 		Model:    p.cfg.Model.APIModel,
-		Messages: p.convertMessages(messages, systemPrompt),
+		Messages: convertedMessages,
 		Stream:   stream,
 	}
 
@@ -231,7 +235,7 @@ func (p *openAIProvider) buildRequestBody(messages []types.Message, systemPrompt
 	return json.Marshal(req)
 }
 
-func (p *openAIProvider) convertMessages(messages []types.Message, systemPrompt string) []openAIMessage {
+func (p *openAIProvider) convertMessages(messages []types.Message, systemPrompt string) ([]openAIMessage, error) {
 	result := make([]openAIMessage, 0)
 
 	if systemPrompt != "" {
@@ -255,7 +259,10 @@ func (p *openAIProvider) convertMessages(messages []types.Message, systemPrompt 
 			continue
 		}
 
-		blocks, toolCalls := p.convertContentParts(msg.Parts)
+		blocks, toolCalls, err := p.convertContentParts(msg.Parts)
+		if err != nil {
+			return nil, err
+		}
 		m := openAIMessage{
 			Role:    string(msg.Role),
 			Content: blocks,
@@ -270,10 +277,10 @@ func (p *openAIProvider) convertMessages(messages []types.Message, systemPrompt 
 		result = append(result, m)
 	}
 
-	return result
+	return result, nil
 }
 
-func (p *openAIProvider) convertContentParts(parts []types.ContentPart) ([]openAIContentBlock, []openAIToolCall) {
+func (p *openAIProvider) convertContentParts(parts []types.ContentPart) ([]openAIContentBlock, []openAIToolCall, error) {
 	var blocks []openAIContentBlock
 	var toolCalls []openAIToolCall
 
@@ -281,6 +288,21 @@ func (p *openAIProvider) convertContentParts(parts []types.ContentPart) ([]openA
 		switch v := part.(type) {
 		case types.TextContent:
 			blocks = append(blocks, openAIContentBlock{Type: "text", Text: v.Text})
+		case types.ImageURLContent:
+			if !p.cfg.Model.SupportsAttachments {
+				return nil, nil, fmt.Errorf("model %s does not support image attachments", p.cfg.Model.ID)
+			}
+			imageURL := strings.TrimSpace(v.URL)
+			if imageURL == "" {
+				return nil, nil, fmt.Errorf("image URL is required")
+			}
+			blocks = append(blocks, openAIContentBlock{
+				Type: "image_url",
+				ImageURL: &openAIImageURL{
+					URL:    imageURL,
+					Detail: normalizeVisionDetail(v.Detail),
+				},
+			})
 		case types.ToolCall:
 			toolCalls = append(toolCalls, openAIToolCall{
 				ID:   v.ID,
@@ -293,7 +315,7 @@ func (p *openAIProvider) convertContentParts(parts []types.ContentPart) ([]openA
 		}
 	}
 
-	return blocks, toolCalls
+	return blocks, toolCalls, nil
 }
 
 func (p *openAIProvider) convertTools(tools []tools.ToolDef) []openAIToolDef {
@@ -660,9 +682,15 @@ type openAIMessage struct {
 }
 
 type openAIContentBlock struct {
-	Type       string `json:"type"`
-	Text       string `json:"text,omitempty"`
-	ToolCallID string `json:"tool_call_id,omitempty"`
+	Type       string          `json:"type"`
+	Text       string          `json:"text,omitempty"`
+	ImageURL   *openAIImageURL `json:"image_url,omitempty"`
+	ToolCallID string          `json:"tool_call_id,omitempty"`
+}
+
+type openAIImageURL struct {
+	URL    string `json:"url"`
+	Detail string `json:"detail,omitempty"`
 }
 
 type openAIToolCall struct {

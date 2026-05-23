@@ -47,7 +47,10 @@ func (p *geminiProvider) Model() types.Model { return p.cfg.Model }
 func (p *geminiProvider) SetMaxTokens(n int64) { p.cfg.MaxTokens = n }
 
 func (p *geminiProvider) SendMessages(ctx context.Context, messages []types.Message, systemPrompt string, tools []tools.ToolDef) (*types.ProviderResponse, error) {
-	geminiMsgs := p.convertMessages(messages)
+	geminiMsgs, err := p.convertMessages(messages)
+	if err != nil {
+		return nil, err
+	}
 	if len(geminiMsgs) == 0 {
 		return nil, fmt.Errorf("没有可发送的消息")
 	}
@@ -76,10 +79,13 @@ func (p *geminiProvider) SendMessages(ctx context.Context, messages []types.Mess
 		resp, err := chat.SendMessage(ctx, parts...)
 		if err != nil {
 			retry, after, retryErr := shouldRetry(attempts, err)
-			if retryErr != nil { return nil, retryErr }
+			if retryErr != nil {
+				return nil, retryErr
+			}
 			if retry {
 				select {
-				case <-ctx.Done(): return nil, ctx.Err()
+				case <-ctx.Done():
+					return nil, ctx.Err()
 				case <-time.After(time.Duration(after) * time.Millisecond):
 					continue
 				}
@@ -97,7 +103,11 @@ func (p *geminiProvider) StreamResponse(ctx context.Context, messages []types.Me
 	go func() {
 		defer close(ch)
 
-		geminiMsgs := p.convertMessages(messages)
+		geminiMsgs, err := p.convertMessages(messages)
+		if err != nil {
+			ch <- types.ProviderEvent{Type: types.EventError, Error: err}
+			return
+		}
 		if len(geminiMsgs) == 0 {
 			ch <- types.ProviderEvent{Type: types.EventError, Error: fmt.Errorf("没有可发送的消息")}
 			return
@@ -194,7 +204,7 @@ func (p *geminiProvider) StreamResponse(ctx context.Context, messages []types.Me
 // 消息转换
 // ============================================================================
 
-func (p *geminiProvider) convertMessages(messages []types.Message) []*genai.Content {
+func (p *geminiProvider) convertMessages(messages []types.Message) ([]*genai.Content, error) {
 	var history []*genai.Content
 	for _, msg := range messages {
 		switch msg.Role {
@@ -204,6 +214,12 @@ func (p *geminiProvider) convertMessages(messages []types.Message) []*genai.Cont
 				switch v := part.(type) {
 				case types.TextContent:
 					parts = append(parts, &genai.Part{Text: v.Text})
+				case types.ImageURLContent:
+					imagePart, err := p.convertImagePart(v)
+					if err != nil {
+						return nil, err
+					}
+					parts = append(parts, imagePart)
 				}
 			}
 			if len(parts) > 0 {
@@ -216,6 +232,12 @@ func (p *geminiProvider) convertMessages(messages []types.Message) []*genai.Cont
 				switch v := part.(type) {
 				case types.TextContent:
 					parts = append(parts, &genai.Part{Text: v.Text})
+				case types.ImageURLContent:
+					imagePart, err := p.convertImagePart(v)
+					if err != nil {
+						return nil, err
+					}
+					parts = append(parts, imagePart)
 				case types.ToolCall:
 					argsMap, _ := parseJSONToMap(string(v.Input))
 					parts = append(parts, &genai.Part{
@@ -242,7 +264,18 @@ func (p *geminiProvider) convertMessages(messages []types.Message) []*genai.Cont
 			}
 		}
 	}
-	return history
+	return history, nil
+}
+
+func (p *geminiProvider) convertImagePart(image types.ImageURLContent) (*genai.Part, error) {
+	if !p.cfg.Model.SupportsAttachments {
+		return nil, fmt.Errorf("model %s does not support image attachments", p.cfg.Model.ID)
+	}
+	data, mimeType, err := decodeVisionDataURL(image.URL)
+	if err != nil {
+		return nil, err
+	}
+	return genai.NewPartFromBytes(data, mimeType), nil
 }
 
 func (p *geminiProvider) convertTools(tools []tools.ToolDef) []*genai.Tool {
@@ -295,7 +328,7 @@ func (p *geminiProvider) parseResponse(resp *genai.GenerateContentResponse) *typ
 			if part.FunctionCall != nil {
 				args, _ := json.Marshal(part.FunctionCall.Args)
 				result.Content = append(result.Content, types.ToolCall{
-					ID: "call_" + uuid.New().String(),
+					ID:   "call_" + uuid.New().String(),
 					Name: part.FunctionCall.Name, Input: json.RawMessage(args),
 				})
 			}
@@ -339,7 +372,9 @@ func shouldRetry(attempts int, err error) (bool, int64, error) {
 	backoffMs := int64(1000 * (1 << (attempts - 1))) // 1s, 2s, 4s, 8s...
 	jitterMs := int64(float64(backoffMs) * 0.3)
 	retryMs := backoffMs + jitterMs
-	if retryMs > 60000 { retryMs = 60000 } // 60s limit
+	if retryMs > 60000 {
+		retryMs = 60000
+	} // 60s limit
 	return true, retryMs, nil
 }
 
@@ -357,7 +392,9 @@ func parseJSONToMap(s string) (map[string]any, error) {
 
 func findToolName(messages []types.Message, toolCallID string) string {
 	for _, msg := range messages {
-		if msg.Role != types.RoleAssistant { continue }
+		if msg.Role != types.RoleAssistant {
+			continue
+		}
 		for _, part := range msg.Parts {
 			if tc, ok := part.(types.ToolCall); ok && tc.ID == toolCallID {
 				return tc.Name
@@ -370,7 +407,9 @@ func findToolName(messages []types.Message, toolCallID string) string {
 func derefParts(parts []*genai.Part) []genai.Part {
 	result := make([]genai.Part, len(parts))
 	for i, p := range parts {
-		if p != nil { result[i] = *p }
+		if p != nil {
+			result[i] = *p
+		}
 	}
 	return result
 }

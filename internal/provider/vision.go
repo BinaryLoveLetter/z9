@@ -368,6 +368,15 @@ func decodeVisionDataURL(dataURL string) ([]byte, string, error) {
 	return data, mimeType, nil
 }
 
+func normalizeVisionDetail(detail string) string {
+	switch strings.TrimSpace(detail) {
+	case "low", "high":
+		return strings.TrimSpace(detail)
+	default:
+		return "auto"
+	}
+}
+
 func truncateVisionError(body []byte) string {
 	text := strings.TrimSpace(string(body))
 	if len(text) > 300 {

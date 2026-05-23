@@ -2546,3 +2546,30 @@
 
 #### Secret handling
 - No real API key, token, password, bearer value, or private value was written.
+
+### 2026-05-23 - Vision Phase: native multimodal message routing
+
+#### Completed
+- Routed `ImageURLContent` through native chat messages for OpenAI-compatible providers, Anthropic, and Gemini.
+- Added model capability gating so text-only models return a clear image attachment error instead of silently dropping images.
+- Added provider-specific image payload conversion:
+  - OpenAI-compatible: `image_url` content blocks with normalized detail.
+  - Anthropic: base64 `image` source blocks from data URLs.
+  - Gemini: inline image parts via `genai.NewPartFromBytes`.
+- Added focused provider tests for native image conversion and unsupported-image error behavior.
+
+#### Verification
+- `go test -count=1 ./internal/provider`
+- `go test -short -count=1 ./...`
+- `go vet ./...`
+- `go build ./...`
+- `git diff --check`
+- Diff secret scan excluding `DEV_PROGRESS.md`
+
+#### Current position
+- Vision adapter work is complete for OpenAI-compatible, Gemini, and Anthropic.
+- Native multimodal routing is now implemented for the same provider families when the selected model is marked `SupportsAttachments`.
+- Remaining recommended work: add end-to-end UI/API coverage that sends an actual screenshot/image through a normal chat request, then validate provider/model capability display in the product UI.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.

@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -182,8 +183,12 @@ func (p *anthropicProvider) buildRequestBody(messages []types.Message, systemPro
 		MaxTokens: p.cfg.Model.DefaultMaxTokens,
 		Stream:    stream,
 		System:    system,
-		Messages:  p.convertMessages(messages),
 	}
+	convertedMessages, err := p.convertMessages(messages)
+	if err != nil {
+		return nil, err
+	}
+	req.Messages = convertedMessages
 
 	if len(tools) > 0 {
 		req.Tools = p.convertTools(tools)
@@ -196,7 +201,7 @@ func (p *anthropicProvider) buildRequestBody(messages []types.Message, systemPro
 	return json.Marshal(req)
 }
 
-func (p *anthropicProvider) convertMessages(messages []types.Message) []anthropicMessage {
+func (p *anthropicProvider) convertMessages(messages []types.Message) ([]anthropicMessage, error) {
 	result := make([]anthropicMessage, 0)
 
 	// Mark first 3 messages for prompt caching (system context + initial turns)
@@ -224,6 +229,22 @@ func (p *anthropicProvider) convertMessages(messages []types.Message) []anthropi
 			case types.TextContent:
 				content = append(content, anthropicContentBlock{
 					Type: "text", Text: v.Text,
+				})
+			case types.ImageURLContent:
+				if !p.cfg.Model.SupportsAttachments {
+					return nil, fmt.Errorf("model %s does not support image attachments", p.cfg.Model.ID)
+				}
+				data, mimeType, err := decodeVisionDataURL(v.URL)
+				if err != nil {
+					return nil, err
+				}
+				content = append(content, anthropicContentBlock{
+					Type: "image",
+					Source: &anthropicImageSource{
+						Type:      "base64",
+						MediaType: mimeType,
+						Data:      base64.StdEncoding.EncodeToString(data),
+					},
 				})
 			case types.ToolCall:
 				toolCalls = append(toolCalls, v)
@@ -266,7 +287,7 @@ func (p *anthropicProvider) convertMessages(messages []types.Message) []anthropi
 		result = append(result, am)
 	}
 
-	return result
+	return result, nil
 }
 
 func (p *anthropicProvider) convertTools(tools []tools.ToolDef) []anthropicTool {
@@ -460,16 +481,23 @@ type anthropicMessage struct {
 }
 
 type anthropicContentBlock struct {
-	Type         string              `json:"type"`
-	Text         string              `json:"text,omitempty"`
-	Thinking     string              `json:"thinking,omitempty"`
-	ID           string              `json:"id,omitempty"`
-	Name         string              `json:"name,omitempty"`
-	Input        any                 `json:"input,omitempty"`
-	ToolUseID    string              `json:"tool_use_id,omitempty"`
-	Content      string              `json:"content,omitempty"`
-	IsError      bool                `json:"is_error,omitempty"`
-	CacheControl *anthropicCacheCtrl `json:"cache_control,omitempty"`
+	Type         string                `json:"type"`
+	Text         string                `json:"text,omitempty"`
+	Source       *anthropicImageSource `json:"source,omitempty"`
+	Thinking     string                `json:"thinking,omitempty"`
+	ID           string                `json:"id,omitempty"`
+	Name         string                `json:"name,omitempty"`
+	Input        any                   `json:"input,omitempty"`
+	ToolUseID    string                `json:"tool_use_id,omitempty"`
+	Content      string                `json:"content,omitempty"`
+	IsError      bool                  `json:"is_error,omitempty"`
+	CacheControl *anthropicCacheCtrl   `json:"cache_control,omitempty"`
+}
+
+type anthropicImageSource struct {
+	Type      string `json:"type"`
+	MediaType string `json:"media_type"`
+	Data      string `json:"data"`
 }
 
 type anthropicCacheCtrl struct {

@@ -186,6 +186,141 @@ func TestBuildRequestBody_IgnoresReasoningEffortWhenUnsupported(t *testing.T) {
 	}
 }
 
+func TestOpenAIConvertMessagesIncludesNativeImageURL(t *testing.T) {
+	p := &openAIProvider{
+		cfg: ProviderConfig{
+			Model: types.Model{
+				ID:                  "gpt-4o-mini",
+				APIModel:            "gpt-4o-mini",
+				SupportsAttachments: true,
+			},
+		},
+	}
+
+	messages, err := p.convertMessages([]types.Message{{
+		Role: types.RoleUser,
+		Parts: []types.ContentPart{
+			types.TextContent{Text: "inspect"},
+			types.ImageURLContent{URL: "data:image/png;base64,QUJD", Detail: "high"},
+		},
+	}}, "")
+	if err != nil {
+		t.Fatalf("convertMessages failed: %v", err)
+	}
+	if len(messages) != 1 {
+		t.Fatalf("messages = %#v", messages)
+	}
+	blocks, ok := messages[0].Content.([]openAIContentBlock)
+	if !ok || len(blocks) != 2 {
+		t.Fatalf("content blocks = %#v", messages[0].Content)
+	}
+	if blocks[1].Type != "image_url" || blocks[1].ImageURL == nil {
+		t.Fatalf("image block = %#v", blocks[1])
+	}
+	if blocks[1].ImageURL.URL != "data:image/png;base64,QUJD" || blocks[1].ImageURL.Detail != "high" {
+		t.Fatalf("image_url = %#v", blocks[1].ImageURL)
+	}
+}
+
+func TestOpenAIConvertMessagesRejectsImageForTextOnlyModel(t *testing.T) {
+	p := &openAIProvider{
+		cfg: ProviderConfig{
+			Model: types.Model{ID: "text-only", APIModel: "text-only"},
+		},
+	}
+
+	_, err := p.convertMessages([]types.Message{{
+		Role:  types.RoleUser,
+		Parts: []types.ContentPart{types.ImageURLContent{URL: "data:image/png;base64,QUJD"}},
+	}}, "")
+	if err == nil || !strings.Contains(err.Error(), "does not support image attachments") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestAnthropicConvertMessagesIncludesNativeImageSource(t *testing.T) {
+	p := &anthropicProvider{
+		cfg: ProviderConfig{
+			Model: types.Model{
+				ID:                  "claude-sonnet-4",
+				APIModel:            "claude-sonnet-4-20250514",
+				SupportsAttachments: true,
+			},
+		},
+	}
+
+	messages, err := p.convertMessages([]types.Message{{
+		Role: types.RoleUser,
+		Parts: []types.ContentPart{
+			types.TextContent{Text: "inspect"},
+			types.ImageURLContent{URL: "data:image/jpeg;base64,QUJD"},
+		},
+	}})
+	if err != nil {
+		t.Fatalf("convertMessages failed: %v", err)
+	}
+	if len(messages) != 1 || len(messages[0].Content) != 2 {
+		t.Fatalf("messages = %#v", messages)
+	}
+	image := messages[0].Content[1]
+	if image.Type != "image" || image.Source == nil {
+		t.Fatalf("image block = %#v", image)
+	}
+	if image.Source.Type != "base64" || image.Source.MediaType != "image/jpeg" || image.Source.Data != "QUJD" {
+		t.Fatalf("image source = %#v", image.Source)
+	}
+}
+
+func TestAnthropicConvertMessagesRejectsRemoteImageURL(t *testing.T) {
+	p := &anthropicProvider{
+		cfg: ProviderConfig{
+			Model: types.Model{
+				ID:                  "claude-sonnet-4",
+				APIModel:            "claude-sonnet-4-20250514",
+				SupportsAttachments: true,
+			},
+		},
+	}
+
+	_, err := p.convertMessages([]types.Message{{
+		Role:  types.RoleUser,
+		Parts: []types.ContentPart{types.ImageURLContent{URL: "https://example.test/image.png"}},
+	}})
+	if err == nil || !strings.Contains(err.Error(), "base64 data URL") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestGeminiConvertMessagesIncludesNativeInlineImage(t *testing.T) {
+	p := &geminiProvider{
+		cfg: ProviderConfig{
+			Model: types.Model{
+				ID:                  "gemini-2.5-flash",
+				APIModel:            "gemini-2.5-flash",
+				SupportsAttachments: true,
+			},
+		},
+	}
+
+	messages, err := p.convertMessages([]types.Message{{
+		Role: types.RoleUser,
+		Parts: []types.ContentPart{
+			types.TextContent{Text: "inspect"},
+			types.ImageURLContent{URL: "data:image/png;base64,QUJD"},
+		},
+	}})
+	if err != nil {
+		t.Fatalf("convertMessages failed: %v", err)
+	}
+	if len(messages) != 1 || len(messages[0].Parts) != 2 {
+		t.Fatalf("messages = %#v", messages)
+	}
+	image := messages[0].Parts[1].InlineData
+	if image == nil || image.MIMEType != "image/png" || string(image.Data) != "ABC" {
+		t.Fatalf("inline image = %#v", image)
+	}
+}
+
 func TestOpenAIVisionServiceAnalyzeSendsImageInput(t *testing.T) {
 	var gotAuth string
 	var gotPath string
