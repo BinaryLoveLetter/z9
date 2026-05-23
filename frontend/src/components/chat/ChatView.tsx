@@ -67,7 +67,7 @@ export default function ChatView() {
         {/* Open project button — bottom-left corner of chat */}
         {messages.length === 0 && (
           <button onClick={async () => { try { const d = await api.post<{ path?: string }>('/status', { action: 'pick_folder' }); if (d.path) location.reload() } catch { /* ignore */ } }}
-            className="absolute bottom-3 left-3 flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs transition-colors hover:opacity-80 z-10 shadow-lg"
+            className="absolute bottom-24 left-4 flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs transition-colors hover:opacity-80 z-10"
             style={{ background: 'var(--bg3)', color: 'var(--text2)', border: '1px solid var(--border)' }}>
             <FolderOpen size={13} /> 打开本地项目...
           </button>

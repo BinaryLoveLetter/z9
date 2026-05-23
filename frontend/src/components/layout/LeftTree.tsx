@@ -51,7 +51,8 @@ export default function LeftTree() {
   const setSidebarTab = useSettingsStore((s) => s.setSidebarTab)
   const { sessions, currentSessionId, setSessions, setCurrentSession } = useSessionStore()
   const [search, setSearch] = useState('')
-  const [expanded, setExpanded] = useState<Set<string>>(new Set(['sessions', 'workspace', 'tools']))
+  const [showAllSessions, setShowAllSessions] = useState(false)
+  const [expanded, setExpanded] = useState<Set<string>>(new Set(['sessions', 'workspace']))
   const [showArchived, setShowArchived] = useState(false)
   const [archivedIds, setArchivedIds] = useState<string[]>(() => readJSONArray<string>('alaric-archived'))
 
@@ -84,9 +85,10 @@ export default function LeftTree() {
     if (showArchived && !archived) return false
     return s.title.toLowerCase().includes(search.toLowerCase())
   })
+  const visibleSessions = search ? filtered : filtered.slice(0, showAllSessions ? filtered.length : 8)
 
   return (
-    <aside className="w-[220px] shrink-0 border-r flex flex-col overflow-y-auto text-xs" style={{ background: 'var(--bg2)', borderColor: 'var(--border)' }}>
+    <aside className="w-[204px] shrink-0 border-r flex flex-col overflow-y-auto text-xs" style={{ background: 'var(--bg2)', borderColor: 'var(--border)' }}>
       <div className="p-2 space-y-1 border-b" style={{ borderColor: 'var(--border)' }}>
         <button
           onClick={() => {
@@ -127,7 +129,7 @@ export default function LeftTree() {
               {showArchived ? '返回活动' : `已归档 (${sessions.filter((s) => archivedIds.includes(s.id)).length})`}
             </button>
           )}
-          {filtered.slice(0, 20).map((s) => (
+          {visibleSessions.map((s) => (
             <button
               key={s.id}
               onClick={() => setCurrentSession(s.id)}
@@ -156,6 +158,15 @@ export default function LeftTree() {
               </span>
             </button>
           ))}
+          {!search && filtered.length > 8 && (
+            <button
+              onClick={() => setShowAllSessions((v) => !v)}
+              className="w-full mt-1 py-1.5 rounded text-xs transition-colors"
+              style={{ color: 'var(--text2)' }}
+            >
+              {showAllSessions ? '收起会话' : `查看更多会话 (${filtered.length - 8})`}
+            </button>
+          )}
         </div>
       )}
 
@@ -167,18 +178,19 @@ export default function LeftTree() {
                 if (g.children) toggle(g.id)
                 else setSidebarTab(g.id)
               }}
-              className="w-full flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium transition-colors hover:opacity-80"
-              style={{ color: 'var(--text)', letterSpacing: '0.01em' }}
+              className="w-full flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium transition-colors hover:bg-[var(--bg3)]"
+              style={{ color: expanded.has(g.id) || sidebarTab === g.id ? 'var(--text)' : 'var(--text2)' }}
+              title={g.label}
             >
               {g.children ? (expanded.has(g.id) ? <ChevronDown size={10} /> : <ChevronRight size={10} />) : <span className="w-2.5" />}
-              <g.icon size={13} />
-              <span>{g.label}</span>
+              <g.icon size={12} />
+              <span className="truncate">{g.label}</span>
             </button>
             {g.children && expanded.has(g.id) && g.children.map((c) => (
               <button
                 key={c.id}
                 onClick={() => setSidebarTab(c.id)}
-                className="w-full flex items-center gap-1.5 pl-10 pr-3 py-1.5 text-xs transition-colors rounded-sm"
+                className="w-full flex items-center gap-1 pl-8 pr-2 py-1.5 text-xs transition-colors rounded-sm"
                 style={{ color: sidebarTab === c.id ? 'var(--accent)' : 'var(--text2)', background: sidebarTab === c.id ? 'var(--bg3)' : 'transparent' }}
               >
                 <c.icon size={12} />

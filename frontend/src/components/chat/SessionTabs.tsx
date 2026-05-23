@@ -14,14 +14,14 @@ export default function SessionTabs() {
 
   return (
     <div className="flex items-center border-b overflow-x-auto shrink-0 px-1 gap-0.5"
-      style={{ background: 'var(--bg2)', borderColor: 'var(--border)', height: 32 }}>
+      style={{ background: 'var(--bg2)', borderColor: 'var(--border)', height: 28 }}>
       {recent.map((s) => {
         const isActive = s.id === currentSessionId
         return (
           <button
             key={s.id}
             onClick={() => setCurrentSession(s.id)}
-            className="flex items-center gap-1 px-2.5 py-1 rounded-t text-xs transition-colors whitespace-nowrap max-w-[160px] shrink-0"
+            className="flex items-center gap-1 px-2 py-0.5 rounded-t text-[11px] transition-colors whitespace-nowrap max-w-[150px] shrink-0"
             style={{
               background: isActive ? 'var(--bg)' : 'transparent',
               color: isActive ? 'var(--text)' : 'var(--text2)',
@@ -37,7 +37,7 @@ export default function SessionTabs() {
           useChatStore.getState().clearMessages()
           document.dispatchEvent(new CustomEvent('alaric-new-session'))
         }}
-        className="flex items-center justify-center w-7 h-7 rounded text-xs shrink-0 transition-colors"
+        className="flex items-center justify-center w-6 h-6 rounded text-xs shrink-0 transition-colors"
         style={{ color: 'var(--text2)' }}
         title="新会话">
         <Plus size={14} />

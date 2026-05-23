@@ -106,11 +106,11 @@ export default function RightContext() {
   }
 
   return (
-    <aside className="w-[340px] shrink-0 border-l flex flex-col" style={{ background: 'var(--bg2)', borderColor: 'var(--border)' }}>
+    <aside className="w-[288px] shrink-0 border-l flex flex-col" style={{ background: 'var(--bg2)', borderColor: 'var(--border)' }}>
       <div className="flex items-center border-b shrink-0 overflow-x-auto" style={{ borderColor: 'var(--border)' }}>
         {tabs.map(({ id, icon: Icon, label }) => (
           <button key={id} onClick={() => setActiveTab(id)}
-            className="flex items-center gap-1 px-3 py-2 text-xs whitespace-nowrap transition-colors border-b-2 shrink-0"
+            className="flex items-center gap-1 px-2.5 py-1.5 text-xs whitespace-nowrap transition-colors border-b-2 shrink-0"
             style={{ color: activeTab === id ? 'var(--accent)' : 'var(--text2)', borderBottomColor: activeTab === id ? 'var(--accent)' : 'transparent' }}>
             <Icon size={12} />{label}
           </button>

@@ -45,27 +45,27 @@ export default function OnboardingWizard() {
   const current = STEPS[step]
 
   return (
-    <div className="fixed inset-0 z-[180] flex items-center justify-center" style={{ background: 'rgba(0,0,0,0.6)' }}>
-      <div className="w-[420px] max-w-[90vw] rounded-xl overflow-hidden shadow-2xl" style={{ background: 'var(--bg2)', border: '1px solid var(--border)' }}>
+    <div className="fixed inset-0 z-[180] flex items-end justify-end p-4" style={{ background: 'rgba(0,0,0,0.45)' }}>
+      <div className="w-[320px] max-w-[92vw] mr-1 mb-1 rounded-lg overflow-hidden shadow-2xl" style={{ background: 'var(--bg2)', border: '1px solid var(--border)' }}>
         {/* Progress bar */}
-        <div className="flex h-1">
+        <div className="flex h-0.5">
           {STEPS.map((_, i) => (
             <div key={i} className="flex-1 transition-colors" style={{ background: i <= step ? 'var(--accent)' : 'var(--border)' }} />
           ))}
         </div>
 
-        <div className="p-6 text-center">
-          <div className="text-4xl mb-3">{current.icon}</div>
-          <div className="text-lg font-bold mb-2" style={{ color: 'var(--text)' }}>{current.title}</div>
-          <div className="text-sm mb-4" style={{ color: 'var(--text2)' }}>{current.desc}</div>
+        <div className="p-5 text-center">
+          <div className="text-3xl mb-2.5">{current.icon}</div>
+          <div className="text-base font-semibold mb-1.5" style={{ color: 'var(--text)' }}>{current.title}</div>
+          <div className="text-sm mb-3.5" style={{ color: 'var(--text2)' }}>{current.desc}</div>
 
           {/* Task templates (step 2) */}
           {'tasks' in current && current.tasks && (
-            <div className="flex flex-wrap justify-center gap-2 mb-4">
+            <div className="flex flex-wrap justify-center gap-2 mb-3.5">
               {current.tasks.map((t) => (
                 <button key={t.label}
                   onClick={() => { setInput(t.prompt); finish() }}
-                  className="px-3 py-2 rounded-full text-xs font-medium transition-colors hover:opacity-80"
+                  className="px-3 py-1.5 rounded-md text-xs font-medium transition-colors hover:opacity-80"
                   style={{ background: 'var(--bg3)', color: 'var(--text)', border: '1px solid var(--border)' }}>
                   {t.label}
                 </button>

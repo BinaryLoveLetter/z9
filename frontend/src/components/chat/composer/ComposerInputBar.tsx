@@ -33,7 +33,7 @@ export default function ComposerInputBar({
 }: ComposerInputBarProps) {
   const canSend = value.trim() || attachments.length > 0 || hasOpenTabs
   return (
-    <div className="rounded-lg p-2 m-2" style={{ background: 'var(--bg3)' }}>
+    <div className="rounded-xl p-3 m-2" style={{ background: 'var(--bg3)', border: '1px solid var(--border)' }}>
       {attachments.length > 0 && (
         <div className="flex flex-wrap gap-2 mb-2">
           {attachments.map((item, idx) => (
