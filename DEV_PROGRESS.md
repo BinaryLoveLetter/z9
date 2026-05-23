@@ -1,5 +1,23 @@
 # Alaric - 开发进度
 
+### 2026-05-24 - 自动验证重型开关 `/api/start` 回归覆盖
+
+#### Completed
+- 为 Web `/api/start` 自动验证链路补充回归测试，覆盖 `AutoRunHeavyValidation = true` 时会把推荐策略里的重型项交给自动验证 runner。
+- 测试使用真实任务意图和验证策略推导路径，不绕过 `handleStart`，避免只测底层过滤函数。
+- 当前输入“修改前端 UI 后请完整验证构建”会推荐并自动运行 `frontend-lint` 和 `frontend-build`；默认关闭路径已有 `TestHandleStartEmitsValidationSummary` 覆盖只跑轻量检查。
+
+#### Verification
+- `go test -count=1 ./internal/app -run "TestHandleStart(EmitsValidationSummary|IncludesHeavyValidationWhenEnabled)|TestAutoValidationIDs"`
+- `git diff --check`
+
+#### Current position
+- 重型验证开关已完成设置 API、设置页、真实 UI 往返、以及 `/api/start` 后端行为回归覆盖。
+- 下一步建议继续从聊天流事件层做一次检查：确认开启重型验证后前端能展示 `validation_start` 和 `validation_summary` 的重型检查结果。
+
+#### Secret handling
+- 没有写入真实 API key、token、password、bearer value 或 private value。
+
 ### 2026-05-24 - 设置页真实交互烟测与可用性修复
 
 #### Completed

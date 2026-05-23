@@ -307,6 +307,60 @@ func TestHandleStartEmitsValidationSummary(t *testing.T) {
 	}
 }
 
+func TestHandleStartIncludesHeavyValidationWhenEnabled(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+
+	session, err := database.CreateSession(nil, "heavy validation")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	runner := fakeValidationRunner{ids: make(chan []string, 1)}
+	fakeHarness := newFakeWebHarness()
+	fakeHarness.database = database
+	fakeHarness.sessionID = session.ID
+	workingDir := t.TempDir()
+	settings := defaultSettings()
+	settings.AutoRunHeavyValidation = true
+	srv := &webServer{
+		app: &App{
+			DB:              database,
+			Config:          &config.Config{WorkingDir: workingDir, MaxTurns: 3},
+			CommandRegistry: commands.NewRegistry(),
+			CommandServices: &commands.ServiceContext{WorkingDir: workingDir},
+		},
+		settings: settings,
+		newHarness: func(sessionID *string, maxTurns int) (webHarnessRunner, *types.Session, error) {
+			return fakeHarness, session, nil
+		},
+		runValidation: func(workingDir string, timeout time.Duration) webValidationRunner {
+			return runner
+		},
+	}
+	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
+
+	startBody := []byte(fmt.Sprintf(`{"session_id":"%s","message":"修改前端 UI 后请完整验证构建"}`, session.ID))
+	startReq := httptest.NewRequest(http.MethodPost, "/api/start", bytes.NewReader(startBody))
+	startRR := httptest.NewRecorder()
+	srv.handleStart(startRR, startReq)
+	if startRR.Code != http.StatusOK {
+		t.Fatalf("start status: %d body=%s", startRR.Code, startRR.Body.String())
+	}
+
+	select {
+	case ids := <-runner.ids:
+		want := []string{"frontend-lint", "frontend-build"}
+		if !sameStringSet(ids, want) {
+			t.Fatalf("validation ids = %#v, want set %#v", ids, want)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("expected validation runner to be called")
+	}
+}
+
 func TestAutoValidationIDsFiltersToSafeChecks(t *testing.T) {
 	ids := autoValidationIDs(map[string]any{
 		"validation_strategy": map[string]any{
@@ -342,6 +396,23 @@ func TestAutoValidationIDsIncludesHeavyWhenEnabled(t *testing.T) {
 			t.Fatalf("ids = %#v, want %#v", ids, want)
 		}
 	}
+}
+
+func sameStringSet(got []string, want []string) bool {
+	if len(got) != len(want) {
+		return false
+	}
+	counts := make(map[string]int, len(want))
+	for _, v := range got {
+		counts[v]++
+	}
+	for _, v := range want {
+		if counts[v] == 0 {
+			return false
+		}
+		counts[v]--
+	}
+	return true
 }
 
 func validationContains(strategy validationStrategy, id string) bool {
