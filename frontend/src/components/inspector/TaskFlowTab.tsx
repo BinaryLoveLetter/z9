@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { Bot, CheckCircle, ClipboardCheck, Eye, GitBranch, Play, Target } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Bot, CheckCircle, ClipboardCheck, Eye, GitBranch, Loader2, Play, Target } from 'lucide-react'
 import { api } from '../../services/api'
 import { useSettingsStore } from '../../store/settingsStore'
 import { useSessionStore } from '../../store/sessionStore'
@@ -32,22 +32,26 @@ interface FlowStep {
   detail: string
   tab: string
   done: boolean
+  action?: {
+    label: string
+    onClick: () => void
+    running?: boolean
+    disabled?: boolean
+  }
 }
+
+const RELEASE_POLL_MS = 1500
 
 export default function TaskFlowTab() {
   const setSidebarTab = useSettingsStore((s) => s.setSidebarTab)
   const sid = useSessionStore((s) => s.currentSessionId) || ''
   const [status, setStatus] = useState<StatusInfo | null>(null)
   const [releaseRuns, setReleaseRuns] = useState<ReleaseRun[]>([])
+  const [releaseRunning, setReleaseRunning] = useState(false)
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      api.get<StatusInfo>(`/status${sid ? `?session_id=${encodeURIComponent(sid)}` : ''}`)
-        .then(setStatus)
-        .catch(() => {})
-      api.get<ReleaseChecklistResponse>('/release/checklist')
-        .then((data) => setReleaseRuns(data.checklist?.runs || []))
-        .catch(() => {})
+      loadStatus(sid, setStatus, setReleaseRuns)
     }, 0)
     return () => clearTimeout(timer)
   }, [sid])
@@ -58,7 +62,26 @@ export default function TaskFlowTab() {
   const releasePassed = releaseRuns.length > 0 && releaseRuns.every((run) => run.status === 'passed' || run.status === 'skipped')
   const visionReady = !!status?.vision && status.vision.enabled && (status.vision.native_vision || status.vision.adapter_vision || status.vision.supports_images || status.vision.local_fallback)
 
-  const steps: FlowStep[] = [
+  const runReleaseChecks = useCallback(async () => {
+    if (releaseRunning || releaseRuns.length === 0) return
+    setReleaseRunning(true)
+    try {
+      const result = await api.post<ReleaseChecklistResponse>('/release/checklist', {
+        ids: releaseRuns.map((run) => run.definition.id),
+        async: true,
+      })
+      if (result.checklist?.runs) setReleaseRuns(result.checklist.runs)
+      if (result.job_id) {
+        await pollReleaseJob(result.job_id, setReleaseRuns)
+      }
+    } catch {
+      /* ignore */
+    } finally {
+      setReleaseRunning(false)
+    }
+  }, [releaseRunning, releaseRuns])
+
+  const steps = useMemo<FlowStep[]>(() => [
     {
       id: 'plan',
       title: '计划任务',
@@ -79,6 +102,12 @@ export default function TaskFlowTab() {
       detail: releasePassed ? '最近 release checklist 已通过或跳过。' : '运行 release checklist、诊断、测试和健康检查。',
       tab: 'diagnostics',
       done: releasePassed,
+      action: {
+        label: releaseRunning ? '检查中' : '运行检查',
+        onClick: runReleaseChecks,
+        running: releaseRunning,
+        disabled: releaseRuns.length === 0,
+      },
     },
     {
       id: 'visual',
@@ -101,7 +130,7 @@ export default function TaskFlowTab() {
       tab: 'review',
       done: false,
     },
-  ]
+  ], [activeGoal, dirtyCount, latestGoal, releasePassed, releaseRunning, releaseRuns.length, runReleaseChecks, status?.vision, visionReady])
 
   return (
     <div className="p-2 space-y-2">
@@ -116,33 +145,70 @@ export default function TaskFlowTab() {
         {steps.map((step, index) => {
           const Icon = iconForStep(step.id)
           return (
-            <button
-              key={step.id}
-              onClick={() => setSidebarTab(step.tab)}
-              className="w-full text-left rounded-lg p-2 transition-colors hover:opacity-90"
-              style={{ background: 'var(--bg3)' }}
-            >
-              <div className="flex items-start gap-2">
-                <div
-                  className="w-5 h-5 rounded-full flex items-center justify-center shrink-0 text-xs"
-                  style={{ background: step.done ? 'var(--green)' : 'var(--bg)', color: step.done ? '#fff' : 'var(--text2)' }}
-                >
-                  {step.done ? <CheckCircle size={12} /> : index + 1}
-                </div>
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-1.5 text-xs font-medium" style={{ color: 'var(--text)' }}>
-                    <Icon size={12} />
-                    {step.title}
+            <div key={step.id} className="rounded-lg p-2" style={{ background: 'var(--bg3)' }}>
+              <button
+                onClick={() => setSidebarTab(step.tab)}
+                className="w-full text-left transition-colors hover:opacity-90"
+              >
+                <div className="flex items-start gap-2">
+                  <div
+                    className="w-5 h-5 rounded-full flex items-center justify-center shrink-0 text-xs"
+                    style={{ background: step.done ? 'var(--green)' : 'var(--bg)', color: step.done ? '#fff' : 'var(--text2)' }}
+                  >
+                    {step.done ? <CheckCircle size={12} /> : index + 1}
                   </div>
-                  <div className="text-xs mt-0.5" style={{ color: 'var(--text2)' }}>{step.detail}</div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-1.5 text-xs font-medium" style={{ color: 'var(--text)' }}>
+                      <Icon size={12} />
+                      {step.title}
+                    </div>
+                    <div className="text-xs mt-0.5" style={{ color: 'var(--text2)' }}>{step.detail}</div>
+                  </div>
                 </div>
-              </div>
-            </button>
+              </button>
+              {step.action && (
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    step.action?.onClick()
+                  }}
+                  disabled={step.action.disabled || step.action.running}
+                  className="mt-2 flex items-center justify-center gap-1 w-full px-2 py-1 rounded text-xs"
+                  style={{ background: step.action.disabled ? 'var(--bg)' : 'var(--accent)', color: step.action.disabled ? 'var(--text2)' : '#fff', opacity: step.action.running ? 0.7 : 1 }}
+                >
+                  {step.action.running ? <Loader2 size={11} className="animate-spin" /> : <Play size={11} />}
+                  {step.action.label}
+                </button>
+              )}
+            </div>
           )
         })}
       </div>
     </div>
   )
+}
+
+async function loadStatus(
+  sid: string,
+  setStatus: (status: StatusInfo) => void,
+  setReleaseRuns: (runs: ReleaseRun[]) => void,
+) {
+  api.get<StatusInfo>(`/status${sid ? `?session_id=${encodeURIComponent(sid)}` : ''}`)
+    .then(setStatus)
+    .catch(() => {})
+  api.get<ReleaseChecklistResponse>('/release/checklist')
+    .then((data) => setReleaseRuns(data.checklist?.runs || []))
+    .catch(() => {})
+}
+
+async function pollReleaseJob(jobId: string, setReleaseRuns: (runs: ReleaseRun[]) => void) {
+  let active = true
+  while (active) {
+    await new Promise((resolve) => setTimeout(resolve, RELEASE_POLL_MS))
+    const result = await api.get<ReleaseChecklistResponse>(`/release/checklist?job_id=${encodeURIComponent(jobId)}`)
+    if (result.checklist?.runs?.length) setReleaseRuns(result.checklist.runs)
+    if (result.status !== 'running') active = false
+  }
 }
 
 function iconForStep(id: string) {

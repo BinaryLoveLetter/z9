@@ -1,4 +1,22 @@
 # Alaric - 开发进度
+### 2026-05-23 - 任务闭环操作按钮
+
+#### Completed
+- 在任务闭环面板的“验证构建与测试”步骤中加入“运行检查”按钮。
+- 该按钮复用现有 `/api/release/checklist`，支持异步任务轮询，不新增后端链路。
+- 重写任务闭环面板为干净中文，并保留跳转到 Goal、Agent、Health、Changes、Review 的入口。
+
+#### Verification
+- `cd frontend && npm run lint`
+- `cd frontend && npm run build`
+
+#### Current position
+- 任务闭环面板已经从纯导航升级为可直接触发验证检查。
+- 下一步可以继续补视觉分析快捷入口和完成后建议动作。
+
+#### Secret handling
+- 没有写入真实 API key、token、password、bearer value 或 private value。
+
 ### 2026-05-23 - 任务闭环向导
 
 #### Completed
