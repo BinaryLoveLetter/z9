@@ -20,6 +20,24 @@ type DesktopTool struct {
 	vision  types.VisionService
 }
 
+type desktopActionObservation struct {
+	Window   *desktop.Window          `json:"window,omitempty"`
+	Image    *desktopObservationImage `json:"image,omitempty"`
+	Vision   *types.VisionObservation `json:"vision,omitempty"`
+	Mode     string                   `json:"mode,omitempty"`
+	Success  bool                     `json:"success"`
+	artifact *types.ImageArtifact
+}
+
+type desktopObservationImage struct {
+	ID        string `json:"id"`
+	MimeType  string `json:"mime_type"`
+	Width     int    `json:"width,omitempty"`
+	Height    int    `json:"height,omitempty"`
+	Source    string `json:"source,omitempty"`
+	CreatedAt int64  `json:"created_at,omitempty"`
+}
+
 func NewDesktopTool() *DesktopTool {
 	return &DesktopTool{
 		BaseTool: NewBaseTool("desktop", "Desktop observation and low-risk input: list windows, inspect the active window, capture screenshots, analyze screenshots, and request approved input actions.", false, false, schema.DesktopToolSchema),
@@ -109,10 +127,18 @@ func (t *DesktopTool) Execute(ctx context.Context, input map[string]any, tc type
 		if err != nil {
 			return types.ToolResult{Error: err.Error(), IsError: true, ToolCallID: tc.CallID}, nil
 		}
-		return jsonToolResult(tc.CallID, map[string]any{
+		out := map[string]any{
 			"window": win,
 			"click":  map[string]any{"x": x, "y": y},
-		})
+		}
+		obs, err := t.observeAfterAction(ctx, input, &win)
+		if err != nil {
+			return types.ToolResult{Error: err.Error(), IsError: true, ToolCallID: tc.CallID}, nil
+		}
+		if obs != nil {
+			out["observation"] = obs
+		}
+		return jsonToolResultWithObservation(tc.CallID, out, obs)
 	case "type_text":
 		handle := getString(input, "handle")
 		text := getString(input, "text")
@@ -124,7 +150,17 @@ func (t *DesktopTool) Execute(ctx context.Context, input map[string]any, tc type
 		if err := t.service.TypeText(text); err != nil {
 			return types.ToolResult{Error: err.Error(), IsError: true, ToolCallID: tc.CallID}, nil
 		}
-		return types.ToolResult{Content: fmt.Sprintf("typed %d characters", len([]rune(text))), ToolCallID: tc.CallID}, nil
+		out := map[string]any{
+			"typed_characters": len([]rune(text)),
+		}
+		obs, err := t.observeAfterAction(ctx, input, nil)
+		if err != nil {
+			return types.ToolResult{Error: err.Error(), IsError: true, ToolCallID: tc.CallID}, nil
+		}
+		if obs != nil {
+			out["observation"] = obs
+		}
+		return jsonToolResultWithObservation(tc.CallID, out, obs)
 	case "hotkey":
 		keys := getString(input, "keys")
 		if desktop.IsDangerousHotkey(keys) {
@@ -133,13 +169,29 @@ func (t *DesktopTool) Execute(ctx context.Context, input map[string]any, tc type
 		if err := t.service.Hotkey(keys); err != nil {
 			return types.ToolResult{Error: err.Error(), IsError: true, ToolCallID: tc.CallID}, nil
 		}
-		return types.ToolResult{Content: "pressed hotkey: " + keys, ToolCallID: tc.CallID}, nil
+		out := map[string]any{"pressed_hotkey": keys}
+		obs, err := t.observeAfterAction(ctx, input, nil)
+		if err != nil {
+			return types.ToolResult{Error: err.Error(), IsError: true, ToolCallID: tc.CallID}, nil
+		}
+		if obs != nil {
+			out["observation"] = obs
+		}
+		return jsonToolResultWithObservation(tc.CallID, out, obs)
 	case "scroll":
 		win, err := t.service.ScrollWindow(getString(input, "handle"), getInt(input, "delta"))
 		if err != nil {
 			return types.ToolResult{Error: err.Error(), IsError: true, ToolCallID: tc.CallID}, nil
 		}
-		return jsonToolResult(tc.CallID, win)
+		out := map[string]any{"window": win, "scroll": map[string]any{"delta": getInt(input, "delta")}}
+		obs, err := t.observeAfterAction(ctx, input, &win)
+		if err != nil {
+			return types.ToolResult{Error: err.Error(), IsError: true, ToolCallID: tc.CallID}, nil
+		}
+		if obs != nil {
+			out["observation"] = obs
+		}
+		return jsonToolResultWithObservation(tc.CallID, out, obs)
 	case "wait":
 		ms := getInt(input, "duration_ms")
 		if ms <= 0 {
@@ -151,6 +203,101 @@ func (t *DesktopTool) Execute(ctx context.Context, input map[string]any, tc type
 		return types.ToolResult{Content: fmt.Sprintf("waited %d ms", ms), ToolCallID: tc.CallID}, nil
 	default:
 		return types.ToolResult{Error: "unknown desktop action: " + action, IsError: true, ToolCallID: tc.CallID}, nil
+	}
+}
+
+func (t *DesktopTool) observeAfterAction(ctx context.Context, input map[string]any, win *desktop.Window) (*desktopActionObservation, error) {
+	if !getBool(input, "observe_after") && !getBool(input, "analyze_after") {
+		return nil, nil
+	}
+	target := strings.ToLower(strings.TrimSpace(getString(input, "observe_target")))
+	if target == "" {
+		target = "active"
+	}
+	image, err := t.captureObservation(target, input, win)
+	if err != nil {
+		return nil, err
+	}
+	obs := &desktopActionObservation{
+		Mode:     "screenshot",
+		Image:    desktopObservationImageFromArtifact(image),
+		artifact: &image,
+		Success:  true,
+	}
+	if getBool(input, "analyze_after") {
+		service := t.vision
+		if service == nil {
+			service = NewFallbackVisionService()
+		}
+		prompt := strings.TrimSpace(getString(input, "observe_prompt"))
+		if prompt == "" {
+			prompt = "Verify whether the previous desktop action succeeded. Report visible UI state, text changes, layout issues, and any remaining risk."
+		}
+		v, err := service.Analyze(ctx, image, prompt, types.VisionOptions{Detail: getString(input, "observe_detail")})
+		if err != nil {
+			return nil, err
+		}
+		obs.Mode = "screenshot_analyze"
+		obs.Vision = &v
+	}
+	return obs, nil
+}
+
+func (t *DesktopTool) captureObservation(target string, input map[string]any, win *desktop.Window) (types.ImageArtifact, error) {
+	switch target {
+	case "window":
+		handle := getString(input, "observe_handle")
+		if handle == "" && win != nil {
+			handle = win.Handle
+		}
+		shot, err := t.service.CaptureWindow(handle)
+		if err != nil {
+			return types.ImageArtifact{}, err
+		}
+		return imageArtifactFromShot(shot), nil
+	case "screen", "fullscreen":
+		shot, err := t.service.CaptureScreen()
+		if err != nil {
+			return types.ImageArtifact{}, err
+		}
+		return imageArtifactFromShot(shot), nil
+	default:
+		if win != nil && win.Handle != "" {
+			shot, err := t.service.CaptureWindow(win.Handle)
+			if err != nil {
+				return types.ImageArtifact{}, err
+			}
+			return imageArtifactFromShot(shot), nil
+		}
+		shot, err := t.service.CaptureWindow("active")
+		if err != nil {
+			return types.ImageArtifact{}, err
+		}
+		return imageArtifactFromShot(shot), nil
+	}
+}
+
+func imageArtifactFromShot(shot desktop.Screenshot) types.ImageArtifact {
+	sum := sha256.Sum256(shot.PNG)
+	return types.ImageArtifact{
+		ID:        "desktop_" + hex.EncodeToString(sum[:8]),
+		MimeType:  shot.MimeType,
+		DataURL:   "data:" + shot.MimeType + ";base64," + base64.StdEncoding.EncodeToString(shot.PNG),
+		Width:     shot.Width,
+		Height:    shot.Height,
+		Source:    shot.Source,
+		CreatedAt: shot.CreatedAt.Unix(),
+	}
+}
+
+func desktopObservationImageFromArtifact(image types.ImageArtifact) *desktopObservationImage {
+	return &desktopObservationImage{
+		ID:        image.ID,
+		MimeType:  image.MimeType,
+		Width:     image.Width,
+		Height:    image.Height,
+		Source:    image.Source,
+		CreatedAt: image.CreatedAt,
 	}
 }
 
@@ -174,16 +321,7 @@ func (t *DesktopTool) capture(input map[string]any) (types.ImageArtifact, error)
 	if err != nil {
 		return types.ImageArtifact{}, err
 	}
-	sum := sha256.Sum256(shot.PNG)
-	return types.ImageArtifact{
-		ID:        "desktop_" + hex.EncodeToString(sum[:8]),
-		MimeType:  shot.MimeType,
-		DataURL:   "data:" + shot.MimeType + ";base64," + base64.StdEncoding.EncodeToString(shot.PNG),
-		Width:     shot.Width,
-		Height:    shot.Height,
-		Source:    shot.Source,
-		CreatedAt: shot.CreatedAt.Unix(),
-	}, nil
+	return imageArtifactFromShot(shot), nil
 }
 
 func jsonToolResult(callID string, value any) (types.ToolResult, error) {
@@ -192,4 +330,18 @@ func jsonToolResult(callID string, value any) (types.ToolResult, error) {
 		return types.ToolResult{Error: err.Error(), IsError: true, ToolCallID: callID}, nil
 	}
 	return types.ToolResult{Content: string(data), ToolCallID: callID}, nil
+}
+
+func jsonToolResultWithObservation(callID string, value any, obs *desktopActionObservation) (types.ToolResult, error) {
+	result, err := jsonToolResult(callID, value)
+	if err != nil || obs == nil {
+		return result, err
+	}
+	if obs.artifact != nil {
+		result.Images = []types.ImageArtifact{*obs.artifact}
+	}
+	if obs.Vision != nil {
+		result.Vision = obs.Vision
+	}
+	return result, nil
 }

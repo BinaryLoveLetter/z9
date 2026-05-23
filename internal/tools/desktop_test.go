@@ -40,6 +40,20 @@ func (s fakeDesktopService) ScrollWindow(handle string, delta int) (desktop.Wind
 }
 func (s fakeDesktopService) Wait(durationMS int) error { return s.err }
 
+type fakeVisionService struct{}
+
+func (fakeVisionService) Analyze(ctx context.Context, image types.ImageArtifact, prompt string, opts types.VisionOptions) (types.VisionObservation, error) {
+	return types.VisionObservation{
+		Mode:       "test_vision",
+		Summary:    "verified after action",
+		Confidence: "high",
+	}, nil
+}
+
+func (fakeVisionService) Capabilities() types.VisionCapabilities {
+	return types.VisionCapabilities{Enabled: true, Mode: "test_vision", SupportsImages: true}
+}
+
 func TestDesktopToolListWindows(t *testing.T) {
 	tool := NewDesktopTool()
 	tool.service = fakeDesktopService{windows: []desktop.Window{{Handle: "0x1", Title: "Editor", Active: true}}}
@@ -118,6 +132,73 @@ func TestDesktopToolMetadataIncludesPhase2Actions(t *testing.T) {
 		if !strings.Contains(actionDescription, action) {
 			t.Fatalf("expected action %q in desktop schema description: %s", action, actionDescription)
 		}
+	}
+}
+
+func TestDesktopToolClickCanObserveAfterAction(t *testing.T) {
+	tool := NewDesktopTool()
+	tool.service = fakeDesktopService{
+		active: desktop.Window{Handle: "0x1", Title: "Editor", Active: true},
+		shot: desktop.Screenshot{
+			PNG:       tinyPNG,
+			MimeType:  "image/png",
+			Width:     1,
+			Height:    1,
+			Source:    "desktop.test",
+			CreatedAt: time.Unix(1, 0),
+		},
+	}
+	result, err := tool.Execute(context.Background(), map[string]any{
+		"action":        "click",
+		"handle":        "0x1",
+		"x":             1,
+		"y":             1,
+		"observe_after": true,
+	}, types.ToolContext{})
+	if err != nil {
+		t.Fatalf("execute: %v", err)
+	}
+	if result.IsError {
+		t.Fatalf("unexpected error: %s", result.Error)
+	}
+	if len(result.Images) != 1 || result.Images[0].Source != "desktop.test" {
+		t.Fatalf("expected observation image, got %#v", result.Images)
+	}
+	if !strings.Contains(result.Content, `"observation"`) {
+		t.Fatalf("expected observation in content: %s", result.Content)
+	}
+}
+
+func TestDesktopToolTypeCanAnalyzeAfterAction(t *testing.T) {
+	tool := NewDesktopTool()
+	tool.service = fakeDesktopService{
+		active: desktop.Window{Handle: "0x1", Title: "Editor", Active: true},
+		shot: desktop.Screenshot{
+			PNG:       tinyPNG,
+			MimeType:  "image/png",
+			Width:     1,
+			Height:    1,
+			Source:    "desktop.test",
+			CreatedAt: time.Unix(1, 0),
+		},
+	}
+	tool.SetVisionService(fakeVisionService{})
+	result, err := tool.Execute(context.Background(), map[string]any{
+		"action":        "type_text",
+		"text":          "hello",
+		"analyze_after": true,
+	}, types.ToolContext{})
+	if err != nil {
+		t.Fatalf("execute: %v", err)
+	}
+	if result.IsError {
+		t.Fatalf("unexpected error: %s", result.Error)
+	}
+	if len(result.Images) != 1 {
+		t.Fatalf("expected observation image, got %#v", result.Images)
+	}
+	if result.Vision == nil || result.Vision.Mode != "test_vision" {
+		t.Fatalf("expected vision observation, got %#v", result.Vision)
 	}
 }
 

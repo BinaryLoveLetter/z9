@@ -306,6 +306,12 @@ var DesktopToolSchema = []Field{
 	{Name: "keys", Type: TypeString, Description: "快捷键组合"},
 	{Name: "delta", Type: TypeNumber, Description: "滚动增量"},
 	{Name: "duration_ms", Type: TypeNumber, Description: "等待时长（毫秒）"},
+	{Name: "observe_after", Type: TypeBoolean, Description: "动作执行后是否自动截图观察"},
+	{Name: "analyze_after", Type: TypeBoolean, Description: "动作执行后是否自动截图并进行视觉分析"},
+	{Name: "observe_target", Type: TypeString, Description: "动作后观察目标: active/window/screen/fullscreen"},
+	{Name: "observe_handle", Type: TypeString, Description: "动作后观察窗口句柄"},
+	{Name: "observe_prompt", Type: TypeString, Description: "动作后视觉分析提示词"},
+	{Name: "observe_detail", Type: TypeString, Description: "动作后 Vision detail: low/high/auto"},
 	{Name: "prompt", Type: TypeString, Description: "截图分析提示词"},
 	{Name: "detail", Type: TypeString, Description: "Vision detail: low/high/auto"},
 }

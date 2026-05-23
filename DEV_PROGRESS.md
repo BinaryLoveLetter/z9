@@ -3044,3 +3044,26 @@
 
 #### Secret handling
 - 未写入真实 API key、token、password、bearer value 或 private value。
+
+### 2026-05-24 - 桌面自动化 Phase 3 最小观察闭环
+
+#### Completed
+- 为 `desktop` 输入动作增加动作后观察能力：`click`、`type_text`、`hotkey`、`scroll` 支持 `observe_after` 自动截图。
+- 增加 `analyze_after`，动作后可直接复用 VisionService 对截图做语义分析，用于判断操作是否成功。
+- 动作后截图通过标准 `Images` artifact 返回，JSON 内容只保留轻量图片元数据，避免把完整 base64 图片塞进文本输出。
+- 补充 `observe_target`、`observe_handle`、`observe_prompt`、`observe_detail` 等参数 schema，支持目标窗口或全屏观察。
+- 增加回归测试，覆盖动作后截图返回和动作后视觉分析返回。
+
+#### Verification
+- `go test ./internal/tools ./internal/schema`
+- `cd frontend && npm run build`
+- `go test ./internal/desktop ./internal/app`
+- `go test ./...`
+- `git diff --check`
+
+#### Current position
+- 桌面自动化已从 Phase 2 的低风险输入推进到 Phase 3 的最小“执行后观察/验证”闭环。
+- 下一步建议继续补“连续失败自动暂停”和“审计事件记录”，让多步桌面操作具备更强的企业级治理边界。
+
+#### Secret handling
+- 未写入真实 API key、token、password、bearer value 或 private value。
