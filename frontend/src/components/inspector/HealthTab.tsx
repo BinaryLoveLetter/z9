@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Activity, AlertTriangle, AlertCircle, GitBranch, DollarSign, Eye } from 'lucide-react'
+import { Activity, AlertTriangle, AlertCircle, GitBranch, DollarSign, Eye, Camera, Loader2 } from 'lucide-react'
 import { api } from '../../services/api'
 import { useSessionStore } from '../../store/sessionStore'
 import Skeleton from '../common/Skeleton'
@@ -24,6 +24,21 @@ interface VisionStatus {
   local_fallback: boolean
   supports_images: boolean
   status: string
+}
+
+interface VisionAnalyzeResponse {
+  ok: boolean
+  content?: string
+  vision?: {
+    mode: string
+    summary: string
+    confidence?: string
+    text_seen?: string[]
+    ui_elements?: string[]
+    layout_issues?: string[]
+    risk_flags?: string[]
+    suggested_actions?: string[]
+  }
 }
 
 const RELEASE_POLL_MS = 1500
@@ -239,10 +254,36 @@ function KVBadge({ label, value, color }: { label: string; value: number; color:
 }
 
 function VisionPanel({ vision }: { vision: VisionStatus }) {
+  const [url, setURL] = useState('')
+  const [prompt, setPrompt] = useState('Check visible UI state, layout issues, text overflow, and blank areas.')
+  const [running, setRunning] = useState(false)
+  const [result, setResult] = useState<VisionAnalyzeResponse | null>(null)
+  const [error, setError] = useState('')
   const active = vision.enabled && (vision.native_vision || vision.adapter_vision || vision.supports_images)
   const modeLabel = vision.adapter_vision ? 'adapter' : vision.native_vision ? 'native' : vision.local_fallback ? 'fallback' : vision.mode || 'unknown'
   const color = active ? 'var(--green)' : vision.local_fallback ? 'var(--orange)' : 'var(--text2)'
   const target = [vision.provider, vision.model].filter(Boolean).join(' / ') || 'not configured'
+  const canRun = url.trim().length > 0 && !running
+
+  const analyze = async () => {
+    const targetURL = url.trim()
+    if (!targetURL) return
+    setRunning(true)
+    setError('')
+    setResult(null)
+    try {
+      const response = await api.post<VisionAnalyzeResponse>('/vision/analyze', {
+        url: targetURL,
+        prompt,
+        detail: vision.adapter_vision ? 'high' : 'auto',
+      })
+      setResult(response)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'vision analyze failed')
+    } finally {
+      setRunning(false)
+    }
+  }
 
   return (
     <div>
@@ -260,6 +301,46 @@ function VisionPanel({ vision }: { vision: VisionStatus }) {
           <span className="truncate text-right" style={{ color: 'var(--text)', fontFamily: 'var(--font-mono)', fontSize: '11px', maxWidth: 180 }}>{target}</span>
         </div>
         <div style={{ color: 'var(--text2)', fontSize: '11px' }}>{vision.status || 'vision status unavailable'}</div>
+        <div className="pt-1 space-y-1">
+          <input
+            value={url}
+            onChange={(e) => setURL(e.target.value)}
+            placeholder="https://example.com"
+            className="w-full px-2 py-1.5 rounded text-xs border-none outline-none"
+            style={{ background: 'var(--bg)', color: 'var(--text)' }}
+          />
+          <div className="flex gap-1.5">
+            <input
+              value={prompt}
+              onChange={(e) => setPrompt(e.target.value)}
+              className="flex-1 px-2 py-1.5 rounded text-xs border-none outline-none"
+              style={{ background: 'var(--bg)', color: 'var(--text)' }}
+            />
+            <button
+              type="button"
+              onClick={analyze}
+              disabled={!canRun}
+              title="Analyze screenshot"
+              className="p-1.5 rounded transition-opacity disabled:opacity-40"
+              style={{ background: 'var(--accent)', color: '#fff' }}
+            >
+              {running ? <Loader2 size={13} className="animate-spin" /> : <Camera size={13} />}
+            </button>
+          </div>
+        </div>
+        {error && <div style={{ color: 'var(--red)', fontSize: '11px' }}>{error}</div>}
+        {result?.vision && (
+          <div className="rounded p-2 space-y-1" style={{ background: 'var(--bg)' }}>
+            <div className="flex items-center justify-between gap-2">
+              <span style={{ color: 'var(--text2)' }}>Result</span>
+              <span style={{ color: 'var(--text2)', fontFamily: 'var(--font-mono)', fontSize: '10px' }}>{result.vision.mode}</span>
+            </div>
+            <div style={{ color: 'var(--text)', fontSize: '11px', whiteSpace: 'pre-wrap' }}>{result.vision.summary || result.content}</div>
+            {result.vision.risk_flags && result.vision.risk_flags.length > 0 && (
+              <div style={{ color: 'var(--orange)', fontSize: '11px' }}>{result.vision.risk_flags.join(', ')}</div>
+            )}
+          </div>
+        )}
       </div>
     </div>
   )

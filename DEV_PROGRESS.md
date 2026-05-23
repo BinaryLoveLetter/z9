@@ -1,5 +1,23 @@
 # Alaric - 开发进度
 
+### 2026-05-23 - Vision Phase 3: Health panel analyze control
+
+#### Completed
+- Added a visible Vision analyze control to the Web Health panel.
+- Users can enter a URL, adjust the prompt, run screenshot analysis, and see the returned mode, summary, and risk flags.
+- The control calls the new `/api/vision/analyze` endpoint and preserves adapter/fallback behavior from the backend.
+
+#### Verification
+- `cd frontend && npm run lint`
+- `cd frontend && npm run build`
+
+#### Current position
+- Vision Phase 3 now has status visibility, a Web API entry, and a visible UI control for user testing.
+- Remaining planned work: add visual smoke checks to the release checklist and optionally broaden provider adapters beyond OpenAI-compatible endpoints.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
+
 ### 2026-05-23 - Vision Phase 3: Web screenshot analyze entry
 
 #### Completed
