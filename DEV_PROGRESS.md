@@ -1,4 +1,21 @@
 # Alaric - 开发进度
+### 2026-05-23 - Codex-like 少 UI 强编排方案
+
+#### Completed
+- 新增 `docs/codex-like-orchestration-plan.md`，记录少 UI、强编排的后续优化方向。
+- 明确后续不再通过大量前端标签承载能力，而是优先做任务意图识别、自动验证策略、执行摘要事件和隐藏式多 Agent。
+- 在 `docs/INDEX.md` 中加入新方案文档入口。
+
+#### Verification
+- 文档内容审查。
+
+#### Current position
+- 后续优化方向已经从“前端铺功能”调整为“统一输入 + 后端编排 + 最小审查 UI”。
+- 下一步建议从任务意图识别和自动验证策略开始实现。
+
+#### Secret handling
+- 没有写入真实 API key、token、password、bearer value 或 private value。
+
 ### 2026-05-23 - 前端收敛：撤回任务闭环入口
 
 #### Completed
