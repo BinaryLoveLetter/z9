@@ -26,6 +26,12 @@ func (s fakeDesktopService) CaptureWindow(handle string) (desktop.Screenshot, er
 	return s.shot, s.err
 }
 func (s fakeDesktopService) CaptureScreen() (desktop.Screenshot, error) { return s.shot, s.err }
+func (s fakeDesktopService) FocusWindow(handle string) (desktop.Window, error) { return s.active, s.err }
+func (s fakeDesktopService) ClickWindow(handle string, x, y int) (desktop.Window, error) { return s.active, s.err }
+func (s fakeDesktopService) TypeText(text string) error { return s.err }
+func (s fakeDesktopService) Hotkey(keys string) error { return s.err }
+func (s fakeDesktopService) ScrollWindow(handle string, delta int) (desktop.Window, error) { return s.active, s.err }
+func (s fakeDesktopService) Wait(durationMS int) error { return s.err }
 
 func TestDesktopToolListWindows(t *testing.T) {
 	tool := NewDesktopTool()
@@ -65,6 +71,19 @@ func TestDesktopToolScreenshotReturnsImage(t *testing.T) {
 	}
 	if len(result.Images) != 1 || result.Images[0].Source != "desktop.test" || result.Images[0].Width != 1 {
 		t.Fatalf("expected image artifact, got %#v", result.Images)
+	}
+}
+
+func TestDesktopToolInputActionsRequireApproval(t *testing.T) {
+	tool := NewDesktopTool()
+	if got := tool.CheckPermissions(map[string]any{"action": "click"}, types.ToolContext{}); got.Behavior != "ask" {
+		t.Fatalf("click should require approval, got %#v", got)
+	}
+	if got := tool.CheckPermissions(map[string]any{"action": "hotkey", "keys": "Alt+F4"}, types.ToolContext{}); got.Behavior != "deny" {
+		t.Fatalf("dangerous hotkey should be denied, got %#v", got)
+	}
+	if got := tool.CheckPermissions(map[string]any{"action": "wait"}, types.ToolContext{}); got.Behavior != "allow" {
+		t.Fatalf("wait should be allowed, got %#v", got)
 	}
 }
 

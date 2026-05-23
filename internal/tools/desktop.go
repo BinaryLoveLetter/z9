@@ -35,6 +35,23 @@ func (t *DesktopTool) SetVisionService(service types.VisionService) {
 	t.vision = service
 }
 
+func (t *DesktopTool) CheckPermissions(input map[string]any, ctx types.ToolContext) types.PermissionDecision {
+	action := strings.ToLower(strings.TrimSpace(getString(input, "action")))
+	switch action {
+	case "list_windows", "active_window", "screenshot", "screenshot_analyze", "wait":
+		return types.PermissionDecision{Behavior: "allow", Reason: "read-only desktop action"}
+	case "focus_window", "click", "type_text", "scroll":
+		return types.PermissionDecision{Behavior: "ask", Reason: "desktop input action requires confirmation"}
+	case "hotkey":
+		if desktop.IsDangerousHotkey(getString(input, "keys")) {
+			return types.PermissionDecision{Behavior: "deny", Reason: "dangerous desktop hotkey"}
+		}
+		return types.PermissionDecision{Behavior: "ask", Reason: "desktop hotkey requires confirmation"}
+	default:
+		return types.PermissionDecision{Behavior: "deny", Reason: "unknown desktop action"}
+	}
+}
+
 func (t *DesktopTool) Execute(ctx context.Context, input map[string]any, tc types.ToolContext) (types.ToolResult, error) {
 	action := strings.ToLower(strings.TrimSpace(getString(input, "action")))
 	switch action {
@@ -79,6 +96,59 @@ func (t *DesktopTool) Execute(ctx context.Context, input map[string]any, tc type
 			Vision:     &obs,
 			ToolCallID: tc.CallID,
 		}, nil
+	case "focus_window":
+		win, err := t.service.FocusWindow(getString(input, "handle"))
+		if err != nil {
+			return types.ToolResult{Error: err.Error(), IsError: true, ToolCallID: tc.CallID}, nil
+		}
+		return jsonToolResult(tc.CallID, win)
+	case "click":
+		x := getInt(input, "x")
+		y := getInt(input, "y")
+		win, err := t.service.ClickWindow(getString(input, "handle"), x, y)
+		if err != nil {
+			return types.ToolResult{Error: err.Error(), IsError: true, ToolCallID: tc.CallID}, nil
+		}
+		return jsonToolResult(tc.CallID, map[string]any{
+			"window": win,
+			"click":   map[string]any{"x": x, "y": y},
+		})
+	case "type_text":
+		handle := getString(input, "handle")
+		text := getString(input, "text")
+		if handle != "" {
+			if _, err := t.service.FocusWindow(handle); err != nil {
+				return types.ToolResult{Error: err.Error(), IsError: true, ToolCallID: tc.CallID}, nil
+			}
+		}
+		if err := t.service.TypeText(text); err != nil {
+			return types.ToolResult{Error: err.Error(), IsError: true, ToolCallID: tc.CallID}, nil
+		}
+		return types.ToolResult{Content: fmt.Sprintf("typed %d characters", len([]rune(text))), ToolCallID: tc.CallID}, nil
+	case "hotkey":
+		keys := getString(input, "keys")
+		if desktop.IsDangerousHotkey(keys) {
+			return types.ToolResult{Error: "dangerous hotkey denied: " + keys, IsError: true, ToolCallID: tc.CallID}, nil
+		}
+		if err := t.service.Hotkey(keys); err != nil {
+			return types.ToolResult{Error: err.Error(), IsError: true, ToolCallID: tc.CallID}, nil
+		}
+		return types.ToolResult{Content: "pressed hotkey: " + keys, ToolCallID: tc.CallID}, nil
+	case "scroll":
+		win, err := t.service.ScrollWindow(getString(input, "handle"), getInt(input, "delta"))
+		if err != nil {
+			return types.ToolResult{Error: err.Error(), IsError: true, ToolCallID: tc.CallID}, nil
+		}
+		return jsonToolResult(tc.CallID, win)
+	case "wait":
+		ms := getInt(input, "duration_ms")
+		if ms <= 0 {
+			ms = 500
+		}
+		if err := t.service.Wait(ms); err != nil {
+			return types.ToolResult{Error: err.Error(), IsError: true, ToolCallID: tc.CallID}, nil
+		}
+		return types.ToolResult{Content: fmt.Sprintf("waited %d ms", ms), ToolCallID: tc.CallID}, nil
 	default:
 		return types.ToolResult{Error: "unknown desktop action: " + action, IsError: true, ToolCallID: tc.CallID}, nil
 	}

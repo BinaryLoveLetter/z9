@@ -3002,3 +3002,25 @@
 
 #### Secret handling
 - 本轮未写入任何真实 API Key、token、密码或私密值。
+
+### 2026-05-24 - Desktop automation Phase 2: low-risk input actions
+
+#### Completed
+- 在 `internal/desktop` Windows 实现中新增了窗口聚焦、窗口内点击、文本输入、快捷键、滚动和等待动作。
+- 为桌面输入动作增加了危险热键拦截，`Alt+F4`、`Win+L`、`Win+R`、`Ctrl+Alt+Delete`、`Ctrl+Shift+Esc` 默认拒绝。
+- 将 `desktop` 工具权限策略改为“读动作允许、输入动作默认审批、危险快捷键直接拒绝”。
+- 补齐桌面输入动作的单测，以及 `desktop` 状态语义的回归测试。
+
+#### Verification
+- `go test ./internal/desktop ./internal/tools`
+- `go test ./internal/app`
+- `go test ./...`
+- `cd frontend && npm run build`
+
+#### Current position
+- 桌面能力已从“只读观察”推进到“观察 + 低风险输入动作”。
+- 仍待推进：截图后结果校验、连续失败自动暂停、审计日志、窗口白名单/黑名单的更细策略、危险动作分级审批。
+- 推荐下一步：实现 Phase 3 的观测-执行-验证闭环，加入动作后截图校验和失败回退。
+
+#### Secret handling
+- 本轮未写入任何真实 API Key、token、密码或私密值。

@@ -84,16 +84,18 @@ func newPlatformService() Service {
 
 func (platformService) Capabilities() Capabilities {
 	return Capabilities{
-		Available:       true,
-		Platform:        runtime.GOOS,
-		ReadOnly:        true,
-		CanListWindows:  true,
-		CanActiveWindow: true,
-		CanScreenshot:   true,
-		CanAnalyze:      true,
-		Actions:         []string{"list_windows", "active_window", "screenshot", "screenshot_analyze"},
-		DeniedProcesses: DeniedProcessNames(),
-		Status:          "desktop observation is available in read-only mode",
+		Available:        true,
+		Platform:         runtime.GOOS,
+		ReadOnly:         false,
+		CanListWindows:   true,
+		CanActiveWindow:  true,
+		CanScreenshot:    true,
+		CanAnalyze:       true,
+		CanInputActions:  true,
+		RequiresApproval: true,
+		Actions:          []string{"list_windows", "active_window", "screenshot", "screenshot_analyze", "focus_window", "click", "type_text", "hotkey", "scroll", "wait"},
+		DeniedProcesses:  DeniedProcessNames(),
+		Status:           "desktop observation and low-risk input actions are available; input actions require approval",
 	}
 }
 

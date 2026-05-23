@@ -39,17 +39,19 @@ type Screenshot struct {
 }
 
 type Capabilities struct {
-	Available       bool     `json:"available"`
-	Platform        string   `json:"platform"`
-	ReadOnly        bool     `json:"read_only"`
-	CanListWindows  bool     `json:"can_list_windows"`
-	CanActiveWindow bool     `json:"can_active_window"`
-	CanScreenshot   bool     `json:"can_screenshot"`
-	CanAnalyze      bool     `json:"can_analyze"`
-	Actions         []string `json:"actions"`
-	DeniedProcesses []string `json:"denied_processes"`
-	Status          string   `json:"status"`
-	Error           string   `json:"error,omitempty"`
+	Available        bool     `json:"available"`
+	Platform         string   `json:"platform"`
+	ReadOnly         bool     `json:"read_only"`
+	CanListWindows   bool     `json:"can_list_windows"`
+	CanActiveWindow  bool     `json:"can_active_window"`
+	CanScreenshot    bool     `json:"can_screenshot"`
+	CanAnalyze       bool     `json:"can_analyze"`
+	CanInputActions  bool     `json:"can_input_actions"`
+	RequiresApproval bool     `json:"requires_approval"`
+	Actions          []string `json:"actions"`
+	DeniedProcesses  []string `json:"denied_processes"`
+	Status           string   `json:"status"`
+	Error            string   `json:"error,omitempty"`
 }
 
 type Service interface {
@@ -58,4 +60,10 @@ type Service interface {
 	ActiveWindow() (Window, error)
 	CaptureWindow(handle string) (Screenshot, error)
 	CaptureScreen() (Screenshot, error)
+	FocusWindow(handle string) (Window, error)
+	ClickWindow(handle string, x, y int) (Window, error)
+	TypeText(text string) error
+	Hotkey(keys string) error
+	ScrollWindow(handle string, delta int) (Window, error)
+	Wait(durationMS int) error
 }

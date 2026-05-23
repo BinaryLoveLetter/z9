@@ -1138,7 +1138,7 @@ func TestHandleStatus(t *testing.T) {
 	if !got.Vision.Enabled || !got.Vision.LocalFallback || got.Vision.Mode != "local_fallback" {
 		t.Fatalf("expected local fallback vision status, got %#v", got.Vision)
 	}
-	if got.Desktop.Platform == "" || !got.Desktop.ReadOnly {
+	if got.Desktop.Platform == "" || !got.Desktop.Available || !got.Desktop.CanInputActions || !got.Desktop.RequiresApproval {
 		t.Fatalf("expected desktop capabilities, got %#v", got.Desktop)
 	}
 	if len(got.Commands) == 0 {

@@ -43,3 +43,21 @@ func CheckWindowAllowed(win Window) error {
 	}
 	return nil
 }
+
+func IsDangerousHotkey(keys string) bool {
+	switch normalizeHotkey(keys) {
+	case "alt+f4", "win+l", "win+r", "ctrl+alt+delete", "ctrl+shift+esc":
+		return true
+	default:
+		return false
+	}
+}
+
+func normalizeHotkey(keys string) string {
+	keys = strings.ToLower(strings.TrimSpace(keys))
+	keys = strings.ReplaceAll(keys, " ", "")
+	keys = strings.ReplaceAll(keys, "windows", "win")
+	keys = strings.ReplaceAll(keys, "cmd", "win")
+	keys = strings.ReplaceAll(keys, "control", "ctrl")
+	return keys
+}
