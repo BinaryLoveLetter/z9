@@ -43,6 +43,22 @@ func (t *BrowserTool) SetVisionService(service types.VisionService) {
 	t.vision = service
 }
 
+func (t *BrowserTool) Close() {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.tabCancel != nil {
+		t.tabCancel()
+	}
+	if t.allocCancel != nil {
+		t.allocCancel()
+	}
+	t.allocCtx = nil
+	t.allocCancel = nil
+	t.tabCtx = nil
+	t.tabCancel = nil
+	t.started = false
+}
+
 func (t *BrowserTool) Execute(ctx context.Context, input map[string]any, tc types.ToolContext) (types.ToolResult, error) {
 	action := strings.ToLower(getString(input, "action"))
 	if action == "" {

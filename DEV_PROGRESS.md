@@ -1,5 +1,24 @@
 # Alaric - 开发进度
 
+### 2026-05-23 - Vision Phase 3: Web screenshot analyze entry
+
+#### Completed
+- Added `POST /api/vision/analyze` as a direct Web entry for screenshot analysis.
+- The handler reuses the existing browser tool and injected vision service, so it follows the current adapter/fallback configuration instead of inventing a parallel image pipeline.
+- Added regression tests for missing URL validation and the fallback analysis path.
+- Added a `Close()` helper on the browser tool so the temporary Web analysis instance can release Chrome contexts cleanly.
+
+#### Verification
+- `go test -count=1 ./internal/app -run "TestHandleVisionAnalyzeRequiresURL|TestHandleVisionAnalyzeUsesFallbackVision|TestHandleStatus|TestWebVisionCapabilitiesOpenAIAdapter"`
+- `go test -count=1 ./internal/tools -run "TestBrowserTool_ScreenshotAnalyze|TestFallbackVisionServiceAnalyze"`
+
+#### Current position
+- Vision Phase 3 now has a usable Web API entry point in addition to the status panel and config example.
+- Remaining planned work: add a visible front-end control for invoking screenshot analysis, then add visual smoke checks to the release checklist.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
+
 ### 2026-05-23 - Vision Phase 3: status UI and local config example
 
 #### Completed
