@@ -1,5 +1,29 @@
 # Alaric - 开发进度
 
+### 2026-05-24 - OpenAI-compatible 纯文本兼容修复与真实 Grok 出图验证
+
+#### Completed
+- 修复 OpenAI-compatible provider 的纯文本消息请求格式：纯文本消息使用传统 `content: "..."`，只有图片或混合内容时才使用 content blocks。
+- 该修复解决了部分兼容端点对 `content: [{type:"text"}]` 支持不完整的问题，Grok 出图代理可通过现有 XAI/OpenAI-compatible provider 路径返回图片 Markdown 链接。
+- 保持 native image 输入路径不变，带图片附件的消息仍使用 `image_url` blocks。
+- 用真实 MiniMax key 验证 MiniMax Provider 路径：返回最终文本 `ALARIC_MINIMAX_OK`，`<think>` 内容被拆为 reasoning。
+- 用真实 Grok 出图 key 验证 XAI/OpenAI-compatible Provider 路径：返回 `![image](https://grok.mpp.pp.ua/...)` 图片链接。
+- 临时烟测文件已删除；没有把真实 key 写入仓库。
+
+#### Verification
+- `go test -count=1 ./internal/provider -run "TestOpenAIConvertMessages(UsesStringForTextOnlyContent|IncludesNativeImageURL)|TestParseResponse_SplitsThinkTags"`
+- `go test -count=1 ./internal/provider`
+- `go test -count=1 ./internal/app -run "TestWebVisionCapabilities|TestHandleStatus|TestPlanWebStart_.*Image"`
+- `git diff --check`
+- 真实服务烟测只通过临时环境变量读取 `MINIMAX_API_KEY` 和 `GROK_IMAGE_API_KEY`，未写入文件或提交。
+
+#### Current position
+- MiniMax 聊天模型和 Grok 出图兼容端点都已经通过真实 provider 层验证。
+- 下一步建议把 Grok 出图配置入口整理成文档或示例配置，明确它是 OpenAI-compatible chat endpoint 返回图片 Markdown 链接，而不是项目内置独立 image generation API。
+
+#### Secret handling
+- 没有写入真实 API key、token、password、bearer value 或 private value。
+
 ### 2026-05-24 - 自动验证聊天流完整展示
 
 #### Completed

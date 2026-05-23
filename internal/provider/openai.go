@@ -241,7 +241,7 @@ func (p *openAIProvider) convertMessages(messages []types.Message, systemPrompt 
 	if systemPrompt != "" {
 		result = append(result, openAIMessage{
 			Role:    string(types.RoleSystem),
-			Content: []openAIContentBlock{{Type: "text", Text: systemPrompt}},
+			Content: systemPrompt,
 		})
 	}
 
@@ -270,6 +270,8 @@ func (p *openAIProvider) convertMessages(messages []types.Message, systemPrompt 
 		if len(toolCalls) > 0 {
 			m.Content = ""
 			m.ToolCalls = toolCalls
+		} else if text, ok := textOnlyOpenAIContent(blocks); ok {
+			m.Content = text
 		}
 		if len(blocks) == 0 && len(toolCalls) == 0 {
 			continue
@@ -278,6 +280,20 @@ func (p *openAIProvider) convertMessages(messages []types.Message, systemPrompt 
 	}
 
 	return result, nil
+}
+
+func textOnlyOpenAIContent(blocks []openAIContentBlock) (string, bool) {
+	if len(blocks) == 0 {
+		return "", false
+	}
+	var out strings.Builder
+	for _, block := range blocks {
+		if block.Type != "text" || block.ImageURL != nil || block.ToolCallID != "" {
+			return "", false
+		}
+		out.WriteString(block.Text)
+	}
+	return out.String(), true
 }
 
 func (p *openAIProvider) convertContentParts(parts []types.ContentPart) ([]openAIContentBlock, []openAIToolCall, error) {

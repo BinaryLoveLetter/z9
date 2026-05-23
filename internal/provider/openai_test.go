@@ -186,6 +186,27 @@ func TestBuildRequestBody_IgnoresReasoningEffortWhenUnsupported(t *testing.T) {
 	}
 }
 
+func TestOpenAIConvertMessagesUsesStringForTextOnlyContent(t *testing.T) {
+	p := &openAIProvider{}
+
+	messages, err := p.convertMessages([]types.Message{{
+		Role:  types.RoleUser,
+		Parts: []types.ContentPart{types.TextContent{Text: "hello"}},
+	}}, "system prompt")
+	if err != nil {
+		t.Fatalf("convertMessages failed: %v", err)
+	}
+	if len(messages) != 2 {
+		t.Fatalf("messages = %#v", messages)
+	}
+	if messages[0].Content != "system prompt" {
+		t.Fatalf("system content = %#v", messages[0].Content)
+	}
+	if messages[1].Content != "hello" {
+		t.Fatalf("user content = %#v", messages[1].Content)
+	}
+}
+
 func TestOpenAIConvertMessagesIncludesNativeImageURL(t *testing.T) {
 	p := &openAIProvider{
 		cfg: ProviderConfig{
