@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Activity, AlertTriangle, AlertCircle, GitBranch, DollarSign } from 'lucide-react'
+import { Activity, AlertTriangle, AlertCircle, GitBranch, DollarSign, Eye } from 'lucide-react'
 import { api } from '../../services/api'
 import { useSessionStore } from '../../store/sessionStore'
 import Skeleton from '../common/Skeleton'
@@ -10,7 +10,20 @@ interface HealthData {
   lsp?: { error_count: number; warning_count: number; active_servers: number }
   git?: { branch: string; dirty: number; staged: number; untracked: number }
   session_stats?: { message_count: number; turn_count: number; tokens_used: number }
+  vision?: VisionStatus
   diagnostics?: Array<{ file: string; line: number; column: number; severity: string; message: string }>
+}
+
+interface VisionStatus {
+  enabled: boolean
+  mode: string
+  provider?: string
+  model?: string
+  native_vision: boolean
+  adapter_vision: boolean
+  local_fallback: boolean
+  supports_images: boolean
+  status: string
 }
 
 const RELEASE_POLL_MS = 1500
@@ -80,6 +93,7 @@ export default function HealthTab() {
   const lsp = data?.lsp
   const git = data?.git
   const stats = data?.session_stats
+  const vision = data?.vision
   const healthScore = !data ? 0 : Math.max(0, 100
     - ((lsp?.error_count || 0) * 15)
     - ((lsp?.warning_count || 0) * 3)
@@ -182,6 +196,8 @@ export default function HealthTab() {
         </div>
       </div>
 
+      {vision && <VisionPanel vision={vision} />}
+
       <ReleaseChecklistPanel
         runs={releaseRuns}
         runningId={releaseRunning}
@@ -218,6 +234,33 @@ function KVBadge({ label, value, color }: { label: string; value: number; color:
     <div className="rounded p-2 text-center" style={{ background: 'var(--bg3)' }}>
       <div className="text-lg font-bold" style={{ color }}>{value}</div>
       <div style={{ color: 'var(--text2)', fontSize: '10px' }}>{label}</div>
+    </div>
+  )
+}
+
+function VisionPanel({ vision }: { vision: VisionStatus }) {
+  const active = vision.enabled && (vision.native_vision || vision.adapter_vision || vision.supports_images)
+  const modeLabel = vision.adapter_vision ? 'adapter' : vision.native_vision ? 'native' : vision.local_fallback ? 'fallback' : vision.mode || 'unknown'
+  const color = active ? 'var(--green)' : vision.local_fallback ? 'var(--orange)' : 'var(--text2)'
+  const target = [vision.provider, vision.model].filter(Boolean).join(' / ') || 'not configured'
+
+  return (
+    <div>
+      <div className="flex items-center gap-1.5 mb-1.5 font-medium" style={{ color: 'var(--text)' }}>
+        <Eye size={12} />
+        Vision
+      </div>
+      <div className="rounded p-2 space-y-1" style={{ background: 'var(--bg3)' }}>
+        <div className="flex items-center justify-between gap-2">
+          <span style={{ color: 'var(--text2)' }}>Mode</span>
+          <span style={{ color, fontFamily: 'var(--font-mono)', fontSize: '11px' }}>{modeLabel}</span>
+        </div>
+        <div className="flex items-center justify-between gap-2">
+          <span style={{ color: 'var(--text2)' }}>Provider</span>
+          <span className="truncate text-right" style={{ color: 'var(--text)', fontFamily: 'var(--font-mono)', fontSize: '11px', maxWidth: 180 }}>{target}</span>
+        </div>
+        <div style={{ color: 'var(--text2)', fontSize: '11px' }}>{vision.status || 'vision status unavailable'}</div>
+      </div>
     </div>
   )
 }

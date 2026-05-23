@@ -1,5 +1,24 @@
 # Alaric - 开发进度
 
+### 2026-05-23 - Vision Phase 3: status UI and local config example
+
+#### Completed
+- Added a Vision status panel to the Web Health tab using the existing `/api/status.vision` payload.
+- The panel shows whether runtime vision is using native, adapter, fallback, or unsupported mode, plus provider/model and status text.
+- Added a disabled-by-default `[vision]` example to `.z9.example.toml` with safe environment-variable guidance.
+
+#### Verification
+- `cd frontend && npm run lint`
+- `cd frontend && npm run build`
+- `go test -count=1 ./internal/app -run "TestHandleStatus|TestWebVisionCapabilitiesOpenAIAdapter"`
+
+#### Current position
+- Vision Phase 3 has the first user-visible status loop: users can tell whether screenshot analysis is real adapter vision or local fallback before testing.
+- Remaining planned work: add an explicit Web "analyze screenshot" action, then add visual smoke checks to the release checklist.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
+
 ### 2026-05-22 - Product acceptance smoke
 
 #### Completed
