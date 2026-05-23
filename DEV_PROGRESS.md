@@ -3024,3 +3024,23 @@
 
 #### Secret handling
 - 本轮未写入任何真实 API Key、token、密码或私密值。
+
+### 2026-05-24 - 桌面自动化 Bug 修复与验证
+
+#### Completed
+- 修复 Windows `type_text` 输入实现，改为正确发送 Unicode UTF-16 code units，解决文本输入不可用的问题。
+- 为全屏截图增加敏感窗口策略检查，避免绕过单窗口保护直接截取含敏感窗口的桌面。
+- 同步更新 desktop 工具说明、参数 schema、以及前端 Health 面板状态展示，使 Phase 2 桌面能力与实际实现一致。
+- 补充桌面策略与工具元数据回归测试，覆盖敏感全屏截图拦截、Phase 2 参数存在性和桌面能力状态。
+
+#### Verification
+- `go test ./internal/desktop ./internal/tools`
+- `cd frontend && npm run build`
+- `go test ./...`
+
+#### Current position
+- 桌面自动化能力已完成 Phase 2 的代码、状态与前端展示对齐，后端和前端验证均已通过。
+- 下一步建议继续做真实桌面烟测，重点验证 `focus_window`、`click`、`type_text`、`scroll`、`screenshot/fullscreen` 以及审批链路在真实 Windows 环境中的表现。
+
+#### Secret handling
+- 未写入真实 API key、token、password、bearer value 或 private value。

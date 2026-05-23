@@ -9,6 +9,16 @@ func TestCheckWindowAllowedBlocksSensitiveProcess(t *testing.T) {
 	}
 }
 
+func TestCheckScreenCaptureAllowedBlocksSensitiveWindow(t *testing.T) {
+	err := CheckScreenCaptureAllowed([]Window{
+		{Title: "Editor", ProcessName: "Code.exe"},
+		{Title: "Wallet", ProcessName: "Bitwarden.exe"},
+	})
+	if err == nil {
+		t.Fatal("expected fullscreen capture to be denied when a sensitive window is visible")
+	}
+}
+
 func TestCapabilitiesIncludeLowRiskInputActions(t *testing.T) {
 	caps := NewService().Capabilities()
 	if !caps.Available {

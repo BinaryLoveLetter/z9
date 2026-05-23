@@ -38,6 +38,8 @@ interface DesktopStatus {
   available: boolean
   platform: string
   read_only: boolean
+  can_input_actions: boolean
+  requires_approval: boolean
   can_list_windows: boolean
   can_active_window: boolean
   can_screenshot: boolean
@@ -280,9 +282,9 @@ function KVBadge({ label, value, color }: { label: string; value: number; color:
 }
 
 function DesktopPanel({ desktop }: { desktop: DesktopStatus }) {
-  const active = desktop.available && desktop.read_only
+  const active = desktop.available && desktop.can_input_actions
   const color = active ? 'var(--green)' : 'var(--orange)'
-  const mode = active ? 'read-only' : 'unavailable'
+  const mode = active ? (desktop.requires_approval ? 'interactive / approval' : 'interactive') : 'observation'
   const actions = desktop.actions && desktop.actions.length > 0 ? desktop.actions.join(', ') : 'none'
   const policy = desktop.denied_processes && desktop.denied_processes.length > 0
     ? `${desktop.denied_processes.length} blocked patterns`

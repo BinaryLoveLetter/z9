@@ -22,7 +22,7 @@ type DesktopTool struct {
 
 func NewDesktopTool() *DesktopTool {
 	return &DesktopTool{
-		BaseTool: NewBaseTool("desktop", "Desktop observation: list windows, read active window, capture screenshots, and analyze screenshots. Read-only phase.", true, false, schema.DesktopToolSchema),
+		BaseTool: NewBaseTool("desktop", "Desktop observation and low-risk input: list windows, inspect the active window, capture screenshots, analyze screenshots, and request approved input actions.", false, false, schema.DesktopToolSchema),
 		service:  desktop.NewService(),
 		vision:   NewFallbackVisionService(),
 	}
@@ -111,7 +111,7 @@ func (t *DesktopTool) Execute(ctx context.Context, input map[string]any, tc type
 		}
 		return jsonToolResult(tc.CallID, map[string]any{
 			"window": win,
-			"click":   map[string]any{"x": x, "y": y},
+			"click":  map[string]any{"x": x, "y": y},
 		})
 	case "type_text":
 		handle := getString(input, "handle")

@@ -44,6 +44,15 @@ func CheckWindowAllowed(win Window) error {
 	return nil
 }
 
+func CheckScreenCaptureAllowed(wins []Window) error {
+	for _, win := range wins {
+		if err := CheckWindowAllowed(win); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func IsDangerousHotkey(keys string) bool {
 	switch normalizeHotkey(keys) {
 	case "alt+f4", "win+l", "win+r", "ctrl+alt+delete", "ctrl+shift+esc":

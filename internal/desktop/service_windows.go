@@ -100,15 +100,7 @@ func (platformService) Capabilities() Capabilities {
 }
 
 func (platformService) ListWindows() ([]Window, error) {
-	active := foregroundWindow()
-	var wins []Window
-	err := windows.EnumWindows(windows.NewCallback(func(hwnd windows.Handle, param uintptr) uintptr {
-		win, ok := windowInfo(hwnd, active)
-		if ok {
-			wins = append(wins, win)
-		}
-		return 1
-	}), nil)
+	wins, err := visibleWindows()
 	if err != nil {
 		return nil, err
 	}
@@ -162,6 +154,13 @@ func (s platformService) CaptureWindow(handle string) (Screenshot, error) {
 }
 
 func (platformService) CaptureScreen() (Screenshot, error) {
+	wins, err := visibleWindows()
+	if err != nil {
+		return Screenshot{}, err
+	}
+	if err := CheckScreenCaptureAllowed(wins); err != nil {
+		return Screenshot{}, fmt.Errorf("fullscreen capture blocked by sensitive window policy: %w", err)
+	}
 	rect := Rect{
 		Left:   systemMetric(smXVirtualScreen),
 		Top:    systemMetric(smYVirtualScreen),
@@ -180,6 +179,22 @@ func (platformService) CaptureScreen() (Screenshot, error) {
 		Source:    "desktop.screen",
 		CreatedAt: time.Now(),
 	}, nil
+}
+
+func visibleWindows() ([]Window, error) {
+	active := foregroundWindow()
+	var wins []Window
+	err := windows.EnumWindows(windows.NewCallback(func(hwnd windows.Handle, param uintptr) uintptr {
+		win, ok := windowInfo(hwnd, active)
+		if ok {
+			wins = append(wins, win)
+		}
+		return 1
+	}), nil)
+	if err != nil {
+		return nil, err
+	}
+	return wins, nil
 }
 
 func windowInfo(hwnd windows.Handle, active windows.Handle) (Window, bool) {

@@ -3,6 +3,7 @@ package tools
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -18,7 +19,7 @@ type fakeDesktopService struct {
 }
 
 func (s fakeDesktopService) Capabilities() desktop.Capabilities {
-	return desktop.Capabilities{Available: true, ReadOnly: true}
+	return desktop.Capabilities{Available: true, ReadOnly: false, CanInputActions: true, RequiresApproval: true}
 }
 func (s fakeDesktopService) ListWindows() ([]desktop.Window, error) { return s.windows, s.err }
 func (s fakeDesktopService) ActiveWindow() (desktop.Window, error)  { return s.active, s.err }
@@ -26,11 +27,17 @@ func (s fakeDesktopService) CaptureWindow(handle string) (desktop.Screenshot, er
 	return s.shot, s.err
 }
 func (s fakeDesktopService) CaptureScreen() (desktop.Screenshot, error) { return s.shot, s.err }
-func (s fakeDesktopService) FocusWindow(handle string) (desktop.Window, error) { return s.active, s.err }
-func (s fakeDesktopService) ClickWindow(handle string, x, y int) (desktop.Window, error) { return s.active, s.err }
+func (s fakeDesktopService) FocusWindow(handle string) (desktop.Window, error) {
+	return s.active, s.err
+}
+func (s fakeDesktopService) ClickWindow(handle string, x, y int) (desktop.Window, error) {
+	return s.active, s.err
+}
 func (s fakeDesktopService) TypeText(text string) error { return s.err }
-func (s fakeDesktopService) Hotkey(keys string) error { return s.err }
-func (s fakeDesktopService) ScrollWindow(handle string, delta int) (desktop.Window, error) { return s.active, s.err }
+func (s fakeDesktopService) Hotkey(keys string) error   { return s.err }
+func (s fakeDesktopService) ScrollWindow(handle string, delta int) (desktop.Window, error) {
+	return s.active, s.err
+}
 func (s fakeDesktopService) Wait(durationMS int) error { return s.err }
 
 func TestDesktopToolListWindows(t *testing.T) {
@@ -84,6 +91,33 @@ func TestDesktopToolInputActionsRequireApproval(t *testing.T) {
 	}
 	if got := tool.CheckPermissions(map[string]any{"action": "wait"}, types.ToolContext{}); got.Behavior != "allow" {
 		t.Fatalf("wait should be allowed, got %#v", got)
+	}
+}
+
+func TestDesktopToolMetadataIncludesPhase2Actions(t *testing.T) {
+	tool := NewDesktopTool()
+	info := tool.Info()
+	if info.IsReadOnly {
+		t.Fatalf("desktop tool should no longer be read-only: %#v", info)
+	}
+	wantActions := []string{"focus_window", "click", "type_text", "hotkey", "scroll", "wait"}
+	hasDurationMS := false
+	actionDescription := ""
+	for _, field := range info.Parameters {
+		if field.Name == "action" {
+			actionDescription = field.Description
+		}
+		if field.Name == "duration_ms" {
+			hasDurationMS = true
+		}
+	}
+	if !hasDurationMS {
+		t.Fatalf("expected phase 2 parameters in desktop schema: %#v", info.Parameters)
+	}
+	for _, action := range wantActions {
+		if !strings.Contains(actionDescription, action) {
+			t.Fatalf("expected action %q in desktop schema description: %s", action, actionDescription)
+		}
 	}
 }
 

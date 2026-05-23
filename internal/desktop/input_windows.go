@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf16"
 
 	"golang.org/x/sys/windows"
 )
@@ -16,10 +17,10 @@ const (
 	mouseeventfWheel    = 0x0800
 	keyeventfKeyUp      = 0x0002
 	keyeventfUnicode    = 0x0004
-	vkControl          = 0x11
-	vkMenu             = 0x12
-	vkShift            = 0x10
-	vkLWin             = 0x5B
+	vkControl           = 0x11
+	vkMenu              = 0x12
+	vkShift             = 0x10
+	vkLWin              = 0x5B
 )
 
 var (
@@ -66,9 +67,9 @@ func (platformService) TypeText(text string) error {
 	if strings.TrimSpace(text) == "" {
 		return fmt.Errorf("text is required")
 	}
-	for _, r := range text {
-		procKeybdEvent.Call(uintptr(r), 0, keyeventfUnicode, 0)
-		procKeybdEvent.Call(uintptr(r), 0, keyeventfUnicode|keyeventfKeyUp, 0)
+	for _, unit := range utf16.Encode([]rune(text)) {
+		procKeybdEvent.Call(0, uintptr(unit), keyeventfUnicode, 0)
+		procKeybdEvent.Call(0, uintptr(unit), keyeventfUnicode|keyeventfKeyUp, 0)
 	}
 	return nil
 }

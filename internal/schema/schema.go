@@ -295,11 +295,17 @@ var BrowserToolSchema = []Field{
 	{Name: "selector", Type: TypeString, Description: "CSS 选择器 (type)"},
 }
 
-// DesktopToolSchema 桌面观察工具的 schema。
+// DesktopToolSchema 桌面工具的 schema。
 var DesktopToolSchema = []Field{
-	{Name: "action", Type: TypeString, Required: true, Description: "操作类型: list_windows/active_window/screenshot/screenshot_analyze"},
-	{Name: "target", Type: TypeString, Description: "截图目标: active/screen/window"},
-	{Name: "handle", Type: TypeString, Description: "窗口句柄，target=window 时使用"},
+	{Name: "action", Type: TypeString, Required: true, Description: "操作类型: list_windows/active_window/screenshot/screenshot_analyze/focus_window/click/type_text/hotkey/scroll/wait"},
+	{Name: "target", Type: TypeString, Description: "截图目标: active/screen/fullscreen/window"},
+	{Name: "handle", Type: TypeString, Description: "窗口句柄，target=window 时或窗口操作时使用"},
+	{Name: "x", Type: TypeNumber, Description: "点击 X 坐标"},
+	{Name: "y", Type: TypeNumber, Description: "点击 Y 坐标"},
+	{Name: "text", Type: TypeString, Description: "需要输入的文本"},
+	{Name: "keys", Type: TypeString, Description: "快捷键组合"},
+	{Name: "delta", Type: TypeNumber, Description: "滚动增量"},
+	{Name: "duration_ms", Type: TypeNumber, Description: "等待时长（毫秒）"},
 	{Name: "prompt", Type: TypeString, Description: "截图分析提示词"},
 	{Name: "detail", Type: TypeString, Description: "Vision detail: low/high/auto"},
 }
