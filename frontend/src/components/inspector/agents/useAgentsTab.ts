@@ -17,6 +17,7 @@ export function useAgentsTab() {
     loading: threads.loading,
     expanded: threads.expanded,
     artifacts: threads.artifacts,
+    cacheKey: threads.cacheKey,
     review: review.review,
     prMode: review.prMode,
     prTitle: review.prTitle,

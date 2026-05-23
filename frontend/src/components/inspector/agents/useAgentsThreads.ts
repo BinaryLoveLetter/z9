@@ -11,8 +11,13 @@ export function useAgentsThreads() {
   const [artifacts, setArtifacts] = useState<Map<string, RunArtifact>>(new Map())
   const sid = useSessionStore((s) => s.currentSessionId) || ''
   const mountedRef = useRef(true)
+  const cacheKey = useCallback((threadId: string) => `${sid}::${threadId}`, [sid])
 
   useEffect(() => () => { mountedRef.current = false }, [])
+  useEffect(() => {
+    setExpanded(new Set())
+    setArtifacts(new Map())
+  }, [sid])
 
   const load = useCallback(() => {
     if (!sid) return
@@ -60,22 +65,23 @@ export function useAgentsThreads() {
 
   const toggle = useCallback(async (thread: AgentThread) => {
     const id = thread.thread_id
-    const isOpen = expanded.has(id)
+    const key = cacheKey(id)
+    const isOpen = expanded.has(key)
     const next = new Set(expanded)
     if (isOpen) {
-      next.delete(id)
+      next.delete(key)
       setExpanded(next)
       return
     }
-    next.add(id)
+    next.add(key)
     setExpanded(next)
-    if (!artifacts.has(id)) {
+    if (!artifacts.has(key)) {
       try {
         const data = await api.get<{ artifacts?: RunArtifact[] }>(`/agent/artifact?session_id=${sid}&thread_id=${id}`)
         if (data.artifacts && data.artifacts.length > 0) {
           setArtifacts((prev) => {
             const m = new Map(prev)
-            m.set(id, data.artifacts![0])
+            m.set(key, data.artifacts![0])
             return m
           })
         }
@@ -83,13 +89,14 @@ export function useAgentsThreads() {
         // ignore
       }
     }
-  }, [artifacts, expanded, sid])
+  }, [artifacts, cacheKey, expanded, sid])
 
   return {
     threads,
     loading,
     expanded,
     artifacts,
+    cacheKey,
     load,
     runAgent,
     abortAgent,

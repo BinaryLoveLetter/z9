@@ -10,6 +10,7 @@ export default function AgentsTab() {
     loading,
     expanded,
     artifacts,
+    cacheKey,
     review,
     prMode,
     prTitle,
@@ -62,6 +63,7 @@ export default function AgentsTab() {
         threads={threads}
         artifacts={artifacts}
         expanded={expanded}
+        cacheKey={cacheKey}
         onToggle={toggle}
         onAbort={abortAgent}
         onOpenReview={openReview}

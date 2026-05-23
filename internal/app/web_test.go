@@ -1513,6 +1513,99 @@ func TestHandleReviewApplyNoConfig(t *testing.T) {
 	}
 }
 
+func TestHandleReviewDiffMissingFileReturnsError(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+	session, err := database.CreateSession(nil, "review-diff-missing")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	srv := &webServer{app: &App{DB: database, Config: &config.Config{WorkingDir: t.TempDir()}}}
+	art := &agent.RunArtifact{ThreadID: "thread-1", Worktree: t.TempDir()}
+	if _, err := database.AppendSessionEvent(&types.SessionEvent{
+		SessionID: session.ID,
+		ThreadID:  "thread-1",
+		Type:      types.SessionEventRunArtifact,
+		Data:      art,
+	}); err != nil {
+		t.Fatalf("append event: %v", err)
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/api/review/diff?session_id="+session.ID+"&thread_id=thread-1&file=missing.txt", nil)
+	rr := httptest.NewRecorder()
+	srv.handleReviewDiff(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected ok response, got %d body=%s", rr.Code, rr.Body.String())
+	}
+	if !strings.Contains(rr.Body.String(), "read original file failed") {
+		t.Fatalf("expected missing file error, got %s", rr.Body.String())
+	}
+}
+
+func TestHandleReviewApplyReturnsErrorWhenWorktreeRemovalFails(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+	session, err := database.CreateSession(nil, "review-apply-remove")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+
+	repoRoot := t.TempDir()
+	runGit := func(dir string, args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", args...)
+		cmd.Dir = dir
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v failed: %v\n%s", args, err, string(out))
+		}
+	}
+	runGit(repoRoot, "init")
+	runGit(repoRoot, "config", "user.email", "test@example.com")
+	runGit(repoRoot, "config", "user.name", "Test")
+	if err := os.WriteFile(filepath.Join(repoRoot, "a.txt"), []byte("hello\n"), 0600); err != nil {
+		t.Fatalf("write repo file: %v", err)
+	}
+	runGit(repoRoot, "add", "a.txt")
+	runGit(repoRoot, "commit", "-m", "init")
+
+	worktreePath := filepath.Join(t.TempDir(), "agent-worktree")
+	runGit(repoRoot, "worktree", "add", "--detach", worktreePath, "HEAD")
+	if err := os.WriteFile(filepath.Join(worktreePath, "a.txt"), []byte("hello world\n"), 0600); err != nil {
+		t.Fatalf("write worktree file: %v", err)
+	}
+
+	art := &agent.RunArtifact{ThreadID: "thread-1", Worktree: worktreePath, DiffFiles: []string{"a.txt"}}
+	if _, err := database.AppendSessionEvent(&types.SessionEvent{
+		SessionID: session.ID,
+		ThreadID:  "thread-1",
+		Type:      types.SessionEventRunArtifact,
+		Data:      art,
+	}); err != nil {
+		t.Fatalf("append event: %v", err)
+	}
+
+	srv := &webServer{app: &App{DB: database, Config: &config.Config{WorkingDir: repoRoot}, WorktreeManager: &worktree.Manager{}}}
+	req := httptest.NewRequest(http.MethodPost, "/api/review/apply", bytes.NewBufferString(`{"session_id":"`+session.ID+`","thread_id":"thread-1"}`))
+	rr := httptest.NewRecorder()
+
+	srv.handleReviewApply(rr, req)
+
+	if rr.Code != http.StatusOK && rr.Code != http.StatusServiceUnavailable {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+	if !strings.Contains(rr.Body.String(), "remove worktree failed") {
+		t.Fatalf("expected remove failure, got %s", rr.Body.String())
+	}
+}
+
 func TestHandleGitOperationsNoConfig(t *testing.T) {
 	for _, tc := range []struct {
 		name    string

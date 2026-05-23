@@ -5,6 +5,7 @@ interface AgentThreadListProps {
   threads: AgentThread[]
   artifacts: Map<string, RunArtifact>
   expanded: Set<string>
+  cacheKey: (threadId: string, sessionId?: string) => string
   onToggle: (thread: AgentThread) => void
   onAbort: (thread: AgentThread) => void
   onOpenReview: (artifact: RunArtifact) => void
@@ -14,6 +15,7 @@ export default function AgentThreadList({
   threads,
   artifacts,
   expanded,
+  cacheKey,
   onToggle,
   onAbort,
   onOpenReview,
@@ -24,8 +26,8 @@ export default function AgentThreadList({
         <AgentThreadCard
           key={thread.thread_id}
           thread={thread}
-          artifact={artifacts.get(thread.thread_id)}
-          isOpen={expanded.has(thread.thread_id)}
+          artifact={artifacts.get(cacheKey(thread.thread_id, thread.session_id))}
+          isOpen={expanded.has(cacheKey(thread.thread_id, thread.session_id))}
           onToggle={onToggle}
           onAbort={onAbort}
           onOpenReview={onOpenReview}

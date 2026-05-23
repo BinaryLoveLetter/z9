@@ -3109,3 +3109,24 @@
 
 #### Secret handling
 - 本轮未新增任何真实 API key、token、password、bearer value 或 private value。
+
+### 2026-05-24 - 复盘与应用链路鲁棒性修复
+
+#### Completed
+- 修正运行复盘缓存隔离：Agent 线程展开状态和 artifact 缓存现在按会话隔离，切换会话时会清空旧状态，避免跨会话复用旧 artifact。
+- 修正 `/api/review/diff` 的文件读取逻辑：原文件或 worktree 文件读取失败时直接返回错误，不再把缺失文件伪装成空内容。
+- 修正 `/api/review/apply` 的执行闭环：`git add` 和 worktree 清理失败都会显式返回错误，不再吞错后返回成功。
+- 新增后端回归测试，覆盖 review diff 缺文件和 review apply 失败路径。
+
+#### Verification
+- `go test ./internal/app`
+- `go test ./...`
+- `cd frontend && npm run build`
+- `git diff --check`
+
+#### Current position
+- 复盘、应用和会话级展示的闭环问题已收紧，当前状态可以继续进入烟测。
+- 下一步建议直接验证真实 review/apply 流程和多会话复盘展示。
+
+#### Secret handling
+- 本轮未新增任何真实 API key、token、password、bearer value 或 private value。

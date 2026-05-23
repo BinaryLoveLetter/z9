@@ -131,8 +131,16 @@ func (s *webServer) handleReviewDiff(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "invalid file path"})
 		return
 	}
-	original, _ := os.ReadFile(filepath.Join(workingDir, fileName))
-	modified, _ := os.ReadFile(filepath.Join(art.Worktree, fileName))
+	original, err := os.ReadFile(filepath.Join(workingDir, fileName))
+	if err != nil {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "read original file failed: " + err.Error()})
+		return
+	}
+	modified, err := os.ReadFile(filepath.Join(art.Worktree, fileName))
+	if err != nil {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "read worktree file failed: " + err.Error()})
+		return
+	}
 	json.NewEncoder(w).Encode(map[string]any{
 		"ok":       true,
 		"file":     fileName,
@@ -210,10 +218,16 @@ func (s *webServer) handleReviewApply(w http.ResponseWriter, r *http.Request) {
 		filesToStage = body.Files
 	}
 	for _, f := range filesToStage {
-		exec.Command("git", "-C", workingDir, "add", f).Run()
+		if out, err := exec.Command("git", "-C", workingDir, "add", f).CombinedOutput(); err != nil {
+			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": fmt.Sprintf("stage failed: %v 鈥?%s", err, string(out))})
+			return
+		}
 	}
 	// Cleanup worktree
-	s.app.WorktreeManager.Remove(art.Worktree)
+	if err := s.app.WorktreeManager.Remove(art.Worktree); err != nil {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "remove worktree failed: " + err.Error()})
+		return
+	}
 	json.NewEncoder(w).Encode(map[string]any{
 		"ok":               true,
 		"applied":          len(filesToStage),
