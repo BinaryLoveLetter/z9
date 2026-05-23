@@ -33,6 +33,7 @@ func BuiltinTools(workingDir string) []Tool {
 		NewLSTool(workingDir),
 		NewAstTool(workingDir),
 		NewBrowserTool(),
+		NewDesktopTool(),
 	}
 }
 

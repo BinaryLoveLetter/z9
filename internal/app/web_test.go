@@ -22,6 +22,7 @@ import (
 	"github.com/alaric-ai/alaric/internal/commands"
 	"github.com/alaric-ai/alaric/internal/config"
 	"github.com/alaric-ai/alaric/internal/db"
+	"github.com/alaric-ai/alaric/internal/desktop"
 	"github.com/alaric-ai/alaric/internal/goal"
 	"github.com/alaric-ai/alaric/internal/harness"
 	"github.com/alaric-ai/alaric/internal/provider"
@@ -1035,6 +1036,7 @@ func TestHandleStatus(t *testing.T) {
 		Credentials     webCredentialSummary          `json:"credentials"`
 		History         webHistorySummary             `json:"history"`
 		Vision          types.VisionCapabilities      `json:"vision"`
+		Desktop         desktop.Capabilities          `json:"desktop"`
 	}
 	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
 		t.Fatalf("decode status: %v", err)
@@ -1135,6 +1137,9 @@ func TestHandleStatus(t *testing.T) {
 	}
 	if !got.Vision.Enabled || !got.Vision.LocalFallback || got.Vision.Mode != "local_fallback" {
 		t.Fatalf("expected local fallback vision status, got %#v", got.Vision)
+	}
+	if got.Desktop.Platform == "" || !got.Desktop.ReadOnly {
+		t.Fatalf("expected desktop capabilities, got %#v", got.Desktop)
 	}
 	if len(got.Commands) == 0 {
 		t.Fatal("expected commands in status response")

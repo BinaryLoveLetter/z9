@@ -295,6 +295,15 @@ var BrowserToolSchema = []Field{
 	{Name: "selector", Type: TypeString, Description: "CSS 选择器 (type)"},
 }
 
+// DesktopToolSchema 桌面观察工具的 schema。
+var DesktopToolSchema = []Field{
+	{Name: "action", Type: TypeString, Required: true, Description: "操作类型: list_windows/active_window/screenshot/screenshot_analyze"},
+	{Name: "target", Type: TypeString, Description: "截图目标: active/screen/window"},
+	{Name: "handle", Type: TypeString, Description: "窗口句柄，target=window 时使用"},
+	{Name: "prompt", Type: TypeString, Description: "截图分析提示词"},
+	{Name: "detail", Type: TypeString, Description: "Vision detail: low/high/auto"},
+}
+
 var AstToolSchema = []Field{
 	{Name: "kind", Type: TypeString, Required: true, Description: "搜索类型: func(函数定义), type(类型定义), call(函数调用), impl(接口实现), ref(引用查找), symbols(导出符号)"},
 	{Name: "name", Type: TypeString, Description: "符号名称或部分匹配"},

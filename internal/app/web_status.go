@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/alaric-ai/alaric/internal/commands"
+	"github.com/alaric-ai/alaric/internal/desktop"
 	"github.com/alaric-ai/alaric/internal/types"
 )
 
@@ -103,6 +104,7 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 		Credentials     webCredentialSummary          `json:"credentials"`
 		History         webHistorySummary             `json:"history"`
 		Vision          types.VisionCapabilities      `json:"vision"`
+		Desktop         desktop.Capabilities          `json:"desktop"`
 		SessionStats    *webSessionRuntimeStats       `json:"session_stats,omitempty"`
 	}
 
@@ -132,6 +134,7 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 		Credentials:     webCredentialSummaryFor(s.cfg),
 		History:         webHistorySummary{TestRuns: []webHistoryTestRun{}, Diagnostics: []webHistoryDiagnostic{}},
 		Vision:          webVisionCapabilities(s.cfg),
+		Desktop:         webDesktopCapabilities(),
 	}
 	if s.cfg != nil {
 		out.ModelRuntime = modelRuntimeSummaryForConfig(s.cfg)

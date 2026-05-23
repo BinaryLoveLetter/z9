@@ -17,6 +17,7 @@
 - [comparison](comparison.md): comparison with Claude Code and Codex.
 - [codex-feature-comparison-2026-05-23](codex-feature-comparison-2026-05-23.md): 当前 Alaric 与 OpenAI Codex 的功能对齐、差距和优先补齐方案。
 - [codex-like-orchestration-plan](codex-like-orchestration-plan.md): 少 UI、强编排的 Codex-like 优化方案。
+- [desktop-automation-capability-plan](desktop-automation-capability-plan.md): 让智能体安全观察和操作本地桌面软件的分阶段方案。
 - [benchmark-5-projects](benchmark-5-projects.md): benchmark notes.
 - [frontend-redesign-plans](frontend-redesign-plans.md): frontend redesign and refactor notes.
 - [memory-improvements](memory-improvements.md): memory system improvement notes.

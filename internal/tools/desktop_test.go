@@ -1,0 +1,81 @@
+package tools
+
+import (
+	"context"
+	"encoding/json"
+	"testing"
+	"time"
+
+	"github.com/alaric-ai/alaric/internal/desktop"
+	"github.com/alaric-ai/alaric/internal/types"
+)
+
+type fakeDesktopService struct {
+	windows []desktop.Window
+	active  desktop.Window
+	shot    desktop.Screenshot
+	err     error
+}
+
+func (s fakeDesktopService) Capabilities() desktop.Capabilities {
+	return desktop.Capabilities{Available: true, ReadOnly: true}
+}
+func (s fakeDesktopService) ListWindows() ([]desktop.Window, error) { return s.windows, s.err }
+func (s fakeDesktopService) ActiveWindow() (desktop.Window, error)  { return s.active, s.err }
+func (s fakeDesktopService) CaptureWindow(handle string) (desktop.Screenshot, error) {
+	return s.shot, s.err
+}
+func (s fakeDesktopService) CaptureScreen() (desktop.Screenshot, error) { return s.shot, s.err }
+
+func TestDesktopToolListWindows(t *testing.T) {
+	tool := NewDesktopTool()
+	tool.service = fakeDesktopService{windows: []desktop.Window{{Handle: "0x1", Title: "Editor", Active: true}}}
+	result, err := ExecuteTool(context.Background(), tool, map[string]any{"action": "list_windows"}, types.ToolContext{})
+	if err != nil {
+		t.Fatalf("execute: %v", err)
+	}
+	if result.IsError {
+		t.Fatalf("unexpected error: %s", result.Error)
+	}
+	var got []desktop.Window
+	if err := json.Unmarshal([]byte(result.Content), &got); err != nil {
+		t.Fatalf("decode content: %v", err)
+	}
+	if len(got) != 1 || got[0].Title != "Editor" {
+		t.Fatalf("unexpected windows: %#v", got)
+	}
+}
+
+func TestDesktopToolScreenshotReturnsImage(t *testing.T) {
+	tool := NewDesktopTool()
+	tool.service = fakeDesktopService{shot: desktop.Screenshot{
+		PNG:       tinyPNG,
+		MimeType:  "image/png",
+		Width:     1,
+		Height:    1,
+		Source:    "desktop.test",
+		CreatedAt: time.Unix(1, 0),
+	}}
+	result, err := ExecuteTool(context.Background(), tool, map[string]any{"action": "screenshot", "target": "active"}, types.ToolContext{})
+	if err != nil {
+		t.Fatalf("execute: %v", err)
+	}
+	if result.IsError {
+		t.Fatalf("unexpected error: %s", result.Error)
+	}
+	if len(result.Images) != 1 || result.Images[0].Source != "desktop.test" || result.Images[0].Width != 1 {
+		t.Fatalf("expected image artifact, got %#v", result.Images)
+	}
+}
+
+var tinyPNG = []byte{
+	0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+	0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+	0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+	0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4,
+	0x89, 0x00, 0x00, 0x00, 0x0a, 0x49, 0x44, 0x41,
+	0x54, 0x78, 0x9c, 0x63, 0x00, 0x01, 0x00, 0x00,
+	0x05, 0x00, 0x01, 0x0d, 0x0a, 0x2d, 0xb4, 0x00,
+	0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae,
+	0x42, 0x60, 0x82,
+}

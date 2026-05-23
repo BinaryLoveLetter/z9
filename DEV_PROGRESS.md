@@ -1,5 +1,24 @@
 # Alaric - 开发进度
 
+### 2026-05-24 - 桌面软件操作能力方案
+
+#### Completed
+- 新增桌面软件操作能力的分阶段方案文档，覆盖只读观察、低风险输入、视觉反馈闭环、应用适配器和企业级治理。
+- 方案明确了第一轮最小可交付：窗口列表、活动窗口、截图、截图分析、状态展示和基础策略拒绝。
+- 明确当前项目已有浏览器工具、VisionService、权限审批和工具事件基础，可作为桌面自动化的前置能力。
+
+#### Verification
+- 文档新增与索引更新。
+- `git diff --check`
+- 没有写入真实 API key、token、password、bearer value 或 private value。
+
+#### Current position
+- 桌面自动化还处于方案阶段，尚未开始后端实现。
+- 下一步建议先做 Phase 1，只落地只读窗口与截图观察，不直接开放鼠标键盘操作。
+
+#### Secret handling
+- 没有写入真实 API key、token、password、bearer value 或 private value。
+
 ### 2026-05-24 - OpenAI-compatible 纯文本兼容修复与真实 Grok 出图验证
 
 #### Completed
@@ -2962,3 +2981,24 @@
 
 #### Secret handling
 - No real API key, token, password, bearer value, or private value was written.
+
+### 2026-05-24 - Desktop automation Phase 1: read-only observation
+
+#### Completed
+- 新增 `internal/desktop` 桌面观察层，Windows 下支持窗口枚举、活动窗口读取、全屏截图和指定窗口截图。
+- 新增 `desktop` 工具接入智能体工具链，支持 `list_windows`、`active_window`、`screenshot`、`screenshot_analyze`。
+- 将桌面能力暴露到 `/api/status`，并在 Health 面板展示桌面平台、动作范围和策略状态。
+- 为桌面策略、工具输出和状态接口增加了回归测试。
+- 完成前端生产构建和 Go 关键包测试。
+
+#### Verification
+- `go test ./internal/desktop ./internal/tools ./internal/app`
+- `cd frontend && npm run build`
+
+#### Current position
+- 桌面能力已完成第一阶段，只读观察链路已经闭环。
+- 仍待推进：低风险输入动作、窗口授权确认、截图后校验、审计日志、危险动作治理。
+- 推荐下一步：实现 Phase 2 的 `focus_window` / `click` / `type_text` / `hotkey` / `scroll` / `wait`，并保留窗口级权限控制。
+
+#### Secret handling
+- 本轮未写入任何真实 API Key、token、密码或私密值。

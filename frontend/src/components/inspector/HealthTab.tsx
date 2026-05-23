@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Activity, AlertTriangle, AlertCircle, GitBranch, DollarSign, Eye, Camera, Loader2 } from 'lucide-react'
+import { Activity, AlertTriangle, AlertCircle, GitBranch, DollarSign, Eye, Camera, Loader2, Monitor } from 'lucide-react'
 import { api } from '../../services/api'
 import { useSessionStore } from '../../store/sessionStore'
 import Skeleton from '../common/Skeleton'
@@ -12,6 +12,7 @@ interface HealthData {
   session_stats?: { message_count: number; turn_count: number; tokens_used: number }
   model_runtime?: ModelRuntimeStatus
   vision?: VisionStatus
+  desktop?: DesktopStatus
   diagnostics?: Array<{ file: string; line: number; column: number; severity: string; message: string }>
 }
 
@@ -31,6 +32,20 @@ interface VisionStatus {
   local_fallback: boolean
   supports_images: boolean
   status: string
+}
+
+interface DesktopStatus {
+  available: boolean
+  platform: string
+  read_only: boolean
+  can_list_windows: boolean
+  can_active_window: boolean
+  can_screenshot: boolean
+  can_analyze: boolean
+  actions?: string[]
+  denied_processes?: string[]
+  status: string
+  error?: string
 }
 
 interface VisionAnalyzeResponse {
@@ -117,6 +132,7 @@ export default function HealthTab() {
   const stats = data?.session_stats
   const modelRuntime = data?.model_runtime
   const vision = data?.vision
+  const desktop = data?.desktop
   const healthScore = !data ? 0 : Math.max(0, 100
     - ((lsp?.error_count || 0) * 15)
     - ((lsp?.warning_count || 0) * 3)
@@ -221,6 +237,8 @@ export default function HealthTab() {
 
       {vision && <VisionPanel vision={vision} modelRuntime={modelRuntime} />}
 
+      {desktop && <DesktopPanel desktop={desktop} />}
+
       <ReleaseChecklistPanel
         runs={releaseRuns}
         runningId={releaseRunning}
@@ -257,6 +275,46 @@ function KVBadge({ label, value, color }: { label: string; value: number; color:
     <div className="rounded p-2 text-center" style={{ background: 'var(--bg3)' }}>
       <div className="text-lg font-bold" style={{ color }}>{value}</div>
       <div style={{ color: 'var(--text2)', fontSize: '10px' }}>{label}</div>
+    </div>
+  )
+}
+
+function DesktopPanel({ desktop }: { desktop: DesktopStatus }) {
+  const active = desktop.available && desktop.read_only
+  const color = active ? 'var(--green)' : 'var(--orange)'
+  const mode = active ? 'read-only' : 'unavailable'
+  const actions = desktop.actions && desktop.actions.length > 0 ? desktop.actions.join(', ') : 'none'
+  const policy = desktop.denied_processes && desktop.denied_processes.length > 0
+    ? `${desktop.denied_processes.length} blocked patterns`
+    : 'default policy'
+
+  return (
+    <div>
+      <div className="flex items-center gap-1.5 mb-1.5 font-medium" style={{ color: 'var(--text)' }}>
+        <Monitor size={12} />
+        Desktop
+      </div>
+      <div className="rounded p-2 space-y-1" style={{ background: 'var(--bg3)' }}>
+        <div className="flex items-center justify-between gap-2">
+          <span style={{ color: 'var(--text2)' }}>Mode</span>
+          <span style={{ color, fontFamily: 'var(--font-mono)', fontSize: '11px' }}>{mode}</span>
+        </div>
+        <div className="flex items-center justify-between gap-2">
+          <span style={{ color: 'var(--text2)' }}>Platform</span>
+          <span style={{ color: 'var(--text)', fontFamily: 'var(--font-mono)', fontSize: '11px' }}>{desktop.platform || 'unknown'}</span>
+        </div>
+        <div className="flex items-center justify-between gap-2">
+          <span style={{ color: 'var(--text2)' }}>Actions</span>
+          <span className="truncate text-right" title={actions} style={{ color: 'var(--text)', fontFamily: 'var(--font-mono)', fontSize: '11px', maxWidth: 180 }}>{actions}</span>
+        </div>
+        <div className="flex items-center justify-between gap-2">
+          <span style={{ color: 'var(--text2)' }}>Policy</span>
+          <span style={{ color: 'var(--text2)', fontFamily: 'var(--font-mono)', fontSize: '11px' }}>{policy}</span>
+        </div>
+        <div style={{ color: desktop.error ? 'var(--red)' : 'var(--text2)', fontSize: '11px' }}>
+          {desktop.error || desktop.status || 'desktop status unavailable'}
+        </div>
+      </div>
     </div>
   )
 }
