@@ -19,7 +19,7 @@ func (s *webServer) maybeStartAutoValidation(ctx context.Context, pr *pollReques
 	if s == nil || pr == nil || len(metadata) == 0 {
 		return
 	}
-	ids := autoValidationIDs(metadata)
+	ids := autoValidationIDs(metadata, s.autoRunHeavyValidation())
 	if len(ids) == 0 {
 		return
 	}
@@ -54,7 +54,16 @@ func (s *webServer) createValidationRunner(workingDir string, timeout time.Durat
 	return release.Runner{WorkingDir: workingDir, Timeout: timeout}
 }
 
-func autoValidationIDs(metadata map[string]any) []string {
+func (s *webServer) autoRunHeavyValidation() bool {
+	if s == nil || s.settings == nil {
+		return false
+	}
+	s.settings.mu.RLock()
+	defer s.settings.mu.RUnlock()
+	return s.settings.AutoRunHeavyValidation
+}
+
+func autoValidationIDs(metadata map[string]any, includeHeavy bool) []string {
 	strategy, _ := metadata["validation_strategy"].(map[string]any)
 	rawChecks, ok := strategy["checks"].([]map[string]any)
 	if !ok {
@@ -65,6 +74,11 @@ func autoValidationIDs(metadata map[string]any) []string {
 	allowed := map[string]struct{}{
 		"git-diff-check": {},
 		"secret-scan":    {},
+	}
+	if includeHeavy {
+		for _, id := range []string{"go-test-short", "frontend-lint", "frontend-build"} {
+			allowed[id] = struct{}{}
+		}
 	}
 	seen := map[string]struct{}{}
 	var ids []string

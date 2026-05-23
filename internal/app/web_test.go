@@ -316,9 +316,31 @@ func TestAutoValidationIDsFiltersToSafeChecks(t *testing.T) {
 				map[string]any{"id": "secret-scan", "title": "Secret scan"},
 			},
 		},
-	})
+	}, false)
 	if len(ids) != 2 || ids[0] != "git-diff-check" || ids[1] != "secret-scan" {
 		t.Fatalf("unexpected ids: %#v", ids)
+	}
+}
+
+func TestAutoValidationIDsIncludesHeavyWhenEnabled(t *testing.T) {
+	ids := autoValidationIDs(map[string]any{
+		"validation_strategy": map[string]any{
+			"checks": []any{
+				map[string]any{"id": "go-test-short", "title": "Go short tests"},
+				map[string]any{"id": "frontend-lint", "title": "Frontend lint"},
+				map[string]any{"id": "frontend-build", "title": "Frontend build"},
+				map[string]any{"id": "git-diff-check", "title": "Git diff check"},
+			},
+		},
+	}, true)
+	want := []string{"go-test-short", "frontend-lint", "frontend-build", "git-diff-check"}
+	if len(ids) != len(want) {
+		t.Fatalf("ids = %#v, want %#v", ids, want)
+	}
+	for i := range want {
+		if ids[i] != want[i] {
+			t.Fatalf("ids = %#v, want %#v", ids, want)
+		}
 	}
 }
 
@@ -1293,6 +1315,35 @@ func TestHandleSettingsReportsSaveFailure(t *testing.T) {
 	}
 	if !bytes.Contains(rr.Body.Bytes(), []byte(`"ok":false`)) {
 		t.Fatalf("expected application error body, got %q", rr.Body.String())
+	}
+}
+
+func TestHandleSettingsUpdatesHeavyValidationFlag(t *testing.T) {
+	dir := t.TempDir()
+	settings := defaultSettings()
+	settings.path = filepath.Join(dir, "settings.json")
+	srv := &webServer{settings: settings}
+	req := httptest.NewRequest(http.MethodPost, "/api/settings", strings.NewReader(`{"auto_run_heavy_validation":true}`))
+	rr := httptest.NewRecorder()
+
+	srv.handleSettings(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+	if !settings.AutoRunHeavyValidation {
+		t.Fatal("expected heavy validation setting to be enabled")
+	}
+	saved := defaultSettings()
+	data, err := os.ReadFile(settings.path)
+	if err != nil {
+		t.Fatalf("read settings: %v", err)
+	}
+	if err := json.Unmarshal(data, saved); err != nil {
+		t.Fatalf("decode settings: %v", err)
+	}
+	if !saved.AutoRunHeavyValidation {
+		t.Fatal("expected heavy validation setting to be saved")
 	}
 }
 

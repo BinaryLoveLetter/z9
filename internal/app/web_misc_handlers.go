@@ -145,6 +145,11 @@ func (s *webServer) handleSettings(w http.ResponseWriter, r *http.Request) {
 				s.settings.AutoApproveSafe = b
 			}
 		}
+		if v, ok := raw["auto_run_heavy_validation"]; ok {
+			if b, ok2 := v.(bool); ok2 {
+				s.settings.AutoRunHeavyValidation = b
+			}
+		}
 		s.settings.mu.Unlock()
 
 		if err := s.settings.Save(); err != nil {

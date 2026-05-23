@@ -33,24 +33,26 @@ type WebSettings struct {
 	ApprovalMode string `json:"approval_mode"`
 
 	// Misc
-	AutoApproveSafe bool `json:"auto_approve_safe"`
+	AutoApproveSafe        bool `json:"auto_approve_safe"`
+	AutoRunHeavyValidation bool `json:"auto_run_heavy_validation"`
 }
 
 func defaultSettings() *WebSettings {
 	return &WebSettings{
-		StorylineEnabled:    true,
-		AchievementsEnabled: true,
-		MCPEnabled:          true,
-		HealthReportEnabled: true,
-		DigestEnabled:       true,
-		ContextHintsEnabled: true,
-		ReviewEnabled:       false,
-		WarRoomEnabled:      false,
-		WorkshopEnabled:     false,
-		MemoryEnabled:       false,
-		ReleaseNotesEnabled: false,
-		ApprovalMode:        "manual",
-		AutoApproveSafe:     false,
+		StorylineEnabled:       true,
+		AchievementsEnabled:    true,
+		MCPEnabled:             true,
+		HealthReportEnabled:    true,
+		DigestEnabled:          true,
+		ContextHintsEnabled:    true,
+		ReviewEnabled:          false,
+		WarRoomEnabled:         false,
+		WorkshopEnabled:        false,
+		MemoryEnabled:          false,
+		ReleaseNotesEnabled:    false,
+		ApprovalMode:           "manual",
+		AutoApproveSafe:        false,
+		AutoRunHeavyValidation: false,
 	}
 }
 
@@ -110,18 +112,19 @@ func (s *WebSettings) Snapshot() *WebSettings {
 	defer s.mu.RUnlock()
 	// Manual copy to avoid copying sync.RWMutex
 	return &WebSettings{
-		StorylineEnabled:    s.StorylineEnabled,
-		AchievementsEnabled: s.AchievementsEnabled,
-		MCPEnabled:          s.MCPEnabled,
-		HealthReportEnabled: s.HealthReportEnabled,
-		DigestEnabled:       s.DigestEnabled,
-		ContextHintsEnabled: s.ContextHintsEnabled,
-		ReviewEnabled:       s.ReviewEnabled,
-		WarRoomEnabled:      s.WarRoomEnabled,
-		WorkshopEnabled:     s.WorkshopEnabled,
-		MemoryEnabled:       s.MemoryEnabled,
-		ReleaseNotesEnabled: s.ReleaseNotesEnabled,
-		ApprovalMode:        s.ApprovalMode,
-		AutoApproveSafe:     s.AutoApproveSafe,
+		StorylineEnabled:       s.StorylineEnabled,
+		AchievementsEnabled:    s.AchievementsEnabled,
+		MCPEnabled:             s.MCPEnabled,
+		HealthReportEnabled:    s.HealthReportEnabled,
+		DigestEnabled:          s.DigestEnabled,
+		ContextHintsEnabled:    s.ContextHintsEnabled,
+		ReviewEnabled:          s.ReviewEnabled,
+		WarRoomEnabled:         s.WarRoomEnabled,
+		WorkshopEnabled:        s.WorkshopEnabled,
+		MemoryEnabled:          s.MemoryEnabled,
+		ReleaseNotesEnabled:    s.ReleaseNotesEnabled,
+		ApprovalMode:           s.ApprovalMode,
+		AutoApproveSafe:        s.AutoApproveSafe,
+		AutoRunHeavyValidation: s.AutoRunHeavyValidation,
 	}
 }

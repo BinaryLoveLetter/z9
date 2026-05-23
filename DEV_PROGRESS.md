@@ -1,5 +1,25 @@
 # Alaric - 开发进度
 
+### 2026-05-24 - 少 UI 强编排：重型验证确认切片
+
+#### Completed
+- 给自动验证增加了后端开关 `auto_run_heavy_validation`，默认关闭。
+- 默认情况下只自动跑轻量白名单检查；打开开关后，`go-test-short`、`frontend-lint`、`frontend-build` 才会进入自动验证。
+- `settings` API 支持读取和写入这个字段，相关单测也已经补上。
+
+#### Verification
+- `go test -count=1 ./internal/app -run "TestAutoValidationIDsFiltersToSafeChecks|TestAutoValidationIDsIncludesHeavyWhenEnabled|TestHandleSettingsUpdatesHeavyValidationFlag|TestHandleStartEmitsValidationSummary"`
+- `go test -count=1 ./...`
+- `git diff --check`
+- 本轮改动文件的密钥扫描无匹配。
+
+#### Current position
+- 少 UI 强编排现在支持“轻量自动验证默认开启、重型验证可配置确认”的分层策略。
+- 下一步如果继续推进，可以把这个后端开关再接到前端设置页，但不建议立刻增加新的 UI 主入口。
+
+#### Secret handling
+- 没有写入真实 API key、token、password、bearer value 或 private value。
+
 ### 2026-05-24 - 少 UI 强编排：自动验证聊天反馈切片
 
 #### Completed
