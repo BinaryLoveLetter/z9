@@ -46,6 +46,7 @@ interface SettingsState {
   // Approval mode
   approvalMode: ApprovalMode
   autoApproveSafe: boolean
+  autoRunHeavyValidation: boolean
 
   // Actions
   toggleTheme: () => void
@@ -88,6 +89,7 @@ const defaults = {
   releaseNotesEnabled: false,
   approvalMode: 'manual' as ApprovalMode,
   autoApproveSafe: false,
+  autoRunHeavyValidation: false,
 }
 
 function postSettings(patch: Record<string, unknown>) {
@@ -184,6 +186,7 @@ export const useSettingsStore = create<SettingsState>((set) => ({
         releaseNotesEnabled: data.release_notes_enabled ?? defaults.releaseNotesEnabled,
         approvalMode: data.approval_mode || defaults.approvalMode,
         autoApproveSafe: data.auto_approve_safe ?? defaults.autoApproveSafe,
+        autoRunHeavyValidation: data.auto_run_heavy_validation ?? defaults.autoRunHeavyValidation,
       })
     } catch { /* server not available, use defaults */ }
   },

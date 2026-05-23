@@ -1,5 +1,26 @@
 # Alaric - 开发进度
 
+### 2026-05-24 - 少 UI 强编排：重型验证前端开关
+
+#### Completed
+- 将后端 `auto_run_heavy_validation` 开关接入前端设置状态，启动时会从 `/api/settings` 读取当前值。
+- 在设置面板的“AI 改动审批模式”区域加入“自动运行重型验证”开关，默认保持关闭；开启后才允许自动验证执行 `go test`、前端 lint 和 build 这类重型检查。
+- 修复本轮设置页插入过程中出现的中文乱码和 Section 外层错位问题，保留少 UI、强后端编排的产品方向。
+
+#### Verification
+- `cd frontend && npm run lint`
+- `cd frontend && npm run build`
+- `go test -count=1 ./internal/app -run "TestHandleSettingsUpdatesHeavyValidationFlag|TestAutoValidationIDsFiltersToSafeChecks|TestAutoValidationIDsIncludesHeavyWhenEnabled"`
+- `git diff --check`
+- 本轮改动 diff 敏感信息扫描无匹配，没有写入真实 API key、token、password、bearer value 或 private value。
+
+#### Current position
+- 自动验证链路已经具备“默认轻量自动验证 + 可配置重型验证”的前后端闭环。
+- 下一步建议继续做真实 Web 交互烟测，确认设置页开关写入后能影响下一次 `/api/start` 的自动验证行为。
+
+#### Secret handling
+- 没有写入真实 API key、token、password、bearer value 或 private value。
+
 ### 2026-05-24 - 少 UI 强编排：重型验证确认切片
 
 #### Completed
