@@ -64,7 +64,6 @@ const formatValidationStart = (payload: Record<string, unknown>) => {
           return check.title || check.id || ''
         })
         .filter(Boolean)
-        .slice(0, 4)
     : []
   return checks.length > 0 ? `开始自动验证：${checks.join('、')}` : '开始自动验证'
 }
@@ -76,7 +75,6 @@ const formatValidationSummary = (payload: Record<string, unknown>) => {
     ? payload.results
         .map((item) => item as ValidationSummaryResult)
         .filter((item) => item.title || item.id)
-        .slice(0, 4)
     : []
   if (results.length === 0) return `自动验证${status}${message}`
   const detail = results

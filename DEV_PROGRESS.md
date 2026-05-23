@@ -1,5 +1,23 @@
 # Alaric - 开发进度
 
+### 2026-05-24 - 自动验证聊天流完整展示
+
+#### Completed
+- 检查前端聊天流 `validation_start` 和 `validation_summary` 展示逻辑，发现验证项会被截断到前 4 项。
+- 去掉验证事件展示的 4 项截断，确保开启重型验证后 Go、前端 lint、前端 build、diff、secret scan 等结果都能完整显示在聊天流里。
+- 保留 `execution_summary` 的简短建议展示不变，避免普通任务摘要过长。
+
+#### Verification
+- `cd frontend && npm run lint`
+- `cd frontend && npm run build`
+
+#### Current position
+- 重型验证链路已经覆盖设置页、设置 API、`/api/start` 自动验证行为，以及聊天流结果展示。
+- 下一步建议做一次真实 Web 聊天流烟测，观察 `validation_start` / `validation_summary` 在页面中的实际文案和顺序。
+
+#### Secret handling
+- 没有写入真实 API key、token、password、bearer value 或 private value。
+
 ### 2026-05-24 - 自动验证重型开关 `/api/start` 回归覆盖
 
 #### Completed
