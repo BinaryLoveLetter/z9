@@ -1,4 +1,26 @@
 # Alaric - 开发进度
+
+### 2026-05-24 - 少 UI 强编排：执行摘要事件切片
+
+#### Completed
+- Web `/api/start` 在启动状态后新增 `execution_summary` 事件，把后端识别到的任务类型、置信度和建议验证项轻量暴露给聊天流。
+- React 聊天流新增 `execution_summary` 处理逻辑，用一条 system 消息展示“已识别任务 + 建议验证”，不新增面板、标签页或复杂前端入口。
+- 摘要事件只暴露验证项 `id/title`，不把完整命令、原因或敏感上下文塞进前端摘要。
+
+#### Verification
+- `go test -count=1 ./internal/app -run "TestWebExecutionSummaryEvent|TestInferValidationStrategy|TestPlanWebStart_AttachesTaskIntentMetadata"`
+- `go test -count=1 ./...`
+- `cd frontend && npm run lint`
+- `cd frontend && npm run build`
+- `git diff --check`
+- 密钥扫描仅命中仓库已有测试用假 key 样例，没有发现本轮新增真实凭据。
+
+#### Current position
+- Codex-like 少 UI 强编排已完成三个后端基础切片：任务意图识别、验证策略推导、执行摘要事件。
+- 下一步建议做“保守自动验证触发”：只对低风险本地检查做可控执行，并把结果回写为同一聊天流里的简短验证摘要。
+
+#### Secret handling
+- 没有写入真实 API key、token、password、bearer value 或 private value。
 ### 2026-05-24 - 少 UI 强编排：自动验证策略切片
 
 #### Completed

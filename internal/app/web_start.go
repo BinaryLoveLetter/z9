@@ -71,6 +71,9 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 		startExtra["validation_strategy"] = validation
 	}
 	pr.appendEvent(webStatusEvent(req.SessionID, ws, true, startExtra))
+	if summaryEvt := webExecutionSummaryEvent(plan.metadata); summaryEvt != nil {
+		pr.appendEvent(summaryEvt)
+	}
 	if goalEvt := webGoalEventFromMetadata(plan.metadata, "active"); goalEvt != nil {
 		pr.appendEvent(goalEvt)
 	}

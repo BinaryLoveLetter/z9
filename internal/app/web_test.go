@@ -177,6 +177,41 @@ func TestInferValidationStrategy(t *testing.T) {
 	}
 }
 
+func TestWebExecutionSummaryEvent(t *testing.T) {
+	strategy := validationStrategyPayload(validationStrategy{
+		Intent: string(taskIntentDebug),
+		Checks: []validationRecommendation{
+			{ID: "go-test-short", Title: "Go short tests", Command: "go test -short -count=1 ./...", Reason: "unit"},
+			{ID: "frontend-build", Title: "Frontend build", Command: "cd frontend && npm run build", Reason: "ui"},
+		},
+	})
+	event := webExecutionSummaryEvent(map[string]any{
+		"task_intent": map[string]any{
+			"kind":       string(taskIntentDebug),
+			"confidence": "high",
+			"reason":     "debug terms",
+		},
+		"validation_strategy": strategy,
+	})
+	if event == nil || event["event"] != "execution_summary" {
+		t.Fatalf("unexpected event: %#v", event)
+	}
+	data, ok := event["data"].(map[string]any)
+	if !ok {
+		t.Fatalf("missing data: %#v", event)
+	}
+	if data["intent"] != string(taskIntentDebug) || data["intent_label"] != "调试修复" || data["confidence"] != "high" {
+		t.Fatalf("unexpected summary data: %#v", data)
+	}
+	checks, ok := data["checks"].([]map[string]any)
+	if !ok || len(checks) != 2 {
+		t.Fatalf("unexpected checks: %#v", data["checks"])
+	}
+	if _, ok := checks[0]["command"]; ok {
+		t.Fatalf("summary checks should not expose command details: %#v", checks[0])
+	}
+}
+
 func validationContains(strategy validationStrategy, id string) bool {
 	for _, check := range strategy.Checks {
 		if check.ID == id {

@@ -13,6 +13,27 @@ interface StreamEventOptions {
   setTurnCount: (turn: number) => void
 }
 
+interface ExecutionSummaryCheck {
+  id?: string
+  title?: string
+}
+
+const formatExecutionSummary = (payload: Record<string, unknown>) => {
+  const intentLabel = String(payload.intent_label || payload.intent || '常规任务')
+  const confidence = payload.confidence ? `，置信度：${String(payload.confidence)}` : ''
+  const checks = Array.isArray(payload.checks)
+    ? payload.checks
+        .map((item) => {
+          const check = item as ExecutionSummaryCheck
+          return check.title || check.id || ''
+        })
+        .filter(Boolean)
+        .slice(0, 4)
+    : []
+  const validation = checks.length > 0 ? `。建议验证：${checks.join('、')}` : ''
+  return `已识别任务：${intentLabel}${confidence}${validation}`
+}
+
 export function createStreamEventHandler({ addMessage, setStreaming, setRunning, setCurReq, setTurnCount }: StreamEventOptions) {
   let streamingContent = ''
 
@@ -77,6 +98,10 @@ export function createStreamEventHandler({ addMessage, setStreaming, setRunning,
       case 'thinking': {
         const thinkText = (payload.text || payload.thinking || '') as string
         if (thinkText) addMessage({ id: '', role: 'system', content: thinkText })
+        break
+      }
+      case 'execution_summary': {
+        addMessage({ id: '', role: 'system', content: formatExecutionSummary(payload) })
         break
       }
       case 'content_done':

@@ -1,6 +1,7 @@
 package app
 
 import (
+	"fmt"
 	"path/filepath"
 	"strings"
 )
@@ -15,6 +16,109 @@ type validationRecommendation struct {
 type validationStrategy struct {
 	Intent string                     `json:"intent"`
 	Checks []validationRecommendation `json:"checks"`
+}
+
+func webExecutionSummaryEvent(metadata map[string]any) map[string]any {
+	if len(metadata) == 0 {
+		return nil
+	}
+	intentPayload, _ := metadata["task_intent"].(map[string]any)
+	validationPayload, _ := metadata["validation_strategy"].(map[string]any)
+	if len(intentPayload) == 0 && len(validationPayload) == 0 {
+		return nil
+	}
+	data := map[string]any{}
+	if len(intentPayload) > 0 {
+		kind := strings.TrimSpace(fmt.Sprint(intentPayload["kind"]))
+		if kind != "" {
+			data["intent"] = kind
+			data["intent_label"] = taskIntentLabel(kind)
+		}
+		confidence := strings.TrimSpace(fmt.Sprint(intentPayload["confidence"]))
+		if confidence != "" {
+			data["confidence"] = confidence
+		}
+	}
+	if checks, ok := validationPayload["checks"].([]map[string]any); ok {
+		data["checks"] = executionSummaryChecks(checks)
+	} else if checks, ok := validationPayload["checks"].([]any); ok {
+		data["checks"] = executionSummaryAnyChecks(checks)
+	}
+	if len(data) == 0 {
+		return nil
+	}
+	return map[string]any{"event": "execution_summary", "data": data}
+}
+
+func taskIntentLabel(kind string) string {
+	switch taskIntentKind(kind) {
+	case taskIntentDebug:
+		return "调试修复"
+	case taskIntentUI:
+		return "界面验证"
+	case taskIntentValidate:
+		return "验证构建"
+	case taskIntentDocument:
+		return "文档"
+	case taskIntentPR:
+		return "提交流程"
+	case taskIntentCode:
+		return "代码修改"
+	case taskIntentQuestion:
+		return "问题咨询"
+	case taskIntentCommand:
+		return "命令"
+	default:
+		return "常规任务"
+	}
+}
+
+func executionSummaryChecks(checks []map[string]any) []map[string]any {
+	if len(checks) == 0 {
+		return nil
+	}
+	out := make([]map[string]any, 0, len(checks))
+	for _, check := range checks {
+		id := strings.TrimSpace(fmt.Sprint(check["id"]))
+		title := strings.TrimSpace(fmt.Sprint(check["title"]))
+		if id == "" && title == "" {
+			continue
+		}
+		out = append(out, map[string]any{
+			"id":    id,
+			"title": title,
+		})
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+func executionSummaryAnyChecks(checks []any) []map[string]any {
+	if len(checks) == 0 {
+		return nil
+	}
+	out := make([]map[string]any, 0, len(checks))
+	for _, item := range checks {
+		check, ok := item.(map[string]any)
+		if !ok {
+			continue
+		}
+		id := strings.TrimSpace(fmt.Sprint(check["id"]))
+		title := strings.TrimSpace(fmt.Sprint(check["title"]))
+		if id == "" && title == "" {
+			continue
+		}
+		out = append(out, map[string]any{
+			"id":    id,
+			"title": title,
+		})
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
 }
 
 func inferValidationStrategy(intent taskIntent, files []string) validationStrategy {
