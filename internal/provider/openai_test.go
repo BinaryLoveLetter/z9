@@ -251,3 +251,65 @@ func TestOpenAIVisionServiceCapabilitiesMissingKey(t *testing.T) {
 		t.Fatalf("unexpected capabilities: %#v", caps)
 	}
 }
+
+func TestGeminiVisionServiceAnalyzeSendsInlineImage(t *testing.T) {
+	var gotPath string
+	var gotReq map[string]any
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotPath = r.URL.Path
+		if err := json.NewDecoder(r.Body).Decode(&gotReq); err != nil {
+			t.Fatalf("decode request: %v", err)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Write([]byte(`{"candidates":[{"content":{"parts":[{"text":"gemini sees layout"}]}}]}`))
+	}))
+	defer server.Close()
+
+	service, err := NewGeminiVisionService(context.Background(), GeminiVisionConfig{
+		APIKey:     "test",
+		BaseURL:    server.URL,
+		Model:      "gemini-2.5-flash",
+		Provider:   types.ProviderGemini,
+		HTTPClient: server.Client(),
+	})
+	if err != nil {
+		t.Fatalf("NewGeminiVisionService failed: %v", err)
+	}
+	obs, err := service.Analyze(context.Background(), types.ImageArtifact{
+		ID:       "img_1",
+		MimeType: "image/png",
+		DataURL:  "data:image/png;base64,QUJD",
+	}, "inspect ui", types.VisionOptions{})
+	if err != nil {
+		t.Fatalf("Analyze failed: %v", err)
+	}
+	if obs.Mode != "adapter" || obs.Summary != "gemini sees layout" {
+		t.Fatalf("unexpected observation: %#v", obs)
+	}
+	if gotPath != "/v1beta/models/gemini-2.5-flash:generateContent" {
+		t.Fatalf("path = %q", gotPath)
+	}
+	contents, ok := gotReq["contents"].([]any)
+	if !ok || len(contents) != 1 {
+		t.Fatalf("contents = %#v", gotReq["contents"])
+	}
+	parts := contents[0].(map[string]any)["parts"].([]any)
+	if len(parts) != 2 {
+		t.Fatalf("parts = %#v", parts)
+	}
+	inline := parts[1].(map[string]any)["inlineData"].(map[string]any)
+	if inline["mimeType"] != "image/png" || inline["data"] != "QUJD" {
+		t.Fatalf("inline image = %#v", inline)
+	}
+}
+
+func TestGeminiVisionServiceCapabilitiesMissingKey(t *testing.T) {
+	service, err := NewGeminiVisionService(context.Background(), GeminiVisionConfig{Model: "gemini-2.5-flash"})
+	if err != nil {
+		t.Fatalf("NewGeminiVisionService failed: %v", err)
+	}
+	caps := service.Capabilities()
+	if caps.Enabled || !caps.SupportsImages || caps.Provider != string(types.ProviderGemini) {
+		t.Fatalf("unexpected capabilities: %#v", caps)
+	}
+}

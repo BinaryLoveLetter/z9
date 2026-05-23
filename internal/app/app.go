@@ -324,6 +324,18 @@ func (a *App) newVisionService() types.VisionService {
 			Detail:        vcfg.Detail,
 			MaxImageBytes: vcfg.MaxImageBytes,
 		})
+	case types.ProviderGemini:
+		service, err := provider.NewGeminiVisionService(context.Background(), provider.GeminiVisionConfig{
+			APIKey:        vcfg.APIKey,
+			BaseURL:       vcfg.BaseURL,
+			Model:         string(vcfg.Model),
+			Provider:      vcfg.Provider,
+			MaxImageBytes: vcfg.MaxImageBytes,
+		})
+		if err != nil {
+			return nil
+		}
+		return service
 	default:
 		return nil
 	}

@@ -500,6 +500,8 @@ func normalizeVisionConfig(in VisionConfig) VisionConfig {
 		switch in.Provider {
 		case types.ProviderOpenAI:
 			in.APIKey = os.Getenv("OPENAI_API_KEY")
+		case types.ProviderGemini:
+			in.APIKey = os.Getenv("GEMINI_API_KEY")
 		case types.ProviderOpenRouter:
 			in.APIKey = os.Getenv("OPENROUTER_API_KEY")
 		case types.ProviderXAI:

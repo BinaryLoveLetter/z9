@@ -1,5 +1,26 @@
 # Alaric - 开发进度
 
+### 2026-05-23 - Vision Phase 5: Gemini vision adapter
+
+#### Completed
+- Added a Gemini `VisionService` adapter using the existing Google GenAI SDK and inline image parts.
+- Wired `vision.provider = "gemini"` through config normalization, app browser-tool injection, and Web `/api/status` capabilities.
+- Added mocked HTTP coverage for Gemini request shape and response parsing.
+- Added a safe commented Gemini vision example to `.z9.example.toml`.
+
+#### Verification
+- `go test -count=1 ./internal/provider -run "Test(GeminiVisionService|OpenAIVisionService)"`
+- `go test -count=1 ./internal/app -run "TestWebVisionCapabilities(Gemini|OpenAI)Adapter|TestHandleStatus"`
+- `go test -count=1 ./internal/config -run "TestLoadProjectConfigFromTOML"`
+- `go test -count=1 ./internal/provider ./internal/app ./internal/config`
+
+#### Current position
+- Vision now supports OpenAI-compatible adapters and Gemini as dedicated screenshot-analysis providers.
+- Remaining planned work: Anthropic vision adapter and native multimodal message routing for models that support image input directly.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
+
 ### 2026-05-23 - Vision Phase 4: release visual smoke check
 
 #### Completed

@@ -3,6 +3,7 @@ package provider
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -10,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/alaric-ai/alaric/internal/types"
+	"google.golang.org/genai"
 )
 
 type OpenAIVisionConfig struct {
@@ -24,6 +26,20 @@ type OpenAIVisionConfig struct {
 
 type openAIVisionService struct {
 	cfg OpenAIVisionConfig
+}
+
+type GeminiVisionConfig struct {
+	APIKey        string
+	BaseURL       string
+	Model         string
+	Provider      types.ModelProvider
+	MaxImageBytes int
+	HTTPClient    *http.Client
+}
+
+type geminiVisionService struct {
+	cfg    GeminiVisionConfig
+	client *genai.Client
 }
 
 func NewOpenAIVisionService(cfg OpenAIVisionConfig) types.VisionService {
@@ -46,6 +62,36 @@ func NewOpenAIVisionService(cfg OpenAIVisionConfig) types.VisionService {
 		cfg.HTTPClient = http.DefaultClient
 	}
 	return &openAIVisionService{cfg: cfg}
+}
+
+func NewGeminiVisionService(ctx context.Context, cfg GeminiVisionConfig) (types.VisionService, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if strings.TrimSpace(cfg.Model) == "" {
+		cfg.Model = "gemini-2.5-flash"
+	}
+	if cfg.Provider == "" {
+		cfg.Provider = types.ProviderGemini
+	}
+	if cfg.MaxImageBytes <= 0 {
+		cfg.MaxImageBytes = 4 * 1024 * 1024
+	}
+	if strings.TrimSpace(cfg.APIKey) == "" {
+		return &geminiVisionService{cfg: cfg}, nil
+	}
+	clientCfg := &genai.ClientConfig{
+		APIKey:     cfg.APIKey,
+		HTTPClient: cfg.HTTPClient,
+	}
+	if strings.TrimSpace(cfg.BaseURL) != "" {
+		clientCfg.HTTPOptions = genai.HTTPOptions{BaseURL: cfg.BaseURL}
+	}
+	client, err := genai.NewClient(ctx, clientCfg)
+	if err != nil {
+		return nil, err
+	}
+	return &geminiVisionService{cfg: cfg, client: client}, nil
 }
 
 func (s *openAIVisionService) Capabilities() types.VisionCapabilities {
@@ -128,6 +174,86 @@ func (s *openAIVisionService) Analyze(ctx context.Context, image types.ImageArti
 		Summary:    strings.TrimSpace(text),
 		Confidence: "model",
 	}, nil
+}
+
+func (s *geminiVisionService) Capabilities() types.VisionCapabilities {
+	enabled := strings.TrimSpace(s.cfg.APIKey) != ""
+	status := "configured"
+	if !enabled {
+		status = "missing API key"
+	}
+	return types.VisionCapabilities{
+		Enabled:        enabled,
+		Mode:           "adapter",
+		Provider:       string(s.cfg.Provider),
+		Model:          s.cfg.Model,
+		NativeVision:   false,
+		AdapterVision:  enabled,
+		LocalFallback:  false,
+		SupportsImages: true,
+		Status:         status,
+	}
+}
+
+func (s *geminiVisionService) Analyze(ctx context.Context, image types.ImageArtifact, prompt string, opts types.VisionOptions) (types.VisionObservation, error) {
+	if strings.TrimSpace(s.cfg.APIKey) == "" {
+		return types.VisionObservation{}, fmt.Errorf("vision API key not configured")
+	}
+	if s.client == nil {
+		return types.VisionObservation{}, fmt.Errorf("vision client not initialized")
+	}
+	data, mimeType, err := decodeVisionDataURL(image.DataURL)
+	if err != nil {
+		return types.VisionObservation{}, err
+	}
+	if s.cfg.MaxImageBytes > 0 && len(data) > s.cfg.MaxImageBytes {
+		return types.VisionObservation{}, fmt.Errorf("image data exceeds configured limit")
+	}
+	if strings.TrimSpace(prompt) == "" {
+		prompt = "Analyze this screenshot. Return concise UI observations, visible text, layout issues, risk flags, and suggested actions."
+	}
+	contents := []*genai.Content{{
+		Role: "user",
+		Parts: []*genai.Part{
+			genai.NewPartFromText(prompt),
+			genai.NewPartFromBytes(data, mimeType),
+		},
+	}}
+	resp, err := s.client.Models.GenerateContent(ctx, s.cfg.Model, contents, &genai.GenerateContentConfig{})
+	if err != nil {
+		return types.VisionObservation{}, err
+	}
+	text := strings.TrimSpace(resp.Text())
+	if text == "" {
+		raw, _ := json.Marshal(resp)
+		text = string(raw)
+	}
+	return types.VisionObservation{
+		Mode:       "adapter",
+		Summary:    strings.TrimSpace(text),
+		Confidence: "model",
+	}, nil
+}
+
+func decodeVisionDataURL(dataURL string) ([]byte, string, error) {
+	dataURL = strings.TrimSpace(dataURL)
+	if dataURL == "" {
+		return nil, "", fmt.Errorf("image data_url required")
+	}
+	const marker = ";base64,"
+	idx := strings.Index(dataURL, marker)
+	if !strings.HasPrefix(dataURL, "data:") || idx < 0 {
+		return nil, "", fmt.Errorf("image data_url must be base64 data URL")
+	}
+	mimeType := strings.TrimPrefix(dataURL[:idx], "data:")
+	if strings.TrimSpace(mimeType) == "" {
+		mimeType = "image/png"
+	}
+	data, err := base64.StdEncoding.DecodeString(dataURL[idx+len(marker):])
+	if err != nil {
+		return nil, "", fmt.Errorf("decode image data_url: %w", err)
+	}
+	return data, mimeType, nil
 }
 
 func truncateVisionError(body []byte) string {

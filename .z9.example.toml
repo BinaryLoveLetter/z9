@@ -37,6 +37,15 @@ base_url = "https://api.openai.com/v1"
 detail = "auto"
 max_image_bytes = 4194304
 
+# Gemini vision adapter example.
+# Set GEMINI_API_KEY in your local environment before enabling this provider.
+# [vision]
+# enabled = true
+# provider = "gemini"
+# model = "gemini-2.5-flash"
+# detail = "auto"
+# max_image_bytes = 4194304
+
 # MiniMax OpenAI-compatible example.
 # Set MINIMAX_API_KEY in your local environment, then switch default_provider.
 # default_provider = "minimax"

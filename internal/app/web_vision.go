@@ -28,6 +28,24 @@ func webVisionCapabilities(cfg *config.Config) types.VisionCapabilities {
 			Detail:        cfg.Vision.Detail,
 			MaxImageBytes: cfg.Vision.MaxImageBytes,
 		}).Capabilities()
+	case types.ProviderGemini:
+		service, err := provider.NewGeminiVisionService(context.Background(), provider.GeminiVisionConfig{
+			APIKey:        cfg.Vision.APIKey,
+			BaseURL:       cfg.Vision.BaseURL,
+			Model:         string(cfg.Vision.Model),
+			Provider:      cfg.Vision.Provider,
+			MaxImageBytes: cfg.Vision.MaxImageBytes,
+		})
+		if err != nil {
+			caps := tools.NewFallbackVisionService().Capabilities()
+			caps.Enabled = false
+			caps.Mode = "error"
+			caps.Provider = string(cfg.Vision.Provider)
+			caps.Model = string(cfg.Vision.Model)
+			caps.Status = "vision provider initialization failed"
+			return caps
+		}
+		return service.Capabilities()
 	default:
 		caps := tools.NewFallbackVisionService().Capabilities()
 		caps.Enabled = false
