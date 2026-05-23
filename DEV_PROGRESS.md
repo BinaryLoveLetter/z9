@@ -3067,3 +3067,23 @@
 
 #### Secret handling
 - 未写入真实 API key、token、password、bearer value 或 private value。
+
+### 2026-05-24 - 桌面自动化治理闭环补强
+
+#### Completed
+- 给桌面工具结果补上审计记录：当 `desktop` 动作返回截图或视觉分析时，额外写入 `run.artifact` 兼容事件摘要，保留线程、工具名、工作区和简短 evidence 概要。
+- 增加桌面工具连续失败熔断：同一会话里连续桌面失败达到阈值时，直接停止继续执行，避免反复误操作。
+- 补充回归测试，覆盖桌面证据写入和桌面熔断触发。
+
+#### Verification
+- `go test ./internal/harness ./internal/tools`
+- `go test ./...`
+- `cd frontend && npm run build`
+- `git diff --check`
+
+#### Current position
+- 桌面自动化现在同时具备执行、动作后观察、审计记录和失败熔断四层闭环。
+- 下一步建议继续做真实桌面烟测，重点验证事件日志能否在 UI 中准确回放，以及高频失败场景是否会按阈值停止。
+
+#### Secret handling
+- 未写入真实 API key、token、password、bearer value 或 private value。

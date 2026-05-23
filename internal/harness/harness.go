@@ -74,7 +74,8 @@ type State struct {
 	WorkingDir  string
 
 	// Circuit breaker: stop after N consecutive failures to avoid runaway retry loops
-	ConsecutiveFailures int
+	ConsecutiveFailures        int
+	DesktopConsecutiveFailures int
 
 	// 5-Layer context shaping config
 	CompactionCfg config.CompactionConfig
@@ -85,6 +86,7 @@ type State struct {
 }
 
 const maxConsecutiveFailures = 3
+const maxDesktopConsecutiveFailures = 2
 
 // SessionEventRecorder persists append-only session runtime events.
 type SessionEventRecorder interface {
@@ -1308,6 +1310,28 @@ func (h *Harness) processToolCalls(ctx context.Context, toolCalls []types.ToolCa
 			"content":  sanitizeEventString(content),
 			"is_error": r.Result.IsError,
 		})
+		h.recordDesktopToolEvidence(toolName, r.CallID, r.Result)
+		if strings.HasPrefix(toolName, "desktop") {
+			if r.Result.IsError {
+				h.mu.Lock()
+				h.state.DesktopConsecutiveFailures++
+				failures := h.state.DesktopConsecutiveFailures
+				h.mu.Unlock()
+				if failures >= maxDesktopConsecutiveFailures {
+					h.recordSessionEvent(types.SessionEventError, map[string]any{
+						"error":                "desktop circuit breaker triggered",
+						"tool_name":            toolName,
+						"call_id":              r.CallID,
+						"consecutive_failures": failures,
+					})
+					return fmt.Errorf("desktop circuit breaker: %d consecutive failures", failures)
+				}
+			} else {
+				h.mu.Lock()
+				h.state.DesktopConsecutiveFailures = 0
+				h.mu.Unlock()
+			}
+		}
 	}
 
 	// 事务提交或回滚
@@ -1333,6 +1357,41 @@ func (h *Harness) processToolCalls(ctx context.Context, toolCalls []types.ToolCa
 
 	h.state.Transition = TransitionContinue
 	return nil
+}
+
+func (h *Harness) recordDesktopToolEvidence(toolName, callID string, result types.ToolResult) {
+	if !strings.HasPrefix(toolName, "desktop") {
+		return
+	}
+	if len(result.Images) == 0 && result.Vision == nil {
+		return
+	}
+	h.recordSessionEvent(types.SessionEventRunArtifact, map[string]any{
+		"thread_id":   h.state.ThreadID,
+		"agent_name":  toolName,
+		"agent_role":  "desktop_audit",
+		"status":      "completed",
+		"summary":     desktopEvidenceSummary(result),
+		"duration_ms": int64(0),
+		"tool_calls":  1,
+		"started_at":  time.Now(),
+		"finished_at": time.Now(),
+		"worktree":    h.state.WorkingDir,
+	})
+}
+
+func desktopEvidenceSummary(result types.ToolResult) string {
+	parts := make([]string, 0, 3)
+	if n := len(result.Images); n > 0 {
+		parts = append(parts, fmt.Sprintf("%d image(s)", n))
+	}
+	if result.Vision != nil {
+		parts = append(parts, "vision:"+result.Vision.Mode)
+	}
+	if len(parts) == 0 {
+		return "desktop evidence captured"
+	}
+	return "desktop evidence captured (" + strings.Join(parts, ", ") + ")"
 }
 
 // ============================================================================

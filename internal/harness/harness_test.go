@@ -3,6 +3,7 @@ package harness
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -19,6 +20,15 @@ type mockProvider struct {
 	seenMessageCounts []int
 	usage             *types.TokenUsage
 	model             types.Model
+}
+
+type stubHarnessTool struct {
+	tools.BaseTool
+	result types.ToolResult
+}
+
+func (s stubHarnessTool) Execute(ctx context.Context, input map[string]any, toolCtx types.ToolContext) (types.ToolResult, error) {
+	return s.result, nil
 }
 
 func (m *mockProvider) StreamResponse(ctx context.Context, messages []types.Message, systemPrompt string, tls []tools.ToolDef) <-chan types.ProviderEvent {
@@ -589,5 +599,105 @@ func TestExtractBuildErrors(t *testing.T) {
 	}
 	if !strings.Contains(extracted, "util.go:5") {
 		t.Errorf("should contain second error: %s", extracted)
+	}
+}
+
+func TestDesktopToolEvidenceIsRecordedAsArtifact(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("Connect failed: %v", err)
+	}
+	defer database.Close()
+	session, err := database.CreateSession(nil, "desktop-audit")
+	if err != nil {
+		t.Fatalf("CreateSession failed: %v", err)
+	}
+	provider := &mockProvider{
+		responses: []string{""},
+		model:     types.Model{ID: "test", Name: "test", APIModel: "test", ContextWindow: 128000, DefaultMaxTokens: 4096},
+	}
+	tool := stubHarnessTool{
+		BaseTool: tools.NewBaseTool("desktop.click", "stub desktop tool", true, true, nil),
+		result: types.ToolResult{
+			Content: "ok",
+			Images: []types.ImageArtifact{{
+				ID:        "desktop_1",
+				MimeType:  "image/png",
+				Width:     1,
+				Height:    1,
+				Source:    "desktop.test",
+				CreatedAt: 1,
+			}},
+		},
+	}
+	h := New(provider, "system", []tools.Tool{tool}, database, session.ID, 10, 8, types.ModeAcceptEdits, nil)
+	if err := h.processToolCalls(context.Background(), []types.ToolCall{{ID: "call-1", Name: "desktop.click", Input: json.RawMessage(`{"action":"click"}`)}}); err != nil {
+		t.Fatalf("processToolCalls failed: %v", err)
+	}
+	events, err := database.ListSessionEvents(session.ID, types.SessionEventFilter{Limit: 20})
+	if err != nil {
+		t.Fatalf("ListSessionEvents failed: %v", err)
+	}
+	var sawArtifact bool
+	for _, evt := range events {
+		if evt.Type != types.SessionEventRunArtifact {
+			continue
+		}
+		data, ok := evt.Data.(map[string]any)
+		if !ok {
+			t.Fatalf("run artifact should be map data, got %T", evt.Data)
+		}
+		if summary, _ := data["summary"].(string); strings.Contains(summary, "desktop evidence captured") {
+			sawArtifact = true
+		}
+	}
+	if !sawArtifact {
+		t.Fatalf("expected desktop run artifact event, got %#v", events)
+	}
+}
+
+func TestDesktopToolCircuitBreakerStopsConsecutiveFailures(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("Connect failed: %v", err)
+	}
+	defer database.Close()
+	session, err := database.CreateSession(nil, "desktop-fail")
+	if err != nil {
+		t.Fatalf("CreateSession failed: %v", err)
+	}
+	provider := &mockProvider{
+		responses: []string{""},
+		model:     types.Model{ID: "test", Name: "test", APIModel: "test", ContextWindow: 128000, DefaultMaxTokens: 4096},
+	}
+	tool := stubHarnessTool{
+		BaseTool: tools.NewBaseTool("desktop.click", "stub desktop tool", true, true, nil),
+		result:   types.ToolResult{Error: "boom", IsError: true},
+	}
+	h := New(provider, "system", []tools.Tool{tool}, database, session.ID, 10, 8, types.ModeAcceptEdits, nil)
+	h.state.DesktopConsecutiveFailures = maxDesktopConsecutiveFailures - 1
+	err = h.processToolCalls(context.Background(), []types.ToolCall{{ID: "call-1", Name: "desktop.click", Input: json.RawMessage(`{"action":"click"}`)}})
+	if err == nil || !strings.Contains(err.Error(), "desktop circuit breaker") {
+		t.Fatalf("expected desktop circuit breaker error, got %v", err)
+	}
+	events, err := database.ListSessionEvents(session.ID, types.SessionEventFilter{Limit: 20})
+	if err != nil {
+		t.Fatalf("ListSessionEvents failed: %v", err)
+	}
+	var sawDesktopError bool
+	for _, evt := range events {
+		if evt.Type != types.SessionEventError {
+			continue
+		}
+		data, ok := evt.Data.(map[string]any)
+		if !ok {
+			continue
+		}
+		if strings.Contains(fmt.Sprint(data["error"]), "desktop circuit breaker") {
+			sawDesktopError = true
+		}
+	}
+	if !sawDesktopError {
+		t.Fatalf("expected desktop error event, got %#v", events)
 	}
 }
