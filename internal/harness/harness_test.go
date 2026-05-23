@@ -701,3 +701,35 @@ func TestDesktopToolCircuitBreakerStopsConsecutiveFailures(t *testing.T) {
 		t.Fatalf("expected desktop error event, got %#v", events)
 	}
 }
+
+func TestDesktopToolCircuitBreakerStillRollsBackActiveTransaction(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("Connect failed: %v", err)
+	}
+	defer database.Close()
+	session, err := database.CreateSession(nil, "desktop-fail-tx")
+	if err != nil {
+		t.Fatalf("CreateSession failed: %v", err)
+	}
+	provider := &mockProvider{
+		responses: []string{""},
+		model:     types.Model{ID: "test", Name: "test", APIModel: "test", ContextWindow: 128000, DefaultMaxTokens: 4096},
+	}
+	tool := stubHarnessTool{
+		BaseTool: tools.NewBaseTool("desktop.click", "stub desktop tool", true, true, nil),
+		result:   types.ToolResult{Error: "boom", IsError: true},
+	}
+	h := New(provider, "system", []tools.Tool{tool}, database, session.ID, 10, 8, types.ModeAcceptEdits, nil)
+	h.state.DesktopConsecutiveFailures = maxDesktopConsecutiveFailures - 1
+	h.state.Transaction.Active = true
+	h.state.WorkingDir = t.TempDir()
+
+	err = h.processToolCalls(context.Background(), []types.ToolCall{{ID: "call-1", Name: "desktop.click", Input: json.RawMessage(`{"action":"click"}`)}})
+	if err == nil || !strings.Contains(err.Error(), "desktop circuit breaker") {
+		t.Fatalf("expected desktop circuit breaker error, got %v", err)
+	}
+	if h.state.Transaction.Active {
+		t.Fatalf("expected active transaction to be cleared after circuit breaker")
+	}
+}

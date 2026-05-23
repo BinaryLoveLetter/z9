@@ -1278,6 +1278,7 @@ func (h *Harness) processToolCalls(ctx context.Context, toolCalls []types.ToolCa
 	h.state.Messages = append(h.state.Messages, toolMsgs...)
 	h.mu.Unlock()
 
+	var desktopCircuitBreakerErr error
 	for _, r := range results {
 		toolName := ""
 		content := r.Result.Content
@@ -1324,7 +1325,7 @@ func (h *Harness) processToolCalls(ctx context.Context, toolCalls []types.ToolCa
 						"call_id":              r.CallID,
 						"consecutive_failures": failures,
 					})
-					return fmt.Errorf("desktop circuit breaker: %d consecutive failures", failures)
+					desktopCircuitBreakerErr = fmt.Errorf("desktop circuit breaker: %d consecutive failures", failures)
 				}
 			} else {
 				h.mu.Lock()
@@ -1356,7 +1357,7 @@ func (h *Harness) processToolCalls(ctx context.Context, toolCalls []types.ToolCa
 	h.generateToolSummary(results)
 
 	h.state.Transition = TransitionContinue
-	return nil
+	return desktopCircuitBreakerErr
 }
 
 func (h *Harness) recordDesktopToolEvidence(toolName, callID string, result types.ToolResult) {
@@ -1367,16 +1368,17 @@ func (h *Harness) recordDesktopToolEvidence(toolName, callID string, result type
 		return
 	}
 	h.recordSessionEvent(types.SessionEventRunArtifact, map[string]any{
-		"thread_id":   h.state.ThreadID,
-		"agent_name":  toolName,
-		"agent_role":  "desktop_audit",
-		"status":      "completed",
-		"summary":     desktopEvidenceSummary(result),
-		"duration_ms": int64(0),
-		"tool_calls":  1,
-		"started_at":  time.Now(),
-		"finished_at": time.Now(),
-		"worktree":    h.state.WorkingDir,
+		"thread_id":     h.state.ThreadID,
+		"agent_name":    toolName,
+		"agent_role":    "desktop_audit",
+		"status":        desktopEvidenceStatus(result),
+		"summary":       desktopEvidenceSummary(result),
+		"error_message": sanitizeEventString(result.Error),
+		"duration_ms":   int64(0),
+		"tool_calls":    1,
+		"started_at":    time.Now(),
+		"finished_at":   time.Now(),
+		"worktree":      h.state.WorkingDir,
 	})
 }
 
@@ -1392,6 +1394,13 @@ func desktopEvidenceSummary(result types.ToolResult) string {
 		return "desktop evidence captured"
 	}
 	return "desktop evidence captured (" + strings.Join(parts, ", ") + ")"
+}
+
+func desktopEvidenceStatus(result types.ToolResult) string {
+	if result.IsError {
+		return "failed"
+	}
+	return "completed"
 }
 
 // ============================================================================

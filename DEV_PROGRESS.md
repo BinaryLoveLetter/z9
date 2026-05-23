@@ -3087,3 +3087,25 @@
 
 #### Secret handling
 - 未写入真实 API key、token、password、bearer value 或 private value。
+
+### 2026-05-24 - 桌面自动化复审修复
+
+#### Completed
+- 修正桌面审计事件状态：`recordDesktopToolEvidence` 现在会依据工具结果真实写入 `completed` / `failed`，不再把失败结果伪装成成功。
+- 补充 `error_message` 到桌面审计事件，保证前端读取 `run.artifact` 时能看到失败原因摘要。
+- 修正桌面熔断控制流：即使触发连续失败熔断，也会先完成事务回滚/提交收尾，再返回错误，避免事务状态悬挂。
+- 新增回归测试，覆盖桌面熔断触发时的事务回滚清理。
+
+#### Verification
+- `go test ./internal/harness`
+- `go test ./internal/app`
+- `go test ./internal/tools`
+- `go test ./...`
+- `git diff --check`
+
+#### Current position
+- 桌面自动化链路的两处闭环问题已修复：审计状态与事务收尾都已对齐实际行为。
+- 下一步建议进入烟测，重点验证桌面工具失败场景、审计事件展示和事务回滚路径是否符合预期。
+
+#### Secret handling
+- 本轮未新增任何真实 API key、token、password、bearer value 或 private value。
