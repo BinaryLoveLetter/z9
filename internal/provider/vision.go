@@ -37,9 +37,22 @@ type GeminiVisionConfig struct {
 	HTTPClient    *http.Client
 }
 
+type AnthropicVisionConfig struct {
+	APIKey        string
+	BaseURL       string
+	Model         string
+	Provider      types.ModelProvider
+	MaxImageBytes int
+	HTTPClient    *http.Client
+}
+
 type geminiVisionService struct {
 	cfg    GeminiVisionConfig
 	client *genai.Client
+}
+
+type anthropicVisionService struct {
+	cfg AnthropicVisionConfig
 }
 
 func NewOpenAIVisionService(cfg OpenAIVisionConfig) types.VisionService {
@@ -92,6 +105,25 @@ func NewGeminiVisionService(ctx context.Context, cfg GeminiVisionConfig) (types.
 		return nil, err
 	}
 	return &geminiVisionService{cfg: cfg, client: client}, nil
+}
+
+func NewAnthropicVisionService(cfg AnthropicVisionConfig) types.VisionService {
+	if strings.TrimSpace(cfg.BaseURL) == "" {
+		cfg.BaseURL = anthropicDefaultBaseURL
+	}
+	if strings.TrimSpace(cfg.Model) == "" {
+		cfg.Model = "claude-sonnet-4-20250514"
+	}
+	if cfg.Provider == "" {
+		cfg.Provider = types.ProviderAnthropic
+	}
+	if cfg.MaxImageBytes <= 0 {
+		cfg.MaxImageBytes = 4 * 1024 * 1024
+	}
+	if cfg.HTTPClient == nil {
+		cfg.HTTPClient = http.DefaultClient
+	}
+	return &anthropicVisionService{cfg: cfg}
 }
 
 func (s *openAIVisionService) Capabilities() types.VisionCapabilities {
@@ -235,6 +267,86 @@ func (s *geminiVisionService) Analyze(ctx context.Context, image types.ImageArti
 	}, nil
 }
 
+func (s *anthropicVisionService) Capabilities() types.VisionCapabilities {
+	enabled := strings.TrimSpace(s.cfg.APIKey) != ""
+	status := "configured"
+	if !enabled {
+		status = "missing API key"
+	}
+	return types.VisionCapabilities{
+		Enabled:        enabled,
+		Mode:           "adapter",
+		Provider:       string(s.cfg.Provider),
+		Model:          s.cfg.Model,
+		NativeVision:   false,
+		AdapterVision:  enabled,
+		LocalFallback:  false,
+		SupportsImages: true,
+		Status:         status,
+	}
+}
+
+func (s *anthropicVisionService) Analyze(ctx context.Context, image types.ImageArtifact, prompt string, opts types.VisionOptions) (types.VisionObservation, error) {
+	if strings.TrimSpace(s.cfg.APIKey) == "" {
+		return types.VisionObservation{}, fmt.Errorf("vision API key not configured")
+	}
+	data, mimeType, err := decodeVisionDataURL(image.DataURL)
+	if err != nil {
+		return types.VisionObservation{}, err
+	}
+	if s.cfg.MaxImageBytes > 0 && len(data) > s.cfg.MaxImageBytes {
+		return types.VisionObservation{}, fmt.Errorf("image data exceeds configured limit")
+	}
+	if strings.TrimSpace(prompt) == "" {
+		prompt = "Analyze this screenshot. Return concise UI observations, visible text, layout issues, risk flags, and suggested actions."
+	}
+	body := map[string]any{
+		"model":      s.cfg.Model,
+		"max_tokens": 1024,
+		"messages": []map[string]any{{
+			"role": "user",
+			"content": []map[string]any{
+				{"type": "text", "text": prompt},
+				{"type": "image", "source": map[string]any{
+					"type":       "base64",
+					"media_type": mimeType,
+					"data":       base64.StdEncoding.EncodeToString(data),
+				}},
+			},
+		}},
+	}
+	raw, err := json.Marshal(body)
+	if err != nil {
+		return types.VisionObservation{}, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(s.cfg.BaseURL, "/")+"/messages", bytes.NewReader(raw))
+	if err != nil {
+		return types.VisionObservation{}, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("x-api-key", s.cfg.APIKey)
+	req.Header.Set("anthropic-version", anthropicVersion)
+
+	resp, err := s.cfg.HTTPClient.Do(req)
+	if err != nil {
+		return types.VisionObservation{}, err
+	}
+	defer resp.Body.Close()
+	respBody, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return types.VisionObservation{}, fmt.Errorf("vision API error (%d): %s", resp.StatusCode, truncateVisionError(respBody))
+	}
+	text := extractAnthropicResponseText(respBody)
+	if strings.TrimSpace(text) == "" {
+		text = string(respBody)
+	}
+	return types.VisionObservation{
+		Mode:       "adapter",
+		Summary:    strings.TrimSpace(text),
+		Confidence: "model",
+	}, nil
+}
+
 func decodeVisionDataURL(dataURL string) ([]byte, string, error) {
 	dataURL = strings.TrimSpace(dataURL)
 	if dataURL == "" {
@@ -286,6 +398,25 @@ func extractOpenAIResponseText(body []byte) string {
 			if strings.TrimSpace(content.Text) != "" {
 				parts = append(parts, content.Text)
 			}
+		}
+	}
+	return strings.Join(parts, "\n")
+}
+
+func extractAnthropicResponseText(body []byte) string {
+	var resp struct {
+		Content []struct {
+			Type string `json:"type"`
+			Text string `json:"text"`
+		} `json:"content"`
+	}
+	if err := json.Unmarshal(body, &resp); err != nil {
+		return ""
+	}
+	var parts []string
+	for _, content := range resp.Content {
+		if strings.TrimSpace(content.Text) != "" {
+			parts = append(parts, content.Text)
 		}
 	}
 	return strings.Join(parts, "\n")

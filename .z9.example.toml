@@ -37,6 +37,15 @@ base_url = "https://api.openai.com/v1"
 detail = "auto"
 max_image_bytes = 4194304
 
+# Anthropic vision adapter example.
+# Set ANTHROPIC_API_KEY in your local environment before enabling this provider.
+# [vision]
+# enabled = true
+# provider = "anthropic"
+# model = "claude-sonnet-4-20250514"
+# detail = "auto"
+# max_image_bytes = 4194304
+
 # Gemini vision adapter example.
 # Set GEMINI_API_KEY in your local environment before enabling this provider.
 # [vision]

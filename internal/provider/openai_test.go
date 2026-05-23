@@ -313,3 +313,66 @@ func TestGeminiVisionServiceCapabilitiesMissingKey(t *testing.T) {
 		t.Fatalf("unexpected capabilities: %#v", caps)
 	}
 }
+
+func TestAnthropicVisionServiceAnalyzeSendsImageInput(t *testing.T) {
+	var gotPath string
+	var gotReq map[string]any
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotPath = r.URL.Path
+		if err := json.NewDecoder(r.Body).Decode(&gotReq); err != nil {
+			t.Fatalf("decode request: %v", err)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.Write([]byte(`{"content":[{"type":"text","text":"anthropic sees layout"}],"usage":{"input_tokens":1,"output_tokens":2}}`))
+	}))
+	defer server.Close()
+
+	service := NewAnthropicVisionService(AnthropicVisionConfig{
+		APIKey:     "test",
+		BaseURL:    server.URL,
+		Model:      "claude-sonnet-4-20250514",
+		Provider:   types.ProviderAnthropic,
+		HTTPClient: server.Client(),
+	})
+	obs, err := service.Analyze(context.Background(), types.ImageArtifact{
+		ID:       "img_1",
+		MimeType: "image/png",
+		DataURL:  "data:image/png;base64,AAAA",
+	}, "inspect ui", types.VisionOptions{})
+	if err != nil {
+		t.Fatalf("Analyze failed: %v", err)
+	}
+	if obs.Mode != "adapter" || obs.Summary != "anthropic sees layout" {
+		t.Fatalf("unexpected observation: %#v", obs)
+	}
+	if gotPath != "/messages" {
+		t.Fatalf("path = %q", gotPath)
+	}
+	if gotReq["model"] != "claude-sonnet-4-20250514" {
+		t.Fatalf("model = %#v", gotReq["model"])
+	}
+	messages, ok := gotReq["messages"].([]any)
+	if !ok || len(messages) != 1 {
+		t.Fatalf("messages = %#v", gotReq["messages"])
+	}
+	content := messages[0].(map[string]any)["content"].([]any)
+	if len(content) != 2 {
+		t.Fatalf("content = %#v", content)
+	}
+	image := content[1].(map[string]any)
+	if image["type"] != "image" {
+		t.Fatalf("image block = %#v", image)
+	}
+	source := image["source"].(map[string]any)
+	if source["type"] != "base64" || source["media_type"] != "image/png" {
+		t.Fatalf("image source = %#v", source)
+	}
+}
+
+func TestAnthropicVisionServiceCapabilitiesMissingKey(t *testing.T) {
+	service := NewAnthropicVisionService(AnthropicVisionConfig{Model: "claude-sonnet-4-20250514"})
+	caps := service.Capabilities()
+	if caps.Enabled || !caps.SupportsImages || caps.Provider != string(types.ProviderAnthropic) {
+		t.Fatalf("unexpected capabilities: %#v", caps)
+	}
+}

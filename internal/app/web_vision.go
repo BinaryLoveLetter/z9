@@ -19,6 +19,14 @@ func webVisionCapabilities(cfg *config.Config) types.VisionCapabilities {
 		return tools.NewFallbackVisionService().Capabilities()
 	}
 	switch cfg.Vision.Provider {
+	case types.ProviderAnthropic:
+		return provider.NewAnthropicVisionService(provider.AnthropicVisionConfig{
+			APIKey:        cfg.Vision.APIKey,
+			BaseURL:       cfg.Vision.BaseURL,
+			Model:         string(cfg.Vision.Model),
+			Provider:      cfg.Vision.Provider,
+			MaxImageBytes: cfg.Vision.MaxImageBytes,
+		}).Capabilities()
 	case "", types.ProviderOpenAI, types.ProviderOpenRouter, types.ProviderXAI:
 		return provider.NewOpenAIVisionService(provider.OpenAIVisionConfig{
 			APIKey:        cfg.Vision.APIKey,

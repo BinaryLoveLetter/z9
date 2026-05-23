@@ -498,6 +498,8 @@ func normalizeVisionConfig(in VisionConfig) VisionConfig {
 	}
 	if strings.TrimSpace(in.APIKey) == "" {
 		switch in.Provider {
+		case types.ProviderAnthropic:
+			in.APIKey = os.Getenv("ANTHROPIC_API_KEY")
 		case types.ProviderOpenAI:
 			in.APIKey = os.Getenv("OPENAI_API_KEY")
 		case types.ProviderGemini:

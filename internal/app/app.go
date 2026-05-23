@@ -315,6 +315,14 @@ func (a *App) newVisionService() types.VisionService {
 	}
 	vcfg := a.Config.Vision
 	switch vcfg.Provider {
+	case types.ProviderAnthropic:
+		return provider.NewAnthropicVisionService(provider.AnthropicVisionConfig{
+			APIKey:        vcfg.APIKey,
+			BaseURL:       vcfg.BaseURL,
+			Model:         string(vcfg.Model),
+			Provider:      vcfg.Provider,
+			MaxImageBytes: vcfg.MaxImageBytes,
+		})
 	case "", types.ProviderOpenAI, types.ProviderOpenRouter, types.ProviderXAI:
 		return provider.NewOpenAIVisionService(provider.OpenAIVisionConfig{
 			APIKey:        vcfg.APIKey,

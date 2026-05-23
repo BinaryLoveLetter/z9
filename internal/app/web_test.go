@@ -796,6 +796,22 @@ func TestWebVisionCapabilitiesOpenAIAdapter(t *testing.T) {
 	}
 }
 
+func TestWebVisionCapabilitiesAnthropicAdapter(t *testing.T) {
+	cfg := &config.Config{
+		Vision: config.VisionConfig{
+			Enabled:       true,
+			Provider:      types.ProviderAnthropic,
+			Model:         "claude-sonnet-4-20250514",
+			APIKey:        "test",
+			MaxImageBytes: 1024,
+		},
+	}
+	caps := webVisionCapabilities(cfg)
+	if !caps.Enabled || !caps.AdapterVision || caps.Mode != "adapter" || caps.Provider != "anthropic" {
+		t.Fatalf("unexpected adapter caps: %#v", caps)
+	}
+}
+
 func TestWebVisionCapabilitiesGeminiAdapter(t *testing.T) {
 	cfg := &config.Config{
 		Vision: config.VisionConfig{

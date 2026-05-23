@@ -1,5 +1,25 @@
 # Alaric - 开发进度
 
+### 2026-05-23 - Vision Phase 6: Anthropic vision adapter
+
+#### Completed
+- Added an Anthropic `VisionService` adapter that uses the Messages API image block format with base64 image source.
+- Wired `vision.provider = "anthropic"` through config normalization, app browser-tool injection, and Web `/api/status` capability reporting.
+- Added mocked HTTP coverage for the Anthropic request shape and response parsing.
+- Added a commented Anthropic vision example to `.z9.example.toml`.
+
+#### Verification
+- `go test -count=1 ./internal/provider -run "Test(AnthropicVisionService|GeminiVisionService|OpenAIVisionService)"`
+- `go test -count=1 ./internal/app -run "TestWebVisionCapabilities(Anthropic|Gemini|OpenAI)Adapter|TestHandleStatus"`
+- `go test -count=1 ./internal/config -run "TestLoadProjectConfigFromTOML"`
+
+#### Current position
+- Vision now supports OpenAI-compatible, Gemini, and Anthropic adapters for screenshot analysis.
+- Remaining planned work: native multimodal message routing for models that can consume images directly, without a separate vision adapter hop.
+
+#### Secret handling
+- No real API key, token, password, bearer value, or private value was written.
+
 ### 2026-05-23 - Vision Phase 5: Gemini vision adapter
 
 #### Completed
