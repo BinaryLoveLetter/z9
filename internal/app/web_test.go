@@ -108,6 +108,50 @@ func TestPlanWebStart_GoalCommandContinuesToHarness(t *testing.T) {
 	}
 }
 
+func TestInferWebTaskIntent(t *testing.T) {
+	cases := []struct {
+		name string
+		text string
+		want taskIntentKind
+	}{
+		{name: "code", text: "帮我修复登录页并测试", want: taskIntentDebug},
+		{name: "ui", text: "看看这个页面有没有错位", want: taskIntentUI},
+		{name: "validate", text: "跑一下 go test 和 build", want: taskIntentValidate},
+		{name: "doc", text: "把这段说明写成文档", want: taskIntentDocument},
+		{name: "question", text: "为什么这个接口会失败？", want: taskIntentDebug},
+		{name: "goal", text: "/goal 修复登录流程", want: taskIntentCode},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := inferWebTaskIntent(tc.text, 0)
+			if got.Kind != tc.want {
+				t.Fatalf("intent = %#v, want %s", got, tc.want)
+			}
+			if got.Confidence == "" || got.Reason == "" {
+				t.Fatalf("intent missing details: %#v", got)
+			}
+		})
+	}
+}
+
+func TestPlanWebStart_AttachesTaskIntentMetadata(t *testing.T) {
+	srv := &webServer{app: &App{
+		Config:          &config.Config{WorkingDir: t.TempDir()},
+		CommandRegistry: commands.NewRegistry(),
+		CommandServices: &commands.ServiceContext{WorkingDir: t.TempDir()},
+	}}
+	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
+
+	plan := srv.planWebStart("session-1", &webSession{}, webStartRequest{Message: "帮我修复登录页并测试"})
+	intent, ok := plan.metadata["task_intent"].(map[string]any)
+	if !ok {
+		t.Fatalf("task_intent metadata missing: %#v", plan.metadata)
+	}
+	if got := intent["kind"]; got != string(taskIntentDebug) {
+		t.Fatalf("task_intent.kind = %v", got)
+	}
+}
+
 func TestPlanWebStart_AttachesImagesToNormalChatMessage(t *testing.T) {
 	srv := &webServer{app: &App{
 		Config:          &config.Config{WorkingDir: t.TempDir()},

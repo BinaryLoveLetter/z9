@@ -63,7 +63,11 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithCancel(context.Background())
 	pr := &pollRequest{cancelFn: cancel, sessionID: req.SessionID, metadata: plan.metadata, notifyCh: make(chan struct{}, 64)}
 	s.requests.Store(reqID, pr)
-	pr.appendEvent(webStatusEvent(req.SessionID, ws, true, map[string]any{"turn": 0}))
+	startExtra := map[string]any{"turn": 0}
+	if intent, ok := plan.metadata["task_intent"].(map[string]any); ok {
+		startExtra["task_intent"] = intent
+	}
+	pr.appendEvent(webStatusEvent(req.SessionID, ws, true, startExtra))
 	if goalEvt := webGoalEventFromMetadata(plan.metadata, "active"); goalEvt != nil {
 		pr.appendEvent(goalEvt)
 	}
@@ -215,6 +219,7 @@ func (s *webServer) planWebStart(sessionID string, ws *webSession, req webStartR
 
 	input := req.Message
 	trimmed := strings.TrimSpace(input)
+	intent := inferWebTaskIntent(trimmed, len(req.Images))
 	if len(req.Images) > 0 && strings.HasPrefix(trimmed, "/") {
 		return webStartPlan{
 			events: []map[string]any{{"event": "error", "data": "image attachments are only supported for normal chat messages"}},
@@ -224,6 +229,13 @@ func (s *webServer) planWebStart(sessionID string, ws *webSession, req webStartR
 		plan := webStartPlan{
 			runHarness: true,
 			messages:   append(messages, makeUserMessageWithImages(input, req.Images)),
+			metadata: map[string]any{
+				"task_intent": map[string]any{
+					"kind":       string(intent.Kind),
+					"confidence": intent.Confidence,
+					"reason":     intent.Reason,
+				},
+			},
 		}
 		s.attachGoalStepRunMetadata(plan.metadata, &plan, sessionID, req)
 		return plan
@@ -269,6 +281,14 @@ func (s *webServer) planWebStart(sessionID string, ws *webSession, req webStartR
 			messages:   append(messages, makeUserMessage(result.Content)),
 			metadata:   result.Metadata,
 			sessionID:  runSessionID,
+		}
+		if plan.metadata == nil {
+			plan.metadata = map[string]any{}
+		}
+		plan.metadata["task_intent"] = map[string]any{
+			"kind":       string(intent.Kind),
+			"confidence": intent.Confidence,
+			"reason":     intent.Reason,
 		}
 		s.attachGoalStepRunMetadata(plan.metadata, &plan, runSessionID, req)
 		return plan

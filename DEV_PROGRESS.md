@@ -1,4 +1,23 @@
 # Alaric - 开发进度
+### 2026-05-23 - 少 UI 强编排：任务意图识别切片
+
+#### Completed
+- 新增后端任务意图分类器，识别普通输入属于问答、代码修改、调试修复、UI/视觉验证、测试构建、文档或 PR 准备等类型。
+- Web `/api/start` 在普通任务和需要继续进入 Harness 的 prompt command 中附加 `task_intent` metadata。
+- 启动状态事件会携带 `task_intent`，为后续自动验证策略和简洁进度反馈提供基础。
+- 没有新增前端入口或标签页。
+
+#### Verification
+- `go test -count=1 ./internal/app -run "TestInferWebTaskIntent|TestPlanWebStart_AttachesTaskIntentMetadata|TestPlanWebStart_GoalCommandContinuesToHarness|TestPlanWebStart_ClearCommandIsLocal"`
+- `go test -count=1 ./internal/app`
+
+#### Current position
+- 少 UI 强编排的第一步已经落地：后端能识别任务意图，但还没有根据意图自动选择验证命令。
+- 下一步建议实现自动验证策略，基于 `task_intent` 和变更范围决定运行哪些测试/构建/视觉检查。
+
+#### Secret handling
+- 没有写入真实 API key、token、password、bearer value 或 private value。
+
 ### 2026-05-23 - Codex-like 少 UI 强编排方案
 
 #### Completed
