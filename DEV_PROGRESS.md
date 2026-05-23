@@ -1,4 +1,22 @@
 # Alaric - 开发进度
+### 2026-05-23 - 任务闭环向导
+
+#### Completed
+- 新增了一个任务闭环面板，串起计划、执行、验证、视觉检查、审查和复盘几个入口。
+- 左侧导航增加了“任务闭环”入口，右侧增加了对应的总览面板。
+- 仍然不改底层执行链路，只补前端引导和状态可见性。
+
+#### Verification
+- `cd frontend && npm run lint`
+- `cd frontend && npm run build`
+
+#### Current position
+- P0 的本地任务闭环开始从“看得见”走向“一条线能走通”。
+- 下一步可以继续补：更明确的步骤完成状态、视觉分析入口收敛、以及完成后的建议动作。
+
+#### Secret handling
+- 没有写入真实 API key、token、password、bearer value 或 private value。
+
 ### 2026-05-23 - 本地任务闭环 UI 切片
 
 #### Completed
