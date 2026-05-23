@@ -51,7 +51,7 @@ export default function SettingsPanel({ onClose }: SettingsPanelProps) {
   }, [onClose])
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center settings-panel" style={{ background: 'rgba(0,0,0,0.5)' }} onClick={onClose}>
+    <div className="fixed inset-0 z-[200] flex items-center justify-center settings-panel" style={{ background: 'rgba(0,0,0,0.5)' }} onClick={onClose}>
       <div className="w-[520px] max-h-[85vh] rounded-xl overflow-hidden shadow-2xl flex flex-col" style={{ background: 'var(--bg2)', border: '1px solid var(--border)' }} onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between px-4 py-3 border-b shrink-0" style={{ borderColor: 'var(--border)' }}>
           <div className="flex items-center gap-2">
@@ -178,22 +178,37 @@ function ToggleRow({ icon: Icon, label, desc, checked, onChange }: {
   icon: typeof Sparkles; label: string; desc: string; checked: boolean; onChange: () => void
 }) {
   return (
-    <label className="flex items-center gap-2.5 px-2 py-1.5 rounded cursor-pointer transition-colors hover:opacity-90"
+    <div
+      role="switch"
+      aria-checked={checked}
+      tabIndex={0}
+      onClick={onChange}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          onChange()
+        }
+      }}
+      className="flex items-center gap-2.5 px-2 py-1.5 rounded cursor-pointer transition-colors hover:opacity-90"
       style={{ background: checked ? 'var(--bg3)' : 'transparent' }}>
       <Icon size={13} style={{ color: checked ? 'var(--accent)' : 'var(--text2)', flexShrink: 0 }} />
       <div className="flex-1 min-w-0">
         <div className="text-xs font-medium" style={{ color: checked ? 'var(--text)' : 'var(--text2)' }}>{label}</div>
         <div className="text-xs mt-0.5" style={{ color: 'var(--text2)', fontSize: '10px' }}>{desc}</div>
       </div>
-      <ToggleSwitch checked={checked} onChange={onChange} />
-    </label>
+      <ToggleSwitch checked={checked} />
+    </div>
   )
 }
 
-function ToggleSwitch({ checked, onChange }: { checked: boolean; onChange: () => void }) {
+function ToggleSwitch({ checked, onChange }: { checked: boolean; onChange?: () => void }) {
   return (
     <div
-      onClick={(e) => { e.preventDefault(); onChange() }}
+      onClick={(e) => {
+        if (!onChange) return
+        e.preventDefault()
+        onChange()
+      }}
       className="relative w-9 h-5 rounded-full cursor-pointer transition-colors shrink-0"
       style={{ background: checked ? 'var(--accent)' : 'var(--border)' }}>
       <div className="absolute top-0.5 w-4 h-4 rounded-full bg-white transition-all shadow"

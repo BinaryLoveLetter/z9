@@ -1,5 +1,28 @@
 # Alaric - 开发进度
 
+### 2026-05-24 - 设置页真实交互烟测与可用性修复
+
+#### Completed
+- 跑通 Web 设置页真实浏览器烟测，覆盖 `Ctrl+,` 打开设置、点击“自动运行重型验证”、写入 `/api/settings`、重新读取确认、再恢复关闭。
+- 修复首次引导弹窗层级高于设置面板导致设置可见但不可点击的问题，将设置面板层级提升到高于引导层。
+- 修复设置页通用开关行只有右侧滑块可点的问题，改为整行 `switch` 可点击，并支持 Enter 和空格键切换。
+- 烟测产生的 `.alaric/settings.json` 本地运行配置改动已恢复，不纳入提交。
+
+#### Verification
+- `cd frontend && npm run lint`
+- `cd frontend && npm run build`
+- `go test -count=1 ./internal/app -run "TestHandleSettingsUpdatesHeavyValidationFlag|TestAutoValidationIDsFiltersToSafeChecks|TestAutoValidationIDsIncludesHeavyWhenEnabled"`
+- Playwright 浏览器烟测：`auto_run_heavy_validation` 从 `false` 切到 `true`，再恢复为 `false`，请求体分别为 `{"auto_run_heavy_validation":true}` 和 `{"auto_run_heavy_validation":false}`。
+- `git diff --check`
+- 本轮改动 diff 敏感信息扫描无匹配，没有写入真实 API key、token、password、bearer value 或 private value。
+
+#### Current position
+- 重型验证开关不仅完成前后端接线，也已经通过真实 Web UI 往返验证。
+- 下一步建议从 `/api/start` 端到端路径继续烟测：开启重型验证后确认自动验证会包含重型检查，关闭后确认只跑轻量检查。
+
+#### Secret handling
+- 没有写入真实 API key、token、password、bearer value 或 private value。
+
 ### 2026-05-24 - 少 UI 强编排：重型验证前端开关
 
 #### Completed
