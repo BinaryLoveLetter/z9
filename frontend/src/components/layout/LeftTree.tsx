@@ -72,6 +72,17 @@ export default function LeftTree() {
       .catch(() => undefined)
   }, [setSessions])
 
+  useEffect(() => {
+    const activeGroup = NAV_ITEMS.find((g) => g.children?.some((c) => c.id === sidebarTab))
+    if (!activeGroup) return
+    setExpanded((prev) => {
+      const next = new Set<string>(['sessions'])
+      next.add(activeGroup.id)
+      if (prev.has('sessions')) next.add('sessions')
+      return next
+    })
+  }, [sidebarTab])
+
   const toggle = (id: string) => setExpanded((p) => {
     const n = new Set(p)
     if (n.has(id)) n.delete(id)
