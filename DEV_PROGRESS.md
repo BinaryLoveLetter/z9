@@ -3535,3 +3535,23 @@
 
 #### Secret handling
 - 本轮未写入任何真实 API key、token、密码或 private value。
+
+### 2026-05-25 - 阶段五：chronicle 自动生成写入项目记忆
+#### Completed
+- 将 `/api/chronicle/generate` 从普通 chronicle 分类写入改为写入 `memory` 分类，并自动生成 `preference/workflow/validation/other` 分组前缀。
+- 新增 `latestChronicleSourceMessage` 和 `inferGeneratedMemoryTarget`，从最近用户消息提取摘要并推断写入目标，返回响应中包含 written、group、key 和 summary。
+- 新增回归测试，覆盖自动生成验证结论时写入 `validation.recent` 项目记忆。
+
+#### Verification
+- `go test -run "TestHandleChronicleGenerate" -count=1 ./internal/app`
+- `go test -count=1 ./internal/app`
+- `go test -count=1 ./internal/db`
+- `git diff --check`
+- 差异敏感信息扫描：未发现真实 API key、token、密码或私密值。
+
+#### Current position
+- 阶段五的项目记忆已具备三段闭环：手动写入可分组、自动生成可分组、执行型任务可按分组注入。
+- 下一步建议做一次真实 Web API 烟测，验证 `/api/status` 写入记忆、`/api/chronicle/generate` 自动生成、`/api/start` 执行型任务注入三段链路在运行态联通。
+
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或 private value。

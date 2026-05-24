@@ -2,7 +2,6 @@ package app
 
 import (
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"os/exec"
 	"strings"
@@ -179,7 +178,7 @@ func (s *webServer) handleChronicle(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(map[string]any{"entries": results})
 }
 
-// handleChronicleGenerate generates a chronicle entry from recent session messages.
+// handleChronicleGenerate generates a grouped project memory entry from recent session messages.
 func (s *webServer) handleChronicleGenerate(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "POST" {
 		http.Error(w, "POST required", http.StatusMethodNotAllowed)
@@ -192,68 +191,79 @@ func (s *webServer) handleChronicleGenerate(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	// Collect recent session messages as context
+	summary := s.latestChronicleSourceMessage()
+	written := false
+	group, key := "", ""
+	if summary != "" {
+		group, key = inferGeneratedMemoryTarget(summary)
+		content := formatProjectMemoryKey(group, key) + ": " + summary
+		if err := s.app.DB.WriteChronicle(content, "memory", "", 3); err == nil {
+			written = true
+		}
+	}
+
+	json.NewEncoder(w).Encode(map[string]any{
+		"ok":      true,
+		"written": written,
+		"group":   group,
+		"key":     key,
+		"summary": summary,
+	})
+}
+
+func (s *webServer) latestChronicleSourceMessage() string {
+	if s == nil {
+		return ""
+	}
 	type msgInfo struct{ role, text string }
 	var recentMsgs []msgInfo
-	s.sessions.Range(func(key, value any) bool {
-		ws := value.(*webSession)
+	s.sessions.Range(func(_, value any) bool {
+		ws, ok := value.(*webSession)
+		if !ok || ws == nil {
+			return true
+		}
 		ws.mu.Lock()
+		defer ws.mu.Unlock()
 		for _, m := range ws.messages {
-			if m.Role == "user" || m.Role == "assistant" {
-				// Extract text from ContentPart interface
-				var text string
-				for _, part := range m.Parts {
-					switch p := part.(type) {
-					case types.TextContent:
-						text += p.Text
-					case types.ReasoningContent:
-						text += p.Content
-					}
+			if m.Role != types.RoleUser && m.Role != types.RoleAssistant {
+				continue
+			}
+			text := ""
+			for _, part := range m.Parts {
+				switch p := part.(type) {
+				case types.TextContent:
+					text += p.Text
+				case types.ReasoningContent:
+					text += p.Content
 				}
-				if len(text) > 200 {
-					text = text[:200] + "..."
-				}
+			}
+			text = truncateForWebEvent(webRuntimeLogMessage(text), 200)
+			if text != "" {
 				recentMsgs = append(recentMsgs, msgInfo{string(m.Role), text})
 			}
 		}
-		ws.mu.Unlock()
 		return true
 	})
-
-	// Generate a chronicle entry based on recent context
-	if len(recentMsgs) > 0 {
-		summary := fmt.Sprintf("会话摘要 (%d 条消息)", len(recentMsgs)/2)
-		// Try to extract a meaningful summary from the last user message
-		for i := len(recentMsgs) - 1; i >= 0; i-- {
-			if recentMsgs[i].role == "user" {
-				summary = recentMsgs[i].text
-				if len(summary) > 80 {
-					summary = summary[:80] + "..."
-				}
-				break
-			}
+	for i := len(recentMsgs) - 1; i >= 0; i-- {
+		if recentMsgs[i].role == string(types.RoleUser) {
+			return truncateForWebEvent(recentMsgs[i].text, 80)
 		}
-
-		// Determine category from message content
-		category := "general"
-		lower := strings.ToLower(summary)
-		switch {
-		case strings.Contains(lower, "bug") || strings.Contains(lower, "fix") || strings.Contains(lower, "修复") || strings.Contains(lower, "错误"):
-			category = "bug_fix"
-		case strings.Contains(lower, "new") || strings.Contains(lower, "add") || strings.Contains(lower, "新增") || strings.Contains(lower, "实现"):
-			category = "feature"
-		case strings.Contains(lower, "refactor") || strings.Contains(lower, "重构") || strings.Contains(lower, "优化") || strings.Contains(lower, "改进"):
-			category = "refactor"
-		case strings.Contains(lower, "doc") || strings.Contains(lower, "文档") || strings.Contains(lower, "注释"):
-			category = "docs"
-		case strings.Contains(lower, "test") || strings.Contains(lower, "测试"):
-			category = "test"
-		}
-
-		s.app.DB.WriteChronicle(summary, category, "", 3)
 	}
+	return ""
+}
 
-	json.NewEncoder(w).Encode(map[string]any{"ok": true})
+func inferGeneratedMemoryTarget(summary string) (string, string) {
+	lower := strings.ToLower(strings.TrimSpace(summary))
+	switch {
+	case strings.Contains(lower, "test") || strings.Contains(lower, "build") || strings.Contains(lower, "lint") || strings.Contains(lower, "验证") || strings.Contains(lower, "测试") || strings.Contains(lower, "构建"):
+		return "validation", "recent"
+	case strings.Contains(lower, "workflow") || strings.Contains(lower, "process") || strings.Contains(lower, "step") || strings.Contains(lower, "流程") || strings.Contains(lower, "步骤"):
+		return "workflow", "recent"
+	case strings.Contains(lower, "prefer") || strings.Contains(lower, "style") || strings.Contains(lower, "rule") || strings.Contains(lower, "偏好") || strings.Contains(lower, "风格") || strings.Contains(lower, "规则"):
+		return "preference", "recent"
+	default:
+		return "other", "recent"
+	}
 }
 
 func (s *webServer) handleSearch(w http.ResponseWriter, r *http.Request) {

@@ -1916,6 +1916,54 @@ func TestHandleChronicleGenerateNoDB(t *testing.T) {
 	}
 }
 
+func TestHandleChronicleGenerateWritesGroupedMemory(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+	srv := &webServer{app: &App{DB: database}}
+	srv.sessions.Store("session-1", &webSession{messages: []types.Message{{
+		Role:  types.RoleUser,
+		Parts: []types.ContentPart{types.TextContent{Text: "验证结论：frontend build passed"}},
+	}}})
+
+	req := httptest.NewRequest(http.MethodPost, "/api/chronicle/generate", nil)
+	rr := httptest.NewRecorder()
+	srv.handleChronicleGenerate(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+	var got struct {
+		OK      bool   `json:"ok"`
+		Written bool   `json:"written"`
+		Group   string `json:"group"`
+		Key     string `json:"key"`
+		Summary string `json:"summary"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if !got.OK || !got.Written || got.Group != "validation" || got.Key != "recent" {
+		t.Fatalf("unexpected response: %#v", got)
+	}
+	if got.Summary == "" {
+		t.Fatalf("expected generated summary: %#v", got)
+	}
+	entries, err := database.GetChronicle("memory", 10)
+	if err != nil {
+		t.Fatalf("GetChronicle failed: %v", err)
+	}
+	if len(entries) != 1 {
+		t.Fatalf("expected one memory entry, got %#v", entries)
+	}
+	content, _ := entries[0]["content"].(string)
+	if !strings.Contains(content, "validation.recent:") || !strings.Contains(content, "frontend build passed") {
+		t.Fatalf("generated memory should be grouped: %q", content)
+	}
+}
+
 func TestHandleSearchNoDB(t *testing.T) {
 	srv := &webServer{app: &App{}}
 	req := httptest.NewRequest(http.MethodGet, "/api/search?q=test", nil)
