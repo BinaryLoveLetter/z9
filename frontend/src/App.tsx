@@ -94,6 +94,16 @@ export default function App() {
           }}
         />
       )}
+      {isMobile && !zenMode && mobileSidebarOpen && (
+        <div className="mobile-panel left open flex h-full">
+          <LeftTree />
+        </div>
+      )}
+      {isMobile && !zenMode && mobileInspectorOpen && (
+        <div className="mobile-panel right open flex h-full">
+          <RightContext />
+        </div>
+      )}
       {!zenMode && <StatusBar />}
       <TerminalPanel />
       <CommandCenter />
