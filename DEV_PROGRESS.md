@@ -1,6 +1,23 @@
 # Alaric - 开发进度
 
 
+### 2026-05-25 - 工程收口：Web Agent governance 拆分
+#### Completed
+- 将 `webAgentGovernance`、`maxToolCallsPerTurn`、`agentGovernanceForSession`、`clampNonNegative` 和 `countResultsByStatus` 从 `internal/app/web.go` 拆到 `internal/app/web_agent_governance.go`。
+- 拆分后 Agent 线程接口、Agent 运行接口和 `/api/status` 继续通过同一组治理摘要 helper 读取限制与计数。
+- 保持 JSON 字段、Agent governance 策略、线程计数和事件上限计算逻辑不变。
+#### Verification
+- `go test -run "TestHandleAgent|TestAgent|TestHandleStatus|TestNewTestHandlerCoreHTTPSmoke" -count=1 ./internal/app`
+- `go test -count=1 ./internal/app`
+- `git diff --check`
+- 差异敏感信息扫描无匹配，未发现真实 API key、密码或私密值。
+#### Current position
+- `web.go` 的 Agent governance helper 已拆出，剩余 Go 代码主要是系统/工作目录 helper、session helper、少量共享类型和 `chatPage` 大字符串。
+- 下一步建议拆 `web_system_helpers.go` 或 `web_session_runtime.go`，继续避免触碰 `chatPage`。
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或 private value。
+
+
 ### 2026-05-25 - 工程收口：Web 类型定义并行拆分
 #### Completed
 - 按并行拆分计划将 `internal/app/web.go` 顶部类型定义拆到 `web_core_types.go`、`web_status_types.go`、`web_git_types.go` 和 `web_workspace_types.go`。
