@@ -45,8 +45,8 @@ export default function OnboardingWizard() {
   const current = STEPS[step]
 
   return (
-    <div className="fixed inset-0 z-[180] flex items-end justify-end p-4" style={{ background: 'rgba(0,0,0,0.45)' }}>
-      <div className="w-[320px] max-w-[92vw] mr-1 mb-1 rounded-lg overflow-hidden shadow-2xl" style={{ background: 'var(--bg2)', border: '1px solid var(--border)' }}>
+    <div className="fixed inset-0 z-[180] flex items-end justify-end p-4 pointer-events-none">
+      <div className="pointer-events-auto w-[320px] max-w-[92vw] mr-1 mb-1 rounded-lg overflow-hidden shadow-2xl" style={{ background: 'var(--bg2)', border: '1px solid var(--border)' }}>
         {/* Progress bar */}
         <div className="flex h-0.5">
           {STEPS.map((_, i) => (
