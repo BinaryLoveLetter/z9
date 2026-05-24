@@ -3324,3 +3324,21 @@
 
 #### Secret handling
 - 本轮未写入任何真实 API key、token、密码或 private value。
+### 2026-05-24 - 验证复盘视图可读性增强
+#### Completed
+- 重写发布检查面板为干净中文 UTF-8，修复历史编码残留导致的不可读文案。
+- 增加验证结果总览，按待运行、通过、失败、跳过汇总当前检查状态。
+- 增加失败项优先区，失败检查会在列表前突出显示，并带短摘要，便于用户先处理阻塞项。
+- 增加保守下一步建议：未运行时提示先跑完整检查，失败时提示先处理失败项，通过后提示进入最终人工复核。
+
+#### Verification
+- `cd frontend && npm run build`
+- `git diff --check`
+- 差异敏感信息扫描：未发现新增 API key、token、密码或私密值。
+
+#### Current position
+- 阶段四结果审查最小 UI 继续推进：聊天里的“查看验证”现在能进入更可读的发布检查复盘视图。
+- 下一步建议继续增强 `HealthTab` 顶层健康摘要，把 LSP、Git、Vision、Desktop 和发布检查状态整合成更清楚的一屏结论。
+
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或 private value。
