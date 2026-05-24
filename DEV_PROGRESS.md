@@ -1,6 +1,23 @@
 # Alaric - 开发进度
 
 
+### 2026-05-25 - 工程收口：Web 权限审批 helper 拆分
+#### Completed
+- 将 Web 权限审批相关 helper 从 `internal/app/web.go` 拆到 `internal/app/web_permission.go`，包括会话级权限缓存、pending permission 注册/解析/取消、权限 broker、权限 key/preview/diff 生成和 diff 行裁剪工具。
+- 保留 `pollRequest.appendEvent`、status event 和 harness step event 在原运行态位置，避免把通用 SSE/event 通道混入权限文件。
+- 本轮未修改 `/api/permission` 行为、权限缓存语义、工具 diff 预览结构或前端权限展示。
+#### Verification
+- `go test -run "TestWebPermissionBroker|TestWebPermissionDiff|TestHandlePermission|TestPollRequestDenyPendingPermissions|TestRuntimeLogSummaryRecordsPermissionToolOnly|TestHandleStartIncludesToolDiff" -count=1 ./internal/app`
+- `go test -count=1 ./internal/app`
+- `git diff --check`
+- 差异敏感信息扫描无匹配，未发现真实 API key、密码或私密值。
+#### Current position
+- `web.go` 的路由/中间件、静态前端服务入口、Git 摘要 helper 和权限审批 helper 均已拆出，剩余主要是 session/runtime 辅助函数、governance helper、共享类型和 `chatPage` 大字符串。
+- 下一步建议继续拆 runtime/session event helper，仍保持不触碰 `chatPage`。
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或 private value。
+
+
 ### 2026-05-25 - 工程收口：Web Git 摘要 helper 拆分
 #### Completed
 - 将 `webGitSummaryFor`、`parseWebGitStatus`、`webGitFileGroup`、`finalizeWebGitSummary`、`gitStatusName`、`attachWebGitDiff` 和 `runGitSummaryCommand` 从 `internal/app/web.go` 拆到 `internal/app/web_git_summary.go`。
