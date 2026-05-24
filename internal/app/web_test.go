@@ -2569,6 +2569,58 @@ func TestHandleGitDiffEndpointSupportsSourceSelection(t *testing.T) {
 	}
 }
 
+func TestHandleGitDiffEndpointListsRealChangedFilesOnly(t *testing.T) {
+	dir := t.TempDir()
+	runWebGitTestCommand(t, dir, "init")
+	runWebGitTestCommand(t, dir, "config", "user.email", "test@example.invalid")
+	runWebGitTestCommand(t, dir, "config", "user.name", "Test User")
+	if err := os.WriteFile(filepath.Join(dir, "tracked.txt"), []byte("base\n"), 0600); err != nil {
+		t.Fatalf("write tracked: %v", err)
+	}
+	runWebGitTestCommand(t, dir, "add", "tracked.txt")
+	runWebGitTestCommand(t, dir, "commit", "-m", "base")
+	if err := os.WriteFile(filepath.Join(dir, "tracked.txt"), []byte("base\nchanged\n"), 0600); err != nil {
+		t.Fatalf("modify tracked: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "untracked.txt"), []byte("fresh\n"), 0600); err != nil {
+		t.Fatalf("write untracked: %v", err)
+	}
+
+	srv := &webServer{app: &App{CommandServices: &commands.ServiceContext{WorkingDir: dir}}}
+	req := httptest.NewRequest(http.MethodGet, "/api/git/diff?source=all", nil)
+	rr := httptest.NewRecorder()
+	srv.handleGitDiff(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+	var got struct {
+		OK    bool                     `json:"ok"`
+		Files []map[string]any         `json:"files"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode files: %v", err)
+	}
+	if !got.OK {
+		t.Fatalf("expected ok response: %#v", got)
+	}
+	if len(got.Files) != 2 {
+		t.Fatalf("expected only real changed files, got %#v", got.Files)
+	}
+	names := map[string]bool{}
+	for _, item := range got.Files {
+		name, _ := item["file"].(string)
+		names[name] = true
+	}
+	if !names["tracked.txt"] || !names["untracked.txt"] {
+		t.Fatalf("expected tracked and untracked files, got %#v", got.Files)
+	}
+	for _, item := range got.Files {
+		if file, _ := item["file"].(string); strings.Contains(file, "warning:") {
+			t.Fatalf("warning text leaked into files payload: %#v", got.Files)
+		}
+	}
+}
+
 func workspaceEntryExists(entries []webWorkspaceEntry, path string) bool {
 	for _, entry := range entries {
 		if entry.Path == path {

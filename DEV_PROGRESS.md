@@ -3395,3 +3395,42 @@
 
 #### Secret handling
 - 本轮未写入任何真实 API key、token、密码或 private value。
+### 2026-05-24 - Git 变更复盘真实烟测与 warning 污染修复
+#### Completed
+- 将 `ChangesTab` 的文件明细请求改为后端完整 `path=` diff 接口，确保未跟踪文件、暂存文件和未暂存文件都能在右侧变更视图中正常展开。
+- 前端 diff 内容增加 JSON 响应解析兼容，保持对后端 `webGitDiffResponse` 的结构化展示能力。
+- 后端 `listGitChangedFiles` 改为只读取 `git` 的标准输出，避免 `CombinedOutput()` 把 Git 的换行符 warning 当成文件名写进变更列表。
+- 新增后端回归测试，验证 `/api/git/diff?source=all` 只返回真实变更文件，并包含未跟踪文件。
+
+#### Verification
+- `go test -run "TestHandleGitDiffEndpoint(ListsRealChangedFilesOnly|SupportsSourceSelection|$)" -count=1 ./internal/app`
+- `cd frontend && npm run build`
+- `git diff --check`
+- 差异敏感信息扫描：未发现新增 API key、token、密码或私密值。
+
+#### Current position
+- 阶段四的“查看变更”链路已经从页面入口、变更列表到 diff 展开完成了真实烟测和后端修复。
+- 下一步建议再做一次真实页面确认，重点看 `Git 变更` 的总览、风险提示和 diff 是否在运行中的 Web 页面呈现正常。
+
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或 private value。
+### 2026-05-24 - Git 变更复盘真实烟测收口
+#### Completed
+- 将 `ChangesTab` 的 diff 请求切到后端 `path=` 路径，统一走结构化 diff 响应，支持未跟踪文件、暂存文件和未暂存文件。
+- 后端 `listGitChangedFiles` 改成只读 stdout，不再把 Git 的 warning 文本当作文件列表返回给前端。
+- 新增回归测试，覆盖 `/api/git/diff?source=all` 只返回真实变更文件，并验证不会泄露 warning 文本。
+- 用重启后的最新 Web 进程完成真实页面烟测，确认“变更”页展示的是实际文件列表，不再混入 warning 文本。
+
+#### Verification
+- `go test -run "TestHandleGitDiffEndpoint(ListsRealChangedFilesOnly|SupportsSourceSelection|$)" -count=1 ./internal/app`
+- `cd frontend && npm run build`
+- `git diff --check`
+- Playwright smoke：`Git 变更` 面板展示实际文件数和真实文件列表，未看到 warning 污染。
+- 差异敏感信息扫描：未发现新增 API key、token、密码或私密值。
+
+#### Current position
+- 阶段四的“查看变更”链路已经通过真实 Web 烟测，列表来源和 diff 来源都已对齐到真实文件。
+- 下一步建议继续看一遍整个复盘页的视觉密度和文案，判断是否还需要做最后一次整理。
+
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或 private value。

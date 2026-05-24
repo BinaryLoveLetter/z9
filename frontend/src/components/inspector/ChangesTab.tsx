@@ -11,6 +11,16 @@ interface Change {
   deletions: number
 }
 
+interface GitDiffResponse {
+  ok?: boolean
+  path?: string
+  source?: string
+  lines?: Array<{ kind?: string; type?: string; text?: string; content?: string }>
+  added?: number
+  removed?: number
+  error?: string
+}
+
 const DOC_EXTENSIONS = ['.md', '.mdx', '.txt', '.rst']
 const CONFIG_EXTENSIONS = ['.json', '.toml', '.yaml', '.yml', '.env', '.ini']
 const CODE_EXTENSIONS = ['.go', '.ts', '.tsx', '.js', '.jsx', '.css', '.scss']
@@ -51,8 +61,9 @@ export default function ChangesTab() {
     setDiffContent('')
     setDiffLoading(true)
     try {
-      const resp = await api.get<{ content?: string }>(`/git/diff?file=${encodeURIComponent(file)}`)
-      setDiffContent(resp.content || '')
+      const resp = await api.get<GitDiffResponse>(`/git/diff?path=${encodeURIComponent(file)}`)
+      if (resp.error) throw new Error(resp.error)
+      setDiffContent(formatDiffResponse(resp))
     } catch {
       setDiffContent('加载 diff 失败')
     } finally {
@@ -231,6 +242,24 @@ function buildRiskNotes(changes: Change[]): string[] {
 function hasExtension(file: string, extensions: string[]) {
   const lower = file.toLowerCase()
   return extensions.some((ext) => lower.endsWith(ext))
+}
+
+function formatDiffResponse(resp: GitDiffResponse): string {
+  const lines = resp.lines || []
+  if (lines.length === 0) return ''
+  const header = [
+    resp.path ? `# ${resp.path}` : '',
+    resp.source ? `# source: ${resp.source}` : '',
+  ].filter(Boolean)
+  const body = lines.map((line) => {
+    const kind = line.kind || line.type || 'context'
+    const text = line.text ?? line.content ?? ''
+    if (kind === 'add') return `+${text}`
+    if (kind === 'delete' || kind === 'remove') return `-${text}`
+    if (kind === 'hunk') return text
+    return ` ${text}`
+  })
+  return [...header, ...body].join('\n')
 }
 
 function kindColor(kind: string) {

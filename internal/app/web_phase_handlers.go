@@ -600,7 +600,7 @@ func (s *webServer) listGitChangedFiles(source string) []map[string]any {
 		args = []string{"-C", root, "diff", "--name-status"}
 	}
 	cmd := exec.Command("git", args...)
-	out, err := cmd.CombinedOutput()
+	out, err := cmd.Output()
 	if err != nil {
 		return nil
 	}
