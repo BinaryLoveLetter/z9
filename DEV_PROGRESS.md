@@ -3596,3 +3596,23 @@
 
 #### Secret handling
 - 本轮未写入任何真实 API key、token、密码或 private value。
+
+### 2026-05-25 - 工程收口：根目录产物与 Claude 工作树清理
+#### Completed
+- 清理根目录 ignored 构建产物和临时文件：`alaric.exe`、`alaric-smoke.exe`、`z9.exe`、`z9.exe~`、`tmp_*.png`、`tmp_*.log`。
+- 确认 `.claude/worktrees/angry-dewdney-d82e1d` 工作树干净后，移除该 worktree，并删除已合并的 `claude/angry-dewdney-d82e1d` 本地分支。
+- 清理后 `git worktree list --porcelain` 仅剩主工作树，`git branch --list` 仅剩 `master`。
+
+#### Verification
+- `git status --short`
+- `git status --short --ignored`
+- `git worktree list --porcelain`
+- `git branch --list`
+- 根目录 `tmp_*`、`*.exe`、`*.log` 检查为空。
+
+#### Current position
+- 工程收口计划的前两项低风险清理已完成。
+- 下一步建议开始 `web.go` 第一阶段拆分：优先拆路由/中间件，不碰前端资源大迁移。
+
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或 private value。
