@@ -3515,3 +3515,23 @@
 
 #### Secret handling
 - 本轮未写入任何真实 API key、token、密码或 private value。
+
+### 2026-05-25 - 阶段五：项目记忆写入端分组收敛
+#### Completed
+- `update_memory` 和 `delete_memory` 现在支持可选 `group` 字段，会把记忆规范写成 `preference.*`、`workflow.*`、`validation.*` 或 `other.*` 前缀。
+- 读取端继续兼容旧的 `key: value` 记忆，并能识别新的显式分组前缀；状态接口展示时会隐藏内部前缀，用户仍看到干净 key。
+- 新增回归测试，覆盖显式分组写入、删除、状态展示隐藏前缀，以及执行型任务上下文按显式分组注入。
+
+#### Verification
+- `go test -run "TestPlanWebStart_ProjectMemoryUsesExplicitGroupPrefix|TestPlanWebStart_InjectsProjectMemoryForExecutionLoopTasks|TestHandleStatusMemoryWritesExplicitGroup" -count=1 ./internal/app`
+- `go test -count=1 ./internal/app`
+- `go test -count=1 ./internal/db`
+- `git diff --check`
+- 差异敏感信息扫描：未发现真实 API key、token、密码或私密值。
+
+#### Current position
+- 阶段五的项目记忆已经完成读写两端的基础分层闭环：写入可显式分类，读取可分层注入，状态展示不暴露内部前缀。
+- 下一步建议继续把 `/api/chronicle/generate` 的自动生成结果收敛到记忆分组，或者做一次真实 Web 状态接口烟测。
+
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或 private value。

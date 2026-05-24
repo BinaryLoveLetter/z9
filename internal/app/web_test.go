@@ -324,6 +324,43 @@ func TestPlanWebStart_ProjectMemoryRequiresSetting(t *testing.T) {
 	}
 }
 
+func TestPlanWebStart_ProjectMemoryUsesExplicitGroupPrefix(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+	if err := database.WriteChronicle("workflow.release: run release checklist", "memory", "manual", 3); err != nil {
+		t.Fatalf("write memory: %v", err)
+	}
+	if err := database.WriteChronicle("validation.build: frontend build passed", "memory", "manual", 3); err != nil {
+		t.Fatalf("write memory: %v", err)
+	}
+
+	workingDir := t.TempDir()
+	srv := &webServer{app: &App{
+		DB:              database,
+		Config:          &config.Config{WorkingDir: workingDir},
+		CommandRegistry: commands.NewRegistry(),
+		CommandServices: &commands.ServiceContext{WorkingDir: workingDir},
+	}, settings: defaultSettings()}
+	srv.settings.mu.Lock()
+	srv.settings.MemoryEnabled = true
+	srv.settings.mu.Unlock()
+	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
+
+	plan := srv.planWebStart("session-1", &webSession{}, webStartRequest{Message: "bug debug"})
+	statusText := textFromMessage(plan.messages[1])
+	for _, want := range []string{
+		"workflows: release=run release checklist",
+		"validation conclusions: build=frontend build passed",
+	} {
+		if !strings.Contains(statusText, want) {
+			t.Fatalf("project memory missing %q: %q", want, statusText)
+		}
+	}
+}
+
 func TestPlanWebStart_DoesNotInjectExecutionLoopForQuestions(t *testing.T) {
 	srv := &webServer{app: &App{
 		Config:          &config.Config{WorkingDir: t.TempDir()},
@@ -1710,6 +1747,53 @@ func TestHandleStatusPostShellNoConfig(t *testing.T) {
 	}
 	if !bytes.Contains(rr.Body.Bytes(), []byte("working directory not configured")) {
 		t.Fatalf("expected missing working dir error, got %q", rr.Body.String())
+	}
+}
+
+func TestHandleStatusMemoryWritesExplicitGroup(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+	srv := &webServer{app: &App{DB: database}}
+
+	body := bytes.NewBufferString(`{"action":"update_memory","group":"workflow","key":"release","value":"run release checklist"}`)
+	req := httptest.NewRequest(http.MethodPost, "/api/status", body)
+	rr := httptest.NewRecorder()
+	srv.handleStatus(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+
+	body = bytes.NewBufferString(`{"action":"delete_memory","group":"workflow","key":"old","value":""}`)
+	req = httptest.NewRequest(http.MethodPost, "/api/status", body)
+	rr = httptest.NewRecorder()
+	srv.handleStatus(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+
+	entries, err := database.GetChronicle("memory", 10)
+	if err != nil {
+		t.Fatalf("GetChronicle failed: %v", err)
+	}
+	contents := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		content, _ := entry["content"].(string)
+		contents = append(contents, content)
+	}
+	joined := strings.Join(contents, "\n")
+	if !strings.Contains(joined, "workflow.release: run release checklist") {
+		t.Fatalf("memory update should write explicit group prefix: %q", joined)
+	}
+	if !strings.Contains(joined, "workflow.old: __deleted__") {
+		t.Fatalf("memory delete should write explicit group prefix: %q", joined)
+	}
+
+	memories := srv.loadMemoriesForStatus()
+	if len(memories) != 1 || memories[0].Key != "release" || memories[0].Value != "run release checklist" {
+		t.Fatalf("status memories should hide group prefix and deleted entries: %#v", memories)
 	}
 }
 

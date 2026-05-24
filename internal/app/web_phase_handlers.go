@@ -556,6 +556,7 @@ func (s *webServer) loadMemoriesForStatus() []webMemoryItem {
 		}
 		key := strings.TrimSpace(content[:idx])
 		value := strings.TrimSpace(content[idx+2:])
+		_, key = splitProjectMemoryKey(key)
 		if key == "" || seen[key] {
 			continue
 		}

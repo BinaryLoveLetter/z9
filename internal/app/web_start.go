@@ -573,6 +573,7 @@ func (s *webServer) webProjectMemoryContextMessage() string {
 		}
 		key := strings.TrimSpace(content[:idx])
 		value := strings.TrimSpace(content[idx+2:])
+		group, key := splitProjectMemoryKey(key)
 		if key == "" || seen[key] {
 			continue
 		}
@@ -584,7 +585,6 @@ func (s *webServer) webProjectMemoryContextMessage() string {
 			continue
 		}
 		seen[key] = true
-		group := projectMemoryGroup(key)
 		groups[group] = append(groups[group], fmt.Sprintf("%s=%s",
 			truncateForWebEvent(key, 60), truncateForWebEvent(value, 180)))
 		if projectMemoryLineCount(groups) >= 6 {
@@ -604,6 +604,36 @@ func (s *webServer) webProjectMemoryContextMessage() string {
 		lines = append(lines, fmt.Sprintf("  - %s: %s", labels[group], strings.Join(items, "; ")))
 	}
 	return strings.Join(lines, "\n")
+}
+
+func splitProjectMemoryKey(key string) (string, string) {
+	key = strings.TrimSpace(key)
+	if idx := strings.Index(key, "."); idx > 0 {
+		group := normalizeProjectMemoryGroup(key[:idx], "")
+		rest := strings.TrimSpace(key[idx+1:])
+		if group != "" && rest != "" {
+			return group, rest
+		}
+	}
+	return projectMemoryGroup(key), key
+}
+
+func normalizeProjectMemoryGroup(group, fallbackKey string) string {
+	switch strings.ToLower(strings.TrimSpace(group)) {
+	case "preference", "preferences", "pref":
+		return "preference"
+	case "workflow", "workflows", "flow", "process":
+		return "workflow"
+	case "validation", "validate", "verify", "test", "tests":
+		return "validation"
+	case "other", "note", "notes":
+		return "other"
+	default:
+		if strings.TrimSpace(fallbackKey) == "" {
+			return ""
+		}
+		return projectMemoryGroup(fallbackKey)
+	}
 }
 
 func projectMemoryGroup(key string) string {

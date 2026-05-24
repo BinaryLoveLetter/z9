@@ -2,6 +2,7 @@ package app
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 
@@ -20,6 +21,7 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 			Command string `json:"command"`
 			Key     string `json:"key"`
 			Value   string `json:"value"`
+			Group   string `json:"group"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&action); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
@@ -57,13 +59,15 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 			return
 		case "update_memory":
 			if s.app != nil && s.app.DB != nil && action.Key != "" {
-				s.app.DB.WriteChronicle(action.Key+": "+action.Value, "memory", "manual", 3)
+				key := formatProjectMemoryKey(action.Group, action.Key)
+				s.app.DB.WriteChronicle(key+": "+action.Value, "memory", "manual", 3)
 			}
 			json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
 			return
 		case "delete_memory":
 			if s.app != nil && s.app.DB != nil && action.Key != "" {
-				s.app.DB.WriteChronicle(action.Key+": __deleted__", "memory", "manual", 99)
+				key := formatProjectMemoryKey(action.Group, action.Key)
+				s.app.DB.WriteChronicle(key+": __deleted__", "memory", "manual", 99)
 			}
 			json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
 			return
@@ -234,4 +238,19 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 	out.History = s.historySummary()
 
 	json.NewEncoder(w).Encode(out)
+}
+
+func formatProjectMemoryKey(group, key string) string {
+	key = strings.TrimSpace(key)
+	if key == "" {
+		return ""
+	}
+	normalized := normalizeProjectMemoryGroup(group, key)
+	if normalized == "" {
+		return key
+	}
+	if existing, rest := splitProjectMemoryKey(key); rest != key && existing == normalized {
+		return fmt.Sprintf("%s.%s", existing, rest)
+	}
+	return fmt.Sprintf("%s.%s", normalized, key)
 }
