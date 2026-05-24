@@ -1,6 +1,23 @@
 # Alaric - 开发进度
 
 
+### 2026-05-25 - 工程收口：Web Git 摘要 helper 拆分
+#### Completed
+- 将 `webGitSummaryFor`、`parseWebGitStatus`、`webGitFileGroup`、`finalizeWebGitSummary`、`gitStatusName`、`attachWebGitDiff` 和 `runGitSummaryCommand` 从 `internal/app/web.go` 拆到 `internal/app/web_git_summary.go`。
+- 将 `goTestPackageLineRE` 移到实际使用它的 `internal/app/web_events.go`，避免 Git 摘要拆分时把测试事件解析依赖留在错误位置。
+- 本轮只移动 Git 状态摘要和 diff 统计相关 helper，不修改 `/api/status`、`/api/git/diff`、workspace diff 或前端展示行为。
+#### Verification
+- `go test -run "TestHandleStatus|TestHandleGitDiff|TestWebGitSummary|TestNewTestHandlerCoreHTTPSmoke" -count=1 ./internal/app`
+- `go test -count=1 ./internal/app`
+- `git diff --check`
+- 差异敏感信息扫描无匹配，未发现真实 API key、密码或私密值。
+#### Current position
+- `web.go` 的路由/中间件、静态前端服务入口和 Git 摘要 helper 均已拆出，剩余主要是会话/权限/runtime 辅助函数、共享类型和 `chatPage` 大字符串。
+- 下一步建议继续拆权限审批相关 helper 或运行态事件 helper，仍保持不触碰 `chatPage`。
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或 private value。
+
+
 ### 2026-05-25 - 工程收口：Web 静态前端服务入口拆分
 #### Completed
 - 复查后确认 Web API handler 已基本按领域拆到 `web_start.go`、`web_runtime.go`、`web_workspace.go`、`web_misc_handlers.go` 等文件，`web.go` 当前主要剩余共享类型、helper 和内嵌前端内容。

@@ -1,0 +1,235 @@
+package app
+
+import (
+	"context"
+	"os/exec"
+	"strings"
+	"time"
+)
+
+func webGitSummaryFor(workingDir string) webGitSummary {
+	out := webGitSummary{Branch: "unknown", Files: []webGitFileSummary{}}
+	if strings.TrimSpace(workingDir) == "" {
+		out.Error = "working directory unavailable"
+		return out
+	}
+	branch, err := runGitSummaryCommand(workingDir, "rev-parse", "--abbrev-ref", "HEAD")
+	if err != nil {
+		if fallback, fallbackErr := runGitSummaryCommand(workingDir, "symbolic-ref", "--short", "HEAD"); fallbackErr == nil {
+			branch = fallback
+		} else {
+			out.Error = err.Error()
+		}
+	}
+	out.Branch = strings.TrimSpace(branch)
+	if out.Branch == "" {
+		out.Branch = "unknown"
+	}
+	if status, err := runGitSummaryCommand(workingDir, "status", "--porcelain"); err == nil {
+		out.Files = parseWebGitStatus(status)
+		if diff, err := runGitSummaryCommand(workingDir, "diff", "--no-ext-diff", "--unified=3"); err == nil {
+			safeDiff, _ := webSafeContent(diff)
+			attachWebGitDiff(out.Files, safeDiff)
+		}
+		if stagedDiff, err := runGitSummaryCommand(workingDir, "diff", "--cached", "--no-ext-diff", "--unified=3"); err == nil {
+			safeDiff, _ := webSafeContent(stagedDiff)
+			attachWebGitDiff(out.Files, safeDiff)
+		}
+		finalizeWebGitSummary(&out)
+	} else {
+		out.Error = err.Error()
+		return out
+	}
+	if commit, err := runGitSummaryCommand(workingDir, "log", "-1", "--pretty=format:%h%x00%s"); err == nil {
+		parts := strings.SplitN(commit, "\x00", 2)
+		out.LastCommit = strings.TrimSpace(parts[0])
+		if len(parts) > 1 {
+			out.LastCommitMsg = strings.TrimSpace(parts[1])
+		}
+	}
+	return out
+}
+
+func parseWebGitStatus(status string) []webGitFileSummary {
+	files := []webGitFileSummary{}
+	for _, line := range strings.Split(status, "\n") {
+		if len(line) < 3 {
+			continue
+		}
+		path := strings.TrimSpace(line[3:])
+		if idx := strings.LastIndex(path, " -> "); idx >= 0 {
+			path = strings.TrimSpace(path[idx+4:])
+		}
+		if path == "" {
+			continue
+		}
+		if webWorkspaceSkipRel(path) {
+			continue
+		}
+		item := webGitFileSummary{Path: path}
+		if line[0] != ' ' && line[0] != '?' {
+			item.Staged = gitStatusName(line[0])
+		}
+		if line[1] != ' ' || line[0] == '?' {
+			if line[0] == '?' {
+				item.Unstaged = "untracked"
+			} else {
+				item.Unstaged = gitStatusName(line[1])
+			}
+		}
+		item.Group = webGitFileGroup(item)
+		files = append(files, item)
+		if len(files) >= webGitFileLimit {
+			break
+		}
+	}
+	return files
+}
+
+func webGitFileGroup(file webGitFileSummary) string {
+	switch {
+	case file.Unstaged == "untracked":
+		return "untracked"
+	case file.Staged != "" && file.Unstaged != "":
+		return "mixed"
+	case file.Staged != "":
+		return "staged"
+	case file.Unstaged != "":
+		return "unstaged"
+	default:
+		return "changed"
+	}
+}
+
+func finalizeWebGitSummary(out *webGitSummary) {
+	if out == nil {
+		return
+	}
+	out.DirtyFiles = len(out.Files)
+	out.StagedFiles = 0
+	out.UnstagedFiles = 0
+	out.UntrackedFiles = 0
+	out.MixedFiles = 0
+	out.AddedLines = 0
+	out.RemovedLines = 0
+	out.Groups = webGitGroupSummary{}
+	for i := range out.Files {
+		file := &out.Files[i]
+		if file.Group == "" {
+			file.Group = webGitFileGroup(*file)
+		}
+		if file.Staged != "" {
+			out.StagedFiles++
+		}
+		if file.Unstaged != "" {
+			out.UnstagedFiles++
+		}
+		switch file.Group {
+		case "staged":
+			out.Groups.Staged++
+		case "unstaged":
+			out.Groups.Unstaged++
+		case "untracked":
+			out.Groups.Untracked++
+			out.UntrackedFiles++
+		case "mixed":
+			out.Groups.Mixed++
+			out.MixedFiles++
+		}
+		out.AddedLines += file.Added
+		out.RemovedLines += file.Removed
+	}
+}
+
+func gitStatusName(b byte) string {
+	switch b {
+	case 'M':
+		return "modified"
+	case 'A':
+		return "added"
+	case 'D':
+		return "deleted"
+	case 'R':
+		return "renamed"
+	case 'C':
+		return "copied"
+	case 'U':
+		return "unmerged"
+	case '?':
+		return "untracked"
+	}
+	if b == 0 || b == ' ' {
+		return ""
+	}
+	return string(b)
+}
+
+func attachWebGitDiff(files []webGitFileSummary, diff string) {
+	if len(files) == 0 || strings.TrimSpace(diff) == "" {
+		return
+	}
+	index := make(map[string]int, len(files))
+	for i, file := range files {
+		index[file.Path] = i
+	}
+	var current string
+	for _, raw := range strings.Split(diff, "\n") {
+		line := strings.TrimRight(raw, "\r")
+		if strings.HasPrefix(line, "diff --git ") {
+			current = ""
+			parts := strings.Fields(line)
+			if len(parts) >= 4 {
+				current = strings.TrimPrefix(parts[3], "b/")
+			}
+			continue
+		}
+		if strings.HasPrefix(line, "+++ b/") {
+			current = strings.TrimPrefix(line, "+++ b/")
+			continue
+		}
+		if strings.HasPrefix(line, "--- a/") && current == "" {
+			current = strings.TrimPrefix(line, "--- a/")
+			continue
+		}
+		if current == "" || strings.HasPrefix(line, "index ") || strings.HasPrefix(line, "+++") || strings.HasPrefix(line, "---") {
+			continue
+		}
+		pos, ok := index[current]
+		if !ok {
+			continue
+		}
+		kind := "context"
+		text := line
+		switch {
+		case strings.HasPrefix(line, "+"):
+			kind = "add"
+			text = strings.TrimPrefix(line, "+")
+			files[pos].Added++
+		case strings.HasPrefix(line, "-"):
+			kind = "remove"
+			text = strings.TrimPrefix(line, "-")
+			files[pos].Removed++
+		case strings.HasPrefix(line, "@@"):
+			text = line
+		case strings.HasPrefix(line, " "):
+			text = strings.TrimPrefix(line, " ")
+		}
+		if len(files[pos].Lines) >= webGitDiffLineLimit {
+			files[pos].Truncated = true
+			continue
+		}
+		files[pos].Lines = append(files[pos].Lines, webPermissionDiffLine{Type: kind, Text: text})
+	}
+}
+
+func runGitSummaryCommand(workingDir string, args ...string) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "git", args...)
+	cmd.Dir = workingDir
+	out, err := cmd.Output()
+	if err != nil {
+		return "", err
+	}
+	return string(out), nil
+}
