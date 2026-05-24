@@ -1,6 +1,23 @@
 # Alaric - 开发进度
 
 
+### 2026-05-25 - 工程收口：Web runtime event helper 拆分
+#### Completed
+- 将 `pollRequest.appendEvent`、`webSessionMessageCount`、`webStatusEvent`、`webStatusEventForHarness`、`webStepEvent` 和 `webStepEventForHarness` 从 `internal/app/web.go` 拆到 `internal/app/web_runtime_events.go`。
+- 保持会话创建、权限审批、状态接口和前端 `chatPage` 不变，本轮只移动运行态事件派发与 harness event 转换 helper。
+- 拆分后 SSE 通知、status event、step_update event 和 harness tool/turn/error 映射逻辑保持原行为。
+#### Verification
+- `go test -run "TestWebStatusEventForHarness|TestWebStepEventForHarness|TestHandleStart|TestHandlePoll|TestHandleAbort|TestPollRequestDenyPendingPermissions|TestRuntimeLogSummary" -count=1 ./internal/app`
+- `go test -count=1 ./internal/app`
+- `git diff --check`
+- 差异敏感信息扫描无匹配，未发现真实 API key、密码或私密值。
+#### Current position
+- `web.go` 的路由/中间件、静态前端服务入口、Git 摘要、权限审批和 runtime event helper 均已拆出，剩余主要是工作目录/shell helper、Agent governance helper、session 创建 helper、共享类型和 `chatPage` 大字符串。
+- 下一步建议继续拆 Agent governance 或 session helper，仍保持不触碰 `chatPage`。
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或 private value。
+
+
 ### 2026-05-25 - 工程收口：Web 权限审批 helper 拆分
 #### Completed
 - 将 Web 权限审批相关 helper 从 `internal/app/web.go` 拆到 `internal/app/web_permission.go`，包括会话级权限缓存、pending permission 注册/解析/取消、权限 broker、权限 key/preview/diff 生成和 diff 行裁剪工具。
