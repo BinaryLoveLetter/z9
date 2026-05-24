@@ -1,6 +1,23 @@
 # Alaric - 开发进度
 
 
+### 2026-05-25 - 工程收口：Web system helper 拆分
+#### Completed
+- 将 `startWorkspaceEditorCommand`、`webWorkingDir`、`nativeFolderPicker` 和 `runShellCmd` 从 `internal/app/web.go` 拆到 `internal/app/web_system_helpers.go`。
+- 将 `webStartRequest` 和 `webStartImage` 补入 `web_core_types.go`，保持 `/api/start` 请求类型和图片输入结构集中在核心类型文件。
+- 本轮只移动系统/工作目录 helper，不修改 workspace 打开文件、status action、自动验证或项目状态上下文逻辑。
+#### Verification
+- `go test -run "TestHandleStatus|TestHandleWorkspace|TestWorkspace|TestHandleGitDiff|TestNewTestHandlerCoreHTTPSmoke|TestPlanWebStart" -count=1 ./internal/app`
+- `go test -count=1 ./internal/app`
+- `git diff --check`
+- 差异敏感信息扫描无匹配，未发现真实 API key、密码或私密值。
+#### Current position
+- `web.go` 的系统/工作目录 helper 已拆出，剩余 Go 代码主要是 session helper、权限 diff 类型、会话推荐类型、常量和 `chatPage` 大字符串。
+- 下一步建议拆 `web_session_runtime.go`，之后再考虑把权限 diff 类型和常量收敛到对应文件；`chatPage` 继续最后单独迁移。
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或 private value。
+
+
 ### 2026-05-25 - 工程收口：Web Agent governance 拆分
 #### Completed
 - 将 `webAgentGovernance`、`maxToolCallsPerTurn`、`agentGovernanceForSession`、`clampNonNegative` 和 `countResultsByStatus` 从 `internal/app/web.go` 拆到 `internal/app/web_agent_governance.go`。

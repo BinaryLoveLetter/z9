@@ -68,6 +68,20 @@ type webStartPlan struct {
 	sessionID       string
 }
 
+type webStartRequest struct {
+	Message    string          `json:"message"`
+	SessionID  string          `json:"session_id"`
+	GoalID     string          `json:"goal_id,omitempty"`
+	GoalStepID string          `json:"goal_step_id,omitempty"`
+	Source     string          `json:"source,omitempty"`
+	Images     []webStartImage `json:"images,omitempty"`
+}
+
+type webStartImage struct {
+	URL    string `json:"url"`
+	Detail string `json:"detail,omitempty"`
+}
+
 type webHarnessRunner interface {
 	Run(context.Context, []types.Message) ([]types.Message, error)
 	Events() <-chan harness.Event
