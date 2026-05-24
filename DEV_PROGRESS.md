@@ -1,4 +1,21 @@
 # Alaric - 开发进度
+### 2026-05-25 - 工程收口：Web 顶部辅助定义拆分
+#### Completed
+- 将 `web.go` 顶部残留的会话推荐响应、会话获取与创建 helper 拆到 `internal/app/web_session_runtime.go`。
+- 将权限 diff 类型拆到 `internal/app/web_permission_types.go`，将 Web 常量上限拆到 `internal/app/web_limits.go`，将请求计数器拆到 `internal/app/web_counter.go`，将通用文本截断 helper 拆到 `internal/app/web_text_helpers.go`。
+- `internal/app/web.go` 现在只保留旧版内嵌 `chatPage` 入口，未改动 API 行为、JSON 字段、权限审批、会话创建或状态聚合逻辑。
+
+#### Verification
+- `go test -count=1 ./internal/app`
+- `git diff --check`
+- 差异敏感信息扫描仅命中文档或前端提示中的安全说明文字，未发现真实 API key、token、密码或私密值。
+
+#### Current position
+- `web.go` 的 Go helper 已基本拆空，剩余主要是历史内嵌前端页面字符串 `chatPage`。
+- 下一步建议进入前端资源迁移专项：先制定 `chatPage` 到 `frontend/` 与 `go:embed` 的迁移清单，再按 CSS、HTML 模板、JS runtime、测试 marker 四类分批迁移，避免一次性破坏 Web UI。
+
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或 private value。
 
 
 ### 2026-05-25 - 工程收口：Web system helper 拆分
