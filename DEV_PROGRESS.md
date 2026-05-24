@@ -1,6 +1,24 @@
 # Alaric - 开发进度
 
 
+### 2026-05-25 - 工程收口：Web 静态前端服务入口拆分
+#### Completed
+- 复查后确认 Web API handler 已基本按领域拆到 `web_start.go`、`web_runtime.go`、`web_workspace.go`、`web_misc_handlers.go` 等文件，`web.go` 当前主要剩余共享类型、helper 和内嵌前端内容。
+- 将 `go:embed dist/*`、`frontendFS()` 和 `handleIndex` 静态前端服务入口拆到 `internal/app/web_frontend.go`。
+- 新增 `webContentType` 封装扩展名到 Content-Type 的映射，保持原有 HTML、JS、CSS、SVG、PNG、ICO 响应类型不变。
+- 本轮仍未迁移 `chatPage` 大字符串，避免前端资源迁移和后端结构拆分混在一起。
+#### Verification
+- `go test -run "TestNewTestHandlerCoreHTTPSmoke|TestWebListenAddr|TestWebDisplayURL" -count=1 ./internal/app`
+- `go test -count=1 ./internal/app`
+- `git diff --check`
+- 差异敏感信息扫描无匹配，未发现真实 API key、密码或私密值。
+#### Current position
+- `web.go` 第一阶段后端启动/路由/中间件拆分和静态前端服务入口拆分均已完成，巨型文件压力继续下降。
+- 下一步建议继续拆 `web.go` 中仍留存的共享 helper，优先选择纯函数或单一职责 helper，不碰 `chatPage` 前端大字符串。
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或 private value。
+
+
 ### 2026-05-25 - 工程收口：Web 后端路由与中间件第一阶段拆分
 #### Completed
 - 将 `internal/app/web.go` 中的 Web 安全头、API Token 校验、本地访问判断和用户友好错误处理拆到 `internal/app/web_middleware.go`。
