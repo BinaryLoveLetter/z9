@@ -3555,3 +3555,22 @@
 
 #### Secret handling
 - 本轮未写入任何真实 API key、token、密码或 private value。
+
+### 2026-05-25 - 阶段五：项目记忆运行态 Web API 烟测
+#### Completed
+- 使用临时项目目录、临时 `.alaric.toml` 和本地 fake OpenAI-compatible provider 启动真实 Web 服务，未使用真实外部 API key。
+- 烟测 `/api/status` 手动写入 `workflow.release` 记忆，并确认 `/api/status` 返回的 memories 对用户隐藏内部分组前缀。
+- 烟测 `/api/chronicle/generate` 从最近用户消息生成 `validation.recent` 项目记忆。
+- 烟测 `/api/start` 执行型任务，确认发给模型的 messages 中包含 `Project memory`、`workflows: release=run smoke checklist` 和 `validation conclusions: recent=验证结论：frontend build passed`。
+
+#### Verification
+- Web API smoke：临时 Web 端口 + 本地 fake provider，全链路通过。
+- `go test -count=1 ./internal/app`
+- `go test -count=1 ./internal/db`
+
+#### Current position
+- 阶段五的项目记忆已完成运行态闭环验证：手动写入、自动生成、状态展示和执行型任务注入均可联通。
+- 下一步建议继续做最后的收口检查：检查阶段五相关文档/测试覆盖是否足够，或者推进下一类 Codex-like 能力。
+
+#### Secret handling
+- 本轮使用临时本地假 provider 和占位 key，仅在临时目录中存在；未写入仓库，未提交任何真实 API key、token、密码或 private value。
