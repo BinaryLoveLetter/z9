@@ -7,6 +7,8 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/alaric-ai/alaric/internal/commands"
@@ -275,6 +277,9 @@ func (s *webServer) planWebStart(sessionID string, ws *webSession, req webStartR
 		validation := s.validationStrategyForIntent(intent)
 		loop := executionLoopForIntent(intent)
 		userMessages := append(messages, makeUserMessageWithImages(input, req.Images))
+		if loop.Enabled {
+			userMessages = appendProjectStatusContext(userMessages, s.webProjectStatusContextMessage())
+		}
 		plan := webStartPlan{
 			runHarness: true,
 			messages:   appendExecutionLoopSystemMessage(userMessages, loop, validation),
@@ -339,17 +344,12 @@ func (s *webServer) planWebStart(sessionID string, ws *webSession, req webStartR
 			plan.metadata = map[string]any{}
 		}
 		validation := s.validationStrategyForIntent(intent)
-		loop := executionLoopForIntent(intent)
 		plan.metadata["task_intent"] = map[string]any{
 			"kind":       string(intent.Kind),
 			"confidence": intent.Confidence,
 			"reason":     intent.Reason,
 		}
 		plan.metadata["validation_strategy"] = validationStrategyPayload(validation)
-		if payload := executionLoopPayload(loop); payload != nil {
-			plan.metadata["execution_loop"] = payload
-			plan.messages = appendExecutionLoopSystemMessage(plan.messages, loop, validation)
-		}
 		s.attachGoalStepRunMetadata(plan.metadata, &plan, runSessionID, req)
 		return plan
 	}
@@ -465,6 +465,84 @@ func (s *webServer) webCommandContext(sessionID string, ws *webSession, messages
 		Messages:   messages,
 		Services:   services,
 	}
+}
+
+func appendProjectStatusContext(messages []types.Message, text string) []types.Message {
+	text = strings.TrimSpace(text)
+	if text == "" {
+		return messages
+	}
+	msg := types.Message{
+		Role:  types.RoleSystem,
+		Parts: []types.ContentPart{types.TextContent{Text: text}},
+	}
+	out := make([]types.Message, 0, len(messages)+1)
+	out = append(out, msg)
+	out = append(out, messages...)
+	return out
+}
+
+func (s *webServer) webProjectStatusContextMessage() string {
+	workingDir := strings.TrimSpace(s.webWorkingDir())
+	if workingDir == "" {
+		return ""
+	}
+	git := webGitSummaryFor(workingDir)
+	history := s.historySummary()
+	var sb strings.Builder
+	sb.WriteString("[project status summary]\n")
+	sb.WriteString("Use this as lightweight task context. Do not expose or invent secrets.\n")
+	sb.WriteString(fmt.Sprintf("- Working dir: %s\n", truncateForWebEvent(webRuntimeLogMessage(workingDir), 160)))
+	if files := projectInstructionFiles(workingDir); len(files) > 0 {
+		sb.WriteString(fmt.Sprintf("- Project instructions found: %s\n", strings.Join(files, ", ")))
+	}
+	if git.Error != "" {
+		sb.WriteString(fmt.Sprintf("- Git status unavailable: %s\n", truncateForWebEvent(webRuntimeLogMessage(git.Error), 160)))
+	} else {
+		sb.WriteString(fmt.Sprintf("- Git: branch=%s, dirty=%d, staged=%d, unstaged=%d, untracked=%d\n",
+			truncateForWebEvent(git.Branch, 80), git.DirtyFiles, git.StagedFiles, git.UnstagedFiles, git.UntrackedFiles))
+		if git.LastCommit != "" {
+			sb.WriteString(fmt.Sprintf("- Last commit: %s %s\n",
+				truncateForWebEvent(git.LastCommit, 24), truncateForWebEvent(webRuntimeLogMessage(git.LastCommitMsg), 120)))
+		}
+		if len(git.Files) > 0 {
+			paths := make([]string, 0, min(len(git.Files), 6))
+			for i, file := range git.Files {
+				if i >= 6 {
+					break
+				}
+				paths = append(paths, truncateForWebEvent(webRuntimeLogMessage(file.Path), 120))
+			}
+			sb.WriteString(fmt.Sprintf("- Recent changed files: %s\n", strings.Join(paths, ", ")))
+		}
+	}
+	if len(history.TestRuns) > 0 {
+		run := history.TestRuns[0]
+		sb.WriteString(fmt.Sprintf("- Latest test: %s status=%s\n",
+			truncateForWebEvent(webRuntimeLogMessage(run.Command), 120), truncateForWebEvent(run.Status, 40)))
+		if len(run.Failures) > 0 {
+			sb.WriteString(fmt.Sprintf("- Latest test failure: %s\n", truncateForWebEvent(webRuntimeLogMessage(run.Failures[0]), 180)))
+		}
+	}
+	if len(history.Diagnostics) > 0 {
+		diag := history.Diagnostics[0]
+		sb.WriteString(fmt.Sprintf("- Latest diagnostic: %s:%d %s %s\n",
+			truncateForWebEvent(webRuntimeLogMessage(diag.File), 100), diag.Line,
+			truncateForWebEvent(diag.Severity, 40), truncateForWebEvent(webRuntimeLogMessage(diag.Message), 160)))
+	}
+	sb.WriteString("- Follow repository instructions; repository documents should be Chinese except professional terms.\n")
+	return strings.TrimSpace(sb.String())
+}
+
+func projectInstructionFiles(workingDir string) []string {
+	names := []string{"AGENTS.md", "ALARIC.md", "README.md"}
+	out := make([]string, 0, len(names))
+	for _, name := range names {
+		if _, err := os.Stat(filepath.Join(workingDir, name)); err == nil {
+			out = append(out, name)
+		}
+	}
+	return out
 }
 
 func (s *webServer) compactWebSession(sessionID string, ws *webSession) error {

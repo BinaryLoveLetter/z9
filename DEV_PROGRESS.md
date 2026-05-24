@@ -3434,3 +3434,22 @@
 
 #### Secret handling
 - 本轮未写入任何真实 API key、token、密码或 private value。
+
+### 2026-05-25 - 阶段五：执行型任务项目状态上下文注入
+#### Completed
+- 在 Web 普通执行型任务进入 Harness 前注入轻量项目状态上下文，包含工作目录、项目说明文件、Git 分支与变更摘要、最近测试和诊断摘要。
+- 注入范围收窄到执行循环任务，普通问答、图片普通消息和 slash 命令保持原有消息语义，避免上下文噪声影响日常聊天和 `/goal` 恢复链路。
+- 新增回归测试，验证执行型任务能拿到项目状态，且执行循环系统提示仍保持优先顺序。
+
+#### Verification
+- `go test -run "TestPlanWebStart" -count=1 ./internal/app`
+- `go test -run "TestPlanWebStart_InjectsProjectStatusForExecutionLoopTasks|TestPlanWebStart_DoesNotInjectExecutionLoopForQuestions|TestPlanWebStart_GoalCommandContinuesToHarness|TestPlanWebStart_GoalResumeRestoresSessionMessages" -count=1 ./internal/app`
+- `git diff --check`
+- 差异敏感信息扫描：仅命中新增提示里的普通单词 `secrets`，未发现真实 API key、token、密码或私密值。
+
+#### Current position
+- 阶段五已经完成第一块 Codex-like 上下文记忆能力：执行型任务启动时会自动带上当前项目状态，帮助模型少猜测、多基于仓库现状行动。
+- 下一步建议继续推进更持久的项目记忆：把用户偏好、最近验证结论和常用工作流沉淀为可读可控的项目记忆摘要，并在执行型任务中按需注入。
+
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或 private value。

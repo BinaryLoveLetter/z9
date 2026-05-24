@@ -190,6 +190,38 @@ func TestPlanWebStart_InjectsExecutionLoopForChangeTasks(t *testing.T) {
 	}
 }
 
+func TestPlanWebStart_InjectsProjectStatusForExecutionLoopTasks(t *testing.T) {
+	workingDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(workingDir, "AGENTS.md"), []byte("rules"), 0o644); err != nil {
+		t.Fatalf("write AGENTS.md: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(workingDir, "README.md"), []byte("readme"), 0o644); err != nil {
+		t.Fatalf("write README.md: %v", err)
+	}
+	runWebGitTestCommand(t, workingDir, "init")
+
+	srv := &webServer{app: &App{
+		Config:          &config.Config{WorkingDir: workingDir},
+		CommandRegistry: commands.NewRegistry(),
+		CommandServices: &commands.ServiceContext{WorkingDir: workingDir},
+	}}
+	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
+
+	plan := srv.planWebStart("session-1", &webSession{}, webStartRequest{Message: "bug debug"})
+	if len(plan.messages) < 3 {
+		t.Fatalf("expected project status, execution loop, and user message, got %d", len(plan.messages))
+	}
+	if loopText := textFromMessage(plan.messages[0]); !strings.Contains(loopText, "Alaric execution loop") {
+		t.Fatalf("first message should remain execution loop context: %q", loopText)
+	}
+	statusText := textFromMessage(plan.messages[1])
+	for _, want := range []string{"[project status summary]", "Working dir:", "Project instructions found: AGENTS.md, README.md", "Git:"} {
+		if !strings.Contains(statusText, want) {
+			t.Fatalf("project status missing %q: %q", want, statusText)
+		}
+	}
+}
+
 func TestPlanWebStart_DoesNotInjectExecutionLoopForQuestions(t *testing.T) {
 	srv := &webServer{app: &App{
 		Config:          &config.Config{WorkingDir: t.TempDir()},
@@ -2594,8 +2626,8 @@ func TestHandleGitDiffEndpointListsRealChangedFilesOnly(t *testing.T) {
 		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
 	}
 	var got struct {
-		OK    bool                     `json:"ok"`
-		Files []map[string]any         `json:"files"`
+		OK    bool             `json:"ok"`
+		Files []map[string]any `json:"files"`
 	}
 	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
 		t.Fatalf("decode files: %v", err)
