@@ -222,6 +222,53 @@ func TestPlanWebStart_InjectsProjectStatusForExecutionLoopTasks(t *testing.T) {
 	}
 }
 
+func TestPlanWebStart_InjectsProjectMemoryForExecutionLoopTasks(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+	if err := database.WriteChronicle("style: keep responses concise", "memory", "manual", 3); err != nil {
+		t.Fatalf("write memory: %v", err)
+	}
+	if err := database.WriteChronicle("deleted: __deleted__", "memory", "manual", 99); err != nil {
+		t.Fatalf("write deleted memory: %v", err)
+	}
+	if err := database.WriteChronicle("secret: token=local-example-value", "memory", "manual", 3); err != nil {
+		t.Fatalf("write secret memory: %v", err)
+	}
+	if err := database.WriteChronicle("style: stale value", "memory", "manual", 1); err != nil {
+		t.Fatalf("write stale memory: %v", err)
+	}
+
+	workingDir := t.TempDir()
+	srv := &webServer{app: &App{
+		DB:              database,
+		Config:          &config.Config{WorkingDir: workingDir},
+		CommandRegistry: commands.NewRegistry(),
+		CommandServices: &commands.ServiceContext{WorkingDir: workingDir},
+	}}
+	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
+
+	plan := srv.planWebStart("session-1", &webSession{}, webStartRequest{Message: "bug debug"})
+	if len(plan.messages) < 3 {
+		t.Fatalf("expected project status, execution loop, and user message, got %d", len(plan.messages))
+	}
+	statusText := textFromMessage(plan.messages[1])
+	if !strings.Contains(statusText, "- Memory: style=keep responses concise") {
+		t.Fatalf("project memory missing from status context: %q", statusText)
+	}
+	if strings.Contains(statusText, "stale value") || strings.Contains(statusText, "deleted=") {
+		t.Fatalf("project memory should ignore stale or deleted entries: %q", statusText)
+	}
+	if strings.Contains(statusText, "local-example-value") {
+		t.Fatalf("project memory should be sanitized: %q", statusText)
+	}
+	if strings.Contains(statusText, "secret=token") {
+		t.Fatalf("project memory should not leak raw token text: %q", statusText)
+	}
+}
+
 func TestPlanWebStart_DoesNotInjectExecutionLoopForQuestions(t *testing.T) {
 	srv := &webServer{app: &App{
 		Config:          &config.Config{WorkingDir: t.TempDir()},

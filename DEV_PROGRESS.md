@@ -3453,3 +3453,25 @@
 
 #### Secret handling
 - 本轮未写入任何真实 API key、token、密码或 private value。
+
+### 2026-05-25 - 阶段五：项目记忆摘要与 chronicle 闭环
+#### Completed
+- 将 `memory` chronicle 接入 Web 执行型任务上下文，执行型任务现在会自动读取项目状态、历史测试/诊断和持久记忆摘要。
+- 持久记忆采用现有 chronicle 表，不新增独立存储层；支持删除标记、重复 key 去重和最多 6 条轻量注入。
+- 补上数据库迁移中的 `chronicle` 表与索引，修复新库里记忆写入不可用的闭环问题。
+- 新增回归测试，覆盖 chronicle 读写、项目状态注入、项目记忆注入和脱敏行为。
+
+#### Verification
+- `go test -run "TestPlanWebStart_InjectsProjectMemoryForExecutionLoopTasks|TestPlanWebStart_InjectsProjectStatusForExecutionLoopTasks|TestPlanWebStart_DoesNotInjectExecutionLoopForQuestions" -count=1 ./internal/app`
+- `go test -run "TestChroniclePersistsMemoryEntries" -count=1 ./internal/db`
+- `go test -count=1 ./internal/db`
+- `go test -count=1 ./internal/app`
+- `git diff --check`
+- 差异敏感信息扫描：仅命中测试假数据和断言中的 `token/secret` 文本，未发现真实 API key、密码或私密值。
+
+#### Current position
+- 阶段五已推进到“项目记忆可注入”的层面，执行型任务现在不只看实时上下文，也会复用项目内已记录的持久记忆。
+- 下一步建议继续收敛记忆来源和表达方式，例如做一份更稳定的“项目偏好摘要”或把 chronicle 记忆分层成工作流/偏好/结论三类。
+
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或 private value。

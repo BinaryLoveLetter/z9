@@ -530,8 +530,58 @@ func (s *webServer) webProjectStatusContextMessage() string {
 			truncateForWebEvent(webRuntimeLogMessage(diag.File), 100), diag.Line,
 			truncateForWebEvent(diag.Severity, 40), truncateForWebEvent(webRuntimeLogMessage(diag.Message), 160)))
 	}
+	if memory := s.webProjectMemoryContextMessage(); memory != "" {
+		sb.WriteString(memory)
+		sb.WriteString("\n")
+	}
 	sb.WriteString("- Follow repository instructions; repository documents should be Chinese except professional terms.\n")
 	return strings.TrimSpace(sb.String())
+}
+
+func (s *webServer) webProjectMemoryContextMessage() string {
+	if s == nil || s.app == nil || s.app.DB == nil {
+		return ""
+	}
+	entries, err := s.app.DB.GetChronicle("memory", 20)
+	if err != nil || len(entries) == 0 {
+		return ""
+	}
+	deleted := map[string]bool{}
+	seen := map[string]bool{}
+	lines := make([]string, 0, 6)
+	for _, entry := range entries {
+		content, _ := entry["content"].(string)
+		content = webRuntimeLogMessage(content)
+		if content == "" {
+			continue
+		}
+		idx := strings.Index(content, ": ")
+		if idx < 0 {
+			continue
+		}
+		key := strings.TrimSpace(content[:idx])
+		value := strings.TrimSpace(content[idx+2:])
+		if key == "" || seen[key] {
+			continue
+		}
+		if strings.HasSuffix(value, "__deleted__") {
+			deleted[key] = true
+			continue
+		}
+		if deleted[key] {
+			continue
+		}
+		seen[key] = true
+		lines = append(lines, fmt.Sprintf("- Memory: %s=%s",
+			truncateForWebEvent(key, 60), truncateForWebEvent(value, 180)))
+		if len(lines) >= 6 {
+			break
+		}
+	}
+	if len(lines) == 0 {
+		return ""
+	}
+	return strings.Join(lines, "\n")
 }
 
 func projectInstructionFiles(workingDir string) []string {

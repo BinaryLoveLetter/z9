@@ -203,6 +203,16 @@ func (db *DB) migrate() error {
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_usage_logs_session ON usage_logs(session_id)`,
 		`CREATE INDEX IF NOT EXISTS idx_usage_logs_date ON usage_logs(created_at)`,
+		`CREATE TABLE IF NOT EXISTS chronicle (
+			id             INTEGER PRIMARY KEY AUTOINCREMENT,
+			content        TEXT NOT NULL,
+			category       TEXT NOT NULL DEFAULT '',
+			source_session TEXT NOT NULL DEFAULT '',
+			importance     INTEGER NOT NULL DEFAULT 0,
+			verified       INTEGER NOT NULL DEFAULT 0,
+			created_at     INTEGER NOT NULL
+		)`,
+		`CREATE INDEX IF NOT EXISTS idx_chronicle_category ON chronicle(category, importance DESC, created_at DESC)`,
 		// FTS5 full-text search for messages
 		`CREATE VIRTUAL TABLE IF NOT EXISTS messages_fts USING fts5(
 		content, session_id UNINDEXED, role UNINDEXED, message_id UNINDEXED,
