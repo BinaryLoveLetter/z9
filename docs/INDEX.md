@@ -7,6 +7,7 @@
 
 ## Active Plans
 
+- [ENGINEERING_CLOSURE_PLAN](ENGINEERING_CLOSURE_PLAN.md): 上线前工程收口计划，覆盖 `web.go` 拆分、根目录产物清理、工作树收口和计划文档归档。
 - [NEXT_OPTIMIZATION_EXECUTION_PLAN](NEXT_OPTIMIZATION_EXECUTION_PLAN.md): current optimization execution order.
 - [OPTIMIZATION_EXECUTION_PLAN](OPTIMIZATION_EXECUTION_PLAN.md): full optimization plan.
 - [REMAINING](REMAINING.md): remaining task list.

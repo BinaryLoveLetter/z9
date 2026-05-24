@@ -3574,3 +3574,25 @@
 
 #### Secret handling
 - 本轮使用临时本地假 provider 和占位 key，仅在临时目录中存在；未写入仓库，未提交任何真实 API key、token、密码或 private value。
+
+### 2026-05-25 - 上线前工程收口问题复核
+#### Completed
+- 复核用户指出的工程问题：当前工作树干净，2026-05-25 已有本地提交；`web.go` 仍偏大，根目录 ignored 产物和 tmp 文件确实较多。
+- 确认 `claude/angry-dewdney-d82e1d` 已合入 `master`，但被 `.claude/worktrees/angry-dewdney-d82e1d` 工作树占用，不能直接删除分支。
+- 新增 `docs/ENGINEERING_CLOSURE_PLAN.md`，把根目录清理、Claude 工作树收口、`web.go` 拆分和计划文档归档拆成可执行步骤。
+- 更新 `docs/INDEX.md`，把工程收口计划加入 Active Plans。
+
+#### Verification
+- `git status --short`
+- `git log --oneline --since="2026-05-25 00:00" --decorate -20`
+- `git branch --merged master`
+- `git worktree list --porcelain`
+- `git diff --check`
+- 差异敏感信息扫描：未发现真实 API key、token、密码或私密值。
+
+#### Current position
+- 这轮没有直接删除 ignored 产物或 Claude 工作树，避免误删本地运行/隔离环境；已先形成可执行清理方案。
+- 下一步建议按计划先清理 ignored 根目录产物，再收口已合并 Claude 工作树，最后启动 `web.go` 拆分第一阶段。
+
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或 private value。
