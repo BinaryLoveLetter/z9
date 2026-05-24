@@ -3342,3 +3342,20 @@
 
 #### Secret handling
 - 本轮未写入任何真实 API key、token、密码或 private value。
+### 2026-05-24 - 顶层健康概览一屏化
+#### Completed
+- 重写 `HealthTab` 顶层摘要，加入健康评分、等级、关键风险信号和下一步建议，减少用户自己拼读多个分区的成本。
+- 顶层概览现在汇总 LSP 错误/警告、Git 未暂存变更、会话轮次和发布检查结论，打开右侧验证页即可先看一眼整体状态。
+- 保留 Vision、Desktop、发布检查和待处理问题分区，只调整顶部总览，不改既有功能结构。
+
+#### Verification
+- `cd frontend && npm run build`
+- `git diff --check`
+- 差异敏感信息扫描：未发现新增 API key、token、密码或私密值。
+
+#### Current position
+- 阶段四的复盘面板正在从“分区可用”变成“先看一屏结论、再下钻细节”的产品形态。
+- 下一步建议继续确认聊天结果到右侧复盘的跳转体验是否足够顺滑，然后再决定是否要继续整理更底层的文案编码残留。
+
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或 private value。
