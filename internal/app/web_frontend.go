@@ -26,9 +26,11 @@ func frontendFS() fs.FS {
 	return sub
 }
 
+var frontendFSProvider = frontendFS
+
 func (s *webServer) handleIndex(w http.ResponseWriter, r *http.Request) {
 	// Serve SPA: try embedded/development frontend first, fall back to inline chatPage.
-	fs := frontendFS()
+	fs := frontendFSProvider()
 	path := strings.TrimPrefix(r.URL.Path, "/")
 	if path == "" || path == "/" {
 		path = "index.html"

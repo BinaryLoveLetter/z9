@@ -1,4 +1,20 @@
 # Alaric - 开发进度
+### 2026-05-25 - 工程收口：前端兜底回归锁定
+#### Completed
+- 为 `handleIndex` 加入可覆盖的前端文件系统入口，便于在测试中强制模拟 `frontend/dist` 不可用的场景。
+- 新增回归测试，验证前端目录不可用时后端会返回外置的 `chatPage` fallback 内容，而不是直接失败。
+- 这轮只增强了兜底路径的可测性，没有改变正式前端资源优先级或 API 行为。
+
+#### Verification
+- `go test -run "TestHandleIndexFallsBackToEmbeddedChatPage|TestCheckAPITokenAllowsStaticAssetsButProtectsAPI" -count=1 ./internal/app`
+- `go test -count=1 ./internal/app`
+- `git diff --check`
+
+#### Current position
+- 后端前端兜底链路已具备可回归验证，下一步可以继续对齐 `frontend/dist` 的真实构建产物与后端 fallback 页面，或者开始清理剩余的非功能性噪音文件。
+
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或 private value。
 ### 2026-05-25 - 工程收口：Web 前端兜底页外置
 #### Completed
 - 将 `web.go` 内嵌的历史 fallback 前端页面提取到 `internal/app/chat_page_fallback.html`，并通过 `go:embed` 继续以 `chatPage` 变量对外提供。

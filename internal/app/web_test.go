@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -2250,6 +2251,29 @@ func TestCheckAPITokenAllowsStaticAssetsButProtectsAPI(t *testing.T) {
 	handler.ServeHTTP(authedRR, authedReq)
 	if authedRR.Code != http.StatusNoContent {
 		t.Fatalf("expected authorized API request through, got %d", authedRR.Code)
+	}
+}
+
+func TestHandleIndexFallsBackToEmbeddedChatPage(t *testing.T) {
+	t.Cleanup(func() { frontendFSProvider = frontendFS })
+	frontendFSProvider = func() fs.FS {
+		return os.DirFS(t.TempDir())
+	}
+
+	srv := &webServer{}
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	rr := httptest.NewRecorder()
+	srv.handleIndex(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected ok, got %d body=%s", rr.Code, rr.Body.String())
+	}
+	body := rr.Body.String()
+	if !strings.Contains(body, "window.ALARIC_API_TOKEN") {
+		if len(body) > 120 {
+			body = body[:120]
+		}
+		t.Fatalf("expected fallback chat page content, got %q", body)
 	}
 }
 
