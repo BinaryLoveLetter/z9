@@ -1,6 +1,24 @@
 # Alaric - 开发进度
 
 
+### 2026-05-25 - 工程收口：Web 类型定义并行拆分
+#### Completed
+- 按并行拆分计划将 `internal/app/web.go` 顶部类型定义拆到 `web_core_types.go`、`web_status_types.go`、`web_git_types.go` 和 `web_workspace_types.go`。
+- `web_core_types.go` 承载 `webServer`、`webSession`、`pollRequest`、Harness 抽象和核心运行态类型。
+- `web_status_types.go` 承载状态、历史、测试摘要、日志和凭据摘要类型；`web_git_types.go` 承载 Git 摘要与 Git diff 响应类型；`web_workspace_types.go` 承载 workspace 树、文件、搜索、打开和保存响应类型。
+- 本轮只移动类型定义，不修改 handler、helper、API JSON 字段或 `chatPage`。
+#### Verification
+- `go test -run "TestHandleStatus|TestHandleWorkspace|TestHandleGitDiff|TestNewTestHandlerCoreHTTPSmoke|TestPlanWebStart|TestWebPermissionBroker" -count=1 ./internal/app`
+- `go test -count=1 ./internal/app`
+- `git diff --check`
+- 差异敏感信息扫描仅命中被移动的 `TokensUsed/TokensLimit` 字段名，未发现真实 API key、密码或私密值。
+#### Current position
+- `web.go` 顶部核心类型已按领域拆出，剩余 Go 代码主要是工作目录/shell helper、Agent governance helper、session helper、少量共享类型和 `chatPage` 大字符串。
+- 下一步建议串行拆 `web_agent_governance.go`，再拆 session/system helper；`chatPage` 继续保持最后单独迁移。
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或 private value。
+
+
 ### 2026-05-25 - 工程收口：Web runtime event helper 拆分
 #### Completed
 - 将 `pollRequest.appendEvent`、`webSessionMessageCount`、`webStatusEvent`、`webStatusEventForHarness`、`webStepEvent` 和 `webStepEventForHarness` 从 `internal/app/web.go` 拆到 `internal/app/web_runtime_events.go`。

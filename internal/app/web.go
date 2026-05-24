@@ -6,94 +6,13 @@ import (
 	"os"
 	"os/exec"
 	"strings"
-	"sync"
 	"sync/atomic"
 	"time"
 
 	"github.com/alaric-ai/alaric/internal/agent"
 	"github.com/alaric-ai/alaric/internal/commands"
-	"github.com/alaric-ai/alaric/internal/config"
-	"github.com/alaric-ai/alaric/internal/harness"
 	"github.com/alaric-ai/alaric/internal/types"
 )
-
-type webServer struct {
-	app           *App
-	cfg           *config.Config
-	settings      *WebSettings
-	newHarness    webHarnessFactory
-	runRelease    webReleaseRunnerFactory
-	runValidation webValidationRunnerFactory
-	releaseJobsMu sync.Mutex
-	releaseJobs   map[string]*webReleaseJob
-	sessions      sync.Map
-	requests      sync.Map
-	logsMu        sync.Mutex
-	logs          []webRuntimeLogEntry
-	historyMu     sync.Mutex
-	history       webHistorySummary
-	historyLoaded bool
-}
-
-type webSession struct {
-	mu               sync.Mutex
-	messages         []types.Message
-	permissionAllows map[string]struct{}
-}
-
-type pollRequest struct {
-	events      []map[string]any
-	permissions map[string]*webPermissionRequest
-	done        atomic.Bool
-	mu          sync.Mutex
-	cancelFn    context.CancelFunc
-	sessionID   string
-	metadata    map[string]any
-	notifyCh    chan struct{} // SSE notification
-}
-
-type webPermissionRequest struct {
-	id           string
-	data         types.PermissionRequestData
-	sessionKey   string
-	response     chan types.PermissionDecision
-	allowSession func(string) error
-}
-
-type webSessionPermissionStore interface {
-	SaveSessionPermission(sessionID, key string) error
-	HasSessionPermission(sessionID, key string) (bool, error)
-}
-
-type webStartPlan struct {
-	runHarness      bool
-	messages        []types.Message
-	events          []map[string]any
-	updateSession   bool
-	sessionMessages []types.Message
-	metadata        map[string]any
-	sessionID       string
-}
-
-type webHarnessRunner interface {
-	Run(context.Context, []types.Message) ([]types.Message, error)
-	Events() <-chan harness.Event
-	CloseEvents()
-	SetPermissionRequester(types.PermissionRequester)
-}
-
-type webHarnessFactory func(sessionID *string, maxTurns int) (webHarnessRunner, *types.Session, error)
-
-type webSessionRuntimeStats struct {
-	MessageCount  int   `json:"message_count"`
-	TurnCount     int   `json:"turn_count"`
-	MaxTurns      int   `json:"max_turns"`
-	TokensUsed    int64 `json:"tokens_used"`
-	TokensLimit   int64 `json:"tokens_limit"`
-	AgentThreads  int   `json:"agent_threads"`
-	ToolCallCount int   `json:"tool_call_count"`
-	ErrorCount    int   `json:"error_count"`
-}
 
 type webPermissionDiff struct {
 	File      string                  `json:"file,omitempty"`
@@ -109,94 +28,6 @@ type webPermissionDiffLine struct {
 }
 
 const webPermissionDiffLineLimit = 120
-
-type webToolCallState struct {
-	Name  string
-	Input map[string]any
-}
-
-type webTestSummary struct {
-	Command  string               `json:"command,omitempty"`
-	Status   string               `json:"status"`
-	Packages []webTestPackageInfo `json:"packages,omitempty"`
-	Failures []string             `json:"failures,omitempty"`
-}
-
-type webTestPackageInfo struct {
-	Package  string `json:"package"`
-	Status   string `json:"status"`
-	Duration string `json:"duration,omitempty"`
-}
-
-type webHistorySummary struct {
-	TestRuns    []webHistoryTestRun    `json:"test_runs"`
-	Diagnostics []webHistoryDiagnostic `json:"diagnostics"`
-	UpdatedAt   int64                  `json:"updated_at,omitempty"`
-}
-
-type webHistoryTestRun struct {
-	Command  string               `json:"command,omitempty"`
-	Status   string               `json:"status"`
-	Packages []webTestPackageInfo `json:"packages,omitempty"`
-	Failures []string             `json:"failures,omitempty"`
-	At       int64                `json:"at"`
-}
-
-type webHistoryDiagnostic struct {
-	File     string `json:"file"`
-	Line     int    `json:"line"`
-	Column   int    `json:"column"`
-	Severity string `json:"severity"`
-	Message  string `json:"message"`
-	At       int64  `json:"at"`
-}
-
-type webHistoryStoreFile struct {
-	Version int               `json:"version"`
-	Project string            `json:"project"`
-	History webHistorySummary `json:"history"`
-}
-
-type webGitFileSummary struct {
-	Path      string                  `json:"path"`
-	Staged    string                  `json:"staged,omitempty"`
-	Unstaged  string                  `json:"unstaged,omitempty"`
-	Group     string                  `json:"group,omitempty"`
-	Added     int                     `json:"added,omitempty"`
-	Removed   int                     `json:"removed,omitempty"`
-	Lines     []webPermissionDiffLine `json:"lines,omitempty"`
-	Truncated bool                    `json:"truncated,omitempty"`
-}
-
-type webGitGroupSummary struct {
-	Staged    int `json:"staged"`
-	Unstaged  int `json:"unstaged"`
-	Untracked int `json:"untracked"`
-	Mixed     int `json:"mixed"`
-}
-
-type webGitSummary struct {
-	Branch         string              `json:"branch"`
-	DirtyFiles     int                 `json:"dirty_files"`
-	StagedFiles    int                 `json:"staged_files"`
-	UnstagedFiles  int                 `json:"unstaged_files"`
-	UntrackedFiles int                 `json:"untracked_files"`
-	MixedFiles     int                 `json:"mixed_files,omitempty"`
-	AddedLines     int                 `json:"added_lines,omitempty"`
-	RemovedLines   int                 `json:"removed_lines,omitempty"`
-	Groups         webGitGroupSummary  `json:"groups"`
-	LastCommit     string              `json:"last_commit,omitempty"`
-	LastCommitMsg  string              `json:"last_commit_message,omitempty"`
-	Error          string              `json:"error,omitempty"`
-	Files          []webGitFileSummary `json:"files"`
-}
-
-type webLogSummary struct {
-	RecentErrors      []string `json:"recent_errors"`
-	RecentPermissions int      `json:"recent_permissions"`
-	LastPermission    string   `json:"last_permission,omitempty"`
-	LastHook          string   `json:"last_hook,omitempty"`
-}
 
 type webAgentGovernance struct {
 	Mode                 string `json:"mode"`
@@ -215,20 +46,6 @@ type webAgentGovernance struct {
 	StopReason           string `json:"stop_reason,omitempty"`
 }
 
-type webCredentialSummary struct {
-	Provider string `json:"provider"`
-	EnvVar   string `json:"env_var,omitempty"`
-	Source   string `json:"source"`
-	Loaded   bool   `json:"loaded"`
-	Message  string `json:"message"`
-}
-
-type webRuntimeLogEntry struct {
-	Kind    string
-	Message string
-	At      time.Time
-}
-
 type webSessionRecommendationInfo struct {
 	ID           string  `json:"id"`
 	Title        string  `json:"title"`
@@ -238,113 +55,6 @@ type webSessionRecommendationInfo struct {
 	UpdatedAt    int64   `json:"updated_at"`
 	Score        float64 `json:"score"`
 	Reason       string  `json:"reason,omitempty"`
-}
-
-type webWorkspaceTree struct {
-	OK         bool                `json:"ok"`
-	Root       string              `json:"root"`
-	Entries    []webWorkspaceEntry `json:"entries"`
-	EntryCount int                 `json:"entry_count"`
-	Truncated  bool                `json:"truncated,omitempty"`
-	Error      string              `json:"error,omitempty"`
-}
-
-type webWorkspaceEntry struct {
-	Name       string              `json:"name"`
-	Path       string              `json:"path"`
-	Type       string              `json:"type"`
-	Size       int64               `json:"size,omitempty"`
-	ModifiedAt int64               `json:"modified_at,omitempty"`
-	Children   []webWorkspaceEntry `json:"children,omitempty"`
-	Truncated  bool                `json:"truncated,omitempty"`
-}
-
-type webWorkspaceFile struct {
-	OK                bool     `json:"ok"`
-	Path              string   `json:"path"`
-	Name              string   `json:"name"`
-	Size              int64    `json:"size"`
-	Hash              string   `json:"hash,omitempty"`
-	Lines             []string `json:"lines"`
-	LineCount         int      `json:"line_count"`
-	Content           string   `json:"content,omitempty"`
-	CanEdit           bool     `json:"can_edit,omitempty"`
-	EditBlockedReason string   `json:"edit_blocked_reason,omitempty"`
-	Truncated         bool     `json:"truncated,omitempty"`
-	Redacted          bool     `json:"redacted,omitempty"`
-	Error             string   `json:"error,omitempty"`
-}
-
-type webWorkspaceSearch struct {
-	OK        bool                       `json:"ok"`
-	Query     string                     `json:"query"`
-	Results   []webWorkspaceSearchResult `json:"results"`
-	Count     int                        `json:"count"`
-	Scanned   int                        `json:"scanned"`
-	Truncated bool                       `json:"truncated,omitempty"`
-	Error     string                     `json:"error,omitempty"`
-}
-
-type webWorkspaceSearchResult struct {
-	Path       string `json:"path"`
-	Name       string `json:"name"`
-	Line       int    `json:"line"`
-	Preview    string `json:"preview"`
-	Redacted   bool   `json:"redacted,omitempty"`
-	ModifiedAt int64  `json:"modified_at,omitempty"`
-}
-
-type webWorkspaceOpenResponse struct {
-	OK      bool   `json:"ok"`
-	Path    string `json:"path"`
-	Editor  string `json:"editor,omitempty"`
-	Message string `json:"message,omitempty"`
-	Error   string `json:"error,omitempty"`
-}
-
-type webWorkspaceSaveRequest struct {
-	Path     string `json:"path"`
-	Content  string `json:"content"`
-	BaseHash string `json:"base_hash"`
-}
-
-type webWorkspaceSaveResponse struct {
-	OK      bool   `json:"ok"`
-	Path    string `json:"path"`
-	Hash    string `json:"hash,omitempty"`
-	Size    int64  `json:"size,omitempty"`
-	Message string `json:"message,omitempty"`
-	Error   string `json:"error,omitempty"`
-}
-
-type webGitDiffResponse struct {
-	OK        bool                    `json:"ok"`
-	Path      string                  `json:"path"`
-	Source    string                  `json:"source"`
-	Lines     []webPermissionDiffLine `json:"lines"`
-	Added     int                     `json:"added,omitempty"`
-	Removed   int                     `json:"removed,omitempty"`
-	Truncated bool                    `json:"truncated,omitempty"`
-	Redacted  bool                    `json:"redacted,omitempty"`
-	Error     string                  `json:"error,omitempty"`
-	Sources   []webGitDiffSource      `json:"sources,omitempty"`
-	Compare   webGitDiffCompare       `json:"compare,omitempty"`
-}
-
-type webGitDiffSource struct {
-	Source    string `json:"source"`
-	Available bool   `json:"available"`
-	Added     int    `json:"added,omitempty"`
-	Removed   int    `json:"removed,omitempty"`
-	Lines     int    `json:"lines,omitempty"`
-	Truncated bool   `json:"truncated,omitempty"`
-	Redacted  bool   `json:"redacted,omitempty"`
-	Error     string `json:"error,omitempty"`
-}
-
-type webGitDiffCompare struct {
-	Available []webGitDiffSource `json:"available"`
-	Summary   string             `json:"summary,omitempty"`
 }
 
 var reqCounter atomic.Int64

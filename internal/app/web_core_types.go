@@ -1,0 +1,83 @@
+package app
+
+import (
+	"context"
+	"sync"
+	"sync/atomic"
+
+	"github.com/alaric-ai/alaric/internal/config"
+	"github.com/alaric-ai/alaric/internal/harness"
+	"github.com/alaric-ai/alaric/internal/types"
+)
+
+type webServer struct {
+	app           *App
+	cfg           *config.Config
+	settings      *WebSettings
+	newHarness    webHarnessFactory
+	runRelease    webReleaseRunnerFactory
+	runValidation webValidationRunnerFactory
+	releaseJobsMu sync.Mutex
+	releaseJobs   map[string]*webReleaseJob
+	sessions      sync.Map
+	requests      sync.Map
+	logsMu        sync.Mutex
+	logs          []webRuntimeLogEntry
+	historyMu     sync.Mutex
+	history       webHistorySummary
+	historyLoaded bool
+}
+
+type webSession struct {
+	mu               sync.Mutex
+	messages         []types.Message
+	permissionAllows map[string]struct{}
+}
+
+type pollRequest struct {
+	events      []map[string]any
+	permissions map[string]*webPermissionRequest
+	done        atomic.Bool
+	mu          sync.Mutex
+	cancelFn    context.CancelFunc
+	sessionID   string
+	metadata    map[string]any
+	notifyCh    chan struct{} // SSE notification
+}
+
+type webPermissionRequest struct {
+	id           string
+	data         types.PermissionRequestData
+	sessionKey   string
+	response     chan types.PermissionDecision
+	allowSession func(string) error
+}
+
+type webSessionPermissionStore interface {
+	SaveSessionPermission(sessionID, key string) error
+	HasSessionPermission(sessionID, key string) (bool, error)
+}
+
+type webStartPlan struct {
+	runHarness      bool
+	messages        []types.Message
+	events          []map[string]any
+	updateSession   bool
+	sessionMessages []types.Message
+	metadata        map[string]any
+	sessionID       string
+}
+
+type webHarnessRunner interface {
+	Run(context.Context, []types.Message) ([]types.Message, error)
+	Events() <-chan harness.Event
+	CloseEvents()
+	SetPermissionRequester(types.PermissionRequester)
+}
+
+type webHarnessFactory func(sessionID *string, maxTurns int) (webHarnessRunner, *types.Session, error)
+
+type webToolCallState struct {
+	Name  string
+	Input map[string]any
+}
