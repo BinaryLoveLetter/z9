@@ -24,6 +24,16 @@ func TestDefaultDefinitionsAreStable(t *testing.T) {
 	}
 }
 
+func TestFrontendBuildSyncsGoEmbedAssets(t *testing.T) {
+	def := findDefinition(DefaultDefinitions(), "frontend-build")
+	if def == nil {
+		t.Fatal("frontend-build definition missing")
+	}
+	if !strings.Contains(def.Command, "npm run build:embed") {
+		t.Fatalf("frontend-build should sync Go embed assets, got command %q", def.Command)
+	}
+}
+
 func TestDefaultChecklistStartsPending(t *testing.T) {
 	checklist := DefaultChecklist()
 	if len(checklist.Runs) != len(DefaultDefinitions()) {
@@ -34,6 +44,15 @@ func TestDefaultChecklistStartsPending(t *testing.T) {
 			t.Fatalf("expected pending status, got %s for %s", run.Status, run.Definition.ID)
 		}
 	}
+}
+
+func findDefinition(defs []Definition, id string) *Definition {
+	for i := range defs {
+		if defs[i].ID == id {
+			return &defs[i]
+		}
+	}
+	return nil
 }
 
 func TestSetResultBoundsSummary(t *testing.T) {

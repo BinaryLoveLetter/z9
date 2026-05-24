@@ -1,4 +1,24 @@
 # Alaric - 开发进度
+### 2026-05-25 - 工程收口：前端构建同步 Go embed
+#### Completed
+- 新增 `frontend/scripts/sync-embed.mjs`，将 `frontend/dist` 同步到 `internal/app/dist`，并保留 `.gitkeep`，避免构建后出现误删跟踪文件。
+- 新增 `frontend` 的 `build:embed` 脚本，统一执行 TypeScript/Vite 构建和 Go embed 产物同步。
+- 更新 `scripts/build.bat`、`scripts/build.sh` 与 release checklist 的 `frontend-build`，确保发布验证会同步嵌入资源，而不是只生成 `frontend/dist`。
+- 新增 release 定义回归测试，防止 `frontend-build` 退回到只跑 `npm run build`。
+
+#### Verification
+- `cd frontend && npm run build:embed`
+- `go test -run "TestFrontendBuildSyncsGoEmbedAssets|TestDefaultDefinitionsAreStable" -count=1 ./internal/release`
+- `go test -count=1 ./internal/release ./internal/app`
+- `go build ./...`
+- `git diff --check`
+
+#### Current position
+- 前端生产构建、Go embed 同步和发布检查已经闭环。`internal/app/dist` 产物仍按 `.gitignore` 作为构建产物处理，不作为源码提交。
+- 下一步建议继续收口发布前体验：补一个文档说明“开发构建”和“发布构建”的区别，或继续检查 release checklist 中其它可能只验证底层、不验证交付物的项目。
+
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或 private value。
 ### 2026-05-25 - 工程收口：前端兜底回归锁定
 #### Completed
 - 为 `handleIndex` 加入可覆盖的前端文件系统入口，便于在测试中强制模拟 `frontend/dist` 不可用的场景。

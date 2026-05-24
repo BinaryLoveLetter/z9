@@ -10,12 +10,10 @@ ROOT="$(dirname "$SCRIPT_DIR")"
 echo "[1/3] Building frontend..."
 cd "$ROOT/frontend"
 npm ci --silent 2>/dev/null
-npm run build
+npm run build:embed
 
-echo "[2/3] Copying frontend dist..."
+echo "[2/3] Frontend dist synced for Go embed"
 cd "$ROOT"
-rm -rf internal/app/dist
-cp -r frontend/dist internal/app/dist
 
 echo "[3/3] Building Go binary..."
 go build -o alaric ./cmd/alaric

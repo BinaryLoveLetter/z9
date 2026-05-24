@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:embed": "npm run build && node scripts/sync-embed.mjs",
     "lint": "eslint .",
     "preview": "vite preview"
   },
