@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Activity, AlertCircle, AlertTriangle, Camera, DollarSign, Eye, GitBranch, Loader2, Monitor, RefreshCw } from 'lucide-react'
 import { api } from '../../services/api'
 import { useSessionStore } from '../../store/sessionStore'
@@ -75,21 +75,34 @@ export default function HealthTab() {
   const [releaseRunning, setReleaseRunning] = useState('')
   const sid = useSessionStore((s) => s.currentSessionId) || ''
 
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      setLoading(true)
-      api.get<HealthData>('/status').then(setData).catch(() => {}).finally(() => setLoading(false))
-      if (sid) {
-        api.get<{ session_cost: number; today_cost: number; month_cost: number }>(`/usage?session_id=${sid}`)
-          .then((usage) => setCost({ session: usage.session_cost || 0, today: usage.today_cost || 0, month: usage.month_cost || 0 }))
-          .catch(() => {})
-      }
-      api.get<ReleaseChecklistResponse>('/release/checklist')
-        .then((release) => setReleaseRuns(release.checklist?.runs || []))
-        .catch(() => {})
-    }, 0)
-    return () => clearTimeout(timer)
+  const loadHealth = useCallback(async () => {
+    setLoading(true)
+    try {
+      const [status, release, usage] = await Promise.all([
+        api.get<HealthData>('/status').catch(() => null),
+        api.get<ReleaseChecklistResponse>('/release/checklist').catch(() => null),
+        sid
+          ? api.get<{ session_cost: number; today_cost: number; month_cost: number }>(`/usage?session_id=${sid}`).catch(() => null)
+          : Promise.resolve(null),
+      ])
+      if (status) setData(status)
+      if (release) setReleaseRuns(release.checklist?.runs || [])
+      if (usage) setCost({ session: usage.session_cost || 0, today: usage.today_cost || 0, month: usage.month_cost || 0 })
+    } finally {
+      setLoading(false)
+    }
   }, [sid])
+
+  useEffect(() => {
+    const timer = setTimeout(() => { void loadHealth() }, 0)
+    return () => clearTimeout(timer)
+  }, [loadHealth])
+
+  useEffect(() => {
+    const refresh = () => { void loadHealth() }
+    window.addEventListener('alaric-refresh-health', refresh)
+    return () => window.removeEventListener('alaric-refresh-health', refresh)
+  }, [loadHealth])
 
   const pollReleaseJob = async (jobId: string) => {
     let active = true

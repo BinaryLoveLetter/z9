@@ -3359,3 +3359,20 @@
 
 #### Secret handling
 - 本轮未写入任何真实 API key、token、密码或 private value。
+### 2026-05-24 - 验证复盘跳转刷新闭环
+#### Completed
+- 将 `HealthTab` 的状态加载封装为 `loadHealth`，初次进入、刷新按钮和外部刷新事件都走同一条数据加载路径。
+- 修复健康概览刷新按钮只派发事件但没有监听者的问题，按钮现在会真实刷新 `/status`、`/usage` 和 `/release/checklist`。
+- 聊天消息里的“查看验证”动作在打开右侧验证面板后会触发健康状态刷新，减少用户看到旧验证结果的概率。
+
+#### Verification
+- `cd frontend && npm run build`
+- `git diff --check`
+- 差异敏感信息扫描：未发现新增 API key、token、密码或私密值。
+
+#### Current position
+- 阶段四结果审查最小 UI 的跳转链路更完整：聊天结果可以打开既有复盘面板，并主动刷新验证状态。
+- 下一步建议做一次真实 Web 烟测，验证“自动验证事件 -> 查看验证 -> 右侧健康概览刷新”的实际交互。
+
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或 private value。

@@ -97,6 +97,13 @@ function MessageBlock({ msg }: { msg: ChatMessage }) {
     }
   }
 
+  const openAction = (tab: string) => {
+    openWorkbenchPanel(tab)
+    if (tab === 'diagnostics') {
+      window.dispatchEvent(new CustomEvent('alaric-refresh-health'))
+    }
+  }
+
   if (msg.role === 'tool' || msg.role === 'tool_result') {
     return (
       <ToolCard
@@ -170,7 +177,7 @@ function MessageBlock({ msg }: { msg: ChatMessage }) {
               <button
                 key={`${msg.id}-${action.tab}-${action.label}`}
                 type="button"
-                onClick={() => openWorkbenchPanel(action.tab)}
+                onClick={() => openAction(action.tab)}
                 className="rounded px-2 py-1 text-xs transition-colors hover:opacity-80"
                 style={{ background: 'var(--bg3)', border: '1px solid var(--border)', color: 'var(--text2)' }}
               >
