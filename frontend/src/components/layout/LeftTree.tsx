@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+﻿import { useEffect, useState } from 'react'
 import {
   MessageSquare, FolderGit2, GitBranch, Target,
   Bug, Terminal, Zap, Bot, Brain, Plug, BookOpen,
@@ -117,7 +117,6 @@ export default function LeftTree() {
   const visibleSessions = search ? filtered : filtered.slice(0, showAllSessions ? filtered.length : 6)
 
   const activeSectionConfig = SECTIONS.find((section) => section.id === activeSection) ?? SECTIONS[0]
-  const activeChild = activeSectionConfig.children?.find((child) => child.id === sidebarTab) ?? activeSectionConfig.children?.[0]
 
   const openSection = (sectionId: SectionId) => {
     setActiveSection(sectionId)
@@ -214,41 +213,32 @@ export default function LeftTree() {
     </>
   )
 
-  const renderSection = () => {
-    if (!activeSectionConfig.children) return null
-
-    return (
-      <>
-        <div className="px-3 py-2 border-b" style={{ borderColor: 'var(--border)' }}>
-          <div className="text-xs font-semibold" style={{ color: 'var(--text)' }}>
-            {activeSectionConfig.label}
-          </div>
-          <div className="text-[11px] mt-0.5" style={{ color: 'var(--text2)' }}>
-            {activeChild?.label || '选择一个功能'}
-          </div>
+  const renderSection = () => (
+    <>
+      <div className="px-3 py-2 border-b" style={{ borderColor: 'var(--border)' }}>
+        <div className="text-xs font-semibold" style={{ color: 'var(--text)' }}>
+          {activeSectionConfig.label}
         </div>
-        <div className="flex-1 overflow-y-auto p-2">
-          <div className={activeSection === 'more' ? 'grid grid-cols-2 gap-1.5' : 'space-y-1'}>
-            {activeSectionConfig.children.map((child) => (
-              <button
-                key={child.id}
-                onClick={() => setSidebarTab(child.id)}
-                className="w-full flex items-center gap-1.5 rounded px-2 py-1.5 text-xs transition-colors"
-                style={{ background: sidebarTab === child.id ? 'var(--bg3)' : 'transparent', color: sidebarTab === child.id ? 'var(--text)' : 'var(--text2)' }}
-              >
-                <child.icon size={12} />
-                <span className="truncate">{child.label}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      </>
-    )
-  }
+      </div>
+      <div className="flex-1 overflow-y-auto p-2 space-y-1">
+        {activeSectionConfig.children?.map((child) => (
+          <button
+            key={child.id}
+            onClick={() => setSidebarTab(child.id)}
+            className="w-full flex items-center gap-1.5 rounded px-2 py-1.5 text-xs transition-colors"
+            style={{ background: sidebarTab === child.id ? 'var(--bg3)' : 'transparent', color: sidebarTab === child.id ? 'var(--text)' : 'var(--text2)' }}
+          >
+            <child.icon size={12} />
+            <span className="truncate">{child.label}</span>
+          </button>
+        ))}
+      </div>
+    </>
+  )
 
   return (
-    <aside className="w-[276px] shrink-0 border-r flex overflow-hidden text-xs" style={{ background: 'var(--bg2)', borderColor: 'var(--border)' }}>
-      <div className="w-11 shrink-0 border-r flex flex-col items-center py-2 gap-1" style={{ borderColor: 'var(--border)' }}>
+    <aside className="w-[252px] shrink-0 border-r flex overflow-hidden text-xs" style={{ background: 'var(--bg2)', borderColor: 'var(--border)' }}>
+      <div className="w-10 shrink-0 border-r flex flex-col items-center py-2 gap-1" style={{ borderColor: 'var(--border)' }}>
         {SECTIONS.map((section) => {
           const Icon = section.icon
           const active = activeSection === section.id
