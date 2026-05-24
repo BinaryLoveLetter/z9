@@ -548,7 +548,19 @@ func (s *webServer) webProjectMemoryContextMessage() string {
 	}
 	deleted := map[string]bool{}
 	seen := map[string]bool{}
-	lines := make([]string, 0, 6)
+	groups := map[string][]string{
+		"preference": {},
+		"workflow":   {},
+		"validation": {},
+		"other":      {},
+	}
+	order := []string{"preference", "workflow", "validation", "other"}
+	labels := map[string]string{
+		"preference": "preferences",
+		"workflow":   "workflows",
+		"validation": "validation conclusions",
+		"other":      "other notes",
+	}
 	for _, entry := range entries {
 		content, _ := entry["content"].(string)
 		content = webRuntimeLogMessage(content)
@@ -572,16 +584,48 @@ func (s *webServer) webProjectMemoryContextMessage() string {
 			continue
 		}
 		seen[key] = true
-		lines = append(lines, fmt.Sprintf("- Memory: %s=%s",
+		group := projectMemoryGroup(key)
+		groups[group] = append(groups[group], fmt.Sprintf("%s=%s",
 			truncateForWebEvent(key, 60), truncateForWebEvent(value, 180)))
-		if len(lines) >= 6 {
+		if projectMemoryLineCount(groups) >= 6 {
 			break
 		}
 	}
-	if len(lines) == 0 {
+	if projectMemoryLineCount(groups) == 0 {
 		return ""
 	}
+	lines := make([]string, 0, 10)
+	lines = append(lines, "- Project memory:")
+	for _, group := range order {
+		items := groups[group]
+		if len(items) == 0 {
+			continue
+		}
+		lines = append(lines, fmt.Sprintf("  - %s: %s", labels[group], strings.Join(items, "; ")))
+	}
 	return strings.Join(lines, "\n")
+}
+
+func projectMemoryGroup(key string) string {
+	lower := strings.ToLower(strings.TrimSpace(key))
+	switch {
+	case strings.Contains(lower, "workflow") || strings.Contains(lower, "process") || strings.Contains(lower, "flow") || strings.Contains(lower, "步骤"):
+		return "workflow"
+	case strings.Contains(lower, "validation") || strings.Contains(lower, "test") || strings.Contains(lower, "verify") || strings.Contains(lower, "check") || strings.Contains(lower, "验证") || strings.Contains(lower, "测试"):
+		return "validation"
+	case strings.Contains(lower, "style") || strings.Contains(lower, "preference") || strings.Contains(lower, "prefer") || strings.Contains(lower, "rule") || strings.Contains(lower, "偏好") || strings.Contains(lower, "风格") || strings.Contains(lower, "规则"):
+		return "preference"
+	default:
+		return "other"
+	}
+}
+
+func projectMemoryLineCount(groups map[string][]string) int {
+	total := 0
+	for _, items := range groups {
+		total += len(items)
+	}
+	return total
 }
 
 func (s *webServer) webMemoryEnabled() bool {

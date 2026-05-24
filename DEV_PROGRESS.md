@@ -3495,3 +3495,23 @@
 
 #### Secret handling
 - 本轮未写入任何真实 API key、token、密码或 private value。
+
+### 2026-05-25 - 阶段五：项目记忆分层注入
+#### Completed
+- 将 Web 执行型任务里的项目记忆摘要从扁平 `Memory` 行改为分层结构，按偏好、工作流、验证结论和其他备注组织。
+- 继续兼容现有 `key: value` chronicle 写法，不改数据库结构；通过 key 关键词自动归类，保留去重、删除标记、脱敏和最多 6 条限制。
+- 新增回归测试，覆盖偏好、工作流、验证结论三类记忆的注入格式，以及默认关闭/开启后的行为。
+
+#### Verification
+- `go test -run "TestPlanWebStart_InjectsProjectMemoryForExecutionLoopTasks|TestPlanWebStart_ProjectMemoryRequiresSetting" -count=1 ./internal/app`
+- `go test -count=1 ./internal/app`
+- `go test -count=1 ./internal/db`
+- `git diff --check`
+- 差异敏感信息扫描：未发现真实 API key、token、密码或私密值。
+
+#### Current position
+- 阶段五的项目记忆上下文已经从“可注入”推进到“可分层注入”，上下文噪声更低，模型更容易区分用户偏好、执行工作流和验证结论。
+- 下一步建议继续做记忆写入端收敛：让 `update_memory` 或 chronicle 生成逻辑更明确地写入偏好/工作流/验证结论，减少依赖 key 关键词自动归类。
+
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或 private value。

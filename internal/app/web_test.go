@@ -231,6 +231,12 @@ func TestPlanWebStart_InjectsProjectMemoryForExecutionLoopTasks(t *testing.T) {
 	if err := database.WriteChronicle("style: keep responses concise", "memory", "manual", 3); err != nil {
 		t.Fatalf("write memory: %v", err)
 	}
+	if err := database.WriteChronicle("workflow: run focused tests before broad checks", "memory", "manual", 3); err != nil {
+		t.Fatalf("write workflow memory: %v", err)
+	}
+	if err := database.WriteChronicle("validation: last frontend build passed", "memory", "manual", 3); err != nil {
+		t.Fatalf("write validation memory: %v", err)
+	}
 	if err := database.WriteChronicle("deleted: __deleted__", "memory", "manual", 99); err != nil {
 		t.Fatalf("write deleted memory: %v", err)
 	}
@@ -259,7 +265,17 @@ func TestPlanWebStart_InjectsProjectMemoryForExecutionLoopTasks(t *testing.T) {
 		t.Fatalf("expected project status, execution loop, and user message, got %d", len(plan.messages))
 	}
 	statusText := textFromMessage(plan.messages[1])
-	if !strings.Contains(statusText, "- Memory: style=keep responses concise") {
+	for _, want := range []string{
+		"- Project memory:",
+		"preferences: style=keep responses concise",
+		"workflows: workflow=run focused tests before broad checks",
+		"validation conclusions: validation=last frontend build passed",
+	} {
+		if !strings.Contains(statusText, want) {
+			t.Fatalf("project memory missing %q from status context: %q", want, statusText)
+		}
+	}
+	if strings.Contains(statusText, "- Memory:") {
 		t.Fatalf("project memory missing from status context: %q", statusText)
 	}
 	if strings.Contains(statusText, "stale value") || strings.Contains(statusText, "deleted=") {
@@ -294,7 +310,7 @@ func TestPlanWebStart_ProjectMemoryRequiresSetting(t *testing.T) {
 
 	plan := srv.planWebStart("session-1", &webSession{}, webStartRequest{Message: "bug debug"})
 	statusText := textFromMessage(plan.messages[1])
-	if strings.Contains(statusText, "- Memory:") {
+	if strings.Contains(statusText, "- Project memory:") {
 		t.Fatalf("project memory should stay disabled by default: %q", statusText)
 	}
 
@@ -303,7 +319,7 @@ func TestPlanWebStart_ProjectMemoryRequiresSetting(t *testing.T) {
 	srv.settings.mu.Unlock()
 	plan = srv.planWebStart("session-1", &webSession{}, webStartRequest{Message: "bug debug"})
 	statusText = textFromMessage(plan.messages[1])
-	if !strings.Contains(statusText, "- Memory: style=keep concise") {
+	if !strings.Contains(statusText, "preferences: style=keep concise") {
 		t.Fatalf("project memory should appear when enabled: %q", statusText)
 	}
 }
