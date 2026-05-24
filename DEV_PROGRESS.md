@@ -3236,3 +3236,20 @@
 
 #### Secret handling
 - 本轮未写入任何真实 API key、token、密码或 private value。
+
+### 2026-05-24 - 右侧观察区入口瘦身
+#### Completed
+- 将右侧观察区默认入口收敛为“活动、文件、命令、变更、验证”五个高价值入口。
+- 左侧资源区点到更细功能时，右侧仍会临时显示当前功能入口，保留可达性。
+- 重写 `RightContext` 为干净 UTF-8，顺手修复历史编码显示问题。
+
+#### Verification
+- `cd frontend && npm run build`
+- 浏览器截图复审：`http://127.0.0.1:9876/`
+
+#### Current position
+- 工作台模式现在具备可隐藏/显示能力，右侧观察区也已从散 tab 收敛为少数核心入口。
+- 下一步建议微调顶栏工作台按钮的分组视觉，让开关更容易理解。
+
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或 private value。

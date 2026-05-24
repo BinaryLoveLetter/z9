@@ -1,8 +1,8 @@
-import { useState, useEffect, useCallback } from 'react'
+﻿import { useState, useEffect, useCallback } from 'react'
 import { useSettingsStore } from '../../store/settingsStore'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { api } from '../../services/api'
-import { Code2, Terminal as TerminalIcon, Activity } from 'lucide-react'
+import { Code2, Terminal as TerminalIcon, Activity, GitBranch, Bug, Bot } from 'lucide-react'
 import WorkspaceTab from '../inspector/WorkspaceTab'
 import ChangesTab from '../inspector/ChangesTab'
 import GoalTab from '../inspector/GoalTab'
@@ -24,6 +24,8 @@ import EnvironmentTab from '../inspector/EnvironmentTab'
 import MonacoEditor from '../editor/MonacoEditor'
 import TabBar from '../editor/TabBar'
 
+const CONTENT_TABS = ['workspace','changes','goal','review','diagnostics','commands','events','agents','memory','mcp','chronicle','cost','snippets','transcript','automation','vault','environment','status']
+
 export default function RightContext() {
   const [activeTab, setActiveTab] = useState('editor')
   const sidebarTab = useSettingsStore((s) => s.sidebarTab)
@@ -31,10 +33,8 @@ export default function RightContext() {
   const toggleTerminal = useSettingsStore((s) => s.toggleTerminal)
   const hasOpenTabs = Object.keys(openTabs).length > 0
 
-  // When left tree clicks a feature, open it here
   useEffect(() => {
-    const contentTabs = ['workspace','changes','goal','review','diagnostics','commands','events','agents','memory','mcp','chronicle','cost','snippets','transcript','automation','vault','environment','status']
-    if (!contentTabs.includes(sidebarTab)) return
+    if (!CONTENT_TABS.includes(sidebarTab)) return
     const timer = setTimeout(() => setActiveTab(sidebarTab), 0)
     return () => clearTimeout(timer)
   }, [sidebarTab])
@@ -97,11 +97,13 @@ export default function RightContext() {
   }
 
   const tabs = [
-    { id: 'editor', icon: Code2, label: '编辑器' },
-    { id: 'terminal', icon: TerminalIcon, label: '终端' },
+    { id: 'agents', icon: Bot, label: '活动' },
+    { id: 'editor', icon: Code2, label: '文件' },
+    { id: 'terminal', icon: TerminalIcon, label: '命令' },
+    { id: 'changes', icon: GitBranch, label: '变更' },
+    { id: 'diagnostics', icon: Bug, label: '验证' },
   ]
-  const contentTabs = ['workspace','changes','goal','review','diagnostics','commands','events','agents','memory','mcp','chronicle','cost','snippets','transcript','automation','vault','environment','status']
-  if (contentTabs.includes(activeTab) && !tabs.find(t => t.id === activeTab)) {
+  if (CONTENT_TABS.includes(activeTab) && !tabs.find((t) => t.id === activeTab)) {
     tabs.push({ id: activeTab, icon: Activity, label: activeTab })
   }
 
