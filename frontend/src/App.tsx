@@ -73,15 +73,15 @@ export default function App() {
       <Header />
       <ErrorBoundary>
         <div className="flex flex-1 overflow-hidden">
-          {!zenMode && workbenchEnabled && leftPanelVisible && <LeftTree />}
-          {!zenMode && workbenchEnabled && leftPanelVisible && (
+          {!isMobile && !zenMode && workbenchEnabled && leftPanelVisible && <LeftTree />}
+          {!isMobile && !zenMode && workbenchEnabled && leftPanelVisible && (
             <div className="w-0.5 cursor-col-resize hover:bg-[var(--accent)] transition-colors shrink-0" style={{ background: 'var(--border)' }} />
           )}
           <ChatView />
-          {!zenMode && workbenchEnabled && rightPanelVisible && (
+          {!isMobile && !zenMode && workbenchEnabled && rightPanelVisible && (
             <div className="w-0.5 cursor-col-resize hover:bg-[var(--accent)] transition-colors shrink-0" style={{ background: 'var(--border)' }} />
           )}
-          {!zenMode && workbenchEnabled && rightPanelVisible && <RightContext />}
+          {!isMobile && !zenMode && workbenchEnabled && rightPanelVisible && <RightContext />}
         </div>
       </ErrorBoundary>
       {/* Mobile overlay */}

@@ -167,7 +167,18 @@ export const useSettingsStore = create<SettingsState>((set) => ({
   setSidebarTab: (tab) => set({ sidebarTab: tab }),
   setMobileSidebarOpen: (v) => set(() => ({ mobileSidebarOpen: v, mobileInspectorOpen: false })),
   setMobileInspectorOpen: (v) => set(() => ({ mobileInspectorOpen: v, mobileSidebarOpen: false })),
-  setIsMobile: (v) => set({ isMobile: v }),
+  setIsMobile: (v) =>
+    set((s) => {
+      if (!v) return { isMobile: false }
+      return {
+        isMobile: true,
+        mobileSidebarOpen: false,
+        mobileInspectorOpen: false,
+        leftPanelVisible: s.leftPanelVisible,
+        rightPanelVisible: s.rightPanelVisible,
+        workbenchEnabled: s.workbenchEnabled,
+      }
+    }),
 
   // Toggle a feature flag — syncs to server, reverts local state on failure
   toggleSetting: (key) => {
