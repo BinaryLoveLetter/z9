@@ -1,0 +1,141 @@
+package app
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"os"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/alaric-ai/alaric/internal/config"
+)
+
+// NewTestHandler returns the web handler for testing without starting a server.
+func NewTestHandler(a *App, cfg *config.Config) http.Handler {
+	srv := newWebServer(a, cfg)
+	return checkAPIToken(securityHeaders(srv.routes()))
+}
+
+func newWebServer(a *App, cfg *config.Config) *webServer {
+	return &webServer{app: a, cfg: cfg, settings: loadSettings(cfg.WorkingDir)}
+}
+
+func (s *webServer) routes() http.Handler {
+	mux := http.NewServeMux()
+	s.registerRoutes(mux)
+	return mux
+}
+
+func (s *webServer) registerRoutes(mux *http.ServeMux) {
+	mux.HandleFunc("/api/start", s.handleStart)
+	mux.HandleFunc("/api/poll", s.handlePoll)
+	mux.HandleFunc("/api/stream", s.handleStream)
+	mux.HandleFunc("/api/terminal", s.handleTerminal)
+	mux.HandleFunc("/api/abort", s.handleAbort)
+	mux.HandleFunc("/api/permission", s.handlePermission)
+	mux.HandleFunc("/api/sessions", s.handleSessions)
+	mux.HandleFunc("/api/session/recommend", s.handleSessionRecommend)
+	mux.HandleFunc("/api/session", s.handleSession)
+	mux.HandleFunc("/api/session/events", s.handleSessionEvents)
+	mux.HandleFunc("/api/session/new", s.handleNewSession)
+	mux.HandleFunc("/api/agent/threads", s.handleAgentThreads)
+	mux.HandleFunc("/api/agent/abort", s.handleAgentAbort)
+	mux.HandleFunc("/api/agent/run", s.handleAgentRun)
+	mux.HandleFunc("/api/agent/artifact", s.handleAgentArtifact)
+	mux.HandleFunc("/api/review/diff", s.handleReviewDiff)
+	mux.HandleFunc("/api/review/apply", s.handleReviewApply)
+	mux.HandleFunc("/api/review/discard", s.handleReviewDiscard)
+	mux.HandleFunc("/api/git/branch", s.handleGitBranch)
+	mux.HandleFunc("/api/git/commit", s.handleGitCommit)
+	mux.HandleFunc("/api/git/pr", s.handleGitPR)
+	mux.HandleFunc("/api/automations", s.handleAutomations)
+	mux.HandleFunc("/api/automation", s.handleAutomation)
+	mux.HandleFunc("/api/hooks/github", s.handleGitHubHook)
+	mux.HandleFunc("/api/environment/profiles", s.handleEnvProfiles)
+	mux.HandleFunc("/api/environment/profile", s.handleEnvProfileSave)
+	mux.HandleFunc("/api/environment/active", s.handleEnvActive)
+	mux.HandleFunc("/api/environment/activate", s.handleEnvActivate)
+	mux.HandleFunc("/api/vault/entries", s.handleVaultEntries)
+	mux.HandleFunc("/api/vault/health", s.handleVaultHealth)
+	mux.HandleFunc("/api/release/checklist", s.handleReleaseChecklist)
+	mux.HandleFunc("/api/vision/analyze", s.handleVisionAnalyze)
+	mux.HandleFunc("/api/status", s.handleStatus)
+	mux.HandleFunc("/api/goal/step", s.handleGoalStep)
+	mux.HandleFunc("/api/goal/scheduler", s.handleGoalScheduler)
+	mux.HandleFunc("/api/goal/outcome", s.handleGoalOutcome)
+	mux.HandleFunc("/api/goal/evaluate", s.handleGoalEvaluate)
+	mux.HandleFunc("/api/workspace/tree", s.handleWorkspaceTree)
+	mux.HandleFunc("/api/workspace/file", s.handleWorkspaceFile)
+	mux.HandleFunc("/api/workspace/search", s.handleWorkspaceSearch)
+	mux.HandleFunc("/api/workspace/open", s.handleWorkspaceOpen)
+	mux.HandleFunc("/api/workspace/save", s.handleWorkspaceSave)
+	mux.HandleFunc("/api/git/diff", s.handleGitDiff)
+	mux.HandleFunc("/api/usage", s.handleUsage)
+	mux.HandleFunc("/api/search", s.handleSearch)
+	mux.HandleFunc("/api/session/title", s.handleSessionTitle)
+	mux.HandleFunc("/api/settings", s.handleSettings)
+	mux.HandleFunc("/api/chronicle", s.handleChronicle)
+	mux.HandleFunc("/api/chronicle/generate", s.handleChronicleGenerate)
+	mux.HandleFunc("/favicon.ico", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusNoContent) })
+	mux.HandleFunc("/ping", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/plain")
+		w.Write([]byte("ok"))
+	})
+	mux.HandleFunc("/", s.handleIndex)
+}
+
+func RunWeb(ctx context.Context, a *App, cfg *config.Config) error {
+	handler := NewTestHandler(a, cfg)
+
+	addr := webListenAddr()
+	fmt.Printf("Alaric Web: %s\n", webDisplayURL(addr))
+
+	server := &http.Server{
+		Addr:              addr,
+		Handler:           handler,
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       60 * time.Second,
+		WriteTimeout:      120 * time.Second,
+		IdleTimeout:       120 * time.Second,
+	}
+
+	go func() {
+		<-ctx.Done()
+		server.Close()
+	}()
+
+	return server.ListenAndServe()
+}
+
+func webListenAddr() string {
+	addr := strings.TrimSpace(os.Getenv("ALARIC_WEB_ADDR"))
+	if addr == "" {
+		return "127.0.0.1:9876" // safe default: localhost only
+	}
+	if _, err := strconv.Atoi(addr); err == nil {
+		return ":" + addr
+	}
+	return addr
+}
+
+func webDisplayURL(addr string) string {
+	addr = strings.TrimSpace(addr)
+	if addr == "" {
+		return "http://localhost:9876"
+	}
+	if strings.HasPrefix(addr, "http://") || strings.HasPrefix(addr, "https://") {
+		return addr
+	}
+	if strings.HasPrefix(addr, ":") {
+		return "http://localhost" + addr
+	}
+	if strings.HasPrefix(addr, "0.0.0.0:") {
+		return "http://localhost:" + strings.TrimPrefix(addr, "0.0.0.0:")
+	}
+	if strings.HasPrefix(addr, "[::]:") {
+		return "http://localhost:" + strings.TrimPrefix(addr, "[::]:")
+	}
+	return "http://" + addr
+}

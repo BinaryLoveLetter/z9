@@ -1,5 +1,23 @@
 # Alaric - 开发进度
 
+
+### 2026-05-25 - 工程收口：Web 后端路由与中间件第一阶段拆分
+#### Completed
+- 将 `internal/app/web.go` 中的 Web 安全头、API Token 校验、本地访问判断和用户友好错误处理拆到 `internal/app/web_middleware.go`。
+- 将 `NewTestHandler`、路由注册、`RunWeb`、监听地址解析和展示 URL 逻辑拆到 `internal/app/web_server.go`。
+- 保留 `handleIndex`、内嵌前端回退和业务 handler 在原文件中，未触碰前端布局、移动端逻辑或 API 行为。
+- 新增 `newWebServer`、`routes`、`registerRoutes` 作为后续继续拆分的稳定入口，减少 `web.go` 巨型文件维护压力。
+#### Verification
+- `go test -run "TestWebListenAddr|TestWebDisplayURL|TestNewTestHandlerCoreHTTPSmoke|TestCheckAPIToken" -count=1 ./internal/app`
+- `go test -count=1 ./internal/app`
+- `git diff --check`
+- 差异敏感信息扫描：仅命中本轮移动的普通 `token`/`Bearer` 认证代码文本，未发现真实 API key、密码或私密值。
+#### Current position
+- 工程收口计划中，根目录产物清理、Claude 工作树收口、`web.go` 后端路由/中间件第一阶段拆分均已完成。
+- 下一步建议继续按低风险顺序推进：先评估是否把 Web API handler 再按领域拆分，或开始前端资源提取到 `frontend/` 并通过 `go:embed` 统一加载。
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或 private value。
+
 ### 2026-05-24 - 阶段二：自动任务计划与执行循环闭环
 
 #### Completed
