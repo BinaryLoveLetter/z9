@@ -9,6 +9,9 @@ interface SettingsState {
   theme: Theme
   themeAuto: boolean
   // Layout
+  workbenchEnabled: boolean
+  leftPanelVisible: boolean
+  rightPanelVisible: boolean
   inspectorCollapsed: boolean
   terminalVisible: boolean
   sidebarTab: string
@@ -51,6 +54,9 @@ interface SettingsState {
   // Actions
   toggleTheme: () => void
   setThemeAuto: (v: boolean) => void
+  toggleWorkbench: () => void
+  toggleLeftPanel: () => void
+  toggleRightPanel: () => void
   toggleInspector: () => void
   toggleTerminal: () => void
   toggleZenMode: () => void
@@ -109,6 +115,9 @@ export const useSettingsStore = create<SettingsState>((set) => ({
   // Appearance / Layout — local only (no server sync needed)
   theme: readTheme(),
   themeAuto: readString('alaric-theme-auto') === 'true',
+  workbenchEnabled: readString('alaric-workbench-enabled', 'true') !== 'false',
+  leftPanelVisible: readString('alaric-left-panel-visible', 'true') !== 'false',
+  rightPanelVisible: readString('alaric-right-panel-visible', 'true') !== 'false',
   inspectorCollapsed: readString('alaric-inspector-collapsed') === 'true',
   terminalVisible: false,
   sidebarTab: 'sessions',
@@ -128,6 +137,24 @@ export const useSettingsStore = create<SettingsState>((set) => ({
       return { theme: next }
     }),
   setThemeAuto: (v) => { writeString('alaric-theme-auto', String(v)); set({ themeAuto: v }) },
+  toggleWorkbench: () =>
+    set((s) => {
+      const next = !s.workbenchEnabled
+      writeString('alaric-workbench-enabled', String(next))
+      return { workbenchEnabled: next }
+    }),
+  toggleLeftPanel: () =>
+    set((s) => {
+      const next = !s.leftPanelVisible
+      writeString('alaric-left-panel-visible', String(next))
+      return { leftPanelVisible: next }
+    }),
+  toggleRightPanel: () =>
+    set((s) => {
+      const next = !s.rightPanelVisible
+      writeString('alaric-right-panel-visible', String(next))
+      return { rightPanelVisible: next }
+    }),
   toggleInspector: () =>
     set((s) => {
       writeString('alaric-inspector-collapsed', String(!s.inspectorCollapsed))

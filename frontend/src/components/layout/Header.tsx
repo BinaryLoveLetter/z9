@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { Search, Sun, Moon, Settings, Menu, PanelRight, Maximize2, Minimize2 } from 'lucide-react'
+import { Search, Sun, Moon, Settings, Menu, PanelLeft, PanelRight, Maximize2, Minimize2, PanelsTopLeft } from 'lucide-react'
 import { useSettingsStore } from '../../store/settingsStore'
 import { useChatStore } from '../../store/chatStore'
 import { t } from '../../i18n'
@@ -10,6 +10,12 @@ export default function Header() {
   const zenMode = useSettingsStore((s) => s.zenMode)
   const toggleTheme = useSettingsStore((s) => s.toggleTheme)
   const toggleZenMode = useSettingsStore((s) => s.toggleZenMode)
+  const workbenchEnabled = useSettingsStore((s) => s.workbenchEnabled)
+  const leftPanelVisible = useSettingsStore((s) => s.leftPanelVisible)
+  const rightPanelVisible = useSettingsStore((s) => s.rightPanelVisible)
+  const toggleWorkbench = useSettingsStore((s) => s.toggleWorkbench)
+  const toggleLeftPanel = useSettingsStore((s) => s.toggleLeftPanel)
+  const toggleRightPanel = useSettingsStore((s) => s.toggleRightPanel)
   const isMobile = useSettingsStore((s) => s.isMobile)
   const setMobileSidebarOpen = useSettingsStore((s) => s.setMobileSidebarOpen)
   const setMobileInspectorOpen = useSettingsStore((s) => s.setMobileInspectorOpen)
@@ -55,6 +61,38 @@ export default function Header() {
             <Search size={12} />
             <span>Ctrl+K</span>
           </button>
+        )}
+        {!isMobile && (
+          <div className="flex items-center gap-0.5">
+            <button
+              onClick={toggleWorkbench}
+              className="p-1 rounded transition-colors hover:opacity-80"
+              style={{ color: workbenchEnabled ? 'var(--accent)' : 'var(--text2)' }}
+              title={workbenchEnabled ? '关闭工作台' : '打开工作台'}
+            >
+              <PanelsTopLeft size={14} />
+            </button>
+            {workbenchEnabled && (
+              <>
+                <button
+                  onClick={toggleLeftPanel}
+                  className="p-1 rounded transition-colors hover:opacity-80"
+                  style={{ color: leftPanelVisible ? 'var(--accent)' : 'var(--text2)' }}
+                  title={leftPanelVisible ? '隐藏左侧资源区' : '显示左侧资源区'}
+                >
+                  <PanelLeft size={14} />
+                </button>
+                <button
+                  onClick={toggleRightPanel}
+                  className="p-1 rounded transition-colors hover:opacity-80"
+                  style={{ color: rightPanelVisible ? 'var(--accent)' : 'var(--text2)' }}
+                  title={rightPanelVisible ? '隐藏右侧观察区' : '显示右侧观察区'}
+                >
+                  <PanelRight size={14} />
+                </button>
+              </>
+            )}
+          </div>
         )}
       </div>
       <div className="flex items-center gap-2">

@@ -25,6 +25,9 @@ export default function App() {
   const setMobileSidebarOpen = useSettingsStore((s) => s.setMobileSidebarOpen)
   const setMobileInspectorOpen = useSettingsStore((s) => s.setMobileInspectorOpen)
   const zenMode = useSettingsStore((s) => s.zenMode)
+  const workbenchEnabled = useSettingsStore((s) => s.workbenchEnabled)
+  const leftPanelVisible = useSettingsStore((s) => s.leftPanelVisible)
+  const rightPanelVisible = useSettingsStore((s) => s.rightPanelVisible)
   const themeAuto = useSettingsStore((s) => s.themeAuto)
   const toggleTheme = useSettingsStore((s) => s.toggleTheme)
 
@@ -70,11 +73,15 @@ export default function App() {
       <Header />
       <ErrorBoundary>
         <div className="flex flex-1 overflow-hidden">
-          {!zenMode && <LeftTree />}
-          <div className="w-0.5 cursor-col-resize hover:bg-[var(--accent)] transition-colors shrink-0" style={{ background: 'var(--border)' }} />
+          {!zenMode && workbenchEnabled && leftPanelVisible && <LeftTree />}
+          {!zenMode && workbenchEnabled && leftPanelVisible && (
+            <div className="w-0.5 cursor-col-resize hover:bg-[var(--accent)] transition-colors shrink-0" style={{ background: 'var(--border)' }} />
+          )}
           <ChatView />
-          <div className="w-0.5 cursor-col-resize hover:bg-[var(--accent)] transition-colors shrink-0" style={{ background: 'var(--border)' }} />
-          {!zenMode && <RightContext />}
+          {!zenMode && workbenchEnabled && rightPanelVisible && (
+            <div className="w-0.5 cursor-col-resize hover:bg-[var(--accent)] transition-colors shrink-0" style={{ background: 'var(--border)' }} />
+          )}
+          {!zenMode && workbenchEnabled && rightPanelVisible && <RightContext />}
         </div>
       </ErrorBoundary>
       {/* Mobile overlay */}

@@ -3219,3 +3219,20 @@
 
 #### Secret handling
 - 本轮未写入任何真实 API key、token、密码或 private value。
+
+### 2026-05-24 - 工作台模式开关
+#### Completed
+- 新增本地保存的工作台总开关，并支持左侧资源区、右侧观察区分别隐藏或显示。
+- 顶栏增加轻量控制按钮，用户可以随时切换完整工作台模式和轻量模式。
+- 完成构建验证和浏览器交互验证，确认面板可以按预期收起与恢复。
+
+#### Verification
+- `cd frontend && npm run build`
+- 浏览器交互验证：工作台开关、左侧面板、右侧面板切换
+
+#### Current position
+- 布局已经具备“默认简洁、需要时展开工作台”的基础能力。
+- 下一步建议继续把右侧观察区拆成更少但更清楚的高价值入口。
+
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或 private value。
