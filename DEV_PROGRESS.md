@@ -1,4 +1,20 @@
 # Alaric - 开发进度
+### 2026-05-25 - 工程收口：Web 前端兜底页外置
+#### Completed
+- 将 `web.go` 内嵌的历史 fallback 前端页面提取到 `internal/app/chat_page_fallback.html`，并通过 `go:embed` 继续以 `chatPage` 变量对外提供。
+- `handleIndex` 的行为保持不变：优先使用 `frontend/dist`，失败时仍回退到同一份旧版页面内容。
+- `internal/app/web.go` 现在只保留一个极小壳子，继续为历史测试和兜底逻辑保留兼容性。
+
+#### Verification
+- `go test -count=1 ./internal/app`
+- `git diff --check`
+- 差异敏感信息扫描仅命中文档或既有安全说明，未发现真实 API key、token、密码或私密值。
+
+#### Current position
+- `web.go` 已从巨型文件降到兜底壳子，前端历史页面也已外置，下一步可以继续把 `frontend/` 的实际构建产物和后端兜底页做一致性收敛，或转向清理剩余文档/工作区噪音。
+
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或 private value。
 ### 2026-05-25 - 工程收口：Web 顶部辅助定义拆分
 #### Completed
 - 将 `web.go` 顶部残留的会话推荐响应、会话获取与创建 helper 拆到 `internal/app/web_session_runtime.go`。
