@@ -25,6 +25,23 @@ interface ValidationSummaryResult {
   summary?: string
 }
 
+interface ExecutionRetryPayload {
+  attempt?: number
+  failed?: number
+}
+
+const formatExecutionLoop = (payload: Record<string, unknown>) => {
+  const steps = Array.isArray(payload.steps)
+    ? payload.steps.map((item) => String(item || '')).filter(Boolean).slice(0, 4)
+    : []
+  const retryText = typeof payload.max_retries === 'number' && payload.max_retries > 0
+    ? `，失败后最多重试 ${payload.max_retries} 次`
+    : ''
+  return steps.length > 0
+    ? `已启用执行闭环：${steps.join(' -> ')}${retryText}`
+    : `已启用执行闭环${retryText}`
+}
+
 const validationStatusLabel = (status: string) => {
   switch (status) {
     case 'passed':
@@ -153,6 +170,15 @@ export function createStreamEventHandler({ addMessage, setStreaming, setRunning,
       }
       case 'execution_summary': {
         addMessage({ id: '', role: 'system', content: formatExecutionSummary(payload) })
+        break
+      }
+      case 'execution_loop': {
+        addMessage({ id: '', role: 'system', content: formatExecutionLoop(payload) })
+        break
+      }
+      case 'execution_retry': {
+        const retry = payload as ExecutionRetryPayload
+        addMessage({ id: '', role: 'system', content: `自动验证失败，开始第 ${retry.attempt || 1} 次修复重试${retry.failed ? `（失败项 ${retry.failed} 个）` : ''}` })
         break
       }
       case 'validation_start': {

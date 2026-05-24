@@ -74,7 +74,9 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 	if summaryEvt := webExecutionSummaryEvent(plan.metadata); summaryEvt != nil {
 		pr.appendEvent(summaryEvt)
 	}
-	s.maybeStartAutoValidation(ctx, pr, plan.metadata)
+	if loopEvt := webExecutionLoopEvent(plan.metadata); loopEvt != nil {
+		pr.appendEvent(loopEvt)
+	}
 	if goalEvt := webGoalEventFromMetadata(plan.metadata, "active"); goalEvt != nil {
 		pr.appendEvent(goalEvt)
 	}
@@ -139,52 +141,89 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 					pr.appendEvent(map[string]any{"event": "error", "data": errMsg})
 					pr.appendEvent(webStatusEvent(req.SessionID, ws, false, nil))
 				}
-			} else {
-				s.finishWebGoalRunState(pr, plan.metadata, nil)
+				return
+			}
+			ws.mu.Lock()
+			ws.messages = msgs
+			ws.mu.Unlock()
+			s.sessions.Store(req.SessionID, ws)
+			checklist := s.maybeStartAutoValidation(ctx, pr, plan.metadata)
+			if shouldRetryExecutionLoop(plan.metadata, 1, checklist) {
+				if retryEvt := webExecutionRetryEvent(1, checklist); retryEvt != nil {
+					pr.appendEvent(retryEvt)
+				}
+				retryHarness, _, retryHarnessErr := s.createWebHarness(&req.SessionID, s.app.Config.MaxTurns)
+				if retryHarnessErr != nil {
+					runErr = retryHarnessErr
+				} else {
+					retryHarness.SetPermissionRequester(newWebPermissionBrokerWithServer(s, reqID, req.SessionID, pr, ws, s.app.DB))
+					defer retryHarness.CloseEvents()
+					go forwardWebHarnessEvents(ctx, retryHarness, req.SessionID, ws, pr, s)
+					retryMessages := append(append([]types.Message(nil), msgs...), executionLoopRetryMessage(1, checklist))
+					msgs, runErr = retryHarness.Run(ctx, retryMessages)
+				}
+				if runErr != nil {
+					s.finishWebGoalRunState(pr, plan.metadata, runErr)
+					errMsg := webFriendlyRuntimeError(runErr.Error())
+					s.recordRuntimeLog("error", errMsg)
+					pr.appendEvent(map[string]any{"event": "error", "data": errMsg})
+					pr.appendEvent(webStatusEvent(req.SessionID, ws, false, nil))
+					return
+				}
 				ws.mu.Lock()
 				ws.messages = msgs
 				ws.mu.Unlock()
 				s.sessions.Store(req.SessionID, ws)
-				pr.appendEvent(webStatusEvent(req.SessionID, ws, false, nil))
+				s.maybeStartAutoValidation(ctx, pr, plan.metadata)
 			}
+			s.finishWebGoalRunState(pr, plan.metadata, nil)
+			pr.appendEvent(webStatusEvent(req.SessionID, ws, false, nil))
 		}()
 
 		toolCalls := make(map[string]webToolCallState)
-		for {
-			select {
-			case <-ctx.Done():
-				return
-			case event, ok := <-h.Events():
-				if !ok {
-					return
-				}
-				evt := harnessEventToMapWithState(event, toolCalls)
-				if evt != nil {
-					if event.Type == harness.EventToolResult {
-						if data, ok := evt["data"].(map[string]any); ok {
-							if summary, ok := data["test_summary"].(*webTestSummary); ok {
-								s.recordTestHistory(summary)
-							}
-						}
-					}
-					s.recordRuntimeEvent(evt)
-					pr.appendEvent(evt)
-				}
-				statusEvt := webStatusEventForHarness(req.SessionID, ws, event)
-				if statusEvt != nil {
-					pr.appendEvent(statusEvt)
-				}
-				stepEvt := webStepEventForHarness(event)
-				if stepEvt != nil {
-					pr.appendEvent(stepEvt)
-				}
-			}
-		}
+		forwardWebHarnessEventsWithState(ctx, h, req.SessionID, ws, pr, s, toolCalls)
 	}()
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]string{"request_id": reqID, "session_id": req.SessionID})
 	log.Printf("[start] created req=%s", reqID)
+}
+
+func forwardWebHarnessEvents(ctx context.Context, h webHarnessRunner, sessionID string, ws *webSession, pr *pollRequest, s *webServer) {
+	forwardWebHarnessEventsWithState(ctx, h, sessionID, ws, pr, s, make(map[string]webToolCallState))
+}
+
+func forwardWebHarnessEventsWithState(ctx context.Context, h webHarnessRunner, sessionID string, ws *webSession, pr *pollRequest, s *webServer, toolCalls map[string]webToolCallState) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case event, ok := <-h.Events():
+			if !ok {
+				return
+			}
+			evt := harnessEventToMapWithState(event, toolCalls)
+			if evt != nil {
+				if event.Type == harness.EventToolResult {
+					if data, ok := evt["data"].(map[string]any); ok {
+						if summary, ok := data["test_summary"].(*webTestSummary); ok {
+							s.recordTestHistory(summary)
+						}
+					}
+				}
+				s.recordRuntimeEvent(evt)
+				pr.appendEvent(evt)
+			}
+			statusEvt := webStatusEventForHarness(sessionID, ws, event)
+			if statusEvt != nil {
+				pr.appendEvent(statusEvt)
+			}
+			stepEvt := webStepEventForHarness(event)
+			if stepEvt != nil {
+				pr.appendEvent(stepEvt)
+			}
+		}
+	}
 }
 
 func (s *webServer) createWebHarness(sessionID *string, maxTurns int) (webHarnessRunner, *types.Session, error) {
@@ -234,9 +273,11 @@ func (s *webServer) planWebStart(sessionID string, ws *webSession, req webStartR
 	}
 	if !strings.HasPrefix(trimmed, "/") {
 		validation := s.validationStrategyForIntent(intent)
+		loop := executionLoopForIntent(intent)
+		userMessages := append(messages, makeUserMessageWithImages(input, req.Images))
 		plan := webStartPlan{
 			runHarness: true,
-			messages:   append(messages, makeUserMessageWithImages(input, req.Images)),
+			messages:   appendExecutionLoopSystemMessage(userMessages, loop, validation),
 			metadata: map[string]any{
 				"task_intent": map[string]any{
 					"kind":       string(intent.Kind),
@@ -245,6 +286,9 @@ func (s *webServer) planWebStart(sessionID string, ws *webSession, req webStartR
 				},
 				"validation_strategy": validationStrategyPayload(validation),
 			},
+		}
+		if payload := executionLoopPayload(loop); payload != nil {
+			plan.metadata["execution_loop"] = payload
 		}
 		s.attachGoalStepRunMetadata(plan.metadata, &plan, sessionID, req)
 		return plan
@@ -295,12 +339,17 @@ func (s *webServer) planWebStart(sessionID string, ws *webSession, req webStartR
 			plan.metadata = map[string]any{}
 		}
 		validation := s.validationStrategyForIntent(intent)
+		loop := executionLoopForIntent(intent)
 		plan.metadata["task_intent"] = map[string]any{
 			"kind":       string(intent.Kind),
 			"confidence": intent.Confidence,
 			"reason":     intent.Reason,
 		}
 		plan.metadata["validation_strategy"] = validationStrategyPayload(validation)
+		if payload := executionLoopPayload(loop); payload != nil {
+			plan.metadata["execution_loop"] = payload
+			plan.messages = appendExecutionLoopSystemMessage(plan.messages, loop, validation)
+		}
 		s.attachGoalStepRunMetadata(plan.metadata, &plan, runSessionID, req)
 		return plan
 	}

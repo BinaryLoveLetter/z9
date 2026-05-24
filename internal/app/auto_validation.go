@@ -15,36 +15,36 @@ type webValidationRunner interface {
 
 type webValidationRunnerFactory func(workingDir string, timeout time.Duration) webValidationRunner
 
-func (s *webServer) maybeStartAutoValidation(ctx context.Context, pr *pollRequest, metadata map[string]any) {
+func (s *webServer) maybeStartAutoValidation(ctx context.Context, pr *pollRequest, metadata map[string]any) release.Checklist {
+	var empty release.Checklist
 	if s == nil || pr == nil || len(metadata) == 0 {
-		return
+		return empty
 	}
 	ids := autoValidationIDs(metadata, s.autoRunHeavyValidation())
 	if len(ids) == 0 {
-		return
+		return empty
 	}
 	workingDir := strings.TrimSpace(s.webWorkingDir())
 	if workingDir == "" {
 		pr.appendEvent(webValidationSummaryEvent(release.Checklist{}, "skipped", "working directory is not configured; auto validation skipped"))
-		return
+		return empty
 	}
 	runner := s.createValidationRunner(workingDir, 2*time.Minute)
 	defs := releaseDefinitionsForIDs(ids)
 
-	go func() {
-		pr.appendEvent(map[string]any{
-			"event": "validation_start",
-			"data": map[string]any{
-				"checks": validationEventChecks(defs),
-			},
-		})
-		checklist := runner.Run(ctx, defs, ids...)
-		status := "passed"
-		if checklist.Counts()[release.StatusFailed] > 0 {
-			status = "failed"
-		}
-		pr.appendEvent(webValidationSummaryEvent(checklist, status, ""))
-	}()
+	pr.appendEvent(map[string]any{
+		"event": "validation_start",
+		"data": map[string]any{
+			"checks": validationEventChecks(defs),
+		},
+	})
+	checklist := runner.Run(ctx, defs, ids...)
+	status := "passed"
+	if checklist.Counts()[release.StatusFailed] > 0 {
+		status = "failed"
+	}
+	pr.appendEvent(webValidationSummaryEvent(checklist, status, ""))
+	return checklist
 }
 
 func (s *webServer) createValidationRunner(workingDir string, timeout time.Duration) webValidationRunner {

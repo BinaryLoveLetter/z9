@@ -157,6 +157,59 @@ func TestPlanWebStart_AttachesTaskIntentMetadata(t *testing.T) {
 	}
 }
 
+func TestPlanWebStart_InjectsExecutionLoopForChangeTasks(t *testing.T) {
+	srv := &webServer{app: &App{
+		Config:          &config.Config{WorkingDir: t.TempDir()},
+		CommandRegistry: commands.NewRegistry(),
+		CommandServices: &commands.ServiceContext{WorkingDir: t.TempDir()},
+	}}
+	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
+
+	plan := srv.planWebStart("session-1", &webSession{}, webStartRequest{Message: "帮我修复登录页并测试"})
+	if !plan.runHarness {
+		t.Fatal("change task should run harness")
+	}
+	if len(plan.messages) < 2 {
+		t.Fatalf("expected system loop message and user message, got %d", len(plan.messages))
+	}
+	if plan.messages[0].Role != types.RoleSystem {
+		t.Fatalf("first message role = %s, want system", plan.messages[0].Role)
+	}
+	systemText := textFromMessage(plan.messages[0])
+	for _, want := range []string{"Alaric execution loop", "Recommended validation checks", "Final response must include"} {
+		if !strings.Contains(systemText, want) {
+			t.Fatalf("system execution loop missing %q: %q", want, systemText)
+		}
+	}
+	loop, ok := plan.metadata["execution_loop"].(map[string]any)
+	if !ok {
+		t.Fatalf("execution_loop metadata missing: %#v", plan.metadata)
+	}
+	if loop["mode"] != "change_verify_retry" {
+		t.Fatalf("execution loop mode = %#v", loop["mode"])
+	}
+}
+
+func TestPlanWebStart_DoesNotInjectExecutionLoopForQuestions(t *testing.T) {
+	srv := &webServer{app: &App{
+		Config:          &config.Config{WorkingDir: t.TempDir()},
+		CommandRegistry: commands.NewRegistry(),
+		CommandServices: &commands.ServiceContext{WorkingDir: t.TempDir()},
+	}}
+	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
+
+	plan := srv.planWebStart("session-1", &webSession{}, webStartRequest{Message: "Go channel 是什么?"})
+	if !plan.runHarness {
+		t.Fatal("question should still run harness")
+	}
+	if len(plan.messages) != 1 {
+		t.Fatalf("question should not inject extra system message, got %d", len(plan.messages))
+	}
+	if _, ok := plan.metadata["execution_loop"]; ok {
+		t.Fatalf("question should not have execution_loop metadata: %#v", plan.metadata)
+	}
+}
+
 func TestInferValidationStrategy(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -308,6 +361,90 @@ func TestHandleStartEmitsValidationSummary(t *testing.T) {
 	}
 }
 
+func TestHandleStartRunsAutoValidationAfterHarnessCompletes(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+
+	session, err := database.CreateSession(nil, "validation order")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	runner := fakeValidationRunner{ids: make(chan []string, 1)}
+	fakeHarness := newFakeWebHarness()
+	fakeHarness.database = database
+	fakeHarness.sessionID = session.ID
+	workingDir := t.TempDir()
+	srv := &webServer{
+		app: &App{
+			DB:              database,
+			Config:          &config.Config{WorkingDir: workingDir, MaxTurns: 3},
+			CommandRegistry: commands.NewRegistry(),
+			CommandServices: &commands.ServiceContext{WorkingDir: workingDir},
+		},
+		newHarness: func(sessionID *string, maxTurns int) (webHarnessRunner, *types.Session, error) {
+			return fakeHarness, session, nil
+		},
+		runValidation: func(workingDir string, timeout time.Duration) webValidationRunner {
+			return runner
+		},
+	}
+	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
+
+	startBody := []byte(fmt.Sprintf(`{"session_id":"%s","message":"整理文档并准备提交"}`, session.ID))
+	startReq := httptest.NewRequest(http.MethodPost, "/api/start", bytes.NewReader(startBody))
+	startRR := httptest.NewRecorder()
+	srv.handleStart(startRR, startReq)
+	if startRR.Code != http.StatusOK {
+		t.Fatalf("start status: %d body=%s", startRR.Code, startRR.Body.String())
+	}
+	var started struct {
+		RequestID string `json:"request_id"`
+	}
+	if err := json.NewDecoder(startRR.Body).Decode(&started); err != nil {
+		t.Fatalf("decode start response: %v", err)
+	}
+
+	deadline := time.Now().Add(2 * time.Second)
+	var eventOrder []string
+	for time.Now().Before(deadline) {
+		pollReq := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/poll?request_id=%s", started.RequestID), nil)
+		pollRR := httptest.NewRecorder()
+		srv.handlePoll(pollRR, pollReq)
+		var polled struct {
+			Events []map[string]any `json:"events"`
+		}
+		if err := json.NewDecoder(pollRR.Body).Decode(&polled); err != nil {
+			t.Fatalf("decode poll response: %v", err)
+		}
+		eventOrder = eventOrder[:0]
+		for _, evt := range polled.Events {
+			if name, _ := evt["event"].(string); name != "" {
+				eventOrder = append(eventOrder, name)
+			}
+		}
+		if indexOf(eventOrder, "validation_start") >= 0 {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	toolResultAt := indexOf(eventOrder, "tool_result")
+	validationAt := indexOf(eventOrder, "validation_start")
+	if toolResultAt < 0 || validationAt < 0 {
+		t.Fatalf("expected tool_result and validation_start events, got %#v", eventOrder)
+	}
+	if validationAt < toolResultAt {
+		t.Fatalf("validation started before harness tool result: %#v", eventOrder)
+	}
+	select {
+	case <-runner.ids:
+	case <-time.After(2 * time.Second):
+		t.Fatal("expected validation runner to be called")
+	}
+}
+
 func TestHandleStartIncludesHeavyValidationWhenEnabled(t *testing.T) {
 	database, err := db.Connect(t.TempDir())
 	if err != nil {
@@ -359,6 +496,99 @@ func TestHandleStartIncludesHeavyValidationWhenEnabled(t *testing.T) {
 		}
 	case <-time.After(2 * time.Second):
 		t.Fatal("expected validation runner to be called")
+	}
+}
+
+func TestHandleStartRetriesOnceAfterValidationFailure(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+
+	session, err := database.CreateSession(nil, "validation retry")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	runner := &sequentialValidationRunner{
+		ids:      make(chan []string, 2),
+		statuses: []release.Status{release.StatusFailed, release.StatusPassed},
+	}
+	workingDir := t.TempDir()
+	settings := defaultSettings()
+	settings.AutoRunHeavyValidation = true
+	srv := &webServer{
+		app: &App{
+			DB:              database,
+			Config:          &config.Config{WorkingDir: workingDir, MaxTurns: 3},
+			CommandRegistry: commands.NewRegistry(),
+			CommandServices: &commands.ServiceContext{WorkingDir: workingDir},
+		},
+		settings: settings,
+		newHarness: func(sessionID *string, maxTurns int) (webHarnessRunner, *types.Session, error) {
+			fakeHarness := newFakeWebHarness()
+			fakeHarness.database = database
+			fakeHarness.sessionID = session.ID
+			return fakeHarness, session, nil
+		},
+		runValidation: func(workingDir string, timeout time.Duration) webValidationRunner {
+			return runner
+		},
+	}
+	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
+
+	startBody := []byte(fmt.Sprintf(`{"session_id":"%s","message":"帮我修复登录页并测试"}`, session.ID))
+	startReq := httptest.NewRequest(http.MethodPost, "/api/start", bytes.NewReader(startBody))
+	startRR := httptest.NewRecorder()
+	srv.handleStart(startRR, startReq)
+	if startRR.Code != http.StatusOK {
+		t.Fatalf("start status: %d body=%s", startRR.Code, startRR.Body.String())
+	}
+	var started struct {
+		RequestID string `json:"request_id"`
+	}
+	if err := json.NewDecoder(startRR.Body).Decode(&started); err != nil {
+		t.Fatalf("decode start response: %v", err)
+	}
+
+	var polled struct {
+		Events []map[string]any `json:"events"`
+		Done   bool             `json:"done"`
+		Next   int              `json:"next"`
+	}
+	allEvents := []map[string]any{}
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		pollReq := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/poll?request_id=%s&after=%d", started.RequestID, polled.Next), nil)
+		pollRR := httptest.NewRecorder()
+		srv.handlePoll(pollRR, pollReq)
+		if err := json.NewDecoder(pollRR.Body).Decode(&polled); err != nil {
+			t.Fatalf("decode poll response: %v", err)
+		}
+		allEvents = append(allEvents, polled.Events...)
+		if polled.Done {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if !polled.Done {
+		t.Fatal("request should finish after retry loop")
+	}
+	if countEvents(allEvents, "execution_retry") != 1 {
+		t.Fatalf("expected one execution_retry event, got %#v", eventNames(allEvents))
+	}
+	if countEvents(allEvents, "validation_summary") != 2 {
+		t.Fatalf("expected two validation summaries, got %#v", eventNames(allEvents))
+	}
+	select {
+	case <-runner.ids:
+	case <-time.After(2 * time.Second):
+		t.Fatal("expected first validation run")
+	}
+	select {
+	case <-runner.ids:
+	case <-time.After(2 * time.Second):
+		t.Fatal("expected retry validation run")
 	}
 }
 
@@ -414,6 +644,15 @@ func sameStringSet(got []string, want []string) bool {
 		counts[v]--
 	}
 	return true
+}
+
+func indexOf(items []string, want string) int {
+	for i, item := range items {
+		if item == want {
+			return i
+		}
+	}
+	return -1
 }
 
 func validationContains(strategy validationStrategy, id string) bool {
@@ -4192,6 +4431,52 @@ func (f fakeValidationRunner) Run(ctx context.Context, defs []release.Definition
 		checklist.SetResult(id, status, "ok", time.Millisecond, time.Now(), time.Now())
 	}
 	return checklist
+}
+
+type sequentialValidationRunner struct {
+	ids      chan []string
+	statuses []release.Status
+	calls    int
+}
+
+func (f *sequentialValidationRunner) Run(ctx context.Context, defs []release.Definition, ids ...string) release.Checklist {
+	if f.ids != nil {
+		cp := append([]string(nil), ids...)
+		select {
+		case f.ids <- cp:
+		case <-ctx.Done():
+		}
+	}
+	status := release.StatusPassed
+	if f.calls < len(f.statuses) && f.statuses[f.calls] != "" {
+		status = f.statuses[f.calls]
+	}
+	f.calls++
+	checklist := release.NewChecklist(defs)
+	for _, id := range ids {
+		checklist.SetResult(id, status, "ok", time.Millisecond, time.Now(), time.Now())
+	}
+	return checklist
+}
+
+func countEvents(events []map[string]any, eventType string) int {
+	count := 0
+	for _, evt := range events {
+		if evt["event"] == eventType {
+			count++
+		}
+	}
+	return count
+}
+
+func eventNames(events []map[string]any) []string {
+	names := make([]string, 0, len(events))
+	for _, evt := range events {
+		if name, _ := evt["event"].(string); name != "" {
+			names = append(names, name)
+		}
+	}
+	return names
 }
 
 func TestWebHarnessHTTPFlowPollsToolEventsAndPersistsMessages(t *testing.T) {

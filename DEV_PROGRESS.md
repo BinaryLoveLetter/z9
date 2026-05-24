@@ -1,5 +1,24 @@
 # Alaric - 开发进度
 
+### 2026-05-24 - 阶段二：自动任务计划与执行循环闭环
+
+#### Completed
+- 为代码修改、调试修复、UI 验证和验证构建类任务新增内部执行循环策略，进入 Harness 前自动注入“读取上下文、最小改动、运行验证、失败有限重试、最终报告”的系统指令。
+- Web `/api/start` 新增 `execution_loop` 事件，前端聊天流用一条系统消息展示当前任务已启用执行闭环，不新增复杂 UI 入口。
+- 调整自动验证触发顺序：从请求刚开始改为 Harness 成功完成后再运行，避免代码尚未改完就提前验证。
+- 当自动验证失败且执行循环允许重试时，后端会基于失败摘要追加一次修复提示，重新创建 Harness 执行一次修复回合，然后再次运行验证并输出最终验证摘要。
+
+#### Verification
+- `go test -count=1 ./internal/app -run "TestPlanWebStart_(AttachesTaskIntentMetadata|InjectsExecutionLoopForChangeTasks|DoesNotInjectExecutionLoopForQuestions)|TestHandleStart(EmitsValidationSummary|RunsAutoValidationAfterHarnessCompletes|IncludesHeavyValidationWhenEnabled|RetriesOnceAfterValidationFailure)|TestAutoValidationIDs|TestWebExecutionSummaryEvent"`
+- `cd frontend && npm run build`
+
+#### Current position
+- Codex-like 阶段二已经从“只有意图和验证建议”推进到“执行策略注入 -> Harness 执行 -> 验证 -> 失败最多一次修复重试 -> 最终验证摘要”的后端闭环。
+- 下一步建议继续做阶段四最小审查 UI：让最终聊天结果能直接跳到变更、验证结果和 Agent 活动，而不是新增大面板。
+
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或私有值。
+
 ### 2026-05-24 - 桌面软件操作能力方案
 
 #### Completed
