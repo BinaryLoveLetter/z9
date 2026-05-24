@@ -242,12 +242,16 @@ func TestPlanWebStart_InjectsProjectMemoryForExecutionLoopTasks(t *testing.T) {
 	}
 
 	workingDir := t.TempDir()
+	runWebGitTestCommand(t, workingDir, "init")
 	srv := &webServer{app: &App{
 		DB:              database,
 		Config:          &config.Config{WorkingDir: workingDir},
 		CommandRegistry: commands.NewRegistry(),
 		CommandServices: &commands.ServiceContext{WorkingDir: workingDir},
-	}}
+	}, settings: defaultSettings()}
+	srv.settings.mu.Lock()
+	srv.settings.MemoryEnabled = true
+	srv.settings.mu.Unlock()
 	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
 
 	plan := srv.planWebStart("session-1", &webSession{}, webStartRequest{Message: "bug debug"})
@@ -266,6 +270,41 @@ func TestPlanWebStart_InjectsProjectMemoryForExecutionLoopTasks(t *testing.T) {
 	}
 	if strings.Contains(statusText, "secret=token") {
 		t.Fatalf("project memory should not leak raw token text: %q", statusText)
+	}
+}
+
+func TestPlanWebStart_ProjectMemoryRequiresSetting(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+	if err := database.WriteChronicle("style: keep concise", "memory", "manual", 3); err != nil {
+		t.Fatalf("write memory: %v", err)
+	}
+
+	workingDir := t.TempDir()
+	srv := &webServer{app: &App{
+		DB:              database,
+		Config:          &config.Config{WorkingDir: workingDir},
+		CommandRegistry: commands.NewRegistry(),
+		CommandServices: &commands.ServiceContext{WorkingDir: workingDir},
+	}, settings: defaultSettings()}
+	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
+
+	plan := srv.planWebStart("session-1", &webSession{}, webStartRequest{Message: "bug debug"})
+	statusText := textFromMessage(plan.messages[1])
+	if strings.Contains(statusText, "- Memory:") {
+		t.Fatalf("project memory should stay disabled by default: %q", statusText)
+	}
+
+	srv.settings.mu.Lock()
+	srv.settings.MemoryEnabled = true
+	srv.settings.mu.Unlock()
+	plan = srv.planWebStart("session-1", &webSession{}, webStartRequest{Message: "bug debug"})
+	statusText = textFromMessage(plan.messages[1])
+	if !strings.Contains(statusText, "- Memory: style=keep concise") {
+		t.Fatalf("project memory should appear when enabled: %q", statusText)
 	}
 }
 

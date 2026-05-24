@@ -539,7 +539,7 @@ func (s *webServer) webProjectStatusContextMessage() string {
 }
 
 func (s *webServer) webProjectMemoryContextMessage() string {
-	if s == nil || s.app == nil || s.app.DB == nil {
+	if s == nil || !s.webMemoryEnabled() || s.app == nil || s.app.DB == nil {
 		return ""
 	}
 	entries, err := s.app.DB.GetChronicle("memory", 20)
@@ -582,6 +582,15 @@ func (s *webServer) webProjectMemoryContextMessage() string {
 		return ""
 	}
 	return strings.Join(lines, "\n")
+}
+
+func (s *webServer) webMemoryEnabled() bool {
+	if s == nil || s.settings == nil {
+		return false
+	}
+	s.settings.mu.RLock()
+	defer s.settings.mu.RUnlock()
+	return s.settings.MemoryEnabled
 }
 
 func projectInstructionFiles(workingDir string) []string {

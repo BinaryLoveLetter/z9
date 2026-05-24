@@ -3475,3 +3475,23 @@
 
 #### Secret handling
 - 本轮未写入任何真实 API key、token、密码或 private value。
+
+### 2026-05-25 - 阶段五：项目记忆注入开关对齐
+#### Completed
+- 将 Web 执行型任务的项目记忆注入接入 `memory_enabled` 设置，默认关闭，用户开启后才会注入 `memory` chronicle 摘要。
+- 保持项目状态、Git 摘要、测试/诊断摘要继续默认进入执行型任务上下文；只有持久记忆部分受开关控制。
+- 新增回归测试，覆盖默认关闭不注入、开启后注入的行为，避免后续把记忆开关变成空配置。
+
+#### Verification
+- `go test -run "TestPlanWebStart_ProjectMemoryRequiresSetting|TestPlanWebStart_InjectsProjectMemoryForExecutionLoopTasks" -count=1 ./internal/app`
+- `go test -count=1 ./internal/app`
+- `go test -count=1 ./internal/db`
+- `git diff --check`
+- 差异敏感信息扫描：未发现真实 API key、token、密码或私密值。
+
+#### Current position
+- 阶段五的项目记忆现在具备可控注入能力：默认稳健、显式开启后增强上下文。
+- 下一步建议继续把 chronicle 记忆分层成偏好、工作流、验证结论，减少自由文本记忆带来的上下文噪声。
+
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或 private value。
