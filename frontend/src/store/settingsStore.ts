@@ -63,6 +63,7 @@ interface SettingsState {
   toggleDesktopNotify: () => void
   toggleVerboseTools: () => void
   setSidebarTab: (tab: string) => void
+  openWorkbenchPanel: (tab: string) => void
   setMobileSidebarOpen: (v: boolean) => void
   setMobileInspectorOpen: (v: boolean) => void
   setIsMobile: (v: boolean) => void
@@ -165,6 +166,12 @@ export const useSettingsStore = create<SettingsState>((set) => ({
   toggleDesktopNotify: () => set((s) => ({ desktopNotify: !s.desktopNotify })),
   toggleVerboseTools: () => set((s) => ({ verboseTools: !s.verboseTools })),
   setSidebarTab: (tab) => set({ sidebarTab: tab }),
+  openWorkbenchPanel: (tab) =>
+    set(() => {
+      writeString('alaric-workbench-enabled', 'true')
+      writeString('alaric-right-panel-visible', 'true')
+      return { workbenchEnabled: true, rightPanelVisible: true, sidebarTab: tab }
+    }),
   setMobileSidebarOpen: (v) => set(() => ({ mobileSidebarOpen: v, mobileInspectorOpen: false })),
   setMobileInspectorOpen: (v) => set(() => ({ mobileInspectorOpen: v, mobileSidebarOpen: false })),
   setIsMobile: (v) => set({ isMobile: v }),

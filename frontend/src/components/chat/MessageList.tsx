@@ -65,6 +65,7 @@ function formatTime(ts: number): string {
 
 function MessageBlock({ msg }: { msg: ChatMessage }) {
   const verbose = useSettingsStore((s) => s.verboseTools)
+  const openWorkbenchPanel = useSettingsStore((s) => s.openWorkbenchPanel)
   const [collapsed, setCollapsed] = useState(!verbose)
   const [hovered, setHovered] = useState(false)
   const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number } | null>(null)
@@ -163,6 +164,21 @@ function MessageBlock({ msg }: { msg: ChatMessage }) {
             <MarkdownRenderer content={msg.content} />
           )}
         </div>
+        {msg.actions?.length ? (
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {msg.actions.map((action) => (
+              <button
+                key={`${msg.id}-${action.tab}-${action.label}`}
+                type="button"
+                onClick={() => openWorkbenchPanel(action.tab)}
+                className="rounded px-2 py-1 text-xs transition-colors hover:opacity-80"
+                style={{ background: 'var(--bg3)', border: '1px solid var(--border)', color: 'var(--text2)' }}
+              >
+                {action.label}
+              </button>
+            ))}
+          </div>
+        ) : null}
         {/* Hover actions */}
         <div className={`flex items-center gap-1 mt-0.5 transition-opacity ${hovered && !msg.isStreaming ? 'opacity-100' : 'opacity-0'}`}>
           <button onClick={copyText} className="p-0.5 rounded hover:opacity-80" style={{ color: 'var(--text2)' }} title="复制"><Copy size={11} /></button>

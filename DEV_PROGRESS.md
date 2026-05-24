@@ -3289,3 +3289,20 @@
 
 #### Secret handling
 - 本轮未写入任何真实 API key、token、密码或 private value。
+### 2026-05-24 - 聊天复盘入口最小化接入
+#### Completed
+- 为执行摘要、执行闭环、自动验证和失败重试事件增加轻量复盘入口，聊天消息下方可直接跳到活动、验证或变更观察区。
+- 新增 `openWorkbenchPanel` 动作，用户点击复盘入口时会自动打开工作台和右侧观察区，并切到目标面板。
+- 保持现有桌面布局与右侧面板结构不变，没有新增大面板，也没有继续移动端布局工作。
+
+#### Verification
+- `cd frontend && npm run build`
+- `git diff --check`
+- 差异敏感信息扫描：未发现新增 API key、token、密码或私密值。
+
+#### Current position
+- 阶段四的最小化复盘 UI 已落地：聊天主线保持简洁，必要时可以一键打开已有工作台视图查看活动、验证和变更。
+- 下一步建议继续补齐复盘视图里的内容质量，例如活动流摘要、验证失败定位和变更说明的可读性。
+
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或 private value。

@@ -1,9 +1,15 @@
 import { create } from 'zustand'
 
+export interface ChatAction {
+  label: string
+  tab: string
+}
+
 export interface ChatMessage {
   id: string
   role: 'user' | 'assistant' | 'system' | 'tool' | 'tool_result' | 'error'
   content: string
+  actions?: ChatAction[]
   images?: ChatImageAttachment[]
   isStreaming?: boolean
   timestamp?: number

@@ -169,24 +169,58 @@ export function createStreamEventHandler({ addMessage, setStreaming, setRunning,
         break
       }
       case 'execution_summary': {
-        addMessage({ id: '', role: 'system', content: formatExecutionSummary(payload) })
+        addMessage({
+          id: '',
+          role: 'system',
+          content: formatExecutionSummary(payload),
+          actions: [
+            { label: '查看活动', tab: 'agents' },
+            { label: '查看验证', tab: 'diagnostics' },
+          ],
+        })
         break
       }
       case 'execution_loop': {
-        addMessage({ id: '', role: 'system', content: formatExecutionLoop(payload) })
+        addMessage({
+          id: '',
+          role: 'system',
+          content: formatExecutionLoop(payload),
+          actions: [{ label: '查看活动', tab: 'agents' }],
+        })
         break
       }
       case 'execution_retry': {
         const retry = payload as ExecutionRetryPayload
-        addMessage({ id: '', role: 'system', content: `自动验证失败，开始第 ${retry.attempt || 1} 次修复重试${retry.failed ? `（失败项 ${retry.failed} 个）` : ''}` })
+        addMessage({
+          id: '',
+          role: 'system',
+          content: `自动验证失败，开始第 ${retry.attempt || 1} 次修复重试${retry.failed ? `（失败项 ${retry.failed} 个）` : ''}`,
+          actions: [
+            { label: '查看验证', tab: 'diagnostics' },
+            { label: '查看活动', tab: 'agents' },
+          ],
+        })
         break
       }
       case 'validation_start': {
-        addMessage({ id: '', role: 'system', content: formatValidationStart(payload) })
+        addMessage({
+          id: '',
+          role: 'system',
+          content: formatValidationStart(payload),
+          actions: [{ label: '查看验证', tab: 'diagnostics' }],
+        })
         break
       }
       case 'validation_summary': {
-        addMessage({ id: '', role: 'system', content: formatValidationSummary(payload) })
+        addMessage({
+          id: '',
+          role: 'system',
+          content: formatValidationSummary(payload),
+          actions: [
+            { label: '查看验证', tab: 'diagnostics' },
+            { label: '查看变更', tab: 'changes' },
+          ],
+        })
         break
       }
       case 'content_done':
