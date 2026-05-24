@@ -8,7 +8,7 @@ import type { ReleaseChecklistResponse, ReleaseRun } from '../../types/release'
 
 interface HealthData {
   lsp?: { error_count: number; warning_count: number; active_servers: number }
-  git?: { branch: string; dirty: number; staged: number; untracked: number }
+  git?: { branch: string; dirty?: number; staged?: number; untracked?: number; dirty_files?: number; staged_files?: number; untracked_files?: number }
   session_stats?: { message_count: number; turn_count: number; tokens_used: number }
   model_runtime?: ModelRuntimeStatus
   vision?: VisionStatus
@@ -180,9 +180,9 @@ export default function HealthTab() {
       <Section title="Git 状态" icon={<GitBranch size={12} />}>
         {git ? (
           <div className="grid grid-cols-3 gap-2">
-            <StatCard label="未暂存" value={git.dirty} color="var(--orange)" />
-            <StatCard label="已暂存" value={git.staged} color="var(--accent)" />
-            <StatCard label="未跟踪" value={git.untracked} color="var(--text2)" />
+            <StatCard label="未暂存" value={gitDirtyCount(git)} color="var(--orange)" />
+            <StatCard label="已暂存" value={gitStagedCount(git)} color="var(--accent)" />
+            <StatCard label="未跟踪" value={gitUntrackedCount(git)} color="var(--text2)" />
           </div>
         ) : (
           <EmptyState text="暂无 Git 变更概览" />
@@ -281,7 +281,7 @@ function HealthOverview({
 
       <div className="grid grid-cols-4 gap-1.5">
         <CompactMetric label="LSP" value={lsp ? `${lsp.error_count} / ${lsp.warning_count}` : '—'} />
-        <CompactMetric label="Git" value={git ? `${git.dirty} dirty` : '—'} />
+        <CompactMetric label="Git" value={git ? `${gitDirtyCount(git)} dirty` : '—'} />
         <CompactMetric label="会话" value={stats ? `${stats.turn_count} turns` : '—'} />
         <CompactMetric label="发布" value={release.overall} />
       </div>
@@ -342,7 +342,7 @@ function EmptyState({ text }: { text: string }) {
 function buildHealthSummary(data: HealthData | null, release: ReleaseSummary): HealthSummary {
   const lspErrors = data?.lsp?.error_count || 0
   const lspWarnings = data?.lsp?.warning_count || 0
-  const gitDirty = data?.git?.dirty || 0
+  const gitDirty = gitDirtyCount(data?.git)
   const releasePenalty = release.failed > 0 ? 12 : release.pending > 0 ? 4 : 0
   const score = Math.max(0, 100 - lspErrors * 15 - lspWarnings * 3 - gitDirty * 5 - releasePenalty)
   const grade = score >= 90 ? 'A' : score >= 70 ? 'B' : score >= 50 ? 'C' : 'D'
@@ -364,7 +364,7 @@ function buildHealthSummary(data: HealthData | null, release: ReleaseSummary): H
 function buildNextStep(data: HealthData | null, release: ReleaseSummary): string {
   if (release.failed > 0) return '先处理失败的发布检查，再回看变更和诊断。'
   if ((data?.lsp?.error_count || 0) > 0) return '先修复 LSP 错误，再检查相关文件的变更是否闭环。'
-  if ((data?.git?.dirty || 0) > 0) return '当前还有未提交变更，建议先检查 diff 再决定是否采纳。'
+  if (gitDirtyCount(data?.git) > 0) return '当前还有未提交变更，建议先检查 diff 再决定是否采纳。'
   if (release.pending > 0) return '还有未运行的发布检查，建议先补齐验证再看最终结论。'
   if (data?.vision?.enabled && !data.vision.supports_images) return '视觉能力未完全接通，建议确认图片输入或适配器配置。'
   if (data?.desktop && !data.desktop.available) return '桌面能力未就绪，若需要桌面操作先确认平台与权限。'
@@ -400,12 +400,26 @@ function buildReleaseSummary(runs: ReleaseRun[]): ReleaseSummary {
     ? '暂无'
     : summary.failed > 0
       ? '失败'
-      : summary.pending > 0 || summary.running > 0
+      : summary.running > 0
         ? '进行中'
+        : summary.pending > 0
+          ? '待运行'
         : summary.skipped > 0
           ? '部分跳过'
           : '全部通过'
   return summary
+}
+
+function gitDirtyCount(git?: HealthData['git']): number {
+  return git?.dirty ?? git?.dirty_files ?? 0
+}
+
+function gitStagedCount(git?: HealthData['git']): number {
+  return git?.staged ?? git?.staged_files ?? 0
+}
+
+function gitUntrackedCount(git?: HealthData['git']): number {
+  return git?.untracked ?? git?.untracked_files ?? 0
 }
 
 function VisionPanel({ vision, modelRuntime }: { vision: VisionStatus; modelRuntime?: ModelRuntimeStatus }) {

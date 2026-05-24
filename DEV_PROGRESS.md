@@ -3376,3 +3376,22 @@
 
 #### Secret handling
 - 本轮未写入任何真实 API key、token、密码或 private value。
+### 2026-05-24 - 验证复盘真实烟测与字段对齐
+#### Completed
+- 使用前端本地 Playwright 依赖对运行中的 `http://127.0.0.1:9876/` 做真实页面烟测，确认页面可打开、右侧“验证”入口可切换、控制台无前端错误。
+- 烟测验证“查看验证”动作会触发 `alaric-refresh-health`，右侧健康概览能显示系统健康、发布检查、LSP 诊断等内容。
+- 修复健康概览 Git 字段前后端不对齐：前端兼容 `/api/status` 返回的 `dirty_files`、`staged_files`、`untracked_files`，不再显示 `undefined dirty`。
+- 将聊天复盘按钮的刷新事件延后到下一轮事件循环派发，避免右侧验证面板尚未挂载时丢失刷新事件。
+
+#### Verification
+- `cd frontend && npm run build`
+- `git diff --check`
+- Playwright smoke：页面打开、点击验证入口、健康概览出现、刷新事件计数为 1、无 `undefined dirty`。
+- 差异敏感信息扫描：未发现新增 API key、token、密码或私密值。
+
+#### Current position
+- 阶段四结果审查最小 UI 的验证跳转已经通过真实 Web 烟测，聊天动作、右侧验证面板和健康状态刷新形成闭环。
+- 下一步建议继续做一次变更面板真实烟测，确认“查看变更”入口和 Git 变更总览在真实页面里的表现。
+
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或 private value。

@@ -100,7 +100,9 @@ function MessageBlock({ msg }: { msg: ChatMessage }) {
   const openAction = (tab: string) => {
     openWorkbenchPanel(tab)
     if (tab === 'diagnostics') {
-      window.dispatchEvent(new CustomEvent('alaric-refresh-health'))
+      window.setTimeout(() => {
+        window.dispatchEvent(new CustomEvent('alaric-refresh-health'))
+      }, 0)
     }
   }
 
