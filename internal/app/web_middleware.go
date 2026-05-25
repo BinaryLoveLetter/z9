@@ -122,7 +122,7 @@ func (s *webServer) handleAuthSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	setAuthCookie(w, r, token)
-	webJSON(w, http.StatusOK, map[string]any{"ok": true})
+	webJSON(w, http.StatusOK, map[string]any{"ok": true, "cookie": true})
 }
 
 // webFriendlyError returns a user-safe error message for HTTP responses.

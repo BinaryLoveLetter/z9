@@ -14,6 +14,7 @@ import AppDialogContainer from './components/common/AppDialog'
 import OnboardingWizard from './components/chat/OnboardingWizard'
 import { useKeyboardShortcuts } from './hooks/useKeyboard'
 import ErrorBoundary from './components/common/ErrorBoundary'
+import { ensureAuthCookie } from './services/auth'
 
 export default function App() {
   const theme = useSettingsStore((s) => s.theme)
@@ -52,7 +53,7 @@ export default function App() {
 
   // Load settings from server file on mount + auto-refresh every 30s
   useEffect(() => {
-    loadFromServer()
+    ensureAuthCookie().finally(() => loadFromServer())
     const timer = setInterval(loadFromServer, 30000)
     return () => clearInterval(timer)
   }, [loadFromServer])

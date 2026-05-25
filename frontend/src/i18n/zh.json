@@ -65,7 +65,7 @@
   "settings.light": "浅色",
   "settings.apiToken": "API Token",
   "settings.apiTokenHint": "用于 Web API 访问认证",
-  "settings.apiTokenNote": "设置后需在请求头携带 Authorization: Bearer",
+  "settings.apiTokenNote": "认证成功后会使用 HttpOnly Cookie 会话，旧 Bearer Token 仅作兼容兜底",
   "settings.shortcuts": "快捷键",
   "settings.saved": "已保存",
   "settings.save": "保存",

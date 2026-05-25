@@ -4121,3 +4121,25 @@
 - 下一步建议：单独规划“Web Auth 最终态迁移”，把显式 token 输入、sessionStorage 兼容和 Bearer fallback 逐步退役。
 #### Secret handling
 - 本轮未写入任何真实 API key、token、密码或 private value。
+### 2026-05-25 - Web Auth 最终态迁移前置：Cookie-first 请求链路
+#### Completed
+- 新增前端 `fetchWithAuth` / `ensureAuthCookie` 认证 helper，普通 API、SSE 和 settings 请求默认使用同源 HttpOnly cookie。
+- 保留旧 `alaric_token` 的兼容迁移路径：启动时用旧 token 换取 HttpOnly cookie；请求遇到 401 时才临时用 Bearer fallback 重试并刷新 cookie。
+- `/api/auth/session` 响应增加 `cookie=true` 标记，前端确认 cookie 建立后自动清理旧 `sessionStorage` / `localStorage` token，缩短 XSS 可读窗口。
+- App 启动时先同步 auth cookie，再加载服务端设置；Terminal 上一轮已改为普通 WebSocket，本轮继续保持不通过 sub-protocol 传 token。
+- Settings、API form 和 SSE 调用不再直接拼 Authorization header，统一走 `fetchWithAuth`。
+- 更新认证说明文案：认证成功后使用 HttpOnly cookie，Bearer 仅作为兼容兜底。
+#### Verification
+- `npm run build`
+- `npm run build:embed`
+- `go test -count=1 ./internal/app`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+- 真实服务 smoke：`/api/auth/session` 返回 `{"cookie":true,"ok":true}` 并设置 HttpOnly cookie；cookie jar 访问 `/api/status` 返回 200；cookie WebSocket 返回 101。
+- 差异敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+#### Current position
+- Web Auth 已进入 cookie-first 迁移阶段：业务请求默认不再直接携带 Bearer header，旧 token 仅用于迁移/401 兼容 fallback。
+- 剩余可选收口：增加显式退出/清除 auth cookie 端点，并在确认用户迁移完成后彻底移除旧 `alaric_token` 读取逻辑与 sub-protocol 兼容分支。
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或 private value。

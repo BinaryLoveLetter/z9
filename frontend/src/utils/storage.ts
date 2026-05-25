@@ -58,13 +58,25 @@ export async function syncAuthCookie(): Promise<void> {
   const token = readAuthToken()
   if (!token) return
   try {
-    await fetch('/api/auth/session', {
+    const res = await fetch('/api/auth/session', {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}` },
       credentials: 'same-origin',
     })
+    if (!res.ok) return
+    const data = await res.json().catch(() => null) as { cookie?: boolean } | null
+    if (data?.cookie === true) clearLegacyAuthToken()
   } catch {
     // Header auth remains available as a compatibility fallback.
+  }
+}
+
+export function clearLegacyAuthToken(): void {
+  try {
+    sessionStorage.removeItem(AUTH_TOKEN_KEY)
+    localStorage.removeItem(AUTH_TOKEN_KEY)
+  } catch {
+    // Ignore storage access errors.
   }
 }
 

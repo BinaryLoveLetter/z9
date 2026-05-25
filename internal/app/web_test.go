@@ -2375,6 +2375,9 @@ func TestHandleAuthSessionSetsHttpOnlyCookie(t *testing.T) {
 	if rr.Code != http.StatusOK {
 		t.Fatalf("expected ok, got %d body=%s", rr.Code, rr.Body.String())
 	}
+	if !strings.Contains(rr.Body.String(), `"cookie":true`) {
+		t.Fatalf("expected cookie marker, got %s", rr.Body.String())
+	}
 	cookies := rr.Result().Cookies()
 	if len(cookies) != 1 || cookies[0].Name != webAuthCookieName || cookies[0].Value != "test" || !cookies[0].HttpOnly || cookies[0].SameSite != http.SameSiteStrictMode {
 		t.Fatalf("unexpected auth cookie: %#v", cookies)

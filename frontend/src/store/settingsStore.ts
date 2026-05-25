@@ -1,6 +1,7 @@
 import { create } from 'zustand'
-import { readAuthToken, readString, writeString } from '../utils/storage'
+import { readString, writeString } from '../utils/storage'
 import { withTraceHeader } from '../utils/trace'
+import { fetchWithAuth } from '../services/auth'
 
 export type ApprovalMode = 'manual' | 'review-only' | 'auto'
 type Theme = 'dark' | 'light'
@@ -101,10 +102,9 @@ const defaults = {
 }
 
 function postSettings(patch: Record<string, unknown>) {
-  const token = readAuthToken()
-  return fetch('/api/settings', {
+  return fetchWithAuth('/api/settings', {
     method: 'POST',
-    headers: withTraceHeader({ 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }),
+    headers: withTraceHeader({ 'Content-Type': 'application/json' }),
     body: JSON.stringify(patch),
   })
 }
@@ -201,9 +201,8 @@ export const useSettingsStore = create<SettingsState>((set) => ({
   // Load settings from server on startup
   loadFromServer: async () => {
     try {
-      const token = readAuthToken()
-      const res = await fetch('/api/settings', {
-        headers: withTraceHeader(token ? { Authorization: `Bearer ${token}` } : {}),
+      const res = await fetchWithAuth('/api/settings', {
+        headers: withTraceHeader(),
       })
       if (!res.ok) return
       const data = await res.json()

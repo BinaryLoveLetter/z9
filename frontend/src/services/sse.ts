@@ -1,5 +1,5 @@
 import { api } from './api'
-import { readAuthToken } from '../utils/storage'
+import { fetchWithAuth } from './auth'
 import { withTraceHeader } from '../utils/trace'
 
 type StreamEnvelope = { event?: string; data?: unknown }
@@ -34,11 +34,10 @@ export function createSSEStream(
   onDone: () => void,
   onError: (err: Error) => void
 ): AbortController {
-  const token = readAuthToken()
   const controller = new AbortController()
 
-  fetch(`/api/stream?request_id=${requestId}`, {
-    headers: withTraceHeader(token ? { Authorization: `Bearer ${token}` } : {}),
+  fetchWithAuth(`/api/stream?request_id=${requestId}`, {
+    headers: withTraceHeader(),
     signal: controller.signal,
   })
     .then(async (res) => {

@@ -1,13 +1,11 @@
-import { readAuthToken } from '../utils/storage'
+import { fetchWithAuth } from './auth'
 import { withTraceHeader } from '../utils/trace'
 
 const API_BASE = '/api'
 
 async function request<T = unknown>(method: string, path: string, body?: unknown): Promise<T> {
-  const token = readAuthToken()
   const headers: Record<string, string> = withTraceHeader({ 'Content-Type': 'application/json' })
-  if (token) headers['Authorization'] = `Bearer ${token}`
-  const res = await fetch(`${API_BASE}${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined })
+  const res = await fetchWithAuth(`${API_BASE}${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined })
   if (!res.ok) {
     const text = await res.text()
     const msg = res.status === 0 ? '无法连接到服务器，请确认已启动' :
@@ -36,10 +34,9 @@ export const api = {
   delete: <T = unknown>(path: string) => request<T>('DELETE', path),
   put: <T = unknown>(path: string, body?: unknown) => request<T>('PUT', path, body),
   postForm: async (path: string, body: Record<string, string>) => {
-    const token = readAuthToken()
     const fd = new FormData()
     Object.entries(body).forEach(([k, v]) => fd.append(k, v))
-    const res = await fetch(`${API_BASE}${path}`, { method: 'POST', headers: withTraceHeader(token ? { Authorization: `Bearer ${token}` } : {}), body: fd })
+    const res = await fetchWithAuth(`${API_BASE}${path}`, { method: 'POST', headers: withTraceHeader(), body: fd })
     if (!res.ok) {
       const text = await res.text()
       const msg = res.status >= 500 ? '服务异常，请稍后重试' : `请求失败(${res.status})`
