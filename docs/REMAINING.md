@@ -32,3 +32,5 @@
 - [x] 前端 lint warning 清零：2 个 `react-hooks/set-state-in-effect` warning 已修复，`npm run lint` 无 warning。
 - [x] 发布脚本可复现依赖安装：`scripts/build.bat` 和 `scripts/build.sh` 均使用 `npm ci`，且不再隐藏依赖安装错误输出。
 - [x] 视觉能力降级闭环：native 图片模型保留原图输入；文本模型上传图片会转换为 adapter/fallback 文本观察，无真实视觉模型时明确提示低置信降级。
+- [ ] RC-P1-07 桌面能力验收：待多轮产品迭代稳定后再恢复，重点复核 Desktop 状态、审批、安全边界、不可用提示和审计记录。
+- [ ] RC-P1-08 真实长任务验收：待多轮产品迭代稳定后再恢复，重点复核 3 步以上任务的状态、事件、验证摘要、失败重试和最终报告。
