@@ -1,0 +1,155 @@
+import { useCallback, useEffect, useState } from 'react'
+import { api } from '../../../services/api'
+import { createSSEStream, pollEvents } from '../../../services/sse'
+import { useChatStore } from '../../../store/chatStore'
+import { useSessionStore } from '../../../store/sessionStore'
+import { createStreamEventHandler } from '../../chat/composer/streamEvents'
+
+export interface GitHubReviewTask {
+  id: string
+  title: string
+  prompt: string
+  path?: string
+  line?: number
+  comment: string
+  author?: string
+  url?: string
+  source: string
+}
+
+interface GitHubReviewComments {
+  state: string
+  message: string
+  pr_number?: number
+  pr_url?: string
+  total: number
+  tasks: GitHubReviewTask[]
+}
+
+interface GitHubReviewCommentsResponse {
+  review_comments?: GitHubReviewComments
+}
+
+interface StartCommentTaskResponse {
+  ok?: boolean
+  request_id?: string
+  session_id?: string
+  run_id?: string
+  remote_write?: boolean
+}
+
+function commentPreview(task: GitHubReviewTask) {
+  const location = task.path ? `${task.path}${task.line ? `:${task.line}` : ''}` : 'PR review'
+  const author = task.author ? ` @${task.author}` : ''
+  return `处理 PR 评论${author}：${location}\n\n${task.comment}`
+}
+
+export function useGitHubReviewTasks() {
+  const [comments, setComments] = useState<GitHubReviewComments | null>(null)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [startingId, setStartingId] = useState('')
+  const sid = useSessionStore((s) => s.currentSessionId) || ''
+  const running = useChatStore((s) => s.running)
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    setError('')
+    try {
+      const data = await api.get<GitHubReviewCommentsResponse>('/github/comments')
+      setComments(data.review_comments || null)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '加载 PR 评论失败')
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    const timer = setTimeout(() => { void load() }, 0)
+    return () => clearTimeout(timer)
+  }, [load])
+
+  const startTask = useCallback(async (task: GitHubReviewTask) => {
+    if (useChatStore.getState().running) {
+      document.dispatchEvent(new CustomEvent('alaric-toast', { detail: '已有任务正在运行，请稍后再处理 PR 评论' }))
+      return
+    }
+    setStartingId(task.id)
+    const chat = useChatStore.getState()
+    chat.setRunning(true)
+    chat.setStreaming(true)
+    chat.addMessage({ id: '', role: 'user', content: commentPreview(task) })
+    chat.addMessage({ id: '', role: 'assistant', content: '', isStreaming: true })
+    try {
+      const resp = await api.post<StartCommentTaskResponse>('/github/comment/start', {
+        session_id: sid,
+        task,
+      })
+      const requestId = String(resp.request_id || '')
+      const sessionId = String(resp.session_id || '')
+      if (!requestId) throw new Error('任务启动失败：缺少 request_id')
+      if (sessionId) {
+        useSessionStore.setState((state) => ({
+          currentSessionId: sessionId,
+          sessions: state.sessions.some((item) => item.id === sessionId)
+            ? state.sessions
+            : [...state.sessions, {
+                id: sessionId,
+                title: task.title.slice(0, 30) || 'PR 评论处理',
+                messageCount: 1,
+                createdAt: new Date().toISOString(),
+                updatedAt: new Date().toISOString(),
+              }],
+        }))
+      }
+      const nextChat = useChatStore.getState()
+      const { handleEvent, finalizeOnClose } = createStreamEventHandler({
+        addMessage: nextChat.addMessage,
+        setStreaming: nextChat.setStreaming,
+        setRunning: nextChat.setRunning,
+        setCurReq: nextChat.setCurReq,
+        setTurnCount: nextChat.setTurnCount,
+      })
+      nextChat.setCurReq(requestId)
+      const controller = createSSEStream(
+        requestId,
+        (event, data) => handleEvent(event, (data as Record<string, unknown>) || {}),
+        finalizeOnClose,
+        () => {
+          document.dispatchEvent(new CustomEvent('alaric-toast', { detail: 'SSE 连接失败，已切换到轮询模式' }))
+          pollEvents(requestId, handleEvent)
+        },
+      )
+      ;(window as unknown as Record<string, unknown>).__sseController = controller
+      document.dispatchEvent(new CustomEvent('alaric-toast', { detail: '已启动 PR 评论本地处理任务' }))
+    } catch (err) {
+      const msgs = useChatStore.getState().messages
+      const last = msgs[msgs.length - 1]
+      if (last?.isStreaming && last.role === 'assistant') {
+        useChatStore.setState({ messages: msgs.slice(0, -1) })
+      }
+      useChatStore.getState().addMessage({
+        id: '',
+        role: 'error',
+        content: err instanceof Error ? err.message : '启动 PR 评论任务失败',
+        isError: true,
+      })
+      useChatStore.getState().setRunning(false)
+      useChatStore.getState().setStreaming(false)
+      useChatStore.getState().setCurReq(null)
+    } finally {
+      setStartingId('')
+    }
+  }, [sid])
+
+  return {
+    comments,
+    loading,
+    error,
+    startingId,
+    running,
+    load,
+    startTask,
+  }
+}

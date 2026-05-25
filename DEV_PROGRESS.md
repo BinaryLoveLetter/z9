@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-26。
 - 当前阶段：Release Candidate 上线验收阶段。
-- 最新完成：Codex 差距补齐阶段二 GitHub / PR 闭环第四切片已完成；新增 `/api/github/comment/start`，可把 PR review comment 待办候选转换为本地任务并复用 `/api/start` 执行、验证和最终报告闭环。此前阶段二的 GitHub 状态预检、PR dry-run、CI checks 只读查询和 PR comments 只读拉取均已完成。
+- 最新完成：Codex 差距补齐阶段二 GitHub / PR 闭环第五切片已完成；Agent 面板新增 PR 评论待办轻量入口，可刷新评论候选并一键启动本地处理任务。此前阶段二的 GitHub 状态预检、PR dry-run、CI checks 只读查询、PR comments 只读拉取和评论转本地执行入口均已完成。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
 - 待办暂缓：RC-P1-07 桌面能力仍暂缓。
-- 下一步建议：继续阶段二 GitHub / PR 闭环，下一切片做前端轻量触发入口或 PR 更新/回复评论审批闭环；所有远端写操作仍必须显式审批。
+- 下一步建议：继续阶段二 GitHub / PR 闭环，下一切片做 PR 更新和回复评论审批闭环；所有远端写操作仍必须显式审批。
 
 ## 当前计划进度
 
@@ -26,6 +26,28 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-26 - Codex 差距补齐阶段二切片：PR 评论前端轻量触发入口
+#### Completed
+- 在现有 Agent 面板中新增 PR 评论待办区块，不新增主导航标签。
+- 前端通过 `/api/github/comments` 拉取当前 PR 评论待办，展示 PR 编号、状态消息、评论标题、文件位置、评论者和评论摘要。
+- 新增“处理”动作，调用 `/api/github/comment/start` 启动本地任务，并将 request stream 接回主会话的 SSE/poll 事件处理链路。
+- 启动本地任务时会复用当前 session；若后端创建新 session，则同步前端 session store。
+- 保持远端写操作边界：该前端入口只触发本地处理任务，不推送、不更新 PR、不回复评论。
+
+#### Verification
+- `npm run build`
+- `npm run lint`
+- `npm run build:embed`
+- `go test -count=1 ./internal/app -run "TestHandleGitHubCommentStart|TestHandleGitHubComments"`
+
+#### Current position
+- Codex 差距补齐阶段二已完成五个切片：GitHub / PR 预检与 dry-run、GitHub CI checks 只读查询、PR review comments 只读拉取、PR 评论转本地任务执行入口、PR 评论前端轻量触发入口。
+- 阶段二剩余任务：PR 更新和回复评论审批闭环。
+- 下一步建议：实现远端写操作审批链路，先做 dry-run/preview 和显式确认，再允许回复评论、更新 PR 描述或 push。
+
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码、cookie、Bearer value 或 private value；前端入口不会执行远端写操作。
 
 ### 2026-05-26 - Codex 差距补齐阶段二切片：PR 评论转本地任务执行入口
 #### Completed
