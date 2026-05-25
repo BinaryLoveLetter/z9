@@ -12,6 +12,7 @@ import (
 	"github.com/alaric-ai/alaric/internal/app"
 	"github.com/alaric-ai/alaric/internal/config"
 	"github.com/alaric-ai/alaric/internal/harness"
+	"github.com/alaric-ai/alaric/internal/logging"
 	"github.com/alaric-ai/alaric/internal/tui"
 	"github.com/alaric-ai/alaric/internal/types"
 )
@@ -31,6 +32,7 @@ func run() error {
 	}
 
 	debug := hasFlag(args, "--debug") || hasFlag(args, "-d")
+	logging.InitFromEnv(debug)
 	usePrompts := hasFlag(args, "--prompt") || hasFlag(args, "-p")
 	showVersion := hasFlag(args, "--version") || hasFlag(args, "-v")
 	useWeb := hasFlag(args, "--web") || hasFlag(args, "-w")

@@ -4018,3 +4018,22 @@
 - 后续可选优化：把非 Web 的业务日志进一步标准化为固定字段规范，或接入文件/JSON handler 配置；当前上线闭环已具备基础可观测性。
 #### Secret handling
 - 本轮未写入任何真实 API key、token、密码或 private value。
+
+### 2026-05-25 - 可观测性增强：日志格式和级别可配置
+#### Completed
+- 新增 `internal/logging` 日志初始化包，统一安装进程级 `slog` handler。
+- 支持 `ALARIC_LOG_FORMAT=json|text` 和 `ALARIC_LOG_LEVEL=debug|info|warn|error`，`--debug` 默认提升到 debug 级别。
+- CLI 启动早期完成日志初始化，使 Web trace、后台 panic recovery、Agent/Harness 等结构化日志可以按部署环境输出 text 或 JSON。
+- 新增日志配置单元测试，覆盖环境变量解析、debug 默认级别和 JSON handler 输出。
+#### Verification
+- `npm run build:embed`
+- `go test -count=1 ./internal/logging ./cmd/alaric ./internal/app`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+- 差异敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+#### Current position
+- 第 21 项已从基础结构化日志进一步增强到运行时可配置输出，生产环境可直接启用 JSON 日志采集。
+- 当前用户列出的 19-21 三项均已完成；后续可选优化是把日志输出到文件轮转或接入外部日志采集器。
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或 private value。
