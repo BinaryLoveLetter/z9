@@ -128,6 +128,21 @@ func TestRunnerActionSecretScanDetectsUnstagedDiffWithoutLeakingValue(t *testing
 	}
 }
 
+func TestRunnerBinaryBuildProducesArtifact(t *testing.T) {
+	defs := []Definition{{ID: "binary-build", Title: "Binary build", Kind: KindAction, Description: "binary"}}
+	checklist := Runner{WorkingDir: repoRoot(t)}.Run(context.Background(), defs)
+	run := checklist.Find("binary-build")
+	if run == nil {
+		t.Fatal("expected run")
+	}
+	if run.Status != StatusPassed {
+		t.Fatalf("expected binary build to pass, got %s summary=%q", run.Status, run.Summary)
+	}
+	if !strings.Contains(run.Summary, "built alaric") {
+		t.Fatalf("unexpected binary build summary: %q", run.Summary)
+	}
+}
+
 func TestRunnerUnsupportedActionFails(t *testing.T) {
 	defs := []Definition{{ID: "unknown", Title: "Unknown", Kind: KindAction, Description: "unknown"}}
 	checklist := Runner{}.Run(context.Background(), defs)
@@ -269,5 +284,23 @@ func runGit(t *testing.T, dir string, args ...string) {
 	cmd.Dir = dir
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("git %v failed: %v\n%s", args, err, out)
+	}
+}
+
+func repoRoot(t *testing.T) string {
+	t.Helper()
+	dir, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for {
+		if _, err := os.Stat(filepath.Join(dir, "go.mod")); err == nil {
+			return dir
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			t.Fatal("go.mod not found")
+		}
+		dir = parent
 	}
 }

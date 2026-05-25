@@ -1,4 +1,23 @@
 # Alaric - 开发进度
+### 2026-05-25 - 发布检查收口：最终二进制产物构建
+#### Completed
+- 新增 `binary-build` release checklist 项，作为必选 action 检查，在临时目录构建最终 `alaric` / `alaric.exe` 产物。
+- `binary-build` 会确认最终二进制文件存在且非空，验证范围补齐 `go build ./...` 只做包级编译、不产生交付物的问题。
+- 新增 release 定义测试和真实二进制构建测试，构建产物写入系统临时目录并自动清理，不污染工作区。
+
+#### Verification
+- `go test -run "TestDefaultDefinitionsIncludeBinaryBuild|TestFrontendBuildSyncsGoEmbedAssets" -count=1 ./internal/release`
+- `go test -run "TestRunnerBinaryBuildProducesArtifact" -count=1 ./internal/release`
+- `go test -count=1 ./internal/release`
+- `go test -count=1 ./internal/release ./internal/app`
+- `go build ./...`
+- `git diff --check`
+
+#### Current position
+- release checklist 现在覆盖包级编译、最终二进制产物构建、前端 embed 构建同步、基础接口、首页和静态资源 smoke。下一步建议做一次真实运行中的 release checklist 关键项组合烟测，确认 Web API 调用路径与 UI 轮询路径都能拿到新检查结果。
+
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或 private value。
 ### 2026-05-25 - 发布检查收口：Web 静态资源烟测
 #### Completed
 - 扩展 `web-http-smoke`，在 `/ping` 和 `/api/status` 之外增加 `/` 首页 HTML 检查。

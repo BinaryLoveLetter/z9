@@ -50,6 +50,7 @@ func DefaultDefinitions() []Definition {
 		{ID: "go-test-full", Title: "Go full tests", Kind: KindShell, Command: "go test -count=1 ./...", Description: "Full Go test suite.", Required: true},
 		{ID: "go-vet", Title: "Go vet", Kind: KindShell, Command: "go vet ./...", Description: "Static analysis for Go packages.", Required: true},
 		{ID: "go-build", Title: "Go build", Kind: KindShell, Command: "go build ./...", Description: "Compile all Go packages.", Required: true},
+		{ID: "binary-build", Title: "Binary build", Kind: KindAction, Description: "Build the final Alaric executable artifact in a temporary directory.", Required: true},
 		{ID: "frontend-build", Title: "Frontend build", Kind: KindShell, Command: "cd frontend && npm run build:embed", Description: "TypeScript production bundle check and Go embed asset sync.", Required: true},
 		{ID: "frontend-lint", Title: "Frontend lint", Kind: KindShell, Command: "cd frontend && npm run lint", Description: "Frontend lint baseline check.", Required: true},
 		{ID: "git-diff-check", Title: "Git diff check", Kind: KindShell, Command: "git diff --check", Description: "Whitespace and patch sanity check.", Required: true},

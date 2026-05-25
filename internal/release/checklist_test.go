@@ -34,6 +34,16 @@ func TestFrontendBuildSyncsGoEmbedAssets(t *testing.T) {
 	}
 }
 
+func TestDefaultDefinitionsIncludeBinaryBuild(t *testing.T) {
+	def := findDefinition(DefaultDefinitions(), "binary-build")
+	if def == nil {
+		t.Fatal("binary-build definition missing")
+	}
+	if def.Kind != KindAction || !def.Required {
+		t.Fatalf("binary-build should be a required action check: %+v", def)
+	}
+}
+
 func TestDefaultChecklistStartsPending(t *testing.T) {
 	checklist := DefaultChecklist()
 	if len(checklist.Runs) != len(DefaultDefinitions()) {

@@ -9,7 +9,9 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"regexp"
 	"runtime"
 	"strings"
@@ -101,6 +103,8 @@ func (r Runner) runAction(ctx context.Context, def Definition) (string, error) {
 			return strings.Join(findings, "\n"), fmt.Errorf("secret scan found %d issue(s)", len(findings))
 		}
 		return "no secrets detected in staged or unstaged changes", nil
+	case "binary-build":
+		return r.runBinaryBuild(ctx)
 	case "web-http-smoke":
 		return r.runHTTPSmoke(ctx)
 	case "web-vision-smoke":
@@ -108,6 +112,39 @@ func (r Runner) runAction(ctx context.Context, def Definition) (string, error) {
 	default:
 		return "", fmt.Errorf("unsupported action check %q", def.ID)
 	}
+}
+
+func (r Runner) runBinaryBuild(ctx context.Context) (string, error) {
+	dir, err := os.MkdirTemp("", "alaric-release-binary-*")
+	if err != nil {
+		return "", err
+	}
+	defer os.RemoveAll(dir)
+
+	name := "alaric"
+	if runtime.GOOS == "windows" {
+		name += ".exe"
+	}
+	outPath := filepath.Join(dir, name)
+	cmd := exec.CommandContext(ctx, "go", "build", "-o", outPath, "./cmd/alaric")
+	cmd.Dir = r.WorkingDir
+	var buf bytes.Buffer
+	cmd.Stdout = &buf
+	cmd.Stderr = &buf
+	if err := cmd.Run(); err != nil {
+		if ctx.Err() != nil {
+			return buf.String(), ctx.Err()
+		}
+		return buf.String(), err
+	}
+	info, err := os.Stat(outPath)
+	if err != nil {
+		return buf.String(), err
+	}
+	if info.Size() == 0 {
+		return buf.String(), fmt.Errorf("built binary is empty")
+	}
+	return fmt.Sprintf("built %s (%d bytes)", name, info.Size()), nil
 }
 
 func (r Runner) runHTTPSmoke(ctx context.Context) (string, error) {
