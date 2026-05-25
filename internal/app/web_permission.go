@@ -132,7 +132,7 @@ func (pr *pollRequest) appendPermissionResolution(req *webPermissionRequest, dec
 			"id":      req.id,
 			"status":  status,
 			"action":  action,
-			"reason":  decision.Reason,
+			"reason":  webSafeEventString(decision.Reason),
 			"allowed": decision.Behavior == "allow",
 		},
 	})
@@ -216,11 +216,11 @@ func (b *webPermissionBroker) RequestPermission(ctx context.Context, data types.
 				"request_id": b.requestID,
 				"id":         req.id,
 				"tool_name":  data.ToolName,
-				"reason":     data.Reason,
-				"rule":       data.Rule,
-				"input":      data.Input,
-				"preview":    webPermissionPreview(data),
-				"diff":       webPermissionDiffFor(data),
+				"reason":     webSafeEventString(data.Reason),
+				"rule":       webSafeEventString(data.Rule),
+				"input":      webSafeEventValue(data.Input),
+				"preview":    webSafeEventString(webPermissionPreview(data)),
+				"diff":       webSafePermissionDiff(webPermissionDiffFor(data)),
 			},
 		})
 	}

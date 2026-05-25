@@ -22,6 +22,10 @@ func harnessEventToMap(event harness.Event) map[string]any {
 }
 
 func harnessEventToMapWithState(event harness.Event, toolCalls map[string]webToolCallState) map[string]any {
+	return webSafeRuntimeEvent(harnessEventToMapWithStateRaw(event, toolCalls))
+}
+
+func harnessEventToMapWithStateRaw(event harness.Event, toolCalls map[string]webToolCallState) map[string]any {
 	switch event.Type {
 	case harness.EventTurnStarted:
 		if turn, ok := event.Data.(int); ok {

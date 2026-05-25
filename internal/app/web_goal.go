@@ -384,7 +384,7 @@ func webGoalEventFromMetadata(metadata map[string]any, status string) map[string
 	}
 	return map[string]any{"event": "goal_update", "data": map[string]any{
 		"id":           id,
-		"description":  description,
+		"description":  webSafeEventString(description),
 		"session_id":   sessionID,
 		"status":       status,
 		"token_budget": tokenBudget,
@@ -397,7 +397,7 @@ func webGoalEventFromMetadata(metadata map[string]any, status string) map[string
 func webGoalEventFromGoalInfo(info commands.GoalInfo) map[string]any {
 	return map[string]any{"event": "goal_update", "data": map[string]any{
 		"id":             info.ID,
-		"description":    info.Description,
+		"description":    webSafeEventString(info.Description),
 		"session_id":     info.SessionID,
 		"status":         info.Status,
 		"token_progress": info.TokenProgress,

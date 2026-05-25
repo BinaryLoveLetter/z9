@@ -100,6 +100,69 @@ func TestRuntimeLogMessageRedactsCredentials(t *testing.T) {
 	}
 }
 
+func TestHarnessEventToMapRedactsEvidenceSecrets(t *testing.T) {
+	rawAPIKey := "sk" + "-1234567890abcdef"
+	state := make(map[string]webToolCallState)
+	toolEvt := harnessEventToMapWithState(harness.Event{
+		Type: harness.EventToolCall,
+		Data: harness.ToolCallData{
+			ID:   "call-secret",
+			Name: "bash",
+			Input: map[string]any{
+				"command": "curl -H 'Authorization: Bearer abc.def.ghi' https://example.test?api_key=" + rawAPIKey,
+			},
+			Status: "running",
+		},
+	}, state)
+	toolText := fmt.Sprintf("%#v", toolEvt)
+	for _, forbidden := range []string{rawAPIKey, "abc.def.ghi"} {
+		if strings.Contains(toolText, forbidden) {
+			t.Fatalf("tool event leaked credential %q in %#v", forbidden, toolEvt)
+		}
+	}
+	if !strings.Contains(toolText, "<redacted>") {
+		t.Fatalf("tool event should contain redacted marker: %#v", toolEvt)
+	}
+
+	resultEvt := harnessEventToMapWithState(harness.Event{
+		Type: harness.EventToolResult,
+		Data: harness.ToolResultData{
+			CallID:  "call-secret",
+			Name:    "bash",
+			Content: "command failed with token=" + rawAPIKey,
+			IsError: true,
+		},
+	}, state)
+	resultText := fmt.Sprintf("%#v", resultEvt)
+	for _, forbidden := range []string{rawAPIKey, "abc.def.ghi"} {
+		if strings.Contains(resultText, forbidden) {
+			t.Fatalf("tool result event leaked credential %q in %#v", forbidden, resultEvt)
+		}
+	}
+	if !strings.Contains(resultText, "<redacted>") {
+		t.Fatalf("tool result event should contain redacted marker: %#v", resultEvt)
+	}
+
+	stepEvt := webStepEventForHarness(harness.Event{
+		Type: harness.EventToolCall,
+		Data: harness.ToolCallData{
+			ID:   "call-step-secret",
+			Name: "bash",
+			Input: map[string]any{
+				"command": "echo auth_token=abcdefghijklmnopqrstuvwxyz123456",
+			},
+			Status: "running",
+		},
+	})
+	stepText := fmt.Sprintf("%#v", stepEvt)
+	if strings.Contains(stepText, "abcdefghijklmnopqrstuvwxyz123456") {
+		t.Fatalf("step event leaked token in %#v", stepEvt)
+	}
+	if !strings.Contains(stepText, "<redacted>") {
+		t.Fatalf("step event should contain redacted marker: %#v", stepEvt)
+	}
+}
+
 func TestFriendlyRuntimeErrorExplainsAuthenticationFailure(t *testing.T) {
 	got := webFriendlyRuntimeError("stream processing error: API error (401): Authentication Fails")
 	if strings.Contains(got, "Authentication Fails") {
@@ -144,12 +207,13 @@ func TestWebStatusEventForHarness(t *testing.T) {
 }
 
 func TestPollRequestAppendEventBindsRunMetadata(t *testing.T) {
+	rawAPIKey := "sk" + "-1234567890abcdef"
 	pr := &pollRequest{
 		requestID: "req_42",
 		runID:     "run_42",
 		sessionID: "session-1",
 	}
-	originalData := map[string]any{"status": "running"}
+	originalData := map[string]any{"status": "running", "message": "api_key=" + rawAPIKey}
 	originalEvent := map[string]any{"event": "task_run", "data": originalData}
 
 	pr.appendEvent(originalEvent)
@@ -172,6 +236,12 @@ func TestPollRequestAppendEventBindsRunMetadata(t *testing.T) {
 	data, _ := got["data"].(map[string]any)
 	if data["run_id"] != "run_42" || data["request_id"] != "req_42" {
 		t.Fatalf("run metadata missing from event data: %#v", data)
+	}
+	if strings.Contains(fmt.Sprintf("%#v", got), rawAPIKey) {
+		t.Fatalf("appendEvent should scrub event data: %#v", got)
+	}
+	if originalData["message"] != "api_key="+rawAPIKey {
+		t.Fatalf("appendEvent should not mutate original data: %#v", originalData)
 	}
 }
 

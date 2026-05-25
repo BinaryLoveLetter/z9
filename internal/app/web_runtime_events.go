@@ -15,7 +15,7 @@ func (pr *pollRequest) appendEvent(evt map[string]any) {
 	if pr == nil || evt == nil {
 		return
 	}
-	evt = pr.withRunMetadata(evt)
+	evt = webSafeRuntimeEvent(pr.withRunMetadata(evt))
 	pr.mu.Lock()
 	pr.events = append(pr.events, evt)
 	pr.mu.Unlock()
@@ -83,7 +83,7 @@ func webTaskRunEvent(runID, sessionID, status, message string, extra map[string]
 		"timestamp_ms": time.Now().UnixMilli(),
 	}
 	if strings.TrimSpace(message) != "" {
-		data["message"] = truncateForWebEvent(message, 220)
+		data["message"] = truncateForWebEvent(webRuntimeLogMessage(message), 220)
 	}
 	for key, val := range extra {
 		data[key] = val
@@ -222,7 +222,7 @@ func webStepEvent(status, title string) map[string]any {
 	return map[string]any{"event": "step_update", "data": map[string]any{
 		"id":           fmt.Sprintf("step_%d", time.Now().UnixNano()),
 		"status":       status,
-		"title":        truncateForWebEvent(title, 160),
+		"title":        truncateForWebEvent(webRuntimeLogMessage(title), 160),
 		"timestamp_ms": time.Now().UnixMilli(),
 	}}
 }

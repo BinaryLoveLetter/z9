@@ -116,6 +116,8 @@
 
 #### 4.4 证据安全与脱敏
 
+状态：2026-05-26 已完成运行时证据流脱敏第一轮；工具事件、权限审批事件、步骤标题、任务状态和 Goal 描述进入 Web 事件流前会统一脱敏。
+
 - 确认 Run Details、Events、Review、Release 面板不会展示真实 API key、Bearer value、cookie、完整私密路径。
 - 对截图、桌面观察、Provider 错误、GitHub 输出保持脱敏和摘要化。
 - 对大文件、二进制、疑似敏感文件继续只展示安全摘要。
@@ -130,6 +132,20 @@
 - `git diff --check`
 - staged diff 敏感信息扫描。
 - `go test -count=1 ./internal/app ./internal/harness ./internal/tools`
+
+执行结果：
+
+- 新增统一 Web event 脱敏 helper，递归处理字符串、map、slice、`webPermissionDiff` 和 `webTestSummary`。
+- `pollRequest.appendEvent` 增加出口兜底脱敏，事件进入内存队列和 session event recorder 前会再经过一次清洗。
+- 工具事件进入 poll/SSE 前会脱敏工具输入、工具结果、target、diff 和测试摘要。
+- 权限审批事件会脱敏 `reason`、`rule`、`input`、`preview` 和 `diff`；审批结果原因也会脱敏。
+- `task_run` 消息、步骤标题和 Goal 描述进入事件流前会脱敏并截断。
+- 已补回归测试覆盖假 `sk-...`、Bearer 和 token 样例不会出现在前端事件证据中。
+
+剩余边界：
+
+- Review、Release、Workspace 等面板已有各自的安全摘要和 `webSafeContent` 链路，但仍建议在进入阶段六前再做一次跨面板抽样 smoke。
+- `Changes` 面板仍是当前 Git diff，不是 run-scoped diff；这属于证据归属边界，不是脱敏缺口，但会影响任务复盘准确性。
 
 ## 阶段六：项目接入 smoke / 发布包验收
 

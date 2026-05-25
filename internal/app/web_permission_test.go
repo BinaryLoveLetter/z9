@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -89,6 +90,53 @@ func TestWebPermissionBroker_AllowsSessionAndSkipsSecondPrompt(t *testing.T) {
 	decision := broker.RequestPermission(context.Background(), data)
 	if decision.Behavior != "allow" || decision.Reason != "allowed for session" {
 		t.Fatalf("expected cached session allow, got %#v", decision)
+	}
+}
+
+func TestWebPermissionBrokerRedactsSensitiveEvidence(t *testing.T) {
+	rawAPIKey := "sk" + "-1234567890abcdef"
+	ws := &webSession{permissionAllows: make(map[string]struct{})}
+	pr := &pollRequest{}
+	broker := newWebPermissionBroker("req_secret", "session-1", pr, ws, nil)
+	data := types.PermissionRequestData{
+		ToolName: "write",
+		Input: map[string]any{
+			"file_path": "secret.txt",
+			"content":   "api_key=" + rawAPIKey + "\nAuthorization: Bearer abc.def.ghi",
+		},
+		Reason: "write includes token=" + rawAPIKey,
+		Rule:   "rule token=" + rawAPIKey,
+	}
+
+	done := make(chan types.PermissionDecision, 1)
+	go func() {
+		done <- broker.RequestPermission(context.Background(), data)
+	}()
+
+	permEvent := waitPermissionEvent(t, pr)
+	permText := fmt.Sprintf("%#v", permEvent)
+	for _, forbidden := range []string{rawAPIKey, "abc.def.ghi"} {
+		if strings.Contains(permText, forbidden) {
+			t.Fatalf("permission event leaked credential %q in %#v", forbidden, permEvent)
+		}
+	}
+	if !strings.Contains(permText, "<redacted>") {
+		t.Fatalf("permission event should contain redacted marker: %#v", permEvent)
+	}
+	permData := permEvent["data"].(map[string]any)
+	permID := permData["id"].(string)
+	if !pr.resolvePermission(permID, types.PermissionDecision{Behavior: "deny", Reason: "token=" + rawAPIKey}, false) {
+		t.Fatal("permission request should resolve")
+	}
+	resolved := waitEventType(t, pr, "permission_resolved")
+	resolvedText := fmt.Sprintf("%#v", resolved)
+	if strings.Contains(resolvedText, rawAPIKey) {
+		t.Fatalf("permission resolution leaked credential in %#v", resolved)
+	}
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("permission request did not resolve")
 	}
 }
 

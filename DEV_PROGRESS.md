@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-26。
 - 当前阶段：Release Candidate 上线验收阶段。
-- 最新完成：阶段四 4.3 Run Details 展示增强已完成；在现有 Events 面板内补齐验证命令/摘要、验证计数、文件类型/摘要/截断状态展示。
+- 最新完成：阶段四 4.4 运行时证据脱敏第一轮已完成；工具事件、权限审批事件、步骤标题、任务状态和 Goal 描述进入 Web 事件流前会统一脱敏。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：阶段四证据安全与脱敏、Changes 面板 run-scoped diff 边界、阶段六项目接入 smoke / 发布包验收、桌面发布前人工留档、i18n 逐组件替换、快捷键自定义面板。
-- 下一步建议：进入阶段四 4.4，复查 Run Details、Events、Review、Release 面板的证据脱敏和大内容降级；随后处理 Changes 面板当前 Git diff 与 run-scoped evidence 的边界说明或数据增强。
+- 当前剩余：Changes 面板 run-scoped diff 边界、阶段六项目接入 smoke / 发布包验收、桌面发布前人工留档、i18n 逐组件替换、快捷键自定义面板。
+- 下一步建议：处理 `Changes` 面板当前 Git diff 与 run-scoped evidence 的边界说明或数据增强；随后进入阶段六项目接入 smoke 规格。
 
 ## 当前计划进度
 
@@ -26,6 +26,28 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-26 - 阶段四 4.4 运行时证据脱敏第一轮
+#### Completed
+- 新增 `internal/app/web_event_safety.go`，提供 Web runtime event 统一脱敏 helper，覆盖字符串、map、slice、`webPermissionDiff` 和 `webTestSummary`。
+- `pollRequest.appendEvent` 现在会在事件进入内存队列和 session event recorder 前做出口兜底脱敏，降低后续新增事件字段漏脱敏的风险。
+- `harnessEventToMapWithState` 现在会在工具事件进入前端 poll/SSE 证据流前统一脱敏，避免工具输入、工具结果、diff 和测试摘要暴露真实凭据。
+- 权限审批事件现在会脱敏 `reason`、`rule`、`input`、`preview`、`diff`，审批结果事件也会脱敏用户填写的原因。
+- `task_run` 消息、步骤标题和 Goal 描述进入 Web 事件流前会经过 `webRuntimeLogMessage` / `webSafeEventString`。
+- 补充回归测试，覆盖统一出口、工具事件、步骤事件、权限审批事件和审批结果不会泄露 `sk-...`、Bearer/token 原文。
+
+#### Verification
+- `go test -count=1 ./internal/app -run "Test(HarnessEventToMap|RuntimeLogMessage|WebPermission|PollRequest|HandleStart|WebStepEvent|FinalReport)"`
+- `go test -count=1 ./internal/vault`
+- `go test -count=1 ./internal/app ./internal/harness ./internal/tools`
+
+#### Current position
+- 阶段四 4.1、4.3 已完成；4.4 的运行时证据流核心脱敏已补强。
+- 阶段四剩余主要产品边界：`Changes` 面板仍展示当前 Git diff，不是严格 run-scoped diff，需要后续明确 UI 标注或把 run-scoped diff 摘要写入报告。
+- 下一步建议处理 `Changes` 面板证据边界，然后进入阶段六项目接入 smoke 规格。
+
+#### Secret handling
+- 本轮测试使用拼接生成的假 key/token 样例，不写入真实凭据；staged 前仍需执行 diff 敏感信息扫描。
 
 ### 2026-05-26 - 阶段四 4.3 Run Details 证据展示增强
 #### Completed
