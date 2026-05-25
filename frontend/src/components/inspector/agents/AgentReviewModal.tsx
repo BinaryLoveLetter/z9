@@ -1,4 +1,4 @@
-import { GitBranch, FileText, Check, Trash2, GitPullRequest } from 'lucide-react'
+import { GitBranch, FileText, Check, Trash2, GitPullRequest, AlertTriangle } from 'lucide-react'
 import { allArtifactFiles } from './helpers'
 import type { ReviewState } from './types'
 
@@ -158,24 +158,39 @@ export default function AgentReviewModal({
                 <div className="text-xs font-medium" style={{ color: 'var(--text)' }}>
                   {review.selectedFile}
                 </div>
-                <div className="grid grid-cols-2 gap-2 text-xs" style={{ fontFamily: 'monospace' }}>
-                  <div>
-                    <div className="mb-1" style={{ color: 'var(--text2)' }}>
-                      原始
+                {review.previewable === false ? (
+                  <div
+                    className="flex items-start gap-2 rounded p-3 text-xs"
+                    style={{ background: 'var(--bg)', color: 'var(--text2)', border: '1px solid var(--border)' }}
+                  >
+                    <AlertTriangle size={14} style={{ color: 'var(--orange)' }} />
+                    <div>
+                      <div className="font-medium mb-1" style={{ color: 'var(--text)' }}>
+                        该文件不能在 Agent Review 中按文本预览或采纳
+                      </div>
+                      <div>{review.blockedReason || '文件可能是二进制、大文件或包含敏感内容，请在本地工具中处理。'}</div>
                     </div>
-                    <pre className="p-2 rounded overflow-x-auto" style={{ background: 'var(--bg)', color: 'var(--text2)', maxHeight: '50vh', overflowY: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
-                      {review.original || '(空文件)'}
-                    </pre>
                   </div>
-                  <div>
-                    <div className="mb-1" style={{ color: 'var(--text2)' }}>
-                      修改后
+                ) : (
+                  <div className="grid grid-cols-2 gap-2 text-xs" style={{ fontFamily: 'monospace' }}>
+                    <div>
+                      <div className="mb-1" style={{ color: 'var(--text2)' }}>
+                        原始
+                      </div>
+                      <pre className="p-2 rounded overflow-x-auto" style={{ background: 'var(--bg)', color: 'var(--text2)', maxHeight: '50vh', overflowY: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
+                        {review.original || '(空文件)'}
+                      </pre>
                     </div>
-                    <pre className="p-2 rounded overflow-x-auto" style={{ background: 'var(--bg)', color: 'var(--text2)', maxHeight: '50vh', overflowY: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
-                      {review.modified || '(空文件)'}
-                    </pre>
+                    <div>
+                      <div className="mb-1" style={{ color: 'var(--text2)' }}>
+                        修改后
+                      </div>
+                      <pre className="p-2 rounded overflow-x-auto" style={{ background: 'var(--bg)', color: 'var(--text2)', maxHeight: '50vh', overflowY: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
+                        {review.modified || '(空文件)'}
+                      </pre>
+                    </div>
                   </div>
-                </div>
+                )}
               </div>
             ) : (
               <div className="flex items-center justify-center h-full text-xs" style={{ color: 'var(--text2)' }}>

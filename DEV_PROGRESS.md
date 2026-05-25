@@ -4,9 +4,9 @@
 
 - 当前日期：2026-05-25。
 - 当前阶段：Release Candidate 上线验收阶段。
-- 最新完成：RC-P1-02 编辑器冲突提示已收口；RC-P0 30/30 门禁已通过；真实 DeepSeek Web 对话、Provider 缺失/错误、工具权限、自动任务闭环、错误脱敏和敏感信息扫描已完成。
+- 最新完成：RC-P1-01 Agent Review 大文件与二进制安全已收口；RC-P1-02 编辑器冲突提示已收口；RC-P0 30/30 门禁已通过。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 下一步建议：继续 P1 上线前决策，优先复核 Agent Review 大文件安全、Model Effort、视觉能力、桌面能力、真实长任务和前端 lint warning。
+- 下一步建议：继续 P1 上线前决策，优先复核 Model Effort、前端 lint warning、构建脚本 `npm ci`、视觉能力、桌面能力和真实长任务。
 
 ## 当前计划进度
 
@@ -25,6 +25,30 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-25 - RC-P1-01 Agent Review 大文件与二进制安全收口
+#### Completed
+- 新增 Agent Review 专用文件安全检查：预览和采纳前统一识别二进制文件、超过 500KB 的大文件、目录和疑似敏感内容。
+- `/api/review/diff` 对不可安全按文本展示的文件返回 `previewable=false` 和明确原因，不再直接把原始字节转成字符串返回前端。
+- `/api/review/apply` 在生成 patch 和执行 `git apply` 前检查所有待采纳文件；只要包含二进制、大文件或疑似敏感文件，就拒绝本次采纳并保留 worktree 供本地处理，避免部分应用造成误解。
+- 前端 Agent Review 弹窗新增不可预览状态，用户能看到该文件不能按文本预览或采纳的原因。
+- 更新 `docs/RELEASE_CANDIDATE_ACCEPTANCE_MATRIX.md`，将 RC-P1-01 标记为通过。
+
+#### Verification
+- `go test -count=1 ./internal/app -run "TestHandleReview"`
+- `go test -count=1 ./internal/app -run "TestHandleReview|TestWebGitSummary|TestHandleGitDiff"`
+- `npm run build`
+- `npm run lint`：0 errors，2 warnings，均为既有 `react-hooks/set-state-in-effect` warning。
+- `npm run build:embed`
+- `git diff --check`
+
+#### Current position
+- RC-P1-01 与 RC-P1-02 已完成。
+- P1 剩余：RC-P1-03 Model Effort、RC-P1-04 前端 warning、RC-P1-05 构建脚本 `npm ci`、RC-P1-06 视觉能力、RC-P1-07 桌面能力、RC-P1-08 真实长任务。
+- 下一步建议：处理 RC-P1-03，确认 Model Effort 对支持模型生效，对不支持模型有兼容降级。
+
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码、cookie、Bearer value 或 private value。
 
 ### 2026-05-25 - RC-P1-02 编辑器冲突提示前端收口
 #### Completed

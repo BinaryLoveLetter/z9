@@ -267,7 +267,7 @@ func TestHandleReviewDiffMissingFileReturnsError(t *testing.T) {
 	if rr.Code != http.StatusOK {
 		t.Fatalf("expected ok response, got %d body=%s", rr.Code, rr.Body.String())
 	}
-	if !strings.Contains(rr.Body.String(), "read original file failed") {
+	if !strings.Contains(rr.Body.String(), "file not found in workspace or worktree") {
 		t.Fatalf("expected missing file error, got %s", rr.Body.String())
 	}
 }
@@ -384,6 +384,186 @@ func TestHandleReviewApplyRejectsEscapingFiles(t *testing.T) {
 	}
 	if !strings.Contains(rr.Body.String(), "invalid file path") {
 		t.Fatalf("expected invalid path error, got %s", rr.Body.String())
+	}
+}
+
+func TestHandleReviewDiffBlocksBinaryFiles(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+	session, err := database.CreateSession(nil, "review-diff-binary")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+
+	repoRoot := t.TempDir()
+	runWebGitTestCommand(t, repoRoot, "init")
+	runWebGitTestCommand(t, repoRoot, "config", "user.email", "test@example.invalid")
+	runWebGitTestCommand(t, repoRoot, "config", "user.name", "Test User")
+	if err := os.WriteFile(filepath.Join(repoRoot, "asset.bin"), []byte{0, 1, 2, 3}, 0600); err != nil {
+		t.Fatalf("write binary file: %v", err)
+	}
+	runWebGitTestCommand(t, repoRoot, "add", "asset.bin")
+	runWebGitTestCommand(t, repoRoot, "commit", "-m", "base")
+
+	worktreePath := filepath.Join(t.TempDir(), "agent-worktree")
+	runWebGitTestCommand(t, repoRoot, "worktree", "add", "--detach", worktreePath, "HEAD")
+	if err := os.WriteFile(filepath.Join(worktreePath, "asset.bin"), []byte{0, 1, 2, 9}, 0600); err != nil {
+		t.Fatalf("write worktree binary file: %v", err)
+	}
+	appendReviewArtifactForTest(t, database, session.ID, "thread-1", worktreePath, []string{"asset.bin"})
+
+	srv := &webServer{app: &App{DB: database, Config: &config.Config{WorkingDir: repoRoot}}}
+	req := httptest.NewRequest(http.MethodGet, "/api/review/diff?session_id="+session.ID+"&thread_id=thread-1&file=asset.bin", nil)
+	rr := httptest.NewRecorder()
+	srv.handleReviewDiff(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+	var got struct {
+		OK            bool   `json:"ok"`
+		Previewable   bool   `json:"previewable"`
+		CanApply      bool   `json:"can_apply"`
+		BlockedReason string `json:"blocked_reason"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if !got.OK || got.Previewable || got.CanApply || !strings.Contains(got.BlockedReason, "二进制") {
+		t.Fatalf("expected binary block response, got %#v", got)
+	}
+}
+
+func TestHandleReviewDiffBlocksLargeFiles(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+	session, err := database.CreateSession(nil, "review-diff-large")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+
+	repoRoot := t.TempDir()
+	runWebGitTestCommand(t, repoRoot, "init")
+	runWebGitTestCommand(t, repoRoot, "config", "user.email", "test@example.invalid")
+	runWebGitTestCommand(t, repoRoot, "config", "user.name", "Test User")
+	largeContent := bytes.Repeat([]byte("a"), webReviewFileSizeLimit+1)
+	if err := os.WriteFile(filepath.Join(repoRoot, "large.txt"), largeContent, 0600); err != nil {
+		t.Fatalf("write large file: %v", err)
+	}
+	runWebGitTestCommand(t, repoRoot, "add", "large.txt")
+	runWebGitTestCommand(t, repoRoot, "commit", "-m", "base")
+
+	worktreePath := filepath.Join(t.TempDir(), "agent-worktree")
+	runWebGitTestCommand(t, repoRoot, "worktree", "add", "--detach", worktreePath, "HEAD")
+	largeContent[len(largeContent)-1] = 'b'
+	if err := os.WriteFile(filepath.Join(worktreePath, "large.txt"), largeContent, 0600); err != nil {
+		t.Fatalf("write worktree large file: %v", err)
+	}
+	appendReviewArtifactForTest(t, database, session.ID, "thread-1", worktreePath, []string{"large.txt"})
+
+	srv := &webServer{app: &App{DB: database, Config: &config.Config{WorkingDir: repoRoot}}}
+	req := httptest.NewRequest(http.MethodGet, "/api/review/diff?session_id="+session.ID+"&thread_id=thread-1&file=large.txt", nil)
+	rr := httptest.NewRecorder()
+	srv.handleReviewDiff(rr, req)
+
+	var got struct {
+		OK            bool   `json:"ok"`
+		Previewable   bool   `json:"previewable"`
+		BlockedReason string `json:"blocked_reason"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if !got.OK || got.Previewable || !strings.Contains(got.BlockedReason, "超过") {
+		t.Fatalf("expected large file block response, got %#v", got)
+	}
+}
+
+func TestHandleReviewApplyRejectsUnsafeFilesBeforeApplying(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+	session, err := database.CreateSession(nil, "review-apply-unsafe")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+
+	repoRoot := t.TempDir()
+	runWebGitTestCommand(t, repoRoot, "init")
+	runWebGitTestCommand(t, repoRoot, "config", "user.email", "test@example.invalid")
+	runWebGitTestCommand(t, repoRoot, "config", "user.name", "Test User")
+	if err := os.WriteFile(filepath.Join(repoRoot, "a.txt"), []byte("hello\n"), 0600); err != nil {
+		t.Fatalf("write text file: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(repoRoot, "asset.bin"), []byte{0, 1, 2, 3}, 0600); err != nil {
+		t.Fatalf("write binary file: %v", err)
+	}
+	runWebGitTestCommand(t, repoRoot, "add", "a.txt", "asset.bin")
+	runWebGitTestCommand(t, repoRoot, "commit", "-m", "base")
+
+	worktreePath := filepath.Join(t.TempDir(), "agent-worktree")
+	runWebGitTestCommand(t, repoRoot, "worktree", "add", "--detach", worktreePath, "HEAD")
+	if err := os.WriteFile(filepath.Join(worktreePath, "a.txt"), []byte("hello world\n"), 0600); err != nil {
+		t.Fatalf("write worktree text file: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(worktreePath, "asset.bin"), []byte{0, 1, 2, 9}, 0600); err != nil {
+		t.Fatalf("write worktree binary file: %v", err)
+	}
+	appendReviewArtifactForTest(t, database, session.ID, "thread-1", worktreePath, []string{"a.txt", "asset.bin"})
+
+	manager, err := worktree.NewManager(repoRoot)
+	if err != nil {
+		t.Fatalf("new worktree manager: %v", err)
+	}
+	srv := &webServer{app: &App{DB: database, Config: &config.Config{WorkingDir: repoRoot}, WorktreeManager: manager}}
+	req := httptest.NewRequest(http.MethodPost, "/api/review/apply", bytes.NewBufferString(`{"session_id":"`+session.ID+`","thread_id":"thread-1"}`))
+	rr := httptest.NewRecorder()
+	srv.handleReviewApply(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+	var got struct {
+		OK           bool                   `json:"ok"`
+		Error        string                 `json:"error"`
+		SkippedFiles []webReviewSkippedFile `json:"skipped_files"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if got.OK || len(got.SkippedFiles) != 1 || got.SkippedFiles[0].Path != "asset.bin" {
+		t.Fatalf("expected unsafe file rejection, got %#v", got)
+	}
+	rootText, err := os.ReadFile(filepath.Join(repoRoot, "a.txt"))
+	if err != nil {
+		t.Fatalf("read root text: %v", err)
+	}
+	if string(rootText) != "hello\n" {
+		t.Fatalf("safe file should not be applied when unsafe files are present, got %q", string(rootText))
+	}
+	if _, err := os.Stat(worktreePath); err != nil {
+		t.Fatalf("worktree should remain for manual handling: %v", err)
+	}
+}
+
+func appendReviewArtifactForTest(t *testing.T, database *db.DB, sessionID, threadID, worktreePath string, diffFiles []string) {
+	t.Helper()
+	art := &agent.RunArtifact{ThreadID: threadID, Worktree: worktreePath, DiffFiles: diffFiles, DiffCount: len(diffFiles)}
+	if _, err := database.AppendSessionEvent(&types.SessionEvent{
+		SessionID: sessionID,
+		ThreadID:  threadID,
+		Type:      types.SessionEventRunArtifact,
+		Data:      art,
+	}); err != nil {
+		t.Fatalf("append event: %v", err)
 	}
 }
 

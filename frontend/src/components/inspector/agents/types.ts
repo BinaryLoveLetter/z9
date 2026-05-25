@@ -35,4 +35,6 @@ export interface ReviewState {
   original: string
   modified: string
   loading: boolean
+  previewable?: boolean
+  blockedReason?: string
 }

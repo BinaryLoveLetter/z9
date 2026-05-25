@@ -10,6 +10,7 @@ const (
 	webWorkspaceEntryLimit        = 180
 	webWorkspaceDirEntryLimit     = 80
 	webWorkspaceFileSizeLimit     = 160 * 1024
+	webReviewFileSizeLimit        = 500 * 1024
 	webWorkspaceFileLineLimit     = 260
 	webWorkspaceDiffLineLimit     = 220
 	webWorkspaceSearchFileLimit   = 320

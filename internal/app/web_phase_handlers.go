@@ -10,9 +10,7 @@ import (
 	"html"
 	"io"
 	"net/http"
-	"os"
 	"os/exec"
-	"path/filepath"
 	"strings"
 
 	"github.com/alaric-ai/alaric/internal/agent"
@@ -128,26 +126,30 @@ func (s *webServer) handleReviewDiff(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "artifact or worktree not found"})
 		return
 	}
-	if strings.Contains(fileName, "..") || filepath.IsAbs(fileName) {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "invalid file path"})
+	pair, err := webReviewLoadFilePair(workingDir, art.Worktree, fileName)
+	if err != nil {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
 		return
 	}
-	original, err := os.ReadFile(filepath.Join(workingDir, fileName))
-	if err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "read original file failed: " + err.Error()})
-		return
-	}
-	modified, err := os.ReadFile(filepath.Join(art.Worktree, fileName))
-	if err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "read worktree file failed: " + err.Error()})
+	if pair.PreviewBlocked != "" {
+		json.NewEncoder(w).Encode(map[string]any{
+			"ok":             true,
+			"file":           pair.Rel,
+			"previewable":    false,
+			"can_apply":      false,
+			"blocked_reason": pair.PreviewBlocked,
+			"worktree":       art.Worktree,
+		})
 		return
 	}
 	json.NewEncoder(w).Encode(map[string]any{
-		"ok":       true,
-		"file":     fileName,
-		"original": string(original),
-		"modified": string(modified),
-		"worktree": art.Worktree,
+		"ok":          true,
+		"file":        pair.Rel,
+		"original":    pair.Original.Content,
+		"modified":    pair.Modified.Content,
+		"previewable": true,
+		"can_apply":   true,
+		"worktree":    art.Worktree,
 	})
 }
 
@@ -187,32 +189,36 @@ func (s *webServer) handleReviewApply(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Per-file or full diff
-	var diff string
+	filesToApply := art.DiffFiles
 	if len(body.Files) > 0 {
-		args := []string{"-C", art.Worktree, "diff", "HEAD", "--"}
-		for _, f := range body.Files {
-			_, rel, err := safeWorkspaceRelPath(art.Worktree, f)
-			if err != nil {
-				w.WriteHeader(http.StatusBadRequest)
-				json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "invalid file path"})
-				return
-			}
-			args = append(args, rel)
-		}
-		out, perr := exec.Command("git", args...).CombinedOutput()
-		if perr != nil {
-			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": fmt.Sprintf("per-file diff failed: %v — %s", perr, string(out))})
-			return
-		}
-		diff = string(out)
-	} else {
-		d, derr := s.app.WorktreeManager.Diff(art.Worktree)
-		if derr != nil {
-			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "diff failed: " + derr.Error()})
-			return
-		}
-		diff = d
+		filesToApply = body.Files
+	}
+	if len(filesToApply) == 0 {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "no files to apply"})
+		return
+	}
+	safeFiles, skippedFiles, err := webReviewSafeFilesForApply(workingDir, art.Worktree, filesToApply)
+	if err != nil {
+		w.WriteHeader(http.StatusBadRequest)
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "invalid file path"})
+		return
+	}
+	if len(skippedFiles) > 0 {
+		json.NewEncoder(w).Encode(map[string]any{
+			"ok":            false,
+			"error":         "包含二进制、大文件或敏感文件，请先在本地处理后再采纳",
+			"skipped_files": skippedFiles,
+		})
+		return
+	}
+	diff, err := webReviewDiffForFiles(workingDir, art.Worktree, safeFiles)
+	if err != nil {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	if strings.TrimSpace(diff) == "" {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "no safe text diff to apply"})
+		return
 	}
 	cmd := exec.Command("git", "apply")
 	cmd.Dir = workingDir
@@ -222,11 +228,7 @@ func (s *webServer) handleReviewApply(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Auto-stage applied files for PR commit
-	filesToStage := art.DiffFiles
-	if len(body.Files) > 0 {
-		filesToStage = body.Files
-	}
-	for _, f := range filesToStage {
+	for _, f := range safeFiles {
 		_, rel, pathErr := safeWorkspaceRelPath(workingDir, f)
 		if pathErr != nil {
 			w.WriteHeader(http.StatusBadRequest)
@@ -234,7 +236,7 @@ func (s *webServer) handleReviewApply(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if out, err := exec.Command("git", "-C", workingDir, "add", "--", rel).CombinedOutput(); err != nil {
-			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": fmt.Sprintf("stage failed: %v 鈥?%s", err, string(out))})
+			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": fmt.Sprintf("stage failed: %v - %s", err, string(out))})
 			return
 		}
 	}
@@ -245,7 +247,7 @@ func (s *webServer) handleReviewApply(w http.ResponseWriter, r *http.Request) {
 	}
 	json.NewEncoder(w).Encode(map[string]any{
 		"ok":               true,
-		"applied":          len(filesToStage),
+		"applied":          len(safeFiles),
 		"worktree_removed": true,
 	})
 }

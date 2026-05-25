@@ -8,6 +8,13 @@ interface UseAgentReviewOptions {
   onChanged: () => void
 }
 
+interface ReviewDiffResponse {
+  original?: string
+  modified?: string
+  previewable?: boolean
+  blocked_reason?: string
+}
+
 export function useAgentReview({ sessionId, onChanged }: UseAgentReviewOptions) {
   const [review, setReview] = useState<ReviewState | null>(null)
   const [prMode, setPrMode] = useState(false)
@@ -23,12 +30,20 @@ export function useAgentReview({ sessionId, onChanged }: UseAgentReviewOptions) 
       return
     }
     try {
-      const data = await api.get<{ original: string; modified: string }>(
+      const data = await api.get<ReviewDiffResponse>(
         `/review/diff?session_id=${sessionId}&thread_id=${art.thread_id}&file=${encodeURIComponent(firstFile)}`,
       )
-      setReview((prev) => prev ? { ...prev, selectedFile: firstFile, original: data.original || '', modified: data.modified || '', loading: false } : null)
+      setReview((prev) => prev ? {
+        ...prev,
+        selectedFile: firstFile,
+        original: data.original || '',
+        modified: data.modified || '',
+        loading: false,
+        previewable: data.previewable !== false,
+        blockedReason: data.blocked_reason || '',
+      } : null)
     } catch {
-      setReview((prev) => prev ? { ...prev, loading: false } : null)
+      setReview((prev) => prev ? { ...prev, loading: false, previewable: false, blockedReason: '变更预览加载失败' } : null)
     }
   }, [sessionId])
 
@@ -36,18 +51,26 @@ export function useAgentReview({ sessionId, onChanged }: UseAgentReviewOptions) 
     if (!review) return
     setReview({ ...review, selectedFile: file, loading: true })
     try {
-      const data = await api.get<{ original: string; modified: string }>(
+      const data = await api.get<ReviewDiffResponse>(
         `/review/diff?session_id=${sessionId}&thread_id=${review.artifact.thread_id}&file=${encodeURIComponent(file)}`,
       )
-      setReview((prev) => prev ? { ...prev, selectedFile: file, original: data.original || '', modified: data.modified || '', loading: false } : null)
+      setReview((prev) => prev ? {
+        ...prev,
+        selectedFile: file,
+        original: data.original || '',
+        modified: data.modified || '',
+        loading: false,
+        previewable: data.previewable !== false,
+        blockedReason: data.blocked_reason || '',
+      } : null)
     } catch {
-      setReview((prev) => prev ? { ...prev, loading: false } : null)
+      setReview((prev) => prev ? { ...prev, loading: false, previewable: false, blockedReason: '变更预览加载失败' } : null)
     }
   }, [review, sessionId])
 
   const applyAll = useCallback(async () => {
     if (!review) return
-    if (!(await appConfirm(`确认将 ${review.artifact.diff_count} 个文件的变更应用到工作区吗?`, '采纳全部'))) return
+    if (!(await appConfirm(`确认将 ${review.artifact.diff_count} 个文件的变更应用到工作区吗？二进制、大文件或敏感文件会被拒绝，需要本地处理。`, '采纳全部'))) return
     try {
       await api.post('/review/apply', { session_id: sessionId, thread_id: review.artifact.thread_id })
       setPrTitle(review.artifact.agent_name + ': ' + (review.artifact.summary || '代码变更').slice(0, 80))

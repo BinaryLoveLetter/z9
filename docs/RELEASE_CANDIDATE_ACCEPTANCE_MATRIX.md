@@ -75,7 +75,7 @@
 
 | ID | 领域 | 验收动作 | 通过标准 | 风险 | 状态 |
 |---|---|---|---|---|---|
-| RC-P1-01 | Agent Review | 对包含二进制或大文件的 diff 做 review/apply | 二进制和大文件被跳过或安全提示，不尝试当文本应用 | 避免损坏文件 | 待执行 |
+| RC-P1-01 | Agent Review | 对包含二进制或大文件的 diff 做 review/apply | 二进制和大文件被跳过或安全提示，不尝试当文本应用 | 避免损坏文件 | 通过：Review 预览和采纳前均会拦截二进制、大文件或疑似敏感文件 |
 | RC-P1-02 | 编辑器冲突提示 | 后端返回 409 时观察前端行为 | 用户能看到冲突提示，并可选择刷新或保留内容 | 避免覆盖用户修改 | 通过：前端保存已发送 `base_hash`，409 时可重新加载外部版本或保留当前未保存内容 |
 | RC-P1-03 | Model Effort | 切换 effort 配置并调用支持模型 | 支持时传参生效，不支持时有兼容降级 | 模型行为不符合用户预期 | 待执行 |
 | RC-P1-04 | 前端 warning | 执行 `npm run lint` 并统计 warning | warning 数量清楚，确认不包含潜在运行时 bug | 技术债继续累积 | 待处理：当前 2 个 warning |
@@ -120,7 +120,7 @@
 - P1 决策：P1 项仍按上线前建议处理或明确延期，不阻断 P0 结论。
 - 失败项：无。
 - 修复提交：本轮为验收记录更新，无代码修复。
-- 剩余风险：P1 的 Agent Review 大文件、Model Effort、视觉能力、桌面能力和真实长任务仍需按后续计划复核。
+- 剩余风险：P1 的 Model Effort、视觉能力、桌面能力和真实长任务仍需按后续计划复核。
 - 是否允许进入发布：P0 视角允许进入下一步发布前 P1 决策。
 
 ### 2026-05-25 - RC-P1-02 编辑器冲突提示收口
@@ -131,9 +131,21 @@
 - P0 结果：不变，RC-P0-01 到 RC-P0-30 仍为通过。
 - P1 决策：RC-P1-02 已通过；保存请求携带 `base_hash`，后端返回 `409 Conflict` 时前端显示冲突对话框，用户可选择重新加载外部版本或保留当前未保存内容。
 - 失败项：无。
-- 修复提交：待本轮提交。
+- 修复提交：`151de1f fix: handle workspace save conflicts in frontend`。
 - 剩余风险：RC-P1-01、RC-P1-03 到 RC-P1-08 仍需继续处理或决策。
 - 验证：`npm run build`、`npm run build:embed`、`npm run lint`、`go test -count=1 ./internal/app -run "Test.*Workspace"`、`git diff --check`。
+
+### 2026-05-25 - RC-P1-01 Agent Review 大文件与二进制安全收口
+
+- 执行人：Codex。
+- 环境：Windows 本机，后端 Review handler 定向测试和前端构建。
+- Provider：本项不需要真实 Provider。
+- P0 结果：不变，RC-P0-01 到 RC-P0-30 仍为通过。
+- P1 决策：RC-P1-01 已通过；`/api/review/diff` 不再把二进制、大文件或疑似敏感文件当文本返回，`/api/review/apply` 在采纳前统一拦截这些文件，前端 Review 弹窗展示明确不可预览/不可采纳原因。
+- 失败项：无。
+- 修复提交：本轮提交记录 Agent Review 大文件与二进制安全修复。
+- 剩余风险：RC-P1-03 到 RC-P1-08 仍需继续处理或决策。
+- 验证：`go test -count=1 ./internal/app -run "TestHandleReview"`、`go test -count=1 ./internal/app -run "TestHandleReview|TestWebGitSummary|TestHandleGitDiff"`、`npm run build`、`npm run lint`、`npm run build:embed`、`git diff --check`。
 
 ## 验收记录模板
 
