@@ -99,7 +99,8 @@ Alaric 当前已经具备本地编程智能体的大部分基础能力，包括 
 - 已完成第四切片：新增 `/api/github/comment/start`，把一条评论待办候选转换为本地任务，并复用 `/api/start` 的执行、验证、有限重试和最终报告闭环；该入口返回 `remote_write=false`，不推送、不回复评论、不更新 PR。
 - 已完成第五切片：Agent 面板新增 PR 评论待办轻量入口，可刷新评论候选并启动本地处理任务，事件流接回主会话。
 - 已完成第六切片：新增 `/api/github/pr/update` 和 `/api/github/pr/comment` 后端审批入口；默认 dry-run 预览，只有 `confirm=true` 才允许通过 `gh` 更新 PR 或发布/回复评论。
-- 阶段二后端闭环已完成；后续如果继续优化产品体验，可补一个轻量前端确认入口，把 PR 写入预览和确认动作接入 Agent 面板。
+- 已完成第七切片：Agent 面板新增 PR 写入审批折叠入口，可预览 PR 更新、PR 普通评论和行内 review comment 回复，并在二次确认后调用 `confirm=true`。
+- 阶段二 GitHub / PR 产品闭环已完成；后续可做真实 GitHub 仓库人工验收，或进入阶段三桌面能力闭环。
 
 ### 验收标准
 

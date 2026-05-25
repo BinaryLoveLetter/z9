@@ -2,6 +2,7 @@ import { Play } from 'lucide-react'
 import Skeleton from '../common/Skeleton'
 import AgentReviewModal from './agents/AgentReviewModal'
 import AgentThreadList from './agents/AgentThreadList'
+import GitHubPRWritePanel from './agents/GitHubPRWritePanel'
 import GitHubReviewTasks from './agents/GitHubReviewTasks'
 import { useAgentsTab } from './agents/useAgentsTab'
 import { useGitHubReviewTasks } from './agents/useGitHubReviewTasks'
@@ -64,6 +65,8 @@ export default function AgentsTab() {
         onRefresh={githubReview.load}
         onStart={githubReview.startTask}
       />
+
+      <GitHubPRWritePanel tasks={githubReview.comments?.tasks || []} />
 
       <div className="flex items-center justify-between mb-2">
         <span className="text-xs font-medium" style={{ color: 'var(--text)' }}>Agent 线程</span>
