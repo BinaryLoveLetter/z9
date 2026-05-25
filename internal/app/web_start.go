@@ -27,38 +27,45 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 6*1024*1024))
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		webHTTPError(w, err, http.StatusBadRequest)
 		return
 	}
 
 	var req webStartRequest
 	if err := json.Unmarshal(body, &req); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		webHTTPError(w, err, http.StatusBadRequest)
 		return
 	}
+	resp, err := s.startWebRun(r.Context(), req)
+	if err != nil {
+		webHTTPError(w, err, http.StatusInternalServerError)
+		return
+	}
+	webJSON(w, http.StatusOK, resp)
+}
+
+func (s *webServer) startWebRun(requestCtx context.Context, req webStartRequest) (webStartResponse, error) {
 	if req.SessionID == "" {
 		sessionID, err := s.ensureWebSession("")
 		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
+			return webStartResponse{}, err
 		}
 		req.SessionID = sessionID
 	} else {
 		sessionID, err := s.ensureWebSession(req.SessionID)
 		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
-			return
+			return webStartResponse{}, err
 		}
 		req.SessionID = sessionID
 	}
 
-	traceID := webTraceID(r.Context())
+	traceID := webTraceID(requestCtx)
 	slog.Info("web.start.received",
 		"trace_id", traceID,
 		"session_id", req.SessionID,
 		"message", vault.ScrubSecrets(req.Message),
 	)
-	req = s.prepareWebStartImageRequest(r.Context(), req)
+	req = s.prepareWebStartImageRequest(requestCtx, req)
 
 	ws := s.getSession(req.SessionID)
 	ws.mu.Lock()
@@ -73,6 +80,11 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 	runID := webRunIDForRequest(reqID)
 	if plan.metadata == nil {
 		plan.metadata = map[string]any{}
+	}
+	for key, val := range req.startMetadata {
+		if _, exists := plan.metadata[key]; !exists {
+			plan.metadata[key] = val
+		}
 	}
 	plan.metadata["request_id"] = reqID
 	plan.metadata["run_id"] = runID
@@ -132,8 +144,6 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 		pr.appendEvent(webStatusEvent(req.SessionID, ws, false, nil))
 		pr.done.Store(true)
 
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]string{"request_id": reqID, "run_id": runID, "session_id": req.SessionID})
 		slog.Info("web.start.created",
 			"trace_id", traceID,
 			"request_id", reqID,
@@ -141,7 +151,7 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 			"session_id", req.SessionID,
 			"run_harness", false,
 		)
-		return
+		return webStartResponse{RequestID: reqID, RunID: runID, SessionID: req.SessionID}, nil
 	}
 
 	h, _, err := s.createWebHarness(&req.SessionID, s.app.Config.MaxTurns)
@@ -159,8 +169,7 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 		pr.appendFinalReport("failed", release.Checklist{}, 0, err.Error())
 		s.requests.Delete(reqID)
 		cancel()
-		http.Error(w, err.Error(), http.StatusInternalServerError)
-		return
+		return webStartResponse{}, err
 	}
 	h.SetPermissionRequester(newWebPermissionBrokerWithServer(s, reqID, req.SessionID, pr, ws, s.app.DB))
 	pr.appendTaskRunStatus("executing", "正在执行任务", nil)
@@ -250,8 +259,6 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 		forwardWebHarnessEventsWithState(ctx, h, req.SessionID, ws, pr, s, toolCalls)
 	})
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]string{"request_id": reqID, "run_id": runID, "session_id": req.SessionID})
 	slog.Info("web.start.created",
 		"trace_id", traceID,
 		"request_id", reqID,
@@ -259,6 +266,7 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 		"session_id", req.SessionID,
 		"run_harness", true,
 	)
+	return webStartResponse{RequestID: reqID, RunID: runID, SessionID: req.SessionID}, nil
 }
 
 func forwardWebHarnessEvents(ctx context.Context, h webHarnessRunner, sessionID string, ws *webSession, pr *pollRequest, s *webServer) {

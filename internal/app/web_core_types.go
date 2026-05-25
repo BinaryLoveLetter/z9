@@ -79,11 +79,19 @@ type webStartRequest struct {
 	GoalStepID string          `json:"goal_step_id,omitempty"`
 	Source     string          `json:"source,omitempty"`
 	Images     []webStartImage `json:"images,omitempty"`
+
+	startMetadata map[string]any
 }
 
 type webStartImage struct {
 	URL    string `json:"url"`
 	Detail string `json:"detail,omitempty"`
+}
+
+type webStartResponse struct {
+	RequestID string `json:"request_id"`
+	RunID     string `json:"run_id"`
+	SessionID string `json:"session_id"`
 }
 
 type webHarnessRunner interface {

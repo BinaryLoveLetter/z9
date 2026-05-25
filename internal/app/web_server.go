@@ -56,6 +56,7 @@ func (s *webServer) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/github/status", s.handleGitHubStatus)
 	mux.HandleFunc("/api/github/checks", s.handleGitHubChecks)
 	mux.HandleFunc("/api/github/comments", s.handleGitHubComments)
+	mux.HandleFunc("/api/github/comment/start", s.handleGitHubCommentStart)
 	mux.HandleFunc("/api/automations", s.handleAutomations)
 	mux.HandleFunc("/api/automation", s.handleAutomation)
 	mux.HandleFunc("/api/hooks/github", s.handleGitHubHook)

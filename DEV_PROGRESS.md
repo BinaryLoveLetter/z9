@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-26。
 - 当前阶段：Release Candidate 上线验收阶段。
-- 最新完成：Codex 差距补齐阶段二 GitHub / PR 闭环第三切片已完成；新增 `/api/github/comments`，只读拉取当前分支 PR 的普通评论、review 摘要和行内 review comments，并转成本地待办候选。此前阶段二的 GitHub 状态预检、PR dry-run 和 CI checks 只读查询均已完成。
+- 最新完成：Codex 差距补齐阶段二 GitHub / PR 闭环第四切片已完成；新增 `/api/github/comment/start`，可把 PR review comment 待办候选转换为本地任务并复用 `/api/start` 执行、验证和最终报告闭环。此前阶段二的 GitHub 状态预检、PR dry-run、CI checks 只读查询和 PR comments 只读拉取均已完成。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
 - 待办暂缓：RC-P1-07 桌面能力仍暂缓。
-- 下一步建议：继续阶段二 GitHub / PR 闭环，下一切片做“处理评论”执行路径，先把一条待办候选转换为本地任务 prompt，再复用现有执行、验证和最终报告闭环。
+- 下一步建议：继续阶段二 GitHub / PR 闭环，下一切片做前端轻量触发入口或 PR 更新/回复评论审批闭环；所有远端写操作仍必须显式审批。
 
 ## 当前计划进度
 
@@ -26,6 +26,27 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-26 - Codex 差距补齐阶段二切片：PR 评论转本地任务执行入口
+#### Completed
+- 新增 `/api/github/comment/start`，接收 `/api/github/comments` 返回的 task candidate，并转换为普通本地任务执行。
+- 抽出 `startWebRun`，让 `/api/start` 和 PR 评论任务入口共用同一套 session、run id、SSE/poll 事件、自动验证、有限重试和最终报告逻辑。
+- 新增 dry-run 模式，只生成规范化后的本地任务 prompt，不启动执行。
+- 增加路径校验：评论关联文件必须通过工作区相对路径校验，拒绝 `../` 等路径逃逸输入。
+- 任务 prompt 明确安全边界：本轮只做本地读取、修改、验证和最终报告，不推送、不回复远端评论、不更新 PR，除非用户后续明确批准。
+- 返回 `remote_write=false`，为前端和后续审批链路明确该入口不会执行 GitHub 远端写操作。
+
+#### Verification
+- `go test -count=1 ./internal/app -run "TestHandleGitHubCommentStart|TestHandleStartRejectsOversizedBody|TestHandleStartReplacesStaleSessionID"`
+- `go test -count=1 ./internal/git -run "TestCheckGitHubReviewComments|TestParseGitHubReviewCommentItems"`
+
+#### Current position
+- Codex 差距补齐阶段二已完成四个切片：GitHub / PR 预检与 dry-run、GitHub CI checks 只读查询、PR review comments 只读拉取、PR 评论转本地任务执行入口。
+- 阶段二剩余任务：前端轻量触发入口、PR 更新和回复评论审批闭环。
+- 下一步建议：先做前端轻量入口，让用户能从评论待办直接启动本地处理任务；随后再做回复评论、更新 PR 描述、推送等远端写操作的审批链路。
+
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码、cookie、Bearer value 或 private value；PR 评论任务入口不会执行远端写操作。
 
 ### 2026-05-26 - Codex 差距补齐阶段二切片：PR review comments 只读拉取
 #### Completed

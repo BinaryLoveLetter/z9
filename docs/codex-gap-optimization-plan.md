@@ -96,8 +96,9 @@ Alaric 当前已经具备本地编程智能体的大部分基础能力，包括 
 - 已完成第一切片：`/api/git/pr` 支持 `dry_run`，只生成手动 PR URL 和预检 payload，不执行 commit、push 或 `gh pr create`。
 - 已完成第二切片：新增 `/api/github/checks`，通过 `gh pr view --json statusCheckRollup` 只读获取当前分支 PR 的 checks 状态，归一化为通过、失败、等待、跳过和无检查。
 - 已完成第三切片：新增 `/api/github/comments`，只读拉取 PR 普通评论、review 摘要和行内 review comments，并转成本地待办候选。
-- 未完成：“处理评论”执行路径、PR 更新和回复评论审批。
-- 下一步建议：继续做“处理评论”执行路径，先把一条待办候选转换为本地任务 prompt，再复用现有执行、验证和最终报告闭环。
+- 已完成第四切片：新增 `/api/github/comment/start`，把一条评论待办候选转换为本地任务，并复用 `/api/start` 的执行、验证、有限重试和最终报告闭环；该入口返回 `remote_write=false`，不推送、不回复评论、不更新 PR。
+- 未完成：前端轻量触发入口、PR 更新和回复评论审批。
+- 下一步建议：先做前端轻量入口，让用户能从评论待办直接启动本地处理任务；随后再做远端写操作审批闭环。
 
 ### 验收标准
 
