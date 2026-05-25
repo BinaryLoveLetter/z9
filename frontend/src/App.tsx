@@ -14,21 +14,10 @@ import AppDialogContainer from './components/common/AppDialog'
 import OnboardingWizard from './components/chat/OnboardingWizard'
 import { useKeyboardShortcuts } from './hooks/useKeyboard'
 import ErrorBoundary from './components/common/ErrorBoundary'
-import { ensureAuthCookie } from './services/auth'
+import AuthGate from './components/auth/AuthGate'
 
 export default function App() {
   const theme = useSettingsStore((s) => s.theme)
-  const loadFromServer = useSettingsStore((s) => s.loadFromServer)
-  const setIsMobile = useSettingsStore((s) => s.setIsMobile)
-  const isMobile = useSettingsStore((s) => s.isMobile)
-  const mobileSidebarOpen = useSettingsStore((s) => s.mobileSidebarOpen)
-  const mobileInspectorOpen = useSettingsStore((s) => s.mobileInspectorOpen)
-  const setMobileSidebarOpen = useSettingsStore((s) => s.setMobileSidebarOpen)
-  const setMobileInspectorOpen = useSettingsStore((s) => s.setMobileInspectorOpen)
-  const zenMode = useSettingsStore((s) => s.zenMode)
-  const workbenchEnabled = useSettingsStore((s) => s.workbenchEnabled)
-  const leftPanelVisible = useSettingsStore((s) => s.leftPanelVisible)
-  const rightPanelVisible = useSettingsStore((s) => s.rightPanelVisible)
   const themeAuto = useSettingsStore((s) => s.themeAuto)
   const toggleTheme = useSettingsStore((s) => s.toggleTheme)
 
@@ -51,9 +40,29 @@ export default function App() {
     return () => mq.removeEventListener('change', apply)
   }, [themeAuto, toggleTheme])
 
+  return (
+    <AuthGate>
+      <AuthenticatedApp />
+    </AuthGate>
+  )
+}
+
+function AuthenticatedApp() {
+  const loadFromServer = useSettingsStore((s) => s.loadFromServer)
+  const setIsMobile = useSettingsStore((s) => s.setIsMobile)
+  const isMobile = useSettingsStore((s) => s.isMobile)
+  const mobileSidebarOpen = useSettingsStore((s) => s.mobileSidebarOpen)
+  const mobileInspectorOpen = useSettingsStore((s) => s.mobileInspectorOpen)
+  const setMobileSidebarOpen = useSettingsStore((s) => s.setMobileSidebarOpen)
+  const setMobileInspectorOpen = useSettingsStore((s) => s.setMobileInspectorOpen)
+  const zenMode = useSettingsStore((s) => s.zenMode)
+  const workbenchEnabled = useSettingsStore((s) => s.workbenchEnabled)
+  const leftPanelVisible = useSettingsStore((s) => s.leftPanelVisible)
+  const rightPanelVisible = useSettingsStore((s) => s.rightPanelVisible)
+
   // Load settings from server file on mount + auto-refresh every 30s
   useEffect(() => {
-    ensureAuthCookie().finally(() => loadFromServer())
+    loadFromServer()
     const timer = setInterval(loadFromServer, 30000)
     return () => clearInterval(timer)
   }, [loadFromServer])

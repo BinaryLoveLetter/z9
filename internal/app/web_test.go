@@ -2342,15 +2342,20 @@ func TestCheckAPITokenAllowsStaticAssetsButProtectsAPI(t *testing.T) {
 		t.Fatalf("expected logout to pass without token, got %d", logoutRR.Code)
 	}
 
-	authedReq := httptest.NewRequest(http.MethodGet, "/api/status", nil)
-	authedReq.Header.Set("Authorization", "Bearer test")
-	authedRR := httptest.NewRecorder()
-	handler.ServeHTTP(authedRR, authedReq)
-	if authedRR.Code != http.StatusNoContent {
-		t.Fatalf("expected authorized API request through, got %d", authedRR.Code)
+	bearerReq := httptest.NewRequest(http.MethodGet, "/api/status", nil)
+	bearerReq.Header.Set("Authorization", "Bearer test")
+	bearerRR := httptest.NewRecorder()
+	handler.ServeHTTP(bearerRR, bearerReq)
+	if bearerRR.Code != http.StatusUnauthorized {
+		t.Fatalf("expected bearer token to be rejected outside auth session, got %d", bearerRR.Code)
 	}
-	if cookie := authedRR.Result().Cookies(); len(cookie) == 0 || cookie[0].Name != webAuthCookieName || !cookie[0].HttpOnly {
-		t.Fatalf("expected HttpOnly auth cookie, got %#v", cookie)
+
+	sessionReq := httptest.NewRequest(http.MethodPost, "/api/auth/session", nil)
+	sessionReq.Header.Set("Authorization", "Bearer test")
+	sessionRR := httptest.NewRecorder()
+	handler.ServeHTTP(sessionRR, sessionReq)
+	if sessionRR.Code != http.StatusNoContent {
+		t.Fatalf("expected auth session bearer request through, got %d", sessionRR.Code)
 	}
 
 	cookieReq := httptest.NewRequest(http.MethodGet, "/api/status", nil)
@@ -2430,8 +2435,8 @@ func TestTerminalRequestAuthorizedUsesCookieToken(t *testing.T) {
 	t.Setenv("ALARIC_API_TOKEN", "test/token value")
 	req := httptest.NewRequest(http.MethodGet, "/api/terminal", nil)
 	req.Header.Set("Authorization", "Bearer test/token value")
-	if !terminalRequestAuthorized(req) {
-		t.Fatalf("expected terminal bearer token to authorize request")
+	if terminalRequestAuthorized(req) {
+		t.Fatalf("terminal bearer token should not authorize request")
 	}
 
 	badReq := httptest.NewRequest(http.MethodGet, "/api/terminal?token=test%2Ftoken%20value", nil)

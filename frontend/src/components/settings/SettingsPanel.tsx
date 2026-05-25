@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { X, Monitor, Zap, Settings, Shield, Eye, Sparkles, Bell, Wrench, GitBranch } from 'lucide-react'
 import { useSettingsStore, type ApprovalMode } from '../../store/settingsStore'
+import { logoutAuthSession } from '../../services/auth'
 
 interface SettingsPanelProps {
   onClose: () => void
@@ -150,12 +151,26 @@ export default function SettingsPanel({ onClose }: SettingsPanelProps) {
         </div>
 
         <div className="px-4 py-3 border-t shrink-0 flex items-center justify-between" style={{ borderColor: 'var(--border)' }}>
-          <span className="text-xs" style={{ color: 'var(--text2)' }}>设置自动保存</span>
-          <button onClick={onClose}
-            className="px-4 py-1.5 rounded text-xs font-medium transition-colors"
-            style={{ background: 'var(--accent)', color: '#fff' }}>
-            完成
+          <button
+            onClick={() => {
+              logoutAuthSession().finally(() => {
+                document.dispatchEvent(new CustomEvent('alaric-auth-logout'))
+                onClose()
+              })
+            }}
+            className="px-3 py-1.5 rounded text-xs transition-colors"
+            style={{ background: 'var(--bg3)', color: 'var(--text2)' }}
+          >
+            退出登录
           </button>
+          <div className="flex items-center gap-3">
+            <span className="text-xs" style={{ color: 'var(--text2)' }}>设置自动保存</span>
+            <button onClick={onClose}
+              className="px-4 py-1.5 rounded text-xs font-medium transition-colors"
+              style={{ background: 'var(--accent)', color: '#fff' }}>
+              完成
+            </button>
+          </div>
         </div>
       </div>
     </div>

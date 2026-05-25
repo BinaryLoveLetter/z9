@@ -4164,3 +4164,25 @@
 - 剩余可选收口：在确认旧用户迁移完成后，彻底移除旧版 `alaric_token` 读取与 Bearer fallback；如果产品需要，可在 UI 上接入显式退出按钮。
 #### Secret handling
 - 本轮未写入任何真实 API key、token、密码或 private value。
+
+### 2026-05-25 - Web Auth 最终态收口：业务链路 Cookie-only
+#### Completed
+- 前端移除旧版 `alaric_token` 的 `sessionStorage` / `localStorage` 读取、自动迁移和业务请求 Bearer fallback。
+- 新增轻量登录门禁，用户输入访问 Token 后仅通过 `/api/auth/session` 换取 HttpOnly cookie；后续 API、SSE、settings 和 Terminal 均走同源 cookie。
+- 后端收紧认证边界：Bearer token 只允许用于 `/api/auth/session`，普通 API 和 Terminal WebSocket 不再接受 Bearer header。
+- 设置面板接入“退出登录”，调用 `/api/auth/logout` 清除 cookie 并回到登录门禁。
+- 更新 fallback 页面提示与认证测试，覆盖普通 API Bearer 被拒、auth session Bearer 放行、cookie API 放行、Terminal Bearer 被拒和 cookie 认证进入升级链路。
+#### Verification
+- `npm run build`
+- `go test -count=1 ./internal/app -run "Test(CheckAPITokenAllowsStaticAssetsButProtectsAPI|HandleAuthSessionSetsHttpOnlyCookie|HandleAuthLogoutClearsCookie|TerminalRequestAuthorizedUsesCookieToken)$"`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `npm run build:embed`
+- 真实服务 smoke：未认证 `/api/status` 返回 401；`/api/auth/session` 返回 200 并设置 cookie；cookie 访问 `/api/status` 返回 200；Bearer 访问普通 API 返回 401；Bearer 访问 Terminal 返回 401；cookie 访问 Terminal 通过认证层并进入 WebSocket 升级器；`/api/auth/logout` 返回 200 并清 cookie。
+- `git diff --check`
+- 差异敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+#### Current position
+- Web Auth 迁移已完成最终态收口：业务链路为 cookie-only，Bearer 只作为一次性登录换 cookie 的输入，不再作为普通 API 或 WebSocket 兼容认证方式。
+- 当前无此认证迁移计划内剩余项；后续可选优化是为登录门禁增加更完整的错误状态和审计日志，但不影响正常使用闭环。
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或 private value。

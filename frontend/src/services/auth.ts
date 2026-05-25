@@ -1,23 +1,24 @@
-import { clearLegacyAuthToken, readAuthToken, syncAuthCookie } from '../utils/storage'
-
-export async function ensureAuthCookie(): Promise<void> {
-  await syncAuthCookie()
+export async function fetchWithAuth(input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
+  const res = await fetch(input, { ...init, credentials: 'same-origin' })
+  if (res.status === 401) {
+    document.dispatchEvent(new CustomEvent('alaric-auth-logout'))
+  }
+  return res
 }
 
-export async function fetchWithAuth(input: RequestInfo | URL, init: RequestInit = {}): Promise<Response> {
-  const first = await fetch(input, { ...init, credentials: 'same-origin' })
-  if (first.status !== 401) return first
-
-  const token = readAuthToken()
-  if (!token) return first
-
-  await syncAuthCookie()
-  const headers = new Headers(init.headers)
-  headers.set('Authorization', `Bearer ${token}`)
-  return fetch(input, { ...init, headers, credentials: 'same-origin' })
+export async function loginAuthSession(token: string): Promise<boolean> {
+  const trimmed = token.trim()
+  if (!trimmed) return false
+  const res = await fetch('/api/auth/session', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${trimmed}` },
+    credentials: 'same-origin',
+  })
+  if (!res.ok) return false
+  const data = await res.json().catch(() => null) as { cookie?: boolean } | null
+  return data?.cookie === true
 }
 
 export async function logoutAuthSession(): Promise<void> {
-  clearLegacyAuthToken()
   await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {})
 }

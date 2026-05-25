@@ -96,7 +96,7 @@ func terminalRequestAuthorized(r *http.Request) bool {
 	if token == "" {
 		return isLocalhost(r)
 	}
-	if requestHasAPIToken(r, token) {
+	if requestHasAuthCookie(r, token) {
 		return true
 	}
 	return false

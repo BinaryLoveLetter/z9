@@ -33,12 +33,19 @@ func apiToken() string {
 	return strings.TrimSpace(os.Getenv("ALARIC_API_TOKEN"))
 }
 
-func requestHasAPIToken(r *http.Request, token string) bool {
+func requestHasBearerAPIToken(r *http.Request, token string) bool {
 	if token == "" || r == nil {
 		return false
 	}
 	if subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), []byte("Bearer "+token)) == 1 {
 		return true
+	}
+	return false
+}
+
+func requestHasAuthCookie(r *http.Request, token string) bool {
+	if token == "" || r == nil {
+		return false
 	}
 	cookie, err := r.Cookie(webAuthCookieName)
 	if err == nil && subtle.ConstantTimeCompare([]byte(cookie.Value), []byte(token)) == 1 {
@@ -110,10 +117,11 @@ func checkAPIToken(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		if requestHasAPIToken(r, token) || (r.URL.Path == "/api/terminal" && terminalRequestAuthorized(r)) {
-			if r.URL.Path != "/api/auth/session" && r.Header.Get("Authorization") == "Bearer "+token {
-				setAuthCookie(w, r, token)
-			}
+		if r.URL.Path == "/api/auth/session" && requestHasBearerAPIToken(r, token) {
+			next.ServeHTTP(w, r)
+			return
+		}
+		if requestHasAuthCookie(r, token) || (r.URL.Path == "/api/terminal" && terminalRequestAuthorized(r)) {
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -133,7 +141,7 @@ func (s *webServer) handleAuthSession(w http.ResponseWriter, r *http.Request) {
 		webJSON(w, http.StatusOK, map[string]any{"ok": true, "auth": "disabled"})
 		return
 	}
-	if !requestHasAPIToken(r, token) {
+	if !requestHasBearerAPIToken(r, token) {
 		webJSON(w, http.StatusUnauthorized, map[string]any{"ok": false, "error": "unauthorized"})
 		return
 	}

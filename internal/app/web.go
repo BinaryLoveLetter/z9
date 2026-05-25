@@ -1,4 +1,4 @@
-﻿package app
+package app
 
 const secureChatPageFallback = `<!doctype html>
 <html lang="zh-CN">
@@ -12,7 +12,7 @@ const secureChatPageFallback = `<!doctype html>
 <main class="fallback-shell">
 <h1>Alaric 前端资源未构建</h1>
 <p>当前没有找到已构建的前端资源。请在仓库根目录运行 <code>cd frontend && npm run build:embed</code> 后重新启动 Web 服务。</p>
-<p>后端服务仍可用，接口调用请使用 <code>Authorization: Bearer</code> 请求头。</p>
+<p>后端服务仍可用，请先通过 <code>/api/auth/session</code> 换取 HttpOnly Cookie 后再调用受保护接口。</p>
 </main>
 </body>
 </html>

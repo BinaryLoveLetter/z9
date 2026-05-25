@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, useCallback } from 'react'
 import type { Terminal as ITerminal } from '@xterm/xterm'
 import { X, RefreshCw } from 'lucide-react'
 import { useSettingsStore } from '../../store/settingsStore'
-import { syncAuthCookie } from '../../utils/storage'
 
 export default function TerminalPanel() {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -95,7 +94,7 @@ export default function TerminalPanel() {
       term.writeln('')
 
       termRef.current = term
-      syncAuthCookie().finally(() => connect())
+      connect()
     }).catch(() => {
       if (containerRef.current) {
         containerRef.current.textContent = '终端模块加载失败，请检查网络连接后刷新页面'
