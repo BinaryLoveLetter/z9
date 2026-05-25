@@ -3998,3 +3998,23 @@
 - 剩余未完成项：第 21 项结构化日志和 requestId 追踪。
 #### Secret handling
 - 本轮未写入任何真实 API key、token、密码或 private value。
+
+### 2026-05-25 - 可观测性收口：结构化日志与 trace_id
+#### Completed
+- 新增 Web `trace_id` 中间件：读取/校验 `X-Trace-ID`，非法或缺失时生成 UUID，写入请求 context 和响应头。
+- Web 请求日志改为 `slog` 结构化字段，记录 `trace_id`、method、path、status、bytes、duration_ms 和 remote，便于跨请求排查。
+- 将 Web start、Agent、terminal、permission、App 插件加载、Agent worktree 清理、Harness 事件/消息持久化、plugin loader、safego panic recovery 等运行时日志切到 `slog`。
+- 前端 API、SSE 和 settings 请求统一附带 `X-Trace-ID`，浏览器侧请求可和后端 `web.request` 日志关联。
+- 新增 trace 中间件测试，覆盖 trace header 透传、context 注入和非法 header 重生。
+#### Verification
+- `npm run build:embed`
+- `go test -count=1 ./internal/app ./internal/agent ./internal/harness ./internal/plugin ./internal/safego`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+- 差异敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+#### Current position
+- 第 21 项结构化日志和 requestId/traceId 追踪已完成一轮实修和全量验证。此前第 19、20 项也已提交，用户列出的 19-21 三项均已闭环。
+- 后续可选优化：把非 Web 的业务日志进一步标准化为固定字段规范，或接入文件/JSON handler 配置；当前上线闭环已具备基础可观测性。
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或 private value。

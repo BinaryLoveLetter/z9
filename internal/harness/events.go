@@ -2,7 +2,7 @@ package harness
 
 import (
 	"fmt"
-	"log"
+	"log/slog"
 	"os"
 	"strings"
 
@@ -56,7 +56,12 @@ func (h *Harness) recordSessionEvent(eventType types.SessionEventType, data any)
 		Type:      eventType,
 		Data:      sanitizeEventData(data),
 	}); err != nil {
-		log.Printf("[harness] record session event failed: %v", err)
+		slog.Error("harness.record_session_event_failed",
+			"session_id", sessionID,
+			"thread_id", threadID,
+			"event_type", string(eventType),
+			"error", err,
+		)
 	}
 }
 

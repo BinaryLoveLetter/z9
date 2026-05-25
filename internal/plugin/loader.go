@@ -2,7 +2,7 @@ package plugin
 
 import (
 	"fmt"
-	"log"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"plugin"
@@ -26,7 +26,11 @@ func LoadFromDir(r *Registry, dir string) int {
 		}
 		path := filepath.Join(dir, entry.Name())
 		if err := LoadFile(r, path, nil); err != nil {
-			log.Printf("[plugin] load %s: %v", entry.Name(), err)
+			slog.Error("plugin.load_failed",
+				"file", entry.Name(),
+				"path", path,
+				"error", err,
+			)
 			continue
 		}
 		count++

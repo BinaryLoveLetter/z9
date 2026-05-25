@@ -4,7 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"log"
+	"log/slog"
 	"strings"
 
 	"github.com/alaric-ai/alaric/internal/types"
@@ -62,7 +62,11 @@ func (pr *pollRequest) resolvePermission(id string, decision types.PermissionDec
 	}
 	if cacheSession && decision.Behavior == "allow" && req.allowSession != nil {
 		if err := req.allowSession(req.sessionKey); err != nil {
-			log.Printf("[permission] save session approval failed: %v", err)
+			slog.Error("web.permission.save_session_approval_failed",
+				"request_id", req.id,
+				"session_key", req.sessionKey,
+				"error", err,
+			)
 		}
 	}
 	pr.appendPermissionResolution(req, decision, cacheSession, "resolved")
@@ -171,7 +175,12 @@ func (b *webPermissionBroker) RequestPermission(ctx context.Context, data types.
 	if b.store != nil && sessionID != "" {
 		allowed, err := b.store.HasSessionPermission(sessionID, key)
 		if err != nil {
-			log.Printf("[permission] load session approval failed: %v", err)
+			slog.Error("web.permission.load_session_approval_failed",
+				"request_id", b.requestID,
+				"session_id", sessionID,
+				"session_key", key,
+				"error", err,
+			)
 		} else if allowed {
 			if b.ws != nil {
 				b.ws.allowPermission(key)

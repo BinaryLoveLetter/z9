@@ -6,7 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
+	"log/slog"
 	"math"
 	"os"
 	"os/exec"
@@ -193,7 +193,10 @@ func New(cfg *config.Config) (*App, error) {
 	app.PluginRegistry = alaricplugin.NewRegistry()
 	for _, p := range cfg.PluginLoad {
 		if err := alaricplugin.LoadFile(app.PluginRegistry, p, nil); err != nil {
-			log.Printf("[app] plugin load %s: %v", p, err)
+			slog.Error("app.plugin_load_failed",
+				"path", p,
+				"error", err,
+			)
 		}
 	}
 	// 将插件工具注入到 ToolExecutor

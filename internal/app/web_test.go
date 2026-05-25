@@ -2360,6 +2360,41 @@ func TestHandleIndexDoesNotSetWildcardCORS(t *testing.T) {
 	}
 }
 
+func TestTraceRequestsSetsAndPropagatesTraceID(t *testing.T) {
+	handler := traceRequests(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if got := webTraceID(r.Context()); got != "trace-test-1" {
+			t.Fatalf("context trace id = %q", got)
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	req := httptest.NewRequest(http.MethodGet, "/api/status", nil)
+	req.Header.Set(webTraceHeader, "trace-test-1")
+	rr := httptest.NewRecorder()
+	handler.ServeHTTP(rr, req)
+	if rr.Code != http.StatusNoContent {
+		t.Fatalf("expected 204, got %d", rr.Code)
+	}
+	if got := rr.Header().Get(webTraceHeader); got != "trace-test-1" {
+		t.Fatalf("trace header = %q", got)
+	}
+}
+
+func TestTraceRequestsRejectsUnsafeTraceIDHeader(t *testing.T) {
+	handler := traceRequests(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if got := webTraceID(r.Context()); got == "" || got == "bad trace" {
+			t.Fatalf("expected regenerated trace id, got %q", got)
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	req := httptest.NewRequest(http.MethodGet, "/api/status", nil)
+	req.Header.Set(webTraceHeader, "bad trace")
+	rr := httptest.NewRecorder()
+	handler.ServeHTTP(rr, req)
+	if got := rr.Header().Get(webTraceHeader); got == "" || got == "bad trace" {
+		t.Fatalf("expected safe regenerated trace header, got %q", got)
+	}
+}
+
 func TestSecurityHeadersUseStrictDefaultCSP(t *testing.T) {
 	handler := securityHeaders(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)

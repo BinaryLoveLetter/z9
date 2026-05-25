@@ -16,7 +16,7 @@ import (
 // NewTestHandler returns the web handler for testing without starting a server.
 func NewTestHandler(a *App, cfg *config.Config) http.Handler {
 	srv := newWebServer(a, cfg)
-	return rateLimitRequests(checkAPIToken(securityHeaders(srv.routes())))
+	return traceRequests(rateLimitRequests(checkAPIToken(securityHeaders(srv.routes()))))
 }
 
 func newWebServer(a *App, cfg *config.Config) *webServer {

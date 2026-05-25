@@ -3,7 +3,7 @@ package harness
 import (
 	"context"
 	"fmt"
-	"log"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"sort"
@@ -879,7 +879,12 @@ func (h *Harness) persistMessages() {
 			msg.SessionID = sessionID
 		}
 		if err := h.state.DB.SaveMessage(&msg); err != nil {
-			log.Printf("[harness] persist message %s failed: %v", msg.ID, err)
+			slog.Error("harness.persist_message_failed",
+				"session_id", h.state.SessionID,
+				"message_id", msg.ID,
+				"role", string(msg.Role),
+				"error", err,
+			)
 		}
 	}
 

@@ -3,7 +3,7 @@ package agent
 import (
 	"context"
 	"fmt"
-	"log"
+	"log/slog"
 	"strings"
 	"sync"
 	"time"
@@ -212,7 +212,11 @@ func (o *Orchestrator) Spawn(
 		defer func() {
 			if needsCleanup && wtPath != "" {
 				if err := o.worktreeMgr.Remove(wtPath); err != nil {
-					log.Printf("[agent] worktree cleanup failed for %s: %v", threadID, err)
+					slog.Error("agent.worktree_cleanup_failed",
+						"thread_id", threadID,
+						"worktree_path", wtPath,
+						"error", err,
+					)
 				}
 			}
 		}()
@@ -584,7 +588,11 @@ func (o *Orchestrator) SpawnSync(
 		defer func() {
 			if syncNeedsCleanup {
 				if rmErr := o.worktreeMgr.Remove(wtPath); rmErr != nil {
-					log.Printf("[agent] worktree cleanup failed for %s: %v", threadID, rmErr)
+					slog.Error("agent.worktree_cleanup_failed",
+						"thread_id", threadID,
+						"worktree_path", wtPath,
+						"error", rmErr,
+					)
 				}
 			}
 		}()

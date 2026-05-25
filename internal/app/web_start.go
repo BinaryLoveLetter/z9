@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"log"
+	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -51,7 +51,12 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 		req.SessionID = sessionID
 	}
 
-	log.Printf("[start] session=%s msg=%q", req.SessionID, vault.ScrubSecrets(req.Message))
+	traceID := webTraceID(r.Context())
+	slog.Info("web.start.received",
+		"trace_id", traceID,
+		"session_id", req.SessionID,
+		"message", vault.ScrubSecrets(req.Message),
+	)
 
 	ws := s.getSession(req.SessionID)
 	ws.mu.Lock()
@@ -106,13 +111,22 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 
 		w.Header().Set("Content-Type", "application/json")
 		json.NewEncoder(w).Encode(map[string]string{"request_id": reqID, "session_id": req.SessionID})
-		log.Printf("[start] created req=%s", reqID)
+		slog.Info("web.start.created",
+			"trace_id", traceID,
+			"request_id", reqID,
+			"session_id", req.SessionID,
+			"run_harness", false,
+		)
 		return
 	}
 
 	h, _, err := s.createWebHarness(&req.SessionID, s.app.Config.MaxTurns)
 	if err != nil {
-		log.Printf("[start] NewHarness error: %v", err)
+		slog.Error("web.start.new_harness_failed",
+			"trace_id", traceID,
+			"session_id", req.SessionID,
+			"error", err,
+		)
 		s.recordRuntimeLog("error", err.Error())
 		if stepEvt := s.finishGoalStepRun(plan.metadata, err); stepEvt != nil {
 			pr.appendEvent(stepEvt)
@@ -127,7 +141,11 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 	safego.Go("web.start_request", func() {
 		defer func() {
 			pr.done.Store(true)
-			log.Printf("[start] req=%s done", reqID)
+			slog.Info("web.start.done",
+				"trace_id", traceID,
+				"request_id", reqID,
+				"session_id", req.SessionID,
+			)
 		}()
 
 		safego.Go("web.harness_run", func() {
@@ -191,7 +209,12 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]string{"request_id": reqID, "session_id": req.SessionID})
-	log.Printf("[start] created req=%s", reqID)
+	slog.Info("web.start.created",
+		"trace_id", traceID,
+		"request_id", reqID,
+		"session_id", req.SessionID,
+		"run_harness", true,
+	)
 }
 
 func forwardWebHarnessEvents(ctx context.Context, h webHarnessRunner, sessionID string, ws *webSession, pr *pollRequest, s *webServer) {

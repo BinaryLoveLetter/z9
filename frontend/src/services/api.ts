@@ -1,10 +1,11 @@
 import { readAuthToken } from '../utils/storage'
+import { withTraceHeader } from '../utils/trace'
 
 const API_BASE = '/api'
 
 async function request<T = unknown>(method: string, path: string, body?: unknown): Promise<T> {
   const token = readAuthToken()
-  const headers: Record<string, string> = { 'Content-Type': 'application/json' }
+  const headers: Record<string, string> = withTraceHeader({ 'Content-Type': 'application/json' })
   if (token) headers['Authorization'] = `Bearer ${token}`
   const res = await fetch(`${API_BASE}${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined })
   if (!res.ok) {
@@ -38,7 +39,7 @@ export const api = {
     const token = readAuthToken()
     const fd = new FormData()
     Object.entries(body).forEach(([k, v]) => fd.append(k, v))
-    const res = await fetch(`${API_BASE}${path}`, { method: 'POST', headers: token ? { Authorization: `Bearer ${token}` } : {}, body: fd })
+    const res = await fetch(`${API_BASE}${path}`, { method: 'POST', headers: withTraceHeader(token ? { Authorization: `Bearer ${token}` } : {}), body: fd })
     return res.json()
   },
 }

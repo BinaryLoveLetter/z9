@@ -2,7 +2,7 @@ package safego
 
 import (
 	"fmt"
-	"log"
+	"log/slog"
 	"runtime/debug"
 )
 
@@ -17,7 +17,11 @@ func Go(name string, fn func()) {
 // Recover logs a panic with stack information. It is intended for goroutine entrypoints.
 func Recover(name string) {
 	if r := recover(); r != nil {
-		log.Printf("[panic] goroutine %s recovered: %v\n%s", name, r, debug.Stack())
+		slog.Error("goroutine.panic_recovered",
+			"goroutine", name,
+			"panic", r,
+			"stack", string(debug.Stack()),
+		)
 	}
 }
 
@@ -25,7 +29,11 @@ func Recover(name string) {
 func RecoverFunc(name string, onPanic func(error)) {
 	if r := recover(); r != nil {
 		err := fmt.Errorf("goroutine %s panic: %v", name, r)
-		log.Printf("[panic] %v\n%s", err, debug.Stack())
+		slog.Error("goroutine.panic_recovered",
+			"goroutine", name,
+			"error", err,
+			"stack", string(debug.Stack()),
+		)
 		if onPanic != nil {
 			onPanic(err)
 		}

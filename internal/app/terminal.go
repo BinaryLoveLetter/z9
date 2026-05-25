@@ -2,7 +2,7 @@ package app
 
 import (
 	"io"
-	"log"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"os"
@@ -44,7 +44,10 @@ func (s *webServer) handleTerminal(w http.ResponseWriter, r *http.Request) {
 
 	conn, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
-		log.Printf("[terminal] upgrade: %v", err)
+		slog.Error("web.terminal.upgrade_failed",
+			"trace_id", webTraceID(r.Context()),
+			"error", err,
+		)
 		return
 	}
 	defer conn.Close()
@@ -62,7 +65,11 @@ func (s *webServer) handleTerminal(w http.ResponseWriter, r *http.Request) {
 	stderr, _ := cmd.StderrPipe()
 
 	if err := cmd.Start(); err != nil {
-		log.Printf("[terminal] start: %v", err)
+		slog.Error("web.terminal.start_failed",
+			"trace_id", webTraceID(r.Context()),
+			"workdir", cmd.Dir,
+			"error", err,
+		)
 		conn.WriteMessage(websocket.TextMessage, []byte("Terminal start failed: "+err.Error()+"\r\n"))
 		return
 	}

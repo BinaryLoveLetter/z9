@@ -3,7 +3,7 @@ package app
 import (
 	"encoding/json"
 	"fmt"
-	"log"
+	"log/slog"
 	"net/http"
 	"strings"
 	"time"
@@ -14,7 +14,7 @@ import (
 	"github.com/google/uuid"
 )
 
-func writeAgentError(w http.ResponseWriter, status int, userMessage string, err error) {
+func writeAgentError(r *http.Request, w http.ResponseWriter, status int, userMessage string, err error) {
 	if status == 0 {
 		status = http.StatusInternalServerError
 	}
@@ -22,7 +22,12 @@ func writeAgentError(w http.ResponseWriter, status int, userMessage string, err 
 		userMessage = "agent request failed"
 	}
 	if err != nil {
-		log.Printf("[web_agent] %s: %v", userMessage, err)
+		slog.Error("web.agent.error",
+			"trace_id", webTraceID(r.Context()),
+			"status", status,
+			"user_message", userMessage,
+			"error", err,
+		)
 	}
 	w.WriteHeader(status)
 	json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": userMessage})
@@ -36,16 +41,16 @@ func (s *webServer) handleAgentThreads(w http.ResponseWriter, r *http.Request) {
 	}
 	sessionID := strings.TrimSpace(r.URL.Query().Get("session_id"))
 	if sessionID == "" {
-		writeAgentError(w, http.StatusBadRequest, "session_id required", nil)
+		writeAgentError(r, w, http.StatusBadRequest, "session_id required", nil)
 		return
 	}
 	if s.app == nil || s.app.DB == nil {
-		writeAgentError(w, http.StatusServiceUnavailable, "agent storage is not available", nil)
+		writeAgentError(r, w, http.StatusServiceUnavailable, "agent storage is not available", nil)
 		return
 	}
 	threads, err := s.app.DB.ListAgentThreads(sessionID)
 	if err != nil {
-		writeAgentError(w, http.StatusInternalServerError, "failed to list agent threads", err)
+		writeAgentError(r, w, http.StatusInternalServerError, "failed to list agent threads", err)
 		return
 	}
 	if threads == nil {
@@ -67,24 +72,24 @@ func (s *webServer) handleAgentAbort(w http.ResponseWriter, r *http.Request) {
 	}
 	var body req
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeAgentError(w, http.StatusBadRequest, "invalid json", err)
+		writeAgentError(r, w, http.StatusBadRequest, "invalid json", err)
 		return
 	}
 	body.ThreadID = strings.TrimSpace(body.ThreadID)
 	body.SessionID = strings.TrimSpace(body.SessionID)
 	body.AgentThreadID = strings.TrimSpace(body.AgentThreadID)
 	if body.ThreadID == "" {
-		writeAgentError(w, http.StatusBadRequest, "thread_id required", nil)
+		writeAgentError(r, w, http.StatusBadRequest, "thread_id required", nil)
 		return
 	}
 	if s.app == nil || s.app.DB == nil {
-		writeAgentError(w, http.StatusServiceUnavailable, "agent storage is not available", nil)
+		writeAgentError(r, w, http.StatusServiceUnavailable, "agent storage is not available", nil)
 		return
 	}
 	thread, _ := s.app.DB.GetAgentThread(body.ThreadID)
 	reason := "user aborted"
 	if err := s.app.DB.UpdateAgentThreadStatus(body.ThreadID, types.AgentThreadAborted, "", reason); err != nil {
-		writeAgentError(w, http.StatusInternalServerError, "agent request failed", err)
+		writeAgentError(r, w, http.StatusInternalServerError, "agent request failed", err)
 		return
 	}
 	sessionID := body.SessionID
@@ -129,7 +134,11 @@ func (s *webServer) appendAgentAbortEvent(sessionID, threadID, reason string) st
 			"governance":      s.agentGovernanceForSession(sessionID),
 		},
 	}); err != nil {
-		log.Printf("[web] record abort event failed: %v", err)
+		slog.Error("web.agent.record_abort_event_failed",
+			"session_id", sessionID,
+			"thread_id", threadID,
+			"error", err,
+		)
 	}
 	return summary
 }
@@ -148,20 +157,20 @@ func (s *webServer) handleAgentRun(w http.ResponseWriter, r *http.Request) {
 	}
 	var body reqBody
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		writeAgentError(w, http.StatusBadRequest, "invalid json", err)
+		writeAgentError(r, w, http.StatusBadRequest, "invalid json", err)
 		return
 	}
 	body.SessionID = strings.TrimSpace(body.SessionID)
 	body.Task = strings.TrimSpace(body.Task)
 	if body.Task == "" {
-		writeAgentError(w, http.StatusBadRequest, "task required", nil)
+		writeAgentError(r, w, http.StatusBadRequest, "task required", nil)
 		return
 	}
 	if len(body.Roles) == 0 {
 		body.Roles = []string{"worker", "reviewer"}
 	}
 	if s.app == nil {
-		writeAgentError(w, http.StatusServiceUnavailable, "agent runtime is not available", nil)
+		writeAgentError(r, w, http.StatusServiceUnavailable, "agent runtime is not available", nil)
 		return
 	}
 
@@ -177,7 +186,12 @@ func (s *webServer) handleAgentRun(w http.ResponseWriter, r *http.Request) {
 			"error":      "agent governance limit reached",
 			"governance": governance,
 		})
-		log.Printf("[web_agent] governance rejected agent run: %v", err)
+		slog.Warn("web.agent.governance_rejected",
+			"trace_id", webTraceID(r.Context()),
+			"session_id", body.SessionID,
+			"roles", body.Roles,
+			"error", err,
+		)
 		return
 	}
 
@@ -192,7 +206,7 @@ func (s *webServer) handleAgentRun(w http.ResponseWriter, r *http.Request) {
 
 	defaultProvider, err := s.app.MultiProvider.Default()
 	if err != nil {
-		writeAgentError(w, http.StatusServiceUnavailable, "agent provider is not available", err)
+		writeAgentError(r, w, http.StatusServiceUnavailable, "agent provider is not available", err)
 		return
 	}
 
@@ -321,7 +335,12 @@ func (s *webServer) handleAgentRun(w http.ResponseWriter, r *http.Request) {
 				"governance":  governance,
 			},
 		}); err != nil {
-			log.Printf("[web] record agent run event failed: %v", err)
+			slog.Error("web.agent.record_run_event_failed",
+				"trace_id", webTraceID(r.Context()),
+				"session_id", body.SessionID,
+				"parent_thread_id", parentThreadID,
+				"error", err,
+			)
 		}
 		// 后台收集器：等待子线程完成后写入摘要事件。
 		sessionID := body.SessionID
@@ -473,7 +492,12 @@ func (s *webServer) handleAgentRun(w http.ResponseWriter, r *http.Request) {
 	}
 	if runErr != nil {
 		resp["warning"] = "some agent threads failed to start"
-		log.Printf("[web_agent] spawn parallel returned error: %v", runErr)
+		slog.Warn("web.agent.spawn_parallel_partial_failure",
+			"trace_id", webTraceID(r.Context()),
+			"session_id", body.SessionID,
+			"parent_thread_id", parentThreadID,
+			"error", runErr,
+		)
 	}
 
 	type threadSummary struct {
