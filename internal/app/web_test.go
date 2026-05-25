@@ -1,6 +1,7 @@
 package app
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"crypto/hmac"
@@ -10,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -2461,6 +2463,50 @@ func TestTraceRequestsRejectsUnsafeTraceIDHeader(t *testing.T) {
 	if got := rr.Header().Get(webTraceHeader); got == "" || got == "bad trace" {
 		t.Fatalf("expected safe regenerated trace header, got %q", got)
 	}
+}
+
+func TestTraceResponseWriterPreservesOptionalInterfaces(t *testing.T) {
+	rec := &optionalInterfaceResponseRecorder{ResponseRecorder: httptest.NewRecorder()}
+	wrapped := &webTraceResponseWriter{ResponseWriter: rec}
+
+	if _, ok := any(wrapped).(http.Flusher); !ok {
+		t.Fatalf("trace response writer should expose http.Flusher")
+	}
+	if _, ok := any(wrapped).(http.Hijacker); !ok {
+		t.Fatalf("trace response writer should expose http.Hijacker")
+	}
+	if _, ok := any(wrapped).(http.Pusher); !ok {
+		t.Fatalf("trace response writer should expose http.Pusher")
+	}
+	wrapped.Flush()
+	if !rec.flushed {
+		t.Fatalf("expected Flush to delegate")
+	}
+	if err := wrapped.Push("/asset.js", nil); err != nil {
+		t.Fatalf("expected Push to delegate: %v", err)
+	}
+	if rec.pushed != "/asset.js" {
+		t.Fatalf("expected pushed target, got %q", rec.pushed)
+	}
+}
+
+type optionalInterfaceResponseRecorder struct {
+	*httptest.ResponseRecorder
+	flushed bool
+	pushed  string
+}
+
+func (r *optionalInterfaceResponseRecorder) Flush() {
+	r.flushed = true
+}
+
+func (r *optionalInterfaceResponseRecorder) Hijack() (net.Conn, *bufio.ReadWriter, error) {
+	return nil, nil, errors.New("test hijack")
+}
+
+func (r *optionalInterfaceResponseRecorder) Push(target string, opts *http.PushOptions) error {
+	r.pushed = target
+	return nil
 }
 
 func TestSecurityHeadersUseStrictDefaultCSP(t *testing.T) {

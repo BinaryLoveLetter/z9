@@ -4076,3 +4076,24 @@
 - 当前剩余建议：继续按上线前最终态做一次真实产品烟测，重点覆盖 Review Apply、Workspace 文件编辑、Terminal WebSocket、状态面板 Git 摘要和前端 Markdown 渲染路径。
 #### Secret handling
 - 本轮未写入任何真实 API key、token、密码或 private value。
+### 2026-05-25 - 真实产品烟测：Web 主链路与 Terminal WebSocket 修复
+#### Completed
+- 使用临时端口启动真实 `go run ./cmd/alaric --web` 服务，验证 `/ping`、`/api/status`、`/api/sessions`、Workspace 文件读取/保存和 stale `base_hash` 409 冲突返回均正常。
+- 烟测发现 Terminal WebSocket 合法握手返回 500，服务端日志为 `response does not implement http.Hijacker`。
+- 修复 `webTraceResponseWriter`，透传 `http.Hijacker`、`http.Flusher` 和 `http.Pusher`，避免 trace/request logging 包装器破坏 WebSocket 与长连接能力。
+- 增加单元测试覆盖 trace response writer 的可选接口透传。
+- 重新用真实 Gorilla WebSocket 客户端验证：合法 Origin + token 返回 101，空 Origin 返回 403，错误 token 返回 401。
+#### Verification
+- 真实服务烟测：`/ping` ok，`/api/status` 返回 master 且 dirty files 为 0，Workspace save ok，stale save 返回 409。
+- 真实 WebSocket 烟测：valid=101，no origin=403，bad token=401。
+- `go test -count=1 ./internal/app`
+- `npm run build:embed`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+- 差异敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+#### Current position
+- 本轮真实烟测覆盖 Web 启动、状态、会话列表、Workspace 编辑并发保护和 Terminal WebSocket 安全握手；发现的 WebSocket 阻断问题已修复并回归验证。
+- 当前剩余限制：本机未安装 Playwright 运行库，因此未完成真实浏览器 DOM/控制台自动化检查；前端资源已通过 `npm run build:embed` 完成构建和嵌入验证。
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或 private value。
