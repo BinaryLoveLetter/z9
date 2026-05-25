@@ -419,7 +419,124 @@ func TestCheckGitHubChecksNoPullRequest(t *testing.T) {
 	}
 }
 
+func TestCheckGitHubReviewCommentsBuildsTaskCandidates(t *testing.T) {
+	skipShortGitIntegration(t)
+	dir := t.TempDir()
+	initGitRepo(t, dir)
+	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a"), 0644)
+	runGit(t, dir, "add", "a.txt")
+	runGit(t, dir, "commit", "-m", "init")
+	runGit(t, dir, "checkout", "-b", "feature/test")
+	runGit(t, dir, "remote", "add", "origin", "https://github.com/owner/repo.git")
+	withFakeGHResponses(t, map[string]fakeGHResult{
+		"pr view --json number,url,headRefName,baseRefName,comments,reviews,files": {
+			out: `{
+				"number": 34,
+				"url": "https://github.com/owner/repo/pull/34",
+				"headRefName": "feature/test",
+				"baseRefName": "main",
+				"comments": [
+					{"id":"issue-comment-1","body":"Please update the docs.","author":{"login":"reviewer"},"url":"https://github.com/owner/repo/pull/34#issuecomment-1"}
+				],
+				"reviews": [
+					{"id":"review-1","body":"Overall this needs one small cleanup.","author":{"login":"lead"},"state":"CHANGES_REQUESTED","submittedAt":"2026-05-26T01:00:00Z"}
+				],
+				"files": [{"path":"a.txt"}]
+			}`,
+		},
+		"api repos/owner/repo/pulls/34/comments --paginate --slurp": {
+			out: `[[
+				{
+					"id": 101,
+					"html_url": "https://github.com/owner/repo/pull/34#discussion_r101",
+					"user": {"login": "reviewer"},
+					"body": "This branch should handle nil input.",
+					"path": "internal/app/app.go",
+					"line": 42,
+					"side": "RIGHT",
+					"created_at": "2026-05-26T00:00:00Z"
+				}
+			]]`,
+		},
+	})
+
+	got := CheckGitHubReviewComments(dir)
+
+	if got.State != "available" {
+		t.Fatalf("expected available, got %#v", got)
+	}
+	if got.PRNumber != 34 || got.PRURL == "" || got.Base != "main" || got.Head != "feature/test" || got.FileCount != 1 {
+		t.Fatalf("unexpected PR metadata: %#v", got)
+	}
+	if got.Total != 3 || len(got.Tasks) != 3 {
+		t.Fatalf("expected three comments and tasks, got %#v", got)
+	}
+	first := got.Comments[0]
+	if first.Source != "review_comment" || first.Path != "internal/app/app.go" || first.Line != 42 || first.Author != "reviewer" {
+		t.Fatalf("unexpected review comment normalization: %#v", first)
+	}
+	task := got.Tasks[0]
+	if task.Path != "internal/app/app.go" || task.Line != 42 || !strings.Contains(task.Title, "internal/app/app.go:42") {
+		t.Fatalf("unexpected task candidate: %#v", task)
+	}
+	if !strings.Contains(task.Prompt, "This branch should handle nil input.") || !strings.Contains(task.Prompt, "运行相关验证") {
+		t.Fatalf("unexpected task prompt: %q", task.Prompt)
+	}
+}
+
+func TestCheckGitHubReviewCommentsNoComments(t *testing.T) {
+	skipShortGitIntegration(t)
+	dir := t.TempDir()
+	initGitRepo(t, dir)
+	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a"), 0644)
+	runGit(t, dir, "add", "a.txt")
+	runGit(t, dir, "commit", "-m", "init")
+	runGit(t, dir, "remote", "add", "origin", "https://github.com/owner/repo.git")
+	withFakeGHResponses(t, map[string]fakeGHResult{
+		"pr view --json number,url,headRefName,baseRefName,comments,reviews,files": {
+			out: `{"number":35,"url":"https://github.com/owner/repo/pull/35","headRefName":"main","baseRefName":"main","comments":[],"reviews":[],"files":[]}`,
+		},
+		"api repos/owner/repo/pulls/35/comments --paginate --slurp": {
+			out: `[[]]`,
+		},
+	})
+
+	got := CheckGitHubReviewComments(dir)
+
+	if got.State != "no_comments" || got.Total != 0 || len(got.Tasks) != 0 {
+		t.Fatalf("expected no comments, got %#v", got)
+	}
+}
+
+func TestParseGitHubReviewCommentItemsSupportsSlurpedPages(t *testing.T) {
+	got, err := parseGitHubReviewCommentItems(`[
+		[{"id": 1, "body": "first"}],
+		[{"id": 2, "body": "second"}]
+	]`)
+	if err != nil {
+		t.Fatalf("parse slurped pages: %v", err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("expected two flattened comments, got %#v", got)
+	}
+}
+
 func withFakeGH(t *testing.T, prViewOut string, prViewErr error) {
+	t.Helper()
+	withFakeGHResponses(t, map[string]fakeGHResult{
+		"pr view --json number,url,headRefName,baseRefName,statusCheckRollup": {
+			out: prViewOut,
+			err: prViewErr,
+		},
+	})
+}
+
+type fakeGHResult struct {
+	out string
+	err error
+}
+
+func withFakeGHResponses(t *testing.T, responses map[string]fakeGHResult) {
 	t.Helper()
 	oldLookup := lookupExecutable
 	oldRunGH := runGHCommand
@@ -433,10 +550,12 @@ func withFakeGH(t *testing.T, prViewOut string, prViewErr error) {
 		switch strings.Join(args, " ") {
 		case "auth status -h github.com":
 			return "", nil
-		case "pr view --json number,url,headRefName,baseRefName,statusCheckRollup":
-			return prViewOut, prViewErr
 		default:
-			return "", fmt.Errorf("unexpected gh command: %s", strings.Join(args, " "))
+			key := strings.Join(args, " ")
+			if result, ok := responses[key]; ok {
+				return result.out, result.err
+			}
+			return "", fmt.Errorf("unexpected gh command: %s", key)
 		}
 	}
 	t.Cleanup(func() {

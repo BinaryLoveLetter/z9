@@ -720,6 +720,46 @@ func TestHandleGitHubChecksReportsUnavailableState(t *testing.T) {
 	}
 }
 
+func TestHandleGitHubCommentsNoConfig(t *testing.T) {
+	srv := &webServer{app: &App{}}
+	req := httptest.NewRequest(http.MethodGet, "/api/github/comments", nil)
+	rr := httptest.NewRecorder()
+
+	srv.handleGitHubComments(rr, req)
+
+	if rr.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected service unavailable, got %d body=%s", rr.Code, rr.Body.String())
+	}
+}
+
+func TestHandleGitHubCommentsReportsUnavailableState(t *testing.T) {
+	srv := &webServer{app: &App{Config: &config.Config{WorkingDir: t.TempDir()}}}
+	req := httptest.NewRequest(http.MethodGet, "/api/github/comments", nil)
+	rr := httptest.NewRecorder()
+
+	srv.handleGitHubComments(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected ok, got %d body=%s", rr.Code, rr.Body.String())
+	}
+	var got struct {
+		OK             bool `json:"ok"`
+		ReviewComments struct {
+			State  string `json:"state"`
+			Total  int    `json:"total"`
+			Status struct {
+				State string `json:"state"`
+			} `json:"status"`
+		} `json:"review_comments"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if !got.OK || got.ReviewComments.State != "unavailable" || got.ReviewComments.Total != 0 || got.ReviewComments.Status.State != "not_git" {
+		t.Fatalf("unexpected comments response: %#v", got)
+	}
+}
+
 func TestHandleGitPRDryRunDoesNotCommitOrPush(t *testing.T) {
 	repoRoot := initGitHubRepoForPRTest(t)
 	runAppGit(t, repoRoot, "checkout", "-b", "feature/test")

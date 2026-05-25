@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-26。
 - 当前阶段：Release Candidate 上线验收阶段。
-- 最新完成：Codex 差距补齐阶段二 GitHub / PR 闭环第二切片已完成；新增 `/api/github/checks`，通过 `gh pr view --json statusCheckRollup` 只读获取当前分支 PR 的 CI checks，并归一化为通过、失败、等待、跳过、无检查或不可用。此前阶段二第一切片 GitHub 状态预检和 PR dry-run 已完成；阶段一真实长任务闭环已完成最小验收。
+- 最新完成：Codex 差距补齐阶段二 GitHub / PR 闭环第三切片已完成；新增 `/api/github/comments`，只读拉取当前分支 PR 的普通评论、review 摘要和行内 review comments，并转成本地待办候选。此前阶段二的 GitHub 状态预检、PR dry-run 和 CI checks 只读查询均已完成。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
 - 待办暂缓：RC-P1-07 桌面能力仍暂缓。
-- 下一步建议：继续阶段二 GitHub / PR 闭环，下一切片优先做 PR review comment intake 只读能力，再接“处理评论”执行路径。
+- 下一步建议：继续阶段二 GitHub / PR 闭环，下一切片做“处理评论”执行路径，先把一条待办候选转换为本地任务 prompt，再复用现有执行、验证和最终报告闭环。
 
 ## 当前计划进度
 
@@ -26,6 +26,26 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-26 - Codex 差距补齐阶段二切片：PR review comments 只读拉取
+#### Completed
+- 新增 PR review comments 只读聚合：先通过 `gh pr view --json number,url,headRefName,baseRefName,comments,reviews,files` 获取 PR 元数据、普通评论和 review 摘要。
+- 新增行内 review comments 拉取：通过 `gh api repos/{owner}/{repo}/pulls/{number}/comments --paginate --slurp` 读取评论，不执行回复、更新或其他远端写操作。
+- 新增 `/api/github/comments`，返回 PR 编号、URL、base/head、评论明细、文件数量和本地待办候选。
+- 将普通评论、review 摘要和行内 review comments 归一化为统一结构，并生成可供后续执行路径使用的中文任务 prompt。
+- 补充 fake `gh` 回归测试，覆盖行内评论、普通评论、review 摘要、无评论、分页 `--slurp` 解析和 Web handler 降级路径。
+
+#### Verification
+- `go test -count=1 ./internal/git ./internal/app -run "Test(CheckGitHubReviewComments|ParseGitHubReviewCommentItems|HandleGitHubComments|CheckGitHubChecks|HandleGitHubChecks)"`
+- `go test -count=1 ./internal/git ./internal/app`
+
+#### Current position
+- Codex 差距补齐阶段二已完成三个切片：GitHub / PR 预检与 dry-run、GitHub CI checks 只读查询、PR review comments 只读拉取。
+- 阶段二剩余任务：“处理评论”执行路径、PR 更新和回复评论审批。
+- 下一步建议：实现“处理评论”执行路径，先从 `/api/github/comments` 的 task candidate 生成本地执行任务。
+
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码、cookie、Bearer value 或 private value；`gh` 原始错误和认证输出不会直接返回前端。
 
 ### 2026-05-26 - Codex 差距补齐阶段二切片：GitHub CI checks 只读查询
 #### Completed
