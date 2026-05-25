@@ -3,10 +3,16 @@ package app
 import (
 	"net/http"
 	"os"
+	"regexp"
 	"strings"
 
 	"github.com/alaric-ai/alaric/internal/vault"
 )
+
+var webSensitiveErrorPatterns = []*regexp.Regexp{
+	regexp.MustCompile(`(?i)([a-z]:\\|/)[^\s"'<>]+`),
+	regexp.MustCompile(`\b(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?\b`),
+}
 
 // securityHeaders adds basic security headers to every response.
 func securityHeaders(next http.Handler) http.Handler {
@@ -81,6 +87,14 @@ func webFriendlyError(err error) string {
 	}
 	if strings.Contains(lower, "connection refused") || strings.Contains(lower, "no such host") {
 		return "网络连接失败，请检查网络配置"
+	}
+	if strings.Contains(lower, "sql") || strings.Contains(lower, "database") || strings.Contains(lower, "sqlite") {
+		return "服务内部错误，请稍后重试"
+	}
+	for _, pattern := range webSensitiveErrorPatterns {
+		if pattern.MatchString(msg) {
+			return "服务内部错误，请稍后重试"
+		}
 	}
 	if len(msg) > 200 {
 		msg = msg[:200] + "..."

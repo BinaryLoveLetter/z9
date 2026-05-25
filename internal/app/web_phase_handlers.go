@@ -190,7 +190,15 @@ func (s *webServer) handleReviewApply(w http.ResponseWriter, r *http.Request) {
 	var diff string
 	if len(body.Files) > 0 {
 		args := []string{"-C", art.Worktree, "diff", "HEAD", "--"}
-		args = append(args, body.Files...)
+		for _, f := range body.Files {
+			_, rel, err := safeWorkspaceRelPath(art.Worktree, f)
+			if err != nil {
+				w.WriteHeader(http.StatusBadRequest)
+				json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "invalid file path"})
+				return
+			}
+			args = append(args, rel)
+		}
 		out, perr := exec.Command("git", args...).CombinedOutput()
 		if perr != nil {
 			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": fmt.Sprintf("per-file diff failed: %v — %s", perr, string(out))})
@@ -218,7 +226,13 @@ func (s *webServer) handleReviewApply(w http.ResponseWriter, r *http.Request) {
 		filesToStage = body.Files
 	}
 	for _, f := range filesToStage {
-		if out, err := exec.Command("git", "-C", workingDir, "add", f).CombinedOutput(); err != nil {
+		_, rel, pathErr := safeWorkspaceRelPath(workingDir, f)
+		if pathErr != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "invalid file path"})
+			return
+		}
+		if out, err := exec.Command("git", "-C", workingDir, "add", "--", rel).CombinedOutput(); err != nil {
 			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": fmt.Sprintf("stage failed: %v 鈥?%s", err, string(out))})
 			return
 		}

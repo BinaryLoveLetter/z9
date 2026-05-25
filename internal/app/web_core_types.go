@@ -26,6 +26,7 @@ type webServer struct {
 	historyMu     sync.Mutex
 	history       webHistorySummary
 	historyLoaded bool
+	workspaceMu   sync.Mutex
 }
 
 type webSession struct {

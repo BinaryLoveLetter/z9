@@ -2112,6 +2112,61 @@ func TestHandleReviewApplyReturnsErrorWhenWorktreeRemovalFails(t *testing.T) {
 	}
 }
 
+func TestHandleReviewApplyRejectsEscapingFiles(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+	session, err := database.CreateSession(nil, "review-apply-escape")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+
+	repoRoot := t.TempDir()
+	runWebGitTestCommand(t, repoRoot, "init")
+	runWebGitTestCommand(t, repoRoot, "config", "user.email", "test@example.invalid")
+	runWebGitTestCommand(t, repoRoot, "config", "user.name", "Test User")
+	if err := os.WriteFile(filepath.Join(repoRoot, "a.txt"), []byte("hello\n"), 0600); err != nil {
+		t.Fatalf("write repo file: %v", err)
+	}
+	runWebGitTestCommand(t, repoRoot, "add", "a.txt")
+	runWebGitTestCommand(t, repoRoot, "commit", "-m", "init")
+
+	worktreePath := filepath.Join(t.TempDir(), "agent-worktree")
+	runWebGitTestCommand(t, repoRoot, "worktree", "add", "--detach", worktreePath, "HEAD")
+	if err := os.WriteFile(filepath.Join(worktreePath, "a.txt"), []byte("hello world\n"), 0600); err != nil {
+		t.Fatalf("write worktree file: %v", err)
+	}
+
+	art := &agent.RunArtifact{ThreadID: "thread-1", Worktree: worktreePath, DiffFiles: []string{"../outside.txt"}}
+	if _, err := database.AppendSessionEvent(&types.SessionEvent{
+		SessionID: session.ID,
+		ThreadID:  "thread-1",
+		Type:      types.SessionEventRunArtifact,
+		Data:      art,
+	}); err != nil {
+		t.Fatalf("append event: %v", err)
+	}
+
+	manager, err := worktree.NewManager(t.TempDir())
+	if err != nil {
+		t.Fatalf("new worktree manager: %v", err)
+	}
+	srv := &webServer{app: &App{DB: database, Config: &config.Config{WorkingDir: repoRoot}, WorktreeManager: manager}}
+	req := httptest.NewRequest(http.MethodPost, "/api/review/apply", bytes.NewBufferString(`{"session_id":"`+session.ID+`","thread_id":"thread-1"}`))
+	rr := httptest.NewRecorder()
+
+	srv.handleReviewApply(rr, req)
+
+	if rr.Code != http.StatusBadRequest {
+		t.Fatalf("expected bad request, got %d body=%s", rr.Code, rr.Body.String())
+	}
+	if !strings.Contains(rr.Body.String(), "invalid file path") {
+		t.Fatalf("expected invalid path error, got %s", rr.Body.String())
+	}
+}
+
 func TestHandleGitOperationsNoConfig(t *testing.T) {
 	for _, tc := range []struct {
 		name    string
@@ -2275,7 +2330,7 @@ func TestTerminalCheckOriginRejectsPrefixSpoofing(t *testing.T) {
 		origin string
 		want   bool
 	}{
-		{name: "empty", origin: "", want: true},
+		{name: "empty", origin: "", want: false},
 		{name: "localhost", origin: "http://localhost:9876", want: true},
 		{name: "loopback", origin: "http://127.0.0.1:9876", want: true},
 		{name: "ipv6 loopback", origin: "http://[::1]:9876", want: true},
@@ -2307,6 +2362,19 @@ func TestTerminalRequestAuthorizedUsesProtocolToken(t *testing.T) {
 	badReq := httptest.NewRequest(http.MethodGet, "/api/terminal?token=test%2Ftoken%20value", nil)
 	if terminalRequestAuthorized(badReq) {
 		t.Fatalf("query token should not authorize terminal request")
+	}
+}
+
+func TestWebFriendlyErrorHidesSensitiveDetails(t *testing.T) {
+	for _, errText := range []string{
+		`open C:\Users\alice\project\.env: access denied`,
+		`dial tcp 10.0.0.5:5432: connect failed`,
+		`sqlite constraint failed: users.password_hash`,
+	} {
+		got := webFriendlyError(errors.New(errText))
+		if strings.Contains(got, `C:\`) || strings.Contains(got, "10.0.0.5") || strings.Contains(strings.ToLower(got), "sqlite") {
+			t.Fatalf("error was not sanitized: input=%q output=%q", errText, got)
+		}
 	}
 }
 
@@ -2428,6 +2496,22 @@ func TestRateLimitRequestsRejectsExcessAPIRequests(t *testing.T) {
 	handler.ServeHTTP(rr, req)
 	if rr.Code != http.StatusTooManyRequests {
 		t.Fatalf("expected 429 after burst, got %d", rr.Code)
+	}
+}
+
+func TestWebRateLimiterRejectsNewBucketsAtHardCap(t *testing.T) {
+	limiter := newWebRateLimiter()
+	now := time.Now()
+	for i := 0; i < webRateLimitHardCap; i++ {
+		if !limiter.allow(fmt.Sprintf("198.51.100.%d", i), now) {
+			t.Fatalf("bucket %d should pass before hard cap", i)
+		}
+	}
+	if limiter.allow("203.0.113.99", now) {
+		t.Fatalf("new bucket should be rejected at hard cap")
+	}
+	if !limiter.allow("198.51.100.1", now) {
+		t.Fatalf("existing bucket should still be allowed below burst")
 	}
 }
 
@@ -2569,6 +2653,18 @@ func TestWebGitSummaryIncludesDiffFiles(t *testing.T) {
 	}
 	if len(tracked.Lines) == 0 {
 		t.Fatalf("expected diff lines for tracked file: %#v", tracked)
+	}
+}
+
+func TestWebGitSummaryForContextHonorsCanceledContext(t *testing.T) {
+	dir := t.TempDir()
+	runWebGitTestCommand(t, dir, "init")
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	summary := webGitSummaryForContext(ctx, dir)
+	if summary.Error == "" {
+		t.Fatalf("expected canceled context error")
 	}
 }
 

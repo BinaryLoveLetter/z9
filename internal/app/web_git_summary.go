@@ -8,14 +8,20 @@ import (
 )
 
 func webGitSummaryFor(workingDir string) webGitSummary {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	return webGitSummaryForContext(ctx, workingDir)
+}
+
+func webGitSummaryForContext(ctx context.Context, workingDir string) webGitSummary {
 	out := webGitSummary{Branch: "unknown", Files: []webGitFileSummary{}}
 	if strings.TrimSpace(workingDir) == "" {
 		out.Error = "working directory unavailable"
 		return out
 	}
-	branch, err := runGitSummaryCommand(workingDir, "rev-parse", "--abbrev-ref", "HEAD")
+	branch, err := runGitSummaryCommandContext(ctx, workingDir, "rev-parse", "--abbrev-ref", "HEAD")
 	if err != nil {
-		if fallback, fallbackErr := runGitSummaryCommand(workingDir, "symbolic-ref", "--short", "HEAD"); fallbackErr == nil {
+		if fallback, fallbackErr := runGitSummaryCommandContext(ctx, workingDir, "symbolic-ref", "--short", "HEAD"); fallbackErr == nil {
 			branch = fallback
 		} else {
 			out.Error = err.Error()
@@ -25,13 +31,13 @@ func webGitSummaryFor(workingDir string) webGitSummary {
 	if out.Branch == "" {
 		out.Branch = "unknown"
 	}
-	if status, err := runGitSummaryCommand(workingDir, "status", "--porcelain"); err == nil {
+	if status, err := runGitSummaryCommandContext(ctx, workingDir, "status", "--porcelain"); err == nil {
 		out.Files = parseWebGitStatus(status)
-		if diff, err := runGitSummaryCommand(workingDir, "diff", "--no-ext-diff", "--unified=3"); err == nil {
+		if diff, err := runGitSummaryCommandContext(ctx, workingDir, "diff", "--no-ext-diff", "--unified=3"); err == nil {
 			safeDiff, _ := webSafeContent(diff)
 			attachWebGitDiff(out.Files, safeDiff)
 		}
-		if stagedDiff, err := runGitSummaryCommand(workingDir, "diff", "--cached", "--no-ext-diff", "--unified=3"); err == nil {
+		if stagedDiff, err := runGitSummaryCommandContext(ctx, workingDir, "diff", "--cached", "--no-ext-diff", "--unified=3"); err == nil {
 			safeDiff, _ := webSafeContent(stagedDiff)
 			attachWebGitDiff(out.Files, safeDiff)
 		}
@@ -40,7 +46,7 @@ func webGitSummaryFor(workingDir string) webGitSummary {
 		out.Error = err.Error()
 		return out
 	}
-	if commit, err := runGitSummaryCommand(workingDir, "log", "-1", "--pretty=format:%h%x00%s"); err == nil {
+	if commit, err := runGitSummaryCommandContext(ctx, workingDir, "log", "-1", "--pretty=format:%h%x00%s"); err == nil {
 		parts := strings.SplitN(commit, "\x00", 2)
 		out.LastCommit = strings.TrimSpace(parts[0])
 		if len(parts) > 1 {
@@ -225,6 +231,10 @@ func attachWebGitDiff(files []webGitFileSummary, diff string) {
 func runGitSummaryCommand(workingDir string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
+	return runGitSummaryCommandContext(ctx, workingDir, args...)
+}
+
+func runGitSummaryCommandContext(ctx context.Context, workingDir string, args ...string) (string, error) {
 	cmd := exec.CommandContext(ctx, "git", args...)
 	cmd.Dir = workingDir
 	out, err := cmd.Output()

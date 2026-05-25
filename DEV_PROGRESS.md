@@ -4054,3 +4054,25 @@
 - 后续可选优化：日志文件轮转或外部采集器接入。
 #### Secret handling
 - 本轮未写入任何真实 API key、token、密码或 private value。
+### 2026-05-25 - 上线前安全与鲁棒性补漏：路径、Origin、并发和资源上限
+#### Completed
+- 修复 Review Apply 链路的文件路径边界：`body.files` 和 `artifact.diff_files` 在参与 `git diff` / `git add` 前统一经过工作区相对路径校验，并在 `git add` 前加入 `--` 参数边界，避免路径逃逸或参数歧义。
+- 移除前端未使用且容易被误用为原始 HTML 渲染入口的 `rehype-raw` 依赖，并同步更新 `package-lock.json` 与嵌入式前端资源。
+- 收紧 Terminal WebSocket `Origin` 校验：无 `Origin` 的请求不再默认放行，继续只允许本机 loopback 来源。
+- 为 Workspace Save 增加服务端写入互斥锁，让 `base_hash` 校验与实际写入保持在同一临界区，避免并发保存造成 lost update。
+- 扩展 Web 友好错误脱敏：对数据库/SQL 错误、本地路径和内部 IP 统一返回通用错误，避免内部细节暴露到前端。
+- 复核 Orchestrator 并行 Agent 启动逻辑，当前 `go func(idx int)` 已有 `safego.RecoverFunc` 保护，无需重复修改。
+- 为 Web API 限流器增加 bucket 硬上限，避免大量不同来源 key 导致内存无界增长。
+- 为 `webGitSummaryFor` 增加整体 context 超时，串行 Git 状态汇总不再只依赖单命令超时。
+#### Verification
+- `go test -count=1 ./internal/app`
+- `npm run build:embed`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+- 差异敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+#### Current position
+- 用户本轮列出的 8 个补漏项均已处理或复核闭环；其中 Orchestrator panic recovery 为已修状态，本轮补充了其余 7 项的代码与测试覆盖。
+- 当前剩余建议：继续按上线前最终态做一次真实产品烟测，重点覆盖 Review Apply、Workspace 文件编辑、Terminal WebSocket、状态面板 Git 摘要和前端 Markdown 渲染路径。
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或 private value。

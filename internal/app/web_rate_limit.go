@@ -11,6 +11,8 @@ import (
 const (
 	webRateLimitWindow   = time.Minute
 	webRateLimitMaxBurst = 240
+	webRateLimitSoftCap  = 4096
+	webRateLimitHardCap  = 8192
 )
 
 type webRateLimiter struct {
@@ -33,7 +35,7 @@ func (l *webRateLimiter) allow(key string, now time.Time) bool {
 	}
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	if len(l.buckets) > 4096 {
+	if len(l.buckets) > webRateLimitSoftCap {
 		for k, b := range l.buckets {
 			if now.Sub(b.windowStart) > webRateLimitWindow {
 				delete(l.buckets, k)
@@ -42,6 +44,9 @@ func (l *webRateLimiter) allow(key string, now time.Time) bool {
 	}
 	b := l.buckets[key]
 	if b == nil || now.Sub(b.windowStart) >= webRateLimitWindow {
+		if len(l.buckets) >= webRateLimitHardCap {
+			return false
+		}
 		l.buckets[key] = &webRateBucket{windowStart: now, count: 1}
 		return true
 	}

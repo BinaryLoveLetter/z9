@@ -242,6 +242,8 @@ func (s *webServer) handleWorkspaceSave(w http.ResponseWriter, r *http.Request) 
 		json.NewEncoder(w).Encode(out)
 		return
 	}
+	s.workspaceMu.Lock()
+	defer s.workspaceMu.Unlock()
 	current, err := os.ReadFile(abs)
 	if err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
