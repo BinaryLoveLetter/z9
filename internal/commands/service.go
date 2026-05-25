@@ -64,15 +64,17 @@ type ModelRuntimeSummary struct {
 
 // ModelRouteRuntimeSummary is a safe diagnostics view of one configured route.
 type ModelRouteRuntimeSummary struct {
-	Route                   string `json:"route"`
-	ModelID                 string `json:"model_id"`
-	Provider                string `json:"provider"`
-	Source                  string `json:"source"`
-	FallbackReason          string `json:"fallback_reason,omitempty"`
-	UsesMaxCompletionTokens bool   `json:"uses_max_completion_tokens"`
-	SupportsReasoningEffort bool   `json:"supports_reasoning_effort"`
-	SupportsThinkingBudget  bool   `json:"supports_thinking_budget"`
-	SupportsAttachments     bool   `json:"supports_attachments"`
+	Route                     string `json:"route"`
+	ModelID                   string `json:"model_id"`
+	Provider                  string `json:"provider"`
+	Source                    string `json:"source"`
+	FallbackReason            string `json:"fallback_reason,omitempty"`
+	ReasoningEffortConfigured string `json:"reasoning_effort_configured,omitempty"`
+	ReasoningEffortEffective  string `json:"reasoning_effort_effective,omitempty"`
+	UsesMaxCompletionTokens   bool   `json:"uses_max_completion_tokens"`
+	SupportsReasoningEffort   bool   `json:"supports_reasoning_effort"`
+	SupportsThinkingBudget    bool   `json:"supports_thinking_budget"`
+	SupportsAttachments       bool   `json:"supports_attachments"`
 }
 
 // SandboxSummary 沙箱状态摘要。

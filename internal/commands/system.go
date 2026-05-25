@@ -133,6 +133,16 @@ func (h *doctorHandler) Handle(ctx context.Context, args []string, sessionCtx Co
 					if route.FallbackReason != "" {
 						sb.WriteString(fmt.Sprintf(" fallback=%s", route.FallbackReason))
 					}
+					if route.ReasoningEffortConfigured != "" || route.ReasoningEffortEffective != "" {
+						effort := route.ReasoningEffortEffective
+						if effort == "" {
+							effort = route.ReasoningEffortConfigured
+							if !route.SupportsReasoningEffort {
+								effort += " (unsupported)"
+							}
+						}
+						sb.WriteString(fmt.Sprintf(" effort=%s", effort))
+					}
 					sb.WriteString(fmt.Sprintf(" caps:max_completion_tokens=%t reasoning_effort=%t thinking_budget=%t attachments=%t\n",
 						route.UsesMaxCompletionTokens,
 						route.SupportsReasoningEffort,

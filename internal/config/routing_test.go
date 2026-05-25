@@ -129,3 +129,25 @@ func TestResolveModelRouteMissingDefaultReturnsNotOK(t *testing.T) {
 		t.Fatal("ResolveModelRoute returned ok for missing default")
 	}
 }
+
+func TestModelEffortForRouteUsesTaskSpecificFallback(t *testing.T) {
+	effort := ModelEffort{
+		Default: "LOW",
+		Review:  " high ",
+		Edit:    "",
+		Summary: "medium",
+	}
+
+	if got := ModelEffortForRoute(effort, ModelRoutePlanner); got != "high" {
+		t.Fatalf("planner effort = %q, want high", got)
+	}
+	if got := ModelEffortForRoute(effort, ModelRouteExecutor); got != "low" {
+		t.Fatalf("executor effort should fall back to default, got %q", got)
+	}
+	if got := ModelEffortForRoute(effort, ModelRouteDefault); got != "low" {
+		t.Fatalf("default effort = %q, want low", got)
+	}
+	if got := ModelEffortForSummary(effort); got != "medium" {
+		t.Fatalf("summary effort = %q, want medium", got)
+	}
+}

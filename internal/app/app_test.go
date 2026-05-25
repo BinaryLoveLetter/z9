@@ -2,7 +2,10 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -1189,6 +1192,70 @@ func TestNewHarnessUsesConfiguredPlannerRoute(t *testing.T) {
 	}
 	if got := h.Model().ID; got != "claude-sonnet-4-20250514" {
 		t.Fatalf("harness model = %q, want planner route", got)
+	}
+}
+
+func TestProviderForModelRouteAppliesRouteSpecificReasoningEffort(t *testing.T) {
+	var requests []map[string]any
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Fatalf("decode request body: %v", err)
+		}
+		requests = append(requests, body)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"content":"ok"}}]}`))
+	}))
+	defer server.Close()
+
+	application := &App{
+		Config: &config.Config{
+			DefaultProvider: types.ProviderOpenAI,
+			DefaultModel:    "gpt-4.1",
+			ModelRouting: config.ModelRouting{
+				Enabled:  true,
+				Planner:  "o3",
+				Executor: "o4-mini",
+			},
+			ModelEffort: config.ModelEffort{
+				Default: "low",
+				Review:  "high",
+				Edit:    "medium",
+			},
+			Providers: map[types.ModelProvider]provider.ProviderConfig{
+				types.ProviderOpenAI: {
+					Provider: types.ProviderOpenAI,
+					APIKey:   "test",
+					BaseURL:  server.URL,
+				},
+			},
+		},
+	}
+
+	for _, route := range []config.ModelRoute{config.ModelRouteDefault, config.ModelRoutePlanner, config.ModelRouteExecutor} {
+		p, _, ok := application.providerForModelRoute(route)
+		if !ok {
+			t.Fatalf("providerForModelRoute(%s) returned !ok", route)
+		}
+		if _, err := p.SendMessages(context.Background(), []types.Message{{
+			Role:  types.RoleUser,
+			Parts: []types.ContentPart{types.TextContent{Text: "hello"}},
+		}}, "", nil); err != nil {
+			t.Fatalf("SendMessages(%s) failed: %v", route, err)
+		}
+	}
+
+	if len(requests) != 3 {
+		t.Fatalf("requests = %d, want 3", len(requests))
+	}
+	if _, ok := requests[0]["reasoning_effort"]; ok {
+		t.Fatalf("unsupported default route should omit reasoning_effort: %#v", requests[0])
+	}
+	if got := requests[1]["reasoning_effort"]; got != "high" {
+		t.Fatalf("planner reasoning_effort = %#v, want high; body=%#v", got, requests[1])
+	}
+	if got := requests[2]["reasoning_effort"]; got != "medium" {
+		t.Fatalf("executor reasoning_effort = %#v, want medium; body=%#v", got, requests[2])
 	}
 }
 

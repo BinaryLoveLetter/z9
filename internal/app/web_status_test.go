@@ -502,6 +502,76 @@ func TestHandleStatusBuildsModelRouteDiagnosticsFromConfig(t *testing.T) {
 	}
 }
 
+func TestHandleStatusReportsRouteSpecificModelEffort(t *testing.T) {
+	workingDir := t.TempDir()
+	cfg := &config.Config{
+		WorkingDir:      workingDir,
+		DefaultModel:    types.ModelID("gpt-4.1"),
+		DefaultProvider: types.ProviderOpenAI,
+		Providers:       map[types.ModelProvider]provider.ProviderConfig{},
+		ModelRouting: config.ModelRouting{
+			Enabled:  true,
+			Planner:  "o3",
+			Executor: "o4-mini",
+			Fallback: "gpt-4.1",
+		},
+		ModelEffort: config.ModelEffort{
+			Default: "low",
+			Review:  "high",
+			Edit:    "medium",
+		},
+	}
+	srv := &webServer{app: &App{Config: cfg}, cfg: cfg}
+
+	req := httptest.NewRequest(http.MethodGet, "/api/status", nil)
+	rr := httptest.NewRecorder()
+	srv.handleStatus(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d", rr.Code)
+	}
+
+	var got struct {
+		ModelRuntime struct {
+			Routes []struct {
+				Route                     string `json:"route"`
+				ReasoningEffortConfigured string `json:"reasoning_effort_configured"`
+				ReasoningEffortEffective  string `json:"reasoning_effort_effective"`
+				SupportsReasoningEffort   bool   `json:"supports_reasoning_effort"`
+			} `json:"routes"`
+		} `json:"model_runtime"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode status: %v", err)
+	}
+
+	byRoute := map[string]struct {
+		Configured string
+		Effective  string
+		Supported  bool
+	}{}
+	for _, route := range got.ModelRuntime.Routes {
+		byRoute[route.Route] = struct {
+			Configured string
+			Effective  string
+			Supported  bool
+		}{
+			Configured: route.ReasoningEffortConfigured,
+			Effective:  route.ReasoningEffortEffective,
+			Supported:  route.SupportsReasoningEffort,
+		}
+	}
+	if byRoute["default"].Configured != "low" || byRoute["default"].Effective != "" || byRoute["default"].Supported {
+		t.Fatalf("unexpected default effort diagnostics: %#v", byRoute["default"])
+	}
+	if byRoute["planner"].Configured != "high" || byRoute["planner"].Effective != "high" || !byRoute["planner"].Supported {
+		t.Fatalf("unexpected planner effort diagnostics: %#v", byRoute["planner"])
+	}
+	if byRoute["executor"].Configured != "medium" || byRoute["executor"].Effective != "medium" || !byRoute["executor"].Supported {
+		t.Fatalf("unexpected executor effort diagnostics: %#v", byRoute["executor"])
+	}
+}
+
 func TestHandleStatusPostShellNoConfig(t *testing.T) {
 	srv := &webServer{app: &App{}}
 	body := bytes.NewBufferString(`{"action":"shell","command":"echo hi"}`)

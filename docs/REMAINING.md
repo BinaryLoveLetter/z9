@@ -21,10 +21,13 @@
 
 | # | 任务 | 说明 |
 |---|------|------|
-| 1 | Model Effort 后端传参 | 需将 effort 传给模型 API |
-| 2 | i18n 逐组件替换 | 翻译文件已就绪 (90+ key) |
-| 3 | 快捷键自定义面板 | 键位映射表 + 冲突检测 |
-| 4 | Agent Review 二进制/大文件 | worktree diff 跳过 binary/>500KB |
-| 5 | React 编辑器并发冲突保护 | base_hash 已传，无用户提示 |
-| 6 | 前端 lint warning 清 0 | 当前 2 warnings，均为 React effect 同步 setState 规则提示 |
-| 7 | 发布脚本用 npm ci | build.bat/sh 仍用 npm install |
+| 1 | 前端 lint warning 清 0 | 当前 2 warnings，均为 React effect 同步 setState 规则提示 |
+| 2 | 发布脚本用 `npm ci` | `build.bat`/`build.sh` 仍需确认或替换可复现依赖安装方式 |
+| 3 | i18n 逐组件替换 | 翻译文件已就绪 (90+ key) |
+| 4 | 快捷键自定义面板 | 键位映射表 + 冲突检测 |
+
+## 近期已收口
+
+- [x] Model Effort 后端传参：`default/review/edit` effort 已按默认、planner、executor 路由注入，支持模型传参，不支持模型降级。
+- [x] Agent Review 二进制/大文件：worktree diff 预览和采纳前均会拦截 binary/>500KB/疑似敏感文件。
+- [x] React 编辑器并发冲突保护：保存携带 `base_hash`，`409 Conflict` 时前端给出刷新或保留内容的选择。

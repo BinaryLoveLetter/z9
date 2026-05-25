@@ -77,6 +77,33 @@ func normalizeEffortValue(value string) string {
 	}
 }
 
+func ModelEffortForRoute(effort ModelEffort, route ModelRoute) string {
+	normalized := normalizeModelEffort(effort)
+	defaultEffort := normalized.Default
+	switch normalizeModelRoute(route) {
+	case ModelRoutePlanner:
+		return firstNonEmpty(normalized.Review, defaultEffort)
+	case ModelRouteExecutor:
+		return firstNonEmpty(normalized.Edit, defaultEffort)
+	default:
+		return defaultEffort
+	}
+}
+
+func ModelEffortForSummary(effort ModelEffort) string {
+	normalized := normalizeModelEffort(effort)
+	return firstNonEmpty(normalized.Summary, normalized.Default)
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, value := range values {
+		if value != "" {
+			return value
+		}
+	}
+	return ""
+}
+
 func applyModelEffortToProviders(providers map[types.ModelProvider]provider.ProviderConfig, effort ModelEffort) {
 	defaultEffort := provider.ReasoningEffort(effort.Default)
 	for name, cfg := range providers {

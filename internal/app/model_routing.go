@@ -20,13 +20,14 @@ func (a *App) providerForModelRoute(route config.ModelRoute) (provider.Provider,
 	if !ok {
 		return nil, decision, false
 	}
-	if p, ok := a.newProviderForModel(decision.Model); ok {
+	effort := provider.ReasoningEffort(config.ModelEffortForRoute(a.Config.ModelEffort, route))
+	if p, ok := a.newProviderForModel(decision.Model, effort); ok {
 		return p, decision, true
 	}
 	return nil, decision, false
 }
 
-func (a *App) newProviderForModel(model types.Model) (provider.Provider, bool) {
+func (a *App) newProviderForModel(model types.Model, effort provider.ReasoningEffort) (provider.Provider, bool) {
 	if model.ID == "" {
 		return nil, false
 	}
@@ -37,6 +38,7 @@ func (a *App) newProviderForModel(model types.Model) (provider.Provider, bool) {
 		if cfg, ok := a.Config.Providers[model.Provider]; ok {
 			cfg.Provider = model.Provider
 			cfg.Model = model
+			cfg.ReasoningEffort = effort
 			p, err := provider.NewProvider(model.Provider, cfg)
 			return p, err == nil
 		}

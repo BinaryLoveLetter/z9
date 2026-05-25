@@ -62,6 +62,9 @@ func modelRuntimeSummaryForConfig(cfg *config.Config) commands.ModelRuntimeSumma
 		}
 		summary.ReasoningEffortConfigured = string(providerCfg.ReasoningEffort)
 	}
+	if effort := config.ModelEffortForRoute(cfg.ModelEffort, config.ModelRouteDefault); effort != "" {
+		summary.ReasoningEffortConfigured = effort
+	}
 	if summary.Provider == "" && providerType != "" {
 		summary.Provider = string(providerType)
 	}
@@ -104,6 +107,12 @@ func modelRouteRuntimeSummaries(cfg *config.Config) []commands.ModelRouteRuntime
 			item.Source = decision.Source
 			item.FallbackReason = decision.FallbackReason
 			caps := provider.ModelCapabilities(decision.Model.Provider, decision.Model)
+			item.ReasoningEffortConfigured = config.ModelEffortForRoute(cfg.ModelEffort, route)
+			if caps.SupportsReasoningEffort {
+				if effort, valid := provider.NormalizeReasoningEffort(item.ReasoningEffortConfigured); valid {
+					item.ReasoningEffortEffective = string(effort)
+				}
+			}
 			item.UsesMaxCompletionTokens = caps.UsesMaxCompletionTokens
 			item.SupportsReasoningEffort = caps.SupportsReasoningEffort
 			item.SupportsThinkingBudget = caps.SupportsThinkingBudget

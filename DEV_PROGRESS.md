@@ -4,9 +4,9 @@
 
 - 当前日期：2026-05-25。
 - 当前阶段：Release Candidate 上线验收阶段。
-- 最新完成：RC-P1-01 Agent Review 大文件与二进制安全已收口；RC-P1-02 编辑器冲突提示已收口；RC-P0 30/30 门禁已通过。
+- 最新完成：RC-P1-01 Agent Review 大文件与二进制安全已收口；RC-P1-02 编辑器冲突提示已收口；RC-P1-03 Model Effort 路由传参与诊断已收口；RC-P0 30/30 门禁已通过。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 下一步建议：继续 P1 上线前决策，优先复核 Model Effort、前端 lint warning、构建脚本 `npm ci`、视觉能力、桌面能力和真实长任务。
+- 下一步建议：继续 P1 上线前决策，优先复核前端 lint warning、构建脚本 `npm ci`、视觉能力、桌面能力和真实长任务。
 
 ## 当前计划进度
 
@@ -25,6 +25,28 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-25 - RC-P1-03 Model Effort 路由传参收口
+#### Completed
+- 新增 Model Effort 路由解析：`default` 用于默认路由，`review` 用于 planner 路由，`edit` 用于 executor 路由；缺省时回退到 `default`。
+- 创建路由 Provider 时按路由注入对应 `ReasoningEffort`，让支持 OpenAI `reasoning_effort` 的 reasoning 模型收到正确参数。
+- 保留 Provider 能力门禁：不支持 `reasoning_effort` 的模型不会发送该字段，避免 DeepSeek、普通 GPT、Anthropic 等接口因未知参数失败。
+- `/api/status` 和 `/doctor` 增加每条模型路由的 configured/effective effort 诊断，便于上线前确认是否实际生效或被兼容降级。
+- 更新 `docs/RELEASE_CANDIDATE_ACCEPTANCE_MATRIX.md`，将 RC-P1-03 标记为通过；同步更新 `docs/REMAINING.md`。
+
+#### Verification
+- `go test -count=1 ./internal/config -run "TestModelEffort|TestLoadProjectConfig|TestResolveModelRoute"`
+- `go test -count=1 ./internal/provider -run "TestBuildRequestBody_.*ReasoningEffort|TestEffectiveReasoningEffort|TestNormalizeReasoningEffort|TestModelCapabilities"`
+- `go test -count=1 ./internal/app -run "TestProviderForModelRouteAppliesRouteSpecificReasoningEffort|TestHandleStatusReportsRouteSpecificModelEffort|TestHandleStatusBuildsModelRouteDiagnosticsFromConfig|TestNewHarnessUsesConfiguredPlannerRoute"`
+- `go test -count=1 ./internal/commands -run "TestDoctorCommandIncludesModelRuntimeSummary"`
+
+#### Current position
+- RC-P1-01、RC-P1-02、RC-P1-03 已完成。
+- P1 剩余：RC-P1-04 前端 warning、RC-P1-05 构建脚本 `npm ci`、RC-P1-06 视觉能力、RC-P1-07 桌面能力、RC-P1-08 真实长任务。
+- 下一步建议：处理 RC-P1-04，确认并消除或明确记录前端当前 2 个 lint warning。
+
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码、cookie、Bearer value 或 private value。
 
 ### 2026-05-25 - RC-P1-01 Agent Review 大文件与二进制安全收口
 #### Completed
