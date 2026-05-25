@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"sync"
 
+	"github.com/alaric-ai/alaric/internal/safego"
 	"github.com/alaric-ai/alaric/internal/tools"
 	"github.com/alaric-ai/alaric/internal/types"
 )
@@ -81,6 +82,15 @@ func (e *StreamingExecutor) QueueTask(ctx context.Context, task ToolTask) {
 		}()
 
 		// 执行工具（通过模板方法确保安全顺序）
+		defer safego.RecoverFunc("executor.tool_task", func(err error) {
+			e.mu.Lock()
+			e.completed[task.Call.ID] = &ToolTaskResult{
+				CallID: task.Call.ID,
+				Error:  err,
+			}
+			e.mu.Unlock()
+		})
+
 		task.Context.CallID = task.Call.ID
 		result, err := tools.ExecuteTool(toolCtx, task.Tool, task.Input, task.Context)
 

@@ -12,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/alaric-ai/alaric/internal/safego"
 )
 
 // Automation represents a scheduled or webhook-triggered task.
@@ -244,7 +246,7 @@ func startCronLoop(store *Store, enqueue EnqueueCallback, interval time.Duration
 	done := make(chan struct{})
 	// Track last enqueued minute to prevent duplicate enqueues within the same window
 	lastEnqueued := map[string]int64{} // automation ID → unix minute
-	go func() {
+	safego.Go("automation.cron_loop", func() {
 		for {
 			select {
 			case <-ticker.C:
@@ -264,12 +266,13 @@ func startCronLoop(store *Store, enqueue EnqueueCallback, interval time.Duration
 							continue
 						}
 						lastEnqueued[item.ID] = thisMinute
-						go func(a Automation) {
+						a := item
+						safego.Go("automation.enqueue", func() {
 							if err := enqueue(a); err != nil {
 								store.RecordRun(a.ID, fmt.Errorf("enqueue failed: %w", err))
 							}
 							// Completion is recorded by runScheduledGoal
-						}(item)
+						})
 					}
 				}
 			case <-done:
@@ -277,6 +280,6 @@ func startCronLoop(store *Store, enqueue EnqueueCallback, interval time.Duration
 				return
 			}
 		}
-	}()
+	})
 	return func() { close(done) }
 }

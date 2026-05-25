@@ -7,6 +7,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/alaric-ai/alaric/internal/safego"
 	"github.com/google/uuid"
 )
 
@@ -856,20 +857,20 @@ func (s *Scheduler) Start() {
 	tick := s.tick
 	s.mu.Unlock()
 
-	go s.loop(stopCh, doneCh, tick)
+	safego.Go("goal.scheduler_loop", func() { s.loop(stopCh, doneCh, tick) })
 }
 
 func (s *Scheduler) loop(stopCh <-chan struct{}, doneCh chan<- struct{}, tick time.Duration) {
 	defer close(doneCh)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	go func() {
+	safego.Go("goal.scheduler_cancel", func() {
 		select {
 		case <-stopCh:
 			cancel()
 		case <-ctx.Done():
 		}
-	}()
+	})
 	ticker := time.NewTicker(tick)
 	defer ticker.Stop()
 	s.Tick()

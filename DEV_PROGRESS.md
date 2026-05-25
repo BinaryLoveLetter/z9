@@ -3962,3 +3962,20 @@
 - 剩余未完成项：19 goroutine panic recovery、20 legacy fallback 页面 `innerHTML` 维护债、21 结构化日志与 requestId 追踪。
 #### Secret handling
 - 本轮未写入任何真实 API key、token、密码或 private value。
+
+### 2026-05-25 - 鲁棒性收口：goroutine panic recovery
+#### Completed
+- 新增 `internal/safego` 通用 goroutine panic recovery 工具，统一记录 panic 和 stack，避免后台任务 panic 直接拖垮进程。
+- 覆盖关键后台入口：automation cron/enqueue、Web start/retry/release/terminal/server shutdown、Agent spawn/collector、executor tool task、goal scheduler、hooks handler、LSP/MCP read loop、provider stream、harness usage 记录和 TUI 响应循环。
+- 对需要回传错误的链路使用 `RecoverFunc`：provider stream 会发出 error event，executor tool task 会落库到 completed result，interactive run 会向结果 channel 返回错误，避免等待方卡死。
+- 新增 `safego` 单元测试，覆盖 panic 转 error 和正常返回两种路径。
+#### Verification
+- `go test -count=1 ./internal/safego ./internal/automation ./internal/app ./internal/agent ./internal/executor ./internal/mcp ./internal/goal ./internal/hooks ./internal/harness ./internal/provider ./internal/lsp ./internal/tui`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+- 差异敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+#### Current position
+- 第 19 项 goroutine panic recovery 已完成一轮实修和全量验证。剩余安全/工程项主要是第 20 项 legacy fallback 页面 `innerHTML` 维护债，以及第 21 项结构化日志和 requestId 追踪。
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或 private value。

@@ -14,6 +14,7 @@ import (
 	"github.com/alaric-ai/alaric/internal/config"
 	"github.com/alaric-ai/alaric/internal/db"
 	"github.com/alaric-ai/alaric/internal/executor"
+	"github.com/alaric-ai/alaric/internal/safego"
 	"github.com/alaric-ai/alaric/internal/tools"
 	"github.com/alaric-ai/alaric/internal/types"
 	"github.com/google/uuid"
@@ -1132,9 +1133,11 @@ func (h *Harness) processStream(ctx context.Context, eventCh <-chan types.Provid
 				if h.state.DB != nil && h.state.SessionID != "" {
 					modelName := string(h.state.Provider.Model().ID)
 					cost := h.state.Provider.Model().CostInDollars(totalUsage)
-					go h.state.DB.RecordUsage(h.state.SessionID, modelName,
-						totalUsage.InputTokens, totalUsage.OutputTokens,
-						totalUsage.CacheReadTokens, totalUsage.CacheCreationTokens, cost)
+					safego.Go("harness.record_usage", func() {
+						h.state.DB.RecordUsage(h.state.SessionID, modelName,
+							totalUsage.InputTokens, totalUsage.OutputTokens,
+							totalUsage.CacheReadTokens, totalUsage.CacheCreationTokens, cost)
+					})
 				}
 			}
 			if textBuf != "" && !textFinalized {

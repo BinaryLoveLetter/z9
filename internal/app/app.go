@@ -28,6 +28,7 @@ import (
 	"github.com/alaric-ai/alaric/internal/permission"
 	alaricplugin "github.com/alaric-ai/alaric/internal/plugin"
 	"github.com/alaric-ai/alaric/internal/provider"
+	"github.com/alaric-ai/alaric/internal/safego"
 	"github.com/alaric-ai/alaric/internal/safety"
 	"github.com/alaric-ai/alaric/internal/sandbox"
 	"github.com/alaric-ai/alaric/internal/skills"
@@ -1528,7 +1529,7 @@ func (a *App) runScheduledGoal(ctx context.Context, item goal.ScheduledGoal) err
 		return err
 	}
 	defer h.CloseEvents()
-	go drainHarnessEvents(h.Events())
+	safego.Go("app.drain_harness_events", func() { drainHarnessEvents(h.Events()) })
 	prompt := fmt.Sprintf("继续执行后台 Goal。\n\nGoal ID: %s\n目标: %s\n\n请基于已恢复的历史上下文继续推进，完成后总结结果。", info.ID, info.Description)
 	userMsg := types.Message{
 		Role: types.RoleUser,
@@ -1625,6 +1626,12 @@ func (a *App) RunInteractive(ctx context.Context, prompt string) error {
 	}, 1)
 
 	go func() {
+		defer safego.RecoverFunc("app.interactive_run", func(err error) {
+			resultCh <- struct {
+				msgs []types.Message
+				err  error
+			}{nil, err}
+		})
 		msgs, err := h.Run(ctx, []types.Message{userMsg})
 		resultCh <- struct {
 			msgs []types.Message

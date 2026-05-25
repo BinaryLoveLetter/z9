@@ -8,11 +8,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/google/uuid"
-	"google.golang.org/genai"
-
+	"github.com/alaric-ai/alaric/internal/safego"
 	"github.com/alaric-ai/alaric/internal/tools"
 	"github.com/alaric-ai/alaric/internal/types"
+	"github.com/google/uuid"
+	"google.golang.org/genai"
 )
 
 const maxRetries = 8
@@ -102,6 +102,9 @@ func (p *geminiProvider) StreamResponse(ctx context.Context, messages []types.Me
 
 	go func() {
 		defer close(ch)
+		defer safego.RecoverFunc("provider.gemini_stream", func(err error) {
+			ch <- types.ProviderEvent{Type: types.EventError, Error: err}
+		})
 
 		geminiMsgs, err := p.convertMessages(messages)
 		if err != nil {

@@ -8,39 +8,40 @@ import (
 	"sync"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/alaric-ai/alaric/internal/db"
 	"github.com/alaric-ai/alaric/internal/harness"
+	"github.com/alaric-ai/alaric/internal/safego"
 	"github.com/alaric-ai/alaric/internal/tools"
 	"github.com/alaric-ai/alaric/internal/types"
 	"github.com/alaric-ai/alaric/internal/worktree"
+	"github.com/google/uuid"
 )
 
 // AgentResult 子 Agent 执行结果
 type AgentResult struct {
-	ThreadID    string
-	AgentName   string
-	AgentRole   string
-	Status      types.AgentThreadStatus
-	Summary     string
-	Error       string
-	FinishedAt  time.Time
-	Timeout     bool
-	DurationMs  int64
+	ThreadID   string
+	AgentName  string
+	AgentRole  string
+	Status     types.AgentThreadStatus
+	Summary    string
+	Error      string
+	FinishedAt time.Time
+	Timeout    bool
+	DurationMs int64
 }
 
 // RunResult 一次编排运行的全部结果
 type RunResult struct {
-	SessionID      string
-	ParentThreadID string
-	Tasks          []string
-	Profiles       []string
-	Results        []AgentResult
-	StartedAt      time.Time
-	FinishedAt     time.Time
-	Timeout        bool
-	LimitReached   bool
-	LimitKind      string
+	SessionID       string
+	ParentThreadID  string
+	Tasks           []string
+	Profiles        []string
+	Results         []AgentResult
+	StartedAt       time.Time
+	FinishedAt      time.Time
+	Timeout         bool
+	LimitReached    bool
+	LimitKind       string
 	TotalDurationMs int64
 }
 
@@ -140,14 +141,14 @@ func (o *Orchestrator) Spawn(
 
 	threadID := fmt.Sprintf("agent-%s-%s", profileName, uuid.New().String()[:8])
 
-		state := &State{
+	state := &State{
 		ID:        uuid.New().String(),
 		Name:      profileName + "-" + uuid.New().String()[:6],
 		Role:      profile.Role,
 		ThreadID:  threadID,
 		CreatedAt: time.Now(),
-		}
-		state.SetStatus(StatusStarting)
+	}
+	state.SetStatus(StatusStarting)
 
 	if err := o.registry.Register(state, parentThreadID); err != nil {
 		guard.Release()
@@ -202,7 +203,7 @@ func (o *Orchestrator) Spawn(
 	governance := o.GovernancePolicy()
 	parentCtx, parentCancel := context.WithTimeout(context.Background(), time.Duration(governance.MaxDurationSeconds)*time.Second)
 
-	go func() {
+	safego.Go("agent.spawn", func() {
 		defer o.registry.Unregister(state.ID)
 		defer parentCancel()
 
@@ -329,7 +330,7 @@ func (o *Orchestrator) Spawn(
 		if o.db != nil && threadRec != nil {
 			o.db.UpdateAgentThreadStatus(threadRec.ID, threadStatus, summary, errMsg)
 		}
-	}()
+	})
 
 	return state, threadRec, nil
 }
@@ -373,6 +374,13 @@ func (o *Orchestrator) SpawnParallel(
 		wg.Add(1)
 		go func(idx int) {
 			defer wg.Done()
+			defer safego.RecoverFunc("agent.spawn_parallel", func(err error) {
+				mu.Lock()
+				if firstErr == nil {
+					firstErr = err
+				}
+				mu.Unlock()
+			})
 			st, th, err := o.Spawn(provider, allTools, sessionID, parentThreadID,
 				tasks[idx], profileNames[idx],
 				maxTurns, maxToolCallsPerTurn, permMode, permChecker)
@@ -857,7 +865,7 @@ func parseSubtasks(msgs []types.Message, fallbackTask string) []subtask {
 				cleaned = strings.ReplaceAll(cleaned, "**", "")
 				if len([]rune(cleaned)) >= 4 {
 					cleaned = stripRolePrefix(cleaned)
-		tasks = append(tasks, subtask{text: cleaned, role: detectRole(cleaned)})
+					tasks = append(tasks, subtask{text: cleaned, role: detectRole(cleaned)})
 				}
 			}
 			continue

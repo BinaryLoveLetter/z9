@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+
+	"github.com/alaric-ai/alaric/internal/safego"
 )
 
 // ============================================================================
@@ -88,7 +90,7 @@ func NewClient(ctx context.Context, command string, args []string, workingDir st
 	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("启动 LSP 服务失败: %w", err)
 	}
-	go c.readLoop()
+	safego.Go("lsp.read_loop", c.readLoop)
 
 	// 发送 initialize 请求
 	if err := c.initialize(ctx, workingDir); err != nil {

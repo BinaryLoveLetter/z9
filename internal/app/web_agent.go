@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/alaric-ai/alaric/internal/agent"
+	"github.com/alaric-ai/alaric/internal/safego"
 	"github.com/alaric-ai/alaric/internal/types"
 	"github.com/google/uuid"
 )
@@ -237,7 +238,9 @@ func (s *webServer) handleAgentRun(w http.ResponseWriter, r *http.Request) {
 				},
 			})
 		}
-		go func(sessionID, parentID string) {
+		sessionID := body.SessionID
+		parentID := parentThreadID
+		safego.Go("web.agent_sequential", func() {
 			run := s.app.AgentOrchestrator.RunSequential(
 				defaultProvider, allTools, sessionID, body.Task,
 				maxTurns, maxToolCalls, permMode, permChecker,
@@ -276,7 +279,7 @@ func (s *webServer) handleAgentRun(w http.ResponseWriter, r *http.Request) {
 					},
 				})
 			}
-		}(body.SessionID, parentThreadID)
+		})
 
 		resp := map[string]any{
 			"ok":         true,
@@ -321,7 +324,13 @@ func (s *webServer) handleAgentRun(w http.ResponseWriter, r *http.Request) {
 			log.Printf("[web] record agent run event failed: %v", err)
 		}
 		// 后台收集器：等待子线程完成后写入摘要事件。
-		go func(sessionID, parentID string, task string, roles []string, sts []*agent.State, gov webAgentGovernance) {
+		sessionID := body.SessionID
+		parentID := parentThreadID
+		task := body.Task
+		roles := append([]string(nil), body.Roles...)
+		sts := append([]*agent.State(nil), states...)
+		gov := governance
+		safego.Go("web.agent_parallel_collector", func() {
 			collectPolicy := agent.DefaultGovernancePolicy(maxToolCalls)
 			collectTimeout := time.Duration(collectPolicy.MaxDurationSeconds) * time.Second
 			deadline := time.Now().Add(collectTimeout)
@@ -452,7 +461,7 @@ func (s *webServer) handleAgentRun(w http.ResponseWriter, r *http.Request) {
 					}
 				}
 			}
-		}(body.SessionID, parentThreadID, body.Task, body.Roles, states, governance)
+		})
 	}
 
 	resp := map[string]any{

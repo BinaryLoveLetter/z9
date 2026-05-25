@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/alaric-ai/alaric/internal/release"
+	"github.com/alaric-ai/alaric/internal/safego"
 )
 
 type webReleaseRunRequest struct {
@@ -113,7 +114,9 @@ func (s *webServer) startReleaseJob(runner webReleaseRunner, defs []release.Defi
 	job.Counts = job.Checklist.Counts()
 	s.storeReleaseJob(job)
 
-	go func(jobID string, selected []string) {
+	jobID := job.ID
+	selected := append([]string(nil), ids...)
+	safego.Go("web.release_job", func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 		defer cancel()
 		checklist := runner.Run(ctx, defs, selected...)
@@ -133,7 +136,7 @@ func (s *webServer) startReleaseJob(runner webReleaseRunner, defs []release.Defi
 			done.Error = ctx.Err().Error()
 		}
 		s.storeReleaseJob(done)
-	}(job.ID, append([]string(nil), ids...))
+	})
 
 	return job
 }

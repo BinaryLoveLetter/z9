@@ -8,15 +8,17 @@ import (
 	"io"
 	"os/exec"
 	"sync"
+
+	"github.com/alaric-ai/alaric/internal/safego"
 )
 
 // StdioClient connects to an MCP server via stdio (subprocess).
 type StdioClient struct {
-	cmd    *exec.Cmd
-	stdin  io.WriteCloser
-	stdout io.ReadCloser
-	mu     sync.Mutex
-	idSeq  int
+	cmd     *exec.Cmd
+	stdin   io.WriteCloser
+	stdout  io.ReadCloser
+	mu      sync.Mutex
+	idSeq   int
 	pending map[int]chan json.RawMessage
 }
 
@@ -59,16 +61,16 @@ func NewStdioClient(ctx context.Context, cfg StdioServerConfig) (*StdioClient, e
 	}
 
 	// Read stderr for diagnostics
-	go func() {
+	safego.Go("mcp.stdio_stderr", func() {
 		scanner := bufio.NewScanner(stderr)
 		for scanner.Scan() {
 			// Log stderr as diagnostic
 			_ = scanner.Text()
 		}
-	}()
+	})
 
 	// Read responses
-	go client.readLoop()
+	safego.Go("mcp.stdio_read_loop", client.readLoop)
 
 	// Initialize
 	if _, err := client.call(ctx, "initialize", map[string]any{

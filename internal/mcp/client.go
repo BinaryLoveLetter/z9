@@ -9,6 +9,8 @@ import (
 	"os/exec"
 	"strings"
 	"sync"
+
+	"github.com/alaric-ai/alaric/internal/safego"
 )
 
 // ============================================================================
@@ -84,7 +86,7 @@ func (c *Client) Connect(ctx context.Context, cfg ClientConfig) error {
 		return fmt.Errorf("启动 MCP 进程失败: %w", err)
 	}
 	startupDone := make(chan struct{})
-	go func() {
+	safego.Go("mcp.startup_cancel", func() {
 		select {
 		case <-ctx.Done():
 			if c.cmd != nil && c.cmd.Process != nil {
@@ -92,7 +94,7 @@ func (c *Client) Connect(ctx context.Context, cfg ClientConfig) error {
 			}
 		case <-startupDone:
 		}
-	}()
+	})
 	defer close(startupDone)
 
 	// 发送 initialize 请求

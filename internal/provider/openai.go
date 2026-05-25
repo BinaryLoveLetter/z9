@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/alaric-ai/alaric/internal/safego"
 	"github.com/alaric-ai/alaric/internal/tools"
 	"github.com/alaric-ai/alaric/internal/types"
 )
@@ -130,6 +131,9 @@ func (p *openAIProvider) StreamResponse(ctx context.Context, messages []types.Me
 
 	go func() {
 		defer close(ch)
+		defer safego.RecoverFunc("provider.openai_stream", func(err error) {
+			ch <- types.ProviderEvent{Type: types.EventError, Error: err}
+		})
 
 		body, err := p.buildRequestBody(messages, systemPrompt, tools, true)
 		if err != nil {

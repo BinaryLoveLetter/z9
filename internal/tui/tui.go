@@ -13,6 +13,7 @@ import (
 
 	"github.com/alaric-ai/alaric/internal/commands"
 	"github.com/alaric-ai/alaric/internal/harness"
+	"github.com/alaric-ai/alaric/internal/safego"
 	"github.com/alaric-ai/alaric/internal/types"
 )
 
@@ -200,22 +201,21 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.diffView.SetSize(msg.Width-4, msg.Height-4)
 		m.agentsTable.SetSize(msg.Width-4, msg.Height-4)
 		m.goalProg.SetSize(msg.Width-4, msg.Height-4)
-	// Delegate to sub-models based on current page
-	switch m.page {
-	case PageFileTree:
-		ft, cmd := m.fileTree.Update(msg)
-		m.fileTree = ft
-		return m, cmd
-	case PageAgents:
-		at, cmd := m.agentsTable.Update(msg)
-		m.agentsTable = at
-		return m, cmd
-	case PageGoal:
-		gp, cmd := m.goalProg.Update(msg)
-		m.goalProg = gp
-		return m, cmd
-	}
-
+		// Delegate to sub-models based on current page
+		switch m.page {
+		case PageFileTree:
+			ft, cmd := m.fileTree.Update(msg)
+			m.fileTree = ft
+			return m, cmd
+		case PageAgents:
+			at, cmd := m.agentsTable.Update(msg)
+			m.agentsTable = at
+			return m, cmd
+		case PageGoal:
+			gp, cmd := m.goalProg.Update(msg)
+			m.goalProg = gp
+			return m, cmd
+		}
 
 		return m, nil
 
@@ -399,7 +399,6 @@ func (m *Model) handleChatKey(key string) (tea.Model, tea.Cmd) {
 
 	case "ctrl+p":
 		return m.showCommandPalette()
-
 
 	case "up":
 		return m.navigateHistory(-1)
@@ -595,9 +594,9 @@ func (m *Model) submitInput() (tea.Model, tea.Cmd) {
 	m.streamMu.Unlock()
 
 	if m.demoMode {
-		go m.demoRespond(input)
+		safego.Go("tui.demo_respond", func() { m.demoRespond(input) })
 	} else if m.harness != nil {
-		go m.realRespond(input)
+		safego.Go("tui.real_respond", func() { m.realRespond(input) })
 	} else {
 		m.messages = append(m.messages, ChatMessage{
 			Role: "error", Content: "未配置 AI Provider。请设置 API Key 环境变量后重启。",
@@ -635,7 +634,7 @@ func (m *Model) realRespond(input string) {
 
 	doneCh := make(chan struct{})
 
-	go func() {
+	safego.Go("tui.harness_run", func() {
 		defer close(doneCh)
 		msgs, err := m.harness.Run(m.ctx, []types.Message{userMsg})
 		m.finishActiveGoal(err)
@@ -643,9 +642,9 @@ func (m *Model) realRespond(input string) {
 			m.eventCh <- EventError
 		}
 		_ = msgs
-	}()
+	})
 
-	go m.pumpHarnessEvents(doneCh)
+	safego.Go("tui.harness_events", func() { m.pumpHarnessEvents(doneCh) })
 }
 
 // pumpHarnessEvents 将 harness 编排事件转为 TUI 事件
@@ -948,9 +947,9 @@ func (m *Model) submitPromptFromCommand(prompt string) (tea.Model, tea.Cmd) {
 	m.streamMu.Unlock()
 
 	if m.demoMode {
-		go m.demoRespond(prompt)
+		safego.Go("tui.demo_respond", func() { m.demoRespond(prompt) })
 	} else if m.harness != nil {
-		go m.realRespond(prompt)
+		safego.Go("tui.real_respond", func() { m.realRespond(prompt) })
 	} else {
 		m.messages = append(m.messages, ChatMessage{
 			Role:    "error",

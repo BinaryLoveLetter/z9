@@ -13,6 +13,7 @@ import (
 
 	"github.com/alaric-ai/alaric/internal/commands"
 	"github.com/alaric-ai/alaric/internal/harness"
+	"github.com/alaric-ai/alaric/internal/safego"
 	"github.com/alaric-ai/alaric/internal/types"
 	"github.com/alaric-ai/alaric/internal/vault"
 )
@@ -123,13 +124,13 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 	}
 	h.SetPermissionRequester(newWebPermissionBrokerWithServer(s, reqID, req.SessionID, pr, ws, s.app.DB))
 
-	go func() {
+	safego.Go("web.start_request", func() {
 		defer func() {
 			pr.done.Store(true)
 			log.Printf("[start] req=%s done", reqID)
 		}()
 
-		go func() {
+		safego.Go("web.harness_run", func() {
 			defer h.CloseEvents()
 			msgs, runErr := h.Run(ctx, plan.messages)
 			if runErr != nil {
@@ -160,7 +161,9 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 				} else {
 					retryHarness.SetPermissionRequester(newWebPermissionBrokerWithServer(s, reqID, req.SessionID, pr, ws, s.app.DB))
 					defer retryHarness.CloseEvents()
-					go forwardWebHarnessEvents(ctx, retryHarness, req.SessionID, ws, pr, s)
+					safego.Go("web.retry_harness_events", func() {
+						forwardWebHarnessEvents(ctx, retryHarness, req.SessionID, ws, pr, s)
+					})
 					retryMessages := append(append([]types.Message(nil), msgs...), executionLoopRetryMessage(1, checklist))
 					msgs, runErr = retryHarness.Run(ctx, retryMessages)
 				}
@@ -180,11 +183,11 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 			}
 			s.finishWebGoalRunState(pr, plan.metadata, nil)
 			pr.appendEvent(webStatusEvent(req.SessionID, ws, false, nil))
-		}()
+		})
 
 		toolCalls := make(map[string]webToolCallState)
 		forwardWebHarnessEventsWithState(ctx, h, req.SessionID, ws, pr, s, toolCalls)
-	}()
+	})
 
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(map[string]string{"request_id": reqID, "session_id": req.SessionID})

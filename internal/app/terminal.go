@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/alaric-ai/alaric/internal/safego"
 	"github.com/gorilla/websocket"
 )
 
@@ -66,7 +67,7 @@ func (s *webServer) handleTerminal(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	go func() {
+	safego.Go("terminal.stdin_pump", func() {
 		defer cmd.Process.Kill()
 		for {
 			_, msg, err := conn.ReadMessage()
@@ -75,12 +76,12 @@ func (s *webServer) handleTerminal(w http.ResponseWriter, r *http.Request) {
 			}
 			stdin.Write(msg)
 		}
-	}()
+	})
 
 	// Single writer with mutex — Gorilla WebSocket is not concurrent-safe
 	wr := &wsWriter{conn: conn}
-	go io.Copy(wr, stdout)
-	go io.Copy(wr, stderr)
+	safego.Go("terminal.stdout_pump", func() { _, _ = io.Copy(wr, stdout) })
+	safego.Go("terminal.stderr_pump", func() { _, _ = io.Copy(wr, stderr) })
 
 	cmd.Wait()
 }

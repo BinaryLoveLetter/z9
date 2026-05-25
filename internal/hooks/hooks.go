@@ -10,6 +10,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/alaric-ai/alaric/internal/safego"
 )
 
 // ============================================================================
@@ -381,6 +383,12 @@ func (e *Engine) Fire(ctx context.Context, eventType EventType, data any) *Decis
 		wg.Add(1)
 		go func(h Handler) {
 			defer wg.Done()
+			defer safego.RecoverFunc("hooks.handler", func(err error) {
+				resultsMu.Lock()
+				finalDecision.Outcome = OutcomeDeny
+				finalDecision.Message = err.Error()
+				resultsMu.Unlock()
+			})
 
 			hctx, hcancel := context.WithTimeout(ctx, 30*time.Second)
 			defer hcancel()

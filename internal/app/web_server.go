@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/alaric-ai/alaric/internal/config"
+	"github.com/alaric-ai/alaric/internal/safego"
 )
 
 // NewTestHandler returns the web handler for testing without starting a server.
@@ -101,10 +102,10 @@ func RunWeb(ctx context.Context, a *App, cfg *config.Config) error {
 		IdleTimeout:       120 * time.Second,
 	}
 
-	go func() {
+	safego.Go("web.server_shutdown", func() {
 		<-ctx.Done()
 		server.Close()
-	}()
+	})
 
 	return server.ListenAndServe()
 }
