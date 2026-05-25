@@ -1,0 +1,583 @@
+package app
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/alaric-ai/alaric/internal/commands"
+	"github.com/alaric-ai/alaric/internal/config"
+	"github.com/alaric-ai/alaric/internal/db"
+	"github.com/alaric-ai/alaric/internal/desktop"
+	"github.com/alaric-ai/alaric/internal/provider"
+	"github.com/alaric-ai/alaric/internal/types"
+)
+
+func TestHandleStatus(t *testing.T) {
+	workingDir := t.TempDir()
+	svc := &commands.ServiceContext{
+		WorkingDir:      workingDir,
+		DefaultModel:    types.ModelID("demo-model"),
+		DefaultProvider: types.ModelProvider("local"),
+		PermissionMode:  types.ModePlan,
+		SandboxLevel:    "restricted",
+		MaxTurns:        12,
+		ModelRuntime: func() commands.ModelRuntimeSummary {
+			return commands.ModelRuntimeSummary{
+				RoutingEnabled:            true,
+				Route:                     "default",
+				ModelID:                   "o3",
+				Provider:                  "openai",
+				Source:                    "default",
+				ReasoningEffortConfigured: "high",
+				ReasoningEffortEffective:  "high",
+				UsesMaxCompletionTokens:   true,
+				SupportsReasoningEffort:   true,
+			}
+		},
+		SandboxSummary: func() commands.SandboxSummary {
+			return commands.SandboxSummary{
+				Enabled:         true,
+				Level:           "platform",
+				Driver:          "bubblewrap",
+				NativeAvailable: false,
+				FallbackReason:  "bwrap not found",
+			}
+		},
+		HookSummary: func() commands.HookSummary {
+			return commands.HookSummary{
+				TotalHandlers: 1,
+				ByEvent:       map[string]int{"PreToolUse": 1},
+				Handlers: []commands.HookHandlerInfo{{
+					EventName: "PreToolUse",
+					Command:   "hook",
+					Timeout:   "1s",
+				}},
+				Recent: []commands.HookDiagnostic{{
+					EventName:  "PreToolUse",
+					Outcome:    "allow",
+					DurationMS: 9,
+				}},
+			}
+		},
+		SkillSummary: func() commands.SkillSummary {
+			return commands.SkillSummary{
+				TotalSkills: 1,
+				ByScope:     map[string]int{"project": 1},
+				Skills: []commands.SkillInfo{{
+					Name:        "project-rule",
+					Path:        workingDir + "/.z9/skills/project-rule",
+					Scope:       "project",
+					Description: "项目规则",
+					WhenToUse:   "处理本项目任务时",
+				}},
+			}
+		},
+		GoalScheduler: func() commands.GoalSchedulerSummary {
+			return commands.GoalSchedulerSummary{
+				State:  "running",
+				Queued: 2,
+				QueuedGoals: []commands.GoalScheduledInfo{{
+					ID:          "queued-goal",
+					Description: "queued task",
+					Status:      "paused",
+					QueuedAt:    time.Now(),
+				}},
+			}
+		},
+		GoalList: func() []commands.GoalInfo {
+			return []commands.GoalInfo{{
+				ID:            "goal-active",
+				SessionID:     "session-1",
+				Description:   "active web goal",
+				Status:        "active",
+				TokenProgress: 12.5,
+				TokenCount:    125,
+				TokenBudget:   1000,
+				Checkpoint:    100,
+				HasCheckpoint: true,
+				LastActiveAt:  time.Now(),
+				Steps: []commands.GoalStepInfo{{
+					ID:     "step-active",
+					Title:  "inspect web",
+					Status: "running",
+				}},
+			}}
+		},
+		LSPSummary: func() commands.LSPSummary {
+			return commands.LSPSummary{
+				ActiveServers: 1,
+				OpenFiles:     []string{workingDir + "/main.go"},
+				ErrorCount:    2,
+				WarningCount:  1,
+				Servers: []commands.LSPServerInfo{{
+					Name:         "gopls",
+					LanguageID:   "go",
+					Command:      "custom-gopls",
+					Enabled:      true,
+					Source:       "project",
+					FilePatterns: []string{"*.go"},
+				}},
+				Diagnostics: []commands.LSPDiagnostic{{
+					File:     workingDir + "/main.go",
+					Line:     10,
+					Column:   2,
+					Severity: "error",
+					Message:  "undefined: thing",
+				}},
+			}
+		},
+		MCPSummary: func() commands.MCPSummary {
+			return commands.MCPSummary{
+				Configured:    1,
+				Connected:     1,
+				ToolCount:     2,
+				ResourceCount: 1,
+				PromptCount:   1,
+				Servers: []commands.MCPServerInfo{{
+					Name:          "filesystem",
+					Command:       "mcp-server",
+					Enabled:       true,
+					Connected:     true,
+					ToolCount:     2,
+					ResourceCount: 1,
+					PromptCount:   1,
+					ServerName:    "fs",
+					Version:       "1.0",
+				}},
+			}
+		},
+	}
+	srv := &webServer{app: &App{
+		Config:          &config.Config{WorkingDir: workingDir},
+		CommandRegistry: commands.NewRegistry(),
+		CommandServices: svc,
+	}}
+	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
+
+	req := httptest.NewRequest(http.MethodGet, "/api/status", nil)
+	rr := httptest.NewRecorder()
+
+	srv.handleStatus(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d", rr.Code)
+	}
+
+	var got struct {
+		Model          string `json:"model"`
+		Provider       string `json:"provider"`
+		WorkingDir     string `json:"working_dir"`
+		PermissionMode string `json:"permission_mode"`
+		SandboxLevel   string `json:"sandbox_level"`
+		MaxTurns       int    `json:"max_turns"`
+		ModelRuntime   struct {
+			RoutingEnabled            bool   `json:"routing_enabled"`
+			Route                     string `json:"route"`
+			ModelID                   string `json:"model_id"`
+			Provider                  string `json:"provider"`
+			Source                    string `json:"source"`
+			ReasoningEffortConfigured string `json:"reasoning_effort_configured"`
+			ReasoningEffortEffective  string `json:"reasoning_effort_effective"`
+			UsesMaxCompletionTokens   bool   `json:"uses_max_completion_tokens"`
+			SupportsReasoningEffort   bool   `json:"supports_reasoning_effort"`
+			Routes                    []struct {
+				Route                   string `json:"route"`
+				ModelID                 string `json:"model_id"`
+				Provider                string `json:"provider"`
+				Source                  string `json:"source"`
+				UsesMaxCompletionTokens bool   `json:"uses_max_completion_tokens"`
+				SupportsReasoningEffort bool   `json:"supports_reasoning_effort"`
+			} `json:"routes"`
+		} `json:"model_runtime"`
+		Commands []struct {
+			Name        string `json:"name"`
+			Description string `json:"description"`
+			Type        string `json:"type"`
+			Category    string `json:"category"`
+		} `json:"commands"`
+		Hooks           commands.HookSummary          `json:"hooks"`
+		Skills          commands.SkillSummary         `json:"skills"`
+		Sandbox         commands.SandboxSummary       `json:"sandbox"`
+		LSP             commands.LSPSummary           `json:"lsp"`
+		MCP             commands.MCPSummary           `json:"mcp"`
+		GoalScheduler   commands.GoalSchedulerSummary `json:"goal_scheduler"`
+		Goals           []commands.GoalInfo           `json:"goals"`
+		Git             webGitSummary                 `json:"git"`
+		Logs            webLogSummary                 `json:"logs"`
+		AgentGovernance webAgentGovernance            `json:"agent_governance"`
+		Credentials     webCredentialSummary          `json:"credentials"`
+		History         webHistorySummary             `json:"history"`
+		Vision          types.VisionCapabilities      `json:"vision"`
+		Desktop         desktop.Capabilities          `json:"desktop"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode status: %v", err)
+	}
+
+	if got.Model != string(svc.DefaultModel) {
+		t.Fatalf("unexpected model: %q", got.Model)
+	}
+	if got.Provider != string(svc.DefaultProvider) {
+		t.Fatalf("unexpected provider: %q", got.Provider)
+	}
+	if got.WorkingDir != workingDir {
+		t.Fatalf("unexpected working dir: %q", got.WorkingDir)
+	}
+	if got.PermissionMode != string(svc.PermissionMode) {
+		t.Fatalf("unexpected permission mode: %q", got.PermissionMode)
+	}
+	if got.SandboxLevel != svc.SandboxLevel {
+		t.Fatalf("unexpected sandbox level: %q", got.SandboxLevel)
+	}
+	if got.Sandbox.Driver != "bubblewrap" || got.Sandbox.FallbackReason != "bwrap not found" {
+		t.Fatalf("unexpected sandbox summary: %#v", got.Sandbox)
+	}
+	if got.MaxTurns != svc.MaxTurns {
+		t.Fatalf("unexpected max turns: %d", got.MaxTurns)
+	}
+	if got.ModelRuntime.ModelID != "o3" || got.ModelRuntime.ReasoningEffortEffective != "high" {
+		t.Fatalf("unexpected model runtime summary: %+v", got.ModelRuntime)
+	}
+	if !got.ModelRuntime.UsesMaxCompletionTokens || !got.ModelRuntime.SupportsReasoningEffort {
+		t.Fatalf("unexpected model runtime capabilities: %+v", got.ModelRuntime)
+	}
+	if len(got.ModelRuntime.Routes) != 0 {
+		t.Fatalf("service-provided model runtime should be passed through unchanged, got routes: %+v", got.ModelRuntime.Routes)
+	}
+	if got.Hooks.TotalHandlers != 1 {
+		t.Fatalf("unexpected hook count: %d", got.Hooks.TotalHandlers)
+	}
+	if got.Hooks.ByEvent["PreToolUse"] != 1 {
+		t.Fatalf("unexpected hook event counts: %#v", got.Hooks.ByEvent)
+	}
+	if len(got.Hooks.Recent) != 1 || got.Hooks.Recent[0].Outcome != "allow" {
+		t.Fatalf("unexpected hook diagnostics: %#v", got.Hooks.Recent)
+	}
+	if got.Skills.TotalSkills != 1 {
+		t.Fatalf("unexpected skill count: %d", got.Skills.TotalSkills)
+	}
+	if got.Skills.ByScope["project"] != 1 {
+		t.Fatalf("unexpected skill scopes: %#v", got.Skills.ByScope)
+	}
+	if len(got.Skills.Skills) != 1 || got.Skills.Skills[0].Name != "project-rule" {
+		t.Fatalf("unexpected skills: %#v", got.Skills.Skills)
+	}
+	if got.GoalScheduler.State != "running" || got.GoalScheduler.Queued != 2 {
+		t.Fatalf("unexpected goal scheduler: %#v", got.GoalScheduler)
+	}
+	if len(got.GoalScheduler.QueuedGoals) != 1 || got.GoalScheduler.QueuedGoals[0].ID != "queued-goal" {
+		t.Fatalf("unexpected queued goals: %#v", got.GoalScheduler.QueuedGoals)
+	}
+	if len(got.Goals) != 1 || got.Goals[0].ID != "goal-active" || got.Goals[0].TokenBudget != 1000 || !got.Goals[0].HasCheckpoint {
+		t.Fatalf("unexpected goals: %#v", got.Goals)
+	}
+	if len(got.Goals[0].Steps) != 1 || got.Goals[0].Steps[0].Title != "inspect web" {
+		t.Fatalf("unexpected goal steps: %#v", got.Goals[0].Steps)
+	}
+	if got.LSP.ActiveServers != 1 || got.LSP.ErrorCount != 2 || got.LSP.WarningCount != 1 {
+		t.Fatalf("unexpected lsp summary: %#v", got.LSP)
+	}
+	if len(got.LSP.Diagnostics) != 1 || got.LSP.Diagnostics[0].Severity != "error" {
+		t.Fatalf("unexpected lsp diagnostics: %#v", got.LSP.Diagnostics)
+	}
+	if len(got.LSP.Servers) != 1 || got.LSP.Servers[0].Name != "gopls" || got.LSP.Servers[0].Source != "project" {
+		t.Fatalf("unexpected lsp servers: %#v", got.LSP.Servers)
+	}
+	if got.MCP.Configured != 1 || got.MCP.Connected != 1 || got.MCP.ToolCount != 2 {
+		t.Fatalf("unexpected mcp summary: %#v", got.MCP)
+	}
+	if len(got.MCP.Servers) != 1 || got.MCP.Servers[0].Name != "filesystem" || got.MCP.Servers[0].Command != "mcp-server" {
+		t.Fatalf("unexpected mcp servers: %#v", got.MCP.Servers)
+	}
+	if got.Git.Branch == "" {
+		t.Fatalf("expected git summary: %#v", got.Git)
+	}
+	if got.Git.Files == nil {
+		t.Fatalf("expected git files list: %#v", got.Git)
+	}
+	if got.Logs.RecentErrors == nil {
+		t.Fatalf("expected log summary: %#v", got.Logs)
+	}
+	if got.AgentGovernance.MaxAgents != 4 || got.AgentGovernance.MaxEvents != 500 || got.AgentGovernance.Summary == "" {
+		t.Fatalf("expected agent governance summary: %#v", got.AgentGovernance)
+	}
+	if got.Credentials.Provider == "" {
+		t.Fatalf("expected credential summary: %#v", got.Credentials)
+	}
+	if len(got.History.Diagnostics) == 0 || got.History.Diagnostics[0].Message != "undefined: thing" {
+		t.Fatalf("expected diagnostic history: %#v", got.History)
+	}
+	if !got.Vision.Enabled || !got.Vision.LocalFallback || got.Vision.Mode != "local_fallback" {
+		t.Fatalf("expected local fallback vision status, got %#v", got.Vision)
+	}
+	if got.Desktop.Platform == "" || !got.Desktop.Available || !got.Desktop.CanInputActions || !got.Desktop.RequiresApproval {
+		t.Fatalf("expected desktop capabilities, got %#v", got.Desktop)
+	}
+	if len(got.Commands) == 0 {
+		t.Fatal("expected commands in status response")
+	}
+
+	foundHelp := false
+	for _, cmd := range got.Commands {
+		if cmd.Name == "/help" {
+			foundHelp = true
+			break
+		}
+	}
+	if !foundHelp {
+		t.Fatal("expected /help command in status response")
+	}
+}
+
+func TestWebVisionCapabilitiesOpenAIAdapter(t *testing.T) {
+	cfg := &config.Config{
+		Vision: config.VisionConfig{
+			Enabled:  true,
+			Provider: types.ProviderOpenAI,
+			Model:    "gpt-4o-mini",
+			APIKey:   "test",
+			BaseURL:  "https://example.invalid/v1",
+		},
+	}
+	caps := webVisionCapabilities(cfg)
+	if !caps.Enabled || !caps.AdapterVision || caps.Mode != "adapter" || caps.Provider != "openai" {
+		t.Fatalf("unexpected adapter caps: %#v", caps)
+	}
+}
+
+func TestWebVisionCapabilitiesAnthropicAdapter(t *testing.T) {
+	cfg := &config.Config{
+		Vision: config.VisionConfig{
+			Enabled:       true,
+			Provider:      types.ProviderAnthropic,
+			Model:         "claude-sonnet-4-20250514",
+			APIKey:        "test",
+			MaxImageBytes: 1024,
+		},
+	}
+	caps := webVisionCapabilities(cfg)
+	if !caps.Enabled || !caps.AdapterVision || caps.Mode != "adapter" || caps.Provider != "anthropic" {
+		t.Fatalf("unexpected adapter caps: %#v", caps)
+	}
+}
+
+func TestWebVisionCapabilitiesGeminiAdapter(t *testing.T) {
+	cfg := &config.Config{
+		Vision: config.VisionConfig{
+			Enabled:       true,
+			Provider:      types.ProviderGemini,
+			Model:         "gemini-2.5-flash",
+			APIKey:        "test",
+			MaxImageBytes: 1024,
+		},
+	}
+	caps := webVisionCapabilities(cfg)
+	if !caps.Enabled || !caps.AdapterVision || caps.Mode != "adapter" || caps.Provider != "gemini" {
+		t.Fatalf("unexpected adapter caps: %#v", caps)
+	}
+}
+
+func TestWebVisionCapabilitiesReportsNativeChatModelWithoutAdapter(t *testing.T) {
+	cfg := &config.Config{
+		DefaultModel:    types.ModelID("gpt-4.1"),
+		DefaultProvider: types.ProviderOpenAI,
+		Providers:       map[types.ModelProvider]provider.ProviderConfig{},
+	}
+	caps := webVisionCapabilities(cfg)
+	if !caps.Enabled || !caps.LocalFallback || !caps.NativeVision || !caps.SupportsImages {
+		t.Fatalf("expected fallback plus native image support, got %#v", caps)
+	}
+	if caps.Provider != string(types.ProviderOpenAI) || caps.Model != "gpt-4.1" {
+		t.Fatalf("expected native model identity, got %#v", caps)
+	}
+}
+
+func TestWebVisionCapabilitiesReportsTextOnlyChatModel(t *testing.T) {
+	cfg := &config.Config{
+		DefaultModel:    types.ModelID("o3-mini"),
+		DefaultProvider: types.ProviderOpenAI,
+		Providers:       map[types.ModelProvider]provider.ProviderConfig{},
+	}
+	caps := webVisionCapabilities(cfg)
+	if caps.NativeVision {
+		t.Fatalf("text-only model should not report native vision: %#v", caps)
+	}
+	if !caps.LocalFallback || !caps.SupportsImages {
+		t.Fatalf("fallback screenshot path should remain available: %#v", caps)
+	}
+}
+
+func TestHandleStatusBuildsModelRouteDiagnosticsFromConfig(t *testing.T) {
+	workingDir := t.TempDir()
+	cfg := &config.Config{
+		WorkingDir:      workingDir,
+		DefaultModel:    types.ModelID("gpt-4.1"),
+		DefaultProvider: types.ProviderOpenAI,
+		PermissionMode:  types.ModeDefault,
+		MaxTurns:        3,
+		SandboxEnabled:  true,
+		Providers:       map[types.ModelProvider]provider.ProviderConfig{},
+		ModelRouting: config.ModelRouting{
+			Enabled:  true,
+			Planner:  "claude-opus-4-20250514",
+			Executor: "gpt-4.1-mini",
+			Fallback: "gpt-4.1",
+		},
+	}
+	srv := &webServer{app: &App{Config: cfg}, cfg: cfg}
+
+	req := httptest.NewRequest(http.MethodGet, "/api/status", nil)
+	rr := httptest.NewRecorder()
+	srv.handleStatus(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d", rr.Code)
+	}
+
+	var got struct {
+		ModelRuntime struct {
+			RoutingEnabled bool `json:"routing_enabled"`
+			Routes         []struct {
+				Route                   string `json:"route"`
+				ModelID                 string `json:"model_id"`
+				Provider                string `json:"provider"`
+				Source                  string `json:"source"`
+				UsesMaxCompletionTokens bool   `json:"uses_max_completion_tokens"`
+				SupportsThinkingBudget  bool   `json:"supports_thinking_budget"`
+				SupportsAttachments     bool   `json:"supports_attachments"`
+			} `json:"routes"`
+		} `json:"model_runtime"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode status: %v", err)
+	}
+	if !got.ModelRuntime.RoutingEnabled {
+		t.Fatal("expected routing enabled")
+	}
+	if len(got.ModelRuntime.Routes) != 4 {
+		t.Fatalf("expected four route diagnostics, got %+v", got.ModelRuntime.Routes)
+	}
+	byRoute := map[string]struct {
+		ModelID                 string
+		Provider                string
+		Source                  string
+		UsesMaxCompletionTokens bool
+		SupportsThinkingBudget  bool
+		SupportsAttachments     bool
+	}{}
+	for _, route := range got.ModelRuntime.Routes {
+		byRoute[route.Route] = struct {
+			ModelID                 string
+			Provider                string
+			Source                  string
+			UsesMaxCompletionTokens bool
+			SupportsThinkingBudget  bool
+			SupportsAttachments     bool
+		}{
+			ModelID:                 route.ModelID,
+			Provider:                route.Provider,
+			Source:                  route.Source,
+			UsesMaxCompletionTokens: route.UsesMaxCompletionTokens,
+			SupportsThinkingBudget:  route.SupportsThinkingBudget,
+			SupportsAttachments:     route.SupportsAttachments,
+		}
+	}
+	if byRoute["planner"].ModelID != "claude-opus-4-20250514" || byRoute["planner"].Provider != string(types.ProviderAnthropic) || byRoute["planner"].Source != "planner" {
+		t.Fatalf("unexpected planner route: %+v", byRoute["planner"])
+	}
+	if byRoute["executor"].ModelID != "gpt-4.1-mini" || byRoute["executor"].Source != "executor" {
+		t.Fatalf("unexpected executor route: %+v", byRoute["executor"])
+	}
+	if byRoute["default"].ModelID != "gpt-4.1" || byRoute["fallback"].ModelID != "gpt-4.1" {
+		t.Fatalf("unexpected default/fallback routes: %+v", byRoute)
+	}
+	if !byRoute["planner"].SupportsAttachments || !byRoute["executor"].SupportsAttachments || !byRoute["default"].SupportsAttachments {
+		t.Fatalf("expected attachment capability diagnostics: %+v", byRoute)
+	}
+}
+
+func TestHandleStatusPostShellNoConfig(t *testing.T) {
+	srv := &webServer{app: &App{}}
+	body := bytes.NewBufferString(`{"action":"shell","command":"echo hi"}`)
+	req := httptest.NewRequest(http.MethodPost, "/api/status", body)
+	rr := httptest.NewRecorder()
+
+	srv.handleStatus(rr, req)
+
+	if rr.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected service unavailable, got %d body=%s", rr.Code, rr.Body.String())
+	}
+	if !bytes.Contains(rr.Body.Bytes(), []byte("working directory not configured")) {
+		t.Fatalf("expected missing working dir error, got %q", rr.Body.String())
+	}
+}
+
+func TestHandleStatusMemoryWritesExplicitGroup(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+	srv := &webServer{app: &App{DB: database}}
+
+	body := bytes.NewBufferString(`{"action":"update_memory","group":"workflow","key":"release","value":"run release checklist"}`)
+	req := httptest.NewRequest(http.MethodPost, "/api/status", body)
+	rr := httptest.NewRecorder()
+	srv.handleStatus(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+
+	body = bytes.NewBufferString(`{"action":"delete_memory","group":"workflow","key":"old","value":""}`)
+	req = httptest.NewRequest(http.MethodPost, "/api/status", body)
+	rr = httptest.NewRecorder()
+	srv.handleStatus(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+
+	entries, err := database.GetChronicle("memory", 10)
+	if err != nil {
+		t.Fatalf("GetChronicle failed: %v", err)
+	}
+	contents := make([]string, 0, len(entries))
+	for _, entry := range entries {
+		content, _ := entry["content"].(string)
+		contents = append(contents, content)
+	}
+	joined := strings.Join(contents, "\n")
+	if !strings.Contains(joined, "workflow.release: run release checklist") {
+		t.Fatalf("memory update should write explicit group prefix: %q", joined)
+	}
+	if !strings.Contains(joined, "workflow.old: __deleted__") {
+		t.Fatalf("memory delete should write explicit group prefix: %q", joined)
+	}
+
+	memories := srv.loadMemoriesForStatus()
+	if len(memories) != 1 || memories[0].Key != "release" || memories[0].Value != "run release checklist" {
+		t.Fatalf("status memories should hide group prefix and deleted entries: %#v", memories)
+	}
+}
+
+func TestWebCredentialSummaryForDeepSeekEnv(t *testing.T) {
+	t.Setenv("DEEPSEEK_API_KEY", "test")
+	cfg := &config.Config{
+		DefaultProvider: types.ProviderDeepSeek,
+		Providers: map[types.ModelProvider]provider.ProviderConfig{
+			types.ProviderDeepSeek: {APIKey: "test"},
+		},
+	}
+	got := webCredentialSummaryFor(cfg)
+	if !got.Loaded || got.EnvVar != "DEEPSEEK_API_KEY" || got.Source != "environment" {
+		t.Fatalf("unexpected credential summary: %#v", got)
+	}
+	if strings.Contains(fmt.Sprintf("%#v", got), "test") {
+		t.Fatalf("credential summary leaked key: %#v", got)
+	}
+}

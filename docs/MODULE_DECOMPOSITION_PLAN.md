@@ -38,6 +38,8 @@
 
 ## 阶段一：拆分 `internal/app/web_test.go`
 
+状态：已完成。
+
 ### 目标
 
 把最大测试文件拆成按 Web 功能域组织的多个测试文件，降低后续修改 Web API、认证、工作区、Goal、Agent、Runtime 时的定位成本。
@@ -72,6 +74,8 @@ git diff --check
 ```
 
 ## 阶段二：拆分 `internal/db/db.go`
+
+状态：待执行。
 
 ### 目标
 
@@ -112,6 +116,8 @@ git diff --check
 
 ## 阶段三：拆分 `internal/app/app.go`
 
+状态：待执行。
+
 ### 目标
 
 让 App 组装层按能力分文件，避免新增能力时继续堆到 `app.go`。
@@ -147,6 +153,8 @@ git diff --check
 ```
 
 ## 阶段四：拆分 `internal/harness/harness.go`
+
+状态：待执行。
 
 ### 目标
 
@@ -184,6 +192,8 @@ git diff --check
 
 ## 阶段五：拆分 `internal/tui/tui.go`
 
+状态：待执行。
+
 ### 目标
 
 把 TUI 输入、事件、渲染和 dialog 分离，降低 CLI/TUI 后续扩展成本。
@@ -219,6 +229,8 @@ git diff --check
 ```
 
 ## 阶段六：中低优先级拆分
+
+状态：待执行。
 
 ### `internal/goal/goal.go`
 
@@ -259,6 +271,8 @@ git diff --check
 
 ## 阶段七：文档归档
 
+状态：待执行。
+
 ### 目标
 
 降低进度文档和历史文档的检索成本。
@@ -278,7 +292,7 @@ git diff --check
 
 ## 推荐执行顺序
 
-1. 阶段一：拆 `web_test.go`。
+1. 阶段一：拆 `web_test.go`。已完成。
 2. 阶段二：拆 `db.go`。
 3. 阶段三：拆 `app.go`。
 4. 阶段四：拆 `harness.go`。

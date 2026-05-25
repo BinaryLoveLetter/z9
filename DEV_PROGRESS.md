@@ -4200,3 +4200,22 @@
 - 当前计划 0/7 阶段已执行，7 个阶段待推进。
 #### Secret handling
 - 本轮未写入任何真实 API key、token、密码或 private value。
+
+### 2026-05-25 - 模块化拆分阶段一：Web 测试文件按功能域拆分
+#### Completed
+- 将原 `internal/app/web_test.go` 拆分为 12 个同 package 测试文件：`web_start_test.go`、`web_auth_security_test.go`、`web_workspace_test.go`、`web_runtime_test.go`、`web_status_test.go`、`web_permission_test.go`、`web_goal_test.go`、`web_session_test.go`、`web_agent_test.go`、`web_vision_test.go`、`web_misc_handlers_test.go` 和 `web_test_helpers.go`。
+- 保留 `web_release_test.go` 现有拆分边界不变。
+- 仅做测试文件移动和 import 整理；生产代码未改动。
+- 更新 `docs/MODULE_DECOMPOSITION_PLAN.md`，标记阶段一完成，阶段二到阶段七待执行。
+#### Verification
+- `goimports` 整理新增测试文件。
+- `go test -count=1 ./internal/app`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+#### Current position
+- 模块化拆分计划已完成 1/7 阶段。
+- 下一步推荐阶段二：拆分 `internal/db/db.go`，按 migration、session、message、goal、vault、usage、search、chronicle 等领域拆文件。
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或 private value。

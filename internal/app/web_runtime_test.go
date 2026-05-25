@@ -1,0 +1,593 @@
+package app
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/alaric-ai/alaric/internal/agent"
+	"github.com/alaric-ai/alaric/internal/commands"
+	"github.com/alaric-ai/alaric/internal/config"
+	"github.com/alaric-ai/alaric/internal/db"
+	"github.com/alaric-ai/alaric/internal/harness"
+	"github.com/alaric-ai/alaric/internal/types"
+)
+
+func TestRuntimeLogSummaryRetainsErrorsAfterPollCleanup(t *testing.T) {
+	srv := &webServer{}
+	reqID := "req_done"
+	pr := &pollRequest{}
+	pr.appendEvent(map[string]any{"event": "error", "data": "provider failed"})
+	pr.done.Store(true)
+	srv.requests.Store(reqID, pr)
+	srv.recordRuntimeLog("error", "provider failed")
+
+	pollReq := httptest.NewRequest(http.MethodGet, "/api/poll?request_id="+reqID+"&after=1", nil)
+	pollRR := httptest.NewRecorder()
+	srv.handlePoll(pollRR, pollReq)
+	if pollRR.Code != http.StatusOK {
+		t.Fatalf("unexpected poll status: %d", pollRR.Code)
+	}
+	if _, ok := srv.requests.Load(reqID); ok {
+		t.Fatal("completed request should be removed after final poll")
+	}
+
+	logs := srv.runtimeLogSummary(commands.HookSummary{})
+	if len(logs.RecentErrors) != 1 || logs.RecentErrors[0] != "provider failed" {
+		t.Fatalf("expected retained runtime error, got %#v", logs)
+	}
+}
+
+func TestRuntimeLogSummaryRecordsPermissionToolOnly(t *testing.T) {
+	srv := &webServer{}
+	ws := &webSession{permissionAllows: make(map[string]struct{})}
+	pr := &pollRequest{}
+	broker := newWebPermissionBrokerWithServer(srv, "req_perm", "session-1", pr, ws, nil)
+	data := types.PermissionRequestData{
+		ToolName: "bash",
+		Input: map[string]any{
+			"command": "echo private_marker=abc123",
+		},
+		Reason: "command requires confirmation",
+	}
+
+	done := make(chan types.PermissionDecision, 1)
+	go func() {
+		done <- broker.RequestPermission(context.Background(), data)
+	}()
+
+	permEvent := waitPermissionEvent(t, pr)
+	permData := permEvent["data"].(map[string]any)
+	permID, _ := permData["id"].(string)
+	if permID == "" {
+		t.Fatal("expected permission id")
+	}
+
+	logs := srv.runtimeLogSummary(commands.HookSummary{})
+	if logs.LastPermission != "bash" {
+		t.Fatalf("expected last permission tool only, got %#v", logs)
+	}
+	if strings.Contains(fmt.Sprintf("%#v", logs), "private_marker") || strings.Contains(fmt.Sprintf("%#v", logs), "abc123") {
+		t.Fatalf("runtime log summary leaked permission input: %#v", logs)
+	}
+
+	if !pr.resolvePermission(permID, types.PermissionDecision{Behavior: "deny", Reason: "test complete"}, false) {
+		t.Fatal("permission request should resolve")
+	}
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("permission request did not resolve")
+	}
+}
+
+func TestRuntimeLogMessageRedactsCredentials(t *testing.T) {
+	rawAPIKey := "sk" + "-1234567890abcdef"
+	got := webRuntimeLogMessage("provider failed: api" + "_key=" + rawAPIKey + " bear" + "er abc.def tok" + "en=abc123")
+	for _, forbidden := range []string{rawAPIKey, "abc.def", "abc123"} {
+		if strings.Contains(got, forbidden) {
+			t.Fatalf("runtime log message leaked credential %q in %q", forbidden, got)
+		}
+	}
+	if !strings.Contains(got, "<redacted>") {
+		t.Fatalf("expected redacted marker in %q", got)
+	}
+}
+
+func TestFriendlyRuntimeErrorExplainsAuthenticationFailure(t *testing.T) {
+	got := webFriendlyRuntimeError("stream processing error: API error (401): Authentication Fails")
+	if strings.Contains(got, "Authentication Fails") {
+		t.Fatalf("expected user-friendly auth error, got %q", got)
+	}
+	if !strings.Contains(got, "服务商认证失败") || !strings.Contains(got, "环境变量") {
+		t.Fatalf("auth error should explain next action, got %q", got)
+	}
+}
+
+func TestWebStatusEventForHarness(t *testing.T) {
+	ws := &webSession{
+		messages: []types.Message{{
+			Role:  types.RoleUser,
+			Parts: []types.ContentPart{types.TextContent{Text: "hello"}},
+		}},
+	}
+
+	evt := webStatusEventForHarness("session-1", ws, harness.Event{
+		Type: harness.EventTurnStarted,
+		Data: 3,
+	})
+	if evt == nil || evt["event"] != "status" {
+		t.Fatalf("expected status event, got %#v", evt)
+	}
+	data, ok := evt["data"].(map[string]any)
+	if !ok {
+		t.Fatalf("expected status data map, got %#v", evt["data"])
+	}
+	if data["session_id"] != "session-1" || data["running"] != true || data["turn"] != 3 {
+		t.Fatalf("unexpected status data: %#v", data)
+	}
+	if data["message_count"] != 1 {
+		t.Fatalf("unexpected message count: %#v", data["message_count"])
+	}
+
+	done := webStatusEventForHarness("session-1", ws, harness.Event{Type: harness.EventTurnComplete})
+	doneData := done["data"].(map[string]any)
+	if doneData["running"] != false {
+		t.Fatalf("turn complete should mark running false: %#v", doneData)
+	}
+}
+
+func TestHarnessEventToMapToolEventsIncludeTimelineMetadata(t *testing.T) {
+	toolEvt := harnessEventToMap(harness.Event{
+		Type: harness.EventToolCall,
+		Data: harness.ToolCallData{
+			ID:     "call-1",
+			Name:   "bash",
+			Input:  map[string]any{"command": "go test ./..."},
+			Status: "running",
+		},
+	})
+	if toolEvt["event"] != "tool" {
+		t.Fatalf("expected tool event, got %#v", toolEvt)
+	}
+	toolData := toolEvt["data"].(map[string]any)
+	if toolData["id"] != "call-1" || toolData["status"] != "running" {
+		t.Fatalf("tool metadata missing: %#v", toolData)
+	}
+	if toolData["target"] != "go test ./..." {
+		t.Fatalf("tool target = %#v", toolData["target"])
+	}
+	if ts, ok := toolData["timestamp_ms"].(int64); !ok || ts <= 0 {
+		t.Fatalf("tool timestamp missing: %#v", toolData["timestamp_ms"])
+	}
+
+	resultEvt := harnessEventToMap(harness.Event{
+		Type: harness.EventToolResult,
+		Data: harness.ToolResultData{
+			CallID:  "call-1",
+			Name:    "bash",
+			Content: "ok",
+			IsError: true,
+			File:    "internal/app/web.go",
+		},
+	})
+	if resultEvt["event"] != "tool_result" {
+		t.Fatalf("expected tool_result event, got %#v", resultEvt)
+	}
+	resultData := resultEvt["data"].(map[string]any)
+	if resultData["callId"] != "call-1" || resultData["status"] != "error" || resultData["target"] != "internal/app/web.go" {
+		t.Fatalf("result metadata missing: %#v", resultData)
+	}
+	if ts, ok := resultData["timestamp_ms"].(int64); !ok || ts <= 0 {
+		t.Fatalf("result timestamp missing: %#v", resultData["timestamp_ms"])
+	}
+}
+
+func TestHarnessEventToMapToolResultIncludesWriteDiff(t *testing.T) {
+	state := make(map[string]webToolCallState)
+	toolEvt := harnessEventToMapWithState(harness.Event{
+		Type: harness.EventToolCall,
+		Data: harness.ToolCallData{
+			ID:   "call-write",
+			Name: "write",
+			Input: map[string]any{
+				"file_path": "hello.txt",
+				"content":   "hello\nworld",
+			},
+			Status: "running",
+		},
+	}, state)
+	toolData := toolEvt["data"].(map[string]any)
+	if diff, ok := toolData["diff"].(*webPermissionDiff); !ok || diff == nil || diff.Kind != "write" || diff.File != "hello.txt" {
+		t.Fatalf("tool call should include write diff, got %#v", toolData["diff"])
+	}
+
+	resultEvt := harnessEventToMapWithState(harness.Event{
+		Type: harness.EventToolResult,
+		Data: harness.ToolResultData{
+			CallID:  "call-write",
+			Name:    "write",
+			Content: "ok",
+		},
+	}, state)
+	resultData := resultEvt["data"].(map[string]any)
+	diff, ok := resultData["diff"].(*webPermissionDiff)
+	if !ok || diff == nil {
+		t.Fatalf("tool result should include write diff, got %#v", resultData["diff"])
+	}
+	if resultData["target"] != "hello.txt" {
+		t.Fatalf("tool result target should use diff file, got %#v", resultData["target"])
+	}
+	if diff.Kind != "write" || diff.File != "hello.txt" || len(diff.Lines) != 2 {
+		t.Fatalf("unexpected write diff: %#v", diff)
+	}
+}
+
+func TestHarnessEventToMapToolResultIncludesGoTestSummary(t *testing.T) {
+	state := make(map[string]webToolCallState)
+	harnessEventToMapWithState(harness.Event{
+		Type: harness.EventToolCall,
+		Data: harness.ToolCallData{
+			ID:     "call-test",
+			Name:   "bash",
+			Input:  map[string]any{"command": "go test ./..."},
+			Status: "running",
+		},
+	}, state)
+
+	resultEvt := harnessEventToMapWithState(harness.Event{
+		Type: harness.EventToolResult,
+		Data: harness.ToolResultData{
+			CallID:  "call-test",
+			Name:    "bash",
+			Content: "ok  \tgithub.com/alaric-ai/alaric/internal/app\t0.12s\nFAIL\tgithub.com/alaric-ai/alaric/internal/web\t0.01s\n--- FAIL: TestThing (0.00s)\n",
+			IsError: true,
+		},
+	}, state)
+	resultData := resultEvt["data"].(map[string]any)
+	summary, ok := resultData["test_summary"].(*webTestSummary)
+	if !ok || summary == nil {
+		t.Fatalf("expected test summary, got %#v", resultData["test_summary"])
+	}
+	if summary.Status != "failed" || len(summary.Packages) != 2 || len(summary.Failures) != 1 {
+		t.Fatalf("unexpected test summary: %#v", summary)
+	}
+	if summary.Packages[0].Status != "passed" || summary.Packages[1].Status != "failed" {
+		t.Fatalf("unexpected package statuses: %#v", summary.Packages)
+	}
+}
+
+func TestHarnessEventToMapToolResultIncludesGoTestJSONSummary(t *testing.T) {
+	state := make(map[string]webToolCallState)
+	harnessEventToMapWithState(harness.Event{
+		Type: harness.EventToolCall,
+		Data: harness.ToolCallData{
+			ID:     "call-json-test",
+			Name:   "bash",
+			Input:  map[string]any{"command": "go test -json ./internal/app"},
+			Status: "running",
+		},
+	}, state)
+
+	output := strings.Join([]string{
+		`{"Action":"run","Package":"github.com/alaric-ai/alaric/internal/app","Test":"TestThing"}`,
+		`{"Action":"output","Package":"github.com/alaric-ai/alaric/internal/app","Test":"TestThing","Output":"--- FAIL: TestThing (0.00s)\n"}`,
+		`{"Action":"fail","Package":"github.com/alaric-ai/alaric/internal/app","Elapsed":0.12}`,
+	}, "\n")
+	resultEvt := harnessEventToMapWithState(harness.Event{
+		Type: harness.EventToolResult,
+		Data: harness.ToolResultData{
+			CallID:  "call-json-test",
+			Name:    "bash",
+			Content: output,
+			IsError: true,
+		},
+	}, state)
+	resultData := resultEvt["data"].(map[string]any)
+	summary, ok := resultData["test_summary"].(*webTestSummary)
+	if !ok || summary == nil {
+		t.Fatalf("expected JSON test summary, got %#v", resultData["test_summary"])
+	}
+	if summary.Status != "failed" || len(summary.Packages) != 1 || summary.Packages[0].Status != "failed" {
+		t.Fatalf("unexpected JSON summary: %#v", summary)
+	}
+	if len(summary.Failures) != 1 || !strings.Contains(summary.Failures[0], "TestThing") {
+		t.Fatalf("unexpected JSON failures: %#v", summary.Failures)
+	}
+}
+
+func TestWebStepEventForHarness(t *testing.T) {
+	evt := webStepEventForHarness(harness.Event{
+		Type: harness.EventToolCall,
+		Data: harness.ToolCallData{
+			ID:     "call-step",
+			Name:   "bash",
+			Input:  map[string]any{"command": "go test ./..."},
+			Status: "running",
+		},
+	})
+	if evt == nil || evt["event"] != "step_update" {
+		t.Fatalf("expected step_update event, got %#v", evt)
+	}
+	data := evt["data"].(map[string]any)
+	if data["status"] != "running" || !strings.Contains(fmt.Sprint(data["title"]), "go test ./...") {
+		t.Fatalf("unexpected step data: %#v", data)
+	}
+}
+
+func TestWebGoalEventFromMetadata(t *testing.T) {
+	evt := webGoalEventFromMetadata(map[string]any{
+		"goal_id":      "goal-1",
+		"description":  "ship feature",
+		"session_id":   "session-1",
+		"token_budget": 5000,
+		"steps": []commands.GoalStepInfo{{
+			ID:     "step-1",
+			Title:  "inspect",
+			Status: "running",
+		}},
+	}, "active")
+	if evt == nil || evt["event"] != "goal_update" {
+		t.Fatalf("expected goal_update event, got %#v", evt)
+	}
+	data := evt["data"].(map[string]any)
+	if data["id"] != "goal-1" || data["description"] != "ship feature" || data["status"] != "active" {
+		t.Fatalf("unexpected goal data: %#v", data)
+	}
+	if data["token_budget"] != 5000 {
+		t.Fatalf("unexpected token budget: %#v", data["token_budget"])
+	}
+	steps, ok := data["steps"].([]commands.GoalStepInfo)
+	if !ok || len(steps) != 1 || steps[0].ID != "step-1" {
+		t.Fatalf("unexpected steps: %#v", data["steps"])
+	}
+}
+
+func TestWebListenAddrFromEnvironment(t *testing.T) {
+	t.Setenv("ALARIC_WEB_ADDR", "")
+	if got := webListenAddr(); got != "127.0.0.1:9876" {
+		t.Fatalf("default web listen addr = %q, want 127.0.0.1:9876", got)
+	}
+
+	t.Setenv("ALARIC_WEB_ADDR", "19987")
+	if got := webListenAddr(); got != ":19987" {
+		t.Fatalf("numeric web listen addr = %q, want :19987", got)
+	}
+
+	t.Setenv("ALARIC_WEB_ADDR", "127.0.0.1:19988")
+	if got := webListenAddr(); got != "127.0.0.1:19988" {
+		t.Fatalf("host web listen addr = %q", got)
+	}
+}
+
+func TestWebDisplayURL(t *testing.T) {
+	cases := map[string]string{
+		"":               "http://localhost:9876",
+		":19987":         "http://localhost:19987",
+		"0.0.0.0:19987":  "http://localhost:19987",
+		"[::]:19987":     "http://localhost:19987",
+		"127.0.0.1:1998": "http://127.0.0.1:1998",
+	}
+	for input, want := range cases {
+		if got := webDisplayURL(input); got != want {
+			t.Fatalf("webDisplayURL(%q) = %q, want %q", input, got, want)
+		}
+	}
+}
+
+func TestNewTestHandlerCoreHTTPSmoke(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+	workingDir := t.TempDir()
+	svc := &commands.ServiceContext{
+		WorkingDir:      workingDir,
+		DefaultModel:    types.ModelID("smoke-model"),
+		DefaultProvider: types.ProviderLocal,
+		MaxTurns:        5,
+	}
+	reg := commands.NewRegistry()
+	reg.RegisterAll(commands.BuiltinCommands(svc))
+	cfg := &config.Config{
+		WorkingDir:      workingDir,
+		DefaultModel:    types.ModelID("smoke-model"),
+		DefaultProvider: types.ProviderLocal,
+		MaxTurns:        5,
+	}
+	handler := NewTestHandler(&App{
+		DB:              database,
+		Config:          cfg,
+		CommandRegistry: reg,
+		CommandServices: svc,
+		AgentRegistry:   agent.NewRegistry(),
+	}, cfg)
+
+	pingRR := httptest.NewRecorder()
+	handler.ServeHTTP(pingRR, httptest.NewRequest(http.MethodGet, "http://127.0.0.1/ping", nil))
+	if pingRR.Code != http.StatusOK || strings.TrimSpace(pingRR.Body.String()) != "ok" {
+		t.Fatalf("unexpected /ping response: status=%d body=%q", pingRR.Code, pingRR.Body.String())
+	}
+	if got := pingRR.Header().Get("X-Content-Type-Options"); got != "nosniff" {
+		t.Fatalf("security header missing on /ping: %q", got)
+	}
+
+	statusRR := httptest.NewRecorder()
+	handler.ServeHTTP(statusRR, httptest.NewRequest(http.MethodGet, "http://127.0.0.1/api/status", nil))
+	if statusRR.Code != http.StatusOK {
+		t.Fatalf("unexpected /api/status response: status=%d body=%s", statusRR.Code, statusRR.Body.String())
+	}
+	var status struct {
+		Model      string `json:"model"`
+		Provider   string `json:"provider"`
+		WorkingDir string `json:"working_dir"`
+		MaxTurns   int    `json:"max_turns"`
+	}
+	if err := json.NewDecoder(statusRR.Body).Decode(&status); err != nil {
+		t.Fatalf("decode status response: %v", err)
+	}
+	if status.Model != "smoke-model" || status.Provider != string(types.ProviderLocal) || status.WorkingDir != workingDir || status.MaxTurns != 5 {
+		t.Fatalf("unexpected status payload: %#v", status)
+	}
+
+	newSessionRR := httptest.NewRecorder()
+	handler.ServeHTTP(newSessionRR, httptest.NewRequest(http.MethodPost, "http://127.0.0.1/api/session/new", strings.NewReader(`{"title":"Mux Smoke"}`)))
+	if newSessionRR.Code != http.StatusOK {
+		t.Fatalf("unexpected /api/session/new response: status=%d body=%s", newSessionRR.Code, newSessionRR.Body.String())
+	}
+	var created struct {
+		ID    string `json:"id"`
+		Title string `json:"title"`
+	}
+	if err := json.NewDecoder(newSessionRR.Body).Decode(&created); err != nil {
+		t.Fatalf("decode new session response: %v", err)
+	}
+	if created.ID == "" || created.Title != "Mux Smoke" {
+		t.Fatalf("unexpected created session: %#v", created)
+	}
+
+	sessionRR := httptest.NewRecorder()
+	handler.ServeHTTP(sessionRR, httptest.NewRequest(http.MethodGet, "http://127.0.0.1/api/session?id="+created.ID, nil))
+	if sessionRR.Code != http.StatusOK {
+		t.Fatalf("unexpected /api/session response: status=%d body=%s", sessionRR.Code, sessionRR.Body.String())
+	}
+	var session struct {
+		ID    string `json:"id"`
+		Title string `json:"title"`
+	}
+	if err := json.NewDecoder(sessionRR.Body).Decode(&session); err != nil {
+		t.Fatalf("decode session response: %v", err)
+	}
+	if session.ID != created.ID || session.Title != "Mux Smoke" {
+		t.Fatalf("unexpected session payload: %#v", session)
+	}
+}
+
+func TestWebLocalCommandHTTPFlowClearsSessionAndPolls(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+
+	workingDir := t.TempDir()
+	srv := &webServer{app: &App{
+		DB:              database,
+		Config:          &config.Config{WorkingDir: workingDir},
+		CommandRegistry: commands.NewRegistry(),
+		CommandServices: &commands.ServiceContext{WorkingDir: workingDir},
+	}}
+	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
+
+	newReq := httptest.NewRequest(http.MethodPost, "/api/session/new", bytes.NewReader([]byte(`{"title":"Flow Smoke"}`)))
+	newRR := httptest.NewRecorder()
+	srv.handleNewSession(newRR, newReq)
+	if newRR.Code != http.StatusOK {
+		t.Fatalf("new session status: %d body=%s", newRR.Code, newRR.Body.String())
+	}
+	var created struct {
+		ID    string `json:"id"`
+		Title string `json:"title"`
+	}
+	if err := json.NewDecoder(newRR.Body).Decode(&created); err != nil {
+		t.Fatalf("decode new session: %v", err)
+	}
+	if created.ID == "" || created.Title != "Flow Smoke" {
+		t.Fatalf("unexpected new session response: %#v", created)
+	}
+
+	if err := database.SaveMessage(&types.Message{
+		Role:      types.RoleUser,
+		SessionID: created.ID,
+		Parts:     []types.ContentPart{types.TextContent{Text: "stale context"}},
+	}); err != nil {
+		t.Fatalf("save message: %v", err)
+	}
+
+	startBody := []byte(`{"session_id":"` + created.ID + `","message":"/clear"}`)
+	startReq := httptest.NewRequest(http.MethodPost, "/api/start", bytes.NewReader(startBody))
+	startRR := httptest.NewRecorder()
+	srv.handleStart(startRR, startReq)
+	if startRR.Code != http.StatusOK {
+		t.Fatalf("start status: %d body=%s", startRR.Code, startRR.Body.String())
+	}
+	var started struct {
+		RequestID string `json:"request_id"`
+		SessionID string `json:"session_id"`
+	}
+	if err := json.NewDecoder(startRR.Body).Decode(&started); err != nil {
+		t.Fatalf("decode start response: %v", err)
+	}
+	if started.RequestID == "" || started.SessionID != created.ID {
+		t.Fatalf("unexpected start response: %#v", started)
+	}
+
+	pollReq := httptest.NewRequest(http.MethodGet, "/api/poll?request_id="+started.RequestID, nil)
+	pollRR := httptest.NewRecorder()
+	srv.handlePoll(pollRR, pollReq)
+	if pollRR.Code != http.StatusOK {
+		t.Fatalf("poll status: %d body=%s", pollRR.Code, pollRR.Body.String())
+	}
+	var polled struct {
+		Events []map[string]any `json:"events"`
+		Done   bool             `json:"done"`
+		Next   int              `json:"next"`
+	}
+	if err := json.NewDecoder(pollRR.Body).Decode(&polled); err != nil {
+		t.Fatalf("decode poll response: %v", err)
+	}
+	if len(polled.Events) == 0 || polled.Next == 0 {
+		t.Fatalf("expected local command events, got %#v", polled)
+	}
+	hasClear := false
+	hasStatus := false
+	for _, evt := range polled.Events {
+		switch evt["event"] {
+		case "clear":
+			hasClear = true
+		case "status":
+			hasStatus = true
+		}
+	}
+	if !hasClear || !hasStatus {
+		t.Fatalf("expected clear and status events, got %#v", polled.Events)
+	}
+
+	finalPollReq := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/poll?request_id=%s&after=%d", started.RequestID, polled.Next), nil)
+	finalPollRR := httptest.NewRecorder()
+	srv.handlePoll(finalPollRR, finalPollReq)
+	var finalPoll struct {
+		Done bool `json:"done"`
+	}
+	if err := json.NewDecoder(finalPollRR.Body).Decode(&finalPoll); err != nil {
+		t.Fatalf("decode final poll response: %v", err)
+	}
+	if !finalPoll.Done {
+		t.Fatal("request should be done after all local-command events are consumed")
+	}
+
+	sessionReq := httptest.NewRequest(http.MethodGet, "/api/session?id="+created.ID, nil)
+	sessionRR := httptest.NewRecorder()
+	srv.handleSession(sessionRR, sessionReq)
+	if sessionRR.Code != http.StatusOK {
+		t.Fatalf("session status: %d body=%s", sessionRR.Code, sessionRR.Body.String())
+	}
+	var session struct {
+		ID       string                  `json:"id"`
+		Count    int32                   `json:"count"`
+		Messages []webSessionMessageInfo `json:"messages"`
+	}
+	if err := json.NewDecoder(sessionRR.Body).Decode(&session); err != nil {
+		t.Fatalf("decode session response: %v", err)
+	}
+	if session.ID != created.ID || session.Count != 0 || len(session.Messages) != 0 {
+		t.Fatalf("session should be cleared, got %#v", session)
+	}
+}

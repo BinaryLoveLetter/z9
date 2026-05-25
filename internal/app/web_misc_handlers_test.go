@@ -1,0 +1,437 @@
+package app
+
+import (
+	"bytes"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/alaric-ai/alaric/internal/agent"
+	"github.com/alaric-ai/alaric/internal/config"
+	"github.com/alaric-ai/alaric/internal/db"
+	"github.com/alaric-ai/alaric/internal/types"
+	"github.com/alaric-ai/alaric/internal/worktree"
+)
+
+func TestHandleUsageNoDB(t *testing.T) {
+	srv := &webServer{app: &App{}}
+	req := httptest.NewRequest(http.MethodGet, "/api/usage?session_id=s1", nil)
+	rr := httptest.NewRecorder()
+
+	srv.handleUsage(rr, req)
+
+	if rr.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected service unavailable, got %d body=%s", rr.Code, rr.Body.String())
+	}
+}
+
+func TestHandleSessionTitleNoDB(t *testing.T) {
+	srv := &webServer{app: &App{}}
+	body := bytes.NewBufferString(`{"session_id":"s1","title":"T"}`)
+	req := httptest.NewRequest(http.MethodPost, "/api/session/title", body)
+	rr := httptest.NewRecorder()
+
+	srv.handleSessionTitle(rr, req)
+
+	if rr.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected service unavailable, got %d body=%s", rr.Code, rr.Body.String())
+	}
+}
+
+func TestHandleSettingsNoSettings(t *testing.T) {
+	srv := &webServer{}
+	req := httptest.NewRequest(http.MethodGet, "/api/settings", nil)
+	rr := httptest.NewRecorder()
+
+	srv.handleSettings(rr, req)
+
+	if rr.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected service unavailable, got %d body=%s", rr.Code, rr.Body.String())
+	}
+}
+
+func TestHandleSettingsReportsSaveFailure(t *testing.T) {
+	settings := defaultSettings()
+	settings.path = filepath.Join(t.TempDir(), "missing", "settings.json")
+	srv := &webServer{settings: settings}
+	req := httptest.NewRequest(http.MethodPost, "/api/settings", strings.NewReader(`{"digest_enabled":false}`))
+	rr := httptest.NewRecorder()
+
+	srv.handleSettings(rr, req)
+
+	if rr.Code != http.StatusInternalServerError {
+		t.Fatalf("expected internal server error, got %d body=%s", rr.Code, rr.Body.String())
+	}
+	if !bytes.Contains(rr.Body.Bytes(), []byte(`"ok":false`)) {
+		t.Fatalf("expected application error body, got %q", rr.Body.String())
+	}
+}
+
+func TestHandleSettingsUpdatesHeavyValidationFlag(t *testing.T) {
+	dir := t.TempDir()
+	settings := defaultSettings()
+	settings.path = filepath.Join(dir, "settings.json")
+	srv := &webServer{settings: settings}
+	req := httptest.NewRequest(http.MethodPost, "/api/settings", strings.NewReader(`{"auto_run_heavy_validation":true}`))
+	rr := httptest.NewRecorder()
+
+	srv.handleSettings(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+	if !settings.AutoRunHeavyValidation {
+		t.Fatal("expected heavy validation setting to be enabled")
+	}
+	saved := defaultSettings()
+	data, err := os.ReadFile(settings.path)
+	if err != nil {
+		t.Fatalf("read settings: %v", err)
+	}
+	if err := json.Unmarshal(data, saved); err != nil {
+		t.Fatalf("decode settings: %v", err)
+	}
+	if !saved.AutoRunHeavyValidation {
+		t.Fatal("expected heavy validation setting to be saved")
+	}
+}
+
+func TestHandleEnvProfilesNoDB(t *testing.T) {
+	srv := &webServer{app: &App{}}
+	req := httptest.NewRequest(http.MethodGet, "/api/environment/profiles", nil)
+	rr := httptest.NewRecorder()
+
+	srv.handleEnvProfiles(rr, req)
+
+	if rr.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected service unavailable, got %d body=%s", rr.Code, rr.Body.String())
+	}
+}
+
+func TestHandleChronicleNoDB(t *testing.T) {
+	srv := &webServer{app: &App{}}
+	req := httptest.NewRequest(http.MethodGet, "/api/chronicle", nil)
+	rr := httptest.NewRecorder()
+
+	srv.handleChronicle(rr, req)
+
+	if rr.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected service unavailable, got %d body=%s", rr.Code, rr.Body.String())
+	}
+}
+
+func TestHandleChronicleGenerateNoDB(t *testing.T) {
+	srv := &webServer{app: &App{}}
+	req := httptest.NewRequest(http.MethodPost, "/api/chronicle/generate", nil)
+	rr := httptest.NewRecorder()
+
+	srv.handleChronicleGenerate(rr, req)
+
+	if rr.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected service unavailable, got %d body=%s", rr.Code, rr.Body.String())
+	}
+}
+
+func TestHandleChronicleGenerateWritesGroupedMemory(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+	srv := &webServer{app: &App{DB: database}}
+	srv.sessions.Store("session-1", &webSession{messages: []types.Message{{
+		Role:  types.RoleUser,
+		Parts: []types.ContentPart{types.TextContent{Text: "验证结论：frontend build passed"}},
+	}}})
+
+	req := httptest.NewRequest(http.MethodPost, "/api/chronicle/generate", nil)
+	rr := httptest.NewRecorder()
+	srv.handleChronicleGenerate(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+	var got struct {
+		OK      bool   `json:"ok"`
+		Written bool   `json:"written"`
+		Group   string `json:"group"`
+		Key     string `json:"key"`
+		Summary string `json:"summary"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if !got.OK || !got.Written || got.Group != "validation" || got.Key != "recent" {
+		t.Fatalf("unexpected response: %#v", got)
+	}
+	if got.Summary == "" {
+		t.Fatalf("expected generated summary: %#v", got)
+	}
+	entries, err := database.GetChronicle("memory", 10)
+	if err != nil {
+		t.Fatalf("GetChronicle failed: %v", err)
+	}
+	if len(entries) != 1 {
+		t.Fatalf("expected one memory entry, got %#v", entries)
+	}
+	content, _ := entries[0]["content"].(string)
+	if !strings.Contains(content, "validation.recent:") || !strings.Contains(content, "frontend build passed") {
+		t.Fatalf("generated memory should be grouped: %q", content)
+	}
+}
+
+func TestHandleSearchNoDB(t *testing.T) {
+	srv := &webServer{app: &App{}}
+	req := httptest.NewRequest(http.MethodGet, "/api/search?q=test", nil)
+	rr := httptest.NewRecorder()
+
+	srv.handleSearch(rr, req)
+
+	if rr.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected service unavailable, got %d body=%s", rr.Code, rr.Body.String())
+	}
+}
+
+func TestHandleReviewDiffNoConfig(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+	srv := &webServer{app: &App{DB: database}}
+	req := httptest.NewRequest(http.MethodGet, "/api/review/diff?session_id=s1&thread_id=t1&file=a.txt", nil)
+	rr := httptest.NewRecorder()
+
+	srv.handleReviewDiff(rr, req)
+
+	if rr.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected service unavailable, got %d body=%s", rr.Code, rr.Body.String())
+	}
+	if !bytes.Contains(rr.Body.Bytes(), []byte("working directory not configured")) {
+		t.Fatalf("expected missing working dir error, got %q", rr.Body.String())
+	}
+}
+
+func TestHandleReviewApplyNoConfig(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+	manager, err := worktree.NewManager(t.TempDir())
+	if err != nil {
+		t.Fatalf("new worktree manager: %v", err)
+	}
+	srv := &webServer{app: &App{DB: database, WorktreeManager: manager}}
+	body := bytes.NewBufferString(`{"session_id":"s1","thread_id":"t1"}`)
+	req := httptest.NewRequest(http.MethodPost, "/api/review/apply", body)
+	rr := httptest.NewRecorder()
+
+	srv.handleReviewApply(rr, req)
+
+	if rr.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected service unavailable, got %d body=%s", rr.Code, rr.Body.String())
+	}
+}
+
+func TestHandleReviewDiffMissingFileReturnsError(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+	session, err := database.CreateSession(nil, "review-diff-missing")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	srv := &webServer{app: &App{DB: database, Config: &config.Config{WorkingDir: t.TempDir()}}}
+	art := &agent.RunArtifact{ThreadID: "thread-1", Worktree: t.TempDir()}
+	if _, err := database.AppendSessionEvent(&types.SessionEvent{
+		SessionID: session.ID,
+		ThreadID:  "thread-1",
+		Type:      types.SessionEventRunArtifact,
+		Data:      art,
+	}); err != nil {
+		t.Fatalf("append event: %v", err)
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/api/review/diff?session_id="+session.ID+"&thread_id=thread-1&file=missing.txt", nil)
+	rr := httptest.NewRecorder()
+	srv.handleReviewDiff(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected ok response, got %d body=%s", rr.Code, rr.Body.String())
+	}
+	if !strings.Contains(rr.Body.String(), "read original file failed") {
+		t.Fatalf("expected missing file error, got %s", rr.Body.String())
+	}
+}
+
+func TestHandleReviewApplyReturnsErrorWhenWorktreeRemovalFails(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+	session, err := database.CreateSession(nil, "review-apply-remove")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+
+	repoRoot := t.TempDir()
+	runGit := func(dir string, args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", args...)
+		cmd.Dir = dir
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %v failed: %v\n%s", args, err, string(out))
+		}
+	}
+	runGit(repoRoot, "init")
+	runGit(repoRoot, "config", "user.email", "test@example.com")
+	runGit(repoRoot, "config", "user.name", "Test")
+	if err := os.WriteFile(filepath.Join(repoRoot, "a.txt"), []byte("hello\n"), 0600); err != nil {
+		t.Fatalf("write repo file: %v", err)
+	}
+	runGit(repoRoot, "add", "a.txt")
+	runGit(repoRoot, "commit", "-m", "init")
+
+	worktreePath := filepath.Join(t.TempDir(), "agent-worktree")
+	runGit(repoRoot, "worktree", "add", "--detach", worktreePath, "HEAD")
+	if err := os.WriteFile(filepath.Join(worktreePath, "a.txt"), []byte("hello world\n"), 0600); err != nil {
+		t.Fatalf("write worktree file: %v", err)
+	}
+
+	art := &agent.RunArtifact{ThreadID: "thread-1", Worktree: worktreePath, DiffFiles: []string{"a.txt"}}
+	if _, err := database.AppendSessionEvent(&types.SessionEvent{
+		SessionID: session.ID,
+		ThreadID:  "thread-1",
+		Type:      types.SessionEventRunArtifact,
+		Data:      art,
+	}); err != nil {
+		t.Fatalf("append event: %v", err)
+	}
+
+	srv := &webServer{app: &App{DB: database, Config: &config.Config{WorkingDir: repoRoot}, WorktreeManager: &worktree.Manager{}}}
+	req := httptest.NewRequest(http.MethodPost, "/api/review/apply", bytes.NewBufferString(`{"session_id":"`+session.ID+`","thread_id":"thread-1"}`))
+	rr := httptest.NewRecorder()
+
+	srv.handleReviewApply(rr, req)
+
+	if rr.Code != http.StatusOK && rr.Code != http.StatusServiceUnavailable {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+	if !strings.Contains(rr.Body.String(), "remove worktree failed") {
+		t.Fatalf("expected remove failure, got %s", rr.Body.String())
+	}
+}
+
+func TestHandleReviewApplyRejectsEscapingFiles(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+	session, err := database.CreateSession(nil, "review-apply-escape")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+
+	repoRoot := t.TempDir()
+	runWebGitTestCommand(t, repoRoot, "init")
+	runWebGitTestCommand(t, repoRoot, "config", "user.email", "test@example.invalid")
+	runWebGitTestCommand(t, repoRoot, "config", "user.name", "Test User")
+	if err := os.WriteFile(filepath.Join(repoRoot, "a.txt"), []byte("hello\n"), 0600); err != nil {
+		t.Fatalf("write repo file: %v", err)
+	}
+	runWebGitTestCommand(t, repoRoot, "add", "a.txt")
+	runWebGitTestCommand(t, repoRoot, "commit", "-m", "init")
+
+	worktreePath := filepath.Join(t.TempDir(), "agent-worktree")
+	runWebGitTestCommand(t, repoRoot, "worktree", "add", "--detach", worktreePath, "HEAD")
+	if err := os.WriteFile(filepath.Join(worktreePath, "a.txt"), []byte("hello world\n"), 0600); err != nil {
+		t.Fatalf("write worktree file: %v", err)
+	}
+
+	art := &agent.RunArtifact{ThreadID: "thread-1", Worktree: worktreePath, DiffFiles: []string{"../outside.txt"}}
+	if _, err := database.AppendSessionEvent(&types.SessionEvent{
+		SessionID: session.ID,
+		ThreadID:  "thread-1",
+		Type:      types.SessionEventRunArtifact,
+		Data:      art,
+	}); err != nil {
+		t.Fatalf("append event: %v", err)
+	}
+
+	manager, err := worktree.NewManager(t.TempDir())
+	if err != nil {
+		t.Fatalf("new worktree manager: %v", err)
+	}
+	srv := &webServer{app: &App{DB: database, Config: &config.Config{WorkingDir: repoRoot}, WorktreeManager: manager}}
+	req := httptest.NewRequest(http.MethodPost, "/api/review/apply", bytes.NewBufferString(`{"session_id":"`+session.ID+`","thread_id":"thread-1"}`))
+	rr := httptest.NewRecorder()
+
+	srv.handleReviewApply(rr, req)
+
+	if rr.Code != http.StatusBadRequest {
+		t.Fatalf("expected bad request, got %d body=%s", rr.Code, rr.Body.String())
+	}
+	if !strings.Contains(rr.Body.String(), "invalid file path") {
+		t.Fatalf("expected invalid path error, got %s", rr.Body.String())
+	}
+}
+
+func TestHandleGitOperationsNoConfig(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		path    string
+		body    string
+		handler func(http.ResponseWriter, *http.Request)
+	}{
+		{name: "branch", path: "/api/git/branch", body: `{"name":"feature"}`, handler: (&webServer{app: &App{}}).handleGitBranch},
+		{name: "commit", path: "/api/git/commit", body: `{"message":"msg"}`, handler: (&webServer{app: &App{}}).handleGitCommit},
+		{name: "pr", path: "/api/git/pr", body: `{"title":"Title"}`, handler: (&webServer{app: &App{}}).handleGitPR},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPost, tc.path, bytes.NewBufferString(tc.body))
+			rr := httptest.NewRecorder()
+
+			tc.handler(rr, req)
+
+			if rr.Code != http.StatusServiceUnavailable {
+				t.Fatalf("expected service unavailable, got %d body=%s", rr.Code, rr.Body.String())
+			}
+		})
+	}
+}
+
+func TestHandleAutomationNoStore(t *testing.T) {
+	srv := &webServer{app: &App{}}
+	for _, tc := range []struct {
+		name    string
+		method  string
+		path    string
+		body    string
+		handler func(http.ResponseWriter, *http.Request)
+	}{
+		{name: "list", method: http.MethodGet, path: "/api/automations", handler: srv.handleAutomations},
+		{name: "upsert", method: http.MethodPost, path: "/api/automation", body: `{}`, handler: srv.handleAutomation},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(tc.method, tc.path, strings.NewReader(tc.body))
+			rr := httptest.NewRecorder()
+
+			tc.handler(rr, req)
+
+			if rr.Code != http.StatusServiceUnavailable {
+				t.Fatalf("expected service unavailable, got %d body=%s", rr.Code, rr.Body.String())
+			}
+		})
+	}
+}
