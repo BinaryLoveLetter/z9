@@ -238,7 +238,7 @@ git diff --check
 
 ## 阶段六：中低优先级拆分
 
-状态：进行中，`internal/goal/goal.go` 和 `internal/config/config.go` 子项已完成；前端 `HealthTab` 待执行。
+状态：已完成。
 
 ### `internal/goal/goal.go`
 
@@ -284,7 +284,7 @@ git diff --check
 - `VisionStatus.tsx`
 - `DesktopStatus.tsx`
 
-这些阶段可以在前五阶段完成后再推进。
+实际执行时按当前真实职责拆为 `HealthTab.tsx`、`healthTypes.ts`、`useHealthStatus.ts`、`HealthOverview.tsx`、`VisionStatus.tsx`、`DesktopStatus.tsx`、`healthCommon.tsx` 和 `healthUtils.ts`。当前组件没有独立 CredentialSummary/RuntimeHistory 领域状态，因此没有额外造空模块；费用、Git、LSP、会话统计仍由主编排层组合现有小组件展示。
 
 ## 阶段七：文档归档
 
@@ -314,7 +314,7 @@ git diff --check
 3. 阶段三：拆 `app.go`。已完成。
 4. 阶段四：拆 `harness.go`。已完成。
 5. 阶段五：拆 `tui.go`。已完成。
-6. 阶段六：拆 goal/config/前端 HealthTab。进行中，Goal 和 Config 子项已完成。
+6. 阶段六：拆 goal/config/前端 HealthTab。已完成。
 7. 阶段七：归档文档。
 
 ## 每阶段完成定义

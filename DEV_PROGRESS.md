@@ -19,6 +19,25 @@
 #### Secret handling
 - 本轮未写入任何真实 API key、token、密码或 private value。
 
+### 2026-05-25 - 模块化拆分阶段六子项：HealthTab 前端检查面板拆分
+#### Completed
+- 将 `frontend/src/components/inspector/HealthTab.tsx` 拆分为同目录模块：`healthTypes.ts`、`useHealthStatus.ts`、`HealthOverview.tsx`、`VisionStatus.tsx`、`DesktopStatus.tsx`、`healthCommon.tsx` 和 `healthUtils.ts`。
+- `HealthTab.tsx` 现在聚焦面板编排、LSP/Git/会话/费用小区块和 diagnostics 列表；数据拉取、发布检查轮询、健康评分、Vision 分析表单、Desktop 状态展示和通用小组件已拆出。
+- 没有额外创建空的 CredentialSummary/RuntimeHistory 模块，避免为了贴合文档名称制造当前没有独立职责的文件。
+- 更新 `docs/MODULE_DECOMPOSITION_PLAN.md`，标记阶段六已完成。
+#### Verification
+- `npm run build`
+- `npm run build:embed`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+#### Current position
+- 模块化拆分计划已完成 6/7 阶段。
+- 下一步推荐阶段七：按计划整理 `DEV_PROGRESS.md` 和历史开发文档归档入口，降低文档检索成本。
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或 private value。
+
 ### 2026-05-25 - 模块化拆分阶段六子项：Config 配置层拆分
 #### Completed
 - 将原 `internal/config/config.go` 的配置加载相关声明拆分为同 package 文件：`defaults.go`、`provider.go`、`project.go`、`hooks.go` 和 `validation.go`。

@@ -1,0 +1,88 @@
+import { useState } from 'react'
+import { Camera, Eye, Loader2 } from 'lucide-react'
+import { api } from '../../services/api'
+import { KeyValue, Section } from './healthCommon'
+import type { ModelRuntimeStatus, VisionAnalyzeResponse, VisionStatus } from './healthTypes'
+
+export default function VisionPanel({ vision, modelRuntime }: { vision: VisionStatus; modelRuntime?: ModelRuntimeStatus }) {
+  const [url, setURL] = useState('')
+  const [prompt, setPrompt] = useState('检查页面可见状态、布局问题、文本溢出和空白区域。')
+  const [running, setRunning] = useState(false)
+  const [result, setResult] = useState<VisionAnalyzeResponse | null>(null)
+  const [error, setError] = useState('')
+  const active = vision.enabled && (vision.native_vision || vision.adapter_vision || vision.supports_images)
+  const modeLabel = vision.adapter_vision ? 'adapter' : vision.native_vision ? 'native' : vision.local_fallback ? 'fallback' : vision.mode || 'unknown'
+  const color = active ? 'var(--green)' : vision.local_fallback ? 'var(--orange)' : 'var(--text2)'
+  const target = [vision.provider, vision.model].filter(Boolean).join(' / ') || '未配置'
+  const nativeImageLabel = modelRuntime?.supports_attachments ? '支持图片输入' : '仅文本模型'
+  const nativeImageColor = modelRuntime?.supports_attachments ? 'var(--green)' : 'var(--orange)'
+  const canRun = url.trim().length > 0 && !running
+
+  const analyze = async () => {
+    const targetURL = url.trim()
+    if (!targetURL) return
+    setRunning(true)
+    setError('')
+    setResult(null)
+    try {
+      const response = await api.post<VisionAnalyzeResponse>('/vision/analyze', {
+        url: targetURL,
+        prompt,
+        detail: vision.adapter_vision ? 'high' : 'auto',
+      })
+      setResult(response)
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'vision analyze failed')
+    } finally {
+      setRunning(false)
+    }
+  }
+
+  return (
+    <Section title="Vision" icon={<Eye size={12} />}>
+      <div className="rounded p-2 space-y-1" style={{ background: 'var(--bg3)' }}>
+        <KeyValue label="模式" value={modeLabel} valueColor={color} />
+        <KeyValue label="提供方" value={target} />
+        <KeyValue label="聊天图片" value={nativeImageLabel} valueColor={nativeImageColor} />
+        <div style={{ color: 'var(--text2)', fontSize: 11 }}>{vision.status || 'vision status unavailable'}</div>
+        <div className="pt-1 space-y-1">
+          <input
+            value={url}
+            onChange={(e) => setURL(e.target.value)}
+            placeholder="https://example.com"
+            className="w-full px-2 py-1.5 rounded text-xs border-none outline-none"
+            style={{ background: 'var(--bg)', color: 'var(--text)' }}
+          />
+          <div className="flex gap-1.5">
+            <input
+              value={prompt}
+              onChange={(e) => setPrompt(e.target.value)}
+              className="flex-1 px-2 py-1.5 rounded text-xs border-none outline-none"
+              style={{ background: 'var(--bg)', color: 'var(--text)' }}
+            />
+            <button
+              type="button"
+              onClick={analyze}
+              disabled={!canRun}
+              title="分析截图"
+              className="p-1.5 rounded transition-opacity disabled:opacity-40"
+              style={{ background: 'var(--accent)', color: '#fff' }}
+            >
+              {running ? <Loader2 size={13} className="animate-spin" /> : <Camera size={13} />}
+            </button>
+          </div>
+        </div>
+        {error && <div style={{ color: 'var(--red)', fontSize: '11px' }}>{error}</div>}
+        {result?.vision && (
+          <div className="rounded p-2 space-y-1" style={{ background: 'var(--bg)' }}>
+            <KeyValue label="结果模式" value={result.vision.mode} />
+            <div style={{ color: 'var(--text)', fontSize: '11px', whiteSpace: 'pre-wrap' }}>{result.vision.summary || result.content}</div>
+            {result.vision.risk_flags && result.vision.risk_flags.length > 0 && (
+              <div style={{ color: 'var(--orange)', fontSize: '11px' }}>{result.vision.risk_flags.join('、')}</div>
+            )}
+          </div>
+        )}
+      </div>
+    </Section>
+  )
+}
