@@ -18,6 +18,25 @@
 
 #### Secret handling
 - 本轮未写入任何真实 API key、token、密码或 private value。
+
+### 2026-05-25 - 模块化拆分阶段三：App 组装层按能力拆分
+#### Completed
+- 将原 `internal/app/app.go` 拆分为同 package 能力文件：`app_harness.go`、`app_tools.go`、`app_vision.go`、`app_hooks.go`、`app_skills.go`、`app_lsp.go`、`app_goals.go`、`app_services.go`、`app_recommendations.go`、`app_automation.go`、`app_cli.go` 和 `app_vault.go`。
+- `internal/app/app.go` 现在聚焦 `App`、`DiagnosticProvider`、`New` 和 `Shutdown` 等核心装配入口。
+- 保持 `App` struct 字段、command service 对外行为、prompt 内容和 package 边界不变，仅做顶层声明移动和 import 整理。
+- 更新 `docs/MODULE_DECOMPOSITION_PLAN.md`，标记阶段三完成，阶段四到阶段七待执行。
+#### Verification
+- `goimports` 整理 `internal/app/app*.go`。
+- `go test -count=1 ./internal/app`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+#### Current position
+- 模块化拆分计划已完成 3/7 阶段。
+- 下一步推荐阶段四：拆分 `internal/harness/harness.go`，按生命周期、stream、tool calls、memory、compact、recovery 和事件 helper 拆文件。
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或 private value。
 ### 2026-05-25 - 发布检查收口：Web 静态资源烟测
 #### Completed
 - 扩展 `web-http-smoke`，在 `/ping` 和 `/api/status` 之外增加 `/` 首页 HTML 检查。

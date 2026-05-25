@@ -116,7 +116,7 @@ git diff --check
 
 ## 阶段三：拆分 `internal/app/app.go`
 
-状态：待执行。
+状态：已完成。
 
 ### 目标
 
@@ -130,11 +130,13 @@ git diff --check
 - `internal/app/app_vision.go`：vision service 选择和注入。
 - `internal/app/app_hooks.go`：hook config 加载和转换。
 - `internal/app/app_skills.go`：skill roots、skill prompt。
+- `internal/app/app_lsp.go`：LSP 配置转换和诊断 prompt。
 - `internal/app/app_goals.go`：goal restore、goal info、goal metadata 绑定和完成。
 - `internal/app/app_services.go`：command service context 组装。
 - `internal/app/app_recommendations.go`：session recommendation、TF-IDF helper。
 - `internal/app/app_automation.go`：automation goal enqueue/run。
 - `internal/app/app_cli.go`：non-interactive / interactive run 和 CLI command context。
+- `internal/app/app_vault.go`：Provider 凭证元数据同步到 Vault。
 
 ### 约束
 
@@ -294,7 +296,7 @@ git diff --check
 
 1. 阶段一：拆 `web_test.go`。已完成。
 2. 阶段二：拆 `db.go`。已完成。
-3. 阶段三：拆 `app.go`。
+3. 阶段三：拆 `app.go`。已完成。
 4. 阶段四：拆 `harness.go`。
 5. 阶段五：拆 `tui.go`。
 6. 阶段六：拆 goal/config/前端 HealthTab。
