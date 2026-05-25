@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-26。
 - 当前阶段：Release Candidate 上线验收阶段。
-- 最新完成：Codex 差距补齐阶段一真实长任务烟测已通过；Web run 能用真实 DeepSeek 执行多步任务、产生权限事件、持久化 session events、生成 `final_report`，并在外部 `go test ./...` 验证临时项目通过。同步修复 CLI `--model` 参数被误识别为 prompt、默认 Harness 未使用当前 `DefaultModel`、非 Git 工作区 `git-diff-check`/`secret-scan` 误判失败的问题。此前阶段一的 run id、`task.run` 持久化、`run.report`、前端轻量 Run Details 均已完成；RC-P0 30/30 门禁已通过。
+- 最新完成：Codex 差距补齐阶段二 GitHub / PR 闭环第一切片已完成；新增 GitHub 状态预检、`/api/github/status` 和 `/api/git/pr` 的 `dry_run` 预览路径，dry-run 只生成手动 PR URL 与预检 payload，不执行 commit、push 或 `gh pr create`。此前阶段一真实长任务闭环已完成最小验收；RC-P0 30/30 门禁已通过。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
 - 待办暂缓：RC-P1-07 桌面能力仍暂缓。
-- 下一步建议：进入阶段二 GitHub / PR 闭环或阶段四任务可视化增强；当前阶段一“真实长任务闭环”已完成最小验收。
+- 下一步建议：继续阶段二 GitHub / PR 闭环，下一切片优先做 CI polling 只读能力，再接 PR review comment intake。
 
 ## 当前计划进度
 
@@ -26,6 +26,26 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-26 - Codex 差距补齐阶段二切片：GitHub / PR 预检与 dry-run
+#### Completed
+- 新增 GitHub 状态预检，覆盖 Git 仓库、origin remote、GitHub remote、当前分支、`gh` CLI 和认证可用性，并对 remote URL 做凭据脱敏。
+- 新增 `/api/github/status`，用于前端和后续 CI polling 复用，只返回安全元信息。
+- `/api/git/pr` 新增 `dry_run`，请求中即使带 `commit` 或 `push` 也只生成手动 PR URL 和预检 payload，不执行 commit、push 或 `gh pr create`。
+- 将真实 PR 创建路径和 dry-run 路径统一到同一套 PR 参数准备逻辑，避免默认 base/head 行为分叉。
+- 补充 Git 和 Web handler 回归测试，覆盖 GitHub 状态、remote 脱敏、dry-run preview 和 dry-run 不产生 commit 的边界。
+
+#### Verification
+- `go test -count=1 ./internal/git ./internal/app -run "Test(CheckGitHubStatus|DryRunPR|HandleGitHubStatus|HandleGitPRDryRun|HandleGitOperationsNoConfig)"`
+- `go test -count=1 ./internal/git ./internal/app`
+
+#### Current position
+- Codex 差距补齐阶段二已完成第一切片：GitHub / PR 预检与 dry-run。
+- 阶段二剩余任务：CI polling、PR review comment intake、“处理评论”执行路径、PR 更新和回复评论审批。
+- 下一步建议：继续阶段二 CI polling 只读切片，先拿到当前分支或 PR 的 checks 状态，再做前端展示。
+
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码、cookie、Bearer value 或 private value；GitHub remote URL 返回前会移除 userinfo。
 
 ### 2026-05-26 - Codex 差距补齐阶段一收口：真实长任务烟测
 #### Completed

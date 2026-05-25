@@ -156,18 +156,26 @@ type CreatePROpts struct {
 	Draft bool
 }
 
-// CreatePR attempts to create a PR using gh CLI, with a fallback URL.
-// Returns the PR URL or the manual creation URL.
-func CreatePR(workingDir string, opts CreatePROpts) (string, bool, error) {
+func prepareCreatePROpts(workingDir string, opts CreatePROpts) (CreatePROpts, error) {
 	if opts.Base == "" {
 		opts.Base = "main"
 	}
 	if opts.Head == "" {
 		branch, err := CurrentBranch(workingDir)
 		if err != nil {
-			return "", false, err
+			return opts, err
 		}
 		opts.Head = branch
+	}
+	return opts, nil
+}
+
+// CreatePR attempts to create a PR using gh CLI, with a fallback URL.
+// Returns the PR URL or the manual creation URL.
+func CreatePR(workingDir string, opts CreatePROpts) (string, bool, error) {
+	opts, err := prepareCreatePROpts(workingDir, opts)
+	if err != nil {
+		return "", false, err
 	}
 
 	// Try gh CLI first

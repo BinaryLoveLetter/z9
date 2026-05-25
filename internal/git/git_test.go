@@ -269,3 +269,82 @@ func TestParseOwnerRepo(t *testing.T) {
 		}
 	}
 }
+
+func TestCheckGitHubStatusNonGit(t *testing.T) {
+	dir := t.TempDir()
+
+	got := CheckGitHubStatus(dir)
+
+	if got.State != "not_git" {
+		t.Fatalf("expected not_git, got %#v", got)
+	}
+	if !got.GitInstalled {
+		t.Fatalf("expected git to be available in test environment")
+	}
+}
+
+func TestCheckGitHubStatusGitHubRemoteWithoutGHRequirement(t *testing.T) {
+	skipShortGitIntegration(t)
+	dir := t.TempDir()
+	initGitRepo(t, dir)
+	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a"), 0644)
+	runGit(t, dir, "add", "a.txt")
+	runGit(t, dir, "commit", "-m", "init")
+	runGit(t, dir, "remote", "add", "origin", "https://github.com/owner/repo.git")
+
+	got := CheckGitHubStatus(dir)
+
+	if got.OwnerRepo != "owner/repo" {
+		t.Fatalf("expected owner/repo, got %#v", got)
+	}
+	if got.RemoteURL != "https://github.com/owner/repo.git" {
+		t.Fatalf("expected sanitized remote URL, got %#v", got)
+	}
+	switch got.State {
+	case "gh_missing", "auth_missing", "insufficient_permission", "network_failure", "available":
+	default:
+		t.Fatalf("unexpected state for GitHub remote: %#v", got)
+	}
+}
+
+func TestCheckGitHubStatusSanitizesRemoteURL(t *testing.T) {
+	skipShortGitIntegration(t)
+	dir := t.TempDir()
+	initGitRepo(t, dir)
+	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a"), 0644)
+	runGit(t, dir, "add", "a.txt")
+	runGit(t, dir, "commit", "-m", "init")
+	runGit(t, dir, "remote", "add", "origin", "https://user:credential@example.com/owner/repo.git")
+
+	got := CheckGitHubStatus(dir)
+
+	if strings.Contains(got.RemoteURL, "user") || strings.Contains(got.RemoteURL, "credential") {
+		t.Fatalf("remote URL should be scrubbed, got %#v", got)
+	}
+}
+
+func TestDryRunPRGeneratesManualPreview(t *testing.T) {
+	skipShortGitIntegration(t)
+	dir := t.TempDir()
+	initGitRepo(t, dir)
+	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a"), 0644)
+	runGit(t, dir, "add", "a.txt")
+	runGit(t, dir, "commit", "-m", "init")
+	runGit(t, dir, "checkout", "-b", "feature/test")
+	runGit(t, dir, "remote", "add", "origin", "https://github.com/owner/repo.git")
+
+	got, err := DryRunPR(dir, CreatePROpts{Title: "Add thing", Body: "Body text", Draft: true})
+	if err != nil {
+		t.Fatalf("DryRunPR: %v", err)
+	}
+
+	if got.Automated {
+		t.Fatalf("dry-run must not be automated: %#v", got)
+	}
+	if got.Base != "main" || got.Head != "feature/test" || !got.Draft {
+		t.Fatalf("unexpected preview metadata: %#v", got)
+	}
+	if !strings.Contains(got.URL, "https://github.com/owner/repo/compare/main...feature/test") {
+		t.Fatalf("unexpected preview URL: %s", got.URL)
+	}
+}

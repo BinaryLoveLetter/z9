@@ -89,6 +89,14 @@ Alaric 当前已经具备本地编程智能体的大部分基础能力，包括 
 - 增加“处理评论”执行路径：读取评论上下文、修改、验证、提交、回复摘要。
 - 所有远程写操作必须走审批：创建 PR、推送分支、回复评论、更新 PR 描述。
 
+### 当前执行状态（2026-05-26）
+
+- 已完成第一切片：新增 GitHub / PR 状态预检，覆盖 Git 仓库、origin remote、GitHub remote、`gh` CLI 和认证可用性。
+- 已完成第一切片：新增 `/api/github/status`，只返回安全元信息，不返回真实 token、完整认证输出或其他凭据值。
+- 已完成第一切片：`/api/git/pr` 支持 `dry_run`，只生成手动 PR URL 和预检 payload，不执行 commit、push 或 `gh pr create`。
+- 未完成：CI polling、PR review comment intake、“处理评论”执行路径、PR 更新和回复评论审批。
+- 下一步建议：继续做 CI polling 只读切片，先读取当前分支或 PR 的 checks 状态，再接前端展示。
+
 ### 验收标准
 
 - 能从本地分支创建 PR。

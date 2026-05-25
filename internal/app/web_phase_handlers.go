@@ -348,6 +348,22 @@ func (s *webServer) handleGitCommit(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(map[string]any{"ok": true, "branch": branch})
 }
 
+func (s *webServer) handleGitHubStatus(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	workingDir, ok := s.phaseWorkingDir()
+	if !ok {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "app not available"})
+		return
+	}
+	status := alaricgit.CheckGitHubStatus(workingDir)
+	json.NewEncoder(w).Encode(map[string]any{"ok": true, "github": status})
+}
+
 func (s *webServer) handleGitPR(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	if r.Method != http.MethodPost {
@@ -361,6 +377,7 @@ func (s *webServer) handleGitPR(w http.ResponseWriter, r *http.Request) {
 		Draft  bool   `json:"draft,omitempty"`
 		Push   bool   `json:"push,omitempty"`
 		Commit bool   `json:"commit,omitempty"`
+		DryRun bool   `json:"dry_run,omitempty"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "invalid json"})
@@ -374,6 +391,26 @@ func (s *webServer) handleGitPR(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		w.WriteHeader(http.StatusServiceUnavailable)
 		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "app not available"})
+		return
+	}
+	if body.DryRun {
+		preview, err := alaricgit.DryRunPR(workingDir, alaricgit.CreatePROpts{
+			Title: body.Title,
+			Body:  body.Body,
+			Base:  body.Base,
+			Draft: body.Draft,
+		})
+		if err != nil {
+			json.NewEncoder(w).Encode(map[string]any{"ok": false, "dry_run": true, "error": err.Error()})
+			return
+		}
+		json.NewEncoder(w).Encode(map[string]any{
+			"ok":        true,
+			"dry_run":   true,
+			"url":       preview.URL,
+			"automated": false,
+			"preflight": preview,
+		})
 		return
 	}
 	if body.Commit {

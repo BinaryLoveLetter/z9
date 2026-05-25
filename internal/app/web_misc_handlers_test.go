@@ -636,6 +636,146 @@ func TestHandleGitOperationsNoConfig(t *testing.T) {
 	}
 }
 
+func TestHandleGitHubStatusNoConfig(t *testing.T) {
+	srv := &webServer{app: &App{}}
+	req := httptest.NewRequest(http.MethodGet, "/api/github/status", nil)
+	rr := httptest.NewRecorder()
+
+	srv.handleGitHubStatus(rr, req)
+
+	if rr.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected service unavailable, got %d body=%s", rr.Code, rr.Body.String())
+	}
+}
+
+func TestHandleGitHubStatusReportsGitHubRemote(t *testing.T) {
+	repoRoot := initGitHubRepoForPRTest(t)
+	srv := &webServer{app: &App{Config: &config.Config{WorkingDir: repoRoot}}}
+	req := httptest.NewRequest(http.MethodGet, "/api/github/status", nil)
+	rr := httptest.NewRecorder()
+
+	srv.handleGitHubStatus(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected ok, got %d body=%s", rr.Code, rr.Body.String())
+	}
+	var got struct {
+		OK     bool `json:"ok"`
+		GitHub struct {
+			State     string `json:"state"`
+			OwnerRepo string `json:"owner_repo"`
+			RemoteURL string `json:"remote_url"`
+		} `json:"github"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if !got.OK || got.GitHub.OwnerRepo != "owner/repo" {
+		t.Fatalf("unexpected GitHub status response: %#v", got)
+	}
+	if got.GitHub.State == "" {
+		t.Fatalf("expected non-empty status state: %#v", got)
+	}
+	if got.GitHub.RemoteURL != "https://github.com/owner/repo.git" {
+		t.Fatalf("expected sanitized GitHub remote URL, got %#v", got)
+	}
+}
+
+func TestHandleGitPRDryRunDoesNotCommitOrPush(t *testing.T) {
+	repoRoot := initGitHubRepoForPRTest(t)
+	runAppGit(t, repoRoot, "checkout", "-b", "feature/test")
+	if err := os.WriteFile(filepath.Join(repoRoot, "a.txt"), []byte("changed\n"), 0600); err != nil {
+		t.Fatalf("write changed file: %v", err)
+	}
+	beforeCommit := gitOutputForAppTest(t, repoRoot, "rev-parse", "HEAD")
+	srv := &webServer{app: &App{Config: &config.Config{WorkingDir: repoRoot}}}
+	req := httptest.NewRequest(http.MethodPost, "/api/git/pr", bytes.NewBufferString(`{
+		"title":"Add thing",
+		"body":"Body text",
+		"dry_run":true,
+		"commit":true,
+		"push":true,
+		"draft":true
+	}`))
+	rr := httptest.NewRecorder()
+
+	srv.handleGitPR(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected ok, got %d body=%s", rr.Code, rr.Body.String())
+	}
+	var got struct {
+		OK        bool   `json:"ok"`
+		DryRun    bool   `json:"dry_run"`
+		URL       string `json:"url"`
+		Automated bool   `json:"automated"`
+		Preflight struct {
+			Base      string `json:"base"`
+			Head      string `json:"head"`
+			Draft     bool   `json:"draft"`
+			Automated bool   `json:"automated"`
+			Status    struct {
+				OwnerRepo string `json:"owner_repo"`
+			} `json:"status"`
+		} `json:"preflight"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if !got.OK || !got.DryRun || got.Automated {
+		t.Fatalf("unexpected dry-run response: %#v", got)
+	}
+	if got.Preflight.Base != "main" || got.Preflight.Head != "feature/test" || !got.Preflight.Draft || got.Preflight.Automated {
+		t.Fatalf("unexpected preflight metadata: %#v", got.Preflight)
+	}
+	if got.Preflight.Status.OwnerRepo != "owner/repo" {
+		t.Fatalf("unexpected preflight status: %#v", got.Preflight.Status)
+	}
+	if !strings.Contains(got.URL, "https://github.com/owner/repo/compare/main...feature/test") {
+		t.Fatalf("unexpected manual PR URL: %s", got.URL)
+	}
+	afterCommit := gitOutputForAppTest(t, repoRoot, "rev-parse", "HEAD")
+	if afterCommit != beforeCommit {
+		t.Fatalf("dry-run should not commit, before=%s after=%s", beforeCommit, afterCommit)
+	}
+	status := gitOutputForAppTest(t, repoRoot, "status", "--porcelain")
+	if !strings.Contains(status, "M a.txt") {
+		t.Fatalf("dry-run should leave worktree change unstaged/uncommitted, status=%q", status)
+	}
+}
+
+func initGitHubRepoForPRTest(t *testing.T) string {
+	t.Helper()
+	repoRoot := t.TempDir()
+	runAppGit(t, repoRoot, "init")
+	runAppGit(t, repoRoot, "config", "user.email", "test@example.com")
+	runAppGit(t, repoRoot, "config", "user.name", "Test")
+	if err := os.WriteFile(filepath.Join(repoRoot, "a.txt"), []byte("hello\n"), 0600); err != nil {
+		t.Fatalf("write repo file: %v", err)
+	}
+	runAppGit(t, repoRoot, "add", "a.txt")
+	runAppGit(t, repoRoot, "commit", "-m", "init")
+	runAppGit(t, repoRoot, "branch", "-M", "main")
+	runAppGit(t, repoRoot, "remote", "add", "origin", "https://github.com/owner/repo.git")
+	return repoRoot
+}
+
+func runAppGit(t *testing.T, dir string, args ...string) {
+	t.Helper()
+	_ = gitOutputForAppTest(t, dir, args...)
+}
+
+func gitOutputForAppTest(t *testing.T, dir string, args ...string) string {
+	t.Helper()
+	cmd := exec.Command("git", args...)
+	cmd.Dir = dir
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("git %s failed: %v\n%s", strings.Join(args, " "), err, string(out))
+	}
+	return strings.TrimSpace(string(out))
+}
+
 func TestHandleAutomationNoStore(t *testing.T) {
 	srv := &webServer{app: &App{}}
 	for _, tc := range []struct {
