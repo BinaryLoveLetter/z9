@@ -35,6 +35,12 @@ func (s *webServer) handleIndex(w http.ResponseWriter, r *http.Request) {
 	if path == "" || path == "/" {
 		path = "index.html"
 	}
+	if path == "fallback.css" {
+		w.Header().Set("Content-Type", "text/css; charset=utf-8")
+		w.Header().Set("Cache-Control", "no-store")
+		io.WriteString(w, secureChatPageFallbackCSS)
+		return
+	}
 	f, err := fs.Open(path)
 	if err == nil {
 		defer f.Close()
@@ -54,8 +60,8 @@ func (s *webServer) handleIndex(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
-	w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; worker-src 'self' blob: https://cdn.jsdelivr.net; connect-src 'self' https://cdn.jsdelivr.net")
-	io.WriteString(w, chatPage)
+	w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self'; style-src 'self'; worker-src 'self' blob:; connect-src 'self'")
+	io.WriteString(w, secureChatPageFallback)
 }
 
 func webContentType(path string) string {

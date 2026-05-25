@@ -2310,7 +2310,7 @@ func TestTerminalRequestAuthorizedUsesProtocolToken(t *testing.T) {
 	}
 }
 
-func TestHandleIndexFallsBackToEmbeddedChatPage(t *testing.T) {
+func TestHandleIndexFallsBackToSecureFallbackPage(t *testing.T) {
 	t.Cleanup(func() { frontendFSProvider = frontendFS })
 	frontendFSProvider = func() fs.FS {
 		return os.DirFS(t.TempDir())
@@ -2325,11 +2325,22 @@ func TestHandleIndexFallsBackToEmbeddedChatPage(t *testing.T) {
 		t.Fatalf("expected ok, got %d body=%s", rr.Code, rr.Body.String())
 	}
 	body := rr.Body.String()
-	if !strings.Contains(body, "window.ALARIC_API_TOKEN") {
+	if !strings.Contains(body, "Alaric 前端资源未构建") || strings.Contains(body, "<script") || strings.Contains(body, "<style") || strings.Contains(body, " style=") {
 		if len(body) > 120 {
 			body = body[:120]
 		}
-		t.Fatalf("expected fallback chat page content, got %q", body)
+		t.Fatalf("expected secure fallback page content, got %q", body)
+	}
+	csp := rr.Header().Get("Content-Security-Policy")
+	if csp == "" || strings.Contains(csp, "unsafe-inline") {
+		t.Fatalf("expected strict fallback CSP without unsafe-inline, got %q", csp)
+	}
+
+	cssReq := httptest.NewRequest(http.MethodGet, "/fallback.css", nil)
+	cssRR := httptest.NewRecorder()
+	srv.handleIndex(cssRR, cssReq)
+	if cssRR.Code != http.StatusOK || !strings.Contains(cssRR.Body.String(), ".fallback-shell") {
+		t.Fatalf("expected fallback css, status=%d body=%q", cssRR.Code, cssRR.Body.String())
 	}
 }
 

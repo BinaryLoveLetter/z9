@@ -3924,3 +3924,21 @@
 - 剩余可优化项：legacy fallback 页面仍为兼容旧内联实现保留宽松 CSP，后续若要彻底消除 `unsafe-inline`，需要把 fallback 页面也拆成外部脚本和样式。
 #### Secret handling
 - 本轮未写入任何真实 API key、token、密码或 private value。
+
+### 2026-05-25 - 安全收口：移除 fallback inline CSP 例外
+#### Completed
+- 新增安全降级页 `secureChatPageFallback`，运行时前端资源缺失时不再输出 legacy 单文件页面。
+- 新增同源 `/fallback.css` 降级样式资源，fallback HTML 不再包含 `<script>`、`<style>` 或内联 `style` 属性。
+- fallback 分支显式设置严格 CSP：`script-src 'self'`、`style-src 'self'`，不再包含 `unsafe-inline`。
+- 保留旧 `chatPage` 嵌入变量仅用于历史兼容测试，不再作为 HTTP fallback 输出。
+- 更新 fallback 回归测试，覆盖严格 CSP、无 inline 内容和 CSS 资源可访问。
+#### Verification
+- `go test -run "TestHandleIndexFallsBackToSecureFallbackPage|TestHandleIndexDoesNotSetWildcardCORS|TestSecurityHeadersUseStrictDefaultCSP" -count=1 ./internal/app`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+#### Current position
+- 上一轮遗留的 legacy fallback 宽松 CSP 注意点已修复；运行时 Web 输出路径不再需要 `unsafe-inline` 例外。
+- 剩余可优化项：后续可删除或归档 legacy `chat_page_fallback.html` 及其大量历史页面测试，但这属于体积/维护性优化，不再影响当前运行时安全闭环。
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或 private value。
