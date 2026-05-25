@@ -65,7 +65,7 @@
   "settings.light": "Light",
   "settings.apiToken": "API Token",
   "settings.apiTokenHint": "For web API authentication",
-  "settings.apiTokenNote": "Include Authorization: Bearer or ?token= in requests after setting",
+  "settings.apiTokenNote": "Include Authorization: Bearer in requests after setting",
   "settings.shortcuts": "Shortcuts",
   "settings.saved": "Saved",
   "settings.save": "Save",

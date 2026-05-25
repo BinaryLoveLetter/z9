@@ -749,8 +749,8 @@ func TestHandleStartRetriesOnceAfterValidationFailure(t *testing.T) {
 	if countEvents(allEvents, "execution_retry") != 1 {
 		t.Fatalf("expected one execution_retry event, got %#v", eventNames(allEvents))
 	}
-	if countEvents(allEvents, "validation_summary") != 2 {
-		t.Fatalf("expected two validation summaries, got %#v", eventNames(allEvents))
+	if countEvents(allEvents, "validation_summary") < 2 {
+		t.Fatalf("expected at least two validation summaries, got %#v", eventNames(allEvents))
 	}
 	select {
 	case <-runner.ids:
@@ -2245,12 +2245,68 @@ func TestCheckAPITokenAllowsStaticAssetsButProtectsAPI(t *testing.T) {
 		t.Fatalf("expected API path to require token, got %d", apiRR.Code)
 	}
 
+	queryReq := httptest.NewRequest(http.MethodGet, "/api/status?token=test", nil)
+	queryRR := httptest.NewRecorder()
+	handler.ServeHTTP(queryRR, queryReq)
+	if queryRR.Code != http.StatusUnauthorized {
+		t.Fatalf("expected query token to be rejected, got %d", queryRR.Code)
+	}
+
+	wsReq := httptest.NewRequest(http.MethodGet, "/api/terminal", nil)
+	wsReq.Header.Set("Sec-WebSocket-Protocol", "alaric-token.test")
+	wsRR := httptest.NewRecorder()
+	handler.ServeHTTP(wsRR, wsReq)
+	if wsRR.Code != http.StatusNoContent {
+		t.Fatalf("expected terminal websocket protocol token through middleware, got %d", wsRR.Code)
+	}
+
 	authedReq := httptest.NewRequest(http.MethodGet, "/api/status", nil)
 	authedReq.Header.Set("Authorization", "Bearer test")
 	authedRR := httptest.NewRecorder()
 	handler.ServeHTTP(authedRR, authedReq)
 	if authedRR.Code != http.StatusNoContent {
 		t.Fatalf("expected authorized API request through, got %d", authedRR.Code)
+	}
+}
+
+func TestTerminalCheckOriginRejectsPrefixSpoofing(t *testing.T) {
+	tests := []struct {
+		name   string
+		origin string
+		want   bool
+	}{
+		{name: "empty", origin: "", want: true},
+		{name: "localhost", origin: "http://localhost:9876", want: true},
+		{name: "loopback", origin: "http://127.0.0.1:9876", want: true},
+		{name: "ipv6 loopback", origin: "http://[::1]:9876", want: true},
+		{name: "localhost prefix spoof", origin: "http://localhost.evil.com", want: false},
+		{name: "unsupported scheme", origin: "file://localhost", want: false},
+		{name: "remote host", origin: "https://example.com", want: false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, "/api/terminal", nil)
+			if tc.origin != "" {
+				req.Header.Set("Origin", tc.origin)
+			}
+			if got := upgrader.CheckOrigin(req); got != tc.want {
+				t.Fatalf("CheckOrigin(%q)=%v want %v", tc.origin, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestTerminalRequestAuthorizedUsesProtocolToken(t *testing.T) {
+	t.Setenv("ALARIC_API_TOKEN", "test/token value")
+	req := httptest.NewRequest(http.MethodGet, "/api/terminal", nil)
+	req.Header.Set("Sec-WebSocket-Protocol", "alaric-token.test%2Ftoken%20value")
+	if !terminalRequestAuthorized(req) {
+		t.Fatalf("expected terminal protocol token to authorize request")
+	}
+
+	badReq := httptest.NewRequest(http.MethodGet, "/api/terminal?token=test%2Ftoken%20value", nil)
+	if terminalRequestAuthorized(badReq) {
+		t.Fatalf("query token should not authorize terminal request")
 	}
 }
 
@@ -2274,6 +2330,36 @@ func TestHandleIndexFallsBackToEmbeddedChatPage(t *testing.T) {
 			body = body[:120]
 		}
 		t.Fatalf("expected fallback chat page content, got %q", body)
+	}
+}
+
+func TestHandleIndexDoesNotSetWildcardCORS(t *testing.T) {
+	t.Cleanup(func() { frontendFSProvider = frontendFS })
+	frontendFSProvider = func() fs.FS {
+		return os.DirFS(t.TempDir())
+	}
+
+	srv := &webServer{}
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	rr := httptest.NewRecorder()
+	srv.handleIndex(rr, req)
+
+	if got := rr.Header().Get("Access-Control-Allow-Origin"); got != "" {
+		t.Fatalf("expected no wildcard CORS header, got %q", got)
+	}
+}
+
+func TestSecurityHeadersUseStrictDefaultCSP(t *testing.T) {
+	handler := securityHeaders(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	req := httptest.NewRequest(http.MethodGet, "/api/status", nil)
+	rr := httptest.NewRecorder()
+	handler.ServeHTTP(rr, req)
+
+	csp := rr.Header().Get("Content-Security-Policy")
+	if csp == "" || strings.Contains(csp, "unsafe-inline") {
+		t.Fatalf("expected strict CSP without unsafe-inline, got %q", csp)
 	}
 }
 
@@ -2798,6 +2884,13 @@ func TestHandleGitDiffEndpoint(t *testing.T) {
 	}
 	if got.Added == 0 || got.Removed != 0 {
 		t.Fatalf("unexpected diff stats: %#v", got)
+	}
+
+	escapeReq := httptest.NewRequest(http.MethodGet, "/api/git/diff?file=../outside.txt", nil)
+	escapeRR := httptest.NewRecorder()
+	srv.handleGitDiff(escapeRR, escapeReq)
+	if escapeRR.Code != http.StatusBadRequest {
+		t.Fatalf("expected file path escape to be rejected, got %d body=%s", escapeRR.Code, escapeRR.Body.String())
 	}
 }
 

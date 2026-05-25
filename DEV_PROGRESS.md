@@ -3898,3 +3898,29 @@
 
 #### Secret handling
 - 本轮未写入任何真实 API key、token、密码或 private value。
+
+### 2026-05-25 - 上线前安全与鲁棒性收口
+#### Completed
+- 移除静态资源响应里的 `Access-Control-Allow-Origin: *`，避免默认开放跨域读取。
+- Web API 认证只保留 `Authorization: Bearer`；终端 WebSocket 改用 `Sec-WebSocket-Protocol` 传递本地 token，避免 token 进入 URL、日志、历史记录或 Referrer。
+- 默认 CSP 改为不包含 `unsafe-inline`；仅在缺少打包前端、回落到 legacy fallback 页面时保留兼容 CSP。
+- 收紧终端 WebSocket Origin 校验，拒绝 `localhost.evil.com` 这类前缀伪造来源。
+- 修复 `/api/git/diff?file=` 旧兼容参数绕过工作区路径校验的问题，统一经过 `safeWorkspaceRelPath` 和 Web 预览屏蔽规则。
+- 补齐 provider、vision、Ollama 和 Web abort 请求体读取的错误处理，不再吞掉 `io.ReadAll` 错误。
+- sandbox 进程树清理去掉 `sh -c` 拼接，改为直接调用 `kill` 参数。
+- 调整一个事件顺序敏感的重试测试断言，避免全包运行时因额外验证事件导致误报。
+#### Verification
+- `npm run build:embed`
+- `go test -run "TestCheckAPITokenAllowsStaticAssetsButProtectsAPI|TestTerminalCheckOriginRejectsPrefixSpoofing|TestTerminalRequestAuthorizedUsesProtocolToken|TestSecurityHeadersUseStrictDefaultCSP|TestHandleIndexDoesNotSetWildcardCORS|TestHandleGitDiffEndpoint" -count=1 ./internal/app`
+- `go test -count=1 ./internal/provider`
+- `go test -count=1 ./internal/sandbox`
+- `go test -count=1 ./internal/mcp`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+- 差异敏感信息扫描：未发现真实 API key、token、密码或私密值；仅命中测试辅助函数里的 `secret` 变量名。
+#### Current position
+- 用户指出的安全与代码质量问题 6-13 已完成一轮实修和复验；正式前端主路径已不再依赖 query token、CORS 通配或默认 inline CSP。
+- 剩余可优化项：legacy fallback 页面仍为兼容旧内联实现保留宽松 CSP，后续若要彻底消除 `unsafe-inline`，需要把 fallback 页面也拆成外部脚本和样式。
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或 private value。

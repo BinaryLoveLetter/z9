@@ -139,7 +139,11 @@ func (s *webServer) handleAbort(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	body, _ := io.ReadAll(r.Body)
+	body, err := io.ReadAll(r.Body)
+	if err != nil {
+		http.Error(w, "read request body: "+err.Error(), http.StatusBadRequest)
+		return
+	}
 	var req struct {
 		RequestID string `json:"request_id"`
 	}

@@ -11,7 +11,8 @@ import (
 	"github.com/alaric-ai/alaric/internal/tools"
 	"github.com/alaric-ai/alaric/internal/types"
 
-	"time")
+	"time"
+)
 
 type ollamaProvider struct {
 	cfg ProviderConfig
@@ -52,7 +53,10 @@ func ListOllamaModels(baseURL string) ([]types.Model, error) {
 		return nil, fmt.Errorf("ollama list: %w", err)
 	}
 	defer resp.Body.Close()
-	body, _ := io.ReadAll(resp.Body)
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, fmt.Errorf("ollama read models: %w", err)
+	}
 	var result struct {
 		Models []struct {
 			Name       string `json:"name"`
@@ -66,11 +70,11 @@ func ListOllamaModels(baseURL string) ([]types.Model, error) {
 	models := make([]types.Model, 0, len(result.Models))
 	for _, m := range result.Models {
 		models = append(models, types.Model{
-			ID:              types.ModelID("ollama:" + m.Name),
-			Name:            fmt.Sprintf("%s (Ollama)", m.Name),
-			Provider:        types.ProviderOllama,
-			APIModel:        m.Name,
-			ContextWindow:   131072,
+			ID:               types.ModelID("ollama:" + m.Name),
+			Name:             fmt.Sprintf("%s (Ollama)", m.Name),
+			Provider:         types.ProviderOllama,
+			APIModel:         m.Name,
+			ContextWindow:    131072,
 			DefaultMaxTokens: 32768,
 		})
 	}

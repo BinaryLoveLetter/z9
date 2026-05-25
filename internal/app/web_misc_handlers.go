@@ -305,7 +305,18 @@ func (s *webServer) handleGitDiff(w http.ResponseWriter, r *http.Request) {
 	}
 	if file != "" {
 		root := s.webWorkingDir()
-		cmd := exec.Command("git", "-C", root, "diff", "HEAD", "--", file)
+		_, rel, err := safeWorkspaceRelPath(root, file)
+		if err != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			json.NewEncoder(w).Encode(webGitDiffResponse{Path: rel, Lines: []webPermissionDiffLine{}, Error: err.Error()})
+			return
+		}
+		if webWorkspaceSkipRel(rel) {
+			w.WriteHeader(http.StatusForbidden)
+			json.NewEncoder(w).Encode(webGitDiffResponse{Path: rel, Lines: []webPermissionDiffLine{}, Error: "file is blocked from Web diff preview"})
+			return
+		}
+		cmd := exec.Command("git", "-C", root, "diff", "HEAD", "--", rel)
 		out, _ := cmd.Output()
 		w.Header().Set("Content-Type", "text/plain")
 		w.Write(out)

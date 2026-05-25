@@ -59,20 +59,20 @@ const (
 
 // Config 沙箱配置
 type Config struct {
-	Enabled         bool          `json:"enabled"`
-	Level           Level         `json:"level"`
-	ReadablePaths   []string      `json:"readable_paths"`
-	WritablePaths   []string      `json:"writable_paths"`
-	DeniedPaths     []string      `json:"denied_paths"`
-	NetworkAllowed  bool          `json:"network_allowed"`            // Deprecated: use NetworkLevel
-	NetworkLevel    NetworkLevel  `json:"network_level"`              // none/local/all
-	MaxFileSize     int64         `json:"max_file_size"`              // 0 = 无限制
-	Timeout         time.Duration `json:"timeout"`
-	AllowedCommands []string      `json:"allowed_commands"`
-	DeniedCommands  []string      `json:"denied_commands"`
-	ProtectSensitive bool         `json:"protect_sensitive"`          // 保护 .env/.git/config 等
-  	KillProcessTree  bool         `json:"kill_process_tree"`          // 超时时 Kill 进程树
-  	MaxMemoryMB      int64         `json:"max_memory_mb"`             // 最大内存 (MB), 0=不限
+	Enabled          bool          `json:"enabled"`
+	Level            Level         `json:"level"`
+	ReadablePaths    []string      `json:"readable_paths"`
+	WritablePaths    []string      `json:"writable_paths"`
+	DeniedPaths      []string      `json:"denied_paths"`
+	NetworkAllowed   bool          `json:"network_allowed"` // Deprecated: use NetworkLevel
+	NetworkLevel     NetworkLevel  `json:"network_level"`   // none/local/all
+	MaxFileSize      int64         `json:"max_file_size"`   // 0 = 无限制
+	Timeout          time.Duration `json:"timeout"`
+	AllowedCommands  []string      `json:"allowed_commands"`
+	DeniedCommands   []string      `json:"denied_commands"`
+	ProtectSensitive bool          `json:"protect_sensitive"` // 保护 .env/.git/config 等
+	KillProcessTree  bool          `json:"kill_process_tree"` // 超时时 Kill 进程树
+	MaxMemoryMB      int64         `json:"max_memory_mb"`     // 最大内存 (MB), 0=不限
 }
 
 type Status struct {
@@ -802,8 +802,8 @@ func killProcessTree(pid int) {
 	if runtime.GOOS == "windows" {
 		exec.Command("taskkill", "/F", "/T", "/PID", fmt.Sprint(pid)).Run()
 	} else {
-		// Unix: kill process group via shell
-		exec.Command("sh", "-c", fmt.Sprintf("kill -9 -%d 2>/dev/null; kill -9 %d 2>/dev/null", pid, pid)).Run()
+		exec.Command("kill", "-9", fmt.Sprintf("-%d", pid)).Run()
+		exec.Command("kill", "-9", fmt.Sprint(pid)).Run()
 	}
 }
 

@@ -40,7 +40,6 @@ func (s *webServer) handleIndex(w http.ResponseWriter, r *http.Request) {
 		defer f.Close()
 		w.Header().Set("Content-Type", webContentType(path))
 		w.Header().Set("Cache-Control", "public, max-age=3600")
-		w.Header().Set("Access-Control-Allow-Origin", "*")
 		io.Copy(w, f)
 		return
 	}
@@ -49,13 +48,13 @@ func (s *webServer) handleIndex(w http.ResponseWriter, r *http.Request) {
 		if err == nil {
 			defer f.Close()
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
-			w.Header().Set("Access-Control-Allow-Origin", "*")
 			io.Copy(w, f)
 			return
 		}
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
+	w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; worker-src 'self' blob: https://cdn.jsdelivr.net; connect-src 'self' https://cdn.jsdelivr.net")
 	io.WriteString(w, chatPage)
 }
 

@@ -26,7 +26,7 @@ export default function TerminalPanel() {
     const token = readAuthToken()
 
     try {
-      const ws = new WebSocket(token ? `${wsUrl}?token=${encodeURIComponent(token)}` : wsUrl)
+      const ws = token ? new WebSocket(wsUrl, [`alaric-token.${encodeURIComponent(token)}`]) : new WebSocket(wsUrl)
       wsRef.current = ws
 
       ws.onopen = () => {

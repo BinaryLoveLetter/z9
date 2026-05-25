@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<script>window.ALARIC_API_TOKEN=(function(){try{return new URLSearchParams(location.search).get('token')||localStorage.getItem('alaric_token')||''}catch(e){return''}})()</script>
+<script>window.ALARIC_API_TOKEN=(function(){try{return localStorage.getItem('alaric_token')||''}catch(e){return''}})()</script>
 <script src="https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs/loader.js"></script>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/xterm@5.3.0/css/xterm.css">
 <script src="https://cdn.jsdelivr.net/npm/xterm@5.3.0/lib/xterm.js"></script>

@@ -4,6 +4,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"strings"
@@ -12,21 +13,34 @@ import (
 	"github.com/gorilla/websocket"
 )
 
+const terminalAuthProtocolPrefix = "alaric-token."
+
 var upgrader = websocket.Upgrader{
 	CheckOrigin: func(r *http.Request) bool {
-		// Only allow localhost / 127.0.0.1 origins
-		origin := strings.ToLower(r.Header.Get("Origin"))
+		origin := r.Header.Get("Origin")
 		if origin == "" {
-			return true // same-origin requests have no Origin header
+			return true
 		}
-		return strings.HasPrefix(origin, "http://localhost") ||
-			strings.HasPrefix(origin, "http://127.0.0.1") ||
-			strings.HasPrefix(origin, "http://[::1]")
+		parsed, err := url.Parse(origin)
+		if err != nil {
+			return false
+		}
+		scheme := strings.ToLower(parsed.Scheme)
+		if scheme != "http" && scheme != "https" {
+			return false
+		}
+		host := strings.ToLower(parsed.Hostname())
+		return host == "localhost" || host == "127.0.0.1" || host == "::1"
 	},
 }
 
 // handleTerminal provides a WebSocket-based terminal connected to a shell.
 func (s *webServer) handleTerminal(w http.ResponseWriter, r *http.Request) {
+	if !terminalRequestAuthorized(r) {
+		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		return
+	}
+
 	conn, err := upgrader.Upgrade(w, r, nil)
 	if err != nil {
 		log.Printf("[terminal] upgrade: %v", err)
@@ -69,6 +83,27 @@ func (s *webServer) handleTerminal(w http.ResponseWriter, r *http.Request) {
 	go io.Copy(wr, stderr)
 
 	cmd.Wait()
+}
+
+func terminalRequestAuthorized(r *http.Request) bool {
+	token := apiToken()
+	if token == "" {
+		return isLocalhost(r)
+	}
+	if r.Header.Get("Authorization") == "Bearer "+token {
+		return true
+	}
+	for _, protocol := range websocket.Subprotocols(r) {
+		if !strings.HasPrefix(protocol, terminalAuthProtocolPrefix) {
+			continue
+		}
+		encoded := strings.TrimPrefix(protocol, terminalAuthProtocolPrefix)
+		decoded, err := url.QueryUnescape(encoded)
+		if err == nil && decoded == token {
+			return true
+		}
+	}
+	return false
 }
 
 type wsWriter struct {

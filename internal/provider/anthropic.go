@@ -448,7 +448,10 @@ func (p *anthropicProvider) newRequest(ctx context.Context, path string, body []
 }
 
 func (p *anthropicProvider) handleError(resp *http.Response) error {
-	body, _ := io.ReadAll(resp.Body)
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return fmt.Errorf("Anthropic API error (%d): read error response: %w", resp.StatusCode, err)
+	}
 	var errResp struct {
 		Error struct {
 			Type    string `json:"type"`
