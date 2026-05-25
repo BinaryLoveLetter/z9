@@ -76,7 +76,7 @@ export default function ChangesTab() {
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <GitBranch size={14} style={{ color: 'var(--text2)' }} />
-          <span className="font-medium" style={{ color: 'var(--text)' }}>Git 变更</span>
+          <span className="font-medium" style={{ color: 'var(--text)' }}>当前 Git 变更</span>
         </div>
         <button
           type="button"
@@ -88,6 +88,9 @@ export default function ChangesTab() {
         >
           <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
         </button>
+      </div>
+      <div className="rounded p-2 leading-relaxed" style={{ color: 'var(--text2)', background: 'var(--bg3)' }}>
+        这里展示当前工作树和暂存区，不等同于单次任务证据；任务级文件和验证结果请在事件面板的 Run Details 中查看。
       </div>
 
       {loading && <Skeleton lines={2} />}

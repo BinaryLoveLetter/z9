@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-26。
 - 当前阶段：Release Candidate 上线验收阶段。
-- 最新完成：阶段四 4.4 运行时证据脱敏第一轮已完成；工具事件、权限审批事件、步骤标题、任务状态和 Goal 描述进入 Web 事件流前会统一脱敏。
+- 最新完成：阶段四 Changes 面板证据边界澄清已完成；主会话动作和 Changes 面板已明确区分“任务证据”和“当前 Git 变更”。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：Changes 面板 run-scoped diff 边界、阶段六项目接入 smoke / 发布包验收、桌面发布前人工留档、i18n 逐组件替换、快捷键自定义面板。
-- 下一步建议：处理 `Changes` 面板当前 Git diff 与 run-scoped evidence 的边界说明或数据增强；随后进入阶段六项目接入 smoke 规格。
+- 当前剩余：阶段六项目接入 smoke / 发布包验收、桌面发布前人工留档、i18n 逐组件替换、快捷键自定义面板。
+- 下一步建议：进入阶段六项目接入 smoke 规格；完整 run-scoped diff 持久化保留为后续可选增强，不作为当前阶段阻塞项。
 
 ## 当前计划进度
 
@@ -26,6 +26,25 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-26 - 阶段四 Changes 面板证据边界澄清
+#### Completed
+- 将 `validation_summary` 的聊天动作从“查看变更”调整为“查看当前变更”，避免把当前工作树 diff 误解为单次任务证据。
+- 将 `final_report` 的聊天动作调整为“查看任务证据 / 查看验证 / 查看当前变更”：任务级文件、验证结果和风险优先进入 Events / Run Details，当前工作树状态仍进入 Changes。
+- 将 `frontend/src/components/inspector/ChangesTab.tsx` 标题改为“当前 Git 变更”，并增加紧凑说明：这里展示当前工作树和暂存区，不等同于单次任务证据。
+- 本轮没有实现完整 run-scoped diff 持久化；该能力保留为后续增强，不影响当前阶段的任务证据可读性闭环。
+
+#### Verification
+- `npm run lint`
+- `npm run build`
+- `npm run build:embed`
+
+#### Current position
+- 阶段四 4.1、4.3、4.4 已完成；Changes 面板的证据归属边界已在 UI 中明确。
+- 阶段四本周期的任务可视化增强已收口，下一步进入阶段六项目接入 smoke / 发布包验收。
+
+#### Secret handling
+- 本轮只修改前端文案和项目记录，未写入任何真实 API key、token、密码、cookie、Bearer value 或 private value；提交前仍执行 staged diff 敏感信息扫描。
 
 ### 2026-05-26 - 阶段四 4.4 运行时证据脱敏第一轮
 #### Completed

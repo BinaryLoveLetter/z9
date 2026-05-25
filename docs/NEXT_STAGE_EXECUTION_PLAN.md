@@ -35,7 +35,7 @@
 
 #### 4.1 复审当前任务证据链
 
-状态：2026-05-26 已完成第一轮复审，并修复主会话未展示结构化最终报告的问题。
+状态：2026-05-26 已完成第一轮复审，并修复主会话未展示结构化最终报告的问题；随后已澄清 Changes 面板证据边界。
 
 - 检查后端事件：`task.run`、`run.report`、`final_report`、tool events、validation events、permission events。
 - 检查前端展示：Run Details、Events、Changes、Review、Validation 跳转。
@@ -58,13 +58,14 @@
 - 已确认 `final_report` 当前包含状态、摘要、验证结果、重试次数、剩余风险、下一步、意图/Goal、耗时和最多 12 个变更文件摘要。
 - 已确认 Events 面板会基于 `task.run` / `run.report` 构建 Run Details，并展示状态、验证概览、文件、风险和下一步。
 - 已确认聊天消息 action 能打开对应工作台面板，`openWorkbenchPanel` 会切到 Changes、Diagnostics、Events、Agents 等已有面板。
-- 本轮已修复主会话未处理 `final_report` 事件的问题：前端现在会把最终报告格式化为系统消息，并提供“查看活动 / 查看验证 / 查看变更”动作。
+- 已修复主会话未处理 `final_report` 事件的问题：前端现在会把最终报告格式化为系统消息，并提供工作台跳转动作。
+- 已将最终报告动作改为“查看任务证据 / 查看验证 / 查看当前变更”：任务级文件、验证结果和风险优先进入 Events / Run Details，当前工作树状态进入 Changes。
 
-剩余缺口：
+缺口处理状态：
 
-- Run Details 的验证区当前主要展示标题和状态，尚未完整展示命令、摘要和失败片段。
-- Run Details 的文件区当前主要展示路径，尚未完整展示文件类型、摘要和截断状态。
-- `Changes` 面板展示的是当前 Git diff，不是 run-scoped diff；多任务并发或任务后继续手工修改时，仍可能混淆当前任务证据和工作树现状。
+- Run Details 验证区已在 4.3 补齐命令、摘要、计数和降级状态展示。
+- Run Details 文件区已在 4.3 补齐文件类型、摘要和截断状态展示。
+- `Changes` 面板现在已明确标注为当前 Git diff；完整 run-scoped diff 持久化仍是后续可选增强，不作为当前阶段阻塞项。
 - session events 已持久化 run 状态和最终报告，但原始 tool / validation 时间线主要依赖实时 poll/SSE 和最终报告摘要，后续若要完整复盘需要扩展持久化范围或在 `run.report` 中带更完整摘要。
 
 #### 4.2 统一最终报告数据契约
@@ -84,11 +85,11 @@
 
 #### 4.3 强化 Run Details 展示
 
-状态：2026-05-26 已完成主要展示增强；Run Details 现在能展示验证命令/摘要、验证计数、文件类型/摘要和截断状态。
+状态：2026-05-26 已完成主要展示增强；Run Details 现在能展示验证命令/摘要、验证计数、文件类型/摘要和截断状态；Changes 当前 Git diff 边界已在 UI 中明确。
 
 - 在现有 Run Details 中聚合：文件变更、验证结果、失败重试、工具摘要和风险提示。
 - 默认折叠，不占主聊天空间。
-- 从聊天最终结果提供“查看变更”“查看验证”“查看事件”轻量跳转。
+- 从聊天最终结果提供“查看任务证据”“查看验证”“查看当前变更”轻量跳转。
 
 验收：
 
@@ -108,15 +109,16 @@
 - 验证结果和变更文件仍默认折叠在 Events 面板内，不新增主导航或大面积标签。
 - 长验证列表和长文件列表会显示剩余数量提示，避免侧栏被长任务输出撑开。
 - 本轮没有改后端协议；刷新后仍依赖 session events 中的 `run.report` 恢复同一份报告。
+- `Changes` 面板标题已调整为“当前 Git 变更”，并说明它展示当前工作树和暂存区，不等同于单次任务证据；`validation_summary` 和 `final_report` 的动作文案也同步改为“查看当前变更”。
 
 剩余边界：
 
-- `Changes` 面板仍展示当前 Git diff，不是严格 run-scoped diff。后续需要选择：在 UI 上明确标注“当前工作树变更”，或把 run-scoped diff 摘要写入 `run.report` 后再展示。
+- `Changes` 面板仍展示当前 Git diff，不是严格 run-scoped diff；本周期已选择先通过 UI 标注澄清边界。后续如需要精确复盘每次任务的完整 diff，可再把 run-scoped diff 摘要写入 `run.report` 或独立 artifact。
 - 完整 raw tool / validation timeline 尚未作为可回放 run-scoped artifact 持久化；当前优先依赖最终报告摘要和 session events。
 
 #### 4.4 证据安全与脱敏
 
-状态：2026-05-26 已完成运行时证据流脱敏第一轮；工具事件、权限审批事件、步骤标题、任务状态和 Goal 描述进入 Web 事件流前会统一脱敏。
+状态：2026-05-26 已完成运行时证据流脱敏第一轮；工具事件、权限审批事件、步骤标题、任务状态和 Goal 描述进入 Web 事件流前会统一脱敏；Changes 证据归属边界已澄清。
 
 - 确认 Run Details、Events、Review、Release 面板不会展示真实 API key、Bearer value、cookie、完整私密路径。
 - 对截图、桌面观察、Provider 错误、GitHub 输出保持脱敏和摘要化。
@@ -145,7 +147,7 @@
 剩余边界：
 
 - Review、Release、Workspace 等面板已有各自的安全摘要和 `webSafeContent` 链路，但仍建议在进入阶段六前再做一次跨面板抽样 smoke。
-- `Changes` 面板仍是当前 Git diff，不是 run-scoped diff；这属于证据归属边界，不是脱敏缺口，但会影响任务复盘准确性。
+- `Changes` 面板仍是当前 Git diff，不是 run-scoped diff；本周期已通过标题和说明明确它是工作树现状，任务证据入口以 Events / Run Details 为准。
 
 ## 阶段六：项目接入 smoke / 发布包验收
 
@@ -241,12 +243,11 @@
 
 ## 推荐推进顺序
 
-1. 先做阶段四 4.1：复审当前任务证据链。
-2. 根据复审结果执行 4.2 和 4.3，优先补影响用户理解任务结果的缺口。
-3. 做 4.4 证据安全检查，确保可视化增强不会引入泄密面。
-4. 进入阶段六 6.1：项目接入 smoke 规格。
-5. 再做 6.2 环境 profile 和 6.3 发布包验收。
-6. 发布前补桌面人工留档。
+1. 阶段四任务可视化增强本周期已收口，完整 run-scoped diff 持久化保留为后续可选增强。
+2. 进入阶段六 6.1：项目接入 smoke 规格。
+3. 再做 6.2 环境 profile 和 6.3 发布包验收。
+4. 发布前补桌面人工留档。
+5. 穿插处理 i18n 逐组件替换和快捷键自定义面板，不阻塞阶段六主线。
 
 ## 当前未计划立即做的事
 

@@ -261,7 +261,7 @@ export function createStreamEventHandler({ addMessage, setStreaming, setRunning,
           content: formatValidationSummary(payload),
           actions: [
             { label: '查看验证', tab: 'diagnostics' },
-            { label: '查看变更', tab: 'changes' },
+            { label: '查看当前变更', tab: 'changes' },
           ],
         })
         break
@@ -272,9 +272,9 @@ export function createStreamEventHandler({ addMessage, setStreaming, setRunning,
           role: 'system',
           content: formatFinalReport(payload as FinalReportPayload),
           actions: [
-            { label: '查看活动', tab: 'events' },
+            { label: '查看任务证据', tab: 'events' },
             { label: '查看验证', tab: 'diagnostics' },
-            { label: '查看变更', tab: 'changes' },
+            { label: '查看当前变更', tab: 'changes' },
           ],
         })
         break
