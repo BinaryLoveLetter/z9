@@ -19,6 +19,27 @@
 #### Secret handling
 - 本轮未写入任何真实 API key、token、密码或 private value。
 
+### 2026-05-25 - 模块化拆分阶段六子项：Config 配置层拆分
+#### Completed
+- 将原 `internal/config/config.go` 的配置加载相关声明拆分为同 package 文件：`defaults.go`、`provider.go`、`project.go`、`hooks.go` 和 `validation.go`。
+- `internal/config/config.go` 现在聚焦核心 `Config` schema、`Load`、全局配置入口和通用配置类型。
+- 保留既有 `routing.go`、`config_test.go` 和 `routing_test.go` 边界不变。
+- 保持 Provider 自动发现、`.alaric.toml` 解析、项目配置合并、Hook/Skill/MCP/LSP 规范化和默认值行为不变，仅做顶层声明移动和 import 整理。
+- 更新 `docs/MODULE_DECOMPOSITION_PLAN.md`，标记阶段六进行中，Goal 和 Config 子项已完成，前端 `HealthTab` 待执行。
+#### Verification
+- `goimports` 整理 `internal/config/*.go`。
+- `go test -count=1 ./internal/config`
+- `go test -count=1 ./internal/config ./internal/app`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+#### Current position
+- 模块化拆分计划已完成 5/7 阶段；阶段六 2/3 子项已完成。
+- 下一步推荐继续阶段六：拆分前端 `frontend/src/components/inspector/HealthTab.tsx`，按类型、数据 Hook、概览、凭证、运行历史、Vision 和 Desktop 状态拆分。
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或 private value。
+
 ### 2026-05-25 - 模块化拆分阶段六子项：Goal 领域层拆分
 #### Completed
 - 将原 `internal/goal/goal.go` 的顶层声明按职责拆分为同 package 文件：`accounting.go`、`evaluation.go`、`events.go`、`manager.go`、`orchestrator.go`、`scheduler.go`、`snapshot.go`、`status.go`、`steps.go` 和 `task.go`。

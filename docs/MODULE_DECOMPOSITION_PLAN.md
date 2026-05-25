@@ -238,7 +238,7 @@ git diff --check
 
 ## 阶段六：中低优先级拆分
 
-状态：进行中，`internal/goal/goal.go` 子项已完成；`internal/config/config.go` 和前端 `HealthTab` 待执行。
+状态：进行中，`internal/goal/goal.go` 和 `internal/config/config.go` 子项已完成；前端 `HealthTab` 待执行。
 
 ### `internal/goal/goal.go`
 
@@ -268,6 +268,8 @@ git diff --check
 - `hooks.go`
 - `validation.go`
 - `defaults.go`
+
+实际执行时 `config.go` 保留核心 `Config` schema、`Load` 和全局配置入口；新增 `defaults.go`、`provider.go`、`project.go`、`hooks.go` 和 `validation.go` 承接默认值、Provider 自动发现、项目配置、Hook 配置与规范化逻辑。既有 `routing.go` 和测试文件边界保持不变。
 
 ### `frontend/src/components/inspector/HealthTab.tsx`
 
@@ -312,7 +314,7 @@ git diff --check
 3. 阶段三：拆 `app.go`。已完成。
 4. 阶段四：拆 `harness.go`。已完成。
 5. 阶段五：拆 `tui.go`。已完成。
-6. 阶段六：拆 goal/config/前端 HealthTab。进行中，Goal 子项已完成。
+6. 阶段六：拆 goal/config/前端 HealthTab。进行中，Goal 和 Config 子项已完成。
 7. 阶段七：归档文档。
 
 ## 每阶段完成定义
