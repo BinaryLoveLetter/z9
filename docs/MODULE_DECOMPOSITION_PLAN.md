@@ -156,7 +156,7 @@ git diff --check
 
 ## 阶段四：拆分 `internal/harness/harness.go`
 
-状态：待执行。
+状态：已完成。
 
 ### 目标
 
@@ -164,16 +164,20 @@ git diff --check
 
 ### 建议文件
 
-- `internal/harness/harness.go`：核心类型、构造、Option。
-- `internal/harness/run.go`：`Run`、turn lifecycle。
+- `internal/harness/harness.go`：核心类型、构造、Option 和 provider routing。
+- `internal/harness/run.go`：`Run` 主循环。
 - `internal/harness/turn.go`：单轮执行逻辑。
 - `internal/harness/stream.go`：provider stream 处理。
 - `internal/harness/tools.go`：tool calls、tool defs、tool summary。
 - `internal/harness/memory.go`：memory/AGENTS/skills 提取和加载。
+- `internal/harness/messages.go`：message copy、append、identity 和 persistence。
 - `internal/harness/compact.go`：compact 和 summary。
 - `internal/harness/recovery.go`：错误恢复、output token escalation。
-- `internal/harness/events.go`：event 类型和发送 helper。
+- `internal/harness/event_types.go`：event 类型、payload 和常量。
+- `internal/harness/events.go`：event 发送和 session event 记录 helper。
 - `internal/harness/desktop_evidence.go`：desktop tool evidence。
+- `internal/harness/task_tracker.go`：内部 task tracker。
+- `internal/harness/tdd.go`：TDD 自动修复循环状态。
 
 ### 约束
 
@@ -297,7 +301,7 @@ git diff --check
 1. 阶段一：拆 `web_test.go`。已完成。
 2. 阶段二：拆 `db.go`。已完成。
 3. 阶段三：拆 `app.go`。已完成。
-4. 阶段四：拆 `harness.go`。
+4. 阶段四：拆 `harness.go`。已完成。
 5. 阶段五：拆 `tui.go`。
 6. 阶段六：拆 goal/config/前端 HealthTab。
 7. 阶段七：归档文档。

@@ -18,25 +18,6 @@
 
 #### Secret handling
 - 本轮未写入任何真实 API key、token、密码或 private value。
-
-### 2026-05-25 - 模块化拆分阶段三：App 组装层按能力拆分
-#### Completed
-- 将原 `internal/app/app.go` 拆分为同 package 能力文件：`app_harness.go`、`app_tools.go`、`app_vision.go`、`app_hooks.go`、`app_skills.go`、`app_lsp.go`、`app_goals.go`、`app_services.go`、`app_recommendations.go`、`app_automation.go`、`app_cli.go` 和 `app_vault.go`。
-- `internal/app/app.go` 现在聚焦 `App`、`DiagnosticProvider`、`New` 和 `Shutdown` 等核心装配入口。
-- 保持 `App` struct 字段、command service 对外行为、prompt 内容和 package 边界不变，仅做顶层声明移动和 import 整理。
-- 更新 `docs/MODULE_DECOMPOSITION_PLAN.md`，标记阶段三完成，阶段四到阶段七待执行。
-#### Verification
-- `goimports` 整理 `internal/app/app*.go`。
-- `go test -count=1 ./internal/app`
-- `go test -count=1 ./...`
-- `go vet ./...`
-- `git diff --check`
-- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
-#### Current position
-- 模块化拆分计划已完成 3/7 阶段。
-- 下一步推荐阶段四：拆分 `internal/harness/harness.go`，按生命周期、stream、tool calls、memory、compact、recovery 和事件 helper 拆文件。
-#### Secret handling
-- 本轮未写入任何真实 API key、token、密码或 private value。
 ### 2026-05-25 - 发布检查收口：Web 静态资源烟测
 #### Completed
 - 扩展 `web-http-smoke`，在 `/ping` 和 `/api/status` 之外增加 `/` 首页 HTML 检查。
@@ -4257,5 +4238,45 @@
 #### Current position
 - 模块化拆分计划已完成 2/7 阶段。
 - 下一步推荐阶段三：拆分 `internal/app/app.go`，按 harness、tools、vision、hooks、skills、goals、services、recommendations、automation 和 CLI 接线拆文件。
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或 private value。
+
+### 2026-05-25 - 模块化拆分阶段三：App 组装层按能力拆分
+#### Completed
+- 将原 `internal/app/app.go` 拆分为同 package 能力文件：`app_harness.go`、`app_tools.go`、`app_vision.go`、`app_hooks.go`、`app_skills.go`、`app_lsp.go`、`app_goals.go`、`app_services.go`、`app_recommendations.go`、`app_automation.go`、`app_cli.go` 和 `app_vault.go`。
+- `internal/app/app.go` 现在聚焦 `App`、`DiagnosticProvider`、`New` 和 `Shutdown` 等核心装配入口。
+- 保持 `App` struct 字段、command service 对外行为、prompt 内容和 package 边界不变，仅做顶层声明移动和 import 整理。
+- 更新 `docs/MODULE_DECOMPOSITION_PLAN.md`，标记阶段三完成，阶段四到阶段七待执行。
+#### Verification
+- `goimports` 整理 `internal/app/app*.go`。
+- `go test -count=1 ./internal/app`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+#### Current position
+- 模块化拆分计划已完成 3/7 阶段。
+- 下一步推荐阶段四：拆分 `internal/harness/harness.go`，按生命周期、stream、tool calls、memory、compact、recovery 和事件 helper 拆文件。
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或 private value。
+
+### 2026-05-25 - 模块化拆分阶段四：Harness 执行核心按生命周期拆分
+#### Completed
+- 将原 `internal/harness/harness.go` 按职责拆分为同 package 文件：`run.go`、`turn.go`、`stream.go`、`tools.go`、`memory.go`、`messages.go`、`compact.go`、`recovery.go`、`event_types.go`、`desktop_evidence.go`、`task_tracker.go` 和 `tdd.go`。
+- 复用已有 `events.go`、`transactions.go`、`tool_summary.go`、`tool_summary_body.go`、`context_layers.go`、`compaction_helpers.go` 和 `memory_context.go` 边界，没有覆盖已有 helper 文件。
+- `internal/harness/harness.go` 现在聚焦核心状态类型、Provider 接口、Harness 构造、Option 和 provider routing。
+- 保持执行顺序、事件 payload、compact/recovery 触发条件和 tool call 并发语义不变，仅做顶层声明移动和 import 整理。
+- 更新 `docs/MODULE_DECOMPOSITION_PLAN.md`，标记阶段四完成，阶段五到阶段七待执行。
+#### Verification
+- `goimports` 整理 `internal/harness/*.go`。
+- `go test -count=1 ./internal/harness`
+- `go test -count=1 ./internal/harness ./internal/app ./internal/tools ./internal/provider`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+#### Current position
+- 模块化拆分计划已完成 4/7 阶段。
+- 下一步推荐阶段五：拆分 `internal/tui/tui.go`，按 model、update、events、keys、commands、view、sidebar、dialog、status 和 format 拆文件。
 #### Secret handling
 - 本轮未写入任何真实 API key、token、密码或 private value。
