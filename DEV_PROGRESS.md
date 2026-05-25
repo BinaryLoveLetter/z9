@@ -4,9 +4,9 @@
 
 - 当前日期：2026-05-25。
 - 当前阶段：Release Candidate 上线验收阶段。
-- 最新完成：RC-P1-01 Agent Review 大文件与二进制安全已收口；RC-P1-02 编辑器冲突提示已收口；RC-P1-03 Model Effort 路由传参与诊断已收口；RC-P1-04 前端 lint warning 已清零；RC-P0 30/30 门禁已通过。
+- 最新完成：RC-P1-01 Agent Review 大文件与二进制安全已收口；RC-P1-02 编辑器冲突提示已收口；RC-P1-03 Model Effort 路由传参与诊断已收口；RC-P1-04 前端 lint warning 已清零；RC-P1-05 构建脚本可复现依赖安装已收口；RC-P0 30/30 门禁已通过。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 下一步建议：继续 P1 上线前决策，优先复核构建脚本 `npm ci`、视觉能力、桌面能力和真实长任务。
+- 下一步建议：继续 P1 上线前决策，优先复核视觉能力、桌面能力和真实长任务。
 
 ## 当前计划进度
 
@@ -25,6 +25,27 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-25 - RC-P1-05 构建脚本可复现依赖安装收口
+#### Completed
+- 复核发布构建入口，确认 `scripts/build.bat`、`scripts/build.sh`、CI 和 release checklist 均使用 `npm ci` 或 `npm run build:embed`。
+- 修复 `scripts/build.bat`：`npm ci` 失败时立即中断，并输出明确的依赖安装失败提示。
+- 修复 `scripts/build.sh`：不再把 `npm ci` 的错误输出重定向到空设备，保留失败诊断信息。
+- 新增 `internal/release` 回归测试，防止构建脚本退回 `npm install` 或重新隐藏 `npm ci` 错误输出。
+- 更新 `docs/RELEASE_CANDIDATE_ACCEPTANCE_MATRIX.md`，将 RC-P1-05 标记为通过；同步更新 `docs/REMAINING.md`。
+
+#### Verification
+- `go test -count=1 ./internal/release`
+- `cmd /c scripts\build.bat`
+- `git diff --check`
+
+#### Current position
+- RC-P1-01、RC-P1-02、RC-P1-03、RC-P1-04、RC-P1-05 已完成。
+- P1 剩余：RC-P1-06 视觉能力、RC-P1-07 桌面能力、RC-P1-08 真实长任务。
+- 下一步建议：处理 RC-P1-06，复核有视觉模型和无视觉模型两种情况下的截图/图片理解能力与降级提示。
+
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码、cookie、Bearer value 或 private value。
 
 ### 2026-05-25 - RC-P1-04 前端 lint warning 清零
 #### Completed

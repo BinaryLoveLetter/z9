@@ -9,7 +9,7 @@ ROOT="$(dirname "$SCRIPT_DIR")"
 
 echo "[1/3] Building frontend..."
 cd "$ROOT/frontend"
-npm ci --silent 2>/dev/null
+npm ci
 npm run build:embed
 
 echo "[2/3] Frontend dist synced for Go embed"

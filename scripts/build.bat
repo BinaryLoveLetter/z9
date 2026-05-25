@@ -5,7 +5,11 @@ echo ========================================
 
 echo [1/3] Building frontend...
 cd /d "%~dp0..\frontend"
-call npm ci --silent 2>nul
+call npm ci
+if %ERRORLEVEL% neq 0 (
+    echo ERROR: Frontend dependency install failed
+    exit /b 1
+)
 call npm run build:embed
 if %ERRORLEVEL% neq 0 (
     echo ERROR: Frontend build failed

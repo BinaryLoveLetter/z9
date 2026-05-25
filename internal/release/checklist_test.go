@@ -1,6 +1,8 @@
 package release
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -31,6 +33,27 @@ func TestFrontendBuildSyncsGoEmbedAssets(t *testing.T) {
 	}
 	if !strings.Contains(def.Command, "npm run build:embed") {
 		t.Fatalf("frontend-build should sync Go embed assets, got command %q", def.Command)
+	}
+}
+
+func TestBuildScriptsUseReproducibleFrontendInstall(t *testing.T) {
+	root := filepath.Clean(filepath.Join("..", ".."))
+	for _, name := range []string{"build.bat", "build.sh"} {
+		path := filepath.Join(root, "scripts", name)
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatalf("read %s: %v", path, err)
+		}
+		content := string(raw)
+		if !strings.Contains(content, "npm ci") {
+			t.Fatalf("%s should use npm ci for reproducible frontend install", name)
+		}
+		if strings.Contains(content, "npm install") {
+			t.Fatalf("%s should not use npm install", name)
+		}
+		if strings.Contains(content, "2>nul") || strings.Contains(content, "2>/dev/null") {
+			t.Fatalf("%s should not hide npm ci error output", name)
+		}
 	}
 }
 

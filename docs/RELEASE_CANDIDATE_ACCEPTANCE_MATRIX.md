@@ -79,7 +79,7 @@
 | RC-P1-02 | 编辑器冲突提示 | 后端返回 409 时观察前端行为 | 用户能看到冲突提示，并可选择刷新或保留内容 | 避免覆盖用户修改 | 通过：前端保存已发送 `base_hash`，409 时可重新加载外部版本或保留当前未保存内容 |
 | RC-P1-03 | Model Effort | 切换 effort 配置并调用支持模型 | 支持时传参生效，不支持时有兼容降级 | 模型行为不符合用户预期 | 通过：`default/review/edit` effort 已按默认、planner、executor 路由注入；OpenAI reasoning 模型会发送 `reasoning_effort`，不支持模型自动忽略并在状态诊断中显示降级 |
 | RC-P1-04 | 前端 warning | 执行 `npm run lint` 并统计 warning | warning 数量清楚，确认不包含潜在运行时 bug | 技术债继续累积 | 通过：`react-hooks/set-state-in-effect` 2 个 warning 已清零，`npm run lint` 无 warning |
-| RC-P1-05 | 构建脚本 | 检查发布脚本是否使用 `npm ci` | 发布构建依赖安装可复现 | 本地和发布环境不一致 | 待执行 |
+| RC-P1-05 | 构建脚本 | 检查发布脚本是否使用 `npm ci` | 发布构建依赖安装可复现 | 本地和发布环境不一致 | 通过：`scripts/build.bat` 和 `scripts/build.sh` 均使用 `npm ci`，且不再吞掉依赖安装错误输出；Windows 构建脚本已真实跑通 |
 | RC-P1-06 | 视觉能力 | 上传截图或使用截图分析能力 | 有视觉模型时能分析；无视觉模型时明确降级 | 用户误以为图片一定可理解 | 待执行 |
 | RC-P1-07 | 桌面能力 | 检查 Desktop 状态和不可用提示 | 能力可用时有审计记录；不可用时不误导用户 | 桌面自动化安全边界不清 | 待执行 |
 | RC-P1-08 | 真实长任务 | 执行一次 3 步以上复杂任务 | 状态、事件、验证摘要和最终报告完整 | 长任务中断后难以恢复 | 待执行 |
@@ -170,6 +170,18 @@
 - 修复提交：本轮提交记录前端 lint warning 清零。
 - 剩余风险：RC-P1-05 到 RC-P1-08 仍需继续处理或决策。
 - 验证：`npm run lint`、`npm run build`、`npm run build:embed`。
+
+### 2026-05-25 - RC-P1-05 构建脚本可复现依赖安装收口
+
+- 执行人：Codex。
+- 环境：Windows 本机，release 脚本回归测试和真实 Windows 构建脚本。
+- Provider：本项不需要真实 Provider。
+- P0 结果：不变，RC-P0-01 到 RC-P0-30 仍为通过。
+- P1 决策：RC-P1-05 已通过；`scripts/build.bat` 和 `scripts/build.sh` 均使用 `npm ci`，不再静默吞掉依赖安装错误输出；`build.bat` 在 `npm ci` 失败时会立即中断并给出明确错误。
+- 失败项：无。
+- 修复提交：本轮提交记录构建脚本可复现依赖安装收口。
+- 剩余风险：RC-P1-06 到 RC-P1-08 仍需继续处理或决策。
+- 验证：`go test -count=1 ./internal/release`、`cmd /c scripts\build.bat`、`git diff --check`。
 
 ## 验收记录模板
 
