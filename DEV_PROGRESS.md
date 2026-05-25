@@ -3,10 +3,10 @@
 ## 当前状态
 
 - 当前日期：2026-05-25。
-- 当前阶段：模块化拆分与文档归档计划已完成 7/7 阶段，最终产品烟测已完成。
-- 最新完成：真实运行 Web 主链路烟测，覆盖启动、认证、默认工作台渲染、Workspace 保存冲突保护、release checklist、Terminal WebSocket 和认证安全单测。
+- 当前阶段：Release Candidate 上线验收阶段。
+- 最新完成：新增 RC 上线验收矩阵，明确 P0/P1/P2 门禁、执行顺序和失败处理规则。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 下一步建议：进入上线前人工验收和真实模型配置复测；除发现影响正常使用的问题外，不建议继续大规模拆分。
+- 下一步建议：按 `docs/RELEASE_CANDIDATE_ACCEPTANCE_MATRIX.md` 逐项执行 P0 门禁，优先验证构建、认证、真实 Provider、Workspace、Terminal、自动任务和 release checklist。
 
 ## 当前计划进度
 
@@ -25,6 +25,25 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-25 - RC 上线验收矩阵建立
+#### Completed
+- 新增 `docs/RELEASE_CANDIDATE_ACCEPTANCE_MATRIX.md`，作为 Release Candidate 阶段的主控验收表。
+- 将验收项按 P0/P1/P2 分级：P0 作为发布阻断门禁，P1 作为上线前建议处理或明确延期项，P2 作为后续优化项。
+- 覆盖构建、测试、前端 embed、Web 启动、认证、默认工作台、真实 Provider、Workspace、工具权限、Terminal WebSocket、自动任务闭环、release checklist、日志和敏感信息扫描。
+- 将现有 `docs/REMAINING.md` 中的 Model Effort、编辑器冲突提示、Agent Review 大文件、lint warning、构建脚本和 i18n 等任务纳入 RC 风险分层。
+- 更新 `docs/INDEX.md`，把 RC 验收矩阵接入当前计划入口。
+
+#### Verification
+- `git diff --check`
+- staged diff 敏感信息扫描：未发现真实 API key、token、密码、cookie 或 Bearer value。
+
+#### Current position
+- 项目已从模块化拆分和烟测阶段进入 RC 上线验收阶段。
+- 下一步是按 RC 矩阵执行 P0 门禁；P0 全部通过后再处理或延期 P1。
+
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码、cookie 或 private value。
 
 ### 2026-05-25 - 最终产品烟测：Web 主链路、认证、Workspace 与 Terminal
 #### Completed
