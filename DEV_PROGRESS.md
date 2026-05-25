@@ -4,9 +4,9 @@
 
 - 当前日期：2026-05-25。
 - 当前阶段：Release Candidate 上线验收阶段。
-- 最新完成：RC-P1-01 Agent Review 大文件与二进制安全已收口；RC-P1-02 编辑器冲突提示已收口；RC-P1-03 Model Effort 路由传参与诊断已收口；RC-P0 30/30 门禁已通过。
+- 最新完成：RC-P1-01 Agent Review 大文件与二进制安全已收口；RC-P1-02 编辑器冲突提示已收口；RC-P1-03 Model Effort 路由传参与诊断已收口；RC-P1-04 前端 lint warning 已清零；RC-P0 30/30 门禁已通过。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 下一步建议：继续 P1 上线前决策，优先复核前端 lint warning、构建脚本 `npm ci`、视觉能力、桌面能力和真实长任务。
+- 下一步建议：继续 P1 上线前决策，优先复核构建脚本 `npm ci`、视觉能力、桌面能力和真实长任务。
 
 ## 当前计划进度
 
@@ -25,6 +25,26 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-25 - RC-P1-04 前端 lint warning 清零
+#### Completed
+- 修复 `frontend/src/components/inspector/agents/useAgentsThreads.ts` 的 `react-hooks/set-state-in-effect` warning：删除 session 变化时同步清空 state 的 effect，改为使用带 session 的 cache key 隔离展开状态和 artifact 缓存。
+- 修复 `frontend/src/components/layout/LeftTree.tsx` 的 `react-hooks/set-state-in-effect` warning：删除从 `sidebarTab` 同步写入 `activeSection` 的 effect，改为渲染期派生当前分组。
+- `npm run lint` 从 0 errors / 2 warnings 收敛为 0 errors / 0 warnings。
+- 更新 `docs/RELEASE_CANDIDATE_ACCEPTANCE_MATRIX.md`，将 RC-P1-04 标记为通过；同步更新 `docs/REMAINING.md`。
+
+#### Verification
+- `npm run lint`
+- `npm run build`
+- `npm run build:embed`
+
+#### Current position
+- RC-P1-01、RC-P1-02、RC-P1-03、RC-P1-04 已完成。
+- P1 剩余：RC-P1-05 构建脚本 `npm ci`、RC-P1-06 视觉能力、RC-P1-07 桌面能力、RC-P1-08 真实长任务。
+- 下一步建议：处理 RC-P1-05，确认发布构建脚本使用可复现的依赖安装方式。
+
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码、cookie、Bearer value 或 private value。
 
 ### 2026-05-25 - RC-P1-03 Model Effort 路由传参收口
 #### Completed

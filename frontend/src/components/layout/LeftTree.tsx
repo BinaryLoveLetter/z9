@@ -73,11 +73,15 @@ const SECTIONS: Section[] = [
   },
 ]
 
+function sectionIdForTab(tab: string): SectionId {
+  if (tab === 'sessions') return 'sessions'
+  return SECTIONS.find((section) => section.children?.some((child) => child.id === tab))?.id ?? 'sessions'
+}
+
 export default function LeftTree() {
   const sidebarTab = useSettingsStore((s) => s.sidebarTab)
   const setSidebarTab = useSettingsStore((s) => s.setSidebarTab)
   const { sessions, currentSessionId, setSessions, setCurrentSession } = useSessionStore()
-  const [activeSection, setActiveSection] = useState<SectionId>('sessions')
   const [search, setSearch] = useState('')
   const [showAllSessions, setShowAllSessions] = useState(false)
   const [showArchived, setShowArchived] = useState(false)
@@ -90,15 +94,6 @@ export default function LeftTree() {
       })
       .catch(() => undefined)
   }, [setSessions])
-
-  useEffect(() => {
-    if (sidebarTab === 'sessions') {
-      setActiveSection('sessions')
-      return
-    }
-    const matched = SECTIONS.find((section) => section.children?.some((child) => child.id === sidebarTab))
-    if (matched) setActiveSection(matched.id)
-  }, [sidebarTab])
 
   const toggleArchive = (id: string) => {
     setArchivedIds((prev) => {
@@ -116,10 +111,10 @@ export default function LeftTree() {
   })
   const visibleSessions = search ? filtered : filtered.slice(0, showAllSessions ? filtered.length : 6)
 
+  const activeSection = sectionIdForTab(sidebarTab)
   const activeSectionConfig = SECTIONS.find((section) => section.id === activeSection) ?? SECTIONS[0]
 
   const openSection = (sectionId: SectionId) => {
-    setActiveSection(sectionId)
     if (sectionId === 'sessions') {
       setSidebarTab('sessions')
       return

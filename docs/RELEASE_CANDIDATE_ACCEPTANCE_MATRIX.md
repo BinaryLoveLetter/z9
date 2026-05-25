@@ -78,7 +78,7 @@
 | RC-P1-01 | Agent Review | 对包含二进制或大文件的 diff 做 review/apply | 二进制和大文件被跳过或安全提示，不尝试当文本应用 | 避免损坏文件 | 通过：Review 预览和采纳前均会拦截二进制、大文件或疑似敏感文件 |
 | RC-P1-02 | 编辑器冲突提示 | 后端返回 409 时观察前端行为 | 用户能看到冲突提示，并可选择刷新或保留内容 | 避免覆盖用户修改 | 通过：前端保存已发送 `base_hash`，409 时可重新加载外部版本或保留当前未保存内容 |
 | RC-P1-03 | Model Effort | 切换 effort 配置并调用支持模型 | 支持时传参生效，不支持时有兼容降级 | 模型行为不符合用户预期 | 通过：`default/review/edit` effort 已按默认、planner、executor 路由注入；OpenAI reasoning 模型会发送 `reasoning_effort`，不支持模型自动忽略并在状态诊断中显示降级 |
-| RC-P1-04 | 前端 warning | 执行 `npm run lint` 并统计 warning | warning 数量清楚，确认不包含潜在运行时 bug | 技术债继续累积 | 待处理：当前 2 个 warning |
+| RC-P1-04 | 前端 warning | 执行 `npm run lint` 并统计 warning | warning 数量清楚，确认不包含潜在运行时 bug | 技术债继续累积 | 通过：`react-hooks/set-state-in-effect` 2 个 warning 已清零，`npm run lint` 无 warning |
 | RC-P1-05 | 构建脚本 | 检查发布脚本是否使用 `npm ci` | 发布构建依赖安装可复现 | 本地和发布环境不一致 | 待执行 |
 | RC-P1-06 | 视觉能力 | 上传截图或使用截图分析能力 | 有视觉模型时能分析；无视觉模型时明确降级 | 用户误以为图片一定可理解 | 待执行 |
 | RC-P1-07 | 桌面能力 | 检查 Desktop 状态和不可用提示 | 能力可用时有审计记录；不可用时不误导用户 | 桌面自动化安全边界不清 | 待执行 |
@@ -158,6 +158,18 @@
 - 修复提交：本轮提交记录 Model Effort 路由传参与诊断收口。
 - 剩余风险：RC-P1-04 到 RC-P1-08 仍需继续处理或决策。
 - 验证：`go test -count=1 ./internal/config -run "TestModelEffort|TestLoadProjectConfig|TestResolveModelRoute"`、`go test -count=1 ./internal/provider -run "TestBuildRequestBody_.*ReasoningEffort|TestEffectiveReasoningEffort|TestNormalizeReasoningEffort|TestModelCapabilities"`、`go test -count=1 ./internal/app -run "TestProviderForModelRouteAppliesRouteSpecificReasoningEffort|TestHandleStatusReportsRouteSpecificModelEffort|TestHandleStatusBuildsModelRouteDiagnosticsFromConfig|TestNewHarnessUsesConfiguredPlannerRoute"`、`go test -count=1 ./internal/commands -run "TestDoctorCommandIncludesModelRuntimeSummary"`。
+
+### 2026-05-25 - RC-P1-04 前端 lint warning 清零
+
+- 执行人：Codex。
+- 环境：Windows 本机，前端 lint、构建和 embed 构建。
+- Provider：本项不需要真实 Provider。
+- P0 结果：不变，RC-P0-01 到 RC-P0-30 仍为通过。
+- P1 决策：RC-P1-04 已通过；`useAgentsThreads` 不再通过 effect 同步清空状态，改为 session-aware cache key；`LeftTree` 不再用 effect 从 `sidebarTab` 反推 state，改为渲染期派生当前分组。
+- 失败项：无。
+- 修复提交：本轮提交记录前端 lint warning 清零。
+- 剩余风险：RC-P1-05 到 RC-P1-08 仍需继续处理或决策。
+- 验证：`npm run lint`、`npm run build`、`npm run build:embed`。
 
 ## 验收记录模板
 
