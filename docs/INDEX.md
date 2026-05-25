@@ -8,6 +8,7 @@
 ## 当前计划
 
 - [RELEASE_CANDIDATE_ACCEPTANCE_MATRIX](RELEASE_CANDIDATE_ACCEPTANCE_MATRIX.md)：Release Candidate 上线验收矩阵，作为后续 P0/P1/P2 验收主控表。
+- [NEXT_STAGE_EXECUTION_PLAN](NEXT_STAGE_EXECUTION_PLAN.md)：下一阶段详细执行方案，覆盖任务可视化、项目接入 smoke、发布包验收和桌面人工留档。
 - [ENGINEERING_CLOSURE_PLAN](ENGINEERING_CLOSURE_PLAN.md)：上线前工程收口计划。
 - [REMAINING](REMAINING.md)：当前剩余任务列表。
 - [ROADMAP](ROADMAP.md)：路线图记录。

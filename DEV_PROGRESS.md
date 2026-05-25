@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-26。
 - 当前阶段：Release Candidate 上线验收阶段。
-- 最新完成：桌面能力真实 Windows smoke 已完成；新增可复用的 `ALARIC_DESKTOP_SMOKE=1` 只读 smoke 测试，已验证窗口枚举、当前窗口读取、活动窗口截图 PNG 解码、危险快捷键拒绝和空输入拒绝。
+- 最新完成：下一阶段执行方案已完成；已统一 `RC-P1-07 桌面能力` 当前状态，新增 `docs/NEXT_STAGE_EXECUTION_PLAN.md`，把阶段四任务可视化、阶段六项目接入 smoke / 发布包验收和桌面人工留档拆成可执行切片。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 待办暂缓：RC-P1-07 桌面能力不再是纯待办，基础闭环和只读真实 smoke 均已完成；剩余为审批后低风险输入演示和敏感窗口场景人工留档。
-- 下一步建议：进入阶段四任务可视化或阶段六项目接入 smoke/发布包验收；桌面能力只需在发布前补一次人工演示留档。
+- 当前剩余：阶段四任务可视化增强、阶段六项目接入 smoke / 发布包验收、桌面发布前人工留档、i18n 逐组件替换、快捷键自定义面板。
+- 下一步建议：按 `docs/NEXT_STAGE_EXECUTION_PLAN.md` 先执行阶段四 4.1，复审当前任务证据链，再补 Run Details、变更、验证和最终报告展示缺口。
 
 ## 当前计划进度
 
@@ -26,6 +26,27 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-26 - 下一阶段执行方案与状态文档统一
+#### Completed
+- 新增 `docs/NEXT_STAGE_EXECUTION_PLAN.md`，把下一阶段拆为阶段四任务可视化增强、阶段六项目接入 smoke / 发布包验收、桌面发布前人工留档三条主线。
+- 阶段四拆成证据链复审、最终报告数据契约、Run Details 展示增强、证据安全与脱敏四个切片。
+- 阶段六拆成项目接入 smoke 规格、环境 profile、发布包验收三个切片。
+- 更新 `docs/REMAINING.md`，把 `RC-P1-07 桌面能力` 从“待办暂缓”改为基础验收已收口，剩余仅为发布前人工演示留档。
+- 更新 `docs/RELEASE_CANDIDATE_ACCEPTANCE_MATRIX.md`，将 `RC-P1-07` 标为条件通过，并补充 2026-05-26 桌面能力基础验收记录。
+- 更新 `docs/INDEX.md`，把下一阶段执行方案加入当前计划入口。
+
+#### Verification
+- 文档一致性检查：当前入口文档已不再把 `RC-P1-07 桌面能力` 标记为基础能力待办暂缓。
+- `git diff --check`
+- working diff 敏感信息扫描。
+
+#### Current position
+- 阶段一真实长任务闭环、阶段二 GitHub / PR 基础闭环、阶段三桌面基础闭环和真实 Windows 只读 smoke 均已收口。
+- 下一步主线建议从阶段四 4.1 开始：复审当前任务证据链，确认 Run Details、变更、验证和最终报告展示的真实缺口。
+
+#### Secret handling
+- 本轮只更新方案和状态文档，未写入任何真实 API key、token、密码、cookie、Bearer value 或 private value。
 
 ### 2026-05-26 - 桌面能力真实 Windows smoke
 #### Completed

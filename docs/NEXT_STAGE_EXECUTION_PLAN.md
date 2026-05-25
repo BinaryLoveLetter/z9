@@ -1,0 +1,211 @@
+# 下一阶段执行方案
+
+## 目标
+
+当前阶段一真实长任务、阶段二 GitHub / PR 基础闭环、阶段三桌面能力基础闭环和真实 Windows 只读 smoke 已经收口。下一阶段不再扩散新入口，重点把“已经能做”变成“用户能看清、能复验、能发布”的产品工程闭环。
+
+本方案用于后续逐项执行，优先级从高到低：
+
+1. 阶段四任务可视化增强。
+2. 阶段六项目接入 smoke / 发布包验收。
+3. 桌面能力发布前人工留档。
+
+## 总体原则
+
+- 少 UI，强编排：不新增大入口，优先复用聊天结果、Inspector、Run Details、Review、Changes 和 Release 面板。
+- 证据优先：每个任务结束后能看到改动文件、验证命令、结果、失败重试、截图或发布证据。
+- 可重复：验收动作要能通过命令、脚本或固定手册重复执行。
+- 不写入真实凭据：文档、日志、提交记录只能记录环境变量名和安全元信息。
+- 先复审再补缺口：已实现的能力不重复造，先确认真实状态，再补短板。
+
+## 阶段四：任务可视化增强
+
+### 目标
+
+让用户不用翻多个面板，也能清楚看到一次任务“动了哪些文件、怎么动的、验证了什么、还有什么风险”。界面仍保持轻量，用户可以打开或隐藏详情。
+
+### 当前基础
+
+- 已有 `task.run`、`run.report`、`final_report` 和 session events。
+- 已有前端轻量 Run Details。
+- 已有 Changes、Review、Events、Release/Validation 相关面板。
+- 历史记录显示“查看变更”“查看验证”等链路已经做过多轮，但需要复审当前工作树里的真实闭环。
+
+### 执行切片
+
+#### 4.1 复审当前任务证据链
+
+- 检查后端事件：`task.run`、`run.report`、`final_report`、tool events、validation events、permission events。
+- 检查前端展示：Run Details、Events、Changes、Review、Validation 跳转。
+- 输出缺口清单：哪些证据已有但没展示，哪些展示了但数据不稳定，哪些需要统一命名。
+
+验收：
+
+- 能用一条真实或模拟任务复盘出 run id、目标、状态、改动文件、验证命令、最终报告。
+- 缺口以可执行列表写入 `DEV_PROGRESS.md` 或本方案的后续记录。
+
+建议验证：
+
+- `go test -count=1 ./internal/app -run "TestHandleSessionEvents|TestHandleStart|TestFinalReport|TestRun"`
+- `npm run lint`
+- `npm run build`
+
+#### 4.2 统一最终报告数据契约
+
+- 确认最终报告包含目标、状态、改动文件、验证命令、验证结果、失败重试、剩余风险、建议下一步。
+- 如果同一字段在不同事件中命名不一致，优先在后端做兼容归一，不直接破坏旧事件。
+- 前端只消费稳定字段，缺字段时显示明确降级。
+
+验收：
+
+- 成功任务、验证失败任务、用户中止任务都能生成结构一致的报告。
+- 刷新页面后仍能从 session events 恢复同一份报告。
+
+建议验证：
+
+- `go test -count=1 ./internal/app -run "Test.*FinalReport|Test.*SessionEvents|Test.*Validation"`
+
+#### 4.3 强化 Run Details 展示
+
+- 在现有 Run Details 中聚合：文件变更、验证结果、失败重试、工具摘要和风险提示。
+- 默认折叠，不占主聊天空间。
+- 从聊天最终结果提供“查看变更”“查看验证”“查看事件”轻量跳转。
+
+验收：
+
+- 用户可以从一次任务结果一跳看到文件变更和验证结果。
+- 没有文件变更时不显示空洞的变更区。
+- 错误、跳过、失败验证有可读说明。
+
+建议验证：
+
+- `npm run lint`
+- `npm run build`
+- Playwright smoke：启动任务、查看 Run Details、刷新页面、再次查看。
+
+#### 4.4 证据安全与脱敏
+
+- 确认 Run Details、Events、Review、Release 面板不会展示真实 API key、Bearer value、cookie、完整私密路径。
+- 对截图、桌面观察、Provider 错误、GitHub 输出保持脱敏和摘要化。
+- 对大文件、二进制、疑似敏感文件继续只展示安全摘要。
+
+验收：
+
+- staged diff 和关键 UI 输出扫描不命中真实凭据模式。
+- 错误信息保留可读原因，但不泄露请求头、密钥或内部堆栈。
+
+建议验证：
+
+- `git diff --check`
+- staged diff 敏感信息扫描。
+- `go test -count=1 ./internal/app ./internal/harness ./internal/tools`
+
+## 阶段六：项目接入 smoke / 发布包验收
+
+### 目标
+
+降低换项目、换机器、打包发布时的失败成本，让项目接入和发布包验收都有固定、可重复的流程。
+
+### 当前基础
+
+- 已有 release checklist。
+- 已有构建脚本，前端依赖使用 `npm ci`。
+- 已有 Provider 状态、模型状态、Health、Workspace、Terminal、认证等 P0 验收记录。
+- 缺少“项目接入 smoke”和“发布包验收”的统一脚本或清单。
+
+### 执行切片
+
+#### 6.1 项目接入 smoke 规格
+
+- 定义一个只读优先的项目接入检查：Git、工作树、配置、Provider、构建命令、测试命令、敏感文件保护、权限模式。
+- 输出机器可读结果，便于前端或 CLI 展示。
+- 不自动修改新项目文件，不自动写入凭据。
+
+验收：
+
+- 在当前仓库运行能给出通过、跳过、警告和失败项。
+- 在非 Git 临时目录运行不会崩溃，能明确说明降级原因。
+
+建议验证：
+
+- `go test -count=1 ./internal/app ./internal/release`
+- 临时目录 smoke。
+
+#### 6.2 环境 profile
+
+- 记录每个项目的建议命令：依赖安装、启动、测试、构建、lint、发布检查。
+- 支持默认推断，也允许用户确认后保存到项目忽略配置。
+- 文档只记录变量名，不记录真实值。
+
+验收：
+
+- 缺失命令时有明确提示，不臆造命令。
+- 已确认命令能被后续任务和 release checklist 复用。
+
+建议验证：
+
+- 配置加载测试。
+- release checklist 测试。
+
+#### 6.3 发布包验收
+
+- Windows 可执行文件：构建、启动、`/ping`、`/api/status`。
+- 前端 embed：确认静态资源来自最新 `frontend/dist`。
+- 配置和日志目录：首次启动不崩溃，缺配置有可读提示。
+- 升级路径：旧配置仍能加载，废弃字段不导致启动失败。
+
+验收：
+
+- 干净临时目录能启动发布包。
+- 缺 Provider 凭据时明确提示，不崩溃、不泄密。
+- release checklist 输出可作为发布记录。
+
+建议验证：
+
+- `cmd /c scripts\build.bat`
+- `go test -count=1 ./internal/release ./internal/app`
+- 本地 Web smoke：`/ping`、`/api/status`、登录、普通对话负向降级。
+
+## 桌面能力发布前人工留档
+
+### 目标
+
+桌面能力基础闭环和真实 Windows 只读 smoke 已通过，剩余只做发布前人工留档，不再当作底层能力待办。
+
+### 执行动作
+
+1. 打开一个低风险测试窗口，例如记事本或专用测试输入框。
+2. 验证未审批输入动作会进入审批链路，不直接执行。
+3. 审批后执行低风险输入或点击，并通过动作后截图确认结果。
+4. 打开或模拟命中敏感策略的窗口标题/进程名，验证策略拒绝。
+5. 保存文字记录，不保存包含隐私的截图原图。
+
+### 验收标准
+
+- 未审批输入不会执行。
+- 审批后低风险输入可以完成并有审计事件。
+- 敏感窗口或进程会被拒绝。
+- 失败时不会连续盲操作，断路器能停止桌面工具链路。
+
+建议验证：
+
+- `$env:ALARIC_DESKTOP_SMOKE='1'; go test -count=1 ./internal/desktop -run TestDesktopSmokeReadOnlyWindows -v`
+- `go test -count=1 ./internal/desktop ./internal/tools ./internal/app ./internal/harness`
+
+## 推荐推进顺序
+
+1. 先做阶段四 4.1：复审当前任务证据链。
+2. 根据复审结果执行 4.2 和 4.3，优先补影响用户理解任务结果的缺口。
+3. 做 4.4 证据安全检查，确保可视化增强不会引入泄密面。
+4. 进入阶段六 6.1：项目接入 smoke 规格。
+5. 再做 6.2 环境 profile 和 6.3 发布包验收。
+6. 发布前补桌面人工留档。
+
+## 当前未计划立即做的事
+
+- 不新增复杂桌面控制台。
+- 不新增大量主导航标签。
+- 不做云端托管任务平台。
+- 不做账号体系或团队后台。
+- 不自动执行真实远端写操作。
+- 不把真实 API key、token、cookie、Bearer value 写入任何仓库文档或日志。

@@ -12,6 +12,7 @@
 - RC 自动化门禁进度：2026-05-25 已通过 RC-P0-01 到 RC-P0-09。
 - RC 运行时门禁进度：2026-05-25 已通过 RC-P0-10 到 RC-P0-30。
 - RC P0 总进度：2026-05-25 已完成 30/30 项，当前没有 P0 发布阻断项。
+- RC-P1-07 桌面能力：基础闭环和真实 Windows 只读 smoke 已完成；剩余审批后输入演示和敏感窗口拒绝场景仅作为发布前人工留档。
 - 凭据规则：真实 API key、token、密码、cookie、Bearer value 不写入仓库、截图、日志或提交记录。
 
 ## 状态标记
@@ -81,7 +82,7 @@
 | RC-P1-04 | 前端 warning | 执行 `npm run lint` 并统计 warning | warning 数量清楚，确认不包含潜在运行时 bug | 技术债继续累积 | 通过：`react-hooks/set-state-in-effect` 2 个 warning 已清零，`npm run lint` 无 warning |
 | RC-P1-05 | 构建脚本 | 检查发布脚本是否使用 `npm ci` | 发布构建依赖安装可复现 | 本地和发布环境不一致 | 通过：`scripts/build.bat` 和 `scripts/build.sh` 均使用 `npm ci`，且不再吞掉依赖安装错误输出；Windows 构建脚本已真实跑通 |
 | RC-P1-06 | 视觉能力 | 上传截图或使用截图分析能力 | 有视觉模型时能分析；无视觉模型时明确降级 | 用户误以为图片一定可理解 | 条件通过：native 图片模型保留原图输入；文本模型上传图片会转成 adapter/fallback 文本观察，无真实视觉模型时明确标记低置信降级 |
-| RC-P1-07 | 桌面能力 | 检查 Desktop 状态和不可用提示 | 能力可用时有审计记录；不可用时不误导用户 | 桌面自动化安全边界不清 | 待办暂缓：仍需多轮产品迭代，暂不进入最终验收 |
+| RC-P1-07 | 桌面能力 | 检查 Desktop 状态和不可用提示 | 能力可用时有审计记录；不可用时不误导用户 | 桌面自动化安全边界不清 | 条件通过：基础闭环和真实 Windows 只读 smoke 已完成；审批后低风险输入演示和敏感窗口拒绝场景作为发布前人工留档 |
 | RC-P1-08 | 真实长任务 | 执行一次 3 步以上复杂任务 | 状态、事件、验证摘要和最终报告完整 | 长任务中断后难以恢复 | 通过：真实 DeepSeek Web smoke 已完成多步 Go 项目修改，事件、权限、session replay、最终报告和外部 `go test ./...` 均通过；非 Git 工作区 Git 校验已改为 skipped |
 
 ## P2 后续优化矩阵
@@ -192,7 +193,7 @@
 - P1 决策：RC-P1-06 条件通过；普通聊天上传图片时，native 图片模型继续接收原图，文本模型不再把原图直接交给不支持图片的模型，而是先转换为 adapter/fallback 文本观察；没有可用视觉模型时明确提示 local fallback 不是语义级像素理解。
 - 失败项：无。
 - 修复提交：本轮提交记录视觉上传降级闭环。
-- 剩余风险：RC-P1-07 桌面能力和 RC-P1-08 真实长任务已标为待办暂缓，需在后续多轮产品迭代稳定后再恢复验收；若用户需要真实图片语义理解，仍需配置可用的多模态模型或 vision adapter 凭据。
+- 剩余风险：截至本记录当时，RC-P1-07 桌面能力和 RC-P1-08 真实长任务仍待恢复验收；后续 RC-P1-08 已通过，RC-P1-07 基础闭环和真实 Windows 只读 smoke 已通过，仅剩人工演示留档。若用户需要真实图片语义理解，仍需配置可用的多模态模型或 vision adapter 凭据。
 - 验证：`go test -count=1 ./internal/harness -run "TestRun_Routes(ImageMessage|Latest|Complex)"`、`go test -count=1 ./internal/app -run "Test(HandleVisionAnalyze|PrepareWebStartImageRequest|WebVisionCapabilities|HandleStatus.*Vision|PlanWebStart_.*Image)"`、`go test -count=1 ./internal/tools -run "Test(BrowserTool_ScreenshotAnalyze|FallbackVisionServiceAnalyze)"`、`go test -count=1 ./internal/provider -run "Test(AnthropicVisionService|GeminiVisionService|OpenAIVisionService|Build.*Image|.*Image.*)"`、`go test -count=1 ./internal/app ./internal/harness ./internal/tools ./internal/provider`、`git diff --check`。
 
 ### 2026-05-26 - RC-P1-08 真实长任务收口
@@ -204,8 +205,20 @@
 - P1 决策：RC-P1-08 通过；真实任务完成读取上下文、修改代码、触发权限、记录工具事件、持久化 session events、生成 `final_report`，并通过外部 `go test ./...` 验证临时项目。
 - 失败项：无。历史发现的非 Git 工作区 `git diff --check` 误判失败已修复为 skipped，并补充 release runner 测试。
 - 修复提交：本轮提交记录默认模型路由、CLI 参数解析和非 Git release 校验边界修复。
-- 剩余风险：RC-P1-07 桌面能力仍待办暂缓；系统自动重型验证默认关闭时，真实任务仍依赖模型按执行循环主动运行建议验证，后续可继续优化验证策略。
+- 剩余风险：RC-P1-07 桌面能力基础闭环和真实 Windows 只读 smoke 已在后续记录中收口；系统自动重型验证默认关闭时，真实任务仍依赖模型按执行循环主动运行建议验证，后续可继续优化验证策略。
 - 验证：`go test -count=1 ./cmd/alaric ./internal/app ./internal/release`、真实 DeepSeek Web smoke、临时项目外部 `go test ./...`、`git diff --check` 和敏感信息扫描。
+
+### 2026-05-26 - RC-P1-07 桌面能力基础验收
+
+- 执行人：Codex。
+- 环境：Windows 本机，真实桌面只读 smoke，未持久化截图文件。
+- Provider：本项不需要真实 Provider。
+- P0 结果：不变，RC-P0-01 到 RC-P0-30 仍为通过。
+- P1 决策：RC-P1-07 条件通过；桌面能力声明、窗口枚举、当前窗口读取、活动窗口截图、PNG 解码、危险快捷键拒绝、空输入拒绝、审批策略、敏感目标拒绝、不可用降级和审计断路器均已闭环。
+- 失败项：无。
+- 修复提交：`2f4f6a0 test: add desktop read-only smoke`。
+- 剩余风险：审批后低风险输入演示和敏感窗口拒绝场景仍需发布前人工留档；不会作为基础工程闭环待办。
+- 验证：`go test -count=1 ./internal/desktop`、`$env:ALARIC_DESKTOP_SMOKE='1'; go test -count=1 ./internal/desktop -run TestDesktopSmokeReadOnlyWindows -v`、`go test -count=1 ./internal/desktop ./internal/tools ./internal/app ./internal/harness`。
 
 ## 验收记录模板
 
