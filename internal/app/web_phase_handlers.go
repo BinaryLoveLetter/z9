@@ -462,6 +462,117 @@ func (s *webServer) handleGitHubCommentStart(w http.ResponseWriter, r *http.Requ
 	})
 }
 
+func (s *webServer) handleGitHubPRUpdate(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var body struct {
+		Title   string `json:"title"`
+		Body    string `json:"body"`
+		DryRun  bool   `json:"dry_run,omitempty"`
+		Confirm bool   `json:"confirm,omitempty"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64*1024)).Decode(&body); err != nil {
+		webJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "invalid json"})
+		return
+	}
+	if strings.TrimSpace(body.Title) == "" {
+		webJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "title required"})
+		return
+	}
+	if strings.TrimSpace(body.Body) == "" {
+		webJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "body required"})
+		return
+	}
+	workingDir, ok := s.phaseWorkingDir()
+	if !ok {
+		webJSON(w, http.StatusServiceUnavailable, map[string]any{"ok": false, "error": "app not available"})
+		return
+	}
+	opts := alaricgit.UpdatePROpts{Title: body.Title, Body: body.Body}
+	if body.DryRun || !body.Confirm {
+		preview, err := alaricgit.DryRunUpdatePR(workingDir, opts)
+		if err != nil {
+			webJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "dry_run": true, "remote_write": false, "error": webFriendlyError(err)})
+			return
+		}
+		webJSON(w, http.StatusOK, map[string]any{
+			"ok":           true,
+			"dry_run":      true,
+			"remote_write": false,
+			"preview":      preview,
+		})
+		return
+	}
+	result, err := alaricgit.UpdatePR(workingDir, opts)
+	if err != nil {
+		webJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "dry_run": false, "remote_write": false, "error": webFriendlyError(err)})
+		return
+	}
+	webJSON(w, http.StatusOK, map[string]any{
+		"ok":           true,
+		"dry_run":      false,
+		"remote_write": true,
+		"result":       result,
+	})
+}
+
+func (s *webServer) handleGitHubPRComment(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	var body struct {
+		Body      string `json:"body"`
+		CommentID string `json:"comment_id,omitempty"`
+		Source    string `json:"source,omitempty"`
+		DryRun    bool   `json:"dry_run,omitempty"`
+		Confirm   bool   `json:"confirm,omitempty"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64*1024)).Decode(&body); err != nil {
+		webJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "invalid json"})
+		return
+	}
+	if strings.TrimSpace(body.Body) == "" {
+		webJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "body required"})
+		return
+	}
+	workingDir, ok := s.phaseWorkingDir()
+	if !ok {
+		webJSON(w, http.StatusServiceUnavailable, map[string]any{"ok": false, "error": "app not available"})
+		return
+	}
+	opts := alaricgit.PRCommentOpts{Body: body.Body, CommentID: body.CommentID, Source: body.Source}
+	if body.DryRun || !body.Confirm {
+		preview, err := alaricgit.DryRunPostPRComment(workingDir, opts)
+		if err != nil {
+			webJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "dry_run": true, "remote_write": false, "error": webFriendlyError(err)})
+			return
+		}
+		webJSON(w, http.StatusOK, map[string]any{
+			"ok":           true,
+			"dry_run":      true,
+			"remote_write": false,
+			"preview":      preview,
+		})
+		return
+	}
+	result, err := alaricgit.PostPRComment(workingDir, opts)
+	if err != nil {
+		webJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "dry_run": false, "remote_write": false, "error": webFriendlyError(err)})
+		return
+	}
+	webJSON(w, http.StatusOK, map[string]any{
+		"ok":           true,
+		"dry_run":      false,
+		"remote_write": true,
+		"result":       result,
+	})
+}
+
 func webGitHubReviewTaskForStart(workingDir string, task alaricgit.GitHubReviewTaskCandidate) (alaricgit.GitHubReviewTaskCandidate, error) {
 	task.ID = strings.TrimSpace(task.ID)
 	task.Title = strings.TrimSpace(task.Title)

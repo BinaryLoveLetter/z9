@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-26。
 - 当前阶段：Release Candidate 上线验收阶段。
-- 最新完成：Codex 差距补齐阶段二 GitHub / PR 闭环第五切片已完成；Agent 面板新增 PR 评论待办轻量入口，可刷新评论候选并一键启动本地处理任务。此前阶段二的 GitHub 状态预检、PR dry-run、CI checks 只读查询、PR comments 只读拉取和评论转本地执行入口均已完成。
+- 最新完成：Codex 差距补齐阶段二 GitHub / PR 闭环第六切片已完成；新增 PR 更新和 PR 评论/行内 review comment 回复的后端审批入口，默认 dry-run 预览，只有 `confirm=true` 才执行远端写入。此前阶段二的 GitHub 状态预检、PR dry-run、CI checks 只读查询、PR comments 只读拉取、评论转本地执行入口和前端轻量触发入口均已完成。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
 - 待办暂缓：RC-P1-07 桌面能力仍暂缓。
-- 下一步建议：继续阶段二 GitHub / PR 闭环，下一切片做 PR 更新和回复评论审批闭环；所有远端写操作仍必须显式审批。
+- 下一步建议：阶段二后端闭环已收口；继续推进时建议进入阶段三桌面能力闭环，或补一个轻量前端确认入口把本轮 PR 写入审批 API 接到 UI。
 
 ## 当前计划进度
 
@@ -26,6 +26,26 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-26 - Codex 差距补齐阶段二切片：PR 写入审批闭环
+#### Completed
+- 新增 `/api/github/pr/update`，支持预览并在 `confirm=true` 时通过 `gh pr edit --body-file -` 更新当前分支 PR 标题和正文。
+- 新增 `/api/github/pr/comment`，支持预览并在 `confirm=true` 时发布 PR issue comment；当 `source=review_comment` 且 `comment_id` 为数字时，可回复行内 review comment。
+- 所有远端写入入口默认走 dry-run/preview，响应中明确 `remote_write=false`；只有显式确认后才返回 `remote_write=true`。
+- 新增 `internal/git` 写入封装和 stdin 型 `gh` 执行辅助，避免通过命令行参数传递长正文。
+- 扩展 fake `gh` 测试基座，覆盖 PR 更新、PR 评论、review comment reply、非数字 review comment id 拒绝和 no-config Web 降级路径。
+
+#### Verification
+- `go test -count=1 ./internal/git`
+- `go test -count=1 ./internal/app -run "TestHandleGitHub.*|TestHandleGitOperationsNoConfig"`
+- `go test -count=1 ./internal/git ./internal/app`
+
+#### Current position
+- Codex 差距补齐阶段二已完成六个切片：GitHub / PR 预检与 dry-run、GitHub CI checks 只读查询、PR review comments 只读拉取、PR 评论转本地任务执行入口、PR 评论前端轻量触发入口、PR 写入审批后端闭环。
+- 阶段二后端计划项已完成；如果继续增强产品体验，下一步可补轻量 UI 确认入口，否则进入阶段三桌面能力闭环。
+
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码、cookie、Bearer value 或 private value；文档只记录接口和环境变量级别信息。
 
 ### 2026-05-26 - Codex 差距补齐阶段二切片：PR 评论前端轻量触发入口
 #### Completed

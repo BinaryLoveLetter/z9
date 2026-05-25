@@ -508,6 +508,149 @@ func TestCheckGitHubReviewCommentsNoComments(t *testing.T) {
 	}
 }
 
+func TestDryRunUpdatePRBuildsPreviewWithoutRemoteWrite(t *testing.T) {
+	skipShortGitIntegration(t)
+	dir := t.TempDir()
+	initGitRepo(t, dir)
+	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a"), 0644)
+	runGit(t, dir, "add", "a.txt")
+	runGit(t, dir, "commit", "-m", "init")
+	runGit(t, dir, "remote", "add", "origin", "https://github.com/owner/repo.git")
+	rec := withFakeGHResponses(t, map[string]fakeGHResult{
+		"pr view --json number,url,title": {
+			out: `{"number":12,"url":"https://github.com/owner/repo/pull/12","title":"Old title"}`,
+		},
+	})
+
+	got, err := DryRunUpdatePR(dir, UpdatePROpts{Title: "New title", Body: "Updated body"})
+	if err != nil {
+		t.Fatalf("DryRunUpdatePR: %v", err)
+	}
+
+	if got.Kind != "pr_update" || got.PRNumber != 12 || got.Title != "New title" || got.Body != "Updated body" || got.OwnerRepo != "owner/repo" {
+		t.Fatalf("unexpected preview: %#v", got)
+	}
+	if len(rec.inputCommands) != 0 {
+		t.Fatalf("dry-run should not call gh with stdin, got %#v", rec.inputCommands)
+	}
+}
+
+func TestUpdatePRUsesBodyFileStdin(t *testing.T) {
+	skipShortGitIntegration(t)
+	dir := t.TempDir()
+	initGitRepo(t, dir)
+	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a"), 0644)
+	runGit(t, dir, "add", "a.txt")
+	runGit(t, dir, "commit", "-m", "init")
+	runGit(t, dir, "remote", "add", "origin", "https://github.com/owner/repo.git")
+	rec := withFakeGHResponses(t, map[string]fakeGHResult{
+		"pr view --json number,url,title": {
+			out: `{"number":12,"url":"https://github.com/owner/repo/pull/12","title":"Old title"}`,
+		},
+		"pr edit 12 --title New title --body-file -": {
+			out:       "",
+			wantInput: "Updated body",
+		},
+	})
+
+	got, err := UpdatePR(dir, UpdatePROpts{Title: "New title", Body: "Updated body"})
+	if err != nil {
+		t.Fatalf("UpdatePR: %v", err)
+	}
+
+	if !got.OK || got.Kind != "pr_update" || got.URL != "https://github.com/owner/repo/pull/12" {
+		t.Fatalf("unexpected result: %#v", got)
+	}
+	if len(rec.inputCommands) != 1 || rec.inputCommands[0].args != "pr edit 12 --title New title --body-file -" || rec.inputCommands[0].input != "Updated body" {
+		t.Fatalf("unexpected gh stdin calls: %#v", rec.inputCommands)
+	}
+}
+
+func TestPostPRCommentUsesIssueCommentEndpoint(t *testing.T) {
+	skipShortGitIntegration(t)
+	dir := t.TempDir()
+	initGitRepo(t, dir)
+	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a"), 0644)
+	runGit(t, dir, "add", "a.txt")
+	runGit(t, dir, "commit", "-m", "init")
+	runGit(t, dir, "remote", "add", "origin", "https://github.com/owner/repo.git")
+	rec := withFakeGHResponses(t, map[string]fakeGHResult{
+		"pr view --json number,url,title": {
+			out: `{"number":12,"url":"https://github.com/owner/repo/pull/12","title":"PR title"}`,
+		},
+		"api repos/owner/repo/issues/12/comments --method POST --input -": {
+			out:       `{"html_url":"https://github.com/owner/repo/pull/12#issuecomment-9"}`,
+			wantInput: `{"body":"Looks good"}`,
+		},
+	})
+
+	got, err := PostPRComment(dir, PRCommentOpts{Body: "Looks good"})
+	if err != nil {
+		t.Fatalf("PostPRComment: %v", err)
+	}
+
+	if !got.OK || got.Kind != "pr_comment" || got.URL != "https://github.com/owner/repo/pull/12#issuecomment-9" {
+		t.Fatalf("unexpected result: %#v", got)
+	}
+	if len(rec.inputCommands) != 1 || rec.inputCommands[0].args != "api repos/owner/repo/issues/12/comments --method POST --input -" {
+		t.Fatalf("unexpected gh stdin calls: %#v", rec.inputCommands)
+	}
+}
+
+func TestPostPRCommentRepliesToReviewComment(t *testing.T) {
+	skipShortGitIntegration(t)
+	dir := t.TempDir()
+	initGitRepo(t, dir)
+	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a"), 0644)
+	runGit(t, dir, "add", "a.txt")
+	runGit(t, dir, "commit", "-m", "init")
+	runGit(t, dir, "remote", "add", "origin", "https://github.com/owner/repo.git")
+	rec := withFakeGHResponses(t, map[string]fakeGHResult{
+		"pr view --json number,url,title": {
+			out: `{"number":12,"url":"https://github.com/owner/repo/pull/12","title":"PR title"}`,
+		},
+		"api repos/owner/repo/pulls/comments/101/replies --method POST --input -": {
+			out:       `{"html_url":"https://github.com/owner/repo/pull/12#discussion_r101"}`,
+			wantInput: `{"body":"Fixed in latest commit"}`,
+		},
+	})
+
+	got, err := PostPRComment(dir, PRCommentOpts{Body: "Fixed in latest commit", CommentID: "101", Source: "review_comment"})
+	if err != nil {
+		t.Fatalf("PostPRComment review reply: %v", err)
+	}
+
+	if !got.OK || got.Kind != "review_comment_reply" || got.URL != "https://github.com/owner/repo/pull/12#discussion_r101" {
+		t.Fatalf("unexpected result: %#v", got)
+	}
+	if len(rec.inputCommands) != 1 || rec.inputCommands[0].args != "api repos/owner/repo/pulls/comments/101/replies --method POST --input -" {
+		t.Fatalf("unexpected gh stdin calls: %#v", rec.inputCommands)
+	}
+}
+
+func TestDryRunPostPRCommentRejectsNonNumericReviewCommentID(t *testing.T) {
+	skipShortGitIntegration(t)
+	dir := t.TempDir()
+	initGitRepo(t, dir)
+	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a"), 0644)
+	runGit(t, dir, "add", "a.txt")
+	runGit(t, dir, "commit", "-m", "init")
+	runGit(t, dir, "remote", "add", "origin", "https://github.com/owner/repo.git")
+	rec := withFakeGHResponses(t, map[string]fakeGHResult{
+		"pr view --json number,url,title": {
+			out: `{"number":12,"url":"https://github.com/owner/repo/pull/12","title":"PR title"}`,
+		},
+	})
+
+	_, err := DryRunPostPRComment(dir, PRCommentOpts{Body: "Reply", CommentID: "discussion_r101", Source: "review_comment"})
+	if err == nil || !strings.Contains(err.Error(), "numeric") {
+		t.Fatalf("expected numeric id error, got %v", err)
+	}
+	if len(rec.inputCommands) != 0 {
+		t.Fatalf("rejected dry-run should not call gh with stdin, got %#v", rec.inputCommands)
+	}
+}
+
 func TestParseGitHubReviewCommentItemsSupportsSlurpedPages(t *testing.T) {
 	got, err := parseGitHubReviewCommentItems(`[
 		[{"id": 1, "body": "first"}],
@@ -532,14 +675,26 @@ func withFakeGH(t *testing.T, prViewOut string, prViewErr error) {
 }
 
 type fakeGHResult struct {
-	out string
-	err error
+	out       string
+	err       error
+	wantInput string
 }
 
-func withFakeGHResponses(t *testing.T, responses map[string]fakeGHResult) {
+type fakeGHInputCommand struct {
+	args  string
+	input string
+}
+
+type fakeGHRecorder struct {
+	inputCommands []fakeGHInputCommand
+}
+
+func withFakeGHResponses(t *testing.T, responses map[string]fakeGHResult) *fakeGHRecorder {
 	t.Helper()
 	oldLookup := lookupExecutable
 	oldRunGH := runGHCommand
+	oldRunGHWithInput := runGHCommandWithInput
+	rec := &fakeGHRecorder{}
 	lookupExecutable = func(file string) (string, error) {
 		if file == "gh" {
 			return "fake-gh", nil
@@ -558,8 +713,22 @@ func withFakeGHResponses(t *testing.T, responses map[string]fakeGHResult) {
 			return "", fmt.Errorf("unexpected gh command: %s", key)
 		}
 	}
+	runGHCommandWithInput = func(workingDir, ghPath, input string, args ...string) (string, error) {
+		key := strings.Join(args, " ")
+		result, ok := responses[key]
+		if !ok {
+			return "", fmt.Errorf("unexpected gh command with input: %s", key)
+		}
+		if result.wantInput != "" && result.wantInput != input {
+			return "", fmt.Errorf("unexpected stdin for %s: got %q want %q", key, input, result.wantInput)
+		}
+		rec.inputCommands = append(rec.inputCommands, fakeGHInputCommand{args: key, input: input})
+		return result.out, result.err
+	}
 	t.Cleanup(func() {
 		lookupExecutable = oldLookup
 		runGHCommand = oldRunGH
+		runGHCommandWithInput = oldRunGHWithInput
 	})
+	return rec
 }

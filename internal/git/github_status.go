@@ -14,6 +14,7 @@ const githubStatusTimeout = 3 * time.Second
 
 var lookupExecutable = exec.LookPath
 var runGHCommand = runGHCommandDefault
+var runGHCommandWithInput = runGHCommandWithInputDefault
 
 // GitHubStatus describes the local repository's ability to start a GitHub PR flow.
 type GitHubStatus struct {
@@ -155,6 +156,22 @@ func runGHCommandDefault(workingDir, ghPath string, args ...string) (string, err
 	defer cancel()
 	cmd := exec.CommandContext(ctx, ghPath, args...)
 	cmd.Dir = workingDir
+	out, err := cmd.CombinedOutput()
+	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return "", fmt.Errorf("gh %s timed out", strings.Join(args, " "))
+	}
+	if err != nil {
+		return strings.TrimSpace(string(out)), err
+	}
+	return strings.TrimSpace(string(out)), nil
+}
+
+func runGHCommandWithInputDefault(workingDir, ghPath, input string, args ...string) (string, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), githubStatusTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, ghPath, args...)
+	cmd.Dir = workingDir
+	cmd.Stdin = strings.NewReader(input)
 	out, err := cmd.CombinedOutput()
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 		return "", fmt.Errorf("gh %s timed out", strings.Join(args, " "))

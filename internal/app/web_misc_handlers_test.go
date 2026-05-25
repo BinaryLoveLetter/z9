@@ -760,6 +760,40 @@ func TestHandleGitHubCommentsReportsUnavailableState(t *testing.T) {
 	}
 }
 
+func TestHandleGitHubPRWriteNoConfig(t *testing.T) {
+	srv := &webServer{app: &App{}}
+	for _, tc := range []struct {
+		name    string
+		path    string
+		body    string
+		handler func(http.ResponseWriter, *http.Request)
+	}{
+		{
+			name:    "update",
+			path:    "/api/github/pr/update",
+			body:    `{"title":"Updated title","body":"Updated body","dry_run":true}`,
+			handler: srv.handleGitHubPRUpdate,
+		},
+		{
+			name:    "comment",
+			path:    "/api/github/pr/comment",
+			body:    `{"body":"Looks good","dry_run":true}`,
+			handler: srv.handleGitHubPRComment,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPost, tc.path, bytes.NewBufferString(tc.body))
+			rr := httptest.NewRecorder()
+
+			tc.handler(rr, req)
+
+			if rr.Code != http.StatusServiceUnavailable {
+				t.Fatalf("expected service unavailable, got %d body=%s", rr.Code, rr.Body.String())
+			}
+		})
+	}
+}
+
 func TestHandleGitPRDryRunDoesNotCommitOrPush(t *testing.T) {
 	repoRoot := initGitHubRepoForPRTest(t)
 	runAppGit(t, repoRoot, "checkout", "-b", "feature/test")
