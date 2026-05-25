@@ -2,10 +2,12 @@ package app
 
 import (
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
 	"github.com/alaric-ai/alaric/internal/harness"
+	"github.com/alaric-ai/alaric/internal/types"
 )
 
 func (pr *pollRequest) appendEvent(evt map[string]any) {
@@ -16,6 +18,9 @@ func (pr *pollRequest) appendEvent(evt map[string]any) {
 	pr.mu.Lock()
 	pr.events = append(pr.events, evt)
 	pr.mu.Unlock()
+	if pr.eventRecorder != nil {
+		pr.eventRecorder(evt)
+	}
 	if pr.notifyCh != nil {
 		select {
 		case pr.notifyCh <- struct{}{}:
@@ -116,6 +121,35 @@ func webLocalPlanTaskRunStatus(events []map[string]any) string {
 		}
 	}
 	return "done"
+}
+
+func (s *webServer) recordTaskRunSessionEvent(evt map[string]any) {
+	if s == nil || s.app == nil || s.app.DB == nil || evt == nil || evt["event"] != "task_run" {
+		return
+	}
+	data, _ := evt["data"].(map[string]any)
+	if len(data) == 0 {
+		return
+	}
+	sessionID, _ := data["session_id"].(string)
+	runID, _ := data["run_id"].(string)
+	sessionID = strings.TrimSpace(sessionID)
+	runID = strings.TrimSpace(runID)
+	if sessionID == "" || runID == "" {
+		return
+	}
+	if _, err := s.app.DB.AppendSessionEvent(&types.SessionEvent{
+		SessionID: sessionID,
+		ThreadID:  runID,
+		Type:      types.SessionEventTaskRun,
+		Data:      data,
+	}); err != nil {
+		slog.Error("web.task_run.record_event_failed",
+			"session_id", sessionID,
+			"run_id", runID,
+			"error", err,
+		)
+	}
 }
 
 func webSessionMessageCount(ws *webSession) int {

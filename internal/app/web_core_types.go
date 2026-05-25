@@ -36,16 +36,17 @@ type webSession struct {
 }
 
 type pollRequest struct {
-	events      []map[string]any
-	permissions map[string]*webPermissionRequest
-	done        atomic.Bool
-	mu          sync.Mutex
-	cancelFn    context.CancelFunc
-	sessionID   string
-	requestID   string
-	runID       string
-	metadata    map[string]any
-	notifyCh    chan struct{} // SSE notification
+	events        []map[string]any
+	permissions   map[string]*webPermissionRequest
+	done          atomic.Bool
+	mu            sync.Mutex
+	cancelFn      context.CancelFunc
+	sessionID     string
+	requestID     string
+	runID         string
+	metadata      map[string]any
+	notifyCh      chan struct{} // SSE notification
+	eventRecorder func(map[string]any)
 }
 
 type webPermissionRequest struct {

@@ -757,6 +757,40 @@ func TestHandleStartRetriesOnceAfterValidationFailure(t *testing.T) {
 			t.Fatalf("task_run statuses missing %q: statuses=%#v events=%#v", want, statuses, eventNames(allEvents))
 		}
 	}
+	storedEvents, err := database.ListSessionEvents(session.ID, types.SessionEventFilter{
+		ThreadID: started.RunID,
+		Type:     types.SessionEventTaskRun,
+		Limit:    20,
+	})
+	if err != nil {
+		t.Fatalf("list task run events: %v", err)
+	}
+	storedStatuses := taskRunStatusesFromSessionEvents(storedEvents)
+	for _, want := range []string{"planning", "executing", "validating", "retrying", "done"} {
+		if indexOf(storedStatuses, want) < 0 {
+			t.Fatalf("persisted task_run statuses missing %q: %#v", want, storedStatuses)
+		}
+	}
+	eventsReq := httptest.NewRequest(http.MethodGet, "/api/session/events?session_id="+session.ID+"&limit=20", nil)
+	eventsRR := httptest.NewRecorder()
+	srv.handleSessionEvents(eventsRR, eventsReq)
+	if eventsRR.Code != http.StatusOK {
+		t.Fatalf("session events status: %d body=%s", eventsRR.Code, eventsRR.Body.String())
+	}
+	var replay struct {
+		OK     bool                 `json:"ok"`
+		Events []types.SessionEvent `json:"events"`
+	}
+	if err := json.NewDecoder(eventsRR.Body).Decode(&replay); err != nil {
+		t.Fatalf("decode session events: %v", err)
+	}
+	if !replay.OK {
+		t.Fatalf("session events should be ok: %#v", replay)
+	}
+	replayStatuses := taskRunStatusesFromSessionEvents(replay.Events)
+	if indexOf(replayStatuses, "planning") < 0 || indexOf(replayStatuses, "done") < 0 {
+		t.Fatalf("session events replay missing task_run statuses: %#v", replayStatuses)
+	}
 	select {
 	case <-runner.ids:
 	case <-time.After(2 * time.Second):
@@ -1032,6 +1066,18 @@ func TestHandleStartEmitsStatusForLocalCommand(t *testing.T) {
 	statuses := taskRunStatuses(got.Events)
 	if indexOf(statuses, "planning") < 0 || indexOf(statuses, "done") < 0 {
 		t.Fatalf("expected planning and done task_run statuses, got %#v", statuses)
+	}
+	storedEvents, err := database.ListSessionEvents(session.ID, types.SessionEventFilter{
+		ThreadID: started.RunID,
+		Type:     types.SessionEventTaskRun,
+		Limit:    10,
+	})
+	if err != nil {
+		t.Fatalf("list task run events: %v", err)
+	}
+	storedStatuses := taskRunStatusesFromSessionEvents(storedEvents)
+	if indexOf(storedStatuses, "planning") < 0 || indexOf(storedStatuses, "done") < 0 {
+		t.Fatalf("persisted task_run statuses missing planning/done: %#v", storedStatuses)
 	}
 
 	pollReq = httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/poll?request_id=%s&after=%d", started.RequestID, got.Next), nil)

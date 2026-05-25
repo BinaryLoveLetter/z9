@@ -79,7 +79,15 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 		plan.metadata["session_id"] = req.SessionID
 	}
 	ctx, cancel := context.WithCancel(context.Background())
-	pr := &pollRequest{cancelFn: cancel, sessionID: req.SessionID, requestID: reqID, runID: runID, metadata: plan.metadata, notifyCh: make(chan struct{}, 64)}
+	pr := &pollRequest{
+		cancelFn:      cancel,
+		sessionID:     req.SessionID,
+		requestID:     reqID,
+		runID:         runID,
+		metadata:      plan.metadata,
+		notifyCh:      make(chan struct{}, 64),
+		eventRecorder: s.recordTaskRunSessionEvent,
+	}
 	s.requests.Store(reqID, pr)
 	pr.appendTaskRunStatus("planning", "任务已创建", nil)
 	startExtra := map[string]any{"turn": 0}

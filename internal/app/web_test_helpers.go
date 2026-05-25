@@ -268,6 +268,20 @@ func taskRunStatuses(events []map[string]any) []string {
 	return statuses
 }
 
+func taskRunStatusesFromSessionEvents(events []types.SessionEvent) []string {
+	statuses := make([]string, 0, len(events))
+	for _, evt := range events {
+		if evt.Type != types.SessionEventTaskRun {
+			continue
+		}
+		data, _ := evt.Data.(map[string]any)
+		if status, _ := data["status"].(string); status != "" {
+			statuses = append(statuses, status)
+		}
+	}
+	return statuses
+}
+
 func eventNames(events []map[string]any) []string {
 	names := make([]string, 0, len(events))
 	for _, evt := range events {
