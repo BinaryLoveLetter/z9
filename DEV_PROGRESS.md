@@ -3,10 +3,10 @@
 ## 当前状态
 
 - 当前日期：2026-05-25。
-- 当前阶段：模块化拆分与文档归档计划已完成 7/7 阶段。
-- 最新完成：阶段七文档归档，DEV_PROGRESS.md 已收敛为日常入口，完整历史已归档到 docs/archive/progress-2026-05.md。
+- 当前阶段：模块化拆分与文档归档计划已完成 7/7 阶段，最终产品烟测已完成。
+- 最新完成：真实运行 Web 主链路烟测，覆盖启动、认证、默认工作台渲染、Workspace 保存冲突保护、release checklist、Terminal WebSocket 和认证安全单测。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 下一步建议：做一次最终产品烟测，重点覆盖 Web 启动、登录、聊天、Workspace 编辑、Terminal WebSocket、release checklist、Health 面板和桌面/视觉状态链路。
+- 下一步建议：进入上线前人工验收和真实模型配置复测；除发现影响正常使用的问题外，不建议继续大规模拆分。
 
 ## 当前计划进度
 
@@ -25,6 +25,31 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-25 - 最终产品烟测：Web 主链路、认证、Workspace 与 Terminal
+#### Completed
+- 启动本地 Web 服务并使用本地 dummy 凭据完成真实运行烟测；凭据仅通过环境变量和临时请求注入，未写入仓库。
+- 验证 `/ping`、首页、未认证 `/api/status`、登录会话、cookie 认证后的 `/api/status`、`/api/sessions`、`/api/release/checklist` 和退出登录链路。
+- 验证 release checklist 能返回 11 个检查项定义。
+- 验证 Workspace 文件读取、带 `base_hash` 保存成功，以及旧 `base_hash` 二次保存返回 `409 Conflict`，确认并发覆盖保护生效。
+- 使用真实浏览器完成登录后默认工作台烟测：认证门禁、会话侧栏、主输入区、右侧观察区标签和左侧功能轨均可见/可点击，登录后没有 console error 或 pageerror。
+- 验证 Terminal WebSocket：合法 Origin + cookie 可握手成功；空 Origin 或错误 cookie 被拒绝。
+- 查看服务日志，未发现 panic、fatal 或运行时崩溃；日志中的 terminal upgrade failed 为负向握手用例的预期拒绝。
+- 清理本轮 `output/`、`test-results/` 和系统临时目录烟测产物，未留下工作区临时文件。
+
+#### Verification
+- `go test -count=1 ./internal/app -run "Test(CheckAPITokenAllowsStaticAssetsButProtectsAPI|HandleAuthSessionSetsHttpOnlyCookie|TerminalRequestAuthorizedUsesCookieToken)"`
+- HTTP/API smoke：`/ping` 200，首页 200，未认证 `/api/status` 401，登录 200，cookie 认证 `/api/status` 200，`/api/sessions` 200，`/api/release/checklist` 200，退出登录 200。
+- Workspace smoke：文件读取 200，保存 200，旧 hash 保存 409。
+- Browser smoke：认证门禁、默认工作台、主输入区、右侧 5 个标签、左侧功能轨通过。
+- Terminal WebSocket smoke：合法 cookie 握手成功，空 Origin 和错误 cookie 拒绝。
+
+#### Current position
+- 模块化拆分执行方案 7/7 阶段已完成，最终产品烟测主链路通过。
+- 后续建议只做上线前人工验收、真实模型配置复测和必要的问题修复；当前没有新的计划内拆分任务。
+
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或 private value。
 
 ### 2026-05-25 - 发布检查收口：最终二进制产物构建
 #### Completed
