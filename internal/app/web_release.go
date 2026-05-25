@@ -75,7 +75,7 @@ func (s *webServer) handleReleaseChecklist(w http.ResponseWriter, r *http.Reques
 			webHTTPError(w, err, http.StatusServiceUnavailable)
 			return
 		}
-		runner := s.createReleaseRunner(workingDir, requestBaseURL(r), 10*time.Minute)
+		runner := s.createReleaseRunner(r, workingDir, requestBaseURL(r), 10*time.Minute)
 		if req.Async {
 			job := s.startReleaseJob(runner, defs, req.IDs)
 			json.NewEncoder(w).Encode(map[string]any{
@@ -189,7 +189,7 @@ func (s *webServer) releaseJobSnapshot(id string) *webReleaseJob {
 	return &cp
 }
 
-func (s *webServer) createReleaseRunner(workingDir, smokeBaseURL string, timeout time.Duration) webReleaseRunner {
+func (s *webServer) createReleaseRunner(r *http.Request, workingDir, smokeBaseURL string, timeout time.Duration) webReleaseRunner {
 	if s != nil && s.runRelease != nil {
 		return s.runRelease(workingDir, smokeBaseURL, timeout)
 	}
@@ -197,7 +197,19 @@ func (s *webServer) createReleaseRunner(workingDir, smokeBaseURL string, timeout
 		WorkingDir:   workingDir,
 		Timeout:      timeout,
 		SmokeBaseURL: smokeBaseURL,
+		SmokeCookies: releaseSmokeCookies(r),
 	}
+}
+
+func releaseSmokeCookies(r *http.Request) []*http.Cookie {
+	if r == nil {
+		return nil
+	}
+	cookie, err := r.Cookie(webAuthCookieName)
+	if err != nil {
+		return nil
+	}
+	return []*http.Cookie{{Name: cookie.Name, Value: cookie.Value}}
 }
 
 func unknownReleaseCheckIDs(defs []release.Definition, ids []string) []string {

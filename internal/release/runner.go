@@ -25,6 +25,7 @@ type Runner struct {
 	WorkingDir   string
 	Timeout      time.Duration
 	SmokeBaseURL string
+	SmokeCookies []*http.Cookie
 	Now          func() time.Time
 	RunCommand   func(ctx context.Context, workingDir, command string) (string, error)
 	HTTPClient   *http.Client
@@ -165,7 +166,7 @@ func (r Runner) runHTTPSmoke(ctx context.Context) (string, error) {
 	var lines []string
 	var indexBody string
 	for _, path := range []string{"/ping", "/api/status"} {
-		status, body, err := smokeGET(ctx, client, parsed, path)
+		status, body, err := r.smokeGET(ctx, client, parsed, path)
 		if err != nil {
 			return strings.Join(lines, "\n"), err
 		}
@@ -177,7 +178,7 @@ func (r Runner) runHTTPSmoke(ctx context.Context) (string, error) {
 			return strings.Join(lines, "\n"), fmt.Errorf("/ping did not return ok")
 		}
 	}
-	status, body, err := smokeGET(ctx, client, parsed, "/")
+	status, body, err := r.smokeGET(ctx, client, parsed, "/")
 	if err != nil {
 		return strings.Join(lines, "\n"), err
 	}
@@ -191,7 +192,7 @@ func (r Runner) runHTTPSmoke(ctx context.Context) (string, error) {
 	indexBody = body
 
 	for _, path := range smokeAssetPaths(indexBody, 4) {
-		status, _, err := smokeGET(ctx, client, parsed, path)
+		status, _, err := r.smokeGET(ctx, client, parsed, path)
 		if err != nil {
 			return strings.Join(lines, "\n"), err
 		}
@@ -256,6 +257,7 @@ func (r Runner) runVisionSmoke(ctx context.Context) (string, error) {
 		return "", err
 	}
 	req.Header.Set("Content-Type", "application/json")
+	addSmokeCookies(req, r.SmokeCookies)
 	resp, err := client.Do(req)
 	if err != nil {
 		return "", err
@@ -288,7 +290,7 @@ func (r Runner) runVisionSmoke(ctx context.Context) (string, error) {
 	return fmt.Sprintf("/api/vision/analyze -> 200\nmode: %s\n%s", decoded.Vision.Mode, summary), nil
 }
 
-func smokeGET(ctx context.Context, client *http.Client, base *url.URL, path string) (int, string, error) {
+func (r Runner) smokeGET(ctx context.Context, client *http.Client, base *url.URL, path string) (int, string, error) {
 	target := *base
 	target.Path = strings.TrimRight(base.Path, "/") + path
 	target.RawQuery = ""
@@ -296,6 +298,7 @@ func smokeGET(ctx context.Context, client *http.Client, base *url.URL, path stri
 	if err != nil {
 		return 0, "", err
 	}
+	addSmokeCookies(req, r.SmokeCookies)
 	resp, err := client.Do(req)
 	if err != nil {
 		return 0, "", err
@@ -306,6 +309,15 @@ func smokeGET(ctx context.Context, client *http.Client, base *url.URL, path stri
 		return resp.StatusCode, "", err
 	}
 	return resp.StatusCode, string(body), nil
+}
+
+func addSmokeCookies(req *http.Request, cookies []*http.Cookie) {
+	for _, cookie := range cookies {
+		if cookie == nil || strings.TrimSpace(cookie.Name) == "" {
+			continue
+		}
+		req.AddCookie(&http.Cookie{Name: cookie.Name, Value: cookie.Value})
+	}
 }
 
 func (r Runner) scanDiffSecrets(ctx context.Context) ([]string, error) {

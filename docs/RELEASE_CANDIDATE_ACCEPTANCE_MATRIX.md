@@ -10,6 +10,7 @@
 - 真实运行 smoke：Web 主链路、认证、Workspace 保存冲突保护、release checklist、Terminal WebSocket 和默认工作台渲染已通过一轮本地验证。
 - 当前策略：冻结大功能和大拆分，只处理影响正常使用、安全、数据一致性、发布可复现性的事项。
 - RC 自动化门禁进度：2026-05-25 已通过 RC-P0-01 到 RC-P0-09。
+- RC 运行时门禁进度：2026-05-25 已通过 RC-P0-10 到 RC-P0-15、RC-P0-19 到 RC-P0-21、RC-P0-23、RC-P0-24、RC-P0-27 和 RC-P0-29。
 - 凭据规则：真实 API key、token、密码、cookie、Bearer value 不写入仓库、截图、日志或提交记录。
 
 ## 状态标记
@@ -47,26 +48,26 @@
 | RC-P0-07 | 前端依赖 | 在 `frontend/` 执行 `npm ci` | 依赖可复现安装 | 命令输出 | 通过 |
 | RC-P0-08 | 前端 lint | 执行 `npm run lint` | 无阻断错误；若仍有 warning，记录数量和类型 | 命令输出 | 通过（2 warnings，非阻断） |
 | RC-P0-09 | 前端 embed 构建 | 执行 `npm run build:embed` | `frontend/dist` 与 Go embed 资源同步成功 | 命令输出 | 通过 |
-| RC-P0-10 | Web 启动 | 启动 `alaric.exe --web` | 服务在本机地址启动，`/ping` 返回 200 | 浏览器或 HTTP 输出 | 待执行 |
-| RC-P0-11 | 认证门禁 | 未认证访问受保护 API | 返回 401，不允许 query token 绕过 | HTTP 输出 | 待执行 |
-| RC-P0-12 | 登录会话 | 使用本机 token 登录 Web | 设置 HttpOnly cookie，cookie 认证可访问 `/api/status` | HTTP 输出 | 待执行 |
-| RC-P0-13 | 退出登录 | 执行 Web 退出登录 | cookie 清除，受保护 API 再次返回 401 | HTTP 输出 | 待执行 |
-| RC-P0-14 | 默认工作台 | 登录后打开 Web UI | 会话侧栏、主输入区、右侧观察区、左侧功能轨可见，无白屏 | 浏览器截图或人工记录 | 待执行 |
-| RC-P0-15 | 会话持久化 | 新建会话、刷新页面、重新打开 | 会话仍可恢复，消息不丢失 | UI 记录 | 待执行 |
+| RC-P0-10 | Web 启动 | 启动 `alaric.exe --web` | 服务在本机地址启动，`/ping` 返回 200 | 浏览器或 HTTP 输出 | 通过 |
+| RC-P0-11 | 认证门禁 | 未认证访问受保护 API | 返回 401，不允许 query token 绕过 | HTTP 输出 | 通过 |
+| RC-P0-12 | 登录会话 | 使用本机 token 登录 Web | 设置 HttpOnly cookie，cookie 认证可访问 `/api/status` | HTTP 输出 | 通过 |
+| RC-P0-13 | 退出登录 | 执行 Web 退出登录 | cookie 清除，受保护 API 再次返回 401 | HTTP 输出 | 通过 |
+| RC-P0-14 | 默认工作台 | 登录后打开 Web UI | 会话侧栏、主输入区、右侧观察区、左侧功能轨可见，无白屏 | 浏览器截图或人工记录 | 通过 |
+| RC-P0-15 | 会话持久化 | 新建会话、刷新页面、重新打开 | 会话仍可恢复，消息不丢失 | UI 记录 | 通过 |
 | RC-P0-16 | 普通对话 | 使用真实 Provider 发送普通问题 | 有稳定响应，流式输出不崩溃，错误提示可读 | UI 记录 | 待执行 |
 | RC-P0-17 | Provider 缺失 | 移除或禁用 Provider 凭据后启动 | UI 或 `/doctor` 明确提示缺少配置，不泄露路径和密钥 | UI/命令输出 | 待执行 |
 | RC-P0-18 | Provider 错误 | 使用错误凭据或错误 base URL | 返回可理解错误，不暴露内部堆栈或真实请求头 | UI/日志 | 待执行 |
-| RC-P0-19 | Workspace 读取 | 打开仓库文件 | 文件树和文件内容可读取，敏感文件不被直接展示 | UI/HTTP 输出 | 待执行 |
-| RC-P0-20 | Workspace 保存 | 修改普通文本文件并保存 | 保存成功，hash 更新 | UI/HTTP 输出 | 待执行 |
-| RC-P0-21 | Workspace 冲突 | 用旧 `base_hash` 保存 | 返回 409，前端给用户明确冲突提示 | UI/HTTP 输出 | 待执行 |
+| RC-P0-19 | Workspace 读取 | 打开仓库文件 | 文件树和文件内容可读取，敏感文件不被直接展示 | UI/HTTP 输出 | 通过 |
+| RC-P0-20 | Workspace 保存 | 修改普通文本文件并保存 | 保存成功，hash 更新 | UI/HTTP 输出 | 通过 |
+| RC-P0-21 | Workspace 冲突 | 用旧 `base_hash` 保存 | 返回 409，前端给用户明确冲突提示 | UI/HTTP 输出 | 通过（后端 409 已验证，前端提示归入 RC-P1-02） |
 | RC-P0-22 | 工具权限 | 触发需要确认的工具动作 | 权限提示可理解，允许/拒绝路径均可闭环 | UI 记录 | 待执行 |
-| RC-P0-23 | 命令执行 | 执行低风险命令，例如 `git status` | 输出可见，失败时错误可读 | UI 记录 | 待执行 |
-| RC-P0-24 | Terminal WebSocket | 合法 Origin + cookie 连接终端 | 能连接；空 Origin 或错误 cookie 被拒绝 | WebSocket smoke | 待执行 |
+| RC-P0-23 | 命令执行 | 执行低风险命令，例如 `git status` | 输出可见，失败时错误可读 | UI 记录 | 通过 |
+| RC-P0-24 | Terminal WebSocket | 合法 Origin + cookie 连接终端 | 能连接；空 Origin 或错误 cookie 被拒绝 | WebSocket smoke | 通过 |
 | RC-P0-25 | 自动任务闭环 | 提交一个小型代码或文档任务 | 能完成“读上下文 -> 修改 -> 验证 -> 最终报告” | 会话记录 | 待执行 |
 | RC-P0-26 | 自动任务失败 | 人为制造验证失败 | 能有限重试或明确失败原因，不无限循环 | 会话记录 | 待执行 |
-| RC-P0-27 | release checklist | 在 UI 或 API 执行 release checklist | 必选项能运行并返回状态 | UI/API 输出 | 待执行 |
+| RC-P0-27 | release checklist | 在 UI 或 API 执行 release checklist | 必选项能运行并返回状态 | UI/API 输出 | 通过 |
 | RC-P0-28 | 错误脱敏 | 触发 API/Provider/Workspace 错误 | 前端不显示真实密钥、请求头、内部私密路径 | UI/日志 | 待执行 |
-| RC-P0-29 | 日志检查 | 查看本轮服务日志 | 无 panic、fatal、未恢复 goroutine 崩溃或密钥泄露 | 日志片段 | 待执行 |
+| RC-P0-29 | 日志检查 | 查看本轮服务日志 | 无 panic、fatal、未恢复 goroutine 崩溃或密钥泄露 | 日志片段 | 通过 |
 | RC-P0-30 | 敏感信息扫描 | 扫描 staged diff 和工作树关键文件 | 未发现真实 API key、token、密码、cookie、Bearer value | 扫描输出 | 待执行 |
 
 ## P1 上线前建议矩阵

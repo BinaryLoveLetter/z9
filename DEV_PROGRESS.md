@@ -4,9 +4,9 @@
 
 - 当前日期：2026-05-25。
 - 当前阶段：Release Candidate 上线验收阶段。
-- 最新完成：RC-P0-01 到 RC-P0-09 自动化门禁通过，覆盖工作树、Go short/full test、go vet、Go 构建、最终二进制、前端依赖、lint 和 embed 构建。
+- 最新完成：RC 运行时非真实 Provider 门禁通过，并修复 release checklist 在登录态下执行 `web-http-smoke` 仍访问 `/api/status` 401 的闭环问题。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 下一步建议：继续执行 RC-P0-10 到 RC-P0-30，重点验证真实 Web 启动、认证、真实 Provider、Workspace、Terminal、自动任务、release checklist、日志和敏感信息扫描。
+- 下一步建议：继续执行剩余 RC-P0 门禁，重点是真实 Provider 对话、Provider 缺失/错误、工具权限、自动任务成功/失败闭环和错误脱敏。
 
 ## 当前计划进度
 
@@ -25,6 +25,39 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-25 - RC P0 运行时门禁：Web、认证、Workspace、Terminal 与 release checklist
+#### Completed
+- 启动本地 Web 服务并使用本地 dummy 凭据执行 RC 运行时验收，未写入仓库。
+- 验证 Web 启动、未认证 API 401、query token 不可绕过、登录 HttpOnly cookie、cookie 认证 `/api/status`、退出登录后恢复 401。
+- 使用真实浏览器验证认证门禁、默认工作台、主输入区、右侧观察区标签、左侧功能轨和刷新后的登录态保持，登录后没有 console error 或 pageerror。
+- 验证 `/api/session/new` 和 `/api/session` 会话持久化链路。
+- 验证 Workspace 文件读取、保存、旧 `base_hash` 保存返回 409，以及路径穿越请求返回 400。
+- 验证低风险命令执行接口可返回输出字段。
+- 验证 Terminal WebSocket 合法 Origin + cookie 可连接，空 Origin 和错误 cookie 被拒绝。
+- 验证 release checklist `web-http-smoke` 在登录态下可通过，并覆盖首页与静态资源 200。
+- 修复 release checklist 内部 HTTP smoke 未透传登录 cookie 导致 `/api/status` 401 的问题；修复后不放宽外部 API 认证，只在内部 smoke 请求中复制当前请求的 `alaric_auth` cookie。
+- 服务日志未发现 panic、fatal 或密钥泄露；本轮临时服务和临时目录已清理。
+
+#### Verification
+- HTTP/API smoke：`/ping` 200，首页 200，未认证 `/api/status` 401，query token 401，登录 200，cookie 认证 `/api/status` 200，退出登录后 401。
+- Workspace smoke：读取 200，保存 200，旧 hash 保存 409，路径穿越 400。
+- Browser smoke：默认工作台、主输入区、右侧 5 个标签、左侧功能轨、刷新后登录态通过。
+- Session smoke：`/api/session/new` 200，`/api/session` 200，标题 round-trip 成功。
+- Terminal WebSocket smoke：合法 cookie 握手成功，空 Origin 和错误 cookie 拒绝。
+- Release checklist smoke：`web-http-smoke` 通过，`/ping`、`/api/status`、首页和前端静态资源均返回 200。
+- `go test -count=1 ./internal/release -run "TestRunnerHTTPSmoke|TestRunnerVisionSmoke"`
+- `go test -count=1 ./internal/app -run "TestNewTestHandlerLiveHTTPSmoke|TestHandleReleaseChecklistPostSelectedWebSmoke|TestHandleAuthSessionSetsHttpOnlyCookie|TestCheckAPITokenAllowsStaticAssetsButProtectsAPI"`
+- `go test -count=1 ./internal/release ./internal/app`
+- `git diff --check`
+- staged diff 敏感信息扫描：未发现真实 API key、token、密码、cookie 或 Bearer value。
+
+#### Current position
+- RC-P0 已通过：01-15、19-21、23-24、27、29。
+- 剩余 RC-P0：16-18、22、25-26、28、30。
+
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码、cookie 或 private value。
 
 ### 2026-05-25 - RC P0 自动化门禁：构建、测试和前端 embed
 #### Completed

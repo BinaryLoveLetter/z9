@@ -198,6 +198,82 @@ func TestNewTestHandlerLiveHTTPSmoke(t *testing.T) {
 	}
 }
 
+func TestNewTestHandlerLiveHTTPSmokeUsesAuthCookie(t *testing.T) {
+	t.Setenv("ALARIC_API_TOKEN", "test")
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+	workingDir := t.TempDir()
+	srv := &App{
+		DB:     database,
+		Config: &config.Config{WorkingDir: workingDir},
+	}
+	server := httptest.NewServer(NewTestHandler(srv, srv.Config))
+	defer server.Close()
+	client := server.Client()
+
+	loginReq, err := http.NewRequest(http.MethodPost, server.URL+"/api/auth/session", nil)
+	if err != nil {
+		t.Fatalf("new login request: %v", err)
+	}
+	loginReq.Header.Set("Authorization", "Bearer test")
+	loginResp, err := client.Do(loginReq)
+	if err != nil {
+		t.Fatalf("login request: %v", err)
+	}
+	defer loginResp.Body.Close()
+	if loginResp.StatusCode != http.StatusOK {
+		t.Fatalf("unexpected login status: %d", loginResp.StatusCode)
+	}
+	cookies := loginResp.Cookies()
+	if len(cookies) == 0 {
+		t.Fatal("expected auth cookie")
+	}
+
+	relReq, err := http.NewRequest(http.MethodPost, server.URL+"/api/release/checklist", bytes.NewBufferString(`{"ids":["web-http-smoke"]}`))
+	if err != nil {
+		t.Fatalf("new release request: %v", err)
+	}
+	relReq.Header.Set("Content-Type", "application/json")
+	for _, cookie := range cookies {
+		relReq.AddCookie(cookie)
+	}
+	relResp, err := client.Do(relReq)
+	if err != nil {
+		t.Fatalf("release checklist request: %v", err)
+	}
+	defer relResp.Body.Close()
+	if relResp.StatusCode != http.StatusOK {
+		t.Fatalf("unexpected release checklist status: %d", relResp.StatusCode)
+	}
+	var rel struct {
+		Checklist struct {
+			Runs []struct {
+				Definition struct {
+					ID string `json:"id"`
+				} `json:"definition"`
+				Status  string `json:"status"`
+				Summary string `json:"summary"`
+			} `json:"runs"`
+		} `json:"checklist"`
+	}
+	if err := json.NewDecoder(relResp.Body).Decode(&rel); err != nil {
+		t.Fatalf("decode release checklist: %v", err)
+	}
+	var smokeStatus, smokeSummary string
+	for _, run := range rel.Checklist.Runs {
+		if run.Definition.ID == "web-http-smoke" {
+			smokeStatus = run.Status
+			smokeSummary = run.Summary
+		}
+	}
+	if smokeStatus != "passed" {
+		t.Fatalf("expected authenticated web smoke passed, got %q summary=%q", smokeStatus, smokeSummary)
+	}
+}
+
 func TestHandleReleaseChecklistPostRunsAllWhenIDsEmpty(t *testing.T) {
 	var gotIDs []string
 	srv := &webServer{
