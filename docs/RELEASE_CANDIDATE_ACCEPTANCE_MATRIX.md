@@ -82,7 +82,7 @@
 | RC-P1-05 | 构建脚本 | 检查发布脚本是否使用 `npm ci` | 发布构建依赖安装可复现 | 本地和发布环境不一致 | 通过：`scripts/build.bat` 和 `scripts/build.sh` 均使用 `npm ci`，且不再吞掉依赖安装错误输出；Windows 构建脚本已真实跑通 |
 | RC-P1-06 | 视觉能力 | 上传截图或使用截图分析能力 | 有视觉模型时能分析；无视觉模型时明确降级 | 用户误以为图片一定可理解 | 条件通过：native 图片模型保留原图输入；文本模型上传图片会转成 adapter/fallback 文本观察，无真实视觉模型时明确标记低置信降级 |
 | RC-P1-07 | 桌面能力 | 检查 Desktop 状态和不可用提示 | 能力可用时有审计记录；不可用时不误导用户 | 桌面自动化安全边界不清 | 待办暂缓：仍需多轮产品迭代，暂不进入最终验收 |
-| RC-P1-08 | 真实长任务 | 执行一次 3 步以上复杂任务 | 状态、事件、验证摘要和最终报告完整 | 长任务中断后难以恢复 | 待办暂缓：仍需多轮产品迭代，暂不进入最终验收 |
+| RC-P1-08 | 真实长任务 | 执行一次 3 步以上复杂任务 | 状态、事件、验证摘要和最终报告完整 | 长任务中断后难以恢复 | 通过：真实 DeepSeek Web smoke 已完成多步 Go 项目修改，事件、权限、session replay、最终报告和外部 `go test ./...` 均通过；非 Git 工作区 Git 校验已改为 skipped |
 
 ## P2 后续优化矩阵
 
@@ -194,6 +194,18 @@
 - 修复提交：本轮提交记录视觉上传降级闭环。
 - 剩余风险：RC-P1-07 桌面能力和 RC-P1-08 真实长任务已标为待办暂缓，需在后续多轮产品迭代稳定后再恢复验收；若用户需要真实图片语义理解，仍需配置可用的多模态模型或 vision adapter 凭据。
 - 验证：`go test -count=1 ./internal/harness -run "TestRun_Routes(ImageMessage|Latest|Complex)"`、`go test -count=1 ./internal/app -run "Test(HandleVisionAnalyze|PrepareWebStartImageRequest|WebVisionCapabilities|HandleStatus.*Vision|PlanWebStart_.*Image)"`、`go test -count=1 ./internal/tools -run "Test(BrowserTool_ScreenshotAnalyze|FallbackVisionServiceAnalyze)"`、`go test -count=1 ./internal/provider -run "Test(AnthropicVisionService|GeminiVisionService|OpenAIVisionService|Build.*Image|.*Image.*)"`、`go test -count=1 ./internal/app ./internal/harness ./internal/tools ./internal/provider`、`git diff --check`。
+
+### 2026-05-26 - RC-P1-08 真实长任务收口
+
+- 执行人：Codex。
+- 环境：Windows 本机，临时 Go 项目，本地 Web 服务，真实 DeepSeek Provider。
+- Provider：真实凭据仅作为子进程环境变量注入，没有写入仓库、文档、日志或提交记录。
+- P0 结果：不变，RC-P0-01 到 RC-P0-30 仍为通过。
+- P1 决策：RC-P1-08 通过；真实任务完成读取上下文、修改代码、触发权限、记录工具事件、持久化 session events、生成 `final_report`，并通过外部 `go test ./...` 验证临时项目。
+- 失败项：无。历史发现的非 Git 工作区 `git diff --check` 误判失败已修复为 skipped，并补充 release runner 测试。
+- 修复提交：本轮提交记录默认模型路由、CLI 参数解析和非 Git release 校验边界修复。
+- 剩余风险：RC-P1-07 桌面能力仍待办暂缓；系统自动重型验证默认关闭时，真实任务仍依赖模型按执行循环主动运行建议验证，后续可继续优化验证策略。
+- 验证：`go test -count=1 ./cmd/alaric ./internal/app ./internal/release`、真实 DeepSeek Web smoke、临时项目外部 `go test ./...`、`git diff --check` 和敏感信息扫描。
 
 ## 验收记录模板
 

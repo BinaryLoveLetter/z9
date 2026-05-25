@@ -1195,6 +1195,58 @@ func TestNewHarnessUsesConfiguredPlannerRoute(t *testing.T) {
 	}
 }
 
+func TestNewHarnessUsesCurrentDefaultModel(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"choices":[{"message":{"content":"ok"}}]}`))
+	}))
+	defer server.Close()
+
+	application := &App{
+		Config: &config.Config{
+			WorkingDir:          t.TempDir(),
+			DefaultProvider:     types.ProviderDeepSeek,
+			DefaultModel:        "deepseek-v4-flash",
+			MaxTurns:            5,
+			MaxToolCallsPerTurn: 8,
+			PermissionMode:      types.ModeAcceptEdits,
+			Providers: map[types.ModelProvider]provider.ProviderConfig{
+				types.ProviderDeepSeek: {
+					Provider: types.ProviderDeepSeek,
+					APIKey:   "test",
+					BaseURL:  server.URL,
+					Model: types.Model{
+						ID:               "deepseek-v4-pro",
+						Name:             "DeepSeek V4 Pro",
+						Provider:         types.ProviderDeepSeek,
+						APIModel:         "deepseek-v4-pro",
+						ContextWindow:    131072,
+						DefaultMaxTokens: 4096,
+					},
+				},
+			},
+		},
+		MultiProvider: provider.NewMultiProvider(),
+	}
+	application.MultiProvider.Register(appTestProvider{model: types.Model{
+		ID:               "deepseek-v4-pro",
+		Name:             "DeepSeek V4 Pro",
+		Provider:         types.ProviderDeepSeek,
+		APIModel:         "deepseek-v4-pro",
+		ContextWindow:    131072,
+		DefaultMaxTokens: 4096,
+	}})
+	application.MultiProvider.SetDefault(types.ProviderDeepSeek)
+
+	h, _, err := application.NewHarness(nil, 5)
+	if err != nil {
+		t.Fatalf("NewHarness failed: %v", err)
+	}
+	if got := h.Model().ID; got != "deepseek-v4-flash" {
+		t.Fatalf("harness model = %q, want current default model", got)
+	}
+}
+
 func TestProviderForModelRouteAppliesRouteSpecificReasoningEffort(t *testing.T) {
 	var requests []map[string]any
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

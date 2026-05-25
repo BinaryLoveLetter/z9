@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/alaric-ai/alaric/internal/config"
+	"github.com/alaric-ai/alaric/internal/models"
 	"github.com/alaric-ai/alaric/internal/provider"
 	"github.com/alaric-ai/alaric/internal/types"
 )
@@ -54,6 +55,14 @@ func (a *App) newProviderForModel(model types.Model, effort provider.ReasoningEf
 func (a *App) defaultHarnessProvider() (provider.Provider, error) {
 	if a == nil || a.MultiProvider == nil {
 		return nil, fmt.Errorf("provider registry unavailable")
+	}
+	if a.Config != nil && a.Config.DefaultModel != "" {
+		if model, ok := models.GetModel(a.Config.DefaultModel); ok {
+			effort := provider.ReasoningEffort(config.ModelEffortForRoute(a.Config.ModelEffort, config.ModelRouteDefault))
+			if p, ok := a.newProviderForModel(model, effort); ok {
+				return p, nil
+			}
+		}
 	}
 	if a.Config != nil && a.Config.DefaultProvider != "" {
 		if p, ok := a.MultiProvider.Get(a.Config.DefaultProvider); ok {

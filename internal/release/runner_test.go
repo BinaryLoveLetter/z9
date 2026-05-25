@@ -79,7 +79,22 @@ func TestDefaultRunCommandSupportsChainedCommands(t *testing.T) {
 	}
 }
 
-func TestRunnerActionSecretScanIsScrubbed(t *testing.T) {
+func TestRunnerSkipsGitDiffCheckOutsideGitRepo(t *testing.T) {
+	defs := []Definition{{ID: "git-diff-check", Title: "Git diff check", Kind: KindShell, Command: "git diff --check", Description: "diff"}}
+	checklist := Runner{WorkingDir: t.TempDir()}.Run(context.Background(), defs)
+	run := checklist.Find("git-diff-check")
+	if run == nil {
+		t.Fatal("expected run")
+	}
+	if run.Status != StatusSkipped {
+		t.Fatalf("expected git diff check to be skipped outside git repo, got %s summary=%q", run.Status, run.Summary)
+	}
+	if !strings.Contains(run.Summary, "not a git repository") {
+		t.Fatalf("expected non-git summary, got %q", run.Summary)
+	}
+}
+
+func TestRunnerActionSecretScanSkipsOutsideGitRepo(t *testing.T) {
 	defs := []Definition{{ID: "secret-scan", Title: "Secret scan", Kind: KindAction, Description: "scan"}}
 	runner := Runner{WorkingDir: t.TempDir()}
 
@@ -88,8 +103,8 @@ func TestRunnerActionSecretScanIsScrubbed(t *testing.T) {
 	if run == nil {
 		t.Fatal("expected run")
 	}
-	if run.Status != StatusFailed {
-		t.Fatalf("expected secret scan to fail outside git repo, got %s", run.Status)
+	if run.Status != StatusSkipped {
+		t.Fatalf("expected secret scan to skip outside git repo, got %s summary=%q", run.Status, run.Summary)
 	}
 	if strings.Contains(strings.ToLower(run.Summary), "bearer ") || strings.Contains(run.Summary, "sk-") {
 		t.Fatalf("secret scan summary should be scrubbed: %q", run.Summary)

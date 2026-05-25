@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-26。
 - 当前阶段：Release Candidate 上线验收阶段。
-- 最新完成：Codex 差距补齐阶段一第四个切片已完成，前端现有“事件”面板顶部已接入轻量 Run Details，可折叠查看 `task.run` 状态链、`run.report` 最终报告、验证结果、文件线索、风险和下一步；Codex 差距补齐阶段一第三个切片已完成，Web run 结束时会生成 `final_report` 结构化事件并持久化为 `run.report`，刷新后可恢复最终报告；Codex 差距补齐阶段一第二个切片已完成，`task_run` 生命周期事件已持久化到 `session_events`，刷新后可通过 `/api/session/events` 恢复 run 历史；Codex 差距补齐阶段一首个切片已完成，`/api/start` 已生成稳定 `run_id`，并把执行、自动验证、失败重试和最终状态事件统一绑定到同一 `task_run`；Codex 差距补齐优化方案已沉淀；模型调用缓存命中率统计闭环已补齐；RC-P1-01 Agent Review 大文件与二进制安全已收口；RC-P1-02 编辑器冲突提示已收口；RC-P1-03 Model Effort 路由传参与诊断已收口；RC-P1-04 前端 lint warning 已清零；RC-P1-05 构建脚本可复现依赖安装已收口；RC-P1-06 视觉能力已条件通过；RC-P0 30/30 门禁已通过。
+- 最新完成：Codex 差距补齐阶段一真实长任务烟测已通过；Web run 能用真实 DeepSeek 执行多步任务、产生权限事件、持久化 session events、生成 `final_report`，并在外部 `go test ./...` 验证临时项目通过。同步修复 CLI `--model` 参数被误识别为 prompt、默认 Harness 未使用当前 `DefaultModel`、非 Git 工作区 `git-diff-check`/`secret-scan` 误判失败的问题。此前阶段一的 run id、`task.run` 持久化、`run.report`、前端轻量 Run Details 均已完成；RC-P0 30/30 门禁已通过。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 待办暂缓：RC-P1-07 桌面能力仍暂缓；RC-P1-08 真实长任务已按 `docs/codex-gap-optimization-plan.md` 恢复阶段一增量推进。
-- 下一步建议：继续阶段一“真实长任务闭环”，跑真实 3 步长任务烟测并验收刷新恢复。
+- 待办暂缓：RC-P1-07 桌面能力仍暂缓。
+- 下一步建议：进入阶段二 GitHub / PR 闭环或阶段四任务可视化增强；当前阶段一“真实长任务闭环”已完成最小验收。
 
 ## 当前计划进度
 
@@ -26,6 +26,27 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-26 - Codex 差距补齐阶段一收口：真实长任务烟测
+#### Completed
+- 修复 CLI 参数解析：`alaric --web --model deepseek-v4-flash` 不再把模型名当作 positional prompt，避免 Web 启动前误触发一次模型调用。
+- 修复默认 Harness Provider 选择：当 `DefaultModel` 与同 Provider 注册模型不一致时，优先按当前 `DefaultModel` 新建 Provider，确保 Web 和 CLI 状态里的模型真正生效。
+- 修复 release runner 非 Git 工作区边界：`git-diff-check` 和 `secret-scan` 在非 Git 工作目录中标记为 skipped，不再把实际任务完成误判为失败。
+- 使用真实 DeepSeek Web 任务完成临时 Go 项目多步烟测：模型读取 `calc.go`/`calc_test.go`，新增 `Multiply` 和 `TestMultiply`，事件流包含执行循环、权限、工具、最终报告，会话事件可通过 `/api/session/events` 回放。
+
+#### Verification
+- `go test -count=1 ./cmd/alaric ./internal/app ./internal/release -run "TestPositionalArgs|TestGetPrompt|TestNewHarnessUses(CurrentDefaultModel|ConfiguredPlannerRoute)|TestProviderForModelRouteAppliesRouteSpecificReasoningEffort|TestHandleStart.*Run|TestHandleSessionEventsReadsIncrementalEvents|TestRunner(SkipsGitDiffCheckOutsideGitRepo|ActionSecretScanSkipsOutsideGitRepo|ActionSecretScanDetectsUnstagedDiffWithoutLeakingValue)|TestDefaultRunCommandSupportsChainedCommands"`
+- `go test -count=1 ./cmd/alaric ./internal/app ./internal/release`
+- 真实 DeepSeek Web smoke：临时服务 `127.0.0.1:19884`，`/api/status` 显示 `provider=deepseek`、`model=deepseek-v4-flash`；`/api/start` + `/api/poll` 完成，事件总数 291，含 `execution_loop`、`permission`、`tool`、`tool_result`、`final_report`；`/api/session/events` 回放成功；临时项目外部 `go test ./...` 返回 0。
+- 本轮真实凭据只作为子进程环境变量注入，没有写入仓库文件、文档、日志或提交记录。
+
+#### Current position
+- Codex 差距补齐阶段一已完成：run id、`task.run` 持久化恢复、`run.report` 最终报告、前端轻量 Run Details、真实长任务烟测均已收口。
+- 阶段一剩余任务：无。
+- 下一步建议：推进阶段二 GitHub / PR 闭环，或先做阶段四任务可视化增强，让真实任务的文件变更和验证证据更集中。
+
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码、cookie、Bearer value 或 private value。
 
 ### 2026-05-26 - Codex 差距补齐阶段一切片：前端轻量 Run Details
 #### Completed

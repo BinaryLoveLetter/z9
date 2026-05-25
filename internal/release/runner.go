@@ -31,6 +31,14 @@ type Runner struct {
 	HTTPClient   *http.Client
 }
 
+type checkSkippedError struct {
+	summary string
+}
+
+func (e checkSkippedError) Error() string {
+	return e.summary
+}
+
 var smokeAssetPathRE = regexp.MustCompile(`(?:src|href)="([^"]+\.(?:css|ico|js|png|svg))"`)
 
 func (r Runner) Run(ctx context.Context, defs []Definition, ids ...string) Checklist {
@@ -65,7 +73,7 @@ func (r Runner) runOne(ctx context.Context, run *Run) {
 	var err error
 	switch run.Definition.Kind {
 	case KindShell:
-		output, err = r.runCommand(runCtx, run.Definition.Command)
+		output, err = r.runShellCheck(runCtx, run.Definition)
 	case KindAction:
 		output, err = r.runAction(runCtx, run.Definition)
 	default:
@@ -76,6 +84,14 @@ func (r Runner) runOne(ctx context.Context, run *Run) {
 	run.Duration = run.FinishedAt.Sub(run.StartedAt)
 	run.Summary = BoundExcerpt(vault.ScrubSecrets(output), 12, 1200)
 	if err != nil {
+		var skipped checkSkippedError
+		if errors.As(err, &skipped) {
+			if strings.TrimSpace(run.Summary) == "" {
+				run.Summary = BoundExcerpt(vault.ScrubSecrets(skipped.Error()), 12, 1200)
+			}
+			run.Status = StatusSkipped
+			return
+		}
 		if strings.TrimSpace(run.Summary) == "" {
 			run.Summary = BoundExcerpt(vault.ScrubSecrets(err.Error()), 12, 1200)
 		}
@@ -91,6 +107,13 @@ func (r Runner) runOne(ctx context.Context, run *Run) {
 func (r Runner) runAction(ctx context.Context, def Definition) (string, error) {
 	switch def.ID {
 	case "secret-scan":
+		ok, err := r.isGitWorkTree(ctx)
+		if err != nil {
+			return "", err
+		}
+		if !ok {
+			return "skipped: working directory is not a git repository", checkSkippedError{summary: "working directory is not a git repository"}
+		}
 		var findings []string
 		if err := git.ScanStagedForSecrets(r.WorkingDir); err != nil {
 			findings = append(findings, "staged changes contain possible secrets")
@@ -340,6 +363,41 @@ func (r Runner) scanDiffSecrets(ctx context.Context) ([]string, error) {
 		}
 	}
 	return findings, nil
+}
+
+func (r Runner) runShellCheck(ctx context.Context, def Definition) (string, error) {
+	if def.ID == "git-diff-check" {
+		ok, err := r.isGitWorkTree(ctx)
+		if err != nil {
+			return "", err
+		}
+		if !ok {
+			return "skipped: working directory is not a git repository", checkSkippedError{summary: "working directory is not a git repository"}
+		}
+	}
+	return r.runCommand(ctx, def.Command)
+}
+
+func (r Runner) isGitWorkTree(ctx context.Context) (bool, error) {
+	cmd := exec.CommandContext(ctx, "git", "rev-parse", "--is-inside-work-tree")
+	cmd.Dir = r.WorkingDir
+	out, err := cmd.CombinedOutput()
+	if ctx.Err() != nil {
+		return false, ctx.Err()
+	}
+	text := strings.TrimSpace(string(out))
+	if err == nil {
+		return strings.EqualFold(text, "true"), nil
+	}
+	if isNotGitRepositoryOutput(text) {
+		return false, nil
+	}
+	return false, fmt.Errorf("detect git work tree: %w", err)
+}
+
+func isNotGitRepositoryOutput(output string) bool {
+	lower := strings.ToLower(output)
+	return strings.Contains(lower, "not a git repository") || strings.Contains(lower, "not a git repo")
 }
 
 func (r Runner) runCommand(ctx context.Context, command string) (string, error) {

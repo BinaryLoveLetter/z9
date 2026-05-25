@@ -206,12 +206,7 @@ func getFlagValue(args []string, flag, shortFlag string) string {
 }
 
 func hasAnyArg(args []string) bool {
-	for _, a := range args {
-		if !hasPrefix(a, "-") {
-			return true
-		}
-	}
-	return false
+	return len(positionalArgs(args)) > 0
 }
 
 func getPrompt(args []string) string {
@@ -222,12 +217,50 @@ func getPrompt(args []string) string {
 			}
 		}
 	}
-	for _, a := range args {
-		if !hasPrefix(a, "-") {
-			return a
-		}
+	positional := positionalArgs(args)
+	if len(positional) > 0 {
+		return positional[0]
 	}
 	return ""
+}
+
+func positionalArgs(args []string) []string {
+	out := []string{}
+	for i := 0; i < len(args); i++ {
+		a := args[i]
+		if isValueFlag(a) {
+			if i+1 < len(args) {
+				i++
+			}
+			continue
+		}
+		if hasEmbeddedFlagValue(a) {
+			continue
+		}
+		if hasPrefix(a, "-") {
+			continue
+		}
+		out = append(out, a)
+	}
+	return out
+}
+
+func isValueFlag(arg string) bool {
+	switch arg {
+	case "--prompt", "-p", "--model", "-m", "--session", "-s", "--max-turns", "--run":
+		return true
+	default:
+		return false
+	}
+}
+
+func hasEmbeddedFlagValue(arg string) bool {
+	for _, prefix := range []string{"--prompt=", "--model=", "--session=", "--max-turns=", "--run="} {
+		if hasPrefix(arg, prefix) {
+			return true
+		}
+	}
+	return false
 }
 
 func hasPrefix(s, prefix string) bool {
