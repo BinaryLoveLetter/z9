@@ -4280,3 +4280,23 @@
 - 下一步推荐阶段五：拆分 `internal/tui/tui.go`，按 model、update、events、keys、commands、view、sidebar、dialog、status 和 format 拆文件。
 #### Secret handling
 - 本轮未写入任何真实 API key、token、密码或 private value。
+
+### 2026-05-25 - 模块化拆分阶段五：TUI 主文件按交互职责拆分
+#### Completed
+- 删除原 `internal/tui/tui.go`，将其顶层声明拆分为同 package 文件：`model.go`、`update.go`、`events.go`、`keys.go`、`commands.go`、`view.go`、`sidebar.go`、`dialog.go`、`status.go` 和 `format.go`。
+- 保留既有 `permission.go`、`permission_broker.go`、`renderer.go`、`theme.go`、`filetree.go`、`diff.go`、`agentstable.go`、`goalprogress.go` 和 `logs.go` 边界不变。
+- 保持键位行为、slash command 解析语义、Bubble Tea model 接口和展示文案不变，仅做顶层声明移动和 import 整理。
+- 更新 `docs/MODULE_DECOMPOSITION_PLAN.md`，标记阶段五完成，阶段六到阶段七待执行。
+#### Verification
+- `goimports` 整理 `internal/tui/*.go`。
+- `go test -count=1 ./internal/tui`
+- `go test -count=1 ./cmd/alaric ./internal/app`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+#### Current position
+- 模块化拆分计划已完成 5/7 阶段。
+- 下一步推荐阶段六：拆分 `internal/goal/goal.go`、`internal/config/config.go` 和前端 `HealthTab`，先从 Go 后端较低风险文件开始。
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或 private value。

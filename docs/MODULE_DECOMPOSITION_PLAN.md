@@ -198,7 +198,7 @@ git diff --check
 
 ## 阶段五：拆分 `internal/tui/tui.go`
 
-状态：待执行。
+状态：已完成。
 
 ### 目标
 
@@ -216,6 +216,8 @@ git diff --check
 - `internal/tui/dialog.go`
 - `internal/tui/status.go`
 - `internal/tui/format.go`
+
+实际执行时删除原 `internal/tui/tui.go`，由上述同 package 文件承接原有顶层声明；既有 `permission.go`、`permission_broker.go`、`renderer.go`、`theme.go`、`filetree.go`、`diff.go`、`agentstable.go`、`goalprogress.go` 和 `logs.go` 边界保持不变。
 
 ### 约束
 
@@ -302,7 +304,7 @@ git diff --check
 2. 阶段二：拆 `db.go`。已完成。
 3. 阶段三：拆 `app.go`。已完成。
 4. 阶段四：拆 `harness.go`。已完成。
-5. 阶段五：拆 `tui.go`。
+5. 阶段五：拆 `tui.go`。已完成。
 6. 阶段六：拆 goal/config/前端 HealthTab。
 7. 阶段七：归档文档。
 
