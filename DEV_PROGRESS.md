@@ -3979,3 +3979,22 @@
 - 第 19 项 goroutine panic recovery 已完成一轮实修和全量验证。剩余安全/工程项主要是第 20 项 legacy fallback 页面 `innerHTML` 维护债，以及第 21 项结构化日志和 requestId 追踪。
 #### Secret handling
 - 本轮未写入任何真实 API key、token、密码或 private value。
+
+### 2026-05-25 - 安全收口：移除 legacy chat fallback 页面
+#### Completed
+- 删除 `internal/app/chat_page_fallback.html`，不再保留带大量 `innerHTML` 的旧单文件页面作为仓库内产品资产。
+- 移除 `web.go` 中旧页面的 `go:embed` 和 `chatPage` 变量，仅保留运行时实际使用的安全静态 fallback 页面和外部 CSS。
+- 删除 `web_test.go` 中依赖旧 `chatPage` 字符串的历史 marker 测试，避免测试继续把 legacy 页面视为产品闭环的一部分。
+- 更新 `handleIndex` 注释，明确当前路径为 React/dist 优先，缺失时回退到安全静态页面。
+#### Verification
+- `go test -count=1 ./internal/app`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+- `rg -n "chatPage|chat_page_fallback|embeddedChatPageFallback|innerHTML|dangerouslySetInnerHTML" internal/app frontend/src -g "*.go" -g "*.html" -g "*.ts" -g "*.tsx"`：无命中。
+- 差异敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+#### Current position
+- 第 20 项 legacy fallback 页面 `innerHTML` 维护债已完成收口；正式运行时和 app/frontend 源码不再包含旧页面风险面。
+- 剩余未完成项：第 21 项结构化日志和 requestId 追踪。
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或 private value。

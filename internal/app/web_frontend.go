@@ -29,7 +29,7 @@ func frontendFS() fs.FS {
 var frontendFSProvider = frontendFS
 
 func (s *webServer) handleIndex(w http.ResponseWriter, r *http.Request) {
-	// Serve SPA: try embedded/development frontend first, fall back to inline chatPage.
+	// Serve SPA: try embedded/development frontend first, fall back to a static safe page.
 	fs := frontendFSProvider()
 	path := strings.TrimPrefix(r.URL.Path, "/")
 	if path == "" || path == "/" {
