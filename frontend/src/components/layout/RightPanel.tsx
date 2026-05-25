@@ -1,5 +1,6 @@
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { api } from '../../services/api'
+import { useWorkspaceSave } from '../../hooks/useWorkspaceSave'
 import TabBar from '../editor/TabBar'
 import MonacoEditor from '../editor/MonacoEditor'
 import { useCallback } from 'react'
@@ -8,23 +9,16 @@ export default function RightPanel() {
   const { openTabs, activeTab, diagnostics, updateTabContent, setDiagnostics } = useWorkspaceStore()
   const doSend = () => document.dispatchEvent(new CustomEvent('alaric-send-message'))
   const hasOpenTabs = Object.keys(openTabs).length > 0
-  const saveFile = useCallback(async () => {
-    const state = useWorkspaceStore.getState()
-    if (!state.activeTab || !state.openTabs[state.activeTab]) return
-    try {
-      await api.post('/workspace/save', { path: state.activeTab, content: state.openTabs[state.activeTab].content })
-      state.markTabSaved(state.activeTab)
-      api.get<{ diagnostics?: Array<{ line: number; column: number; message: string; severity: string }> }>('/status')
-        .then((data) => {
-          if (data.diagnostics) {
-            setDiagnostics(data.diagnostics.map((d) => ({
-              line: d.line, column: d.column, message: d.message,
-              severity: (d.severity === 'error' ? 'error' : d.severity === 'warning' ? 'warning' : 'info') as 'error' | 'warning' | 'info',
-            })))
-          }
-        }).catch(() => {})
-    } catch { /* ignore */ }
+  const refreshDiagnostics = useCallback(async () => {
+    const data = await api.get<{ diagnostics?: Array<{ line: number; column: number; message: string; severity: string }> }>('/status')
+    if (data.diagnostics) {
+      setDiagnostics(data.diagnostics.map((d) => ({
+        line: d.line, column: d.column, message: d.message,
+        severity: (d.severity === 'error' ? 'error' : d.severity === 'warning' ? 'warning' : 'info') as 'error' | 'warning' | 'info',
+      })))
+    }
   }, [setDiagnostics])
+  const saveFile = useWorkspaceSave(refreshDiagnostics)
 
   const activeContent = activeTab && openTabs[activeTab] ? openTabs[activeTab].content : ''
 

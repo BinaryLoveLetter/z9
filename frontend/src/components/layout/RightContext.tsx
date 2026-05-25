@@ -1,7 +1,7 @@
-﻿import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect } from 'react'
 import { useSettingsStore } from '../../store/settingsStore'
 import { useWorkspaceStore } from '../../store/workspaceStore'
-import { api } from '../../services/api'
+import { useWorkspaceSave } from '../../hooks/useWorkspaceSave'
 import { Code2, Terminal as TerminalIcon, Activity, GitBranch, Bug, Bot } from 'lucide-react'
 import WorkspaceTab from '../inspector/WorkspaceTab'
 import ChangesTab from '../inspector/ChangesTab'
@@ -40,22 +40,7 @@ export default function RightContext() {
   }, [sidebarTab])
 
   const doSend = () => document.dispatchEvent(new CustomEvent('alaric-send-message'))
-  const saveFile = useCallback(async () => {
-    const state = useWorkspaceStore.getState()
-    if (!state.activeTab || !state.openTabs[state.activeTab]) return
-    try {
-      const tab = state.openTabs[state.activeTab]
-      const resp = await api.post<{ ok?: boolean; hash?: string }>('/workspace/save', { path: state.activeTab, content: tab.content, base_hash: tab.hash || '' })
-      if (resp.hash) {
-        useWorkspaceStore.setState((s) => {
-          const t = s.openTabs[state.activeTab!]
-          if (t) return { openTabs: { ...s.openTabs, [state.activeTab!]: { ...t, hash: resp.hash } } }
-          return {}
-        })
-      }
-      state.markTabSaved(state.activeTab)
-    } catch { /* ignore */ }
-  }, [])
+  const saveFile = useWorkspaceSave()
 
   const renderContent = (tab: string) => {
     switch (tab) {

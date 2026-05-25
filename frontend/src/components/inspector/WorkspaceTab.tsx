@@ -21,14 +21,7 @@ export default function WorkspaceTab() {
     if (entry.isDir) return
     api.get<{ content?: string; hash?: string }>(`/workspace/file?path=${encodeURIComponent(entry.path)}`)
       .then((data) => {
-        openTab(entry.path, data.content || '', detectLang(entry.name))
-        if (data.hash) {
-          useWorkspaceStore.setState((s) => {
-            const tab = s.openTabs[entry.path]
-            if (tab) return { openTabs: { ...s.openTabs, [entry.path]: { ...tab, hash: data.hash } } }
-            return {}
-          })
-        }
+        openTab(entry.path, data.content || '', detectLang(entry.name), data.hash)
       })
       .catch(() => { openTab(entry.path, '', detectLang(entry.name)) })
   }

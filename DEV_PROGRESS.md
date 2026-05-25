@@ -4,9 +4,9 @@
 
 - 当前日期：2026-05-25。
 - 当前阶段：Release Candidate 上线验收阶段。
-- 最新完成：RC-P0 30/30 门禁已通过；真实 DeepSeek Web 对话、Provider 缺失/错误、工具权限、自动任务闭环、错误脱敏和敏感信息扫描已完成。
+- 最新完成：RC-P1-02 编辑器冲突提示已收口；RC-P0 30/30 门禁已通过；真实 DeepSeek Web 对话、Provider 缺失/错误、工具权限、自动任务闭环、错误脱敏和敏感信息扫描已完成。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 下一步建议：进入 P1 上线前决策，重点复核编辑器冲突前端提示、视觉能力、桌面能力、真实长任务和前端 lint warning。
+- 下一步建议：继续 P1 上线前决策，优先复核 Agent Review 大文件安全、Model Effort、视觉能力、桌面能力、真实长任务和前端 lint warning。
 
 ## 当前计划进度
 
@@ -25,6 +25,28 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-25 - RC-P1-02 编辑器冲突提示前端收口
+#### Completed
+- 新增前端 Workspace 保存服务，保存时向 `/api/workspace/save` 发送 `base_hash`，让后端已有的并发覆盖保护能在编辑器里生效。
+- 新增共享 `useWorkspaceSave` Hook，统一右侧编辑器和上下文面板的保存逻辑；保存成功后更新最新文件 hash 并标记已保存。
+- 打开 Workspace 文件时把后端返回的 hash 写入编辑器 tab，避免后续保存缺少冲突基线。
+- 后端返回 `409 Conflict` 时，前端显示明确冲突对话框：用户可选择重新加载外部版本，或保留当前未保存内容继续处理。
+- 更新 `docs/RELEASE_CANDIDATE_ACCEPTANCE_MATRIX.md`，将 RC-P1-02 标记为通过，并记录本轮验证证据。
+
+#### Verification
+- `npm run build`
+- `npm run build:embed`
+- `npm run lint`：0 errors，2 warnings，均为既有 `react-hooks/set-state-in-effect` warning。
+- `go test -count=1 ./internal/app -run "Test.*Workspace"`
+- `git diff --check`
+
+#### Current position
+- RC-P1-02 已完成；P1 剩余：RC-P1-01 Agent Review 大文件、RC-P1-03 Model Effort、RC-P1-04 前端 warning、RC-P1-05 构建脚本 `npm ci`、RC-P1-06 视觉能力、RC-P1-07 桌面能力、RC-P1-08 真实长任务。
+- 下一步建议：优先处理 RC-P1-01，确认 Agent Review 对大文件和二进制 diff 的跳过、提示与 apply 安全边界。
+
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码、cookie、Bearer value 或 private value。
 
 ### 2026-05-25 - RC P0 真实 Provider 与剩余门禁收口
 #### Completed

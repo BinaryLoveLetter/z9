@@ -18,7 +18,7 @@ interface WorkspaceState {
   diagnostics: Array<{ line: number; column: number; message: string; severity: 'error' | 'warning' | 'info' }>
   setTree: (tree: FileEntry[]) => void
   selectFile: (path: string, content: string) => void
-  openTab: (filename: string, content: string, lang: string) => void
+  openTab: (filename: string, content: string, lang: string, hash?: string) => void
   closeTab: (filename: string) => void
   activateTab: (filename: string) => void
   updateTabContent: (filename: string, content: string) => void
@@ -35,9 +35,9 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
   diagnostics: [],
   setTree: (tree) => set({ tree }),
   selectFile: (path, content) => set({ selectedFile: path, fileContent: content }),
-  openTab: (filename, content, lang) =>
+  openTab: (filename, content, lang, hash) =>
     set((s) => ({
-      openTabs: { ...s.openTabs, [filename]: { content, lang, saved: true } },
+      openTabs: { ...s.openTabs, [filename]: { content, lang, saved: true, hash } },
       activeTab: filename,
     })),
   closeTab: (filename) =>
