@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-26。
 - 当前阶段：Release Candidate 上线验收阶段。
-- 最新完成：桌面能力闭环复审已完成；当前已有 Windows 桌面服务、`desktop` tool、`/api/status` 能力声明、Health 面板展示、只读观测、截图分析、低风险输入审批、敏感窗口/进程拒绝、动作后观测、审计事件和断路器保护。
+- 最新完成：桌面能力真实 Windows smoke 已完成；新增可复用的 `ALARIC_DESKTOP_SMOKE=1` 只读 smoke 测试，已验证窗口枚举、当前窗口读取、活动窗口截图 PNG 解码、危险快捷键拒绝和空输入拒绝。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 待办暂缓：RC-P1-07 桌面能力不再是纯待办，基础闭环已完成；剩余为真实 Windows smoke 和人工验收记录。
-- 下一步建议：继续做真实 Windows 桌面 smoke（截图、当前窗口读取、拒绝未审批输入、审批后低风险输入、敏感窗口拒绝），或进入阶段四任务可视化/阶段六环境复现。
+- 待办暂缓：RC-P1-07 桌面能力不再是纯待办，基础闭环和只读真实 smoke 均已完成；剩余为审批后低风险输入演示和敏感窗口场景人工留档。
+- 下一步建议：进入阶段四任务可视化或阶段六项目接入 smoke/发布包验收；桌面能力只需在发布前补一次人工演示留档。
 
 ## 当前计划进度
 
@@ -26,6 +26,26 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-26 - 桌面能力真实 Windows smoke
+#### Completed
+- 新增 `internal/desktop/desktop_smoke_windows_test.go`，提供显式 opt-in 的真实 Windows 桌面 smoke；默认 `go test` 会跳过，避免在普通测试中操作真实桌面。
+- smoke 覆盖只读桌面链路：能力声明、窗口枚举、当前窗口元数据、活动窗口截图、PNG 解码和截图尺寸校验。
+- smoke 覆盖安全拒绝链路：`Alt+F4` 等危险快捷键拒绝，空文本输入在发送任何桌面输入前被拒绝。
+- 当前机器真实运行通过，说明桌面只读观测和基础安全拒绝链路可实际跑通。
+
+#### Verification
+- `go test -count=1 ./internal/desktop`
+- `$env:ALARIC_DESKTOP_SMOKE='1'; go test -count=1 ./internal/desktop -run TestDesktopSmokeReadOnlyWindows -v`
+- `go test -count=1 ./internal/desktop ./internal/tools ./internal/app ./internal/harness`
+
+#### Current position
+- Codex 差距补齐阶段三桌面能力已完成基础工程闭环和真实 Windows 只读 smoke。
+- 桌面能力剩余不适合默认自动化的人工验收项：审批后低风险输入演示、敏感窗口场景人工留档。
+- 后续主线建议转入阶段四任务可视化或阶段六项目接入 smoke/发布包验收。
+
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码、cookie、Bearer value 或 private value；新增测试只读取桌面元数据和内存中的截图，不落盘截图文件。
 
 ### 2026-05-26 - 桌面能力闭环复审与状态校正
 #### Completed
