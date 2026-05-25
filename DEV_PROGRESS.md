@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-26。
 - 当前阶段：Release Candidate 上线验收阶段。
-- 最新完成：Codex 差距补齐阶段一第二个切片已完成，`task_run` 生命周期事件已持久化到 `session_events`，刷新后可通过 `/api/session/events` 恢复 run 历史；Codex 差距补齐阶段一首个切片已完成，`/api/start` 已生成稳定 `run_id`，并把执行、自动验证、失败重试和最终状态事件统一绑定到同一 `task_run`；Codex 差距补齐优化方案已沉淀；模型调用缓存命中率统计闭环已补齐；RC-P1-01 Agent Review 大文件与二进制安全已收口；RC-P1-02 编辑器冲突提示已收口；RC-P1-03 Model Effort 路由传参与诊断已收口；RC-P1-04 前端 lint warning 已清零；RC-P1-05 构建脚本可复现依赖安装已收口；RC-P1-06 视觉能力已条件通过；RC-P0 30/30 门禁已通过。
+- 最新完成：Codex 差距补齐阶段一第三个切片已完成，Web run 结束时会生成 `final_report` 结构化事件并持久化为 `run.report`，刷新后可恢复最终报告；Codex 差距补齐阶段一第二个切片已完成，`task_run` 生命周期事件已持久化到 `session_events`，刷新后可通过 `/api/session/events` 恢复 run 历史；Codex 差距补齐阶段一首个切片已完成，`/api/start` 已生成稳定 `run_id`，并把执行、自动验证、失败重试和最终状态事件统一绑定到同一 `task_run`；Codex 差距补齐优化方案已沉淀；模型调用缓存命中率统计闭环已补齐；RC-P1-01 Agent Review 大文件与二进制安全已收口；RC-P1-02 编辑器冲突提示已收口；RC-P1-03 Model Effort 路由传参与诊断已收口；RC-P1-04 前端 lint warning 已清零；RC-P1-05 构建脚本可复现依赖安装已收口；RC-P1-06 视觉能力已条件通过；RC-P0 30/30 门禁已通过。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
 - 待办暂缓：RC-P1-07 桌面能力仍暂缓；RC-P1-08 真实长任务已按 `docs/codex-gap-optimization-plan.md` 恢复阶段一增量推进。
-- 下一步建议：继续阶段一“真实长任务闭环”，补最终报告结构化事件、前端轻量 Run Details 展示和真实 3 步长任务烟测。
+- 下一步建议：继续阶段一“真实长任务闭环”，补前端轻量 Run Details 展示和真实 3 步长任务烟测。
 
 ## 当前计划进度
 
@@ -26,6 +26,27 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-26 - Codex 差距补齐阶段一切片：最终报告结构化事件
+#### Completed
+- 新增 `final_report` Web run 结束事件，汇总 run 状态、验证结果、重试次数、变更文件线索、剩余风险和下一步建议。
+- 新增 `run.report` session event 类型，`final_report` 会按 `session_id + run_id` 持久化到 `session_events`，刷新后可通过 `/api/session/events` 恢复。
+- 覆盖本地命令、执行环境初始化失败、任务中止、运行失败、验证失败和成功完成等结束路径。
+- 补充测试，验证本地命令和自动验证失败重试链路都会产生可轮询、可持久化、可回放的最终报告。
+
+#### Verification
+- `go test -count=1 ./internal/app -run "TestHandleStartEmitsStatusForLocalCommand|TestHandleStartRetriesOnceAfterValidationFailure|TestHandleStartEmitsValidationSummary"`
+- `go test -count=1 ./internal/app ./internal/harness`
+- `git diff --check`
+- working diff 和 staged diff 敏感信息扫描。
+
+#### Current position
+- Codex 差距补齐计划阶段一已完成 run id 绑定、task_run 持久化恢复和最终报告结构化事件三个后端切片，但阶段一尚未全部完成。
+- 剩余阶段一任务：前端轻量 Run Details、真实 3 步长任务烟测。
+- 下一步建议：先做前端轻量 Run Details，把 `task.run` 和 `run.report` 以可折叠方式接入现有 Inspector 或会话侧栏。
+
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码、cookie、Bearer value 或 private value。
 
 ### 2026-05-26 - Codex 差距补齐阶段一切片：task_run 持久化恢复
 #### Completed

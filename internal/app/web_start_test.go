@@ -757,6 +757,20 @@ func TestHandleStartRetriesOnceAfterValidationFailure(t *testing.T) {
 			t.Fatalf("task_run statuses missing %q: statuses=%#v events=%#v", want, statuses, eventNames(allEvents))
 		}
 	}
+	report := finalReportData(allEvents)
+	if len(report) == 0 {
+		t.Fatalf("expected final_report event, got %#v", eventNames(allEvents))
+	}
+	if report["status"] != "done" {
+		t.Fatalf("final report status = %#v, want done: %#v", report["status"], report)
+	}
+	if retries, ok := webFinalReportInt(report["retry_count"]); !ok || retries != 1 {
+		t.Fatalf("final report retry_count = %#v, want 1: %#v", report["retry_count"], report)
+	}
+	validation, _ := report["validation"].(map[string]any)
+	if validation["status"] != "passed" {
+		t.Fatalf("final report validation status = %#v, want passed: %#v", validation["status"], report)
+	}
 	storedEvents, err := database.ListSessionEvents(session.ID, types.SessionEventFilter{
 		ThreadID: started.RunID,
 		Type:     types.SessionEventTaskRun,
@@ -790,6 +804,22 @@ func TestHandleStartRetriesOnceAfterValidationFailure(t *testing.T) {
 	replayStatuses := taskRunStatusesFromSessionEvents(replay.Events)
 	if indexOf(replayStatuses, "planning") < 0 || indexOf(replayStatuses, "done") < 0 {
 		t.Fatalf("session events replay missing task_run statuses: %#v", replayStatuses)
+	}
+	replayReport := finalReportDataFromSessionEvents(replay.Events)
+	if len(replayReport) == 0 || replayReport["status"] != "done" {
+		t.Fatalf("session events replay missing final report: %#v", replay.Events)
+	}
+	reportEvents, err := database.ListSessionEvents(session.ID, types.SessionEventFilter{
+		ThreadID: started.RunID,
+		Type:     types.SessionEventRunReport,
+		Limit:    5,
+	})
+	if err != nil {
+		t.Fatalf("list run report events: %v", err)
+	}
+	storedReport := finalReportDataFromSessionEvents(reportEvents)
+	if len(storedReport) == 0 || storedReport["status"] != "done" {
+		t.Fatalf("persisted run report missing done status: %#v", reportEvents)
 	}
 	select {
 	case <-runner.ids:
@@ -1067,6 +1097,17 @@ func TestHandleStartEmitsStatusForLocalCommand(t *testing.T) {
 	if indexOf(statuses, "planning") < 0 || indexOf(statuses, "done") < 0 {
 		t.Fatalf("expected planning and done task_run statuses, got %#v", statuses)
 	}
+	report := finalReportData(got.Events)
+	if len(report) == 0 {
+		t.Fatalf("expected final_report event, got %#v", eventNames(got.Events))
+	}
+	if report["status"] != "done" {
+		t.Fatalf("local command final report status = %#v, want done: %#v", report["status"], report)
+	}
+	validation, _ := report["validation"].(map[string]any)
+	if validation["status"] != "not_run" {
+		t.Fatalf("local command validation status = %#v, want not_run: %#v", validation["status"], report)
+	}
 	storedEvents, err := database.ListSessionEvents(session.ID, types.SessionEventFilter{
 		ThreadID: started.RunID,
 		Type:     types.SessionEventTaskRun,
@@ -1078,6 +1119,18 @@ func TestHandleStartEmitsStatusForLocalCommand(t *testing.T) {
 	storedStatuses := taskRunStatusesFromSessionEvents(storedEvents)
 	if indexOf(storedStatuses, "planning") < 0 || indexOf(storedStatuses, "done") < 0 {
 		t.Fatalf("persisted task_run statuses missing planning/done: %#v", storedStatuses)
+	}
+	reportEvents, err := database.ListSessionEvents(session.ID, types.SessionEventFilter{
+		ThreadID: started.RunID,
+		Type:     types.SessionEventRunReport,
+		Limit:    5,
+	})
+	if err != nil {
+		t.Fatalf("list run report events: %v", err)
+	}
+	storedReport := finalReportDataFromSessionEvents(reportEvents)
+	if len(storedReport) == 0 || storedReport["status"] != "done" {
+		t.Fatalf("persisted run report missing done status: %#v", reportEvents)
 	}
 
 	pollReq = httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/poll?request_id=%s&after=%d", started.RequestID, got.Next), nil)

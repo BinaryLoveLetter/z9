@@ -397,6 +397,7 @@ const (
 	SessionEventError            SessionEventType = "error"
 	SessionEventMemory           SessionEventType = "session.memory"
 	SessionEventRunArtifact      SessionEventType = "run.artifact"
+	SessionEventRunReport        SessionEventType = "run.report"
 	SessionEventTaskRun          SessionEventType = "task.run"
 )
 

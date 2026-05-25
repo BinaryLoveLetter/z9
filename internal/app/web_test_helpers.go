@@ -282,6 +282,32 @@ func taskRunStatusesFromSessionEvents(events []types.SessionEvent) []string {
 	return statuses
 }
 
+func finalReportData(events []map[string]any) map[string]any {
+	for _, evt := range events {
+		if evt["event"] != "final_report" {
+			continue
+		}
+		data, _ := evt["data"].(map[string]any)
+		if len(data) > 0 {
+			return data
+		}
+	}
+	return nil
+}
+
+func finalReportDataFromSessionEvents(events []types.SessionEvent) map[string]any {
+	for _, evt := range events {
+		if evt.Type != types.SessionEventRunReport {
+			continue
+		}
+		data, _ := evt.Data.(map[string]any)
+		if len(data) > 0 {
+			return data
+		}
+	}
+	return nil
+}
+
 func eventNames(events []map[string]any) []string {
 	names := make([]string, 0, len(events))
 	for _, evt := range events {

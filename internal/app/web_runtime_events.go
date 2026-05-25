@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/alaric-ai/alaric/internal/harness"
+	"github.com/alaric-ai/alaric/internal/release"
 	"github.com/alaric-ai/alaric/internal/types"
 )
 
@@ -99,6 +100,15 @@ func (pr *pollRequest) appendTaskRunStatus(status, message string, extra map[str
 	}
 }
 
+func (pr *pollRequest) appendFinalReport(status string, checklist release.Checklist, retryCount int, errText string) {
+	if pr == nil {
+		return
+	}
+	if evt := webFinalReportEvent(pr, status, checklist, retryCount, errText); evt != nil {
+		pr.appendEvent(evt)
+	}
+}
+
 func webRunIDForRequest(reqID string) string {
 	reqID = strings.TrimSpace(reqID)
 	if reqID == "" {
@@ -123,8 +133,18 @@ func webLocalPlanTaskRunStatus(events []map[string]any) string {
 	return "done"
 }
 
-func (s *webServer) recordTaskRunSessionEvent(evt map[string]any) {
-	if s == nil || s.app == nil || s.app.DB == nil || evt == nil || evt["event"] != "task_run" {
+func (s *webServer) recordRunSessionEvent(evt map[string]any) {
+	if s == nil || s.app == nil || s.app.DB == nil || evt == nil {
+		return
+	}
+	eventName, _ := evt["event"].(string)
+	var eventType types.SessionEventType
+	switch eventName {
+	case "task_run":
+		eventType = types.SessionEventTaskRun
+	case "final_report":
+		eventType = types.SessionEventRunReport
+	default:
 		return
 	}
 	data, _ := evt["data"].(map[string]any)
@@ -141,10 +161,11 @@ func (s *webServer) recordTaskRunSessionEvent(evt map[string]any) {
 	if _, err := s.app.DB.AppendSessionEvent(&types.SessionEvent{
 		SessionID: sessionID,
 		ThreadID:  runID,
-		Type:      types.SessionEventTaskRun,
+		Type:      eventType,
 		Data:      data,
 	}); err != nil {
-		slog.Error("web.task_run.record_event_failed",
+		slog.Error("web.run.record_event_failed",
+			"event", eventName,
 			"session_id", sessionID,
 			"run_id", runID,
 			"error", err,

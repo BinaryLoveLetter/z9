@@ -13,6 +13,7 @@ import (
 
 	"github.com/alaric-ai/alaric/internal/commands"
 	"github.com/alaric-ai/alaric/internal/harness"
+	"github.com/alaric-ai/alaric/internal/release"
 	"github.com/alaric-ai/alaric/internal/safego"
 	"github.com/alaric-ai/alaric/internal/types"
 	"github.com/alaric-ai/alaric/internal/vault"
@@ -86,7 +87,7 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 		runID:         runID,
 		metadata:      plan.metadata,
 		notifyCh:      make(chan struct{}, 64),
-		eventRecorder: s.recordTaskRunSessionEvent,
+		eventRecorder: s.recordRunSessionEvent,
 	}
 	s.requests.Store(reqID, pr)
 	pr.appendTaskRunStatus("planning", "任务已创建", nil)
@@ -125,7 +126,9 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 			s.recordRuntimeEvent(evt)
 			pr.appendEvent(evt)
 		}
-		pr.appendTaskRunStatus(webLocalPlanTaskRunStatus(plan.events), "本地命令已结束", nil)
+		localStatus := webLocalPlanTaskRunStatus(plan.events)
+		pr.appendTaskRunStatus(localStatus, "本地命令已结束", nil)
+		pr.appendFinalReport(localStatus, release.Checklist{}, 0, webFinalReportErrorFromEvents(plan.events))
 		pr.appendEvent(webStatusEvent(req.SessionID, ws, false, nil))
 		pr.done.Store(true)
 
@@ -153,6 +156,7 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 			pr.appendEvent(stepEvt)
 		}
 		pr.appendTaskRunStatus("failed", "执行环境初始化失败", nil)
+		pr.appendFinalReport("failed", release.Checklist{}, 0, err.Error())
 		s.requests.Delete(reqID)
 		cancel()
 		http.Error(w, err.Error(), http.StatusInternalServerError)
@@ -179,12 +183,14 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 				if isGoalAbortError(runErr) {
 					pr.appendEvent(map[string]any{"event": "abort", "data": "Command aborted"})
 					pr.appendTaskRunStatus("aborted", "任务已中止", nil)
+					pr.appendFinalReport("aborted", release.Checklist{}, 0, "Command aborted")
 					pr.appendEvent(webStatusEvent(req.SessionID, ws, false, nil))
 				} else {
 					errMsg := webFriendlyRuntimeError(runErr.Error())
 					s.recordRuntimeLog("error", errMsg)
 					pr.appendEvent(map[string]any{"event": "error", "data": errMsg})
 					pr.appendTaskRunStatus("failed", errMsg, nil)
+					pr.appendFinalReport("failed", release.Checklist{}, 0, errMsg)
 					pr.appendEvent(webStatusEvent(req.SessionID, ws, false, nil))
 				}
 				return
@@ -219,6 +225,7 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 					s.recordRuntimeLog("error", errMsg)
 					pr.appendEvent(map[string]any{"event": "error", "data": errMsg})
 					pr.appendTaskRunStatus("failed", errMsg, nil)
+					pr.appendFinalReport("failed", finalChecklist, 1, errMsg)
 					pr.appendEvent(webStatusEvent(req.SessionID, ws, false, nil))
 					return
 				}
@@ -231,8 +238,10 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 			s.finishWebGoalRunState(pr, plan.metadata, nil)
 			if webValidationChecklistFailed(finalChecklist) {
 				pr.appendTaskRunStatus("failed", "自动验证仍未通过", nil)
+				pr.appendFinalReport("failed", finalChecklist, 0, "自动验证仍未通过")
 			} else {
 				pr.appendTaskRunStatus("done", "任务已完成", nil)
+				pr.appendFinalReport("done", finalChecklist, 0, "")
 			}
 			pr.appendEvent(webStatusEvent(req.SessionID, ws, false, nil))
 		})
