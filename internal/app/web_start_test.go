@@ -472,9 +472,13 @@ func TestHandleStartEmitsValidationSummary(t *testing.T) {
 	}
 	var started struct {
 		RequestID string `json:"request_id"`
+		RunID     string `json:"run_id"`
 	}
 	if err := json.NewDecoder(startRR.Body).Decode(&started); err != nil {
 		t.Fatalf("decode start response: %v", err)
+	}
+	if started.RequestID == "" || started.RunID == "" {
+		t.Fatalf("start response should include request and run ids: %#v", started)
 	}
 
 	var polled struct {
@@ -704,39 +708,54 @@ func TestHandleStartRetriesOnceAfterValidationFailure(t *testing.T) {
 	}
 	var started struct {
 		RequestID string `json:"request_id"`
+		RunID     string `json:"run_id"`
 	}
 	if err := json.NewDecoder(startRR.Body).Decode(&started); err != nil {
 		t.Fatalf("decode start response: %v", err)
 	}
-
-	var polled struct {
-		Events []map[string]any `json:"events"`
-		Done   bool             `json:"done"`
-		Next   int              `json:"next"`
+	if started.RequestID == "" || started.RunID == "" {
+		t.Fatalf("start response should include request and run ids: %#v", started)
 	}
+
 	allEvents := []map[string]any{}
+	nextAfter := 0
+	done := false
 	deadline := time.Now().Add(2 * time.Second)
 	for time.Now().Before(deadline) {
-		pollReq := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/poll?request_id=%s&after=%d", started.RequestID, polled.Next), nil)
+		pollReq := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/poll?request_id=%s&after=%d", started.RequestID, nextAfter), nil)
 		pollRR := httptest.NewRecorder()
 		srv.handlePoll(pollRR, pollReq)
+		var polled struct {
+			Events []map[string]any `json:"events"`
+			Done   bool             `json:"done"`
+			Next   int              `json:"next"`
+		}
 		if err := json.NewDecoder(pollRR.Body).Decode(&polled); err != nil {
 			t.Fatalf("decode poll response: %v", err)
 		}
 		allEvents = append(allEvents, polled.Events...)
+		nextAfter = polled.Next
 		if polled.Done {
+			done = true
 			break
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	if !polled.Done {
+	if !done {
 		t.Fatal("request should finish after retry loop")
 	}
+	assertEventsRunMetadata(t, allEvents, started.RunID, started.RequestID)
 	if countEvents(allEvents, "execution_retry") != 1 {
 		t.Fatalf("expected one execution_retry event, got %#v", eventNames(allEvents))
 	}
 	if countEvents(allEvents, "validation_summary") < 2 {
 		t.Fatalf("expected at least two validation summaries, got %#v", eventNames(allEvents))
+	}
+	statuses := taskRunStatuses(allEvents)
+	for _, want := range []string{"planning", "executing", "validating", "retrying", "done"} {
+		if indexOf(statuses, want) < 0 {
+			t.Fatalf("task_run statuses missing %q: statuses=%#v events=%#v", want, statuses, eventNames(allEvents))
+		}
 	}
 	select {
 	case <-runner.ids:
@@ -979,9 +998,13 @@ func TestHandleStartEmitsStatusForLocalCommand(t *testing.T) {
 	}
 	var started struct {
 		RequestID string `json:"request_id"`
+		RunID     string `json:"run_id"`
 	}
 	if err := json.NewDecoder(rr.Body).Decode(&started); err != nil {
 		t.Fatalf("decode start response: %v", err)
+	}
+	if started.RequestID == "" || started.RunID == "" {
+		t.Fatalf("start response should include request and run ids: %#v", started)
 	}
 
 	pollReq := httptest.NewRequest(http.MethodGet, "/api/poll?request_id="+started.RequestID, nil)
@@ -996,6 +1019,7 @@ func TestHandleStartEmitsStatusForLocalCommand(t *testing.T) {
 	if err := json.NewDecoder(pollRR.Body).Decode(&got); err != nil {
 		t.Fatalf("decode poll response: %v", err)
 	}
+	assertEventsRunMetadata(t, got.Events, started.RunID, started.RequestID)
 	statusCount := 0
 	for _, evt := range got.Events {
 		if evt["event"] == "status" {
@@ -1004,6 +1028,10 @@ func TestHandleStartEmitsStatusForLocalCommand(t *testing.T) {
 	}
 	if statusCount < 2 {
 		t.Fatalf("expected start and final status events, got %#v", got.Events)
+	}
+	statuses := taskRunStatuses(got.Events)
+	if indexOf(statuses, "planning") < 0 || indexOf(statuses, "done") < 0 {
+		t.Fatalf("expected planning and done task_run statuses, got %#v", statuses)
 	}
 
 	pollReq = httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/poll?request_id=%s&after=%d", started.RequestID, got.Next), nil)

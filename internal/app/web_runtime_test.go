@@ -143,6 +143,38 @@ func TestWebStatusEventForHarness(t *testing.T) {
 	}
 }
 
+func TestPollRequestAppendEventBindsRunMetadata(t *testing.T) {
+	pr := &pollRequest{
+		requestID: "req_42",
+		runID:     "run_42",
+		sessionID: "session-1",
+	}
+	originalData := map[string]any{"status": "running"}
+	originalEvent := map[string]any{"event": "task_run", "data": originalData}
+
+	pr.appendEvent(originalEvent)
+
+	if _, ok := originalEvent["run_id"]; ok {
+		t.Fatalf("appendEvent should not mutate original event: %#v", originalEvent)
+	}
+	if _, ok := originalData["run_id"]; ok {
+		t.Fatalf("appendEvent should not mutate original data: %#v", originalData)
+	}
+	pr.mu.Lock()
+	defer pr.mu.Unlock()
+	if len(pr.events) != 1 {
+		t.Fatalf("expected one event, got %#v", pr.events)
+	}
+	got := pr.events[0]
+	if got["run_id"] != "run_42" || got["request_id"] != "req_42" {
+		t.Fatalf("run metadata missing from event: %#v", got)
+	}
+	data, _ := got["data"].(map[string]any)
+	if data["run_id"] != "run_42" || data["request_id"] != "req_42" {
+		t.Fatalf("run metadata missing from event data: %#v", data)
+	}
+}
+
 func TestHarnessEventToMapToolEventsIncludeTimelineMetadata(t *testing.T) {
 	toolEvt := harnessEventToMap(harness.Event{
 		Type: harness.EventToolCall,

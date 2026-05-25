@@ -228,6 +228,46 @@ func countEvents(events []map[string]any, eventType string) int {
 	return count
 }
 
+func assertEventsRunMetadata(t *testing.T, events []map[string]any, runID, requestID string) {
+	t.Helper()
+	if runID == "" {
+		t.Fatal("expected run id")
+	}
+	if len(events) == 0 {
+		t.Fatal("expected events")
+	}
+	for _, evt := range events {
+		if evt["run_id"] != runID {
+			t.Fatalf("event missing run_id %q: %#v", runID, evt)
+		}
+		if requestID != "" && evt["request_id"] != requestID {
+			t.Fatalf("event missing request_id %q: %#v", requestID, evt)
+		}
+		if data, ok := evt["data"].(map[string]any); ok {
+			if data["run_id"] != runID {
+				t.Fatalf("event data missing run_id %q: %#v", runID, evt)
+			}
+			if requestID != "" && data["request_id"] != requestID {
+				t.Fatalf("event data missing request_id %q: %#v", requestID, evt)
+			}
+		}
+	}
+}
+
+func taskRunStatuses(events []map[string]any) []string {
+	statuses := make([]string, 0, len(events))
+	for _, evt := range events {
+		if evt["event"] != "task_run" {
+			continue
+		}
+		data, _ := evt["data"].(map[string]any)
+		if status, _ := data["status"].(string); status != "" {
+			statuses = append(statuses, status)
+		}
+	}
+	return statuses
+}
+
 func eventNames(events []map[string]any) []string {
 	names := make([]string, 0, len(events))
 	for _, evt := range events {

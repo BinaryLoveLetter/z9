@@ -42,6 +42,8 @@ type pollRequest struct {
 	mu          sync.Mutex
 	cancelFn    context.CancelFunc
 	sessionID   string
+	requestID   string
+	runID       string
 	metadata    map[string]any
 	notifyCh    chan struct{} // SSE notification
 }

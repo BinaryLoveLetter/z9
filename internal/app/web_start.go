@@ -69,9 +69,19 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 	}
 
 	reqID := fmt.Sprintf("req_%d", reqCounter.Add(1))
+	runID := webRunIDForRequest(reqID)
+	if plan.metadata == nil {
+		plan.metadata = map[string]any{}
+	}
+	plan.metadata["request_id"] = reqID
+	plan.metadata["run_id"] = runID
+	if strings.TrimSpace(req.SessionID) != "" {
+		plan.metadata["session_id"] = req.SessionID
+	}
 	ctx, cancel := context.WithCancel(context.Background())
-	pr := &pollRequest{cancelFn: cancel, sessionID: req.SessionID, metadata: plan.metadata, notifyCh: make(chan struct{}, 64)}
+	pr := &pollRequest{cancelFn: cancel, sessionID: req.SessionID, requestID: reqID, runID: runID, metadata: plan.metadata, notifyCh: make(chan struct{}, 64)}
 	s.requests.Store(reqID, pr)
+	pr.appendTaskRunStatus("planning", "任务已创建", nil)
 	startExtra := map[string]any{"turn": 0}
 	if intent, ok := plan.metadata["task_intent"].(map[string]any); ok {
 		startExtra["task_intent"] = intent
@@ -107,14 +117,16 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 			s.recordRuntimeEvent(evt)
 			pr.appendEvent(evt)
 		}
+		pr.appendTaskRunStatus(webLocalPlanTaskRunStatus(plan.events), "本地命令已结束", nil)
 		pr.appendEvent(webStatusEvent(req.SessionID, ws, false, nil))
 		pr.done.Store(true)
 
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]string{"request_id": reqID, "session_id": req.SessionID})
+		json.NewEncoder(w).Encode(map[string]string{"request_id": reqID, "run_id": runID, "session_id": req.SessionID})
 		slog.Info("web.start.created",
 			"trace_id", traceID,
 			"request_id", reqID,
+			"run_id", runID,
 			"session_id", req.SessionID,
 			"run_harness", false,
 		)
@@ -132,12 +144,14 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 		if stepEvt := s.finishGoalStepRun(plan.metadata, err); stepEvt != nil {
 			pr.appendEvent(stepEvt)
 		}
+		pr.appendTaskRunStatus("failed", "执行环境初始化失败", nil)
 		s.requests.Delete(reqID)
 		cancel()
 		http.Error(w, err.Error(), http.StatusInternalServerError)
 		return
 	}
 	h.SetPermissionRequester(newWebPermissionBrokerWithServer(s, reqID, req.SessionID, pr, ws, s.app.DB))
+	pr.appendTaskRunStatus("executing", "正在执行任务", nil)
 
 	safego.Go("web.start_request", func() {
 		defer func() {
@@ -156,11 +170,13 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 				s.finishWebGoalRunState(pr, plan.metadata, runErr)
 				if isGoalAbortError(runErr) {
 					pr.appendEvent(map[string]any{"event": "abort", "data": "Command aborted"})
+					pr.appendTaskRunStatus("aborted", "任务已中止", nil)
 					pr.appendEvent(webStatusEvent(req.SessionID, ws, false, nil))
 				} else {
 					errMsg := webFriendlyRuntimeError(runErr.Error())
 					s.recordRuntimeLog("error", errMsg)
 					pr.appendEvent(map[string]any{"event": "error", "data": errMsg})
+					pr.appendTaskRunStatus("failed", errMsg, nil)
 					pr.appendEvent(webStatusEvent(req.SessionID, ws, false, nil))
 				}
 				return
@@ -170,7 +186,9 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 			ws.mu.Unlock()
 			s.sessions.Store(req.SessionID, ws)
 			checklist := s.maybeStartAutoValidation(ctx, pr, plan.metadata)
+			finalChecklist := checklist
 			if shouldRetryExecutionLoop(plan.metadata, 1, checklist) {
+				pr.appendTaskRunStatus("retrying", "自动验证失败，准备重试", map[string]any{"attempt": 1})
 				if retryEvt := webExecutionRetryEvent(1, checklist); retryEvt != nil {
 					pr.appendEvent(retryEvt)
 				}
@@ -184,6 +202,7 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 						forwardWebHarnessEvents(ctx, retryHarness, req.SessionID, ws, pr, s)
 					})
 					retryMessages := append(append([]types.Message(nil), msgs...), executionLoopRetryMessage(1, checklist))
+					pr.appendTaskRunStatus("executing", "正在执行第 1 次自动重试", map[string]any{"attempt": 1})
 					msgs, runErr = retryHarness.Run(ctx, retryMessages)
 				}
 				if runErr != nil {
@@ -191,6 +210,7 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 					errMsg := webFriendlyRuntimeError(runErr.Error())
 					s.recordRuntimeLog("error", errMsg)
 					pr.appendEvent(map[string]any{"event": "error", "data": errMsg})
+					pr.appendTaskRunStatus("failed", errMsg, nil)
 					pr.appendEvent(webStatusEvent(req.SessionID, ws, false, nil))
 					return
 				}
@@ -198,9 +218,14 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 				ws.messages = msgs
 				ws.mu.Unlock()
 				s.sessions.Store(req.SessionID, ws)
-				s.maybeStartAutoValidation(ctx, pr, plan.metadata)
+				finalChecklist = s.maybeStartAutoValidation(ctx, pr, plan.metadata)
 			}
 			s.finishWebGoalRunState(pr, plan.metadata, nil)
+			if webValidationChecklistFailed(finalChecklist) {
+				pr.appendTaskRunStatus("failed", "自动验证仍未通过", nil)
+			} else {
+				pr.appendTaskRunStatus("done", "任务已完成", nil)
+			}
 			pr.appendEvent(webStatusEvent(req.SessionID, ws, false, nil))
 		})
 
@@ -209,10 +234,11 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 	})
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]string{"request_id": reqID, "session_id": req.SessionID})
+	json.NewEncoder(w).Encode(map[string]string{"request_id": reqID, "run_id": runID, "session_id": req.SessionID})
 	slog.Info("web.start.created",
 		"trace_id", traceID,
 		"request_id", reqID,
+		"run_id", runID,
 		"session_id", req.SessionID,
 		"run_harness", true,
 	)

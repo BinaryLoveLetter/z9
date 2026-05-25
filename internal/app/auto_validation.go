@@ -26,12 +26,14 @@ func (s *webServer) maybeStartAutoValidation(ctx context.Context, pr *pollReques
 	}
 	workingDir := strings.TrimSpace(s.webWorkingDir())
 	if workingDir == "" {
+		pr.appendTaskRunStatus("validating", "自动验证已跳过", map[string]any{"reason": "missing_working_dir"})
 		pr.appendEvent(webValidationSummaryEvent(release.Checklist{}, "skipped", "working directory is not configured; auto validation skipped"))
 		return empty
 	}
 	runner := s.createValidationRunner(workingDir, 2*time.Minute)
 	defs := releaseDefinitionsForIDs(ids)
 
+	pr.appendTaskRunStatus("validating", "正在运行自动验证", map[string]any{"checks": validationEventChecks(defs)})
 	pr.appendEvent(map[string]any{
 		"event": "validation_start",
 		"data": map[string]any{
@@ -45,6 +47,10 @@ func (s *webServer) maybeStartAutoValidation(ctx context.Context, pr *pollReques
 	}
 	pr.appendEvent(webValidationSummaryEvent(checklist, status, ""))
 	return checklist
+}
+
+func webValidationChecklistFailed(checklist release.Checklist) bool {
+	return checklist.Counts()[release.StatusFailed] > 0
 }
 
 func (s *webServer) createValidationRunner(workingDir string, timeout time.Duration) webValidationRunner {

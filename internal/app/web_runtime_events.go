@@ -12,6 +12,7 @@ func (pr *pollRequest) appendEvent(evt map[string]any) {
 	if pr == nil || evt == nil {
 		return
 	}
+	evt = pr.withRunMetadata(evt)
 	pr.mu.Lock()
 	pr.events = append(pr.events, evt)
 	pr.mu.Unlock()
@@ -21,6 +22,100 @@ func (pr *pollRequest) appendEvent(evt map[string]any) {
 		default:
 		}
 	}
+}
+
+func (pr *pollRequest) withRunMetadata(evt map[string]any) map[string]any {
+	if pr == nil || evt == nil {
+		return evt
+	}
+	runID := strings.TrimSpace(pr.runID)
+	if runID == "" && pr.metadata != nil {
+		runID, _ = pr.metadata["run_id"].(string)
+		runID = strings.TrimSpace(runID)
+	}
+	if runID == "" {
+		return evt
+	}
+
+	out := make(map[string]any, len(evt))
+	for key, val := range evt {
+		out[key] = val
+	}
+	out["run_id"] = runID
+	if _, ok := out["request_id"]; !ok && strings.TrimSpace(pr.requestID) != "" {
+		out["request_id"] = pr.requestID
+	}
+
+	data, ok := out["data"].(map[string]any)
+	if !ok {
+		return out
+	}
+	dataCopy := make(map[string]any, len(data)+2)
+	for key, val := range data {
+		dataCopy[key] = val
+	}
+	if _, ok := dataCopy["run_id"]; !ok {
+		dataCopy["run_id"] = runID
+	}
+	if _, ok := dataCopy["request_id"]; !ok && strings.TrimSpace(pr.requestID) != "" {
+		dataCopy["request_id"] = pr.requestID
+	}
+	out["data"] = dataCopy
+	return out
+}
+
+func webTaskRunEvent(runID, sessionID, status, message string, extra map[string]any) map[string]any {
+	runID = strings.TrimSpace(runID)
+	status = strings.TrimSpace(status)
+	if runID == "" || status == "" {
+		return nil
+	}
+	data := map[string]any{
+		"run_id":       runID,
+		"session_id":   strings.TrimSpace(sessionID),
+		"status":       status,
+		"timestamp_ms": time.Now().UnixMilli(),
+	}
+	if strings.TrimSpace(message) != "" {
+		data["message"] = truncateForWebEvent(message, 220)
+	}
+	for key, val := range extra {
+		data[key] = val
+	}
+	return map[string]any{"event": "task_run", "data": data}
+}
+
+func (pr *pollRequest) appendTaskRunStatus(status, message string, extra map[string]any) {
+	if pr == nil {
+		return
+	}
+	if evt := webTaskRunEvent(pr.runID, pr.sessionID, status, message, extra); evt != nil {
+		pr.appendEvent(evt)
+	}
+}
+
+func webRunIDForRequest(reqID string) string {
+	reqID = strings.TrimSpace(reqID)
+	if reqID == "" {
+		return ""
+	}
+	if strings.HasPrefix(reqID, "req_") {
+		return "run_" + strings.TrimPrefix(reqID, "req_")
+	}
+	return "run_" + reqID
+}
+
+func webLocalPlanTaskRunStatus(events []map[string]any) string {
+	for _, evt := range events {
+		name, _ := evt["event"].(string)
+		switch name {
+		case "error":
+			return "failed"
+		case "abort", "exit":
+			return "aborted"
+		}
+	}
+	return "done"
 }
 
 func webSessionMessageCount(ws *webSession) int {

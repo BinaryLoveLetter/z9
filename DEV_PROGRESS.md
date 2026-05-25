@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-26。
 - 当前阶段：Release Candidate 上线验收阶段。
-- 最新完成：Codex 差距补齐优化方案已沉淀；模型调用缓存命中率统计闭环已补齐；RC-P1-01 Agent Review 大文件与二进制安全已收口；RC-P1-02 编辑器冲突提示已收口；RC-P1-03 Model Effort 路由传参与诊断已收口；RC-P1-04 前端 lint warning 已清零；RC-P1-05 构建脚本可复现依赖安装已收口；RC-P1-06 视觉能力已条件通过；RC-P0 30/30 门禁已通过。
+- 最新完成：Codex 差距补齐阶段一首个切片已完成，`/api/start` 已生成稳定 `run_id`，并把执行、自动验证、失败重试和最终状态事件统一绑定到同一 `task_run`；Codex 差距补齐优化方案已沉淀；模型调用缓存命中率统计闭环已补齐；RC-P1-01 Agent Review 大文件与二进制安全已收口；RC-P1-02 编辑器冲突提示已收口；RC-P1-03 Model Effort 路由传参与诊断已收口；RC-P1-04 前端 lint warning 已清零；RC-P1-05 构建脚本可复现依赖安装已收口；RC-P1-06 视觉能力已条件通过；RC-P0 30/30 门禁已通过。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 待办暂缓：RC-P1-07 桌面能力、RC-P1-08 真实长任务。当前仍需多轮产品迭代，暂不进入最终验收。
-- 下一步建议：按 `docs/codex-gap-optimization-plan.md` 从阶段一“真实长任务闭环”开始推进。
+- 待办暂缓：RC-P1-07 桌面能力仍暂缓；RC-P1-08 真实长任务已按 `docs/codex-gap-optimization-plan.md` 恢复阶段一增量推进。
+- 下一步建议：继续阶段一“真实长任务闭环”，补持久化 run 视图、最终报告事件和轻量 Run Details 展示。
 
 ## 当前计划进度
 
@@ -26,6 +26,26 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-26 - Codex 差距补齐阶段一切片：task_run 与 run_id 绑定
+#### Completed
+- `/api/start` 响应新增稳定 `run_id`，并写入本轮执行 metadata。
+- `pollRequest.appendEvent` 统一为事件补齐 `run_id` 和 `request_id`，覆盖 status、工具事件、自动验证、重试和最终状态等轮询/SSE 事件。
+- 新增 `task_run` 生命周期事件，覆盖 `planning`、`executing`、`validating`、`retrying`、`done`、`failed` 和 `aborted` 等状态。
+- 自动验证开始、跳过、失败重试和最终完成都绑定同一 run，后续 Run Details 和恢复视图可直接基于该事件契约继续实现。
+- 修正相关测试的 poll 事件收集方式，避免复用 JSON 解码目标导致历史事件被覆盖。
+
+#### Verification
+- `go test -count=1 ./internal/app -run "TestPollRequestAppendEventBindsRunMetadata|TestHandleStartEmitsStatusForLocalCommand|TestHandleStartEmitsValidationSummary|TestHandleStartRetriesOnceAfterValidationFailure"`
+- `go test -count=1 ./internal/app ./internal/harness`
+
+#### Current position
+- Codex 差距补齐计划阶段一已完成首个后端切片，但阶段一尚未全部完成。
+- 剩余阶段一任务：持久化 run 状态视图、刷新后恢复 run 历史、最终报告结构化事件、前端轻量 Run Details、真实 3 步长任务烟测。
+- 下一步建议：优先补持久化 run 视图和最终报告事件，再做前端 Run Details。
+
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码、cookie、Bearer value 或 private value。
 
 ### 2026-05-26 - Codex 差距补齐优化方案
 #### Completed
