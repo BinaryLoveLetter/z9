@@ -238,18 +238,25 @@ git diff --check
 
 ## 阶段六：中低优先级拆分
 
-状态：待执行。
+状态：进行中，`internal/goal/goal.go` 子项已完成；`internal/config/config.go` 和前端 `HealthTab` 待执行。
 
 ### `internal/goal/goal.go`
 
 建议拆成：
 
 - `goal.go`
+- `accounting.go`
 - `steps.go`
 - `evaluation.go`
+- `events.go`
+- `manager.go`
+- `orchestrator.go`
 - `scheduler.go`
 - `snapshot.go`
 - `status.go`
+- `task.go`
+
+实际执行时保留已有 `evaluator.go` 和 `goal_test.go` 边界不变，仅移动 `goal.go` 内原有顶层声明，不改目标状态、步骤、评估、调度、事件和预算行为。
 
 ### `internal/config/config.go`
 
@@ -305,7 +312,7 @@ git diff --check
 3. 阶段三：拆 `app.go`。已完成。
 4. 阶段四：拆 `harness.go`。已完成。
 5. 阶段五：拆 `tui.go`。已完成。
-6. 阶段六：拆 goal/config/前端 HealthTab。
+6. 阶段六：拆 goal/config/前端 HealthTab。进行中，Goal 子项已完成。
 7. 阶段七：归档文档。
 
 ## 每阶段完成定义

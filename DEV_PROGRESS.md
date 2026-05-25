@@ -18,6 +18,27 @@
 
 #### Secret handling
 - 本轮未写入任何真实 API key、token、密码或 private value。
+
+### 2026-05-25 - 模块化拆分阶段六子项：Goal 领域层拆分
+#### Completed
+- 将原 `internal/goal/goal.go` 的顶层声明按职责拆分为同 package 文件：`accounting.go`、`evaluation.go`、`events.go`、`manager.go`、`orchestrator.go`、`scheduler.go`、`snapshot.go`、`status.go`、`steps.go` 和 `task.go`。
+- `internal/goal/goal.go` 现在聚焦 `Goal` 核心类型、构造函数、暂停、恢复、完成、失败和 checkpoint 保存逻辑。
+- 保留既有 `evaluator.go` 和 `goal_test.go` 边界不变。
+- 保持 Goal 状态机、预算统计、步骤管理、评估结果、调度队列和事件语义不变，仅做顶层声明移动和 import 整理。
+- 更新 `docs/MODULE_DECOMPOSITION_PLAN.md`，标记阶段六进行中，Goal 子项已完成，`internal/config/config.go` 和前端 `HealthTab` 待执行。
+#### Verification
+- `goimports` 整理 `internal/goal/*.go`。
+- `go test -count=1 ./internal/goal`
+- `go test -count=1 ./internal/goal ./internal/app`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+#### Current position
+- 模块化拆分计划已完成 5/7 阶段；阶段六 1/3 子项已完成。
+- 下一步推荐继续阶段六：拆分 `internal/config/config.go`，按 schema、project、provider、hooks、validation 和 defaults 职责拆分。
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或 private value。
 ### 2026-05-25 - 发布检查收口：Web 静态资源烟测
 #### Completed
 - 扩展 `web-http-smoke`，在 `/ping` 和 `/api/status` 之外增加 `/` 首页 HTML 检查。
