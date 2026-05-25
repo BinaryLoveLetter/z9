@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-26。
 - 当前阶段：Release Candidate 上线验收阶段。
-- 最新完成：下一阶段执行方案已完成；已统一 `RC-P1-07 桌面能力` 当前状态，新增 `docs/NEXT_STAGE_EXECUTION_PLAN.md`，把阶段四任务可视化、阶段六项目接入 smoke / 发布包验收和桌面人工留档拆成可执行切片。
+- 最新完成：阶段四 4.1 任务证据链复审已完成；确认后端 `task_run` / `final_report` / `run.report`、前端 Events Run Details、聊天 action 跳转链路，并修复主会话未展示结构化 `final_report` 的缺口。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
 - 当前剩余：阶段四任务可视化增强、阶段六项目接入 smoke / 发布包验收、桌面发布前人工留档、i18n 逐组件替换、快捷键自定义面板。
-- 下一步建议：按 `docs/NEXT_STAGE_EXECUTION_PLAN.md` 先执行阶段四 4.1，复审当前任务证据链，再补 Run Details、变更、验证和最终报告展示缺口。
+- 下一步建议：进入阶段四 4.2 / 4.3，补 Run Details 验证命令/摘要、文件摘要/截断状态，以及 run-scoped diff 证据边界。
 
 ## 当前计划进度
 
@@ -26,6 +26,27 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-26 - 阶段四 4.1 任务证据链复审与 final_report 主会话展示
+#### Completed
+- 复审后端 Web run 证据链：`startWebRun` 会生成稳定 `run_id`，`task_run` 和 `final_report` 会通过 `recordRunSessionEvent` 持久化为 `task.run` 和 `run.report`。
+- 复审最终报告契约：当前 `final_report` 包含状态、摘要、验证结果、重试次数、剩余风险、下一步、意图/Goal、耗时和变更文件摘要。
+- 复审前端展示链路：Events 面板能从 `task.run` / `run.report` 构建 Run Details，聊天 action 能打开 Events、Diagnostics、Changes 等面板。
+- 修复主会话缺口：`frontend/src/components/chat/composer/streamEvents.ts` 新增 `final_report` 事件处理，把最终报告格式化为系统消息，并附带“查看活动 / 查看验证 / 查看变更”动作。
+- 更新 `docs/NEXT_STAGE_EXECUTION_PLAN.md`，记录 4.1 复审结果和剩余缺口。
+
+#### Verification
+- `go test -count=1 ./internal/app -run "TestHandleSessionEvents|TestHandleStart|TestFinalReport|TestRun"`
+- `npm run lint`
+- `npm run build:embed`
+
+#### Current position
+- 阶段四 4.1 已完成；主会话、Events Run Details 和工作台跳转已形成最小证据链。
+- 阶段四剩余缺口：Run Details 尚未完整展示验证命令/摘要、文件摘要/截断状态；Changes 面板仍是当前 Git diff，不是严格 run-scoped diff。
+- 下一步建议执行阶段四 4.2 / 4.3，统一最终报告数据契约并强化 Run Details 展示。
+
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码、cookie、Bearer value 或 private value；前端只展示后端已脱敏的最终报告摘要。
 
 ### 2026-05-26 - 下一阶段执行方案与状态文档统一
 #### Completed

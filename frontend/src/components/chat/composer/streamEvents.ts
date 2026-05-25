@@ -30,6 +30,19 @@ interface ExecutionRetryPayload {
   failed?: number
 }
 
+interface FinalReportPayload {
+  status?: string
+  summary?: string
+  retry_count?: number
+  validation?: {
+    status?: string
+    results?: ValidationSummaryResult[]
+  }
+  changed_files?: Array<{ path?: string; kind?: string; summary?: string }>
+  remaining_risks?: string[]
+  next_steps?: string[]
+}
+
 const formatExecutionLoop = (payload: Record<string, unknown>) => {
   const steps = Array.isArray(payload.steps)
     ? payload.steps.map((item) => String(item || '')).filter(Boolean).slice(0, 4)
@@ -100,6 +113,36 @@ const formatValidationSummary = (payload: Record<string, unknown>) => {
   const failed = results.find((item) => item.status === 'failed' && item.summary)
   const failure = failed?.summary ? `。失败摘要：${failed.summary}` : ''
   return `自动验证${status}：${detail}${message}${failure}`
+}
+
+const formatFinalReport = (payload: FinalReportPayload) => {
+  const lines = [payload.summary || `任务结束：${validationStatusLabel(String(payload.status || ''))}`]
+  const changedFiles = Array.isArray(payload.changed_files) ? payload.changed_files.filter((item) => item.path).slice(0, 5) : []
+  if (changedFiles.length > 0) {
+    lines.push(`改动文件：${changedFiles.map((item) => item.path).join('、')}`)
+  }
+  const validation = payload.validation
+  if (validation?.status) {
+    const results = Array.isArray(validation.results)
+      ? validation.results.filter((item) => item.title || item.id).slice(0, 4)
+      : []
+    const detail = results.length > 0
+      ? `（${results.map((item) => `${item.title || item.id}：${validationStatusLabel(String(item.status || ''))}`).join('、')}）`
+      : ''
+    lines.push(`验证：${validationStatusLabel(String(validation.status))}${detail}`)
+  }
+  if (typeof payload.retry_count === 'number' && payload.retry_count > 0) {
+    lines.push(`重试：${payload.retry_count} 次`)
+  }
+  const risks = Array.isArray(payload.remaining_risks) ? payload.remaining_risks.filter(Boolean).slice(0, 3) : []
+  if (risks.length > 0) {
+    lines.push(`风险：${risks.join('；')}`)
+  }
+  const nextSteps = Array.isArray(payload.next_steps) ? payload.next_steps.filter(Boolean).slice(0, 2) : []
+  if (nextSteps.length > 0) {
+    lines.push(`下一步：${nextSteps.join('；')}`)
+  }
+  return lines.join('\n')
 }
 
 export function createStreamEventHandler({ addMessage, setStreaming, setRunning, setCurReq, setTurnCount }: StreamEventOptions) {
@@ -217,6 +260,19 @@ export function createStreamEventHandler({ addMessage, setStreaming, setRunning,
           role: 'system',
           content: formatValidationSummary(payload),
           actions: [
+            { label: '查看验证', tab: 'diagnostics' },
+            { label: '查看变更', tab: 'changes' },
+          ],
+        })
+        break
+      }
+      case 'final_report': {
+        addMessage({
+          id: '',
+          role: 'system',
+          content: formatFinalReport(payload as FinalReportPayload),
+          actions: [
+            { label: '查看活动', tab: 'events' },
             { label: '查看验证', tab: 'diagnostics' },
             { label: '查看变更', tab: 'changes' },
           ],

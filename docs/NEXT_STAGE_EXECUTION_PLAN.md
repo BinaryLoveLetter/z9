@@ -35,6 +35,8 @@
 
 #### 4.1 复审当前任务证据链
 
+状态：2026-05-26 已完成第一轮复审，并修复主会话未展示结构化最终报告的问题。
+
 - 检查后端事件：`task.run`、`run.report`、`final_report`、tool events、validation events、permission events。
 - 检查前端展示：Run Details、Events、Changes、Review、Validation 跳转。
 - 输出缺口清单：哪些证据已有但没展示，哪些展示了但数据不稳定，哪些需要统一命名。
@@ -49,6 +51,21 @@
 - `go test -count=1 ./internal/app -run "TestHandleSessionEvents|TestHandleStart|TestFinalReport|TestRun"`
 - `npm run lint`
 - `npm run build`
+
+复审结果：
+
+- 已确认后端会为 Web run 生成稳定 `run_id`，并通过 `task_run` 和 `final_report` 事件写入 session events；`/api/session/events` 可在刷新后恢复 `task.run` 和 `run.report`。
+- 已确认 `final_report` 当前包含状态、摘要、验证结果、重试次数、剩余风险、下一步、意图/Goal、耗时和最多 12 个变更文件摘要。
+- 已确认 Events 面板会基于 `task.run` / `run.report` 构建 Run Details，并展示状态、验证概览、文件、风险和下一步。
+- 已确认聊天消息 action 能打开对应工作台面板，`openWorkbenchPanel` 会切到 Changes、Diagnostics、Events、Agents 等已有面板。
+- 本轮已修复主会话未处理 `final_report` 事件的问题：前端现在会把最终报告格式化为系统消息，并提供“查看活动 / 查看验证 / 查看变更”动作。
+
+剩余缺口：
+
+- Run Details 的验证区当前主要展示标题和状态，尚未完整展示命令、摘要和失败片段。
+- Run Details 的文件区当前主要展示路径，尚未完整展示文件类型、摘要和截断状态。
+- `Changes` 面板展示的是当前 Git diff，不是 run-scoped diff；多任务并发或任务后继续手工修改时，仍可能混淆当前任务证据和工作树现状。
+- session events 已持久化 run 状态和最终报告，但原始 tool / validation 时间线主要依赖实时 poll/SSE 和最终报告摘要，后续若要完整复盘需要扩展持久化范围或在 `run.report` 中带更完整摘要。
 
 #### 4.2 统一最终报告数据契约
 
