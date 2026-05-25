@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"os/exec"
+	"regexp"
 	"runtime"
 	"strings"
 	"time"
@@ -26,6 +27,8 @@ type Runner struct {
 	RunCommand   func(ctx context.Context, workingDir, command string) (string, error)
 	HTTPClient   *http.Client
 }
+
+var smokeAssetPathRE = regexp.MustCompile(`(?:src|href)="([^"]+\.(?:css|ico|js|png|svg))"`)
 
 func (r Runner) Run(ctx context.Context, defs []Definition, ids ...string) Checklist {
 	checklist := NewChecklist(defs)
@@ -123,6 +126,7 @@ func (r Runner) runHTTPSmoke(ctx context.Context) (string, error) {
 	}
 
 	var lines []string
+	var indexBody string
 	for _, path := range []string{"/ping", "/api/status"} {
 		status, body, err := smokeGET(ctx, client, parsed, path)
 		if err != nil {
@@ -136,7 +140,60 @@ func (r Runner) runHTTPSmoke(ctx context.Context) (string, error) {
 			return strings.Join(lines, "\n"), fmt.Errorf("/ping did not return ok")
 		}
 	}
+	status, body, err := smokeGET(ctx, client, parsed, "/")
+	if err != nil {
+		return strings.Join(lines, "\n"), err
+	}
+	lines = append(lines, fmt.Sprintf("/ -> %d", status))
+	if status < 200 || status >= 300 {
+		return strings.Join(lines, "\n"), fmt.Errorf("/ returned HTTP %d", status)
+	}
+	if !strings.Contains(strings.ToLower(body), "<html") {
+		return strings.Join(lines, "\n"), fmt.Errorf("/ did not return HTML")
+	}
+	indexBody = body
+
+	for _, path := range smokeAssetPaths(indexBody, 4) {
+		status, _, err := smokeGET(ctx, client, parsed, path)
+		if err != nil {
+			return strings.Join(lines, "\n"), err
+		}
+		lines = append(lines, fmt.Sprintf("%s -> %d", path, status))
+		if status < 200 || status >= 300 {
+			return strings.Join(lines, "\n"), fmt.Errorf("%s returned HTTP %d", path, status)
+		}
+	}
 	return strings.Join(lines, "\n"), nil
+}
+
+func smokeAssetPaths(html string, limit int) []string {
+	if limit <= 0 {
+		return nil
+	}
+	matches := smokeAssetPathRE.FindAllStringSubmatch(html, -1)
+	paths := make([]string, 0, min(len(matches), limit))
+	seen := map[string]struct{}{}
+	for _, match := range matches {
+		if len(match) < 2 {
+			continue
+		}
+		path := strings.TrimSpace(match[1])
+		if path == "" || strings.HasPrefix(path, "http://") || strings.HasPrefix(path, "https://") || strings.HasPrefix(path, "//") {
+			continue
+		}
+		if !strings.HasPrefix(path, "/") {
+			path = "/" + path
+		}
+		if _, ok := seen[path]; ok {
+			continue
+		}
+		seen[path] = struct{}{}
+		paths = append(paths, path)
+		if len(paths) >= limit {
+			break
+		}
+	}
+	return paths
 }
 
 func (r Runner) runVisionSmoke(ctx context.Context) (string, error) {

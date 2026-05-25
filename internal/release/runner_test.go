@@ -153,6 +153,15 @@ func TestRunnerHTTPSmokePasses(t *testing.T) {
 			fmt.Fprint(w, "ok")
 		case "/api/status":
 			fmt.Fprint(w, `{"ok":true}`)
+		case "/":
+			w.Header().Set("Content-Type", "text/html")
+			fmt.Fprint(w, `<html><head><link rel="stylesheet" href="/assets/app.css"></head><body><script src="/assets/app.js"></script></body></html>`)
+		case "/assets/app.css":
+			w.Header().Set("Content-Type", "text/css")
+			fmt.Fprint(w, `body{}`)
+		case "/assets/app.js":
+			w.Header().Set("Content-Type", "application/javascript")
+			fmt.Fprint(w, `console.log("ok")`)
 		default:
 			http.NotFound(w, r)
 		}
@@ -168,7 +177,7 @@ func TestRunnerHTTPSmokePasses(t *testing.T) {
 	if run.Status != StatusPassed {
 		t.Fatalf("expected smoke to pass, got %s summary=%q", run.Status, run.Summary)
 	}
-	if !strings.Contains(run.Summary, "/ping -> 200") || !strings.Contains(run.Summary, "/api/status -> 200") {
+	if !strings.Contains(run.Summary, "/ping -> 200") || !strings.Contains(run.Summary, "/api/status -> 200") || !strings.Contains(run.Summary, "/assets/app.js -> 200") {
 		t.Fatalf("unexpected smoke summary: %q", run.Summary)
 	}
 }
@@ -188,6 +197,32 @@ func TestRunnerHTTPSmokeFailsOnBadStatus(t *testing.T) {
 	run := checklist.Find("web-http-smoke")
 	if run == nil || run.Status != StatusFailed {
 		t.Fatalf("expected smoke to fail: %+v", run)
+	}
+}
+
+func TestRunnerHTTPSmokeFailsOnMissingStaticAsset(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/ping":
+			fmt.Fprint(w, "ok")
+		case "/api/status":
+			fmt.Fprint(w, `{"ok":true}`)
+		case "/":
+			fmt.Fprint(w, `<html><head><script src="/assets/missing.js"></script></head></html>`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer server.Close()
+
+	defs := []Definition{{ID: "web-http-smoke", Title: "Web smoke", Kind: KindAction, Description: "smoke"}}
+	checklist := Runner{SmokeBaseURL: server.URL, HTTPClient: server.Client()}.Run(context.Background(), defs)
+	run := checklist.Find("web-http-smoke")
+	if run == nil || run.Status != StatusFailed {
+		t.Fatalf("expected smoke to fail: %+v", run)
+	}
+	if !strings.Contains(run.Summary, "/assets/missing.js -> 404") {
+		t.Fatalf("expected missing asset in summary, got %q", run.Summary)
 	}
 }
 

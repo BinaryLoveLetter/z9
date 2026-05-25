@@ -1,4 +1,22 @@
 # Alaric - 开发进度
+### 2026-05-25 - 发布检查收口：Web 静态资源烟测
+#### Completed
+- 扩展 `web-http-smoke`，在 `/ping` 和 `/api/status` 之外增加 `/` 首页 HTML 检查。
+- 从首页 HTML 中抽取本地 JS/CSS/SVG/PNG/ICO 资源路径并抽样请求，能够发现首页可返回但静态资源 404 导致空白页的上线风险。
+- 更新 release checklist 描述和相关测试，包括静态资源缺失失败场景，以及 Web release handler 的 smoke fixture。
+
+#### Verification
+- `go test -run "TestRunnerHTTPSmoke|TestRunnerVisionSmoke" -count=1 ./internal/release`
+- `go test -run "TestHandleReleaseChecklistPostSelectedWebSmoke|TestNewTestHandlerLiveHTTPSmoke" -count=1 ./internal/app`
+- `go test -count=1 ./internal/release ./internal/app`
+- `go build ./...`
+- `git diff --check`
+
+#### Current position
+- release checklist 现在能验证后端基础接口、首页 HTML 和前端静态资源加载。下一步可以继续审查 `go-build` 是否需要生成最终二进制，或者做一次真实运行中的 release checklist 关键项烟测。
+
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或 private value。
 ### 2026-05-25 - 发布检查收口：Windows 命令执行兼容
 #### Completed
 - 修复 release runner 在 Windows 上用 `powershell.exe -Command` 执行 shell 命令的问题，改为 `cmd.exe /C`，兼容 release checklist 中的 `cd frontend && ...` 链式命令。

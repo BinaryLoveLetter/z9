@@ -65,6 +65,18 @@ func TestHandleReleaseChecklistPostSelectedWebSmoke(t *testing.T) {
 	mux.HandleFunc("/ping", func(w http.ResponseWriter, r *http.Request) {
 		w.Write([]byte("ok"))
 	})
+	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/":
+			w.Write([]byte(`<html><head><link rel="stylesheet" href="/assets/app.css"></head><body><script src="/assets/app.js"></script></body></html>`))
+		case "/assets/app.css":
+			w.Write([]byte(`body{}`))
+		case "/assets/app.js":
+			w.Write([]byte(`console.log("ok")`))
+		default:
+			http.NotFound(w, r)
+		}
+	})
 	server := httptest.NewServer(mux)
 	defer server.Close()
 

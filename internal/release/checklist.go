@@ -54,7 +54,7 @@ func DefaultDefinitions() []Definition {
 		{ID: "frontend-lint", Title: "Frontend lint", Kind: KindShell, Command: "cd frontend && npm run lint", Description: "Frontend lint baseline check.", Required: true},
 		{ID: "git-diff-check", Title: "Git diff check", Kind: KindShell, Command: "git diff --check", Description: "Whitespace and patch sanity check.", Required: true},
 		{ID: "secret-scan", Title: "Secret scan", Kind: KindAction, Description: "Scan the current diff for key-like secrets and direct credential values.", Required: true},
-		{ID: "web-http-smoke", Title: "Web HTTP smoke", Kind: KindAction, Description: "Verify the app responds on expected HTTP endpoints.", Required: true},
+		{ID: "web-http-smoke", Title: "Web HTTP smoke", Kind: KindAction, Description: "Verify HTTP endpoints, the Web index, and referenced static assets.", Required: true},
 		{ID: "web-vision-smoke", Title: "Web vision smoke", Kind: KindAction, Description: "Verify Web screenshot analysis returns a vision observation.", Required: false},
 	}
 }
