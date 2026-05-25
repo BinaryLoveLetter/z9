@@ -4,9 +4,9 @@
 
 - 当前日期：2026-05-25。
 - 当前阶段：Release Candidate 上线验收阶段。
-- 最新完成：新增 RC 上线验收矩阵，明确 P0/P1/P2 门禁、执行顺序和失败处理规则。
+- 最新完成：RC-P0-01 到 RC-P0-09 自动化门禁通过，覆盖工作树、Go short/full test、go vet、Go 构建、最终二进制、前端依赖、lint 和 embed 构建。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 下一步建议：按 `docs/RELEASE_CANDIDATE_ACCEPTANCE_MATRIX.md` 逐项执行 P0 门禁，优先验证构建、认证、真实 Provider、Workspace、Terminal、自动任务和 release checklist。
+- 下一步建议：继续执行 RC-P0-10 到 RC-P0-30，重点验证真实 Web 启动、认证、真实 Provider、Workspace、Terminal、自动任务、release checklist、日志和敏感信息扫描。
 
 ## 当前计划进度
 
@@ -25,6 +25,35 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-25 - RC P0 自动化门禁：构建、测试和前端 embed
+#### Completed
+- 执行 RC-P0-01 到 RC-P0-09 自动化门禁。
+- Go short test、Go full test、`go vet ./...` 和 `go build ./...` 均通过。
+- 使用系统临时目录构建最终 `alaric.exe`，产物存在且非空，未污染仓库根目录。
+- `frontend/` 下 `npm ci`、`npm run lint` 和 `npm run build:embed` 均通过；`build:embed` 后工作树无资源差异。
+- 更新 `docs/RELEASE_CANDIDATE_ACCEPTANCE_MATRIX.md`，标记 RC-P0-01 到 RC-P0-09 通过。
+- 更新 `docs/REMAINING.md`，将前端 lint warning 从历史 61 个修正为当前 2 个。
+
+#### Verification
+- `git status --short`
+- `go test -short -count=1 ./...`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `go build ./...`
+- `go build -o <系统临时目录>/alaric.exe ./cmd/alaric`
+- `npm ci`
+- `npm run lint`：0 errors，2 warnings。
+- `npm run build:embed`
+- `git diff --check`
+- staged diff 敏感信息扫描：未发现真实 API key、token、密码、cookie 或 Bearer value。
+
+#### Current position
+- RC-P0-01 到 RC-P0-09 已完成，P0 自动化构建与测试门禁通过。
+- 下一步继续 RC-P0-10 到 RC-P0-30：真实 Web 启动、认证、Provider、Workspace、Terminal、自动任务、release checklist、日志和敏感信息扫描。
+
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码、cookie 或 private value。
 
 ### 2026-05-25 - RC 上线验收矩阵建立
 #### Completed

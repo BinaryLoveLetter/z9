@@ -9,6 +9,7 @@
 - 模块化拆分计划：7/7 阶段已完成。
 - 真实运行 smoke：Web 主链路、认证、Workspace 保存冲突保护、release checklist、Terminal WebSocket 和默认工作台渲染已通过一轮本地验证。
 - 当前策略：冻结大功能和大拆分，只处理影响正常使用、安全、数据一致性、发布可复现性的事项。
+- RC 自动化门禁进度：2026-05-25 已通过 RC-P0-01 到 RC-P0-09。
 - 凭据规则：真实 API key、token、密码、cookie、Bearer value 不写入仓库、截图、日志或提交记录。
 
 ## 状态标记
@@ -37,15 +38,15 @@
 
 | ID | 领域 | 验收动作 | 通过标准 | 证据 | 状态 |
 |---|---|---|---|---|---|
-| RC-P0-01 | 工作树 | 执行 `git status --short` | 没有未提交源码、文档、构建产物或临时文件 | 命令输出 | 待执行 |
-| RC-P0-02 | Go 测试 | 执行 `go test -short -count=1 ./...` | 全部通过，无 panic、data race 提示或包级失败 | 命令输出 | 待执行 |
-| RC-P0-03 | Go 全量测试 | 执行 `go test -count=1 ./...` | 全部通过 | 命令输出 | 待执行 |
-| RC-P0-04 | Go 静态检查 | 执行 `go vet ./...` | 无错误输出 | 命令输出 | 待执行 |
-| RC-P0-05 | Go 构建 | 执行 `go build ./...` | 所有包可编译 | 命令输出 | 待执行 |
-| RC-P0-06 | 最终二进制 | 执行 `go build -o alaric.exe ./cmd/alaric` 或发布构建脚本 | 产物存在、非空、可启动 | 命令输出与启动结果 | 待执行 |
-| RC-P0-07 | 前端依赖 | 在 `frontend/` 执行 `npm ci` | 依赖可复现安装 | 命令输出 | 待执行 |
-| RC-P0-08 | 前端 lint | 执行 `npm run lint` | 无阻断错误；若仍有 warning，记录数量和类型 | 命令输出 | 待执行 |
-| RC-P0-09 | 前端 embed 构建 | 执行 `npm run build:embed` | `frontend/dist` 与 Go embed 资源同步成功 | 命令输出 | 待执行 |
+| RC-P0-01 | 工作树 | 执行 `git status --short` | 没有未提交源码、文档、构建产物或临时文件 | 命令输出 | 通过 |
+| RC-P0-02 | Go 测试 | 执行 `go test -short -count=1 ./...` | 全部通过，无 panic、data race 提示或包级失败 | 命令输出 | 通过 |
+| RC-P0-03 | Go 全量测试 | 执行 `go test -count=1 ./...` | 全部通过 | 命令输出 | 通过 |
+| RC-P0-04 | Go 静态检查 | 执行 `go vet ./...` | 无错误输出 | 命令输出 | 通过 |
+| RC-P0-05 | Go 构建 | 执行 `go build ./...` | 所有包可编译 | 命令输出 | 通过 |
+| RC-P0-06 | 最终二进制 | 执行 `go build -o alaric.exe ./cmd/alaric` 或发布构建脚本 | 产物存在、非空、可启动 | 命令输出与启动结果 | 通过 |
+| RC-P0-07 | 前端依赖 | 在 `frontend/` 执行 `npm ci` | 依赖可复现安装 | 命令输出 | 通过 |
+| RC-P0-08 | 前端 lint | 执行 `npm run lint` | 无阻断错误；若仍有 warning，记录数量和类型 | 命令输出 | 通过（2 warnings，非阻断） |
+| RC-P0-09 | 前端 embed 构建 | 执行 `npm run build:embed` | `frontend/dist` 与 Go embed 资源同步成功 | 命令输出 | 通过 |
 | RC-P0-10 | Web 启动 | 启动 `alaric.exe --web` | 服务在本机地址启动，`/ping` 返回 200 | 浏览器或 HTTP 输出 | 待执行 |
 | RC-P0-11 | 认证门禁 | 未认证访问受保护 API | 返回 401，不允许 query token 绕过 | HTTP 输出 | 待执行 |
 | RC-P0-12 | 登录会话 | 使用本机 token 登录 Web | 设置 HttpOnly cookie，cookie 认证可访问 `/api/status` | HTTP 输出 | 待执行 |
@@ -75,7 +76,7 @@
 | RC-P1-01 | Agent Review | 对包含二进制或大文件的 diff 做 review/apply | 二进制和大文件被跳过或安全提示，不尝试当文本应用 | 避免损坏文件 | 待执行 |
 | RC-P1-02 | 编辑器冲突提示 | 后端返回 409 时观察前端行为 | 用户能看到冲突提示，并可选择刷新或保留内容 | 避免覆盖用户修改 | 待执行 |
 | RC-P1-03 | Model Effort | 切换 effort 配置并调用支持模型 | 支持时传参生效，不支持时有兼容降级 | 模型行为不符合用户预期 | 待执行 |
-| RC-P1-04 | 前端 warning | 执行 `npm run lint` 并统计 warning | warning 数量清楚，确认不包含潜在运行时 bug | 技术债继续累积 | 待执行 |
+| RC-P1-04 | 前端 warning | 执行 `npm run lint` 并统计 warning | warning 数量清楚，确认不包含潜在运行时 bug | 技术债继续累积 | 待处理：当前 2 个 warning |
 | RC-P1-05 | 构建脚本 | 检查发布脚本是否使用 `npm ci` | 发布构建依赖安装可复现 | 本地和发布环境不一致 | 待执行 |
 | RC-P1-06 | 视觉能力 | 上传截图或使用截图分析能力 | 有视觉模型时能分析；无视觉模型时明确降级 | 用户误以为图片一定可理解 | 待执行 |
 | RC-P1-07 | 桌面能力 | 检查 Desktop 状态和不可用提示 | 能力可用时有审计记录；不可用时不误导用户 | 桌面自动化安全边界不清 | 待执行 |

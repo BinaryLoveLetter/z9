@@ -26,5 +26,5 @@
 | 3 | 快捷键自定义面板 | 键位映射表 + 冲突检测 |
 | 4 | Agent Review 二进制/大文件 | worktree diff 跳过 binary/>500KB |
 | 5 | React 编辑器并发冲突保护 | base_hash 已传，无用户提示 |
-| 6 | 前端 lint warning 清 0 | 当前 61 warnings（全部预存） |
+| 6 | 前端 lint warning 清 0 | 当前 2 warnings，均为 React effect 同步 setState 规则提示 |
 | 7 | 发布脚本用 npm ci | build.bat/sh 仍用 npm install |
