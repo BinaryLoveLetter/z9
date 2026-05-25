@@ -4186,3 +4186,17 @@
 - 当前无此认证迁移计划内剩余项；后续可选优化是为登录门禁增加更完整的错误状态和审计日志，但不影响正常使用闭环。
 #### Secret handling
 - 本轮未写入任何真实 API key、token、密码或 private value。
+
+### 2026-05-25 - 巨石文件拆分策划文档
+#### Completed
+- 新增 `docs/MODULE_DECOMPOSITION_PLAN.md`，记录后续模块化拆分目标、执行原则、阶段顺序、每阶段文件边界、验证命令、完成定义和回滚策略。
+- 将拆分计划加入 `docs/INDEX.md` 的 Active Plans，后续可直接按阶段执行。
+- 本轮仅保存策划文档，没有修改业务代码。
+#### Verification
+- `git diff --check`
+- 文档差异敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+#### Current position
+- 模块化拆分进入可执行计划阶段；推荐下一步从阶段一 `internal/app/web_test.go` 按功能域拆分开始。
+- 当前计划 0/7 阶段已执行，7 个阶段待推进。
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或 private value。
