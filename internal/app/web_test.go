@@ -2374,6 +2374,28 @@ func TestSecurityHeadersUseStrictDefaultCSP(t *testing.T) {
 	}
 }
 
+func TestRateLimitRequestsRejectsExcessAPIRequests(t *testing.T) {
+	handler := rateLimitRequests(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	for i := 0; i < webRateLimitMaxBurst; i++ {
+		req := httptest.NewRequest(http.MethodGet, "/api/status", nil)
+		req.RemoteAddr = "198.51.100.10:1234"
+		rr := httptest.NewRecorder()
+		handler.ServeHTTP(rr, req)
+		if rr.Code != http.StatusNoContent {
+			t.Fatalf("request %d should pass, got %d", i, rr.Code)
+		}
+	}
+	req := httptest.NewRequest(http.MethodGet, "/api/status", nil)
+	req.RemoteAddr = "198.51.100.10:1234"
+	rr := httptest.NewRecorder()
+	handler.ServeHTTP(rr, req)
+	if rr.Code != http.StatusTooManyRequests {
+		t.Fatalf("expected 429 after burst, got %d", rr.Code)
+	}
+}
+
 func hmacSHA256Hex(secret string, body []byte) string {
 	mac := hmac.New(sha256.New, []byte(secret))
 	mac.Write(body)
@@ -5505,7 +5527,9 @@ func TestHandleAgentAbortWritesGovernanceEvent(t *testing.T) {
 	if !ok {
 		t.Fatalf("expected map data, got %T", events[0].Data)
 	}
-	if data["status"] != string(types.AgentThreadAborted) || !strings.Contains(fmt.Sprint(data["failure_summary"]), "用户手动中断") {
+	if data["status"] != string(types.AgentThreadAborted) ||
+		data["reason"] != "user aborted" ||
+		!strings.Contains(fmt.Sprint(data["failure_summary"]), "user aborted") {
 		t.Fatalf("unexpected abort event data: %#v", data)
 	}
 }
@@ -5526,8 +5550,8 @@ func TestHandleAgentRunMissingTask(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/api/agent/run", strings.NewReader(body))
 	rr := httptest.NewRecorder()
 	srv.handleAgentRun(rr, req)
-	if rr.Code != http.StatusOK {
-		t.Fatalf("expected 200, got %d", rr.Code)
+	if rr.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d", rr.Code)
 	}
 	var resp map[string]any
 	json.NewDecoder(rr.Body).Decode(&resp)
@@ -5545,10 +5569,13 @@ func TestHandleAgentRunNoApp(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/api/agent/run", strings.NewReader(body))
 	rr := httptest.NewRecorder()
 	srv.handleAgentRun(rr, req)
+	if rr.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected 503, got %d", rr.Code)
+	}
 	var resp map[string]any
 	json.NewDecoder(rr.Body).Decode(&resp)
-	if resp["ok"] != false || resp["error"] != "app not available" {
-		t.Fatalf("expected app not available, got %#v", resp)
+	if resp["ok"] != false || resp["error"] != "agent runtime is not available" {
+		t.Fatalf("expected agent runtime unavailable, got %#v", resp)
 	}
 }
 
@@ -5755,6 +5782,9 @@ func TestHandleAgentRunGovernanceRejection(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/api/agent/run", strings.NewReader(body))
 	rr := httptest.NewRecorder()
 	srv.handleAgentRun(rr, req)
+	if rr.Code != http.StatusConflict {
+		t.Fatalf("expected 409, got %d body=%s", rr.Code, rr.Body.String())
+	}
 
 	var resp struct {
 		OK         bool               `json:"ok"`
@@ -5765,8 +5795,8 @@ func TestHandleAgentRunGovernanceRejection(t *testing.T) {
 	if resp.OK {
 		t.Fatalf("expected ok=false for rejection, got %#v", resp)
 	}
-	if !strings.Contains(resp.Error, "agents") {
-		t.Fatalf("expected agents error, got: %s", resp.Error)
+	if resp.Error != "agent governance limit reached" {
+		t.Fatalf("expected generic governance error, got: %s", resp.Error)
 	}
 	if resp.Governance.ActiveAgents != 4 || resp.Governance.RunningThreads != 4 {
 		t.Fatalf("unexpected governance counts: active=%d running=%d", resp.Governance.ActiveAgents, resp.Governance.RunningThreads)

@@ -39,7 +39,19 @@ export function writeJSON<T>(key: string, value: T): void {
 }
 
 export function readAuthToken(): string {
-  return readString(AUTH_TOKEN_KEY)
+  try {
+    const current = sessionStorage.getItem(AUTH_TOKEN_KEY)
+    if (current) return current
+    const legacy = localStorage.getItem(AUTH_TOKEN_KEY)
+    if (legacy) {
+      sessionStorage.setItem(AUTH_TOKEN_KEY, legacy)
+      localStorage.removeItem(AUTH_TOKEN_KEY)
+      return legacy
+    }
+  } catch {
+    return ''
+  }
+  return ''
 }
 
 export function parseJSON<T>(raw: string, fallback: T): T {

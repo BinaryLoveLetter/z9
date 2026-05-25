@@ -13,6 +13,20 @@ import (
 	"github.com/google/uuid"
 )
 
+func writeAgentError(w http.ResponseWriter, status int, userMessage string, err error) {
+	if status == 0 {
+		status = http.StatusInternalServerError
+	}
+	if userMessage == "" {
+		userMessage = "agent request failed"
+	}
+	if err != nil {
+		log.Printf("[web_agent] %s: %v", userMessage, err)
+	}
+	w.WriteHeader(status)
+	json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": userMessage})
+}
+
 func (s *webServer) handleAgentThreads(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	if r.Method != http.MethodGet {
@@ -21,16 +35,16 @@ func (s *webServer) handleAgentThreads(w http.ResponseWriter, r *http.Request) {
 	}
 	sessionID := strings.TrimSpace(r.URL.Query().Get("session_id"))
 	if sessionID == "" {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "session_id required"})
+		writeAgentError(w, http.StatusBadRequest, "session_id required", nil)
 		return
 	}
 	if s.app == nil || s.app.DB == nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "db not available"})
+		writeAgentError(w, http.StatusServiceUnavailable, "agent storage is not available", nil)
 		return
 	}
 	threads, err := s.app.DB.ListAgentThreads(sessionID)
 	if err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
+		writeAgentError(w, http.StatusInternalServerError, "failed to list agent threads", err)
 		return
 	}
 	if threads == nil {
@@ -52,23 +66,24 @@ func (s *webServer) handleAgentAbort(w http.ResponseWriter, r *http.Request) {
 	}
 	var body req
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "invalid json"})
+		writeAgentError(w, http.StatusBadRequest, "invalid json", err)
 		return
 	}
 	body.ThreadID = strings.TrimSpace(body.ThreadID)
 	body.SessionID = strings.TrimSpace(body.SessionID)
 	body.AgentThreadID = strings.TrimSpace(body.AgentThreadID)
 	if body.ThreadID == "" {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "thread_id required"})
+		writeAgentError(w, http.StatusBadRequest, "thread_id required", nil)
 		return
 	}
 	if s.app == nil || s.app.DB == nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "db not available"})
+		writeAgentError(w, http.StatusServiceUnavailable, "agent storage is not available", nil)
 		return
 	}
 	thread, _ := s.app.DB.GetAgentThread(body.ThreadID)
-	if err := s.app.DB.UpdateAgentThreadStatus(body.ThreadID, types.AgentThreadAborted, "", "用户手动中断"); err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
+	reason := "user aborted"
+	if err := s.app.DB.UpdateAgentThreadStatus(body.ThreadID, types.AgentThreadAborted, "", reason); err != nil {
+		writeAgentError(w, http.StatusInternalServerError, "agent request failed", err)
 		return
 	}
 	sessionID := body.SessionID
@@ -81,7 +96,7 @@ func (s *webServer) handleAgentAbort(w http.ResponseWriter, r *http.Request) {
 			agentThreadID = thread.ThreadID
 		}
 	}
-	summary := s.appendAgentAbortEvent(sessionID, agentThreadID, "用户手动中断")
+	summary := s.appendAgentAbortEvent(sessionID, agentThreadID, reason)
 	resp := map[string]any{"ok": true, "action": "aborted", "thread_id": body.ThreadID}
 	if summary != "" {
 		resp["summary"] = summary
@@ -132,20 +147,20 @@ func (s *webServer) handleAgentRun(w http.ResponseWriter, r *http.Request) {
 	}
 	var body reqBody
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "invalid json"})
+		writeAgentError(w, http.StatusBadRequest, "invalid json", err)
 		return
 	}
 	body.SessionID = strings.TrimSpace(body.SessionID)
 	body.Task = strings.TrimSpace(body.Task)
 	if body.Task == "" {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "task required"})
+		writeAgentError(w, http.StatusBadRequest, "task required", nil)
 		return
 	}
 	if len(body.Roles) == 0 {
 		body.Roles = []string{"worker", "reviewer"}
 	}
 	if s.app == nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "app not available"})
+		writeAgentError(w, http.StatusServiceUnavailable, "agent runtime is not available", nil)
 		return
 	}
 
@@ -155,11 +170,13 @@ func (s *webServer) handleAgentRun(w http.ResponseWriter, r *http.Request) {
 		AgentCount:        governance.ActiveAgents + len(body.Roles),
 		ToolCallsPerAgent: s.maxToolCallsPerTurn(),
 	}); err != nil {
+		w.WriteHeader(http.StatusConflict)
 		json.NewEncoder(w).Encode(map[string]any{
 			"ok":         false,
-			"error":      err.Error(),
+			"error":      "agent governance limit reached",
 			"governance": governance,
 		})
+		log.Printf("[web_agent] governance rejected agent run: %v", err)
 		return
 	}
 
@@ -174,7 +191,7 @@ func (s *webServer) handleAgentRun(w http.ResponseWriter, r *http.Request) {
 
 	defaultProvider, err := s.app.MultiProvider.Default()
 	if err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
+		writeAgentError(w, http.StatusServiceUnavailable, "agent provider is not available", err)
 		return
 	}
 
@@ -195,8 +212,7 @@ func (s *webServer) handleAgentRun(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	permChecker := s.app.PermissionEngine
-
-	// 检查是否包含 coordinator — 走串行编排链路
+	// 检查是否包含 coordinator，决定是否走串行编排链路。
 	hasCoordinator := false
 	for _, role := range body.Roles {
 		if role == "coordinator" {
@@ -206,7 +222,6 @@ func (s *webServer) handleAgentRun(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if hasCoordinator {
-		// 串行链路: coordinator → workers → reviewer，后台 goroutine 执行
 		parentThreadID := fmt.Sprintf("run-%s", uuid.New().String()[:8])
 		if s.app.DB != nil {
 			s.app.DB.AppendSessionEvent(&types.SessionEvent{
@@ -227,7 +242,7 @@ func (s *webServer) handleAgentRun(w http.ResponseWriter, r *http.Request) {
 				defaultProvider, allTools, sessionID, body.Task,
 				maxTurns, maxToolCalls, permMode, permChecker,
 			)
-			// 收集所有结果并写入摘要事件
+			// 收集所有结果并写入摘要事件。
 			var allResults []agent.AgentResult
 			if run.Coordinator != nil {
 				allResults = append(allResults, *run.Coordinator)
@@ -273,15 +288,14 @@ func (s *webServer) handleAgentRun(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(resp)
 		return
 	}
-
-	// 原有并行 fan-out 链路（无 coordinator 时）
+	// 并行 fan-out 链路：无 coordinator 时按角色生成任务。
 	tasks := make([]string, len(body.Roles))
 	for i, role := range body.Roles {
 		switch role {
 		case "reviewer":
-			tasks[i] = "审查以下任务的执行结果:" + body.Task
+			tasks[i] = "Review task: " + body.Task
 		default:
-			tasks[i] = "执行以下任务:" + body.Task
+			tasks[i] = "Execute task: " + body.Task
 		}
 	}
 	parentThreadID := fmt.Sprintf("run-%s", uuid.New().String()[:8])
@@ -306,8 +320,7 @@ func (s *webServer) handleAgentRun(w http.ResponseWriter, r *http.Request) {
 		}); err != nil {
 			log.Printf("[web] record agent run event failed: %v", err)
 		}
-
-		// 后台收集器：等待所有子线程完成后写入摘要事件
+		// 后台收集器：等待子线程完成后写入摘要事件。
 		go func(sessionID, parentID string, task string, roles []string, sts []*agent.State, gov webAgentGovernance) {
 			collectPolicy := agent.DefaultGovernancePolicy(maxToolCalls)
 			collectTimeout := time.Duration(collectPolicy.MaxDurationSeconds) * time.Second
@@ -405,7 +418,7 @@ func (s *webServer) handleAgentRun(w http.ResponseWriter, r *http.Request) {
 									}
 									if th.Status == types.AgentThreadPending || th.Status == types.AgentThreadRunning {
 										ar.Status = types.AgentThreadStopped
-										ar.Error = "收集超时，Agent 状态未确定"
+										ar.Error = "agent collection timed out"
 									}
 									results = append(results, ar)
 									break
@@ -450,7 +463,8 @@ func (s *webServer) handleAgentRun(w http.ResponseWriter, r *http.Request) {
 		"governance":  governance,
 	}
 	if runErr != nil {
-		resp["error"] = runErr.Error()
+		resp["warning"] = "some agent threads failed to start"
+		log.Printf("[web_agent] spawn parallel returned error: %v", runErr)
 	}
 
 	type threadSummary struct {

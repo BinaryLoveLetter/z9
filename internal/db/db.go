@@ -258,6 +258,9 @@ func (db *DB) migrate() error {
 }
 
 func (db *DB) ensureColumn(table, column, definition string) error {
+	if !safeSQLIdent(table) || !safeSQLIdent(column) || !safeSQLColumnDefinition(definition) {
+		return fmt.Errorf("unsafe schema migration identifier")
+	}
 	rows, err := db.conn.Query(fmt.Sprintf("PRAGMA table_info(%s)", table))
 	if err != nil {
 		return err
@@ -287,6 +290,31 @@ func (db *DB) ensureColumn(table, column, definition string) error {
 		return fmt.Errorf("add column %s.%s failed: %w", table, column, err)
 	}
 	return nil
+}
+
+func safeSQLIdent(value string) bool {
+	if value == "" {
+		return false
+	}
+	for i, r := range value {
+		if r == '_' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || i > 0 && r >= '0' && r <= '9' {
+			continue
+		}
+		return false
+	}
+	return true
+}
+
+func safeSQLColumnDefinition(definition string) bool {
+	if strings.TrimSpace(definition) == "" || strings.ContainsAny(definition, ";'\"`") || strings.Contains(definition, "--") || strings.Contains(definition, "/*") {
+		return false
+	}
+	for _, part := range strings.Fields(definition) {
+		if !safeSQLIdent(part) && part != "(" && part != ")" {
+			return false
+		}
+	}
+	return true
 }
 
 func (db *DB) ensureTrigramFTSMessageColumns() error {

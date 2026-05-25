@@ -3942,3 +3942,23 @@
 - 剩余可优化项：后续可删除或归档 legacy `chat_page_fallback.html` 及其大量历史页面测试，但这属于体积/维护性优化，不再影响当前运行时安全闭环。
 #### Secret handling
 - 本轮未写入任何真实 API key、token、密码或 private value。
+
+### 2026-05-25 - 安全收口：Agent API、迁移 SQL 与限流
+#### Completed
+- 修复数据库 schema migration 的危险 SQL 拼接模式：`ensureColumn` 对 table、column 和 column definition 增加白名单校验，并补充恶意输入拒绝测试。
+- 收口 Agent API 错误响应：不再把内部 `err.Error()` 直接返回给前端，错误细节仅写入日志；缺参、运行时不可用和治理拒绝分别返回 400、503、409。
+- 新增 `/api/` 基础 per-IP 限流中间件，超出窗口限制返回 429，降低暴力请求和误用风险。
+- 将认证 token 的常规读取从 `localStorage` 切换到 `sessionStorage`，保留一次性 legacy 迁移并删除旧 localStorage token。
+- 清理正式前端源码中的一处 `innerHTML` 错误提示写法，改为 `textContent`；legacy `chat_page_fallback.html` 仅保留历史兼容用途，运行时已不再作为 fallback 输出。
+#### Verification
+- `npm run build:embed`
+- `go test -run "TestEnsureColumnRejectsUnsafeMigrationInput|TestHandleAgentAbortWritesGovernanceEvent|TestHandleAgentRunMissingTask|TestHandleAgentRunNoApp|TestHandleAgentRunGovernanceRejection|TestRateLimitRequestsRejectsExcessAPIRequests" -count=1 ./internal/db ./internal/app`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+- 差异敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+#### Current position
+- 用户指出的安全项 14-18 已完成一轮实修和全量复检；API 状态码、错误脱敏、限流、认证 token 存储和 SQL 迁移输入校验已进入可上线收口状态。
+- 剩余未完成项：19 goroutine panic recovery、20 legacy fallback 页面 `innerHTML` 维护债、21 结构化日志与 requestId 追踪。
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或 private value。

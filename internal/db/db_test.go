@@ -35,6 +35,24 @@ func TestConnectAndCreateSession(t *testing.T) {
 	}
 }
 
+func TestEnsureColumnRejectsUnsafeMigrationInput(t *testing.T) {
+	database, err := Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+
+	if err := database.ensureColumn("goals; DROP TABLE sessions", "safe_column", "TEXT"); err == nil {
+		t.Fatalf("expected unsafe table name to be rejected")
+	}
+	if err := database.ensureColumn("goals", "bad_column; DROP TABLE sessions", "TEXT"); err == nil {
+		t.Fatalf("expected unsafe column name to be rejected")
+	}
+	if err := database.ensureColumn("goals", "safe_column", "TEXT; DROP TABLE sessions"); err == nil {
+		t.Fatalf("expected unsafe definition to be rejected")
+	}
+}
+
 func TestGetSession(t *testing.T) {
 	tmpDir := t.TempDir()
 	db, _ := Connect(tmpDir)

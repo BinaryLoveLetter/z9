@@ -99,7 +99,7 @@ export default function TerminalPanel() {
       connect()
     }).catch(() => {
       if (containerRef.current) {
-        containerRef.current.innerHTML = '<div style="color:var(--red);padding:12px;font-size:13px">终端模块加载失败，请检查网络连接后刷新页面</div>'
+        containerRef.current.textContent = '终端模块加载失败，请检查网络连接后刷新页面'
       }
     })
   }, [terminalVisible, connect])
