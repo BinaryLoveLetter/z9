@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-26。
 - 当前阶段：Release Candidate 上线验收阶段。
-- 最新完成：Codex 差距补齐阶段二 GitHub / PR 闭环第七切片已完成；Agent 面板新增 PR 写入审批折叠入口，可预览 PR 更新、PR 普通评论和行内 review comment 回复，二次确认后才调用 `confirm=true` 远端写入。此前阶段二的 GitHub 状态预检、PR dry-run、CI checks 只读查询、PR comments 只读拉取、评论转本地执行入口、评论待办前端入口和后端写入审批均已完成。
+- 最新完成：桌面能力闭环复审已完成；当前已有 Windows 桌面服务、`desktop` tool、`/api/status` 能力声明、Health 面板展示、只读观测、截图分析、低风险输入审批、敏感窗口/进程拒绝、动作后观测、审计事件和断路器保护。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 待办暂缓：RC-P1-07 桌面能力仍暂缓。
-- 下一步建议：阶段二 GitHub / PR 产品闭环已收口；继续推进时建议进入阶段三桌面能力闭环，或做一轮真实 GitHub dry-run/confirm 人工验收。
+- 待办暂缓：RC-P1-07 桌面能力不再是纯待办，基础闭环已完成；剩余为真实 Windows smoke 和人工验收记录。
+- 下一步建议：继续做真实 Windows 桌面 smoke（截图、当前窗口读取、拒绝未审批输入、审批后低风险输入、敏感窗口拒绝），或进入阶段四任务可视化/阶段六环境复现。
 
 ## 当前计划进度
 
@@ -26,6 +26,22 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-26 - 桌面能力闭环复审与状态校正
+#### Completed
+- 复核 `internal/desktop`、`internal/tools/desktop.go`、`internal/app/web_desktop.go`、`internal/app/web_status.go`、`frontend/src/components/inspector/DesktopStatus.tsx` 和 `internal/harness/desktop_evidence.go`，确认桌面能力已经不是纯方案或底层模块。
+- 当前闭环包含：Windows 桌面能力声明、窗口列表、当前窗口、截图、截图分析、焦点切换、点击、输入、快捷键、滚动、等待、动作后截图/视觉分析、Health 面板状态展示、审批策略、危险快捷键拒绝、敏感进程/窗口拒绝、审计证据和连续失败断路器。
+- 修正项目状态口径：`RC-P1-07 桌面能力` 基础闭环已完成，剩余为真实 Windows smoke 和人工验收记录，不再标记为“仍暂缓”。
+
+#### Verification
+- `go test -count=1 ./internal/desktop ./internal/tools ./internal/app ./internal/harness`
+
+#### Current position
+- Codex 差距补齐阶段三桌面能力已完成基础工程闭环；计划内仍需要一轮真实桌面 smoke 作为发布前人工验收凭据。
+- 阶段一真实长任务闭环、阶段二 GitHub / PR 产品闭环和阶段三桌面基础闭环均已收口；后续建议优先推进阶段四任务可视化或阶段六项目接入 smoke/发布包验收。
+
+#### Secret handling
+- 本轮只复核代码并更新状态文档，未写入任何真实 API key、token、密码、cookie、Bearer value 或 private value。
 
 ### 2026-05-26 - Codex 差距补齐阶段二切片：PR 写入审批前端入口
 #### Completed
