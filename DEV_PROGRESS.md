@@ -4219,3 +4219,24 @@
 - 下一步推荐阶段二：拆分 `internal/db/db.go`，按 migration、session、message、goal、vault、usage、search、chronicle 等领域拆文件。
 #### Secret handling
 - 本轮未写入任何真实 API key、token、密码或 private value。
+
+### 2026-05-25 - 模块化拆分阶段二：DB 层按领域拆分
+#### Completed
+- 将原 `internal/db/db.go` 拆分为同 package 领域文件：`migrations.go`、`sessions.go`、`messages.go`、`goals.go`、`events.go`、`agent_threads.go`、`environment_profiles.go`、`vault.go`、`usage.go`、`search.go`、`write.go`、`chronicle.go` 和 `scan_helpers.go`。
+- `internal/db/db.go` 现在只保留 `DB`、`Connect`、`Close` 和 `Conn` 等连接入口。
+- 保持 SQL、migration 顺序、导出方法签名和 package 边界不变，仅做函数块移动和 import 整理。
+- 更新 `docs/MODULE_DECOMPOSITION_PLAN.md`，标记阶段二完成，阶段三到阶段七待执行。
+#### Verification
+- `goimports` 整理 `internal/db/*.go`。
+- `go test -count=1 ./internal/db`
+- `go test -count=1 ./internal/app`
+- `go test -count=1 ./internal/db ./internal/app`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+#### Current position
+- 模块化拆分计划已完成 2/7 阶段。
+- 下一步推荐阶段三：拆分 `internal/app/app.go`，按 harness、tools、vision、hooks、skills、goals、services、recommendations、automation 和 CLI 接线拆文件。
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或 private value。

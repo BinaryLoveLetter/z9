@@ -75,7 +75,7 @@ git diff --check
 
 ## 阶段二：拆分 `internal/db/db.go`
 
-状态：待执行。
+状态：已完成。
 
 ### 目标
 
@@ -293,7 +293,7 @@ git diff --check
 ## 推荐执行顺序
 
 1. 阶段一：拆 `web_test.go`。已完成。
-2. 阶段二：拆 `db.go`。
+2. 阶段二：拆 `db.go`。已完成。
 3. 阶段三：拆 `app.go`。
 4. 阶段四：拆 `harness.go`。
 5. 阶段五：拆 `tui.go`。
