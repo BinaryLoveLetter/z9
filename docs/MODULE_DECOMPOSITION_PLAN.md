@@ -288,7 +288,7 @@ git diff --check
 
 ## 阶段七：文档归档
 
-状态：待执行。
+状态：已完成。
 
 ### 目标
 
@@ -300,6 +300,8 @@ git diff --check
 - 旧记录移动到 `docs/archive/progress-2026-05.md`。
 - `docs/development-log.md` 继续作为完整历史日志，但不作为日常入口。
 - `docs/INDEX.md` 明确哪些是 active plan，哪些是 historical plan。
+
+实际执行时新增 `docs/archive/progress-2026-05.md` 保存归档前完整 `DEV_PROGRESS.md` 历史内容；根目录 `DEV_PROGRESS.md` 收敛为当前状态、阶段进度、历史入口和最近记录；`docs/INDEX.md` 更新为中文文档入口，并区分当前计划、已完成计划、技术资料和项目日志。
 
 ### 约束
 
@@ -315,7 +317,7 @@ git diff --check
 4. 阶段四：拆 `harness.go`。已完成。
 5. 阶段五：拆 `tui.go`。已完成。
 6. 阶段六：拆 goal/config/前端 HealthTab。已完成。
-7. 阶段七：归档文档。
+7. 阶段七：归档文档。已完成。
 
 ## 每阶段完成定义
 

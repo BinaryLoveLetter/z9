@@ -1,38 +1,42 @@
-# Alaric Documentation Index
+# Alaric 文档索引
 
-## User Entry Points
+## 用户入口
 
-- [README](../README.md): quick start, build commands, launch commands, and common entry points.
-- [USER_TEST_GUIDE](USER_TEST_GUIDE.md): full user workflow and release-readiness test guide.
+- [README](../README.md)：快速开始、构建命令、启动命令和常用入口。
+- [USER_TEST_GUIDE](USER_TEST_GUIDE.md)：完整用户工作流和发布就绪测试指南。
 
-## Active Plans
+## 当前计划
 
-- [ENGINEERING_CLOSURE_PLAN](ENGINEERING_CLOSURE_PLAN.md): 上线前工程收口计划，覆盖 `web.go` 拆分、根目录产物清理、工作树收口和计划文档归档。
-- [MODULE_DECOMPOSITION_PLAN](MODULE_DECOMPOSITION_PLAN.md): 巨石文件拆分与模块化执行方案，后续按阶段拆分 `web_test.go`、`db.go`、`app.go`、`harness.go` 和 `tui.go`。
-- [NEXT_OPTIMIZATION_EXECUTION_PLAN](NEXT_OPTIMIZATION_EXECUTION_PLAN.md): current optimization execution order.
-- [OPTIMIZATION_EXECUTION_PLAN](OPTIMIZATION_EXECUTION_PLAN.md): full optimization plan.
-- [REMAINING](REMAINING.md): remaining task list.
-- [ROADMAP](ROADMAP.md): roadmap notes.
+- [ENGINEERING_CLOSURE_PLAN](ENGINEERING_CLOSURE_PLAN.md)：上线前工程收口计划。
+- [REMAINING](REMAINING.md)：当前剩余任务列表。
+- [ROADMAP](ROADMAP.md)：路线图记录。
 
-## Technical Notes
+## 已完成计划
 
-- [comparison](comparison.md): comparison with Claude Code and Codex.
-- [codex-feature-comparison-2026-05-23](codex-feature-comparison-2026-05-23.md): 当前 Alaric 与 OpenAI Codex 的功能对齐、差距和优先补齐方案。
-- [codex-like-orchestration-plan](codex-like-orchestration-plan.md): 少 UI、强编排的 Codex-like 优化方案。
-- [desktop-automation-capability-plan](desktop-automation-capability-plan.md): 让智能体安全观察和操作本地桌面软件的分阶段方案。
-- [benchmark-5-projects](benchmark-5-projects.md): benchmark notes.
-- [frontend-redesign-plans](frontend-redesign-plans.md): frontend redesign and refactor notes.
-- [memory-improvements](memory-improvements.md): memory system improvement notes.
+- [MODULE_DECOMPOSITION_PLAN](MODULE_DECOMPOSITION_PLAN.md)：巨石文件拆分与模块化执行方案，7/7 阶段已完成。
+- [NEXT_OPTIMIZATION_EXECUTION_PLAN](NEXT_OPTIMIZATION_EXECUTION_PLAN.md)：优化执行顺序记录。
+- [OPTIMIZATION_EXECUTION_PLAN](OPTIMIZATION_EXECUTION_PLAN.md)：完整优化计划记录。
 
-## Historical Plans
+## 技术资料
+
+- [comparison](comparison.md)：与 Claude Code 和 Codex 的对比。
+- [codex-feature-comparison-2026-05-23](codex-feature-comparison-2026-05-23.md)：Alaric 与 OpenAI Codex 的功能对齐、差距和优先补齐方案。
+- [codex-like-orchestration-plan](codex-like-orchestration-plan.md)：少 UI、强编排的 Codex-like 优化方案。
+- [desktop-automation-capability-plan](desktop-automation-capability-plan.md)：让智能体安全观察和操作本地桌面软件的分阶段方案。
+- [benchmark-5-projects](benchmark-5-projects.md)：benchmark 记录。
+- [frontend-redesign-plans](frontend-redesign-plans.md)：前端重设计和重构记录。
+- [memory-improvements](memory-improvements.md)：记忆系统优化记录。
+
+## 历史计划
 
 - [next-phase-plan](next-phase-plan.md)
 - [next-stage-plan](next-stage-plan.md)
 - [v1.0-roadmap](v1.0-roadmap.md)
 - [v1.1-plan](v1.1-plan.md)
 - [v1.2-plan](v1.2-plan.md)
-- [development-log](development-log.md): complete development log. Use it for history, not as a first-time user guide.
 
-## Project Logs
+## 项目日志
 
-- [DEV_PROGRESS](../DEV_PROGRESS.md): latest engineering progress, verification records, and remaining work.
+- [DEV_PROGRESS](../DEV_PROGRESS.md)：当前工程进度、最近验证记录和下一步任务。
+- [progress-2026-05](archive/progress-2026-05.md)：2026-05 开发进度完整归档。
+- [development-log](development-log.md)：完整历史开发日志，仅用于查历史，不作为日常入口。
