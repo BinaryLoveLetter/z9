@@ -54,6 +54,20 @@ export function readAuthToken(): string {
   return ''
 }
 
+export async function syncAuthCookie(): Promise<void> {
+  const token = readAuthToken()
+  if (!token) return
+  try {
+    await fetch('/api/auth/session', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      credentials: 'same-origin',
+    })
+  } catch {
+    // Header auth remains available as a compatibility fallback.
+  }
+}
+
 export function parseJSON<T>(raw: string, fallback: T): T {
   try {
     return JSON.parse(raw) as T

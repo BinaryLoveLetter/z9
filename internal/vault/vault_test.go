@@ -44,6 +44,8 @@ func TestHasSecrets(t *testing.T) {
 		{`password=mysecret123`, true},
 		{`hello world 123`, false},
 		{`just a normal log line`, false},
+		{`0123456789abcdef0123456789abcdef01234567`, false},
+		{`VGhpcyBpcyBhIG5vcm1hbCBsb25nIGJhc2U2NC1saWtlIHN0cmluZw`, false},
 	}
 
 	for _, tt := range tests {

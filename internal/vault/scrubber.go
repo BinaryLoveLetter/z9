@@ -16,7 +16,6 @@ var (
 	keyRE        = regexp.MustCompile(`\bsk-[A-Za-z0-9_-]{8,}\b`)
 	ghpRE        = regexp.MustCompile(`\bghp_[A-Za-z0-9]{36}\b`)
 	awsRE        = regexp.MustCompile(`\bAKIA[0-9A-Z]{16}\b`)
-	base64RE     = regexp.MustCompile(`\b[A-Za-z0-9+/]{40,}\b`)
 	passwordRE   = regexp.MustCompile(`(?i)(password|passwd|pwd)\s*[:=]\s*['"]?[^\s'"]{6,}['"]?`)
 	tokenRE      = regexp.MustCompile(`(?i)(token|auth[_-]?token)\s*[:=]\s*['"]?[\w.-]{20,}['"]?`)
 )
@@ -38,7 +37,6 @@ func HasSecrets(text string) bool {
 		keyRE.MatchString(text) ||
 		ghpRE.MatchString(text) ||
 		awsRE.MatchString(text) ||
-		base64RE.MatchString(text) ||
 		passwordRE.MatchString(text) ||
 		tokenRE.MatchString(text)
 }

@@ -2278,6 +2278,32 @@ func TestHandleGitHubHookStatusCodes(t *testing.T) {
 	}
 }
 
+func TestHandleGitHubHookEscapesGoalDescription(t *testing.T) {
+	payload := []byte(`{"ref":"refs/heads/main<script>","repository":{"full_name":"org/<repo>"}}`)
+	signed := &webServer{cfg: &config.Config{GitHubWebhookSecret: "secret"}}
+	req := httptest.NewRequest(http.MethodPost, "/api/hooks/github", bytes.NewReader(payload))
+	req.Header.Set("X-GitHub-Event", "push")
+	req.Header.Set("X-Hub-Signature-256", "sha256="+hmacSHA256Hex("secret", payload))
+	rr := httptest.NewRecorder()
+
+	signed.handleGitHubHook(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected ok, got %d body=%s", rr.Code, rr.Body.String())
+	}
+	var resp map[string]any
+	if err := json.NewDecoder(rr.Body).Decode(&resp); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	goal, _ := resp["goal"].(string)
+	if strings.Contains(goal, "<repo>") || strings.Contains(goal, "<script>") {
+		t.Fatalf("expected escaped goal description, got %q", goal)
+	}
+	if !strings.Contains(goal, "&lt;repo&gt;") || !strings.Contains(goal, "&lt;script&gt;") {
+		t.Fatalf("expected escaped markers, got %q", goal)
+	}
+}
+
 func TestCheckAPITokenAllowsStaticAssetsButProtectsAPI(t *testing.T) {
 	t.Setenv("ALARIC_API_TOKEN", "test")
 	handler := checkAPIToken(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -2324,6 +2350,35 @@ func TestCheckAPITokenAllowsStaticAssetsButProtectsAPI(t *testing.T) {
 	if authedRR.Code != http.StatusNoContent {
 		t.Fatalf("expected authorized API request through, got %d", authedRR.Code)
 	}
+	if cookie := authedRR.Result().Cookies(); len(cookie) == 0 || cookie[0].Name != webAuthCookieName || !cookie[0].HttpOnly {
+		t.Fatalf("expected HttpOnly auth cookie, got %#v", cookie)
+	}
+
+	cookieReq := httptest.NewRequest(http.MethodGet, "/api/status", nil)
+	cookieReq.AddCookie(&http.Cookie{Name: webAuthCookieName, Value: "test"})
+	cookieRR := httptest.NewRecorder()
+	handler.ServeHTTP(cookieRR, cookieReq)
+	if cookieRR.Code != http.StatusNoContent {
+		t.Fatalf("expected auth cookie request through, got %d", cookieRR.Code)
+	}
+}
+
+func TestHandleAuthSessionSetsHttpOnlyCookie(t *testing.T) {
+	t.Setenv("ALARIC_API_TOKEN", "test")
+	srv := &webServer{}
+	req := httptest.NewRequest(http.MethodPost, "/api/auth/session", nil)
+	req.Header.Set("Authorization", "Bearer test")
+	rr := httptest.NewRecorder()
+
+	srv.handleAuthSession(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected ok, got %d body=%s", rr.Code, rr.Body.String())
+	}
+	cookies := rr.Result().Cookies()
+	if len(cookies) != 1 || cookies[0].Name != webAuthCookieName || cookies[0].Value != "test" || !cookies[0].HttpOnly || cookies[0].SameSite != http.SameSiteStrictMode {
+		t.Fatalf("unexpected auth cookie: %#v", cookies)
+	}
 }
 
 func TestTerminalCheckOriginRejectsPrefixSpoofing(t *testing.T) {
@@ -2364,6 +2419,12 @@ func TestTerminalRequestAuthorizedUsesProtocolToken(t *testing.T) {
 	badReq := httptest.NewRequest(http.MethodGet, "/api/terminal?token=test%2Ftoken%20value", nil)
 	if terminalRequestAuthorized(badReq) {
 		t.Fatalf("query token should not authorize terminal request")
+	}
+
+	cookieReq := httptest.NewRequest(http.MethodGet, "/api/terminal", nil)
+	cookieReq.AddCookie(&http.Cookie{Name: webAuthCookieName, Value: "test/token value"})
+	if !terminalRequestAuthorized(cookieReq) {
+		t.Fatalf("expected terminal cookie token to authorize request")
 	}
 }
 
@@ -2462,6 +2523,30 @@ func TestTraceRequestsRejectsUnsafeTraceIDHeader(t *testing.T) {
 	handler.ServeHTTP(rr, req)
 	if got := rr.Header().Get(webTraceHeader); got == "" || got == "bad trace" {
 		t.Fatalf("expected safe regenerated trace header, got %q", got)
+	}
+}
+
+func TestHandleStreamRejectsInvalidRequestID(t *testing.T) {
+	srv := &webServer{}
+	req := httptest.NewRequest(http.MethodGet, "/api/stream?request_id="+strings.Repeat("a", 256), nil)
+	rr := httptest.NewRecorder()
+
+	srv.handleStream(rr, req)
+
+	if rr.Code != http.StatusBadRequest {
+		t.Fatalf("expected bad request, got %d body=%s", rr.Code, rr.Body.String())
+	}
+}
+
+func TestHandlePollRejectsInvalidRequestID(t *testing.T) {
+	srv := &webServer{}
+	req := httptest.NewRequest(http.MethodGet, "/api/poll?request_id=bad/request", nil)
+	rr := httptest.NewRecorder()
+
+	srv.handlePoll(rr, req)
+
+	if rr.Code != http.StatusBadRequest {
+		t.Fatalf("expected bad request, got %d body=%s", rr.Code, rr.Body.String())
 	}
 }
 

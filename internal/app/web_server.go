@@ -31,6 +31,7 @@ func (s *webServer) routes() http.Handler {
 
 func (s *webServer) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/start", s.handleStart)
+	mux.HandleFunc("/api/auth/session", s.handleAuthSession)
 	mux.HandleFunc("/api/poll", s.handlePoll)
 	mux.HandleFunc("/api/stream", s.handleStream)
 	mux.HandleFunc("/api/terminal", s.handleTerminal)

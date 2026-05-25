@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useCallback } from 'react'
 import type { Terminal as ITerminal } from '@xterm/xterm'
 import { X, RefreshCw } from 'lucide-react'
 import { useSettingsStore } from '../../store/settingsStore'
-import { readAuthToken } from '../../utils/storage'
+import { syncAuthCookie } from '../../utils/storage'
 
 export default function TerminalPanel() {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -23,10 +23,9 @@ export default function TerminalPanel() {
 
     const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
     const wsUrl = `${protocol}//${location.host}/api/terminal`
-    const token = readAuthToken()
 
     try {
-      const ws = token ? new WebSocket(wsUrl, [`alaric-token.${encodeURIComponent(token)}`]) : new WebSocket(wsUrl)
+      const ws = new WebSocket(wsUrl)
       wsRef.current = ws
 
       ws.onopen = () => {
@@ -96,7 +95,7 @@ export default function TerminalPanel() {
       term.writeln('')
 
       termRef.current = term
-      connect()
+      syncAuthCookie().finally(() => connect())
     }).catch(() => {
       if (containerRef.current) {
         containerRef.current.textContent = '终端模块加载失败，请检查网络连接后刷新页面'

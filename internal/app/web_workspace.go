@@ -218,10 +218,6 @@ func (s *webServer) handleWorkspaceSave(w http.ResponseWriter, r *http.Request) 
 		json.NewEncoder(w).Encode(out)
 		return
 	}
-	// base_hash is optional (React frontend does not compute hashes)
-	if req.BaseHash != "" {
-		// Future: verify hash to prevent overwriting external changes
-	}
 	info, err := os.Stat(abs)
 	if err != nil {
 		w.WriteHeader(http.StatusNotFound)

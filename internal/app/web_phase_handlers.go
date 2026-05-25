@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"html"
 	"io"
 	"net/http"
 	"os"
@@ -506,15 +507,15 @@ func (s *webServer) handleGitHubHook(w http.ResponseWriter, r *http.Request) {
 				repo = name
 			}
 		}
-		goalDesc = fmt.Sprintf("Process push: %s (branch: %s)", repo, ref)
+		goalDesc = fmt.Sprintf("Process push: %s (branch: %s)", html.EscapeString(repo), html.EscapeString(ref))
 	case "pull_request":
 		action, _ := payload["action"].(string)
-		goalDesc = fmt.Sprintf("Review PR: %s", action)
+		goalDesc = fmt.Sprintf("Review PR: %s", html.EscapeString(action))
 	case "issues":
 		action, _ := payload["action"].(string)
-		goalDesc = fmt.Sprintf("Handle issue: %s", action)
+		goalDesc = fmt.Sprintf("Handle issue: %s", html.EscapeString(action))
 	default:
-		goalDesc = fmt.Sprintf("GitHub event: %s", eventType)
+		goalDesc = fmt.Sprintf("GitHub event: %s", html.EscapeString(eventType))
 	}
 	if s.app != nil && s.app.GoalManager != nil {
 		g := s.app.GoalManager.Create(goalDesc, 50000, 0)

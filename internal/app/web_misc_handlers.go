@@ -51,7 +51,7 @@ func (s *webServer) handleSessionTitle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.app.DB.SetSessionTitle(req.SessionID, req.Title); err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"error": err.Error()})
+		webJSON(w, http.StatusOK, map[string]any{"error": webFriendlyError(err)})
 		return
 	}
 	json.NewEncoder(w).Encode(map[string]any{"ok": true})
@@ -74,7 +74,7 @@ func (s *webServer) handleSettings(w http.ResponseWriter, r *http.Request) {
 	case "POST":
 		var raw map[string]interface{}
 		if err := json.NewDecoder(r.Body).Decode(&raw); err != nil {
-			http.Error(w, err.Error(), http.StatusBadRequest)
+			webHTTPError(w, err, http.StatusBadRequest)
 			return
 		}
 

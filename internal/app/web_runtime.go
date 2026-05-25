@@ -3,17 +3,29 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 
 	"github.com/alaric-ai/alaric/internal/types"
 )
 
+var webRequestIDRE = regexp.MustCompile(`^[A-Za-z0-9._:-]{1,128}$`)
+
+func validWebRequestID(reqID string) bool {
+	return webRequestIDRE.MatchString(strings.TrimSpace(reqID))
+}
+
 func (s *webServer) handleStream(w http.ResponseWriter, r *http.Request) {
-	reqID := r.URL.Query().Get("request_id")
+	reqID := strings.TrimSpace(r.URL.Query().Get("request_id"))
+	if !validWebRequestID(reqID) {
+		http.Error(w, "invalid request_id", http.StatusBadRequest)
+		return
+	}
 	flusher, ok := w.(http.Flusher)
 	if !ok {
 		http.Error(w, "streaming not supported", http.StatusInternalServerError)
@@ -92,7 +104,11 @@ func writeSSEEvent(w io.Writer, evt map[string]any) {
 }
 
 func (s *webServer) handlePoll(w http.ResponseWriter, r *http.Request) {
-	reqID := r.URL.Query().Get("request_id")
+	reqID := strings.TrimSpace(r.URL.Query().Get("request_id"))
+	if !validWebRequestID(reqID) {
+		webJSON(w, http.StatusBadRequest, map[string]any{"events": []any{}, "done": true, "error": "invalid request_id"})
+		return
+	}
 	afterStr := r.URL.Query().Get("after")
 	after := 0
 	if afterStr != "" {
@@ -141,7 +157,7 @@ func (s *webServer) handleAbort(w http.ResponseWriter, r *http.Request) {
 
 	body, err := io.ReadAll(r.Body)
 	if err != nil {
-		http.Error(w, "read request body: "+err.Error(), http.StatusBadRequest)
+		webHTTPError(w, errors.New("read request body failed"), http.StatusBadRequest)
 		return
 	}
 	var req struct {
@@ -194,7 +210,7 @@ func (s *webServer) handlePermission(w http.ResponseWriter, r *http.Request) {
 
 	body, err := io.ReadAll(r.Body)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		webHTTPError(w, err, http.StatusBadRequest)
 		return
 	}
 
@@ -204,7 +220,7 @@ func (s *webServer) handlePermission(w http.ResponseWriter, r *http.Request) {
 		Action       string `json:"action"`
 	}
 	if err := json.Unmarshal(body, &req); err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		webHTTPError(w, err, http.StatusBadRequest)
 		return
 	}
 

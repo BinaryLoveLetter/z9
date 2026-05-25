@@ -62,7 +62,7 @@ func (s *webServer) handleReleaseChecklist(w http.ResponseWriter, r *http.Reques
 	case http.MethodPost:
 		var req webReleaseRunRequest
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil && r.Body != nil {
-			http.Error(w, err.Error(), http.StatusBadRequest)
+			webHTTPError(w, err, http.StatusBadRequest)
 			return
 		}
 		defs := release.DefaultDefinitions()
@@ -72,7 +72,7 @@ func (s *webServer) handleReleaseChecklist(w http.ResponseWriter, r *http.Reques
 		}
 		workingDir, err := s.releaseWorkingDir()
 		if err != nil {
-			http.Error(w, err.Error(), http.StatusServiceUnavailable)
+			webHTTPError(w, err, http.StatusServiceUnavailable)
 			return
 		}
 		runner := s.createReleaseRunner(workingDir, requestBaseURL(r), 10*time.Minute)

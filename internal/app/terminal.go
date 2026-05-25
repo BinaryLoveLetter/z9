@@ -98,7 +98,7 @@ func terminalRequestAuthorized(r *http.Request) bool {
 	if token == "" {
 		return isLocalhost(r)
 	}
-	if r.Header.Get("Authorization") == "Bearer "+token {
+	if requestHasAPIToken(r, token) {
 		return true
 	}
 	for _, protocol := range websocket.Subprotocols(r) {

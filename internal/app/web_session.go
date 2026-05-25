@@ -40,7 +40,7 @@ func (s *webServer) handleSessions(w http.ResponseWriter, r *http.Request) {
 	if s.app != nil && s.app.DB != nil {
 		sessions, err := s.app.DB.ListSessions()
 		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
+			webHTTPError(w, err, http.StatusInternalServerError)
 			return
 		}
 		for _, sess := range sessions {
@@ -89,7 +89,7 @@ func (s *webServer) handleSessionRecommend(w http.ResponseWriter, r *http.Reques
 	}
 	recs, err := s.app.CommandServices.SessionRecommend(query, currentID, limit)
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		webHTTPError(w, err, http.StatusInternalServerError)
 		return
 	}
 	out := make([]webSessionRecommendationInfo, 0, len(recs))
@@ -137,7 +137,7 @@ func (s *webServer) handleNewSession(w http.ResponseWriter, r *http.Request) {
 	if s.app != nil && s.app.DB != nil {
 		sess, err := s.app.DB.CreateSession(nil, title)
 		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
+			webHTTPError(w, err, http.StatusInternalServerError)
 			return
 		}
 		s.getSession(sess.ID)
@@ -187,7 +187,7 @@ func (s *webServer) handleSessionEvents(w http.ResponseWriter, r *http.Request) 
 	}
 	events, err := s.app.DB.ReadEventsFrom(sessionID, after, limit)
 	if err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
+		webJSON(w, http.StatusOK, map[string]any{"ok": false, "error": webFriendlyError(err)})
 		return
 	}
 	if events == nil {
@@ -221,7 +221,7 @@ func (s *webServer) handleSession(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if err := s.app.DB.DeleteSession(id); err != nil {
-			json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
+			webJSON(w, http.StatusOK, map[string]string{"error": webFriendlyError(err)})
 			return
 		}
 		json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
@@ -245,7 +245,7 @@ func (s *webServer) handleSession(w http.ResponseWriter, r *http.Request) {
 		}
 		messages, err := s.app.DB.GetMessages(id)
 		if err != nil {
-			http.Error(w, err.Error(), http.StatusInternalServerError)
+			webHTTPError(w, err, http.StatusInternalServerError)
 			return
 		}
 		out := resp{

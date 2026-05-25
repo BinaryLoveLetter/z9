@@ -4097,3 +4097,27 @@
 - 当前剩余限制：本机未安装 Playwright 运行库，因此未完成真实浏览器 DOM/控制台自动化检查；前端资源已通过 `npm run build:embed` 完成构建和嵌入验证。
 #### Secret handling
 - 本轮未写入任何真实 API key、token、密码或 private value。
+### 2026-05-25 - 第二轮安全补漏：错误脱敏、Auth Cookie、SSE 边界与误报收口
+#### Completed
+- 新增 Web JSON/错误响应 helper，统一记录 JSON 编码失败日志，并将本轮触达的 session、runtime、settings、release、goal handler 原始 `err.Error()` 响应收口到 `webFriendlyError`。
+- 新增 `/api/auth/session`，在 Bearer 认证成功后下发 `HttpOnly`、`SameSite=Strict` 的 `alaric_auth` cookie；API 中间件和 Terminal WebSocket 均支持 cookie 认证。
+- 前端 Terminal 不再把 token 放入 WebSocket sub-protocol，改为先同步 HttpOnly cookie，再使用普通 WebSocket 连接；后端保留旧 sub-protocol 兼容。
+- 前端 `api.postForm` 增加 HTTP 状态码、非 JSON 响应和 `{ok:false}` 应用层错误处理，避免未处理 Promise 异常。
+- 移除 `vault.HasSecrets` 中激进的长 base64-like 正则，降低正常 commit hash、随机 ID 或长文本被误判为密钥的概率，并补充误报测试。
+- 清理 Workspace Save 中已过时的 `base_hash` Future 注释；当前 hash 校验已在写入锁临界区内执行。
+- 为 `/api/stream` 和 `/api/poll` 增加 `request_id` 格式与长度校验，拒绝超长或非法 ID。
+- GitHub webhook 生成的 `goalDesc` 对 repo、ref、action 和 event type 做 HTML 转义，降低后续展示链路误用导致的存储型 XSS 风险。
+#### Verification
+- `go test -count=1 ./internal/app ./internal/vault`
+- `npm run build`
+- `npm run build:embed`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+- 真实服务 smoke：`/api/auth/session` 返回 200 并设置 HttpOnly cookie；cookie WebSocket 返回 101；超长 SSE `request_id` 返回 400。
+- 差异敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+#### Current position
+- 第二轮列出的 8 项中，除“完整 HttpOnly cookie 认证架构替换 sessionStorage”属于更大迁移外，本轮已完成兼容式安全收口；前端仍保留 header token 作为迁移兼容路径，但 Terminal 已不再通过 sub-protocol 传 token。
+- 下一步建议：单独规划“Web Auth 最终态迁移”，把显式 token 输入、sessionStorage 兼容和 Bearer fallback 逐步退役。
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或 private value。

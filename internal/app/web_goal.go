@@ -73,7 +73,7 @@ func (s *webServer) handleGoalStep(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil {
-		http.Error(w, err.Error(), http.StatusBadRequest)
+		webHTTPError(w, err, http.StatusBadRequest)
 		return
 	}
 	var goals []commands.GoalInfo
@@ -170,7 +170,7 @@ func (s *webServer) handleGoalOutcome(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.app.CommandServices.GoalSetOutcome(body.GoalID, body.Outcome, body.Rubric, body.MaxIterations); err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
+		webJSON(w, http.StatusOK, map[string]any{"ok": false, "error": webFriendlyError(err)})
 		return
 	}
 	json.NewEncoder(w).Encode(map[string]any{"ok": true, "goal_id": body.GoalID})
@@ -217,7 +217,7 @@ func (s *webServer) handleGoalEvaluate(w http.ResponseWriter, r *http.Request) {
 		}
 		result, err := s.app.CommandServices.GoalEvaluate(body.GoalID)
 		if err != nil {
-			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
+			webJSON(w, http.StatusOK, map[string]any{"ok": false, "error": webFriendlyError(err)})
 			return
 		}
 		json.NewEncoder(w).Encode(map[string]any{"ok": true, "evaluation": result, "goal_id": body.GoalID})

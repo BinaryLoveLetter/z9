@@ -40,6 +40,20 @@ export const api = {
     const fd = new FormData()
     Object.entries(body).forEach(([k, v]) => fd.append(k, v))
     const res = await fetch(`${API_BASE}${path}`, { method: 'POST', headers: withTraceHeader(token ? { Authorization: `Bearer ${token}` } : {}), body: fd })
-    return res.json()
+    if (!res.ok) {
+      const text = await res.text()
+      const msg = res.status >= 500 ? '服务异常，请稍后重试' : `请求失败(${res.status})`
+      try { document.dispatchEvent(new CustomEvent('alaric-toast', { detail: msg })) } catch { /* ignore */ }
+      throw new Error(text || `HTTP ${res.status}`)
+    }
+    const contentType = res.headers.get('content-type')
+    if (!contentType?.includes('application/json')) return { content: await res.text() }
+    const data = await res.json()
+    if (data && typeof data === 'object' && data.ok === false) {
+      const errMsg = (data as Record<string, unknown>).error as string || '请求失败'
+      try { document.dispatchEvent(new CustomEvent('alaric-toast', { detail: errMsg })) } catch { /* ignore */ }
+      throw new Error(errMsg)
+    }
+    return data
   },
 }

@@ -1,6 +1,8 @@
 package app
 
 import (
+	"crypto/subtle"
+	"errors"
 	"net/http"
 	"os"
 	"regexp"
@@ -8,6 +10,8 @@ import (
 
 	"github.com/alaric-ai/alaric/internal/vault"
 )
+
+const webAuthCookieName = "alaric_auth"
 
 var webSensitiveErrorPatterns = []*regexp.Regexp{
 	regexp.MustCompile(`(?i)([a-z]:\\|/)[^\s"'<>]+`),
@@ -27,6 +31,34 @@ func securityHeaders(next http.Handler) http.Handler {
 // apiToken returns the configured API token, or an empty string when auth is disabled.
 func apiToken() string {
 	return strings.TrimSpace(os.Getenv("ALARIC_API_TOKEN"))
+}
+
+func requestHasAPIToken(r *http.Request, token string) bool {
+	if token == "" || r == nil {
+		return false
+	}
+	if subtle.ConstantTimeCompare([]byte(r.Header.Get("Authorization")), []byte("Bearer "+token)) == 1 {
+		return true
+	}
+	cookie, err := r.Cookie(webAuthCookieName)
+	if err == nil && subtle.ConstantTimeCompare([]byte(cookie.Value), []byte(token)) == 1 {
+		return true
+	}
+	return false
+}
+
+func setAuthCookie(w http.ResponseWriter, r *http.Request, token string) {
+	if token == "" {
+		return
+	}
+	http.SetCookie(w, &http.Cookie{
+		Name:     webAuthCookieName,
+		Value:    token,
+		Path:     "/",
+		HttpOnly: true,
+		SameSite: http.SameSiteStrictMode,
+		Secure:   r != nil && r.TLS != nil,
+	})
 }
 
 func isPublicWebPath(path string) bool {
@@ -62,7 +94,10 @@ func checkAPIToken(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		if r.Header.Get("Authorization") == "Bearer "+token || (r.URL.Path == "/api/terminal" && terminalRequestAuthorized(r)) {
+		if requestHasAPIToken(r, token) || (r.URL.Path == "/api/terminal" && terminalRequestAuthorized(r)) {
+			if r.URL.Path != "/api/auth/session" && r.Header.Get("Authorization") == "Bearer "+token {
+				setAuthCookie(w, r, token)
+			}
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -72,6 +107,24 @@ func checkAPIToken(next http.Handler) http.Handler {
 	})
 }
 
+func (s *webServer) handleAuthSession(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	token := apiToken()
+	if token == "" {
+		webJSON(w, http.StatusOK, map[string]any{"ok": true, "auth": "disabled"})
+		return
+	}
+	if !requestHasAPIToken(r, token) {
+		webJSON(w, http.StatusUnauthorized, map[string]any{"ok": false, "error": "unauthorized"})
+		return
+	}
+	setAuthCookie(w, r, token)
+	webJSON(w, http.StatusOK, map[string]any{"ok": true})
+}
+
 // webFriendlyError returns a user-safe error message for HTTP responses.
 func webFriendlyError(err error) string {
 	if err == nil {
@@ -79,6 +132,9 @@ func webFriendlyError(err error) string {
 	}
 	msg := vault.ScrubSecrets(err.Error())
 	lower := strings.ToLower(msg)
+	if errors.Is(err, http.ErrNotSupported) {
+		return "服务暂不支持该操作"
+	}
 	if strings.Contains(lower, "api key") || strings.Contains(lower, "unauthorized") || strings.Contains(lower, "401") {
 		return "认证失败，请检查 API Key 配置"
 	}
