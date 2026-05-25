@@ -1,10 +1,13 @@
 package logging
 
 import (
+	"fmt"
 	"io"
 	"log/slog"
 	"os"
 	"strings"
+
+	"github.com/alaric-ai/alaric/internal/vault"
 )
 
 const (
@@ -38,11 +41,28 @@ func OptionsFromEnv(debug bool) Options {
 }
 
 func NewLogger(w io.Writer, opts Options) *slog.Logger {
-	handlerOpts := &slog.HandlerOptions{Level: opts.Level}
+	handlerOpts := &slog.HandlerOptions{
+		Level:       opts.Level,
+		ReplaceAttr: scrubAttr,
+	}
 	if strings.EqualFold(opts.Format, "json") {
 		return slog.New(slog.NewJSONHandler(w, handlerOpts))
 	}
 	return slog.New(slog.NewTextHandler(w, handlerOpts))
+}
+
+func scrubAttr(groups []string, attr slog.Attr) slog.Attr {
+	switch attr.Value.Kind() {
+	case slog.KindString:
+		attr.Value = slog.StringValue(vault.ScrubSecrets(attr.Value.String()))
+	case slog.KindAny:
+		if err, ok := attr.Value.Any().(error); ok {
+			attr.Value = slog.StringValue(vault.ScrubSecrets(err.Error()))
+		} else if s, ok := attr.Value.Any().(fmt.Stringer); ok {
+			attr.Value = slog.StringValue(vault.ScrubSecrets(s.String()))
+		}
+	}
+	return attr
 }
 
 func parseLevel(value string, fallback slog.Level) slog.Level {

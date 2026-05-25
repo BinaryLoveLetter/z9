@@ -4037,3 +4037,20 @@
 - 当前用户列出的 19-21 三项均已完成；后续可选优化是把日志输出到文件轮转或接入外部日志采集器。
 #### Secret handling
 - 本轮未写入任何真实 API key、token、密码或 private value。
+
+### 2026-05-25 - 可观测性增强：结构化日志统一脱敏
+#### Completed
+- 在 `internal/logging` 的 `slog.HandlerOptions.ReplaceAttr` 中接入统一脱敏逻辑，日志写出前自动处理 string、error 和 Stringer 属性。
+- 复用 `vault.ScrubSecrets`，避免 API key、Bearer token、password 等凭证形态进入 text/JSON 日志。
+- 新增日志脱敏单元测试，覆盖消息文本和 error 字段中的敏感片段。
+#### Verification
+- `go test -count=1 ./internal/logging ./internal/vault ./internal/app`
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `git diff --check`
+- 差异敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+#### Current position
+- 结构化日志现在具备三层闭环：trace_id 串联请求、格式/级别可配置、日志写出前统一脱敏。
+- 后续可选优化：日志文件轮转或外部采集器接入。
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或 private value。
