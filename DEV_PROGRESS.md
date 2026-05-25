@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-26。
 - 当前阶段：Release Candidate 上线验收阶段。
-- 最新完成：Codex 差距补齐阶段一第三个切片已完成，Web run 结束时会生成 `final_report` 结构化事件并持久化为 `run.report`，刷新后可恢复最终报告；Codex 差距补齐阶段一第二个切片已完成，`task_run` 生命周期事件已持久化到 `session_events`，刷新后可通过 `/api/session/events` 恢复 run 历史；Codex 差距补齐阶段一首个切片已完成，`/api/start` 已生成稳定 `run_id`，并把执行、自动验证、失败重试和最终状态事件统一绑定到同一 `task_run`；Codex 差距补齐优化方案已沉淀；模型调用缓存命中率统计闭环已补齐；RC-P1-01 Agent Review 大文件与二进制安全已收口；RC-P1-02 编辑器冲突提示已收口；RC-P1-03 Model Effort 路由传参与诊断已收口；RC-P1-04 前端 lint warning 已清零；RC-P1-05 构建脚本可复现依赖安装已收口；RC-P1-06 视觉能力已条件通过；RC-P0 30/30 门禁已通过。
+- 最新完成：Codex 差距补齐阶段一第四个切片已完成，前端现有“事件”面板顶部已接入轻量 Run Details，可折叠查看 `task.run` 状态链、`run.report` 最终报告、验证结果、文件线索、风险和下一步；Codex 差距补齐阶段一第三个切片已完成，Web run 结束时会生成 `final_report` 结构化事件并持久化为 `run.report`，刷新后可恢复最终报告；Codex 差距补齐阶段一第二个切片已完成，`task_run` 生命周期事件已持久化到 `session_events`，刷新后可通过 `/api/session/events` 恢复 run 历史；Codex 差距补齐阶段一首个切片已完成，`/api/start` 已生成稳定 `run_id`，并把执行、自动验证、失败重试和最终状态事件统一绑定到同一 `task_run`；Codex 差距补齐优化方案已沉淀；模型调用缓存命中率统计闭环已补齐；RC-P1-01 Agent Review 大文件与二进制安全已收口；RC-P1-02 编辑器冲突提示已收口；RC-P1-03 Model Effort 路由传参与诊断已收口；RC-P1-04 前端 lint warning 已清零；RC-P1-05 构建脚本可复现依赖安装已收口；RC-P1-06 视觉能力已条件通过；RC-P0 30/30 门禁已通过。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
 - 待办暂缓：RC-P1-07 桌面能力仍暂缓；RC-P1-08 真实长任务已按 `docs/codex-gap-optimization-plan.md` 恢复阶段一增量推进。
-- 下一步建议：继续阶段一“真实长任务闭环”，补前端轻量 Run Details 展示和真实 3 步长任务烟测。
+- 下一步建议：继续阶段一“真实长任务闭环”，跑真实 3 步长任务烟测并验收刷新恢复。
 
 ## 当前计划进度
 
@@ -26,6 +26,29 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-26 - Codex 差距补齐阶段一切片：前端轻量 Run Details
+#### Completed
+- 在现有 Inspector “事件”面板顶部接入轻量 Run Details，不新增新的主功能标签。
+- 解析 `/api/session/events` 返回的 `task.run` 和 `run.report`，展示 run 状态链、最终报告、验证结果、变更文件线索、剩余风险和下一步建议。
+- 支持手动刷新和 5 秒静默刷新，默认展开最新 run，用户手动收起后不会被自动重新展开。
+- 原始事件时间线继续保留，并对 `task.run`、`run.report` 做更可读的摘要显示。
+
+#### Verification
+- `npm run lint`
+- `npm run build`
+- `npm run build:embed`
+- `go test -count=1 ./internal/app -run "TestHandleSessionEventsReadsIncrementalEvents|TestHandleStartRetriesOnceAfterValidationFailure|TestHandleStartEmitsStatusForLocalCommand"`
+- `git diff --check`
+- working diff 和 staged diff 敏感信息扫描。
+
+#### Current position
+- Codex 差距补齐计划阶段一已完成 run id 绑定、task_run 持久化恢复、最终报告结构化事件和前端轻量 Run Details。
+- 剩余阶段一任务：真实 3 步长任务烟测。
+- 下一步建议：启动本地 Web smoke，使用真实会话跑一个至少 3 步的任务，验证执行、自动验证、失败重试边界、Run Details 展示和刷新后恢复。
+
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码、cookie、Bearer value 或 private value。
 
 ### 2026-05-26 - Codex 差距补齐阶段一切片：最终报告结构化事件
 #### Completed
