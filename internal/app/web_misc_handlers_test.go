@@ -681,6 +681,45 @@ func TestHandleGitHubStatusReportsGitHubRemote(t *testing.T) {
 	}
 }
 
+func TestHandleGitHubChecksNoConfig(t *testing.T) {
+	srv := &webServer{app: &App{}}
+	req := httptest.NewRequest(http.MethodGet, "/api/github/checks", nil)
+	rr := httptest.NewRecorder()
+
+	srv.handleGitHubChecks(rr, req)
+
+	if rr.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected service unavailable, got %d body=%s", rr.Code, rr.Body.String())
+	}
+}
+
+func TestHandleGitHubChecksReportsUnavailableState(t *testing.T) {
+	srv := &webServer{app: &App{Config: &config.Config{WorkingDir: t.TempDir()}}}
+	req := httptest.NewRequest(http.MethodGet, "/api/github/checks", nil)
+	rr := httptest.NewRecorder()
+
+	srv.handleGitHubChecks(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected ok, got %d body=%s", rr.Code, rr.Body.String())
+	}
+	var got struct {
+		OK bool `json:"ok"`
+		CI struct {
+			State  string `json:"state"`
+			Status struct {
+				State string `json:"state"`
+			} `json:"status"`
+		} `json:"ci"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if !got.OK || got.CI.State != "unavailable" || got.CI.Status.State != "not_git" {
+		t.Fatalf("unexpected checks response: %#v", got)
+	}
+}
+
 func TestHandleGitPRDryRunDoesNotCommitOrPush(t *testing.T) {
 	repoRoot := initGitHubRepoForPRTest(t)
 	runAppGit(t, repoRoot, "checkout", "-b", "feature/test")

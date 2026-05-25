@@ -364,6 +364,22 @@ func (s *webServer) handleGitHubStatus(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(map[string]any{"ok": true, "github": status})
 }
 
+func (s *webServer) handleGitHubChecks(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	workingDir, ok := s.phaseWorkingDir()
+	if !ok {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "app not available"})
+		return
+	}
+	checks := alaricgit.CheckGitHubChecks(workingDir)
+	json.NewEncoder(w).Encode(map[string]any{"ok": true, "ci": checks})
+}
+
 func (s *webServer) handleGitPR(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	if r.Method != http.MethodPost {

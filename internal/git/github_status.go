@@ -12,6 +12,9 @@ import (
 
 const githubStatusTimeout = 3 * time.Second
 
+var lookupExecutable = exec.LookPath
+var runGHCommand = runGHCommandDefault
+
 // GitHubStatus describes the local repository's ability to start a GitHub PR flow.
 type GitHubStatus struct {
 	State          string `json:"state"`
@@ -49,7 +52,7 @@ func CheckGitHubStatus(workingDir string) GitHubStatus {
 		status.Message = "Working directory is not configured."
 		return status
 	}
-	if _, err := exec.LookPath("git"); err != nil {
+	if _, err := lookupExecutable("git"); err != nil {
 		status.State = "git_missing"
 		status.Message = "git executable is not available."
 		return status
@@ -79,7 +82,7 @@ func CheckGitHubStatus(workingDir string) GitHubStatus {
 		return status
 	}
 
-	ghPath, err := exec.LookPath("gh")
+	ghPath, err := lookupExecutable("gh")
 	if err != nil {
 		status.State = "gh_missing"
 		status.Message = "GitHub CLI is not installed; manual PR URL generation is available."
@@ -140,18 +143,26 @@ func runGitStatusCommand(workingDir string, args ...string) (string, error) {
 }
 
 func checkGHAuth(workingDir, ghPath string) error {
+	out, err := runGHCommand(workingDir, ghPath, "auth", "status", "-h", "github.com")
+	if err != nil {
+		return fmt.Errorf("%w: %s", err, strings.TrimSpace(out))
+	}
+	return nil
+}
+
+func runGHCommandDefault(workingDir, ghPath string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), githubStatusTimeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, ghPath, "auth", "status", "-h", "github.com")
+	cmd := exec.CommandContext(ctx, ghPath, args...)
 	cmd.Dir = workingDir
 	out, err := cmd.CombinedOutput()
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-		return fmt.Errorf("gh auth status timed out")
+		return "", fmt.Errorf("gh %s timed out", strings.Join(args, " "))
 	}
 	if err != nil {
-		return fmt.Errorf("%w: %s", err, strings.TrimSpace(string(out)))
+		return strings.TrimSpace(string(out)), err
 	}
-	return nil
+	return strings.TrimSpace(string(out)), nil
 }
 
 func classifyGHAuthError(err error) (string, string) {

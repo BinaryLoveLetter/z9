@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-26。
 - 当前阶段：Release Candidate 上线验收阶段。
-- 最新完成：Codex 差距补齐阶段二 GitHub / PR 闭环第一切片已完成；新增 GitHub 状态预检、`/api/github/status` 和 `/api/git/pr` 的 `dry_run` 预览路径，dry-run 只生成手动 PR URL 与预检 payload，不执行 commit、push 或 `gh pr create`。此前阶段一真实长任务闭环已完成最小验收；RC-P0 30/30 门禁已通过。
+- 最新完成：Codex 差距补齐阶段二 GitHub / PR 闭环第二切片已完成；新增 `/api/github/checks`，通过 `gh pr view --json statusCheckRollup` 只读获取当前分支 PR 的 CI checks，并归一化为通过、失败、等待、跳过、无检查或不可用。此前阶段二第一切片 GitHub 状态预检和 PR dry-run 已完成；阶段一真实长任务闭环已完成最小验收。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
 - 待办暂缓：RC-P1-07 桌面能力仍暂缓。
-- 下一步建议：继续阶段二 GitHub / PR 闭环，下一切片优先做 CI polling 只读能力，再接 PR review comment intake。
+- 下一步建议：继续阶段二 GitHub / PR 闭环，下一切片优先做 PR review comment intake 只读能力，再接“处理评论”执行路径。
 
 ## 当前计划进度
 
@@ -26,6 +26,26 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-26 - Codex 差距补齐阶段二切片：GitHub CI checks 只读查询
+#### Completed
+- 新增 GitHub CI checks 只读聚合：复用 GitHub 状态预检，只在 `gh` 可用且认证可用时执行 `gh pr view --json number,url,headRefName,baseRefName,statusCheckRollup`。
+- 新增 `/api/github/checks`，返回当前分支 PR 的编号、URL、base/head、checks 明细和通过、失败、等待、跳过数量。
+- 对无 Git 仓库、无 remote、非 GitHub remote、未安装 `gh`、未认证、无 PR、网络失败等情况做显式降级，不触发任何远端写操作。
+- 将 checks 状态归一化为 `passed`、`failed`、`pending`、`no_checks`、`no_pr`、`unavailable` 等状态，便于前端后续展示。
+- 补充 fake `gh` 回归测试，不依赖本机 GitHub 登录状态，也不需要真实远端 PR。
+
+#### Verification
+- `go test -count=1 ./internal/git ./internal/app -run "Test(CheckGitHubStatus|DryRunPR|CheckGitHubChecks|HandleGitHubStatus|HandleGitHubChecks|HandleGitPRDryRun|HandleGitOperationsNoConfig)"`
+- `go test -count=1 ./internal/git ./internal/app`
+
+#### Current position
+- Codex 差距补齐阶段二已完成两个切片：GitHub / PR 预检与 dry-run、GitHub CI checks 只读查询。
+- 阶段二剩余任务：PR review comment intake、“处理评论”执行路径、PR 更新和回复评论审批。
+- 下一步建议：继续 PR review comment intake 只读切片，先把 review comments 拉取为本地待办候选。
+
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码、cookie、Bearer value 或 private value；`gh` 输出不会原样返回给前端。
 
 ### 2026-05-26 - Codex 差距补齐阶段二切片：GitHub / PR 预检与 dry-run
 #### Completed

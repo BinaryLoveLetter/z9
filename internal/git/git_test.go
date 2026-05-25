@@ -1,6 +1,7 @@
 package git
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -347,4 +348,99 @@ func TestDryRunPRGeneratesManualPreview(t *testing.T) {
 	if !strings.Contains(got.URL, "https://github.com/owner/repo/compare/main...feature/test") {
 		t.Fatalf("unexpected preview URL: %s", got.URL)
 	}
+}
+
+func TestCheckGitHubChecksUnavailableWithoutRemote(t *testing.T) {
+	skipShortGitIntegration(t)
+	dir := t.TempDir()
+	initGitRepo(t, dir)
+	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a"), 0644)
+	runGit(t, dir, "add", "a.txt")
+	runGit(t, dir, "commit", "-m", "init")
+
+	got := CheckGitHubChecks(dir)
+
+	if got.State != "unavailable" || got.Status.State != "no_remote" {
+		t.Fatalf("expected unavailable/no_remote, got %#v", got)
+	}
+}
+
+func TestCheckGitHubChecksSummarizesRollup(t *testing.T) {
+	skipShortGitIntegration(t)
+	dir := t.TempDir()
+	initGitRepo(t, dir)
+	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a"), 0644)
+	runGit(t, dir, "add", "a.txt")
+	runGit(t, dir, "commit", "-m", "init")
+	runGit(t, dir, "checkout", "-b", "feature/test")
+	runGit(t, dir, "remote", "add", "origin", "https://github.com/owner/repo.git")
+	withFakeGH(t, `{
+		"number": 12,
+		"url": "https://github.com/owner/repo/pull/12",
+		"headRefName": "feature/test",
+		"baseRefName": "main",
+		"statusCheckRollup": [
+			{"name":"unit","status":"COMPLETED","conclusion":"SUCCESS","detailsUrl":"https://github.com/owner/repo/actions/runs/1"},
+			{"name":"lint","status":"IN_PROGRESS","conclusion":""},
+			{"name":"security","status":"COMPLETED","conclusion":"FAILURE"}
+		]
+	}`, nil)
+
+	got := CheckGitHubChecks(dir)
+
+	if got.State != "failed" {
+		t.Fatalf("expected failed state, got %#v", got)
+	}
+	if got.PRNumber != 12 || got.PRURL == "" || got.Base != "main" || got.Head != "feature/test" {
+		t.Fatalf("unexpected PR metadata: %#v", got)
+	}
+	if got.Total != 3 || got.Successful != 1 || got.Pending != 1 || got.Failed != 1 || got.Skipped != 0 {
+		t.Fatalf("unexpected check counts: %#v", got)
+	}
+	if got.Status.State != "available" || !got.Status.AuthConfigured {
+		t.Fatalf("expected available GitHub status, got %#v", got.Status)
+	}
+}
+
+func TestCheckGitHubChecksNoPullRequest(t *testing.T) {
+	skipShortGitIntegration(t)
+	dir := t.TempDir()
+	initGitRepo(t, dir)
+	os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a"), 0644)
+	runGit(t, dir, "add", "a.txt")
+	runGit(t, dir, "commit", "-m", "init")
+	runGit(t, dir, "remote", "add", "origin", "https://github.com/owner/repo.git")
+	withFakeGH(t, "no pull requests found for branch", fmt.Errorf("exit status 1"))
+
+	got := CheckGitHubChecks(dir)
+
+	if got.State != "no_pr" {
+		t.Fatalf("expected no_pr, got %#v", got)
+	}
+}
+
+func withFakeGH(t *testing.T, prViewOut string, prViewErr error) {
+	t.Helper()
+	oldLookup := lookupExecutable
+	oldRunGH := runGHCommand
+	lookupExecutable = func(file string) (string, error) {
+		if file == "gh" {
+			return "fake-gh", nil
+		}
+		return exec.LookPath(file)
+	}
+	runGHCommand = func(workingDir, ghPath string, args ...string) (string, error) {
+		switch strings.Join(args, " ") {
+		case "auth status -h github.com":
+			return "", nil
+		case "pr view --json number,url,headRefName,baseRefName,statusCheckRollup":
+			return prViewOut, prViewErr
+		default:
+			return "", fmt.Errorf("unexpected gh command: %s", strings.Join(args, " "))
+		}
+	}
+	t.Cleanup(func() {
+		lookupExecutable = oldLookup
+		runGHCommand = oldRunGH
+	})
 }
