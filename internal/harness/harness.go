@@ -134,6 +134,15 @@ func (h *Harness) routeForTask(messages []types.Message) LLMProvider {
 	if h.executorProvider == nil {
 		return h.state.Provider
 	}
+	if messagesContainImages(messages) {
+		if providerSupportsImages(h.state.Provider) {
+			return h.state.Provider
+		}
+		if providerSupportsImages(h.executorProvider) {
+			return h.executorProvider
+		}
+		return h.state.Provider
+	}
 	if text := latestUserText(messages); text != "" {
 		lower := strings.ToLower(text)
 		if strings.Contains(lower, "refactor") ||
@@ -173,6 +182,24 @@ func (h *Harness) routeForTask(messages []types.Message) LLMProvider {
 		}
 	}
 	return h.state.Provider
+}
+
+func messagesContainImages(messages []types.Message) bool {
+	for _, msg := range messages {
+		for _, part := range msg.Parts {
+			if _, ok := part.(types.ImageURLContent); ok {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func providerSupportsImages(provider LLMProvider) bool {
+	if provider == nil {
+		return false
+	}
+	return provider.Model().SupportsAttachments
 }
 
 func latestUserText(messages []types.Message) string {

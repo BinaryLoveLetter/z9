@@ -4,9 +4,9 @@
 
 - 当前日期：2026-05-25。
 - 当前阶段：Release Candidate 上线验收阶段。
-- 最新完成：RC-P1-01 Agent Review 大文件与二进制安全已收口；RC-P1-02 编辑器冲突提示已收口；RC-P1-03 Model Effort 路由传参与诊断已收口；RC-P1-04 前端 lint warning 已清零；RC-P1-05 构建脚本可复现依赖安装已收口；RC-P0 30/30 门禁已通过。
+- 最新完成：RC-P1-01 Agent Review 大文件与二进制安全已收口；RC-P1-02 编辑器冲突提示已收口；RC-P1-03 Model Effort 路由传参与诊断已收口；RC-P1-04 前端 lint warning 已清零；RC-P1-05 构建脚本可复现依赖安装已收口；RC-P1-06 视觉能力已条件通过；RC-P0 30/30 门禁已通过。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 下一步建议：继续 P1 上线前决策，优先复核视觉能力、桌面能力和真实长任务。
+- 下一步建议：继续 P1 上线前决策，优先复核桌面能力和真实长任务。
 
 ## 当前计划进度
 
@@ -25,6 +25,33 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-25 - RC-P1-06 视觉能力收口
+#### Completed
+- 复核现有视觉链路：`/api/status` 已区分 native、adapter 和 local fallback；`/api/vision/analyze` 已通过 Browser Tool 走 screenshot analyze，并在无视觉模型时返回明确 fallback 观察。
+- 修复普通聊天图片上传闭环：后端在 `/api/start` 进入 Harness 前检查当前聊天模型是否支持 native 图片输入。
+- 当当前模型支持图片输入时，保留原始图片附件，继续走 Provider native 多模态路由。
+- 当当前模型是文本模型时，不再把原图直接交给不支持图片的模型；后端先使用 configured vision adapter 或 local fallback 生成文本观察，再把低置信降级说明注入用户消息。
+- 修复 Harness 模型路由边界：图片消息会优先选择支持图片输入的 planner/default Provider，不会因为任务文本较短而被分流到文本 executor。
+- 新增测试覆盖文本模型图片降级和 native 图片模型保留原图两条分支。
+- 更新 `docs/RELEASE_CANDIDATE_ACCEPTANCE_MATRIX.md`，将 RC-P1-06 标记为条件通过。
+
+#### Verification
+- `go test -count=1 ./internal/harness -run "TestRun_Routes(ImageMessage|Latest|Complex)"`
+- `go test -count=1 ./internal/app -run "Test(HandleVisionAnalyze|PrepareWebStartImageRequest|WebVisionCapabilities|HandleStatus.*Vision|PlanWebStart_.*Image)"`
+- `go test -count=1 ./internal/tools -run "Test(BrowserTool_ScreenshotAnalyze|FallbackVisionServiceAnalyze)"`
+- `go test -count=1 ./internal/provider -run "Test(AnthropicVisionService|GeminiVisionService|OpenAIVisionService|Build.*Image|.*Image.*)"`
+- `go test -count=1 ./internal/app ./internal/harness ./internal/tools ./internal/provider`
+- `git diff --check`
+
+#### Current position
+- RC-P1-01、RC-P1-02、RC-P1-03、RC-P1-04、RC-P1-05 已完成。
+- RC-P1-06 已条件通过：真实语义级图片理解仍依赖可用的多模态模型或 vision adapter 凭据；无视觉模型时会明确降级，不再误导为已看懂图片。
+- P1 剩余：RC-P1-07 桌面能力、RC-P1-08 真实长任务。
+- 下一步建议：处理 RC-P1-07，复核 Desktop 状态、审批、不可用提示和真实桌面能力边界。
+
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码、cookie、Bearer value 或 private value。
 
 ### 2026-05-25 - RC-P1-05 构建脚本可复现依赖安装收口
 #### Completed

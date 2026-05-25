@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -53,5 +54,52 @@ func TestHandleVisionAnalyzeUsesFallbackVision(t *testing.T) {
 	}
 	if !strings.Contains(got.Content, "Vision Observation") {
 		t.Fatalf("unexpected content: %q", got.Content)
+	}
+}
+
+func TestPrepareWebStartImageRequestConvertsImageForTextOnlyModel(t *testing.T) {
+	srv := &webServer{app: &App{Config: &config.Config{
+		DefaultModel:    types.ModelID("minimax-m2.7"),
+		DefaultProvider: types.ProviderMiniMax,
+	}}}
+	req := webStartRequest{
+		Message: "看看这张图",
+		Images:  []webStartImage{{URL: "data:image/png;base64,QUJD", Detail: "high"}},
+	}
+
+	got := srv.prepareWebStartImageRequest(context.Background(), req)
+
+	if len(got.Images) != 0 {
+		t.Fatalf("text-only model should receive textual observations instead of raw images: %#v", got.Images)
+	}
+	for _, want := range []string{
+		"看看这张图",
+		"The active chat model does not support native image input",
+		"local_fallback",
+		"semantic visual understanding not available",
+	} {
+		if !strings.Contains(got.Message, want) {
+			t.Fatalf("converted message missing %q: %q", want, got.Message)
+		}
+	}
+}
+
+func TestPrepareWebStartImageRequestKeepsImageForNativeModel(t *testing.T) {
+	srv := &webServer{app: &App{Config: &config.Config{
+		DefaultModel:    types.ModelID("gpt-4.1"),
+		DefaultProvider: types.ProviderOpenAI,
+	}}}
+	req := webStartRequest{
+		Message: "inspect this",
+		Images:  []webStartImage{{URL: "data:image/png;base64,QUJD", Detail: "high"}},
+	}
+
+	got := srv.prepareWebStartImageRequest(context.Background(), req)
+
+	if len(got.Images) != 1 || got.Images[0].URL != req.Images[0].URL {
+		t.Fatalf("native image model should keep raw image attachments: %#v", got.Images)
+	}
+	if got.Message != req.Message {
+		t.Fatalf("native image request message changed: %q", got.Message)
 	}
 }

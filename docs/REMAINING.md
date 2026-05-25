@@ -31,3 +31,4 @@
 - [x] React 编辑器并发冲突保护：保存携带 `base_hash`，`409 Conflict` 时前端给出刷新或保留内容的选择。
 - [x] 前端 lint warning 清零：2 个 `react-hooks/set-state-in-effect` warning 已修复，`npm run lint` 无 warning。
 - [x] 发布脚本可复现依赖安装：`scripts/build.bat` 和 `scripts/build.sh` 均使用 `npm ci`，且不再隐藏依赖安装错误输出。
+- [x] 视觉能力降级闭环：native 图片模型保留原图输入；文本模型上传图片会转换为 adapter/fallback 文本观察，无真实视觉模型时明确提示低置信降级。

@@ -148,6 +148,38 @@ func TestRun_RoutesLatestComplexUserMessageToPlanner(t *testing.T) {
 	}
 }
 
+func TestRun_RoutesImageMessageToImageCapablePlanner(t *testing.T) {
+	planner := &mockProvider{
+		responses: []string{"planner"},
+		model:     types.Model{ID: "planner", Name: "Planner", APIModel: "planner", ContextWindow: 128000, DefaultMaxTokens: 4096, SupportsAttachments: true},
+	}
+	executor := &mockProvider{
+		responses: []string{"executor"},
+		model:     types.Model{ID: "executor", Name: "Executor", APIModel: "executor", ContextWindow: 128000, DefaultMaxTokens: 4096},
+	}
+
+	h := New(planner, "system", nil, nil, "", 10, 8, types.ModeAcceptEdits, nil, WithRouter(executor))
+	msgs, err := h.Run(context.Background(), []types.Message{{
+		Role: types.RoleUser,
+		Parts: []types.ContentPart{
+			types.TextContent{Text: "fix typo"},
+			types.ImageURLContent{URL: "data:image/png;base64,QUJD"},
+		},
+	}})
+	if err != nil {
+		t.Fatalf("Run failed: %v", err)
+	}
+	if planner.callCount != 1 {
+		t.Fatalf("planner call count = %d, want 1", planner.callCount)
+	}
+	if executor.callCount != 0 {
+		t.Fatalf("executor call count = %d, want 0", executor.callCount)
+	}
+	if got := textContent(msgs[len(msgs)-1]); got != "planner" {
+		t.Fatalf("assistant response = %q, want planner", got)
+	}
+}
+
 func TestSetMessagesReplacesConversation(t *testing.T) {
 	h := New(&mockProvider{}, "system", nil, nil, "session-1", 10, 8, types.ModeAcceptEdits, nil)
 	h.SetMessages([]types.Message{

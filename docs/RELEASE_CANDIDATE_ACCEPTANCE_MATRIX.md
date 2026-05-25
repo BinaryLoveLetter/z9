@@ -80,7 +80,7 @@
 | RC-P1-03 | Model Effort | 切换 effort 配置并调用支持模型 | 支持时传参生效，不支持时有兼容降级 | 模型行为不符合用户预期 | 通过：`default/review/edit` effort 已按默认、planner、executor 路由注入；OpenAI reasoning 模型会发送 `reasoning_effort`，不支持模型自动忽略并在状态诊断中显示降级 |
 | RC-P1-04 | 前端 warning | 执行 `npm run lint` 并统计 warning | warning 数量清楚，确认不包含潜在运行时 bug | 技术债继续累积 | 通过：`react-hooks/set-state-in-effect` 2 个 warning 已清零，`npm run lint` 无 warning |
 | RC-P1-05 | 构建脚本 | 检查发布脚本是否使用 `npm ci` | 发布构建依赖安装可复现 | 本地和发布环境不一致 | 通过：`scripts/build.bat` 和 `scripts/build.sh` 均使用 `npm ci`，且不再吞掉依赖安装错误输出；Windows 构建脚本已真实跑通 |
-| RC-P1-06 | 视觉能力 | 上传截图或使用截图分析能力 | 有视觉模型时能分析；无视觉模型时明确降级 | 用户误以为图片一定可理解 | 待执行 |
+| RC-P1-06 | 视觉能力 | 上传截图或使用截图分析能力 | 有视觉模型时能分析；无视觉模型时明确降级 | 用户误以为图片一定可理解 | 条件通过：native 图片模型保留原图输入；文本模型上传图片会转成 adapter/fallback 文本观察，无真实视觉模型时明确标记低置信降级 |
 | RC-P1-07 | 桌面能力 | 检查 Desktop 状态和不可用提示 | 能力可用时有审计记录；不可用时不误导用户 | 桌面自动化安全边界不清 | 待执行 |
 | RC-P1-08 | 真实长任务 | 执行一次 3 步以上复杂任务 | 状态、事件、验证摘要和最终报告完整 | 长任务中断后难以恢复 | 待执行 |
 
@@ -182,6 +182,18 @@
 - 修复提交：本轮提交记录构建脚本可复现依赖安装收口。
 - 剩余风险：RC-P1-06 到 RC-P1-08 仍需继续处理或决策。
 - 验证：`go test -count=1 ./internal/release`、`cmd /c scripts\build.bat`、`git diff --check`。
+
+### 2026-05-25 - RC-P1-06 视觉能力收口
+
+- 执行人：Codex。
+- 环境：Windows 本机，后端视觉能力、截图分析、普通聊天图片上传和 Provider 图片转换定向测试。
+- Provider：本项不写入真实 Provider 凭据；native/adapter 路径使用能力门禁和本地/模拟测试复核，真实语义理解取决于用户配置可用的多模态模型或 vision adapter。
+- P0 结果：不变，RC-P0-01 到 RC-P0-30 仍为通过。
+- P1 决策：RC-P1-06 条件通过；普通聊天上传图片时，native 图片模型继续接收原图，文本模型不再把原图直接交给不支持图片的模型，而是先转换为 adapter/fallback 文本观察；没有可用视觉模型时明确提示 local fallback 不是语义级像素理解。
+- 失败项：无。
+- 修复提交：本轮提交记录视觉上传降级闭环。
+- 剩余风险：RC-P1-07 桌面能力和 RC-P1-08 真实长任务仍需继续处理或决策；若用户需要真实图片语义理解，仍需配置可用的多模态模型或 vision adapter 凭据。
+- 验证：`go test -count=1 ./internal/harness -run "TestRun_Routes(ImageMessage|Latest|Complex)"`、`go test -count=1 ./internal/app -run "Test(HandleVisionAnalyze|PrepareWebStartImageRequest|WebVisionCapabilities|HandleStatus.*Vision|PlanWebStart_.*Image)"`、`go test -count=1 ./internal/tools -run "Test(BrowserTool_ScreenshotAnalyze|FallbackVisionServiceAnalyze)"`、`go test -count=1 ./internal/provider -run "Test(AnthropicVisionService|GeminiVisionService|OpenAIVisionService|Build.*Image|.*Image.*)"`、`go test -count=1 ./internal/app ./internal/harness ./internal/tools ./internal/provider`、`git diff --check`。
 
 ## 验收记录模板
 

@@ -57,6 +57,7 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 		"session_id", req.SessionID,
 		"message", vault.ScrubSecrets(req.Message),
 	)
+	req = s.prepareWebStartImageRequest(r.Context(), req)
 
 	ws := s.getSession(req.SessionID)
 	ws.mu.Lock()
