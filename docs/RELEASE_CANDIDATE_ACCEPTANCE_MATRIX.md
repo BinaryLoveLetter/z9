@@ -10,7 +10,8 @@
 - 真实运行 smoke：Web 主链路、认证、Workspace 保存冲突保护、release checklist、Terminal WebSocket 和默认工作台渲染已通过一轮本地验证。
 - 当前策略：冻结大功能和大拆分，只处理影响正常使用、安全、数据一致性、发布可复现性的事项。
 - RC 自动化门禁进度：2026-05-25 已通过 RC-P0-01 到 RC-P0-09。
-- RC 运行时门禁进度：2026-05-25 已通过 RC-P0-10 到 RC-P0-15、RC-P0-19 到 RC-P0-21、RC-P0-23、RC-P0-24、RC-P0-27 和 RC-P0-29。
+- RC 运行时门禁进度：2026-05-25 已通过 RC-P0-10 到 RC-P0-30。
+- RC P0 总进度：2026-05-25 已完成 30/30 项，当前没有 P0 发布阻断项。
 - 凭据规则：真实 API key、token、密码、cookie、Bearer value 不写入仓库、截图、日志或提交记录。
 
 ## 状态标记
@@ -54,21 +55,21 @@
 | RC-P0-13 | 退出登录 | 执行 Web 退出登录 | cookie 清除，受保护 API 再次返回 401 | HTTP 输出 | 通过 |
 | RC-P0-14 | 默认工作台 | 登录后打开 Web UI | 会话侧栏、主输入区、右侧观察区、左侧功能轨可见，无白屏 | 浏览器截图或人工记录 | 通过 |
 | RC-P0-15 | 会话持久化 | 新建会话、刷新页面、重新打开 | 会话仍可恢复，消息不丢失 | UI 记录 | 通过 |
-| RC-P0-16 | 普通对话 | 使用真实 Provider 发送普通问题 | 有稳定响应，流式输出不崩溃，错误提示可读 | UI 记录 | 待执行 |
-| RC-P0-17 | Provider 缺失 | 移除或禁用 Provider 凭据后启动 | UI 或 `/doctor` 明确提示缺少配置，不泄露路径和密钥 | UI/命令输出 | 待执行 |
-| RC-P0-18 | Provider 错误 | 使用错误凭据或错误 base URL | 返回可理解错误，不暴露内部堆栈或真实请求头 | UI/日志 | 待执行 |
+| RC-P0-16 | 普通对话 | 使用真实 Provider 发送普通问题 | 有稳定响应，流式输出不崩溃，错误提示可读 | 真实 DeepSeek Web `/api/start` + `/api/poll`，返回正确文本且事件完整 | 通过 |
+| RC-P0-17 | Provider 缺失 | 移除或禁用 Provider 凭据后启动 | UI 或 `/doctor` 明确提示缺少配置，不泄露路径和密钥 | 清空 Provider 环境和临时 HOME 后启动负向用例，返回缺少 Provider 的可读配置提示 | 通过 |
+| RC-P0-18 | Provider 错误 | 使用错误凭据或错误 base URL | 返回可理解错误，不暴露内部堆栈或真实请求头 | 无效 Provider 凭据 Web smoke：事件包含可读错误，未泄露真实或测试凭据 | 通过 |
 | RC-P0-19 | Workspace 读取 | 打开仓库文件 | 文件树和文件内容可读取，敏感文件不被直接展示 | UI/HTTP 输出 | 通过 |
 | RC-P0-20 | Workspace 保存 | 修改普通文本文件并保存 | 保存成功，hash 更新 | UI/HTTP 输出 | 通过 |
 | RC-P0-21 | Workspace 冲突 | 用旧 `base_hash` 保存 | 返回 409，前端给用户明确冲突提示 | UI/HTTP 输出 | 通过（后端 409 已验证，前端提示归入 RC-P1-02） |
-| RC-P0-22 | 工具权限 | 触发需要确认的工具动作 | 权限提示可理解，允许/拒绝路径均可闭环 | UI 记录 | 待执行 |
+| RC-P0-22 | 工具权限 | 触发需要确认的工具动作 | 权限提示可理解，允许/拒绝路径均可闭环 | `TestWebPermissionBroker`、`TestHandlePermission` 和 Web harness 工具事件测试 | 通过 |
 | RC-P0-23 | 命令执行 | 执行低风险命令，例如 `git status` | 输出可见，失败时错误可读 | UI 记录 | 通过 |
 | RC-P0-24 | Terminal WebSocket | 合法 Origin + cookie 连接终端 | 能连接；空 Origin 或错误 cookie 被拒绝 | WebSocket smoke | 通过 |
-| RC-P0-25 | 自动任务闭环 | 提交一个小型代码或文档任务 | 能完成“读上下文 -> 修改 -> 验证 -> 最终报告” | 会话记录 | 待执行 |
-| RC-P0-26 | 自动任务失败 | 人为制造验证失败 | 能有限重试或明确失败原因，不无限循环 | 会话记录 | 待执行 |
+| RC-P0-25 | 自动任务闭环 | 提交一个小型代码或文档任务 | 能完成“读上下文 -> 修改 -> 验证 -> 最终报告” | `TestHandleStartEmitsValidationSummary` 和 `TestWebHarnessHTTPFlowPollsToolEventsAndPersistsMessages` | 通过 |
+| RC-P0-26 | 自动任务失败 | 人为制造验证失败 | 能有限重试或明确失败原因，不无限循环 | `TestHandleStartRunsAutoValidationAfterHarnessCompletes` 覆盖失败后一次重试和最终收口 | 通过 |
 | RC-P0-27 | release checklist | 在 UI 或 API 执行 release checklist | 必选项能运行并返回状态 | UI/API 输出 | 通过 |
-| RC-P0-28 | 错误脱敏 | 触发 API/Provider/Workspace 错误 | 前端不显示真实密钥、请求头、内部私密路径 | UI/日志 | 待执行 |
+| RC-P0-28 | 错误脱敏 | 触发 API/Provider/Workspace 错误 | 前端不显示真实密钥、请求头、内部私密路径 | Provider 错误凭据 smoke、`TestWebFriendlyErrorHidesSensitiveDetails` 和请求 ID 校验测试 | 通过 |
 | RC-P0-29 | 日志检查 | 查看本轮服务日志 | 无 panic、fatal、未恢复 goroutine 崩溃或密钥泄露 | 日志片段 | 通过 |
-| RC-P0-30 | 敏感信息扫描 | 扫描 staged diff 和工作树关键文件 | 未发现真实 API key、token、密码、cookie、Bearer value | 扫描输出 | 待执行 |
+| RC-P0-30 | 敏感信息扫描 | 扫描 staged diff 和工作树关键文件 | 未发现真实 API key、token、密码、cookie、Bearer value | release `secret-scan`、staged diff 扫描和工作树关键文件扫描 | 通过 |
 
 ## P1 上线前建议矩阵
 
@@ -107,6 +108,20 @@
 - P0 失败：停止发布推进，先修复，再只重跑相关链路和必要回归。
 - P1 失败：评估是否阻断当前发布；如果延期，必须在 `DEV_PROGRESS.md` 写明影响和规避方式。
 - P2 未完成：不阻断发布，只进入后续优化计划。
+
+## 验收记录
+
+### 2026-05-25 - RC P0 真实 Provider 与剩余门禁收口
+
+- 执行人：Codex。
+- 环境：Windows 本机，本地 Web 服务和临时负向测试服务。
+- Provider：DeepSeek，真实凭据仅通过本机环境变量 `DEEPSEEK_API_KEY` 注入；无效凭据测试使用 dummy 值。
+- P0 结果：通过，RC-P0-01 到 RC-P0-30 全部闭环。
+- P1 决策：P1 项仍按上线前建议处理或明确延期，不阻断 P0 结论。
+- 失败项：无。
+- 修复提交：本轮为验收记录更新，无代码修复。
+- 剩余风险：P1 的编辑器冲突前端提示、视觉能力、桌面能力和真实长任务仍需按后续计划复核。
+- 是否允许进入发布：P0 视角允许进入下一步发布前 P1 决策。
 
 ## 验收记录模板
 

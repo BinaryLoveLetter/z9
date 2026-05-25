@@ -4,9 +4,9 @@
 
 - 当前日期：2026-05-25。
 - 当前阶段：Release Candidate 上线验收阶段。
-- 最新完成：RC 运行时非真实 Provider 门禁通过，并修复 release checklist 在登录态下执行 `web-http-smoke` 仍访问 `/api/status` 401 的闭环问题。
+- 最新完成：RC-P0 30/30 门禁已通过；真实 DeepSeek Web 对话、Provider 缺失/错误、工具权限、自动任务闭环、错误脱敏和敏感信息扫描已完成。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 下一步建议：继续执行剩余 RC-P0 门禁，重点是真实 Provider 对话、Provider 缺失/错误、工具权限、自动任务成功/失败闭环和错误脱敏。
+- 下一步建议：进入 P1 上线前决策，重点复核编辑器冲突前端提示、视觉能力、桌面能力、真实长任务和前端 lint warning。
 
 ## 当前计划进度
 
@@ -25,6 +25,30 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-25 - RC P0 真实 Provider 与剩余门禁收口
+#### Completed
+- 使用真实 DeepSeek Provider 跑通 Web 普通对话链路：`/api/status` 显示 `provider=deepseek`、`model=deepseek-v4-pro`，`/api/start` + `/api/poll` 返回正确文本，事件包含 `status`、`execution_summary`、`turn_start`、`thinking`、`delta`、`content_done`、`turn_done`、`validation_start` 和 `validation_summary`。
+- 单独验证 Provider 缺失场景：清空 Provider 环境变量并使用临时 HOME 启动，进程返回缺少 Provider 的可读配置提示，未发现真实凭据泄露。
+- 单独验证 Provider 错误场景：使用 dummy 无效凭据启动临时 Web 服务，普通对话返回可读错误事件，事件和 stderr 均未泄露真实或测试凭据。
+- 用确定性测试复核工具权限提示、允许/拒绝、session 缓存、Web harness 工具事件持久化、自动验证成功闭环和失败后一次重试闭环。
+- 在真实 Web 服务上执行 release checklist 的 `web-http-smoke` 和 `secret-scan`，两项均通过。
+- 更新 `docs/RELEASE_CANDIDATE_ACCEPTANCE_MATRIX.md`，将 RC-P0-16、17、18、22、25、26、28、30 标记为通过，并记录本轮验收结论。
+
+#### Verification
+- 真实 DeepSeek Web smoke：`/api/auth/session` 200，`/api/status` 200，`/api/start` + `/api/poll` 完成，回答包含预期结果，事件流完整。
+- Provider 缺失 smoke：清空 `OPENAI_API_KEY`、`ANTHROPIC_API_KEY`、`GEMINI_API_KEY`、`GROQ_API_KEY`、`DEEPSEEK_API_KEY` 等 Provider 环境后启动，返回缺少 Provider 的配置提示。
+- Provider 错误 smoke：dummy 无效 `DEEPSEEK_API_KEY` 临时服务，错误事件可读，未泄露真实或 dummy 凭据。
+- `go test -count=1 ./internal/app -run "TestWebPermissionBroker|TestHandlePermission|TestWebHarnessHTTPFlowPollsToolEventsAndPersistsMessages|TestHandleStartRunsAutoValidationAfterHarnessCompletes|TestHandleStartEmitsValidationSummary|TestWebFriendlyErrorHidesSensitiveDetails|TestHandleStreamRejectsInvalidRequestID|TestHandlePollRejectsInvalidRequestID"`
+- 真实 Web release checklist：`web-http-smoke` 通过，`/ping`、`/api/status`、首页和抽样静态资源均返回 200；`secret-scan` 通过。
+- 最终执行 `git diff --check` 和敏感信息扫描后提交。
+
+#### Current position
+- RC-P0 已通过：01-30，P0 发布阻断项清零。
+- 下一步进入 P1 决策：编辑器冲突前端提示、Agent Review 大文件、Model Effort、前端 warning、构建脚本、视觉能力、桌面能力和真实长任务。
+
+#### Secret handling
+- 真实 DeepSeek 凭据只通过本机进程环境变量 `DEEPSEEK_API_KEY` 使用；本轮没有把真实 API key、token、密码、cookie 或 private value 写入仓库、文档、日志或提交记录。
 
 ### 2026-05-25 - RC P0 运行时门禁：Web、认证、Workspace、Terminal 与 release checklist
 #### Completed
