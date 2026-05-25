@@ -2,38 +2,46 @@
 
 Alaric is a local-project AI coding assistant with Web and TUI entry points. It includes chat sessions, slash commands, Agent workflows, Goal scheduling, search, memory, MCP integration, and multi-provider model support.
 
-## Quick Start
+## 快速开始
 
-Build and verify:
+开发验证可以先跑 Go 检查和前端 lint。准备发布或构建单二进制时，必须使用 `npm run build:embed` 或仓库构建脚本，让 `frontend/dist` 同步到 Go 的 `internal/app/dist` 嵌入目录。
 
 ```powershell
 go test -count=1 ./...
-go build -o alaric.exe ./cmd/alaric
 cd frontend
 npm ci
-npm run build
+npm run lint
+npm run build:embed
+cd ..
+go build -o alaric.exe ./cmd/alaric
 ```
 
-Configure provider credentials with local environment variables. Do not commit real secrets.
+也可以直接使用发布构建脚本：
+
+```powershell
+.\scripts\build.bat
+```
+
+配置 Provider 凭证时使用本地环境变量，不要提交真实密钥。
 
 ```powershell
 $env:OPENAI_API_KEY="your-local-key"
 $env:ANTHROPIC_API_KEY="your-local-key"
 ```
 
-Start the Web UI:
+启动 Web UI：
 
 ```powershell
 .\alaric.exe --web
 ```
 
-Default URL:
+默认地址：
 
 ```text
 http://127.0.0.1:9876
 ```
 
-Start the TUI:
+启动 TUI：
 
 ```powershell
 .\alaric.exe
@@ -58,9 +66,9 @@ Start the TUI:
 - MCP, LSP diagnostics, memory, snippets, cost tracking, and release checklist
 - Provider support for OpenAI-compatible APIs, Anthropic, Gemini, DeepSeek, Ollama, and related configured providers
 
-## Verification Before Release
+## 发布前验证
 
-Recommended local checks:
+推荐本地检查：
 
 ```powershell
 go test -short -count=1 ./...
@@ -69,10 +77,10 @@ go vet ./...
 go build ./...
 cd frontend
 npm run lint
-npm run build
+npm run build:embed
 ```
 
-Use the Web Health panel release checklist for a guided run when available.
+`npm run build` 只生成 `frontend/dist`，`npm run build:embed` 会额外同步 `internal/app/dist`，用于 Go `go:embed` 和最终二进制。可用时优先通过 Web Health 面板的 release checklist 做引导式检查。
 
 ## Security Notes
 

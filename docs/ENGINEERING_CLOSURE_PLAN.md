@@ -75,9 +75,10 @@ git branch --list
    - 验证：`go test -count=1 ./internal/app`。
 
 2. 前端资源迁移到 `frontend/`
-   - 以现有 `frontend/dist` 为构建产物入口。
-   - `internal/app` 只保留 `go:embed dist/*` 和静态服务。
-   - 验证：`cd frontend && npm run build`，再 `go test -count=1 ./internal/app`。
+   - 以现有 `frontend/dist` 为前端构建产物入口。
+   - 发布构建必须执行 `cd frontend && npm run build:embed`，同步 `frontend/dist` 到 `internal/app/dist` 后再让 Go `go:embed` 打包。
+   - `internal/app` 只保留 `go:embed dist/*` 和静态服务，不提交构建产物本身。
+   - 验证：`cd frontend && npm run build:embed`，再 `go test -count=1 ./internal/app`。
 
 3. 删除大段内嵌 HTML/CSS/JS
    - 确认所有页面标记、Web API、状态面板和烟测都从构建产物加载。

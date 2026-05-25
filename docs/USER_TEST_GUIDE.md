@@ -20,7 +20,7 @@ go build -o alaric.exe ./cmd/alaric
 cd frontend
 npm ci
 npm run lint
-npm run build
+npm run build:embed
 cd ..
 ```
 
@@ -29,7 +29,8 @@ Expected result:
 - Go tests pass.
 - `go vet` passes.
 - Go build passes.
-- Frontend lint and build pass.
+- Frontend lint passes.
+- `npm run build:embed` passes and syncs `frontend/dist` into `internal/app/dist` for Go embed.
 
 ## 2. Configure Local Credentials
 

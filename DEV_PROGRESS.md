@@ -1,4 +1,21 @@
 # Alaric - 开发进度
+### 2026-05-25 - 文档收口：发布构建与 embed 同步说明
+#### Completed
+- 更新 `README.md` 的快速开始和发布前验证命令，明确发布/单二进制构建必须使用 `npm run build:embed` 或 `scripts/build.bat`。
+- 更新 `docs/USER_TEST_GUIDE.md` 的快速验收路径，要求前端构建走 `build:embed`，并说明会同步 `frontend/dist` 到 `internal/app/dist`。
+- 更新 `docs/ENGINEERING_CLOSURE_PLAN.md` 的前端资源迁移说明，避免继续把 `npm run build` 误认为发布嵌入构建。
+
+#### Verification
+- `rg -n "npm run build" README.md docs/USER_TEST_GUIDE.md docs/ENGINEERING_CLOSURE_PLAN.md`
+- `rg -n "build:embed" README.md docs/USER_TEST_GUIDE.md docs/ENGINEERING_CLOSURE_PLAN.md`
+- `git diff --check`
+- 差异敏感信息扫描仅命中文档中的安全说明文字，未发现真实 API key、token、密码或私密值。
+
+#### Current position
+- 前端构建、Go embed 同步、release checklist 和用户文档已经一致。下一步可以继续审查 release checklist 中是否还有“只验证底层、不验证交付物”的项目，例如最终二进制产物和静态资源加载烟测。
+
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或 private value。
 ### 2026-05-25 - 工程收口：前端构建同步 Go embed
 #### Completed
 - 新增 `frontend/scripts/sync-embed.mjs`，将 `frontend/dist` 同步到 `internal/app/dist`，并保留 `.gitkeep`，避免构建后出现误删跟踪文件。
