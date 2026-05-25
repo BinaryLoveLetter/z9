@@ -4143,3 +4143,24 @@
 - 剩余可选收口：增加显式退出/清除 auth cookie 端点，并在确认用户迁移完成后彻底移除旧 `alaric_token` 读取逻辑与 sub-protocol 兼容分支。
 #### Secret handling
 - 本轮未写入任何真实 API key、token、密码或 private value。
+
+### 2026-05-25 - Web Auth 收口：退出登录与 WebSocket token 兼容移除
+#### Completed
+- 后端新增 `/api/auth/logout`，允许无认证调用，用于清除过期或当前的 `alaric_auth` HttpOnly cookie。
+- Terminal WebSocket 认证移除 sub-protocol token 兼容分支，现在只接受统一的 Bearer header 或 `alaric_auth` cookie 认证链路。
+- 前端新增 `logoutAuthSession()`，退出时清理旧版 `alaric_token` 本地存储并请求后端清 cookie。
+- 更新 Web Auth 与 Terminal 单元测试，覆盖 logout 放行、cookie 清除、Bearer/cookie 通过以及 sub-protocol token 被拒绝。
+#### Verification
+- `npm run build`
+- `go test -count=1 ./internal/app`
+- 真实 smoke：`/api/auth/logout` 未认证返回 200 并下发清除 cookie；cookie WebSocket 返回 101；sub-protocol token WebSocket 返回 401。
+- `go test -count=1 ./...`
+- `go vet ./...`
+- `npm run build:embed`
+- `git diff --check`
+- 差异敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+#### Current position
+- Web Auth 已从 cookie-first 迁移推进到更严格收口：终端链路不再通过 WebSocket sub-protocol 传 token，并具备显式退出/清 cookie 端点。
+- 剩余可选收口：在确认旧用户迁移完成后，彻底移除旧版 `alaric_token` 读取与 Bearer fallback；如果产品需要，可在 UI 上接入显式退出按钮。
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或 private value。

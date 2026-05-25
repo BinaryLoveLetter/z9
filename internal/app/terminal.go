@@ -14,8 +14,6 @@ import (
 	"github.com/gorilla/websocket"
 )
 
-const terminalAuthProtocolPrefix = "alaric-token."
-
 var upgrader = websocket.Upgrader{
 	CheckOrigin: func(r *http.Request) bool {
 		origin := r.Header.Get("Origin")
@@ -100,16 +98,6 @@ func terminalRequestAuthorized(r *http.Request) bool {
 	}
 	if requestHasAPIToken(r, token) {
 		return true
-	}
-	for _, protocol := range websocket.Subprotocols(r) {
-		if !strings.HasPrefix(protocol, terminalAuthProtocolPrefix) {
-			continue
-		}
-		encoded := strings.TrimPrefix(protocol, terminalAuthProtocolPrefix)
-		decoded, err := url.QueryUnescape(encoded)
-		if err == nil && decoded == token {
-			return true
-		}
 	}
 	return false
 }

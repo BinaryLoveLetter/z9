@@ -61,6 +61,18 @@ func setAuthCookie(w http.ResponseWriter, r *http.Request, token string) {
 	})
 }
 
+func clearAuthCookie(w http.ResponseWriter, r *http.Request) {
+	http.SetCookie(w, &http.Cookie{
+		Name:     webAuthCookieName,
+		Value:    "",
+		Path:     "/",
+		MaxAge:   -1,
+		HttpOnly: true,
+		SameSite: http.SameSiteStrictMode,
+		Secure:   r != nil && r.TLS != nil,
+	})
+}
+
 func isPublicWebPath(path string) bool {
 	if path == "" || path == "/" || path == "/ping" || path == "/favicon.ico" || path == "/favicon.svg" || path == "/manifest.json" {
 		return true
@@ -94,6 +106,10 @@ func checkAPIToken(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
+		if r.URL.Path == "/api/auth/logout" {
+			next.ServeHTTP(w, r)
+			return
+		}
 		if requestHasAPIToken(r, token) || (r.URL.Path == "/api/terminal" && terminalRequestAuthorized(r)) {
 			if r.URL.Path != "/api/auth/session" && r.Header.Get("Authorization") == "Bearer "+token {
 				setAuthCookie(w, r, token)
@@ -123,6 +139,15 @@ func (s *webServer) handleAuthSession(w http.ResponseWriter, r *http.Request) {
 	}
 	setAuthCookie(w, r, token)
 	webJSON(w, http.StatusOK, map[string]any{"ok": true, "cookie": true})
+}
+
+func (s *webServer) handleAuthLogout(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	clearAuthCookie(w, r)
+	webJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
 // webFriendlyError returns a user-safe error message for HTTP responses.

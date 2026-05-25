@@ -2335,12 +2335,11 @@ func TestCheckAPITokenAllowsStaticAssetsButProtectsAPI(t *testing.T) {
 		t.Fatalf("expected query token to be rejected, got %d", queryRR.Code)
 	}
 
-	wsReq := httptest.NewRequest(http.MethodGet, "/api/terminal", nil)
-	wsReq.Header.Set("Sec-WebSocket-Protocol", "alaric-token.test")
-	wsRR := httptest.NewRecorder()
-	handler.ServeHTTP(wsRR, wsReq)
-	if wsRR.Code != http.StatusNoContent {
-		t.Fatalf("expected terminal websocket protocol token through middleware, got %d", wsRR.Code)
+	logoutReq := httptest.NewRequest(http.MethodPost, "/api/auth/logout", nil)
+	logoutRR := httptest.NewRecorder()
+	handler.ServeHTTP(logoutRR, logoutReq)
+	if logoutRR.Code != http.StatusNoContent {
+		t.Fatalf("expected logout to pass without token, got %d", logoutRR.Code)
 	}
 
 	authedReq := httptest.NewRequest(http.MethodGet, "/api/status", nil)
@@ -2384,6 +2383,22 @@ func TestHandleAuthSessionSetsHttpOnlyCookie(t *testing.T) {
 	}
 }
 
+func TestHandleAuthLogoutClearsCookie(t *testing.T) {
+	srv := &webServer{}
+	req := httptest.NewRequest(http.MethodPost, "/api/auth/logout", nil)
+	rr := httptest.NewRecorder()
+
+	srv.handleAuthLogout(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected ok, got %d body=%s", rr.Code, rr.Body.String())
+	}
+	cookies := rr.Result().Cookies()
+	if len(cookies) != 1 || cookies[0].Name != webAuthCookieName || cookies[0].MaxAge != -1 || !cookies[0].HttpOnly {
+		t.Fatalf("unexpected logout cookie: %#v", cookies)
+	}
+}
+
 func TestTerminalCheckOriginRejectsPrefixSpoofing(t *testing.T) {
 	tests := []struct {
 		name   string
@@ -2411,12 +2426,12 @@ func TestTerminalCheckOriginRejectsPrefixSpoofing(t *testing.T) {
 	}
 }
 
-func TestTerminalRequestAuthorizedUsesProtocolToken(t *testing.T) {
+func TestTerminalRequestAuthorizedUsesCookieToken(t *testing.T) {
 	t.Setenv("ALARIC_API_TOKEN", "test/token value")
 	req := httptest.NewRequest(http.MethodGet, "/api/terminal", nil)
-	req.Header.Set("Sec-WebSocket-Protocol", "alaric-token.test%2Ftoken%20value")
+	req.Header.Set("Authorization", "Bearer test/token value")
 	if !terminalRequestAuthorized(req) {
-		t.Fatalf("expected terminal protocol token to authorize request")
+		t.Fatalf("expected terminal bearer token to authorize request")
 	}
 
 	badReq := httptest.NewRequest(http.MethodGet, "/api/terminal?token=test%2Ftoken%20value", nil)
@@ -2428,6 +2443,12 @@ func TestTerminalRequestAuthorizedUsesProtocolToken(t *testing.T) {
 	cookieReq.AddCookie(&http.Cookie{Name: webAuthCookieName, Value: "test/token value"})
 	if !terminalRequestAuthorized(cookieReq) {
 		t.Fatalf("expected terminal cookie token to authorize request")
+	}
+
+	protocolReq := httptest.NewRequest(http.MethodGet, "/api/terminal", nil)
+	protocolReq.Header.Set("Sec-WebSocket-Protocol", "alaric-token.test%2Ftoken%20value")
+	if terminalRequestAuthorized(protocolReq) {
+		t.Fatalf("websocket subprotocol token should not authorize terminal request")
 	}
 }
 
