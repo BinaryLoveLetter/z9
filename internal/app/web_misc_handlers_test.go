@@ -30,6 +30,51 @@ func TestHandleUsageNoDB(t *testing.T) {
 	}
 }
 
+func TestHandleUsageReportsCacheHitRate(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+	session, err := database.CreateSession(nil, "S1")
+	if err != nil {
+		t.Fatalf("CreateSession failed: %v", err)
+	}
+	if err := database.RecordUsage(session.ID, "m1", 100, 20, 40, 10, 0.12); err != nil {
+		t.Fatalf("RecordUsage failed: %v", err)
+	}
+	srv := &webServer{app: &App{DB: database}}
+	req := httptest.NewRequest(http.MethodGet, "/api/usage?session_id="+session.ID, nil)
+	rr := httptest.NewRecorder()
+
+	srv.handleUsage(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("expected ok, got %d body=%s", rr.Code, rr.Body.String())
+	}
+	var got struct {
+		SessionCost       float64 `json:"session_cost"`
+		CacheHitRate      float64 `json:"cache_hit_rate"`
+		CacheReusableRate float64 `json:"cache_reusable_rate"`
+		CacheReadTokens   int64   `json:"cache_read_tokens"`
+		CacheCreateTokens int64   `json:"cache_creation_tokens"`
+		MonthUsage        struct {
+			InputTokens     int64   `json:"input_tokens"`
+			CacheHitRate    float64 `json:"cache_hit_rate"`
+			CacheReadTokens int64   `json:"cache_read_tokens"`
+		} `json:"month_usage"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if got.SessionCost != 0.12 || got.CacheHitRate != 0.4 || got.CacheReusableRate != 0.5 {
+		t.Fatalf("unexpected usage response: %#v", got)
+	}
+	if got.CacheReadTokens != 40 || got.CacheCreateTokens != 10 || got.MonthUsage.InputTokens != 100 || got.MonthUsage.CacheReadTokens != 40 {
+		t.Fatalf("unexpected cache token response: %#v", got)
+	}
+}
+
 func TestHandleSessionTitleNoDB(t *testing.T) {
 	srv := &webServer{app: &App{}}
 	body := bytes.NewBufferString(`{"session_id":"s1","title":"T"}`)

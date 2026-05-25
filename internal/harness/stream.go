@@ -57,12 +57,14 @@ func (h *Harness) processStream(ctx context.Context, eventCh <-chan types.Provid
 			if event.Usage != nil {
 				totalUsage = *event.Usage
 				h.emitEvent(EventUsage, UsageData{
-					InputTokens:  totalUsage.InputTokens,
+					InputTokens:  totalUsage.TotalInputTokens(),
 					OutputTokens: totalUsage.OutputTokens,
 				})
 				h.recordSessionEvent(types.SessionEventUsage, map[string]any{
-					"input_tokens":  totalUsage.InputTokens,
-					"output_tokens": totalUsage.OutputTokens,
+					"input_tokens":          totalUsage.TotalInputTokens(),
+					"output_tokens":         totalUsage.OutputTokens,
+					"cache_read_tokens":     totalUsage.CacheReadTokens,
+					"cache_creation_tokens": totalUsage.CacheCreationTokens,
 				})
 				// Record cost to usage_logs
 				if h.state.DB != nil && h.state.SessionID != "" {
@@ -70,7 +72,7 @@ func (h *Harness) processStream(ctx context.Context, eventCh <-chan types.Provid
 					cost := h.state.Provider.Model().CostInDollars(totalUsage)
 					safego.Go("harness.record_usage", func() {
 						h.state.DB.RecordUsage(h.state.SessionID, modelName,
-							totalUsage.InputTokens, totalUsage.OutputTokens,
+							totalUsage.TotalInputTokens(), totalUsage.OutputTokens,
 							totalUsage.CacheReadTokens, totalUsage.CacheCreationTokens, cost)
 					})
 				}
@@ -82,7 +84,7 @@ func (h *Harness) processStream(ctx context.Context, eventCh <-chan types.Provid
 			}
 			finish := types.Finish{
 				Reason:       "stop",
-				InputTokens:  totalUsage.InputTokens,
+				InputTokens:  totalUsage.TotalInputTokens(),
 				OutputTokens: totalUsage.OutputTokens,
 			}
 			msg.Parts = append(msg.Parts, finish)

@@ -195,6 +195,16 @@ type TokenUsage struct {
 	CacheReadTokens     int64 `json:"cache_read_tokens,omitempty"`
 }
 
+// TotalInputTokens returns an input-token denominator that includes provider
+// cache bookkeeping when the provider reports cached tokens outside input_tokens.
+func (u TokenUsage) TotalInputTokens() int64 {
+	total := u.InputTokens
+	if total < u.CacheCreationTokens+u.CacheReadTokens {
+		total = u.InputTokens + u.CacheCreationTokens + u.CacheReadTokens
+	}
+	return total
+}
+
 // ============================================================================
 // 模型定义
 // ============================================================================
@@ -240,7 +250,7 @@ type ModelID string
 
 // CostInDollars 计算本次调用的总费用（美元）
 func (m Model) CostInDollars(usage TokenUsage) float64 {
-	input := float64(usage.InputTokens)
+	input := float64(usage.TotalInputTokens())
 	output := float64(usage.OutputTokens)
 	cacheCreate := float64(usage.CacheCreationTokens)
 	cacheRead := float64(usage.CacheReadTokens)

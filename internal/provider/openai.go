@@ -212,6 +212,9 @@ func (p *openAIProvider) buildRequestBody(messages []types.Message, systemPrompt
 		Messages: convertedMessages,
 		Stream:   stream,
 	}
+	if stream {
+		req.StreamOptions = &openAIStreamOptions{IncludeUsage: true}
+	}
 
 	if p.cfg.MaxTokens > 0 {
 		req.MaxTokens = p.cfg.MaxTokens
@@ -404,10 +407,7 @@ func (p *openAIProvider) parseResponse(resp *openAIChatResponse) *types.Provider
 
 	// Token 用量
 	if resp.Usage != nil {
-		result.Usage = types.TokenUsage{
-			InputTokens:  int64(resp.Usage.PromptTokens),
-			OutputTokens: int64(resp.Usage.CompletionTokens),
-		}
+		result.Usage = *openAITokenUsage(resp.Usage)
 	}
 
 	return result
@@ -418,10 +418,12 @@ func (p *openAIProvider) processStream(body io.Reader, ch chan<- types.ProviderE
 	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
 
 	var (
-		textBuf strings.Builder
-		tools   = make(map[int]*streamToolState)
-		order   []int
-		think   thinkSplitter
+		textBuf        strings.Builder
+		tools          = make(map[int]*streamToolState)
+		order          []int
+		think          thinkSplitter
+		contentStopped bool
+		toolsEmitted   bool
 	)
 
 	for scanner.Scan() {
@@ -432,10 +434,7 @@ func (p *openAIProvider) processStream(body io.Reader, ch chan<- types.ProviderE
 
 		data := strings.TrimPrefix(line, "data: ")
 		if data == "[DONE]" {
-			emitThinkStreamParts(ch, think.flush(), &textBuf)
-			if textBuf.Len() > 0 {
-				ch <- types.ProviderEvent{Type: types.EventContentStop}
-			}
+			finalizeOpenAIStream(ch, &think, &textBuf, tools, order, &contentStopped, &toolsEmitted)
 			ch <- types.ProviderEvent{Type: types.EventComplete}
 			return
 		}
@@ -446,6 +445,11 @@ func (p *openAIProvider) processStream(body io.Reader, ch chan<- types.ProviderE
 		}
 
 		if len(chunk.Choices) == 0 {
+			if chunk.Usage != nil {
+				finalizeOpenAIStream(ch, &think, &textBuf, tools, order, &contentStopped, &toolsEmitted)
+				ch <- types.ProviderEvent{Type: types.EventComplete, Usage: openAITokenUsage(chunk.Usage)}
+				return
+			}
 			continue
 		}
 
@@ -489,13 +493,8 @@ func (p *openAIProvider) processStream(body io.Reader, ch chan<- types.ProviderE
 		// finish_reason
 		finish := chunk.Choices[0].FinishReason
 		if finish != "" {
-			emitThinkStreamParts(ch, think.flush(), &textBuf)
-			emitStreamToolCalls(ch, tools, order)
-			if textBuf.Len() > 0 {
-				ch <- types.ProviderEvent{Type: types.EventContentStop}
-			}
-			ch <- types.ProviderEvent{Type: types.EventComplete}
-			return
+			finalizeOpenAIStream(ch, &think, &textBuf, tools, order, &contentStopped, &toolsEmitted)
+			continue
 		}
 	}
 
@@ -504,12 +503,20 @@ func (p *openAIProvider) processStream(body io.Reader, ch chan<- types.ProviderE
 		return
 	}
 
-	emitThinkStreamParts(ch, think.flush(), &textBuf)
-	if textBuf.Len() > 0 {
-		ch <- types.ProviderEvent{Type: types.EventContentStop}
-	}
-	emitStreamToolCalls(ch, tools, order)
+	finalizeOpenAIStream(ch, &think, &textBuf, tools, order, &contentStopped, &toolsEmitted)
 	ch <- types.ProviderEvent{Type: types.EventComplete}
+}
+
+func finalizeOpenAIStream(ch chan<- types.ProviderEvent, think *thinkSplitter, textBuf *strings.Builder, tools map[int]*streamToolState, order []int, contentStopped, toolsEmitted *bool) {
+	emitThinkStreamParts(ch, think.flush(), textBuf)
+	if !*toolsEmitted {
+		emitStreamToolCalls(ch, tools, order)
+		*toolsEmitted = true
+	}
+	if textBuf.Len() > 0 && !*contentStopped {
+		ch <- types.ProviderEvent{Type: types.EventContentStop}
+		*contentStopped = true
+	}
 }
 
 type thinkPart struct {
@@ -687,14 +694,19 @@ func (p *openAIProvider) handleError(resp *http.Response) error {
 // ============================================================================
 
 type openAIChatRequest struct {
-	Model               string          `json:"model"`
-	Messages            []openAIMessage `json:"messages"`
-	MaxTokens           int64           `json:"max_tokens,omitempty"`
-	MaxCompletionTokens int64           `json:"max_completion_tokens,omitempty"`
-	ReasoningEffort     string          `json:"reasoning_effort,omitempty"`
-	Temperature         float64         `json:"temperature,omitempty"`
-	Tools               []openAIToolDef `json:"tools,omitempty"`
-	Stream              bool            `json:"stream"`
+	Model               string               `json:"model"`
+	Messages            []openAIMessage      `json:"messages"`
+	MaxTokens           int64                `json:"max_tokens,omitempty"`
+	MaxCompletionTokens int64                `json:"max_completion_tokens,omitempty"`
+	ReasoningEffort     string               `json:"reasoning_effort,omitempty"`
+	Temperature         float64              `json:"temperature,omitempty"`
+	Tools               []openAIToolDef      `json:"tools,omitempty"`
+	Stream              bool                 `json:"stream"`
+	StreamOptions       *openAIStreamOptions `json:"stream_options,omitempty"`
+}
+
+type openAIStreamOptions struct {
+	IncludeUsage bool `json:"include_usage"`
 }
 
 type openAIMessage struct {
@@ -760,6 +772,7 @@ type openAIChatMessage struct {
 
 type openAIStreamChunk struct {
 	Choices []openAIStreamChoice `json:"choices"`
+	Usage   *openAIUsage         `json:"usage,omitempty"`
 }
 
 type openAIStreamChoice struct {
@@ -775,7 +788,23 @@ type openAIStreamDelta struct {
 }
 
 type openAIUsage struct {
-	PromptTokens     int `json:"prompt_tokens"`
-	CompletionTokens int `json:"completion_tokens"`
-	TotalTokens      int `json:"total_tokens"`
+	PromptTokens        int                       `json:"prompt_tokens"`
+	CompletionTokens    int                       `json:"completion_tokens"`
+	TotalTokens         int                       `json:"total_tokens"`
+	PromptTokensDetails openAIPromptTokensDetails `json:"prompt_tokens_details,omitempty"`
+}
+
+type openAIPromptTokensDetails struct {
+	CachedTokens int `json:"cached_tokens,omitempty"`
+}
+
+func openAITokenUsage(usage *openAIUsage) *types.TokenUsage {
+	if usage == nil {
+		return nil
+	}
+	return &types.TokenUsage{
+		InputTokens:     int64(usage.PromptTokens),
+		OutputTokens:    int64(usage.CompletionTokens),
+		CacheReadTokens: int64(usage.PromptTokensDetails.CachedTokens),
+	}
 }

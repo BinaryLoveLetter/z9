@@ -2,9 +2,9 @@
 
 ## 当前状态
 
-- 当前日期：2026-05-25。
+- 当前日期：2026-05-26。
 - 当前阶段：Release Candidate 上线验收阶段。
-- 最新完成：RC-P1-01 Agent Review 大文件与二进制安全已收口；RC-P1-02 编辑器冲突提示已收口；RC-P1-03 Model Effort 路由传参与诊断已收口；RC-P1-04 前端 lint warning 已清零；RC-P1-05 构建脚本可复现依赖安装已收口；RC-P1-06 视觉能力已条件通过；RC-P0 30/30 门禁已通过。
+- 最新完成：模型调用缓存命中率统计闭环已补齐；RC-P1-01 Agent Review 大文件与二进制安全已收口；RC-P1-02 编辑器冲突提示已收口；RC-P1-03 Model Effort 路由传参与诊断已收口；RC-P1-04 前端 lint warning 已清零；RC-P1-05 构建脚本可复现依赖安装已收口；RC-P1-06 视觉能力已条件通过；RC-P0 30/30 门禁已通过。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
 - 待办暂缓：RC-P1-07 桌面能力、RC-P1-08 真实长任务。当前仍需多轮产品迭代，暂不进入最终验收。
 - 下一步建议：继续按产品工程闭环推进核心能力迭代；待功能稳定后再恢复 RC-P1-07 和 RC-P1-08 验收。
@@ -26,6 +26,34 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-26 - 模型调用缓存命中率闭环
+#### Completed
+- 补齐 Provider usage 解析：OpenAI-compatible 响应解析 `prompt_tokens_details.cached_tokens`；Anthropic 响应解析 `cache_creation_input_tokens` 和 `cache_read_input_tokens`。
+- 修复 OpenAI 流式统计边界：stream 请求携带 `stream_options.include_usage`，并在 `finish_reason` 后继续等待最终 usage chunk，避免提前结束导致缓存统计丢失。
+- 修复 Anthropic 流式统计边界：从 `message_start` 聚合输入和缓存 token，再从 `message_delta` 聚合输出 token。
+- 统一 `TokenUsage` 总输入 token 分母，Harness 写入 `usage_logs` 时记录 `cache_read`、`cache_create` 和总输入 token。
+- 新增 `db.UsageSummary` 汇总，`/api/usage` 返回 session/today/month usage、缓存命中率、可复用占比、缓存读取/写入 token 和按模型成本。
+- 前端 Cost 面板新增缓存命中率、可复用占比、输入 token、缓存读取 token、缓存写入 token 和输出 token 展示。
+- 新增 OpenAI、Anthropic、DB 和 Web usage 回归测试。
+
+#### Verification
+- `go test -count=1 ./internal/types ./internal/provider ./internal/db ./internal/app ./internal/harness`
+- `go test -count=1 ./internal/app -run "TestHandleUsageReportsCacheHitRate|TestHandleUsageNoDB|TestHandleStartRetriesOnceAfterValidationFailure"`
+- `go test -count=1 ./internal/app`
+- `go test -count=1 ./internal/provider -run "Test(ParseResponse_MapsCachedPromptTokens|ProcessStream_EmitsOpenAIUsageChunk|BuildRequestBody_IncludesStreamUsageOptions|Anthropic.*CacheTokens)"`
+- `go test -count=1 ./internal/db -run "TestUsageSummaryCalculatesCacheRates"`
+- `npm run lint`
+- `npm run build`
+
+#### Current position
+- 缓存命中率现在可以从新产生的模型调用 usage 中统计；旧数据库若此前没有 `usage_logs` 记录，则历史命中率仍无法回填。
+- 首轮整包测试中 `TestHandleStartRetriesOnceAfterValidationFailure` 出现一次既有顺序性 flake；focused 测试和 `internal/app` 重跑均通过。
+- P1 待办暂缓：RC-P1-07 桌面能力、RC-P1-08 真实长任务。
+- 下一步建议：继续推进核心产品工程闭环；如果要进一步提升缓存命中率，需要单独评估 prompt cache 写入策略和不同 Provider 对 stream usage 的兼容性。
+
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码、cookie、Bearer value 或 private value。
 
 ### 2026-05-25 - RC-P1-06 视觉能力收口
 #### Completed

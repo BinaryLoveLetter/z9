@@ -341,8 +341,10 @@ func (p *anthropicProvider) parseResponse(resp *anthropicResponse) *types.Provid
 	}
 
 	result.Usage = types.TokenUsage{
-		InputTokens:  int64(resp.Usage.InputTokens),
-		OutputTokens: int64(resp.Usage.OutputTokens),
+		InputTokens:         int64(resp.Usage.InputTokens + resp.Usage.CacheCreationInputTokens + resp.Usage.CacheReadInputTokens),
+		OutputTokens:        int64(resp.Usage.OutputTokens),
+		CacheCreationTokens: int64(resp.Usage.CacheCreationInputTokens),
+		CacheReadTokens:     int64(resp.Usage.CacheReadInputTokens),
 	}
 
 	return result
@@ -356,6 +358,7 @@ func (p *anthropicProvider) processStream(body io.Reader, ch chan<- types.Provid
 		currentToolID    string
 		currentToolName  string
 		currentToolInput strings.Builder
+		totalUsage       types.TokenUsage
 	)
 
 	for scanner.Scan() {
@@ -371,6 +374,11 @@ func (p *anthropicProvider) processStream(body io.Reader, ch chan<- types.Provid
 		}
 
 		switch event.Type {
+		case "message_start":
+			if event.Message != nil && event.Message.Usage != nil {
+				totalUsage = anthropicTokenUsage(event.Message.Usage)
+			}
+
 		case "content_block_start":
 			if event.ContentBlock != nil {
 				switch event.ContentBlock.Type {
@@ -411,11 +419,19 @@ func (p *anthropicProvider) processStream(body io.Reader, ch chan<- types.Provid
 
 		case "message_delta":
 			if event.Usage != nil {
+				if event.Usage.InputTokens != 0 ||
+					event.Usage.CacheCreationInputTokens != 0 ||
+					event.Usage.CacheReadInputTokens != 0 {
+					totalUsage.InputTokens = int64(event.Usage.InputTokens + event.Usage.CacheCreationInputTokens + event.Usage.CacheReadInputTokens)
+					totalUsage.CacheCreationTokens = int64(event.Usage.CacheCreationInputTokens)
+					totalUsage.CacheReadTokens = int64(event.Usage.CacheReadInputTokens)
+				}
+				if event.Usage.OutputTokens != 0 {
+					totalUsage.OutputTokens = int64(event.Usage.OutputTokens)
+				}
 				ch <- types.ProviderEvent{
-					Type: types.EventComplete,
-					Usage: &types.TokenUsage{
-						OutputTokens: int64(event.Usage.OutputTokens),
-					},
+					Type:  types.EventComplete,
+					Usage: &totalUsage,
 				}
 			}
 
@@ -529,8 +545,10 @@ type anthropicResponse struct {
 	Role    string                  `json:"role"`
 	Content []anthropicContentBlock `json:"content"`
 	Usage   struct {
-		InputTokens  int `json:"input_tokens"`
-		OutputTokens int `json:"output_tokens"`
+		InputTokens              int `json:"input_tokens"`
+		OutputTokens             int `json:"output_tokens"`
+		CacheCreationInputTokens int `json:"cache_creation_input_tokens,omitempty"`
+		CacheReadInputTokens     int `json:"cache_read_input_tokens,omitempty"`
 	} `json:"usage"`
 }
 
@@ -555,8 +573,22 @@ type anthropicStreamMessage struct {
 }
 
 type anthropicUsageInfo struct {
-	InputTokens  int `json:"input_tokens"`
-	OutputTokens int `json:"output_tokens"`
+	InputTokens              int `json:"input_tokens"`
+	OutputTokens             int `json:"output_tokens"`
+	CacheCreationInputTokens int `json:"cache_creation_input_tokens,omitempty"`
+	CacheReadInputTokens     int `json:"cache_read_input_tokens,omitempty"`
+}
+
+func anthropicTokenUsage(usage *anthropicUsageInfo) types.TokenUsage {
+	if usage == nil {
+		return types.TokenUsage{}
+	}
+	return types.TokenUsage{
+		InputTokens:         int64(usage.InputTokens + usage.CacheCreationInputTokens + usage.CacheReadInputTokens),
+		OutputTokens:        int64(usage.OutputTokens),
+		CacheCreationTokens: int64(usage.CacheCreationInputTokens),
+		CacheReadTokens:     int64(usage.CacheReadInputTokens),
+	}
 }
 
 func mustParseJSON(s string) any {

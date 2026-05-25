@@ -6,6 +6,12 @@ import Skeleton from '../common/Skeleton'
 
 interface CostData {
   session_cost: number; today_cost: number; month_cost: number
+  cache_hit_rate?: number
+  cache_reusable_rate?: number
+  cache_read_tokens?: number
+  cache_creation_tokens?: number
+  input_tokens?: number
+  output_tokens?: number
   by_model?: Record<string, number>
   by_session?: Array<{ title: string; cost: number }>
 }
@@ -45,6 +51,29 @@ export default function CostTab() {
         <CostCard label="本月" value={data.month_cost} />
       </div>
 
+      <div className="rounded-lg p-2.5 space-y-2" style={{ background: 'var(--bg3)' }}>
+        <div className="flex items-center justify-between">
+          <span style={{ color: 'var(--text)' }}>缓存命中率</span>
+          <span className="font-mono" style={{ color: 'var(--accent)' }}>
+            {formatPercent(data.cache_hit_rate)}
+          </span>
+        </div>
+        <div className="h-2 rounded-full overflow-hidden" style={{ background: 'var(--bg)' }}>
+          <div className="h-full rounded-full transition-all" style={{
+            width: `${Math.min((data.cache_hit_rate || 0) * 100, 100)}%`,
+            background: 'var(--green)',
+          }} />
+        </div>
+        <div className="grid grid-cols-3 gap-2" style={{ color: 'var(--text2)', fontSize: '10px' }}>
+          <span>输入 {formatTokens(data.input_tokens)}</span>
+          <span>读取 {formatTokens(data.cache_read_tokens)}</span>
+          <span>写入 {formatTokens(data.cache_creation_tokens)}</span>
+        </div>
+        <div style={{ color: 'var(--text2)', fontSize: '10px' }}>
+          可复用占比 {formatPercent(data.cache_reusable_rate)}，输出 {formatTokens(data.output_tokens)}
+        </div>
+      </div>
+
       {/* Budget bar */}
       <div className="rounded-lg p-2.5" style={{ background: 'var(--bg3)' }}>
         <div className="flex items-center justify-between mb-1">
@@ -82,6 +111,18 @@ export default function CostTab() {
       </div>
     </div>
   )
+}
+
+function formatPercent(value: number | undefined) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return '—'
+  return `${(value * 100).toFixed(1)}%`
+}
+
+function formatTokens(value: number | undefined) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return '—'
+  if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1)}M`
+  if (value >= 1_000) return `${(value / 1_000).toFixed(1)}K`
+  return String(value)
 }
 
 function CostCard({ label, value }: { label: string; value: number | undefined }) {

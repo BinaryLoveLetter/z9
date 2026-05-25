@@ -72,6 +72,72 @@ func TestParseResponse_SplitsThinkTags(t *testing.T) {
 	}
 }
 
+func TestParseResponse_MapsCachedPromptTokens(t *testing.T) {
+	p := &openAIProvider{}
+	resp := p.parseResponse(&openAIChatResponse{
+		Choices: []openAIChoice{{
+			Message: openAIChatMessage{Content: "final answer"},
+		}},
+		Usage: &openAIUsage{
+			PromptTokens:     100,
+			CompletionTokens: 20,
+			PromptTokensDetails: openAIPromptTokensDetails{
+				CachedTokens: 40,
+			},
+		},
+	})
+
+	if resp.Usage.InputTokens != 100 || resp.Usage.OutputTokens != 20 || resp.Usage.CacheReadTokens != 40 {
+		t.Fatalf("usage = %#v", resp.Usage)
+	}
+}
+
+func TestProcessStream_EmitsOpenAIUsageChunk(t *testing.T) {
+	p := &openAIProvider{}
+	ch := make(chan types.ProviderEvent, 10)
+	stream := strings.NewReader(strings.Join([]string{
+		`data: {"choices":[{"delta":{"content":"final"}}]}`,
+		`data: {"choices":[{"finish_reason":"stop","delta":{}}]}`,
+		`data: {"choices":[],"usage":{"prompt_tokens":100,"completion_tokens":20,"prompt_tokens_details":{"cached_tokens":40}}}`,
+		`data: [DONE]`,
+		"",
+	}, "\n"))
+
+	go func() {
+		defer close(ch)
+		p.processStream(stream, ch)
+	}()
+
+	var usage *types.TokenUsage
+	for ev := range ch {
+		if ev.Type == types.EventComplete && ev.Usage != nil {
+			usage = ev.Usage
+		}
+	}
+	if usage == nil {
+		t.Fatal("expected usage event")
+	}
+	if usage.InputTokens != 100 || usage.OutputTokens != 20 || usage.CacheReadTokens != 40 {
+		t.Fatalf("usage = %#v", usage)
+	}
+}
+
+func TestBuildRequestBody_IncludesStreamUsageOptions(t *testing.T) {
+	p := &openAIProvider{cfg: ProviderConfig{Model: types.Model{APIModel: "gpt-test", DefaultMaxTokens: 100}}}
+	body, err := p.buildRequestBody(nil, "", nil, true)
+	if err != nil {
+		t.Fatalf("buildRequestBody failed: %v", err)
+	}
+	var req map[string]any
+	if err := json.Unmarshal(body, &req); err != nil {
+		t.Fatalf("decode request: %v", err)
+	}
+	opts, ok := req["stream_options"].(map[string]any)
+	if !ok || opts["include_usage"] != true {
+		t.Fatalf("stream_options = %#v; body=%s", req["stream_options"], body)
+	}
+}
+
 func TestProcessStream_SplitsThinkTagsAcrossChunks(t *testing.T) {
 	p := &openAIProvider{}
 	ch := make(chan types.ProviderEvent, 10)

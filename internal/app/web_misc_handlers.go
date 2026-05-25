@@ -22,12 +22,21 @@ func (s *webServer) handleUsage(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "db not available"})
 		return
 	}
-	sessionCost := s.app.DB.GetSessionCost(sessionID)
-	todayCost, monthCost := s.app.DB.GetCostSummary()
+	sessionUsage, todayUsage, monthUsage := s.app.DB.GetUsageSummary(sessionID)
 	json.NewEncoder(w).Encode(map[string]any{
-		"session_cost": sessionCost,
-		"today_cost":   todayCost,
-		"month_cost":   monthCost,
+		"session_cost":          sessionUsage.Cost,
+		"today_cost":            todayUsage.Cost,
+		"month_cost":            monthUsage.Cost,
+		"session_usage":         sessionUsage,
+		"today_usage":           todayUsage,
+		"month_usage":           monthUsage,
+		"cache_hit_rate":        monthUsage.CacheHitRate,
+		"cache_reusable_rate":   monthUsage.CacheReusableRate,
+		"cache_read_tokens":     monthUsage.CacheReadTokens,
+		"cache_creation_tokens": monthUsage.CacheCreationTokens,
+		"input_tokens":          monthUsage.InputTokens,
+		"output_tokens":         monthUsage.OutputTokens,
+		"by_model":              monthUsage.ByModel,
 	})
 }
 
