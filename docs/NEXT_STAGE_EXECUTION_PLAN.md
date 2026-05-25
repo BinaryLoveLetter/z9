@@ -84,6 +84,8 @@
 
 #### 4.3 强化 Run Details 展示
 
+状态：2026-05-26 已完成主要展示增强；Run Details 现在能展示验证命令/摘要、验证计数、文件类型/摘要和截断状态。
+
 - 在现有 Run Details 中聚合：文件变更、验证结果、失败重试、工具摘要和风险提示。
 - 默认折叠，不占主聊天空间。
 - 从聊天最终结果提供“查看变更”“查看验证”“查看事件”轻量跳转。
@@ -99,6 +101,18 @@
 - `npm run lint`
 - `npm run build`
 - Playwright smoke：启动任务、查看 Run Details、刷新页面、再次查看。
+
+执行结果：
+
+- `frontend/src/components/inspector/EventsTab.tsx` 已消费后端 `run.report.validation.counts`、`validation.message`、单项 `command` / `summary`、`changed_files.kind` / `summary` / `truncated`。
+- 验证结果和变更文件仍默认折叠在 Events 面板内，不新增主导航或大面积标签。
+- 长验证列表和长文件列表会显示剩余数量提示，避免侧栏被长任务输出撑开。
+- 本轮没有改后端协议；刷新后仍依赖 session events 中的 `run.report` 恢复同一份报告。
+
+剩余边界：
+
+- `Changes` 面板仍展示当前 Git diff，不是严格 run-scoped diff。后续需要选择：在 UI 上明确标注“当前工作树变更”，或把 run-scoped diff 摘要写入 `run.report` 后再展示。
+- 完整 raw tool / validation timeline 尚未作为可回放 run-scoped artifact 持久化；当前优先依赖最终报告摘要和 session events。
 
 #### 4.4 证据安全与脱敏
 

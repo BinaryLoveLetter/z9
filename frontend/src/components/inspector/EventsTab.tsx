@@ -28,9 +28,11 @@ interface FinalReportData {
   retry_count?: number
   validation?: {
     status?: string
-    results?: Array<{ id?: string; title?: string; status?: string; summary?: string }>
+    message?: string
+    counts?: Record<string, number>
+    results?: Array<{ id?: string; title?: string; status?: string; command?: string; summary?: string }>
   }
-  changed_files?: Array<{ path?: string; kind?: string; summary?: string }>
+  changed_files?: Array<{ path?: string; kind?: string; summary?: string; truncated?: boolean }>
   remaining_risks?: string[]
   next_steps?: string[]
 }
@@ -142,6 +144,7 @@ function RunDetailsCard({ run, expanded, onToggle }: { run: RunDetails; expanded
   const nextSteps = report?.next_steps || []
   const changedFiles = report?.changed_files || []
   const results = validation?.results || []
+  const validationCounts = validationCountsSummary(validation?.counts)
 
   return (
     <div className="rounded overflow-hidden" style={{ background: 'var(--bg3)', border: '1px solid var(--border)' }}>
@@ -178,28 +181,70 @@ function RunDetailsCard({ run, expanded, onToggle }: { run: RunDetails; expanded
           </div>
 
           {validation && (
-            <div className="rounded p-2 space-y-1" style={{ background: 'var(--bg)' }}>
+            <div className="rounded p-2 space-y-1.5" style={{ background: 'var(--bg)' }}>
               <div className="flex items-center justify-between">
                 <span style={{ color: 'var(--text)' }}>验证</span>
                 <span style={{ color: statusColor(validation.status || '') }}>{validationLabel(validation.status || '')}</span>
               </div>
+              {validationCounts && (
+                <div className="rounded px-1.5 py-1" style={{ background: 'var(--bg2)', color: 'var(--text2)' }}>
+                  {validationCounts}
+                </div>
+              )}
+              {validation.message && (
+                <div className="rounded px-1.5 py-1 leading-relaxed" style={{ background: 'var(--bg2)' }}>
+                  {validation.message}
+                </div>
+              )}
               {results.slice(0, 4).map((item) => (
-                <div key={item.id || item.title} className="flex items-center gap-2">
-                  <span className="flex-1 truncate">{item.title || item.id}</span>
-                  <span className="shrink-0" style={{ color: statusColor(item.status || '') }}>{validationLabel(item.status || '')}</span>
+                <div key={item.id || item.title} className="rounded px-1.5 py-1.5 space-y-1" style={{ background: 'var(--bg2)' }}>
+                  <div className="flex items-start gap-2">
+                    <span className="flex-1 min-w-0 break-words" style={{ color: 'var(--text)' }}>{item.title || item.id}</span>
+                    <span className="shrink-0" style={{ color: statusColor(item.status || '') }}>{validationLabel(item.status || '')}</span>
+                  </div>
+                  {item.command && (
+                    <div className="font-mono break-words" style={{ color: 'var(--text2)', fontSize: '10px' }}>
+                      {item.command}
+                    </div>
+                  )}
+                  {item.summary && (
+                    <div className="leading-relaxed break-words" style={{ color: 'var(--text2)' }}>
+                      {item.summary}
+                    </div>
+                  )}
                 </div>
               ))}
+              {results.length > 4 && (
+                <div style={{ color: 'var(--text2)' }}>还有 {results.length - 4} 项验证结果未展开</div>
+              )}
             </div>
           )}
 
           {changedFiles.length > 0 && (
             <div className="space-y-1">
               <div style={{ color: 'var(--text)' }}>文件</div>
-              {changedFiles.slice(0, 5).map((file) => (
-                <div key={file.path} className="font-mono truncate rounded px-1.5 py-1" style={{ background: 'var(--bg)', color: 'var(--text2)', fontSize: '10px' }}>
-                  {file.path}
+              {changedFiles.slice(0, 6).map((file) => (
+                <div key={file.path} className="rounded px-1.5 py-1.5 space-y-1" style={{ background: 'var(--bg)' }}>
+                  <div className="flex items-start gap-2">
+                    <span className="flex-1 min-w-0 font-mono break-words" style={{ color: 'var(--text)', fontSize: '10px' }}>
+                      {file.path}
+                    </span>
+                    {(file.kind || file.truncated) && (
+                      <span className="shrink-0 rounded px-1 py-0.5" style={{ background: 'var(--bg2)', color: 'var(--text2)', fontSize: '10px' }}>
+                        {fileKindLabel(file.kind)}{file.truncated ? ' / 已截断' : ''}
+                      </span>
+                    )}
+                  </div>
+                  {file.summary && (
+                    <div className="leading-relaxed break-words" style={{ color: 'var(--text2)' }}>
+                      {file.summary}
+                    </div>
+                  )}
                 </div>
               ))}
+              {changedFiles.length > 6 && (
+                <div style={{ color: 'var(--text2)' }}>还有 {changedFiles.length - 6} 个文件未展开</div>
+              )}
             </div>
           )}
 
@@ -295,6 +340,46 @@ function statusLabel(status: string) {
 
 function validationLabel(status: string) {
   return statusLabel(status)
+}
+
+function validationCountsSummary(counts?: Record<string, number>) {
+  if (!counts) return ''
+  const parts = [
+    ['passed', '通过'],
+    ['failed', '失败'],
+    ['running', '运行中'],
+    ['pending', '等待'],
+    ['skipped', '跳过'],
+  ]
+    .map(([key, label]) => {
+      const value = counts[key]
+      return typeof value === 'number' && value > 0 ? `${label} ${value}` : ''
+    })
+    .filter(Boolean)
+  return parts.join(' / ')
+}
+
+function fileKindLabel(kind?: string) {
+  switch (kind) {
+    case 'create':
+    case 'created':
+    case 'added':
+      return '新增'
+    case 'delete':
+    case 'deleted':
+    case 'removed':
+      return '删除'
+    case 'rename':
+    case 'renamed':
+      return '重命名'
+    case 'modify':
+    case 'modified':
+    case 'update':
+    case 'updated':
+      return '修改'
+    default:
+      return kind || '变更'
+  }
 }
 
 function statusColor(status: string) {

@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-26。
 - 当前阶段：Release Candidate 上线验收阶段。
-- 最新完成：阶段四 4.1 任务证据链复审已完成；确认后端 `task_run` / `final_report` / `run.report`、前端 Events Run Details、聊天 action 跳转链路，并修复主会话未展示结构化 `final_report` 的缺口。
+- 最新完成：阶段四 4.3 Run Details 展示增强已完成；在现有 Events 面板内补齐验证命令/摘要、验证计数、文件类型/摘要/截断状态展示。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：阶段四任务可视化增强、阶段六项目接入 smoke / 发布包验收、桌面发布前人工留档、i18n 逐组件替换、快捷键自定义面板。
-- 下一步建议：进入阶段四 4.2 / 4.3，补 Run Details 验证命令/摘要、文件摘要/截断状态，以及 run-scoped diff 证据边界。
+- 当前剩余：阶段四证据安全与脱敏、Changes 面板 run-scoped diff 边界、阶段六项目接入 smoke / 发布包验收、桌面发布前人工留档、i18n 逐组件替换、快捷键自定义面板。
+- 下一步建议：进入阶段四 4.4，复查 Run Details、Events、Review、Release 面板的证据脱敏和大内容降级；随后处理 Changes 面板当前 Git diff 与 run-scoped evidence 的边界说明或数据增强。
 
 ## 当前计划进度
 
@@ -26,6 +26,26 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-26 - 阶段四 4.3 Run Details 证据展示增强
+#### Completed
+- 增强 `frontend/src/components/inspector/EventsTab.tsx` 的 Run Details 展示，不新增主入口，继续复用 Events 面板的折叠详情。
+- 验证区现在会展示 `run.report.validation.counts`、整体消息、单项验证命令和摘要；失败、跳过、未验证等状态继续使用现有状态标签降级显示。
+- 文件区现在会展示变更路径、文件类型、文件摘要和 `truncated` 截断状态；文件和验证项超过前端展开上限时会给出剩余数量提示，避免长任务撑爆侧栏。
+- 本轮未改后端协议；后端已有 `final_report` 字段直接被前端消费，刷新后仍可通过 session events 恢复。
+
+#### Verification
+- `npm run lint`
+- `npm run build`
+- `npm run build:embed`
+
+#### Current position
+- 阶段四 4.1 已完成，4.3 的主要用户可见展示缺口已补齐。
+- 阶段四剩余缺口：4.4 证据安全与脱敏复查；`Changes` 面板仍展示当前 Git diff，不是严格 run-scoped diff，需要后续明确边界或把 run-scoped diff 摘要写入报告。
+- 下一步建议执行阶段四 4.4，重点检查 Run Details、Events、Review、Release 面板是否泄露真实凭据、内部路径或过长原始输出。
+
+#### Secret handling
+- 本轮只展示后端已脱敏的最终报告字段，未写入任何真实 API key、token、密码、cookie、Bearer value 或 private value。
 
 ### 2026-05-26 - 阶段四 4.1 任务证据链复审与 final_report 主会话展示
 #### Completed
