@@ -1,4 +1,24 @@
 # Alaric - 开发进度
+### 2026-05-25 - 发布检查收口：Windows 命令执行兼容
+#### Completed
+- 修复 release runner 在 Windows 上用 `powershell.exe -Command` 执行 shell 命令的问题，改为 `cmd.exe /C`，兼容 release checklist 中的 `cd frontend && ...` 链式命令。
+- 新增默认命令执行回归测试，覆盖 `cd nested && echo ok` 这种链式命令，避免 Windows 发布检查再次退化。
+- 实际执行 release runner 的 `frontend-build` 选项，确认 `cd frontend && npm run build:embed` 在当前 Windows 环境可以跑通并同步 Go embed 产物。
+
+#### Verification
+- `powershell.exe -NoProfile -Command "cd frontend && npm --version"` 复现旧 runner 兼容问题。
+- `cmd.exe /C "cd frontend && npm --version"` 验证兼容执行方式。
+- `go test -run "TestDefaultRunCommandSupportsChainedCommands|TestRunnerRunsSelectedChecksAndSkipsOthers" -count=1 ./internal/release`
+- `go test -count=1 ./internal/release`
+- release runner 真实选跑 `frontend-build` 通过。
+- `go test -count=1 ./internal/release ./internal/app`
+- `git diff --check`
+
+#### Current position
+- release checklist 的前端构建项现在同时具备 embed 同步和 Windows 命令执行兼容性。下一步可以继续审查 `go-build` 是否需要输出最终二进制产物，或者增强 `web-http-smoke` 对静态资源加载的验证。
+
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码或 private value。
 ### 2026-05-25 - 文档收口：发布构建与 embed 同步说明
 #### Completed
 - 更新 `README.md` 的快速开始和发布前验证命令，明确发布/单二进制构建必须使用 `npm run build:embed` 或 `scripts/build.bat`。

@@ -63,6 +63,22 @@ func TestRunnerBoundsAndScrubsFailingOutput(t *testing.T) {
 	}
 }
 
+func TestDefaultRunCommandSupportsChainedCommands(t *testing.T) {
+	dir := t.TempDir()
+	nested := filepath.Join(dir, "nested")
+	if err := os.Mkdir(nested, 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	out, err := defaultRunCommand(context.Background(), dir, "cd nested && echo ok")
+	if err != nil {
+		t.Fatalf("chained command should pass: %v output=%q", err, out)
+	}
+	if !strings.Contains(out, "ok") {
+		t.Fatalf("unexpected output: %q", out)
+	}
+}
+
 func TestRunnerActionSecretScanIsScrubbed(t *testing.T) {
 	defs := []Definition{{ID: "secret-scan", Title: "Secret scan", Kind: KindAction, Description: "scan"}}
 	runner := Runner{WorkingDir: t.TempDir()}
