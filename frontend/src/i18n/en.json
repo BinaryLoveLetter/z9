@@ -608,6 +608,7 @@
   "environment.inferredTitle": "Inferred environment",
   "environment.inferredName": "Inferred environment - {workspace}",
   "environment.save": "Save",
+  "environment.saveAndActivate": "Save and enable",
   "environment.saving": "Saving",
   "environment.saveFailed": "Save failed",
   "environment.missing": "Missing {categories}",

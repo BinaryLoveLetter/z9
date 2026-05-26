@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-27。
-- 当前阶段：v0.3 后续优化 P2 桌面真实输入可靠性阶段。
-- 最新完成：`PV03-P2-03` `internal/app/web.go` 继续拆分复核；当前文件只有安全 fallback 常量，不再需要继续拆分。
+- 当前阶段：v0.3 后续优化 P2 体验和验证策略收口阶段。
+- 最新完成：`PV03-P2-04` 环境 profile “保存并启用”体验第一版；推断环境可直接保存并启用。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P1 近期优先项均已有端到端第一版闭环；P2 已完成桌面输入核心防线、旧计划入口整理和 `web.go` 复核，后续可做环境 profile “保存并启用”体验。
-- 下一步建议：执行 `PV03-P2-04`，先复核当前前端环境 profile 保存入口和后端 `activate: true` 契约。
+- 当前剩余：P1 近期优先项均已有端到端第一版闭环；P2 已完成桌面输入核心防线、旧计划入口整理、`web.go` 复核和环境 profile 保存并启用体验。
+- 下一步建议：执行 `PV03-P2-06` 自动验证策略优化；`PV03-P2-05` 真实 GitHub 仓库人工验收需要真实仓库现场配合，默认不作为无凭据自动任务推进。
 
 ## 当前计划进度
 
@@ -50,6 +50,23 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - PV03-P2-04 环境 profile 保存并启用体验
+#### Completed
+- Environment 面板的推断环境卡片新增“保存并启用”按钮，直接调用既有 `/environment/inferred` 的 `activate: true` 契约。
+- 保留原“保存”按钮用于只保存不启用；保存并启用成功后前端会同步当前 active profile 状态。
+- 补齐中英文 `environment.saveAndActivate` 文案。
+- 新增后端回归测试，覆盖推断环境保存时 `activate: true` 会将新 profile 设为 active。
+#### Verification
+- `go test -count=1 ./internal/app -run "TestHandleEnv(Inferred|Profiles)"`
+- `go test -count=1 ./internal/app -run "TestHandleEnvInferredSaveCanActivateProfile|TestHandleEnvInferredSaveCreatesConfirmedProfile|TestHandleEnvInferredRequiresConfirmBeforeSave|TestHandleEnvInferredUsesConfiguredWorkingDir"`
+- `npm run lint`
+- `npm run build:embed`
+
+#### Current position
+- `PV03-P2-04` 已完成第一版；P2 下一项建议进入自动验证策略优化。
+#### Secret handling
+- 本轮只修改前端环境 profile 入口、i18n 文案和后端测试；未写入真实 API key、token、密码、cookie、Bearer value 或 private value。
 
 ### 2026-05-27 - PV03-P2-03 web.go 继续拆分复核
 #### Completed

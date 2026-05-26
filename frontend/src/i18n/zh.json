@@ -608,6 +608,7 @@
   "environment.inferredTitle": "推断环境",
   "environment.inferredName": "推断环境 - {workspace}",
   "environment.save": "保存",
+  "environment.saveAndActivate": "保存并启用",
   "environment.saving": "保存中",
   "environment.saveFailed": "保存失败",
   "environment.missing": "缺少 {categories}",

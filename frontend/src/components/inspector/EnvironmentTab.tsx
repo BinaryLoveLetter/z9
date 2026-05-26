@@ -83,7 +83,7 @@ export default function EnvironmentTab() {
     } catch { /* handled by api toast */ }
   }
 
-  const saveInferred = async () => {
+  const saveInferred = async (activateAfterSave = false) => {
     if (!inferred || saving) return
     setSaving(true)
     setSaveError('')
@@ -92,11 +92,14 @@ export default function EnvironmentTab() {
       const res = await api.post<{ id?: string; profile?: EnvProfile }>('/environment/inferred', {
         confirm: true,
         name,
+        activate: activateAfterSave,
       })
       if (res.profile) {
         setProfiles((items) => [res.profile as EnvProfile, ...items.filter((p) => p.id !== res.profile?.id)])
+        if (activateAfterSave) setActiveId(res.profile.id)
       } else {
         setProfiles(await loadProfiles())
+        if (activateAfterSave && res.id) setActiveId(res.id)
       }
     } catch (err) {
       setSaveError(err instanceof Error ? err.message : t('environment.saveFailed'))
@@ -125,14 +128,24 @@ export default function EnvironmentTab() {
                 {[...(inferred.project_types || []), ...(inferred.package_managers || [])].join(' / ') || inferred.working_dir_name}
               </div>
             </div>
-            <button
-              onClick={saveInferred}
-              disabled={saving || (inferred.commands || []).length === 0}
-              className="text-xs px-2 py-1 rounded flex items-center gap-1 shrink-0 disabled:opacity-50"
-              style={{ background: 'var(--accent)', color: '#fff' }}
-            >
-              <Save size={11} />{saving ? t('environment.saving') : t('environment.save')}
-            </button>
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                onClick={() => saveInferred(false)}
+                disabled={saving || (inferred.commands || []).length === 0}
+                className="text-xs px-2 py-1 rounded flex items-center gap-1 disabled:opacity-50"
+                style={{ background: 'var(--bg)', color: 'var(--accent)' }}
+              >
+                <Save size={11} />{saving ? t('environment.saving') : t('environment.save')}
+              </button>
+              <button
+                onClick={() => saveInferred(true)}
+                disabled={saving || (inferred.commands || []).length === 0}
+                className="text-xs px-2 py-1 rounded flex items-center gap-1 disabled:opacity-50"
+                style={{ background: 'var(--accent)', color: '#fff' }}
+              >
+                <Check size={11} />{t('environment.saveAndActivate')}
+              </button>
+            </div>
           </div>
 
           <div className="space-y-1">

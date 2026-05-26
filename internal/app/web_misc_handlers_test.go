@@ -264,6 +264,46 @@ func TestHandleEnvInferredSaveCreatesConfirmedProfile(t *testing.T) {
 	}
 }
 
+func TestHandleEnvInferredSaveCanActivateProfile(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.test/app\n\ngo 1.23\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	app := &App{DB: database}
+	srv := &webServer{app: app, cfg: &config.Config{WorkingDir: dir}}
+	req := httptest.NewRequest(http.MethodPost, "/api/environment/inferred", strings.NewReader(`{"confirm":true,"name":"启用环境","activate":true}`))
+	rr := httptest.NewRecorder()
+
+	srv.handleEnvInferred(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+	var got struct {
+		OK      bool                     `json:"ok"`
+		ID      string                   `json:"id"`
+		Profile types.EnvironmentProfile `json:"profile"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if !got.OK || got.ID == "" || !got.Profile.IsActive {
+		t.Fatalf("expected active saved profile response, got %#v", got)
+	}
+	active, err := database.GetActiveEnvironmentProfile()
+	if err != nil {
+		t.Fatalf("get active profile: %v", err)
+	}
+	if active == nil || active.ID != got.ID {
+		t.Fatalf("expected saved profile to become active, got %#v want %s", active, got.ID)
+	}
+}
+
 func TestHandleChronicleNoDB(t *testing.T) {
 	srv := &webServer{app: &App{}}
 	req := httptest.NewRequest(http.MethodGet, "/api/chronicle", nil)
