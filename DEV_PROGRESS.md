@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-27。
 - 当前阶段：v0.3 后续优化 P1 测试维护阶段。
-- 最新完成：`PV03-P1-04` 第一版已完成，`run.report.changed_files` 会合并任务事件 diff 和任务结束时 Git snapshot 文件摘要，并持久化到 session events。
+- 最新完成：`PV03-P1-05` 第一版已完成，Web run 会把工具调用、工具结果、验证摘要、重试和错误整理为 `run.artifact` timeline 并持久化到 session events。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：`PV03-P1-04` 已具备 run report 级文件快照；后续可继续做更完整的 per-run unified diff artifact，或进入 `PV03-P1-05` raw tool / validation timeline artifact。
-- 下一步建议：继续执行 `PV03-P1-05`，把关键工具调用和验证时间线持久化为可回放任务证据。
+- 当前剩余：P1 近期优先项均已有第一版闭环；后续可继续增强 per-run unified diff artifact、前端 timeline 展示，或转入 P2 桌面真实输入可靠性。
+- 下一步建议：先补前端 Run Details 对 `run.artifact` timeline 的展示，或开始 P2 桌面真实输入可靠性专项。
 
 ## 当前计划进度
 
@@ -50,6 +50,24 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - PV03-P1-05 run timeline artifact
+#### Completed
+- 新增 Web run timeline artifact：`appendFinalReport` 会在最终报告后追加 `run_artifact` 事件，并通过既有 `session_events` 持久化为 `types.SessionEventRunArtifact`。
+- timeline artifact 会从当前 run 的事件流中提取 `tool`、`tool_result`、`validation_start`、`validation_summary`、`execution_retry`、`error` 和 `abort` 摘要，保留工具名、目标、状态、调用 ID、测试摘要和时间戳等安全字段。
+- 扩展 `recordRunSessionEvent`，让 `run_artifact` 与 `task.run`、`run.report` 一样按 `run_id` 线程持久化。
+- 新增回归测试覆盖 Web harness flow 结束后能从 DB 读取 timeline artifact，且包含工具调用、工具结果和验证摘要。
+#### Verification
+- `go test -count=1 ./internal/app -run "TestWebHarnessHTTPFlowPollsToolEventsAndPersistsMessages|TestHandleStartRetriesOnceAfterValidationFailure"`
+- `go test -count=1 ./internal/harness`
+- `go test -count=1 ./internal/app ./internal/harness`
+- `git diff --check`
+
+#### Current position
+- `PV03-P1-01` 到 `PV03-P1-05` 均已有第一版闭环；P1 近期优先项已收口。
+- 下一步可补前端 Run Details timeline 展示，或转入 P2 桌面真实输入可靠性。
+#### Secret handling
+- 本轮 timeline artifact 只保存已脱敏的摘要字段，不保存原始完整工具输入、完整工具输出、真实 API key、token、密码、cookie、Bearer value 或 private value。
 
 ### 2026-05-27 - PV03-P1-04 run report 文件快照
 #### Completed

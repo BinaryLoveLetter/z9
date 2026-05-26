@@ -107,6 +107,9 @@ func (pr *pollRequest) appendFinalReport(status string, checklist release.Checkl
 	if evt := webFinalReportEvent(pr, status, checklist, retryCount, errText); evt != nil {
 		pr.appendEvent(evt)
 	}
+	if evt := webRunTimelineArtifactEvent(pr); evt != nil {
+		pr.appendEvent(evt)
+	}
 }
 
 func webRunIDForRequest(reqID string) string {
@@ -144,6 +147,8 @@ func (s *webServer) recordRunSessionEvent(evt map[string]any) {
 		eventType = types.SessionEventTaskRun
 	case "final_report":
 		eventType = types.SessionEventRunReport
+	case "run_artifact":
+		eventType = types.SessionEventRunArtifact
 	default:
 		return
 	}

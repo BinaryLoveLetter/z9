@@ -55,12 +55,13 @@ func TestWebHarnessHTTPFlowPollsToolEventsAndPersistsMessages(t *testing.T) {
 	}
 	var started struct {
 		RequestID string `json:"request_id"`
+		RunID     string `json:"run_id"`
 		SessionID string `json:"session_id"`
 	}
 	if err := json.NewDecoder(startRR.Body).Decode(&started); err != nil {
 		t.Fatalf("decode start response: %v", err)
 	}
-	if started.RequestID == "" || started.SessionID != session.ID {
+	if started.RequestID == "" || started.RunID == "" || started.SessionID != session.ID {
 		t.Fatalf("unexpected start response: %#v", started)
 	}
 
@@ -127,6 +128,38 @@ func TestWebHarnessHTTPFlowPollsToolEventsAndPersistsMessages(t *testing.T) {
 	last := gotSession.Messages[len(gotSession.Messages)-1]
 	if last.Role != "assistant" || last.Content != "tool flow complete" {
 		t.Fatalf("unexpected final persisted message: %#v", last)
+	}
+
+	artifactEvents, err := database.ListSessionEvents(session.ID, types.SessionEventFilter{
+		ThreadID: started.RunID,
+		Type:     types.SessionEventRunArtifact,
+		Limit:    5,
+	})
+	if err != nil {
+		t.Fatalf("list run artifacts: %v", err)
+	}
+	if len(artifactEvents) == 0 {
+		t.Fatalf("expected run timeline artifact")
+	}
+	artifact, _ := artifactEvents[0].Data.(map[string]any)
+	if artifact["artifact_type"] != "timeline" {
+		t.Fatalf("unexpected artifact: %#v", artifact)
+	}
+	items, _ := artifact["items"].([]any)
+	if len(items) == 0 {
+		t.Fatalf("timeline artifact missing items: %#v", artifact)
+	}
+	kinds := map[string]bool{}
+	for _, raw := range items {
+		item, _ := raw.(map[string]any)
+		if kind, _ := item["kind"].(string); kind != "" {
+			kinds[kind] = true
+		}
+	}
+	for _, want := range []string{"tool", "tool_result", "validation_summary"} {
+		if !kinds[want] {
+			t.Fatalf("timeline missing %s: %#v", want, items)
+		}
 	}
 }
 
