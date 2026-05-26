@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-27。
-- 当前阶段：v0.3 后续优化规划收束阶段。
-- 最新完成：v0.3 后续优化统一计划已建立，测试维护、任务证据、桌面可靠性、文档整理和长期方向已归并为单一 backlog。
+- 当前阶段：v0.3 后续优化 P1 测试维护阶段。
+- 最新完成：`PV03-P1-01` 已完成，`internal/app/app_test.go` 按职责拆分为命令、目标、service context、hooks、推荐、harness、tool runtime 和 helper 测试文件。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：发布准备已完成；后续优化入口统一到 `docs/POST_V0_3_OPTIMIZATION_PLAN.md`。
-- 下一步建议：优先执行 `PV03-P1-01`，拆分 `internal/app/app_test.go`，随后继续测试维护和任务证据增强。
+- 当前剩余：P1 测试维护还剩 `PV03-P1-02` 拆分 `internal/app/web_start_test.go` 和 `PV03-P1-03` 拆分 `internal/db/db_test.go`；随后进入任务证据增强。
+- 下一步建议：继续执行 `PV03-P1-02`，拆分 `internal/app/web_start_test.go`。
 
 ## 当前计划进度
 
@@ -50,6 +50,20 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - PV03-P1-01 app 测试文件拆分
+#### Completed
+- 删除原 1521 行 `internal/app/app_test.go`，按职责拆分为 `app_command_test.go`、`app_goal_test.go`、`app_service_context_test.go`、`app_hooks_test.go`、`app_recommend_test.go`、`app_harness_test.go`、`app_tool_runtime_test.go` 和 `app_test_helpers.go`。
+- 本轮只做测试代码机械拆分和 import 整理，未改变断言、测试数据或被测业务逻辑。
+#### Verification
+- `go test -count=1 ./internal/app`
+- `git diff --check`
+
+#### Current position
+- `PV03-P1-01` 已完成；P1 测试维护还剩 `PV03-P1-02` 和 `PV03-P1-03`。
+- 下一步推荐拆分 `internal/app/web_start_test.go`。
+#### Secret handling
+- 本轮只移动测试代码和更新进度记录，未写入真实 API key、token、密码、cookie、Bearer value 或 private value。
 
 ### 2026-05-27 - v0.3 后续优化统一计划
 #### Completed
