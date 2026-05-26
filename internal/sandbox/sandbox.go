@@ -3,6 +3,7 @@ package sandbox
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path"
@@ -800,10 +801,16 @@ func killProcessTree(pid int) {
 		return
 	}
 	if runtime.GOOS == "windows" {
-		exec.Command("taskkill", "/F", "/T", "/PID", fmt.Sprint(pid)).Run()
+		if err := exec.Command("taskkill", "/F", "/T", "/PID", fmt.Sprint(pid)).Run(); err != nil {
+			slog.Warn("sandbox.kill_process_tree_failed", "pid", pid, "error", err)
+		}
 	} else {
-		exec.Command("kill", "-9", fmt.Sprintf("-%d", pid)).Run()
-		exec.Command("kill", "-9", fmt.Sprint(pid)).Run()
+		if err := exec.Command("kill", "-9", fmt.Sprintf("-%d", pid)).Run(); err != nil {
+			slog.Warn("sandbox.kill_process_group_failed", "pid", pid, "error", err)
+		}
+		if err := exec.Command("kill", "-9", fmt.Sprint(pid)).Run(); err != nil {
+			slog.Warn("sandbox.kill_process_failed", "pid", pid, "error", err)
+		}
 	}
 }
 

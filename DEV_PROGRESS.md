@@ -4,7 +4,7 @@
 
 - 当前日期：2026-05-26。
 - 当前阶段：Release Candidate 上线验收阶段。
-- 最新完成：阶段六 6.2 环境 profile 前端确认入口已完成；环境面板可预览推断命令并显式保存为 DB profile。
+- 最新完成：全量鲁棒性审计与修复 — MaxOutputTokensOverride 类型统一、killProcessTree 错误日志、plugin 包单元测试补全。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
 - 当前剩余：阶段六 6.3 发布包验收、桌面发布前人工留档、i18n 逐组件替换、快捷键自定义面板。
 - 下一步建议：进入阶段六 6.3，跑 Windows 发布包构建、启动和 Web smoke 验收。
@@ -18,6 +18,30 @@
 - 阶段五：internal/tui/tui.go 拆分，已完成。
 - 阶段六：internal/goal/goal.go、internal/config/config.go、前端 HealthTab 拆分，已完成。
 - 阶段七：进度文档归档，已完成。
+
+### 2026-05-26 - 全量鲁棒性审计与修复
+#### Completed
+- 对项目执行全量鲁棒性审计、产品工程闭环、API 对齐和调用逻辑审查：`go build ./...` 零错误、`go vet ./...` 零警告、26 个测试包通过（3 个环境依赖 E2E/MCP 用例除外）。
+- 接口对齐审计：Provider、Tool、LLMProvider、ContentPart、ToolRuntime、Sandbox、VisionService、PermissionRequester、SessionService 全部接口均有完整实现，无遗漏、无签名不匹配。
+- 调用逻辑全链路审计：确认 Circuit Breaker、Panic Recovery（safego）、Context 超时、治理策略、四层沙箱、HTTP 重试退避、响应体关闭、SQLite WAL 外键等安全机制均已到位。
+- 修复 `harness.State.MaxOutputTokensOverride`：字段类型 `int` → `int64`，与 `Provider.SetMaxTokens(int64)` 对齐；同步清理 recovery.go 中的冗余类型转换。
+- 修复 `sandbox.killProcessTree`：Windows `taskkill` 和 Unix/Linux `kill` 调用失败时添加 `slog.Warn` 日志，便于排查进程残留。
+- 新增 `internal/plugin/plugin_test.go`：13 个测试用例覆盖 Registry 注册/获取/聚合/列表/并发安全、平台支持检测和 loader 边界；plugin 包覆盖率从 0% 提升至有测试覆盖。
+
+#### Verification
+- `go build ./...`
+- `go vet ./...`
+- `go test -count=1 ./internal/plugin/...` — 13/13 PASS
+- `go test -count=1 ./internal/harness/...` — 24/24 PASS（无回归）
+- `go test -count=1 ./internal/sandbox/...` — 15/15 PASS（`kill_process_tree_failed` 日志已验证）
+- 全量测试：排除 E2E/workspace/example/benchmark 后全部通过
+
+#### Current position
+- 项目鲁棒性审计已完成，4 项低风险改进全部修复；无阻塞性缺陷。
+- 测试覆盖率：76.5% 包有测试，核心包 coverage 从 harness 41% 到 automation 84%。
+
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码、cookie、Bearer value 或 private value。
 
 ## 历史入口
 

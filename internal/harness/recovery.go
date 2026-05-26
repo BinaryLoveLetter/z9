@@ -56,11 +56,10 @@ func (h *Harness) escalateOutputTokens() error {
 	// 每次提升 50%，base 默认取模型 DefaultMaxTokens
 	base := int64(h.state.Provider.Model().DefaultMaxTokens)
 	if h.state.MaxOutputTokensOverride > 0 {
-		base = int64(h.state.MaxOutputTokensOverride)
+		base = h.state.MaxOutputTokensOverride
 	}
-	h.state.MaxOutputTokensOverride = int(float64(base) * 1.5)
-	// 生效：推送至 Provider
-	h.state.Provider.SetMaxTokens(int64(h.state.MaxOutputTokensOverride))
+	h.state.MaxOutputTokensOverride = int64(float64(base) * 1.5)
+	h.state.Provider.SetMaxTokens(h.state.MaxOutputTokensOverride)
 	h.state.Transition = TransitionContinue
 	return nil
 }

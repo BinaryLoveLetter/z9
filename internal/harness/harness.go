@@ -33,7 +33,7 @@ type State struct {
 	// 恢复计数器
 	MaxOutputTokensRecoveryCount int
 	HasAttemptedReactiveCompact  bool
-	MaxOutputTokensOverride      int
+	MaxOutputTokensOverride      int64
 
 	// 工具摘要
 	PendingToolSummary string
