@@ -38,11 +38,32 @@ interface FinalReportData {
   next_steps?: string[]
 }
 
+interface RunTimelineItem {
+  kind?: string
+  name?: string
+  status?: string
+  target?: string
+  summary?: string
+  call_id?: string
+  test_status?: string
+  test_command?: string
+  timestamp_ms?: number
+  is_error?: boolean
+}
+
+interface RunArtifactData {
+  run_id?: string
+  artifact_type?: string
+  summary?: string
+  items?: RunTimelineItem[]
+}
+
 interface RunDetails {
   runId: string
   latestStatus: string
   taskEvents: TaskRunData[]
   report?: FinalReportData
+  timeline?: RunTimelineItem[]
 }
 
 type Translate = (key: TranslationKey, fallback?: string) => string
@@ -149,6 +170,7 @@ function RunDetailsCard({ run, t, expanded, onToggle }: { run: RunDetails; t: Tr
   const nextSteps = report?.next_steps || []
   const changedFiles = report?.changed_files || []
   const results = validation?.results || []
+  const timeline = run.timeline || []
   const validationCounts = validationCountsSummary(validation?.counts, t)
 
   return (
@@ -225,6 +247,32 @@ function RunDetailsCard({ run, t, expanded, onToggle }: { run: RunDetails; t: Tr
             </div>
           )}
 
+          {timeline.length > 0 && (
+            <div className="space-y-1">
+              <div style={{ color: 'var(--text)' }}>{t('events.timeline')}</div>
+              {timeline.slice(0, 6).map((item, index) => (
+                <div key={`${item.kind || 'event'}-${item.call_id || index}`} className="rounded px-1.5 py-1.5 space-y-1" style={{ background: 'var(--bg)' }}>
+                  <div className="flex items-start gap-2">
+                    <span className="shrink-0 rounded px-1 py-0.5" style={{ background: 'var(--bg2)', color: statusColor(item.status || item.test_status || ''), fontSize: '10px' }}>
+                      {timelineKindLabel(item.kind, t)}
+                    </span>
+                    <span className="flex-1 min-w-0 break-words" style={{ color: 'var(--text)' }}>
+                      {timelineItemTitle(item)}
+                    </span>
+                  </div>
+                  {(item.target || item.summary || item.test_command) && (
+                    <div className="font-mono break-words" style={{ color: 'var(--text2)', fontSize: '10px' }}>
+                      {item.target || item.summary || item.test_command}
+                    </div>
+                  )}
+                </div>
+              ))}
+              {timeline.length > 6 && (
+                <div style={{ color: 'var(--text2)' }}>{remainingText(timeline.length - 6, 'events.moreTimeline', t)}</div>
+              )}
+            </div>
+          )}
+
           {changedFiles.length > 0 && (
             <div className="space-y-1">
               <div style={{ color: 'var(--text)' }}>{t('events.files')}</div>
@@ -282,7 +330,7 @@ function RunDetailsCard({ run, t, expanded, onToggle }: { run: RunDetails; t: Tr
 function buildRunDetails(events: SessionEvent[]): RunDetails[] {
   const runs = new Map<string, RunDetails>()
   for (const evt of events) {
-    if (evt.type !== 'task.run' && evt.type !== 'run.report') continue
+    if (evt.type !== 'task.run' && evt.type !== 'run.report' && evt.type !== 'run.artifact') continue
     const data = asRecord(evt.data)
     const runId = stringValue(data.run_id || evt.thread_id)
     if (!runId) continue
@@ -292,9 +340,16 @@ function buildRunDetails(events: SessionEvent[]): RunDetails[] {
       if (task.status) run.latestStatus = task.status
       run.taskEvents.push(task)
     } else {
-      const report = data as FinalReportData
-      run.report = report
-      if (report.status) run.latestStatus = report.status
+      if (evt.type === 'run.report') {
+        const report = data as FinalReportData
+        run.report = report
+        if (report.status) run.latestStatus = report.status
+      } else {
+        const artifact = data as RunArtifactData
+        if (artifact.artifact_type === 'timeline' && Array.isArray(artifact.items)) {
+          run.timeline = artifact.items
+        }
+      }
     }
     runs.set(runId, run)
   }
@@ -307,6 +362,7 @@ function eventSummary(evt: SessionEvent, t: Translate) {
     return `${statusLabel(stringValue(data.status), t)}${data.message ? `: ${stringValue(data.message)}` : ''}`
   }
   if (evt.type === 'run.report') return stringValue(data.summary) || t('events.finalReport')
+  if (evt.type === 'run.artifact') return stringValue(data.summary) || t('events.timeline')
   if (data.summary) return stringValue(data.summary)
   if (data.message) return stringValue(data.message)
   if (data.status) return `${evt.type}: ${stringValue(data.status)}`
@@ -386,6 +442,23 @@ function fileKindLabel(kind: string | undefined, t: Translate) {
     default:
       return kind || t('file.kind.change')
   }
+}
+
+function timelineKindLabel(kind: string | undefined, t: Translate) {
+  switch (kind) {
+    case 'tool': return t('events.timeline.tool')
+    case 'tool_result': return t('events.timeline.result')
+    case 'validation_start': return t('events.timeline.validationStart')
+    case 'validation_summary': return t('events.timeline.validation')
+    case 'execution_retry': return t('events.timeline.retry')
+    case 'error': return t('events.timeline.error')
+    case 'abort': return t('events.timeline.abort')
+    default: return kind || t('events.timeline.event')
+  }
+}
+
+function timelineItemTitle(item: RunTimelineItem) {
+  return item.name || item.summary || item.status || item.test_status || item.kind || ''
 }
 
 function remainingText(count: number, key: TranslationKey, t: Translate) {

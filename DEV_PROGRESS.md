@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-27。
 - 当前阶段：v0.3 后续优化 P1 测试维护阶段。
-- 最新完成：`PV03-P1-05` 第一版已完成，Web run 会把工具调用、工具结果、验证摘要、重试和错误整理为 `run.artifact` timeline 并持久化到 session events。
+- 最新完成：Run Details 已接入 `run.artifact` timeline 展示，Web run 工具调用、工具结果、验证摘要、重试和错误现在可以在前端任务详情里复盘。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P1 近期优先项均已有第一版闭环；后续可继续增强 per-run unified diff artifact、前端 timeline 展示，或转入 P2 桌面真实输入可靠性。
-- 下一步建议：先补前端 Run Details 对 `run.artifact` timeline 的展示，或开始 P2 桌面真实输入可靠性专项。
+- 当前剩余：P1 近期优先项均已有端到端第一版闭环；后续可继续增强 per-run unified diff artifact，或转入 P2 桌面真实输入可靠性。
+- 下一步建议：开始 P2 桌面真实输入可靠性专项，先做窗口焦点确认和失败回滚设计。
 
 ## 当前计划进度
 
@@ -50,6 +50,23 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - Run Details timeline 展示
+#### Completed
+- `EventsTab` 现在会把 `run.artifact` 中 `artifact_type=timeline` 的事件聚合进对应 Run Details。
+- Run Details 新增执行时间线区块，展示工具调用、工具结果、验证开始、验证摘要、重试、错误和中止等摘要事件。
+- 补齐中英文 `events.timeline.*` 翻译 key。
+- 前端 embed 产物已同步到 `internal/app/dist`。
+#### Verification
+- `npm run lint`
+- `npm run build:embed`
+- `git diff --check`
+
+#### Current position
+- `PV03-P1-05` 已完成后端持久化和前端展示第一版；P1 近期优先项端到端收口。
+- 下一步推荐进入 P2 桌面真实输入可靠性，或继续补 per-run unified diff artifact。
+#### Secret handling
+- 本轮只展示已脱敏 timeline 摘要字段，未写入真实 API key、token、密码、cookie、Bearer value 或 private value。
 
 ### 2026-05-27 - PV03-P1-05 run timeline artifact
 #### Completed
