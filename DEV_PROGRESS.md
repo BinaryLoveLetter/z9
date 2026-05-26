@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-27。
 - 当前阶段：v0.3 后续优化 P2 体验和验证策略收口阶段。
-- 最新完成：`PV03-P2-06` 自动验证策略优化第一版；重型验证建议被跳过时会显式写入事件流，不再静默跳过。
+- 最新完成：`PV03-P2-05` 真实 GitHub 仓库现场验收；临时私有 PR 上 GitHub 状态、评论 intake 和写入 dry-run 均通过。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P1 近期优先项均已有端到端第一版闭环；P2 可自动推进项已收口，仅 `PV03-P2-05` 真实 GitHub 仓库人工验收需要现场配合。
-- 下一步建议：进入人工验收或新一轮设计；如继续当前 backlog，需要用户提供真实 GitHub 仓库验收目标和现场凭据环境。
+- 当前剩余：统一 backlog 中 P1/P2 项已经收口；P3 长期方向尚未拆成可执行任务。
+- 下一步建议：进入新一轮设计，先为 P3 方向补独立方案和验收标准，再选择下一批开发切片。
 
 ## 当前计划进度
 
@@ -50,6 +50,26 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - PV03-P2-05 真实 GitHub 仓库现场验收
+#### Completed
+- 确认当前 GitHub CLI 登录账号为 `BinaryLoveLetter`，未读取或记录 token。
+- 创建隔离的临时私有仓库 `BinaryLoveLetter/alaric-pv03-github-smoke-20260527-055624`，并在临时本地目录 `C:\Users\阿凡\AppData\Local\Temp\alaric-pv03-github-smoke-20260527-055624` 创建 `pv03-smoke` 分支和 PR #1。
+- 用真实 PR 验证 `CheckGitHubStatus` 返回 `available`，owner/repo 和当前分支识别正确。
+- 用真实 PR issue comment 验证 `CheckGitHubReviewComments` 返回 `available`，读取到 1 条评论并生成 1 个本地 task candidate。
+- 验证 `DryRunPR`、`DryRunUpdatePR` 和 `DryRunPostPRComment` 均能生成预览，`remote_write=false`，不会执行远端写入。
+#### Verification
+- `gh api user --jq '.login'`
+- `gh repo create BinaryLoveLetter/alaric-pv03-github-smoke-20260527-055624 --private ...`
+- `gh pr create ...`
+- `gh pr comment ...`
+- `go run ./.tmp_pv03_acceptance "C:\Users\阿凡\AppData\Local\Temp\alaric-pv03-github-smoke-20260527-055624"`
+
+#### Current position
+- `PV03-P2-05` 已完成现场验收；统一 backlog 中 P1/P2 项已经收口。
+- 临时私有 GitHub 仓库仍保留，便于复查本次验收；如需要清理，可后续手动删除该远端仓库和本机临时目录。
+#### Secret handling
+- 本轮只使用本机已登录的 GitHub CLI 凭据；未记录、提交或输出真实 token、API key、密码、cookie、Bearer value 或 private value。
 
 ### 2026-05-27 - PV03-P2-06 自动验证策略优化
 #### Completed
