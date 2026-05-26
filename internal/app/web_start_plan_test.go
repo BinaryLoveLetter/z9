@@ -1,0 +1,361 @@
+package app
+
+import (
+	"github.com/alaric-ai/alaric/internal/commands"
+	"github.com/alaric-ai/alaric/internal/config"
+	"github.com/alaric-ai/alaric/internal/db"
+	"github.com/alaric-ai/alaric/internal/types"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+func TestPlanWebStart_ClearCommandIsLocal(t *testing.T) {
+	srv := &webServer{app: &App{
+		Config:          &config.Config{WorkingDir: t.TempDir()},
+		CommandRegistry: commands.NewRegistry(),
+		CommandServices: &commands.ServiceContext{WorkingDir: t.TempDir()},
+	}}
+	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
+
+	plan := srv.planWebStart("session-1", &webSession{}, webStartRequest{Message: "/clear"})
+	if plan.runHarness {
+		t.Fatal("/clear should not invoke harness")
+	}
+	if !plan.updateSession {
+		t.Fatal("/clear should update the web session")
+	}
+	if len(plan.sessionMessages) != 0 {
+		t.Fatalf("/clear should empty session messages, got %d", len(plan.sessionMessages))
+	}
+	if len(plan.events) == 0 || plan.events[0]["event"] != "clear" {
+		t.Fatalf("/clear should emit clear event, got %#v", plan.events)
+	}
+}
+
+func TestPlanWebStart_PromptCommandContinuesToHarness(t *testing.T) {
+	srv := &webServer{app: &App{
+		Config:          &config.Config{WorkingDir: t.TempDir()},
+		CommandRegistry: commands.NewRegistry(),
+		CommandServices: &commands.ServiceContext{WorkingDir: t.TempDir()},
+	}}
+	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
+
+	plan := srv.planWebStart("session-1", &webSession{}, webStartRequest{Message: "/review"})
+	if !plan.runHarness {
+		t.Fatal("/review should continue to harness with generated prompt")
+	}
+	if len(plan.messages) != 1 {
+		t.Fatalf("expected one generated user message, got %d", len(plan.messages))
+	}
+	if got := textFromMessage(plan.messages[0]); !strings.Contains(got, "代码") && !strings.Contains(got, "浠ｇ爜") {
+		t.Fatalf("generated prompt does not look like review prompt: %q", got)
+	}
+}
+
+func TestPlanWebStart_GoalCommandContinuesToHarness(t *testing.T) {
+	svc := &commands.ServiceContext{
+		WorkingDir: t.TempDir(),
+		GoalCreate: func(description string, tokenBudget uint32, sessionID string) (string, error) {
+			if description != "fix tests" {
+				t.Fatalf("description = %q", description)
+			}
+			if sessionID != "session-1" {
+				t.Fatalf("sessionID = %q", sessionID)
+			}
+			return "goal-1", nil
+		},
+	}
+	srv := &webServer{app: &App{
+		Config:          &config.Config{WorkingDir: t.TempDir()},
+		CommandRegistry: commands.NewRegistry(),
+		CommandServices: svc,
+	}}
+	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
+
+	plan := srv.planWebStart("session-1", &webSession{}, webStartRequest{Message: "/goal fix tests"})
+	if !plan.runHarness {
+		t.Fatal("/goal should continue to harness with generated prompt")
+	}
+	if len(plan.messages) != 1 {
+		t.Fatalf("expected one generated user message, got %d", len(plan.messages))
+	}
+	if got := textFromMessage(plan.messages[0]); !strings.Contains(got, "Goal ID: goal-1") || !strings.Contains(got, "fix tests") {
+		t.Fatalf("generated prompt does not look like goal prompt: %q", got)
+	}
+	if goalID, _ := plan.metadata["goal_id"].(string); goalID != "goal-1" {
+		t.Fatalf("goal metadata missing: %#v", plan.metadata)
+	}
+}
+
+func TestInferWebTaskIntent(t *testing.T) {
+	cases := []struct {
+		name string
+		text string
+		want taskIntentKind
+	}{
+		{name: "code", text: "帮我修复登录页并测试", want: taskIntentDebug},
+		{name: "ui", text: "看看这个页面有没有错位", want: taskIntentUI},
+		{name: "validate", text: "跑一下 go test 和 build", want: taskIntentValidate},
+		{name: "doc", text: "把这段说明写成文档", want: taskIntentDocument},
+		{name: "question", text: "为什么这个接口会失败？", want: taskIntentDebug},
+		{name: "goal", text: "/goal 修复登录流程", want: taskIntentCode},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			got := inferWebTaskIntent(tc.text, 0)
+			if got.Kind != tc.want {
+				t.Fatalf("intent = %#v, want %s", got, tc.want)
+			}
+			if got.Confidence == "" || got.Reason == "" {
+				t.Fatalf("intent missing details: %#v", got)
+			}
+		})
+	}
+}
+
+func TestPlanWebStart_AttachesTaskIntentMetadata(t *testing.T) {
+	srv := &webServer{app: &App{
+		Config:          &config.Config{WorkingDir: t.TempDir()},
+		CommandRegistry: commands.NewRegistry(),
+		CommandServices: &commands.ServiceContext{WorkingDir: t.TempDir()},
+	}}
+	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
+
+	plan := srv.planWebStart("session-1", &webSession{}, webStartRequest{Message: "帮我修复登录页并测试"})
+	intent, ok := plan.metadata["task_intent"].(map[string]any)
+	if !ok {
+		t.Fatalf("task_intent metadata missing: %#v", plan.metadata)
+	}
+	if got := intent["kind"]; got != string(taskIntentDebug) {
+		t.Fatalf("task_intent.kind = %v", got)
+	}
+	if _, ok := plan.metadata["validation_strategy"].(map[string]any); !ok {
+		t.Fatalf("validation_strategy metadata missing: %#v", plan.metadata)
+	}
+}
+
+func TestPlanWebStart_InjectsExecutionLoopForChangeTasks(t *testing.T) {
+	srv := &webServer{app: &App{
+		Config:          &config.Config{WorkingDir: t.TempDir()},
+		CommandRegistry: commands.NewRegistry(),
+		CommandServices: &commands.ServiceContext{WorkingDir: t.TempDir()},
+	}}
+	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
+
+	plan := srv.planWebStart("session-1", &webSession{}, webStartRequest{Message: "帮我修复登录页并测试"})
+	if !plan.runHarness {
+		t.Fatal("change task should run harness")
+	}
+	if len(plan.messages) < 2 {
+		t.Fatalf("expected system loop message and user message, got %d", len(plan.messages))
+	}
+	if plan.messages[0].Role != types.RoleSystem {
+		t.Fatalf("first message role = %s, want system", plan.messages[0].Role)
+	}
+	systemText := textFromMessage(plan.messages[0])
+	for _, want := range []string{"Alaric execution loop", "Recommended validation checks", "Final response must include"} {
+		if !strings.Contains(systemText, want) {
+			t.Fatalf("system execution loop missing %q: %q", want, systemText)
+		}
+	}
+	loop, ok := plan.metadata["execution_loop"].(map[string]any)
+	if !ok {
+		t.Fatalf("execution_loop metadata missing: %#v", plan.metadata)
+	}
+	if loop["mode"] != "change_verify_retry" {
+		t.Fatalf("execution loop mode = %#v", loop["mode"])
+	}
+}
+
+func TestPlanWebStart_InjectsProjectStatusForExecutionLoopTasks(t *testing.T) {
+	workingDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(workingDir, "AGENTS.md"), []byte("rules"), 0o644); err != nil {
+		t.Fatalf("write AGENTS.md: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(workingDir, "README.md"), []byte("readme"), 0o644); err != nil {
+		t.Fatalf("write README.md: %v", err)
+	}
+	runWebGitTestCommand(t, workingDir, "init")
+
+	srv := &webServer{app: &App{
+		Config:          &config.Config{WorkingDir: workingDir},
+		CommandRegistry: commands.NewRegistry(),
+		CommandServices: &commands.ServiceContext{WorkingDir: workingDir},
+	}}
+	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
+
+	plan := srv.planWebStart("session-1", &webSession{}, webStartRequest{Message: "bug debug"})
+	if len(plan.messages) < 3 {
+		t.Fatalf("expected project status, execution loop, and user message, got %d", len(plan.messages))
+	}
+	if loopText := textFromMessage(plan.messages[0]); !strings.Contains(loopText, "Alaric execution loop") {
+		t.Fatalf("first message should remain execution loop context: %q", loopText)
+	}
+	statusText := textFromMessage(plan.messages[1])
+	for _, want := range []string{"[project status summary]", "Working dir:", "Project instructions found: AGENTS.md, README.md", "Git:"} {
+		if !strings.Contains(statusText, want) {
+			t.Fatalf("project status missing %q: %q", want, statusText)
+		}
+	}
+}
+
+func TestPlanWebStart_InjectsProjectMemoryForExecutionLoopTasks(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+	if err := database.WriteChronicle("style: keep responses concise", "memory", "manual", 3); err != nil {
+		t.Fatalf("write memory: %v", err)
+	}
+	if err := database.WriteChronicle("workflow: run focused tests before broad checks", "memory", "manual", 3); err != nil {
+		t.Fatalf("write workflow memory: %v", err)
+	}
+	if err := database.WriteChronicle("validation: last frontend build passed", "memory", "manual", 3); err != nil {
+		t.Fatalf("write validation memory: %v", err)
+	}
+	if err := database.WriteChronicle("deleted: __deleted__", "memory", "manual", 99); err != nil {
+		t.Fatalf("write deleted memory: %v", err)
+	}
+	if err := database.WriteChronicle("secret: token=local-example-value", "memory", "manual", 3); err != nil {
+		t.Fatalf("write secret memory: %v", err)
+	}
+	if err := database.WriteChronicle("style: stale value", "memory", "manual", 1); err != nil {
+		t.Fatalf("write stale memory: %v", err)
+	}
+
+	workingDir := t.TempDir()
+	runWebGitTestCommand(t, workingDir, "init")
+	srv := &webServer{app: &App{
+		DB:              database,
+		Config:          &config.Config{WorkingDir: workingDir},
+		CommandRegistry: commands.NewRegistry(),
+		CommandServices: &commands.ServiceContext{WorkingDir: workingDir},
+	}, settings: defaultSettings()}
+	srv.settings.mu.Lock()
+	srv.settings.MemoryEnabled = true
+	srv.settings.mu.Unlock()
+	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
+
+	plan := srv.planWebStart("session-1", &webSession{}, webStartRequest{Message: "bug debug"})
+	if len(plan.messages) < 3 {
+		t.Fatalf("expected project status, execution loop, and user message, got %d", len(plan.messages))
+	}
+	statusText := textFromMessage(plan.messages[1])
+	for _, want := range []string{
+		"- Project memory:",
+		"preferences: style=keep responses concise",
+		"workflows: workflow=run focused tests before broad checks",
+		"validation conclusions: validation=last frontend build passed",
+	} {
+		if !strings.Contains(statusText, want) {
+			t.Fatalf("project memory missing %q from status context: %q", want, statusText)
+		}
+	}
+	if strings.Contains(statusText, "- Memory:") {
+		t.Fatalf("project memory missing from status context: %q", statusText)
+	}
+	if strings.Contains(statusText, "stale value") || strings.Contains(statusText, "deleted=") {
+		t.Fatalf("project memory should ignore stale or deleted entries: %q", statusText)
+	}
+	if strings.Contains(statusText, "local-example-value") {
+		t.Fatalf("project memory should be sanitized: %q", statusText)
+	}
+	if strings.Contains(statusText, "secret=token") {
+		t.Fatalf("project memory should not leak raw token text: %q", statusText)
+	}
+}
+
+func TestPlanWebStart_ProjectMemoryRequiresSetting(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+	if err := database.WriteChronicle("style: keep concise", "memory", "manual", 3); err != nil {
+		t.Fatalf("write memory: %v", err)
+	}
+
+	workingDir := t.TempDir()
+	srv := &webServer{app: &App{
+		DB:              database,
+		Config:          &config.Config{WorkingDir: workingDir},
+		CommandRegistry: commands.NewRegistry(),
+		CommandServices: &commands.ServiceContext{WorkingDir: workingDir},
+	}, settings: defaultSettings()}
+	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
+
+	plan := srv.planWebStart("session-1", &webSession{}, webStartRequest{Message: "bug debug"})
+	statusText := textFromMessage(plan.messages[1])
+	if strings.Contains(statusText, "- Project memory:") {
+		t.Fatalf("project memory should stay disabled by default: %q", statusText)
+	}
+
+	srv.settings.mu.Lock()
+	srv.settings.MemoryEnabled = true
+	srv.settings.mu.Unlock()
+	plan = srv.planWebStart("session-1", &webSession{}, webStartRequest{Message: "bug debug"})
+	statusText = textFromMessage(plan.messages[1])
+	if !strings.Contains(statusText, "preferences: style=keep concise") {
+		t.Fatalf("project memory should appear when enabled: %q", statusText)
+	}
+}
+
+func TestPlanWebStart_ProjectMemoryUsesExplicitGroupPrefix(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+	if err := database.WriteChronicle("workflow.release: run release checklist", "memory", "manual", 3); err != nil {
+		t.Fatalf("write memory: %v", err)
+	}
+	if err := database.WriteChronicle("validation.build: frontend build passed", "memory", "manual", 3); err != nil {
+		t.Fatalf("write memory: %v", err)
+	}
+
+	workingDir := t.TempDir()
+	srv := &webServer{app: &App{
+		DB:              database,
+		Config:          &config.Config{WorkingDir: workingDir},
+		CommandRegistry: commands.NewRegistry(),
+		CommandServices: &commands.ServiceContext{WorkingDir: workingDir},
+	}, settings: defaultSettings()}
+	srv.settings.mu.Lock()
+	srv.settings.MemoryEnabled = true
+	srv.settings.mu.Unlock()
+	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
+
+	plan := srv.planWebStart("session-1", &webSession{}, webStartRequest{Message: "bug debug"})
+	statusText := textFromMessage(plan.messages[1])
+	for _, want := range []string{
+		"workflows: release=run release checklist",
+		"validation conclusions: build=frontend build passed",
+	} {
+		if !strings.Contains(statusText, want) {
+			t.Fatalf("project memory missing %q: %q", want, statusText)
+		}
+	}
+}
+
+func TestPlanWebStart_DoesNotInjectExecutionLoopForQuestions(t *testing.T) {
+	srv := &webServer{app: &App{
+		Config:          &config.Config{WorkingDir: t.TempDir()},
+		CommandRegistry: commands.NewRegistry(),
+		CommandServices: &commands.ServiceContext{WorkingDir: t.TempDir()},
+	}}
+	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
+
+	plan := srv.planWebStart("session-1", &webSession{}, webStartRequest{Message: "Go channel 是什么?"})
+	if !plan.runHarness {
+		t.Fatal("question should still run harness")
+	}
+	if len(plan.messages) != 1 {
+		t.Fatalf("question should not inject extra system message, got %d", len(plan.messages))
+	}
+	if _, ok := plan.metadata["execution_loop"]; ok {
+		t.Fatalf("question should not have execution_loop metadata: %#v", plan.metadata)
+	}
+}

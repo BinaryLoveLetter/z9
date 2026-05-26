@@ -1,0 +1,273 @@
+package app
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"github.com/alaric-ai/alaric/internal/commands"
+	"github.com/alaric-ai/alaric/internal/config"
+	"github.com/alaric-ai/alaric/internal/db"
+	"github.com/alaric-ai/alaric/internal/types"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestWebHarnessHTTPFlowPollsToolEventsAndPersistsMessages(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+
+	session, err := database.CreateSession(nil, "Harness Flow")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+
+	fakeHarness := newFakeWebHarness()
+	fakeHarness.database = database
+	fakeHarness.sessionID = session.ID
+	workingDir := t.TempDir()
+	srv := &webServer{app: &App{
+		DB:              database,
+		Config:          &config.Config{WorkingDir: workingDir, MaxTurns: 3},
+		CommandRegistry: commands.NewRegistry(),
+		CommandServices: &commands.ServiceContext{WorkingDir: workingDir},
+	}, newHarness: func(sessionID *string, maxTurns int) (webHarnessRunner, *types.Session, error) {
+		if sessionID == nil || *sessionID != session.ID {
+			t.Fatalf("unexpected harness session id: %v", sessionID)
+		}
+		if maxTurns != 3 {
+			t.Fatalf("unexpected max turns: %d", maxTurns)
+		}
+		return fakeHarness, session, nil
+	}}
+	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
+
+	startReq := httptest.NewRequest(http.MethodPost, "/api/start", bytes.NewReader([]byte(`{"session_id":"`+session.ID+`","message":"run tool smoke"}`)))
+	startRR := httptest.NewRecorder()
+	srv.handleStart(startRR, startReq)
+	if startRR.Code != http.StatusOK {
+		t.Fatalf("start status: %d body=%s", startRR.Code, startRR.Body.String())
+	}
+	var started struct {
+		RequestID string `json:"request_id"`
+		SessionID string `json:"session_id"`
+	}
+	if err := json.NewDecoder(startRR.Body).Decode(&started); err != nil {
+		t.Fatalf("decode start response: %v", err)
+	}
+	if started.RequestID == "" || started.SessionID != session.ID {
+		t.Fatalf("unexpected start response: %#v", started)
+	}
+
+	var polled struct {
+		Events []map[string]any `json:"events"`
+		Done   bool             `json:"done"`
+		Next   int              `json:"next"`
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		pollReq := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/poll?request_id=%s&after=%d", started.RequestID, polled.Next), nil)
+		pollRR := httptest.NewRecorder()
+		srv.handlePoll(pollRR, pollReq)
+		if pollRR.Code != http.StatusOK {
+			t.Fatalf("poll status: %d body=%s", pollRR.Code, pollRR.Body.String())
+		}
+		var next struct {
+			Events []map[string]any `json:"events"`
+			Done   bool             `json:"done"`
+			Next   int              `json:"next"`
+		}
+		if err := json.NewDecoder(pollRR.Body).Decode(&next); err != nil {
+			t.Fatalf("decode poll response: %v", err)
+		}
+		polled.Events = append(polled.Events, next.Events...)
+		polled.Done = next.Done
+		polled.Next = next.Next
+		if next.Done {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if !polled.Done {
+		t.Fatalf("harness request did not finish, events=%#v", polled.Events)
+	}
+
+	seen := map[string]bool{}
+	for _, evt := range polled.Events {
+		if name, _ := evt["event"].(string); name != "" {
+			seen[name] = true
+		}
+	}
+	for _, name := range []string{"status", "tool", "tool_result", "turn_done"} {
+		if !seen[name] {
+			t.Fatalf("expected %s event, got %#v", name, polled.Events)
+		}
+	}
+
+	sessionReq := httptest.NewRequest(http.MethodGet, "/api/session?id="+session.ID, nil)
+	sessionRR := httptest.NewRecorder()
+	srv.handleSession(sessionRR, sessionReq)
+	if sessionRR.Code != http.StatusOK {
+		t.Fatalf("session status: %d body=%s", sessionRR.Code, sessionRR.Body.String())
+	}
+	var gotSession struct {
+		Messages []webSessionMessageInfo `json:"messages"`
+	}
+	if err := json.NewDecoder(sessionRR.Body).Decode(&gotSession); err != nil {
+		t.Fatalf("decode session response: %v", err)
+	}
+	if len(gotSession.Messages) < 2 {
+		t.Fatalf("expected user and assistant messages to persist, got %#v", gotSession.Messages)
+	}
+	last := gotSession.Messages[len(gotSession.Messages)-1]
+	if last.Role != "assistant" || last.Content != "tool flow complete" {
+		t.Fatalf("unexpected final persisted message: %#v", last)
+	}
+}
+
+func TestHandleStartBindsGoalStepMetadataForPlainPrompt(t *testing.T) {
+	var updates []string
+	srv := &webServer{app: &App{
+		CommandServices: &commands.ServiceContext{
+			GoalList: func() []commands.GoalInfo {
+				return []commands.GoalInfo{{
+					ID:          "goal-1",
+					Description: "ship tracked step",
+					Status:      "active",
+					Steps: []commands.GoalStepInfo{{
+						ID:     "step-1",
+						Title:  "run focused task",
+						Status: "pending",
+					}},
+				}}
+			},
+			GoalStepUpdate: func(goalID string, stepID string, action string, detail string) (commands.GoalStepInfo, error) {
+				updates = append(updates, goalID+":"+stepID+":"+action)
+				return commands.GoalStepInfo{ID: stepID, Title: "run focused task", Status: "running"}, nil
+			},
+		},
+	}}
+	ws := &webSession{}
+	req := webStartRequest{Message: "run this step", SessionID: "session-1", GoalID: "goal-1", GoalStepID: "step-1", Source: "goal_step"}
+	plan := srv.planWebStart("session-1", ws, req)
+	if !plan.runHarness {
+		t.Fatal("plain prompt should run harness")
+	}
+	if got, _ := plan.metadata["goal_id"].(string); got != "goal-1" {
+		t.Fatalf("goal_id metadata missing: %#v", plan.metadata)
+	}
+	if got, _ := plan.metadata["goal_step_id"].(string); got != "step-1" {
+		t.Fatalf("goal_step_id metadata missing: %#v", plan.metadata)
+	}
+	if run, _ := plan.metadata["goal_step_run"].(bool); !run {
+		t.Fatalf("goal_step_run metadata missing: %#v", plan.metadata)
+	}
+	evt := srv.startGoalStepRun(plan.metadata)
+	if evt == nil || evt["event"] != "goal_update" {
+		t.Fatalf("expected goal_update event, got %#v", evt)
+	}
+	if len(updates) != 1 || updates[0] != "goal-1:step-1:start" {
+		t.Fatalf("unexpected step updates: %#v", updates)
+	}
+}
+
+func TestPlanWebStart_ClearCommandClearsDBMessages(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+
+	session, err := database.CreateSession(nil, "clear db")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	if err := database.SaveMessage(&types.Message{
+		Role:      types.RoleUser,
+		SessionID: session.ID,
+		Parts:     []types.ContentPart{types.TextContent{Text: "will clear"}},
+	}); err != nil {
+		t.Fatalf("save message: %v", err)
+	}
+
+	srv := &webServer{app: &App{
+		DB:              database,
+		Config:          &config.Config{WorkingDir: t.TempDir()},
+		CommandRegistry: commands.NewRegistry(),
+		CommandServices: &commands.ServiceContext{WorkingDir: t.TempDir()},
+	}}
+	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
+	ws := &webSession{
+		messages: []types.Message{{
+			Role:      types.RoleUser,
+			SessionID: session.ID,
+			Parts:     []types.ContentPart{types.TextContent{Text: "will clear"}},
+		}},
+	}
+
+	plan := srv.planWebStart(session.ID, ws, webStartRequest{Message: "/clear"})
+	if !plan.updateSession || len(plan.sessionMessages) != 0 {
+		t.Fatalf("expected clear plan, got %#v", plan)
+	}
+
+	messages, err := database.GetMessages(session.ID)
+	if err != nil {
+		t.Fatalf("get messages: %v", err)
+	}
+	if len(messages) != 0 {
+		t.Fatalf("expected DB messages to be cleared, got %d", len(messages))
+	}
+}
+
+func TestHandleStartReplacesStaleSessionID(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+
+	srv := &webServer{app: &App{
+		DB:              database,
+		Config:          &config.Config{WorkingDir: t.TempDir()},
+		CommandRegistry: commands.NewRegistry(),
+		CommandServices: &commands.ServiceContext{WorkingDir: t.TempDir()},
+	}}
+	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
+
+	req := httptest.NewRequest(http.MethodPost, "/api/start", bytes.NewReader([]byte(`{"session_id":"missing","message":"/clear"}`)))
+	rr := httptest.NewRecorder()
+	srv.handleStart(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d", rr.Code)
+	}
+	var got struct {
+		SessionID string `json:"session_id"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if got.SessionID == "" || got.SessionID == "missing" {
+		t.Fatalf("expected replacement session id, got %q", got.SessionID)
+	}
+	if _, err := database.GetSession(got.SessionID); err != nil {
+		t.Fatalf("replacement session should exist in DB: %v", err)
+	}
+}
+
+func TestHandleStartRejectsOversizedBody(t *testing.T) {
+	srv := &webServer{app: &App{}}
+	req := httptest.NewRequest(http.MethodPost, "/api/start", strings.NewReader(strings.Repeat("x", 6*1024*1024+1)))
+	rr := httptest.NewRecorder()
+
+	srv.handleStart(rr, req)
+
+	if rr.Code != http.StatusBadRequest {
+		t.Fatalf("expected bad request for oversized body, got %d", rr.Code)
+	}
+}

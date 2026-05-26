@@ -1,0 +1,518 @@
+package app
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"github.com/alaric-ai/alaric/internal/commands"
+	"github.com/alaric-ai/alaric/internal/config"
+	"github.com/alaric-ai/alaric/internal/db"
+	"github.com/alaric-ai/alaric/internal/release"
+	"github.com/alaric-ai/alaric/internal/types"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+)
+
+func TestInferValidationStrategy(t *testing.T) {
+	tests := []struct {
+		name   string
+		intent taskIntent
+		files  []string
+		want   string
+	}{
+		{name: "go fix", intent: taskIntent{Kind: taskIntentDebug}, files: []string{"internal/app/web_start.go"}, want: "go-test-short"},
+		{name: "frontend ui", intent: taskIntent{Kind: taskIntentUI}, files: []string{"frontend/src/App.tsx"}, want: "frontend-build"},
+		{name: "docs", intent: taskIntent{Kind: taskIntentDocument}, files: []string{"docs/plan.md"}, want: "secret-scan"},
+		{name: "validation", intent: taskIntent{Kind: taskIntentValidate}, files: nil, want: "frontend-lint"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := inferValidationStrategy(tt.intent, tt.files)
+			if !validationContains(got, tt.want) {
+				t.Fatalf("strategy %#v missing %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestWebExecutionSummaryEvent(t *testing.T) {
+	strategy := validationStrategyPayload(validationStrategy{
+		Intent: string(taskIntentDebug),
+		Checks: []validationRecommendation{
+			{ID: "go-test-short", Title: "Go short tests", Command: "go test -short -count=1 ./...", Reason: "unit"},
+			{ID: "frontend-build", Title: "Frontend build", Command: "cd frontend && npm run build", Reason: "ui"},
+		},
+	})
+	event := webExecutionSummaryEvent(map[string]any{
+		"task_intent": map[string]any{
+			"kind":       string(taskIntentDebug),
+			"confidence": "high",
+			"reason":     "debug terms",
+		},
+		"validation_strategy": strategy,
+	})
+	if event == nil || event["event"] != "execution_summary" {
+		t.Fatalf("unexpected event: %#v", event)
+	}
+	data, ok := event["data"].(map[string]any)
+	if !ok {
+		t.Fatalf("missing data: %#v", event)
+	}
+	if data["intent"] != string(taskIntentDebug) || data["intent_label"] != "调试修复" || data["confidence"] != "high" {
+		t.Fatalf("unexpected summary data: %#v", data)
+	}
+	checks, ok := data["checks"].([]map[string]any)
+	if !ok || len(checks) != 2 {
+		t.Fatalf("unexpected checks: %#v", data["checks"])
+	}
+	if _, ok := checks[0]["command"]; ok {
+		t.Fatalf("summary checks should not expose command details: %#v", checks[0])
+	}
+}
+
+func TestHandleStartEmitsValidationSummary(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+
+	session, err := database.CreateSession(nil, "validation summary")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	runner := fakeValidationRunner{ids: make(chan []string, 1)}
+	fakeHarness := newFakeWebHarness()
+	fakeHarness.database = database
+	fakeHarness.sessionID = session.ID
+	workingDir := t.TempDir()
+	srv := &webServer{
+		app: &App{
+			DB:              database,
+			Config:          &config.Config{WorkingDir: workingDir, MaxTurns: 3},
+			CommandRegistry: commands.NewRegistry(),
+			CommandServices: &commands.ServiceContext{WorkingDir: workingDir},
+		},
+		newHarness: func(sessionID *string, maxTurns int) (webHarnessRunner, *types.Session, error) {
+			return fakeHarness, session, nil
+		},
+		runValidation: func(workingDir string, timeout time.Duration) webValidationRunner {
+			if workingDir == "" {
+				t.Fatal("expected working directory")
+			}
+			if timeout <= 0 {
+				t.Fatalf("unexpected timeout: %s", timeout)
+			}
+			return runner
+		},
+	}
+	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
+
+	startBody := []byte(fmt.Sprintf(`{"session_id":"%s","message":"整理这份文档并准备提交"}`, session.ID))
+	startReq := httptest.NewRequest(http.MethodPost, "/api/start", bytes.NewReader(startBody))
+	startRR := httptest.NewRecorder()
+	srv.handleStart(startRR, startReq)
+	if startRR.Code != http.StatusOK {
+		t.Fatalf("start status: %d body=%s", startRR.Code, startRR.Body.String())
+	}
+	var started struct {
+		RequestID string `json:"request_id"`
+		RunID     string `json:"run_id"`
+	}
+	if err := json.NewDecoder(startRR.Body).Decode(&started); err != nil {
+		t.Fatalf("decode start response: %v", err)
+	}
+	if started.RequestID == "" || started.RunID == "" {
+		t.Fatalf("start response should include request and run ids: %#v", started)
+	}
+
+	var polled struct {
+		Events []map[string]any `json:"events"`
+		Done   bool             `json:"done"`
+		Next   int              `json:"next"`
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		pollReq := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/poll?request_id=%s&after=%d", started.RequestID, polled.Next), nil)
+		pollRR := httptest.NewRecorder()
+		srv.handlePoll(pollRR, pollReq)
+		if err := json.NewDecoder(pollRR.Body).Decode(&polled); err != nil {
+			t.Fatalf("decode poll response: %v", err)
+		}
+		found := false
+		for _, evt := range polled.Events {
+			if evt["event"] == "validation_summary" {
+				found = true
+				data, _ := evt["data"].(map[string]any)
+				if data["status"] != "passed" {
+					t.Fatalf("unexpected validation summary: %#v", evt)
+				}
+				break
+			}
+		}
+		if found {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if len(polled.Events) == 0 {
+		t.Fatal("expected events")
+	}
+	select {
+	case ids := <-runner.ids:
+		if len(ids) != 2 || ids[0] != "git-diff-check" || ids[1] != "secret-scan" {
+			t.Fatalf("unexpected validation ids: %#v", ids)
+		}
+	default:
+		t.Fatal("expected validation runner to be called")
+	}
+}
+
+func TestHandleStartRunsAutoValidationAfterHarnessCompletes(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+
+	session, err := database.CreateSession(nil, "validation order")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	runner := fakeValidationRunner{ids: make(chan []string, 1)}
+	fakeHarness := newFakeWebHarness()
+	fakeHarness.database = database
+	fakeHarness.sessionID = session.ID
+	workingDir := t.TempDir()
+	srv := &webServer{
+		app: &App{
+			DB:              database,
+			Config:          &config.Config{WorkingDir: workingDir, MaxTurns: 3},
+			CommandRegistry: commands.NewRegistry(),
+			CommandServices: &commands.ServiceContext{WorkingDir: workingDir},
+		},
+		newHarness: func(sessionID *string, maxTurns int) (webHarnessRunner, *types.Session, error) {
+			return fakeHarness, session, nil
+		},
+		runValidation: func(workingDir string, timeout time.Duration) webValidationRunner {
+			return runner
+		},
+	}
+	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
+
+	startBody := []byte(fmt.Sprintf(`{"session_id":"%s","message":"整理文档并准备提交"}`, session.ID))
+	startReq := httptest.NewRequest(http.MethodPost, "/api/start", bytes.NewReader(startBody))
+	startRR := httptest.NewRecorder()
+	srv.handleStart(startRR, startReq)
+	if startRR.Code != http.StatusOK {
+		t.Fatalf("start status: %d body=%s", startRR.Code, startRR.Body.String())
+	}
+	var started struct {
+		RequestID string `json:"request_id"`
+	}
+	if err := json.NewDecoder(startRR.Body).Decode(&started); err != nil {
+		t.Fatalf("decode start response: %v", err)
+	}
+
+	deadline := time.Now().Add(2 * time.Second)
+	var eventOrder []string
+	for time.Now().Before(deadline) {
+		pollReq := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/poll?request_id=%s", started.RequestID), nil)
+		pollRR := httptest.NewRecorder()
+		srv.handlePoll(pollRR, pollReq)
+		var polled struct {
+			Events []map[string]any `json:"events"`
+		}
+		if err := json.NewDecoder(pollRR.Body).Decode(&polled); err != nil {
+			t.Fatalf("decode poll response: %v", err)
+		}
+		eventOrder = eventOrder[:0]
+		for _, evt := range polled.Events {
+			if name, _ := evt["event"].(string); name != "" {
+				eventOrder = append(eventOrder, name)
+			}
+		}
+		if indexOf(eventOrder, "validation_start") >= 0 {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	toolResultAt := indexOf(eventOrder, "tool_result")
+	validationAt := indexOf(eventOrder, "validation_start")
+	if toolResultAt < 0 || validationAt < 0 {
+		t.Fatalf("expected tool_result and validation_start events, got %#v", eventOrder)
+	}
+	if validationAt < toolResultAt {
+		t.Fatalf("validation started before harness tool result: %#v", eventOrder)
+	}
+	select {
+	case <-runner.ids:
+	case <-time.After(2 * time.Second):
+		t.Fatal("expected validation runner to be called")
+	}
+}
+
+func TestHandleStartIncludesHeavyValidationWhenEnabled(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+
+	session, err := database.CreateSession(nil, "heavy validation")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	runner := fakeValidationRunner{ids: make(chan []string, 1)}
+	fakeHarness := newFakeWebHarness()
+	fakeHarness.database = database
+	fakeHarness.sessionID = session.ID
+	workingDir := t.TempDir()
+	settings := defaultSettings()
+	settings.AutoRunHeavyValidation = true
+	srv := &webServer{
+		app: &App{
+			DB:              database,
+			Config:          &config.Config{WorkingDir: workingDir, MaxTurns: 3},
+			CommandRegistry: commands.NewRegistry(),
+			CommandServices: &commands.ServiceContext{WorkingDir: workingDir},
+		},
+		settings: settings,
+		newHarness: func(sessionID *string, maxTurns int) (webHarnessRunner, *types.Session, error) {
+			return fakeHarness, session, nil
+		},
+		runValidation: func(workingDir string, timeout time.Duration) webValidationRunner {
+			return runner
+		},
+	}
+	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
+
+	startBody := []byte(fmt.Sprintf(`{"session_id":"%s","message":"修改前端 UI 后请完整验证构建"}`, session.ID))
+	startReq := httptest.NewRequest(http.MethodPost, "/api/start", bytes.NewReader(startBody))
+	startRR := httptest.NewRecorder()
+	srv.handleStart(startRR, startReq)
+	if startRR.Code != http.StatusOK {
+		t.Fatalf("start status: %d body=%s", startRR.Code, startRR.Body.String())
+	}
+
+	select {
+	case ids := <-runner.ids:
+		want := []string{"frontend-lint", "frontend-build"}
+		if !sameStringSet(ids, want) {
+			t.Fatalf("validation ids = %#v, want set %#v", ids, want)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("expected validation runner to be called")
+	}
+}
+
+func TestHandleStartRetriesOnceAfterValidationFailure(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+
+	session, err := database.CreateSession(nil, "validation retry")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	runner := &sequentialValidationRunner{
+		ids:      make(chan []string, 2),
+		statuses: []release.Status{release.StatusFailed, release.StatusPassed},
+	}
+	workingDir := t.TempDir()
+	settings := defaultSettings()
+	settings.AutoRunHeavyValidation = true
+	srv := &webServer{
+		app: &App{
+			DB:              database,
+			Config:          &config.Config{WorkingDir: workingDir, MaxTurns: 3},
+			CommandRegistry: commands.NewRegistry(),
+			CommandServices: &commands.ServiceContext{WorkingDir: workingDir},
+		},
+		settings: settings,
+		newHarness: func(sessionID *string, maxTurns int) (webHarnessRunner, *types.Session, error) {
+			fakeHarness := newFakeWebHarness()
+			fakeHarness.database = database
+			fakeHarness.sessionID = session.ID
+			return fakeHarness, session, nil
+		},
+		runValidation: func(workingDir string, timeout time.Duration) webValidationRunner {
+			return runner
+		},
+	}
+	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
+
+	startBody := []byte(fmt.Sprintf(`{"session_id":"%s","message":"帮我修复登录页并测试"}`, session.ID))
+	startReq := httptest.NewRequest(http.MethodPost, "/api/start", bytes.NewReader(startBody))
+	startRR := httptest.NewRecorder()
+	srv.handleStart(startRR, startReq)
+	if startRR.Code != http.StatusOK {
+		t.Fatalf("start status: %d body=%s", startRR.Code, startRR.Body.String())
+	}
+	var started struct {
+		RequestID string `json:"request_id"`
+		RunID     string `json:"run_id"`
+	}
+	if err := json.NewDecoder(startRR.Body).Decode(&started); err != nil {
+		t.Fatalf("decode start response: %v", err)
+	}
+	if started.RequestID == "" || started.RunID == "" {
+		t.Fatalf("start response should include request and run ids: %#v", started)
+	}
+
+	allEvents := []map[string]any{}
+	nextAfter := 0
+	done := false
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		pollReq := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/poll?request_id=%s&after=%d", started.RequestID, nextAfter), nil)
+		pollRR := httptest.NewRecorder()
+		srv.handlePoll(pollRR, pollReq)
+		var polled struct {
+			Events []map[string]any `json:"events"`
+			Done   bool             `json:"done"`
+			Next   int              `json:"next"`
+		}
+		if err := json.NewDecoder(pollRR.Body).Decode(&polled); err != nil {
+			t.Fatalf("decode poll response: %v", err)
+		}
+		allEvents = append(allEvents, polled.Events...)
+		nextAfter = polled.Next
+		if polled.Done {
+			done = true
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if !done {
+		t.Fatal("request should finish after retry loop")
+	}
+	assertEventsRunMetadata(t, allEvents, started.RunID, started.RequestID)
+	if countEvents(allEvents, "execution_retry") != 1 {
+		t.Fatalf("expected one execution_retry event, got %#v", eventNames(allEvents))
+	}
+	if countEvents(allEvents, "validation_summary") < 2 {
+		t.Fatalf("expected at least two validation summaries, got %#v", eventNames(allEvents))
+	}
+	statuses := taskRunStatuses(allEvents)
+	for _, want := range []string{"planning", "executing", "validating", "retrying", "done"} {
+		if indexOf(statuses, want) < 0 {
+			t.Fatalf("task_run statuses missing %q: statuses=%#v events=%#v", want, statuses, eventNames(allEvents))
+		}
+	}
+	report := finalReportData(allEvents)
+	if len(report) == 0 {
+		t.Fatalf("expected final_report event, got %#v", eventNames(allEvents))
+	}
+	if report["status"] != "done" {
+		t.Fatalf("final report status = %#v, want done: %#v", report["status"], report)
+	}
+	if retries, ok := webFinalReportInt(report["retry_count"]); !ok || retries != 1 {
+		t.Fatalf("final report retry_count = %#v, want 1: %#v", report["retry_count"], report)
+	}
+	validation, _ := report["validation"].(map[string]any)
+	if validation["status"] != "passed" {
+		t.Fatalf("final report validation status = %#v, want passed: %#v", validation["status"], report)
+	}
+	storedEvents, err := database.ListSessionEvents(session.ID, types.SessionEventFilter{
+		ThreadID: started.RunID,
+		Type:     types.SessionEventTaskRun,
+		Limit:    20,
+	})
+	if err != nil {
+		t.Fatalf("list task run events: %v", err)
+	}
+	storedStatuses := taskRunStatusesFromSessionEvents(storedEvents)
+	for _, want := range []string{"planning", "executing", "validating", "retrying", "done"} {
+		if indexOf(storedStatuses, want) < 0 {
+			t.Fatalf("persisted task_run statuses missing %q: %#v", want, storedStatuses)
+		}
+	}
+	eventsReq := httptest.NewRequest(http.MethodGet, "/api/session/events?session_id="+session.ID+"&limit=20", nil)
+	eventsRR := httptest.NewRecorder()
+	srv.handleSessionEvents(eventsRR, eventsReq)
+	if eventsRR.Code != http.StatusOK {
+		t.Fatalf("session events status: %d body=%s", eventsRR.Code, eventsRR.Body.String())
+	}
+	var replay struct {
+		OK     bool                 `json:"ok"`
+		Events []types.SessionEvent `json:"events"`
+	}
+	if err := json.NewDecoder(eventsRR.Body).Decode(&replay); err != nil {
+		t.Fatalf("decode session events: %v", err)
+	}
+	if !replay.OK {
+		t.Fatalf("session events should be ok: %#v", replay)
+	}
+	replayStatuses := taskRunStatusesFromSessionEvents(replay.Events)
+	if indexOf(replayStatuses, "planning") < 0 || indexOf(replayStatuses, "done") < 0 {
+		t.Fatalf("session events replay missing task_run statuses: %#v", replayStatuses)
+	}
+	replayReport := finalReportDataFromSessionEvents(replay.Events)
+	if len(replayReport) == 0 || replayReport["status"] != "done" {
+		t.Fatalf("session events replay missing final report: %#v", replay.Events)
+	}
+	reportEvents, err := database.ListSessionEvents(session.ID, types.SessionEventFilter{
+		ThreadID: started.RunID,
+		Type:     types.SessionEventRunReport,
+		Limit:    5,
+	})
+	if err != nil {
+		t.Fatalf("list run report events: %v", err)
+	}
+	storedReport := finalReportDataFromSessionEvents(reportEvents)
+	if len(storedReport) == 0 || storedReport["status"] != "done" {
+		t.Fatalf("persisted run report missing done status: %#v", reportEvents)
+	}
+	select {
+	case <-runner.ids:
+	case <-time.After(2 * time.Second):
+		t.Fatal("expected first validation run")
+	}
+	select {
+	case <-runner.ids:
+	case <-time.After(2 * time.Second):
+		t.Fatal("expected retry validation run")
+	}
+}
+
+func TestAutoValidationIDsFiltersToSafeChecks(t *testing.T) {
+	ids := autoValidationIDs(map[string]any{
+		"validation_strategy": map[string]any{
+			"checks": []any{
+				map[string]any{"id": "go-test-short", "title": "Go short tests"},
+				map[string]any{"id": "git-diff-check", "title": "Git diff check"},
+				map[string]any{"id": "secret-scan", "title": "Secret scan"},
+			},
+		},
+	}, false)
+	if len(ids) != 2 || ids[0] != "git-diff-check" || ids[1] != "secret-scan" {
+		t.Fatalf("unexpected ids: %#v", ids)
+	}
+}
+
+func TestAutoValidationIDsIncludesHeavyWhenEnabled(t *testing.T) {
+	ids := autoValidationIDs(map[string]any{
+		"validation_strategy": map[string]any{
+			"checks": []any{
+				map[string]any{"id": "go-test-short", "title": "Go short tests"},
+				map[string]any{"id": "frontend-lint", "title": "Frontend lint"},
+				map[string]any{"id": "frontend-build", "title": "Frontend build"},
+				map[string]any{"id": "git-diff-check", "title": "Git diff check"},
+			},
+		},
+	}, true)
+	want := []string{"go-test-short", "frontend-lint", "frontend-build", "git-diff-check"}
+	if len(ids) != len(want) {
+		t.Fatalf("ids = %#v, want %#v", ids, want)
+	}
+	for i := range want {
+		if ids[i] != want[i] {
+			t.Fatalf("ids = %#v, want %#v", ids, want)
+		}
+	}
+}

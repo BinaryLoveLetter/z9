@@ -1,0 +1,294 @@
+package app
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"github.com/alaric-ai/alaric/internal/commands"
+	"github.com/alaric-ai/alaric/internal/config"
+	"github.com/alaric-ai/alaric/internal/db"
+	"github.com/alaric-ai/alaric/internal/types"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+)
+
+func TestPlanWebStart_AttachesImagesToNormalChatMessage(t *testing.T) {
+	srv := &webServer{app: &App{
+		Config:          &config.Config{WorkingDir: t.TempDir()},
+		CommandRegistry: commands.NewRegistry(),
+		CommandServices: &commands.ServiceContext{WorkingDir: t.TempDir()},
+	}}
+	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
+
+	plan := srv.planWebStart("session-1", &webSession{}, webStartRequest{
+		Message: "inspect this",
+		Images:  []webStartImage{{URL: "data:image/png;base64,QUJD", Detail: "high"}},
+	})
+	if !plan.runHarness {
+		t.Fatal("normal message with image should invoke harness")
+	}
+	if len(plan.messages) != 1 {
+		t.Fatalf("expected one message, got %d", len(plan.messages))
+	}
+	if got := textFromMessage(plan.messages[0]); got != "inspect this" {
+		t.Fatalf("text part = %q", got)
+	}
+	image, ok := imageFromMessage(plan.messages[0])
+	if !ok || image.URL != "data:image/png;base64,QUJD" || image.Detail != "high" {
+		t.Fatalf("image part missing: %#v", plan.messages[0].Parts)
+	}
+}
+
+func TestPlanWebStart_RejectsImageSlashCommand(t *testing.T) {
+	srv := &webServer{app: &App{
+		Config:          &config.Config{WorkingDir: t.TempDir()},
+		CommandRegistry: commands.NewRegistry(),
+		CommandServices: &commands.ServiceContext{WorkingDir: t.TempDir()},
+	}}
+	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
+
+	plan := srv.planWebStart("session-1", &webSession{}, webStartRequest{
+		Message: "/clear",
+		Images:  []webStartImage{{URL: "data:image/png;base64,QUJD"}},
+	})
+	if plan.runHarness {
+		t.Fatal("image slash command should not invoke harness")
+	}
+	if len(plan.events) != 1 || plan.events[0]["event"] != "error" {
+		t.Fatalf("expected error event, got %#v", plan.events)
+	}
+}
+
+func TestPlanWebStart_GoalResumeRestoresSessionMessages(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+
+	session, err := database.CreateSession(nil, "goal resume")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	if err := database.SaveMessage(&types.Message{
+		Role:      types.RoleUser,
+		SessionID: session.ID,
+		Parts:     []types.ContentPart{types.TextContent{Text: "previous context"}},
+	}); err != nil {
+		t.Fatalf("save message: %v", err)
+	}
+
+	svc := &commands.ServiceContext{
+		WorkingDir: t.TempDir(),
+		GoalList: func() []commands.GoalInfo {
+			return []commands.GoalInfo{{
+				ID:          "goal-1",
+				SessionID:   session.ID,
+				Description: "resume web goal",
+				Status:      "paused",
+			}}
+		},
+		GoalResume: func(id string) (commands.GoalInfo, error) {
+			return commands.GoalInfo{
+				ID:          id,
+				SessionID:   session.ID,
+				Description: "resume web goal",
+				Status:      "active",
+			}, nil
+		},
+	}
+	srv := &webServer{app: &App{
+		DB:              database,
+		Config:          &config.Config{WorkingDir: t.TempDir()},
+		CommandRegistry: commands.NewRegistry(),
+		CommandServices: svc,
+	}}
+	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
+
+	plan := srv.planWebStart("current-session", &webSession{}, webStartRequest{Message: "/goal resume 1"})
+	if !plan.runHarness {
+		t.Fatal("/goal resume should continue to harness")
+	}
+	if plan.sessionID != session.ID {
+		t.Fatalf("plan sessionID = %q, want %q", plan.sessionID, session.ID)
+	}
+	if len(plan.messages) != 2 {
+		t.Fatalf("expected restored history plus resume prompt, got %d", len(plan.messages))
+	}
+	if got := textFromMessage(plan.messages[0]); got != "previous context" {
+		t.Fatalf("first message = %q", got)
+	}
+	if got := textFromMessage(plan.messages[1]); !strings.Contains(got, "resume web goal") {
+		t.Fatalf("resume prompt missing goal description: %q", got)
+	}
+}
+
+func TestPlanWebStart_CompactCommandCompactsSession(t *testing.T) {
+	ws := &webSession{
+		messages: []types.Message{
+			{Role: types.RoleUser, Parts: []types.ContentPart{types.TextContent{Text: "u1"}}},
+			{Role: types.RoleAssistant, Parts: []types.ContentPart{types.TextContent{Text: "a1"}}},
+			{Role: types.RoleUser, Parts: []types.ContentPart{types.TextContent{Text: "u2"}}},
+			{Role: types.RoleAssistant, Parts: []types.ContentPart{types.TextContent{Text: "a2"}}},
+			{Role: types.RoleUser, Parts: []types.ContentPart{types.TextContent{Text: "u3"}}},
+			{Role: types.RoleAssistant, Parts: []types.ContentPart{types.TextContent{Text: "a3"}}},
+		},
+	}
+	srv := &webServer{app: &App{
+		Config:          &config.Config{WorkingDir: t.TempDir()},
+		CommandRegistry: commands.NewRegistry(),
+		CommandServices: &commands.ServiceContext{WorkingDir: t.TempDir()},
+	}}
+	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
+
+	plan := srv.planWebStart("session-1", ws, webStartRequest{Message: "/compact"})
+	if plan.runHarness {
+		t.Fatal("/compact should not invoke harness")
+	}
+	if len(ws.messages) >= 6 {
+		t.Fatalf("/compact should compact session messages, got %d", len(ws.messages))
+	}
+	if len(plan.events) == 0 || plan.events[0]["event"] != "compact" {
+		t.Fatalf("/compact should emit compact event, got %#v", plan.events)
+	}
+}
+
+func TestPlanWebStart_ExitCommandEmitsExitEvent(t *testing.T) {
+	srv := &webServer{app: &App{
+		Config:          &config.Config{WorkingDir: t.TempDir()},
+		CommandRegistry: commands.NewRegistry(),
+		CommandServices: &commands.ServiceContext{WorkingDir: t.TempDir()},
+	}}
+	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
+
+	plan := srv.planWebStart("session-1", &webSession{}, webStartRequest{Message: "/exit"})
+	if plan.runHarness {
+		t.Fatal("/exit should not invoke harness")
+	}
+	if len(plan.events) != 1 {
+		t.Fatalf("expected one exit event, got %#v", plan.events)
+	}
+	if plan.events[0]["event"] != "exit" {
+		t.Fatalf("/exit should emit exit event, got %#v", plan.events)
+	}
+	if _, ok := plan.events[0]["data"].(string); !ok {
+		t.Fatalf("exit event should include message text, got %#v", plan.events[0]["data"])
+	}
+}
+
+func TestHandleStartEmitsStatusForLocalCommand(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+
+	session, err := database.CreateSession(nil, "status local")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	srv := &webServer{app: &App{
+		DB:              database,
+		Config:          &config.Config{WorkingDir: t.TempDir()},
+		CommandRegistry: commands.NewRegistry(),
+		CommandServices: &commands.ServiceContext{WorkingDir: t.TempDir()},
+	}}
+	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
+
+	req := httptest.NewRequest(http.MethodPost, "/api/start", bytes.NewReader([]byte(`{"session_id":"`+session.ID+`","message":"/clear"}`)))
+	rr := httptest.NewRecorder()
+	srv.handleStart(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d", rr.Code)
+	}
+	var started struct {
+		RequestID string `json:"request_id"`
+		RunID     string `json:"run_id"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&started); err != nil {
+		t.Fatalf("decode start response: %v", err)
+	}
+	if started.RequestID == "" || started.RunID == "" {
+		t.Fatalf("start response should include request and run ids: %#v", started)
+	}
+
+	pollReq := httptest.NewRequest(http.MethodGet, "/api/poll?request_id="+started.RequestID, nil)
+	pollRR := httptest.NewRecorder()
+	srv.handlePoll(pollRR, pollReq)
+
+	var got struct {
+		Events []map[string]any `json:"events"`
+		Done   bool             `json:"done"`
+		Next   int              `json:"next"`
+	}
+	if err := json.NewDecoder(pollRR.Body).Decode(&got); err != nil {
+		t.Fatalf("decode poll response: %v", err)
+	}
+	assertEventsRunMetadata(t, got.Events, started.RunID, started.RequestID)
+	statusCount := 0
+	for _, evt := range got.Events {
+		if evt["event"] == "status" {
+			statusCount++
+		}
+	}
+	if statusCount < 2 {
+		t.Fatalf("expected start and final status events, got %#v", got.Events)
+	}
+	statuses := taskRunStatuses(got.Events)
+	if indexOf(statuses, "planning") < 0 || indexOf(statuses, "done") < 0 {
+		t.Fatalf("expected planning and done task_run statuses, got %#v", statuses)
+	}
+	report := finalReportData(got.Events)
+	if len(report) == 0 {
+		t.Fatalf("expected final_report event, got %#v", eventNames(got.Events))
+	}
+	if report["status"] != "done" {
+		t.Fatalf("local command final report status = %#v, want done: %#v", report["status"], report)
+	}
+	validation, _ := report["validation"].(map[string]any)
+	if validation["status"] != "not_run" {
+		t.Fatalf("local command validation status = %#v, want not_run: %#v", validation["status"], report)
+	}
+	storedEvents, err := database.ListSessionEvents(session.ID, types.SessionEventFilter{
+		ThreadID: started.RunID,
+		Type:     types.SessionEventTaskRun,
+		Limit:    10,
+	})
+	if err != nil {
+		t.Fatalf("list task run events: %v", err)
+	}
+	storedStatuses := taskRunStatusesFromSessionEvents(storedEvents)
+	if indexOf(storedStatuses, "planning") < 0 || indexOf(storedStatuses, "done") < 0 {
+		t.Fatalf("persisted task_run statuses missing planning/done: %#v", storedStatuses)
+	}
+	reportEvents, err := database.ListSessionEvents(session.ID, types.SessionEventFilter{
+		ThreadID: started.RunID,
+		Type:     types.SessionEventRunReport,
+		Limit:    5,
+	})
+	if err != nil {
+		t.Fatalf("list run report events: %v", err)
+	}
+	storedReport := finalReportDataFromSessionEvents(reportEvents)
+	if len(storedReport) == 0 || storedReport["status"] != "done" {
+		t.Fatalf("persisted run report missing done status: %#v", reportEvents)
+	}
+
+	pollReq = httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/poll?request_id=%s&after=%d", started.RequestID, got.Next), nil)
+	pollRR = httptest.NewRecorder()
+	srv.handlePoll(pollRR, pollReq)
+	got = struct {
+		Events []map[string]any `json:"events"`
+		Done   bool             `json:"done"`
+		Next   int              `json:"next"`
+	}{}
+	if err := json.NewDecoder(pollRR.Body).Decode(&got); err != nil {
+		t.Fatalf("decode final poll response: %v", err)
+	}
+	if !got.Done {
+		t.Fatal("local command request should be done after events are consumed")
+	}
+}
