@@ -4,6 +4,7 @@ import { useSessionStore } from '../../store/sessionStore'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { useSettingsStore } from '../../store/settingsStore'
 import { api } from '../../services/api'
+import { useTranslation, type TranslationKey } from '../../i18n'
 
 interface CommandItem {
   id: string
@@ -15,15 +16,16 @@ interface CommandItem {
 }
 
 // Static commands always available
-const staticCommands: CommandItem[] = [
-  { id: 'new-session', label: '新会话', kind: '命令', detail: '', icon: MessageSquare, action: () => {} },
-  { id: 'toggle-theme', label: '切换主题', kind: '命令', detail: '', icon: Terminal, action: () => {} },
-  { id: 'toggle-inspector', label: '切换检查器', kind: '命令', detail: '', icon: Terminal, action: () => {} },
-  { id: 'toggle-terminal', label: '切换终端', kind: '命令', detail: '', icon: Terminal, action: () => {} },
-  { id: 'help', label: '快捷键帮助', kind: '命令', detail: '? 键打开', icon: Search, action: () => {} },
-]
+const staticCommandDefs = [
+  { id: 'new-session', labelKey: 'cmd.newSession', detailKey: undefined, icon: MessageSquare },
+  { id: 'toggle-theme', labelKey: 'cmd.toggleTheme', detailKey: undefined, icon: Terminal },
+  { id: 'toggle-inspector', labelKey: 'cmd.toggleInspector', detailKey: undefined, icon: Terminal },
+  { id: 'toggle-terminal', labelKey: 'cmd.toggleTerminal', detailKey: undefined, icon: Terminal },
+  { id: 'help', labelKey: 'cmd.help', detailKey: 'cmd.helpDetail', icon: Search },
+] satisfies Array<{ id: string; labelKey: TranslationKey; detailKey?: TranslationKey; icon: typeof Search }>
 
 export default function CommandCenter() {
+  const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [index, setIndex] = useState(0)
@@ -45,7 +47,7 @@ export default function CommandCenter() {
             setSearchResults(data.results.map((r) => ({
               id: `mem-${r.message_id}`,
               label: r.snippet?.replace(/<mark>/g, '').replace(/<\/mark>/g, '') || r.content?.slice(0, 60) || '',
-              kind: '记忆',
+              kind: t('cmd.kind.memory'),
               detail: [r.role, r.reason || r.source].filter(Boolean).join(' · '),
               icon: Search,
               action: () => setOpen(false),
@@ -54,7 +56,7 @@ export default function CommandCenter() {
         }).catch(() => setSearchResults([]))
     }, 300)
     return () => clearTimeout(timer)
-  }, [query, open])
+  }, [query, open, t])
 
   useEffect(() => {
     if (open && query.trim().length >= 2) return
@@ -84,26 +86,26 @@ export default function CommandCenter() {
         setCommandData(data.commands.slice(0, 10).map((c) => ({
           id: `cmd-${c.name}`,
           label: c.name,
-          kind: '命令',
+          kind: t('cmd.kind.command'),
           detail: c.description || '',
           icon: Terminal,
           action: () => setOpen(false),
         })))
       }
     }).catch(() => {})
-  }, [open])
+  }, [open, t])
 
   const sessionData = useMemo(() => sessions.slice(0, 10).map((s) => ({
     id: `session-${s.id}`,
-    label: s.title || 'Untitled',
-    kind: '会话',
-    detail: `${s.messageCount} 消息`,
+    label: s.title || t('sidebar.untitled'),
+    kind: t('cmd.kind.session'),
+    detail: `${s.messageCount} ${t('cmd.messages')}`,
     icon: MessageSquare,
     action: () => {
       useSessionStore.getState().setCurrentSession(s.id)
       setOpen(false)
     },
-  })), [sessions])
+  })), [sessions, t])
 
   useEffect(() => {
     const handler = () => toggle()
@@ -127,7 +129,7 @@ export default function CommandCenter() {
         const item: CommandItem = {
           id: `file-${e.path}`,
           label: e.name,
-          kind: '文件',
+          kind: t('cmd.kind.file'),
           detail: prefix || e.path,
           icon: e.isDir ? FolderGit2 : File,
           action: () => setOpen(false),
@@ -137,11 +139,20 @@ export default function CommandCenter() {
       })
     }
     return flatten(tree).slice(0, 20)
-  }, [tree])
+  }, [tree, t])
+
+  const staticCommands = useMemo<CommandItem[]>(() => staticCommandDefs.map((item) => ({
+    id: item.id,
+    label: t(item.labelKey),
+    kind: t('cmd.kind.command'),
+    detail: item.detailKey ? t(item.detailKey) : '',
+    icon: item.icon,
+    action: () => {},
+  })), [t])
 
   const allItems = useMemo(() =>
     [...staticCommands, ...commandData, ...sessionData, ...goalData, ...workspaceData, ...searchResults],
-    [commandData, sessionData, goalData, workspaceData, searchResults]
+    [staticCommands, commandData, sessionData, goalData, workspaceData, searchResults]
   )
 
   const filtered = useMemo(() => {
@@ -188,7 +199,7 @@ export default function CommandCenter() {
             autoFocus
             className="flex-1 bg-transparent border-none outline-none text-sm"
             style={{ color: 'var(--text)' }}
-            placeholder="搜索会话、文件、命令、Goal..."
+            placeholder={t('cmd.placeholder')}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
@@ -217,7 +228,7 @@ export default function CommandCenter() {
             )
           })}
           {filtered.length === 0 && (
-            <div className="text-center py-6 text-sm" style={{ color: 'var(--text2)' }}>无匹配结果</div>
+            <div className="text-center py-6 text-sm" style={{ color: 'var(--text2)' }}>{t('cmd.noResults')}</div>
           )}
         </div>
       </div>

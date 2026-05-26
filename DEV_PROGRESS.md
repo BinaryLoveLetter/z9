@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-27。
 - 当前阶段：Release Candidate 上线验收阶段。
-- 最新完成：桌面能力发布前验收留档已完成；真实只读 smoke、工具级审批/动作链路和敏感策略回归均通过。
+- 最新完成：i18n 高频入口第一批已完成；Header、启动页、左侧导航、命令面板、快捷键帮助和设置面板接入翻译，设置面板提供中英文切换。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：i18n 逐组件替换、快捷键自定义面板。
-- 下一步建议：进入 i18n 逐组件替换，或先做快捷键自定义面板的最小产品闭环。
+- 当前剩余：i18n 深层面板逐组件替换、快捷键自定义面板。
+- 下一步建议：继续处理 Inspector 深层面板 i18n，或进入快捷键自定义面板的最小产品闭环。
 
 ## 当前计划进度
 
@@ -50,6 +50,30 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - i18n 高频入口第一批
+#### Completed
+- Header 从静态 `t` 调用改为 `useTranslation`，工作台、左右面板、设置、Zen、主题和运行状态 tooltip 会响应语言切换。
+- TaskLauncher 使用 `task.*` 和 `task.prompt.*` 翻译 key，启动页说明和任务模板按钮可随语言切换，并保持点击模板写入对应语言 prompt。
+- LeftTree 接入侧边栏、会话搜索、归档、删除确认、查看更多和各分组/子项翻译 key。
+- CommandCenter 接入静态命令、搜索 placeholder、空状态、命令/记忆/会话/文件类别和会话消息计数文案翻译。
+- KeyboardHelp 接入 `help.*` key；SettingsPanel 接入 `settings.*` key，并新增中英文切换入口，切换后当前已接入组件即时刷新。
+- 补齐 `frontend/src/i18n/zh.json` 和 `frontend/src/i18n/en.json` 中本轮所需的 Header、Sidebar、Task prompt、Command、Settings key。
+
+#### Verification
+- `npm run lint`
+- `npm run build`
+- `npm run build:embed`
+- `git diff --check`
+- 针对本轮 6 个组件执行残留硬编码文案扫描，未命中本轮已替换的高频入口文案。
+
+#### Current position
+- i18n 已从“有翻译文件但缺少产品入口”推进到“高频入口可切换中英文”的第一版闭环。
+- 当前剩余 i18n 范围：Inspector 深层面板、终端、工作区编辑器和若干运行时提示仍需逐组件替换。
+- 当前计划内另一个剩余任务：快捷键自定义面板。
+
+#### Secret handling
+- 本轮只修改前端文案和翻译 key，未写入任何真实 API key、token、密码、cookie、Bearer value 或 private value。
 
 ### 2026-05-27 - 桌面能力发布前验收留档与 Goal 调度回归修复
 #### Completed

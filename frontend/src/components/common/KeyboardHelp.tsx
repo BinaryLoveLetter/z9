@@ -1,18 +1,20 @@
 import { useState, useEffect } from 'react'
 import { X } from 'lucide-react'
+import { useTranslation, type TranslationKey } from '../../i18n'
 
 const shortcuts = [
-  { keys: 'Ctrl + K', desc: '命令面板' },
-  { keys: 'Ctrl + N', desc: '新会话' },
-  { keys: 'Ctrl + I', desc: '切换检查器' },
-  { keys: 'Ctrl + J', desc: '切换终端' },
-  { keys: 'Ctrl + Enter', desc: '发送消息' },
-  { keys: 'Shift + Enter', desc: '换行' },
-  { keys: '?', desc: '显示此帮助' },
-  { keys: 'Escape', desc: '关闭面板' },
-]
+  { keys: 'Ctrl + K', descKey: 'help.cmdPalette' },
+  { keys: 'Ctrl + N', descKey: 'help.newSession' },
+  { keys: 'Ctrl + I', descKey: 'help.toggleInspector' },
+  { keys: 'Ctrl + J', descKey: 'help.toggleTerminal' },
+  { keys: 'Ctrl + Enter', descKey: 'help.send' },
+  { keys: 'Shift + Enter', descKey: 'help.newline' },
+  { keys: '?', descKey: 'help.showHelp' },
+  { keys: 'Escape', descKey: 'help.close' },
+] satisfies Array<{ keys: string; descKey: TranslationKey }>
 
 export default function KeyboardHelp() {
+  const { t } = useTranslation()
   const [open, setOpen] = useState(false)
 
   useEffect(() => {
@@ -32,13 +34,13 @@ export default function KeyboardHelp() {
     <div className="fixed inset-0 z-50 flex items-center justify-center modal-overlay" style={{ background: 'rgba(0,0,0,0.5)' }} onClick={() => setOpen(false)}>
       <div className="w-[420px] rounded-xl overflow-hidden shadow-2xl" style={{ background: 'var(--bg2)', border: '1px solid var(--border)' }} onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between px-4 py-3 border-b" style={{ borderColor: 'var(--border)' }}>
-          <span className="text-sm font-medium" style={{ color: 'var(--text)' }}>键盘快捷键</span>
+          <span className="text-sm font-medium" style={{ color: 'var(--text)' }}>{t('help.title')}</span>
           <button onClick={() => setOpen(false)} style={{ color: 'var(--text2)' }}><X size={16} /></button>
         </div>
         <div className="p-4 space-y-2">
-          {shortcuts.map(({ keys, desc }) => (
+          {shortcuts.map(({ keys, descKey }) => (
             <div key={keys} className="flex items-center justify-between text-sm">
-              <span style={{ color: 'var(--text2)' }}>{desc}</span>
+              <span style={{ color: 'var(--text2)' }}>{t(descKey)}</span>
               <kbd className="px-2 py-0.5 rounded text-xs" style={{ background: 'var(--bg3)', color: 'var(--accent)', fontFamily: 'var(--font-mono)' }}>
                 {keys}
               </kbd>

@@ -2,10 +2,11 @@
 import { Search, Sun, Moon, Settings, Menu, PanelLeft, PanelRight, Maximize2, Minimize2, PanelsTopLeft } from 'lucide-react'
 import { useSettingsStore } from '../../store/settingsStore'
 import { useChatStore } from '../../store/chatStore'
-import { t } from '../../i18n'
+import { useTranslation } from '../../i18n'
 import SettingsPanel from '../settings/SettingsPanel'
 
 export default function Header() {
+  const { t } = useTranslation()
   const theme = useSettingsStore((s) => s.theme)
   const zenMode = useSettingsStore((s) => s.zenMode)
   const toggleTheme = useSettingsStore((s) => s.toggleTheme)
@@ -65,7 +66,7 @@ export default function Header() {
               onClick={toggleWorkbench}
               className="p-1 rounded transition-colors hover:opacity-80"
               style={{ color: workbenchEnabled ? 'var(--accent)' : 'var(--text2)' }}
-              title={workbenchEnabled ? '关闭工作台' : '打开工作台'}
+              title={workbenchEnabled ? t('header.closeWorkbench') : t('header.openWorkbench')}
             >
               <PanelsTopLeft size={14} />
             </button>
@@ -75,7 +76,7 @@ export default function Header() {
                   onClick={toggleLeftPanel}
                   className="p-1 rounded transition-colors hover:opacity-80"
                   style={{ color: leftPanelVisible ? 'var(--accent)' : 'var(--text2)' }}
-                  title={leftPanelVisible ? '隐藏左侧资源区' : '显示左侧资源区'}
+                  title={leftPanelVisible ? t('header.hideLeftPanel') : t('header.showLeftPanel')}
                 >
                   <PanelLeft size={14} />
                 </button>
@@ -83,7 +84,7 @@ export default function Header() {
                   onClick={toggleRightPanel}
                   className="p-1 rounded transition-colors hover:opacity-80"
                   style={{ color: rightPanelVisible ? 'var(--accent)' : 'var(--text2)' }}
-                  title={rightPanelVisible ? '隐藏右侧观察区' : '显示右侧观察区'}
+                  title={rightPanelVisible ? t('header.hideRightPanel') : t('header.showRightPanel')}
                 >
                   <PanelRight size={14} />
                 </button>
@@ -102,24 +103,24 @@ export default function Header() {
             onClick={() => setMobileInspectorOpen(true)}
             className="p-1 rounded transition-colors"
             style={{ color: 'var(--text2)' }}
-            title="检查器"
+            title={t('header.inspector')}
           >
             <PanelRight size={18} />
           </button>
         )}
         <button onClick={() => setSettingsOpen(true)} className="p-1 rounded transition-colors hover:opacity-80"
-          style={{ color: 'var(--text2)' }} title="设置">
+          style={{ color: 'var(--text2)' }} title={t('header.settings')}>
           <Settings size={14} />
         </button>
         <button onClick={toggleZenMode} className="p-1 rounded transition-colors hover:opacity-80"
-          style={{ color: zenMode ? 'var(--accent)' : 'var(--text2)' }} title={zenMode ? '退出 Zen 模式 (Ctrl+Z)' : 'Zen 模式 (Ctrl+Z)'}>
+          style={{ color: zenMode ? 'var(--accent)' : 'var(--text2)' }} title={zenMode ? t('header.exitZen') : t('header.enterZen')}>
           {zenMode ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
         </button>
         <button
           onClick={toggleTheme}
           className="p-1 rounded transition-colors hover:opacity-80"
           style={{ color: 'var(--text2)' }}
-          title="切换主题"
+          title={t('header.theme')}
         >
           {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
         </button>
@@ -131,11 +132,12 @@ export default function Header() {
 
 function StatusDot() {
   const running = useChatStore((s) => s.running)
+  const { t } = useTranslation()
   return (
     <span
       className="w-2 h-2 rounded-full transition-colors"
       style={{ background: running ? 'var(--accent)' : 'var(--green)' }}
-      title={running ? '运行中' : '空闲'}
+      title={running ? t('status.running') : t('status.idle')}
     />
   )
 }

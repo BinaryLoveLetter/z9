@@ -13,62 +13,63 @@ import { api } from '../../services/api'
 import { appConfirm } from '../common/AppDialog'
 import { readJSONArray, writeJSON } from '../../utils/storage'
 import { toSession, type SessionResponse } from '../../types/session'
+import { useTranslation, type TranslationKey } from '../../i18n'
 
 type SectionId = 'sessions' | 'workspace' | 'tools' | 'memory' | 'more'
 
 type Section = {
   id: SectionId
   icon: typeof MessageSquare
-  label: string
-  children?: Array<{ id: string; icon: typeof MessageSquare; label: string }>
+  labelKey: TranslationKey
+  children?: Array<{ id: string; icon: typeof MessageSquare; labelKey: TranslationKey }>
 }
 
 const SECTIONS: Section[] = [
-  { id: 'sessions', icon: MessageSquare, label: '会话' },
+  { id: 'sessions', icon: MessageSquare, labelKey: 'sidebar.sessions' },
   {
     id: 'workspace',
     icon: FolderGit2,
-    label: '工作区',
+    labelKey: 'sidebar.workspace',
     children: [
-      { id: 'workspace', icon: FolderGit2, label: '文件浏览' },
-      { id: 'changes', icon: GitBranch, label: 'Git 变更' },
-      { id: 'goal', icon: Target, label: '目标追踪' },
+      { id: 'workspace', icon: FolderGit2, labelKey: 'sidebar.fileBrowser' },
+      { id: 'changes', icon: GitBranch, labelKey: 'sidebar.gitChanges' },
+      { id: 'goal', icon: Target, labelKey: 'sidebar.goalTracking' },
     ],
   },
   {
     id: 'tools',
     icon: Terminal,
-    label: '工具',
+    labelKey: 'sidebar.tools',
     children: [
-      { id: 'diagnostics', icon: Bug, label: '诊断' },
-      { id: 'commands', icon: Terminal, label: '命令' },
-      { id: 'agents', icon: Bot, label: 'Agent' },
-      { id: 'events', icon: Zap, label: '事件' },
+      { id: 'diagnostics', icon: Bug, labelKey: 'sidebar.diagnostics' },
+      { id: 'commands', icon: Terminal, labelKey: 'sidebar.commands' },
+      { id: 'agents', icon: Bot, labelKey: 'sidebar.agent' },
+      { id: 'events', icon: Zap, labelKey: 'sidebar.events' },
     ],
   },
   {
     id: 'memory',
     icon: Brain,
-    label: '记忆',
+    labelKey: 'sidebar.memory',
     children: [
-      { id: 'memory', icon: Brain, label: '记忆管理' },
-      { id: 'mcp', icon: Plug, label: 'MCP 插件' },
-      { id: 'chronicle', icon: BookOpen, label: '故事线' },
+      { id: 'memory', icon: Brain, labelKey: 'sidebar.memoryManage' },
+      { id: 'mcp', icon: Plug, labelKey: 'sidebar.mcpPlugins' },
+      { id: 'chronicle', icon: BookOpen, labelKey: 'sidebar.chronicle' },
     ],
   },
   {
     id: 'more',
     icon: Activity,
-    label: '更多',
+    labelKey: 'sidebar.more',
     children: [
-      { id: 'automation', icon: Clock, label: '自动化' },
-      { id: 'vault', icon: Key, label: '凭证' },
-      { id: 'environment', icon: Shield, label: '环境' },
-      { id: 'review', icon: FileText, label: '工作报告' },
-      { id: 'cost', icon: DollarSign, label: '成本' },
-      { id: 'snippets', icon: Code2, label: '片段' },
-      { id: 'transcript', icon: FileText, label: '记录' },
-      { id: 'status', icon: Activity, label: '状态' },
+      { id: 'automation', icon: Clock, labelKey: 'sidebar.automation' },
+      { id: 'vault', icon: Key, labelKey: 'sidebar.vault' },
+      { id: 'environment', icon: Shield, labelKey: 'sidebar.environment' },
+      { id: 'review', icon: FileText, labelKey: 'sidebar.review' },
+      { id: 'cost', icon: DollarSign, labelKey: 'sidebar.cost' },
+      { id: 'snippets', icon: Code2, labelKey: 'sidebar.snippets' },
+      { id: 'transcript', icon: FileText, labelKey: 'sidebar.transcript' },
+      { id: 'status', icon: Activity, labelKey: 'sidebar.status' },
     ],
   },
 ]
@@ -79,6 +80,7 @@ function sectionIdForTab(tab: string): SectionId {
 }
 
 export default function LeftTree() {
+  const { t } = useTranslation()
   const sidebarTab = useSettingsStore((s) => s.sidebarTab)
   const setSidebarTab = useSettingsStore((s) => s.setSidebarTab)
   const { sessions, currentSessionId, setSessions, setCurrentSession } = useSessionStore()
@@ -136,7 +138,7 @@ export default function LeftTree() {
           style={{ color: 'var(--text)' }}
         >
           <Plus size={14} />
-          新会话
+          {t('sidebar.newSession')}
         </button>
       </div>
 
@@ -146,7 +148,7 @@ export default function LeftTree() {
           <input
             className="flex-1 bg-transparent border-none outline-none text-xs"
             style={{ color: 'var(--text)' }}
-            placeholder="搜索会话..."
+            placeholder={t('sidebar.search')}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -161,7 +163,7 @@ export default function LeftTree() {
             style={{ color: showArchived ? 'var(--accent)' : 'var(--text2)' }}
           >
             <Archive size={10} />
-            {showArchived ? '返回活动' : `已归档 (${sessions.filter((s) => archivedIds.includes(s.id)).length})`}
+            {showArchived ? t('sidebar.archiveBack') : `${t('sidebar.archived')} (${sessions.filter((s) => archivedIds.includes(s.id)).length})`}
           </button>
         )}
 
@@ -172,7 +174,7 @@ export default function LeftTree() {
             className="w-full text-left px-2 py-1.5 rounded text-xs transition-colors group flex items-center"
             style={{ background: s.id === currentSessionId ? 'var(--bg3)' : 'transparent', color: s.id === currentSessionId ? 'var(--text)' : 'var(--text2)' }}
           >
-            <span className="flex-1 truncate">{s.title || 'Untitled'}</span>
+            <span className="flex-1 truncate">{s.title || t('sidebar.untitled')}</span>
             <span className="text-xs opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-0.5 ml-1" style={{ fontSize: '9px' }}>
               <button onClick={(e) => { e.stopPropagation(); toggleArchive(s.id) }} style={{ color: archivedIds.includes(s.id) ? 'var(--green)' : 'var(--text2)' }}>
                 {archivedIds.includes(s.id) ? <Undo size={9} /> : <Archive size={9} />}
@@ -180,7 +182,7 @@ export default function LeftTree() {
               <button
                 onClick={async (e) => {
                   e.stopPropagation()
-                  if (!(await appConfirm(`删除会话 "${s.title || 'Untitled'}"？`, '删除会话'))) return
+                  if (!(await appConfirm(`${t('sidebar.deleteTitle')} "${s.title || t('sidebar.untitled')}"?`, t('sidebar.deleteTitle')))) return
                   try {
                     await api.delete('/session?id=' + s.id)
                     setSessions(sessions.filter((x) => x.id !== s.id))
@@ -201,7 +203,7 @@ export default function LeftTree() {
             className="w-full mt-1 py-1.5 rounded text-xs transition-colors hover:bg-[var(--bg3)]"
             style={{ color: 'var(--text2)' }}
           >
-            {showAllSessions ? '收起会话' : `查看更多会话 (${filtered.length - 6})`}
+            {showAllSessions ? t('sidebar.collapse') : `${t('sidebar.showMore')} (${filtered.length - 6})`}
           </button>
         )}
       </div>
@@ -212,7 +214,7 @@ export default function LeftTree() {
     <>
       <div className="px-3 py-2 border-b" style={{ borderColor: 'var(--border)' }}>
         <div className="text-xs font-semibold" style={{ color: 'var(--text)' }}>
-          {activeSectionConfig.label}
+          {t(activeSectionConfig.labelKey)}
         </div>
       </div>
       <div className="flex-1 overflow-y-auto p-2 space-y-1">
@@ -224,7 +226,7 @@ export default function LeftTree() {
             style={{ background: sidebarTab === child.id ? 'var(--bg3)' : 'transparent', color: sidebarTab === child.id ? 'var(--text)' : 'var(--text2)' }}
           >
             <child.icon size={12} />
-            <span className="truncate">{child.label}</span>
+            <span className="truncate">{t(child.labelKey)}</span>
           </button>
         ))}
       </div>
@@ -243,7 +245,7 @@ export default function LeftTree() {
               onClick={() => openSection(section.id)}
               className="w-8 h-8 rounded flex items-center justify-center transition-colors"
               style={{ background: active ? 'var(--bg3)' : 'transparent', color: active ? 'var(--accent)' : 'var(--text2)' }}
-              title={section.label}
+              title={t(section.labelKey)}
             >
               <Icon size={13} />
             </button>

@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { X, Monitor, Zap, Settings, Shield, Eye, Sparkles, Bell, Wrench, GitBranch } from 'lucide-react'
 import { useSettingsStore, type ApprovalMode } from '../../store/settingsStore'
 import { logoutAuthSession } from '../../services/auth'
+import { useTranslation, type Locale, type TranslationKey } from '../../i18n'
 
 interface SettingsPanelProps {
   onClose: () => void
@@ -9,39 +10,40 @@ interface SettingsPanelProps {
 
 interface ToggleDef {
   key: keyof ReturnType<typeof useSettingsStore.getState>
-  label: string
-  desc: string
+  labelKey: TranslationKey
+  descKey: TranslationKey
   icon: typeof Sparkles
   category: 'features' | 'upcoming'
 }
 
 const toggles: ToggleDef[] = [
-  { key: 'storylineEnabled', label: '代码故事线', desc: 'Inspector → 展示 AI 生成的项目演进故事', icon: Sparkles, category: 'features' },
-  { key: 'achievementsEnabled', label: '小火人成就', desc: '完成里程碑时弹出成就通知', icon: Bell, category: 'features' },
-  { key: 'mcpEnabled', label: 'MCP 插件市场', desc: 'Inspector → 管理 MCP 服务器连接和工具', icon: Wrench, category: 'features' },
-  { key: 'healthReportEnabled', label: '代码健康报告', desc: 'Inspector → 展示代码评分、LSP 诊断、Git 状态', icon: Monitor, category: 'features' },
-  { key: 'digestEnabled', label: 'AI 工作报告', desc: '会话结束后自动生成人话版工作总结', icon: Settings, category: 'features' },
-  { key: 'contextHintsEnabled', label: '智能嗅探建议', desc: '根据打开的文件自动推荐下一步操作', icon: Eye, category: 'features' },
-  { key: 'verboseTools', label: '详细工具输出', desc: '关闭后工具调用默认折叠为一行摘要', icon: Eye, category: 'features' },
-  { key: 'diffEditorEnabled', label: 'Diff 对比编辑器', desc: 'Changes Tab 点击文件查看 git diff 内容', icon: GitBranch, category: 'features' },
-  { key: 'onboardingEnabled', label: '首次引导流程', desc: '新用户首次打开时显示 3 步上手指南', icon: Sparkles, category: 'features' },
-  { key: 'contextMenuEnabled', label: '消息右键菜单', desc: '右键消息弹出操作菜单（复制/引用/收藏）', icon: Monitor, category: 'features' },
-  { key: 'dataExportEnabled', label: '数据导出导入', desc: '设置 → 一键备份/恢复所有 Alaric 数据', icon: Settings, category: 'features' },
-  { key: 'reviewEnabled', label: '一键验收审查', desc: 'AI 改完代码后展示改动说明+风险提示（审批模式）', icon: Shield, category: 'upcoming' },
-  { key: 'warRoomEnabled', label: '项目作战室', desc: '打开即见项目状态、当前任务、下一步建议', icon: Monitor, category: 'upcoming' },
-  { key: 'workshopEnabled', label: '需求工坊', desc: '结构化需求表单，无需反复描述需求', icon: Settings, category: 'upcoming' },
-  { key: 'memoryEnabled', label: '项目记忆', desc: '自动学习你的偏好，永久记住项目规范', icon: Sparkles, category: 'upcoming' },
-  { key: 'releaseNotesEnabled', label: '发布说明生成', desc: '一键生成面向用户的 Release Notes', icon: Sparkles, category: 'upcoming' },
+  { key: 'storylineEnabled', labelKey: 'settings.storyline', descKey: 'settings.storylineDesc', icon: Sparkles, category: 'features' },
+  { key: 'achievementsEnabled', labelKey: 'settings.achievements', descKey: 'settings.achievementsDesc', icon: Bell, category: 'features' },
+  { key: 'mcpEnabled', labelKey: 'settings.mcp', descKey: 'settings.mcpDesc', icon: Wrench, category: 'features' },
+  { key: 'healthReportEnabled', labelKey: 'settings.healthReport', descKey: 'settings.healthReportDesc', icon: Monitor, category: 'features' },
+  { key: 'digestEnabled', labelKey: 'settings.digest', descKey: 'settings.digestDesc', icon: Settings, category: 'features' },
+  { key: 'contextHintsEnabled', labelKey: 'settings.contextHints', descKey: 'settings.contextHintsDesc', icon: Eye, category: 'features' },
+  { key: 'verboseTools', labelKey: 'settings.verboseTools', descKey: 'settings.verboseToolsDesc', icon: Eye, category: 'features' },
+  { key: 'diffEditorEnabled', labelKey: 'settings.diffEditor', descKey: 'settings.diffEditorDesc', icon: GitBranch, category: 'features' },
+  { key: 'onboardingEnabled', labelKey: 'settings.onboarding', descKey: 'settings.onboardingDesc', icon: Sparkles, category: 'features' },
+  { key: 'contextMenuEnabled', labelKey: 'settings.contextMenu', descKey: 'settings.contextMenuDesc', icon: Monitor, category: 'features' },
+  { key: 'dataExportEnabled', labelKey: 'settings.dataExport', descKey: 'settings.dataExportDesc', icon: Settings, category: 'features' },
+  { key: 'reviewEnabled', labelKey: 'settings.review', descKey: 'settings.reviewDesc', icon: Shield, category: 'upcoming' },
+  { key: 'warRoomEnabled', labelKey: 'settings.warRoom', descKey: 'settings.warRoomDesc', icon: Monitor, category: 'upcoming' },
+  { key: 'workshopEnabled', labelKey: 'settings.workshop', descKey: 'settings.workshopDesc', icon: Settings, category: 'upcoming' },
+  { key: 'memoryEnabled', labelKey: 'settings.memory', descKey: 'settings.memoryDesc', icon: Sparkles, category: 'upcoming' },
+  { key: 'releaseNotesEnabled', labelKey: 'settings.releaseNotes', descKey: 'settings.releaseNotesDesc', icon: Sparkles, category: 'upcoming' },
 ]
 
-const approvalModes: { mode: ApprovalMode; label: string; desc: string }[] = [
-  { mode: 'manual', label: '手动审批', desc: '每次 AI 改动都需要你确认后才执行' },
-  { mode: 'review-only', label: '仅审查', desc: 'AI 自动执行改动，完成后通知你审查' },
-  { mode: 'auto', label: '全权代劳', desc: 'AI 自动执行所有改动，无需确认（高风险）' },
+const approvalModes: { mode: ApprovalMode; labelKey: TranslationKey; descKey: TranslationKey }[] = [
+  { mode: 'manual', labelKey: 'settings.approval.manual', descKey: 'settings.approval.manualDesc' },
+  { mode: 'review-only', labelKey: 'settings.approval.review', descKey: 'settings.approval.reviewDesc' },
+  { mode: 'auto', labelKey: 'settings.approval.auto', descKey: 'settings.approval.autoDesc' },
 ]
 
 export default function SettingsPanel({ onClose }: SettingsPanelProps) {
   const store = useSettingsStore()
+  const { t, locale, setLocale } = useTranslation()
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -57,41 +59,57 @@ export default function SettingsPanel({ onClose }: SettingsPanelProps) {
         <div className="flex items-center justify-between px-4 py-3 border-b shrink-0" style={{ borderColor: 'var(--border)' }}>
           <div className="flex items-center gap-2">
             <Settings size={16} style={{ color: 'var(--accent)' }} />
-            <span className="text-sm font-bold" style={{ color: 'var(--text)' }}>设置</span>
+            <span className="text-sm font-bold" style={{ color: 'var(--text)' }}>{t('settings.title')}</span>
           </div>
           <button onClick={onClose} className="p-1 rounded transition-colors hover:opacity-80" style={{ color: 'var(--text2)' }}><X size={16} /></button>
         </div>
 
         <div className="overflow-y-auto flex-1">
-          <Section icon={Monitor} title="外观">
+          <Section icon={Monitor} title={t('settings.appearance')}>
+            <div className="mb-2">
+              <div className="mb-1.5 text-xs" style={{ color: 'var(--text2)' }}>{t('settings.language')}</div>
+              <div className="flex items-center gap-2">
+                {(['zh', 'en'] as Locale[]).map((item) => (
+                  <button key={item}
+                    onClick={() => setLocale(item)}
+                    className="flex-1 px-3 py-2 rounded text-xs transition-colors"
+                    style={{
+                      background: locale === item ? 'var(--accent)' : 'var(--bg3)',
+                      color: locale === item ? '#fff' : 'var(--text2)',
+                    }}>
+                    {t(item === 'zh' ? 'settings.language.zh' : 'settings.language.en')}
+                  </button>
+                ))}
+              </div>
+            </div>
             <div className="flex items-center gap-2 mb-2">
-              {(['dark', 'light'] as const).map((t) => (
-                <button key={t}
-                  onClick={() => store.theme !== t && store.toggleTheme()}
+              {(['dark', 'light'] as const).map((themeOption) => (
+                <button key={themeOption}
+                  onClick={() => store.theme !== themeOption && store.toggleTheme()}
                   className="flex-1 px-3 py-2 rounded text-xs transition-colors"
                   style={{
-                    background: store.theme === t ? 'var(--accent)' : 'var(--bg3)',
-                    color: store.theme === t ? '#fff' : 'var(--text2)',
+                    background: store.theme === themeOption ? 'var(--accent)' : 'var(--bg3)',
+                    color: store.theme === themeOption ? '#fff' : 'var(--text2)',
                   }}>
-                  {t === 'dark' ? '深色' : '浅色'}
+                  {themeOption === 'dark' ? t('settings.dark') : t('settings.light')}
                 </button>
               ))}
             </div>
             <label className="flex items-center gap-2.5 cursor-pointer">
               <Bell size={13} style={{ color: store.desktopNotify ? 'var(--accent)' : 'var(--text2)' }} />
-              <span className="text-xs flex-1" style={{ color: store.desktopNotify ? 'var(--text)' : 'var(--text2)' }}>桌面通知（任务完成时提醒）</span>
+              <span className="text-xs flex-1" style={{ color: store.desktopNotify ? 'var(--text)' : 'var(--text2)' }}>{t('settings.desktopNotify')}</span>
               <ToggleSwitch checked={store.desktopNotify} onChange={() => store.toggleDesktopNotify()} />
             </label>
             <label className="flex items-center gap-2.5 cursor-pointer mt-2">
               <Monitor size={13} style={{ color: store.themeAuto ? 'var(--accent)' : 'var(--text2)' }} />
-              <span className="text-xs flex-1" style={{ color: store.themeAuto ? 'var(--text)' : 'var(--text2)' }}>跟随系统自动切换主题</span>
+              <span className="text-xs flex-1" style={{ color: store.themeAuto ? 'var(--text)' : 'var(--text2)' }}>{t('settings.themeAuto')}</span>
               <ToggleSwitch checked={store.themeAuto} onChange={() => store.setThemeAuto(!store.themeAuto)} />
             </label>
           </Section>
 
-          <Section icon={Shield} title="AI 改动审批模式">
+          <Section icon={Shield} title={t('settings.approval')}>
             <div className="space-y-1.5">
-              {approvalModes.map(({ mode, label, desc }) => (
+              {approvalModes.map(({ mode, labelKey, descKey }) => (
                 <label key={mode}
                   className="flex items-start gap-2.5 px-3 py-2 rounded cursor-pointer transition-colors"
                   style={{ background: store.approvalMode === mode ? 'var(--bg3)' : 'transparent' }}>
@@ -103,43 +121,43 @@ export default function SettingsPanel({ onClose }: SettingsPanelProps) {
                     className="mt-0.5"
                   />
                   <div className="flex-1 min-w-0">
-                    <div className="text-xs font-medium" style={{ color: 'var(--text)' }}>{label}</div>
-                    <div className="text-xs mt-0.5" style={{ color: 'var(--text2)' }}>{desc}</div>
+                    <div className="text-xs font-medium" style={{ color: 'var(--text)' }}>{t(labelKey)}</div>
+                    <div className="text-xs mt-0.5" style={{ color: 'var(--text2)' }}>{t(descKey)}</div>
                   </div>
                 </label>
               ))}
             </div>
             <ToggleRow
               icon={Zap}
-              label="自动运行重型验证"
-              desc="默认只自动跑轻量检查；开启后才会自动执行 go test、前端 lint 和 build。"
+              label={t('settings.heavyValidation')}
+              desc={t('settings.heavyValidationDesc')}
               checked={store.autoRunHeavyValidation}
               onChange={() => store.toggleSetting('autoRunHeavyValidation')}
             />
           </Section>
 
-          <Section icon={Zap} title="已上线功能">
+          <Section icon={Zap} title={t('settings.activeFeatures')}>
             <div className="space-y-0.5">
-              {toggles.filter((t) => t.category === 'features').map(({ key, label, desc, icon: Icon }) => (
-                <ToggleRow key={key} icon={Icon} label={label} desc={desc} checked={store[key] as boolean} onChange={() => store.toggleSetting(key)} />
+              {toggles.filter((t) => t.category === 'features').map(({ key, labelKey, descKey, icon: Icon }) => (
+                <ToggleRow key={key} icon={Icon} label={t(labelKey)} desc={t(descKey)} checked={store[key] as boolean} onChange={() => store.toggleSetting(key)} />
               ))}
             </div>
           </Section>
 
-          <Section icon={Sparkles} title="即将上线（可提前开启预览）">
+          <Section icon={Sparkles} title={t('settings.upcomingFeatures')}>
             <div className="space-y-0.5">
-              {toggles.filter((t) => t.category === 'upcoming').map(({ key, label, desc, icon: Icon }) => (
-                <ToggleRow key={key} icon={Icon} label={label} desc={desc} checked={store[key] as boolean} onChange={() => store.toggleSetting(key)} />
+              {toggles.filter((t) => t.category === 'upcoming').map(({ key, labelKey, descKey, icon: Icon }) => (
+                <ToggleRow key={key} icon={Icon} label={t(labelKey)} desc={t(descKey)} checked={store[key] as boolean} onChange={() => store.toggleSetting(key)} />
               ))}
             </div>
           </Section>
 
-          <Section icon={Zap} title="快捷键">
+          <Section icon={Zap} title={t('settings.shortcuts')}>
             <div className="space-y-1 text-xs">
               {[
-                ['Ctrl+K', '命令面板'], ['Ctrl+N', '新会话'], ['Ctrl+J', '终端'],
-                ['Ctrl+I', '检查器'], ['Ctrl+Enter', '发送'], ['Ctrl+Z', 'Zen模式'],
-                ['Ctrl+,', '设置'], ['Ctrl+Shift+C', '复制AI回复'], ['?', '键盘帮助'],
+                ['Ctrl+K', t('help.cmdPalette')], ['Ctrl+N', t('help.newSession')], ['Ctrl+J', t('help.toggleTerminal')],
+                ['Ctrl+I', t('help.toggleInspector')], ['Ctrl+Enter', t('help.send')], ['Ctrl+Z', 'Zen'],
+                ['Ctrl+,', t('settings.title')], ['Ctrl+Shift+C', t('chat.copy')], ['?', t('help.showHelp')],
               ].map(([key, desc]) => (
                 <div key={key} className="flex justify-between py-0.5">
                   <span style={{ color: 'var(--text2)' }}>{desc}</span>
@@ -161,14 +179,14 @@ export default function SettingsPanel({ onClose }: SettingsPanelProps) {
             className="px-3 py-1.5 rounded text-xs transition-colors"
             style={{ background: 'var(--bg3)', color: 'var(--text2)' }}
           >
-            退出登录
+            {t('settings.logout')}
           </button>
           <div className="flex items-center gap-3">
-            <span className="text-xs" style={{ color: 'var(--text2)' }}>设置自动保存</span>
+            <span className="text-xs" style={{ color: 'var(--text2)' }}>{t('settings.autoSave')}</span>
             <button onClick={onClose}
               className="px-4 py-1.5 rounded text-xs font-medium transition-colors"
               style={{ background: 'var(--accent)', color: '#fff' }}>
-              完成
+              {t('settings.complete')}
             </button>
           </div>
         </div>

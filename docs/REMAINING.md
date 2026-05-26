@@ -21,7 +21,7 @@
 
 | # | 任务 | 说明 |
 |---|------|------|
-| 1 | i18n 逐组件替换 | 翻译文件已就绪 (90+ key) |
+| 1 | i18n 深层面板逐组件替换 | 高频入口已接入语言切换；剩余 Inspector 深层面板、终端、工作区编辑器等局部文案 |
 | 2 | 快捷键自定义面板 | 键位映射表 + 冲突检测 |
 
 ## 近期已收口
@@ -37,3 +37,4 @@
 - [x] 桌面发布前验收留档：`docs/DESKTOP_RELEASE_PREFLIGHT.md` 已记录真实只读 smoke、工具级审批/动作链路、敏感目标拒绝、隐私截图不落盘和现场演示边界；发布前不再有桌面阻塞项。
 - [x] 阶段四任务可视化增强：Run Details、最终报告、验证结果、文件摘要和 Changes 边界已完成本周期收口；完整 run-scoped diff 持久化保留为后续可选增强。
 - [x] 阶段六项目接入 smoke / 发布包验收：项目接入 smoke、环境 profile 和 release package smoke 已形成第一版可重复流程。
+- [x] i18n 高频入口第一批：Header、TaskLauncher、LeftTree、CommandCenter、KeyboardHelp 和 SettingsPanel 接入 `useTranslation`，设置面板新增中英文切换入口。
