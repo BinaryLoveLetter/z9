@@ -143,6 +143,77 @@ func TestRunnerActionSecretScanDetectsUnstagedDiffWithoutLeakingValue(t *testing
 	}
 }
 
+func TestRunnerProjectOnboardingSmokePassesForRepo(t *testing.T) {
+	t.Setenv("DEEPSEEK_API_KEY", "configured-for-test")
+	defs := []Definition{{ID: "project-onboarding-smoke", Title: "Project onboarding smoke", Kind: KindAction, Description: "project"}}
+	checklist := Runner{WorkingDir: repoRoot(t)}.Run(context.Background(), defs)
+	run := checklist.Find("project-onboarding-smoke")
+	if run == nil {
+		t.Fatal("expected run")
+	}
+	if run.Status != StatusPassed {
+		t.Fatalf("expected project onboarding smoke to pass, got %s summary=%q", run.Status, run.Summary)
+	}
+	for _, want := range []string{"summary:", "pass working_dir:", "pass git:", "pass commands:", "npm run build:embed", "pass ignored_paths:", "pass permission_sandbox:"} {
+		if !strings.Contains(run.Summary, want) {
+			t.Fatalf("summary missing %q: %q", want, run.Summary)
+		}
+	}
+	if !strings.Contains(run.Summary, "DEEPSEEK_API_KEY") {
+		t.Fatalf("summary should include provider env var names, got %q", run.Summary)
+	}
+	if strings.Contains(run.Summary, "configured-for-test") {
+		t.Fatalf("summary leaked provider env var value: %q", run.Summary)
+	}
+}
+
+func TestRunnerProjectOnboardingSmokeHandlesNonGitDirectory(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "README.md"), []byte("temporary project"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	defs := []Definition{{ID: "project-onboarding-smoke", Title: "Project onboarding smoke", Kind: KindAction, Description: "project"}}
+	checklist := Runner{WorkingDir: dir}.Run(context.Background(), defs)
+	run := checklist.Find("project-onboarding-smoke")
+	if run == nil {
+		t.Fatal("expected run")
+	}
+	if run.Status != StatusPassed {
+		t.Fatalf("expected non-git project smoke to pass with skips, got %s summary=%q", run.Status, run.Summary)
+	}
+	if !strings.Contains(run.Summary, "skip git: not a repository") {
+		t.Fatalf("expected non-git downgrade in summary, got %q", run.Summary)
+	}
+	if !strings.Contains(run.Summary, "warn no common build or test commands detected") {
+		t.Fatalf("expected command warning in summary, got %q", run.Summary)
+	}
+}
+
+func TestRunnerProjectOnboardingSmokeFailsForTrackedSensitiveConfig(t *testing.T) {
+	dir := t.TempDir()
+	runGit(t, dir, "init")
+	runGit(t, dir, "config", "user.email", "test@example.com")
+	runGit(t, dir, "config", "user.name", "Test")
+	if err := os.WriteFile(filepath.Join(dir, ".alaric.toml"), []byte("permission_mode = \"default\"\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	runGit(t, dir, "add", ".alaric.toml")
+	runGit(t, dir, "commit", "-m", "track local config")
+
+	defs := []Definition{{ID: "project-onboarding-smoke", Title: "Project onboarding smoke", Kind: KindAction, Description: "project"}}
+	checklist := Runner{WorkingDir: dir}.Run(context.Background(), defs)
+	run := checklist.Find("project-onboarding-smoke")
+	if run == nil {
+		t.Fatal("expected run")
+	}
+	if run.Status != StatusFailed {
+		t.Fatalf("expected tracked local config to fail, got %s summary=%q", run.Status, run.Summary)
+	}
+	if !strings.Contains(run.Summary, "fail sensitive_files: tracked local credential path") {
+		t.Fatalf("expected tracked sensitive file finding, got %q", run.Summary)
+	}
+}
+
 func TestRunnerBinaryBuildProducesArtifact(t *testing.T) {
 	defs := []Definition{{ID: "binary-build", Title: "Binary build", Kind: KindAction, Description: "binary"}}
 	checklist := Runner{WorkingDir: repoRoot(t)}.Run(context.Background(), defs)

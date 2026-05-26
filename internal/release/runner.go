@@ -127,6 +127,8 @@ func (r Runner) runAction(ctx context.Context, def Definition) (string, error) {
 			return strings.Join(findings, "\n"), fmt.Errorf("secret scan found %d issue(s)", len(findings))
 		}
 		return "no secrets detected in staged or unstaged changes", nil
+	case "project-onboarding-smoke":
+		return r.runProjectOnboardingSmoke(ctx)
 	case "binary-build":
 		return r.runBinaryBuild(ctx)
 	case "web-http-smoke":

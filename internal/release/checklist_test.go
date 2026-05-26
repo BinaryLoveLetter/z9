@@ -67,6 +67,19 @@ func TestDefaultDefinitionsIncludeBinaryBuild(t *testing.T) {
 	}
 }
 
+func TestDefaultDefinitionsIncludeProjectOnboardingSmoke(t *testing.T) {
+	def := findDefinition(DefaultDefinitions(), "project-onboarding-smoke")
+	if def == nil {
+		t.Fatal("project-onboarding-smoke definition missing")
+	}
+	if def.Kind != KindAction || !def.Required {
+		t.Fatalf("project-onboarding-smoke should be a required action check: %+v", def)
+	}
+	if def.Command != "" {
+		t.Fatalf("project-onboarding-smoke should not expose a shell command: %+v", def)
+	}
+}
+
 func TestDefaultChecklistStartsPending(t *testing.T) {
 	checklist := DefaultChecklist()
 	if len(checklist.Runs) != len(DefaultDefinitions()) {

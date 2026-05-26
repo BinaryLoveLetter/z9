@@ -166,6 +166,8 @@
 
 #### 6.1 项目接入 smoke 规格
 
+状态：2026-05-26 已完成第一版，已接入 release checklist。
+
 - 定义一个只读优先的项目接入检查：Git、工作树、配置、Provider、构建命令、测试命令、敏感文件保护、权限模式。
 - 输出机器可读结果，便于前端或 CLI 展示。
 - 不自动修改新项目文件，不自动写入凭据。
@@ -179,6 +181,31 @@
 
 - `go test -count=1 ./internal/app ./internal/release`
 - 临时目录 smoke。
+
+执行结果：
+
+- 新增 release checklist 必选 action：`project-onboarding-smoke`。
+- 新增 `internal/release/onboarding.go`，保持 `runner.go` 只负责通用调度和 action 分发。
+- 检查项覆盖工作目录可访问性、Git 是否可用、工作树变更数量、项目说明文件、`.alaric.toml` / `.z9.toml` / 示例配置、本地凭据忽略规则、本地凭据文件跟踪状态、Provider 环境变量名、常见构建/测试命令、权限模式和沙箱默认边界。
+- 输出稳定的 `summary: pass=N warn=N skip=N fail=N` 和 `pass` / `warn` / `skip` / `fail` 行，便于 Web release 面板、CLI 或后续脚本解析。
+- 不输出完整本地工作目录路径，只输出目录名；Provider 只输出环境变量名，不输出真实值。
+- `.env`、`.alaric.toml`、`.z9.toml` 等本地凭据文件被 Git 跟踪会失败；`.alaric/` 运行目录里历史已跟踪的非密钥设置只作为 warning，避免误阻断当前仓库。
+
+验证结果：
+
+- `go test -count=1 ./internal/release`
+- `go test -count=1 ./internal/app -run "TestHandleReleaseChecklist|TestNewTestHandlerLiveHTTPSmoke|TestHandleStatus|TestAutoValidationIDs"`
+- `go test -count=1 ./internal/release ./internal/app`
+- `$env:ANTHROPIC_API_KEY=''; $env:DEEPSEEK_API_KEY=''; go test -count=1 ./...`
+
+验证说明：
+
+- 直接运行 `go test -count=1 ./...` 会因为当前机器存在无效真实 Provider 凭据而触发 `internal/agent` 真实 E2E 失败；清空 `ANTHROPIC_API_KEY` 和 `DEEPSEEK_API_KEY` 后，真实外部 E2E 按设计跳过，全量本地测试通过。
+
+剩余边界：
+
+- 6.1 当前只做只读推断和 release checklist 输出，不保存项目 profile。
+- 6.2 需要把这些推断结果沉淀为可由用户确认的环境 profile，并避免臆造不存在的命令。
 
 #### 6.2 环境 profile
 

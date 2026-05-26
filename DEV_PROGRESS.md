@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-26。
 - 当前阶段：Release Candidate 上线验收阶段。
-- 最新完成：阶段四 Changes 面板证据边界澄清已完成；主会话动作和 Changes 面板已明确区分“任务证据”和“当前 Git 变更”。
+- 最新完成：阶段六 6.1 项目接入 smoke 规格已完成；release checklist 新增只读 `project-onboarding-smoke` 检查项。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：阶段六项目接入 smoke / 发布包验收、桌面发布前人工留档、i18n 逐组件替换、快捷键自定义面板。
-- 下一步建议：进入阶段六项目接入 smoke 规格；完整 run-scoped diff 持久化保留为后续可选增强，不作为当前阶段阻塞项。
+- 当前剩余：阶段六 6.2 环境 profile、阶段六 6.3 发布包验收、桌面发布前人工留档、i18n 逐组件替换、快捷键自定义面板。
+- 下一步建议：进入阶段六 6.2 环境 profile，把项目接入 smoke 推断出的命令沉淀为可复用配置。
 
 ## 当前计划进度
 
@@ -26,6 +26,28 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-26 - 阶段六 6.1 项目接入 smoke 规格
+#### Completed
+- release checklist 新增必选 action：`project-onboarding-smoke`，作为只读项目接入检查入口。
+- 新增 `internal/release/onboarding.go`，检查工作目录、Git 状态、项目说明文件、本地配置存在性、忽略规则、本地凭据文件是否被跟踪、Provider 环境变量名、常见构建/测试命令和权限/沙箱默认边界。
+- 输出使用稳定的 `pass` / `warn` / `skip` / `fail` 行和汇总计数，便于 Web release 面板、CLI 或后续脚本读取；不写项目文件，不读取或输出真实 Provider 值。
+- `.env`、`.alaric.toml`、`.z9.toml` 等本地凭据文件被 Git 跟踪时会失败；历史已跟踪的 `.alaric/settings.json` 这类非密钥运行设置只作为 warning 暴露，避免误阻断当前仓库。
+- NPM 命令推断会读取 `package.json` 的 script 名称，优先识别 `build:embed`，只输出命令名，不输出 script 内容。
+
+#### Verification
+- `go test -count=1 ./internal/release`
+- `go test -count=1 ./internal/app -run "TestHandleReleaseChecklist|TestNewTestHandlerLiveHTTPSmoke|TestHandleStatus|TestAutoValidationIDs"`
+- `go test -count=1 ./internal/release ./internal/app`
+- `$env:ANTHROPIC_API_KEY=''; $env:DEEPSEEK_API_KEY=''; go test -count=1 ./...`
+- 直接 `go test -count=1 ./...` 会触发 `internal/agent` 真实 Provider E2E；当前机器的本地 Provider 凭据无效，因此该真实 E2E 失败。清空上述环境变量后，真实外部 E2E 按测试设计跳过，全量本地测试通过。
+
+#### Current position
+- 阶段六 6.1 已完成；release checklist 现在能覆盖项目接入前的只读工程环境检查。
+- 下一步进入阶段六 6.2 环境 profile，再把推断结果做成可保存、可复用、可由用户确认的项目配置。
+
+#### Secret handling
+- 本轮测试只使用假环境变量值，输出只包含变量名；未写入任何真实 API key、token、密码、cookie、Bearer value 或 private value。
 
 ### 2026-05-26 - 阶段四 Changes 面板证据边界澄清
 #### Completed
