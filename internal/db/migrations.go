@@ -121,6 +121,20 @@ func (db *DB) migrate() error {
 			updated_at       INTEGER NOT NULL
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_env_profiles_active ON environment_profiles(is_active)`,
+		`CREATE TABLE IF NOT EXISTS trigger_events (
+			id              TEXT PRIMARY KEY,
+			source          TEXT NOT NULL,
+			event_type      TEXT NOT NULL,
+			dedupe_key      TEXT,
+			payload_summary TEXT NOT NULL DEFAULT '{}',
+			status          TEXT NOT NULL DEFAULT 'received',
+			received_at     INTEGER NOT NULL,
+			created_at      INTEGER NOT NULL,
+			updated_at      INTEGER NOT NULL
+		)`,
+		`CREATE UNIQUE INDEX IF NOT EXISTS idx_trigger_events_dedupe ON trigger_events(source, dedupe_key) WHERE dedupe_key IS NOT NULL`,
+		`CREATE INDEX IF NOT EXISTS idx_trigger_events_received ON trigger_events(received_at DESC)`,
+		`CREATE INDEX IF NOT EXISTS idx_trigger_events_status ON trigger_events(status, received_at DESC)`,
 		`CREATE TABLE IF NOT EXISTS vault_entries (
 			id            TEXT PRIMARY KEY,
 			provider      TEXT NOT NULL,

@@ -421,6 +421,30 @@ type SessionEventFilter struct {
 	Limit    int
 }
 
+// TriggerEventStatus describes the local lifecycle of an external trigger.
+type TriggerEventStatus string
+
+const (
+	TriggerEventReceived  TriggerEventStatus = "received"
+	TriggerEventReady     TriggerEventStatus = "ready"
+	TriggerEventSkipped   TriggerEventStatus = "skipped"
+	TriggerEventFailed    TriggerEventStatus = "failed"
+	TriggerEventConverted TriggerEventStatus = "converted"
+)
+
+// TriggerEvent is the durable, redacted intake record for external automation triggers.
+type TriggerEvent struct {
+	ID             string             `json:"id"`
+	Source         string             `json:"source"`
+	EventType      string             `json:"event_type"`
+	DedupeKey      string             `json:"dedupe_key,omitempty"`
+	PayloadSummary map[string]any     `json:"payload_summary,omitempty"`
+	Status         TriggerEventStatus `json:"status"`
+	ReceivedAt     time.Time          `json:"received_at"`
+	CreatedAt      time.Time          `json:"created_at"`
+	UpdatedAt      time.Time          `json:"updated_at"`
+}
+
 // AgentProfile 预置 Agent 配置
 type AgentProfile struct {
 	Name         string   `json:"name"`

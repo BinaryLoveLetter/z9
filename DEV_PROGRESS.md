@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-27。
 - 当前阶段：v0.3 后续优化 P3 编排深化阶段。
-- 最新完成：`PV03-P3-02B` 审计导出接口后端第一版；可按 session/run 只读导出本地审计包。
+- 最新完成：`PV03-P3-01A` trigger event 数据模型；外部触发事件已有本地持久化契约、脱敏摘要和去重语义。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第一批还剩 `PV03-P3-01A-C` 外部触发 dry-run、`PV03-P3-03A-C` runner 抽象和 cloud stub。
-- 下一步建议：实现 `PV03-P3-01A trigger event 数据模型`，先建立外部触发事件的本地持久化契约。
+- 当前剩余：P3 第一批还剩 `PV03-P3-01B-C` 外部触发 dry-run、`PV03-P3-03A-C` runner 抽象和 cloud stub。
+- 下一步建议：实现 `PV03-P3-01B 本地 Webhook intake`，先接受 token 保护的本地 intake 端点，默认只记录事件不执行任务。
 
 ## 当前计划进度
 
@@ -50,6 +50,24 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - PV03-P3-01A trigger event 数据模型
+#### Completed
+- 新增统一 `TriggerEvent` 类型和状态枚举，覆盖 `source`、`event_type`、`dedupe_key`、`payload_summary`、`received_at`、`status`、创建和更新时间字段。
+- 新增 SQLite `trigger_events` 表、按 `received_at` 和 `status` 的查询索引，以及仅在 `dedupe_key` 非空时生效的 `source + dedupe_key` 唯一索引，避免空去重 key 误合并事件。
+- 新增 `SaveTriggerEvent`、`GetTriggerEvent` 和 `ListTriggerEvents`，保存前会递归脱敏 payload 摘要中的敏感字段名和值；重复 dedupe key 会更新既有事件并保留原 id 和创建时间。
+- 补充数据库单元测试，覆盖创建/列表/读取、敏感摘要脱敏、去重 upsert、空 payload 和空 dedupe key 不合并。
+
+#### Verification
+- `go test -count=1 ./internal/db -run "TestTriggerEvent"`
+- `go test -count=1 ./internal/db`
+
+#### Current position
+- `PV03-P3-01A` 已完成；外部触发事件已有可审计的本地数据模型。
+- 下一步建议进入 `PV03-P3-01B 本地 Webhook intake`，把受保护的本地 HTTP intake 接到该持久化契约上。
+
+#### Secret handling
+- 本轮只保存脱敏 payload 摘要；测试 fixture 未使用真实 API key、token、cookie、Bearer value 或 private value。
 
 ### 2026-05-27 - PV03-P3-02B 审计导出接口
 #### Completed
