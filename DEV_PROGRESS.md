@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-27。
 - 当前阶段：v0.3 后续优化 P1 测试维护阶段。
-- 最新完成：`PV03-P1-02` 已完成，`internal/app/web_start_test.go` 按职责拆分为计划/意图、验证、会话命令、HTTP start flow 和 GitHub comment start 测试文件。
+- 最新完成：`PV03-P1-03` 已完成，`internal/db/db_test.go` 按领域拆分为连接/迁移、sessions、messages/search、session events、agent threads、environment profiles、vault、goals、chronicle/usage 测试文件。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P1 测试维护还剩 `PV03-P1-03` 拆分 `internal/db/db_test.go`；随后进入任务证据增强。
-- 下一步建议：继续执行 `PV03-P1-03`，拆分 `internal/db/db_test.go`。
+- 当前剩余：P1 测试维护拆分项已完成；下一批进入任务证据增强，优先 `PV03-P1-04` run-scoped diff 持久化。
+- 下一步建议：开始设计并实现 `PV03-P1-04`，让单次任务变更证据不再只依赖当前 Git diff。
 
 ## 当前计划进度
 
@@ -50,6 +50,20 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - PV03-P1-03 DB 测试文件拆分
+#### Completed
+- 删除原 1286 行 `internal/db/db_test.go`，按领域拆分为 `connection_test.go`、`sessions_test.go`、`messages_search_test.go`、`session_events_test.go`、`agent_threads_test.go`、`environment_profiles_test.go`、`vault_test.go`、`goals_test.go` 和 `chronicle_usage_test.go`。
+- 本轮只做测试代码机械拆分和 import 整理，未改变断言、测试数据或被测数据库逻辑。
+#### Verification
+- `go test -count=1 ./internal/db`
+- `git diff --check`
+
+#### Current position
+- `PV03-P1-01`、`PV03-P1-02` 和 `PV03-P1-03` 均已完成；P1 测试维护拆分项收口。
+- 下一步推荐进入 `PV03-P1-04`：run-scoped diff 持久化。
+#### Secret handling
+- 本轮只移动测试代码和更新进度记录，未写入真实 API key、token、密码、cookie、Bearer value 或 private value。
 
 ### 2026-05-27 - PV03-P1-02 Web start 测试文件拆分
 #### Completed
