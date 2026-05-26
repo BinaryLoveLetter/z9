@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-27。
 - 当前阶段：v0.3 后续优化 P3 编排深化阶段。
-- 最新完成：`PV03-P3-01D` 运行历史和失败策略后端摘要；trigger history 可查看最近事件、状态原因、失败/跳过计数和下一步动作。
+- 最新完成：`PV03-P3-03A` runner interface 设计；新增 local/worktree/cloud runner 的最小执行接口、事件流、artifact、不可用错误分类和基础校验。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第一批还剩 `PV03-P3-03A-C` runner 抽象和 cloud stub，另有 `PV03-P3-02C-D` 和 `PV03-P3-04C-D` 可后续排期。
-- 下一步建议：实现 `PV03-P3-03A runner interface 设计`，先定义 local/worktree/cloud runner 的最小接口和不可用降级边界。
+- 当前剩余：P3 第一批还剩 `PV03-P3-03B-C` local runner 适配和 cloud stub，另有 `PV03-P3-02C-D` 和 `PV03-P3-04C-D` 可后续排期。
+- 下一步建议：实现 `PV03-P3-03B local runner 适配`，把现有本地执行路径映射到 runner interface，保持行为不变。
 
 ## 当前计划进度
 
@@ -50,6 +50,24 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - PV03-P3-03A runner interface 设计
+#### Completed
+- 新增 `internal/runner` 契约包，定义 `Runner` 接口：`Prepare`、`Run`、`Events`、`CollectArtifacts`、`Cleanup`。
+- 定义 `Spec`、`Prepared`、`Result`、`Event`、`Artifact`、`Environment`，覆盖 local/worktree/cloud runner 的最小输入、事件流、结果和环境包摘要。
+- 新增 `UnavailableError` 和 `UnavailableReason`，用于后续 cloud stub 明确返回未配置、未实现、权限不足或容量不可用。
+- 新增 `ValidateSpec` 和编译契约测试；本切片不改现有 Web start/harness 执行路径。
+
+#### Verification
+- `go test -count=1 ./internal/runner`
+- `go test -count=1 ./internal/app -run "TestPlanWebStart|TestHandleTrigger"`
+
+#### Current position
+- `PV03-P3-03A` 已完成；runner 抽象已有可编译契约。
+- 下一步建议进入 `PV03-P3-03B local runner 适配`，用适配层包装既有本地执行路径并保持现有行为。
+
+#### Secret handling
+- 本轮只新增接口和测试，不读取、写入或记录真实 API key、token、cookie、Bearer value 或 private value。
 
 ### 2026-05-27 - PV03-P3-01D 运行历史和失败策略
 #### Completed
