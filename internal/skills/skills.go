@@ -10,6 +10,7 @@ import (
 // ============================================================================
 // Skills 系统 — 可复用团队规范
 // 参考: Codex core-skills (loader.rs + manager.rs + render.rs)
+// 核心设计: Progressive Disclosure — system prompt 只注入摘要，详细内容按需读取
 // ============================================================================
 
 // Scope 技能作用域
@@ -76,7 +77,7 @@ func (l *Loader) Load() ([]Skill, error) {
 	for _, root := range l.roots {
 		skills, err := l.scanRoot(root)
 		if err != nil {
-			continue // 不存在的目录静默跳过
+			continue
 		}
 		allSkills = append(allSkills, skills...)
 	}
@@ -89,7 +90,6 @@ func (l *Loader) scanRoot(root string) ([]Skill, error) {
 	var skills []Skill
 	dirCount := 0
 
-	// BFS 遍历
 	queue := []string{root}
 	depth := 0
 
@@ -110,7 +110,6 @@ func (l *Loader) scanRoot(root string) ([]Skill, error) {
 				fullPath := filepath.Join(dir, entry.Name())
 
 				if entry.IsDir() {
-					// 跳过隐藏目录
 					if strings.HasPrefix(entry.Name(), ".") {
 						continue
 					}
@@ -118,8 +117,7 @@ func (l *Loader) scanRoot(root string) ([]Skill, error) {
 					continue
 				}
 
-				// 查找 skill.md
-				if entry.Name() == "skill.md" {
+				if strings.EqualFold(entry.Name(), "skill.md") {
 					skill, err := l.parseSkillFile(fullPath, dir)
 					if err == nil {
 						skills = append(skills, *skill)
@@ -145,8 +143,13 @@ func (l *Loader) parseSkillFile(filePath, dirPath string) (*Skill, error) {
 	content := string(data)
 	frontMatter, body := parseFrontMatter(content)
 
+	name := frontMatter["name"]
+	if name == "" {
+		name = filepath.Base(dirPath)
+	}
+
 	skill := &Skill{
-		Name:        filepath.Base(dirPath),
+		Name:        name,
 		Path:        dirPath,
 		Scope:       ScopeProject,
 		Description: frontMatter["description"],
@@ -181,7 +184,6 @@ func parseFrontMatter(content string) (map[string]string, string) {
 		return meta, content
 	}
 
-	// 查找结束 ---
 	endIdx := -1
 	for i := 1; i < len(lines); i++ {
 		if strings.TrimSpace(lines[i]) == "---" {
@@ -194,7 +196,6 @@ func parseFrontMatter(content string) (map[string]string, string) {
 		return meta, content
 	}
 
-	// 解析 YAML 风格的 key: value
 	for i := 1; i < endIdx; i++ {
 		line := strings.TrimSpace(lines[i])
 		if line == "" {
@@ -208,20 +209,20 @@ func parseFrontMatter(content string) (map[string]string, string) {
 		}
 	}
 
-	// 返回 body（front matter 之后的内容）
 	body := strings.Join(lines[endIdx+1:], "\n")
 	return meta, body
 }
 
 // ============================================================================
-// Renderer — 预算感知的渲染器
+// Renderer — Progressive Disclosure 渲染器
+// 参考 Codex render.rs: system prompt 只注入摘要索引，详细内容通过 bash 按需读取
 // ============================================================================
 
 // Budget 预算
 type Budget struct {
-	Total int    // 总预算（字符数）
-	Used  int    // 已使用
-	Unit  string // "characters" | "tokens"
+	Total int
+	Used  int
+	Unit  string
 }
 
 // NewBudget 创建预算
@@ -256,27 +257,62 @@ func NewRenderer(budget Budget) *Renderer {
 	return &Renderer{budget: budget}
 }
 
-// Render 渲染技能列表为 prompt 注入文本
-// 按 Scope 优先级排序，高优先级先分配预算
+// Render 渲染技能列表为 prompt 注入文本（Progressive Disclosure 模式）
+// 只注入 name + description + when_to_use + 文件路径，不注入完整 Content
+// LLM 需要详细内容时，通过 bash/read 工具按需读取 skill.md 文件
 func (r *Renderer) Render(skills []Skill) string {
-	// 1. 按 Scope 排序
 	sorted := make([]Skill, len(skills))
 	copy(sorted, skills)
 	sortByScope(sorted)
 
-	// 2. 逐技能分配预算
+	var sb strings.Builder
+	sb.WriteString("\n[可用技能]\n")
+	sb.WriteString("以下技能可用。需要某个技能的详细内容时，用 read 工具读取对应的 skill.md 文件。\n\n")
+
+	for i := range sorted {
+		skill := &sorted[i]
+
+		sb.WriteString(fmt.Sprintf("### %s\n", skill.Name))
+		if skill.Description != "" {
+			sb.WriteString(fmt.Sprintf("- 描述: %s\n", skill.Description))
+		}
+		if skill.WhenToUse != "" {
+			sb.WriteString(fmt.Sprintf("- 使用场景: %s\n", skill.WhenToUse))
+		}
+		if len(skill.Tools) > 0 {
+			sb.WriteString(fmt.Sprintf("- 工具: %s\n", strings.Join(skill.Tools, ", ")))
+		}
+		skillMDPath := filepath.Join(skill.Path, "skill.md")
+		sb.WriteString(fmt.Sprintf("- 详细内容: %s\n", skillMDPath))
+		sb.WriteString("\n")
+
+		r.budget.Consume(sb.Len())
+		if r.budget.Remaining() < 50 {
+			sb.WriteString("...(更多技能因预算限制省略)\n")
+			break
+		}
+	}
+
+	sb.WriteString(fmt.Sprintf("[技能摘要: %d 个技能已索引，详细内容按需读取]\n", len(sorted)))
+	return sb.String()
+}
+
+// RenderFull 渲染完整技能内容（用于调试或特殊场景）
+func (r *Renderer) RenderFull(skills []Skill) string {
+	sorted := make([]Skill, len(skills))
+	copy(sorted, skills)
+	sortByScope(sorted)
+
 	var items []RenderItem
 	for i := range sorted {
 		skill := &sorted[i]
 
-		// 预算检查
 		minNeeded := len(skill.Description) + len(skill.Content) + 100
 		if r.budget.Remaining() < minNeeded {
 			break
 		}
 
-		// 渲染技能文本
-		text := r.renderSkill(skill)
+		text := r.renderSkillFull(skill)
 		textLen := len(text)
 		if textLen > r.budget.Remaining() {
 			text = text[:r.budget.Remaining()] + "..."
@@ -291,7 +327,6 @@ func (r *Renderer) Render(skills []Skill) string {
 		r.budget.Consume(textLen)
 	}
 
-	// 3. 拼接最终文本
 	var sb strings.Builder
 	sb.WriteString("\n[可用技能]\n")
 	if len(items) == 0 {
@@ -313,7 +348,7 @@ func (r *Renderer) Render(skills []Skill) string {
 	return sb.String()
 }
 
-func (r *Renderer) renderSkill(skill *Skill) string {
+func (r *Renderer) renderSkillFull(skill *Skill) string {
 	var sb strings.Builder
 	sb.WriteString(fmt.Sprintf("\n## %s\n", skill.Name))
 	sb.WriteString(skill.Description + "\n")
@@ -332,7 +367,6 @@ func (r *Renderer) renderSkill(skill *Skill) string {
 // ============================================================================
 
 func sortByScope(skills []Skill) {
-	// System(0) > Admin(1) > Project(2) > User(3)
 	scopeOrder := map[Scope]int{
 		ScopeSystem:  0,
 		ScopeAdmin:   1,
@@ -340,7 +374,6 @@ func sortByScope(skills []Skill) {
 		ScopeUser:    3,
 	}
 
-	// 冒泡排序（简单，skills 数量通常 < 50）
 	n := len(skills)
 	for i := 0; i < n; i++ {
 		for j := 0; j < n-i-1; j++ {
@@ -407,7 +440,7 @@ func (m *Manager) Reload() error {
 	return nil
 }
 
-// GetPrompt 获取 prompt 注入文本
+// GetPrompt 获取 prompt 注入文本（Progressive Disclosure 模式）
 func (m *Manager) GetPrompt() string {
 	if len(m.cache) == 0 {
 		m.Reload()

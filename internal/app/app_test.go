@@ -1147,8 +1147,14 @@ when_to_use: 处理本项目任务时
 	if !strings.Contains(h.SystemPrompt(), "project-rule") {
 		t.Fatalf("system prompt missing skill name: %q", h.SystemPrompt())
 	}
-	if !strings.Contains(h.SystemPrompt(), "始终遵循项目级技能") {
-		t.Fatalf("system prompt missing skill content: %q", h.SystemPrompt())
+	if strings.Contains(h.SystemPrompt(), "始终遵循项目级技能") {
+		t.Fatalf("system prompt should not inline skill content: %q", h.SystemPrompt())
+	}
+	if !strings.Contains(h.SystemPrompt(), filepath.Join("project-rule", "skill.md")) {
+		t.Fatalf("system prompt missing skill path for on-demand reading: %q", h.SystemPrompt())
+	}
+	if !strings.Contains(h.SystemPrompt(), "详细内容按需读取") {
+		t.Fatalf("system prompt missing progressive disclosure summary: %q", h.SystemPrompt())
 	}
 }
 
@@ -1349,8 +1355,14 @@ description: 团队规则
 	if !strings.Contains(h.SystemPrompt(), "team-rule") {
 		t.Fatalf("system prompt missing configured skill name: %q", h.SystemPrompt())
 	}
-	if !strings.Contains(h.SystemPrompt(), "始终遵循团队级技能") {
-		t.Fatalf("system prompt missing configured skill content: %q", h.SystemPrompt())
+	if strings.Contains(h.SystemPrompt(), "始终遵循团队级技能") {
+		t.Fatalf("system prompt should not inline configured skill content: %q", h.SystemPrompt())
+	}
+	if !strings.Contains(h.SystemPrompt(), filepath.Join("team-rule", "skill.md")) {
+		t.Fatalf("system prompt missing configured skill path for on-demand reading: %q", h.SystemPrompt())
+	}
+	if !strings.Contains(h.SystemPrompt(), "详细内容按需读取") {
+		t.Fatalf("system prompt missing progressive disclosure summary: %q", h.SystemPrompt())
 	}
 }
 

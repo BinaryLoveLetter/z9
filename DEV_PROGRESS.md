@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-27。
 - 当前阶段：Release Candidate 上线验收阶段。
-- 最新完成：真实 Provider 普通对话与只读小型任务回归已完成。
+- 最新完成：Web UI 自动验收、桌面只读/审批边界回归与 Skill 渐进披露测试同步已完成。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：计划内任务已清零；后续只保留人工 UI/桌面验收和发布标记准备。
-- 下一步建议：执行人工 UI/桌面验收；通过后准备 release commit/tag。
+- 当前剩余：计划内任务已清零；后续只保留用户授权下的真实桌面低风险输入演示和发布标记准备。
+- 下一步建议：如需现场桌面输入演示，请先指定测试窗口并明确授权；否则可直接准备 release commit/tag。
 
 ## 当前计划进度
 
@@ -50,6 +50,28 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - Web UI 自动验收、桌面回归与 Skill 渐进披露测试同步
+#### Completed
+- 使用 Playwright 通过本地临时 Web 服务完成 Web UI 自动验收：登录认证、静态资源、会话侧栏、主输入区、右侧活动/文件/命令/变更/验证标签、模型状态和快捷键提示均可见。
+- 复跑桌面真实只读 smoke，覆盖窗口枚举、当前窗口元数据、活动窗口截图和 PNG 解码；截图未写入仓库。
+- 复跑桌面工具、审批边界、Web app、Harness 和 Goal 相关回归；桌面基础闭环通过。
+- 发现当前 Skill 渲染已改为 Progressive Disclosure：system prompt 只注入技能摘要和 `skill.md` 路径，不再内联完整技能正文；同步 `internal/app` 的旧断言，避免测试继续要求旧注入方式。
+
+#### Verification
+- Playwright UI smoke：本地临时 `alaric.exe --web`、dummy Provider、临时 `ALARIC_API_TOKEN`；未调用真实模型。
+- `$env:ALARIC_DESKTOP_SMOKE='1'; go test -count=1 ./internal/desktop -run TestDesktopSmokeReadOnlyWindows -v`
+- `go test -count=1 ./internal/skills`
+- `go test -count=1 ./internal/app -run "TestNewHarnessInjects(ProjectSkills|ConfiguredSkillRoots)"`
+- `go test -count=1 ./internal/skills ./internal/app ./internal/desktop ./internal/tools ./internal/harness ./internal/goal`
+
+#### Current position
+- 自动化 UI 验收、桌面只读验收和桌面审批边界回归已完成。
+- 真实桌面低风险输入/点击仍只保留为用户明确授权下的现场演示步骤；不会在未知前台窗口中自动执行。
+- 发布标记仍需确认版本号。
+
+#### Secret handling
+- 本轮只使用 dummy Provider 值和临时本地 Web token 做 UI smoke；未写入真实 API key、token、密码、cookie、Bearer value 或 private value。
 
 ### 2026-05-27 - 真实 Provider 普通对话与只读小型任务回归
 #### Completed

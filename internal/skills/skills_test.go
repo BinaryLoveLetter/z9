@@ -62,8 +62,31 @@ description: 测试
 	if len(skills) != 1 {
 		t.Fatalf("期待 1 个技能，得到 %d", len(skills))
 	}
+	if skills[0].Name != "test-skill" {
+		t.Errorf("skill name 应为 test-skill（front matter 优先），得到 %s", skills[0].Name)
+	}
+}
+
+func TestLoader_ScanSkillDir_FallbackToDirName(t *testing.T) {
+	tmpDir := t.TempDir()
+	skillDir := filepath.Join(tmpDir, "my-skill")
+	os.MkdirAll(skillDir, 0755)
+	os.WriteFile(filepath.Join(skillDir, "skill.md"), []byte(`---
+description: 测试
+---
+技能内容
+`), 0644)
+
+	loader := NewLoader([]string{tmpDir})
+	skills, err := loader.Load()
+	if err != nil {
+		t.Fatalf("加载失败: %v", err)
+	}
+	if len(skills) != 1 {
+		t.Fatalf("期待 1 个技能，得到 %d", len(skills))
+	}
 	if skills[0].Name != "my-skill" {
-		t.Errorf("skill name 应为 my-skill，得到 %s", skills[0].Name)
+		t.Errorf("无 name 字段时应 fallback 到目录名 my-skill，得到 %s", skills[0].Name)
 	}
 }
 
@@ -99,28 +122,66 @@ func TestLoader_MultipleRoots(t *testing.T) {
 	}
 }
 
-func TestRenderer_BudgetLimit(t *testing.T) {
+func TestRenderer_ProgressiveDisclosure(t *testing.T) {
 	skills := []Skill{
 		{Name: "skill1", Scope: ScopeSystem, Description: "系统技能",
-			Content: "很长的内容" + string(make([]byte, 5000))},
+			Content: "很长的内容" + string(make([]byte, 5000)), Path: "/tmp/skill1"},
 	}
-	budget := NewBudget(100)
+	budget := NewBudget(500)
 	renderer := NewRenderer(budget)
 	result := renderer.Render(skills)
-	if len(result) > 200 {
-		t.Errorf("渲染结果应受预算限制，长度 %d", len(result))
+	if !contains(result, "skill1") {
+		t.Error("Progressive Disclosure 模式应包含技能名称")
+	}
+	if !contains(result, "系统技能") {
+		t.Error("Progressive Disclosure 模式应包含描述")
+	}
+	if contains(result, "很长的内容") {
+		t.Error("Progressive Disclosure 模式不应包含完整内容")
 	}
 }
 
-func TestRenderer_ZeroBudget(t *testing.T) {
+func TestRenderer_ProgressiveDisclosure_WithFilePath(t *testing.T) {
 	skills := []Skill{
-		{Name: "skill1", Description: "测试", Content: "内容"},
+		{Name: "my-skill", Description: "测试技能", WhenToUse: "需要时",
+			Tools: []string{"read", "bash"}, Path: "/project/.alaric/skills/my-skill"},
 	}
-	budget := NewBudget(1)
-	renderer := NewRenderer(budget)
+	renderer := NewRenderer(NewBudget(1000))
 	result := renderer.Render(skills)
-	if len(result) > 50 {
-		t.Errorf("零预算应有空输出，长度 %d", len(result))
+	if !contains(result, "my-skill") {
+		t.Error("应包含技能名称")
+	}
+	if !contains(result, "skill.md") {
+		t.Error("Progressive Disclosure 模式应包含 skill.md 文件路径")
+	}
+	if !contains(result, "需要时") {
+		t.Error("应包含 when_to_use")
+	}
+}
+
+func TestRenderer_FullMode(t *testing.T) {
+	skills := []Skill{
+		{Name: "skill1", Scope: ScopeSystem, Description: "系统技能",
+			Content: "详细内容在这里", Path: "/tmp/skill1"},
+	}
+	budget := NewBudget(5000)
+	renderer := NewRenderer(budget)
+	result := renderer.RenderFull(skills)
+	if !contains(result, "详细内容在这里") {
+		t.Error("Full 模式应包含完整内容")
+	}
+}
+
+func TestRenderer_FullMode_BudgetLimit(t *testing.T) {
+	skills := []Skill{
+		{Name: "skill1", Scope: ScopeSystem, Description: "系统技能",
+			Content: "很长的内容" + string(make([]byte, 5000)), Path: "/tmp/skill1"},
+	}
+	budget := NewBudget(100)
+	renderer := NewRenderer(budget)
+	result := renderer.RenderFull(skills)
+	if len(result) > 200 {
+		t.Errorf("Full 模式渲染结果应受预算限制，长度 %d", len(result))
 	}
 }
 
@@ -128,7 +189,7 @@ func TestRenderer_EmptySkills(t *testing.T) {
 	renderer := NewRenderer(NewBudget(1000))
 	result := renderer.Render([]Skill{})
 	if result == "" {
-		return // 空输出是合理的
+		return
 	}
 	t.Logf("空技能列表输出长度: %d", len(result))
 }
