@@ -50,10 +50,10 @@ func (db *DB) SaveTriggerEvent(event *types.TriggerEvent) error {
 	if event.DedupeKey == "" {
 		_, err = db.conn.Exec(
 			`INSERT INTO trigger_events (
-				id, source, event_type, dedupe_key, payload_summary, status, received_at, created_at, updated_at
-			 ) VALUES (?, ?, ?, NULL, ?, ?, ?, ?, ?)`,
+				id, source, event_type, dedupe_key, payload_summary, status, status_reason, received_at, created_at, updated_at
+			 ) VALUES (?, ?, ?, NULL, ?, ?, ?, ?, ?, ?)`,
 			event.ID, event.Source, event.EventType, string(payloadJSON), string(event.Status),
-			event.ReceivedAt.Unix(), event.CreatedAt.Unix(), event.UpdatedAt.Unix(),
+			nullableString(event.StatusReason), event.ReceivedAt.Unix(), event.CreatedAt.Unix(), event.UpdatedAt.Unix(),
 		)
 		if err != nil {
 			return fmt.Errorf("save trigger event failed: %w", err)
@@ -79,16 +79,17 @@ func (db *DB) SaveTriggerEvent(event *types.TriggerEvent) error {
 
 	_, err = db.conn.Exec(
 		`INSERT INTO trigger_events (
-			id, source, event_type, dedupe_key, payload_summary, status, received_at, created_at, updated_at
-		 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+			id, source, event_type, dedupe_key, payload_summary, status, status_reason, received_at, created_at, updated_at
+		 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		 ON CONFLICT(source, dedupe_key) WHERE dedupe_key IS NOT NULL DO UPDATE SET
 		   event_type=excluded.event_type,
 		   payload_summary=excluded.payload_summary,
 		   status=excluded.status,
+		   status_reason=excluded.status_reason,
 		   received_at=excluded.received_at,
 		   updated_at=excluded.updated_at`,
 		event.ID, event.Source, event.EventType, event.DedupeKey, string(payloadJSON), string(event.Status),
-		event.ReceivedAt.Unix(), event.CreatedAt.Unix(), event.UpdatedAt.Unix(),
+		nullableString(event.StatusReason), event.ReceivedAt.Unix(), event.CreatedAt.Unix(), event.UpdatedAt.Unix(),
 	)
 	if err != nil {
 		return fmt.Errorf("save trigger event failed: %w", err)
@@ -99,7 +100,7 @@ func (db *DB) SaveTriggerEvent(event *types.TriggerEvent) error {
 // GetTriggerEvent reads one trigger event by id.
 func (db *DB) GetTriggerEvent(id string) (*types.TriggerEvent, error) {
 	row := db.conn.QueryRow(
-		`SELECT id, source, event_type, COALESCE(dedupe_key, ''), payload_summary, status, received_at, created_at, updated_at
+		`SELECT id, source, event_type, COALESCE(dedupe_key, ''), payload_summary, status, COALESCE(status_reason, ''), received_at, created_at, updated_at
 		 FROM trigger_events WHERE id = ?`,
 		id,
 	)
@@ -112,7 +113,7 @@ func (db *DB) ListTriggerEvents(limit int) ([]types.TriggerEvent, error) {
 		limit = 100
 	}
 	rows, err := db.conn.Query(
-		`SELECT id, source, event_type, COALESCE(dedupe_key, ''), payload_summary, status, received_at, created_at, updated_at
+		`SELECT id, source, event_type, COALESCE(dedupe_key, ''), payload_summary, status, COALESCE(status_reason, ''), received_at, created_at, updated_at
 		 FROM trigger_events ORDER BY received_at DESC, updated_at DESC LIMIT ?`,
 		limit,
 	)
@@ -132,8 +133,36 @@ func (db *DB) ListTriggerEvents(limit int) ([]types.TriggerEvent, error) {
 	return events, rows.Err()
 }
 
+// CountTriggerEventsByStatus returns trigger event counts grouped by status.
+func (db *DB) CountTriggerEventsByStatus() (map[types.TriggerEventStatus]int, error) {
+	if db == nil || db.conn == nil {
+		return nil, fmt.Errorf("database is not connected")
+	}
+	rows, err := db.conn.Query(`SELECT status, COUNT(*) FROM trigger_events GROUP BY status`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	counts := map[types.TriggerEventStatus]int{}
+	for rows.Next() {
+		var status string
+		var count int
+		if err := rows.Scan(&status, &count); err != nil {
+			return nil, err
+		}
+		counts[types.TriggerEventStatus(status)] = count
+	}
+	return counts, rows.Err()
+}
+
 // UpdateTriggerEventStatus updates the lifecycle status for an existing trigger event.
 func (db *DB) UpdateTriggerEventStatus(id string, status types.TriggerEventStatus) error {
+	return db.UpdateTriggerEventStatusReason(id, status, "")
+}
+
+// UpdateTriggerEventStatusReason updates the lifecycle status and optional reason for an existing trigger event.
+func (db *DB) UpdateTriggerEventStatusReason(id string, status types.TriggerEventStatus, reason string) error {
 	if db == nil || db.conn == nil {
 		return fmt.Errorf("database is not connected")
 	}
@@ -144,8 +173,8 @@ func (db *DB) UpdateTriggerEventStatus(id string, status types.TriggerEventStatu
 		return fmt.Errorf("trigger event status required")
 	}
 	result, err := db.conn.Exec(
-		`UPDATE trigger_events SET status = ?, updated_at = ? WHERE id = ?`,
-		string(status), time.Now().Unix(), id,
+		`UPDATE trigger_events SET status = ?, status_reason = ?, updated_at = ? WHERE id = ?`,
+		string(status), nullableString(reason), time.Now().Unix(), id,
 	)
 	if err != nil {
 		return fmt.Errorf("update trigger event status failed: %w", err)
@@ -214,6 +243,7 @@ func isSensitiveTriggerPayloadKey(key string) bool {
 func scanTriggerEvent(scanner goalScanner) (*types.TriggerEvent, error) {
 	var event types.TriggerEvent
 	var status string
+	var statusReason string
 	var payloadJSON string
 	var receivedAt, createdAt, updatedAt int64
 	if err := scanner.Scan(
@@ -223,6 +253,7 @@ func scanTriggerEvent(scanner goalScanner) (*types.TriggerEvent, error) {
 		&event.DedupeKey,
 		&payloadJSON,
 		&status,
+		&statusReason,
 		&receivedAt,
 		&createdAt,
 		&updatedAt,
@@ -230,6 +261,7 @@ func scanTriggerEvent(scanner goalScanner) (*types.TriggerEvent, error) {
 		return nil, err
 	}
 	event.Status = types.TriggerEventStatus(status)
+	event.StatusReason = statusReason
 	event.ReceivedAt = time.Unix(receivedAt, 0)
 	event.CreatedAt = time.Unix(createdAt, 0)
 	event.UpdatedAt = time.Unix(updatedAt, 0)

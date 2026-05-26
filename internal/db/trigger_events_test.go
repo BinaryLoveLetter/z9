@@ -198,3 +198,41 @@ func TestUpdateTriggerEventStatus(t *testing.T) {
 		t.Fatalf("status = %s, want converted", got.Status)
 	}
 }
+
+func TestUpdateTriggerEventStatusReasonAndCounts(t *testing.T) {
+	database, err := Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("Connect failed: %v", err)
+	}
+	defer database.Close()
+
+	failed := &types.TriggerEvent{Source: "webhook", EventType: "failed"}
+	skipped := &types.TriggerEvent{Source: "webhook", EventType: "skipped"}
+	if err := database.SaveTriggerEvent(failed); err != nil {
+		t.Fatalf("SaveTriggerEvent failed event: %v", err)
+	}
+	if err := database.SaveTriggerEvent(skipped); err != nil {
+		t.Fatalf("SaveTriggerEvent skipped event: %v", err)
+	}
+	if err := database.UpdateTriggerEventStatusReason(failed.ID, types.TriggerEventFailed, "validation failed"); err != nil {
+		t.Fatalf("UpdateTriggerEventStatusReason failed: %v", err)
+	}
+	if err := database.UpdateTriggerEventStatus(skipped.ID, types.TriggerEventSkipped); err != nil {
+		t.Fatalf("UpdateTriggerEventStatus failed: %v", err)
+	}
+
+	got, err := database.GetTriggerEvent(failed.ID)
+	if err != nil {
+		t.Fatalf("GetTriggerEvent failed: %v", err)
+	}
+	if got.Status != types.TriggerEventFailed || got.StatusReason != "validation failed" {
+		t.Fatalf("unexpected failed event: %#v", got)
+	}
+	counts, err := database.CountTriggerEventsByStatus()
+	if err != nil {
+		t.Fatalf("CountTriggerEventsByStatus failed: %v", err)
+	}
+	if counts[types.TriggerEventFailed] != 1 || counts[types.TriggerEventSkipped] != 1 {
+		t.Fatalf("unexpected counts: %#v", counts)
+	}
+}

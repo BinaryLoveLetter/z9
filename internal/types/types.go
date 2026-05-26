@@ -440,6 +440,7 @@ type TriggerEvent struct {
 	DedupeKey      string             `json:"dedupe_key,omitempty"`
 	PayloadSummary map[string]any     `json:"payload_summary,omitempty"`
 	Status         TriggerEventStatus `json:"status"`
+	StatusReason   string             `json:"status_reason,omitempty"`
 	ReceivedAt     time.Time          `json:"received_at"`
 	CreatedAt      time.Time          `json:"created_at"`
 	UpdatedAt      time.Time          `json:"updated_at"`

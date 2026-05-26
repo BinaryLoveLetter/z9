@@ -128,6 +128,7 @@ func (db *DB) migrate() error {
 			dedupe_key      TEXT,
 			payload_summary TEXT NOT NULL DEFAULT '{}',
 			status          TEXT NOT NULL DEFAULT 'received',
+			status_reason   TEXT,
 			received_at     INTEGER NOT NULL,
 			created_at      INTEGER NOT NULL,
 			updated_at      INTEGER NOT NULL
@@ -211,6 +212,9 @@ func (db *DB) migrate() error {
 		return err
 	}
 	if err := db.ensureColumn("environment_profiles", "commands", "TEXT"); err != nil {
+		return err
+	}
+	if err := db.ensureColumn("trigger_events", "status_reason", "TEXT"); err != nil {
 		return err
 	}
 	if err := db.ensureTrigramFTSMessageColumns(); err != nil {

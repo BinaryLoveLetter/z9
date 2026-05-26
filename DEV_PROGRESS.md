@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-27。
 - 当前阶段：v0.3 后续优化 P3 编排深化阶段。
-- 最新完成：`PV03-P3-01C` trigger 到本地任务 dry-run；trigger event 可转换为任务候选，确认后才进入本地 start flow。
+- 最新完成：`PV03-P3-01D` 运行历史和失败策略后端摘要；trigger history 可查看最近事件、状态原因、失败/跳过计数和下一步动作。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第一批还剩 `PV03-P3-01D` 运行历史和失败策略、`PV03-P3-03A-C` runner 抽象和 cloud stub。
-- 下一步建议：实现 `PV03-P3-01D 运行历史和失败策略`，补齐 trigger 最近触发、跳过原因、失败次数和下一次动作的可复盘视图或后端摘要。
+- 当前剩余：P3 第一批还剩 `PV03-P3-03A-C` runner 抽象和 cloud stub，另有 `PV03-P3-02C-D` 和 `PV03-P3-04C-D` 可后续排期。
+- 下一步建议：实现 `PV03-P3-03A runner interface 设计`，先定义 local/worktree/cloud runner 的最小接口和不可用降级边界。
 
 ## 当前计划进度
 
@@ -50,6 +50,25 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - PV03-P3-01D 运行历史和失败策略
+#### Completed
+- `TriggerEvent` 新增 `status_reason`，迁移兼容旧库；状态更新支持同时记录失败或跳过原因。
+- 新增 trigger 状态计数 helper，可统计 received、ready、converted、skipped、failed。
+- 新增只读 `/api/triggers/history`，返回最近 trigger events、状态计数摘要和 `next_action`，用于后续前端展示最近触发、跳过原因、失败次数和下一次动作。
+- 补充 tests 覆盖状态原因持久化、状态计数、history 响应和 next action 选择。
+
+#### Verification
+- `go test -count=1 ./internal/app -run "TestHandleTriggerHistory|TestBuildTriggerHistorySummary"`
+- `go test -count=1 ./internal/db -run "Test(TriggerEvent|UpdateTriggerEvent|CountTriggerEvent)"`
+- `go test -count=1 ./internal/app -run "TestHandleTrigger(History|Start|Webhook)|TestBuildTriggerHistorySummary|TestHandleGitHubCommentStart|TestPlanWebStart"`
+
+#### Current position
+- `PV03-P3-01A` 到 `PV03-P3-01D` 已完成后端第一版；Automations 外部触发第一批已有本地 intake、持久化、dry-run/确认启动和历史摘要闭环。
+- 下一步建议进入 `PV03-P3-03A runner interface 设计`。
+
+#### Secret handling
+- 本轮只记录 trigger 状态原因和脱敏摘要；未写入真实 API key、token、cookie、Bearer value 或 private value。
 
 ### 2026-05-27 - PV03-P3-01C trigger 到本地任务 dry-run
 #### Completed

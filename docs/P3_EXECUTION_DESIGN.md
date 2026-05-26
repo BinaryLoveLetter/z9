@@ -30,7 +30,7 @@
 | PV03-P3-01A | trigger event 数据模型 | 已完成第一版：新增统一 trigger event 类型、SQLite 持久化、非空 dedupe key 去重 upsert、payload_summary 递归脱敏和 received_at/status 查询基础 | `go test -count=1 ./internal/db -run "TestTriggerEvent"` |
 | PV03-P3-01B | 本地 Webhook intake | 已完成第一版：新增受 `ALARIC_TRIGGER_TOKEN` 保护的 `/api/triggers/webhook` 本地 intake 端点；默认只记录 trigger event，返回 `executed:false`，不自动执行任务 | `go test -count=1 ./internal/app -run "TestHandleTriggerWebhook"` |
 | PV03-P3-01C | trigger 到本地任务 dry-run | 已完成第一版：新增 `/api/triggers/start`，默认只把 trigger event 转换为任务候选和 dry-run 预览；`confirm=true` 才进入本地 start flow 并标记 `converted` | `go test -count=1 ./internal/app -run "TestHandleTriggerStart"` |
-| PV03-P3-01D | 运行历史和失败策略 | Automation 详情能看到最近触发、跳过原因、失败次数和下一次动作 | 前端轻量 smoke 或组件测试 |
+| PV03-P3-01D | 运行历史和失败策略 | 已完成后端第一版：`TriggerEvent` 记录 `status_reason`，新增 `/api/triggers/history` 输出最近触发、状态计数和下一步动作；前端详情入口后续可复用该接口 | `go test -count=1 ./internal/app -run "TestHandleTriggerHistory|TestBuildTriggerHistorySummary"` |
 
 ### 暂不做
 
@@ -104,4 +104,4 @@
 
 ## 第一轮建议切片
 
-下一轮建议做 `PV03-P3-01D 运行历史和失败策略`。`PV03-P3-01A` 到 `PV03-P3-01C`、审计导出 schema 和接口已完成，下一步应补齐 trigger 最近触发、跳过原因、失败次数和下一次动作的可复盘视图或后端摘要。
+下一轮建议做 `PV03-P3-03A runner interface 设计`。`PV03-P3-01A` 到 `PV03-P3-01D`、审计导出 schema 和接口已完成，下一步应定义 local/worktree/cloud runner 的最小接口和不可用降级边界。
