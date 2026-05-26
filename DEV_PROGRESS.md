@@ -2,12 +2,12 @@
 
 ## 当前状态
 
-- 当前日期：2026-05-26。
+- 当前日期：2026-05-27。
 - 当前阶段：Release Candidate 上线验收阶段。
-- 最新完成：全量鲁棒性审计与修复 — MaxOutputTokensOverride 类型统一、killProcessTree 错误日志、plugin 包单元测试补全。
+- 最新完成：阶段六 6.3 发布包验收闭环已完成；release checklist 新增可重复的发布包启动 smoke。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：阶段六 6.3 发布包验收、桌面发布前人工留档、i18n 逐组件替换、快捷键自定义面板。
-- 下一步建议：进入阶段六 6.3，跑 Windows 发布包构建、启动和 Web smoke 验收。
+- 当前剩余：桌面发布前人工留档、i18n 逐组件替换、快捷键自定义面板。
+- 下一步建议：补桌面能力发布前人工留档，或穿插处理 i18n 逐组件替换。
 
 ## 当前计划进度
 
@@ -50,6 +50,27 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - 阶段六 6.3 发布包验收闭环
+#### Completed
+- release checklist 新增必选 action：`release-package-smoke`，在临时目录构建最终 `alaric` / `alaric.exe`，再用隔离 HOME 和干净工作目录启动 Web 服务。
+- 发布包 smoke 会先验证缺 Provider 配置时输出可读配置提示且不泄露真实凭据；随后写入临时 dummy provider 配置，只验证启动、认证、`/ping`、`/api/status`、首页 HTML 和静态资源加载。
+- 子进程环境会移除常见 Provider API Key 环境变量，避免本机真实凭据污染验收结果；临时 auth token 和 dummy provider 配置只存在于系统临时目录。
+- 新增回归测试覆盖 checklist 定义、真实发布包 Web smoke、缺 Provider 提示判定和 Provider 环境变量隔离。
+- 执行 `cmd /c scripts\build.bat` 验证 Windows 构建脚本仍可完成前端 `npm ci`、`build:embed` 和根目录 `alaric.exe` 构建；验证后已清理本轮生成的根目录二进制。
+
+#### Verification
+- `go test -count=1 ./internal/release -run "TestDefaultDefinitionsIncludeReleasePackageSmoke|TestRunnerReleasePackageSmokeStartsCleanWeb|TestReleasePackage"`
+- `go test -count=1 ./internal/release`
+- `go test -count=1 ./internal/release ./internal/app`
+- `cmd /c scripts\build.bat`
+
+#### Current position
+- 阶段六 6.1 项目接入 smoke、6.2 环境 profile、6.3 发布包验收均已完成第一版可重复闭环。
+- 下一步剩余主线是桌面能力发布前人工留档；i18n 逐组件替换和快捷键自定义面板仍是后续产品体验优化项。
+
+#### Secret handling
+- 本轮没有写入真实 API key、token、密码、cookie、Bearer value 或 private value；发布包 smoke 会主动剥离 Provider 凭据环境变量，记录里只保留变量名和验证结论。
 
 ### 2026-05-26 - 阶段六 6.2 环境 profile 前端确认入口
 #### Completed

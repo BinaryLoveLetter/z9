@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -39,7 +40,10 @@ func (e checkSkippedError) Error() string {
 	return e.summary
 }
 
-var smokeAssetPathRE = regexp.MustCompile(`(?:src|href)="([^"]+\.(?:css|ico|js|png|svg))"`)
+var (
+	smokeAssetPathRE                = regexp.MustCompile(`(?:src|href)="([^"]+\.(?:css|ico|js|png|svg))"`)
+	providerPlaceholderEnvExampleRE = regexp.MustCompile(`(?m)^\s*(?:export\s+)?(?:OPENAI_API_KEY|ANTHROPIC_API_KEY|GEMINI_API_KEY|GROQ_API_KEY)\s*=\s*\S*\.\.\.\s*$`)
+)
 
 func (r Runner) Run(ctx context.Context, defs []Definition, ids ...string) Checklist {
 	checklist := NewChecklist(defs)
@@ -131,6 +135,8 @@ func (r Runner) runAction(ctx context.Context, def Definition) (string, error) {
 		return r.runProjectOnboardingSmoke(ctx)
 	case "binary-build":
 		return r.runBinaryBuild(ctx)
+	case "release-package-smoke":
+		return r.runReleasePackageSmoke(ctx)
 	case "web-http-smoke":
 		return r.runHTTPSmoke(ctx)
 	case "web-vision-smoke":
@@ -171,6 +177,274 @@ func (r Runner) runBinaryBuild(ctx context.Context) (string, error) {
 		return buf.String(), fmt.Errorf("built binary is empty")
 	}
 	return fmt.Sprintf("built %s (%d bytes)", name, info.Size()), nil
+}
+
+func (r Runner) runReleasePackageSmoke(ctx context.Context) (string, error) {
+	dir, err := os.MkdirTemp("", "alaric-release-package-*")
+	if err != nil {
+		return "", err
+	}
+	defer os.RemoveAll(dir)
+
+	binaryPath := filepath.Join(dir, releaseBinaryName())
+	if output, err := r.buildReleaseBinary(ctx, binaryPath); err != nil {
+		return output, err
+	}
+	info, err := os.Stat(binaryPath)
+	if err != nil {
+		return "", err
+	}
+	if info.Size() == 0 {
+		return "", fmt.Errorf("built binary is empty")
+	}
+
+	cleanHome := filepath.Join(dir, "home")
+	cleanWork := filepath.Join(dir, "workspace")
+	if err := os.MkdirAll(cleanHome, 0700); err != nil {
+		return "", err
+	}
+	if err := os.MkdirAll(cleanWork, 0700); err != nil {
+		return "", err
+	}
+
+	var lines []string
+	lines = append(lines, fmt.Sprintf("built %s (%d bytes)", filepath.Base(binaryPath), info.Size()))
+	missingCtx, missingCancel := context.WithTimeout(ctx, 5*time.Second)
+	defer missingCancel()
+	missingOutput, err := runReleasePackageCommand(missingCtx, binaryPath, cleanWork, cleanHome, map[string]string{
+		"ALARIC_WEB_ADDR": freeLoopbackAddr(tcpListenFallback),
+	}, "--web")
+	if err == nil {
+		return strings.Join(append(lines, "missing provider check unexpectedly started"), "\n"), fmt.Errorf("missing provider did not fail")
+	}
+	if !releasePackageMissingProviderOK(missingOutput) {
+		return strings.Join(append(lines, vault.ScrubSecrets(missingOutput)), "\n"), fmt.Errorf("missing provider output was not actionable")
+	}
+	lines = append(lines, "missing provider -> actionable error")
+
+	configPath := filepath.Join(cleanWork, ".alaric.toml")
+	if err := os.WriteFile(configPath, []byte(releasePackageSmokeConfig()), 0600); err != nil {
+		return strings.Join(lines, "\n"), err
+	}
+
+	addr := freeLoopbackAddr(tcpListenFallback)
+	token := "release-package-smoke-token"
+	cmdCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	cmd := exec.CommandContext(cmdCtx, binaryPath, "--web")
+	cmd.Dir = cleanWork
+	cmd.Env = releasePackageEnv(cleanHome, map[string]string{
+		"ALARIC_API_TOKEN": token,
+		"ALARIC_WEB_ADDR":  addr,
+	})
+	var buf bytes.Buffer
+	cmd.Stdout = &buf
+	cmd.Stderr = &buf
+	if err := cmd.Start(); err != nil {
+		return strings.Join(lines, "\n"), err
+	}
+	defer func() {
+		cancel()
+		_ = cmd.Wait()
+	}()
+
+	baseURL := "http://" + addr
+	if err := waitForReleasePackageHTTP(ctx, baseURL, 10*time.Second); err != nil {
+		return strings.Join(append(lines, vault.ScrubSecrets(buf.String())), "\n"), err
+	}
+	lines = append(lines, "/ping -> 200")
+
+	client := r.HTTPClient
+	if client == nil {
+		client = http.DefaultClient
+	}
+	cookie, err := releasePackageAuthCookie(ctx, client, baseURL, token)
+	if err != nil {
+		return strings.Join(append(lines, vault.ScrubSecrets(buf.String())), "\n"), err
+	}
+	smoke := Runner{
+		SmokeBaseURL: baseURL,
+		SmokeCookies: []*http.Cookie{
+			cookie,
+		},
+		HTTPClient: client,
+	}
+	output, err := smoke.runHTTPSmoke(ctx)
+	if err != nil {
+		return strings.Join(append(lines, vault.ScrubSecrets(output), vault.ScrubSecrets(buf.String())), "\n"), err
+	}
+	lines = append(lines, output)
+	return strings.Join(lines, "\n"), nil
+}
+
+func (r Runner) buildReleaseBinary(ctx context.Context, outPath string) (string, error) {
+	cmd := exec.CommandContext(ctx, "go", "build", "-o", outPath, "./cmd/alaric")
+	cmd.Dir = r.WorkingDir
+	var buf bytes.Buffer
+	cmd.Stdout = &buf
+	cmd.Stderr = &buf
+	if err := cmd.Run(); err != nil {
+		if ctx.Err() != nil {
+			return buf.String(), ctx.Err()
+		}
+		return buf.String(), err
+	}
+	return buf.String(), nil
+}
+
+func releaseBinaryName() string {
+	if runtime.GOOS == "windows" {
+		return "alaric.exe"
+	}
+	return "alaric"
+}
+
+func releasePackageSmokeConfig() string {
+	return strings.Join([]string{
+		`default_provider = "openai"`,
+		``,
+		`[provider.openai]`,
+		`base_url = "http://127.0.0.1:9/v1"`,
+		`model = "gpt-4.1"`,
+		``,
+	}, "\n")
+}
+
+func releasePackageMissingProviderOK(output string) bool {
+	lower := strings.ToLower(output)
+	secretCheckText := providerPlaceholderEnvExampleRE.ReplaceAllString(output, "")
+	if vault.HasSecrets(secretCheckText) {
+		return false
+	}
+	return strings.Contains(lower, "provider") &&
+		(strings.Contains(output, "OPENAI_API_KEY") || strings.Contains(output, ".alaric.toml"))
+}
+
+const tcpListenFallback = "127.0.0.1:0"
+
+func freeLoopbackAddr(fallback string) string {
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		return fallback
+	}
+	defer ln.Close()
+	return ln.Addr().String()
+}
+
+func runReleasePackageCommand(ctx context.Context, binaryPath, workDir, homeDir string, extraEnv map[string]string, args ...string) (string, error) {
+	cmd := exec.CommandContext(ctx, binaryPath, args...)
+	cmd.Dir = workDir
+	cmd.Env = releasePackageEnv(homeDir, extraEnv)
+	var buf bytes.Buffer
+	cmd.Stdout = &buf
+	cmd.Stderr = &buf
+	err := cmd.Run()
+	if ctx.Err() != nil {
+		return buf.String(), ctx.Err()
+	}
+	return buf.String(), err
+}
+
+func releasePackageEnv(homeDir string, extra map[string]string) []string {
+	env := withoutReleasePackageSensitiveEnv(os.Environ())
+	if strings.TrimSpace(homeDir) != "" {
+		env = appendFilteredEnv(env, "HOME", homeDir)
+		env = appendFilteredEnv(env, "USERPROFILE", homeDir)
+	}
+	for key, value := range extra {
+		env = appendFilteredEnv(env, key, value)
+	}
+	return env
+}
+
+func withoutReleasePackageSensitiveEnv(env []string) []string {
+	blocked := map[string]struct{}{
+		"OPENAI_API_KEY":       {},
+		"ANTHROPIC_API_KEY":    {},
+		"GEMINI_API_KEY":       {},
+		"GROQ_API_KEY":         {},
+		"OPENROUTER_API_KEY":   {},
+		"XAI_API_KEY":          {},
+		"AZURE_OPENAI_API_KEY": {},
+		"DEEPSEEK_API_KEY":     {},
+		"MINIMAX_API_KEY":      {},
+	}
+	out := env[:0]
+	for _, item := range env {
+		key, _, ok := strings.Cut(item, "=")
+		if ok {
+			if _, deny := blocked[key]; deny {
+				continue
+			}
+		}
+		out = append(out, item)
+	}
+	return out
+}
+
+func appendFilteredEnv(env []string, key, value string) []string {
+	prefix := key + "="
+	out := env[:0]
+	for _, item := range env {
+		if !strings.HasPrefix(item, prefix) {
+			out = append(out, item)
+		}
+	}
+	return append(out, prefix+value)
+}
+
+func waitForReleasePackageHTTP(ctx context.Context, baseURL string, timeout time.Duration) error {
+	deadline := time.Now().Add(timeout)
+	var lastErr error
+	for time.Now().Before(deadline) {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, baseURL+"/ping", nil)
+		if err != nil {
+			return err
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err == nil {
+			_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1024))
+			resp.Body.Close()
+			if resp.StatusCode == http.StatusOK {
+				return nil
+			}
+			lastErr = fmt.Errorf("/ping returned HTTP %d", resp.StatusCode)
+		} else {
+			lastErr = err
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(100 * time.Millisecond):
+		}
+	}
+	if lastErr != nil {
+		return lastErr
+	}
+	return fmt.Errorf("timed out waiting for %s", baseURL)
+}
+
+func releasePackageAuthCookie(ctx context.Context, client *http.Client, baseURL, token string) (*http.Cookie, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, strings.TrimRight(baseURL, "/")+"/api/auth/session", nil)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+token)
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
+	if resp.StatusCode != http.StatusOK {
+		return nil, fmt.Errorf("/api/auth/session returned HTTP %d", resp.StatusCode)
+	}
+	for _, cookie := range resp.Cookies() {
+		if cookie.Name == "alaric_auth" && cookie.Value != "" {
+			return cookie, nil
+		}
+	}
+	return nil, fmt.Errorf("auth session did not return cookie")
 }
 
 func (r Runner) runHTTPSmoke(ctx context.Context) (string, error) {

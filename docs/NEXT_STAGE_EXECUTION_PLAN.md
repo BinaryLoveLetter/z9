@@ -259,6 +259,8 @@
 
 #### 6.3 发布包验收
 
+状态：2026-05-27 已完成第一版可重复闭环；release checklist 已接入发布包启动 smoke。
+
 - Windows 可执行文件：构建、启动、`/ping`、`/api/status`。
 - 前端 embed：确认静态资源来自最新 `frontend/dist`。
 - 配置和日志目录：首次启动不崩溃，缺配置有可读提示。
@@ -275,6 +277,27 @@
 - `cmd /c scripts\build.bat`
 - `go test -count=1 ./internal/release ./internal/app`
 - 本地 Web smoke：`/ping`、`/api/status`、登录、普通对话负向降级。
+
+执行结果：
+
+- 新增 release checklist 必选 action：`release-package-smoke`。
+- `release-package-smoke` 会在系统临时目录构建最终 `alaric` / `alaric.exe`，再用隔离 HOME 和干净工作目录启动 Web 服务。
+- 启动前先验证缺 Provider 配置时能返回可读配置提示，且不会泄露真实凭据；随后写入临时 dummy provider 配置，只验证启动和 Web 基础接口，不调用真实模型。
+- 子进程环境会移除常见 Provider API Key 环境变量，避免本机真实凭据污染发布包验收。
+- Web smoke 覆盖 `/ping`、登录 cookie、`/api/status`、首页 HTML 和抽样静态资源 200。
+- `cmd /c scripts\build.bat` 已在 Windows 环境通过；脚本生成的根目录 `alaric.exe` 为忽略产物，验收后已清理。
+
+验证结果：
+
+- `go test -count=1 ./internal/release -run "TestDefaultDefinitionsIncludeReleasePackageSmoke|TestRunnerReleasePackageSmokeStartsCleanWeb|TestReleasePackage"`
+- `go test -count=1 ./internal/release`
+- `go test -count=1 ./internal/release ./internal/app`
+- `cmd /c scripts\build.bat`
+
+剩余边界：
+
+- 本轮不做真实模型对话 smoke，避免发布包验收依赖外部账号、费用和网络质量；真实 Provider 验收仍按单独的人工/凭据验收流程执行。
+- “旧配置兼容”当前由现有配置加载测试和临时 dummy provider 启动覆盖基础路径，后续若出现具体历史配置样本，可补 fixture 回归。
 
 ## 桌面能力发布前人工留档
 

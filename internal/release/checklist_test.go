@@ -67,6 +67,19 @@ func TestDefaultDefinitionsIncludeBinaryBuild(t *testing.T) {
 	}
 }
 
+func TestDefaultDefinitionsIncludeReleasePackageSmoke(t *testing.T) {
+	def := findDefinition(DefaultDefinitions(), "release-package-smoke")
+	if def == nil {
+		t.Fatal("release-package-smoke definition missing")
+	}
+	if def.Kind != KindAction || !def.Required {
+		t.Fatalf("release-package-smoke should be a required action check: %+v", def)
+	}
+	if def.Command != "" {
+		t.Fatalf("release-package-smoke should not expose a shell command: %+v", def)
+	}
+}
+
 func TestDefaultDefinitionsIncludeProjectOnboardingSmoke(t *testing.T) {
 	def := findDefinition(DefaultDefinitions(), "project-onboarding-smoke")
 	if def == nil {

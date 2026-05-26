@@ -229,6 +229,54 @@ func TestRunnerBinaryBuildProducesArtifact(t *testing.T) {
 	}
 }
 
+func TestRunnerReleasePackageSmokeStartsCleanWeb(t *testing.T) {
+	defs := []Definition{{ID: "release-package-smoke", Title: "Release package smoke", Kind: KindAction, Description: "package smoke"}}
+	checklist := Runner{WorkingDir: repoRoot(t), Timeout: 2 * time.Minute}.Run(context.Background(), defs)
+	run := checklist.Find("release-package-smoke")
+	if run == nil {
+		t.Fatal("expected run")
+	}
+	if run.Status != StatusPassed {
+		t.Fatalf("expected release package smoke to pass, got %s summary=%q", run.Status, run.Summary)
+	}
+	for _, want := range []string{"built alaric", "missing provider -> actionable error", "/ping -> 200", "/api/status -> 200", "/ -> 200"} {
+		if !strings.Contains(run.Summary, want) {
+			t.Fatalf("expected summary to contain %q, got %q", want, run.Summary)
+		}
+	}
+	if strings.Contains(run.Summary, "release-package-smoke-token") || strings.Contains(run.Summary, "release-package-smoke-key") {
+		t.Fatalf("release package smoke summary leaked test credential: %q", run.Summary)
+	}
+}
+
+func TestReleasePackageMissingProviderOutputIsActionable(t *testing.T) {
+	output := "alaric: Provider 自动检测失败: 未检测到任何可用的 AI Provider。请设置 API Key 环境变量或创建 .alaric.toml 配置文件\n  export OPENAI_API_KEY=sk-...\n"
+	if !releasePackageMissingProviderOK(output) {
+		t.Fatalf("expected missing provider output to be accepted")
+	}
+	if !releasePackageMissingProviderOK("alaric: Provider 自动检测失败: 请创建 .alaric.toml 配置文件") {
+		t.Fatalf("expected config-file guidance to be accepted")
+	}
+	if releasePackageMissingProviderOK("alaric: api_key=real-looking-secret-value") {
+		t.Fatalf("secret-like output should not be accepted")
+	}
+}
+
+func TestReleasePackageEnvRemovesProviderSecrets(t *testing.T) {
+	env := withoutReleasePackageSensitiveEnv([]string{
+		"OPENAI_API_KEY=real-looking-secret-value",
+		"DEEPSEEK_API_KEY=real-looking-secret-value",
+		"PATH=C:\\bin",
+	})
+	joined := strings.Join(env, "\n")
+	if strings.Contains(joined, "OPENAI_API_KEY") || strings.Contains(joined, "DEEPSEEK_API_KEY") {
+		t.Fatalf("provider secrets should be removed from release package env: %q", joined)
+	}
+	if !strings.Contains(joined, "PATH=C:\\bin") {
+		t.Fatalf("non-sensitive env should be preserved: %q", joined)
+	}
+}
+
 func TestRunnerUnsupportedActionFails(t *testing.T) {
 	defs := []Definition{{ID: "unknown", Title: "Unknown", Kind: KindAction, Description: "unknown"}}
 	checklist := Runner{}.Run(context.Background(), defs)
