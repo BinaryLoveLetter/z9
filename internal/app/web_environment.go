@@ -12,12 +12,15 @@ import (
 
 func (s *webServer) handleEnvInferred(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
-	if r.Method != http.MethodGet {
+	switch r.Method {
+	case http.MethodGet:
+		profile := release.InferEnvironmentProfile(s.environmentProfileWorkingDir())
+		json.NewEncoder(w).Encode(map[string]any{"ok": true, "profile": profile})
+	case http.MethodPost:
+		s.handleEnvInferredSave(w, r)
+	default:
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
-		return
 	}
-	profile := release.InferEnvironmentProfile(s.environmentProfileWorkingDir())
-	json.NewEncoder(w).Encode(map[string]any{"ok": true, "profile": profile})
 }
 
 func (s *webServer) environmentProfileWorkingDir() string {
@@ -28,6 +31,46 @@ func (s *webServer) environmentProfileWorkingDir() string {
 		return s.app.Config.WorkingDir
 	}
 	return "."
+}
+
+func (s *webServer) handleEnvInferredSave(w http.ResponseWriter, r *http.Request) {
+	type req struct {
+		Confirm  bool   `json:"confirm"`
+		Name     string `json:"name"`
+		Activate bool   `json:"activate"`
+	}
+	var body req
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "invalid json"})
+		return
+	}
+	if !body.Confirm {
+		w.WriteHeader(http.StatusBadRequest)
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "confirm required"})
+		return
+	}
+	if s == nil || s.app == nil || s.app.DB == nil {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "db not available"})
+		return
+	}
+	workingDir := s.environmentProfileWorkingDir()
+	inferred := release.InferEnvironmentProfile(workingDir)
+	profile := inferred.ToConfirmedEnvironmentProfile(workingDir, body.Name)
+	profile.IsActive = body.Activate
+	if err := s.app.DB.SaveEnvironmentProfile(&profile); err != nil {
+		w.WriteHeader(http.StatusInternalServerError)
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": webFriendlyError(err)})
+		return
+	}
+	if body.Activate {
+		if err := s.app.ApplyEnvironmentProfile(profile.ID); err != nil {
+			w.WriteHeader(http.StatusInternalServerError)
+			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": webFriendlyError(err)})
+			return
+		}
+	}
+	json.NewEncoder(w).Encode(map[string]any{"ok": true, "id": profile.ID, "profile": profile, "inferred": inferred})
 }
 
 func (s *webServer) handleEnvProfiles(w http.ResponseWriter, r *http.Request) {

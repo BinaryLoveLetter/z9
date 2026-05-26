@@ -803,7 +803,14 @@ func TestEnvironmentProfileCRUD(t *testing.T) {
 		MaxFileSize:     50 * 1024 * 1024,
 		Timeout:         15000,
 		PackageManagers: []types.PackageManager{types.PackageManagerGo},
-		IsActive:        true,
+		Commands: []types.EnvironmentCommand{{
+			Category:   "test",
+			Label:      "Go test",
+			Command:    "go test -count=1 ./...",
+			Source:     "go.mod",
+			Confidence: "high",
+		}},
+		IsActive: true,
 	}
 	if err := database.SaveEnvironmentProfile(p1); err != nil {
 		t.Fatalf("SaveEnvironmentProfile 1 failed: %v", err)
@@ -840,6 +847,9 @@ func TestEnvironmentProfileCRUD(t *testing.T) {
 	}
 	if got.MaxFileSize != 50*1024*1024 {
 		t.Fatalf("max_file_size mismatch: %d", got.MaxFileSize)
+	}
+	if len(got.Commands) != 1 || got.Commands[0].Category != "test" || got.Commands[0].Command != "go test -count=1 ./..." {
+		t.Fatalf("commands mismatch: %#v", got.Commands)
 	}
 
 	active, err := database.GetActiveEnvironmentProfile()

@@ -477,25 +477,36 @@ const (
 	PackageManagerCargo PackageManager = "cargo"
 )
 
+// EnvironmentCommand 是环境 profile 中由用户确认后的建议命令。
+type EnvironmentCommand struct {
+	Category   string `json:"category"`
+	Label      string `json:"label"`
+	Command    string `json:"command"`
+	WorkingDir string `json:"working_dir,omitempty"`
+	Source     string `json:"source,omitempty"`
+	Confidence string `json:"confidence,omitempty"`
+}
+
 // EnvironmentProfile 可配置的运行环境配置
 type EnvironmentProfile struct {
-	ID              string           `json:"id"`
-	Name            string           `json:"name"`
-	Description     string           `json:"description,omitempty"`
-	WorkingDir      string           `json:"working_dir"`
-	SandboxLevel    SandboxLevel     `json:"sandbox_level"`
-	NetworkAllowed  bool             `json:"network_allowed"`
-	ReadablePaths   []string         `json:"readable_paths,omitempty"`
-	WritablePaths   []string         `json:"writable_paths,omitempty"`
-	DeniedPaths     []string         `json:"denied_paths,omitempty"`
-	AllowedCommands []string         `json:"allowed_commands,omitempty"`
-	DeniedCommands  []string         `json:"denied_commands,omitempty"`
-	MaxFileSize     int64            `json:"max_file_size"`
-	Timeout         int64            `json:"timeout"`
-	PackageManagers []PackageManager `json:"package_managers,omitempty"`
-	IsActive        bool             `json:"is_active"`
-	CreatedAt       time.Time        `json:"created_at"`
-	UpdatedAt       time.Time        `json:"updated_at"`
+	ID              string               `json:"id"`
+	Name            string               `json:"name"`
+	Description     string               `json:"description,omitempty"`
+	WorkingDir      string               `json:"working_dir"`
+	SandboxLevel    SandboxLevel         `json:"sandbox_level"`
+	NetworkAllowed  bool                 `json:"network_allowed"`
+	ReadablePaths   []string             `json:"readable_paths,omitempty"`
+	WritablePaths   []string             `json:"writable_paths,omitempty"`
+	DeniedPaths     []string             `json:"denied_paths,omitempty"`
+	AllowedCommands []string             `json:"allowed_commands,omitempty"`
+	DeniedCommands  []string             `json:"denied_commands,omitempty"`
+	MaxFileSize     int64                `json:"max_file_size"`
+	Timeout         int64                `json:"timeout"`
+	PackageManagers []PackageManager     `json:"package_managers,omitempty"`
+	Commands        []EnvironmentCommand `json:"commands,omitempty"`
+	IsActive        bool                 `json:"is_active"`
+	CreatedAt       time.Time            `json:"created_at"`
+	UpdatedAt       time.Time            `json:"updated_at"`
 }
 
 // SessionService 会话服务接口

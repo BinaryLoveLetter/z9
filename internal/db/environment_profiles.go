@@ -35,6 +35,7 @@ func (db *DB) SaveEnvironmentProfile(p *types.EnvironmentProfile) error {
 	allowedCmdJSON, _ := json.Marshal(p.AllowedCommands)
 	deniedCmdJSON, _ := json.Marshal(p.DeniedCommands)
 	pkgMgrJSON, _ := json.Marshal(p.PackageManagers)
+	commandsJSON, _ := json.Marshal(p.Commands)
 
 	activeInt := int64(0)
 	if p.IsActive {
@@ -46,8 +47,8 @@ func (db *DB) SaveEnvironmentProfile(p *types.EnvironmentProfile) error {
 			id, name, description, working_dir, sandbox_level, network_allowed,
 			readable_paths, writable_paths, denied_paths, allowed_commands,
 			denied_commands, max_file_size, timeout, package_managers,
-			is_active, created_at, updated_at
-		 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			commands, is_active, created_at, updated_at
+		 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		 ON CONFLICT(id) DO UPDATE SET
 		   name=excluded.name, description=excluded.description,
 		   working_dir=excluded.working_dir, sandbox_level=excluded.sandbox_level,
@@ -56,12 +57,13 @@ func (db *DB) SaveEnvironmentProfile(p *types.EnvironmentProfile) error {
 		   denied_paths=excluded.denied_paths, allowed_commands=excluded.allowed_commands,
 		   denied_commands=excluded.denied_commands, max_file_size=excluded.max_file_size,
 		   timeout=excluded.timeout, package_managers=excluded.package_managers,
+		   commands=excluded.commands,
 		   is_active=excluded.is_active, updated_at=excluded.updated_at`,
 		p.ID, p.Name, nullableString(p.Description), p.WorkingDir,
 		string(p.SandboxLevel), boolToInt(p.NetworkAllowed),
 		string(readableJSON), string(writableJSON), string(deniedJSON),
 		string(allowedCmdJSON), string(deniedCmdJSON),
-		p.MaxFileSize, p.Timeout, string(pkgMgrJSON),
+		p.MaxFileSize, p.Timeout, string(pkgMgrJSON), string(commandsJSON),
 		activeInt, now, now,
 	)
 	if err != nil {
@@ -75,7 +77,7 @@ func (db *DB) GetEnvironmentProfile(id string) (*types.EnvironmentProfile, error
 	row := db.conn.QueryRow(
 		`SELECT id, name, description, working_dir, sandbox_level, network_allowed,
 		        readable_paths, writable_paths, denied_paths, allowed_commands,
-		        denied_commands, max_file_size, timeout, package_managers,
+		        denied_commands, max_file_size, timeout, package_managers, commands,
 		        is_active, created_at, updated_at
 		 FROM environment_profiles WHERE id = ?`, id)
 	return scanEnvironmentProfile(row)
@@ -86,7 +88,7 @@ func (db *DB) ListEnvironmentProfiles() ([]types.EnvironmentProfile, error) {
 	rows, err := db.conn.Query(
 		`SELECT id, name, description, working_dir, sandbox_level, network_allowed,
 		        readable_paths, writable_paths, denied_paths, allowed_commands,
-		        denied_commands, max_file_size, timeout, package_managers,
+		        denied_commands, max_file_size, timeout, package_managers, commands,
 		        is_active, created_at, updated_at
 		 FROM environment_profiles ORDER BY created_at ASC`)
 	if err != nil {
@@ -109,7 +111,7 @@ func (db *DB) GetActiveEnvironmentProfile() (*types.EnvironmentProfile, error) {
 	row := db.conn.QueryRow(
 		`SELECT id, name, description, working_dir, sandbox_level, network_allowed,
 		        readable_paths, writable_paths, denied_paths, allowed_commands,
-		        denied_commands, max_file_size, timeout, package_managers,
+		        denied_commands, max_file_size, timeout, package_managers, commands,
 		        is_active, created_at, updated_at
 		 FROM environment_profiles WHERE is_active = 1 LIMIT 1`)
 	return scanEnvironmentProfile(row)
@@ -141,6 +143,7 @@ func scanEnvironmentProfile(scanner goalScanner) (*types.EnvironmentProfile, err
 	var readableJSON, writableJSON, deniedJSON string
 	var allowedCmdJSON, deniedCmdJSON string
 	var pkgMgrJSON string
+	var commandsJSON string
 	var isActive int64
 	var createdAt, updatedAt int64
 
@@ -149,7 +152,7 @@ func scanEnvironmentProfile(scanner goalScanner) (*types.EnvironmentProfile, err
 		&sandboxLevel, &networkAllowed,
 		&readableJSON, &writableJSON, &deniedJSON,
 		&allowedCmdJSON, &deniedCmdJSON,
-		&p.MaxFileSize, &p.Timeout, &pkgMgrJSON,
+		&p.MaxFileSize, &p.Timeout, &pkgMgrJSON, &commandsJSON,
 		&isActive, &createdAt, &updatedAt,
 	); err != nil {
 		return nil, err
@@ -170,6 +173,7 @@ func scanEnvironmentProfile(scanner goalScanner) (*types.EnvironmentProfile, err
 	json.Unmarshal([]byte(allowedCmdJSON), &p.AllowedCommands)
 	json.Unmarshal([]byte(deniedCmdJSON), &p.DeniedCommands)
 	json.Unmarshal([]byte(pkgMgrJSON), &p.PackageManagers)
+	json.Unmarshal([]byte(commandsJSON), &p.Commands)
 
 	return &p, nil
 }

@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-26。
 - 当前阶段：Release Candidate 上线验收阶段。
-- 最新完成：阶段六 6.2 环境 profile 推断模型与只读 API 已完成；项目接入 smoke 复用同一套命令推断。
+- 最新完成：阶段六 6.2 环境 profile 用户确认保存后端闭环已完成；推断命令可显式保存为 DB profile。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：阶段六 6.2 环境 profile 用户确认保存、阶段六 6.3 发布包验收、桌面发布前人工留档、i18n 逐组件替换、快捷键自定义面板。
-- 下一步建议：继续阶段六 6.2，给环境 profile 增加用户确认保存路径，或进入 6.3 发布包验收。
+- 当前剩余：阶段六 6.2 环境 profile 前端确认入口、阶段六 6.3 发布包验收、桌面发布前人工留档、i18n 逐组件替换、快捷键自定义面板。
+- 下一步建议：继续阶段六 6.2，给环境面板接入推断预览与确认保存入口，或进入 6.3 发布包验收。
 
 ## 当前计划进度
 
@@ -26,6 +26,29 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-26 - 阶段六 6.2 环境 profile 用户确认保存后端闭环
+#### Completed
+- 扩展 `types.EnvironmentProfile` 和 `environment_profiles` 表，新增用户确认后的建议命令列表 `commands`，避免把测试/构建/发布命令混进沙箱 allowlist。
+- `POST /api/environment/inferred` 现在必须携带 `confirm: true` 才会把推断结果保存为 DB profile；未确认请求返回 `400` 且不写入数据库。
+- 保存 profile 时会保留命令类别、标签、命令、相对工作目录、来源和置信度，同时生成沙箱所需的基础可执行命令 allowlist。
+- 支持 `activate: true` 时保存后立即复用现有 `ApplyEnvironmentProfile` 激活链路；默认只保存，不自动启用。
+- DB CRUD、release profile 转换和 Web API 均补充回归测试，覆盖旧 profile 兼容、新 commands 字段持久化、未确认不保存、确认保存成功。
+
+#### Verification
+- `go test -count=1 ./internal/db`
+- `go test -count=1 ./internal/release`
+- `go test -count=1 ./internal/app -run "TestHandleEnvInferred|TestHandleEnvProfilesNoDB|TestHandleReleaseChecklist|TestAutoValidationIDs"`
+- `go test -count=1 ./internal/db ./internal/release ./internal/app`
+- `$env:ANTHROPIC_API_KEY=''; $env:DEEPSEEK_API_KEY=''; go test -count=1 ./...`
+- `git diff --check`
+
+#### Current position
+- 阶段六 6.2 的后端链路已从“只读推断”推进到“用户显式确认后可保存为可复用 profile”。
+- 6.2 仍剩前端产品入口：环境面板需要显示推断预览、缺失类别和“确认保存”操作。
+
+#### Secret handling
+- 本轮只持久化命令名、相对工作目录和来源元数据；未读取或写入任何真实 API key、token、密码、cookie、Bearer value 或 private value。
 
 ### 2026-05-26 - 阶段六 6.2 环境 profile 推断模型与只读 API
 #### Completed

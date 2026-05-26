@@ -7,6 +7,8 @@ import (
 	"runtime"
 	"sort"
 	"strings"
+
+	"github.com/alaric-ai/alaric/internal/types"
 )
 
 const (
@@ -96,6 +98,115 @@ func (p EnvironmentProfile) HasCommandCategory(category string) bool {
 		}
 	}
 	return false
+}
+
+func (p EnvironmentProfile) ToConfirmedEnvironmentProfile(workingDir, name string) types.EnvironmentProfile {
+	workingDir = strings.TrimSpace(workingDir)
+	if workingDir == "" {
+		workingDir = "."
+	}
+	name = strings.TrimSpace(name)
+	if name == "" {
+		name = "推断环境 - " + p.WorkingDirName
+	}
+	return types.EnvironmentProfile{
+		Name:            name,
+		Description:     "由项目接入 smoke 推断，需由用户确认后保存。",
+		WorkingDir:      workingDir,
+		SandboxLevel:    types.SandboxLevelPlatform,
+		NetworkAllowed:  true,
+		ReadablePaths:   []string{workingDir},
+		WritablePaths:   []string{workingDir},
+		AllowedCommands: commandExecutables(p.Commands),
+		MaxFileSize:     100 * 1024 * 1024,
+		Timeout:         30000,
+		PackageManagers: environmentPackageManagers(p.PackageManagers),
+		Commands:        toTypeEnvironmentCommands(p.Commands),
+	}
+}
+
+func commandExecutables(commands []EnvironmentProfileCommand) []string {
+	var names []string
+	for _, cmd := range commands {
+		name := commandExecutable(cmd.Command)
+		if name != "" {
+			names = append(names, name)
+		}
+	}
+	return uniqueSorted(names)
+}
+
+func commandExecutable(command string) string {
+	fields := strings.Fields(strings.TrimSpace(command))
+	for i, field := range fields {
+		token := strings.Trim(field, `"'`)
+		if token == "" || token == "cd" || token == "&&" || token == "/c" || token == "-c" || strings.EqualFold(token, "-command") {
+			continue
+		}
+		if token == "cmd" || token == "sh" || token == "bash" || token == "powershell" || token == "pwsh" {
+			continue
+		}
+		if i > 0 && fields[i-1] == "cd" {
+			continue
+		}
+		token = filepath.Base(strings.ReplaceAll(token, "\\", "/"))
+		if token != "" {
+			return token
+		}
+	}
+	return ""
+}
+
+func environmentPackageManagers(values []string) []types.PackageManager {
+	var out []types.PackageManager
+	for _, value := range values {
+		switch strings.ToLower(strings.TrimSpace(value)) {
+		case string(types.PackageManagerNpm), "pnpm", "yarn":
+			out = append(out, types.PackageManagerNpm)
+		case string(types.PackageManagerPip), "python":
+			out = append(out, types.PackageManagerPip)
+		case string(types.PackageManagerGo):
+			out = append(out, types.PackageManagerGo)
+		case string(types.PackageManagerCargo):
+			out = append(out, types.PackageManagerCargo)
+		}
+	}
+	return uniquePackageManagers(out)
+}
+
+func uniquePackageManagers(values []types.PackageManager) []types.PackageManager {
+	seen := map[types.PackageManager]struct{}{}
+	var out []types.PackageManager
+	for _, value := range values {
+		if value == "" {
+			continue
+		}
+		if _, ok := seen[value]; ok {
+			continue
+		}
+		seen[value] = struct{}{}
+		out = append(out, value)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i] < out[j] })
+	return out
+}
+
+func toTypeEnvironmentCommands(commands []EnvironmentProfileCommand) []types.EnvironmentCommand {
+	out := make([]types.EnvironmentCommand, 0, len(commands))
+	for _, cmd := range commands {
+		if strings.TrimSpace(cmd.Command) == "" || strings.TrimSpace(cmd.Category) == "" {
+			continue
+		}
+		out = append(out, types.EnvironmentCommand{
+			Category:   cmd.Category,
+			Label:      cmd.Label,
+			Command:    cmd.Command,
+			WorkingDir: cmd.WorkingDir,
+			Source:     cmd.Source,
+			Confidence: cmd.Confidence,
+		})
+	}
+	return out
 }
 
 func detectedProjectCommands(workingDir string) []string {

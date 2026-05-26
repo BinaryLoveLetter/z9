@@ -115,6 +115,7 @@ func (db *DB) migrate() error {
 			max_file_size    INTEGER DEFAULT 0,
 			timeout          INTEGER DEFAULT 30000,
 			package_managers TEXT,
+			commands         TEXT,
 			is_active        INTEGER NOT NULL DEFAULT 0,
 			created_at       INTEGER NOT NULL,
 			updated_at       INTEGER NOT NULL
@@ -193,6 +194,9 @@ func (db *DB) migrate() error {
 		return err
 	}
 	if err := db.ensureColumn("session_events", "processed_at", "INTEGER"); err != nil {
+		return err
+	}
+	if err := db.ensureColumn("environment_profiles", "commands", "TEXT"); err != nil {
 		return err
 	}
 	if err := db.ensureTrigramFTSMessageColumns(); err != nil {

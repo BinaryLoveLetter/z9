@@ -87,6 +87,53 @@ func TestInferEnvironmentProfileDoesNotInventMissingCommands(t *testing.T) {
 	}
 }
 
+func TestInferredEnvironmentProfileConvertsToConfirmedProfile(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.test/app\n\ngo 1.23\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	inferred := InferEnvironmentProfile(dir)
+	confirmed := inferred.ToConfirmedEnvironmentProfile(dir, "本地确认环境")
+
+	if confirmed.Name != "本地确认环境" || confirmed.WorkingDir != dir {
+		t.Fatalf("confirmed profile mismatch: %#v", confirmed)
+	}
+	if !containsString(confirmed.AllowedCommands, "go") {
+		t.Fatalf("expected executable allowlist to include go, got %#v", confirmed.AllowedCommands)
+	}
+	if len(confirmed.Commands) == 0 || confirmed.Commands[0].Category == "" || confirmed.Commands[0].Command == "" {
+		t.Fatalf("expected confirmed command metadata, got %#v", confirmed.Commands)
+	}
+	raw, err := json.Marshal(confirmed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), "module example.test/app") {
+		t.Fatalf("confirmed profile leaked file contents: %s", raw)
+	}
+}
+
+func TestConfirmedProfileAllowsShellWrapperExecutable(t *testing.T) {
+	inferred := EnvironmentProfile{
+		WorkingDirName: "workspace",
+		Commands: []EnvironmentProfileCommand{{
+			Category: EnvironmentCommandRelease,
+			Label:    "Windows release build",
+			Command:  `cmd /c scripts\build.bat`,
+		}},
+	}
+
+	confirmed := inferred.ToConfirmedEnvironmentProfile(".", "")
+
+	if !containsString(confirmed.AllowedCommands, "build.bat") {
+		t.Fatalf("expected shell command target to be allowed, got %#v", confirmed.AllowedCommands)
+	}
+	if containsString(confirmed.AllowedCommands, "cmd") {
+		t.Fatalf("did not expect shell wrapper to replace inner command: %#v", confirmed.AllowedCommands)
+	}
+}
+
 func assertProfileCommand(t *testing.T, profile EnvironmentProfile, category, command string) {
 	t.Helper()
 	for _, got := range profile.Commands {

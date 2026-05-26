@@ -191,6 +191,79 @@ func TestHandleEnvInferredUsesConfiguredWorkingDir(t *testing.T) {
 	}
 }
 
+func TestHandleEnvInferredRequiresConfirmBeforeSave(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.test/app\n\ngo 1.23\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	srv := &webServer{app: &App{DB: database}, cfg: &config.Config{WorkingDir: dir}}
+	req := httptest.NewRequest(http.MethodPost, "/api/environment/inferred", strings.NewReader(`{"name":"未确认"}`))
+	rr := httptest.NewRecorder()
+
+	srv.handleEnvInferred(rr, req)
+
+	if rr.Code != http.StatusBadRequest {
+		t.Fatalf("expected bad request, got %d body=%s", rr.Code, rr.Body.String())
+	}
+	profiles, err := database.ListEnvironmentProfiles()
+	if err != nil {
+		t.Fatalf("list profiles: %v", err)
+	}
+	if len(profiles) != 0 {
+		t.Fatalf("expected no profile to be saved without confirm, got %#v", profiles)
+	}
+}
+
+func TestHandleEnvInferredSaveCreatesConfirmedProfile(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.test/app\n\ngo 1.23\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	srv := &webServer{app: &App{DB: database}, cfg: &config.Config{WorkingDir: dir}}
+	req := httptest.NewRequest(http.MethodPost, "/api/environment/inferred", strings.NewReader(`{"confirm":true,"name":"确认环境"}`))
+	rr := httptest.NewRecorder()
+
+	srv.handleEnvInferred(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+	var got struct {
+		OK      bool                     `json:"ok"`
+		ID      string                   `json:"id"`
+		Profile types.EnvironmentProfile `json:"profile"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if !got.OK || got.ID == "" {
+		t.Fatalf("unexpected response: %#v", got)
+	}
+	saved, err := database.GetEnvironmentProfile(got.ID)
+	if err != nil {
+		t.Fatalf("get saved profile: %v", err)
+	}
+	if saved.Name != "确认环境" || saved.WorkingDir != dir {
+		t.Fatalf("saved profile mismatch: %#v", saved)
+	}
+	if len(saved.Commands) == 0 || saved.Commands[0].Command == "" {
+		t.Fatalf("expected confirmed commands to be saved: %#v", saved.Commands)
+	}
+	if !stringSliceContains(saved.AllowedCommands, "go") {
+		t.Fatalf("expected allowed command executable to be persisted, got %#v", saved.AllowedCommands)
+	}
+}
+
 func TestHandleChronicleNoDB(t *testing.T) {
 	srv := &webServer{app: &App{}}
 	req := httptest.NewRequest(http.MethodGet, "/api/chronicle", nil)
@@ -206,6 +279,15 @@ func TestHandleChronicleNoDB(t *testing.T) {
 func releaseProfileHasCommand(profile release.EnvironmentProfile, category, command string) bool {
 	for _, got := range profile.Commands {
 		if got.Category == category && got.Command == command {
+			return true
+		}
+	}
+	return false
+}
+
+func stringSliceContains(values []string, want string) bool {
+	for _, value := range values {
+		if value == want {
 			return true
 		}
 	}
