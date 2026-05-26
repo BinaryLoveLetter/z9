@@ -47,7 +47,7 @@
 
 | ID | 任务 | 完成标准 | 建议验证 |
 |---|---|---|---|
-| PV03-P3-02A | audit export schema | 定义任务审计导出 JSON schema，不包含原始密钥、完整大文件内容或完整 shell 输出 | 单元测试校验 schema 和脱敏 |
+| PV03-P3-02A | audit export schema | 已完成第一版：从 `task.run`、`run.report`、`run.artifact` session events 生成审计包 schema，包含任务状态、最终报告、证据门禁、验证摘要、变更文件和 timeline 摘要，不包含原始密钥、完整大文件内容或完整 shell 输出 | `go test -count=1 ./internal/app -run "TestWebAuditExport"` |
 | PV03-P3-02B | 审计导出接口 | 支持按 session/run 导出审计包，包含工具、审批、验证、PR、桌面动作摘要 | Handler 测试生成导出并检查关键字段 |
 | PV03-P3-02C | 策略快照 | 每次高风险动作记录当时策略：审批模式、允许/禁止命令、敏感路径规则 | focused Go test |
 | PV03-P3-02D | 前端导出入口 | Run Details 增加审计导出按钮，只展示摘要和下载动作 | 前端 lint/build，必要时 Playwright smoke |
@@ -99,10 +99,10 @@
 
 ## 推荐执行顺序
 
-1. `PV03-P3-02A` 和 `PV03-P3-02B`：补齐审计导出，让后续外部触发和远端写入更可控。
+1. `PV03-P3-02B`：补齐审计导出接口，让后续外部触发和远端写入更可控。
 2. `PV03-P3-01A` 到 `PV03-P3-01C`：做本地 Webhook intake 和任务 dry-run。
 3. `PV03-P3-03A` 到 `PV03-P3-03C`：只做 runner interface 和 cloud stub，为未来云端化留接口。
 
 ## 第一轮建议切片
 
-下一轮建议做 `PV03-P3-02A audit export schema`。`PV03-P3-04A` 和 `PV03-P3-04B` 已完成任务开始前规划和结束前证据门禁，下一步应把这些证据沉淀为可导出的审计包 schema。
+下一轮建议做 `PV03-P3-02B 审计导出接口`。`PV03-P3-02A audit export schema` 已建立，下一步应支持按 session/run 从本地事件库导出审计包。

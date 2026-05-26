@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-27。
 - 当前阶段：v0.3 后续优化 P3 编排深化阶段。
-- 最新完成：`PV03-P3-04B evidence gate` 后端第一版；任务最终报告会检查能力计划要求的证据是否齐全。
+- 最新完成：`PV03-P3-02A audit export schema` 后端第一版；可从 session events 生成只含安全摘要的审计包。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第一批还剩 `PV03-P3-02A/B` 审计导出、`PV03-P3-01A-C` 外部触发 dry-run、`PV03-P3-03A-C` runner 抽象和 cloud stub。
-- 下一步建议：实现 `PV03-P3-02A audit export schema`，先定义不含原始密钥和大段原始输出的任务审计包契约。
+- 当前剩余：P3 第一批还剩 `PV03-P3-02B` 审计导出接口、`PV03-P3-01A-C` 外部触发 dry-run、`PV03-P3-03A-C` runner 抽象和 cloud stub。
+- 下一步建议：实现 `PV03-P3-02B` 审计导出接口，支持按 session/run 从本地事件库导出审计包。
 
 ## 当前计划进度
 
@@ -50,6 +50,21 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - PV03-P3-02A audit export schema
+#### Completed
+- 新增审计导出 schema 纯逻辑，可从 `task.run`、`run.report` 和 `run.artifact` session events 生成本地审计包。
+- 审计包包含 schema version、session/run、task run 状态链、最终报告摘要、验证摘要、证据门禁、变更文件、timeline 摘要和安全声明。
+- 导出逻辑只保留安全摘要：不包含原始工具输出、完整 shell 输出、真实密钥、cookie 或 Bearer value。
+- 补充测试覆盖 schema 生成、run id 过滤、密钥脱敏和长输出截断。
+#### Verification
+- `go test -count=1 ./internal/app -run "TestWebAuditExport"`
+- `go test -count=1 ./internal/app -run "Test(WebAuditExport|HandleSessionEvents|WebFinalReport|WebEvidenceGate|HandleStart.*Final|HandleStart.*Validation|PlanWebStart)"`
+
+#### Current position
+- `PV03-P3-02A` 已完成；下一步进入 `PV03-P3-02B` 审计导出接口。
+#### Secret handling
+- 本轮审计包 schema 只导出脱敏摘要和安全状态；未写入真实 API key、token、密码、cookie、Bearer value 或 private value。
 
 ### 2026-05-27 - PV03-P3-04B evidence gate
 #### Completed

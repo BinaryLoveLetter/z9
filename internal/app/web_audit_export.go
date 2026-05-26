@@ -1,0 +1,370 @@
+package app
+
+import (
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/alaric-ai/alaric/internal/types"
+	"github.com/alaric-ai/alaric/internal/vault"
+)
+
+const (
+	webAuditExportSchemaVersion = 1
+	webAuditTimelineLimit       = 80
+	webAuditValidationLimit     = 20
+	webAuditFileLimit           = 40
+)
+
+type webAuditExport struct {
+	SchemaVersion int               `json:"schema_version"`
+	SessionID     string            `json:"session_id"`
+	RunID         string            `json:"run_id"`
+	GeneratedAtMs int64             `json:"generated_at_ms"`
+	Summary       webAuditSummary   `json:"summary"`
+	TaskRun       []webAuditTaskRun `json:"task_run"`
+	FinalReport   map[string]any    `json:"final_report,omitempty"`
+	Timeline      []map[string]any  `json:"timeline,omitempty"`
+	Security      webAuditSecurity  `json:"security"`
+}
+
+type webAuditSummary struct {
+	Status           string `json:"status,omitempty"`
+	Intent           string `json:"intent,omitempty"`
+	ValidationStatus string `json:"validation_status,omitempty"`
+	EvidenceStatus   string `json:"evidence_status,omitempty"`
+	ChangedFiles     int    `json:"changed_files"`
+	TimelineItems    int    `json:"timeline_items"`
+}
+
+type webAuditTaskRun struct {
+	Status      string `json:"status"`
+	Message     string `json:"message,omitempty"`
+	TimestampMs int64  `json:"timestamp_ms,omitempty"`
+}
+
+type webAuditSecurity struct {
+	Redacted              bool     `json:"redacted"`
+	RawToolOutputIncluded bool     `json:"raw_tool_output_included"`
+	RawSecretIncluded     bool     `json:"raw_secret_included"`
+	Notes                 []string `json:"notes"`
+}
+
+func webAuditExportFromEvents(sessionID, runID string, events []types.SessionEvent) webAuditExport {
+	out := webAuditExport{
+		SchemaVersion: webAuditExportSchemaVersion,
+		SessionID:     truncateForWebEvent(webRuntimeLogMessage(sessionID), 120),
+		RunID:         truncateForWebEvent(webRuntimeLogMessage(runID), 120),
+		GeneratedAtMs: time.Now().UnixMilli(),
+		TaskRun:       []webAuditTaskRun{},
+		Timeline:      []map[string]any{},
+		Security: webAuditSecurity{
+			Redacted:              true,
+			RawToolOutputIncluded: false,
+			RawSecretIncluded:     false,
+			Notes: []string{
+				"Only event summaries are exported.",
+				"Raw tool output, full command output, credentials, cookies and bearer values are not included.",
+			},
+		},
+	}
+	for _, evt := range events {
+		if runID != "" && strings.TrimSpace(evt.ThreadID) != "" && strings.TrimSpace(evt.ThreadID) != runID {
+			continue
+		}
+		switch evt.Type {
+		case types.SessionEventTaskRun:
+			if item := webAuditTaskRunFromData(evt.Data); item.Status != "" {
+				out.TaskRun = append(out.TaskRun, item)
+			}
+		case types.SessionEventRunReport:
+			out.FinalReport = webAuditFinalReport(evt.Data)
+		case types.SessionEventRunArtifact:
+			out.Timeline = append(out.Timeline, webAuditTimelineItems(evt.Data)...)
+		}
+	}
+	if len(out.Timeline) > webAuditTimelineLimit {
+		out.Timeline = out.Timeline[:webAuditTimelineLimit]
+	}
+	out.Summary = webAuditSummaryFromExport(out)
+	return out
+}
+
+func webAuditTaskRunFromData(raw any) webAuditTaskRun {
+	data := webAuditMap(raw)
+	status := strings.TrimSpace(fmt.Sprint(data["status"]))
+	if status == "" || status == "<nil>" {
+		return webAuditTaskRun{}
+	}
+	item := webAuditTaskRun{Status: truncateForWebEvent(webRuntimeLogMessage(status), 60)}
+	if msg := webAuditSafeString(data["message"], 220); msg != "" {
+		item.Message = msg
+	}
+	if ts, ok := webFinalReportInt64(data["timestamp_ms"]); ok {
+		item.TimestampMs = ts
+	}
+	return item
+}
+
+func webAuditFinalReport(raw any) map[string]any {
+	data := webAuditMap(raw)
+	if len(data) == 0 {
+		return nil
+	}
+	out := map[string]any{}
+	copyAuditString(out, data, "status", 60)
+	copyAuditString(out, data, "summary", 300)
+	copyAuditString(out, data, "intent", 80)
+	copyAuditString(out, data, "intent_label", 120)
+	copyAuditInt64(out, data, "timestamp_ms")
+	copyAuditInt64(out, data, "duration_ms")
+	if validation := webAuditValidation(data["validation"]); len(validation) > 0 {
+		out["validation"] = validation
+	}
+	if gate := webAuditEvidenceGate(data["evidence_gate"]); len(gate) > 0 {
+		out["evidence_gate"] = gate
+	}
+	if files := webAuditChangedFiles(data["changed_files"]); len(files) > 0 {
+		out["changed_files"] = files
+	}
+	if risks := webAuditStringList(data["remaining_risks"], webFinalReportRiskLimit, 220); len(risks) > 0 {
+		out["remaining_risks"] = risks
+	}
+	if steps := webAuditStringList(data["next_steps"], webFinalReportRiskLimit, 220); len(steps) > 0 {
+		out["next_steps"] = steps
+	}
+	return out
+}
+
+func webAuditValidation(raw any) map[string]any {
+	data := webAuditMap(raw)
+	if len(data) == 0 {
+		return nil
+	}
+	out := map[string]any{}
+	copyAuditString(out, data, "status", 60)
+	copyAuditString(out, data, "message", 220)
+	if counts := webFinalReportCountsAny(data["counts"]); len(counts) > 0 {
+		out["counts"] = counts
+	}
+	if results := webAuditValidationResults(data["results"]); len(results) > 0 {
+		out["results"] = results
+	}
+	return out
+}
+
+func webAuditValidationResults(raw any) []map[string]any {
+	items := webAuditMapList(raw)
+	if len(items) == 0 {
+		return nil
+	}
+	out := make([]map[string]any, 0, min(len(items), webAuditValidationLimit))
+	for _, item := range items {
+		if len(out) >= webAuditValidationLimit {
+			break
+		}
+		safe := map[string]any{}
+		for _, key := range []string{"id", "title", "status", "summary"} {
+			copyAuditString(safe, item, key, 220)
+		}
+		if len(safe) > 0 {
+			out = append(out, safe)
+		}
+	}
+	return out
+}
+
+func webAuditEvidenceGate(raw any) map[string]any {
+	switch gate := raw.(type) {
+	case webEvidenceGateResult:
+		return map[string]any{
+			"status":  gate.Status,
+			"missing": append([]string(nil), gate.Missing...),
+			"items":   webAuditEvidenceGateItems(gate.Items),
+		}
+	default:
+		data := webAuditMap(raw)
+		if len(data) == 0 {
+			return nil
+		}
+		out := map[string]any{}
+		copyAuditString(out, data, "status", 60)
+		if missing := webAuditStringList(data["missing"], webAuditValidationLimit, 120); len(missing) > 0 {
+			out["missing"] = missing
+		}
+		if items := webAuditEvidenceGateItemsFromAny(data["items"]); len(items) > 0 {
+			out["items"] = items
+		}
+		return out
+	}
+}
+
+func webAuditEvidenceGateItems(items []webEvidenceGateItem) []map[string]any {
+	out := make([]map[string]any, 0, len(items))
+	for _, item := range items {
+		out = append(out, map[string]any{
+			"id":      webAuditSafeString(item.ID, 120),
+			"status":  webAuditSafeString(item.Status, 60),
+			"message": webAuditSafeString(item.Message, 180),
+		})
+	}
+	return out
+}
+
+func webAuditEvidenceGateItemsFromAny(raw any) []map[string]any {
+	items := webAuditMapList(raw)
+	out := make([]map[string]any, 0, len(items))
+	for _, item := range items {
+		safe := map[string]any{}
+		for _, key := range []string{"id", "status", "message"} {
+			copyAuditString(safe, item, key, 180)
+		}
+		if len(safe) > 0 {
+			out = append(out, safe)
+		}
+	}
+	return out
+}
+
+func webAuditChangedFiles(raw any) []map[string]any {
+	items := webAuditMapList(raw)
+	out := make([]map[string]any, 0, min(len(items), webAuditFileLimit))
+	for _, item := range items {
+		if len(out) >= webAuditFileLimit {
+			break
+		}
+		safe := map[string]any{}
+		for _, key := range []string{"path", "kind", "summary", "source"} {
+			copyAuditString(safe, item, key, 220)
+		}
+		if truncated, ok := item["truncated"].(bool); ok {
+			safe["truncated"] = truncated
+		}
+		if len(safe) > 0 {
+			out = append(out, safe)
+		}
+	}
+	return out
+}
+
+func webAuditTimelineItems(raw any) []map[string]any {
+	data := webAuditMap(raw)
+	items := webAuditMapList(data["items"])
+	out := make([]map[string]any, 0, min(len(items), webAuditTimelineLimit))
+	for _, item := range items {
+		if len(out) >= webAuditTimelineLimit {
+			break
+		}
+		safe := map[string]any{}
+		for _, key := range []string{"kind", "name", "status", "target", "summary", "call_id", "test_status", "test_command"} {
+			copyAuditString(safe, item, key, 220)
+		}
+		if isErr, ok := item["is_error"].(bool); ok {
+			safe["is_error"] = isErr
+		}
+		copyAuditInt64(safe, item, "timestamp_ms")
+		if len(safe) > 0 {
+			out = append(out, safe)
+		}
+	}
+	return out
+}
+
+func webAuditSummaryFromExport(export webAuditExport) webAuditSummary {
+	summary := webAuditSummary{
+		ChangedFiles:  len(webAuditChangedFiles(export.FinalReport["changed_files"])),
+		TimelineItems: len(export.Timeline),
+	}
+	if export.FinalReport != nil {
+		summary.Status = webAuditSafeString(export.FinalReport["status"], 60)
+		summary.Intent = webAuditSafeString(export.FinalReport["intent"], 80)
+		if validation := webAuditMap(export.FinalReport["validation"]); len(validation) > 0 {
+			summary.ValidationStatus = webAuditSafeString(validation["status"], 60)
+		}
+		if gate := webAuditMap(export.FinalReport["evidence_gate"]); len(gate) > 0 {
+			summary.EvidenceStatus = webAuditSafeString(gate["status"], 60)
+		}
+	}
+	return summary
+}
+
+func webAuditStringList(raw any, limit int, maxChars int) []string {
+	if limit <= 0 {
+		limit = webAuditValidationLimit
+	}
+	items := []any{}
+	switch v := raw.(type) {
+	case []string:
+		for _, item := range v {
+			items = append(items, item)
+		}
+	case []any:
+		items = v
+	default:
+		return nil
+	}
+	out := make([]string, 0, min(len(items), limit))
+	for _, item := range items {
+		if len(out) >= limit {
+			break
+		}
+		if text := webAuditSafeString(item, maxChars); text != "" {
+			out = append(out, text)
+		}
+	}
+	return out
+}
+
+func webAuditMap(raw any) map[string]any {
+	switch v := raw.(type) {
+	case map[string]any:
+		return v
+	default:
+		return nil
+	}
+}
+
+func webAuditMapList(raw any) []map[string]any {
+	switch v := raw.(type) {
+	case []map[string]any:
+		return v
+	case []any:
+		out := make([]map[string]any, 0, len(v))
+		for _, item := range v {
+			if m, ok := item.(map[string]any); ok {
+				out = append(out, m)
+			}
+		}
+		return out
+	default:
+		return nil
+	}
+}
+
+func copyAuditString(out map[string]any, data map[string]any, key string, limit int) {
+	if out == nil || data == nil {
+		return
+	}
+	if text := webAuditSafeString(data[key], limit); text != "" {
+		out[key] = text
+	}
+}
+
+func copyAuditInt64(out map[string]any, data map[string]any, key string) {
+	if out == nil || data == nil {
+		return
+	}
+	if ts, ok := webFinalReportInt64(data[key]); ok && ts > 0 {
+		out[key] = ts
+	}
+}
+
+func webAuditSafeString(raw any, limit int) string {
+	text := strings.TrimSpace(fmt.Sprint(raw))
+	if text == "" || text == "<nil>" {
+		return ""
+	}
+	text = vault.ScrubSecrets(text)
+	text = webRuntimeLogMessage(text)
+	return truncateForWebEvent(text, limit)
+}
