@@ -89,7 +89,7 @@
 |---|---|---|---|
 | PV03-P3-04A | capability planner | 已完成第一版：基于任务、工作区和可用能力生成能力计划，覆盖 workspace、shell、git、GitHub、desktop、vision、证据和审批建议；`/api/start` 会写入 `capability_plan` metadata，`/api/capability/plan` 可单独预览 | `go test -count=1 ./internal/app -run "Test(BuildWebCapabilityPlan|HandleCapabilityPlan|PlanWebStartAttachesCapabilityPlan|PlanWebStart)"` |
 | PV03-P3-04B | evidence gate | 已完成第一版：`final_report` 增加 `evidence_gate`，按 capability planner 要求检查 `final_report`、`validation_summary`、`git_diff`、`changed_files`、`github_status` 等证据；缺失时写入 `remaining_risks` 和 `next_steps` | `go test -count=1 ./internal/app -run "Test(WebEvidenceGate|WebFinalReport|HandleStart.*Final|HandleStart.*Validation|HandleStartRunsAutoValidation|HandleStartRetriesOnceAfterValidationFailure|PlanWebStart)"` |
-| PV03-P3-04C | 降级统一提示 | 把 Provider、GitHub、desktop、vision、automation 的不可用原因统一成可展示结构 | Go test 覆盖状态聚合 |
+| PV03-P3-04C | 降级统一提示 | 已完成第一版：`capability_plan` 新增统一 `degradations`，覆盖 GitHub、desktop、vision 和 cloud runner 的不可用原因、影响和下一步动作 | `go test -count=1 ./internal/app -run "TestBuildWebCapabilityPlan|TestHandleCapabilityPlan|TestPlanWebStartAttachesCapabilityPlan"` |
 | PV03-P3-04D | 少 UI 入口整理 | 把可自动触发的能力收敛到任务流和 Run Details，减少重复按钮或孤立入口 | 前端 lint/build 和人工 UI 复核 |
 
 ### 暂不做
@@ -104,4 +104,4 @@
 
 ## 第一轮建议切片
 
-下一轮建议做 `PV03-P3-04C 降级统一提示`。`PV03-P3-01A` 到 `PV03-P3-01D`、审计导出 schema/接口和 `PV03-P3-03A-C` runner 主线已完成，下一步应把 Provider、GitHub、desktop、vision、automation/runner 的不可用原因统一成可展示结构。
+下一轮建议做 `PV03-P3-02D 前端审计导出入口`。`PV03-P3-01A` 到 `PV03-P3-01D`、审计导出 schema/接口、`PV03-P3-03A-C` runner 主线和 `PV03-P3-04C` 降级统一提示已完成，下一步应把已完成的审计导出接口变成 Run Details 的用户可见入口。

@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-27。
 - 当前阶段：v0.3 后续优化 P3 编排深化阶段。
-- 最新完成：`PV03-P3-03C` cloud runner stub；新增明确不可用的 cloud runner，占位未来远程执行并返回结构化降级原因。
+- 最新完成：`PV03-P3-04C` 降级统一提示；capability plan 现在输出统一 `degradations`，包含不可用能力、原因、影响和下一步动作。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第一批 runner 主线已完成 `PV03-P3-03A-C`；后续还剩 `PV03-P3-02C-D` 策略快照/审计导出前端入口，以及 `PV03-P3-04C-D` 降级统一提示/少 UI 入口整理。
-- 下一步建议：实现 `PV03-P3-04C 降级统一提示`，把 Provider、GitHub、desktop、vision、automation/runner 的不可用原因统一成可展示结构。
+- 当前剩余：P3 第一批 runner 主线已完成 `PV03-P3-03A-C`，编排深化还剩 `PV03-P3-04D` 少 UI 入口整理；后续还有 `PV03-P3-02C-D` 策略快照/审计导出前端入口。
+- 下一步建议：实现 `PV03-P3-02D 前端审计导出入口` 或 `PV03-P3-04D 少 UI 入口整理`；若继续按用户可见价值优先，建议先做审计导出前端入口。
 
 ## 当前计划进度
 
@@ -50,6 +50,25 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - PV03-P3-04C 降级统一提示
+#### Completed
+- `webCapabilityPlan` 新增统一 `degradations` 数组，结构包含 `capability`、`status`、`reason`、`impact`、`next_action`。
+- GitHub、desktop、vision 和 cloud runner 不可用时会进入同一降级结构；原有 warnings 继续保留，兼容现有前端展示。
+- `runner.cloud` 默认以 `not_configured` 进入降级项，明确当前只能使用本地 runner，不误导用户以为云端执行可用。
+- 补充测试覆盖 GitHub auth/missing CLI、desktop unavailable、vision missing provider 和 cloud runner not configured。
+
+#### Verification
+- `go test -count=1 ./internal/app -run "TestBuildWebCapabilityPlan|TestHandleCapabilityPlan|TestPlanWebStartAttachesCapabilityPlan"`
+- `go test -count=1 ./internal/app -run "Test(BuildWebCapabilityPlan|HandleCapabilityPlan|PlanWebStart|HandleTrigger|HandleGitHub)"`
+- `go test -count=1 ./internal/runner`
+
+#### Current position
+- `PV03-P3-04C` 已完成；能力不可用原因已有统一后端结构。
+- 下一步建议先做 `PV03-P3-02D 前端审计导出入口`，把已完成的审计导出接口变成用户可见入口。
+
+#### Secret handling
+- 本轮只整理能力状态和降级原因，不读取、写入或记录真实 API key、token、cookie、Bearer value 或 private value。
 
 ### 2026-05-27 - PV03-P3-03C cloud runner stub
 #### Completed

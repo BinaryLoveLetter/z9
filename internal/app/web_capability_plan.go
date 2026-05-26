@@ -12,15 +12,16 @@ import (
 )
 
 type webCapabilityPlan struct {
-	Version     int                          `json:"version"`
-	TaskKind    string                       `json:"task_kind"`
-	Confidence  string                       `json:"confidence"`
-	Tools       []webCapabilityPlanTool      `json:"tools"`
-	Evidence    []string                     `json:"evidence"`
-	Approvals   []string                     `json:"approvals,omitempty"`
-	Warnings    []string                     `json:"warnings,omitempty"`
-	Status      webCapabilityPlanStatus      `json:"status"`
-	Environment webCapabilityPlanEnvironment `json:"environment"`
+	Version      int                          `json:"version"`
+	TaskKind     string                       `json:"task_kind"`
+	Confidence   string                       `json:"confidence"`
+	Tools        []webCapabilityPlanTool      `json:"tools"`
+	Evidence     []string                     `json:"evidence"`
+	Approvals    []string                     `json:"approvals,omitempty"`
+	Warnings     []string                     `json:"warnings,omitempty"`
+	Degradations []webCapabilityDegradation   `json:"degradations,omitempty"`
+	Status       webCapabilityPlanStatus      `json:"status"`
+	Environment  webCapabilityPlanEnvironment `json:"environment"`
 }
 
 type webCapabilityPlanTool struct {
@@ -35,6 +36,14 @@ type webCapabilityPlanStatus struct {
 	GitHub  string `json:"github"`
 	Vision  string `json:"vision"`
 	Desktop string `json:"desktop"`
+}
+
+type webCapabilityDegradation struct {
+	Capability string `json:"capability"`
+	Status     string `json:"status"`
+	Reason     string `json:"reason"`
+	Impact     string `json:"impact"`
+	NextAction string `json:"next_action"`
 }
 
 type webCapabilityPlanEnvironment struct {
@@ -165,18 +174,20 @@ func buildWebCapabilityPlan(ctx webCapabilityPlanContext) webCapabilityPlan {
 	if needsGitHub {
 		plan.Evidence = append(plan.Evidence, "github_status")
 		if ctx.githubStatus.State != "available" {
-			plan.Warnings = append(plan.Warnings, "GitHub capability is requested but not available: "+ctx.githubStatus.Message)
+			addDegradation(&plan, "github", nonEmpty(ctx.githubStatus.State, "unavailable"), ctx.githubStatus.Message, "GitHub 只读信息或远端 dry-run 可能不可用", githubNextAction(ctx.githubStatus.State))
 		}
 	}
 	if needsDesktop {
 		plan.Approvals = append(plan.Approvals, "desktop_input")
 		if !ctx.desktop.Available {
-			plan.Warnings = append(plan.Warnings, "Desktop capability is requested but not available: "+ctx.desktop.Error)
+			reason := nonEmpty(ctx.desktop.Error, ctx.desktop.Status)
+			addDegradation(&plan, "desktop", nonEmpty(ctx.desktop.Status, "unavailable"), reason, "桌面观察、截图或输入动作不可用", "检查当前平台和桌面权限")
 		}
 	}
 	if needsVision && !ctx.vision.SupportsImages {
-		plan.Warnings = append(plan.Warnings, "Vision capability is requested but semantic image understanding is not configured.")
+		addDegradation(&plan, "vision", nonEmpty(ctx.vision.Status, "unavailable"), "semantic image understanding is not configured", "图片只能使用低置信 fallback 或文本信息处理", "配置可用的视觉模型或改用文字描述")
 	}
+	addRunnerDegradations(&plan)
 	if needsWrite {
 		plan.Approvals = append(plan.Approvals, "file_write_review")
 	}
@@ -187,6 +198,53 @@ func buildWebCapabilityPlan(ctx webCapabilityPlanContext) webCapabilityPlan {
 	plan.Approvals = uniqueStrings(plan.Approvals)
 	plan.Warnings = uniqueStrings(plan.Warnings)
 	return plan
+}
+
+func addRunnerDegradations(plan *webCapabilityPlan) {
+	addDegradation(plan, "runner.cloud", "not_configured", "cloud runner is not configured", "云端托管任务不可用，当前只能使用本地 runner", "继续使用本地执行，或后续配置 cloud runner")
+}
+
+func addDegradation(plan *webCapabilityPlan, capability, status, reason, impact, nextAction string) {
+	if plan == nil {
+		return
+	}
+	deg := webCapabilityDegradation{
+		Capability: strings.TrimSpace(capability),
+		Status:     strings.TrimSpace(status),
+		Reason:     strings.TrimSpace(reason),
+		Impact:     strings.TrimSpace(impact),
+		NextAction: strings.TrimSpace(nextAction),
+	}
+	if deg.Capability == "" {
+		return
+	}
+	if deg.Status == "" {
+		deg.Status = "unavailable"
+	}
+	if deg.Reason == "" {
+		deg.Reason = "capability is unavailable"
+	}
+	plan.Degradations = append(plan.Degradations, deg)
+	if deg.Reason != "" {
+		plan.Warnings = append(plan.Warnings, deg.Capability+": "+deg.Reason)
+	}
+}
+
+func githubNextAction(state string) string {
+	switch state {
+	case "gh_missing":
+		return "安装 GitHub CLI 或使用手动 PR URL"
+	case "auth_missing":
+		return "运行 gh auth login 后重试"
+	case "no_remote":
+		return "配置 Git origin remote 后重试"
+	case "non_github_remote":
+		return "切换到 GitHub remote 或跳过 GitHub 能力"
+	case "not_git":
+		return "在 Git 仓库工作区中重试"
+	default:
+		return "查看 GitHub 状态并按提示修复"
+	}
 }
 
 func mapBoolMode(ok bool, trueValue, falseValue string) string {

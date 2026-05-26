@@ -56,6 +56,9 @@ func TestBuildWebCapabilityPlanForGitHubTaskWarnsWhenUnavailable(t *testing.T) {
 	if len(plan.Warnings) == 0 {
 		t.Fatal("expected unavailable GitHub warning")
 	}
+	if !hasDegradation(plan, "github", "auth_missing") {
+		t.Fatalf("expected github degradation: %#v", plan.Degradations)
+	}
 	if !containsString(plan.Approvals, "remote_write_confirm") {
 		t.Fatalf("remote write approval missing: %#v", plan.Approvals)
 	}
@@ -80,6 +83,37 @@ func TestBuildWebCapabilityPlanForDesktopAndVisionTask(t *testing.T) {
 	}
 	if !plan.Environment.HasImages {
 		t.Fatal("expected image context")
+	}
+}
+
+func TestBuildWebCapabilityPlanAddsUnifiedDegradations(t *testing.T) {
+	plan := buildWebCapabilityPlan(webCapabilityPlanContext{
+		message:      "看一下截图并读取 GitHub PR",
+		imageCount:   1,
+		workingDir:   t.TempDir(),
+		gitSummary:   webGitSummary{Branch: "main", Files: []webGitFileSummary{}},
+		githubStatus: git.GitHubStatus{State: "gh_missing", Message: "GitHub CLI is not installed."},
+		vision:       types.VisionCapabilities{Enabled: false, Status: "missing_provider", SupportsImages: false},
+		desktop:      desktop.Capabilities{Status: "desktop unavailable", Available: false, Error: "desktop automation is not available"},
+	})
+
+	for _, want := range []struct {
+		capability string
+		status     string
+	}{
+		{"github", "gh_missing"},
+		{"desktop", "desktop unavailable"},
+		{"vision", "missing_provider"},
+		{"runner.cloud", "not_configured"},
+	} {
+		if !hasDegradation(plan, want.capability, want.status) {
+			t.Fatalf("missing degradation %s/%s in %#v", want.capability, want.status, plan.Degradations)
+		}
+	}
+	for _, degradation := range plan.Degradations {
+		if degradation.Reason == "" || degradation.Impact == "" || degradation.NextAction == "" {
+			t.Fatalf("degradation missing display fields: %#v", degradation)
+		}
 	}
 }
 
@@ -151,6 +185,15 @@ func toolAvailable(plan webCapabilityPlan, id string) bool {
 func containsString(values []string, want string) bool {
 	for _, value := range values {
 		if value == want {
+			return true
+		}
+	}
+	return false
+}
+
+func hasDegradation(plan webCapabilityPlan, capability, status string) bool {
+	for _, degradation := range plan.Degradations {
+		if degradation.Capability == capability && degradation.Status == status {
 			return true
 		}
 	}
