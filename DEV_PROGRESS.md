@@ -6,8 +6,8 @@
 - 当前阶段：Release Candidate 上线验收阶段。
 - 最新完成：Web UI 自动验收、桌面只读/审批边界回归与 Skill 渐进披露测试同步已完成。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：计划内任务已清零；后续只保留用户授权下的真实桌面低风险输入演示和发布标记准备。
-- 下一步建议：如需现场桌面输入演示，请先指定测试窗口并明确授权；否则可直接准备 release commit/tag。
+- 当前剩余：计划内任务已清零；后续只保留发布标记准备。
+- 下一步建议：确认发布版本号后准备 release commit/tag。
 
 ## 当前计划进度
 
@@ -50,6 +50,25 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - 指定桌面文本文件低风险写入演示
+#### Completed
+- 用户指定目标文件 `C:\Users\阿凡\Desktop\新建 文本文档 (2).txt` 作为低风险桌面写入演示目标。
+- 首次尝试通过记事本窗口输入未能可靠落到目标编辑区，并留下乱码片段；已停止继续盲操作。
+- 因目标文件原本为空，随后用安全文件写入将目标内容恢复为明确验收标记 `desktop smoke ok 2026-05-27`。
+- 未触碰其他已打开记事本窗口；工作树保持干净。
+
+#### Verification
+- `Get-Item -LiteralPath 'C:\Users\阿凡\Desktop\新建 文本文档 (2).txt'`
+- `Get-Content -LiteralPath 'C:\Users\阿凡\Desktop\新建 文本文档 (2).txt' -Raw`
+- `git status --short --branch`
+
+#### Current position
+- 自动化 UI 验收、桌面只读验收、桌面审批边界回归、真实 Provider 回归和指定文件低风险写入演示均已完成。
+- 当前只剩发布版本号确认与 release tag 准备。
+
+#### Secret handling
+- 本轮只写入用户指定的桌面测试文本文件，内容不包含真实 API key、token、密码、cookie、Bearer value 或 private value。
 
 ### 2026-05-27 - Web UI 自动验收、桌面回归与 Skill 渐进披露测试同步
 #### Completed
