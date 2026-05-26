@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, FileText, GitBranch, Minus, Plus, RefreshCw, X } from 'lucide-react'
 import { api } from '../../services/api'
+import { useTranslation, type TranslationKey } from '../../i18n'
 import { useSettingsStore } from '../../store/settingsStore'
 import Skeleton from '../common/Skeleton'
 
@@ -24,8 +25,10 @@ interface GitDiffResponse {
 const DOC_EXTENSIONS = ['.md', '.mdx', '.txt', '.rst']
 const CONFIG_EXTENSIONS = ['.json', '.toml', '.yaml', '.yml', '.env', '.ini']
 const CODE_EXTENSIONS = ['.go', '.ts', '.tsx', '.js', '.jsx', '.css', '.scss']
+type Translate = (key: TranslationKey, fallback?: string) => string
 
 export default function ChangesTab() {
+  const { t } = useTranslation()
   const [changes, setChanges] = useState<Change[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -41,11 +44,11 @@ export default function ChangesTab() {
       const data = await api.get<{ files?: Change[] }>('/git/diff?source=all')
       setChanges(data.files || [])
     } catch (err) {
-      setError(err instanceof Error ? err.message : '加载 Git 变更失败')
+      setError(err instanceof Error ? err.message : t('changes.loadFailed'))
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [t])
 
   useEffect(() => {
     const timer = setTimeout(() => { void loadChanges() }, 0)
@@ -53,7 +56,7 @@ export default function ChangesTab() {
   }, [loadChanges])
 
   const summary = useMemo(() => buildSummary(changes), [changes])
-  const riskNotes = useMemo(() => buildRiskNotes(changes), [changes])
+  const riskNotes = useMemo(() => buildRiskNotes(changes, t), [changes, t])
 
   const showDiff = async (file: string) => {
     if (!diffEnabled) return
@@ -65,7 +68,7 @@ export default function ChangesTab() {
       if (resp.error) throw new Error(resp.error)
       setDiffContent(formatDiffResponse(resp))
     } catch {
-      setDiffContent('加载 diff 失败')
+      setDiffContent(t('changes.diffLoadFailed'))
     } finally {
       setDiffLoading(false)
     }
@@ -76,13 +79,13 @@ export default function ChangesTab() {
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <GitBranch size={14} style={{ color: 'var(--text2)' }} />
-          <span className="font-medium" style={{ color: 'var(--text)' }}>当前 Git 变更</span>
+          <span className="font-medium" style={{ color: 'var(--text)' }}>{t('changes.title')}</span>
         </div>
         <button
           type="button"
           onClick={() => void loadChanges()}
           disabled={loading}
-          title="刷新变更"
+          title={t('changes.refresh')}
           className="p-1 rounded transition-opacity disabled:opacity-40 hover:opacity-80"
           style={{ color: 'var(--text2)' }}
         >
@@ -90,7 +93,7 @@ export default function ChangesTab() {
         </button>
       </div>
       <div className="rounded p-2 leading-relaxed" style={{ color: 'var(--text2)', background: 'var(--bg3)' }}>
-        这里展示当前工作树和暂存区，不等同于单次任务证据；任务级文件和验证结果请在事件面板的 Run Details 中查看。
+        {t('changes.description')}
       </div>
 
       {loading && <Skeleton lines={2} />}
@@ -101,12 +104,12 @@ export default function ChangesTab() {
       )}
       {!loading && !error && changes.length === 0 && (
         <div className="rounded p-2" style={{ color: 'var(--text2)', background: 'var(--bg3)' }}>
-          暂无 Git 变更
+          {t('changes.empty')}
         </div>
       )}
 
       {changes.length > 0 && (
-        <ChangeSummary summary={summary} riskNotes={riskNotes} />
+        <ChangeSummary summary={summary} riskNotes={riskNotes} t={t} />
       )}
 
       <div className="space-y-1.5">
@@ -140,7 +143,7 @@ export default function ChangesTab() {
 
       {!diffEnabled && changes.length > 0 && (
         <div className="rounded p-2" style={{ color: 'var(--text2)', background: 'var(--bg3)' }}>
-          Diff 查看已在设置中关闭。
+          {t('changes.diffDisabled')}
         </div>
       )}
 
@@ -151,7 +154,7 @@ export default function ChangesTab() {
             <button
               type="button"
               onClick={() => { setDiffFile(null); setDiffContent('') }}
-              title="关闭 diff"
+              title={t('changes.closeDiff')}
               className="shrink-0 p-0.5 rounded hover:opacity-80"
               style={{ color: 'var(--text2)' }}
             >
@@ -162,7 +165,7 @@ export default function ChangesTab() {
             className="text-xs font-mono p-2 rounded overflow-x-auto max-h-60"
             style={{ background: 'var(--code-bg)', color: 'var(--text)', border: '1px solid var(--border)' }}
           >
-            {diffLoading ? '加载中...' : diffContent || '暂无 diff 内容'}
+            {diffLoading ? t('changes.loading') : diffContent || t('changes.emptyDiff')}
           </pre>
         </div>
       )}
@@ -170,19 +173,19 @@ export default function ChangesTab() {
   )
 }
 
-function ChangeSummary({ summary, riskNotes }: { summary: ChangeSummaryData; riskNotes: string[] }) {
+function ChangeSummary({ summary, riskNotes, t }: { summary: ChangeSummaryData; riskNotes: string[]; t: Translate }) {
   return (
     <div className="rounded p-2 space-y-2" style={{ background: 'var(--bg3)' }}>
       <div className="grid grid-cols-4 gap-1.5">
-        <SummaryCell label="文件" value={summary.total} color="var(--accent)" />
-        <SummaryCell label="新增" value={summary.added} color="var(--green)" />
-        <SummaryCell label="修改" value={summary.modified} color="var(--orange)" />
-        <SummaryCell label="删除" value={summary.deleted} color="var(--red)" />
+        <SummaryCell label={t('changes.files')} value={summary.total} color="var(--accent)" />
+        <SummaryCell label={t('changes.added')} value={summary.added} color="var(--green)" />
+        <SummaryCell label={t('changes.modified')} value={summary.modified} color="var(--orange)" />
+        <SummaryCell label={t('changes.deleted')} value={summary.deleted} color="var(--red)" />
       </div>
       <div className="flex items-center gap-3" style={{ color: 'var(--text2)' }}>
         <span className="flex items-center gap-0.5"><Plus size={10} />{summary.additions}</span>
         <span className="flex items-center gap-0.5"><Minus size={10} />{summary.deletions}</span>
-        <span className="flex items-center gap-1"><FileText size={10} />{summary.docs} 文档</span>
+        <span className="flex items-center gap-1"><FileText size={10} />{summary.docs} {t('changes.docs')}</span>
       </div>
       {riskNotes.length > 0 && (
         <div className="space-y-1">
@@ -230,15 +233,15 @@ function buildSummary(changes: Change[]): ChangeSummaryData {
   }, { total: 0, added: 0, modified: 0, deleted: 0, additions: 0, deletions: 0, docs: 0 })
 }
 
-function buildRiskNotes(changes: Change[]): string[] {
+function buildRiskNotes(changes: Change[], t: Translate): string[] {
   const notes: string[] = []
   const hasCode = changes.some((change) => hasExtension(change.file, CODE_EXTENSIONS))
   const hasConfig = changes.some((change) => hasExtension(change.file, CONFIG_EXTENSIONS) || change.file.includes('/config/') || change.file.includes('\\config\\'))
   const hasDocs = changes.some((change) => hasExtension(change.file, DOC_EXTENSIONS))
   const hasDeleted = changes.some((change) => change.kind === 'deleted')
-  if (hasCode && !hasDocs) notes.push('本轮包含代码变更，但未看到文档或开发记录变更。')
-  if (hasConfig) notes.push('本轮包含配置类文件，提交前建议确认默认值、兼容性和密钥边界。')
-  if (hasDeleted) notes.push('本轮包含删除文件，提交前建议确认没有误删运行依赖。')
+  if (hasCode && !hasDocs) notes.push(t('changes.riskCodeNoDocs'))
+  if (hasConfig) notes.push(t('changes.riskConfig'))
+  if (hasDeleted) notes.push(t('changes.riskDeleted'))
   return notes.slice(0, 3)
 }
 

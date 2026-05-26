@@ -1,5 +1,6 @@
 import { CheckCircle, Clock, Play, Rocket, XCircle } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
+import { useTranslation, type Locale, type TranslationKey } from '../../../i18n'
 import type { ReleaseRun, ReleaseStatus } from '../../../types/release'
 
 interface ReleaseChecklistPanelProps {
@@ -9,20 +10,23 @@ interface ReleaseChecklistPanelProps {
   onRunOne: (id: string) => void
 }
 
+type Translate = (key: TranslationKey, fallback?: string) => string
+
 export default function ReleaseChecklistPanel({ runs, runningId, onRunAll, onRunOne }: ReleaseChecklistPanelProps) {
+  const { t, locale } = useTranslation()
   const counts = runs.reduce<Record<ReleaseStatus, number>>((acc, run) => {
     acc[run.status] += 1
     return acc
   }, { pending: 0, running: 0, passed: 0, failed: 0, skipped: 0 })
   const failedRuns = runs.filter((run) => run.status === 'failed')
-  const nextStep = releaseNextStep(counts, runningId, runs.length)
+  const nextStep = releaseNextStep(counts, runningId, runs.length, t)
 
   return (
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 font-medium" style={{ color: 'var(--text)' }}>
           <Rocket size={12} />
-          发布检查
+          {t('release.title')}
         </div>
         <button
           type="button"
@@ -31,16 +35,16 @@ export default function ReleaseChecklistPanel({ runs, runningId, onRunAll, onRun
           className="flex items-center gap-1 text-xs px-2 py-0.5 rounded transition-opacity disabled:opacity-60"
           style={{ background: runningId ? 'var(--bg3)' : 'var(--accent)', color: runningId ? 'var(--text2)' : '#fff' }}
         >
-          <Play size={10} />{runningId === 'all' ? '运行中' : '全部运行'}
+          <Play size={10} />{runningId === 'all' ? t('release.running') : t('release.runAll')}
         </button>
       </div>
 
       <div className="rounded p-2 space-y-2" style={{ background: 'var(--bg3)' }}>
         <div className="grid grid-cols-4 gap-1.5">
-          <CountBadge label="待运行" value={counts.pending} />
-          <CountBadge label="通过" value={counts.passed} color="var(--green)" />
-          <CountBadge label="失败" value={counts.failed} color="var(--red)" />
-          <CountBadge label="跳过" value={counts.skipped} />
+          <CountBadge label={t('release.pending')} value={counts.pending} />
+          <CountBadge label={t('release.passed')} value={counts.passed} color="var(--green)" />
+          <CountBadge label={t('release.failed')} value={counts.failed} color="var(--red)" />
+          <CountBadge label={t('release.skipped')} value={counts.skipped} />
         </div>
         <div style={{ color: counts.failed > 0 ? 'var(--orange)' : 'var(--text2)', fontSize: 11 }}>
           {nextStep}
@@ -51,7 +55,7 @@ export default function ReleaseChecklistPanel({ runs, runningId, onRunAll, onRun
         <div className="rounded p-2 space-y-1.5" style={{ background: 'var(--bg3)' }}>
           <div className="flex items-center gap-1.5 font-medium" style={{ color: 'var(--red)' }}>
             <XCircle size={12} />
-            失败项优先处理
+            {t('release.failedFirst')}
           </div>
           {failedRuns.slice(0, 3).map((run) => (
             <div key={run.definition.id} className="rounded p-1.5" style={{ background: 'var(--bg)' }}>
@@ -66,7 +70,7 @@ export default function ReleaseChecklistPanel({ runs, runningId, onRunAll, onRun
 
       {runs.length === 0 ? (
         <div className="rounded p-2" style={{ color: 'var(--text2)', background: 'var(--bg3)' }}>
-          暂无发布检查清单
+          {t('release.empty')}
         </div>
       ) : (
         <div className="space-y-1">
@@ -76,6 +80,8 @@ export default function ReleaseChecklistPanel({ runs, runningId, onRunAll, onRun
               run={run}
               running={runningId === run.definition.id}
               disabled={runningId !== ''}
+              t={t}
+              locale={locale}
               onRun={() => onRunOne(run.definition.id)}
             />
           ))}
@@ -85,9 +91,9 @@ export default function ReleaseChecklistPanel({ runs, runningId, onRunAll, onRun
   )
 }
 
-function ReleaseCheckRow({ run, running, disabled, onRun }: { run: ReleaseRun; running: boolean; disabled: boolean; onRun: () => void }) {
-  const { color, Icon, label } = releaseStatusMeta(running ? 'running' : run.status)
-  const meta = releaseRunMeta(run, running)
+function ReleaseCheckRow({ run, running, disabled, t, locale, onRun }: { run: ReleaseRun; running: boolean; disabled: boolean; t: Translate; locale: Locale; onRun: () => void }) {
+  const { color, Icon, label } = releaseStatusMeta(running ? 'running' : run.status, t)
+  const meta = releaseRunMeta(run, running, t, locale)
   return (
     <div className="rounded p-2" style={{ background: 'var(--bg3)' }}>
       <div className="flex items-start gap-2">
@@ -113,12 +119,12 @@ function ReleaseCheckRow({ run, running, disabled, onRun }: { run: ReleaseRun; r
           className="px-1.5 py-0.5 rounded text-xs shrink-0 transition-opacity disabled:opacity-60"
           style={{ background: 'var(--bg)', color: disabled ? 'var(--text2)' : 'var(--accent)' }}
         >
-          运行
+          {t('release.run')}
         </button>
       </div>
       {run.summary && (
         <details className="mt-1.5">
-          <summary className="cursor-pointer" style={{ color: 'var(--text2)', fontSize: 10 }}>摘要</summary>
+          <summary className="cursor-pointer" style={{ color: 'var(--text2)', fontSize: 10 }}>{t('release.summary')}</summary>
           <pre className="mt-1 p-1.5 rounded overflow-x-auto" style={{ background: 'var(--bg)', color: 'var(--text2)', maxHeight: 120, fontSize: 10 }}>{run.summary}</pre>
         </details>
       )}
@@ -126,22 +132,22 @@ function ReleaseCheckRow({ run, running, disabled, onRun }: { run: ReleaseRun; r
   )
 }
 
-function releaseNextStep(counts: Record<ReleaseStatus, number>, runningId: string, total: number): string {
-  if (runningId) return '检查正在运行，等待结果后再处理失败项。'
-  if (total === 0) return '当前没有可运行的发布检查。'
-  if (counts.failed > 0) return '先处理失败项，再重新运行对应检查或全量检查。'
-  if (counts.pending > 0) return '还有未运行检查，建议先运行全部检查形成完整结论。'
-  if (counts.running > 0) return '还有检查未结束，等待结果汇总。'
-  if (counts.passed > 0 && counts.skipped === 0) return '全部检查已通过，可以进入最终人工复核。'
-  return '存在跳过项，提交前建议确认跳过原因是否可接受。'
+function releaseNextStep(counts: Record<ReleaseStatus, number>, runningId: string, total: number, t: Translate): string {
+  if (runningId) return t('release.next.running')
+  if (total === 0) return t('release.next.none')
+  if (counts.failed > 0) return t('release.next.failed')
+  if (counts.pending > 0) return t('release.next.pending')
+  if (counts.running > 0) return t('release.next.unfinished')
+  if (counts.passed > 0 && counts.skipped === 0) return t('release.next.passed')
+  return t('release.next.skipped')
 }
 
-function releaseRunMeta(run: ReleaseRun, running: boolean): string {
-  if (running) return '正在运行...'
+function releaseRunMeta(run: ReleaseRun, running: boolean, t: Translate, locale: Locale): string {
+  if (running) return t('release.running')
   if (run.status === 'pending') return ''
   const parts: string[] = []
   if (run.duration > 0) parts.push(formatDuration(run.duration))
-  const finished = formatFinishedAt(run.finished_at)
+  const finished = formatFinishedAt(run.finished_at, locale)
   if (finished) parts.push(finished)
   return parts.join(' / ')
 }
@@ -160,11 +166,11 @@ function formatDuration(nanos: number): string {
   return `${Math.floor(seconds / 60)}m ${Math.round(seconds % 60)}s`
 }
 
-function formatFinishedAt(value?: string): string {
+function formatFinishedAt(value: string | undefined, locale: Locale): string {
   if (!value) return ''
   const date = new Date(value)
   if (Number.isNaN(date.getTime())) return ''
-  return date.toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
+  return date.toLocaleTimeString(locale === 'en' ? 'en-US' : 'zh-CN', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
 }
 
 function CountBadge({ label, value, color = 'var(--text2)' }: { label: string; value: number; color?: string }) {
@@ -176,12 +182,12 @@ function CountBadge({ label, value, color = 'var(--text2)' }: { label: string; v
   )
 }
 
-function releaseStatusMeta(status: ReleaseStatus): { color: string; label: string; Icon: LucideIcon } {
+function releaseStatusMeta(status: ReleaseStatus, t: Translate): { color: string; label: string; Icon: LucideIcon } {
   switch (status) {
-    case 'passed': return { color: 'var(--green)', label: '通过', Icon: CheckCircle }
-    case 'failed': return { color: 'var(--red)', label: '失败', Icon: XCircle }
-    case 'running': return { color: 'var(--accent)', label: '运行中', Icon: Clock }
-    case 'skipped': return { color: 'var(--text2)', label: '跳过', Icon: Clock }
-    default: return { color: 'var(--text2)', label: '待运行', Icon: Clock }
+    case 'passed': return { color: 'var(--green)', label: t('release.passed'), Icon: CheckCircle }
+    case 'failed': return { color: 'var(--red)', label: t('release.failed'), Icon: XCircle }
+    case 'running': return { color: 'var(--accent)', label: t('release.running'), Icon: Clock }
+    case 'skipped': return { color: 'var(--text2)', label: t('release.skipped'), Icon: Clock }
+    default: return { color: 'var(--text2)', label: t('release.pending'), Icon: Clock }
   }
 }

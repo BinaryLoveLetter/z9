@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Activity, AlertCircle, CheckCircle2, ChevronDown, ChevronRight, FileText, MessageSquare, RefreshCw, RotateCcw, Wrench, XCircle, Zap } from 'lucide-react'
 import { api } from '../../services/api'
+import { useTranslation, type TranslationKey } from '../../i18n'
 import Skeleton from '../common/Skeleton'
 
 import { useSessionStore } from '../../store/sessionStore'
@@ -44,7 +45,10 @@ interface RunDetails {
   report?: FinalReportData
 }
 
+type Translate = (key: TranslationKey, fallback?: string) => string
+
 export default function EventsTab() {
+  const { t } = useTranslation()
   const [events, setEvents] = useState<SessionEvent[]>([])
   const [loading, setLoading] = useState(false)
   const [expandedRun, setExpandedRun] = useState<string | null | undefined>(undefined)
@@ -93,12 +97,12 @@ export default function EventsTab() {
   return (
     <div className="p-2 space-y-3 text-xs">
       <div className="flex items-center justify-between gap-2">
-        <div className="font-medium" style={{ color: 'var(--text)' }}>事件时间线</div>
+        <div className="font-medium" style={{ color: 'var(--text)' }}>{t('events.title')}</div>
         <button
           type="button"
           onClick={() => void loadEvents()}
           disabled={loading || !sid}
-          title="刷新事件"
+          title={t('events.refresh')}
           className="p-1 rounded transition-opacity disabled:opacity-40 hover:opacity-80"
           style={{ color: 'var(--text2)' }}
         >
@@ -112,6 +116,7 @@ export default function EventsTab() {
             <RunDetailsCard
               key={run.runId}
               run={run}
+              t={t}
               expanded={visibleExpandedRun === run.runId}
               onToggle={() => setExpandedRun(visibleExpandedRun === run.runId ? null : run.runId)}
             />
@@ -119,13 +124,13 @@ export default function EventsTab() {
         </div>
       )}
       {!loading && events.length === 0 && (
-        <div className="text-xs" style={{ color: 'var(--text2)' }}>暂无事件</div>
+        <div className="text-xs" style={{ color: 'var(--text2)' }}>{t('events.empty')}</div>
       )}
       <div className="space-y-1">
         {events.slice(0, 30).map((evt) => (
           <div key={evt.id} className="flex items-center gap-2 px-2 py-1 rounded text-xs" style={{ background: 'var(--bg3)' }}>
             {eventIcon(evt.type)}
-            <span className="flex-1 truncate" style={{ color: 'var(--text2)' }}>{eventSummary(evt)}</span>
+            <span className="flex-1 truncate" style={{ color: 'var(--text2)' }}>{eventSummary(evt, t)}</span>
             <span className="shrink-0" style={{ color: 'var(--text2)', fontFamily: 'var(--font-mono)', fontSize: '10px' }}>
               #{evt.position}
             </span>
@@ -136,7 +141,7 @@ export default function EventsTab() {
   )
 }
 
-function RunDetailsCard({ run, expanded, onToggle }: { run: RunDetails; expanded: boolean; onToggle: () => void }) {
+function RunDetailsCard({ run, t, expanded, onToggle }: { run: RunDetails; t: Translate; expanded: boolean; onToggle: () => void }) {
   const report = run.report
   const validation = report?.validation
   const latest = run.taskEvents[run.taskEvents.length - 1]
@@ -144,7 +149,7 @@ function RunDetailsCard({ run, expanded, onToggle }: { run: RunDetails; expanded
   const nextSteps = report?.next_steps || []
   const changedFiles = report?.changed_files || []
   const results = validation?.results || []
-  const validationCounts = validationCountsSummary(validation?.counts)
+  const validationCounts = validationCountsSummary(validation?.counts, t)
 
   return (
     <div className="rounded overflow-hidden" style={{ background: 'var(--bg3)', border: '1px solid var(--border)' }}>
@@ -156,10 +161,10 @@ function RunDetailsCard({ run, expanded, onToggle }: { run: RunDetails; expanded
         {expanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
         {statusIcon(run.latestStatus)}
         <span className="flex-1 min-w-0 truncate" style={{ color: 'var(--text)' }}>
-          {report?.summary || latest?.message || statusLabel(run.latestStatus)}
+          {report?.summary || latest?.message || statusLabel(run.latestStatus, t)}
         </span>
         <span className="shrink-0 rounded px-1.5 py-0.5" style={{ color: statusColor(run.latestStatus), background: 'var(--bg)' }}>
-          {statusLabel(run.latestStatus)}
+          {statusLabel(run.latestStatus, t)}
         </span>
       </button>
 
@@ -175,7 +180,7 @@ function RunDetailsCard({ run, expanded, onToggle }: { run: RunDetails; expanded
           <div className="flex flex-wrap gap-1">
             {run.taskEvents.map((item, index) => (
               <span key={`${item.status}-${index}`} className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg)', color: statusColor(item.status || '') }}>
-                {statusLabel(item.status || '')}
+                {statusLabel(item.status || '', t)}
               </span>
             ))}
           </div>
@@ -183,8 +188,8 @@ function RunDetailsCard({ run, expanded, onToggle }: { run: RunDetails; expanded
           {validation && (
             <div className="rounded p-2 space-y-1.5" style={{ background: 'var(--bg)' }}>
               <div className="flex items-center justify-between">
-                <span style={{ color: 'var(--text)' }}>验证</span>
-                <span style={{ color: statusColor(validation.status || '') }}>{validationLabel(validation.status || '')}</span>
+                <span style={{ color: 'var(--text)' }}>{t('events.validation')}</span>
+                <span style={{ color: statusColor(validation.status || '') }}>{validationLabel(validation.status || '', t)}</span>
               </div>
               {validationCounts && (
                 <div className="rounded px-1.5 py-1" style={{ background: 'var(--bg2)', color: 'var(--text2)' }}>
@@ -200,7 +205,7 @@ function RunDetailsCard({ run, expanded, onToggle }: { run: RunDetails; expanded
                 <div key={item.id || item.title} className="rounded px-1.5 py-1.5 space-y-1" style={{ background: 'var(--bg2)' }}>
                   <div className="flex items-start gap-2">
                     <span className="flex-1 min-w-0 break-words" style={{ color: 'var(--text)' }}>{item.title || item.id}</span>
-                    <span className="shrink-0" style={{ color: statusColor(item.status || '') }}>{validationLabel(item.status || '')}</span>
+                    <span className="shrink-0" style={{ color: statusColor(item.status || '') }}>{validationLabel(item.status || '', t)}</span>
                   </div>
                   {item.command && (
                     <div className="font-mono break-words" style={{ color: 'var(--text2)', fontSize: '10px' }}>
@@ -215,14 +220,14 @@ function RunDetailsCard({ run, expanded, onToggle }: { run: RunDetails; expanded
                 </div>
               ))}
               {results.length > 4 && (
-                <div style={{ color: 'var(--text2)' }}>还有 {results.length - 4} 项验证结果未展开</div>
+                <div style={{ color: 'var(--text2)' }}>{remainingText(results.length - 4, 'events.moreValidation', t)}</div>
               )}
             </div>
           )}
 
           {changedFiles.length > 0 && (
             <div className="space-y-1">
-              <div style={{ color: 'var(--text)' }}>文件</div>
+              <div style={{ color: 'var(--text)' }}>{t('events.files')}</div>
               {changedFiles.slice(0, 6).map((file) => (
                 <div key={file.path} className="rounded px-1.5 py-1.5 space-y-1" style={{ background: 'var(--bg)' }}>
                   <div className="flex items-start gap-2">
@@ -231,7 +236,7 @@ function RunDetailsCard({ run, expanded, onToggle }: { run: RunDetails; expanded
                     </span>
                     {(file.kind || file.truncated) && (
                       <span className="shrink-0 rounded px-1 py-0.5" style={{ background: 'var(--bg2)', color: 'var(--text2)', fontSize: '10px' }}>
-                        {fileKindLabel(file.kind)}{file.truncated ? ' / 已截断' : ''}
+                        {fileKindLabel(file.kind, t)}{file.truncated ? ` / ${t('events.truncated')}` : ''}
                       </span>
                     )}
                   </div>
@@ -243,14 +248,14 @@ function RunDetailsCard({ run, expanded, onToggle }: { run: RunDetails; expanded
                 </div>
               ))}
               {changedFiles.length > 6 && (
-                <div style={{ color: 'var(--text2)' }}>还有 {changedFiles.length - 6} 个文件未展开</div>
+                <div style={{ color: 'var(--text2)' }}>{remainingText(changedFiles.length - 6, 'events.moreFiles', t)}</div>
               )}
             </div>
           )}
 
           {risks.length > 0 && (
             <div className="space-y-1">
-              <div style={{ color: 'var(--text)' }}>风险</div>
+              <div style={{ color: 'var(--text)' }}>{t('events.risks')}</div>
               {risks.slice(0, 3).map((risk) => (
                 <div key={risk} className="flex items-start gap-1.5" style={{ color: 'var(--orange)' }}>
                   <AlertCircle size={11} className="shrink-0 mt-0.5" />
@@ -262,7 +267,7 @@ function RunDetailsCard({ run, expanded, onToggle }: { run: RunDetails; expanded
 
           {nextSteps.length > 0 && (
             <div className="space-y-1">
-              <div style={{ color: 'var(--text)' }}>下一步</div>
+              <div style={{ color: 'var(--text)' }}>{t('events.nextSteps')}</div>
               {nextSteps.slice(0, 2).map((step) => (
                 <div key={step} className="rounded px-1.5 py-1" style={{ background: 'var(--bg)' }}>{step}</div>
               ))}
@@ -296,15 +301,15 @@ function buildRunDetails(events: SessionEvent[]): RunDetails[] {
   return Array.from(runs.values()).reverse()
 }
 
-function eventSummary(evt: SessionEvent) {
+function eventSummary(evt: SessionEvent, t: Translate) {
   const data = asRecord(evt.data)
   if (evt.type === 'task.run') {
-    return `${statusLabel(stringValue(data.status))}${data.message ? `：${stringValue(data.message)}` : ''}`
+    return `${statusLabel(stringValue(data.status), t)}${data.message ? `: ${stringValue(data.message)}` : ''}`
   }
-  if (evt.type === 'run.report') return stringValue(data.summary) || '最终报告'
+  if (evt.type === 'run.report') return stringValue(data.summary) || t('events.finalReport')
   if (data.summary) return stringValue(data.summary)
   if (data.message) return stringValue(data.message)
-  if (data.status) return `${evt.type}：${stringValue(data.status)}`
+  if (data.status) return `${evt.type}: ${stringValue(data.status)}`
   return evt.type
 }
 
@@ -322,34 +327,35 @@ function statusIcon(status: string) {
   }
 }
 
-function statusLabel(status: string) {
+function statusLabel(status: string, t: Translate) {
   switch (status) {
-    case 'planning': return '规划'
-    case 'executing': return '执行'
-    case 'validating': return '验证'
-    case 'retrying': return '重试'
-    case 'done': return '完成'
-    case 'failed': return '失败'
-    case 'aborted': return '中止'
-    case 'passed': return '通过'
-    case 'skipped': return '跳过'
-    case 'not_run': return '未验证'
-    default: return status || '未知'
+    case 'planning': return t('status.planning')
+    case 'executing': return t('status.executing')
+    case 'validating': return t('status.validating')
+    case 'retrying': return t('status.retrying')
+    case 'done': return t('status.done')
+    case 'failed': return t('status.failed')
+    case 'aborted': return t('status.aborted')
+    case 'passed': return t('status.passed')
+    case 'skipped': return t('status.skipped')
+    case 'not_run': return t('status.notRun')
+    case 'pending': return t('status.pending')
+    default: return status || t('status.unknown')
   }
 }
 
-function validationLabel(status: string) {
-  return statusLabel(status)
+function validationLabel(status: string, t: Translate) {
+  return statusLabel(status, t)
 }
 
-function validationCountsSummary(counts?: Record<string, number>) {
+function validationCountsSummary(counts: Record<string, number> | undefined, t: Translate) {
   if (!counts) return ''
   const parts = [
-    ['passed', '通过'],
-    ['failed', '失败'],
-    ['running', '运行中'],
-    ['pending', '等待'],
-    ['skipped', '跳过'],
+    ['passed', t('status.passed')],
+    ['failed', t('status.failed')],
+    ['running', t('status.running')],
+    ['pending', t('status.pending')],
+    ['skipped', t('status.skipped')],
   ]
     .map(([key, label]) => {
       const value = counts[key]
@@ -359,27 +365,32 @@ function validationCountsSummary(counts?: Record<string, number>) {
   return parts.join(' / ')
 }
 
-function fileKindLabel(kind?: string) {
+function fileKindLabel(kind: string | undefined, t: Translate) {
   switch (kind) {
     case 'create':
     case 'created':
     case 'added':
-      return '新增'
+      return t('file.kind.create')
     case 'delete':
     case 'deleted':
     case 'removed':
-      return '删除'
+      return t('file.kind.delete')
     case 'rename':
     case 'renamed':
-      return '重命名'
+      return t('file.kind.rename')
     case 'modify':
     case 'modified':
     case 'update':
     case 'updated':
-      return '修改'
+      return t('file.kind.modify')
     default:
-      return kind || '变更'
+      return kind || t('file.kind.change')
   }
+}
+
+function remainingText(count: number, key: TranslationKey, t: Translate) {
+  const template = t(key)
+  return template.includes('{count}') ? template.replace('{count}', String(count)) : `${count} ${template}`
 }
 
 function statusColor(status: string) {

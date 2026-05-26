@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-27。
 - 当前阶段：Release Candidate 上线验收阶段。
-- 最新完成：i18n 深层面板第二批已完成；运行、Desktop、Vision、Goal 状态面板接入翻译。
+- 最新完成：i18n 深层面板第三批已完成；Changes、Events、Release 证据与发布面板接入翻译。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
 - 当前剩余：i18n 其它深层面板逐组件替换、快捷键自定义面板。
-- 下一步建议：继续处理 Changes / Events / Release 等 Inspector 面板 i18n，或进入快捷键自定义面板的最小产品闭环。
+- 下一步建议：继续处理 Memory / MCP / Automation / Environment / Agents 等 Inspector 面板 i18n，或进入快捷键自定义面板的最小产品闭环。
 
 ## 当前计划进度
 
@@ -50,6 +50,26 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - i18n 深层面板第三批：证据与发布面板
+#### Completed
+- ChangesTab 接入 `changes.*` 翻译 key，Git 变更标题、刷新按钮、说明、空状态、Diff 状态、摘要统计和风险提示可随语言切换。
+- EventsTab 接入 `events.*`、`status.*` 和 `file.kind.*` 翻译 key，事件标题、Run Details 状态、验证结果、文件类型、风险、下一步和截断提示可翻译。
+- ReleaseChecklistPanel 接入 `release.*` 翻译 key，发布检查标题、运行按钮、状态计数、失败优先提示、空状态、摘要和下一步建议可翻译。
+- 发布检查完成时间格式跟随当前语言使用 `zh-CN` 或 `en-US`，避免英文界面继续使用中文时间格式。
+- 修正中文 `status.running` 为“运行中”，并把事件列表“还有 N 项/个未展开”改为中英文模板。
+
+#### Verification
+- `npm run lint`
+- `npm run build:embed`
+
+#### Current position
+- i18n 已覆盖高频主入口、运行观测面板、证据面板和发布检查面板。
+- 当前剩余 i18n 范围：Memory、MCP、Automation、Environment、Agents 等更深层 Inspector 面板，以及终端、工作区编辑器和若干运行时提示。
+- 当前计划内另一个剩余任务：快捷键自定义面板。
+
+#### Secret handling
+- 本轮只修改前端文案、翻译 key 和开发记录，未写入任何真实 API key、token、密码、cookie、Bearer value 或 private value。
 
 ### 2026-05-27 - i18n 深层面板第二批：运行观测面板
 #### Completed
