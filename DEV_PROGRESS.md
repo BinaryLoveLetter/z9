@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-27。
 - 当前阶段：Release Candidate 上线验收阶段。
-- 最新完成：上线前最终本地门禁与 Web smoke 复核已完成。
+- 最新完成：真实 Provider 普通对话与只读小型任务回归已完成。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：计划内任务已清零；后续只保留真实 Provider 小任务回归、人工 UI/桌面验收和发布标记准备。
-- 下一步建议：用有效真实 Provider 凭据执行普通对话与小型真实任务回归；通过后准备 release commit/tag。
+- 当前剩余：计划内任务已清零；后续只保留人工 UI/桌面验收和发布标记准备。
+- 下一步建议：执行人工 UI/桌面验收；通过后准备 release commit/tag。
 
 ## 当前计划进度
 
@@ -50,6 +50,24 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - 真实 Provider 普通对话与只读小型任务回归
+#### Completed
+- 使用有效 `DEEPSEEK_API_KEY` 环境变量和 `deepseek-v4-flash` 模型完成真实 Provider 普通对话回归。
+- 使用同一真实 Provider 完成只读小型项目任务回归：检查当前仓库状态和进度文档，禁止修改文件，并输出当前阶段、下一步建议和阻塞判断。
+- 回归过程中未修改工作树，`git status --short --branch` 保持干净。
+
+#### Verification
+- `go run ./cmd/alaric --model deepseek-v4-flash --run "请只用一句中文回复：真实 Provider 普通对话回归通过。"`
+- `go run ./cmd/alaric --model deepseek-v4-flash --run "只读回归任务：请检查当前仓库状态和已有进度文档，禁止修改任何文件。用三条中文要点回答：当前阶段、下一步建议、是否发现阻塞。"`
+- `git status --short --branch`
+
+#### Current position
+- 计划内任务、最终本地门禁、Web smoke 和真实 Provider 小任务回归均已完成。
+- 下一步只剩人工 UI/桌面验收和发布标记准备。
+
+#### Secret handling
+- 本轮真实 Provider 凭据只通过当前进程环境变量使用；文档、仓库、日志和提交记录均未写入真实 API key、token、密码、cookie、Bearer value 或 private value。
 
 ### 2026-05-27 - 上线前最终本地门禁与 Web smoke 复核
 #### Completed
