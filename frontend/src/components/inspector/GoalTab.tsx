@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { CheckCircle, Circle, Clock } from 'lucide-react'
 import { api } from '../../services/api'
 import Skeleton from '../common/Skeleton'
+import { useTranslation } from '../../i18n'
 
 interface Goal {
   id: string
@@ -13,6 +14,7 @@ interface Goal {
 }
 
 export default function GoalTab() {
+  const { t } = useTranslation()
   const [goals, setGoals] = useState<Goal[]>([])
   const [loading, setLoading] = useState(false)
 
@@ -37,10 +39,10 @@ export default function GoalTab() {
 
   return (
     <div className="p-2">
-      <div className="text-xs font-medium mb-2" style={{ color: 'var(--text)' }}>Goal 进度</div>
+      <div className="text-xs font-medium mb-2" style={{ color: 'var(--text)' }}>{t('goal.progress')}</div>
       {loading && <Skeleton lines={2} />}
       {!loading && goals.length === 0 && (
-        <div className="text-xs" style={{ color: 'var(--text2)' }}>暂无 Goal</div>
+        <div className="text-xs" style={{ color: 'var(--text2)' }}>{t('goal.empty')}</div>
       )}
       {goals.map((g) => (
         <div key={g.id} className="rounded-lg p-2 mb-1.5" style={{ background: 'var(--bg3)' }}>

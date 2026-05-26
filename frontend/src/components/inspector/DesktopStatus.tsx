@@ -1,25 +1,27 @@
 import { Monitor } from 'lucide-react'
 import { KeyValue, Section } from './healthCommon'
 import type { DesktopStatus } from './healthTypes'
+import { useTranslation } from '../../i18n'
 
 export default function DesktopPanel({ desktop }: { desktop: DesktopStatus }) {
+  const { t } = useTranslation()
   const active = desktop.available && desktop.can_input_actions
   const color = active ? 'var(--green)' : 'var(--orange)'
-  const mode = active ? (desktop.requires_approval ? '可交互 / 需审批' : '可交互') : '仅观测'
-  const actions = desktop.actions && desktop.actions.length > 0 ? desktop.actions.join('、') : '无'
+  const mode = active ? (desktop.requires_approval ? t('desktop.interactiveApproval') : t('desktop.interactive')) : t('desktop.observeOnly')
+  const actions = desktop.actions && desktop.actions.length > 0 ? desktop.actions.join('、') : t('desktop.noActions')
   const policy = desktop.denied_processes && desktop.denied_processes.length > 0
-    ? `${desktop.denied_processes.length} 个拦截规则`
-    : '默认策略'
+    ? `${desktop.denied_processes.length} ${t('desktop.blockRules')}`
+    : t('desktop.defaultPolicy')
 
   return (
-    <Section title="Desktop" icon={<Monitor size={12} />}>
+    <Section title={t('desktop.title')} icon={<Monitor size={12} />}>
       <div className="rounded p-2 space-y-1" style={{ background: 'var(--bg3)' }}>
-        <KeyValue label="模式" value={mode} valueColor={color} />
-        <KeyValue label="平台" value={desktop.platform || 'unknown'} />
-        <KeyValue label="动作" value={actions} />
-        <KeyValue label="策略" value={policy} />
+        <KeyValue label={t('desktop.mode')} value={mode} valueColor={color} />
+        <KeyValue label={t('desktop.platform')} value={desktop.platform || 'unknown'} />
+        <KeyValue label={t('desktop.actions')} value={actions} />
+        <KeyValue label={t('desktop.policy')} value={policy} />
         <div style={{ color: desktop.error ? 'var(--red)' : 'var(--text2)', fontSize: 11 }}>
-          {desktop.error || desktop.status || 'desktop status unavailable'}
+          {desktop.error || desktop.status || t('desktop.unavailable')}
         </div>
       </div>
     </Section>

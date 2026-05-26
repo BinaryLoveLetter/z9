@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-27。
 - 当前阶段：Release Candidate 上线验收阶段。
-- 最新完成：i18n 高频入口第一批已完成；Header、启动页、左侧导航、命令面板、快捷键帮助和设置面板接入翻译，设置面板提供中英文切换。
+- 最新完成：i18n 深层面板第二批已完成；运行、Desktop、Vision、Goal 状态面板接入翻译。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：i18n 深层面板逐组件替换、快捷键自定义面板。
-- 下一步建议：继续处理 Inspector 深层面板 i18n，或进入快捷键自定义面板的最小产品闭环。
+- 当前剩余：i18n 其它深层面板逐组件替换、快捷键自定义面板。
+- 下一步建议：继续处理 Changes / Events / Release 等 Inspector 面板 i18n，或进入快捷键自定义面板的最小产品闭环。
 
 ## 当前计划进度
 
@@ -50,6 +50,29 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - i18n 深层面板第二批：运行观测面板
+#### Completed
+- RuntimeTab 接入 `runtime.*` 翻译 key，运行、费用、工具、Provider、Token、权限模式和成本标签可随语言切换。
+- DesktopStatus 接入 `desktop.*` 翻译 key，模式、平台、动作、策略、交互/审批/观测状态和默认策略文案可翻译。
+- VisionStatus 接入 `vision.*` 翻译 key，模式、提供方、聊天图片能力、默认分析 prompt、截图分析按钮和结果模式可翻译。
+- Vision 默认 prompt 在用户未手改时会随语言切换刷新；如果用户已经编辑 prompt，不会覆盖用户输入。
+- GoalTab 接入 `goal.*` 翻译 key，Goal 进度标题和空状态可翻译。
+
+#### Verification
+- `npm run lint`
+- `npm run build`
+- `npm run build:embed`
+- `git diff --check`
+- 针对 RuntimeTab、DesktopStatus、VisionStatus、GoalTab 执行本轮目标文案残留扫描，未命中已替换硬编码文案。
+
+#### Current position
+- i18n 已覆盖高频主入口和第一批 Inspector 运行观测面板。
+- 当前剩余 i18n 范围：Changes、Events、Release、Memory、MCP、Automation、Environment、Agents 等更深层面板，以及终端、工作区编辑器和若干运行时提示。
+- 当前计划内另一个剩余任务：快捷键自定义面板。
+
+#### Secret handling
+- 本轮只修改前端文案和翻译 key，未写入任何真实 API key、token、密码、cookie、Bearer value 或 private value。
 
 ### 2026-05-27 - i18n 高频入口第一批
 #### Completed

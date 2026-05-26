@@ -2,8 +2,10 @@ import { useState, useEffect } from 'react'
 import { Activity, DollarSign, Zap } from 'lucide-react'
 import { api } from '../../services/api'
 import { useSessionStore } from '../../store/sessionStore'
+import { useTranslation } from '../../i18n'
 
 export default function RuntimeTab() {
+  const { t } = useTranslation()
   const [status, setStatus] = useState<Record<string, unknown>>({})
   const [cost, setCost] = useState({ session: 0, today: 0, month: 0 })
   const sid = useSessionStore((s) => s.currentSessionId) || ''
@@ -24,17 +26,17 @@ export default function RuntimeTab() {
 
   return (
     <div className="p-3 text-xs space-y-3">
-      <Section icon={Activity} label="运行">
-        <KV k="Provider" v={(status.provider as string) || '—'} />
-        <KV k="Token 用量" v={String(status.tokens || 0)} />
-        <KV k="权限模式" v={(status.mode as string) || '—'} />
+      <Section icon={Activity} label={t('runtime.title')}>
+        <KV k={t('runtime.provider')} v={(status.provider as string) || '—'} />
+        <KV k={t('runtime.tokenUsage')} v={String(status.tokens || 0)} />
+        <KV k={t('runtime.permissionMode')} v={(status.mode as string) || '—'} />
       </Section>
-      <Section icon={DollarSign} label="费用">
-        <KV k="本次会话" v={'$' + cost.session.toFixed(4)} />
-        <KV k="今日" v={'$' + cost.today.toFixed(4)} />
-        <KV k="本月" v={'$' + cost.month.toFixed(4)} />
+      <Section icon={DollarSign} label={t('runtime.cost')}>
+        <KV k={t('runtime.session')} v={'$' + cost.session.toFixed(4)} />
+        <KV k={t('runtime.today')} v={'$' + cost.today.toFixed(4)} />
+        <KV k={t('runtime.month')} v={'$' + cost.month.toFixed(4)} />
       </Section>
-      <Section icon={Zap} label="工具">
+      <Section icon={Zap} label={t('runtime.tools')}>
         <div style={{ color: 'var(--text2)' }}>
           {Array.isArray(status.tools) ? (status.tools as string[]).slice(0, 6).join(', ') : '—'}
         </div>

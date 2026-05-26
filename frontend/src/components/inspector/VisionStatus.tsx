@@ -1,22 +1,31 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Camera, Eye, Loader2 } from 'lucide-react'
 import { api } from '../../services/api'
 import { KeyValue, Section } from './healthCommon'
 import type { ModelRuntimeStatus, VisionAnalyzeResponse, VisionStatus } from './healthTypes'
+import { useTranslation } from '../../i18n'
 
 export default function VisionPanel({ vision, modelRuntime }: { vision: VisionStatus; modelRuntime?: ModelRuntimeStatus }) {
+  const { t } = useTranslation()
+  const defaultPrompt = t('vision.defaultPrompt')
+  const previousDefaultPrompt = useRef(defaultPrompt)
   const [url, setURL] = useState('')
-  const [prompt, setPrompt] = useState('检查页面可见状态、布局问题、文本溢出和空白区域。')
+  const [prompt, setPrompt] = useState(defaultPrompt)
   const [running, setRunning] = useState(false)
   const [result, setResult] = useState<VisionAnalyzeResponse | null>(null)
   const [error, setError] = useState('')
   const active = vision.enabled && (vision.native_vision || vision.adapter_vision || vision.supports_images)
   const modeLabel = vision.adapter_vision ? 'adapter' : vision.native_vision ? 'native' : vision.local_fallback ? 'fallback' : vision.mode || 'unknown'
   const color = active ? 'var(--green)' : vision.local_fallback ? 'var(--orange)' : 'var(--text2)'
-  const target = [vision.provider, vision.model].filter(Boolean).join(' / ') || '未配置'
-  const nativeImageLabel = modelRuntime?.supports_attachments ? '支持图片输入' : '仅文本模型'
+  const target = [vision.provider, vision.model].filter(Boolean).join(' / ') || t('vision.notConfigured')
+  const nativeImageLabel = modelRuntime?.supports_attachments ? t('vision.supportsImages') : t('vision.textOnlyModel')
   const nativeImageColor = modelRuntime?.supports_attachments ? 'var(--green)' : 'var(--orange)'
   const canRun = url.trim().length > 0 && !running
+
+  useEffect(() => {
+    setPrompt((current) => current === previousDefaultPrompt.current ? defaultPrompt : current)
+    previousDefaultPrompt.current = defaultPrompt
+  }, [defaultPrompt])
 
   const analyze = async () => {
     const targetURL = url.trim()
@@ -32,19 +41,19 @@ export default function VisionPanel({ vision, modelRuntime }: { vision: VisionSt
       })
       setResult(response)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'vision analyze failed')
+      setError(err instanceof Error ? err.message : t('vision.analyzeFailed'))
     } finally {
       setRunning(false)
     }
   }
 
   return (
-    <Section title="Vision" icon={<Eye size={12} />}>
+    <Section title={t('vision.title')} icon={<Eye size={12} />}>
       <div className="rounded p-2 space-y-1" style={{ background: 'var(--bg3)' }}>
-        <KeyValue label="模式" value={modeLabel} valueColor={color} />
-        <KeyValue label="提供方" value={target} />
-        <KeyValue label="聊天图片" value={nativeImageLabel} valueColor={nativeImageColor} />
-        <div style={{ color: 'var(--text2)', fontSize: 11 }}>{vision.status || 'vision status unavailable'}</div>
+        <KeyValue label={t('vision.mode')} value={modeLabel} valueColor={color} />
+        <KeyValue label={t('vision.provider')} value={target} />
+        <KeyValue label={t('vision.chatImages')} value={nativeImageLabel} valueColor={nativeImageColor} />
+        <div style={{ color: 'var(--text2)', fontSize: 11 }}>{vision.status || t('vision.unavailable')}</div>
         <div className="pt-1 space-y-1">
           <input
             value={url}
@@ -64,7 +73,7 @@ export default function VisionPanel({ vision, modelRuntime }: { vision: VisionSt
               type="button"
               onClick={analyze}
               disabled={!canRun}
-              title="分析截图"
+              title={t('vision.analyzeScreenshot')}
               className="p-1.5 rounded transition-opacity disabled:opacity-40"
               style={{ background: 'var(--accent)', color: '#fff' }}
             >
@@ -75,7 +84,7 @@ export default function VisionPanel({ vision, modelRuntime }: { vision: VisionSt
         {error && <div style={{ color: 'var(--red)', fontSize: '11px' }}>{error}</div>}
         {result?.vision && (
           <div className="rounded p-2 space-y-1" style={{ background: 'var(--bg)' }}>
-            <KeyValue label="结果模式" value={result.vision.mode} />
+            <KeyValue label={t('vision.resultMode')} value={result.vision.mode} />
             <div style={{ color: 'var(--text)', fontSize: '11px', whiteSpace: 'pre-wrap' }}>{result.vision.summary || result.content}</div>
             {result.vision.risk_flags && result.vision.risk_flags.length > 0 && (
               <div style={{ color: 'var(--orange)', fontSize: '11px' }}>{result.vision.risk_flags.join('、')}</div>

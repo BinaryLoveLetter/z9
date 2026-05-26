@@ -21,7 +21,7 @@
 
 | # | 任务 | 说明 |
 |---|------|------|
-| 1 | i18n 深层面板逐组件替换 | 高频入口已接入语言切换；剩余 Inspector 深层面板、终端、工作区编辑器等局部文案 |
+| 1 | i18n 深层面板逐组件替换 | 高频入口和运行观测面板已接入语言切换；剩余 Changes、Events、Release、Memory、MCP、Automation、Environment、Agents、终端、工作区编辑器等局部文案 |
 | 2 | 快捷键自定义面板 | 键位映射表 + 冲突检测 |
 
 ## 近期已收口
@@ -38,3 +38,4 @@
 - [x] 阶段四任务可视化增强：Run Details、最终报告、验证结果、文件摘要和 Changes 边界已完成本周期收口；完整 run-scoped diff 持久化保留为后续可选增强。
 - [x] 阶段六项目接入 smoke / 发布包验收：项目接入 smoke、环境 profile 和 release package smoke 已形成第一版可重复流程。
 - [x] i18n 高频入口第一批：Header、TaskLauncher、LeftTree、CommandCenter、KeyboardHelp 和 SettingsPanel 接入 `useTranslation`，设置面板新增中英文切换入口。
+- [x] i18n 深层面板第二批：RuntimeTab、DesktopStatus、VisionStatus 和 GoalTab 接入翻译 key，Vision 默认分析 prompt 支持语言切换且不覆盖用户手改内容。
