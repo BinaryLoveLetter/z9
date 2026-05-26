@@ -299,7 +299,7 @@ var BrowserToolSchema = []Field{
 var DesktopToolSchema = []Field{
 	{Name: "action", Type: TypeString, Required: true, Description: "操作类型: list_windows/active_window/screenshot/screenshot_analyze/focus_window/click/type_text/hotkey/scroll/wait"},
 	{Name: "target", Type: TypeString, Description: "截图目标: active/screen/fullscreen/window"},
-	{Name: "handle", Type: TypeString, Description: "窗口句柄，target=window 时或窗口操作时使用"},
+	{Name: "handle", Type: TypeString, Description: "窗口句柄；target=window 或 focus_window/click/type_text/hotkey/scroll 输入动作必填"},
 	{Name: "x", Type: TypeNumber, Description: "点击 X 坐标"},
 	{Name: "y", Type: TypeNumber, Description: "点击 Y 坐标"},
 	{Name: "text", Type: TypeString, Description: "需要输入的文本"},

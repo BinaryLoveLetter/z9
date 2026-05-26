@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-27。
-- 当前阶段：v0.3 后续优化 P1 测试维护阶段。
-- 最新完成：Run Details 已接入 `run.artifact` timeline 展示，Web run 工具调用、工具结果、验证摘要、重试和错误现在可以在前端任务详情里复盘。
+- 当前阶段：v0.3 后续优化 P2 桌面真实输入可靠性阶段。
+- 最新完成：`PV03-P2-01` 桌面真实输入焦点确认第一版；真实输入动作必须绑定明确窗口句柄，聚焦后活动窗口不一致时会拒绝继续输入。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P1 近期优先项均已有端到端第一版闭环；后续可继续增强 per-run unified diff artifact，或转入 P2 桌面真实输入可靠性。
-- 下一步建议：开始 P2 桌面真实输入可靠性专项，先做窗口焦点确认和失败回滚设计。
+- 当前剩余：P1 近期优先项均已有端到端第一版闭环；P2 桌面真实输入可靠性已完成核心防线，后续可做旧计划文档整理或真实桌面只读 smoke。
+- 下一步建议：继续整理 P2 旧计划文档入口，或补充桌面只读 smoke 记录；真实写入演示仍只在明确授权的低风险窗口中执行。
 
 ## 当前计划进度
 
@@ -50,6 +50,24 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - PV03-P2-01 桌面真实输入焦点确认
+#### Completed
+- `desktop` 工具层为 `focus_window`、`click`、`type_text`、`hotkey` 和 `scroll` 增加统一的输入前焦点确认：必须提供明确窗口句柄，先聚焦目标窗口，再读取活动窗口确认一致。
+- 当未提供窗口句柄、活动窗口读取失败或聚焦后的活动窗口与目标窗口不一致时，工具会拒绝继续执行真实键盘/鼠标输入，避免盲打到错误窗口。
+- 更新桌面工具 schema，明确输入动作必须传入 `handle`。
+- 扩展 `internal/tools/desktop_test.go` 的 fake desktop service，覆盖缺少句柄、焦点确认失败和 hotkey 成功确认路径。
+#### Verification
+- `go test -count=1 ./internal/tools -run TestDesktopTool`
+- `go test -count=1 ./internal/desktop`
+- `go test -count=1 ./internal/desktop ./internal/tools ./internal/app ./internal/harness`
+- `git diff --check`
+
+#### Current position
+- `PV03-P2-01` 已完成第一版核心防线：真实输入动作不再允许无目标窗口盲输，焦点不一致时会失败并停止。
+- 下一步建议继续做 P2 文档整理或补充真实桌面只读 smoke；真实写入演示仍应只在用户明确授权的低风险窗口中执行。
+#### Secret handling
+- 本轮只修改桌面输入保护逻辑、schema 描述和测试；未写入真实 API key、token、密码、cookie、Bearer value 或 private value。
 
 ### 2026-05-27 - Run Details timeline 展示
 #### Completed

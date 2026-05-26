@@ -115,7 +115,7 @@ func (t *DesktopTool) Execute(ctx context.Context, input map[string]any, tc type
 			ToolCallID: tc.CallID,
 		}, nil
 	case "focus_window":
-		win, err := t.service.FocusWindow(getString(input, "handle"))
+		win, err := t.focusAndConfirm(getString(input, "handle"))
 		if err != nil {
 			return types.ToolResult{Error: err.Error(), IsError: true, ToolCallID: tc.CallID}, nil
 		}
@@ -123,7 +123,11 @@ func (t *DesktopTool) Execute(ctx context.Context, input map[string]any, tc type
 	case "click":
 		x := getInt(input, "x")
 		y := getInt(input, "y")
-		win, err := t.service.ClickWindow(getString(input, "handle"), x, y)
+		handle := getString(input, "handle")
+		if _, err := t.focusAndConfirm(handle); err != nil {
+			return types.ToolResult{Error: err.Error(), IsError: true, ToolCallID: tc.CallID}, nil
+		}
+		win, err := t.service.ClickWindow(handle, x, y)
 		if err != nil {
 			return types.ToolResult{Error: err.Error(), IsError: true, ToolCallID: tc.CallID}, nil
 		}
@@ -142,10 +146,8 @@ func (t *DesktopTool) Execute(ctx context.Context, input map[string]any, tc type
 	case "type_text":
 		handle := getString(input, "handle")
 		text := getString(input, "text")
-		if handle != "" {
-			if _, err := t.service.FocusWindow(handle); err != nil {
-				return types.ToolResult{Error: err.Error(), IsError: true, ToolCallID: tc.CallID}, nil
-			}
+		if _, err := t.focusAndConfirm(handle); err != nil {
+			return types.ToolResult{Error: err.Error(), IsError: true, ToolCallID: tc.CallID}, nil
 		}
 		if err := t.service.TypeText(text); err != nil {
 			return types.ToolResult{Error: err.Error(), IsError: true, ToolCallID: tc.CallID}, nil
@@ -162,9 +164,13 @@ func (t *DesktopTool) Execute(ctx context.Context, input map[string]any, tc type
 		}
 		return jsonToolResultWithObservation(tc.CallID, out, obs)
 	case "hotkey":
+		handle := getString(input, "handle")
 		keys := getString(input, "keys")
 		if desktop.IsDangerousHotkey(keys) {
 			return types.ToolResult{Error: "dangerous hotkey denied: " + keys, IsError: true, ToolCallID: tc.CallID}, nil
+		}
+		if _, err := t.focusAndConfirm(handle); err != nil {
+			return types.ToolResult{Error: err.Error(), IsError: true, ToolCallID: tc.CallID}, nil
 		}
 		if err := t.service.Hotkey(keys); err != nil {
 			return types.ToolResult{Error: err.Error(), IsError: true, ToolCallID: tc.CallID}, nil
@@ -179,7 +185,11 @@ func (t *DesktopTool) Execute(ctx context.Context, input map[string]any, tc type
 		}
 		return jsonToolResultWithObservation(tc.CallID, out, obs)
 	case "scroll":
-		win, err := t.service.ScrollWindow(getString(input, "handle"), getInt(input, "delta"))
+		handle := getString(input, "handle")
+		if _, err := t.focusAndConfirm(handle); err != nil {
+			return types.ToolResult{Error: err.Error(), IsError: true, ToolCallID: tc.CallID}, nil
+		}
+		win, err := t.service.ScrollWindow(handle, getInt(input, "delta"))
 		if err != nil {
 			return types.ToolResult{Error: err.Error(), IsError: true, ToolCallID: tc.CallID}, nil
 		}
@@ -204,6 +214,39 @@ func (t *DesktopTool) Execute(ctx context.Context, input map[string]any, tc type
 	default:
 		return types.ToolResult{Error: "unknown desktop action: " + action, IsError: true, ToolCallID: tc.CallID}, nil
 	}
+}
+
+func (t *DesktopTool) focusAndConfirm(handle string) (desktop.Window, error) {
+	handle = strings.TrimSpace(handle)
+	if handle == "" {
+		return desktop.Window{}, fmt.Errorf("window handle is required for desktop input actions")
+	}
+	target, err := t.service.FocusWindow(handle)
+	if err != nil {
+		return desktop.Window{}, err
+	}
+	active, err := t.service.ActiveWindow()
+	if err != nil {
+		return desktop.Window{}, fmt.Errorf("confirm focused window: %w", err)
+	}
+	if !sameDesktopWindow(target, active) {
+		return desktop.Window{}, fmt.Errorf("focused window confirmation failed: target %s is not active window %s", target.Handle, active.Handle)
+	}
+	return active, nil
+}
+
+func sameDesktopWindow(a, b desktop.Window) bool {
+	ah := strings.TrimSpace(a.Handle)
+	bh := strings.TrimSpace(b.Handle)
+	if ah != "" && bh != "" {
+		return strings.EqualFold(ah, bh)
+	}
+	if a.ProcessID != 0 && b.ProcessID != 0 && a.ProcessID != b.ProcessID {
+		return false
+	}
+	return strings.TrimSpace(a.Title) != "" &&
+		strings.TrimSpace(a.Title) == strings.TrimSpace(b.Title) &&
+		strings.EqualFold(strings.TrimSpace(a.ProcessName), strings.TrimSpace(b.ProcessName))
 }
 
 func (t *DesktopTool) observeAfterAction(ctx context.Context, input map[string]any, win *desktop.Window) (*desktopActionObservation, error) {

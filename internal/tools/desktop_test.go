@@ -12,33 +12,47 @@ import (
 )
 
 type fakeDesktopService struct {
-	windows []desktop.Window
-	active  desktop.Window
-	shot    desktop.Screenshot
-	err     error
+	windows     []desktop.Window
+	active      desktop.Window
+	focused     desktop.Window
+	shot        desktop.Screenshot
+	err         error
+	typeCalls   int
+	hotkeyCalls int
+	focusCalls  int
 }
 
-func (s fakeDesktopService) Capabilities() desktop.Capabilities {
+func (s *fakeDesktopService) Capabilities() desktop.Capabilities {
 	return desktop.Capabilities{Available: true, ReadOnly: false, CanInputActions: true, RequiresApproval: true}
 }
-func (s fakeDesktopService) ListWindows() ([]desktop.Window, error) { return s.windows, s.err }
-func (s fakeDesktopService) ActiveWindow() (desktop.Window, error)  { return s.active, s.err }
-func (s fakeDesktopService) CaptureWindow(handle string) (desktop.Screenshot, error) {
+func (s *fakeDesktopService) ListWindows() ([]desktop.Window, error) { return s.windows, s.err }
+func (s *fakeDesktopService) ActiveWindow() (desktop.Window, error)  { return s.active, s.err }
+func (s *fakeDesktopService) CaptureWindow(handle string) (desktop.Screenshot, error) {
 	return s.shot, s.err
 }
-func (s fakeDesktopService) CaptureScreen() (desktop.Screenshot, error) { return s.shot, s.err }
-func (s fakeDesktopService) FocusWindow(handle string) (desktop.Window, error) {
+func (s *fakeDesktopService) CaptureScreen() (desktop.Screenshot, error) { return s.shot, s.err }
+func (s *fakeDesktopService) FocusWindow(handle string) (desktop.Window, error) {
+	s.focusCalls++
+	if s.focused.Handle != "" {
+		return s.focused, s.err
+	}
 	return s.active, s.err
 }
-func (s fakeDesktopService) ClickWindow(handle string, x, y int) (desktop.Window, error) {
+func (s *fakeDesktopService) ClickWindow(handle string, x, y int) (desktop.Window, error) {
 	return s.active, s.err
 }
-func (s fakeDesktopService) TypeText(text string) error { return s.err }
-func (s fakeDesktopService) Hotkey(keys string) error   { return s.err }
-func (s fakeDesktopService) ScrollWindow(handle string, delta int) (desktop.Window, error) {
+func (s *fakeDesktopService) TypeText(text string) error {
+	s.typeCalls++
+	return s.err
+}
+func (s *fakeDesktopService) Hotkey(keys string) error {
+	s.hotkeyCalls++
+	return s.err
+}
+func (s *fakeDesktopService) ScrollWindow(handle string, delta int) (desktop.Window, error) {
 	return s.active, s.err
 }
-func (s fakeDesktopService) Wait(durationMS int) error { return s.err }
+func (s *fakeDesktopService) Wait(durationMS int) error { return s.err }
 
 type fakeVisionService struct{}
 
@@ -56,7 +70,7 @@ func (fakeVisionService) Capabilities() types.VisionCapabilities {
 
 func TestDesktopToolListWindows(t *testing.T) {
 	tool := NewDesktopTool()
-	tool.service = fakeDesktopService{windows: []desktop.Window{{Handle: "0x1", Title: "Editor", Active: true}}}
+	tool.service = &fakeDesktopService{windows: []desktop.Window{{Handle: "0x1", Title: "Editor", Active: true}}}
 	result, err := ExecuteTool(context.Background(), tool, map[string]any{"action": "list_windows"}, types.ToolContext{})
 	if err != nil {
 		t.Fatalf("execute: %v", err)
@@ -75,7 +89,7 @@ func TestDesktopToolListWindows(t *testing.T) {
 
 func TestDesktopToolScreenshotReturnsImage(t *testing.T) {
 	tool := NewDesktopTool()
-	tool.service = fakeDesktopService{shot: desktop.Screenshot{
+	tool.service = &fakeDesktopService{shot: desktop.Screenshot{
 		PNG:       tinyPNG,
 		MimeType:  "image/png",
 		Width:     1,
@@ -137,7 +151,7 @@ func TestDesktopToolMetadataIncludesPhase2Actions(t *testing.T) {
 
 func TestDesktopToolClickCanObserveAfterAction(t *testing.T) {
 	tool := NewDesktopTool()
-	tool.service = fakeDesktopService{
+	tool.service = &fakeDesktopService{
 		active: desktop.Window{Handle: "0x1", Title: "Editor", Active: true},
 		shot: desktop.Screenshot{
 			PNG:       tinyPNG,
@@ -171,7 +185,7 @@ func TestDesktopToolClickCanObserveAfterAction(t *testing.T) {
 
 func TestDesktopToolTypeCanAnalyzeAfterAction(t *testing.T) {
 	tool := NewDesktopTool()
-	tool.service = fakeDesktopService{
+	tool.service = &fakeDesktopService{
 		active: desktop.Window{Handle: "0x1", Title: "Editor", Active: true},
 		shot: desktop.Screenshot{
 			PNG:       tinyPNG,
@@ -185,6 +199,7 @@ func TestDesktopToolTypeCanAnalyzeAfterAction(t *testing.T) {
 	tool.SetVisionService(fakeVisionService{})
 	result, err := tool.Execute(context.Background(), map[string]any{
 		"action":        "type_text",
+		"handle":        "0x1",
 		"text":          "hello",
 		"analyze_after": true,
 	}, types.ToolContext{})
@@ -199,6 +214,72 @@ func TestDesktopToolTypeCanAnalyzeAfterAction(t *testing.T) {
 	}
 	if result.Vision == nil || result.Vision.Mode != "test_vision" {
 		t.Fatalf("expected vision observation, got %#v", result.Vision)
+	}
+}
+
+func TestDesktopToolTypeRequiresExplicitWindowHandle(t *testing.T) {
+	tool := NewDesktopTool()
+	service := &fakeDesktopService{
+		active: desktop.Window{Handle: "0x1", Title: "Editor", Active: true},
+	}
+	tool.service = service
+	result, err := tool.Execute(context.Background(), map[string]any{
+		"action": "type_text",
+		"text":   "hello",
+	}, types.ToolContext{})
+	if err != nil {
+		t.Fatalf("execute: %v", err)
+	}
+	if !result.IsError || !strings.Contains(result.Error, "window handle is required") {
+		t.Fatalf("expected missing handle error, got %#v", result)
+	}
+	if service.typeCalls != 0 || service.focusCalls != 0 {
+		t.Fatalf("input should not run before handle validation: focus=%d type=%d", service.focusCalls, service.typeCalls)
+	}
+}
+
+func TestDesktopToolTypeRefusesWhenFocusedWindowDoesNotMatchActive(t *testing.T) {
+	tool := NewDesktopTool()
+	service := &fakeDesktopService{
+		focused: desktop.Window{Handle: "0x1", Title: "Editor", Active: true},
+		active:  desktop.Window{Handle: "0x2", Title: "Browser", Active: true},
+	}
+	tool.service = service
+	result, err := tool.Execute(context.Background(), map[string]any{
+		"action": "type_text",
+		"handle": "0x1",
+		"text":   "hello",
+	}, types.ToolContext{})
+	if err != nil {
+		t.Fatalf("execute: %v", err)
+	}
+	if !result.IsError || !strings.Contains(result.Error, "focused window confirmation failed") {
+		t.Fatalf("expected focus confirmation error, got %#v", result)
+	}
+	if service.typeCalls != 0 {
+		t.Fatalf("type_text should not run after focus mismatch: %d", service.typeCalls)
+	}
+}
+
+func TestDesktopToolHotkeyRequiresConfirmedWindow(t *testing.T) {
+	tool := NewDesktopTool()
+	service := &fakeDesktopService{
+		active: desktop.Window{Handle: "0x1", Title: "Editor", Active: true},
+	}
+	tool.service = service
+	result, err := tool.Execute(context.Background(), map[string]any{
+		"action": "hotkey",
+		"handle": "0x1",
+		"keys":   "Ctrl+S",
+	}, types.ToolContext{})
+	if err != nil {
+		t.Fatalf("execute: %v", err)
+	}
+	if result.IsError {
+		t.Fatalf("unexpected error: %s", result.Error)
+	}
+	if service.focusCalls != 1 || service.hotkeyCalls != 1 {
+		t.Fatalf("expected focus confirmation then hotkey: focus=%d hotkey=%d", service.focusCalls, service.hotkeyCalls)
 	}
 }
 
