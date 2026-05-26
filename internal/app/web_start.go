@@ -88,6 +88,9 @@ func (s *webServer) startWebRun(requestCtx context.Context, req webStartRequest)
 	}
 	plan.metadata["request_id"] = reqID
 	plan.metadata["run_id"] = runID
+	if s != nil && s.app != nil && s.app.Config != nil && strings.TrimSpace(s.app.Config.WorkingDir) != "" {
+		plan.metadata["working_dir"] = s.app.Config.WorkingDir
+	}
 	if strings.TrimSpace(req.SessionID) != "" {
 		plan.metadata["session_id"] = req.SessionID
 	}

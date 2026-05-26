@@ -58,7 +58,7 @@ func webFinalReportEvent(pr *pollRequest, status string, checklist release.Check
 	if goal := webFinalReportGoal(pr.metadata); goal != "" {
 		data["goal"] = goal
 	}
-	if files := webFinalReportChangedFiles(events); len(files) > 0 {
+	if files := webFinalReportChangedFiles(pr, events); len(files) > 0 {
 		data["changed_files"] = files
 	}
 	return map[string]any{"event": "final_report", "data": data}
@@ -261,9 +261,24 @@ func webFinalReportCountsAny(raw any) map[string]int {
 	return out
 }
 
-func webFinalReportChangedFiles(events []map[string]any) []map[string]any {
+func webFinalReportChangedFiles(pr *pollRequest, events []map[string]any) []map[string]any {
 	out := make([]map[string]any, 0, webFinalReportChangedFileLimit)
 	seen := map[string]struct{}{}
+	add := func(item map[string]any) {
+		if len(out) >= webFinalReportChangedFileLimit {
+			return
+		}
+		path, _ := item["path"].(string)
+		path = strings.TrimSpace(path)
+		if path == "" {
+			return
+		}
+		if _, ok := seen[path]; ok {
+			return
+		}
+		seen[path] = struct{}{}
+		out = append(out, item)
+	}
 	for _, evt := range events {
 		if len(out) >= webFinalReportChangedFileLimit {
 			break
@@ -273,17 +288,69 @@ func webFinalReportChangedFiles(events []map[string]any) []map[string]any {
 			continue
 		}
 		item := webFinalReportChangedFile(data["diff"])
-		path, _ := item["path"].(string)
-		if path == "" {
-			continue
-		}
-		if _, ok := seen[path]; ok {
-			continue
-		}
-		seen[path] = struct{}{}
-		out = append(out, item)
+		add(item)
+	}
+	for _, item := range webFinalReportGitSnapshotFiles(pr) {
+		add(item)
 	}
 	return out
+}
+
+func webFinalReportGitSnapshotFiles(pr *pollRequest) []map[string]any {
+	if pr == nil || pr.metadata == nil {
+		return nil
+	}
+	workingDir, _ := pr.metadata["working_dir"].(string)
+	if strings.TrimSpace(workingDir) == "" {
+		return nil
+	}
+	summary := webGitSummaryFor(workingDir)
+	if len(summary.Files) == 0 {
+		return nil
+	}
+	out := make([]map[string]any, 0, min(len(summary.Files), webFinalReportChangedFileLimit))
+	for _, file := range summary.Files {
+		item := webFinalReportChangedFileItem(file.Path, webFinalReportGitFileKind(file), webFinalReportGitFileSummary(file), file.Truncated)
+		if item == nil {
+			continue
+		}
+		item["source"] = "git_snapshot"
+		out = append(out, item)
+		if len(out) >= webFinalReportChangedFileLimit {
+			break
+		}
+	}
+	return out
+}
+
+func webFinalReportGitFileKind(file webGitFileSummary) string {
+	switch {
+	case strings.TrimSpace(file.Group) != "":
+		return file.Group
+	case strings.TrimSpace(file.Unstaged) != "":
+		return file.Unstaged
+	case strings.TrimSpace(file.Staged) != "":
+		return file.Staged
+	default:
+		return "changed"
+	}
+}
+
+func webFinalReportGitFileSummary(file webGitFileSummary) string {
+	parts := make([]string, 0, 4)
+	if file.Staged != "" {
+		parts = append(parts, "staged "+file.Staged)
+	}
+	if file.Unstaged != "" {
+		parts = append(parts, "worktree "+file.Unstaged)
+	}
+	if file.Added > 0 {
+		parts = append(parts, fmt.Sprintf("+%d", file.Added))
+	}
+	if file.Removed > 0 {
+		parts = append(parts, fmt.Sprintf("-%d", file.Removed))
+	}
+	return strings.Join(parts, ", ")
 }
 
 func webFinalReportChangedFile(raw any) map[string]any {

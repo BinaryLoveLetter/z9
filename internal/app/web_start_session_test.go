@@ -4,6 +4,9 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
+
 	"github.com/alaric-ai/alaric/internal/commands"
 	"github.com/alaric-ai/alaric/internal/config"
 	"github.com/alaric-ai/alaric/internal/db"
@@ -290,5 +293,91 @@ func TestHandleStartEmitsStatusForLocalCommand(t *testing.T) {
 	}
 	if !got.Done {
 		t.Fatal("local command request should be done after events are consumed")
+	}
+}
+
+func TestHandleStartFinalReportIncludesGitSnapshotFiles(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+
+	session, err := database.CreateSession(nil, "git snapshot")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	workingDir := t.TempDir()
+	runWebGitTestCommand(t, workingDir, "init")
+	runWebGitTestCommand(t, workingDir, "config", "user.email", "test@example.invalid")
+	runWebGitTestCommand(t, workingDir, "config", "user.name", "Alaric Test")
+	if err := os.WriteFile(filepath.Join(workingDir, "tracked.txt"), []byte("before\n"), 0o644); err != nil {
+		t.Fatalf("write tracked file: %v", err)
+	}
+	runWebGitTestCommand(t, workingDir, "add", "tracked.txt")
+	runWebGitTestCommand(t, workingDir, "commit", "-m", "initial")
+	if err := os.WriteFile(filepath.Join(workingDir, "tracked.txt"), []byte("before\nafter\n"), 0o644); err != nil {
+		t.Fatalf("modify tracked file: %v", err)
+	}
+
+	srv := &webServer{app: &App{
+		DB:              database,
+		Config:          &config.Config{WorkingDir: workingDir},
+		CommandRegistry: commands.NewRegistry(),
+		CommandServices: &commands.ServiceContext{WorkingDir: workingDir},
+	}}
+	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
+
+	req := httptest.NewRequest(http.MethodPost, "/api/start", bytes.NewReader([]byte(`{"session_id":"`+session.ID+`","message":"/clear"}`)))
+	rr := httptest.NewRecorder()
+	srv.handleStart(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+	var started struct {
+		RequestID string `json:"request_id"`
+		RunID     string `json:"run_id"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&started); err != nil {
+		t.Fatalf("decode start response: %v", err)
+	}
+	pollReq := httptest.NewRequest(http.MethodGet, "/api/poll?request_id="+started.RequestID, nil)
+	pollRR := httptest.NewRecorder()
+	srv.handlePoll(pollRR, pollReq)
+	var got struct {
+		Events []map[string]any `json:"events"`
+	}
+	if err := json.NewDecoder(pollRR.Body).Decode(&got); err != nil {
+		t.Fatalf("decode poll response: %v", err)
+	}
+	report := finalReportData(got.Events)
+	files, _ := report["changed_files"].([]any)
+	if len(files) == 0 {
+		t.Fatalf("final report missing git snapshot files: %#v", report)
+	}
+	found := false
+	for _, raw := range files {
+		item, _ := raw.(map[string]any)
+		if item["path"] == "tracked.txt" && item["source"] == "git_snapshot" {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("changed_files should include git snapshot for tracked.txt: %#v", files)
+	}
+
+	reportEvents, err := database.ListSessionEvents(session.ID, types.SessionEventFilter{
+		ThreadID: started.RunID,
+		Type:     types.SessionEventRunReport,
+		Limit:    5,
+	})
+	if err != nil {
+		t.Fatalf("list run report events: %v", err)
+	}
+	storedReport := finalReportDataFromSessionEvents(reportEvents)
+	storedFiles, _ := storedReport["changed_files"].([]any)
+	if len(storedFiles) == 0 {
+		t.Fatalf("persisted run report missing changed_files: %#v", storedReport)
 	}
 }

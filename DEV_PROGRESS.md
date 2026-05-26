@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-27。
 - 当前阶段：v0.3 后续优化 P1 测试维护阶段。
-- 最新完成：`PV03-P1-03` 已完成，`internal/db/db_test.go` 按领域拆分为连接/迁移、sessions、messages/search、session events、agent threads、environment profiles、vault、goals、chronicle/usage 测试文件。
+- 最新完成：`PV03-P1-04` 第一版已完成，`run.report.changed_files` 会合并任务事件 diff 和任务结束时 Git snapshot 文件摘要，并持久化到 session events。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P1 测试维护拆分项已完成；下一批进入任务证据增强，优先 `PV03-P1-04` run-scoped diff 持久化。
-- 下一步建议：开始设计并实现 `PV03-P1-04`，让单次任务变更证据不再只依赖当前 Git diff。
+- 当前剩余：`PV03-P1-04` 已具备 run report 级文件快照；后续可继续做更完整的 per-run unified diff artifact，或进入 `PV03-P1-05` raw tool / validation timeline artifact。
+- 下一步建议：继续执行 `PV03-P1-05`，把关键工具调用和验证时间线持久化为可回放任务证据。
 
 ## 当前计划进度
 
@@ -50,6 +50,24 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - PV03-P1-04 run report 文件快照
+#### Completed
+- `startWebRun` 现在把当前 `working_dir` 写入 run metadata，供最终报告生成任务结束时的 Git snapshot。
+- `webFinalReportEvent` 现在会把工具事件中的 `diff` 摘要和任务结束时的 Git 文件摘要合并到 `changed_files`，并对 Git 来源标记 `source=git_snapshot`。
+- `run.report` 持久化后包含单次 run 的文件快照摘要，刷新后 Run Details 可以从 session events 复盘本次任务涉及的文件，不再只依赖当前 `Changes` 面板的即时 Git diff。
+- 新增回归测试覆盖本地命令 run 的最终报告和持久化 `run.report` 均包含 Git snapshot 文件。
+#### Verification
+- `go test -count=1 ./internal/app -run "TestHandleStartFinalReportIncludesGitSnapshotFiles|TestHandleStartEmitsStatusForLocalCommand|TestHandleStartRetriesOnceAfterValidationFailure"`
+- `go test -count=1 ./internal/harness`
+- `go test -count=1 ./internal/app ./internal/harness`
+- `git diff --check`
+
+#### Current position
+- P1 测试维护拆分项已完成；任务证据增强已完成 `PV03-P1-04` 第一版。
+- 当前仍未做完整 per-run unified diff artifact；下一步推荐进入 `PV03-P1-05`，先持久化 raw tool / validation timeline artifact。
+#### Secret handling
+- 本轮只记录脱敏后的文件路径、状态和行数摘要；未写入真实 API key、token、密码、cookie、Bearer value 或 private value。
 
 ### 2026-05-27 - PV03-P1-03 DB 测试文件拆分
 #### Completed
