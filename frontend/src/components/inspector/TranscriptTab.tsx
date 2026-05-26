@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { useChatStore } from '../../store/chatStore'
 import type { ChatMessage } from '../../store/chatStore'
+import { useTranslation, type TranslationKey } from '../../i18n'
 import { ChevronDown, ChevronRight, Copy, FileText, User, Bot, Wrench, AlertCircle } from 'lucide-react'
 
 export default function TranscriptTab() {
+  const { t } = useTranslation()
   const messages = useChatStore((s) => s.messages)
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
   const [showAll, setShowAll] = useState(false)
@@ -19,7 +21,7 @@ export default function TranscriptTab() {
       return `[${role}]\n${content}\n`
     }).join('\n---\n')
     navigator.clipboard.writeText(text).then(() => {
-      document.dispatchEvent(new CustomEvent('alaric-toast', { detail: 'Transcript 已复制' }))
+      document.dispatchEvent(new CustomEvent('alaric-toast', { detail: t('transcript.copied') }))
     }).catch(() => {})
   }
 
@@ -30,16 +32,16 @@ export default function TranscriptTab() {
       <div className="flex items-center justify-between px-2 pt-2 pb-1">
         <div className="flex items-center gap-1.5 text-xs font-medium" style={{ color: 'var(--text)' }}>
           <FileText size={13} style={{ color: 'var(--accent)' }} />
-          Transcript
-          <span className="opacity-50">{messages.length} 条</span>
+          {t('transcript.title')}
+          <span className="opacity-50">{template(t('transcript.count'), { count: String(messages.length) })}</span>
         </div>
         <div className="flex items-center gap-1">
           {messages.length > 50 && (
             <button onClick={() => setShowAll(!showAll)} className="text-xs px-1.5 py-0.5 rounded" style={{ color: 'var(--accent)', fontSize: '10px' }}>
-              {showAll ? '最近50条' : `全部(${messages.length})`}
+              {showAll ? t('transcript.recent') : template(t('transcript.all'), { count: String(messages.length) })}
             </button>
           )}
-          <button onClick={copyTranscript} className="p-0.5 rounded" style={{ color: 'var(--text2)' }} title="复制全部">
+          <button onClick={copyTranscript} className="p-0.5 rounded" style={{ color: 'var(--text2)' }} title={t('transcript.copyAll')}>
             <Copy size={12} />
           </button>
         </div>
@@ -49,7 +51,7 @@ export default function TranscriptTab() {
         {messages.length === 0 && (
           <div className="text-xs text-center py-8" style={{ color: 'var(--text2)' }}>
             <FileText size={28} className="mx-auto mb-2 opacity-25" />
-            <p>暂无对话记录</p>
+            <p>{t('transcript.empty')}</p>
           </div>
         )}
 
@@ -57,7 +59,7 @@ export default function TranscriptTab() {
           const isExpanded = expanded.has(m.id)
           return (
             <TranscriptItem key={m.id} msg={m} idx={idx + 1}
-              isExpanded={isExpanded} onToggle={() => toggle(m.id)} />
+              isExpanded={isExpanded} onToggle={() => toggle(m.id)} t={t} />
           )
         })}
       </div>
@@ -65,10 +67,10 @@ export default function TranscriptTab() {
   )
 }
 
-function TranscriptItem({ msg, idx, isExpanded, onToggle }: { msg: ChatMessage; idx: number; isExpanded: boolean; onToggle: () => void }) {
+function TranscriptItem({ msg, idx, isExpanded, onToggle, t }: { msg: ChatMessage; idx: number; isExpanded: boolean; onToggle: () => void; t: (key: TranslationKey, fallback?: string) => string }) {
   const roleIcon = msg.role === 'user' ? <User size={10} /> : msg.role === 'assistant' ? <Bot size={10} /> : msg.role === 'tool' ? <Wrench size={10} /> : msg.role === 'tool_result' ? <FileText size={10} /> : <AlertCircle size={10} />
   const roleColor = msg.role === 'user' ? 'var(--accent)' : msg.role === 'assistant' ? 'var(--green)' : msg.role === 'tool' ? 'var(--orange)' : msg.role === 'tool_result' ? 'var(--accent)' : 'var(--red)'
-  const roleLabel = msg.role === 'user' ? 'User' : msg.role === 'assistant' ? 'Alaric' : msg.role === 'tool' ? msg.toolName || 'Tool' : msg.role === 'tool_result' ? (msg.toolName || 'Tool') + ' result' : msg.role
+  const roleLabel = msg.role === 'user' ? t('transcript.user') : msg.role === 'assistant' ? t('transcript.assistant') : msg.role === 'tool' ? msg.toolName || t('transcript.tool') : msg.role === 'tool_result' ? template(t('transcript.toolResult'), { tool: msg.toolName || t('transcript.tool') }) : msg.role
 
   return (
     <div className="rounded-lg mb-1 overflow-hidden text-xs" style={{ background: 'var(--bg3)' }}>
@@ -93,7 +95,7 @@ function TranscriptItem({ msg, idx, isExpanded, onToggle }: { msg: ChatMessage; 
           {/* Tool input */}
           {msg.toolInput && Object.keys(msg.toolInput).length > 0 && (
             <div className="mt-1.5">
-              <div className="text-xs font-medium mb-0.5" style={{ color: 'var(--text2)', fontSize: '9px' }}>Input:</div>
+              <div className="text-xs font-medium mb-0.5" style={{ color: 'var(--text2)', fontSize: '9px' }}>{t('transcript.input')}</div>
               <pre className="p-2 rounded font-mono max-h-40 overflow-y-auto"
                 style={{ background: 'var(--code-bg)', color: 'var(--text)', fontSize: '10px', lineHeight: 1.4 }}>
                 {JSON.stringify(msg.toolInput, null, 2)}
@@ -103,7 +105,7 @@ function TranscriptItem({ msg, idx, isExpanded, onToggle }: { msg: ChatMessage; 
           {/* Tool result */}
           {msg.toolResult && (
             <div className="mt-1.5">
-              <div className="text-xs font-medium mb-0.5" style={{ color: 'var(--text2)', fontSize: '9px' }}>Result:</div>
+              <div className="text-xs font-medium mb-0.5" style={{ color: 'var(--text2)', fontSize: '9px' }}>{t('transcript.result')}</div>
               <pre className="p-2 rounded font-mono max-h-40 overflow-y-auto"
                 style={{ background: 'var(--code-bg)', color: 'var(--text)', fontSize: '10px', lineHeight: 1.4 }}>
                 {msg.toolResult.length > 1500 ? msg.toolResult.slice(0, 1500) + '\n…' : msg.toolResult}
@@ -120,4 +122,8 @@ function TranscriptItem({ msg, idx, isExpanded, onToggle }: { msg: ChatMessage; 
       )}
     </div>
   )
+}
+
+function template(value: string, replacements: Record<string, string>) {
+  return Object.entries(replacements).reduce((text, [key, replacement]) => text.replace(`{${key}}`, replacement), value)
 }

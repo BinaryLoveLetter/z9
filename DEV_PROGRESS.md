@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-27。
 - 当前阶段：Release Candidate 上线验收阶段。
-- 最新完成：i18n 深层面板第六批已完成；共享 API 错误、Workspace 保存冲突、Sidebar 和 RightPanel 空状态接入翻译。
+- 最新完成：i18n 深层面板第七批已完成；Cost、Snippets、Transcript、Vault 旧面板文案接入翻译。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
 - 当前剩余：i18n 旧面板收尾、快捷键自定义面板。
-- 下一步建议：继续处理 Cost、Snippets、Transcript、Vault、Digest、Health 等旧面板文案，或进入快捷键自定义面板的最小产品闭环。
+- 下一步建议：继续处理 Digest、Health 等复杂旧面板文案，或进入快捷键自定义面板的最小产品闭环。
 
 ## 当前计划进度
 
@@ -50,6 +50,28 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - i18n 深层面板第七批：成本、片段、记录与凭证
+#### Completed
+- CostTab 接入 `cost.*` 翻译 key，成本标题、空状态、会话/今日/月度成本、缓存命中率、token 读写、预算趋势、模型分布和节省提示可翻译。
+- SnippetsTab 接入 `snippets.*` 翻译 key，代码片段标题、添加/取消、表单占位符、保存、搜索、复制/删除 tooltip、空状态和复制 toast 可翻译。
+- TranscriptTab 接入 `transcript.*` 翻译 key，标题、计数、最近/全部切换、复制全部、空状态、角色标签、工具输入/结果标签和复制 toast 可翻译。
+- VaultTab 接入 `vault.*` 翻译 key，凭证管理标题、总计、已加载、缺失和空状态可翻译。
+- 补齐 `frontend/src/i18n/zh.json` 与 `frontend/src/i18n/en.json` 中本轮所需的 cost/snippets/transcript/vault 翻译 key。
+
+#### Verification
+- `npm run lint`
+- `npm run build:embed`
+- `git diff --check`
+- 针对 Cost、Snippets、Transcript、Vault 执行硬编码中文残留扫描，目标文件未命中残留中文。
+
+#### Current position
+- i18n 已覆盖高频主入口、运行观测面板、证据面板、发布检查面板、记忆/MCP/自动化/环境、Agent/终端/工作区编辑器、共享提示、侧边栏，以及 Cost/Snippets/Transcript/Vault 旧面板。
+- 当前剩余 i18n 范围：Digest、Health 等复杂旧面板文案。
+- 当前计划内另一个剩余任务：快捷键自定义面板。
+
+#### Secret handling
+- 本轮只修改前端文案和翻译 key，未写入任何真实 API key、token、密码、cookie、Bearer value 或 private value。
 
 ### 2026-05-27 - i18n 深层面板第六批：共享提示、侧边栏与编辑器空状态
 #### Completed

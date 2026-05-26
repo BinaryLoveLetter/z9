@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { DollarSign, TrendingUp, BarChart3 } from 'lucide-react'
 import { api } from '../../services/api'
 import { useSessionStore } from '../../store/sessionStore'
+import { useTranslation } from '../../i18n'
 import Skeleton from '../common/Skeleton'
 
 interface CostData {
@@ -17,6 +18,7 @@ interface CostData {
 }
 
 export default function CostTab() {
+  const { t } = useTranslation()
   const [data, setData] = useState<CostData | null>(null)
   const [loading, setLoading] = useState(false)
   const sid = useSessionStore((s) => s.currentSessionId) || ''
@@ -31,7 +33,7 @@ export default function CostTab() {
   }, [sid])
 
   if (loading) return <div className="p-2"><Skeleton lines={4} /></div>
-  if (!data) return <div className="p-4 text-xs text-center" style={{ color: 'var(--text2)' }}>暂无数据</div>
+  if (!data) return <div className="p-4 text-xs text-center" style={{ color: 'var(--text2)' }}>{t('cost.empty')}</div>
 
   const total = (data.month_cost ?? data.today_cost ?? data.session_cost) || 0
   const budget = 10
@@ -41,19 +43,19 @@ export default function CostTab() {
       {/* Header */}
       <div className="flex items-center gap-1.5 font-medium" style={{ color: 'var(--text)' }}>
         <DollarSign size={13} style={{ color: 'var(--accent)' }} />
-        成本分析
+        {t('cost.title')}
       </div>
 
       {/* Big numbers */}
       <div className="grid grid-cols-3 gap-2">
-        <CostCard label="本次会话" value={data.session_cost} />
-        <CostCard label="今日" value={data.today_cost} />
-        <CostCard label="本月" value={data.month_cost} />
+        <CostCard label={t('cost.session')} value={data.session_cost} />
+        <CostCard label={t('cost.today')} value={data.today_cost} />
+        <CostCard label={t('cost.month')} value={data.month_cost} />
       </div>
 
       <div className="rounded-lg p-2.5 space-y-2" style={{ background: 'var(--bg3)' }}>
         <div className="flex items-center justify-between">
-          <span style={{ color: 'var(--text)' }}>缓存命中率</span>
+          <span style={{ color: 'var(--text)' }}>{t('cost.cacheHitRate')}</span>
           <span className="font-mono" style={{ color: 'var(--accent)' }}>
             {formatPercent(data.cache_hit_rate)}
           </span>
@@ -65,20 +67,20 @@ export default function CostTab() {
           }} />
         </div>
         <div className="grid grid-cols-3 gap-2" style={{ color: 'var(--text2)', fontSize: '10px' }}>
-          <span>输入 {formatTokens(data.input_tokens)}</span>
-          <span>读取 {formatTokens(data.cache_read_tokens)}</span>
-          <span>写入 {formatTokens(data.cache_creation_tokens)}</span>
+          <span>{t('cost.input')} {formatTokens(data.input_tokens)}</span>
+          <span>{t('cost.cacheRead')} {formatTokens(data.cache_read_tokens)}</span>
+          <span>{t('cost.cacheWrite')} {formatTokens(data.cache_creation_tokens)}</span>
         </div>
         <div style={{ color: 'var(--text2)', fontSize: '10px' }}>
-          可复用占比 {formatPercent(data.cache_reusable_rate)}，输出 {formatTokens(data.output_tokens)}
+          {template(t('cost.reusableAndOutput'), { reusable: formatPercent(data.cache_reusable_rate), output: formatTokens(data.output_tokens) })}
         </div>
       </div>
 
       {/* Budget bar */}
       <div className="rounded-lg p-2.5" style={{ background: 'var(--bg3)' }}>
         <div className="flex items-center justify-between mb-1">
-          <span style={{ color: 'var(--text)' }}>📊 本月趋势</span>
-          <span style={{ color: 'var(--text2)' }}>${total.toFixed(2)} / ${budget.toFixed(0)} 预算</span>
+          <span style={{ color: 'var(--text)' }}>📊 {t('cost.monthTrend')}</span>
+          <span style={{ color: 'var(--text2)' }}>{template(t('cost.budget'), { total: total.toFixed(2), budget: budget.toFixed(0) })}</span>
         </div>
         <div className="h-2 rounded-full overflow-hidden" style={{ background: 'var(--bg)' }}>
           <div className="h-full rounded-full transition-all" style={{
@@ -93,7 +95,7 @@ export default function CostTab() {
         <div>
           <div className="flex items-center gap-1.5 mb-1.5 font-medium" style={{ color: 'var(--text)' }}>
             <BarChart3 size={12} />
-            按模型
+            {t('cost.byModel')}
           </div>
           {Object.entries(data.by_model).map(([model, cost]) => (
             <div key={model} className="flex items-center justify-between py-1">
@@ -107,10 +109,25 @@ export default function CostTab() {
       {/* Saving tip */}
       <div className="rounded-lg p-2 text-xs" style={{ background: 'var(--bg3)', color: 'var(--text2)' }}>
         <TrendingUp size={10} className="inline mr-1" style={{ color: 'var(--green)' }} />
-        使用 <code style={{ color: 'var(--accent)' }}>/compact</code> 压缩上下文可节省 ~30% token 费用
+        {formatSavingTip(t('cost.savingTip'))}
       </div>
     </div>
   )
+}
+
+function formatSavingTip(value: string) {
+  const [before, after] = value.split('{command}')
+  return (
+    <>
+      {before}
+      <code style={{ color: 'var(--accent)' }}>/compact</code>
+      {after}
+    </>
+  )
+}
+
+function template(value: string, replacements: Record<string, string>) {
+  return Object.entries(replacements).reduce((text, [key, replacement]) => text.replace(`{${key}}`, replacement), value)
 }
 
 function formatPercent(value: number | undefined) {
