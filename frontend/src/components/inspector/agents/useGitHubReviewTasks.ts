@@ -3,6 +3,7 @@ import { api } from '../../../services/api'
 import { createSSEStream, pollEvents } from '../../../services/sse'
 import { useChatStore } from '../../../store/chatStore'
 import { useSessionStore } from '../../../store/sessionStore'
+import { useTranslation } from '../../../i18n'
 import { createStreamEventHandler } from '../../chat/composer/streamEvents'
 
 export interface GitHubReviewTask {
@@ -38,13 +39,14 @@ interface StartCommentTaskResponse {
   remote_write?: boolean
 }
 
-function commentPreview(task: GitHubReviewTask) {
+function commentPreview(task: GitHubReviewTask, label: string) {
   const location = task.path ? `${task.path}${task.line ? `:${task.line}` : ''}` : 'PR review'
   const author = task.author ? ` @${task.author}` : ''
-  return `处理 PR 评论${author}：${location}\n\n${task.comment}`
+  return template(label, { author, location, comment: task.comment })
 }
 
 export function useGitHubReviewTasks() {
+  const { t } = useTranslation()
   const [comments, setComments] = useState<GitHubReviewComments | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -59,11 +61,11 @@ export function useGitHubReviewTasks() {
       const data = await api.get<GitHubReviewCommentsResponse>('/github/comments')
       setComments(data.review_comments || null)
     } catch (err) {
-      setError(err instanceof Error ? err.message : '加载 PR 评论失败')
+      setError(err instanceof Error ? err.message : t('agents.loadCommentsFailed'))
     } finally {
       setLoading(false)
     }
-  }, [])
+  }, [t])
 
   useEffect(() => {
     const timer = setTimeout(() => { void load() }, 0)
@@ -72,14 +74,14 @@ export function useGitHubReviewTasks() {
 
   const startTask = useCallback(async (task: GitHubReviewTask) => {
     if (useChatStore.getState().running) {
-      document.dispatchEvent(new CustomEvent('alaric-toast', { detail: '已有任务正在运行，请稍后再处理 PR 评论' }))
+      document.dispatchEvent(new CustomEvent('alaric-toast', { detail: t('agents.taskRunning') }))
       return
     }
     setStartingId(task.id)
     const chat = useChatStore.getState()
     chat.setRunning(true)
     chat.setStreaming(true)
-    chat.addMessage({ id: '', role: 'user', content: commentPreview(task) })
+    chat.addMessage({ id: '', role: 'user', content: commentPreview(task, t('agents.commentPreview')) })
     chat.addMessage({ id: '', role: 'assistant', content: '', isStreaming: true })
     try {
       const resp = await api.post<StartCommentTaskResponse>('/github/comment/start', {
@@ -88,7 +90,7 @@ export function useGitHubReviewTasks() {
       })
       const requestId = String(resp.request_id || '')
       const sessionId = String(resp.session_id || '')
-      if (!requestId) throw new Error('任务启动失败：缺少 request_id')
+      if (!requestId) throw new Error(t('agents.missingRequestId'))
       if (sessionId) {
         useSessionStore.setState((state) => ({
           currentSessionId: sessionId,
@@ -96,7 +98,7 @@ export function useGitHubReviewTasks() {
             ? state.sessions
             : [...state.sessions, {
                 id: sessionId,
-                title: task.title.slice(0, 30) || 'PR 评论处理',
+                title: task.title.slice(0, 30) || t('agents.reviewCommentTask'),
                 messageCount: 1,
                 createdAt: new Date().toISOString(),
                 updatedAt: new Date().toISOString(),
@@ -117,12 +119,12 @@ export function useGitHubReviewTasks() {
         (event, data) => handleEvent(event, (data as Record<string, unknown>) || {}),
         finalizeOnClose,
         () => {
-          document.dispatchEvent(new CustomEvent('alaric-toast', { detail: 'SSE 连接失败，已切换到轮询模式' }))
+          document.dispatchEvent(new CustomEvent('alaric-toast', { detail: t('agents.sseFallback') }))
           pollEvents(requestId, handleEvent)
         },
       )
       ;(window as unknown as Record<string, unknown>).__sseController = controller
-      document.dispatchEvent(new CustomEvent('alaric-toast', { detail: '已启动 PR 评论本地处理任务' }))
+      document.dispatchEvent(new CustomEvent('alaric-toast', { detail: t('agents.startedLocalTask') }))
     } catch (err) {
       const msgs = useChatStore.getState().messages
       const last = msgs[msgs.length - 1]
@@ -132,7 +134,7 @@ export function useGitHubReviewTasks() {
       useChatStore.getState().addMessage({
         id: '',
         role: 'error',
-        content: err instanceof Error ? err.message : '启动 PR 评论任务失败',
+        content: err instanceof Error ? err.message : t('agents.taskStartFailed'),
         isError: true,
       })
       useChatStore.getState().setRunning(false)
@@ -141,7 +143,7 @@ export function useGitHubReviewTasks() {
     } finally {
       setStartingId('')
     }
-  }, [sid])
+  }, [sid, t])
 
   return {
     comments,
@@ -152,4 +154,8 @@ export function useGitHubReviewTasks() {
     load,
     startTask,
   }
+}
+
+function template(value: string, replacements: Record<string, string>) {
+  return Object.entries(replacements).reduce((text, [key, replacement]) => text.replace(`{${key}}`, replacement), value)
 }

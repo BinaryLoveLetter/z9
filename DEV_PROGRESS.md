@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-27。
 - 当前阶段：Release Candidate 上线验收阶段。
-- 最新完成：i18n 深层面板第四批已完成；Memory、MCP、Automation、Environment 面板接入翻译。
+- 最新完成：i18n 深层面板第五批已完成；Agent、Terminal、Workspace 搜索和 Editor Tab 关闭文案接入翻译。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：i18n 其它深层面板逐组件替换、快捷键自定义面板。
-- 下一步建议：继续处理 Agents、终端、工作区编辑器等剩余面板 i18n，或进入快捷键自定义面板的最小产品闭环。
+- 当前剩余：i18n 低频运行时提示与旧面板收尾、快捷键自定义面板。
+- 下一步建议：继续处理 API/保存冲突/侧边栏/成本/片段/记录/凭证等低频前端文案，或进入快捷键自定义面板的最小产品闭环。
 
 ## 当前计划进度
 
@@ -50,6 +50,29 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - i18n 深层面板第五批：Agent、终端与工作区编辑器
+#### Completed
+- AgentsTab、AgentThreadCard、AgentReviewModal、GitHubPRWritePanel 和 GitHubReviewTasks 接入 `agents.*` 翻译 key，Agent 线程、审查弹窗、GitHub 写入确认、PR 评论任务和状态文案可随语言切换。
+- useAgentReview、useAgentsThreads、useGitHubPRWriteApproval 和 useGitHubReviewTasks 中的确认框、toast、错误提示和默认任务文案改为走翻译字典。
+- TerminalPanel 接入 `terminal.*` 翻译 key，连接成功、断开重连、错误重连、模块加载失败和重连按钮文案可翻译。
+- WorkspaceTab 文件搜索占位符接入 `workspace.searchFiles`；Editor Tab 关闭 tooltip、未保存确认框和关闭标题接入 `editor.*` key。
+- 补齐 `frontend/src/i18n/zh.json` 与 `frontend/src/i18n/en.json` 中本轮所需的 Agent、Terminal、Workspace 和 Editor 翻译 key。
+
+#### Verification
+- `npm run lint`
+- `npm run build:embed`
+- `git diff --check`
+- 针对 Agents、Terminal、WorkspaceTab 和 Editor Tab 执行硬编码中文残留扫描，目标文件未命中残留中文。
+- 全前端源码扫描仍发现低频运行时提示与旧面板存在中文硬编码，已保留为下一轮 i18n 收尾范围。
+
+#### Current position
+- i18n 已覆盖高频主入口、运行观测面板、证据面板、发布检查面板、记忆/MCP/自动化/环境面板，以及 Agent、终端和工作区编辑器局部入口。
+- 当前剩余 i18n 范围：API/保存冲突 toast、侧边栏、成本、片段、记录、凭证、Digest/Health 等低频或旧面板文案。
+- 当前计划内另一个剩余任务：快捷键自定义面板。
+
+#### Secret handling
+- 本轮只修改前端文案和翻译 key，未写入任何真实 API key、token、密码、cookie、Bearer value 或 private value。
 
 ### 2026-05-27 - i18n 深层面板第四批：记忆、MCP、自动化与环境
 #### Completed

@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../../../services/api'
 import { useSessionStore } from '../../../store/sessionStore'
+import { useTranslation } from '../../../i18n'
 import { appPrompt } from '../../common/AppDialog'
 import type { AgentThread, RunArtifact } from './types'
 
 export function useAgentsThreads() {
+  const { t } = useTranslation()
   const [threads, setThreads] = useState<AgentThread[]>([])
   const [loading, setLoading] = useState(false)
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
@@ -29,7 +31,7 @@ export function useAgentsThreads() {
   }, [load])
 
   const runAgent = useCallback(async () => {
-    const task = await appPrompt('输入 Agent 任务描述:')
+    const task = await appPrompt(t('agents.inputTask'))
     if (!task) return
     try {
       const resp = await api.post<{ ok: boolean; session_id?: string }>('/agent/run', {
@@ -44,7 +46,7 @@ export function useAgentsThreads() {
     } catch {
       // ignore
     }
-  }, [load, sid])
+  }, [load, sid, t])
 
   const abortAgent = useCallback(async (thread: AgentThread) => {
     try {

@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react'
 import { api } from '../../../services/api'
+import { useTranslation } from '../../../i18n'
 import { appConfirm } from '../../common/AppDialog'
 import type { ReviewState, RunArtifact } from './types'
 
@@ -16,6 +17,7 @@ interface ReviewDiffResponse {
 }
 
 export function useAgentReview({ sessionId, onChanged }: UseAgentReviewOptions) {
+  const { t } = useTranslation()
   const [review, setReview] = useState<ReviewState | null>(null)
   const [prMode, setPrMode] = useState(false)
   const [prTitle, setPrTitle] = useState('')
@@ -43,9 +45,9 @@ export function useAgentReview({ sessionId, onChanged }: UseAgentReviewOptions) 
         blockedReason: data.blocked_reason || '',
       } : null)
     } catch {
-      setReview((prev) => prev ? { ...prev, loading: false, previewable: false, blockedReason: '变更预览加载失败' } : null)
+      setReview((prev) => prev ? { ...prev, loading: false, previewable: false, blockedReason: t('agents.diffPreviewLoadFailed') } : null)
     }
-  }, [sessionId])
+  }, [sessionId, t])
 
   const selectFile = useCallback(async (file: string) => {
     if (!review) return
@@ -64,27 +66,27 @@ export function useAgentReview({ sessionId, onChanged }: UseAgentReviewOptions) 
         blockedReason: data.blocked_reason || '',
       } : null)
     } catch {
-      setReview((prev) => prev ? { ...prev, loading: false, previewable: false, blockedReason: '变更预览加载失败' } : null)
+      setReview((prev) => prev ? { ...prev, loading: false, previewable: false, blockedReason: t('agents.diffPreviewLoadFailed') } : null)
     }
-  }, [review, sessionId])
+  }, [review, sessionId, t])
 
   const applyAll = useCallback(async () => {
     if (!review) return
-    if (!(await appConfirm(`确认将 ${review.artifact.diff_count} 个文件的变更应用到工作区吗？二进制、大文件或敏感文件会被拒绝，需要本地处理。`, '采纳全部'))) return
+    if (!(await appConfirm(template(t('agents.applyConfirm'), { count: String(review.artifact.diff_count) }), t('agents.applyAll')))) return
     try {
       await api.post('/review/apply', { session_id: sessionId, thread_id: review.artifact.thread_id })
-      setPrTitle(review.artifact.agent_name + ': ' + (review.artifact.summary || '代码变更').slice(0, 80))
+      setPrTitle(review.artifact.agent_name + ': ' + (review.artifact.summary || t('agents.defaultCodeChange')).slice(0, 80))
       setPrBody('## Summary\n' + (review.artifact.summary || '') + '\n\n## Changed Files\n' + (review.artifact.files_modified || review.artifact.diff_files || []).map((f: string) => '- ' + f).join('\n'))
       setPrMode(true)
       onChanged()
     } catch {
       // ignore
     }
-  }, [onChanged, review, sessionId])
+  }, [onChanged, review, sessionId, t])
 
   const discardAll = useCallback(async () => {
     if (!review) return
-    if (!(await appConfirm('确认放弃所有更改吗? 此操作不可撤销。', '放弃全部'))) return
+    if (!(await appConfirm(t('agents.discardConfirm'), t('agents.discardAll')))) return
     try {
       await api.post('/review/discard', { session_id: sessionId, thread_id: review.artifact.thread_id })
       setReview(null)
@@ -92,7 +94,7 @@ export function useAgentReview({ sessionId, onChanged }: UseAgentReviewOptions) 
     } catch {
       // ignore
     }
-  }, [onChanged, review, sessionId])
+  }, [onChanged, review, sessionId, t])
 
   const createPR = useCallback(async () => {
     if (!prTitle) return
@@ -108,9 +110,9 @@ export function useAgentReview({ sessionId, onChanged }: UseAgentReviewOptions) 
         }
       }
     } catch (e) {
-      setPrBody('## PR 创建失败\n' + ((e as Error).message || '未知错误') + '\n\n---\n' + prBody)
+      setPrBody(`## ${t('agents.prCreateFailed')}\n` + ((e as Error).message || t('agents.unknownError')) + '\n\n---\n' + prBody)
     }
-  }, [prBody, prTitle])
+  }, [prBody, prTitle, t])
 
   const closeReview = useCallback(() => {
     setReview(null)
@@ -133,4 +135,8 @@ export function useAgentReview({ sessionId, onChanged }: UseAgentReviewOptions) 
     setPrTitle,
     setPrBody,
   }
+}
+
+function template(value: string, replacements: Record<string, string>) {
+  return Object.entries(replacements).reduce((text, [key, replacement]) => text.replace(`{${key}}`, replacement), value)
 }

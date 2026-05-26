@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
 import type { Terminal as ITerminal } from '@xterm/xterm'
 import { X, RefreshCw } from 'lucide-react'
+import { useTranslation } from '../../i18n'
 import { useSettingsStore } from '../../store/settingsStore'
 
 export default function TerminalPanel() {
+  const { t } = useTranslation()
   const containerRef = useRef<HTMLDivElement>(null)
   const termRef = useRef<ITerminal | null>(null)
   const wsRef = useRef<WebSocket | null>(null)
@@ -29,7 +31,7 @@ export default function TerminalPanel() {
 
       ws.onopen = () => {
         setConnected(true)
-        term.writeln('\x1b[32mConnected\x1b[0m')
+        term.writeln(`\x1b[32m${t('terminal.connected')}\x1b[0m`)
       }
 
       ws.onmessage = (event) => {
@@ -39,7 +41,7 @@ export default function TerminalPanel() {
 
       ws.onclose = () => {
         setConnected(false)
-        term.writeln('\r\n\x1b[31mDisconnected — 3s 后自动重连…\x1b[0m')
+        term.writeln(`\r\n\x1b[31m${t('terminal.disconnectedAutoReconnect')}\x1b[0m`)
         // Auto-reconnect after 3s
         setTimeout(() => {
           if (termRef.current && containerRef.current) reconnectRef.current()
@@ -48,7 +50,7 @@ export default function TerminalPanel() {
 
       ws.onerror = () => {
         setConnected(false)
-        term.writeln('\r\n\x1b[31mConnection error — 5s 后自动重连…\x1b[0m')
+        term.writeln(`\r\n\x1b[31m${t('terminal.connectionErrorAutoReconnect')}\x1b[0m`)
         setTimeout(() => {
           if (termRef.current && containerRef.current) reconnectRef.current()
         }, 5000)
@@ -61,9 +63,9 @@ export default function TerminalPanel() {
       })
     } catch {
       setConnected(false)
-      term.writeln('\x1b[31mFailed to connect terminal\x1b[0m')
+      term.writeln(`\x1b[31m${t('terminal.failedToConnect')}\x1b[0m`)
     }
-  }, [])
+  }, [t])
 
   useEffect(() => {
     reconnectRef.current = connect
@@ -97,10 +99,10 @@ export default function TerminalPanel() {
       connect()
     }).catch(() => {
       if (containerRef.current) {
-        containerRef.current.textContent = '终端模块加载失败，请检查网络连接后刷新页面'
+        containerRef.current.textContent = t('terminal.moduleLoadFailed')
       }
     })
-  }, [terminalVisible, connect])
+  }, [terminalVisible, connect, t])
 
   // Cleanup on hide or unmount
   useEffect(() => {
@@ -129,12 +131,12 @@ export default function TerminalPanel() {
         style={{ background: 'var(--bg2)', color: 'var(--text2)', borderBottom: '1px solid var(--border)' }}>
         <div className="flex items-center gap-2">
           <span className="w-1.5 h-1.5 rounded-full" style={{ background: connected ? 'var(--green)' : 'var(--red)' }} />
-          <span style={{ color: 'var(--text)' }}>Terminal</span>
+          <span style={{ color: 'var(--text)' }}>{t('terminal.title')}</span>
           {!connected && (
             <button onClick={connect} className="flex items-center gap-1 px-2 py-0.5 rounded text-xs transition-colors"
               style={{ background: 'var(--accent)', color: '#fff' }}>
               <RefreshCw size={10} />
-              Reconnect
+              {t('terminal.reconnect')}
             </button>
           )}
         </div>

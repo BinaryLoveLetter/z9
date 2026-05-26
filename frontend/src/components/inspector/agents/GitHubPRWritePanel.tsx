@@ -1,5 +1,6 @@
 import { Check, ChevronDown, ChevronRight, Eye, GitPullRequest, Loader2 } from 'lucide-react'
 import { useState } from 'react'
+import { useTranslation } from '../../../i18n'
 import type { GitHubReviewTask } from './useGitHubReviewTasks'
 import { useGitHubPRWriteApproval } from './useGitHubPRWriteApproval'
 
@@ -8,6 +9,7 @@ interface GitHubPRWritePanelProps {
 }
 
 export default function GitHubPRWritePanel({ tasks }: GitHubPRWritePanelProps) {
+  const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const approval = useGitHubPRWriteApproval(tasks)
   const isUpdate = approval.mode === 'update'
@@ -21,8 +23,8 @@ export default function GitHubPRWritePanel({ tasks }: GitHubPRWritePanelProps) {
       >
         <div className="flex items-center gap-2 min-w-0">
           <GitPullRequest size={13} style={{ color: 'var(--text2)' }} />
-          <span className="text-xs font-medium" style={{ color: 'var(--text)' }}>PR 写入审批</span>
-          <span className="text-[10px] truncate" style={{ color: 'var(--text2)' }}>默认预览，确认后写入</span>
+          <span className="text-xs font-medium" style={{ color: 'var(--text)' }}>{t('agents.confirmGitHubWrite')}</span>
+          <span className="text-[10px] truncate" style={{ color: 'var(--text2)' }}>{t('agents.preview')}</span>
         </div>
         {open ? <ChevronDown size={13} style={{ color: 'var(--text2)' }} /> : <ChevronRight size={13} style={{ color: 'var(--text2)' }} />}
       </button>
@@ -40,7 +42,7 @@ export default function GitHubPRWritePanel({ tasks }: GitHubPRWritePanelProps) {
                 border: '1px solid var(--border)',
               }}
             >
-              更新 PR
+              {t('agents.writeTargetCurrentPR')}
             </button>
             <button
               type="button"
@@ -52,7 +54,7 @@ export default function GitHubPRWritePanel({ tasks }: GitHubPRWritePanelProps) {
                 border: '1px solid var(--border)',
               }}
             >
-              评论/回复
+              {t('agents.prComment')}
             </button>
           </div>
 
@@ -63,7 +65,7 @@ export default function GitHubPRWritePanel({ tasks }: GitHubPRWritePanelProps) {
                 onChange={(e) => approval.setTitle(e.target.value)}
                 className="w-full text-xs px-2 py-1 rounded border outline-none"
                 style={{ background: 'var(--bg)', color: 'var(--text)', borderColor: 'var(--border)' }}
-                placeholder="PR 标题"
+                placeholder={t('agents.prTitlePlaceholder')}
               />
               <textarea
                 value={approval.body}
@@ -71,7 +73,7 @@ export default function GitHubPRWritePanel({ tasks }: GitHubPRWritePanelProps) {
                 rows={4}
                 className="w-full text-xs px-2 py-1 rounded border outline-none resize-none"
                 style={{ background: 'var(--bg)', color: 'var(--text)', borderColor: 'var(--border)' }}
-                placeholder="PR 描述"
+                placeholder={t('agents.prBodyPlaceholder')}
               />
             </div>
           ) : (
@@ -82,7 +84,7 @@ export default function GitHubPRWritePanel({ tasks }: GitHubPRWritePanelProps) {
                 className="w-full text-xs px-2 py-1 rounded border outline-none"
                 style={{ background: 'var(--bg)', color: 'var(--text)', borderColor: 'var(--border)' }}
               >
-                <option value="">PR 普通评论</option>
+                <option value="">{t('agents.prNormalComment')}</option>
                 {approval.reviewReplyTargets.map((target) => (
                   <option key={target.id} value={target.id}>{target.label}</option>
                 ))}
@@ -93,7 +95,7 @@ export default function GitHubPRWritePanel({ tasks }: GitHubPRWritePanelProps) {
                 rows={4}
                 className="w-full text-xs px-2 py-1 rounded border outline-none resize-none"
                 style={{ background: 'var(--bg)', color: 'var(--text)', borderColor: 'var(--border)' }}
-                placeholder="评论内容"
+                placeholder={t('agents.commentBodyPlaceholder')}
               />
             </div>
           )}
@@ -110,7 +112,7 @@ export default function GitHubPRWritePanel({ tasks }: GitHubPRWritePanelProps) {
                 <span className="text-[10px] truncate" style={{ color: 'var(--text2)' }}>
                   {approval.preview.target || `PR #${approval.preview.pr_number || ''}`}
                 </span>
-                {approval.previewStale && <span className="text-[10px]" style={{ color: 'var(--orange)' }}>需重新预览</span>}
+                {approval.previewStale && <span className="text-[10px]" style={{ color: 'var(--orange)' }}>{t('agents.previewStale')}</span>}
               </div>
               {approval.preview.title && (
                 <div className="text-xs truncate" style={{ color: 'var(--text)' }}>{approval.preview.title}</div>
@@ -136,7 +138,7 @@ export default function GitHubPRWritePanel({ tasks }: GitHubPRWritePanelProps) {
               style={{ background: 'var(--bg)', color: 'var(--text2)', border: '1px solid var(--border)' }}
             >
               {approval.loading ? <Loader2 size={11} className="animate-spin" /> : <Eye size={11} />}
-              预览
+              {t('agents.preview')}
             </button>
             <button
               type="button"
@@ -146,7 +148,7 @@ export default function GitHubPRWritePanel({ tasks }: GitHubPRWritePanelProps) {
               style={{ background: 'var(--bg)', color: 'var(--red)', border: '1px solid var(--border)' }}
             >
               {approval.loading ? <Loader2 size={11} className="animate-spin" /> : <Check size={11} />}
-              确认写入
+              {t('agents.confirmWrite')}
             </button>
           </div>
         </div>

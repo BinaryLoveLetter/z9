@@ -1,4 +1,5 @@
 import { GitBranch, FileText, Check, Trash2, GitPullRequest, AlertTriangle } from 'lucide-react'
+import { useTranslation } from '../../../i18n'
 import { allArtifactFiles } from './helpers'
 import type { ReviewState } from './types'
 
@@ -31,6 +32,7 @@ export default function AgentReviewModal({
   onChangePrTitle,
   onChangePrBody,
 }: AgentReviewModalProps) {
+  const { t } = useTranslation()
   const worktree = review.artifact.worktree
 
   return (
@@ -49,10 +51,10 @@ export default function AgentReviewModal({
           <div className="flex items-center gap-2">
             <GitBranch size={14} style={{ color: 'var(--purple)' }} />
             <span className="text-sm font-medium" style={{ color: 'var(--text)' }}>
-              审查变更 - {review.artifact.agent_name}
+              {template(t('agents.reviewTitle'), { name: review.artifact.agent_name })}
             </span>
             <span className="text-xs" style={{ color: 'var(--text2)' }}>
-              {review.artifact.diff_count} 个文件
+              {review.artifact.diff_count} {t('agents.files')}
             </span>
           </div>
           <div className="flex items-center gap-2">
@@ -62,7 +64,7 @@ export default function AgentReviewModal({
               style={{ background: 'var(--green)', color: '#fff' }}
             >
               <Check size={12} />
-              采纳全部
+              {t('agents.applyAll')}
             </button>
             <button
               onClick={onDiscardAll}
@@ -70,7 +72,7 @@ export default function AgentReviewModal({
               style={{ background: 'var(--red)', color: '#fff' }}
             >
               <Trash2 size={12} />
-              放弃全部
+              {t('agents.discardAll')}
             </button>
             {prMode && !prUrl && (
               <button
@@ -79,7 +81,7 @@ export default function AgentReviewModal({
                 style={{ background: 'var(--purple)', color: '#fff' }}
               >
                 <GitPullRequest size={12} />
-                创建 PR
+                {t('agents.createPR')}
               </button>
             )}
             {prUrl && (
@@ -90,19 +92,19 @@ export default function AgentReviewModal({
                 className="text-xs px-2 py-1.5 rounded"
                 style={{ color: 'var(--accent)', textDecoration: 'underline' }}
               >
-                查看 PR
+                {t('agents.viewPR')}
               </a>
             )}
             <button onClick={onClose} className="text-xs px-2 py-1.5 rounded" style={{ color: 'var(--text2)' }}>
-              关闭
+              {t('agents.close')}
             </button>
           </div>
         </div>
 
         <div className="px-3 py-2 border-b text-xs" style={{ borderColor: 'var(--border)', color: 'var(--text2)' }}>
-          <span style={{ color: 'var(--text)' }}>工作树</span>
+          <span style={{ color: 'var(--text)' }}>{t('agents.worktreeLabel')}</span>
           <code className="ml-1 px-1 rounded" style={{ background: 'var(--bg)' }}>
-            {worktree || '未提供'}
+            {worktree || t('agents.unprovided')}
           </code>
         </div>
 
@@ -110,12 +112,12 @@ export default function AgentReviewModal({
           <div className="p-3 border-b space-y-2" style={{ borderColor: 'var(--border)', background: 'var(--bg)' }}>
             <div className="flex items-center gap-1.5 text-xs font-medium" style={{ color: 'var(--text)' }}>
               <GitPullRequest size={12} style={{ color: 'var(--purple)' }} />
-              创建 Pull Request
+              {t('agents.createPullRequest')}
             </div>
             <input
               className="w-full text-xs px-2 py-1 rounded border"
               style={{ background: 'var(--bg2)', color: 'var(--text)', borderColor: 'var(--border)' }}
-              placeholder="PR 标题"
+              placeholder={t('agents.prTitlePlaceholder')}
               value={prTitle}
               onChange={(e) => onChangePrTitle(e.target.value)}
             />
@@ -123,7 +125,7 @@ export default function AgentReviewModal({
               className="w-full text-xs px-2 py-1 rounded border resize-none"
               rows={3}
               style={{ background: 'var(--bg2)', color: 'var(--text)', borderColor: 'var(--border)' }}
-              placeholder="PR 描述"
+              placeholder={t('agents.prBodyPlaceholder')}
               value={prBody}
               onChange={(e) => onChangePrBody(e.target.value)}
             />
@@ -151,7 +153,7 @@ export default function AgentReviewModal({
           <div className="flex-1 overflow-auto p-3">
             {review.loading ? (
               <div className="text-xs" style={{ color: 'var(--text2)' }}>
-                加载中...
+                {t('agents.loading')}
               </div>
             ) : review.selectedFile ? (
               <div className="space-y-3">
@@ -166,27 +168,27 @@ export default function AgentReviewModal({
                     <AlertTriangle size={14} style={{ color: 'var(--orange)' }} />
                     <div>
                       <div className="font-medium mb-1" style={{ color: 'var(--text)' }}>
-                        该文件不能在 Agent Review 中按文本预览或采纳
+                        {t('agents.fileBlockedTitle')}
                       </div>
-                      <div>{review.blockedReason || '文件可能是二进制、大文件或包含敏感内容，请在本地工具中处理。'}</div>
+                      <div>{review.blockedReason || t('agents.fileBlockedReason')}</div>
                     </div>
                   </div>
                 ) : (
                   <div className="grid grid-cols-2 gap-2 text-xs" style={{ fontFamily: 'monospace' }}>
                     <div>
                       <div className="mb-1" style={{ color: 'var(--text2)' }}>
-                        原始
+                        {t('agents.original')}
                       </div>
                       <pre className="p-2 rounded overflow-x-auto" style={{ background: 'var(--bg)', color: 'var(--text2)', maxHeight: '50vh', overflowY: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
-                        {review.original || '(空文件)'}
+                        {review.original || t('agents.emptyFile')}
                       </pre>
                     </div>
                     <div>
                       <div className="mb-1" style={{ color: 'var(--text2)' }}>
-                        修改后
+                        {t('agents.modified')}
                       </div>
                       <pre className="p-2 rounded overflow-x-auto" style={{ background: 'var(--bg)', color: 'var(--text2)', maxHeight: '50vh', overflowY: 'auto', whiteSpace: 'pre-wrap', wordBreak: 'break-all' }}>
-                        {review.modified || '(空文件)'}
+                        {review.modified || t('agents.emptyFile')}
                       </pre>
                     </div>
                   </div>
@@ -194,7 +196,7 @@ export default function AgentReviewModal({
               </div>
             ) : (
               <div className="flex items-center justify-center h-full text-xs" style={{ color: 'var(--text2)' }}>
-                选择左侧文件查看变更
+                {t('agents.selectFile')}
               </div>
             )}
           </div>
@@ -202,4 +204,8 @@ export default function AgentReviewModal({
       </div>
     </div>
   )
+}
+
+function template(value: string, replacements: Record<string, string>) {
+  return Object.entries(replacements).reduce((text, [key, replacement]) => text.replace(`{${key}}`, replacement), value)
 }

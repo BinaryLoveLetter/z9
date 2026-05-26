@@ -1,4 +1,5 @@
 import { GitPullRequest, Loader2, Play, RefreshCw } from 'lucide-react'
+import { useTranslation } from '../../../i18n'
 import type { GitHubReviewTask } from './useGitHubReviewTasks'
 
 interface GitHubReviewTasksProps {
@@ -28,6 +29,7 @@ export default function GitHubReviewTasks({
   onRefresh,
   onStart,
 }: GitHubReviewTasksProps) {
+  const { t } = useTranslation()
   const available = state === 'available' && tasks.length > 0
 
   return (
@@ -35,7 +37,7 @@ export default function GitHubReviewTasks({
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 min-w-0">
           <GitPullRequest size={13} style={{ color: 'var(--text2)' }} />
-          <span className="text-xs font-medium" style={{ color: 'var(--text)' }}>PR 评论待办</span>
+          <span className="text-xs font-medium" style={{ color: 'var(--text)' }}>{t('agents.reviewCommentTask')}</span>
           {prNumber ? (
             prUrl ? (
               <a className="text-[10px] truncate" href={prUrl} target="_blank" rel="noreferrer" style={{ color: 'var(--accent)' }}>
@@ -50,7 +52,7 @@ export default function GitHubReviewTasks({
           type="button"
           onClick={onRefresh}
           disabled={loading}
-          title="刷新 PR 评论"
+          title={t('agents.refreshComments')}
           className="p-1 rounded transition-opacity disabled:opacity-40 hover:opacity-80"
           style={{ color: 'var(--text2)' }}
         >
@@ -66,7 +68,7 @@ export default function GitHubReviewTasks({
 
       {!error && !loading && !available && (
         <div className="rounded px-2 py-1.5 text-xs" style={{ color: 'var(--text2)', background: 'var(--bg)' }}>
-          {message || '暂无可处理的 PR 评论'}
+          {message || t('agents.noComments')}
         </div>
       )}
 
@@ -105,11 +107,15 @@ export default function GitHubReviewTasks({
           })}
           {tasks.length > 6 && (
             <div className="text-[10px]" style={{ color: 'var(--text2)' }}>
-              还有 {tasks.length - 6} 条评论，刷新后可继续逐条处理。
+              {template(t('agents.moreComments'), { count: String(tasks.length - 6) })}
             </div>
           )}
         </div>
       )}
     </div>
   )
+}
+
+function template(value: string, replacements: Record<string, string>) {
+  return Object.entries(replacements).reduce((text, [key, replacement]) => text.replace(`{${key}}`, replacement), value)
 }

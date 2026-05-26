@@ -1,4 +1,5 @@
 import { Square, GitBranch, FileText, TestTube, Hash, Timer, Eye } from 'lucide-react'
+import { useTranslation, type TranslationKey } from '../../../i18n'
 import { fmtDuration, statusStyle } from './helpers'
 import type { AgentThread, RunArtifact } from './types'
 
@@ -19,6 +20,7 @@ export default function AgentThreadCard({
   onAbort,
   onOpenReview,
 }: AgentThreadCardProps) {
+  const { t } = useTranslation()
   const status = statusStyle(thread.status)
   const Icon = status.icon
   const hasChanges = !!artifact && artifact.diff_count > 0
@@ -39,7 +41,7 @@ export default function AgentThreadCard({
             {artifact && <GitBranch size={10} style={{ color: 'var(--purple)' }} />}
           </div>
           <div className="text-xs" style={{ color: 'var(--text2)' }}>
-            {thread.agent_role} / {thread.status}
+            {thread.agent_role} / {agentStatusLabel(thread.status, t)}
           </div>
         </div>
         {thread.status === 'running' && (
@@ -67,25 +69,25 @@ export default function AgentThreadCard({
                 </span>
                 <span className="flex items-center gap-1">
                   <Hash size={10} />
-                  {artifact.tool_calls} 次工具调用
+                  {artifact.tool_calls} {t('agents.toolCalls')}
                 </span>
                 {artifact.diff_count > 0 && (
                   <span className="flex items-center gap-1" style={{ color: 'var(--accent)' }}>
                     <FileText size={10} />
-                    {artifact.diff_count} 个文件
+                    {artifact.diff_count} {t('agents.files')}
                   </span>
                 )}
                 {artifact.test_output && (
                   <span className="flex items-center gap-1" style={{ color: 'var(--green)' }}>
                     <TestTube size={10} />
-                    测试
+                    {t('agents.tests')}
                   </span>
                 )}
               </div>
 
               {worktree && (
                 <div className="text-xs" style={{ color: 'var(--text2)' }}>
-                  <span style={{ color: 'var(--text)' }}>工作树</span>
+                  <span style={{ color: 'var(--text)' }}>{t('agents.worktree')}</span>
                   <code className="ml-1 px-1 rounded" style={{ background: 'var(--bg)' }}>
                     {worktree}
                   </code>
@@ -102,13 +104,13 @@ export default function AgentThreadCard({
                   style={{ background: 'var(--accent)', color: '#fff' }}
                 >
                   <Eye size={11} />
-                  审查变更（{artifact.diff_count} 个文件）
+                  {template(t('agents.reviewChanges'), { count: String(artifact.diff_count) })}
                 </button>
               )}
 
               {artifact.files_modified && artifact.files_modified.length > 0 && (
                 <div className="text-xs" style={{ color: 'var(--text2)' }}>
-                  <span style={{ color: 'var(--text)' }}>修改:</span>
+                  <span style={{ color: 'var(--text)' }}>{t('agents.modifyLabel')}</span>
                   {artifact.files_modified.map((file, index) => (
                     <code key={index} className="ml-1 px-1 rounded text-xs" style={{ background: 'var(--bg)' }}>
                       {file}
@@ -130,7 +132,7 @@ export default function AgentThreadCard({
                 <details>
                   <summary className="text-xs cursor-pointer" style={{ color: artifact.test_output.includes('FAIL') ? 'var(--red)' : 'var(--green)' }}>
                     <TestTube size={10} className="inline mr-1" />
-                    测试输出
+                    {t('agents.testOutput')}
                   </summary>
                   <pre
                     className="text-xs mt-1 p-1.5 rounded overflow-x-auto"
@@ -156,11 +158,25 @@ export default function AgentThreadCard({
             </>
           ) : (
             <div className="text-xs" style={{ color: 'var(--text2)' }}>
-              {thread.summary ? thread.summary.slice(0, 150) + (thread.summary.length > 150 ? '...' : '') : '加载中...'}
+              {thread.summary ? thread.summary.slice(0, 150) + (thread.summary.length > 150 ? '...' : '') : t('agents.loading')}
             </div>
           )}
         </div>
       )}
     </div>
   )
+}
+
+function agentStatusLabel(status: string, t: (key: TranslationKey, fallback?: string) => string) {
+  switch (status) {
+    case 'running': return t('agents.running')
+    case 'completed': return t('agents.completed')
+    case 'failed': return t('agents.failed')
+    case 'stopped': return t('agents.stopped')
+    default: return status || t('agents.unknown')
+  }
+}
+
+function template(value: string, replacements: Record<string, string>) {
+  return Object.entries(replacements).reduce((text, [key, replacement]) => text.replace(`{${key}}`, replacement), value)
 }

@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react'
 import { api } from '../../../services/api'
+import { useTranslation } from '../../../i18n'
 import { appConfirm } from '../../common/AppDialog'
 import type { GitHubReviewTask } from './useGitHubReviewTasks'
 
@@ -44,6 +45,7 @@ function toast(message: string) {
 }
 
 export function useGitHubPRWriteApproval(tasks: GitHubReviewTask[]) {
+  const { t } = useTranslation()
   const [mode, setMode] = useState<GitHubPRWriteMode>('update')
   const [title, setTitle] = useState('')
   const [body, setBody] = useState('')
@@ -59,13 +61,13 @@ export function useGitHubPRWriteApproval(tasks: GitHubReviewTask[]) {
     return tasks
       .filter((task) => task.source === 'review_comment' && isNumericID(task.id || ''))
       .map((task) => {
-        const location = task.path ? `${task.path}${task.line ? `:${task.line}` : ''}` : '行内评论'
+        const location = task.path ? `${task.path}${task.line ? `:${task.line}` : ''}` : t('agents.inlineComment')
         return {
           id: task.id,
           label: `${location}${task.author ? ` @${task.author}` : ''}`,
         }
       })
-  }, [tasks])
+  }, [tasks, t])
 
   const currentKey = useMemo(() => {
     if (mode === 'update') {
@@ -110,15 +112,15 @@ export function useGitHubPRWriteApproval(tasks: GitHubReviewTask[]) {
     setError('')
     setResultURL('')
     if (mode === 'update' && !title.trim()) {
-      setError('请填写 PR 标题')
+      setError(t('agents.fillPrTitle'))
       return null
     }
     if (mode === 'update' && !body.trim()) {
-      setError('请填写 PR 描述')
+      setError(t('agents.fillPrBody'))
       return null
     }
     if (mode === 'comment' && !commentBody.trim()) {
-      setError('请填写评论内容')
+      setError(t('agents.fillCommentBody'))
       return null
     }
     setLoading(true)
@@ -140,12 +142,12 @@ export function useGitHubPRWriteApproval(tasks: GitHubReviewTask[]) {
       setPreviewKey(currentKey)
       return next
     } catch (err) {
-      setError(err instanceof Error ? err.message : '预览失败')
+      setError(err instanceof Error ? err.message : t('agents.previewFailed'))
       return null
     } finally {
       setLoading(false)
     }
-  }, [body, commentBody, commentID, currentKey, mode, title])
+  }, [body, commentBody, commentID, currentKey, mode, title, t])
 
   const confirmWrite = useCallback(async () => {
     setError('')
@@ -154,9 +156,9 @@ export function useGitHubPRWriteApproval(tasks: GitHubReviewTask[]) {
       approvedPreview = await previewWrite()
       if (!approvedPreview) return
     }
-    const target = approvedPreview.target || (mode === 'update' ? '当前 PR' : 'PR 评论')
-    const action = mode === 'update' ? '更新 PR 标题和正文' : '发布 GitHub 评论'
-    const confirmed = await appConfirm(`即将远端写入 GitHub：${target}\n\n操作：${action}\n\n确认继续？`, '确认 GitHub 写入')
+    const target = approvedPreview.target || (mode === 'update' ? t('agents.writeTargetCurrentPR') : t('agents.writeTargetComment'))
+    const action = mode === 'update' ? t('agents.writeActionUpdate') : t('agents.writeActionComment')
+    const confirmed = await appConfirm(template(t('agents.writeConfirmMessage'), { target, action }), t('agents.confirmGitHubWrite'))
     if (!confirmed) return
     setLoading(true)
     try {
@@ -176,13 +178,13 @@ export function useGitHubPRWriteApproval(tasks: GitHubReviewTask[]) {
       setPreview(writtenPreview)
       setPreviewKey(currentKey)
       setResultURL(resp.result?.url || writtenPreview.pr_url || '')
-      toast('GitHub 写入已完成')
+      toast(t('agents.writeDone'))
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'GitHub 写入失败')
+      setError(err instanceof Error ? err.message : t('agents.writeFailed'))
     } finally {
       setLoading(false)
     }
-  }, [body, commentBody, commentID, currentKey, mode, preview, previewKey, previewWrite, title])
+  }, [body, commentBody, commentID, currentKey, mode, preview, previewKey, previewWrite, title, t])
 
   return {
     mode,
@@ -204,4 +206,8 @@ export function useGitHubPRWriteApproval(tasks: GitHubReviewTask[]) {
     previewWrite,
     confirmWrite,
   }
+}
+
+function template(value: string, replacements: Record<string, string>) {
+  return Object.entries(replacements).reduce((text, [key, replacement]) => text.replace(`{${key}}`, replacement), value)
 }
