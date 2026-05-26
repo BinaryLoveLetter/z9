@@ -69,7 +69,7 @@
 |---|---|---|---|
 | PV03-P3-03A | runner interface 设计 | 已完成第一版：新增 `internal/runner` 契约包，定义 local/worktree/cloud runner 的 `Prepare`、`Run`、`Events`、`CollectArtifacts`、`Cleanup` 最小接口、事件流、artifact 和不可用错误分类 | `go test -count=1 ./internal/runner` |
 | PV03-P3-03B | local runner 适配 | 已完成第一版：新增 `LocalRunner`，把现有本地 harness 执行形态映射到 runner interface；本切片不接管 `/api/start` 生产路径，行为不变 | `go test -count=1 ./internal/runner`；`go test -count=1 ./internal/app -run "TestPlanWebStart|TestHandleStart|TestHandleTrigger|TestHandleGitHubCommentStart"` |
-| PV03-P3-03C | cloud runner stub | 增加不可用 stub，明确返回未配置、未实现或权限不足，不误导用户 | 单元测试覆盖降级文案 |
+| PV03-P3-03C | cloud runner stub | 已完成第一版：新增 `CloudStubRunner`，实现 runner 契约但不执行远程任务，明确返回未配置、未实现、权限不足等 `UnavailableError` 和 skipped artifact | `go test -count=1 ./internal/runner` |
 | PV03-P3-03D | 环境包契约 | 定义任务环境包：仓库信息、profile、允许命令、验证命令、敏感规则摘要 | 文档和 schema 测试 |
 
 ### 暂不做
@@ -104,4 +104,4 @@
 
 ## 第一轮建议切片
 
-下一轮建议做 `PV03-P3-03C cloud runner stub`。`PV03-P3-01A` 到 `PV03-P3-01D`、审计导出 schema/接口、runner interface 和 local runner 适配已完成，下一步应补明确不可用的 cloud runner stub，不误导用户。
+下一轮建议做 `PV03-P3-04C 降级统一提示`。`PV03-P3-01A` 到 `PV03-P3-01D`、审计导出 schema/接口和 `PV03-P3-03A-C` runner 主线已完成，下一步应把 Provider、GitHub、desktop、vision、automation/runner 的不可用原因统一成可展示结构。

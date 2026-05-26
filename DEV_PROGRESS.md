@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-27。
 - 当前阶段：v0.3 后续优化 P3 编排深化阶段。
-- 最新完成：`PV03-P3-03B` local runner 适配；新增 `LocalRunner` 适配层，把现有本地 harness 执行形态映射到 runner interface，现有 Web start 行为不变。
+- 最新完成：`PV03-P3-03C` cloud runner stub；新增明确不可用的 cloud runner，占位未来远程执行并返回结构化降级原因。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第一批还剩 `PV03-P3-03C` cloud runner stub，另有 `PV03-P3-02C-D` 和 `PV03-P3-04C-D` 可后续排期。
-- 下一步建议：实现 `PV03-P3-03C cloud runner stub`，明确返回未配置/未实现等降级原因，不误导用户。
+- 当前剩余：P3 第一批 runner 主线已完成 `PV03-P3-03A-C`；后续还剩 `PV03-P3-02C-D` 策略快照/审计导出前端入口，以及 `PV03-P3-04C-D` 降级统一提示/少 UI 入口整理。
+- 下一步建议：实现 `PV03-P3-04C 降级统一提示`，把 Provider、GitHub、desktop、vision、automation/runner 的不可用原因统一成可展示结构。
 
 ## 当前计划进度
 
@@ -50,6 +50,23 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - PV03-P3-03C cloud runner stub
+#### Completed
+- 新增 `CloudStubRunner`，实现 `internal/runner.Runner` 契约，但不会执行远程任务。
+- `Prepare`、`Run`、`CollectArtifacts` 都返回结构化 `UnavailableError`，可区分未配置、未实现、权限不足等原因。
+- cloud stub 会发出 failed/cleanup runner events，并返回 `StatusSkipped` artifact，避免误导用户以为云端任务已运行。
+- 补充单元测试覆盖默认未配置、未实现、非 cloud spec 拒绝，以及 artifact 降级信息。
+
+#### Verification
+- `go test -count=1 ./internal/runner`
+
+#### Current position
+- `PV03-P3-03A-C` runner 主线第一版已完成；已有接口、本地适配和明确不可用的 cloud stub。
+- 下一步建议进入 `PV03-P3-04C 降级统一提示`，统一可展示的不可用原因结构。
+
+#### Secret handling
+- 本轮只新增 cloud stub 和测试，不读取、写入或记录真实 API key、token、cookie、Bearer value 或 private value。
 
 ### 2026-05-27 - PV03-P3-03B local runner 适配
 #### Completed

@@ -89,4 +89,4 @@ P0 不是新功能，而是后续每轮优化前后的固定约束。
 
 ## 下一步建议
 
-当前统一 backlog 中 P1/P2 项已经收口，P3 第一版执行设计已建立，`PV03-P3-04A capability planner`、`PV03-P3-04B evidence gate`、`PV03-P3-02A audit export schema`、`PV03-P3-02B` 审计导出接口、`PV03-P3-01A-D` Automations 外部触发后端第一版、`PV03-P3-03A runner interface 设计` 和 `PV03-P3-03B local runner 适配` 已完成。下一轮建议做 `PV03-P3-03C cloud runner stub`，明确返回未配置/未实现等降级原因，不误导用户。
+当前统一 backlog 中 P1/P2 项已经收口，P3 第一版执行设计已建立，`PV03-P3-04A capability planner`、`PV03-P3-04B evidence gate`、`PV03-P3-02A audit export schema`、`PV03-P3-02B` 审计导出接口、`PV03-P3-01A-D` Automations 外部触发后端第一版和 `PV03-P3-03A-C` runner 主线第一版已完成。下一轮建议做 `PV03-P3-04C 降级统一提示`，把 Provider、GitHub、desktop、vision、automation/runner 的不可用原因统一成可展示结构。
