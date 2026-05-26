@@ -2,7 +2,6 @@ package release
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -96,11 +95,15 @@ func (r Runner) runProjectOnboardingSmoke(ctx context.Context) (string, error) {
 		warnings = append(warnings, "no provider environment variables detected")
 	}
 
-	commands := detectedProjectCommands(workingDir)
+	profile := InferEnvironmentProfile(workingDir)
+	commands := profile.CommandStrings()
 	if len(commands) > 0 {
 		lines = append(lines, "pass commands: "+strings.Join(commands, "; "))
 	} else {
 		warnings = append(warnings, "no common build or test commands detected")
+	}
+	if len(profile.MissingCategories) > 0 && len(commands) > 0 {
+		warnings = append(warnings, "missing inferred command categories: "+strings.Join(profile.MissingCategories, ", "))
 	}
 
 	lines = append(lines, onboardingPermissionSummary(workingDir))
@@ -231,78 +234,6 @@ func detectedProviderEnvNames() []string {
 	}
 	sort.Strings(names)
 	return names
-}
-
-func detectedProjectCommands(workingDir string) []string {
-	var commands []string
-	if hasFile(workingDir, "go.mod") {
-		commands = append(commands, "go test -count=1 ./...", "go build ./...")
-	}
-	if hasFile(workingDir, "package.json") {
-		commands = append(commands, npmInstallCommand(workingDir))
-		for _, script := range preferredNPMScripts(workingDir) {
-			commands = append(commands, "npm run "+script)
-		}
-	}
-	if hasDir(workingDir, "frontend") {
-		frontendDir := filepath.Join(workingDir, "frontend")
-		if hasFile(frontendDir, "package.json") {
-			commands = append(commands, "cd frontend && "+npmInstallCommand(frontendDir))
-			for _, script := range preferredNPMScripts(frontendDir) {
-				commands = append(commands, "cd frontend && npm run "+script)
-			}
-		}
-	}
-	if hasFile(workingDir, "Makefile") || hasFile(workingDir, "makefile") {
-		commands = append(commands, "make test")
-	}
-	if hasFile(workingDir, "pyproject.toml") {
-		commands = append(commands, "python -m pytest")
-	}
-	if hasFile(workingDir, "Cargo.toml") {
-		commands = append(commands, "cargo test")
-	}
-	return commands
-}
-
-func npmInstallCommand(dir string) string {
-	if hasFile(dir, "package-lock.json") || hasFile(dir, "npm-shrinkwrap.json") {
-		return "npm ci"
-	}
-	return "npm install"
-}
-
-func preferredNPMScripts(dir string) []string {
-	scripts := readPackageScripts(filepath.Join(dir, "package.json"))
-	if len(scripts) == 0 {
-		return nil
-	}
-	var out []string
-	for _, name := range []string{"lint", "test"} {
-		if _, ok := scripts[name]; ok {
-			out = append(out, name)
-		}
-	}
-	if _, ok := scripts["build:embed"]; ok {
-		out = append(out, "build:embed")
-	} else if _, ok := scripts["build"]; ok {
-		out = append(out, "build")
-	}
-	return out
-}
-
-func readPackageScripts(path string) map[string]string {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil
-	}
-	var pkg struct {
-		Scripts map[string]string `json:"scripts"`
-	}
-	if err := json.Unmarshal(data, &pkg); err != nil {
-		return nil
-	}
-	return pkg.Scripts
 }
 
 func onboardingPermissionSummary(workingDir string) string {

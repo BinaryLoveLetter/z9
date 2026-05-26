@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-26。
 - 当前阶段：Release Candidate 上线验收阶段。
-- 最新完成：阶段六 6.1 项目接入 smoke 规格已完成；release checklist 新增只读 `project-onboarding-smoke` 检查项。
+- 最新完成：阶段六 6.2 环境 profile 推断模型与只读 API 已完成；项目接入 smoke 复用同一套命令推断。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：阶段六 6.2 环境 profile、阶段六 6.3 发布包验收、桌面发布前人工留档、i18n 逐组件替换、快捷键自定义面板。
-- 下一步建议：进入阶段六 6.2 环境 profile，把项目接入 smoke 推断出的命令沉淀为可复用配置。
+- 当前剩余：阶段六 6.2 环境 profile 用户确认保存、阶段六 6.3 发布包验收、桌面发布前人工留档、i18n 逐组件替换、快捷键自定义面板。
+- 下一步建议：继续阶段六 6.2，给环境 profile 增加用户确认保存路径，或进入 6.3 发布包验收。
 
 ## 当前计划进度
 
@@ -26,6 +26,28 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-26 - 阶段六 6.2 环境 profile 推断模型与只读 API
+#### Completed
+- 新增 `internal/release/profile.go`，把项目命令推断从 onboarding smoke 中抽成可复用 profile 模型。
+- profile 按 `install`、`start`、`test`、`build`、`lint`、`release` 分类输出命令，并记录项目类型、包管理器、相对工作目录、来源和缺失类别。
+- `project-onboarding-smoke` 改为复用 `release.InferEnvironmentProfile`，不再维护第二套命令推断逻辑。
+- 新增只读 API：`GET /api/environment/inferred`，后续前端、自动任务或保存流程可以直接读取推断结果；本轮不自动写项目文件、不自动保存 profile。
+- NPM profile 只读取 script 名称，不输出 script body；工作目录输出使用目录名和相对路径，避免暴露完整本地路径。
+
+#### Verification
+- `go test -count=1 ./internal/release`
+- `go test -count=1 ./internal/app -run "TestHandleEnvInferred|TestHandleEnvProfilesNoDB|TestHandleReleaseChecklist|TestAutoValidationIDs"`
+- `go test -count=1 ./internal/release ./internal/app`
+- `$env:ANTHROPIC_API_KEY=''; $env:DEEPSEEK_API_KEY=''; go test -count=1 ./...`
+- `git diff --check`
+
+#### Current position
+- 阶段六 6.2 的“默认推断”和“可复用输出”已完成，release checklist 与环境 API 已共用同一套 profile 推断。
+- 6.2 仍剩用户确认保存路径：需要把推断结果转成用户可确认、可写入项目忽略配置或现有环境配置的数据流。
+
+#### Secret handling
+- 本轮测试使用的 package script body 只包含假占位文本，用于验证不会泄露脚本内容；未写入任何真实 API key、token、密码、cookie、Bearer value 或 private value。
 
 ### 2026-05-26 - 阶段六 6.1 项目接入 smoke 规格
 #### Completed

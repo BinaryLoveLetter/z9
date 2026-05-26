@@ -14,6 +14,7 @@ import (
 	"github.com/alaric-ai/alaric/internal/agent"
 	"github.com/alaric-ai/alaric/internal/config"
 	"github.com/alaric-ai/alaric/internal/db"
+	"github.com/alaric-ai/alaric/internal/release"
 	"github.com/alaric-ai/alaric/internal/types"
 	"github.com/alaric-ai/alaric/internal/worktree"
 )
@@ -158,6 +159,38 @@ func TestHandleEnvProfilesNoDB(t *testing.T) {
 	}
 }
 
+func TestHandleEnvInferredUsesConfiguredWorkingDir(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.test/app\n\ngo 1.23\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	srv := &webServer{cfg: &config.Config{WorkingDir: dir}}
+	req := httptest.NewRequest(http.MethodGet, "/api/environment/inferred", nil)
+	rr := httptest.NewRecorder()
+
+	srv.handleEnvInferred(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+	var got struct {
+		OK      bool                       `json:"ok"`
+		Profile release.EnvironmentProfile `json:"profile"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if !got.OK {
+		t.Fatalf("expected ok response: %#v", got)
+	}
+	if !releaseProfileHasCommand(got.Profile, release.EnvironmentCommandTest, "go test -count=1 ./...") {
+		t.Fatalf("expected inferred go test command, got %#v", got.Profile.Commands)
+	}
+	if got.Profile.WorkingDirName == "" || strings.Contains(got.Profile.WorkingDirName, string(os.PathSeparator)) {
+		t.Fatalf("working dir name should be bounded, got %q", got.Profile.WorkingDirName)
+	}
+}
+
 func TestHandleChronicleNoDB(t *testing.T) {
 	srv := &webServer{app: &App{}}
 	req := httptest.NewRequest(http.MethodGet, "/api/chronicle", nil)
@@ -168,6 +201,15 @@ func TestHandleChronicleNoDB(t *testing.T) {
 	if rr.Code != http.StatusServiceUnavailable {
 		t.Fatalf("expected service unavailable, got %d body=%s", rr.Code, rr.Body.String())
 	}
+}
+
+func releaseProfileHasCommand(profile release.EnvironmentProfile, category, command string) bool {
+	for _, got := range profile.Commands {
+		if got.Category == category && got.Command == command {
+			return true
+		}
+	}
+	return false
 }
 
 func TestHandleChronicleGenerateNoDB(t *testing.T) {

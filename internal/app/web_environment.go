@@ -3,10 +3,32 @@ package app
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 
+	"github.com/alaric-ai/alaric/internal/release"
 	"github.com/alaric-ai/alaric/internal/sandbox"
 	"github.com/alaric-ai/alaric/internal/types"
 )
+
+func (s *webServer) handleEnvInferred(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	profile := release.InferEnvironmentProfile(s.environmentProfileWorkingDir())
+	json.NewEncoder(w).Encode(map[string]any{"ok": true, "profile": profile})
+}
+
+func (s *webServer) environmentProfileWorkingDir() string {
+	if s != nil && s.cfg != nil && strings.TrimSpace(s.cfg.WorkingDir) != "" {
+		return s.cfg.WorkingDir
+	}
+	if s != nil && s.app != nil && s.app.Config != nil && strings.TrimSpace(s.app.Config.WorkingDir) != "" {
+		return s.app.Config.WorkingDir
+	}
+	return "."
+}
 
 func (s *webServer) handleEnvProfiles(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")

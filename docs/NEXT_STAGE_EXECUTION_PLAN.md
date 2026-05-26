@@ -209,6 +209,8 @@
 
 #### 6.2 环境 profile
 
+状态：2026-05-26 已完成第一版推断模型和只读 API；用户确认保存路径仍待推进。
+
 - 记录每个项目的建议命令：依赖安装、启动、测试、构建、lint、发布检查。
 - 支持默认推断，也允许用户确认后保存到项目忽略配置。
 - 文档只记录变量名，不记录真实值。
@@ -222,6 +224,27 @@
 
 - 配置加载测试。
 - release checklist 测试。
+
+执行结果：
+
+- 新增 `internal/release/profile.go`，将命令推断沉淀为 `release.InferEnvironmentProfile`，输出项目类型、包管理器、命令分类、相对工作目录、来源和缺失类别。
+- 命令分类覆盖 `install`、`start`、`test`、`build`、`lint`、`release`，支持 Go、Node/前端、Makefile、Python、Cargo 和仓库构建脚本的保守推断。
+- `project-onboarding-smoke` 已改为复用同一套 profile 推断，避免 onboarding 和后续环境能力各自维护一套命令识别逻辑。
+- 新增 `GET /api/environment/inferred` 只读接口，供后续 UI、自动任务或保存流程读取推断结果；本轮不会自动写入项目文件。
+- NPM script 只读取 script 名称，不输出 script body；profile 输出不包含完整本地工作目录路径。
+
+验证结果：
+
+- `go test -count=1 ./internal/release`
+- `go test -count=1 ./internal/app -run "TestHandleEnvInferred|TestHandleEnvProfilesNoDB|TestHandleReleaseChecklist|TestAutoValidationIDs"`
+- `go test -count=1 ./internal/release ./internal/app`
+- `$env:ANTHROPIC_API_KEY=''; $env:DEEPSEEK_API_KEY=''; go test -count=1 ./...`
+- `git diff --check`
+
+剩余边界：
+
+- 用户确认保存还没有接入 UI 或项目忽略配置；下一步需要把只读推断结果转成显式确认后保存的数据流。
+- 当前 API 只负责返回建议，不自动执行命令，也不自动修改 `.alaric.toml`、`.z9.toml` 或 `.alaric/` 下的文件。
 
 #### 6.3 发布包验收
 
