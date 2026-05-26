@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { ArrowRight, Check, X } from 'lucide-react'
 import { useChatStore } from '../../store/chatStore'
 import { readString, writeString } from '../../utils/storage'
+import { formatShortcut, useShortcutConfig } from '../../utils/shortcuts'
 
 const STEPS = [
   {
@@ -25,7 +26,7 @@ const STEPS = [
   {
     icon: '🚀',
     title: '开始吧！',
-    desc: '在下方输入框中描述你的任务，Ctrl+Enter 发送',
+    desc: '在下方输入框中描述你的任务',
   },
 ]
 
@@ -34,6 +35,7 @@ export default function OnboardingWizard() {
   const [dismissed, setDismissed] = useState(readString('alaric-onboarding-done') === 'true')
   const setInput = useChatStore((s) => s.setInput)
   const messages = useChatStore((s) => s.messages)
+  const shortcuts = useShortcutConfig()
 
   if (dismissed || messages.length > 0) return null
 
@@ -43,6 +45,9 @@ export default function OnboardingWizard() {
   }
 
   const current = STEPS[step]
+  const currentDesc = step === 2
+    ? `在下方输入框中描述你的任务，${formatShortcut(shortcuts.sendMessage)} 发送`
+    : current.desc
 
   return (
     <div className="fixed inset-0 z-[180] flex items-end justify-end p-4 pointer-events-none">
@@ -57,7 +62,7 @@ export default function OnboardingWizard() {
         <div className="p-5 text-center">
           <div className="text-3xl mb-2.5">{current.icon}</div>
           <div className="text-base font-semibold mb-1.5" style={{ color: 'var(--text)' }}>{current.title}</div>
-          <div className="text-sm mb-3.5" style={{ color: 'var(--text2)' }}>{current.desc}</div>
+          <div className="text-sm mb-3.5" style={{ color: 'var(--text2)' }}>{currentDesc}</div>
 
           {/* Task templates (step 2) */}
           {'tasks' in current && current.tasks && (

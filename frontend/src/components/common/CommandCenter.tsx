@@ -115,12 +115,11 @@ export default function CommandCenter() {
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === 'k') { e.preventDefault(); toggle() }
       if (e.key === 'Escape') setOpen(false)
     }
     document.addEventListener('keydown', handler)
     return () => document.removeEventListener('keydown', handler)
-  }, [toggle])
+  }, [])
 
   // Build workspace file items
   const workspaceData = useMemo(() => {

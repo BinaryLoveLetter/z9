@@ -1,6 +1,8 @@
 import { ImagePlus, Send, Square, X } from 'lucide-react'
 import type { RefObject } from 'react'
 import type { ChatImageAttachment } from '../../../store/chatStore'
+import { useTranslation } from '../../../i18n'
+import { formatShortcut, useShortcutConfig } from '../../../utils/shortcuts'
 
 interface ComposerInputBarProps {
   textareaRef: RefObject<HTMLTextAreaElement | null>
@@ -31,7 +33,17 @@ export default function ComposerInputBar({
   onAbort,
   onSend,
 }: ComposerInputBarProps) {
+  const { t } = useTranslation()
+  const shortcuts = useShortcutConfig()
   const canSend = value.trim() || attachments.length > 0 || hasOpenTabs
+  const placeholder = disabled
+    ? t('chat.processing')
+    : hasOpenTabs
+      ? t('chat.placeholder.editing').replace('{shortcut}', formatShortcut(shortcuts.sendMessage))
+      : messageCount > 0
+        ? t('chat.placeholder.continue')
+        : t('chat.placeholder')
+
   return (
     <div className="rounded-xl p-3 m-2" style={{ background: 'var(--bg3)', border: '1px solid var(--border)' }}>
       {attachments.length > 0 && (
@@ -63,7 +75,7 @@ export default function ComposerInputBar({
           value={value}
           onChange={onChange}
           onKeyDown={onKeyDown}
-          placeholder={disabled ? '处理中...' : hasOpenTabs ? '编辑代码或输入指令... (Ctrl+Enter 发送)' : messageCount > 0 ? '继续对话... (Shift+Enter 换行)' : '描述任务，例如：帮我写一个 HTTP 服务...'}
+          placeholder={placeholder}
           disabled={disabled}
           rows={hasOpenTabs ? 1 : 3}
           className="flex-1 bg-transparent border-none outline-none resize-none text-sm"

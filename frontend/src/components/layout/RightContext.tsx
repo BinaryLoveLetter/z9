@@ -23,10 +23,14 @@ import VaultTab from '../inspector/VaultTab'
 import EnvironmentTab from '../inspector/EnvironmentTab'
 import MonacoEditor from '../editor/MonacoEditor'
 import TabBar from '../editor/TabBar'
+import { useTranslation } from '../../i18n'
+import { formatShortcut, useShortcutConfig } from '../../utils/shortcuts'
 
 const CONTENT_TABS = ['workspace','changes','goal','review','diagnostics','commands','events','agents','memory','mcp','chronicle','cost','snippets','transcript','automation','vault','environment','status']
 
 export default function RightContext() {
+  const { t } = useTranslation()
+  const shortcuts = useShortcutConfig()
   const [activeTab, setActiveTab] = useState('editor')
   const sidebarTab = useSettingsStore((s) => s.sidebarTab)
   const { openTabs, activeTab: wsActiveTab, diagnostics, updateTabContent } = useWorkspaceStore()
@@ -56,7 +60,9 @@ export default function RightContext() {
       )
       case 'terminal': return (
         <div className="flex-1 flex items-center justify-center">
-          <button onClick={toggleTerminal} className="px-4 py-2 rounded text-xs" style={{ background: 'var(--bg3)', color: 'var(--text2)' }}>打开终端面板 (Ctrl+J)</button>
+          <button onClick={toggleTerminal} className="px-4 py-2 rounded text-xs" style={{ background: 'var(--bg3)', color: 'var(--text2)' }}>
+            {t('shortcuts.openTerminalPanel').replace('{shortcut}', formatShortcut(shortcuts.toggleTerminal))}
+          </button>
         </div>
       )
       case 'workspace': return <WorkspaceTab />

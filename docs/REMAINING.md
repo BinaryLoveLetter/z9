@@ -22,7 +22,7 @@
 | # | 任务 | 说明 |
 |---|------|------|
 | 1 | i18n 深层面板逐组件替换 | 已完成：高频入口、运行观测、Changes、Events、Release、Memory、MCP、Automation、Environment、Agents、终端、工作区、共享提示、侧边栏、Cost、Snippets、Transcript、Vault、Digest、Health 均已接入语言切换 |
-| 2 | 快捷键自定义面板 | 键位映射表 + 冲突检测 |
+| 2 | 快捷键自定义面板 | 已完成：键位映射表、录制、冲突检测、配置持久化、帮助面板和可见快捷键提示联动 |
 
 ## 近期已收口
 
@@ -45,3 +45,5 @@
 - [x] i18n 深层面板第六批：共享 API 错误、Workspace 保存冲突、Keyboard 复制 toast、Sidebar 和 RightPanel 空状态接入翻译 key。
 - [x] i18n 深层面板第七批：Cost、Snippets、Transcript、Vault 旧面板接入翻译 key，成本统计、代码片段、会话记录和凭证概览支持语言切换。
 - [x] i18n 深层面板第八批：Digest、Health 复杂旧面板接入翻译 key，工作报告生成/导出和健康评分/下一步建议支持语言切换。
+
+- [x] 快捷键自定义面板：设置面板支持录制/重置快捷键，冲突检测覆盖可配置与固定快捷键，配置持久化并联动全局快捷键、帮助弹窗和可见提示。

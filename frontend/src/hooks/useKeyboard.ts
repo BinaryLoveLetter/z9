@@ -2,42 +2,52 @@ import { useEffect } from 'react'
 import { useSettingsStore } from '../store/settingsStore'
 import { useChatStore } from '../store/chatStore'
 import { t } from '../i18n'
+import { getShortcutConfig, shortcutFromKeyboardEvent } from '../utils/shortcuts'
 
 export function useKeyboardShortcuts() {
   useEffect(() => {
     function handler(e: KeyboardEvent) {
       const tag = (document.activeElement?.tagName || '').toLowerCase()
-      const mod = e.ctrlKey || e.metaKey
+      const shortcut = shortcutFromKeyboardEvent(e)
+      const shortcuts = getShortcutConfig()
 
-      if (mod && e.key === 'k') {
+      if (shortcut === shortcuts.commandCenter) {
         e.preventDefault()
         document.dispatchEvent(new CustomEvent('alaric-open-command-center'))
         return
       }
 
-      if (mod && e.key === 'n') {
+      if (shortcut === shortcuts.newSession) {
         e.preventDefault()
         document.dispatchEvent(new CustomEvent('alaric-new-session'))
         return
       }
 
-      if (mod && e.key === 'j') {
+      if (shortcut === shortcuts.toggleTerminal) {
         e.preventDefault()
         useSettingsStore.getState().toggleTerminal()
         return
       }
 
-      if (mod && e.key === 'i') {
+      if (shortcut === shortcuts.toggleInspector) {
         e.preventDefault()
         useSettingsStore.getState().toggleInspector()
         return
       }
 
-      // Ctrl+, → settings. Ctrl+Z → zen mode
-      if (mod && e.key === ',') { e.preventDefault(); document.dispatchEvent(new CustomEvent('alaric-open-settings')); return }
-      if (mod && e.key === 'z' && !e.shiftKey) { e.preventDefault(); useSettingsStore.getState().toggleZenMode(); return }
+      if (shortcut === shortcuts.openSettings) {
+        e.preventDefault()
+        document.dispatchEvent(new CustomEvent('alaric-open-settings'))
+        return
+      }
 
-      if (mod && e.key === 'Enter') {
+      if (shortcut === shortcuts.toggleZen) {
+        e.preventDefault()
+        useSettingsStore.getState().toggleZenMode()
+        return
+      }
+
+      if (shortcut === shortcuts.sendMessage) {
         // Skip if in modals or non-chat inputs (settings, command center, etc.)
         const parent = document.activeElement?.closest('.settings-panel, .modal-overlay')
         if ((tag === 'input' || tag === 'textarea') && parent) return
@@ -46,8 +56,7 @@ export function useKeyboardShortcuts() {
         return
       }
 
-      // Ctrl+Shift+C: copy last assistant message
-      if (mod && e.shiftKey && e.key === 'C') {
+      if (shortcut === shortcuts.copyLastAssistant) {
         e.preventDefault()
         const msgs = useChatStore.getState().messages
         for (let i = msgs.length - 1; i >= 0; i--) {

@@ -2,8 +2,12 @@ import { useChatStore } from '../../store/chatStore'
 import { useSettingsStore } from '../../store/settingsStore'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { Terminal, AlertCircle, AlertTriangle } from 'lucide-react'
+import { useTranslation } from '../../i18n'
+import { formatShortcut, useShortcutConfig } from '../../utils/shortcuts'
 
 export default function StatusBar() {
+  const { t } = useTranslation()
+  const shortcuts = useShortcutConfig()
   const running = useChatStore((s) => s.running)
   const turnCount = useChatStore((s) => s.turnCount)
   const toggleTerminal = useSettingsStore((s) => s.toggleTerminal)
@@ -18,7 +22,7 @@ export default function StatusBar() {
       <div className="flex items-center gap-3">
         <span className="flex items-center gap-1">
           <span className="w-1.5 h-1.5 rounded-full" style={{ background: running ? 'var(--green)' : 'var(--text2)' }} />
-          {running ? 'Running' : 'Idle'}
+          {running ? t('status.running') : t('status.idle')}
         </span>
         {turnCount > 0 && <span>Turn {turnCount}</span>}
         {errors > 0 && (
@@ -33,12 +37,12 @@ export default function StatusBar() {
         )}
       </div>
       <div className="ml-auto flex items-center gap-2">
-        <span style={{ fontSize: '10px', opacity: 0.6 }}>Ctrl+K 命令</span>
-        <button onClick={toggleTerminal} className="flex items-center gap-1 hover:opacity-80 transition-colors" title="切换终端 (Ctrl+J)">
+        <span style={{ fontSize: '10px', opacity: 0.6 }}>{formatShortcut(shortcuts.commandCenter)} {t('cmd.kind.command')}</span>
+        <button onClick={toggleTerminal} className="flex items-center gap-1 hover:opacity-80 transition-colors" title={`${t('help.toggleTerminal')} (${formatShortcut(shortcuts.toggleTerminal)})`}>
           <Terminal size={12} />
-          <span>Ctrl+J</span>
+          <span>{formatShortcut(shortcuts.toggleTerminal)}</span>
         </button>
-        <span>? 帮助</span>
+        <span>? {t('cmd.help')}</span>
       </div>
     </footer>
   )

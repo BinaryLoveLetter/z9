@@ -1,31 +1,27 @@
 import { useState, useEffect } from 'react'
 import { X } from 'lucide-react'
-import { useTranslation, type TranslationKey } from '../../i18n'
-
-const shortcuts = [
-  { keys: 'Ctrl + K', descKey: 'help.cmdPalette' },
-  { keys: 'Ctrl + N', descKey: 'help.newSession' },
-  { keys: 'Ctrl + I', descKey: 'help.toggleInspector' },
-  { keys: 'Ctrl + J', descKey: 'help.toggleTerminal' },
-  { keys: 'Ctrl + Enter', descKey: 'help.send' },
-  { keys: 'Shift + Enter', descKey: 'help.newline' },
-  { keys: '?', descKey: 'help.showHelp' },
-  { keys: 'Escape', descKey: 'help.close' },
-] satisfies Array<{ keys: string; descKey: TranslationKey }>
+import { useTranslation } from '../../i18n'
+import { fixedShortcuts, formatShortcut, shortcutActions, useShortcutConfig } from '../../utils/shortcuts'
 
 export default function KeyboardHelp() {
   const { t } = useTranslation()
+  const shortcuts = useShortcutConfig()
   const [open, setOpen] = useState(false)
 
   useEffect(() => {
+    const toggleHandler = () => setOpen((v) => !v)
     const handler = (e: KeyboardEvent) => {
       if (e.key === '?' && !e.ctrlKey && !e.metaKey && document.activeElement?.tagName !== 'INPUT' && document.activeElement?.tagName !== 'TEXTAREA') {
         setOpen((v) => !v)
       }
       if (e.key === 'Escape') setOpen(false)
     }
+    document.addEventListener('alaric-toggle-help', toggleHandler)
     document.addEventListener('keydown', handler)
-    return () => document.removeEventListener('keydown', handler)
+    return () => {
+      document.removeEventListener('alaric-toggle-help', toggleHandler)
+      document.removeEventListener('keydown', handler)
+    }
   }, [])
 
   if (!open) return null
@@ -38,11 +34,19 @@ export default function KeyboardHelp() {
           <button onClick={() => setOpen(false)} style={{ color: 'var(--text2)' }}><X size={16} /></button>
         </div>
         <div className="p-4 space-y-2">
-          {shortcuts.map(({ keys, descKey }) => (
-            <div key={keys} className="flex items-center justify-between text-sm">
-              <span style={{ color: 'var(--text2)' }}>{t(descKey)}</span>
+          {shortcutActions.map(({ id, labelKey }) => (
+            <div key={id} className="flex items-center justify-between text-sm">
+              <span style={{ color: 'var(--text2)' }}>{t(labelKey)}</span>
               <kbd className="px-2 py-0.5 rounded text-xs" style={{ background: 'var(--bg3)', color: 'var(--accent)', fontFamily: 'var(--font-mono)' }}>
-                {keys}
+                {formatShortcut(shortcuts[id], ' + ')}
+              </kbd>
+            </div>
+          ))}
+          {fixedShortcuts.map(({ id, binding, labelKey }) => (
+            <div key={id} className="flex items-center justify-between text-sm">
+              <span style={{ color: 'var(--text2)' }}>{t(labelKey)}</span>
+              <kbd className="px-2 py-0.5 rounded text-xs" style={{ background: 'var(--bg3)', color: 'var(--accent)', fontFamily: 'var(--font-mono)' }}>
+                {formatShortcut(binding, ' + ')}
               </kbd>
             </div>
           ))}

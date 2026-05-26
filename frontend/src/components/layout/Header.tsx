@@ -3,10 +3,12 @@ import { Search, Sun, Moon, Settings, Menu, PanelLeft, PanelRight, Maximize2, Mi
 import { useSettingsStore } from '../../store/settingsStore'
 import { useChatStore } from '../../store/chatStore'
 import { useTranslation } from '../../i18n'
+import { formatShortcut, useShortcutConfig } from '../../utils/shortcuts'
 import SettingsPanel from '../settings/SettingsPanel'
 
 export default function Header() {
   const { t } = useTranslation()
+  const shortcuts = useShortcutConfig()
   const theme = useSettingsStore((s) => s.theme)
   const zenMode = useSettingsStore((s) => s.zenMode)
   const toggleTheme = useSettingsStore((s) => s.toggleTheme)
@@ -57,7 +59,7 @@ export default function Header() {
             onClick={() => document.dispatchEvent(new CustomEvent('alaric-open-command-center'))}
           >
             <Search size={12} />
-            <span>Ctrl+K</span>
+            <span>{formatShortcut(shortcuts.commandCenter)}</span>
           </button>
         )}
         {!isMobile && (
@@ -113,7 +115,8 @@ export default function Header() {
           <Settings size={14} />
         </button>
         <button onClick={toggleZenMode} className="p-1 rounded transition-colors hover:opacity-80"
-          style={{ color: zenMode ? 'var(--accent)' : 'var(--text2)' }} title={zenMode ? t('header.exitZen') : t('header.enterZen')}>
+          style={{ color: zenMode ? 'var(--accent)' : 'var(--text2)' }}
+          title={`${zenMode ? t('header.exitZen') : t('header.enterZen')} (${formatShortcut(shortcuts.toggleZen)})`}>
           {zenMode ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
         </button>
         <button

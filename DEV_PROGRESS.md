@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-27。
 - 当前阶段：Release Candidate 上线验收阶段。
-- 最新完成：i18n 深层面板第八批已完成；Digest 与 Health 复杂旧面板文案接入翻译。
+- 最新完成：快捷键自定义面板最小产品闭环已完成。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：快捷键自定义面板。
-- 下一步建议：进入快捷键自定义面板的最小产品闭环，实现键位映射表、冲突检测和配置持久化。
+- 当前剩余：计划内任务已清零；后续只保留上线前真实环境复核和用户验收。
+- 下一步建议：执行上线前最终人工验收和真实使用回归，发现问题再按缺陷单独收口。
 
 ## 当前计划进度
 
@@ -50,6 +50,28 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - 快捷键自定义面板最小闭环
+#### Completed
+- 新增前端统一快捷键配置模块，覆盖命令面板、新会话、终端、检查器、发送消息、Zen、设置和复制上一条 AI 回复等动作。
+- 设置面板新增快捷键录制、单项重置、全部重置、配置持久化和冲突检测；固定快捷键（?、Escape、Shift+Enter）也会参与冲突检测。
+- 全局键盘处理、命令面板、键盘帮助、Header、StatusBar、右侧终端入口、Composer 占位符和首次引导提示均改为读取同一份快捷键配置。
+- 移除命令面板内部旧的 Ctrl+K 硬编码监听，避免自定义后新旧快捷键同时生效。
+- 补齐快捷键相关中英文翻译 key，并清理可见 UI 中旧固定快捷键提示。
+
+#### Verification
+- `npm run lint`
+- `npm run build:embed`
+- 固定快捷键残留扫描：除 `frontend/src/utils/shortcuts.ts` 默认配置外，未发现旧 `Ctrl+K/Ctrl+J/Ctrl+Z/Ctrl+Enter/Ctrl+,/Ctrl+Shift+C` 可见硬编码。
+- `git diff --check`
+- diff 敏感信息扫描：未发现真实 API key、token、密码、cookie、Bearer value 或 private value。
+
+#### Current position
+- i18n 逐组件替换和快捷键自定义面板均已完成；当前计划内任务清零。
+- 下一步建议进入上线前最终人工验收和真实使用回归。
+
+#### Secret handling
+- 本轮只修改前端交互、翻译 key、嵌入式前端产物和进度文档，未写入任何真实 API key、token、密码、cookie、Bearer value 或 private value。
 
 ### 2026-05-27 - i18n 深层面板第八批：工作报告与健康面板
 #### Completed

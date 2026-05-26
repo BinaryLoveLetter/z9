@@ -1,8 +1,21 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { X, Monitor, Zap, Settings, Shield, Eye, Sparkles, Bell, Wrench, GitBranch } from 'lucide-react'
 import { useSettingsStore, type ApprovalMode } from '../../store/settingsStore'
 import { logoutAuthSession } from '../../services/auth'
 import { useTranslation, type Locale, type TranslationKey } from '../../i18n'
+import {
+  defaultShortcutConfig,
+  formatShortcut,
+  getShortcutConflictLabelKey,
+  isValidShortcut,
+  resetShortcutBinding,
+  resetShortcutConfig,
+  setShortcutBinding,
+  shortcutActions,
+  shortcutFromKeyboardEvent,
+  useShortcutConfig,
+  type ShortcutActionId,
+} from '../../utils/shortcuts'
 
 interface SettingsPanelProps {
   onClose: () => void
@@ -44,14 +57,48 @@ const approvalModes: { mode: ApprovalMode; labelKey: TranslationKey; descKey: Tr
 export default function SettingsPanel({ onClose }: SettingsPanelProps) {
   const store = useSettingsStore()
   const { t, locale, setLocale } = useTranslation()
+  const shortcuts = useShortcutConfig()
+  const [recording, setRecording] = useState<ShortcutActionId | null>(null)
+  const [shortcutError, setShortcutError] = useState('')
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
+      if (recording) return
       if (e.key === 'Escape') onClose()
     }
     document.addEventListener('keydown', handler)
     return () => document.removeEventListener('keydown', handler)
-  }, [onClose])
+  }, [onClose, recording])
+
+  useEffect(() => {
+    if (!recording) return
+    const handler = (e: KeyboardEvent) => {
+      e.preventDefault()
+      e.stopPropagation()
+      if (e.key === 'Escape') {
+        setRecording(null)
+        setShortcutError('')
+        return
+      }
+      const binding = shortcutFromKeyboardEvent(e)
+      if (!binding) return
+      if (!isValidShortcut(binding)) {
+        setShortcutError(t('shortcuts.invalid'))
+        return
+      }
+      const conflictLabelKey = getShortcutConflictLabelKey(shortcuts, recording, binding)
+      if (conflictLabelKey) {
+        const conflictLabel = t(conflictLabelKey)
+        setShortcutError(t('shortcuts.conflict').replace('{action}', conflictLabel))
+        return
+      }
+      setShortcutBinding(recording, binding)
+      setRecording(null)
+      setShortcutError('')
+    }
+    document.addEventListener('keydown', handler, true)
+    return () => document.removeEventListener('keydown', handler, true)
+  }, [recording, shortcuts, t])
 
   return (
     <div className="fixed inset-0 z-[200] flex items-center justify-center settings-panel" style={{ background: 'rgba(0,0,0,0.5)' }} onClick={onClose}>
@@ -153,17 +200,51 @@ export default function SettingsPanel({ onClose }: SettingsPanelProps) {
           </Section>
 
           <Section icon={Zap} title={t('settings.shortcuts')}>
-            <div className="space-y-1 text-xs">
-              {[
-                ['Ctrl+K', t('help.cmdPalette')], ['Ctrl+N', t('help.newSession')], ['Ctrl+J', t('help.toggleTerminal')],
-                ['Ctrl+I', t('help.toggleInspector')], ['Ctrl+Enter', t('help.send')], ['Ctrl+Z', 'Zen'],
-                ['Ctrl+,', t('settings.title')], ['Ctrl+Shift+C', t('chat.copy')], ['?', t('help.showHelp')],
-              ].map(([key, desc]) => (
-                <div key={key} className="flex justify-between py-0.5">
-                  <span style={{ color: 'var(--text2)' }}>{desc}</span>
-                  <kbd className="px-2 py-0.5 rounded text-xs" style={{ background: 'var(--bg3)', color: 'var(--accent)', fontFamily: 'var(--font-mono)' }}>{key}</kbd>
+            <div className="space-y-1.5 text-xs">
+              {shortcutActions.map((action) => (
+                <div key={action.id} className="flex items-center gap-2 py-0.5">
+                  <span className="flex-1 min-w-0 truncate" style={{ color: 'var(--text2)' }}>{t(action.labelKey)}</span>
+                  <kbd className="px-2 py-0.5 rounded text-xs" style={{ background: 'var(--bg3)', color: 'var(--accent)', fontFamily: 'var(--font-mono)' }}>
+                    {recording === action.id ? t('shortcuts.recording') : formatShortcut(shortcuts[action.id])}
+                  </kbd>
+                  <button
+                    type="button"
+                    onClick={() => { setRecording(action.id); setShortcutError('') }}
+                    className="px-2 py-0.5 rounded transition-colors"
+                    style={{ background: 'var(--bg3)', color: 'var(--text2)' }}
+                  >
+                    {t('shortcuts.record')}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      resetShortcutBinding(action.id)
+                      setShortcutError('')
+                      setRecording(null)
+                    }}
+                    disabled={shortcuts[action.id] === defaultShortcutConfig[action.id]}
+                    className="px-2 py-0.5 rounded transition-colors disabled:opacity-40"
+                    style={{ background: 'var(--bg3)', color: 'var(--text2)' }}
+                  >
+                    {t('shortcuts.reset')}
+                  </button>
                 </div>
               ))}
+              {shortcutError && <div className="pt-1" style={{ color: 'var(--red)' }}>{shortcutError}</div>}
+              <div className="flex justify-end pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetShortcutConfig()
+                    setShortcutError('')
+                    setRecording(null)
+                  }}
+                  className="px-2.5 py-1 rounded text-xs transition-colors"
+                  style={{ background: 'var(--bg3)', color: 'var(--text2)' }}
+                >
+                  {t('shortcuts.resetAll')}
+                </button>
+              </div>
             </div>
           </Section>
         </div>
