@@ -21,7 +21,7 @@
 
 | # | 任务 | 说明 |
 |---|------|------|
-| 1 | i18n 深层面板逐组件替换 | 高频入口、运行观测面板、Changes、Events、Release、Memory、MCP、Automation、Environment、Agents、终端、工作区搜索和编辑器 Tab 关闭文案已接入语言切换；剩余 API/保存冲突 toast、侧边栏、成本、片段、记录、凭证、Digest/Health 等低频或旧面板文案 |
+| 1 | i18n 深层面板逐组件替换 | 高频入口、运行观测面板、Changes、Events、Release、Memory、MCP、Automation、Environment、Agents、终端、工作区搜索、编辑器 Tab、共享 API/保存冲突 toast、侧边栏和编辑器空状态已接入语言切换；剩余 Cost、Snippets、Transcript、Vault、Digest、Health 等低频或旧面板文案 |
 | 2 | 快捷键自定义面板 | 键位映射表 + 冲突检测 |
 
 ## 近期已收口
@@ -42,3 +42,4 @@
 - [x] i18n 深层面板第三批：Changes、Events、Release 证据与发布面板接入翻译 key，状态、文件类型、风险提示、发布检查下一步建议支持语言切换。
 - [x] i18n 深层面板第四批：Memory、MCP、Automation、Environment 面板接入翻译 key，分类、模板、运行次数、profile 计数和空状态支持语言切换。
 - [x] i18n 深层面板第五批：Agents、终端、工作区搜索和编辑器 Tab 关闭链路接入翻译 key，Agent 审查、GitHub 写入确认、PR 评论任务、终端重连和未保存关闭确认支持语言切换。
+- [x] i18n 深层面板第六批：共享 API 错误、Workspace 保存冲突、Keyboard 复制 toast、Sidebar 和 RightPanel 空状态接入翻译 key。

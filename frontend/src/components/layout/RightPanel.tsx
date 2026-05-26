@@ -4,8 +4,10 @@ import { useWorkspaceSave } from '../../hooks/useWorkspaceSave'
 import TabBar from '../editor/TabBar'
 import MonacoEditor from '../editor/MonacoEditor'
 import { useCallback } from 'react'
+import { useTranslation } from '../../i18n'
 
 export default function RightPanel() {
+  const { t } = useTranslation()
   const { openTabs, activeTab, diagnostics, updateTabContent, setDiagnostics } = useWorkspaceStore()
   const doSend = () => document.dispatchEvent(new CustomEvent('alaric-send-message'))
   const hasOpenTabs = Object.keys(openTabs).length > 0
@@ -42,8 +44,8 @@ export default function RightPanel() {
         <div className="flex-1 flex items-center justify-center text-xs" style={{ color: 'var(--text2)' }}>
           <div className="text-center">
             <div className="text-3xl mb-2 opacity-30">📂</div>
-            <p>在左侧工作区选择文件</p>
-            <p className="opacity-50 mt-1">或让 AI 创建新文件</p>
+            <p>{t('workspace.selectFilePrompt')}</p>
+            <p className="opacity-50 mt-1">{t('workspace.askAiCreateFile')}</p>
           </div>
         </div>
       )}

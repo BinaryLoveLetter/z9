@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { useSettingsStore } from '../store/settingsStore'
 import { useChatStore } from '../store/chatStore'
+import { t } from '../i18n'
 
 export function useKeyboardShortcuts() {
   useEffect(() => {
@@ -52,7 +53,7 @@ export function useKeyboardShortcuts() {
         for (let i = msgs.length - 1; i >= 0; i--) {
           if (msgs[i].role === 'assistant' && msgs[i].content) {
             navigator.clipboard.writeText(msgs[i].content).catch(() => {})
-            document.dispatchEvent(new CustomEvent('alaric-toast', { detail: '已复制到剪贴板' }))
+            document.dispatchEvent(new CustomEvent('alaric-toast', { detail: t('common.copiedToClipboard') }))
             return
           }
         }

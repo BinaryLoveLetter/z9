@@ -1,4 +1,5 @@
 import { fetchWithAuth } from './auth'
+import { t } from '../i18n'
 import { withTraceHeader } from '../utils/trace'
 
 const API_BASE = '/api'
@@ -8,9 +9,9 @@ async function request<T = unknown>(method: string, path: string, body?: unknown
   const res = await fetchWithAuth(`${API_BASE}${path}`, { method, headers, body: body ? JSON.stringify(body) : undefined })
   if (!res.ok) {
     const text = await res.text()
-    const msg = res.status === 0 ? '无法连接到服务器，请确认已启动' :
-      res.status === 401 ? '认证失败' : res.status === 404 ? '资源不存在' :
-      res.status >= 500 ? '服务器异常，稍后重试' : `请求失败(${res.status})`
+    const msg = res.status === 0 ? t('api.cannotConnect') :
+      res.status === 401 ? t('api.unauthorized') : res.status === 404 ? t('api.notFound') :
+      res.status >= 500 ? t('api.serverError') : template(t('api.requestFailedWithStatus'), { status: String(res.status) })
     try { document.dispatchEvent(new CustomEvent("alaric-toast", { detail: msg })) } catch { /* ignore */ }
     throw new Error(text || `HTTP ${res.status}`)
   }
@@ -19,7 +20,7 @@ async function request<T = unknown>(method: string, path: string, body?: unknown
     const data = await res.json()
     // Check for application-level error: {ok: false, error: "..."}
     if (data && typeof data === 'object' && data.ok === false) {
-      const errMsg = (data as Record<string, unknown>).error as string || '请求失败'
+      const errMsg = (data as Record<string, unknown>).error as string || t('api.requestFailed')
       try { document.dispatchEvent(new CustomEvent("alaric-toast", { detail: errMsg })) } catch { /* */ }
       throw new Error(errMsg)
     }
@@ -39,7 +40,7 @@ export const api = {
     const res = await fetchWithAuth(`${API_BASE}${path}`, { method: 'POST', headers: withTraceHeader(), body: fd })
     if (!res.ok) {
       const text = await res.text()
-      const msg = res.status >= 500 ? '服务异常，请稍后重试' : `请求失败(${res.status})`
+      const msg = res.status >= 500 ? t('api.serviceError') : template(t('api.requestFailedWithStatus'), { status: String(res.status) })
       try { document.dispatchEvent(new CustomEvent('alaric-toast', { detail: msg })) } catch { /* ignore */ }
       throw new Error(text || `HTTP ${res.status}`)
     }
@@ -47,10 +48,14 @@ export const api = {
     if (!contentType?.includes('application/json')) return { content: await res.text() }
     const data = await res.json()
     if (data && typeof data === 'object' && data.ok === false) {
-      const errMsg = (data as Record<string, unknown>).error as string || '请求失败'
+      const errMsg = (data as Record<string, unknown>).error as string || t('api.requestFailed')
       try { document.dispatchEvent(new CustomEvent('alaric-toast', { detail: errMsg })) } catch { /* ignore */ }
       throw new Error(errMsg)
     }
     return data
   },
+}
+
+function template(value: string, replacements: Record<string, string>) {
+  return Object.entries(replacements).reduce((text, [key, replacement]) => text.replace(`{${key}}`, replacement), value)
 }

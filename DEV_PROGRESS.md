@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-27。
 - 当前阶段：Release Candidate 上线验收阶段。
-- 最新完成：i18n 深层面板第五批已完成；Agent、Terminal、Workspace 搜索和 Editor Tab 关闭文案接入翻译。
+- 最新完成：i18n 深层面板第六批已完成；共享 API 错误、Workspace 保存冲突、Sidebar 和 RightPanel 空状态接入翻译。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：i18n 低频运行时提示与旧面板收尾、快捷键自定义面板。
-- 下一步建议：继续处理 API/保存冲突/侧边栏/成本/片段/记录/凭证等低频前端文案，或进入快捷键自定义面板的最小产品闭环。
+- 当前剩余：i18n 旧面板收尾、快捷键自定义面板。
+- 下一步建议：继续处理 Cost、Snippets、Transcript、Vault、Digest、Health 等旧面板文案，或进入快捷键自定义面板的最小产品闭环。
 
 ## 当前计划进度
 
@@ -50,6 +50,29 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - i18n 深层面板第六批：共享提示、侧边栏与编辑器空状态
+#### Completed
+- `frontend/src/services/api.ts` 接入 `api.*` 翻译 key，HTTP 错误、认证失败、资源不存在、服务异常和表单请求失败 toast 可随语言切换。
+- `frontend/src/hooks/useWorkspaceSave.ts` 接入 `workspace.*` 翻译 key，保存成功、外部修改冲突弹窗、重新加载、保留当前内容、重新加载失败和保存失败提示可翻译。
+- `frontend/src/hooks/useKeyboard.ts` 复制最后一条助手消息的 toast 接入 `common.copiedToClipboard`。
+- `Sidebar` 接入 `sidebar.*` 翻译 key，侧边栏 tab、会话搜索、新会话、打开项目文件夹、推荐、消息计数、归档、取消归档和删除确认可翻译。
+- `RightPanel` 空编辑器状态接入 `workspace.selectFilePrompt` 和 `workspace.askAiCreateFile`。
+- 补齐 `frontend/src/i18n/zh.json` 与 `frontend/src/i18n/en.json` 中本轮所需的 common/api/sidebar/workspace 翻译 key。
+
+#### Verification
+- `npm run lint`
+- `npm run build:embed`
+- `git diff --check`
+- 针对 API、Workspace save、Keyboard、Sidebar 和 RightPanel 执行硬编码中文残留扫描，目标文件未命中残留中文。
+
+#### Current position
+- i18n 已覆盖高频主入口、运行观测面板、证据面板、发布检查面板、记忆/MCP/自动化/环境面板、Agent/终端/工作区编辑器入口，以及共享 API/保存冲突/侧边栏提示。
+- 当前剩余 i18n 范围：Cost、Snippets、Transcript、Vault、Digest、Health 等低频或旧面板文案。
+- 当前计划内另一个剩余任务：快捷键自定义面板。
+
+#### Secret handling
+- 本轮只修改前端文案和翻译 key，未写入任何真实 API key、token、密码、cookie、Bearer value 或 private value。
 
 ### 2026-05-27 - i18n 深层面板第五批：Agent、终端与工作区编辑器
 #### Completed

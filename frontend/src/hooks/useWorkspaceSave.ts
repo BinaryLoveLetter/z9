@@ -2,6 +2,7 @@ import { useCallback } from 'react'
 import { api } from '../services/api'
 import { saveWorkspaceFile, WorkspaceSaveConflictError } from '../services/workspace'
 import { useWorkspaceStore } from '../store/workspaceStore'
+import { t } from '../i18n'
 import { showDialog } from '../components/common/AppDialog'
 import { showToast } from '../components/common/Toast'
 
@@ -32,20 +33,20 @@ export function useWorkspaceSave(afterSaved?: AfterSaved) {
       } else {
         state.markTabSaved(path)
       }
-      showToast('已保存', 'success')
+      showToast(t('workspace.saved'), 'success')
       await afterSaved?.()
       return true
     } catch (err) {
       if (err instanceof WorkspaceSaveConflictError) {
         const reload = await showDialog({
-          title: '文件已在外部修改',
-          message: `"${path}" 已在外部修改。重新加载会丢弃当前编辑内容；取消会保留当前未保存内容。`,
+          title: t('workspace.externalModifiedTitle'),
+          message: template(t('workspace.externalModifiedMessage'), { path }),
           type: 'confirm',
-          confirmLabel: '重新加载',
-          cancelLabel: '保留当前内容',
+          confirmLabel: t('workspace.reload'),
+          cancelLabel: t('workspace.keepCurrentContent'),
         })
         if (!reload) {
-          showToast('已保留当前未保存内容', 'info')
+          showToast(t('workspace.keptUnsavedContent'), 'info')
           return false
         }
         try {
@@ -60,14 +61,18 @@ export function useWorkspaceSave(afterSaved?: AfterSaved) {
               },
             }
           })
-          showToast('已重新加载外部版本', 'success')
+          showToast(t('workspace.reloadedExternalVersion'), 'success')
         } catch {
-          showToast('重新加载失败，请稍后重试', 'error')
+          showToast(t('workspace.reloadFailed'), 'error')
         }
         return false
       }
-      showToast(err instanceof Error ? err.message : '保存失败', 'error')
+      showToast(err instanceof Error ? err.message : t('workspace.saveFailed'), 'error')
       return false
     }
   }, [afterSaved])
+}
+
+function template(value: string, replacements: Record<string, string>) {
+  return Object.entries(replacements).reduce((text, [key, replacement]) => text.replace(`{${key}}`, replacement), value)
 }
