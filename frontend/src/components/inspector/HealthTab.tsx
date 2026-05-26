@@ -8,8 +8,10 @@ import VisionPanel from './VisionStatus'
 import { EmptyState, Section, StatCard } from './healthCommon'
 import { useHealthStatus } from './useHealthStatus'
 import { buildHealthSummary, buildReleaseSummary, gitDirtyCount, gitStagedCount, gitUntrackedCount } from './healthUtils'
+import { useTranslation } from '../../i18n'
 
 export default function HealthTab() {
+  const { t } = useTranslation()
   const {
     data,
     loading,
@@ -25,8 +27,8 @@ export default function HealthTab() {
   const modelRuntime = data?.model_runtime
   const vision = data?.vision
   const desktop = data?.desktop
-  const releaseSummary = useMemo(() => buildReleaseSummary(releaseRuns), [releaseRuns])
-  const healthSummary = useMemo(() => buildHealthSummary(data, releaseSummary), [data, releaseSummary])
+  const releaseSummary = useMemo(() => buildReleaseSummary(releaseRuns, t), [releaseRuns, t])
+  const healthSummary = useMemo(() => buildHealthSummary(data, releaseSummary, t), [data, releaseSummary, t])
 
   if (loading) return <div className="p-2"><Skeleton lines={5} /></div>
 
@@ -41,47 +43,47 @@ export default function HealthTab() {
         release={releaseSummary}
       />
 
-      <Section title="LSP 诊断" icon={<AlertCircle size={12} />}>
+      <Section title={t('health.lspDiagnostics')} icon={<AlertCircle size={12} />}>
         {lsp ? (
           <div className="grid grid-cols-3 gap-2">
-            <StatCard label="错误" value={lsp.error_count} color={lsp.error_count > 0 ? 'var(--red)' : 'var(--green)'} />
-            <StatCard label="警告" value={lsp.warning_count} color={lsp.warning_count > 0 ? 'var(--orange)' : 'var(--green)'} />
-            <StatCard label="服务" value={lsp.active_servers} color="var(--accent)" />
+            <StatCard label={t('health.error')} value={lsp.error_count} color={lsp.error_count > 0 ? 'var(--red)' : 'var(--green)'} />
+            <StatCard label={t('health.warning')} value={lsp.warning_count} color={lsp.warning_count > 0 ? 'var(--orange)' : 'var(--green)'} />
+            <StatCard label={t('health.service')} value={lsp.active_servers} color="var(--accent)" />
           </div>
         ) : (
-          <EmptyState text="暂无诊断数据" />
+          <EmptyState text={t('health.noDiagnostics')} />
         )}
       </Section>
 
-      <Section title="Git 状态" icon={<GitBranch size={12} />}>
+      <Section title={t('health.gitStatus')} icon={<GitBranch size={12} />}>
         {git ? (
           <div className="grid grid-cols-3 gap-2">
-            <StatCard label="未暂存" value={gitDirtyCount(git)} color="var(--orange)" />
-            <StatCard label="已暂存" value={gitStagedCount(git)} color="var(--accent)" />
-            <StatCard label="未跟踪" value={gitUntrackedCount(git)} color="var(--text2)" />
+            <StatCard label={t('health.unstaged')} value={gitDirtyCount(git)} color="var(--orange)" />
+            <StatCard label={t('health.staged')} value={gitStagedCount(git)} color="var(--accent)" />
+            <StatCard label={t('health.untracked')} value={gitUntrackedCount(git)} color="var(--text2)" />
           </div>
         ) : (
-          <EmptyState text="暂无 Git 变更概览" />
+          <EmptyState text={t('health.noGitSummary')} />
         )}
       </Section>
 
       {stats && (
-        <Section title="会话统计" icon={<Activity size={12} />}>
+        <Section title={t('health.sessionStats')} icon={<Activity size={12} />}>
           <div className="grid grid-cols-3 gap-2">
-            <StatCard label="消息" value={stats.message_count} color="var(--accent)" />
-            <StatCard label="轮次" value={stats.turn_count} color="var(--purple)" />
+            <StatCard label={t('health.messages')} value={stats.message_count} color="var(--accent)" />
+            <StatCard label={t('health.turns')} value={stats.turn_count} color="var(--purple)" />
             <StatCard label="Token" value={stats.tokens_used} color="var(--text2)" />
           </div>
         </Section>
       )}
 
-      <Section title="费用" icon={<DollarSign size={12} />}>
+      <Section title={t('health.cost')} icon={<DollarSign size={12} />}>
         <div className="flex gap-2 text-xs" style={{ color: 'var(--text2)' }}>
-          <span>会话 ${cost.session.toFixed(4)}</span>
+          <span>{template(t('health.costSession'), { cost: cost.session.toFixed(4) })}</span>
           <span>/</span>
-          <span>今日 ${cost.today.toFixed(4)}</span>
+          <span>{template(t('health.costToday'), { cost: cost.today.toFixed(4) })}</span>
           <span>/</span>
-          <span>本月 ${cost.month.toFixed(4)}</span>
+          <span>{template(t('health.costMonth'), { cost: cost.month.toFixed(4) })}</span>
         </div>
       </Section>
 
@@ -96,7 +98,7 @@ export default function HealthTab() {
       />
 
       {data?.diagnostics && data.diagnostics.length > 0 && (
-        <Section title={`待处理问题 (${data.diagnostics.length})`} icon={<AlertTriangle size={12} />}>
+        <Section title={template(t('health.pendingIssues'), { count: String(data.diagnostics.length) })} icon={<AlertTriangle size={12} />}>
           <div className="space-y-1">
             {data.diagnostics.slice(0, 5).map((d, i) => (
               <div key={i} className="flex items-start gap-1.5 py-1" style={{ borderBottom: '1px solid var(--border)' }}>
@@ -115,4 +117,8 @@ export default function HealthTab() {
       )}
     </div>
   )
+}
+
+function template(value: string, replacements: Record<string, string>) {
+  return Object.entries(replacements).reduce((text, [key, replacement]) => text.replace(`{${key}}`, replacement), value)
 }

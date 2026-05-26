@@ -2,6 +2,7 @@ import { RefreshCw } from 'lucide-react'
 import type { HealthCost, HealthData, HealthSummary, ReleaseSummary } from './healthTypes'
 import { CompactMetric } from './healthCommon'
 import { gitDirtyCount } from './healthUtils'
+import { useTranslation } from '../../i18n'
 
 export default function HealthOverview({
   summary,
@@ -18,6 +19,7 @@ export default function HealthOverview({
   stats?: HealthData['session_stats']
   release: ReleaseSummary
 }) {
+  const { t } = useTranslation()
   return (
     <div className="rounded-lg p-3 space-y-3" style={{ background: 'var(--bg3)' }}>
       <div className="flex items-center gap-3">
@@ -25,7 +27,7 @@ export default function HealthOverview({
           {summary.grade}
         </div>
         <div className="min-w-0 flex-1">
-          <div className="font-medium" style={{ color: 'var(--text)' }}>系统健康概览</div>
+          <div className="font-medium" style={{ color: 'var(--text)' }}>{t('health.overviewTitle')}</div>
           <div className="mt-0.5" style={{ color: 'var(--text2)' }}>
             {summary.score}/100 · {summary.label}
           </div>
@@ -35,7 +37,7 @@ export default function HealthOverview({
           onClick={() => window.dispatchEvent(new CustomEvent('alaric-refresh-health'))}
           className="p-1 rounded transition-opacity hover:opacity-80"
           style={{ color: 'var(--text2)' }}
-          title="刷新健康状态"
+          title={t('health.refresh')}
         >
           <RefreshCw size={13} />
         </button>
@@ -43,9 +45,9 @@ export default function HealthOverview({
 
       <div className="grid grid-cols-4 gap-1.5">
         <CompactMetric label="LSP" value={lsp ? `${lsp.error_count} / ${lsp.warning_count}` : '—'} />
-        <CompactMetric label="Git" value={git ? `${gitDirtyCount(git)} dirty` : '—'} />
-        <CompactMetric label="会话" value={stats ? `${stats.turn_count} turns` : '—'} />
-        <CompactMetric label="发布" value={release.overall} />
+        <CompactMetric label="Git" value={git ? template(t('health.gitDirty'), { count: String(gitDirtyCount(git)) }) : '—'} />
+        <CompactMetric label={t('health.metricSession')} value={stats ? template(t('health.turnsValue'), { count: String(stats.turn_count) }) : '—'} />
+        <CompactMetric label={t('health.metricRelease')} value={release.overall} />
       </div>
 
       <div className="space-y-1 rounded p-2" style={{ background: 'var(--bg)' }}>
@@ -60,9 +62,13 @@ export default function HealthOverview({
       <div className="rounded p-2 space-y-1" style={{ background: 'var(--bg)' }}>
         <div style={{ color: 'var(--text)' }}>{summary.nextStep}</div>
         <div style={{ color: 'var(--text2)', fontSize: 11 }}>
-          会话 ${cost.session.toFixed(4)} / 今日 ${cost.today.toFixed(4)} / 本月 ${cost.month.toFixed(4)}
+          {template(t('health.costSession'), { cost: cost.session.toFixed(4) })} / {template(t('health.costToday'), { cost: cost.today.toFixed(4) })} / {template(t('health.costMonth'), { cost: cost.month.toFixed(4) })}
         </div>
       </div>
     </div>
   )
+}
+
+function template(value: string, replacements: Record<string, string>) {
+  return Object.entries(replacements).reduce((text, [key, replacement]) => text.replace(`{${key}}`, replacement), value)
 }

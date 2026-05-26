@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-27。
 - 当前阶段：Release Candidate 上线验收阶段。
-- 最新完成：i18n 深层面板第七批已完成；Cost、Snippets、Transcript、Vault 旧面板文案接入翻译。
+- 最新完成：i18n 深层面板第八批已完成；Digest 与 Health 复杂旧面板文案接入翻译。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：i18n 旧面板收尾、快捷键自定义面板。
-- 下一步建议：继续处理 Digest、Health 等复杂旧面板文案，或进入快捷键自定义面板的最小产品闭环。
+- 当前剩余：快捷键自定义面板。
+- 下一步建议：进入快捷键自定义面板的最小产品闭环，实现键位映射表、冲突检测和配置持久化。
 
 ## 当前计划进度
 
@@ -50,6 +50,26 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - i18n 深层面板第八批：工作报告与健康面板
+#### Completed
+- DigestTab 接入 `digest.*` 翻译 key，工作报告列表、详情、导出按钮、空状态、复制 toast、导出模板和新生成摘要文本可随语言切换。
+- Digest 自动摘要生成中的文件改动、统计、错误、涉及文件、工具动作和建议文案改为使用翻译 key，新生成报告不再固定中文。
+- HealthTab、HealthOverview 和 healthUtils 接入 `health.*` 翻译 key，系统健康概览、LSP/Git/会话/费用区块、待处理问题、健康评分标签、信号项、下一步建议和 release summary 文案可翻译。
+- 补齐 `frontend/src/i18n/zh.json` 与 `frontend/src/i18n/en.json` 中本轮所需的 Digest/Health 翻译 key。
+
+#### Verification
+- `npm run lint`
+- `npm run build:embed`
+- `git diff --check`
+- 针对 Digest、HealthTab、HealthOverview、healthUtils 执行硬编码中文残留扫描，目标文件未命中残留中文。
+
+#### Current position
+- i18n 深层面板逐组件替换已完成：高频入口、运行观测、证据、发布检查、记忆/MCP/自动化/环境、Agent/终端/工作区、共享提示、侧边栏、旧面板和复杂报告/健康面板均已接入语言切换。
+- 当前计划内剩余任务：快捷键自定义面板。
+
+#### Secret handling
+- 本轮只修改前端文案和翻译 key，未写入任何真实 API key、token、密码、cookie、Bearer value 或 private value。
 
 ### 2026-05-27 - i18n 深层面板第七批：成本、片段、记录与凭证
 #### Completed
