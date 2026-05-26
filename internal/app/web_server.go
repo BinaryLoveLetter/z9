@@ -40,6 +40,7 @@ func (s *webServer) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/permission", s.handlePermission)
 	mux.HandleFunc("/api/sessions", s.handleSessions)
 	mux.HandleFunc("/api/session/recommend", s.handleSessionRecommend)
+	mux.HandleFunc("/api/capability/plan", s.handleCapabilityPlan)
 	mux.HandleFunc("/api/session", s.handleSession)
 	mux.HandleFunc("/api/session/events", s.handleSessionEvents)
 	mux.HandleFunc("/api/session/new", s.handleNewSession)

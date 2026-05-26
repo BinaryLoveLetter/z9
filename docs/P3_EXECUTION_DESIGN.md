@@ -87,7 +87,7 @@
 
 | ID | 任务 | 完成标准 | 建议验证 |
 |---|---|---|---|
-| PV03-P3-04A | capability planner | 基于任务、工作区、profile 和可用工具生成能力计划：需要读写、GitHub、桌面、浏览器、验证或外部触发 | 单元测试覆盖典型任务分类 |
+| PV03-P3-04A | capability planner | 已完成第一版：基于任务、工作区和可用能力生成能力计划，覆盖 workspace、shell、git、GitHub、desktop、vision、证据和审批建议；`/api/start` 会写入 `capability_plan` metadata，`/api/capability/plan` 可单独预览 | `go test -count=1 ./internal/app -run "Test(BuildWebCapabilityPlan|HandleCapabilityPlan|PlanWebStartAttachesCapabilityPlan|PlanWebStart)"` |
 | PV03-P3-04B | evidence gate | 任务结束前检查是否有文件证据、验证证据、失败说明和剩余风险；缺失时显式标记 | `internal/app` focused tests |
 | PV03-P3-04C | 降级统一提示 | 把 Provider、GitHub、desktop、vision、automation 的不可用原因统一成可展示结构 | Go test 覆盖状态聚合 |
 | PV03-P3-04D | 少 UI 入口整理 | 把可自动触发的能力收敛到任务流和 Run Details，减少重复按钮或孤立入口 | 前端 lint/build 和人工 UI 复核 |
@@ -99,11 +99,11 @@
 
 ## 推荐执行顺序
 
-1. `PV03-P3-04A` 和 `PV03-P3-04B`：先强化任务编排和证据门禁，服务所有后续能力。
+1. `PV03-P3-04B`：在 capability planner 之后补 evidence gate，检查任务结束证据是否完整。
 2. `PV03-P3-02A` 和 `PV03-P3-02B`：补齐审计导出，让后续外部触发和远端写入更可控。
 3. `PV03-P3-01A` 到 `PV03-P3-01C`：做本地 Webhook intake 和任务 dry-run。
 4. `PV03-P3-03A` 到 `PV03-P3-03C`：只做 runner interface 和 cloud stub，为未来云端化留接口。
 
 ## 第一轮建议切片
 
-下一轮建议先做 `PV03-P3-04A capability planner`。它不需要外部账号、不需要远端写入，能直接提高当前任务流的自动工具选择质量，并为后续 Automations、审计导出和 cloud runner 提供统一上下文。
+下一轮建议做 `PV03-P3-04B evidence gate`。`PV03-P3-04A capability planner` 已提供任务开始前的能力计划，下一步应在任务结束前检查文件证据、验证证据、失败说明和剩余风险是否齐全。

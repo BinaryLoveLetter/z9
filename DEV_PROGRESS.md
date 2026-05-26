@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-27。
-- 当前阶段：v0.3 后续优化 P3 设计拆分阶段。
-- 最新完成：P3 长期方向第一版执行设计；`PV03-P3-01` 到 `PV03-P3-04` 已拆成可执行切片和验收标准。
+- 当前阶段：v0.3 后续优化 P3 编排深化阶段。
+- 最新完成：`PV03-P3-04A capability planner` 后端第一版；任务开始时可生成能力计划，并写入 run metadata。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第一轮尚未实现；下一批建议从 `PV03-P3-04A capability planner` 开始。
-- 下一步建议：实现 `PV03-P3-04A capability planner`，先强化任务自动能力规划，再进入审计导出和外部触发。
+- 当前剩余：P3 第一批还剩 `PV03-P3-04B` evidence gate、`PV03-P3-02A/B` 审计导出、`PV03-P3-01A-C` 外部触发 dry-run、`PV03-P3-03A-C` runner 抽象和 cloud stub。
+- 下一步建议：实现 `PV03-P3-04B evidence gate`，让任务结束前自动检查文件证据、验证证据、失败说明和剩余风险是否齐全。
 
 ## 当前计划进度
 
@@ -50,6 +50,21 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - PV03-P3-04A capability planner
+#### Completed
+- 新增 `/api/capability/plan` 预览接口，基于任务文本、图片输入、工作目录、Git 状态、GitHub 状态、Vision 能力和 Desktop 能力生成能力计划。
+- `/api/start` 普通任务和会进入 harness 的 slash command 现在会在 metadata 中写入 `capability_plan`，包含工具选择、证据要求、审批建议、能力状态和环境摘要。
+- planner 第一版覆盖 workspace、shell、git、GitHub、desktop、vision；本地文件修改审批标记为 `file_write_review`，GitHub/PR 类远端写入标记为 `remote_write_confirm`。
+- 补充单元测试覆盖代码修改、GitHub/PR、桌面/视觉、API 预览和 `/api/start` metadata 注入。
+#### Verification
+- `go test -count=1 ./internal/app -run "Test(BuildWebCapabilityPlan|HandleCapabilityPlan|PlanWebStartAttachesCapabilityPlan|PlanWebStart_AttachesTaskIntentMetadata)"`
+- `go test -count=1 ./internal/app -run "TestPlanWebStart|TestHandleCapabilityPlan|TestBuildWebCapabilityPlan|TestHandleStatus|TestHandleGitHub"`
+
+#### Current position
+- `PV03-P3-04A` 已完成后端第一版；P3 编排深化下一步进入 `PV03-P3-04B evidence gate`。
+#### Secret handling
+- 本轮只读取本机 Git/GitHub/Vision/Desktop 的安全状态摘要；未写入真实 API key、token、密码、cookie、Bearer value 或 private value。
 
 ### 2026-05-27 - P3 长期方向执行设计
 #### Completed

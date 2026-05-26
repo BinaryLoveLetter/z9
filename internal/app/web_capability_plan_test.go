@@ -1,0 +1,158 @@
+package app
+
+import (
+	"bytes"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/alaric-ai/alaric/internal/config"
+	"github.com/alaric-ai/alaric/internal/desktop"
+	"github.com/alaric-ai/alaric/internal/git"
+	"github.com/alaric-ai/alaric/internal/types"
+)
+
+func TestBuildWebCapabilityPlanForCodeTask(t *testing.T) {
+	plan := buildWebCapabilityPlan(webCapabilityPlanContext{
+		message:      "请修复登录 bug 并运行测试",
+		workingDir:   t.TempDir(),
+		gitSummary:   webGitSummary{Branch: "main", DirtyFiles: 2, Files: []webGitFileSummary{{Path: "app.go"}}},
+		githubStatus: git.GitHubStatus{State: "no_remote", Message: "Git origin remote is not configured."},
+		vision:       types.VisionCapabilities{Enabled: true, Mode: "local_fallback", SupportsImages: false},
+		desktop:      desktop.Capabilities{Status: "available", Available: true},
+	})
+
+	if plan.TaskKind != string(taskIntentDebug) {
+		t.Fatalf("task kind = %s", plan.TaskKind)
+	}
+	if !toolNeed(plan, "workspace") || toolMode(plan, "workspace") != "read_write" {
+		t.Fatalf("workspace tool not planned for write: %#v", plan.Tools)
+	}
+	if !toolNeed(plan, "shell") || !containsString(plan.Evidence, "validation_summary") || !containsString(plan.Evidence, "git_diff") {
+		t.Fatalf("validation/diff evidence missing: %#v", plan)
+	}
+	if !containsString(plan.Approvals, "file_write_review") || containsString(plan.Approvals, "remote_write_confirm") {
+		t.Fatalf("unexpected local write approvals: %#v", plan.Approvals)
+	}
+}
+
+func TestBuildWebCapabilityPlanForGitHubTaskWarnsWhenUnavailable(t *testing.T) {
+	plan := buildWebCapabilityPlan(webCapabilityPlanContext{
+		message:      "读取 PR review comment 并检查 CI",
+		workingDir:   t.TempDir(),
+		gitSummary:   webGitSummary{Branch: "feature", Files: []webGitFileSummary{}},
+		githubStatus: git.GitHubStatus{State: "auth_missing", Message: "GitHub CLI is not authenticated."},
+		vision:       types.VisionCapabilities{Enabled: true, Mode: "local_fallback"},
+		desktop:      desktop.Capabilities{Status: "available", Available: true},
+	})
+
+	if !toolNeed(plan, "github") || toolAvailable(plan, "github") {
+		t.Fatalf("github tool availability mismatch: %#v", plan.Tools)
+	}
+	if !containsString(plan.Evidence, "github_status") {
+		t.Fatalf("github evidence missing: %#v", plan.Evidence)
+	}
+	if len(plan.Warnings) == 0 {
+		t.Fatal("expected unavailable GitHub warning")
+	}
+	if !containsString(plan.Approvals, "remote_write_confirm") {
+		t.Fatalf("remote write approval missing: %#v", plan.Approvals)
+	}
+}
+
+func TestBuildWebCapabilityPlanForDesktopAndVisionTask(t *testing.T) {
+	plan := buildWebCapabilityPlan(webCapabilityPlanContext{
+		message:      "看一下截图里的页面有没有布局问题，然后必要时点击窗口",
+		imageCount:   1,
+		workingDir:   t.TempDir(),
+		gitSummary:   webGitSummary{Branch: "main", Files: []webGitFileSummary{}},
+		githubStatus: git.GitHubStatus{State: "available"},
+		vision:       types.VisionCapabilities{Enabled: true, Mode: "native", SupportsImages: true},
+		desktop:      desktop.Capabilities{Status: "available", Available: true},
+	})
+
+	if !toolNeed(plan, "desktop") || !toolNeed(plan, "vision") {
+		t.Fatalf("desktop/vision tools not planned: %#v", plan.Tools)
+	}
+	if !containsString(plan.Approvals, "desktop_input") {
+		t.Fatalf("desktop approval missing: %#v", plan.Approvals)
+	}
+	if !plan.Environment.HasImages {
+		t.Fatal("expected image context")
+	}
+}
+
+func TestHandleCapabilityPlan(t *testing.T) {
+	dir := t.TempDir()
+	srv := &webServer{cfg: &config.Config{WorkingDir: dir}}
+	body := bytes.NewBufferString(`{"message":"请解释这个函数为什么失败"}`)
+	req := httptest.NewRequest(http.MethodPost, "/api/capability/plan", body)
+	rr := httptest.NewRecorder()
+
+	srv.handleCapabilityPlan(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("status = %d body=%s", rr.Code, rr.Body.String())
+	}
+	var got struct {
+		OK   bool              `json:"ok"`
+		Plan webCapabilityPlan `json:"plan"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if !got.OK || got.Plan.Version != 1 || len(got.Plan.Tools) == 0 {
+		t.Fatalf("unexpected response: %#v", got)
+	}
+}
+
+func TestPlanWebStartAttachesCapabilityPlan(t *testing.T) {
+	dir := t.TempDir()
+	srv := &webServer{app: &App{Config: &config.Config{WorkingDir: dir}}, cfg: &config.Config{WorkingDir: dir}}
+
+	plan := srv.planWebStart("session-1", &webSession{}, webStartRequest{Message: "请修复登录 bug 并测试"})
+	capability, ok := plan.metadata["capability_plan"].(webCapabilityPlan)
+	if !ok {
+		t.Fatalf("capability_plan metadata missing: %#v", plan.metadata)
+	}
+	if !toolNeed(capability, "workspace") || !toolNeed(capability, "shell") {
+		t.Fatalf("capability plan did not select expected tools: %#v", capability.Tools)
+	}
+}
+
+func toolNeed(plan webCapabilityPlan, id string) bool {
+	for _, tool := range plan.Tools {
+		if tool.ID == id {
+			return tool.Need
+		}
+	}
+	return false
+}
+
+func toolMode(plan webCapabilityPlan, id string) string {
+	for _, tool := range plan.Tools {
+		if tool.ID == id {
+			return tool.Mode
+		}
+	}
+	return ""
+}
+
+func toolAvailable(plan webCapabilityPlan, id string) bool {
+	for _, tool := range plan.Tools {
+		if tool.ID == id {
+			return tool.Available
+		}
+	}
+	return false
+}
+
+func containsString(values []string, want string) bool {
+	for _, value := range values {
+		if value == want {
+			return true
+		}
+	}
+	return false
+}

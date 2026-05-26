@@ -376,6 +376,7 @@ func (s *webServer) planWebStart(sessionID string, ws *webSession, req webStartR
 		if payload := executionLoopPayload(loop); payload != nil {
 			plan.metadata["execution_loop"] = payload
 		}
+		plan.metadata["capability_plan"] = s.capabilityPlanFor(input, len(req.Images))
 		s.attachGoalStepRunMetadata(plan.metadata, &plan, sessionID, req)
 		return plan
 	}
@@ -431,6 +432,7 @@ func (s *webServer) planWebStart(sessionID string, ws *webSession, req webStartR
 			"reason":     intent.Reason,
 		}
 		plan.metadata["validation_strategy"] = validationStrategyPayload(validation)
+		plan.metadata["capability_plan"] = s.capabilityPlanFor(result.Content, 0)
 		s.attachGoalStepRunMetadata(plan.metadata, &plan, runSessionID, req)
 		return plan
 	}
