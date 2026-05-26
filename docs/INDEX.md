@@ -7,6 +7,7 @@
 
 ## 当前计划
 
+- [POST_V0_3_OPTIMIZATION_PLAN](POST_V0_3_OPTIMIZATION_PLAN.md)：v0.3 后续优化统一 backlog，收束测试维护、任务证据、桌面可靠性和长期方向。
 - [RELEASE_CANDIDATE_ACCEPTANCE_MATRIX](RELEASE_CANDIDATE_ACCEPTANCE_MATRIX.md)：Release Candidate 上线验收矩阵，作为后续 P0/P1/P2 验收主控表。
 - [NEXT_STAGE_EXECUTION_PLAN](NEXT_STAGE_EXECUTION_PLAN.md)：下一阶段详细执行方案，覆盖任务可视化、项目接入 smoke、发布包验收和桌面人工留档。
 - [ENGINEERING_CLOSURE_PLAN](ENGINEERING_CLOSURE_PLAN.md)：上线前工程收口计划。

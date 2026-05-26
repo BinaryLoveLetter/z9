@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-27。
-- 当前阶段：Release Candidate 上线验收阶段。
-- 最新完成：Web UI 自动验收、桌面只读/审批边界回归与 Skill 渐进披露测试同步已完成。
+- 当前阶段：v0.3 后续优化规划收束阶段。
+- 最新完成：v0.3 后续优化统一计划已建立，测试维护、任务证据、桌面可靠性、文档整理和长期方向已归并为单一 backlog。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：计划内任务已清零；发布标记准备完成。
-- 下一步建议：创建本地 `v0.3.0` release tag；如需发布到远端，再单独执行 push/tag push。
+- 当前剩余：发布准备已完成；后续优化入口统一到 `docs/POST_V0_3_OPTIMIZATION_PLAN.md`。
+- 下一步建议：优先执行 `PV03-P1-01`，拆分 `internal/app/app_test.go`，随后继续测试维护和任务证据增强。
 
 ## 当前计划进度
 
@@ -50,6 +50,22 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - v0.3 后续优化统一计划
+#### Completed
+- 新增 `docs/POST_V0_3_OPTIMIZATION_PLAN.md`，把发布后优化收束为 P0 安全基线、P1 近期优先、P2 可选增强和 P3 长期方向。
+- 明确下一批优先事项：拆分 `internal/app/app_test.go`、`internal/app/web_start_test.go`、`internal/db/db_test.go`，随后推进 run-scoped diff 持久化和 raw tool / validation timeline artifact。
+- 将桌面真实输入可靠性、旧计划文档整理、`web.go` 复核、环境 profile “保存并启用”、真实 GitHub 仓库人工验收和自动验证策略优化列为 P2 可选项。
+- 更新 `docs/INDEX.md`，把 v0.3 后续优化计划加入当前计划入口。
+#### Verification
+- `git diff --check`
+- 文档变更敏感信息扫描：未发现真实 API key、token、cookie、Bearer value 或密码。
+
+#### Current position
+- v0.3 发布准备已完成，后续优化不再分散依赖旧计划文档；统一从 `docs/POST_V0_3_OPTIMIZATION_PLAN.md` 选择任务推进。
+- 当前推荐下一步是 `PV03-P1-01`：拆分 `internal/app/app_test.go`。
+#### Secret handling
+- 本轮只记录环境约束和任务规划，未写入任何真实 API key、token、密码、cookie、Bearer value 或 private value。
 
 ### 2026-05-27 - v0.3.0 发布标记准备
 #### Completed
