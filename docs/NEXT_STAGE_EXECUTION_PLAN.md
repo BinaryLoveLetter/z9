@@ -301,6 +301,8 @@
 
 ## 桌面能力发布前人工留档
 
+状态：2026-05-27 已完成发布前文字留档；详见 `docs/DESKTOP_RELEASE_PREFLIGHT.md`。真实只读 smoke 和工具级审批/动作/敏感策略回归均已通过，真实桌面写入动作只保留为用户明确授权下的现场演示步骤。
+
 ### 目标
 
 桌面能力基础闭环和真实 Windows 只读 smoke 已通过，剩余只做发布前人工留档，不再当作底层能力待办。
@@ -324,14 +326,21 @@
 
 - `$env:ALARIC_DESKTOP_SMOKE='1'; go test -count=1 ./internal/desktop -run TestDesktopSmokeReadOnlyWindows -v`
 - `go test -count=1 ./internal/desktop ./internal/tools ./internal/app ./internal/harness`
+- `go test -count=1 ./internal/goal`
+
+本轮结果：
+
+- `internal/desktop`、`internal/tools`、`internal/app`、`internal/harness` 均通过。
+- 真实 Windows 只读 smoke 通过；截图只在测试内存中验证，未保存截图文件。
+- 验证中发现并修复 Goal 调度器重复入队窗口，补充 `TestScheduler_ConsumeAvailableDoesNotRequeueRunningGoal` 回归。
 
 ## 推荐推进顺序
 
 1. 阶段四任务可视化增强本周期已收口，完整 run-scoped diff 持久化保留为后续可选增强。
 2. 进入阶段六 6.1：项目接入 smoke 规格。
 3. 再做 6.2 环境 profile 和 6.3 发布包验收。
-4. 发布前补桌面人工留档。
-5. 穿插处理 i18n 逐组件替换和快捷键自定义面板，不阻塞阶段六主线。
+4. 桌面能力发布前人工留档已完成。
+5. 下一步处理 i18n 逐组件替换和快捷键自定义面板。
 
 ## 当前未计划立即做的事
 

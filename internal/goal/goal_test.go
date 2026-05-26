@@ -544,6 +544,32 @@ func TestScheduler_ConsumeAvailableRunsQueuedGoals(t *testing.T) {
 	}
 }
 
+func TestScheduler_ConsumeAvailableDoesNotRequeueRunningGoal(t *testing.T) {
+	m := NewManager()
+	g := m.Create("paused", 100, time.Hour)
+	g.Pause()
+	s := NewScheduler(m, time.Hour)
+	s.Tick()
+
+	var ran int
+	s.SetRunner(func(ctx context.Context, item ScheduledGoal) error {
+		ran++
+		if added := s.Tick(); len(added) != 0 {
+			t.Fatalf("running goal should not be requeued: %#v", added)
+		}
+		g.Complete()
+		return nil
+	})
+	s.ConsumeAvailable(context.Background())
+
+	if ran != 1 {
+		t.Fatalf("runner calls = %d, want 1", ran)
+	}
+	if snap := s.Snapshot(); snap.Queued != 0 || snap.RunningGoal != nil {
+		t.Fatalf("unexpected snapshot after consume: %#v", snap)
+	}
+}
+
 func TestScheduler_ConsumeAvailableRecordsRunnerError(t *testing.T) {
 	m := NewManager()
 	g := m.Create("paused", 100, time.Hour)

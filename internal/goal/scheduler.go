@@ -250,6 +250,30 @@ func (s *Scheduler) Dequeue() (ScheduledGoal, bool) {
 	return item, true
 }
 
+func (s *Scheduler) dequeueForRun() (ScheduledGoal, bool) {
+	if s == nil {
+		return ScheduledGoal{}, false
+	}
+	s.mu.Lock()
+	var item ScheduledGoal
+	for id, queued := range s.queued {
+		item = queued
+		delete(s.queued, id)
+		break
+	}
+	if item.GoalID != "" {
+		copy := item
+		s.running = &copy
+		s.lastRunErr = ""
+	}
+	s.mu.Unlock()
+	if item.GoalID == "" {
+		return ScheduledGoal{}, false
+	}
+	s.emit(Event{Type: EventGoalDequeued, GoalID: item.GoalID, Data: item})
+	return item, true
+}
+
 // ConsumeAvailable runs queued goals sequentially with the configured runner.
 func (s *Scheduler) ConsumeAvailable(ctx context.Context) {
 	if s == nil {
@@ -265,22 +289,13 @@ func (s *Scheduler) ConsumeAvailable(ctx context.Context) {
 		if ctx != nil && ctx.Err() != nil {
 			return
 		}
-		item, ok := s.Dequeue()
+		item, ok := s.dequeueForRun()
 		if !ok {
 			return
 		}
-		s.startRun(item)
 		err := runner(ctx, item)
 		s.finishRun(item, err)
 	}
-}
-
-func (s *Scheduler) startRun(item ScheduledGoal) {
-	s.mu.Lock()
-	copy := item
-	s.running = &copy
-	s.lastRunErr = ""
-	s.mu.Unlock()
 }
 
 func (s *Scheduler) finishRun(item ScheduledGoal, err error) {

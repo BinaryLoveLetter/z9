@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-27。
 - 当前阶段：Release Candidate 上线验收阶段。
-- 最新完成：阶段六 6.3 发布包验收闭环已完成；release checklist 新增可重复的发布包启动 smoke。
+- 最新完成：桌面能力发布前验收留档已完成；真实只读 smoke、工具级审批/动作链路和敏感策略回归均通过。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：桌面发布前人工留档、i18n 逐组件替换、快捷键自定义面板。
-- 下一步建议：补桌面能力发布前人工留档，或穿插处理 i18n 逐组件替换。
+- 当前剩余：i18n 逐组件替换、快捷键自定义面板。
+- 下一步建议：进入 i18n 逐组件替换，或先做快捷键自定义面板的最小产品闭环。
 
 ## 当前计划进度
 
@@ -50,6 +50,30 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - 桌面能力发布前验收留档与 Goal 调度回归修复
+#### Completed
+- 新增 `docs/DESKTOP_RELEASE_PREFLIGHT.md`，记录桌面能力发布前验收范围、真实只读 smoke 结果、工具级审批/动作链路、敏感目标拒绝、截图不落盘和现场演示边界。
+- 更新 `docs/NEXT_STAGE_EXECUTION_PLAN.md`、`docs/REMAINING.md`、`docs/RELEASE_CANDIDATE_ACCEPTANCE_MATRIX.md`、`docs/codex-gap-optimization-plan.md` 和 `docs/INDEX.md`，将桌面发布前留档从待办状态收口为已完成。
+- 本轮桌面相关组合测试中暴露 Goal 调度器窄窗口重复消费风险：`ConsumeAvailable` 出队后到标记 `running` 前，如果再次 `Tick`，同一个 paused Goal 可能被重复入队。
+- 修复 `internal/goal/scheduler.go`：新增内部 `dequeueForRun`，把“出队”和“标记 running”放进同一锁保护区，避免运行中的 Goal 被再次入队。
+- 新增 `TestScheduler_ConsumeAvailableDoesNotRequeueRunningGoal`，覆盖 runner 执行期间再次 `Tick` 不会重复入队。
+
+#### Verification
+- `go test -count=1 ./internal/goal -run "TestScheduler_ConsumeAvailable" -v`
+- `go test -count=1 ./internal/app -run TestGoalSchedulerFullLifecycle -v`
+- `go test -count=1 ./internal/desktop ./internal/tools ./internal/app ./internal/harness`
+- `$env:ALARIC_DESKTOP_SMOKE='1'; go test -count=1 ./internal/desktop -run TestDesktopSmokeReadOnlyWindows -v`
+- `go test -count=1 ./internal/goal`
+
+#### Current position
+- 阶段四任务可视化增强、阶段六项目接入 smoke / 发布包验收、桌面能力发布前留档均已完成本周期闭环。
+- 当前计划内剩余任务只剩 i18n 逐组件替换和快捷键自定义面板。
+- 下一步建议：优先做 i18n 逐组件替换，因为它影响现有 UI 文案一致性；快捷键自定义面板可作为随后一轮体验增强。
+
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码、cookie、Bearer value 或 private value。
+- 真实桌面 smoke 只在测试内存中验证截图 PNG 元数据和解码结果，未保存截图原图到仓库。
 
 ### 2026-05-27 - 阶段六 6.3 发布包验收闭环
 #### Completed
