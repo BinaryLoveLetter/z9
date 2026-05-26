@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { Clock, Plus, Trash2, ToggleLeft, ToggleRight, AlertCircle } from 'lucide-react'
 import { api } from '../../services/api'
+import { useTranslation, type TranslationKey } from '../../i18n'
 
 interface Automation {
   id: string
@@ -15,12 +16,13 @@ interface Automation {
 }
 
 const PRESETS = [
-  { name: '每日代码健康检查', cron: '0 9 * * *', prompt: '检查项目代码质量：运行 go vet、检查测试覆盖率、查看最近的 git 变更是否有风险' },
-  { name: '每小时依赖更新检查', cron: '0 * * * *', prompt: '检查项目依赖是否有更新，查看 go.mod 或 package.json 的变化' },
-  { name: '工作日早间构建', cron: '0 8 * * 1-5', prompt: '执行完整构建 go build ./... && npm run build，如果失败则分析并修复' },
-]
+  { nameKey: 'automation.preset.dailyHealth.name', cron: '0 9 * * *', promptKey: 'automation.preset.dailyHealth.prompt' },
+  { nameKey: 'automation.preset.hourlyDeps.name', cron: '0 * * * *', promptKey: 'automation.preset.hourlyDeps.prompt' },
+  { nameKey: 'automation.preset.weekdayBuild.name', cron: '0 8 * * 1-5', promptKey: 'automation.preset.weekdayBuild.prompt' },
+] satisfies Array<{ nameKey: TranslationKey; cron: string; promptKey: TranslationKey }>
 
 export default function AutomationTab() {
+  const { t } = useTranslation()
   const [items, setItems] = useState<Automation[]>([])
   const [loading, setLoading] = useState(false)
   const [editing, setEditing] = useState<string | null>(null)
@@ -44,7 +46,7 @@ export default function AutomationTab() {
   const add = async (preset?: { name: string; cron: string; prompt: string }) => {
     const a: Partial<Automation> = preset
       ? { name: preset.name, cron_expr: preset.cron, goal_prompt: preset.prompt, enabled: true, goal_budget: 100000 }
-      : { name: '新自动化', cron_expr: '0 9 * * *', goal_prompt: '执行每日任务', enabled: true, goal_budget: 100000 }
+      : { name: t('automation.defaultName'), cron_expr: '0 9 * * *', goal_prompt: t('automation.defaultPrompt'), enabled: true, goal_budget: 100000 }
     try {
       await api.post('/automation', a)
       load()
@@ -78,10 +80,10 @@ export default function AutomationTab() {
   }
 
   const cronLabel = (expr: string): string => {
-    if (expr === '0 9 * * *') return '每天 9:00'
-    if (expr === '0 * * * *') return '每小时'
-    if (expr === '0 8 * * 1-5') return '工作日 8:00'
-    if (expr.startsWith('*/')) return `每 ${expr.slice(2)} 分钟`
+    if (expr === '0 9 * * *') return t('automation.cron.daily9')
+    if (expr === '0 * * * *') return t('automation.cron.hourly')
+    if (expr === '0 8 * * 1-5') return t('automation.cron.weekday8')
+    if (expr.startsWith('*/')) return template(t('automation.cron.everyMinutes'), { minutes: expr.slice(2) })
     return expr
   }
 
@@ -89,23 +91,23 @@ export default function AutomationTab() {
     <div className="p-2">
       <div className="flex items-center justify-between mb-2">
         <span className="text-xs font-medium" style={{ color: 'var(--text)' }}>
-          <Clock size={12} className="inline mr-1" />自动化
+          <Clock size={12} className="inline mr-1" />{t('automation.title')}
         </span>
         <button onClick={() => add()} className="flex items-center gap-1 text-xs px-2 py-0.5 rounded"
           style={{ background: 'var(--accent)', color: '#fff' }}>
-          <Plus size={10} />新建
+          <Plus size={10} />{t('automation.new')}
         </button>
       </div>
 
       {/* Presets */}
       <div className="mb-2">
-        <div className="text-xs mb-1" style={{ color: 'var(--text2)' }}>快速模板:</div>
+        <div className="text-xs mb-1" style={{ color: 'var(--text2)' }}>{t('automation.quickTemplates')}</div>
         {PRESETS.map((p, i) => (
-          <button key={i} onClick={() => add(p)}
+          <button key={i} onClick={() => add({ name: t(p.nameKey), cron: p.cron, prompt: t(p.promptKey) })}
             className="w-full text-left text-xs px-2 py-1 rounded mb-0.5 transition-colors hover:opacity-80"
             style={{ background: 'var(--bg)' }}>
             <Clock size={10} className="inline mr-1" style={{ color: 'var(--accent)' }} />
-            <span style={{ color: 'var(--text)' }}>{p.name}</span>
+            <span style={{ color: 'var(--text)' }}>{t(p.nameKey)}</span>
             <span className="ml-1" style={{ color: 'var(--text2)' }}>({cronLabel(p.cron)})</span>
           </button>
         ))}
@@ -113,7 +115,7 @@ export default function AutomationTab() {
 
       {/* List */}
       {items.length === 0 && !loading && (
-        <div className="text-xs" style={{ color: 'var(--text2)' }}>暂无自动化任务</div>
+        <div className="text-xs" style={{ color: 'var(--text2)' }}>{t('automation.empty')}</div>
       )}
       {items.map((a) => (
         <div key={a.id} className="rounded-lg p-2 mb-1.5" style={{ background: 'var(--bg3)' }}>
@@ -124,10 +126,10 @@ export default function AutomationTab() {
               </div>
               <div className="text-xs flex items-center gap-2" style={{ color: 'var(--text2)' }}>
                 <span>{cronLabel(a.cron_expr)}</span>
-                {a.run_count > 0 && <span>已运行 {a.run_count} 次</span>}
+                {a.run_count > 0 && <span>{template(t('automation.runCount'), { count: String(a.run_count) })}</span>}
               </div>
             </div>
-            <button onClick={() => toggle(a.id, !a.enabled)} title={a.enabled ? '禁用' : '启用'}>
+            <button onClick={() => toggle(a.id, !a.enabled)} title={a.enabled ? t('automation.disable') : t('automation.enable')}>
               {a.enabled
                 ? <ToggleRight size={16} style={{ color: 'var(--green)' }} />
                 : <ToggleLeft size={16} style={{ color: 'var(--text2)' }} />
@@ -140,14 +142,14 @@ export default function AutomationTab() {
           {editing === a.id && (
             <div className="mt-1.5 space-y-1">
               <input className="w-full text-xs px-2 py-1 rounded border" style={{ background: 'var(--bg)', color: 'var(--text)', borderColor: 'var(--border)' }}
-                value={editName} onChange={(e) => setEditName(e.target.value)} placeholder="名称" />
+                value={editName} onChange={(e) => setEditName(e.target.value)} placeholder={t('automation.namePlaceholder')} />
               <input className="w-full text-xs px-2 py-1 rounded border" style={{ background: 'var(--bg)', color: 'var(--text)', borderColor: 'var(--border)' }}
-                value={editCron} onChange={(e) => setEditCron(e.target.value)} placeholder="cron 表达式 (如 0 9 * * *)" />
+                value={editCron} onChange={(e) => setEditCron(e.target.value)} placeholder={t('automation.cronPlaceholder')} />
               <textarea className="w-full text-xs px-2 py-1 rounded border resize-none" rows={2} style={{ background: 'var(--bg)', color: 'var(--text)', borderColor: 'var(--border)' }}
-                value={editPrompt} onChange={(e) => setEditPrompt(e.target.value)} placeholder="任务描述" />
+                value={editPrompt} onChange={(e) => setEditPrompt(e.target.value)} placeholder={t('automation.promptPlaceholder')} />
               <div className="flex gap-1">
-                <button onClick={saveEdit} className="text-xs px-2 py-0.5 rounded" style={{ background: 'var(--accent)', color: '#fff' }}>保存</button>
-                <button onClick={() => setEditing(null)} className="text-xs px-2 py-0.5 rounded" style={{ color: 'var(--text2)' }}>取消</button>
+                <button onClick={saveEdit} className="text-xs px-2 py-0.5 rounded" style={{ background: 'var(--accent)', color: '#fff' }}>{t('automation.save')}</button>
+                <button onClick={() => setEditing(null)} className="text-xs px-2 py-0.5 rounded" style={{ color: 'var(--text2)' }}>{t('automation.cancel')}</button>
               </div>
             </div>
           )}
@@ -160,4 +162,8 @@ export default function AutomationTab() {
       ))}
     </div>
   )
+}
+
+function template(value: string, replacements: Record<string, string>) {
+  return Object.entries(replacements).reduce((text, [key, replacement]) => text.replace(`{${key}}`, replacement), value)
 }

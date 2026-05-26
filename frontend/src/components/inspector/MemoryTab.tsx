@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from 'react'
 import { Brain, Trash2, Edit3, Check, X, Sparkles, Globe, Code, FolderTree, Shield, Bookmark, Plus } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import { api } from '../../services/api'
+import { useTranslation, type TranslationKey } from '../../i18n'
 import Skeleton from '../common/Skeleton'
 
 interface Memory {
@@ -9,26 +11,36 @@ interface Memory {
   source: string
 }
 
-// Category definitions for the memory palace
-const categories = [
-  { id: 'language', icon: Globe, label: '语言偏好', color: 'var(--accent)',
+const categories: MemoryCategory[] = [
+  { id: 'language', icon: Globe, labelKey: 'memory.langPref', color: 'var(--accent)',
     match: (k: string, v: string) =>
       k.includes('language') || k.includes('lang') || v.includes('中文') || v.includes('简体') || v.includes('回复') },
-  { id: 'style', icon: Code, label: '代码风格', color: 'var(--green)',
+  { id: 'style', icon: Code, labelKey: 'memory.codeStyle', color: 'var(--green)',
     match: (k: string) =>
       k.includes('style') || k.includes('code') || k.includes('pattern') || k.includes('test') || k.includes('format') },
-  { id: 'structure', icon: FolderTree, label: '项目结构', color: 'var(--orange)',
+  { id: 'structure', icon: FolderTree, labelKey: 'memory.projectStruct', color: 'var(--orange)',
     match: (k: string) =>
       k.includes('structure') || k.includes('dir') || k.includes('package') || k.includes('module') || k.includes('file') },
-  { id: 'security', icon: Shield, label: '安全约束', color: 'var(--red)',
+  { id: 'security', icon: Shield, labelKey: 'memory.security', color: 'var(--red)',
     match: (k: string, v: string) =>
       k.includes('security') || k.includes('safety') || k.includes('env') || v.includes('.env') || v.includes('API key') || v.includes('密码') },
-  { id: 'workflow', icon: Bookmark, label: '工作流偏好', color: 'var(--purple)',
+  { id: 'workflow', icon: Bookmark, labelKey: 'memory.workflow', color: 'var(--purple)',
     match: (k: string) =>
       k.includes('workflow') || k.includes('process') || k.includes('review') || k.includes('commit') || k.includes('deploy') },
 ]
 
+type MemoryCategory = {
+  id: string
+  icon: LucideIcon
+  labelKey: TranslationKey
+  color: string
+  match: (key: string, value: string) => boolean
+}
+
+type Translate = (key: TranslationKey, fallback?: string) => string
+
 export default function MemoryTab() {
+  const { t } = useTranslation()
   const [memories, setMemories] = useState<Memory[]>([])
   const [loading, setLoading] = useState(false)
   const [editingKey, setEditingKey] = useState<string | null>(null)
@@ -98,16 +110,16 @@ export default function MemoryTab() {
       <div className="flex items-center justify-between px-2 pt-2 pb-1">
         <div className="flex items-center gap-1.5 text-xs font-medium" style={{ color: 'var(--text)' }}>
           <Brain size={13} style={{ color: 'var(--purple)' }} />
-          记忆宫殿
+          {t('memory.title')}
         </div>
         <div className="flex items-center gap-1">
           <button onClick={() => setAddingNew(!addingNew)}
             className="flex items-center gap-1 text-xs px-2 py-0.5 rounded transition-colors"
             style={{ background: addingNew ? 'var(--bg3)' : 'var(--accent)', color: addingNew ? 'var(--text2)' : '#fff' }}>
             <Plus size={10} />
-            {addingNew ? '取消' : '添加'}
+            {addingNew ? t('memory.cancel') : t('memory.add')}
           </button>
-          <button onClick={load} className="p-0.5 rounded transition-colors" style={{ color: 'var(--text2)' }} title="刷新">
+          <button onClick={load} className="p-0.5 rounded transition-colors" style={{ color: 'var(--text2)' }} title={t('memory.refresh')}>
             <Sparkles size={12} />
           </button>
         </div>
@@ -119,7 +131,7 @@ export default function MemoryTab() {
           <input
             value={newKey}
             onChange={(e) => setNewKey(e.target.value)}
-            placeholder="偏好名称，如：preferred_language"
+            placeholder={t('memory.keyPlaceholder')}
             className="w-full px-2 py-1 rounded text-xs mb-1 border-none outline-none"
             style={{ background: 'var(--bg3)', color: 'var(--text)' }}
           />
@@ -127,7 +139,7 @@ export default function MemoryTab() {
             <input
               value={newValue}
               onChange={(e) => setNewValue(e.target.value)}
-              placeholder="偏好内容..."
+              placeholder={t('memory.valuePlaceholder')}
               className="flex-1 px-2 py-1 rounded text-xs border-none outline-none"
               style={{ background: 'var(--bg3)', color: 'var(--text)' }}
               onKeyDown={(e) => { if (e.key === 'Enter') addNew() }}
@@ -135,7 +147,7 @@ export default function MemoryTab() {
             <button onClick={addNew}
               className="px-2 py-1 rounded text-xs font-medium"
               style={{ background: 'var(--accent)', color: '#fff' }}>
-              保存
+              {t('memory.save')}
             </button>
           </div>
         </div>
@@ -147,9 +159,9 @@ export default function MemoryTab() {
         {!loading && memories.length === 0 && (
           <div className="text-xs text-center py-8" style={{ color: 'var(--text2)' }}>
             <Brain size={28} className="mx-auto mb-2 opacity-25" />
-            <p>记忆宫殿还是空的</p>
-            <p className="opacity-50 mt-1">AI 会在对话中自动学习你的偏好</p>
-            <p className="opacity-50">你也可以手动添加</p>
+            <p>{t('memory.empty')}</p>
+            <p className="opacity-50 mt-1">{t('memory.emptyHintAuto')}</p>
+            <p className="opacity-50">{t('memory.emptyHintManual')}</p>
           </div>
         )}
 
@@ -164,11 +176,12 @@ export default function MemoryTab() {
                 className="flex items-center gap-1.5 w-full text-xs font-medium py-1"
                 style={{ color: cat.color }}>
                 <CatIcon size={11} />
-                {cat.label}
+                {t(cat.labelKey)}
                 <span className="ml-auto text-xs opacity-60">{cat.items.length}</span>
               </button>
               {isExpanded && cat.items.map((m) => (
                 <MemoryCard key={m.key} memory={m}
+                  t={t}
                   editing={editingKey === m.key}
                   editValue={editValue}
                   onEdit={(v) => setEditValue(v)}
@@ -186,10 +199,11 @@ export default function MemoryTab() {
         {uncategorized.length > 0 && (
           <div>
             <div className="text-xs font-medium py-1" style={{ color: 'var(--text2)' }}>
-              其他 ({uncategorized.length})
+              {t('memory.other')} ({uncategorized.length})
             </div>
             {uncategorized.map((m) => (
               <MemoryCard key={m.key} memory={m}
+                t={t}
                 editing={editingKey === m.key}
                 editValue={editValue}
                 onEdit={(v) => setEditValue(v)}
@@ -206,8 +220,9 @@ export default function MemoryTab() {
   )
 }
 
-function MemoryCard({ memory: m, editing, editValue, onEdit, onStartEdit, onSave, onCancel, onDelete }: {
+function MemoryCard({ memory: m, t, editing, editValue, onEdit, onStartEdit, onSave, onCancel, onDelete }: {
   memory: Memory
+  t: Translate
   editing: boolean
   editValue: string
   onEdit: (v: string) => void
@@ -224,10 +239,10 @@ function MemoryCard({ memory: m, editing, editValue, onEdit, onStartEdit, onSave
             {m.key.replace(/_/g, ' ')}
           </span>
           {m.source === 'auto' && (
-            <span title="AI 自动学习" style={{ color: 'var(--accent)', fontSize: '10px' }}>🤖</span>
+            <span title={t('memory.autoLearned')} style={{ color: 'var(--accent)', fontSize: '10px' }}>🤖</span>
           )}
           {m.source === 'manual' && (
-            <span title="手动添加" style={{ color: 'var(--text2)', fontSize: '10px' }}>✏️</span>
+            <span title={t('memory.manualAdded')} style={{ color: 'var(--text2)', fontSize: '10px' }}>✏️</span>
           )}
         </div>
         <div className="flex items-center gap-0.5 shrink-0">

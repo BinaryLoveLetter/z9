@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { AlertTriangle, Check, Save, Shield, Sparkles } from 'lucide-react'
 import { api } from '../../services/api'
+import { useTranslation, type TranslationKey } from '../../i18n'
 
 interface EnvProfile {
   id: string
@@ -28,16 +29,17 @@ interface InferredProfile {
   warnings?: string[]
 }
 
-const categoryLabels: Record<string, string> = {
-  install: '依赖',
-  start: '启动',
-  test: '测试',
-  build: '构建',
-  lint: 'Lint',
-  release: '发布',
+const categoryLabelKeys: Record<string, TranslationKey> = {
+  install: 'environment.category.install',
+  start: 'environment.category.start',
+  test: 'environment.category.test',
+  build: 'environment.category.build',
+  lint: 'environment.category.lint',
+  release: 'environment.category.release',
 }
 
 export default function EnvironmentTab() {
+  const { t } = useTranslation()
   const [profiles, setProfiles] = useState<EnvProfile[]>([])
   const [activeId, setActiveId] = useState('')
   const [inferred, setInferred] = useState<InferredProfile | null>(null)
@@ -86,7 +88,7 @@ export default function EnvironmentTab() {
     setSaving(true)
     setSaveError('')
     try {
-      const name = `推断环境 - ${inferred.working_dir_name || 'workspace'}`
+      const name = template(t('environment.inferredName'), { workspace: inferred.working_dir_name || 'workspace' })
       const res = await api.post<{ id?: string; profile?: EnvProfile }>('/environment/inferred', {
         confirm: true,
         name,
@@ -97,7 +99,7 @@ export default function EnvironmentTab() {
         setProfiles(await loadProfiles())
       }
     } catch (err) {
-      setSaveError(err instanceof Error ? err.message : '保存失败')
+      setSaveError(err instanceof Error ? err.message : t('environment.saveFailed'))
     } finally {
       setSaving(false)
     }
@@ -107,9 +109,9 @@ export default function EnvironmentTab() {
     <div className="p-2 space-y-3">
       <div className="flex items-center justify-between">
         <div className="text-xs font-medium flex items-center gap-1.5" style={{ color: 'var(--text)' }}>
-          <Shield size={12} style={{ color: 'var(--accent)' }} />环境配置
+          <Shield size={12} style={{ color: 'var(--accent)' }} />{t('environment.title')}
         </div>
-        <span className="text-xs" style={{ color: 'var(--text2)' }}>{profiles.length} 个 profile</span>
+        <span className="text-xs" style={{ color: 'var(--text2)' }}>{template(t('environment.profileCount'), { count: String(profiles.length) })}</span>
       </div>
 
       {inferred && (
@@ -117,7 +119,7 @@ export default function EnvironmentTab() {
           <div className="flex items-center justify-between gap-2 mb-2">
             <div className="min-w-0">
               <div className="flex items-center gap-1.5 text-xs font-medium" style={{ color: 'var(--text)' }}>
-                <Sparkles size={12} style={{ color: 'var(--accent)' }} />推断环境
+                <Sparkles size={12} style={{ color: 'var(--accent)' }} />{t('environment.inferredTitle')}
               </div>
               <div className="text-xs truncate mt-0.5" style={{ color: 'var(--text2)' }}>
                 {[...(inferred.project_types || []), ...(inferred.package_managers || [])].join(' / ') || inferred.working_dir_name}
@@ -129,7 +131,7 @@ export default function EnvironmentTab() {
               className="text-xs px-2 py-1 rounded flex items-center gap-1 shrink-0 disabled:opacity-50"
               style={{ background: 'var(--accent)', color: '#fff' }}
             >
-              <Save size={11} />{saving ? '保存中' : '保存'}
+              <Save size={11} />{saving ? t('environment.saving') : t('environment.save')}
             </button>
           </div>
 
@@ -137,7 +139,7 @@ export default function EnvironmentTab() {
             {(inferred.commands || []).slice(0, 6).map((cmd) => (
               <div key={`${cmd.category}:${cmd.command}`} className="flex items-start gap-2 text-xs">
                 <span className="shrink-0 px-1 py-0.5 rounded" style={{ background: 'var(--bg)', color: 'var(--text2)', fontSize: 10 }}>
-                  {categoryLabels[cmd.category] || cmd.category}
+                  {categoryLabel(cmd.category, t)}
                 </span>
                 <div className="min-w-0 flex-1">
                   <div className="font-mono truncate" style={{ color: 'var(--text)' }}>{cmd.command}</div>
@@ -150,7 +152,7 @@ export default function EnvironmentTab() {
           {(inferred.missing_categories || []).length > 0 && (
             <div className="flex items-start gap-1.5 mt-2 text-xs" style={{ color: 'var(--text2)' }}>
               <AlertTriangle size={11} className="mt-0.5 shrink-0" />
-              <span>缺少 {(inferred.missing_categories || []).map((c) => categoryLabels[c] || c).join('、')}</span>
+              <span>{template(t('environment.missing'), { categories: (inferred.missing_categories || []).map((c) => categoryLabel(c, t)).join(' / ') })}</span>
             </div>
           )}
           {saveError && <div className="text-xs mt-2" style={{ color: 'var(--red)' }}>{saveError}</div>}
@@ -158,24 +160,33 @@ export default function EnvironmentTab() {
       )}
 
       <section className="space-y-1">
-        {loaded && profiles.length === 0 && <div className="text-xs" style={{ color: 'var(--text2)' }}>暂无环境配置</div>}
+        {loaded && profiles.length === 0 && <div className="text-xs" style={{ color: 'var(--text2)' }}>{t('environment.empty')}</div>}
         {profiles.map((p) => (
           <div key={p.id} className="flex items-center gap-2 py-1.5 px-2 rounded" style={{ background: p.id === activeId || p.is_active ? 'var(--accent)' : 'var(--bg3)', color: p.id === activeId || p.is_active ? '#fff' : 'var(--text)' }}>
             <Shield size={12} />
             <div className="flex-1 min-w-0">
               <div className="text-xs truncate">{p.name}</div>
               <div className="text-xs opacity-70 truncate">
-                {p.sandbox_level}{p.commands?.length ? ` / ${p.commands.length} 条命令` : ''}
+                {p.sandbox_level}{p.commands?.length ? ` / ${template(t('environment.commandCount'), { count: String(p.commands.length) })}` : ''}
               </div>
             </div>
             {p.id === activeId || p.is_active ? (
               <Check size={12} />
             ) : (
-              <button onClick={() => activate(p.id)} className="text-xs px-2 py-0.5 rounded shrink-0" style={{ background: 'var(--bg)', color: 'var(--accent)' }}>启用</button>
+              <button onClick={() => activate(p.id)} className="text-xs px-2 py-0.5 rounded shrink-0" style={{ background: 'var(--bg)', color: 'var(--accent)' }}>{t('environment.activate')}</button>
             )}
           </div>
         ))}
       </section>
     </div>
   )
+}
+
+function categoryLabel(category: string, t: (key: TranslationKey, fallback?: string) => string) {
+  const key = categoryLabelKeys[category]
+  return key ? t(key) : category
+}
+
+function template(value: string, replacements: Record<string, string>) {
+  return Object.entries(replacements).reduce((text, [key, replacement]) => text.replace(`{${key}}`, replacement), value)
 }

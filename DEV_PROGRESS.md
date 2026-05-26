@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-27。
 - 当前阶段：Release Candidate 上线验收阶段。
-- 最新完成：i18n 深层面板第三批已完成；Changes、Events、Release 证据与发布面板接入翻译。
+- 最新完成：i18n 深层面板第四批已完成；Memory、MCP、Automation、Environment 面板接入翻译。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
 - 当前剩余：i18n 其它深层面板逐组件替换、快捷键自定义面板。
-- 下一步建议：继续处理 Memory / MCP / Automation / Environment / Agents 等 Inspector 面板 i18n，或进入快捷键自定义面板的最小产品闭环。
+- 下一步建议：继续处理 Agents、终端、工作区编辑器等剩余面板 i18n，或进入快捷键自定义面板的最小产品闭环。
 
 ## 当前计划进度
 
@@ -50,6 +50,28 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - i18n 深层面板第四批：记忆、MCP、自动化与环境
+#### Completed
+- MemoryTab 接入 `memory.*` 翻译 key，记忆宫殿标题、空状态、分类标签、添加/取消/保存、刷新、偏好占位符和来源提示可翻译。
+- MCPTab 接入 `mcp.*` 翻译 key，标题、刷新、空状态、添加按钮、连接统计、可用工具、资源计数和添加服务器提示可翻译。
+- AutomationTab 接入 `automation.*` 翻译 key，自动化标题、新建按钮、快速模板、空状态、启用/禁用、编辑占位符、运行次数和 cron 文案可翻译。
+- EnvironmentTab 接入 `environment.*` 翻译 key，环境配置标题、profile 计数、推断环境、保存按钮、缺失类别、空状态、命令计数和启用按钮可翻译。
+- 补齐 `frontend/src/i18n/zh.json` 与 `frontend/src/i18n/en.json` 中本轮所需的 memory/mcp/automation/environment 翻译 key。
+
+#### Verification
+- `npm run lint`
+- `npm run build:embed`
+- `git diff --check`
+- 针对 MemoryTab、MCPTab、AutomationTab、EnvironmentTab 执行本轮目标文案残留扫描，未命中已替换硬编码文案。
+
+#### Current position
+- i18n 已覆盖高频主入口、运行观测面板、证据面板、发布检查面板、记忆/MCP/自动化/环境面板。
+- 当前剩余 i18n 范围：Agents、终端、工作区编辑器和若干运行时提示。
+- 当前计划内另一个剩余任务：快捷键自定义面板。
+
+#### Secret handling
+- 本轮只修改前端文案和翻译 key，未写入任何真实 API key、token、密码、cookie、Bearer value 或 private value。
 
 ### 2026-05-27 - i18n 深层面板第三批：证据与发布面板
 #### Completed
