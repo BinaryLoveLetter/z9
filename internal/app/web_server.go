@@ -63,6 +63,7 @@ func (s *webServer) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/github/pr/comment", s.handleGitHubPRComment)
 	mux.HandleFunc("/api/automations", s.handleAutomations)
 	mux.HandleFunc("/api/automation", s.handleAutomation)
+	mux.HandleFunc("/api/triggers/webhook", s.handleTriggerWebhook)
 	mux.HandleFunc("/api/hooks/github", s.handleGitHubHook)
 	mux.HandleFunc("/api/environment/inferred", s.handleEnvInferred)
 	mux.HandleFunc("/api/environment/profiles", s.handleEnvProfiles)

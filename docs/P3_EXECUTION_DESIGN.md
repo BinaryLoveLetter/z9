@@ -28,7 +28,7 @@
 | ID | 任务 | 完成标准 | 建议验证 |
 |---|---|---|---|
 | PV03-P3-01A | trigger event 数据模型 | 已完成第一版：新增统一 trigger event 类型、SQLite 持久化、非空 dedupe key 去重 upsert、payload_summary 递归脱敏和 received_at/status 查询基础 | `go test -count=1 ./internal/db -run "TestTriggerEvent"` |
-| PV03-P3-01B | 本地 Webhook intake | 新增受 token 保护的本地 intake 端点；默认只记录事件，不自动执行任务 | HTTP handler 测试覆盖未授权、合法 payload、过大 body |
+| PV03-P3-01B | 本地 Webhook intake | 已完成第一版：新增受 `ALARIC_TRIGGER_TOKEN` 保护的 `/api/triggers/webhook` 本地 intake 端点；默认只记录 trigger event，返回 `executed:false`，不自动执行任务 | `go test -count=1 ./internal/app -run "TestHandleTriggerWebhook"` |
 | PV03-P3-01C | trigger 到本地任务 dry-run | 把 trigger event 转换为任务候选，用户确认后才进入 `/api/start` | Web handler 测试覆盖 dry-run 和 confirm=false |
 | PV03-P3-01D | 运行历史和失败策略 | Automation 详情能看到最近触发、跳过原因、失败次数和下一次动作 | 前端轻量 smoke 或组件测试 |
 
@@ -104,4 +104,4 @@
 
 ## 第一轮建议切片
 
-下一轮建议做 `PV03-P3-01B 本地 Webhook intake`。`PV03-P3-01A`、审计导出 schema 和接口已完成，下一步应把受 token 保护的本地 intake 端点接到 trigger event 持久化契约上，默认只记录事件，不自动执行任务。
+下一轮建议做 `PV03-P3-01C trigger 到本地任务 dry-run`。`PV03-P3-01A`、`PV03-P3-01B`、审计导出 schema 和接口已完成，下一步应把 trigger event 转换为任务候选和预览，用户确认后才进入 `/api/start`。

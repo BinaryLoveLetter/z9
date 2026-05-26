@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-27。
 - 当前阶段：v0.3 后续优化 P3 编排深化阶段。
-- 最新完成：`PV03-P3-01A` trigger event 数据模型；外部触发事件已有本地持久化契约、脱敏摘要和去重语义。
+- 最新完成：`PV03-P3-01B` 本地 Webhook intake；受 token 保护的本地入口可记录 trigger event，默认不执行任务。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第一批还剩 `PV03-P3-01B-C` 外部触发 dry-run、`PV03-P3-03A-C` runner 抽象和 cloud stub。
-- 下一步建议：实现 `PV03-P3-01B 本地 Webhook intake`，先接受 token 保护的本地 intake 端点，默认只记录事件不执行任务。
+- 当前剩余：P3 第一批还剩 `PV03-P3-01C` trigger 到本地任务 dry-run、`PV03-P3-03A-C` runner 抽象和 cloud stub。
+- 下一步建议：实现 `PV03-P3-01C trigger 到本地任务 dry-run`，把 trigger event 转换为任务候选，用户确认后才进入 `/api/start`。
 
 ## 当前计划进度
 
@@ -50,6 +50,25 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - PV03-P3-01B 本地 Webhook intake
+#### Completed
+- 新增 `/api/triggers/webhook` 本地 intake 端点，要求 `ALARIC_TRIGGER_TOKEN` 配置，并支持 `X-Alaric-Trigger-Token` 或 `Authorization: Bearer ...` 校验。
+- 端点接受 `source`、`event_type`、`dedupe_key` 和 `payload_summary`，也可从 `X-Alaric-Event-Type` 补充事件类型；默认 `source` 为 `webhook`。
+- 请求体限制为 1MB，未授权、未配置 token、缺少事件类型、非法 JSON 和过大 body 都有明确响应。
+- 合法 payload 只写入 `trigger_events`，返回 `executed:false`，不创建 goal、不调用 `/api/start`、不触发真实任务。
+
+#### Verification
+- `go test -count=1 ./internal/app -run "TestHandleTriggerWebhook"`
+- `go test -count=1 ./internal/app -run "TestHandleTriggerWebhook|TestHandleGitHubHook|TestCheckAPIToken"`
+- `go test -count=1 ./internal/db -run "TestTriggerEvent"`
+
+#### Current position
+- `PV03-P3-01A` 和 `PV03-P3-01B` 已完成；外部触发已有本地数据模型和受保护 intake 入口。
+- 下一步建议进入 `PV03-P3-01C trigger 到本地任务 dry-run`，只生成任务候选和预览，不自动执行。
+
+#### Secret handling
+- 本轮只读取本机环境变量名 `ALARIC_TRIGGER_TOKEN` 对请求做本地校验；未写入真实 token、API key、cookie、Bearer value 或 private value。
 
 ### 2026-05-27 - PV03-P3-01A trigger event 数据模型
 #### Completed
