@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"net/http"
 	"strings"
 	"time"
 
@@ -48,6 +49,41 @@ type webAuditSecurity struct {
 	RawToolOutputIncluded bool     `json:"raw_tool_output_included"`
 	RawSecretIncluded     bool     `json:"raw_secret_included"`
 	Notes                 []string `json:"notes"`
+}
+
+func (s *webServer) handleAuditExport(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "GET required", http.StatusMethodNotAllowed)
+		return
+	}
+	sessionID := strings.TrimSpace(r.URL.Query().Get("session_id"))
+	runID := strings.TrimSpace(r.URL.Query().Get("run_id"))
+	if sessionID == "" {
+		webJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "session_id required"})
+		return
+	}
+	if s == nil || s.app == nil || s.app.DB == nil {
+		webJSON(w, http.StatusServiceUnavailable, map[string]any{"ok": false, "error": "db not available"})
+		return
+	}
+	filter := types.SessionEventFilter{Limit: 500}
+	if runID != "" {
+		filter.ThreadID = runID
+	}
+	events, err := s.app.DB.ListSessionEvents(sessionID, filter)
+	if err != nil {
+		webJSON(w, http.StatusOK, map[string]any{"ok": false, "error": webFriendlyError(err)})
+		return
+	}
+	if events == nil {
+		events = []types.SessionEvent{}
+	}
+	export := webAuditExportFromEvents(sessionID, runID, events)
+	webJSON(w, http.StatusOK, map[string]any{
+		"ok":     true,
+		"export": export,
+		"count":  len(events),
+	})
 }
 
 func webAuditExportFromEvents(sessionID, runID string, events []types.SessionEvent) webAuditExport {

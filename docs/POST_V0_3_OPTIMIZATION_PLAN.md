@@ -89,4 +89,4 @@ P0 不是新功能，而是后续每轮优化前后的固定约束。
 
 ## 下一步建议
 
-当前统一 backlog 中 P1/P2 项已经收口，P3 第一版执行设计已建立，`PV03-P3-04A capability planner`、`PV03-P3-04B evidence gate` 和 `PV03-P3-02A audit export schema` 已完成后端第一版。下一轮建议做 `PV03-P3-02B` 审计导出接口，支持按 session/run 从本地事件库导出审计包。
+当前统一 backlog 中 P1/P2 项已经收口，P3 第一版执行设计已建立，`PV03-P3-04A capability planner`、`PV03-P3-04B evidence gate`、`PV03-P3-02A audit export schema` 和 `PV03-P3-02B` 审计导出接口已完成后端第一版。下一轮建议做 `PV03-P3-01A trigger event 数据模型`，先建立外部触发事件的本地契约。

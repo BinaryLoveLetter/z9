@@ -2,10 +2,13 @@ package app
 
 import (
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/alaric-ai/alaric/internal/db"
 	"github.com/alaric-ai/alaric/internal/types"
 )
 
@@ -98,5 +101,100 @@ func TestWebAuditExportFiltersRunID(t *testing.T) {
 
 	if len(export.TaskRun) != 1 || export.TaskRun[0].Status != "done" {
 		t.Fatalf("run filter failed: %#v", export.TaskRun)
+	}
+}
+
+func TestHandleAuditExportRequiresSessionID(t *testing.T) {
+	srv := &webServer{app: &App{}}
+	req := httptest.NewRequest(http.MethodGet, "/api/audit/export", nil)
+	rr := httptest.NewRecorder()
+
+	srv.handleAuditExport(rr, req)
+
+	if rr.Code != http.StatusBadRequest {
+		t.Fatalf("status = %d body=%s", rr.Code, rr.Body.String())
+	}
+}
+
+func TestHandleAuditExportNoDB(t *testing.T) {
+	srv := &webServer{app: &App{}}
+	req := httptest.NewRequest(http.MethodGet, "/api/audit/export?session_id=s1", nil)
+	rr := httptest.NewRecorder()
+
+	srv.handleAuditExport(rr, req)
+
+	if rr.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status = %d body=%s", rr.Code, rr.Body.String())
+	}
+}
+
+func TestHandleAuditExportReturnsRunAuditPackage(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+	session, err := database.CreateSession(nil, "audit")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	if _, err := database.AppendSessionEvent(&types.SessionEvent{
+		SessionID: session.ID,
+		ThreadID:  "run-1",
+		Type:      types.SessionEventTaskRun,
+		Data:      map[string]any{"status": "planning", "message": "start"},
+	}); err != nil {
+		t.Fatalf("append task event: %v", err)
+	}
+	if _, err := database.AppendSessionEvent(&types.SessionEvent{
+		SessionID: session.ID,
+		ThreadID:  "run-1",
+		Type:      types.SessionEventRunReport,
+		Data: map[string]any{
+			"status":  "done",
+			"summary": "completed with secret=SECRET_VALUE_FOR_TEST",
+			"validation": map[string]any{
+				"status": "passed",
+			},
+			"evidence_gate": map[string]any{"status": "passed"},
+		},
+	}); err != nil {
+		t.Fatalf("append report event: %v", err)
+	}
+	if _, err := database.AppendSessionEvent(&types.SessionEvent{
+		SessionID: session.ID,
+		ThreadID:  "run-2",
+		Type:      types.SessionEventTaskRun,
+		Data:      map[string]any{"status": "failed"},
+	}); err != nil {
+		t.Fatalf("append other run event: %v", err)
+	}
+
+	srv := &webServer{app: &App{DB: database}}
+	req := httptest.NewRequest(http.MethodGet, "/api/audit/export?session_id="+session.ID+"&run_id=run-1", nil)
+	rr := httptest.NewRecorder()
+
+	srv.handleAuditExport(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("status = %d body=%s", rr.Code, rr.Body.String())
+	}
+	var got struct {
+		OK     bool           `json:"ok"`
+		Count  int            `json:"count"`
+		Export webAuditExport `json:"export"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if !got.OK || got.Count != 2 || got.Export.RunID != "run-1" || got.Export.Summary.Status != "done" {
+		t.Fatalf("unexpected response: %#v", got)
+	}
+	encoded, err := json.Marshal(got)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	if strings.Contains(string(encoded), "SECRET_VALUE_FOR_TEST") {
+		t.Fatalf("audit response leaked secret: %s", string(encoded))
 	}
 }
