@@ -89,20 +89,20 @@
 
 | ID | 领域 | 任务 | 价值 | 状态 |
 |---|---|---|---|---|
-| RC-P2-01 | 测试维护 | 拆分 `internal/app/app_test.go` | 降低测试定位成本 | 待执行 |
-| RC-P2-02 | 测试维护 | 拆分 `internal/app/web_start_test.go` | 降低 Web 启动链路测试维护成本 | 待执行 |
-| RC-P2-03 | 测试维护 | 拆分 `internal/db/db_test.go` | 降低数据库测试维护成本 | 待执行 |
-| RC-P2-04 | i18n | 逐组件替换已准备的翻译 key | 降低后续国际化成本 | 待执行 |
-| RC-P2-05 | 快捷键 | 增加快捷键自定义面板 | 改善高级用户体验 | 待执行 |
+| RC-P2-01 | 测试维护 | 拆分 `internal/app/app_test.go` | 降低测试定位成本 | 延期：后续测试维护优化，不阻断发布 |
+| RC-P2-02 | 测试维护 | 拆分 `internal/app/web_start_test.go` | 降低 Web 启动链路测试维护成本 | 延期：后续测试维护优化，不阻断发布 |
+| RC-P2-03 | 测试维护 | 拆分 `internal/db/db_test.go` | 降低数据库测试维护成本 | 延期：后续测试维护优化，不阻断发布 |
+| RC-P2-04 | i18n | 逐组件替换已准备的翻译 key | 降低后续国际化成本 | 通过：高频入口、运行观测、证据、发布检查、记忆/MCP/自动化/环境、Agent/终端/工作区、共享提示、侧边栏、旧面板、Digest 和 Health 均已接入语言切换 |
+| RC-P2-05 | 快捷键 | 增加快捷键自定义面板 | 改善高级用户体验 | 通过：设置面板支持录制、重置、冲突检测、持久化，并联动全局快捷键、帮助面板和可见提示 |
 
 ## 推荐执行顺序
 
-1. 先跑 P0 的构建、测试、lint、embed 构建和二进制产物检查。
-2. 启动 Web，跑 P0 的认证、默认工作台、Workspace、Terminal 和 release checklist。
-3. 用真实 Provider 跑 P0 的普通对话、Provider 错误和自动任务闭环。
-4. 查看服务日志和敏感信息扫描。
-5. P0 全部通过后，再处理或延期 P1。
-6. P1 决策完成后，更新 `DEV_PROGRESS.md` 并准备 release commit/tag。
+1. 上线前先复跑构建、测试、lint、embed 构建、二进制产物和 release checklist。
+2. 启动 Web，复核认证、默认工作台、Workspace、Terminal、Release 面板和关键静态资源。
+3. 用真实 Provider 做普通对话和小型真实任务回归；凭据只允许来自本机环境变量或本机忽略配置。
+4. 查看服务日志、最终报告、Run Details、错误脱敏和敏感信息扫描结果。
+5. 若发现 P0/P1 回归失败，先按缺陷单独收口；P2 测试维护项不阻断发布。
+6. 最终验收通过后，更新 `DEV_PROGRESS.md` 并准备 release commit/tag。
 
 ## 失败处理规则
 

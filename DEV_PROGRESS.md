@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-27。
 - 当前阶段：Release Candidate 上线验收阶段。
-- 最新完成：快捷键自定义面板最小产品闭环已完成。
+- 最新完成：上线前最终本地门禁与 Web smoke 复核已完成。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：计划内任务已清零；后续只保留上线前真实环境复核和用户验收。
-- 下一步建议：执行上线前最终人工验收和真实使用回归，发现问题再按缺陷单独收口。
+- 当前剩余：计划内任务已清零；后续只保留真实 Provider 小任务回归、人工 UI/桌面验收和发布标记准备。
+- 下一步建议：用有效真实 Provider 凭据执行普通对话与小型真实任务回归；通过后准备 release commit/tag。
 
 ## 当前计划进度
 
@@ -50,6 +50,32 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - 上线前最终本地门禁与 Web smoke 复核
+#### Completed
+- 同步 `docs/RELEASE_CANDIDATE_ACCEPTANCE_MATRIX.md` 的 P2 状态：i18n 逐组件替换和快捷键自定义面板已标记通过；大测试文件拆分保留为后续测试维护优化，不阻断发布。
+- 复跑本地发布门禁：Go 构建、Go vet、Go short test、全量 Go test、前端 lint、前端 embed 构建和 Windows 发布构建脚本均已通过。
+- 验证 `scripts/build.bat` 可在 Windows 环境完成 `npm ci`、`npm run build:embed` 和最终 `alaric.exe` 构建。
+- 用本地 dummy Provider 值启动 Web 服务，只做不调用模型的 HTTP/API smoke：`/ping`、未认证 `/api/status` 401、登录 cookie、认证后 `/api/status`、首页 HTML 和 release checklist 异步启动入口均通过。
+
+#### Verification
+- `go build ./...`
+- `go vet ./...`
+- `go test -short -count=1 ./...`
+- `npm run lint`
+- `npm run build:embed`
+- `cmd /c scripts\build.bat`
+- `$env:OPENAI_API_KEY=''; $env:ANTHROPIC_API_KEY=''; $env:GEMINI_API_KEY=''; $env:GROQ_API_KEY=''; $env:DEEPSEEK_API_KEY=''; go test -count=1 ./...`
+- `go test -count=1 ./internal/release -run "TestDefaultDefinitionsIncludeReleasePackageSmoke|TestRunnerReleasePackageSmokeStartsCleanWeb|TestReleasePackage|TestRunnerSecretScan|TestRunnerProjectOnboardingSmoke"`
+- Web HTTP smoke：dummy `DEEPSEEK_API_KEY`，临时 `ALARIC_API_TOKEN`，临时 `ALARIC_WEB_ADDR`；未调用真实模型。
+
+#### Current position
+- 计划内功能和工程收口任务已清零；RC 矩阵已与当前进度对齐。
+- 当前机器存在一个无效 Anthropic 凭据时，直接 `go test -count=1 ./...` 会触发 `internal/agent` 真实 E2E 并返回 401；清空 Provider 环境变量后，全量本地测试通过。
+- 下一步建议使用有效真实 Provider 凭据做普通对话和小型真实任务回归；随后执行人工 UI/桌面验收并准备 release commit/tag。
+
+#### Secret handling
+- 本轮只使用临时 dummy Provider 值和临时本地 Web token 进行 smoke，未写入真实 API key、token、密码、cookie、Bearer value 或 private value。
 
 ### 2026-05-27 - 快捷键自定义面板最小闭环
 #### Completed
