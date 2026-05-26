@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Activity, AlertCircle, CheckCircle2, ChevronDown, ChevronRight, FileText, MessageSquare, RefreshCw, RotateCcw, Wrench, XCircle, Zap } from 'lucide-react'
+import { Activity, AlertCircle, CheckCircle2, ChevronDown, ChevronRight, Download, FileText, MessageSquare, RefreshCw, RotateCcw, Wrench, XCircle, Zap } from 'lucide-react'
 import { api } from '../../services/api'
 import { useTranslation, type TranslationKey } from '../../i18n'
 import Skeleton from '../common/Skeleton'
@@ -137,6 +137,7 @@ export default function EventsTab() {
             <RunDetailsCard
               key={run.runId}
               run={run}
+              sessionId={sid}
               t={t}
               expanded={visibleExpandedRun === run.runId}
               onToggle={() => setExpandedRun(visibleExpandedRun === run.runId ? null : run.runId)}
@@ -162,7 +163,8 @@ export default function EventsTab() {
   )
 }
 
-function RunDetailsCard({ run, t, expanded, onToggle }: { run: RunDetails; t: Translate; expanded: boolean; onToggle: () => void }) {
+function RunDetailsCard({ run, sessionId, t, expanded, onToggle }: { run: RunDetails; sessionId: string; t: Translate; expanded: boolean; onToggle: () => void }) {
+  const [exporting, setExporting] = useState(false)
   const report = run.report
   const validation = report?.validation
   const latest = run.taskEvents[run.taskEvents.length - 1]
@@ -172,6 +174,30 @@ function RunDetailsCard({ run, t, expanded, onToggle }: { run: RunDetails; t: Tr
   const results = validation?.results || []
   const timeline = run.timeline || []
   const validationCounts = validationCountsSummary(validation?.counts, t)
+  const canExport = Boolean(sessionId && run.runId)
+
+  const exportAudit = async () => {
+    if (!canExport || exporting) return
+    setExporting(true)
+    try {
+      const response = await api.get<{ export?: unknown }>(
+        `/audit/export?session_id=${encodeURIComponent(sessionId)}&run_id=${encodeURIComponent(run.runId)}`,
+      )
+      const body = JSON.stringify(response.export || response, null, 2)
+      const blob = new Blob([body], { type: 'application/json' })
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `alaric-audit-${safeFilePart(run.runId)}.json`
+      a.click()
+      URL.revokeObjectURL(url)
+      toast(t('events.auditExported'))
+    } catch {
+      toast(t('events.auditExportFailed'))
+    } finally {
+      setExporting(false)
+    }
+  }
 
   return (
     <div className="rounded overflow-hidden" style={{ background: 'var(--bg3)', border: '1px solid var(--border)' }}>
@@ -194,9 +220,21 @@ function RunDetailsCard({ run, t, expanded, onToggle }: { run: RunDetails; t: Tr
         <div className="px-2 pb-2 space-y-2" style={{ color: 'var(--text2)' }}>
           <div className="flex items-center justify-between gap-2 font-mono" style={{ fontSize: '10px' }}>
             <span className="truncate">{run.runId}</span>
-            {typeof report?.retry_count === 'number' && report.retry_count > 0 && (
-              <span className="flex items-center gap-1"><RotateCcw size={10} />{report.retry_count}</span>
-            )}
+            <div className="shrink-0 flex items-center gap-1">
+              {typeof report?.retry_count === 'number' && report.retry_count > 0 && (
+                <span className="flex items-center gap-1"><RotateCcw size={10} />{report.retry_count}</span>
+              )}
+              <button
+                type="button"
+                onClick={exportAudit}
+                disabled={!canExport || exporting}
+                title={t('events.auditExport')}
+                className="p-1 rounded transition-opacity disabled:opacity-40 hover:opacity-80"
+                style={{ color: 'var(--text2)', background: 'var(--bg)' }}
+              >
+                <Download size={11} className={exporting ? 'animate-pulse' : ''} />
+              </button>
+            </div>
           </div>
 
           <div className="flex flex-wrap gap-1">
@@ -464,6 +502,14 @@ function timelineItemTitle(item: RunTimelineItem) {
 function remainingText(count: number, key: TranslationKey, t: Translate) {
   const template = t(key)
   return template.includes('{count}') ? template.replace('{count}', String(count)) : `${count} ${template}`
+}
+
+function safeFilePart(value: string) {
+  return value.replace(/[^a-zA-Z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'run'
+}
+
+function toast(message: string) {
+  try { document.dispatchEvent(new CustomEvent('alaric-toast', { detail: message })) } catch { /* ignore */ }
 }
 
 function statusColor(status: string) {

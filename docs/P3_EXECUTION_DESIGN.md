@@ -50,7 +50,7 @@
 | PV03-P3-02A | audit export schema | 已完成第一版：从 `task.run`、`run.report`、`run.artifact` session events 生成审计包 schema，包含任务状态、最终报告、证据门禁、验证摘要、变更文件和 timeline 摘要，不包含原始密钥、完整大文件内容或完整 shell 输出 | `go test -count=1 ./internal/app -run "TestWebAuditExport"` |
 | PV03-P3-02B | 审计导出接口 | 已完成第一版：新增只读 `/api/audit/export?session_id=...&run_id=...`，按 session/run 从本地事件库导出审计包，响应继续使用脱敏摘要 | `go test -count=1 ./internal/app -run "Test(WebAuditExport|HandleAuditExport)"` |
 | PV03-P3-02C | 策略快照 | 每次高风险动作记录当时策略：审批模式、允许/禁止命令、敏感路径规则 | focused Go test |
-| PV03-P3-02D | 前端导出入口 | Run Details 增加审计导出按钮，只展示摘要和下载动作 | 前端 lint/build，必要时 Playwright smoke |
+| PV03-P3-02D | 前端导出入口 | 已完成第一版：Run Details 展开区新增审计包下载按钮，调用 `/api/audit/export` 下载当前 run 的脱敏 JSON，不新增独立面板 | `npm run build`（frontend）；`go test -count=1 ./internal/app -run "Test(WebAuditExport|HandleAuditExport)"` |
 
 ### 暂不做
 
@@ -104,4 +104,4 @@
 
 ## 第一轮建议切片
 
-下一轮建议做 `PV03-P3-02D 前端审计导出入口`。`PV03-P3-01A` 到 `PV03-P3-01D`、审计导出 schema/接口、`PV03-P3-03A-C` runner 主线和 `PV03-P3-04C` 降级统一提示已完成，下一步应把已完成的审计导出接口变成 Run Details 的用户可见入口。
+下一轮建议做 `PV03-P3-02C 策略快照`。`PV03-P3-01A` 到 `PV03-P3-01D`、审计导出 schema/接口/前端入口、`PV03-P3-03A-C` runner 主线和 `PV03-P3-04C` 降级统一提示已完成，下一步应把高风险动作发生时的策略状态纳入可审计证据。

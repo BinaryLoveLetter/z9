@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-27。
 - 当前阶段：v0.3 后续优化 P3 编排深化阶段。
-- 最新完成：`PV03-P3-04C` 降级统一提示；capability plan 现在输出统一 `degradations`，包含不可用能力、原因、影响和下一步动作。
+- 最新完成：`PV03-P3-02D` 前端审计导出入口；Run Details 现在可下载当前 run 的脱敏审计 JSON。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第一批 runner 主线已完成 `PV03-P3-03A-C`，编排深化还剩 `PV03-P3-04D` 少 UI 入口整理；后续还有 `PV03-P3-02C-D` 策略快照/审计导出前端入口。
-- 下一步建议：实现 `PV03-P3-02D 前端审计导出入口` 或 `PV03-P3-04D 少 UI 入口整理`；若继续按用户可见价值优先，建议先做审计导出前端入口。
+- 当前剩余：P3 第一批 runner 主线已完成 `PV03-P3-03A-C`，审计导出前端入口已完成；后续还剩 `PV03-P3-02C` 策略快照、`PV03-P3-03D` 环境包契约和 `PV03-P3-04D` 少 UI 入口整理。
+- 下一步建议：进入 `PV03-P3-02C 策略快照`，把高风险动作发生时的审批模式、允许/禁止命令和敏感规则摘要纳入可审计证据。
 
 ## 当前计划进度
 
@@ -50,6 +50,23 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - PV03-P3-02D 前端审计导出入口
+#### Completed
+- Run Details 展开区新增审计包下载按钮，按当前 `session_id` 和 `run_id` 调用既有只读 `/api/audit/export` 接口。
+- 下载文件使用 `alaric-audit-<run_id>.json` 命名，并复用现有 toast 反馈导出成功或失败。
+- 新增中英文 i18n 文案；入口保持在现有 Run Details 紧凑区域内，不新增独立面板。
+
+#### Verification
+- `npm run build`（frontend）
+- `go test -count=1 ./internal/app -run "Test(WebAuditExport|HandleAuditExport)"`
+
+#### Current position
+- `PV03-P3-02A`、`PV03-P3-02B` 和 `PV03-P3-02D` 已完成；审计导出已有 schema、后端接口和前端下载入口。
+- 下一步建议进入 `PV03-P3-02C 策略快照`，把策略状态纳入审计包前的数据来源。
+
+#### Secret handling
+- 本轮只接入既有脱敏审计导出接口和前端下载动作，未写入真实 API key、token、cookie、Bearer value 或 private value。
 
 ### 2026-05-27 - PV03-P3-04C 降级统一提示
 #### Completed
