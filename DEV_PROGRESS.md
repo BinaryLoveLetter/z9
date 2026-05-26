@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-26。
 - 当前阶段：Release Candidate 上线验收阶段。
-- 最新完成：阶段六 6.2 环境 profile 用户确认保存后端闭环已完成；推断命令可显式保存为 DB profile。
+- 最新完成：阶段六 6.2 环境 profile 前端确认入口已完成；环境面板可预览推断命令并显式保存为 DB profile。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：阶段六 6.2 环境 profile 前端确认入口、阶段六 6.3 发布包验收、桌面发布前人工留档、i18n 逐组件替换、快捷键自定义面板。
-- 下一步建议：继续阶段六 6.2，给环境面板接入推断预览与确认保存入口，或进入 6.3 发布包验收。
+- 当前剩余：阶段六 6.3 发布包验收、桌面发布前人工留档、i18n 逐组件替换、快捷键自定义面板。
+- 下一步建议：进入阶段六 6.3，跑 Windows 发布包构建、启动和 Web smoke 验收。
 
 ## 当前计划进度
 
@@ -26,6 +26,28 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-26 - 阶段六 6.2 环境 profile 前端确认入口
+#### Completed
+- `EnvironmentTab` 接入 `/api/environment/inferred`，在环境面板展示推断出的项目类型、包管理器、最多 6 条建议命令和缺失命令类别。
+- 新增“保存”操作，显式调用 `POST /api/environment/inferred` 且携带 `confirm: true`，保存成功后把返回的 profile 插入当前列表。
+- profile 列表现在展示命令数量，并在启用 profile 后同步本地 `is_active` 状态，避免等待下一次刷新才看到结果。
+- 初始加载 profiles、active profile 和 inferred profile 时增加卸载保护，避免组件卸载后继续写入状态。
+
+#### Verification
+- `npm run lint`
+- `npm run build`
+- `npm run build:embed`
+- `go test -count=1 ./internal/app -run "TestHandleEnvInferred|TestHandleEnvProfilesNoDB|TestHandleReleaseChecklist|TestAutoValidationIDs"`
+- `go test -count=1 ./internal/db ./internal/release ./internal/app`
+- `$env:ANTHROPIC_API_KEY=''; $env:DEEPSEEK_API_KEY=''; go test -count=1 ./...`
+
+#### Current position
+- 阶段六 6.2 已完成第一版端到端闭环：只读推断、用户确认保存后端、前端预览与保存入口均已接通。
+- 下一步进入阶段六 6.3 发布包验收，确认最终 Windows 构建、启动、embed 静态资源和缺 Provider 凭据降级提示。
+
+#### Secret handling
+- 本轮只展示和保存命令元数据、相对工作目录和来源信息；未写入任何真实 API key、token、密码、cookie、Bearer value 或 private value。
 
 ### 2026-05-26 - 阶段六 6.2 环境 profile 用户确认保存后端闭环
 #### Completed

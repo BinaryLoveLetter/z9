@@ -209,7 +209,7 @@
 
 #### 6.2 环境 profile
 
-状态：2026-05-26 已完成第一版推断模型、只读 API 和用户确认保存后端闭环；前端确认入口仍待推进。
+状态：2026-05-26 已完成第一版端到端闭环；推断模型、只读 API、用户确认保存后端和前端确认入口均已接通。
 
 - 记录每个项目的建议命令：依赖安装、启动、测试、构建、lint、发布检查。
 - 支持默认推断，也允许用户确认后保存到项目忽略配置。
@@ -236,6 +236,8 @@
 - `POST /api/environment/inferred` 必须携带 `confirm: true` 才会保存推断 profile；未确认请求返回 `400`，不会写入数据库。
 - 保存时会持久化命令类别、标签、命令、相对工作目录、来源和置信度，并生成沙箱所需的基础可执行命令 allowlist。
 - 支持 `activate: true` 时保存后立即复用现有 `ApplyEnvironmentProfile` 激活链路；默认只保存，不自动启用。
+- `EnvironmentTab` 已接入推断预览，展示项目类型、包管理器、建议命令和缺失类别，并提供显式“保存”按钮。
+- 保存成功后前端会把新 profile 插入列表；启用已有 profile 后会同步本地 active 状态。
 
 验证结果：
 
@@ -245,12 +247,15 @@
 - `go test -count=1 ./internal/release ./internal/app`
 - `go test -count=1 ./internal/db ./internal/release ./internal/app`
 - `$env:ANTHROPIC_API_KEY=''; $env:DEEPSEEK_API_KEY=''; go test -count=1 ./...`
+- `npm run lint`
+- `npm run build`
+- `npm run build:embed`
 - `git diff --check`
 
 剩余边界：
 
-- 用户确认保存后端链路已完成，但还没有接入前端环境面板；下一步需要显示推断预览、缺失类别和“确认保存”操作。
 - 当前 API 不自动执行命令，也不自动修改 `.alaric.toml`、`.z9.toml` 或 `.alaric/` 下的文件；保存目标是现有 DB profile。
+- 前端当前只提供“保存”入口，不自动启用；如后续产品需要，可再补“保存并启用”但不作为 6.2 阻塞项。
 
 #### 6.3 发布包验收
 
