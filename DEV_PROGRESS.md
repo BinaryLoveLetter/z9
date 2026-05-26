@@ -6,8 +6,8 @@
 - 当前阶段：Release Candidate 上线验收阶段。
 - 最新完成：Web UI 自动验收、桌面只读/审批边界回归与 Skill 渐进披露测试同步已完成。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：计划内任务已清零；后续只保留发布标记准备。
-- 下一步建议：确认发布版本号后准备 release commit/tag。
+- 当前剩余：计划内任务已清零；发布标记准备完成。
+- 下一步建议：创建本地 `v0.3.0` release tag；如需发布到远端，再单独执行 push/tag push。
 
 ## 当前计划进度
 
@@ -50,6 +50,25 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - v0.3.0 发布标记准备
+#### Completed
+- 确认当前 CLI 版本输出为 `Alaric v0.3.0`。
+- 确认仓库当前没有已有 `v0.3.0` tag，创建本地 tag 不会覆盖旧标记。
+- 复跑命令入口和 release 包相关测试，作为创建 tag 前的最后轻量验证。
+
+#### Verification
+- `go run ./cmd/alaric --version`
+- `go test -count=1 ./cmd/alaric ./internal/release`
+- `git tag --list 'v0.3.0'`
+- `git status --short --branch`
+
+#### Current position
+- 计划内任务、自动化验收、真实 Provider 回归、桌面写入演示和发布标记准备均已完成。
+- 下一步创建本地 `v0.3.0` tag；不自动推送远端。
+
+#### Secret handling
+- 本轮未写入任何真实 API key、token、密码、cookie、Bearer value 或 private value。
 
 ### 2026-05-27 - 指定桌面文本文件低风险写入演示
 #### Completed
