@@ -89,4 +89,4 @@ P0 不是新功能，而是后续每轮优化前后的固定约束。
 
 ## 下一步建议
 
-当前统一 backlog 中 P1/P2 项已经收口，P3 第一版执行设计已建立，`PV03-P3-04A capability planner`、`PV03-P3-04B evidence gate`、`PV03-P3-02A audit export schema`、`PV03-P3-02B` 审计导出接口、`PV03-P3-01A trigger event 数据模型` 和 `PV03-P3-01B 本地 Webhook intake` 已完成后端第一版。下一轮建议做 `PV03-P3-01C trigger 到本地任务 dry-run`，把 trigger event 转换为任务候选和预览，用户确认后才进入 `/api/start`。
+当前统一 backlog 中 P1/P2 项已经收口，P3 第一版执行设计已建立，`PV03-P3-04A capability planner`、`PV03-P3-04B evidence gate`、`PV03-P3-02A audit export schema`、`PV03-P3-02B` 审计导出接口、`PV03-P3-01A trigger event 数据模型`、`PV03-P3-01B 本地 Webhook intake` 和 `PV03-P3-01C trigger 到本地任务 dry-run` 已完成后端第一版。下一轮建议做 `PV03-P3-01D 运行历史和失败策略`，补齐 trigger 最近触发、跳过原因、失败次数和下一次动作的可复盘视图或后端摘要。

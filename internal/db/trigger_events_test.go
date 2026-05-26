@@ -175,3 +175,26 @@ func TestTriggerEventEmptyPayloadAndEmptyDedupeDoNotMerge(t *testing.T) {
 		}
 	}
 }
+
+func TestUpdateTriggerEventStatus(t *testing.T) {
+	database, err := Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("Connect failed: %v", err)
+	}
+	defer database.Close()
+
+	event := &types.TriggerEvent{Source: "webhook", EventType: "ping"}
+	if err := database.SaveTriggerEvent(event); err != nil {
+		t.Fatalf("SaveTriggerEvent failed: %v", err)
+	}
+	if err := database.UpdateTriggerEventStatus(event.ID, types.TriggerEventConverted); err != nil {
+		t.Fatalf("UpdateTriggerEventStatus failed: %v", err)
+	}
+	got, err := database.GetTriggerEvent(event.ID)
+	if err != nil {
+		t.Fatalf("GetTriggerEvent failed: %v", err)
+	}
+	if got.Status != types.TriggerEventConverted {
+		t.Fatalf("status = %s, want converted", got.Status)
+	}
+}

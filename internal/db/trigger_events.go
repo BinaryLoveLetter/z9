@@ -132,6 +132,34 @@ func (db *DB) ListTriggerEvents(limit int) ([]types.TriggerEvent, error) {
 	return events, rows.Err()
 }
 
+// UpdateTriggerEventStatus updates the lifecycle status for an existing trigger event.
+func (db *DB) UpdateTriggerEventStatus(id string, status types.TriggerEventStatus) error {
+	if db == nil || db.conn == nil {
+		return fmt.Errorf("database is not connected")
+	}
+	if id == "" {
+		return fmt.Errorf("trigger event id required")
+	}
+	if status == "" {
+		return fmt.Errorf("trigger event status required")
+	}
+	result, err := db.conn.Exec(
+		`UPDATE trigger_events SET status = ?, updated_at = ? WHERE id = ?`,
+		string(status), time.Now().Unix(), id,
+	)
+	if err != nil {
+		return fmt.Errorf("update trigger event status failed: %w", err)
+	}
+	affected, err := result.RowsAffected()
+	if err != nil {
+		return fmt.Errorf("read trigger event status update result failed: %w", err)
+	}
+	if affected == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
+}
+
 func scrubTriggerPayloadSummary(summary map[string]any) map[string]any {
 	if summary == nil {
 		return map[string]any{}

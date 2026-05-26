@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-27。
 - 当前阶段：v0.3 后续优化 P3 编排深化阶段。
-- 最新完成：`PV03-P3-01B` 本地 Webhook intake；受 token 保护的本地入口可记录 trigger event，默认不执行任务。
+- 最新完成：`PV03-P3-01C` trigger 到本地任务 dry-run；trigger event 可转换为任务候选，确认后才进入本地 start flow。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第一批还剩 `PV03-P3-01C` trigger 到本地任务 dry-run、`PV03-P3-03A-C` runner 抽象和 cloud stub。
-- 下一步建议：实现 `PV03-P3-01C trigger 到本地任务 dry-run`，把 trigger event 转换为任务候选，用户确认后才进入 `/api/start`。
+- 当前剩余：P3 第一批还剩 `PV03-P3-01D` 运行历史和失败策略、`PV03-P3-03A-C` runner 抽象和 cloud stub。
+- 下一步建议：实现 `PV03-P3-01D 运行历史和失败策略`，补齐 trigger 最近触发、跳过原因、失败次数和下一次动作的可复盘视图或后端摘要。
 
 ## 当前计划进度
 
@@ -50,6 +50,25 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - PV03-P3-01C trigger 到本地任务 dry-run
+#### Completed
+- 新增 `/api/triggers/start`，按 `event_id` 读取本地 `trigger_events` 并生成任务候选和中文 prompt。
+- 默认 `confirm=false` 只返回 dry-run 预览、`remote_write:false` 和任务候选，不创建 harness、不进入 `/api/start`。
+- `confirm=true` 时才委托既有 `startWebRun`，并把 trigger event 摘要写入 run metadata；确认启动后将 trigger event 状态更新为 `converted`。
+- 新增 `UpdateTriggerEventStatus`，避免用保存逻辑更新空 dedupe key 事件时误插入新记录。
+
+#### Verification
+- `go test -count=1 ./internal/app -run "TestHandleTriggerStart"`
+- `go test -count=1 ./internal/db -run "Test(TriggerEvent|UpdateTriggerEvent)"`
+- `go test -count=1 ./internal/app -run "TestHandleTrigger(Start|Webhook)|TestHandleGitHubCommentStart|TestPlanWebStart"`
+
+#### Current position
+- `PV03-P3-01A` 到 `PV03-P3-01C` 已完成；外部触发从本地 intake、持久化到任务 dry-run/确认启动已有后端闭环。
+- 下一步建议进入 `PV03-P3-01D 运行历史和失败策略`，补齐最近触发、跳过原因、失败次数和下一次动作。
+
+#### Secret handling
+- 本轮只使用已脱敏 trigger event 摘要生成本地任务候选；未写入真实 API key、token、cookie、Bearer value 或 private value。
 
 ### 2026-05-27 - PV03-P3-01B 本地 Webhook intake
 #### Completed
