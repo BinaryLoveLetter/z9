@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-27。
 - 当前阶段：v0.3 后续优化 P2 桌面真实输入可靠性阶段。
-- 最新完成：`PV03-P2-02` 旧计划文档整理第一版；当前计划入口已收敛到统一 backlog，已完成或被替代的计划保留为历史依据。
+- 最新完成：`PV03-P2-03` `internal/app/web.go` 继续拆分复核；当前文件只有安全 fallback 常量，不再需要继续拆分。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P1 近期优先项均已有端到端第一版闭环；P2 已完成桌面输入核心防线和旧计划入口整理，后续可复核 `internal/app/web.go` 是否仍有拆分价值。
-- 下一步建议：执行 `PV03-P2-03`，先看 `internal/app/web.go` 当前体量和职责；若只剩兼容壳则记录结论，不做无收益拆分。
+- 当前剩余：P1 近期优先项均已有端到端第一版闭环；P2 已完成桌面输入核心防线、旧计划入口整理和 `web.go` 复核，后续可做环境 profile “保存并启用”体验。
+- 下一步建议：执行 `PV03-P2-04`，先复核当前前端环境 profile 保存入口和后端 `activate: true` 契约。
 
 ## 当前计划进度
 
@@ -50,6 +50,21 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - PV03-P2-03 web.go 继续拆分复核
+#### Completed
+- 复核 `internal/app/web.go` 当前体量：文件约 19 行，只保留前端资源缺失时的安全 HTML/CSS fallback 常量。
+- 复核 Web 职责分布：启动、路由注册和监听逻辑已在 `internal/app/web_server.go`；前端资源加载和 fallback 输出已在 `internal/app/web_frontend.go`。
+- 更新 `docs/POST_V0_3_OPTIMIZATION_PLAN.md`，记录 `PV03-P2-03` 结论：不继续拆分 `web.go`，避免无收益改动。
+#### Verification
+- `git status --short --branch`
+- `Get-Item internal/app/web.go`
+- `git diff --check`
+
+#### Current position
+- `PV03-P2-03` 已完成复核并收口；P2 下一项建议进入环境 profile “保存并启用”体验。
+#### Secret handling
+- 本轮只读取源码并更新计划/进度结论；未写入真实 API key、token、密码、cookie、Bearer value 或 private value。
 
 ### 2026-05-27 - PV03-P2-02 旧计划文档入口整理
 #### Completed
