@@ -2,6 +2,7 @@ package app
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"github.com/alaric-ai/alaric/internal/commands"
@@ -514,5 +515,69 @@ func TestAutoValidationIDsIncludesHeavyWhenEnabled(t *testing.T) {
 		if ids[i] != want[i] {
 			t.Fatalf("ids = %#v, want %#v", ids, want)
 		}
+	}
+}
+
+func TestSkippedAutoValidationChecksReportsHeavyWhenDisabled(t *testing.T) {
+	skipped := skippedAutoValidationChecks(map[string]any{
+		"validation_strategy": map[string]any{
+			"checks": []any{
+				map[string]any{"id": "frontend-lint", "title": "Frontend lint", "reason": "前端文件变更"},
+				map[string]any{"id": "git-diff-check", "title": "Git diff check"},
+				map[string]any{"id": "frontend-lint", "title": "Frontend lint duplicate"},
+			},
+		},
+	}, false)
+	if len(skipped) != 1 {
+		t.Fatalf("skipped = %#v, want one heavy check", skipped)
+	}
+	if skipped[0]["id"] != "frontend-lint" || skipped[0]["title"] != "Frontend lint" || skipped[0]["reason"] != "前端文件变更" {
+		t.Fatalf("unexpected skipped item: %#v", skipped[0])
+	}
+	if got := skippedAutoValidationChecks(map[string]any{
+		"validation_strategy": map[string]any{
+			"checks": []any{map[string]any{"id": "frontend-lint", "title": "Frontend lint"}},
+		},
+	}, true); len(got) != 0 {
+		t.Fatalf("heavy validation enabled should not report skipped heavy checks: %#v", got)
+	}
+}
+
+func TestMaybeStartAutoValidationReportsSkippedHeavyChecks(t *testing.T) {
+	pr := &pollRequest{
+		sessionID: "session-1",
+		requestID: "req-1",
+		runID:     "run-1",
+		metadata:  map[string]any{"run_id": "run-1", "request_id": "req-1", "session_id": "session-1"},
+		notifyCh:  make(chan struct{}, 8),
+	}
+	srv := &webServer{settings: defaultSettings()}
+	checklist := srv.maybeStartAutoValidation(context.Background(), pr, map[string]any{
+		"validation_strategy": map[string]any{
+			"checks": []any{
+				map[string]any{"id": "frontend-lint", "title": "Frontend lint"},
+				map[string]any{"id": "frontend-build", "title": "Frontend build"},
+			},
+		},
+	})
+	if len(checklist.Runs) != 0 {
+		t.Fatalf("heavy-only skipped validation should not run checklist: %#v", checklist)
+	}
+	events := pr.eventSnapshot()
+	if indexOf(eventNames(events), "validation_start") >= 0 {
+		t.Fatalf("validation_start should not be emitted when heavy checks are skipped: %#v", eventNames(events))
+	}
+	var summary map[string]any
+	for _, evt := range events {
+		if evt["event"] == "validation_summary" {
+			summary, _ = evt["data"].(map[string]any)
+		}
+	}
+	if summary["status"] != "skipped" || summary["message"] == "" {
+		t.Fatalf("expected skipped validation summary with message, got %#v events=%#v", summary, events)
+	}
+	statuses := taskRunStatuses(events)
+	if indexOf(statuses, "validating") < 0 {
+		t.Fatalf("expected validating status for skipped heavy checks, got %#v", statuses)
 	}
 }

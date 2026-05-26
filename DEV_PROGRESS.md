@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-27。
 - 当前阶段：v0.3 后续优化 P2 体验和验证策略收口阶段。
-- 最新完成：`PV03-P2-04` 环境 profile “保存并启用”体验第一版；推断环境可直接保存并启用。
+- 最新完成：`PV03-P2-06` 自动验证策略优化第一版；重型验证建议被跳过时会显式写入事件流，不再静默跳过。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P1 近期优先项均已有端到端第一版闭环；P2 已完成桌面输入核心防线、旧计划入口整理、`web.go` 复核和环境 profile 保存并启用体验。
-- 下一步建议：执行 `PV03-P2-06` 自动验证策略优化；`PV03-P2-05` 真实 GitHub 仓库人工验收需要真实仓库现场配合，默认不作为无凭据自动任务推进。
+- 当前剩余：P1 近期优先项均已有端到端第一版闭环；P2 可自动推进项已收口，仅 `PV03-P2-05` 真实 GitHub 仓库人工验收需要现场配合。
+- 下一步建议：进入人工验收或新一轮设计；如继续当前 backlog，需要用户提供真实 GitHub 仓库验收目标和现场凭据环境。
 
 ## 当前计划进度
 
@@ -50,6 +50,23 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - PV03-P2-06 自动验证策略优化
+#### Completed
+- 自动验证默认仍只自动执行轻量安全检查；`go test`、前端 lint/build 等重型验证仍需用户在设置中开启。
+- 当模型建议的验证项全部是重型检查且重型自动验证未开启时，现在会写入 `validation_summary` skipped 事件，并记录 `task_run` validating 状态，说明跳过原因。
+- 新增 `skippedAutoValidationChecks`，保留被跳过检查的 id、title 和 reason，便于后续复盘。
+- 补充回归测试覆盖重型检查去重、跳过原因保留，以及 skipped 事件不会误触发真实验证 runner。
+#### Verification
+- `go test -count=1 ./internal/app -run "Test(AutoValidationIDs|SkippedAutoValidation|MaybeStartAutoValidation|HandleStartEmitsValidationSummary)"`
+- `go test -count=1 ./internal/app -run "TestHandleStart(EmitsValidationSummary|RunsAutoValidationAfterHarnessCompletes|IncludesHeavyValidationWhenEnabled|RetriesOnceAfterValidationFailure)|TestAutoValidationIDs|TestSkippedAutoValidation|TestMaybeStartAutoValidation"`
+- `go test -count=1 ./internal/app ./internal/release`
+
+#### Current position
+- `PV03-P2-06` 已完成第一版；当前统一 backlog 中可自动推进的 P1/P2 项已收口。
+- `PV03-P2-05` 保留为人工验收项，需要真实 GitHub 仓库和凭据现场配合。
+#### Secret handling
+- 本轮只修改自动验证事件逻辑、测试和计划/进度记录；未写入真实 API key、token、密码、cookie、Bearer value 或 private value。
 
 ### 2026-05-27 - PV03-P2-04 环境 profile 保存并启用体验
 #### Completed

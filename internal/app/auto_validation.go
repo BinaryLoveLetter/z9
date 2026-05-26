@@ -20,8 +20,13 @@ func (s *webServer) maybeStartAutoValidation(ctx context.Context, pr *pollReques
 	if s == nil || pr == nil || len(metadata) == 0 {
 		return empty
 	}
-	ids := autoValidationIDs(metadata, s.autoRunHeavyValidation())
+	includeHeavy := s.autoRunHeavyValidation()
+	ids := autoValidationIDs(metadata, includeHeavy)
 	if len(ids) == 0 {
+		if skipped := skippedAutoValidationChecks(metadata, includeHeavy); len(skipped) > 0 {
+			pr.appendTaskRunStatus("validating", "自动验证已跳过重型检查", map[string]any{"skipped": skipped})
+			pr.appendEvent(webValidationSummaryEvent(release.Checklist{}, "skipped", "heavy validation checks are suggested but auto-run heavy validation is disabled"))
+		}
 		return empty
 	}
 	workingDir := strings.TrimSpace(s.webWorkingDir())
@@ -70,22 +75,8 @@ func (s *webServer) autoRunHeavyValidation() bool {
 }
 
 func autoValidationIDs(metadata map[string]any, includeHeavy bool) []string {
-	strategy, _ := metadata["validation_strategy"].(map[string]any)
-	rawChecks, ok := strategy["checks"].([]map[string]any)
-	if !ok {
-		if raw, ok := strategy["checks"].([]any); ok {
-			rawChecks = executionSummaryAnyChecks(raw)
-		}
-	}
-	allowed := map[string]struct{}{
-		"git-diff-check": {},
-		"secret-scan":    {},
-	}
-	if includeHeavy {
-		for _, id := range []string{"go-test-short", "frontend-lint", "frontend-build"} {
-			allowed[id] = struct{}{}
-		}
-	}
+	rawChecks := validationStrategyChecks(metadata)
+	allowed := autoValidationAllowedIDs(includeHeavy)
 	seen := map[string]struct{}{}
 	var ids []string
 	for _, check := range rawChecks {
@@ -100,6 +91,85 @@ func autoValidationIDs(metadata map[string]any, includeHeavy bool) []string {
 		ids = append(ids, id)
 	}
 	return ids
+}
+
+func validationStrategyChecks(metadata map[string]any) []map[string]any {
+	strategy, _ := metadata["validation_strategy"].(map[string]any)
+	rawChecks, ok := strategy["checks"].([]map[string]any)
+	if !ok {
+		if raw, ok := strategy["checks"].([]any); ok {
+			rawChecks = validationStrategyAnyChecks(raw)
+		}
+	}
+	return rawChecks
+}
+
+func validationStrategyAnyChecks(checks []any) []map[string]any {
+	out := make([]map[string]any, 0, len(checks))
+	for _, item := range checks {
+		check, ok := item.(map[string]any)
+		if !ok {
+			continue
+		}
+		id := strings.TrimSpace(fmt.Sprint(check["id"]))
+		title := strings.TrimSpace(fmt.Sprint(check["title"]))
+		if id == "" && title == "" {
+			continue
+		}
+		copied := map[string]any{
+			"id":    id,
+			"title": title,
+		}
+		if reason := strings.TrimSpace(fmt.Sprint(check["reason"])); reason != "" && reason != "<nil>" {
+			copied["reason"] = reason
+		}
+		out = append(out, copied)
+	}
+	return out
+}
+
+func autoValidationAllowedIDs(includeHeavy bool) map[string]struct{} {
+	allowed := map[string]struct{}{
+		"git-diff-check": {},
+		"secret-scan":    {},
+	}
+	if includeHeavy {
+		for _, id := range []string{"go-test-short", "frontend-lint", "frontend-build"} {
+			allowed[id] = struct{}{}
+		}
+	}
+	return allowed
+}
+
+func skippedAutoValidationChecks(metadata map[string]any, includeHeavy bool) []map[string]any {
+	if includeHeavy {
+		return nil
+	}
+	allowed := autoValidationAllowedIDs(includeHeavy)
+	seen := map[string]struct{}{}
+	var skipped []map[string]any
+	for _, check := range validationStrategyChecks(metadata) {
+		id := strings.TrimSpace(fmt.Sprint(check["id"]))
+		if id == "" {
+			continue
+		}
+		if _, ok := allowed[id]; ok {
+			continue
+		}
+		if _, ok := seen[id]; ok {
+			continue
+		}
+		seen[id] = struct{}{}
+		item := map[string]any{"id": id}
+		if title := strings.TrimSpace(fmt.Sprint(check["title"])); title != "" && title != "<nil>" {
+			item["title"] = title
+		}
+		if reason := strings.TrimSpace(fmt.Sprint(check["reason"])); reason != "" && reason != "<nil>" {
+			item["reason"] = reason
+		}
+		skipped = append(skipped, item)
+	}
+	return skipped
 }
 
 func releaseDefinitionsForIDs(ids []string) []release.Definition {
