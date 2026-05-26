@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-27。
 - 当前阶段：v0.3 后续优化 P3 编排深化阶段。
-- 最新完成：`PV03-P3-04A capability planner` 后端第一版；任务开始时可生成能力计划，并写入 run metadata。
+- 最新完成：`PV03-P3-04B evidence gate` 后端第一版；任务最终报告会检查能力计划要求的证据是否齐全。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第一批还剩 `PV03-P3-04B` evidence gate、`PV03-P3-02A/B` 审计导出、`PV03-P3-01A-C` 外部触发 dry-run、`PV03-P3-03A-C` runner 抽象和 cloud stub。
-- 下一步建议：实现 `PV03-P3-04B evidence gate`，让任务结束前自动检查文件证据、验证证据、失败说明和剩余风险是否齐全。
+- 当前剩余：P3 第一批还剩 `PV03-P3-02A/B` 审计导出、`PV03-P3-01A-C` 外部触发 dry-run、`PV03-P3-03A-C` runner 抽象和 cloud stub。
+- 下一步建议：实现 `PV03-P3-02A audit export schema`，先定义不含原始密钥和大段原始输出的任务审计包契约。
 
 ## 当前计划进度
 
@@ -50,6 +50,22 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - PV03-P3-04B evidence gate
+#### Completed
+- 新增 evidence gate 后端逻辑，读取 `capability_plan.evidence` 并在 `final_report` 中输出 `evidence_gate`。
+- gate 第一版检查 `final_report`、`validation_summary`、`git_diff`、`changed_files`、`github_status` 等证据；未知证据类型标记为 `not_required`，避免误报阻断。
+- 当必需证据缺失时，最终报告会把缺失项写入 `remaining_risks` 和 `next_steps`，刷新后的 `run.report` 也能复盘。
+- 补充 focused tests 覆盖证据齐全、验证缺失、GitHub 状态证据，以及最终报告追加风险。
+#### Verification
+- `go test -count=1 ./internal/app -run "TestWebEvidenceGate|TestWebFinalReportAddsEvidenceGateRisks"`
+- `go test -count=1 ./internal/app -run "Test(WebEvidenceGate|WebFinalReport|HandleStart.*Final|HandleStart.*Validation|HandleStartRunsAutoValidation|HandleStartRetriesOnceAfterValidationFailure|PlanWebStart)"`
+
+#### Current position
+- `PV03-P3-04A` 和 `PV03-P3-04B` 已完成后端第一版；P3 编排深化已有任务开始前计划和任务结束前证据门禁。
+- 下一步建议进入 `PV03-P3-02A audit export schema`。
+#### Secret handling
+- 本轮只在最终报告中记录证据状态、缺失项和安全摘要；未写入真实 API key、token、密码、cookie、Bearer value 或 private value。
 
 ### 2026-05-27 - PV03-P3-04A capability planner
 #### Completed

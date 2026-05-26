@@ -61,6 +61,15 @@ func webFinalReportEvent(pr *pollRequest, status string, checklist release.Check
 	if files := webFinalReportChangedFiles(pr, events); len(files) > 0 {
 		data["changed_files"] = files
 	}
+	if capabilityStatus := webFinalReportCapabilityStatus(pr.metadata); len(capabilityStatus) > 0 {
+		data["capability_status"] = capabilityStatus
+	}
+	evidenceGate := webEvidenceGateForReport(pr.metadata, data)
+	data["evidence_gate"] = evidenceGate
+	if evidenceGate.Status == "missing" {
+		data["remaining_risks"] = webFinalReportRisksWithEvidence(data["remaining_risks"], evidenceGate)
+		data["next_steps"] = webFinalReportNextStepsWithEvidence(data["next_steps"], evidenceGate)
+	}
 	return map[string]any{"event": "final_report", "data": data}
 }
 
@@ -97,6 +106,34 @@ func webFinalReportGoal(metadata map[string]any) string {
 		return truncateForWebEvent("Goal "+goalID+" / step "+stepID, 220)
 	}
 	return truncateForWebEvent("Goal "+goalID, 220)
+}
+
+func webFinalReportCapabilityStatus(metadata map[string]any) map[string]any {
+	if len(metadata) == 0 {
+		return nil
+	}
+	if plan, ok := metadata["capability_plan"].(webCapabilityPlan); ok {
+		return map[string]any{
+			"github":  plan.Status.GitHub,
+			"vision":  plan.Status.Vision,
+			"desktop": plan.Status.Desktop,
+		}
+	}
+	planMap, ok := metadata["capability_plan"].(map[string]any)
+	if !ok {
+		return nil
+	}
+	status, _ := planMap["status"].(map[string]any)
+	if len(status) == 0 {
+		return nil
+	}
+	out := map[string]any{}
+	for _, key := range []string{"github", "vision", "desktop"} {
+		if val := strings.TrimSpace(fmt.Sprint(status[key])); val != "" && val != "<nil>" {
+			out[key] = truncateForWebEvent(webRuntimeLogMessage(val), 80)
+		}
+	}
+	return out
 }
 
 func webFinalReportValidation(checklist release.Checklist, events []map[string]any) map[string]any {
@@ -467,6 +504,42 @@ func webFinalReportRisks(status string, validation map[string]any, errText strin
 		add("自动验证已跳过")
 	}
 	return risks
+}
+
+func webFinalReportRisksWithEvidence(raw any, gate webEvidenceGateResult) []string {
+	risks := webFinalReportStringSlice(raw)
+	for _, id := range gate.Missing {
+		if len(risks) >= webFinalReportRiskLimit {
+			break
+		}
+		risks = append(risks, "缺少任务证据："+id)
+	}
+	return uniqueStrings(risks)
+}
+
+func webFinalReportNextStepsWithEvidence(raw any, gate webEvidenceGateResult) []string {
+	steps := webFinalReportStringSlice(raw)
+	if len(gate.Missing) > 0 {
+		steps = append([]string{"补齐缺失任务证据后再交付：" + strings.Join(gate.Missing, ", ")}, steps...)
+	}
+	return uniqueStrings(steps)
+}
+
+func webFinalReportStringSlice(raw any) []string {
+	switch v := raw.(type) {
+	case []string:
+		return append([]string(nil), v...)
+	case []any:
+		out := make([]string, 0, len(v))
+		for _, item := range v {
+			if text := strings.TrimSpace(fmt.Sprint(item)); text != "" && text != "<nil>" {
+				out = append(out, text)
+			}
+		}
+		return out
+	default:
+		return nil
+	}
 }
 
 func webFinalReportNextSteps(status string, validation map[string]any) []string {
