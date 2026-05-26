@@ -8,6 +8,7 @@
 ## 当前计划
 
 - [POST_V0_3_OPTIMIZATION_PLAN](POST_V0_3_OPTIMIZATION_PLAN.md)：v0.3 后续优化统一 backlog，收束测试维护、任务证据、桌面可靠性和长期方向。
+- [P3_EXECUTION_DESIGN](P3_EXECUTION_DESIGN.md)：P3 长期方向执行设计，拆分 Automations、治理、云端托管和 Codex-like 编排深化。
 - [ROADMAP](ROADMAP.md)：路线图记录。
 
 ## 已完成计划

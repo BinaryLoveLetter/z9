@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-27。
-- 当前阶段：v0.3 后续优化 P2 体验和验证策略收口阶段。
-- 最新完成：`PV03-P2-05` 真实 GitHub 仓库现场验收；临时私有 PR 上 GitHub 状态、评论 intake 和写入 dry-run 均通过。
+- 当前阶段：v0.3 后续优化 P3 设计拆分阶段。
+- 最新完成：P3 长期方向第一版执行设计；`PV03-P3-01` 到 `PV03-P3-04` 已拆成可执行切片和验收标准。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：统一 backlog 中 P1/P2 项已经收口；P3 长期方向尚未拆成可执行任务。
-- 下一步建议：进入新一轮设计，先为 P3 方向补独立方案和验收标准，再选择下一批开发切片。
+- 当前剩余：P3 第一轮尚未实现；下一批建议从 `PV03-P3-04A capability planner` 开始。
+- 下一步建议：实现 `PV03-P3-04A capability planner`，先强化任务自动能力规划，再进入审计导出和外部触发。
 
 ## 当前计划进度
 
@@ -50,6 +50,20 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - P3 长期方向执行设计
+#### Completed
+- 新增 `docs/P3_EXECUTION_DESIGN.md`，把 `PV03-P3-01` Automations 外部触发、`PV03-P3-02` 团队级治理和审计、`PV03-P3-03` 云端托管任务、`PV03-P3-04` Codex-like 编排深化拆成第一批可执行切片。
+- 明确 P3 第一轮边界：先做本地契约、只读/dry-run、审计证据和 runner stub，不直接建设云端平台、团队后台或真实外部 SaaS 写入。
+- 更新 `docs/POST_V0_3_OPTIMIZATION_PLAN.md` 和 `docs/INDEX.md`，把 P3 设计文档作为后续主入口，并把下一轮建议收敛到 `PV03-P3-04A capability planner`。
+#### Verification
+- `git diff --check`
+
+#### Current position
+- 统一 backlog 中 P1/P2 项已收口；P3 已具备第一版执行设计。
+- 下一步建议进入 `PV03-P3-04A capability planner`，为后续 Automations、审计导出和 cloud runner 提供统一上下文判断。
+#### Secret handling
+- 本轮只新增和更新中文设计文档；未写入真实 API key、token、密码、cookie、Bearer value 或 private value。
 
 ### 2026-05-27 - PV03-P2-05 真实 GitHub 仓库现场验收
 #### Completed

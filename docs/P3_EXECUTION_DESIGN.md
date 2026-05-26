@@ -1,0 +1,109 @@
+# P3 长期方向执行设计
+
+## 目标
+
+本文档把 `PV03-P3-01` 到 `PV03-P3-04` 从方向性描述拆成可执行、可验收的下一批任务。P3 不是发布阻断项，执行时仍遵守当前安全基线：高风险操作必须审批，真实凭据不落库，远端写入默认 dry-run，验证结果和降级原因必须可复盘。
+
+## 当前前提
+
+- P1/P2 backlog 已完成第一版闭环，任务状态、Run Details、GitHub / PR、桌面安全输入、环境 profile 和自动验证策略都有可用基础。
+- 本阶段不直接建设云端平台、团队后台或外部 SaaS 集成全量能力。
+- P3 第一轮只做本地可验证的最小产品骨架，再决定是否连接真实外部服务。
+
+## 执行原则
+
+1. 先建本地契约，再接外部系统：Webhook、GitHub issue、Slack 等入口先抽象成统一 trigger event。
+2. 先只读和 dry-run，再允许写入：外部触发、PR 回复、任务执行和通知都必须有审批或策略约束。
+3. 先单机审计，再团队治理：把本机任务、工具、审批、敏感信息阻断导出清楚，再考虑账号和角色。
+4. 先复用现有编排：继续复用 session events、task run、environment profiles、release checklist、GitHub handlers 和 desktop audit，不另造平行系统。
+
+## PV03-P3-01 Automations 外部触发
+
+### 范围
+
+把现有本地 automation/goal 能力扩展为统一 trigger intake，先支持本地 Webhook smoke 和 GitHub issue payload dry-run，不直接接 Slack 真实写入。
+
+### 第一批任务
+
+| ID | 任务 | 完成标准 | 建议验证 |
+|---|---|---|---|
+| PV03-P3-01A | trigger event 数据模型 | 新增统一 trigger event 字段：source、event_type、dedupe_key、payload_summary、received_at、status；敏感字段只保存脱敏摘要 | 单元测试覆盖脱敏、去重 key 和空 payload |
+| PV03-P3-01B | 本地 Webhook intake | 新增受 token 保护的本地 intake 端点；默认只记录事件，不自动执行任务 | HTTP handler 测试覆盖未授权、合法 payload、过大 body |
+| PV03-P3-01C | trigger 到本地任务 dry-run | 把 trigger event 转换为任务候选，用户确认后才进入 `/api/start` | Web handler 测试覆盖 dry-run 和 confirm=false |
+| PV03-P3-01D | 运行历史和失败策略 | Automation 详情能看到最近触发、跳过原因、失败次数和下一次动作 | 前端轻量 smoke 或组件测试 |
+
+### 暂不做
+
+- 不直接保存 Slack bot token、GitHub App private key 或第三方 webhook secret 明文。
+- 不让外部 payload 默认触发真实代码修改。
+
+## PV03-P3-02 团队级治理和审计
+
+### 范围
+
+先做单机可导出的治理证据：策略快照、审批记录、工具调用摘要、文件变更摘要、GitHub 写入 dry-run/confirm 记录和敏感信息阻断记录。
+
+### 第一批任务
+
+| ID | 任务 | 完成标准 | 建议验证 |
+|---|---|---|---|
+| PV03-P3-02A | audit export schema | 定义任务审计导出 JSON schema，不包含原始密钥、完整大文件内容或完整 shell 输出 | 单元测试校验 schema 和脱敏 |
+| PV03-P3-02B | 审计导出接口 | 支持按 session/run 导出审计包，包含工具、审批、验证、PR、桌面动作摘要 | Handler 测试生成导出并检查关键字段 |
+| PV03-P3-02C | 策略快照 | 每次高风险动作记录当时策略：审批模式、允许/禁止命令、敏感路径规则 | focused Go test |
+| PV03-P3-02D | 前端导出入口 | Run Details 增加审计导出按钮，只展示摘要和下载动作 | 前端 lint/build，必要时 Playwright smoke |
+
+### 暂不做
+
+- 不建设多人账号、角色权限和集中后台。
+- 不把审计日志上传到外部服务。
+
+## PV03-P3-03 云端托管任务
+
+### 范围
+
+这一项风险和成本最高，第一轮只做本地远程执行抽象设计和兼容层，不实现真实云 runner。
+
+### 第一批任务
+
+| ID | 任务 | 完成标准 | 建议验证 |
+|---|---|---|---|
+| PV03-P3-03A | runner interface 设计 | 抽象 local/worktree/cloud runner 的最小接口：prepare、run、stream events、collect artifacts、cleanup | 设计文档和接口编译测试 |
+| PV03-P3-03B | local runner 适配 | 把现有本地执行路径映射到 runner interface，行为不变 | 现有 `internal/app` focused tests |
+| PV03-P3-03C | cloud runner stub | 增加不可用 stub，明确返回未配置、未实现或权限不足，不误导用户 | 单元测试覆盖降级文案 |
+| PV03-P3-03D | 环境包契约 | 定义任务环境包：仓库信息、profile、允许命令、验证命令、敏感规则摘要 | 文档和 schema 测试 |
+
+### 暂不做
+
+- 不创建云端队列、远程 devbox、账号同步或计费能力。
+- 不把本地仓库代码自动上传到远端。
+
+## PV03-P3-04 Codex-like 编排深化
+
+### 范围
+
+减少显性 UI 操作，把已有能力变成更稳定的上下文自动选择：任务开始前自动判断需要哪些工具、结束前自动核对证据是否足够。
+
+### 第一批任务
+
+| ID | 任务 | 完成标准 | 建议验证 |
+|---|---|---|---|
+| PV03-P3-04A | capability planner | 基于任务、工作区、profile 和可用工具生成能力计划：需要读写、GitHub、桌面、浏览器、验证或外部触发 | 单元测试覆盖典型任务分类 |
+| PV03-P3-04B | evidence gate | 任务结束前检查是否有文件证据、验证证据、失败说明和剩余风险；缺失时显式标记 | `internal/app` focused tests |
+| PV03-P3-04C | 降级统一提示 | 把 Provider、GitHub、desktop、vision、automation 的不可用原因统一成可展示结构 | Go test 覆盖状态聚合 |
+| PV03-P3-04D | 少 UI 入口整理 | 把可自动触发的能力收敛到任务流和 Run Details，减少重复按钮或孤立入口 | 前端 lint/build 和人工 UI 复核 |
+
+### 暂不做
+
+- 不隐藏高风险审批。
+- 不删除已有可见入口，除非有清晰迁移路径和回归验证。
+
+## 推荐执行顺序
+
+1. `PV03-P3-04A` 和 `PV03-P3-04B`：先强化任务编排和证据门禁，服务所有后续能力。
+2. `PV03-P3-02A` 和 `PV03-P3-02B`：补齐审计导出，让后续外部触发和远端写入更可控。
+3. `PV03-P3-01A` 到 `PV03-P3-01C`：做本地 Webhook intake 和任务 dry-run。
+4. `PV03-P3-03A` 到 `PV03-P3-03C`：只做 runner interface 和 cloud stub，为未来云端化留接口。
+
+## 第一轮建议切片
+
+下一轮建议先做 `PV03-P3-04A capability planner`。它不需要外部账号、不需要远端写入，能直接提高当前任务流的自动工具选择质量，并为后续 Automations、审计导出和 cloud runner 提供统一上下文。
