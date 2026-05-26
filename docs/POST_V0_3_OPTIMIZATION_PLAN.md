@@ -89,4 +89,4 @@ P0 不是新功能，而是后续每轮优化前后的固定约束。
 
 ## 下一步建议
 
-当前统一 backlog 中 P1/P2 项已经收口，P3 第一版执行设计已建立，`PV03-P3-04A capability planner`、`PV03-P3-04B evidence gate`、`PV03-P3-02A audit export schema`、`PV03-P3-02B` 审计导出接口、`PV03-P3-01A-D` Automations 外部触发后端第一版和 `PV03-P3-03A runner interface 设计` 已完成。下一轮建议做 `PV03-P3-03B local runner 适配`，把现有本地执行路径映射到 runner interface，并保持行为不变。
+当前统一 backlog 中 P1/P2 项已经收口，P3 第一版执行设计已建立，`PV03-P3-04A capability planner`、`PV03-P3-04B evidence gate`、`PV03-P3-02A audit export schema`、`PV03-P3-02B` 审计导出接口、`PV03-P3-01A-D` Automations 外部触发后端第一版、`PV03-P3-03A runner interface 设计` 和 `PV03-P3-03B local runner 适配` 已完成。下一轮建议做 `PV03-P3-03C cloud runner stub`，明确返回未配置/未实现等降级原因，不误导用户。

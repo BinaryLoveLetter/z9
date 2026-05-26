@@ -68,7 +68,7 @@
 | ID | 任务 | 完成标准 | 建议验证 |
 |---|---|---|---|
 | PV03-P3-03A | runner interface 设计 | 已完成第一版：新增 `internal/runner` 契约包，定义 local/worktree/cloud runner 的 `Prepare`、`Run`、`Events`、`CollectArtifacts`、`Cleanup` 最小接口、事件流、artifact 和不可用错误分类 | `go test -count=1 ./internal/runner` |
-| PV03-P3-03B | local runner 适配 | 把现有本地执行路径映射到 runner interface，行为不变 | 现有 `internal/app` focused tests |
+| PV03-P3-03B | local runner 适配 | 已完成第一版：新增 `LocalRunner`，把现有本地 harness 执行形态映射到 runner interface；本切片不接管 `/api/start` 生产路径，行为不变 | `go test -count=1 ./internal/runner`；`go test -count=1 ./internal/app -run "TestPlanWebStart|TestHandleStart|TestHandleTrigger|TestHandleGitHubCommentStart"` |
 | PV03-P3-03C | cloud runner stub | 增加不可用 stub，明确返回未配置、未实现或权限不足，不误导用户 | 单元测试覆盖降级文案 |
 | PV03-P3-03D | 环境包契约 | 定义任务环境包：仓库信息、profile、允许命令、验证命令、敏感规则摘要 | 文档和 schema 测试 |
 
@@ -104,4 +104,4 @@
 
 ## 第一轮建议切片
 
-下一轮建议做 `PV03-P3-03B local runner 适配`。`PV03-P3-01A` 到 `PV03-P3-01D`、审计导出 schema/接口和 runner interface 已完成，下一步应把现有本地执行路径映射到 runner interface，并保持行为不变。
+下一轮建议做 `PV03-P3-03C cloud runner stub`。`PV03-P3-01A` 到 `PV03-P3-01D`、审计导出 schema/接口、runner interface 和 local runner 适配已完成，下一步应补明确不可用的 cloud runner stub，不误导用户。

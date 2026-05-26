@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-27。
 - 当前阶段：v0.3 后续优化 P3 编排深化阶段。
-- 最新完成：`PV03-P3-03A` runner interface 设计；新增 local/worktree/cloud runner 的最小执行接口、事件流、artifact、不可用错误分类和基础校验。
+- 最新完成：`PV03-P3-03B` local runner 适配；新增 `LocalRunner` 适配层，把现有本地 harness 执行形态映射到 runner interface，现有 Web start 行为不变。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第一批还剩 `PV03-P3-03B-C` local runner 适配和 cloud stub，另有 `PV03-P3-02C-D` 和 `PV03-P3-04C-D` 可后续排期。
-- 下一步建议：实现 `PV03-P3-03B local runner 适配`，把现有本地执行路径映射到 runner interface，保持行为不变。
+- 当前剩余：P3 第一批还剩 `PV03-P3-03C` cloud runner stub，另有 `PV03-P3-02C-D` 和 `PV03-P3-04C-D` 可后续排期。
+- 下一步建议：实现 `PV03-P3-03C cloud runner stub`，明确返回未配置/未实现等降级原因，不误导用户。
 
 ## 当前计划进度
 
@@ -50,6 +50,24 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - PV03-P3-03B local runner 适配
+#### Completed
+- 新增 `LocalRunner`，把现有本地 harness 的 `Run`、`Events`、`CloseEvents` 适配到 `internal/runner.Runner` 契约。
+- `Prepare` 负责校验 spec、生成 run id、保留 working dir 和 metadata；`Run` 负责把 prompt/messages 送入本地 harness，并把 harness events 转换为 runner events。
+- `CollectArtifacts` 返回本地执行后的 artifact 摘要；`Cleanup` 当前只发出 cleanup 事件，不改变现有本地文件或 worktree 行为。
+- 本切片没有接管现有 `/api/start` 生产路径，保持现有 Web start/harness 行为不变。
+
+#### Verification
+- `go test -count=1 ./internal/runner`
+- `go test -count=1 ./internal/app -run "TestPlanWebStart|TestHandleStart|TestHandleTrigger|TestHandleGitHubCommentStart"`
+
+#### Current position
+- `PV03-P3-03B` 已完成；runner interface 已有本地 harness 适配层。
+- 下一步建议进入 `PV03-P3-03C cloud runner stub`，补明确不可用的 cloud runner 降级返回。
+
+#### Secret handling
+- 本轮只新增本地适配层和测试，不读取、写入或记录真实 API key、token、cookie、Bearer value 或 private value。
 
 ### 2026-05-27 - PV03-P3-03A runner interface 设计
 #### Completed
