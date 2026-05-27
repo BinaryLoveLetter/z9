@@ -49,6 +49,16 @@ func TestWebAuditExportFromEventsBuildsSafeSchema(t *testing.T) {
 					"execution_mode":              "local_runner",
 					"environment_package_version": 1,
 				},
+				"trigger_event": map[string]any{
+					"id":                     "trigger-1",
+					"source":                 "github",
+					"event_type":             "issues.opened",
+					"dedupe_key":             "issue-9",
+					"retry":                  true,
+					"original_status":        "failed",
+					"original_status_reason": "dry-run failed secret=SECRET_VALUE_FOR_TEST",
+					"payload_summary":        map[string]any{"title": "build failed", "token": "SECRET_VALUE_FOR_TEST"},
+				},
 				"policy_snapshot": webPolicySnapshot{
 					Version:             1,
 					PermissionMode:      "default",
@@ -135,6 +145,10 @@ func TestWebAuditExportFromEventsBuildsSafeSchema(t *testing.T) {
 	}
 	if runnerPlan, _ := export.FinalReport["runner_plan"].(map[string]any); runnerPlan["execution_mode"] != "local_runner" {
 		t.Fatalf("runner plan missing from export: %#v", export.FinalReport)
+	}
+	triggerEvent, _ := export.FinalReport["trigger_event"].(map[string]any)
+	if triggerEvent["id"] != "trigger-1" || triggerEvent["retry"] != true || triggerEvent["original_status"] != "failed" {
+		t.Fatalf("trigger event missing from export: %#v", export.FinalReport)
 	}
 	if policy, _ := export.FinalReport["policy_snapshot"].(map[string]any); len(policy) == 0 {
 		t.Fatalf("policy snapshot missing from export: %#v", export.FinalReport)

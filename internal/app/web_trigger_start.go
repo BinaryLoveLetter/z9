@@ -19,6 +19,12 @@ type triggerTaskCandidate struct {
 	Summary   map[string]any `json:"summary,omitempty"`
 }
 
+type triggerRetryMetadata struct {
+	Retry                bool                     `json:"retry,omitempty"`
+	OriginalStatus       types.TriggerEventStatus `json:"original_status,omitempty"`
+	OriginalStatusReason string                   `json:"original_status_reason,omitempty"`
+}
+
 func (s *webServer) handleTriggerStart(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
@@ -48,6 +54,7 @@ func (s *webServer) handleTriggerStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	task := triggerTaskForStart(*event)
+	retry := triggerRetryMetadataForEvent(*event)
 	if !body.Confirm {
 		resp := map[string]any{
 			"ok":           true,
@@ -56,36 +63,48 @@ func (s *webServer) handleTriggerStart(w http.ResponseWriter, r *http.Request) {
 			"task":         task,
 			"remote_write": false,
 		}
-		if triggerEventRetryable(event.Status) {
-			resp["retry"] = true
-			resp["original_status"] = event.Status
-			if reason := strings.TrimSpace(event.StatusReason); reason != "" {
-				resp["original_status_reason"] = truncateForWebEvent(webRuntimeLogMessage(reason), 220)
+		if retry.Retry {
+			resp["retry"] = retry.Retry
+			resp["original_status"] = retry.OriginalStatus
+			if retry.OriginalStatusReason != "" {
+				resp["original_status_reason"] = retry.OriginalStatusReason
 			}
 		}
 		webJSON(w, http.StatusOK, resp)
 		return
+	}
+	triggerMetadata := map[string]any{
+		"id":              event.ID,
+		"source":          event.Source,
+		"event_type":      event.EventType,
+		"dedupe_key":      event.DedupeKey,
+		"payload_summary": event.PayloadSummary,
+	}
+	if retry.Retry {
+		triggerMetadata["retry"] = true
+		triggerMetadata["original_status"] = retry.OriginalStatus
+		if retry.OriginalStatusReason != "" {
+			triggerMetadata["original_status_reason"] = retry.OriginalStatusReason
+		}
 	}
 	resp, err := s.startWebRun(r.Context(), webStartRequest{
 		SessionID: strings.TrimSpace(body.SessionID),
 		Message:   task.Prompt,
 		Source:    "trigger_event",
 		startMetadata: map[string]any{
-			"source": "trigger_event",
-			"trigger_event": map[string]any{
-				"id":              event.ID,
-				"source":          event.Source,
-				"event_type":      event.EventType,
-				"dedupe_key":      event.DedupeKey,
-				"payload_summary": event.PayloadSummary,
-			},
+			"source":        "trigger_event",
+			"trigger_event": triggerMetadata,
 		},
 	})
 	if err != nil {
 		webHTTPError(w, err, http.StatusInternalServerError)
 		return
 	}
-	_ = s.app.DB.UpdateTriggerEventStatus(event.ID, types.TriggerEventConverted)
+	convertedReason := "started local task"
+	if retry.Retry {
+		convertedReason = "retry started local task"
+	}
+	_ = s.app.DB.UpdateTriggerEventStatusReason(event.ID, types.TriggerEventConverted, convertedReason)
 	webJSON(w, http.StatusOK, map[string]any{
 		"ok":           true,
 		"dry_run":      false,
@@ -100,6 +119,17 @@ func (s *webServer) handleTriggerStart(w http.ResponseWriter, r *http.Request) {
 
 func triggerEventRetryable(status types.TriggerEventStatus) bool {
 	return status == types.TriggerEventFailed || status == types.TriggerEventSkipped
+}
+
+func triggerRetryMetadataForEvent(event types.TriggerEvent) triggerRetryMetadata {
+	if !triggerEventRetryable(event.Status) {
+		return triggerRetryMetadata{}
+	}
+	return triggerRetryMetadata{
+		Retry:                true,
+		OriginalStatus:       event.Status,
+		OriginalStatusReason: truncateForWebEvent(webRuntimeLogMessage(strings.TrimSpace(event.StatusReason)), 220),
+	}
 }
 
 func triggerTaskForStart(event types.TriggerEvent) triggerTaskCandidate {

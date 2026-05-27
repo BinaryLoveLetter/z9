@@ -227,8 +227,87 @@ func TestHandleTriggerStartConfirmDelegatesToStartFlow(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetTriggerEvent failed: %v", err)
 	}
-	if converted.Status != types.TriggerEventConverted {
-		t.Fatalf("confirmed trigger should be converted, got status %s", converted.Status)
+	if converted.Status != types.TriggerEventConverted || converted.StatusReason != "started local task" {
+		t.Fatalf("confirmed trigger should be converted, got %#v", converted)
+	}
+}
+
+func TestHandleTriggerStartConfirmRetryRecordsMetadata(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("Connect failed: %v", err)
+	}
+	defer database.Close()
+	session, err := database.CreateSession(nil, "trigger retry start")
+	if err != nil {
+		t.Fatalf("CreateSession failed: %v", err)
+	}
+	event := &types.TriggerEvent{
+		Source:         "github",
+		EventType:      "issues.opened",
+		DedupeKey:      "issue-11",
+		PayloadSummary: map[string]any{"title": "retry confirm"},
+		Status:         types.TriggerEventFailed,
+		StatusReason:   "dry-run failed",
+	}
+	if err := database.SaveTriggerEvent(event); err != nil {
+		t.Fatalf("SaveTriggerEvent failed: %v", err)
+	}
+	fakeHarness := newFakeWebHarness()
+	fakeHarness.database = database
+	fakeHarness.sessionID = session.ID
+	runner := fakeValidationRunner{ids: make(chan []string, 1)}
+	srv := &webServer{
+		app: &App{
+			DB:     database,
+			Config: &config.Config{WorkingDir: t.TempDir(), MaxTurns: 3},
+		},
+		newHarness: func(sessionID *string, maxTurns int) (webHarnessRunner, *types.Session, error) {
+			return fakeHarness, session, nil
+		},
+		runValidation: func(workingDir string, timeout time.Duration) webValidationRunner {
+			return runner
+		},
+	}
+	req := httptest.NewRequest(http.MethodPost, "/api/triggers/start", strings.NewReader(`{"event_id":"`+event.ID+`","session_id":"`+session.ID+`","confirm":true}`))
+	rr := httptest.NewRecorder()
+
+	srv.handleTriggerStart(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+	var got struct {
+		OK        bool   `json:"ok"`
+		DryRun    bool   `json:"dry_run"`
+		RequestID string `json:"request_id"`
+		RunID     string `json:"run_id"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if !got.OK || got.DryRun || got.RequestID == "" || got.RunID == "" {
+		t.Fatalf("unexpected start response: %#v", got)
+	}
+	converted, err := database.GetTriggerEvent(event.ID)
+	if err != nil {
+		t.Fatalf("GetTriggerEvent failed: %v", err)
+	}
+	if converted.Status != types.TriggerEventConverted || converted.StatusReason != "retry started local task" {
+		t.Fatalf("retry trigger should be converted with retry reason, got %#v", converted)
+	}
+	allEvents, done := pollRunEventsForTest(t, srv, got.RequestID, 2*time.Second)
+	if !done {
+		t.Fatalf("request should finish, events=%#v", eventNames(allEvents))
+	}
+	report := finalReportData(allEvents)
+	triggerEvent, _ := report["trigger_event"].(map[string]any)
+	if triggerEvent["id"] != event.ID ||
+		triggerEvent["retry"] != true ||
+		triggerEvent["original_status"] != string(types.TriggerEventFailed) ||
+		triggerEvent["original_status_reason"] != "dry-run failed" ||
+		triggerEvent["dedupe_key"] != "issue-11" {
+		t.Fatalf("final report trigger retry metadata missing: %#v", report)
 	}
 }
 

@@ -70,6 +70,9 @@ func webFinalReportEvent(pr *pollRequest, status string, checklist release.Check
 	if runnerPlan := webRunnerPlanFromAny(pr.metadata["runner_plan"]); len(runnerPlan) > 0 {
 		data["runner_plan"] = runnerPlan
 	}
+	if triggerEvent := webFinalReportTriggerEvent(pr.metadata); len(triggerEvent) > 0 {
+		data["trigger_event"] = triggerEvent
+	}
 	evidenceGate := webEvidenceGateForReport(pr.metadata, data)
 	data["evidence_gate"] = evidenceGate
 	if evidenceGate.Status == "missing" {
@@ -86,6 +89,29 @@ func (pr *pollRequest) eventSnapshot() []map[string]any {
 	pr.mu.Lock()
 	defer pr.mu.Unlock()
 	return append([]map[string]any(nil), pr.events...)
+}
+
+func webFinalReportTriggerEvent(metadata map[string]any) map[string]any {
+	if len(metadata) == 0 {
+		return nil
+	}
+	raw, _ := metadata["trigger_event"].(map[string]any)
+	if len(raw) == 0 {
+		return nil
+	}
+	out := map[string]any{}
+	for _, key := range []string{"id", "source", "event_type", "dedupe_key", "original_status", "original_status_reason"} {
+		if value := strings.TrimSpace(fmt.Sprint(raw[key])); value != "" && value != "<nil>" {
+			out[key] = truncateForWebEvent(webRuntimeLogMessage(value), 220)
+		}
+	}
+	if retry, ok := raw["retry"].(bool); ok {
+		out["retry"] = retry
+	}
+	if summary, ok := raw["payload_summary"].(map[string]any); ok && len(summary) > 0 {
+		out["payload_summary"] = summary
+	}
+	return out
 }
 
 func webFinalReportIntent(metadata map[string]any) (string, string) {

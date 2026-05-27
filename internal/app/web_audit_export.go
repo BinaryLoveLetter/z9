@@ -183,6 +183,9 @@ func webAuditFinalReport(raw any) map[string]any {
 	if runnerPlan := webRunnerPlanFromAny(data["runner_plan"]); len(runnerPlan) > 0 {
 		out["runner_plan"] = runnerPlan
 	}
+	if triggerEvent := webAuditTriggerEvent(data["trigger_event"]); len(triggerEvent) > 0 {
+		out["trigger_event"] = triggerEvent
+	}
 	if files := webAuditChangedFiles(data["changed_files"]); len(files) > 0 {
 		out["changed_files"] = files
 	}
@@ -304,6 +307,73 @@ func webAuditChangedFiles(raw any) []map[string]any {
 		}
 	}
 	return out
+}
+
+func webAuditTriggerEvent(raw any) map[string]any {
+	data := webAuditMap(raw)
+	if len(data) == 0 {
+		return nil
+	}
+	out := map[string]any{}
+	for _, key := range []string{"id", "source", "event_type", "dedupe_key", "original_status", "original_status_reason"} {
+		copyAuditString(out, data, key, 220)
+	}
+	if retry, ok := data["retry"].(bool); ok {
+		out["retry"] = retry
+	}
+	if summary := webAuditPayloadSummary(data["payload_summary"]); len(summary) > 0 {
+		out["payload_summary"] = summary
+	}
+	return out
+}
+
+func webAuditPayloadSummary(raw any) map[string]any {
+	data := webAuditScrubTriggerPayloadSummary(webAuditMap(raw))
+	if len(data) == 0 {
+		return nil
+	}
+	out := map[string]any{}
+	for key, value := range data {
+		safeKey := webAuditSafeString(key, 80)
+		if safeKey == "" {
+			continue
+		}
+		switch v := value.(type) {
+		case string:
+			out[safeKey] = webAuditSafeString(v, 220)
+		case bool:
+			out[safeKey] = v
+		case int, int64, float64:
+			out[safeKey] = v
+		default:
+			out[safeKey] = webAuditSafeString(v, 120)
+		}
+	}
+	return out
+}
+
+func webAuditScrubTriggerPayloadSummary(data map[string]any) map[string]any {
+	if len(data) == 0 {
+		return nil
+	}
+	out := make(map[string]any, len(data))
+	for key, value := range data {
+		if webAuditSensitivePayloadKey(key) {
+			out[key] = "<redacted>"
+			continue
+		}
+		out[key] = value
+	}
+	return out
+}
+
+func webAuditSensitivePayloadKey(key string) bool {
+	key = strings.ToLower(key)
+	return strings.Contains(key, "key") ||
+		strings.Contains(key, "secret") ||
+		strings.Contains(key, "token") ||
+		strings.Contains(key, "password") ||
+		strings.Contains(key, "auth")
 }
 
 func webAuditTimelineItems(raw any) []map[string]any {

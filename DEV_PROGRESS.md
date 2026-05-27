@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-28。
 - 当前阶段：v0.3 后续优化 P3 第三轮执行阶段。
-- 最新完成：`PV03-P3-09A` Trigger retry dry-run；失败或跳过的 trigger 可重新预览任务候选，并保留原状态和失败原因。
+- 最新完成：`PV03-P3-09B` Trigger retry confirm；失败 trigger 确认重试后会启动本地任务，记录 retry metadata，并把原事件转为 converted。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第三轮还剩 `PV03-P3-09B-C`。
-- 下一步建议：进入 `PV03-P3-09B Trigger retry confirm`，让用户确认后可基于失败事件重新启动本地任务并记录 retry metadata。
+- 当前剩余：P3 第三轮还剩 `PV03-P3-09C`。
+- 下一步建议：进入 `PV03-P3-09C 前端失败复盘入口`，让 Trigger History 明确展示重试入口、失败原因和 dry-run 预览。
 
 ## 当前计划进度
 
@@ -50,6 +50,24 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - PV03-P3-09B Trigger retry confirm
+#### Completed
+- `/api/triggers/start` confirm 路径会识别 failed/skipped trigger retry，并把 `retry`、`original_status`、`original_status_reason` 写入 start metadata。
+- final report 新增脱敏后的 `trigger_event` 复盘字段，包含 trigger 来源、dedupe key、retry 状态、原状态、原失败原因和 payload 摘要。
+- 确认启动后原 trigger 事件更新为 `converted`，普通启动记录 `started local task`，重试启动记录 `retry started local task`，不绕过原 dedupe 事件。
+- audit export 安全白名单补齐 `trigger_event`，并对 payload summary 的敏感 key 做脱敏。
+
+#### Verification
+- `go test -count=1 ./internal/app -run "Test(HandleTriggerStart|WebAuditExport)"`
+- `git diff --check`
+
+#### Current position
+- `PV03-P3-09A-B` 已完成；失败 trigger 已支持重新 dry-run 和确认重试启动。
+- 下一步建议做 `PV03-P3-09C 前端失败复盘入口`。
+
+#### Secret handling
+- 本轮只记录脱敏后的 trigger 元数据和 payload 摘要，不记录真实 API key、token、cookie、Bearer value 或 private value。
 
 ### 2026-05-28 - PV03-P3-09A Trigger retry dry-run
 #### Completed
