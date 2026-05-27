@@ -6,8 +6,8 @@
 - 当前阶段：v0.3 后续优化 P3 第二轮执行阶段。
 - 最新完成：`PV03-P3-07C` local runner 灰度执行；`/api/start` 可在默认关闭的内部开关下通过 `LocalRunner` 适配现有本地 harness。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第二轮已无未完成编号任务。
-- 下一步建议：补充 P3 第三轮执行设计，再继续拆新的开发切片。
+- 当前剩余：P3 第三轮已规划，下一批从 `PV03-P3-08A` 开始。
+- 下一步建议：进入 `PV03-P3-08A Run Details 展示 runner plan`，先把 local runner 灰度状态展示到任务复盘入口。
 
 ## 当前计划进度
 
@@ -50,6 +50,22 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - P3 第三轮执行设计
+#### Completed
+- 新增 `docs/P3_THIRD_ROUND_DESIGN.md`，把第三轮拆成三条主线：local runner 灰度可见性、trigger 失败复盘和交付前审计摘要。
+- 规划 `PV03-P3-08A-C`、`PV03-P3-09A-C` 和 `PV03-P3-10A-C`，每项都有完成标准、验证命令和暂不做边界。
+- 更新文档索引和统一 backlog 下一步建议，收敛到 `PV03-P3-08A Run Details 展示 runner plan`。
+
+#### Verification
+- `git diff --check`
+
+#### Current position
+- P3 第二轮已收口；P3 第三轮已有可执行编号任务。
+- 下一步建议做 `PV03-P3-08A Run Details 展示 runner plan`。
+
+#### Secret handling
+- 本轮只新增中文规划文档和索引，不记录真实 API key、token、cookie、Bearer value 或 private value。
 
 ### 2026-05-27 - PV03-P3-07C local runner 灰度执行
 #### Completed
