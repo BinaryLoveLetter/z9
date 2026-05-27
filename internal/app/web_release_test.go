@@ -41,6 +41,15 @@ func TestHandleReleaseChecklistGet(t *testing.T) {
 				Status string `json:"status"`
 			} `json:"runs"`
 		} `json:"checklist"`
+		Preflight struct {
+			OverallStatus   string `json:"overall_status"`
+			ChecklistStatus string `json:"checklist_status"`
+			RequiredStatus  string `json:"required_status"`
+			CloudRunner     struct {
+				Status      string `json:"status"`
+				RemoteWrite bool   `json:"remote_write"`
+			} `json:"cloud_runner"`
+		} `json:"preflight"`
 	}
 	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
 		t.Fatalf("decode response: %v", err)
@@ -52,6 +61,49 @@ func TestHandleReleaseChecklistGet(t *testing.T) {
 		if run.Status != "pending" {
 			t.Fatalf("GET should not execute checks, got status %q", run.Status)
 		}
+	}
+	if got.Preflight.OverallStatus != "review" || got.Preflight.RequiredStatus != "pending" || got.Preflight.ChecklistStatus != "pending" {
+		t.Fatalf("unexpected GET preflight summary: %#v", got.Preflight)
+	}
+	if got.Preflight.CloudRunner.Status != "not_configured" || got.Preflight.CloudRunner.RemoteWrite {
+		t.Fatalf("unexpected GET cloud runner summary: %#v", got.Preflight.CloudRunner)
+	}
+}
+
+func TestHandleReleaseChecklistGetPreflightCloudBlocked(t *testing.T) {
+	cfg := &config.Config{
+		WorkingDir: t.TempDir(),
+		CloudRunner: config.CloudRunnerConfig{
+			Enabled: true,
+			Timeout: "20m",
+		},
+	}
+	srv := &webServer{app: &App{Config: cfg}}
+	req := httptest.NewRequest(http.MethodGet, "/api/release/checklist", nil)
+	rr := httptest.NewRecorder()
+
+	srv.handleReleaseChecklist(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+	var got struct {
+		Preflight struct {
+			OverallStatus string `json:"overall_status"`
+			CloudRunner   struct {
+				Status  string   `json:"status"`
+				Missing []string `json:"missing"`
+			} `json:"cloud_runner"`
+		} `json:"preflight"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if got.Preflight.OverallStatus != "review" || got.Preflight.CloudRunner.Status != "blocked" {
+		t.Fatalf("expected review summary with blocked cloud runner: %#v", got.Preflight)
+	}
+	if !containsString(got.Preflight.CloudRunner.Missing, "missing_provider") {
+		t.Fatalf("cloud missing reasons not preserved: %#v", got.Preflight.CloudRunner)
 	}
 }
 
@@ -152,6 +204,11 @@ func TestHandleReleaseChecklistPostSelectedWebSmoke(t *testing.T) {
 				Summary string `json:"summary"`
 			} `json:"runs"`
 		} `json:"checklist"`
+		Preflight struct {
+			OverallStatus   string `json:"overall_status"`
+			ChecklistStatus string `json:"checklist_status"`
+			RequiredStatus  string `json:"required_status"`
+		} `json:"preflight"`
 	}
 	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
 		t.Fatalf("decode response: %v", err)
@@ -165,6 +222,9 @@ func TestHandleReleaseChecklistPostSelectedWebSmoke(t *testing.T) {
 	}
 	if smokeStatus != "passed" {
 		t.Fatalf("expected web smoke passed, got %q summary=%q", smokeStatus, smokeSummary)
+	}
+	if got.Preflight.OverallStatus != "blocked" || got.Preflight.RequiredStatus != "failed" {
+		t.Fatalf("selected single smoke should keep unselected required checks blocked: %#v", got.Preflight)
 	}
 }
 
@@ -433,6 +493,10 @@ func TestHandleReleaseChecklistPostAsyncRunAndPoll(t *testing.T) {
 				Status string `json:"status"`
 			} `json:"runs"`
 		} `json:"checklist"`
+		Preflight struct {
+			OverallStatus  string `json:"overall_status"`
+			RequiredStatus string `json:"required_status"`
+		} `json:"preflight"`
 	}
 	for i := 0; i < 20; i++ {
 		pollReq := httptest.NewRequest(http.MethodGet, "/api/release/checklist?job_id="+started.JobID, nil)
@@ -460,6 +524,9 @@ func TestHandleReleaseChecklistPostAsyncRunAndPoll(t *testing.T) {
 	}
 	if buildStatus != string(release.StatusPassed) {
 		t.Fatalf("expected go-build passed, got %q", buildStatus)
+	}
+	if polled.Preflight.OverallStatus != "blocked" || polled.Preflight.RequiredStatus != "failed" {
+		t.Fatalf("async poll preflight summary missing blocked required status: %#v", polled.Preflight)
 	}
 }
 

@@ -9,6 +9,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/alaric-ai/alaric/internal/config"
 	"github.com/alaric-ai/alaric/internal/release"
 	"github.com/alaric-ai/alaric/internal/safego"
 )
@@ -53,11 +54,14 @@ func (s *webServer) handleReleaseChecklist(w http.ResponseWriter, r *http.Reques
 				"checklist": job.Checklist,
 				"counts":    job.Counts,
 				"error":     job.Error,
+				"preflight": s.releasePreflightSummary(job.Checklist),
 			})
 			return
 		}
+		checklist := release.DefaultChecklist()
 		json.NewEncoder(w).Encode(map[string]any{
-			"checklist": release.DefaultChecklist(),
+			"checklist": checklist,
+			"preflight": s.releasePreflightSummary(checklist),
 		})
 	case http.MethodPost:
 		var req webReleaseRunRequest
@@ -84,6 +88,7 @@ func (s *webServer) handleReleaseChecklist(w http.ResponseWriter, r *http.Reques
 				"status":    job.Status,
 				"checklist": job.Checklist,
 				"counts":    job.Counts,
+				"preflight": s.releasePreflightSummary(job.Checklist),
 			})
 			return
 		}
@@ -91,10 +96,28 @@ func (s *webServer) handleReleaseChecklist(w http.ResponseWriter, r *http.Reques
 		json.NewEncoder(w).Encode(map[string]any{
 			"checklist": checklist,
 			"counts":    checklist.Counts(),
+			"preflight": s.releasePreflightSummary(checklist),
 		})
 	default:
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 	}
+}
+
+func (s *webServer) releasePreflightSummary(checklist release.Checklist) webReleasePreflightSummary {
+	return webReleasePreflightSummaryFromChecklist(checklist, webCloudRunnerPlanForConfig(s.releaseCloudRunnerConfig()))
+}
+
+func (s *webServer) releaseCloudRunnerConfig() config.CloudRunnerConfig {
+	if s == nil {
+		return config.CloudRunnerConfig{}
+	}
+	if s.cfg != nil {
+		return s.cfg.CloudRunner
+	}
+	if s.app != nil && s.app.Config != nil {
+		return s.app.Config.CloudRunner
+	}
+	return config.CloudRunnerConfig{}
 }
 
 func (s *webServer) releaseWorkingDir() (string, error) {

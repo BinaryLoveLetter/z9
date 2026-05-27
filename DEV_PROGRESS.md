@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-28。
 - 当前阶段：v0.3 后续优化 P3 第五轮规划阶段。
-- 最新完成：`PV03-P3-14A` release preflight summary schema；新增本地只读 summary 契约，覆盖 checklist、local runner、cloud runner、secret scan 和下一步动作。
+- 最新完成：`PV03-P3-14B` Health/Release API 汇总输出；现有 release checklist API 已返回 preflight summary。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第五轮计划项 `PV03-P3-14B-C`、`PV03-P3-15A-C`。
-- 下一步建议：进入 `PV03-P3-14B Health/Release API 汇总输出`，把本地只读 summary 接入现有 release checklist API。
+- 当前剩余：P3 第五轮计划项 `PV03-P3-14C`、`PV03-P3-15A-C`。
+- 下一步建议：进入 `PV03-P3-14C release preflight 文档对齐`，说明 summary 字段含义、失败处理和哪些结果不阻塞基础验收。
 
 ## 当前计划进度
 
@@ -50,6 +50,24 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - PV03-P3-14B Health/Release API 汇总输出
+#### Completed
+- `/api/release/checklist` GET 响应新增 `preflight` summary，默认 pending checklist 不执行检查，只给出 review 状态和 cloud runner dry-run 摘要。
+- 同步 POST 和异步 job 启动/轮询响应都返回 `preflight` summary，复用当前 checklist 结果、失败项、local runner、cloud runner 和 secret scan 状态。
+- cloud runner blocked 会保留在 summary 的 `cloud_runner` 字段中；当 checklist 尚未运行时 overall status 保持 review，避免误判为已完成阻塞。
+
+#### Verification
+- `go test -count=1 ./internal/app -run "Test.*(Health|Release|Preflight)"`
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+
+#### Current position
+- P3 第五轮入口收敛、release preflight summary schema 和 release API 汇总输出已完成；剩余编号切片为 `PV03-P3-14C` 和 `PV03-P3-15A-C`。
+- 下一步建议做 `PV03-P3-14C release preflight 文档对齐`。
+
+#### Secret handling
+- 本轮只返回状态摘要和脱敏元信息，不记录真实 API key、token、cookie、Bearer value、private value 或环境变量值。
 
 ### 2026-05-28 - PV03-P3-14A release preflight summary schema
 #### Completed
