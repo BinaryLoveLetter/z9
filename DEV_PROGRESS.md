@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-28。
 - 当前阶段：v0.3 后续优化 P3 第四轮执行阶段。
-- 最新完成：`PV03-P3-13A` release preflight current checklist；新增当前发布前最小验收入口，收束命令门禁、Web smoke、local runner smoke 和敏感扫描。
+- 最新完成：`PV03-P3-13B` release checklist API 对齐；后端默认定义和 Web API GET 测试已覆盖当前最小验收入口中的关键 checklist 项。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第四轮计划项 `PV03-P3-12A-C`、`PV03-P3-13B-C`。
-- 下一步建议：进入 `PV03-P3-13B release checklist API 对齐`，确认 release checklist API 中的关键项与当前最小验收入口一致。
+- 当前剩余：P3 第四轮计划项 `PV03-P3-12A-C`、`PV03-P3-13C`。
+- 下一步建议：进入 `PV03-P3-13C 用户验收手册索引修正`，让用户手册也指向当前推荐验收路径。
 
 ## 当前计划进度
 
@@ -50,6 +50,25 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - PV03-P3-13B release checklist API 对齐
+#### Completed
+- `internal/release` 新增当前最小发布前验收项覆盖测试，确认默认 release checklist 定义包含文档要求的关键项。
+- `/api/release/checklist` GET 测试补充当前 preflight 覆盖，确认 Web API 响应包含关键检查项。
+- 保持 `local-runner-preflight` 和 `web-vision-smoke` 为 optional，避免把灰度或可选视觉能力误升为必选发布门禁。
+- 更新 P3 第四轮计划和统一 backlog 下一步建议。
+
+#### Verification
+- `go test -count=1 ./internal/release ./internal/app -run "Test.*(Release|Checklist|Preflight|LocalRunner)"`
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+
+#### Current position
+- `PV03-P3-11A-C` 和 `PV03-P3-13A-B` 已完成；当前发布前最小验收入口已与 release checklist API 对齐。
+- 下一步建议做 `PV03-P3-13C 用户验收手册索引修正`。
+
+#### Secret handling
+- 本轮只新增检查项 ID 和测试断言，不记录真实 API key、token、cookie、Bearer value 或 private value。
 
 ### 2026-05-28 - PV03-P3-13A release preflight current checklist
 #### Completed

@@ -55,6 +55,58 @@ func TestHandleReleaseChecklistGet(t *testing.T) {
 	}
 }
 
+func TestHandleReleaseChecklistGetCoversCurrentPreflight(t *testing.T) {
+	srv := &webServer{app: &App{Config: &config.Config{WorkingDir: t.TempDir()}}}
+	req := httptest.NewRequest(http.MethodGet, "/api/release/checklist", nil)
+	rr := httptest.NewRecorder()
+
+	srv.handleReleaseChecklist(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+	var got struct {
+		Checklist struct {
+			Runs []struct {
+				Definition struct {
+					ID       string `json:"id"`
+					Required bool   `json:"required"`
+				} `json:"definition"`
+			} `json:"runs"`
+		} `json:"checklist"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	byID := map[string]bool{}
+	for _, run := range got.Checklist.Runs {
+		byID[run.Definition.ID] = run.Definition.Required
+	}
+	for _, id := range []string{
+		"go-test-short",
+		"go-vet",
+		"go-build",
+		"binary-build",
+		"frontend-build",
+		"frontend-lint",
+		"git-diff-check",
+		"secret-scan",
+		"web-http-smoke",
+		"local-runner-preflight",
+		"web-vision-smoke",
+	} {
+		if _, ok := byID[id]; !ok {
+			t.Fatalf("release checklist API missing current preflight check %q", id)
+		}
+	}
+	if byID["local-runner-preflight"] {
+		t.Fatalf("local-runner-preflight should remain optional in API response")
+	}
+	if byID["web-vision-smoke"] {
+		t.Fatalf("web-vision-smoke should remain optional in API response")
+	}
+}
+
 func TestHandleReleaseChecklistPostSelectedWebSmoke(t *testing.T) {
 	srv := &webServer{app: &App{Config: &config.Config{WorkingDir: t.TempDir()}}}
 	mux := http.NewServeMux()

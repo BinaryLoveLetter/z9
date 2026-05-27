@@ -106,6 +106,21 @@ func TestDefaultDefinitionsIncludeLocalRunnerPreflight(t *testing.T) {
 	}
 }
 
+func TestDefaultDefinitionsCoverCurrentReleasePreflight(t *testing.T) {
+	defs := DefaultDefinitions()
+	for _, id := range currentReleasePreflightCheckIDs() {
+		if findDefinition(defs, id) == nil {
+			t.Fatalf("current release preflight check %q missing from default definitions", id)
+		}
+	}
+	if def := findDefinition(defs, "local-runner-preflight"); def == nil || def.Required {
+		t.Fatalf("local-runner-preflight should stay optional for current preflight: %+v", def)
+	}
+	if def := findDefinition(defs, "web-vision-smoke"); def == nil || def.Required {
+		t.Fatalf("web-vision-smoke should stay optional for current preflight: %+v", def)
+	}
+}
+
 func TestDefaultChecklistStartsPending(t *testing.T) {
 	checklist := DefaultChecklist()
 	if len(checklist.Runs) != len(DefaultDefinitions()) {
@@ -125,6 +140,22 @@ func findDefinition(defs []Definition, id string) *Definition {
 		}
 	}
 	return nil
+}
+
+func currentReleasePreflightCheckIDs() []string {
+	return []string{
+		"go-test-short",
+		"go-vet",
+		"go-build",
+		"binary-build",
+		"frontend-build",
+		"frontend-lint",
+		"git-diff-check",
+		"secret-scan",
+		"web-http-smoke",
+		"local-runner-preflight",
+		"web-vision-smoke",
+	}
 }
 
 func TestSetResultBoundsSummary(t *testing.T) {
