@@ -82,6 +82,10 @@ interface FinalReportData {
   policy_snapshot?: PolicySnapshotData
   runner_environment?: RunnerEnvironmentData
   runner_plan?: RunnerPlanData
+  evidence_gate?: {
+    status?: string
+    missing?: string[]
+  }
   validation?: {
     status?: string
     message?: string
@@ -91,6 +95,15 @@ interface FinalReportData {
   changed_files?: RunDiffSummaryFile[]
   remaining_risks?: string[]
   next_steps?: string[]
+}
+
+interface DeliverySummaryData {
+  overall_status?: string
+  validation_status?: string
+  diff_files?: number
+  runner_mode?: string
+  missing_evidence?: string[]
+  recommended_next_action?: string
 }
 
 interface PolicySnapshotData {
@@ -469,6 +482,7 @@ function RunDetailsCard({ run, sessionId, t, expanded, onToggle }: { run: RunDet
   const validationCounts = validationCountsSummary(validation?.counts, t)
   const canExport = Boolean(sessionId && run.runId)
   const contextGroups = runContextGroups(report, t)
+  const deliverySummary = buildDeliverySummary(report, run.diffSummary, t)
 
   const exportAudit = async () => {
     if (!canExport || exporting) return
@@ -558,6 +572,44 @@ function RunDetailsCard({ run, sessionId, t, expanded, onToggle }: { run: RunDet
                   </div>
                 ))}
               </div>
+            </div>
+          )}
+
+          {deliverySummary && (
+            <div className="rounded p-2 space-y-1.5" style={{ background: 'var(--bg)' }}>
+              <div className="flex items-center justify-between gap-2">
+                <span style={{ color: 'var(--text)' }}>{t('events.deliverySummary')}</span>
+                <span className="shrink-0 rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: deliveryStatusColor(deliverySummary.overall_status || '') }}>
+                  {deliveryStatusLabel(deliverySummary.overall_status, t)}
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-1">
+                {deliverySummary.validation_status && (
+                  <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: statusColor(deliverySummary.validation_status) }}>
+                    {t('events.validation')}: {validationLabel(deliverySummary.validation_status, t)}
+                  </span>
+                )}
+                {deliverySummary.runner_mode && (
+                  <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: 'var(--text2)' }}>
+                    {t('events.runnerMode')}: {deliverySummary.runner_mode}
+                  </span>
+                )}
+                {typeof deliverySummary.diff_files === 'number' && (
+                  <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: 'var(--text2)' }}>
+                    {t('events.diffFiles')}: {deliverySummary.diff_files}
+                  </span>
+                )}
+              </div>
+              {(deliverySummary.missing_evidence || []).length > 0 && (
+                <div className="leading-relaxed break-words" style={{ color: 'var(--orange)' }}>
+                  {t('events.missingEvidence')}: {(deliverySummary.missing_evidence || []).join(', ')}
+                </div>
+              )}
+              {deliverySummary.recommended_next_action && (
+                <div className="rounded px-1.5 py-1 leading-relaxed" style={{ background: 'var(--bg2)', color: 'var(--text2)' }}>
+                  {deliverySummary.recommended_next_action}
+                </div>
+              )}
             </div>
           )}
 
@@ -930,6 +982,65 @@ function runContextGroups(report: FinalReportData | undefined, t: Translate) {
   if (runnerItems.length > 0) groups.push({ label: t('events.runner'), items: runnerItems })
 
   return groups
+}
+
+function buildDeliverySummary(report: FinalReportData | undefined, diffSummary: RunDiffSummaryFile[] | undefined, t: Translate): DeliverySummaryData | null {
+  if (!report) return null
+  const validationStatus = report.validation?.status
+  const missingEvidence = evidenceGateMissing(report)
+  const runnerMode = report.runner_plan?.execution_mode
+  const summary: DeliverySummaryData = {
+    overall_status: deliveryOverallStatus(report.status, validationStatus, missingEvidence),
+    validation_status: validationStatus,
+    diff_files: diffSummary?.length || report.changed_files?.length || 0,
+    runner_mode: runnerMode,
+    missing_evidence: missingEvidence,
+    recommended_next_action: deliveryNextAction(report.status, validationStatus, missingEvidence, t),
+  }
+  return summary
+}
+
+function evidenceGateMissing(report: FinalReportData): string[] {
+  const missing = report.evidence_gate?.missing
+  if (Array.isArray(missing)) {
+    return missing.map((item) => stringValue(item)).filter(Boolean).slice(0, 20)
+  }
+  return []
+}
+
+function deliveryOverallStatus(reportStatus: string | undefined, validationStatus: string | undefined, missingEvidence: string[]) {
+  const report = (reportStatus || '').trim().toLowerCase()
+  const validation = (validationStatus || '').trim().toLowerCase()
+  if (missingEvidence.length > 0 || validation === 'failed' || report === 'failed' || report === 'aborted' || report === 'error') return 'blocked'
+  if (report === 'done' && (!validation || validation === 'passed')) return 'ready'
+  return 'review'
+}
+
+function deliveryNextAction(reportStatus: string | undefined, validationStatus: string | undefined, missingEvidence: string[], t: Translate) {
+  const report = (reportStatus || '').trim().toLowerCase()
+  const validation = (validationStatus || '').trim().toLowerCase()
+  if (missingEvidence.length > 0) return t('events.deliveryNextEvidence')
+  if (validation === 'failed') return t('events.deliveryNextValidationFailed')
+  if (validation === 'not_run' || validation === 'skipped') return t('events.deliveryNextValidationMissing')
+  if (report && report !== 'done') return t('events.deliveryNextRerun')
+  return t('events.deliveryNextReview')
+}
+
+function deliveryStatusLabel(status: string | undefined, t: Translate) {
+  switch (status) {
+    case 'ready': return t('events.deliveryReady')
+    case 'blocked': return t('events.deliveryBlocked')
+    case 'review': return t('events.deliveryReview')
+    default: return status || t('status.unknown')
+  }
+}
+
+function deliveryStatusColor(status: string) {
+  switch (status) {
+    case 'ready': return 'var(--green)'
+    case 'blocked': return 'var(--red)'
+    default: return 'var(--orange)'
+  }
 }
 
 function compactStrings(values: string[]) {

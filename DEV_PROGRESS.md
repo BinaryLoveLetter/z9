@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-27。
 - 当前阶段：v0.3 后续优化 P3 第三轮执行阶段。
-- 最新完成：`PV03-P3-10A` audit delivery summary schema；审计导出已汇总交付前摘要、runner mode、验证状态、diff 文件数和缺失证据。
+- 最新完成：`PV03-P3-10B` Run Details 展示交付摘要；事件面板可直接看到交付状态、验证状态、runner mode、diff 文件数、缺失证据和下一步动作。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第三轮还剩 `PV03-P3-09A-C`、`PV03-P3-10B-C`。
-- 下一步建议：进入 `PV03-P3-10B Run Details 展示交付摘要`，把 audit export 的交付摘要接到前端复盘入口。
+- 当前剩余：P3 第三轮还剩 `PV03-P3-09A-C`、`PV03-P3-10C`。
+- 下一步建议：进入 `PV03-P3-10C 交付摘要下载兼容`，确认 audit JSON 下载兼容旧字段且不包含完整 diff、shell 输出或敏感值。
 
 ## 当前计划进度
 
@@ -50,6 +50,25 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - PV03-P3-10B Run Details 展示交付摘要
+#### Completed
+- Run Details 新增交付摘要区，展示 `ready`、`blocked`、`review` 状态和下一步动作。
+- 交付摘要复用当前事件中的 final report、validation、evidence gate、runner plan 和 diff summary，不新增前端轮询请求。
+- 展示验证状态、runner mode、diff 文件数和缺失证据，同时保留下方验证、时间线、文件、风险和下一步明细。
+- 补充中英文 i18n 文案。
+
+#### Verification
+- `npm run lint`（frontend）
+- `npm run build`（frontend）
+- `git diff --check`
+
+#### Current position
+- `PV03-P3-10A-B` 已完成；审计 JSON 和 Run Details 都已有交付前轻量摘要。
+- 下一步建议做 `PV03-P3-10C 交付摘要下载兼容`。
+
+#### Secret handling
+- 本轮只展示已脱敏事件元信息，不记录真实 API key、token、cookie、Bearer value 或 private value。
 
 ### 2026-05-27 - PV03-P3-10A audit delivery summary schema
 #### Completed
