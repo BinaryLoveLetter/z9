@@ -26,6 +26,7 @@ type ProjectConfig struct {
 	ModelRouting        ModelRouting
 	ModelEffort         ModelEffort
 	Vision              VisionConfig
+	CloudRunner         CloudRunnerConfig
 }
 
 // z9TOMLConfig 对应 .alaric.toml 文件结构
@@ -46,6 +47,7 @@ type z9TOMLConfig struct {
 	ModelRouting    ModelRouting               `toml:"model_routing"`
 	ModelEffort     ModelEffort                `toml:"model_effort"`
 	Vision          VisionConfig               `toml:"vision"`
+	CloudRunner     CloudRunnerConfig          `toml:"cloud_runner"`
 	WebhookSecret   string                     `toml:"webhook_secret"` // GitHub webhook secret
 }
 
@@ -81,7 +83,11 @@ func LoadProjectConfig(workingDir string) (*ProjectConfig, error) {
 		ModelRouting:        cfg.ModelRouting,
 		ModelEffort:         normalizeModelEffort(cfg.ModelEffort),
 		Vision:              normalizeVisionConfig(cfg.Vision),
+		CloudRunner:         NormalizeCloudRunnerConfig(cfg.CloudRunner),
 		WebhookSecret:       cfg.WebhookSecret,
+	}
+	if err := ValidateCloudRunnerConfig(out.CloudRunner); err != nil {
+		return nil, err
 	}
 	for i := range out.Hooks {
 		if out.Hooks[i].SourcePath == "" {

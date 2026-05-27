@@ -55,6 +55,7 @@ func Default() *Config {
 		PermissionMode:      types.ModeDefault,
 		SandboxEnabled:      true,
 		Vision:              DefaultVisionConfig(),
+		CloudRunner:         DefaultCloudRunnerConfig(),
 		Providers:           make(map[types.ModelProvider]provider.ProviderConfig),
 		MCPServers:          make(map[string]MCPServerConfig),
 		LSPServers:          make(map[string]LSPServerConfig),

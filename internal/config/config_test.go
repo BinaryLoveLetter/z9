@@ -152,6 +152,15 @@ model = "gpt-4o-mini"
 base_url = "https://example.invalid/v1"
 detail = "high"
 max_image_bytes = 123456
+
+[cloud_runner]
+enabled = true
+provider = "alaric-cloud"
+endpoint = "https://cloud.example.invalid"
+workspace_template = "go-ci"
+timeout = "20m"
+network_policy = "allowlist"
+required_env = ["ALARIC_CLOUD_TOKEN", "ALARIC_CLOUD_TOKEN=placeholder", "ALARIC_CLOUD_WORKSPACE"]
 `
 	if err := os.WriteFile(path, []byte(content), 0600); err != nil {
 		t.Fatalf("WriteFile failed: %v", err)
@@ -250,6 +259,37 @@ max_image_bytes = 123456
 	}
 	if cfg.Vision.BaseURL != "https://example.invalid/v1" || cfg.Vision.Detail != "high" || cfg.Vision.MaxImageBytes != 123456 {
 		t.Fatalf("Vision normalized fields = %#v", cfg.Vision)
+	}
+	if !cfg.CloudRunner.Enabled || cfg.CloudRunner.Provider != "alaric-cloud" {
+		t.Fatalf("CloudRunner = %#v", cfg.CloudRunner)
+	}
+	if cfg.CloudRunner.Endpoint != "https://cloud.example.invalid" || cfg.CloudRunner.WorkspaceTemplate != "go-ci" {
+		t.Fatalf("CloudRunner endpoint/template = %#v", cfg.CloudRunner)
+	}
+	if cfg.CloudRunner.Timeout != "20m" || cfg.CloudRunner.NetworkPolicy != "allowlist" {
+		t.Fatalf("CloudRunner timeout/policy = %#v", cfg.CloudRunner)
+	}
+	if len(cfg.CloudRunner.RequiredEnv) != 2 || cfg.CloudRunner.RequiredEnv[0] != "ALARIC_CLOUD_TOKEN" || cfg.CloudRunner.RequiredEnv[1] != "ALARIC_CLOUD_WORKSPACE" {
+		t.Fatalf("CloudRunner required env should keep names only: %#v", cfg.CloudRunner.RequiredEnv)
+	}
+}
+
+func TestLoadProjectConfigRejectsInvalidCloudRunner(t *testing.T) {
+	workingDir := t.TempDir()
+	path := filepath.Join(workingDir, ".alaric.toml")
+	content := `
+[cloud_runner]
+enabled = true
+provider = "alaric-cloud"
+endpoint = "https://cloud.example.invalid"
+timeout = "soon"
+`
+	if err := os.WriteFile(path, []byte(content), 0600); err != nil {
+		t.Fatalf("WriteFile failed: %v", err)
+	}
+
+	if _, err := LoadProjectConfig(workingDir); err == nil {
+		t.Fatal("expected invalid cloud runner config error")
 	}
 }
 

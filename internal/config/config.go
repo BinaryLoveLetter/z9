@@ -64,9 +64,10 @@ type Config struct {
 	PluginLoad []string `json:"plugin_load,omitempty"`
 
 	// 模型路由
-	ModelRouting ModelRouting `json:"model_routing,omitempty"`
-	ModelEffort  ModelEffort  `json:"model_effort,omitempty"`
-	Vision       VisionConfig `json:"vision,omitempty"`
+	ModelRouting ModelRouting      `json:"model_routing,omitempty"`
+	ModelEffort  ModelEffort       `json:"model_effort,omitempty"`
+	Vision       VisionConfig      `json:"vision,omitempty"`
+	CloudRunner  CloudRunnerConfig `json:"cloud_runner,omitempty"`
 
 	// 沙箱
 	SandboxEnabled bool `json:"sandbox_enabled"`
@@ -251,6 +252,7 @@ func Load(workingDir string, debug bool) (*Config, error) {
 		}
 		cfg.ModelEffort = projectCfg.ModelEffort
 		cfg.Vision = projectCfg.Vision
+		cfg.CloudRunner = projectCfg.CloudRunner
 		applyModelEffortToProviders(cfg.Providers, cfg.ModelEffort)
 		if projectCfg.WebhookSecret != "" {
 			cfg.GitHubWebhookSecret = projectCfg.WebhookSecret

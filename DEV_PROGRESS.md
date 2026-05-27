@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-28。
 - 当前阶段：v0.3 后续优化 P3 第四轮执行阶段。
-- 最新完成：`PV03-P3-13C` 用户验收手册索引修正；`USER_TEST_GUIDE.md` 开头已指向当前发布前最小验收入口。
+- 最新完成：`PV03-P3-12A` cloud runner config schema；新增 secret-free `cloud_runner` 配置契约，固定 provider、endpoint、workspace template、timeout、network policy 和 required env names 元信息。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第四轮计划项 `PV03-P3-12A-C`。
-- 下一步建议：进入 `PV03-P3-12A cloud runner config schema`，在不接真实远端的前提下固定 cloud runner 配置契约。
+- 当前剩余：P3 第四轮计划项 `PV03-P3-12B-C`。
+- 下一步建议：进入 `PV03-P3-12B cloud runner dry-run plan`，在不执行远端任务的前提下生成 cloud runner plan 预览。
 
 ## 当前计划进度
 
@@ -50,6 +50,25 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - PV03-P3-12A cloud runner config schema
+#### Completed
+- 新增 `CloudRunnerConfig`，定义 secret-free `cloud_runner` 配置契约：`enabled`、`provider`、`endpoint`、`workspace_template`、`timeout`、`network_policy` 和 `required_env`。
+- `.alaric.toml` 项目配置读取会规范化 cloud runner 元信息，`required_env` 只保留环境变量名，不保存变量值。
+- 新增 cloud runner 配置规范化、校验和缺失原因测试；`.z9.example.toml` 增加默认关闭的配置示例。
+- 更新 P3 第四轮计划和统一 backlog 下一步建议。
+
+#### Verification
+- `go test -count=1 ./internal/config ./internal/runner`
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+
+#### Current position
+- `PV03-P3-11A-C`、`PV03-P3-13A-C` 和 `PV03-P3-12A` 已完成；cloud runner 已有本地配置契约，但仍不执行真实远端任务。
+- 下一步建议做 `PV03-P3-12B cloud runner dry-run plan`。
+
+#### Secret handling
+- 本轮只记录 cloud runner 元信息和环境变量名，不记录真实 API key、token、cookie、Bearer value 或 private value。
 
 ### 2026-05-28 - PV03-P3-13C 用户验收手册索引修正
 #### Completed

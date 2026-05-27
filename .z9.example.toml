@@ -37,6 +37,16 @@ base_url = "https://api.openai.com/v1"
 detail = "auto"
 max_image_bytes = 4194304
 
+[cloud_runner]
+# Disabled by default. This is a secret-free metadata contract for future cloud execution.
+enabled = false
+provider = ""
+endpoint = ""
+workspace_template = ""
+timeout = "20m"
+network_policy = "restricted"
+required_env = ["ALARIC_CLOUD_TOKEN"]
+
 # Anthropic vision adapter example.
 # Set ANTHROPIC_API_KEY in your local environment before enabling this provider.
 # [vision]
