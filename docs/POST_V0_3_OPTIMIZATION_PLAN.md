@@ -89,4 +89,4 @@ P0 不是新功能，而是后续每轮优化前后的固定约束。
 
 ## 下一步建议
 
-当前统一 backlog 中 P1/P2 项已经收口，P3 第一轮到第五轮编号项已完成。长期方向复盘见 [`P3_LONG_TERM_REVIEW.md`](P3_LONG_TERM_REVIEW.md)，第六轮执行设计见 [`P3_SIXTH_ROUND_DESIGN.md`](P3_SIXTH_ROUND_DESIGN.md)。`PV03-P3-17A-B` 已完成第一版；下一步建议执行 `PV03-P3-17C release preflight browser smoke`，用真实页面确认 summary 不白屏、不溢出、不泄露敏感信息。
+当前统一 backlog 中 P1/P2 项已经收口，P3 第一轮到第六轮编号项已完成。长期方向复盘见 [`P3_LONG_TERM_REVIEW.md`](P3_LONG_TERM_REVIEW.md)，第六轮执行设计见 [`P3_SIXTH_ROUND_DESIGN.md`](P3_SIXTH_ROUND_DESIGN.md)。下一步建议先复盘第七轮方向：若继续推进 cloud runner，则选择 no-upload handshake；若优先提升复盘体验，则选择 Run Details / audit export 复盘质量。

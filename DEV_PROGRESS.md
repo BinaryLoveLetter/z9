@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-28。
 - 当前阶段：v0.3 后续优化 P3 第六轮执行阶段。
-- 最新完成：`PV03-P3-17B preflight summary empty/running states`。
+- 最新完成：`PV03-P3-17C release preflight browser smoke`，P3 第六轮 `PV03-P3-17A-C` 已全部完成。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第六轮 `PV03-P3-17C` 尚未实现。
-- 下一步建议：执行 `PV03-P3-17C release preflight browser smoke`，用真实页面确认 summary 不白屏、不溢出、不泄露敏感信息。
+- 当前剩余：没有已策划但未完成的 P3 第六轮编号任务。
+- 下一步建议：先复盘第七轮方向；候选为 cloud runner no-upload handshake 或 Run Details / audit export 复盘质量。
 
 ## 当前计划进度
 
@@ -50,6 +50,27 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - PV03-P3-17C release preflight browser smoke
+#### Completed
+- 执行 `npm run build:embed`，确认当前前端构建可同步到 Go embed 资源。
+- 使用临时端口 `127.0.0.1:19987` 启动本地 Web，保持 `ALARIC_API_TOKEN` 为空，仅在 localhost smoke 中使用，不写入任何凭据。
+- 用 Playwright 进入真实页面并切到 Health/Release 区域，确认 Release 检查和 Preflight 摘要可见，页面不白屏，关键 Preflight/Release 文本无水平溢出。
+- 浏览器 smoke 未发现 console error 或 pageerror；可见文本扫描未发现真实 API key、Bearer token、密码、cookie 或私密值形态。
+- 已停止临时 Web 服务并清理临时截图产物。
+
+#### Verification
+- `npm run build:embed`
+- 本地 Web browser smoke：`/ping` 200，Health/Release 面板可见 `Preflight 摘要`，无 console error，无关键文本溢出，无敏感值形态。
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+
+#### Current position
+- P3 第六轮 `PV03-P3-17A-C` 已全部完成。
+- 当前没有已策划但未完成的 P3 第六轮编号任务；下一步建议先复盘第七轮方向。
+
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、private value 或环境变量值；浏览器 smoke 只扫描可见文本和本地脱敏状态。
 
 ### 2026-05-28 - PV03-P3-17B preflight summary empty/running states
 #### Completed

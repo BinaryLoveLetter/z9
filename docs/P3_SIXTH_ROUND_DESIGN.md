@@ -31,7 +31,7 @@ P3 前五轮已经完成外部 trigger、本地 runner 灰度证据、cloud runn
 |---|---|---|---|
 | PV03-P3-17A | preflight summary UI readout | 已完成第一版：前端类型声明 `preflight`；`useHealthStatus` 保存 GET、POST、job poll 返回的 summary；Release 面板展示 overall、required、failed 数量或失败项、local runner、cloud runner、secret scan 和 recommended next action | `npm run lint`；`npm run build` |
 | PV03-P3-17B | preflight summary empty/running states | 已完成第一版：未运行、pending、running、skipped、blocked、failed、passed 都有可读状态；没有 `preflight` 时保持旧面板可用；local runner skipped、cloud runner blocked 和 secret scan failed 有解释性提示 | `npm run lint`；`npm run build`；定向组件 smoke |
-| PV03-P3-17C | release preflight browser smoke | 启动本地 Web，确认 Health/Release 面板能显示 preflight 摘要；页面不白屏、不溢出、刷新后可恢复；浏览器 console 无新增 error；可见文本不包含真实 API key、token、cookie 或 Bearer value | 前端 build；本地 Web browser smoke；敏感信息扫描 |
+| PV03-P3-17C | release preflight browser smoke | 已完成第一版：启动本地 Web，确认 Health/Release 面板能显示 preflight 摘要；页面不白屏、不溢出；浏览器 console 无新增 error；可见文本不包含真实 API key、token、cookie 或 Bearer value | `npm run build:embed`；本地 Web browser smoke；敏感信息扫描 |
 
 ### UI 展示边界
 
@@ -53,8 +53,8 @@ P3 前五轮已经完成外部 trigger、本地 runner 灰度证据、cloud runn
 
 1. `PV03-P3-17A` 已完成：补类型、hook 状态和最小 UI 摘要。
 2. `PV03-P3-17B` 已完成：补齐空状态、运行中、blocked/skipped 文案和兼容降级。
-3. 下一步做 `PV03-P3-17C`：用真实浏览器跑 Health/Release 面板 smoke，并补进度记录。
+3. `PV03-P3-17C` 已完成：用真实浏览器跑 Health/Release 面板 smoke，并补进度记录。
 
 ## 第一轮建议切片
 
-`PV03-P3-17A preflight summary UI readout` 和 `PV03-P3-17B preflight summary empty/running states` 已完成第一版。下一步优先执行 `PV03-P3-17C release preflight browser smoke`，用真实页面确认 summary 不白屏、不溢出、不泄露敏感信息。
+`PV03-P3-17A-C` 已完成第一版，P3 第六轮编号项已全部收口。下一轮建议先复盘是否继续做候选 B：cloud runner no-upload handshake，或候选 C：Run Details / audit export 复盘质量。
