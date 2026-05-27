@@ -26,7 +26,7 @@ P3 第九轮和第十轮已经用真实浏览器验证了 Run Details、audit ex
 |---|---|---|---|
 | PV03-P3-22A | smoke fixture and runner skeleton | 已完成。`frontend/scripts/smoke-runner.mjs` 可自启本地 Vite、拦截 `/api/*` 脱敏 fixture、打开页面并点击 smoke 会话 | `npm run build`；`npm run smoke:ui` |
 | PV03-P3-22B | Run Details browser smoke script | 已完成。`npm run smoke:run-details` 会复用 22A runner，打开 Events 并断言交付摘要、阻断原因分组和关键 blocked 文本可见 | `npm run smoke:run-details` |
-| PV03-P3-22C | LeftTree browser smoke script | 把第十轮 LeftTree 结构回归固化为脚本：会话主按钮、归档按钮、删除按钮保持可定位，且不再出现 button 嵌套 console error | `npm run smoke:left-tree` |
+| PV03-P3-22C | LeftTree browser smoke script | 已完成。`npm run smoke:left-tree` 会断言会话主按钮、归档按钮、删除按钮可定位，且页面不存在 `button button` 嵌套 | `npm run smoke:left-tree` |
 | PV03-P3-22D | docs and progress closeout | 记录脚本入口、临时端口、脱敏边界、已知限制和是否建议进入 release checklist | `git diff --check` |
 
 ## 暂不做
@@ -41,12 +41,20 @@ P3 第九轮和第十轮已经用真实浏览器验证了 Run Details、audit ex
 
 1. `PV03-P3-22A`：已完成，runner skeleton 和 fixture 已沉淀到 `frontend/scripts`。
 2. `PV03-P3-22B`：已完成，Run Details 交付摘要和阻断原因分组断言已固化。
-3. `PV03-P3-22C`：下一步补 LeftTree 独立结构回归，防止嵌套 button 类问题反复污染 console。
-4. `PV03-P3-22D`：最后更新计划、进度和复跑说明。
+3. `PV03-P3-22C`：已完成，LeftTree 独立结构回归已固化。
+4. `PV03-P3-22D`：下一步更新计划、进度和复跑说明。
 
 ## 第一轮建议切片
 
-下一步做 `PV03-P3-22C LeftTree browser smoke script`。`PV03-P3-22A` 已新增 `npm run smoke:ui`，`PV03-P3-22B` 已新增 `npm run smoke:run-details`，两者都复用同一个脱敏 fixture runner；22C 需要在同一 runner 上补齐 LeftTree 会话主按钮、归档按钮、删除按钮和 console error 结构回归断言。
+下一步做 `PV03-P3-22D docs and progress closeout`。`PV03-P3-22A-C` 已完成：`npm run smoke:ui` 覆盖基础 fixture runner，`npm run smoke:run-details` 覆盖 Run Details 关键文本，`npm run smoke:left-tree` 覆盖 LeftTree 会话行按钮结构。
+
+## 22C 复跑记录
+
+- 入口：在 `frontend/` 下运行 `npm run smoke:left-tree`。
+- 脚本：`frontend/scripts/smoke-runner.mjs left-tree`。
+- 操作路径：脚本点击 `P3-22A Smoke Fixture` 会话后，在同一会话行中定位会话主按钮、`归档` 按钮和 `删除会话` 按钮。
+- 断言：确认页面不存在 `button button` 嵌套，且 `console.error` / `pageerror` 为空。
+- 可访问性补充：`LeftTree` 归档和删除 icon button 新增 `aria-label` / `title`，便于浏览器 smoke 和辅助技术定位。
 
 ## 22B 复跑记录
 

@@ -182,11 +182,19 @@ export default function LeftTree() {
               <span className="block truncate">{s.title || t('sidebar.untitled')}</span>
             </button>
             <span className="text-xs opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-0.5 ml-1 pr-1" style={{ fontSize: '9px' }}>
-              <button type="button" onClick={(e) => { e.stopPropagation(); toggleArchive(s.id) }} style={{ color: archivedIds.includes(s.id) ? 'var(--green)' : 'var(--text2)' }}>
+              <button
+                type="button"
+                aria-label={archivedIds.includes(s.id) ? t('sidebar.unarchive') : t('sidebar.archive')}
+                title={archivedIds.includes(s.id) ? t('sidebar.unarchive') : t('sidebar.archive')}
+                onClick={(e) => { e.stopPropagation(); toggleArchive(s.id) }}
+                style={{ color: archivedIds.includes(s.id) ? 'var(--green)' : 'var(--text2)' }}
+              >
                 {archivedIds.includes(s.id) ? <Undo size={9} /> : <Archive size={9} />}
               </button>
               <button
                 type="button"
+                aria-label={t('sidebar.deleteTitle')}
+                title={t('sidebar.deleteTitle')}
                 onClick={async (e) => {
                   e.stopPropagation()
                   if (!(await appConfirm(`${t('sidebar.deleteTitle')} "${s.title || t('sidebar.untitled')}"?`, t('sidebar.deleteTitle')))) return

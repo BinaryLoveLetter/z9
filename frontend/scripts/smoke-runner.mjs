@@ -166,7 +166,7 @@ const events = [
 ]
 
 async function main() {
-  if (!['skeleton', 'run-details'].includes(SCENARIO)) {
+  if (!['skeleton', 'run-details', 'left-tree'].includes(SCENARIO)) {
     throw new Error(`Unknown smoke scenario: ${SCENARIO}`)
   }
 
@@ -282,6 +282,9 @@ async function runSkeletonSmoke() {
     if (SCENARIO === 'run-details') {
       await assertRunDetails(page)
     }
+    if (SCENARIO === 'left-tree') {
+      await assertLeftTree(page)
+    }
 
     if (consoleErrors.length > 0 || pageErrors.length > 0) {
       throw new Error(`Browser smoke errors:\nconsole=${JSON.stringify(consoleErrors)}\npage=${JSON.stringify(pageErrors)}`)
@@ -291,6 +294,20 @@ async function runSkeletonSmoke() {
   } finally {
     step('close browser')
     await browser.close()
+  }
+}
+
+async function assertLeftTree(page) {
+  step('assert left tree controls')
+  const sessionButton = page.getByRole('button', { name: 'P3-22A Smoke Fixture' })
+  await sessionButton.waitFor({ state: 'visible', timeout: 10000 })
+  const row = sessionButton.locator('xpath=..')
+  await row.getByRole('button', { name: '归档' }).waitFor({ state: 'attached', timeout: 10000 })
+  await row.getByRole('button', { name: '删除会话' }).waitFor({ state: 'attached', timeout: 10000 })
+
+  const nestedButtonCount = await page.locator('button button').count()
+  if (nestedButtonCount > 0) {
+    throw new Error(`LeftTree smoke found nested button count=${nestedButtonCount}`)
   }
 }
 

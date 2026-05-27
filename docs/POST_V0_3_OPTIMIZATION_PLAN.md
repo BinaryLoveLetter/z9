@@ -89,4 +89,4 @@ P0 不是新功能，而是后续每轮优化前后的固定约束。
 
 ## 下一步建议
 
-当前统一 backlog 中 P1/P2 项已经收口，P3 第一轮到第十轮编号项已完成。第十一轮执行设计见 [`P3_ELEVENTH_ROUND_DESIGN.md`](P3_ELEVENTH_ROUND_DESIGN.md)，`PV03-P3-22A-B` 已完成。下一步建议做 `PV03-P3-22C LeftTree browser smoke script`，在既有 runner 上补齐会话主按钮、归档按钮、删除按钮和 console error 结构回归断言。
+当前统一 backlog 中 P1/P2 项已经收口，P3 第一轮到第十轮编号项已完成。第十一轮执行设计见 [`P3_ELEVENTH_ROUND_DESIGN.md`](P3_ELEVENTH_ROUND_DESIGN.md)，`PV03-P3-22A-C` 已完成。下一步建议做 `PV03-P3-22D docs and progress closeout`，收口 smoke 脚本入口、复跑边界和是否进入 release checklist 的建议。

@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-28。
 - 当前阶段：v0.3 后续优化 P3 第十一轮执行中。
-- 最新完成：`PV03-P3-22B Run Details browser smoke script`，Run Details 交付摘要和阻断原因分组断言已固化为本地 smoke 脚本。
+- 最新完成：`PV03-P3-22C LeftTree browser smoke script`，LeftTree 会话行按钮结构和无嵌套 button 回归已固化为本地 smoke 脚本。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第十一轮剩余 `PV03-P3-22C-D`。
-- 下一步建议：继续做 `PV03-P3-22C LeftTree browser smoke script`，在既有 smoke runner 上补齐会话主按钮、归档按钮、删除按钮和 console error 结构回归断言。
+- 当前剩余：P3 第十一轮剩余 `PV03-P3-22D docs and progress closeout`。
+- 下一步建议：继续做 `PV03-P3-22D docs and progress closeout`，收口 smoke 脚本入口、复跑边界和是否进入 release checklist 的建议。
 
 ## 当前计划进度
 
@@ -50,6 +50,30 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - PV03-P3-22C LeftTree browser smoke script
+#### Completed
+- 扩展 `frontend/scripts/smoke-runner.mjs`，新增 `left-tree` 场景，复用 22A 的本地 Vite 启动、Playwright browser 和脱敏 `/api/*` fixture。
+- 新增 `frontend` 脚本 `npm run smoke:left-tree`。
+- `LeftTree` 归档和删除 icon button 新增 `aria-label` / `title`，便于 browser smoke 和辅助技术定位。
+- 脚本会点击 smoke 会话，断言会话主按钮、归档按钮、删除按钮可定位，页面不存在 `button button` 嵌套，且 console/page error 为空。
+- 更新 `docs/P3_ELEVENTH_ROUND_DESIGN.md` 和统一 backlog，把 22C 标记为已完成，并把下一步收敛到 `PV03-P3-22D docs and progress closeout`。
+
+#### Verification
+- `node --check scripts/smoke-runner.mjs`
+- `npm run smoke:left-tree`
+- `npm run smoke:run-details`
+- `npm run smoke:ui`
+- `npm run build`
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+
+#### Current position
+- P3 第十一轮 `PV03-P3-22A-C` 已完成。
+- 第十一轮剩余编号切片为 `PV03-P3-22D docs and progress closeout`。
+
+#### Secret handling
+- 本轮继续使用本地脱敏 fixture，不连接真实 provider，不读取真实会话数据库，不执行远端写入，不记录真实 API key、token、cookie、Bearer value、private value、环境变量值、完整命令输出或完整 diff。
 
 ### 2026-05-28 - PV03-P3-22B Run Details browser smoke script
 #### Completed
