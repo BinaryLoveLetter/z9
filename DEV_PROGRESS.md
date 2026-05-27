@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-27。
 - 当前阶段：v0.3 后续优化 P3 第二轮执行阶段。
-- 最新完成：`PV03-P3-05A` Trigger History 面板；Events 面板现在有外部触发只读复盘入口。
+- 最新完成：`PV03-P3-05B` Trigger dry-run 预览入口；单条外部触发现在可在 Events 面板中预览任务候选。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：第二轮还剩 `PV03-P3-05B-C`、`PV03-P3-06A-C` 和 `PV03-P3-07A-C`。
-- 下一步建议：进入 `PV03-P3-05B Trigger dry-run 预览入口`，先对单条 trigger event 展示任务候选和 dry-run 结果。
+- 当前剩余：第二轮还剩 `PV03-P3-05C`、`PV03-P3-06A-C` 和 `PV03-P3-07A-C`。
+- 下一步建议：进入 `PV03-P3-05C Trigger confirm 启动入口`，在明确确认后启动本地任务并引导回 Run Details。
 
 ## 当前计划进度
 
@@ -50,6 +50,24 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - PV03-P3-05B Trigger dry-run 预览入口
+#### Completed
+- 外部触发历史中的单条 trigger event 新增“预览”动作，调用 `/api/triggers/start` 的 `confirm:false` dry-run 路径。
+- 预览结果在当前记录下方展示任务候选标题、`remote_write:false` 状态和 prompt 摘要；不会启动 harness，也不会修改 trigger 状态。
+- 新增中英文 i18n 文案，并保留 `PV03-P3-05A` 的只读历史复盘入口。
+
+#### Verification
+- `npm run lint`（frontend）
+- `npm run build`（frontend）
+- `go test -count=1 ./internal/app -run "TestHandleTriggerStart"`
+
+#### Current position
+- `PV03-P3-05A-B` 已完成；trigger 前端复盘已有历史列表和 dry-run 预览。
+- 下一步建议做 `PV03-P3-05C Trigger confirm 启动入口`。
+
+#### Secret handling
+- 预览只展示后端生成的脱敏任务候选和 prompt 摘要，未写入真实 API key、token、cookie、Bearer value 或 private value。
 
 ### 2026-05-27 - PV03-P3-05A Trigger History 面板
 #### Completed

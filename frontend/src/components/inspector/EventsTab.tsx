@@ -44,6 +44,24 @@ interface TriggerHistoryResponse {
   events?: TriggerEventData[]
 }
 
+interface TriggerTaskCandidate {
+  id?: string
+  title?: string
+  source?: string
+  event_type?: string
+  dedupe_key?: string
+  prompt?: string
+  summary?: Record<string, unknown>
+}
+
+interface TriggerStartPreviewResponse {
+  ok?: boolean
+  dry_run?: boolean
+  confirm?: boolean
+  task?: TriggerTaskCandidate
+  remote_write?: boolean
+}
+
 interface TaskRunData {
   run_id?: string
   status?: string
@@ -256,7 +274,22 @@ export default function EventsTab() {
 function TriggerHistoryPanel({ history, t }: { history: TriggerHistoryResponse; t: Translate }) {
   const summary = history.summary || {}
   const triggers = history.events || []
+  const [previewingId, setPreviewingId] = useState('')
+  const [preview, setPreview] = useState<TriggerStartPreviewResponse | null>(null)
   if ((summary.total || 0) === 0 && triggers.length === 0) return null
+
+  const previewTrigger = async (eventId: string) => {
+    if (!eventId || previewingId) return
+    setPreviewingId(eventId)
+    try {
+      const data = await api.post<TriggerStartPreviewResponse>('/triggers/start', { event_id: eventId, confirm: false })
+      setPreview(data)
+    } catch {
+      setPreview(null)
+    } finally {
+      setPreviewingId('')
+    }
+  }
 
   return (
     <div className="rounded p-2 space-y-2" style={{ background: 'var(--bg3)', border: '1px solid var(--border)' }}>
@@ -296,6 +329,17 @@ function TriggerHistoryPanel({ history, t }: { history: TriggerHistoryResponse; 
                     {trigger.received_at ? formatEventTime(trigger.received_at) : trigger.id}
                   </div>
                 </div>
+                {trigger.id && (
+                  <button
+                    type="button"
+                    onClick={() => void previewTrigger(trigger.id || '')}
+                    disabled={Boolean(previewingId)}
+                    className="shrink-0 rounded px-1.5 py-0.5 transition-opacity disabled:opacity-50 hover:opacity-80"
+                    style={{ background: 'var(--bg2)', color: 'var(--accent)', fontSize: '10px' }}
+                  >
+                    {previewingId === trigger.id ? t('events.trigger.previewing') : t('events.trigger.preview')}
+                  </button>
+                )}
               </div>
               {trigger.status_reason && (
                 <div className="leading-relaxed break-words" style={{ color: 'var(--orange)' }}>
@@ -307,8 +351,35 @@ function TriggerHistoryPanel({ history, t }: { history: TriggerHistoryResponse; 
                   {payloadSummaryText(trigger.payload_summary)}
                 </div>
               )}
+              {preview?.task?.id === trigger.id && <TriggerPreviewBlock preview={preview} t={t} />}
             </div>
           ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function TriggerPreviewBlock({ preview, t }: { preview: TriggerStartPreviewResponse | null; t: Translate }) {
+  const task = preview?.task
+  if (!task) return null
+
+  return (
+    <div className="pt-1 space-y-1" style={{ borderTop: '1px solid var(--border)' }}>
+      <div className="flex items-start gap-1.5">
+        <span className="shrink-0 rounded px-1 py-0.5" style={{ background: 'var(--bg2)', color: 'var(--green)', fontSize: '10px' }}>
+          {t('events.trigger.dryRun')}
+        </span>
+        <span className="min-w-0 flex-1 break-words" style={{ color: 'var(--text)' }}>
+          {task.title || t('events.trigger.task')}
+        </span>
+        <span className="shrink-0" style={{ color: preview?.remote_write ? 'var(--orange)' : 'var(--text2)', fontSize: '10px' }}>
+          {t('events.trigger.remoteWrite')}: {booleanLabel(Boolean(preview?.remote_write), t)}
+        </span>
+      </div>
+      {task.prompt && (
+        <div className="font-mono break-words" style={{ color: 'var(--text2)', fontSize: '10px' }}>
+          {t('events.trigger.prompt')}: {clampText(task.prompt, 220)}
         </div>
       )}
     </div>
@@ -639,6 +710,10 @@ function compactValue(value: unknown): string {
   if (Array.isArray(value)) return `[${value.length}]`
   if (value && typeof value === 'object') return '{...}'
   return ''
+}
+
+function clampText(value: string, maxLength: number) {
+  return value.length > maxLength ? `${value.slice(0, maxLength)}...` : value
 }
 
 function formatEventTime(value: string) {

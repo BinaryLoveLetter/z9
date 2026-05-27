@@ -89,4 +89,4 @@ P0 不是新功能，而是后续每轮优化前后的固定约束。
 
 ## 下一步建议
 
-当前统一 backlog 中 P1/P2 项已经收口，P3 第一轮编号项已完成；第二轮执行设计已经拆出 `PV03-P3-05` trigger 前端复盘、`PV03-P3-06` run-scoped diff 证据和 `PV03-P3-07` runner 生产路径灰度接管。`PV03-P3-05A Trigger History 面板` 已完成，下一轮建议做 `PV03-P3-05B Trigger dry-run 预览入口`，继续保持默认不执行真实任务。
+当前统一 backlog 中 P1/P2 项已经收口，P3 第一轮编号项已完成；第二轮执行设计已经拆出 `PV03-P3-05` trigger 前端复盘、`PV03-P3-06` run-scoped diff 证据和 `PV03-P3-07` runner 生产路径灰度接管。`PV03-P3-05A-B` 已完成，下一轮建议做 `PV03-P3-05C Trigger confirm 启动入口`，在明确确认后启动本地任务并引导用户回到 Run Details。
