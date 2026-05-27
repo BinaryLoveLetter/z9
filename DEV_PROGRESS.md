@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-28。
-- 当前阶段：v0.3 后续优化 P3 第十七轮已完成。
-- 最新完成：`PV03-P3-28D docs and progress closeout`，local runner smoke 已接入 release checklist 可选项。
+- 当前阶段：v0.3 后续优化 P3 第十八轮已完成。
+- 最新完成：`PV03-P3-29C script and docs closeout`，Health 面板选择 `local-runner-smoke` 的 browser smoke 已收口。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：当前没有已策划但未完成的 P3 第十七轮编号任务。
-- 下一步建议：补 Web Health 面板选择 `local-runner-smoke` 的 browser smoke，或增加 local runner 失败恢复 / retry 场景测试。
+- 当前剩余：当前没有已策划但未完成的 P3 第十八轮编号任务。
+- 下一步建议：增加 local runner 失败恢复 / retry 场景测试，或把更多 optional release smoke 的 UI 选择路径纳入同一浏览器 smoke。
 
 ## 当前计划进度
 
@@ -50,6 +50,36 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - PV03-P3-29C script and docs closeout
+#### Completed
+- 新增 `docs/P3_EIGHTEENTH_ROUND_DESIGN.md`，把第十八轮收束为 `PV03-P3-29A-C local runner smoke browser coverage`。
+- 更新统一 backlog 和文档索引，记录 P3 第一轮到第十八轮编号项已完成。
+- 更新当前进度状态，明确当前没有已策划但未完成的 P3 第十八轮编号任务。
+#### Verification
+- `node --check scripts/smoke-runner.mjs`
+- `npm run build`
+- `npm run smoke:release-local-runner`
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+#### Current position
+- P3 第十八轮 `PV03-P3-29A-C local runner smoke browser coverage` 已全部完成。
+- 下一步建议增加 local runner 失败恢复 / retry 场景测试，或把更多 optional release smoke 的 UI 选择路径纳入同一浏览器 smoke。
+#### Secret handling
+- 本轮只新增本地脱敏前端 release checklist fixture，不运行真实 local runner smoke，不连接真实 provider，不执行远端写入，不记录真实 API key、token、cookie、Bearer value、private value 或完整命令输出。
+
+### 2026-05-28 - PV03-P3-29A-B local runner smoke browser coverage
+#### Completed
+- `frontend/scripts/smoke-runner.mjs` 新增 `release-local-runner` 场景和 `/api/release/checklist` GET/POST 脱敏 fixture。
+- 新增 `npm run smoke:release-local-runner`，覆盖从左侧工具区进入诊断/Health 面板、点击 `Local runner smoke` 单项运行按钮、校验 POST body 只包含 `local-runner-smoke` 和状态回显。
+#### Verification
+- `node --check scripts/smoke-runner.mjs`
+- `npm run build`
+- `npm run smoke:release-local-runner`
+#### Current position
+- P3 第十八轮 `PV03-P3-29A-B` 已完成；剩余 `PV03-P3-29C script and docs closeout` 已在同轮完成。
+#### Secret handling
+- 本轮 fixture 只包含脱敏 release checklist 示例，不读取真实数据库、不运行真实检查、不记录真实凭据。
 
 ### 2026-05-28 - PV03-P3-28D docs and progress closeout
 #### Completed

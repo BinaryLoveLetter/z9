@@ -12,6 +12,7 @@ const SESSION_ID = 'p3-22a-smoke-session'
 const RUN_ID = 'p3-22a-smoke-run'
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const FRONTEND_DIR = resolve(SCRIPT_DIR, '..')
+const releasePostBodies = []
 
 const sessions = [
   {
@@ -192,7 +193,7 @@ const events = [
 ]
 
 async function main() {
-  if (!['skeleton', 'run-details', 'left-tree'].includes(SCENARIO)) {
+  if (!['skeleton', 'run-details', 'left-tree', 'release-local-runner'].includes(SCENARIO)) {
     throw new Error(`Unknown smoke scenario: ${SCENARIO}`)
   }
 
@@ -311,6 +312,9 @@ async function runSkeletonSmoke() {
     if (SCENARIO === 'left-tree') {
       await assertLeftTree(page)
     }
+    if (SCENARIO === 'release-local-runner') {
+      await assertReleaseLocalRunnerSmoke(page)
+    }
 
     if (consoleErrors.length > 0 || pageErrors.length > 0) {
       throw new Error(`Browser smoke errors:\nconsole=${JSON.stringify(consoleErrors)}\npage=${JSON.stringify(pageErrors)}`)
@@ -356,6 +360,27 @@ async function assertRunDetails(page) {
   await expectVisibleText(page, 'new smoke line')
 }
 
+async function assertReleaseLocalRunnerSmoke(page) {
+  step('open release checklist')
+  await page.getByRole('button', { name: '工具' }).click({ timeout: 10000 })
+  await page.getByRole('button', { name: '诊断' }).click({ timeout: 10000 })
+
+  step('assert local runner smoke row')
+  await expectVisibleText(page, 'Local runner smoke')
+  const row = page.locator('div.rounded').filter({ hasText: 'Local runner smoke' }).filter({ hasText: 'Run the explicit gated local runner Web smoke' }).first()
+  await row.getByRole('button', { name: '运行' }).click({ timeout: 10000 })
+
+  step('assert release POST payload')
+  await expectVisibleText(page, '通过')
+  const selected = releasePostBodies.find((body) => Array.isArray(body.ids) && body.ids.includes('local-runner-smoke'))
+  if (!selected) {
+    throw new Error(`release local runner smoke did not post selected id: ${JSON.stringify(releasePostBodies)}`)
+  }
+  if (selected.ids.length !== 1) {
+    throw new Error(`release local runner smoke posted extra ids: ${JSON.stringify(selected.ids)}`)
+  }
+}
+
 async function installRoutes(page) {
   await page.route('**/api/**', async (route) => {
     const request = route.request()
@@ -367,6 +392,17 @@ async function installRoutes(page) {
     if (method === 'POST' && path === '/status') return json(route, { ok: true })
     if (method === 'GET' && path === '/settings') return json(route, settingsResponse())
     if (method === 'POST' && path === '/settings') return json(route, { ok: true })
+    if (method === 'GET' && path === '/release/checklist') return json(route, releaseChecklistResponse())
+    if (method === 'POST' && path === '/release/checklist') {
+      let body = {}
+      try {
+        body = request.postDataJSON()
+      } catch {
+        body = {}
+      }
+      releasePostBodies.push(body)
+      return json(route, releaseChecklistResponse(body.ids))
+    }
     if (method === 'GET' && path === '/sessions') return json(route, sessions)
     if (method === 'GET' && path === '/session') return json(route, sessionResponse(url))
     if (method === 'DELETE' && path === '/session') return json(route, { ok: true })
@@ -413,6 +449,97 @@ function settingsResponse() {
     approval_mode: 'manual',
     auto_approve_safe: false,
     auto_run_heavy_validation: false,
+  }
+}
+
+function releaseChecklistResponse(selectedIds = []) {
+  const selected = Array.isArray(selectedIds) ? selectedIds : []
+  const runs = releaseRuns().map((run) => {
+    if (selected.includes(run.definition.id)) {
+      return {
+        ...run,
+        status: 'passed',
+        duration: 120000000,
+        summary: run.definition.id === 'local-runner-smoke'
+          ? 'local runner smoke passed\nTestWebStartLocalRunnerSmoke'
+          : 'ok',
+        started_at: '2026-05-28T00:02:00Z',
+        finished_at: '2026-05-28T00:02:01Z',
+      }
+    }
+    return run
+  })
+  return {
+    checklist: { runs },
+    preflight: releasePreflight(runs),
+  }
+}
+
+function releaseRuns() {
+  return [
+    releaseRun('go-build', 'Go build', 'Compile all Go packages.', true, 'passed', 'ok'),
+    releaseRun('secret-scan', 'Secret scan', 'Scan the current diff for key-like secrets and direct credential values.', true, 'passed', 'no secrets detected'),
+    releaseRun('local-runner-preflight', 'Local runner preflight', 'Check local runner readiness metadata without starting a task.', false, 'skipped', 'decision: not ready for default enable'),
+    releaseRun('local-runner-smoke', 'Local runner smoke', 'Run the explicit gated local runner Web smoke with redacted local test data.', false, 'pending', ''),
+    releaseRun('frontend-ui-smoke', 'Frontend UI smoke', 'Run optional local browser smoke checks for the React UI using redacted fixtures.', false, 'skipped', 'not selected'),
+  ]
+}
+
+function releaseRun(id, title, description, required, status, summary) {
+  return {
+    definition: {
+      id,
+      title,
+      kind: 'action',
+      description,
+      required,
+    },
+    status,
+    duration: status === 'pending' ? 0 : 1000000,
+    summary,
+  }
+}
+
+function releasePreflight(runs) {
+  const failed = runs.filter((run) => run.status === 'failed').map((run) => ({
+    id: run.definition.id,
+    title: run.definition.title,
+    required: run.definition.required,
+    status: run.status,
+    summary: run.summary,
+  }))
+  const requiredRuns = runs.filter((run) => run.definition.required)
+  const requiredStatus = requiredRuns.some((run) => run.status === 'failed') ? 'failed' : 'passed'
+  const checklistStatus = failed.length > 0 ? 'failed' : runs.some((run) => run.status === 'pending') ? 'pending' : 'passed'
+  return {
+    overall_status: requiredStatus === 'passed' ? 'ready' : 'blocked',
+    checklist_status: checklistStatus,
+    required_status: requiredStatus,
+    counts: runs.reduce((acc, run) => {
+      acc[run.status] = (acc[run.status] || 0) + 1
+      return acc
+    }, {}),
+    failed,
+    local_runner: {
+      id: 'local-runner-preflight',
+      title: 'Local runner preflight',
+      required: false,
+      status: 'skipped',
+      summary: 'decision: not ready for default enable',
+    },
+    cloud_runner: {
+      status: 'not_configured',
+      readiness_gate: 'not_configured',
+      remote_write: false,
+    },
+    secret_scan: {
+      id: 'secret-scan',
+      title: 'Secret scan',
+      required: true,
+      status: 'passed',
+      summary: 'no secrets detected',
+    },
+    recommended_next_action: 'continue local review',
   }
 }
 
