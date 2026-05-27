@@ -89,4 +89,4 @@ P0 不是新功能，而是后续每轮优化前后的固定约束。
 
 ## 下一步建议
 
-当前统一 backlog 中 P1/P2 项已经收口，P3 第一轮到第十二轮编号项已完成。第十三轮执行设计见 [`P3_THIRTEENTH_ROUND_DESIGN.md`](P3_THIRTEENTH_ROUND_DESIGN.md)，`PV03-P3-24A checklist optional definition`、`PV03-P3-24B action runner implementation` 和 `PV03-P3-24C API / preflight compatibility` 已完成。下一步建议做 `PV03-P3-24D docs and progress closeout`，收口前端 UI smoke 可选 release checklist 接入。
+当前统一 backlog 中 P1/P2 项已经收口，P3 第一轮到第十三轮编号项已完成。第十三轮执行设计见 [`P3_THIRTEENTH_ROUND_DESIGN.md`](P3_THIRTEENTH_ROUND_DESIGN.md)，`PV03-P3-24A-D 前端 UI smoke 的 release checklist 可选接入` 已收口。当前没有已策划但未完成的 P3 第十三轮编号任务；下一步建议先复盘是否进入新的 P3 第十四轮，或回到 P1 长期维护 backlog。
