@@ -30,7 +30,7 @@ P3 第八轮已经把 Run Details / audit export 的复盘摘要、阻断原因�
 | ID | 任务 | 完成标准 | 建议验证 |
 |---|---|---|---|
 | PV03-P3-20A | Run Details blocked groups browser smoke | 已完成。用真实浏览器打开本地 Web，构造带 validation/evidence/runner/cloud/handshake 阻断原因的 run，确认 Run Details 展示分组，不白屏、不泄露敏感信息 | Playwright 本地 browser smoke；后续仍跑 `npm run build` 做前端构建门禁 |
-| PV03-P3-20B | audit export download smoke | 通过浏览器或 HTTP 调用下载审计包，确认 `delivery_summary.priority_order`、cloud/handshake 摘要和旧关键字段存在，且不包含原始密钥、完整命令输出或完整 diff | `go test -count=1 ./internal/app -run "Test.*Audit.*Export"`；本地 HTTP smoke |
+| PV03-P3-20B | audit export download smoke | 已完成。通过 HTTP 下载路径确认 `delivery_summary.priority_order`、cloud/handshake 摘要和旧关键字段存在，且不包含原始密钥、完整命令输出或完整 diff | `go test -count=1 ./internal/app -run "Test.*Audit.*(Export|Compatibility|Summary)|TestHandleAuditExportReturnsRunAuditPackage|TestWebAuditDeliverySummaryPriorityOrderIncludesCloudHandshake"` |
 | PV03-P3-20C | smoke replay notes | 将第九轮 smoke 的复跑步骤、端口、临时数据边界和敏感信息检查记录到当前计划/进度文档，后续可直接复跑 | `git diff --check` |
 
 ## 暂不做
@@ -44,12 +44,21 @@ P3 第八轮已经把 Run Details / audit export 的复盘摘要、阻断原因�
 ## 推荐执行顺序
 
 1. `PV03-P3-20A`：已完成，Run Details 真实 UI 能看见新分组。
-2. `PV03-P3-20B`：再确认审计包下载路径和 JSON 字段稳定。
+2. `PV03-P3-20B`：已完成，审计包下载路径和 JSON 字段稳定。
 3. `PV03-P3-20C`：最后补复跑说明和进度记录。
 
 ## 第一轮建议切片
 
-下一步做 `PV03-P3-20B audit export download smoke`。`PV03-P3-20A` 已用 `127.0.0.1:5177` 本地 Web、Playwright 临时脚本和拦截的 `/api/*` fixture 验证通过；页面断言覆盖 `smoke final report`、`阻断原因`、`validation failed`、`timeline, diff_summary`、`runner_execution_not_enabled`、`missing_provider`、`timeout` 等文本，并检查页面正文未命中常见密钥模式。
+下一步做 `PV03-P3-20C smoke replay notes`。`PV03-P3-20A` 已用 `127.0.0.1:5177` 本地 Web、Playwright 临时脚本和拦截的 `/api/*` fixture 验证通过；`PV03-P3-20B` 已用 HTTP 下载测试验证 `delivery_summary.priority_order`、runner fallback、cloud blocked、handshake unavailable 和脱敏边界。
+
+## 20B 复跑记录
+
+- 入口：`/api/audit/export?session_id=<session_id>&run_id=<run_id>`。
+- 临时数据：在本地测试数据库写入 `task.run`、`run.report`、timeline artifact、diff_summary artifact 和另一个 run 的隔离事件。
+- 关键字段：断言 `delivery_summary.priority_order`、`runner_mode`、`fallback_to`、`fallback_reason`、`cloud_status`、`cloud_readiness_gate`、`handshake_status`、`handshake_reason`、`handshake_next_action` 存在且值稳定。
+- 兼容字段：断言 `summary`、`task_run`、`final_report`、`diff_summary`、`security` 等旧关键字段仍存在。
+- 敏感边界：断言响应 JSON 不包含测试密钥占位值、完整命令输出、完整 diff、原始 `raw_output`、`full_diff` 或 diff lines。
+- 复跑命令：`go test -count=1 ./internal/app -run "Test.*Audit.*(Export|Compatibility|Summary)|TestHandleAuditExportReturnsRunAuditPackage|TestWebAuditDeliverySummaryPriorityOrderIncludesCloudHandshake"`。
 
 ## 20A 复跑记录
 

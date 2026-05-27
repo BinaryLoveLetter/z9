@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-28。
 - 当前阶段：v0.3 后续优化 P3 第九轮执行阶段。
-- 最新完成：`PV03-P3-20A Run Details blocked groups browser smoke`，真实浏览器已验证阻断原因分组可见且未发现敏感信息泄露。
+- 最新完成：`PV03-P3-20B audit export download smoke`，HTTP 下载响应已验证审计包字段稳定且未发现敏感信息泄露。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第九轮剩余 `PV03-P3-20B audit export download smoke`、`PV03-P3-20C smoke replay notes`。
-- 下一步建议：继续做 `PV03-P3-20B audit export download smoke`，确认导出的审计包 JSON 字段稳定且不包含原始密钥、完整命令输出或完整 diff。
+- 当前剩余：P3 第九轮剩余 `PV03-P3-20C smoke replay notes`。
+- 下一步建议：继续做 `PV03-P3-20C smoke replay notes`，把第九轮 20A/20B 的复跑步骤、端口、临时数据边界和敏感信息检查整理成最终闭环记录。
 
 ## 当前计划进度
 
@@ -50,6 +50,23 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - PV03-P3-20B audit export download smoke
+#### Completed
+- 补强 `internal/app/web_audit_export_test.go` 的 HTTP 下载路径 fixture，在 `/api/audit/export` 响应中加入 cloud blocked 和 handshake unavailable 数据。
+- 验证下载响应的 `delivery_summary.priority_order` 保持固定顺序，并包含 runner fallback、cloud status、cloud readiness gate、handshake status/reason/next action。
+- 验证 `final_report.cloud_runner` 保留脱敏 cloud/handshake 摘要且 `remote_write=false`，不包含真实 provider 调用或远端写入。
+- 保留原有导出安全断言：响应 JSON 不包含原始密钥、完整命令输出、完整 diff、原始 `raw_output`、`full_diff` 或 diff lines。
+
+#### Verification
+- `go test -count=1 ./internal/app -run "Test.*Audit.*(Export|Compatibility|Summary)|TestHandleAuditExportReturnsRunAuditPackage|TestWebAuditDeliverySummaryPriorityOrderIncludesCloudHandshake"`
+
+#### Current position
+- P3 第九轮 `PV03-P3-20A-B` 已完成。
+- 第九轮剩余编号切片为 `PV03-P3-20C smoke replay notes`。
+
+#### Secret handling
+- 本轮只新增本地测试 fixture 和中文进度记录；fixture 使用显式测试占位值验证脱敏，不记录真实 API key、token、cookie、Bearer value、private value、环境变量值、完整命令输出或完整 diff。
 
 ### 2026-05-28 - PV03-P3-20A Run Details blocked groups browser smoke
 #### Completed

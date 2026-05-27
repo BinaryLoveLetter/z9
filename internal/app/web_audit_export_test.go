@@ -446,6 +446,18 @@ func TestHandleAuditExportReturnsRunAuditPackage(t *testing.T) {
 				"fallback_reason":             "runner_execution_not_enabled",
 				"environment_package_version": 1,
 			},
+			"cloud_runner": map[string]any{
+				"status":                "blocked",
+				"readiness_gate":        "blocked",
+				"missing":               []string{"missing_provider"},
+				"blocked_reasons":       []string{"missing_provider"},
+				"next_action":           "complete cloud runner metadata",
+				"handshake_status":      "unavailable",
+				"handshake_reason":      "timeout",
+				"handshake_message":     "provider handshake timed out",
+				"handshake_next_action": "retry handshake later",
+				"remote_write":          false,
+			},
 		},
 	}); err != nil {
 		t.Fatalf("append report event: %v", err)
@@ -522,12 +534,24 @@ func TestHandleAuditExportReturnsRunAuditPackage(t *testing.T) {
 		got.Export.DeliverySummary.RunnerMode != "legacy_harness" ||
 		got.Export.DeliverySummary.FallbackTo != "web_harness" ||
 		got.Export.DeliverySummary.FallbackReason != "runner_execution_not_enabled" ||
+		got.Export.DeliverySummary.CloudStatus != "blocked" ||
+		got.Export.DeliverySummary.CloudReadinessGate != "blocked" ||
+		got.Export.DeliverySummary.HandshakeStatus != "unavailable" ||
+		got.Export.DeliverySummary.HandshakeReason != "timeout" ||
+		got.Export.DeliverySummary.HandshakeNextAction != "retry handshake later" ||
 		got.Export.DeliverySummary.DiffFiles != 1 {
 		t.Fatalf("delivery summary missing from download: %#v", got.Export.DeliverySummary)
+	}
+	if !equalAuditStringSlices(got.Export.DeliverySummary.PriorityOrder, webAuditDeliveryPriorityOrder()) {
+		t.Fatalf("delivery priority order missing from download: %#v", got.Export.DeliverySummary.PriorityOrder)
 	}
 	runnerPlan, _ := got.Export.FinalReport["runner_plan"].(map[string]any)
 	if runnerPlan["fallback_to"] != "web_harness" || runnerPlan["fallback_reason"] != "runner_execution_not_enabled" {
 		t.Fatalf("runner fallback missing from final report: %#v", got.Export.FinalReport)
+	}
+	cloudRunner, _ := got.Export.FinalReport["cloud_runner"].(map[string]any)
+	if cloudRunner["status"] != "blocked" || cloudRunner["readiness_gate"] != "blocked" || cloudRunner["handshake_status"] != "unavailable" || cloudRunner["handshake_reason"] != "timeout" || cloudRunner["handshake_next_action"] != "retry handshake later" || cloudRunner["remote_write"] != false {
+		t.Fatalf("cloud handshake missing from final report: %#v", got.Export.FinalReport)
 	}
 	encoded, err := json.Marshal(got)
 	if err != nil {

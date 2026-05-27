@@ -89,4 +89,4 @@ P0 不是新功能，而是后续每轮优化前后的固定约束。
 
 ## 下一步建议
 
-当前统一 backlog 中 P1/P2 项已经收口，P3 第一轮到第八轮编号项已完成。第九轮执行设计见 [`P3_NINTH_ROUND_DESIGN.md`](P3_NINTH_ROUND_DESIGN.md)。`PV03-P3-20A Run Details blocked groups browser smoke` 已完成，下一步建议做 `PV03-P3-20B audit export download smoke`，确认导出的审计包 JSON 字段稳定且不包含原始密钥、完整命令输出或完整 diff。
+当前统一 backlog 中 P1/P2 项已经收口，P3 第一轮到第八轮编号项已完成。第九轮执行设计见 [`P3_NINTH_ROUND_DESIGN.md`](P3_NINTH_ROUND_DESIGN.md)。`PV03-P3-20A Run Details blocked groups browser smoke` 和 `PV03-P3-20B audit export download smoke` 已完成，下一步建议做 `PV03-P3-20C smoke replay notes`，把本轮浏览器 smoke、HTTP 下载 smoke、临时数据边界和敏感信息检查整理成最终闭环记录。
