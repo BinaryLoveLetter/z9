@@ -89,4 +89,4 @@ P0 不是新功能，而是后续每轮优化前后的固定约束。
 
 ## 下一步建议
 
-当前统一 backlog 中 P1/P2 项已经收口，P3 第一轮到第十二轮编号项已完成。第十三轮执行设计见 [`P3_THIRTEENTH_ROUND_DESIGN.md`](P3_THIRTEENTH_ROUND_DESIGN.md)，下一步建议做 `PV03-P3-24A checklist optional definition`，先把第十一轮前端 UI smoke 接入 release checklist 的可选定义，不改变默认 required 门禁。
+当前统一 backlog 中 P1/P2 项已经收口，P3 第一轮到第十二轮编号项已完成。第十三轮执行设计见 [`P3_THIRTEENTH_ROUND_DESIGN.md`](P3_THIRTEENTH_ROUND_DESIGN.md)，`PV03-P3-24A checklist optional definition` 已完成。下一步建议做 `PV03-P3-24B action runner implementation`，只在用户显式选择 `frontend-ui-smoke` 时运行第十一轮前端 UI smoke。

@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-28。
 - 当前阶段：v0.3 后续优化 P3 第十三轮执行设计完成。
-- 最新完成：P3 第十三轮执行设计，已把后续方向收敛为 `PV03-P3-24A-D 前端 UI smoke 的 release checklist 可选接入`。
+- 最新完成：`PV03-P3-24A checklist optional definition`，`frontend-ui-smoke` 可选 release checklist 定义已接入。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第十三轮剩余 `PV03-P3-24A-D`。
-- 下一步建议：继续做 `PV03-P3-24A checklist optional definition`，先新增 `frontend-ui-smoke` 可选 release checklist 定义，不改变默认 required 门禁。
+- 当前剩余：P3 第十三轮剩余 `PV03-P3-24B-D`。
+- 下一步建议：继续做 `PV03-P3-24B action runner implementation`，只在用户显式选择 `frontend-ui-smoke` 时运行第十一轮前端 UI smoke。
 
 ## 当前计划进度
 
@@ -50,6 +50,25 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - PV03-P3-24A checklist optional definition
+#### Completed
+- `internal/release.DefaultDefinitions` 新增 `frontend-ui-smoke` optional action 定义，描述为使用脱敏 fixture 运行本地 React UI browser smoke。
+- 补充 release definition 测试，确认 `frontend-ui-smoke` 是 optional action，且不暴露 shell command。
+- 补充当前 preflight 覆盖和 Web checklist GET 测试，确认 API 能看到该项且 `required=false`。
+- 更新 `docs/P3_THIRTEENTH_ROUND_DESIGN.md` 和统一 backlog，把 24A 标记为已完成，并把下一步收敛到 `PV03-P3-24B action runner implementation`。
+
+#### Verification
+- `go test -count=1 ./internal/release ./internal/app -run "Test.*Checklist|TestHandleReleaseChecklistGetCoversCurrentPreflight"`
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+
+#### Current position
+- P3 第十三轮 `PV03-P3-24A` 已完成。
+- 第十三轮剩余编号切片为 `PV03-P3-24B-D`，下一步建议做 `PV03-P3-24B action runner implementation`。
+
+#### Secret handling
+- 本轮只新增 optional checklist 元数据和测试，不运行真实 provider，不执行远端写入，不记录真实 API key、token、cookie、Bearer value、private value、环境变量值、完整命令输出或完整 diff。
 
 ### 2026-05-28 - P3 第十三轮执行设计
 #### Completed

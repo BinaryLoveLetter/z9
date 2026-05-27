@@ -106,6 +106,19 @@ func TestDefaultDefinitionsIncludeLocalRunnerPreflight(t *testing.T) {
 	}
 }
 
+func TestDefaultDefinitionsIncludeFrontendUISmoke(t *testing.T) {
+	def := findDefinition(DefaultDefinitions(), "frontend-ui-smoke")
+	if def == nil {
+		t.Fatal("frontend-ui-smoke definition missing")
+	}
+	if def.Kind != KindAction || def.Required {
+		t.Fatalf("frontend-ui-smoke should be an optional action check: %+v", def)
+	}
+	if def.Command != "" {
+		t.Fatalf("frontend-ui-smoke should not expose a shell command: %+v", def)
+	}
+}
+
 func TestDefaultDefinitionsCoverCurrentReleasePreflight(t *testing.T) {
 	defs := DefaultDefinitions()
 	for _, id := range currentReleasePreflightCheckIDs() {
@@ -118,6 +131,9 @@ func TestDefaultDefinitionsCoverCurrentReleasePreflight(t *testing.T) {
 	}
 	if def := findDefinition(defs, "web-vision-smoke"); def == nil || def.Required {
 		t.Fatalf("web-vision-smoke should stay optional for current preflight: %+v", def)
+	}
+	if def := findDefinition(defs, "frontend-ui-smoke"); def == nil || def.Required {
+		t.Fatalf("frontend-ui-smoke should stay optional for current preflight: %+v", def)
 	}
 }
 
@@ -155,6 +171,7 @@ func currentReleasePreflightCheckIDs() []string {
 		"web-http-smoke",
 		"local-runner-preflight",
 		"web-vision-smoke",
+		"frontend-ui-smoke",
 	}
 }
 

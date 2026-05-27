@@ -146,6 +146,7 @@ func TestHandleReleaseChecklistGetCoversCurrentPreflight(t *testing.T) {
 		"web-http-smoke",
 		"local-runner-preflight",
 		"web-vision-smoke",
+		"frontend-ui-smoke",
 	} {
 		if _, ok := byID[id]; !ok {
 			t.Fatalf("release checklist API missing current preflight check %q", id)
@@ -156,6 +157,9 @@ func TestHandleReleaseChecklistGetCoversCurrentPreflight(t *testing.T) {
 	}
 	if byID["web-vision-smoke"] {
 		t.Fatalf("web-vision-smoke should remain optional in API response")
+	}
+	if byID["frontend-ui-smoke"] {
+		t.Fatalf("frontend-ui-smoke should remain optional in API response")
 	}
 }
 
