@@ -52,11 +52,13 @@ func TestWebAuditExportFromEventsBuildsSafeSchema(t *testing.T) {
 				"cloud_runner": map[string]any{
 					"target_kind":       "cloud",
 					"execution_mode":    "dry_run",
-					"status":            "not_configured",
+					"status":            "blocked",
 					"remote_write":      false,
-					"missing":           []string{"cloud_runner_disabled"},
-					"permission_status": "not_required",
-					"next_action":       "keep local execution",
+					"missing":           []string{"missing_provider"},
+					"blocked_reasons":   []string{"missing_provider"},
+					"readiness_gate":    "blocked",
+					"permission_status": "metadata_only",
+					"next_action":       "complete cloud runner metadata",
 				},
 				"trigger_event": map[string]any{
 					"id":                     "trigger-1",
@@ -156,7 +158,7 @@ func TestWebAuditExportFromEventsBuildsSafeSchema(t *testing.T) {
 		t.Fatalf("runner plan missing from export: %#v", export.FinalReport)
 	}
 	cloudRunner, _ := export.FinalReport["cloud_runner"].(map[string]any)
-	if cloudRunner["status"] != "not_configured" || cloudRunner["remote_write"] != false || !containsAnyString(cloudRunner["missing"], "cloud_runner_disabled") {
+	if cloudRunner["status"] != "blocked" || cloudRunner["readiness_gate"] != "blocked" || cloudRunner["remote_write"] != false || !containsAnyString(cloudRunner["blocked_reasons"], "missing_provider") {
 		t.Fatalf("cloud runner audit missing from export: %#v", export.FinalReport)
 	}
 	triggerEvent, _ := export.FinalReport["trigger_event"].(map[string]any)

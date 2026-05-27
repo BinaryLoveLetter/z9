@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-28。
 - 当前阶段：v0.3 后续优化 P3 第五轮规划阶段。
-- 最新完成：`PV03-P3-15B` cloud adapter contract design；新增 provider adapter 接入前最小契约文档。
+- 最新完成：`PV03-P3-15C` cloud blocked audit hardening；blocked 原因已进入 Run Details 数据源 final report 和 audit export。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第五轮计划项 `PV03-P3-15C`。
-- 下一步建议：进入 `PV03-P3-15C cloud blocked audit hardening`，让 blocked 原因在 Run Details 和 audit export 中更稳定可复盘。
+- 当前剩余：P3 第五轮编号项已全部完成。
+- 下一步建议：先复盘剩余长期方向，再决定是否进入 P3 第六轮设计。
 
 ## 当前计划进度
 
@@ -50,6 +50,24 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - PV03-P3-15C cloud blocked audit hardening
+#### Completed
+- cloud runner 审计摘要新增 `readiness_gate`，将 `not_configured` 映射为 skipped、`blocked` 映射为 blocked、`dry_run_ready` 映射为 ready。
+- 当 cloud runner blocked 时，Run Details 数据源 final report 和 audit export 会保留脱敏 `blocked_reasons`，便于复盘缺失 provider、endpoint、workspace template 或 required env names。
+- 保持 `remote_write=false`，不连接真实 cloud provider，不上传代码、diff、shell 输出、审计包或凭据。
+
+#### Verification
+- `go test -count=1 ./internal/app -run "Test.*Cloud.*Audit|TestWebAuditExport|TestWebFinalReportIncludesCloudRunner"`
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+
+#### Current position
+- P3 第五轮 `PV03-P3-14A-C`、`PV03-P3-15A-C` 和 `PV03-P3-16A-C` 已全部完成。
+- 下一步建议先复盘剩余长期方向，再决定是否进入 P3 第六轮设计。
+
+#### Secret handling
+- 本轮只新增脱敏 readiness gate 和 blocked reasons 字段，不记录真实 API key、token、cookie、Bearer value、private value 或环境变量值。
 
 ### 2026-05-28 - PV03-P3-15B cloud adapter contract design
 #### Completed

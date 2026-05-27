@@ -200,6 +200,32 @@ func TestWebFinalReportIncludesCloudRunnerUnavailableAudit(t *testing.T) {
 	}
 }
 
+func TestWebFinalReportIncludesCloudRunnerBlockedReadinessGate(t *testing.T) {
+	evt := webFinalReportEvent(&pollRequest{
+		runID:     "run-1",
+		sessionID: "session-1",
+		metadata: map[string]any{
+			"capability_plan": buildWebCapabilityPlan(webCapabilityPlanContext{
+				message:    "运行 cloud runner dry-run",
+				workingDir: t.TempDir(),
+				cloudRunner: config.CloudRunnerConfig{
+					Enabled: true,
+					Timeout: "20m",
+				},
+			}),
+		},
+	}, "done", release.Checklist{}, 0, "")
+	data, _ := evt["data"].(map[string]any)
+	cloudRunner, _ := data["cloud_runner"].(map[string]any)
+
+	if cloudRunner["status"] != "blocked" || cloudRunner["readiness_gate"] != "blocked" {
+		t.Fatalf("cloud runner blocked readiness missing: %#v", cloudRunner)
+	}
+	if !containsAnyString(cloudRunner["blocked_reasons"], "missing_provider") {
+		t.Fatalf("cloud runner blocked reasons missing: %#v", cloudRunner)
+	}
+}
+
 func TestHandleCapabilityPlan(t *testing.T) {
 	dir := t.TempDir()
 	srv := &webServer{cfg: &config.Config{WorkingDir: dir}}

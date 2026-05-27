@@ -310,11 +310,17 @@ func webCloudRunnerPlanAuditMap(plan webCloudRunnerPlan) map[string]any {
 		}
 	}
 	out["remote_write"] = plan.RemoteWrite
+	if gate := webCloudRunnerReadinessGateStatus(plan.Status); gate != "" {
+		out["readiness_gate"] = gate
+	}
 	if required := webAuditStringList(plan.RequiredEnv, webAuditValidationLimit, 120); len(required) > 0 {
 		out["required_env"] = required
 	}
 	if missing := webAuditStringList(plan.Missing, webAuditValidationLimit, 120); len(missing) > 0 {
 		out["missing"] = missing
+		if webCloudRunnerReadinessGateStatus(plan.Status) == "blocked" {
+			out["blocked_reasons"] = append([]string(nil), missing...)
+		}
 	}
 	return out
 }
@@ -336,15 +342,34 @@ func webCloudRunnerPlanAuditFromAny(raw any) map[string]any {
 		if remoteWrite, ok := plan["remote_write"].(bool); ok {
 			out["remote_write"] = remoteWrite
 		}
+		if gate := webCloudRunnerReadinessGateStatus(webAuditSafeString(plan["status"], 80)); gate != "" {
+			out["readiness_gate"] = gate
+		}
 		if required := webAuditStringList(plan["required_env"], webAuditValidationLimit, 120); len(required) > 0 {
 			out["required_env"] = required
 		}
 		if missing := webAuditStringList(plan["missing"], webAuditValidationLimit, 120); len(missing) > 0 {
 			out["missing"] = missing
+			if webCloudRunnerReadinessGateStatus(webAuditSafeString(plan["status"], 80)) == "blocked" {
+				out["blocked_reasons"] = append([]string(nil), missing...)
+			}
 		}
 		return out
 	default:
 		return nil
+	}
+}
+
+func webCloudRunnerReadinessGateStatus(status string) string {
+	switch strings.TrimSpace(status) {
+	case "not_configured":
+		return "skipped"
+	case "blocked":
+		return "blocked"
+	case "dry_run_ready":
+		return "ready"
+	default:
+		return ""
 	}
 }
 
