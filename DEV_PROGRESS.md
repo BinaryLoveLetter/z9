@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-28。
 - 当前阶段：v0.3 后续优化 P3 第十轮执行设计阶段。
-- 最新完成：P3 第十轮执行设计，`PV03-P3-21A-C` 已完成策划，等待按小切片实现。
+- 最新完成：`PV03-P3-21A LeftTree session row button structure`，会话行 button 嵌套 button 的 React console error 已修复。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第十轮剩余 `PV03-P3-21A LeftTree session row button structure`、`PV03-P3-21B Run Details smoke regression`、`PV03-P3-21C docs and progress closeout`。
-- 下一步建议：先做 `PV03-P3-21A LeftTree session row button structure`，修复第九轮 browser smoke 暴露的 `button` 嵌套 `button` React console error。
+- 当前剩余：P3 第十轮剩余 `PV03-P3-21B Run Details smoke regression`、`PV03-P3-21C docs and progress closeout`。
+- 下一步建议：继续做 `PV03-P3-21B Run Details smoke regression`，复跑第九轮 20A browser smoke，确认 Run Details 分组仍可见且不再出现 button 嵌套 console error。
 
 ## 当前计划进度
 
@@ -50,6 +50,23 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - PV03-P3-21A LeftTree session row button structure
+#### Completed
+- 修复 `frontend/src/components/layout/LeftTree.tsx` 会话列表的无效 HTML 结构：会话行外层从 button 改为普通容器，主会话 button、归档 button 和删除 button 保持为兄弟节点。
+- 保持原行为不变：点击会话仍调用 `setCurrentSession`，归档和删除按钮仍阻止事件冒泡并执行原动作。
+- 本地 browser smoke 使用脱敏 session fixture 验证点击会话成功，`console.error` 和 `pageerror` 为空。
+
+#### Verification
+- `npm run build`（frontend）
+- Playwright browser smoke：打开 `127.0.0.1:5177`，拦截本地 `/api/*`，点击 `P3-21A LeftTree smoke` 会话，确认无 button 嵌套 console error。
+
+#### Current position
+- P3 第十轮 `PV03-P3-21A` 已完成。
+- 第十轮剩余编号切片为 `PV03-P3-21B-C`，下一步建议做 `PV03-P3-21B Run Details smoke regression`。
+
+#### Secret handling
+- 本轮只使用本地脱敏 smoke fixture，不记录真实 API key、token、cookie、Bearer value、private value、环境变量值、完整命令输出或完整 diff。
 
 ### 2026-05-28 - P3 第十轮执行设计
 #### Completed

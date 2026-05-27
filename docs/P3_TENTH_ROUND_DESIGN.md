@@ -24,7 +24,7 @@ P3 第九轮完成了 Run Details / audit export 的真实浏览器和 HTTP smok
 
 | ID | 任务 | 完成标准 | 建议验证 |
 |---|---|---|---|
-| PV03-P3-21A | LeftTree session row button structure | 会话行不再产生 button 嵌套 button；点击会话、归档和删除入口行为保持 | `npm run build`；浏览器 smoke 检查 console |
+| PV03-P3-21A | LeftTree session row button structure | 已完成。会话行不再产生 button 嵌套 button；点击会话、归档和删除入口行为保持 | `npm run build`；浏览器 smoke 检查 console |
 | PV03-P3-21B | Run Details smoke regression | 复跑第九轮 20A 的本地 browser smoke，确认 Run Details 分组仍可见，且不再出现 button 嵌套 console error | Playwright 本地 browser smoke |
 | PV03-P3-21C | docs and progress closeout | 记录第十轮修复范围、验证命令、已知限制和下一步建议 | `git diff --check` |
 
@@ -37,10 +37,17 @@ P3 第九轮完成了 Run Details / audit export 的真实浏览器和 HTTP smok
 
 ## 推荐执行顺序
 
-1. `PV03-P3-21A`：先修复真实 console error 的 DOM 结构。
+1. `PV03-P3-21A`：已完成，真实 console error 的 DOM 结构已修复。
 2. `PV03-P3-21B`：再复跑第九轮 browser smoke，确认没有 UI 回归。
 3. `PV03-P3-21C`：最后更新计划、进度和索引。
 
 ## 第一轮建议切片
 
-先做 `PV03-P3-21A LeftTree session row button structure`。这是第九轮 smoke 暴露出来的直接问题，改动小、验证明确，能让后续浏览器 smoke 的 console 信号更干净。
+下一步做 `PV03-P3-21B Run Details smoke regression`。`PV03-P3-21A` 已把会话行外层从 button 调整为普通容器，保留会话主 button、归档 button 和删除 button 为兄弟节点；本地 browser smoke 已确认 console errors 为空。
+
+## 21A 复跑记录
+
+- 构建：在 `frontend/` 下运行 `npm run build`。
+- 浏览器：启动 `npm run dev -- --host 127.0.0.1 --port 5177`，用 Playwright 打开 `http://127.0.0.1:5177/`。
+- 临时数据：拦截 `/api/sessions` 返回一个本地 smoke 会话，拦截 `/api/session`、`/api/settings`、`/api/workspace/tree` 等本地请求，全部使用脱敏 fixture。
+- 断言：点击 `P3-21A LeftTree smoke` 会话成功；浏览器 `console.error` 和 `pageerror` 为空，不再出现 button 嵌套 button 的 React 提示。
