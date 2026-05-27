@@ -2,12 +2,12 @@
 
 ## 当前状态
 
-- 当前日期：2026-05-27。
+- 当前日期：2026-05-28。
 - 当前阶段：v0.3 后续优化 P3 第三轮执行阶段。
-- 最新完成：`PV03-P3-10C` 交付摘要下载兼容；audit JSON 下载保留旧字段并包含交付摘要，同时确认不导出完整 diff、原始 shell 输出或敏感值。
+- 最新完成：`PV03-P3-09A` Trigger retry dry-run；失败或跳过的 trigger 可重新预览任务候选，并保留原状态和失败原因。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第三轮还剩 `PV03-P3-09A-C`。
-- 下一步建议：进入 `PV03-P3-09A Trigger retry dry-run`，先补失败/跳过 trigger 的重试预览能力。
+- 当前剩余：P3 第三轮还剩 `PV03-P3-09B-C`。
+- 下一步建议：进入 `PV03-P3-09B Trigger retry confirm`，让用户确认后可基于失败事件重新启动本地任务并记录 retry metadata。
 
 ## 当前计划进度
 
@@ -50,6 +50,23 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - PV03-P3-09A Trigger retry dry-run
+#### Completed
+- `/api/triggers/start` 对 `failed` / `skipped` trigger 的 dry-run 响应新增 `retry`、`original_status` 和 `original_status_reason`。
+- dry-run 继续返回任务候选和原始脱敏 payload 摘要，不启动 harness，也不修改 trigger 事件状态。
+- 新增回归测试覆盖失败 trigger 的重试预览，确认 dedupe key、失败原因和任务上下文保留。
+
+#### Verification
+- `go test -count=1 ./internal/app -run "TestHandleTriggerStart"`
+- `git diff --check`
+
+#### Current position
+- `PV03-P3-09A` 已完成；失败 trigger 已有可复盘的重新 dry-run 入口。
+- 下一步建议做 `PV03-P3-09B Trigger retry confirm`。
+
+#### Secret handling
+- 本轮只处理 trigger 元数据和脱敏 payload 摘要，不记录真实 API key、token、cookie、Bearer value 或 private value。
 
 ### 2026-05-27 - PV03-P3-10C 交付摘要下载兼容
 #### Completed

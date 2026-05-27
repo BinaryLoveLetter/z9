@@ -103,6 +103,63 @@ func TestHandleTriggerStartConfirmFalseDoesNotRunHarness(t *testing.T) {
 	}
 }
 
+func TestHandleTriggerStartDryRunSupportsRetryableFailedEvent(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("Connect failed: %v", err)
+	}
+	defer database.Close()
+	event := &types.TriggerEvent{
+		Source:         "github",
+		EventType:      "issues.opened",
+		DedupeKey:      "issue-10",
+		PayloadSummary: map[string]any{"title": "retry failed trigger"},
+		Status:         types.TriggerEventFailed,
+		StatusReason:   "previous dry-run failed",
+	}
+	if err := database.SaveTriggerEvent(event); err != nil {
+		t.Fatalf("SaveTriggerEvent failed: %v", err)
+	}
+
+	srv := &webServer{app: &App{DB: database}}
+	req := httptest.NewRequest(http.MethodPost, "/api/triggers/start", strings.NewReader(`{"event_id":"`+event.ID+`","confirm":false}`))
+	rr := httptest.NewRecorder()
+
+	srv.handleTriggerStart(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+	var got struct {
+		OK                   bool                     `json:"ok"`
+		DryRun               bool                     `json:"dry_run"`
+		Retry                bool                     `json:"retry"`
+		OriginalStatus       types.TriggerEventStatus `json:"original_status"`
+		OriginalStatusReason string                   `json:"original_status_reason"`
+		Task                 struct {
+			ID        string `json:"id"`
+			DedupeKey string `json:"dedupe_key"`
+			Prompt    string `json:"prompt"`
+		} `json:"task"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if !got.OK || !got.DryRun || !got.Retry || got.OriginalStatus != types.TriggerEventFailed || got.OriginalStatusReason != "previous dry-run failed" {
+		t.Fatalf("unexpected retry dry-run response: %#v", got)
+	}
+	if got.Task.ID != event.ID || got.Task.DedupeKey != "issue-10" || !strings.Contains(got.Task.Prompt, "retry failed trigger") {
+		t.Fatalf("task candidate missing original event context: %#v", got.Task)
+	}
+	unchanged, err := database.GetTriggerEvent(event.ID)
+	if err != nil {
+		t.Fatalf("GetTriggerEvent failed: %v", err)
+	}
+	if unchanged.Status != types.TriggerEventFailed || unchanged.StatusReason != "previous dry-run failed" {
+		t.Fatalf("retry dry-run should not mutate event: %#v", unchanged)
+	}
+}
+
 func TestHandleTriggerStartConfirmDelegatesToStartFlow(t *testing.T) {
 	database, err := db.Connect(t.TempDir())
 	if err != nil {

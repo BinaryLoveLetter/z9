@@ -49,13 +49,21 @@ func (s *webServer) handleTriggerStart(w http.ResponseWriter, r *http.Request) {
 	}
 	task := triggerTaskForStart(*event)
 	if !body.Confirm {
-		webJSON(w, http.StatusOK, map[string]any{
+		resp := map[string]any{
 			"ok":           true,
 			"dry_run":      true,
 			"confirm":      false,
 			"task":         task,
 			"remote_write": false,
-		})
+		}
+		if triggerEventRetryable(event.Status) {
+			resp["retry"] = true
+			resp["original_status"] = event.Status
+			if reason := strings.TrimSpace(event.StatusReason); reason != "" {
+				resp["original_status_reason"] = truncateForWebEvent(webRuntimeLogMessage(reason), 220)
+			}
+		}
+		webJSON(w, http.StatusOK, resp)
 		return
 	}
 	resp, err := s.startWebRun(r.Context(), webStartRequest{
@@ -88,6 +96,10 @@ func (s *webServer) handleTriggerStart(w http.ResponseWriter, r *http.Request) {
 		"task":         task,
 		"remote_write": false,
 	})
+}
+
+func triggerEventRetryable(status types.TriggerEventStatus) bool {
+	return status == types.TriggerEventFailed || status == types.TriggerEventSkipped
 }
 
 func triggerTaskForStart(event types.TriggerEvent) triggerTaskCandidate {
