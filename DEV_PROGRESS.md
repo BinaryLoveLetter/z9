@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-27。
 - 当前阶段：v0.3 后续优化 P3 第二轮执行阶段。
-- 最新完成：`PV03-P3-06B` Web run 结束时生成 diff artifact；final report 阶段现在会落地任务级 `diff_summary` 证据。
+- 最新完成：`PV03-P3-06C` Run Details 展示 diff artifact；前端现在会优先展示任务级 `diff_summary` 文件摘要。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：第二轮还剩 `PV03-P3-06C` 和 `PV03-P3-07A-C`。
-- 下一步建议：进入 `PV03-P3-06C Run Details 展示 diff artifact`，让前端优先展示任务级 diff 证据。
+- 当前剩余：第二轮还剩 `PV03-P3-07A-C`。
+- 下一步建议：进入 `PV03-P3-07A Web start runner plan`，先记录 runner plan，不改变默认执行路径。
 
 ## 当前计划进度
 
@@ -50,6 +50,23 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - PV03-P3-06C Run Details 展示 diff artifact
+#### Completed
+- `EventsTab` 现在会识别 `run.artifact` 中的 `artifact_type=diff_summary`，把文件摘要聚合到对应 Run Details。
+- Run Details 文件区优先展示 `diff_summary.files`，并保留 `final_report.changed_files` 作为兼容 fallback。
+- 文件条目补充展示 `source`、`truncated` 和 `blocked_reason` 元信息，继续只展示脱敏摘要，不显示完整 diff。
+
+#### Verification
+- `npm run lint`（frontend）
+- `npm run build`（frontend）
+
+#### Current position
+- `PV03-P3-06A-C` 已完成；任务级 diff 证据已有 schema、后端落地、审计导出和前端展示。
+- 下一步建议做 `PV03-P3-07A Web start runner plan`。
+
+#### Secret handling
+- 本轮只消费后端已脱敏的 `diff_summary` 摘要和元信息，未写入真实 API key、token、cookie、Bearer value 或 private value。
 
 ### 2026-05-27 - PV03-P3-06B Web run 结束时生成 diff artifact
 #### Completed

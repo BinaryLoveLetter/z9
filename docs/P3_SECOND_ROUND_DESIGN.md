@@ -46,7 +46,7 @@ P3 第一轮已经完成本地 trigger、审计导出、runner 契约和 Run Det
 |---|---|---|---|
 | PV03-P3-06A | run diff artifact schema | 已完成第一版：定义 `run.artifact` 的 `artifact_type=diff_summary`，包含文件路径、变更类型、摘要、来源、截断标记和敏感阻断原因；审计导出新增 `diff_summary` 字段 | `go test -count=1 ./internal/app -run "Test(WebRunDiff|WebAuditExport)"` |
 | PV03-P3-06B | Web run 结束时生成 diff artifact | 已完成第一版：final report 阶段会从兼容的 `changed_files` 生成 `diff_summary` run artifact，并继续保留现有 Run Details 的 `changed_files` 字段 | `go test -count=1 ./internal/app -run "Test(WebFinalReport|WebEvidenceGate|WebAuditExport)"` |
-| PV03-P3-06C | Run Details 展示 diff artifact | Run Details 优先展示 `diff_summary` artifact；当前工作树 Changes Tab 继续只表示全局 Git 状态 | `npm run lint`；`npm run build` |
+| PV03-P3-06C | Run Details 展示 diff artifact | 已完成第一版：Run Details 聚合 `artifact_type=diff_summary` 的文件摘要并优先展示，保留 `final_report.changed_files` 作为兼容 fallback；当前工作树 Changes Tab 继续只表示全局 Git 状态 | `npm run lint`；`npm run build` |
 
 ### 暂不做
 
@@ -76,9 +76,9 @@ P3 第一轮已经完成本地 trigger、审计导出、runner 契约和 Run Det
 ## 推荐执行顺序
 
 1. 先做 `PV03-P3-05A`：它只读、风险低，能让外部触发后端能力真正可见。
-2. 再做 `PV03-P3-06A` 和 `PV03-P3-06B`：补齐任务级 diff 证据，改善 Run Details 和审计导出价值。
+2. 再做 `PV03-P3-06A-C`：补齐任务级 diff 证据，改善 Run Details 和审计导出价值。
 3. 最后做 `PV03-P3-07A`：只记录 runner plan，不接管执行，为后续灰度替换铺路。
 
 ## 第一轮建议切片
 
-下一轮建议做 `PV03-P3-06C Run Details 展示 diff artifact`。`PV03-P3-06A-B` 已补齐任务级 diff 证据契约和后端落地，下一步应让前端优先展示 `diff_summary` artifact。
+下一轮建议做 `PV03-P3-07A Web start runner plan`。`PV03-P3-06A-C` 已补齐任务级 diff 证据契约、后端落地和前端展示，下一步应开始让 Web start 生产路径记录 runner plan，但仍保持默认执行行为不变。

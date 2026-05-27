@@ -87,7 +87,7 @@ interface FinalReportData {
     counts?: Record<string, number>
     results?: Array<{ id?: string; title?: string; status?: string; command?: string; summary?: string }>
   }
-  changed_files?: Array<{ path?: string; kind?: string; summary?: string; truncated?: boolean }>
+  changed_files?: RunDiffSummaryFile[]
   remaining_risks?: string[]
   next_steps?: string[]
 }
@@ -150,6 +150,16 @@ interface RunArtifactData {
   artifact_type?: string
   summary?: string
   items?: RunTimelineItem[]
+  files?: RunDiffSummaryFile[]
+}
+
+interface RunDiffSummaryFile {
+  path?: string
+  kind?: string
+  summary?: string
+  source?: string
+  truncated?: boolean
+  blocked_reason?: string
 }
 
 interface RunDetails {
@@ -158,6 +168,7 @@ interface RunDetails {
   taskEvents: TaskRunData[]
   report?: FinalReportData
   timeline?: RunTimelineItem[]
+  diffSummary?: RunDiffSummaryFile[]
 }
 
 type Translate = (key: TranslationKey, fallback?: string) => string
@@ -443,7 +454,7 @@ function RunDetailsCard({ run, sessionId, t, expanded, onToggle }: { run: RunDet
   const latest = run.taskEvents[run.taskEvents.length - 1]
   const risks = report?.remaining_risks || []
   const nextSteps = report?.next_steps || []
-  const changedFiles = report?.changed_files || []
+  const changedFiles = (run.diffSummary && run.diffSummary.length > 0) ? run.diffSummary : (report?.changed_files || [])
   const results = validation?.results || []
   const timeline = run.timeline || []
   const validationCounts = validationCountsSummary(validation?.counts, t)
@@ -616,15 +627,20 @@ function RunDetailsCard({ run, sessionId, t, expanded, onToggle }: { run: RunDet
                     <span className="flex-1 min-w-0 font-mono break-words" style={{ color: 'var(--text)', fontSize: '10px' }}>
                       {file.path}
                     </span>
-                    {(file.kind || file.truncated) && (
+                    {(file.kind || file.source || file.truncated) && (
                       <span className="shrink-0 rounded px-1 py-0.5" style={{ background: 'var(--bg2)', color: 'var(--text2)', fontSize: '10px' }}>
-                        {fileKindLabel(file.kind, t)}{file.truncated ? ` / ${t('events.truncated')}` : ''}
+                        {fileKindLabel(file.kind, t)}{file.source ? ` / ${file.source}` : ''}{file.truncated ? ` / ${t('events.truncated')}` : ''}
                       </span>
                     )}
                   </div>
                   {file.summary && (
                     <div className="leading-relaxed break-words" style={{ color: 'var(--text2)' }}>
                       {file.summary}
+                    </div>
+                  )}
+                  {file.blocked_reason && (
+                    <div className="leading-relaxed break-words" style={{ color: 'var(--orange)' }}>
+                      {file.blocked_reason}
                     </div>
                   )}
                 </div>
@@ -682,6 +698,8 @@ function buildRunDetails(events: SessionEvent[]): RunDetails[] {
         const artifact = data as RunArtifactData
         if (artifact.artifact_type === 'timeline' && Array.isArray(artifact.items)) {
           run.timeline = artifact.items
+        } else if (artifact.artifact_type === 'diff_summary' && Array.isArray(artifact.files)) {
+          run.diffSummary = artifact.files
         }
       }
     }
