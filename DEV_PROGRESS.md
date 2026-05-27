@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-28。
 - 当前阶段：v0.3 后续优化 P3 第十一轮执行中。
-- 最新完成：`PV03-P3-22A smoke fixture and runner skeleton`，前端本地 browser smoke runner 和脱敏 fixture 已沉淀。
+- 最新完成：`PV03-P3-22B Run Details browser smoke script`，Run Details 交付摘要和阻断原因分组断言已固化为本地 smoke 脚本。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第十一轮剩余 `PV03-P3-22B-D`。
-- 下一步建议：继续做 `PV03-P3-22B Run Details browser smoke script`，在既有 smoke runner 上补齐交付摘要和阻断原因分组断言。
+- 当前剩余：P3 第十一轮剩余 `PV03-P3-22C-D`。
+- 下一步建议：继续做 `PV03-P3-22C LeftTree browser smoke script`，在既有 smoke runner 上补齐会话主按钮、归档按钮、删除按钮和 console error 结构回归断言。
 
 ## 当前计划进度
 
@@ -50,6 +50,28 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - PV03-P3-22B Run Details browser smoke script
+#### Completed
+- 扩展 `frontend/scripts/smoke-runner.mjs`，新增 `run-details` 场景，复用 22A 的本地 Vite 启动、Playwright browser 和脱敏 `/api/*` fixture。
+- 新增 `frontend` 脚本 `npm run smoke:run-details`。
+- 脚本会点击 smoke 会话、打开 `工具` / `事件` 路径，并断言 Run Details 的交付摘要、阻断原因分组、validation/evidence/runner/cloud/handshake 关键文本可见。
+- 更新 `docs/P3_ELEVENTH_ROUND_DESIGN.md` 和统一 backlog，把 22B 标记为已完成，并把下一步收敛到 `PV03-P3-22C LeftTree browser smoke script`。
+
+#### Verification
+- `node --check scripts/smoke-runner.mjs`
+- `npm run smoke:ui`
+- `npm run smoke:run-details`
+- `npm run build`
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+
+#### Current position
+- P3 第十一轮 `PV03-P3-22A-B` 已完成。
+- 第十一轮剩余编号切片为 `PV03-P3-22C-D`，下一步建议做 `PV03-P3-22C LeftTree browser smoke script`。
+
+#### Secret handling
+- 本轮继续使用本地脱敏 fixture，不连接真实 provider，不读取真实会话数据库，不执行远端写入，不记录真实 API key、token、cookie、Bearer value、private value、环境变量值、完整命令输出或完整 diff。
 
 ### 2026-05-28 - PV03-P3-22A smoke fixture and runner skeleton
 #### Completed

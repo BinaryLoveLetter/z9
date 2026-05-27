@@ -166,7 +166,7 @@ const events = [
 ]
 
 async function main() {
-  if (SCENARIO !== 'skeleton') {
+  if (!['skeleton', 'run-details'].includes(SCENARIO)) {
     throw new Error(`Unknown smoke scenario: ${SCENARIO}`)
   }
 
@@ -279,6 +279,9 @@ async function runSkeletonSmoke() {
     step('assert fixture text')
     await expectVisibleText(page, 'P3-22A Smoke Fixture')
     await expectVisibleText(page, 'smoke final report')
+    if (SCENARIO === 'run-details') {
+      await assertRunDetails(page)
+    }
 
     if (consoleErrors.length > 0 || pageErrors.length > 0) {
       throw new Error(`Browser smoke errors:\nconsole=${JSON.stringify(consoleErrors)}\npage=${JSON.stringify(pageErrors)}`)
@@ -289,6 +292,23 @@ async function runSkeletonSmoke() {
     step('close browser')
     await browser.close()
   }
+}
+
+async function assertRunDetails(page) {
+  step('open events panel')
+  await page.getByRole('button', { name: '工具' }).click({ timeout: 10000 })
+  await page.getByRole('button', { name: '事件' }).click({ timeout: 10000 })
+
+  step('assert run details text')
+  await expectVisibleText(page, '交付摘要')
+  await expectVisibleText(page, '阻断原因')
+  await expectVisibleText(page, 'validation failed')
+  await expectVisibleText(page, 'timeline, diff_summary')
+  await expectVisibleText(page, 'runner_execution_not_enabled')
+  await expectVisibleText(page, 'missing_provider')
+  await expectVisibleText(page, 'timeout')
+  await expectVisibleText(page, 'legacy_harness')
+  await expectVisibleText(page, 'unavailable')
 }
 
 async function installRoutes(page) {

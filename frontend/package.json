@@ -9,7 +9,8 @@
     "build:embed": "npm run build && node scripts/sync-embed.mjs",
     "lint": "eslint .",
     "preview": "vite preview",
-    "smoke:ui": "node scripts/smoke-runner.mjs skeleton"
+    "smoke:ui": "node scripts/smoke-runner.mjs skeleton",
+    "smoke:run-details": "node scripts/smoke-runner.mjs run-details"
   },
   "dependencies": {
     "@xterm/xterm": "^6.0.0",

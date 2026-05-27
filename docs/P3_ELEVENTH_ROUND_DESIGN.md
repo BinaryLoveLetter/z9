@@ -25,7 +25,7 @@ P3 第九轮和第十轮已经用真实浏览器验证了 Run Details、audit ex
 | ID | 任务 | 完成标准 | 建议验证 |
 |---|---|---|---|
 | PV03-P3-22A | smoke fixture and runner skeleton | 已完成。`frontend/scripts/smoke-runner.mjs` 可自启本地 Vite、拦截 `/api/*` 脱敏 fixture、打开页面并点击 smoke 会话 | `npm run build`；`npm run smoke:ui` |
-| PV03-P3-22B | Run Details browser smoke script | 把第九/十轮 Run Details 关键断言固化为脚本：会话可点击、Events 可打开、交付摘要和阻断原因分组可见、`console.error` / `pageerror` 为空 | `npm run smoke:run-details` |
+| PV03-P3-22B | Run Details browser smoke script | 已完成。`npm run smoke:run-details` 会复用 22A runner，打开 Events 并断言交付摘要、阻断原因分组和关键 blocked 文本可见 | `npm run smoke:run-details` |
 | PV03-P3-22C | LeftTree browser smoke script | 把第十轮 LeftTree 结构回归固化为脚本：会话主按钮、归档按钮、删除按钮保持可定位，且不再出现 button 嵌套 console error | `npm run smoke:left-tree` |
 | PV03-P3-22D | docs and progress closeout | 记录脚本入口、临时端口、脱敏边界、已知限制和是否建议进入 release checklist | `git diff --check` |
 
@@ -40,13 +40,21 @@ P3 第九轮和第十轮已经用真实浏览器验证了 Run Details、audit ex
 ## 推荐执行顺序
 
 1. `PV03-P3-22A`：已完成，runner skeleton 和 fixture 已沉淀到 `frontend/scripts`。
-2. `PV03-P3-22B`：下一步固化 Run Details 断言，这是第九、十轮复跑价值最高的路径。
-3. `PV03-P3-22C`：补 LeftTree 独立结构回归，防止嵌套 button 类问题反复污染 console。
+2. `PV03-P3-22B`：已完成，Run Details 交付摘要和阻断原因分组断言已固化。
+3. `PV03-P3-22C`：下一步补 LeftTree 独立结构回归，防止嵌套 button 类问题反复污染 console。
 4. `PV03-P3-22D`：最后更新计划、进度和复跑说明。
 
 ## 第一轮建议切片
 
-下一步做 `PV03-P3-22B Run Details browser smoke script`。`PV03-P3-22A` 已新增 `npm run smoke:ui`，脚本会自启 `127.0.0.1:5177` Vite、用 Playwright 拦截本地 `/api/*`、注入脱敏 session/events/settings/workspace fixture，并确认 smoke 会话可见可点击；22B 只需要在同一 runner 上补齐 Run Details 关键文本断言。
+下一步做 `PV03-P3-22C LeftTree browser smoke script`。`PV03-P3-22A` 已新增 `npm run smoke:ui`，`PV03-P3-22B` 已新增 `npm run smoke:run-details`，两者都复用同一个脱敏 fixture runner；22C 需要在同一 runner 上补齐 LeftTree 会话主按钮、归档按钮、删除按钮和 console error 结构回归断言。
+
+## 22B 复跑记录
+
+- 入口：在 `frontend/` 下运行 `npm run smoke:run-details`。
+- 脚本：`frontend/scripts/smoke-runner.mjs run-details`。
+- 操作路径：脚本点击 `P3-22A Smoke Fixture` 会话后，打开左侧工具分组，再进入 `事件`，等待 Run Details 展示。
+- 断言：确认 `交付摘要`、`阻断原因`、`validation failed`、`timeline, diff_summary`、`runner_execution_not_enabled`、`missing_provider`、`timeout`、`legacy_harness` 和 `unavailable` 可见，且 `console.error` / `pageerror` 为空。
+- 数据边界：继续使用 22A 的本地脱敏 session/events/settings/workspace fixture，不连接真实 provider，不读取真实会话数据库，不执行远端写入。
 
 ## 22A 复跑记录
 
