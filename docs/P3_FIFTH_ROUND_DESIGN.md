@@ -62,9 +62,9 @@ P3 已经有多轮设计文档。第五轮需要减少用户找入口的成本�
 
 | ID | 任务 | 完成标准 | 建议验证 |
 |---|---|---|---|
-| PV03-P3-16A | docs index current P3 entry | `docs/INDEX.md` 把第五轮标为当前 P3 入口，前四轮移动到已完成/历史说明或明确标注已收口 | `git diff --check` |
-| PV03-P3-16B | unified backlog next step | `POST_V0_3_OPTIMIZATION_PLAN.md` 下一步建议指向第五轮第一个可执行切片，避免继续指向已完成第四轮 | `git diff --check` |
-| PV03-P3-16C | progress snapshot cleanup | `DEV_PROGRESS.md` 当前状态改为 P3 第五轮规划已完成，记录剩余编号项和下一步建议 | `git diff --check` |
+| PV03-P3-16A | docs index current P3 entry | 已完成第一版：`docs/INDEX.md` 把第五轮标为当前 P3 入口，前四轮移动到已完成计划并标注已收口 | `git diff --check` |
+| PV03-P3-16B | unified backlog next step | 已完成第一版：`POST_V0_3_OPTIMIZATION_PLAN.md` 下一步建议指向第五轮第一个可执行实现切片，避免继续指向已完成第四轮 | `git diff --check` |
+| PV03-P3-16C | progress snapshot cleanup | 已完成第一版：`DEV_PROGRESS.md` 当前状态记录 P3 第五轮入口收敛完成，剩余编号项和下一步建议已更新 | `git diff --check` |
 
 ### 暂不做
 
@@ -80,4 +80,4 @@ P3 已经有多轮设计文档。第五轮需要减少用户找入口的成本�
 
 ## 第一轮建议切片
 
-下一轮建议做 `PV03-P3-16A docs index current P3 entry`，先把第五轮接入当前计划入口；随后继续做 `PV03-P3-16B-C`，再进入 release preflight summary。
+`PV03-P3-16A-C` 已完成。下一轮建议做 `PV03-P3-14A release preflight summary schema`，先定义本地只读 summary 契约，再接入 Health/Release API。

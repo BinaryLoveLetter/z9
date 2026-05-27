@@ -9,15 +9,15 @@
 ## 当前计划
 
 - [POST_V0_3_OPTIMIZATION_PLAN](POST_V0_3_OPTIMIZATION_PLAN.md)：v0.3 后续优化统一 backlog，收束测试维护、任务证据、桌面可靠性和长期方向。
-- [P3_EXECUTION_DESIGN](P3_EXECUTION_DESIGN.md)：P3 长期方向执行设计，拆分 Automations、治理、云端托管和 Codex-like 编排深化。
-- [P3_SECOND_ROUND_DESIGN](P3_SECOND_ROUND_DESIGN.md)：P3 第二轮执行设计，拆分 trigger 前端复盘、run-scoped diff 证据和 runner 生产路径灰度接管。
-- [P3_THIRD_ROUND_DESIGN](P3_THIRD_ROUND_DESIGN.md)：P3 第三轮执行设计，拆分 local runner 灰度可见性、trigger 失败复盘和交付前审计摘要。
-- [P3_FOURTH_ROUND_DESIGN](P3_FOURTH_ROUND_DESIGN.md)：P3 第四轮执行设计，拆分 local runner 扩大灰度前验收、cloud runner 配置契约预览和 release 前最小验收入口。
-- [P3_FIFTH_ROUND_DESIGN](P3_FIFTH_ROUND_DESIGN.md)：P3 第五轮执行设计，拆分 release preflight 汇总、cloud runner 接入前门禁和当前计划入口收敛。
+- [P3_FIFTH_ROUND_DESIGN](P3_FIFTH_ROUND_DESIGN.md)：当前 P3 第五轮执行入口，拆分 release preflight 汇总、cloud runner 接入前门禁和当前计划入口收敛。
 - [ROADMAP](ROADMAP.md)：路线图记录。
 
 ## 已完成计划
 
+- [P3_EXECUTION_DESIGN](P3_EXECUTION_DESIGN.md)：P3 第一轮执行设计，Automations、治理、runner 契约和编排证据基础已收口。
+- [P3_SECOND_ROUND_DESIGN](P3_SECOND_ROUND_DESIGN.md)：P3 第二轮执行设计，trigger 前端复盘、run-scoped diff 证据和 runner 灰度接管已收口。
+- [P3_THIRD_ROUND_DESIGN](P3_THIRD_ROUND_DESIGN.md)：P3 第三轮执行设计，local runner 灰度可见性、trigger 失败复盘和交付前审计摘要已收口。
+- [P3_FOURTH_ROUND_DESIGN](P3_FOURTH_ROUND_DESIGN.md)：P3 第四轮执行设计，local runner 扩大灰度前验收、cloud runner 配置契约预览和 release 前最小验收入口已收口。
 - [MODULE_DECOMPOSITION_PLAN](MODULE_DECOMPOSITION_PLAN.md)：巨石文件拆分与模块化执行方案，7/7 阶段已完成。
 - [RELEASE_CANDIDATE_ACCEPTANCE_MATRIX](RELEASE_CANDIDATE_ACCEPTANCE_MATRIX.md)：Release Candidate 上线验收矩阵，P0/P1 发布门禁已完成。
 - [NEXT_STAGE_EXECUTION_PLAN](NEXT_STAGE_EXECUTION_PLAN.md)：下一阶段执行方案，任务可视化、项目接入 smoke、发布包验收和桌面人工留档已收口。

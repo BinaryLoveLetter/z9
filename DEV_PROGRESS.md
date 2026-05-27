@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-28。
 - 当前阶段：v0.3 后续优化 P3 第五轮规划阶段。
-- 最新完成：P3 第五轮执行设计；新增 release preflight 汇总、cloud runner 接入前门禁和当前计划入口收敛三条主线。
+- 最新完成：`PV03-P3-16A-C` 当前计划入口收敛；第五轮已成为当前 P3 入口，前四轮移动为已完成依据。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第五轮计划项 `PV03-P3-14A-C`、`PV03-P3-15A-C`、`PV03-P3-16A-C`。
-- 下一步建议：进入 `PV03-P3-16A docs index current P3 entry`，先把第五轮接入当前计划入口。
+- 当前剩余：P3 第五轮计划项 `PV03-P3-14A-C`、`PV03-P3-15A-C`。
+- 下一步建议：进入 `PV03-P3-14A release preflight summary schema`，先定义本地只读 summary 契约。
 
 ## 当前计划进度
 
@@ -50,6 +50,23 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - PV03-P3-16A-C 当前计划入口收敛
+#### Completed
+- `docs/INDEX.md` 只保留第五轮作为当前 P3 执行入口，前四轮移动到已完成计划并标注已收口。
+- `docs/P3_FIFTH_ROUND_DESIGN.md` 标记 `PV03-P3-16A-C` 已完成，下一步收敛到 `PV03-P3-14A release preflight summary schema`。
+- `docs/POST_V0_3_OPTIMIZATION_PLAN.md` 和当前进度同步更新，避免继续从已完成第四轮或入口收敛任务分叉。
+
+#### Verification
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+
+#### Current position
+- P3 第五轮入口收敛已完成；剩余编号切片为 `PV03-P3-14A-C` 和 `PV03-P3-15A-C`。
+- 下一步建议做 `PV03-P3-14A release preflight summary schema`。
+
+#### Secret handling
+- 本轮只更新中文文档入口和进度记录，不记录真实 API key、token、cookie、Bearer value、private value 或环境变量值。
 
 ### 2026-05-28 - P3 第五轮执行设计
 #### Completed
