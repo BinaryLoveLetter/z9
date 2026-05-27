@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-28。
 - 当前阶段：v0.3 后续优化 P3 第九轮执行阶段。
-- 最新完成：`PV03-P3-20B audit export download smoke`，HTTP 下载响应已验证审计包字段稳定且未发现敏感信息泄露。
+- 最新完成：`PV03-P3-20C smoke replay notes`，P3 第九轮 `PV03-P3-20A-C` 已全部完成。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第九轮剩余 `PV03-P3-20C smoke replay notes`。
-- 下一步建议：继续做 `PV03-P3-20C smoke replay notes`，把第九轮 20A/20B 的复跑步骤、端口、临时数据边界和敏感信息检查整理成最终闭环记录。
+- 当前剩余：P3 第九轮没有计划内未完成项。
+- 下一步建议：先复盘第十轮方向，再决定是否继续做 Run Details / audit export smoke 自动化沉淀、修复 `LeftTree` button 嵌套结构，或转入新的 P3 小切片。
 
 ## 当前计划进度
 
@@ -50,6 +50,24 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - PV03-P3-20C smoke replay notes
+#### Completed
+- 在 `docs/P3_NINTH_ROUND_DESIGN.md` 标记 `PV03-P3-20A-C` 全部完成，并新增整轮复跑入口。
+- 复跑入口覆盖前端构建门禁、Run Details browser smoke、audit export HTTP smoke、文档/提交前检查和临时数据边界。
+- 明确 20A 只使用 Playwright 拦截的本地脱敏 fixture，20B 只使用 `t.TempDir()` 测试数据库和测试占位值；两者都不连接真实 provider、不执行远端写入、不上传审计包或代码。
+- 更新 `docs/INDEX.md` 和 `docs/POST_V0_3_OPTIMIZATION_PLAN.md`，把 P3 第九轮从当前入口收口为已完成计划。
+
+#### Verification
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+
+#### Current position
+- P3 第九轮 `PV03-P3-20A-C Run Details / audit export UI smoke` 已全部完成。
+- 当前没有已策划但未完成的 P3 第九轮编号任务；下一步建议先复盘第十轮方向。
+
+#### Secret handling
+- 本轮只新增中文复跑说明和进度记录，不记录真实 API key、token、cookie、Bearer value、private value、环境变量值、完整命令输出或完整 diff。
 
 ### 2026-05-28 - PV03-P3-20B audit export download smoke
 #### Completed

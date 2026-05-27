@@ -31,7 +31,7 @@ P3 第八轮已经把 Run Details / audit export 的复盘摘要、阻断原因�
 |---|---|---|---|
 | PV03-P3-20A | Run Details blocked groups browser smoke | 已完成。用真实浏览器打开本地 Web，构造带 validation/evidence/runner/cloud/handshake 阻断原因的 run，确认 Run Details 展示分组，不白屏、不泄露敏感信息 | Playwright 本地 browser smoke；后续仍跑 `npm run build` 做前端构建门禁 |
 | PV03-P3-20B | audit export download smoke | 已完成。通过 HTTP 下载路径确认 `delivery_summary.priority_order`、cloud/handshake 摘要和旧关键字段存在，且不包含原始密钥、完整命令输出或完整 diff | `go test -count=1 ./internal/app -run "Test.*Audit.*(Export|Compatibility|Summary)|TestHandleAuditExportReturnsRunAuditPackage|TestWebAuditDeliverySummaryPriorityOrderIncludesCloudHandshake"` |
-| PV03-P3-20C | smoke replay notes | 将第九轮 smoke 的复跑步骤、端口、临时数据边界和敏感信息检查记录到当前计划/进度文档，后续可直接复跑 | `git diff --check` |
+| PV03-P3-20C | smoke replay notes | 已完成。第九轮 smoke 的复跑步骤、端口、临时数据边界和敏感信息检查已记录到当前计划/进度文档，后续可直接复跑 | `git diff --check` |
 
 ## 暂不做
 
@@ -45,11 +45,19 @@ P3 第八轮已经把 Run Details / audit export 的复盘摘要、阻断原因�
 
 1. `PV03-P3-20A`：已完成，Run Details 真实 UI 能看见新分组。
 2. `PV03-P3-20B`：已完成，审计包下载路径和 JSON 字段稳定。
-3. `PV03-P3-20C`：最后补复跑说明和进度记录。
+3. `PV03-P3-20C`：已完成，复跑说明和进度记录已收口。
 
 ## 第一轮建议切片
 
-下一步做 `PV03-P3-20C smoke replay notes`。`PV03-P3-20A` 已用 `127.0.0.1:5177` 本地 Web、Playwright 临时脚本和拦截的 `/api/*` fixture 验证通过；`PV03-P3-20B` 已用 HTTP 下载测试验证 `delivery_summary.priority_order`、runner fallback、cloud blocked、handshake unavailable 和脱敏边界。
+第九轮 `PV03-P3-20A-C` 已全部完成。`PV03-P3-20A` 已用 `127.0.0.1:5177` 本地 Web、Playwright 临时脚本和拦截的 `/api/*` fixture 验证通过；`PV03-P3-20B` 已用 HTTP 下载测试验证 `delivery_summary.priority_order`、runner fallback、cloud blocked、handshake unavailable 和脱敏边界；`PV03-P3-20C` 已把复跑步骤和敏感信息边界收口到本文档和 `DEV_PROGRESS.md`。
+
+## 整轮复跑入口
+
+1. 前端构建门禁：在 `frontend/` 下运行 `npm run build`。
+2. Run Details browser smoke：在 `frontend/` 下运行 `npm run dev -- --host 127.0.0.1 --port 5177`，用 Playwright 临时脚本拦截 `/api/*` 并返回 20A 脱敏 fixture，断言 Run Details 展示 `smoke final report`、`阻断原因`、validation/evidence/runner/cloud/handshake 关键文本。
+3. audit export HTTP smoke：在仓库根目录运行 `go test -count=1 ./internal/app -run "Test.*Audit.*(Export|Compatibility|Summary)|TestHandleAuditExportReturnsRunAuditPackage|TestWebAuditDeliverySummaryPriorityOrderIncludesCloudHandshake"`。
+4. 文档/提交前检查：运行 `git diff --check`，并对 diff 或 staged diff 执行敏感信息扫描，确认没有真实 API key、token、cookie、Bearer value、private value、环境变量值、完整命令输出或完整 diff。
+5. 临时数据边界：20A 只使用 Playwright 拦截的本地 fixture；20B 只使用 `t.TempDir()` 测试数据库和测试占位值；两者都不连接真实 provider、不执行远端写入、不上传审计包或代码。
 
 ## 20B 复跑记录
 
