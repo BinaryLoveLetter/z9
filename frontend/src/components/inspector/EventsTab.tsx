@@ -81,6 +81,7 @@ interface FinalReportData {
   capability_status?: Record<string, string>
   policy_snapshot?: PolicySnapshotData
   runner_environment?: RunnerEnvironmentData
+  runner_plan?: RunnerPlanData
   validation?: {
     status?: string
     message?: string
@@ -130,6 +131,14 @@ interface RunnerEnvironmentData {
   allowed_commands?: string[]
   denied_commands?: string[]
   validation?: Array<{ category?: string; label?: string; command?: string; working_dir?: string }>
+}
+
+interface RunnerPlanData {
+  target_kind?: string
+  execution_mode?: string
+  environment_package_version?: number
+  fallback_to?: string
+  fallback_reason?: string
 }
 
 interface RunTimelineItem {
@@ -909,6 +918,16 @@ function runContextGroups(report: FinalReportData | undefined, t: Translate) {
     Array.isArray(environment?.validation) ? labelValue(t('events.validationCommands'), String(environment.validation.length)) : '',
   ])
   if (environmentItems.length > 0) groups.push({ label: t('events.environment'), items: environmentItems })
+
+  const runnerPlan = report.runner_plan
+  const runnerItems = compactStrings([
+    labelValue(t('events.runnerMode'), runnerPlan?.execution_mode),
+    labelValue(t('events.runnerKind'), runnerPlan?.target_kind),
+    typeof runnerPlan?.environment_package_version === 'number' ? labelValue(t('events.environmentVersion'), String(runnerPlan.environment_package_version)) : '',
+    labelValue(t('events.fallback'), runnerPlan?.fallback_to),
+    labelValue(t('events.fallbackReason'), runnerPlan?.fallback_reason),
+  ])
+  if (runnerItems.length > 0) groups.push({ label: t('events.runner'), items: runnerItems })
 
   return groups
 }

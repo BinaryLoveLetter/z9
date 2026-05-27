@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-27。
 - 当前阶段：v0.3 后续优化 P3 第二轮执行阶段。
-- 最新完成：`PV03-P3-07C` local runner 灰度执行；`/api/start` 可在默认关闭的内部开关下通过 `LocalRunner` 适配现有本地 harness。
+- 最新完成：`PV03-P3-08A` Run Details 展示 runner plan；运行上下文现在能看到 runner mode、target、fallback 和环境包版本。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第三轮已规划，下一批从 `PV03-P3-08A` 开始。
-- 下一步建议：进入 `PV03-P3-08A Run Details 展示 runner plan`，先把 local runner 灰度状态展示到任务复盘入口。
+- 当前剩余：P3 第三轮还剩 `PV03-P3-08B-C`、`PV03-P3-09A-C` 和 `PV03-P3-10A-C`。
+- 下一步建议：进入 `PV03-P3-08B Settings API 覆盖 local runner 开关`，补齐 `local_runner_enabled` 的读写回归测试。
 
 ## 当前计划进度
 
@@ -50,6 +50,23 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - PV03-P3-08A Run Details 展示 runner plan
+#### Completed
+- Run Details 的运行上下文新增 Runner 分组，展示 `execution_mode`、`target_kind`、`environment_package_version`、`fallback_to` 和 `fallback_reason`。
+- 前端 `FinalReportData` 增加 `runner_plan` 类型，继续只消费 final report 中已有的脱敏元信息。
+- 新增中英文 i18n 文案，不新增独立面板，也不改变执行路径。
+
+#### Verification
+- `npm run lint`（frontend）
+- `npm run build`（frontend）
+
+#### Current position
+- `PV03-P3-08A` 已完成；local runner 灰度状态现在能在任务复盘入口中看见。
+- 下一步建议做 `PV03-P3-08B Settings API 覆盖 local runner 开关`。
+
+#### Secret handling
+- 本轮只展示 runner plan 元信息，不展示或存储 API key、token、cookie、Bearer value 或 private value。
 
 ### 2026-05-27 - P3 第三轮执行设计
 #### Completed
