@@ -89,4 +89,4 @@ P0 不是新功能，而是后续每轮优化前后的固定约束。
 
 ## 下一步建议
 
-当前统一 backlog 中 P1/P2 项已经收口，P3 第一轮到第三轮编号项已完成。第四轮执行设计见 [`P3_FOURTH_ROUND_DESIGN.md`](P3_FOURTH_ROUND_DESIGN.md)，`PV03-P3-11A-C` 已完成。下一轮建议做 `PV03-P3-13A release preflight current checklist`，先把当前发布前最小验收入口收束清楚。
+当前统一 backlog 中 P1/P2 项已经收口，P3 第一轮到第三轮编号项已完成。第四轮执行设计见 [`P3_FOURTH_ROUND_DESIGN.md`](P3_FOURTH_ROUND_DESIGN.md)，`PV03-P3-11A-C` 和 `PV03-P3-13A` 已完成。下一轮建议做 `PV03-P3-13B release checklist API 对齐`，确认 checklist API 与当前发布前最小验收入口一致。

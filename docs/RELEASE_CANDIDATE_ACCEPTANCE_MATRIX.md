@@ -4,6 +4,8 @@
 
 本文档作为 Alaric 进入 Release Candidate 阶段后的主控验收表。它不替代 `USER_TEST_GUIDE.md` 的完整使用说明，而是把上线前必须闭环的产品、工程、鲁棒性和安全检查收敛成可逐项执行的门禁矩阵。
 
+当前阶段的最小复跑入口见 [`RELEASE_PREFLIGHT_CURRENT.md`](RELEASE_PREFLIGHT_CURRENT.md)。需要完整历史门禁和验收记录时再阅读本文档。
+
 ## 当前基线
 
 - 模块化拆分计划：7/7 阶段已完成。

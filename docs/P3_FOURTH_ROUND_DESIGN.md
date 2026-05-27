@@ -61,7 +61,7 @@ cloud runner 继续保持 stub，但把后续真实接入需要的配置、不�
 
 | ID | 任务 | 完成标准 | 建议验证 |
 |---|---|---|---|
-| PV03-P3-13A | release preflight current checklist | 更新 release/RC 文档入口，列出当前阶段推荐复跑的最小命令、Web smoke、local runner smoke 和敏感扫描 | `git diff --check` |
+| PV03-P3-13A | release preflight current checklist | 已完成第一版：[`RELEASE_PREFLIGHT_CURRENT.md`](RELEASE_PREFLIGHT_CURRENT.md) 列出当前阶段推荐复跑的最小命令、Web smoke、local runner smoke 和敏感扫描 | `git diff --check` |
 | PV03-P3-13B | release checklist API 对齐 | release checklist 中的关键项和当前文档入口一致，避免文档写了但 API 没有对应检查 | `go test -count=1 ./internal/release ./internal/app -run "Test.*Release|Test.*Checklist"` |
 | PV03-P3-13C | 用户验收手册索引修正 | `USER_TEST_GUIDE.md` 或文档索引标出当前推荐验收路径，不要求用户读完整历史 | `git diff --check` |
 
@@ -80,4 +80,4 @@ cloud runner 继续保持 stub，但把后续真实接入需要的配置、不�
 
 ## 第一轮建议切片
 
-`PV03-P3-11A-C` 已完成。下一轮建议做 `PV03-P3-13A release preflight current checklist`，先把当前发布前最小验收命令、Web smoke、local runner smoke 和敏感扫描收束成一个入口。
+`PV03-P3-11A-C` 和 `PV03-P3-13A` 已完成。下一轮建议做 `PV03-P3-13B release checklist API 对齐`，确认 release checklist API 中的关键项与当前最小验收入口一致。

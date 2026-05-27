@@ -3,6 +3,7 @@
 ## 用户入口
 
 - [README](../README.md)：快速开始、构建命令、启动命令和常用入口。
+- [RELEASE_PREFLIGHT_CURRENT](RELEASE_PREFLIGHT_CURRENT.md)：当前阶段发布前最小验收入口，优先从这里复跑命令、Web smoke、local runner smoke 和敏感扫描。
 - [USER_TEST_GUIDE](USER_TEST_GUIDE.md)：完整用户工作流和发布就绪测试指南。
 
 ## 当前计划
