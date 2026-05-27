@@ -26,7 +26,7 @@ P3 第九轮完成了 Run Details / audit export 的真实浏览器和 HTTP smok
 |---|---|---|---|
 | PV03-P3-21A | LeftTree session row button structure | 已完成。会话行不再产生 button 嵌套 button；点击会话、归档和删除入口行为保持 | `npm run build`；浏览器 smoke 检查 console |
 | PV03-P3-21B | Run Details smoke regression | 已完成。复跑第九轮 20A 的本地 browser smoke，确认 Run Details 分组仍可见，且不再出现 button 嵌套 console error | Playwright 本地 browser smoke |
-| PV03-P3-21C | docs and progress closeout | 记录第十轮修复范围、验证命令、已知限制和下一步建议 | `git diff --check` |
+| PV03-P3-21C | docs and progress closeout | 已完成。第十轮修复范围、验证命令、已知限制和下一步建议已记录 | `git diff --check` |
 
 ## 暂不做
 
@@ -39,11 +39,19 @@ P3 第九轮完成了 Run Details / audit export 的真实浏览器和 HTTP smok
 
 1. `PV03-P3-21A`：已完成，真实 console error 的 DOM 结构已修复。
 2. `PV03-P3-21B`：已完成，第九轮 browser smoke 回归通过。
-3. `PV03-P3-21C`：最后更新计划、进度和索引。
+3. `PV03-P3-21C`：已完成，计划、进度和索引已收口。
 
 ## 第一轮建议切片
 
-下一步做 `PV03-P3-21C docs and progress closeout`。`PV03-P3-21A` 已把会话行外层从 button 调整为普通容器，保留会话主 button、归档 button 和删除 button 为兄弟节点；`PV03-P3-21B` 已复跑第九轮 Run Details browser smoke，确认分组仍可见且 `console-errors=[]`。
+第十轮 `PV03-P3-21A-C` 已全部完成。`PV03-P3-21A` 已把会话行外层从 button 调整为普通容器，保留会话主 button、归档 button 和删除 button 为兄弟节点；`PV03-P3-21B` 已复跑第九轮 Run Details browser smoke，确认分组仍可见且 `console-errors=[]`；`PV03-P3-21C` 已把修复范围、验证命令和已知限制收口到本文档和 `DEV_PROGRESS.md`。
+
+## 整轮复跑入口
+
+1. 前端构建：在 `frontend/` 下运行 `npm run build`。
+2. LeftTree console smoke：启动 `npm run dev -- --host 127.0.0.1 --port 5177`，使用 Playwright 拦截本地 `/api/*`，点击脱敏 session fixture，确认 `console.error` 和 `pageerror` 为空。
+3. Run Details 回归 smoke：复跑第九轮 20A browser smoke，确认交付摘要、阻断原因分组、validation/evidence/runner/cloud/handshake 关键文本仍可见，且不再出现 button 嵌套 console error。
+4. 文档/提交前检查：运行 `git diff --check`，并对 diff 或 staged diff 执行敏感信息扫描，确认没有真实 API key、token、cookie、Bearer value、private value、环境变量值、完整命令输出或完整 diff。
+5. 已知限制：本轮只处理当前运行路径中的 `LeftTree` 会话行结构；未重设计旧 `Sidebar.tsx`，也未新增长期 smoke runner。
 
 ## 21B 复跑记录
 
