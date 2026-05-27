@@ -158,6 +158,11 @@ func (s *webServer) handleSettings(w http.ResponseWriter, r *http.Request) {
 				s.settings.AutoRunHeavyValidation = b
 			}
 		}
+		if v, ok := raw["local_runner_enabled"]; ok {
+			if b, ok2 := v.(bool); ok2 {
+				s.settings.LocalRunnerEnabled = b
+			}
+		}
 		s.settings.mu.Unlock()
 
 		if err := s.settings.Save(); err != nil {

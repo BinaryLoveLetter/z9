@@ -282,6 +282,19 @@ func taskRunStatusesFromSessionEvents(events []types.SessionEvent) []string {
 	return statuses
 }
 
+func hasTaskRunRunnerEvent(events []map[string]any, runnerEvent string) bool {
+	for _, evt := range events {
+		if evt["event"] != "task_run" {
+			continue
+		}
+		data, _ := evt["data"].(map[string]any)
+		if data["runner_event"] == runnerEvent {
+			return true
+		}
+	}
+	return false
+}
+
 func finalReportData(events []map[string]any) map[string]any {
 	for _, evt := range events {
 		if evt["event"] != "final_report" {

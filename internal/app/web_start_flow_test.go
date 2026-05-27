@@ -203,6 +203,111 @@ func TestWebHarnessHTTPFlowPollsToolEventsAndPersistsMessages(t *testing.T) {
 	}
 }
 
+func TestWebStartUsesLocalRunnerWhenEnabled(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+
+	session, err := database.CreateSession(nil, "Local Runner Flow")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+
+	fakeHarness := newFakeWebHarness()
+	fakeHarness.database = database
+	fakeHarness.sessionID = session.ID
+	workingDir := t.TempDir()
+	settings := defaultSettings()
+	settings.LocalRunnerEnabled = true
+	harnessCreated := false
+	srv := &webServer{app: &App{
+		DB:              database,
+		Config:          &config.Config{WorkingDir: workingDir, MaxTurns: 3, PermissionMode: types.ModeDefault},
+		CommandRegistry: commands.NewRegistry(),
+		CommandServices: &commands.ServiceContext{WorkingDir: workingDir},
+	}, settings: settings, newHarness: func(sessionID *string, maxTurns int) (webHarnessRunner, *types.Session, error) {
+		harnessCreated = true
+		if sessionID == nil || *sessionID != session.ID {
+			t.Fatalf("unexpected harness session id: %v", sessionID)
+		}
+		if maxTurns != 3 {
+			t.Fatalf("unexpected max turns: %d", maxTurns)
+		}
+		return fakeHarness, session, nil
+	}}
+	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
+
+	startReq := httptest.NewRequest(http.MethodPost, "/api/start", bytes.NewReader([]byte(`{"session_id":"`+session.ID+`","message":"run local runner smoke"}`)))
+	startRR := httptest.NewRecorder()
+	srv.handleStart(startRR, startReq)
+	if startRR.Code != http.StatusOK {
+		t.Fatalf("start status: %d body=%s", startRR.Code, startRR.Body.String())
+	}
+	var started struct {
+		RequestID string `json:"request_id"`
+		RunID     string `json:"run_id"`
+		SessionID string `json:"session_id"`
+	}
+	if err := json.NewDecoder(startRR.Body).Decode(&started); err != nil {
+		t.Fatalf("decode start response: %v", err)
+	}
+
+	var polled struct {
+		Events []map[string]any `json:"events"`
+		Done   bool             `json:"done"`
+		Next   int              `json:"next"`
+	}
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		pollReq := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/poll?request_id=%s&after=%d", started.RequestID, polled.Next), nil)
+		pollRR := httptest.NewRecorder()
+		srv.handlePoll(pollRR, pollReq)
+		if pollRR.Code != http.StatusOK {
+			t.Fatalf("poll status: %d body=%s", pollRR.Code, pollRR.Body.String())
+		}
+		var next struct {
+			Events []map[string]any `json:"events"`
+			Done   bool             `json:"done"`
+			Next   int              `json:"next"`
+		}
+		if err := json.NewDecoder(pollRR.Body).Decode(&next); err != nil {
+			t.Fatalf("decode poll response: %v", err)
+		}
+		polled.Events = append(polled.Events, next.Events...)
+		polled.Done = next.Done
+		polled.Next = next.Next
+		if next.Done {
+			break
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if !polled.Done {
+		t.Fatalf("local runner request did not finish, events=%#v", polled.Events)
+	}
+	if !harnessCreated {
+		t.Fatal("local runner should create the local harness through its adapter")
+	}
+	statuses := taskRunStatuses(polled.Events)
+	for _, want := range []string{"planning", "executing", "done"} {
+		if indexOf(statuses, want) < 0 {
+			t.Fatalf("task_run statuses missing %q: %#v", want, statuses)
+		}
+	}
+	if !hasTaskRunRunnerEvent(polled.Events, "started") || !hasTaskRunRunnerEvent(polled.Events, "completed") {
+		t.Fatalf("expected runner_event metadata in task_run events: %#v", polled.Events)
+	}
+	report := finalReportData(polled.Events)
+	runnerPlan, _ := report["runner_plan"].(map[string]any)
+	if runnerPlan["execution_mode"] != webRunnerPlanModeLocalRunner {
+		t.Fatalf("runner plan should record local runner execution: %#v", runnerPlan)
+	}
+	if runnerPlan["fallback_to"] != nil || runnerPlan["fallback_reason"] != nil {
+		t.Fatalf("local runner plan should not record fallback: %#v", runnerPlan)
+	}
+}
+
 func TestHandleStartBindsGoalStepMetadataForPlainPrompt(t *testing.T) {
 	var updates []string
 	srv := &webServer{app: &App{

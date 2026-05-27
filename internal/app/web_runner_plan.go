@@ -9,6 +9,7 @@ import (
 
 const (
 	webRunnerPlanModeLegacyHarness = "legacy_harness"
+	webRunnerPlanModeLocalRunner   = "local_runner"
 	webRunnerPlanModeLocalCommand  = "local_command"
 )
 
@@ -20,12 +21,16 @@ type webRunnerPlan struct {
 	FallbackReason            string `json:"fallback_reason,omitempty"`
 }
 
-func webRunnerPlanForStart(env runner.Environment, runHarness bool) webRunnerPlan {
+func webRunnerPlanForStart(env runner.Environment, runHarness bool, useLocalRunner bool) webRunnerPlan {
 	plan := webRunnerPlan{
 		TargetKind:                string(runner.KindLocal),
 		EnvironmentPackageVersion: env.Package.Version,
 	}
 	if runHarness {
+		if useLocalRunner {
+			plan.ExecutionMode = webRunnerPlanModeLocalRunner
+			return plan
+		}
 		plan.ExecutionMode = webRunnerPlanModeLegacyHarness
 		plan.FallbackTo = "web_harness"
 		plan.FallbackReason = "runner_execution_not_enabled"

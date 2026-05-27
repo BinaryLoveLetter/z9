@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/alaric-ai/alaric/internal/commands"
 	"github.com/alaric-ai/alaric/internal/harness"
@@ -95,7 +96,8 @@ func (s *webServer) startWebRun(requestCtx context.Context, req webStartRequest)
 	if env.Package.Version > 0 {
 		plan.metadata["runner_environment"] = env.Package
 	}
-	plan.metadata["runner_plan"] = webRunnerPlanForStart(env, plan.runHarness)
+	useLocalRunner := plan.runHarness && s.localRunnerEnabled()
+	plan.metadata["runner_plan"] = webRunnerPlanForStart(env, plan.runHarness, useLocalRunner)
 	if s != nil && s.app != nil && s.app.Config != nil && strings.TrimSpace(s.app.Config.WorkingDir) != "" {
 		plan.metadata["working_dir"] = s.app.Config.WorkingDir
 	}
@@ -161,6 +163,19 @@ func (s *webServer) startWebRun(requestCtx context.Context, req webStartRequest)
 			"run_id", runID,
 			"session_id", req.SessionID,
 			"run_harness", false,
+		)
+		return webStartResponse{RequestID: reqID, RunID: runID, SessionID: req.SessionID}, nil
+	}
+
+	if useLocalRunner {
+		s.startLocalRunnerWebRun(ctx, pr, req, plan, env, ws, traceID)
+		slog.Info("web.start.created",
+			"trace_id", traceID,
+			"request_id", reqID,
+			"run_id", runID,
+			"session_id", req.SessionID,
+			"run_harness", true,
+			"runner", "local",
 		)
 		return webStartResponse{RequestID: reqID, RunID: runID, SessionID: req.SessionID}, nil
 	}
@@ -280,6 +295,116 @@ func (s *webServer) startWebRun(requestCtx context.Context, req webStartRequest)
 	return webStartResponse{RequestID: reqID, RunID: runID, SessionID: req.SessionID}, nil
 }
 
+func (s *webServer) startLocalRunnerWebRun(ctx context.Context, pr *pollRequest, req webStartRequest, plan webStartPlan, env runner.Environment, ws *webSession, traceID string) {
+	if pr == nil {
+		return
+	}
+	runnerCtx, runnerCancel := context.WithCancel(ctx)
+	local := runner.NewLocalRunner(func(ctx context.Context, spec runner.Spec) (runner.LocalHarness, error) {
+		maxTurns := 0
+		var database webSessionPermissionStore
+		if s != nil && s.app != nil && s.app.Config != nil {
+			maxTurns = s.app.Config.MaxTurns
+		}
+		if s != nil && s.app != nil {
+			database = s.app.DB
+		}
+		h, _, err := s.createWebHarness(&req.SessionID, maxTurns)
+		if err != nil {
+			return nil, err
+		}
+		h.SetPermissionRequester(newWebPermissionBrokerWithServer(s, pr.requestID, req.SessionID, pr, ws, database))
+		return h, nil
+	})
+	spec := runner.Spec{
+		ID:          pr.runID,
+		SessionID:   req.SessionID,
+		ThreadID:    pr.runID,
+		Kind:        runner.KindLocal,
+		WorkingDir:  strings.TrimSpace(fmt.Sprint(plan.metadata["working_dir"])),
+		Messages:    plan.messages,
+		Metadata:    plan.metadata,
+		Environment: env,
+	}
+	safego.Go("web.local_runner", func() {
+		defer func() {
+			runnerCancel()
+			pr.done.Store(true)
+			slog.Info("web.local_runner.done",
+				"trace_id", traceID,
+				"request_id", pr.requestID,
+				"session_id", req.SessionID,
+			)
+		}()
+		safego.Go("web.local_runner_events", func() {
+			forwardWebRunnerEvents(runnerCtx, req.SessionID, local.Events(), pr)
+		})
+		prepared, err := local.Prepare(runnerCtx, spec)
+		if err != nil {
+			s.finishWebGoalRunState(pr, plan.metadata, err)
+			errMsg := webFriendlyRuntimeError(err.Error())
+			pr.appendEvent(map[string]any{"event": "error", "data": errMsg})
+			pr.appendTaskRunStatus("failed", errMsg, nil)
+			pr.appendFinalReport("failed", release.Checklist{}, 0, errMsg)
+			pr.appendEvent(webStatusEvent(req.SessionID, ws, false, nil))
+			return
+		}
+		result, runErr := local.Run(runnerCtx, prepared, spec)
+		if result.Artifact.RunID != "" {
+			for _, evt := range webRunnerEventToSessionEvents(req.SessionID, runner.Event{
+				Type:      runner.EventArtifactReady,
+				RunID:     pr.runID,
+				Data:      map[string]any{"artifact": result.Artifact},
+				CreatedAt: time.Now(),
+			}) {
+				pr.appendEvent(evt)
+			}
+		}
+		if len(result.Messages) > 0 {
+			ws.mu.Lock()
+			ws.messages = result.Messages
+			ws.mu.Unlock()
+			s.sessions.Store(req.SessionID, ws)
+		}
+		if runErr != nil {
+			s.finishWebGoalRunState(pr, plan.metadata, runErr)
+			errMsg := webFriendlyRuntimeError(runErr.Error())
+			s.recordRuntimeLog("error", errMsg)
+			pr.appendEvent(map[string]any{"event": "error", "data": errMsg})
+			pr.appendTaskRunStatus("failed", errMsg, nil)
+			pr.appendFinalReport("failed", release.Checklist{}, 0, errMsg)
+			pr.appendEvent(webStatusEvent(req.SessionID, ws, false, nil))
+			return
+		}
+		checklist := s.maybeStartAutoValidation(runnerCtx, pr, plan.metadata)
+		s.finishWebGoalRunState(pr, plan.metadata, nil)
+		if webValidationChecklistFailed(checklist) {
+			pr.appendTaskRunStatus("failed", "自动验证仍未通过", nil)
+			pr.appendFinalReport("failed", checklist, 0, "自动验证仍未通过")
+		} else {
+			pr.appendTaskRunStatus("done", "任务已完成", nil)
+			pr.appendFinalReport("done", checklist, 0, "")
+		}
+		pr.appendEvent(webStatusEvent(req.SessionID, ws, false, nil))
+	})
+}
+
+func forwardWebRunnerEvents(ctx context.Context, sessionID string, events <-chan runner.Event, pr *pollRequest) {
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case event, ok := <-events:
+			if !ok {
+				return
+			}
+			for _, evt := range webRunnerEventToSessionEvents(sessionID, event) {
+				pr.appendEvent(evt)
+			}
+		}
+	}
+}
+
 func forwardWebHarnessEvents(ctx context.Context, h webHarnessRunner, sessionID string, ws *webSession, pr *pollRequest, s *webServer) {
 	forwardWebHarnessEventsWithState(ctx, h, sessionID, ws, pr, s, make(map[string]webToolCallState))
 }
@@ -322,6 +447,15 @@ func (s *webServer) createWebHarness(sessionID *string, maxTurns int) (webHarnes
 		return s.newHarness(sessionID, maxTurns)
 	}
 	return s.app.NewHarness(sessionID, maxTurns)
+}
+
+func (s *webServer) localRunnerEnabled() bool {
+	if s == nil || s.settings == nil {
+		return false
+	}
+	s.settings.mu.RLock()
+	defer s.settings.mu.RUnlock()
+	return s.settings.LocalRunnerEnabled
 }
 
 func (s *webServer) runnerEnvironmentForPlan(metadata map[string]any) runner.Environment {

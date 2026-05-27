@@ -65,7 +65,7 @@ P3 第一轮已经完成本地 trigger、审计导出、runner 契约和 Run Det
 |---|---|---|---|
 | PV03-P3-07A | Web start runner plan | 已完成第一版：`/api/start` 会构建 `runner_plan`，记录目标 kind、执行模式、环境包版本和 fallback 原因；默认仍走旧 harness，不接管执行 | `go test -count=1 ./internal/app -run "Test(PlanWebStart|RunnerEnvironmentForPlan|WebHarnessHTTPFlowPollsToolEventsAndPersistsMessages|HandleStartLocalCommand|HandleStartFinalReportIncludesGitSnapshotFiles)"` |
 | PV03-P3-07B | runner event 到 session event 映射 | 已完成第一版：新增 runner event 兼容转换层，`prepared/started/completed/failed` 映射为现有 `task_run`，`artifact_ready` 映射为 `timeline` 和可选 `diff_summary` run artifact；执行路径仍未切到 runner | `go test -count=1 ./internal/app -run "Test(WebRunnerEventToSessionEvents|HarnessEventToMap|WebRunTimeline|WebRunDiff|WebAuditExport)"`；`go test -count=1 ./internal/runner` |
-| PV03-P3-07C | local runner 灰度执行 | 在内部开关启用时用 `LocalRunner` 执行 Web run；默认关闭，失败时回退旧 harness 并记录降级原因 | `go test -count=1 ./internal/app -run "TestHandleStart|TestPlanWebStart"`；`go test -count=1 ./internal/runner` |
+| PV03-P3-07C | local runner 灰度执行 | 已完成第一版：新增默认关闭的 `local_runner_enabled` 内部开关；开启时 `/api/start` 通过 `LocalRunner` 适配现有本地 harness 并复用 runner event 映射，默认关闭时仍走旧 harness | `go test -count=1 ./internal/app -run "Test(WebHarnessHTTPFlowPollsToolEventsAndPersistsMessages|WebStartUsesLocalRunnerWhenEnabled|PlanWebStart|RunnerEnvironmentForPlan|HandleStart|Settings)"`；`go test -count=1 ./internal/runner` |
 
 ### 暂不做
 
@@ -81,4 +81,4 @@ P3 第一轮已经完成本地 trigger、审计导出、runner 契约和 Run Det
 
 ## 第一轮建议切片
 
-下一轮建议做 `PV03-P3-07C local runner 灰度执行`。`PV03-P3-07A-B` 已让 Web start 生产路径记录 runner plan，并补齐 runner event 到现有 `task_run` / `run_artifact` 的兼容映射，下一步应在内部开关下接入 `LocalRunner`。
+本轮建议项已完成。`PV03-P3-05A-C`、`PV03-P3-06A-C` 和 `PV03-P3-07A-C` 均已收口；下一步建议重新规划 P3 第三轮，基于本地 trigger、任务级 diff 证据和 local runner 灰度链路选择新的小切片。

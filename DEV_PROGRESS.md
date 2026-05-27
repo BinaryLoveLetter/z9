@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-27。
 - 当前阶段：v0.3 后续优化 P3 第二轮执行阶段。
-- 最新完成：`PV03-P3-07B` runner event 到 session event 映射；runner events 现在可转换为现有 `task_run` / `run_artifact` 兼容事件。
+- 最新完成：`PV03-P3-07C` local runner 灰度执行；`/api/start` 可在默认关闭的内部开关下通过 `LocalRunner` 适配现有本地 harness。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：第二轮还剩 `PV03-P3-07C`。
-- 下一步建议：进入 `PV03-P3-07C local runner 灰度执行`，在内部开关下接入 `LocalRunner`，默认行为继续保持旧 harness。
+- 当前剩余：P3 第二轮已无未完成编号任务。
+- 下一步建议：补充 P3 第三轮执行设计，再继续拆新的开发切片。
 
 ## 当前计划进度
 
@@ -50,6 +50,24 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - PV03-P3-07C local runner 灰度执行
+#### Completed
+- `WebSettings` 新增默认关闭的 `local_runner_enabled` 内部开关，并接入 settings API 与 `.alaric/settings.json` 持久化。
+- `/api/start` 在开关关闭时仍走旧 Web harness；开关开启时通过 `LocalRunner` 适配现有本地 harness 执行。
+- local runner 路径复用 `PV03-P3-07B` 的 runner event 映射，继续产出现有 `task_run`、`run_artifact`、final report 和 Run Details 可消费的数据。
+- `runner_plan.execution_mode` 会在灰度路径中记录为 `local_runner`，默认路径仍记录 `legacy_harness` fallback。
+
+#### Verification
+- `go test -count=1 ./internal/app -run "Test(WebHarnessHTTPFlowPollsToolEventsAndPersistsMessages|WebStartUsesLocalRunnerWhenEnabled|PlanWebStart|RunnerEnvironmentForPlan|HandleStart|Settings)"`
+- `go test -count=1 ./internal/runner`
+
+#### Current position
+- `PV03-P3-05A-C`、`PV03-P3-06A-C` 和 `PV03-P3-07A-C` 均已完成；P3 第二轮编号任务已收口。
+- 下一步建议补充 P3 第三轮执行设计，再选择新的小切片推进。
+
+#### Secret handling
+- `local_runner_enabled` 只记录布尔开关；local runner 路径继续复用现有事件脱敏和 artifact 摘要逻辑，不写入真实 API key、token、cookie、Bearer value 或 private value。
 
 ### 2026-05-27 - PV03-P3-07B runner event 到 session event 映射
 #### Completed

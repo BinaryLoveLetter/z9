@@ -35,6 +35,7 @@ type WebSettings struct {
 	// Misc
 	AutoApproveSafe        bool `json:"auto_approve_safe"`
 	AutoRunHeavyValidation bool `json:"auto_run_heavy_validation"`
+	LocalRunnerEnabled     bool `json:"local_runner_enabled"`
 }
 
 func defaultSettings() *WebSettings {
@@ -53,6 +54,7 @@ func defaultSettings() *WebSettings {
 		ApprovalMode:           "manual",
 		AutoApproveSafe:        false,
 		AutoRunHeavyValidation: false,
+		LocalRunnerEnabled:     false,
 	}
 }
 
@@ -126,5 +128,6 @@ func (s *WebSettings) Snapshot() *WebSettings {
 		ApprovalMode:           s.ApprovalMode,
 		AutoApproveSafe:        s.AutoApproveSafe,
 		AutoRunHeavyValidation: s.AutoRunHeavyValidation,
+		LocalRunnerEnabled:     s.LocalRunnerEnabled,
 	}
 }
