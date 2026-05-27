@@ -9,7 +9,8 @@
 ## 当前计划
 
 - [POST_V0_3_OPTIMIZATION_PLAN](POST_V0_3_OPTIMIZATION_PLAN.md)：v0.3 后续优化统一 backlog，收束测试维护、任务证据、桌面可靠性和长期方向。
-- [P3_LONG_TERM_REVIEW](P3_LONG_TERM_REVIEW.md)：P3 第一轮到第十五轮完成后的长期方向复盘和后续候选方向。
+- [P3_LONG_TERM_REVIEW](P3_LONG_TERM_REVIEW.md)：P3 第一轮到第十六轮完成后的长期方向复盘和后续候选方向。
+- [P3_SIXTEENTH_ROUND_DESIGN](P3_SIXTEENTH_ROUND_DESIGN.md)：P3 第十六轮执行设计，Run Details 展示 `unified_diff` 的当前收口记录。
 - [ROADMAP](ROADMAP.md)：路线图记录。
 
 ## 已完成计划

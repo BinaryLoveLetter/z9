@@ -163,6 +163,32 @@ const events = [
       ],
     },
   },
+  {
+    id: 'evt-unified-diff',
+    type: 'run.artifact',
+    thread_id: RUN_ID,
+    position: 5,
+    created_at: '2026-05-28T00:00:05Z',
+    data: {
+      run_id: RUN_ID,
+      artifact_type: 'unified_diff',
+      summary: 'unified diff artifact',
+      files: [
+        {
+          path: 'frontend/scripts/smoke-runner.mjs',
+          source: 'worktree',
+          added: 2,
+          removed: 1,
+          truncated: false,
+          lines: [
+            { type: 'meta', text: '@@ -1 +1 @@' },
+            { type: 'remove', text: 'old smoke line' },
+            { type: 'add', text: 'new smoke line' },
+          ],
+        },
+      ],
+    },
+  },
 ]
 
 async function main() {
@@ -326,6 +352,8 @@ async function assertRunDetails(page) {
   await expectVisibleText(page, 'timeout')
   await expectVisibleText(page, 'legacy_harness')
   await expectVisibleText(page, 'unavailable')
+  await expectVisibleText(page, '本次 Diff')
+  await expectVisibleText(page, 'new smoke line')
 }
 
 async function installRoutes(page) {

@@ -200,7 +200,7 @@ interface RunArtifactData {
   artifact_type?: string
   summary?: string
   items?: RunTimelineItem[]
-  files?: RunDiffSummaryFile[]
+  files?: RunDiffSummaryFile[] | RunUnifiedDiffFile[]
 }
 
 interface RunDiffSummaryFile {
@@ -212,6 +212,17 @@ interface RunDiffSummaryFile {
   blocked_reason?: string
 }
 
+interface RunUnifiedDiffLine {
+  type?: 'context' | 'add' | 'remove' | 'meta' | string
+  text?: string
+}
+
+interface RunUnifiedDiffFile extends RunDiffSummaryFile {
+  added?: number
+  removed?: number
+  lines?: RunUnifiedDiffLine[]
+}
+
 interface RunDetails {
   runId: string
   latestStatus: string
@@ -219,6 +230,7 @@ interface RunDetails {
   report?: FinalReportData
   timeline?: RunTimelineItem[]
   diffSummary?: RunDiffSummaryFile[]
+  unifiedDiff?: RunUnifiedDiffFile[]
 }
 
 type Translate = (key: TranslationKey, fallback?: string) => string
@@ -513,6 +525,7 @@ function RunDetailsCard({ run, sessionId, t, expanded, onToggle }: { run: RunDet
   const changedFiles = (run.diffSummary && run.diffSummary.length > 0) ? run.diffSummary : (report?.changed_files || [])
   const results = validation?.results || []
   const timeline = run.timeline || []
+  const unifiedDiff = run.unifiedDiff || []
   const validationCounts = validationCountsSummary(validation?.counts, t)
   const canExport = Boolean(sessionId && run.runId)
   const contextGroups = runContextGroups(report, t)
@@ -780,6 +793,53 @@ function RunDetailsCard({ run, sessionId, t, expanded, onToggle }: { run: RunDet
             </div>
           )}
 
+          {unifiedDiff.length > 0 && (
+            <div className="space-y-1">
+              <div style={{ color: 'var(--text)' }}>{t('events.unifiedDiff')}</div>
+              {unifiedDiff.slice(0, 3).map((file) => {
+                const lines = file.lines || []
+                return (
+                  <div key={file.path} className="rounded px-1.5 py-1.5 space-y-1" style={{ background: 'var(--bg)' }}>
+                    <div className="flex items-start gap-2">
+                      <span className="flex-1 min-w-0 font-mono break-words" style={{ color: 'var(--text)', fontSize: '10px' }}>
+                        {file.path}
+                      </span>
+                      <span className="shrink-0 rounded px-1 py-0.5" style={{ background: 'var(--bg2)', color: 'var(--text2)', fontSize: '10px' }}>
+                        +{file.added || 0} / -{file.removed || 0}{file.source ? ` / ${file.source}` : ''}{file.truncated ? ` / ${t('events.truncated')}` : ''}
+                      </span>
+                    </div>
+                    {file.blocked_reason && (
+                      <div className="leading-relaxed break-words" style={{ color: 'var(--orange)' }}>
+                        {file.blocked_reason}
+                      </div>
+                    )}
+                    {lines.length > 0 && (
+                      <div className="rounded overflow-hidden font-mono" style={{ background: 'var(--bg2)', fontSize: '10px' }}>
+                        {lines.slice(0, 8).map((line, index) => (
+                          <div
+                            key={`${file.path}-${index}`}
+                            className="px-1 py-0.5 whitespace-pre-wrap break-words"
+                            style={{ color: diffLineColor(line.type) }}
+                          >
+                            {diffLinePrefix(line.type)}{line.text || ''}
+                          </div>
+                        ))}
+                        {lines.length > 8 && (
+                          <div className="px-1 py-0.5" style={{ color: 'var(--text2)' }}>
+                            {remainingText(lines.length - 8, 'events.moreDiffLines', t)}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )
+              })}
+              {unifiedDiff.length > 3 && (
+                <div style={{ color: 'var(--text2)' }}>{remainingText(unifiedDiff.length - 3, 'events.moreDiffFiles', t)}</div>
+              )}
+            </div>
+          )}
+
           {risks.length > 0 && (
             <div className="space-y-1">
               <div style={{ color: 'var(--text)' }}>{t('events.risks')}</div>
@@ -828,7 +888,9 @@ function buildRunDetails(events: SessionEvent[]): RunDetails[] {
         if (artifact.artifact_type === 'timeline' && Array.isArray(artifact.items)) {
           run.timeline = artifact.items
         } else if (artifact.artifact_type === 'diff_summary' && Array.isArray(artifact.files)) {
-          run.diffSummary = artifact.files
+          run.diffSummary = artifact.files as RunDiffSummaryFile[]
+        } else if (artifact.artifact_type === 'unified_diff' && Array.isArray(artifact.files)) {
+          run.unifiedDiff = artifact.files as RunUnifiedDiffFile[]
         }
       }
     }
@@ -1012,6 +1074,30 @@ function timelineKindLabel(kind: string | undefined, t: Translate) {
 
 function timelineItemTitle(item: RunTimelineItem) {
   return item.name || item.summary || item.status || item.test_status || item.kind || ''
+}
+
+function diffLineColor(type: string | undefined) {
+  switch (type) {
+    case 'add':
+      return 'var(--green)'
+    case 'remove':
+      return 'var(--red)'
+    case 'meta':
+      return 'var(--accent)'
+    default:
+      return 'var(--text2)'
+  }
+}
+
+function diffLinePrefix(type: string | undefined) {
+  switch (type) {
+    case 'add':
+      return '+ '
+    case 'remove':
+      return '- '
+    default:
+      return ''
+  }
 }
 
 function runContextGroups(report: FinalReportData | undefined, t: Translate) {
