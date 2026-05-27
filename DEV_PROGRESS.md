@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-28。
-- 当前阶段：v0.3 后续优化 P3 第十二轮执行设计完成。
-- 最新完成：`PV03-P3-23C smoke replay after removal`，未引用旧 `Sidebar.tsx` 已删除，当前路径 build 和 smoke 通过。
+- 当前阶段：v0.3 后续优化 P3 第十二轮收口完成。
+- 最新完成：`PV03-P3-23D docs and progress closeout`，P3 第十二轮 `PV03-P3-23A-D` 已全部完成。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第十二轮剩余 `PV03-P3-23D docs and progress closeout`。
-- 下一步建议：继续做 `PV03-P3-23D docs and progress closeout`，收口旧 Sidebar 删除依据、验证结果和下一步建议。
+- 当前剩余：P3 第十二轮没有计划内未完成项。
+- 下一步建议：先复盘第十三轮方向，再决定是否继续做 release checklist 可选接入、更多旧路径清理，或转入新的 P3 小切片。
 
 ## 当前计划进度
 
@@ -50,6 +50,23 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - PV03-P3-23D docs and progress closeout
+#### Completed
+- 在 `docs/P3_TWELFTH_ROUND_DESIGN.md` 标记 `PV03-P3-23A-D` 全部完成，并新增整轮复跑入口和已知限制。
+- 更新 `docs/INDEX.md` 和 `docs/POST_V0_3_OPTIMIZATION_PLAN.md`，把 P3 第十二轮从当前入口收口为已完成计划。
+- 明确历史归档文档仍可能提到旧 `Sidebar.tsx`，但当前源码运行路径已经只保留 `LeftTree` / `RightContext`。
+
+#### Verification
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+
+#### Current position
+- P3 第十二轮 `PV03-P3-23A-D 旧 Sidebar 路径清理` 已全部完成。
+- 当前没有已策划但未完成的 P3 第十二轮编号任务；下一步建议先复盘第十三轮方向。
+
+#### Secret handling
+- 本轮只新增中文复跑说明和进度记录，不记录真实 API key、token、cookie、Bearer value、private value、环境变量值、完整命令输出或完整 diff。
 
 ### 2026-05-28 - PV03-P3-23B-C remove unused Sidebar and replay smoke
 #### Completed

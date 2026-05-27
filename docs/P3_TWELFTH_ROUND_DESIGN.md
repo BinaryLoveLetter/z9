@@ -27,7 +27,7 @@ P3 第十轮修复了当前运行路径 `LeftTree` 的会话行结构，第十�
 | PV03-P3-23A | Sidebar reference audit | 已完成。确认 `Sidebar.tsx` 没有当前源码引用，只有历史归档文档命中 | `rg "Sidebar" frontend/src docs DEV_PROGRESS.md` |
 | PV03-P3-23B | remove unused Sidebar component | 已完成。已删除 `frontend/src/components/layout/Sidebar.tsx`，未改当前 `LeftTree` / `RightContext` 结构 | `npm run build` |
 | PV03-P3-23C | smoke replay after removal | 已完成。删除后复跑第十一轮 smoke，当前左侧树和 Run Details 仍可用 | `npm run smoke:ui`；`npm run smoke:run-details`；`npm run smoke:left-tree` |
-| PV03-P3-23D | docs and progress closeout | 记录删除依据、验证结果、已知限制和下一步建议 | `git diff --check` |
+| PV03-P3-23D | docs and progress closeout | 已完成。删除依据、验证结果、已知限制和下一步建议已记录 | `git diff --check` |
 
 ## 暂不做
 
@@ -41,11 +41,26 @@ P3 第十轮修复了当前运行路径 `LeftTree` 的会话行结构，第十�
 1. `PV03-P3-23A`：已完成，先确认旧 `Sidebar.tsx` 无当前源码引用。
 2. `PV03-P3-23B`：已完成，未引用旧组件已删除。
 3. `PV03-P3-23C`：已完成，删除后 build 和第十一轮 smoke 通过。
-4. `PV03-P3-23D`：下一步更新计划、进度和索引。
+4. `PV03-P3-23D`：已完成，计划、进度和索引已收口。
 
 ## 第一轮建议切片
 
-下一步做 `PV03-P3-23D docs and progress closeout`。`PV03-P3-23B-C` 已完成：未引用旧 `Sidebar.tsx` 已删除，当前 `LeftTree` / `RightContext` 路径通过前端构建和第十一轮 smoke。
+第十二轮 `PV03-P3-23A-D` 已全部完成。未引用旧 `Sidebar.tsx` 已删除，当前 `LeftTree` / `RightContext` 路径通过前端构建和第十一轮 smoke。
+
+## 整轮复跑入口
+
+1. 引用复核：在仓库根目录运行 `rg "<Sidebar|from './components/layout/Sidebar'|from '../layout/Sidebar'|components/layout/Sidebar|Sidebar\\(" frontend/src`，预期无命中。
+2. 前端构建：在 `frontend/` 下运行 `npm run build`。
+3. 基础 fixture smoke：在 `frontend/` 下运行 `npm run smoke:ui`。
+4. Run Details smoke：在 `frontend/` 下运行 `npm run smoke:run-details`。
+5. LeftTree smoke：在 `frontend/` 下运行 `npm run smoke:left-tree`。
+6. 文档/提交前检查：运行 `git diff --check`，并对 diff 或 staged diff 执行敏感信息扫描，确认没有真实 API key、token、cookie、Bearer value、private value、环境变量值、完整命令输出或完整 diff。
+
+## 已知限制
+
+- 本轮只删除确认未被当前源码引用的旧 `Sidebar.tsx`，不重设计当前 `LeftTree` / `RightContext`。
+- 历史归档文档仍可能提到旧 `Sidebar.tsx`，这些记录保留为历史依据，不代表当前运行路径。
+- 如果后续发现旧 `Sidebar` 中存在仍有价值但当前布局缺失的能力，应按当前 `LeftTree` / `RightContext` 重新设计，不恢复旧组件。
 
 ## 23B/23C 复跑记录
 
