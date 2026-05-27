@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-28。
 - 当前阶段：v0.3 后续优化 P3 第七轮执行阶段。
-- 最新完成：`PV03-P3-18A cloud provider handshake contract`。
+- 最新完成：`PV03-P3-18B cloud provider handshake stub test`。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第七轮 `PV03-P3-18B-C` 尚未实现。
-- 下一步建议：执行 `PV03-P3-18B cloud provider handshake stub test`，用本地 mock/stub 验证错误分类和脱敏边界。
+- 当前剩余：P3 第七轮 `PV03-P3-18C` 尚未实现。
+- 下一步建议：执行 `PV03-P3-18C handshake audit summary`，把 handshake 结果纳入 cloud runner 可复盘输出。
 
 ## 当前计划进度
 
@@ -50,6 +50,26 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - PV03-P3-18B cloud provider handshake stub test
+#### Completed
+- `internal/config` 新增 no-upload handshake helper：构造 secret-free 请求、执行短超时 POST、解析脱敏响应，并固定 `remote_write=false`。
+- handshake 请求只携带 provider、脱敏 endpoint、workspace template、network policy、required env 是否存在和只读 capability probe，不携带 prompt、messages、diff、shell 输出、审计包或环境变量值。
+- 新增本地 `httptest` 覆盖 success、readiness blocked before network、auth_missing、capacity_unavailable、provider_error、invalid_response、timeout 和 secret scrubbing。
+- 失败分类保持本地可验证，不连接真实 cloud provider，不创建远端任务，不上传任何工作区内容。
+
+#### Verification
+- `go test -count=1 ./internal/config -run "Test.*Cloud.*Handshake|TestProbeCloudRunnerHandshake|TestBuildCloudRunnerHandshake"`
+- `go test -count=1 ./internal/config ./internal/app -run "Test.*Cloud.*Handshake|TestCloudRunner.*Handshake|TestProbeCloudRunnerHandshake|TestBuildCloudRunnerHandshake"`
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+
+#### Current position
+- P3 第七轮 `PV03-P3-18A-B` 已完成第一版；剩余编号切片为 `PV03-P3-18C`。
+- 下一步建议做 `PV03-P3-18C handshake audit summary`。
+
+#### Secret handling
+- 本轮只新增 no-upload handshake helper 和本地 mock 测试；测试只使用占位字符串并验证脱敏，不记录真实 API key、token、cookie、Bearer value、private value、endpoint secret 或环境变量值。
 
 ### 2026-05-28 - PV03-P3-18A cloud provider handshake contract
 #### Completed
