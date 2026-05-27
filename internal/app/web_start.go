@@ -88,6 +88,7 @@ func (s *webServer) startWebRun(requestCtx context.Context, req webStartRequest)
 	}
 	plan.metadata["request_id"] = reqID
 	plan.metadata["run_id"] = runID
+	plan.metadata["policy_snapshot"] = s.policySnapshotForRun()
 	if s != nil && s.app != nil && s.app.Config != nil && strings.TrimSpace(s.app.Config.WorkingDir) != "" {
 		plan.metadata["working_dir"] = s.app.Config.WorkingDir
 	}

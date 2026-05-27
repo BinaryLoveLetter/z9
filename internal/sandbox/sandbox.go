@@ -837,6 +837,20 @@ func (m *Manager) Status() Status {
 	}
 }
 
+// Config returns a copy of the active sandbox configuration for audit/reporting.
+func (m *Manager) Config() Config {
+	if m == nil {
+		return Config{}
+	}
+	cfg := m.config
+	cfg.ReadablePaths = append([]string(nil), m.config.ReadablePaths...)
+	cfg.WritablePaths = append([]string(nil), m.config.WritablePaths...)
+	cfg.DeniedPaths = append([]string(nil), m.config.DeniedPaths...)
+	cfg.AllowedCommands = append([]string(nil), m.config.AllowedCommands...)
+	cfg.DeniedCommands = append([]string(nil), m.config.DeniedCommands...)
+	return cfg
+}
+
 func unwrapShellCommand(cmd *exec.Cmd) (string, bool) {
 	if cmd == nil || len(cmd.Args) < 2 {
 		return "", false

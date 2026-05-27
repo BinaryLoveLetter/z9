@@ -332,6 +332,14 @@ func (p *ExecPolicy) AddRule(rule ExecRule) {
 	p.rules = append(p.rules, rule)
 }
 
+// Rules returns a copy of the configured execution rules for audit/reporting.
+func (p *ExecPolicy) Rules() []ExecRule {
+	if p == nil {
+		return nil
+	}
+	return append([]ExecRule(nil), p.rules...)
+}
+
 // Check 检查命令是否可以执行
 func (p *ExecPolicy) Check(command string) *ExecCheckResult {
 	result := &ExecCheckResult{}

@@ -7,6 +7,8 @@ import (
 	"github.com/alaric-ai/alaric/internal/commands"
 	"github.com/alaric-ai/alaric/internal/config"
 	"github.com/alaric-ai/alaric/internal/db"
+	"github.com/alaric-ai/alaric/internal/safety"
+	"github.com/alaric-ai/alaric/internal/sandbox"
 	"github.com/alaric-ai/alaric/internal/types"
 	"net/http"
 	"net/http/httptest"
@@ -31,9 +33,13 @@ func TestWebHarnessHTTPFlowPollsToolEventsAndPersistsMessages(t *testing.T) {
 	fakeHarness.database = database
 	fakeHarness.sessionID = session.ID
 	workingDir := t.TempDir()
+	sandboxCfg := sandbox.DefaultConfig()
+	sandboxCfg.Level = sandbox.LevelPolicy
 	srv := &webServer{app: &App{
 		DB:              database,
-		Config:          &config.Config{WorkingDir: workingDir, MaxTurns: 3},
+		Config:          &config.Config{WorkingDir: workingDir, MaxTurns: 3, PermissionMode: types.ModeDefault},
+		ExecPolicy:      safety.NewExecPolicy(),
+		SandboxManager:  sandbox.NewManager(sandboxCfg),
 		CommandRegistry: commands.NewRegistry(),
 		CommandServices: &commands.ServiceContext{WorkingDir: workingDir},
 	}, newHarness: func(sessionID *string, maxTurns int) (webHarnessRunner, *types.Session, error) {
@@ -160,6 +166,27 @@ func TestWebHarnessHTTPFlowPollsToolEventsAndPersistsMessages(t *testing.T) {
 		if !kinds[want] {
 			t.Fatalf("timeline missing %s: %#v", want, items)
 		}
+	}
+
+	reportEvents, err := database.ListSessionEvents(session.ID, types.SessionEventFilter{
+		ThreadID: started.RunID,
+		Type:     types.SessionEventRunReport,
+		Limit:    5,
+	})
+	if err != nil {
+		t.Fatalf("list run reports: %v", err)
+	}
+	report := finalReportDataFromSessionEvents(reportEvents)
+	policy, _ := report["policy_snapshot"].(map[string]any)
+	if len(policy) == 0 {
+		t.Fatalf("final report missing policy snapshot: %#v", report)
+	}
+	if policy["permission_mode"] != string(types.ModeDefault) {
+		t.Fatalf("policy permission_mode = %#v", policy["permission_mode"])
+	}
+	sandboxPolicy, _ := policy["sandbox"].(map[string]any)
+	if sandboxPolicy["level"] != "policy" {
+		t.Fatalf("policy sandbox snapshot missing: %#v", policy)
 	}
 }
 

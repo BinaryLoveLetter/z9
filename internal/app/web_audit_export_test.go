@@ -44,6 +44,28 @@ func TestWebAuditExportFromEventsBuildsSafeSchema(t *testing.T) {
 					}},
 				},
 				"evidence_gate": webEvidenceGateResult{Status: "passed", Items: []webEvidenceGateItem{{ID: "final_report", Status: "present"}}},
+				"policy_snapshot": webPolicySnapshot{
+					Version:             1,
+					PermissionMode:      "default",
+					GeneratedAtRunStart: true,
+					Sandbox: webPolicySandboxSnapshot{
+						Enabled:          true,
+						Level:            "policy",
+						Driver:           "policy",
+						NetworkAllowed:   false,
+						ProtectSensitive: true,
+						AllowedCommands:  []string{"go", "git"},
+						DeniedCommands:   []string{"sudo"},
+					},
+					ExecutionPolicy: webPolicyExecutionSnapshot{
+						Ask:  []string{"git git push *"},
+						Deny: []string{"rm rm -rf /*"},
+					},
+					SensitiveRules: webPolicySensitiveSnapshot{
+						DenyPaths:      []string{".env"},
+						SecretScanning: true,
+					},
+				},
 				"changed_files": []map[string]any{{"path": "internal/app/app.go", "kind": "modified", "summary": "changed"}},
 			},
 			CreatedAt: now,
@@ -75,6 +97,9 @@ func TestWebAuditExportFromEventsBuildsSafeSchema(t *testing.T) {
 	}
 	if len(export.TaskRun) != 1 || len(export.Timeline) != 1 {
 		t.Fatalf("task/timeline missing: %#v", export)
+	}
+	if policy, _ := export.FinalReport["policy_snapshot"].(map[string]any); len(policy) == 0 {
+		t.Fatalf("policy snapshot missing from export: %#v", export.FinalReport)
 	}
 	if export.Security.RawToolOutputIncluded || export.Security.RawSecretIncluded || !export.Security.Redacted {
 		t.Fatalf("security flags unsafe: %#v", export.Security)

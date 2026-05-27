@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-27。
 - 当前阶段：v0.3 后续优化 P3 编排深化阶段。
-- 最新完成：`PV03-P3-02D` 前端审计导出入口；Run Details 现在可下载当前 run 的脱敏审计 JSON。
+- 最新完成：`PV03-P3-02C` 策略快照；Web run 现在会在最终报告和审计导出中记录当时的权限、沙箱、命令和敏感规则摘要。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第一批 runner 主线已完成 `PV03-P3-03A-C`，审计导出前端入口已完成；后续还剩 `PV03-P3-02C` 策略快照、`PV03-P3-03D` 环境包契约和 `PV03-P3-04D` 少 UI 入口整理。
-- 下一步建议：进入 `PV03-P3-02C 策略快照`，把高风险动作发生时的审批模式、允许/禁止命令和敏感规则摘要纳入可审计证据。
+- 当前剩余：P3 第一批 runner 主线已完成 `PV03-P3-03A-C`，审计导出 schema/接口/前端入口和策略快照已完成；后续还剩 `PV03-P3-03D` 环境包契约和 `PV03-P3-04D` 少 UI 入口整理。
+- 下一步建议：进入 `PV03-P3-03D 环境包契约`，定义任务环境包的仓库信息、profile、允许命令、验证命令和敏感规则摘要。
 
 ## 当前计划进度
 
@@ -50,6 +50,24 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - PV03-P3-02C 策略快照
+#### Completed
+- 新增 Web run 策略快照，任务开始时记录 `permission_mode`、sandbox 状态、网络/敏感保护、允许/禁止命令、执行策略 allow/ask/deny 和敏感规则摘要。
+- `final_report` 新增 `policy_snapshot`，审计导出接口会复制脱敏后的策略快照，便于事后复盘当时治理状态。
+- `internal/safety.ExecPolicy` 和 `internal/sandbox.Manager` 新增只读快照 accessor，用于报告和审计，不改变执行策略。
+- 补充策略快照构建、脱敏和真实 Web run final report 落地测试。
+
+#### Verification
+- `go test -count=1 ./internal/app -run "Test(PolicySnapshot|WebAuditExport|HandleAuditExport|WebHarnessHTTPFlowPollsToolEventsAndPersistsMessages)"`
+- `go test -count=1 ./internal/safety ./internal/sandbox`
+
+#### Current position
+- `PV03-P3-02A-D` 已完成第一版；审计导出已有 schema、只读接口、前端入口和策略快照证据。
+- 下一步建议进入 `PV03-P3-03D 环境包契约`，把 runner 后续需要的环境信息整理成稳定 schema。
+
+#### Secret handling
+- 本轮只记录策略、命令名和敏感规则摘要；审计路径继续调用脱敏 helper，未写入真实 API key、token、cookie、Bearer value 或 private value。
 
 ### 2026-05-27 - PV03-P3-02D 前端审计导出入口
 #### Completed

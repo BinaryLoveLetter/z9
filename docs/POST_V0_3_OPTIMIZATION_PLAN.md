@@ -89,4 +89,4 @@ P0 不是新功能，而是后续每轮优化前后的固定约束。
 
 ## 下一步建议
 
-当前统一 backlog 中 P1/P2 项已经收口，P3 第一版执行设计已建立，`PV03-P3-04A capability planner`、`PV03-P3-04B evidence gate`、`PV03-P3-04C 降级统一提示`、`PV03-P3-02A audit export schema`、`PV03-P3-02B` 审计导出接口、`PV03-P3-02D` 前端审计导出入口、`PV03-P3-01A-D` Automations 外部触发后端第一版和 `PV03-P3-03A-C` runner 主线第一版已完成。下一轮建议做 `PV03-P3-02C 策略快照`，把高风险动作发生时的策略状态纳入可审计证据。
+当前统一 backlog 中 P1/P2 项已经收口，P3 第一版执行设计已建立，`PV03-P3-04A capability planner`、`PV03-P3-04B evidence gate`、`PV03-P3-04C 降级统一提示`、`PV03-P3-02A audit export schema`、`PV03-P3-02B` 审计导出接口、`PV03-P3-02C` 策略快照、`PV03-P3-02D` 前端审计导出入口、`PV03-P3-01A-D` Automations 外部触发后端第一版和 `PV03-P3-03A-C` runner 主线第一版已完成。下一轮建议做 `PV03-P3-03D 环境包契约`，把 runner 后续需要的环境信息整理成稳定 schema。

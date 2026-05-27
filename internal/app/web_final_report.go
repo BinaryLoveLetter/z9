@@ -64,6 +64,9 @@ func webFinalReportEvent(pr *pollRequest, status string, checklist release.Check
 	if capabilityStatus := webFinalReportCapabilityStatus(pr.metadata); len(capabilityStatus) > 0 {
 		data["capability_status"] = capabilityStatus
 	}
+	if policySnapshot := webPolicySnapshotFromAny(pr.metadata["policy_snapshot"]); len(policySnapshot) > 0 {
+		data["policy_snapshot"] = policySnapshot
+	}
 	evidenceGate := webEvidenceGateForReport(pr.metadata, data)
 	data["evidence_gate"] = evidenceGate
 	if evidenceGate.Status == "missing" {
