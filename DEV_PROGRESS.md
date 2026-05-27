@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-28。
-- 当前阶段：v0.3 后续优化 P3 第十八轮已完成。
-- 最新完成：`PV03-P3-29C script and docs closeout`，Health 面板选择 `local-runner-smoke` 的 browser smoke 已收口。
+- 当前阶段：v0.3 后续优化 P3 第十九轮已完成。
+- 最新完成：`PV03-P3-30C docs and progress closeout`，local runner 失败证据持久化测试已收口。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：当前没有已策划但未完成的 P3 第十八轮编号任务。
-- 下一步建议：增加 local runner 失败恢复 / retry 场景测试，或把更多 optional release smoke 的 UI 选择路径纳入同一浏览器 smoke。
+- 当前剩余：当前没有已策划但未完成的 P3 第十九轮编号任务。
+- 下一步建议：设计真实 retry 策略及其验收标准，或把更多 optional release smoke 的 UI 选择路径纳入同一浏览器 smoke。
 
 ## 当前计划进度
 
@@ -50,6 +50,32 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - PV03-P3-30C docs and progress closeout
+#### Completed
+- 新增 `docs/P3_NINETEENTH_ROUND_DESIGN.md`，把第十九轮收束为 `PV03-P3-30A-C local runner failure evidence`。
+- 更新统一 backlog 和文档索引，记录 P3 第一轮到第十九轮编号项已完成。
+- 更新当前进度状态，明确当前没有已策划但未完成的 P3 第十九轮编号任务。
+#### Verification
+- `go test -count=1 ./internal/app -run "TestWebStart.*LocalRunner"`
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+#### Current position
+- P3 第十九轮 `PV03-P3-30A-C local runner failure evidence` 已全部完成。
+- 下一步建议设计真实 retry 策略及其验收标准，或把更多 optional release smoke 的 UI 选择路径纳入同一浏览器 smoke。
+#### Secret handling
+- 本轮只使用 fake harness 注入固定脱敏错误文本，不连接真实 provider，不执行远端写入，不记录真实 API key、token、cookie、Bearer value、private value 或完整命令输出。
+
+### 2026-05-28 - PV03-P3-30A-B local runner failure evidence
+#### Completed
+- `fakeWebHarness` 新增 `runErr` 测试注入点，失败时发出 harness error 并返回错误。
+- 新增 `TestWebStartLocalRunnerFailurePersistsReportAndArtifact`，覆盖 local runner 失败路径的轮询事件、`runner_event=failed`、失败 final report 和持久化 timeline artifact。
+#### Verification
+- `go test -count=1 ./internal/app -run "TestWebStart.*LocalRunner"`
+#### Current position
+- P3 第十九轮 `PV03-P3-30A-B` 已完成；剩余 `PV03-P3-30C docs and progress closeout` 已在同轮完成。
+#### Secret handling
+- 本轮测试只使用固定脱敏错误文本和临时测试数据库，不读取真实凭据，不运行真实 provider。
 
 ### 2026-05-28 - PV03-P3-29C script and docs closeout
 #### Completed

@@ -3,6 +3,7 @@ package app
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"github.com/alaric-ai/alaric/internal/commands"
 	"github.com/alaric-ai/alaric/internal/config"
@@ -306,6 +307,118 @@ func TestWebStartUsesLocalRunnerWhenEnabled(t *testing.T) {
 	}
 	if runnerPlan["fallback_to"] != nil || runnerPlan["fallback_reason"] != nil {
 		t.Fatalf("local runner plan should not record fallback: %#v", runnerPlan)
+	}
+}
+
+func TestWebStartLocalRunnerFailurePersistsReportAndArtifact(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+
+	session, err := database.CreateSession(nil, "Local Runner Failure")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+
+	fakeHarness := newFakeWebHarness()
+	fakeHarness.database = database
+	fakeHarness.sessionID = session.ID
+	fakeHarness.runErr = errors.New("local runner injected failure")
+	workingDir := t.TempDir()
+	settings := defaultSettings()
+	settings.LocalRunnerEnabled = true
+	srv := &webServer{app: &App{
+		DB:              database,
+		Config:          &config.Config{WorkingDir: workingDir, MaxTurns: 3, PermissionMode: types.ModeDefault},
+		CommandRegistry: commands.NewRegistry(),
+		CommandServices: &commands.ServiceContext{WorkingDir: workingDir},
+	}, settings: settings, newHarness: func(sessionID *string, maxTurns int) (webHarnessRunner, *types.Session, error) {
+		if sessionID == nil || *sessionID != session.ID {
+			t.Fatalf("unexpected harness session id: %v", sessionID)
+		}
+		if maxTurns != 3 {
+			t.Fatalf("unexpected max turns: %d", maxTurns)
+		}
+		return fakeHarness, session, nil
+	}}
+	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
+
+	startReq := httptest.NewRequest(http.MethodPost, "/api/start", bytes.NewReader([]byte(`{"session_id":"`+session.ID+`","message":"run local runner failure smoke"}`)))
+	startRR := httptest.NewRecorder()
+	srv.handleStart(startRR, startReq)
+	if startRR.Code != http.StatusOK {
+		t.Fatalf("start status: %d body=%s", startRR.Code, startRR.Body.String())
+	}
+	var started struct {
+		RequestID string `json:"request_id"`
+		RunID     string `json:"run_id"`
+		SessionID string `json:"session_id"`
+	}
+	if err := json.NewDecoder(startRR.Body).Decode(&started); err != nil {
+		t.Fatalf("decode start response: %v", err)
+	}
+	events, done := pollRunEventsForTest(t, srv, started.RequestID, 2*time.Second)
+	if !done {
+		t.Fatalf("local runner failure request did not finish: %#v", events)
+	}
+
+	statuses := taskRunStatuses(events)
+	for _, want := range []string{"planning", "executing", "failed"} {
+		if indexOf(statuses, want) < 0 {
+			t.Fatalf("task_run statuses missing %q: %#v", want, statuses)
+		}
+	}
+	if !hasTaskRunRunnerEvent(events, "failed") {
+		t.Fatalf("expected failed runner_event metadata in task_run events: %#v", events)
+	}
+	report := finalReportData(events)
+	if report["status"] != "failed" {
+		t.Fatalf("final report should fail: %#v", report)
+	}
+	runnerPlan, _ := report["runner_plan"].(map[string]any)
+	if runnerPlan["execution_mode"] != webRunnerPlanModeLocalRunner {
+		t.Fatalf("runner plan should record local runner execution: %#v", runnerPlan)
+	}
+
+	reportEvents, err := database.ListSessionEvents(session.ID, types.SessionEventFilter{
+		ThreadID: started.RunID,
+		Type:     types.SessionEventRunReport,
+		Limit:    5,
+	})
+	if err != nil {
+		t.Fatalf("list run reports: %v", err)
+	}
+	storedReport := finalReportDataFromSessionEvents(reportEvents)
+	if storedReport["status"] != "failed" {
+		t.Fatalf("persisted final report should fail: %#v", storedReport)
+	}
+	artifactEvents, err := database.ListSessionEvents(session.ID, types.SessionEventFilter{
+		ThreadID: started.RunID,
+		Type:     types.SessionEventRunArtifact,
+		Limit:    10,
+	})
+	if err != nil {
+		t.Fatalf("list run artifacts: %v", err)
+	}
+	if len(artifactEvents) == 0 {
+		t.Fatal("local runner failure should persist run artifact")
+	}
+	artifact, _ := artifactEvents[0].Data.(map[string]any)
+	if artifact["artifact_type"] != "timeline" {
+		t.Fatalf("unexpected artifact type: %#v", artifact)
+	}
+	items, _ := artifact["items"].([]any)
+	if len(items) == 0 {
+		t.Fatalf("timeline artifact missing items: %#v", artifact)
+	}
+	item, _ := items[0].(map[string]any)
+	if item["kind"] != "runner_artifact" || item["status"] != "failed" {
+		t.Fatalf("timeline artifact should record failed runner artifact: %#v", item)
+	}
+	if summary, _ := item["summary"].(string); !strings.Contains(summary, "local runner injected failure") {
+		t.Fatalf("timeline artifact should include failure summary: %#v", item)
 	}
 }
 

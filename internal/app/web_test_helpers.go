@@ -126,6 +126,7 @@ type fakeWebHarness struct {
 	events    chan harness.Event
 	database  *db.DB
 	sessionID string
+	runErr    error
 }
 
 func newFakeWebHarness() *fakeWebHarness {
@@ -144,6 +145,10 @@ func (f *fakeWebHarness) Run(ctx context.Context, messages []types.Message) ([]t
 		Name:    "bash",
 		Content: "ok github.com/alaric-ai/alaric/internal/app 0.01s",
 	}}
+	if f.runErr != nil {
+		f.events <- harness.Event{Type: harness.EventError, Data: map[string]any{"message": f.runErr.Error()}}
+		return nil, f.runErr
+	}
 	f.events <- harness.Event{Type: harness.EventTurnComplete}
 	out := append(messages, types.Message{
 		Role:  types.RoleAssistant,
