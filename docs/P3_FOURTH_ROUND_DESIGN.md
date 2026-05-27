@@ -27,7 +27,7 @@ P3 前三轮已经完成外部 trigger 本地闭环、审计导出、runner 契�
 |---|---|---|---|
 | PV03-P3-11A | local runner preflight checklist | release checklist 或独立后端检查能验证 local runner 关键前置条件：settings 开关、runner plan、环境包版本、工作目录和 validation 策略 | `go test -count=1 ./internal/app ./internal/release -run "Test.*LocalRunner|Test.*Checklist"` |
 | PV03-P3-11B | local runner fallback reason audit | local runner 不可用或回退 legacy harness 时，Run Details 和 audit export 都能看到明确回退原因 | `go test -count=1 ./internal/app -run "Test(WebAuditExport|WebStart.*LocalRunner)"` |
-| PV03-P3-11C | local runner release note | 文档记录当前 local runner 扩大灰度的准入条件、暂不默认启用原因和手动 smoke 步骤 | `git diff --check` |
+| PV03-P3-11C | local runner release note | 已完成第一版：[`LOCAL_RUNNER_RELEASE_NOTE.md`](LOCAL_RUNNER_RELEASE_NOTE.md) 记录当前 local runner 扩大灰度的准入条件、暂不默认启用原因和手动 smoke 步骤 | `git diff --check` |
 
 ### 暂不做
 
@@ -80,4 +80,4 @@ cloud runner 继续保持 stub，但把后续真实接入需要的配置、不�
 
 ## 第一轮建议切片
 
-下一轮建议做 `PV03-P3-11A local runner preflight checklist`。原因是 local runner 已经有 settings、Run Details、审计导出和显式 smoke，继续推进前应先让 release/checklist 层能稳定判断“当前机器是否具备扩大灰度条件”。
+`PV03-P3-11A-C` 已完成。下一轮建议做 `PV03-P3-13A release preflight current checklist`，先把当前发布前最小验收命令、Web smoke、local runner smoke 和敏感扫描收束成一个入口。

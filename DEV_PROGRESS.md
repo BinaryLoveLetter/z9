@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-28。
 - 当前阶段：v0.3 后续优化 P3 第四轮执行阶段。
-- 最新完成：`PV03-P3-11B` local runner fallback reason audit；audit delivery summary 已透传 runner fallback 目标和原因，便于下载审计包复盘 legacy harness 回退。
+- 最新完成：`PV03-P3-11C` local runner release note；新增 local runner 扩大灰度说明，记录准入条件、暂不默认启用原因和手动 smoke 步骤。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第四轮计划项 `PV03-P3-11C`、`PV03-P3-12A-C`、`PV03-P3-13A-C`。
-- 下一步建议：进入 `PV03-P3-11C local runner release note`，记录当前 local runner 扩大灰度的准入条件、暂不默认启用原因和手动 smoke 步骤。
+- 当前剩余：P3 第四轮计划项 `PV03-P3-12A-C`、`PV03-P3-13A-C`。
+- 下一步建议：进入 `PV03-P3-13A release preflight current checklist`，把当前发布前最小验收命令、Web smoke、local runner smoke 和敏感扫描收束成一个入口。
 
 ## 当前计划进度
 
@@ -50,6 +50,23 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - PV03-P3-11C local runner release note
+#### Completed
+- 新增 `docs/LOCAL_RUNNER_RELEASE_NOTE.md`，记录 local runner 当前结论、已有证据、扩大灰度准入条件、暂不默认启用原因和手动 smoke 步骤。
+- 更新 `docs/INDEX.md`，把 local runner 扩大灰度说明加入技术资料入口。
+- 更新 `docs/P3_FOURTH_ROUND_DESIGN.md` 和 `docs/POST_V0_3_OPTIMIZATION_PLAN.md`，标记 `PV03-P3-11A-C` 已完成，并把下一步建议收敛到 `PV03-P3-13A release preflight current checklist`。
+
+#### Verification
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+
+#### Current position
+- `PV03-P3-11A-C` 已完成；local runner 扩大灰度前的预检、fallback 审计和 release note 已闭环。
+- 下一步建议做 `PV03-P3-13A release preflight current checklist`。
+
+#### Secret handling
+- 本轮只记录开关名、环境变量名、测试命令和脱敏 runner 元信息，不记录真实 API key、token、cookie、Bearer value 或 private value。
 
 ### 2026-05-28 - PV03-P3-11B local runner fallback reason audit
 #### Completed
