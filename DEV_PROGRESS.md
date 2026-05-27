@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-28。
-- 当前阶段：v0.3 后续优化 P3 第十二轮收口完成。
-- 最新完成：`PV03-P3-23D docs and progress closeout`，P3 第十二轮 `PV03-P3-23A-D` 已全部完成。
+- 当前阶段：v0.3 后续优化 P3 第十三轮执行设计完成。
+- 最新完成：P3 第十三轮执行设计，已把后续方向收敛为 `PV03-P3-24A-D 前端 UI smoke 的 release checklist 可选接入`。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第十二轮没有计划内未完成项。
-- 下一步建议：先复盘第十三轮方向，再决定是否继续做 release checklist 可选接入、更多旧路径清理，或转入新的 P3 小切片。
+- 当前剩余：P3 第十三轮剩余 `PV03-P3-24A-D`。
+- 下一步建议：继续做 `PV03-P3-24A checklist optional definition`，先新增 `frontend-ui-smoke` 可选 release checklist 定义，不改变默认 required 门禁。
 
 ## 当前计划进度
 
@@ -50,6 +50,23 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - P3 第十三轮执行设计
+#### Completed
+- 新增 `docs/P3_THIRTEENTH_ROUND_DESIGN.md`，把第十三轮收敛为 `PV03-P3-24A-D 前端 UI smoke 的 release checklist 可选接入`。
+- 明确本轮只把第十一轮已有 `npm run smoke:ui`、`npm run smoke:run-details`、`npm run smoke:left-tree` 接入可选 release checklist，不改默认 required 门禁。
+- 更新 `docs/INDEX.md` 和 `docs/POST_V0_3_OPTIMIZATION_PLAN.md`，把当前 P3 入口切到第十三轮执行设计，并把下一步建议收敛到 `PV03-P3-24A checklist optional definition`。
+
+#### Verification
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+
+#### Current position
+- P3 第一轮到第十二轮编号项已全部完成；P3 第十三轮设计已完成。
+- 第十三轮剩余编号切片为 `PV03-P3-24A-D`，下一步建议做 `PV03-P3-24A checklist optional definition`。
+
+#### Secret handling
+- 本轮只新增中文计划和进度记录，不记录真实 API key、token、cookie、Bearer value、private value、环境变量值、完整命令输出或完整 diff。
 
 ### 2026-05-28 - PV03-P3-23D docs and progress closeout
 #### Completed
