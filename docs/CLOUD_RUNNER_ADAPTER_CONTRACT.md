@@ -63,6 +63,60 @@ adapter 输出必须能降级为现有 runner 结构：
 | `runner.Artifact` | 只包含摘要、diff stat、文件路径列表、测试摘要和脱敏错误 |
 | `UnavailableError` | 必须包含 `kind=cloud`、reason 和可读 detail |
 
+## No-upload Handshake 契约
+
+真实 provider adapter 接入前，允许先实现只读 handshake。handshake 的唯一目标是确认 provider endpoint 是否可识别、能力是否满足、当前是否仍 blocked；它不得创建远端任务，不得上传工作区内容，也不得绕过 readiness gate。
+
+### 请求
+
+handshake 请求只允许包含 secret-free 元信息：
+
+| 字段 | 说明 |
+|---|---|
+| `protocol_version` | handshake 协议版本，初始建议为 `cloud-handshake.v1` |
+| `provider` | provider adapter 名称 |
+| `endpoint` 或 `endpoint_host` | 脱敏 endpoint；不得包含用户名、密码、token、query secret 或嵌入式凭据 |
+| `workspace_template` | 远端工作区模板 ID 或名称 |
+| `network_policy` | 当前网络策略 |
+| `required_env_present` | 环境变量名到布尔值的映射，只表示是否存在，不包含值 |
+| `remote_write` | 当前阶段必须固定为 `false` |
+| `capability_probe` | 只读能力探测列表，例如 `prepare_supported`、`artifact_summary_supported` |
+
+handshake 请求严禁包含：
+
+- prompt、messages、完整任务上下文或用户输入正文。
+- 仓库文件、文件摘要以外的文件内容、完整目录树。
+- Git diff、patch、shell 输出、审计包、测试日志全文。
+- API key、token、cookie、Bearer value、密码、SSH key、环境变量值。
+- 本机绝对私密路径、用户主目录结构或凭据文件路径。
+
+### 响应
+
+handshake 响应必须能映射为脱敏结构：
+
+| 字段 | 说明 |
+|---|---|
+| `status` | `ready`、`blocked` 或 `unavailable` |
+| `reason` | `ok`、`auth_missing`、`capacity_unavailable`、`timeout`、`provider_error`、`not_supported`、`invalid_response` |
+| `capabilities` | 只读能力枚举，例如 `prepare_supported`、`artifact_summary_supported` |
+| `limits` | 脱敏限制，例如最大 artifact 数、最大摘要长度；不包含账号、余额或计费明细 |
+| `message` | 经过脱敏和截断的可读说明 |
+| `next_action` | 用户或开发者下一步动作 |
+
+响应解析必须防御以下情况：
+
+- 非 JSON、字段缺失、字段类型不匹配时映射为 `invalid_response`。
+- HTTP 401/403 映射为 `auth_missing` 或 `permission_denied`，但不得回显认证头。
+- HTTP 429/503 或 provider 明确容量不足映射为 `capacity_unavailable`。
+- 超时映射为 `timeout`，并记录本地超时设置，不记录请求正文。
+- provider 错误消息必须经过敏感信息清洗和长度截断后才能进入 audit。
+
+### 超时和重试
+
+- handshake 默认只允许短超时，建议不超过 cloud runner 配置的 `timeout`，且可以单独设更小上限。
+- 本轮不设计自动重试；后续如需重试，必须先定义重试次数、退避策略、审计字段和取消语义。
+- 超时或失败不得触发远端 run，也不得改变 local runner 默认关闭策略。
+
 ## 错误分类
 
 真实 adapter 不应返回任意字符串错误作为主判定。优先映射为：
@@ -73,6 +127,11 @@ adapter 输出必须能降级为现有 runner 结构：
 | `not_implemented` | adapter contract 已定义但 provider 实现尚未接入 |
 | `permission_denied` | 缺少用户确认、策略禁止远端写入、network policy 不允许或敏感扫描阻断 |
 | `capacity_unavailable` | provider 容量、队列、工作区配额或远端资源不可用 |
+| `auth_missing` | provider endpoint 可达但缺少认证或 required env name 不存在；不得记录认证值 |
+| `timeout` | handshake 或 adapter 准备阶段超过本地超时 |
+| `provider_error` | provider 返回无法进一步分类的错误，必须先脱敏和截断 |
+| `invalid_response` | provider 返回非预期响应、非 JSON 或 schema 不匹配 |
+| `not_supported` | provider 可达但不支持当前 handshake 协议或所需能力 |
 
 后续如需新增错误分类，必须先更新 `internal/runner`、audit export 和 Run Details 展示，不允许只在 adapter 内部私有化。
 
@@ -92,6 +151,10 @@ adapter 输出必须能降级为现有 runner 结构：
 | `required_env` | 环境变量名列表 |
 | `permission_status` | `not_required`、`metadata_only`、`required_env_present` 或 `missing_required_env` |
 | `missing` | 缺失原因列表 |
+| `handshake_status` | `not_run`、`ready`、`blocked` 或 `unavailable` |
+| `handshake_reason` | 脱敏错误分类，例如 `auth_missing`、`timeout`、`capacity_unavailable` |
+| `handshake_capabilities` | provider 返回的只读能力枚举 |
+| `handshake_message` | 脱敏且截断后的说明 |
 | `fallback_to` / `fallback_reason` | 回退本地执行或 stub 的原因 |
 | `next_action` | 用户或开发者下一步动作 |
 
@@ -120,10 +183,12 @@ adapter 输出必须能降级为现有 runner 结构：
 6. network policy 不允许默认开放公网写入。
 7. 用户确认链路已经设计完成，并能记录到 audit export。
 8. 失败时能回退本地 runner 或明确保持 skipped。
+9. no-upload handshake 的 mock 覆盖 success、auth missing、timeout、capacity unavailable、provider error 和 invalid response。
+10. handshake audit summary 已能进入 release preflight summary 或 Run Details 可复盘输出。
 
 ## 暂不实现
 
-- 不实现真实 provider HTTP 调用。
+- 不实现真实 provider task create/run/cancel/logs。
 - 不实现远端队列、账号同步、billing 或团队后台。
 - 不上传仓库、diff、shell 输出或审计包。
 - 不把 cloud runner 设为默认执行后端。

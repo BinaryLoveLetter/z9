@@ -89,4 +89,4 @@ P0 不是新功能，而是后续每轮优化前后的固定约束。
 
 ## 下一步建议
 
-当前统一 backlog 中 P1/P2 项已经收口，P3 第一轮到第六轮编号项已完成。第七轮执行设计见 [`P3_SEVENTH_ROUND_DESIGN.md`](P3_SEVENTH_ROUND_DESIGN.md)。下一步建议执行 `PV03-P3-18A cloud provider handshake contract`，先固定 cloud runner no-upload handshake 的请求/响应和禁止上传边界。
+当前统一 backlog 中 P1/P2 项已经收口，P3 第一轮到第六轮编号项已完成。第七轮执行设计见 [`P3_SEVENTH_ROUND_DESIGN.md`](P3_SEVENTH_ROUND_DESIGN.md)。`PV03-P3-18A cloud provider handshake contract` 已完成第一版；下一步建议执行 `PV03-P3-18B cloud provider handshake stub test`，用本地 mock/stub 验证错误分类和脱敏边界。

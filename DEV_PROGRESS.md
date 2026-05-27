@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-28。
 - 当前阶段：v0.3 后续优化 P3 第七轮执行阶段。
-- 最新完成：P3 第七轮执行设计；确定优先推进 cloud runner no-upload handshake。
+- 最新完成：`PV03-P3-18A cloud provider handshake contract`。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第七轮 `PV03-P3-18A-C` 尚未实现。
-- 下一步建议：执行 `PV03-P3-18A cloud provider handshake contract`，先固定 no-upload handshake 契约。
+- 当前剩余：P3 第七轮 `PV03-P3-18B-C` 尚未实现。
+- 下一步建议：执行 `PV03-P3-18B cloud provider handshake stub test`，用本地 mock/stub 验证错误分类和脱敏边界。
 
 ## 当前计划进度
 
@@ -50,6 +50,25 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - PV03-P3-18A cloud provider handshake contract
+#### Completed
+- `docs/CLOUD_RUNNER_ADAPTER_CONTRACT.md` 新增 no-upload handshake 契约，定义请求字段、响应字段、超时、错误分类和脱敏要求。
+- 明确 handshake 请求只允许 secret-free 元信息，严禁携带 prompt、messages、仓库文件、Git diff、shell 输出、审计包、环境变量值或凭据。
+- 扩展错误分类，覆盖 `auth_missing`、`timeout`、`provider_error`、`invalid_response` 和 `not_supported`。
+- 扩展审计字段，预留 `handshake_status`、`handshake_reason`、`handshake_capabilities` 和 `handshake_message`，用于后续进入 preflight 或 Run Details。
+- 更新第七轮计划和统一 backlog，把下一步收敛到 `PV03-P3-18B cloud provider handshake stub test`。
+
+#### Verification
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+
+#### Current position
+- P3 第七轮 `PV03-P3-18A` 已完成第一版；剩余编号切片为 `PV03-P3-18B-C`。
+- 下一步建议做 `PV03-P3-18B cloud provider handshake stub test`。
+
+#### Secret handling
+- 本轮只新增中文契约文档和进度记录，不记录真实 API key、token、cookie、Bearer value、private value、endpoint secret 或环境变量值。
 
 ### 2026-05-28 - P3 第七轮执行设计
 #### Completed
