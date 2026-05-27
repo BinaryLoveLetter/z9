@@ -1,0 +1,46 @@
+# P3 第十轮执行设计
+
+## 目标
+
+P3 第九轮完成了 Run Details / audit export 的真实浏览器和 HTTP smoke，但在 20A browser smoke 中发现一个独立的前端结构问题：`LeftTree` 会话列表的整行按钮内部又嵌套了归档和删除按钮，React 在控制台提示 `button` 不能嵌套 `button`。
+
+第十轮选择 **LeftTree 会话行结构修复与 smoke 回归**。本轮不新增业务功能，不改会话 API，不改归档/删除语义，只修复无效 HTML 结构，并用前端构建和本地浏览器 smoke 验证第九轮发现的问题消失。
+
+## 当前依据
+
+- `frontend/src/components/layout/LeftTree.tsx` 中会话行外层是 `<button>`，内部 hover 操作区也包含 `<button>`。
+- 第九轮 20A Playwright smoke 可以稳定触发 React console error：`button` 不能作为 `button` 的后代。
+- 该问题不影响 20A 阻断原因分组结论，但会污染真实浏览器 smoke 和后续 UI 回归信号。
+
+## 执行原则
+
+1. 最小改动：只调整 `LeftTree` 会话行 DOM 结构和必要样式，不重排导航信息架构。
+2. 行为保持：点击会话仍切换当前 session；归档和删除按钮仍阻止事件冒泡并保持原动作。
+3. 可访问性：会话主操作仍使用原生 button，归档/删除也保留原生 button，不使用不可访问的 div 点击替代。
+4. smoke-only：浏览器回归只使用本地脱敏 fixture，不连接真实 provider，不执行远端写入。
+5. secret-free：测试 fixture、日志和文档不记录真实 API key、token、cookie、Bearer value、环境变量值或 private value。
+
+## PV03-P3-21 LeftTree nested button cleanup
+
+| ID | 任务 | 完成标准 | 建议验证 |
+|---|---|---|---|
+| PV03-P3-21A | LeftTree session row button structure | 会话行不再产生 button 嵌套 button；点击会话、归档和删除入口行为保持 | `npm run build`；浏览器 smoke 检查 console |
+| PV03-P3-21B | Run Details smoke regression | 复跑第九轮 20A 的本地 browser smoke，确认 Run Details 分组仍可见，且不再出现 button 嵌套 console error | Playwright 本地 browser smoke |
+| PV03-P3-21C | docs and progress closeout | 记录第十轮修复范围、验证命令、已知限制和下一步建议 | `git diff --check` |
+
+## 暂不做
+
+- 不重设计 LeftTree 分组、宽度、视觉密度或会话搜索。
+- 不改 `Sidebar.tsx` 或其它旧侧栏实现，除非验证证明同一问题仍在当前运行路径出现。
+- 不新增自动化测试框架或长期 smoke runner。
+- 不触碰真实账号、真实 provider、真实远端仓库写入或部署流程。
+
+## 推荐执行顺序
+
+1. `PV03-P3-21A`：先修复真实 console error 的 DOM 结构。
+2. `PV03-P3-21B`：再复跑第九轮 browser smoke，确认没有 UI 回归。
+3. `PV03-P3-21C`：最后更新计划、进度和索引。
+
+## 第一轮建议切片
+
+先做 `PV03-P3-21A LeftTree session row button structure`。这是第九轮 smoke 暴露出来的直接问题，改动小、验证明确，能让后续浏览器 smoke 的 console 信号更干净。

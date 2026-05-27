@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-28。
-- 当前阶段：v0.3 后续优化 P3 第九轮执行阶段。
-- 最新完成：`PV03-P3-20C smoke replay notes`，P3 第九轮 `PV03-P3-20A-C` 已全部完成。
+- 当前阶段：v0.3 后续优化 P3 第十轮执行设计阶段。
+- 最新完成：P3 第十轮执行设计，`PV03-P3-21A-C` 已完成策划，等待按小切片实现。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第九轮没有计划内未完成项。
-- 下一步建议：先复盘第十轮方向，再决定是否继续做 Run Details / audit export smoke 自动化沉淀、修复 `LeftTree` button 嵌套结构，或转入新的 P3 小切片。
+- 当前剩余：P3 第十轮剩余 `PV03-P3-21A LeftTree session row button structure`、`PV03-P3-21B Run Details smoke regression`、`PV03-P3-21C docs and progress closeout`。
+- 下一步建议：先做 `PV03-P3-21A LeftTree session row button structure`，修复第九轮 browser smoke 暴露的 `button` 嵌套 `button` React console error。
 
 ## 当前计划进度
 
@@ -50,6 +50,23 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - P3 第十轮执行设计
+#### Completed
+- 新增 `docs/P3_TENTH_ROUND_DESIGN.md`，把第十轮收敛为 `PV03-P3-21A-C LeftTree 会话行结构修复与 smoke 回归`。
+- 明确本轮只修复第九轮 browser smoke 暴露的 `LeftTree` button 嵌套结构问题，不重设计侧栏、不改会话 API、不改变归档/删除语义。
+- 更新 `docs/INDEX.md` 和 `docs/POST_V0_3_OPTIMIZATION_PLAN.md`，把当前入口从第九轮收口切到第十轮执行设计，并把下一步建议收敛到 `PV03-P3-21A LeftTree session row button structure`。
+
+#### Verification
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+
+#### Current position
+- P3 第一轮到第九轮编号项已全部完成；P3 第十轮设计已完成。
+- 第十轮剩余编号切片为 `PV03-P3-21A-C`，下一步建议先做 `PV03-P3-21A LeftTree session row button structure`。
+
+#### Secret handling
+- 本轮只新增中文计划文档和索引/进度记录，不记录真实 API key、token、cookie、Bearer value、private value 或环境变量值。
 
 ### 2026-05-28 - PV03-P3-20C smoke replay notes
 #### Completed

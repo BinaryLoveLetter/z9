@@ -70,7 +70,7 @@ P0 不是新功能，而是后续每轮优化前后的固定约束。
 
 ## P3：长期方向
 
-这些方向需要更完整产品设计。第一轮执行设计见 [`P3_EXECUTION_DESIGN.md`](P3_EXECUTION_DESIGN.md)，第二轮执行设计见 [`P3_SECOND_ROUND_DESIGN.md`](P3_SECOND_ROUND_DESIGN.md)，第三轮执行设计见 [`P3_THIRD_ROUND_DESIGN.md`](P3_THIRD_ROUND_DESIGN.md)，第四轮执行设计见 [`P3_FOURTH_ROUND_DESIGN.md`](P3_FOURTH_ROUND_DESIGN.md)，第五轮执行设计见 [`P3_FIFTH_ROUND_DESIGN.md`](P3_FIFTH_ROUND_DESIGN.md)，长期方向复盘见 [`P3_LONG_TERM_REVIEW.md`](P3_LONG_TERM_REVIEW.md)，第六轮执行设计见 [`P3_SIXTH_ROUND_DESIGN.md`](P3_SIXTH_ROUND_DESIGN.md)，第七轮执行设计见 [`P3_SEVENTH_ROUND_DESIGN.md`](P3_SEVENTH_ROUND_DESIGN.md)，第八轮执行设计见 [`P3_EIGHTH_ROUND_DESIGN.md`](P3_EIGHTH_ROUND_DESIGN.md)，第九轮执行设计见 [`P3_NINTH_ROUND_DESIGN.md`](P3_NINTH_ROUND_DESIGN.md)，后续按其中编号拆成小切片推进。
+这些方向需要更完整产品设计。第一轮执行设计见 [`P3_EXECUTION_DESIGN.md`](P3_EXECUTION_DESIGN.md)，第二轮执行设计见 [`P3_SECOND_ROUND_DESIGN.md`](P3_SECOND_ROUND_DESIGN.md)，第三轮执行设计见 [`P3_THIRD_ROUND_DESIGN.md`](P3_THIRD_ROUND_DESIGN.md)，第四轮执行设计见 [`P3_FOURTH_ROUND_DESIGN.md`](P3_FOURTH_ROUND_DESIGN.md)，第五轮执行设计见 [`P3_FIFTH_ROUND_DESIGN.md`](P3_FIFTH_ROUND_DESIGN.md)，长期方向复盘见 [`P3_LONG_TERM_REVIEW.md`](P3_LONG_TERM_REVIEW.md)，第六轮执行设计见 [`P3_SIXTH_ROUND_DESIGN.md`](P3_SIXTH_ROUND_DESIGN.md)，第七轮执行设计见 [`P3_SEVENTH_ROUND_DESIGN.md`](P3_SEVENTH_ROUND_DESIGN.md)，第八轮执行设计见 [`P3_EIGHTH_ROUND_DESIGN.md`](P3_EIGHTH_ROUND_DESIGN.md)，第九轮执行设计见 [`P3_NINTH_ROUND_DESIGN.md`](P3_NINTH_ROUND_DESIGN.md)，第十轮执行设计见 [`P3_TENTH_ROUND_DESIGN.md`](P3_TENTH_ROUND_DESIGN.md)，后续按其中编号拆成小切片推进。
 
 | ID | 方向 | 说明 |
 |---|---|---|
@@ -89,4 +89,4 @@ P0 不是新功能，而是后续每轮优化前后的固定约束。
 
 ## 下一步建议
 
-当前统一 backlog 中 P1/P2 项已经收口，P3 第一轮到第九轮编号项已完成。第九轮执行设计见 [`P3_NINTH_ROUND_DESIGN.md`](P3_NINTH_ROUND_DESIGN.md)，其中 `PV03-P3-20A-C Run Details / audit export UI smoke` 已全部收口。下一步建议先复盘第十轮方向，再决定是否继续沉淀 smoke 自动化、修复 `LeftTree` button 嵌套结构，或转入新的 P3 小切片。
+当前统一 backlog 中 P1/P2 项已经收口，P3 第一轮到第九轮编号项已完成。第十轮执行设计见 [`P3_TENTH_ROUND_DESIGN.md`](P3_TENTH_ROUND_DESIGN.md)，下一步建议先做 `PV03-P3-21A LeftTree session row button structure`，修复第九轮 browser smoke 暴露的 `button` 嵌套 `button` React console error。
