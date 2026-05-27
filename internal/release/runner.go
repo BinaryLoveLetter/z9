@@ -143,9 +143,57 @@ func (r Runner) runAction(ctx context.Context, def Definition) (string, error) {
 		return r.runHTTPSmoke(ctx)
 	case "web-vision-smoke":
 		return r.runVisionSmoke(ctx)
+	case "frontend-ui-smoke":
+		return r.runFrontendUISmoke(ctx)
 	default:
 		return "", fmt.Errorf("unsupported action check %q", def.ID)
 	}
+}
+
+func (r Runner) runFrontendUISmoke(ctx context.Context) (string, error) {
+	workingDir := strings.TrimSpace(r.WorkingDir)
+	if workingDir == "" {
+		return "", errors.New("working directory is not configured")
+	}
+	info, err := os.Stat(workingDir)
+	if err != nil {
+		return "", err
+	}
+	if !info.IsDir() {
+		return "", fmt.Errorf("working directory is not a directory")
+	}
+	packagePath := filepath.Join(workingDir, "frontend", "package.json")
+	if info, err := os.Stat(packagePath); err != nil {
+		return "", err
+	} else if info.IsDir() {
+		return "", fmt.Errorf("frontend package.json is a directory")
+	}
+
+	commands := []struct {
+		label   string
+		command string
+	}{
+		{label: "smoke:ui", command: "cd frontend && npm run smoke:ui"},
+		{label: "smoke:run-details", command: "cd frontend && npm run smoke:run-details"},
+		{label: "smoke:left-tree", command: "cd frontend && npm run smoke:left-tree"},
+	}
+	lines := []string{"pass frontend: package.json detected"}
+	for _, item := range commands {
+		output, err := r.runCommand(ctx, item.command)
+		cleanOutput := strings.TrimSpace(vault.ScrubSecrets(output))
+		if err != nil {
+			lines = append(lines, fmt.Sprintf("fail %s: %v", item.label, err))
+			if cleanOutput != "" {
+				lines = append(lines, BoundExcerpt(cleanOutput, 4, 500))
+			}
+			return strings.Join(lines, "\n"), err
+		}
+		lines = append(lines, fmt.Sprintf("pass %s", item.label))
+		if cleanOutput != "" {
+			lines = append(lines, BoundExcerpt(cleanOutput, 2, 240))
+		}
+	}
+	return strings.Join(lines, "\n"), nil
 }
 
 func (r Runner) runLocalRunnerPreflight(ctx context.Context) (string, error) {

@@ -268,6 +268,116 @@ func TestRunnerLocalRunnerPreflightPassesWhenSettingEnabled(t *testing.T) {
 	}
 }
 
+func TestRunnerFrontendUISmokeRunsScriptsInOrder(t *testing.T) {
+	dir := t.TempDir()
+	frontendDir := filepath.Join(dir, "frontend")
+	if err := os.Mkdir(frontendDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(frontendDir, "package.json"), []byte(`{"scripts":{}}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	defs := []Definition{{ID: "frontend-ui-smoke", Title: "Frontend UI smoke", Kind: KindAction, Description: "frontend"}}
+	var commands []string
+	runner := Runner{
+		WorkingDir: dir,
+		RunCommand: func(ctx context.Context, workingDir, command string) (string, error) {
+			if workingDir != dir {
+				t.Fatalf("unexpected working dir: %q", workingDir)
+			}
+			commands = append(commands, command)
+			return "ok " + command, nil
+		},
+	}
+
+	checklist := runner.Run(context.Background(), defs, "frontend-ui-smoke")
+
+	run := checklist.Find("frontend-ui-smoke")
+	if run == nil {
+		t.Fatal("expected run")
+	}
+	if run.Status != StatusPassed {
+		t.Fatalf("expected frontend smoke to pass, got %s summary=%q", run.Status, run.Summary)
+	}
+	wantCommands := []string{
+		"cd frontend && npm run smoke:ui",
+		"cd frontend && npm run smoke:run-details",
+		"cd frontend && npm run smoke:left-tree",
+	}
+	if strings.Join(commands, "\n") != strings.Join(wantCommands, "\n") {
+		t.Fatalf("unexpected commands:\n got %q\nwant %q", commands, wantCommands)
+	}
+	for _, want := range []string{"pass frontend: package.json detected", "pass smoke:ui", "pass smoke:run-details", "pass smoke:left-tree"} {
+		if !strings.Contains(run.Summary, want) {
+			t.Fatalf("summary missing %q: %q", want, run.Summary)
+		}
+	}
+}
+
+func TestRunnerFrontendUISmokeFailsWithoutLeakingOutput(t *testing.T) {
+	dir := t.TempDir()
+	frontendDir := filepath.Join(dir, "frontend")
+	if err := os.Mkdir(frontendDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(frontendDir, "package.json"), []byte(`{"scripts":{}}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	defs := []Definition{{ID: "frontend-ui-smoke", Title: "Frontend UI smoke", Kind: KindAction, Description: "frontend"}}
+	runner := Runner{
+		WorkingDir: dir,
+		RunCommand: func(ctx context.Context, workingDir, command string) (string, error) {
+			if command == "cd frontend && npm run smoke:run-details" {
+				return "secret=FRONTEND_UI_SMOKE_TEST_VALUE", errors.New("failed")
+			}
+			return "ok", nil
+		},
+	}
+
+	checklist := runner.Run(context.Background(), defs, "frontend-ui-smoke")
+
+	run := checklist.Find("frontend-ui-smoke")
+	if run == nil {
+		t.Fatal("expected run")
+	}
+	if run.Status != StatusFailed {
+		t.Fatalf("expected frontend smoke to fail, got %s summary=%q", run.Status, run.Summary)
+	}
+	if !strings.Contains(run.Summary, "fail smoke:run-details") {
+		t.Fatalf("expected failing smoke label in summary, got %q", run.Summary)
+	}
+	if strings.Contains(run.Summary, "FRONTEND_UI_SMOKE_TEST_VALUE") {
+		t.Fatalf("summary leaked secret: %q", run.Summary)
+	}
+}
+
+func TestRunnerFrontendUISmokeSkippedWhenNotSelected(t *testing.T) {
+	dir := t.TempDir()
+	defs := []Definition{
+		{ID: "go-build", Title: "Go build", Kind: KindShell, Command: "go build ./...", Description: "build", Required: true},
+		{ID: "frontend-ui-smoke", Title: "Frontend UI smoke", Kind: KindAction, Description: "frontend", Required: false},
+	}
+	runner := Runner{
+		WorkingDir: dir,
+		RunCommand: func(ctx context.Context, workingDir, command string) (string, error) {
+			if strings.Contains(command, "smoke:") {
+				t.Fatalf("frontend smoke should not run when unselected: %s", command)
+			}
+			return "ok", nil
+		},
+	}
+
+	checklist := runner.Run(context.Background(), defs, "go-build")
+
+	run := checklist.Find("frontend-ui-smoke")
+	if run == nil {
+		t.Fatal("expected run")
+	}
+	if run.Status != StatusSkipped || run.Summary != "not selected" {
+		t.Fatalf("expected skipped optional smoke, got %+v", run)
+	}
+}
+
 func TestRunnerBinaryBuildProducesArtifact(t *testing.T) {
 	defs := []Definition{{ID: "binary-build", Title: "Binary build", Kind: KindAction, Description: "binary"}}
 	checklist := Runner{WorkingDir: repoRoot(t)}.Run(context.Background(), defs)
