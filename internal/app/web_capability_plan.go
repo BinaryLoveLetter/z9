@@ -3,6 +3,7 @@ package app
 import (
 	"encoding/json"
 	"net/http"
+	"os"
 	"strings"
 
 	"github.com/alaric-ai/alaric/internal/config"
@@ -20,6 +21,7 @@ type webCapabilityPlan struct {
 	Approvals    []string                     `json:"approvals,omitempty"`
 	Warnings     []string                     `json:"warnings,omitempty"`
 	Degradations []webCapabilityDegradation   `json:"degradations,omitempty"`
+	CloudRunner  webCloudRunnerPlan           `json:"cloud_runner,omitempty"`
 	Status       webCapabilityPlanStatus      `json:"status"`
 	Environment  webCapabilityPlanEnvironment `json:"environment"`
 }
@@ -46,6 +48,22 @@ type webCapabilityDegradation struct {
 	NextAction string `json:"next_action"`
 }
 
+type webCloudRunnerPlan struct {
+	TargetKind        string   `json:"target_kind"`
+	ExecutionMode     string   `json:"execution_mode"`
+	Status            string   `json:"status"`
+	RemoteWrite       bool     `json:"remote_write"`
+	Provider          string   `json:"provider,omitempty"`
+	Endpoint          string   `json:"endpoint,omitempty"`
+	WorkspaceTemplate string   `json:"workspace_template,omitempty"`
+	Timeout           string   `json:"timeout,omitempty"`
+	NetworkPolicy     string   `json:"network_policy,omitempty"`
+	RequiredEnv       []string `json:"required_env,omitempty"`
+	Missing           []string `json:"missing,omitempty"`
+	PermissionStatus  string   `json:"permission_status,omitempty"`
+	NextAction        string   `json:"next_action,omitempty"`
+}
+
 type webCapabilityPlanEnvironment struct {
 	WorkingDir     string `json:"working_dir,omitempty"`
 	GitBranch      string `json:"git_branch,omitempty"`
@@ -63,6 +81,7 @@ type webCapabilityPlanContext struct {
 	githubStatus   git.GitHubStatus
 	vision         types.VisionCapabilities
 	desktop        desktop.Capabilities
+	cloudRunner    config.CloudRunnerConfig
 }
 
 func (s *webServer) handleCapabilityPlan(w http.ResponseWriter, r *http.Request) {
@@ -119,6 +138,9 @@ func (s *webServer) capabilityPlanContext(message string, imageCount int) webCap
 		vision:         webVisionCapabilities(cfg),
 		desktop:        webDesktopCapabilities(),
 	}
+	if cfg != nil {
+		ctx.cloudRunner = cfg.CloudRunner
+	}
 	if workingDir != "" {
 		ctx.gitSummary = webGitSummaryFor(workingDir)
 		ctx.githubStatus = git.CheckGitHubStatus(workingDir)
@@ -149,6 +171,7 @@ func buildWebCapabilityPlan(ctx webCapabilityPlanContext) webCapabilityPlan {
 			PermissionMode: ctx.permissionMode,
 		},
 	}
+	plan.CloudRunner = webCloudRunnerPlanForConfig(ctx.cloudRunner)
 	needsWrite := intent.Kind == taskIntentCode || intent.Kind == taskIntentDebug || planTextContainsAny(normalized, "修改", "修复", "实现", "新增", "edit", "fix", "implement", "add")
 	needsValidation := intent.Kind == taskIntentValidate || needsWrite || planTextContainsAny(normalized, "测试", "验证", "build", "lint", "test")
 	needsGitHub := planTextContainsAny(normalized, "github", "pull request", " pr ", "pr ", "review comment", "ci", "checks", "评论")
@@ -187,7 +210,7 @@ func buildWebCapabilityPlan(ctx webCapabilityPlanContext) webCapabilityPlan {
 	if needsVision && !ctx.vision.SupportsImages {
 		addDegradation(&plan, "vision", nonEmpty(ctx.vision.Status, "unavailable"), "semantic image understanding is not configured", "图片只能使用低置信 fallback 或文本信息处理", "配置可用的视觉模型或改用文字描述")
 	}
-	addRunnerDegradations(&plan)
+	addRunnerDegradations(&plan, plan.CloudRunner)
 	if needsWrite {
 		plan.Approvals = append(plan.Approvals, "file_write_review")
 	}
@@ -200,8 +223,72 @@ func buildWebCapabilityPlan(ctx webCapabilityPlanContext) webCapabilityPlan {
 	return plan
 }
 
-func addRunnerDegradations(plan *webCapabilityPlan) {
-	addDegradation(plan, "runner.cloud", "not_configured", "cloud runner is not configured", "云端托管任务不可用，当前只能使用本地 runner", "继续使用本地执行，或后续配置 cloud runner")
+func addRunnerDegradations(plan *webCapabilityPlan, cloudPlan webCloudRunnerPlan) {
+	status := nonEmpty(cloudPlan.Status, "not_configured")
+	reason := strings.Join(cloudPlan.Missing, ", ")
+	if reason == "" {
+		reason = "cloud runner remote execution is not enabled"
+	}
+	nextAction := nonEmpty(cloudPlan.NextAction, "继续使用本地执行，或后续配置 cloud runner")
+	addDegradation(plan, "runner.cloud", status, reason, "云端托管任务不可用，当前只能使用本地 runner", nextAction)
+}
+
+func webCloudRunnerPlanForConfig(raw config.CloudRunnerConfig) webCloudRunnerPlan {
+	cfg := config.NormalizeCloudRunnerConfig(raw)
+	plan := webCloudRunnerPlan{
+		TargetKind:        "cloud",
+		ExecutionMode:     "dry_run",
+		Status:            "not_configured",
+		RemoteWrite:       false,
+		Provider:          cfg.Provider,
+		Endpoint:          cfg.Endpoint,
+		WorkspaceTemplate: cfg.WorkspaceTemplate,
+		Timeout:           cfg.Timeout,
+		NetworkPolicy:     cfg.NetworkPolicy,
+		RequiredEnv:       append([]string(nil), cfg.RequiredEnv...),
+		PermissionStatus:  "not_required",
+		NextAction:        "配置 cloud_runner 元信息后再查看 dry-run 预览",
+	}
+	missing := config.CloudRunnerMissingReasons(cfg)
+	if cfg.Enabled && len(cfg.RequiredEnv) > 0 {
+		missingEnv := missingRequiredEnvNames(cfg.RequiredEnv)
+		if len(missingEnv) > 0 {
+			missing = append(missing, missingEnv...)
+			plan.PermissionStatus = "missing_required_env"
+		} else {
+			plan.PermissionStatus = "required_env_present"
+		}
+	}
+	if cfg.Enabled && plan.PermissionStatus == "not_required" {
+		plan.PermissionStatus = "metadata_only"
+	}
+	plan.Missing = uniqueStrings(missing)
+	switch {
+	case !cfg.Enabled:
+		plan.Status = "not_configured"
+		plan.NextAction = "保持本地执行，或在 .alaric.toml 中显式配置 cloud_runner"
+	case len(plan.Missing) > 0:
+		plan.Status = "blocked"
+		plan.NextAction = "补齐 cloud_runner 元信息和所需环境变量名后重新 dry-run"
+	default:
+		plan.Status = "dry_run_ready"
+		plan.NextAction = "仅可预览 cloud runner plan；真实远端执行仍未启用"
+	}
+	return plan
+}
+
+func missingRequiredEnvNames(names []string) []string {
+	out := []string{}
+	for _, name := range names {
+		name = strings.TrimSpace(name)
+		if name == "" {
+			continue
+		}
+		if _, ok := os.LookupEnv(name); !ok {
+			out = append(out, "missing_env:"+name)
+		}
+	}
+	return out
 }
 
 func addDegradation(plan *webCapabilityPlan, capability, status, reason, impact, nextAction string) {

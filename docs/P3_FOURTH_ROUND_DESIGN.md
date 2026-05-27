@@ -44,7 +44,7 @@ cloud runner 继续保持 stub，但把后续真实接入需要的配置、不�
 | ID | 任务 | 完成标准 | 建议验证 |
 |---|---|---|---|
 | PV03-P3-12A | cloud runner config schema | 已完成第一版：定义 secret-free `cloud_runner` 配置契约和环境变量名，只包含 provider、endpoint、workspace template、timeout、network policy、required env names 等元信息 | `go test -count=1 ./internal/config ./internal/runner` |
-| PV03-P3-12B | cloud runner dry-run plan | 在不执行远端任务的前提下，能生成 cloud runner plan 预览，包含缺失配置、权限状态和下一步动作 | `go test -count=1 ./internal/app ./internal/runner -run "Test.*Cloud"` |
+| PV03-P3-12B | cloud runner dry-run plan | 已完成第一版：capability plan 会在不执行远端任务的前提下生成 cloud runner dry-run 预览，包含缺失配置、权限状态、`remote_write=false` 和下一步动作 | `go test -count=1 ./internal/app ./internal/runner -run "Test.*Cloud"` |
 | PV03-P3-12C | cloud unavailable audit | cloud runner 不可用原因进入 capability plan、Run Details 和 audit export，保持脱敏 | `go test -count=1 ./internal/app -run "Test(BuildWebCapabilityPlan|WebAuditExport)"` |
 
 ### 暂不做
@@ -80,4 +80,4 @@ cloud runner 继续保持 stub，但把后续真实接入需要的配置、不�
 
 ## 第一轮建议切片
 
-`PV03-P3-11A-C`、`PV03-P3-13A-C` 和 `PV03-P3-12A` 已完成。下一轮建议做 `PV03-P3-12B cloud runner dry-run plan`，在不执行远端任务的前提下生成 cloud runner plan 预览。
+`PV03-P3-11A-C`、`PV03-P3-13A-C` 和 `PV03-P3-12A-B` 已完成。下一轮建议做 `PV03-P3-12C cloud unavailable audit`，让 cloud runner 不可用原因进入 capability plan、Run Details 和 audit export。

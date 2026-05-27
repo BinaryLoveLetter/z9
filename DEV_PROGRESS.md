@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-28。
 - 当前阶段：v0.3 后续优化 P3 第四轮执行阶段。
-- 最新完成：`PV03-P3-12A` cloud runner config schema；新增 secret-free `cloud_runner` 配置契约，固定 provider、endpoint、workspace template、timeout、network policy 和 required env names 元信息。
+- 最新完成：`PV03-P3-12B` cloud runner dry-run plan；capability plan 已生成 cloud runner dry-run 预览，包含缺失配置、权限状态、`remote_write=false` 和下一步动作。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第四轮计划项 `PV03-P3-12B-C`。
-- 下一步建议：进入 `PV03-P3-12B cloud runner dry-run plan`，在不执行远端任务的前提下生成 cloud runner plan 预览。
+- 当前剩余：P3 第四轮计划项 `PV03-P3-12C`。
+- 下一步建议：进入 `PV03-P3-12C cloud unavailable audit`，让 cloud runner 不可用原因进入 capability plan、Run Details 和 audit export。
 
 ## 当前计划进度
 
@@ -50,6 +50,25 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - PV03-P3-12B cloud runner dry-run plan
+#### Completed
+- capability plan 新增 `cloud_runner` dry-run 预览，固定 `target_kind=cloud`、`execution_mode=dry_run` 和 `remote_write=false`。
+- dry-run 预览会展示 provider、endpoint、workspace template、timeout、network policy、required env names、缺失原因、权限状态和下一步动作。
+- 默认未配置时返回 `not_configured` 和缺失原因；配置完整且所需环境变量名存在时返回 `dry_run_ready`，但仍不执行真实远端任务。
+- 保持 `runner.cloud` degradation，明确当前只能预览，真实远端执行未启用。
+
+#### Verification
+- `go test -count=1 ./internal/app ./internal/runner -run "Test.*Cloud"`
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+
+#### Current position
+- `PV03-P3-11A-C`、`PV03-P3-13A-C` 和 `PV03-P3-12A-B` 已完成；cloud runner 已有配置契约和 dry-run 预览，但仍不执行真实远端任务。
+- 下一步建议做 `PV03-P3-12C cloud unavailable audit`。
+
+#### Secret handling
+- 本轮只读取环境变量名是否存在，不记录真实环境变量值、API key、token、cookie、Bearer value 或 private value。
 
 ### 2026-05-28 - PV03-P3-12A cloud runner config schema
 #### Completed

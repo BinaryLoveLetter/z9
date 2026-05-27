@@ -119,6 +119,64 @@ func TestBuildWebCapabilityPlanAddsUnifiedDegradations(t *testing.T) {
 	}
 }
 
+func TestBuildWebCapabilityPlanAddsCloudRunnerDryRunDefault(t *testing.T) {
+	plan := buildWebCapabilityPlan(webCapabilityPlanContext{
+		message:      "运行云端托管任务预览",
+		workingDir:   t.TempDir(),
+		gitSummary:   webGitSummary{Branch: "main", Files: []webGitFileSummary{}},
+		githubStatus: git.GitHubStatus{State: "available"},
+		vision:       types.VisionCapabilities{Enabled: true, Mode: "native", SupportsImages: true},
+		desktop:      desktop.Capabilities{Status: "available", Available: true},
+	})
+
+	if plan.CloudRunner.TargetKind != "cloud" || plan.CloudRunner.ExecutionMode != "dry_run" {
+		t.Fatalf("cloud runner plan missing dry-run identity: %#v", plan.CloudRunner)
+	}
+	if plan.CloudRunner.RemoteWrite {
+		t.Fatalf("cloud runner dry-run must not allow remote write: %#v", plan.CloudRunner)
+	}
+	if plan.CloudRunner.Status != "not_configured" || !containsString(plan.CloudRunner.Missing, "cloud_runner_disabled") {
+		t.Fatalf("cloud runner default missing reasons = %#v", plan.CloudRunner)
+	}
+	if !hasDegradation(plan, "runner.cloud", "not_configured") {
+		t.Fatalf("expected runner.cloud degradation: %#v", plan.Degradations)
+	}
+}
+
+func TestBuildWebCapabilityPlanAddsCloudRunnerDryRunReady(t *testing.T) {
+	t.Setenv("ALARIC_CLOUD_TOKEN", "placeholder")
+	plan := buildWebCapabilityPlan(webCapabilityPlanContext{
+		message:      "运行云端托管任务预览",
+		workingDir:   t.TempDir(),
+		gitSummary:   webGitSummary{Branch: "main", Files: []webGitFileSummary{}},
+		githubStatus: git.GitHubStatus{State: "available"},
+		vision:       types.VisionCapabilities{Enabled: true, Mode: "native", SupportsImages: true},
+		desktop:      desktop.Capabilities{Status: "available", Available: true},
+		cloudRunner: config.CloudRunnerConfig{
+			Enabled:           true,
+			Provider:          "alaric-cloud",
+			Endpoint:          "https://cloud.example.invalid",
+			WorkspaceTemplate: "go-ci",
+			Timeout:           "20m",
+			NetworkPolicy:     config.CloudNetworkPolicyRestricted,
+			RequiredEnv:       []string{"ALARIC_CLOUD_TOKEN"},
+		},
+	})
+
+	if plan.CloudRunner.Status != "dry_run_ready" || plan.CloudRunner.RemoteWrite {
+		t.Fatalf("cloud runner dry-run readiness mismatch: %#v", plan.CloudRunner)
+	}
+	if plan.CloudRunner.Provider != "alaric-cloud" || plan.CloudRunner.PermissionStatus != "required_env_present" {
+		t.Fatalf("cloud runner metadata mismatch: %#v", plan.CloudRunner)
+	}
+	if len(plan.CloudRunner.Missing) != 0 {
+		t.Fatalf("cloud runner should not have missing reasons: %#v", plan.CloudRunner.Missing)
+	}
+	if !hasDegradation(plan, "runner.cloud", "dry_run_ready") {
+		t.Fatalf("expected dry-run degradation to keep remote execution unavailable: %#v", plan.Degradations)
+	}
+}
+
 func TestHandleCapabilityPlan(t *testing.T) {
 	dir := t.TempDir()
 	srv := &webServer{cfg: &config.Config{WorkingDir: dir}}

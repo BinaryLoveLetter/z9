@@ -89,4 +89,4 @@ P0 不是新功能，而是后续每轮优化前后的固定约束。
 
 ## 下一步建议
 
-当前统一 backlog 中 P1/P2 项已经收口，P3 第一轮到第三轮编号项已完成。第四轮执行设计见 [`P3_FOURTH_ROUND_DESIGN.md`](P3_FOURTH_ROUND_DESIGN.md)，`PV03-P3-11A-C`、`PV03-P3-13A-C` 和 `PV03-P3-12A` 已完成。下一轮建议做 `PV03-P3-12B cloud runner dry-run plan`，在不执行远端任务的前提下生成 cloud runner plan 预览。
+当前统一 backlog 中 P1/P2 项已经收口，P3 第一轮到第三轮编号项已完成。第四轮执行设计见 [`P3_FOURTH_ROUND_DESIGN.md`](P3_FOURTH_ROUND_DESIGN.md)，`PV03-P3-11A-C`、`PV03-P3-13A-C` 和 `PV03-P3-12A-B` 已完成。下一轮建议做 `PV03-P3-12C cloud unavailable audit`，让 cloud runner 不可用原因进入 capability plan、Run Details 和 audit export。
