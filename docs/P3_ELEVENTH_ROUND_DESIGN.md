@@ -27,7 +27,7 @@ P3 第九轮和第十轮已经用真实浏览器验证了 Run Details、audit ex
 | PV03-P3-22A | smoke fixture and runner skeleton | 已完成。`frontend/scripts/smoke-runner.mjs` 可自启本地 Vite、拦截 `/api/*` 脱敏 fixture、打开页面并点击 smoke 会话 | `npm run build`；`npm run smoke:ui` |
 | PV03-P3-22B | Run Details browser smoke script | 已完成。`npm run smoke:run-details` 会复用 22A runner，打开 Events 并断言交付摘要、阻断原因分组和关键 blocked 文本可见 | `npm run smoke:run-details` |
 | PV03-P3-22C | LeftTree browser smoke script | 已完成。`npm run smoke:left-tree` 会断言会话主按钮、归档按钮、删除按钮可定位，且页面不存在 `button button` 嵌套 | `npm run smoke:left-tree` |
-| PV03-P3-22D | docs and progress closeout | 记录脚本入口、临时端口、脱敏边界、已知限制和是否建议进入 release checklist | `git diff --check` |
+| PV03-P3-22D | docs and progress closeout | 已完成。脚本入口、临时端口、脱敏边界、已知限制和 release checklist 建议已记录 | `git diff --check` |
 
 ## 暂不做
 
@@ -42,11 +42,23 @@ P3 第九轮和第十轮已经用真实浏览器验证了 Run Details、audit ex
 1. `PV03-P3-22A`：已完成，runner skeleton 和 fixture 已沉淀到 `frontend/scripts`。
 2. `PV03-P3-22B`：已完成，Run Details 交付摘要和阻断原因分组断言已固化。
 3. `PV03-P3-22C`：已完成，LeftTree 独立结构回归已固化。
-4. `PV03-P3-22D`：下一步更新计划、进度和复跑说明。
+4. `PV03-P3-22D`：已完成，计划、进度和索引已收口。
 
 ## 第一轮建议切片
 
-下一步做 `PV03-P3-22D docs and progress closeout`。`PV03-P3-22A-C` 已完成：`npm run smoke:ui` 覆盖基础 fixture runner，`npm run smoke:run-details` 覆盖 Run Details 关键文本，`npm run smoke:left-tree` 覆盖 LeftTree 会话行按钮结构。
+第十一轮 `PV03-P3-22A-D` 已全部完成。`npm run smoke:ui` 覆盖基础 fixture runner，`npm run smoke:run-details` 覆盖 Run Details 关键文本，`npm run smoke:left-tree` 覆盖 LeftTree 会话行按钮结构；这些入口当前作为手动复跑 smoke 保留，暂不接入默认 release checklist。
+
+## 整轮复跑入口
+
+1. 前端构建门禁：在 `frontend/` 下运行 `npm run build`。
+2. 基础 fixture smoke：在 `frontend/` 下运行 `npm run smoke:ui`。
+3. Run Details smoke：在 `frontend/` 下运行 `npm run smoke:run-details`。
+4. LeftTree smoke：在 `frontend/` 下运行 `npm run smoke:left-tree`。
+5. 文档/提交前检查：运行 `git diff --check`，并对 diff 或 staged diff 执行敏感信息扫描，确认没有真实 API key、token、cookie、Bearer value、private value、环境变量值、完整命令输出或完整 diff。
+
+## release checklist 建议
+
+第十一轮 smoke 入口暂不接入默认 release checklist。原因是它们会启动真实浏览器并依赖 Playwright 浏览器环境，适合作为 UI 回归或发布前增强 smoke 手动运行；后续如果要纳入 release checklist，应先增加明确的可选开关、超时上限、失败归因和浏览器依赖提示，避免把轻量发布门禁变成环境敏感门禁。
 
 ## 22C 复跑记录
 
