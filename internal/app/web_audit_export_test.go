@@ -128,6 +128,27 @@ func TestWebAuditExportFromEventsBuildsSafeSchema(t *testing.T) {
 			},
 			CreatedAt: now,
 		},
+		{
+			SessionID: "session-1",
+			ThreadID:  "run-1",
+			Type:      types.SessionEventRunArtifact,
+			Data: map[string]any{
+				"artifact_type": "unified_diff",
+				"files": []map[string]any{{
+					"path":    "internal/app/app.go",
+					"source":  "worktree",
+					"added":   1,
+					"removed": 1,
+					"lines": []map[string]any{
+						{"type": "remove", "text": "old secret=SECRET_VALUE_FOR_TEST"},
+						{"type": "add", "text": "new value"},
+						{"type": "unknown", "text": "ignored"},
+					},
+					"full_diff": "FULL_DIFF_SHOULD_NOT_APPEAR secret=SECRET_VALUE_FOR_TEST",
+				}},
+			},
+			CreatedAt: now,
+		},
 	}
 
 	export := webAuditExportFromEvents("session-1", "run-1", events)
@@ -143,6 +164,13 @@ func TestWebAuditExportFromEventsBuildsSafeSchema(t *testing.T) {
 	}
 	if len(export.DiffSummary) != 1 || export.Summary.DiffFiles != 1 {
 		t.Fatalf("diff summary missing: %#v", export)
+	}
+	if len(export.UnifiedDiff) != 1 {
+		t.Fatalf("unified diff missing: %#v", export)
+	}
+	unifiedLines, _ := export.UnifiedDiff[0]["lines"].([]map[string]any)
+	if len(unifiedLines) != 2 {
+		t.Fatalf("unified diff lines not sanitized: %#v", export.UnifiedDiff)
 	}
 	if export.DeliverySummary.OverallStatus != "ready" ||
 		export.DeliverySummary.ValidationStatus != "passed" ||
@@ -628,10 +656,12 @@ func TestHandleAuditExportReturnsRunAuditPackage(t *testing.T) {
 		"FULL_DIFF_LINE_SHOULD_NOT_APPEAR",
 		"raw_output",
 		"full_diff",
-		"lines",
 	} {
 		if strings.Contains(text, unsafe) {
 			t.Fatalf("audit response leaked unsafe value %q: %s", unsafe, text)
 		}
+	}
+	if strings.Contains(text, "SECRET_VALUE_FOR_TEST") {
+		t.Fatalf("audit response leaked secret fixture: %s", text)
 	}
 }

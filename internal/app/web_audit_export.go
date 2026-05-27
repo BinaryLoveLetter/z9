@@ -28,6 +28,7 @@ type webAuditExport struct {
 	FinalReport     map[string]any          `json:"final_report,omitempty"`
 	Timeline        []map[string]any        `json:"timeline,omitempty"`
 	DiffSummary     []map[string]any        `json:"diff_summary,omitempty"`
+	UnifiedDiff     []map[string]any        `json:"unified_diff,omitempty"`
 	Security        webAuditSecurity        `json:"security"`
 }
 
@@ -139,6 +140,8 @@ func webAuditExportFromEvents(sessionID, runID string, events []types.SessionEve
 		case types.SessionEventRunArtifact:
 			if diff := webAuditDiffSummary(evt.Data); len(diff) > 0 {
 				out.DiffSummary = append(out.DiffSummary, diff...)
+			} else if unified := webAuditUnifiedDiff(evt.Data); len(unified) > 0 {
+				out.UnifiedDiff = append(out.UnifiedDiff, unified...)
 			} else {
 				out.Timeline = append(out.Timeline, webAuditTimelineItems(evt.Data)...)
 			}
@@ -435,6 +438,65 @@ func webAuditDiffSummary(raw any) []map[string]any {
 		if len(safe) > 0 {
 			out = append(out, safe)
 		}
+	}
+	return out
+}
+
+func webAuditUnifiedDiff(raw any) []map[string]any {
+	data := webAuditMap(raw)
+	if strings.TrimSpace(fmt.Sprint(data["artifact_type"])) != "unified_diff" {
+		return nil
+	}
+	files := webAuditMapList(data["files"])
+	out := make([]map[string]any, 0, min(len(files), webAuditFileLimit))
+	for _, file := range files {
+		if len(out) >= webAuditFileLimit {
+			break
+		}
+		safe := map[string]any{}
+		for _, key := range []string{"path", "source", "blocked_reason"} {
+			copyAuditString(safe, file, key, 220)
+		}
+		if added, ok := webFinalReportInt(file["added"]); ok && added > 0 {
+			safe["added"] = added
+		}
+		if removed, ok := webFinalReportInt(file["removed"]); ok && removed > 0 {
+			safe["removed"] = removed
+		}
+		if truncated, ok := file["truncated"].(bool); ok {
+			safe["truncated"] = truncated
+		}
+		if lines := webAuditUnifiedDiffLines(file["lines"]); len(lines) > 0 {
+			safe["lines"] = lines
+		}
+		if len(safe) > 0 {
+			out = append(out, safe)
+		}
+	}
+	return out
+}
+
+func webAuditUnifiedDiffLines(raw any) []map[string]any {
+	items := webAuditMapList(raw)
+	out := make([]map[string]any, 0, min(len(items), webRunUnifiedDiffLineLimit))
+	for _, item := range items {
+		if len(out) >= webRunUnifiedDiffLineLimit {
+			break
+		}
+		kind := strings.ToLower(strings.TrimSpace(fmt.Sprint(item["type"])))
+		switch kind {
+		case "context", "add", "remove", "meta":
+		default:
+			continue
+		}
+		text := webAuditSafeString(item["text"], webRunUnifiedDiffLineTextLimit)
+		if text == "" {
+			continue
+		}
+		out = append(out, map[string]any{
+			"type": kind,
+			"text": text,
+		})
 	}
 	return out
 }

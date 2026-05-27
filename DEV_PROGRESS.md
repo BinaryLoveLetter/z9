@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-28。
 - 当前阶段：v0.3 后续优化 P3 第十五轮执行中。
-- 最新完成：`PV03-P3-26B diff artifact event builder`，run 结束路径已持久化安全 `unified_diff` artifact。
+- 最新完成：`PV03-P3-26C audit export compatibility`，audit export 已安全导出 `unified_diff` artifact。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第十五轮剩余 `PV03-P3-26C-D`。
-- 下一步建议：继续做 `PV03-P3-26C audit export compatibility`，让 audit export 安全导出 `unified_diff` artifact。
+- 当前剩余：P3 第十五轮剩余 `PV03-P3-26D`。
+- 下一步建议：继续做 `PV03-P3-26D docs and progress closeout`，收口第十五轮。
 
 ## 当前计划进度
 
@@ -50,6 +50,24 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - PV03-P3-26C audit export compatibility
+#### Completed
+- `webAuditExport` 新增 `unified_diff` 输出字段，保持旧 `diff_summary`、`summary.diff_files` 和 delivery summary 行为不变。
+- 新增 `webAuditUnifiedDiff` 白名单导出逻辑，只拷贝 path/source/added/removed/truncated/blocked_reason 和脱敏截断后的结构化 lines。
+- 扩展 audit export 测试，确认 `unified_diff` 被导出，未知行类型、`full_diff` 原始字段和敏感内容不会进入下载包。
+
+#### Verification
+- `go test -count=1 ./internal/app -run "TestWebAuditExport|TestHandleAuditExport"`
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+
+#### Current position
+- P3 第十五轮 `PV03-P3-26A-C` 已完成。
+- 第十五轮剩余编号切片为 `PV03-P3-26D`，下一步建议做 `PV03-P3-26D docs and progress closeout`。
+
+#### Secret handling
+- 本轮只导出安全截断后的结构化 diff 行；不导出 `full_diff`、原始命令输出、真实 API key、token、cookie、Bearer value、private value、环境变量值、完整命令输出或完整 diff。
 
 ### 2026-05-28 - PV03-P3-26B diff artifact event builder
 #### Completed
