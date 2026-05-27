@@ -13,6 +13,7 @@
 - [P3_SECOND_ROUND_DESIGN](P3_SECOND_ROUND_DESIGN.md)：P3 第二轮执行设计，拆分 trigger 前端复盘、run-scoped diff 证据和 runner 生产路径灰度接管。
 - [P3_THIRD_ROUND_DESIGN](P3_THIRD_ROUND_DESIGN.md)：P3 第三轮执行设计，拆分 local runner 灰度可见性、trigger 失败复盘和交付前审计摘要。
 - [P3_FOURTH_ROUND_DESIGN](P3_FOURTH_ROUND_DESIGN.md)：P3 第四轮执行设计，拆分 local runner 扩大灰度前验收、cloud runner 配置契约预览和 release 前最小验收入口。
+- [P3_FIFTH_ROUND_DESIGN](P3_FIFTH_ROUND_DESIGN.md)：P3 第五轮执行设计，拆分 release preflight 汇总、cloud runner 接入前门禁和当前计划入口收敛。
 - [ROADMAP](ROADMAP.md)：路线图记录。
 
 ## 已完成计划

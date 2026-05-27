@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-28。
-- 当前阶段：v0.3 后续优化 P3 第四轮执行阶段。
-- 最新完成：`PV03-P3-12C` cloud unavailable audit；cloud runner 不可用原因已进入 capability plan、Run Details 数据源 final report 和 audit export，保持脱敏且不执行远端任务。
+- 当前阶段：v0.3 后续优化 P3 第五轮规划阶段。
+- 最新完成：P3 第五轮执行设计；新增 release preflight 汇总、cloud runner 接入前门禁和当前计划入口收敛三条主线。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第四轮编号项已全部完成。
-- 下一步建议：先做 P3 第五轮执行设计，再继续拆分更高风险的 cloud runner 真实接入或发布前验收优化。
+- 当前剩余：P3 第五轮计划项 `PV03-P3-14A-C`、`PV03-P3-15A-C`、`PV03-P3-16A-C`。
+- 下一步建议：进入 `PV03-P3-16A docs index current P3 entry`，先把第五轮接入当前计划入口。
 
 ## 当前计划进度
 
@@ -50,6 +50,23 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - P3 第五轮执行设计
+#### Completed
+- 新增 `docs/P3_FIFTH_ROUND_DESIGN.md`，把第五轮拆成三条主线：release preflight 汇总、cloud runner 接入前门禁和当前计划入口收敛。
+- 第五轮继续保持保守边界：不默认启用 local runner，不连接真实 cloud provider，不上传代码、diff、审计包、shell 输出或凭据。
+- 更新 `docs/INDEX.md` 和 `docs/POST_V0_3_OPTIMIZATION_PLAN.md`，把第五轮作为当前 P3 后续入口，并把下一步建议收敛到 `PV03-P3-16A docs index current P3 entry`。
+
+#### Verification
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+
+#### Current position
+- P3 第一轮到第四轮编号项已完成；第五轮规划已完成，剩余 9 个编号切片：`PV03-P3-14A-C`、`PV03-P3-15A-C`、`PV03-P3-16A-C`。
+- 下一步建议做 `PV03-P3-16A docs index current P3 entry`。
+
+#### Secret handling
+- 本轮只新增中文规划文档和索引，不记录真实 API key、token、cookie、Bearer value、private value 或环境变量值。
 
 ### 2026-05-28 - PV03-P3-12C cloud unavailable audit
 #### Completed
