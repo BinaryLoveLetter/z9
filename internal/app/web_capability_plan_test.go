@@ -178,6 +178,58 @@ func TestBuildWebCapabilityPlanAddsCloudRunnerDryRunReady(t *testing.T) {
 	}
 }
 
+func TestWebCloudRunnerPlanAuditIncludesHandshakeSummary(t *testing.T) {
+	plan := webCloudRunnerPlanForConfig(config.CloudRunnerConfig{
+		Enabled:           true,
+		Provider:          "alaric-cloud",
+		Endpoint:          "https://cloud.example.invalid",
+		WorkspaceTemplate: "go-ci",
+		Timeout:           "20m",
+		NetworkPolicy:     config.CloudNetworkPolicyRestricted,
+	})
+	plan.Handshake = &config.CloudRunnerHandshakeResult{
+		Status:       "unavailable",
+		Reason:       "auth_missing",
+		Capabilities: []string{"prepare_supported"},
+		Message:      "provider rejected placeholder",
+		NextAction:   "configure required env names",
+		RemoteWrite:  false,
+	}
+
+	audit := webCloudRunnerPlanAuditMap(plan)
+
+	if audit["handshake_status"] != "unavailable" || audit["handshake_reason"] != "auth_missing" {
+		t.Fatalf("handshake audit fields missing: %#v", audit)
+	}
+	if !containsAnyString(audit["handshake_capabilities"], "prepare_supported") {
+		t.Fatalf("handshake capabilities missing: %#v", audit)
+	}
+	if audit["remote_write"] != false {
+		t.Fatalf("cloud runner audit must remain no-upload/no-run: %#v", audit)
+	}
+}
+
+func TestWebCloudRunnerPlanAuditFromAnyIncludesHandshakeMap(t *testing.T) {
+	audit := webCloudRunnerPlanAuditFromAny(map[string]any{
+		"target_kind":  "cloud",
+		"remote_write": false,
+		"handshake": map[string]any{
+			"status":       "blocked",
+			"reason":       "capacity_unavailable",
+			"capabilities": []any{"artifact_summary_supported"},
+			"message":      "capacity unavailable",
+			"next_action":  "retry later",
+		},
+	})
+
+	if audit["handshake_status"] != "blocked" || audit["handshake_reason"] != "capacity_unavailable" {
+		t.Fatalf("handshake map not preserved: %#v", audit)
+	}
+	if !containsAnyString(audit["handshake_capabilities"], "artifact_summary_supported") {
+		t.Fatalf("handshake map capabilities missing: %#v", audit)
+	}
+}
+
 func TestWebFinalReportIncludesCloudRunnerUnavailableAudit(t *testing.T) {
 	evt := webFinalReportEvent(&pollRequest{
 		runID:     "run-1",

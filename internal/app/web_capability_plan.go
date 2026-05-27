@@ -49,19 +49,20 @@ type webCapabilityDegradation struct {
 }
 
 type webCloudRunnerPlan struct {
-	TargetKind        string   `json:"target_kind"`
-	ExecutionMode     string   `json:"execution_mode"`
-	Status            string   `json:"status"`
-	RemoteWrite       bool     `json:"remote_write"`
-	Provider          string   `json:"provider,omitempty"`
-	Endpoint          string   `json:"endpoint,omitempty"`
-	WorkspaceTemplate string   `json:"workspace_template,omitempty"`
-	Timeout           string   `json:"timeout,omitempty"`
-	NetworkPolicy     string   `json:"network_policy,omitempty"`
-	RequiredEnv       []string `json:"required_env,omitempty"`
-	Missing           []string `json:"missing,omitempty"`
-	PermissionStatus  string   `json:"permission_status,omitempty"`
-	NextAction        string   `json:"next_action,omitempty"`
+	TargetKind        string                             `json:"target_kind"`
+	ExecutionMode     string                             `json:"execution_mode"`
+	Status            string                             `json:"status"`
+	RemoteWrite       bool                               `json:"remote_write"`
+	Provider          string                             `json:"provider,omitempty"`
+	Endpoint          string                             `json:"endpoint,omitempty"`
+	WorkspaceTemplate string                             `json:"workspace_template,omitempty"`
+	Timeout           string                             `json:"timeout,omitempty"`
+	NetworkPolicy     string                             `json:"network_policy,omitempty"`
+	RequiredEnv       []string                           `json:"required_env,omitempty"`
+	Missing           []string                           `json:"missing,omitempty"`
+	PermissionStatus  string                             `json:"permission_status,omitempty"`
+	NextAction        string                             `json:"next_action,omitempty"`
+	Handshake         *config.CloudRunnerHandshakeResult `json:"handshake,omitempty"`
 }
 
 type webCapabilityPlanEnvironment struct {
@@ -322,6 +323,7 @@ func webCloudRunnerPlanAuditMap(plan webCloudRunnerPlan) map[string]any {
 			out["blocked_reasons"] = append([]string(nil), missing...)
 		}
 	}
+	copyCloudRunnerHandshakeAudit(out, plan.Handshake)
 	return out
 }
 
@@ -336,7 +338,7 @@ func webCloudRunnerPlanAuditFromAny(raw any) map[string]any {
 		return webCloudRunnerPlanAuditMap(*plan)
 	case map[string]any:
 		out := map[string]any{}
-		for _, key := range []string{"target_kind", "execution_mode", "status", "provider", "endpoint", "workspace_template", "timeout", "network_policy", "permission_status", "next_action"} {
+		for _, key := range []string{"target_kind", "execution_mode", "status", "provider", "endpoint", "workspace_template", "timeout", "network_policy", "permission_status", "next_action", "handshake_status", "handshake_reason", "handshake_message", "handshake_next_action"} {
 			copyAuditString(out, plan, key, 220)
 		}
 		if remoteWrite, ok := plan["remote_write"].(bool); ok {
@@ -354,9 +356,55 @@ func webCloudRunnerPlanAuditFromAny(raw any) map[string]any {
 				out["blocked_reasons"] = append([]string(nil), missing...)
 			}
 		}
+		if capabilities := webAuditStringList(plan["handshake_capabilities"], webAuditValidationLimit, 120); len(capabilities) > 0 {
+			out["handshake_capabilities"] = capabilities
+		}
+		if handshake, _ := plan["handshake"].(map[string]any); len(handshake) > 0 {
+			copyCloudRunnerHandshakeAuditFromMap(out, handshake)
+		}
 		return out
 	default:
 		return nil
+	}
+}
+
+func copyCloudRunnerHandshakeAudit(out map[string]any, handshake *config.CloudRunnerHandshakeResult) {
+	if out == nil || handshake == nil {
+		return
+	}
+	if text := strings.TrimSpace(handshake.Status); text != "" {
+		out["handshake_status"] = truncateForWebEvent(webRuntimeLogMessage(text), 80)
+	}
+	if text := strings.TrimSpace(handshake.Reason); text != "" {
+		out["handshake_reason"] = truncateForWebEvent(webRuntimeLogMessage(text), 120)
+	}
+	if capabilities := webAuditStringList(handshake.Capabilities, webAuditValidationLimit, 120); len(capabilities) > 0 {
+		out["handshake_capabilities"] = capabilities
+	}
+	if text := strings.TrimSpace(handshake.Message); text != "" {
+		out["handshake_message"] = truncateForWebEvent(webRuntimeLogMessage(text), 220)
+	}
+	if text := strings.TrimSpace(handshake.NextAction); text != "" {
+		out["handshake_next_action"] = truncateForWebEvent(webRuntimeLogMessage(text), 220)
+	}
+}
+
+func copyCloudRunnerHandshakeAuditFromMap(out map[string]any, handshake map[string]any) {
+	if out == nil || len(handshake) == 0 {
+		return
+	}
+	for source, target := range map[string]string{
+		"status":      "handshake_status",
+		"reason":      "handshake_reason",
+		"message":     "handshake_message",
+		"next_action": "handshake_next_action",
+	} {
+		if value := strings.TrimSpace(webAuditSafeString(handshake[source], 220)); value != "" {
+			out[target] = truncateForWebEvent(webRuntimeLogMessage(value), 220)
+		}
+	}
+	if capabilities := webAuditStringList(handshake["capabilities"], webAuditValidationLimit, 120); len(capabilities) > 0 {
+		out["handshake_capabilities"] = capabilities
 	}
 }
 

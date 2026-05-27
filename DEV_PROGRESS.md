@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-28。
 - 当前阶段：v0.3 后续优化 P3 第七轮执行阶段。
-- 最新完成：`PV03-P3-18B cloud provider handshake stub test`。
+- 最新完成：`PV03-P3-18C handshake audit summary`，P3 第七轮 `PV03-P3-18A-C` 已全部完成。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第七轮 `PV03-P3-18C` 尚未实现。
-- 下一步建议：执行 `PV03-P3-18C handshake audit summary`，把 handshake 结果纳入 cloud runner 可复盘输出。
+- 当前剩余：没有已策划但未完成的 P3 第七轮编号任务。
+- 下一步建议：先复盘第八轮方向；优先考虑 Run Details / audit export 复盘质量，或继续细化 cloud runner no-upload provider fixture。
 
 ## 当前计划进度
 
@@ -50,6 +50,25 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - PV03-P3-18C handshake audit summary
+#### Completed
+- cloud runner plan 新增可选 handshake 摘要字段，但正常路径不自动请求真实 provider。
+- cloud runner audit map 会保留脱敏 `handshake_status`、`handshake_reason`、`handshake_capabilities`、`handshake_message` 和 `handshake_next_action`。
+- release preflight summary 通过既有 cloud runner audit map 暴露 handshake 元信息，便于 Health/Release 面板或 Run Details 后续复盘。
+- 保持 `remote_write=false`，不创建远端任务，不上传代码、diff、shell 输出、审计包或凭据。
+
+#### Verification
+- `go test -count=1 ./internal/app -run "Test.*Cloud.*(Handshake|Audit|Preflight)|TestWebCloudRunnerPlanAudit|TestWebReleasePreflightSummaryIncludesHandshakeAudit"`
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+
+#### Current position
+- P3 第七轮 `PV03-P3-18A-C` 已全部完成。
+- 当前没有已策划但未完成的 P3 第七轮编号任务；下一步建议先复盘第八轮方向。
+
+#### Secret handling
+- 本轮只传递脱敏 handshake 元信息，不记录真实 API key、token、cookie、Bearer value、private value、endpoint secret 或环境变量值。
 
 ### 2026-05-28 - PV03-P3-18B cloud provider handshake stub test
 #### Completed

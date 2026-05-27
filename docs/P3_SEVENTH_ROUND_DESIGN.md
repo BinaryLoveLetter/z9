@@ -31,7 +31,7 @@ P3 第六轮已经把 release preflight summary 接入 Health/Release 面板，�
 |---|---|---|---|
 | PV03-P3-18A | cloud provider handshake contract | 已完成第一版：定义 provider health/capability handshake 的请求/响应、错误分类、超时和脱敏字段；更新 cloud adapter 契约文档，明确 no-upload 请求不得携带代码、diff、shell 输出或凭据 | `git diff --check` |
 | PV03-P3-18B | cloud provider handshake stub test | 已完成第一版：用本地 mock HTTP 覆盖 success、blocked before network、timeout、auth_missing、capacity_unavailable、provider_error、invalid_response 和 secret scrubbing；不连接真实 provider | `go test -count=1 ./internal/config ./internal/app -run "Test.*Cloud.*Handshake|TestCloudRunner.*Handshake|TestProbeCloudRunnerHandshake|TestBuildCloudRunnerHandshake"` |
-| PV03-P3-18C | handshake audit summary | 将 handshake 结果作为脱敏元信息进入 cloud runner audit map、release preflight summary 或 Run Details 可复盘摘要；blocked 时给出下一步动作 | `go test -count=1 ./internal/app -run "Test.*Cloud.*(Handshake|Audit|Preflight)"` |
+| PV03-P3-18C | handshake audit summary | 已完成第一版：将 handshake 结果作为脱敏元信息进入 cloud runner audit map 和 release preflight summary；保持不自动请求真实 provider，`remote_write=false` | `go test -count=1 ./internal/app -run "Test.*Cloud.*(Handshake|Audit|Preflight)|TestWebCloudRunnerPlanAudit|TestWebReleasePreflightSummaryIncludesHandshakeAudit"` |
 
 ## Handshake 初始契约草案
 
@@ -66,8 +66,8 @@ P3 第六轮已经把 release preflight summary 接入 Health/Release 面板，�
 
 1. `PV03-P3-18A` 已完成：补 handshake 契约文档，明确字段和禁止上传内容。
 2. `PV03-P3-18B` 已完成：落一个本地 stub/mock 测试，证明错误分类和脱敏边界可验证。
-3. 下一步做 `PV03-P3-18C`：把 handshake 摘要纳入现有可复盘输出。
+3. `PV03-P3-18C` 已完成：把 handshake 摘要纳入现有可复盘输出。
 
 ## 第一轮建议切片
 
-`PV03-P3-18A-B` 已完成第一版。下一步优先执行 `PV03-P3-18C handshake audit summary`，把 handshake 结果作为脱敏元信息纳入 cloud runner audit map、release preflight summary 或 Run Details 可复盘摘要。
+`PV03-P3-18A-C` 已完成第一版，P3 第七轮编号项已全部收口。下一轮建议先复盘是否继续做 Run Details / audit export 复盘质量，或进入更细的 cloud runner no-upload provider fixture。

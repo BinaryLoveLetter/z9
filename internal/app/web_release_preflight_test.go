@@ -70,3 +70,37 @@ func TestWebReleasePreflightSummaryBlocksOnCloudRunnerBlocked(t *testing.T) {
 		t.Fatalf("cloud runner missing reasons not preserved: %#v", summary.CloudRunner)
 	}
 }
+
+func TestWebReleasePreflightSummaryIncludesHandshakeAudit(t *testing.T) {
+	checklist := release.DefaultChecklist()
+	for i := range checklist.Runs {
+		checklist.Runs[i].Status = release.StatusPassed
+	}
+	cloudRunner := webCloudRunnerPlanForConfig(config.CloudRunnerConfig{
+		Enabled:           true,
+		Provider:          "alaric-cloud",
+		Endpoint:          "https://cloud.example.invalid",
+		WorkspaceTemplate: "go-ci",
+		Timeout:           "20m",
+		NetworkPolicy:     config.CloudNetworkPolicyRestricted,
+	})
+	cloudRunner.Handshake = &config.CloudRunnerHandshakeResult{
+		Status:       "unavailable",
+		Reason:       "timeout",
+		Capabilities: []string{"prepare_supported"},
+		Message:      "handshake timed out",
+		RemoteWrite:  false,
+	}
+
+	summary := webReleasePreflightSummaryFromChecklist(checklist, cloudRunner)
+
+	if summary.CloudRunner["handshake_status"] != "unavailable" || summary.CloudRunner["handshake_reason"] != "timeout" {
+		t.Fatalf("handshake summary missing: %#v", summary.CloudRunner)
+	}
+	if !containsAnyString(summary.CloudRunner["handshake_capabilities"], "prepare_supported") {
+		t.Fatalf("handshake capabilities missing: %#v", summary.CloudRunner)
+	}
+	if summary.CloudRunner["remote_write"] != false {
+		t.Fatalf("handshake summary must keep remote_write false: %#v", summary.CloudRunner)
+	}
+}

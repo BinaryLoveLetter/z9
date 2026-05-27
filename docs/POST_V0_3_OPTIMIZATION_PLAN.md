@@ -89,4 +89,4 @@ P0 不是新功能，而是后续每轮优化前后的固定约束。
 
 ## 下一步建议
 
-当前统一 backlog 中 P1/P2 项已经收口，P3 第一轮到第六轮编号项已完成。第七轮执行设计见 [`P3_SEVENTH_ROUND_DESIGN.md`](P3_SEVENTH_ROUND_DESIGN.md)。`PV03-P3-18A-B` 已完成第一版；下一步建议执行 `PV03-P3-18C handshake audit summary`，把 handshake 结果作为脱敏元信息纳入 cloud runner 可复盘输出。
+当前统一 backlog 中 P1/P2 项已经收口，P3 第一轮到第七轮编号项已完成。第七轮执行设计见 [`P3_SEVENTH_ROUND_DESIGN.md`](P3_SEVENTH_ROUND_DESIGN.md)。下一步建议先复盘第八轮方向：优先考虑 Run Details / audit export 复盘质量，或继续细化 cloud runner no-upload provider fixture。
