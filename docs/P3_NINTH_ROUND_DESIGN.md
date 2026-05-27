@@ -29,7 +29,7 @@ P3 第八轮已经把 Run Details / audit export 的复盘摘要、阻断原因�
 
 | ID | 任务 | 完成标准 | 建议验证 |
 |---|---|---|---|
-| PV03-P3-20A | Run Details blocked groups browser smoke | 用真实浏览器打开本地 Web，构造或读取带 validation/evidence/runner/cloud/handshake 阻断原因的 run，确认 Run Details 展示分组，不白屏、不溢出、不泄露敏感信息 | `npm run build`；本地 Web browser smoke |
+| PV03-P3-20A | Run Details blocked groups browser smoke | 已完成。用真实浏览器打开本地 Web，构造带 validation/evidence/runner/cloud/handshake 阻断原因的 run，确认 Run Details 展示分组，不白屏、不泄露敏感信息 | Playwright 本地 browser smoke；后续仍跑 `npm run build` 做前端构建门禁 |
 | PV03-P3-20B | audit export download smoke | 通过浏览器或 HTTP 调用下载审计包，确认 `delivery_summary.priority_order`、cloud/handshake 摘要和旧关键字段存在，且不包含原始密钥、完整命令输出或完整 diff | `go test -count=1 ./internal/app -run "Test.*Audit.*Export"`；本地 HTTP smoke |
 | PV03-P3-20C | smoke replay notes | 将第九轮 smoke 的复跑步骤、端口、临时数据边界和敏感信息检查记录到当前计划/进度文档，后续可直接复跑 | `git diff --check` |
 
@@ -43,10 +43,19 @@ P3 第八轮已经把 Run Details / audit export 的复盘摘要、阻断原因�
 
 ## 推荐执行顺序
 
-1. `PV03-P3-20A`：先确认 Run Details 真实 UI 能看见新分组。
+1. `PV03-P3-20A`：已完成，Run Details 真实 UI 能看见新分组。
 2. `PV03-P3-20B`：再确认审计包下载路径和 JSON 字段稳定。
 3. `PV03-P3-20C`：最后补复跑说明和进度记录。
 
 ## 第一轮建议切片
 
-先做 `PV03-P3-20A Run Details blocked groups browser smoke`。它直接验证第八轮 UI 改动是否真的可读，风险低，能最快发现展示层问题。
+下一步做 `PV03-P3-20B audit export download smoke`。`PV03-P3-20A` 已用 `127.0.0.1:5177` 本地 Web、Playwright 临时脚本和拦截的 `/api/*` fixture 验证通过；页面断言覆盖 `smoke final report`、`阻断原因`、`validation failed`、`timeline, diff_summary`、`runner_execution_not_enabled`、`missing_provider`、`timeout` 等文本，并检查页面正文未命中常见密钥模式。
+
+## 20A 复跑记录
+
+- 服务：在 `frontend/` 下运行 `npm run dev -- --host 127.0.0.1 --port 5177`。
+- 浏览器：使用 Playwright 打开 `http://127.0.0.1:5177/`。
+- 临时数据：拦截 `/api/sessions`、`/api/session/events`、`/api/session`、`/api/triggers/history`、`/api/settings` 等本地请求；只返回脱敏 fixture，不连接真实 provider。
+- 操作路径：点击 `P3-20A Run Details smoke` 会话，进入左侧工具区的 Events/事件入口，等待 Run Details 展示 `smoke final report`。
+- 断言：检查交付摘要、阻断原因分组、validation/evidence/runner/cloud/handshake 关键文本可见；检查页面正文不包含 `sk-...`、Bearer、api key、token、password 等常见敏感模式。
+- 限制：烟测发现 `LeftTree` 当前存在 button 嵌套 button 的 React console 提示；这属于独立 UI 结构问题，不阻断 20A 的分组可见性结论。

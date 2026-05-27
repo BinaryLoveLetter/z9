@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-28。
 - 当前阶段：v0.3 后续优化 P3 第九轮执行阶段。
-- 最新完成：P3 第九轮执行设计，`PV03-P3-20A-C` 已完成策划，等待按小切片实现。
+- 最新完成：`PV03-P3-20A Run Details blocked groups browser smoke`，真实浏览器已验证阻断原因分组可见且未发现敏感信息泄露。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第九轮剩余 `PV03-P3-20A Run Details blocked groups browser smoke`、`PV03-P3-20B audit export download smoke`、`PV03-P3-20C smoke replay notes`。
-- 下一步建议：先做 `PV03-P3-20A Run Details blocked groups browser smoke`，确认第八轮 UI 分组在真实浏览器中可见、可读且不泄露敏感信息。
+- 当前剩余：P3 第九轮剩余 `PV03-P3-20B audit export download smoke`、`PV03-P3-20C smoke replay notes`。
+- 下一步建议：继续做 `PV03-P3-20B audit export download smoke`，确认导出的审计包 JSON 字段稳定且不包含原始密钥、完整命令输出或完整 diff。
 
 ## 当前计划进度
 
@@ -50,6 +50,24 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - PV03-P3-20A Run Details blocked groups browser smoke
+#### Completed
+- 启动 `frontend` Vite dev server 到 `127.0.0.1:5177`，使用 Playwright 打开真实 Web 页面。
+- 通过 Playwright 拦截本地 `/api/*`，只返回临时 fixture：一个本地 smoke 会话，以及包含 validation/evidence/runner/cloud/handshake 阻断原因的 `task.run` 和 `run.report`。
+- 验证 Run Details 在 Events 面板中展示交付摘要、阻断原因分组、缺失证据、runner fallback、cloud blocked、handshake unavailable 和后续动作。
+- 验证页面正文未命中常见 `sk-...`、Bearer、api key、token、password 模式；fixture 不包含真实凭据、cookie、环境变量值、完整 shell 输出或完整 diff。
+
+#### Verification
+- Playwright browser smoke：`npx --yes --package playwright --call "node <temp smoke script>"`，断言 `smoke final report`、`阻断原因`、`validation failed`、`timeline, diff_summary`、`runner_execution_not_enabled`、`missing_provider`、`timeout` 等文本可见。
+- 本次发现但未在当前切片修复：React console 提示 `LeftTree` 中存在 button 嵌套 button 的 HTML 结构问题；不影响 20A 阻断原因分组 smoke 通过，后续可单独作为 UI 结构修复项处理。
+
+#### Current position
+- P3 第九轮 `PV03-P3-20A` 已完成。
+- 第九轮剩余编号切片为 `PV03-P3-20B-C`，下一步建议做 `PV03-P3-20B audit export download smoke`。
+
+#### Secret handling
+- 本轮只使用本地临时 smoke fixture 和脱敏页面文本断言；没有记录真实 API key、token、cookie、Bearer value、private value、环境变量值、完整命令输出或完整 diff。
 
 ### 2026-05-28 - P3 第九轮执行设计
 #### Completed
