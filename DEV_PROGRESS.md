@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-28。
 - 当前阶段：v0.3 后续优化 P3 第八轮执行阶段。
-- 最新完成：P3 第八轮执行设计，`PV03-P3-19A-C` 已完成策划，等待按小切片实现。
+- 最新完成：`PV03-P3-19A audit summary priority order`，audit export 的 `delivery_summary` 已补充有序复盘字段、cloud 状态和 handshake 摘要。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第八轮剩余 `PV03-P3-19A audit summary priority order`、`PV03-P3-19B Run Details blocked reasons grouping`、`PV03-P3-19C audit export compatibility fixture`。
-- 下一步建议：先做 `PV03-P3-19A audit summary priority order`，统一复盘摘要的结论、阻断项、验证、证据、runner、cloud/handshake 和下一步排序。
+- 当前剩余：P3 第八轮剩余 `PV03-P3-19B Run Details blocked reasons grouping`、`PV03-P3-19C audit export compatibility fixture`。
+- 下一步建议：做 `PV03-P3-19B Run Details blocked reasons grouping`，把 validation、evidence、runner、cloud 和 handshake 阻断原因分组。
 
 ## 当前计划进度
 
@@ -50,6 +50,21 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - PV03-P3-19A audit summary priority order
+#### Completed
+- `internal/app/web_audit_export.go` 的 `delivery_summary` 保留旧字段并新增 `priority_order`、`evidence_status`、`cloud_status`、`cloud_readiness_gate`、`handshake_status`、`handshake_reason` 和 `handshake_next_action`。
+- 复盘优先级固定为 overall、blockers、validation、evidence、runner、cloud、handshake、recommended next action，给后续 blocked 原因分组提供稳定基线。
+- `internal/app/web_audit_export_test.go` 补充 cloud/handshake 摘要和优先级顺序断言，确认旧的 ready、validation、runner、diff 字段仍保留。
+#### Verification
+- `go test -count=1 ./internal/app -run "Test.*Audit.*Summary|Test.*FinalReport|TestWebAuditExport|TestWebAuditDeliverySummaryPriorityOrderIncludesCloudHandshake"`
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+#### Current position
+- P3 第八轮 `PV03-P3-19A` 已完成第一版；剩余编号切片为 `PV03-P3-19B-C`。
+- 下一步建议做 `PV03-P3-19B Run Details blocked reasons grouping`。
+#### Secret handling
+- 本轮只传递脱敏 audit summary 元信息，不记录真实 API key、token、cookie、Bearer value、private value、完整 shell 输出或环境变量值。
 
 ### 2026-05-28 - P3 第八轮执行设计
 #### Completed

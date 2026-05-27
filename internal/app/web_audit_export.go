@@ -43,11 +43,18 @@ type webAuditSummary struct {
 
 type webAuditDeliverySummary struct {
 	OverallStatus         string   `json:"overall_status,omitempty"`
+	PriorityOrder         []string `json:"priority_order,omitempty"`
 	ValidationStatus      string   `json:"validation_status,omitempty"`
+	EvidenceStatus        string   `json:"evidence_status,omitempty"`
 	DiffFiles             int      `json:"diff_files"`
 	RunnerMode            string   `json:"runner_mode,omitempty"`
 	FallbackTo            string   `json:"fallback_to,omitempty"`
 	FallbackReason        string   `json:"fallback_reason,omitempty"`
+	CloudStatus           string   `json:"cloud_status,omitempty"`
+	CloudReadinessGate    string   `json:"cloud_readiness_gate,omitempty"`
+	HandshakeStatus       string   `json:"handshake_status,omitempty"`
+	HandshakeReason       string   `json:"handshake_reason,omitempty"`
+	HandshakeNextAction   string   `json:"handshake_next_action,omitempty"`
 	MissingEvidence       []string `json:"missing_evidence,omitempty"`
 	RecommendedNextAction string   `json:"recommended_next_action,omitempty"`
 }
@@ -453,7 +460,8 @@ func webAuditSummaryFromExport(export webAuditExport) webAuditSummary {
 
 func webAuditDeliverySummaryFromExport(export webAuditExport) webAuditDeliverySummary {
 	summary := webAuditDeliverySummary{
-		DiffFiles: len(export.DiffSummary),
+		PriorityOrder: webAuditDeliveryPriorityOrder(),
+		DiffFiles:     len(export.DiffSummary),
 	}
 	if export.FinalReport == nil {
 		summary.OverallStatus = "review"
@@ -464,17 +472,38 @@ func webAuditDeliverySummaryFromExport(export webAuditExport) webAuditDeliverySu
 	if validation := webAuditMap(export.FinalReport["validation"]); len(validation) > 0 {
 		summary.ValidationStatus = webAuditSafeString(validation["status"], 60)
 	}
+	if gate := webAuditMap(export.FinalReport["evidence_gate"]); len(gate) > 0 {
+		summary.EvidenceStatus = webAuditSafeString(gate["status"], 60)
+		summary.MissingEvidence = webAuditStringList(gate["missing"], webAuditValidationLimit, 120)
+	}
 	if runnerPlan := webAuditMap(export.FinalReport["runner_plan"]); len(runnerPlan) > 0 {
 		summary.RunnerMode = webAuditSafeString(runnerPlan["execution_mode"], 80)
 		summary.FallbackTo = webAuditSafeString(runnerPlan["fallback_to"], 80)
 		summary.FallbackReason = webAuditSafeString(runnerPlan["fallback_reason"], 120)
 	}
-	if gate := webAuditMap(export.FinalReport["evidence_gate"]); len(gate) > 0 {
-		summary.MissingEvidence = webAuditStringList(gate["missing"], webAuditValidationLimit, 120)
+	if cloudRunner := webAuditMap(export.FinalReport["cloud_runner"]); len(cloudRunner) > 0 {
+		summary.CloudStatus = webAuditSafeString(cloudRunner["status"], 80)
+		summary.CloudReadinessGate = webAuditSafeString(cloudRunner["readiness_gate"], 80)
+		summary.HandshakeStatus = webAuditSafeString(cloudRunner["handshake_status"], 80)
+		summary.HandshakeReason = webAuditSafeString(cloudRunner["handshake_reason"], 120)
+		summary.HandshakeNextAction = webAuditSafeString(cloudRunner["handshake_next_action"], 220)
 	}
 	summary.OverallStatus = webAuditDeliveryOverallStatus(reportStatus, summary.ValidationStatus, summary.MissingEvidence)
 	summary.RecommendedNextAction = webAuditDeliveryNextAction(reportStatus, summary.ValidationStatus, summary.MissingEvidence)
 	return summary
+}
+
+func webAuditDeliveryPriorityOrder() []string {
+	return []string{
+		"overall_status",
+		"blockers",
+		"validation",
+		"evidence",
+		"runner",
+		"cloud",
+		"handshake",
+		"recommended_next_action",
+	}
 }
 
 func webAuditDeliveryOverallStatus(reportStatus, validationStatus string, missingEvidence []string) string {

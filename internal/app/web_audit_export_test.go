@@ -146,10 +146,16 @@ func TestWebAuditExportFromEventsBuildsSafeSchema(t *testing.T) {
 	}
 	if export.DeliverySummary.OverallStatus != "ready" ||
 		export.DeliverySummary.ValidationStatus != "passed" ||
+		export.DeliverySummary.EvidenceStatus != "passed" ||
 		export.DeliverySummary.DiffFiles != 1 ||
 		export.DeliverySummary.RunnerMode != "local_runner" ||
+		export.DeliverySummary.CloudStatus != "blocked" ||
+		export.DeliverySummary.CloudReadinessGate != "blocked" ||
 		export.DeliverySummary.RecommendedNextAction == "" {
 		t.Fatalf("delivery summary = %#v", export.DeliverySummary)
+	}
+	if !equalAuditStringSlices(export.DeliverySummary.PriorityOrder, webAuditDeliveryPriorityOrder()) {
+		t.Fatalf("delivery priority order = %#v", export.DeliverySummary.PriorityOrder)
 	}
 	if export.DiffSummary[0]["blocked_reason"] != "sensitive content" || export.DiffSummary[0]["truncated"] != true {
 		t.Fatalf("diff summary metadata missing: %#v", export.DiffSummary)
@@ -182,6 +188,69 @@ func TestWebAuditExportFromEventsBuildsSafeSchema(t *testing.T) {
 	if strings.Count(text, "very long output") > 20 {
 		t.Fatalf("audit export kept too much raw output: %d", strings.Count(text, "very long output"))
 	}
+}
+
+func TestWebAuditDeliverySummaryPriorityOrderIncludesCloudHandshake(t *testing.T) {
+	export := webAuditExportFromEvents("session-1", "run-1", []types.SessionEvent{{
+		SessionID: "session-1",
+		ThreadID:  "run-1",
+		Type:      types.SessionEventRunReport,
+		Data: map[string]any{
+			"status": "done",
+			"validation": map[string]any{
+				"status": "passed",
+			},
+			"evidence_gate": map[string]any{
+				"status": "passed",
+			},
+			"runner_plan": map[string]any{
+				"execution_mode": "local_runner",
+			},
+			"cloud_runner": map[string]any{
+				"status":                "blocked",
+				"readiness_gate":        "blocked",
+				"handshake_status":      "unavailable",
+				"handshake_reason":      "timeout",
+				"handshake_next_action": "retry handshake later",
+				"remote_write":          false,
+			},
+		},
+	}})
+
+	summary := export.DeliverySummary
+	if !equalAuditStringSlices(summary.PriorityOrder, []string{
+		"overall_status",
+		"blockers",
+		"validation",
+		"evidence",
+		"runner",
+		"cloud",
+		"handshake",
+		"recommended_next_action",
+	}) {
+		t.Fatalf("priority order = %#v", summary.PriorityOrder)
+	}
+	if summary.OverallStatus != "ready" || summary.ValidationStatus != "passed" || summary.EvidenceStatus != "passed" {
+		t.Fatalf("unexpected summary status: %#v", summary)
+	}
+	if summary.RunnerMode != "local_runner" || summary.CloudStatus != "blocked" || summary.CloudReadinessGate != "blocked" {
+		t.Fatalf("runner/cloud summary missing: %#v", summary)
+	}
+	if summary.HandshakeStatus != "unavailable" || summary.HandshakeReason != "timeout" || summary.HandshakeNextAction != "retry handshake later" {
+		t.Fatalf("handshake summary missing: %#v", summary)
+	}
+}
+
+func equalAuditStringSlices(got, want []string) bool {
+	if len(got) != len(want) {
+		return false
+	}
+	for i := range got {
+		if got[i] != want[i] {
+			return false
+		}
+	}
+	return true
 }
 
 func TestWebRunDiffSummaryArtifactEventBuildsSafeSchema(t *testing.T) {
