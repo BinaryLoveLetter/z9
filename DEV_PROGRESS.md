@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-27。
 - 当前阶段：v0.3 后续优化 P3 第二轮执行阶段。
-- 最新完成：`PV03-P3-05B` Trigger dry-run 预览入口；单条外部触发现在可在 Events 面板中预览任务候选。
+- 最新完成：`PV03-P3-05C` Trigger confirm 启动入口；外部触发现在可从 dry-run 预览明确确认启动本地任务。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：第二轮还剩 `PV03-P3-05C`、`PV03-P3-06A-C` 和 `PV03-P3-07A-C`。
-- 下一步建议：进入 `PV03-P3-05C Trigger confirm 启动入口`，在明确确认后启动本地任务并引导回 Run Details。
+- 当前剩余：第二轮还剩 `PV03-P3-06A-C` 和 `PV03-P3-07A-C`。
+- 下一步建议：进入 `PV03-P3-06A run diff artifact schema`，先定义任务级 diff 证据契约。
 
 ## 当前计划进度
 
@@ -50,6 +50,24 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - PV03-P3-05C Trigger confirm 启动入口
+#### Completed
+- Trigger dry-run 预览块新增“确认启动”动作，点击后先弹出确认框，再调用 `/api/triggers/start` 的 `confirm:true` 路径。
+- 启动成功后切换到接口返回的 `session_id`，刷新 trigger 历史，并保留 Run Details 作为后续任务证据入口。
+- 启动失败时显示 toast 反馈；远端写入仍保持 `remote_write:false`，不新增外部写入能力。
+
+#### Verification
+- `npm run lint`（frontend）
+- `npm run build`（frontend）
+- `go test -count=1 ./internal/app -run "TestHandleTrigger(Start|History)"`
+
+#### Current position
+- `PV03-P3-05A-C` 已完成；trigger 前端复盘主线第一版收口。
+- 下一步建议做 `PV03-P3-06A run diff artifact schema`。
+
+#### Secret handling
+- 启动路径只传递本地 trigger event id、当前 session id 和确认标记；未写入真实 API key、token、cookie、Bearer value 或 private value。
 
 ### 2026-05-27 - PV03-P3-05B Trigger dry-run 预览入口
 #### Completed

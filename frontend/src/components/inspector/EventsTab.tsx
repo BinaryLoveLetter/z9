@@ -3,6 +3,7 @@ import { Activity, AlertCircle, CheckCircle2, ChevronDown, ChevronRight, Downloa
 import { api } from '../../services/api'
 import { useTranslation, type TranslationKey } from '../../i18n'
 import Skeleton from '../common/Skeleton'
+import { appConfirm } from '../common/AppDialog'
 
 import { useSessionStore } from '../../store/sessionStore'
 
@@ -58,6 +59,9 @@ interface TriggerStartPreviewResponse {
   ok?: boolean
   dry_run?: boolean
   confirm?: boolean
+  request_id?: string
+  run_id?: string
+  session_id?: string
   task?: TriggerTaskCandidate
   remote_write?: boolean
 }
@@ -237,7 +241,7 @@ export default function EventsTab() {
       </div>
       {loading && <Skeleton lines={2} />}
       {!loading && triggerHistory && (
-        <TriggerHistoryPanel history={triggerHistory} t={t} />
+        <TriggerHistoryPanel history={triggerHistory} t={t} onChanged={() => void loadEvents()} />
       )}
       {!loading && runs.length > 0 && (
         <div className="space-y-1.5">
@@ -271,11 +275,14 @@ export default function EventsTab() {
   )
 }
 
-function TriggerHistoryPanel({ history, t }: { history: TriggerHistoryResponse; t: Translate }) {
+function TriggerHistoryPanel({ history, t, onChanged }: { history: TriggerHistoryResponse; t: Translate; onChanged: () => void }) {
   const summary = history.summary || {}
   const triggers = history.events || []
   const [previewingId, setPreviewingId] = useState('')
+  const [startingId, setStartingId] = useState('')
   const [preview, setPreview] = useState<TriggerStartPreviewResponse | null>(null)
+  const sid = useSessionStore((s) => s.currentSessionId) || ''
+  const setCurrentSession = useSessionStore((s) => s.setCurrentSession)
   if ((summary.total || 0) === 0 && triggers.length === 0) return null
 
   const previewTrigger = async (eventId: string) => {
@@ -288,6 +295,31 @@ function TriggerHistoryPanel({ history, t }: { history: TriggerHistoryResponse; 
       setPreview(null)
     } finally {
       setPreviewingId('')
+    }
+  }
+
+  const startTrigger = async (eventId: string, title: string) => {
+    if (!eventId || startingId) return
+    const confirmed = await appConfirm(
+      t('events.trigger.confirmStart').replace('{title}', title || eventId),
+      t('events.trigger.confirmTitle'),
+    )
+    if (!confirmed) return
+    setStartingId(eventId)
+    try {
+      const data = await api.post<TriggerStartPreviewResponse>('/triggers/start', {
+        event_id: eventId,
+        session_id: sid,
+        confirm: true,
+      })
+      if (data.session_id) setCurrentSession(data.session_id)
+      toast(t('events.trigger.started'))
+      setPreview(null)
+      onChanged()
+    } catch {
+      toast(t('events.trigger.startFailed'))
+    } finally {
+      setStartingId('')
     }
   }
 
@@ -351,7 +383,14 @@ function TriggerHistoryPanel({ history, t }: { history: TriggerHistoryResponse; 
                   {payloadSummaryText(trigger.payload_summary)}
                 </div>
               )}
-              {preview?.task?.id === trigger.id && <TriggerPreviewBlock preview={preview} t={t} />}
+              {preview?.task?.id === trigger.id && (
+                <TriggerPreviewBlock
+                  preview={preview}
+                  t={t}
+                  starting={startingId === trigger.id}
+                  onStart={() => void startTrigger(trigger.id || '', preview?.task?.title || '')}
+                />
+              )}
             </div>
           ))}
         </div>
@@ -360,7 +399,7 @@ function TriggerHistoryPanel({ history, t }: { history: TriggerHistoryResponse; 
   )
 }
 
-function TriggerPreviewBlock({ preview, t }: { preview: TriggerStartPreviewResponse | null; t: Translate }) {
+function TriggerPreviewBlock({ preview, t, starting, onStart }: { preview: TriggerStartPreviewResponse | null; t: Translate; starting: boolean; onStart: () => void }) {
   const task = preview?.task
   if (!task) return null
 
@@ -382,6 +421,17 @@ function TriggerPreviewBlock({ preview, t }: { preview: TriggerStartPreviewRespo
           {t('events.trigger.prompt')}: {clampText(task.prompt, 220)}
         </div>
       )}
+      <div className="flex justify-end">
+        <button
+          type="button"
+          onClick={onStart}
+          disabled={starting}
+          className="rounded px-2 py-1 transition-opacity disabled:opacity-50 hover:opacity-80"
+          style={{ background: 'var(--accent)', color: '#fff', fontSize: '10px' }}
+        >
+          {starting ? t('events.trigger.starting') : t('events.trigger.start')}
+        </button>
+      </div>
     </div>
   )
 }

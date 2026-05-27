@@ -27,7 +27,7 @@ P3 第一轮已经完成本地 trigger、审计导出、runner 契约和 Run Det
 |---|---|---|---|
 | PV03-P3-05A | Trigger History 面板 | 已完成第一版：Events 面板顶部新增紧凑 trigger 历史视图，显示最近事件、状态计数、失败原因和下一步动作；不新增远端写入能力 | `npm run lint`；`npm run build` |
 | PV03-P3-05B | Trigger dry-run 预览入口 | 已完成第一版：单条 trigger event 可调用 `/api/triggers/start` 的默认 dry-run，展示任务候选、prompt 摘要和 `remote_write:false`，不会启动任务 | `npm run lint`；`npm run build`；`go test -count=1 ./internal/app -run "TestHandleTriggerStart"` |
-| PV03-P3-05C | Trigger confirm 启动入口 | 在已有审批/确认语义下调用 `confirm=true`，启动本地任务后把用户引导到 Run Details；失败时显示 `status_reason` | `npm run lint`；`npm run build`；`go test -count=1 ./internal/app -run "TestHandleTrigger(Start|History)"` |
+| PV03-P3-05C | Trigger confirm 启动入口 | 已完成第一版：在 dry-run 预览后通过确认框调用 `confirm=true`，启动本地任务后切换到返回的会话并刷新 trigger 历史；失败时保留错误反馈 | `npm run lint`；`npm run build`；`go test -count=1 ./internal/app -run "TestHandleTrigger(Start|History)"` |
 
 ### 暂不做
 
@@ -81,4 +81,4 @@ P3 第一轮已经完成本地 trigger、审计导出、runner 契约和 Run Det
 
 ## 第一轮建议切片
 
-下一轮建议做 `PV03-P3-05C Trigger confirm 启动入口`。`PV03-P3-05A-B` 已把 trigger 历史和 dry-run 预览接入 Events 面板，下一步可以在明确确认后启动本地任务，并引导用户回到 Run Details。
+下一轮建议做 `PV03-P3-06A run diff artifact schema`。`PV03-P3-05A-C` 已把 trigger 前端复盘、dry-run 预览和确认启动接入 Events 面板，下一步应补齐任务级 diff 证据契约。
