@@ -70,7 +70,7 @@ P0 不是新功能，而是后续每轮优化前后的固定约束。
 
 ## P3：长期方向
 
-这些方向需要更完整产品设计。第一轮执行设计见 [`P3_EXECUTION_DESIGN.md`](P3_EXECUTION_DESIGN.md)，第二轮执行设计见 [`P3_SECOND_ROUND_DESIGN.md`](P3_SECOND_ROUND_DESIGN.md)，第三轮执行设计见 [`P3_THIRD_ROUND_DESIGN.md`](P3_THIRD_ROUND_DESIGN.md)，第四轮执行设计见 [`P3_FOURTH_ROUND_DESIGN.md`](P3_FOURTH_ROUND_DESIGN.md)，第五轮执行设计见 [`P3_FIFTH_ROUND_DESIGN.md`](P3_FIFTH_ROUND_DESIGN.md)，长期方向复盘见 [`P3_LONG_TERM_REVIEW.md`](P3_LONG_TERM_REVIEW.md)，后续按其中编号拆成小切片推进。
+这些方向需要更完整产品设计。第一轮执行设计见 [`P3_EXECUTION_DESIGN.md`](P3_EXECUTION_DESIGN.md)，第二轮执行设计见 [`P3_SECOND_ROUND_DESIGN.md`](P3_SECOND_ROUND_DESIGN.md)，第三轮执行设计见 [`P3_THIRD_ROUND_DESIGN.md`](P3_THIRD_ROUND_DESIGN.md)，第四轮执行设计见 [`P3_FOURTH_ROUND_DESIGN.md`](P3_FOURTH_ROUND_DESIGN.md)，第五轮执行设计见 [`P3_FIFTH_ROUND_DESIGN.md`](P3_FIFTH_ROUND_DESIGN.md)，长期方向复盘见 [`P3_LONG_TERM_REVIEW.md`](P3_LONG_TERM_REVIEW.md)，第六轮执行设计见 [`P3_SIXTH_ROUND_DESIGN.md`](P3_SIXTH_ROUND_DESIGN.md)，后续按其中编号拆成小切片推进。
 
 | ID | 方向 | 说明 |
 |---|---|---|
@@ -89,4 +89,4 @@ P0 不是新功能，而是后续每轮优化前后的固定约束。
 
 ## 下一步建议
 
-当前统一 backlog 中 P1/P2 项已经收口，P3 第一轮到第五轮编号项已完成。长期方向复盘见 [`P3_LONG_TERM_REVIEW.md`](P3_LONG_TERM_REVIEW.md)。下一轮建议优先进入 P3 第六轮候选 A：Release/Health preflight UI 消费；如果用户更想推进 cloud runner，则选择 no-upload handshake 方向。
+当前统一 backlog 中 P1/P2 项已经收口，P3 第一轮到第五轮编号项已完成。长期方向复盘见 [`P3_LONG_TERM_REVIEW.md`](P3_LONG_TERM_REVIEW.md)，第六轮执行设计见 [`P3_SIXTH_ROUND_DESIGN.md`](P3_SIXTH_ROUND_DESIGN.md)。下一步建议优先执行 `PV03-P3-17A preflight summary UI readout`，把后端已返回的 release preflight summary 接到现有 Health/Release 面板。
