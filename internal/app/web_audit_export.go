@@ -46,6 +46,8 @@ type webAuditDeliverySummary struct {
 	ValidationStatus      string   `json:"validation_status,omitempty"`
 	DiffFiles             int      `json:"diff_files"`
 	RunnerMode            string   `json:"runner_mode,omitempty"`
+	FallbackTo            string   `json:"fallback_to,omitempty"`
+	FallbackReason        string   `json:"fallback_reason,omitempty"`
 	MissingEvidence       []string `json:"missing_evidence,omitempty"`
 	RecommendedNextAction string   `json:"recommended_next_action,omitempty"`
 }
@@ -461,6 +463,8 @@ func webAuditDeliverySummaryFromExport(export webAuditExport) webAuditDeliverySu
 	}
 	if runnerPlan := webAuditMap(export.FinalReport["runner_plan"]); len(runnerPlan) > 0 {
 		summary.RunnerMode = webAuditSafeString(runnerPlan["execution_mode"], 80)
+		summary.FallbackTo = webAuditSafeString(runnerPlan["fallback_to"], 80)
+		summary.FallbackReason = webAuditSafeString(runnerPlan["fallback_reason"], 120)
 	}
 	if gate := webAuditMap(export.FinalReport["evidence_gate"]); len(gate) > 0 {
 		summary.MissingEvidence = webAuditStringList(gate["missing"], webAuditValidationLimit, 120)

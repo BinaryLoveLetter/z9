@@ -273,7 +273,13 @@ func TestHandleAuditExportReturnsRunAuditPackage(t *testing.T) {
 				"status": "passed",
 			},
 			"evidence_gate": map[string]any{"status": "passed"},
-			"runner_plan":   map[string]any{"execution_mode": "legacy_harness"},
+			"runner_plan": map[string]any{
+				"target_kind":                 "local",
+				"execution_mode":              "legacy_harness",
+				"fallback_to":                 "web_harness",
+				"fallback_reason":             "runner_execution_not_enabled",
+				"environment_package_version": 1,
+			},
 		},
 	}); err != nil {
 		t.Fatalf("append report event: %v", err)
@@ -348,8 +354,14 @@ func TestHandleAuditExportReturnsRunAuditPackage(t *testing.T) {
 	if got.Export.DeliverySummary.OverallStatus != "ready" ||
 		got.Export.DeliverySummary.ValidationStatus != "passed" ||
 		got.Export.DeliverySummary.RunnerMode != "legacy_harness" ||
+		got.Export.DeliverySummary.FallbackTo != "web_harness" ||
+		got.Export.DeliverySummary.FallbackReason != "runner_execution_not_enabled" ||
 		got.Export.DeliverySummary.DiffFiles != 1 {
 		t.Fatalf("delivery summary missing from download: %#v", got.Export.DeliverySummary)
+	}
+	runnerPlan, _ := got.Export.FinalReport["runner_plan"].(map[string]any)
+	if runnerPlan["fallback_to"] != "web_harness" || runnerPlan["fallback_reason"] != "runner_execution_not_enabled" {
+		t.Fatalf("runner fallback missing from final report: %#v", got.Export.FinalReport)
 	}
 	encoded, err := json.Marshal(got)
 	if err != nil {

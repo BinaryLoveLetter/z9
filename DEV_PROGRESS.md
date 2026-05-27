@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-28。
-- 当前阶段：v0.3 后续优化 P3 第四轮规划阶段。
-- 最新完成：`PV03-P3-11A` local runner preflight checklist；release checklist 新增只读 preflight，检查 local runner 灰度前置条件但不启动任务。
+- 当前阶段：v0.3 后续优化 P3 第四轮执行阶段。
+- 最新完成：`PV03-P3-11B` local runner fallback reason audit；audit delivery summary 已透传 runner fallback 目标和原因，便于下载审计包复盘 legacy harness 回退。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第四轮计划项 `PV03-P3-11B-C`、`PV03-P3-12A-C`、`PV03-P3-13A-C`。
-- 下一步建议：进入 `PV03-P3-11B local runner fallback reason audit`，补齐回退原因在 Run Details 和 audit export 中的复盘证据。
+- 当前剩余：P3 第四轮计划项 `PV03-P3-11C`、`PV03-P3-12A-C`、`PV03-P3-13A-C`。
+- 下一步建议：进入 `PV03-P3-11C local runner release note`，记录当前 local runner 扩大灰度的准入条件、暂不默认启用原因和手动 smoke 步骤。
 
 ## 当前计划进度
 
@@ -50,6 +50,24 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - PV03-P3-11B local runner fallback reason audit
+#### Completed
+- audit delivery summary 新增 `fallback_to` 和 `fallback_reason` 字段，从 final report 的 `runner_plan` 安全透传回退目标和原因。
+- audit 下载接口测试补充 legacy harness 回退场景，确认 `delivery_summary` 和 `final_report.runner_plan` 都保留 `web_harness` 与 `runner_execution_not_enabled`。
+- 复核 Run Details 已通过 runner context 展示 fallback 字段，本轮不新增前端并行逻辑。
+
+#### Verification
+- `go test -count=1 ./internal/app -run "Test(WebAuditExport|WebStart.*LocalRunner|WebHarnessHTTPFlowPollsToolEventsAndPersistsMessages|HandleAuditExportReturnsRunAuditPackage)"`
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+
+#### Current position
+- `PV03-P3-11A-B` 已完成；local runner 扩大灰度前已有 release checklist 预检和回退原因审计证据。
+- 下一步建议做 `PV03-P3-11C local runner release note`。
+
+#### Secret handling
+- 本轮只记录 runner 元信息和脱敏后的回退原因，不记录真实 API key、token、cookie、Bearer value 或 private value。
 
 ### 2026-05-28 - PV03-P3-11A local runner preflight checklist
 #### Completed
