@@ -109,6 +109,75 @@ func webRunUnifiedDiffFiles(files []map[string]any) []map[string]any {
 	return out
 }
 
+func webRunUnifiedDiffInputs(pr *pollRequest, files []map[string]any) []map[string]any {
+	if pr == nil || pr.metadata == nil || len(files) == 0 {
+		return nil
+	}
+	workingDir, _ := pr.metadata["working_dir"].(string)
+	if strings.TrimSpace(workingDir) == "" {
+		return nil
+	}
+	out := make([]map[string]any, 0, min(len(files), webRunUnifiedDiffFileLimit))
+	for _, file := range files {
+		if len(out) >= webRunUnifiedDiffFileLimit {
+			break
+		}
+		item := webRunUnifiedDiffInput(workingDir, file)
+		if len(item) > 0 {
+			out = append(out, item)
+		}
+	}
+	return out
+}
+
+func webRunUnifiedDiffInput(workingDir string, file map[string]any) map[string]any {
+	path := webRunUnifiedDiffSafePath(file["path"])
+	if path == "" {
+		return nil
+	}
+	item := map[string]any{"path": path}
+	diff, source, err := webGitDiffFor(workingDir, path, "auto")
+	if err != nil {
+		item["blocked_reason"] = err.Error()
+		item["truncated"] = true
+		return item
+	}
+	text, redacted := webSafeContent(diff)
+	lines, truncated := parseWebGitDiffLines(text, webRunUnifiedDiffLineLimit)
+	added, removed := webGitDiffStats(text)
+	item["source"] = source
+	item["added"] = added
+	item["removed"] = removed
+	item["truncated"] = truncated || redacted
+	if redacted {
+		item["blocked_reason"] = "sensitive content redacted"
+	}
+	if len(lines) > 0 {
+		item["lines"] = webRunUnifiedDiffLineInputs(lines)
+	}
+	return item
+}
+
+func webRunUnifiedDiffLineInputs(lines []webPermissionDiffLine) []map[string]any {
+	out := make([]map[string]any, 0, min(len(lines), webRunUnifiedDiffLineLimit))
+	for _, line := range lines {
+		if len(out) >= webRunUnifiedDiffLineLimit {
+			break
+		}
+		kind := strings.ToLower(strings.TrimSpace(line.Type))
+		switch kind {
+		case "context", "add", "remove":
+		default:
+			kind = "meta"
+		}
+		out = append(out, map[string]any{
+			"type": kind,
+			"text": line.Text,
+		})
+	}
+	return out
+}
+
 func webRunUnifiedDiffFile(file map[string]any) map[string]any {
 	if len(file) == 0 {
 		return nil

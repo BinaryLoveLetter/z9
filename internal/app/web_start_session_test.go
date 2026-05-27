@@ -400,11 +400,14 @@ func TestHandleStartFinalReportIncludesGitSnapshotFiles(t *testing.T) {
 		t.Fatalf("list run artifacts: %v", err)
 	}
 	var diffArtifact map[string]any
+	var unifiedDiffArtifact map[string]any
 	for _, evt := range artifactEvents {
 		data, _ := evt.Data.(map[string]any)
 		if data["artifact_type"] == "diff_summary" {
 			diffArtifact = data
-			break
+		}
+		if data["artifact_type"] == "unified_diff" {
+			unifiedDiffArtifact = data
 		}
 	}
 	if len(diffArtifact) == 0 {
@@ -413,5 +416,20 @@ func TestHandleStartFinalReportIncludesGitSnapshotFiles(t *testing.T) {
 	diffFiles, _ := diffArtifact["files"].([]any)
 	if len(diffFiles) == 0 {
 		t.Fatalf("diff_summary artifact missing files: %#v", diffArtifact)
+	}
+	if len(unifiedDiffArtifact) == 0 {
+		t.Fatalf("expected persisted unified_diff artifact: %#v", artifactEvents)
+	}
+	unifiedFiles, _ := unifiedDiffArtifact["files"].([]any)
+	if len(unifiedFiles) == 0 {
+		t.Fatalf("unified_diff artifact missing files: %#v", unifiedDiffArtifact)
+	}
+	firstFile, _ := unifiedFiles[0].(map[string]any)
+	if firstFile["path"] != "tracked.txt" {
+		t.Fatalf("unified_diff artifact should include tracked.txt: %#v", unifiedDiffArtifact)
+	}
+	unifiedLines, _ := firstFile["lines"].([]any)
+	if len(unifiedLines) == 0 {
+		t.Fatalf("unified_diff artifact missing sanitized lines: %#v", firstFile)
 	}
 }

@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-28。
 - 当前阶段：v0.3 后续优化 P3 第十五轮执行中。
-- 最新完成：`PV03-P3-26A diff artifact safety contract`，`unified_diff` artifact 安全 schema 和过滤规则已定义。
+- 最新完成：`PV03-P3-26B diff artifact event builder`，run 结束路径已持久化安全 `unified_diff` artifact。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第十五轮剩余 `PV03-P3-26B-D`。
-- 下一步建议：继续做 `PV03-P3-26B diff artifact event builder`，把安全 `unified_diff` artifact 接入 run 结束路径。
+- 当前剩余：P3 第十五轮剩余 `PV03-P3-26C-D`。
+- 下一步建议：继续做 `PV03-P3-26C audit export compatibility`，让 audit export 安全导出 `unified_diff` artifact。
 
 ## 当前计划进度
 
@@ -50,6 +50,25 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - PV03-P3-26B diff artifact event builder
+#### Completed
+- `appendFinalReport` 在追加 `diff_summary` 后，会基于同一批 `changed_files` 生成并追加 `unified_diff` run artifact。
+- 新增 `webRunUnifiedDiffInputs`，从 run metadata 的 `working_dir` 和 changed file path 拉取单文件 git diff，并立即走已有安全内容脱敏、diff 行解析和截断逻辑。
+- 单文件 diff 不可用时降级为 `blocked_reason` 和 `truncated=true` 元数据，不写入原始 diff。
+- 扩展 Web start 持久化测试，确认 run artifact 中同时存在 `diff_summary` 和 `unified_diff`，且 `unified_diff` 包含安全行。
+
+#### Verification
+- `go test -count=1 ./internal/app -run "TestHandleStartFinalReportIncludesGitSnapshotFiles|TestWebRunUnifiedDiff"`
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+
+#### Current position
+- P3 第十五轮 `PV03-P3-26A-B` 已完成。
+- 第十五轮剩余编号切片为 `PV03-P3-26C-D`，下一步建议做 `PV03-P3-26C audit export compatibility`。
+
+#### Secret handling
+- 本轮只持久化安全截断后的结构化 diff 行；不保存完整原始 diff，不运行真实 provider，不执行远端写入，不记录真实 API key、token、cookie、Bearer value、private value、环境变量值、完整命令输出或完整 diff。
 
 ### 2026-05-28 - PV03-P3-26A diff artifact safety contract
 #### Completed

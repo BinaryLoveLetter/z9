@@ -26,7 +26,7 @@
 | ID | 任务 | 完成标准 | 建议验证 |
 |---|---|---|---|
 | PV03-P3-26A | diff artifact safety contract | 已完成。文档和代码中定义安全 schema、限制、允许字段和拒绝策略 | `go test -count=1 ./internal/app -run "TestWebRunUnifiedDiff|TestWebRunDiffSummary"` |
-| PV03-P3-26B | diff artifact event builder | 基于已有 changed files 和 git diff helper 构建 `unified_diff` run artifact，失败时降级为 blocked 元数据 | `go test -count=1 ./internal/app -run "TestWebRunUnifiedDiff"` |
+| PV03-P3-26B | diff artifact event builder | 已完成。基于已有 changed files 和 git diff helper 构建 `unified_diff` run artifact，失败时降级为 blocked 元数据 | `go test -count=1 ./internal/app -run "TestHandleStartFinalReportIncludesGitSnapshotFiles|TestWebRunUnifiedDiff"` |
 | PV03-P3-26C | audit export compatibility | audit export 新增安全 `unified_diff` 输出，同时保持旧 `diff_summary` 字段兼容 | `go test -count=1 ./internal/app -run "TestWebAuditExport"` |
 | PV03-P3-26D | docs and progress closeout | 更新长期复盘、统一 backlog 和进度记录，说明限制和后续边界 | `git diff --check` |
 
@@ -78,10 +78,10 @@
 ## 推荐执行顺序
 
 1. `PV03-P3-26A`：已完成，安全 schema 和过滤函数已定义。
-2. `PV03-P3-26B`：下一步接 run artifact event builder。
-3. `PV03-P3-26C`：最后接 audit export 兼容输出。
+2. `PV03-P3-26B`：已完成，run artifact event builder 已接入。
+3. `PV03-P3-26C`：下一步接 audit export 兼容输出。
 4. `PV03-P3-26D`：文档和进度收口。
 
 ## 第一轮建议切片
 
-下一步做 `PV03-P3-26B diff artifact event builder`。`PV03-P3-26A` 已补 `unified_diff` artifact schema、路径过滤、字段白名单、行级脱敏截断和单元测试；当前还没有在 run 结束路径自动写入新 artifact。
+下一步做 `PV03-P3-26C audit export compatibility`。`PV03-P3-26A` 已补 `unified_diff` artifact schema、路径过滤、字段白名单、行级脱敏截断和单元测试；`PV03-P3-26B` 已在 run 结束路径自动写入安全 `unified_diff` artifact。
