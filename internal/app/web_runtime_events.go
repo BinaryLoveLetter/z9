@@ -104,8 +104,14 @@ func (pr *pollRequest) appendFinalReport(status string, checklist release.Checkl
 	if pr == nil {
 		return
 	}
-	if evt := webFinalReportEvent(pr, status, checklist, retryCount, errText); evt != nil {
-		pr.appendEvent(evt)
+	reportEvent := webFinalReportEvent(pr, status, checklist, retryCount, errText)
+	if reportEvent != nil {
+		pr.appendEvent(reportEvent)
+		if data, _ := reportEvent["data"].(map[string]any); len(data) > 0 {
+			if evt := webRunDiffSummaryArtifactEvent(pr, webAuditMapList(data["changed_files"])); evt != nil {
+				pr.appendEvent(evt)
+			}
+		}
 	}
 	if evt := webRunTimelineArtifactEvent(pr); evt != nil {
 		pr.appendEvent(evt)

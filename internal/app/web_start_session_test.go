@@ -380,4 +380,28 @@ func TestHandleStartFinalReportIncludesGitSnapshotFiles(t *testing.T) {
 	if len(storedFiles) == 0 {
 		t.Fatalf("persisted run report missing changed_files: %#v", storedReport)
 	}
+
+	artifactEvents, err := database.ListSessionEvents(session.ID, types.SessionEventFilter{
+		ThreadID: started.RunID,
+		Type:     types.SessionEventRunArtifact,
+		Limit:    10,
+	})
+	if err != nil {
+		t.Fatalf("list run artifacts: %v", err)
+	}
+	var diffArtifact map[string]any
+	for _, evt := range artifactEvents {
+		data, _ := evt.Data.(map[string]any)
+		if data["artifact_type"] == "diff_summary" {
+			diffArtifact = data
+			break
+		}
+	}
+	if len(diffArtifact) == 0 {
+		t.Fatalf("expected persisted diff_summary artifact: %#v", artifactEvents)
+	}
+	diffFiles, _ := diffArtifact["files"].([]any)
+	if len(diffFiles) == 0 {
+		t.Fatalf("diff_summary artifact missing files: %#v", diffArtifact)
+	}
 }

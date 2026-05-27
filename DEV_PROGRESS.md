@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-27。
 - 当前阶段：v0.3 后续优化 P3 第二轮执行阶段。
-- 最新完成：`PV03-P3-06A` run diff artifact schema；任务级 diff 证据已有 `diff_summary` artifact 契约和审计导出字段。
+- 最新完成：`PV03-P3-06B` Web run 结束时生成 diff artifact；final report 阶段现在会落地任务级 `diff_summary` 证据。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：第二轮还剩 `PV03-P3-06B-C` 和 `PV03-P3-07A-C`。
-- 下一步建议：进入 `PV03-P3-06B Web run 结束时生成 diff artifact`，在 final report 阶段真正落地任务级 diff 摘要。
+- 当前剩余：第二轮还剩 `PV03-P3-06C` 和 `PV03-P3-07A-C`。
+- 下一步建议：进入 `PV03-P3-06C Run Details 展示 diff artifact`，让前端优先展示任务级 diff 证据。
 
 ## 当前计划进度
 
@@ -50,6 +50,22 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - PV03-P3-06B Web run 结束时生成 diff artifact
+#### Completed
+- `appendFinalReport` 在 final report 事件写入后，会从 `changed_files` 生成 `artifact_type=diff_summary` 的 `run.artifact` 并持久化到 session events。
+- 保留现有 `final_report.changed_files` 字段，兼容当前 Run Details；新增 artifact 用于后续任务级 diff 证据展示和审计导出。
+- 补充 Web run 回归测试，确认 Git snapshot 变更既写入 final report，也会生成持久化 `diff_summary` artifact。
+
+#### Verification
+- `go test -count=1 ./internal/app -run "Test(WebFinalReport|WebEvidenceGate|WebAuditExport|HandleStartFinalReportIncludesGitSnapshotFiles)"`
+
+#### Current position
+- `PV03-P3-06A-B` 已完成；任务级 diff 证据已有 schema、审计导出字段和后端落地。
+- 下一步建议做 `PV03-P3-06C Run Details 展示 diff artifact`。
+
+#### Secret handling
+- diff artifact 由已脱敏的 `changed_files` 摘要生成，不保存完整 diff、真实 API key、token、cookie、Bearer value 或 private value。
 
 ### 2026-05-27 - PV03-P3-06A run diff artifact schema
 #### Completed
