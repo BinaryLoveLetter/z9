@@ -45,7 +45,7 @@ cloud runner 继续保持 dry-run/stub。第五轮只把真实接入前的 adapt
 | ID | 任务 | 完成标准 | 建议验证 |
 |---|---|---|---|
 | PV03-P3-15A | cloud runner readiness gate | 已完成第一版：本地只读 gate 能基于 `cloud_runner` 配置、required env name 存在性、network policy、workspace template 和 `remote_write=false` 给出 ready/blocked/skipped 判断 | `go test -count=1 ./internal/config ./internal/app -run "Test.*Cloud.*(Ready|Gate|Runner)|TestCloudRunnerReadiness"` |
-| PV03-P3-15B | cloud adapter contract design | 新增设计文档，定义 provider adapter 最小接口、输入输出、错误分类、审计字段和严禁上传的内容；不实现真实 provider 调用 | `git diff --check` |
+| PV03-P3-15B | cloud adapter contract design | 已完成第一版：新增 [`CLOUD_RUNNER_ADAPTER_CONTRACT.md`](CLOUD_RUNNER_ADAPTER_CONTRACT.md)，定义 provider adapter 最小接口、输入输出、错误分类、审计字段和严禁上传的内容；不实现真实 provider 调用 | `git diff --check` |
 | PV03-P3-15C | cloud blocked audit hardening | 当 gate blocked 时，Run Details 和 audit export 能保留具体脱敏原因，并明确下一步需要人工配置或设计确认 | `go test -count=1 ./internal/app -run "Test.*Cloud.*Audit|TestWebAuditExport"` |
 
 ### 暂不做
@@ -80,4 +80,4 @@ P3 已经有多轮设计文档。第五轮需要减少用户找入口的成本�
 
 ## 第一轮建议切片
 
-`PV03-P3-16A-C`、`PV03-P3-14A-C` 和 `PV03-P3-15A` 已完成。下一轮建议做 `PV03-P3-15B cloud adapter contract design`，先定义真实接入前的 adapter 边界，不实现 provider 调用。
+`PV03-P3-16A-C`、`PV03-P3-14A-C` 和 `PV03-P3-15A-B` 已完成。下一轮建议做 `PV03-P3-15C cloud blocked audit hardening`，让 blocked 原因在 Run Details 和 audit export 中更稳定可复盘。

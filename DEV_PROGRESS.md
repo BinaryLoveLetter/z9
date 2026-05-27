@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-28。
 - 当前阶段：v0.3 后续优化 P3 第五轮规划阶段。
-- 最新完成：`PV03-P3-15A` cloud runner readiness gate；新增本地只读 gate，能给出 ready/blocked/skipped 且保持 `remote_write=false`。
+- 最新完成：`PV03-P3-15B` cloud adapter contract design；新增 provider adapter 接入前最小契约文档。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第五轮计划项 `PV03-P3-15B-C`。
-- 下一步建议：进入 `PV03-P3-15B cloud adapter contract design`，先定义真实接入前的 adapter 边界，不实现 provider 调用。
+- 当前剩余：P3 第五轮计划项 `PV03-P3-15C`。
+- 下一步建议：进入 `PV03-P3-15C cloud blocked audit hardening`，让 blocked 原因在 Run Details 和 audit export 中更稳定可复盘。
 
 ## 当前计划进度
 
@@ -50,6 +50,24 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - PV03-P3-15B cloud adapter contract design
+#### Completed
+- 新增 `docs/CLOUD_RUNNER_ADAPTER_CONTRACT.md`，定义未来 cloud runner provider adapter 的最小接口、输入输出、错误分类、审计字段和接入门禁。
+- 契约明确复用现有 `runner.Runner` interface，不新增平行执行协议；当前阶段仍不实现真实 provider 调用。
+- 文档列出严禁上传内容：真实凭据、环境变量值、`.env`、key 文件、数据库、完整 diff、完整 shell 输出、完整审计包和未经确认的工作区文件内容。
+- 更新文档索引、第五轮计划和统一 backlog，下一步收敛到 `PV03-P3-15C cloud blocked audit hardening`。
+
+#### Verification
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+
+#### Current position
+- P3 第五轮 release preflight 汇总已收口，cloud runner 接入前门禁和 adapter 契约已完成；剩余编号切片为 `PV03-P3-15C`。
+- 下一步建议做 `PV03-P3-15C cloud blocked audit hardening`。
+
+#### Secret handling
+- 本轮只新增中文契约文档和索引，不记录真实 API key、token、cookie、Bearer value、private value 或环境变量值。
 
 ### 2026-05-28 - PV03-P3-15A cloud runner readiness gate
 #### Completed

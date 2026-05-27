@@ -89,4 +89,4 @@ P0 不是新功能，而是后续每轮优化前后的固定约束。
 
 ## 下一步建议
 
-当前统一 backlog 中 P1/P2 项已经收口，P3 第一轮到第四轮编号项已完成。第五轮执行设计见 [`P3_FIFTH_ROUND_DESIGN.md`](P3_FIFTH_ROUND_DESIGN.md)，本轮拆分 release preflight 汇总、cloud runner 接入前门禁和当前计划入口收敛；`PV03-P3-16A-C`、`PV03-P3-14A-C` 和 `PV03-P3-15A` 已完成。下一轮建议做 `PV03-P3-15B cloud adapter contract design`，先定义真实接入前的 adapter 边界，不实现 provider 调用。
+当前统一 backlog 中 P1/P2 项已经收口，P3 第一轮到第四轮编号项已完成。第五轮执行设计见 [`P3_FIFTH_ROUND_DESIGN.md`](P3_FIFTH_ROUND_DESIGN.md)，本轮拆分 release preflight 汇总、cloud runner 接入前门禁和当前计划入口收敛；`PV03-P3-16A-C`、`PV03-P3-14A-C` 和 `PV03-P3-15A-B` 已完成。下一轮建议做 `PV03-P3-15C cloud blocked audit hardening`，让 blocked 原因在 Run Details 和 audit export 中更稳定可复盘。

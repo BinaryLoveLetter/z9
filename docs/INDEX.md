@@ -35,6 +35,7 @@
 - [desktop-automation-capability-plan](desktop-automation-capability-plan.md)：让智能体安全观察和操作本地桌面软件的分阶段方案。
 - [DESKTOP_RELEASE_PREFLIGHT](DESKTOP_RELEASE_PREFLIGHT.md)：桌面能力发布前验收留档。
 - [LOCAL_RUNNER_RELEASE_NOTE](LOCAL_RUNNER_RELEASE_NOTE.md)：local runner 扩大灰度准入条件、暂不默认启用原因和手动 smoke 步骤。
+- [CLOUD_RUNNER_ADAPTER_CONTRACT](CLOUD_RUNNER_ADAPTER_CONTRACT.md)：cloud runner 真实 provider adapter 接入前的最小契约、审计字段和禁止上传内容。
 - [benchmark-5-projects](benchmark-5-projects.md)：benchmark 记录。
 - [frontend-redesign-plans](frontend-redesign-plans.md)：前端重设计和重构记录。
 - [memory-improvements](memory-improvements.md)：记忆系统优化记录。
