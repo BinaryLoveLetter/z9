@@ -188,6 +188,19 @@ func TestWebHarnessHTTPFlowPollsToolEventsAndPersistsMessages(t *testing.T) {
 	if sandboxPolicy["level"] != "policy" {
 		t.Fatalf("policy sandbox snapshot missing: %#v", policy)
 	}
+	runnerPlan, _ := report["runner_plan"].(map[string]any)
+	if len(runnerPlan) == 0 {
+		t.Fatalf("final report missing runner plan: %#v", report)
+	}
+	if runnerPlan["target_kind"] != "local" || runnerPlan["execution_mode"] != webRunnerPlanModeLegacyHarness {
+		t.Fatalf("runner plan should keep default harness execution: %#v", runnerPlan)
+	}
+	if runnerPlan["fallback_to"] != "web_harness" || runnerPlan["fallback_reason"] != "runner_execution_not_enabled" {
+		t.Fatalf("runner plan fallback missing: %#v", runnerPlan)
+	}
+	if version, ok := webFinalReportInt(runnerPlan["environment_package_version"]); !ok || version != 1 {
+		t.Fatalf("runner plan environment package version = %#v", runnerPlan["environment_package_version"])
+	}
 }
 
 func TestHandleStartBindsGoalStepMetadataForPlainPrompt(t *testing.T) {

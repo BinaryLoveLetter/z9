@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-27。
 - 当前阶段：v0.3 后续优化 P3 第二轮执行阶段。
-- 最新完成：`PV03-P3-06C` Run Details 展示 diff artifact；前端现在会优先展示任务级 `diff_summary` 文件摘要。
+- 最新完成：`PV03-P3-07A` Web start runner plan；`/api/start` 现在会记录 runner plan，但默认仍走旧 harness。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：第二轮还剩 `PV03-P3-07A-C`。
-- 下一步建议：进入 `PV03-P3-07A Web start runner plan`，先记录 runner plan，不改变默认执行路径。
+- 当前剩余：第二轮还剩 `PV03-P3-07B-C`。
+- 下一步建议：进入 `PV03-P3-07B runner event 到 session event 映射`，先补兼容事件转换，再考虑 local runner 灰度执行。
 
 ## 当前计划进度
 
@@ -50,6 +50,23 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - PV03-P3-07A Web start runner plan
+#### Completed
+- `/api/start` 创建 run metadata 时新增 `runner_plan`，记录 `target_kind`、`execution_mode`、`environment_package_version`、`fallback_to` 和 `fallback_reason`。
+- 默认 Web harness 路径标记为 `execution_mode=legacy_harness`、`fallback_to=web_harness`、`fallback_reason=runner_execution_not_enabled`，行为保持不变。
+- 本地 slash command 路径标记为 `execution_mode=local_command`，用于区分“已在本地命令闭环处理”而不是 runner 接管执行。
+- final report 会携带脱敏后的 `runner_plan`，供 Run Details、审计导出和后续 runner event 映射复用。
+
+#### Verification
+- `go test -count=1 ./internal/app -run "Test(PlanWebStart|RunnerEnvironmentForPlan|WebHarnessHTTPFlowPollsToolEventsAndPersistsMessages|HandleStartLocalCommand|HandleStartFinalReportIncludesGitSnapshotFiles)"`
+
+#### Current position
+- `PV03-P3-07A` 已完成；Web start 生产路径已有 runner plan 证据，但执行仍保持旧 harness。
+- 下一步建议做 `PV03-P3-07B runner event 到 session event 映射`。
+
+#### Secret handling
+- `runner_plan` 只记录 runner kind、执行模式、环境包版本和 fallback 元信息，不包含 API key、token、cookie、Bearer value、环境变量值或 private value。
 
 ### 2026-05-27 - PV03-P3-06C Run Details 展示 diff artifact
 #### Completed

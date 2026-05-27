@@ -251,6 +251,16 @@ func TestHandleStartEmitsStatusForLocalCommand(t *testing.T) {
 	if report["status"] != "done" {
 		t.Fatalf("local command final report status = %#v, want done: %#v", report["status"], report)
 	}
+	runnerPlan, _ := report["runner_plan"].(map[string]any)
+	if len(runnerPlan) == 0 {
+		t.Fatalf("local command final report missing runner plan: %#v", report)
+	}
+	if runnerPlan["target_kind"] != "local" || runnerPlan["execution_mode"] != webRunnerPlanModeLocalCommand {
+		t.Fatalf("local command runner plan mismatch: %#v", runnerPlan)
+	}
+	if runnerPlan["fallback_reason"] != "handled_by_local_slash_command" {
+		t.Fatalf("local command runner plan fallback reason mismatch: %#v", runnerPlan)
+	}
 	validation, _ := report["validation"].(map[string]any)
 	if validation["status"] != "not_run" {
 		t.Fatalf("local command validation status = %#v, want not_run: %#v", validation["status"], report)

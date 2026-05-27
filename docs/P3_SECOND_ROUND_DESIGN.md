@@ -63,7 +63,7 @@ P3 第一轮已经完成本地 trigger、审计导出、runner 契约和 Run Det
 
 | ID | 任务 | 完成标准 | 建议验证 |
 |---|---|---|---|
-| PV03-P3-07A | Web start runner plan | `/api/start` 构建明确 runner plan，记录目标 kind、环境包版本和降级原因，但默认仍走旧 harness | `go test -count=1 ./internal/app -run "TestPlanWebStart|TestRunnerEnvironmentForPlan"` |
+| PV03-P3-07A | Web start runner plan | 已完成第一版：`/api/start` 会构建 `runner_plan`，记录目标 kind、执行模式、环境包版本和 fallback 原因；默认仍走旧 harness，不接管执行 | `go test -count=1 ./internal/app -run "Test(PlanWebStart|RunnerEnvironmentForPlan|WebHarnessHTTPFlowPollsToolEventsAndPersistsMessages|HandleStartLocalCommand|HandleStartFinalReportIncludesGitSnapshotFiles)"` |
 | PV03-P3-07B | runner event 到 session event 映射 | 将 runner events 转换为现有 `task.run` / `run.artifact` 兼容事件，Run Details 不需要新协议即可展示 | `go test -count=1 ./internal/app ./internal/runner` |
 | PV03-P3-07C | local runner 灰度执行 | 在内部开关启用时用 `LocalRunner` 执行 Web run；默认关闭，失败时回退旧 harness 并记录降级原因 | `go test -count=1 ./internal/app -run "TestHandleStart|TestPlanWebStart"`；`go test -count=1 ./internal/runner` |
 
@@ -77,8 +77,8 @@ P3 第一轮已经完成本地 trigger、审计导出、runner 契约和 Run Det
 
 1. 先做 `PV03-P3-05A`：它只读、风险低，能让外部触发后端能力真正可见。
 2. 再做 `PV03-P3-06A-C`：补齐任务级 diff 证据，改善 Run Details 和审计导出价值。
-3. 最后做 `PV03-P3-07A`：只记录 runner plan，不接管执行，为后续灰度替换铺路。
+3. 最后做 `PV03-P3-07A-B`：先记录 runner plan，再映射 runner event，不接管执行，为后续灰度替换铺路。
 
 ## 第一轮建议切片
 
-下一轮建议做 `PV03-P3-07A Web start runner plan`。`PV03-P3-06A-C` 已补齐任务级 diff 证据契约、后端落地和前端展示，下一步应开始让 Web start 生产路径记录 runner plan，但仍保持默认执行行为不变。
+下一轮建议做 `PV03-P3-07B runner event 到 session event 映射`。`PV03-P3-07A` 已让 Web start 生产路径记录 runner plan，下一步应补齐 runner event 到现有 `task.run` / `run.artifact` 的兼容映射。
