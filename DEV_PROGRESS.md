@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-27。
 - 当前阶段：v0.3 后续优化 P3 编排深化阶段。
-- 最新完成：`PV03-P3-02C` 策略快照；Web run 现在会在最终报告和审计导出中记录当时的权限、沙箱、命令和敏感规则摘要。
+- 最新完成：`PV03-P3-03D` 环境包契约；runner spec 现在有版本化、可校验、脱敏的环境包，并由 Web run metadata 生成。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第一批 runner 主线已完成 `PV03-P3-03A-C`，审计导出 schema/接口/前端入口和策略快照已完成；后续还剩 `PV03-P3-03D` 环境包契约和 `PV03-P3-04D` 少 UI 入口整理。
-- 下一步建议：进入 `PV03-P3-03D 环境包契约`，定义任务环境包的仓库信息、profile、允许命令、验证命令和敏感规则摘要。
+- 当前剩余：P3 第一批 runner 主线已完成 `PV03-P3-03A-D`，审计导出 schema/接口/前端入口和策略快照已完成；后续还剩 `PV03-P3-04D` 少 UI 入口整理。
+- 下一步建议：进入 `PV03-P3-04D 少 UI 入口整理`，把已自动触发或已沉淀到 Run Details 的能力入口做一次轻量收敛。
 
 ## 当前计划进度
 
@@ -50,6 +50,24 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - PV03-P3-03D 环境包契约
+#### Completed
+- `internal/runner.Environment` 升级为版本化 `EnvironmentPackage`，包含仓库信息、active profile 摘要、允许/禁止命令、验证命令和敏感规则摘要。
+- 新增 `BuildEnvironmentPackage`、`Normalize` 和 `ValidateEnvironment`，保证 runner 环境包可序列化、可校验、可脱敏。
+- Web run 创建 metadata 时会基于 active `EnvironmentProfile`、Git 摘要和 `policy_snapshot` 生成 `runner_environment`，后续 local/worktree/cloud runner 可复用同一契约。
+- 补充 runner schema 测试和 app 层 active profile 生成环境包测试。
+
+#### Verification
+- `go test -count=1 ./internal/runner`
+- `go test -count=1 ./internal/app -run "Test(RunnerEnvironmentForPlanUsesActiveProfile|PlanWebStartAttachesCapabilityPlan|BuildWebCapabilityPlan|HandleCapabilityPlan)"`
+
+#### Current position
+- `PV03-P3-03A-D` runner 主线第一版已完成；已有 runner 接口、本地适配、cloud stub 和稳定环境包契约。
+- 下一步建议进入 `PV03-P3-04D 少 UI 入口整理`。
+
+#### Secret handling
+- 环境包只记录命令、路径规则和策略摘要，构建时会调用脱敏逻辑，不记录真实 API key、token、cookie、Bearer value 或 private value。
 
 ### 2026-05-27 - PV03-P3-02C 策略快照
 #### Completed

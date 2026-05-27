@@ -2,9 +2,12 @@ package runner
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
+
+	"github.com/alaric-ai/alaric/internal/types"
 )
 
 func TestValidateSpec(t *testing.T) {
@@ -33,6 +36,20 @@ func TestValidateSpec(t *testing.T) {
 			spec:    Spec{Kind: KindWorktree},
 			wantErr: "prompt or messages required",
 		},
+		{
+			name: "invalid environment",
+			spec: Spec{
+				Kind:   KindLocal,
+				Prompt: "run task",
+				Environment: Environment{Package: EnvironmentPackage{
+					Version: 2,
+					Repository: EnvironmentRepository{
+						WorkingDir: t.TempDir(),
+					},
+				}},
+			},
+			wantErr: "environment package version",
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -47,6 +64,79 @@ func TestValidateSpec(t *testing.T) {
 				t.Fatalf("ValidateSpec error = %v, want containing %q", err, tt.wantErr)
 			}
 		})
+	}
+}
+
+func TestBuildEnvironmentPackageFromProfileAndPolicy(t *testing.T) {
+	workingDir := t.TempDir()
+	profile := types.EnvironmentProfile{
+		ID:              "profile-1",
+		Name:            "默认环境",
+		WorkingDir:      workingDir,
+		SandboxLevel:    types.SandboxLevelPolicy,
+		NetworkAllowed:  false,
+		ReadablePaths:   []string{workingDir},
+		WritablePaths:   []string{workingDir},
+		DeniedPaths:     []string{".env"},
+		AllowedCommands: []string{"go", "npm", "go"},
+		DeniedCommands:  []string{"sudo"},
+		PackageManagers: []types.PackageManager{types.PackageManagerGo, types.PackageManagerNpm},
+		Commands: []types.EnvironmentCommand{
+			{Category: "test", Label: "Go test", Command: "go test ./...", Source: "go.mod", Confidence: "high"},
+			{Category: "build", Label: "Frontend build", Command: "npm run build", WorkingDir: "frontend", Source: "package.json", Confidence: "high"},
+		},
+	}
+	policy := map[string]any{
+		"sensitive_rules": map[string]any{
+			"deny_paths":       []any{".env", ".ssh/*"},
+			"content_patterns": []any{"(?i)secret=SECRET_VALUE_FOR_TEST"},
+			"secret_scanning":  true,
+		},
+	}
+
+	pkg := BuildEnvironmentPackage(EnvironmentPackageInput{
+		WorkingDir:     workingDir,
+		GitBranch:      "master",
+		DirtyFiles:     2,
+		Profile:        profile,
+		PolicySnapshot: policy,
+	})
+
+	if pkg.Version != 1 || pkg.Repository.WorkingDir == "" || pkg.Repository.Branch != "master" || pkg.Repository.DirtyFiles != 2 {
+		t.Fatalf("repository package mismatch: %#v", pkg.Repository)
+	}
+	if pkg.Profile.ID != "profile-1" || pkg.Profile.SandboxLevel != "policy" || pkg.Profile.NetworkAllowed {
+		t.Fatalf("profile package mismatch: %#v", pkg.Profile)
+	}
+	if !sameRunnerStrings(pkg.AllowedCommands, []string{"go", "npm"}) {
+		t.Fatalf("allowed commands = %#v", pkg.AllowedCommands)
+	}
+	if len(pkg.Validation) != 2 || pkg.Validation[1].WorkingDir != "frontend" {
+		t.Fatalf("validation commands = %#v", pkg.Validation)
+	}
+	if !pkg.SensitiveRules.SecretScanning || !sameRunnerStrings(pkg.SensitiveRules.DenyPaths, []string{".env", ".ssh/*"}) {
+		t.Fatalf("sensitive rules = %#v", pkg.SensitiveRules)
+	}
+	if err := ValidateEnvironment(Environment{Package: pkg}); err != nil {
+		t.Fatalf("ValidateEnvironment failed: %v", err)
+	}
+	encoded, err := json.Marshal(pkg)
+	if err != nil {
+		t.Fatalf("marshal package: %v", err)
+	}
+	if strings.Contains(string(encoded), "SECRET_VALUE_FOR_TEST") {
+		t.Fatalf("environment package leaked secret fixture: %s", string(encoded))
+	}
+}
+
+func TestValidateEnvironmentPackageRejectsIncompleteValidationCommand(t *testing.T) {
+	err := ValidateEnvironment(Environment{Package: EnvironmentPackage{
+		Version:    1,
+		Repository: EnvironmentRepository{WorkingDir: t.TempDir()},
+		Validation: []EnvironmentCommand{{Category: "test"}},
+	}})
+	if err == nil || !strings.Contains(err.Error(), "validation command required") {
+		t.Fatalf("ValidateEnvironment error = %v", err)
 	}
 }
 
@@ -66,6 +156,23 @@ func TestUnavailableErrorClassifiesRunnerFailure(t *testing.T) {
 
 func TestRunnerInterfaceCompileContract(t *testing.T) {
 	var _ Runner = fakeRunner{}
+}
+
+func sameRunnerStrings(got []string, want []string) bool {
+	if len(got) != len(want) {
+		return false
+	}
+	counts := make(map[string]int, len(want))
+	for _, value := range got {
+		counts[value]++
+	}
+	for _, value := range want {
+		if counts[value] == 0 {
+			return false
+		}
+		counts[value]--
+	}
+	return true
 }
 
 type fakeRunner struct{}

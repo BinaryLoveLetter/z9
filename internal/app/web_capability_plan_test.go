@@ -8,8 +8,10 @@ import (
 	"testing"
 
 	"github.com/alaric-ai/alaric/internal/config"
+	"github.com/alaric-ai/alaric/internal/db"
 	"github.com/alaric-ai/alaric/internal/desktop"
 	"github.com/alaric-ai/alaric/internal/git"
+	"github.com/alaric-ai/alaric/internal/runner"
 	"github.com/alaric-ai/alaric/internal/types"
 )
 
@@ -152,6 +154,56 @@ func TestPlanWebStartAttachesCapabilityPlan(t *testing.T) {
 	}
 	if !toolNeed(capability, "workspace") || !toolNeed(capability, "shell") {
 		t.Fatalf("capability plan did not select expected tools: %#v", capability.Tools)
+	}
+}
+
+func TestRunnerEnvironmentForPlanUsesActiveProfile(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+	workingDir := t.TempDir()
+	profile := &types.EnvironmentProfile{
+		ID:              "profile-1",
+		Name:            "测试环境",
+		WorkingDir:      workingDir,
+		SandboxLevel:    types.SandboxLevelPolicy,
+		NetworkAllowed:  false,
+		AllowedCommands: []string{"go", "npm"},
+		DeniedCommands:  []string{"sudo"},
+		Commands: []types.EnvironmentCommand{
+			{Category: "test", Label: "Go test", Command: "go test ./..."},
+		},
+		IsActive: true,
+	}
+	if err := database.SaveEnvironmentProfile(profile); err != nil {
+		t.Fatalf("save profile: %v", err)
+	}
+	srv := &webServer{app: &App{DB: database, Config: &config.Config{WorkingDir: workingDir}}, cfg: &config.Config{WorkingDir: workingDir}}
+	policy := map[string]any{
+		"sensitive_rules": map[string]any{
+			"deny_paths":      []any{".env"},
+			"secret_scanning": true,
+		},
+	}
+
+	env := srv.runnerEnvironmentForPlan(map[string]any{"policy_snapshot": policy})
+
+	if err := runner.ValidateEnvironment(env); err != nil {
+		t.Fatalf("ValidateEnvironment failed: %v", err)
+	}
+	if env.Package.Profile.ID != "profile-1" || env.Package.Profile.SandboxLevel != "policy" {
+		t.Fatalf("profile summary mismatch: %#v", env.Package.Profile)
+	}
+	if !sameStringSet(env.Package.AllowedCommands, []string{"go", "npm"}) {
+		t.Fatalf("allowed commands = %#v", env.Package.AllowedCommands)
+	}
+	if len(env.Package.Validation) != 1 || env.Package.Validation[0].Command != "go test ./..." {
+		t.Fatalf("validation package = %#v", env.Package.Validation)
+	}
+	if !env.Package.SensitiveRules.SecretScanning || !containsString(env.Package.SensitiveRules.DenyPaths, ".env") {
+		t.Fatalf("sensitive rules = %#v", env.Package.SensitiveRules)
 	}
 }
 

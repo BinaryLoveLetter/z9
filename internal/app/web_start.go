@@ -14,7 +14,9 @@ import (
 	"github.com/alaric-ai/alaric/internal/commands"
 	"github.com/alaric-ai/alaric/internal/harness"
 	"github.com/alaric-ai/alaric/internal/release"
+	"github.com/alaric-ai/alaric/internal/runner"
 	"github.com/alaric-ai/alaric/internal/safego"
+	"github.com/alaric-ai/alaric/internal/sandbox"
 	"github.com/alaric-ai/alaric/internal/types"
 	"github.com/alaric-ai/alaric/internal/vault"
 )
@@ -89,6 +91,9 @@ func (s *webServer) startWebRun(requestCtx context.Context, req webStartRequest)
 	plan.metadata["request_id"] = reqID
 	plan.metadata["run_id"] = runID
 	plan.metadata["policy_snapshot"] = s.policySnapshotForRun()
+	if env := s.runnerEnvironmentForPlan(plan.metadata); env.Package.Version > 0 {
+		plan.metadata["runner_environment"] = env.Package
+	}
 	if s != nil && s.app != nil && s.app.Config != nil && strings.TrimSpace(s.app.Config.WorkingDir) != "" {
 		plan.metadata["working_dir"] = s.app.Config.WorkingDir
 	}
@@ -315,6 +320,49 @@ func (s *webServer) createWebHarness(sessionID *string, maxTurns int) (webHarnes
 		return s.newHarness(sessionID, maxTurns)
 	}
 	return s.app.NewHarness(sessionID, maxTurns)
+}
+
+func (s *webServer) runnerEnvironmentForPlan(metadata map[string]any) runner.Environment {
+	workingDir := ""
+	if s != nil {
+		if s.cfg != nil {
+			workingDir = strings.TrimSpace(s.cfg.WorkingDir)
+		}
+		if workingDir == "" && s.app != nil && s.app.Config != nil {
+			workingDir = strings.TrimSpace(s.app.Config.WorkingDir)
+		}
+		if s.app != nil && s.app.CommandServices != nil && strings.TrimSpace(s.app.CommandServices.WorkingDir) != "" {
+			workingDir = strings.TrimSpace(s.app.CommandServices.WorkingDir)
+		}
+	}
+	var profile types.EnvironmentProfile
+	if s != nil && s.app != nil && s.app.DB != nil {
+		if active, err := s.app.DB.GetActiveEnvironmentProfile(); err == nil && active != nil {
+			profile = *active
+		}
+	}
+	if profile.WorkingDir == "" && workingDir != "" {
+		profile = sandboxDefaultProfileForRunner(workingDir)
+	}
+	policy, _ := metadata["policy_snapshot"].(map[string]any)
+	if len(policy) == 0 {
+		policy = webPolicySnapshotFromAny(metadata["policy_snapshot"])
+	}
+	gitSummary := webGitSummary{}
+	if workingDir != "" {
+		gitSummary = webGitSummaryFor(workingDir)
+	}
+	return runner.Environment{Package: runner.BuildEnvironmentPackage(runner.EnvironmentPackageInput{
+		WorkingDir:     workingDir,
+		GitBranch:      gitSummary.Branch,
+		DirtyFiles:     gitSummary.DirtyFiles,
+		Profile:        profile,
+		PolicySnapshot: policy,
+	})}
+}
+
+func sandboxDefaultProfileForRunner(workingDir string) types.EnvironmentProfile {
+	return sandbox.DefaultEnvironmentProfile(workingDir)
 }
 
 // ============================================================================
