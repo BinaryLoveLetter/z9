@@ -1,0 +1,432 @@
+import { spawn } from 'node:child_process'
+import { dirname, resolve } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
+import { fileURLToPath } from 'node:url'
+import { chromium } from 'playwright'
+
+const HOST = process.env.ALARIC_SMOKE_HOST || '127.0.0.1'
+const PORT = Number(process.env.ALARIC_SMOKE_PORT || 5177)
+const BASE_URL = `http://${HOST}:${PORT}`
+const SCENARIO = process.argv[2] || 'skeleton'
+const SESSION_ID = 'p3-22a-smoke-session'
+const RUN_ID = 'p3-22a-smoke-run'
+const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
+const FRONTEND_DIR = resolve(SCRIPT_DIR, '..')
+
+const sessions = [
+  {
+    id: SESSION_ID,
+    title: 'P3-22A Smoke Fixture',
+    message_count: 2,
+    created_at: '2026-05-28T00:00:00Z',
+    updated_at: '2026-05-28T00:01:00Z',
+  },
+]
+
+const messages = [
+  {
+    id: 'msg-p3-22a-user',
+    role: 'user',
+    content: '本地脱敏 smoke fixture，不连接真实 provider。',
+    created_at: 1780000000,
+  },
+  {
+    id: 'msg-p3-22a-assistant',
+    role: 'assistant',
+    content: 'smoke final report',
+    created_at: 1780000001,
+  },
+]
+
+const events = [
+  {
+    id: 'evt-task-started',
+    type: 'task.run',
+    thread_id: RUN_ID,
+    position: 1,
+    created_at: '2026-05-28T00:00:01Z',
+    data: {
+      run_id: RUN_ID,
+      status: 'running',
+      message: 'smoke run started',
+      timestamp_ms: 1780000001000,
+    },
+  },
+  {
+    id: 'evt-final-report',
+    type: 'run.report',
+    thread_id: RUN_ID,
+    position: 2,
+    created_at: '2026-05-28T00:00:02Z',
+    data: {
+      run_id: RUN_ID,
+      status: 'blocked',
+      summary: 'smoke final report',
+      retry_count: 0,
+      delivery_summary: {
+        overall_status: 'blocked',
+        validation_status: 'failed',
+        evidence_status: 'missing',
+        diff_files: 1,
+        runner_mode: 'legacy_harness',
+        cloud_status: 'blocked',
+        cloud_readiness_gate: 'blocked',
+        handshake_status: 'unavailable',
+        handshake_reason: 'missing_provider',
+        missing_evidence: ['timeline', 'diff_summary'],
+        blocked_reason_groups: [
+          { id: 'validation', label: 'validation', items: ['validation failed'] },
+          { id: 'runner', label: 'runner', items: ['runner_execution_not_enabled'] },
+          { id: 'cloud', label: 'cloud', items: ['missing_provider'] },
+          { id: 'handshake', label: 'handshake', items: ['timeout'] },
+        ],
+        recommended_next_action: 'fix fixture and rerun smoke',
+      },
+      validation: {
+        status: 'failed',
+        message: 'validation failed',
+        counts: { failed: 1 },
+        results: [
+          {
+            id: 'validation-smoke',
+            title: 'validation smoke',
+            status: 'failed',
+            command: 'npm run smoke:ui',
+            summary: 'validation failed',
+          },
+        ],
+      },
+      evidence_gate: {
+        status: 'missing',
+        missing: ['timeline', 'diff_summary'],
+      },
+      runner_plan: {
+        target_kind: 'local',
+        execution_mode: 'legacy_harness',
+        fallback_to: 'manual_review',
+        fallback_reason: 'runner_execution_not_enabled',
+      },
+      cloud_runner: {
+        status: 'blocked',
+        readiness_gate: 'blocked',
+        missing: ['provider'],
+        blocked_reasons: ['missing_provider'],
+        next_action: 'configure provider',
+        handshake_status: 'unavailable',
+        handshake_reason: 'timeout',
+        handshake_next_action: 'retry later',
+      },
+      changed_files: [
+        {
+          path: 'frontend/scripts/smoke-runner.mjs',
+          kind: 'modified',
+          summary: 'smoke fixture skeleton',
+          source: 'diff_summary',
+        },
+      ],
+      remaining_risks: ['browser smoke remains optional'],
+      next_steps: ['promote run details assertions in a later slice'],
+    },
+  },
+  {
+    id: 'evt-timeline',
+    type: 'run.artifact',
+    thread_id: RUN_ID,
+    position: 3,
+    created_at: '2026-05-28T00:00:03Z',
+    data: {
+      run_id: RUN_ID,
+      artifact_type: 'timeline',
+      summary: 'timeline artifact',
+      items: [
+        { kind: 'tool_call', name: 'browser', status: 'passed', summary: 'opened fixture page' },
+      ],
+    },
+  },
+  {
+    id: 'evt-diff',
+    type: 'run.artifact',
+    thread_id: RUN_ID,
+    position: 4,
+    created_at: '2026-05-28T00:00:04Z',
+    data: {
+      run_id: RUN_ID,
+      artifact_type: 'diff_summary',
+      summary: 'diff summary artifact',
+      files: [
+        {
+          path: 'frontend/scripts/smoke-runner.mjs',
+          kind: 'modified',
+          summary: 'smoke fixture skeleton',
+          source: 'diff_summary',
+        },
+      ],
+    },
+  },
+]
+
+async function main() {
+  if (SCENARIO !== 'skeleton') {
+    throw new Error(`Unknown smoke scenario: ${SCENARIO}`)
+  }
+
+  await withTimeout(runSmokeMain(), 60000, 'smoke runner timed out')
+}
+
+async function runSmokeMain() {
+  step('start vite')
+  const vite = startVite()
+  try {
+    step('wait for vite')
+    await waitForVite()
+    step('run browser smoke')
+    await runSkeletonSmoke()
+  } finally {
+    step('stop vite')
+    await stopVite(vite)
+  }
+}
+
+function startVite() {
+  const viteBin = resolve(FRONTEND_DIR, 'node_modules', 'vite', 'bin', 'vite.js')
+  const child = spawn(process.execPath, [viteBin, '--host', HOST, '--port', String(PORT)], {
+    cwd: FRONTEND_DIR,
+    env: { ...process.env, BROWSER: 'none' },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
+
+  child.stdout.on('data', (chunk) => {
+    const text = String(chunk)
+    if (process.env.ALARIC_SMOKE_VERBOSE === '1') process.stdout.write(text)
+  })
+  child.stderr.on('data', (chunk) => {
+    const text = String(chunk)
+    if (process.env.ALARIC_SMOKE_VERBOSE === '1') process.stderr.write(text)
+  })
+  return child
+}
+
+async function stopVite(child) {
+  if (!child || child.killed) return
+  if (process.platform === 'win32') {
+    await killWindowsProcessTree(child.pid)
+    return
+  }
+  child.kill('SIGTERM')
+  const exited = await Promise.race([
+    onceExit(child).then(() => true),
+    delay(1500).then(() => false),
+  ])
+  if (!exited && !child.killed) {
+    child.kill('SIGKILL')
+    await Promise.race([onceExit(child), delay(1500)])
+  }
+}
+
+function killWindowsProcessTree(pid) {
+  if (!pid) return Promise.resolve()
+  return new Promise((resolve) => {
+    const killer = spawn('taskkill', ['/pid', String(pid), '/T', '/F'], { stdio: 'ignore' })
+    killer.on('error', () => resolve())
+    killer.on('exit', () => resolve())
+  })
+}
+
+function onceExit(child) {
+  return new Promise((resolve) => {
+    if (child.exitCode !== null || child.signalCode !== null) {
+      resolve()
+      return
+    }
+    child.once('exit', resolve)
+  })
+}
+
+async function waitForVite() {
+  let lastError = ''
+  for (let i = 0; i < 60; i += 1) {
+    try {
+      const response = await fetch(BASE_URL)
+      if (response.ok) return
+      lastError = `HTTP ${response.status}`
+    } catch (error) {
+      lastError = error instanceof Error ? error.message : String(error)
+    }
+    await delay(500)
+  }
+  throw new Error(`Vite smoke server did not become ready at ${BASE_URL}: ${lastError}`)
+}
+
+async function runSkeletonSmoke() {
+  step('launch browser')
+  const browser = await chromium.launch()
+  const page = await browser.newPage({ viewport: { width: 1366, height: 900 } })
+  const consoleErrors = []
+  const pageErrors = []
+
+  page.on('console', (message) => {
+    if (message.type() === 'error') consoleErrors.push(message.text())
+  })
+  page.on('pageerror', (error) => pageErrors.push(error.message))
+
+  await installRoutes(page)
+  try {
+    step('goto app')
+    await page.goto(BASE_URL, { waitUntil: 'domcontentloaded', timeout: 30000 })
+    step('click smoke session')
+    await page.getByRole('button', { name: 'P3-22A Smoke Fixture' }).click({ timeout: 10000 })
+
+    step('assert fixture text')
+    await expectVisibleText(page, 'P3-22A Smoke Fixture')
+    await expectVisibleText(page, 'smoke final report')
+
+    if (consoleErrors.length > 0 || pageErrors.length > 0) {
+      throw new Error(`Browser smoke errors:\nconsole=${JSON.stringify(consoleErrors)}\npage=${JSON.stringify(pageErrors)}`)
+    }
+
+    console.log(`smoke:${SCENARIO}:ok ${BASE_URL}`)
+  } finally {
+    step('close browser')
+    await browser.close()
+  }
+}
+
+async function installRoutes(page) {
+  await page.route('**/api/**', async (route) => {
+    const request = route.request()
+    const url = new URL(request.url())
+    const path = url.pathname.replace(/^\/api/, '')
+    const method = request.method()
+
+    if (method === 'GET' && path === '/status') return json(route, statusResponse())
+    if (method === 'POST' && path === '/status') return json(route, { ok: true })
+    if (method === 'GET' && path === '/settings') return json(route, settingsResponse())
+    if (method === 'POST' && path === '/settings') return json(route, { ok: true })
+    if (method === 'GET' && path === '/sessions') return json(route, sessions)
+    if (method === 'GET' && path === '/session') return json(route, sessionResponse(url))
+    if (method === 'DELETE' && path === '/session') return json(route, { ok: true })
+    if (method === 'GET' && path === '/session/events') return json(route, { events })
+    if (method === 'GET' && path === '/triggers/history') return json(route, triggerHistoryResponse())
+    if (method === 'GET' && path === '/workspace/tree') return json(route, workspaceTreeResponse())
+    if (method === 'GET' && path === '/audit/export') return json(route, auditExportResponse())
+
+    return json(route, { ok: true })
+  })
+}
+
+function json(route, body) {
+  return route.fulfill({
+    status: 200,
+    contentType: 'application/json',
+    body: JSON.stringify(body),
+  })
+}
+
+function statusResponse() {
+  return {
+    ok: true,
+    version: 'smoke',
+    model: 'smoke-model',
+    provider: 'local-fixture',
+    working_dir: 'D:/AI/github-smoke-fixture',
+  }
+}
+
+function settingsResponse() {
+  return {
+    storyline_enabled: true,
+    achievements_enabled: false,
+    mcp_enabled: false,
+    health_report_enabled: true,
+    digest_enabled: false,
+    context_hints_enabled: false,
+    review_enabled: false,
+    war_room_enabled: false,
+    workshop_enabled: false,
+    memory_enabled: false,
+    release_notes_enabled: false,
+    approval_mode: 'manual',
+    auto_approve_safe: false,
+    auto_run_heavy_validation: false,
+  }
+}
+
+function sessionResponse(url) {
+  const id = url.searchParams.get('id') || SESSION_ID
+  return {
+    id,
+    title: sessions[0].title,
+    messages,
+  }
+}
+
+function triggerHistoryResponse() {
+  return {
+    ok: true,
+    summary: {
+      total: 0,
+      received: 0,
+      ready: 0,
+      converted: 0,
+      skipped: 0,
+      failed: 0,
+      next_action: 'wait_for_next_trigger',
+    },
+    events: [],
+  }
+}
+
+function workspaceTreeResponse() {
+  return {
+    root: {
+      name: 'smoke-fixture',
+      path: 'D:/AI/github-smoke-fixture',
+      type: 'directory',
+      children: [],
+    },
+  }
+}
+
+function auditExportResponse() {
+  return {
+    export: {
+      summary: 'smoke audit export',
+      session_id: SESSION_ID,
+      run_id: RUN_ID,
+      security: {
+        redacted: true,
+        remote_write: false,
+      },
+    },
+  }
+}
+
+async function expectVisibleText(page, text) {
+  const locator = page.getByText(text, { exact: false }).first()
+  await locator.waitFor({ state: 'visible', timeout: 10000 })
+}
+
+async function withTimeout(promise, timeoutMs, message) {
+  let timer
+  try {
+    await Promise.race([
+      promise,
+      new Promise((_, reject) => {
+        timer = globalThis.setTimeout(() => reject(new Error(message)), timeoutMs)
+      }),
+    ])
+  } finally {
+    if (timer) globalThis.clearTimeout(timer)
+  }
+}
+
+function step(message) {
+  if (process.env.ALARIC_SMOKE_VERBOSE === '1') {
+    console.log(`[smoke] ${message}`)
+  }
+}
+
+main().catch((error) => {
+  console.error(error instanceof Error ? error.message : String(error))
+  process.exit(1)
+})

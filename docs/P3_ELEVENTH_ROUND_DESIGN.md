@@ -24,7 +24,7 @@ P3 第九轮和第十轮已经用真实浏览器验证了 Run Details、audit ex
 
 | ID | 任务 | 完成标准 | 建议验证 |
 |---|---|---|---|
-| PV03-P3-22A | smoke fixture and runner skeleton | 在 `frontend/scripts` 下新增可复用 smoke runner，集中提供脱敏 sessions、events、settings、workspace tree 等 fixture，并能打开本地 Vite 页面 | `npm run build`；手动运行 smoke runner |
+| PV03-P3-22A | smoke fixture and runner skeleton | 已完成。`frontend/scripts/smoke-runner.mjs` 可自启本地 Vite、拦截 `/api/*` 脱敏 fixture、打开页面并点击 smoke 会话 | `npm run build`；`npm run smoke:ui` |
 | PV03-P3-22B | Run Details browser smoke script | 把第九/十轮 Run Details 关键断言固化为脚本：会话可点击、Events 可打开、交付摘要和阻断原因分组可见、`console.error` / `pageerror` 为空 | `npm run smoke:run-details` |
 | PV03-P3-22C | LeftTree browser smoke script | 把第十轮 LeftTree 结构回归固化为脚本：会话主按钮、归档按钮、删除按钮保持可定位，且不再出现 button 嵌套 console error | `npm run smoke:left-tree` |
 | PV03-P3-22D | docs and progress closeout | 记录脚本入口、临时端口、脱敏边界、已知限制和是否建议进入 release checklist | `git diff --check` |
@@ -39,11 +39,20 @@ P3 第九轮和第十轮已经用真实浏览器验证了 Run Details、audit ex
 
 ## 推荐执行顺序
 
-1. `PV03-P3-22A`：先沉淀 runner skeleton 和 fixture，避免每个 smoke 脚本重复拦截 `/api/*`。
-2. `PV03-P3-22B`：再固化 Run Details 断言，这是第九、十轮复跑价值最高的路径。
+1. `PV03-P3-22A`：已完成，runner skeleton 和 fixture 已沉淀到 `frontend/scripts`。
+2. `PV03-P3-22B`：下一步固化 Run Details 断言，这是第九、十轮复跑价值最高的路径。
 3. `PV03-P3-22C`：补 LeftTree 独立结构回归，防止嵌套 button 类问题反复污染 console。
 4. `PV03-P3-22D`：最后更新计划、进度和复跑说明。
 
 ## 第一轮建议切片
 
-下一步做 `PV03-P3-22A smoke fixture and runner skeleton`。这一切片只新增仓库内脚本入口和脱敏 fixture，不改变产品行为；完成后再用 22B/22C 分别把已有临时 smoke 迁进去。
+下一步做 `PV03-P3-22B Run Details browser smoke script`。`PV03-P3-22A` 已新增 `npm run smoke:ui`，脚本会自启 `127.0.0.1:5177` Vite、用 Playwright 拦截本地 `/api/*`、注入脱敏 session/events/settings/workspace fixture，并确认 smoke 会话可见可点击；22B 只需要在同一 runner 上补齐 Run Details 关键文本断言。
+
+## 22A 复跑记录
+
+- 入口：在 `frontend/` 下运行 `npm run smoke:ui`。
+- 脚本：`frontend/scripts/smoke-runner.mjs skeleton`。
+- 服务：脚本直接用当前 Node 启动 `node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5177`，结束后清理自身启动的 Vite 进程树。
+- 临时数据：Playwright 拦截 `/api/status`、`/api/settings`、`/api/sessions`、`/api/session`、`/api/session/events`、`/api/triggers/history`、`/api/workspace/tree` 和 `/api/audit/export`，全部返回脱敏 fixture。
+- 断言：页面加载后点击 `P3-22A Smoke Fixture` 会话，确认会话标题和 `smoke final report` 可见，且 `console.error` / `pageerror` 为空。
+- 依赖：前端 devDependency 固定 `playwright@1.60.0`，只用于本地 smoke 脚本，不进入运行时代码。

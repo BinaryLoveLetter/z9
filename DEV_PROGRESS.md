@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-28。
-- 当前阶段：v0.3 后续优化 P3 第十一轮执行设计完成。
-- 最新完成：P3 第十一轮执行设计，已把后续方向收敛为 `PV03-P3-22A-D 前端 smoke 自动化沉淀`。
+- 当前阶段：v0.3 后续优化 P3 第十一轮执行中。
+- 最新完成：`PV03-P3-22A smoke fixture and runner skeleton`，前端本地 browser smoke runner 和脱敏 fixture 已沉淀。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第十一轮剩余 `PV03-P3-22A-D`。
-- 下一步建议：先做 `PV03-P3-22A smoke fixture and runner skeleton`，把第九、十轮临时 browser smoke 的脱敏 fixture 和基础 runner 固化到 `frontend/scripts`。
+- 当前剩余：P3 第十一轮剩余 `PV03-P3-22B-D`。
+- 下一步建议：继续做 `PV03-P3-22B Run Details browser smoke script`，在既有 smoke runner 上补齐交付摘要和阻断原因分组断言。
 
 ## 当前计划进度
 
@@ -50,6 +50,27 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - PV03-P3-22A smoke fixture and runner skeleton
+#### Completed
+- 新增 `frontend/scripts/smoke-runner.mjs`，沉淀第九、十轮 browser smoke 的基础 runner 和脱敏 fixture。
+- 新增 `frontend` 脚本 `npm run smoke:ui`，脚本可自启 `127.0.0.1:5177` Vite、用 Playwright 拦截本地 `/api/*`、点击 `P3-22A Smoke Fixture` 会话并检查页面无 console/page error。
+- 前端 devDependency 固定 `playwright@1.60.0`，只用于本地 smoke 脚本；运行时代码不依赖 Playwright。
+- 更新 `docs/P3_ELEVENTH_ROUND_DESIGN.md` 和统一 backlog，把 22A 标记为已完成，并把下一步收敛到 `PV03-P3-22B Run Details browser smoke script`。
+
+#### Verification
+- `npm run build`
+- `node --check scripts/smoke-runner.mjs`
+- `npm run smoke:ui`
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+
+#### Current position
+- P3 第十一轮 `PV03-P3-22A` 已完成。
+- 第十一轮剩余编号切片为 `PV03-P3-22B-D`，下一步建议做 `PV03-P3-22B Run Details browser smoke script`。
+
+#### Secret handling
+- 本轮 fixture 全部为本地脱敏数据，不连接真实 provider，不读取真实会话数据库，不执行远端写入，不记录真实 API key、token、cookie、Bearer value、private value、环境变量值、完整命令输出或完整 diff。
 
 ### 2026-05-28 - P3 第十一轮执行设计
 #### Completed
