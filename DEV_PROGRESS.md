@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-27。
 - 当前阶段：v0.3 后续优化 P3 第二轮执行阶段。
-- 最新完成：`PV03-P3-08B` Settings API 覆盖 local runner 开关；`local_runner_enabled` 现在有明确 GET/POST 持久化回归测试。
+- 最新完成：`PV03-P3-08C` local runner Web smoke；显式环境变量启用时可验证 local runner Web run 的 plan、task_run、final report 和 artifact。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第三轮还剩 `PV03-P3-08C`、`PV03-P3-09A-C` 和 `PV03-P3-10A-C`。
-- 下一步建议：进入 `PV03-P3-08C local runner Web smoke`，新增显式环境变量控制的本地 smoke。
+- 当前剩余：P3 第三轮还剩 `PV03-P3-09A-C` 和 `PV03-P3-10A-C`。
+- 下一步建议：进入 `PV03-P3-10A audit delivery summary schema`，先把审计包汇总成交付前摘要。
 
 ## 当前计划进度
 
@@ -50,6 +50,23 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - PV03-P3-08C local runner Web smoke
+#### Completed
+- 新增 `TestWebStartLocalRunnerSmoke`，默认跳过，只有设置 `ALARIC_LOCAL_RUNNER_SMOKE=1` 时才执行。
+- smoke 会开启 `local_runner_enabled`，通过 `/api/start` 启动本地 run，并轮询确认 runner task_run、runner plan、final report 和 run artifact 可复盘。
+- 抽出测试轮询 helper，减少 Web start 流程测试重复。
+
+#### Verification
+- `go test -count=1 ./internal/app -run "TestWebStart(LocalRunnerSmoke|UsesLocalRunnerWhenEnabled)"`
+- `ALARIC_LOCAL_RUNNER_SMOKE=1 go test -count=1 ./internal/app -run TestWebStartLocalRunnerSmoke -v`
+
+#### Current position
+- `PV03-P3-08A-C` 已完成；local runner 灰度路径已有可见性、settings 覆盖和显式 smoke。
+- 下一步建议做 `PV03-P3-10A audit delivery summary schema`。
+
+#### Secret handling
+- smoke 只使用本地 fake harness 和布尔开关，不记录真实 API key、token、cookie、Bearer value 或 private value。
 
 ### 2026-05-27 - PV03-P3-08B Settings API 覆盖 local runner 开关
 #### Completed

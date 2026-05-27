@@ -6,7 +6,9 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -226,6 +228,40 @@ func countEvents(events []map[string]any, eventType string) int {
 		}
 	}
 	return count
+}
+
+func pollRunEventsForTest(t *testing.T, srv *webServer, requestID string, timeout time.Duration) ([]map[string]any, bool) {
+	t.Helper()
+	var polled struct {
+		Events []map[string]any `json:"events"`
+		Done   bool             `json:"done"`
+		Next   int              `json:"next"`
+	}
+	deadline := time.Now().Add(timeout)
+	for time.Now().Before(deadline) {
+		pollReq := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/poll?request_id=%s&after=%d", requestID, polled.Next), nil)
+		pollRR := httptest.NewRecorder()
+		srv.handlePoll(pollRR, pollReq)
+		if pollRR.Code != http.StatusOK {
+			t.Fatalf("poll status: %d body=%s", pollRR.Code, pollRR.Body.String())
+		}
+		var next struct {
+			Events []map[string]any `json:"events"`
+			Done   bool             `json:"done"`
+			Next   int              `json:"next"`
+		}
+		if err := json.NewDecoder(pollRR.Body).Decode(&next); err != nil {
+			t.Fatalf("decode poll response: %v", err)
+		}
+		polled.Events = append(polled.Events, next.Events...)
+		polled.Done = next.Done
+		polled.Next = next.Next
+		if next.Done {
+			return polled.Events, true
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	return polled.Events, false
 }
 
 func assertEventsRunMetadata(t *testing.T, events []map[string]any, runID, requestID string) {

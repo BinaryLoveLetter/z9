@@ -12,6 +12,7 @@ import (
 	"github.com/alaric-ai/alaric/internal/types"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -305,6 +306,86 @@ func TestWebStartUsesLocalRunnerWhenEnabled(t *testing.T) {
 	}
 	if runnerPlan["fallback_to"] != nil || runnerPlan["fallback_reason"] != nil {
 		t.Fatalf("local runner plan should not record fallback: %#v", runnerPlan)
+	}
+}
+
+func TestWebStartLocalRunnerSmoke(t *testing.T) {
+	if os.Getenv("ALARIC_LOCAL_RUNNER_SMOKE") != "1" {
+		t.Skip("set ALARIC_LOCAL_RUNNER_SMOKE=1 to run the local runner Web smoke test")
+	}
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+
+	session, err := database.CreateSession(nil, "Local Runner Smoke")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	fakeHarness := newFakeWebHarness()
+	fakeHarness.database = database
+	fakeHarness.sessionID = session.ID
+	workingDir := t.TempDir()
+	settings := defaultSettings()
+	settings.LocalRunnerEnabled = true
+	srv := &webServer{app: &App{
+		DB:              database,
+		Config:          &config.Config{WorkingDir: workingDir, MaxTurns: 3, PermissionMode: types.ModeDefault},
+		CommandRegistry: commands.NewRegistry(),
+		CommandServices: &commands.ServiceContext{WorkingDir: workingDir},
+	}, settings: settings, newHarness: func(sessionID *string, maxTurns int) (webHarnessRunner, *types.Session, error) {
+		return fakeHarness, session, nil
+	}}
+	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
+
+	startReq := httptest.NewRequest(http.MethodPost, "/api/start", bytes.NewReader([]byte(`{"session_id":"`+session.ID+`","message":"run gated local runner smoke"}`)))
+	startRR := httptest.NewRecorder()
+	srv.handleStart(startRR, startReq)
+	if startRR.Code != http.StatusOK {
+		t.Fatalf("start status: %d body=%s", startRR.Code, startRR.Body.String())
+	}
+	var started struct {
+		RequestID string `json:"request_id"`
+		RunID     string `json:"run_id"`
+		SessionID string `json:"session_id"`
+	}
+	if err := json.NewDecoder(startRR.Body).Decode(&started); err != nil {
+		t.Fatalf("decode start response: %v", err)
+	}
+	events, done := pollRunEventsForTest(t, srv, started.RequestID, 3*time.Second)
+	if !done {
+		t.Fatalf("local runner smoke did not finish: %#v", events)
+	}
+	if !hasTaskRunRunnerEvent(events, "started") || !hasTaskRunRunnerEvent(events, "completed") {
+		t.Fatalf("local runner smoke missing runner task_run events: %#v", events)
+	}
+	report := finalReportData(events)
+	runnerPlan, _ := report["runner_plan"].(map[string]any)
+	if runnerPlan["execution_mode"] != webRunnerPlanModeLocalRunner {
+		t.Fatalf("local runner smoke runner plan mismatch: %#v", runnerPlan)
+	}
+	reportEvents, err := database.ListSessionEvents(session.ID, types.SessionEventFilter{
+		ThreadID: started.RunID,
+		Type:     types.SessionEventRunReport,
+		Limit:    5,
+	})
+	if err != nil {
+		t.Fatalf("list run reports: %v", err)
+	}
+	if stored := finalReportDataFromSessionEvents(reportEvents); stored["status"] != "done" {
+		t.Fatalf("persisted final report mismatch: %#v", stored)
+	}
+	artifactEvents, err := database.ListSessionEvents(session.ID, types.SessionEventFilter{
+		ThreadID: started.RunID,
+		Type:     types.SessionEventRunArtifact,
+		Limit:    10,
+	})
+	if err != nil {
+		t.Fatalf("list run artifacts: %v", err)
+	}
+	if len(artifactEvents) == 0 {
+		t.Fatal("local runner smoke should persist run artifacts")
 	}
 }
 

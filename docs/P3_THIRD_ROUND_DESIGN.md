@@ -29,7 +29,7 @@ P3 第一轮完成 trigger、审计、runner 契约和编排证据；第二轮�
 |---|---|---|---|
 | PV03-P3-08A | Run Details 展示 runner plan | 已完成第一版：Run Details 的运行上下文显示 `runner_plan.execution_mode`、`target_kind`、fallback reason 和 environment package version；不新增独立面板 | `npm run lint`；`npm run build` |
 | PV03-P3-08B | Settings API 覆盖 local runner 开关 | 已完成第一版：`/api/settings` GET/POST 明确覆盖 `local_runner_enabled`，默认值为 false，写入 `.alaric/settings.json` 后可恢复读取 | `go test -count=1 ./internal/app -run "TestHandleSettings"` |
-| PV03-P3-08C | local runner Web smoke | 新增只在显式环境变量启用时运行的本地 smoke，打开 `local_runner_enabled` 后启动一次 Web run，确认 runner plan、task_run、final report 和 artifact 可复盘 | `ALARIC_LOCAL_RUNNER_SMOKE=1 go test -count=1 ./internal/app -run TestWebStartLocalRunnerSmoke -v` |
+| PV03-P3-08C | local runner Web smoke | 已完成第一版：新增只在显式环境变量启用时运行的本地 smoke，打开 `local_runner_enabled` 后启动一次 Web run，确认 runner plan、task_run、final report 和 artifact 可复盘 | `ALARIC_LOCAL_RUNNER_SMOKE=1 go test -count=1 ./internal/app -run TestWebStartLocalRunnerSmoke -v` |
 
 ### 暂不做
 
@@ -85,4 +85,4 @@ P3 第一轮完成 trigger、审计、runner 契约和编排证据；第二轮�
 
 ## 第一轮建议切片
 
-下一轮建议做 `PV03-P3-08C local runner Web smoke`。`PV03-P3-08A-B` 已让 runner plan 在任务复盘入口里可见，并补齐 `local_runner_enabled` 的 settings API 回归覆盖，下一步应加入显式环境变量控制的本地 smoke。
+下一轮建议做 `PV03-P3-10A audit delivery summary schema`。`PV03-P3-08A-C` 已让 local runner 灰度状态可见、可配置、可显式 smoke，下一步应把 final report、evidence gate、validation、diff summary 和 runner mode 汇总成交付前摘要。
