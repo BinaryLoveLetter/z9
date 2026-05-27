@@ -44,6 +44,11 @@ func TestWebAuditExportFromEventsBuildsSafeSchema(t *testing.T) {
 					}},
 				},
 				"evidence_gate": webEvidenceGateResult{Status: "passed", Items: []webEvidenceGateItem{{ID: "final_report", Status: "present"}}},
+				"runner_plan": map[string]any{
+					"target_kind":                 "local",
+					"execution_mode":              "local_runner",
+					"environment_package_version": 1,
+				},
 				"policy_snapshot": webPolicySnapshot{
 					Version:             1,
 					PermissionMode:      "default",
@@ -118,8 +123,18 @@ func TestWebAuditExportFromEventsBuildsSafeSchema(t *testing.T) {
 	if len(export.DiffSummary) != 1 || export.Summary.DiffFiles != 1 {
 		t.Fatalf("diff summary missing: %#v", export)
 	}
+	if export.DeliverySummary.OverallStatus != "ready" ||
+		export.DeliverySummary.ValidationStatus != "passed" ||
+		export.DeliverySummary.DiffFiles != 1 ||
+		export.DeliverySummary.RunnerMode != "local_runner" ||
+		export.DeliverySummary.RecommendedNextAction == "" {
+		t.Fatalf("delivery summary = %#v", export.DeliverySummary)
+	}
 	if export.DiffSummary[0]["blocked_reason"] != "sensitive content" || export.DiffSummary[0]["truncated"] != true {
 		t.Fatalf("diff summary metadata missing: %#v", export.DiffSummary)
+	}
+	if runnerPlan, _ := export.FinalReport["runner_plan"].(map[string]any); runnerPlan["execution_mode"] != "local_runner" {
+		t.Fatalf("runner plan missing from export: %#v", export.FinalReport)
 	}
 	if policy, _ := export.FinalReport["policy_snapshot"].(map[string]any); len(policy) == 0 {
 		t.Fatalf("policy snapshot missing from export: %#v", export.FinalReport)

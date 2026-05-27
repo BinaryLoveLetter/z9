@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-27。
-- 当前阶段：v0.3 后续优化 P3 第二轮执行阶段。
-- 最新完成：`PV03-P3-08C` local runner Web smoke；显式环境变量启用时可验证 local runner Web run 的 plan、task_run、final report 和 artifact。
+- 当前阶段：v0.3 后续优化 P3 第三轮执行阶段。
+- 最新完成：`PV03-P3-10A` audit delivery summary schema；审计导出已汇总交付前摘要、runner mode、验证状态、diff 文件数和缺失证据。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第三轮还剩 `PV03-P3-09A-C` 和 `PV03-P3-10A-C`。
-- 下一步建议：进入 `PV03-P3-10A audit delivery summary schema`，先把审计包汇总成交付前摘要。
+- 当前剩余：P3 第三轮还剩 `PV03-P3-09A-C`、`PV03-P3-10B-C`。
+- 下一步建议：进入 `PV03-P3-10B Run Details 展示交付摘要`，把 audit export 的交付摘要接到前端复盘入口。
 
 ## 当前计划进度
 
@@ -50,6 +50,24 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - PV03-P3-10A audit delivery summary schema
+#### Completed
+- 审计导出新增 `delivery_summary`，汇总 `overall_status`、`validation_status`、`diff_files`、`runner_mode`、`missing_evidence` 和 `recommended_next_action`。
+- `final_report` 安全导出补齐 `runner_plan`，复用现有 runner plan 裁剪逻辑，只导出执行模式、目标类型、回退原因和环境包版本等元信息。
+- 交付摘要根据 final report 状态、validation 状态和 evidence gate 缺失项推导 `ready`、`blocked` 或 `review`，并给出下一步动作。
+- 扩展审计导出测试，覆盖 runner mode、diff 文件数、验证状态、交付摘要和脱敏输出。
+
+#### Verification
+- `go test -count=1 ./internal/app -run "TestWebAuditExport"`
+- `git diff --check`
+
+#### Current position
+- `PV03-P3-10A` 已完成；审计 JSON 已具备交付前轻量摘要。
+- 下一步建议做 `PV03-P3-10B Run Details 展示交付摘要`。
+
+#### Secret handling
+- 本轮只导出脱敏后的审计元信息，不记录真实 API key、token、cookie、Bearer value 或 private value。
 
 ### 2026-05-27 - PV03-P3-08C local runner Web smoke
 #### Completed

@@ -18,16 +18,17 @@ const (
 )
 
 type webAuditExport struct {
-	SchemaVersion int               `json:"schema_version"`
-	SessionID     string            `json:"session_id"`
-	RunID         string            `json:"run_id"`
-	GeneratedAtMs int64             `json:"generated_at_ms"`
-	Summary       webAuditSummary   `json:"summary"`
-	TaskRun       []webAuditTaskRun `json:"task_run"`
-	FinalReport   map[string]any    `json:"final_report,omitempty"`
-	Timeline      []map[string]any  `json:"timeline,omitempty"`
-	DiffSummary   []map[string]any  `json:"diff_summary,omitempty"`
-	Security      webAuditSecurity  `json:"security"`
+	SchemaVersion   int                     `json:"schema_version"`
+	SessionID       string                  `json:"session_id"`
+	RunID           string                  `json:"run_id"`
+	GeneratedAtMs   int64                   `json:"generated_at_ms"`
+	Summary         webAuditSummary         `json:"summary"`
+	DeliverySummary webAuditDeliverySummary `json:"delivery_summary,omitempty"`
+	TaskRun         []webAuditTaskRun       `json:"task_run"`
+	FinalReport     map[string]any          `json:"final_report,omitempty"`
+	Timeline        []map[string]any        `json:"timeline,omitempty"`
+	DiffSummary     []map[string]any        `json:"diff_summary,omitempty"`
+	Security        webAuditSecurity        `json:"security"`
 }
 
 type webAuditSummary struct {
@@ -38,6 +39,15 @@ type webAuditSummary struct {
 	ChangedFiles     int    `json:"changed_files"`
 	DiffFiles        int    `json:"diff_files"`
 	TimelineItems    int    `json:"timeline_items"`
+}
+
+type webAuditDeliverySummary struct {
+	OverallStatus         string   `json:"overall_status,omitempty"`
+	ValidationStatus      string   `json:"validation_status,omitempty"`
+	DiffFiles             int      `json:"diff_files"`
+	RunnerMode            string   `json:"runner_mode,omitempty"`
+	MissingEvidence       []string `json:"missing_evidence,omitempty"`
+	RecommendedNextAction string   `json:"recommended_next_action,omitempty"`
 }
 
 type webAuditTaskRun struct {
@@ -115,20 +125,21 @@ func webAuditExportFromEvents(sessionID, runID string, events []types.SessionEve
 			if item := webAuditTaskRunFromData(evt.Data); item.Status != "" {
 				out.TaskRun = append(out.TaskRun, item)
 			}
-	case types.SessionEventRunReport:
-		out.FinalReport = webAuditFinalReport(evt.Data)
-	case types.SessionEventRunArtifact:
-		if diff := webAuditDiffSummary(evt.Data); len(diff) > 0 {
-			out.DiffSummary = append(out.DiffSummary, diff...)
-		} else {
-			out.Timeline = append(out.Timeline, webAuditTimelineItems(evt.Data)...)
+		case types.SessionEventRunReport:
+			out.FinalReport = webAuditFinalReport(evt.Data)
+		case types.SessionEventRunArtifact:
+			if diff := webAuditDiffSummary(evt.Data); len(diff) > 0 {
+				out.DiffSummary = append(out.DiffSummary, diff...)
+			} else {
+				out.Timeline = append(out.Timeline, webAuditTimelineItems(evt.Data)...)
+			}
 		}
 	}
-}
 	if len(out.Timeline) > webAuditTimelineLimit {
 		out.Timeline = out.Timeline[:webAuditTimelineLimit]
 	}
 	out.Summary = webAuditSummaryFromExport(out)
+	out.DeliverySummary = webAuditDeliverySummaryFromExport(out)
 	return out
 }
 
@@ -168,6 +179,9 @@ func webAuditFinalReport(raw any) map[string]any {
 	}
 	if policy := webPolicySnapshotFromAny(data["policy_snapshot"]); len(policy) > 0 {
 		out["policy_snapshot"] = policy
+	}
+	if runnerPlan := webRunnerPlanFromAny(data["runner_plan"]); len(runnerPlan) > 0 {
+		out["runner_plan"] = runnerPlan
 	}
 	if files := webAuditChangedFiles(data["changed_files"]); len(files) > 0 {
 		out["changed_files"] = files
@@ -360,6 +374,60 @@ func webAuditSummaryFromExport(export webAuditExport) webAuditSummary {
 		}
 	}
 	return summary
+}
+
+func webAuditDeliverySummaryFromExport(export webAuditExport) webAuditDeliverySummary {
+	summary := webAuditDeliverySummary{
+		DiffFiles: len(export.DiffSummary),
+	}
+	if export.FinalReport == nil {
+		summary.OverallStatus = "review"
+		summary.RecommendedNextAction = "补充 final report 后再交付。"
+		return summary
+	}
+	reportStatus := webAuditSafeString(export.FinalReport["status"], 60)
+	if validation := webAuditMap(export.FinalReport["validation"]); len(validation) > 0 {
+		summary.ValidationStatus = webAuditSafeString(validation["status"], 60)
+	}
+	if runnerPlan := webAuditMap(export.FinalReport["runner_plan"]); len(runnerPlan) > 0 {
+		summary.RunnerMode = webAuditSafeString(runnerPlan["execution_mode"], 80)
+	}
+	if gate := webAuditMap(export.FinalReport["evidence_gate"]); len(gate) > 0 {
+		summary.MissingEvidence = webAuditStringList(gate["missing"], webAuditValidationLimit, 120)
+	}
+	summary.OverallStatus = webAuditDeliveryOverallStatus(reportStatus, summary.ValidationStatus, summary.MissingEvidence)
+	summary.RecommendedNextAction = webAuditDeliveryNextAction(reportStatus, summary.ValidationStatus, summary.MissingEvidence)
+	return summary
+}
+
+func webAuditDeliveryOverallStatus(reportStatus, validationStatus string, missingEvidence []string) string {
+	reportStatus = strings.ToLower(strings.TrimSpace(reportStatus))
+	validationStatus = strings.ToLower(strings.TrimSpace(validationStatus))
+	if len(missingEvidence) > 0 || validationStatus == "failed" || reportStatus == "failed" || reportStatus == "aborted" || reportStatus == "error" {
+		return "blocked"
+	}
+	if reportStatus == "done" && (validationStatus == "" || validationStatus == "passed") {
+		return "ready"
+	}
+	return "review"
+}
+
+func webAuditDeliveryNextAction(reportStatus, validationStatus string, missingEvidence []string) string {
+	reportStatus = strings.ToLower(strings.TrimSpace(reportStatus))
+	validationStatus = strings.ToLower(strings.TrimSpace(validationStatus))
+	if len(missingEvidence) > 0 {
+		return "补齐缺失任务证据后再交付。"
+	}
+	switch validationStatus {
+	case "failed":
+		return "修复失败验证项后重新运行验证。"
+	case "not_run", "skipped":
+		return "补充人工或自动验证后再交付。"
+	}
+	if reportStatus != "" && reportStatus != "done" {
+		return "根据错误事件修复后重新运行任务。"
+	}
+	return "进入人工复核或后续交付流程。"
 }
 
 func webAuditStringList(raw any, limit int, maxChars int) []string {
