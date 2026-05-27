@@ -52,7 +52,7 @@ export default function ReleaseChecklistPanel({ runs, preflight, runningId, onRu
         </div>
       </div>
 
-      {preflight && <PreflightSummaryPanel preflight={preflight} t={t} />}
+      <PreflightSummaryPanel preflight={preflight} running={runningId !== ''} t={t} />
 
       {failedRuns.length > 0 && (
         <div className="rounded p-2 space-y-1.5" style={{ background: 'var(--bg3)' }}>
@@ -94,12 +94,33 @@ export default function ReleaseChecklistPanel({ runs, preflight, runningId, onRu
   )
 }
 
-function PreflightSummaryPanel({ preflight, t }: { preflight: ReleasePreflightSummary; t: Translate }) {
-  const { color, label, Icon } = preflightStatusMeta(preflight.overall_status, t)
+function PreflightSummaryPanel({ preflight, running, t }: { preflight: ReleasePreflightSummary | null; running: boolean; t: Translate }) {
+  if (!preflight) {
+    const { color, Icon } = preflightStatusMeta(running ? 'running' : 'missing', t)
+    return (
+      <div className="rounded p-2" style={{ background: 'var(--bg3)' }}>
+        <div className="flex items-start gap-2">
+          <Icon size={13} style={{ color, marginTop: 1 }} />
+          <div className="min-w-0">
+            <div className="font-medium" style={{ color: 'var(--text)' }}>{t('release.preflight.title')}</div>
+            <div className="mt-0.5" style={{ color: 'var(--text2)', fontSize: 10 }}>
+              {running ? t('release.preflight.waiting') : t('release.preflight.unavailable')}
+            </div>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  const displayStatus = running ? 'running' : preflight.overall_status
+  const { color, label, Icon } = preflightStatusMeta(displayStatus, t)
   const failed = preflight.failed || []
   const cloudStatus = safeText(preflight.cloud_runner?.status)
   const cloudGate = safeText(preflight.cloud_runner?.readiness_gate)
-  const cloudLabel = cloudGate || cloudStatus || t('release.preflight.unknown')
+  const cloudDisplayStatus = cloudGate || cloudStatus
+  const localStatus = preflight.local_runner?.status
+  const secretStatus = preflight.secret_scan?.status
+  const advisory = preflightAdvisory(preflight, running, t)
   return (
     <div className="rounded p-2 space-y-2" style={{ background: 'var(--bg3)' }}>
       <div className="flex items-start gap-2">
@@ -110,7 +131,7 @@ function PreflightSummaryPanel({ preflight, t }: { preflight: ReleasePreflightSu
             <span className="shrink-0" style={{ color, fontSize: 10 }}>{label}</span>
           </div>
           <div className="mt-0.5" style={{ color: 'var(--text2)', fontSize: 10 }}>
-            {preflight.recommended_next_action || t('release.preflight.noAction')}
+            {running ? t('release.preflight.waiting') : preflight.recommended_next_action || t('release.preflight.noAction')}
           </div>
         </div>
       </div>
@@ -118,11 +139,17 @@ function PreflightSummaryPanel({ preflight, t }: { preflight: ReleasePreflightSu
       <div className="grid grid-cols-2 gap-1.5">
         <MiniStatus label={t('release.preflight.required')} value={statusLabel(preflight.required_status, t)} color={statusColor(preflight.required_status)} />
         <MiniStatus label={t('release.preflight.checklist')} value={statusLabel(preflight.checklist_status, t)} color={statusColor(preflight.checklist_status)} />
-        <MiniStatus label={t('release.preflight.localRunner')} value={checkStatusLabel(preflight.local_runner, t)} color={statusColor(preflight.local_runner?.status)} />
-        <MiniStatus label={t('release.preflight.cloudRunner')} value={cloudLabel} color={statusColor(cloudStatus || cloudGate)} />
-        <MiniStatus label={t('release.preflight.secretScan')} value={checkStatusLabel(preflight.secret_scan, t)} color={statusColor(preflight.secret_scan?.status)} />
+        <MiniStatus label={t('release.preflight.localRunner')} value={checkStatusLabel(preflight.local_runner, t)} color={statusColor(localStatus)} />
+        <MiniStatus label={t('release.preflight.cloudRunner')} value={cloudStatusLabel(cloudDisplayStatus, t)} color={statusColor(cloudDisplayStatus)} />
+        <MiniStatus label={t('release.preflight.secretScan')} value={checkStatusLabel(preflight.secret_scan, t)} color={statusColor(secretStatus)} />
         <MiniStatus label={t('release.preflight.failed')} value={String(failed.length)} color={failed.length > 0 ? 'var(--red)' : 'var(--green)'} />
       </div>
+
+      {advisory && (
+        <div className="rounded p-1.5" style={{ background: 'var(--bg)', color: 'var(--text2)', fontSize: 10 }}>
+          {advisory}
+        </div>
+      )}
 
       {failed.length > 0 && (
         <div className="space-y-1">
@@ -264,6 +291,14 @@ function checkStatusLabel(check: ReleasePreflightCheckStatus | undefined, t: Tra
   return statusLabel(check?.status || 'unknown', t)
 }
 
+function cloudStatusLabel(status: string, t: Translate): string {
+  switch (status) {
+    case 'dry_run_ready': return t('release.preflight.cloudDryRunReady')
+    case 'not_configured': return t('release.preflight.cloudNotConfigured')
+    default: return statusLabel(status || 'unknown', t)
+  }
+}
+
 function statusLabel(status: string, t: Translate): string {
   switch (status) {
     case 'ready': return t('release.preflight.ready')
@@ -275,6 +310,8 @@ function statusLabel(status: string, t: Translate): string {
     case 'pending': return t('release.pending')
     case 'skipped': return t('release.skipped')
     case 'missing': return t('release.preflight.missing')
+    case 'dry_run_ready': return t('release.preflight.cloudDryRunReady')
+    case 'not_configured': return t('release.preflight.cloudNotConfigured')
     default: return status || t('release.preflight.unknown')
   }
 }
@@ -283,6 +320,7 @@ function statusColor(status: string | undefined): string {
   switch (status) {
     case 'ready':
     case 'passed':
+    case 'dry_run_ready':
       return 'var(--green)'
     case 'blocked':
     case 'failed':
@@ -293,9 +331,23 @@ function statusColor(status: string | undefined): string {
     case 'pending':
     case 'review':
       return 'var(--orange)'
+    case 'skipped':
+    case 'not_configured':
+      return 'var(--text2)'
     default:
       return 'var(--text2)'
   }
+}
+
+function preflightAdvisory(preflight: ReleasePreflightSummary, running: boolean, t: Translate): string {
+  if (running || preflight.required_status === 'running') return t('release.preflight.waiting')
+  if (preflight.required_status === 'pending') return t('release.preflight.pendingHint')
+  if (preflight.local_runner?.status === 'skipped') return t('release.preflight.localSkippedHint')
+  const cloudStatus = safeText(preflight.cloud_runner?.status)
+  const cloudGate = safeText(preflight.cloud_runner?.readiness_gate)
+  if (cloudStatus === 'blocked' || cloudGate === 'blocked') return t('release.preflight.cloudBlockedHint')
+  if (preflight.secret_scan?.status === 'failed') return t('release.preflight.secretFailedHint')
+  return ''
 }
 
 function safeText(value: unknown): string {

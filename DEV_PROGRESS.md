@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-28。
 - 当前阶段：v0.3 后续优化 P3 第六轮执行阶段。
-- 最新完成：`PV03-P3-17A preflight summary UI readout`。
+- 最新完成：`PV03-P3-17B preflight summary empty/running states`。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第六轮 `PV03-P3-17B-C` 尚未实现。
-- 下一步建议：执行 `PV03-P3-17B preflight summary empty/running states`，细化空状态、运行中和 blocked/skipped 文案。
+- 当前剩余：P3 第六轮 `PV03-P3-17C` 尚未实现。
+- 下一步建议：执行 `PV03-P3-17C release preflight browser smoke`，用真实页面确认 summary 不白屏、不溢出、不泄露敏感信息。
 
 ## 当前计划进度
 
@@ -50,6 +50,26 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - PV03-P3-17B preflight summary empty/running states
+#### Completed
+- Preflight 摘要在响应缺少 `preflight` 时显示兼容提示，旧 release checklist 仍可使用。
+- 检查运行中会优先显示等待最新 summary 的提示，避免把旧 summary 误读为最终结果。
+- 细化 pending、skipped、blocked 状态文案：local runner skipped 说明为默认关闭且不阻塞本地基础验收，cloud runner blocked 说明只阻止远端执行接入，secret scan failed 明确为发布前阻断风险。
+- 将 cloud runner `dry_run_ready` 和 `not_configured` 映射为用户可读状态，避免直接展示后端枚举值。
+
+#### Verification
+- `npm run lint`
+- `npm run build`
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+
+#### Current position
+- P3 第六轮 `PV03-P3-17A-B` 已完成第一版；剩余编号切片为 `PV03-P3-17C`。
+- 下一步建议做 `PV03-P3-17C release preflight browser smoke`。
+
+#### Secret handling
+- 本轮只新增状态文案和脱敏 summary 展示逻辑，不记录真实 API key、token、cookie、Bearer value、private value 或环境变量值。
 
 ### 2026-05-28 - PV03-P3-17A preflight summary UI readout
 #### Completed
