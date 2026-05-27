@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-28。
 - 当前阶段：v0.3 后续优化 P3 第十轮执行设计阶段。
-- 最新完成：`PV03-P3-21A LeftTree session row button structure`，会话行 button 嵌套 button 的 React console error 已修复。
+- 最新完成：`PV03-P3-21B Run Details smoke regression`，Run Details browser smoke 回归通过且 console errors 为空。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第十轮剩余 `PV03-P3-21B Run Details smoke regression`、`PV03-P3-21C docs and progress closeout`。
-- 下一步建议：继续做 `PV03-P3-21B Run Details smoke regression`，复跑第九轮 20A browser smoke，确认 Run Details 分组仍可见且不再出现 button 嵌套 console error。
+- 当前剩余：P3 第十轮剩余 `PV03-P3-21C docs and progress closeout`。
+- 下一步建议：继续做 `PV03-P3-21C docs and progress closeout`，记录第十轮修复范围、验证命令、已知限制和下一步建议。
 
 ## 当前计划进度
 
@@ -50,6 +50,22 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - PV03-P3-21B Run Details smoke regression
+#### Completed
+- 复跑第九轮 20A Run Details browser smoke，沿用本地脱敏 `task.run` / `run.report` fixture。
+- 验证 Events / Run Details 仍展示交付摘要、阻断原因分组、validation/evidence/runner/cloud/handshake 关键文本。
+- 验证页面正文未命中常见敏感模式，且 `console.error` 和 `pageerror` 为空，不再出现 button 嵌套 button 的 React 提示。
+
+#### Verification
+- Playwright browser smoke：打开 `127.0.0.1:5177`，拦截本地 `/api/*`，点击 `P3-21B Run Details smoke` 会话并进入 Events，断言 Run Details 关键文本可见、`console-errors=[]`。
+
+#### Current position
+- P3 第十轮 `PV03-P3-21A-B` 已完成。
+- 第十轮剩余编号切片为 `PV03-P3-21C docs and progress closeout`。
+
+#### Secret handling
+- 本轮只使用本地脱敏 smoke fixture，不记录真实 API key、token、cookie、Bearer value、private value、环境变量值、完整命令输出或完整 diff。
 
 ### 2026-05-28 - PV03-P3-21A LeftTree session row button structure
 #### Completed
