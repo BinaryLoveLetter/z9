@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-28。
-- 当前阶段：v0.3 后续优化 P3 第十三轮已完成。
-- 最新完成：`PV03-P3-24D docs and progress closeout`，前端 UI smoke 可选 release checklist 接入已收口。
+- 当前阶段：v0.3 后续优化 P3 第十四轮已完成。
+- 最新完成：`PV03-P3-25A-D 计划入口和长期复盘对齐`，统一 backlog、长期复盘、文档索引和进度记录已同步。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：当前没有已策划但未完成的 P3 第十三轮编号任务。
-- 下一步建议：先复盘是否进入新的 P3 第十四轮，或回到 P1 长期维护 backlog。
+- 当前剩余：当前没有已策划但未完成的 P3 第十四轮编号任务。
+- 下一步建议：如继续 P3，优先设计第十五轮 `per-run unified diff artifact`；如果先稳运行路径，则选择 local runner 扩大灰度验收。
 
 ## 当前计划进度
 
@@ -50,6 +50,24 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - PV03-P3-25A-D 计划入口和长期复盘对齐
+#### Completed
+- 新增 `docs/P3_FOURTEENTH_ROUND_DESIGN.md`，把第十四轮收敛为计划入口和长期复盘对齐。
+- 更新 `docs/POST_V0_3_OPTIMIZATION_PLAN.md`，把 `PV03-P1-01` 到 `PV03-P1-05` 标记为已有第一版闭环，避免继续按过期 backlog 重复拆分测试文件。
+- 重写 `docs/P3_LONG_TERM_REVIEW.md`，把长期复盘刷新到 P3 第十三轮后状态，补充第十五轮候选方向：per-run unified diff artifact、local runner 扩大灰度验收、cloud runner adapter dry-run package contract。
+- 更新 `docs/INDEX.md`，把 `P3_FOURTEENTH_ROUND_DESIGN.md` 设为当前 P3 入口，把第十三轮移入已完成计划。
+
+#### Verification
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+
+#### Current position
+- P3 第十四轮 `PV03-P3-25A-D 计划入口和长期复盘对齐` 已全部完成。
+- 当前没有已策划但未完成的 P3 第十四轮编号任务；下一步建议优先设计第十五轮 `per-run unified diff artifact`。
+
+#### Secret handling
+- 本轮只更新中文文档和进度记录，不运行真实 provider，不执行远端写入，不记录真实 API key、token、cookie、Bearer value、private value、环境变量值、完整命令输出或完整 diff。
 
 ### 2026-05-28 - PV03-P3-24D docs and progress closeout
 #### Completed

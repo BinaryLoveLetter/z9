@@ -31,20 +31,21 @@ P0 不是新功能，而是后续每轮优化前后的固定约束。
 
 ## P1：近期优先执行
 
-这些任务已经有明确方向，适合作为下一批实际推进项。
+这些任务已经有明确方向，适合作为近期维护项。当前 `PV03-P1-01` 到 `PV03-P1-05` 均已有第一版闭环，后续只保留为维护基线和复盘入口。
 
 | ID | 任务 | 范围 | 完成标准 | 建议验证 |
 |---|---|---|---|---|
-| PV03-P1-01 | 拆分 `internal/app/app_test.go` | 按 harness 组装、skills、provider、goal、配置等职责拆成多个同 package 测试文件 | 行为不变，测试定位更清晰 | `go test -count=1 ./internal/app` |
-| PV03-P1-02 | 拆分 `internal/app/web_start_test.go` | 按启动、认证、事件、validation、release 或 provider smoke 分组 | Web 启动链路测试更易维护 | `go test -count=1 ./internal/app -run "Test.*Web|TestHandleStart"` |
-| PV03-P1-03 | 拆分 `internal/db/db_test.go` | 按 session、message、goal、environment profile、vault、migration 等领域拆分 | 数据库测试维护成本下降 | `go test -count=1 ./internal/db` |
-| PV03-P1-04 | run-scoped diff 持久化 | 不再只依赖当前 Git diff；为单次任务保存可复盘的变更摘要或 artifact | Run Details 能明确区分“本次任务变更”和“当前工作树变更” | `go test -count=1 ./internal/app ./internal/harness`，必要时做 Web smoke |
-| PV03-P1-05 | raw tool / validation timeline artifact | 把关键工具调用、验证命令、摘要和失败重试写成可回放证据 | 刷新页面或事后复盘时仍能看到完整任务时间线 | `go test -count=1 ./internal/app ./internal/harness` |
+| PV03-P1-01 | 拆分 `internal/app/app_test.go` | 按 harness 组装、skills、provider、goal、配置等职责拆成多个同 package 测试文件 | 已完成。原文件已拆成 `app_command_test.go`、`app_goal_test.go`、`app_service_context_test.go` 等领域测试文件 | `go test -count=1 ./internal/app` |
+| PV03-P1-02 | 拆分 `internal/app/web_start_test.go` | 按启动、认证、事件、validation、release 或 provider smoke 分组 | 已完成。原文件已拆成 `web_start_plan_test.go`、`web_start_validation_test.go`、`web_start_session_test.go`、`web_start_flow_test.go` 等文件 | `go test -count=1 ./internal/app -run "Test.*Web|TestHandleStart"` |
+| PV03-P1-03 | 拆分 `internal/db/db_test.go` | 按 session、message、goal、environment profile、vault、migration 等领域拆分 | 已完成。原文件已拆成 session、message、goal、environment profile、vault、chronicle 等领域测试文件 | `go test -count=1 ./internal/db` |
+| PV03-P1-04 | run-scoped diff 持久化 | 不再只依赖当前 Git diff；为单次任务保存可复盘的变更摘要或 artifact | 已完成第一版。run final report 会记录 git snapshot files，Run Details / audit export 已能消费 diff summary artifact；完整 per-run unified diff 仍保留为后续可选增强 | `go test -count=1 ./internal/app ./internal/harness`，必要时做 Web smoke |
+| PV03-P1-05 | raw tool / validation timeline artifact | 把关键工具调用、验证命令、摘要和失败重试写成可回放证据 | 已完成第一版。Web run 会持久化 timeline artifact，记录工具调用、工具结果、验证摘要和重试等安全摘要字段 | `go test -count=1 ./internal/app ./internal/harness` |
 
 推荐执行顺序：
 
-1. 先做 `PV03-P1-01` 到 `PV03-P1-03`，降低测试维护成本。
-2. 再做 `PV03-P1-04` 和 `PV03-P1-05`，增强任务证据复盘能力。
+1. `PV03-P1-01` 到 `PV03-P1-03` 已完成，测试维护拆分项收口。
+2. `PV03-P1-04` 和 `PV03-P1-05` 已完成第一版，任务证据复盘能力已具备基础闭环。
+3. 后续若继续增强 P1，应单独设计完整 per-run unified diff artifact，而不是重复拆分已完成测试文件。
 
 ## P2：可选但有价值
 
@@ -70,7 +71,7 @@ P0 不是新功能，而是后续每轮优化前后的固定约束。
 
 ## P3：长期方向
 
-这些方向需要更完整产品设计。第一轮执行设计见 [`P3_EXECUTION_DESIGN.md`](P3_EXECUTION_DESIGN.md)，第二轮执行设计见 [`P3_SECOND_ROUND_DESIGN.md`](P3_SECOND_ROUND_DESIGN.md)，第三轮执行设计见 [`P3_THIRD_ROUND_DESIGN.md`](P3_THIRD_ROUND_DESIGN.md)，第四轮执行设计见 [`P3_FOURTH_ROUND_DESIGN.md`](P3_FOURTH_ROUND_DESIGN.md)，第五轮执行设计见 [`P3_FIFTH_ROUND_DESIGN.md`](P3_FIFTH_ROUND_DESIGN.md)，长期方向复盘见 [`P3_LONG_TERM_REVIEW.md`](P3_LONG_TERM_REVIEW.md)，第六轮执行设计见 [`P3_SIXTH_ROUND_DESIGN.md`](P3_SIXTH_ROUND_DESIGN.md)，第七轮执行设计见 [`P3_SEVENTH_ROUND_DESIGN.md`](P3_SEVENTH_ROUND_DESIGN.md)，第八轮执行设计见 [`P3_EIGHTH_ROUND_DESIGN.md`](P3_EIGHTH_ROUND_DESIGN.md)，第九轮执行设计见 [`P3_NINTH_ROUND_DESIGN.md`](P3_NINTH_ROUND_DESIGN.md)，第十轮执行设计见 [`P3_TENTH_ROUND_DESIGN.md`](P3_TENTH_ROUND_DESIGN.md)，第十一轮执行设计见 [`P3_ELEVENTH_ROUND_DESIGN.md`](P3_ELEVENTH_ROUND_DESIGN.md)，第十二轮执行设计见 [`P3_TWELFTH_ROUND_DESIGN.md`](P3_TWELFTH_ROUND_DESIGN.md)，第十三轮执行设计见 [`P3_THIRTEENTH_ROUND_DESIGN.md`](P3_THIRTEENTH_ROUND_DESIGN.md)。P3 第一轮到第十二轮编号项已完成，第十三轮已收敛为前端 UI smoke 的 release checklist 可选接入。
+这些方向需要更完整产品设计。第一轮执行设计见 [`P3_EXECUTION_DESIGN.md`](P3_EXECUTION_DESIGN.md)，第二轮执行设计见 [`P3_SECOND_ROUND_DESIGN.md`](P3_SECOND_ROUND_DESIGN.md)，第三轮执行设计见 [`P3_THIRD_ROUND_DESIGN.md`](P3_THIRD_ROUND_DESIGN.md)，第四轮执行设计见 [`P3_FOURTH_ROUND_DESIGN.md`](P3_FOURTH_ROUND_DESIGN.md)，第五轮执行设计见 [`P3_FIFTH_ROUND_DESIGN.md`](P3_FIFTH_ROUND_DESIGN.md)，长期方向复盘见 [`P3_LONG_TERM_REVIEW.md`](P3_LONG_TERM_REVIEW.md)，第六轮执行设计见 [`P3_SIXTH_ROUND_DESIGN.md`](P3_SIXTH_ROUND_DESIGN.md)，第七轮执行设计见 [`P3_SEVENTH_ROUND_DESIGN.md`](P3_SEVENTH_ROUND_DESIGN.md)，第八轮执行设计见 [`P3_EIGHTH_ROUND_DESIGN.md`](P3_EIGHTH_ROUND_DESIGN.md)，第九轮执行设计见 [`P3_NINTH_ROUND_DESIGN.md`](P3_NINTH_ROUND_DESIGN.md)，第十轮执行设计见 [`P3_TENTH_ROUND_DESIGN.md`](P3_TENTH_ROUND_DESIGN.md)，第十一轮执行设计见 [`P3_ELEVENTH_ROUND_DESIGN.md`](P3_ELEVENTH_ROUND_DESIGN.md)，第十二轮执行设计见 [`P3_TWELFTH_ROUND_DESIGN.md`](P3_TWELFTH_ROUND_DESIGN.md)，第十三轮执行设计见 [`P3_THIRTEENTH_ROUND_DESIGN.md`](P3_THIRTEENTH_ROUND_DESIGN.md)，第十四轮执行设计见 [`P3_FOURTEENTH_ROUND_DESIGN.md`](P3_FOURTEENTH_ROUND_DESIGN.md)。P3 第一轮到第十三轮编号项已完成，第十四轮已收敛为计划入口和长期复盘对齐。
 
 | ID | 方向 | 说明 |
 |---|---|---|
@@ -89,4 +90,4 @@ P0 不是新功能，而是后续每轮优化前后的固定约束。
 
 ## 下一步建议
 
-当前统一 backlog 中 P1/P2 项已经收口，P3 第一轮到第十三轮编号项已完成。第十三轮执行设计见 [`P3_THIRTEENTH_ROUND_DESIGN.md`](P3_THIRTEENTH_ROUND_DESIGN.md)，`PV03-P3-24A-D 前端 UI smoke 的 release checklist 可选接入` 已收口。当前没有已策划但未完成的 P3 第十三轮编号任务；下一步建议先复盘是否进入新的 P3 第十四轮，或回到 P1 长期维护 backlog。
+当前统一 backlog 中 P1/P2 项已经收口，P3 第一轮到第十三轮编号项已完成。第十四轮执行设计见 [`P3_FOURTEENTH_ROUND_DESIGN.md`](P3_FOURTEENTH_ROUND_DESIGN.md)，当前建议先做 `PV03-P3-25A backlog state reconciliation`，把当前计划入口和真实完成状态对齐。
