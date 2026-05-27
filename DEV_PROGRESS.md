@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-27。
 - 当前阶段：v0.3 后续优化 P3 第二轮执行阶段。
-- 最新完成：`PV03-P3-08A` Run Details 展示 runner plan；运行上下文现在能看到 runner mode、target、fallback 和环境包版本。
+- 最新完成：`PV03-P3-08B` Settings API 覆盖 local runner 开关；`local_runner_enabled` 现在有明确 GET/POST 持久化回归测试。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第三轮还剩 `PV03-P3-08B-C`、`PV03-P3-09A-C` 和 `PV03-P3-10A-C`。
-- 下一步建议：进入 `PV03-P3-08B Settings API 覆盖 local runner 开关`，补齐 `local_runner_enabled` 的读写回归测试。
+- 当前剩余：P3 第三轮还剩 `PV03-P3-08C`、`PV03-P3-09A-C` 和 `PV03-P3-10A-C`。
+- 下一步建议：进入 `PV03-P3-08C local runner Web smoke`，新增显式环境变量控制的本地 smoke。
 
 ## 当前计划进度
 
@@ -50,6 +50,22 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - PV03-P3-08B Settings API 覆盖 local runner 开关
+#### Completed
+- 补充 `/api/settings` 回归测试，确认 `local_runner_enabled` 默认关闭。
+- 覆盖 POST 开启 `local_runner_enabled` 后内存状态、`.alaric/settings.json` 持久化和 Reload 恢复读取。
+- 保持现有 settings API 行为不变，只补齐 local runner 灰度开关的测试证据。
+
+#### Verification
+- `go test -count=1 ./internal/app -run "TestHandleSettings"`
+
+#### Current position
+- `PV03-P3-08A-B` 已完成；local runner 灰度状态可见，开关读写有回归覆盖。
+- 下一步建议做 `PV03-P3-08C local runner Web smoke`。
+
+#### Secret handling
+- 本轮只验证布尔设置读写，不记录真实 API key、token、cookie、Bearer value 或 private value。
 
 ### 2026-05-27 - PV03-P3-08A Run Details 展示 runner plan
 #### Completed

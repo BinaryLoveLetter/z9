@@ -147,6 +147,56 @@ func TestHandleSettingsUpdatesHeavyValidationFlag(t *testing.T) {
 	}
 }
 
+func TestHandleSettingsUpdatesLocalRunnerFlag(t *testing.T) {
+	dir := t.TempDir()
+	settings := defaultSettings()
+	settings.path = filepath.Join(dir, "settings.json")
+	if settings.LocalRunnerEnabled {
+		t.Fatal("local runner should be disabled by default")
+	}
+	srv := &webServer{settings: settings}
+
+	getReq := httptest.NewRequest(http.MethodGet, "/api/settings", nil)
+	getRR := httptest.NewRecorder()
+	srv.handleSettings(getRR, getReq)
+	if getRR.Code != http.StatusOK {
+		t.Fatalf("unexpected get status: %d body=%s", getRR.Code, getRR.Body.String())
+	}
+	var got WebSettings
+	if err := json.Unmarshal(getRR.Body.Bytes(), &got); err != nil {
+		t.Fatalf("decode get settings: %v", err)
+	}
+	if got.LocalRunnerEnabled {
+		t.Fatalf("expected local runner disabled by default: %#v", got)
+	}
+
+	postReq := httptest.NewRequest(http.MethodPost, "/api/settings", strings.NewReader(`{"local_runner_enabled":true}`))
+	postRR := httptest.NewRecorder()
+	srv.handleSettings(postRR, postReq)
+	if postRR.Code != http.StatusOK {
+		t.Fatalf("unexpected post status: %d body=%s", postRR.Code, postRR.Body.String())
+	}
+	if !settings.LocalRunnerEnabled {
+		t.Fatal("expected local runner setting to be enabled")
+	}
+	saved := defaultSettings()
+	data, err := os.ReadFile(settings.path)
+	if err != nil {
+		t.Fatalf("read settings: %v", err)
+	}
+	if err := json.Unmarshal(data, saved); err != nil {
+		t.Fatalf("decode settings: %v", err)
+	}
+	if !saved.LocalRunnerEnabled {
+		t.Fatal("expected local runner setting to be saved")
+	}
+	settings.LocalRunnerEnabled = false
+	settings.Reload()
+	if !settings.LocalRunnerEnabled {
+		t.Fatal("expected local runner setting to reload from disk")
+	}
+}
+
 func TestHandleEnvProfilesNoDB(t *testing.T) {
 	srv := &webServer{app: &App{}}
 	req := httptest.NewRequest(http.MethodGet, "/api/environment/profiles", nil)
