@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-28。
-- 当前阶段：v0.3 后续优化 P3 第八轮执行阶段。
-- 最新完成：`PV03-P3-19C audit export compatibility fixture`，P3 第八轮 `PV03-P3-19A-C` 已全部完成。
+- 当前阶段：v0.3 后续优化 P3 第九轮执行阶段。
+- 最新完成：P3 第九轮执行设计，`PV03-P3-20A-C` 已完成策划，等待按小切片实现。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：没有已策划但未完成的 P3 第八轮编号任务。
-- 下一步建议：先复盘第九轮方向；优先考虑 Run Details / audit export UI smoke，或回到 cloud runner no-upload provider fixture。
+- 当前剩余：P3 第九轮剩余 `PV03-P3-20A Run Details blocked groups browser smoke`、`PV03-P3-20B audit export download smoke`、`PV03-P3-20C smoke replay notes`。
+- 下一步建议：先做 `PV03-P3-20A Run Details blocked groups browser smoke`，确认第八轮 UI 分组在真实浏览器中可见、可读且不泄露敏感信息。
 
 ## 当前计划进度
 
@@ -50,6 +50,20 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - P3 第九轮执行设计
+#### Completed
+- 新增 `docs/P3_NINTH_ROUND_DESIGN.md`，把第九轮收敛为 `PV03-P3-20A-C Run Details / audit export UI smoke`。
+- 明确本轮只做本地浏览器和 HTTP smoke，不新增真实远端执行、不连接真实 cloud provider、不上传审计包、代码、diff、shell 输出或凭据。
+- 更新 `docs/INDEX.md` 和 `docs/POST_V0_3_OPTIMIZATION_PLAN.md`，把当前入口从第八轮切到第九轮，并把下一步建议收敛到 `PV03-P3-20A Run Details blocked groups browser smoke`。
+#### Verification
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+#### Current position
+- P3 第一轮到第八轮编号项已全部完成；P3 第九轮设计已完成。
+- 第九轮剩余编号切片为 `PV03-P3-20A-C`，下一步建议先做 `PV03-P3-20A Run Details blocked groups browser smoke`。
+#### Secret handling
+- 本轮只新增中文计划文档和索引/进度记录，不记录真实 API key、token、cookie、Bearer value、private value 或环境变量值。
 
 ### 2026-05-28 - PV03-P3-19C audit export compatibility fixture
 #### Completed
