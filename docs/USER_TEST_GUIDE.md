@@ -2,7 +2,9 @@
 
 This section is intentionally ASCII-only so it stays readable in PowerShell, GitHub, and plain terminals.
 
-Use this path first when you need to confirm the project is usable end to end. The detailed Chinese checklist below remains the full reference.
+Current release preflight: use [`RELEASE_PREFLIGHT_CURRENT.md`](RELEASE_PREFLIGHT_CURRENT.md) first when you need the shortest current release-readiness path. It covers the current command gate, release checklist items, Web smoke, local runner smoke, and secret scan.
+
+Use the fast path below when you need to confirm the project is usable end to end. The detailed Chinese checklist below remains the full reference.
 
 ## 0. Security Rule
 
@@ -78,7 +80,7 @@ In the Web UI:
 
 ## 5. Full Checklist
 
-After the fast path passes, continue with the detailed checklist below.
+After the current release preflight and fast path pass, continue with the detailed checklist below only when you need a full product walkthrough.
 
 # Alaric 全项目使用与验收手册
 
