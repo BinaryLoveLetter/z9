@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-28。
-- 当前阶段：v0.3 后续优化 P3 第十四轮已完成。
-- 最新完成：`PV03-P3-25A-D 计划入口和长期复盘对齐`，统一 backlog、长期复盘、文档索引和进度记录已同步。
+- 当前阶段：v0.3 后续优化 P3 第十五轮执行中。
+- 最新完成：`PV03-P3-26A diff artifact safety contract`，`unified_diff` artifact 安全 schema 和过滤规则已定义。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：当前没有已策划但未完成的 P3 第十四轮编号任务。
-- 下一步建议：如继续 P3，优先设计第十五轮 `per-run unified diff artifact`；如果先稳运行路径，则选择 local runner 扩大灰度验收。
+- 当前剩余：P3 第十五轮剩余 `PV03-P3-26B-D`。
+- 下一步建议：继续做 `PV03-P3-26B diff artifact event builder`，把安全 `unified_diff` artifact 接入 run 结束路径。
 
 ## 当前计划进度
 
@@ -50,6 +50,25 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - PV03-P3-26A diff artifact safety contract
+#### Completed
+- 新增 `docs/P3_FIFTEENTH_ROUND_DESIGN.md`，把第十五轮收敛为 `PV03-P3-26A-D per-run unified diff artifact`。
+- 更新统一 backlog 和文档索引，把当前入口切到第十五轮。
+- 在 `internal/app/web_run_diff.go` 新增 `unified_diff` run artifact 安全构建函数，定义允许字段、路径过滤、行类型白名单、行级脱敏截断和数量上限。
+- 补充单元测试，覆盖安全 schema、越界路径丢弃、blocked 文件元数据、未知行类型丢弃和敏感内容脱敏。
+
+#### Verification
+- `go test -count=1 ./internal/app -run "TestWebRunUnifiedDiff|TestWebRunDiffSummary"`
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+
+#### Current position
+- P3 第十五轮 `PV03-P3-26A` 已完成。
+- 第十五轮剩余编号切片为 `PV03-P3-26B-D`，下一步建议做 `PV03-P3-26B diff artifact event builder`。
+
+#### Secret handling
+- 本轮只新增安全 schema、过滤函数、单元测试和中文文档；不保存完整原始 diff，不运行真实 provider，不执行远端写入，不记录真实 API key、token、cookie、Bearer value、private value、环境变量值、完整命令输出或完整 diff。
 
 ### 2026-05-28 - PV03-P3-25A-D 计划入口和长期复盘对齐
 #### Completed

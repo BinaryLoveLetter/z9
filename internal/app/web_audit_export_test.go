@@ -374,6 +374,69 @@ func TestWebRunDiffSummaryArtifactEventBuildsSafeSchema(t *testing.T) {
 	}
 }
 
+func TestWebRunUnifiedDiffArtifactEventBuildsSafeSchema(t *testing.T) {
+	pr := &pollRequest{
+		requestID: "req-1",
+		runID:     "run-1",
+		sessionID: "session-1",
+	}
+	evt := webRunUnifiedDiffArtifactEvent(pr, []map[string]any{
+		{
+			"path":    "internal/app/app.go",
+			"source":  "worktree",
+			"added":   2,
+			"removed": 1,
+			"lines": []map[string]any{
+				{"type": "meta", "text": "@@ -1 +1 @@"},
+				{"type": "remove", "text": "old secret=SECRET_VALUE_FOR_TEST"},
+				{"type": "add", "text": "new value"},
+				{"type": "unknown", "text": "ignored"},
+			},
+		},
+		{
+			"path":           "../outside.txt",
+			"blocked_reason": "path escaped workspace",
+			"lines":          []map[string]any{{"type": "add", "text": "must not appear"}},
+		},
+		{
+			"path":           "binary.bin",
+			"blocked_reason": "binary file",
+			"truncated":      true,
+		},
+	})
+	if evt == nil || evt["event"] != "run_artifact" {
+		t.Fatalf("expected run_artifact event, got %#v", evt)
+	}
+	data, _ := evt["data"].(map[string]any)
+	if data["artifact_type"] != "unified_diff" || data["run_id"] != "run-1" || data["session_id"] != "session-1" {
+		t.Fatalf("unexpected artifact data: %#v", data)
+	}
+	files, _ := data["files"].([]map[string]any)
+	if len(files) != 2 {
+		t.Fatalf("unsafe path should be dropped, files=%#v", files)
+	}
+	lines, _ := files[0]["lines"].([]map[string]any)
+	if len(lines) != 3 {
+		t.Fatalf("unexpected sanitized lines: %#v", lines)
+	}
+	if lines[1]["text"] == "old secret=SECRET_VALUE_FOR_TEST" {
+		t.Fatalf("line leaked secret: %#v", lines)
+	}
+	if files[1]["blocked_reason"] != "binary file" || files[1]["truncated"] != true {
+		t.Fatalf("blocked file metadata missing: %#v", files[1])
+	}
+	encoded, err := json.Marshal(evt)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	text := string(encoded)
+	for _, unsafe := range []string{"SECRET_VALUE_FOR_TEST", "../outside.txt", "must not appear"} {
+		if strings.Contains(text, unsafe) {
+			t.Fatalf("unified diff artifact leaked unsafe value %q: %s", unsafe, text)
+		}
+	}
+}
+
 func TestWebAuditExportFiltersRunID(t *testing.T) {
 	events := []types.SessionEvent{
 		{SessionID: "session-1", ThreadID: "run-1", Type: types.SessionEventTaskRun, Data: map[string]any{"status": "done"}},

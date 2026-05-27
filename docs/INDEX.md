@@ -9,7 +9,7 @@
 ## 当前计划
 
 - [POST_V0_3_OPTIMIZATION_PLAN](POST_V0_3_OPTIMIZATION_PLAN.md)：v0.3 后续优化统一 backlog，收束测试维护、任务证据、桌面可靠性和长期方向。
-- [P3_FOURTEENTH_ROUND_DESIGN](P3_FOURTEENTH_ROUND_DESIGN.md)：当前 P3 第十四轮执行入口，收口计划入口和长期复盘对齐。
+- [P3_FIFTEENTH_ROUND_DESIGN](P3_FIFTEENTH_ROUND_DESIGN.md)：当前 P3 第十五轮执行入口，设计 per-run unified diff artifact。
 - [P3_LONG_TERM_REVIEW](P3_LONG_TERM_REVIEW.md)：P3 第一轮到第十三轮完成后的长期方向复盘和第十五轮候选方向。
 - [ROADMAP](ROADMAP.md)：路线图记录。
 
@@ -28,6 +28,7 @@
 - [P3_ELEVENTH_ROUND_DESIGN](P3_ELEVENTH_ROUND_DESIGN.md)：P3 第十一轮执行设计，前端 smoke fixture/runner、Run Details browser smoke、LeftTree browser smoke 和文档收口已完成。
 - [P3_TWELFTH_ROUND_DESIGN](P3_TWELFTH_ROUND_DESIGN.md)：P3 第十二轮执行设计，旧 Sidebar 引用审计、未引用组件删除、smoke 复跑和文档收口已完成。
 - [P3_THIRTEENTH_ROUND_DESIGN](P3_THIRTEENTH_ROUND_DESIGN.md)：P3 第十三轮执行设计，前端 UI smoke 的 release checklist 可选接入已完成。
+- [P3_FOURTEENTH_ROUND_DESIGN](P3_FOURTEENTH_ROUND_DESIGN.md)：P3 第十四轮执行设计，计划入口和长期复盘对齐已完成。
 - [MODULE_DECOMPOSITION_PLAN](MODULE_DECOMPOSITION_PLAN.md)：巨石文件拆分与模块化执行方案，7/7 阶段已完成。
 - [RELEASE_CANDIDATE_ACCEPTANCE_MATRIX](RELEASE_CANDIDATE_ACCEPTANCE_MATRIX.md)：Release Candidate 上线验收矩阵，P0/P1 发布门禁已完成。
 - [NEXT_STAGE_EXECUTION_PLAN](NEXT_STAGE_EXECUTION_PLAN.md)：下一阶段执行方案，任务可视化、项目接入 smoke、发布包验收和桌面人工留档已收口。
