@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-28。
-- 当前阶段：v0.3 后续优化 P3 第十五轮执行中。
-- 最新完成：`PV03-P3-26C audit export compatibility`，audit export 已安全导出 `unified_diff` artifact。
+- 当前阶段：v0.3 后续优化 P3 第十五轮已完成。
+- 最新完成：`PV03-P3-26D docs and progress closeout`，per-run unified diff artifact 已收口。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第十五轮剩余 `PV03-P3-26D`。
-- 下一步建议：继续做 `PV03-P3-26D docs and progress closeout`，收口第十五轮。
+- 当前剩余：当前没有已策划但未完成的 P3 第十五轮编号任务。
+- 下一步建议：先复盘是否进入第十六轮，候选方向是 Run Details 展示 `unified_diff` 或 local runner 扩大灰度验收。
 
 ## 当前计划进度
 
@@ -50,6 +50,25 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - PV03-P3-26D docs and progress closeout
+#### Completed
+- 在 `docs/P3_FIFTEENTH_ROUND_DESIGN.md` 标记 `PV03-P3-26A-D` 全部完成。
+- 更新统一 backlog，记录 P3 第一轮到第十五轮编号项已完成，并把下一步建议改为复盘第十六轮方向。
+- 更新文档索引，把第十五轮移入已完成计划，当前计划入口回到统一 backlog 和长期复盘。
+- 明确本轮边界：只保存脱敏、截断、结构化 diff 行；不保存完整原始 diff。
+
+#### Verification
+- `go test -count=1 ./internal/app -run "TestHandleStartFinalReportIncludesGitSnapshotFiles|TestWebRunUnifiedDiff|TestWebAuditExport|TestHandleAuditExport"`
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+
+#### Current position
+- P3 第十五轮 `PV03-P3-26A-D per-run unified diff artifact` 已全部完成。
+- 当前没有已策划但未完成的 P3 第十五轮编号任务；下一步建议先复盘是否进入第十六轮。
+
+#### Secret handling
+- 本轮只更新中文文档和进度记录，并复跑 focused Go 单元测试；不运行真实 provider，不执行远端写入，不记录真实 API key、token、cookie、Bearer value、private value、环境变量值、完整命令输出或完整 diff。
 
 ### 2026-05-28 - PV03-P3-26C audit export compatibility
 #### Completed

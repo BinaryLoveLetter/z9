@@ -71,7 +71,7 @@ P0 不是新功能，而是后续每轮优化前后的固定约束。
 
 ## P3：长期方向
 
-这些方向需要更完整产品设计。第一轮执行设计见 [`P3_EXECUTION_DESIGN.md`](P3_EXECUTION_DESIGN.md)，第二轮执行设计见 [`P3_SECOND_ROUND_DESIGN.md`](P3_SECOND_ROUND_DESIGN.md)，第三轮执行设计见 [`P3_THIRD_ROUND_DESIGN.md`](P3_THIRD_ROUND_DESIGN.md)，第四轮执行设计见 [`P3_FOURTH_ROUND_DESIGN.md`](P3_FOURTH_ROUND_DESIGN.md)，第五轮执行设计见 [`P3_FIFTH_ROUND_DESIGN.md`](P3_FIFTH_ROUND_DESIGN.md)，长期方向复盘见 [`P3_LONG_TERM_REVIEW.md`](P3_LONG_TERM_REVIEW.md)，第六轮执行设计见 [`P3_SIXTH_ROUND_DESIGN.md`](P3_SIXTH_ROUND_DESIGN.md)，第七轮执行设计见 [`P3_SEVENTH_ROUND_DESIGN.md`](P3_SEVENTH_ROUND_DESIGN.md)，第八轮执行设计见 [`P3_EIGHTH_ROUND_DESIGN.md`](P3_EIGHTH_ROUND_DESIGN.md)，第九轮执行设计见 [`P3_NINTH_ROUND_DESIGN.md`](P3_NINTH_ROUND_DESIGN.md)，第十轮执行设计见 [`P3_TENTH_ROUND_DESIGN.md`](P3_TENTH_ROUND_DESIGN.md)，第十一轮执行设计见 [`P3_ELEVENTH_ROUND_DESIGN.md`](P3_ELEVENTH_ROUND_DESIGN.md)，第十二轮执行设计见 [`P3_TWELFTH_ROUND_DESIGN.md`](P3_TWELFTH_ROUND_DESIGN.md)，第十三轮执行设计见 [`P3_THIRTEENTH_ROUND_DESIGN.md`](P3_THIRTEENTH_ROUND_DESIGN.md)，第十四轮执行设计见 [`P3_FOURTEENTH_ROUND_DESIGN.md`](P3_FOURTEENTH_ROUND_DESIGN.md)，第十五轮执行设计见 [`P3_FIFTEENTH_ROUND_DESIGN.md`](P3_FIFTEENTH_ROUND_DESIGN.md)。P3 第一轮到第十四轮编号项已完成，第十五轮已收敛为 per-run unified diff artifact。
+这些方向需要更完整产品设计。第一轮执行设计见 [`P3_EXECUTION_DESIGN.md`](P3_EXECUTION_DESIGN.md)，第二轮执行设计见 [`P3_SECOND_ROUND_DESIGN.md`](P3_SECOND_ROUND_DESIGN.md)，第三轮执行设计见 [`P3_THIRD_ROUND_DESIGN.md`](P3_THIRD_ROUND_DESIGN.md)，第四轮执行设计见 [`P3_FOURTH_ROUND_DESIGN.md`](P3_FOURTH_ROUND_DESIGN.md)，第五轮执行设计见 [`P3_FIFTH_ROUND_DESIGN.md`](P3_FIFTH_ROUND_DESIGN.md)，长期方向复盘见 [`P3_LONG_TERM_REVIEW.md`](P3_LONG_TERM_REVIEW.md)，第六轮执行设计见 [`P3_SIXTH_ROUND_DESIGN.md`](P3_SIXTH_ROUND_DESIGN.md)，第七轮执行设计见 [`P3_SEVENTH_ROUND_DESIGN.md`](P3_SEVENTH_ROUND_DESIGN.md)，第八轮执行设计见 [`P3_EIGHTH_ROUND_DESIGN.md`](P3_EIGHTH_ROUND_DESIGN.md)，第九轮执行设计见 [`P3_NINTH_ROUND_DESIGN.md`](P3_NINTH_ROUND_DESIGN.md)，第十轮执行设计见 [`P3_TENTH_ROUND_DESIGN.md`](P3_TENTH_ROUND_DESIGN.md)，第十一轮执行设计见 [`P3_ELEVENTH_ROUND_DESIGN.md`](P3_ELEVENTH_ROUND_DESIGN.md)，第十二轮执行设计见 [`P3_TWELFTH_ROUND_DESIGN.md`](P3_TWELFTH_ROUND_DESIGN.md)，第十三轮执行设计见 [`P3_THIRTEENTH_ROUND_DESIGN.md`](P3_THIRTEENTH_ROUND_DESIGN.md)，第十四轮执行设计见 [`P3_FOURTEENTH_ROUND_DESIGN.md`](P3_FOURTEENTH_ROUND_DESIGN.md)，第十五轮执行设计见 [`P3_FIFTEENTH_ROUND_DESIGN.md`](P3_FIFTEENTH_ROUND_DESIGN.md)。P3 第一轮到第十五轮编号项已完成。
 
 | ID | 方向 | 说明 |
 |---|---|---|
@@ -90,4 +90,4 @@ P0 不是新功能，而是后续每轮优化前后的固定约束。
 
 ## 下一步建议
 
-当前统一 backlog 中 P1/P2 项已经收口，P3 第一轮到第十四轮编号项已完成。第十五轮执行设计见 [`P3_FIFTEENTH_ROUND_DESIGN.md`](P3_FIFTEENTH_ROUND_DESIGN.md)，当前建议先做 `PV03-P3-26A diff artifact safety contract`，定义安全 `unified_diff` artifact schema 和过滤规则。
+当前统一 backlog 中 P1/P2 项已经收口，P3 第一轮到第十五轮编号项已完成。第十五轮执行设计见 [`P3_FIFTEENTH_ROUND_DESIGN.md`](P3_FIFTEENTH_ROUND_DESIGN.md)，`PV03-P3-26A-D per-run unified diff artifact` 已收口。当前没有已策划但未完成的 P3 第十五轮编号任务；下一步建议先复盘是否进入第十六轮，候选方向是 Run Details 展示 `unified_diff` 或 local runner 扩大灰度验收。
