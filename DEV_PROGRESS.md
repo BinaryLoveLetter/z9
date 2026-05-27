@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-28。
-- 当前阶段：v0.3 后续优化 P3 第六轮执行阶段。
-- 最新完成：`PV03-P3-17C release preflight browser smoke`，P3 第六轮 `PV03-P3-17A-C` 已全部完成。
+- 当前阶段：v0.3 后续优化 P3 第七轮执行阶段。
+- 最新完成：P3 第七轮执行设计；确定优先推进 cloud runner no-upload handshake。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：没有已策划但未完成的 P3 第六轮编号任务。
-- 下一步建议：先复盘第七轮方向；候选为 cloud runner no-upload handshake 或 Run Details / audit export 复盘质量。
+- 当前剩余：P3 第七轮 `PV03-P3-18A-C` 尚未实现。
+- 下一步建议：执行 `PV03-P3-18A cloud provider handshake contract`，先固定 no-upload handshake 契约。
 
 ## 当前计划进度
 
@@ -50,6 +50,23 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - P3 第七轮执行设计
+#### Completed
+- 新增 `docs/P3_SEVENTH_ROUND_DESIGN.md`，把第七轮收敛为 `PV03-P3-18A-C Cloud runner no-upload handshake`。
+- 明确本轮仍不连接真实 cloud provider，不上传仓库、文件内容、diff、shell 输出、审计包或凭据，不执行远端任务。
+- 更新 `docs/INDEX.md` 和 `docs/POST_V0_3_OPTIMIZATION_PLAN.md`，把当前入口从第六轮收口切到第七轮执行设计，并把下一步建议收敛到 `PV03-P3-18A cloud provider handshake contract`。
+
+#### Verification
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+
+#### Current position
+- P3 第一轮到第六轮编号项已全部完成；P3 第七轮设计已完成。
+- 第七轮剩余编号切片为 `PV03-P3-18A-C`，下一步建议先做 `PV03-P3-18A cloud provider handshake contract`。
+
+#### Secret handling
+- 本轮只新增中文计划文档和索引/进度记录，不记录真实 API key、token、cookie、Bearer value、private value 或环境变量值。
 
 ### 2026-05-28 - PV03-P3-17C release preflight browser smoke
 #### Completed
