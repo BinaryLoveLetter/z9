@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-28。
-- 当前阶段：v0.3 后续优化 P3 第五轮规划阶段。
-- 最新完成：`PV03-P3-15C` cloud blocked audit hardening；blocked 原因已进入 Run Details 数据源 final report 和 audit export。
+- 当前阶段：v0.3 后续优化 P3 长期方向复盘阶段。
+- 最新完成：P3 长期方向复盘；明确前五轮编号项已全部完成，并给出第六轮候选方向。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第五轮编号项已全部完成。
-- 下一步建议：先复盘剩余长期方向，再决定是否进入 P3 第六轮设计。
+- 当前剩余：没有已策划但未完成的 P3 编号任务。
+- 下一步建议：优先进入 P3 第六轮候选 A：Release/Health preflight UI 消费；如要推进 cloud runner，则选择 no-upload handshake 方向。
 
 ## 当前计划进度
 
@@ -50,6 +50,24 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - P3 长期方向复盘
+#### Completed
+- 新增 `docs/P3_LONG_TERM_REVIEW.md`，复盘 P3 第一轮到第五轮完成状态和剩余长期风险。
+- 结论：当前没有已策划但未完成的 P3 编号任务；真实 cloud runner 仍不应直接接入，local runner 仍不建议默认启用。
+- 给出第六轮候选方向：Release/Health preflight UI 消费、cloud runner no-upload handshake、Run Details / audit export 复盘质量。
+- 推荐优先选择 Release/Health preflight UI 消费，因为后端 summary 已完成、风险低、能降低用户理解成本。
+
+#### Verification
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+
+#### Current position
+- P3 第一轮到第五轮编号项已全部完成；当前处于第六轮候选方向选择前的复盘点。
+- 下一步建议做 P3 第六轮执行设计，优先拆 `PV03-P3-17A-C Release/Health preflight UI 消费`。
+
+#### Secret handling
+- 本轮只新增中文复盘文档和索引，不记录真实 API key、token、cookie、Bearer value、private value 或环境变量值。
 
 ### 2026-05-28 - PV03-P3-15C cloud blocked audit hardening
 #### Completed
