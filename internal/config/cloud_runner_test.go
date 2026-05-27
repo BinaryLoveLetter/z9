@@ -57,6 +57,55 @@ func TestCloudRunnerMissingReasons(t *testing.T) {
 	}
 }
 
+func TestCloudRunnerReadinessSkippedWhenDisabled(t *testing.T) {
+	gate := CloudRunnerReadiness(CloudRunnerConfig{}, nil)
+
+	if gate.Status != "skipped" || gate.RemoteWrite {
+		t.Fatalf("disabled readiness gate = %#v", gate)
+	}
+	if !hasCloudRunnerReason(gate.Missing, "cloud_runner_disabled") {
+		t.Fatalf("disabled gate should explain skipped reason: %#v", gate.Missing)
+	}
+}
+
+func TestCloudRunnerReadinessBlockedWhenRequiredEnvMissing(t *testing.T) {
+	gate := CloudRunnerReadiness(CloudRunnerConfig{
+		Enabled:           true,
+		Provider:          "alaric-cloud",
+		Endpoint:          "https://cloud.example.invalid",
+		WorkspaceTemplate: "go-ci",
+		Timeout:           "20m",
+		NetworkPolicy:     CloudNetworkPolicyAllowlist,
+		RequiredEnv:       []string{"ALARIC_CLOUD_TOKEN"},
+	}, func(name string) bool { return false })
+
+	if gate.Status != "blocked" || gate.PermissionStatus != "missing_required_env" || gate.RemoteWrite {
+		t.Fatalf("missing env readiness gate = %#v", gate)
+	}
+	if !hasCloudRunnerReason(gate.Missing, "missing_env:ALARIC_CLOUD_TOKEN") {
+		t.Fatalf("missing env reason not preserved: %#v", gate.Missing)
+	}
+}
+
+func TestCloudRunnerReadinessReadyKeepsRemoteWriteFalse(t *testing.T) {
+	gate := CloudRunnerReadiness(CloudRunnerConfig{
+		Enabled:           true,
+		Provider:          "alaric-cloud",
+		Endpoint:          "https://cloud.example.invalid",
+		WorkspaceTemplate: "go-ci",
+		Timeout:           "20m",
+		NetworkPolicy:     CloudNetworkPolicyRestricted,
+		RequiredEnv:       []string{"ALARIC_CLOUD_TOKEN"},
+	}, func(name string) bool { return name == "ALARIC_CLOUD_TOKEN" })
+
+	if gate.Status != "ready" || gate.PermissionStatus != "required_env_present" || gate.RemoteWrite {
+		t.Fatalf("ready gate mismatch: %#v", gate)
+	}
+	if len(gate.Missing) != 0 {
+		t.Fatalf("ready gate should have no missing reasons: %#v", gate.Missing)
+	}
+}
+
 func hasCloudRunnerReason(reasons []string, want string) bool {
 	for _, reason := range reasons {
 		if reason == want {

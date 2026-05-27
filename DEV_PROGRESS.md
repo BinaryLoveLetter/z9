@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-28。
 - 当前阶段：v0.3 后续优化 P3 第五轮规划阶段。
-- 最新完成：`PV03-P3-14C` release preflight 文档对齐；当前最小验收文档已说明 preflight summary 字段、失败处理和非阻塞条件。
+- 最新完成：`PV03-P3-15A` cloud runner readiness gate；新增本地只读 gate，能给出 ready/blocked/skipped 且保持 `remote_write=false`。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第五轮计划项 `PV03-P3-15A-C`。
-- 下一步建议：进入 `PV03-P3-15A cloud runner readiness gate`，在真实 cloud runner 接入前补齐本地只读门禁。
+- 当前剩余：P3 第五轮计划项 `PV03-P3-15B-C`。
+- 下一步建议：进入 `PV03-P3-15B cloud adapter contract design`，先定义真实接入前的 adapter 边界，不实现 provider 调用。
 
 ## 当前计划进度
 
@@ -50,6 +50,24 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - PV03-P3-15A cloud runner readiness gate
+#### Completed
+- `internal/config` 新增 `CloudRunnerReadinessGate` 和 `CloudRunnerReadiness`，基于 `cloud_runner` 元信息、required env name 存在性、network policy、workspace template 和 timeout 生成本地只读 ready/blocked/skipped 判断。
+- readiness gate 始终保持 `remote_write=false`，只返回 provider、endpoint、workspace template、timeout、network policy、required env names、missing reasons、permission status 和下一步动作。
+- 新增测试覆盖 disabled skipped、缺少 required env blocked、配置完整 ready，并确认不记录环境变量值。
+
+#### Verification
+- `go test -count=1 ./internal/config ./internal/app -run "Test.*Cloud.*(Ready|Gate|Runner)|TestCloudRunnerReadiness"`
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+
+#### Current position
+- P3 第五轮 release preflight 汇总已收口，cloud runner 接入前门禁完成第一步；剩余编号切片为 `PV03-P3-15B-C`。
+- 下一步建议做 `PV03-P3-15B cloud adapter contract design`。
+
+#### Secret handling
+- 本轮只记录 cloud runner 元信息和环境变量名是否存在，不记录真实 API key、token、cookie、Bearer value、private value 或环境变量值。
 
 ### 2026-05-28 - PV03-P3-14C release preflight 文档对齐
 #### Completed

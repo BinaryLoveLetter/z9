@@ -25,6 +25,20 @@ type CloudRunnerConfig struct {
 	RequiredEnv       []string `json:"required_env,omitempty" toml:"required_env"`
 }
 
+type CloudRunnerReadinessGate struct {
+	Status            string   `json:"status"`
+	RemoteWrite       bool     `json:"remote_write"`
+	Provider          string   `json:"provider,omitempty"`
+	Endpoint          string   `json:"endpoint,omitempty"`
+	WorkspaceTemplate string   `json:"workspace_template,omitempty"`
+	Timeout           string   `json:"timeout,omitempty"`
+	NetworkPolicy     string   `json:"network_policy,omitempty"`
+	RequiredEnv       []string `json:"required_env,omitempty"`
+	Missing           []string `json:"missing,omitempty"`
+	PermissionStatus  string   `json:"permission_status,omitempty"`
+	NextAction        string   `json:"next_action,omitempty"`
+}
+
 func DefaultCloudRunnerConfig() CloudRunnerConfig {
 	return CloudRunnerConfig{
 		Enabled:       false,
@@ -101,6 +115,48 @@ func CloudRunnerMissingReasons(in CloudRunnerConfig) []string {
 	return reasons
 }
 
+func CloudRunnerReadiness(in CloudRunnerConfig, envPresent func(string) bool) CloudRunnerReadinessGate {
+	cfg := NormalizeCloudRunnerConfig(in)
+	gate := CloudRunnerReadinessGate{
+		Status:            "skipped",
+		RemoteWrite:       false,
+		Provider:          cfg.Provider,
+		Endpoint:          cfg.Endpoint,
+		WorkspaceTemplate: cfg.WorkspaceTemplate,
+		Timeout:           cfg.Timeout,
+		NetworkPolicy:     cfg.NetworkPolicy,
+		RequiredEnv:       append([]string(nil), cfg.RequiredEnv...),
+		PermissionStatus:  "not_required",
+		NextAction:        "keep local runner; enable cloud_runner only after the readiness gate is ready",
+	}
+	missing := CloudRunnerMissingReasons(cfg)
+	if cfg.Enabled && len(cfg.RequiredEnv) > 0 {
+		missingEnv := missingCloudRunnerEnvNames(cfg.RequiredEnv, envPresent)
+		if len(missingEnv) > 0 {
+			missing = append(missing, missingEnv...)
+			gate.PermissionStatus = "missing_required_env"
+		} else {
+			gate.PermissionStatus = "required_env_present"
+		}
+	}
+	if cfg.Enabled && gate.PermissionStatus == "not_required" {
+		gate.PermissionStatus = "metadata_only"
+	}
+	gate.Missing = uniqueCloudRunnerReasons(missing)
+	switch {
+	case !cfg.Enabled:
+		gate.Status = "skipped"
+		gate.NextAction = "keep local execution or explicitly configure cloud_runner metadata"
+	case len(gate.Missing) > 0:
+		gate.Status = "blocked"
+		gate.NextAction = "complete cloud_runner metadata and required environment variable names before cloud dry-run"
+	default:
+		gate.Status = "ready"
+		gate.NextAction = "cloud runner metadata is ready for adapter contract review; remote execution remains disabled"
+	}
+	return gate
+}
+
 func safeCloudRunnerString(value string) string {
 	value = strings.TrimSpace(value)
 	if value == "" {
@@ -125,6 +181,37 @@ func normalizeCloudRunnerEnvNames(values []string) []string {
 			continue
 		}
 		seen[key] = struct{}{}
+		out = append(out, value)
+	}
+	return out
+}
+
+func missingCloudRunnerEnvNames(names []string, envPresent func(string) bool) []string {
+	out := []string{}
+	for _, name := range names {
+		name = strings.TrimSpace(name)
+		if name == "" {
+			continue
+		}
+		if envPresent == nil || !envPresent(name) {
+			out = append(out, "missing_env:"+name)
+		}
+	}
+	return out
+}
+
+func uniqueCloudRunnerReasons(values []string) []string {
+	seen := map[string]struct{}{}
+	out := []string{}
+	for _, value := range values {
+		value = strings.TrimSpace(value)
+		if value == "" {
+			continue
+		}
+		if _, ok := seen[value]; ok {
+			continue
+		}
+		seen[value] = struct{}{}
 		out = append(out, value)
 	}
 	return out
