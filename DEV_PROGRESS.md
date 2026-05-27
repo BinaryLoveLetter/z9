@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-28。
 - 当前阶段：v0.3 后续优化 P3 第八轮执行阶段。
-- 最新完成：`PV03-P3-19A audit summary priority order`，audit export 的 `delivery_summary` 已补充有序复盘字段、cloud 状态和 handshake 摘要。
+- 最新完成：`PV03-P3-19B Run Details blocked reasons grouping`，Run Details 交付摘要已按 validation、evidence、runner、cloud 和 handshake 分组展示阻断原因。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第八轮剩余 `PV03-P3-19B Run Details blocked reasons grouping`、`PV03-P3-19C audit export compatibility fixture`。
-- 下一步建议：做 `PV03-P3-19B Run Details blocked reasons grouping`，把 validation、evidence、runner、cloud 和 handshake 阻断原因分组。
+- 当前剩余：P3 第八轮剩余 `PV03-P3-19C audit export compatibility fixture`。
+- 下一步建议：做 `PV03-P3-19C audit export compatibility fixture`，确认新增复盘字段不会破坏旧审计导出关键字段。
 
 ## 当前计划进度
 
@@ -50,6 +50,22 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - PV03-P3-19B Run Details blocked reasons grouping
+#### Completed
+- `frontend/src/components/inspector/EventsTab.tsx` 的 Run Details 交付摘要新增阻断原因分组，按 validation、evidence、runner、cloud 和 handshake 展示可读原因。
+- 前端 final report 类型补充脱敏 `cloud_runner` 审计字段，并展示 evidence、cloud 和 handshake 状态标签。
+- 补充中英文 i18n key：blocked reasons、evidence、cloud、handshake。
+#### Verification
+- `npm run lint`
+- `npm run build`
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+#### Current position
+- P3 第八轮 `PV03-P3-19A-B` 已完成第一版；剩余编号切片为 `PV03-P3-19C`。
+- 下一步建议做 `PV03-P3-19C audit export compatibility fixture`。
+#### Secret handling
+- 本轮只展示已有脱敏 Run Details 审计字段，不记录真实 API key、token、cookie、Bearer value、private value、完整 shell 输出或环境变量值。
 
 ### 2026-05-28 - PV03-P3-19A audit summary priority order
 #### Completed

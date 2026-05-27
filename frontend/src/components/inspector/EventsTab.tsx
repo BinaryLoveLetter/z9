@@ -85,6 +85,7 @@ interface FinalReportData {
   policy_snapshot?: PolicySnapshotData
   runner_environment?: RunnerEnvironmentData
   runner_plan?: RunnerPlanData
+  cloud_runner?: CloudRunnerAuditData
   evidence_gate?: {
     status?: string
     missing?: string[]
@@ -103,10 +104,34 @@ interface FinalReportData {
 interface DeliverySummaryData {
   overall_status?: string
   validation_status?: string
+  evidence_status?: string
   diff_files?: number
   runner_mode?: string
+  cloud_status?: string
+  cloud_readiness_gate?: string
+  handshake_status?: string
+  handshake_reason?: string
   missing_evidence?: string[]
+  blocked_reason_groups?: BlockedReasonGroup[]
   recommended_next_action?: string
+}
+
+interface BlockedReasonGroup {
+  id: string
+  label: string
+  items: string[]
+}
+
+interface CloudRunnerAuditData {
+  status?: string
+  readiness_gate?: string
+  missing?: string[]
+  blocked_reasons?: string[]
+  next_action?: string
+  handshake_status?: string
+  handshake_reason?: string
+  handshake_message?: string
+  handshake_next_action?: string
 }
 
 interface PolicySnapshotData {
@@ -598,9 +623,24 @@ function RunDetailsCard({ run, sessionId, t, expanded, onToggle }: { run: RunDet
                     {t('events.validation')}: {validationLabel(deliverySummary.validation_status, t)}
                   </span>
                 )}
+                {deliverySummary.evidence_status && (
+                  <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: statusColor(deliverySummary.evidence_status) }}>
+                    {t('events.evidence')}: {deliverySummary.evidence_status}
+                  </span>
+                )}
                 {deliverySummary.runner_mode && (
                   <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: 'var(--text2)' }}>
                     {t('events.runnerMode')}: {deliverySummary.runner_mode}
+                  </span>
+                )}
+                {deliverySummary.cloud_status && (
+                  <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: statusColor(deliverySummary.cloud_status) }}>
+                    {t('events.cloud')}: {deliverySummary.cloud_status}
+                  </span>
+                )}
+                {deliverySummary.handshake_status && (
+                  <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: statusColor(deliverySummary.handshake_status) }}>
+                    {t('events.handshake')}: {deliverySummary.handshake_status}
                   </span>
                 )}
                 {typeof deliverySummary.diff_files === 'number' && (
@@ -612,6 +652,25 @@ function RunDetailsCard({ run, sessionId, t, expanded, onToggle }: { run: RunDet
               {(deliverySummary.missing_evidence || []).length > 0 && (
                 <div className="leading-relaxed break-words" style={{ color: 'var(--orange)' }}>
                   {t('events.missingEvidence')}: {(deliverySummary.missing_evidence || []).join(', ')}
+                </div>
+              )}
+              {(deliverySummary.blocked_reason_groups || []).length > 0 && (
+                <div className="space-y-1">
+                  <div style={{ color: 'var(--text)' }}>{t('events.blockedReasons')}</div>
+                  {(deliverySummary.blocked_reason_groups || []).map((group) => (
+                    <div key={group.id} className="flex items-start gap-1.5">
+                      <span className="shrink-0 rounded px-1 py-0.5" style={{ background: 'var(--bg2)', color: 'var(--text2)', fontSize: '10px' }}>
+                        {group.label}
+                      </span>
+                      <div className="flex flex-wrap gap-1 min-w-0">
+                        {group.items.map((item) => (
+                          <span key={item} className="rounded px-1.5 py-0.5 break-words" style={{ background: 'var(--bg2)', color: 'var(--orange)' }}>
+                            {item}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  ))}
                 </div>
               )}
               {deliverySummary.recommended_next_action && (
@@ -1000,17 +1059,58 @@ function runContextGroups(report: FinalReportData | undefined, t: Translate) {
 function buildDeliverySummary(report: FinalReportData | undefined, diffSummary: RunDiffSummaryFile[] | undefined, t: Translate): DeliverySummaryData | null {
   if (!report) return null
   const validationStatus = report.validation?.status
+  const evidenceStatus = report.evidence_gate?.status
   const missingEvidence = evidenceGateMissing(report)
   const runnerMode = report.runner_plan?.execution_mode
+  const cloudRunner = report.cloud_runner
   const summary: DeliverySummaryData = {
     overall_status: deliveryOverallStatus(report.status, validationStatus, missingEvidence),
     validation_status: validationStatus,
+    evidence_status: evidenceStatus,
     diff_files: diffSummary?.length || report.changed_files?.length || 0,
     runner_mode: runnerMode,
+    cloud_status: cloudRunner?.status,
+    cloud_readiness_gate: cloudRunner?.readiness_gate,
+    handshake_status: cloudRunner?.handshake_status,
+    handshake_reason: cloudRunner?.handshake_reason,
     missing_evidence: missingEvidence,
+    blocked_reason_groups: buildBlockedReasonGroups(report, t),
     recommended_next_action: deliveryNextAction(report.status, validationStatus, missingEvidence, t),
   }
   return summary
+}
+
+function buildBlockedReasonGroups(report: FinalReportData, t: Translate): BlockedReasonGroup[] {
+  const groups: BlockedReasonGroup[] = []
+  const validationItems = validationBlockedReasons(report)
+  if (validationItems.length > 0) groups.push({ id: 'validation', label: t('events.validation'), items: validationItems })
+  const evidenceItems = evidenceGateMissing(report)
+  if (evidenceItems.length > 0) groups.push({ id: 'evidence', label: t('events.evidence'), items: evidenceItems })
+  const runnerItems = compactStrings([report.runner_plan?.fallback_reason || ''])
+  if (runnerItems.length > 0) groups.push({ id: 'runner', label: t('events.runner'), items: runnerItems })
+  const cloud = report.cloud_runner
+  const cloudItems = uniqueDisplayStrings([
+    ...stringArray(cloud?.blocked_reasons),
+    ...stringArray(cloud?.missing),
+    cloud?.readiness_gate === 'blocked' ? cloud?.next_action || '' : '',
+  ])
+  if (cloudItems.length > 0) groups.push({ id: 'cloud', label: t('events.cloud'), items: cloudItems })
+  const handshakeItems = compactStrings([cloud?.handshake_reason || '', cloud?.handshake_message || '', cloud?.handshake_next_action || ''])
+  if (handshakeItems.length > 0) groups.push({ id: 'handshake', label: t('events.handshake'), items: uniqueDisplayStrings(handshakeItems) })
+  return groups
+}
+
+function validationBlockedReasons(report: FinalReportData): string[] {
+  const validation = report.validation
+  if (!validation) return []
+  const status = (validation.status || '').trim().toLowerCase()
+  const items = compactStrings([status === 'failed' || status === 'not_run' || status === 'skipped' ? validation.message || '' : ''])
+  for (const result of validation.results || []) {
+    const resultStatus = (result.status || '').trim().toLowerCase()
+    if (resultStatus !== 'failed' && resultStatus !== 'skipped') continue
+    items.push(compactStrings([result.title || result.id || '', result.summary || '']).join(': '))
+  }
+  return uniqueDisplayStrings(items)
 }
 
 function evidenceGateMissing(report: FinalReportData): string[] {
@@ -1019,6 +1119,23 @@ function evidenceGateMissing(report: FinalReportData): string[] {
     return missing.map((item) => stringValue(item)).filter(Boolean).slice(0, 20)
   }
   return []
+}
+
+function stringArray(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return []
+  return raw.map((item) => stringValue(item)).filter(Boolean).slice(0, 20)
+}
+
+function uniqueDisplayStrings(values: string[]) {
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const raw of values) {
+    const value = raw.trim()
+    if (!value || seen.has(value)) continue
+    seen.add(value)
+    out.push(value)
+  }
+  return out
 }
 
 function deliveryOverallStatus(reportStatus: string | undefined, validationStatus: string | undefined, missingEvidence: string[]) {
