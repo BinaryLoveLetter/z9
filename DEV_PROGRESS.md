@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-28。
 - 当前阶段：v0.3 后续优化 P3 第六轮执行阶段。
-- 最新完成：P3 第六轮执行设计；确定优先推进 Release/Health preflight UI 消费。
+- 最新完成：`PV03-P3-17A preflight summary UI readout`。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第六轮 `PV03-P3-17A-C` 尚未实现。
-- 下一步建议：执行 `PV03-P3-17A preflight summary UI readout`，先把后端 `preflight` summary 接到现有 Health/Release 面板。
+- 当前剩余：P3 第六轮 `PV03-P3-17B-C` 尚未实现。
+- 下一步建议：执行 `PV03-P3-17B preflight summary empty/running states`，细化空状态、运行中和 blocked/skipped 文案。
 
 ## 当前计划进度
 
@@ -50,6 +50,26 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - PV03-P3-17A preflight summary UI readout
+#### Completed
+- 前端 release 类型新增 `ReleasePreflightSummary`、失败项和检查状态声明，`/api/release/checklist` 响应类型开始声明 `preflight`。
+- `useHealthStatus` 会保存 GET、同步 POST 和异步 job poll 返回的 preflight summary，并传入现有 Release 面板。
+- Release 面板新增克制的 Preflight 摘要区，展示 overall、required、checklist、local runner、cloud runner、secret scan、失败项数量和 recommended next action；不展示原始 JSON、凭据或完整命令输出。
+- 补充中英文 i18n 文案，保持 Health/Release 现有入口，不新增平行页面或发布动作。
+
+#### Verification
+- `npm run lint`
+- `npm run build`
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+
+#### Current position
+- P3 第六轮 `PV03-P3-17A` 已完成第一版；剩余编号切片为 `PV03-P3-17B-C`。
+- 下一步建议做 `PV03-P3-17B preflight summary empty/running states`。
+
+#### Secret handling
+- 本轮只消费后端脱敏 preflight summary 和状态元信息，不记录真实 API key、token、cookie、Bearer value、private value 或环境变量值。
 
 ### 2026-05-28 - P3 第六轮执行设计
 #### Completed

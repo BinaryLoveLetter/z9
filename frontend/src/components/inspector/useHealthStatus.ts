@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../../services/api'
 import { useSessionStore } from '../../store/sessionStore'
-import type { ReleaseChecklistResponse, ReleaseRun } from '../../types/release'
+import type { ReleaseChecklistResponse, ReleasePreflightSummary, ReleaseRun } from '../../types/release'
 import type { HealthCost, HealthData, UseHealthStatusResult } from './healthTypes'
 
 const RELEASE_POLL_MS = 1500
@@ -11,6 +11,7 @@ export function useHealthStatus(): UseHealthStatusResult {
   const [loading, setLoading] = useState(false)
   const [cost, setCost] = useState<HealthCost>({ session: 0, today: 0, month: 0 })
   const [releaseRuns, setReleaseRuns] = useState<ReleaseRun[]>([])
+  const [releasePreflight, setReleasePreflight] = useState<ReleasePreflightSummary | null>(null)
   const [releaseRunning, setReleaseRunning] = useState('')
   const sid = useSessionStore((s) => s.currentSessionId) || ''
 
@@ -25,7 +26,10 @@ export function useHealthStatus(): UseHealthStatusResult {
           : Promise.resolve(null),
       ])
       if (status) setData(status)
-      if (release) setReleaseRuns(release.checklist?.runs || [])
+      if (release) {
+        setReleaseRuns(release.checklist?.runs || [])
+        setReleasePreflight(release.preflight || null)
+      }
       if (usage) setCost({ session: usage.session_cost || 0, today: usage.today_cost || 0, month: usage.month_cost || 0 })
     } finally {
       setLoading(false)
@@ -50,6 +54,7 @@ export function useHealthStatus(): UseHealthStatusResult {
       const result = await api.get<ReleaseChecklistResponse>(`/release/checklist?job_id=${encodeURIComponent(jobId)}`)
       const nextRuns = result.checklist?.runs || []
       if (nextRuns.length > 0) setReleaseRuns(nextRuns)
+      if (result.preflight) setReleasePreflight(result.preflight)
       if (result.status !== 'running') {
         active = false
       }
@@ -63,6 +68,7 @@ export function useHealthStatus(): UseHealthStatusResult {
       const payload = ids ? { ids } : { ids: releaseRuns.map((r) => r.definition.id), async: true }
       const result = await api.post<ReleaseChecklistResponse>('/release/checklist', payload)
       const nextRuns = result.checklist?.runs || []
+      if (result.preflight) setReleasePreflight(result.preflight)
       if (ids?.length === 1) {
         const id = ids[0]
         const next = nextRuns.find((run) => run.definition.id === id)
@@ -87,6 +93,7 @@ export function useHealthStatus(): UseHealthStatusResult {
     loading,
     cost,
     releaseRuns,
+    releasePreflight,
     releaseRunning,
     runReleaseChecks,
   }

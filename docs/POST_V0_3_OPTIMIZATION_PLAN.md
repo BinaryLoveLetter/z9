@@ -89,4 +89,4 @@ P0 不是新功能，而是后续每轮优化前后的固定约束。
 
 ## 下一步建议
 
-当前统一 backlog 中 P1/P2 项已经收口，P3 第一轮到第五轮编号项已完成。长期方向复盘见 [`P3_LONG_TERM_REVIEW.md`](P3_LONG_TERM_REVIEW.md)，第六轮执行设计见 [`P3_SIXTH_ROUND_DESIGN.md`](P3_SIXTH_ROUND_DESIGN.md)。下一步建议优先执行 `PV03-P3-17A preflight summary UI readout`，把后端已返回的 release preflight summary 接到现有 Health/Release 面板。
+当前统一 backlog 中 P1/P2 项已经收口，P3 第一轮到第五轮编号项已完成。长期方向复盘见 [`P3_LONG_TERM_REVIEW.md`](P3_LONG_TERM_REVIEW.md)，第六轮执行设计见 [`P3_SIXTH_ROUND_DESIGN.md`](P3_SIXTH_ROUND_DESIGN.md)。`PV03-P3-17A preflight summary UI readout` 已完成第一版；下一步建议执行 `PV03-P3-17B preflight summary empty/running states`，细化空状态、运行中和 blocked/skipped 文案。

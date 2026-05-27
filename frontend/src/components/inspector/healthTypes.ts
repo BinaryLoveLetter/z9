@@ -1,4 +1,4 @@
-import type { ReleaseRun } from '../../types/release'
+import type { ReleasePreflightSummary, ReleaseRun } from '../../types/release'
 
 export interface HealthData {
   lsp?: { error_count: number; warning_count: number; active_servers: number }
@@ -89,6 +89,7 @@ export interface UseHealthStatusResult {
   loading: boolean
   cost: HealthCost
   releaseRuns: ReleaseRun[]
+  releasePreflight: ReleasePreflightSummary | null
   releaseRunning: string
   runReleaseChecks: (ids?: string[]) => Promise<void>
 }

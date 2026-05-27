@@ -17,6 +17,7 @@ export default function HealthTab() {
     loading,
     cost,
     releaseRuns,
+    releasePreflight,
     releaseRunning,
     runReleaseChecks,
   } = useHealthStatus()
@@ -92,6 +93,7 @@ export default function HealthTab() {
 
       <ReleaseChecklistPanel
         runs={releaseRuns}
+        preflight={releasePreflight}
         runningId={releaseRunning}
         onRunAll={() => runReleaseChecks()}
         onRunOne={(id) => runReleaseChecks([id])}

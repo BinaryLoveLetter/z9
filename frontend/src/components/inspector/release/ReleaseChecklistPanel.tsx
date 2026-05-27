@@ -1,10 +1,11 @@
-import { CheckCircle, Clock, Play, Rocket, XCircle } from 'lucide-react'
+import { AlertTriangle, CheckCircle, Clock, Play, Rocket, Server, ShieldCheck, XCircle } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useTranslation, type Locale, type TranslationKey } from '../../../i18n'
-import type { ReleaseRun, ReleaseStatus } from '../../../types/release'
+import type { ReleasePreflightCheckStatus, ReleasePreflightSummary, ReleaseRun, ReleaseStatus } from '../../../types/release'
 
 interface ReleaseChecklistPanelProps {
   runs: ReleaseRun[]
+  preflight: ReleasePreflightSummary | null
   runningId: string
   onRunAll: () => void
   onRunOne: (id: string) => void
@@ -12,7 +13,7 @@ interface ReleaseChecklistPanelProps {
 
 type Translate = (key: TranslationKey, fallback?: string) => string
 
-export default function ReleaseChecklistPanel({ runs, runningId, onRunAll, onRunOne }: ReleaseChecklistPanelProps) {
+export default function ReleaseChecklistPanel({ runs, preflight, runningId, onRunAll, onRunOne }: ReleaseChecklistPanelProps) {
   const { t, locale } = useTranslation()
   const counts = runs.reduce<Record<ReleaseStatus, number>>((acc, run) => {
     acc[run.status] += 1
@@ -51,6 +52,8 @@ export default function ReleaseChecklistPanel({ runs, runningId, onRunAll, onRun
         </div>
       </div>
 
+      {preflight && <PreflightSummaryPanel preflight={preflight} t={t} />}
+
       {failedRuns.length > 0 && (
         <div className="rounded p-2 space-y-1.5" style={{ background: 'var(--bg3)' }}>
           <div className="flex items-center gap-1.5 font-medium" style={{ color: 'var(--red)' }}>
@@ -84,6 +87,52 @@ export default function ReleaseChecklistPanel({ runs, runningId, onRunAll, onRun
               locale={locale}
               onRun={() => onRunOne(run.definition.id)}
             />
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function PreflightSummaryPanel({ preflight, t }: { preflight: ReleasePreflightSummary; t: Translate }) {
+  const { color, label, Icon } = preflightStatusMeta(preflight.overall_status, t)
+  const failed = preflight.failed || []
+  const cloudStatus = safeText(preflight.cloud_runner?.status)
+  const cloudGate = safeText(preflight.cloud_runner?.readiness_gate)
+  const cloudLabel = cloudGate || cloudStatus || t('release.preflight.unknown')
+  return (
+    <div className="rounded p-2 space-y-2" style={{ background: 'var(--bg3)' }}>
+      <div className="flex items-start gap-2">
+        <Icon size={13} style={{ color, marginTop: 1 }} />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center justify-between gap-2">
+            <span className="font-medium" style={{ color: 'var(--text)' }}>{t('release.preflight.title')}</span>
+            <span className="shrink-0" style={{ color, fontSize: 10 }}>{label}</span>
+          </div>
+          <div className="mt-0.5" style={{ color: 'var(--text2)', fontSize: 10 }}>
+            {preflight.recommended_next_action || t('release.preflight.noAction')}
+          </div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-2 gap-1.5">
+        <MiniStatus label={t('release.preflight.required')} value={statusLabel(preflight.required_status, t)} color={statusColor(preflight.required_status)} />
+        <MiniStatus label={t('release.preflight.checklist')} value={statusLabel(preflight.checklist_status, t)} color={statusColor(preflight.checklist_status)} />
+        <MiniStatus label={t('release.preflight.localRunner')} value={checkStatusLabel(preflight.local_runner, t)} color={statusColor(preflight.local_runner?.status)} />
+        <MiniStatus label={t('release.preflight.cloudRunner')} value={cloudLabel} color={statusColor(cloudStatus || cloudGate)} />
+        <MiniStatus label={t('release.preflight.secretScan')} value={checkStatusLabel(preflight.secret_scan, t)} color={statusColor(preflight.secret_scan?.status)} />
+        <MiniStatus label={t('release.preflight.failed')} value={String(failed.length)} color={failed.length > 0 ? 'var(--red)' : 'var(--green)'} />
+      </div>
+
+      {failed.length > 0 && (
+        <div className="space-y-1">
+          {failed.slice(0, 3).map((item) => (
+            <div key={item.id} className="rounded p-1.5" style={{ background: 'var(--bg)' }}>
+              <div className="truncate font-medium" style={{ color: 'var(--text)', fontSize: 11 }}>{item.title || item.id}</div>
+              <div className="truncate" style={{ color: 'var(--text2)', fontSize: 10 }}>
+                {item.summary || statusLabel(item.status, t)}
+              </div>
+            </div>
           ))}
         </div>
       )}
@@ -182,6 +231,15 @@ function CountBadge({ label, value, color = 'var(--text2)' }: { label: string; v
   )
 }
 
+function MiniStatus({ label, value, color }: { label: string; value: string; color: string }) {
+  return (
+    <div className="rounded p-1.5 min-w-0" style={{ background: 'var(--bg)' }}>
+      <div className="truncate" style={{ color: 'var(--text2)', fontSize: 10 }}>{label}</div>
+      <div className="truncate font-medium" style={{ color }}>{value}</div>
+    </div>
+  )
+}
+
 function releaseStatusMeta(status: ReleaseStatus, t: Translate): { color: string; label: string; Icon: LucideIcon } {
   switch (status) {
     case 'passed': return { color: 'var(--green)', label: t('release.passed'), Icon: CheckCircle }
@@ -190,4 +248,56 @@ function releaseStatusMeta(status: ReleaseStatus, t: Translate): { color: string
     case 'skipped': return { color: 'var(--text2)', label: t('release.skipped'), Icon: Clock }
     default: return { color: 'var(--text2)', label: t('release.pending'), Icon: Clock }
   }
+}
+
+function preflightStatusMeta(status: string, t: Translate): { color: string; label: string; Icon: LucideIcon } {
+  switch (status) {
+    case 'ready': return { color: 'var(--green)', label: t('release.preflight.ready'), Icon: ShieldCheck }
+    case 'blocked': return { color: 'var(--red)', label: t('release.preflight.blocked'), Icon: XCircle }
+    case 'running': return { color: 'var(--accent)', label: t('release.running'), Icon: Clock }
+    case 'review': return { color: 'var(--orange)', label: t('release.preflight.review'), Icon: AlertTriangle }
+    default: return { color: 'var(--text2)', label: statusLabel(status, t), Icon: Server }
+  }
+}
+
+function checkStatusLabel(check: ReleasePreflightCheckStatus | undefined, t: Translate): string {
+  return statusLabel(check?.status || 'unknown', t)
+}
+
+function statusLabel(status: string, t: Translate): string {
+  switch (status) {
+    case 'ready': return t('release.preflight.ready')
+    case 'blocked': return t('release.preflight.blocked')
+    case 'review': return t('release.preflight.review')
+    case 'passed': return t('release.passed')
+    case 'failed': return t('release.failed')
+    case 'running': return t('release.running')
+    case 'pending': return t('release.pending')
+    case 'skipped': return t('release.skipped')
+    case 'missing': return t('release.preflight.missing')
+    default: return status || t('release.preflight.unknown')
+  }
+}
+
+function statusColor(status: string | undefined): string {
+  switch (status) {
+    case 'ready':
+    case 'passed':
+      return 'var(--green)'
+    case 'blocked':
+    case 'failed':
+    case 'missing':
+      return 'var(--red)'
+    case 'running':
+      return 'var(--accent)'
+    case 'pending':
+    case 'review':
+      return 'var(--orange)'
+    default:
+      return 'var(--text2)'
+  }
+}
+
+function safeText(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : ''
 }
