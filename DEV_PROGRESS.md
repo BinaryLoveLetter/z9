@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-28。
-- 当前阶段：v0.3 后续优化 P3 第三轮执行阶段。
-- 最新完成：`PV03-P3-09C` 前端失败复盘入口；Trigger History 对 failed/skipped 事件展示重试预览、原失败原因、retry dry-run 和确认重试。
+- 当前阶段：v0.3 后续优化 P3 第四轮规划阶段。
+- 最新完成：P3 第四轮执行设计；后续任务收束为 local runner 扩大灰度前验收、cloud runner 配置契约预览和 release 前最小验收入口。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第三轮计划项已完成。
-- 下一步建议：进入新一轮规划，先复盘 P3 第三轮并决定是否扩大 local runner 默认启用、接入 cloud runner 或整理 release 前验收清单。
+- 当前剩余：P3 第四轮计划项 `PV03-P3-11A-C`、`PV03-P3-12A-C`、`PV03-P3-13A-C`。
+- 下一步建议：进入 `PV03-P3-11A local runner preflight checklist`，先把 local runner 扩大灰度前的检查项固化。
 
 ## 当前计划进度
 
@@ -50,6 +50,22 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - P3 第四轮执行设计
+#### Completed
+- 新增 `docs/P3_FOURTH_ROUND_DESIGN.md`，把第四轮拆成三条主线：local runner 扩大灰度前验收、cloud runner 配置契约预览和 release 前最小验收入口。
+- 规划 `PV03-P3-11A-C`、`PV03-P3-12A-C` 和 `PV03-P3-13A-C`，每项都有完成标准、建议验证和暂不做边界。
+- 更新文档索引和统一 backlog 下一步建议，收敛到 `PV03-P3-11A local runner preflight checklist`。
+
+#### Verification
+- `git diff --check`
+
+#### Current position
+- P3 第三轮已完成；P3 第四轮已有可执行编号任务。
+- 下一步建议做 `PV03-P3-11A local runner preflight checklist`。
+
+#### Secret handling
+- 本轮只新增中文规划文档和索引，不记录真实 API key、token、cookie、Bearer value 或 private value。
 
 ### 2026-05-28 - PV03-P3-09C 前端失败复盘入口
 #### Completed
