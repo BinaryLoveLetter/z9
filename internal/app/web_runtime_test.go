@@ -16,6 +16,7 @@ import (
 	"github.com/alaric-ai/alaric/internal/config"
 	"github.com/alaric-ai/alaric/internal/db"
 	"github.com/alaric-ai/alaric/internal/harness"
+	"github.com/alaric-ai/alaric/internal/runner"
 	"github.com/alaric-ai/alaric/internal/types"
 )
 
@@ -420,6 +421,97 @@ func TestWebStepEventForHarness(t *testing.T) {
 	data := evt["data"].(map[string]any)
 	if data["status"] != "running" || !strings.Contains(fmt.Sprint(data["title"]), "go test ./...") {
 		t.Fatalf("unexpected step data: %#v", data)
+	}
+}
+
+func TestWebRunnerEventToSessionEventsMapsTaskRunStatuses(t *testing.T) {
+	created := time.Unix(1000, 0)
+	cases := []struct {
+		eventType runner.EventType
+		want      string
+	}{
+		{runner.EventPrepared, "planning"},
+		{runner.EventStarted, "executing"},
+		{runner.EventCompleted, "done"},
+		{runner.EventFailed, "failed"},
+	}
+	for _, tc := range cases {
+		t.Run(string(tc.eventType), func(t *testing.T) {
+			events := webRunnerEventToSessionEvents("session-1", runner.Event{
+				Type:      tc.eventType,
+				RunID:     "run-1",
+				Message:   "runner message",
+				CreatedAt: created,
+			})
+			if len(events) != 1 || events[0]["event"] != "task_run" {
+				t.Fatalf("expected task_run event, got %#v", events)
+			}
+			data, _ := events[0]["data"].(map[string]any)
+			if data["run_id"] != "run-1" || data["session_id"] != "session-1" || data["status"] != tc.want {
+				t.Fatalf("task_run data mismatch: %#v", data)
+			}
+			if data["runner_event"] != string(tc.eventType) || data["timestamp_ms"] != created.UnixMilli() {
+				t.Fatalf("runner metadata missing: %#v", data)
+			}
+		})
+	}
+}
+
+func TestWebRunnerEventToSessionEventsMapsArtifacts(t *testing.T) {
+	events := webRunnerEventToSessionEvents("session-1", runner.Event{
+		Type:  runner.EventArtifactReady,
+		RunID: "run-1",
+		Data: map[string]any{"artifact": runner.Artifact{
+			RunID:      "run-1",
+			Status:     runner.StatusCompleted,
+			Summary:    "changed files",
+			DiffStat:   "2 files changed",
+			DiffFiles:  []string{"internal/app/web.go", "frontend/src/App.tsx"},
+			TestOutput: "ok",
+			Worktree:   "C:/work/repo",
+		}},
+		CreatedAt: time.Unix(1000, 0),
+	})
+	if len(events) != 2 {
+		t.Fatalf("expected timeline and diff artifacts, got %#v", events)
+	}
+	timeline, _ := events[0]["data"].(map[string]any)
+	if timeline["artifact_type"] != "timeline" || timeline["run_id"] != "run-1" || timeline["session_id"] != "session-1" {
+		t.Fatalf("timeline artifact mismatch: %#v", timeline)
+	}
+	items, _ := timeline["items"].([]map[string]any)
+	if len(items) != 1 || items[0]["kind"] != "runner_artifact" || items[0]["status"] != "done" {
+		t.Fatalf("timeline items mismatch: %#v", timeline["items"])
+	}
+	diff, _ := events[1]["data"].(map[string]any)
+	if diff["artifact_type"] != "diff_summary" {
+		t.Fatalf("diff artifact mismatch: %#v", diff)
+	}
+	files, _ := diff["files"].([]map[string]any)
+	if len(files) != 2 || files[0]["path"] != "internal/app/web.go" || files[0]["source"] != "runner_artifact" {
+		t.Fatalf("diff files mismatch: %#v", diff["files"])
+	}
+}
+
+func TestWebRunnerEventToSessionEventsRedactsArtifactSecrets(t *testing.T) {
+	rawAPIKey := "sk" + "-1234567890abcdef"
+	events := webRunnerEventToSessionEvents("session-1", runner.Event{
+		Type:  runner.EventArtifactReady,
+		RunID: "run-1",
+		Data: map[string]any{"artifact": runner.Artifact{
+			RunID:        "run-1",
+			Status:       runner.StatusFailed,
+			Summary:      "failed with credential " + rawAPIKey,
+			ErrorMessage: "secret " + rawAPIKey,
+			DiffFiles:    []string{"secret-" + rawAPIKey + ".txt"},
+		}},
+	})
+	text := fmt.Sprintf("%#v", events)
+	if strings.Contains(text, rawAPIKey) {
+		t.Fatalf("runner event mapping leaked secret: %#v", events)
+	}
+	if !strings.Contains(text, "<redacted>") {
+		t.Fatalf("runner event mapping should redact secret: %#v", events)
 	}
 }
 

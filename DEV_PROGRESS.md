@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-27。
 - 当前阶段：v0.3 后续优化 P3 第二轮执行阶段。
-- 最新完成：`PV03-P3-07A` Web start runner plan；`/api/start` 现在会记录 runner plan，但默认仍走旧 harness。
+- 最新完成：`PV03-P3-07B` runner event 到 session event 映射；runner events 现在可转换为现有 `task_run` / `run_artifact` 兼容事件。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：第二轮还剩 `PV03-P3-07B-C`。
-- 下一步建议：进入 `PV03-P3-07B runner event 到 session event 映射`，先补兼容事件转换，再考虑 local runner 灰度执行。
+- 当前剩余：第二轮还剩 `PV03-P3-07C`。
+- 下一步建议：进入 `PV03-P3-07C local runner 灰度执行`，在内部开关下接入 `LocalRunner`，默认行为继续保持旧 harness。
 
 ## 当前计划进度
 
@@ -50,6 +50,24 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - PV03-P3-07B runner event 到 session event 映射
+#### Completed
+- 新增 runner event 兼容转换层，把 `prepared`、`started`、`completed`、`failed` 和 `cleanup` 转换为现有 `task_run` 事件。
+- `artifact_ready` 现在可转换为 `artifact_type=timeline`，并在存在 `diff_files` 时额外生成 `artifact_type=diff_summary`。
+- 转换层复用现有事件脱敏逻辑，保留 `session_id`、`run_id`、`timestamp_ms` 和 runner event 元信息，Run Details 不需要新协议即可消费。
+- 本切片只补映射 helper 和测试，不改变 `/api/start` 默认执行路径。
+
+#### Verification
+- `go test -count=1 ./internal/app -run "Test(WebRunnerEventToSessionEvents|HarnessEventToMap|WebRunTimeline|WebRunDiff|WebAuditExport)"`
+- `go test -count=1 ./internal/runner`
+
+#### Current position
+- `PV03-P3-07A-B` 已完成；Web start 已有 runner plan，runner event 也已有兼容 session event 映射。
+- 下一步建议做 `PV03-P3-07C local runner 灰度执行`。
+
+#### Secret handling
+- runner event 映射会通过现有脱敏逻辑处理 message、artifact summary、diff stat 和 diff file path，不记录真实 API key、token、cookie、Bearer value 或 private value。
 
 ### 2026-05-27 - PV03-P3-07A Web start runner plan
 #### Completed
