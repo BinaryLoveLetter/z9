@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-28。
 - 当前阶段：v0.3 后续优化 P3 第十三轮执行中。
-- 最新完成：`PV03-P3-24B action runner implementation`，`frontend-ui-smoke` 显式 action runner 已接入。
+- 最新完成：`PV03-P3-24C API / preflight compatibility`，可选 `frontend-ui-smoke` 不会阻断 required-only preflight。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第十三轮剩余 `PV03-P3-24C-D`。
-- 下一步建议：继续做 `PV03-P3-24C API / preflight compatibility`，确认可选 `frontend-ui-smoke` 不会被 required-only 聚合误判为阻断项。
+- 当前剩余：P3 第十三轮剩余 `PV03-P3-24D`。
+- 下一步建议：继续做 `PV03-P3-24D docs and progress closeout`，收口第十三轮。
 
 ## 当前计划进度
 
@@ -50,6 +50,25 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - PV03-P3-24C API / preflight compatibility
+#### Completed
+- 修正 release preflight next action 聚合逻辑：只有 required failure 才提示先修复必需 release check，optional failure 不再触发误导性阻断文案。
+- 补充 preflight summary 测试，覆盖 `frontend-ui-smoke` optional failure 时 `required_status=passed`、`checklist_status=failed`、`overall_status=ready`。
+- 补充 release checklist POST 测试，确认显式选择 `frontend-ui-smoke` 会传给 runner，但该项 `required=false`，失败时不阻断 required-only preflight。
+- 更新 `docs/P3_THIRTEENTH_ROUND_DESIGN.md` 和统一 backlog，把 24C 标记为已完成，并把下一步收敛到 `PV03-P3-24D docs and progress closeout`。
+
+#### Verification
+- `go test -count=1 ./internal/app -run "TestHandleReleaseChecklist|TestWebReleasePreflight"`
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+
+#### Current position
+- P3 第十三轮 `PV03-P3-24A-C` 已完成。
+- 第十三轮剩余编号切片为 `PV03-P3-24D`，下一步建议做 `PV03-P3-24D docs and progress closeout`。
+
+#### Secret handling
+- 本轮只运行 focused Go 单元测试，不运行真实 provider，不执行远端写入，不记录真实 API key、token、cookie、Bearer value、private value、环境变量值、完整命令输出或完整 diff。
 
 ### 2026-05-28 - PV03-P3-24B action runner implementation
 #### Completed

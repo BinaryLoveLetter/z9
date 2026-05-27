@@ -26,7 +26,7 @@ P3 第十一轮已经沉淀了 `npm run smoke:ui`、`npm run smoke:run-details` 
 |---|---|---|---|
 | PV03-P3-24A | checklist optional definition | 已完成。新增 `frontend-ui-smoke` optional action 定义，API GET 可见但不影响 required 状态 | `go test -count=1 ./internal/release ./internal/app -run "Test.*Checklist|TestHandleReleaseChecklistGetCoversCurrentPreflight"` |
 | PV03-P3-24B | action runner implementation | 已完成。用户显式选择 `frontend-ui-smoke` 时，按顺序运行 `smoke:ui`、`smoke:run-details`、`smoke:left-tree`，失败时给出可读归因并脱敏输出 | `go test -count=1 ./internal/release -run "TestRunnerFrontendUISmoke|TestRunnerRunsSelectedChecksAndSkipsOthers"` |
-| PV03-P3-24C | API / preflight compatibility | 确认 release checklist GET/POST、preflight summary 和 required-only 聚合不把该 optional 项当成阻断项 | `go test -count=1 ./internal/app -run "TestHandleReleaseChecklist|TestWebReleasePreflight"` |
+| PV03-P3-24C | API / preflight compatibility | 已完成。release checklist GET/POST、preflight summary 和 required-only 聚合不会把该 optional 项当成阻断项 | `go test -count=1 ./internal/app -run "TestHandleReleaseChecklist|TestWebReleasePreflight"` |
 | PV03-P3-24D | docs and progress closeout | 更新当前 release preflight 文档、计划和进度，说明运行条件、依赖和失败处理 | `git diff --check` |
 
 ## 暂不做
@@ -41,9 +41,9 @@ P3 第十一轮已经沉淀了 `npm run smoke:ui`、`npm run smoke:run-details` 
 
 1. `PV03-P3-24A`：已完成，optional checklist definition 已接入。
 2. `PV03-P3-24B`：已完成，显式 action runner 已接入。
-3. `PV03-P3-24C`：下一步补 API 和 preflight 聚合兼容测试。
-4. `PV03-P3-24D`：最后更新文档和进度。
+3. `PV03-P3-24C`：已完成，API 和 preflight 聚合兼容测试已补充。
+4. `PV03-P3-24D`：下一步更新文档和进度，收口第十三轮。
 
 ## 第一轮建议切片
 
-下一步做 `PV03-P3-24C API / preflight compatibility`。`PV03-P3-24A` 已新增 `frontend-ui-smoke` optional action 定义和 API 覆盖测试；`PV03-P3-24B` 已接入显式 action runner，该项仍不会随 required release checklist 自动执行。
+下一步做 `PV03-P3-24D docs and progress closeout`。`PV03-P3-24A` 已新增 `frontend-ui-smoke` optional action 定义和 API 覆盖测试；`PV03-P3-24B` 已接入显式 action runner；`PV03-P3-24C` 已确认 optional failure 不会阻断 required-only preflight。

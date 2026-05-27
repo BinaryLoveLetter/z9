@@ -48,6 +48,33 @@ func TestWebReleasePreflightSummaryBlocksOnRequiredFailure(t *testing.T) {
 	}
 }
 
+func TestWebReleasePreflightSummaryAllowsOptionalFrontendUISmokeFailure(t *testing.T) {
+	checklist := release.DefaultChecklist()
+	for i := range checklist.Runs {
+		if checklist.Runs[i].Definition.Required {
+			checklist.Runs[i].Status = release.StatusPassed
+			continue
+		}
+		checklist.Runs[i].Status = release.StatusSkipped
+		checklist.Runs[i].Summary = "not selected"
+	}
+	if !checklist.SetResult("frontend-ui-smoke", release.StatusFailed, "smoke failed", time.Millisecond, time.Now(), time.Now()) {
+		t.Fatal("frontend-ui-smoke missing from default checklist")
+	}
+
+	summary := webReleasePreflightSummaryFromChecklist(checklist, webCloudRunnerPlanForConfig(config.CloudRunnerConfig{}))
+
+	if summary.RequiredStatus != "passed" || summary.ChecklistStatus != "failed" || summary.OverallStatus != "ready" {
+		t.Fatalf("optional frontend smoke should not block required preflight: %#v", summary)
+	}
+	if len(summary.Failed) != 1 || summary.Failed[0].ID != "frontend-ui-smoke" || summary.Failed[0].Required {
+		t.Fatalf("optional failure not summarized correctly: %#v", summary.Failed)
+	}
+	if summary.RecommendedNextAction != "进入人工复核或发布前最小验收流程。" {
+		t.Fatalf("optional failure should not ask for required check repair: %#v", summary)
+	}
+}
+
 func TestWebReleasePreflightSummaryBlocksOnCloudRunnerBlocked(t *testing.T) {
 	checklist := release.DefaultChecklist()
 	for i := range checklist.Runs {

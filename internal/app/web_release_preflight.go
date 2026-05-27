@@ -148,7 +148,7 @@ func webReleasePreflightOverallStatus(summary webReleasePreflightSummary) string
 }
 
 func webReleasePreflightNextAction(summary webReleasePreflightSummary) string {
-	if len(summary.Failed) > 0 || summary.RequiredStatus == "failed" {
+	if webReleasePreflightHasRequiredFailure(summary.Failed) || summary.RequiredStatus == "failed" {
 		return "先修复失败的必需 release check，再重新运行 preflight。"
 	}
 	if summary.RequiredStatus == "running" {
@@ -161,4 +161,13 @@ func webReleasePreflightNextAction(summary webReleasePreflightSummary) string {
 		return "补齐 cloud runner 元信息或保持本地执行。"
 	}
 	return "进入人工复核或发布前最小验收流程。"
+}
+
+func webReleasePreflightHasRequiredFailure(failed []webReleasePreflightIssue) bool {
+	for _, item := range failed {
+		if item.Required {
+			return true
+		}
+	}
+	return false
 }

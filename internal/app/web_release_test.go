@@ -232,6 +232,78 @@ func TestHandleReleaseChecklistPostSelectedWebSmoke(t *testing.T) {
 	}
 }
 
+func TestHandleReleaseChecklistPostSelectedFrontendUISmokeStaysOptional(t *testing.T) {
+	var gotIDs []string
+	srv := &webServer{
+		app: &App{Config: &config.Config{WorkingDir: t.TempDir()}},
+		runRelease: func(workingDir, smokeBaseURL string, timeout time.Duration) webReleaseRunner {
+			return fakeReleaseRunner{
+				run: func(ctx context.Context, defs []release.Definition, ids ...string) release.Checklist {
+					gotIDs = append([]string(nil), ids...)
+					checklist := release.NewChecklist(defs)
+					for i := range checklist.Runs {
+						run := &checklist.Runs[i]
+						if run.Definition.Required {
+							run.Status = release.StatusPassed
+							run.Summary = "ok"
+							continue
+						}
+						run.Status = release.StatusSkipped
+						run.Summary = "not selected"
+					}
+					checklist.SetResult("frontend-ui-smoke", release.StatusFailed, "smoke failed", time.Millisecond, time.Now(), time.Now())
+					return checklist
+				},
+			}
+		},
+	}
+	body := bytes.NewBufferString(`{"ids":["frontend-ui-smoke"]}`)
+	req := httptest.NewRequest(http.MethodPost, "/api/release/checklist", body)
+	rr := httptest.NewRecorder()
+
+	srv.handleReleaseChecklist(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+	if len(gotIDs) != 1 || gotIDs[0] != "frontend-ui-smoke" {
+		t.Fatalf("frontend smoke id not passed to runner: %#v", gotIDs)
+	}
+	var got struct {
+		Checklist struct {
+			Runs []struct {
+				Definition struct {
+					ID       string `json:"id"`
+					Required bool   `json:"required"`
+				} `json:"definition"`
+				Status string `json:"status"`
+			} `json:"runs"`
+		} `json:"checklist"`
+		Preflight struct {
+			OverallStatus   string `json:"overall_status"`
+			ChecklistStatus string `json:"checklist_status"`
+			RequiredStatus  string `json:"required_status"`
+		} `json:"preflight"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	var smokeStatus string
+	var smokeRequired bool
+	for _, run := range got.Checklist.Runs {
+		if run.Definition.ID == "frontend-ui-smoke" {
+			smokeStatus = run.Status
+			smokeRequired = run.Definition.Required
+		}
+	}
+	if smokeStatus != string(release.StatusFailed) || smokeRequired {
+		t.Fatalf("expected optional frontend smoke failure, status=%q required=%t", smokeStatus, smokeRequired)
+	}
+	if got.Preflight.OverallStatus != "ready" || got.Preflight.RequiredStatus != "passed" || got.Preflight.ChecklistStatus != "failed" {
+		t.Fatalf("optional frontend smoke failure should not block required preflight: %#v", got.Preflight)
+	}
+}
+
 func TestNewTestHandlerLiveHTTPSmoke(t *testing.T) {
 	database, err := db.Connect(t.TempDir())
 	if err != nil {
