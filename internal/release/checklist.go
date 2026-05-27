@@ -57,6 +57,7 @@ func DefaultDefinitions() []Definition {
 		{ID: "git-diff-check", Title: "Git diff check", Kind: KindShell, Command: "git diff --check", Description: "Whitespace and patch sanity check.", Required: true},
 		{ID: "secret-scan", Title: "Secret scan", Kind: KindAction, Description: "Scan the current diff for key-like secrets and direct credential values.", Required: true},
 		{ID: "project-onboarding-smoke", Title: "Project onboarding smoke", Kind: KindAction, Description: "Read-only project intake check for Git, config, providers, commands, secret ignores, and permission defaults.", Required: true},
+		{ID: "local-runner-preflight", Title: "Local runner preflight", Kind: KindAction, Description: "Check local runner readiness metadata without starting a task.", Required: false},
 		{ID: "web-http-smoke", Title: "Web HTTP smoke", Kind: KindAction, Description: "Verify HTTP endpoints, the Web index, and referenced static assets.", Required: true},
 		{ID: "web-vision-smoke", Title: "Web vision smoke", Kind: KindAction, Description: "Verify Web screenshot analysis returns a vision observation.", Required: false},
 	}

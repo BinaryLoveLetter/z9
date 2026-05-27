@@ -93,6 +93,19 @@ func TestDefaultDefinitionsIncludeProjectOnboardingSmoke(t *testing.T) {
 	}
 }
 
+func TestDefaultDefinitionsIncludeLocalRunnerPreflight(t *testing.T) {
+	def := findDefinition(DefaultDefinitions(), "local-runner-preflight")
+	if def == nil {
+		t.Fatal("local-runner-preflight definition missing")
+	}
+	if def.Kind != KindAction || def.Required {
+		t.Fatalf("local-runner-preflight should be an optional action check: %+v", def)
+	}
+	if def.Command != "" {
+		t.Fatalf("local-runner-preflight should not expose a shell command: %+v", def)
+	}
+}
+
 func TestDefaultChecklistStartsPending(t *testing.T) {
 	checklist := DefaultChecklist()
 	if len(checklist.Runs) != len(DefaultDefinitions()) {

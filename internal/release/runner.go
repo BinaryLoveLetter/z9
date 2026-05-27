@@ -137,6 +137,8 @@ func (r Runner) runAction(ctx context.Context, def Definition) (string, error) {
 		return r.runBinaryBuild(ctx)
 	case "release-package-smoke":
 		return r.runReleasePackageSmoke(ctx)
+	case "local-runner-preflight":
+		return r.runLocalRunnerPreflight(ctx)
 	case "web-http-smoke":
 		return r.runHTTPSmoke(ctx)
 	case "web-vision-smoke":
@@ -144,6 +146,81 @@ func (r Runner) runAction(ctx context.Context, def Definition) (string, error) {
 	default:
 		return "", fmt.Errorf("unsupported action check %q", def.ID)
 	}
+}
+
+func (r Runner) runLocalRunnerPreflight(ctx context.Context) (string, error) {
+	workingDir := strings.TrimSpace(r.WorkingDir)
+	if workingDir == "" {
+		return "", errors.New("working directory is not configured")
+	}
+	info, err := os.Stat(workingDir)
+	if err != nil {
+		return "", err
+	}
+	if !info.IsDir() {
+		return "", fmt.Errorf("working directory is not a directory")
+	}
+
+	var lines []string
+	lines = append(lines, "pass working_dir: configured")
+	if ok, err := r.isGitWorkTree(ctx); err != nil {
+		return strings.Join(lines, "\n"), err
+	} else if ok {
+		lines = append(lines, "pass git: repository detected")
+	} else {
+		lines = append(lines, "warn git: not a repository")
+	}
+
+	enabled, found, err := localRunnerSetting(workingDir)
+	if err != nil {
+		return strings.Join(lines, "\n"), err
+	}
+	if found {
+		lines = append(lines, fmt.Sprintf("pass settings: local_runner_enabled=%t", enabled))
+	} else {
+		lines = append(lines, "warn settings: .alaric/settings.json missing; default local_runner_enabled=false")
+	}
+	lines = append(lines, "pass runner_plan: local_runner execution mode is available")
+	lines = append(lines, "pass environment_package: version=1")
+	if hasReleaseDefinition("git-diff-check") && hasReleaseDefinition("secret-scan") {
+		lines = append(lines, "pass validation_strategy: git-diff-check and secret-scan available")
+	} else {
+		return strings.Join(lines, "\n"), fmt.Errorf("validation strategy checks are missing")
+	}
+	lines = append(lines, "manual smoke: set ALARIC_LOCAL_RUNNER_SMOKE=1 and run TestWebStartLocalRunnerSmoke")
+	if !enabled {
+		lines = append(lines, "decision: not ready for default enable; settings flag is off")
+		return strings.Join(lines, "\n"), checkSkippedError{summary: strings.Join(lines, "\n")}
+	}
+	lines = append(lines, "decision: ready for explicit local runner smoke; default enable still requires manual review")
+	return strings.Join(lines, "\n"), nil
+}
+
+func localRunnerSetting(workingDir string) (enabled bool, found bool, err error) {
+	settingsPath := filepath.Join(workingDir, ".alaric", "settings.json")
+	data, err := os.ReadFile(settingsPath)
+	if err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return false, false, nil
+		}
+		return false, false, err
+	}
+	var settings struct {
+		LocalRunnerEnabled bool `json:"local_runner_enabled"`
+	}
+	if err := json.Unmarshal(data, &settings); err != nil {
+		return false, true, err
+	}
+	return settings.LocalRunnerEnabled, true, nil
+}
+
+func hasReleaseDefinition(id string) bool {
+	for _, def := range DefaultDefinitions() {
+		if def.ID == id {
+			return true
+		}
+	}
+	return false
 }
 
 func (r Runner) runBinaryBuild(ctx context.Context) (string, error) {

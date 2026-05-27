@@ -214,6 +214,60 @@ func TestRunnerProjectOnboardingSmokeFailsForTrackedSensitiveConfig(t *testing.T
 	}
 }
 
+func TestRunnerLocalRunnerPreflightSkipsWhenSettingDisabled(t *testing.T) {
+	dir := t.TempDir()
+	settingsDir := filepath.Join(dir, ".alaric")
+	if err := os.MkdirAll(settingsDir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(settingsDir, "settings.json"), []byte(`{"local_runner_enabled":false}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	defs := []Definition{{ID: "local-runner-preflight", Title: "Local runner preflight", Kind: KindAction, Description: "local runner"}}
+
+	checklist := Runner{WorkingDir: dir}.Run(context.Background(), defs)
+
+	run := checklist.Find("local-runner-preflight")
+	if run == nil {
+		t.Fatal("expected run")
+	}
+	if run.Status != StatusSkipped {
+		t.Fatalf("expected preflight to skip when disabled, got %s summary=%q", run.Status, run.Summary)
+	}
+	for _, want := range []string{"local_runner_enabled=false", "environment_package: version=1", "decision: not ready for default enable"} {
+		if !strings.Contains(run.Summary, want) {
+			t.Fatalf("summary missing %q: %q", want, run.Summary)
+		}
+	}
+}
+
+func TestRunnerLocalRunnerPreflightPassesWhenSettingEnabled(t *testing.T) {
+	dir := t.TempDir()
+	settingsDir := filepath.Join(dir, ".alaric")
+	if err := os.MkdirAll(settingsDir, 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(settingsDir, "settings.json"), []byte(`{"local_runner_enabled":true}`), 0600); err != nil {
+		t.Fatal(err)
+	}
+	defs := []Definition{{ID: "local-runner-preflight", Title: "Local runner preflight", Kind: KindAction, Description: "local runner"}}
+
+	checklist := Runner{WorkingDir: dir}.Run(context.Background(), defs)
+
+	run := checklist.Find("local-runner-preflight")
+	if run == nil {
+		t.Fatal("expected run")
+	}
+	if run.Status != StatusPassed {
+		t.Fatalf("expected preflight to pass when enabled, got %s summary=%q", run.Status, run.Summary)
+	}
+	for _, want := range []string{"local_runner_enabled=true", "validation_strategy: git-diff-check and secret-scan available", "ALARIC_LOCAL_RUNNER_SMOKE=1"} {
+		if !strings.Contains(run.Summary, want) {
+			t.Fatalf("summary missing %q: %q", want, run.Summary)
+		}
+	}
+}
+
 func TestRunnerBinaryBuildProducesArtifact(t *testing.T) {
 	defs := []Definition{{ID: "binary-build", Title: "Binary build", Kind: KindAction, Description: "binary"}}
 	checklist := Runner{WorkingDir: repoRoot(t)}.Run(context.Background(), defs)

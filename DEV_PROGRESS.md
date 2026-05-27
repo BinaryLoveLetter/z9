@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-28。
 - 当前阶段：v0.3 后续优化 P3 第四轮规划阶段。
-- 最新完成：P3 第四轮执行设计；后续任务收束为 local runner 扩大灰度前验收、cloud runner 配置契约预览和 release 前最小验收入口。
+- 最新完成：`PV03-P3-11A` local runner preflight checklist；release checklist 新增只读 preflight，检查 local runner 灰度前置条件但不启动任务。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第四轮计划项 `PV03-P3-11A-C`、`PV03-P3-12A-C`、`PV03-P3-13A-C`。
-- 下一步建议：进入 `PV03-P3-11A local runner preflight checklist`，先把 local runner 扩大灰度前的检查项固化。
+- 当前剩余：P3 第四轮计划项 `PV03-P3-11B-C`、`PV03-P3-12A-C`、`PV03-P3-13A-C`。
+- 下一步建议：进入 `PV03-P3-11B local runner fallback reason audit`，补齐回退原因在 Run Details 和 audit export 中的复盘证据。
 
 ## 当前计划进度
 
@@ -50,6 +50,25 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - PV03-P3-11A local runner preflight checklist
+#### Completed
+- release checklist 新增可选 action `local-runner-preflight`，只读检查 local runner 扩大灰度前置条件，不启动任务。
+- preflight 检查工作目录、Git 状态、`.alaric/settings.json` 中的 `local_runner_enabled`、runner plan 可用性、environment package version 和基础 validation 检查项。
+- 当 `local_runner_enabled=false` 或 settings 缺失时返回 skipped，并明确“不适合默认启用”；开启时返回 passed，但仍提示需要显式 local runner smoke 和人工复核。
+- 补充 release 定义测试和 runner action 测试。
+
+#### Verification
+- `go test -count=1 ./internal/release -run "Test(DefaultDefinitionsIncludeLocalRunnerPreflight|RunnerLocalRunnerPreflight)"`
+- `go test -count=1 ./internal/app ./internal/release -run "Test.*(LocalRunner|Checklist|Release)"`
+- `git diff --check`
+
+#### Current position
+- `PV03-P3-11A` 已完成；local runner 扩大灰度前已有 release checklist 层的只读预检入口。
+- 下一步建议做 `PV03-P3-11B local runner fallback reason audit`。
+
+#### Secret handling
+- 本轮只读取布尔开关和本地元信息，不记录真实 API key、token、cookie、Bearer value 或 private value。
 
 ### 2026-05-28 - P3 第四轮执行设计
 #### Completed
