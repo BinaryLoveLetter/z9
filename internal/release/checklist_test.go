@@ -106,6 +106,19 @@ func TestDefaultDefinitionsIncludeLocalRunnerPreflight(t *testing.T) {
 	}
 }
 
+func TestDefaultDefinitionsIncludeLocalRunnerSmoke(t *testing.T) {
+	def := findDefinition(DefaultDefinitions(), "local-runner-smoke")
+	if def == nil {
+		t.Fatal("local-runner-smoke definition missing")
+	}
+	if def.Kind != KindAction || def.Required {
+		t.Fatalf("local-runner-smoke should be an optional action check: %+v", def)
+	}
+	if def.Command != "" {
+		t.Fatalf("local-runner-smoke should not expose a shell command: %+v", def)
+	}
+}
+
 func TestDefaultDefinitionsIncludeFrontendUISmoke(t *testing.T) {
 	def := findDefinition(DefaultDefinitions(), "frontend-ui-smoke")
 	if def == nil {
@@ -128,6 +141,9 @@ func TestDefaultDefinitionsCoverCurrentReleasePreflight(t *testing.T) {
 	}
 	if def := findDefinition(defs, "local-runner-preflight"); def == nil || def.Required {
 		t.Fatalf("local-runner-preflight should stay optional for current preflight: %+v", def)
+	}
+	if def := findDefinition(defs, "local-runner-smoke"); def == nil || def.Required {
+		t.Fatalf("local-runner-smoke should stay optional for current preflight: %+v", def)
 	}
 	if def := findDefinition(defs, "web-vision-smoke"); def == nil || def.Required {
 		t.Fatalf("web-vision-smoke should stay optional for current preflight: %+v", def)
@@ -170,6 +186,7 @@ func currentReleasePreflightCheckIDs() []string {
 		"secret-scan",
 		"web-http-smoke",
 		"local-runner-preflight",
+		"local-runner-smoke",
 		"web-vision-smoke",
 		"frontend-ui-smoke",
 	}

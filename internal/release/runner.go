@@ -139,6 +139,8 @@ func (r Runner) runAction(ctx context.Context, def Definition) (string, error) {
 		return r.runReleasePackageSmoke(ctx)
 	case "local-runner-preflight":
 		return r.runLocalRunnerPreflight(ctx)
+	case "local-runner-smoke":
+		return r.runLocalRunnerSmoke(ctx)
 	case "web-http-smoke":
 		return r.runHTTPSmoke(ctx)
 	case "web-vision-smoke":
@@ -148,6 +150,44 @@ func (r Runner) runAction(ctx context.Context, def Definition) (string, error) {
 	default:
 		return "", fmt.Errorf("unsupported action check %q", def.ID)
 	}
+}
+
+func (r Runner) runLocalRunnerSmoke(ctx context.Context) (string, error) {
+	workingDir := strings.TrimSpace(r.WorkingDir)
+	if workingDir == "" {
+		return "", errors.New("working directory is not configured")
+	}
+	info, err := os.Stat(workingDir)
+	if err != nil {
+		return "", err
+	}
+	if !info.IsDir() {
+		return "", fmt.Errorf("working directory is not a directory")
+	}
+
+	command := localRunnerSmokeCommand()
+	output, err := r.runCommand(ctx, command)
+	cleanOutput := strings.TrimSpace(vault.ScrubSecrets(output))
+	lines := []string{"pass local_runner_smoke: gated smoke selected with ALARIC_LOCAL_RUNNER_SMOKE=1"}
+	if err != nil {
+		lines = append(lines, fmt.Sprintf("fail local_runner_smoke: %v", err))
+		if cleanOutput != "" {
+			lines = append(lines, BoundExcerpt(cleanOutput, 6, 700))
+		}
+		return strings.Join(lines, "\n"), err
+	}
+	lines = append(lines, "pass local_runner_smoke: TestWebStartLocalRunnerSmoke")
+	if cleanOutput != "" {
+		lines = append(lines, BoundExcerpt(cleanOutput, 4, 500))
+	}
+	return strings.Join(lines, "\n"), nil
+}
+
+func localRunnerSmokeCommand() string {
+	if runtime.GOOS == "windows" {
+		return `set ALARIC_LOCAL_RUNNER_SMOKE=1 && go test -count=1 ./internal/app -run TestWebStartLocalRunnerSmoke -v`
+	}
+	return `ALARIC_LOCAL_RUNNER_SMOKE=1 go test -count=1 ./internal/app -run TestWebStartLocalRunnerSmoke -v`
 }
 
 func (r Runner) runFrontendUISmoke(ctx context.Context) (string, error) {

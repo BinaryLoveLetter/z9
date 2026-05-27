@@ -58,7 +58,7 @@ git diff --check
 | `web-http-smoke` | `/ping`、`/api/status`、首页和静态资源 smoke | passed |
 | `local-runner-preflight` | local runner 扩大灰度前置条件只读检查 | passed 或 skipped 且说明默认关闭 |
 
-`web-vision-smoke` 仍是可选项，只有在当前机器配置了可用视觉能力时才需要作为发布前附加检查。
+`local-runner-smoke` 和 `web-vision-smoke` 仍是可选项。`local-runner-smoke` 只在需要扩大 local runner 灰度时显式选择；`web-vision-smoke` 只有在当前机器配置了可用视觉能力时才需要作为发布前附加检查。
 
 ## Preflight Summary
 
@@ -122,6 +122,8 @@ $env:ALARIC_LOCAL_RUNNER_SMOKE="1"
 go test -count=1 ./internal/app -run TestWebStartLocalRunnerSmoke -v
 Remove-Item Env:\ALARIC_LOCAL_RUNNER_SMOKE
 ```
+
+也可以在 Web Health 面板或 `/api/release/checklist` 中显式选择可选项 `local-runner-smoke`。该项内部会设置 `ALARIC_LOCAL_RUNNER_SMOKE=1` 并运行同一个 gated smoke；它失败时只影响 optional checklist 状态，不会把 required preflight 判为失败。
 
 判定：
 

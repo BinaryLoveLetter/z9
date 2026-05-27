@@ -268,6 +268,94 @@ func TestRunnerLocalRunnerPreflightPassesWhenSettingEnabled(t *testing.T) {
 	}
 }
 
+func TestRunnerLocalRunnerSmokeRunsGatedGoSmoke(t *testing.T) {
+	dir := t.TempDir()
+	defs := []Definition{{ID: "local-runner-smoke", Title: "Local runner smoke", Kind: KindAction, Description: "local runner smoke"}}
+	var gotCommand string
+	runner := Runner{
+		WorkingDir: dir,
+		RunCommand: func(ctx context.Context, workingDir, command string) (string, error) {
+			if workingDir != dir {
+				t.Fatalf("unexpected working dir: %q", workingDir)
+			}
+			gotCommand = command
+			return "ok TestWebStartLocalRunnerSmoke", nil
+		},
+	}
+
+	checklist := runner.Run(context.Background(), defs, "local-runner-smoke")
+
+	run := checklist.Find("local-runner-smoke")
+	if run == nil {
+		t.Fatal("expected run")
+	}
+	if run.Status != StatusPassed {
+		t.Fatalf("expected local runner smoke to pass, got %s summary=%q", run.Status, run.Summary)
+	}
+	for _, want := range []string{"ALARIC_LOCAL_RUNNER_SMOKE", "TestWebStartLocalRunnerSmoke"} {
+		if !strings.Contains(gotCommand, want) {
+			t.Fatalf("command missing %q: %q", want, gotCommand)
+		}
+		if !strings.Contains(run.Summary, want) {
+			t.Fatalf("summary missing %q: %q", want, run.Summary)
+		}
+	}
+}
+
+func TestRunnerLocalRunnerSmokeFailsWithoutLeakingOutput(t *testing.T) {
+	dir := t.TempDir()
+	defs := []Definition{{ID: "local-runner-smoke", Title: "Local runner smoke", Kind: KindAction, Description: "local runner smoke"}}
+	runner := Runner{
+		WorkingDir: dir,
+		RunCommand: func(ctx context.Context, workingDir, command string) (string, error) {
+			return "secret=LOCAL_RUNNER_SMOKE_TEST_VALUE", errors.New("failed")
+		},
+	}
+
+	checklist := runner.Run(context.Background(), defs, "local-runner-smoke")
+
+	run := checklist.Find("local-runner-smoke")
+	if run == nil {
+		t.Fatal("expected run")
+	}
+	if run.Status != StatusFailed {
+		t.Fatalf("expected local runner smoke to fail, got %s summary=%q", run.Status, run.Summary)
+	}
+	if !strings.Contains(run.Summary, "fail local_runner_smoke") {
+		t.Fatalf("expected failing smoke label in summary, got %q", run.Summary)
+	}
+	if strings.Contains(run.Summary, "LOCAL_RUNNER_SMOKE_TEST_VALUE") {
+		t.Fatalf("summary leaked secret: %q", run.Summary)
+	}
+}
+
+func TestRunnerLocalRunnerSmokeSkippedWhenNotSelected(t *testing.T) {
+	dir := t.TempDir()
+	defs := []Definition{
+		{ID: "go-build", Title: "Go build", Kind: KindShell, Command: "go build ./...", Description: "build", Required: true},
+		{ID: "local-runner-smoke", Title: "Local runner smoke", Kind: KindAction, Description: "local runner smoke", Required: false},
+	}
+	runner := Runner{
+		WorkingDir: dir,
+		RunCommand: func(ctx context.Context, workingDir, command string) (string, error) {
+			if strings.Contains(command, "ALARIC_LOCAL_RUNNER_SMOKE") {
+				t.Fatalf("local runner smoke should not run when unselected: %s", command)
+			}
+			return "ok", nil
+		},
+	}
+
+	checklist := runner.Run(context.Background(), defs, "go-build")
+
+	run := checklist.Find("local-runner-smoke")
+	if run == nil {
+		t.Fatal("expected run")
+	}
+	if run.Status != StatusSkipped || run.Summary != "not selected" {
+		t.Fatalf("expected skipped optional smoke, got %+v", run)
+	}
+}
+
 func TestRunnerFrontendUISmokeRunsScriptsInOrder(t *testing.T) {
 	dir := t.TempDir()
 	frontendDir := filepath.Join(dir, "frontend")

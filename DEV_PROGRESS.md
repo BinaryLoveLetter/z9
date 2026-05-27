@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-28。
-- 当前阶段：v0.3 后续优化 P3 第十六轮已完成。
-- 最新完成：`PV03-P3-27C docs and progress closeout`，Run Details 展示 `unified_diff` 已收口。
+- 当前阶段：v0.3 后续优化 P3 第十七轮已完成。
+- 最新完成：`PV03-P3-28D docs and progress closeout`，local runner smoke 已接入 release checklist 可选项。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：当前没有已策划但未完成的 P3 第十六轮编号任务。
-- 下一步建议：优先复盘 local runner 扩大灰度验收，或补更多 blocked/truncated diff 前端 fixture。
+- 当前剩余：当前没有已策划但未完成的 P3 第十七轮编号任务。
+- 下一步建议：补 Web Health 面板选择 `local-runner-smoke` 的 browser smoke，或增加 local runner 失败恢复 / retry 场景测试。
 
 ## 当前计划进度
 
@@ -50,6 +50,33 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - PV03-P3-28D docs and progress closeout
+#### Completed
+- 新增 `docs/P3_SEVENTEENTH_ROUND_DESIGN.md`，把第十七轮收束为 `PV03-P3-28A-D local runner smoke release checklist`。
+- 更新统一 backlog、文档索引、release preflight 和 local runner 灰度说明，记录 `local-runner-smoke` 是显式选择的 optional action。
+- 更新当前进度状态，明确当前没有已策划但未完成的 P3 第十七轮编号任务。
+#### Verification
+- `go test -count=1 ./internal/release ./internal/app -run "TestDefaultDefinitions|TestRunnerLocalRunner|TestHandleReleaseChecklist"`
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+#### Current position
+- P3 第十七轮 `PV03-P3-28A-D local runner smoke release checklist` 已全部完成。
+- 下一步建议补 Web Health 面板选择 `local-runner-smoke` 的 browser smoke，或增加 local runner 失败恢复 / retry 场景测试。
+#### Secret handling
+- 本轮只新增 gated 本地 smoke 入口和脱敏测试，不连接真实 provider，不执行远端写入，不记录真实 API key、token、cookie、Bearer value、private value、环境变量值或完整命令输出。
+
+### 2026-05-28 - PV03-P3-28A-C local runner smoke release checklist
+#### Completed
+- release checklist 新增 optional action `local-runner-smoke`，不暴露 shell command，不改变默认 required preflight。
+- release runner 显式选择该项时会设置 `ALARIC_LOCAL_RUNNER_SMOKE=1` 并运行已有 `TestWebStartLocalRunnerSmoke` gated Go smoke，输出继续脱敏截断。
+- 补充 runner 和 Web release API 测试，确认该项未选择时跳过，失败时不阻塞 required preflight。
+#### Verification
+- `go test -count=1 ./internal/release ./internal/app -run "TestDefaultDefinitions|TestRunnerLocalRunner|TestHandleReleaseChecklist"`
+#### Current position
+- P3 第十七轮 `PV03-P3-28A-C` 已完成；剩余 `PV03-P3-28D docs and progress closeout` 已在同轮完成。
+#### Secret handling
+- 本轮测试只使用本地 fake runner 和脱敏示例输出，未写入真实凭据。
 
 ### 2026-05-28 - PV03-P3-27C docs and progress closeout
 #### Completed
