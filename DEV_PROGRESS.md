@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-28。
 - 当前阶段：v0.3 后续优化 P3 第八轮执行阶段。
-- 最新完成：`PV03-P3-19B Run Details blocked reasons grouping`，Run Details 交付摘要已按 validation、evidence、runner、cloud 和 handshake 分组展示阻断原因。
+- 最新完成：`PV03-P3-19C audit export compatibility fixture`，P3 第八轮 `PV03-P3-19A-C` 已全部完成。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第八轮剩余 `PV03-P3-19C audit export compatibility fixture`。
-- 下一步建议：做 `PV03-P3-19C audit export compatibility fixture`，确认新增复盘字段不会破坏旧审计导出关键字段。
+- 当前剩余：没有已策划但未完成的 P3 第八轮编号任务。
+- 下一步建议：先复盘第九轮方向；优先考虑 Run Details / audit export UI smoke，或回到 cloud runner no-upload provider fixture。
 
 ## 当前计划进度
 
@@ -50,6 +50,21 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - PV03-P3-19C audit export compatibility fixture
+#### Completed
+- `internal/app/web_audit_export_test.go` 新增旧 final report 兼容 fixture，覆盖缺失 cloud、handshake、validation 和 evidence 字段的导出场景。
+- 兼容 fixture 确认 schema version、session/run identity、summary、task_run、final_report、diff_summary、delivery_summary 和 security 等旧关键字段仍可稳定读取。
+- 锁定当前兼容行为：旧 `done` final report 即使没有 validation 字段，delivery summary 仍保持 ready，新增字段只作为补充。
+#### Verification
+- `go test -count=1 ./internal/app -run "Test.*Audit.*(Export|Compatibility)|Test.*RunDetails|TestWebAuditExportCompatibilityKeepsLegacyShapeWithoutNewAuditFields"`
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+#### Current position
+- P3 第八轮 `PV03-P3-19A-C` 已全部完成。
+- 当前没有已策划但未完成的 P3 第八轮编号任务；下一步建议先复盘第九轮方向。
+#### Secret handling
+- 本轮只新增本地兼容测试和进度记录，不记录真实 API key、token、cookie、Bearer value、private value、完整 shell 输出或环境变量值。
 
 ### 2026-05-28 - PV03-P3-19B Run Details blocked reasons grouping
 #### Completed

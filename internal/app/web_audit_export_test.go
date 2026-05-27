@@ -241,6 +241,88 @@ func TestWebAuditDeliverySummaryPriorityOrderIncludesCloudHandshake(t *testing.T
 	}
 }
 
+func TestWebAuditExportCompatibilityKeepsLegacyShapeWithoutNewAuditFields(t *testing.T) {
+	export := webAuditExportFromEvents("session-legacy", "run-legacy", []types.SessionEvent{
+		{
+			SessionID: "session-legacy",
+			ThreadID:  "run-legacy",
+			Type:      types.SessionEventTaskRun,
+			Data: map[string]any{
+				"status":  "done",
+				"message": "legacy task finished",
+			},
+		},
+		{
+			SessionID: "session-legacy",
+			ThreadID:  "run-legacy",
+			Type:      types.SessionEventRunReport,
+			Data: map[string]any{
+				"status":  "done",
+				"summary": "legacy final report",
+				"changed_files": []map[string]any{{
+					"path":    "README.md",
+					"kind":    "modified",
+					"summary": "updated docs",
+				}},
+			},
+		},
+		{
+			SessionID: "session-legacy",
+			ThreadID:  "run-legacy",
+			Type:      types.SessionEventRunArtifact,
+			Data: map[string]any{
+				"artifact_type": "diff_summary",
+				"files": []map[string]any{{
+					"path":    "README.md",
+					"kind":    "modified",
+					"summary": "updated docs",
+				}},
+			},
+		},
+	})
+
+	if export.SchemaVersion != webAuditExportSchemaVersion || export.SessionID != "session-legacy" || export.RunID != "run-legacy" {
+		t.Fatalf("legacy identity changed: %#v", export)
+	}
+	if export.Summary.Status != "done" || export.Summary.ChangedFiles != 1 || export.Summary.DiffFiles != 1 {
+		t.Fatalf("legacy summary fields changed: %#v", export.Summary)
+	}
+	if len(export.TaskRun) != 1 || export.TaskRun[0].Status != "done" {
+		t.Fatalf("legacy task run changed: %#v", export.TaskRun)
+	}
+	if export.FinalReport["status"] != "done" || export.FinalReport["summary"] != "legacy final report" {
+		t.Fatalf("legacy final report changed: %#v", export.FinalReport)
+	}
+	if len(export.DiffSummary) != 1 || export.DiffSummary[0]["path"] != "README.md" {
+		t.Fatalf("legacy diff summary changed: %#v", export.DiffSummary)
+	}
+	if export.DeliverySummary.OverallStatus != "ready" ||
+		export.DeliverySummary.ValidationStatus != "" ||
+		export.DeliverySummary.EvidenceStatus != "" ||
+		export.DeliverySummary.CloudStatus != "" ||
+		export.DeliverySummary.HandshakeStatus != "" ||
+		export.DeliverySummary.DiffFiles != 1 ||
+		export.DeliverySummary.RecommendedNextAction == "" {
+		t.Fatalf("legacy delivery summary incompatible: %#v", export.DeliverySummary)
+	}
+	if !equalAuditStringSlices(export.DeliverySummary.PriorityOrder, webAuditDeliveryPriorityOrder()) {
+		t.Fatalf("legacy delivery priority order missing: %#v", export.DeliverySummary.PriorityOrder)
+	}
+	encoded, err := json.Marshal(export)
+	if err != nil {
+		t.Fatalf("marshal legacy export: %v", err)
+	}
+	var decoded map[string]any
+	if err := json.Unmarshal(encoded, &decoded); err != nil {
+		t.Fatalf("decode legacy export: %v", err)
+	}
+	for _, key := range []string{"schema_version", "session_id", "run_id", "summary", "delivery_summary", "task_run", "final_report", "diff_summary", "security"} {
+		if _, ok := decoded[key]; !ok {
+			t.Fatalf("legacy export missing key %q: %s", key, string(encoded))
+		}
+	}
+}
+
 func equalAuditStringSlices(got, want []string) bool {
 	if len(got) != len(want) {
 		return false

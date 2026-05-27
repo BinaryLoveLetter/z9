@@ -89,4 +89,4 @@ P0 不是新功能，而是后续每轮优化前后的固定约束。
 
 ## 下一步建议
 
-当前统一 backlog 中 P1/P2 项已经收口，P3 第一轮到第七轮编号项已完成。第八轮执行设计见 [`P3_EIGHTH_ROUND_DESIGN.md`](P3_EIGHTH_ROUND_DESIGN.md)，`PV03-P3-19A-B` 已完成第一版。下一步建议做 `PV03-P3-19C audit export compatibility fixture`，确认新增复盘字段不会破坏旧审计导出关键字段。
+当前统一 backlog 中 P1/P2 项已经收口，P3 第一轮到第八轮编号项已完成。第八轮执行设计见 [`P3_EIGHTH_ROUND_DESIGN.md`](P3_EIGHTH_ROUND_DESIGN.md)。下一步建议先复盘第九轮方向：优先考虑 Run Details / audit export UI smoke，或回到 cloud runner no-upload provider fixture。

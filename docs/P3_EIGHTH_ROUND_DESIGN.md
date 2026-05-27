@@ -31,7 +31,7 @@ P3 第六轮已经把 release preflight summary 接入 Health/Release 面板，�
 |---|---|---|---|
 | PV03-P3-19A | audit summary priority order | 已完成第一版：`delivery_summary` 保留旧字段并新增 `priority_order`、`evidence_status`、cloud 状态和 handshake 摘要字段，按结论、阻断项、验证、证据、runner、cloud、handshake、下一步组织复盘入口 | `go test -count=1 ./internal/app -run "Test.*Audit.*Summary|Test.*FinalReport|TestWebAuditExport|TestWebAuditDeliverySummaryPriorityOrderIncludesCloudHandshake"` |
 | PV03-P3-19B | Run Details blocked reasons grouping | 已完成第一版：Run Details 的交付摘要会把 validation、evidence、runner、cloud、handshake 的阻断原因分组展示，避免全部混在一个平铺列表；保持字段脱敏和空状态可读 | `npm run lint`；`npm run build` |
-| PV03-P3-19C | audit export compatibility fixture | 增加兼容 fixture 或结构化测试，确认新增复盘字段不会破坏旧审计导出关键字段；覆盖缺失 handshake、缺失 cloud、缺失 validation 的旧数据场景 | `go test -count=1 ./internal/app -run "Test.*Audit.*(Export|Compatibility)|Test.*RunDetails"` |
+| PV03-P3-19C | audit export compatibility fixture | 已完成第一版：增加旧 final report 兼容 fixture，确认缺失 cloud、handshake、validation 和 evidence 字段时，旧审计导出关键字段、diff summary、security 和 delivery summary 仍可稳定读取 | `go test -count=1 ./internal/app -run "Test.*Audit.*(Export|Compatibility)|Test.*RunDetails|TestWebAuditExportCompatibilityKeepsLegacyShapeWithoutNewAuditFields"` |
 
 ## 建议输出优先级
 
@@ -58,8 +58,8 @@ P3 第六轮已经把 release preflight summary 接入 Health/Release 面板，�
 
 1. `PV03-P3-19A` 已完成：先把摘要排序和可读性稳定下来，避免后续分组没有统一入口。
 2. `PV03-P3-19B` 已完成：再把 blocked reasons 分组，提升 Run Details 和导出复盘质量。
-3. `PV03-P3-19C`：最后补兼容 fixture，防止新增字段破坏旧导出消费者。
+3. `PV03-P3-19C` 已完成：最后补兼容 fixture，防止新增字段破坏旧导出消费者。
 
 ## 第一轮建议切片
 
-`PV03-P3-19A-B` 已完成第一版。下一步建议做 `PV03-P3-19C audit export compatibility fixture`，确认新增复盘字段不会破坏旧审计导出关键字段。
+`PV03-P3-19A-C` 已完成第一版，P3 第八轮编号项已全部收口。下一轮建议先复盘是否继续做 Run Details / audit export UI smoke，或回到 cloud runner no-upload provider fixture。
