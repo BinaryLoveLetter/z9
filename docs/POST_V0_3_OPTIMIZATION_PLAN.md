@@ -89,4 +89,4 @@ P0 不是新功能，而是后续每轮优化前后的固定约束。
 
 ## 下一步建议
 
-当前统一 backlog 中 P1/P2 项已经收口，P3 第一轮到第四轮编号项已完成。第五轮执行设计见 [`P3_FIFTH_ROUND_DESIGN.md`](P3_FIFTH_ROUND_DESIGN.md)，本轮拆分 release preflight 汇总、cloud runner 接入前门禁和当前计划入口收敛；`PV03-P3-16A-C` 已完成。下一轮建议做 `PV03-P3-14A release preflight summary schema`，先定义本地只读 summary 契约，再接入 Health/Release API。
+当前统一 backlog 中 P1/P2 项已经收口，P3 第一轮到第四轮编号项已完成。第五轮执行设计见 [`P3_FIFTH_ROUND_DESIGN.md`](P3_FIFTH_ROUND_DESIGN.md)，本轮拆分 release preflight 汇总、cloud runner 接入前门禁和当前计划入口收敛；`PV03-P3-16A-C` 和 `PV03-P3-14A` 已完成。下一轮建议做 `PV03-P3-14B Health/Release API 汇总输出`，把本地只读 summary 接入现有 release checklist API。

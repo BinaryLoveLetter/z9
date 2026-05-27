@@ -26,7 +26,7 @@ P3 前四轮已经完成外部 trigger 本地闭环、审计导出、runner 契�
 
 | ID | 任务 | 完成标准 | 建议验证 |
 |---|---|---|---|
-| PV03-P3-14A | release preflight summary schema | 定义 release preflight summary 的只读 schema，覆盖 checklist 状态、关键失败项、local runner 状态、cloud runner 状态、敏感扫描状态和 recommended next action | `go test -count=1 ./internal/app ./internal/release -run "Test.*Preflight|Test.*Release"` |
+| PV03-P3-14A | release preflight summary schema | 已完成第一版：定义 release preflight summary 的只读 schema，覆盖 checklist 状态、关键失败项、local runner 状态、cloud runner 状态、敏感扫描状态和 recommended next action | `go test -count=1 ./internal/app ./internal/release -run "Test.*Preflight|Test.*Release"` |
 | PV03-P3-14B | Health/Release API 汇总输出 | 在现有 Health 或 Release API 中暴露 preflight summary，不新增高可见入口；缺失数据时返回可读 skipped/unknown 原因 | `go test -count=1 ./internal/app -run "Test.*(Health|Release|Preflight)"` |
 | PV03-P3-14C | release preflight 文档对齐 | 更新当前最小验收文档，说明 summary 字段含义、失败处理和哪些结果不阻塞基础验收 | `git diff --check` |
 
@@ -80,4 +80,4 @@ P3 已经有多轮设计文档。第五轮需要减少用户找入口的成本�
 
 ## 第一轮建议切片
 
-`PV03-P3-16A-C` 已完成。下一轮建议做 `PV03-P3-14A release preflight summary schema`，先定义本地只读 summary 契约，再接入 Health/Release API。
+`PV03-P3-16A-C` 和 `PV03-P3-14A` 已完成。下一轮建议做 `PV03-P3-14B Health/Release API 汇总输出`，把本地只读 summary 接入现有 release checklist API。
