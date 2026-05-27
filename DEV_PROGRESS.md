@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-27。
 - 当前阶段：v0.3 后续优化 P3 第二轮执行阶段。
-- 最新完成：`PV03-P3-05C` Trigger confirm 启动入口；外部触发现在可从 dry-run 预览明确确认启动本地任务。
+- 最新完成：`PV03-P3-06A` run diff artifact schema；任务级 diff 证据已有 `diff_summary` artifact 契约和审计导出字段。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：第二轮还剩 `PV03-P3-06A-C` 和 `PV03-P3-07A-C`。
-- 下一步建议：进入 `PV03-P3-06A run diff artifact schema`，先定义任务级 diff 证据契约。
+- 当前剩余：第二轮还剩 `PV03-P3-06B-C` 和 `PV03-P3-07A-C`。
+- 下一步建议：进入 `PV03-P3-06B Web run 结束时生成 diff artifact`，在 final report 阶段真正落地任务级 diff 摘要。
 
 ## 当前计划进度
 
@@ -50,6 +50,22 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - PV03-P3-06A run diff artifact schema
+#### Completed
+- 新增 `artifact_type=diff_summary` 的 `run.artifact` schema helper，字段包含 `path`、`kind`、`summary`、`source`、`truncated` 和 `blocked_reason`。
+- 审计导出新增 `diff_summary` 字段和 `summary.diff_files` 计数，继续只导出脱敏摘要，不包含完整 diff 内容。
+- 补充测试覆盖 diff artifact schema、敏感摘要脱敏、截断标记和敏感阻断原因导出。
+
+#### Verification
+- `go test -count=1 ./internal/app -run "Test(WebRunDiff|WebAuditExport)"`
+
+#### Current position
+- `PV03-P3-06A` 已完成；任务级 diff 证据契约已可供后续 final report 阶段生成。
+- 下一步建议做 `PV03-P3-06B Web run 结束时生成 diff artifact`。
+
+#### Secret handling
+- diff artifact 和审计导出只保留脱敏摘要与元信息，不记录完整 diff、真实 API key、token、cookie、Bearer value 或 private value。
 
 ### 2026-05-27 - PV03-P3-05C Trigger confirm 启动入口
 #### Completed

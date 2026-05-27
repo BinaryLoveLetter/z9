@@ -26,6 +26,7 @@ type webAuditExport struct {
 	TaskRun       []webAuditTaskRun `json:"task_run"`
 	FinalReport   map[string]any    `json:"final_report,omitempty"`
 	Timeline      []map[string]any  `json:"timeline,omitempty"`
+	DiffSummary   []map[string]any  `json:"diff_summary,omitempty"`
 	Security      webAuditSecurity  `json:"security"`
 }
 
@@ -35,6 +36,7 @@ type webAuditSummary struct {
 	ValidationStatus string `json:"validation_status,omitempty"`
 	EvidenceStatus   string `json:"evidence_status,omitempty"`
 	ChangedFiles     int    `json:"changed_files"`
+	DiffFiles        int    `json:"diff_files"`
 	TimelineItems    int    `json:"timeline_items"`
 }
 
@@ -113,12 +115,16 @@ func webAuditExportFromEvents(sessionID, runID string, events []types.SessionEve
 			if item := webAuditTaskRunFromData(evt.Data); item.Status != "" {
 				out.TaskRun = append(out.TaskRun, item)
 			}
-		case types.SessionEventRunReport:
-			out.FinalReport = webAuditFinalReport(evt.Data)
-		case types.SessionEventRunArtifact:
+	case types.SessionEventRunReport:
+		out.FinalReport = webAuditFinalReport(evt.Data)
+	case types.SessionEventRunArtifact:
+		if diff := webAuditDiffSummary(evt.Data); len(diff) > 0 {
+			out.DiffSummary = append(out.DiffSummary, diff...)
+		} else {
 			out.Timeline = append(out.Timeline, webAuditTimelineItems(evt.Data)...)
 		}
 	}
+}
 	if len(out.Timeline) > webAuditTimelineLimit {
 		out.Timeline = out.Timeline[:webAuditTimelineLimit]
 	}
@@ -288,6 +294,9 @@ func webAuditChangedFiles(raw any) []map[string]any {
 
 func webAuditTimelineItems(raw any) []map[string]any {
 	data := webAuditMap(raw)
+	if strings.TrimSpace(fmt.Sprint(data["artifact_type"])) != "timeline" {
+		return nil
+	}
 	items := webAuditMapList(data["items"])
 	out := make([]map[string]any, 0, min(len(items), webAuditTimelineLimit))
 	for _, item := range items {
@@ -309,9 +318,35 @@ func webAuditTimelineItems(raw any) []map[string]any {
 	return out
 }
 
+func webAuditDiffSummary(raw any) []map[string]any {
+	data := webAuditMap(raw)
+	if strings.TrimSpace(fmt.Sprint(data["artifact_type"])) != "diff_summary" {
+		return nil
+	}
+	files := webAuditMapList(data["files"])
+	out := make([]map[string]any, 0, min(len(files), webAuditFileLimit))
+	for _, file := range files {
+		if len(out) >= webAuditFileLimit {
+			break
+		}
+		safe := map[string]any{}
+		for _, key := range []string{"path", "kind", "summary", "source", "blocked_reason"} {
+			copyAuditString(safe, file, key, 220)
+		}
+		if truncated, ok := file["truncated"].(bool); ok {
+			safe["truncated"] = truncated
+		}
+		if len(safe) > 0 {
+			out = append(out, safe)
+		}
+	}
+	return out
+}
+
 func webAuditSummaryFromExport(export webAuditExport) webAuditSummary {
 	summary := webAuditSummary{
 		ChangedFiles:  len(webAuditChangedFiles(export.FinalReport["changed_files"])),
+		DiffFiles:     len(export.DiffSummary),
 		TimelineItems: len(export.Timeline),
 	}
 	if export.FinalReport != nil {

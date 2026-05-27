@@ -85,6 +85,23 @@ func TestWebAuditExportFromEventsBuildsSafeSchema(t *testing.T) {
 			},
 			CreatedAt: now,
 		},
+		{
+			SessionID: "session-1",
+			ThreadID:  "run-1",
+			Type:      types.SessionEventRunArtifact,
+			Data: map[string]any{
+				"artifact_type": "diff_summary",
+				"files": []map[string]any{{
+					"path":           "internal/app/secret.go",
+					"kind":           "modified",
+					"summary":        "removed secret=SECRET_VALUE_FOR_TEST",
+					"source":         "git_snapshot",
+					"truncated":      true,
+					"blocked_reason": "sensitive content",
+				}},
+			},
+			CreatedAt: now,
+		},
 	}
 
 	export := webAuditExportFromEvents("session-1", "run-1", events)
@@ -97,6 +114,12 @@ func TestWebAuditExportFromEventsBuildsSafeSchema(t *testing.T) {
 	}
 	if len(export.TaskRun) != 1 || len(export.Timeline) != 1 {
 		t.Fatalf("task/timeline missing: %#v", export)
+	}
+	if len(export.DiffSummary) != 1 || export.Summary.DiffFiles != 1 {
+		t.Fatalf("diff summary missing: %#v", export)
+	}
+	if export.DiffSummary[0]["blocked_reason"] != "sensitive content" || export.DiffSummary[0]["truncated"] != true {
+		t.Fatalf("diff summary metadata missing: %#v", export.DiffSummary)
 	}
 	if policy, _ := export.FinalReport["policy_snapshot"].(map[string]any); len(policy) == 0 {
 		t.Fatalf("policy snapshot missing from export: %#v", export.FinalReport)
@@ -114,6 +137,45 @@ func TestWebAuditExportFromEventsBuildsSafeSchema(t *testing.T) {
 	}
 	if strings.Count(text, "very long output") > 20 {
 		t.Fatalf("audit export kept too much raw output: %d", strings.Count(text, "very long output"))
+	}
+}
+
+func TestWebRunDiffSummaryArtifactEventBuildsSafeSchema(t *testing.T) {
+	pr := &pollRequest{
+		requestID: "req-1",
+		runID:     "run-1",
+		sessionID: "session-1",
+	}
+	evt := webRunDiffSummaryArtifactEvent(pr, []map[string]any{
+		{
+			"path":           "internal/app/app.go",
+			"kind":           "modified",
+			"summary":        "changed secret=SECRET_VALUE_FOR_TEST",
+			"source":         "git_snapshot",
+			"truncated":      true,
+			"blocked_reason": "sensitive content",
+		},
+	})
+	if evt == nil || evt["event"] != "run_artifact" {
+		t.Fatalf("expected run_artifact event, got %#v", evt)
+	}
+	data, _ := evt["data"].(map[string]any)
+	if data["artifact_type"] != "diff_summary" || data["run_id"] != "run-1" || data["session_id"] != "session-1" {
+		t.Fatalf("unexpected artifact data: %#v", data)
+	}
+	files, _ := data["files"].([]map[string]any)
+	if len(files) != 1 {
+		t.Fatalf("files missing: %#v", data)
+	}
+	if files[0]["truncated"] != true || files[0]["blocked_reason"] != "sensitive content" {
+		t.Fatalf("file metadata missing: %#v", files[0])
+	}
+	encoded, err := json.Marshal(evt)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	if strings.Contains(string(encoded), "SECRET_VALUE_FOR_TEST") {
+		t.Fatalf("diff artifact leaked secret: %s", string(encoded))
 	}
 }
 

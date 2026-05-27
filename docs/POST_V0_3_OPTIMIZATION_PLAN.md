@@ -89,4 +89,4 @@ P0 不是新功能，而是后续每轮优化前后的固定约束。
 
 ## 下一步建议
 
-当前统一 backlog 中 P1/P2 项已经收口，P3 第一轮编号项已完成；第二轮执行设计已经拆出 `PV03-P3-05` trigger 前端复盘、`PV03-P3-06` run-scoped diff 证据和 `PV03-P3-07` runner 生产路径灰度接管。`PV03-P3-05A-C` 已完成，下一轮建议做 `PV03-P3-06A run diff artifact schema`，补齐任务级 diff 证据契约。
+当前统一 backlog 中 P1/P2 项已经收口，P3 第一轮编号项已完成；第二轮执行设计已经拆出 `PV03-P3-05` trigger 前端复盘、`PV03-P3-06` run-scoped diff 证据和 `PV03-P3-07` runner 生产路径灰度接管。`PV03-P3-05A-C` 和 `PV03-P3-06A` 已完成，下一轮建议做 `PV03-P3-06B Web run 结束时生成 diff artifact`。
