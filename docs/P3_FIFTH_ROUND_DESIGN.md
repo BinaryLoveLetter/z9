@@ -28,7 +28,7 @@ P3 前四轮已经完成外部 trigger 本地闭环、审计导出、runner 契�
 |---|---|---|---|
 | PV03-P3-14A | release preflight summary schema | 已完成第一版：定义 release preflight summary 的只读 schema，覆盖 checklist 状态、关键失败项、local runner 状态、cloud runner 状态、敏感扫描状态和 recommended next action | `go test -count=1 ./internal/app ./internal/release -run "Test.*Preflight|Test.*Release"` |
 | PV03-P3-14B | Health/Release API 汇总输出 | 已完成第一版：现有 `/api/release/checklist` GET、同步 POST 和异步 job 响应都会返回 preflight summary，不新增高可见入口 | `go test -count=1 ./internal/app -run "Test.*(Health|Release|Preflight)"` |
-| PV03-P3-14C | release preflight 文档对齐 | 更新当前最小验收文档，说明 summary 字段含义、失败处理和哪些结果不阻塞基础验收 | `git diff --check` |
+| PV03-P3-14C | release preflight 文档对齐 | 已完成第一版：当前最小验收文档说明 preflight summary 字段含义、失败处理和哪些结果不阻塞基础验收 | `git diff --check` |
 
 ### 暂不做
 
@@ -80,4 +80,4 @@ P3 已经有多轮设计文档。第五轮需要减少用户找入口的成本�
 
 ## 第一轮建议切片
 
-`PV03-P3-16A-C` 和 `PV03-P3-14A-B` 已完成。下一轮建议做 `PV03-P3-14C release preflight 文档对齐`，说明 summary 字段含义、失败处理和哪些结果不阻塞基础验收。
+`PV03-P3-16A-C` 和 `PV03-P3-14A-C` 已完成。下一轮建议做 `PV03-P3-15A cloud runner readiness gate`，在真实 cloud runner 接入前补齐本地只读门禁。

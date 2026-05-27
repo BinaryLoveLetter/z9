@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-28。
 - 当前阶段：v0.3 后续优化 P3 第五轮规划阶段。
-- 最新完成：`PV03-P3-14B` Health/Release API 汇总输出；现有 release checklist API 已返回 preflight summary。
+- 最新完成：`PV03-P3-14C` release preflight 文档对齐；当前最小验收文档已说明 preflight summary 字段、失败处理和非阻塞条件。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第五轮计划项 `PV03-P3-14C`、`PV03-P3-15A-C`。
-- 下一步建议：进入 `PV03-P3-14C release preflight 文档对齐`，说明 summary 字段含义、失败处理和哪些结果不阻塞基础验收。
+- 当前剩余：P3 第五轮计划项 `PV03-P3-15A-C`。
+- 下一步建议：进入 `PV03-P3-15A cloud runner readiness gate`，在真实 cloud runner 接入前补齐本地只读门禁。
 
 ## 当前计划进度
 
@@ -50,6 +50,23 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - PV03-P3-14C release preflight 文档对齐
+#### Completed
+- `docs/RELEASE_PREFLIGHT_CURRENT.md` 新增 Preflight Summary 说明，覆盖 `/api/release/checklist` 响应中的 `preflight` 字段来源和边界。
+- 文档说明 `overall_status`、`checklist_status`、`required_status`、`failed`、`local_runner`、`cloud_runner`、`secret_scan` 和 `recommended_next_action` 的含义。
+- 明确基础验收阻塞规则：必需项失败或缺失、敏感扫描失败会阻塞；cloud runner blocked 只阻止远端执行启用，不阻塞本地基础验收；local runner 默认关闭的 skipped 不阻塞基础验收。
+
+#### Verification
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+
+#### Current position
+- P3 第五轮入口收敛和 release preflight 汇总 `PV03-P3-14A-C` 已完成；剩余编号切片为 `PV03-P3-15A-C`。
+- 下一步建议做 `PV03-P3-15A cloud runner readiness gate`。
+
+#### Secret handling
+- 本轮只更新中文验收文档和进度记录，不记录真实 API key、token、cookie、Bearer value、private value 或环境变量值。
 
 ### 2026-05-28 - PV03-P3-14B Health/Release API 汇总输出
 #### Completed

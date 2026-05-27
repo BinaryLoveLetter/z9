@@ -60,6 +60,31 @@ git diff --check
 
 `web-vision-smoke` 仍是可选项，只有在当前机器配置了可用视觉能力时才需要作为发布前附加检查。
 
+## Preflight Summary
+
+`/api/release/checklist` 现在会在 GET、同步 POST、异步 job 启动和 job 轮询响应中返回 `preflight` 摘要。它只汇总本地状态，不会执行额外检查，不会连接 cloud provider，也不会上传代码、diff、shell 输出、审计包或凭据。
+
+关键字段：
+
+| 字段 | 含义 | 判断方式 |
+|---|---|---|
+| `overall_status` | 当前是否适合进入下一步复核 | `ready` 可进入人工复核；`review` 表示还需要运行或查看检查项；`running` 表示异步检查未完成；`blocked` 表示存在失败或明确阻塞 |
+| `checklist_status` | 全部 checklist 项的聚合状态 | 包含 optional 项；用于判断整体覆盖情况 |
+| `required_status` | 必需 checklist 项的聚合状态 | 发布前主要看这个字段；必需项失败或缺失时不能交付 |
+| `failed` | 失败检查项摘要 | 只包含检查 ID、标题、required、状态和脱敏摘要 |
+| `local_runner` | `local-runner-preflight` 摘要 | `skipped` 且说明默认关闭是可接受结果，不代表基础验收失败 |
+| `cloud_runner` | cloud runner dry-run 摘要 | 当前只用于说明配置和阻塞原因；`remote_write` 必须保持 `false` |
+| `secret_scan` | `secret-scan` 摘要 | 失败时必须停止提交并先清理真实敏感值 |
+| `recommended_next_action` | 推荐下一步 | 只作为复盘提示，不自动发布、不自动 push |
+
+基础验收阻塞规则：
+
+- `required_status=failed` 或 `required_status=missing`：先修复必需项，再重新运行 preflight。
+- `required_status=pending`：说明只读取了默认 checklist 或尚未运行检查，不能当作通过。
+- `overall_status=review` 且 `cloud_runner.status=blocked`：当前仍可继续本地验收；这只表示 cloud runner 真实远端执行还不能启用。
+- `local_runner.status=skipped` 且摘要说明默认关闭：不阻塞基础验收，但不能扩大默认启用范围。
+- `secret_scan.status=failed`：阻塞提交和发布前验收，必须先清理敏感信息。
+
 ## Web Smoke
 
 构建二进制后启动 Web：
