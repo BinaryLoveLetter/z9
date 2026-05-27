@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-27。
-- 当前阶段：v0.3 后续优化 P3 编排深化阶段。
-- 最新完成：`PV03-P3-04D` 少 UI 入口整理；Run Details 现在集中展示能力状态、策略快照和 runner 环境摘要。
+- 当前阶段：v0.3 后续优化 P3 第二轮设计阶段。
+- 最新完成：P3 第二轮执行设计；已拆出 trigger 前端复盘、run-scoped diff 证据和 runner 生产路径灰度接管三条后续主线。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第一轮已规划任务均已完成，暂时没有未完成的编号项。
-- 下一步建议：进入 P3 第二轮设计，围绕真实使用反馈决定是否继续做 trigger 前端历史、run-scoped diff 持久化或 runner 生产路径接管。
+- 当前剩余：第二轮下一批编号项为 `PV03-P3-05A-C`、`PV03-P3-06A-C` 和 `PV03-P3-07A-C`。
+- 下一步建议：进入 `PV03-P3-05A Trigger History 面板`，先把已有 trigger 后端历史变成可见的只读复盘入口。
 
 ## 当前计划进度
 
@@ -50,6 +50,21 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - P3 第二轮执行设计
+#### Completed
+- 新增 `docs/P3_SECOND_ROUND_DESIGN.md`，把 P3 第二轮拆成三条可执行主线：trigger 前端复盘、run-scoped diff 证据和 runner 生产路径灰度接管。
+- 明确 `PV03-P3-05A-C`、`PV03-P3-06A-C` 和 `PV03-P3-07A-C` 的完成标准、验证命令和暂不做边界。
+- 更新 `docs/INDEX.md` 和 `docs/POST_V0_3_OPTIMIZATION_PLAN.md`，把第二轮设计接入当前计划入口，并把下一步建议收敛到 `PV03-P3-05A Trigger History 面板`。
+
+#### Verification
+- `git diff --check`
+
+#### Current position
+- P3 第一轮已完成；第二轮已有可执行编号项，当前推荐先做 `PV03-P3-05A`。
+
+#### Secret handling
+- 本轮只新增中文设计文档和计划入口，不记录真实 API key、token、cookie、Bearer value 或 private value。
 
 ### 2026-05-27 - PV03-P3-04D 少 UI 入口整理
 #### Completed

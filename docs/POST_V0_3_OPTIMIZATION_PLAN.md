@@ -70,7 +70,7 @@ P0 不是新功能，而是后续每轮优化前后的固定约束。
 
 ## P3：长期方向
 
-这些方向需要更完整产品设计。当前第一版执行设计见 [`P3_EXECUTION_DESIGN.md`](P3_EXECUTION_DESIGN.md)，后续按其中编号拆成小切片推进。
+这些方向需要更完整产品设计。第一轮执行设计见 [`P3_EXECUTION_DESIGN.md`](P3_EXECUTION_DESIGN.md)，第二轮执行设计见 [`P3_SECOND_ROUND_DESIGN.md`](P3_SECOND_ROUND_DESIGN.md)，后续按其中编号拆成小切片推进。
 
 | ID | 方向 | 说明 |
 |---|---|---|
@@ -89,4 +89,4 @@ P0 不是新功能，而是后续每轮优化前后的固定约束。
 
 ## 下一步建议
 
-当前统一 backlog 中 P1/P2 项已经收口，P3 第一版执行设计已建立并完成第一轮编号项：`PV03-P3-01A-D` Automations 外部触发后端第一版、`PV03-P3-02A-D` 审计主线、`PV03-P3-03A-D` runner 主线和 `PV03-P3-04A-D` 编排深化均已完成。下一轮建议先做 P3 第二轮设计，再基于真实使用反馈选择新的小切片，例如 trigger 前端历史、run-scoped diff 持久化或 runner 生产路径接管。
+当前统一 backlog 中 P1/P2 项已经收口，P3 第一轮编号项已完成；第二轮执行设计已经拆出 `PV03-P3-05` trigger 前端复盘、`PV03-P3-06` run-scoped diff 证据和 `PV03-P3-07` runner 生产路径灰度接管。下一轮建议从 `PV03-P3-05A Trigger History 面板` 开始，它复用现有只读后端接口，不需要真实外部凭据，也不改变任务执行路径。
