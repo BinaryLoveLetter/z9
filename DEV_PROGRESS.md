@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-27。
 - 当前阶段：v0.3 后续优化 P3 第三轮执行阶段。
-- 最新完成：`PV03-P3-10B` Run Details 展示交付摘要；事件面板可直接看到交付状态、验证状态、runner mode、diff 文件数、缺失证据和下一步动作。
+- 最新完成：`PV03-P3-10C` 交付摘要下载兼容；audit JSON 下载保留旧字段并包含交付摘要，同时确认不导出完整 diff、原始 shell 输出或敏感值。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第三轮还剩 `PV03-P3-09A-C`、`PV03-P3-10C`。
-- 下一步建议：进入 `PV03-P3-10C 交付摘要下载兼容`，确认 audit JSON 下载兼容旧字段且不包含完整 diff、shell 输出或敏感值。
+- 当前剩余：P3 第三轮还剩 `PV03-P3-09A-C`。
+- 下一步建议：进入 `PV03-P3-09A Trigger retry dry-run`，先补失败/跳过 trigger 的重试预览能力。
 
 ## 当前计划进度
 
@@ -50,6 +50,23 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - PV03-P3-10C 交付摘要下载兼容
+#### Completed
+- 扩展 audit export handler 测试，确认下载 JSON 继续保留 `summary`、`final_report`、`diff_summary` 等旧字段。
+- 覆盖新增 `delivery_summary` 在下载响应中的状态、验证状态、runner mode 和 diff 文件数。
+- 增加安全边界断言，确认响应不会包含完整 diff、diff 行、原始 shell 输出字段或敏感值。
+
+#### Verification
+- `go test -count=1 ./internal/app -run "Test(HandleAuditExport|WebAuditExport)"`
+- `git diff --check`
+
+#### Current position
+- `PV03-P3-10A-C` 已完成；交付前审计摘要从后端 schema、Run Details 展示到下载兼容均已闭环。
+- 下一步建议做 `PV03-P3-09A Trigger retry dry-run`。
+
+#### Secret handling
+- 本轮只使用测试占位字符串验证脱敏边界，不记录真实 API key、token、cookie、Bearer value 或 private value。
 
 ### 2026-05-27 - PV03-P3-10B Run Details 展示交付摘要
 #### Completed

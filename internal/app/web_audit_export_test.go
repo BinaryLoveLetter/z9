@@ -259,9 +259,45 @@ func TestHandleAuditExportReturnsRunAuditPackage(t *testing.T) {
 				"status": "passed",
 			},
 			"evidence_gate": map[string]any{"status": "passed"},
+			"runner_plan":   map[string]any{"execution_mode": "legacy_harness"},
 		},
 	}); err != nil {
 		t.Fatalf("append report event: %v", err)
+	}
+	if _, err := database.AppendSessionEvent(&types.SessionEvent{
+		SessionID: session.ID,
+		ThreadID:  "run-1",
+		Type:      types.SessionEventRunArtifact,
+		Data: map[string]any{
+			"artifact_type": "timeline",
+			"items": []map[string]any{{
+				"kind":       "tool_result",
+				"name":       "shell",
+				"status":     "passed",
+				"summary":    "test completed",
+				"raw_output": "FULL_COMMAND_OUTPUT_SHOULD_NOT_APPEAR secret=SECRET_VALUE_FOR_TEST",
+			}},
+		},
+	}); err != nil {
+		t.Fatalf("append timeline event: %v", err)
+	}
+	if _, err := database.AppendSessionEvent(&types.SessionEvent{
+		SessionID: session.ID,
+		ThreadID:  "run-1",
+		Type:      types.SessionEventRunArtifact,
+		Data: map[string]any{
+			"artifact_type": "diff_summary",
+			"files": []map[string]any{{
+				"path":      "internal/app/app.go",
+				"kind":      "modified",
+				"summary":   "changed",
+				"source":    "git_snapshot",
+				"full_diff": "FULL_DIFF_SHOULD_NOT_APPEAR secret=SECRET_VALUE_FOR_TEST",
+				"lines":     []string{"+FULL_DIFF_LINE_SHOULD_NOT_APPEAR"},
+			}},
+		},
+	}); err != nil {
+		t.Fatalf("append diff event: %v", err)
 	}
 	if _, err := database.AppendSessionEvent(&types.SessionEvent{
 		SessionID: session.ID,
@@ -289,14 +325,34 @@ func TestHandleAuditExportReturnsRunAuditPackage(t *testing.T) {
 	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
 		t.Fatalf("decode: %v", err)
 	}
-	if !got.OK || got.Count != 2 || got.Export.RunID != "run-1" || got.Export.Summary.Status != "done" {
+	if !got.OK || got.Count != 4 || got.Export.RunID != "run-1" || got.Export.Summary.Status != "done" {
 		t.Fatalf("unexpected response: %#v", got)
+	}
+	if got.Export.Summary.ValidationStatus != "passed" || len(got.Export.FinalReport) == 0 || len(got.Export.DiffSummary) != 1 {
+		t.Fatalf("audit export lost compatible fields: %#v", got.Export)
+	}
+	if got.Export.DeliverySummary.OverallStatus != "ready" ||
+		got.Export.DeliverySummary.ValidationStatus != "passed" ||
+		got.Export.DeliverySummary.RunnerMode != "legacy_harness" ||
+		got.Export.DeliverySummary.DiffFiles != 1 {
+		t.Fatalf("delivery summary missing from download: %#v", got.Export.DeliverySummary)
 	}
 	encoded, err := json.Marshal(got)
 	if err != nil {
 		t.Fatalf("marshal: %v", err)
 	}
-	if strings.Contains(string(encoded), "SECRET_VALUE_FOR_TEST") {
-		t.Fatalf("audit response leaked secret: %s", string(encoded))
+	text := string(encoded)
+	for _, unsafe := range []string{
+		"SECRET_VALUE_FOR_TEST",
+		"FULL_COMMAND_OUTPUT_SHOULD_NOT_APPEAR",
+		"FULL_DIFF_SHOULD_NOT_APPEAR",
+		"FULL_DIFF_LINE_SHOULD_NOT_APPEAR",
+		"raw_output",
+		"full_diff",
+		"lines",
+	} {
+		if strings.Contains(text, unsafe) {
+			t.Fatalf("audit response leaked unsafe value %q: %s", unsafe, text)
+		}
 	}
 }
