@@ -59,6 +59,9 @@ interface TriggerStartPreviewResponse {
   ok?: boolean
   dry_run?: boolean
   confirm?: boolean
+  retry?: boolean
+  original_status?: string
+  original_status_reason?: string
   request_id?: string
   run_id?: string
   session_id?: string
@@ -331,11 +334,11 @@ function TriggerHistoryPanel({ history, t, onChanged }: { history: TriggerHistor
     }
   }
 
-  const startTrigger = async (eventId: string, title: string) => {
+  const startTrigger = async (eventId: string, title: string, retry: boolean) => {
     if (!eventId || startingId) return
     const confirmed = await appConfirm(
-      t('events.trigger.confirmStart').replace('{title}', title || eventId),
-      t('events.trigger.confirmTitle'),
+      (retry ? t('events.trigger.confirmRetry') : t('events.trigger.confirmStart')).replace('{title}', title || eventId),
+      retry ? t('events.trigger.confirmRetryTitle') : t('events.trigger.confirmTitle'),
     )
     if (!confirmed) return
     setStartingId(eventId)
@@ -400,15 +403,15 @@ function TriggerHistoryPanel({ history, t, onChanged }: { history: TriggerHistor
                     onClick={() => void previewTrigger(trigger.id || '')}
                     disabled={Boolean(previewingId)}
                     className="shrink-0 rounded px-1.5 py-0.5 transition-opacity disabled:opacity-50 hover:opacity-80"
-                    style={{ background: 'var(--bg2)', color: 'var(--accent)', fontSize: '10px' }}
+                    style={{ background: 'var(--bg2)', color: triggerRetryable(trigger.status) ? 'var(--orange)' : 'var(--accent)', fontSize: '10px' }}
                   >
-                    {previewingId === trigger.id ? t('events.trigger.previewing') : t('events.trigger.preview')}
+                    {previewingId === trigger.id ? t('events.trigger.previewing') : triggerRetryable(trigger.status) ? t('events.trigger.retryPreview') : t('events.trigger.preview')}
                   </button>
                 )}
               </div>
               {trigger.status_reason && (
                 <div className="leading-relaxed break-words" style={{ color: 'var(--orange)' }}>
-                  {trigger.status_reason}
+                  {t('events.trigger.reason')}: {trigger.status_reason}
                 </div>
               )}
               {trigger.payload_summary && (
@@ -421,7 +424,7 @@ function TriggerHistoryPanel({ history, t, onChanged }: { history: TriggerHistor
                   preview={preview}
                   t={t}
                   starting={startingId === trigger.id}
-                  onStart={() => void startTrigger(trigger.id || '', preview?.task?.title || '')}
+                  onStart={() => void startTrigger(trigger.id || '', preview?.task?.title || '', Boolean(preview?.retry))}
                 />
               )}
             </div>
@@ -440,7 +443,7 @@ function TriggerPreviewBlock({ preview, t, starting, onStart }: { preview: Trigg
     <div className="pt-1 space-y-1" style={{ borderTop: '1px solid var(--border)' }}>
       <div className="flex items-start gap-1.5">
         <span className="shrink-0 rounded px-1 py-0.5" style={{ background: 'var(--bg2)', color: 'var(--green)', fontSize: '10px' }}>
-          {t('events.trigger.dryRun')}
+          {preview?.retry ? t('events.trigger.retryDryRun') : t('events.trigger.dryRun')}
         </span>
         <span className="min-w-0 flex-1 break-words" style={{ color: 'var(--text)' }}>
           {task.title || t('events.trigger.task')}
@@ -449,6 +452,12 @@ function TriggerPreviewBlock({ preview, t, starting, onStart }: { preview: Trigg
           {t('events.trigger.remoteWrite')}: {booleanLabel(Boolean(preview?.remote_write), t)}
         </span>
       </div>
+      {preview?.retry && (
+        <div className="rounded px-1.5 py-1 leading-relaxed" style={{ background: 'var(--bg2)', color: 'var(--orange)' }}>
+          {t('events.trigger.originalStatus')}: {triggerStatusLabel(preview.original_status, t)}
+          {preview.original_status_reason ? ` / ${preview.original_status_reason}` : ''}
+        </div>
+      )}
       {task.prompt && (
         <div className="font-mono break-words" style={{ color: 'var(--text2)', fontSize: '10px' }}>
           {t('events.trigger.prompt')}: {clampText(task.prompt, 220)}
@@ -462,7 +471,7 @@ function TriggerPreviewBlock({ preview, t, starting, onStart }: { preview: Trigg
           className="rounded px-2 py-1 transition-opacity disabled:opacity-50 hover:opacity-80"
           style={{ background: 'var(--accent)', color: '#fff', fontSize: '10px' }}
         >
-          {starting ? t('events.trigger.starting') : t('events.trigger.start')}
+          {starting ? t('events.trigger.starting') : preview?.retry ? t('events.trigger.retryStart') : t('events.trigger.start')}
         </button>
       </div>
     </div>
@@ -791,6 +800,10 @@ function triggerStatusLabel(status: string | undefined, t: Translate) {
     case 'failed': return t('events.trigger.failed')
     default: return status || t('status.unknown')
   }
+}
+
+function triggerRetryable(status: string | undefined) {
+  return status === 'failed' || status === 'skipped'
 }
 
 function triggerStatusColor(status: string) {

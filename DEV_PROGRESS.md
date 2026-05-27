@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-28。
 - 当前阶段：v0.3 后续优化 P3 第三轮执行阶段。
-- 最新完成：`PV03-P3-09B` Trigger retry confirm；失败 trigger 确认重试后会启动本地任务，记录 retry metadata，并把原事件转为 converted。
+- 最新完成：`PV03-P3-09C` 前端失败复盘入口；Trigger History 对 failed/skipped 事件展示重试预览、原失败原因、retry dry-run 和确认重试。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第三轮还剩 `PV03-P3-09C`。
-- 下一步建议：进入 `PV03-P3-09C 前端失败复盘入口`，让 Trigger History 明确展示重试入口、失败原因和 dry-run 预览。
+- 当前剩余：P3 第三轮计划项已完成。
+- 下一步建议：进入新一轮规划，先复盘 P3 第三轮并决定是否扩大 local runner 默认启用、接入 cloud runner 或整理 release 前验收清单。
 
 ## 当前计划进度
 
@@ -50,6 +50,25 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - PV03-P3-09C 前端失败复盘入口
+#### Completed
+- Trigger History 对 `failed` / `skipped` 事件显示更明确的重试预览按钮。
+- trigger 失败原因增加标签展示；retry dry-run 预览展示原状态和原失败原因。
+- 确认弹窗和启动按钮区分普通启动与重试启动，并说明会保留原 trigger 事件、记录 retry metadata 且不执行远端写入。
+- 补充中英文 i18n 文案。
+
+#### Verification
+- `npm run lint`（frontend）
+- `npm run build`（frontend）
+- `go test -count=1 ./internal/app -run "Test(HandleTriggerStart|HandleTriggerHistory|WebAuditExport)"`
+
+#### Current position
+- `PV03-P3-09A-C` 已完成；P3 第三轮计划项全部完成。
+- 下一步建议进入新一轮规划，先复盘 P3 第三轮并决定是否扩大 local runner 默认启用、接入 cloud runner 或整理 release 前验收清单。
+
+#### Secret handling
+- 本轮只展示 trigger 状态、原因和脱敏预览信息，不记录真实 API key、token、cookie、Bearer value 或 private value。
 
 ### 2026-05-28 - PV03-P3-09B Trigger retry confirm
 #### Completed
