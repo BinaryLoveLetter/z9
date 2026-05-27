@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-28。
-- 当前阶段：v0.3 后续优化 P3 第十轮收口完成。
-- 最新完成：`PV03-P3-21C docs and progress closeout`，P3 第十轮 `PV03-P3-21A-C` 已全部完成。
+- 当前阶段：v0.3 后续优化 P3 第十一轮执行设计完成。
+- 最新完成：P3 第十一轮执行设计，已把后续方向收敛为 `PV03-P3-22A-D 前端 smoke 自动化沉淀`。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第十轮没有计划内未完成项。
-- 下一步建议：先复盘第十一轮方向，再决定是否继续做 smoke 自动化沉淀、清理旧 `Sidebar.tsx` 同类结构，或转入新的 P3 小切片。
+- 当前剩余：P3 第十一轮剩余 `PV03-P3-22A-D`。
+- 下一步建议：先做 `PV03-P3-22A smoke fixture and runner skeleton`，把第九、十轮临时 browser smoke 的脱敏 fixture 和基础 runner 固化到 `frontend/scripts`。
 
 ## 当前计划进度
 
@@ -50,6 +50,23 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - P3 第十一轮执行设计
+#### Completed
+- 新增 `docs/P3_ELEVENTH_ROUND_DESIGN.md`，把第十一轮收敛为 `PV03-P3-22A-D 前端 smoke 自动化沉淀`。
+- 明确本轮只把第九、十轮已跑通的临时 Playwright browser smoke 固化为可复跑脚本，不新增业务功能、不连接真实 provider、不执行远端写入。
+- 更新 `docs/INDEX.md` 和 `docs/POST_V0_3_OPTIMIZATION_PLAN.md`，把当前 P3 入口切到第十一轮执行设计，并把下一步建议收敛到 `PV03-P3-22A smoke fixture and runner skeleton`。
+
+#### Verification
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+
+#### Current position
+- P3 第一轮到第十轮编号项已全部完成；P3 第十一轮设计已完成。
+- 第十一轮剩余编号切片为 `PV03-P3-22A-D`，下一步建议先做 `PV03-P3-22A smoke fixture and runner skeleton`。
+
+#### Secret handling
+- 本轮只新增中文计划和索引记录，不记录真实 API key、token、cookie、Bearer value、private value、环境变量值、完整命令输出或完整 diff。
 
 ### 2026-05-28 - PV03-P3-21C docs and progress closeout
 #### Completed

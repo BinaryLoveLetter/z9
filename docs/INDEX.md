@@ -9,6 +9,7 @@
 ## 当前计划
 
 - [POST_V0_3_OPTIMIZATION_PLAN](POST_V0_3_OPTIMIZATION_PLAN.md)：v0.3 后续优化统一 backlog，收束测试维护、任务证据、桌面可靠性和长期方向。
+- [P3_ELEVENTH_ROUND_DESIGN](P3_ELEVENTH_ROUND_DESIGN.md)：当前 P3 第十一轮执行入口，拆分前端 smoke fixture/runner、Run Details browser smoke、LeftTree browser smoke 和文档收口。
 - [P3_LONG_TERM_REVIEW](P3_LONG_TERM_REVIEW.md)：P3 第一轮到第五轮完成后的长期方向复盘和第六轮候选方向。
 - [ROADMAP](ROADMAP.md)：路线图记录。
 
