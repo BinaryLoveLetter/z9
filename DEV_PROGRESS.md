@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-27。
-- 当前阶段：v0.3 后续优化 P3 第二轮设计阶段。
-- 最新完成：P3 第二轮执行设计；已拆出 trigger 前端复盘、run-scoped diff 证据和 runner 生产路径灰度接管三条后续主线。
+- 当前阶段：v0.3 后续优化 P3 第二轮执行阶段。
+- 最新完成：`PV03-P3-05A` Trigger History 面板；Events 面板现在有外部触发只读复盘入口。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：第二轮下一批编号项为 `PV03-P3-05A-C`、`PV03-P3-06A-C` 和 `PV03-P3-07A-C`。
-- 下一步建议：进入 `PV03-P3-05A Trigger History 面板`，先把已有 trigger 后端历史变成可见的只读复盘入口。
+- 当前剩余：第二轮还剩 `PV03-P3-05B-C`、`PV03-P3-06A-C` 和 `PV03-P3-07A-C`。
+- 下一步建议：进入 `PV03-P3-05B Trigger dry-run 预览入口`，先对单条 trigger event 展示任务候选和 dry-run 结果。
 
 ## 当前计划进度
 
@@ -50,6 +50,23 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - PV03-P3-05A Trigger History 面板
+#### Completed
+- Events 面板顶部新增外部触发历史复盘区，调用 `/api/triggers/history?limit=6` 展示最近 trigger event、状态计数和下一步动作。
+- 展示 `received`、`ready`、`converted`、`skipped`、`failed` 状态分布；单条记录显示来源、事件类型、接收时间、失败原因和脱敏 payload 摘要。
+- 入口保持只读，不新增远端写入能力，也不改变 trigger confirm 启动语义。
+
+#### Verification
+- `npm run lint`（frontend）
+- `npm run build`（frontend）
+
+#### Current position
+- `PV03-P3-05A` 已完成；trigger 后端历史现在有前端可见复盘入口。
+- 下一步建议做 `PV03-P3-05B Trigger dry-run 预览入口`。
+
+#### Secret handling
+- 前端只展示后端已脱敏的 `payload_summary` 和状态元信息，未写入真实 API key、token、cookie、Bearer value 或 private value。
 
 ### 2026-05-27 - P3 第二轮执行设计
 #### Completed

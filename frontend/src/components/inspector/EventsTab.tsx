@@ -15,6 +15,35 @@ interface SessionEvent {
   created_at?: string
 }
 
+interface TriggerEventData {
+  id?: string
+  source?: string
+  event_type?: string
+  dedupe_key?: string
+  payload_summary?: Record<string, unknown>
+  status?: string
+  status_reason?: string
+  received_at?: string
+  created_at?: string
+  updated_at?: string
+}
+
+interface TriggerHistorySummary {
+  total?: number
+  received?: number
+  ready?: number
+  converted?: number
+  skipped?: number
+  failed?: number
+  next_action?: string
+}
+
+interface TriggerHistoryResponse {
+  ok?: boolean
+  summary?: TriggerHistorySummary
+  events?: TriggerEventData[]
+}
+
 interface TaskRunData {
   run_id?: string
   status?: string
@@ -114,25 +143,40 @@ type Translate = (key: TranslationKey, fallback?: string) => string
 export default function EventsTab() {
   const { t } = useTranslation()
   const [events, setEvents] = useState<SessionEvent[]>([])
+  const [triggerHistory, setTriggerHistory] = useState<TriggerHistoryResponse | null>(null)
   const [loading, setLoading] = useState(false)
+  const [triggerLoading, setTriggerLoading] = useState(false)
   const [expandedRun, setExpandedRun] = useState<string | null | undefined>(undefined)
   const sid = useSessionStore((s) => s.currentSessionId) || ''
+
+  const loadTriggerHistory = useCallback(async (quiet = false) => {
+    if (!quiet) setTriggerLoading(true)
+    try {
+      const data = await api.get<TriggerHistoryResponse>('/triggers/history?limit=6')
+      setTriggerHistory(data)
+    } catch {
+      if (!quiet) setTriggerHistory(null)
+    } finally {
+      if (!quiet) setTriggerLoading(false)
+    }
+  }, [])
 
   const loadEvents = useCallback(async (quiet = false) => {
     if (!sid) {
       setEvents([])
-      return
+    } else {
+      if (!quiet) setLoading(true)
+      try {
+        const data = await api.get<{ events?: SessionEvent[] }>(`/session/events?session_id=${sid}&limit=80`)
+        setEvents(data.events || [])
+      } catch {
+        if (!quiet) setEvents([])
+      } finally {
+        if (!quiet) setLoading(false)
+      }
     }
-    if (!quiet) setLoading(true)
-    try {
-      const data = await api.get<{ events?: SessionEvent[] }>(`/session/events?session_id=${sid}&limit=80`)
-      setEvents(data.events || [])
-    } catch {
-      if (!quiet) setEvents([])
-    } finally {
-      if (!quiet) setLoading(false)
-    }
-  }, [sid])
+    await loadTriggerHistory(quiet)
+  }, [loadTriggerHistory, sid])
 
   useEffect(() => {
     const initialTimer = setTimeout(() => { void loadEvents() }, 0)
@@ -165,15 +209,18 @@ export default function EventsTab() {
         <button
           type="button"
           onClick={() => void loadEvents()}
-          disabled={loading || !sid}
+          disabled={loading || triggerLoading}
           title={t('events.refresh')}
           className="p-1 rounded transition-opacity disabled:opacity-40 hover:opacity-80"
           style={{ color: 'var(--text2)' }}
         >
-          <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
+          <RefreshCw size={13} className={loading || triggerLoading ? 'animate-spin' : ''} />
         </button>
       </div>
       {loading && <Skeleton lines={2} />}
+      {!loading && triggerHistory && (
+        <TriggerHistoryPanel history={triggerHistory} t={t} />
+      )}
       {!loading && runs.length > 0 && (
         <div className="space-y-1.5">
           {runs.slice(0, 3).map((run) => (
@@ -202,6 +249,68 @@ export default function EventsTab() {
           </div>
         ))}
       </div>
+    </div>
+  )
+}
+
+function TriggerHistoryPanel({ history, t }: { history: TriggerHistoryResponse; t: Translate }) {
+  const summary = history.summary || {}
+  const triggers = history.events || []
+  if ((summary.total || 0) === 0 && triggers.length === 0) return null
+
+  return (
+    <div className="rounded p-2 space-y-2" style={{ background: 'var(--bg3)', border: '1px solid var(--border)' }}>
+      <div className="flex items-center justify-between gap-2">
+        <div className="font-medium" style={{ color: 'var(--text)' }}>{t('events.triggers')}</div>
+        <span className="rounded px-1.5 py-0.5" style={{ color: triggerNextActionColor(summary.next_action || ''), background: 'var(--bg)', fontSize: '10px' }}>
+          {triggerNextActionLabel(summary.next_action, t)}
+        </span>
+      </div>
+      <div className="grid grid-cols-5 gap-1">
+        {([
+          ['received', summary.received],
+          ['ready', summary.ready],
+          ['converted', summary.converted],
+          ['skipped', summary.skipped],
+          ['failed', summary.failed],
+        ] as Array<[string, number | undefined]>).map(([status, count]) => (
+          <div key={status} className="rounded px-1.5 py-1 min-w-0" style={{ background: 'var(--bg)' }}>
+            <div className="truncate" style={{ color: 'var(--text2)', fontSize: '10px' }}>{triggerStatusLabel(status, t)}</div>
+            <div className="font-mono" style={{ color: triggerStatusColor(status), fontSize: '11px' }}>{count || 0}</div>
+          </div>
+        ))}
+      </div>
+      {triggers.length > 0 && (
+        <div className="space-y-1">
+          {triggers.slice(0, 4).map((trigger) => (
+            <div key={trigger.id || `${trigger.source}-${trigger.received_at}`} className="rounded px-1.5 py-1.5 space-y-1" style={{ background: 'var(--bg)' }}>
+              <div className="flex items-start gap-2">
+                <span className="shrink-0 rounded px-1 py-0.5" style={{ background: 'var(--bg2)', color: triggerStatusColor(trigger.status || ''), fontSize: '10px' }}>
+                  {triggerStatusLabel(trigger.status || '', t)}
+                </span>
+                <div className="flex-1 min-w-0">
+                  <div className="truncate" style={{ color: 'var(--text)' }}>
+                    {trigger.source || t('events.triggerUnknown')} / {trigger.event_type || t('events.triggerUnknown')}
+                  </div>
+                  <div className="font-mono truncate" style={{ color: 'var(--text2)', fontSize: '10px' }}>
+                    {trigger.received_at ? formatEventTime(trigger.received_at) : trigger.id}
+                  </div>
+                </div>
+              </div>
+              {trigger.status_reason && (
+                <div className="leading-relaxed break-words" style={{ color: 'var(--orange)' }}>
+                  {trigger.status_reason}
+                </div>
+              )}
+              {trigger.payload_summary && (
+                <div className="font-mono break-words" style={{ color: 'var(--text2)', fontSize: '10px' }}>
+                  {payloadSummaryText(trigger.payload_summary)}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   )
 }
@@ -471,6 +580,70 @@ function eventSummary(evt: SessionEvent, t: Translate) {
   if (data.message) return stringValue(data.message)
   if (data.status) return `${evt.type}: ${stringValue(data.status)}`
   return evt.type
+}
+
+function triggerStatusLabel(status: string | undefined, t: Translate) {
+  switch (status) {
+    case 'received': return t('events.trigger.received')
+    case 'ready': return t('events.trigger.ready')
+    case 'converted': return t('events.trigger.converted')
+    case 'skipped': return t('events.trigger.skipped')
+    case 'failed': return t('events.trigger.failed')
+    default: return status || t('status.unknown')
+  }
+}
+
+function triggerStatusColor(status: string) {
+  switch (status) {
+    case 'converted':
+      return 'var(--green)'
+    case 'failed':
+      return 'var(--red)'
+    case 'skipped':
+      return 'var(--orange)'
+    default:
+      return 'var(--text2)'
+  }
+}
+
+function triggerNextActionLabel(action: string | undefined, t: Translate) {
+  switch (action) {
+    case 'review_failed_triggers': return t('events.trigger.next.failed')
+    case 'review_pending_triggers': return t('events.trigger.next.pending')
+    case 'wait_for_next_trigger': return t('events.trigger.next.wait')
+    default: return action || t('events.trigger.next.wait')
+  }
+}
+
+function triggerNextActionColor(action: string) {
+  switch (action) {
+    case 'review_failed_triggers':
+      return 'var(--orange)'
+    case 'review_pending_triggers':
+      return 'var(--accent)'
+    default:
+      return 'var(--text2)'
+  }
+}
+
+function payloadSummaryText(payload: Record<string, unknown>) {
+  const parts = Object.entries(payload)
+    .slice(0, 4)
+    .map(([key, value]) => `${key}: ${compactValue(value)}`)
+  return parts.join(' / ')
+}
+
+function compactValue(value: unknown): string {
+  if (typeof value === 'string') return value.length > 60 ? `${value.slice(0, 60)}...` : value
+  if (typeof value === 'number' || typeof value === 'boolean') return String(value)
+  if (Array.isArray(value)) return `[${value.length}]`
+  if (value && typeof value === 'object') return '{...}'
+  return ''
+}
+
+function formatEventTime(value: string) {
+  const time = new Date(value)
+  return Number.isNaN(time.getTime()) ? value : time.toLocaleString()
 }
 
 function statusIcon(status: string) {
