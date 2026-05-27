@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-28。
 - 当前阶段：v0.3 后续优化 P3 第十二轮执行设计完成。
-- 最新完成：P3 第十二轮执行设计，已把后续方向收敛为 `PV03-P3-23A-D 旧 Sidebar 路径清理`。
+- 最新完成：`PV03-P3-23C smoke replay after removal`，未引用旧 `Sidebar.tsx` 已删除，当前路径 build 和 smoke 通过。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第十二轮剩余 `PV03-P3-23B-D`。
-- 下一步建议：继续做 `PV03-P3-23B remove unused Sidebar component`，删除确认未被当前源码引用的旧 `frontend/src/components/layout/Sidebar.tsx`。
+- 当前剩余：P3 第十二轮剩余 `PV03-P3-23D docs and progress closeout`。
+- 下一步建议：继续做 `PV03-P3-23D docs and progress closeout`，收口旧 Sidebar 删除依据、验证结果和下一步建议。
 
 ## 当前计划进度
 
@@ -50,6 +50,29 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - PV03-P3-23B-C remove unused Sidebar and replay smoke
+#### Completed
+- 删除未被当前源码引用的 `frontend/src/components/layout/Sidebar.tsx`。
+- 复核当前 `frontend/src` 没有 `Sidebar` 引用；当前运行路径仍为 `LeftTree` / `RightContext`。
+- 删除后复跑前端构建和第十一轮三个 smoke，确认当前左侧树、Run Details 和 LeftTree 会话行结构仍可用。
+- 更新 `docs/P3_TWELFTH_ROUND_DESIGN.md` 和统一 backlog，把 23B/23C 标记为已完成，并把下一步收敛到 `PV03-P3-23D docs and progress closeout`。
+
+#### Verification
+- `rg "<Sidebar|from './components/layout/Sidebar'|from '../layout/Sidebar'|components/layout/Sidebar|Sidebar\\(" frontend/src`
+- `npm run build`
+- `npm run smoke:ui`
+- `npm run smoke:run-details`
+- `npm run smoke:left-tree`
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+
+#### Current position
+- P3 第十二轮 `PV03-P3-23A-C` 已完成。
+- 第十二轮剩余编号切片为 `PV03-P3-23D docs and progress closeout`。
+
+#### Secret handling
+- 本轮只删除未引用旧前端组件并复跑本地脱敏 smoke，不连接真实 provider，不读取真实会话数据库，不执行远端写入，不记录真实 API key、token、cookie、Bearer value、private value、环境变量值、完整命令输出或完整 diff。
 
 ### 2026-05-28 - P3 第十二轮执行设计
 #### Completed

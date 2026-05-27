@@ -89,4 +89,4 @@ P0 不是新功能，而是后续每轮优化前后的固定约束。
 
 ## 下一步建议
 
-当前统一 backlog 中 P1/P2 项已经收口，P3 第一轮到第十一轮编号项已完成。第十二轮执行设计见 [`P3_TWELFTH_ROUND_DESIGN.md`](P3_TWELFTH_ROUND_DESIGN.md)，下一步建议做 `PV03-P3-23B remove unused Sidebar component`，删除确认未被当前源码引用的旧 `frontend/src/components/layout/Sidebar.tsx`。
+当前统一 backlog 中 P1/P2 项已经收口，P3 第一轮到第十一轮编号项已完成。第十二轮执行设计见 [`P3_TWELFTH_ROUND_DESIGN.md`](P3_TWELFTH_ROUND_DESIGN.md)，`PV03-P3-23A-C` 已完成。下一步建议做 `PV03-P3-23D docs and progress closeout`，收口旧 Sidebar 删除依据、验证结果和下一步建议。

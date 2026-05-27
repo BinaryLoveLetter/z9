@@ -25,8 +25,8 @@ P3 第十轮修复了当前运行路径 `LeftTree` 的会话行结构，第十�
 | ID | 任务 | 完成标准 | 建议验证 |
 |---|---|---|---|
 | PV03-P3-23A | Sidebar reference audit | 已完成。确认 `Sidebar.tsx` 没有当前源码引用，只有历史归档文档命中 | `rg "Sidebar" frontend/src docs DEV_PROGRESS.md` |
-| PV03-P3-23B | remove unused Sidebar component | 删除 `frontend/src/components/layout/Sidebar.tsx`，不改当前 `LeftTree` / `RightContext` 结构 | `npm run build` |
-| PV03-P3-23C | smoke replay after removal | 复跑第十一轮 smoke，确认当前左侧树和 Run Details 仍可用 | `npm run smoke:ui`；`npm run smoke:run-details`；`npm run smoke:left-tree` |
+| PV03-P3-23B | remove unused Sidebar component | 已完成。已删除 `frontend/src/components/layout/Sidebar.tsx`，未改当前 `LeftTree` / `RightContext` 结构 | `npm run build` |
+| PV03-P3-23C | smoke replay after removal | 已完成。删除后复跑第十一轮 smoke，当前左侧树和 Run Details 仍可用 | `npm run smoke:ui`；`npm run smoke:run-details`；`npm run smoke:left-tree` |
 | PV03-P3-23D | docs and progress closeout | 记录删除依据、验证结果、已知限制和下一步建议 | `git diff --check` |
 
 ## 暂不做
@@ -39,10 +39,18 @@ P3 第十轮修复了当前运行路径 `LeftTree` 的会话行结构，第十�
 ## 推荐执行顺序
 
 1. `PV03-P3-23A`：已完成，先确认旧 `Sidebar.tsx` 无当前源码引用。
-2. `PV03-P3-23B`：下一步删除未引用旧组件。
-3. `PV03-P3-23C`：删除后复跑 build 和第十一轮 smoke。
-4. `PV03-P3-23D`：最后更新计划、进度和索引。
+2. `PV03-P3-23B`：已完成，未引用旧组件已删除。
+3. `PV03-P3-23C`：已完成，删除后 build 和第十一轮 smoke 通过。
+4. `PV03-P3-23D`：下一步更新计划、进度和索引。
 
 ## 第一轮建议切片
 
-下一步做 `PV03-P3-23B remove unused Sidebar component`。这一切片只删除未引用旧文件，不改变当前运行路径；完成后用 `npm run build` 和第十一轮 smoke 证明当前 UI 仍可用。
+下一步做 `PV03-P3-23D docs and progress closeout`。`PV03-P3-23B-C` 已完成：未引用旧 `Sidebar.tsx` 已删除，当前 `LeftTree` / `RightContext` 路径通过前端构建和第十一轮 smoke。
+
+## 23B/23C 复跑记录
+
+- 删除文件：`frontend/src/components/layout/Sidebar.tsx`。
+- 引用复核：`rg` 确认当前 `frontend/src` 没有 `Sidebar` 引用。
+- 构建：在 `frontend/` 下运行 `npm run build`。
+- smoke：在 `frontend/` 下运行 `npm run smoke:ui`、`npm run smoke:run-details`、`npm run smoke:left-tree`。
+- 结论：当前左侧树、Run Details 和 LeftTree 会话行结构回归均通过；没有残留 Vite 进程。
