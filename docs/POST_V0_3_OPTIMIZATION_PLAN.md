@@ -70,7 +70,7 @@ P0 不是新功能，而是后续每轮优化前后的固定约束。
 
 ## P3：长期方向
 
-这些方向需要更完整产品设计。第一轮执行设计见 [`P3_EXECUTION_DESIGN.md`](P3_EXECUTION_DESIGN.md)，第二轮执行设计见 [`P3_SECOND_ROUND_DESIGN.md`](P3_SECOND_ROUND_DESIGN.md)，第三轮执行设计见 [`P3_THIRD_ROUND_DESIGN.md`](P3_THIRD_ROUND_DESIGN.md)，第四轮执行设计见 [`P3_FOURTH_ROUND_DESIGN.md`](P3_FOURTH_ROUND_DESIGN.md)，第五轮执行设计见 [`P3_FIFTH_ROUND_DESIGN.md`](P3_FIFTH_ROUND_DESIGN.md)，长期方向复盘见 [`P3_LONG_TERM_REVIEW.md`](P3_LONG_TERM_REVIEW.md)，第六轮执行设计见 [`P3_SIXTH_ROUND_DESIGN.md`](P3_SIXTH_ROUND_DESIGN.md)，第七轮执行设计见 [`P3_SEVENTH_ROUND_DESIGN.md`](P3_SEVENTH_ROUND_DESIGN.md)，第八轮执行设计见 [`P3_EIGHTH_ROUND_DESIGN.md`](P3_EIGHTH_ROUND_DESIGN.md)，第九轮执行设计见 [`P3_NINTH_ROUND_DESIGN.md`](P3_NINTH_ROUND_DESIGN.md)，第十轮执行设计见 [`P3_TENTH_ROUND_DESIGN.md`](P3_TENTH_ROUND_DESIGN.md)，第十一轮执行设计见 [`P3_ELEVENTH_ROUND_DESIGN.md`](P3_ELEVENTH_ROUND_DESIGN.md)。P3 第一轮到第十一轮编号项已完成，后续需要先复盘第十二轮方向，再继续拆成小切片推进。
+这些方向需要更完整产品设计。第一轮执行设计见 [`P3_EXECUTION_DESIGN.md`](P3_EXECUTION_DESIGN.md)，第二轮执行设计见 [`P3_SECOND_ROUND_DESIGN.md`](P3_SECOND_ROUND_DESIGN.md)，第三轮执行设计见 [`P3_THIRD_ROUND_DESIGN.md`](P3_THIRD_ROUND_DESIGN.md)，第四轮执行设计见 [`P3_FOURTH_ROUND_DESIGN.md`](P3_FOURTH_ROUND_DESIGN.md)，第五轮执行设计见 [`P3_FIFTH_ROUND_DESIGN.md`](P3_FIFTH_ROUND_DESIGN.md)，长期方向复盘见 [`P3_LONG_TERM_REVIEW.md`](P3_LONG_TERM_REVIEW.md)，第六轮执行设计见 [`P3_SIXTH_ROUND_DESIGN.md`](P3_SIXTH_ROUND_DESIGN.md)，第七轮执行设计见 [`P3_SEVENTH_ROUND_DESIGN.md`](P3_SEVENTH_ROUND_DESIGN.md)，第八轮执行设计见 [`P3_EIGHTH_ROUND_DESIGN.md`](P3_EIGHTH_ROUND_DESIGN.md)，第九轮执行设计见 [`P3_NINTH_ROUND_DESIGN.md`](P3_NINTH_ROUND_DESIGN.md)，第十轮执行设计见 [`P3_TENTH_ROUND_DESIGN.md`](P3_TENTH_ROUND_DESIGN.md)，第十一轮执行设计见 [`P3_ELEVENTH_ROUND_DESIGN.md`](P3_ELEVENTH_ROUND_DESIGN.md)，第十二轮执行设计见 [`P3_TWELFTH_ROUND_DESIGN.md`](P3_TWELFTH_ROUND_DESIGN.md)。P3 第一轮到第十一轮编号项已完成，第十二轮已收敛为旧 Sidebar 路径清理。
 
 | ID | 方向 | 说明 |
 |---|---|---|
@@ -89,4 +89,4 @@ P0 不是新功能，而是后续每轮优化前后的固定约束。
 
 ## 下一步建议
 
-当前统一 backlog 中 P1/P2 项已经收口，P3 第一轮到第十一轮编号项已完成。第十一轮 `PV03-P3-22A-D` 已完成前端 smoke fixture/runner、Run Details browser smoke、LeftTree browser smoke 和文档收口。下一步建议先复盘第十二轮方向，再决定是否继续做 release checklist 可选接入、旧 `Sidebar.tsx` 清理，或转入新的 P3 小切片。
+当前统一 backlog 中 P1/P2 项已经收口，P3 第一轮到第十一轮编号项已完成。第十二轮执行设计见 [`P3_TWELFTH_ROUND_DESIGN.md`](P3_TWELFTH_ROUND_DESIGN.md)，下一步建议做 `PV03-P3-23B remove unused Sidebar component`，删除确认未被当前源码引用的旧 `frontend/src/components/layout/Sidebar.tsx`。

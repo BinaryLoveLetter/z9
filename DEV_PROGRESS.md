@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-28。
-- 当前阶段：v0.3 后续优化 P3 第十一轮收口完成。
-- 最新完成：`PV03-P3-22D docs and progress closeout`，P3 第十一轮 `PV03-P3-22A-D` 已全部完成。
+- 当前阶段：v0.3 后续优化 P3 第十二轮执行设计完成。
+- 最新完成：P3 第十二轮执行设计，已把后续方向收敛为 `PV03-P3-23A-D 旧 Sidebar 路径清理`。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第十一轮没有计划内未完成项。
-- 下一步建议：先复盘第十二轮方向，再决定是否继续做 release checklist 可选接入、旧 `Sidebar.tsx` 清理，或转入新的 P3 小切片。
+- 当前剩余：P3 第十二轮剩余 `PV03-P3-23B-D`。
+- 下一步建议：继续做 `PV03-P3-23B remove unused Sidebar component`，删除确认未被当前源码引用的旧 `frontend/src/components/layout/Sidebar.tsx`。
 
 ## 当前计划进度
 
@@ -50,6 +50,25 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - P3 第十二轮执行设计
+#### Completed
+- 新增 `docs/P3_TWELFTH_ROUND_DESIGN.md`，把第十二轮收敛为 `PV03-P3-23A-D 旧 Sidebar 路径清理`。
+- 完成 `PV03-P3-23A Sidebar reference audit`：`rg` 确认 `frontend/src/components/layout/Sidebar.tsx` 没有当前源码引用，只有历史归档文档命中。
+- 明确本轮只删除未引用旧组件，不改变当前 `LeftTree` / `RightContext` 运行路径，不接入 release checklist。
+- 更新 `docs/INDEX.md` 和 `docs/POST_V0_3_OPTIMIZATION_PLAN.md`，把当前 P3 入口切到第十二轮执行设计，并把下一步建议收敛到 `PV03-P3-23B remove unused Sidebar component`。
+
+#### Verification
+- `rg "Sidebar" frontend/src docs DEV_PROGRESS.md`
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+
+#### Current position
+- P3 第一轮到第十一轮编号项已全部完成；P3 第十二轮设计已完成。
+- 第十二轮剩余编号切片为 `PV03-P3-23B-D`，下一步建议做 `PV03-P3-23B remove unused Sidebar component`。
+
+#### Secret handling
+- 本轮只新增中文计划和进度记录，不记录真实 API key、token、cookie、Bearer value、private value、环境变量值、完整命令输出或完整 diff。
 
 ### 2026-05-28 - PV03-P3-22D docs and progress closeout
 #### Completed
