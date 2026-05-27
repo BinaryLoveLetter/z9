@@ -89,4 +89,4 @@ P0 不是新功能，而是后续每轮优化前后的固定约束。
 
 ## 下一步建议
 
-当前统一 backlog 中 P1/P2 项已经收口，P3 第一版执行设计已建立，`PV03-P3-04A capability planner`、`PV03-P3-04B evidence gate`、`PV03-P3-04C 降级统一提示`、`PV03-P3-02A audit export schema`、`PV03-P3-02B` 审计导出接口、`PV03-P3-02C` 策略快照、`PV03-P3-02D` 前端审计导出入口、`PV03-P3-01A-D` Automations 外部触发后端第一版和 `PV03-P3-03A-D` runner 主线第一版已完成。下一轮建议做 `PV03-P3-04D 少 UI 入口整理`，把已自动触发或已沉淀到 Run Details 的能力入口做一次轻量收敛。
+当前统一 backlog 中 P1/P2 项已经收口，P3 第一版执行设计已建立并完成第一轮编号项：`PV03-P3-01A-D` Automations 外部触发后端第一版、`PV03-P3-02A-D` 审计主线、`PV03-P3-03A-D` runner 主线和 `PV03-P3-04A-D` 编排深化均已完成。下一轮建议先做 P3 第二轮设计，再基于真实使用反馈选择新的小切片，例如 trigger 前端历史、run-scoped diff 持久化或 runner 生产路径接管。

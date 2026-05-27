@@ -27,6 +27,9 @@ interface FinalReportData {
   status?: string
   summary?: string
   retry_count?: number
+  capability_status?: Record<string, string>
+  policy_snapshot?: PolicySnapshotData
+  runner_environment?: RunnerEnvironmentData
   validation?: {
     status?: string
     message?: string
@@ -36,6 +39,46 @@ interface FinalReportData {
   changed_files?: Array<{ path?: string; kind?: string; summary?: string; truncated?: boolean }>
   remaining_risks?: string[]
   next_steps?: string[]
+}
+
+interface PolicySnapshotData {
+  permission_mode?: string
+  sandbox?: {
+    enabled?: boolean
+    level?: string
+    driver?: string
+    network_allowed?: boolean
+    protect_sensitive?: boolean
+  }
+  execution_policy?: {
+    allowed?: string[]
+    ask?: string[]
+    deny?: string[]
+  }
+  sensitive_rules?: {
+    deny_paths?: string[]
+    content_patterns?: string[]
+    secret_scanning?: boolean
+  }
+}
+
+interface RunnerEnvironmentData {
+  version?: number
+  repository?: {
+    working_dir?: string
+    branch?: string
+    dirty_files?: number
+  }
+  profile?: {
+    id?: string
+    name?: string
+    sandbox_level?: string
+    network_allowed?: boolean
+    package_managers?: string[]
+  }
+  allowed_commands?: string[]
+  denied_commands?: string[]
+  validation?: Array<{ category?: string; label?: string; command?: string; working_dir?: string }>
 }
 
 interface RunTimelineItem {
@@ -175,6 +218,7 @@ function RunDetailsCard({ run, sessionId, t, expanded, onToggle }: { run: RunDet
   const timeline = run.timeline || []
   const validationCounts = validationCountsSummary(validation?.counts, t)
   const canExport = Boolean(sessionId && run.runId)
+  const contextGroups = runContextGroups(report, t)
 
   const exportAudit = async () => {
     if (!canExport || exporting) return
@@ -244,6 +288,28 @@ function RunDetailsCard({ run, sessionId, t, expanded, onToggle }: { run: RunDet
               </span>
             ))}
           </div>
+
+          {contextGroups.length > 0 && (
+            <div className="rounded p-2 space-y-1.5" style={{ background: 'var(--bg)' }}>
+              <div style={{ color: 'var(--text)' }}>{t('events.context')}</div>
+              <div className="space-y-1">
+                {contextGroups.map((group) => (
+                  <div key={group.label} className="flex items-start gap-1.5">
+                    <span className="shrink-0 rounded px-1 py-0.5" style={{ background: 'var(--bg2)', color: 'var(--text2)', fontSize: '10px' }}>
+                      {group.label}
+                    </span>
+                    <div className="flex flex-wrap gap-1 min-w-0">
+                      {group.items.map((item) => (
+                        <span key={item} className="rounded px-1.5 py-0.5 break-words" style={{ background: 'var(--bg2)', color: 'var(--text2)' }}>
+                          {item}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           {validation && (
             <div className="rounded p-2 space-y-1.5" style={{ background: 'var(--bg)' }}>
@@ -497,6 +563,50 @@ function timelineKindLabel(kind: string | undefined, t: Translate) {
 
 function timelineItemTitle(item: RunTimelineItem) {
   return item.name || item.summary || item.status || item.test_status || item.kind || ''
+}
+
+function runContextGroups(report: FinalReportData | undefined, t: Translate) {
+  if (!report) return []
+  const groups: Array<{ label: string; items: string[] }> = []
+
+  const capabilityItems = Object.entries(report.capability_status || {})
+    .filter(([capability, status]) => capability && status)
+    .slice(0, 4)
+    .map(([capability, status]) => `${capability}: ${status}`)
+  if (capabilityItems.length > 0) groups.push({ label: t('events.capability'), items: capabilityItems })
+
+  const policy = report.policy_snapshot
+  const policyItems = compactStrings([
+    labelValue(t('events.permissionMode'), policy?.permission_mode),
+    labelValue(t('events.sandbox'), policy?.sandbox?.level || policy?.sandbox?.driver),
+    typeof policy?.sandbox?.network_allowed === 'boolean' ? labelValue(t('events.network'), booleanLabel(policy.sandbox.network_allowed, t)) : '',
+    typeof policy?.sandbox?.protect_sensitive === 'boolean' ? labelValue(t('events.protected'), booleanLabel(policy.sandbox.protect_sensitive, t)) : '',
+  ])
+  if (policyItems.length > 0) groups.push({ label: t('events.policy'), items: policyItems })
+
+  const environment = report.runner_environment
+  const dirtyFiles = environment?.repository?.dirty_files
+  const environmentItems = compactStrings([
+    labelValue(t('events.branch'), environment?.repository?.branch),
+    typeof dirtyFiles === 'number' ? labelValue(t('events.dirtyFiles'), String(dirtyFiles)) : '',
+    labelValue(t('events.profile'), environment?.profile?.name || environment?.profile?.id),
+    Array.isArray(environment?.validation) ? labelValue(t('events.validationCommands'), String(environment.validation.length)) : '',
+  ])
+  if (environmentItems.length > 0) groups.push({ label: t('events.environment'), items: environmentItems })
+
+  return groups
+}
+
+function compactStrings(values: string[]) {
+  return values.filter((value) => value.length > 0)
+}
+
+function labelValue(label: string, value: string | undefined) {
+  return value ? `${label}: ${value}` : ''
+}
+
+function booleanLabel(value: boolean, t: Translate) {
+  return value ? t('common.yes') : t('common.no')
 }
 
 function remainingText(count: number, key: TranslationKey, t: Translate) {

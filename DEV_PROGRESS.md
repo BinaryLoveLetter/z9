@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-27。
 - 当前阶段：v0.3 后续优化 P3 编排深化阶段。
-- 最新完成：`PV03-P3-03D` 环境包契约；runner spec 现在有版本化、可校验、脱敏的环境包，并由 Web run metadata 生成。
+- 最新完成：`PV03-P3-04D` 少 UI 入口整理；Run Details 现在集中展示能力状态、策略快照和 runner 环境摘要。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第一批 runner 主线已完成 `PV03-P3-03A-D`，审计导出 schema/接口/前端入口和策略快照已完成；后续还剩 `PV03-P3-04D` 少 UI 入口整理。
-- 下一步建议：进入 `PV03-P3-04D 少 UI 入口整理`，把已自动触发或已沉淀到 Run Details 的能力入口做一次轻量收敛。
+- 当前剩余：P3 第一轮已规划任务均已完成，暂时没有未完成的编号项。
+- 下一步建议：进入 P3 第二轮设计，围绕真实使用反馈决定是否继续做 trigger 前端历史、run-scoped diff 持久化或 runner 生产路径接管。
 
 ## 当前计划进度
 
@@ -50,6 +50,23 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-27 - PV03-P3-04D 少 UI 入口整理
+#### Completed
+- Run Details 展开区新增“运行上下文”摘要，把 `capability_status`、`policy_snapshot` 和 `runner_environment` 集中显示在任务流复盘入口中。
+- 能力摘要显示本次 run 的能力状态；策略摘要显示权限模式、沙箱、网络和敏感保护状态；环境摘要显示分支、未提交文件数、Profile 和验证命令数量。
+- 新增中英文 i18n 短文案；入口保持在现有 Run Details 内，不新增独立面板，也不删除高风险审批或已有可见入口。
+
+#### Verification
+- `npm run lint`（frontend）
+- `npm run build`（frontend）
+
+#### Current position
+- `PV03-P3-01A-D`、`PV03-P3-02A-D`、`PV03-P3-03A-D` 和 `PV03-P3-04A-D` 均已完成第一版；P3 第一轮已规划编号项收口。
+- 下一步建议进入 P3 第二轮设计，基于真实使用反馈选择新的小切片。
+
+#### Secret handling
+- 本轮只展示后端已脱敏的运行摘要和策略元信息，未写入真实 API key、token、cookie、Bearer value 或 private value。
 
 ### 2026-05-27 - PV03-P3-03D 环境包契约
 #### Completed
