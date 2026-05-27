@@ -64,6 +64,9 @@ func webFinalReportEvent(pr *pollRequest, status string, checklist release.Check
 	if capabilityStatus := webFinalReportCapabilityStatus(pr.metadata); len(capabilityStatus) > 0 {
 		data["capability_status"] = capabilityStatus
 	}
+	if cloudRunner := webFinalReportCloudRunnerStatus(pr.metadata); len(cloudRunner) > 0 {
+		data["cloud_runner"] = cloudRunner
+	}
 	if policySnapshot := webPolicySnapshotFromAny(pr.metadata["policy_snapshot"]); len(policySnapshot) > 0 {
 		data["policy_snapshot"] = policySnapshot
 	}
@@ -166,6 +169,20 @@ func webFinalReportCapabilityStatus(metadata map[string]any) map[string]any {
 		}
 	}
 	return out
+}
+
+func webFinalReportCloudRunnerStatus(metadata map[string]any) map[string]any {
+	if len(metadata) == 0 {
+		return nil
+	}
+	if plan, ok := metadata["capability_plan"].(webCapabilityPlan); ok {
+		return webCloudRunnerPlanAuditMap(plan.CloudRunner)
+	}
+	planMap, ok := metadata["capability_plan"].(map[string]any)
+	if !ok {
+		return nil
+	}
+	return webCloudRunnerPlanAuditFromAny(planMap["cloud_runner"])
 }
 
 func webFinalReportValidation(checklist release.Checklist, events []map[string]any) map[string]any {

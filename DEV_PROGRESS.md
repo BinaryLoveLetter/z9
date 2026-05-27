@@ -4,10 +4,10 @@
 
 - 当前日期：2026-05-28。
 - 当前阶段：v0.3 后续优化 P3 第四轮执行阶段。
-- 最新完成：`PV03-P3-12B` cloud runner dry-run plan；capability plan 已生成 cloud runner dry-run 预览，包含缺失配置、权限状态、`remote_write=false` 和下一步动作。
+- 最新完成：`PV03-P3-12C` cloud unavailable audit；cloud runner 不可用原因已进入 capability plan、Run Details 数据源 final report 和 audit export，保持脱敏且不执行远端任务。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：P3 第四轮计划项 `PV03-P3-12C`。
-- 下一步建议：进入 `PV03-P3-12C cloud unavailable audit`，让 cloud runner 不可用原因进入 capability plan、Run Details 和 audit export。
+- 当前剩余：P3 第四轮编号项已全部完成。
+- 下一步建议：先做 P3 第五轮执行设计，再继续拆分更高风险的 cloud runner 真实接入或发布前验收优化。
 
 ## 当前计划进度
 
@@ -50,6 +50,24 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - PV03-P3-12C cloud unavailable audit
+#### Completed
+- final report 新增脱敏 `cloud_runner` 摘要，Run Details 可通过现有 final report 数据源复盘 cloud runner 不可用状态。
+- audit export 白名单保留 `cloud_runner` 摘要，包含 dry-run 身份、`remote_write=false`、缺失原因、权限状态和下一步动作。
+- 保持 cloud runner 只做本地 dry-run 预览，不连接 provider、不上传代码、不记录真实环境变量值。
+
+#### Verification
+- `go test -count=1 ./internal/app -run "Test(BuildWebCapabilityPlan|WebAuditExport)"`
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+
+#### Current position
+- `PV03-P3-11A-C`、`PV03-P3-13A-C` 和 `PV03-P3-12A-C` 已完成；P3 第四轮编号项已全部收口。
+- 下一步建议先做 P3 第五轮执行设计，再继续拆分更高风险的 cloud runner 真实接入或发布前验收优化。
+
+#### Secret handling
+- 本轮只记录 cloud runner 元信息、环境变量名和脱敏状态，不记录真实 API key、token、cookie、Bearer value、private value 或环境变量值。
 
 ### 2026-05-28 - PV03-P3-12B cloud runner dry-run plan
 #### Completed

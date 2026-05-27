@@ -291,6 +291,63 @@ func missingRequiredEnvNames(names []string) []string {
 	return out
 }
 
+func webCloudRunnerPlanAuditMap(plan webCloudRunnerPlan) map[string]any {
+	out := map[string]any{}
+	for key, value := range map[string]string{
+		"target_kind":        plan.TargetKind,
+		"execution_mode":     plan.ExecutionMode,
+		"status":             plan.Status,
+		"provider":           plan.Provider,
+		"endpoint":           plan.Endpoint,
+		"workspace_template": plan.WorkspaceTemplate,
+		"timeout":            plan.Timeout,
+		"network_policy":     plan.NetworkPolicy,
+		"permission_status":  plan.PermissionStatus,
+		"next_action":        plan.NextAction,
+	} {
+		if text := strings.TrimSpace(value); text != "" {
+			out[key] = truncateForWebEvent(webRuntimeLogMessage(text), 220)
+		}
+	}
+	out["remote_write"] = plan.RemoteWrite
+	if required := webAuditStringList(plan.RequiredEnv, webAuditValidationLimit, 120); len(required) > 0 {
+		out["required_env"] = required
+	}
+	if missing := webAuditStringList(plan.Missing, webAuditValidationLimit, 120); len(missing) > 0 {
+		out["missing"] = missing
+	}
+	return out
+}
+
+func webCloudRunnerPlanAuditFromAny(raw any) map[string]any {
+	switch plan := raw.(type) {
+	case webCloudRunnerPlan:
+		return webCloudRunnerPlanAuditMap(plan)
+	case *webCloudRunnerPlan:
+		if plan == nil {
+			return nil
+		}
+		return webCloudRunnerPlanAuditMap(*plan)
+	case map[string]any:
+		out := map[string]any{}
+		for _, key := range []string{"target_kind", "execution_mode", "status", "provider", "endpoint", "workspace_template", "timeout", "network_policy", "permission_status", "next_action"} {
+			copyAuditString(out, plan, key, 220)
+		}
+		if remoteWrite, ok := plan["remote_write"].(bool); ok {
+			out["remote_write"] = remoteWrite
+		}
+		if required := webAuditStringList(plan["required_env"], webAuditValidationLimit, 120); len(required) > 0 {
+			out["required_env"] = required
+		}
+		if missing := webAuditStringList(plan["missing"], webAuditValidationLimit, 120); len(missing) > 0 {
+			out["missing"] = missing
+		}
+		return out
+	default:
+		return nil
+	}
+}
+
 func addDegradation(plan *webCapabilityPlan, capability, status, reason, impact, nextAction string) {
 	if plan == nil {
 		return

@@ -182,6 +182,9 @@ func webAuditFinalReport(raw any) map[string]any {
 	if policy := webPolicySnapshotFromAny(data["policy_snapshot"]); len(policy) > 0 {
 		out["policy_snapshot"] = policy
 	}
+	if cloudRunner := webCloudRunnerPlanAuditFromAny(data["cloud_runner"]); len(cloudRunner) > 0 {
+		out["cloud_runner"] = cloudRunner
+	}
 	if runnerPlan := webRunnerPlanFromAny(data["runner_plan"]); len(runnerPlan) > 0 {
 		out["runner_plan"] = runnerPlan
 	}

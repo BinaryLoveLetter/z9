@@ -49,6 +49,15 @@ func TestWebAuditExportFromEventsBuildsSafeSchema(t *testing.T) {
 					"execution_mode":              "local_runner",
 					"environment_package_version": 1,
 				},
+				"cloud_runner": map[string]any{
+					"target_kind":       "cloud",
+					"execution_mode":    "dry_run",
+					"status":            "not_configured",
+					"remote_write":      false,
+					"missing":           []string{"cloud_runner_disabled"},
+					"permission_status": "not_required",
+					"next_action":       "keep local execution",
+				},
 				"trigger_event": map[string]any{
 					"id":                     "trigger-1",
 					"source":                 "github",
@@ -145,6 +154,10 @@ func TestWebAuditExportFromEventsBuildsSafeSchema(t *testing.T) {
 	}
 	if runnerPlan, _ := export.FinalReport["runner_plan"].(map[string]any); runnerPlan["execution_mode"] != "local_runner" {
 		t.Fatalf("runner plan missing from export: %#v", export.FinalReport)
+	}
+	cloudRunner, _ := export.FinalReport["cloud_runner"].(map[string]any)
+	if cloudRunner["status"] != "not_configured" || cloudRunner["remote_write"] != false || !containsAnyString(cloudRunner["missing"], "cloud_runner_disabled") {
+		t.Fatalf("cloud runner audit missing from export: %#v", export.FinalReport)
 	}
 	triggerEvent, _ := export.FinalReport["trigger_event"].(map[string]any)
 	if triggerEvent["id"] != "trigger-1" || triggerEvent["retry"] != true || triggerEvent["original_status"] != "failed" {

@@ -11,6 +11,7 @@ import (
 	"github.com/alaric-ai/alaric/internal/db"
 	"github.com/alaric-ai/alaric/internal/desktop"
 	"github.com/alaric-ai/alaric/internal/git"
+	"github.com/alaric-ai/alaric/internal/release"
 	"github.com/alaric-ai/alaric/internal/runner"
 	"github.com/alaric-ai/alaric/internal/types"
 )
@@ -177,6 +178,28 @@ func TestBuildWebCapabilityPlanAddsCloudRunnerDryRunReady(t *testing.T) {
 	}
 }
 
+func TestWebFinalReportIncludesCloudRunnerUnavailableAudit(t *testing.T) {
+	evt := webFinalReportEvent(&pollRequest{
+		runID:     "run-1",
+		sessionID: "session-1",
+		metadata: map[string]any{
+			"capability_plan": buildWebCapabilityPlan(webCapabilityPlanContext{
+				message:    "运行 cloud runner dry-run",
+				workingDir: t.TempDir(),
+			}),
+		},
+	}, "done", release.Checklist{}, 0, "")
+	data, _ := evt["data"].(map[string]any)
+	cloudRunner, _ := data["cloud_runner"].(map[string]any)
+
+	if cloudRunner["status"] != "not_configured" || cloudRunner["remote_write"] != false {
+		t.Fatalf("final report cloud runner audit mismatch: %#v", cloudRunner)
+	}
+	if !containsAnyString(cloudRunner["missing"], "cloud_runner_disabled") {
+		t.Fatalf("cloud runner missing reason not preserved: %#v", cloudRunner)
+	}
+}
+
 func TestHandleCapabilityPlan(t *testing.T) {
 	dir := t.TempDir()
 	srv := &webServer{cfg: &config.Config{WorkingDir: dir}}
@@ -296,6 +319,20 @@ func containsString(values []string, want string) bool {
 	for _, value := range values {
 		if value == want {
 			return true
+		}
+	}
+	return false
+}
+
+func containsAnyString(raw any, want string) bool {
+	switch values := raw.(type) {
+	case []string:
+		return containsString(values, want)
+	case []any:
+		for _, value := range values {
+			if text, _ := value.(string); text == want {
+				return true
+			}
 		}
 	}
 	return false
