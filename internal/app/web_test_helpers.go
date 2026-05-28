@@ -127,6 +127,7 @@ type fakeWebHarness struct {
 	database  *db.DB
 	sessionID string
 	runErr    error
+	runCount  int
 }
 
 func newFakeWebHarness() *fakeWebHarness {
@@ -134,6 +135,7 @@ func newFakeWebHarness() *fakeWebHarness {
 }
 
 func (f *fakeWebHarness) Run(ctx context.Context, messages []types.Message) ([]types.Message, error) {
+	f.runCount++
 	f.events <- harness.Event{Type: harness.EventToolCall, Data: harness.ToolCallData{
 		ID:     "call-1",
 		Name:   "bash",

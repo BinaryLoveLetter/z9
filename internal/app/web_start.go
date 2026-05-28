@@ -377,13 +377,53 @@ func (s *webServer) startLocalRunnerWebRun(ctx context.Context, pr *pollRequest,
 			return
 		}
 		checklist := s.maybeStartAutoValidation(runnerCtx, pr, plan.metadata)
+		finalChecklist := checklist
+		retryCount := 0
+		if shouldRetryExecutionLoop(plan.metadata, 1, checklist) {
+			retryCount = 1
+			pr.appendTaskRunStatus("retrying", "自动验证失败，准备重试", map[string]any{"attempt": 1})
+			if retryEvt := webExecutionRetryEvent(1, checklist); retryEvt != nil {
+				pr.appendEvent(retryEvt)
+			}
+			retrySpec := spec
+			retrySpec.Messages = append(append([]types.Message(nil), result.Messages...), executionLoopRetryMessage(1, checklist))
+			pr.appendTaskRunStatus("executing", "正在执行第 1 次自动重试", map[string]any{"attempt": 1})
+			result, runErr = local.Run(runnerCtx, prepared, retrySpec)
+			if result.Artifact.RunID != "" {
+				for _, evt := range webRunnerEventToSessionEvents(req.SessionID, runner.Event{
+					Type:      runner.EventArtifactReady,
+					RunID:     pr.runID,
+					Data:      map[string]any{"artifact": result.Artifact},
+					CreatedAt: time.Now(),
+				}) {
+					pr.appendEvent(evt)
+				}
+			}
+			if len(result.Messages) > 0 {
+				ws.mu.Lock()
+				ws.messages = result.Messages
+				ws.mu.Unlock()
+				s.sessions.Store(req.SessionID, ws)
+			}
+			if runErr != nil {
+				s.finishWebGoalRunState(pr, plan.metadata, runErr)
+				errMsg := webFriendlyRuntimeError(runErr.Error())
+				s.recordRuntimeLog("error", errMsg)
+				pr.appendEvent(map[string]any{"event": "error", "data": errMsg})
+				pr.appendTaskRunStatus("failed", errMsg, nil)
+				pr.appendFinalReport("failed", finalChecklist, retryCount, errMsg)
+				pr.appendEvent(webStatusEvent(req.SessionID, ws, false, nil))
+				return
+			}
+			finalChecklist = s.maybeStartAutoValidation(runnerCtx, pr, plan.metadata)
+		}
 		s.finishWebGoalRunState(pr, plan.metadata, nil)
-		if webValidationChecklistFailed(checklist) {
+		if webValidationChecklistFailed(finalChecklist) {
 			pr.appendTaskRunStatus("failed", "自动验证仍未通过", nil)
-			pr.appendFinalReport("failed", checklist, 0, "自动验证仍未通过")
+			pr.appendFinalReport("failed", finalChecklist, retryCount, "自动验证仍未通过")
 		} else {
 			pr.appendTaskRunStatus("done", "任务已完成", nil)
-			pr.appendFinalReport("done", checklist, 0, "")
+			pr.appendFinalReport("done", finalChecklist, retryCount, "")
 		}
 		pr.appendEvent(webStatusEvent(req.SessionID, ws, false, nil))
 	})
