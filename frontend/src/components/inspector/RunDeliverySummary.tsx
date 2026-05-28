@@ -56,6 +56,11 @@ export function RunDeliverySummary({ summary, t }: { summary: DeliverySummaryDat
             {t('events.approvalPreview')}: {summary.cloud_approval_preview_status}
           </span>
         )}
+        {summary.cloud_request_envelope_status && (
+          <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: statusColor(summary.cloud_request_envelope_status) }}>
+            {t('events.requestEnvelope')}: {summary.cloud_request_envelope_status}
+          </span>
+        )}
         {summary.handshake_status && (
           <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: statusColor(summary.handshake_status) }}>
             {t('events.handshake')}: {summary.handshake_status}

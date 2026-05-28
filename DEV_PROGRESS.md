@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-29。
-- 当前阶段：v0.3 后续优化 P3 第五十轮已完成。
-- 最新完成：`PV03-P3-61A-D`，Cloud runner handshake health matrix 已进入后端 audit map、Run Details 和 Release preflight 展示，并通过前后端验证。
+- 当前阶段：v0.3 后续优化 P3 第五十一轮已完成。
+- 最新完成：`PV03-P3-62A-D`，Cloud runner provider request envelope contract 已进入后端审计链路、Run Details、Release preflight 和 audit export 摘要。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：没有已规划但未完成的 P3 第五十轮编号任务；真实 provider adapter、真实上传、远端执行、远端写入、凭据管理 UI 和审批提交仍需后续独立设计。
-- 下一步建议：策划 P3 第五十一轮，优先考虑 cloud runner provider adapter 前置契约或 release health 复盘增强。
+- 当前剩余：没有已规划但未完成的 P3 第五十一轮编号任务；真实 provider adapter、真实上传、远端执行、远端写入、凭据管理 UI 和审批提交仍需后续独立设计。
+- 下一步建议：策划 P3 第五十二轮，优先考虑 provider request envelope fixture matrix 或 release health 回归复盘增强。
 
 ## 当前计划进度
 
@@ -50,6 +50,46 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-29 - PV03-P3-62 planning
+#### Completed
+- 新增 `docs/P3_FIFTY_FIRST_ROUND_DESIGN.md`，把第五十一轮定义为 `PV03-P3-62A-D Cloud runner provider request envelope contract`。
+- 选择 provider request envelope contract 作为下一阶段主题：先定义未来 provider adapter 会接收的 no-upload 请求信封和审计摘要，不接真实 provider、不上传代码、不远端执行。
+- 明确本轮作用：固定 provider adapter 的输入边界，只允许 provider、endpoint host、workspace template、network policy、required env presence、manifest status、handshake health 和 approval preview 等安全摘要。
+- 明确禁止字段：文件内容、完整路径树、Git diff、prompt、messages、shell stdout/stderr、API key、token、cookie、Bearer value、密码、private value、远端任务 id 和审批提交结果。
+- 更新文档索引、统一计划、长期复盘和当前进度，把 P3 第五十一轮作为当前计划入口。
+#### Verification
+- `git diff --check` 通过；仅出现工作区 LF/CRLF 提示。
+- 敏感信息扫描通过；仅命中历史环境变量清空命令记录，未发现真实 API key、token、cookie、Bearer value、密码或 private value。
+- 文档规划阶段未执行代码迁移；下一步实现后需运行 Go focused tests、前端 smoke、lint、build 和敏感信息扫描。
+#### Current position
+- P3 第五十一轮已完成策划，代码迁移尚未执行。
+- 下一步建议执行 `PV03-P3-62A`：定义 `provider_request_envelope` schema、状态枚举、blocked reasons 和 no-upload / remote_write 固定边界。
+#### Secret handling
+- 本轮只策划 no-upload request envelope 和中文文档；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码、private value、文件内容或完整命令输出。
+
+### 2026-05-29 - PV03-P3-62A-D Cloud runner provider request envelope contract
+#### Completed
+- 后端新增 `cloud_runner.provider_request_envelope`，包含 `version`、`status`、`no_upload`、`remote_write`、`provider`、`endpoint_host`、`workspace_template`、`network_policy`、`required_env_present`、`manifest_status`、`handshake_health_status`、`approval_preview_status`、`blocked_reasons` 和 `next_action`。
+- envelope 基于 dry-run manifest、adapter readiness、approval preview 和 handshake health 生成 `ready` / `review` / `blocked`；未完成 handshake health 时保持 `review`，handshake blocked、adapter readiness blocked、approval preview blocked 或 remote_write 请求会进入 `blocked`。
+- endpoint 只输出 `endpoint_host`，去掉 userinfo、path、query 和 fragment；required env 仍只输出变量名与布尔存在状态。
+- Run Details、delivery summary 和 Release preflight Cloud manifest review block 新增 request envelope 展示；audit export delivery summary 新增 `cloud_request_envelope_status`。
+- 扩展前端类型、i18n、run-details data smoke fixture 和 browser smoke fixture，覆盖 request envelope 在 Run Details 与 Release preflight 中的可见性。
+#### Verification
+- `go test -count=1 ./internal/app -run "TestWebCloudRunner|Test.*CloudRunner|TestWebReleasePreflight|TestWebAuditExport"`
+- `npm run smoke:run-details-data`
+- `npm run lint`
+- `npm run smoke:run-details`
+- `npm run smoke:release-optional`
+- `npm run build`
+- `git diff --check` 通过；仅出现工作区 LF/CRLF 提示。
+- 敏感信息扫描通过；仅命中文档中的禁止字段说明，未发现真实 API key、token、cookie、Bearer value、密码或 private value。
+#### Current position
+- P3 第五十一轮 `PV03-P3-62A-D` 已全部完成。
+- 当前没有已策划但未完成的 P3 第五十一轮编号任务。
+- 下一步建议策划 P3 第五十二轮，继续保持 no-upload、no remote write、不接真实 provider adapter 的边界。
+#### Secret handling
+- 本轮只新增脱敏 envelope 摘要、状态、阻断原因、下一步建议和 fixture；未读取真实 key，未写入真实 API key、token、cookie、Bearer value、密码、private value、文件内容、Git diff、prompt、messages、shell stdout/stderr 或远端任务信息。
 
 ### 2026-05-29 - PV03-P3-61A-D Cloud runner handshake health matrix
 #### Completed

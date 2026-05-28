@@ -94,6 +94,47 @@ func TestWebCloudRunnerPlanAuditIncludesDryRunManifest(t *testing.T) {
 	if !approvalPreviewHasItem(approval["items"], "workspace_upload") || !approvalPreviewHasItem(approval["items"], "remote_execution") {
 		t.Fatalf("approval preview should include provider approval items: %#v", approval)
 	}
+	envelope, _ := audit["provider_request_envelope"].(map[string]any)
+	if envelope["status"] != "review" || envelope["no_upload"] != true || envelope["remote_write"] != false {
+		t.Fatalf("provider request envelope should require handshake review and remain no-upload: %#v", envelope)
+	}
+	if envelope["endpoint_host"] != "cloud.example.invalid" || envelope["manifest_status"] != "dry_run_only" || envelope["approval_preview_status"] != "ready_for_manual_approval" {
+		t.Fatalf("provider request envelope should expose only safe summary fields: %#v", envelope)
+	}
+	if !containsAnyString(envelope["blocked_reasons"], "handshake_health_missing") {
+		t.Fatalf("provider request envelope should require handshake health before ready: %#v", envelope)
+	}
+	if _, ok := envelope["endpoint"]; ok {
+		t.Fatalf("provider request envelope must not include full endpoint: %#v", envelope)
+	}
+}
+
+func TestWebCloudRunnerProviderRequestEnvelopeReadyAfterHandshake(t *testing.T) {
+	dir := t.TempDir()
+	mustWriteCloudManifestTestFile(t, dir, "README.md", []byte("# test\n"))
+	plan := buildWebCapabilityPlan(webCapabilityPlanContext{
+		message:    "preview cloud runner package",
+		workingDir: dir,
+		gitSummary: webGitSummary{Branch: "main", DirtyFiles: 1},
+		cloudRunner: config.CloudRunnerConfig{
+			Enabled:           true,
+			Provider:          "alaric-cloud",
+			Endpoint:          "https://cloud.example.invalid",
+			WorkspaceTemplate: "go-ci",
+			Timeout:           "20m",
+			NetworkPolicy:     config.CloudNetworkPolicyRestricted,
+		},
+	})
+	plan.CloudRunner.Handshake = &config.CloudRunnerHandshakeResult{Status: "ready", Reason: "ok", RemoteWrite: false}
+
+	audit := webCloudRunnerPlanAuditMap(plan.CloudRunner)
+	envelope, _ := audit["provider_request_envelope"].(map[string]any)
+	if envelope["status"] != "ready" || envelope["handshake_health_status"] != "ready" || envelope["no_upload"] != true || envelope["remote_write"] != false {
+		t.Fatalf("provider request envelope should be ready only after safe handshake summary: %#v", envelope)
+	}
+	if reasons := webAuditStringList(envelope["blocked_reasons"], webAuditValidationLimit, 160); len(reasons) > 0 {
+		t.Fatalf("ready provider request envelope should not have blocked reasons: %#v", envelope)
+	}
 }
 
 func TestWebAuditExportIncludesCloudManifestSummary(t *testing.T) {
@@ -140,6 +181,12 @@ func TestWebAuditExportIncludesCloudManifestSummary(t *testing.T) {
 	}
 	if approval := webAuditMap(cloud["approval_preview"]); approval["preview_only"] != true {
 		t.Fatalf("final report cloud approval preview missing: %#v", cloud)
+	}
+	if envelope := webAuditMap(cloud["provider_request_envelope"]); envelope["status"] != "blocked" || envelope["no_upload"] != true {
+		t.Fatalf("final report cloud provider request envelope missing: %#v", cloud)
+	}
+	if export.DeliverySummary.CloudRequestEnvelopeStatus != "blocked" {
+		t.Fatalf("delivery summary missing cloud request envelope status: %#v", export.DeliverySummary)
 	}
 }
 
@@ -273,6 +320,35 @@ func TestWebCloudRunnerApprovalPreviewDenyByDefault(t *testing.T) {
 	}
 	if !containsAnyString(review["blocked_reasons"], "adapter_readiness_not_ready") || !containsAnyString(review["blocked_reasons"], "manifest_denied_files_present") {
 		t.Fatalf("approval preview missing adapter blockers: %#v", review)
+	}
+}
+
+func TestWebCloudRunnerProviderRequestEnvelopeDenyByDefault(t *testing.T) {
+	blocked := webCloudRunnerPlanAuditMap(webCloudRunnerPlan{
+		TargetKind:    "cloud",
+		ExecutionMode: "dry_run",
+		Status:        "blocked",
+		RemoteWrite:   true,
+		Endpoint:      "https://user:secret@cloud.example.invalid/path?token=hidden#frag",
+		NextAction:    "fix cloud runner metadata",
+	})
+	envelope, _ := blocked["provider_request_envelope"].(map[string]any)
+	if envelope["status"] != "blocked" || envelope["no_upload"] != false || envelope["remote_write"] != true {
+		t.Fatalf("provider request envelope should deny by default: %#v", envelope)
+	}
+	for _, want := range []string{"no_upload_not_confirmed", "remote_write_requested", "adapter_readiness_not_ready", "approval_preview_not_ready"} {
+		if !containsAnyString(envelope["blocked_reasons"], want) {
+			t.Fatalf("provider request envelope missing blocked reason %q: %#v", want, envelope)
+		}
+	}
+	if envelope["endpoint_host"] != "cloud.example.invalid" {
+		t.Fatalf("provider request envelope should keep only endpoint host: %#v", envelope)
+	}
+	text := fmt.Sprintf("%#v", envelope)
+	for _, forbidden := range []string{"user:secret", "token=hidden", "/path", "#frag"} {
+		if strings.Contains(text, forbidden) {
+			t.Fatalf("provider request envelope leaked endpoint detail %q in %s", forbidden, text)
+		}
 	}
 }
 

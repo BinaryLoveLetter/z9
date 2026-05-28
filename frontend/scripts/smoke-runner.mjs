@@ -152,6 +152,22 @@ const events = [
           ],
           next_action: 'resolve approval preview blockers; no approval is saved and upload remains disabled',
         },
+        provider_request_envelope: {
+          version: 1,
+          status: 'blocked',
+          no_upload: true,
+          remote_write: false,
+          provider: 'alaric-cloud',
+          endpoint_host: 'cloud.example.invalid',
+          workspace_template: 'go-ci',
+          network_policy: 'restricted',
+          required_env_present: { ALARIC_CLOUD_TOKEN: true },
+          manifest_status: 'dry_run_only',
+          handshake_health_status: 'review',
+          approval_preview_status: 'blocked',
+          blocked_reasons: ['adapter_readiness_not_ready', 'approval_preview_not_ready'],
+          next_action: 'resolve provider request envelope blockers; do not upload workspace or create remote jobs',
+        },
         manifest: {
           summary: {
             status: 'dry_run_only',
@@ -426,6 +442,8 @@ async function assertRunDetails(page) {
   await expectVisibleText(page, 'resolve cloud runner review blockers; do not upload workspace')
   await expectVisibleText(page, 'resolve adapter readiness blockers; do not upload workspace')
   await expectVisibleText(page, 'resolve approval preview blockers; no approval is saved and upload remains disabled')
+  await expectVisibleText(page, '请求信封')
+  await expectVisibleText(page, 'resolve provider request envelope blockers; do not upload workspace or create remote jobs')
   await expectVisibleText(page, 'provider_credentials')
   await expectVisibleText(page, 'remote_execution')
   await expectVisibleText(page, 'review denied files before provider setup')
@@ -481,6 +499,8 @@ async function assertReleaseLocalRunnerSmoke(page) {
     await expectVisibleText(page, 'review manifest denied reasons and cloud runner metadata before provider adapter work')
     await expectVisibleText(page, 'resolve adapter readiness blockers; do not upload workspace')
     await expectVisibleText(page, 'resolve approval preview blockers; no approval is saved and upload remains disabled')
+    await expectVisibleText(page, '请求信封')
+    await expectVisibleText(page, 'review provider request envelope gaps before adapter work; no network request is sent')
     await expectVisibleText(page, 'workspace_upload')
     await expectVisibleText(page, 'remote_execution')
     await expectVisibleText(page, 'review denied files before provider setup')
@@ -713,6 +733,18 @@ function releaseRun(id, title, description, required, status, summary) {
           { id: 'remote_execution', required: true, status: 'blocked', reason: 'adapter_readiness_not_ready', risk: 'remote provider would execute commands outside the local workspace' },
         ],
         next_action: 'resolve approval preview blockers; no approval is saved and upload remains disabled',
+      },
+      provider_request_envelope: {
+        version: 1,
+        status: 'blocked',
+        no_upload: true,
+        remote_write: false,
+        required_env_present: { ALARIC_CLOUD_TOKEN: true },
+        manifest_status: 'dry_run_only',
+        handshake_health_status: 'skipped',
+        approval_preview_status: 'blocked',
+        blocked_reasons: ['missing_provider', 'adapter_readiness_not_ready', 'approval_preview_not_ready'],
+        next_action: 'review provider request envelope gaps before adapter work; no network request is sent',
       },
       manifest: {
         summary: {

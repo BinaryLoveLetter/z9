@@ -214,6 +214,13 @@ func TestWebCloudRunnerPlanAuditIncludesHandshakeSummary(t *testing.T) {
 	if health["status"] != "blocked" || health["category"] != "credential" || health["severity"] != "blocked" {
 		t.Fatalf("handshake health should classify auth failures: %#v", audit)
 	}
+	envelope, _ := audit["provider_request_envelope"].(map[string]any)
+	if envelope["status"] != "blocked" || envelope["handshake_health_status"] != "blocked" || envelope["no_upload"] != true {
+		t.Fatalf("provider request envelope should block credential failures and stay no-upload: %#v", audit)
+	}
+	if !containsAnyString(envelope["blocked_reasons"], "handshake_health_blocked") {
+		t.Fatalf("provider request envelope missing handshake blocker: %#v", envelope)
+	}
 }
 
 func TestWebCloudRunnerHandshakeHealthMatrix(t *testing.T) {

@@ -2,6 +2,7 @@ package app
 
 import (
 	"io/fs"
+	"net/url"
 	"path/filepath"
 	"strings"
 )
@@ -9,6 +10,7 @@ import (
 const (
 	webCloudRunnerManifestSchemaVersion  = 1
 	webCloudRunnerAdapterContractVersion = 1
+	webCloudRunnerRequestEnvelopeVersion = 1
 	webCloudRunnerManifestFileLimit      = 80
 	webCloudRunnerManifestFileListLimit  = 20
 	webCloudRunnerManifestMaxFileBytes   = int64(2 * 1024 * 1024)
@@ -105,6 +107,23 @@ type webCloudRunnerApprovalPreviewItem struct {
 	Reason     string `json:"reason,omitempty"`
 	Risk       string `json:"risk,omitempty"`
 	NextAction string `json:"next_action,omitempty"`
+}
+
+type webCloudRunnerProviderRequestEnvelope struct {
+	Version               int             `json:"version"`
+	Status                string          `json:"status"`
+	NoUpload              bool            `json:"no_upload"`
+	RemoteWrite           bool            `json:"remote_write"`
+	Provider              string          `json:"provider,omitempty"`
+	EndpointHost          string          `json:"endpoint_host,omitempty"`
+	WorkspaceTemplate     string          `json:"workspace_template,omitempty"`
+	NetworkPolicy         string          `json:"network_policy,omitempty"`
+	RequiredEnvPresent    map[string]bool `json:"required_env_present,omitempty"`
+	ManifestStatus        string          `json:"manifest_status,omitempty"`
+	HandshakeHealthStatus string          `json:"handshake_health_status,omitempty"`
+	ApprovalPreviewStatus string          `json:"approval_preview_status,omitempty"`
+	BlockedReasons        []string        `json:"blocked_reasons,omitempty"`
+	NextAction            string          `json:"next_action"`
 }
 
 func webCloudRunnerDryRunManifestForContext(ctx webCapabilityPlanContext) *webCloudRunnerDryRunManifest {
@@ -729,6 +748,174 @@ func webCloudRunnerApprovalPreviewMapItemsAudit(items []map[string]any) []map[st
 		if len(safe) > 0 {
 			out = append(out, safe)
 		}
+	}
+	return out
+}
+
+func webCloudRunnerProviderRequestEnvelopeForPlan(plan webCloudRunnerPlan) webCloudRunnerProviderRequestEnvelope {
+	manifestStatus := ""
+	noUpload := !plan.RemoteWrite
+	if plan.Manifest != nil {
+		manifestStatus = strings.TrimSpace(plan.Manifest.Summary.Status)
+		noUpload = plan.Manifest.Summary.NoUpload && !plan.RemoteWrite
+	}
+	health := webCloudRunnerHandshakeHealthForPlan(plan)
+	readiness := webCloudRunnerAdapterReadinessForPlan(plan)
+	approval := webCloudRunnerApprovalPreviewForPlan(plan)
+	envelope := webCloudRunnerProviderRequestEnvelope{
+		Version:               webCloudRunnerRequestEnvelopeVersion,
+		Status:                "review",
+		NoUpload:              noUpload,
+		RemoteWrite:           plan.RemoteWrite,
+		Provider:              strings.TrimSpace(plan.Provider),
+		EndpointHost:          webCloudRunnerEndpointHost(plan.Endpoint),
+		WorkspaceTemplate:     strings.TrimSpace(plan.WorkspaceTemplate),
+		NetworkPolicy:         strings.TrimSpace(plan.NetworkPolicy),
+		RequiredEnvPresent:    plan.RequiredEnvPresent,
+		ManifestStatus:        manifestStatus,
+		HandshakeHealthStatus: strings.TrimSpace(health.Status),
+		ApprovalPreviewStatus: strings.TrimSpace(approval.Status),
+		BlockedReasons:        []string{},
+		NextAction:            "review provider request envelope before adapter implementation; no upload or remote execution is allowed",
+	}
+	addBlocked := func(reason string) {
+		if text := strings.TrimSpace(reason); text != "" {
+			envelope.BlockedReasons = append(envelope.BlockedReasons, text)
+		}
+	}
+	if !envelope.NoUpload {
+		addBlocked("no_upload_not_confirmed")
+	}
+	if envelope.RemoteWrite {
+		addBlocked("remote_write_requested")
+	}
+	if envelope.Provider == "" {
+		addBlocked("missing_provider")
+	}
+	if envelope.EndpointHost == "" {
+		addBlocked("missing_endpoint_host")
+	}
+	if envelope.WorkspaceTemplate == "" {
+		addBlocked("missing_workspace_template")
+	}
+	if envelope.NetworkPolicy == "" {
+		addBlocked("missing_network_policy")
+	}
+	if manifestStatus == "" {
+		addBlocked("manifest_missing")
+	} else if manifestStatus != "dry_run_only" {
+		addBlocked("manifest_not_dry_run_only")
+	}
+	if strings.TrimSpace(readiness.Status) != "ready_for_adapter_design" {
+		addBlocked("adapter_readiness_not_ready")
+		for _, reason := range readiness.BlockedReasons {
+			addBlocked(reason)
+		}
+	}
+	if strings.TrimSpace(approval.Status) != "ready_for_manual_approval" {
+		addBlocked("approval_preview_not_ready")
+		for _, reason := range approval.BlockedReasons {
+			addBlocked(reason)
+		}
+	}
+	switch strings.TrimSpace(health.Status) {
+	case "blocked":
+		addBlocked("handshake_health_blocked")
+		if health.Category != "" {
+			addBlocked("handshake_health:" + health.Category)
+		}
+	case "":
+		addBlocked("handshake_health_missing")
+	}
+	envelope.BlockedReasons = uniqueStrings(envelope.BlockedReasons)
+	switch {
+	case webCloudRunnerStringContains(envelope.BlockedReasons, "no_upload_not_confirmed") || webCloudRunnerStringContains(envelope.BlockedReasons, "remote_write_requested") || webCloudRunnerStringContains(envelope.BlockedReasons, "adapter_readiness_not_ready") || webCloudRunnerStringContains(envelope.BlockedReasons, "approval_preview_not_ready") || webCloudRunnerStringContains(envelope.BlockedReasons, "handshake_health_blocked"):
+		envelope.Status = "blocked"
+		envelope.NextAction = "resolve provider request envelope blockers; do not upload workspace or create remote jobs"
+	case len(envelope.BlockedReasons) > 0:
+		envelope.Status = "review"
+		envelope.NextAction = "review provider request envelope gaps before adapter work; no network request is sent"
+	default:
+		envelope.Status = "ready"
+		envelope.NextAction = "ready for provider request envelope review; still no upload, no remote execution, and no remote write"
+	}
+	return envelope
+}
+
+func webCloudRunnerEndpointHost(endpoint string) string {
+	endpoint = strings.TrimSpace(endpoint)
+	if endpoint == "" {
+		return ""
+	}
+	parsed, err := url.Parse(endpoint)
+	if err != nil || parsed.Hostname() == "" {
+		return truncateForWebEvent(webRuntimeLogMessage(strings.Split(endpoint, "/")[0]), 160)
+	}
+	host := parsed.Hostname()
+	if port := parsed.Port(); port != "" {
+		host += ":" + port
+	}
+	return truncateForWebEvent(webRuntimeLogMessage(host), 160)
+}
+
+func webCloudRunnerProviderRequestEnvelopeAuditMap(envelope webCloudRunnerProviderRequestEnvelope) map[string]any {
+	if envelope.Version == 0 {
+		return nil
+	}
+	out := map[string]any{
+		"version":      envelope.Version,
+		"no_upload":    envelope.NoUpload,
+		"remote_write": envelope.RemoteWrite,
+	}
+	for key, value := range map[string]string{
+		"status":                  envelope.Status,
+		"provider":                envelope.Provider,
+		"endpoint_host":           envelope.EndpointHost,
+		"workspace_template":      envelope.WorkspaceTemplate,
+		"network_policy":          envelope.NetworkPolicy,
+		"manifest_status":         envelope.ManifestStatus,
+		"handshake_health_status": envelope.HandshakeHealthStatus,
+		"approval_preview_status": envelope.ApprovalPreviewStatus,
+		"next_action":             envelope.NextAction,
+	} {
+		if text := strings.TrimSpace(value); text != "" {
+			out[key] = truncateForWebEvent(webRuntimeLogMessage(text), 220)
+		}
+	}
+	if present := webCloudRunnerRequiredEnvPresenceAuditMap(envelope.RequiredEnvPresent); len(present) > 0 {
+		out["required_env_present"] = present
+	}
+	if reasons := webAuditStringList(envelope.BlockedReasons, webAuditValidationLimit, 160); len(reasons) > 0 {
+		out["blocked_reasons"] = reasons
+	}
+	return out
+}
+
+func webCloudRunnerProviderRequestEnvelopeAuditFromAny(raw any) map[string]any {
+	data := webAuditMap(raw)
+	if len(data) == 0 {
+		return nil
+	}
+	out := map[string]any{}
+	if version, ok := webFinalReportInt(data["version"]); ok {
+		out["version"] = version
+	}
+	for _, key := range []string{"status", "provider", "endpoint_host", "workspace_template", "network_policy", "manifest_status", "handshake_health_status", "approval_preview_status", "next_action"} {
+		copyAuditString(out, data, key, 220)
+	}
+	for _, key := range []string{"no_upload", "remote_write"} {
+		if value, ok := data[key].(bool); ok {
+			out[key] = value
+		}
+	}
+	if present := webCloudRunnerRequiredEnvPresenceAuditFromAny(data["required_env_present"]); len(present) > 0 {
+		out["required_env_present"] = present
+	}
+	if reasons := webAuditStringList(data["blocked_reasons"], webAuditValidationLimit, 160); len(reasons) > 0 {
+		out["blocked_reasons"] = reasons
+	}
+	if len(out) == 0 {
+		return nil
 	}
 	return out
 }

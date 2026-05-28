@@ -179,6 +179,7 @@ function CloudManifestReview({ cloudRunner, t }: { cloudRunner?: Record<string, 
   const decision = asRecord(cloudRunner.review_decision)
   const readiness = asRecord(cloudRunner.adapter_readiness)
   const approval = asRecord(cloudRunner.approval_preview)
+  const envelope = asRecord(cloudRunner.provider_request_envelope)
   const envPresence = boolRecord(cloudRunner.required_env_present)
   const handshakeHealth = asRecord(cloudRunner.handshake_health)
   const handshakeHealthStatus = safeText(handshakeHealth.status)
@@ -193,6 +194,7 @@ function CloudManifestReview({ cloudRunner, t }: { cloudRunner?: Record<string, 
   const decisionStatus = safeText(decision.status)
   const readinessStatus = safeText(readiness.status)
   const approvalStatus = safeText(approval.status)
+  const envelopeStatus = safeText(envelope.status)
   const noUpload = typeof cloudRunner.package_manifest_no_upload === 'boolean' ? cloudRunner.package_manifest_no_upload : undefined
   const decisionNoUpload = typeof decision.no_upload_confirmed === 'boolean' ? decision.no_upload_confirmed : undefined
   const allowed = numberValue(summary.allowed_files, Array.isArray(manifest.allowed_files) ? manifest.allowed_files.length : undefined)
@@ -208,7 +210,12 @@ function CloudManifestReview({ cloudRunner, t }: { cloudRunner?: Record<string, 
   const approvalItems = recordList(approval.items)
   const approvalNextAction = safeText(approval.next_action)
   const approvalPreviewOnly = typeof approval.preview_only === 'boolean' ? approval.preview_only : undefined
-  if (!status && !handshakeStatus && !handshakeHealthStatus && !decisionStatus && !readinessStatus && !approvalStatus && typeof noUpload !== 'boolean' && typeof allowed !== 'number' && typeof denied !== 'number') return null
+  const envelopeNoUpload = typeof envelope.no_upload === 'boolean' ? envelope.no_upload : undefined
+  const envelopeRemoteWrite = typeof envelope.remote_write === 'boolean' ? envelope.remote_write : undefined
+  const envelopeReasons = stringList(envelope.blocked_reasons)
+  const envelopeNextAction = safeText(envelope.next_action)
+  const envelopeMeta = [safeText(envelope.provider), safeText(envelope.endpoint_host), safeText(envelope.workspace_template), safeText(envelope.network_policy)].filter(Boolean)
+  if (!status && !handshakeStatus && !handshakeHealthStatus && !decisionStatus && !readinessStatus && !approvalStatus && !envelopeStatus && typeof noUpload !== 'boolean' && typeof allowed !== 'number' && typeof denied !== 'number') return null
   const { color, label } = manifestStatusMeta(status, t)
   return (
     <div className="rounded p-1.5 space-y-1.5" style={{ background: 'var(--bg)' }}>
@@ -380,6 +387,41 @@ function CloudManifestReview({ cloudRunner, t }: { cloudRunner?: Record<string, 
           {approvalItems.length > 0 && (
             <div className="leading-relaxed" style={{ color: 'var(--text2)', fontSize: 10 }}>
               {t('release.preflight.approvalItems')}: {approvalItems.slice(0, 2).map((item) => safeText(item.id) || safeText(item.status)).filter(Boolean).join(' / ')}
+            </div>
+          )}
+        </div>
+      )}
+      {envelopeStatus && (
+        <div className="rounded p-1.5 space-y-1" style={{ background: 'var(--bg2)' }}>
+          <div className="flex items-center justify-between gap-2">
+            <span style={{ color: 'var(--text)', fontSize: 10 }}>{t('release.preflight.requestEnvelope')}</span>
+            <span className="shrink-0" style={{ color: statusColor(envelopeStatus), fontSize: 10 }}>{statusLabel(envelopeStatus, t)}</span>
+          </div>
+          <div className="flex flex-wrap gap-1">
+            {typeof envelopeNoUpload === 'boolean' && (
+              <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg)', color: envelopeNoUpload ? 'var(--green)' : 'var(--orange)', fontSize: 10 }}>
+                {t('release.preflight.cloudManifestNoUpload')}: {envelopeNoUpload ? t('common.yes') : t('common.no')}
+              </span>
+            )}
+            {typeof envelopeRemoteWrite === 'boolean' && (
+              <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg)', color: envelopeRemoteWrite ? 'var(--orange)' : 'var(--green)', fontSize: 10 }}>
+                remote_write: {envelopeRemoteWrite ? t('common.yes') : t('common.no')}
+              </span>
+            )}
+            {envelopeMeta.slice(0, 3).map((item) => (
+              <span key={item} className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg)', color: 'var(--text2)', fontSize: 10 }}>
+                {item}
+              </span>
+            ))}
+            {envelopeReasons.slice(0, 2).map((reason) => (
+              <span key={reason} className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg)', color: 'var(--orange)', fontSize: 10 }}>
+                {reason}
+              </span>
+            ))}
+          </div>
+          {envelopeNextAction && (
+            <div className="leading-relaxed" style={{ color: 'var(--text2)', fontSize: 10 }}>
+              {envelopeNextAction}
             </div>
           )}
         </div>

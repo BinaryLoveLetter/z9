@@ -172,6 +172,7 @@ export function buildDeliverySummary(report: FinalReportData | undefined, diffSu
     cloud_review_status: cloudRunner?.review_decision?.status,
     cloud_adapter_readiness_status: cloudRunner?.adapter_readiness?.status,
     cloud_approval_preview_status: cloudRunner?.approval_preview?.status,
+    cloud_request_envelope_status: cloudRunner?.provider_request_envelope?.status,
     handshake_status: cloudRunner?.handshake_status,
     handshake_reason: cloudRunner?.handshake_reason,
     missing_evidence: missingEvidence,
@@ -260,6 +261,7 @@ function buildBlockedReasonGroups(report: FinalReportData, t: Translate): Blocke
     ...stringArray(cloud?.review_decision?.reasons),
     ...stringArray(cloud?.adapter_readiness?.blocked_reasons),
     ...stringArray(cloud?.approval_preview?.blocked_reasons),
+    ...stringArray(cloud?.provider_request_envelope?.blocked_reasons),
     cloud?.readiness_gate === 'blocked' ? cloud?.next_action || '' : '',
   ])
   if (cloudItems.length > 0) groups.push({ id: 'cloud', label: t('events.cloud'), items: cloudItems })

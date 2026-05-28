@@ -44,6 +44,7 @@ export interface DeliverySummaryData {
   cloud_review_status?: string
   cloud_adapter_readiness_status?: string
   cloud_approval_preview_status?: string
+  cloud_request_envelope_status?: string
   handshake_status?: string
   handshake_reason?: string
   missing_evidence?: string[]
@@ -72,6 +73,7 @@ export interface CloudRunnerAuditData {
   review_decision?: CloudRunnerReviewDecisionData
   adapter_readiness?: CloudRunnerAdapterReadinessData
   approval_preview?: CloudRunnerApprovalPreviewData
+  provider_request_envelope?: CloudRunnerProviderRequestEnvelopeData
   manifest?: CloudRunnerManifestData
   handshake_status?: string
   handshake_reason?: string
@@ -121,6 +123,23 @@ export interface CloudRunnerApprovalPreviewItemData {
   status?: string
   reason?: string
   risk?: string
+  next_action?: string
+}
+
+export interface CloudRunnerProviderRequestEnvelopeData {
+  version?: number
+  status?: string
+  no_upload?: boolean
+  remote_write?: boolean
+  provider?: string
+  endpoint_host?: string
+  workspace_template?: string
+  network_policy?: string
+  required_env_present?: Record<string, boolean>
+  manifest_status?: string
+  handshake_health_status?: string
+  approval_preview_status?: string
+  blocked_reasons?: string[]
   next_action?: string
 }
 

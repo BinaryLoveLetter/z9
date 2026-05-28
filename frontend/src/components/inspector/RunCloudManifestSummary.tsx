@@ -14,13 +14,14 @@ export function RunCloudManifestSummary({ cloudRunner, t }: { cloudRunner?: Clou
   const decision = cloudRunner.review_decision
   const readiness = cloudRunner.adapter_readiness
   const approval = cloudRunner.approval_preview
+  const envelope = cloudRunner.provider_request_envelope
   const handshakeHealth = cloudRunner.handshake_health
   const noUpload = cloudRunner.package_manifest_no_upload
   const envPresence = Object.entries(cloudRunner.required_env_present || {})
   const allowedCount = typeof summary?.allowed_files === 'number' ? summary.allowed_files : manifest?.allowed_files?.length
   const deniedCount = typeof summary?.denied_files === 'number' ? summary.denied_files : manifest?.denied_files?.length
   const denied = manifest?.denied_files || []
-  if (!status && !decision?.status && !readiness?.status && !approval?.status && !handshakeHealth?.status && typeof noUpload !== 'boolean' && typeof allowedCount !== 'number' && typeof deniedCount !== 'number') return null
+  if (!status && !decision?.status && !readiness?.status && !approval?.status && !envelope?.status && !handshakeHealth?.status && typeof noUpload !== 'boolean' && typeof allowedCount !== 'number' && typeof deniedCount !== 'number') return null
 
   return (
     <div className="rounded p-2 space-y-1.5" style={{ background: 'var(--bg)' }}>
@@ -156,6 +157,35 @@ export function RunCloudManifestSummary({ cloudRunner, t }: { cloudRunner?: Clou
           )}
           <DecisionList label={t('events.blockedReasons')} items={approval.blocked_reasons || []} color="var(--orange)" />
           <DecisionList label={t('events.approvalItems')} items={(approval.items || []).map((item) => [item.id, item.risk].filter(Boolean).join(': ')).filter(Boolean)} color="var(--text2)" />
+        </div>
+      )}
+      {envelope?.status && (
+        <div className="rounded px-1.5 py-1 space-y-1" style={{ background: 'var(--bg2)' }}>
+          <div className="flex items-center justify-between gap-2">
+            <span style={{ color: 'var(--text)' }}>{t('events.requestEnvelope')}</span>
+            <span className="shrink-0" style={{ color: statusColor(envelope.status) }}>{validationLabel(envelope.status, t)}</span>
+          </div>
+          <div className="flex flex-wrap gap-1">
+            {typeof envelope.no_upload === 'boolean' && (
+              <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg)', color: envelope.no_upload ? 'var(--green)' : 'var(--orange)' }}>
+                {t('events.manifestNoUpload')}: {envelope.no_upload ? t('common.yes') : t('common.no')}
+              </span>
+            )}
+            {typeof envelope.remote_write === 'boolean' && (
+              <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg)', color: envelope.remote_write ? 'var(--orange)' : 'var(--green)' }}>
+                remote_write: {envelope.remote_write ? t('common.yes') : t('common.no')}
+              </span>
+            )}
+            {[envelope.provider, envelope.endpoint_host, envelope.workspace_template, envelope.network_policy].filter(Boolean).slice(0, 4).map((item) => (
+              <span key={item} className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg)', color: 'var(--text2)' }}>
+                {item}
+              </span>
+            ))}
+          </div>
+          {envelope.next_action && (
+            <div className="leading-relaxed" style={{ color: 'var(--text2)' }}>{envelope.next_action}</div>
+          )}
+          <DecisionList label={t('events.blockedReasons')} items={envelope.blocked_reasons || []} color="var(--orange)" />
         </div>
       )}
       {summary?.next_action && (

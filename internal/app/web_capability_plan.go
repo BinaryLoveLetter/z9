@@ -399,6 +399,9 @@ func webCloudRunnerPlanAuditMap(plan webCloudRunnerPlan) map[string]any {
 	if health := webCloudRunnerHandshakeHealthAuditMap(webCloudRunnerHandshakeHealthForPlan(plan)); len(health) > 0 {
 		out["handshake_health"] = health
 	}
+	if envelope := webCloudRunnerProviderRequestEnvelopeAuditMap(webCloudRunnerProviderRequestEnvelopeForPlan(plan)); len(envelope) > 0 {
+		out["provider_request_envelope"] = envelope
+	}
 	return out
 }
 
@@ -456,6 +459,9 @@ func webCloudRunnerPlanAuditFromAny(raw any) map[string]any {
 		}
 		if approval := webCloudRunnerApprovalPreviewAuditFromAny(plan["approval_preview"]); len(approval) > 0 {
 			out["approval_preview"] = approval
+		}
+		if envelope := webCloudRunnerProviderRequestEnvelopeAuditFromAny(plan["provider_request_envelope"]); len(envelope) > 0 {
+			out["provider_request_envelope"] = envelope
 		}
 		return out
 	default:

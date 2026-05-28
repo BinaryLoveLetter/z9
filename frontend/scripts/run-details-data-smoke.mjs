@@ -91,6 +91,22 @@ function assertBuildRunDetails(buildRunDetails) {
             ],
             next_action: 'resolve approval preview blockers; no approval is saved and upload remains disabled',
           },
+          provider_request_envelope: {
+            version: 1,
+            status: 'blocked',
+            no_upload: true,
+            remote_write: false,
+            provider: 'alaric-cloud',
+            endpoint_host: 'cloud.example.invalid',
+            workspace_template: 'go-ci',
+            network_policy: 'restricted',
+            required_env_present: { ALARIC_CLOUD_TOKEN: true },
+            manifest_status: 'dry_run_only',
+            handshake_health_status: 'blocked',
+            approval_preview_status: 'blocked',
+            blocked_reasons: ['adapter_readiness_not_ready', 'approval_preview_not_ready', 'handshake_health_blocked'],
+            next_action: 'resolve provider request envelope blockers; do not upload workspace or create remote jobs',
+          },
           manifest: {
             summary: {
               status: 'dry_run_only',
@@ -183,6 +199,8 @@ function assertBuildRunDetails(buildRunDetails) {
   assertEqual(runs[1].report.cloud_runner.adapter_readiness.status, 'blocked', 'stores cloud adapter readiness')
   assertEqual(runs[1].report.cloud_runner.approval_preview.status, 'blocked', 'stores cloud approval preview')
   assertEqual(runs[1].report.cloud_runner.approval_preview.preview_only, true, 'stores cloud approval preview-only flag')
+  assertEqual(runs[1].report.cloud_runner.provider_request_envelope.status, 'blocked', 'stores cloud request envelope')
+  assertEqual(runs[1].report.cloud_runner.provider_request_envelope.endpoint_host, 'cloud.example.invalid', 'stores cloud request envelope host only')
   assertEqual(runs[1].report.cloud_runner.manifest.summary.denied_files, 1, 'stores cloud manifest summary')
 }
 

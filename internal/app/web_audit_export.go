@@ -58,6 +58,7 @@ type webAuditDeliverySummary struct {
 	CloudReviewStatus           string   `json:"cloud_review_status,omitempty"`
 	CloudAdapterReadinessStatus string   `json:"cloud_adapter_readiness_status,omitempty"`
 	CloudApprovalPreviewStatus  string   `json:"cloud_approval_preview_status,omitempty"`
+	CloudRequestEnvelopeStatus  string   `json:"cloud_request_envelope_status,omitempty"`
 	HandshakeStatus             string   `json:"handshake_status,omitempty"`
 	HandshakeReason             string   `json:"handshake_reason,omitempty"`
 	HandshakeNextAction         string   `json:"handshake_next_action,omitempty"`
@@ -600,6 +601,9 @@ func webAuditDeliverySummaryFromExport(export webAuditExport) webAuditDeliverySu
 		}
 		if approval := webAuditMap(cloudRunner["approval_preview"]); len(approval) > 0 {
 			summary.CloudApprovalPreviewStatus = webAuditSafeString(approval["status"], 80)
+		}
+		if envelope := webAuditMap(cloudRunner["provider_request_envelope"]); len(envelope) > 0 {
+			summary.CloudRequestEnvelopeStatus = webAuditSafeString(envelope["status"], 80)
 		}
 		summary.HandshakeStatus = webAuditSafeString(cloudRunner["handshake_status"], 80)
 		summary.HandshakeReason = webAuditSafeString(cloudRunner["handshake_reason"], 120)
