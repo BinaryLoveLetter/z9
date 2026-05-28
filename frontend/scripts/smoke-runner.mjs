@@ -362,7 +362,9 @@ async function assertRunDetails(page) {
   await expectVisibleText(page, 'legacy_harness')
   await expectVisibleText(page, 'unavailable')
   await expectVisibleText(page, '证据详情')
-  await page.getByRole('button', { name: '本次 Diff' }).click({ timeout: 10000 })
+  await page.getByRole('button', { name: '文件' }).last().click({ timeout: 10000 })
+  await expectVisibleText(page, 'smoke fixture skeleton')
+  await page.getByRole('button', { name: '本次 Diff' }).last().click({ timeout: 10000 })
   await expectVisibleText(page, 'new smoke line')
 }
 
