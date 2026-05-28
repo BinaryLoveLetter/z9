@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-29。
-- 当前阶段：v0.3 后续优化 P3 第五十二轮已策划，待执行。
-- 最新完成：`PV03-P3-63 planning`，Cloud runner provider request envelope fixture matrix 方案已确定。
+- 当前阶段：v0.3 后续优化 P3 第五十二轮已完成。
+- 最新完成：`PV03-P3-63A-D`，Cloud runner provider request envelope fixture matrix 已进入后端回归测试和前端 smoke fixture。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：`PV03-P3-63A-D Cloud runner provider request envelope fixture matrix` 待执行；`PV03-P3-64A-D Release health regression review matrix` 已作为后续候选策划；真实 provider adapter、真实上传、远端执行、远端写入、凭据管理 UI 和审批提交仍需后续独立设计。
-- 下一步建议：优先执行 `PV03-P3-63A`，定义 provider request envelope ready/review/blocked/not_configured fixture matrix；P3-63 收口后再进入 `PV03-P3-64A`。
+- 当前剩余：没有已规划但未完成的 P3 第五十二轮编号任务；`PV03-P3-64A-D Release health regression review matrix` 已作为后续候选策划；真实 provider adapter、真实上传、远端执行、远端写入、凭据管理 UI 和审批提交仍需后续独立设计。
+- 下一步建议：执行 `PV03-P3-64A`，定义 release health review matrix schema。
 
 ## 当前计划进度
 
@@ -50,6 +50,28 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-29 - PV03-P3-63A-D Cloud runner provider request envelope fixture matrix
+#### Completed
+- 后端新增 `TestWebCloudRunnerProviderRequestEnvelopeFixtureMatrix`，覆盖 `ready_envelope`、`review_missing_handshake`、`blocked_handshake_credential`、`blocked_approval_preview`、`blocked_remote_write`、`not_configured` 和 `endpoint_sanitized`。
+- fixture matrix 断言 `status`、`no_upload`、`remote_write`、`endpoint_host`、`blocked_reasons` 和 endpoint 脱敏，确保 full endpoint、userinfo、query、fragment 不进入 request envelope。
+- Run Details data smoke 补充 `provider_request_envelope.no_upload`、`remote_write`、`endpoint_host` 和 `blocked_reasons` 断言。
+- 保持本轮 fixture-only：未接真实 provider，不触发网络请求，不上传 workspace，不远端执行，不保存审批结果。
+#### Verification
+- `go test -count=1 ./internal/app -run "TestWebCloudRunner|Test.*CloudRunner|TestWebReleasePreflight|TestWebAuditExport"`
+- `npm run smoke:run-details-data`
+- `npm run lint`
+- `npm run smoke:run-details`
+- `npm run smoke:release-optional`
+- `npm run build`
+- `git diff --check` 通过；仅出现工作区 LF/CRLF 提示。
+- 敏感信息扫描通过；仅命中文档中的禁止字段说明，未发现真实 API key、token、cookie、Bearer value、密码或 private value。
+#### Current position
+- P3 第五十二轮 `PV03-P3-63A-D` 已全部完成。
+- 当前没有已策划但未完成的 P3 第五十二轮编号任务。
+- 下一步建议执行 `PV03-P3-64A`：定义 release health review matrix schema。
+#### Secret handling
+- 本轮只新增脱敏 fixture、状态断言和中文文档；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码、private value、文件内容或完整命令输出。
 
 ### 2026-05-29 - PV03-P3-64 planning
 #### Completed

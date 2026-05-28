@@ -200,7 +200,10 @@ function assertBuildRunDetails(buildRunDetails) {
   assertEqual(runs[1].report.cloud_runner.approval_preview.status, 'blocked', 'stores cloud approval preview')
   assertEqual(runs[1].report.cloud_runner.approval_preview.preview_only, true, 'stores cloud approval preview-only flag')
   assertEqual(runs[1].report.cloud_runner.provider_request_envelope.status, 'blocked', 'stores cloud request envelope')
+  assertEqual(runs[1].report.cloud_runner.provider_request_envelope.no_upload, true, 'stores cloud request envelope no-upload flag')
+  assertEqual(runs[1].report.cloud_runner.provider_request_envelope.remote_write, false, 'stores cloud request envelope remote-write flag')
   assertEqual(runs[1].report.cloud_runner.provider_request_envelope.endpoint_host, 'cloud.example.invalid', 'stores cloud request envelope host only')
+  assertEqual(runs[1].report.cloud_runner.provider_request_envelope.blocked_reasons.includes('handshake_health_blocked'), true, 'stores cloud request envelope blocked reasons')
   assertEqual(runs[1].report.cloud_runner.manifest.summary.denied_files, 1, 'stores cloud manifest summary')
 }
 

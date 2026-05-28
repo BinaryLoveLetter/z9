@@ -27,10 +27,10 @@
 
 | ID | 任务 | 完成标准 | 建议验证 |
 |---|---|---|---|
-| PV03-P3-63A | Envelope fixture matrix schema | 定义最小 fixture matrix：ready、review、blocked、not_configured、remote_write_requested、handshake_blocked、approval_blocked | `go test -count=1 ./internal/app -run "TestWebCloudRunner.*Envelope"` |
-| PV03-P3-63B | Backend matrix regression | 后端测试覆盖 envelope status、no_upload、remote_write、endpoint_host、blocked_reasons 和 next_action，不记录 full endpoint 或 secret value | `go test -count=1 ./internal/app -run "TestWebCloudRunner|Test.*CloudRunner"` |
-| PV03-P3-63C | UI fixture coverage | Run Details data smoke 和 browser smoke 覆盖至少一个 ready/review/blocked envelope 展示路径 | `npm run smoke:run-details-data`、`npm run smoke:run-details`、`npm run smoke:release-optional` |
-| PV03-P3-63D | Docs and progress closeout | 文档记录 fixture matrix 覆盖范围、禁止字段和剩余真实 provider 风险 | `npm run lint`、`npm run build`、`git diff --check` |
+| PV03-P3-63A | Envelope fixture matrix schema | 已完成。定义最小 fixture matrix：ready、review、blocked、not_configured、remote_write_requested、handshake_blocked、approval_blocked | `go test -count=1 ./internal/app -run "TestWebCloudRunner.*Envelope"` |
+| PV03-P3-63B | Backend matrix regression | 已完成。后端测试覆盖 envelope status、no_upload、remote_write、endpoint_host、blocked_reasons 和 next_action，不记录 full endpoint 或 secret value | `go test -count=1 ./internal/app -run "TestWebCloudRunner|Test.*CloudRunner"` |
+| PV03-P3-63C | UI fixture coverage | 已完成。Run Details data smoke 和 browser smoke 覆盖至少一个 ready/review/blocked envelope 展示路径 | `npm run smoke:run-details-data`、`npm run smoke:run-details`、`npm run smoke:release-optional` |
+| PV03-P3-63D | Docs and progress closeout | 已完成。文档记录 fixture matrix 覆盖范围、禁止字段和剩余真实 provider 风险 | `npm run lint`、`npm run build`、`git diff --check` |
 
 ## 建议 fixture matrix
 
@@ -66,3 +66,9 @@
 ## 收口预期
 
 完成后，provider request envelope 不只是一个单点 schema，而是一组稳定可回归的状态矩阵。后续如果继续推进真实 provider adapter，至少可以先证明所有危险组合都会被阻断或进入 review，而不是被误展示为可执行能力。
+
+## 完成记录
+
+`PV03-P3-63A-D` 已完成。后端新增 provider request envelope fixture matrix 回归测试，覆盖 `ready_envelope`、`review_missing_handshake`、`blocked_handshake_credential`、`blocked_approval_preview`、`blocked_remote_write`、`not_configured` 和 `endpoint_sanitized`。前端 Run Details data smoke 也补充 request envelope 的 `no_upload`、`remote_write`、`endpoint_host` 和 `blocked_reasons` 断言。
+
+本轮仍未接入真实 provider adapter，未上传代码，未创建远端任务，未执行远端命令，未保存审批结果，也未记录真实 API key、token、cookie、Bearer value、密码或 private value。

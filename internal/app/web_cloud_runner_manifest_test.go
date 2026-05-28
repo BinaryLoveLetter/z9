@@ -352,6 +352,146 @@ func TestWebCloudRunnerProviderRequestEnvelopeDenyByDefault(t *testing.T) {
 	}
 }
 
+func TestWebCloudRunnerProviderRequestEnvelopeFixtureMatrix(t *testing.T) {
+	tests := []struct {
+		name            string
+		mutate          func(webCloudRunnerPlan) webCloudRunnerPlan
+		wantStatus      string
+		wantNoUpload    bool
+		wantRemoteWrite bool
+		wantReasons     []string
+		wantHost        string
+		forbidden       []string
+	}{
+		{
+			name:            "ready_envelope",
+			mutate:          func(plan webCloudRunnerPlan) webCloudRunnerPlan { return plan },
+			wantStatus:      "ready",
+			wantNoUpload:    true,
+			wantRemoteWrite: false,
+			wantHost:        "cloud.example.invalid",
+		},
+		{
+			name: "review_missing_handshake",
+			mutate: func(plan webCloudRunnerPlan) webCloudRunnerPlan {
+				plan.Handshake = nil
+				return plan
+			},
+			wantStatus:      "review",
+			wantNoUpload:    true,
+			wantRemoteWrite: false,
+			wantReasons:     []string{"handshake_health_missing"},
+			wantHost:        "cloud.example.invalid",
+		},
+		{
+			name: "blocked_handshake_credential",
+			mutate: func(plan webCloudRunnerPlan) webCloudRunnerPlan {
+				plan.Handshake = &config.CloudRunnerHandshakeResult{Status: "unavailable", Reason: "auth_missing", RemoteWrite: false}
+				return plan
+			},
+			wantStatus:      "blocked",
+			wantNoUpload:    true,
+			wantRemoteWrite: false,
+			wantReasons:     []string{"handshake_health_blocked", "handshake_health:credential"},
+			wantHost:        "cloud.example.invalid",
+		},
+		{
+			name: "blocked_approval_preview",
+			mutate: func(plan webCloudRunnerPlan) webCloudRunnerPlan {
+				plan.Manifest = nil
+				return plan
+			},
+			wantStatus:      "blocked",
+			wantNoUpload:    true,
+			wantRemoteWrite: false,
+			wantReasons:     []string{"approval_preview_not_ready", "manifest_missing"},
+			wantHost:        "cloud.example.invalid",
+		},
+		{
+			name: "blocked_remote_write",
+			mutate: func(plan webCloudRunnerPlan) webCloudRunnerPlan {
+				plan.RemoteWrite = true
+				return plan
+			},
+			wantStatus:      "blocked",
+			wantNoUpload:    false,
+			wantRemoteWrite: true,
+			wantReasons:     []string{"no_upload_not_confirmed", "remote_write_requested"},
+			wantHost:        "cloud.example.invalid",
+		},
+		{
+			name: "not_configured",
+			mutate: func(plan webCloudRunnerPlan) webCloudRunnerPlan {
+				return webCloudRunnerPlanForConfig(config.CloudRunnerConfig{})
+			},
+			wantStatus:      "blocked",
+			wantNoUpload:    true,
+			wantRemoteWrite: false,
+			wantReasons:     []string{"missing_provider", "missing_endpoint_host", "manifest_missing", "approval_preview_not_ready"},
+		},
+		{
+			name: "endpoint_sanitized",
+			mutate: func(plan webCloudRunnerPlan) webCloudRunnerPlan {
+				plan.Endpoint = "https://user:secret@cloud.example.invalid/path?token=hidden#frag"
+				return plan
+			},
+			wantStatus:      "ready",
+			wantNoUpload:    true,
+			wantRemoteWrite: false,
+			wantHost:        "cloud.example.invalid",
+			forbidden:       []string{"user:secret", "token=hidden", "/path", "#frag"},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			plan := tt.mutate(webCloudRunnerProviderRequestEnvelopeFixturePlan(t))
+			audit := webCloudRunnerPlanAuditMap(plan)
+			envelope, _ := audit["provider_request_envelope"].(map[string]any)
+			if envelope["status"] != tt.wantStatus || envelope["no_upload"] != tt.wantNoUpload || envelope["remote_write"] != tt.wantRemoteWrite {
+				t.Fatalf("provider request envelope matrix mismatch: %#v", envelope)
+			}
+			if tt.wantHost != "" && envelope["endpoint_host"] != tt.wantHost {
+				t.Fatalf("provider request envelope host mismatch: %#v", envelope)
+			}
+			if _, ok := envelope["endpoint"]; ok {
+				t.Fatalf("provider request envelope must not include full endpoint: %#v", envelope)
+			}
+			for _, want := range tt.wantReasons {
+				if !containsAnyString(envelope["blocked_reasons"], want) {
+					t.Fatalf("provider request envelope missing blocked reason %q: %#v", want, envelope)
+				}
+			}
+			text := fmt.Sprintf("%#v", envelope)
+			for _, forbidden := range tt.forbidden {
+				if strings.Contains(text, forbidden) {
+					t.Fatalf("provider request envelope leaked endpoint detail %q in %s", forbidden, text)
+				}
+			}
+		})
+	}
+}
+
+func webCloudRunnerProviderRequestEnvelopeFixturePlan(t *testing.T) webCloudRunnerPlan {
+	t.Helper()
+	dir := t.TempDir()
+	mustWriteCloudManifestTestFile(t, dir, "README.md", []byte("# test\n"))
+	plan := buildWebCapabilityPlan(webCapabilityPlanContext{
+		message:    "preview cloud runner package",
+		workingDir: dir,
+		gitSummary: webGitSummary{Branch: "main", DirtyFiles: 1},
+		cloudRunner: config.CloudRunnerConfig{
+			Enabled:           true,
+			Provider:          "alaric-cloud",
+			Endpoint:          "https://cloud.example.invalid",
+			WorkspaceTemplate: "go-ci",
+			Timeout:           "20m",
+			NetworkPolicy:     config.CloudNetworkPolicyRestricted,
+		},
+	})
+	plan.CloudRunner.Handshake = &config.CloudRunnerHandshakeResult{Status: "ready", Reason: "ok", RemoteWrite: false}
+	return plan.CloudRunner
+}
+
 func manifestHasDeniedReason(manifest *webCloudRunnerDryRunManifest, reason string) bool {
 	for _, item := range manifest.DeniedFiles {
 		if item.Reason == reason {
