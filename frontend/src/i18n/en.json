@@ -685,6 +685,8 @@
   "release.preflight.handshake": "Provider handshake",
   "release.preflight.handshakeDryRun": "Handshake checks provider readiness with metadata only; it does not approve upload or remote execution.",
   "release.preflight.handshakeHealth": "Handshake health",
+  "release.preflight.healthMatrix": "Release health matrix",
+  "release.preflight.blocking": "Blocking",
   "release.preflight.rerunPlan": "Rerun plan",
   "release.preflight.rerunItems": "Rerun first",
   "release.preflight.reviewItems": "Review items",

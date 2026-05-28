@@ -491,6 +491,9 @@ async function assertReleaseLocalRunnerSmoke(page) {
     await expectVisibleText(page, '通过')
     await expectVisibleText(page, '复跑计划')
     await expectVisibleText(page, '复核项')
+    await expectVisibleText(page, '发布健康矩阵')
+    await expectVisibleText(page, 'local_runner_not_enabled_by_default')
+    await expectVisibleText(page, 'cloud_no_upload_review')
     await expectVisibleText(page, 'Cloud manifest')
     await expectVisibleText(page, 'Handshake 健康度')
     await expectVisibleText(page, 'not_configured')
@@ -776,6 +779,57 @@ function releaseRun(id, title, description, required, status, summary) {
         priority_order: ['required_failed', 'required_missing', 'secret_scan', 'cloud_runner', 'optional_review'],
         review_items: reviewItems,
         next_action: reviewItems.length > 0 ? '先复核 review 项，再决定是否复跑对应检查。' : '可继续发布前最小验收流程。',
+      },
+      release_health_matrix: {
+        status: reviewItems.length > 0 ? 'review' : 'ready',
+        next_action: reviewItems.length > 0 ? '先复核 release health matrix 中的 review 项，再决定是否继续发布前验收。' : 'release health matrix 已满足最小复盘要求。',
+        items: [
+          {
+            id: 'required_checks',
+            label: 'Required release checks',
+            status: requiredStatus === 'passed' ? 'ready' : 'blocked',
+            source: 'release_checklist.required',
+            blocking: requiredStatus !== 'passed',
+            required: true,
+            reasons: requiredStatus === 'passed' ? [] : ['required_checks_not_passing'],
+            evidence: ['required_status', 'failed.required'],
+            next_action: requiredStatus === 'passed' ? '必需 release check 已满足最小发布前复盘要求。' : '先修复失败或缺失的必需 release check。',
+            execution_scope: 'local_preflight',
+          },
+          {
+            id: 'optional_smokes',
+            label: 'Optional release smokes',
+            status: checklistStatus === 'failed' && requiredStatus === 'passed' ? 'review' : 'ready',
+            source: 'release_checklist.optional',
+            blocking: false,
+            reasons: checklistStatus === 'failed' && requiredStatus === 'passed' ? ['optional_smoke_review'] : [],
+            evidence: ['checklist_status', 'rerun_plan.review_items'],
+            next_action: '复核失败的可选 smoke；它不阻断 required preflight。',
+            execution_scope: 'local_optional',
+          },
+          {
+            id: 'local_runner',
+            label: 'Local runner',
+            status: 'review',
+            source: 'release_preflight.local_runner',
+            blocking: false,
+            reasons: ['local_runner_not_enabled_by_default'],
+            evidence: ['local_runner.status', 'rerun_plan.review_items'],
+            next_action: '保持 local runner 默认关闭，按需显式运行灰度 smoke。',
+            execution_scope: 'local_optional',
+          },
+          {
+            id: 'cloud_runner',
+            label: 'Cloud runner',
+            status: 'review',
+            source: 'release_preflight.cloud_runner',
+            blocking: false,
+            reasons: ['cloud_runner_not_configured'],
+            evidence: ['cloud_runner.status', 'cloud_runner.remote_write', 'cloud_runner.provider_request_envelope'],
+            next_action: '保持本地执行，或仅补齐 cloud runner 元信息做 no-upload 复核。',
+            execution_scope: 'cloud_no_upload_review',
+          },
+        ],
       },
       recommended_next_action: 'continue local review',
     }

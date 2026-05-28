@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-29。
-- 当前阶段：v0.3 后续优化 P3 第五十二轮已完成。
-- 最新完成：`PV03-P3-63A-D`，Cloud runner provider request envelope fixture matrix 已进入后端回归测试和前端 smoke fixture。
+- 当前阶段：v0.3 后续优化 P3 第五十三轮已完成。
+- 最新完成：`PV03-P3-64A-D`，Release health regression review matrix 已进入 release preflight summary 和前端 Release preflight 展示。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：没有已规划但未完成的 P3 第五十二轮编号任务；`PV03-P3-64A-D Release health regression review matrix` 已作为后续候选策划；真实 provider adapter、真实上传、远端执行、远端写入、凭据管理 UI 和审批提交仍需后续独立设计。
-- 下一步建议：执行 `PV03-P3-64A`，定义 release health review matrix schema。
+- 当前剩余：没有已规划但未完成的 P3 第五十三轮编号任务；真实 provider adapter、真实上传、远端执行、远端写入、凭据管理 UI 和审批提交仍需后续独立设计。
+- 下一步建议：策划 P3 第五十四轮，优先考虑 release health matrix audit export 对齐或 cloud runner no-upload provider adapter response fixture。
 
 ## 当前计划进度
 
@@ -50,6 +50,28 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-29 - PV03-P3-64A-D Release health regression review matrix
+#### Completed
+- 后端 `webReleasePreflightSummary` 新增 `release_health_matrix`，包含整体 `status`、`items` 和 `next_action`。
+- matrix 覆盖 required checks、optional smokes、secret scan、Run Details、audit export、local runner 和 cloud runner；每项记录 source、blocking、reasons、evidence、execution_scope 和 next_action。
+- 状态映射已覆盖 required failure 阻断、optional failure review、secret scan failed 阻断、local runner skipped review、cloud runner no-upload review。
+- 前端 Release preflight 摘要新增“发布健康矩阵”展示，显示 review / blocked 项、blocking 标记、reasons、evidence 和 next action。
+- smoke fixture 覆盖 release health matrix 可见性，继续保持 optional smoke 不阻断 required preflight。
+#### Verification
+- `go test -count=1 ./internal/app -run "TestWebReleasePreflight|TestWebAuditExport|TestWebCloudRunner"`
+- `npm run smoke:run-details-data`
+- `npm run lint`
+- `npm run smoke:release-optional`
+- `npm run build`
+- `git diff --check` 通过；仅出现工作区 LF/CRLF 提示。
+- 敏感信息扫描通过；仅命中文档中的禁止字段说明，未发现真实 API key、token、cookie、Bearer value、密码或 private value。
+#### Current position
+- P3 第五十三轮 `PV03-P3-64A-D` 已全部完成。
+- 当前没有已策划但未完成的 P3 第五十三轮编号任务。
+- 下一步建议策划 P3 第五十四轮，继续保持 no-upload、no remote write、不接真实 provider adapter 的边界。
+#### Secret handling
+- 本轮只新增发布健康矩阵状态、原因、证据名称和下一步建议；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码、private value、文件内容或完整命令输出。
 
 ### 2026-05-29 - PV03-P3-63A-D Cloud runner provider request envelope fixture matrix
 #### Completed

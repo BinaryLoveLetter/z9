@@ -1,7 +1,7 @@
 import { AlertTriangle, CheckCircle, Clock, Play, Rocket, Server, ShieldCheck, XCircle } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useTranslation, type Locale, type TranslationKey } from '../../../i18n'
-import type { ReleasePreflightCheckStatus, ReleasePreflightRerunItem, ReleasePreflightSummary, ReleaseRun, ReleaseStatus } from '../../../types/release'
+import type { ReleaseHealthMatrixItem, ReleasePreflightCheckStatus, ReleasePreflightRerunItem, ReleasePreflightSummary, ReleaseRun, ReleaseStatus } from '../../../types/release'
 
 interface ReleaseChecklistPanelProps {
   runs: ReleaseRun[]
@@ -152,6 +152,8 @@ function PreflightSummaryPanel({ preflight, running, t }: { preflight: ReleasePr
       )}
 
       <CloudManifestReview cloudRunner={preflight.cloud_runner} t={t} />
+
+      <ReleaseHealthMatrix matrix={preflight.release_health_matrix} t={t} />
 
       <PreflightRerunPlan plan={preflight.rerun_plan} t={t} />
 
@@ -424,6 +426,74 @@ function CloudManifestReview({ cloudRunner, t }: { cloudRunner?: Record<string, 
               {envelopeNextAction}
             </div>
           )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function ReleaseHealthMatrix({ matrix, t }: { matrix?: ReleasePreflightSummary['release_health_matrix']; t: Translate }) {
+  if (!matrix) return null
+  const items = matrix.items || []
+  if (!matrix.next_action && items.length === 0) return null
+  const { color, label } = preflightStatusMeta(matrix.status || 'review', t)
+  const visible = items.filter((item) => item.status !== 'ready' || item.blocking).slice(0, 4)
+  return (
+    <div className="rounded p-1.5 space-y-1.5" style={{ background: 'var(--bg)' }}>
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-medium" style={{ color: 'var(--text)', fontSize: 11 }}>{t('release.preflight.healthMatrix')}</span>
+        <span className="shrink-0" style={{ color, fontSize: 10 }}>{label}</span>
+      </div>
+      {matrix.next_action && (
+        <div className="leading-relaxed" style={{ color: 'var(--text2)', fontSize: 10 }}>
+          {matrix.next_action}
+        </div>
+      )}
+      {visible.length > 0 && (
+        <div className="space-y-1">
+          {visible.map((item) => (
+            <ReleaseHealthMatrixItemRow key={item.id} item={item} t={t} />
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function ReleaseHealthMatrixItemRow({ item, t }: { item: ReleaseHealthMatrixItem; t: Translate }) {
+  const reasons = item.reasons || []
+  const evidence = item.evidence || []
+  return (
+    <div className="rounded p-1.5" style={{ background: 'var(--bg2)' }}>
+      <div className="flex items-start gap-1.5">
+        <span className="flex-1 min-w-0 truncate" style={{ color: 'var(--text)', fontSize: 11 }}>{item.label || item.id}</span>
+        <span className="shrink-0" style={{ color: statusColor(item.status), fontSize: 10 }}>{statusLabel(item.status, t)}</span>
+      </div>
+      <div className="mt-0.5 flex flex-wrap gap-1">
+        {item.blocking && (
+          <span className="rounded px-1 py-0.5" style={{ background: 'var(--bg)', color: 'var(--red)', fontSize: 10 }}>
+            {t('release.preflight.blocking')}
+          </span>
+        )}
+        {item.execution_scope && (
+          <span className="rounded px-1 py-0.5" style={{ background: 'var(--bg)', color: 'var(--text2)', fontSize: 10 }}>
+            {item.execution_scope}
+          </span>
+        )}
+        {reasons.slice(0, 2).map((reason) => (
+          <span key={reason} className="rounded px-1 py-0.5" style={{ background: 'var(--bg)', color: 'var(--orange)', fontSize: 10 }}>
+            {reason}
+          </span>
+        ))}
+        {evidence.slice(0, 2).map((entry) => (
+          <span key={entry} className="rounded px-1 py-0.5" style={{ background: 'var(--bg)', color: 'var(--text2)', fontSize: 10 }}>
+            {entry}
+          </span>
+        ))}
+      </div>
+      {item.next_action && (
+        <div className="mt-0.5 leading-relaxed" style={{ color: 'var(--text2)', fontSize: 10 }}>
+          {item.next_action}
         </div>
       )}
     </div>

@@ -29,6 +29,9 @@ func TestWebReleasePreflightSummaryPendingChecklist(t *testing.T) {
 	if summary.RerunPlan == nil || summary.RerunPlan.Status != "blocked" || len(summary.RerunPlan.Items) == 0 {
 		t.Fatalf("expected pending required checks in rerun plan: %#v", summary.RerunPlan)
 	}
+	if summary.ReleaseHealthMatrix.Status != "review" || !releaseHealthMatrixHasItem(summary.ReleaseHealthMatrix, "required_checks", "review") || !releaseHealthMatrixHasItem(summary.ReleaseHealthMatrix, "secret_scan", "review") {
+		t.Fatalf("pending preflight should expose release health review matrix: %#v", summary.ReleaseHealthMatrix)
+	}
 }
 
 func TestWebReleasePreflightSummaryBlocksOnRequiredFailure(t *testing.T) {
@@ -54,6 +57,9 @@ func TestWebReleasePreflightSummaryBlocksOnRequiredFailure(t *testing.T) {
 	}
 	if !rerunPlanContains(summary.RerunPlan.Items, "go-build") {
 		t.Fatalf("failed required check not in rerun plan: %#v", summary.RerunPlan)
+	}
+	if summary.ReleaseHealthMatrix.Status != "blocked" || !releaseHealthMatrixHasItem(summary.ReleaseHealthMatrix, "required_checks", "blocked") {
+		t.Fatalf("required failure should block release health matrix: %#v", summary.ReleaseHealthMatrix)
 	}
 }
 
@@ -106,6 +112,9 @@ func TestWebReleasePreflightSummaryAllowsOptionalFrontendUISmokeFailure(t *testi
 	if !rerunPlanContainsOptionalReview(summary.RerunPlan.ReviewItems, "frontend-ui-smoke") {
 		t.Fatalf("optional review item missing: %#v", summary.RerunPlan)
 	}
+	if summary.ReleaseHealthMatrix.Status != "review" || !releaseHealthMatrixHasItem(summary.ReleaseHealthMatrix, "optional_smokes", "review") {
+		t.Fatalf("optional failure should review release health matrix: %#v", summary.ReleaseHealthMatrix)
+	}
 }
 
 func TestWebReleasePreflightSummaryBlocksOnCloudRunnerBlocked(t *testing.T) {
@@ -131,6 +140,9 @@ func TestWebReleasePreflightSummaryBlocksOnCloudRunnerBlocked(t *testing.T) {
 	}
 	if summary.RerunPlan == nil || summary.RerunPlan.Status != "review" || len(summary.RerunPlan.ReviewItems) == 0 {
 		t.Fatalf("cloud blocked should be in review rerun plan: %#v", summary.RerunPlan)
+	}
+	if summary.ReleaseHealthMatrix.Status != "review" || !releaseHealthMatrixHasItem(summary.ReleaseHealthMatrix, "cloud_runner", "review") {
+		t.Fatalf("cloud blocked should be review-only in release health matrix: %#v", summary.ReleaseHealthMatrix)
 	}
 }
 
@@ -166,4 +178,45 @@ func TestWebReleasePreflightSummaryIncludesHandshakeAudit(t *testing.T) {
 	if summary.CloudRunner["remote_write"] != false {
 		t.Fatalf("handshake summary must keep remote_write false: %#v", summary.CloudRunner)
 	}
+}
+
+func TestWebReleaseHealthMatrixBlocksSecretScanFailure(t *testing.T) {
+	checklist := release.DefaultChecklist()
+	for i := range checklist.Runs {
+		checklist.Runs[i].Status = release.StatusPassed
+	}
+	if !checklist.SetResult("secret-scan", release.StatusFailed, "secret pattern found", time.Millisecond, time.Now(), time.Now()) {
+		t.Fatal("secret-scan missing from default checklist")
+	}
+
+	summary := webReleasePreflightSummaryFromChecklist(checklist, webCloudRunnerPlanForConfig(config.CloudRunnerConfig{}))
+
+	if summary.ReleaseHealthMatrix.Status != "blocked" || !releaseHealthMatrixHasItem(summary.ReleaseHealthMatrix, "secret_scan", "blocked") {
+		t.Fatalf("secret scan failure should block release health matrix: %#v", summary.ReleaseHealthMatrix)
+	}
+}
+
+func TestWebReleaseHealthMatrixReviewsLocalRunnerSkipped(t *testing.T) {
+	checklist := release.DefaultChecklist()
+	for i := range checklist.Runs {
+		checklist.Runs[i].Status = release.StatusPassed
+	}
+	if !checklist.SetResult("local-runner-preflight", release.StatusSkipped, "local runner disabled by default", time.Millisecond, time.Now(), time.Now()) {
+		t.Fatal("local-runner-preflight missing from default checklist")
+	}
+
+	summary := webReleasePreflightSummaryFromChecklist(checklist, webCloudRunnerPlanForConfig(config.CloudRunnerConfig{}))
+
+	if !releaseHealthMatrixHasItem(summary.ReleaseHealthMatrix, "local_runner", "review") {
+		t.Fatalf("local runner skipped should be review-only in release health matrix: %#v", summary.ReleaseHealthMatrix)
+	}
+}
+
+func releaseHealthMatrixHasItem(matrix webReleaseHealthMatrix, id, status string) bool {
+	for _, item := range matrix.Items {
+		if item.ID == id && item.Status == status {
+			return true
+		}
+	}
+	return false
 }

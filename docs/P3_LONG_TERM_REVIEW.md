@@ -4,7 +4,7 @@
 
 截至 2026-05-29，P3 第一轮到第四十九轮编号项已经全部收口。第四十六轮已完成 cloud runner review decision gate，第四十七轮已完成 provider adapter readiness contract，第四十八轮已完成 provider adapter approval preview，第四十九轮已完成 no-upload provider handshake with local key metadata；local runner 仍保持默认关闭，cloud runner 仍保持 no-upload / no remote write。
 
-下一步仍不建议直接接入真实 cloud provider，也不建议默认启用 local runner。第五十二轮已完成 Cloud runner provider request envelope fixture matrix：上一轮 request envelope 的 ready/review/blocked/not_configured 等组合已固化为回归 fixture，继续证明 no-upload、no remote write 和 no-secret-value 边界不会被后续改动破坏。第五十三轮后续方案选择 Release health regression review matrix，用于把 release preflight、Run Details、audit export、optional smoke 和 cloud runner review 状态放进同一张复盘矩阵。
+下一步仍不建议直接接入真实 cloud provider，也不建议默认启用 local runner。第五十三轮已完成 Release health regression review matrix：release preflight、Run Details、audit export、optional smoke、local runner review 和 cloud runner no-upload review 已进入同一张发布健康矩阵，继续区分 required 阻断和 optional review，不改变执行策略。
 
 ## 已完成能力图
 
@@ -48,7 +48,7 @@
 | 第五十轮 | Cloud runner handshake health matrix | 已完成 |
 | 第五十一轮 | Cloud runner provider request envelope contract | 已完成 |
 | 第五十二轮 | Cloud runner provider request envelope fixture matrix | 已完成 |
-| 第五十三轮 | Release health regression review matrix | 已策划后续 |
+| 第五十三轮 | Release health regression review matrix | 已完成 |
 
 ## 剩余长期风险
 

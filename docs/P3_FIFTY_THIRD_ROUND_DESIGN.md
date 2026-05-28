@@ -25,10 +25,10 @@
 
 | ID | 任务 | 完成标准 | 建议验证 |
 |---|---|---|---|
-| PV03-P3-64A | Release health matrix schema | 定义 release health review matrix，覆盖 required checks、optional smokes、Run Details、audit export、secret scan、local runner 和 cloud runner review 状态 | `git diff --check` |
-| PV03-P3-64B | Preflight mapping design | 明确 required failure、optional failure、cloud runner review、local runner skipped、secret scan failed 的状态映射和 next action | 文档审查 |
-| PV03-P3-64C | Evidence coverage plan | 列出每类状态应由哪些现有测试或 smoke 验证，避免新增平行入口 | 文档审查 |
-| PV03-P3-64D | Docs and progress closeout | 更新统一计划、长期复盘、索引和进度记录，说明本轮只是健康复盘设计，不改变执行策略 | `git diff --check`、敏感信息扫描 |
+| PV03-P3-64A | Release health matrix schema | 已完成。定义 release health review matrix，覆盖 required checks、optional smokes、Run Details、audit export、secret scan、local runner 和 cloud runner review 状态 | `go test -count=1 ./internal/app -run "TestWebReleasePreflight"` |
+| PV03-P3-64B | Preflight mapping design | 已完成。明确 required failure、optional failure、cloud runner review、local runner skipped、secret scan failed 的状态映射和 next action | 同上 |
+| PV03-P3-64C | Evidence coverage plan | 已完成。列出每类状态应由哪些现有测试或 smoke 验证，避免新增平行入口 | `npm run smoke:release-optional` |
+| PV03-P3-64D | Docs and progress closeout | 已完成。更新统一计划、长期复盘、索引和进度记录，说明本轮只是健康复盘设计，不改变执行策略 | `git diff --check`、敏感信息扫描 |
 
 ## 建议矩阵
 
@@ -65,3 +65,9 @@
 ## 收口预期
 
 完成后，项目会有一张发布健康度回归复盘矩阵。它不新增执行能力，但能让后续每次推进 cloud runner、local runner 或 Run Details 时，都清楚知道哪些发布前证据必须保持稳定，哪些失败只是 review，哪些失败必须阻断。
+
+## 完成记录
+
+`PV03-P3-64A-D` 已完成。后端 release preflight summary 新增 `release_health_matrix`，覆盖 required checks、optional smokes、secret scan、Run Details、audit export、local runner 和 cloud runner。前端 Release preflight 摘要新增“发布健康矩阵”展示，smoke fixture 覆盖 local runner review、cloud runner no-upload review 和 optional smoke review。
+
+本轮未改变 required / optional 规则，未把 optional smoke 升级为 required，未默认启用 local runner，未接真实 cloud provider，未触发远端写入、上传、远端执行或真实审批提交。

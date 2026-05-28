@@ -45,6 +45,25 @@ export interface ReleasePreflightRerunPlan {
   next_action: string
 }
 
+export interface ReleaseHealthMatrixItem {
+  id: string
+  label: string
+  status: string
+  source: string
+  blocking: boolean
+  required?: boolean
+  reasons?: string[]
+  evidence?: string[]
+  next_action?: string
+  execution_scope?: string
+}
+
+export interface ReleaseHealthMatrix {
+  status: string
+  items?: ReleaseHealthMatrixItem[]
+  next_action: string
+}
+
 export interface ReleasePreflightSummary {
   overall_status: string
   checklist_status: string
@@ -55,6 +74,7 @@ export interface ReleasePreflightSummary {
   cloud_runner?: Record<string, unknown>
   secret_scan: ReleasePreflightCheckStatus
   rerun_plan?: ReleasePreflightRerunPlan
+  release_health_matrix?: ReleaseHealthMatrix
   recommended_next_action: string
 }
 

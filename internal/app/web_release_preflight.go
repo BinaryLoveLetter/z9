@@ -16,6 +16,7 @@ type webReleasePreflightSummary struct {
 	CloudRunner           map[string]any                 `json:"cloud_runner"`
 	SecretScan            webReleasePreflightCheckStatus `json:"secret_scan"`
 	RerunPlan             *webReleasePreflightRerunPlan  `json:"rerun_plan,omitempty"`
+	ReleaseHealthMatrix   webReleaseHealthMatrix         `json:"release_health_matrix"`
 	RecommendedNextAction string                         `json:"recommended_next_action"`
 }
 
@@ -52,6 +53,25 @@ type webReleasePreflightRerunItem struct {
 	Action   string `json:"action,omitempty"`
 }
 
+type webReleaseHealthMatrix struct {
+	Status     string                       `json:"status"`
+	Items      []webReleaseHealthMatrixItem `json:"items,omitempty"`
+	NextAction string                       `json:"next_action"`
+}
+
+type webReleaseHealthMatrixItem struct {
+	ID             string   `json:"id"`
+	Label          string   `json:"label"`
+	Status         string   `json:"status"`
+	Source         string   `json:"source"`
+	Blocking       bool     `json:"blocking"`
+	Required       bool     `json:"required,omitempty"`
+	Reasons        []string `json:"reasons,omitempty"`
+	Evidence       []string `json:"evidence,omitempty"`
+	NextAction     string   `json:"next_action,omitempty"`
+	ExecutionScope string   `json:"execution_scope,omitempty"`
+}
+
 func webReleasePreflightSummaryFromChecklist(checklist release.Checklist, cloudRunner webCloudRunnerPlan) webReleasePreflightSummary {
 	summary := webReleasePreflightSummary{
 		Counts:          webReleasePreflightCounts(checklist),
@@ -66,6 +86,7 @@ func webReleasePreflightSummaryFromChecklist(checklist release.Checklist, cloudR
 	summary.RequiredStatus = webReleasePreflightChecklistStatus(checklist, true)
 	summary.OverallStatus = webReleasePreflightOverallStatus(summary)
 	summary.RerunPlan = webReleasePreflightRerunPlanFromChecklist(summary, checklist)
+	summary.ReleaseHealthMatrix = webReleaseHealthMatrixFromSummary(summary)
 	summary.RecommendedNextAction = webReleasePreflightNextAction(summary)
 	return summary
 }
@@ -301,4 +322,192 @@ func webReleasePreflightHasRequiredFailure(failed []webReleasePreflightIssue) bo
 		}
 	}
 	return false
+}
+
+func webReleaseHealthMatrixFromSummary(summary webReleasePreflightSummary) webReleaseHealthMatrix {
+	items := []webReleaseHealthMatrixItem{
+		webReleaseHealthRequiredChecks(summary),
+		webReleaseHealthOptionalSmokes(summary),
+		webReleaseHealthSecretScan(summary),
+		webReleaseHealthRunDetails(),
+		webReleaseHealthAuditExport(),
+		webReleaseHealthLocalRunner(summary),
+		webReleaseHealthCloudRunner(summary),
+	}
+	matrix := webReleaseHealthMatrix{Items: items}
+	hasBlocked := false
+	hasReview := false
+	for _, item := range items {
+		switch item.Status {
+		case "blocked":
+			hasBlocked = true
+		case "review":
+			hasReview = true
+		}
+	}
+	switch {
+	case hasBlocked:
+		matrix.Status = "blocked"
+		matrix.NextAction = "先处理 release health matrix 中的阻断项，再复跑 preflight。"
+	case hasReview:
+		matrix.Status = "review"
+		matrix.NextAction = "先复核 release health matrix 中的 review 项，再决定是否继续发布前验收。"
+	default:
+		matrix.Status = "ready"
+		matrix.NextAction = "release health matrix 已满足最小复盘要求。"
+	}
+	return matrix
+}
+
+func webReleaseHealthRequiredChecks(summary webReleasePreflightSummary) webReleaseHealthMatrixItem {
+	item := webReleaseHealthMatrixItem{
+		ID:             "required_checks",
+		Label:          "Required release checks",
+		Status:         "ready",
+		Source:         "release_checklist.required",
+		Blocking:       false,
+		Required:       true,
+		Evidence:       []string{"required_status", "failed.required"},
+		NextAction:     "必需 release check 已满足最小发布前复盘要求。",
+		ExecutionScope: "local_preflight",
+	}
+	switch summary.RequiredStatus {
+	case "failed", "missing":
+		item.Status = "blocked"
+		item.Blocking = true
+		item.Reasons = append(item.Reasons, "required_checks_not_passing")
+		item.NextAction = "先修复失败或缺失的必需 release check。"
+	case "pending", "running":
+		item.Status = "review"
+		item.Reasons = append(item.Reasons, "required_checks_not_complete")
+		item.NextAction = "运行或等待必需 release check 完成。"
+	}
+	return item
+}
+
+func webReleaseHealthOptionalSmokes(summary webReleasePreflightSummary) webReleaseHealthMatrixItem {
+	item := webReleaseHealthMatrixItem{
+		ID:             "optional_smokes",
+		Label:          "Optional release smokes",
+		Status:         "ready",
+		Source:         "release_checklist.optional",
+		Blocking:       false,
+		Evidence:       []string{"checklist_status", "rerun_plan.review_items"},
+		NextAction:     "可选 smoke 没有阻断 required preflight。",
+		ExecutionScope: "local_optional",
+	}
+	if summary.ChecklistStatus == "failed" && summary.RequiredStatus == "passed" {
+		item.Status = "review"
+		item.Reasons = append(item.Reasons, "optional_smoke_review")
+		item.NextAction = "复核失败的可选 smoke；它不阻断 required preflight。"
+	}
+	return item
+}
+
+func webReleaseHealthSecretScan(summary webReleasePreflightSummary) webReleaseHealthMatrixItem {
+	item := webReleaseHealthMatrixItem{
+		ID:             "secret_scan",
+		Label:          "Secret scan",
+		Status:         "ready",
+		Source:         "release_checklist.secret_scan",
+		Blocking:       false,
+		Required:       summary.SecretScan.Required,
+		Evidence:       []string{"secret_scan.status", "secret_scan.summary"},
+		NextAction:     "敏感扫描未发现发布前阻断风险。",
+		ExecutionScope: "local_preflight",
+	}
+	switch strings.TrimSpace(strings.ToLower(summary.SecretScan.Status)) {
+	case "failed":
+		item.Status = "blocked"
+		item.Blocking = true
+		item.Reasons = append(item.Reasons, "secret_scan_failed")
+		item.NextAction = "先修复敏感信息扫描问题，再复跑 secret scan。"
+	case "pending", "missing", "running":
+		item.Status = "review"
+		item.Reasons = append(item.Reasons, "secret_scan_not_complete")
+		item.NextAction = "运行或等待 secret scan 完成后再判断。"
+	}
+	return item
+}
+
+func webReleaseHealthRunDetails() webReleaseHealthMatrixItem {
+	return webReleaseHealthMatrixItem{
+		ID:             "run_details",
+		Label:          "Run Details evidence",
+		Status:         "ready",
+		Source:         "run_details.final_report",
+		Blocking:       false,
+		Evidence:       []string{"final_report", "validation_evidence", "diff_summary"},
+		NextAction:     "Run Details 证据链保持可复盘。",
+		ExecutionScope: "local_review",
+	}
+}
+
+func webReleaseHealthAuditExport() webReleaseHealthMatrixItem {
+	return webReleaseHealthMatrixItem{
+		ID:             "audit_export",
+		Label:          "Audit export",
+		Status:         "ready",
+		Source:         "audit_export.delivery_summary",
+		Blocking:       false,
+		Evidence:       []string{"delivery_summary", "security.redacted"},
+		NextAction:     "audit export 保持可交付摘要和脱敏边界。",
+		ExecutionScope: "local_review",
+	}
+}
+
+func webReleaseHealthLocalRunner(summary webReleasePreflightSummary) webReleaseHealthMatrixItem {
+	item := webReleaseHealthMatrixItem{
+		ID:             "local_runner",
+		Label:          "Local runner",
+		Status:         "ready",
+		Source:         "release_preflight.local_runner",
+		Blocking:       false,
+		Evidence:       []string{"local_runner.status", "rerun_plan.review_items"},
+		NextAction:     "local runner 保持显式灰度，不默认启用。",
+		ExecutionScope: "local_optional",
+	}
+	switch strings.TrimSpace(strings.ToLower(summary.LocalRunner.Status)) {
+	case "failed":
+		item.Status = "review"
+		item.Reasons = append(item.Reasons, "local_runner_optional_failed")
+		item.NextAction = "复核 local runner 可选 smoke；它不阻断 required preflight。"
+	case "skipped", "missing", "pending":
+		item.Status = "review"
+		item.Reasons = append(item.Reasons, "local_runner_not_enabled_by_default")
+		item.NextAction = "保持 local runner 默认关闭，按需显式运行灰度 smoke。"
+	}
+	return item
+}
+
+func webReleaseHealthCloudRunner(summary webReleasePreflightSummary) webReleaseHealthMatrixItem {
+	item := webReleaseHealthMatrixItem{
+		ID:             "cloud_runner",
+		Label:          "Cloud runner",
+		Status:         "ready",
+		Source:         "release_preflight.cloud_runner",
+		Blocking:       false,
+		Evidence:       []string{"cloud_runner.status", "cloud_runner.remote_write", "cloud_runner.provider_request_envelope"},
+		NextAction:     "cloud runner 仍保持 no-upload / no remote write。",
+		ExecutionScope: "cloud_no_upload_review",
+	}
+	status := strings.TrimSpace(strings.ToLower(webAuditSafeString(summary.CloudRunner["status"], 80)))
+	gate := strings.TrimSpace(strings.ToLower(webAuditSafeString(summary.CloudRunner["readiness_gate"], 80)))
+	switch {
+	case status == "blocked" || gate == "blocked":
+		item.Status = "review"
+		item.Reasons = append(item.Reasons, "cloud_runner_review_only")
+		item.NextAction = "复核 cloud runner no-upload 阻断原因；它不代表可远端执行。"
+	case status == "not_configured" || gate == "not_configured":
+		item.Status = "review"
+		item.Reasons = append(item.Reasons, "cloud_runner_not_configured")
+		item.NextAction = "保持本地执行，或仅补齐 cloud runner 元信息做 no-upload 复核。"
+	}
+	if remoteWrite, ok := summary.CloudRunner["remote_write"].(bool); ok && remoteWrite {
+		item.Status = "blocked"
+		item.Blocking = true
+		item.Reasons = append(item.Reasons, "cloud_runner_remote_write_requested")
+		item.NextAction = "关闭 cloud runner remote_write；本阶段不允许远端写入。"
+	}
+	return item
 }
