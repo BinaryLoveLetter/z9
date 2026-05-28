@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-29。
-- 当前阶段：v0.3 后续优化 P3 第五十三轮已完成。
+- 当前阶段：v0.3 后续优化 P3 第五十三轮已完成，正在做产品可用性验收和发布前门禁复测。
 - 最新完成：`PV03-P3-64A-D`，Release health regression review matrix 已进入 release preflight summary 和前端 Release preflight 展示。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
 - 当前剩余：没有已规划但未完成的 P3 第五十三轮编号任务；真实 provider adapter、真实上传、远端执行、远端写入、凭据管理 UI 和审批提交仍需后续独立设计。
-- 下一步建议：策划 P3 第五十四轮，优先考虑 release health matrix audit export 对齐或 cloud runner no-upload provider adapter response fixture。
+- 下一步建议：不要继续追加 P3 规划，优先按真实用户流程做可用性验收、问题修复和少量高价值体验改进。
 
 ## 当前计划进度
 
@@ -50,6 +50,31 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-29 - 产品可用性验收 smoke 与门禁复测
+#### Completed
+- 直接执行一轮本地可用性验收，覆盖 Go 门禁、前端门禁、真实 Web 服务、HTTP API 和浏览器页面加载。
+- 修复 `go vet ./...` 发现的测试问题：`TestHandleSettingsUpdatesLocalRunnerFlag` 不再把带 `sync.RWMutex` 的 `WebSettings` 按值格式化，避免锁拷贝警告。
+- 用临时端口 `127.0.0.1:19987` 启动真实 `alaric.exe --web`，确认主页、基础 API、release checklist、vault health 和 settings 可以响应。
+- 使用 Playwright 加载真实 Web UI，确认页面非空、可输入区存在、控制台无 error/pageerror、请求无失败；切到“验证”面板后确认“发布检查”“发布健康矩阵”“预检摘要”和运行入口可见。
+- 验收后停止临时 Web 服务，未保留运行态进程。
+#### Verification
+- `go build ./...`
+- `go vet ./...`
+- `go test -short -count=1 ./...`
+- `go build -o alaric.exe ./cmd/alaric`
+- `npm run lint`
+- `npm run smoke:run-details-data`
+- `npm run smoke:release-optional`
+- `npm run build:embed`
+- HTTP smoke：`/`、`/ping`、`/api/status`、`/api/sessions`、`/api/workspace/tree`、`/api/usage`、`/api/chronicle`、`/api/release/checklist`、`/api/vault/health`、`/api/settings`。
+- Browser smoke：主页加载、验证面板加载、发布健康矩阵可见，控制台无错误，请求无失败。
+#### Current position
+- P3 第五十三轮已完成，当前进入真实产品可用性验收阶段。
+- 当前没有已规划但未完成的 P3 编号任务。
+- 下一步建议按真实用户主链路继续验收：新建会话、发送无需真实 key 的只读任务、刷新恢复会话、工作区文件只读预览、权限提示与失败恢复体验。
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；API 响应抽样扫描未发现疑似 key/token 明文。
 
 ### 2026-05-29 - PV03-P3-64A-D Release health regression review matrix
 #### Completed

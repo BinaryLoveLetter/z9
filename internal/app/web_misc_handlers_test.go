@@ -167,7 +167,7 @@ func TestHandleSettingsUpdatesLocalRunnerFlag(t *testing.T) {
 		t.Fatalf("decode get settings: %v", err)
 	}
 	if got.LocalRunnerEnabled {
-		t.Fatalf("expected local runner disabled by default: %#v", got)
+		t.Fatalf("expected local runner disabled by default, got local_runner_enabled=%v", got.LocalRunnerEnabled)
 	}
 
 	postReq := httptest.NewRequest(http.MethodPost, "/api/settings", strings.NewReader(`{"local_runner_enabled":true}`))
