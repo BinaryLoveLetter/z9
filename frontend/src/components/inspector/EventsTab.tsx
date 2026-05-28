@@ -600,54 +600,6 @@ function RunDetailsCard({ run, sessionId, t, expanded, onToggle }: { run: RunDet
             ))}
           </div>
 
-          {typeof report?.retry_count === 'number' && report.retry_count > 0 && (
-            <div className="rounded p-2 space-y-1.5" style={{ background: 'var(--bg)' }}>
-              <div className="flex items-center justify-between gap-2">
-                <span className="flex items-center gap-1.5" style={{ color: 'var(--text)' }}>
-                  <RotateCcw size={12} />{t('events.retrySummary')}
-                </span>
-                <span className="shrink-0 rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: statusColor(report.status || '') }}>
-                  {statusLabel(report.status || '', t)}
-                </span>
-              </div>
-              <div className="flex flex-wrap gap-1">
-                <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: 'var(--text2)' }}>
-                  {t('events.retryCount')}: {report.retry_count}
-                </span>
-                {validation?.status && (
-                  <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: statusColor(validation.status) }}>
-                    {t('events.validation')}: {validationLabel(validation.status, t)}
-                  </span>
-                )}
-              </div>
-              <div className="rounded px-1.5 py-1 leading-relaxed" style={{ background: 'var(--bg2)', color: 'var(--text2)' }}>
-                {retrySummaryText(report.retry_count, report.status, validation?.status, t)}
-              </div>
-            </div>
-          )}
-
-          {contextGroups.length > 0 && (
-            <div className="rounded p-2 space-y-1.5" style={{ background: 'var(--bg)' }}>
-              <div style={{ color: 'var(--text)' }}>{t('events.context')}</div>
-              <div className="space-y-1">
-                {contextGroups.map((group) => (
-                  <div key={group.label} className="flex items-start gap-1.5">
-                    <span className="shrink-0 rounded px-1 py-0.5" style={{ background: 'var(--bg2)', color: 'var(--text2)', fontSize: '10px' }}>
-                      {group.label}
-                    </span>
-                    <div className="flex flex-wrap gap-1 min-w-0">
-                      {group.items.map((item) => (
-                        <span key={item} className="rounded px-1.5 py-0.5 break-words" style={{ background: 'var(--bg2)', color: 'var(--text2)' }}>
-                          {item}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
           {deliverySummary && (
             <div className="rounded p-2 space-y-1.5" style={{ background: 'var(--bg)' }}>
               <div className="flex items-center justify-between gap-2">
@@ -720,6 +672,32 @@ function RunDetailsCard({ run, sessionId, t, expanded, onToggle }: { run: RunDet
             </div>
           )}
 
+          {typeof report?.retry_count === 'number' && report.retry_count > 0 && (
+            <div className="rounded p-2 space-y-1.5" style={{ background: 'var(--bg)' }}>
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5" style={{ color: 'var(--text)' }}>
+                  <RotateCcw size={12} />{t('events.retrySummary')}
+                </span>
+                <span className="shrink-0 rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: statusColor(report.status || '') }}>
+                  {statusLabel(report.status || '', t)}
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-1">
+                <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: 'var(--text2)' }}>
+                  {t('events.retryCount')}: {report.retry_count}
+                </span>
+                {validation?.status && (
+                  <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: statusColor(validation.status) }}>
+                    {t('events.validation')}: {validationLabel(validation.status, t)}
+                  </span>
+                )}
+              </div>
+              <div className="rounded px-1.5 py-1 leading-relaxed" style={{ background: 'var(--bg2)', color: 'var(--text2)' }}>
+                {retrySummaryText(report.retry_count, report.status, validation?.status, t)}
+              </div>
+            </div>
+          )}
+
           {validation && (
             <div className="rounded p-2 space-y-1.5" style={{ background: 'var(--bg)' }}>
               <div className="flex items-center justify-between">
@@ -757,6 +735,28 @@ function RunDetailsCard({ run, sessionId, t, expanded, onToggle }: { run: RunDet
               {results.length > 4 && (
                 <div style={{ color: 'var(--text2)' }}>{remainingText(results.length - 4, 'events.moreValidation', t)}</div>
               )}
+            </div>
+          )}
+
+          {contextGroups.length > 0 && (
+            <div className="rounded p-2 space-y-1.5" style={{ background: 'var(--bg)' }}>
+              <div style={{ color: 'var(--text)' }}>{t('events.context')}</div>
+              <div className="space-y-1">
+                {contextGroups.map((group) => (
+                  <div key={group.label} className="flex items-start gap-1.5">
+                    <span className="shrink-0 rounded px-1 py-0.5" style={{ background: 'var(--bg2)', color: 'var(--text2)', fontSize: '10px' }}>
+                      {group.label}
+                    </span>
+                    <div className="flex flex-wrap gap-1 min-w-0">
+                      {group.items.map((item) => (
+                        <span key={item} className="rounded px-1.5 py-0.5 break-words" style={{ background: 'var(--bg2)', color: 'var(--text2)' }}>
+                          {item}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
 

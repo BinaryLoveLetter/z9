@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-28。
-- 当前阶段：v0.3 后续优化 P3 第二十三轮已完成。
-- 最新完成：`PV03-P3-34C smoke and docs closeout`，Run Details retry 证据聚合展示已收口。
+- 当前阶段：v0.3 后续优化 P3 第二十四轮已完成。
+- 最新完成：`PV03-P3-35C docs and progress closeout`，Run Details 信息顺序整理已收口。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：当前没有已策划但未完成的 P3 第二十三轮编号任务。
-- 下一步建议：复盘 Run Details 的信息密度，把 delivery summary、validation、retry、diff 和 timeline 的展示顺序做一次面向真实使用的整理。
+- 当前剩余：当前没有已策划但未完成的 P3 第二十四轮编号任务。
+- 下一步建议：考虑把 timeline、files、unified diff 做成更明确的子分组或轻量 tabs，进一步降低长任务复盘时的滚动压力。
 
 ## 当前计划进度
 
@@ -50,6 +50,34 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - PV03-P3-35C docs and progress closeout
+#### Completed
+- 新增 `docs/P3_TWENTY_FOURTH_ROUND_DESIGN.md`，把第二十四轮收束为 `PV03-P3-35A-C Run Details information order`。
+- 更新统一 backlog 和文档索引，记录 P3 第一轮到第二十四轮编号项已完成。
+- 更新当前进度状态，明确当前没有已策划但未完成的 P3 第二十四轮编号任务。
+#### Verification
+- `npm run smoke:run-details`
+- `npm run build`
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+#### Current position
+- P3 第二十四轮 `PV03-P3-35A-C Run Details information order` 已全部完成。
+- 下一步建议考虑把 timeline、files、unified diff 做成更明确的子分组或轻量 tabs，进一步降低长任务复盘时的滚动压力。
+#### Secret handling
+- 本轮只调整前端展示顺序和中文文档，不读取真实会话数据库，不运行真实 provider，不执行远端写入，不记录真实 API key、token、cookie、Bearer value、private value 或完整命令输出。
+
+### 2026-05-28 - PV03-P3-35A-B Run Details information order
+#### Completed
+- `frontend/src/components/inspector/EventsTab.tsx` 调整 Run Details 展开区块顺序：状态条、delivery summary、retry summary、validation、context、timeline/diff。
+- 保持现有 final report、artifact 和 i18n schema 不变，只改变阅读路径。
+#### Verification
+- `npm run smoke:run-details`
+- `npm run build`
+#### Current position
+- P3 第二十四轮 `PV03-P3-35A-B` 已完成；剩余 `PV03-P3-35C docs and progress closeout` 已在同轮完成。
+#### Secret handling
+- 本轮只使用本地脱敏 Run Details fixture 做浏览器 smoke，不读取真实数据库，不记录真实凭据。
 
 ### 2026-05-28 - PV03-P3-34C smoke and docs closeout
 #### Completed
