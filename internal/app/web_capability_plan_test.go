@@ -210,6 +210,82 @@ func TestWebCloudRunnerPlanAuditIncludesHandshakeSummary(t *testing.T) {
 	if audit["remote_write"] != false {
 		t.Fatalf("cloud runner audit must remain no-upload/no-run: %#v", audit)
 	}
+	health, _ := audit["handshake_health"].(map[string]any)
+	if health["status"] != "blocked" || health["category"] != "credential" || health["severity"] != "blocked" {
+		t.Fatalf("handshake health should classify auth failures: %#v", audit)
+	}
+}
+
+func TestWebCloudRunnerHandshakeHealthMatrix(t *testing.T) {
+	tests := []struct {
+		name         string
+		handshake    *config.CloudRunnerHandshakeResult
+		wantStatus   string
+		wantCategory string
+	}{
+		{
+			name:         "ready",
+			handshake:    &config.CloudRunnerHandshakeResult{Status: "ready", Reason: "ok"},
+			wantStatus:   "ready",
+			wantCategory: "provider_ready",
+		},
+		{
+			name:         "capacity",
+			handshake:    &config.CloudRunnerHandshakeResult{Status: "unavailable", Reason: "capacity_unavailable"},
+			wantStatus:   "review",
+			wantCategory: "provider_capacity",
+		},
+		{
+			name:         "invalid response",
+			handshake:    &config.CloudRunnerHandshakeResult{Status: "unavailable", Reason: "invalid_response"},
+			wantStatus:   "blocked",
+			wantCategory: "protocol_mismatch",
+		},
+		{
+			name:         "timeout",
+			handshake:    &config.CloudRunnerHandshakeResult{Status: "unavailable", Reason: "timeout"},
+			wantStatus:   "review",
+			wantCategory: "network_timeout",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			plan := webCloudRunnerPlanForConfig(config.CloudRunnerConfig{
+				Enabled:           true,
+				Provider:          "alaric-cloud",
+				Endpoint:          "https://cloud.example.invalid",
+				WorkspaceTemplate: "go-ci",
+				Timeout:           "20m",
+				NetworkPolicy:     config.CloudNetworkPolicyRestricted,
+			})
+			plan.Handshake = tt.handshake
+
+			audit := webCloudRunnerPlanAuditMap(plan)
+			health, _ := audit["handshake_health"].(map[string]any)
+			if health["status"] != tt.wantStatus || health["category"] != tt.wantCategory {
+				t.Fatalf("handshake health mismatch: %#v", audit)
+			}
+			if audit["remote_write"] != false {
+				t.Fatalf("handshake health must not change no-upload boundary: %#v", audit)
+			}
+		})
+	}
+}
+
+func TestWebCloudRunnerHandshakeHealthForBlockedGate(t *testing.T) {
+	plan := webCloudRunnerPlanForConfig(config.CloudRunnerConfig{
+		Enabled: true,
+		Timeout: "20m",
+	})
+
+	audit := webCloudRunnerPlanAuditMap(plan)
+	health, _ := audit["handshake_health"].(map[string]any)
+	if health["status"] != "blocked" || health["category"] != "readiness_gate" {
+		t.Fatalf("blocked readiness should produce handshake health: %#v", audit)
+	}
+	if health["reason"] != "missing_provider" {
+		t.Fatalf("handshake health should expose first missing reason only: %#v", health)
+	}
 }
 
 func TestWebCloudRunnerPlanAuditIncludesRequiredEnvPresence(t *testing.T) {

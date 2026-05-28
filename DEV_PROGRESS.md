@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-29。
-- 当前阶段：v0.3 后续优化 P3 第四十九轮已完成。
-- 最新完成：`PV03-P3-60A-D`，Cloud runner no-upload provider handshake 已在 Release preflight 严格 gate 下接入，并保持只记录 required env 变量名、布尔存在状态和脱敏握手结果。
+- 当前阶段：v0.3 后续优化 P3 第五十轮已完成。
+- 最新完成：`PV03-P3-61A-D`，Cloud runner handshake health matrix 已进入后端 audit map、Run Details 和 Release preflight 展示，并通过前后端验证。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：没有已规划但未完成的 P3 第四十九轮编号任务；真实 provider adapter、真实上传、远端执行、远端写入、凭据管理 UI 和审批提交仍需后续独立设计。
-- 下一步建议：策划 P3 第五十轮，优先做 cloud runner provider adapter dry-run package contract 或 handshake release health 指标化，继续不扩大真实 provider、上传、远端写入或默认 local runner 范围。
+- 当前剩余：没有已规划但未完成的 P3 第五十轮编号任务；真实 provider adapter、真实上传、远端执行、远端写入、凭据管理 UI 和审批提交仍需后续独立设计。
+- 下一步建议：策划 P3 第五十一轮，优先考虑 cloud runner provider adapter 前置契约或 release health 复盘增强。
 
 ## 当前计划进度
 
@@ -50,6 +50,28 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-29 - PV03-P3-61A-D Cloud runner handshake health matrix
+#### Completed
+- 新增 `docs/P3_FIFTIETH_ROUND_DESIGN.md`，把第五十轮定义为 `PV03-P3-61A-D Cloud runner handshake health matrix`。
+- 后端新增 `handshake_health` 摘要，包含 `status`、`category`、`severity`、`reason` 和 `next_action`，并随 cloud runner audit map 输出。
+- health matrix 覆盖 ready、readiness gate blocked、not_configured、auth_missing、capacity_unavailable、timeout、invalid_response 和 provider_error 分类。
+- Run Details Cloud manifest 和 Release preflight Cloud manifest review block 新增 handshake health 展示，同时保留旧 `handshake_status` / `handshake_reason` 字段。
+- 扩展前端类型、i18n、run-details data smoke fixture 和 browser smoke fixture，覆盖 health 摘要可见性。
+#### Verification
+- `go test -count=1 ./internal/app -run "TestWebCloudRunner|Test.*CloudRunner|TestWebReleasePreflight|TestWebAuditExport"`
+- `npm run smoke:run-details-data`
+- `npm run lint`
+- `npm run smoke:run-details`
+- `npm run smoke:release-optional`
+- `npm run build`
+- `git diff --check` 仅输出既有 LF/CRLF 换行提示，未发现 whitespace error。
+#### Current position
+- P3 第五十轮 `PV03-P3-61A-D` 已完成。
+- 当前没有已规划但未完成的 P3 第五十轮编号任务。
+- 下一步建议策划 P3 第五十一轮，继续保持 no-upload、no remote write、不接真实 provider adapter 的边界。
+#### Secret handling
+- 本轮只记录 health 分类、脱敏 reason、next action、required env 变量名和布尔存在状态；未写入真实 API key、token、cookie、Bearer value、密码、private value、文件内容或完整命令输出。
 
 ### 2026-05-29 - PV03-P3-60A-D Cloud runner no-upload provider handshake with local key metadata
 #### Completed

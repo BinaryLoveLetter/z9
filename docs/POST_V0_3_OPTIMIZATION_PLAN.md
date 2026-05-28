@@ -70,7 +70,7 @@ P0 不是新功能，而是后续每轮优化前后的固定约束。
 - `PV03-P2-05` 已完成现场验收：使用当前 GitHub CLI 登录账号在临时私有仓库 `BinaryLoveLetter/alaric-pv03-github-smoke-20260527-055624` 创建隔离 PR，验证 GitHub 状态可用、PR comment intake 可生成本地任务、PR 创建/更新/评论写入路径 dry-run 均不执行远端写入；只记录仓库名和结果，不记录 token。
 
 ## P3：长期方向
-这些方向需要更完整产品设计。第一轮到第四十九轮执行设计已记录在对应 `P3_*_ROUND_DESIGN.md` 文档中，长期方向复盘见 [`P3_LONG_TERM_REVIEW.md`](P3_LONG_TERM_REVIEW.md)。P3 第一轮到第四十九轮编号项已完成，最新完成 `PV03-P3-60A-D Cloud runner no-upload provider handshake with local key metadata`。
+这些方向需要更完整产品设计。第一轮到第五十轮执行设计已记录在对应 `P3_*_ROUND_DESIGN.md` 文档中，长期方向复盘见 [`P3_LONG_TERM_REVIEW.md`](P3_LONG_TERM_REVIEW.md)。P3 第一轮到第五十轮编号项已完成，最新完成 `PV03-P3-61A-D Cloud runner handshake health matrix`。
 
 | ID | 方向 | 说明 |
 |---|---|---|
@@ -89,4 +89,4 @@ P0 不是新功能，而是后续每轮优化前后的固定约束。
 
 ## 下一步建议
 
-当前统一 backlog 中 P1/P2 项已经收口，P3 第一轮到第四十九轮编号项已完成。第四十九轮执行设计见 [`P3_FORTY_NINTH_ROUND_DESIGN.md`](P3_FORTY_NINTH_ROUND_DESIGN.md)，已完成 `PV03-P3-60A-D Cloud runner no-upload provider handshake with local key metadata`：Release preflight 可在严格 gate 下利用用户本机 key 做只读 provider handshake，但仓库只记录变量名、存在状态和脱敏结果，继续保持 no-upload、no remote write、不接真实 provider adapter，并且默认不扩大 local runner 范围。
+当前统一 backlog 中 P1/P2 项已经收口，P3 第一轮到第五十轮编号项已完成。第五十轮执行设计见 [`P3_FIFTIETH_ROUND_DESIGN.md`](P3_FIFTIETH_ROUND_DESIGN.md)，已完成 `PV03-P3-61A-D Cloud runner handshake health matrix`：把只读 provider handshake 的原始结果映射成用户可理解的健康度分类，继续保持 no-upload、no remote write、不接真实 provider adapter，并且默认不扩大 local runner 范围。

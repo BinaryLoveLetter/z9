@@ -55,6 +55,13 @@ function assertBuildRunDetails(buildRunDetails) {
           readiness_gate: 'not_configured',
           required_env: ['ALARIC_CLOUD_TOKEN'],
           required_env_present: { ALARIC_CLOUD_TOKEN: true },
+          handshake_health: {
+            status: 'blocked',
+            category: 'credential',
+            severity: 'blocked',
+            reason: 'auth_missing',
+            next_action: 'check local required env and provider permission',
+          },
           package_manifest_status: 'dry_run_only',
           package_manifest_no_upload: true,
           review_decision: {
@@ -171,6 +178,7 @@ function assertBuildRunDetails(buildRunDetails) {
   assertEqual(runs[1].report.cloud_runner.package_manifest_status, 'dry_run_only', 'stores cloud manifest status')
   assertEqual(runs[1].report.cloud_runner.package_manifest_no_upload, true, 'stores cloud manifest no-upload flag')
   assertEqual(runs[1].report.cloud_runner.required_env_present.ALARIC_CLOUD_TOKEN, true, 'stores cloud env presence metadata')
+  assertEqual(runs[1].report.cloud_runner.handshake_health.category, 'credential', 'stores cloud handshake health')
   assertEqual(runs[1].report.cloud_runner.review_decision.status, 'review', 'stores cloud review decision')
   assertEqual(runs[1].report.cloud_runner.adapter_readiness.status, 'blocked', 'stores cloud adapter readiness')
   assertEqual(runs[1].report.cloud_runner.approval_preview.status, 'blocked', 'stores cloud approval preview')

@@ -67,6 +67,14 @@ type webCloudRunnerPlan struct {
 	Manifest           *webCloudRunnerDryRunManifest      `json:"manifest,omitempty"`
 }
 
+type webCloudRunnerHandshakeHealth struct {
+	Status     string `json:"status"`
+	Category   string `json:"category"`
+	Severity   string `json:"severity"`
+	Reason     string `json:"reason,omitempty"`
+	NextAction string `json:"next_action,omitempty"`
+}
+
 type webCapabilityPlanEnvironment struct {
 	WorkingDir     string `json:"working_dir,omitempty"`
 	GitBranch      string `json:"git_branch,omitempty"`
@@ -388,6 +396,9 @@ func webCloudRunnerPlanAuditMap(plan webCloudRunnerPlan) map[string]any {
 	out["adapter_readiness"] = webCloudRunnerAdapterReadinessAuditMap(webCloudRunnerAdapterReadinessForPlan(plan))
 	out["approval_preview"] = webCloudRunnerApprovalPreviewAuditMap(webCloudRunnerApprovalPreviewForPlan(plan))
 	copyCloudRunnerHandshakeAudit(out, plan.Handshake)
+	if health := webCloudRunnerHandshakeHealthAuditMap(webCloudRunnerHandshakeHealthForPlan(plan)); len(health) > 0 {
+		out["handshake_health"] = health
+	}
 	return out
 }
 
@@ -429,6 +440,9 @@ func webCloudRunnerPlanAuditFromAny(raw any) map[string]any {
 		if handshake, _ := plan["handshake"].(map[string]any); len(handshake) > 0 {
 			copyCloudRunnerHandshakeAuditFromMap(out, handshake)
 		}
+		if health := webCloudRunnerHandshakeHealthAuditFromAny(plan["handshake_health"]); len(health) > 0 {
+			out["handshake_health"] = health
+		}
 		if manifest := webCloudRunnerManifestAuditFromAny(plan["manifest"]); len(manifest) > 0 {
 			out["manifest"] = manifest
 			out["package_manifest_status"] = webAuditSafeString(webAuditMap(manifest["summary"])["status"], 80)
@@ -447,6 +461,110 @@ func webCloudRunnerPlanAuditFromAny(raw any) map[string]any {
 	default:
 		return nil
 	}
+}
+
+func webCloudRunnerHandshakeHealthForPlan(plan webCloudRunnerPlan) webCloudRunnerHandshakeHealth {
+	if plan.Handshake == nil {
+		status := strings.TrimSpace(plan.Status)
+		switch {
+		case status == "blocked":
+			return webCloudRunnerHandshakeHealth{
+				Status:     "blocked",
+				Category:   "readiness_gate",
+				Severity:   "blocked",
+				Reason:     firstNonEmptyString(plan.Missing, "readiness_gate_blocked"),
+				NextAction: nonEmpty(plan.NextAction, "补齐 cloud runner 元信息后重新检查"),
+			}
+		case status == "not_configured":
+			return webCloudRunnerHandshakeHealth{
+				Status:     "skipped",
+				Category:   "not_configured",
+				Severity:   "info",
+				Reason:     "cloud_runner_disabled",
+				NextAction: nonEmpty(plan.NextAction, "保持本地执行，或显式配置 cloud runner"),
+			}
+		case strings.TrimSpace(plan.NetworkPolicy) == config.CloudNetworkPolicyDisabled:
+			return webCloudRunnerHandshakeHealth{
+				Status:     "skipped",
+				Category:   "network_disabled",
+				Severity:   "review",
+				Reason:     "network_policy_disabled",
+				NextAction: "保持本地执行，或调整 cloud runner network_policy 后再做 no-upload handshake",
+			}
+		default:
+			return webCloudRunnerHandshakeHealth{}
+		}
+	}
+	handshake := *plan.Handshake
+	reason := strings.TrimSpace(handshake.Reason)
+	nextAction := strings.TrimSpace(handshake.NextAction)
+	switch strings.TrimSpace(handshake.Status) {
+	case "ready":
+		return webCloudRunnerHandshakeHealth{
+			Status:     "ready",
+			Category:   "provider_ready",
+			Severity:   "info",
+			Reason:     nonEmpty(reason, "ok"),
+			NextAction: nonEmpty(nextAction, "继续 no-upload 复核；handshake ready 不代表批准上传或远端执行"),
+		}
+	case "blocked":
+		return webCloudRunnerHandshakeHealth{
+			Status:     "blocked",
+			Category:   "readiness_gate",
+			Severity:   "blocked",
+			Reason:     nonEmpty(reason, "not_configured"),
+			NextAction: nonEmpty(nextAction, "补齐 cloud runner 元信息和 required env 后重试"),
+		}
+	case "unavailable":
+		switch reason {
+		case "auth_missing":
+			return webCloudRunnerHandshakeHealth{Status: "blocked", Category: "credential", Severity: "blocked", Reason: reason, NextAction: nonEmpty(nextAction, "检查本机 required env 是否存在且 provider 侧权限有效")}
+		case "capacity_unavailable":
+			return webCloudRunnerHandshakeHealth{Status: "review", Category: "provider_capacity", Severity: "review", Reason: reason, NextAction: nonEmpty(nextAction, "稍后重试，或检查 provider 容量和配额")}
+		case "timeout":
+			return webCloudRunnerHandshakeHealth{Status: "review", Category: "network_timeout", Severity: "review", Reason: reason, NextAction: nonEmpty(nextAction, "检查 endpoint 网络连通性或缩短 provider 链路后重试")}
+		case "invalid_response":
+			return webCloudRunnerHandshakeHealth{Status: "blocked", Category: "protocol_mismatch", Severity: "blocked", Reason: reason, NextAction: nonEmpty(nextAction, "确认 provider handshake 响应符合 cloud-handshake.v1")}
+		default:
+			return webCloudRunnerHandshakeHealth{Status: "review", Category: "provider_error", Severity: "review", Reason: nonEmpty(reason, "provider_error"), NextAction: nonEmpty(nextAction, "检查 provider endpoint 后重试 no-upload handshake")}
+		}
+	default:
+		return webCloudRunnerHandshakeHealth{}
+	}
+}
+
+func webCloudRunnerHandshakeHealthAuditMap(health webCloudRunnerHandshakeHealth) map[string]any {
+	if strings.TrimSpace(health.Status) == "" {
+		return nil
+	}
+	out := map[string]any{}
+	for key, value := range map[string]string{
+		"status":      health.Status,
+		"category":    health.Category,
+		"severity":    health.Severity,
+		"reason":      health.Reason,
+		"next_action": health.NextAction,
+	} {
+		if text := strings.TrimSpace(value); text != "" {
+			out[key] = truncateForWebEvent(webRuntimeLogMessage(text), 220)
+		}
+	}
+	return out
+}
+
+func webCloudRunnerHandshakeHealthAuditFromAny(raw any) map[string]any {
+	data := webAuditMap(raw)
+	if len(data) == 0 {
+		return nil
+	}
+	out := map[string]any{}
+	for _, key := range []string{"status", "category", "severity", "reason", "next_action"} {
+		copyAuditString(out, data, key, 220)
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
 }
 
 func copyCloudRunnerHandshakeAudit(out map[string]any, handshake *config.CloudRunnerHandshakeResult) {
@@ -468,6 +586,15 @@ func copyCloudRunnerHandshakeAudit(out map[string]any, handshake *config.CloudRu
 	if text := strings.TrimSpace(handshake.NextAction); text != "" {
 		out["handshake_next_action"] = truncateForWebEvent(webRuntimeLogMessage(text), 220)
 	}
+}
+
+func firstNonEmptyString(values []string, fallback string) string {
+	for _, value := range values {
+		if strings.TrimSpace(value) != "" {
+			return value
+		}
+	}
+	return fallback
 }
 
 func copyCloudRunnerHandshakeAuditFromMap(out map[string]any, handshake map[string]any) {

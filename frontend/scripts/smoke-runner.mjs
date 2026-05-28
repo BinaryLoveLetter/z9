@@ -115,6 +115,13 @@ const events = [
         missing: ['provider'],
         blocked_reasons: ['missing_provider'],
         next_action: 'configure provider',
+        handshake_health: {
+          status: 'review',
+          category: 'network_timeout',
+          severity: 'review',
+          reason: 'timeout',
+          next_action: 'check endpoint connectivity before retrying no-upload handshake',
+        },
         package_manifest_status: 'dry_run_only',
         package_manifest_no_upload: true,
         review_decision: {
@@ -411,6 +418,8 @@ async function assertRunDetails(page) {
   await expectVisibleText(page, 'legacy_harness')
   await expectVisibleText(page, 'unavailable')
   await expectVisibleText(page, 'Cloud manifest')
+  await expectVisibleText(page, 'Handshake 健康度')
+  await expectVisibleText(page, 'network_timeout')
   await expectVisibleText(page, 'ALARIC_CLOUD_TOKEN')
   await expectVisibleText(page, 'dry_run_only')
   await expectVisibleText(page, 'manifest_denied_files_present')
@@ -465,6 +474,8 @@ async function assertReleaseLocalRunnerSmoke(page) {
     await expectVisibleText(page, '复跑计划')
     await expectVisibleText(page, '复核项')
     await expectVisibleText(page, 'Cloud manifest')
+    await expectVisibleText(page, 'Handshake 健康度')
+    await expectVisibleText(page, 'not_configured')
     await expectVisibleText(page, 'ALARIC_CLOUD_TOKEN')
     await expectVisibleText(page, 'manifest_denied_files_present')
     await expectVisibleText(page, 'review manifest denied reasons and cloud runner metadata before provider adapter work')
@@ -667,6 +678,13 @@ function releaseRun(id, title, description, required, status, summary) {
       remote_write: false,
       required_env: ['ALARIC_CLOUD_TOKEN'],
       required_env_present: { ALARIC_CLOUD_TOKEN: true },
+      handshake_health: {
+        status: 'skipped',
+        category: 'not_configured',
+        severity: 'info',
+        reason: 'cloud_runner_disabled',
+        next_action: 'keep local execution or configure cloud runner metadata',
+      },
       package_manifest_status: 'dry_run_only',
       package_manifest_no_upload: true,
       review_decision: {

@@ -14,12 +14,13 @@ export function RunCloudManifestSummary({ cloudRunner, t }: { cloudRunner?: Clou
   const decision = cloudRunner.review_decision
   const readiness = cloudRunner.adapter_readiness
   const approval = cloudRunner.approval_preview
+  const handshakeHealth = cloudRunner.handshake_health
   const noUpload = cloudRunner.package_manifest_no_upload
   const envPresence = Object.entries(cloudRunner.required_env_present || {})
   const allowedCount = typeof summary?.allowed_files === 'number' ? summary.allowed_files : manifest?.allowed_files?.length
   const deniedCount = typeof summary?.denied_files === 'number' ? summary.denied_files : manifest?.denied_files?.length
   const denied = manifest?.denied_files || []
-  if (!status && !decision?.status && !readiness?.status && !approval?.status && typeof noUpload !== 'boolean' && typeof allowedCount !== 'number' && typeof deniedCount !== 'number') return null
+  if (!status && !decision?.status && !readiness?.status && !approval?.status && !handshakeHealth?.status && typeof noUpload !== 'boolean' && typeof allowedCount !== 'number' && typeof deniedCount !== 'number') return null
 
   return (
     <div className="rounded p-2 space-y-1.5" style={{ background: 'var(--bg)' }}>
@@ -68,6 +69,29 @@ export function RunCloudManifestSummary({ cloudRunner, t }: { cloudRunner?: Clou
       <div className="rounded px-1.5 py-1 leading-relaxed" style={{ background: 'var(--bg2)', color: 'var(--text2)' }}>
         {t('events.manifestDryRunOnly')}
       </div>
+      {handshakeHealth?.status && (
+        <div className="rounded px-1.5 py-1 space-y-1" style={{ background: 'var(--bg2)' }}>
+          <div className="flex items-center justify-between gap-2">
+            <span style={{ color: 'var(--text)' }}>{t('events.handshakeHealth')}</span>
+            <span className="shrink-0" style={{ color: statusColor(handshakeHealth.status) }}>{validationLabel(handshakeHealth.status, t)}</span>
+          </div>
+          <div className="flex flex-wrap gap-1">
+            {handshakeHealth.category && (
+              <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg)', color: 'var(--text2)' }}>
+                {handshakeHealth.category}
+              </span>
+            )}
+            {handshakeHealth.reason && (
+              <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg)', color: statusColor(handshakeHealth.status) }}>
+                {handshakeHealth.reason}
+              </span>
+            )}
+          </div>
+          {handshakeHealth.next_action && (
+            <div className="leading-relaxed" style={{ color: 'var(--text2)' }}>{handshakeHealth.next_action}</div>
+          )}
+        </div>
+      )}
       {decision?.status && (
         <div className="rounded px-1.5 py-1 space-y-1" style={{ background: 'var(--bg2)' }}>
           <div className="flex items-center justify-between gap-2">

@@ -2,9 +2,9 @@
 
 ## 当前结论
 
-截至 2026-05-29，P3 第一轮到第四十八轮编号项已经全部收口。第四十六轮已完成 cloud runner review decision gate，第四十七轮已完成 provider adapter readiness contract，第四十八轮已完成 provider adapter approval preview；local runner 仍保持默认关闭，cloud runner 仍保持 no-upload / no remote write。
+截至 2026-05-29，P3 第一轮到第四十九轮编号项已经全部收口。第四十六轮已完成 cloud runner review decision gate，第四十七轮已完成 provider adapter readiness contract，第四十八轮已完成 provider adapter approval preview，第四十九轮已完成 no-upload provider handshake with local key metadata；local runner 仍保持默认关闭，cloud runner 仍保持 no-upload / no remote write。
 
-下一步仍不建议直接接入真实 cloud provider，也不建议默认启用 local runner。第四十九轮已完成 no-upload provider handshake with local key metadata：Release preflight 可以在严格 gate 下利用用户本机 key 做只读握手，但仓库只记录环境变量名、存在状态和脱敏结果，继续沿用“小切片、可验证、默认不扩大风险”的节奏。
+下一步仍不建议直接接入真实 cloud provider，也不建议默认启用 local runner。第五十轮已完成 Cloud runner handshake health matrix：把只读 handshake 的原始状态整理成用户可理解的健康度分类，但仓库仍只记录环境变量名、存在状态和脱敏结果，继续沿用“小切片、可验证、默认不扩大风险”的节奏。
 
 ## 已完成能力图
 
@@ -45,6 +45,7 @@
 | 第四十七轮 | Cloud runner provider adapter readiness contract | 已完成 |
 | 第四十八轮 | Cloud runner provider adapter approval preview | 已完成 |
 | 第四十九轮 | Cloud runner no-upload provider handshake with local key metadata | 已完成 |
+| 第五十轮 | Cloud runner handshake health matrix | 已完成 |
 
 ## 剩余长期风险
 

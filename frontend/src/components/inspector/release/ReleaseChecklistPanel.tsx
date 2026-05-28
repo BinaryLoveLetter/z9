@@ -180,6 +180,11 @@ function CloudManifestReview({ cloudRunner, t }: { cloudRunner?: Record<string, 
   const readiness = asRecord(cloudRunner.adapter_readiness)
   const approval = asRecord(cloudRunner.approval_preview)
   const envPresence = boolRecord(cloudRunner.required_env_present)
+  const handshakeHealth = asRecord(cloudRunner.handshake_health)
+  const handshakeHealthStatus = safeText(handshakeHealth.status)
+  const handshakeHealthCategory = safeText(handshakeHealth.category)
+  const handshakeHealthReason = safeText(handshakeHealth.reason)
+  const handshakeHealthNextAction = safeText(handshakeHealth.next_action)
   const handshakeStatus = safeText(cloudRunner.handshake_status)
   const handshakeReason = safeText(cloudRunner.handshake_reason)
   const handshakeMessage = safeText(cloudRunner.handshake_message)
@@ -203,7 +208,7 @@ function CloudManifestReview({ cloudRunner, t }: { cloudRunner?: Record<string, 
   const approvalItems = recordList(approval.items)
   const approvalNextAction = safeText(approval.next_action)
   const approvalPreviewOnly = typeof approval.preview_only === 'boolean' ? approval.preview_only : undefined
-  if (!status && !handshakeStatus && !decisionStatus && !readinessStatus && !approvalStatus && typeof noUpload !== 'boolean' && typeof allowed !== 'number' && typeof denied !== 'number') return null
+  if (!status && !handshakeStatus && !handshakeHealthStatus && !decisionStatus && !readinessStatus && !approvalStatus && typeof noUpload !== 'boolean' && typeof allowed !== 'number' && typeof denied !== 'number') return null
   const { color, label } = manifestStatusMeta(status, t)
   return (
     <div className="rounded p-1.5 space-y-1.5" style={{ background: 'var(--bg)' }}>
@@ -236,6 +241,31 @@ function CloudManifestReview({ cloudRunner, t }: { cloudRunner?: Record<string, 
       <div className="leading-relaxed" style={{ color: 'var(--text2)', fontSize: 10 }}>
         {t('release.preflight.cloudManifestDryRun')}
       </div>
+      {handshakeHealthStatus && (
+        <div className="rounded p-1.5 space-y-1" style={{ background: 'var(--bg2)' }}>
+          <div className="flex items-center justify-between gap-2">
+            <span style={{ color: 'var(--text)', fontSize: 10 }}>{t('release.preflight.handshakeHealth')}</span>
+            <span className="shrink-0" style={{ color: statusColor(handshakeHealthStatus), fontSize: 10 }}>{statusLabel(handshakeHealthStatus, t)}</span>
+          </div>
+          <div className="flex flex-wrap gap-1">
+            {handshakeHealthCategory && (
+              <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg)', color: 'var(--text2)', fontSize: 10 }}>
+                {handshakeHealthCategory}
+              </span>
+            )}
+            {handshakeHealthReason && (
+              <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg)', color: statusColor(handshakeHealthStatus), fontSize: 10 }}>
+                {handshakeHealthReason}
+              </span>
+            )}
+          </div>
+          {handshakeHealthNextAction && (
+            <div className="leading-relaxed" style={{ color: 'var(--text2)', fontSize: 10 }}>
+              {handshakeHealthNextAction}
+            </div>
+          )}
+        </div>
+      )}
       {handshakeStatus && (
         <div className="rounded p-1.5 space-y-1" style={{ background: 'var(--bg2)' }}>
           <div className="flex items-center justify-between gap-2">

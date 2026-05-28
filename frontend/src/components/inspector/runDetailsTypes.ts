@@ -77,6 +77,15 @@ export interface CloudRunnerAuditData {
   handshake_reason?: string
   handshake_message?: string
   handshake_next_action?: string
+  handshake_health?: CloudRunnerHandshakeHealthData
+}
+
+export interface CloudRunnerHandshakeHealthData {
+  status?: string
+  category?: string
+  severity?: string
+  reason?: string
+  next_action?: string
 }
 
 export interface CloudRunnerReviewDecisionData {
