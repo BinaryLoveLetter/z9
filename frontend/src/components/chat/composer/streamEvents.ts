@@ -4,6 +4,7 @@ import { useSessionStore } from '../../../store/sessionStore'
 import { useSettingsStore } from '../../../store/settingsStore'
 import { api } from '../../../services/api'
 import { showDesktopNotification } from '../../../services/sse'
+import { showDialog } from '../../common/AppDialog'
 
 interface StreamEventOptions {
   addMessage: (message: ChatMessage) => void
@@ -41,6 +42,21 @@ interface FinalReportPayload {
   changed_files?: Array<{ path?: string; kind?: string; summary?: string }>
   remaining_risks?: string[]
   next_steps?: string[]
+}
+
+interface PermissionPayload {
+  request_id?: string
+  id?: string
+  tool_name?: string
+  reason?: string
+  rule?: string
+  preview?: string
+  diff?: {
+    kind?: string
+    file?: string
+    summary?: string
+    truncated?: boolean
+  }
 }
 
 const formatExecutionLoop = (payload: Record<string, unknown>) => {
@@ -143,6 +159,51 @@ const formatFinalReport = (payload: FinalReportPayload) => {
     lines.push(`下一步：${nextSteps.join('；')}`)
   }
   return lines.join('\n')
+}
+
+const formatPermissionMessage = (payload: PermissionPayload) => {
+  const lines = [`权限请求：${payload.tool_name || 'tool'}`]
+  if (payload.reason) lines.push(`原因：${payload.reason}`)
+  if (payload.rule) lines.push(`规则：${payload.rule}`)
+  if (payload.diff?.file || payload.diff?.summary) {
+    lines.push(`变更：${[payload.diff?.file, payload.diff?.summary].filter(Boolean).join(' - ')}`)
+  }
+  if (payload.preview) lines.push(`预览：${payload.preview}`)
+  return lines.join('\n')
+}
+
+const handlePermissionRequest = async (payload: PermissionPayload, addMessage: (message: ChatMessage) => void) => {
+  const requestID = String(payload.request_id || '')
+  const permissionID = String(payload.id || '')
+  if (!requestID || !permissionID) {
+    addMessage({ id: '', role: 'error', content: '权限请求缺少 request_id 或 permission_id，已阻止继续执行。', isError: true })
+    return
+  }
+
+  const approved = await showDialog({
+    title: '需要权限确认',
+    message: formatPermissionMessage(payload),
+    type: 'confirm',
+    confirmLabel: '允许一次',
+    cancelLabel: '拒绝',
+    danger: true,
+  })
+  const action = approved ? 'allow' : 'deny'
+  try {
+    await api.post('/permission', { request_id: requestID, permission_id: permissionID, action })
+    addMessage({
+      id: '',
+      role: 'system',
+      content: approved ? `已允许一次：${payload.tool_name || 'tool'}` : `已拒绝权限请求：${payload.tool_name || 'tool'}`,
+    })
+  } catch (err) {
+    addMessage({
+      id: '',
+      role: 'error',
+      content: `提交权限决策失败：${err instanceof Error ? err.message : String(err)}`,
+      isError: true,
+    })
+  }
 }
 
 export function createStreamEventHandler({ addMessage, setStreaming, setRunning, setCurReq, setTurnCount }: StreamEventOptions) {
@@ -276,6 +337,27 @@ export function createStreamEventHandler({ addMessage, setStreaming, setRunning,
             { label: '查看验证', tab: 'diagnostics' },
             { label: '查看当前变更', tab: 'changes' },
           ],
+        })
+        break
+      }
+      case 'permission': {
+        const permissionPayload = payload as PermissionPayload
+        addMessage({
+          id: '',
+          role: 'system',
+          content: `等待权限确认：${permissionPayload.tool_name || 'tool'}`,
+        })
+        void handlePermissionRequest(permissionPayload, addMessage)
+        break
+      }
+      case 'permission_resolved': {
+        const action = String(payload.action || '')
+        const allowed = payload.allowed === true || action === 'allow' || action === 'allow_session'
+        const status = String(payload.status || 'resolved')
+        addMessage({
+          id: '',
+          role: 'system',
+          content: allowed ? `权限已允许（${status}）` : `权限已拒绝或取消（${status}）`,
         })
         break
       }

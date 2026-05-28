@@ -8,7 +8,7 @@
 - 最新模块化提交：c790509 refactor: split health inspector panel。
 - 当前剩余：没有已规划但未完成的 P3 第五十三轮编号任务；真实 provider adapter、真实上传、远端执行、远端写入、凭据管理 UI 和审批提交仍需后续独立设计。
 - 下一步建议：不要继续追加 P3 规划，优先按真实用户流程做可用性验收、问题修复和少量高价值体验改进。
-- 最新可用性修复：会话刷新恢复已接入本地当前会话持久化，刷新后可自动恢复最近选中的会话；前端 smoke、真实浏览器 session restore smoke、lint 和 build 通过。
+- 最新可用性修复：前端已接入 Web 权限确认事件，权限请求会弹窗展示工具、原因、规则和预览，并把允许一次/拒绝决策回传后端；权限 smoke、浏览器 smoke、lint 和 build 通过。
 
 ## 当前计划进度
 
@@ -51,6 +51,30 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-29 - Web 权限确认链路修复
+#### Completed
+- 继续产品可用性验收，聚焦权限提示/安全阻断链路。
+- 修复前端 stream event handler 未处理 `permission` 事件的问题：收到权限请求后会在聊天区提示“等待权限确认”，并弹出确认框。
+- 权限确认框展示工具名、原因、规则、diff 摘要和预览；用户可以选择“允许一次”或“拒绝”，前端会调用 `/api/permission` 把决策回传后端。
+- 前端现在会处理 `permission_resolved` 事件，在聊天区显示权限已允许、已拒绝或已取消的状态。
+- 通用对话框正文改为保留换行、长内容可滚动，避免权限预览或 diff 摘要挤成一段。
+- 新增 `frontend/scripts/permission-flow-smoke.mjs` 和 `npm run smoke:permission-flow`，固定权限事件必须有弹窗和后端决策回传。
+
+#### Verification
+- `npm run smoke:permission-flow`
+- `go test -count=1 ./internal/app -run "Test(WebPermission|HandlePermission|RuntimeLogSummaryRecordsPermission|PollRequestDenyPendingPermissions)"`
+- `npm run lint`
+- `npm run build:embed`
+- `npm run smoke:ui`
+
+#### Current position
+- P3 第五十三轮已完成；当前仍处于产品可用性验收与主链路问题修复阶段。
+- 当前没有已规划但未完成的 P3 编号任务。
+- 下一步建议继续验收失败恢复体验，尤其是 `/start` 失败、SSE 失败 fallback 和错误消息可见性。
+
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；权限事件继续复用后端脱敏后的 reason、rule、input、preview 和 diff 摘要。
 
 ### 2026-05-29 - 会话刷新恢复修复
 #### Completed

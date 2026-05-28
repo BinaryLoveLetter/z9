@@ -85,7 +85,7 @@ export default function AppDialogContainer() {
 
             {/* Body */}
             <div className="px-4 py-3">
-              <div className="text-sm" style={{ color: 'var(--text2)' }}>{d.message}</div>
+              <div className="text-sm whitespace-pre-wrap break-words max-h-[50vh] overflow-y-auto" style={{ color: 'var(--text2)' }}>{d.message}</div>
               {d.type === 'prompt' && (
                 <input
                   autoFocus
