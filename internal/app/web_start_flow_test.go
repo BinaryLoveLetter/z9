@@ -540,6 +540,138 @@ func TestWebStartLocalRunnerRetriesOnceAfterValidationFailure(t *testing.T) {
 	}
 }
 
+func TestWebStartLocalRunnerRetryPersistsFailedValidation(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+
+	session, err := database.CreateSession(nil, "Local Runner Retry Failed")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+
+	harnesses := []*fakeWebHarness{}
+	validationRunner := &sequentialValidationRunner{
+		ids:      make(chan []string, 2),
+		statuses: []release.Status{release.StatusFailed, release.StatusFailed},
+	}
+	workingDir := t.TempDir()
+	settings := defaultSettings()
+	settings.LocalRunnerEnabled = true
+	settings.AutoRunHeavyValidation = true
+	srv := &webServer{app: &App{
+		DB:              database,
+		Config:          &config.Config{WorkingDir: workingDir, MaxTurns: 3, PermissionMode: types.ModeDefault},
+		CommandRegistry: commands.NewRegistry(),
+		CommandServices: &commands.ServiceContext{WorkingDir: workingDir},
+	}, settings: settings, newHarness: func(sessionID *string, maxTurns int) (webHarnessRunner, *types.Session, error) {
+		if sessionID == nil || *sessionID != session.ID {
+			t.Fatalf("unexpected harness session id: %v", sessionID)
+		}
+		if maxTurns != 3 {
+			t.Fatalf("unexpected max turns: %d", maxTurns)
+		}
+		fakeHarness := newFakeWebHarness()
+		fakeHarness.database = database
+		fakeHarness.sessionID = session.ID
+		harnesses = append(harnesses, fakeHarness)
+		return fakeHarness, session, nil
+	}, runValidation: func(workingDir string, timeout time.Duration) webValidationRunner {
+		return validationRunner
+	}}
+	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
+
+	startReq := httptest.NewRequest(http.MethodPost, "/api/start", bytes.NewReader([]byte(`{"session_id":"`+session.ID+`","message":"帮我修复登录页并测试"}`)))
+	startRR := httptest.NewRecorder()
+	srv.handleStart(startRR, startReq)
+	if startRR.Code != http.StatusOK {
+		t.Fatalf("start status: %d body=%s", startRR.Code, startRR.Body.String())
+	}
+	var started struct {
+		RequestID string `json:"request_id"`
+		RunID     string `json:"run_id"`
+		SessionID string `json:"session_id"`
+	}
+	if err := json.NewDecoder(startRR.Body).Decode(&started); err != nil {
+		t.Fatalf("decode start response: %v", err)
+	}
+	events, done := pollRunEventsForTest(t, srv, started.RequestID, 2*time.Second)
+	if !done {
+		t.Fatalf("local runner retry failure request did not finish: %#v", events)
+	}
+	runCount := 0
+	for _, h := range harnesses {
+		runCount += h.runCount
+	}
+	if runCount != 2 {
+		t.Fatalf("local runner should run twice after validation retry, got %d", runCount)
+	}
+	if countEvents(events, "execution_retry") != 1 {
+		t.Fatalf("expected one execution_retry event, got %#v", eventNames(events))
+	}
+	if countEvents(events, "validation_summary") < 2 {
+		t.Fatalf("expected two validation summaries, got %#v", eventNames(events))
+	}
+	statuses := taskRunStatuses(events)
+	for _, want := range []string{"planning", "executing", "validating", "retrying", "failed"} {
+		if indexOf(statuses, want) < 0 {
+			t.Fatalf("task_run statuses missing %q: %#v", want, statuses)
+		}
+	}
+	report := finalReportData(events)
+	if report["status"] != "failed" {
+		t.Fatalf("final report should stay failed after retry validation failure: %#v", report)
+	}
+	if retries, ok := webFinalReportInt(report["retry_count"]); !ok || retries != 1 {
+		t.Fatalf("final report retry_count = %#v, want 1: %#v", report["retry_count"], report)
+	}
+	validation, _ := report["validation"].(map[string]any)
+	if validation["status"] != "failed" {
+		t.Fatalf("final report validation status should stay failed: %#v", report)
+	}
+	reportEvents, err := database.ListSessionEvents(session.ID, types.SessionEventFilter{
+		ThreadID: started.RunID,
+		Type:     types.SessionEventRunReport,
+		Limit:    5,
+	})
+	if err != nil {
+		t.Fatalf("list run report events: %v", err)
+	}
+	storedReport := finalReportDataFromSessionEvents(reportEvents)
+	if storedReport["status"] != "failed" {
+		t.Fatalf("persisted final report should stay failed: %#v", storedReport)
+	}
+	if retries, ok := webFinalReportInt(storedReport["retry_count"]); !ok || retries != 1 {
+		t.Fatalf("persisted retry_count = %#v, want 1: %#v", storedReport["retry_count"], storedReport)
+	}
+	storedEvents, err := database.ListSessionEvents(session.ID, types.SessionEventFilter{
+		ThreadID: started.RunID,
+		Type:     types.SessionEventTaskRun,
+		Limit:    20,
+	})
+	if err != nil {
+		t.Fatalf("list task run events: %v", err)
+	}
+	storedStatuses := taskRunStatusesFromSessionEvents(storedEvents)
+	for _, want := range []string{"planning", "executing", "validating", "retrying", "failed"} {
+		if indexOf(storedStatuses, want) < 0 {
+			t.Fatalf("persisted task_run statuses missing %q: %#v", want, storedStatuses)
+		}
+	}
+	select {
+	case <-validationRunner.ids:
+	case <-time.After(2 * time.Second):
+		t.Fatal("expected first validation run")
+	}
+	select {
+	case <-validationRunner.ids:
+	case <-time.After(2 * time.Second):
+		t.Fatal("expected retry validation run")
+	}
+}
+
 func TestWebStartLocalRunnerSmoke(t *testing.T) {
 	if os.Getenv("ALARIC_LOCAL_RUNNER_SMOKE") != "1" {
 		t.Skip("set ALARIC_LOCAL_RUNNER_SMOKE=1 to run the local runner Web smoke test")

@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-28。
-- 当前阶段：v0.3 后续优化 P3 第二十一轮已完成。
-- 最新完成：`PV03-P3-32C docs and progress closeout`，local runner 验证失败后单次 retry 已收口。
+- 当前阶段：v0.3 后续优化 P3 第二十二轮已完成。
+- 最新完成：`PV03-P3-33C docs and progress closeout`，local runner retry 后仍失败的持久化测试已收口。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：当前没有已策划但未完成的 P3 第二十一轮编号任务。
-- 下一步建议：补 local runner retry 后仍失败的持久化测试，或把 retry 证据在 Run Details 前端展示中做更明确的状态聚合。
+- 当前剩余：当前没有已策划但未完成的 P3 第二十二轮编号任务。
+- 下一步建议：把 retry 证据在 Run Details 前端展示中做更明确的状态聚合。
 
 ## 当前计划进度
 
@@ -50,6 +50,33 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - PV03-P3-33C docs and progress closeout
+#### Completed
+- 新增 `docs/P3_TWENTY_SECOND_ROUND_DESIGN.md`，把第二十二轮收束为 `PV03-P3-33A-C local runner retry failure evidence`。
+- 更新统一 backlog 和文档索引，记录 P3 第一轮到第二十二轮编号项已完成。
+- 更新当前进度状态，明确当前没有已策划但未完成的 P3 第二十二轮编号任务。
+#### Verification
+- `go test -count=1 ./internal/app -run "TestWebStart.*LocalRunner"`
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+#### Current position
+- P3 第二十二轮 `PV03-P3-33A-C local runner retry failure evidence` 已全部完成。
+- 下一步建议把 retry 证据在 Run Details 前端展示中做更明确的状态聚合。
+#### Secret handling
+- 本轮只使用 fake harness、临时数据库和固定 validation runner，不连接真实 provider，不执行远端写入，不记录真实 API key、token、cookie、Bearer value、private value 或完整命令输出。
+
+### 2026-05-28 - PV03-P3-33A-B local runner retry failure evidence
+#### Completed
+- 新增 `TestWebStartLocalRunnerRetryPersistsFailedValidation`，覆盖 local runner retry 后第二次 validation 仍失败的路径。
+- 测试断言轮询事件和数据库持久化 final report 都保持 `failed`，并记录 `retry_count=1`。
+- 测试断言 task_run 持久化状态包含 `planning`、`executing`、`validating`、`retrying` 和 `failed`。
+#### Verification
+- `go test -count=1 ./internal/app -run "TestWebStart.*LocalRunner"`
+#### Current position
+- P3 第二十二轮 `PV03-P3-33A-B` 已完成；剩余 `PV03-P3-33C docs and progress closeout` 已在同轮完成。
+#### Secret handling
+- 本轮测试只使用脱敏 fake 数据和临时测试数据库，不读取真实凭据，不运行真实 provider。
 
 ### 2026-05-28 - PV03-P3-32C docs and progress closeout
 #### Completed
