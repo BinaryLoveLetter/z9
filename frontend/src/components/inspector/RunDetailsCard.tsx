@@ -1,9 +1,11 @@
 import { useState } from 'react'
 import { Activity, CheckCircle2, ChevronDown, ChevronRight, Download, RotateCcw, XCircle } from 'lucide-react'
 import { api } from '../../services/api'
+import { RunCloudManifestSummary } from './RunCloudManifestSummary'
 import { RunDeliverySummary } from './RunDeliverySummary'
 import { RunEvidenceTabs } from './RunEvidenceTabs'
 import { RunFollowupLists } from './RunFollowupLists'
+import { RunValidationEvidence } from './RunValidationEvidence'
 import { RunValidationSummary } from './RunValidationSummary'
 import {
   buildDeliverySummary,
@@ -124,6 +126,8 @@ export function RunDetailsCard({ run, sessionId, t, expanded, onToggle }: { run:
           )}
 
           <RunValidationSummary validation={validation} t={t} />
+          <RunValidationEvidence evidence={run.validationEvidence} t={t} />
+          <RunCloudManifestSummary cloudRunner={report?.cloud_runner} t={t} />
 
           {contextGroups.length > 0 && (
             <div className="rounded p-2 space-y-1.5" style={{ background: 'var(--bg)' }}>

@@ -168,6 +168,10 @@ export function buildDeliverySummary(report: FinalReportData | undefined, diffSu
     runner_mode: runnerMode,
     cloud_status: cloudRunner?.status,
     cloud_readiness_gate: cloudRunner?.readiness_gate,
+    cloud_manifest_status: cloudRunner?.package_manifest_status || cloudRunner?.manifest?.summary?.status,
+    cloud_review_status: cloudRunner?.review_decision?.status,
+    cloud_adapter_readiness_status: cloudRunner?.adapter_readiness?.status,
+    cloud_approval_preview_status: cloudRunner?.approval_preview?.status,
     handshake_status: cloudRunner?.handshake_status,
     handshake_reason: cloudRunner?.handshake_reason,
     missing_evidence: missingEvidence,
@@ -194,6 +198,48 @@ export function deliveryStatusColor(status: string) {
   }
 }
 
+export function validationLabel(status: string | undefined, t: Translate) {
+  switch (status) {
+    case 'passed':
+      return t('status.passed')
+    case 'failed':
+      return t('status.failed')
+    case 'running':
+      return t('status.running')
+    case 'pending':
+      return t('status.pending')
+    case 'skipped':
+      return t('status.skipped')
+    case 'not_run':
+      return t('status.notRun')
+    case 'review':
+      return t('events.deliveryReview')
+    default:
+      return status || t('status.unknown')
+  }
+}
+
+export function statusColor(status: string | undefined) {
+  switch (status) {
+    case 'passed':
+    case 'done':
+    case 'ready':
+      return 'var(--green)'
+    case 'failed':
+    case 'error':
+    case 'blocked':
+      return 'var(--red)'
+    case 'running':
+      return 'var(--accent)'
+    case 'skipped':
+    case 'pending':
+    case 'review':
+      return 'var(--orange)'
+    default:
+      return 'var(--text2)'
+  }
+}
+
 export function remainingText(count: number, key: TranslationKey, t: Translate) {
   const template = t(key)
   return template.includes('{count}') ? template.replace('{count}', String(count)) : `${count} ${template}`
@@ -211,6 +257,9 @@ function buildBlockedReasonGroups(report: FinalReportData, t: Translate): Blocke
   const cloudItems = uniqueDisplayStrings([
     ...stringArray(cloud?.blocked_reasons),
     ...stringArray(cloud?.missing),
+    ...stringArray(cloud?.review_decision?.reasons),
+    ...stringArray(cloud?.adapter_readiness?.blocked_reasons),
+    ...stringArray(cloud?.approval_preview?.blocked_reasons),
     cloud?.readiness_gate === 'blocked' ? cloud?.next_action || '' : '',
   ])
   if (cloudItems.length > 0) groups.push({ id: 'cloud', label: t('events.cloud'), items: cloudItems })

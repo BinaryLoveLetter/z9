@@ -26,6 +26,9 @@ func TestWebReleasePreflightSummaryPendingChecklist(t *testing.T) {
 	if summary.RecommendedNextAction == "" {
 		t.Fatalf("expected next action: %#v", summary)
 	}
+	if summary.RerunPlan == nil || summary.RerunPlan.Status != "blocked" || len(summary.RerunPlan.Items) == 0 {
+		t.Fatalf("expected pending required checks in rerun plan: %#v", summary.RerunPlan)
+	}
 }
 
 func TestWebReleasePreflightSummaryBlocksOnRequiredFailure(t *testing.T) {
@@ -46,6 +49,30 @@ func TestWebReleasePreflightSummaryBlocksOnRequiredFailure(t *testing.T) {
 	if summary.SecretScan.Status != string(release.StatusPassed) {
 		t.Fatalf("secret scan status missing: %#v", summary.SecretScan)
 	}
+	if summary.RerunPlan == nil || summary.RerunPlan.Status != "blocked" {
+		t.Fatalf("expected blocked rerun plan: %#v", summary.RerunPlan)
+	}
+	if !rerunPlanContains(summary.RerunPlan.Items, "go-build") {
+		t.Fatalf("failed required check not in rerun plan: %#v", summary.RerunPlan)
+	}
+}
+
+func rerunPlanContains(items []webReleasePreflightRerunItem, id string) bool {
+	for _, item := range items {
+		if item.ID == id && item.Action != "" {
+			return true
+		}
+	}
+	return false
+}
+
+func rerunPlanContainsOptionalReview(items []webReleasePreflightRerunItem, id string) bool {
+	for _, item := range items {
+		if item.ID == id && !item.Required && item.Action != "" {
+			return true
+		}
+	}
+	return false
 }
 
 func TestWebReleasePreflightSummaryAllowsOptionalFrontendUISmokeFailure(t *testing.T) {
@@ -73,6 +100,12 @@ func TestWebReleasePreflightSummaryAllowsOptionalFrontendUISmokeFailure(t *testi
 	if summary.RecommendedNextAction != "进入人工复核或发布前最小验收流程。" {
 		t.Fatalf("optional failure should not ask for required check repair: %#v", summary)
 	}
+	if summary.RerunPlan == nil || summary.RerunPlan.Status != "review" || len(summary.RerunPlan.Items) != 0 {
+		t.Fatalf("optional failure should only require review: %#v", summary.RerunPlan)
+	}
+	if !rerunPlanContainsOptionalReview(summary.RerunPlan.ReviewItems, "frontend-ui-smoke") {
+		t.Fatalf("optional review item missing: %#v", summary.RerunPlan)
+	}
 }
 
 func TestWebReleasePreflightSummaryBlocksOnCloudRunnerBlocked(t *testing.T) {
@@ -95,6 +128,9 @@ func TestWebReleasePreflightSummaryBlocksOnCloudRunnerBlocked(t *testing.T) {
 	}
 	if !containsAnyString(summary.CloudRunner["missing"], "missing_provider") {
 		t.Fatalf("cloud runner missing reasons not preserved: %#v", summary.CloudRunner)
+	}
+	if summary.RerunPlan == nil || summary.RerunPlan.Status != "review" || len(summary.RerunPlan.ReviewItems) == 0 {
+		t.Fatalf("cloud blocked should be in review rerun plan: %#v", summary.RerunPlan)
 	}
 }
 

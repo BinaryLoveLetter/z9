@@ -49,20 +49,22 @@ type webCapabilityDegradation struct {
 }
 
 type webCloudRunnerPlan struct {
-	TargetKind        string                             `json:"target_kind"`
-	ExecutionMode     string                             `json:"execution_mode"`
-	Status            string                             `json:"status"`
-	RemoteWrite       bool                               `json:"remote_write"`
-	Provider          string                             `json:"provider,omitempty"`
-	Endpoint          string                             `json:"endpoint,omitempty"`
-	WorkspaceTemplate string                             `json:"workspace_template,omitempty"`
-	Timeout           string                             `json:"timeout,omitempty"`
-	NetworkPolicy     string                             `json:"network_policy,omitempty"`
-	RequiredEnv       []string                           `json:"required_env,omitempty"`
-	Missing           []string                           `json:"missing,omitempty"`
-	PermissionStatus  string                             `json:"permission_status,omitempty"`
-	NextAction        string                             `json:"next_action,omitempty"`
-	Handshake         *config.CloudRunnerHandshakeResult `json:"handshake,omitempty"`
+	TargetKind         string                             `json:"target_kind"`
+	ExecutionMode      string                             `json:"execution_mode"`
+	Status             string                             `json:"status"`
+	RemoteWrite        bool                               `json:"remote_write"`
+	Provider           string                             `json:"provider,omitempty"`
+	Endpoint           string                             `json:"endpoint,omitempty"`
+	WorkspaceTemplate  string                             `json:"workspace_template,omitempty"`
+	Timeout            string                             `json:"timeout,omitempty"`
+	NetworkPolicy      string                             `json:"network_policy,omitempty"`
+	RequiredEnv        []string                           `json:"required_env,omitempty"`
+	RequiredEnvPresent map[string]bool                    `json:"required_env_present,omitempty"`
+	Missing            []string                           `json:"missing,omitempty"`
+	PermissionStatus   string                             `json:"permission_status,omitempty"`
+	NextAction         string                             `json:"next_action,omitempty"`
+	Handshake          *config.CloudRunnerHandshakeResult `json:"handshake,omitempty"`
+	Manifest           *webCloudRunnerDryRunManifest      `json:"manifest,omitempty"`
 }
 
 type webCapabilityPlanEnvironment struct {
@@ -173,6 +175,7 @@ func buildWebCapabilityPlan(ctx webCapabilityPlanContext) webCapabilityPlan {
 		},
 	}
 	plan.CloudRunner = webCloudRunnerPlanForConfig(ctx.cloudRunner)
+	plan.CloudRunner.Manifest = webCloudRunnerDryRunManifestForContext(ctx)
 	needsWrite := intent.Kind == taskIntentCode || intent.Kind == taskIntentDebug || planTextContainsAny(normalized, "修改", "修复", "实现", "新增", "edit", "fix", "implement", "add")
 	needsValidation := intent.Kind == taskIntentValidate || needsWrite || planTextContainsAny(normalized, "测试", "验证", "build", "lint", "test")
 	needsGitHub := planTextContainsAny(normalized, "github", "pull request", " pr ", "pr ", "review comment", "ci", "checks", "评论")
@@ -237,18 +240,19 @@ func addRunnerDegradations(plan *webCapabilityPlan, cloudPlan webCloudRunnerPlan
 func webCloudRunnerPlanForConfig(raw config.CloudRunnerConfig) webCloudRunnerPlan {
 	cfg := config.NormalizeCloudRunnerConfig(raw)
 	plan := webCloudRunnerPlan{
-		TargetKind:        "cloud",
-		ExecutionMode:     "dry_run",
-		Status:            "not_configured",
-		RemoteWrite:       false,
-		Provider:          cfg.Provider,
-		Endpoint:          cfg.Endpoint,
-		WorkspaceTemplate: cfg.WorkspaceTemplate,
-		Timeout:           cfg.Timeout,
-		NetworkPolicy:     cfg.NetworkPolicy,
-		RequiredEnv:       append([]string(nil), cfg.RequiredEnv...),
-		PermissionStatus:  "not_required",
-		NextAction:        "配置 cloud_runner 元信息后再查看 dry-run 预览",
+		TargetKind:         "cloud",
+		ExecutionMode:      "dry_run",
+		Status:             "not_configured",
+		RemoteWrite:        false,
+		Provider:           cfg.Provider,
+		Endpoint:           cfg.Endpoint,
+		WorkspaceTemplate:  cfg.WorkspaceTemplate,
+		Timeout:            cfg.Timeout,
+		NetworkPolicy:      cfg.NetworkPolicy,
+		RequiredEnv:        append([]string(nil), cfg.RequiredEnv...),
+		RequiredEnvPresent: webCloudRunnerRequiredEnvPresence(cfg.RequiredEnv),
+		PermissionStatus:   "not_required",
+		NextAction:         "配置 cloud_runner 元信息后再查看 dry-run 预览",
 	}
 	missing := config.CloudRunnerMissingReasons(cfg)
 	if cfg.Enabled && len(cfg.RequiredEnv) > 0 {
@@ -292,6 +296,55 @@ func missingRequiredEnvNames(names []string) []string {
 	return out
 }
 
+func webCloudRunnerRequiredEnvPresence(names []string) map[string]bool {
+	out := map[string]bool{}
+	for _, name := range names {
+		name = strings.TrimSpace(name)
+		if name == "" {
+			continue
+		}
+		_, ok := os.LookupEnv(name)
+		out[name] = ok
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+func webCloudRunnerRequiredEnvPresenceAuditMap(values map[string]bool) map[string]any {
+	if len(values) == 0 {
+		return nil
+	}
+	out := map[string]any{}
+	for key, value := range values {
+		key = truncateForWebEvent(webRuntimeLogMessage(strings.TrimSpace(key)), 120)
+		if key == "" {
+			continue
+		}
+		out[key] = value
+	}
+	return out
+}
+
+func webCloudRunnerRequiredEnvPresenceAuditFromAny(raw any) map[string]any {
+	data := webAuditMap(raw)
+	if len(data) == 0 {
+		return nil
+	}
+	out := map[string]any{}
+	for key, value := range data {
+		key = truncateForWebEvent(webRuntimeLogMessage(strings.TrimSpace(key)), 120)
+		if key == "" {
+			continue
+		}
+		if present, ok := value.(bool); ok {
+			out[key] = present
+		}
+	}
+	return out
+}
+
 func webCloudRunnerPlanAuditMap(plan webCloudRunnerPlan) map[string]any {
 	out := map[string]any{}
 	for key, value := range map[string]string{
@@ -317,12 +370,23 @@ func webCloudRunnerPlanAuditMap(plan webCloudRunnerPlan) map[string]any {
 	if required := webAuditStringList(plan.RequiredEnv, webAuditValidationLimit, 120); len(required) > 0 {
 		out["required_env"] = required
 	}
+	if present := webCloudRunnerRequiredEnvPresenceAuditMap(plan.RequiredEnvPresent); len(present) > 0 {
+		out["required_env_present"] = present
+	}
 	if missing := webAuditStringList(plan.Missing, webAuditValidationLimit, 120); len(missing) > 0 {
 		out["missing"] = missing
 		if webCloudRunnerReadinessGateStatus(plan.Status) == "blocked" {
 			out["blocked_reasons"] = append([]string(nil), missing...)
 		}
 	}
+	if manifest := webCloudRunnerManifestAuditMap(plan.Manifest); len(manifest) > 0 {
+		out["manifest"] = manifest
+		out["package_manifest_status"] = webAuditSafeString(webAuditMap(manifest["summary"])["status"], 80)
+		out["package_manifest_no_upload"] = true
+	}
+	out["review_decision"] = webCloudRunnerReviewDecisionAuditMap(webCloudRunnerReviewDecisionForPlan(plan))
+	out["adapter_readiness"] = webCloudRunnerAdapterReadinessAuditMap(webCloudRunnerAdapterReadinessForPlan(plan))
+	out["approval_preview"] = webCloudRunnerApprovalPreviewAuditMap(webCloudRunnerApprovalPreviewForPlan(plan))
 	copyCloudRunnerHandshakeAudit(out, plan.Handshake)
 	return out
 }
@@ -350,6 +414,9 @@ func webCloudRunnerPlanAuditFromAny(raw any) map[string]any {
 		if required := webAuditStringList(plan["required_env"], webAuditValidationLimit, 120); len(required) > 0 {
 			out["required_env"] = required
 		}
+		if present := webCloudRunnerRequiredEnvPresenceAuditFromAny(plan["required_env_present"]); len(present) > 0 {
+			out["required_env_present"] = present
+		}
 		if missing := webAuditStringList(plan["missing"], webAuditValidationLimit, 120); len(missing) > 0 {
 			out["missing"] = missing
 			if webCloudRunnerReadinessGateStatus(webAuditSafeString(plan["status"], 80)) == "blocked" {
@@ -361,6 +428,20 @@ func webCloudRunnerPlanAuditFromAny(raw any) map[string]any {
 		}
 		if handshake, _ := plan["handshake"].(map[string]any); len(handshake) > 0 {
 			copyCloudRunnerHandshakeAuditFromMap(out, handshake)
+		}
+		if manifest := webCloudRunnerManifestAuditFromAny(plan["manifest"]); len(manifest) > 0 {
+			out["manifest"] = manifest
+			out["package_manifest_status"] = webAuditSafeString(webAuditMap(manifest["summary"])["status"], 80)
+			out["package_manifest_no_upload"] = true
+		}
+		if decision := webCloudRunnerReviewDecisionAuditFromAny(plan["review_decision"]); len(decision) > 0 {
+			out["review_decision"] = decision
+		}
+		if readiness := webCloudRunnerAdapterReadinessAuditFromAny(plan["adapter_readiness"]); len(readiness) > 0 {
+			out["adapter_readiness"] = readiness
+		}
+		if approval := webCloudRunnerApprovalPreviewAuditFromAny(plan["approval_preview"]); len(approval) > 0 {
+			out["approval_preview"] = approval
 		}
 		return out
 	default:

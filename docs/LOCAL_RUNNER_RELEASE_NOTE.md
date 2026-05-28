@@ -15,6 +15,7 @@ local runner 已具备显式灰度验证路径，但当前仍不默认启用。
 - release checklist 已新增可选 action `local-runner-preflight`，只读检查扩大灰度前置条件，不启动任务。
 - release checklist 已新增可选 action `local-runner-smoke`，显式选择后会设置 `ALARIC_LOCAL_RUNNER_SMOKE=1` 并运行 gated local runner Web smoke。
 - 显式 smoke `TestWebStartLocalRunnerSmoke` 会在环境变量 `ALARIC_LOCAL_RUNNER_SMOKE=1` 时运行，并确认 local runner 事件、final report 和 artifact 可复盘。
+- 第四十三轮已新增 local runner 灰度验收样本矩阵，覆盖 happy path、validation failed、retry resolved、retry failed、artifact missing 和 runner unavailable，并用 focused Go 测试固化事件顺序和 fallback 证据。
 
 ## 扩大灰度准入条件
 
@@ -33,7 +34,7 @@ local runner 已具备显式灰度验证路径，但当前仍不默认启用。
 
 - local runner 当前仍是灰度路径，默认切换会改变普通 Web 任务的执行后端。
 - 现有 release checklist 的 preflight 是只读检查，不代表真实任务已在当前机器完成 smoke。
-- fallback 和审计证据已经补齐，但还需要更多真实任务样本确认失败恢复、事件顺序和 artifact 复盘足够稳定。
+- fallback、事件顺序和审计证据已经补齐，但还需要更多真实任务样本确认 artifact 复盘在更多任务类型下足够稳定。
 - cloud runner 仍是 stub，不应把 local runner 的灰度能力误解成完整远端执行能力。
 
 ## 手动 smoke 步骤

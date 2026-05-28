@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"os"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -54,14 +55,14 @@ func (s *webServer) handleReleaseChecklist(w http.ResponseWriter, r *http.Reques
 				"checklist": job.Checklist,
 				"counts":    job.Counts,
 				"error":     job.Error,
-				"preflight": s.releasePreflightSummary(job.Checklist),
+				"preflight": s.releasePreflightSummary(r.Context(), job.Checklist),
 			})
 			return
 		}
 		checklist := release.DefaultChecklist()
 		json.NewEncoder(w).Encode(map[string]any{
 			"checklist": checklist,
-			"preflight": s.releasePreflightSummary(checklist),
+			"preflight": s.releasePreflightSummary(r.Context(), checklist),
 		})
 	case http.MethodPost:
 		var req webReleaseRunRequest
@@ -88,7 +89,7 @@ func (s *webServer) handleReleaseChecklist(w http.ResponseWriter, r *http.Reques
 				"status":    job.Status,
 				"checklist": job.Checklist,
 				"counts":    job.Counts,
-				"preflight": s.releasePreflightSummary(job.Checklist),
+				"preflight": s.releasePreflightSummary(r.Context(), job.Checklist),
 			})
 			return
 		}
@@ -96,15 +97,15 @@ func (s *webServer) handleReleaseChecklist(w http.ResponseWriter, r *http.Reques
 		json.NewEncoder(w).Encode(map[string]any{
 			"checklist": checklist,
 			"counts":    checklist.Counts(),
-			"preflight": s.releasePreflightSummary(checklist),
+			"preflight": s.releasePreflightSummary(r.Context(), checklist),
 		})
 	default:
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 	}
 }
 
-func (s *webServer) releasePreflightSummary(checklist release.Checklist) webReleasePreflightSummary {
-	return webReleasePreflightSummaryFromChecklist(checklist, webCloudRunnerPlanForConfig(s.releaseCloudRunnerConfig()))
+func (s *webServer) releasePreflightSummary(ctx context.Context, checklist release.Checklist) webReleasePreflightSummary {
+	return webReleasePreflightSummaryFromChecklist(checklist, webCloudRunnerPlanWithHandshake(ctx, s.releaseCloudRunnerConfig()))
 }
 
 func (s *webServer) releaseCloudRunnerConfig() config.CloudRunnerConfig {
@@ -118,6 +119,39 @@ func (s *webServer) releaseCloudRunnerConfig() config.CloudRunnerConfig {
 		return s.app.Config.CloudRunner
 	}
 	return config.CloudRunnerConfig{}
+}
+
+func webCloudRunnerPlanWithHandshake(ctx context.Context, raw config.CloudRunnerConfig) webCloudRunnerPlan {
+	cfg := config.NormalizeCloudRunnerConfig(raw)
+	plan := webCloudRunnerPlanForConfig(cfg)
+	if !webCloudRunnerShouldProbeHandshake(cfg, plan) {
+		return plan
+	}
+	result := config.ProbeCloudRunnerHandshake(ctx, cfg, func(name string) bool {
+		_, ok := os.LookupEnv(name)
+		return ok
+	}, nil)
+	plan.Handshake = &result
+	return plan
+}
+
+func webCloudRunnerShouldProbeHandshake(cfg config.CloudRunnerConfig, plan webCloudRunnerPlan) bool {
+	if !cfg.Enabled || plan.RemoteWrite || plan.Status != "dry_run_ready" {
+		return false
+	}
+	if strings.TrimSpace(cfg.NetworkPolicy) == config.CloudNetworkPolicyDisabled {
+		return false
+	}
+	for _, name := range cfg.RequiredEnv {
+		name = strings.TrimSpace(name)
+		if name == "" {
+			continue
+		}
+		if present, ok := plan.RequiredEnvPresent[name]; !ok || !present {
+			return false
+		}
+	}
+	return true
 }
 
 func (s *webServer) releaseWorkingDir() (string, error) {

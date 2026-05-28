@@ -45,7 +45,14 @@ func TestHandleReleaseChecklistGet(t *testing.T) {
 			OverallStatus   string `json:"overall_status"`
 			ChecklistStatus string `json:"checklist_status"`
 			RequiredStatus  string `json:"required_status"`
-			CloudRunner     struct {
+			RerunPlan       struct {
+				Status string `json:"status"`
+				Items  []struct {
+					ID     string `json:"id"`
+					Action string `json:"action"`
+				} `json:"items"`
+			} `json:"rerun_plan"`
+			CloudRunner struct {
 				Status      string `json:"status"`
 				RemoteWrite bool   `json:"remote_write"`
 			} `json:"cloud_runner"`
@@ -64,6 +71,9 @@ func TestHandleReleaseChecklistGet(t *testing.T) {
 	}
 	if got.Preflight.OverallStatus != "review" || got.Preflight.RequiredStatus != "pending" || got.Preflight.ChecklistStatus != "pending" {
 		t.Fatalf("unexpected GET preflight summary: %#v", got.Preflight)
+	}
+	if got.Preflight.RerunPlan.Status != "blocked" || len(got.Preflight.RerunPlan.Items) == 0 {
+		t.Fatalf("GET preflight missing rerun plan: %#v", got.Preflight.RerunPlan)
 	}
 	if got.Preflight.CloudRunner.Status != "not_configured" || got.Preflight.CloudRunner.RemoteWrite {
 		t.Fatalf("unexpected GET cloud runner summary: %#v", got.Preflight.CloudRunner)
@@ -104,6 +114,180 @@ func TestHandleReleaseChecklistGetPreflightCloudBlocked(t *testing.T) {
 	}
 	if !containsString(got.Preflight.CloudRunner.Missing, "missing_provider") {
 		t.Fatalf("cloud missing reasons not preserved: %#v", got.Preflight.CloudRunner)
+	}
+}
+
+func TestHandleReleaseChecklistGetPreflightCloudHandshakeReady(t *testing.T) {
+	t.Setenv("ALARIC_CLOUD_TOKEN", "placeholder")
+	var gotHandshake config.CloudRunnerHandshakeRequest
+	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if err := json.NewDecoder(r.Body).Decode(&gotHandshake); err != nil {
+			t.Fatalf("decode handshake request: %v", err)
+		}
+		_ = json.NewEncoder(w).Encode(config.CloudRunnerHandshakeResponse{
+			Status:       "ready",
+			Reason:       "ok",
+			Capabilities: []string{"prepare_supported", "artifact_summary_supported"},
+			Message:      "metadata accepted",
+			NextAction:   "continue dry-run review",
+		})
+	}))
+	defer provider.Close()
+	srv := &webServer{app: &App{Config: &config.Config{
+		WorkingDir: t.TempDir(),
+		CloudRunner: config.CloudRunnerConfig{
+			Enabled:           true,
+			Provider:          "alaric-cloud",
+			Endpoint:          provider.URL,
+			WorkspaceTemplate: "go-ci",
+			Timeout:           "1s",
+			NetworkPolicy:     config.CloudNetworkPolicyRestricted,
+			RequiredEnv:       []string{"ALARIC_CLOUD_TOKEN"},
+		},
+	}}}
+	req := httptest.NewRequest(http.MethodGet, "/api/release/checklist", nil)
+	rr := httptest.NewRecorder()
+
+	srv.handleReleaseChecklist(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+	var got struct {
+		Preflight struct {
+			CloudRunner map[string]any `json:"cloud_runner"`
+		} `json:"preflight"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if gotHandshake.RemoteWrite || gotHandshake.RequiredEnvPresent["ALARIC_CLOUD_TOKEN"] != true {
+		t.Fatalf("handshake request should be no-upload boolean metadata only: %#v", gotHandshake)
+	}
+	if got.Preflight.CloudRunner["handshake_status"] != "ready" || got.Preflight.CloudRunner["handshake_reason"] != "ok" {
+		t.Fatalf("handshake audit missing from preflight: %#v", got.Preflight.CloudRunner)
+	}
+	if !containsAnyString(got.Preflight.CloudRunner["handshake_capabilities"], "prepare_supported") {
+		t.Fatalf("handshake capabilities missing: %#v", got.Preflight.CloudRunner)
+	}
+	if got.Preflight.CloudRunner["remote_write"] != false {
+		t.Fatalf("cloud runner preflight must remain no-upload: %#v", got.Preflight.CloudRunner)
+	}
+}
+
+func TestHandleReleaseChecklistGetPreflightCloudHandshakeSkipsWhenEnvMissing(t *testing.T) {
+	called := false
+	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		called = true
+	}))
+	defer provider.Close()
+	srv := &webServer{app: &App{Config: &config.Config{
+		WorkingDir: t.TempDir(),
+		CloudRunner: config.CloudRunnerConfig{
+			Enabled:           true,
+			Provider:          "alaric-cloud",
+			Endpoint:          provider.URL,
+			WorkspaceTemplate: "go-ci",
+			Timeout:           "1s",
+			NetworkPolicy:     config.CloudNetworkPolicyRestricted,
+			RequiredEnv:       []string{"MISSING_ALARIC_CLOUD_TOKEN"},
+		},
+	}}}
+	req := httptest.NewRequest(http.MethodGet, "/api/release/checklist", nil)
+	rr := httptest.NewRecorder()
+
+	srv.handleReleaseChecklist(rr, req)
+
+	if called {
+		t.Fatal("missing required env should not call cloud provider")
+	}
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+	var got struct {
+		Preflight struct {
+			CloudRunner map[string]any `json:"cloud_runner"`
+		} `json:"preflight"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if got.Preflight.CloudRunner["handshake_status"] != nil {
+		t.Fatalf("blocked env gate should not attach live handshake: %#v", got.Preflight.CloudRunner)
+	}
+	present, _ := got.Preflight.CloudRunner["required_env_present"].(map[string]any)
+	if present["MISSING_ALARIC_CLOUD_TOKEN"] != false {
+		t.Fatalf("required env presence should remain boolean metadata: %#v", got.Preflight.CloudRunner)
+	}
+}
+
+func TestHandleReleaseChecklistGetPreflightCloudHandshakeFailureReasons(t *testing.T) {
+	tests := []struct {
+		name       string
+		handler    http.HandlerFunc
+		wantReason string
+	}{
+		{
+			name: "auth missing",
+			handler: func(w http.ResponseWriter, r *http.Request) {
+				w.WriteHeader(http.StatusUnauthorized)
+				_, _ = w.Write([]byte("credential rejected"))
+			},
+			wantReason: "auth_missing",
+		},
+		{
+			name: "capacity unavailable",
+			handler: func(w http.ResponseWriter, r *http.Request) {
+				w.WriteHeader(http.StatusServiceUnavailable)
+				_, _ = w.Write([]byte("try later"))
+			},
+			wantReason: "capacity_unavailable",
+		},
+		{
+			name: "invalid response",
+			handler: func(w http.ResponseWriter, r *http.Request) {
+				_, _ = w.Write([]byte("not-json"))
+			},
+			wantReason: "invalid_response",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Setenv("ALARIC_CLOUD_TOKEN", "placeholder")
+			provider := httptest.NewServer(tt.handler)
+			defer provider.Close()
+			srv := &webServer{app: &App{Config: &config.Config{
+				WorkingDir: t.TempDir(),
+				CloudRunner: config.CloudRunnerConfig{
+					Enabled:           true,
+					Provider:          "alaric-cloud",
+					Endpoint:          provider.URL,
+					WorkspaceTemplate: "go-ci",
+					Timeout:           "1s",
+					NetworkPolicy:     config.CloudNetworkPolicyRestricted,
+					RequiredEnv:       []string{"ALARIC_CLOUD_TOKEN"},
+				},
+			}}}
+			req := httptest.NewRequest(http.MethodGet, "/api/release/checklist", nil)
+			rr := httptest.NewRecorder()
+
+			srv.handleReleaseChecklist(rr, req)
+
+			if rr.Code != http.StatusOK {
+				t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+			}
+			var got struct {
+				Preflight struct {
+					CloudRunner map[string]any `json:"cloud_runner"`
+				} `json:"preflight"`
+			}
+			if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+				t.Fatalf("decode response: %v", err)
+			}
+			if got.Preflight.CloudRunner["handshake_status"] != "unavailable" || got.Preflight.CloudRunner["handshake_reason"] != tt.wantReason {
+				t.Fatalf("handshake reason mismatch: %#v", got.Preflight.CloudRunner)
+			}
+		})
 	}
 }
 
@@ -216,6 +400,14 @@ func TestHandleReleaseChecklistPostSelectedWebSmoke(t *testing.T) {
 			OverallStatus   string `json:"overall_status"`
 			ChecklistStatus string `json:"checklist_status"`
 			RequiredStatus  string `json:"required_status"`
+			RerunPlan       struct {
+				Status      string `json:"status"`
+				ReviewItems []struct {
+					ID       string `json:"id"`
+					Required bool   `json:"required"`
+					Action   string `json:"action"`
+				} `json:"review_items"`
+			} `json:"rerun_plan"`
 		} `json:"preflight"`
 	}
 	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
@@ -287,6 +479,14 @@ func TestHandleReleaseChecklistPostSelectedFrontendUISmokeStaysOptional(t *testi
 			OverallStatus   string `json:"overall_status"`
 			ChecklistStatus string `json:"checklist_status"`
 			RequiredStatus  string `json:"required_status"`
+			RerunPlan       struct {
+				Status      string `json:"status"`
+				ReviewItems []struct {
+					ID       string `json:"id"`
+					Required bool   `json:"required"`
+					Action   string `json:"action"`
+				} `json:"review_items"`
+			} `json:"rerun_plan"`
 		} `json:"preflight"`
 	}
 	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
@@ -305,6 +505,9 @@ func TestHandleReleaseChecklistPostSelectedFrontendUISmokeStaysOptional(t *testi
 	}
 	if got.Preflight.OverallStatus != "ready" || got.Preflight.RequiredStatus != "passed" || got.Preflight.ChecklistStatus != "failed" {
 		t.Fatalf("optional frontend smoke failure should not block required preflight: %#v", got.Preflight)
+	}
+	if got.Preflight.RerunPlan.Status != "review" || len(got.Preflight.RerunPlan.ReviewItems) == 0 || got.Preflight.RerunPlan.ReviewItems[0].Required {
+		t.Fatalf("optional frontend smoke should produce review rerun plan: %#v", got.Preflight.RerunPlan)
 	}
 }
 

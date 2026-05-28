@@ -2,6 +2,7 @@ package app
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -116,6 +117,37 @@ func TestWebAuditExportFromEventsBuildsSafeSchema(t *testing.T) {
 			ThreadID:  "run-1",
 			Type:      types.SessionEventRunArtifact,
 			Data: map[string]any{
+				"artifact_type": "validation_evidence",
+				"status":        "failed",
+				"summary":       "validation secret=SECRET_VALUE_FOR_TEST",
+				"next_action":   "fix tests",
+				"recommended": []map[string]any{{
+					"id":     "frontend-lint",
+					"title":  "Frontend lint",
+					"reason": "source request",
+				}},
+				"executed": []map[string]any{{
+					"id":      "secret-scan",
+					"title":   "Secret scan",
+					"status":  "passed",
+					"command": "go test ./...",
+					"summary": strings.Repeat("ok ", 200),
+					"raw":     "RAW_SHOULD_NOT_APPEAR secret=SECRET_VALUE_FOR_TEST",
+				}},
+				"skipped": []map[string]any{{
+					"id":     "frontend-build",
+					"title":  "Frontend build",
+					"status": "skipped",
+					"reason": "heavy validation disabled",
+				}},
+			},
+			CreatedAt: now,
+		},
+		{
+			SessionID: "session-1",
+			ThreadID:  "run-1",
+			Type:      types.SessionEventRunArtifact,
+			Data: map[string]any{
 				"artifact_type": "diff_summary",
 				"files": []map[string]any{{
 					"path":           "internal/app/secret.go",
@@ -168,6 +200,19 @@ func TestWebAuditExportFromEventsBuildsSafeSchema(t *testing.T) {
 	if len(export.UnifiedDiff) != 1 {
 		t.Fatalf("unified diff missing: %#v", export)
 	}
+	if len(export.ValidationEvidence) != 1 {
+		t.Fatalf("validation evidence missing: %#v", export)
+	}
+	if export.ValidationEvidence[0]["status"] != "failed" {
+		t.Fatalf("validation evidence status missing: %#v", export.ValidationEvidence)
+	}
+	executedEvidence, _ := export.ValidationEvidence[0]["executed"].([]map[string]any)
+	if len(executedEvidence) != 1 || executedEvidence[0]["command"] != "go test ./..." {
+		t.Fatalf("validation executed evidence missing: %#v", export.ValidationEvidence)
+	}
+	if _, ok := executedEvidence[0]["raw"]; ok {
+		t.Fatalf("validation evidence exported raw field: %#v", export.ValidationEvidence)
+	}
 	unifiedLines, _ := export.UnifiedDiff[0]["lines"].([]map[string]any)
 	if len(unifiedLines) != 2 {
 		t.Fatalf("unified diff lines not sanitized: %#v", export.UnifiedDiff)
@@ -215,6 +260,59 @@ func TestWebAuditExportFromEventsBuildsSafeSchema(t *testing.T) {
 	}
 	if strings.Count(text, "very long output") > 20 {
 		t.Fatalf("audit export kept too much raw output: %d", strings.Count(text, "very long output"))
+	}
+}
+
+func TestWebRunValidationEvidenceArtifactEventBuildsSafeSchema(t *testing.T) {
+	pr := &pollRequest{
+		sessionID: "session-1",
+		runID:     "run-1",
+		requestID: "request-1",
+		metadata: map[string]any{"validation_strategy": map[string]any{"checks": []map[string]any{
+			{"id": "secret-scan", "title": "Secret scan", "reason": "baseline"},
+			{"id": "frontend-build", "title": "Frontend build", "reason": "heavy"},
+		}}},
+	}
+	events := []map[string]any{
+		{"event": "task_run", "data": map[string]any{
+			"status": "validating",
+			"skipped": []map[string]any{{
+				"id":     "frontend-build",
+				"title":  "Frontend build",
+				"reason": "heavy validation disabled",
+			}},
+		}},
+		{"event": "validation_summary", "data": map[string]any{
+			"status": "passed",
+			"results": []map[string]any{{
+				"id":      "secret-scan",
+				"title":   "Secret scan",
+				"status":  "passed",
+				"command": "secret-scan",
+				"summary": "ok secret=SECRET_VALUE_FOR_TEST",
+			}},
+		}},
+	}
+	evt := webRunValidationEvidenceArtifactEvent(pr, events)
+	data, _ := evt["data"].(map[string]any)
+	if data["artifact_type"] != "validation_evidence" || data["run_id"] != "run-1" || data["session_id"] != "session-1" {
+		t.Fatalf("validation evidence artifact mismatch: %#v", data)
+	}
+	if data["status"] != "review" {
+		t.Fatalf("validation evidence status = %#v", data["status"])
+	}
+	recommended, _ := data["recommended"].([]map[string]any)
+	executed, _ := data["executed"].([]map[string]any)
+	skipped, _ := data["skipped"].([]map[string]any)
+	if len(recommended) != 2 || len(executed) != 1 || len(skipped) != 1 {
+		t.Fatalf("validation evidence item counts mismatch: %#v", data)
+	}
+	text := fmt.Sprintf("%#v", data)
+	if strings.Contains(text, "SECRET_VALUE_FOR_TEST") {
+		t.Fatalf("validation evidence leaked secret: %#v", data)
+	}
+	if data["next_action"] == "" || data["summary"] == "" {
+		t.Fatalf("validation evidence missing summary/action: %#v", data)
 	}
 }
 

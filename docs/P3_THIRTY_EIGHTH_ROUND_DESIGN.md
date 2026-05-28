@@ -25,9 +25,21 @@
 
 | ID | 任务 | 完成标准 | 建议验证 |
 |---|---|---|---|
-| PV03-P3-49A | Trigger history types and panel extraction | 新增 `TriggerHistoryPanel.tsx`，迁移 `TriggerHistorySummary`、`TriggerHistoryResponse`、`TriggerEventData`、`TriggerTaskCandidate`、`TriggerStartPreviewResponse`、`TriggerHistoryPanel` 和 `TriggerPreviewBlock` | `npm run build` |
-| PV03-P3-49B | Trigger helper cleanup and behavior verification | `EventsTab.tsx` 改为导入 trigger 面板，清理 trigger 专用 helper/import，保留普通 event helper 和 Run Details 数据聚合 | `npm run build`，必要时补充或复跑 trigger UI smoke |
-| PV03-P3-49C | docs and progress closeout | 更新统一 backlog、文档索引和进度记录，记录第三十八轮完成状态和下一步建议 | `git diff --check` |
+| PV03-P3-49A | Trigger history types and panel extraction | 已完成。新增 `TriggerHistoryPanel.tsx`，迁移 `TriggerHistorySummary`、`TriggerHistoryResponse`、`TriggerEventData`、`TriggerTaskCandidate`、`TriggerStartPreviewResponse`、`TriggerHistoryPanel` 和 `TriggerPreviewBlock` | `npm run build` |
+| PV03-P3-49B | Trigger helper cleanup and behavior verification | 已完成。`EventsTab.tsx` 改为导入 trigger 面板，清理 trigger 专用 helper/import，保留普通 event helper 和 Run Details 数据聚合 | `npm run lint`，`npm run build` |
+| PV03-P3-49C | docs and progress closeout | 已完成。更新统一 backlog、文档索引和进度记录，记录第三十八轮完成状态和下一步建议 | `git diff --check` |
+
+## 执行结果
+
+- 新增 `frontend/src/components/inspector/TriggerHistoryPanel.tsx`，承接 trigger history 类型、状态标签、next action、payload 摘要、dry-run 预览、确认启动、toast 和 session 切换逻辑。
+- `EventsTab.tsx` 改为导入 `TriggerHistoryPanel` 和 `TriggerHistoryResponse`，不再保留 trigger-only helper、预览块或启动逻辑。
+- 清理迁移后遗留的无用状态图标 helper 和 import，避免新增 lint warning。
+- `EventsTab.tsx` 从约 503 行收敛到 197 行，职责保留为 events 拉取、trigger history 拉取、Run Details 数据聚合和普通事件列表渲染。
+
+## 验证结果
+
+- `npm run lint`
+- `npm run build`
 
 ## 覆盖边界
 
@@ -37,4 +49,4 @@
 
 ## 收口预期
 
-完成 `PV03-P3-49A-C` 后，`EventsTab.tsx` 应进一步收敛为 events 容器、Run Details 数据聚合和普通 event 列表。若迁移后 `EventsTab.tsx` 仍有明显独立职责，下一轮再评估是否抽出 `buildRunDetails` 或普通 event list；否则可以转向 P3 其他长期方向。
+`PV03-P3-49A-C` 已完成，`EventsTab.tsx` 已进一步收敛为 events 容器、Run Details 数据聚合和普通 event list。下一轮建议优先复查剩余 `buildRunDetails` / 普通 event list 是否值得继续抽出；如果没有明显维护压力，可以转向 P3 其他长期方向。

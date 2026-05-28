@@ -13,6 +13,7 @@
 - `cloud_runner` 配置只保存 secret-free 元信息：`enabled`、`provider`、`endpoint`、`workspace_template`、`timeout`、`network_policy`、`required_env`。
 - `CloudRunnerReadiness` 已提供本地只读 gate，输出 ready/blocked/skipped、缺失原因、权限状态和 `remote_write=false`。
 - capability plan、Run Details 数据源 final report、audit export 和 release preflight summary 已能复盘 cloud runner 不可用状态。
+- dry-run package manifest 已有本地契约和测试覆盖：只输出 workspace summary、allowed / denied file 摘要、validation command 摘要、policy snapshot 和 size limits，不上传文件内容。
 
 ## Adapter 最小接口
 
@@ -116,6 +117,52 @@ handshake 响应必须能映射为脱敏结构：
 - handshake 默认只允许短超时，建议不超过 cloud runner 配置的 `timeout`，且可以单独设更小上限。
 - 本轮不设计自动重试；后续如需重试，必须先定义重试次数、退避策略、审计字段和取消语义。
 - 超时或失败不得触发远端 run，也不得改变 local runner 默认关闭策略。
+
+## Dry-run Package Manifest 契约
+
+真实 provider adapter 接入前，允许生成本地 dry-run package manifest。manifest 的唯一目标是提前审计“将来是否具备打包条件”，不得创建压缩包，不得上传工作区内容，也不得把 manifest 解释成远端执行许可。
+
+### 字段
+
+manifest 当前由 `internal/app/web_cloud_runner_manifest.go` 生成，最小字段如下：
+
+| 字段 | 说明 |
+|---|---|
+| `schema_version` | manifest schema 版本 |
+| `mode` | 固定为 `dry_run` |
+| `runner_kind` | 固定为 `cloud` |
+| `remote_write` | 固定为 `false` |
+| `workspace` | 工作目录摘要、Git branch、dirty file count |
+| `allowed_files` | 允许候选文件的相对路径、类型、大小和 include reason；不含内容 |
+| `denied_files` | 被拒绝文件或目录的相对路径和 deny reason；不读取内容 |
+| `validation_commands` | 验证命令摘要；不含 stdout/stderr |
+| `policy_snapshot` | no-upload、deny-by-default、secret scanning 等策略摘要 |
+| `limits` | 文件数量、列表示例数量、单文件大小和总大小限制 |
+| `summary` | manifest status、allowed / denied 计数、总大小、是否截断和 next action |
+
+### 拒绝规则
+
+当前 manifest 使用 deny-by-default 风格的保守拒绝：
+
+- `.git`、`node_modules` 等目录不进入 manifest。
+- `.env`、`.env.local`、包含 secret / token / credential 的路径会进入 `denied_files`。
+- `.pem`、`.key`、`.p12`、`.pfx`、`.sqlite`、`.db` 等密钥或数据库文件会进入 `denied_files`。
+- 超过单文件大小限制或总大小限制的文件会进入 `denied_files`。
+- manifest 只记录路径、大小、类型和原因，不读取或保存文件内容。
+
+### 审计字段
+
+cloud runner audit map 会额外包含：
+
+| 字段 | 说明 |
+|---|---|
+| `package_manifest_status` | 当前为 `dry_run_only` |
+| `package_manifest_no_upload` | 固定为 `true` |
+| `manifest.summary` | 只读摘要 |
+| `manifest.allowed_files` | 截断后的候选文件摘要 |
+| `manifest.denied_files` | 截断后的拒绝原因摘要 |
+
+这些字段可以进入 final report、release preflight 和 audit export，但不得触发真实上传或远端执行。
 
 ## 错误分类
 

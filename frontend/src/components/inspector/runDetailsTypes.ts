@@ -40,6 +40,10 @@ export interface DeliverySummaryData {
   runner_mode?: string
   cloud_status?: string
   cloud_readiness_gate?: string
+  cloud_manifest_status?: string
+  cloud_review_status?: string
+  cloud_adapter_readiness_status?: string
+  cloud_approval_preview_status?: string
   handshake_status?: string
   handshake_reason?: string
   missing_evidence?: string[]
@@ -61,10 +65,76 @@ export interface CloudRunnerAuditData {
   missing?: string[]
   blocked_reasons?: string[]
   next_action?: string
+  required_env?: string[]
+  required_env_present?: Record<string, boolean>
+  package_manifest_status?: string
+  package_manifest_no_upload?: boolean
+  review_decision?: CloudRunnerReviewDecisionData
+  adapter_readiness?: CloudRunnerAdapterReadinessData
+  approval_preview?: CloudRunnerApprovalPreviewData
+  manifest?: CloudRunnerManifestData
   handshake_status?: string
   handshake_reason?: string
   handshake_message?: string
   handshake_next_action?: string
+}
+
+export interface CloudRunnerReviewDecisionData {
+  status?: string
+  no_upload_confirmed?: boolean
+  manifest_status?: string
+  readiness_gate?: string
+  reasons?: string[]
+  required_actions?: string[]
+  next_action?: string
+}
+
+export interface CloudRunnerAdapterReadinessData {
+  status?: string
+  contract_version?: number
+  required_inputs?: string[]
+  blocked_reasons?: string[]
+  approval_required?: string[]
+  next_action?: string
+}
+
+export interface CloudRunnerApprovalPreviewData {
+  status?: string
+  preview_only?: boolean
+  items?: CloudRunnerApprovalPreviewItemData[]
+  blocked_reasons?: string[]
+  next_action?: string
+}
+
+export interface CloudRunnerApprovalPreviewItemData {
+  id?: string
+  required?: boolean
+  status?: string
+  reason?: string
+  risk?: string
+  next_action?: string
+}
+
+export interface CloudRunnerManifestData {
+  summary?: CloudRunnerManifestSummaryData
+  allowed_files?: CloudRunnerManifestFileData[]
+  denied_files?: CloudRunnerManifestFileData[]
+}
+
+export interface CloudRunnerManifestSummaryData {
+  status?: string
+  allowed_files?: number
+  denied_files?: number
+  total_bytes?: number
+  truncated?: boolean
+  next_action?: string
+}
+
+export interface CloudRunnerManifestFileData {
+  path?: string
+  kind?: string
+  size?: number
+  reason?: string
 }
 
 export interface PolicySnapshotData {
@@ -132,8 +202,32 @@ export interface RunArtifactData {
   run_id?: string
   artifact_type?: string
   summary?: string
+  status?: string
+  next_action?: string
   items?: RunTimelineItem[]
+  recommended?: RunValidationEvidenceItem[]
+  executed?: RunValidationEvidenceItem[]
+  skipped?: RunValidationEvidenceItem[]
   files?: RunDiffSummaryFile[] | RunUnifiedDiffFile[]
+}
+
+export interface RunValidationEvidenceItem {
+  id?: string
+  title?: string
+  status?: string
+  command?: string
+  summary?: string
+  reason?: string
+  source?: string
+}
+
+export interface RunValidationEvidenceData {
+  status?: string
+  summary?: string
+  next_action?: string
+  recommended?: RunValidationEvidenceItem[]
+  executed?: RunValidationEvidenceItem[]
+  skipped?: RunValidationEvidenceItem[]
 }
 
 export interface RunDiffSummaryFile {
@@ -162,6 +256,7 @@ export interface RunDetails {
   taskEvents: TaskRunData[]
   report?: FinalReportData
   timeline?: RunTimelineItem[]
+  validationEvidence?: RunValidationEvidenceData
   diffSummary?: RunDiffSummaryFile[]
   unifiedDiff?: RunUnifiedDiffFile[]
 }

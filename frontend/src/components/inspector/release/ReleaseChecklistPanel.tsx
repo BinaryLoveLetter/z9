@@ -1,7 +1,7 @@
 import { AlertTriangle, CheckCircle, Clock, Play, Rocket, Server, ShieldCheck, XCircle } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { useTranslation, type Locale, type TranslationKey } from '../../../i18n'
-import type { ReleasePreflightCheckStatus, ReleasePreflightSummary, ReleaseRun, ReleaseStatus } from '../../../types/release'
+import type { ReleasePreflightCheckStatus, ReleasePreflightRerunItem, ReleasePreflightSummary, ReleaseRun, ReleaseStatus } from '../../../types/release'
 
 interface ReleaseChecklistPanelProps {
   runs: ReleaseRun[]
@@ -151,6 +151,10 @@ function PreflightSummaryPanel({ preflight, running, t }: { preflight: ReleasePr
         </div>
       )}
 
+      <CloudManifestReview cloudRunner={preflight.cloud_runner} t={t} />
+
+      <PreflightRerunPlan plan={preflight.rerun_plan} t={t} />
+
       {failed.length > 0 && (
         <div className="space-y-1">
           {failed.slice(0, 3).map((item) => (
@@ -163,6 +167,238 @@ function PreflightSummaryPanel({ preflight, running, t }: { preflight: ReleasePr
           ))}
         </div>
       )}
+    </div>
+  )
+}
+
+function CloudManifestReview({ cloudRunner, t }: { cloudRunner?: Record<string, unknown>; t: Translate }) {
+  if (!cloudRunner) return null
+  const manifest = asRecord(cloudRunner.manifest)
+  const summary = asRecord(manifest.summary)
+  const status = safeText(cloudRunner.package_manifest_status) || safeText(summary.status)
+  const decision = asRecord(cloudRunner.review_decision)
+  const readiness = asRecord(cloudRunner.adapter_readiness)
+  const approval = asRecord(cloudRunner.approval_preview)
+  const envPresence = boolRecord(cloudRunner.required_env_present)
+  const handshakeStatus = safeText(cloudRunner.handshake_status)
+  const handshakeReason = safeText(cloudRunner.handshake_reason)
+  const handshakeMessage = safeText(cloudRunner.handshake_message)
+  const handshakeNextAction = safeText(cloudRunner.handshake_next_action)
+  const handshakeCapabilities = stringList(cloudRunner.handshake_capabilities)
+  const decisionStatus = safeText(decision.status)
+  const readinessStatus = safeText(readiness.status)
+  const approvalStatus = safeText(approval.status)
+  const noUpload = typeof cloudRunner.package_manifest_no_upload === 'boolean' ? cloudRunner.package_manifest_no_upload : undefined
+  const decisionNoUpload = typeof decision.no_upload_confirmed === 'boolean' ? decision.no_upload_confirmed : undefined
+  const allowed = numberValue(summary.allowed_files, Array.isArray(manifest.allowed_files) ? manifest.allowed_files.length : undefined)
+  const denied = numberValue(summary.denied_files, Array.isArray(manifest.denied_files) ? manifest.denied_files.length : undefined)
+  const nextAction = safeText(summary.next_action)
+  const decisionNextAction = safeText(decision.next_action)
+  const readinessNextAction = safeText(readiness.next_action)
+  const decisionReasons = stringList(decision.reasons)
+  const decisionActions = stringList(decision.required_actions)
+  const readinessReasons = stringList(readiness.blocked_reasons)
+  const readinessApprovals = stringList(readiness.approval_required)
+  const approvalReasons = stringList(approval.blocked_reasons)
+  const approvalItems = recordList(approval.items)
+  const approvalNextAction = safeText(approval.next_action)
+  const approvalPreviewOnly = typeof approval.preview_only === 'boolean' ? approval.preview_only : undefined
+  if (!status && !handshakeStatus && !decisionStatus && !readinessStatus && !approvalStatus && typeof noUpload !== 'boolean' && typeof allowed !== 'number' && typeof denied !== 'number') return null
+  const { color, label } = manifestStatusMeta(status, t)
+  return (
+    <div className="rounded p-1.5 space-y-1.5" style={{ background: 'var(--bg)' }}>
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-medium" style={{ color: 'var(--text)', fontSize: 11 }}>{t('release.preflight.cloudManifest')}</span>
+        <span className="shrink-0" style={{ color, fontSize: 10 }}>{label}</span>
+      </div>
+      <div className="flex flex-wrap gap-1">
+        {typeof noUpload === 'boolean' && (
+          <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: noUpload ? 'var(--green)' : 'var(--orange)', fontSize: 10 }}>
+            {noUpload ? t('release.preflight.cloudManifestNoUpload') : t('release.preflight.cloudManifestUploadPossible')}
+          </span>
+        )}
+        {typeof allowed === 'number' && (
+          <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: 'var(--text2)', fontSize: 10 }}>
+            {t('release.preflight.cloudManifestAllowed')}: {allowed}
+          </span>
+        )}
+        {typeof denied === 'number' && (
+          <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: denied > 0 ? 'var(--orange)' : 'var(--text2)', fontSize: 10 }}>
+            {t('release.preflight.cloudManifestDenied')}: {denied}
+          </span>
+        )}
+        {Object.entries(envPresence).slice(0, 2).map(([name, present]) => (
+          <span key={name} className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: present ? 'var(--green)' : 'var(--orange)', fontSize: 10 }}>
+            {name}: {present ? t('release.preflight.envPresent') : t('release.preflight.envMissing')}
+          </span>
+        ))}
+      </div>
+      <div className="leading-relaxed" style={{ color: 'var(--text2)', fontSize: 10 }}>
+        {t('release.preflight.cloudManifestDryRun')}
+      </div>
+      {handshakeStatus && (
+        <div className="rounded p-1.5 space-y-1" style={{ background: 'var(--bg2)' }}>
+          <div className="flex items-center justify-between gap-2">
+            <span style={{ color: 'var(--text)', fontSize: 10 }}>{t('release.preflight.handshake')}</span>
+            <span className="shrink-0" style={{ color: statusColor(handshakeStatus), fontSize: 10 }}>{statusLabel(handshakeStatus, t)}</span>
+          </div>
+          <div className="flex flex-wrap gap-1">
+            {handshakeReason && (
+              <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg)', color: statusColor(handshakeStatus), fontSize: 10 }}>
+                {handshakeReason}
+              </span>
+            )}
+            {handshakeCapabilities.slice(0, 2).map((capability) => (
+              <span key={capability} className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg)', color: 'var(--text2)', fontSize: 10 }}>
+                {capability}
+              </span>
+            ))}
+          </div>
+          <div className="leading-relaxed" style={{ color: 'var(--text2)', fontSize: 10 }}>
+            {t('release.preflight.handshakeDryRun')}
+          </div>
+          {(handshakeMessage || handshakeNextAction) && (
+            <div className="leading-relaxed" style={{ color: 'var(--text2)', fontSize: 10 }}>
+              {handshakeNextAction || handshakeMessage}
+            </div>
+          )}
+        </div>
+      )}
+      {nextAction && (
+        <div className="leading-relaxed" style={{ color: 'var(--text2)', fontSize: 10 }}>
+          {nextAction}
+        </div>
+      )}
+      {decisionStatus && (
+        <div className="rounded p-1.5 space-y-1" style={{ background: 'var(--bg2)' }}>
+          <div className="flex items-center justify-between gap-2">
+            <span style={{ color: 'var(--text)', fontSize: 10 }}>{t('release.preflight.reviewDecision')}</span>
+            <span className="shrink-0" style={{ color: statusColor(decisionStatus), fontSize: 10 }}>{statusLabel(decisionStatus, t)}</span>
+          </div>
+          <div className="flex flex-wrap gap-1">
+            {typeof decisionNoUpload === 'boolean' && (
+              <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg)', color: decisionNoUpload ? 'var(--green)' : 'var(--orange)', fontSize: 10 }}>
+                {t('release.preflight.noUploadConfirmed')}: {decisionNoUpload ? t('common.yes') : t('common.no')}
+              </span>
+            )}
+            {decisionReasons.slice(0, 2).map((reason) => (
+              <span key={reason} className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg)', color: 'var(--orange)', fontSize: 10 }}>
+                {reason}
+              </span>
+            ))}
+          </div>
+          {decisionNextAction && (
+            <div className="leading-relaxed" style={{ color: 'var(--text2)', fontSize: 10 }}>
+              {decisionNextAction}
+            </div>
+          )}
+          {decisionActions.length > 0 && (
+            <div className="leading-relaxed" style={{ color: 'var(--text2)', fontSize: 10 }}>
+              {t('release.preflight.requiredActions')}: {decisionActions.slice(0, 2).join(' / ')}
+            </div>
+          )}
+        </div>
+      )}
+      {readinessStatus && (
+        <div className="rounded p-1.5 space-y-1" style={{ background: 'var(--bg2)' }}>
+          <div className="flex items-center justify-between gap-2">
+            <span style={{ color: 'var(--text)', fontSize: 10 }}>{t('release.preflight.adapterReadiness')}</span>
+            <span className="shrink-0" style={{ color: statusColor(readinessStatus), fontSize: 10 }}>{statusLabel(readinessStatus, t)}</span>
+          </div>
+          <div className="flex flex-wrap gap-1">
+            {readinessReasons.slice(0, 2).map((reason) => (
+              <span key={reason} className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg)', color: 'var(--orange)', fontSize: 10 }}>
+                {reason}
+              </span>
+            ))}
+          </div>
+          {readinessNextAction && (
+            <div className="leading-relaxed" style={{ color: 'var(--text2)', fontSize: 10 }}>
+              {readinessNextAction}
+            </div>
+          )}
+          {readinessApprovals.length > 0 && (
+            <div className="leading-relaxed" style={{ color: 'var(--text2)', fontSize: 10 }}>
+              {t('release.preflight.approvalRequired')}: {readinessApprovals.slice(0, 2).join(' / ')}
+            </div>
+          )}
+        </div>
+      )}
+      {approvalStatus && (
+        <div className="rounded p-1.5 space-y-1" style={{ background: 'var(--bg2)' }}>
+          <div className="flex items-center justify-between gap-2">
+            <span style={{ color: 'var(--text)', fontSize: 10 }}>{t('release.preflight.approvalPreview')}</span>
+            <span className="shrink-0" style={{ color: statusColor(approvalStatus), fontSize: 10 }}>{statusLabel(approvalStatus, t)}</span>
+          </div>
+          <div className="flex flex-wrap gap-1">
+            {typeof approvalPreviewOnly === 'boolean' && (
+              <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg)', color: approvalPreviewOnly ? 'var(--green)' : 'var(--orange)', fontSize: 10 }}>
+                {t('release.preflight.previewOnly')}: {approvalPreviewOnly ? t('common.yes') : t('common.no')}
+              </span>
+            )}
+            {approvalReasons.slice(0, 2).map((reason) => (
+              <span key={reason} className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg)', color: 'var(--orange)', fontSize: 10 }}>
+                {reason}
+              </span>
+            ))}
+          </div>
+          {approvalNextAction && (
+            <div className="leading-relaxed" style={{ color: 'var(--text2)', fontSize: 10 }}>
+              {approvalNextAction}
+            </div>
+          )}
+          {approvalItems.length > 0 && (
+            <div className="leading-relaxed" style={{ color: 'var(--text2)', fontSize: 10 }}>
+              {t('release.preflight.approvalItems')}: {approvalItems.slice(0, 2).map((item) => safeText(item.id) || safeText(item.status)).filter(Boolean).join(' / ')}
+            </div>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
+
+function PreflightRerunPlan({ plan, t }: { plan: ReleasePreflightSummary['rerun_plan']; t: Translate }) {
+  if (!plan) return null
+  const items = plan.items || []
+  const reviewItems = plan.review_items || []
+  if (!plan.next_action && items.length === 0 && reviewItems.length === 0) return null
+  const { color, label } = preflightStatusMeta(plan.status || 'review', t)
+  return (
+    <div className="rounded p-1.5 space-y-1.5" style={{ background: 'var(--bg)' }}>
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-medium" style={{ color: 'var(--text)', fontSize: 11 }}>{t('release.preflight.rerunPlan')}</span>
+        <span className="shrink-0" style={{ color, fontSize: 10 }}>{label}</span>
+      </div>
+      {plan.next_action && (
+        <div className="leading-relaxed" style={{ color: 'var(--text2)', fontSize: 10 }}>
+          {plan.next_action}
+        </div>
+      )}
+      <RerunItemGroup title={t('release.preflight.rerunItems')} items={items} t={t} />
+      <RerunItemGroup title={t('release.preflight.reviewItems')} items={reviewItems} t={t} muted />
+    </div>
+  )
+}
+
+function RerunItemGroup({ title, items, t, muted = false }: { title: string; items: ReleasePreflightRerunItem[]; t: Translate; muted?: boolean }) {
+  if (items.length === 0) return null
+  return (
+    <div className="space-y-1">
+      <div style={{ color: 'var(--text2)', fontSize: 10 }}>{title}</div>
+      {items.slice(0, 3).map((item) => (
+        <div key={`${title}-${item.id}`} className="rounded p-1.5" style={{ background: 'var(--bg2)' }}>
+          <div className="flex items-start gap-1.5">
+            <span className="flex-1 min-w-0 truncate" style={{ color: 'var(--text)', fontSize: 11 }}>{item.title || item.id}</span>
+            <span className="shrink-0" style={{ color: statusColor(item.status), fontSize: 10 }}>{statusLabel(item.status, t)}</span>
+          </div>
+          {(item.action || item.reason) && (
+            <div className="mt-0.5 leading-relaxed" style={{ color: muted ? 'var(--text2)' : 'var(--orange)', fontSize: 10 }}>
+              {item.action || item.reason}
+            </div>
+          )}
+        </div>
+      ))}
     </div>
   )
 }
@@ -299,10 +535,16 @@ function cloudStatusLabel(status: string, t: Translate): string {
   }
 }
 
+function manifestStatusMeta(status: string, t: Translate): { color: string; label: string } {
+  if (status === 'dry_run_only') return { color: 'var(--green)', label: t('release.preflight.cloudManifestDryRunStatus') }
+  return { color: statusColor(status), label: statusLabel(status || 'unknown', t) }
+}
+
 function statusLabel(status: string, t: Translate): string {
   switch (status) {
     case 'ready': return t('release.preflight.ready')
     case 'blocked': return t('release.preflight.blocked')
+    case 'unavailable': return t('release.preflight.unavailableShort')
     case 'review': return t('release.preflight.review')
     case 'passed': return t('release.passed')
     case 'failed': return t('release.failed')
@@ -325,6 +567,7 @@ function statusColor(status: string | undefined): string {
     case 'blocked':
     case 'failed':
     case 'missing':
+    case 'unavailable':
       return 'var(--red)'
     case 'running':
       return 'var(--accent)'
@@ -352,4 +595,29 @@ function preflightAdvisory(preflight: ReleasePreflightSummary, running: boolean,
 
 function safeText(value: unknown): string {
   return typeof value === 'string' ? value.trim() : ''
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {}
+}
+
+function numberValue(value: unknown, fallback?: number): number | undefined {
+  return typeof value === 'number' ? value : fallback
+}
+
+function stringList(value: unknown): string[] {
+  return Array.isArray(value) ? value.map((item) => safeText(item)).filter(Boolean) : []
+}
+
+function recordList(value: unknown): Record<string, unknown>[] {
+  return Array.isArray(value) ? value.map((item) => asRecord(item)).filter((item) => Object.keys(item).length > 0) : []
+}
+
+function boolRecord(value: unknown): Record<string, boolean> {
+  const data = asRecord(value)
+  const out: Record<string, boolean> = {}
+  for (const [key, raw] of Object.entries(data)) {
+    if (typeof raw === 'boolean') out[key] = raw
+  }
+  return out
 }

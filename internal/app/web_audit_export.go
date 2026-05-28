@@ -18,18 +18,19 @@ const (
 )
 
 type webAuditExport struct {
-	SchemaVersion   int                     `json:"schema_version"`
-	SessionID       string                  `json:"session_id"`
-	RunID           string                  `json:"run_id"`
-	GeneratedAtMs   int64                   `json:"generated_at_ms"`
-	Summary         webAuditSummary         `json:"summary"`
-	DeliverySummary webAuditDeliverySummary `json:"delivery_summary,omitempty"`
-	TaskRun         []webAuditTaskRun       `json:"task_run"`
-	FinalReport     map[string]any          `json:"final_report,omitempty"`
-	Timeline        []map[string]any        `json:"timeline,omitempty"`
-	DiffSummary     []map[string]any        `json:"diff_summary,omitempty"`
-	UnifiedDiff     []map[string]any        `json:"unified_diff,omitempty"`
-	Security        webAuditSecurity        `json:"security"`
+	SchemaVersion      int                     `json:"schema_version"`
+	SessionID          string                  `json:"session_id"`
+	RunID              string                  `json:"run_id"`
+	GeneratedAtMs      int64                   `json:"generated_at_ms"`
+	Summary            webAuditSummary         `json:"summary"`
+	DeliverySummary    webAuditDeliverySummary `json:"delivery_summary,omitempty"`
+	TaskRun            []webAuditTaskRun       `json:"task_run"`
+	FinalReport        map[string]any          `json:"final_report,omitempty"`
+	Timeline           []map[string]any        `json:"timeline,omitempty"`
+	ValidationEvidence []map[string]any        `json:"validation_evidence,omitempty"`
+	DiffSummary        []map[string]any        `json:"diff_summary,omitempty"`
+	UnifiedDiff        []map[string]any        `json:"unified_diff,omitempty"`
+	Security           webAuditSecurity        `json:"security"`
 }
 
 type webAuditSummary struct {
@@ -43,21 +44,25 @@ type webAuditSummary struct {
 }
 
 type webAuditDeliverySummary struct {
-	OverallStatus         string   `json:"overall_status,omitempty"`
-	PriorityOrder         []string `json:"priority_order,omitempty"`
-	ValidationStatus      string   `json:"validation_status,omitempty"`
-	EvidenceStatus        string   `json:"evidence_status,omitempty"`
-	DiffFiles             int      `json:"diff_files"`
-	RunnerMode            string   `json:"runner_mode,omitempty"`
-	FallbackTo            string   `json:"fallback_to,omitempty"`
-	FallbackReason        string   `json:"fallback_reason,omitempty"`
-	CloudStatus           string   `json:"cloud_status,omitempty"`
-	CloudReadinessGate    string   `json:"cloud_readiness_gate,omitempty"`
-	HandshakeStatus       string   `json:"handshake_status,omitempty"`
-	HandshakeReason       string   `json:"handshake_reason,omitempty"`
-	HandshakeNextAction   string   `json:"handshake_next_action,omitempty"`
-	MissingEvidence       []string `json:"missing_evidence,omitempty"`
-	RecommendedNextAction string   `json:"recommended_next_action,omitempty"`
+	OverallStatus               string   `json:"overall_status,omitempty"`
+	PriorityOrder               []string `json:"priority_order,omitempty"`
+	ValidationStatus            string   `json:"validation_status,omitempty"`
+	EvidenceStatus              string   `json:"evidence_status,omitempty"`
+	DiffFiles                   int      `json:"diff_files"`
+	RunnerMode                  string   `json:"runner_mode,omitempty"`
+	FallbackTo                  string   `json:"fallback_to,omitempty"`
+	FallbackReason              string   `json:"fallback_reason,omitempty"`
+	CloudStatus                 string   `json:"cloud_status,omitempty"`
+	CloudReadinessGate          string   `json:"cloud_readiness_gate,omitempty"`
+	CloudManifestStatus         string   `json:"cloud_manifest_status,omitempty"`
+	CloudReviewStatus           string   `json:"cloud_review_status,omitempty"`
+	CloudAdapterReadinessStatus string   `json:"cloud_adapter_readiness_status,omitempty"`
+	CloudApprovalPreviewStatus  string   `json:"cloud_approval_preview_status,omitempty"`
+	HandshakeStatus             string   `json:"handshake_status,omitempty"`
+	HandshakeReason             string   `json:"handshake_reason,omitempty"`
+	HandshakeNextAction         string   `json:"handshake_next_action,omitempty"`
+	MissingEvidence             []string `json:"missing_evidence,omitempty"`
+	RecommendedNextAction       string   `json:"recommended_next_action,omitempty"`
 }
 
 type webAuditTaskRun struct {
@@ -140,6 +145,8 @@ func webAuditExportFromEvents(sessionID, runID string, events []types.SessionEve
 		case types.SessionEventRunArtifact:
 			if diff := webAuditDiffSummary(evt.Data); len(diff) > 0 {
 				out.DiffSummary = append(out.DiffSummary, diff...)
+			} else if validation := webAuditValidationEvidence(evt.Data); len(validation) > 0 {
+				out.ValidationEvidence = append(out.ValidationEvidence, validation...)
 			} else if unified := webAuditUnifiedDiff(evt.Data); len(unified) > 0 {
 				out.UnifiedDiff = append(out.UnifiedDiff, unified...)
 			} else {
@@ -442,6 +449,44 @@ func webAuditDiffSummary(raw any) []map[string]any {
 	return out
 }
 
+func webAuditValidationEvidence(raw any) []map[string]any {
+	data := webAuditMap(raw)
+	if strings.TrimSpace(fmt.Sprint(data["artifact_type"])) != "validation_evidence" {
+		return nil
+	}
+	out := map[string]any{}
+	for _, key := range []string{"status", "summary", "next_action"} {
+		copyAuditString(out, data, key, webRunValidationEvidenceTextLimit)
+	}
+	for _, key := range []string{"recommended", "executed", "skipped"} {
+		if items := webAuditValidationEvidenceItems(data[key]); len(items) > 0 {
+			out[key] = items
+		}
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return []map[string]any{out}
+}
+
+func webAuditValidationEvidenceItems(raw any) []map[string]any {
+	items := webAuditMapList(raw)
+	out := make([]map[string]any, 0, min(len(items), webRunValidationEvidenceItemLimit))
+	for _, item := range items {
+		if len(out) >= webRunValidationEvidenceItemLimit {
+			break
+		}
+		safe := map[string]any{}
+		for _, key := range []string{"id", "title", "status", "command", "summary", "reason", "source"} {
+			copyAuditString(safe, item, key, webRunValidationEvidenceTextLimit)
+		}
+		if len(safe) > 0 {
+			out = append(out, safe)
+		}
+	}
+	return out
+}
+
 func webAuditUnifiedDiff(raw any) []map[string]any {
 	data := webAuditMap(raw)
 	if strings.TrimSpace(fmt.Sprint(data["artifact_type"])) != "unified_diff" {
@@ -546,6 +591,16 @@ func webAuditDeliverySummaryFromExport(export webAuditExport) webAuditDeliverySu
 	if cloudRunner := webAuditMap(export.FinalReport["cloud_runner"]); len(cloudRunner) > 0 {
 		summary.CloudStatus = webAuditSafeString(cloudRunner["status"], 80)
 		summary.CloudReadinessGate = webAuditSafeString(cloudRunner["readiness_gate"], 80)
+		summary.CloudManifestStatus = webAuditSafeString(cloudRunner["package_manifest_status"], 80)
+		if decision := webAuditMap(cloudRunner["review_decision"]); len(decision) > 0 {
+			summary.CloudReviewStatus = webAuditSafeString(decision["status"], 80)
+		}
+		if readiness := webAuditMap(cloudRunner["adapter_readiness"]); len(readiness) > 0 {
+			summary.CloudAdapterReadinessStatus = webAuditSafeString(readiness["status"], 80)
+		}
+		if approval := webAuditMap(cloudRunner["approval_preview"]); len(approval) > 0 {
+			summary.CloudApprovalPreviewStatus = webAuditSafeString(approval["status"], 80)
+		}
 		summary.HandshakeStatus = webAuditSafeString(cloudRunner["handshake_status"], 80)
 		summary.HandshakeReason = webAuditSafeString(cloudRunner["handshake_reason"], 120)
 		summary.HandshakeNextAction = webAuditSafeString(cloudRunner["handshake_next_action"], 220)

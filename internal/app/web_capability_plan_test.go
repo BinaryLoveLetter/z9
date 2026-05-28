@@ -170,6 +170,9 @@ func TestBuildWebCapabilityPlanAddsCloudRunnerDryRunReady(t *testing.T) {
 	if plan.CloudRunner.Provider != "alaric-cloud" || plan.CloudRunner.PermissionStatus != "required_env_present" {
 		t.Fatalf("cloud runner metadata mismatch: %#v", plan.CloudRunner)
 	}
+	if !plan.CloudRunner.RequiredEnvPresent["ALARIC_CLOUD_TOKEN"] {
+		t.Fatalf("cloud runner should record env presence as boolean metadata only: %#v", plan.CloudRunner.RequiredEnvPresent)
+	}
 	if len(plan.CloudRunner.Missing) != 0 {
 		t.Fatalf("cloud runner should not have missing reasons: %#v", plan.CloudRunner.Missing)
 	}
@@ -206,6 +209,29 @@ func TestWebCloudRunnerPlanAuditIncludesHandshakeSummary(t *testing.T) {
 	}
 	if audit["remote_write"] != false {
 		t.Fatalf("cloud runner audit must remain no-upload/no-run: %#v", audit)
+	}
+}
+
+func TestWebCloudRunnerPlanAuditIncludesRequiredEnvPresence(t *testing.T) {
+	t.Setenv("ALARIC_CLOUD_TOKEN", "placeholder")
+	plan := webCloudRunnerPlanForConfig(config.CloudRunnerConfig{
+		Enabled:           true,
+		Provider:          "alaric-cloud",
+		Endpoint:          "https://cloud.example.invalid",
+		WorkspaceTemplate: "go-ci",
+		Timeout:           "20m",
+		NetworkPolicy:     config.CloudNetworkPolicyRestricted,
+		RequiredEnv:       []string{"ALARIC_CLOUD_TOKEN", "MISSING_CLOUD_TOKEN"},
+	})
+
+	audit := webCloudRunnerPlanAuditMap(plan)
+	present, _ := audit["required_env_present"].(map[string]any)
+	if present["ALARIC_CLOUD_TOKEN"] != true || present["MISSING_CLOUD_TOKEN"] != false {
+		t.Fatalf("required env presence should expose only boolean metadata: %#v", audit)
+	}
+	text, _ := json.Marshal(audit)
+	if bytes.Contains(text, []byte("placeholder")) {
+		t.Fatalf("required env presence leaked env value: %s", text)
 	}
 }
 

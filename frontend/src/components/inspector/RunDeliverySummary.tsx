@@ -36,6 +36,26 @@ export function RunDeliverySummary({ summary, t }: { summary: DeliverySummaryDat
             {t('events.cloud')}: {summary.cloud_status}
           </span>
         )}
+        {summary.cloud_manifest_status && (
+          <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: statusColor(summary.cloud_manifest_status) }}>
+            {t('events.cloudManifest')}: {summary.cloud_manifest_status}
+          </span>
+        )}
+        {summary.cloud_review_status && (
+          <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: statusColor(summary.cloud_review_status) }}>
+            {t('events.cloudReview')}: {summary.cloud_review_status}
+          </span>
+        )}
+        {summary.cloud_adapter_readiness_status && (
+          <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: statusColor(summary.cloud_adapter_readiness_status) }}>
+            {t('events.adapterReadiness')}: {summary.cloud_adapter_readiness_status}
+          </span>
+        )}
+        {summary.cloud_approval_preview_status && (
+          <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: statusColor(summary.cloud_approval_preview_status) }}>
+            {t('events.approvalPreview')}: {summary.cloud_approval_preview_status}
+          </span>
+        )}
         {summary.handshake_status && (
           <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: statusColor(summary.handshake_status) }}>
             {t('events.handshake')}: {summary.handshake_status}

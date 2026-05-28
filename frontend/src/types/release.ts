@@ -28,6 +28,23 @@ export interface ReleasePreflightIssue {
 
 export type ReleasePreflightCheckStatus = ReleasePreflightIssue
 
+export interface ReleasePreflightRerunItem {
+  id: string
+  title?: string
+  required: boolean
+  status: string
+  reason?: string
+  action?: string
+}
+
+export interface ReleasePreflightRerunPlan {
+  status: string
+  priority_order?: string[]
+  items?: ReleasePreflightRerunItem[]
+  review_items?: ReleasePreflightRerunItem[]
+  next_action: string
+}
+
 export interface ReleasePreflightSummary {
   overall_status: string
   checklist_status: string
@@ -37,6 +54,7 @@ export interface ReleasePreflightSummary {
   local_runner: ReleasePreflightCheckStatus
   cloud_runner?: Record<string, unknown>
   secret_scan: ReleasePreflightCheckStatus
+  rerun_plan?: ReleasePreflightRerunPlan
   recommended_next_action: string
 }
 

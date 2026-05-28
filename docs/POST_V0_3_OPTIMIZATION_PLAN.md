@@ -38,14 +38,14 @@ P0 不是新功能，而是后续每轮优化前后的固定约束。
 | PV03-P1-01 | 拆分 `internal/app/app_test.go` | 按 harness 组装、skills、provider、goal、配置等职责拆成多个同 package 测试文件 | 已完成。原文件已拆成 `app_command_test.go`、`app_goal_test.go`、`app_service_context_test.go` 等领域测试文件 | `go test -count=1 ./internal/app` |
 | PV03-P1-02 | 拆分 `internal/app/web_start_test.go` | 按启动、认证、事件、validation、release 或 provider smoke 分组 | 已完成。原文件已拆成 `web_start_plan_test.go`、`web_start_validation_test.go`、`web_start_session_test.go`、`web_start_flow_test.go` 等文件 | `go test -count=1 ./internal/app -run "Test.*Web|TestHandleStart"` |
 | PV03-P1-03 | 拆分 `internal/db/db_test.go` | 按 session、message、goal、environment profile、vault、migration 等领域拆分 | 已完成。原文件已拆成 session、message、goal、environment profile、vault、chronicle 等领域测试文件 | `go test -count=1 ./internal/db` |
-| PV03-P1-04 | run-scoped diff 持久化 | 不再只依赖当前 Git diff；为单次任务保存可复盘的变更摘要或 artifact | 已完成第一版。run final report 会记录 git snapshot files，Run Details / audit export 已能消费 diff summary artifact；完整 per-run unified diff 仍保留为后续可选增强 | `go test -count=1 ./internal/app ./internal/harness`，必要时做 Web smoke |
+| PV03-P1-04 | run-scoped diff 持久化 | 不再只依赖当前 Git diff；为单次任务保存可复盘的变更摘要或 artifact | 已完成。run final report 会记录 git snapshot files，并持久化 `diff_summary` 与安全 `unified_diff` artifact；Run Details / audit export 已能消费相关证据 | `go test -count=1 ./internal/app ./internal/harness`，必要时做 Web smoke |
 | PV03-P1-05 | raw tool / validation timeline artifact | 把关键工具调用、验证命令、摘要和失败重试写成可回放证据 | 已完成第一版。Web run 会持久化 timeline artifact，记录工具调用、工具结果、验证摘要和重试等安全摘要字段 | `go test -count=1 ./internal/app ./internal/harness` |
 
 推荐执行顺序：
 
 1. `PV03-P1-01` 到 `PV03-P1-03` 已完成，测试维护拆分项收口。
 2. `PV03-P1-04` 和 `PV03-P1-05` 已完成第一版，任务证据复盘能力已具备基础闭环。
-3. 后续若继续增强 P1，应单独设计完整 per-run unified diff artifact，而不是重复拆分已完成测试文件。
+3. 完整 per-run unified diff artifact 已完成复核收口；后续若继续增强任务证据链，应选择新的证据边界，而不是重复实现该 artifact。
 
 ## P2：可选但有价值
 
@@ -70,8 +70,7 @@ P0 不是新功能，而是后续每轮优化前后的固定约束。
 - `PV03-P2-05` 已完成现场验收：使用当前 GitHub CLI 登录账号在临时私有仓库 `BinaryLoveLetter/alaric-pv03-github-smoke-20260527-055624` 创建隔离 PR，验证 GitHub 状态可用、PR comment intake 可生成本地任务、PR 创建/更新/评论写入路径 dry-run 均不执行远端写入；只记录仓库名和结果，不记录 token。
 
 ## P3：长期方向
-
-这些方向需要更完整产品设计。第一轮执行设计见 [`P3_EXECUTION_DESIGN.md`](P3_EXECUTION_DESIGN.md)，第二轮执行设计见 [`P3_SECOND_ROUND_DESIGN.md`](P3_SECOND_ROUND_DESIGN.md)，第三轮执行设计见 [`P3_THIRD_ROUND_DESIGN.md`](P3_THIRD_ROUND_DESIGN.md)，第四轮执行设计见 [`P3_FOURTH_ROUND_DESIGN.md`](P3_FOURTH_ROUND_DESIGN.md)，第五轮执行设计见 [`P3_FIFTH_ROUND_DESIGN.md`](P3_FIFTH_ROUND_DESIGN.md)，长期方向复盘见 [`P3_LONG_TERM_REVIEW.md`](P3_LONG_TERM_REVIEW.md)，第六轮执行设计见 [`P3_SIXTH_ROUND_DESIGN.md`](P3_SIXTH_ROUND_DESIGN.md)，第七轮执行设计见 [`P3_SEVENTH_ROUND_DESIGN.md`](P3_SEVENTH_ROUND_DESIGN.md)，第八轮执行设计见 [`P3_EIGHTH_ROUND_DESIGN.md`](P3_EIGHTH_ROUND_DESIGN.md)，第九轮执行设计见 [`P3_NINTH_ROUND_DESIGN.md`](P3_NINTH_ROUND_DESIGN.md)，第十轮执行设计见 [`P3_TENTH_ROUND_DESIGN.md`](P3_TENTH_ROUND_DESIGN.md)，第十一轮执行设计见 [`P3_ELEVENTH_ROUND_DESIGN.md`](P3_ELEVENTH_ROUND_DESIGN.md)，第十二轮执行设计见 [`P3_TWELFTH_ROUND_DESIGN.md`](P3_TWELFTH_ROUND_DESIGN.md)，第十三轮执行设计见 [`P3_THIRTEENTH_ROUND_DESIGN.md`](P3_THIRTEENTH_ROUND_DESIGN.md)，第十四轮执行设计见 [`P3_FOURTEENTH_ROUND_DESIGN.md`](P3_FOURTEENTH_ROUND_DESIGN.md)，第十五轮执行设计见 [`P3_FIFTEENTH_ROUND_DESIGN.md`](P3_FIFTEENTH_ROUND_DESIGN.md)，第十六轮执行设计见 [`P3_SIXTEENTH_ROUND_DESIGN.md`](P3_SIXTEENTH_ROUND_DESIGN.md)，第十七轮执行设计见 [`P3_SEVENTEENTH_ROUND_DESIGN.md`](P3_SEVENTEENTH_ROUND_DESIGN.md)，第十八轮执行设计见 [`P3_EIGHTEENTH_ROUND_DESIGN.md`](P3_EIGHTEENTH_ROUND_DESIGN.md)，第十九轮执行设计见 [`P3_NINETEENTH_ROUND_DESIGN.md`](P3_NINETEENTH_ROUND_DESIGN.md)，第二十轮执行设计见 [`P3_TWENTIETH_ROUND_DESIGN.md`](P3_TWENTIETH_ROUND_DESIGN.md)，第二十一轮执行设计见 [`P3_TWENTY_FIRST_ROUND_DESIGN.md`](P3_TWENTY_FIRST_ROUND_DESIGN.md)，第二十二轮执行设计见 [`P3_TWENTY_SECOND_ROUND_DESIGN.md`](P3_TWENTY_SECOND_ROUND_DESIGN.md)，第二十三轮执行设计见 [`P3_TWENTY_THIRD_ROUND_DESIGN.md`](P3_TWENTY_THIRD_ROUND_DESIGN.md)，第二十四轮执行设计见 [`P3_TWENTY_FOURTH_ROUND_DESIGN.md`](P3_TWENTY_FOURTH_ROUND_DESIGN.md)，第二十五轮执行设计见 [`P3_TWENTY_FIFTH_ROUND_DESIGN.md`](P3_TWENTY_FIFTH_ROUND_DESIGN.md)，第二十六轮执行设计见 [`P3_TWENTY_SIXTH_ROUND_DESIGN.md`](P3_TWENTY_SIXTH_ROUND_DESIGN.md)，第二十七轮执行设计见 [`P3_TWENTY_SEVENTH_ROUND_DESIGN.md`](P3_TWENTY_SEVENTH_ROUND_DESIGN.md)，第二十八轮执行设计见 [`P3_TWENTY_EIGHTH_ROUND_DESIGN.md`](P3_TWENTY_EIGHTH_ROUND_DESIGN.md)，第二十九轮执行设计见 [`P3_TWENTY_NINTH_ROUND_DESIGN.md`](P3_TWENTY_NINTH_ROUND_DESIGN.md)，第三十轮执行设计见 [`P3_THIRTIETH_ROUND_DESIGN.md`](P3_THIRTIETH_ROUND_DESIGN.md)，第三十一轮执行设计见 [`P3_THIRTY_FIRST_ROUND_DESIGN.md`](P3_THIRTY_FIRST_ROUND_DESIGN.md)，第三十二轮执行设计见 [`P3_THIRTY_SECOND_ROUND_DESIGN.md`](P3_THIRTY_SECOND_ROUND_DESIGN.md)，第三十三轮执行设计见 [`P3_THIRTY_THIRD_ROUND_DESIGN.md`](P3_THIRTY_THIRD_ROUND_DESIGN.md)，第三十四轮执行设计见 [`P3_THIRTY_FOURTH_ROUND_DESIGN.md`](P3_THIRTY_FOURTH_ROUND_DESIGN.md)，第三十五轮执行设计见 [`P3_THIRTY_FIFTH_ROUND_DESIGN.md`](P3_THIRTY_FIFTH_ROUND_DESIGN.md)，第三十六轮执行设计见 [`P3_THIRTY_SIXTH_ROUND_DESIGN.md`](P3_THIRTY_SIXTH_ROUND_DESIGN.md)，第三十七轮执行设计见 [`P3_THIRTY_SEVENTH_ROUND_DESIGN.md`](P3_THIRTY_SEVENTH_ROUND_DESIGN.md)，第三十八轮执行设计见 [`P3_THIRTY_EIGHTH_ROUND_DESIGN.md`](P3_THIRTY_EIGHTH_ROUND_DESIGN.md)。P3 第一轮到第三十七轮编号项已完成，第三十八轮 `PV03-P3-49A-C` 已完成策划、尚未执行代码迁移。
+这些方向需要更完整产品设计。第一轮到第四十九轮执行设计已记录在对应 `P3_*_ROUND_DESIGN.md` 文档中，长期方向复盘见 [`P3_LONG_TERM_REVIEW.md`](P3_LONG_TERM_REVIEW.md)。P3 第一轮到第四十九轮编号项已完成，最新完成 `PV03-P3-60A-D Cloud runner no-upload provider handshake with local key metadata`。
 
 | ID | 方向 | 说明 |
 |---|---|---|
@@ -90,4 +89,4 @@ P0 不是新功能，而是后续每轮优化前后的固定约束。
 
 ## 下一步建议
 
-当前统一 backlog 中 P1/P2 项已经收口，P3 第一轮到第三十七轮编号项已完成。第三十八轮执行设计见 [`P3_THIRTY_EIGHTH_ROUND_DESIGN.md`](P3_THIRTY_EIGHTH_ROUND_DESIGN.md)，建议下一步执行 `PV03-P3-49A-C Trigger history panel file extraction`，先把 trigger history 面板从 `EventsTab.tsx` 迁移到独立组件文件，再根据剩余体量决定是否继续抽出 Run Details 数据聚合或普通 event list。
+当前统一 backlog 中 P1/P2 项已经收口，P3 第一轮到第四十九轮编号项已完成。第四十九轮执行设计见 [`P3_FORTY_NINTH_ROUND_DESIGN.md`](P3_FORTY_NINTH_ROUND_DESIGN.md)，已完成 `PV03-P3-60A-D Cloud runner no-upload provider handshake with local key metadata`：Release preflight 可在严格 gate 下利用用户本机 key 做只读 provider handshake，但仓库只记录变量名、存在状态和脱敏结果，继续保持 no-upload、no remote write、不接真实 provider adapter，并且默认不扩大 local runner 范围。

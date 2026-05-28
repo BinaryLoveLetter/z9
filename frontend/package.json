@@ -10,6 +10,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "smoke:ui": "node scripts/smoke-runner.mjs skeleton",
+    "smoke:run-details-data": "node scripts/run-details-data-smoke.mjs",
     "smoke:run-details": "node scripts/smoke-runner.mjs run-details",
     "smoke:left-tree": "node scripts/smoke-runner.mjs left-tree",
     "smoke:release-local-runner": "node scripts/smoke-runner.mjs release-local-runner",

@@ -1,0 +1,199 @@
+import { Cloud, FileCheck2, ShieldCheck } from 'lucide-react'
+import {
+  remainingText,
+  statusColor,
+  validationLabel,
+} from './runDetailsHelpers'
+import type { CloudRunnerAuditData, CloudRunnerManifestFileData, Translate } from './runDetailsTypes'
+
+export function RunCloudManifestSummary({ cloudRunner, t }: { cloudRunner?: CloudRunnerAuditData; t: Translate }) {
+  if (!cloudRunner) return null
+  const manifest = cloudRunner.manifest
+  const summary = manifest?.summary
+  const status = cloudRunner.package_manifest_status || summary?.status
+  const decision = cloudRunner.review_decision
+  const readiness = cloudRunner.adapter_readiness
+  const approval = cloudRunner.approval_preview
+  const noUpload = cloudRunner.package_manifest_no_upload
+  const envPresence = Object.entries(cloudRunner.required_env_present || {})
+  const allowedCount = typeof summary?.allowed_files === 'number' ? summary.allowed_files : manifest?.allowed_files?.length
+  const deniedCount = typeof summary?.denied_files === 'number' ? summary.denied_files : manifest?.denied_files?.length
+  const denied = manifest?.denied_files || []
+  if (!status && !decision?.status && !readiness?.status && !approval?.status && typeof noUpload !== 'boolean' && typeof allowedCount !== 'number' && typeof deniedCount !== 'number') return null
+
+  return (
+    <div className="rounded p-2 space-y-1.5" style={{ background: 'var(--bg)' }}>
+      <div className="flex items-center justify-between gap-2">
+        <span className="flex items-center gap-1.5" style={{ color: 'var(--text)' }}>
+          <Cloud size={12} />{t('events.cloudManifest')}
+        </span>
+        {status && (
+          <span className="shrink-0" style={{ color: statusColor(status) }}>
+            {manifestStatusLabel(status, t)}
+          </span>
+        )}
+      </div>
+      <div className="flex flex-wrap gap-1">
+        {typeof noUpload === 'boolean' && (
+          <span className="inline-flex items-center gap-1 rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: noUpload ? 'var(--green)' : 'var(--orange)' }}>
+            <ShieldCheck size={10} />{noUpload ? t('events.manifestNoUpload') : t('events.manifestUploadPossible')}
+          </span>
+        )}
+        {typeof allowedCount === 'number' && (
+          <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: 'var(--text2)' }}>
+            {t('events.manifestAllowed')}: {allowedCount}
+          </span>
+        )}
+        {typeof deniedCount === 'number' && (
+          <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: deniedCount > 0 ? 'var(--orange)' : 'var(--text2)' }}>
+            {t('events.manifestDenied')}: {deniedCount}
+          </span>
+        )}
+        {typeof summary?.total_bytes === 'number' && (
+          <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: 'var(--text2)' }}>
+            {formatBytes(summary.total_bytes)}
+          </span>
+        )}
+        {summary?.truncated && (
+          <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: 'var(--orange)' }}>
+            {t('events.truncated')}
+          </span>
+        )}
+        {envPresence.slice(0, 3).map(([name, present]) => (
+          <span key={name} className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: present ? 'var(--green)' : 'var(--orange)' }}>
+            {name}: {present ? t('events.envPresent') : t('events.envMissing')}
+          </span>
+        ))}
+      </div>
+      <div className="rounded px-1.5 py-1 leading-relaxed" style={{ background: 'var(--bg2)', color: 'var(--text2)' }}>
+        {t('events.manifestDryRunOnly')}
+      </div>
+      {decision?.status && (
+        <div className="rounded px-1.5 py-1 space-y-1" style={{ background: 'var(--bg2)' }}>
+          <div className="flex items-center justify-between gap-2">
+            <span style={{ color: 'var(--text)' }}>{t('events.reviewDecision')}</span>
+            <span className="shrink-0" style={{ color: statusColor(decision.status) }}>{validationLabel(decision.status, t)}</span>
+          </div>
+          <div className="flex flex-wrap gap-1">
+            {typeof decision.no_upload_confirmed === 'boolean' && (
+              <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg)', color: decision.no_upload_confirmed ? 'var(--green)' : 'var(--orange)' }}>
+                {t('events.noUploadConfirmed')}: {decision.no_upload_confirmed ? t('common.yes') : t('common.no')}
+              </span>
+            )}
+            {decision.readiness_gate && (
+              <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg)', color: statusColor(decision.readiness_gate) }}>
+                {t('events.cloud')}: {decision.readiness_gate}
+              </span>
+            )}
+          </div>
+          {decision.next_action && (
+            <div className="leading-relaxed" style={{ color: 'var(--text2)' }}>{decision.next_action}</div>
+          )}
+          <DecisionList label={t('events.blockedReasons')} items={decision.reasons || []} color="var(--orange)" />
+          <DecisionList label={t('events.requiredActions')} items={decision.required_actions || []} color="var(--text2)" />
+        </div>
+      )}
+      {readiness?.status && (
+        <div className="rounded px-1.5 py-1 space-y-1" style={{ background: 'var(--bg2)' }}>
+          <div className="flex items-center justify-between gap-2">
+            <span style={{ color: 'var(--text)' }}>{t('events.adapterReadiness')}</span>
+            <span className="shrink-0" style={{ color: statusColor(readiness.status) }}>{validationLabel(readiness.status, t)}</span>
+          </div>
+          {typeof readiness.contract_version === 'number' && (
+            <div style={{ color: 'var(--text2)' }}>{t('events.contractVersion')}: {readiness.contract_version}</div>
+          )}
+          {readiness.next_action && (
+            <div className="leading-relaxed" style={{ color: 'var(--text2)' }}>{readiness.next_action}</div>
+          )}
+          <DecisionList label={t('events.blockedReasons')} items={readiness.blocked_reasons || []} color="var(--orange)" />
+          <DecisionList label={t('events.approvalRequired')} items={readiness.approval_required || []} color="var(--text2)" />
+        </div>
+      )}
+      {approval?.status && (
+        <div className="rounded px-1.5 py-1 space-y-1" style={{ background: 'var(--bg2)' }}>
+          <div className="flex items-center justify-between gap-2">
+            <span style={{ color: 'var(--text)' }}>{t('events.approvalPreview')}</span>
+            <span className="shrink-0" style={{ color: statusColor(approval.status) }}>{validationLabel(approval.status, t)}</span>
+          </div>
+          <div className="flex flex-wrap gap-1">
+            {typeof approval.preview_only === 'boolean' && (
+              <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg)', color: approval.preview_only ? 'var(--green)' : 'var(--orange)' }}>
+                {t('events.previewOnly')}: {approval.preview_only ? t('common.yes') : t('common.no')}
+              </span>
+            )}
+            {(approval.items || []).slice(0, 3).map((item) => (
+              <span key={item.id || item.status} className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg)', color: statusColor(item.status) }}>
+                {item.id || t('events.approvalItems')}: {item.status || t('status.unknown')}
+              </span>
+            ))}
+          </div>
+          {approval.next_action && (
+            <div className="leading-relaxed" style={{ color: 'var(--text2)' }}>{approval.next_action}</div>
+          )}
+          <DecisionList label={t('events.blockedReasons')} items={approval.blocked_reasons || []} color="var(--orange)" />
+          <DecisionList label={t('events.approvalItems')} items={(approval.items || []).map((item) => [item.id, item.risk].filter(Boolean).join(': ')).filter(Boolean)} color="var(--text2)" />
+        </div>
+      )}
+      {summary?.next_action && (
+        <div className="rounded px-1.5 py-1 leading-relaxed" style={{ background: 'var(--bg2)', color: 'var(--text2)' }}>
+          {summary.next_action}
+        </div>
+      )}
+      <DeniedFiles files={denied} t={t} />
+    </div>
+  )
+}
+
+function DeniedFiles({ files, t }: { files: CloudRunnerManifestFileData[]; t: Translate }) {
+  if (files.length === 0) return null
+  return (
+    <div className="space-y-1">
+      <div className="flex items-center gap-1" style={{ color: 'var(--text)', fontSize: 10 }}>
+        <FileCheck2 size={10} />{t('events.manifestDenied')}
+      </div>
+      {files.slice(0, 3).map((file, index) => (
+        <div key={`${file.path || 'denied'}-${index}`} className="rounded px-1.5 py-1" style={{ background: 'var(--bg2)' }}>
+          <div className="truncate" style={{ color: 'var(--text)' }}>{file.path || file.kind || t('events.files')}</div>
+          {file.reason && (
+            <div className="mt-0.5 leading-relaxed" style={{ color: 'var(--orange)' }}>
+              {file.reason}
+            </div>
+          )}
+        </div>
+      ))}
+      {files.length > 3 && (
+        <div style={{ color: 'var(--text2)' }}>{remainingText(files.length - 3, 'events.moreFiles', t)}</div>
+      )}
+    </div>
+  )
+}
+
+function DecisionList({ label, items, color }: { label: string; items: string[]; color: string }) {
+  if (items.length === 0) return null
+  return (
+    <div className="flex flex-wrap gap-1">
+      <span style={{ color: 'var(--text2)' }}>{label}:</span>
+      {items.slice(0, 3).map((item) => (
+        <span key={item} className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg)', color }}>
+          {item}
+        </span>
+      ))}
+    </div>
+  )
+}
+
+function manifestStatusLabel(status: string, t: Translate) {
+  switch (status) {
+    case 'dry_run_only':
+      return t('events.manifestDryRun')
+    default:
+      return validationLabel(status, t)
+  }
+}
+
+function formatBytes(bytes: number) {
+  if (bytes < 1024) return `${bytes} B`
+  const kib = bytes / 1024
+  if (kib < 1024) return `${kib.toFixed(1)} KiB`
+  return `${(kib / 1024).toFixed(1)} MiB`
+}

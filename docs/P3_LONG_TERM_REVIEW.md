@@ -2,9 +2,9 @@
 
 ## 当前结论
 
-截至 2026-05-28，P3 第一轮到第十三轮编号项已经全部收口。当前没有已策划但未完成的 P3 第十三轮任务；第十四轮选择先做 **计划入口和长期复盘对齐**，避免继续基于过期 backlog 推进。
+截至 2026-05-29，P3 第一轮到第四十八轮编号项已经全部收口。第四十六轮已完成 cloud runner review decision gate，第四十七轮已完成 provider adapter readiness contract，第四十八轮已完成 provider adapter approval preview；local runner 仍保持默认关闭，cloud runner 仍保持 no-upload / no remote write。
 
-下一步仍不建议直接接入真实 cloud provider，也不建议默认启用 local runner。更稳妥的路线是继续沿用“小切片、可验证、默认不扩大风险”的节奏，在以下方向中选择下一轮主题。
+下一步仍不建议直接接入真实 cloud provider，也不建议默认启用 local runner。第四十九轮已完成 no-upload provider handshake with local key metadata：Release preflight 可以在严格 gate 下利用用户本机 key 做只读握手，但仓库只记录环境变量名、存在状态和脱敏结果，继续沿用“小切片、可验证、默认不扩大风险”的节奏。
 
 ## 已完成能力图
 
@@ -13,9 +13,9 @@
 | Automations 外部触发 | 第一版已闭环 | trigger event 模型、本地 webhook intake、trigger dry-run/confirm、历史、失败重试、前端复盘入口 |
 | 团队级治理和审计 | 单机审计已成型 | audit export、policy snapshot、evidence gate、delivery summary、Run Details 下载入口、blocked 原因分组、兼容导出 fixture |
 | 云端托管任务 | 接入前门禁已完成 | runner interface、local runner adapter、cloud stub、cloud config、dry-run plan、readiness gate、adapter contract、no-upload handshake、handshake audit summary |
-| Codex-like 编排深化 | 本地编排证据已成型 | capability planner、degradation、evidence gate、runner context、release preflight summary、run timeline artifact、diff summary artifact |
+| Codex-like 编排深化 | 本地编排证据已成型 | capability planner、degradation、evidence gate、runner context、release preflight summary、run timeline artifact、diff summary artifact、unified diff artifact、validation evidence artifact |
 | 发布前验收 | 当前最小入口已成型 | release checklist、preflight summary、local runner preflight、cloud runner 状态、Web HTTP smoke、Web vision smoke、前端 UI smoke 可选 action、敏感扫描说明 |
-| 前端复盘与 smoke | 第一版已闭环 | Run Details browser smoke、audit export download smoke、LeftTree browser smoke、前端 UI smoke release checklist 可选接入 |
+| 前端复盘与 smoke | 第一版已闭环 | Run Details browser smoke、audit export download smoke、LeftTree browser smoke、前端 UI smoke release checklist 可选接入、验证证据摘要展示 |
 
 ## 已完成 P3 轮次
 
@@ -34,7 +34,17 @@
 | 第十一轮 | 前端 smoke fixture / runner 自动化沉淀 | 已完成 |
 | 第十二轮 | 旧 Sidebar 路径清理 | 已完成 |
 | 第十三轮 | 前端 UI smoke 的 release checklist 可选接入 | 已完成 |
-| 第十四轮 | 计划入口和长期复盘对齐 | 执行中 |
+| 第十四轮 | 计划入口和长期复盘对齐 | 已完成 |
+| 第十五轮到第四十轮 | unified diff artifact、Run Details 复盘组件化、trigger history、数据聚合和任务证据链收口 | 已完成 |
+| 第四十一轮 | Validation evidence summary | 已完成 |
+| 第四十二轮 | Release preflight rerun plan | 已完成 |
+| 第四十三轮 | Local runner gray validation matrix | 已完成 |
+| 第四十四轮 | Cloud runner dry-run package contract | 已完成 |
+| 第四十五轮 | Cloud runner manifest review surface | 已完成 |
+| 第四十六轮 | Cloud runner review decision gate | 已完成 |
+| 第四十七轮 | Cloud runner provider adapter readiness contract | 已完成 |
+| 第四十八轮 | Cloud runner provider adapter approval preview | 已完成 |
+| 第四十九轮 | Cloud runner no-upload provider handshake with local key metadata | 已完成 |
 
 ## 剩余长期风险
 
@@ -52,6 +62,10 @@
 
 结论：不能直接进入真实远端执行实现。若继续 cloud runner，应先做“provider adapter dry-run package contract”或“no-upload handshake 扩展审计”，仍保持不上传代码。
 
+第四十四轮已完成 provider adapter dry-run package contract。当前已在本地定义 manifest、禁止内容、审计字段和 blocked reason，不上传代码、不调用真实 provider。
+
+第四十五轮已选择 manifest review surface。目标是让 Run Details、Release preflight 和 audit export fixture 更直接展示 manifest 摘要与 no-upload 结论，但仍不上传代码、不调用真实 provider。
+
 ### 2. local runner 默认启用仍需更多真实样本
 
 local runner 已有显式 smoke、preflight、Run Details 和 audit export 证据，但默认切换会改变普通 Web 任务执行路径。
@@ -59,17 +73,17 @@ local runner 已有显式 smoke、preflight、Run Details 和 audit export 证�
 还缺：
 
 - 更多真实任务样本。
-- 失败恢复和事件顺序稳定性复核。
-- artifact 复盘质量确认。
+- 更长时间的真实使用样本。
+- artifact 复盘质量在更多任务类型下的确认。
 - 用户可理解的回退体验。
 
-结论：继续默认关闭，除非单独开一轮“local runner 扩大灰度验收”。
+结论：第四十三轮已经补齐灰度样本矩阵、事件顺序和 fallback 证据，但仍不足以默认启用。继续默认关闭，后续只在显式灰度和受控 smoke 下扩大样本。
 
-### 3. 任务证据已有第一版，但完整 per-run unified diff 仍是可选增强
+### 3. 任务证据已有第一版，验证证据还可以继续收敛
 
-当前 final report、timeline artifact、diff summary artifact 和 audit export 已能支持基础复盘。但完整 per-run unified diff 仍未作为独立 artifact 持久化。
+当前 final report、timeline artifact、diff summary artifact、unified diff artifact 和 audit export 已能支持基础复盘。新的薄弱点不是 diff，而是验证证据分散在 `validation_start`、`validation_summary`、timeline 和 final report validation 中。
 
-结论：如果继续增强证据链，建议单独设计“per-run unified diff artifact”，重点解决大小上限、脱敏、二进制文件、路径越界和 UI 展示边界。
+结论：如果继续增强证据链，建议单独设计“Validation evidence summary”，把建议验证、实际执行、跳过原因和下一步动作聚合为单次运行证据。
 
 ### 4. 前端 UI smoke 已接入可选 release checklist，但不应默认必跑
 
@@ -77,21 +91,21 @@ local runner 已有显式 smoke、preflight、Run Details 和 audit export 证�
 
 结论：暂不升级为 required。若后续要默认必跑，需要先确认浏览器依赖安装、CI 可用性、执行耗时和失败归因策略。
 
-## 第十五轮候选方向
+## 第四十一轮候选方向
 
-### 候选 A：per-run unified diff artifact
+### 候选 A：Validation evidence summary
 
-目标：在现有 diff summary 基础上，保存更精确的本次任务 diff artifact。
+目标：在现有 validation events、timeline artifact 和 final report validation 基础上，保存更清晰的验证证据摘要。
 
 建议切片：
 
 | ID | 任务 | 作用 |
 |---|---|---|
-| PV03-P3-26A | diff artifact safety contract | 定义路径、大小、脱敏、二进制和截断规则 |
-| PV03-P3-26B | diff artifact persistence | 在 run 结束时持久化安全 unified diff 摘要 |
-| PV03-P3-26C | audit export compatibility | 让 audit export 消费新 artifact，同时保持旧 schema 兼容 |
+| PV03-P3-52A | validation evidence contract | 定义 recommended、executed、skipped、status、reason 和 next action |
+| PV03-P3-52B | validation evidence persistence | 在 run 收口时持久化安全 `validation_evidence` artifact |
+| PV03-P3-52C | Run Details / audit export compatibility | 让 Run Details 和 audit export 消费新摘要，同时保持旧 schema 兼容 |
 
-优点：补齐长期复盘证据链，不引入外部 provider。
+优点：补齐交付前验证可信度，不引入外部 provider。
 
 ### 候选 B：local runner 扩大灰度验收
 
@@ -123,14 +137,14 @@ local runner 已有显式 smoke、preflight、Run Details 和 audit export 证�
 
 ## 推荐路线
 
-建议第十五轮优先选 **候选 A：per-run unified diff artifact**。
+建议第四十一轮优先选 **候选 A：Validation evidence summary**。
 
 原因：
 
-- 它是当前任务证据链中最明确的剩余边界。
+- 它是当前任务证据链中最明确的剩余边界之一。
 - 不需要真实 provider、真实远端执行或新凭据。
-- 能进一步减少 Run Details / audit export 与当前工作树 diff 混淆。
-- 验证路径清晰：Go 单元测试 + audit export 兼容测试。
+- 能进一步减少 Run Details / audit export 对分散验证事件的依赖。
+- 验证路径清晰：Go 单元测试 + Run Details smoke + audit export 兼容测试。
 
 如果用户更想推进运行路径，则选候选 B。候选 C 只有在明确继续 cloud runner 方向时再做。
 

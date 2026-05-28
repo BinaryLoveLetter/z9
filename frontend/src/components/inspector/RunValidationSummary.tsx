@@ -1,6 +1,8 @@
 import {
   remainingText,
+  statusColor,
   validationCountsSummary,
+  validationLabel,
 } from './runDetailsHelpers'
 import type { FinalReportData, Translate } from './runDetailsTypes'
 
@@ -49,43 +51,4 @@ export function RunValidationSummary({ validation, t }: { validation: FinalRepor
       )}
     </div>
   )
-}
-
-function validationLabel(status: string, t: Translate) {
-  switch (status) {
-    case 'passed':
-      return t('status.passed')
-    case 'failed':
-      return t('status.failed')
-    case 'running':
-      return t('status.running')
-    case 'pending':
-      return t('status.pending')
-    case 'skipped':
-      return t('status.skipped')
-    case 'not_run':
-      return t('status.notRun')
-    default:
-      return status || t('status.unknown')
-  }
-}
-
-function statusColor(status: string) {
-  switch (status) {
-    case 'passed':
-    case 'done':
-    case 'ready':
-      return 'var(--green)'
-    case 'failed':
-    case 'error':
-    case 'blocked':
-      return 'var(--red)'
-    case 'running':
-      return 'var(--accent)'
-    case 'skipped':
-    case 'pending':
-      return 'var(--orange)'
-    default:
-      return 'var(--text2)'
-  }
 }

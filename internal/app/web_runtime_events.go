@@ -120,6 +120,9 @@ func (pr *pollRequest) appendFinalReport(status string, checklist release.Checkl
 	if evt := webRunTimelineArtifactEvent(pr); evt != nil {
 		pr.appendEvent(evt)
 	}
+	if evt := webRunValidationEvidenceArtifactEvent(pr, pr.eventSnapshot()); evt != nil {
+		pr.appendEvent(evt)
+	}
 }
 
 func webRunIDForRequest(reqID string) string {

@@ -110,9 +110,58 @@ const events = [
       cloud_runner: {
         status: 'blocked',
         readiness_gate: 'blocked',
+        required_env: ['ALARIC_CLOUD_TOKEN'],
+        required_env_present: { ALARIC_CLOUD_TOKEN: true },
         missing: ['provider'],
         blocked_reasons: ['missing_provider'],
         next_action: 'configure provider',
+        package_manifest_status: 'dry_run_only',
+        package_manifest_no_upload: true,
+        review_decision: {
+          status: 'blocked',
+          no_upload_confirmed: true,
+          manifest_status: 'dry_run_only',
+          readiness_gate: 'blocked',
+          reasons: ['readiness_gate_blocked', 'manifest_denied_files_present'],
+          required_actions: ['configure provider', 'review denied file reasons before provider adapter work'],
+          next_action: 'resolve cloud runner review blockers; do not upload workspace',
+        },
+        adapter_readiness: {
+          status: 'blocked',
+          contract_version: 1,
+          required_inputs: ['provider', 'endpoint', 'workspace_template', 'manual_remote_write_approval'],
+          blocked_reasons: ['review_decision_not_ready', 'manifest_denied_files_present', 'missing_provider'],
+          approval_required: ['workspace_upload', 'remote_execution', 'provider_credentials', 'remote_write'],
+          next_action: 'resolve adapter readiness blockers; do not upload workspace',
+        },
+        approval_preview: {
+          status: 'blocked',
+          preview_only: true,
+          blocked_reasons: ['adapter_readiness_not_ready', 'manifest_denied_files_present', 'missing_provider'],
+          items: [
+            { id: 'workspace_upload', required: true, status: 'required', risk: 'workspace contents may leave the local machine', next_action: 'keep no-upload enabled until manual approval' },
+            { id: 'remote_execution', required: true, status: 'blocked', reason: 'adapter_readiness_not_ready', risk: 'remote provider would execute commands outside the local workspace' },
+            { id: 'provider_credentials', required: true, status: 'blocked', reason: 'provider_credentials_not_ready', risk: 'provider credentials are required but values must never be stored in audit output' },
+          ],
+          next_action: 'resolve approval preview blockers; no approval is saved and upload remains disabled',
+        },
+        manifest: {
+          summary: {
+            status: 'dry_run_only',
+            allowed_files: 2,
+            denied_files: 1,
+            total_bytes: 2048,
+            truncated: false,
+            next_action: 'review denied files before provider setup',
+          },
+          allowed_files: [
+            { path: 'frontend/src/App.tsx', kind: 'source', size: 1024, reason: 'source file' },
+            { path: 'internal/app/web.go', kind: 'source', size: 1024, reason: 'source file' },
+          ],
+          denied_files: [
+            { path: '.env.local', reason: 'sensitive path is excluded' },
+          ],
+        },
         handshake_status: 'unavailable',
         handshake_reason: 'timeout',
         handshake_next_action: 'retry later',
@@ -361,6 +410,17 @@ async function assertRunDetails(page) {
   await expectVisibleText(page, 'timeout')
   await expectVisibleText(page, 'legacy_harness')
   await expectVisibleText(page, 'unavailable')
+  await expectVisibleText(page, 'Cloud manifest')
+  await expectVisibleText(page, 'ALARIC_CLOUD_TOKEN')
+  await expectVisibleText(page, 'dry_run_only')
+  await expectVisibleText(page, 'manifest_denied_files_present')
+  await expectVisibleText(page, 'resolve cloud runner review blockers; do not upload workspace')
+  await expectVisibleText(page, 'resolve adapter readiness blockers; do not upload workspace')
+  await expectVisibleText(page, 'resolve approval preview blockers; no approval is saved and upload remains disabled')
+  await expectVisibleText(page, 'provider_credentials')
+  await expectVisibleText(page, 'remote_execution')
+  await expectVisibleText(page, 'review denied files before provider setup')
+  await expectVisibleText(page, 'sensitive path is excluded')
   await expectVisibleText(page, '证据详情')
   await page.getByRole('button', { name: '文件' }).last().click({ timeout: 10000 })
   await expectVisibleText(page, 'smoke fixture skeleton')
@@ -384,7 +444,7 @@ async function assertReleaseLocalRunnerSmoke(page) {
   assertSingleReleasePost('local-runner-smoke')
 }
 
-async function assertReleaseOptionalSmokes(page) {
+  async function assertReleaseOptionalSmokes(page) {
   step('open release checklist')
   await page.getByRole('button', { name: '工具' }).click({ timeout: 10000 })
   await page.getByRole('button', { name: '诊断' }).click({ timeout: 10000 })
@@ -400,11 +460,22 @@ async function assertReleaseOptionalSmokes(page) {
     description: 'Run optional local browser smoke checks',
   })
 
-  step('assert optional release POST payloads')
-  await expectVisibleText(page, '通过')
-  assertSingleReleasePost('local-runner-smoke')
-  assertSingleReleasePost('frontend-ui-smoke')
-}
+    step('assert optional release POST payloads')
+    await expectVisibleText(page, '通过')
+    await expectVisibleText(page, '复跑计划')
+    await expectVisibleText(page, '复核项')
+    await expectVisibleText(page, 'Cloud manifest')
+    await expectVisibleText(page, 'ALARIC_CLOUD_TOKEN')
+    await expectVisibleText(page, 'manifest_denied_files_present')
+    await expectVisibleText(page, 'review manifest denied reasons and cloud runner metadata before provider adapter work')
+    await expectVisibleText(page, 'resolve adapter readiness blockers; do not upload workspace')
+    await expectVisibleText(page, 'resolve approval preview blockers; no approval is saved and upload remains disabled')
+    await expectVisibleText(page, 'workspace_upload')
+    await expectVisibleText(page, 'remote_execution')
+    await expectVisibleText(page, 'review denied files before provider setup')
+    assertSingleReleasePost('local-runner-smoke')
+    assertSingleReleasePost('frontend-ui-smoke')
+  }
 
 async function runReleaseChecklistRow(page, { title, description }) {
   step(`assert release row ${title}`)
@@ -543,17 +614,37 @@ function releaseRun(id, title, description, required, status, summary) {
   }
 }
 
-function releasePreflight(runs) {
-  const failed = runs.filter((run) => run.status === 'failed').map((run) => ({
-    id: run.definition.id,
+  function releasePreflight(runs) {
+    const failed = runs.filter((run) => run.status === 'failed').map((run) => ({
+      id: run.definition.id,
     title: run.definition.title,
     required: run.definition.required,
     status: run.status,
     summary: run.summary,
-  }))
-  const requiredRuns = runs.filter((run) => run.definition.required)
-  const requiredStatus = requiredRuns.some((run) => run.status === 'failed') ? 'failed' : 'passed'
-  const checklistStatus = failed.length > 0 ? 'failed' : runs.some((run) => run.status === 'pending') ? 'pending' : 'passed'
+    }))
+    const reviewItems = [
+      {
+        id: 'local-runner-preflight',
+        title: 'Local runner preflight',
+        required: false,
+        status: 'skipped',
+        reason: 'decision: not ready for default enable',
+        action: '复核本地 runner 是否需要扩大灰度。',
+      },
+      ...failed
+        .filter((run) => !run.required)
+        .map((run) => ({
+          id: run.id,
+          title: run.title,
+          required: false,
+          status: run.status,
+          reason: run.summary,
+          action: '复核该可选项；它不阻断 required preflight。',
+        })),
+    ]
+    const requiredRuns = runs.filter((run) => run.definition.required)
+    const requiredStatus = requiredRuns.some((run) => run.status === 'failed') ? 'failed' : 'passed'
+    const checklistStatus = failed.length > 0 ? 'failed' : runs.some((run) => run.status === 'pending') ? 'pending' : 'passed'
   return {
     overall_status: requiredStatus === 'passed' ? 'ready' : 'blocked',
     checklist_status: checklistStatus,
@@ -574,17 +665,71 @@ function releasePreflight(runs) {
       status: 'not_configured',
       readiness_gate: 'not_configured',
       remote_write: false,
+      required_env: ['ALARIC_CLOUD_TOKEN'],
+      required_env_present: { ALARIC_CLOUD_TOKEN: true },
+      package_manifest_status: 'dry_run_only',
+      package_manifest_no_upload: true,
+      review_decision: {
+        status: 'review',
+        no_upload_confirmed: true,
+        manifest_status: 'dry_run_only',
+        readiness_gate: 'not_configured',
+        reasons: ['cloud_runner_not_configured', 'manifest_denied_files_present'],
+        required_actions: ['review denied file reasons before provider adapter work'],
+        next_action: 'review manifest denied reasons and cloud runner metadata before provider adapter work',
+      },
+      adapter_readiness: {
+        status: 'blocked',
+        contract_version: 1,
+        required_inputs: ['provider', 'endpoint', 'workspace_template', 'manual_remote_write_approval'],
+        blocked_reasons: ['review_decision_not_ready', 'manifest_denied_files_present'],
+        approval_required: ['workspace_upload', 'remote_execution', 'provider_credentials', 'remote_write'],
+        next_action: 'resolve adapter readiness blockers; do not upload workspace',
+      },
+      approval_preview: {
+        status: 'blocked',
+        preview_only: true,
+        blocked_reasons: ['adapter_readiness_not_ready', 'manifest_denied_files_present'],
+        items: [
+          { id: 'workspace_upload', required: true, status: 'required', risk: 'workspace contents may leave the local machine', next_action: 'keep no-upload enabled until manual approval' },
+          { id: 'remote_execution', required: true, status: 'blocked', reason: 'adapter_readiness_not_ready', risk: 'remote provider would execute commands outside the local workspace' },
+        ],
+        next_action: 'resolve approval preview blockers; no approval is saved and upload remains disabled',
+      },
+      manifest: {
+        summary: {
+          status: 'dry_run_only',
+          allowed_files: 2,
+          denied_files: 1,
+          total_bytes: 2048,
+          truncated: false,
+          next_action: 'review denied files before provider setup',
+        },
+        allowed_files: [
+          { path: 'frontend/src/App.tsx', kind: 'source', size: 1024, reason: 'source file' },
+          { path: 'internal/app/web.go', kind: 'source', size: 1024, reason: 'source file' },
+        ],
+        denied_files: [
+          { path: '.env.local', reason: 'sensitive path is excluded' },
+        ],
+      },
     },
-    secret_scan: {
-      id: 'secret-scan',
-      title: 'Secret scan',
-      required: true,
-      status: 'passed',
-      summary: 'no secrets detected',
-    },
-    recommended_next_action: 'continue local review',
+      secret_scan: {
+        id: 'secret-scan',
+        title: 'Secret scan',
+        required: true,
+        status: 'passed',
+        summary: 'no secrets detected',
+      },
+      rerun_plan: {
+        status: reviewItems.length > 0 ? 'review' : 'ready',
+        priority_order: ['required_failed', 'required_missing', 'secret_scan', 'cloud_runner', 'optional_review'],
+        review_items: reviewItems,
+        next_action: reviewItems.length > 0 ? '先复核 review 项，再决定是否复跑对应检查。' : '可继续发布前最小验收流程。',
+      },
+      recommended_next_action: 'continue local review',
+    }
   }
-}
 
 function sessionResponse(url) {
   const id = url.searchParams.get('id') || SESSION_ID

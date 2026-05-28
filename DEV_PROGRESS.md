@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-29。
-- 当前阶段：v0.3 后续优化 P3 第三十八轮已策划，待执行。
-- 最新完成：`PV03-P3-49 planning`，Trigger history panel 跨文件迁移方案已确定。
+- 当前阶段：v0.3 后续优化 P3 第四十九轮已完成。
+- 最新完成：`PV03-P3-60A-D`，Cloud runner no-upload provider handshake 已在 Release preflight 严格 gate 下接入，并保持只记录 required env 变量名、布尔存在状态和脱敏握手结果。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：`PV03-P3-49A-C Trigger history panel file extraction` 待执行。
-- 下一步建议：先执行 `PV03-P3-49A`，新增 `TriggerHistoryPanel.tsx` 并迁移 trigger history 面板与预览块。
+- 当前剩余：没有已规划但未完成的 P3 第四十九轮编号任务；真实 provider adapter、真实上传、远端执行、远端写入、凭据管理 UI 和审批提交仍需后续独立设计。
+- 下一步建议：策划 P3 第五十轮，优先做 cloud runner provider adapter dry-run package contract 或 handshake release health 指标化，继续不扩大真实 provider、上传、远端写入或默认 local runner 范围。
 
 ## 当前计划进度
 
@@ -50,6 +50,437 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-29 - PV03-P3-60A-D Cloud runner no-upload provider handshake with local key metadata
+#### Completed
+- 后端 Release preflight 汇总路径接入 `config.ProbeCloudRunnerHandshake`，普通 capability plan 仍只做本地元信息判断，避免每次规划触网。
+- 新增 `webCloudRunnerPlanWithHandshake` 和握手 gate：仅当 `cloud_runner.enabled=true`、metadata 完整、`required_env` 全部存在、`remote_write=false`、`network_policy` 非 `disabled` 时才发起 no-upload handshake；否则不调用 provider。
+- 保留 `required_env_present` 布尔元数据，只记录 required env 变量名是否存在，不记录环境变量值。
+- Release preflight 的 Cloud manifest review block 新增 provider handshake 展示，显示状态、原因、能力摘要和 next action，并明确 handshake 不代表批准上传或远端执行。
+- API 级测试覆盖 handshake ready、缺 required env 不触网、`auth_missing`、`capacity_unavailable` 和 `invalid_response`。
+#### Verification
+- `go test -count=1 ./internal/app -run "TestHandleReleaseChecklistGetPreflightCloudHandshake|TestHandleReleaseChecklistGetPreflightCloudBlocked|TestWebReleasePreflightSummaryIncludesHandshakeAudit|TestWebCloudRunnerPlanAuditIncludesRequiredEnvPresence"`
+- `go test -count=1 ./internal/config ./internal/app -run "Test.*CloudRunner.*Handshake|Test.*CloudRunner|TestWebReleasePreflight|TestWebAuditExport|TestBuildWebCapabilityPlanAddsCloudRunnerDryRunReady|TestWebCloudRunnerPlanAuditIncludesRequiredEnvPresence|TestHandleReleaseChecklistGetPreflightCloudHandshake"`
+- `npm run smoke:run-details-data`
+- `npm run lint`
+- `npm run smoke:run-details`
+- `npm run smoke:release-optional`
+- `npm run build`
+- `git diff --check` 仅输出既有 LF/CRLF 换行提示，未发现 whitespace error。
+- 新增/改动文件敏感信息扫描：未发现真实 API key、Bearer token、密码或 private value；仅命中安全策略文案、翻译 key、cookie 处理代码和测试占位值。
+#### Current position
+- P3 第四十九轮 `PV03-P3-60A-D` 已完成。
+- 当前没有已规划但未完成的 P3 第四十九轮编号任务。
+- 下一步建议策划 P3 第五十轮，继续保持 no-upload、no remote write、不接真实 provider adapter 的边界。
+#### Secret handling
+- 本轮只记录 required env 变量名、布尔存在状态和脱敏 handshake 摘要；测试值仅为本地占位符，未写入真实 API key、token、cookie、Bearer value、密码、private value、文件内容或完整命令输出。
+
+### 2026-05-29 - PV03-P3-60A/B partial Cloud runner required env presence metadata
+#### Completed
+- 后端 `webCloudRunnerPlan` 新增 `required_env_present`，只记录 required env 变量名到布尔值的映射，不记录环境变量值。
+- `webCloudRunnerPlanAuditMap` 和 `webCloudRunnerPlanAuditFromAny` 输出并清洗 `required_env_present`，用于审计、final report、release preflight 和 Run Details 消费。
+- 增加后端测试，覆盖本机环境变量存在时只输出布尔元数据，并确认不会泄露测试环境变量值。
+- Run Details Cloud manifest 区域展示 required env presence；Release preflight Cloud manifest review block 同步展示变量名和存在/缺失状态。
+- 扩展前端类型、i18n、run-details data smoke fixture 和 browser smoke fixture，覆盖 `ALARIC_CLOUD_TOKEN` 作为脱敏变量名可见。
+#### Verification
+- `go test -count=1 ./internal/config ./internal/app -run "Test.*CloudRunner.*Handshake|Test.*CloudRunner|TestWebReleasePreflight|TestWebAuditExport|TestBuildWebCapabilityPlanAddsCloudRunnerDryRunReady|TestWebCloudRunnerPlanAuditIncludesRequiredEnvPresence"`
+- `npm run smoke:run-details-data`
+- `npm run lint`
+- `npm run smoke:run-details`
+- `npm run smoke:release-optional`
+- `npm run build`
+#### Current position
+- P3 第四十九轮已开始执行，但 `PV03-P3-60A-D` 尚未完全完成。
+- 已完成 key-local-only 元数据展示切片；尚未把真实 provider handshake 网络探测接入 Web 运行路径。
+- 下一步建议继续做 no-upload handshake probe 的明确触发条件和 UI 展示，不上传代码、不远端执行、不保存 key。
+#### Secret handling
+- 本轮只记录 required env 变量名和布尔存在状态；测试值仅为本地占位符，未写入真实 API key、token、cookie、Bearer value、密码、private value、文件内容或完整命令输出。
+
+### 2026-05-29 - PV03-P3-60 planning
+#### Completed
+- 新增 `docs/P3_FORTY_NINTH_ROUND_DESIGN.md`，把下一阶段定义为 `PV03-P3-60A-D Cloud runner no-upload provider handshake with local key metadata`。
+- 选择 no-upload provider handshake 作为第四十九轮主题：允许开始利用用户本机 key 参与只读握手，但仓库、文档、日志和 fixture 只记录环境变量名、布尔存在状态和脱敏结果。
+- 明确本轮作用：验证 provider endpoint 是否可识别、handshake 协议是否可解析、能力枚举是否满足，以及 auth / capacity / timeout / invalid_response 等分类是否稳定。
+- 明确安全边界：不上传代码，不创建远端 package，不执行远端任务，不保存审批确认，不保存 key 值，不把 handshake ready 解释为远端执行许可。
+- 更新文档索引和当前进度，把 P3 第四十九轮作为当前计划入口。
+#### Verification
+- 文档规划阶段尚未执行代码迁移；下一步实现后需运行 Go focused tests、前端 smoke、lint、build、`git diff --check` 和敏感信息扫描。
+#### Current position
+- P3 第四十九轮已完成策划，代码迁移尚未执行。
+- 下一步建议执行 `PV03-P3-60A`：复核并接入 handshake execution gate，保证 readiness gate 不 ready 时不触网，required env 存在时也只做 no-upload 只读握手。
+#### Secret handling
+- 本轮只策划本机 key 元数据握手和中文文档；不读取、记录或提交真实 API key、token、cookie、Bearer value、密码、private value、文件内容或完整命令输出。
+
+### 2026-05-29 - PV03-P3-59A-D Cloud runner provider adapter approval preview
+#### Completed
+- 后端新增 `cloud_runner.approval_preview`，包含 `status`、`preview_only`、`items`、`blocked_reasons` 和 `next_action`，并随 cloud runner audit map、final report、release preflight 与 audit export 一起输出。
+- 实现 approval preview deny-by-default 规则：adapter readiness 不是 `ready_for_adapter_design`、manifest 缺失、no-upload 未确认、provider metadata / required env 不完整或 `remote_write=true` 时，预览保持 `blocked`。
+- approval items 固定覆盖 `workspace_upload`、`provider_credentials`、`remote_execution`、`remote_write` 和 `cost_and_quota`，每项记录 required、status、reason、risk 和 next action；该结构只表达人工审批预览，不保存确认结果。
+- Run Details 的 delivery summary 和 Cloud manifest 区域新增 approval preview 摘要；Release preflight 的 Cloud manifest review block 同步展示 preview-only、审批项、阻断原因和下一步建议。
+- 扩展前端类型、i18n、run-details data smoke fixture 和 browser smoke fixture，覆盖 approval preview 在 Run Details 与 Release preflight 中的可见性。
+- 保持本轮 preview-only：未新增 provider adapter、真实审批提交、上传、远端包创建、远端执行、远端写入或真实 provider 调用路径。
+#### Verification
+- `go test -count=1 ./internal/app -run "TestWebCloudRunner|Test.*CloudRunner|Test.*Package.*Manifest|TestWebReleasePreflight|TestWebAuditExport"`
+- `npm run smoke:run-details-data`
+- `npm run lint`
+- `npm run smoke:run-details`
+- `npm run smoke:release-optional`
+- `npm run build`
+#### Current position
+- P3 第四十八轮 `PV03-P3-59A-D` 已全部完成。
+- 当前没有已策划但未完成的 P3 第四十八轮编号任务。
+- 下一步建议策划 P3 第四十九轮：优先做 approval preview compatibility hardening 或 provider adapter contract fixture matrix，只验证兼容与降级边界，不扩大真实 provider、上传、远端写入或默认 local runner 范围。
+#### Secret handling
+- 本轮只新增结构化状态、审批项、风险说明、下一步建议和脱敏 fixture；未读取真实会话数据库，不运行真实 provider，不执行远端写入，不记录真实 API key、token、cookie、Bearer value、密码、private value、文件内容或完整命令输出。
+
+### 2026-05-29 - PV03-P3-59 planning
+#### Completed
+- 新增 `docs/P3_FORTY_EIGHTH_ROUND_DESIGN.md`，把下一阶段定义为 `PV03-P3-59A-D Cloud runner provider adapter approval preview`。
+- 选择 provider adapter approval preview 作为第四十八轮主题，明确它不是真实审批提交、不是 provider adapter、不是上传能力、不是远端执行能力，而是进入真实 adapter 前的只读人工审批预览。
+- 明确本轮作用：把未来真实 provider adapter 涉及的 `workspace_upload`、`provider_credentials`、`remote_execution`、`remote_write`、`cost_and_quota` 等高风险确认项提前建模，便于用户复核。
+- 明确 deny-by-default 规则：adapter readiness 缺失或不是 `ready_for_adapter_design` 时，approval preview 必须 blocked；所有项满足只读预览条件时，也只到 `ready_for_manual_approval`，不代表已经批准。
+- 更新统一 backlog、长期复盘、文档索引和当前进度，把第四十八轮作为当前计划入口。
+#### Verification
+- `git diff --check`
+- 新增/改动文档敏感信息扫描：未发现真实 API key、token、cookie、Bearer value、密码或 private value。
+#### Current position
+- P3 第四十八轮已完成策划，代码迁移尚未执行。
+- 下一步建议执行 `PV03-P3-59A`：定义 `cloud_runner.approval_preview` schema、preview_only、approval items、blocked reasons 和 next action 字段。
+#### Secret handling
+- 本轮只策划 provider adapter approval preview 和中文文档；不读取真实会话数据库，不运行真实 provider，不执行远端写入，不记录真实 API key、token、cookie、Bearer value、private value、文件内容或完整命令输出。
+
+### 2026-05-29 - PV03-P3-58A-D Cloud runner provider adapter readiness contract
+#### Completed
+- 后端新增 `cloud_runner.adapter_readiness`，包含 `status`、`contract_version`、`required_inputs`、`blocked_reasons`、`approval_required` 和 `next_action`，并随 cloud runner audit map、final report、release preflight 与 audit export 一起输出。
+- 实现 adapter readiness deny-by-default 聚合规则：review decision 不 ready、manifest 缺失、manifest 非 dry-run、no-upload 未确认、remote_write、denied files 非空或 provider metadata 缺失时进入 blocked / review，不表达为可上传或可远端执行。
+- Run Details 的 delivery summary 和 Cloud manifest 卡片新增 adapter readiness 摘要；Release preflight 的 Cloud manifest review block 同步展示 adapter 准入状态、阻断原因、审批要求和下一步。
+- 扩展前端类型、i18n 文案、run-details data smoke fixture 和 browser smoke fixture，覆盖 adapter readiness 在 Run Details 与 Release preflight 的可见性。
+- 保持本轮 contract-only：未新增 provider adapter、上传、远端包创建、远端执行或真实 provider 调用路径。
+#### Verification
+- `go test -count=1 ./internal/app -run "TestWebCloudRunner|Test.*CloudRunner|Test.*Package.*Manifest|TestWebReleasePreflight|TestWebAuditExport"`
+- `npm run smoke:run-details-data`
+- `npm run lint`
+- `npm run smoke:run-details`
+- `npm run smoke:release-optional`
+- `npm run build`
+- `git diff --check`
+- 新增/改动文件敏感信息扫描：仅命中安全策略文案、翻译 key、测试假值和拒绝规则，未发现真实 API key、token、cookie、Bearer value、密码或 private value。
+#### Current position
+- P3 第四十七轮 `PV03-P3-58A-D` 已全部完成。
+- 当前没有已策划但未完成的 P3 第四十七轮编号任务。
+- 下一步建议策划 P3 第四十八轮，先复核 provider adapter 人工审批链路预览或 adapter readiness 兼容降级边界，不扩大真实 provider、上传、远端写入或默认 local runner 范围。
+#### Secret handling
+- 本轮只新增结构化状态、原因、审批要求、动作建议和脱敏 fixture；未读取真实会话数据库，不运行真实 provider，不执行远端写入，不记录真实 API key、token、cookie、Bearer value、密码、private value、文件内容或完整命令输出。
+
+### 2026-05-29 - PV03-P3-58 planning
+#### Completed
+- 新增 `docs/P3_FORTY_SEVENTH_ROUND_DESIGN.md`，把下一阶段定义为 `PV03-P3-58A-D Cloud runner provider adapter readiness contract`。
+- 选择 provider adapter readiness contract 作为第四十七轮主题，明确它不是 provider adapter 实现、不是上传能力、不是远端执行能力，而是进入真实 adapter 开发前的只读准入契约。
+- 明确本轮作用：把 review decision 之后仍需满足的 required inputs、blocked reasons、approval required 和 next action 固化为稳定 schema，避免未来接真实 provider 时临时发明接口或跳过人工审批。
+- 明确 deny-by-default 规则：review decision 不 ready、manifest 缺失、no-upload 未确认、remote_write 为 true、denied files 非空或 provider metadata 缺失时，adapter readiness 不能表达为可上传或可远端执行。
+- 更新统一 backlog、长期复盘、文档索引和当前进度，把第四十七轮作为当前计划入口。
+#### Verification
+- `git diff --check`
+- 新增/改动文档敏感信息扫描：未发现真实 API key、token、cookie、Bearer value、密码或 private value。
+#### Current position
+- P3 第四十七轮已完成策划，代码迁移尚未执行。
+- 下一步建议执行 `PV03-P3-58A`：定义 `cloud_runner.adapter_readiness` schema、contract version、required inputs、blocked reasons 和 approval required 字段。
+#### Secret handling
+- 本轮只策划 provider adapter readiness contract 和中文文档；不读取真实会话数据库，不运行真实 provider，不执行远端写入，不记录真实 API key、token、cookie、Bearer value、private value、文件内容或完整命令输出。
+
+### 2026-05-29 - PV03-P3-57A-D Cloud runner review decision gate
+#### Completed
+- 后端新增 `cloud_runner.review_decision`，包含 `status`、`no_upload_confirmed`、`manifest_status`、`readiness_gate`、`reasons`、`required_actions` 和 `next_action`，并随 cloud runner audit map、final report、release preflight 与 audit export 一起输出。
+- 实现 deny-by-default 聚合规则：manifest 缺失、remote_write、readiness gate blocked、未配置、no-upload 未确认、非 dry-run manifest 或存在 denied files 时进入 blocked / review，不表达为可上传或可远端执行。
+- Run Details 的 delivery summary 和 Cloud manifest 卡片新增 review decision 摘要；Release preflight 的 Cloud manifest review block 同步展示复核状态、no-upload 确认、原因和必需动作。
+- 扩展前端类型、i18n 文案、run-details data smoke fixture 和 browser smoke fixture，覆盖 review decision 在 Run Details 与 Release preflight 的可见性。
+- 保持本轮 decision-only：未新增 provider adapter、上传、远端包创建、远端执行或真实 provider 调用路径。
+#### Verification
+- `go test -count=1 ./internal/app -run "TestWebCloudRunner|Test.*CloudRunner|Test.*Package.*Manifest|TestWebReleasePreflight|TestWebAuditExport"`
+- `npm run smoke:run-details-data`
+- `npm run lint`
+- `npm run smoke:run-details`
+- `npm run smoke:release-optional`
+- `npm run build`
+- `git diff --check`（仅既有 LF/CRLF 提示）
+- 新增/改动文件敏感信息扫描：仅命中安全策略文案、翻译 key、测试假值和拒绝规则，未发现真实 API key、token、cookie、Bearer value、密码或 private value。
+#### Current position
+- P3 第四十六轮 `PV03-P3-57A-D` 已全部完成。
+- 当前没有已策划但未完成的 P3 第四十六轮编号任务。
+- 下一步建议策划 P3 第四十七轮，先复核 cloud runner provider adapter 前置契约或 review decision 兼容降级边界，不扩大真实 provider、上传、远端写入或默认 local runner 范围。
+#### Secret handling
+- 本轮只新增结构化状态、原因、动作建议和脱敏 fixture；未读取真实会话数据库，不运行真实 provider，不执行远端写入，不记录真实 API key、token、cookie、Bearer value、密码、private value、文件内容或完整命令输出。
+
+### 2026-05-29 - PV03-P3-57 planning
+#### Completed
+- 新增 `docs/P3_FORTY_SIXTH_ROUND_DESIGN.md`，把下一阶段定义为 `PV03-P3-57A-D Cloud runner review decision gate`。
+- 选择 cloud runner review decision gate 作为第四十六轮主题，明确它不是 provider adapter、不是上传能力、不是远端执行能力，而是 manifest 可见之后的结构化复核门禁。
+- 明确本轮作用：把 manifest status、no-upload、denied files、readiness gate、blocked reasons 和 next action 聚合成 review decision，避免后续真实 provider 接入时跳过人工判断。
+- 明确 deny-by-default 规则：manifest 缺失、no-upload 不为 true、denied files 非空或 readiness gate blocked 时，decision 不能表达为可上传或可远端执行。
+- 更新统一 backlog、长期复盘、文档索引和当前进度，把第四十六轮作为当前计划入口。
+#### Verification
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+#### Current position
+- P3 第四十六轮已完成策划，代码迁移尚未执行。
+- 下一步建议执行 `PV03-P3-57A`：定义 `cloud_runner.review_decision` schema、状态枚举、原因数组和 no-upload 确认字段。
+#### Secret handling
+- 本轮只策划 cloud runner review decision gate 和中文文档；不读取真实会话数据库，不运行真实 provider，不执行远端写入，不记录真实 API key、token、cookie、Bearer value、private value、文件内容或完整命令输出。
+### 2026-05-29 - PV03-P3-56A-D Cloud runner manifest review surface
+#### Completed
+- 前端 Run Details 新增 Cloud manifest 复盘区，展示 `package_manifest_status`、no-upload 结论、allowed / denied 计数、总大小、截断状态、next action 和最多 3 条 denied reason。
+- Release preflight 新增 Cloud manifest review block，复用既有 `cloud_runner.manifest.summary`，明确该结果仅为 dry-run 预览，不上传代码、不执行远端任务。
+- Delivery summary 补充 `cloud_manifest_status`，让审计下载前的摘要也能直接看到 manifest 状态。
+- 扩展前端类型、run details 数据 smoke fixture 和 release optional smoke fixture，覆盖 manifest 存在、denied file 非空和 no-upload 字段消费。
+- 保持后端 P3-55 manifest 契约不变，本轮只消费已有审计字段，不新增 provider 连接、上传、远端写入或文件内容展示。
+#### Verification
+- `npm run smoke:run-details-data`
+- `npm run lint`
+- `npm run smoke:run-details`
+- `npm run smoke:release-optional`
+- `npm run build`
+- `go test -count=1 ./internal/app -run "TestWebAuditExport|Test.*CloudRunner"`
+#### Current position
+- P3 第四十五轮 `PV03-P3-56A-D` 已全部完成。
+- 当前统一 backlog 中没有已规划但未完成的 P3 第四十五轮编号任务。
+- 下一步建议策划 P3 第四十六轮，优先选择仍不扩大真实 provider、远端写入或默认 local runner 范围的小切片。
+#### Secret handling
+- 本轮只新增脱敏 fixture 路径、manifest 计数、拒绝原因和 dry-run 文案；未写入真实 API key、token、cookie、Bearer value、密码、private value、文件内容或完整命令输出。
+
+### 2026-05-29 - PV03-P3-56 planning
+#### Completed
+- 新增 `docs/P3_FORTY_FIFTH_ROUND_DESIGN.md`，把下一阶段定义为 `PV03-P3-56A-D Cloud runner manifest review surface`。
+- 选择 cloud runner manifest 前端复盘可见性作为第四十五轮主题，但明确不接真实 cloud provider、不上传代码、不执行远端写入。
+- 明确本轮作用：让 Run Details、Release preflight 和 audit export fixture 更直接消费 dry-run manifest 摘要，降低“后端有证据但用户难复核”的成本。
+- 明确安全边界：只展示 manifest status、no-upload、allowed / denied 计数、拒绝原因和 next action，不展示文件内容、完整目录树、真实凭据或完整命令输出。
+- 更新统一 backlog、长期复盘、文档索引和当前进度，把第四十五轮作为当前计划入口。
+#### Verification
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+#### Current position
+- P3 第四十五轮已完成策划，代码迁移尚未执行。
+- 下一步建议执行 `PV03-P3-56A`：在 Run Details 中展示 cloud runner manifest dry-run 摘要和 no-upload 结论。
+#### Secret handling
+- 本轮只策划 cloud runner manifest 前端复盘可见性和中文文档；不读取真实会话数据库，不运行真实 provider，不执行远端写入，不记录真实 API key、token、cookie、Bearer value、private value、文件内容或完整命令输出。
+
+### 2026-05-29 - PV03-P3-55A-D Cloud runner dry-run package contract
+#### Completed
+- 新增 `internal/app/web_cloud_runner_manifest.go`，定义 cloud runner dry-run package manifest schema，包含 workspace summary、allowed files、denied files、validation commands、policy snapshot、limits 和 summary。
+- manifest 生成只记录路径、大小、类型和拒绝原因，不读取或保存文件内容；`.env`、密钥、数据库、secret / token / credential 路径、超大文件和排除目录均进入 denied summary。
+- cloud runner audit map 新增 `manifest` 摘要、`package_manifest_status=dry_run_only` 和 `package_manifest_no_upload=true`，final report、release preflight 和 audit export 可复盘该状态。
+- 新增 `internal/app/web_cloud_runner_manifest_test.go`，用脱敏 fixture 覆盖敏感文件拒绝、manifest no-upload 审计和 audit export delivery summary。
+- 更新 `docs/CLOUD_RUNNER_ADAPTER_CONTRACT.md`、第四十四轮执行设计、统一 backlog、长期复盘和当前进度，标记 `PV03-P3-55A-D` 完成。
+#### Verification
+- `go test -count=1 ./internal/app -run "TestWebCloudRunner|Test.*CloudRunner|Test.*Package.*Manifest|TestWebReleasePreflight|TestWebAuditExport"`
+#### Current position
+- P3 第四十四轮 `PV03-P3-55A-D` 已全部完成。
+- 当前统一 backlog 中没有已规划但未完成的 P3 第四十四轮编号任务。
+- 下一步建议策划 P3 第四十五轮，仍不接真实 provider、不上传代码、不执行远端写入。
+#### Secret handling
+- 本轮只生成 dry-run manifest 摘要和脱敏 fixture；未读取真实会话数据库，不运行真实 provider，不执行远端写入，不记录真实 API key、token、cookie、Bearer value、private value、`.env` 内容或完整命令输出。
+
+### 2026-05-29 - PV03-P3-55 planning
+#### Completed
+- 新增 `docs/P3_FORTY_FOURTH_ROUND_DESIGN.md`，把下一阶段定义为 `PV03-P3-55A-D Cloud runner dry-run package contract`。
+- 选择 cloud runner provider adapter 接入前的 dry-run package contract 作为第四十四轮主题，但明确 no-upload、no remote write、不接真实 cloud provider。
+- 明确本轮作用：先定义本地 dry-run manifest、禁止内容、审计字段和 blocked reason，避免未来真实 provider adapter 临时发明上传格式或误带敏感内容。
+- 明确安全边界：不上传代码，不创建远端包，不执行远端任务，不记录真实 API key、token、cookie、Bearer value、private value、`.env` 内容或完整命令输出。
+- 更新统一 backlog、长期复盘、文档索引和当前进度，把第四十四轮作为当前计划入口。
+#### Verification
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+#### Current position
+- P3 第四十四轮已完成策划，代码迁移尚未执行。
+- 下一步建议执行 `PV03-P3-55A`：定义 cloud runner dry-run package manifest schema、deny-by-default 规则和审计摘要边界。
+#### Secret handling
+- 本轮只策划 cloud runner dry-run package contract 和中文文档；不读取真实会话数据库，不运行真实 provider，不执行远端写入，不记录真实 API key、token、cookie、Bearer value、private value、`.env` 内容或完整命令输出。
+
+### 2026-05-29 - PV03-P3-54A-D Local runner gray validation matrix
+#### Completed
+- 新增 `internal/app/web_local_runner_gray_matrix.go`，定义只读 local runner 灰度验收样本矩阵，覆盖 happy path、validation failed、retry resolved、retry failed、artifact missing 和 runner unavailable。
+- 新增 `internal/app/web_local_runner_gray_test.go`，固化矩阵覆盖、local runner prepared -> started -> completed 事件顺序、final report 后追加 validation evidence artifact，以及默认关闭时的 legacy harness fallback 证据。
+- 保持 local runner 默认关闭，不改变普通 Web 任务默认执行路径，不连接真实 cloud provider，不上传代码，不执行远端写入。
+- 复用既有 validation evidence、audit export 和 release preflight rerun plan 链路，确认失败、跳过和 optional review 仍可复盘。
+- 更新第四十三轮执行设计、统一 backlog、长期复盘、local runner 说明和当前进度，标记 `PV03-P3-54A-D` 完成。
+#### Verification
+- `go test -count=1 ./internal/app -run "TestWebLocalRunnerGray|TestWebStartLocalRunnerGray|TestWebStartLocalRunnerDefaultDisabled"`
+- `go test -count=1 ./internal/app -run "Test.*LocalRunner|Test.*Runner.*Event|Test.*Validation|TestWebAuditExport|TestWebReleasePreflight"`
+#### Current position
+- P3 第四十三轮 `PV03-P3-54A-D` 已全部完成。
+- 当前统一 backlog 中没有已规划但未完成的 P3 第四十三轮编号任务。
+- 下一步建议策划 P3 第四十四轮，优先选择一个不扩大真实 provider、远端写入或默认 local runner 范围的小切片。
+#### Secret handling
+- 本轮只新增脱敏测试矩阵和中文文档；未读取真实会话数据库，不运行真实 provider，不执行远端写入，不记录真实 API key、token、cookie、Bearer value、private value 或完整命令输出。
+
+### 2026-05-29 - PV03-P3-54 planning
+#### Completed
+- 新增 `docs/P3_FORTY_THIRD_ROUND_DESIGN.md`，把下一阶段定义为 `PV03-P3-54A-D Local runner gray validation matrix`。
+- 选择 local runner 扩大灰度验收作为第四十三轮主题，但明确不默认启用 local runner，不改变普通 Web 任务默认执行路径。
+- 明确本轮作用：用固定样本矩阵、事件顺序回归、失败回退说明和 Run Details / audit export 复盘证据，判断 local runner 是否具备进一步灰度条件。
+- 明确安全边界：不连接真实 cloud provider，不上传代码，不执行远端写入，不记录真实 API key、token、cookie、Bearer value、private value 或完整命令输出。
+- 更新统一 backlog、文档索引和当前进度，把第四十三轮作为当前计划入口。
+#### Verification
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+#### Current position
+- P3 第四十三轮已完成策划，代码迁移尚未执行。
+- 下一步建议执行 `PV03-P3-54A`：定义 local runner 扩大灰度样本矩阵和验收边界。
+#### Secret handling
+- 本轮只策划 local runner 灰度验收矩阵和中文文档，不读取真实会话数据库，不运行真实 provider，不执行远端写入，不记录真实 API key、token、cookie、Bearer value、private value 或完整命令输出。
+
+### 2026-05-29 - PV03-P3-53A-D Release preflight rerun plan
+#### Completed
+- `webReleasePreflightSummary` 新增 `rerun_plan`，包含 status、priority_order、items、review_items 和 next_action。
+- 后端基于 required pending/missing/failed、secret scan failed、cloud runner blocked、optional failure 和 local runner skipped 生成只读 rerun plan，不自动触发检查。
+- 保持旧 `recommended_next_action` 语义不变，新增复跑建议只进入 `rerun_plan.next_action`。
+- Release 面板 preflight 区新增“复跑计划”展示，区分“优先复跑”和“复核项”，optional failure 不会被误读为 required 阻断。
+- 扩展 release optional smoke fixture，断言页面可见“复跑计划”和“复核项”。
+- 更新第四十二轮执行设计和进度记录，标记 `PV03-P3-53A-D` 完成。
+#### Verification
+- `go test -count=1 ./internal/app -run "TestWebReleasePreflight|TestHandleReleaseChecklist"`
+- `npm run lint`
+- `npm run build`
+- `npm run smoke:release-optional`
+#### Current position
+- P3 第四十二轮 `PV03-P3-53A-D` 已全部完成。
+- 当前统一 backlog 中没有已规划但未完成的编号任务。
+- 下一步建议策划 P3 第四十三轮，先选一个小边界，不扩大真实 provider、远端写入或默认 local runner 范围。
+#### Secret handling
+- 本轮只生成和展示 release preflight 复跑建议；未读取真实会话数据库，不运行真实 provider，不执行远端写入，不记录真实 API key、token、cookie、Bearer value、private value 或完整命令输出。
+
+### 2026-05-29 - PV03-P3-53 planning
+#### Completed
+- 新增 `docs/P3_FORTY_SECOND_ROUND_DESIGN.md`，把下一阶段定义为 `PV03-P3-53A-D Release preflight rerun plan`。
+- 选择 release preflight 可复跑性作为第四十二轮主题，不继续扩大真实 provider、远端写入或默认 local runner 范围。
+- 明确本轮作用：在现有 preflight summary 上新增结构化 rerun plan，让用户知道下一次该复跑哪些 check、为什么复跑、哪些 optional 只需复核。
+- 明确安全边界：只保存 check id、title、status、required、reason、action 等白名单字段；不保存完整命令输出、日志或真实凭据。
+- 更新统一 backlog、文档索引和当前进度，把第四十二轮作为当前计划入口。
+#### Verification
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+#### Current position
+- P3 第四十二轮已完成策划，代码迁移尚未执行。
+- 下一步建议执行 `PV03-P3-53A`：定义 `preflight.rerun_plan` schema、优先级顺序、阻断项和 optional review 项边界。
+#### Secret handling
+- 本轮只策划 release preflight 可复跑性和中文文档，不读取真实会话数据库，不运行真实 provider，不执行远端写入，不记录真实 API key、token、cookie、Bearer value、private value 或完整命令输出。
+
+### 2026-05-29 - PV03-P3-52A-D Validation evidence summary
+#### Completed
+- 新增 `internal/app/web_run_validation.go`，从 validation strategy、`task_run.validating`、`validation_summary` 等现有事件聚合 `validation_evidence` run artifact。
+- `appendFinalReport` 收口后追加 `artifact_type=validation_evidence`，记录 recommended、executed、skipped、status、summary 和 next_action，不新增 shell 调用或远端写入。
+- audit export 新增 `validation_evidence` 白名单导出，只导出 id、title、status、command、summary、reason、source 和 next_action 等安全字段。
+- 前端 Run Details 新增 `RunValidationEvidence` 展示区，展示验证证据状态、摘要、下一步、已执行、已跳过和建议验证项。
+- 扩展 `runDetailsData` 类型和 smoke，确认 `validation_evidence` artifact 能聚合到对应 run。
+- 更新第四十一轮执行设计和进度记录，标记 `PV03-P3-52A-D` 完成。
+#### Verification
+- `go test -count=1 ./internal/app -run "TestWebRunValidationEvidence|TestHandleStart.*Validation|TestWebAuditExport"`
+- `npm run smoke:run-details-data`
+- `npm run lint`
+- `npm run build`
+- `npm run smoke:run-details`
+#### Current position
+- P3 第四十一轮 `PV03-P3-52A-D` 已全部完成。
+- 当前统一 backlog 中没有已规划但未完成的编号任务。
+- 下一步建议策划 P3 第四十二轮，先选一个小边界，不扩大真实 provider、远端写入或默认重型验证范围。
+#### Secret handling
+- 本轮只聚合和展示验证证据摘要；未读取真实会话数据库，不运行真实 provider，不执行远端写入，不记录真实 API key、token、cookie、Bearer value、private value 或完整命令输出。
+
+### 2026-05-29 - PV03-P3-52 planning
+#### Completed
+- 新增 `docs/P3_FORTY_FIRST_ROUND_DESIGN.md`，把下一阶段定义为 `PV03-P3-52A-D Validation evidence summary`。
+- 选择“验证命令证据收敛”作为第四十一轮主题，不继续重复 unified diff artifact，也不接入真实 cloud runner。
+- 明确本轮作用：把建议验证、实际执行、跳过原因和下一步动作聚合为单次运行证据，降低 Run Details 和 audit export 的复盘成本。
+- 明确安全边界：只保存检查 id、title、status、command、summary、reason、source 和 next action 等白名单字段；不保存完整 stdout/stderr，不记录真实凭据。
+- 更新统一 backlog、长期复盘、文档索引和当前进度，把第四十一轮作为当前计划入口。
+#### Verification
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+#### Current position
+- P3 第四十一轮已完成策划，代码迁移尚未执行。
+- 下一步建议执行 `PV03-P3-52A`：定义 `validation_evidence` artifact schema、状态聚合、跳过原因和安全导出边界。
+#### Secret handling
+- 本轮只策划验证证据摘要和中文文档，不读取真实会话数据库，不运行真实 provider，不执行远端写入，不记录真实 API key、token、cookie、Bearer value、private value 或完整命令输出。
+
+### 2026-05-29 - PV03-P3-51A-D Per-run unified diff artifact closeout
+#### Completed
+- 复核 `internal/app/web_run_diff.go`，确认已存在 `unified_diff` run artifact 安全构建链路：schema、路径过滤、`.env`/`secret` 路径阻断、文件/行数上限、行类型白名单、文本截断和敏感内容脱敏。
+- 复核 `internal/app/web_runtime_events.go`，确认 Web run final report 收口后会同时追加 `diff_summary` 和 `unified_diff` run artifact。
+- 复核 `internal/app/web_audit_export.go` 和相关测试，确认 audit export 已导出安全 `unified_diff` 摘要，并保持 `diff_summary`、`summary.diff_files` 和旧兼容字段不变。
+- 复核前端 Run Details smoke，确认当前展示链路仍可消费包含 `unified_diff` 的脱敏 fixture。
+- 更新第四十轮执行设计、统一 backlog、文档索引和当前进度，把该轮从“待执行”修正为“现有实现复核收口”。
+#### Verification
+- `go test -count=1 ./internal/app -run "TestWebRunUnifiedDiff|TestHandleStartFinalReportIncludesGitSnapshotFiles|TestWebAuditExport"`
+- `npm run smoke:run-details`
+#### Current position
+- `PV03-P3-51A-D` 已完成收口；本轮没有新增代码，只修正计划状态和验证记录。
+- 当前统一 backlog 中没有已规划但未完成的编号任务。
+- 下一步建议策划 P3 第四十一轮，先选一个小边界，不继续重复实现已存在的 unified diff artifact。
+#### Secret handling
+- 本轮只复核源码和脱敏测试 fixture，并更新中文文档；未读取真实会话数据库，不运行真实 provider，不执行远端写入，不记录真实 API key、token、cookie、Bearer value、private value 或完整无上限 diff。
+
+### 2026-05-29 - PV03-P3-51 planning
+#### Completed
+- 新增 `docs/P3_FORTIETH_ROUND_DESIGN.md`，把下一阶段定义为 `PV03-P3-51A-D Per-run unified diff artifact`。
+- 根据 `P3_LONG_TERM_REVIEW.md` 的推荐路线，选择任务证据链增强，而不是继续拆普通 event list 或接入真实 cloud runner。
+- 明确第四十轮目标：先定义 unified diff artifact 安全契约，再实现 run-scoped 持久化，并验证 Run Details / audit export 兼容。
+- 更新统一 backlog 和文档索引，把第四十轮作为当前计划入口，把第三十九轮移动到已完成计划。
+#### Verification
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+#### Current position
+- P3 第四十轮已完成策划，代码迁移尚未执行。
+- 下一步建议执行 `PV03-P3-51A`：定义 per-run unified diff artifact 的 schema、路径过滤、大小限制、脱敏和截断规则。
+#### Secret handling
+- 本轮只策划任务证据链安全契约和中文文档，不读取真实会话数据库，不运行真实 provider，不执行远端写入，不记录真实 API key、token、cookie、Bearer value、private value 或完整 diff。
+
+### 2026-05-29 - PV03-P3-50A-C Run Details data aggregation extraction
+#### Completed
+- 新增 `frontend/src/components/inspector/runDetailsData.ts`，承接 `SessionEvent`、`buildRunDetails`、`asRecord` 和 `stringValue`。
+- 新增 `frontend/scripts/run-details-data-smoke.mjs` 和 `npm run smoke:run-details-data`，用脱敏 fixture 覆盖 run 排序、状态覆盖、timeline、diff summary、unified diff、无关事件和缺失 run id 边界。
+- `EventsTab.tsx` 改为从 `runDetailsData.ts` 导入 Run Details 数据聚合 helper，并清理 Run Details artifact/type imports。
+- 保持普通 event summary、Run Details 展开规则、run 排序、artifact 类型判断和 fallback 文案不变。
+- `EventsTab.tsx` 从 197 行收敛到 144 行，职责保留为事件拉取、trigger 面板编排、Run Details 卡片编排和普通 event list 渲染。
+- 更新 `docs/P3_THIRTY_NINTH_ROUND_DESIGN.md` 和 `docs/POST_V0_3_OPTIMIZATION_PLAN.md`，记录第三十九轮完成状态和下一步建议。
+#### Verification
+- `npm run smoke:run-details-data`
+- `npm run lint`
+- `npm run build`
+#### Current position
+- P3 第三十九轮 `PV03-P3-50A-C` 已全部完成。
+- 下一步建议不要继续拆普通 event list；可以转向 P3 其他长期方向。
+#### Secret handling
+- 本轮只调整前端 Run Details 数据 helper 边界和中文文档，不读取真实会话数据库，不运行真实 provider，不执行远端写入，不记录真实 API key、token、cookie、Bearer value、private value 或完整命令输出。
+
+### 2026-05-29 - PV03-P3-50 planning
+#### Completed
+- 新增 `docs/P3_THIRTY_NINTH_ROUND_DESIGN.md`，把下一阶段定义为 `PV03-P3-50A-C Run Details data aggregation extraction`。
+- 复查 `EventsTab.tsx` 剩余职责，确认下一轮只迁移 Run Details 数据聚合，不拆普通 event list，避免制造小文件噪声。
+- 明确第三十九轮目标：新增 `runDetailsData.ts`，迁移 `SessionEvent`、`buildRunDetails`、`asRecord` 和 `stringValue`，让 `EventsTab.tsx` 继续作为轻量 UI 容器。
+- 更新统一 backlog 和文档索引，把第三十九轮作为当前计划入口，把第三十八轮移动到已完成计划。
+#### Verification
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+#### Current position
+- P3 第三十九轮已完成策划，代码迁移尚未执行。
+- 下一步建议执行 `PV03-P3-50A`：新增 `runDetailsData.ts`，迁移 Run Details 数据聚合逻辑。
+#### Secret handling
+- 本轮只策划前端 Run Details 数据边界和中文文档，不读取真实会话数据库，不运行真实 provider，不执行远端写入，不记录真实 API key、token、cookie、Bearer value、private value 或完整命令输出。
+
+### 2026-05-29 - PV03-P3-49A-C Trigger history panel file extraction
+#### Completed
+- 新增 `frontend/src/components/inspector/TriggerHistoryPanel.tsx`，承接 trigger history 类型、状态标签、next action、payload 摘要、dry-run 预览、确认启动、toast 和 session 切换逻辑。
+- `EventsTab.tsx` 改为导入 `TriggerHistoryPanel` 和 `TriggerHistoryResponse`，清理 trigger-only helper、预览块、启动逻辑和迁移后遗留的无用状态 helper/import。
+- 保持 `/triggers/history` 拉取时机、`/triggers/start` 请求字段、confirm 行为、toast、session 切换和 `onChanged` 刷新逻辑不变。
+- `EventsTab.tsx` 从约 503 行收敛到 197 行，职责保留为 events 拉取、trigger history 拉取、Run Details 数据聚合和普通事件列表渲染。
+- 更新 `docs/P3_THIRTY_EIGHTH_ROUND_DESIGN.md` 和 `docs/POST_V0_3_OPTIMIZATION_PLAN.md`，记录第三十八轮完成状态和下一步建议。
+#### Verification
+- `npm run lint`
+- `npm run build`
+#### Current position
+- P3 第三十八轮 `PV03-P3-49A-C` 已全部完成。
+- 下一步建议复查 `EventsTab.tsx` 剩余 `buildRunDetails` / 普通 event list 是否值得继续抽出；如果没有明显维护压力，可以转向 P3 其他长期方向。
+#### Secret handling
+- 本轮只调整前端 trigger history 组件边界和中文文档，不读取真实触发器数据，不运行真实 provider，不执行远端写入，不记录真实 API key、token、cookie、Bearer value、private value 或完整命令输出。
 
 ### 2026-05-29 - PV03-P3-49 planning
 #### Completed
