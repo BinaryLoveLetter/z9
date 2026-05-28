@@ -1,0 +1,292 @@
+import type { TranslationKey } from '../../i18n'
+import type {
+  BlockedReasonGroup,
+  DeliverySummaryData,
+  EvidenceTabId,
+  FinalReportData,
+  RunDiffSummaryFile,
+  RunTimelineItem,
+  RunUnifiedDiffFile,
+  Translate,
+} from './runDetailsTypes'
+
+export function validationCountsSummary(counts: Record<string, number> | undefined, t: Translate) {
+  if (!counts) return ''
+  const parts = [
+    ['passed', t('status.passed')],
+    ['failed', t('status.failed')],
+    ['running', t('status.running')],
+    ['pending', t('status.pending')],
+    ['skipped', t('status.skipped')],
+  ]
+    .map(([key, label]) => {
+      const value = counts[key]
+      return typeof value === 'number' && value > 0 ? `${label} ${value}` : ''
+    })
+    .filter(Boolean)
+  return parts.join(' / ')
+}
+
+export function retrySummaryText(retryCount: number, reportStatus: string | undefined, validationStatus: string | undefined, t: Translate) {
+  const report = (reportStatus || '').trim().toLowerCase()
+  const validation = (validationStatus || '').trim().toLowerCase()
+  if (report === 'done' && (!validation || validation === 'passed')) {
+    return t('events.retrySummaryResolved').replace('{count}', String(retryCount))
+  }
+  if (report === 'failed' || validation === 'failed') {
+    return t('events.retrySummaryFailed').replace('{count}', String(retryCount))
+  }
+  return t('events.retrySummaryReview').replace('{count}', String(retryCount))
+}
+
+export function evidenceTabOptions(timeline: RunTimelineItem[], files: RunDiffSummaryFile[], diff: RunUnifiedDiffFile[], t: Translate) {
+  const options: Array<{ id: EvidenceTabId; label: string }> = []
+  if (timeline.length > 0) options.push({ id: 'timeline', label: t('events.timeline') })
+  if (files.length > 0) options.push({ id: 'files', label: t('events.files') })
+  if (diff.length > 0) options.push({ id: 'diff', label: t('events.unifiedDiff') })
+  return options
+}
+
+export function fileKindLabel(kind: string | undefined, t: Translate) {
+  switch (kind) {
+    case 'create':
+    case 'created':
+    case 'added':
+      return t('file.kind.create')
+    case 'delete':
+    case 'deleted':
+    case 'removed':
+      return t('file.kind.delete')
+    case 'rename':
+    case 'renamed':
+      return t('file.kind.rename')
+    case 'modify':
+    case 'modified':
+    case 'update':
+    case 'updated':
+      return t('file.kind.modify')
+    default:
+      return kind || t('file.kind.change')
+  }
+}
+
+export function timelineKindLabel(kind: string | undefined, t: Translate) {
+  switch (kind) {
+    case 'tool': return t('events.timeline.tool')
+    case 'tool_result': return t('events.timeline.result')
+    case 'validation_start': return t('events.timeline.validationStart')
+    case 'validation_summary': return t('events.timeline.validation')
+    case 'execution_retry': return t('events.timeline.retry')
+    case 'error': return t('events.timeline.error')
+    case 'abort': return t('events.timeline.abort')
+    default: return kind || t('events.timeline.event')
+  }
+}
+
+export function timelineItemTitle(item: RunTimelineItem) {
+  return item.name || item.summary || item.status || item.test_status || item.kind || ''
+}
+
+export function diffLineColor(type: string | undefined) {
+  switch (type) {
+    case 'add':
+      return 'var(--green)'
+    case 'remove':
+      return 'var(--red)'
+    case 'meta':
+      return 'var(--accent)'
+    default:
+      return 'var(--text2)'
+  }
+}
+
+export function diffLinePrefix(type: string | undefined) {
+  switch (type) {
+    case 'add':
+      return '+ '
+    case 'remove':
+      return '- '
+    default:
+      return ''
+  }
+}
+
+export function runContextGroups(report: FinalReportData | undefined, t: Translate) {
+  if (!report) return []
+  const groups: Array<{ label: string; items: string[] }> = []
+
+  const capabilityItems = Object.entries(report.capability_status || {})
+    .filter(([capability, status]) => capability && status)
+    .slice(0, 4)
+    .map(([capability, status]) => `${capability}: ${status}`)
+  if (capabilityItems.length > 0) groups.push({ label: t('events.capability'), items: capabilityItems })
+
+  const policy = report.policy_snapshot
+  const policyItems = compactStrings([
+    labelValue(t('events.permissionMode'), policy?.permission_mode),
+    labelValue(t('events.sandbox'), policy?.sandbox?.level || policy?.sandbox?.driver),
+    typeof policy?.sandbox?.network_allowed === 'boolean' ? labelValue(t('events.network'), booleanLabel(policy.sandbox.network_allowed, t)) : '',
+    typeof policy?.sandbox?.protect_sensitive === 'boolean' ? labelValue(t('events.protected'), booleanLabel(policy.sandbox.protect_sensitive, t)) : '',
+  ])
+  if (policyItems.length > 0) groups.push({ label: t('events.policy'), items: policyItems })
+
+  const environment = report.runner_environment
+  const dirtyFiles = environment?.repository?.dirty_files
+  const environmentItems = compactStrings([
+    labelValue(t('events.branch'), environment?.repository?.branch),
+    typeof dirtyFiles === 'number' ? labelValue(t('events.dirtyFiles'), String(dirtyFiles)) : '',
+    labelValue(t('events.profile'), environment?.profile?.name || environment?.profile?.id),
+    Array.isArray(environment?.validation) ? labelValue(t('events.validationCommands'), String(environment.validation.length)) : '',
+  ])
+  if (environmentItems.length > 0) groups.push({ label: t('events.environment'), items: environmentItems })
+
+  const runnerPlan = report.runner_plan
+  const runnerItems = compactStrings([
+    labelValue(t('events.runnerMode'), runnerPlan?.execution_mode),
+    labelValue(t('events.runnerKind'), runnerPlan?.target_kind),
+    typeof runnerPlan?.environment_package_version === 'number' ? labelValue(t('events.environmentVersion'), String(runnerPlan.environment_package_version)) : '',
+    labelValue(t('events.fallback'), runnerPlan?.fallback_to),
+    labelValue(t('events.fallbackReason'), runnerPlan?.fallback_reason),
+  ])
+  if (runnerItems.length > 0) groups.push({ label: t('events.runner'), items: runnerItems })
+
+  return groups
+}
+
+export function buildDeliverySummary(report: FinalReportData | undefined, diffSummary: RunDiffSummaryFile[] | undefined, t: Translate): DeliverySummaryData | null {
+  if (!report) return null
+  const validationStatus = report.validation?.status
+  const evidenceStatus = report.evidence_gate?.status
+  const missingEvidence = evidenceGateMissing(report)
+  const runnerMode = report.runner_plan?.execution_mode
+  const cloudRunner = report.cloud_runner
+  const summary: DeliverySummaryData = {
+    overall_status: deliveryOverallStatus(report.status, validationStatus, missingEvidence),
+    validation_status: validationStatus,
+    evidence_status: evidenceStatus,
+    diff_files: diffSummary?.length || report.changed_files?.length || 0,
+    runner_mode: runnerMode,
+    cloud_status: cloudRunner?.status,
+    cloud_readiness_gate: cloudRunner?.readiness_gate,
+    handshake_status: cloudRunner?.handshake_status,
+    handshake_reason: cloudRunner?.handshake_reason,
+    missing_evidence: missingEvidence,
+    blocked_reason_groups: buildBlockedReasonGroups(report, t),
+    recommended_next_action: deliveryNextAction(report.status, validationStatus, missingEvidence, t),
+  }
+  return summary
+}
+
+export function deliveryStatusLabel(status: string | undefined, t: Translate) {
+  switch (status) {
+    case 'ready': return t('events.deliveryReady')
+    case 'blocked': return t('events.deliveryBlocked')
+    case 'review': return t('events.deliveryReview')
+    default: return status || t('status.unknown')
+  }
+}
+
+export function deliveryStatusColor(status: string) {
+  switch (status) {
+    case 'ready': return 'var(--green)'
+    case 'blocked': return 'var(--red)'
+    default: return 'var(--orange)'
+  }
+}
+
+export function remainingText(count: number, key: TranslationKey, t: Translate) {
+  const template = t(key)
+  return template.includes('{count}') ? template.replace('{count}', String(count)) : `${count} ${template}`
+}
+
+function buildBlockedReasonGroups(report: FinalReportData, t: Translate): BlockedReasonGroup[] {
+  const groups: BlockedReasonGroup[] = []
+  const validationItems = validationBlockedReasons(report)
+  if (validationItems.length > 0) groups.push({ id: 'validation', label: t('events.validation'), items: validationItems })
+  const evidenceItems = evidenceGateMissing(report)
+  if (evidenceItems.length > 0) groups.push({ id: 'evidence', label: t('events.evidence'), items: evidenceItems })
+  const runnerItems = compactStrings([report.runner_plan?.fallback_reason || ''])
+  if (runnerItems.length > 0) groups.push({ id: 'runner', label: t('events.runner'), items: runnerItems })
+  const cloud = report.cloud_runner
+  const cloudItems = uniqueDisplayStrings([
+    ...stringArray(cloud?.blocked_reasons),
+    ...stringArray(cloud?.missing),
+    cloud?.readiness_gate === 'blocked' ? cloud?.next_action || '' : '',
+  ])
+  if (cloudItems.length > 0) groups.push({ id: 'cloud', label: t('events.cloud'), items: cloudItems })
+  const handshakeItems = compactStrings([cloud?.handshake_reason || '', cloud?.handshake_message || '', cloud?.handshake_next_action || ''])
+  if (handshakeItems.length > 0) groups.push({ id: 'handshake', label: t('events.handshake'), items: uniqueDisplayStrings(handshakeItems) })
+  return groups
+}
+
+function validationBlockedReasons(report: FinalReportData): string[] {
+  const validation = report.validation
+  if (!validation) return []
+  const status = (validation.status || '').trim().toLowerCase()
+  const items = compactStrings([status === 'failed' || status === 'not_run' || status === 'skipped' ? validation.message || '' : ''])
+  for (const result of validation.results || []) {
+    const resultStatus = (result.status || '').trim().toLowerCase()
+    if (resultStatus !== 'failed' && resultStatus !== 'skipped') continue
+    items.push(compactStrings([result.title || result.id || '', result.summary || '']).join(': '))
+  }
+  return uniqueDisplayStrings(items)
+}
+
+function evidenceGateMissing(report: FinalReportData): string[] {
+  const missing = report.evidence_gate?.missing
+  if (Array.isArray(missing)) {
+    return missing.map((item) => stringValue(item)).filter(Boolean).slice(0, 20)
+  }
+  return []
+}
+
+function stringArray(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return []
+  return raw.map((item) => stringValue(item)).filter(Boolean).slice(0, 20)
+}
+
+function uniqueDisplayStrings(values: string[]) {
+  const seen = new Set<string>()
+  const out: string[] = []
+  for (const raw of values) {
+    const value = raw.trim()
+    if (!value || seen.has(value)) continue
+    seen.add(value)
+    out.push(value)
+  }
+  return out
+}
+
+function deliveryOverallStatus(reportStatus: string | undefined, validationStatus: string | undefined, missingEvidence: string[]) {
+  const report = (reportStatus || '').trim().toLowerCase()
+  const validation = (validationStatus || '').trim().toLowerCase()
+  if (missingEvidence.length > 0 || validation === 'failed' || report === 'failed' || report === 'aborted' || report === 'error') return 'blocked'
+  if (report === 'done' && (!validation || validation === 'passed')) return 'ready'
+  return 'review'
+}
+
+function deliveryNextAction(reportStatus: string | undefined, validationStatus: string | undefined, missingEvidence: string[], t: Translate) {
+  const report = (reportStatus || '').trim().toLowerCase()
+  const validation = (validationStatus || '').trim().toLowerCase()
+  if (missingEvidence.length > 0) return t('events.deliveryNextEvidence')
+  if (validation === 'failed') return t('events.deliveryNextValidationFailed')
+  if (validation === 'not_run' || validation === 'skipped') return t('events.deliveryNextValidationMissing')
+  if (report && report !== 'done') return t('events.deliveryNextRerun')
+  return t('events.deliveryNextReview')
+}
+
+function compactStrings(values: string[]) {
+  return values.filter((value) => value.length > 0)
+}
+
+function labelValue(label: string, value: string | undefined) {
+  return value ? `${label}: ${value}` : ''
+}
+
+function booleanLabel(value: boolean, t: Translate) {
+  return value ? t('common.yes') : t('common.no')
+}
+
+function stringValue(value: unknown) {
+  return typeof value === 'string' ? value : value == null ? '' : String(value)
+}

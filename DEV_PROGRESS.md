@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-29。
-- 当前阶段：v0.3 后续优化 P3 第三十二轮已完成。
-- 最新完成：`PV03-P3-43C docs and progress closeout`，Run Details 共享类型边界整理已收口。
+- 当前阶段：v0.3 后续优化 P3 第三十三轮已完成。
+- 最新完成：`PV03-P3-44C docs and progress closeout`，Run Details 共享 helper 边界整理已收口。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：当前没有已策划但未完成的 P3 第三十二轮编号任务。
-- 下一步建议：整理 Run Details 共享 helper 边界，再决定是否迁移 delivery、validation 或 evidence 组件。
+- 当前剩余：当前没有已策划但未完成的 P3 第三十三轮编号任务。
+- 下一步建议：选择迁移 `RunDeliverySummary`、`RunValidationSummary` 或 `RunEvidenceTabs` 到独立文件。
 
 ## 当前计划进度
 
@@ -50,6 +50,35 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-29 - PV03-P3-44C docs and progress closeout
+#### Completed
+- 新增 `docs/P3_THIRTY_THIRD_ROUND_DESIGN.md`，把第三十三轮收束为 `PV03-P3-44A-C Run Details shared helper boundary`。
+- 更新统一 backlog 和文档索引，记录 P3 第一轮到第三十三轮编号项已完成。
+- 更新当前进度状态，明确当前没有已策划但未完成的 P3 第三十三轮编号任务。
+#### Verification
+- `npm run smoke:run-details`
+- `npm run build`
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+#### Current position
+- P3 第三十三轮 `PV03-P3-44A-C Run Details shared helper boundary` 已全部完成。
+- 下一步建议选择迁移 `RunDeliverySummary`、`RunValidationSummary` 或 `RunEvidenceTabs` 到独立文件。
+#### Secret handling
+- 本轮只调整前端 helper 边界和中文文档，不读取真实会话数据库，不运行真实 provider，不执行远端写入，不记录真实 API key、token、cookie、Bearer value、private value 或完整命令输出。
+
+### 2026-05-29 - PV03-P3-44A-B Run Details shared helper boundary
+#### Completed
+- 新增 `frontend/src/components/inspector/runDetailsHelpers.ts`，承接 Run Details 专用展示和摘要 helper。
+- `EventsTab.tsx` 改为导入 Run Details 专用 helper，保留仍被 trigger/event 使用的 `booleanLabel`、`stringValue` 和 `asRecord`。
+- 保持 validation counts、retry 摘要、evidence tabs、timeline/diff label、context groups 和 delivery summary 计算不变。
+#### Verification
+- `npm run smoke:run-details`
+- `npm run build`
+#### Current position
+- P3 第三十三轮 `PV03-P3-44A-B` 已完成；剩余 `PV03-P3-44C docs and progress closeout` 已在同轮完成。
+#### Secret handling
+- 本轮只使用本地脱敏 Run Details fixture，不读取真实数据库、不运行真实 provider、不记录真实凭据。
 
 ### 2026-05-29 - PV03-P3-43C docs and progress closeout
 #### Completed

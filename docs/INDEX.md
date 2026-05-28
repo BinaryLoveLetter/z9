@@ -10,7 +10,7 @@
 
 - [POST_V0_3_OPTIMIZATION_PLAN](POST_V0_3_OPTIMIZATION_PLAN.md)：v0.3 后续优化统一 backlog，收束测试维护、任务证据、桌面可靠性和长期方向。
 - [P3_LONG_TERM_REVIEW](P3_LONG_TERM_REVIEW.md)：P3 长期方向复盘和后续候选方向。
-- [P3_THIRTY_SECOND_ROUND_DESIGN](P3_THIRTY_SECOND_ROUND_DESIGN.md)：P3 第三十二轮执行设计，Run Details 共享类型边界整理当前收口记录。
+- [P3_THIRTY_THIRD_ROUND_DESIGN](P3_THIRTY_THIRD_ROUND_DESIGN.md)：P3 第三十三轮执行设计，Run Details 共享 helper 边界整理当前收口记录。
 - [ROADMAP](ROADMAP.md)：路线图记录。
 
 ## 已完成计划
@@ -46,6 +46,7 @@
 - [P3_TWENTY_NINTH_ROUND_DESIGN](P3_TWENTY_NINTH_ROUND_DESIGN.md)：P3 第二十九轮执行设计，Run Details 验证摘要组件抽取已完成。
 - [P3_THIRTIETH_ROUND_DESIGN](P3_THIRTIETH_ROUND_DESIGN.md)：P3 第三十轮执行设计，Run Details follow-up 列表组件抽取已完成。
 - [P3_THIRTY_FIRST_ROUND_DESIGN](P3_THIRTY_FIRST_ROUND_DESIGN.md)：P3 第三十一轮执行设计，Run Details follow-up 列表跨文件迁移试点已完成。
+- [P3_THIRTY_SECOND_ROUND_DESIGN](P3_THIRTY_SECOND_ROUND_DESIGN.md)：P3 第三十二轮执行设计，Run Details 共享类型边界整理已完成。
 - [MODULE_DECOMPOSITION_PLAN](MODULE_DECOMPOSITION_PLAN.md)：巨石文件拆分与模块化执行方案，7/7 阶段已完成。
 - [RELEASE_CANDIDATE_ACCEPTANCE_MATRIX](RELEASE_CANDIDATE_ACCEPTANCE_MATRIX.md)：Release Candidate 上线验收矩阵，P0/P1 发布门禁已完成。
 - [NEXT_STAGE_EXECUTION_PLAN](NEXT_STAGE_EXECUTION_PLAN.md)：下一阶段执行方案，任务可视化、项目接入 smoke、发布包验收和桌面人工留档已收口。
