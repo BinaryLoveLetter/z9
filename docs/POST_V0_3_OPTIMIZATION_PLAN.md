@@ -70,7 +70,7 @@ P0 不是新功能，而是后续每轮优化前后的固定约束。
 - `PV03-P2-05` 已完成现场验收：使用当前 GitHub CLI 登录账号在临时私有仓库 `BinaryLoveLetter/alaric-pv03-github-smoke-20260527-055624` 创建隔离 PR，验证 GitHub 状态可用、PR comment intake 可生成本地任务、PR 创建/更新/评论写入路径 dry-run 均不执行远端写入；只记录仓库名和结果，不记录 token。
 
 ## P3：长期方向
-这些方向需要更完整产品设计。第一轮到第五十一轮执行设计已记录在对应 `P3_*_ROUND_DESIGN.md` 文档中，长期方向复盘见 [`P3_LONG_TERM_REVIEW.md`](P3_LONG_TERM_REVIEW.md)。P3 第一轮到第五十一轮编号项已完成，最新完成 `PV03-P3-62A-D Cloud runner provider request envelope contract`。
+这些方向需要更完整产品设计。第一轮到第五十二轮执行设计已记录在对应 `P3_*_ROUND_DESIGN.md` 文档中，长期方向复盘见 [`P3_LONG_TERM_REVIEW.md`](P3_LONG_TERM_REVIEW.md)。P3 第一轮到第五十一轮编号项已完成，当前已策划 `PV03-P3-63A-D Cloud runner provider request envelope fixture matrix`。
 
 | ID | 方向 | 说明 |
 |---|---|---|
@@ -89,4 +89,4 @@ P0 不是新功能，而是后续每轮优化前后的固定约束。
 
 ## 下一步建议
 
-当前统一 backlog 中 P1/P2 项已经收口，P3 第一轮到第五十一轮编号项已完成。第五十一轮执行设计见 [`P3_FIFTY_FIRST_ROUND_DESIGN.md`](P3_FIFTY_FIRST_ROUND_DESIGN.md)，已完成 `PV03-P3-62A-D Cloud runner provider request envelope contract`：未来 provider adapter 的 no-upload 请求信封和审计摘要已进入后端审计、Run Details、Release preflight 和 audit export。下一步建议先策划 P3 第五十二轮，继续保持 no-upload、no remote write、不接真实 provider adapter，并且默认不扩大 local runner 范围。
+当前统一 backlog 中 P1/P2 项已经收口，P3 第一轮到第五十一轮编号项已完成。第五十二轮执行设计见 [`P3_FIFTY_SECOND_ROUND_DESIGN.md`](P3_FIFTY_SECOND_ROUND_DESIGN.md)，建议执行 `PV03-P3-63A-D Cloud runner provider request envelope fixture matrix`：把 provider request envelope 的 ready/review/blocked/not_configured 等状态组合固化为可回归 fixture 和测试矩阵，继续保持 no-upload、no remote write、不接真实 provider adapter，并且默认不扩大 local runner 范围。

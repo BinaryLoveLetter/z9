@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-29。
-- 当前阶段：v0.3 后续优化 P3 第五十一轮已完成。
-- 最新完成：`PV03-P3-62A-D`，Cloud runner provider request envelope contract 已进入后端审计链路、Run Details、Release preflight 和 audit export 摘要。
+- 当前阶段：v0.3 后续优化 P3 第五十二轮已策划，待执行。
+- 最新完成：`PV03-P3-63 planning`，Cloud runner provider request envelope fixture matrix 方案已确定。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：没有已规划但未完成的 P3 第五十一轮编号任务；真实 provider adapter、真实上传、远端执行、远端写入、凭据管理 UI 和审批提交仍需后续独立设计。
-- 下一步建议：策划 P3 第五十二轮，优先考虑 provider request envelope fixture matrix 或 release health 回归复盘增强。
+- 当前剩余：`PV03-P3-63A-D Cloud runner provider request envelope fixture matrix` 待执行；真实 provider adapter、真实上传、远端执行、远端写入、凭据管理 UI 和审批提交仍需后续独立设计。
+- 下一步建议：执行 `PV03-P3-63A`，定义 provider request envelope ready/review/blocked/not_configured fixture matrix。
 
 ## 当前计划进度
 
@@ -50,6 +50,23 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-29 - PV03-P3-63 planning
+#### Completed
+- 新增 `docs/P3_FIFTY_SECOND_ROUND_DESIGN.md`，把第五十二轮定义为 `PV03-P3-63A-D Cloud runner provider request envelope fixture matrix`。
+- 选择 provider request envelope fixture matrix 作为下一阶段主题：先把 ready、review、blocked、not_configured、remote_write_requested、handshake_blocked 和 approval_blocked 等组合固定为可回归样例，不接真实 provider、不上传代码、不远端执行。
+- 明确本轮作用：防止后续 cloud runner、Run Details、Release preflight 或 audit export 改动误把危险状态展示为可执行能力。
+- 明确禁止字段：workspace 内容、Git diff、prompt、messages、shell stdout/stderr、完整 endpoint、上传 URL、远端任务 id、API key、token、cookie、Bearer value、密码、private value 和 env value。
+- 更新文档索引、统一计划、长期复盘和当前进度，把 P3 第五十二轮作为当前计划入口。
+#### Verification
+- `git diff --check` 通过；仅出现工作区 LF/CRLF 提示。
+- 敏感信息扫描通过；仅命中文档中的禁止字段说明，未发现真实 API key、token、cookie、Bearer value、密码或 private value。
+- 文档规划阶段尚未执行代码迁移；下一步实现后需运行 Go focused tests、前端 smoke、lint、build、`git diff --check` 和敏感信息扫描。
+#### Current position
+- P3 第五十二轮已完成策划，代码迁移尚未执行。
+- 下一步建议执行 `PV03-P3-63A`：定义 envelope fixture matrix schema 和最小状态组合。
+#### Secret handling
+- 本轮只策划 no-upload fixture matrix 和中文文档；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码、private value、文件内容或完整命令输出。
 
 ### 2026-05-29 - PV03-P3-62 planning
 #### Completed
