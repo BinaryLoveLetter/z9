@@ -6,8 +6,8 @@
 - 当前阶段：v0.3 后续优化 P3 第五十二轮已策划，待执行。
 - 最新完成：`PV03-P3-63 planning`，Cloud runner provider request envelope fixture matrix 方案已确定。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：`PV03-P3-63A-D Cloud runner provider request envelope fixture matrix` 待执行；真实 provider adapter、真实上传、远端执行、远端写入、凭据管理 UI 和审批提交仍需后续独立设计。
-- 下一步建议：执行 `PV03-P3-63A`，定义 provider request envelope ready/review/blocked/not_configured fixture matrix。
+- 当前剩余：`PV03-P3-63A-D Cloud runner provider request envelope fixture matrix` 待执行；`PV03-P3-64A-D Release health regression review matrix` 已作为后续候选策划；真实 provider adapter、真实上传、远端执行、远端写入、凭据管理 UI 和审批提交仍需后续独立设计。
+- 下一步建议：优先执行 `PV03-P3-63A`，定义 provider request envelope ready/review/blocked/not_configured fixture matrix；P3-63 收口后再进入 `PV03-P3-64A`。
 
 ## 当前计划进度
 
@@ -50,6 +50,23 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-29 - PV03-P3-64 planning
+#### Completed
+- 新增 `docs/P3_FIFTY_THIRD_ROUND_DESIGN.md`，把第五十三轮后续方案定义为 `PV03-P3-64A-D Release health regression review matrix`。
+- 选择 release health regression review matrix 作为 P3-63 后续候选：在 cloud runner fixture matrix 之后，回到发布健康度复盘，把 release preflight、Run Details、audit export、local runner optional smoke、cloud runner no-upload 状态和 secret scan 放进同一张矩阵。
+- 明确本轮作用：降低发布前误判，区分 required failure、optional review、cloud runner review、local runner skipped 和 secret scan failed，避免只看单个 smoke 通过而漏掉交付证据链。
+- 明确安全边界：不接真实 cloud provider，不默认启用 local runner，不触发远端写入，不上传 workspace、diff、文件内容或 provider package，不保存真实 API key、token、cookie、Bearer value、密码、private value 或 env value。
+- 更新文档索引、统一计划、长期复盘和当前进度，把 P3-64 作为 P3-63 之后的后续候选方案。
+#### Verification
+- `git diff --check` 通过；仅出现工作区 LF/CRLF 提示。
+- 敏感信息扫描通过；仅命中文档中的禁止字段说明，未发现真实 API key、token、cookie、Bearer value、密码或 private value。
+- 文档规划阶段尚未执行代码迁移；下一步实现 P3-63 后，再按 P3-64 设计决定是否进入 release health matrix 实现。
+#### Current position
+- P3 第五十二轮 `PV03-P3-63A-D` 仍是当前待执行任务。
+- P3 第五十三轮 `PV03-P3-64A-D` 已完成后续策划，但不应跳过 P3-63 直接执行。
+#### Secret handling
+- 本轮只策划 release health review matrix 和中文文档；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码、private value、文件内容或完整命令输出。
 
 ### 2026-05-29 - PV03-P3-63 planning
 #### Completed
