@@ -8,7 +8,7 @@
 - 最新模块化提交：c790509 refactor: split health inspector panel。
 - 当前剩余：没有已规划但未完成的 P3 第五十三轮编号任务；真实 provider adapter、真实上传、远端执行、远端写入、凭据管理 UI 和审批提交仍需后续独立设计。
 - 下一步建议：不要继续追加 P3 规划，优先按真实用户流程做可用性验收、问题修复和少量高价值体验改进。
-- 最新可用性修复：新增 `npm run smoke:acceptance` 综合可用性回归入口，聚合工作区保存冲突、会话刷新恢复、权限确认、失败恢复和浏览器 smoke；acceptance、lint 和 build 通过。
+- 最新可用性复跑：`npm run smoke:acceptance` 和 `npm run smoke:release-optional` 均通过，工作区、会话恢复、权限确认、失败恢复、基础浏览器 UI 和 release optional UI 路径暂未发现回归。
 
 ## 当前计划进度
 
@@ -51,6 +51,25 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-29 - 发布前最小可用性复跑
+#### Completed
+- 按上一轮建议复跑综合可用性入口和 release optional smoke，确认最近修复链路没有回归。
+- `npm run smoke:acceptance` 覆盖工作区保存冲突重载、会话刷新恢复、权限确认、失败恢复、基础浏览器 UI 和会话恢复浏览器 UI 六个检查。
+- `npm run smoke:release-optional` 覆盖 Release optional smoke 的 UI 选择路径、release health matrix、cloud no-upload review 和 local runner optional review 展示。
+- 本轮未发现需要继续修复的前端可用性回归。
+
+#### Verification
+- `npm run smoke:acceptance`
+- `npm run smoke:release-optional`
+
+#### Current position
+- P3 第五十三轮已完成；当前仍处于产品可用性验收与发布前门禁复测阶段。
+- 当前没有已规划但未完成的 P3 编号任务。
+- 下一步建议进入真实 Web 全链路 smoke：启动嵌入构建后的 `alaric --web`，复核 `/ping`、基础 API、页面加载、会话恢复、工作区预览和 release 面板。
+
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；复跑使用本地脱敏 fixture 和浏览器拦截的 `/api/*` 响应。
 
 ### 2026-05-29 - 综合可用性回归入口
 #### Completed
