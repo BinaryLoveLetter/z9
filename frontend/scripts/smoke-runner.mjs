@@ -63,7 +63,7 @@ const events = [
       run_id: RUN_ID,
       status: 'blocked',
       summary: 'smoke final report',
-      retry_count: 0,
+      retry_count: 1,
       delivery_summary: {
         overall_status: 'blocked',
         validation_status: 'failed',
@@ -351,6 +351,8 @@ async function assertRunDetails(page) {
 
   step('assert run details text')
   await expectVisibleText(page, '交付摘要')
+  await expectVisibleText(page, '自动重试')
+  await expectVisibleText(page, '重试后仍需修复失败验证项')
   await expectVisibleText(page, '阻断原因')
   await expectVisibleText(page, 'validation failed')
   await expectVisibleText(page, 'timeline, diff_summary')

@@ -600,6 +600,32 @@ function RunDetailsCard({ run, sessionId, t, expanded, onToggle }: { run: RunDet
             ))}
           </div>
 
+          {typeof report?.retry_count === 'number' && report.retry_count > 0 && (
+            <div className="rounded p-2 space-y-1.5" style={{ background: 'var(--bg)' }}>
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5" style={{ color: 'var(--text)' }}>
+                  <RotateCcw size={12} />{t('events.retrySummary')}
+                </span>
+                <span className="shrink-0 rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: statusColor(report.status || '') }}>
+                  {statusLabel(report.status || '', t)}
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-1">
+                <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: 'var(--text2)' }}>
+                  {t('events.retryCount')}: {report.retry_count}
+                </span>
+                {validation?.status && (
+                  <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: statusColor(validation.status) }}>
+                    {t('events.validation')}: {validationLabel(validation.status, t)}
+                  </span>
+                )}
+              </div>
+              <div className="rounded px-1.5 py-1 leading-relaxed" style={{ background: 'var(--bg2)', color: 'var(--text2)' }}>
+                {retrySummaryText(report.retry_count, report.status, validation?.status, t)}
+              </div>
+            </div>
+          )}
+
           {contextGroups.length > 0 && (
             <div className="rounded p-2 space-y-1.5" style={{ background: 'var(--bg)' }}>
               <div style={{ color: 'var(--text)' }}>{t('events.context')}</div>
@@ -1034,6 +1060,18 @@ function validationCountsSummary(counts: Record<string, number> | undefined, t: 
     })
     .filter(Boolean)
   return parts.join(' / ')
+}
+
+function retrySummaryText(retryCount: number, reportStatus: string | undefined, validationStatus: string | undefined, t: Translate) {
+  const report = (reportStatus || '').trim().toLowerCase()
+  const validation = (validationStatus || '').trim().toLowerCase()
+  if (report === 'done' && (!validation || validation === 'passed')) {
+    return t('events.retrySummaryResolved').replace('{count}', String(retryCount))
+  }
+  if (report === 'failed' || validation === 'failed') {
+    return t('events.retrySummaryFailed').replace('{count}', String(retryCount))
+  }
+  return t('events.retrySummaryReview').replace('{count}', String(retryCount))
 }
 
 function fileKindLabel(kind: string | undefined, t: Translate) {

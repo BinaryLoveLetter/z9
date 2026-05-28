@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-28。
-- 当前阶段：v0.3 后续优化 P3 第二十二轮已完成。
-- 最新完成：`PV03-P3-33C docs and progress closeout`，local runner retry 后仍失败的持久化测试已收口。
+- 当前阶段：v0.3 后续优化 P3 第二十三轮已完成。
+- 最新完成：`PV03-P3-34C smoke and docs closeout`，Run Details retry 证据聚合展示已收口。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：当前没有已策划但未完成的 P3 第二十二轮编号任务。
-- 下一步建议：把 retry 证据在 Run Details 前端展示中做更明确的状态聚合。
+- 当前剩余：当前没有已策划但未完成的 P3 第二十三轮编号任务。
+- 下一步建议：复盘 Run Details 的信息密度，把 delivery summary、validation、retry、diff 和 timeline 的展示顺序做一次面向真实使用的整理。
 
 ## 当前计划进度
 
@@ -50,6 +50,37 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - PV03-P3-34C smoke and docs closeout
+#### Completed
+- 新增 `docs/P3_TWENTY_THIRD_ROUND_DESIGN.md`，把第二十三轮收束为 `PV03-P3-34A-C Run Details retry summary`。
+- 更新统一 backlog 和文档索引，记录 P3 第一轮到第二十三轮编号项已完成。
+- 更新当前进度状态，明确当前没有已策划但未完成的 P3 第二十三轮编号任务。
+#### Verification
+- `node --check scripts/smoke-runner.mjs`
+- `npm run smoke:run-details`
+- `npm run build`
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+#### Current position
+- P3 第二十三轮 `PV03-P3-34A-C Run Details retry summary` 已全部完成。
+- 下一步建议复盘 Run Details 的信息密度，把 delivery summary、validation、retry、diff 和 timeline 的展示顺序做一次面向真实使用的整理。
+#### Secret handling
+- 本轮只使用本地脱敏 Run Details fixture，不读取真实会话数据库，不运行真实 provider，不执行远端写入，不记录真实 API key、token、cookie、Bearer value、private value 或完整命令输出。
+
+### 2026-05-28 - PV03-P3-34A-B Run Details retry summary
+#### Completed
+- `frontend/src/components/inspector/EventsTab.tsx` 在 Run Details 展开区新增自动重试摘要卡片，展示 retry 次数、最终状态和 validation 状态。
+- 新增中英文 i18n 文案，区分 retry 后验证通过、retry 后仍失败和待复核三类结果。
+- Run Details browser smoke fixture 增加 `retry_count=1`，断言自动重试摘要和失败后续说明可见。
+#### Verification
+- `node --check scripts/smoke-runner.mjs`
+- `npm run smoke:run-details`
+- `npm run build`
+#### Current position
+- P3 第二十三轮 `PV03-P3-34A-B` 已完成；剩余 `PV03-P3-34C smoke and docs closeout` 已在同轮完成。
+#### Secret handling
+- 本轮 fixture 只包含脱敏示例事件和固定验证摘要，不读取真实数据库、不运行真实 provider、不记录真实凭据。
 
 ### 2026-05-28 - PV03-P3-33C docs and progress closeout
 #### Completed
