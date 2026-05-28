@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-29。
-- 当前阶段：v0.3 后续优化 P3 第三十七轮已完成。
-- 最新完成：`PV03-P3-48C docs and progress closeout`，Run Details card 跨文件迁移已收口。
+- 当前阶段：v0.3 后续优化 P3 第三十八轮已策划，待执行。
+- 最新完成：`PV03-P3-49 planning`，Trigger history panel 跨文件迁移方案已确定。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：当前没有已策划但未完成的 P3 第三十七轮编号任务。
-- 下一步建议：复查剩余 trigger 相关 UI 是否值得拆分，或转向其他 P3 方向。
+- 当前剩余：`PV03-P3-49A-C Trigger history panel file extraction` 待执行。
+- 下一步建议：先执行 `PV03-P3-49A`，新增 `TriggerHistoryPanel.tsx` 并迁移 trigger history 面板与预览块。
 
 ## 当前计划进度
 
@@ -50,6 +50,20 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-29 - PV03-P3-49 planning
+#### Completed
+- 新增 `docs/P3_THIRTY_EIGHTH_ROUND_DESIGN.md`，把下一阶段定义为 `PV03-P3-49A-C Trigger history panel file extraction`。
+- 明确第三十八轮目标：把 trigger history 面板、预览块、trigger 专用类型和 helper 从 `EventsTab.tsx` 迁移到独立组件文件。
+- 更新统一 backlog 和文档索引，把第三十八轮作为当前计划入口，把第三十七轮移动到已完成计划。
+#### Verification
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+#### Current position
+- P3 第三十八轮已完成策划，代码迁移尚未执行。
+- 下一步建议执行 `PV03-P3-49A`：新增 `TriggerHistoryPanel.tsx`，迁移 trigger history 类型、面板和预览块。
+#### Secret handling
+- 本轮只策划前端 trigger history 组件边界和中文文档，不读取真实触发器数据，不执行远端写入，不记录真实 API key、token、cookie、Bearer value、private value 或完整命令输出。
 
 ### 2026-05-29 - PV03-P3-48C docs and progress closeout
 #### Completed
