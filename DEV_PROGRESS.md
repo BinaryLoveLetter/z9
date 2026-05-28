@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-29。
-- 当前阶段：v0.3 后续优化 P3 第三十五轮已完成。
-- 最新完成：`PV03-P3-46C docs and progress closeout`，Run Details validation summary 跨文件迁移已收口。
+- 当前阶段：v0.3 后续优化 P3 第三十六轮已完成。
+- 最新完成：`PV03-P3-47C docs and progress closeout`，Run Details evidence tabs 跨文件迁移已收口。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：当前没有已策划但未完成的 P3 第三十五轮编号任务。
-- 下一步建议：迁移 `RunEvidenceTabs` 到独立文件。
+- 当前剩余：当前没有已策划但未完成的 P3 第三十六轮编号任务。
+- 下一步建议：复查 `EventsTab.tsx` 剩余体量，再决定是否继续拆 Run Details card 或转向其他 P3 方向。
 
 ## 当前计划进度
 
@@ -50,6 +50,34 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-29 - PV03-P3-47C docs and progress closeout
+#### Completed
+- 新增 `docs/P3_THIRTY_SIXTH_ROUND_DESIGN.md`，把第三十六轮收束为 `PV03-P3-47A-C Run Details evidence tabs file extraction`。
+- 更新统一 backlog 和文档索引，记录 P3 第一轮到第三十六轮编号项已完成。
+- 更新当前进度状态，明确当前没有已策划但未完成的 P3 第三十六轮编号任务。
+#### Verification
+- `npm run smoke:run-details`
+- `npm run build`
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+#### Current position
+- P3 第三十六轮 `PV03-P3-47A-C Run Details evidence tabs file extraction` 已全部完成。
+- 下一步建议复查 `EventsTab.tsx` 剩余体量，再决定是否继续拆 Run Details card 或转向其他 P3 方向。
+#### Secret handling
+- 本轮只调整前端 Run Details 组件边界和中文文档，不读取真实会话数据库，不运行真实 provider，不执行远端写入，不记录真实 API key、token、cookie、Bearer value、private value 或完整命令输出。
+
+### 2026-05-29 - PV03-P3-47A-B Run Details evidence tabs file extraction
+#### Completed
+- 新增 `frontend/src/components/inspector/RunEvidenceTabs.tsx`，承接 Run Details evidence tabs、tab state、timeline、files 和 unified diff 展示。
+- `EventsTab.tsx` 改为导入 `RunEvidenceTabs`，并清理不再需要的 evidence helper/type import。
+- 保持 timeline、files、diff tab 选择、截断数量、颜色、文案和 more 提示不变。
+#### Verification
+- `npm run build`
+#### Current position
+- P3 第三十六轮 `PV03-P3-47A-B` 已完成；剩余 `PV03-P3-47C docs and progress closeout` 已在同轮完成。
+#### Secret handling
+- 本轮只使用本地前端类型和脱敏 Run Details smoke fixture，不读取真实数据库、不运行真实 provider、不记录真实凭据。
 
 ### 2026-05-29 - PV03-P3-46C docs and progress closeout
 #### Completed
