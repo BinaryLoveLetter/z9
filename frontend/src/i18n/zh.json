@@ -542,6 +542,7 @@
   "events.deliveryReview": "待复核",
   "events.blockedReasons": "阻断原因",
   "events.evidence": "证据",
+  "events.evidenceDetails": "证据详情",
   "events.cloud": "Cloud",
   "events.handshake": "Handshake",
   "events.diffFiles": "Diff 文件",

@@ -542,6 +542,7 @@
   "events.deliveryReview": "Review",
   "events.blockedReasons": "Blocked reasons",
   "events.evidence": "Evidence",
+  "events.evidenceDetails": "Evidence details",
   "events.cloud": "Cloud",
   "events.handshake": "Handshake",
   "events.diffFiles": "Diff files",

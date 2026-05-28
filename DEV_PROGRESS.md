@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-28。
-- 当前阶段：v0.3 后续优化 P3 第二十四轮已完成。
-- 最新完成：`PV03-P3-35C docs and progress closeout`，Run Details 信息顺序整理已收口。
+- 当前阶段：v0.3 后续优化 P3 第二十五轮已完成。
+- 最新完成：`PV03-P3-36C build and docs closeout`，Run Details 证据区轻量 tabs 已收口。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：当前没有已策划但未完成的 P3 第二十四轮编号任务。
-- 下一步建议：考虑把 timeline、files、unified diff 做成更明确的子分组或轻量 tabs，进一步降低长任务复盘时的滚动压力。
+- 当前剩余：当前没有已策划但未完成的 P3 第二十五轮编号任务。
+- 下一步建议：补一个 UI smoke 覆盖 files tab，或开始复盘 Run Details 内部组件是否需要拆分，降低 `EventsTab.tsx` 的维护压力。
 
 ## 当前计划进度
 
@@ -50,6 +50,37 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - PV03-P3-36C build and docs closeout
+#### Completed
+- 新增 `docs/P3_TWENTY_FIFTH_ROUND_DESIGN.md`，把第二十五轮收束为 `PV03-P3-36A-C Run Details evidence tabs`。
+- 更新统一 backlog 和文档索引，记录 P3 第一轮到第二十五轮编号项已完成。
+- 更新当前进度状态，明确当前没有已策划但未完成的 P3 第二十五轮编号任务。
+#### Verification
+- `node --check scripts/smoke-runner.mjs`
+- `npm run smoke:run-details`
+- `npm run build`
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+#### Current position
+- P3 第二十五轮 `PV03-P3-36A-C Run Details evidence tabs` 已全部完成。
+- 下一步建议补一个 UI smoke 覆盖 files tab，或开始复盘 Run Details 内部组件是否需要拆分，降低 `EventsTab.tsx` 的维护压力。
+#### Secret handling
+- 本轮只使用本地脱敏 Run Details fixture，不读取真实会话数据库，不运行真实 provider，不执行远端写入，不记录真实 API key、token、cookie、Bearer value、private value 或完整命令输出。
+
+### 2026-05-28 - PV03-P3-36A-B Run Details evidence tabs
+#### Completed
+- `frontend/src/components/inspector/EventsTab.tsx` 为 Run Details 证据详情新增本地 tabs，支持 timeline、files 和 unified diff 切换。
+- 新增 `events.evidenceDetails` 中英文文案，默认保留 timeline 作为首个证据视图。
+- Run Details browser smoke 更新为点击 `本次 Diff` tab 后断言 diff 行可见。
+#### Verification
+- `node --check scripts/smoke-runner.mjs`
+- `npm run smoke:run-details`
+- `npm run build`
+#### Current position
+- P3 第二十五轮 `PV03-P3-36A-B` 已完成；剩余 `PV03-P3-36C build and docs closeout` 已在同轮完成。
+#### Secret handling
+- 本轮 fixture 只包含脱敏示例事件和固定 diff 行，不读取真实数据库、不运行真实 provider、不记录真实凭据。
 
 ### 2026-05-28 - PV03-P3-35C docs and progress closeout
 #### Completed
