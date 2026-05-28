@@ -2,12 +2,12 @@
 
 ## 当前状态
 
-- 当前日期：2026-05-28。
-- 当前阶段：v0.3 后续优化 P3 第三十轮已完成。
-- 最新完成：`PV03-P3-41C docs and progress closeout`，Run Details follow-up 列表组件抽取已收口。
+- 当前日期：2026-05-29。
+- 当前阶段：v0.3 后续优化 P3 第三十一轮已完成。
+- 最新完成：`PV03-P3-42C docs and progress closeout`，Run Details follow-up 列表跨文件迁移试点已收口。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：当前没有已策划但未完成的 P3 第三十轮编号任务。
-- 下一步建议：复查 `EventsTab.tsx` 当前体量，再决定是否需要把 Run Details 子组件迁移到独立文件。
+- 当前剩余：当前没有已策划但未完成的 P3 第三十一轮编号任务。
+- 下一步建议：先整理 Run Details 共享 helper/type 边界，再决定是否继续迁移 delivery、validation 或 evidence 组件。
 
 ## 当前计划进度
 
@@ -50,6 +50,35 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-29 - PV03-P3-42C docs and progress closeout
+#### Completed
+- 新增 `docs/P3_THIRTY_FIRST_ROUND_DESIGN.md`，把第三十一轮收束为 `PV03-P3-42A-C Run Details follow-up lists file extraction`。
+- 更新统一 backlog 和文档索引，记录 P3 第一轮到第三十一轮编号项已完成。
+- 更新当前进度状态，明确当前没有已策划但未完成的 P3 第三十一轮编号任务。
+#### Verification
+- `npm run smoke:run-details`
+- `npm run build`
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+#### Current position
+- P3 第三十一轮 `PV03-P3-42A-C Run Details follow-up lists file extraction` 已全部完成。
+- 下一步建议先整理 Run Details 共享 helper/type 边界，再决定是否继续迁移 delivery、validation 或 evidence 组件。
+#### Secret handling
+- 本轮只调整前端组件边界和中文文档，不读取真实会话数据库，不运行真实 provider，不执行远端写入，不记录真实 API key、token、cookie、Bearer value、private value 或完整命令输出。
+
+### 2026-05-29 - PV03-P3-42A-B Run Details follow-up lists file extraction
+#### Completed
+- 新增 `frontend/src/components/inspector/RunFollowupLists.tsx`，承接 Run Details 的 risks 和 next steps 展示。
+- `EventsTab.tsx` 改为导入 `RunFollowupLists`，删除同文件组件定义。
+- 保持 risks 3 条截断、next steps 2 条截断、图标、颜色和样式不变。
+#### Verification
+- `npm run smoke:run-details`
+- `npm run build`
+#### Current position
+- P3 第三十一轮 `PV03-P3-42A-B` 已完成；剩余 `PV03-P3-42C docs and progress closeout` 已在同轮完成。
+#### Secret handling
+- 本轮只使用本地脱敏 Run Details fixture，不读取真实数据库、不运行真实 provider、不记录真实凭据。
 
 ### 2026-05-28 - PV03-P3-41C docs and progress closeout
 #### Completed
