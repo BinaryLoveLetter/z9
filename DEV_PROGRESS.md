@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-29。
-- 当前阶段：v0.3 后续优化 P3 第三十六轮已完成。
-- 最新完成：`PV03-P3-47C docs and progress closeout`，Run Details evidence tabs 跨文件迁移已收口。
+- 当前阶段：v0.3 后续优化 P3 第三十七轮已完成。
+- 最新完成：`PV03-P3-48C docs and progress closeout`，Run Details card 跨文件迁移已收口。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：当前没有已策划但未完成的 P3 第三十六轮编号任务。
-- 下一步建议：复查 `EventsTab.tsx` 剩余体量，再决定是否继续拆 Run Details card 或转向其他 P3 方向。
+- 当前剩余：当前没有已策划但未完成的 P3 第三十七轮编号任务。
+- 下一步建议：复查剩余 trigger 相关 UI 是否值得拆分，或转向其他 P3 方向。
 
 ## 当前计划进度
 
@@ -50,6 +50,34 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-29 - PV03-P3-48C docs and progress closeout
+#### Completed
+- 新增 `docs/P3_THIRTY_SEVENTH_ROUND_DESIGN.md`，把第三十七轮收束为 `PV03-P3-48A-C Run Details card file extraction`。
+- 更新统一 backlog 和文档索引，记录 P3 第一轮到第三十七轮编号项已完成。
+- 更新当前进度状态，明确当前没有已策划但未完成的 P3 第三十七轮编号任务。
+#### Verification
+- `npm run smoke:run-details`
+- `npm run build`
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+#### Current position
+- P3 第三十七轮 `PV03-P3-48A-C Run Details card file extraction` 已全部完成。
+- 下一步建议复查剩余 trigger 相关 UI 是否值得拆分，或转向其他 P3 方向。
+#### Secret handling
+- 本轮只调整前端 Run Details 组件边界和中文文档，不读取真实会话数据库，不运行真实 provider，不执行远端写入，不记录真实 API key、token、cookie、Bearer value、private value 或完整命令输出。
+
+### 2026-05-29 - PV03-P3-48A-B Run Details card file extraction
+#### Completed
+- 新增 `frontend/src/components/inspector/RunDetailsCard.tsx`，承接 Run Details 主卡片、audit export、retry summary、context groups 和子组件编排。
+- `EventsTab.tsx` 改为导入 `RunDetailsCard`，并清理不再需要的 Run Details card helper/import。
+- `EventsTab.tsx` 从 702 行降到 541 行，职责回到事件/trigger 容器和 run 数据聚合。
+#### Verification
+- `npm run build`
+#### Current position
+- P3 第三十七轮 `PV03-P3-48A-B` 已完成；剩余 `PV03-P3-48C docs and progress closeout` 已在同轮完成。
+#### Secret handling
+- 本轮只使用本地前端类型和脱敏 Run Details smoke fixture，不读取真实数据库、不运行真实 provider、不记录真实凭据。
 
 ### 2026-05-29 - PV03-P3-47C docs and progress closeout
 #### Completed
