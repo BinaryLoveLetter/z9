@@ -8,7 +8,7 @@
 - 最新模块化提交：c790509 refactor: split health inspector panel。
 - 当前剩余：没有已规划但未完成的 P3 第五十三轮编号任务；真实 provider adapter、真实上传、远端执行、远端写入、凭据管理 UI 和审批提交仍需后续独立设计。
 - 下一步建议：不要继续追加 P3 规划，优先按真实用户流程做可用性验收、问题修复和少量高价值体验改进。
-- 最新可用性修复：失败恢复链路已补强，`/start` 缺少 `request_id` 会立即报错收尾，轮询 fallback 最终失败会发出 `error` 事件释放运行状态；失败恢复 smoke、浏览器 smoke、lint 和 build 通过。
+- 最新可用性修复：新增 `npm run smoke:acceptance` 综合可用性回归入口，聚合工作区保存冲突、会话刷新恢复、权限确认、失败恢复和浏览器 smoke；acceptance、lint 和 build 通过。
 
 ## 当前计划进度
 
@@ -51,6 +51,26 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-29 - 综合可用性回归入口
+#### Completed
+- 继续产品可用性验收，将最近修复的主链路 smoke 收束成一个发布前最小复跑入口。
+- 新增 `frontend/scripts/smoke-acceptance.mjs`，按固定顺序运行工作区保存冲突、会话恢复、权限确认、失败恢复、基础浏览器 UI 和会话恢复浏览器 UI 六个 smoke。
+- 新增 `npm run smoke:acceptance`，任一子项失败会立即停止并返回非零退出码，便于发布前快速判断可用性回归是否通过。
+- 聚合脚本使用当前 npm 的 `npm_execpath` 由 Node 启动子脚本，避免 Windows shell / `npm.cmd` 参数解析警告和不稳定行为。
+
+#### Verification
+- `npm run smoke:acceptance`
+- `npm run lint`
+- `npm run build:embed`
+
+#### Current position
+- P3 第五十三轮已完成；当前仍处于产品可用性验收与主链路问题修复阶段。
+- 当前没有已规划但未完成的 P3 编号任务。
+- 下一步建议先复跑 `npm run smoke:acceptance` 和 release optional smoke，再决定是否进入发布前真实 Web 全链路 smoke。
+
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；综合 smoke 只使用本地脱敏 fixture 和浏览器拦截的 `/api/*` 响应。
 
 ### 2026-05-29 - 失败恢复链路修复
 #### Completed

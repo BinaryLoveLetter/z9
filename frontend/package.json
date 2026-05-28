@@ -9,6 +9,7 @@
     "build:embed": "npm run build && node scripts/sync-embed.mjs",
     "lint": "eslint .",
     "preview": "vite preview",
+    "smoke:acceptance": "node scripts/smoke-acceptance.mjs",
     "smoke:ui": "node scripts/smoke-runner.mjs skeleton",
     "smoke:failure-recovery": "node scripts/failure-recovery-smoke.mjs",
     "smoke:permission-flow": "node scripts/permission-flow-smoke.mjs",
