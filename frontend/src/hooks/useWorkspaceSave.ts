@@ -8,6 +8,7 @@ import { showToast } from '../components/common/Toast'
 
 interface WorkspaceFileResponse {
   content?: string
+  lines?: string[]
   hash?: string
   error?: string
 }
@@ -51,13 +52,14 @@ export function useWorkspaceSave(afterSaved?: AfterSaved) {
         }
         try {
           const fresh = await api.get<WorkspaceFileResponse>(`/workspace/file?path=${encodeURIComponent(path)}`)
+          const content = fresh.content ?? (Array.isArray(fresh.lines) ? fresh.lines.join('\n') : '')
           useWorkspaceStore.setState((s) => {
             const current = s.openTabs[path]
             if (!current) return {}
             return {
               openTabs: {
                 ...s.openTabs,
-                [path]: { ...current, content: fresh.content || '', hash: fresh.hash, saved: true },
+                [path]: { ...current, content, hash: fresh.hash, saved: true },
               },
             }
           })
