@@ -8,7 +8,7 @@
 - 最新模块化提交：c790509 refactor: split health inspector panel。
 - 当前剩余：没有已规划但未完成的 P3 第五十三轮编号任务；真实 provider adapter、真实上传、远端执行、远端写入、凭据管理 UI 和审批提交仍需后续独立设计。
 - 下一步建议：不要继续追加 P3 规划，优先按真实用户流程做可用性验收、问题修复和少量高价值体验改进。
-- 最新可用性修复：工作区保存冲突后重载外部版本已兼容 `lines` 响应，避免重载为空内容；前端 smoke、浏览器 smoke、后端 workspace focused tests 通过。
+- 最新可用性修复：会话刷新恢复已接入本地当前会话持久化，刷新后可自动恢复最近选中的会话；前端 smoke、真实浏览器 session restore smoke、lint 和 build 通过。
 
 ## 当前计划进度
 
@@ -51,6 +51,30 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-29 - 会话刷新恢复修复
+#### Completed
+- 继续产品可用性验收，聚焦刷新页面后的会话恢复链路。
+- `sessionStore` 新增当前会话本地持久化：手动切换会话会写入 `alaric-current-session`，页面重载后会先恢复该 id。
+- 会话列表加载后会校验恢复出的会话是否仍存在；如果后端列表里已经没有该会话，则自动清空本地记录，避免恢复到无效会话。
+- 新增 `rememberCurrentSession`，用于新任务、agent run 和 GitHub review task 返回 `session_id` 时只记住当前会话，不清空正在流式展示的消息。
+- 扩展浏览器 smoke 的 `session-restore` 场景：预置本地当前会话 id，页面加载后不点击会话，直接验证历史消息自动恢复。
+
+#### Verification
+- `npm run smoke:session-restore`
+- `npm run smoke:workspace-save`
+- `npm run smoke:session-restore:ui`
+- `npm run smoke:ui`
+- `npm run lint`
+- `npm run build:embed`
+
+#### Current position
+- P3 第五十三轮已完成；当前仍处于产品可用性验收与主链路问题修复阶段。
+- 当前没有已规划但未完成的 P3 编号任务。
+- 下一步建议继续验收权限提示/安全阻断和失败恢复体验。
+
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；新增 session restore smoke 只使用脱敏 fixture 会话 id 和本地 `localStorage` 状态。
 
 ### 2026-05-29 - 工作区保存冲突重载修复
 #### Completed

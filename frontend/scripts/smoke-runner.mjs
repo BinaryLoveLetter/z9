@@ -265,7 +265,7 @@ const events = [
 ]
 
 async function main() {
-  if (!['skeleton', 'run-details', 'left-tree', 'release-local-runner', 'release-optional-smokes'].includes(SCENARIO)) {
+  if (!['skeleton', 'session-restore', 'run-details', 'left-tree', 'release-local-runner', 'release-optional-smokes'].includes(SCENARIO)) {
     throw new Error(`Unknown smoke scenario: ${SCENARIO}`)
   }
 
@@ -369,15 +369,28 @@ async function runSkeletonSmoke() {
   page.on('pageerror', (error) => pageErrors.push(error.message))
 
   await installRoutes(page)
+  if (SCENARIO === 'session-restore') {
+    await page.addInitScript((sessionId) => {
+      window.localStorage.setItem('alaric-current-session', sessionId)
+    }, SESSION_ID)
+  }
   try {
     step('goto app')
     await page.goto(BASE_URL, { waitUntil: 'domcontentloaded', timeout: 30000 })
-    step('click smoke session')
-    await page.getByRole('button', { name: 'P3-22A Smoke Fixture' }).click({ timeout: 10000 })
+    if (SCENARIO !== 'session-restore') {
+      step('click smoke session')
+      await page.getByRole('button', { name: 'P3-22A Smoke Fixture' }).click({ timeout: 10000 })
+    }
 
     step('assert fixture text')
     await expectVisibleText(page, 'P3-22A Smoke Fixture')
     await expectVisibleText(page, 'smoke final report')
+    if (SCENARIO === 'session-restore') {
+      const storedSessionId = await page.evaluate(() => window.localStorage.getItem('alaric-current-session'))
+      if (storedSessionId !== SESSION_ID) {
+        throw new Error(`Session restore smoke lost stored session id: ${storedSessionId}`)
+      }
+    }
     if (SCENARIO === 'run-details') {
       await assertRunDetails(page)
     }

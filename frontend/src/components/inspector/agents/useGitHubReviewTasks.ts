@@ -93,7 +93,6 @@ export function useGitHubReviewTasks() {
       if (!requestId) throw new Error(t('agents.missingRequestId'))
       if (sessionId) {
         useSessionStore.setState((state) => ({
-          currentSessionId: sessionId,
           sessions: state.sessions.some((item) => item.id === sessionId)
             ? state.sessions
             : [...state.sessions, {
@@ -104,6 +103,7 @@ export function useGitHubReviewTasks() {
                 updatedAt: new Date().toISOString(),
               }],
         }))
+        useSessionStore.getState().rememberCurrentSession(sessionId)
       }
       const nextChat = useChatStore.getState()
       const { handleEvent, finalizeOnClose } = createStreamEventHandler({

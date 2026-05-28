@@ -40,7 +40,7 @@ export function useAgentsThreads() {
         roles: ['worker'],
       })
       if (resp.session_id && !sid) {
-        useSessionStore.setState({ currentSessionId: resp.session_id })
+        useSessionStore.getState().rememberCurrentSession(resp.session_id)
       }
       setTimeout(() => { if (mountedRef.current) load() }, 500)
     } catch {

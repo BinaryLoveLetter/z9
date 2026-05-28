@@ -25,11 +25,11 @@ export async function runComposerRequest({
 
   if (sessionId) {
     useSessionStore.setState((s) => ({
-      currentSessionId: sessionId,
       sessions: s.sessions.some((x) => x.id === sessionId)
         ? s.sessions
         : [...s.sessions, { id: sessionId, title: message.slice(0, 30), messageCount: 1, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }],
     }))
+    useSessionStore.getState().rememberCurrentSession(sessionId)
   }
 
   const controller = createSSEStream(
