@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-28。
-- 当前阶段：v0.3 后续优化 P3 第十九轮已完成。
-- 最新完成：`PV03-P3-30C docs and progress closeout`，local runner 失败证据持久化测试已收口。
+- 当前阶段：v0.3 后续优化 P3 第二十轮已完成。
+- 最新完成：`PV03-P3-31C script and docs closeout`，optional release smoke UI 选择路径聚合已收口。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：当前没有已策划但未完成的 P3 第十九轮编号任务。
-- 下一步建议：设计真实 retry 策略及其验收标准，或把更多 optional release smoke 的 UI 选择路径纳入同一浏览器 smoke。
+- 当前剩余：当前没有已策划但未完成的 P3 第二十轮编号任务。
+- 下一步建议：设计真实 retry 策略及其验收标准。
 
 ## 当前计划进度
 
@@ -50,6 +50,37 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-28 - PV03-P3-31C script and docs closeout
+#### Completed
+- 新增 `docs/P3_TWENTIETH_ROUND_DESIGN.md`，把第二十轮收束为 `PV03-P3-31A-C optional release smoke UI coverage`。
+- 更新统一 backlog 和文档索引，记录 P3 第一轮到第二十轮编号项已完成。
+- 更新当前进度状态，明确当前没有已策划但未完成的 P3 第二十轮编号任务。
+#### Verification
+- `node --check scripts/smoke-runner.mjs`
+- `npm run smoke:release-optional`
+- `npm run build`
+- `git diff --check`
+- 新增行敏感信息扫描：未发现真实 API key、Bearer token、密码或私密值。
+#### Current position
+- P3 第二十轮 `PV03-P3-31A-C optional release smoke UI coverage` 已全部完成。
+- 下一步建议设计真实 retry 策略及其验收标准。
+#### Secret handling
+- 本轮只使用本地脱敏 release checklist fixture，不运行真实 release action，不连接真实 provider，不执行远端写入，不记录真实 API key、token、cookie、Bearer value、private value 或完整命令输出。
+
+### 2026-05-28 - PV03-P3-31A-B optional release smoke UI coverage
+#### Completed
+- `frontend/scripts/smoke-runner.mjs` 抽出 release checklist 行点击 helper 和单 id POST 断言。
+- 新增 `release-optional-smokes` 场景，连续覆盖 `local-runner-smoke` 与 `frontend-ui-smoke` 的单项选择 payload。
+- 新增 `npm run smoke:release-optional`，作为多个 optional release smoke UI 选择路径的聚合 browser smoke。
+#### Verification
+- `node --check scripts/smoke-runner.mjs`
+- `npm run smoke:release-optional`
+- `npm run build`
+#### Current position
+- P3 第二十轮 `PV03-P3-31A-B` 已完成；剩余 `PV03-P3-31C script and docs closeout` 已在同轮完成。
+#### Secret handling
+- 本轮 fixture 只包含脱敏 release checklist 示例和固定摘要，不读取真实数据库、不运行真实检查、不记录真实凭据。
 
 ### 2026-05-28 - PV03-P3-30C docs and progress closeout
 #### Completed

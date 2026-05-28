@@ -193,7 +193,7 @@ const events = [
 ]
 
 async function main() {
-  if (!['skeleton', 'run-details', 'left-tree', 'release-local-runner'].includes(SCENARIO)) {
+  if (!['skeleton', 'run-details', 'left-tree', 'release-local-runner', 'release-optional-smokes'].includes(SCENARIO)) {
     throw new Error(`Unknown smoke scenario: ${SCENARIO}`)
   }
 
@@ -315,6 +315,9 @@ async function runSkeletonSmoke() {
     if (SCENARIO === 'release-local-runner') {
       await assertReleaseLocalRunnerSmoke(page)
     }
+    if (SCENARIO === 'release-optional-smokes') {
+      await assertReleaseOptionalSmokes(page)
+    }
 
     if (consoleErrors.length > 0 || pageErrors.length > 0) {
       throw new Error(`Browser smoke errors:\nconsole=${JSON.stringify(consoleErrors)}\npage=${JSON.stringify(pageErrors)}`)
@@ -365,19 +368,50 @@ async function assertReleaseLocalRunnerSmoke(page) {
   await page.getByRole('button', { name: '工具' }).click({ timeout: 10000 })
   await page.getByRole('button', { name: '诊断' }).click({ timeout: 10000 })
 
-  step('assert local runner smoke row')
-  await expectVisibleText(page, 'Local runner smoke')
-  const row = page.locator('div.rounded').filter({ hasText: 'Local runner smoke' }).filter({ hasText: 'Run the explicit gated local runner Web smoke' }).first()
-  await row.getByRole('button', { name: '运行' }).click({ timeout: 10000 })
+  await runReleaseChecklistRow(page, {
+    id: 'local-runner-smoke',
+    title: 'Local runner smoke',
+    description: 'Run the explicit gated local runner Web smoke',
+  })
 
   step('assert release POST payload')
   await expectVisibleText(page, '通过')
-  const selected = releasePostBodies.find((body) => Array.isArray(body.ids) && body.ids.includes('local-runner-smoke'))
+  assertSingleReleasePost('local-runner-smoke')
+}
+
+async function assertReleaseOptionalSmokes(page) {
+  step('open release checklist')
+  await page.getByRole('button', { name: '工具' }).click({ timeout: 10000 })
+  await page.getByRole('button', { name: '诊断' }).click({ timeout: 10000 })
+
+  await runReleaseChecklistRow(page, {
+    id: 'local-runner-smoke',
+    title: 'Local runner smoke',
+    description: 'Run the explicit gated local runner Web smoke',
+  })
+  await runReleaseChecklistRow(page, {
+    id: 'frontend-ui-smoke',
+    title: 'Frontend UI smoke',
+    description: 'Run optional local browser smoke checks',
+  })
+
+  step('assert optional release POST payloads')
+  await expectVisibleText(page, '通过')
+  assertSingleReleasePost('local-runner-smoke')
+  assertSingleReleasePost('frontend-ui-smoke')
+}
+
+async function runReleaseChecklistRow(page, { title, description }) {
+  step(`assert release row ${title}`)
+  await expectVisibleText(page, title)
+  const row = page.locator('div.rounded').filter({ hasText: title }).filter({ hasText: description }).first()
+  await row.getByRole('button', { name: '运行' }).click({ timeout: 10000 })
+}
+
+function assertSingleReleasePost(id) {
+  const selected = releasePostBodies.find((body) => Array.isArray(body.ids) && body.ids.length === 1 && body.ids[0] === id)
   if (!selected) {
-    throw new Error(`release local runner smoke did not post selected id: ${JSON.stringify(releasePostBodies)}`)
-  }
-  if (selected.ids.length !== 1) {
-    throw new Error(`release local runner smoke posted extra ids: ${JSON.stringify(selected.ids)}`)
+    throw new Error(`release optional smoke did not post only ${id}: ${JSON.stringify(releasePostBodies)}`)
   }
 }
 
@@ -460,9 +494,7 @@ function releaseChecklistResponse(selectedIds = []) {
         ...run,
         status: 'passed',
         duration: 120000000,
-        summary: run.definition.id === 'local-runner-smoke'
-          ? 'local runner smoke passed\nTestWebStartLocalRunnerSmoke'
-          : 'ok',
+        summary: releaseSelectedSummary(run.definition.id),
         started_at: '2026-05-28T00:02:00Z',
         finished_at: '2026-05-28T00:02:01Z',
       }
@@ -473,6 +505,12 @@ function releaseChecklistResponse(selectedIds = []) {
     checklist: { runs },
     preflight: releasePreflight(runs),
   }
+}
+
+function releaseSelectedSummary(id) {
+  if (id === 'local-runner-smoke') return 'local runner smoke passed\nTestWebStartLocalRunnerSmoke'
+  if (id === 'frontend-ui-smoke') return 'Frontend UI smoke passed\nsmoke:ui'
+  return 'ok'
 }
 
 function releaseRuns() {
