@@ -21,6 +21,7 @@ export async function runComposerRequest({
   const data: Record<string, unknown> = await api.post('/start', { session_id: sid, message, images })
   const requestId = data.request_id as string
   const sessionId = data.session_id as string
+  if (!requestId) throw new Error('任务启动失败：缺少 request_id')
   onRequestStart(requestId)
 
   if (sessionId) {

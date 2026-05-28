@@ -112,7 +112,9 @@ export function pollEvents(
         }))
         setTimeout(() => { pollEvents(requestId, handler, after, retryCount + 1) }, delay)
       } else {
-        document.dispatchEvent(new CustomEvent('alaric-toast', { detail: '连接失败，请检查网络后重试' }))
+        const message = '连接失败，请检查网络后重试'
+        document.dispatchEvent(new CustomEvent('alaric-toast', { detail: message }))
+        handler('error', { message })
       }
     }
   }, Math.min(300 + retryCount * 200, 1000))

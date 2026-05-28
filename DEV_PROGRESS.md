@@ -8,7 +8,7 @@
 - 最新模块化提交：c790509 refactor: split health inspector panel。
 - 当前剩余：没有已规划但未完成的 P3 第五十三轮编号任务；真实 provider adapter、真实上传、远端执行、远端写入、凭据管理 UI 和审批提交仍需后续独立设计。
 - 下一步建议：不要继续追加 P3 规划，优先按真实用户流程做可用性验收、问题修复和少量高价值体验改进。
-- 最新可用性修复：前端已接入 Web 权限确认事件，权限请求会弹窗展示工具、原因、规则和预览，并把允许一次/拒绝决策回传后端；权限 smoke、浏览器 smoke、lint 和 build 通过。
+- 最新可用性修复：失败恢复链路已补强，`/start` 缺少 `request_id` 会立即报错收尾，轮询 fallback 最终失败会发出 `error` 事件释放运行状态；失败恢复 smoke、浏览器 smoke、lint 和 build 通过。
 
 ## 当前计划进度
 
@@ -51,6 +51,28 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-29 - 失败恢复链路修复
+#### Completed
+- 继续产品可用性验收，聚焦 `/start` 失败、SSE fallback 和错误消息可见性。
+- 修复 `/start` 返回缺少 `request_id` 时仍继续连接 `/stream?request_id=undefined` 的问题；现在会立即抛出明确错误，并复用现有 catch 清理空 assistant 占位、`running`、`streaming` 和 `curReq`。
+- 修复轮询 fallback 连续失败到上限后只弹 toast、不结束聊天运行状态的问题；现在最终失败会向 stream handler 发送 `error` 事件，由现有错误路径展示错误消息并收尾。
+- 新增 `frontend/scripts/failure-recovery-smoke.mjs` 和 `npm run smoke:failure-recovery`，固定启动失败和轮询最终失败必须能恢复 UI 状态。
+
+#### Verification
+- `npm run smoke:failure-recovery`
+- `npm run smoke:permission-flow`
+- `npm run lint`
+- `npm run build:embed`
+- `npm run smoke:ui`
+
+#### Current position
+- P3 第五十三轮已完成；当前仍处于产品可用性验收与主链路问题修复阶段。
+- 当前没有已规划但未完成的 P3 编号任务。
+- 下一步建议做一轮综合可用性回归，把工作区、会话、权限和失败恢复 smoke 合并成发布前最小复跑清单。
+
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；新增 smoke 只检查本地源码中的失败恢复控制流。
 
 ### 2026-05-29 - Web 权限确认链路修复
 #### Completed

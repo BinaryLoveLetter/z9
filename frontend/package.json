@@ -10,6 +10,7 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "smoke:ui": "node scripts/smoke-runner.mjs skeleton",
+    "smoke:failure-recovery": "node scripts/failure-recovery-smoke.mjs",
     "smoke:permission-flow": "node scripts/permission-flow-smoke.mjs",
     "smoke:session-restore": "node scripts/session-restore-smoke.mjs",
     "smoke:session-restore:ui": "node scripts/smoke-runner.mjs session-restore",
