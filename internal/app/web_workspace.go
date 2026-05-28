@@ -355,17 +355,26 @@ func webWorkspaceEntries(root, rel string, depth int, count *int) ([]webWorkspac
 		}
 		if info.IsDir() {
 			item.Type = "dir"
-			if depth < webWorkspaceMaxDepth {
-				children, childTruncated := webWorkspaceEntries(root, childRel, depth+1, count)
-				item.Children = children
-				item.Truncated = childTruncated
-				truncated = truncated || childTruncated
-			} else {
+			if depth >= webWorkspaceMaxDepth {
 				item.Truncated = true
 				truncated = true
 			}
 		}
 		out = append(out, item)
+	}
+	for i := range out {
+		if out[i].Type != "dir" || out[i].Truncated {
+			continue
+		}
+		if *count >= webWorkspaceEntryLimit {
+			out[i].Truncated = true
+			truncated = true
+			continue
+		}
+		children, childTruncated := webWorkspaceEntries(root, out[i].Path, depth+1, count)
+		out[i].Children = children
+		out[i].Truncated = childTruncated
+		truncated = truncated || childTruncated
 	}
 	return out, truncated
 }

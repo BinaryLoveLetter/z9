@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -267,6 +268,40 @@ func TestHandleWorkspaceTreeSkipsSensitiveFiles(t *testing.T) {
 		if workspaceEntryExists(got.Entries, blocked) {
 			t.Fatalf("sensitive path %q should not be exposed: %#v", blocked, got.Entries)
 		}
+	}
+}
+
+func TestHandleWorkspaceTreeKeepsRootFilesWhenPriorityDirsAreLarge(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "README.md"), []byte("readme\n"), 0600); err != nil {
+		t.Fatalf("write readme: %v", err)
+	}
+	for _, rootDir := range []string{"cmd", "docs", "internal"} {
+		subdir := filepath.Join(dir, rootDir)
+		if err := os.Mkdir(subdir, 0700); err != nil {
+			t.Fatalf("mkdir %s: %v", rootDir, err)
+		}
+		for i := 0; i < webWorkspaceDirEntryLimit; i++ {
+			name := fmt.Sprintf("file-%03d.txt", i)
+			if err := os.WriteFile(filepath.Join(subdir, name), []byte("nested\n"), 0600); err != nil {
+				t.Fatalf("write %s/%s: %v", rootDir, name, err)
+			}
+		}
+	}
+
+	srv := &webServer{app: &App{CommandServices: &commands.ServiceContext{WorkingDir: dir}}}
+	req := httptest.NewRequest(http.MethodGet, "/api/workspace/tree", nil)
+	rr := httptest.NewRecorder()
+	srv.handleWorkspaceTree(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d", rr.Code)
+	}
+	var got webWorkspaceTree
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode tree: %v", err)
+	}
+	if !workspaceEntryExists(got.Entries, "README.md") {
+		t.Fatalf("root README should remain visible even when priority directories are large: %#v", got.Entries)
 	}
 }
 

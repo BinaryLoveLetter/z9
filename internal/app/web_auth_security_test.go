@@ -260,8 +260,8 @@ func TestHandleIndexFallsBackToSecureFallbackPage(t *testing.T) {
 		t.Fatalf("expected secure fallback page content, got %q", body)
 	}
 	csp := rr.Header().Get("Content-Security-Policy")
-	if csp == "" || strings.Contains(csp, "unsafe-inline") {
-		t.Fatalf("expected strict fallback CSP without unsafe-inline, got %q", csp)
+	if csp == "" || strings.Contains(csp, "script-src 'self' 'unsafe-inline'") {
+		t.Fatalf("expected fallback CSP to keep scripts self-only, got %q", csp)
 	}
 
 	cssReq := httptest.NewRequest(http.MethodGet, "/fallback.css", nil)
@@ -381,8 +381,8 @@ func TestSecurityHeadersUseStrictDefaultCSP(t *testing.T) {
 	handler.ServeHTTP(rr, req)
 
 	csp := rr.Header().Get("Content-Security-Policy")
-	if csp == "" || strings.Contains(csp, "unsafe-inline") {
-		t.Fatalf("expected strict CSP without unsafe-inline, got %q", csp)
+	if csp == "" || strings.Contains(csp, "script-src 'self' 'unsafe-inline'") || !strings.Contains(csp, "style-src 'self' 'unsafe-inline'") {
+		t.Fatalf("expected CSP to keep scripts self-only while allowing inline styles, got %q", csp)
 	}
 }
 

@@ -1,15 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
+import CssWorker from 'monaco-editor/esm/vs/language/css/css.worker?worker'
+import EditorWorker from 'monaco-editor/esm/vs/editor/editor.worker?worker'
+import HtmlWorker from 'monaco-editor/esm/vs/language/html/html.worker?worker'
+import JsonWorker from 'monaco-editor/esm/vs/language/json/json.worker?worker'
+import TsWorker from 'monaco-editor/esm/vs/language/typescript/ts.worker?worker'
 
 declare global {
   interface Window {
     monaco?: typeof import('monaco-editor')
     monacoReady?: Promise<void>
     resolveMonaco?: () => void
-    require?: {
-      config: (cfg: { paths: Record<string, string> }) => void
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      (deps: string[], callback: (...args: any[]) => void): void
-    }
   }
 }
 
@@ -26,7 +26,7 @@ export function detectLang(filename: string): string {
   return map[ext || ''] || 'plaintext'
 }
 
-// Load Monaco from CDN with timeout
+// Load Monaco from the bundled dependency with timeout.
 export function loadMonacoWithTimeout(ms = 10000): Promise<void> {
   const timeout = new Promise<void>((_, reject) => setTimeout(() => reject(new Error('Monaco load timeout')), ms))
   return Promise.race([loadMonaco(), timeout])
@@ -36,25 +36,23 @@ function loadMonaco(): Promise<void> {
   if (window.monaco) return Promise.resolve()
   if (window.monacoReady) return window.monacoReady
 
-  window.monacoReady = new Promise<void>((resolve) => {
-    window.resolveMonaco = resolve
-    if (window.monaco) { resolve(); return }
-  })
-
-  const script = document.createElement('script')
-  script.src = 'https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs/loader.js'
-  script.onload = () => {
-    const req = window.require
-    if (req?.config) {
-      req.config({
-        paths: { vs: 'https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs' },
-      })
-      req(['vs/editor/editor.main'], () => { window.resolveMonaco?.() })
-    } else {
-      setTimeout(() => { window.resolveMonaco?.() }, 200)
-    }
+  const global = globalThis as typeof globalThis & {
+    MonacoEnvironment?: { getWorker: (_: string, label: string) => Worker }
   }
-  document.head.appendChild(script)
+  global.MonacoEnvironment = {
+    getWorker: (_: string, label: string) => {
+      if (label === 'json') return new JsonWorker()
+      if (label === 'css' || label === 'scss' || label === 'less') return new CssWorker()
+      if (label === 'html' || label === 'handlebars' || label === 'razor') return new HtmlWorker()
+      if (label === 'typescript' || label === 'javascript') return new TsWorker()
+      return new EditorWorker()
+    },
+  }
+
+  window.monacoReady = import('monaco-editor').then((monaco) => {
+    window.monaco = monaco
+    window.resolveMonaco?.()
+  })
   return window.monacoReady
 }
 

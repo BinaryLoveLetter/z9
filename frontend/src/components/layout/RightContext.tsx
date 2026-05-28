@@ -43,6 +43,12 @@ export default function RightContext() {
     return () => clearTimeout(timer)
   }, [sidebarTab])
 
+  useEffect(() => {
+    const openEditor = () => setActiveTab('editor')
+    document.addEventListener('alaric-open-editor', openEditor)
+    return () => document.removeEventListener('alaric-open-editor', openEditor)
+  }, [])
+
   const doSend = () => document.dispatchEvent(new CustomEvent('alaric-send-message'))
   const saveFile = useWorkspaceSave()
 

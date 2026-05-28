@@ -8,6 +8,7 @@
 - 最新模块化提交：c790509 refactor: split health inspector panel。
 - 当前剩余：没有已规划但未完成的 P3 第五十三轮编号任务；真实 provider adapter、真实上传、远端执行、远端写入、凭据管理 UI 和审批提交仍需后续独立设计。
 - 下一步建议：不要继续追加 P3 规划，优先按真实用户流程做可用性验收、问题修复和少量高价值体验改进。
+- 最新可用性修复：工作区文件树和 README 预览主链路已修复，真实浏览器 smoke 通过。
 
 ## 当前计划进度
 
@@ -50,6 +51,30 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-29 - 工作区文件预览主链路修复
+#### Completed
+- 继续真实用户主链路验收：新建会话、执行 `/status` 只读命令、轮询完成、会话列表可恢复、工作区树和 README 预览。
+- 修复工作区树后端遍历顺序：先保留当前目录兄弟节点，再递归加载 children，避免 `cmd/docs/internal` 等优先目录耗尽全局 entry limit 后根目录 `README.md`、`go.mod` 等文件消失。
+- 修复前端 workspace tree 字段兼容：同时支持后端 `type: "dir"` 和旧字段 `is_dir`，文件树与输入框文件提及都能正确识别目录。
+- 修复文件预览内容兼容：当 `/api/workspace/file` 返回 `lines` 而非 `content` 时，前端会拼回文本打开。
+- 修复打开文件后的可见性：从文件树打开文件时自动切换右侧面板到“文件/编辑器”，避免状态已打开但用户仍停留在文件树。
+- 修复 Monaco 加载路径：改为本地打包动态 import，不再从 CDN 加载；配置本地 worker，真实 Web 下不再触发 CSP 或 worker 降级警告。
+- CSP 保持 `script-src 'self'`，仅允许 `style-src 'self' 'unsafe-inline'` 以兼容 Monaco 运行时样式注入。
+#### Verification
+- `go test -count=1 ./internal/app -run "TestHandleWorkspace(Tree|File)|TestWorkspace"`
+- `go test -count=1 ./internal/app -run "Test(CheckAPIToken|HandleIndex|SecurityHeaders|HandleWorkspace(Tree|File)|Workspace)"`
+- `npm run lint`
+- `npm run build:embed`
+- `go build -o alaric.exe ./cmd/alaric`
+- 真实 Web smoke：`127.0.0.1:19988` 启动后 `/ping` 正常，`/api/workspace/tree` 根目录包含 `README.md`、`go.mod`、`go.sum`。
+- Playwright smoke：打开“工作区”并点击 `README.md` 后，Monaco 编辑器挂载，README 内容可见，控制台无 error/warning，请求无失败。
+#### Current position
+- P3 第五十三轮已完成；当前处于产品可用性验收与主链路问题修复阶段。
+- 当前没有已规划但未完成的 P3 编号任务。
+- 下一步建议继续验收权限提示、保存冲突、会话刷新恢复和失败恢复体验。
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；工作区预览继续对敏感路径和疑似 secret 内容做阻断/脱敏。
 
 ### 2026-05-29 - 产品可用性验收 smoke 与门禁复测
 #### Completed

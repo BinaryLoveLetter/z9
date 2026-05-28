@@ -5,7 +5,17 @@ import { useTranslation } from '../../i18n'
 import { detectLang } from '../editor/MonacoEditor'
 import FileTree, { type FileTreeEntry } from '../common/FileTree'
 
-interface Entry { name: string; path: string; is_dir: boolean; children?: Entry[]; size?: number }
+interface Entry { name: string; path: string; is_dir?: boolean; type?: string; children?: Entry[]; size?: number }
+interface WorkspaceFileResponse { content?: string; lines?: string[]; hash?: string }
+
+function normalizeEntry(entry: Entry): FileTreeEntry {
+  return {
+    name: entry.name,
+    path: entry.path,
+    isDir: entry.is_dir ?? entry.type === 'dir',
+    children: entry.children?.map(normalizeEntry),
+  }
+}
 
 export default function WorkspaceTab() {
   const { t } = useTranslation()
@@ -15,17 +25,22 @@ export default function WorkspaceTab() {
 
   useEffect(() => {
     api.get<{ entries?: Entry[] }>('/workspace/tree').then((data) => {
-      if (data.entries) setTree(data.entries as unknown as FileTreeEntry[])
+      if (data.entries) setTree(data.entries.map(normalizeEntry))
     }).catch(() => {})
   }, [])
 
   const handleSelect = (entry: FileTreeEntry) => {
     if (entry.isDir) return
-    api.get<{ content?: string; hash?: string }>(`/workspace/file?path=${encodeURIComponent(entry.path)}`)
+    api.get<WorkspaceFileResponse>(`/workspace/file?path=${encodeURIComponent(entry.path)}`)
       .then((data) => {
-        openTab(entry.path, data.content || '', detectLang(entry.name), data.hash)
+        const content = data.content ?? (Array.isArray(data.lines) ? data.lines.join('\n') : '')
+        openTab(entry.path, content, detectLang(entry.name), data.hash)
+        document.dispatchEvent(new CustomEvent('alaric-open-editor'))
       })
-      .catch(() => { openTab(entry.path, '', detectLang(entry.name)) })
+      .catch(() => {
+        openTab(entry.path, '', detectLang(entry.name))
+        document.dispatchEvent(new CustomEvent('alaric-open-editor'))
+      })
   }
 
   return (
