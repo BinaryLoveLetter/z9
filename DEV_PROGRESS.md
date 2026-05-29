@@ -3,12 +3,12 @@
 ## 当前状态
 
 - 当前日期：2026-05-29。
-- 当前阶段：v0.3 后续优化 P3 第五十三轮已完成，发布前候选基线已完成一轮门禁复测。
+- 当前阶段：v0.3 后续优化 P3 第五十三轮已完成，下一阶段重心切换为性能、可用性和架构稳定性。
 - 最新完成：`PV03-P3-64A-D`，Release health regression review matrix 已进入 release preflight summary 和前端 Release preflight 展示。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：没有已规划但未完成的 P3 第五十三轮编号任务；真实 provider adapter、真实上传、远端执行、远端写入、凭据管理 UI 和审批提交仍需后续独立设计。
-- 下一步建议：不要继续追加 P3 规划，优先按真实用户流程做可用性验收、问题修复和少量高价值体验改进。
-- 最新门禁复测：后端 focused tests、前端 `smoke:acceptance`、前端 `smoke:release-optional` 均已通过；上一轮真实 Web smoke 也已通过。
+- 当前剩余：没有已规划但未完成的 P3 第五十三轮编号任务；性能基线、大仓库体验、会话事件压力、前端交互流畅度和架构边界复核是下一阶段主线。
+- 下一步建议：优先执行 `docs/PERFORMANCE_ARCHITECTURE_NEXT_STAGE_PLAN.md` 的 A1 性能基线仪表盘，再进入大仓库工作区体验优化。
+- 最新稳定性复测：核心稳定性测试与 benchmark 均已通过；真实 provider E2E 已从默认门禁隔离，需要显式设置 `ALARIC_RUN_REAL_PROVIDER_E2E=1` 才运行。
 
 ## 当前计划进度
 
@@ -51,6 +51,25 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-29 - 性能与架构稳定性方向切换
+#### Completed
+- 根据当前产品阶段调整推进方向：后续不再持续围绕规则/权限类门禁加码，改为优先验证性能、好用程度和架构稳定性。
+- 新增 `docs/PERFORMANCE_ARCHITECTURE_NEXT_STAGE_PLAN.md`，规划 A1 性能基线仪表盘、A2 大仓库工作区体验优化、A3 会话与事件存储压力测试、A4 前端真实交互流畅度验收、A5 架构边界稳定性复核。
+- `docs/INDEX.md` 增加新方案入口，后续开发优先从该文档推进。
+- 将 `internal/agent` 的真实 provider E2E 改为必须显式设置 `ALARIC_RUN_REAL_PROVIDER_E2E=1` 才运行，避免本机无效或过期 key 把默认架构稳定性测试误判为失败。
+
+#### Verification
+- `go test -count=1 ./internal/harness ./internal/runner ./internal/db ./internal/agent ./internal/app`
+- `go test -run '^$' -bench . -benchmem ./internal/benchmark ./internal/patch`
+
+#### Current position
+- P3 第五十三轮已完成；下一阶段主线转为性能、可用性和架构稳定性。
+- 当前没有已规划但未完成的 P3 编号任务。
+- 下一步建议执行 A1：把 workspace、DB、patch、compaction 等关键路径 benchmark 固化为可比较的性能基线记录。
+
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；真实 provider E2E 只增加显式开关，不记录任何凭据内容。
 
 ### 2026-05-29 - 发布前候选基线门禁复测
 #### Completed

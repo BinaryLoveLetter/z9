@@ -14,6 +14,9 @@ import (
 
 func apiKey(t *testing.T) string {
 	t.Helper()
+	if os.Getenv("ALARIC_RUN_REAL_PROVIDER_E2E") != "1" {
+		t.Skip("set ALARIC_RUN_REAL_PROVIDER_E2E=1 to run real provider e2e test")
+	}
 	k := os.Getenv("ANTHROPIC_API_KEY")
 	if k == "" {
 		k = os.Getenv("DEEPSEEK_API_KEY")
