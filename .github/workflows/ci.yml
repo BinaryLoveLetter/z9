@@ -7,16 +7,16 @@ on:
     branches: [master, main]
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
+  go-test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-go@v5
         with: { go-version: '1.26' }
-
-      - uses: actions/setup-node@v4
-        with: { node-version: '20' }
 
       - name: Go vet
         run: go vet ./...
@@ -28,8 +28,27 @@ jobs:
         if: github.event_name == 'push'
         run: go test -count=1 ./...
 
+      - name: Go test with coverage
+        if: matrix.os == 'ubuntu-latest'
+        run: go test -coverprofile=coverage.out -covermode=atomic ./...
+
+      - name: Upload coverage
+        if: matrix.os == 'ubuntu-latest'
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage
+          path: coverage.out
+
       - name: Go build
         run: go build ./...
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
 
       - name: Frontend CI install
         run: npm ci
@@ -47,6 +66,29 @@ jobs:
         run: npm run lint
         working-directory: frontend
 
+      - name: Frontend smoke (source-level)
+        run: npm run smoke:run-details-data
+        working-directory: frontend
+
+  release-binary:
+    needs: [go-test, frontend]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with: { go-version: '1.26' }
+
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+
+      - name: Frontend build embed
+        run: |
+          cd frontend
+          npm ci
+          npm run build:embed
+
       - name: Sync embed dist
         run: cp -r frontend/dist/* internal/app/dist/
 
@@ -57,3 +99,27 @@ jobs:
         uses: gitleaks/gitleaks-action@v2
         with:
           args: detect --source . --verbose
+
+  regression:
+    needs: [go-test, frontend]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with: { go-version: '1.26' }
+
+      - uses: actions/setup-node@v4
+        with: { node-version: '20' }
+
+      - name: Frontend install
+        run: npm ci
+        working-directory: frontend
+
+      - name: Install Playwright
+        run: npx playwright install chromium
+        working-directory: frontend
+
+      - name: Regression preflight
+        run: bash scripts/regression-preflight.sh
