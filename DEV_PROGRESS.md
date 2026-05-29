@@ -4890,6 +4890,25 @@
 - 后续建议进入最终产品烟测和上线前人工复核，不再继续做大规模拆分。
 #### Secret handling
 - 本轮未写入任何真实 API key、token、密码或 private value。
+### 2026-05-29 - 真实智能体能力：任务上下文记忆使用效果闭环
+#### Completed
+- 复用现有 `[project status summary]` 注入点，在执行循环任务开始前读取当前 session 的最近 `final_report`。
+- 新增最近运行上下文摘要：包含最近 run id、运行状态、运行摘要、验证状态、首个失败验证项、可重跑命令、失败摘要和最近下一步建议。
+- 最近运行上下文会使用既有审计安全方法做脱敏和长度限制，避免把测试输出或敏感片段原样注入后续模型上下文。
+- 新增测试覆盖同一 session 中多次 run report 时只使用最新报告，并确认失败验证项、重跑命令和下一步建议能进入下一轮项目状态上下文。
+#### Verification
+- `go test -count=1 ./internal/app -run "TestPlanWebStart_(InjectsRecentRunFailureContext|InjectsProjectStatusForExecutionLoopTasks|InjectsProjectMemoryForExecutionLoopTasks|ProjectMemoryRequiresSetting)"`
+- `go test -count=1 ./internal/app`
+- `git diff --check`
+- `.\scripts\regression-preflight.ps1`
+- 敏感信息扫描：仅命中既有测试夹具 `SECRET_VALUE_FOR_TEST` 和进度文档中的环境变量名示例，未发现真实 API key、token、cookie、Bearer value、密码或 private value。
+#### Current position
+- 真实智能体能力第三步完成：下一轮执行可以稳定看到上一轮失败项、验证命令和最近建议，减少重复分析并提升连续修复效率。
+- 当前没有本轮已规划但未完成的代码任务。
+- 下一阶段建议做“执行前计划质量评估”小闭环：在 run 开始时把任务意图、验证策略、最近失败上下文和预期产物整合成可审计的计划摘要，便于判断模型是否真正按正确路径执行。
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；新增逻辑只读取 session 内已脱敏报告字段并限制长度。
+
 ### 2026-05-29 - 真实智能体能力：失败验证后的下一步建议闭环
 #### Completed
 - 增强 `final_report`：当自动验证失败时，报告会提取首个失败验证项，并输出 `validation_failure`，包含 `id`、`title`、`command` 和 `summary`。

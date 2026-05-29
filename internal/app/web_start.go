@@ -584,7 +584,7 @@ func (s *webServer) planWebStart(sessionID string, ws *webSession, req webStartR
 		loop := executionLoopForIntent(intent)
 		userMessages := append(messages, makeUserMessageWithImages(input, req.Images))
 		if loop.Enabled {
-			userMessages = appendProjectStatusContext(userMessages, s.webProjectStatusContextMessage())
+			userMessages = appendProjectStatusContext(userMessages, s.webProjectStatusContextMessage(sessionID))
 		}
 		plan := webStartPlan{
 			runHarness: true,
@@ -790,7 +790,7 @@ func appendProjectStatusContext(messages []types.Message, text string) []types.M
 	return out
 }
 
-func (s *webServer) webProjectStatusContextMessage() string {
+func (s *webServer) webProjectStatusContextMessage(sessionID string) string {
 	workingDir := strings.TrimSpace(s.webWorkingDir())
 	if workingDir == "" {
 		return ""
@@ -842,8 +842,72 @@ func (s *webServer) webProjectStatusContextMessage() string {
 		sb.WriteString(memory)
 		sb.WriteString("\n")
 	}
+	if recent := s.webRecentRunContextMessage(sessionID); recent != "" {
+		sb.WriteString(recent)
+		sb.WriteString("\n")
+	}
 	sb.WriteString("- Follow repository instructions; repository documents should be Chinese except professional terms.\n")
 	return strings.TrimSpace(sb.String())
+}
+
+func (s *webServer) webRecentRunContextMessage(sessionID string) string {
+	sessionID = strings.TrimSpace(sessionID)
+	if sessionID == "" || s == nil || s.app == nil || s.app.DB == nil {
+		return ""
+	}
+	events, err := s.app.DB.ListSessionEvents(sessionID, types.SessionEventFilter{
+		Type:  types.SessionEventRunReport,
+		Limit: 50,
+	})
+	if err != nil || len(events) == 0 {
+		return ""
+	}
+	for i := len(events) - 1; i >= 0; i-- {
+		if data := webAuditMap(events[i].Data); len(data) > 0 {
+			return webRecentRunContextFromReport(data)
+		}
+	}
+	return ""
+}
+
+func webRecentRunContextFromReport(data map[string]any) string {
+	lines := make([]string, 0, 6)
+	status := webAuditSafeString(data["status"], 60)
+	runID := webAuditSafeString(data["run_id"], 80)
+	summary := webAuditSafeString(data["summary"], 180)
+	if status == "" && summary == "" {
+		return ""
+	}
+	if runID != "" {
+		lines = append(lines, fmt.Sprintf("- Recent run: id=%s status=%s", runID, status))
+	} else {
+		lines = append(lines, fmt.Sprintf("- Recent run: status=%s", status))
+	}
+	if summary != "" {
+		lines = append(lines, "- Recent run summary: "+summary)
+	}
+	validation := webAuditMap(data["validation"])
+	if validationStatus := webAuditSafeString(validation["status"], 60); validationStatus != "" {
+		lines = append(lines, "- Recent validation: status="+validationStatus)
+	}
+	failure := webAuditValidationFailure(data["validation_failure"])
+	if len(failure) > 0 {
+		label := webFinalReportValidationFailureLabel(failure)
+		lines = append(lines, "- Recent failed validation: "+label)
+		if command := webAuditSafeString(failure["command"], 180); command != "" {
+			lines = append(lines, "- Recent rerun command: "+command)
+		}
+		if failureSummary := webAuditSafeString(failure["summary"], 180); failureSummary != "" {
+			lines = append(lines, "- Recent failure summary: "+failureSummary)
+		}
+	}
+	if steps := webAuditStringList(data["next_steps"], 2, 180); len(steps) > 0 {
+		lines = append(lines, "- Recent next step: "+steps[0])
+	}
+	if len(lines) == 0 {
+		return ""
+	}
+	return strings.Join(lines, "\n")
 }
 
 func (s *webServer) webProjectMemoryContextMessage() string {

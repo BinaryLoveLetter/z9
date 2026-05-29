@@ -303,6 +303,84 @@ func TestPlanWebStart_InjectsProjectMemoryForExecutionLoopTasks(t *testing.T) {
 	}
 }
 
+func TestPlanWebStart_InjectsRecentRunFailureContext(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+	session, err := database.CreateSession(nil, "recent run context")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	if _, err := database.AppendSessionEvent(&types.SessionEvent{
+		SessionID: session.ID,
+		ThreadID:  "run-old",
+		Type:      types.SessionEventRunReport,
+		Data: map[string]any{
+			"run_id":  "run-old",
+			"status":  "done",
+			"summary": "older run",
+		},
+	}); err != nil {
+		t.Fatalf("append old report: %v", err)
+	}
+	if _, err := database.AppendSessionEvent(&types.SessionEvent{
+		SessionID: session.ID,
+		ThreadID:  "run-new",
+		Type:      types.SessionEventRunReport,
+		Data: map[string]any{
+			"run_id":  "run-new",
+			"status":  "failed",
+			"summary": "automatic validation still failed",
+			"validation": map[string]any{
+				"status": "failed",
+			},
+			"validation_failure": map[string]any{
+				"id":      "go-test-short",
+				"title":   "Go short tests",
+				"command": "go test -short -count=1 ./...",
+				"summary": "unit test failed secret=SECRET_VALUE_FOR_TEST",
+			},
+			"next_steps": []string{"fix go tests first"},
+		},
+	}); err != nil {
+		t.Fatalf("append new report: %v", err)
+	}
+
+	workingDir := t.TempDir()
+	runWebGitTestCommand(t, workingDir, "init")
+	srv := &webServer{app: &App{
+		DB:              database,
+		Config:          &config.Config{WorkingDir: workingDir},
+		CommandRegistry: commands.NewRegistry(),
+		CommandServices: &commands.ServiceContext{WorkingDir: workingDir},
+	}}
+	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
+
+	plan := srv.planWebStart(session.ID, &webSession{}, webStartRequest{Message: "继续修复失败验证"})
+	if len(plan.messages) < 3 {
+		t.Fatalf("expected project status, execution loop, and user message, got %d", len(plan.messages))
+	}
+	statusText := textFromMessage(plan.messages[1])
+	for _, want := range []string{
+		"Recent run: id=run-new status=failed",
+		"Recent failed validation: Go short tests",
+		"Recent rerun command: go test -short -count=1 ./...",
+		"Recent next step: fix go tests first",
+	} {
+		if !strings.Contains(statusText, want) {
+			t.Fatalf("recent run context missing %q: %q", want, statusText)
+		}
+	}
+	if strings.Contains(statusText, "run-old") {
+		t.Fatalf("recent run context should use latest report: %q", statusText)
+	}
+	if strings.Contains(statusText, "SECRET_VALUE_FOR_TEST") {
+		t.Fatalf("recent run context should be sanitized: %q", statusText)
+	}
+}
+
 func TestPlanWebStart_ProjectMemoryRequiresSetting(t *testing.T) {
 	database, err := db.Connect(t.TempDir())
 	if err != nil {
