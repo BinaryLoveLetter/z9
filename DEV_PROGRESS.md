@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-30。
-- 当前阶段：B1-B5 全部完成，"真实任务端到端验收与可理解复盘"阶段收口。
-- 最新完成：B5 可选真实 provider 验收指南——`docs/REAL_TASK_E2E_PROVIDER_GUIDE.md`。
-- 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：B1-B5 阶段无遗留。后续可选方向：真实 provider CI gated job、后端 i18n。
-- 下一步建议：按需选择方向，或发布当前版本。
+- 当前阶段：项目优化 Phase 1+2 完成，Phase 3 待执行。
+- 最新完成：开源准备（LICENSE、CONTRIBUTING.md、CHANGELOG.md、README 增强）+ CI 增强（多平台 matrix、覆盖率、smoke、回归预检）。
+- 最新模块化提交：76e482d ci: add multi-platform matrix, coverage, smoke tests, regression。
+- 当前剩余：Phase 3 质量加固（harness 覆盖率、前端 lint 收紧、feature flags 审计）。
+- 下一步建议：Phase 3.1 harness 包覆盖率提升。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -51,6 +51,33 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-30 - 项目优化 Phase 1+2: 开源准备 + CI 增强
+#### Completed - Phase 1: 开源准备
+- 新增 `LICENSE`（MIT 协议）。
+- 新增 `CONTRIBUTING.md`（开发环境、构建、测试、代码规范、PR 流程、安全要求）。
+- 新增 `CHANGELOG.md`（从项目历史生成，按版本组织）。
+- 增强 `README.md`（tagline、CI badge、架构简图、feature matrix、开发文档链接）。
+
+#### Completed - Phase 2: CI 增强
+- CI 改为多平台 matrix（ubuntu-latest + windows-latest），Go test 和 build 在两个平台都跑。
+- 新增 `scripts/regression-preflight.sh`（bash 版本，CI 在 ubuntu 上使用）。
+- CI 新增 Go test coverage 报告（`coverage.out` artifact）。
+- CI 新增前端 source-level smoke 测试（`smoke:run-details-data`）。
+- CI 新增 regression preflight job（push 时跑，需要 Playwright）。
+- Release binary build 和 regression job 依赖 go-test + frontend 通过。
+
+#### Verification
+- `go build ./...` — 不受影响
+- `npm run lint` — 不受影响
+- 文档自审：无 API key、无内部实现细节泄露
+
+#### Current position
+- Phase 1+2 完成，Phase 3 待执行。
+- 下一步：Phase 3.1 harness 包覆盖率提升。
+
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-05-30 - B5 可选真实 provider 验收
 #### Completed
