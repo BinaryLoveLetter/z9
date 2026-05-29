@@ -129,7 +129,7 @@
 
 ### B5：可选真实 provider 验收
 
-状态：待执行，默认不自动运行。
+状态：已完成。`docs/REAL_TASK_E2E_PROVIDER_GUIDE.md` 已新增，覆盖手工验收、Go E2E、失败分类和安全边界。
 
 作用：确认有真实 key 时模型链路效果，不把 key 当作默认工程依赖。
 

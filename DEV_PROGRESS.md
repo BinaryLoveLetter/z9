@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-30。
-- 当前阶段：已完成 B1-B4，主线继续 B5。
-- 最新完成：B4 非代码用户验收清单——`docs/REAL_TASK_E2E_ACCEPTANCE.md` 手工验收指南。
+- 当前阶段：B1-B5 全部完成，"真实任务端到端验收与可理解复盘"阶段收口。
+- 最新完成：B5 可选真实 provider 验收指南——`docs/REAL_TASK_E2E_PROVIDER_GUIDE.md`。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：B5 可选真实 provider 验收。
-- 下一步建议：B5 按需执行——有真实 key 时跑低风险任务，无 key 时跳过。
+- 当前剩余：B1-B5 阶段无遗留。后续可选方向：真实 provider CI gated job、移动端 App、后端 i18n。
+- 下一步建议：按需选择方向，或发布当前版本。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -51,6 +51,23 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-30 - B5 可选真实 provider 验收
+#### Completed
+- 新增 `docs/REAL_TASK_E2E_PROVIDER_GUIDE.md`，覆盖手工验收（Web UI）、自动化验收（Go E2E with `ALARIC_RUN_REAL_PROVIDER_E2E=1`）和综合回归三种方式。
+- 记录 5 种失败类型分类（网络、认证、模型响应、工具执行、验证失败）和对应排查方向。
+- 明确安全边界：不硬编码 key、环境变量名记录但值不记录、无 key 时跳过不阻断基线、日志已脱敏。
+- 后续决策建议：保持手动触发，不作为日常回归依赖。
+
+#### Verification
+- 文档自审：无真实 key、无 token、无 Bearer value。
+
+#### Current position
+- B5 完成：B1-B5 全部收口。
+- 后续可选方向：真实 provider CI gated job、移动端 App、后端 i18n。
+
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-05-30 - B4 非代码用户验收清单
 #### Completed
