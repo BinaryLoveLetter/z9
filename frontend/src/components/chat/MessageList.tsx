@@ -6,44 +6,52 @@ import ToolCard from '../common/ToolCard'
 import MascotAvatar from '../common/MascotAvatar'
 import MessageContextMenu from './MessageContextMenu'
 import { useSettingsStore } from '../../store/settingsStore'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 
 const MAX_VISIBLE = 200
+const LOAD_STEP = 100
 
 export default function MessageList() {
   const messages = useChatStore((s) => s.messages)
   const count = messages.length
-  const [showAll, setShowAll] = useState(false)
+  const [visibleCount, setVisibleCount] = useState(MAX_VISIBLE)
+  const sentinelRef = useRef<HTMLDivElement>(null)
 
   // Update page title only when message count changes
   useEffect(() => {
     document.title = count > 0 ? `Alaric · ${count} 条消息` : 'Alaric'
   }, [count])
 
-  // Virtual scroll: only render last N messages for performance
-  const visible = messages.length > MAX_VISIBLE && !showAll
-    ? messages.slice(messages.length - MAX_VISIBLE)
-    : messages
+  // Reset visible count when messages change significantly (e.g., session switch)
+  const firstMsgId = messages.length > 0 ? messages[0].id : ''
+  useEffect(() => {
+    setVisibleCount(MAX_VISIBLE)
+  }, [firstMsgId])
+
+  // IntersectionObserver: load more when sentinel is visible
+  const loadMore = useCallback(() => {
+    setVisibleCount((prev) => Math.min(prev + LOAD_STEP, messages.length))
+  }, [messages.length])
+
+  useEffect(() => {
+    const sentinel = sentinelRef.current
+    if (!sentinel || messages.length <= visibleCount) return
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting) loadMore()
+    }, { threshold: 0.1 })
+    observer.observe(sentinel)
+    return () => observer.disconnect()
+  }, [visibleCount, messages.length, loadMore])
+
+  const hasMore = messages.length > visibleCount
+  const visible = hasMore ? messages.slice(messages.length - visibleCount) : messages
 
   return (
     <div className="px-4 py-4 space-y-5 max-w-3xl mx-auto">
-      {messages.length > MAX_VISIBLE && !showAll && (
-        <button
-          onClick={() => setShowAll(true)}
-          className="w-full text-center text-xs py-1 rounded transition-colors hover:opacity-80"
-          style={{ color: 'var(--accent)', cursor: 'pointer' }}
-        >
-          显示全部 {messages.length} 条消息（当前仅显示最近 {MAX_VISIBLE} 条）
-        </button>
-      )}
-      {showAll && messages.length > MAX_VISIBLE && (
-        <button
-          onClick={() => setShowAll(false)}
-          className="w-full text-center text-xs py-1 rounded transition-colors hover:opacity-80"
-          style={{ color: 'var(--text2)', cursor: 'pointer' }}
-        >
-          收起历史消息，仅显示最近 {MAX_VISIBLE} 条
-        </button>
+      {hasMore && (
+        <div ref={sentinelRef} className="w-full text-center text-xs py-1" style={{ color: 'var(--text2)' }}>
+          加载更多消息...（{messages.length - visibleCount} 条未显示）
+        </div>
       )}
       {visible.map((msg) => (
         <MessageBlock key={msg.id} msg={msg} />
