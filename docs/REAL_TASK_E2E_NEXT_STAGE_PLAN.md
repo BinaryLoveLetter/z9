@@ -84,7 +84,7 @@
 
 ### B3：真实任务失败恢复演示
 
-状态：待执行。
+状态：已完成。覆盖 runner_mode_changed/manual_review、plan_quality_incomplete/replan 高风险策略阻断、retry policy 验证放行、next_action 指引流转。
 
 作用：智能体是否“像样”，关键看失败后能不能继续，而不是只在成功路径好看。
 

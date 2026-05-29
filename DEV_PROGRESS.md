@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-30。
-- 当前阶段：已完成 B1+B2，主线继续 B3-B5。
-- 最新完成：B2 最终报告可理解性检查——修复聊天流 validationStatusLabel 缺口、新增 3 个理解性测试、新增 report-understandability 浏览器 smoke。
+- 当前阶段：已完成 B1+B2+B3，主线继续 B4-B5。
+- 最新完成：B3 失败恢复演示——覆盖 runner_mode_changed/manual_review、plan_quality_incomplete/replan 高风险策略阻断、retry policy 验证放行、高风险 next_action 指引流转。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：B3 失败恢复演示、B4 非代码用户验收清单、B5 可选真实 provider 验收。
-- 下一步建议：B3 真实任务失败恢复演示——验证 validation_not_run 自动补跑、高风险原因不盲目重试。
+- 当前剩余：B4 非代码用户验收清单、B5 可选真实 provider 验收。
+- 下一步建议：B4 非代码用户验收清单——新增手工验收清单文档。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -51,6 +51,28 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-30 - B3 真实任务失败恢复演示
+#### Completed
+- 新增 `internal/app/web_start_failure_recovery_test.go`，4 个失败恢复测试：
+  - `TestWebFinalReportPlanReview_RunnerModeChangedBlocksAutoRetry`：验证 runner 计划模式变更产生 `manual_review` 决策、`auto_retry_allowed: false`、next_action 指引用户复核。
+  - `TestWebFinalReportPlanReview_PlanQualityIncompleteBlocksAutoRetry`：验证计划质量检查不通过产生 `replan` 决策、`auto_retry_allowed: false`、quality_checks 状态为 `review`。
+  - `TestMaybeRunRetryPolicyValidation_RunsWhenAllowed`：验证 `validation_not_run` 场景下 retry policy 验证正确放行、发出 `validation_start` 事件、source 为 `retry_policy`。
+  - `TestWebFinalReportNextSteps_IncludeHighRiskPlanReviewGuidance`：验证高风险 runner_mode_changed 的 next_action 正确流转到 final report 的 next_steps。
+- 发现设计约束：`maybeRunRetryPolicyValidation` 中 `validation_not_run` 总是第一个被检测到且 `auto_retry_allowed: true`，高风险原因只能通过 `webFinalReportPlanReview` 直接测试阻断。
+
+#### Verification
+- `go test -count=1 -v ./internal/app -run "TestWebFinalReportPlanReview_Runner|TestWebFinalReportPlanReview_PlanQuality|TestMaybeRunRetryPolicyValidation|TestWebFinalReportNextSteps_IncludeHighRisk"` — 4/4 PASS
+- `go test -count=1 ./internal/app ./internal/e2e ./internal/harness` — no regression
+- `npm run lint` — clean
+- `npm run smoke:run-details` — ok
+
+#### Current position
+- B3 完成：高风险 retry policy 阻断、验证放行、next_action 指引流转全部有测试覆盖。
+- 下一步建议做 B4：非代码用户验收清单。
+
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-05-30 - B2 最终报告可理解性检查
 #### Completed
