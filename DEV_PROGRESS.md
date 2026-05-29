@@ -4890,6 +4890,25 @@
 - 后续建议进入最终产品烟测和上线前人工复核，不再继续做大规模拆分。
 #### Secret handling
 - 本轮未写入任何真实 API key、token、密码或 private value。
+### 2026-05-30 - 真实智能体能力：计划执行一致性复盘闭环
+#### Completed
+- `final_report` 新增 `plan_review`，会对照本轮 `execution_plan` 复盘任务意图、验证计划、runner 计划、最近失败上下文和质量检查是否与最终结果对齐。
+- `plan_review` 输出 `status`、`planned_validation_count` 和逐项 `items`，用于判断计划是否 aligned，或是否存在 missing/changed/review 项。
+- 审计导出新增 `plan_review` 白名单过滤，保留复盘状态、条目和计划验证数量，同时过滤 raw 等非交付字段。
+- 新增回归测试覆盖 final report 复盘项生成、计划验证数量、审计导出保留与脱敏过滤。
+#### Verification
+- `go test -count=1 ./internal/app -run "TestWebFinalReportIncludesPlanReview|TestWebAuditExportFromEventsBuildsSafeSchema"`
+- `go test -count=1 ./internal/app`
+- `git diff --check`
+- `.\scripts\regression-preflight.ps1`
+- 敏感信息扫描：仅命中既有测试夹具 `SECRET_VALUE_FOR_TEST` 和进度文档中的环境变量名示例，未发现真实 API key、token、cookie、Bearer value、密码或 private value。
+#### Current position
+- 真实智能体能力第五步完成：现在有“执行前计划”和“最终执行复盘”两端闭环，可审计计划是否真正落地。
+- 当前没有本轮已规划但未完成的代码任务。
+- 下一阶段建议进入“失败复盘自动归因”闭环：当 `plan_review` 出现 missing/changed/review 时，自动给出是验证未跑、runner 切换、证据缺失还是最近失败项未处理，并产出下一轮最小修复入口。
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；新增复盘字段只使用已脱敏计划和报告摘要。
+
 ### 2026-05-30 - 真实智能体能力：执行前计划质量评估闭环
 #### Completed
 - 新增 `execution_plan` 运行事件，在实际执行前输出可审计计划摘要。

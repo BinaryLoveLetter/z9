@@ -715,3 +715,69 @@ func TestWebFinalReportPreservesCommandFromValidationSummary(t *testing.T) {
 		t.Fatalf("validation failure command missing: %#v", failure)
 	}
 }
+
+func TestWebFinalReportIncludesPlanReview(t *testing.T) {
+	pr := &pollRequest{
+		sessionID: "session-1",
+		requestID: "request-1",
+		runID:     "run-1",
+		metadata: map[string]any{
+			"task_intent": map[string]any{
+				"kind":       string(taskIntentDebug),
+				"confidence": "high",
+			},
+			"validation_strategy": validationStrategyPayload(validationStrategy{
+				Intent: string(taskIntentDebug),
+				Checks: []validationRecommendation{{
+					ID:      "go-test-short",
+					Title:   "Go short tests",
+					Command: "go test -short -count=1 ./...",
+					Reason:  "unit",
+				}},
+			}),
+			"execution_loop": map[string]any{
+				"mode":        "change_verify_retry",
+				"max_retries": 1,
+			},
+			"runner_plan": webRunnerPlan{
+				TargetKind:                "local",
+				ExecutionMode:             webRunnerPlanModeLegacyHarness,
+				EnvironmentPackageVersion: 1,
+			},
+			"recent_run_context": map[string]any{
+				"run_id": "run-prev",
+				"status": "failed",
+			},
+		},
+	}
+	checklist := release.NewChecklist([]release.Definition{
+		{ID: "go-test-short", Title: "Go short tests", Command: "go test -short -count=1 ./..."},
+	})
+	checklist.SetResult("go-test-short", release.StatusPassed, "ok", time.Millisecond, time.Now(), time.Now())
+
+	evt := webFinalReportEvent(pr, "done", checklist, 0, "")
+	data, _ := evt["data"].(map[string]any)
+	review, _ := data["plan_review"].(map[string]any)
+	if review["status"] != "aligned" || review["planned_validation_count"] != 1 {
+		t.Fatalf("plan review summary mismatch: %#v", review)
+	}
+	items, _ := review["items"].([]map[string]any)
+	if len(items) == 0 {
+		t.Fatalf("plan review items missing: %#v", review)
+	}
+	want := map[string]string{
+		"intent":         "matched",
+		"validation":     "executed",
+		"runner":         "matched",
+		"recent_failure": "checked",
+		"quality_checks": "passed",
+	}
+	for _, item := range items {
+		if id, _ := item["id"].(string); id != "" {
+			delete(want, id)
+		}
+	}
+	if len(want) != 0 {
+		t.Fatalf("plan review missing expected items %#v from %#v", want, items)
+	}
+}

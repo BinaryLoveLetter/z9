@@ -57,6 +57,16 @@ func TestWebAuditExportFromEventsBuildsSafeSchema(t *testing.T) {
 					"execution_mode":              "local_runner",
 					"environment_package_version": 1,
 				},
+				"plan_review": map[string]any{
+					"status":                   "aligned",
+					"planned_validation_count": 1,
+					"items": []map[string]any{{
+						"id":      "validation",
+						"status":  "executed",
+						"summary": "planned validation completed secret=SECRET_VALUE_FOR_TEST",
+						"raw":     "RAW_SHOULD_NOT_APPEAR",
+					}},
+				},
 				"cloud_runner": map[string]any{
 					"target_kind":       "cloud",
 					"execution_mode":    "dry_run",
@@ -209,6 +219,17 @@ func TestWebAuditExportFromEventsBuildsSafeSchema(t *testing.T) {
 	}
 	if len(export.ValidationEvidence) != 1 {
 		t.Fatalf("validation evidence missing: %#v", export)
+	}
+	planReview, _ := export.FinalReport["plan_review"].(map[string]any)
+	if planReview["status"] != "aligned" || planReview["planned_validation_count"] != 1 {
+		t.Fatalf("plan review missing from export: %#v", export.FinalReport)
+	}
+	planReviewItems, _ := planReview["items"].([]map[string]any)
+	if len(planReviewItems) != 1 || planReviewItems[0]["id"] != "validation" || planReviewItems[0]["status"] != "executed" {
+		t.Fatalf("plan review items missing from export: %#v", planReview)
+	}
+	if _, ok := planReviewItems[0]["raw"]; ok {
+		t.Fatalf("plan review exported raw field: %#v", planReview)
 	}
 	validationResults, _ := export.FinalReport["validation"].(map[string]any)["results"].([]map[string]any)
 	if len(validationResults) != 1 || validationResults[0]["command"] != "go test ./internal/app" {

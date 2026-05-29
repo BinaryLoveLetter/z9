@@ -84,6 +84,9 @@ func webFinalReportEvent(pr *pollRequest, status string, checklist release.Check
 	if triggerEvent := webFinalReportTriggerEvent(pr.metadata); len(triggerEvent) > 0 {
 		data["trigger_event"] = triggerEvent
 	}
+	if planReview := webFinalReportPlanReview(pr.metadata, data); len(planReview) > 0 {
+		data["plan_review"] = planReview
+	}
 	evidenceGate := webEvidenceGateForReport(pr.metadata, data)
 	data["evidence_gate"] = evidenceGate
 	if evidenceGate.Status == "missing" {
@@ -191,6 +194,102 @@ func webFinalReportCloudRunnerStatus(metadata map[string]any) map[string]any {
 		return nil
 	}
 	return webCloudRunnerPlanAuditFromAny(planMap["cloud_runner"])
+}
+
+func webFinalReportPlanReview(metadata map[string]any, report map[string]any) map[string]any {
+	if len(metadata) == 0 {
+		return nil
+	}
+	planEvt := webExecutionPlanEvent(metadata)
+	plan, _ := planEvt["data"].(map[string]any)
+	if len(plan) == 0 {
+		return nil
+	}
+	items := make([]map[string]any, 0, 6)
+	add := func(id, status, summary string) {
+		id = webAuditSafeString(id, 80)
+		status = webAuditSafeString(status, 40)
+		summary = webAuditSafeString(summary, 180)
+		if id == "" || status == "" {
+			return
+		}
+		item := map[string]any{"id": id, "status": status}
+		if summary != "" {
+			item["summary"] = summary
+		}
+		items = append(items, item)
+	}
+
+	intent := webAuditSafeString(plan["intent"], 80)
+	reportIntent := webAuditSafeString(report["intent"], 80)
+	if intent != "" && reportIntent == intent {
+		add("intent", "matched", "final report preserved planned intent "+intent)
+	} else if intent != "" {
+		add("intent", "missing", "planned intent was not preserved in final report")
+	}
+
+	validationChecks := webAuditMapList(plan["validation_checks"])
+	validation := webAuditMap(report["validation"])
+	validationStatus := webAuditSafeString(validation["status"], 60)
+	if len(validationChecks) > 0 && validationStatus != "" && validationStatus != "not_run" {
+		add("validation", "executed", "planned validation completed with status "+validationStatus)
+	} else if len(validationChecks) > 0 {
+		add("validation", "missing", "planned validation checks were not executed")
+	}
+
+	plannedRunner := webAuditMap(plan["runner_plan"])
+	reportRunner := webAuditMap(report["runner_plan"])
+	if len(plannedRunner) > 0 && len(reportRunner) > 0 {
+		plannedMode := webAuditSafeString(plannedRunner["execution_mode"], 80)
+		reportMode := webAuditSafeString(reportRunner["execution_mode"], 80)
+		if plannedMode == "" || plannedMode == reportMode {
+			add("runner", "matched", "runner mode "+reportMode)
+		} else {
+			add("runner", "changed", "planned "+plannedMode+", final "+reportMode)
+		}
+	} else if len(plannedRunner) > 0 {
+		add("runner", "missing", "planned runner was not reported")
+	}
+
+	recent := webAuditMap(plan["recent_run_context"])
+	if len(recent) > 0 {
+		if failure := webAuditValidationFailure(report["validation_failure"]); len(failure) > 0 {
+			add("recent_failure", "used", "final report kept failed validation "+webFinalReportValidationFailureLabel(failure))
+		} else {
+			add("recent_failure", "checked", "recent run context was available")
+		}
+	}
+
+	quality := webAuditMapList(plan["quality_checks"])
+	if len(quality) > 0 {
+		missing := 0
+		for _, item := range quality {
+			if webAuditSafeString(item["status"], 40) != "passed" {
+				missing++
+			}
+		}
+		if missing == 0 {
+			add("quality_checks", "passed", "all plan quality checks passed")
+		} else {
+			add("quality_checks", "review", fmt.Sprintf("%d plan quality checks need review", missing))
+		}
+	}
+
+	if len(items) == 0 {
+		return nil
+	}
+	status := "aligned"
+	for _, item := range items {
+		switch item["status"] {
+		case "missing", "changed", "review":
+			status = "review"
+		}
+	}
+	return map[string]any{
+		"status":                   status,
+		"items":                    items,
+		"planned_validation_count": len(validationChecks),
+	}
 }
 
 func webFinalReportValidation(checklist release.Checklist, events []map[string]any) map[string]any {

@@ -209,6 +209,9 @@ func webAuditFinalReport(raw any) map[string]any {
 	if runnerPlan := webRunnerPlanFromAny(data["runner_plan"]); len(runnerPlan) > 0 {
 		out["runner_plan"] = runnerPlan
 	}
+	if planReview := webAuditPlanReview(data["plan_review"]); len(planReview) > 0 {
+		out["plan_review"] = planReview
+	}
 	if triggerEvent := webAuditTriggerEvent(data["trigger_event"]); len(triggerEvent) > 0 {
 		out["trigger_event"] = triggerEvent
 	}
@@ -270,6 +273,40 @@ func webAuditValidationFailure(raw any) map[string]any {
 	out := map[string]any{}
 	for _, key := range []string{"id", "title", "command", "summary"} {
 		copyAuditString(out, data, key, 220)
+	}
+	return out
+}
+
+func webAuditPlanReview(raw any) map[string]any {
+	data := webAuditMap(raw)
+	if len(data) == 0 {
+		return nil
+	}
+	out := map[string]any{}
+	copyAuditString(out, data, "status", 60)
+	if n, ok := webFinalReportInt(data["planned_validation_count"]); ok {
+		out["planned_validation_count"] = n
+	}
+	if items := webAuditPlanReviewItems(data["items"]); len(items) > 0 {
+		out["items"] = items
+	}
+	return out
+}
+
+func webAuditPlanReviewItems(raw any) []map[string]any {
+	items := webAuditMapList(raw)
+	out := make([]map[string]any, 0, min(len(items), webAuditValidationLimit))
+	for _, item := range items {
+		if len(out) >= webAuditValidationLimit {
+			break
+		}
+		safe := map[string]any{}
+		for _, key := range []string{"id", "status", "summary"} {
+			copyAuditString(safe, item, key, 220)
+		}
+		if len(safe) > 0 {
+			out = append(out, safe)
+		}
 	}
 	return out
 }
