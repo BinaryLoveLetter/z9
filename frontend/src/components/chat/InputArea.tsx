@@ -76,7 +76,8 @@ export default function InputArea() {
       try {
         const text = await file.text()
         const snippet = text.length > 2000 ? text.slice(0, 2000) + '\n...(truncated)' : text
-        setInput((prev) => prev ? `${prev}\n\n--- ${file.name} ---\n${snippet}` : `--- ${file.name} ---\n${snippet}`)
+        const current = useChatStore.getState().input
+        setInput(current ? `${current}\n\n--- ${file.name} ---\n${snippet}` : `--- ${file.name} ---\n${snippet}`)
         document.dispatchEvent(new CustomEvent('alaric-toast', { detail: `已添加 ${file.name}`, }))
       } catch {
         document.dispatchEvent(new CustomEvent('alaric-toast', { detail: `读取 ${file.name} 失败` }))
