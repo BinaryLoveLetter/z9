@@ -32,6 +32,11 @@ func webFinalReportEvent(pr *pollRequest, status string, checklist release.Check
 		retryCount = webFinalReportRetryCount(events)
 	}
 	validation := webFinalReportValidation(checklist, events)
+	validationFailure := webFinalReportFirstFailedValidation(validation)
+	nextSteps := webFinalReportNextSteps(status, validation)
+	if len(validationFailure) > 0 {
+		nextSteps = webFinalReportNextStepsWithValidationFailure(nextSteps, validationFailure)
+	}
 	data := map[string]any{
 		"session_id":      sessionID,
 		"run_id":          runID,
@@ -41,7 +46,10 @@ func webFinalReportEvent(pr *pollRequest, status string, checklist release.Check
 		"retry_count":     retryCount,
 		"timestamp_ms":    time.Now().UnixMilli(),
 		"remaining_risks": webFinalReportRisks(status, validation, errText),
-		"next_steps":      webFinalReportNextSteps(status, validation),
+		"next_steps":      nextSteps,
+	}
+	if len(validationFailure) > 0 {
+		data["validation_failure"] = validationFailure
 	}
 	if requestID := strings.TrimSpace(pr.requestID); requestID != "" {
 		data["request_id"] = requestID
@@ -313,7 +321,7 @@ func webFinalReportResultsAny(raw any) []map[string]any {
 			continue
 		}
 		result := map[string]any{}
-		for _, key := range []string{"id", "title", "status", "summary"} {
+		for _, key := range []string{"id", "title", "status", "command", "summary"} {
 			val := strings.TrimSpace(fmt.Sprint(item[key]))
 			if val != "" && val != "<nil>" {
 				result[key] = truncateForWebEvent(webRuntimeLogMessage(val), 220)
@@ -589,6 +597,57 @@ func webFinalReportStringSlice(raw any) []string {
 	default:
 		return nil
 	}
+}
+
+func webFinalReportNextStepsWithValidationFailure(raw any, failure map[string]any) []string {
+	steps := webFinalReportStringSlice(raw)
+	label := webFinalReportValidationFailureLabel(failure)
+	command := strings.TrimSpace(fmt.Sprint(failure["command"]))
+	summary := strings.TrimSpace(fmt.Sprint(failure["summary"]))
+	specific := ""
+	if command != "" && command != "<nil>" {
+		specific = "修复验证项 " + label + " 后重新运行：" + command
+	} else {
+		specific = "修复验证项 " + label + " 后重新运行对应验证。"
+	}
+	if summary != "" && summary != "<nil>" {
+		steps = append([]string{specific, "优先查看失败摘要：" + summary}, steps...)
+	} else {
+		steps = append([]string{specific}, steps...)
+	}
+	return uniqueStrings(steps)
+}
+
+func webFinalReportFirstFailedValidation(validation map[string]any) map[string]any {
+	if strings.ToLower(strings.TrimSpace(fmt.Sprint(validation["status"]))) != "failed" {
+		return nil
+	}
+	for _, item := range webAuditMapList(validation["results"]) {
+		switch strings.ToLower(strings.TrimSpace(fmt.Sprint(item["status"]))) {
+		case "failed", "error":
+		default:
+			continue
+		}
+		out := map[string]any{}
+		for _, key := range []string{"id", "title", "command", "summary"} {
+			if text := webAuditSafeString(item[key], 220); text != "" {
+				out[key] = text
+			}
+		}
+		if len(out) > 0 {
+			return out
+		}
+	}
+	return nil
+}
+
+func webFinalReportValidationFailureLabel(failure map[string]any) string {
+	for _, key := range []string{"title", "id"} {
+		if text := strings.TrimSpace(fmt.Sprint(failure[key])); text != "" && text != "<nil>" {
+			return text
+		}
+	}
+	return "unknown"
 }
 
 func webFinalReportNextSteps(status string, validation map[string]any) []string {

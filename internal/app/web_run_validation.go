@@ -46,7 +46,7 @@ func webRunValidationEvidenceData(metadata map[string]any, events []map[string]a
 	data := map[string]any{
 		"status":      status,
 		"summary":     webRunValidationEvidenceSummaryParts(status, len(recommended), len(executed), len(skipped)),
-		"next_action": webRunValidationEvidenceNextAction(status),
+		"next_action": webRunValidationEvidenceNextAction(status, executed),
 	}
 	if len(recommended) > 0 {
 		data["recommended"] = recommended
@@ -234,7 +234,19 @@ func webRunValidationEvidenceSummaryParts(status string, recommended, executed, 
 	return fmt.Sprintf("validation evidence %s: %d recommended, %d executed, %d skipped", status, recommended, executed, skipped)
 }
 
-func webRunValidationEvidenceNextAction(status string) string {
+func webRunValidationEvidenceNextAction(status string, executed []map[string]any) string {
+	if strings.ToLower(strings.TrimSpace(status)) == "failed" {
+		if failed := webRunValidationFirstFailedExecuted(executed); len(failed) > 0 {
+			label := webRunValidationEvidenceItemKey(failed)
+			if title := strings.TrimSpace(fmt.Sprint(failed["title"])); title != "" && title != "<nil>" {
+				label = title
+			}
+			if command := strings.TrimSpace(fmt.Sprint(failed["command"])); command != "" && command != "<nil>" {
+				return "修复验证项 " + label + " 后重新运行：" + command
+			}
+			return "修复验证项 " + label + " 后重新运行对应验证。"
+		}
+	}
 	switch strings.ToLower(strings.TrimSpace(status)) {
 	case "passed":
 		return "验证已通过，可继续交付复核。"
@@ -249,6 +261,16 @@ func webRunValidationEvidenceNextAction(status string) string {
 	default:
 		return "复核验证证据后再交付。"
 	}
+}
+
+func webRunValidationFirstFailedExecuted(executed []map[string]any) map[string]any {
+	for _, item := range executed {
+		switch strings.ToLower(strings.TrimSpace(fmt.Sprint(item["status"]))) {
+		case "failed", "error":
+			return item
+		}
+	}
+	return nil
 }
 
 func webRunValidationEvidenceItemKey(item map[string]any) string {

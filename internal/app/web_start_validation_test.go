@@ -12,6 +12,7 @@ import (
 	"github.com/alaric-ai/alaric/internal/types"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 )
@@ -581,5 +582,65 @@ func TestMaybeStartAutoValidationReportsSkippedHeavyChecks(t *testing.T) {
 	statuses := taskRunStatuses(events)
 	if indexOf(statuses, "validating") < 0 {
 		t.Fatalf("expected validating status for skipped heavy checks, got %#v", statuses)
+	}
+}
+
+func TestWebFinalReportIncludesSpecificValidationFailureFromChecklist(t *testing.T) {
+	pr := &pollRequest{
+		sessionID: "session-1",
+		requestID: "request-1",
+		runID:     "run-1",
+		metadata:  map[string]any{},
+	}
+	checklist := release.NewChecklist([]release.Definition{
+		{ID: "go-test-short", Title: "Go short tests", Command: "go test -short -count=1 ./..."},
+		{ID: "git-diff-check", Title: "Git diff check", Command: "git diff --check"},
+	})
+	checklist.SetResult("go-test-short", release.StatusFailed, "unit test failed", time.Millisecond, time.Now(), time.Now())
+	checklist.SetResult("git-diff-check", release.StatusPassed, "ok", time.Millisecond, time.Now(), time.Now())
+
+	evt := webFinalReportEvent(pr, "done", checklist, 0, "")
+	data, _ := evt["data"].(map[string]any)
+	failure, _ := data["validation_failure"].(map[string]any)
+	if failure["id"] != "go-test-short" || failure["title"] != "Go short tests" || failure["command"] != "go test -short -count=1 ./..." || failure["summary"] != "unit test failed" {
+		t.Fatalf("validation failure detail mismatch: %#v", failure)
+	}
+	steps, _ := data["next_steps"].([]string)
+	if len(steps) == 0 || !strings.Contains(steps[0], "go test -short -count=1 ./...") {
+		t.Fatalf("next steps should include failed validation command: %#v", steps)
+	}
+}
+
+func TestWebFinalReportPreservesCommandFromValidationSummary(t *testing.T) {
+	pr := &pollRequest{
+		sessionID: "session-1",
+		requestID: "request-1",
+		runID:     "run-1",
+		metadata:  map[string]any{},
+		events: []map[string]any{{
+			"event": "validation_summary",
+			"data": map[string]any{
+				"status": "failed",
+				"results": []map[string]any{{
+					"id":      "frontend-build",
+					"title":   "Frontend build",
+					"status":  "failed",
+					"command": "cd frontend && npm run build:embed",
+					"summary": "build failed",
+				}},
+			},
+		}},
+	}
+
+	evt := webFinalReportEvent(pr, "done", release.Checklist{}, 0, "")
+	data, _ := evt["data"].(map[string]any)
+	validation, _ := data["validation"].(map[string]any)
+	results, _ := validation["results"].([]map[string]any)
+	if len(results) != 1 || results[0]["command"] != "cd frontend && npm run build:embed" {
+		t.Fatalf("validation command not preserved: %#v", validation)
+	}
+	failure, _ := data["validation_failure"].(map[string]any)
+	if failure["command"] != "cd frontend && npm run build:embed" {
+		t.Fatalf("validation failure command missing: %#v", failure)
 	}
 }

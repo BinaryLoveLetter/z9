@@ -4890,3 +4890,23 @@
 - 后续建议进入最终产品烟测和上线前人工复核，不再继续做大规模拆分。
 #### Secret handling
 - 本轮未写入任何真实 API key、token、密码或 private value。
+### 2026-05-29 - 真实智能体能力：失败验证后的下一步建议闭环
+#### Completed
+- 增强 `final_report`：当自动验证失败时，报告会提取首个失败验证项，并输出 `validation_failure`，包含 `id`、`title`、`command` 和 `summary`。
+- 增强 `next_steps`：失败后不再只给泛泛建议，而是优先提示需要修复的验证项和可重跑命令；有失败摘要时同步放入下一步提示。
+- 修复 validation summary 进入 final report 时丢失 `command` 的问题，保证从事件回放生成的报告也能指向具体重跑命令。
+- 增强 `validation_evidence`：失败状态下的 `next_action` 会指向首个失败项和对应命令，便于下一轮最小修复。
+- 增强审计导出：导出包保留 `validation_failure`，并在 validation results 中保留安全脱敏后的 `command` 字段，避免下载审计包时丢失排障入口。
+- 新增回归测试覆盖 checklist 来源、validation_summary 事件来源、validation_evidence 具体下一步建议和审计导出保留命令。
+#### Verification
+- `go test -count=1 ./internal/app -run "TestWebFinalReport.*Validation|TestWebRunValidationEvidence.*"`
+- `go test -count=1 ./internal/app`
+- `git diff --check`
+- `.\scripts\regression-preflight.ps1`
+- 敏感信息扫描：仅命中既有测试夹具 `SECRET_VALUE_FOR_TEST` 和进度文档中的环境变量名示例，未发现真实 API key、token、cookie、Bearer value、密码或 private value。
+#### Current position
+- 真实智能体能力第二步完成：系统现在能把“验证失败”转成结构化失败项、失败摘要和可重跑命令，下一轮修复入口更明确。
+- 当前没有本轮已规划但未完成的代码任务。
+- 下一阶段建议进入“任务上下文记忆使用效果”小闭环：让系统在连续任务中稳定复用上轮失败项、验证命令、工作区路径和最近结论，减少重复分析并提升下一轮执行质量。
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；新增逻辑只处理验证项 ID、标题、命令和脱敏摘要。

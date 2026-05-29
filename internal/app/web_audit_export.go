@@ -194,6 +194,9 @@ func webAuditFinalReport(raw any) map[string]any {
 	if validation := webAuditValidation(data["validation"]); len(validation) > 0 {
 		out["validation"] = validation
 	}
+	if failure := webAuditValidationFailure(data["validation_failure"]); len(failure) > 0 {
+		out["validation_failure"] = failure
+	}
 	if gate := webAuditEvidenceGate(data["evidence_gate"]); len(gate) > 0 {
 		out["evidence_gate"] = gate
 	}
@@ -249,12 +252,24 @@ func webAuditValidationResults(raw any) []map[string]any {
 			break
 		}
 		safe := map[string]any{}
-		for _, key := range []string{"id", "title", "status", "summary"} {
+		for _, key := range []string{"id", "title", "status", "command", "summary"} {
 			copyAuditString(safe, item, key, 220)
 		}
 		if len(safe) > 0 {
 			out = append(out, safe)
 		}
+	}
+	return out
+}
+
+func webAuditValidationFailure(raw any) map[string]any {
+	data := webAuditMap(raw)
+	if len(data) == 0 {
+		return nil
+	}
+	out := map[string]any{}
+	for _, key := range []string{"id", "title", "command", "summary"} {
+		copyAuditString(out, data, key, 220)
 	}
 	return out
 }

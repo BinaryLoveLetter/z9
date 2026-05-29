@@ -41,8 +41,15 @@ func TestWebAuditExportFromEventsBuildsSafeSchema(t *testing.T) {
 						"id":      "go-test",
 						"title":   "Go tests",
 						"status":  "passed",
+						"command": "go test ./internal/app",
 						"summary": strings.Repeat("ok ", 200),
 					}},
+				},
+				"validation_failure": map[string]any{
+					"id":      "go-test",
+					"title":   "Go tests",
+					"command": "go test ./internal/app",
+					"summary": "failed before retry",
 				},
 				"evidence_gate": webEvidenceGateResult{Status: "passed", Items: []webEvidenceGateItem{{ID: "final_report", Status: "present"}}},
 				"runner_plan": map[string]any{
@@ -203,6 +210,14 @@ func TestWebAuditExportFromEventsBuildsSafeSchema(t *testing.T) {
 	if len(export.ValidationEvidence) != 1 {
 		t.Fatalf("validation evidence missing: %#v", export)
 	}
+	validationResults, _ := export.FinalReport["validation"].(map[string]any)["results"].([]map[string]any)
+	if len(validationResults) != 1 || validationResults[0]["command"] != "go test ./internal/app" {
+		t.Fatalf("final report validation command missing from export: %#v", export.FinalReport)
+	}
+	validationFailure, _ := export.FinalReport["validation_failure"].(map[string]any)
+	if validationFailure["command"] != "go test ./internal/app" {
+		t.Fatalf("validation failure missing from export: %#v", export.FinalReport)
+	}
 	if export.ValidationEvidence[0]["status"] != "failed" {
 		t.Fatalf("validation evidence status missing: %#v", export.ValidationEvidence)
 	}
@@ -313,6 +328,30 @@ func TestWebRunValidationEvidenceArtifactEventBuildsSafeSchema(t *testing.T) {
 	}
 	if data["next_action"] == "" || data["summary"] == "" {
 		t.Fatalf("validation evidence missing summary/action: %#v", data)
+	}
+}
+
+func TestWebRunValidationEvidenceNextActionNamesFailedCommand(t *testing.T) {
+	data := webRunValidationEvidenceData(nil, []map[string]any{{
+		"event": "validation_summary",
+		"data": map[string]any{
+			"status": "failed",
+			"results": []map[string]any{{
+				"id":      "go-test-short",
+				"title":   "Go short tests",
+				"status":  "failed",
+				"command": "go test -short -count=1 ./...",
+				"summary": "unit test failed",
+			}},
+		},
+	}})
+
+	if data["status"] != "failed" {
+		t.Fatalf("validation evidence status = %#v", data)
+	}
+	nextAction, _ := data["next_action"].(string)
+	if !strings.Contains(nextAction, "Go short tests") || !strings.Contains(nextAction, "go test -short -count=1 ./...") {
+		t.Fatalf("next action should name failed command: %#v", data)
 	}
 }
 
