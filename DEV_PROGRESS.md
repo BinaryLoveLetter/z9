@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-30。
-- 当前阶段：v1.2 L（Web UI 打磨）已完成，M-Q 待执行。
-- 最新完成：v1.2 L — 拖拽文件、输入框重新聚焦、ErrorBoundary 扩大覆盖、滚动加载更多。
-- 最新模块化提交：e877375 feat: scroll-to-top to load more messages。
-- 当前剩余：v1.2 M（VS Code 插件）、N（性能基准）、O（沙箱安全）、P（LSP 诊断）、Q（Dogfooding）。
-- 下一步建议：v1.2 N 性能基准测试。
+- 当前阶段：v1.2 L-N 已完成，O-Q 待执行。
+- 最新完成：v1.2 N — harness 层性能基准（单轮 21.6μs、100 消息 166μs、1000 消息拷贝 16ns）。
+- 最新模块化提交：c4bf201 test: add harness-level performance benchmarks。
+- 当前剩余：v1.2 O（沙箱安全）、P（LSP 诊断）、Q（Dogfooding）；v1.2 M（VS Code 插件）。
+- 下一步建议：v1.2 M VS Code 插件可发布。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -51,6 +51,28 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-30 - v1.2 N: 性能基准测试
+#### Completed
+- 新增 harness 层性能基准（`internal/benchmark/bench_test.go`）：
+  - `BenchmarkHarnessSingleTurn`：单轮对话 21.6μs/op、8.8KB、76 allocs。
+  - `BenchmarkHarness100Messages`：100 条消息上下文 166μs/op、104KB、478 allocs。
+  - `BenchmarkHarnessCopy1000Messages`：1000 条消息拷贝 16ns/op、0 allocs。
+- 已有基准（N.1+N.2）确认覆盖：BenchmarkWorkspaceTree、BenchmarkGrepSearch、BenchmarkSessionCreate、BenchmarkMessagePersist、BenchmarkTokenEstimation、BenchmarkMessageCopy、BenchmarkCompactionSummary、BenchmarkSaveMessageLongSession、BenchmarkListSessionEventsLargeLog。
+- N.3（内存分析）已有 `b.ReportAllocs()` 支持，`go test -bench=. -benchmem` 可直接运行。
+
+#### Verification
+- `go test -bench=BenchmarkHarness -benchmem -count=1 ./internal/benchmark` — 3/3 PASS
+- `go test -short -count=1 ./internal/app ./internal/harness ./internal/db` — no regression
+- `npm run lint` — 0 errors, 3 warnings（pre-existing）
+- `npm run smoke:task-lifecycle` — ok
+- `npm run smoke:run-details` — ok
+
+#### Current position
+- v1.2 N 完成。下一步建议 v1.2 M（VS Code 插件）。
+
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-05-30 - v1.2 L: Web UI 产品级打磨
 #### Completed
