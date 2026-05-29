@@ -10,6 +10,8 @@ const BASE_URL = `http://${HOST}:${PORT}`
 const SCENARIO = process.argv[2] || 'skeleton'
 const SESSION_ID = 'p3-22a-smoke-session'
 const RUN_ID = 'p3-22a-smoke-run'
+const TASK_LIFECYCLE_SESSION_ID = 'task-lifecycle-session'
+const TASK_LIFECYCLE_RUN_ID = 'task-lifecycle-run'
 const LONG_TASK_THRESHOLD_MS = Number(process.env.ALARIC_SMOKE_LONG_TASK_MS || 300)
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const FRONTEND_DIR = resolve(SCRIPT_DIR, '..')
@@ -293,8 +295,161 @@ const events = [
   },
 ]
 
+const taskLifecycleSessions = [
+  {
+    id: TASK_LIFECYCLE_SESSION_ID,
+    title: 'Task Lifecycle Smoke',
+    message_count: 2,
+    created_at: '2026-05-30T00:00:00Z',
+    updated_at: '2026-05-30T00:01:00Z',
+  },
+]
+
+const taskLifecycleMessages = [
+  {
+    id: 'msg-tl-user',
+    role: 'user',
+    content: '帮我修复登录页并测试',
+    created_at: 1780000000,
+  },
+  {
+    id: 'msg-tl-assistant',
+    role: 'assistant',
+    content: '任务已完成，所有验证通过。',
+    created_at: 1780000001,
+  },
+]
+
+const taskLifecycleEvents = [
+  {
+    id: 'evt-tl-planning',
+    type: 'task.run',
+    thread_id: TASK_LIFECYCLE_RUN_ID,
+    position: 1,
+    created_at: '2026-05-30T00:00:01Z',
+    data: { run_id: TASK_LIFECYCLE_RUN_ID, status: 'planning', message: 'planning task', timestamp_ms: 1780000001000 },
+  },
+  {
+    id: 'evt-tl-executing',
+    type: 'task.run',
+    thread_id: TASK_LIFECYCLE_RUN_ID,
+    position: 2,
+    created_at: '2026-05-30T00:00:02Z',
+    data: { run_id: TASK_LIFECYCLE_RUN_ID, status: 'executing', message: 'executing', timestamp_ms: 1780000002000 },
+  },
+  {
+    id: 'evt-tl-validating',
+    type: 'task.run',
+    thread_id: TASK_LIFECYCLE_RUN_ID,
+    position: 3,
+    created_at: '2026-05-30T00:00:03Z',
+    data: { run_id: TASK_LIFECYCLE_RUN_ID, status: 'validating', message: 'validating', timestamp_ms: 1780000003000 },
+  },
+  {
+    id: 'evt-tl-done',
+    type: 'task.run',
+    thread_id: TASK_LIFECYCLE_RUN_ID,
+    position: 4,
+    created_at: '2026-05-30T00:00:04Z',
+    data: {
+      run_id: TASK_LIFECYCLE_RUN_ID,
+      status: 'done',
+      message: 'done',
+      retry_policy: {
+        decision: 'no_retry',
+        cause: 'validation_passed',
+        reason: 'all planned validations passed on first run',
+        next_action: 'review final report and remaining risks',
+        auto_retry_allowed: false,
+      },
+      timestamp_ms: 1780000004000,
+    },
+  },
+  {
+    id: 'evt-tl-report',
+    type: 'run.report',
+    thread_id: TASK_LIFECYCLE_RUN_ID,
+    position: 5,
+    created_at: '2026-05-30T00:00:05Z',
+    data: {
+      run_id: TASK_LIFECYCLE_RUN_ID,
+      status: 'done',
+      summary: '任务已完成，所有验证通过',
+      retry_count: 0,
+      plan_review: {
+        status: 'aligned',
+        planned_validation_count: 1,
+        items: [
+          { id: 'intent', status: 'matched' },
+          { id: 'validation', status: 'executed' },
+        ],
+      },
+      validation: {
+        status: 'passed',
+        counts: { passed: 2, failed: 0, skipped: 0 },
+        results: [
+          { id: 'git-diff-check', status: 'passed', summary: 'no secrets detected' },
+          { id: 'go-test-short', status: 'passed', summary: 'all tests passed' },
+        ],
+      },
+      evidence_gate: { status: 'passed', missing: [] },
+      remaining_risks: ['未覆盖边界场景'],
+      next_steps: ['建议增加登录失败的边界测试'],
+      runner_plan: {
+        target_kind: 'local',
+        execution_mode: 'legacy_harness',
+        fallback_to: 'web_harness',
+        fallback_reason: 'runner_execution_not_enabled',
+      },
+      changed_files: [{ path: 'frontend/src/Login.tsx', kind: 'modified', summary: '修复登录表单验证' }],
+      duration_ms: 4200,
+      intent: 'debug_fix',
+      intent_label: '修复问题',
+      goal: '修复登录页并测试',
+    },
+  },
+  {
+    id: 'evt-tl-timeline',
+    type: 'run.artifact',
+    thread_id: TASK_LIFECYCLE_RUN_ID,
+    position: 6,
+    created_at: '2026-05-30T00:00:06Z',
+    data: {
+      run_id: TASK_LIFECYCLE_RUN_ID,
+      artifact_type: 'timeline',
+      items: [
+        { kind: 'tool', name: 'bash', status: 'completed', summary: '读取登录组件源码' },
+        { kind: 'tool_result', name: 'bash', status: 'completed', summary: '找到验证逻辑缺陷' },
+        { kind: 'tool', name: 'edit', status: 'completed', summary: '修复表单验证逻辑' },
+        { kind: 'validation_summary', name: 'git-diff-check', status: 'passed', summary: 'no secrets detected' },
+        { kind: 'validation_summary', name: 'go-test-short', status: 'passed', summary: 'all tests passed' },
+      ],
+    },
+  },
+  {
+    id: 'evt-tl-validation-evidence',
+    type: 'run.artifact',
+    thread_id: TASK_LIFECYCLE_RUN_ID,
+    position: 7,
+    created_at: '2026-05-30T00:00:07Z',
+    data: {
+      run_id: TASK_LIFECYCLE_RUN_ID,
+      artifact_type: 'validation_evidence',
+      status: 'passed',
+      summary: '2 passed, 0 failed',
+      recommended: ['git-diff-check', 'go-test-short'],
+      executed: [
+        { id: 'git-diff-check', status: 'passed', summary: 'no secrets detected', duration_ms: 500 },
+        { id: 'go-test-short', status: 'passed', summary: 'all tests passed', duration_ms: 3000 },
+      ],
+      skipped: [],
+      next_action: 'review final report and remaining risks',
+    },
+  },
+]
+
 async function main() {
-  if (!['skeleton', 'session-restore', 'run-details', 'left-tree', 'workspace-lazy-tree', 'interaction-performance', 'release-local-runner', 'release-optional-smokes'].includes(SCENARIO)) {
+  if (!['skeleton', 'session-restore', 'run-details', 'left-tree', 'workspace-lazy-tree', 'interaction-performance', 'release-local-runner', 'release-optional-smokes', 'task-lifecycle'].includes(SCENARIO)) {
     throw new Error(`Unknown smoke scenario: ${SCENARIO}`)
   }
 
@@ -568,12 +723,18 @@ async function runSkeletonSmoke() {
     await page.goto(BASE_URL, { waitUntil: 'domcontentloaded', timeout: 30000 })
     if (SCENARIO !== 'session-restore') {
       step('click smoke session')
-      await page.getByRole('button', { name: 'P3-22A Smoke Fixture' }).click({ timeout: 10000 })
+      const sessionTitle = SCENARIO === 'task-lifecycle' ? 'Task Lifecycle Smoke' : 'P3-22A Smoke Fixture'
+      await page.getByRole('button', { name: sessionTitle }).click({ timeout: 10000 })
     }
 
     step('assert fixture text')
-    await expectVisibleText(page, 'P3-22A Smoke Fixture')
-    await expectVisibleText(page, 'smoke final report')
+    if (SCENARIO === 'task-lifecycle') {
+      await expectVisibleText(page, 'Task Lifecycle Smoke')
+      await expectVisibleText(page, '任务已完成，所有验证通过')
+    } else {
+      await expectVisibleText(page, 'P3-22A Smoke Fixture')
+      await expectVisibleText(page, 'smoke final report')
+    }
     if (SCENARIO === 'session-restore') {
       const storedSessionId = await page.evaluate(() => window.localStorage.getItem('alaric-current-session'))
       if (storedSessionId !== SESSION_ID) {
@@ -594,6 +755,9 @@ async function runSkeletonSmoke() {
     }
     if (SCENARIO === 'release-optional-smokes') {
       await assertReleaseOptionalSmokes(page)
+    }
+    if (SCENARIO === 'task-lifecycle') {
+      await assertTaskLifecycle(page)
     }
 
     if (consoleErrors.length > 0 || pageErrors.length > 0) {
@@ -678,6 +842,24 @@ async function assertRetryPolicyDetails(page) {
   await expectVisibleText(page, 'retry_policy')
   await expectVisibleText(page, 'planned validation did not run and can be retried without changing files')
   await expectVisibleText(page, 'run planned validation command')
+}
+
+async function assertTaskLifecycle(page) {
+  step('open events panel')
+  await page.getByRole('button', { name: '工具' }).click({ timeout: 10000 })
+  await page.getByRole('button', { name: '事件' }).click({ timeout: 10000 })
+
+  step('assert task lifecycle run details')
+  await expectVisibleText(page, '任务已完成，所有验证通过')
+
+  step('assert remaining risks and next steps')
+  await expectVisibleText(page, '未覆盖边界场景')
+  await expectVisibleText(page, '建议增加登录失败的边界测试')
+
+  step('assert timeline and evidence tabs')
+  await expectVisibleText(page, '证据详情')
+  await page.getByRole('button', { name: '文件' }).last().click({ timeout: 10000 })
+  await expectVisibleText(page, '修复登录表单验证')
 }
 
 async function assertReleaseLocalRunnerSmoke(page) {
@@ -772,10 +954,10 @@ async function installRoutes(page) {
       releasePostBodies.push(body)
       return json(route, releaseChecklistResponse(body.ids))
     }
-    if (method === 'GET' && path === '/sessions') return json(route, sessions)
-    if (method === 'GET' && path === '/session') return json(route, sessionResponse(url))
+    if (method === 'GET' && path === '/sessions') return json(route, SCENARIO === 'task-lifecycle' ? taskLifecycleSessions : sessions)
+    if (method === 'GET' && path === '/session') return json(route, SCENARIO === 'task-lifecycle' ? taskLifecycleSessionResponse(url) : sessionResponse(url))
     if (method === 'DELETE' && path === '/session') return json(route, { ok: true })
-    if (method === 'GET' && path === '/session/events') return json(route, { events })
+    if (method === 'GET' && path === '/session/events') return json(route, { events: SCENARIO === 'task-lifecycle' ? taskLifecycleEvents : events })
     if (method === 'GET' && path === '/triggers/history') return json(route, triggerHistoryResponse())
     if (method === 'GET' && path === '/workspace/tree') return json(route, workspaceTreeResponse(url))
     if (method === 'GET' && path === '/workspace/file') return json(route, workspaceFileResponse(url))
@@ -1067,6 +1249,15 @@ function sessionResponse(url) {
     id,
     title: sessions[0].title,
     messages,
+  }
+}
+
+function taskLifecycleSessionResponse(url) {
+  const id = url.searchParams.get('id') || TASK_LIFECYCLE_SESSION_ID
+  return {
+    id,
+    title: taskLifecycleSessions[0].title,
+    messages: taskLifecycleMessages,
   }
 }
 
