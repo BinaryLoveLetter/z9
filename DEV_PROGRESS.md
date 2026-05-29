@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-30。
-- 当前阶段：已完成下一大阶段策划，主线切换为“真实任务端到端验收与可理解复盘”。
-- 最新完成：新增 `docs/REAL_TASK_E2E_NEXT_STAGE_PLAN.md`，并标注性能/架构稳定性 A1-A5 第一轮和真实智能体能力策略链路已完成。
+- 当前阶段：已完成 B1 真实任务端到端演示脚本，主线继续 B2-B5。
+- 最新完成：B1 端到端演示脚本——Go 侧 3 个 lifecycle 测试 + 前端 `smoke:task-lifecycle` 场景。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：下一大阶段 B1-B5 尚未执行；当前推荐先做 B1 真实任务端到端演示脚本。
-- 下一步建议：从 `REAL_TASK_E2E_NEXT_STAGE_PLAN.md` 的 B1 开始，验证普通输入入口到 final report、validation evidence 和 Run Details 的完整闭环。
+- 当前剩余：B2 最终报告可理解性检查、B3 失败恢复演示、B4 非代码用户验收清单、B5 可选真实 provider 验收。
+- 下一步建议：B2 最终报告可理解性检查——审查 final_report 字段和前端展示顺序，确保非代码用户能看懂。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -51,6 +51,31 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-30 - B1 真实任务端到端演示脚本
+#### Completed
+- 新增 `internal/app/web_start_e2e_lifecycle_test.go`，3 个端到端生命周期测试：
+  - `TestE2ETaskLifecycle_HappyPath`：从中文消息启动任务，验证 task_run 状态链（planning → executing → validating → done）、execution_summary/plan/validation/final_report 事件、final_report 字段完整性（status、validation、retry_count、remaining_risks、next_steps、plan_review、evidence_gate）、DB 持久化（SessionEventTaskRun、RunReport、RunArtifact）、timeline artifact kinds。
+  - `TestE2ETaskLifecycle_RetryThenSucceed`：注入 sequentialValidationRunner[Failed, Passed]，验证执行重试链（planning → executing → validating → retrying → done）、execution_retry 事件、final_report retry_count=1。
+  - `TestE2ETaskLifecycle_FailureRecovery`：注入 sequentialValidationRunner[Failed, Failed]，验证失败恢复链（planning → executing → validating → retrying → failed）、remaining_risks 和 next_steps 非空。
+- 新增前端 `task-lifecycle` 场景：`smoke:task-lifecycle` 浏览器 smoke 测试，注入完整任务生命周期 fixtures（task.run 状态链、run.report、run.artifact timeline/validation_evidence），断言 Run Details 面板展示 final report 摘要、remaining risks、next steps 和证据详情。
+- `frontend/scripts/smoke-runner.mjs` 新增 task lifecycle fixtures、路由注入、断言函数。
+- `frontend/package.json` 新增 `smoke:task-lifecycle` npm script。
+
+#### Verification
+- `go test -count=1 -v ./internal/app -run "TestE2ETaskLifecycle"` — 3/3 PASS
+- `npm run smoke:task-lifecycle` — ok
+- `go test -count=1 ./internal/app ./internal/e2e ./internal/harness` — no regression
+- `npm run lint` — clean
+- `npm run build` — clean
+- `npm run smoke:run-details` — ok
+
+#### Current position
+- B1 完成：已有可复跑的端到端生命周期测试，覆盖成功、重试、失败恢复三条路径。
+- 下一步建议做 B2：最终报告可理解性检查。
+
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；新增测试只使用脱敏 fixture 和本地 fake harness。
 
 ### 2026-05-30 - 下一大阶段策划：真实任务端到端验收与可理解复盘
 #### Completed
