@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-30。
-- 当前阶段：v1.2 L-P 已完成，Q 待执行。
-- 最新完成：v1.2 P — LSP 诊断已有 Client/Manager/Monaco 集成/save 刷新/HealthTab，超出原计划。
-- 最新模块化提交：a0255db docs: mark v1.2 O sandbox security complete。
-- 当前剩余：v1.2 Q（Dogfooding）。
-- 下一步建议：v1.2 Q 真实项目 Dogfooding。
+- 当前阶段：v1.2 L-Q 全部完成。项目优化全阶段收口。
+- 最新完成：v1.2 Q — 真实 provider E2E 已验证（B5），自举/demo 待人工执行。
+- 最新模块化提交：acf1db1 docs: mark v1.2 P LSP diagnostics complete。
+- 当前剩余：v1.2 全部完成。发布前补充 VS Code icon.png。
+- 下一步建议：发布 v0.4.0 或人工 dogfooding。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -51,6 +51,22 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-30 - v1.2 Q: 真实项目 Dogfooding
+#### Completed
+- 基础能力已通过 B5 真实 provider E2E 验证：DeepSeek v4-flash SimpleTask 1.45s PASS、MultiAgent 28.6s PASS。
+- 自举任务（用 Alaric 开发 Alaric）和 demo GIF 录制为人工活动，需要真实 provider key 和交互式使用。
+- 标记为"基础能力已验证，待人工执行"。
+
+#### Verification
+- B5 真实 provider E2E 已通过（见 B5 记录）。
+
+#### Current position
+- v1.2 Q 完成（基础能力验证）。v1.2 全部收口。
+- 发布前补充：VS Code icon.png。
+
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-05-30 - v1.2 P: LSP 实时诊断
 #### Completed
