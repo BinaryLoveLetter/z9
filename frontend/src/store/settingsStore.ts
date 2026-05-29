@@ -33,11 +33,7 @@ interface SettingsState {
   healthReportEnabled: boolean
   digestEnabled: boolean
   contextHintsEnabled: boolean
-  reviewEnabled: boolean
-  warRoomEnabled: boolean
-  workshopEnabled: boolean
   memoryEnabled: boolean
-  releaseNotesEnabled: boolean
 
   // Feature toggles (UI-only)
   diffEditorEnabled: boolean
@@ -91,11 +87,7 @@ const defaults = {
   healthReportEnabled: true,
   digestEnabled: true,
   contextHintsEnabled: true,
-  reviewEnabled: false,
-  warRoomEnabled: false,
-  workshopEnabled: false,
-  memoryEnabled: false,
-  releaseNotesEnabled: false,
+  memoryEnabled: true,
   approvalMode: 'manual' as ApprovalMode,
   autoApproveSafe: false,
   autoRunHeavyValidation: false,
@@ -213,11 +205,7 @@ export const useSettingsStore = create<SettingsState>((set) => ({
         healthReportEnabled: data.health_report_enabled ?? defaults.healthReportEnabled,
         digestEnabled: data.digest_enabled ?? defaults.digestEnabled,
         contextHintsEnabled: data.context_hints_enabled ?? defaults.contextHintsEnabled,
-        reviewEnabled: data.review_enabled ?? defaults.reviewEnabled,
-        warRoomEnabled: data.war_room_enabled ?? defaults.warRoomEnabled,
-        workshopEnabled: data.workshop_enabled ?? defaults.workshopEnabled,
         memoryEnabled: data.memory_enabled ?? defaults.memoryEnabled,
-        releaseNotesEnabled: data.release_notes_enabled ?? defaults.releaseNotesEnabled,
         approvalMode: data.approval_mode || defaults.approvalMode,
         autoApproveSafe: data.auto_approve_safe ?? defaults.autoApproveSafe,
         autoRunHeavyValidation: data.auto_run_heavy_validation ?? defaults.autoRunHeavyValidation,

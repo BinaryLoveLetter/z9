@@ -41,11 +41,7 @@ const toggles: ToggleDef[] = [
   { key: 'onboardingEnabled', labelKey: 'settings.onboarding', descKey: 'settings.onboardingDesc', icon: Sparkles, category: 'features' },
   { key: 'contextMenuEnabled', labelKey: 'settings.contextMenu', descKey: 'settings.contextMenuDesc', icon: Monitor, category: 'features' },
   { key: 'dataExportEnabled', labelKey: 'settings.dataExport', descKey: 'settings.dataExportDesc', icon: Settings, category: 'features' },
-  { key: 'reviewEnabled', labelKey: 'settings.review', descKey: 'settings.reviewDesc', icon: Shield, category: 'upcoming' },
-  { key: 'warRoomEnabled', labelKey: 'settings.warRoom', descKey: 'settings.warRoomDesc', icon: Monitor, category: 'upcoming' },
-  { key: 'workshopEnabled', labelKey: 'settings.workshop', descKey: 'settings.workshopDesc', icon: Settings, category: 'upcoming' },
-  { key: 'memoryEnabled', labelKey: 'settings.memory', descKey: 'settings.memoryDesc', icon: Sparkles, category: 'upcoming' },
-  { key: 'releaseNotesEnabled', labelKey: 'settings.releaseNotes', descKey: 'settings.releaseNotesDesc', icon: Sparkles, category: 'upcoming' },
+  { key: 'memoryEnabled', labelKey: 'settings.memory', descKey: 'settings.memoryDesc', icon: Sparkles, category: 'features' },
 ]
 
 const approvalModes: { mode: ApprovalMode; labelKey: TranslationKey; descKey: TranslationKey }[] = [
