@@ -3,12 +3,12 @@
 ## 当前状态
 
 - 当前日期：2026-05-29。
-- 当前阶段：v0.3 后续优化 P3 第五十三轮已完成，正在做产品可用性验收和发布前门禁复测。
+- 当前阶段：v0.3 后续优化 P3 第五十三轮已完成，发布前候选基线已完成一轮门禁复测。
 - 最新完成：`PV03-P3-64A-D`，Release health regression review matrix 已进入 release preflight summary 和前端 Release preflight 展示。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
 - 当前剩余：没有已规划但未完成的 P3 第五十三轮编号任务；真实 provider adapter、真实上传、远端执行、远端写入、凭据管理 UI 和审批提交仍需后续独立设计。
 - 下一步建议：不要继续追加 P3 规划，优先按真实用户流程做可用性验收、问题修复和少量高价值体验改进。
-- 最新真实 Web 验收：嵌入构建后的 `alaric --web` 已在 `127.0.0.1:19990` 通过 HTTP 和浏览器 smoke，工作区 README 可打开，release 面板和发布健康矩阵可见，控制台和请求失败为空。
+- 最新门禁复测：后端 focused tests、前端 `smoke:acceptance`、前端 `smoke:release-optional` 均已通过；上一轮真实 Web smoke 也已通过。
 
 ## 当前计划进度
 
@@ -51,6 +51,26 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-29 - 发布前候选基线门禁复测
+#### Completed
+- 按真实 Web smoke 后的建议执行发布前候选基线门禁复测。
+- 后端 focused tests 覆盖 Web 权限、权限接口、权限轮询取消事件、运行日志权限摘要、工作区文件/保存/树/打开/搜索和 git diff endpoint。
+- 前端 `smoke:acceptance` 复跑工作区保存冲突重载、会话刷新恢复、权限确认、失败恢复、基础浏览器 UI 和会话恢复浏览器 UI 六个检查。
+- 前端 `smoke:release-optional` 复跑 Release optional UI、release health matrix、cloud no-upload review 和 local runner optional review 展示。
+
+#### Verification
+- `go test -count=1 ./internal/app -run "Test(WebPermission|HandlePermission|RuntimeLogSummaryRecordsPermission|PollRequestDenyPendingPermissions|HandleWorkspace(File|Save|Tree|Open|Search)|HandleGitDiffEndpoint)"`
+- `npm run smoke:acceptance`
+- `npm run smoke:release-optional`
+
+#### Current position
+- P3 第五十三轮已完成；发布前候选基线已经完成真实 Web smoke 与一轮后端/前端门禁复测。
+- 当前没有已规划但未完成的 P3 编号任务。
+- 下一步建议停止继续堆叠 P3 规划，进入候选发布整理：汇总 release checklist、整理用户验收说明，或选择一个独立新阶段能力做需求设计。
+
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；复测只使用本地测试脚本和脱敏 fixture。
 
 ### 2026-05-29 - 真实 Web 全链路 smoke
 #### Completed
