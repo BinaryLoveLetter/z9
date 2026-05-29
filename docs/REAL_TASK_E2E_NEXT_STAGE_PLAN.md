@@ -61,7 +61,7 @@
 
 ### B2：最终报告可理解性检查
 
-状态：待执行。
+状态：已完成。修复聊天流 validationStatusLabel 缺口、新增 3 个理解性测试、新增 report-understandability 浏览器 smoke。
 
 作用：用户不懂代码时，最终报告必须能回答“做了什么、成功了吗、怎么确认、还剩什么”。
 

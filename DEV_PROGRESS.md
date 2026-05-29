@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-30。
-- 当前阶段：已完成 B1 真实任务端到端演示脚本，主线继续 B2-B5。
-- 最新完成：B1 端到端演示脚本——Go 侧 3 个 lifecycle 测试 + 前端 `smoke:task-lifecycle` 场景。
+- 当前阶段：已完成 B1+B2，主线继续 B3-B5。
+- 最新完成：B2 最终报告可理解性检查——修复聊天流 validationStatusLabel 缺口、新增 3 个理解性测试、新增 report-understandability 浏览器 smoke。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：B2 最终报告可理解性检查、B3 失败恢复演示、B4 非代码用户验收清单、B5 可选真实 provider 验收。
-- 下一步建议：B2 最终报告可理解性检查——审查 final_report 字段和前端展示顺序，确保非代码用户能看懂。
+- 当前剩余：B3 失败恢复演示、B4 非代码用户验收清单、B5 可选真实 provider 验收。
+- 下一步建议：B3 真实任务失败恢复演示——验证 validation_not_run 自动补跑、高风险原因不盲目重试。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -51,6 +51,29 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-30 - B2 最终报告可理解性检查
+#### Completed
+- 修复 `streamEvents.ts` 中 `validationStatusLabel()` 缺口：增加 `not_run` → `'未验证'` 和 `pending` → `'等待'` 分支，消除聊天流中原始英文标识符。
+- 新增 3 个 final report 理解性测试（`TestE2EFinalReport_Understandability*`）：验证 done+passed（无风险、建议复核）、done+not_run（风险提及未验证、建议补充验证）、failed+failed（风险提及失败验证项、建议修复重跑）。
+- 新增 `smoke:report-understandability` 浏览器 smoke 场景：注入 done+not_run 的 final report fixture，断言聊天流显示"未验证"（非 raw `not_run`），Run Details 显示"未验证"和风险提示。
+- `smoke-runner.mjs` 重构：引入 `scenarioSessions()`/`scenarioSessionResponse()`/`scenarioEvents()` 替代内联三元表达式，减少重复。
+
+#### Verification
+- `go test -count=1 -v ./internal/app -run "TestE2EFinalReport_Understandability"` — 3/3 PASS
+- `npm run smoke:report-understandability` — ok
+- `npm run lint` — clean
+- `npm run build` — clean
+- `npm run smoke:task-lifecycle` — ok
+- `npm run smoke:run-details` — ok
+- `go test -count=1 ./internal/app ./internal/e2e ./internal/harness` — no regression
+
+#### Current position
+- B2 完成：聊天流缺口已修复，理解性测试已覆盖三类结果。
+- 下一步建议做 B3：真实任务失败恢复演示。
+
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-05-30 - B1 真实任务端到端演示脚本
 #### Completed
