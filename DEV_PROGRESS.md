@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-30。
-- 当前阶段：v1.2 L-N、M 已完成，O-Q 待执行。
-- 最新完成：v1.2 M — VS Code 插件 README、编译验证（缺 icon.png，发布前补充）。
-- 最新模块化提交：5c82e66 docs: add VS Code extension README。
-- 当前剩余：v1.2 O（沙箱安全）、P（LSP 诊断）、Q（Dogfooding）。
-- 下一步建议：v1.2 O 沙箱安全增强。
+- 当前阶段：v1.2 L-O 已完成，P-Q 待执行。
+- 最新完成：v1.2 O — 沙箱安全已有四层抽象、网络三级控制、敏感文件保护、进程树 kill、内存限制，超出原计划。
+- 最新模块化提交：b3c0514 docs: mark v1.2 M VS Code extension complete。
+- 当前剩余：v1.2 P（LSP 诊断）、Q（Dogfooding）。
+- 下一步建议：v1.2 P LSP 实时诊断。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -51,6 +51,23 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-30 - v1.2 O: 沙箱安全增强
+#### Completed
+- 沙箱安全已超出 v1.2 原计划：四层抽象（none/policy/platform/kernel）、网络三级控制（none/local/all）、敏感文件保护（ProtectSensitive）、进程树 kill（KillProcessTree）、内存限制（MaxMemoryMB）、超时控制、允许/禁止命令列表、读写/拒绝路径。
+- O.1 文件系统隔离：`WritablePaths` + `DeniedPaths` + `ProtectSensitive` 已实现。
+- O.2 网络隔离：`NetworkLevel`（none/local/all）已实现，默认 local。
+- O.3 进程隔离：`KillProcessTree` + `MaxMemoryMB` + `Timeout` 已实现。
+- 所有沙箱测试通过（7/7 PASS）。
+
+#### Verification
+- `go test -count=1 -v ./internal/sandbox` — 7/7 PASS
+
+#### Current position
+- v1.2 O 完成（实际已有，确认验证通过）。下一步 v1.2 P。
+
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-05-30 - v1.2 M: VS Code 插件可发布
 #### Completed
