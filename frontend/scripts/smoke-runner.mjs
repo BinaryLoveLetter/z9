@@ -265,7 +265,7 @@ const events = [
 ]
 
 async function main() {
-  if (!['skeleton', 'session-restore', 'run-details', 'left-tree', 'release-local-runner', 'release-optional-smokes'].includes(SCENARIO)) {
+  if (!['skeleton', 'session-restore', 'run-details', 'left-tree', 'workspace-lazy-tree', 'release-local-runner', 'release-optional-smokes'].includes(SCENARIO)) {
     throw new Error(`Unknown smoke scenario: ${SCENARIO}`)
   }
 
@@ -397,6 +397,9 @@ async function runSkeletonSmoke() {
     if (SCENARIO === 'left-tree') {
       await assertLeftTree(page)
     }
+    if (SCENARIO === 'workspace-lazy-tree') {
+      await assertWorkspaceLazyTree(page)
+    }
     if (SCENARIO === 'release-local-runner') {
       await assertReleaseLocalRunnerSmoke(page)
     }
@@ -427,6 +430,18 @@ async function assertLeftTree(page) {
   if (nestedButtonCount > 0) {
     throw new Error(`LeftTree smoke found nested button count=${nestedButtonCount}`)
   }
+}
+
+async function assertWorkspaceLazyTree(page) {
+  step('open workspace panel')
+  await page.getByRole('button', { name: '工作区' }).click({ timeout: 10000 })
+  await expectVisibleText(page, 'src')
+  if (await page.getByText('lazy-child.ts', { exact: false }).count() > 0) {
+    throw new Error('workspace lazy tree child should not be visible before expanding src')
+  }
+  step('expand lazy directory')
+  await page.getByRole('button', { name: /src/ }).click({ timeout: 10000 })
+  await expectVisibleText(page, 'lazy-child.ts')
 }
 
 async function assertRunDetails(page) {
@@ -565,7 +580,7 @@ async function installRoutes(page) {
     if (method === 'DELETE' && path === '/session') return json(route, { ok: true })
     if (method === 'GET' && path === '/session/events') return json(route, { events })
     if (method === 'GET' && path === '/triggers/history') return json(route, triggerHistoryResponse())
-    if (method === 'GET' && path === '/workspace/tree') return json(route, workspaceTreeResponse())
+    if (method === 'GET' && path === '/workspace/tree') return json(route, workspaceTreeResponse(url))
     if (method === 'GET' && path === '/audit/export') return json(route, auditExportResponse())
 
     return json(route, { ok: true })
@@ -873,14 +888,26 @@ function triggerHistoryResponse() {
   }
 }
 
-function workspaceTreeResponse() {
+function workspaceTreeResponse(url) {
+  const treePath = url.searchParams.get('path') || ''
+  if (treePath === 'src') {
+    return {
+      ok: true,
+      path: 'src',
+      depth: 0,
+      entries: [
+        { name: 'lazy-child.ts', path: 'src/lazy-child.ts', type: 'file' },
+      ],
+    }
+  }
   return {
-    root: {
-      name: 'smoke-fixture',
-      path: 'D:/AI/github-smoke-fixture',
-      type: 'directory',
-      children: [],
-    },
+    ok: true,
+    path: '',
+    depth: 1,
+    entries: [
+      { name: 'src', path: 'src', type: 'dir', truncated: true },
+      { name: 'README.md', path: 'README.md', type: 'file' },
+    ],
   }
 }
 

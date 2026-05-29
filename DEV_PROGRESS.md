@@ -6,8 +6,8 @@
 - 当前阶段：v0.3 后续优化 P3 第五十三轮已完成，下一阶段重心切换为性能、可用性和架构稳定性。
 - 最新完成：`PV03-P3-64A-D`，Release health regression review matrix 已进入 release preflight summary 和前端 Release preflight 展示。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：没有已规划但未完成的 P3 第五十三轮编号任务；A2 大仓库体验可继续接前端懒加载 UI 或设计轻量搜索索引，A3/A4/A5 尚未开始。
-- 下一步建议：继续 A2 前端体验接入，让工作区树按目录懒加载；之后再判断是否需要 search 轻量索引。
+- 当前剩余：没有已规划但未完成的 P3 第五十三轮编号任务；A2 可继续做真实大仓库浏览 smoke 或 search 轻量索引评估，A3/A4/A5 尚未开始。
+- 下一步建议：先用真实 Web smoke 复核懒加载文件树体感，再进入 A3 会话与事件存储压力测试。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -51,6 +51,26 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-29 - A2 前端工作区树懒加载接入
+#### Completed
+- 按 A2 继续推进，把后端 `path/depth` 懒加载能力接入前端 Workspace 文件树。
+- `FileTreeEntry` 增加 `childrenLoaded`、`loading` 和 `truncated` 状态，`FileTree` 增加 `onToggleDir` 回调，目录展开时可交给外层异步加载。
+- `WorkspaceTab` 首次请求改为 `/workspace/tree?depth=1`，展开未加载目录时请求 `/workspace/tree?path=<dir>&depth=0` 并把 children 合并回树。
+- 保持 composer 文件提及的 `/workspace/tree` 旧全量调用不变，避免影响输入框资源列表。
+- 新增 `smoke:workspace-lazy-tree`，固定前端展开目录时才出现懒加载子文件。
+
+#### Verification
+- `npm run lint`
+- `npm run smoke:workspace-lazy-tree`
+- `npm run build:embed`
+
+#### Current position
+- A2 后端和前端懒加载第一版已打通；普通工作区初始树更浅，大目录 children 按需加载。
+- 下一步建议用真实 Web smoke 复核工作区文件树体感，然后进入 A3 会话与事件存储压力测试。
+
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；新增 smoke 使用本地脱敏 fixture 和前端路由拦截。
 
 ### 2026-05-29 - A2 tree 懒加载与 search 混合扫描
 #### Completed

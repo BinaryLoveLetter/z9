@@ -19,6 +19,7 @@
     "smoke:run-details-data": "node scripts/run-details-data-smoke.mjs",
     "smoke:run-details": "node scripts/smoke-runner.mjs run-details",
     "smoke:left-tree": "node scripts/smoke-runner.mjs left-tree",
+    "smoke:workspace-lazy-tree": "node scripts/smoke-runner.mjs workspace-lazy-tree",
     "smoke:release-local-runner": "node scripts/smoke-runner.mjs release-local-runner",
     "smoke:release-optional": "node scripts/smoke-runner.mjs release-optional-smokes"
   },
