@@ -781,3 +781,61 @@ func TestWebFinalReportIncludesPlanReview(t *testing.T) {
 		t.Fatalf("plan review missing expected items %#v from %#v", want, items)
 	}
 }
+
+func TestWebFinalReportPlanReviewAttributesMissingValidation(t *testing.T) {
+	pr := &pollRequest{
+		sessionID: "session-1",
+		requestID: "request-1",
+		runID:     "run-1",
+		metadata: map[string]any{
+			"task_intent": map[string]any{
+				"kind":       string(taskIntentDebug),
+				"confidence": "high",
+			},
+			"validation_strategy": validationStrategyPayload(validationStrategy{
+				Intent: string(taskIntentDebug),
+				Checks: []validationRecommendation{{
+					ID:      "go-test-short",
+					Title:   "Go short tests",
+					Command: "go test -short -count=1 ./...",
+					Reason:  "unit",
+				}},
+			}),
+			"execution_loop": map[string]any{"mode": "change_verify_retry"},
+			"runner_plan": webRunnerPlan{
+				TargetKind:    "local",
+				ExecutionMode: webRunnerPlanModeLegacyHarness,
+			},
+		},
+	}
+
+	evt := webFinalReportEvent(pr, "done", release.Checklist{}, 0, "")
+	data, _ := evt["data"].(map[string]any)
+	review, _ := data["plan_review"].(map[string]any)
+	if review["status"] != "review" {
+		t.Fatalf("plan review should need review: %#v", review)
+	}
+	items, _ := review["items"].([]map[string]any)
+	var validationItem map[string]any
+	for _, item := range items {
+		if item["id"] == "validation" {
+			validationItem = item
+			break
+		}
+	}
+	if validationItem["status"] != "missing" || validationItem["cause"] != "validation_not_run" {
+		t.Fatalf("validation attribution mismatch: %#v", validationItem)
+	}
+	nextAction, _ := validationItem["next_action"].(string)
+	if !strings.Contains(nextAction, "go test -short -count=1 ./...") {
+		t.Fatalf("validation next action should include planned command: %#v", validationItem)
+	}
+	steps, _ := data["next_steps"].([]string)
+	if len(steps) == 0 || !strings.Contains(steps[0], "go test -short -count=1 ./...") {
+		t.Fatalf("final report next steps should include attribution action: %#v", steps)
+	}
+	risks, _ := data["remaining_risks"].([]string)
+	if len(risks) == 0 || !strings.Contains(strings.Join(risks, "\n"), "validation_not_run") {
+		t.Fatalf("final report risks should include attribution cause: %#v", risks)
+	}
+}

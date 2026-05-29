@@ -93,6 +93,10 @@ func webFinalReportEvent(pr *pollRequest, status string, checklist release.Check
 		data["remaining_risks"] = webFinalReportRisksWithEvidence(data["remaining_risks"], evidenceGate)
 		data["next_steps"] = webFinalReportNextStepsWithEvidence(data["next_steps"], evidenceGate)
 	}
+	if planReview := webAuditMap(data["plan_review"]); len(planReview) > 0 {
+		data["remaining_risks"] = webFinalReportRisksWithPlanReview(data["remaining_risks"], planReview)
+		data["next_steps"] = webFinalReportNextStepsWithPlanReview(data["next_steps"], planReview)
+	}
 	return map[string]any{"event": "final_report", "data": data}
 }
 
@@ -206,7 +210,7 @@ func webFinalReportPlanReview(metadata map[string]any, report map[string]any) ma
 		return nil
 	}
 	items := make([]map[string]any, 0, 6)
-	add := func(id, status, summary string) {
+	add := func(id, status, summary, cause, nextAction string) {
 		id = webAuditSafeString(id, 80)
 		status = webAuditSafeString(status, 40)
 		summary = webAuditSafeString(summary, 180)
@@ -217,24 +221,30 @@ func webFinalReportPlanReview(metadata map[string]any, report map[string]any) ma
 		if summary != "" {
 			item["summary"] = summary
 		}
+		if cause = webAuditSafeString(cause, 80); cause != "" {
+			item["cause"] = cause
+		}
+		if nextAction = webAuditSafeString(nextAction, 220); nextAction != "" {
+			item["next_action"] = nextAction
+		}
 		items = append(items, item)
 	}
 
 	intent := webAuditSafeString(plan["intent"], 80)
 	reportIntent := webAuditSafeString(report["intent"], 80)
 	if intent != "" && reportIntent == intent {
-		add("intent", "matched", "final report preserved planned intent "+intent)
+		add("intent", "matched", "final report preserved planned intent "+intent, "", "")
 	} else if intent != "" {
-		add("intent", "missing", "planned intent was not preserved in final report")
+		add("intent", "missing", "planned intent was not preserved in final report", "intent_not_preserved", "复核任务意图识别并重新生成执行计划。")
 	}
 
 	validationChecks := webAuditMapList(plan["validation_checks"])
 	validation := webAuditMap(report["validation"])
 	validationStatus := webAuditSafeString(validation["status"], 60)
 	if len(validationChecks) > 0 && validationStatus != "" && validationStatus != "not_run" {
-		add("validation", "executed", "planned validation completed with status "+validationStatus)
+		add("validation", "executed", "planned validation completed with status "+validationStatus, "", "")
 	} else if len(validationChecks) > 0 {
-		add("validation", "missing", "planned validation checks were not executed")
+		add("validation", "missing", "planned validation checks were not executed", "validation_not_run", webFinalReportPlannedValidationNextAction(validationChecks))
 	}
 
 	plannedRunner := webAuditMap(plan["runner_plan"])
@@ -243,20 +253,20 @@ func webFinalReportPlanReview(metadata map[string]any, report map[string]any) ma
 		plannedMode := webAuditSafeString(plannedRunner["execution_mode"], 80)
 		reportMode := webAuditSafeString(reportRunner["execution_mode"], 80)
 		if plannedMode == "" || plannedMode == reportMode {
-			add("runner", "matched", "runner mode "+reportMode)
+			add("runner", "matched", "runner mode "+reportMode, "", "")
 		} else {
-			add("runner", "changed", "planned "+plannedMode+", final "+reportMode)
+			add("runner", "changed", "planned "+plannedMode+", final "+reportMode, "runner_mode_changed", "复核运行器配置，确认是否应保持 "+plannedMode+" 或接受 "+reportMode+"。")
 		}
 	} else if len(plannedRunner) > 0 {
-		add("runner", "missing", "planned runner was not reported")
+		add("runner", "missing", "planned runner was not reported", "runner_not_reported", "复核 runner 计划生成和 final_report runner_plan 写入链路。")
 	}
 
 	recent := webAuditMap(plan["recent_run_context"])
 	if len(recent) > 0 {
 		if failure := webAuditValidationFailure(report["validation_failure"]); len(failure) > 0 {
-			add("recent_failure", "used", "final report kept failed validation "+webFinalReportValidationFailureLabel(failure))
+			add("recent_failure", "used", "final report kept failed validation "+webFinalReportValidationFailureLabel(failure), "", "")
 		} else {
-			add("recent_failure", "checked", "recent run context was available")
+			add("recent_failure", "checked", "recent run context was available", "", "")
 		}
 	}
 
@@ -269,9 +279,9 @@ func webFinalReportPlanReview(metadata map[string]any, report map[string]any) ma
 			}
 		}
 		if missing == 0 {
-			add("quality_checks", "passed", "all plan quality checks passed")
+			add("quality_checks", "passed", "all plan quality checks passed", "", "")
 		} else {
-			add("quality_checks", "review", fmt.Sprintf("%d plan quality checks need review", missing))
+			add("quality_checks", "review", fmt.Sprintf("%d plan quality checks need review", missing), "plan_quality_incomplete", "复核 execution_plan quality_checks，补齐缺失的意图、验证或 runner 信息。")
 		}
 	}
 
@@ -290,6 +300,21 @@ func webFinalReportPlanReview(metadata map[string]any, report map[string]any) ma
 		"items":                    items,
 		"planned_validation_count": len(validationChecks),
 	}
+}
+
+func webFinalReportPlannedValidationNextAction(checks []map[string]any) string {
+	for _, check := range checks {
+		if command := webAuditSafeString(check["command"], 180); command != "" {
+			return "运行计划中的验证命令：" + command
+		}
+		if title := webAuditSafeString(check["title"], 120); title != "" {
+			return "运行计划中的验证项：" + title
+		}
+		if id := webAuditSafeString(check["id"], 120); id != "" {
+			return "运行计划中的验证项：" + id
+		}
+	}
+	return "运行计划中的验证检查。"
 }
 
 func webFinalReportValidation(checklist release.Checklist, events []map[string]any) map[string]any {
@@ -673,10 +698,47 @@ func webFinalReportRisksWithEvidence(raw any, gate webEvidenceGateResult) []stri
 	return uniqueStrings(risks)
 }
 
+func webFinalReportRisksWithPlanReview(raw any, review map[string]any) []string {
+	risks := webFinalReportStringSlice(raw)
+	for _, item := range webAuditMapList(review["items"]) {
+		status := webAuditSafeString(item["status"], 40)
+		if status != "missing" && status != "changed" && status != "review" {
+			continue
+		}
+		if len(risks) >= webFinalReportRiskLimit {
+			break
+		}
+		id := webAuditSafeString(item["id"], 80)
+		cause := webAuditSafeString(item["cause"], 80)
+		if cause != "" {
+			risks = append(risks, "计划复盘异常："+id+"（"+cause+"）")
+		} else {
+			risks = append(risks, "计划复盘异常："+id)
+		}
+	}
+	return uniqueStrings(risks)
+}
+
 func webFinalReportNextStepsWithEvidence(raw any, gate webEvidenceGateResult) []string {
 	steps := webFinalReportStringSlice(raw)
 	if len(gate.Missing) > 0 {
 		steps = append([]string{"补齐缺失任务证据后再交付：" + strings.Join(gate.Missing, ", ")}, steps...)
+	}
+	return uniqueStrings(steps)
+}
+
+func webFinalReportNextStepsWithPlanReview(raw any, review map[string]any) []string {
+	steps := webFinalReportStringSlice(raw)
+	for _, item := range webAuditMapList(review["items"]) {
+		status := webAuditSafeString(item["status"], 40)
+		if status != "missing" && status != "changed" && status != "review" {
+			continue
+		}
+		nextAction := webAuditSafeString(item["next_action"], 220)
+		if nextAction == "" {
+			continue
+		}
+		return uniqueStrings(append([]string{nextAction}, steps...))
 	}
 	return uniqueStrings(steps)
 }

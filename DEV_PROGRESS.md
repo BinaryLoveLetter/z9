@@ -4890,6 +4890,26 @@
 - 后续建议进入最终产品烟测和上线前人工复核，不再继续做大规模拆分。
 #### Secret handling
 - 本轮未写入任何真实 API key、token、密码或 private value。
+### 2026-05-30 - 真实智能体能力：失败复盘自动归因闭环
+#### Completed
+- `plan_review` 异常项新增 `cause` 和 `next_action`，能区分验证未运行、runner 未报告/切换、任务意图未保留、计划质量未通过等原因。
+- 当 `plan_review` 出现 `missing`、`changed` 或 `review` 状态时，`final_report.remaining_risks` 会自动加入归因风险，`final_report.next_steps` 会优先给出下一轮最小修复入口。
+- 验证未运行场景会直接给出计划中的首个验证命令，例如 `go test -short -count=1 ./...`，避免只提示“补验证”。
+- 审计导出白名单扩展 `cause` 和 `next_action`，确保下载审计包也能保留失败归因和下一步动作，同时继续过滤 raw 字段。
+- 新增回归测试覆盖验证未运行归因、下一步动作注入、风险提示注入和审计导出字段过滤。
+#### Verification
+- `go test -count=1 ./internal/app -run "TestWebFinalReportPlanReviewAttributesMissingValidation|TestWebFinalReportIncludesPlanReview|TestWebAuditExportFromEventsBuildsSafeSchema"`
+- `go test -count=1 ./internal/app`
+- `git diff --check`
+- `.\scripts\regression-preflight.ps1`
+- 敏感信息扫描：仅命中既有测试夹具 `SECRET_VALUE_FOR_TEST` 和进度文档中的环境变量名示例，未发现真实 API key、token、cookie、Bearer value、密码或 private value。
+#### Current position
+- 真实智能体能力第六步完成：计划前置、执行复盘和失败归因已经形成闭环，下一轮可以直接根据归因项做最小修复。
+- 当前没有本轮已规划但未完成的代码任务。
+- 下一阶段建议做“归因驱动自动重试策略”闭环：根据 `cause` 判断哪些失败允许自动重试、哪些必须停下来提示用户或等待人工确认。
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；新增归因字段只使用脱敏后的计划和报告摘要。
+
 ### 2026-05-30 - 真实智能体能力：计划执行一致性复盘闭环
 #### Completed
 - `final_report` 新增 `plan_review`，会对照本轮 `execution_plan` 复盘任务意图、验证计划、runner 计划、最近失败上下文和质量检查是否与最终结果对齐。

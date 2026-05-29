@@ -301,7 +301,7 @@ func webAuditPlanReviewItems(raw any) []map[string]any {
 			break
 		}
 		safe := map[string]any{}
-		for _, key := range []string{"id", "status", "summary"} {
+		for _, key := range []string{"id", "status", "summary", "cause", "next_action"} {
 			copyAuditString(safe, item, key, 220)
 		}
 		if len(safe) > 0 {
