@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-30。
-- 当前阶段：v1.2 L-Q 全部完成。项目优化全阶段收口。
-- 最新完成：v1.2 Q — 真实 provider E2E 已验证（B5），自举/demo 待人工执行。
-- 最新模块化提交：acf1db1 docs: mark v1.2 P LSP diagnostics complete。
-- 当前剩余：v1.2 全部完成。发布前补充 VS Code icon.png。
-- 下一步建议：发布 v0.4.0 或人工 dogfooding。
+- 当前阶段：feature flags 清理完成。项目所有已规划任务收口。
+- 最新完成：打开 memory_enabled + local_runner_enabled，删除 4 个死开关（review/warRoom/workshop/releaseNotes）。
+- 最新模块化提交：4712c81 chore: remove dead feature toggle i18n keys。
+- 当前剩余：无已规划未完成任务。
+- 下一步建议：发布 v0.4.0 或新功能开发。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -51,6 +51,31 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-30 - Feature Flags 清理
+#### Completed
+- 打开 `memory_enabled` 默认值 → true：AI 执行任务时自动注入项目记忆到 system prompt。
+- 打开 `local_runner_enabled` 默认值 → true：任务执行走标准化 Runner 抽象层。
+- 删除 4 个死开关（前后端同步清理）：
+  - `review_enabled`（一键验收审查）— 前后端零代码，final report 已覆盖此功能。
+  - `war_room_enabled`（项目作战室）— 前后端零代码，HealthTab + StatusBar 已覆盖。
+  - `workshop_enabled`（需求工坊）— 前后端零代码，TaskLauncher 模板已覆盖。
+  - `release_notes_enabled`（发布说明生成）— 前后端零代码，CHANGELOG + AI 聊天已覆盖。
+- 从 settings.go struct、defaults、handler、settingsStore、SettingsPanel、i18n 全部清理。
+- memory 从 "upcoming" 分类移到 "features" 分类。
+
+#### Verification
+- `go test -short -count=1 ./internal/app ./internal/harness` — PASS
+- `npm run lint` — 0 errors, 3 warnings（pre-existing）
+- `npm run build` — clean
+- `npm run smoke:task-lifecycle` — ok
+- `npm run smoke:run-details` — ok
+
+#### Current position
+- 所有已规划任务收口。无遗留。
+
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-05-30 - v1.2 Q: 真实项目 Dogfooding
 #### Completed
