@@ -47,7 +47,7 @@ func run() error {
 	}
 
 	if showHelp {
-		fmt.Println("Alaric v0.3.0")
+		fmt.Println("Alaric v0.4.0")
 		fmt.Println()
 		fmt.Println("Usage: alaric [flags] [prompt]")
 		fmt.Println()
@@ -76,7 +76,7 @@ func run() error {
 	}
 
 	if showVersion {
-		fmt.Println("Alaric v0.3.0")
+		fmt.Println("Alaric v0.4.0")
 		fmt.Println("架构: Claude Code(框架) + Codex CLI(引擎) + OpenCode(适配)")
 		fmt.Println("语言: Go")
 		return nil
