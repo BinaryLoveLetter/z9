@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-30。
-- 当前阶段：项目优化 Phase 1+2 完成，Phase 3 待执行。
-- 最新完成：开源准备（LICENSE、CONTRIBUTING.md、CHANGELOG.md、README 增强）+ CI 增强（多平台 matrix、覆盖率、smoke、回归预检）。
-- 最新模块化提交：76e482d ci: add multi-platform matrix, coverage, smoke tests, regression。
-- 当前剩余：Phase 3 质量加固（harness 覆盖率、前端 lint 收紧、feature flags 审计）。
-- 下一步建议：Phase 3.1 harness 包覆盖率提升。
+- 当前阶段：项目优化 Phase 1-3 全部完成。
+- 最新完成：harness 覆盖率 41%→50%、lint 规则收紧、feature flags 审计决策。
+- 最新模块化提交：09fe3fa lint: tighten no-empty and no-unused-vars back to error。
+- 当前剩余：本优化方案无遗留。后续可选方向：v1.2 L（Web UI 打磨）、v1.2 M（VS Code 插件）、v1.2 N（性能基准）。
+- 下一步建议：按需选择 v1.2 方向。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -51,6 +51,27 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-30 - 项目优化 Phase 3: 质量加固
+#### Completed
+- harness 包覆盖率从 41% 提升到 50%：新增 error detection（isContextOverflow、isOutputTokenLimit、isCancellation）、option functions（WithThreadID、WithWorkingDir、WithMaxTurns）、accessors（Abort、State、Model、SystemPrompt、Events）、tool target classification、JSON parsing helpers、task tracker parsing、tool result detection、skill name sanitization、tool call grouping 测试。
+- 前端 lint 规则收紧：`no-empty` 和 `no-unused-vars` 从 warn 恢复为 error（之前标注的 pre-existing violations 已被修复）。hooks 相关规则保持 warn 待后续批次处理。
+- Feature flags 审计决策：
+  - `review_enabled`、`war_room_enabled`、`workshop_enabled`：保持关闭，高级功能需更多测试。
+  - `memory_enabled`、`release_notes_enabled`：保持关闭，标记为 "upcoming"，未充分验证。
+  - `local_runner_enabled`：保持关闭，B5 已验证但还需更多场景测试。
+
+#### Verification
+- `go test -count=1 ./internal/harness` — coverage 49.9%, all pass
+- `npm run lint` — zero warnings
+- `go test -short -count=1 ./...` — no regression
+
+#### Current position
+- Phase 1-3 全部完成。项目优化方案收口。
+- 后续可选：v1.2 L/M/N 方向。
+
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-05-30 - 项目优化 Phase 1+2: 开源准备 + CI 增强
 #### Completed - Phase 1: 开源准备
