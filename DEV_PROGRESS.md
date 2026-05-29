@@ -57,17 +57,19 @@
 - 新增 `docs/REAL_TASK_E2E_PROVIDER_GUIDE.md`，覆盖手工验收（Web UI）、自动化验收（Go E2E with `ALARIC_RUN_REAL_PROVIDER_E2E=1`）和综合回归三种方式。
 - 记录 5 种失败类型分类（网络、认证、模型响应、工具执行、验证失败）和对应排查方向。
 - 明确安全边界：不硬编码 key、环境变量名记录但值不记录、无 key 时跳过不阻断基线、日志已脱敏。
-- 后续决策建议：保持手动触发，不作为日常回归依赖。
+- 真实 provider E2E 已通过：DeepSeek v4-flash，SimpleTask 1.45s PASS，MultiAgent 28.6s PASS（coordinator + 3 workers + reviewer 全部 completed）。
 
 #### Verification
+- `ALARIC_RUN_REAL_PROVIDER_E2E=1 DEEPSEEK_API_KEY=*** go test -v ./internal/agent -run "TestE2E_SimpleTask"` — PASS (1.45s)
+- `ALARIC_RUN_REAL_PROVIDER_E2E=1 DEEPSEEK_API_KEY=*** go test -v ./internal/agent -run "TestE2E_MultiAgent"` — PASS (28.6s, threads=5, events=59)
 - 文档自审：无真实 key、无 token、无 Bearer value。
 
 #### Current position
-- B5 完成：B1-B5 全部收口。
+- B5 完成：B1-B5 全部收口，真实 provider 端到端验证通过。
 - 后续可选方向：真实 provider CI gated job、后端 i18n。
 
 #### Secret handling
-- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value。
+- 真实 API key 只通过环境变量传入，未写入任何文件、文档、日志或提交。测试代码已恢复为原始模型配置。
 
 ### 2026-05-30 - B4 非代码用户验收清单
 #### Completed
