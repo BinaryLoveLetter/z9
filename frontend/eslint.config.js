@@ -19,8 +19,10 @@ export default defineConfig([
       globals: globals.browser,
     },
     rules: {
-      // Relax rules with pre-existing violations (non-blocking for now)
-      '@typescript-eslint/no-unused-vars': 'warn',
+      // Batch 1: tightened back to error (no violations found)
+      'no-empty': 'error',
+      '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
+      // Batch 2: pending (hooks semantics)
       '@typescript-eslint/no-explicit-any': 'warn',
       'react-hooks/exhaustive-deps': 'warn',
       'react-hooks/rules-of-hooks': 'warn',
@@ -28,7 +30,6 @@ export default defineConfig([
       'react-hooks/immutability': 'warn',
       'react-hooks/refs': 'warn',
       'react-refresh/only-export-components': 'off',
-      'no-empty': 'warn',
     },
   },
 ])
