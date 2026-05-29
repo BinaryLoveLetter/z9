@@ -127,6 +127,9 @@ func (s *webServer) startWebRun(requestCtx context.Context, req webStartRequest)
 	if summaryEvt := webExecutionSummaryEvent(plan.metadata); summaryEvt != nil {
 		pr.appendEvent(summaryEvt)
 	}
+	if planEvt := webExecutionPlanEvent(plan.metadata); planEvt != nil {
+		pr.appendEvent(planEvt)
+	}
 	if loopEvt := webExecutionLoopEvent(plan.metadata); loopEvt != nil {
 		pr.appendEvent(loopEvt)
 	}
@@ -601,6 +604,9 @@ func (s *webServer) planWebStart(sessionID string, ws *webSession, req webStartR
 		if payload := executionLoopPayload(loop); payload != nil {
 			plan.metadata["execution_loop"] = payload
 		}
+		if recent := s.webRecentRunContext(sessionID); len(recent) > 0 {
+			plan.metadata["recent_run_context"] = recent
+		}
 		plan.metadata["capability_plan"] = s.capabilityPlanFor(input, len(req.Images))
 		s.attachGoalStepRunMetadata(plan.metadata, &plan, sessionID, req)
 		return plan
@@ -851,46 +857,82 @@ func (s *webServer) webProjectStatusContextMessage(sessionID string) string {
 }
 
 func (s *webServer) webRecentRunContextMessage(sessionID string) string {
+	return webRecentRunContextMessageFromMap(s.webRecentRunContext(sessionID))
+}
+
+func (s *webServer) webRecentRunContext(sessionID string) map[string]any {
 	sessionID = strings.TrimSpace(sessionID)
 	if sessionID == "" || s == nil || s.app == nil || s.app.DB == nil {
-		return ""
+		return nil
 	}
 	events, err := s.app.DB.ListSessionEvents(sessionID, types.SessionEventFilter{
 		Type:  types.SessionEventRunReport,
 		Limit: 50,
 	})
 	if err != nil || len(events) == 0 {
-		return ""
+		return nil
 	}
 	for i := len(events) - 1; i >= 0; i-- {
 		if data := webAuditMap(events[i].Data); len(data) > 0 {
 			return webRecentRunContextFromReport(data)
 		}
 	}
-	return ""
+	return nil
 }
 
-func webRecentRunContextFromReport(data map[string]any) string {
-	lines := make([]string, 0, 6)
+func webRecentRunContextFromReport(data map[string]any) map[string]any {
 	status := webAuditSafeString(data["status"], 60)
 	runID := webAuditSafeString(data["run_id"], 80)
 	summary := webAuditSafeString(data["summary"], 180)
 	if status == "" && summary == "" {
+		return nil
+	}
+	out := map[string]any{}
+	if runID != "" {
+		out["run_id"] = runID
+	}
+	if status != "" {
+		out["status"] = status
+	}
+	if summary != "" {
+		out["summary"] = summary
+	}
+	validation := webAuditMap(data["validation"])
+	if validationStatus := webAuditSafeString(validation["status"], 60); validationStatus != "" {
+		out["validation_status"] = validationStatus
+	}
+	failure := webAuditValidationFailure(data["validation_failure"])
+	if len(failure) > 0 {
+		out["validation_failure"] = failure
+	}
+	if steps := webAuditStringList(data["next_steps"], 2, 180); len(steps) > 0 {
+		out["next_step"] = steps[0]
+	}
+	if len(out) == 0 {
+		return nil
+	}
+	return out
+}
+
+func webRecentRunContextMessageFromMap(context map[string]any) string {
+	if len(context) == 0 {
 		return ""
 	}
+	lines := make([]string, 0, 6)
+	status := webAuditSafeString(context["status"], 60)
+	runID := webAuditSafeString(context["run_id"], 80)
 	if runID != "" {
 		lines = append(lines, fmt.Sprintf("- Recent run: id=%s status=%s", runID, status))
 	} else {
 		lines = append(lines, fmt.Sprintf("- Recent run: status=%s", status))
 	}
-	if summary != "" {
+	if summary := webAuditSafeString(context["summary"], 180); summary != "" {
 		lines = append(lines, "- Recent run summary: "+summary)
 	}
-	validation := webAuditMap(data["validation"])
-	if validationStatus := webAuditSafeString(validation["status"], 60); validationStatus != "" {
+	if validationStatus := webAuditSafeString(context["validation_status"], 60); validationStatus != "" {
 		lines = append(lines, "- Recent validation: status="+validationStatus)
 	}
-	failure := webAuditValidationFailure(data["validation_failure"])
+	failure := webAuditValidationFailure(context["validation_failure"])
 	if len(failure) > 0 {
 		label := webFinalReportValidationFailureLabel(failure)
 		lines = append(lines, "- Recent failed validation: "+label)
@@ -901,11 +943,8 @@ func webRecentRunContextFromReport(data map[string]any) string {
 			lines = append(lines, "- Recent failure summary: "+failureSummary)
 		}
 	}
-	if steps := webAuditStringList(data["next_steps"], 2, 180); len(steps) > 0 {
-		lines = append(lines, "- Recent next step: "+steps[0])
-	}
-	if len(lines) == 0 {
-		return ""
+	if nextStep := webAuditSafeString(context["next_step"], 180); nextStep != "" {
+		lines = append(lines, "- Recent next step: "+nextStep)
 	}
 	return strings.Join(lines, "\n")
 }

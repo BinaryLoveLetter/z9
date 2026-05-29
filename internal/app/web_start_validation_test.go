@@ -75,6 +75,77 @@ func TestWebExecutionSummaryEvent(t *testing.T) {
 	}
 }
 
+func TestWebExecutionPlanEventBuildsAuditablePlan(t *testing.T) {
+	strategy := validationStrategyPayload(validationStrategy{
+		Intent: string(taskIntentDebug),
+		Checks: []validationRecommendation{{
+			ID:      "go-test-short",
+			Title:   "Go short tests",
+			Command: "go test -short -count=1 ./...",
+			Reason:  "unit",
+		}},
+	})
+	event := webExecutionPlanEvent(map[string]any{
+		"task_intent": map[string]any{
+			"kind":       string(taskIntentDebug),
+			"confidence": "high",
+		},
+		"validation_strategy": strategy,
+		"execution_loop": map[string]any{
+			"mode":        "change_verify_retry",
+			"max_retries": 1,
+		},
+		"runner_plan": webRunnerPlan{
+			TargetKind:                "local",
+			ExecutionMode:             webRunnerPlanModeLegacyHarness,
+			EnvironmentPackageVersion: 1,
+		},
+		"recent_run_context": map[string]any{
+			"run_id":            "run-1",
+			"status":            "failed",
+			"validation_status": "failed",
+			"next_step":         "fix go tests",
+			"validation_failure": map[string]any{
+				"id":      "go-test-short",
+				"title":   "Go short tests",
+				"command": "go test -short -count=1 ./...",
+				"summary": "unit failed secret=SECRET_VALUE_FOR_TEST",
+			},
+		},
+	})
+	if event == nil || event["event"] != "execution_plan" {
+		t.Fatalf("unexpected event: %#v", event)
+	}
+	data, _ := event["data"].(map[string]any)
+	if data["intent"] != string(taskIntentDebug) || data["execution_mode"] != "change_verify_retry" || data["max_retries"] != 1 {
+		t.Fatalf("execution plan core fields mismatch: %#v", data)
+	}
+	checks, _ := data["validation_checks"].([]map[string]any)
+	if len(checks) != 1 || checks[0]["command"] != "go test -short -count=1 ./..." {
+		t.Fatalf("execution plan validation checks mismatch: %#v", data)
+	}
+	runner, _ := data["runner_plan"].(map[string]any)
+	if runner["execution_mode"] != webRunnerPlanModeLegacyHarness {
+		t.Fatalf("execution plan runner mismatch: %#v", data)
+	}
+	recent, _ := data["recent_run_context"].(map[string]any)
+	failure, _ := recent["validation_failure"].(map[string]any)
+	if recent["next_step"] != "fix go tests" || failure["command"] != "go test -short -count=1 ./..." {
+		t.Fatalf("execution plan recent context mismatch: %#v", data)
+	}
+	quality, _ := data["quality_checks"].([]map[string]any)
+	if len(quality) == 0 {
+		t.Fatalf("execution plan quality checks missing: %#v", data)
+	}
+	encoded, err := json.Marshal(data)
+	if err != nil {
+		t.Fatalf("marshal plan: %v", err)
+	}
+	if strings.Contains(string(encoded), "SECRET_VALUE_FOR_TEST") {
+		t.Fatalf("execution plan leaked secret fixture: %s", string(encoded))
+	}
+}
+
 func TestHandleStartEmitsValidationSummary(t *testing.T) {
 	database, err := db.Connect(t.TempDir())
 	if err != nil {

@@ -362,6 +362,11 @@ func TestPlanWebStart_InjectsRecentRunFailureContext(t *testing.T) {
 	if len(plan.messages) < 3 {
 		t.Fatalf("expected project status, execution loop, and user message, got %d", len(plan.messages))
 	}
+	recent, _ := plan.metadata["recent_run_context"].(map[string]any)
+	failure, _ := recent["validation_failure"].(map[string]any)
+	if recent["run_id"] != "run-new" || recent["next_step"] != "fix go tests first" || failure["command"] != "go test -short -count=1 ./..." {
+		t.Fatalf("recent run context metadata mismatch: %#v", plan.metadata["recent_run_context"])
+	}
 	statusText := textFromMessage(plan.messages[1])
 	for _, want := range []string{
 		"Recent run: id=run-new status=failed",

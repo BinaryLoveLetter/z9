@@ -4890,6 +4890,28 @@
 - 后续建议进入最终产品烟测和上线前人工复核，不再继续做大规模拆分。
 #### Secret handling
 - 本轮未写入任何真实 API key、token、密码或 private value。
+### 2026-05-30 - 真实智能体能力：执行前计划质量评估闭环
+#### Completed
+- 新增 `execution_plan` 运行事件，在实际执行前输出可审计计划摘要。
+- 计划摘要包含任务意图、置信度、执行模式、最大重试次数、验证检查及命令、runner 计划、最近运行上下文和质量检查项。
+- 最近运行上下文现在不仅注入 system prompt，也会进入 run metadata，供 `execution_plan` 复用，避免只存在不可结构化文本里。
+- 前端流事件新增 `execution_plan` 展示，用户能在对话流中看到“执行前计划”、验证入口和上轮上下文。
+- 新增回归测试覆盖计划事件的核心字段、验证命令、runner、最近失败上下文、质量检查和脱敏行为。
+#### Verification
+- `go test -count=1 ./internal/app -run "TestWebExecution(Plan|Summary)Event|TestPlanWebStart_InjectsRecentRunFailureContext"`
+- `npm run lint`
+- `go test -count=1 ./internal/app`
+- `npm run build`
+- `git diff --check`
+- `.\scripts\regression-preflight.ps1`
+- 敏感信息扫描：仅命中既有测试夹具 `SECRET_VALUE_FOR_TEST` 和进度文档中的环境变量名示例，未发现真实 API key、token、cookie、Bearer value、密码或 private value。
+#### Current position
+- 真实智能体能力第四步完成：每轮执行前已有结构化计划摘要，可用于判断模型是否按正确意图、验证策略、runner 和最近失败上下文启动。
+- 当前没有本轮已规划但未完成的代码任务。
+- 下一阶段建议做“计划执行一致性复盘”闭环：在最终报告中对照 `execution_plan`，标记计划中的验证、runner、证据和最近失败项是否被实际执行或解释跳过。
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；新增计划事件使用既有脱敏与长度限制。
+
 ### 2026-05-29 - 真实智能体能力：任务上下文记忆使用效果闭环
 #### Completed
 - 复用现有 `[project status summary]` 注入点，在执行循环任务开始前读取当前 session 的最近 `final_report`。

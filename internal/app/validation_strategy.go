@@ -50,6 +50,101 @@ func webExecutionSummaryEvent(metadata map[string]any) map[string]any {
 	return map[string]any{"event": "execution_summary", "data": data}
 }
 
+func webExecutionPlanEvent(metadata map[string]any) map[string]any {
+	if len(metadata) == 0 {
+		return nil
+	}
+	data := map[string]any{"schema_version": 1}
+	intentPayload, _ := metadata["task_intent"].(map[string]any)
+	if kind := webAuditSafeString(intentPayload["kind"], 80); kind != "" {
+		data["intent"] = kind
+		data["intent_label"] = taskIntentLabel(kind)
+	}
+	if confidence := webAuditSafeString(intentPayload["confidence"], 40); confidence != "" {
+		data["confidence"] = confidence
+	}
+	loop, _ := metadata["execution_loop"].(map[string]any)
+	if mode := webAuditSafeString(loop["mode"], 80); mode != "" {
+		data["execution_mode"] = mode
+	}
+	if retry, ok := webFinalReportInt(loop["max_retries"]); ok {
+		data["max_retries"] = retry
+	}
+	if checks := webExecutionPlanValidationChecks(metadata["validation_strategy"]); len(checks) > 0 {
+		data["validation_checks"] = checks
+	}
+	if runner := webRunnerPlanFromAny(metadata["runner_plan"]); len(runner) > 0 {
+		data["runner_plan"] = runner
+	}
+	if recent := webAuditMap(metadata["recent_run_context"]); len(recent) > 0 {
+		data["recent_run_context"] = webExecutionPlanRecentRunContext(recent)
+	}
+	quality := webExecutionPlanQuality(data)
+	if len(quality) > 0 {
+		data["quality_checks"] = quality
+	}
+	if len(data) <= 1 {
+		return nil
+	}
+	return map[string]any{"event": "execution_plan", "data": data}
+}
+
+func webExecutionPlanValidationChecks(raw any) []map[string]any {
+	strategy := webAuditMap(raw)
+	items := webAuditMapList(strategy["checks"])
+	out := make([]map[string]any, 0, min(len(items), 8))
+	for _, item := range items {
+		if len(out) >= 8 {
+			break
+		}
+		safe := map[string]any{}
+		for _, key := range []string{"id", "title", "command", "reason"} {
+			copyAuditString(safe, item, key, 220)
+		}
+		if len(safe) > 0 {
+			out = append(out, safe)
+		}
+	}
+	return out
+}
+
+func webExecutionPlanRecentRunContext(raw map[string]any) map[string]any {
+	out := map[string]any{}
+	for _, key := range []string{"run_id", "status", "summary", "validation_status", "next_step"} {
+		copyAuditString(out, raw, key, 180)
+	}
+	if failure := webAuditValidationFailure(raw["validation_failure"]); len(failure) > 0 {
+		out["validation_failure"] = failure
+	}
+	return out
+}
+
+func webExecutionPlanQuality(data map[string]any) []map[string]any {
+	checks := []struct {
+		id     string
+		ok     bool
+		reason string
+	}{
+		{"intent_detected", strings.TrimSpace(fmt.Sprint(data["intent"])) != "", "task intent is available"},
+		{"validation_planned", len(webAuditMapList(data["validation_checks"])) > 0, "validation strategy has at least one check"},
+		{"runner_selected", len(webAuditMap(data["runner_plan"])) > 0, "runner plan is available"},
+		{"recent_context_checked", true, "recent run context was checked"},
+	}
+	out := make([]map[string]any, 0, len(checks))
+	for _, check := range checks {
+		status := "passed"
+		if !check.ok {
+			status = "missing"
+		}
+		out = append(out, map[string]any{
+			"id":     check.id,
+			"status": status,
+			"reason": check.reason,
+		})
+	}
+	return out
+}
+
 func taskIntentLabel(kind string) string {
 	switch taskIntentKind(kind) {
 	case taskIntentDebug:

@@ -17,6 +17,7 @@ interface StreamEventOptions {
 interface ExecutionSummaryCheck {
   id?: string
   title?: string
+  command?: string
 }
 
 interface ValidationSummaryResult {
@@ -100,6 +101,28 @@ const formatExecutionSummary = (payload: Record<string, unknown>) => {
     : []
   const validation = checks.length > 0 ? `。建议验证：${checks.join('、')}` : ''
   return `已识别任务：${intentLabel}${confidence}${validation}`
+}
+
+const formatExecutionPlan = (payload: Record<string, unknown>) => {
+  const intent = String(payload.intent_label || payload.intent || '常规任务')
+  const mode = payload.execution_mode ? `，模式：${String(payload.execution_mode)}` : ''
+  const checks = Array.isArray(payload.validation_checks)
+    ? payload.validation_checks
+        .map((item) => {
+          const check = item as ExecutionSummaryCheck
+          return check.command || check.title || check.id || ''
+        })
+        .filter(Boolean)
+        .slice(0, 3)
+    : []
+  const validation = checks.length > 0 ? `。验证入口：${checks.join('、')}` : ''
+  const recent = payload.recent_run_context && typeof payload.recent_run_context === 'object'
+    ? payload.recent_run_context as Record<string, unknown>
+    : null
+  const recentText = recent
+    ? `。参考上轮：${String(recent.status || 'unknown')}${recent.next_step ? `，下一步：${String(recent.next_step)}` : ''}`
+    : ''
+  return `执行前计划：${intent}${mode}${validation}${recentText}`
 }
 
 const formatValidationStart = (payload: Record<string, unknown>) => {
@@ -277,6 +300,18 @@ export function createStreamEventHandler({ addMessage, setStreaming, setRunning,
           id: '',
           role: 'system',
           content: formatExecutionSummary(payload),
+          actions: [
+            { label: '查看活动', tab: 'agents' },
+            { label: '查看验证', tab: 'diagnostics' },
+          ],
+        })
+        break
+      }
+      case 'execution_plan': {
+        addMessage({
+          id: '',
+          role: 'system',
+          content: formatExecutionPlan(payload),
           actions: [
             { label: '查看活动', tab: 'agents' },
             { label: '查看验证', tab: 'diagnostics' },
