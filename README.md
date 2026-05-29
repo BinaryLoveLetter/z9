@@ -82,6 +82,12 @@ npm run build:embed
 
 `npm run build` 只生成 `frontend/dist`，`npm run build:embed` 会额外同步 `internal/app/dist`，用于 Go `go:embed` 和最终二进制。可用时优先通过 Web Health 面板的 release checklist 做引导式检查。
 
+性能基线可用以下命令复跑，结果用于同机纵向对比，不作为跨机器硬门禁：
+
+```powershell
+.\scripts\perf-baseline.ps1
+```
+
 ## Security Notes
 
 - Keep real API keys, tokens, passwords, and bearer values out of repository files.

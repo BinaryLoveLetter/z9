@@ -14,6 +14,7 @@ P3 第五十三轮已经收口，继续围绕规则、权限和 release checklis
 
 - `go test -count=1 ./internal/harness ./internal/runner ./internal/db ./internal/agent ./internal/app` 已通过。
 - `go test -run '^$' -bench . -benchmem ./internal/benchmark ./internal/patch` 已通过。
+- `.\scripts\perf-baseline.ps1` 已作为性能基线复跑入口。
 - 默认核心稳定性测试已经不再依赖真实 provider key；真实 provider E2E 需要显式设置 `ALARIC_RUN_REAL_PROVIDER_E2E=1`。
 
 ### 观察到的性能信号
@@ -29,6 +30,8 @@ P3 第五十三轮已经收口，继续围绕规则、权限和 release checklis
 ### A1：性能基线仪表盘
 
 作用：把“快不快”从感觉变成可比较的数字。每次优化或重构后，都能看出是否变快、变慢或只是心理安慰。
+
+状态：已完成第一版，当前基线见 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 范围：
 
@@ -104,8 +107,8 @@ P3 第五十三轮已经收口，继续围绕规则、权限和 release checklis
 
 ## 建议执行顺序
 
-1. 先做 A1，把性能基线固定下来。
-2. 再做 A2，因为工作区浏览和搜索最影响第一体验。
+1. A1 已完成第一版，把性能基线固定下来。
+2. 下一步做 A2，因为工作区浏览和搜索最影响第一体验。
 3. 接着做 A3，验证长期会话和事件数据不会拖垮系统。
 4. 然后做 A4，用浏览器真实操作补齐“用户体感”。
 5. 最后做 A5，只处理已经被数据或维护成本证明有问题的架构边界。
@@ -116,4 +119,3 @@ P3 第五十三轮已经收口，继续围绕规则、权限和 release checklis
 - 不在没有数据前重写前端或 DB。
 - 不把真实 provider key 失败当作默认稳定性失败。
 - 不为了追求架构漂亮而拆掉已经稳定的代码。
-

@@ -6,9 +6,9 @@
 - 当前阶段：v0.3 后续优化 P3 第五十三轮已完成，下一阶段重心切换为性能、可用性和架构稳定性。
 - 最新完成：`PV03-P3-64A-D`，Release health regression review matrix 已进入 release preflight summary 和前端 Release preflight 展示。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：没有已规划但未完成的 P3 第五十三轮编号任务；性能基线、大仓库体验、会话事件压力、前端交互流畅度和架构边界复核是下一阶段主线。
-- 下一步建议：优先执行 `docs/PERFORMANCE_ARCHITECTURE_NEXT_STAGE_PLAN.md` 的 A1 性能基线仪表盘，再进入大仓库工作区体验优化。
-- 最新稳定性复测：核心稳定性测试与 benchmark 均已通过；真实 provider E2E 已从默认门禁隔离，需要显式设置 `ALARIC_RUN_REAL_PROVIDER_E2E=1` 才运行。
+- 当前剩余：没有已规划但未完成的 P3 第五十三轮编号任务；A2 大仓库体验、A3 会话事件压力、A4 前端交互流畅度和 A5 架构边界复核是下一阶段主线。
+- 下一步建议：进入 `docs/PERFORMANCE_ARCHITECTURE_NEXT_STAGE_PLAN.md` 的 A2 大仓库工作区体验优化，优先补真实 `/api/workspace/tree` 与 `/api/workspace/search` 的大目录性能用例。
+- 最新性能基线：`.\scripts\perf-baseline.ps1` 已可一键复跑 Go benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
 
@@ -51,6 +51,25 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-29 - A1 性能基线仪表盘第一版
+#### Completed
+- 按性能与架构稳定性下一阶段方案推进 A1，把 benchmark 从零散命令收束为可复跑入口。
+- 新增 `scripts/perf-baseline.ps1`，输出日期、Go 版本、OS、CPU，并运行 `internal/benchmark` 与 `internal/patch` 的 `-benchmem` 基准测试。
+- 新增 `docs/PERFORMANCE_BASELINE_CURRENT.md`，记录当前本机基线、判断、建议阈值和复跑方式。
+- 更新 `README.md`、`docs/INDEX.md` 和 `docs/PERFORMANCE_ARCHITECTURE_NEXT_STAGE_PLAN.md`，把性能基线入口接入常用文档。
+- 修复 PowerShell 参数展开问题，脚本现在用参数数组调用 `go test`，并在 benchmark 失败时返回真实退出码。
+
+#### Verification
+- `.\scripts\perf-baseline.ps1`
+- `go test -count=1 ./internal/agent`
+
+#### Current position
+- A1 性能基线仪表盘第一版已完成。
+- 下一步建议进入 A2 大仓库工作区体验优化，重点测真实 Web workspace tree/search API 在大目录、大文件和常见依赖目录下的表现。
+
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；性能脚本只输出本机运行环境摘要和 benchmark 数据。
 
 ### 2026-05-29 - 性能与架构稳定性方向切换
 #### Completed

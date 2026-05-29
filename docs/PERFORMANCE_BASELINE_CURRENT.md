@@ -1,0 +1,46 @@
+# 当前性能基线
+
+> 日期：2026-05-29  
+> 环境：Windows amd64，Intel Core i7-12700H，Go 1.26.2  
+> 命令：`.\scripts\perf-baseline.ps1`
+
+## 用途
+
+这份文档记录当前性能基线，用来判断后续优化是否真的让 Alaric 更快、更稳、更好用。不同机器的绝对数字会有差异，所以这里的数字主要用于本机纵向对比，不作为跨机器硬门禁。
+
+## 当前结果摘要
+
+| 路径 | 当前基线 | 判断 |
+|---|---:|---|
+| 工作区 1000 文件读取 | 约 1.4ms/op | 可接受，后续重点看 10000 文件和真实 tree API |
+| 单文件大文本搜索 | 约 0.8ms/op，约 3MB/op | 可接受，但内存分配提示后续需要避免重复整文件读入 |
+| 会话创建 | 约 0.15ms/op | 可接受 |
+| 消息写入 | 约 1.4ms/op | 可接受，后续需要压测大量历史消息 |
+| token 估算 | 约 0.05ms/op，0 alloc | 很轻 |
+| compaction summary | 约 0.03ms/op，约 85KB/op | 可接受 |
+| patch 大文件 apply | 约 0.34ms/op，约 508KB/op | 当前不是瓶颈 |
+| atomic write 10KB | 约 1.45ms/op | 可接受，受文件系统影响较大 |
+
+## 建议阈值
+
+- 工作区 tree/search 后续如果进入 10000 文件场景，应优先观察 P95 耗时和内存分配，而不是只看单次平均值。
+- DB 会话和消息路径应继续补压力 fixture，重点看大量历史数据下 session list、message load、event load 和 search。
+- patch 路径当前不优先优化，除非真实大 diff 或多文件 apply 暴露新瓶颈。
+- benchmark 不作为发布硬阻塞项，但如果同机同命令出现 30% 以上退化，应先解释原因再继续合并优化。
+
+## 复跑方式
+
+```powershell
+.\scripts\perf-baseline.ps1
+```
+
+需要更稳定的数据时可以提高次数：
+
+```powershell
+.\scripts\perf-baseline.ps1 -Count 3 -BenchTime 2s
+```
+
+## 下一步
+
+执行 `docs/PERFORMANCE_ARCHITECTURE_NEXT_STAGE_PLAN.md` 的 A2：大仓库工作区体验优化。重点补真实 `/api/workspace/tree` 和 `/api/workspace/search` 的大目录性能用例。
+
