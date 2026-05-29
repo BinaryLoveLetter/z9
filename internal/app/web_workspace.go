@@ -323,6 +323,7 @@ func webWorkspaceEntries(root, rel string, depth int, count *int) ([]webWorkspac
 		}
 		candidates = append(candidates, webWorkspaceDirEntry{
 			name:     name,
+			lower:    strings.ToLower(name),
 			path:     childRel,
 			info:     info,
 			isDir:    info.IsDir(),
@@ -338,9 +339,20 @@ func webWorkspaceEntries(root, rel string, depth int, count *int) ([]webWorkspac
 		if candidates[i].isDir != candidates[j].isDir {
 			return candidates[i].isDir
 		}
-		return strings.ToLower(candidates[i].name) < strings.ToLower(candidates[j].name)
+		return candidates[i].lower < candidates[j].lower
 	})
-	out := []webWorkspaceEntry{}
+	outCap := len(candidates)
+	remaining := webWorkspaceEntryLimit - *count
+	if outCap > webWorkspaceDirEntryLimit {
+		outCap = webWorkspaceDirEntryLimit
+	}
+	if outCap > remaining {
+		outCap = remaining
+	}
+	if outCap < 0 {
+		outCap = 0
+	}
+	out := make([]webWorkspaceEntry, 0, outCap)
 	truncated := false
 	seen := 0
 	for _, candidate := range candidates {
@@ -389,6 +401,7 @@ func webWorkspaceEntries(root, rel string, depth int, count *int) ([]webWorkspac
 
 type webWorkspaceDirEntry struct {
 	name     string
+	lower    string
 	path     string
 	info     os.FileInfo
 	isDir    bool
@@ -439,16 +452,22 @@ func webWorkspaceSearchFiles(root, query string) ([]webWorkspaceSearchResult, in
 		}
 		scanned++
 		text := string(data)
-		if !strings.Contains(strings.ToLower(text), query) {
+		lowerText := strings.ToLower(text)
+		if !strings.Contains(lowerText, query) {
 			return nil
 		}
 		text, redacted := webSafeContent(text)
+		if redacted {
+			lowerText = strings.ToLower(text)
+		}
 		lines := strings.Split(text, "\n")
+		lowerLines := strings.Split(lowerText, "\n")
 		if len(lines) > webWorkspaceFileLineLimit {
 			lines = lines[:webWorkspaceFileLineLimit]
+			lowerLines = lowerLines[:webWorkspaceFileLineLimit]
 		}
 		for i, line := range lines {
-			if strings.Contains(strings.ToLower(line), query) {
+			if strings.Contains(lowerLines[i], query) {
 				results = append(results, webWorkspaceSearchResult{
 					Path:       rel,
 					Name:       name,

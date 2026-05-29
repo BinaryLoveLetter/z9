@@ -6,8 +6,8 @@
 - 当前阶段：v0.3 后续优化 P3 第五十三轮已完成，下一阶段重心切换为性能、可用性和架构稳定性。
 - 最新完成：`PV03-P3-64A-D`，Release health regression review matrix 已进入 release preflight summary 和前端 Release preflight 展示。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：没有已规划但未完成的 P3 第五十三轮编号任务；A2 大仓库体验还可继续优化分配与 search 扫描路径，A3/A4/A5 尚未开始。
-- 下一步建议：继续 A2，优先降低 `/api/workspace/tree` 大目录响应构造分配，并评估 `/api/workspace/search` 未命中文件的读取成本。
+- 当前剩余：没有已规划但未完成的 P3 第五十三轮编号任务；A2 大仓库体验还可继续优化 search 未命中文件读取成本和 tree 增量加载策略，A3/A4/A5 尚未开始。
+- 下一步建议：继续 A2，但不要再只做微优化；下一步应评估 `/api/workspace/search` 的流式/分块读取或轻量索引，以及 `/api/workspace/tree` 的懒加载接口。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -51,6 +51,26 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-29 - A2 workspace handler 热点微优化
+#### Completed
+- 继续推进 A2 大仓库工作区体验优化，基于上一轮 handler benchmark 处理低风险热点。
+- `webWorkspaceEntries` 复用目录项 lowercase 名称做排序，减少 sort comparator 中重复字符串转换。
+- `webWorkspaceEntries` 按候选数量、目录 entry limit 和全局 entry limit 预分配输出切片容量。
+- `webWorkspaceSearchFiles` 对文件内容只做一次 lowercase，并在脱敏后必要时刷新 lowercase 文本，避免逐行重复转换。
+
+#### Verification
+- `go test -count=1 ./internal/app -run "TestHandleWorkspace(Tree|Search|File|Open|Save)|TestHandleGitDiffEndpoint"`
+- `go test -run '^$' -bench 'BenchmarkHandleWorkspace(Tree|Search)' -benchmem ./internal/app`
+- `.\scripts\perf-baseline.ps1`
+
+#### Current position
+- A2 已完成一轮低风险热点微优化。
+- 当前完整性能脚本数据：tree 大目录约 12ms/op、5.3MB/op；search 大工作区约 45ms/op、1.2MB/op。focused benchmark 中 search 可降到约 30ms/op，但完整脚本仍有明显波动。
+- 下一步不建议继续只做小修小补，应评估 search 分块读取/轻量索引和 tree 懒加载这类更贴近真实大仓库体验的设计。
+
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；变更仅涉及本地 workspace handler 和性能记录。
 
 ### 2026-05-29 - A2 大仓库 workspace handler 基线
 #### Completed
