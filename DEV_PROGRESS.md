@@ -6,7 +6,7 @@
 - 当前阶段：B1-B5 全部完成，"真实任务端到端验收与可理解复盘"阶段收口。
 - 最新完成：B5 可选真实 provider 验收指南——`docs/REAL_TASK_E2E_PROVIDER_GUIDE.md`。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：B1-B5 阶段无遗留。后续可选方向：真实 provider CI gated job、移动端 App、后端 i18n。
+- 当前剩余：B1-B5 阶段无遗留。后续可选方向：真实 provider CI gated job、后端 i18n。
 - 下一步建议：按需选择方向，或发布当前版本。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
@@ -64,7 +64,7 @@
 
 #### Current position
 - B5 完成：B1-B5 全部收口。
-- 后续可选方向：真实 provider CI gated job、移动端 App、后端 i18n。
+- 后续可选方向：真实 provider CI gated job、后端 i18n。
 
 #### Secret handling
 - 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value。
