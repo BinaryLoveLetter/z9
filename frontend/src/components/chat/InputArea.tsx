@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useRef, useState, useCallback } from 'react'
 import { useChatStore, type ChatImageAttachment } from '../../store/chatStore'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import ContextHints from './ContextHints'
@@ -36,6 +36,53 @@ export default function InputArea() {
   })
 
   useComposerEvents({ textareaRef, onSend: doSend })
+  const [dragging, setDragging] = useState(false)
+  const dragCounter = useRef(0)
+
+  const handleDragEnter = useCallback((e: React.DragEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    dragCounter.current += 1
+    if (e.dataTransfer.types.includes('Files')) setDragging(true)
+  }, [])
+
+  const handleDragLeave = useCallback((e: React.DragEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    dragCounter.current -= 1
+    if (dragCounter.current <= 0) { setDragging(false); dragCounter.current = 0 }
+  }, [])
+
+  const handleDragOver = useCallback((e: React.DragEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+  }, [])
+
+  const handleDrop = useCallback(async (e: React.DragEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    setDragging(false)
+    dragCounter.current = 0
+    const files = e.dataTransfer.files
+    if (!files || files.length === 0) return
+    const imageFiles = Array.from(files).filter((f) => f.type.startsWith('image/'))
+    const textFiles = Array.from(files).filter((f) => !f.type.startsWith('image/') && f.size < 500 * 1024)
+    if (imageFiles.length > 0) {
+      const dt = new DataTransfer()
+      imageFiles.forEach((f) => dt.items.add(f))
+      handleFiles(dt.files)
+    }
+    for (const file of textFiles) {
+      try {
+        const text = await file.text()
+        const snippet = text.length > 2000 ? text.slice(0, 2000) + '\n...(truncated)' : text
+        setInput((prev) => prev ? `${prev}\n\n--- ${file.name} ---\n${snippet}` : `--- ${file.name} ---\n${snippet}`)
+        document.dispatchEvent(new CustomEvent('alaric-toast', { detail: `已添加 ${file.name}`, }))
+      } catch {
+        document.dispatchEvent(new CustomEvent('alaric-toast', { detail: `读取 ${file.name} 失败` }))
+      }
+    }
+  }, [setInput])
 
   const handleAttachClick = () => fileInputRef.current?.click()
 
@@ -69,7 +116,19 @@ export default function InputArea() {
   }
 
   return (
-    <div className="border-t shrink-0" style={{ background: 'var(--bg2)', borderColor: 'var(--border)' }}>
+    <div
+      className="border-t shrink-0 relative"
+      style={{ background: 'var(--bg2)', borderColor: 'var(--border)' }}
+      onDragEnter={handleDragEnter}
+      onDragLeave={handleDragLeave}
+      onDragOver={handleDragOver}
+      onDrop={handleDrop}
+    >
+      {dragging && (
+        <div className="absolute inset-0 z-10 flex items-center justify-center rounded" style={{ background: 'var(--accent)', opacity: 0.1, border: '2px dashed var(--accent)', pointerEvents: 'none' }}>
+          <span className="text-sm font-medium" style={{ color: 'var(--accent)' }}>拖放文件到此处</span>
+        </div>
+      )}
       <input
         ref={fileInputRef}
         type="file"
