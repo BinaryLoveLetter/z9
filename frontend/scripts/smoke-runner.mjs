@@ -265,7 +265,7 @@ const events = [
 ]
 
 async function main() {
-  if (!['skeleton', 'session-restore', 'run-details', 'left-tree', 'workspace-lazy-tree', 'release-local-runner', 'release-optional-smokes'].includes(SCENARIO)) {
+  if (!['skeleton', 'session-restore', 'run-details', 'left-tree', 'workspace-lazy-tree', 'interaction-performance', 'release-local-runner', 'release-optional-smokes'].includes(SCENARIO)) {
     throw new Error(`Unknown smoke scenario: ${SCENARIO}`)
   }
 
@@ -279,11 +279,168 @@ async function runSmokeMain() {
     step('wait for vite')
     await waitForVite()
     step('run browser smoke')
-    await runSkeletonSmoke()
+    if (SCENARIO === 'interaction-performance') {
+      await runInteractionPerformanceSmoke()
+    } else {
+      await runSkeletonSmoke()
+    }
   } finally {
     step('stop vite')
     await stopVite(vite)
   }
+}
+
+async function runInteractionPerformanceSmoke() {
+  const viewports = [
+    { name: 'desktop', width: 1366, height: 900 },
+    { name: 'narrow', width: 760, height: 900 },
+  ]
+  const browser = await chromium.launch()
+  const results = []
+  try {
+    for (const viewport of viewports) {
+      results.push(...await runInteractionPerformanceViewport(browser, viewport))
+    }
+  } finally {
+    await browser.close()
+  }
+  console.log(`smoke:${SCENARIO}:ok ${BASE_URL} ${formatPerfResults(results)}`)
+}
+
+async function runInteractionPerformanceViewport(browser, viewport) {
+  step(`interaction performance ${viewport.name}`)
+  const page = await browser.newPage({ viewport: { width: viewport.width, height: viewport.height } })
+  const consoleErrors = []
+  const pageErrors = []
+  const requestFailures = []
+  const longTasks = []
+
+  page.on('console', (message) => {
+    if (message.type() === 'error' && !isIgnoredConsoleError(message.text())) consoleErrors.push(message.text())
+  })
+  page.on('pageerror', (error) => pageErrors.push(error.message))
+  page.on('requestfailed', (request) => requestFailures.push(`${request.method()} ${request.url()}: ${request.failure()?.errorText || 'failed'}`))
+  await page.addInitScript(() => {
+    window.__alaricLongTasks = []
+    try {
+      const observer = new PerformanceObserver((list) => {
+        for (const entry of list.getEntries()) {
+          window.__alaricLongTasks.push({ name: entry.name, duration: entry.duration })
+        }
+      })
+      observer.observe({ type: 'longtask', buffered: true })
+    } catch {
+      window.__alaricLongTasksUnsupported = true
+    }
+  })
+  await installRoutes(page)
+
+  try {
+    const metrics = []
+    await measure(metrics, viewport.name, 'initial-load', 8000, async () => {
+      await page.goto(BASE_URL, { waitUntil: 'domcontentloaded', timeout: 30000 })
+      await expectVisibleText(page, 'Alaric')
+    })
+    if (viewport.name === 'narrow') {
+      await measure(metrics, viewport.name, 'mobile-open-sidebar', 2000, async () => {
+        await page.locator('header button').first().click({ timeout: 10000 })
+        await expectVisibleText(page, 'P3-22A Smoke Fixture')
+      })
+    }
+    await measure(metrics, viewport.name, 'select-session', 3000, async () => {
+      await page.getByRole('button', { name: 'P3-22A Smoke Fixture' }).click({ timeout: 10000 })
+      await expectVisibleText(page, 'smoke final report')
+    })
+    await measure(metrics, viewport.name, 'open-workspace-panel', 3000, async () => {
+      if (viewport.name === 'narrow') {
+        await page.locator('header button').first().click({ timeout: 10000 })
+        const sidebar = page.locator('aside.mobile-panel.left.open')
+        await sidebar.waitFor({ state: 'visible', timeout: 10000 })
+        await delay(300)
+        await sidebar.locator('button[title="工作区"]').click({ timeout: 10000 })
+        await delay(200)
+        await sidebar.locator('div.flex-1.overflow-y-auto button').first().click({ timeout: 10000 })
+      } else {
+        await clickVisibleButton(page, '工作区')
+      }
+      await expectVisibleText(page, 'README.md')
+    })
+    await measure(metrics, viewport.name, 'expand-workspace-dir', 3000, async () => {
+      await page.getByRole('button', { name: /src/ }).click({ timeout: 10000 })
+      await expectVisibleText(page, 'lazy-child.ts')
+    })
+    await measure(metrics, viewport.name, 'open-readme-file', 5000, async () => {
+      await page.getByRole('button', { name: /README\.md/ }).click({ timeout: 10000 })
+      await expectVisibleText(page, 'smoke workspace readme')
+    })
+    await measure(metrics, viewport.name, 'open-run-details', 4000, async () => {
+      if (viewport.name === 'narrow') {
+        await page.locator('header button').first().click({ timeout: 10000 })
+        const sidebar = page.locator('aside.mobile-panel.left.open')
+        await sidebar.waitFor({ state: 'visible', timeout: 10000 })
+        await delay(300)
+        await sidebar.locator('button[title="工具"]').click({ timeout: 10000 })
+        await delay(200)
+      }
+      if (viewport.name === 'narrow') {
+        const sidebar = page.locator('aside.mobile-panel.left.open')
+        await sidebar.locator('div.flex-1.overflow-y-auto button').last().click({ timeout: 10000 })
+      } else {
+        await clickVisibleButton(page, '工具')
+        await clickVisibleButton(page, '事件')
+      }
+      await expectVisibleText(page, 'smoke final report')
+      await expectVisibleText(page, 'Cloud manifest')
+    })
+
+    const taskEntries = await page.evaluate(() => Array.isArray(window.__alaricLongTasks) ? window.__alaricLongTasks : [])
+    longTasks.push(...taskEntries.filter((task) => Number(task.duration) >= 200))
+    if (longTasks.length > 0) {
+      throw new Error(`Interaction performance found long tasks: ${JSON.stringify(longTasks.slice(0, 5))}`)
+    }
+    if (consoleErrors.length > 0 || pageErrors.length > 0 || requestFailures.length > 0) {
+      throw new Error(`Interaction performance browser errors:\nconsole=${JSON.stringify(consoleErrors)}\npage=${JSON.stringify(pageErrors)}\nrequest=${JSON.stringify(requestFailures)}`)
+    }
+    return metrics
+  } finally {
+    await page.close()
+  }
+}
+
+async function measure(metrics, viewport, name, thresholdMs, action) {
+  const started = performance.now()
+  await action()
+  const elapsed = performance.now() - started
+  metrics.push({ viewport, name, ms: Math.round(elapsed) })
+  if (elapsed > thresholdMs) {
+    throw new Error(`${viewport} ${name} too slow: ${elapsed.toFixed(1)}ms > ${thresholdMs}ms`)
+  }
+}
+
+function formatPerfResults(results) {
+  return results.map((item) => `${item.viewport}.${item.name}=${item.ms}ms`).join(' ')
+}
+
+function isIgnoredConsoleError(text) {
+  return text.includes('Element already has context attribute')
+}
+
+async function clickVisibleButton(page, name) {
+  const locator = page.getByRole('button', { name })
+  const count = await locator.count()
+  for (let i = 0; i < count; i += 1) {
+    const candidate = locator.nth(i)
+    const box = await candidate.boundingBox()
+    if (!box) continue
+    const viewport = page.viewportSize()
+    if (!viewport) continue
+    const inViewport = box.x + box.width > 0 && box.x < viewport.width && box.y + box.height > 0 && box.y < viewport.height
+    if (inViewport) {
+      await candidate.click({ timeout: 10000 })
+      return
+    }
+  }
+  await locator.first().click({ timeout: 10000 })
 }
 
 function startVite() {
@@ -581,6 +738,7 @@ async function installRoutes(page) {
     if (method === 'GET' && path === '/session/events') return json(route, { events })
     if (method === 'GET' && path === '/triggers/history') return json(route, triggerHistoryResponse())
     if (method === 'GET' && path === '/workspace/tree') return json(route, workspaceTreeResponse(url))
+    if (method === 'GET' && path === '/workspace/file') return json(route, workspaceFileResponse(url))
     if (method === 'GET' && path === '/audit/export') return json(route, auditExportResponse())
 
     return json(route, { ok: true })
@@ -908,6 +1066,15 @@ function workspaceTreeResponse(url) {
       { name: 'src', path: 'src', type: 'dir', truncated: true },
       { name: 'README.md', path: 'README.md', type: 'file' },
     ],
+  }
+}
+
+function workspaceFileResponse(url) {
+  const filePath = url.searchParams.get('path') || 'README.md'
+  return {
+    path: filePath,
+    content: `# smoke workspace readme\n\nfixture path: ${filePath}\n`,
+    hash: 'smoke-hash',
   }
 }
 

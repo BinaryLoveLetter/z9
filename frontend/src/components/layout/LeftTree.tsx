@@ -83,6 +83,9 @@ export default function LeftTree() {
   const { t } = useTranslation()
   const sidebarTab = useSettingsStore((s) => s.sidebarTab)
   const setSidebarTab = useSettingsStore((s) => s.setSidebarTab)
+  const isMobile = useSettingsStore((s) => s.isMobile)
+  const mobileSidebarOpen = useSettingsStore((s) => s.mobileSidebarOpen)
+  const setMobileSidebarOpen = useSettingsStore((s) => s.setMobileSidebarOpen)
   const { sessions, currentSessionId, setSessions, setCurrentSession } = useSessionStore()
   const [search, setSearch] = useState('')
   const [showAllSessions, setShowAllSessions] = useState(false)
@@ -123,7 +126,9 @@ export default function LeftTree() {
     }
     const section = SECTIONS.find((s) => s.id === sectionId)
     const next = section?.children?.find((child) => child.id === sidebarTab) ?? section?.children?.[0]
-    if (next) setSidebarTab(next.id)
+    if (next) {
+      setSidebarTab(next.id)
+    }
   }
 
   const renderSessions = () => (
@@ -175,7 +180,10 @@ export default function LeftTree() {
           >
             <button
               type="button"
-              onClick={() => setCurrentSession(s.id)}
+              onClick={() => {
+                setCurrentSession(s.id)
+                if (isMobile) setMobileSidebarOpen(false)
+              }}
               className="flex-1 min-w-0 text-left px-2 py-1.5 rounded transition-colors"
               style={{ color: s.id === currentSessionId ? 'var(--text)' : 'var(--text2)' }}
             >
@@ -236,7 +244,10 @@ export default function LeftTree() {
         {activeSectionConfig.children?.map((child) => (
           <button
             key={child.id}
-            onClick={() => setSidebarTab(child.id)}
+            onClick={() => {
+              setSidebarTab(child.id)
+              if (isMobile) setMobileSidebarOpen(false)
+            }}
             className="w-full flex items-center gap-1.5 rounded px-2 py-1.5 text-xs transition-colors"
             style={{ background: sidebarTab === child.id ? 'var(--bg3)' : 'transparent', color: sidebarTab === child.id ? 'var(--text)' : 'var(--text2)' }}
           >
@@ -249,7 +260,15 @@ export default function LeftTree() {
   )
 
   return (
-    <aside className="w-[252px] shrink-0 border-r flex overflow-hidden text-xs" style={{ background: 'var(--bg2)', borderColor: 'var(--border)' }}>
+    <aside
+      className={`${isMobile ? `mobile-panel left ${mobileSidebarOpen ? 'open' : ''}` : 'w-[252px]'} shrink-0 border-r flex overflow-hidden text-xs`}
+      style={{
+        background: 'var(--bg2)',
+        borderColor: 'var(--border)',
+        width: isMobile ? '300px' : undefined,
+        maxWidth: isMobile ? '300px' : undefined,
+      }}
+    >
       <div className="w-10 shrink-0 border-r flex flex-col items-center py-2 gap-1" style={{ borderColor: 'var(--border)' }}>
         {SECTIONS.map((section) => {
           const Icon = section.icon

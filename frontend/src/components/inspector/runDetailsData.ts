@@ -24,7 +24,11 @@ export function buildRunDetails(events: SessionEvent[]): RunDetails[] {
     const data = asRecord(evt.data)
     const runId = stringValue(data.run_id || evt.thread_id)
     if (!runId) continue
-    const run = runs.get(runId) || { runId, latestStatus: '', taskEvents: [] }
+    let run = runs.get(runId)
+    if (!run) {
+      run = { runId, latestStatus: '', taskEvents: [] }
+      runs.set(runId, run)
+    }
     if (evt.type === 'task.run') {
       const task = data as TaskRunData
       if (task.status) run.latestStatus = task.status
@@ -47,7 +51,6 @@ export function buildRunDetails(events: SessionEvent[]): RunDetails[] {
         }
       }
     }
-    runs.set(runId, run)
   }
   return Array.from(runs.values()).reverse()
 }

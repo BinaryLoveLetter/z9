@@ -6,8 +6,8 @@
 - 当前阶段：v0.3 后续优化 P3 第五十三轮已完成，下一阶段重心切换为性能、可用性和架构稳定性。
 - 最新完成：`PV03-P3-64A-D`，Release health regression review matrix 已进入 release preflight summary 和前端 Release preflight 展示。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：没有已规划但未完成的 P3 第五十三轮编号任务；A3 已完成 DB 层第一步，Run Details 聚合层和 A4/A5 尚未开始。
-- 下一步建议：继续 A3 的 Run Details 聚合压力测试，验证大量事件/agent thread 下 Web API 组装是否仍然稳定。
+- 当前剩余：没有已规划但未完成的 P3 第五十三轮编号任务；A3 已完成，A4 已完成前端真实交互流畅度验收第一轮，A5 尚未开始。
+- 下一步建议：进入 A5 架构边界稳定性复核，先审查核心模块依赖方向和过大文件，只处理有数据支撑的边界问题。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -51,6 +51,46 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-29 - A4 前端真实交互流畅度 smoke 与移动端抽屉修复
+#### Completed
+- 继续推进性能、可用性和架构稳定性主线，进入 A4 前端真实交互流畅度验收第一轮。
+- 新增 `npm run smoke:interaction-performance`，用真实 Chromium 覆盖桌面和窄屏 viewport。
+- smoke 测量首次加载、选择会话、打开工作区面板、展开懒加载目录、打开 README、打开 Run Details 等关键路径耗时。
+- 新增浏览器侧长任务采集，200ms 以上 long task 会阻断 smoke；同时保留 console error、page error 和 request failure 检查。
+- 修复移动端左侧栏抽屉：`LeftTree` 现在复用 `mobile-panel left` 层级，打开后不再被 overlay 挡住；选择会话或具体子项后会自动关闭抽屉。
+
+#### Verification
+- `npm run smoke:interaction-performance`
+- `npm run smoke:run-details-data`
+- `npm run smoke:workspace-lazy-tree`
+- `npm run lint`
+
+#### Current position
+- A4 已完成第一轮可复跑浏览器交互性能 smoke。
+- 本机 smoke 数据：桌面首次加载 395ms、打开 README 859ms、Run Details 176ms；窄屏首次加载 316ms、打开工作区面板 862ms、打开 README 848ms、Run Details 727ms。
+- 当前没有发现前端关键路径明显卡顿；下一步建议进入 A5 架构边界稳定性复核。
+
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；新增 smoke 使用本地脱敏 fixture 和前端路由拦截。
+
+### 2026-05-29 - A3 Run Details 聚合压力 smoke
+#### Completed
+- 继续推进 A3，会话与事件存储压力测试从 DB 层延伸到前端 Run Details 数据聚合层。
+- 扩展 `frontend/scripts/run-details-data-smoke.mjs`，构造 120 个 run、600 条混合事件，覆盖 noise、task.run、timeline、diff_summary 和 run.report 聚合。
+- pressure smoke 固定输出顺序：最新 run 在前、最旧 run 在后，并校验 timeline/diff artifact 仍能正确挂载。
+- `buildRunDetails` 小优化：只在首次创建 run 时写入 `Map`，后续事件直接复用已有对象，避免每条事件重复 `set`。
+
+#### Verification
+- `npm run smoke:run-details-data`
+- `npm run lint`
+
+#### Current position
+- A3 已完成 DB 层压力基线和前端 Run Details 聚合层第一轮压力 smoke。
+- 当前没有发现 Run Details 数据聚合层瓶颈；下一步建议进入 A4 前端真实交互流畅度验收。
+
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；pressure smoke 使用本地构造的脱敏事件数据。
 
 ### 2026-05-29 - A3 DB 会话事件压力基线与消息计数优化
 #### Completed

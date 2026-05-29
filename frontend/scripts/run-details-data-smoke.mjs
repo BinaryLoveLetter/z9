@@ -26,6 +26,7 @@ async function main() {
   const { buildRunDetails, asRecord, stringValue } = await import(`${pathToFileURL(TMP_MODULE).href}?v=${Date.now()}`)
   assertHelpers(asRecord, stringValue)
   assertBuildRunDetails(buildRunDetails)
+  assertBuildRunDetailsPressure(buildRunDetails)
   console.log('smoke:run-details-data:ok')
 }
 
@@ -205,6 +206,51 @@ function assertBuildRunDetails(buildRunDetails) {
   assertEqual(runs[1].report.cloud_runner.provider_request_envelope.endpoint_host, 'cloud.example.invalid', 'stores cloud request envelope host only')
   assertEqual(runs[1].report.cloud_runner.provider_request_envelope.blocked_reasons.includes('handshake_health_blocked'), true, 'stores cloud request envelope blocked reasons')
   assertEqual(runs[1].report.cloud_runner.manifest.summary.denied_files, 1, 'stores cloud manifest summary')
+}
+
+function assertBuildRunDetailsPressure(buildRunDetails) {
+  const events = []
+  const runCount = 120
+  for (let i = 0; i < runCount; i += 1) {
+    const runId = `run-${String(i).padStart(3, '0')}`
+    events.push({ id: `noise-${i}`, type: 'message', position: events.length + 1, data: { summary: 'ignored' } })
+    events.push({ id: `task-${i}`, type: 'task.run', thread_id: runId, position: events.length + 1, data: { run_id: runId, status: 'executing' } })
+    events.push({
+      id: `timeline-${i}`,
+      type: 'run.artifact',
+      thread_id: runId,
+      position: events.length + 1,
+      data: {
+        run_id: runId,
+        artifact_type: 'timeline',
+        items: Array.from({ length: 8 }, (_, j) => ({ kind: 'tool_call', name: 'bash', status: 'passed', summary: `step ${j}` })),
+      },
+    })
+    events.push({
+      id: `diff-${i}`,
+      type: 'run.artifact',
+      thread_id: runId,
+      position: events.length + 1,
+      data: {
+        run_id: runId,
+        artifact_type: 'diff_summary',
+        files: Array.from({ length: 6 }, (_, j) => ({ path: `file-${j}.go`, kind: 'modified' })),
+      },
+    })
+    events.push({ id: `report-${i}`, type: 'run.report', thread_id: runId, position: events.length + 1, data: { run_id: runId, status: 'done', summary: `run ${i} done` } })
+  }
+
+  const started = performance.now()
+  const runs = buildRunDetails(events)
+  const elapsed = performance.now() - started
+  assertEqual(runs.length, runCount, 'pressure run count')
+  assertEqual(runs[0].runId, 'run-119', 'pressure keeps newest run first')
+  assertEqual(runs[119].runId, 'run-000', 'pressure keeps oldest run last')
+  assertEqual(runs[0].timeline.length, 8, 'pressure stores timeline artifact')
+  assertEqual(runs[0].diffSummary.length, 6, 'pressure stores diff artifact')
+  if (elapsed > 80) {
+    throw new Error(`buildRunDetails pressure too slow: ${elapsed.toFixed(1)}ms for ${events.length} events`)
+  }
 }
 
 function assertEqual(actual, expected, message) {
