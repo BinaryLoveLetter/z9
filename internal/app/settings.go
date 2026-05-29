@@ -23,11 +23,7 @@ type WebSettings struct {
 	HealthReportEnabled bool `json:"health_report_enabled"`
 	DigestEnabled       bool `json:"digest_enabled"`
 	ContextHintsEnabled bool `json:"context_hints_enabled"`
-	ReviewEnabled       bool `json:"review_enabled"`
-	WarRoomEnabled      bool `json:"war_room_enabled"`
-	WorkshopEnabled     bool `json:"workshop_enabled"`
 	MemoryEnabled       bool `json:"memory_enabled"`
-	ReleaseNotesEnabled bool `json:"release_notes_enabled"`
 
 	// Approval mode: "manual" | "review-only" | "auto"
 	ApprovalMode string `json:"approval_mode"`
@@ -46,15 +42,11 @@ func defaultSettings() *WebSettings {
 		HealthReportEnabled:    true,
 		DigestEnabled:          true,
 		ContextHintsEnabled:    true,
-		ReviewEnabled:          false,
-		WarRoomEnabled:         false,
-		WorkshopEnabled:        false,
-		MemoryEnabled:          false,
-		ReleaseNotesEnabled:    false,
+		MemoryEnabled:          true,
 		ApprovalMode:           "manual",
 		AutoApproveSafe:        false,
 		AutoRunHeavyValidation: false,
-		LocalRunnerEnabled:     false,
+		LocalRunnerEnabled:     true,
 	}
 }
 
@@ -120,11 +112,7 @@ func (s *WebSettings) Snapshot() *WebSettings {
 		HealthReportEnabled:    s.HealthReportEnabled,
 		DigestEnabled:          s.DigestEnabled,
 		ContextHintsEnabled:    s.ContextHintsEnabled,
-		ReviewEnabled:          s.ReviewEnabled,
-		WarRoomEnabled:         s.WarRoomEnabled,
-		WorkshopEnabled:        s.WorkshopEnabled,
 		MemoryEnabled:          s.MemoryEnabled,
-		ReleaseNotesEnabled:    s.ReleaseNotesEnabled,
 		ApprovalMode:           s.ApprovalMode,
 		AutoApproveSafe:        s.AutoApproveSafe,
 		AutoRunHeavyValidation: s.AutoRunHeavyValidation,

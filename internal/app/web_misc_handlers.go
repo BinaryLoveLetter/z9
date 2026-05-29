@@ -118,29 +118,9 @@ func (s *webServer) handleSettings(w http.ResponseWriter, r *http.Request) {
 				s.settings.ContextHintsEnabled = b
 			}
 		}
-		if v, ok := raw["review_enabled"]; ok {
-			if b, ok2 := v.(bool); ok2 {
-				s.settings.ReviewEnabled = b
-			}
-		}
-		if v, ok := raw["war_room_enabled"]; ok {
-			if b, ok2 := v.(bool); ok2 {
-				s.settings.WarRoomEnabled = b
-			}
-		}
-		if v, ok := raw["workshop_enabled"]; ok {
-			if b, ok2 := v.(bool); ok2 {
-				s.settings.WorkshopEnabled = b
-			}
-		}
 		if v, ok := raw["memory_enabled"]; ok {
 			if b, ok2 := v.(bool); ok2 {
 				s.settings.MemoryEnabled = b
-			}
-		}
-		if v, ok := raw["release_notes_enabled"]; ok {
-			if b, ok2 := v.(bool); ok2 {
-				s.settings.ReleaseNotesEnabled = b
 			}
 		}
 		if v, ok := raw["approval_mode"]; ok {
