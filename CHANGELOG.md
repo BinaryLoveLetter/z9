@@ -2,7 +2,7 @@
 
 All notable changes to Alaric will be documented in this file.
 
-## [Unreleased]
+## [0.4.0] - 2026-05-30
 
 ### Added
 - Real task end-to-end acceptance (B1-B5): lifecycle tests, understandability tests, failure recovery tests, acceptance checklist, provider E2E guide
@@ -12,26 +12,39 @@ All notable changes to Alaric will be documented in this file.
 - Execution plan review with plan_review, evidence_gate, retry_policy in final report
 - High-risk cause detection (runner_mode_changed, plan_quality_incomplete) blocking auto-retry
 - `validation_not_run` auto-retry via retry policy
-- Regression preflight script (`scripts/regression-preflight.ps1`)
+- Regression preflight script (`scripts/regression-preflight.ps1` and `.sh`)
 - Architecture boundary stability tests
 - Interaction performance smoke test
 - Workspace lazy loading
 - Cloud runner handshake health and request envelope
 - Release health matrix
-- MIT LICENSE
-- CONTRIBUTING.md
+- MIT LICENSE, CONTRIBUTING.md, CHANGELOG.md
+- CI multi-platform matrix (ubuntu + windows), coverage reporting, smoke tests
+- Harness-level performance benchmarks (single turn 21.6μs, 100 messages 166μs)
+- Drag-and-drop files to input area (images as attachments, text files as snippets)
+- Scroll-to-top to load more messages (IntersectionObserver)
+- Session grouping by date in sidebar (today/yesterday/this week/older)
+- VS Code extension README and icon
+- Cross-platform regression-preflight script (bash)
 
 ### Fixed
 - Chat stream showing raw `not_run` instead of localized `未验证` for validation status
+- Input textarea re-focus after sending message
+- ErrorBoundary now wraps entire app (Header, StatusBar, overlays included)
 - Workspace conflict reload content preservation
 - Session selection persistence after refresh
 - Chat state recovery after stream failures
 - Web permission prompt surfacing
 
 ### Changed
-- Run Details card refactored into smaller components (types, helpers, delivery summary, validation summary, evidence tabs, followup lists)
-- Final report now includes plan_review, evidence_gate, and retry_policy sections
+- Memory enabled by default (AI injects project memory into system prompt)
+- Local runner enabled by default (standardized runner abstraction with artifact collection)
+- Lint rules tightened: `no-empty` and `no-unused-vars` back to error
+- Run Details card refactored into smaller components
+- Final report includes plan_review, evidence_gate, and retry_policy sections
 - Validation evidence artifact includes recommended/executed/skipped items
+- Removed dead feature toggles (review, warRoom, workshop, releaseNotes)
+- README enhanced with architecture diagram, feature matrix, CI badge
 
 ## [0.3.0] - 2026-05-15
 
