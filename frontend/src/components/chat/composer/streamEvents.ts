@@ -80,6 +80,10 @@ const validationStatusLabel = (status: string) => {
       return '失败'
     case 'skipped':
       return '跳过'
+    case 'not_run':
+      return '未验证'
+    case 'pending':
+      return '等待'
     case 'running':
       return '运行中'
     default:
