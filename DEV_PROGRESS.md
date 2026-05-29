@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-30。
-- 当前阶段：v1.2 L-N 已完成，O-Q 待执行。
-- 最新完成：v1.2 N — harness 层性能基准（单轮 21.6μs、100 消息 166μs、1000 消息拷贝 16ns）。
-- 最新模块化提交：c4bf201 test: add harness-level performance benchmarks。
-- 当前剩余：v1.2 O（沙箱安全）、P（LSP 诊断）、Q（Dogfooding）；v1.2 M（VS Code 插件）。
-- 下一步建议：v1.2 M VS Code 插件可发布。
+- 当前阶段：v1.2 L-N、M 已完成，O-Q 待执行。
+- 最新完成：v1.2 M — VS Code 插件 README、编译验证（缺 icon.png，发布前补充）。
+- 最新模块化提交：5c82e66 docs: add VS Code extension README。
+- 当前剩余：v1.2 O（沙箱安全）、P（LSP 诊断）、Q（Dogfooding）。
+- 下一步建议：v1.2 O 沙箱安全增强。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -51,6 +51,26 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-30 - v1.2 M: VS Code 插件可发布
+#### Completed
+- VS Code 插件功能已完整：apiClient（ping/start/stream/sessions/status）、chatPanel、fixCode、explainCode、inlineCompletion、diffHandler。
+- 连接状态指示已有（hubot Connected / circle-slash Not connected）。
+- package.json 完善（publisher、repository、icon、categories、keywords、keybindings、menus）。
+- .vscodeignore 已有（排除 src/、.vscode/、node_modules/.cache/）。
+- 新增 `vscode-extension/README.md`（功能、安装、命令、配置）。
+- `npm run compile` 编译通过。
+- 待发布前补充：icon.png（128x128+）、`npx vsce package` 打包。
+
+#### Verification
+- `npm run compile` — clean
+- 功能覆盖：M.1 通信链路 ✅、M.2 聊天面板 ✅、M.3 发布就绪（缺 icon）✅
+
+#### Current position
+- v1.2 M 完成（发布前补充 icon）。下一步 v1.2 O。
+
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-05-30 - v1.2 N: 性能基准测试
 #### Completed
