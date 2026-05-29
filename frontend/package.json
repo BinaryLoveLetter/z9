@@ -23,7 +23,8 @@
     "smoke:interaction-performance": "node scripts/smoke-runner.mjs interaction-performance",
     "smoke:release-local-runner": "node scripts/smoke-runner.mjs release-local-runner",
     "smoke:release-optional": "node scripts/smoke-runner.mjs release-optional-smokes",
-    "smoke:task-lifecycle": "node scripts/smoke-runner.mjs task-lifecycle"
+    "smoke:task-lifecycle": "node scripts/smoke-runner.mjs task-lifecycle",
+    "smoke:report-understandability": "node scripts/smoke-runner.mjs report-understandability"
   },
   "dependencies": {
     "@xterm/xterm": "^6.0.0",

@@ -448,8 +448,67 @@ const taskLifecycleEvents = [
   },
 ]
 
+const REPORT_UNDERSTAND_SESSION_ID = 'report-understand-session'
+const REPORT_UNDERSTAND_RUN_ID = 'report-understand-run'
+
+const reportUnderstandSessions = [
+  {
+    id: REPORT_UNDERSTAND_SESSION_ID,
+    title: 'Report Understand Smoke',
+    message_count: 2,
+    created_at: '2026-05-30T01:00:00Z',
+    updated_at: '2026-05-30T01:01:00Z',
+  },
+]
+
+const reportUnderstandMessages = [
+  {
+    id: 'msg-ru-user',
+    role: 'user',
+    content: '检查登录页面',
+    created_at: 1780010000,
+  },
+  {
+    id: 'msg-ru-assistant',
+    role: 'assistant',
+    content: '任务已完成，未运行自动验证。',
+    created_at: 1780010001,
+  },
+]
+
+const reportUnderstandEvents = [
+  {
+    id: 'evt-ru-done',
+    type: 'task.run',
+    thread_id: REPORT_UNDERSTAND_RUN_ID,
+    position: 1,
+    created_at: '2026-05-30T01:00:01Z',
+    data: { run_id: REPORT_UNDERSTAND_RUN_ID, status: 'done', message: 'done', timestamp_ms: 1780010001000 },
+  },
+  {
+    id: 'evt-ru-report',
+    type: 'run.report',
+    thread_id: REPORT_UNDERSTAND_RUN_ID,
+    position: 2,
+    created_at: '2026-05-30T01:00:02Z',
+    data: {
+      run_id: REPORT_UNDERSTAND_RUN_ID,
+      status: 'done',
+      summary: '任务已完成，未运行自动验证。',
+      retry_count: 0,
+      validation: { status: 'not_run', counts: {}, results: [] },
+      remaining_risks: ['未运行自动验证'],
+      next_steps: ['按任务类型补充人工或自动验证。'],
+      intent: 'debug_fix',
+      intent_label: '修复问题',
+      goal: '检查登录页面',
+      duration_ms: 1500,
+    },
+  },
+]
+
 async function main() {
-  if (!['skeleton', 'session-restore', 'run-details', 'left-tree', 'workspace-lazy-tree', 'interaction-performance', 'release-local-runner', 'release-optional-smokes', 'task-lifecycle'].includes(SCENARIO)) {
+  if (!['skeleton', 'session-restore', 'run-details', 'left-tree', 'workspace-lazy-tree', 'interaction-performance', 'release-local-runner', 'release-optional-smokes', 'task-lifecycle', 'report-understandability'].includes(SCENARIO)) {
     throw new Error(`Unknown smoke scenario: ${SCENARIO}`)
   }
 
@@ -723,7 +782,7 @@ async function runSkeletonSmoke() {
     await page.goto(BASE_URL, { waitUntil: 'domcontentloaded', timeout: 30000 })
     if (SCENARIO !== 'session-restore') {
       step('click smoke session')
-      const sessionTitle = SCENARIO === 'task-lifecycle' ? 'Task Lifecycle Smoke' : 'P3-22A Smoke Fixture'
+      const sessionTitle = SCENARIO === 'task-lifecycle' ? 'Task Lifecycle Smoke' : SCENARIO === 'report-understandability' ? 'Report Understand Smoke' : 'P3-22A Smoke Fixture'
       await page.getByRole('button', { name: sessionTitle }).click({ timeout: 10000 })
     }
 
@@ -731,6 +790,9 @@ async function runSkeletonSmoke() {
     if (SCENARIO === 'task-lifecycle') {
       await expectVisibleText(page, 'Task Lifecycle Smoke')
       await expectVisibleText(page, '任务已完成，所有验证通过')
+    } else if (SCENARIO === 'report-understandability') {
+      await expectVisibleText(page, 'Report Understand Smoke')
+      await expectVisibleText(page, '任务已完成，未运行自动验证。')
     } else {
       await expectVisibleText(page, 'P3-22A Smoke Fixture')
       await expectVisibleText(page, 'smoke final report')
@@ -758,6 +820,9 @@ async function runSkeletonSmoke() {
     }
     if (SCENARIO === 'task-lifecycle') {
       await assertTaskLifecycle(page)
+    }
+    if (SCENARIO === 'report-understandability') {
+      await assertReportUnderstandability(page)
     }
 
     if (consoleErrors.length > 0 || pageErrors.length > 0) {
@@ -862,6 +927,21 @@ async function assertTaskLifecycle(page) {
   await expectVisibleText(page, '修复登录表单验证')
 }
 
+async function assertReportUnderstandability(page) {
+  step('assert chat stream shows localized validation status')
+  await expectVisibleText(page, '任务已完成，未运行自动验证。')
+
+  step('open events panel')
+  await page.getByRole('button', { name: '工具' }).click({ timeout: 10000 })
+  await page.getByRole('button', { name: '事件' }).click({ timeout: 10000 })
+
+  step('assert run details shows 未验证 not raw not_run')
+  await expectVisibleText(page, '未验证')
+
+  step('assert remaining risks visible')
+  await expectVisibleText(page, '未运行自动验证')
+}
+
 async function assertReleaseLocalRunnerSmoke(page) {
   step('open release checklist')
   await page.getByRole('button', { name: '工具' }).click({ timeout: 10000 })
@@ -954,10 +1034,10 @@ async function installRoutes(page) {
       releasePostBodies.push(body)
       return json(route, releaseChecklistResponse(body.ids))
     }
-    if (method === 'GET' && path === '/sessions') return json(route, SCENARIO === 'task-lifecycle' ? taskLifecycleSessions : sessions)
-    if (method === 'GET' && path === '/session') return json(route, SCENARIO === 'task-lifecycle' ? taskLifecycleSessionResponse(url) : sessionResponse(url))
+    if (method === 'GET' && path === '/sessions') return json(route, scenarioSessions())
+    if (method === 'GET' && path === '/session') return json(route, scenarioSessionResponse(url))
     if (method === 'DELETE' && path === '/session') return json(route, { ok: true })
-    if (method === 'GET' && path === '/session/events') return json(route, { events: SCENARIO === 'task-lifecycle' ? taskLifecycleEvents : events })
+    if (method === 'GET' && path === '/session/events') return json(route, { events: scenarioEvents() })
     if (method === 'GET' && path === '/triggers/history') return json(route, triggerHistoryResponse())
     if (method === 'GET' && path === '/workspace/tree') return json(route, workspaceTreeResponse(url))
     if (method === 'GET' && path === '/workspace/file') return json(route, workspaceFileResponse(url))
@@ -1259,6 +1339,33 @@ function taskLifecycleSessionResponse(url) {
     title: taskLifecycleSessions[0].title,
     messages: taskLifecycleMessages,
   }
+}
+
+function reportUnderstandSessionResponse(url) {
+  const id = url.searchParams.get('id') || REPORT_UNDERSTAND_SESSION_ID
+  return {
+    id,
+    title: reportUnderstandSessions[0].title,
+    messages: reportUnderstandMessages,
+  }
+}
+
+function scenarioSessions() {
+  if (SCENARIO === 'task-lifecycle') return taskLifecycleSessions
+  if (SCENARIO === 'report-understandability') return reportUnderstandSessions
+  return sessions
+}
+
+function scenarioSessionResponse(url) {
+  if (SCENARIO === 'task-lifecycle') return taskLifecycleSessionResponse(url)
+  if (SCENARIO === 'report-understandability') return reportUnderstandSessionResponse(url)
+  return sessionResponse(url)
+}
+
+function scenarioEvents() {
+  if (SCENARIO === 'task-lifecycle') return taskLifecycleEvents
+  if (SCENARIO === 'report-understandability') return reportUnderstandEvents
+  return events
 }
 
 function triggerHistoryResponse() {
