@@ -8,7 +8,7 @@
 - 最新模块化提交：c790509 refactor: split health inspector panel。
 - 当前剩余：没有已规划但未完成的 P3 第五十三轮编号任务；真实 provider adapter、真实上传、远端执行、远端写入、凭据管理 UI 和审批提交仍需后续独立设计。
 - 下一步建议：不要继续追加 P3 规划，优先按真实用户流程做可用性验收、问题修复和少量高价值体验改进。
-- 最新可用性复跑：`npm run smoke:acceptance` 和 `npm run smoke:release-optional` 均通过，工作区、会话恢复、权限确认、失败恢复、基础浏览器 UI 和 release optional UI 路径暂未发现回归。
+- 最新真实 Web 验收：嵌入构建后的 `alaric --web` 已在 `127.0.0.1:19990` 通过 HTTP 和浏览器 smoke，工作区 README 可打开，release 面板和发布健康矩阵可见，控制台和请求失败为空。
 
 ## 当前计划进度
 
@@ -51,6 +51,28 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-29 - 真实 Web 全链路 smoke
+#### Completed
+- 按上一轮建议执行嵌入构建后的真实 Web 全链路 smoke。
+- 重新运行 `npm run build:embed` 并编译 `go build -o alaric.exe ./cmd/alaric`，确保临时 Web 服务使用当前嵌入资源。
+- 用 `ALARIC_WEB_ADDR=127.0.0.1:19990` 启动临时 `alaric.exe --web`，HTTP smoke 覆盖 `/ping`、`/api/status`、`/api/sessions`、`/api/workspace/tree`、`/api/release/checklist` 和 `/api/settings`，全部返回 200。
+- 使用真实浏览器加载页面，确认页面非空、工作区 `README.md` 可打开并挂载 Monaco、Release 面板中“发布检查”和“发布健康矩阵”可见。
+- 浏览器 smoke 中 console error/warning、page error 和 request failure 均为空；验收后已停止临时 Web 服务。
+
+#### Verification
+- `npm run build:embed`
+- `go build -o alaric.exe ./cmd/alaric`
+- HTTP smoke：`/ping`、`/api/status`、`/api/sessions`、`/api/workspace/tree`、`/api/release/checklist`、`/api/settings`
+- Browser smoke：主页加载、工作区 README 预览、Release 面板和发布健康矩阵可见，控制台和请求失败为空
+
+#### Current position
+- P3 第五十三轮已完成；当前仍处于产品可用性验收与发布前门禁复测阶段。
+- 当前没有已规划但未完成的 P3 编号任务。
+- 下一步建议复跑后端 focused tests 与前端 acceptance 后，将当前状态作为发布前候选基线。
+
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；真实 Web smoke 只访问本地服务和当前工作区安全预览接口。
 
 ### 2026-05-29 - 发布前最小可用性复跑
 #### Completed
