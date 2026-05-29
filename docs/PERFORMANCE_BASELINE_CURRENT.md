@@ -18,6 +18,8 @@
 | 单文件大文本搜索 | 约 0.8ms/op，约 3MB/op | 可接受，但内存分配提示后续需要避免重复整文件读入 |
 | 会话创建 | 约 0.15ms/op | 可接受 |
 | 消息写入 | 约 1.4ms/op | 可接受，后续需要压测大量历史消息 |
+| 长会话消息写入 | 约 1.2ms/op，约 2.6KB/op | 已改为增量维护 `message_count`，避免每条消息全量 `COUNT(*)` |
+| 大事件日志读取 | 约 0.45ms/op，约 169KB/op | 读取 100 条事件可接受，后续重点看 Run Details 聚合层 |
 | token 估算 | 约 0.05ms/op，0 alloc | 很轻 |
 | compaction summary | 约 0.03ms/op，约 85KB/op | 可接受 |
 | patch 大文件 apply | 约 0.34ms/op，约 508KB/op | 当前不是瓶颈 |
@@ -26,7 +28,7 @@
 ## 建议阈值
 
 - 工作区 tree/search 后续如果进入 10000 文件场景，应优先观察 P95 耗时和内存分配，而不是只看单次平均值。
-- DB 会话和消息路径应继续补压力 fixture，重点看大量历史数据下 session list、message load、event load 和 search。
+- DB 会话和消息路径已补第一组压力 benchmark；后续重点看 Run Details 聚合层和前端渲染，而不是继续盲目改底层 DB。
 - workspace handler benchmark 已纳入 `perf-baseline.ps1`，后续应把 tree/search 的本机结果追加到本文件。
 - patch 路径当前不优先优化，除非真实大 diff 或多文件 apply 暴露新瓶颈。
 - benchmark 不作为发布硬阻塞项，但如果同机同命令出现 30% 以上退化，应先解释原因再继续合并优化。

@@ -144,6 +144,42 @@ func TestSaveMessage_UpsertDoesNotDuplicate(t *testing.T) {
 	}
 }
 
+func TestSaveMessage_UpsertAcrossSessionsMovesMessageCount(t *testing.T) {
+	tmpDir := t.TempDir()
+	db, _ := Connect(tmpDir)
+	defer db.Close()
+
+	first, _ := db.CreateSession(nil, "first")
+	second, _ := db.CreateSession(nil, "second")
+	msg := &types.Message{
+		ID:        "move-id",
+		Role:      types.RoleUser,
+		SessionID: first.ID,
+		Parts:     []types.ContentPart{types.TextContent{Text: "first"}},
+	}
+	if err := db.SaveMessage(msg); err != nil {
+		t.Fatalf("save first failed: %v", err)
+	}
+	msg.SessionID = second.ID
+	msg.Parts = []types.ContentPart{types.TextContent{Text: "second"}}
+	if err := db.SaveMessage(msg); err != nil {
+		t.Fatalf("move message failed: %v", err)
+	}
+
+	firstGot, _ := db.GetSession(first.ID)
+	secondGot, _ := db.GetSession(second.ID)
+	if firstGot.MessageCount != 0 || secondGot.MessageCount != 1 {
+		t.Fatalf("message_count should move with upsert: first=%d second=%d", firstGot.MessageCount, secondGot.MessageCount)
+	}
+	messages, err := db.GetMessages(second.ID)
+	if err != nil {
+		t.Fatalf("get second messages failed: %v", err)
+	}
+	if len(messages) != 1 || messages[0].ID != "move-id" {
+		t.Fatalf("expected moved message in second session, got %#v", messages)
+	}
+}
+
 func TestSearchMessagesCJKTrigramReturnsSessionAndMessageIDs(t *testing.T) {
 	tmpDir := t.TempDir()
 	db, err := Connect(tmpDir)

@@ -24,6 +24,7 @@ $args = @(
     "-benchtime", $BenchTime,
     "-count", $Count,
     "./internal/app",
+    "./internal/db",
     "./internal/benchmark",
     "./internal/patch"
 )

@@ -1,6 +1,7 @@
 package db
 
 import (
+	"database/sql"
 	"encoding/json"
 	"fmt"
 	"time"
@@ -24,6 +25,10 @@ func (db *DB) SaveMessage(msg *types.Message) error {
 
 	if msg.ID == "" {
 		msg.ID = newUUID()
+	}
+	previousSessionID, existed, err := db.messageSession(msg.ID)
+	if err != nil {
+		return fmt.Errorf("查询消息状态失败: %w", err)
 	}
 
 	createdAt := now
@@ -53,16 +58,51 @@ func (db *DB) SaveMessage(msg *types.Message) error {
 	content := extractMessageText(msg)
 	db.SyncToFTS(msg.ID, msg.SessionID, string(msg.Role), content)
 
-	// 更新会话的真实消息计数
-	db.conn.Exec(
-		`UPDATE sessions SET message_count = (
-		    SELECT COUNT(*) FROM messages WHERE session_id = ?
-		 ), updated_at = ?
-		 WHERE id = ?`,
-		msg.SessionID, now, msg.SessionID,
-	)
+	if err := db.updateMessageCountAfterSave(previousSessionID, msg.SessionID, existed, now); err != nil {
+		return err
+	}
 
 	return nil
+}
+
+func (db *DB) messageSession(messageID string) (string, bool, error) {
+	if messageID == "" {
+		return "", false, nil
+	}
+	var sessionID string
+	err := db.conn.QueryRow(`SELECT session_id FROM messages WHERE id = ? LIMIT 1`, messageID).Scan(&sessionID)
+	if err == nil {
+		return sessionID, true, nil
+	}
+	if err == sql.ErrNoRows {
+		return "", false, nil
+	}
+	return "", false, err
+}
+
+func (db *DB) updateMessageCountAfterSave(previousSessionID, nextSessionID string, existed bool, now int64) error {
+	if !existed {
+		_, err := db.executeWrite(
+			`UPDATE sessions SET message_count = message_count + 1, updated_at = ? WHERE id = ?`,
+			now, nextSessionID,
+		)
+		return err
+	}
+	if previousSessionID == nextSessionID {
+		_, err := db.executeWrite(`UPDATE sessions SET updated_at = ? WHERE id = ?`, now, nextSessionID)
+		return err
+	}
+	if _, err := db.executeWrite(
+		`UPDATE sessions SET message_count = CASE WHEN message_count > 0 THEN message_count - 1 ELSE 0 END, updated_at = ? WHERE id = ?`,
+		now, previousSessionID,
+	); err != nil {
+		return err
+	}
+	_, err := db.executeWrite(
+		`UPDATE sessions SET message_count = message_count + 1, updated_at = ? WHERE id = ?`,
+		now, nextSessionID,
+	)
+	return err
 }
 
 // GetMessages 获取会话的所有消息

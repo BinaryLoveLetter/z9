@@ -6,8 +6,8 @@
 - 当前阶段：v0.3 后续优化 P3 第五十三轮已完成，下一阶段重心切换为性能、可用性和架构稳定性。
 - 最新完成：`PV03-P3-64A-D`，Release health regression review matrix 已进入 release preflight summary 和前端 Release preflight 展示。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：没有已规划但未完成的 P3 第五十三轮编号任务；A2 后端/前端懒加载已完成真实 Web 复核，A3/A4/A5 尚未开始。
-- 下一步建议：进入 A3 会话与事件存储压力测试，验证长期使用后的会话列表、消息加载、事件流和 Run Details 聚合不会拖慢。
+- 当前剩余：没有已规划但未完成的 P3 第五十三轮编号任务；A3 已完成 DB 层第一步，Run Details 聚合层和 A4/A5 尚未开始。
+- 下一步建议：继续 A3 的 Run Details 聚合压力测试，验证大量事件/agent thread 下 Web API 组装是否仍然稳定。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -51,6 +51,26 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-29 - A3 DB 会话事件压力基线与消息计数优化
+#### Completed
+- 开始推进 A3 会话与事件存储压力测试，不只做测试记录，先处理明确工程热点。
+- 优化 `SaveMessage` 的 `message_count` 维护：新增消息时增量 `+1`，同 ID 更新时不改变计数，跨 session upsert 时从旧 session 迁移到新 session，避免每次保存都执行 `COUNT(*)`。
+- 新增 `TestSaveMessage_UpsertAcrossSessionsMovesMessageCount`，固定跨会话 upsert 的计数一致性。
+- 新增 DB 压力 benchmark：`BenchmarkSaveMessageLongSession` 和 `BenchmarkListSessionEventsLargeLog`。
+- `scripts/perf-baseline.ps1` 纳入 `internal/db` benchmark，性能基线文档记录长会话消息写入和大事件日志读取数据。
+
+#### Verification
+- `go test -count=1 ./internal/db`
+- `go test -run '^$' -bench 'Benchmark(SaveMessageLongSession|ListSessionEventsLargeLog)' -benchmem ./internal/db`
+
+#### Current position
+- A3 已完成 DB 层第一步：消息计数维护更轻，长期数据读写有可复跑 benchmark。
+- 当前数据：长会话消息写入约 1.2ms/op、2.6KB/op；读取 100 条事件约 0.45ms/op、169KB/op。
+- 下一步建议继续测 Run Details 聚合层，因为底层 DB 读取目前不是明显瓶颈。
+
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；压力数据使用本地临时 SQLite 和普通测试文本。
 
 ### 2026-05-29 - A2 真实 Web 懒加载体感复核
 #### Completed
