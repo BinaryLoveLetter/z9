@@ -4890,6 +4890,26 @@
 - 后续建议进入最终产品烟测和上线前人工复核，不再继续做大规模拆分。
 #### Secret handling
 - 本轮未写入任何真实 API key、token、密码或 private value。
+### 2026-05-30 - 真实智能体能力：策略驱动验证补跑
+#### Completed
+- 新增 `maybeRunRetryPolicyValidation`，只在 `retry_policy.decision=retry_validation` 且 `auto_retry_allowed=true` 时补跑计划验证。
+- 补跑策略仅在当前没有任何 validation summary、final checklist 为空、工作区可用、计划验证 ID 可解析时触发，避免覆盖已执行/已跳过/已失败的验证结果。
+- 补跑 validation start 会标记 `source=retry_policy`，并把 retry policy 写入事件数据，便于后续审计。
+- 本地命令、普通 harness、local runner 三条结束路径都接入策略补跑，但仍只补跑验证，不自动修改文件或增加 runner 重试。
+- 新增回归测试覆盖策略触发、runner 调用、验证事件写入和补跑来源标记。
+#### Verification
+- `go test -count=1 ./internal/app -run "TestRetryPolicyValidationRunsWhenPlannedValidationWasMissing|TestWebFinalReportPlanReviewAttributesMissingValidation"`
+- `go test -count=1 ./internal/app`
+- `git diff --check`
+- `.\scripts\regression-preflight.ps1`
+- 敏感信息扫描：仅命中既有测试夹具 `SECRET_VALUE_FOR_TEST` 和进度文档中的环境变量名示例，未发现真实 API key、token、cookie、Bearer value、密码或 private value。
+#### Current position
+- 真实智能体能力第八步完成：系统已经能从归因策略安全补跑缺失验证，且不会对 runner 切换、计划质量缺失等高风险原因盲目重试。
+- 当前没有本轮已规划但未完成的代码任务。
+- 下一阶段建议做“策略效果可视化与运行明细展示”闭环：在 Run Details 中展示 retry policy、补跑来源和最终验证结果，让用户能看懂为什么系统自动补跑或为什么停下。
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；新增逻辑只使用脱敏策略字段和验证 ID。
+
 ### 2026-05-30 - 真实智能体能力：归因驱动自动重试策略
 #### Completed
 - `plan_review` 新增 `retry_policy`，把失败归因转换成结构化策略决策。

@@ -843,3 +843,67 @@ func TestWebFinalReportPlanReviewAttributesMissingValidation(t *testing.T) {
 		t.Fatalf("final report risks should include attribution cause: %#v", risks)
 	}
 }
+
+func TestRetryPolicyValidationRunsWhenPlannedValidationWasMissing(t *testing.T) {
+	runner := fakeValidationRunner{ids: make(chan []string, 1)}
+	pr := &pollRequest{
+		sessionID: "session-1",
+		requestID: "request-1",
+		runID:     "run-1",
+		metadata:  map[string]any{},
+		notifyCh:  make(chan struct{}, 8),
+	}
+	workingDir := t.TempDir()
+	srv := &webServer{
+		app: &App{Config: &config.Config{WorkingDir: workingDir}},
+		runValidation: func(workingDir string, timeout time.Duration) webValidationRunner {
+			return runner
+		},
+	}
+	metadata := map[string]any{
+		"task_intent": map[string]any{
+			"kind":       string(taskIntentDebug),
+			"confidence": "high",
+		},
+		"validation_strategy": validationStrategyPayload(validationStrategy{
+			Intent: string(taskIntentDebug),
+			Checks: []validationRecommendation{{
+				ID:      "go-test-short",
+				Title:   "Go short tests",
+				Command: "go test -short -count=1 ./...",
+				Reason:  "unit",
+			}},
+		}),
+		"execution_loop": map[string]any{"mode": "change_verify_retry"},
+		"runner_plan": webRunnerPlan{
+			TargetKind:    "local",
+			ExecutionMode: webRunnerPlanModeLegacyHarness,
+		},
+	}
+
+	checklist := srv.maybeRunRetryPolicyValidation(context.Background(), pr, metadata, release.Checklist{})
+	if len(checklist.Runs) != 1 || checklist.Runs[0].Status != release.StatusPassed {
+		t.Fatalf("retry policy validation checklist mismatch: %#v", checklist)
+	}
+	select {
+	case ids := <-runner.ids:
+		if len(ids) != 1 || ids[0] != "go-test-short" {
+			t.Fatalf("retry policy validation ids = %#v", ids)
+		}
+	default:
+		t.Fatal("expected retry policy validation runner to be called")
+	}
+	events := pr.eventSnapshot()
+	if countEvents(events, "validation_start") != 1 || countEvents(events, "validation_summary") != 1 {
+		t.Fatalf("retry policy validation events missing: %#v", eventNames(events))
+	}
+	var start map[string]any
+	for _, evt := range events {
+		if evt["event"] == "validation_start" {
+			start, _ = evt["data"].(map[string]any)
+		}
+	}
+	if start["source"] != "retry_policy" {
+		t.Fatalf("validation_start should record retry policy source: %#v", start)
+	}
+}

@@ -54,6 +54,67 @@ func (s *webServer) maybeStartAutoValidation(ctx context.Context, pr *pollReques
 	return checklist
 }
 
+func (s *webServer) maybeRunRetryPolicyValidation(ctx context.Context, pr *pollRequest, metadata map[string]any, checklist release.Checklist) release.Checklist {
+	if s == nil || pr == nil || len(metadata) == 0 || len(checklist.Runs) > 0 {
+		return checklist
+	}
+	if data := webFinalReportLatestValidationSummary(pr.eventSnapshot()); len(data) > 0 {
+		return checklist
+	}
+	report := map[string]any{
+		"validation": map[string]any{"status": "not_run"},
+	}
+	if intent, label := webFinalReportIntent(metadata); intent != "" {
+		report["intent"] = intent
+		if label != "" {
+			report["intent_label"] = label
+		}
+	}
+	if runnerPlan := webRunnerPlanFromAny(metadata["runner_plan"]); len(runnerPlan) > 0 {
+		report["runner_plan"] = runnerPlan
+	}
+	review := webFinalReportPlanReview(metadata, report)
+	policy := webAuditMap(review["retry_policy"])
+	if webAuditSafeString(policy["decision"], 80) != "retry_validation" {
+		return checklist
+	}
+	if allowed, _ := policy["auto_retry_allowed"].(bool); !allowed {
+		return checklist
+	}
+	ids := autoValidationIDs(metadata, true)
+	if len(ids) == 0 {
+		return checklist
+	}
+	workingDir := strings.TrimSpace(s.webWorkingDir())
+	if workingDir == "" {
+		return checklist
+	}
+	runner := s.createValidationRunner(workingDir, 2*time.Minute)
+	defs := releaseDefinitionsForIDs(ids)
+	if len(defs) == 0 {
+		return checklist
+	}
+	pr.appendTaskRunStatus("validating", "正在按重试策略补跑验证", map[string]any{
+		"retry_policy": policy,
+		"checks":       validationEventChecks(defs),
+	})
+	pr.appendEvent(map[string]any{
+		"event": "validation_start",
+		"data": map[string]any{
+			"source":       "retry_policy",
+			"retry_policy": policy,
+			"checks":       validationEventChecks(defs),
+		},
+	})
+	checklist = runner.Run(ctx, defs, ids...)
+	status := "passed"
+	if checklist.Counts()[release.StatusFailed] > 0 {
+		status = "failed"
+	}
+	pr.appendEvent(webValidationSummaryEvent(checklist, status, "retry policy validation completed"))
+	return checklist
+}
+
 func webValidationChecklistFailed(checklist release.Checklist) bool {
 	return checklist.Counts()[release.StatusFailed] > 0
 }

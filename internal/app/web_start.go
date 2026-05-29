@@ -155,8 +155,12 @@ func (s *webServer) startWebRun(requestCtx context.Context, req webStartRequest)
 			pr.appendEvent(evt)
 		}
 		localStatus := webLocalPlanTaskRunStatus(plan.events)
+		localChecklist := s.maybeRunRetryPolicyValidation(ctx, pr, plan.metadata, release.Checklist{})
+		if webValidationChecklistFailed(localChecklist) {
+			localStatus = "failed"
+		}
 		pr.appendTaskRunStatus(localStatus, "本地命令已结束", nil)
-		pr.appendFinalReport(localStatus, release.Checklist{}, 0, webFinalReportErrorFromEvents(plan.events))
+		pr.appendFinalReport(localStatus, localChecklist, 0, webFinalReportErrorFromEvents(plan.events))
 		pr.appendEvent(webStatusEvent(req.SessionID, ws, false, nil))
 		pr.done.Store(true)
 
@@ -274,6 +278,7 @@ func (s *webServer) startWebRun(requestCtx context.Context, req webStartRequest)
 				finalChecklist = s.maybeStartAutoValidation(ctx, pr, plan.metadata)
 			}
 			s.finishWebGoalRunState(pr, plan.metadata, nil)
+			finalChecklist = s.maybeRunRetryPolicyValidation(ctx, pr, plan.metadata, finalChecklist)
 			if webValidationChecklistFailed(finalChecklist) {
 				pr.appendTaskRunStatus("failed", "自动验证仍未通过", nil)
 				pr.appendFinalReport("failed", finalChecklist, 0, "自动验证仍未通过")
@@ -421,6 +426,7 @@ func (s *webServer) startLocalRunnerWebRun(ctx context.Context, pr *pollRequest,
 			finalChecklist = s.maybeStartAutoValidation(runnerCtx, pr, plan.metadata)
 		}
 		s.finishWebGoalRunState(pr, plan.metadata, nil)
+		finalChecklist = s.maybeRunRetryPolicyValidation(runnerCtx, pr, plan.metadata, finalChecklist)
 		if webValidationChecklistFailed(finalChecklist) {
 			pr.appendTaskRunStatus("failed", "自动验证仍未通过", nil)
 			pr.appendFinalReport("failed", finalChecklist, retryCount, "自动验证仍未通过")
