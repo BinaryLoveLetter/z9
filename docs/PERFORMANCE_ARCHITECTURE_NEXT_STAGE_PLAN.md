@@ -48,7 +48,7 @@ P3 第五十三轮已经收口，继续围绕规则、权限和 release checklis
 
 作用：用户打开项目、浏览文件、搜索内容时，不能因为仓库稍大就卡住。这个是“好不好用”的第一感知点。
 
-状态：进行中，已开始补真实 workspace tree/search handler benchmark。
+状态：进行中，已补真实 workspace tree/search handler benchmark，并完成 tree 懒加载参数与 search 混合扫描第一版。
 
 范围：
 

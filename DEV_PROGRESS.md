@@ -6,8 +6,8 @@
 - 当前阶段：v0.3 后续优化 P3 第五十三轮已完成，下一阶段重心切换为性能、可用性和架构稳定性。
 - 最新完成：`PV03-P3-64A-D`，Release health regression review matrix 已进入 release preflight summary 和前端 Release preflight 展示。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：没有已规划但未完成的 P3 第五十三轮编号任务；A2 大仓库体验还可继续优化 search 未命中文件读取成本和 tree 增量加载策略，A3/A4/A5 尚未开始。
-- 下一步建议：继续 A2，但不要再只做微优化；下一步应评估 `/api/workspace/search` 的流式/分块读取或轻量索引，以及 `/api/workspace/tree` 的懒加载接口。
+- 当前剩余：没有已规划但未完成的 P3 第五十三轮编号任务；A2 大仓库体验可继续接前端懒加载 UI 或设计轻量搜索索引，A3/A4/A5 尚未开始。
+- 下一步建议：继续 A2 前端体验接入，让工作区树按目录懒加载；之后再判断是否需要 search 轻量索引。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -51,6 +51,27 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-29 - A2 tree 懒加载与 search 混合扫描
+#### Completed
+- 继续推进 A2 的结构性优化，不再只做 workspace handler 微调。
+- `/api/workspace/tree` 增加兼容式懒加载参数：`path=` 可加载指定目录，`depth=` 可控制展开层数；无参数旧行为保持不变。
+- tree 响应新增 `path` 和 `depth` 元数据，方便前端后续做目录级加载状态。
+- search 改为混合扫描：小文件保留整块快速路径，大文件走逐行扫描，避免对较大文件做整块读取。
+- 新增 `TestHandleWorkspaceTreeSupportsLazyDirectoryLoading`，固定 `path=internal&depth=0` 只返回直接 children，目录 children 标记 truncated，不提前展开。
+
+#### Verification
+- `go test -count=1 ./internal/app -run "TestHandleWorkspace(Tree|Search|File|Open|Save)|TestHandleGitDiffEndpoint"`
+- `go test -run '^$' -bench 'BenchmarkHandleWorkspace(Tree|Search)' -benchmem -count 2 ./internal/app`
+- `.\scripts\perf-baseline.ps1`
+
+#### Current position
+- A2 已具备后端懒加载和混合搜索基础。
+- 当前 focused benchmark：tree 大目录约 11-12ms/op、5.3MB/op；search 大工作区约 35-40ms/op、约 1.2MB/op。
+- 下一步建议把前端 Workspace 文件树接入 `path/depth` 懒加载，先改善用户体感，再决定是否投入 search 轻量索引。
+
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；测试 fixture 只使用普通文件名和普通文本。
 
 ### 2026-05-29 - A2 workspace handler 热点微优化
 #### Completed

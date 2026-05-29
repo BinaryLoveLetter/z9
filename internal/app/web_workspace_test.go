@@ -305,6 +305,51 @@ func TestHandleWorkspaceTreeKeepsRootFilesWhenPriorityDirsAreLarge(t *testing.T)
 	}
 }
 
+func TestHandleWorkspaceTreeSupportsLazyDirectoryLoading(t *testing.T) {
+	dir := t.TempDir()
+	internalDir := filepath.Join(dir, "internal")
+	nestedDir := filepath.Join(internalDir, "deep")
+	if err := os.MkdirAll(nestedDir, 0700); err != nil {
+		t.Fatalf("mkdir nested: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(internalDir, "app.go"), []byte("package app\n"), 0600); err != nil {
+		t.Fatalf("write app: %v", err)
+	}
+	if err := os.WriteFile(filepath.Join(nestedDir, "nested.go"), []byte("package deep\n"), 0600); err != nil {
+		t.Fatalf("write nested: %v", err)
+	}
+	srv := &webServer{app: &App{CommandServices: &commands.ServiceContext{WorkingDir: dir}}}
+
+	req := httptest.NewRequest(http.MethodGet, "/api/workspace/tree?path=internal&depth=0", nil)
+	rr := httptest.NewRecorder()
+	srv.handleWorkspaceTree(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+	var got webWorkspaceTree
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode lazy tree: %v", err)
+	}
+	if !got.OK || got.Path != "internal" || got.Depth != 0 {
+		t.Fatalf("unexpected lazy metadata: %#v", got)
+	}
+	if !workspaceEntryExists(got.Entries, "internal/app.go") || !workspaceEntryExists(got.Entries, "internal/deep") {
+		t.Fatalf("expected direct children for internal: %#v", got.Entries)
+	}
+	for _, entry := range got.Entries {
+		if entry.Path == "internal/deep" && (!entry.Truncated || len(entry.Children) != 0) {
+			t.Fatalf("depth=0 should mark child directory truncated without loading children: %#v", entry)
+		}
+	}
+
+	badReq := httptest.NewRequest(http.MethodGet, "/api/workspace/tree?path=internal/app.go", nil)
+	badRR := httptest.NewRecorder()
+	srv.handleWorkspaceTree(badRR, badReq)
+	if badRR.Code != http.StatusBadRequest {
+		t.Fatalf("expected file path to be rejected, got %d", badRR.Code)
+	}
+}
+
 func TestHandleWorkspaceFileRedactsAndBlocksSensitiveFiles(t *testing.T) {
 	dir := t.TempDir()
 	credentialLine := "api_" + "key=local-example-value"

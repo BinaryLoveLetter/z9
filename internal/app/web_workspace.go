@@ -1,6 +1,7 @@
 package app
 
 import (
+	"bufio"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -11,6 +12,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"sort"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -36,10 +38,37 @@ func (s *webServer) handleWorkspaceTree(w http.ResponseWriter, r *http.Request) 
 		json.NewEncoder(w).Encode(out)
 		return
 	}
+	rel := strings.Trim(strings.ReplaceAll(r.URL.Query().Get("path"), "\\", "/"), "/")
+	if rel != "" {
+		abs, cleanRel, pathErr := safeWorkspaceRelPath(root, rel)
+		if pathErr != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			out.Error = pathErr.Error()
+			json.NewEncoder(w).Encode(out)
+			return
+		}
+		info, statErr := os.Stat(abs)
+		if statErr != nil {
+			w.WriteHeader(http.StatusNotFound)
+			out.Error = statErr.Error()
+			json.NewEncoder(w).Encode(out)
+			return
+		}
+		if !info.IsDir() {
+			w.WriteHeader(http.StatusBadRequest)
+			out.Error = "path must be a directory"
+			json.NewEncoder(w).Encode(out)
+			return
+		}
+		rel = cleanRel
+	}
+	maxDepth := webWorkspaceTreeDepth(r, rel)
 	count := 0
-	entries, truncated := webWorkspaceEntries(absRoot, "", 0, &count)
+	entries, truncated := webWorkspaceEntries(absRoot, rel, 0, maxDepth, &count)
 	out.OK = true
 	out.Root = absRoot
+	out.Path = rel
+	out.Depth = maxDepth
 	out.Entries = entries
 	out.EntryCount = count
 	out.Truncated = truncated || count >= webWorkspaceEntryLimit
@@ -301,8 +330,30 @@ func (s *webServer) handleWorkspaceSave(w http.ResponseWriter, r *http.Request) 
 	json.NewEncoder(w).Encode(out)
 }
 
-func webWorkspaceEntries(root, rel string, depth int, count *int) ([]webWorkspaceEntry, bool) {
-	if count == nil || *count >= webWorkspaceEntryLimit || depth > webWorkspaceMaxDepth {
+func webWorkspaceTreeDepth(r *http.Request, rel string) int {
+	defaultDepth := webWorkspaceMaxDepth
+	if strings.TrimSpace(rel) != "" {
+		defaultDepth = 1
+	}
+	raw := strings.TrimSpace(r.URL.Query().Get("depth"))
+	if raw == "" {
+		return defaultDepth
+	}
+	depth, err := strconv.Atoi(raw)
+	if err != nil {
+		return defaultDepth
+	}
+	if depth < 0 {
+		return 0
+	}
+	if depth > webWorkspaceMaxDepth {
+		return webWorkspaceMaxDepth
+	}
+	return depth
+}
+
+func webWorkspaceEntries(root, rel string, depth int, maxDepth int, count *int) ([]webWorkspaceEntry, bool) {
+	if count == nil || *count >= webWorkspaceEntryLimit || depth > maxDepth {
 		return []webWorkspaceEntry{}, true
 	}
 	abs := filepath.Join(root, filepath.FromSlash(rel))
@@ -375,7 +426,7 @@ func webWorkspaceEntries(root, rel string, depth int, count *int) ([]webWorkspac
 		}
 		if candidate.isDir {
 			item.Type = "dir"
-			if depth >= webWorkspaceMaxDepth {
+			if depth >= maxDepth {
 				item.Truncated = true
 				truncated = true
 			}
@@ -391,7 +442,7 @@ func webWorkspaceEntries(root, rel string, depth int, count *int) ([]webWorkspac
 			truncated = true
 			continue
 		}
-		children, childTruncated := webWorkspaceEntries(root, out[i].Path, depth+1, count)
+		children, childTruncated := webWorkspaceEntries(root, out[i].Path, depth+1, maxDepth, count)
 		out[i].Children = children
 		out[i].Truncated = childTruncated
 		truncated = truncated || childTruncated
@@ -446,45 +497,138 @@ func webWorkspaceSearchFiles(root, query string) ([]webWorkspaceSearchResult, in
 		if infoErr != nil || info.Size() > webWorkspaceFileSizeLimit {
 			return nil
 		}
-		data, readErr := os.ReadFile(abs)
-		if readErr != nil || webWorkspaceIsBinary(data) {
+		matches, fileRedacted, searchErr := webWorkspaceSearchFile(abs, query, info.Size(), info.ModTime().Unix(), rel, name)
+		if searchErr != nil {
 			return nil
 		}
 		scanned++
-		text := string(data)
-		lowerText := strings.ToLower(text)
-		if !strings.Contains(lowerText, query) {
-			return nil
-		}
-		text, redacted := webSafeContent(text)
-		if redacted {
-			lowerText = strings.ToLower(text)
-		}
-		lines := strings.Split(text, "\n")
-		lowerLines := strings.Split(lowerText, "\n")
-		if len(lines) > webWorkspaceFileLineLimit {
-			lines = lines[:webWorkspaceFileLineLimit]
-			lowerLines = lowerLines[:webWorkspaceFileLineLimit]
-		}
-		for i, line := range lines {
-			if strings.Contains(lowerLines[i], query) {
-				results = append(results, webWorkspaceSearchResult{
-					Path:       rel,
-					Name:       name,
-					Line:       i + 1,
-					Preview:    webWorkspaceSearchPreview(line, webWorkspaceSearchLineLimit),
-					Redacted:   redacted,
-					ModifiedAt: info.ModTime().Unix(),
-				})
-				if len(results) >= webWorkspaceSearchResultLimit {
-					truncated = true
-					return filepath.SkipAll
-				}
+		for _, match := range matches {
+			match.Redacted = match.Redacted || fileRedacted
+			results = append(results, match)
+			if len(results) >= webWorkspaceSearchResultLimit {
+				truncated = true
+				return filepath.SkipAll
 			}
 		}
 		return nil
 	})
 	return results, scanned, truncated
+}
+
+func webWorkspaceSearchFile(abs, query string, size int64, modifiedAt int64, rel string, name string) ([]webWorkspaceSearchResult, bool, error) {
+	if size <= webWorkspaceSearchSmallFileLimit {
+		return webWorkspaceSearchSmallFile(abs, query, modifiedAt, rel, name)
+	}
+	return webWorkspaceSearchLargeFile(abs, query, modifiedAt, rel, name)
+}
+
+func webWorkspaceSearchSmallFile(abs, query string, modifiedAt int64, rel string, name string) ([]webWorkspaceSearchResult, bool, error) {
+	data, err := os.ReadFile(abs)
+	if err != nil {
+		return nil, false, err
+	}
+	if webWorkspaceIsBinary(data) {
+		return nil, false, fmt.Errorf("binary file")
+	}
+	text := string(data)
+	lowerText := strings.ToLower(text)
+	if !strings.Contains(lowerText, query) {
+		return nil, false, nil
+	}
+	text, redactedFile := webSafeContent(text)
+	if redactedFile {
+		lowerText = strings.ToLower(text)
+	}
+	lines := strings.Split(text, "\n")
+	lowerLines := strings.Split(lowerText, "\n")
+	if len(lines) > webWorkspaceFileLineLimit {
+		lines = lines[:webWorkspaceFileLineLimit]
+		lowerLines = lowerLines[:webWorkspaceFileLineLimit]
+	}
+	results := make([]webWorkspaceSearchResult, 0, 1)
+	for i, line := range lines {
+		if !strings.Contains(lowerLines[i], query) {
+			continue
+		}
+		results = append(results, webWorkspaceSearchResult{
+			Path:       rel,
+			Name:       name,
+			Line:       i + 1,
+			Preview:    webWorkspaceSearchPreview(line, webWorkspaceSearchLineLimit),
+			Redacted:   redactedFile,
+			ModifiedAt: modifiedAt,
+		})
+		if len(results) >= webWorkspaceSearchResultLimit {
+			break
+		}
+	}
+	return results, redactedFile, nil
+}
+
+func webWorkspaceSearchLargeFile(abs, query string, modifiedAt int64, rel string, name string) ([]webWorkspaceSearchResult, bool, error) {
+	file, err := os.Open(abs)
+	if err != nil {
+		return nil, false, err
+	}
+	defer file.Close()
+	sample := make([]byte, 4096)
+	n, err := file.Read(sample)
+	if err != nil && err != io.EOF {
+		return nil, false, err
+	}
+	if webWorkspaceIsBinary(sample[:n]) {
+		return nil, false, fmt.Errorf("binary file")
+	}
+	if _, err := file.Seek(0, io.SeekStart); err != nil {
+		return nil, false, err
+	}
+	reader := bufio.NewReaderSize(file, 1024)
+	results := []webWorkspaceSearchResult{}
+	redactedFile := false
+	lineNo := 0
+	for {
+		line, readErr := reader.ReadString('\n')
+		if readErr != nil && readErr != io.EOF {
+			return results, redactedFile, readErr
+		}
+		if readErr == io.EOF && line == "" {
+			break
+		}
+		lineNo++
+		if lineNo > webWorkspaceFileLineLimit {
+			break
+		}
+		line = strings.TrimRight(line, "\r\n")
+		if !strings.Contains(strings.ToLower(line), query) {
+			if readErr == io.EOF {
+				break
+			}
+			continue
+		}
+		safeLine, redacted := webSafeContent(line)
+		redactedFile = redactedFile || redacted
+		if !strings.Contains(strings.ToLower(safeLine), query) {
+			if readErr == io.EOF {
+				break
+			}
+			continue
+		}
+		results = append(results, webWorkspaceSearchResult{
+			Path:       rel,
+			Name:       name,
+			Line:       lineNo,
+			Preview:    webWorkspaceSearchPreview(safeLine, webWorkspaceSearchLineLimit),
+			Redacted:   redacted,
+			ModifiedAt: modifiedAt,
+		})
+		if len(results) >= webWorkspaceSearchResultLimit {
+			break
+		}
+		if readErr == io.EOF {
+			break
+		}
+	}
+	return results, redactedFile, nil
 }
 
 func webWorkspaceSearchPreview(line string, limit int) string {

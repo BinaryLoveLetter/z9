@@ -3,6 +3,8 @@ package app
 type webWorkspaceTree struct {
 	OK         bool                `json:"ok"`
 	Root       string              `json:"root"`
+	Path       string              `json:"path,omitempty"`
+	Depth      int                 `json:"depth,omitempty"`
 	Entries    []webWorkspaceEntry `json:"entries"`
 	EntryCount int                 `json:"entry_count"`
 	Truncated  bool                `json:"truncated,omitempty"`
