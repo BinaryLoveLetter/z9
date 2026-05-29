@@ -4890,6 +4890,27 @@
 - 后续建议进入最终产品烟测和上线前人工复核，不再继续做大规模拆分。
 #### Secret handling
 - 本轮未写入任何真实 API key、token、密码或 private value。
+### 2026-05-30 - 真实智能体能力：归因驱动自动重试策略
+#### Completed
+- `plan_review` 新增 `retry_policy`，把失败归因转换成结构化策略决策。
+- 当前策略包含 `decision`、`cause`、`source_item`、`reason`、`next_action` 和 `auto_retry_allowed`，先落在报告/审计层，不直接增加实际自动执行次数。
+- `validation_not_run` 会给出 `retry_validation`，并标记 `auto_retry_allowed=true`，表示可安全补跑计划验证命令。
+- `runner_mode_changed`、`runner_not_reported` 会走 `manual_review`，避免 runner 语义变化时盲目重试。
+- `intent_not_preserved`、`plan_quality_incomplete` 会走 `replan`，要求先重新生成执行计划再继续。
+- 审计导出保留 `retry_policy` 白名单字段，继续过滤 raw 字段和敏感片段。
+#### Verification
+- `go test -count=1 ./internal/app -run "TestWebFinalReportPlanReviewAttributesMissingValidation|TestWebAuditExportFromEventsBuildsSafeSchema"`
+- `go test -count=1 ./internal/app`
+- `git diff --check`
+- `.\scripts\regression-preflight.ps1`
+- 敏感信息扫描：仅命中既有测试夹具 `SECRET_VALUE_FOR_TEST` 和进度文档中的环境变量名示例，未发现真实 API key、token、cookie、Bearer value、密码或 private value。
+#### Current position
+- 真实智能体能力第七步完成：系统已经能从失败归因产出安全的重试策略，为后续真正自动补跑验证或中止等待人工复核打基础。
+- 当前没有本轮已规划但未完成的代码任务。
+- 下一阶段建议做“策略驱动验证补跑”闭环：只对 `retry_policy.decision=retry_validation` 且 `auto_retry_allowed=true` 的场景触发自动补跑验证，其它策略保持停止/复核。
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；新增策略只使用脱敏后的 cause、summary 和 next_action。
+
 ### 2026-05-30 - 真实智能体能力：失败复盘自动归因闭环
 #### Completed
 - `plan_review` 异常项新增 `cause` 和 `next_action`，能区分验证未运行、runner 未报告/切换、任务意图未保留、计划质量未通过等原因。

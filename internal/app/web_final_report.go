@@ -295,11 +295,15 @@ func webFinalReportPlanReview(metadata map[string]any, report map[string]any) ma
 			status = "review"
 		}
 	}
-	return map[string]any{
+	review := map[string]any{
 		"status":                   status,
 		"items":                    items,
 		"planned_validation_count": len(validationChecks),
 	}
+	if policy := webFinalReportRetryPolicy(items); len(policy) > 0 {
+		review["retry_policy"] = policy
+	}
+	return review
 }
 
 func webFinalReportPlannedValidationNextAction(checks []map[string]any) string {
@@ -315,6 +319,40 @@ func webFinalReportPlannedValidationNextAction(checks []map[string]any) string {
 		}
 	}
 	return "运行计划中的验证检查。"
+}
+
+func webFinalReportRetryPolicy(items []map[string]any) map[string]any {
+	for _, item := range items {
+		status := webAuditSafeString(item["status"], 40)
+		if status != "missing" && status != "changed" && status != "review" {
+			continue
+		}
+		cause := webAuditSafeString(item["cause"], 80)
+		nextAction := webAuditSafeString(item["next_action"], 220)
+		policy := map[string]any{
+			"cause":              cause,
+			"source_item":        webAuditSafeString(item["id"], 80),
+			"next_action":        nextAction,
+			"auto_retry_allowed": false,
+		}
+		switch cause {
+		case "validation_not_run":
+			policy["decision"] = "retry_validation"
+			policy["auto_retry_allowed"] = true
+			policy["reason"] = "planned validation did not run and can be retried without changing files"
+		case "runner_mode_changed", "runner_not_reported":
+			policy["decision"] = "manual_review"
+			policy["reason"] = "runner mismatch can change execution semantics"
+		case "intent_not_preserved", "plan_quality_incomplete":
+			policy["decision"] = "replan"
+			policy["reason"] = "execution plan should be regenerated before retry"
+		default:
+			policy["decision"] = "manual_review"
+			policy["reason"] = "plan review needs human or higher-level policy review"
+		}
+		return policy
+	}
+	return nil
 }
 
 func webFinalReportValidation(checklist release.Checklist, events []map[string]any) map[string]any {

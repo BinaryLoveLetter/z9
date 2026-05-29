@@ -826,6 +826,10 @@ func TestWebFinalReportPlanReviewAttributesMissingValidation(t *testing.T) {
 	if validationItem["status"] != "missing" || validationItem["cause"] != "validation_not_run" {
 		t.Fatalf("validation attribution mismatch: %#v", validationItem)
 	}
+	policy, _ := review["retry_policy"].(map[string]any)
+	if policy["decision"] != "retry_validation" || policy["cause"] != "validation_not_run" || policy["auto_retry_allowed"] != true {
+		t.Fatalf("retry policy mismatch: %#v", policy)
+	}
 	nextAction, _ := validationItem["next_action"].(string)
 	if !strings.Contains(nextAction, "go test -short -count=1 ./...") {
 		t.Fatalf("validation next action should include planned command: %#v", validationItem)

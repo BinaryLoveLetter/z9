@@ -290,6 +290,9 @@ func webAuditPlanReview(raw any) map[string]any {
 	if items := webAuditPlanReviewItems(data["items"]); len(items) > 0 {
 		out["items"] = items
 	}
+	if policy := webAuditPlanReviewPolicy(data["retry_policy"]); len(policy) > 0 {
+		out["retry_policy"] = policy
+	}
 	return out
 }
 
@@ -307,6 +310,21 @@ func webAuditPlanReviewItems(raw any) []map[string]any {
 		if len(safe) > 0 {
 			out = append(out, safe)
 		}
+	}
+	return out
+}
+
+func webAuditPlanReviewPolicy(raw any) map[string]any {
+	data := webAuditMap(raw)
+	if len(data) == 0 {
+		return nil
+	}
+	out := map[string]any{}
+	for _, key := range []string{"decision", "cause", "source_item", "reason", "next_action"} {
+		copyAuditString(out, data, key, 220)
+	}
+	if allowed, ok := data["auto_retry_allowed"].(bool); ok {
+		out["auto_retry_allowed"] = allowed
 	}
 	return out
 }

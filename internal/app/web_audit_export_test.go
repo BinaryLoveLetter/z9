@@ -68,6 +68,15 @@ func TestWebAuditExportFromEventsBuildsSafeSchema(t *testing.T) {
 						"next_action": "go test ./internal/app",
 						"raw":         "RAW_SHOULD_NOT_APPEAR",
 					}},
+					"retry_policy": map[string]any{
+						"decision":           "retry_validation",
+						"cause":              "validation_not_run",
+						"source_item":        "validation",
+						"reason":             "safe to retry secret=SECRET_VALUE_FOR_TEST",
+						"next_action":        "go test ./internal/app",
+						"auto_retry_allowed": true,
+						"raw":                "RAW_SHOULD_NOT_APPEAR",
+					},
 				},
 				"cloud_runner": map[string]any{
 					"target_kind":       "cloud",
@@ -232,6 +241,13 @@ func TestWebAuditExportFromEventsBuildsSafeSchema(t *testing.T) {
 	}
 	if _, ok := planReviewItems[0]["raw"]; ok {
 		t.Fatalf("plan review exported raw field: %#v", planReview)
+	}
+	retryPolicy, _ := planReview["retry_policy"].(map[string]any)
+	if retryPolicy["decision"] != "retry_validation" || retryPolicy["auto_retry_allowed"] != true || retryPolicy["cause"] != "validation_not_run" {
+		t.Fatalf("plan review retry policy missing from export: %#v", planReview)
+	}
+	if _, ok := retryPolicy["raw"]; ok {
+		t.Fatalf("plan review retry policy exported raw field: %#v", retryPolicy)
 	}
 	validationResults, _ := export.FinalReport["validation"].(map[string]any)["results"].([]map[string]any)
 	if len(validationResults) != 1 || validationResults[0]["command"] != "go test ./internal/app" {
