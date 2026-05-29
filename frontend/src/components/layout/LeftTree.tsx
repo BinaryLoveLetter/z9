@@ -79,6 +79,26 @@ function sectionIdForTab(tab: string): SectionId {
   return SECTIONS.find((section) => section.children?.some((child) => child.id === tab))?.id ?? 'sessions'
 }
 
+type DateGroup = { label: string; key: string; sessions: Session[] }
+
+function groupSessionsByDate(sessions: Session[], t: (key: TranslationKey) => string): DateGroup[] {
+  const now = Date.now()
+  const day = 86400000
+  const groups: Record<string, Session[]> = { today: [], yesterday: [], thisWeek: [], older: [] }
+  for (const s of sessions) {
+    const ts = new Date(s.updatedAt || s.createdAt).getTime()
+    const age = now - ts
+    if (age < day) groups.today.push(s)
+    else if (age < 2 * day) groups.yesterday.push(s)
+    else if (age < 7 * day) groups.thisWeek.push(s)
+    else groups.older.push(s)
+  }
+  const labelMap: Record<string, TranslationKey> = { today: 'sidebar.today', yesterday: 'sidebar.yesterday', thisWeek: 'sidebar.thisWeek', older: 'sidebar.older' }
+  return Object.entries(groups)
+    .filter(([, items]) => items.length > 0)
+    .map(([key, items]) => ({ label: t(labelMap[key]), key, sessions: items }))
+}
+
 export default function LeftTree() {
   const { t } = useTranslation()
   const sidebarTab = useSettingsStore((s) => s.sidebarTab)
@@ -88,9 +108,9 @@ export default function LeftTree() {
   const setMobileSidebarOpen = useSettingsStore((s) => s.setMobileSidebarOpen)
   const { sessions, currentSessionId, setSessions, setCurrentSession } = useSessionStore()
   const [search, setSearch] = useState('')
-  const [showAllSessions, setShowAllSessions] = useState(false)
   const [showArchived, setShowArchived] = useState(false)
   const [archivedIds, setArchivedIds] = useState<string[]>(() => readJSONArray<string>('alaric-archived'))
+  const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set())
 
   useEffect(() => {
     api.get<SessionResponse[]>('/sessions')
@@ -114,7 +134,7 @@ export default function LeftTree() {
     if (showArchived && !archived) return false
     return s.title.toLowerCase().includes(search.toLowerCase())
   })
-  const visibleSessions = search ? filtered : filtered.slice(0, showAllSessions ? filtered.length : 6)
+  const visibleSessions = filtered
 
   const activeSection = sectionIdForTab(sidebarTab)
   const activeSectionConfig = SECTIONS.find((section) => section.id === activeSection) ?? SECTIONS[0]
@@ -172,62 +192,52 @@ export default function LeftTree() {
           </button>
         )}
 
-        {visibleSessions.map((s) => (
-          <div
-            key={s.id}
-            className="w-full rounded text-xs transition-colors group flex items-center"
-            style={{ background: s.id === currentSessionId ? 'var(--bg3)' : 'transparent' }}
-          >
-            <button
-              type="button"
-              onClick={() => {
-                setCurrentSession(s.id)
-                if (isMobile) setMobileSidebarOpen(false)
-              }}
-              className="flex-1 min-w-0 text-left px-2 py-1.5 rounded transition-colors"
-              style={{ color: s.id === currentSessionId ? 'var(--text)' : 'var(--text2)' }}
-            >
-              <span className="block truncate">{s.title || t('sidebar.untitled')}</span>
-            </button>
-            <span className="text-xs opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-0.5 ml-1 pr-1" style={{ fontSize: '9px' }}>
-              <button
-                type="button"
-                aria-label={archivedIds.includes(s.id) ? t('sidebar.unarchive') : t('sidebar.archive')}
-                title={archivedIds.includes(s.id) ? t('sidebar.unarchive') : t('sidebar.archive')}
-                onClick={(e) => { e.stopPropagation(); toggleArchive(s.id) }}
-                style={{ color: archivedIds.includes(s.id) ? 'var(--green)' : 'var(--text2)' }}
-              >
-                {archivedIds.includes(s.id) ? <Undo size={9} /> : <Archive size={9} />}
+        {search ? (
+          visibleSessions.map((s) => (
+            <div key={s.id} className="w-full rounded text-xs transition-colors group flex items-center" style={{ background: s.id === currentSessionId ? 'var(--bg3)' : 'transparent' }}>
+              <button type="button" onClick={() => { setCurrentSession(s.id); if (isMobile) setMobileSidebarOpen(false) }} className="flex-1 min-w-0 text-left px-2 py-1.5 rounded transition-colors" style={{ color: s.id === currentSessionId ? 'var(--text)' : 'var(--text2)' }}>
+                <span className="block truncate">{s.title || t('sidebar.untitled')}</span>
               </button>
+            </div>
+          ))
+        ) : (
+          groupSessionsByDate(filtered, t).map((group) => (
+            <div key={group.key}>
               <button
-                type="button"
-                aria-label={t('sidebar.deleteTitle')}
-                title={t('sidebar.deleteTitle')}
-                onClick={async (e) => {
-                  e.stopPropagation()
-                  if (!(await appConfirm(`${t('sidebar.deleteTitle')} "${s.title || t('sidebar.untitled')}"?`, t('sidebar.deleteTitle')))) return
-                  try {
-                    await api.delete('/session?id=' + s.id)
-                    setSessions(sessions.filter((x) => x.id !== s.id))
-                    if (s.id === currentSessionId) useChatStore.getState().clearMessages()
-                  } catch { /* ignore */ }
-                }}
-                style={{ color: 'var(--red)' }}
+                onClick={() => setCollapsedGroups((prev) => { const next = new Set(prev); if (next.has(group.key)) { next.delete(group.key) } else { next.add(group.key) }; return next })}
+                className="w-full flex items-center gap-1 px-2 py-1 text-xs font-medium"
+                style={{ color: 'var(--text2)' }}
               >
-                <Trash2 size={9} />
+                <span className="transition-transform" style={{ transform: collapsedGroups.has(group.key) ? 'rotate(-90deg)' : 'rotate(0deg)', fontSize: '8px' }}>▼</span>
+                {group.label}
+                <span className="opacity-50">({group.sessions.length})</span>
               </button>
-            </span>
-          </div>
-        ))}
-
-        {!search && filtered.length > 6 && (
-          <button
-            onClick={() => setShowAllSessions((v) => !v)}
-            className="w-full mt-1 py-1.5 rounded text-xs transition-colors hover:bg-[var(--bg3)]"
-            style={{ color: 'var(--text2)' }}
-          >
-            {showAllSessions ? t('sidebar.collapse') : `${t('sidebar.showMore')} (${filtered.length - 6})`}
-          </button>
+              {!collapsedGroups.has(group.key) && group.sessions.map((s) => (
+                <div
+                  key={s.id}
+                  className="w-full rounded text-xs transition-colors group flex items-center"
+                  style={{ background: s.id === currentSessionId ? 'var(--bg3)' : 'transparent' }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => { setCurrentSession(s.id); if (isMobile) setMobileSidebarOpen(false) }}
+                    className="flex-1 min-w-0 text-left px-2 py-1.5 rounded transition-colors"
+                    style={{ color: s.id === currentSessionId ? 'var(--text)' : 'var(--text2)' }}
+                  >
+                    <span className="block truncate">{s.title || t('sidebar.untitled')}</span>
+                  </button>
+                  <span className="text-xs opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-0.5 ml-1 pr-1" style={{ fontSize: '9px' }}>
+                    <button type="button" aria-label={archivedIds.includes(s.id) ? t('sidebar.unarchive') : t('sidebar.archive')} title={archivedIds.includes(s.id) ? t('sidebar.unarchive') : t('sidebar.archive')} onClick={(e) => { e.stopPropagation(); toggleArchive(s.id) }} style={{ color: archivedIds.includes(s.id) ? 'var(--green)' : 'var(--text2)' }}>
+                      {archivedIds.includes(s.id) ? <Undo size={9} /> : <Archive size={9} />}
+                    </button>
+                    <button type="button" aria-label={t('sidebar.deleteTitle')} title={t('sidebar.deleteTitle')} onClick={async (e) => { e.stopPropagation(); if (!(await appConfirm(`${t('sidebar.deleteTitle')} "${s.title || t('sidebar.untitled')}"?`, t('sidebar.deleteTitle')))) return; try { await api.delete('/session?id=' + s.id); setSessions(sessions.filter((x) => x.id !== s.id)); if (s.id === currentSessionId) useChatStore.getState().clearMessages() } catch { /* ignore */ } }} style={{ color: 'var(--red)' }}>
+                      <Trash2 size={9} />
+                    </button>
+                  </span>
+                </div>
+              ))}
+            </div>
+          ))
         )}
       </div>
     </>
