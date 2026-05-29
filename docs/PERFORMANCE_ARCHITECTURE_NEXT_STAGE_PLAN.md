@@ -25,6 +25,10 @@ P3 第五十三轮已经收口，继续围绕规则、权限和 release checklis
 - patch 大文件 apply 约 0.34ms/op，核心 patch 算法当前不是瓶颈。
 - token 估算和 compaction summary 都在微秒级，适合继续作为轻量本地路径。
 
+## 阶段状态
+
+状态：第一轮已完成。A1 到 A5 已经形成性能基线、工作区体验、会话事件压力、真实浏览器交互和架构边界复核的可复跑入口。后续不再继续扩写本计划，新的产品验收主线见 [`REAL_TASK_E2E_NEXT_STAGE_PLAN.md`](REAL_TASK_E2E_NEXT_STAGE_PLAN.md)。
+
 ## 下一阶段任务
 
 ### A1：性能基线仪表盘
@@ -48,7 +52,7 @@ P3 第五十三轮已经收口，继续围绕规则、权限和 release checklis
 
 作用：用户打开项目、浏览文件、搜索内容时，不能因为仓库稍大就卡住。这个是“好不好用”的第一感知点。
 
-状态：进行中，已补真实 workspace tree/search handler benchmark，并完成 tree 懒加载参数与 search 混合扫描第一版。
+状态：已完成第一轮。已补真实 workspace tree/search handler benchmark，并完成 tree 懒加载参数、search 混合扫描第一版和 workspace lazy tree 浏览器 smoke。
 
 范围：
 
@@ -66,6 +70,8 @@ P3 第五十三轮已经收口，继续围绕规则、权限和 release checklis
 
 作用：智能体是否像样，很大一部分取决于长期会话、历史恢复和 Run Details 是否稳定。这里要验证它不是只在小样本下好看。
 
+状态：已完成第一轮。已完成 DB 层压力基线、消息计数优化和前端 Run Details 聚合压力 smoke。
+
 范围：
 
 - 构造多会话、多消息、多事件、多 agent thread 的 DB 压力 fixture。
@@ -80,6 +86,8 @@ P3 第五十三轮已经收口，继续围绕规则、权限和 release checklis
 ### A4：前端真实交互流畅度验收
 
 作用：后端快不代表用户觉得快。Monaco、文件树、Run Details、Release/Health 面板都需要看浏览器侧实际是否卡顿。
+
+状态：已完成第一轮。`smoke:interaction-performance` 已覆盖桌面和窄屏 viewport，并纳入 `scripts/regression-preflight.ps1`。
 
 范围：
 
@@ -96,6 +104,8 @@ P3 第五十三轮已经收口，继续围绕规则、权限和 release checklis
 
 作用：避免继续堆功能后，核心模块边界变糊，最后所有东西都互相调用、很难改。
 
+状态：已完成第一轮。已新增架构边界测试和 `docs/ARCHITECTURE_BOUNDARY_REVIEW.md`，当前未发现核心包直接反向依赖 `internal/app`。
+
 范围：
 
 - 复核 `internal/app`、`internal/harness`、`internal/runner`、`internal/db`、`internal/provider`、`frontend/src/components/inspector` 的依赖方向。
@@ -110,10 +120,12 @@ P3 第五十三轮已经收口，继续围绕规则、权限和 release checklis
 ## 建议执行顺序
 
 1. A1 已完成第一版，把性能基线固定下来。
-2. 下一步做 A2，因为工作区浏览和搜索最影响第一体验。
-3. 接着做 A3，验证长期会话和事件数据不会拖垮系统。
-4. 然后做 A4，用浏览器真实操作补齐“用户体感”。
-5. 最后做 A5，只处理已经被数据或维护成本证明有问题的架构边界。
+2. A2 已完成第一轮，工作区浏览和搜索已有真实 smoke 与基线。
+3. A3 已完成第一轮，会话、事件和 Run Details 聚合已有压力 smoke。
+4. A4 已完成第一轮，浏览器真实操作已覆盖桌面和窄屏 viewport。
+5. A5 已完成第一轮，架构边界复核和测试入口已固定。
+
+下一步转入真实任务端到端验收，见 [`REAL_TASK_E2E_NEXT_STAGE_PLAN.md`](REAL_TASK_E2E_NEXT_STAGE_PLAN.md)。
 
 ## 不做什么
 

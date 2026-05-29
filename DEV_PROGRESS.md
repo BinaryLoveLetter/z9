@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-30。
-- 当前阶段：真实智能体能力提升第十一步已完成，窄屏 Run Details 策略卡片已纳入真实浏览器回归。
-- 最新完成：窄屏 Run Details 策略卡片专项断言，`interaction-performance` 的窄屏路径现在会检查 retry policy、补跑来源、失败归因和下一步动作。
+- 当前阶段：已完成下一大阶段策划，主线切换为“真实任务端到端验收与可理解复盘”。
+- 最新完成：新增 `docs/REAL_TASK_E2E_NEXT_STAGE_PLAN.md`，并标注性能/架构稳定性 A1-A5 第一轮和真实智能体能力策略链路已完成。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：没有本轮已规划但未完成的代码任务；真实智能体能力主线已完成从失败归因、策略决策、策略补跑、Run Details 可视化、浏览器 smoke 到窄屏回归断言的闭环。
-- 下一步建议：做一次真实任务端到端演示，确认非代码用户能顺着 Run Details 看懂“任务做了什么、为什么补跑、最终验证结果如何”。
+- 当前剩余：下一大阶段 B1-B5 尚未执行；当前推荐先做 B1 真实任务端到端演示脚本。
+- 下一步建议：从 `REAL_TASK_E2E_NEXT_STAGE_PLAN.md` 的 B1 开始，验证普通输入入口到 final report、validation evidence 和 Run Details 的完整闭环。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -51,6 +51,25 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-30 - 下一大阶段策划：真实任务端到端验收与可理解复盘
+#### Completed
+- 新增 `docs/REAL_TASK_E2E_NEXT_STAGE_PLAN.md`，把下一大阶段定义为“真实任务端到端验收与可理解复盘”。
+- 在新方案中标注已完成基础：性能基线 A1、大仓库工作区体验 A2、会话与事件压力 A3、前端真实交互 A4、架构边界 A5、失败归因与 retry policy、策略补跑、Run Details 策略展示和窄屏策略卡片回归。
+- 规划 B1 到 B5：真实任务端到端演示脚本、最终报告可理解性检查、真实任务失败恢复演示、非代码用户验收清单、可选真实 provider 验收。
+- 更新 `docs/PERFORMANCE_ARCHITECTURE_NEXT_STAGE_PLAN.md`，将 A1 到 A5 标注为第一轮已完成，并指向新的端到端验收阶段。
+- 更新 `docs/INDEX.md`，把新方案列为当前计划第一入口。
+
+#### Verification
+- `git diff --check`
+- 文档敏感信息扫描
+
+#### Current position
+- 下一大阶段已策划完成；当前未执行 B1-B5。
+- 下一步建议执行 B1：真实任务端到端演示脚本，用普通输入入口验证 run id、final report、validation evidence 和 Run Details 是否完整。
+
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；文档只记录环境变量名和安全边界。
 
 ### 2026-05-30 - 真实智能体能力：窄屏 Run Details 策略卡片回归
 #### Completed
