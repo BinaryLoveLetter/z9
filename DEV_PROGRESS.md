@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-30。
-- 当前阶段：真实智能体能力提升第九步已完成，策略补跑结果已进入 Run Details 可视化闭环。
-- 最新完成：策略效果可视化与运行明细展示，Run Details 现在能展示 retry policy、补跑来源和最终验证结果。
+- 当前阶段：真实智能体能力提升第十步已完成，策略补跑 Run Details 已通过真实 Web smoke 验收。
+- 最新完成：Run Details 策略补跑展示 smoke，真实浏览器现在会断言 retry policy、补跑来源、失败归因和下一步动作都能在页面上看到。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：没有本轮已规划但未完成的代码任务；真实智能体能力主线已完成从失败归因、策略决策、策略补跑到 Run Details 可视化的闭环。
-- 下一步建议：进入真实交互验收与易用性收口，优先做一次真实 Web Run Details 策略补跑展示 smoke，确认用户在页面上能看懂“为什么补跑、补跑了什么、最终结果如何”。
+- 当前剩余：没有本轮已规划但未完成的代码任务；真实智能体能力主线已完成从失败归因、策略决策、策略补跑、Run Details 可视化到浏览器 smoke 验收的闭环。
+- 下一步建议：进入易用性收口，优先增强窄屏 Run Details 的策略卡片断言或做一次真实任务端到端演示，确认长任务复盘路径对非代码用户也足够清楚。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -51,6 +51,27 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-30 - 真实智能体能力：Run Details 策略补跑真实 Web smoke
+#### Completed
+- 扩展 `frontend/scripts/smoke-runner.mjs` 的 Run Details fixture，加入 `task.run.retry_policy` 和 `final_report.plan_review.retry_policy`，覆盖真实策略补跑数据形态。
+- `npm run smoke:run-details` 现在会打开真实浏览器页面，进入“工具 -> 事件”，断言策略归因 `validation_not_run`、补跑来源 `retry_policy`、策略原因和下一步动作都能被用户看到。
+- 这轮只增强 smoke 和 fixture，不改产品运行逻辑，避免把验证工作混进执行策略。
+
+#### Verification
+- `npm run smoke:run-details`
+- `npm run lint`
+- `npm run build`
+- `git diff --check`
+- `.\scripts\regression-preflight.ps1`
+
+#### Current position
+- 真实智能体能力第十步完成：策略补跑链路已经从后端行为、前端展示推进到真实浏览器验收。
+- 当前没有本轮已规划但未完成的代码任务。
+- 下一步建议做窄屏策略卡片专项断言，或者用一次真实任务端到端演示验证非代码用户是否能顺着 Run Details 看懂任务复盘。
+
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；新增 smoke fixture 只使用脱敏策略字段和本地示例命令。
 
 ### 2026-05-30 - 真实智能体能力：策略效果可视化与运行明细展示
 #### Completed

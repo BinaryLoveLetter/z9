@@ -51,6 +51,14 @@ const events = [
       run_id: RUN_ID,
       status: 'running',
       message: 'smoke run started',
+      retry_policy: {
+        decision: 'retry_validation',
+        cause: 'validation_not_run',
+        source_item: 'validation',
+        reason: 'planned validation did not run and can be retried without changing files',
+        next_action: 'run planned validation command',
+        auto_retry_allowed: true,
+      },
       timestamp_ms: 1780000001000,
     },
   },
@@ -65,6 +73,26 @@ const events = [
       status: 'blocked',
       summary: 'smoke final report',
       retry_count: 1,
+      plan_review: {
+        status: 'review',
+        planned_validation_count: 1,
+        retry_policy: {
+          decision: 'retry_validation',
+          cause: 'validation_not_run',
+          source_item: 'validation',
+          reason: 'planned validation did not run and can be retried without changing files',
+          next_action: 'run planned validation command',
+          auto_retry_allowed: true,
+        },
+        items: [
+          {
+            id: 'validation',
+            status: 'missing',
+            cause: 'validation_not_run',
+            next_action: 'run planned validation command',
+          },
+        ],
+      },
       delivery_summary: {
         overall_status: 'blocked',
         validation_status: 'failed',
@@ -612,6 +640,10 @@ async function assertRunDetails(page) {
   await expectVisibleText(page, '自动重试')
   await expectVisibleText(page, '重试后仍需修复失败验证项')
   await expectVisibleText(page, '阻断原因')
+  await expectVisibleText(page, 'validation_not_run')
+  await expectVisibleText(page, 'retry_policy')
+  await expectVisibleText(page, 'planned validation did not run and can be retried without changing files')
+  await expectVisibleText(page, 'run planned validation command')
   await expectVisibleText(page, 'validation failed')
   await expectVisibleText(page, 'timeline, diff_summary')
   await expectVisibleText(page, 'runner_execution_not_enabled')
