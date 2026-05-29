@@ -1,6 +1,7 @@
 package benchmark
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -8,6 +9,8 @@ import (
 	"testing"
 
 	"github.com/alaric-ai/alaric/internal/db"
+	"github.com/alaric-ai/alaric/internal/harness"
+	"github.com/alaric-ai/alaric/internal/tools"
 	"github.com/alaric-ai/alaric/internal/types"
 )
 
@@ -150,5 +153,83 @@ func BenchmarkCompactionSummary(b *testing.B) {
 			}
 		}
 		_ = summary.String()
+	}
+}
+
+// ============================================================================
+// N.3: Harness 层真实路径基准
+// ============================================================================
+
+type benchProvider struct {
+	response string
+}
+
+func (p *benchProvider) StreamResponse(_ context.Context, _ []types.Message, _ string, _ []tools.ToolDef) <-chan types.ProviderEvent {
+	ch := make(chan types.ProviderEvent, 4)
+	go func() {
+		defer close(ch)
+		ch <- types.ProviderEvent{Type: types.EventContentDelta, Delta: p.response}
+		ch <- types.ProviderEvent{Type: types.EventContentStop}
+		ch <- types.ProviderEvent{Type: types.EventComplete}
+	}()
+	return ch
+}
+
+func (p *benchProvider) Model() types.Model {
+	return types.Model{ID: "bench", Name: "Bench", APIModel: "bench", ContextWindow: 128000, DefaultMaxTokens: 4096}
+}
+
+func (p *benchProvider) SetMaxTokens(int64) {}
+
+func BenchmarkHarnessSingleTurn(b *testing.B) {
+	provider := &benchProvider{response: "benchmark response"}
+	msgs := []types.Message{
+		{Role: types.RoleUser, Parts: []types.ContentPart{types.TextContent{Text: "benchmark input"}}},
+	}
+	b.ResetTimer()
+	b.ReportAllocs()
+	for i := 0; i < b.N; i++ {
+		h := harness.New(provider, "system", nil, nil, "", 1, 8, types.ModeAcceptEdits, nil)
+		_, _ = h.Run(context.Background(), msgs)
+	}
+}
+
+func BenchmarkHarness100Messages(b *testing.B) {
+	provider := &benchProvider{response: "ok"}
+	msgs := make([]types.Message, 100)
+	for i := range msgs {
+		role := types.RoleUser
+		if i%2 == 1 {
+			role = types.RoleAssistant
+		}
+		msgs[i] = types.Message{Role: role, Parts: []types.ContentPart{types.TextContent{Text: fmt.Sprintf("message %d with some content to estimate tokens", i)}}}
+	}
+	b.ResetTimer()
+	b.ReportAllocs()
+	for i := 0; i < b.N; i++ {
+		h := harness.New(provider, "system", nil, nil, "", 1, 8, types.ModeAcceptEdits, nil)
+		h.SetMessages(msgs)
+		_, _ = h.Run(context.Background(), []types.Message{
+			{Role: types.RoleUser, Parts: []types.ContentPart{types.TextContent{Text: "final"}}},
+		})
+	}
+}
+
+func BenchmarkHarnessCopy1000Messages(b *testing.B) {
+	provider := &benchProvider{response: ""}
+	msgs := make([]types.Message, 1000)
+	for i := range msgs {
+		role := types.RoleUser
+		if i%2 == 1 {
+			role = types.RoleAssistant
+		}
+		msgs[i] = types.Message{Role: role, Parts: []types.ContentPart{types.TextContent{Text: fmt.Sprintf("message %d", i)}}}
+	}
+	h := harness.New(provider, "system", nil, nil, "", 1, 8, types.ModeAcceptEdits, nil)
+	h.SetMessages(msgs)
+	b.ResetTimer()
+	b.ReportAllocs()
+	for i := 0; i < b.N; i++ {
+		_ = h.Messages()
 	}
 }
