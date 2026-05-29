@@ -6,8 +6,8 @@
 - 当前阶段：v0.3 后续优化 P3 第五十三轮已完成，下一阶段重心切换为性能、可用性和架构稳定性。
 - 最新完成：`PV03-P3-64A-D`，Release health regression review matrix 已进入 release preflight summary 和前端 Release preflight 展示。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：没有已规划但未完成的 P3 第五十三轮编号任务；A3/A4/A5 已完成第一轮，常用综合回归入口已补齐。
-- 下一步建议：进入真实智能体能力提升阶段，优先从任务规划质量、工具调用稳定性、失败恢复和上下文记忆效果做小步验证。
+- 当前剩余：没有已规划但未完成的 P3 第五十三轮编号任务；A3/A4/A5 已完成第一轮，真实智能体能力提升已完成任务意图识别第一步。
+- 下一步建议：继续提升真实智能体能力，优先补“失败后下一步建议”和“任务上下文记忆使用效果”的可验证小闭环。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -51,6 +51,29 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-29 - 真实智能体能力：回归任务意图与验证策略
+#### Completed
+- 进入真实智能体能力提升阶段，第一步选择任务意图识别和自动验证策略，不新增 UI。
+- 新增 `regression_preflight` 任务意图：当用户要求回归、预检、性能或架构稳定性检查时，不再泛化成普通 build/lint。
+- `inferValidationStrategy` 会为该意图推荐 `.\scripts\regression-preflight.ps1`，让模型在执行循环里明确使用综合回归入口。
+- `executionLoopForIntent` 新增 `regression_preflight` 模式，要求先跑综合回归、不要主动改代码、失败时提取失败阶段和最小后续动作。
+- release checklist 新增可选 `regression-preflight` shell definition，便于验证策略和 release 定义复用同一检查 ID。
+- auto validation 在开启 heavy validation 时允许执行 `regression-preflight`；默认 heavy 关闭时仍只自动跑轻量安全检查。
+
+#### Verification
+- `go test -count=1 ./internal/app -run "Test(InferWebTaskIntent|PlanWebStart_UsesRegressionPreflightForStabilityTasks|PlanWebStart_AttachesTaskIntentMetadata|InferValidationStrategy|AutoValidationIDsIncludesHeavyWhenEnabled)"`
+- `go test -count=1 ./internal/release -run "TestDefaultDefinitionsIncludeRegressionPreflight|TestDefaultDefinitionsAreStable"`
+- `go test -count=1 ./internal/app ./internal/release`
+- `.\scripts\regression-preflight.ps1`
+
+#### Current position
+- 真实智能体能力第一步完成：系统能把“性能/架构稳定/综合回归”类自然语言任务路由到正确验证入口。
+- 这改善的是任务规划质量，不依赖真实 provider key；后续模型收到的系统执行循环会更具体。
+- 下一步建议补失败恢复表达：当验证失败时，最终报告能更稳定给出失败阶段、失败命令和下一步最小修复入口。
+
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；新增逻辑只处理任务分类、验证命令 ID 和本地脚本路径。
 
 ### 2026-05-29 - 性能与架构常用综合回归入口
 #### Completed

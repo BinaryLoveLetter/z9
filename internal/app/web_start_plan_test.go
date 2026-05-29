@@ -98,6 +98,7 @@ func TestInferWebTaskIntent(t *testing.T) {
 		{name: "code", text: "帮我修复登录页并测试", want: taskIntentDebug},
 		{name: "ui", text: "看看这个页面有没有错位", want: taskIntentUI},
 		{name: "validate", text: "跑一下 go test 和 build", want: taskIntentValidate},
+		{name: "regression", text: "跑一下性能和架构稳定性综合回归", want: taskIntentRegress},
 		{name: "doc", text: "把这段说明写成文档", want: taskIntentDocument},
 		{name: "question", text: "为什么这个接口会失败？", want: taskIntentDebug},
 		{name: "goal", text: "/goal 修复登录流程", want: taskIntentCode},
@@ -112,6 +113,40 @@ func TestInferWebTaskIntent(t *testing.T) {
 				t.Fatalf("intent missing details: %#v", got)
 			}
 		})
+	}
+}
+
+func TestPlanWebStart_UsesRegressionPreflightForStabilityTasks(t *testing.T) {
+	srv := &webServer{app: &App{
+		Config:          &config.Config{WorkingDir: t.TempDir()},
+		CommandRegistry: commands.NewRegistry(),
+		CommandServices: &commands.ServiceContext{WorkingDir: t.TempDir()},
+	}}
+	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
+
+	plan := srv.planWebStart("session-1", &webSession{}, webStartRequest{Message: "跑一下性能和架构稳定性综合回归"})
+	intent, ok := plan.metadata["task_intent"].(map[string]any)
+	if !ok {
+		t.Fatalf("task_intent metadata missing: %#v", plan.metadata)
+	}
+	if got := intent["kind"]; got != string(taskIntentRegress) {
+		t.Fatalf("task_intent.kind = %v", got)
+	}
+	strategy, ok := plan.metadata["validation_strategy"].(map[string]any)
+	if !ok {
+		t.Fatalf("validation_strategy metadata missing: %#v", plan.metadata)
+	}
+	checks, ok := strategy["checks"].([]map[string]any)
+	if !ok || len(checks) != 1 || checks[0]["id"] != "regression-preflight" {
+		t.Fatalf("regression strategy checks = %#v", strategy["checks"])
+	}
+	loop, ok := plan.metadata["execution_loop"].(map[string]any)
+	if !ok || loop["mode"] != "regression_preflight" {
+		t.Fatalf("execution loop metadata = %#v", plan.metadata["execution_loop"])
+	}
+	systemText := textFromMessage(plan.messages[0])
+	if !strings.Contains(systemText, ".\\scripts\\regression-preflight.ps1") {
+		t.Fatalf("system prompt missing regression command: %q", systemText)
 	}
 }
 

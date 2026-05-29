@@ -18,6 +18,22 @@ type executionLoopProfile struct {
 
 func executionLoopForIntent(intent taskIntent) executionLoopProfile {
 	switch intent.Kind {
+	case taskIntentRegress:
+		return executionLoopProfile{
+			Enabled:    true,
+			Mode:       "regression_preflight",
+			MaxRetries: 0,
+			Steps: []string{
+				"运行推荐的综合回归入口，优先确认当前工程状态。",
+				"不要主动修改代码，除非回归失败且用户明确要求修复。",
+				"提取失败命令、失败阶段和最小后续动作。",
+			},
+			FinalReport: []string{
+				"说明综合回归覆盖了哪些范围。",
+				"说明通过或失败的具体结果。",
+				"失败时列出下一步最小修复入口。",
+			},
+		}
 	case taskIntentCode, taskIntentDebug, taskIntentUI:
 		return executionLoopProfile{
 			Enabled:    true,

@@ -16,6 +16,7 @@ const (
 	taskIntentDocument taskIntentKind = "document"
 	taskIntentPR       taskIntentKind = "pr_prep"
 	taskIntentCommand  taskIntentKind = "command"
+	taskIntentRegress  taskIntentKind = "regression_preflight"
 )
 
 type taskIntent struct {
@@ -60,6 +61,7 @@ func inferWebTaskIntent(input string, imageCount int) taskIntent {
 	appendSignal(imageCount > 0, "has images")
 	appendSignal(hasAny(lower, "截图", "屏幕", "页面", "界面", "样式", "布局", "白屏", "错位", "视觉", "前端", "mobile", "desktop"), "ui terms")
 	appendSignal(hasAny(lower, "测试", "构建", "lint", "build", "go test", "npm run build", "check"), "validation terms")
+	appendSignal(hasAny(lower, "回归", "综合回归", "预检", "preflight", "regression", "性能", "架构稳定", "architecture", "performance"), "regression terms")
 	appendSignal(hasAny(lower, "修复", "排查", "报错", "错误", "失败", "崩溃", "bug", "debug", "问题", "异常"), "debug terms")
 	appendSignal(hasAny(lower, "文档", "说明", "readme", "docs", "markdown"), "document terms")
 	appendSignal(hasAny(lower, "提交", "commit", "pr", "pull request", "创建 pr"), "pr terms")
@@ -67,6 +69,8 @@ func inferWebTaskIntent(input string, imageCount int) taskIntent {
 	appendSignal(hasQuestion(lower), "question mark")
 
 	switch {
+	case containsAny(lower, "回归", "综合回归", "预检", "preflight", "regression", "性能", "架构稳定", "architecture", "performance"):
+		return buildTaskIntent(taskIntentRegress, signals, "regression terms")
 	case hasQuestion(lower) && !containsAny(lower, "修复", "排查", "报错", "错误", "失败", "崩溃", "bug", "debug", "问题", "异常", "改", "实现", "优化", "添加", "新增", "调整", "重构", "更新"):
 		return buildTaskIntent(taskIntentQuestion, signals, "question form")
 	case containsAny(lower, "修复", "排查", "报错", "错误", "失败", "崩溃", "bug", "debug", "问题", "异常"):

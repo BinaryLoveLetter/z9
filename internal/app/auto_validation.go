@@ -134,7 +134,7 @@ func autoValidationAllowedIDs(includeHeavy bool) map[string]struct{} {
 		"secret-scan":    {},
 	}
 	if includeHeavy {
-		for _, id := range []string{"go-test-short", "frontend-lint", "frontend-build"} {
+		for _, id := range []string{"go-test-short", "frontend-lint", "frontend-build", "regression-preflight"} {
 			allowed[id] = struct{}{}
 		}
 	}

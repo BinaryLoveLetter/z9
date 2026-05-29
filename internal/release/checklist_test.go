@@ -132,6 +132,19 @@ func TestDefaultDefinitionsIncludeFrontendUISmoke(t *testing.T) {
 	}
 }
 
+func TestDefaultDefinitionsIncludeRegressionPreflight(t *testing.T) {
+	def := findDefinition(DefaultDefinitions(), "regression-preflight")
+	if def == nil {
+		t.Fatal("regression-preflight definition missing")
+	}
+	if def.Kind != KindShell || def.Required {
+		t.Fatalf("regression-preflight should be an optional shell check: %+v", def)
+	}
+	if !strings.Contains(def.Command, "regression-preflight.ps1") {
+		t.Fatalf("regression-preflight command should use repository script: %+v", def)
+	}
+}
+
 func TestDefaultDefinitionsCoverCurrentReleasePreflight(t *testing.T) {
 	defs := DefaultDefinitions()
 	for _, id := range currentReleasePreflightCheckIDs() {

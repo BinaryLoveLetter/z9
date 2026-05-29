@@ -27,6 +27,7 @@ func TestInferValidationStrategy(t *testing.T) {
 		{name: "frontend ui", intent: taskIntent{Kind: taskIntentUI}, files: []string{"frontend/src/App.tsx"}, want: "frontend-build"},
 		{name: "docs", intent: taskIntent{Kind: taskIntentDocument}, files: []string{"docs/plan.md"}, want: "secret-scan"},
 		{name: "validation", intent: taskIntent{Kind: taskIntentValidate}, files: nil, want: "frontend-lint"},
+		{name: "regression", intent: taskIntent{Kind: taskIntentRegress}, files: nil, want: "regression-preflight"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -503,11 +504,12 @@ func TestAutoValidationIDsIncludesHeavyWhenEnabled(t *testing.T) {
 				map[string]any{"id": "go-test-short", "title": "Go short tests"},
 				map[string]any{"id": "frontend-lint", "title": "Frontend lint"},
 				map[string]any{"id": "frontend-build", "title": "Frontend build"},
+				map[string]any{"id": "regression-preflight", "title": "Regression preflight"},
 				map[string]any{"id": "git-diff-check", "title": "Git diff check"},
 			},
 		},
 	}, true)
-	want := []string{"go-test-short", "frontend-lint", "frontend-build", "git-diff-check"}
+	want := []string{"go-test-short", "frontend-lint", "frontend-build", "regression-preflight", "git-diff-check"}
 	if len(ids) != len(want) {
 		t.Fatalf("ids = %#v, want %#v", ids, want)
 	}

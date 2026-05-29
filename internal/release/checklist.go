@@ -56,6 +56,7 @@ func DefaultDefinitions() []Definition {
 		{ID: "frontend-lint", Title: "Frontend lint", Kind: KindShell, Command: "cd frontend && npm run lint", Description: "Frontend lint baseline check.", Required: true},
 		{ID: "git-diff-check", Title: "Git diff check", Kind: KindShell, Command: "git diff --check", Description: "Whitespace and patch sanity check.", Required: true},
 		{ID: "secret-scan", Title: "Secret scan", Kind: KindAction, Description: "Scan the current diff for key-like secrets and direct credential values.", Required: true},
+		{ID: "regression-preflight", Title: "Regression preflight", Kind: KindShell, Command: ".\\scripts\\regression-preflight.ps1", Description: "Run architecture boundary, core Go, frontend lint, Run Details, workspace lazy tree, and interaction performance checks.", Required: false},
 		{ID: "project-onboarding-smoke", Title: "Project onboarding smoke", Kind: KindAction, Description: "Read-only project intake check for Git, config, providers, commands, secret ignores, and permission defaults.", Required: true},
 		{ID: "local-runner-preflight", Title: "Local runner preflight", Kind: KindAction, Description: "Check local runner readiness metadata without starting a task.", Required: false},
 		{ID: "local-runner-smoke", Title: "Local runner smoke", Kind: KindAction, Description: "Run the explicit gated local runner Web smoke with redacted local test data.", Required: false},
