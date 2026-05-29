@@ -5,6 +5,7 @@ import { RunCloudManifestSummary } from './RunCloudManifestSummary'
 import { RunDeliverySummary } from './RunDeliverySummary'
 import { RunEvidenceTabs } from './RunEvidenceTabs'
 import { RunFollowupLists } from './RunFollowupLists'
+import { RunRetryPolicySummary } from './RunRetryPolicySummary'
 import { RunValidationEvidence } from './RunValidationEvidence'
 import { RunValidationSummary } from './RunValidationSummary'
 import {
@@ -98,6 +99,7 @@ export function RunDetailsCard({ run, sessionId, t, expanded, onToggle }: { run:
           </div>
 
           <RunDeliverySummary summary={deliverySummary} t={t} />
+          <RunRetryPolicySummary report={report} taskEvents={run.taskEvents} t={t} />
 
           {typeof report?.retry_count === 'number' && report.retry_count > 0 && (
             <div className="rounded p-2 space-y-1.5" style={{ background: 'var(--bg)' }}>

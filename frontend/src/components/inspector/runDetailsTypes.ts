@@ -5,6 +5,7 @@ export interface TaskRunData {
   status?: string
   message?: string
   timestamp_ms?: number
+  retry_policy?: RetryPolicyData
 }
 
 export interface FinalReportData {
@@ -21,6 +22,7 @@ export interface FinalReportData {
     status?: string
     missing?: string[]
   }
+  plan_review?: PlanReviewData
   validation?: {
     status?: string
     message?: string
@@ -30,6 +32,30 @@ export interface FinalReportData {
   changed_files?: RunDiffSummaryFile[]
   remaining_risks?: string[]
   next_steps?: string[]
+}
+
+export interface PlanReviewData {
+  status?: string
+  planned_validation_count?: number
+  retry_policy?: RetryPolicyData
+  items?: PlanReviewItemData[]
+}
+
+export interface PlanReviewItemData {
+  id?: string
+  status?: string
+  summary?: string
+  cause?: string
+  next_action?: string
+}
+
+export interface RetryPolicyData {
+  decision?: string
+  cause?: string
+  source_item?: string
+  reason?: string
+  next_action?: string
+  auto_retry_allowed?: boolean
 }
 
 export interface DeliverySummaryData {

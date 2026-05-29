@@ -43,6 +43,23 @@ function assertBuildRunDetails(buildRunDetails) {
     { id: 'ignored', type: 'message', position: 0, data: { summary: 'ignored' } },
     { id: 'task-a', type: 'task.run', thread_id: 'run-a', position: 1, data: { status: 'executing' } },
     {
+      id: 'task-a-retry',
+      type: 'task.run',
+      thread_id: 'run-a',
+      position: 1.5,
+      data: {
+        status: 'validating',
+        retry_policy: {
+          decision: 'retry_validation',
+          cause: 'validation_not_run',
+          source_item: 'validation',
+          reason: 'planned validation did not run and can be retried without changing files',
+          next_action: 'run planned validation command',
+          auto_retry_allowed: true,
+        },
+      },
+    },
+    {
       id: 'report-a',
       type: 'run.report',
       thread_id: 'run-a',
@@ -51,6 +68,39 @@ function assertBuildRunDetails(buildRunDetails) {
         run_id: 'run-a',
         status: 'done',
         summary: 'finished',
+        plan_review: {
+          status: 'review',
+          planned_validation_count: 1,
+          retry_policy: {
+            decision: 'retry_validation',
+            cause: 'validation_not_run',
+            source_item: 'validation',
+            reason: 'planned validation did not run and can be retried without changing files',
+            next_action: 'run planned validation command',
+            auto_retry_allowed: true,
+          },
+          items: [
+            {
+              id: 'validation',
+              status: 'missing',
+              cause: 'validation_not_run',
+              next_action: 'run planned validation command',
+            },
+          ],
+        },
+        validation: {
+          status: 'passed',
+          message: 'retry policy validation completed',
+          results: [
+            {
+              id: 'go-test-short',
+              title: 'Go tests',
+              status: 'passed',
+              command: 'go test -short -count=1 ./...',
+              summary: 'ok',
+            },
+          ],
+        },
         cloud_runner: {
           status: 'not_configured',
           readiness_gate: 'not_configured',
@@ -171,7 +221,7 @@ function assertBuildRunDetails(buildRunDetails) {
         artifact_type: 'validation_evidence',
         status: 'review',
         summary: '1 executed, 1 skipped',
-        executed: [{ id: 'secret-scan', status: 'passed' }],
+        executed: [{ id: 'go-test-short', status: 'passed', source: 'executed', command: 'go test -short -count=1 ./...' }],
         skipped: [{ id: 'frontend-build', status: 'skipped', reason: 'heavy validation disabled' }],
       },
     },
@@ -185,12 +235,20 @@ function assertBuildRunDetails(buildRunDetails) {
   assertEqual(runs[0].latestStatus, 'planning', 'uses task status for task-only run')
   assertEqual(runs[1].runId, 'run-a', 'keeps first run id')
   assertEqual(runs[1].latestStatus, 'done', 'report status overrides task status')
-  assertEqual(runs[1].taskEvents.length, 1, 'collects task events')
+  assertEqual(runs[1].taskEvents.length, 2, 'collects task events')
+  assertEqual(runs[1].taskEvents[1].retry_policy.source_item, 'validation', 'stores retry policy from task event')
   assertEqual(runs[1].report.summary, 'finished', 'stores final report')
+  assertEqual(runs[1].report.plan_review.status, 'review', 'stores plan review')
+  assertEqual(runs[1].report.plan_review.retry_policy.decision, 'retry_validation', 'stores retry policy from final report')
+  assertEqual(runs[1].report.plan_review.retry_policy.auto_retry_allowed, true, 'stores retry policy auto retry flag')
+  assertEqual(runs[1].report.validation.status, 'passed', 'stores final validation status')
+  assertEqual(runs[1].report.validation.results[0].command, 'go test -short -count=1 ./...', 'stores final validation command')
   assertEqual(runs[1].timeline.length, 1, 'stores timeline artifact')
   assertEqual(runs[1].diffSummary[0].path, 'a.go', 'stores diff summary artifact')
   assertEqual(runs[1].unifiedDiff[0].lines[0].text, 'new line', 'stores unified diff artifact')
   assertEqual(runs[1].validationEvidence.status, 'review', 'stores validation evidence artifact')
+  assertEqual(runs[1].validationEvidence.executed[0].source, 'executed', 'stores validation evidence source')
+  assertEqual(runs[1].validationEvidence.executed[0].command, 'go test -short -count=1 ./...', 'stores executed validation command')
   assertEqual(runs[1].validationEvidence.skipped[0].reason, 'heavy validation disabled', 'stores skipped validation evidence')
   assertEqual(runs[1].report.cloud_runner.package_manifest_status, 'dry_run_only', 'stores cloud manifest status')
   assertEqual(runs[1].report.cloud_runner.package_manifest_no_upload, true, 'stores cloud manifest no-upload flag')

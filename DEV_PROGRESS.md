@@ -2,12 +2,12 @@
 
 ## 当前状态
 
-- 当前日期：2026-05-29。
-- 当前阶段：v0.3 后续优化 P3 第五十三轮已完成，下一阶段重心切换为性能、可用性和架构稳定性。
-- 最新完成：`PV03-P3-64A-D`，Release health regression review matrix 已进入 release preflight summary 和前端 Release preflight 展示。
+- 当前日期：2026-05-30。
+- 当前阶段：真实智能体能力提升第九步已完成，策略补跑结果已进入 Run Details 可视化闭环。
+- 最新完成：策略效果可视化与运行明细展示，Run Details 现在能展示 retry policy、补跑来源和最终验证结果。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：没有已规划但未完成的 P3 第五十三轮编号任务；A3/A4/A5 已完成第一轮，真实智能体能力提升已完成任务意图识别第一步。
-- 下一步建议：继续提升真实智能体能力，优先补“失败后下一步建议”和“任务上下文记忆使用效果”的可验证小闭环。
+- 当前剩余：没有本轮已规划但未完成的代码任务；真实智能体能力主线已完成从失败归因、策略决策、策略补跑到 Run Details 可视化的闭环。
+- 下一步建议：进入真实交互验收与易用性收口，优先做一次真实 Web Run Details 策略补跑展示 smoke，确认用户在页面上能看懂“为什么补跑、补跑了什么、最终结果如何”。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -51,6 +51,28 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-30 - 真实智能体能力：策略效果可视化与运行明细展示
+#### Completed
+- 新增 Run Details retry policy 展示组件，集中展示策略决策、失败归因、来源项、是否允许自动重试、策略补跑次数、最终验证状态和下一步动作。
+- 前端类型补齐 `plan_review`、`retry_policy`、计划复盘条目和 task run 上的策略字段，避免后端已经产出的结构化策略在前端被当作未知数据。
+- Run Details 上下文分组新增计划复盘摘要，能在折叠明细里同时看到计划复盘状态、计划验证数量和重试策略决策。
+- 扩展 run-details data smoke，覆盖 task event 中的 retry policy、final report 中的 plan review / retry policy、最终 validation 结果和 validation evidence 的命令来源。
+
+#### Verification
+- `npm run smoke:run-details-data`
+- `npm run build`
+- `npm run lint`
+- `git diff --check`
+- `.\scripts\regression-preflight.ps1`
+
+#### Current position
+- 真实智能体能力第九步完成：策略补跑不再只是后端隐式行为，用户打开 Run Details 就能复盘为什么自动补跑、补跑来源是什么、最终验证是否通过。
+- 当前没有本轮已规划但未完成的代码任务。
+- 下一步建议做真实 Web 展示 smoke：构造或复用带 `retry_policy` 的运行记录，打开 Run Details 验证策略卡片在桌面和窄屏下可读、不卡顿、不遮挡。
+
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；新增 smoke 数据只使用脱敏策略字段和本地验证命令示例。
 
 ### 2026-05-29 - 真实智能体能力：回归任务意图与验证策略
 #### Completed

@@ -39,6 +39,23 @@ export function retrySummaryText(retryCount: number, reportStatus: string | unde
   return t('events.retrySummaryReview').replace('{count}', String(retryCount))
 }
 
+export function retryDecisionLabel(decision: string | undefined, t: Translate) {
+  switch (decision) {
+    case 'retry_validation':
+      return t('events.retryDecisionValidation')
+    case 'manual_review':
+      return t('events.retryDecisionManualReview')
+    case 'replan':
+      return t('events.retryDecisionReplan')
+    default:
+      return decision || t('status.unknown')
+  }
+}
+
+export function booleanText(value: boolean, t: Translate) {
+  return value ? t('common.yes') : t('common.no')
+}
+
 export function evidenceTabOptions(timeline: RunTimelineItem[], files: RunDiffSummaryFile[], diff: RunUnifiedDiffFile[], t: Translate) {
   const options: Array<{ id: EvidenceTabId; label: string }> = []
   if (timeline.length > 0) options.push({ id: 'timeline', label: t('events.timeline') })
@@ -149,6 +166,15 @@ export function runContextGroups(report: FinalReportData | undefined, t: Transla
     labelValue(t('events.fallbackReason'), runnerPlan?.fallback_reason),
   ])
   if (runnerItems.length > 0) groups.push({ label: t('events.runner'), items: runnerItems })
+
+  const review = report.plan_review
+  const retryPolicy = review?.retry_policy
+  const reviewItems = compactStrings([
+    labelValue(t('events.planReview'), review?.status),
+    typeof review?.planned_validation_count === 'number' ? labelValue(t('events.plannedValidation'), String(review.planned_validation_count)) : '',
+    retryPolicy?.decision ? labelValue(t('events.retryPolicy'), retryDecisionLabel(retryPolicy.decision, t)) : '',
+  ])
+  if (reviewItems.length > 0) groups.push({ label: t('events.planReview'), items: reviewItems })
 
   return groups
 }
