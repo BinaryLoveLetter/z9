@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -387,4 +388,148 @@ func TestE2ETaskLifecycle_FailureRecovery(t *testing.T) {
 	}
 
 	assertEventsRunMetadata(t, events, started.RunID, started.RequestID)
+}
+
+func newTestPollRequest() *pollRequest {
+	return &pollRequest{
+		sessionID: "session-understand",
+		requestID: "req-understand",
+		runID:     "run-understand",
+		metadata: map[string]any{
+			"task_intent": map[string]any{
+				"kind":       string(taskIntentDebug),
+				"confidence": "high",
+			},
+			"validation_strategy": validationStrategyPayload(validationStrategy{
+				Intent: string(taskIntentDebug),
+				Checks: []validationRecommendation{{
+					ID:      "go-test-short",
+					Title:   "Go short tests",
+					Command: "go test -short -count=1 ./...",
+					Reason:  "unit",
+				}},
+			}),
+			"execution_loop": map[string]any{
+				"mode":        "change_verify_retry",
+				"max_retries": 1,
+			},
+			"runner_plan": webRunnerPlan{
+				TargetKind:                "local",
+				ExecutionMode:             webRunnerPlanModeLegacyHarness,
+				EnvironmentPackageVersion: 1,
+			},
+		},
+	}
+}
+
+func TestE2EFinalReport_UnderstandabilityDonePassed(t *testing.T) {
+	pr := newTestPollRequest()
+	checklist := release.NewChecklist([]release.Definition{
+		{ID: "go-test-short", Title: "Go short tests", Command: "go test -short -count=1 ./..."},
+	})
+	checklist.SetResult("go-test-short", release.StatusPassed, "ok", time.Millisecond, time.Now(), time.Now())
+
+	evt := webFinalReportEvent(pr, "done", checklist, 0, "")
+	data, _ := evt["data"].(map[string]any)
+
+	summary, _ := data["summary"].(string)
+	if !strings.Contains(summary, "任务已完成") {
+		t.Fatalf("done+passed summary should mention completion: %q", summary)
+	}
+	if !strings.Contains(summary, "验证通过") {
+		t.Fatalf("done+passed summary should mention validation passed: %q", summary)
+	}
+
+	risks, _ := data["remaining_risks"].([]string)
+	if len(risks) > 0 {
+		t.Fatalf("done+passed should have no remaining risks: %v", risks)
+	}
+
+	nextSteps, _ := data["next_steps"].([]string)
+	hasReview := false
+	for _, step := range nextSteps {
+		if strings.Contains(step, "人工复核") || strings.Contains(step, "后续交付") {
+			hasReview = true
+		}
+	}
+	if !hasReview {
+		t.Fatalf("done+passed next_steps should suggest review: %v", nextSteps)
+	}
+}
+
+func TestE2EFinalReport_UnderstandabilityDoneNotRun(t *testing.T) {
+	pr := newTestPollRequest()
+
+	evt := webFinalReportEvent(pr, "done", release.Checklist{}, 0, "")
+	data, _ := evt["data"].(map[string]any)
+
+	summary, _ := data["summary"].(string)
+	if !strings.Contains(summary, "未运行自动验证") {
+		t.Fatalf("done+not_run summary should mention validation not run: %q", summary)
+	}
+
+	risks, _ := data["remaining_risks"].([]string)
+	hasNotRunRisk := false
+	for _, risk := range risks {
+		if strings.Contains(risk, "未运行自动验证") {
+			hasNotRunRisk = true
+		}
+	}
+	if !hasNotRunRisk {
+		t.Fatalf("done+not_run risks should mention validation not run: %v", risks)
+	}
+
+	nextSteps, _ := data["next_steps"].([]string)
+	hasSupplement := false
+	for _, step := range nextSteps {
+		if strings.Contains(step, "补充人工或自动验证") {
+			hasSupplement = true
+		}
+	}
+	if !hasSupplement {
+		t.Fatalf("done+not_run next_steps should suggest supplementing validation: %v", nextSteps)
+	}
+
+	validation, _ := data["validation"].(map[string]any)
+	if validation["status"] != "not_run" {
+		t.Fatalf("done+not_run validation status = %v, want not_run", validation["status"])
+	}
+}
+
+func TestE2EFinalReport_UnderstandabilityFailed(t *testing.T) {
+	pr := newTestPollRequest()
+	checklist := release.NewChecklist([]release.Definition{
+		{ID: "go-test-short", Title: "Go short tests", Command: "go test -short -count=1 ./..."},
+	})
+	checklist.SetResult("go-test-short", release.StatusFailed, "FAIL: TestLogin", time.Millisecond, time.Now(), time.Now())
+
+	evt := webFinalReportEvent(pr, "failed", checklist, 1, "go test failed")
+	data, _ := evt["data"].(map[string]any)
+
+	risks, _ := data["remaining_risks"].([]string)
+	hasFailedRisk := false
+	for _, risk := range risks {
+		if strings.Contains(risk, "存在失败验证项") {
+			hasFailedRisk = true
+		}
+	}
+	if !hasFailedRisk {
+		t.Fatalf("failed risks should mention failed validation: %v", risks)
+	}
+
+	nextSteps, _ := data["next_steps"].([]string)
+	hasFixStep := false
+	for _, step := range nextSteps {
+		if strings.Contains(step, "修复验证项") || strings.Contains(step, "重新运行任务") {
+			hasFixStep = true
+		}
+	}
+	if !hasFixStep {
+		t.Fatalf("failed next_steps should suggest fixing validation: %v", nextSteps)
+	}
+
+	validation, _ := data["validation"].(map[string]any)
+	if validation["status"] != "failed" {
+		t.Fatalf("failed validation status = %v, want failed", validation["status"])
+	}
 }
