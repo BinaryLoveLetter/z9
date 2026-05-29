@@ -6,8 +6,8 @@
 - 当前阶段：v0.3 后续优化 P3 第五十三轮已完成，下一阶段重心切换为性能、可用性和架构稳定性。
 - 最新完成：`PV03-P3-64A-D`，Release health regression review matrix 已进入 release preflight summary 和前端 Release preflight 展示。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：没有已规划但未完成的 P3 第五十三轮编号任务；A2 可继续做真实大仓库浏览 smoke 或 search 轻量索引评估，A3/A4/A5 尚未开始。
-- 下一步建议：先用真实 Web smoke 复核懒加载文件树体感，再进入 A3 会话与事件存储压力测试。
+- 当前剩余：没有已规划但未完成的 P3 第五十三轮编号任务；A2 后端/前端懒加载已完成真实 Web 复核，A3/A4/A5 尚未开始。
+- 下一步建议：进入 A3 会话与事件存储压力测试，验证长期使用后的会话列表、消息加载、事件流和 Run Details 聚合不会拖慢。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -51,6 +51,27 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-29 - A2 真实 Web 懒加载体感复核
+#### Completed
+- 按 A2 收口建议执行嵌入构建后的真实 Web 懒加载 smoke。
+- 重新运行 `npm run build:embed` 和 `go build -o alaric.exe ./cmd/alaric`，确保二进制使用当前前端嵌入资源。
+- 用 `ALARIC_WEB_ADDR=127.0.0.1:19991` 启动临时 `alaric.exe --web`。
+- 使用真实浏览器打开 Web UI，进入工作区面板，确认展开 `internal` 前未显示懒加载子项，展开后出现子项。
+- 浏览器请求记录确认真实 Web 发起 `/api/workspace/tree?path=internal&depth=0`；console error、page error 和 request failure 均为空。
+- 临时 Web 服务已停止，临时 stdout/stderr 日志已删除。
+
+#### Verification
+- `npm run build:embed`
+- `go build -o alaric.exe ./cmd/alaric`
+- Browser smoke：真实 Web 页面加载、工作区面板打开、`internal` 目录懒加载展开、无 console/page/request 错误
+
+#### Current position
+- A2 大仓库 workspace 体验已完成后端懒加载、前端懒加载 UI 和真实 Web 体感复核。
+- 下一步建议进入 A3 会话与事件存储压力测试。
+
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；浏览器 smoke 只访问本地 `127.0.0.1` 临时服务。
 
 ### 2026-05-29 - A2 前端工作区树懒加载接入
 #### Completed
