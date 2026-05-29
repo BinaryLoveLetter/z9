@@ -6,8 +6,8 @@
 - 当前阶段：v0.3 后续优化 P3 第五十三轮已完成，下一阶段重心切换为性能、可用性和架构稳定性。
 - 最新完成：`PV03-P3-64A-D`，Release health regression review matrix 已进入 release preflight summary 和前端 Release preflight 展示。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：没有已规划但未完成的 P3 第五十三轮编号任务；A3 已完成，A4 已完成前端真实交互流畅度验收第一轮，A5 尚未开始。
-- 下一步建议：进入 A5 架构边界稳定性复核，先审查核心模块依赖方向和过大文件，只处理有数据支撑的边界问题。
+- 当前剩余：没有已规划但未完成的 P3 第五十三轮编号任务；A3/A4 已完成，A5 已完成架构边界复核第一轮。
+- 下一步建议：把 A5 边界测试纳入后续常用回归；暂不拆 `internal/app`，只在后续真实功能继续扩大同一文件时小切分。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -51,6 +51,25 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-29 - A5 架构边界稳定性复核第一轮
+#### Completed
+- 进入 A5 架构边界稳定性复核，先用数据确认核心包依赖方向和大文件风险，不做无证据的大拆分。
+- 新增 `internal/architecture/boundary_test.go`，用 `go list -json` 固定 `internal/db`、`internal/provider`、`internal/harness`、`internal/runner`、`internal/agent` 的 direct import 边界。
+- 新增 `docs/ARCHITECTURE_BOUNDARY_REVIEW.md`，记录 A5 当前结论、风险清单、验证入口和下一步建议。
+- 更新 `docs/INDEX.md`，把架构边界复核文档纳入当前计划入口。
+
+#### Verification
+- `go test -count=1 ./internal/architecture`
+- `go test -count=1 ./internal/app ./internal/harness ./internal/runner ./internal/db ./internal/provider`
+
+#### Current position
+- A5 第一轮已完成：当前未发现核心包直接反向依赖 `internal/app`。
+- 已识别但暂缓的大文件风险：`internal/app` 仍是最大 Web 聚合层，`frontend/src/components/inspector/release/ReleaseChecklistPanel.tsx` 仍偏大；当前没有数据证明需要立即大拆。
+- 下一步建议把 `go test -count=1 ./internal/architecture` 纳入常用回归，后续只在真实变更继续扩大同一文件时小切分。
+
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；边界测试只读取 Go package import metadata。
 
 ### 2026-05-29 - A4 前端真实交互流畅度 smoke 与移动端抽屉修复
 #### Completed
