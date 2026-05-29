@@ -15,6 +15,7 @@ export function useComposerSubmit() {
     if (attachments.length === 0 && await runShellCommandMessage(text, { setInput, setRunning, addMessage })) return
 
     setInput('')
+    document.dispatchEvent(new CustomEvent('alaric-focus-input'))
     setRunning(true)
     setStreaming(true)
     addMessage({ id: '', role: 'user', content: text, images: attachments })
