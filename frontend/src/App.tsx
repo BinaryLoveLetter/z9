@@ -79,6 +79,7 @@ function AuthenticatedApp() {
   useKeyboardShortcuts()
 
   return (
+    <ErrorBoundary>
     <>
       <Header />
       <ErrorBoundary>
@@ -113,5 +114,6 @@ function AuthenticatedApp() {
       <AppDialogContainer />
       <OnboardingWizard />
     </>
+    </ErrorBoundary>
   )
 }
