@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-30。
-- 当前阶段：项目优化 Phase 1-3 全部完成。
-- 最新完成：harness 覆盖率 41%→50%、lint 规则收紧、feature flags 审计决策。
-- 最新模块化提交：09fe3fa lint: tighten no-empty and no-unused-vars back to error。
-- 当前剩余：本优化方案无遗留。后续可选方向：v1.2 L（Web UI 打磨）、v1.2 M（VS Code 插件）、v1.2 N（性能基准）。
-- 下一步建议：按需选择 v1.2 方向。
+- 当前阶段：v1.2 L（Web UI 打磨）已完成，M-Q 待执行。
+- 最新完成：v1.2 L — 拖拽文件、输入框重新聚焦、ErrorBoundary 扩大覆盖、滚动加载更多。
+- 最新模块化提交：e877375 feat: scroll-to-top to load more messages。
+- 当前剩余：v1.2 M（VS Code 插件）、N（性能基准）、O（沙箱安全）、P（LSP 诊断）、Q（Dogfooding）。
+- 下一步建议：v1.2 N 性能基准测试。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -51,6 +51,28 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-30 - v1.2 L: Web UI 产品级打磨
+#### Completed
+- 发送消息后输入框自动重新聚焦（`useComposerSubmit.ts` dispatch `alaric-focus-input`）。
+- 拖拽文件到输入区：图片走已有附件流程，文本文件（<500KB）读取内容插入消息，带文件名分隔头和 toast 提示。
+- ErrorBoundary 扩大覆盖：添加 `componentDidCatch` 日志，整个 `AuthenticatedApp` 包裹在 ErrorBoundary 内（包括 Header、StatusBar、TerminalPanel 等）。
+- 消息滚动加载更多：替换原有"显示全部/收起"按钮为 `IntersectionObserver` 驱动的渐进加载，每次滚动到顶部增加 100 条。
+- 会话按日期分组（已在 ROADMAP Batch 1 中实现）。
+- v1.2 计划 L.1（快捷键）之前已完成，L.4（移动端）按决策不做。
+- v1.2 计划状态更新为 "L 已完成，M-Q 待执行"。
+
+#### Verification
+- `npm run lint` — 0 errors, 3 warnings（均为 hooks 相关 warning，非本次引入）
+- `npm run build` — clean
+- `npm run smoke:task-lifecycle` — ok
+- `npm run smoke:run-details` — ok
+
+#### Current position
+- v1.2 L 完成。下一步建议 v1.2 N（性能基准测试）。
+
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-05-30 - 项目优化 Phase 3: 质量加固
 #### Completed
