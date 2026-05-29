@@ -65,8 +65,15 @@ try {
     Invoke-Step "Interaction performance smoke" {
         Push-Location (Join-Path $repoRoot "frontend")
         try {
+            $previousLongTaskThreshold = $env:ALARIC_SMOKE_LONG_TASK_MS
+            $env:ALARIC_SMOKE_LONG_TASK_MS = "400"
             Invoke-NativeCommand "npm" @("run", "smoke:interaction-performance")
         } finally {
+            if ($null -eq $previousLongTaskThreshold) {
+                Remove-Item Env:\ALARIC_SMOKE_LONG_TASK_MS -ErrorAction SilentlyContinue
+            } else {
+                $env:ALARIC_SMOKE_LONG_TASK_MS = $previousLongTaskThreshold
+            }
             Pop-Location
         }
     }

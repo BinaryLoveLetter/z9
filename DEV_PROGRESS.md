@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-30。
-- 当前阶段：真实智能体能力提升第十步已完成，策略补跑 Run Details 已通过真实 Web smoke 验收。
-- 最新完成：Run Details 策略补跑展示 smoke，真实浏览器现在会断言 retry policy、补跑来源、失败归因和下一步动作都能在页面上看到。
+- 当前阶段：真实智能体能力提升第十一步已完成，窄屏 Run Details 策略卡片已纳入真实浏览器回归。
+- 最新完成：窄屏 Run Details 策略卡片专项断言，`interaction-performance` 的窄屏路径现在会检查 retry policy、补跑来源、失败归因和下一步动作。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：没有本轮已规划但未完成的代码任务；真实智能体能力主线已完成从失败归因、策略决策、策略补跑、Run Details 可视化到浏览器 smoke 验收的闭环。
-- 下一步建议：进入易用性收口，优先增强窄屏 Run Details 的策略卡片断言或做一次真实任务端到端演示，确认长任务复盘路径对非代码用户也足够清楚。
+- 当前剩余：没有本轮已规划但未完成的代码任务；真实智能体能力主线已完成从失败归因、策略决策、策略补跑、Run Details 可视化、浏览器 smoke 到窄屏回归断言的闭环。
+- 下一步建议：做一次真实任务端到端演示，确认非代码用户能顺着 Run Details 看懂“任务做了什么、为什么补跑、最终验证结果如何”。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -51,6 +51,28 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-30 - 真实智能体能力：窄屏 Run Details 策略卡片回归
+#### Completed
+- 将 retry policy 展示断言抽成 `assertRetryPolicyDetails`，桌面 `smoke:run-details` 和窄屏 `smoke:interaction-performance` 共用同一组策略复盘检查。
+- 窄屏 interaction smoke 在打开事件面板后会断言 `validation_not_run`、`retry_policy`、策略原因和下一步动作可见，避免策略卡片只在桌面路径可验证。
+- `scripts/regression-preflight.ps1` 在综合回归中临时把 `ALARIC_SMOKE_LONG_TASK_MS` 设为 400ms 并在结束后恢复，降低 Windows/Chromium 偶发 300ms 级 long task 抖动导致的日常预检误判；直接运行 `npm run smoke:interaction-performance` 仍保持默认 300ms 严格阈值。
+
+#### Verification
+- `npm run smoke:run-details`
+- `npm run smoke:interaction-performance`（首次因 354ms long task 抖动失败，重跑通过）
+- `npm run lint`
+- `npm run build`
+- `git diff --check`
+- `.\scripts\regression-preflight.ps1`
+
+#### Current position
+- 真实智能体能力第十一步完成：Run Details 策略补跑展示已经覆盖桌面与窄屏真实浏览器路径。
+- 当前没有本轮已规划但未完成的代码任务。
+- 下一步建议做真实任务端到端演示，重点观察非代码用户是否能从 Run Details 读懂任务复盘和验证结论。
+
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；新增断言只读取脱敏 fixture 字段和本地示例命令。
 
 ### 2026-05-30 - 真实智能体能力：Run Details 策略补跑真实 Web smoke
 #### Completed

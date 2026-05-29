@@ -420,6 +420,9 @@ async function runInteractionPerformanceViewport(browser, viewport) {
       }
       await expectVisibleText(page, 'smoke final report')
       await expectVisibleText(page, 'Cloud manifest')
+      if (viewport.name === 'narrow') {
+        await assertRetryPolicyDetails(page)
+      }
     })
 
     const taskEntries = await page.evaluate(() => Array.isArray(window.__alaricLongTasks) ? window.__alaricLongTasks : [])
@@ -640,10 +643,7 @@ async function assertRunDetails(page) {
   await expectVisibleText(page, '自动重试')
   await expectVisibleText(page, '重试后仍需修复失败验证项')
   await expectVisibleText(page, '阻断原因')
-  await expectVisibleText(page, 'validation_not_run')
-  await expectVisibleText(page, 'retry_policy')
-  await expectVisibleText(page, 'planned validation did not run and can be retried without changing files')
-  await expectVisibleText(page, 'run planned validation command')
+  await assertRetryPolicyDetails(page)
   await expectVisibleText(page, 'validation failed')
   await expectVisibleText(page, 'timeline, diff_summary')
   await expectVisibleText(page, 'runner_execution_not_enabled')
@@ -671,6 +671,13 @@ async function assertRunDetails(page) {
   await expectVisibleText(page, 'smoke fixture skeleton')
   await page.getByRole('button', { name: '本次 Diff' }).last().click({ timeout: 10000 })
   await expectVisibleText(page, 'new smoke line')
+}
+
+async function assertRetryPolicyDetails(page) {
+  await expectVisibleText(page, 'validation_not_run')
+  await expectVisibleText(page, 'retry_policy')
+  await expectVisibleText(page, 'planned validation did not run and can be retried without changing files')
+  await expectVisibleText(page, 'run planned validation command')
 }
 
 async function assertReleaseLocalRunnerSmoke(page) {
