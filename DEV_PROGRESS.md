@@ -6,9 +6,9 @@
 - 当前阶段：v0.3 后续优化 P3 第五十三轮已完成，下一阶段重心切换为性能、可用性和架构稳定性。
 - 最新完成：`PV03-P3-64A-D`，Release health regression review matrix 已进入 release preflight summary 和前端 Release preflight 展示。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：没有已规划但未完成的 P3 第五十三轮编号任务；A2 大仓库体验、A3 会话事件压力、A4 前端交互流畅度和 A5 架构边界复核是下一阶段主线。
-- 下一步建议：进入 `docs/PERFORMANCE_ARCHITECTURE_NEXT_STAGE_PLAN.md` 的 A2 大仓库工作区体验优化，优先补真实 `/api/workspace/tree` 与 `/api/workspace/search` 的大目录性能用例。
-- 最新性能基线：`.\scripts\perf-baseline.ps1` 已可一键复跑 Go benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
+- 当前剩余：没有已规划但未完成的 P3 第五十三轮编号任务；A2 大仓库体验还可继续优化分配与 search 扫描路径，A3/A4/A5 尚未开始。
+- 下一步建议：继续 A2，优先降低 `/api/workspace/tree` 大目录响应构造分配，并评估 `/api/workspace/search` 未命中文件的读取成本。
+- 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
 
@@ -51,6 +51,27 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-29 - A2 大仓库 workspace handler 基线
+#### Completed
+- 继续推进性能与架构稳定性主线的 A2 大仓库工作区体验优化。
+- 优化 `webWorkspaceEntries`：目录项排序前缓存 `DirEntry.Info()` 结果，避免 sort comparator 在大目录下反复 stat 文件。
+- 优化 `webWorkspaceSearchFiles`：读取文件后先做整文件命中预筛，未命中时不再进入脱敏和逐行拆分路径。
+- 新增真实 handler benchmark：`BenchmarkHandleWorkspaceTreeLargeDirectory` 与 `BenchmarkHandleWorkspaceSearchLargeWorkspace`，覆盖 `/api/workspace/tree` 大目录响应和 `/api/workspace/search` 大工作区扫描。
+- 扩展 `scripts/perf-baseline.ps1`，把 `internal/app` benchmark 纳入性能基线入口。
+- 更新 `docs/PERFORMANCE_BASELINE_CURRENT.md`，记录真实 workspace tree/search handler 当前本机基线。
+
+#### Verification
+- `go test -count=1 ./internal/app -run "TestHandleWorkspace(Tree|Search|File|Open|Save)|TestHandleGitDiffEndpoint"`
+- `go test -run '^$' -bench 'BenchmarkHandleWorkspace(Tree|Search)' -benchmem ./internal/app`
+- `.\scripts\perf-baseline.ps1`
+
+#### Current position
+- A2 已完成第一步：真实 workspace handler 已有可复跑性能基线。
+- 当前观察：tree 大目录约 13ms/op、5.3MB/op；search 大工作区约 47ms/op、1.2MB/op。下一步应继续压缩 tree 响应构造分配，并评估 search 未命中文件的读取成本。
+
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；测试 fixture 只使用普通文本和脱敏安全断言。
 
 ### 2026-05-29 - A1 性能基线仪表盘第一版
 #### Completed

@@ -408,6 +408,34 @@ func TestHandleWorkspaceSearchReturnsSafeMatches(t *testing.T) {
 	}
 }
 
+func TestHandleWorkspaceSearchLargeWorkspaceStopsAtScanLimit(t *testing.T) {
+	dir := t.TempDir()
+	for i := 0; i < webWorkspaceSearchFileLimit+40; i++ {
+		name := fmt.Sprintf("file-%04d.txt", i)
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("plain content\n"), 0600); err != nil {
+			t.Fatalf("write %s: %v", name, err)
+		}
+	}
+	if err := os.WriteFile(filepath.Join(dir, "zz-target.txt"), []byte("late needle\n"), 0600); err != nil {
+		t.Fatalf("write target: %v", err)
+	}
+	srv := &webServer{app: &App{CommandServices: &commands.ServiceContext{WorkingDir: dir}}}
+
+	req := httptest.NewRequest(http.MethodGet, "/api/workspace/search?q=needle", nil)
+	rr := httptest.NewRecorder()
+	srv.handleWorkspaceSearch(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+	var got webWorkspaceSearch
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode search: %v", err)
+	}
+	if !got.OK || !got.Truncated || got.Scanned != webWorkspaceSearchFileLimit || got.Count != 0 {
+		t.Fatalf("expected search to stop at scan limit before late target: %#v", got)
+	}
+}
+
 func TestHandleWorkspaceOpenUsesSafeEditorLaunch(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "safe.txt"), []byte("hello\n"), 0600); err != nil {
@@ -458,6 +486,78 @@ func TestHandleWorkspaceOpenUsesSafeEditorLaunch(t *testing.T) {
 	srv.handleWorkspaceOpen(escapeRR, escapeReq)
 	if escapeRR.Code != http.StatusBadRequest {
 		t.Fatalf("expected path escape to be rejected, got %d", escapeRR.Code)
+	}
+}
+
+func BenchmarkHandleWorkspaceTreeLargeDirectory(b *testing.B) {
+	dir := b.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "README.md"), []byte("readme\n"), 0600); err != nil {
+		b.Fatalf("write readme: %v", err)
+	}
+	for i := 0; i < 2000; i++ {
+		name := fmt.Sprintf("file-%04d.go", i)
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("package main\n"), 0600); err != nil {
+			b.Fatalf("write %s: %v", name, err)
+		}
+	}
+	for _, name := range []string{"cmd", "docs", "internal"} {
+		subdir := filepath.Join(dir, name)
+		if err := os.Mkdir(subdir, 0700); err != nil {
+			b.Fatalf("mkdir %s: %v", name, err)
+		}
+		for i := 0; i < 120; i++ {
+			child := fmt.Sprintf("child-%04d.go", i)
+			if err := os.WriteFile(filepath.Join(subdir, child), []byte("package main\n"), 0600); err != nil {
+				b.Fatalf("write %s/%s: %v", name, child, err)
+			}
+		}
+	}
+	srv := &webServer{app: &App{CommandServices: &commands.ServiceContext{WorkingDir: dir}}}
+
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		req := httptest.NewRequest(http.MethodGet, "/api/workspace/tree", nil)
+		rr := httptest.NewRecorder()
+		srv.handleWorkspaceTree(rr, req)
+		if rr.Code != http.StatusOK {
+			b.Fatalf("unexpected status: %d", rr.Code)
+		}
+	}
+}
+
+func BenchmarkHandleWorkspaceSearchLargeWorkspace(b *testing.B) {
+	dir := b.TempDir()
+	for i := 0; i < 360; i++ {
+		body := "plain content\n"
+		if i%40 == 0 {
+			body = "needle in file\nplain content\n"
+		}
+		name := fmt.Sprintf("file-%04d.txt", i)
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0600); err != nil {
+			b.Fatalf("write %s: %v", name, err)
+		}
+	}
+	if err := os.Mkdir(filepath.Join(dir, "node_modules"), 0700); err != nil {
+		b.Fatalf("mkdir node_modules: %v", err)
+	}
+	for i := 0; i < 100; i++ {
+		name := fmt.Sprintf("ignored-%04d.txt", i)
+		if err := os.WriteFile(filepath.Join(dir, "node_modules", name), []byte("needle ignored\n"), 0600); err != nil {
+			b.Fatalf("write ignored %s: %v", name, err)
+		}
+	}
+	srv := &webServer{app: &App{CommandServices: &commands.ServiceContext{WorkingDir: dir}}}
+
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		req := httptest.NewRequest(http.MethodGet, "/api/workspace/search?q=needle", nil)
+		rr := httptest.NewRecorder()
+		srv.handleWorkspaceSearch(rr, req)
+		if rr.Code != http.StatusOK {
+			b.Fatalf("unexpected status: %d", rr.Code)
+		}
 	}
 }
 
