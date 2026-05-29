@@ -6,8 +6,8 @@
 - 当前阶段：v0.3 后续优化 P3 第五十三轮已完成，下一阶段重心切换为性能、可用性和架构稳定性。
 - 最新完成：`PV03-P3-64A-D`，Release health regression review matrix 已进入 release preflight summary 和前端 Release preflight 展示。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：没有已规划但未完成的 P3 第五十三轮编号任务；A3/A4 已完成，A5 已完成架构边界复核第一轮。
-- 下一步建议：把 A5 边界测试纳入后续常用回归；暂不拆 `internal/app`，只在后续真实功能继续扩大同一文件时小切分。
+- 当前剩余：没有已规划但未完成的 P3 第五十三轮编号任务；A3/A4/A5 已完成第一轮，常用综合回归入口已补齐。
+- 下一步建议：进入真实智能体能力提升阶段，优先从任务规划质量、工具调用稳定性、失败恢复和上下文记忆效果做小步验证。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -51,6 +51,25 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-29 - 性能与架构常用综合回归入口
+#### Completed
+- 继续推进 A5 后续收口，把架构边界、核心 Go 包、前端 lint、Run Details、工作区懒加载和交互性能 smoke 固化为一条常用回归命令。
+- 新增 `scripts/regression-preflight.ps1`，按固定顺序执行 `go test -count=1 ./internal/architecture`、核心包测试、前端 lint 和关键 smoke。
+- 回归脚本显式检查 `go` / `npm` 等原生命令的 `$LASTEXITCODE`，避免 PowerShell 下命令失败但脚本仍返回成功。
+- `smoke:interaction-performance` 的 long task 阈值改为默认 300ms，并支持 `ALARIC_SMOKE_LONG_TASK_MS` 覆盖，降低常用回归对浏览器启动瞬时抖动的误判。
+- 更新 `README.md`，补充 `.\scripts\regression-preflight.ps1` 作为性能与架构稳定性常用回归入口。
+
+#### Verification
+- `.\scripts\regression-preflight.ps1`
+
+#### Current position
+- A3/A4/A5 的关键工程稳定性检查已有一条可复跑入口。
+- 本轮回归通过：架构边界、核心 Go 包、前端 lint、Run Details data、workspace lazy tree、interaction performance 全部通过。
+- 下一步建议转向真实智能体能力提升，不再继续堆同类工程门禁。
+
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；综合回归只运行本地测试和脱敏 fixture smoke。
 
 ### 2026-05-29 - A5 架构边界稳定性复核第一轮
 #### Completed

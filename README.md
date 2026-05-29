@@ -88,6 +88,12 @@ npm run build:embed
 .\scripts\perf-baseline.ps1
 ```
 
+性能与架构稳定性常用回归可用以下命令复跑，覆盖架构边界、核心 Go 包、前端 lint、Run Details、工作区懒加载和交互性能 smoke：
+
+```powershell
+.\scripts\regression-preflight.ps1
+```
+
 ## Security Notes
 
 - Keep real API keys, tokens, passwords, and bearer values out of repository files.

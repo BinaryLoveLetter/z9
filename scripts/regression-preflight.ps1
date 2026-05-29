@@ -1,0 +1,78 @@
+$ErrorActionPreference = "Stop"
+
+function Invoke-Step {
+    param(
+        [string]$Name,
+        [scriptblock]$Command
+    )
+
+    Write-Host ""
+    Write-Host "==> $Name"
+    & $Command
+}
+
+function Invoke-NativeCommand {
+    param(
+        [string]$FilePath,
+        [string[]]$Arguments
+    )
+
+    & $FilePath @Arguments
+    if ($LASTEXITCODE -ne 0) {
+        throw "$FilePath $($Arguments -join ' ') failed with exit code $LASTEXITCODE"
+    }
+}
+
+$repoRoot = Resolve-Path (Join-Path $PSScriptRoot "..")
+
+Push-Location $repoRoot
+try {
+    Invoke-Step "Go architecture boundary" {
+        Invoke-NativeCommand "go" @("test", "-count=1", "./internal/architecture")
+    }
+
+    Invoke-Step "Go core packages" {
+        Invoke-NativeCommand "go" @("test", "-count=1", "./internal/app", "./internal/harness", "./internal/runner", "./internal/db", "./internal/provider")
+    }
+
+    Invoke-Step "Frontend lint" {
+        Push-Location (Join-Path $repoRoot "frontend")
+        try {
+            Invoke-NativeCommand "npm" @("run", "lint")
+        } finally {
+            Pop-Location
+        }
+    }
+
+    Invoke-Step "Run Details data smoke" {
+        Push-Location (Join-Path $repoRoot "frontend")
+        try {
+            Invoke-NativeCommand "npm" @("run", "smoke:run-details-data")
+        } finally {
+            Pop-Location
+        }
+    }
+
+    Invoke-Step "Workspace lazy tree smoke" {
+        Push-Location (Join-Path $repoRoot "frontend")
+        try {
+            Invoke-NativeCommand "npm" @("run", "smoke:workspace-lazy-tree")
+        } finally {
+            Pop-Location
+        }
+    }
+
+    Invoke-Step "Interaction performance smoke" {
+        Push-Location (Join-Path $repoRoot "frontend")
+        try {
+            Invoke-NativeCommand "npm" @("run", "smoke:interaction-performance")
+        } finally {
+            Pop-Location
+        }
+    }
+
+    Write-Host ""
+    Write-Host "regression-preflight:ok"
+} finally {
+    Pop-Location
+}

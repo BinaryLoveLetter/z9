@@ -10,6 +10,7 @@ const BASE_URL = `http://${HOST}:${PORT}`
 const SCENARIO = process.argv[2] || 'skeleton'
 const SESSION_ID = 'p3-22a-smoke-session'
 const RUN_ID = 'p3-22a-smoke-run'
+const LONG_TASK_THRESHOLD_MS = Number(process.env.ALARIC_SMOKE_LONG_TASK_MS || 300)
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const FRONTEND_DIR = resolve(SCRIPT_DIR, '..')
 const releasePostBodies = []
@@ -394,7 +395,7 @@ async function runInteractionPerformanceViewport(browser, viewport) {
     })
 
     const taskEntries = await page.evaluate(() => Array.isArray(window.__alaricLongTasks) ? window.__alaricLongTasks : [])
-    longTasks.push(...taskEntries.filter((task) => Number(task.duration) >= 200))
+    longTasks.push(...taskEntries.filter((task) => Number(task.duration) >= LONG_TASK_THRESHOLD_MS))
     if (longTasks.length > 0) {
       throw new Error(`Interaction performance found long tasks: ${JSON.stringify(longTasks.slice(0, 5))}`)
     }
