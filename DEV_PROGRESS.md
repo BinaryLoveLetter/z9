@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-30。
-- 当前阶段：已完成 B1+B2+B3，主线继续 B4-B5。
-- 最新完成：B3 失败恢复演示——覆盖 runner_mode_changed/manual_review、plan_quality_incomplete/replan 高风险策略阻断、retry policy 验证放行、高风险 next_action 指引流转。
+- 当前阶段：已完成 B1-B4，主线继续 B5。
+- 最新完成：B4 非代码用户验收清单——`docs/REAL_TASK_E2E_ACCEPTANCE.md` 手工验收指南。
 - 最新模块化提交：c790509 refactor: split health inspector panel。
-- 当前剩余：B4 非代码用户验收清单、B5 可选真实 provider 验收。
-- 下一步建议：B4 非代码用户验收清单——新增手工验收清单文档。
+- 当前剩余：B5 可选真实 provider 验收。
+- 下一步建议：B5 按需执行——有真实 key 时跑低风险任务，无 key 时跳过。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -51,6 +51,23 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-30 - B4 非代码用户验收清单
+#### Completed
+- 新增 `docs/REAL_TASK_E2E_ACCEPTANCE.md`，手工验收清单覆盖 6 个步骤：启动应用、发起任务、查看进度、查看最终报告、查看 Run Details、导出审计包。
+- 每步描述用户在页面上应看到的内容，不涉及源码或内部实现。
+- 包含窄屏注意事项和失败记录指南（截图、run id、复跑命令、控制台错误）。
+- 明确不在范围：真实 provider E2E、移动端 App、API key 管理。
+
+#### Verification
+- 文档自审：无源码细节、无 API key、无内部实现描述。
+
+#### Current position
+- B4 完成：非代码用户有可执行的验收路径。
+- 下一步 B5：可选真实 provider 验收，按需执行。
+
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-05-30 - B3 真实任务失败恢复演示
 #### Completed
