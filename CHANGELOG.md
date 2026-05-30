@@ -2,6 +2,17 @@
 
 All notable changes to Alaric will be documented in this file.
 
+## [0.5.1] - 2026-05-30
+
+### Added
+- Task duration panel in Run Details: horizontal bar chart showing each timeline step's duration, percentage, and color-coded progress bar
+- Duration helpers: computeDurationSteps, formatDuration (ms/s/m)
+- Frontend test round 3: runDetailsHelpers (44 tests), storage utils (17 tests), duration panel (12 tests)
+- Total frontend tests: 175 across 9 suites
+
+### Fixed
+- Removed unused remainingText import in runDetailsHelpers test
+
 ## [0.5.0] - 2026-05-30
 
 ### Added
