@@ -95,6 +95,12 @@ func BuiltinTools(workingDir string) []Tool {
 		NewGitSmartPushTool(workingDir),
 		NewGitSmartPullTool(workingDir),
 		NewGitConflictResolverTool(workingDir),
+		// 测试优化工具
+		NewTestCoverageTool(workingDir),
+		NewTestSmartGenerateTool(workingDir),
+		NewTestRunTool(workingDir),
+		NewTestReportTool(workingDir),
+		NewTestQualityTool(workingDir),
 	}
 }
 

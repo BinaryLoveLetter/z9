@@ -793,6 +793,72 @@ Important:
 - Supports ours/theirs strategies
 - Auto-resolves when possible
 - Provides resolution status`,
+
+	// 测试优化工具
+	"test_coverage": `Analyze test coverage.
+
+Use this tool to:
+- Analyze code coverage
+- Find uncovered code
+- Generate coverage report
+- Track coverage trends
+
+Important:
+- Returns detailed coverage
+- Supports multiple languages
+- Provides coverage suggestions`,
+
+	"test_smart_generate": `Smart test generation.
+
+Use this tool to:
+- Generate tests from function signatures
+- Generate boundary tests
+- Generate error handling tests
+- Support multiple test types
+
+Important:
+- Analyzes code structure
+- Generates comprehensive tests
+- Supports multiple languages`,
+
+	"test_run": `Run tests with smart detection.
+
+Use this tool to:
+- Run tests automatically
+- Detect test framework
+- Collect test results
+- Generate test reports
+
+Important:
+- Supports multiple frameworks
+- Returns detailed results
+- Provides test status`,
+
+	"test_report": `Generate test reports.
+
+Use this tool to:
+- Generate test reports
+- Support multiple formats
+- Include coverage data
+- Track test trends
+
+Important:
+- Supports text, JSON, HTML
+- Includes detailed metrics
+- Provides test summary`,
+
+	"test_quality": `Evaluate test quality.
+
+Use this tool to:
+- Evaluate test quality
+- Score test coverage
+- Provide improvement suggestions
+- Track quality trends
+
+Important:
+- Returns quality score
+- Provides suggestions
+- Supports multiple metrics`,
 }
 
 // GetToolDescription 获取工具的详细描述
