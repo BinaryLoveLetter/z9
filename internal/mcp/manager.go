@@ -41,10 +41,20 @@ type Status struct {
 	Connected     int            `json:"connected"`
 }
 
+// MCPClient is the common interface for MCP clients (stdio and HTTP).
+type MCPClient interface {
+	CallTool(ctx context.Context, name string, arguments map[string]any) (*CallToolResult, error)
+	GetServerInfo() *ServerInfo
+	Tools() []ToolDef
+	Resources() []Resource
+	Prompts() []Prompt
+	Close() error
+}
+
 type managedServer struct {
 	name      string
 	config    config.MCPServerConfig
-	client    *Client
+	client    MCPClient
 	tools     []tools.Tool
 	resources []Resource
 	prompts   []Prompt
@@ -97,6 +107,40 @@ func (m *Manager) addServer(ctx context.Context, name string, cfg config.MCPServ
 	if !enabled {
 		return
 	}
+	// StreamableHTTP transport: URL takes precedence
+	if url := strings.TrimSpace(cfg.URL); url != "" {
+		ms.status.Command = url
+		httpClient := NewStreamableHTTPClient(name, url, cfg.Headers)
+		if err := httpClient.Connect(ctx); err != nil {
+			ms.status.LastError = err.Error()
+			return
+		}
+		ms.client = httpClient
+		ms.startedAt = time.Now()
+		ms.status.StartedAt = ms.startedAt
+		ms.status.Connected = true
+		if info := httpClient.ServerInfo(); info != nil {
+			ms.status.ServerName = info.Name
+			ms.status.Version = info.Version
+		}
+		for _, def := range httpClient.Tools() {
+			tool := newRemoteTool(name, httpClient, def)
+			ms.tools = append(ms.tools, tool)
+		}
+		ms.status.ToolCount = len(ms.tools)
+		ms.resources = append([]Resource(nil), httpClient.Resources()...)
+		ms.prompts = append([]Prompt(nil), httpClient.Prompts()...)
+		ms.status.ResourceCount = len(ms.resources)
+		ms.status.PromptCount = len(ms.prompts)
+		m.mu.Lock()
+		m.tools = append(m.tools, ms.tools...)
+		m.resources = append(m.resources, ms.resources...)
+		m.prompts = append(m.prompts, ms.prompts...)
+		m.mu.Unlock()
+		return
+	}
+
+	// Stdio transport (default)
 	if strings.TrimSpace(cfg.Command) == "" {
 		ms.status.LastError = "command is empty"
 		return
@@ -234,12 +278,12 @@ func (m *Manager) Close() error {
 
 type remoteTool struct {
 	server string
-	client *Client
+	client MCPClient
 	def    tools.ToolDef
 	remote string
 }
 
-func newRemoteTool(server string, client *Client, def ToolDef) tools.Tool {
+func newRemoteTool(server string, client MCPClient, def ToolDef) tools.Tool {
 	return &remoteTool{
 		server: server,
 		client: client,
