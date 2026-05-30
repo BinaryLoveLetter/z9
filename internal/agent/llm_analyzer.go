@@ -44,8 +44,29 @@ func (a *LLMAnalyzer) AnalyzeTasks(ctx context.Context, prompts []string) ([]Tas
 	}
 
 	// Build prompt for LLM
-	systemPrompt := `You are a task analyzer for parallel code execution. Your job is to analyze task prompts and determine:
+	systemPrompt := `You are a task analyzer for a Go + React project called Alaric.
 
+Project Structure:
+- cmd/ - Go entry points (main.go)
+- internal/ - Go backend code
+  - internal/app/ - Web handlers
+  - internal/agent/ - Agent system
+  - internal/config/ - Configuration
+  - internal/db/ - Database
+  - internal/git/ - Git operations
+  - internal/harness/ - Conversation harness
+  - internal/mcp/ - MCP protocol
+  - internal/provider/ - LLM providers
+  - internal/worktree/ - Git worktrees
+- frontend/src/ - React frontend
+  - frontend/src/components/ - React components
+    - frontend/src/components/chat/ - Chat UI
+    - frontend/src/components/inspector/ - Inspector panels
+    - frontend/src/components/layout/ - Layout components
+  - frontend/src/store/ - State management
+  - frontend/src/services/ - API services
+
+Your job is to analyze task prompts and determine:
 1. Which files each task will likely modify
 2. Dependencies between tasks (if task B depends on task A's output)
 3. Complexity level (low/medium/high)
@@ -55,7 +76,7 @@ You must respond with valid JSON in this exact format:
   "analyses": [
     {
       "task_id": "task-0",
-      "files": ["file1.go", "file2.go"],
+      "files": ["file1.go", "file2.tsx"],
       "dependencies": [],
       "complexity": "medium",
       "reasoning": "This task modifies login-related files"
@@ -65,17 +86,32 @@ You must respond with valid JSON in this exact format:
 
 Rules:
 - task_id should be "task-0", "task-1", etc. matching the input order
-- files should be actual file paths from the project
+- files should be actual file paths from the project (use the project structure above)
 - dependencies should reference other task_ids if output depends on them
-- complexity: "low" (simple fix), "medium" (new feature), "high" (refactor/architecture)
+- complexity: "low" (simple fix, <10 lines), "medium" (new feature, 10-100 lines), "high" (refactor/architecture, >100 lines)
 - Be conservative: only list files you're confident about
-- If unsure about a file, don't include it`
+- If unsure about a file, don't include it
+- Look for keywords in the task prompt to identify relevant files:
+  - "login", "auth" → frontend/src/components/auth/, internal/auth/
+  - "user", "profile" → frontend/src/components/user/, internal/user/
+  - "database", "db" → internal/db/, internal/models/
+  - "api", "handler" → internal/app/
+  - "test" → *_test.go, *.test.ts
+  - "ui", "style" → frontend/src/components/, *.css
+  - "config", "settings" → internal/config/, .alaric.toml`
 
 	userPrompt := fmt.Sprintf(`Project files:
 %s
 
 Tasks to analyze:
 %s
+
+Example analysis:
+Task: "修复登录页面 bug"
+Response: {"task_id": "task-0", "files": ["frontend/src/components/auth/Login.tsx", "internal/app/web_auth.go"], "dependencies": [], "complexity": "medium", "reasoning": "Login bug likely involves frontend component and backend handler"}
+
+Task: "添加用户头像上传"
+Response: {"task_id": "task-1", "files": ["frontend/src/components/user/Profile.tsx", "internal/app/web_user.go", "internal/storage/uploads.go"], "dependencies": [], "complexity": "medium", "reasoning": "Avatar upload requires frontend UI, backend handler, and storage logic"}
 
 Analyze these tasks and return the JSON response.`, fileList, formatTasks(prompts))
 
