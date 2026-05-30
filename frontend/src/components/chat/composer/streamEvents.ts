@@ -397,7 +397,7 @@ export function createStreamEventHandler({ addMessage, setStreaming, setRunning,
         addMessage({
           id: '',
           role: 'system',
-          content: allowed ? `权限已允许（${status}）` : `权限已拒绝或取消（${status}）`,
+          content: allowed ? `${i18n('stream.permissionApproved')}（${status}）` : `${i18n('stream.permissionDenied')}（${status}）`,
         })
         break
       }
