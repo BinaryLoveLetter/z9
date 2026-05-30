@@ -1006,6 +1006,59 @@ Important:
 - Returns matching errors
 - Shows error details
 - Provides suggestions`,
+
+	// 工作流工具
+	"workflow_run": `Run a workflow template.
+
+Use this tool to:
+- Run predefined workflows
+- Execute multiple steps
+- Automate common tasks
+- Support custom args
+
+Important:
+- Requires template name
+- Executes all steps
+- Returns execution result`,
+
+	"workflow_list": `List all workflow templates.
+
+Use this tool to:
+- List available workflows
+- Show workflow descriptions
+- Display step counts
+- Show workflow tags
+
+Important:
+- Returns workflow list
+- Shows descriptions
+- Provides tags`,
+
+	"workflow_search": `Search workflow templates.
+
+Use this tool to:
+- Search workflows by keyword
+- Find matching workflows
+- Show workflow details
+- Support tag search
+
+Important:
+- Returns matching workflows
+- Shows descriptions
+- Provides tags`,
+
+	"workflow_info": `Get workflow template info.
+
+Use this tool to:
+- Get workflow details
+- Show workflow steps
+- Display workflow tags
+- Show workflow description
+
+Important:
+- Returns workflow details
+- Shows all steps
+- Provides description`,
 }
 
 // GetToolDescription 获取工具的详细描述

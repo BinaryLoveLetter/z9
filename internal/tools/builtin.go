@@ -116,6 +116,11 @@ func BuiltinTools(workingDir string) []Tool {
 		NewErrorHandlerTool(workingDir),
 		NewErrorListTool(workingDir),
 		NewErrorSearchTool(workingDir),
+		// 工作流工具
+		NewWorkflowRunTool(workingDir),
+		NewWorkflowListTool(workingDir),
+		NewWorkflowSearchTool(workingDir),
+		NewWorkflowInfoTool(workingDir),
 	}
 }
 
