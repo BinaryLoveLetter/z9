@@ -16,7 +16,11 @@ import {
   validationCountsSummary,
   computeDurationSteps,
   formatDuration,
+  buildDeliverySummary,
+  remainingText,
+  runContextGroups,
 } from './runDetailsHelpers'
+import type { FinalReportData } from './runDetailsTypes'
 import type { Translate } from './runDetailsTypes'
 
 // Simple passthrough translate function for testing
@@ -333,5 +337,105 @@ describe('evidenceTabOptions with duration', () => {
       [], [], t,
     )
     expect(tabs.some((tab) => tab.id === 'duration')).toBe(false)
+  })
+})
+
+describe('remainingText', () => {
+  it('replaces {count} placeholder', () => {
+    const mockT = () => '{count} items remaining'
+    expect(remainingText(5, 'key' as any, mockT)).toBe('5 items remaining')
+  })
+
+  it('prepends count when no placeholder', () => {
+    const mockT = () => 'items remaining'
+    expect(remainingText(5, 'key' as any, mockT)).toBe('5 items remaining')
+  })
+})
+
+describe('buildDeliverySummary', () => {
+  it('returns null for undefined report', () => {
+    expect(buildDeliverySummary(undefined, undefined, t)).toBeNull()
+  })
+
+  it('returns ready for done + passed validation', () => {
+    const report: FinalReportData = {
+      status: 'done',
+      validation: { status: 'passed', counts: { passed: 2, failed: 0 }, results: [] },
+    }
+    const summary = buildDeliverySummary(report, undefined, t)
+    expect(summary?.overall_status).toBe('ready')
+  })
+
+  it('returns blocked for failed validation', () => {
+    const report: FinalReportData = {
+      status: 'done',
+      validation: { status: 'failed', counts: { passed: 1, failed: 1 }, results: [] },
+    }
+    const summary = buildDeliverySummary(report, undefined, t)
+    expect(summary?.overall_status).toBe('blocked')
+  })
+
+  it('returns blocked for failed report', () => {
+    const report: FinalReportData = { status: 'failed' }
+    const summary = buildDeliverySummary(report, undefined, t)
+    expect(summary?.overall_status).toBe('blocked')
+  })
+
+  it('returns review for not_run validation', () => {
+    const report: FinalReportData = {
+      status: 'done',
+      validation: { status: 'not_run', counts: {}, results: [] },
+    }
+    const summary = buildDeliverySummary(report, undefined, t)
+    expect(summary?.overall_status).toBe('review')
+  })
+
+  it('includes diff file count from diffSummary', () => {
+    const report: FinalReportData = { status: 'done', validation: { status: 'passed' } }
+    const summary = buildDeliverySummary(report, [{ path: 'a.go', kind: 'modified' }], t)
+    expect(summary?.diff_files).toBe(1)
+  })
+})
+
+describe('runContextGroups', () => {
+  it('returns empty for undefined report', () => {
+    expect(runContextGroups(undefined, t)).toEqual([])
+  })
+
+  it('includes capability group when present', () => {
+    const report: FinalReportData = {
+      status: 'done',
+      capability_status: { github: 'available', vision: 'unavailable' },
+    }
+    const groups = runContextGroups(report, t)
+    const capGroup = groups.find((g) => g.label === 'events.capability')
+    expect(capGroup).toBeTruthy()
+    expect(capGroup!.items.length).toBeGreaterThan(0)
+  })
+
+  it('includes runner group when runner_plan present', () => {
+    const report: FinalReportData = {
+      status: 'done',
+      runner_plan: { execution_mode: 'legacy_harness', target_kind: 'local' },
+    }
+    const groups = runContextGroups(report, t)
+    const runnerGroup = groups.find((g) => g.label === 'events.runner')
+    expect(runnerGroup).toBeTruthy()
+  })
+
+  it('includes plan review group when plan_review present', () => {
+    const report: FinalReportData = {
+      status: 'done',
+      plan_review: { status: 'aligned', planned_validation_count: 2 },
+    }
+    const groups = runContextGroups(report, t)
+    const reviewGroup = groups.find((g) => g.label === 'events.planReview')
+    expect(reviewGroup).toBeTruthy()
+  })
+
+  it('returns empty for report with no context data', () => {
+    const report: FinalReportData = { status: 'done' }
+    const groups = runContextGroups(report, t)
+    expect(groups).toHaveLength(0)
   })
 })
