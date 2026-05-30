@@ -101,6 +101,12 @@ func BuiltinTools(workingDir string) []Tool {
 		NewTestRunTool(workingDir),
 		NewTestReportTool(workingDir),
 		NewTestQualityTool(workingDir),
+		// 安全扫描工具
+		NewSecretScanTool(workingDir),
+		NewSQLInjectionTool(workingDir),
+		NewXSSDetectionTool(workingDir),
+		NewPathTraversalTool(workingDir),
+		NewCommandInjectionTool(workingDir),
 	}
 }
 

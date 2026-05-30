@@ -859,6 +859,72 @@ Important:
 - Returns quality score
 - Provides suggestions
 - Supports multiple metrics`,
+
+	// 安全扫描工具
+	"secret_scan": `Scan for hardcoded secrets.
+
+Use this tool to:
+- Detect API keys, tokens, passwords
+- Find hardcoded credentials
+- Scan environment variables
+- Check configuration files
+
+Important:
+- Detects multiple secret patterns
+- Returns detailed findings
+- Provides fix suggestions`,
+
+	"sql_injection": `Detect SQL injection vulnerabilities.
+
+Use this tool to:
+- Detect string concatenation SQL
+- Find unparameterized queries
+- Check dynamic SQL building
+- Analyze query construction
+
+Important:
+- Analyzes code patterns
+- Returns vulnerability details
+- Provides fix suggestions`,
+
+	"xss_detection": `Detect XSS vulnerabilities.
+
+Use this tool to:
+- Detect innerHTML usage
+- Find eval() usage
+- Check output escaping
+- Analyze input sanitization
+
+Important:
+- Analyzes output patterns
+- Returns vulnerability details
+- Provides fix suggestions`,
+
+	"path_traversal": `Detect path traversal vulnerabilities.
+
+Use this tool to:
+- Detect path concatenation
+- Find unvalidated paths
+- Check file access patterns
+- Analyze path handling
+
+Important:
+- Analyzes path patterns
+- Returns vulnerability details
+- Provides fix suggestions`,
+
+	"command_injection": `Detect command injection vulnerabilities.
+
+Use this tool to:
+- Detect command concatenation
+- Find unparameterized commands
+- Check shell execution
+- Analyze command construction
+
+Important:
+- Analyzes command patterns
+- Returns vulnerability details
+- Provides fix suggestions`,
 }
 
 // GetToolDescription 获取工具的详细描述
