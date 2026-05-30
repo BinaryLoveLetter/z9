@@ -602,16 +602,75 @@ func (s *webServer) planWebStart(sessionID string, ws *webSession, req webStartR
 			}
 		}
 
-		// 执行斜杠命令
 		result, err := command.Handler.Handle(context.Background(), args, s.webCommandContext(sessionID, ws, messages, trimmed))
 		if err != nil {
 			return webStartPlan{
 				events: []map[string]any{{"event": "error", "data": fmt.Sprintf("command failed: %v", err)}},
 			}
 		}
-		// ... 命令后续处理
-		_ = result
-		return webStartPlan{events: []map[string]any{{"event": "error", "data": "command not fully implemented"}}}
+
+		if commands.ShouldRunHarness(command.Def, result) {
+			runSessionID := sessionID
+			if restoreID, _ := result.Metadata["restore_session_id"].(string); restoreID != "" {
+				runSessionID = restoreID
+				restored, err := s.webMessagesForSession(restoreID)
+				if err != nil {
+					return webStartPlan{
+						events: []map[string]any{{"event": "error", "data": fmt.Sprintf("restore session failed: %v", err)}},
+					}
+				}
+				messages = restored
+			}
+			intent := inferWebTaskIntent(trimmed, len(req.Images))
+			plan := webStartPlan{
+				runHarness: true,
+				messages:   append(messages, makeUserMessageWithImages(result.Content, nil)),
+				metadata:   result.Metadata,
+				sessionID:  runSessionID,
+			}
+			if plan.metadata == nil {
+				plan.metadata = map[string]any{}
+			}
+			validation := s.validationStrategyForIntent(intent)
+			plan.metadata["task_intent"] = map[string]any{
+				"kind":       string(intent.Kind),
+				"confidence": intent.Confidence,
+				"reason":     intent.Reason,
+			}
+			plan.metadata["validation_strategy"] = validationStrategyPayload(validation)
+			plan.metadata["capability_plan"] = s.capabilityPlanFor(result.Content, 0)
+			s.attachGoalStepRunMetadata(plan.metadata, &plan, runSessionID, req)
+			return plan
+		}
+
+		events := make([]map[string]any, 0, 4)
+		updateSession := false
+		sessionMessages := messages
+		if clear, _ := result.Metadata["clear"].(bool); clear {
+			events = append(events, map[string]any{"event": "clear", "data": true})
+			sessionMessages = nil
+			updateSession = true
+			if s.app != nil && s.app.DB != nil {
+				_ = s.app.DB.ClearMessages(sessionID)
+			}
+		}
+		if result.Content != "" && result.Action != commands.ActionCompact && result.Action != commands.ActionAbort {
+			events = append(events,
+				map[string]any{"event": "delta", "data": result.Content},
+				map[string]any{"event": "content_done", "data": result.Content},
+			)
+		}
+		if result.Action == commands.ActionCompact {
+			events = append(events, map[string]any{"event": "compact", "data": result.Content})
+		}
+		if result.Action == commands.ActionAbort {
+			events = append(events, map[string]any{"event": "exit", "data": result.Content})
+		}
+		return webStartPlan{
+			events:          events,
+			updateSession:   updateSession,
+			sessionMessages: sessionMessages,
+		}
 	}
 
 	// 所有非命令消息：直接发给 LLM，让 LLM 自己判断是聊天还是任务
