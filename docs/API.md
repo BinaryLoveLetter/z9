@@ -1,0 +1,373 @@
+# Alaric API 文档
+
+## 基础信息
+
+- 基础 URL: `http://localhost:9876`
+- 认证: Bearer Token 或 Query Parameter
+- 响应格式: `{ ok: boolean, data?: any, error?: string }`
+
+## 核心 API
+
+### 会话管理
+
+#### 创建会话
+```http
+POST /api/session/new
+Content-Type: application/json
+
+{
+  "title": "会话标题"
+}
+```
+
+#### 获取会话列表
+```http
+GET /api/sessions
+```
+
+#### 获取会话详情
+```http
+GET /api/session?id={session_id}
+```
+
+#### 获取会话事件
+```http
+GET /api/session/events?session_id={session_id}
+```
+
+### 聊天交互
+
+#### 发送消息
+```http
+POST /api/start
+Content-Type: application/json
+
+{
+  "session_id": "session-id",
+  "content": "消息内容",
+  "images": []
+}
+```
+
+#### 流式响应
+```http
+GET /api/stream?session_id={session_id}
+Accept: text/event-stream
+
+# 返回 SSE 事件流
+data: {"type":"content_delta","delta":"Hello"}
+data: {"type":"content_stop"}
+data: {"type":"complete","usage":{...}}
+```
+
+#### 中止执行
+```http
+POST /api/abort
+Content-Type: application/json
+
+{
+  "session_id": "session-id"
+}
+```
+
+### Agent 管理
+
+#### 获取 Agent 线程
+```http
+GET /api/agent/threads?session_id={session_id}
+```
+
+#### 运行 Agent
+```http
+POST /api/agent/run
+Content-Type: application/json
+
+{
+  "session_id": "session-id",
+  "prompt": "任务描述",
+  "max_turns": 50
+}
+```
+
+#### 并行运行 Agent
+```http
+POST /api/agent/run-parallel
+Content-Type: application/json
+
+{
+  "session_id": "session-id",
+  "tasks": [
+    {"prompt": "任务1", "label": "label1"},
+    {"prompt": "任务2", "label": "label2"}
+  ]
+}
+```
+
+#### 获取并行状态
+```http
+GET /api/agent/parallel/status?session_id={session_id}
+```
+
+### Git 操作
+
+#### 获取 Git 状态
+```http
+GET /api/git/status
+```
+
+#### 获取分支列表
+```http
+GET /api/git/branches
+```
+
+#### 获取提交历史
+```http
+GET /api/git/log?limit=10
+```
+
+#### 创建分支
+```http
+POST /api/git/branch
+Content-Type: application/json
+
+{
+  "action": "create",
+  "name": "feature-branch"
+}
+```
+
+#### 提交代码
+```http
+POST /api/git/commit
+Content-Type: application/json
+
+{
+  "message": "commit message"
+}
+```
+
+#### 推送代码
+```http
+POST /api/git/push
+```
+
+#### 拉取代码
+```http
+POST /api/git/pull
+```
+
+#### 创建 PR
+```http
+POST /api/git/pr
+Content-Type: application/json
+
+{
+  "title": "PR 标题",
+  "body": "PR 描述",
+  "dry_run": false
+}
+```
+
+### GitHub 集成
+
+#### 获取 GitHub 状态
+```http
+GET /api/github/status
+```
+
+#### 获取 CI 检查
+```http
+GET /api/github/checks
+```
+
+#### 获取评论
+```http
+GET /api/github/comments
+```
+
+#### 处理评论
+```http
+POST /api/github/comment/start
+Content-Type: application/json
+
+{
+  "comment_id": "comment-id",
+  "session_id": "session-id"
+}
+```
+
+### 系统状态
+
+#### 获取系统状态
+```http
+GET /api/status
+```
+
+#### 获取能力计划
+```http
+GET /api/capability/plan
+```
+
+#### 审计导出
+```http
+GET /api/audit/export?session_id={session_id}&run_id={run_id}
+```
+
+### 自动化
+
+#### 获取自动化列表
+```http
+GET /api/automations
+```
+
+#### 创建自动化
+```http
+POST /api/automation
+Content-Type: application/json
+
+{
+  "name": "任务名称",
+  "cron_expr": "0 9 * * *",
+  "goal_prompt": "任务描述",
+  "goal_budget": 100000,
+  "enabled": true
+}
+```
+
+#### 更新自动化
+```http
+PUT /api/automation
+Content-Type: application/json
+
+{
+  "id": "automation-id",
+  "enabled": false
+}
+```
+
+#### 删除自动化
+```http
+DELETE /api/automation?id={automation_id}
+```
+
+### MCP 管理
+
+#### 获取 MCP 列表
+```http
+GET /api/mcp/servers
+```
+
+#### 添加 MCP 服务器
+```http
+POST /api/mcp/add
+Content-Type: application/json
+
+{
+  "name": "server-name",
+  "command": "node",
+  "args": ["server.js"],
+  "enabled": true
+}
+```
+
+#### 切换 MCP 状态
+```http
+POST /api/mcp/toggle
+Content-Type: application/json
+
+{
+  "name": "server-name",
+  "enabled": true
+}
+```
+
+#### 删除 MCP 服务器
+```http
+DELETE /api/mcp/remove?name={server_name}
+```
+
+### 工作区
+
+#### 获取工作区信息
+```http
+GET /api/workspace
+```
+
+#### 获取文件列表
+```http
+GET /api/workspace/files?path={path}
+```
+
+### 环境配置
+
+#### 获取环境配置
+```http
+GET /api/environment
+```
+
+#### 更新环境配置
+```http
+PUT /api/environment
+Content-Type: application/json
+
+{
+  "key": "value"
+}
+```
+
+## 错误码
+
+| 状态码 | 说明 |
+|--------|------|
+| 200 | 成功 |
+| 400 | 请求参数错误 |
+| 401 | 未认证 |
+| 403 | 权限不足 |
+| 404 | 资源不存在 |
+| 500 | 服务器内部错误 |
+
+## SSE 事件类型
+
+| 类型 | 说明 |
+|------|------|
+| `content_delta` | 内容增量 |
+| `content_stop` | 内容结束 |
+| `tool_use_start` | 工具调用开始 |
+| `tool_use_stop` | 工具调用结束 |
+| `thinking` | 思考过程 |
+| `complete` | 完成 |
+| `error` | 错误 |
+
+## 示例
+
+### 完整聊天流程
+
+```javascript
+// 1. 创建会话
+const session = await fetch('/api/session/new', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ title: '新会话' })
+}).then(r => r.json())
+
+// 2. 发送消息
+const response = await fetch('/api/start', {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({
+    session_id: session.data.id,
+    content: '帮我写一个 HTTP 服务'
+  })
+}).then(r => r.json())
+
+// 3. 监听流式响应
+const eventSource = new EventSource(
+  `/api/stream?session_id=${session.data.id}`
+)
+eventSource.onmessage = (event) => {
+  const data = JSON.parse(event.data)
+  if (data.type === 'content_delta') {
+    // 处理增量内容
+  }
+}
+```
