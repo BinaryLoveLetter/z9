@@ -732,3 +732,81 @@ func withFakeGHResponses(t *testing.T, responses map[string]fakeGHResult) *fakeG
 	})
 	return rec
 }
+
+// ============================================================================
+// classifyGHPRViewError 测试
+// ============================================================================
+
+func TestClassifyGHPRViewError_NoPR(t *testing.T) {
+	code, msg := classifyGHPRViewError(fmt.Errorf("error"), "no pull requests found")
+	if code != "no_pr" {
+		t.Errorf("期望 no_pr，得到 %q", code)
+	}
+	if msg == "" {
+		t.Error("消息不应为空")
+	}
+}
+
+func TestClassifyGHPRViewError_AuthMissing(t *testing.T) {
+	code, _ := classifyGHPRViewError(fmt.Errorf("error"), "not logged in")
+	if code != "auth_missing" {
+		t.Errorf("期望 auth_missing，得到 %q", code)
+	}
+}
+
+func TestClassifyGHPRViewError_Permission(t *testing.T) {
+	code, _ := classifyGHPRViewError(fmt.Errorf("error"), "forbidden access")
+	if code != "insufficient_permission" {
+		t.Errorf("期望 insufficient_permission，得到 %q", code)
+	}
+}
+
+func TestClassifyGHPRViewError_Network(t *testing.T) {
+	code, _ := classifyGHPRViewError(fmt.Errorf("timeout"), "")
+	if code != "network_failure" {
+		t.Errorf("期望 network_failure，得到 %q", code)
+	}
+}
+
+func TestClassifyGHPRViewError_Unknown(t *testing.T) {
+	code, _ := classifyGHPRViewError(fmt.Errorf("something"), "weird output")
+	if code != "unknown_error" {
+		t.Errorf("期望 unknown_error，得到 %q", code)
+	}
+}
+
+// ============================================================================
+// firstStringField 测试
+// ============================================================================
+
+func TestFirstStringField_Found(t *testing.T) {
+	item := map[string]any{"name": "test", "value": 42}
+	result := firstStringField(item, "name", "title")
+	if result != "test" {
+		t.Errorf("期望 'test'，得到 %q", result)
+	}
+}
+
+func TestFirstStringField_SecondName(t *testing.T) {
+	item := map[string]any{"title": "hello"}
+	result := firstStringField(item, "name", "title")
+	if result != "hello" {
+		t.Errorf("期望 'hello'，得到 %q", result)
+	}
+}
+
+func TestFirstStringField_NotFound(t *testing.T) {
+	item := map[string]any{"value": 42}
+	result := firstStringField(item, "name", "title")
+	if result != "" {
+		t.Errorf("期望空字符串，得到 %q", result)
+	}
+}
+
+func TestFirstStringField_WithSpaces(t *testing.T) {
+	item := map[string]any{"name": "  trimmed  "}
+	result := firstStringField(item, "name")
+	if result != "trimmed" {
+		t.Errorf("期望 'trimmed'，得到 %q", result)
+	}
+}
