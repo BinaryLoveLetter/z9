@@ -72,7 +72,7 @@ const formatExecutionLoop = (payload: Record<string, unknown>) => {
     : `已启用执行闭环${retryText}`
 }
 
-const validationStatusLabel = (status: string) => {
+export const validationStatusLabel = (status: string) => {
   switch (status) {
     case 'passed':
       return '通过'
@@ -158,7 +158,7 @@ const formatValidationSummary = (payload: Record<string, unknown>) => {
   return `自动验证${status}：${detail}${message}${failure}`
 }
 
-const formatFinalReport = (payload: FinalReportPayload) => {
+export const formatFinalReport = (payload: FinalReportPayload) => {
   const lines = [payload.summary || `任务结束：${validationStatusLabel(String(payload.status || ''))}`]
   const changedFiles = Array.isArray(payload.changed_files) ? payload.changed_files.filter((item) => item.path).slice(0, 5) : []
   if (changedFiles.length > 0) {
