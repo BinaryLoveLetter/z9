@@ -81,7 +81,7 @@ function sectionIdForTab(tab: string): SectionId {
 
 type DateGroup = { label: string; key: string; sessions: Session[] }
 
-function groupSessionsByDate(sessions: Session[], t: (key: TranslationKey) => string): DateGroup[] {
+export function groupSessionsByDate(sessions: Session[], t: (key: TranslationKey) => string): DateGroup[] {
   const now = Date.now()
   const day = 86400000
   const groups: Record<string, Session[]> = { today: [], yesterday: [], thisWeek: [], older: [] }
