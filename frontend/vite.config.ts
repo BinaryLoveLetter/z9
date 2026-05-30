@@ -21,6 +21,7 @@ export default defineConfig({
             { name: 'vendor-react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
             { name: 'vendor-markdown', test: /node_modules[\\/](react-markdown|remark-|rehype-|micromark|mdast-|hast-|unist-)[^\\/]*/ },
             { name: 'vendor-ui', test: /node_modules[\\/](lucide-react|@xterm)[\\/]/ },
+            { name: 'vendor-monaco', test: /node_modules[\\/]monaco-editor[\\/]/ },
           ],
         },
       },
