@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-30。
-- 当前阶段：v0.6.1 已发布，前端测试补充中（285 个测试，17 个套件）。
-- 最新完成：i18n t() 函数 7 个测试。
-- 最新模块化提交：19d6119 test: add i18n translation function tests。
-- 当前剩余：继续补充测试。
-- 下一步建议：继续补测试或发布新版本。
+- 当前阶段：v0.6.1 已发布，测试持续补充中（前端 285 个/17 套件 + harness 51.3%）。
+- 最新完成：harness accessor + permission runtime 测试（coverage 49.9%→51.3%）。
+- 最新模块化提交：ae7db18 test: add harness accessor and permission runtime tests。
+- 当前剩余：继续补充测试覆盖。
+- 下一步建议：继续补测试或发布 v0.6.2。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
