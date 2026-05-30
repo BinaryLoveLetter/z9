@@ -37,6 +37,8 @@ func Connect(dataDir string) (*DB, error) {
 	conn.Exec("PRAGMA journal_mode = WAL")
 	conn.Exec("PRAGMA foreign_keys = ON")
 	conn.Exec("PRAGMA synchronous = NORMAL")
+	conn.Exec("PRAGMA page_size = 4096")
+	conn.Exec("PRAGMA cache_size = -8000") // 约 8MB 缓存
 
 	db := &DB{conn: conn}
 	if err := db.migrate(); err != nil {
