@@ -1,5 +1,6 @@
 import { ChevronDown, ChevronRight, Wrench, CheckCircle, XCircle } from 'lucide-react'
 import { useTranslation } from '../../i18n'
+import ToolResultRenderer from './ToolResultRenderer'
 
 interface ToolCardProps {
   name: string
@@ -37,13 +38,8 @@ export default function ToolCard({ name, input, result, isError, isResult, colla
         </span>
         <span style={{ color: 'var(--text2)', opacity: 0.5 }}>{collapsed ? <ChevronRight size={10} /> : <ChevronDown size={10} />}</span>
       </button>
-      {!collapsed && result && (
-        <div className="px-3 pb-2 overflow-x-auto max-h-48" style={{ borderTop: '1px solid var(--border)' }}>
-          <pre className="whitespace-pre-wrap text-xs font-mono mt-1.5 p-2 rounded"
-            style={{ background: 'var(--code-bg)', color: 'var(--text)', lineHeight: 1.5 }}>
-            {result.length > 3000 ? result.slice(0, 3000) + '\n…(truncated)' : result}
-          </pre>
-        </div>
+      {!collapsed && isResult && result && (
+        <ToolResultRenderer toolName={name} input={input} result={result} isError={isError} />
       )}
     </div>
   )
