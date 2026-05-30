@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-30。
-- 当前阶段：v0.6.0 已发布，前端测试补充中（278 个测试，16 个套件）。
-- 最新完成：healthUtils 18 个 + agents helpers 12 个 + workspaceStore 14 个 + trace 6 个 + SSE 14 个测试。
-- 最新模块化提交：a2463d1 test: add healthUtils unit tests。
-- 当前剩余：继续补充测试 + MCP StreamableHTTP transport。
-- 下一步建议：继续补测试或发布 v0.6.1。
+- 当前阶段：v0.6.1 已发布，前端测试补充中（285 个测试，17 个套件）。
+- 最新完成：i18n t() 函数 7 个测试。
+- 最新模块化提交：19d6119 test: add i18n translation function tests。
+- 当前剩余：继续补充测试。
+- 下一步建议：继续补测试或发布新版本。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -51,6 +51,22 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-30 - 前端单元测试补充（第七轮）
+#### Completed
+- 新增 `i18n/index.test.ts`（7 个）：t() key 查找、回退行为、已知 key 验证、getLocale 返回值。
+- 修复测试 fixture 类型错误：FileMention 加 isDir、git data 加 branch、RunArtifact 加必需字段。
+- 前端测试总计：285 个，17 个套件。零 TS 编译错误。
+
+#### Verification
+- `npm test` — 285/285 PASS
+- `npm run build:embed` — clean, zero TS errors
+
+#### Current position
+- 前端有 285 个单元测试覆盖 17 个模块。
+
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-05-30 - 前端单元测试补充（第六轮）
 #### Completed
