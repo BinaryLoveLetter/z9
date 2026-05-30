@@ -99,7 +99,7 @@ export default function DigestTab() {
     }
     document.addEventListener('alaric-digest-auto', handler)
     return () => document.removeEventListener('alaric-digest-auto', handler)
-  }, [messages.length]) // eslint-disable-line
+  }, [messages.length, generateDigest])
 
   const copyDigest = (d: Digest, format: 'plain' | 'issue' | 'pr') => {
     let text = ''
