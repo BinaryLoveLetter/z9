@@ -2,7 +2,9 @@ import { useRef, useState, useCallback } from 'react'
 import { useChatStore, type ChatImageAttachment } from '../../store/chatStore'
 import { useTranslation } from '../../i18n'
 import { useWorkspaceStore } from '../../store/workspaceStore'
+import { useSettingsStore } from '../../store/settingsStore'
 import ContextHints from './ContextHints'
+import PermissionModeIndicator from './PermissionModeIndicator'
 import AutocompleteDropdown from './composer/AutocompleteDropdown'
 import ComposerInputBar from './composer/ComposerInputBar'
 import { useComposerAutocomplete } from './composer/useComposerAutocomplete'
@@ -141,6 +143,7 @@ export default function InputArea() {
         onChange={(e) => handleFiles(e.target.files)}
       />
       <ContextHints />
+      <PermissionModeIndicator />
       {acOpen && acItems.length > 0 && (
         <AutocompleteDropdown
           mode={acOpen}

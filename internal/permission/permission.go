@@ -77,6 +77,16 @@ func (e *Engine) Check(toolName string, input string, toolCtx types.ToolContext)
 		return types.PermissionDecision{Behavior: "allow", Reason: "accept_edits mode"}
 	}
 
+	// 1.6 auto 模式 — 自动允许只读和安全工具，其他走规则/确认
+	if e.mode == types.ModeAuto {
+		if isReadOnlyTool(toolName) {
+			return types.PermissionDecision{Behavior: "allow", Reason: "auto mode: read-only tool"}
+		}
+		if isEditTool(toolName) {
+			return types.PermissionDecision{Behavior: "allow", Reason: "auto mode: edit tool"}
+		}
+	}
+
 	// 2. 检查 deny 规则 — 最高优先级
 	rules, hasRules := e.rules[toolName]
 	if hasRules {
@@ -107,6 +117,25 @@ func isEditTool(toolName string) bool {
 		return true
 	default:
 		return false
+	}
+}
+
+func isReadOnlyTool(toolName string) bool {
+	switch toolName {
+	case "read", "grep", "glob", "ls", "ast", "web_search", "web_fetch",
+		"git_status", "git_diff", "git_log":
+		return true
+	default:
+		return false
+	}
+}
+
+func isSafeTool(toolName string) bool {
+	switch toolName {
+	case "bash":
+		return false // bash 需要检查命令内容
+	default:
+		return isReadOnlyTool(toolName) || isEditTool(toolName)
 	}
 }
 
