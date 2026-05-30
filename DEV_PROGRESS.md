@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-30。
-- 当前阶段：v0.6.0 已发布，前端测试补充中（228 个测试，12 个套件）+ 记忆系统改善。
-- 最新完成：SSE normalizeStreamPayload 14 个测试 + 记忆关键词扩展 + 对比文档更新。
-- 最新模块化提交：aac444a test: add SSE normalizeStreamPayload unit tests。
+- 当前阶段：v0.6.0 已发布，前端测试补充中（278 个测试，16 个套件）。
+- 最新完成：healthUtils 18 个 + agents helpers 12 个 + workspaceStore 14 个 + trace 6 个 + SSE 14 个测试。
+- 最新模块化提交：a2463d1 test: add healthUtils unit tests。
 - 当前剩余：继续补充测试 + MCP StreamableHTTP transport。
-- 下一步建议：继续补测试或 MCP transport。
+- 下一步建议：继续补测试或发布 v0.6.1。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -51,6 +51,26 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-30 - 前端单元测试补充（第六轮）
+#### Completed
+- 新增 5 个测试套件，共 64 个测试：
+  - `trace.test.ts`（6 个）：TRACE_HEADER 常量、newTraceID 唯一性、withTraceHeader 保留现有 header。
+  - `workspaceStore.test.ts`（14 个）：tree/file 选择、tab 生命周期（open/close/activate/update/markSaved）、diagnostics 管理。
+  - `agents/helpers.test.ts`（12 个）：statusStyle 状态映射、fmtDuration 时间格式化、allArtifactFiles 回退。
+  - `healthUtils.test.ts`（18 个）：buildHealthSummary 评分/等级/错误惩罚、buildNextStep 优先级、buildReleaseSummary 状态计数、git 计数 helper。
+  - `sse.test.ts`（14 个）：normalizeStreamPayload 包络归一化。
+- 前端测试总计：278 个，16 个套件。
+
+#### Verification
+- `npm test` — 278/278 PASS
+- `npm run lint` — 0 errors
+
+#### Current position
+- 前端有 278 个单元测试覆盖 16 个模块。
+
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-05-30 - 竞品对齐 + 测试补充
 #### Completed
