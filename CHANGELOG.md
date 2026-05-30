@@ -2,6 +2,18 @@
 
 All notable changes to Alaric will be documented in this file.
 
+## [0.7.0] - 2026-05-30
+
+### Added
+- MCP StreamableHTTP transport: connect to remote MCP servers via HTTP+SSE
+- Config: `url` and `headers` fields on mcp_servers for HTTP transport
+- MCPClient interface unifying stdio and HTTP clients
+- 8 StreamableHTTP tests (connect, error, callTool, SSE, session ID, custom headers, close, manager integration)
+- Harness coverage improvement: summarizeToolCall/Result, parseGoTestOutput, memory context providers (49.9% → 57%)
+
+### Changed
+- MCP gap closed: supports MCP Client/Server via both stdio and HTTP transports
+
 ## [0.6.2] - 2026-05-30
 
 ### Added
