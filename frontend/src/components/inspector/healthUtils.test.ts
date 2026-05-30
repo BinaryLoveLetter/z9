@@ -105,12 +105,12 @@ describe('buildNextStep', () => {
   })
 
   it('prioritizes LSP errors over git dirty', () => {
-    const data: HealthData = { lsp: { error_count: 1, warning_count: 0, active_servers: 1 }, git: { dirty: 1 } }
+    const data: HealthData = { lsp: { error_count: 1, warning_count: 0, active_servers: 1 }, git: { branch: 'main', dirty: 1 } }
     expect(buildNextStep(data, emptyRelease, t)).toBe('health.next.lspErrors')
   })
 
   it('reports git dirty when no errors', () => {
-    const data: HealthData = { git: { dirty: 3 } }
+    const data: HealthData = { git: { branch: 'main', dirty: 3 } }
     expect(buildNextStep(data, emptyRelease, t)).toBe('health.next.gitDirty')
   })
 

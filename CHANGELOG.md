@@ -2,6 +2,16 @@
 
 All notable changes to Alaric will be documented in this file.
 
+## [0.6.1] - 2026-05-30
+
+### Added
+- Frontend test round 6: trace (6), workspaceStore (14), agents helpers (12), healthUtils (18), SSE (14)
+- Total frontend tests: 278 across 16 suites
+- Improved memory extraction: 12 new English keywords, relaxed line length limits
+
+### Fixed
+- Updated comparison doc to reflect current memory system capabilities (file-level memory already exists)
+
 ## [0.6.0] - 2026-05-30
 
 ### Added

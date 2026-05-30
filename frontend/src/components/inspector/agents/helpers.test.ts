@@ -48,14 +48,14 @@ describe('fmtDuration', () => {
 
 describe('allArtifactFiles', () => {
   it('returns files_modified when present', () => {
-    expect(allArtifactFiles({ files_modified: ['a.go', 'b.go'] })).toEqual(['a.go', 'b.go'])
+    expect(allArtifactFiles({ thread_id: 't1', agent_name: 'a', agent_role: 'worker', status: 'completed', diff_count: 0, duration_ms: 0, tool_calls: 0, files_modified: ['a.go', 'b.go'] })).toEqual(['a.go', 'b.go'])
   })
 
   it('falls back to diff_files', () => {
-    expect(allArtifactFiles({ diff_files: ['c.ts'] })).toEqual(['c.ts'])
+    expect(allArtifactFiles({ thread_id: 't1', agent_name: 'a', agent_role: 'worker', status: 'completed', diff_count: 0, duration_ms: 0, tool_calls: 0, diff_files: ['c.ts'] })).toEqual(['c.ts'])
   })
 
   it('returns empty for no files', () => {
-    expect(allArtifactFiles({})).toEqual([])
+    expect(allArtifactFiles({ thread_id: 't1', agent_name: 'a', agent_role: 'worker', status: 'completed', diff_count: 0, duration_ms: 0, tool_calls: 0 })).toEqual([])
   })
 })

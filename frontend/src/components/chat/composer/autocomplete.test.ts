@@ -47,9 +47,9 @@ describe('buildCustomCommands', () => {
 
 describe('getMatchingFiles', () => {
   const files: FileMention[] = [
-    { name: 'main.go', path: 'src/main.go' },
-    { name: 'utils.ts', path: 'src/utils.ts' },
-    { name: 'README.md', path: 'README.md' },
+    { name: 'main.go', path: 'src/main.go', isDir: false },
+    { name: 'utils.ts', path: 'src/utils.ts', isDir: false },
+    { name: 'README.md', path: 'README.md', isDir: false },
   ]
 
   it('returns empty when mode is not file', () => {
@@ -74,7 +74,7 @@ describe('getMatchingFiles', () => {
   })
 
   it('limits to 10 results', () => {
-    const manyFiles = Array.from({ length: 20 }, (_, i) => ({ name: `file${i}.ts`, path: `src/file${i}.ts` }))
+    const manyFiles = Array.from({ length: 20 }, (_, i) => ({ name: `file${i}.ts`, path: `src/file${i}.ts`, isDir: false }))
     expect(getMatchingFiles('file', manyFiles, 'file')).toHaveLength(10)
   })
 })
@@ -110,7 +110,7 @@ describe('getMatchingCommands', () => {
 })
 
 describe('getAutocompleteItems', () => {
-  const files: FileMention[] = [{ name: 'a.go', path: 'a.go' }]
+  const files: FileMention[] = [{ name: 'a.go', path: 'a.go', isDir: false }]
   const commands: SlashCommand[] = [{ name: 'help', description: '', type: 'slash' }]
 
   it('returns files in file mode', () => {
