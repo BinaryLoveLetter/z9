@@ -99,8 +99,7 @@ func classifyError(statusCode int, errMsg string) ErrorCode {
 	switch statusCode {
 	case http.StatusTooManyRequests: // 429
 		return ErrRateLimit
-	case http.StatusRequestTimeout: // 408
-	case http.StatusGatewayTimeout: // 504
+	case http.StatusRequestTimeout, http.StatusGatewayTimeout: // 408, 504
 		return ErrTimeout
 	case http.StatusUnauthorized, http.StatusForbidden: // 401, 403
 		return ErrAuthError
