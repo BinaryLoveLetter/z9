@@ -37,6 +37,8 @@ export default function ParallelTaskPanel() {
   const [newTaskPrompt, setNewTaskPrompt] = useState('')
   const [taskPrompts, setTaskPrompts] = useState<string[]>([])
   const [conflicts, setConflicts] = useState<FileConflict[]>([])
+  const [analysisProgress, setAnalysisProgress] = useState(0)
+  const [analysisStatus, setAnalysisStatus] = useState('')
 
   const loadRuns = useCallback(async () => {
     setLoading(true)
@@ -70,6 +72,8 @@ export default function ParallelTaskPanel() {
   const submitParallelRun = async () => {
     if (taskPrompts.length === 0) return
     setLoading(true)
+    setAnalysisProgress(0)
+    setAnalysisStatus('submitting')
     try {
       const data = await api.post<{ run_id?: string; tasks?: ParallelTask[] }>('/agent/run-parallel', {
         tasks: taskPrompts
@@ -84,9 +88,26 @@ export default function ParallelTaskPanel() {
           startedAt: new Date().toISOString(),
         }
         setRuns([newRun, ...runs])
+
+        // 监听 SSE 进度
+        const eventSource = new EventSource(`/api/agent/parallel/stream?run_id=${data.run_id}`)
+        eventSource.onmessage = (event) => {
+          const status = JSON.parse(event.data)
+          setAnalysisProgress(status.progress || 0)
+          setAnalysisStatus(status.status || '')
+          if (status.status === 'completed') {
+            eventSource.close()
+            setAnalysisStatus('completed')
+          }
+        }
+        eventSource.onerror = () => {
+          eventSource.close()
+          setAnalysisStatus('error')
+        }
       }
     } catch (err) {
       console.error('Failed to submit parallel run:', err)
+      setAnalysisStatus('error')
     } finally {
       setLoading(false)
     }
@@ -180,8 +201,37 @@ export default function ParallelTaskPanel() {
               style={{ background: 'var(--accent)', color: '#fff' }}
             >
               <Play size={14} />
-              {t('parallel.runAll', 'Run All Parallel')}
+              {loading ? t('parallel.analyzing', 'Analyzing...') : t('parallel.runAll', 'Run All Parallel')}
             </button>
+
+            {/* Progress Bar */}
+            {loading && (
+              <div className="mt-3">
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-xs" style={{ color: 'var(--text2)' }}>
+                    {t('parallel.analysisProgress', 'Analysis Progress')}
+                  </span>
+                  <span className="text-xs" style={{ color: 'var(--text2)' }}>
+                    {analysisProgress}%
+                  </span>
+                </div>
+                <div className="w-full h-2 rounded-full" style={{ background: 'var(--bg)' }}>
+                  <div
+                    className="h-2 rounded-full transition-all duration-300"
+                    style={{
+                      width: `${analysisProgress}%`,
+                      background: analysisStatus === 'completed' ? 'var(--green)' : 'var(--accent)',
+                    }}
+                  />
+                </div>
+                <div className="mt-1 text-xs" style={{ color: 'var(--text2)' }}>
+                  {analysisStatus === 'submitting' && t('parallel.submitting', 'Submitting tasks...')}
+                  {analysisStatus === 'analyzing' && t('parallel.analyzingTasks', 'Analyzing tasks with LLM...')}
+                  {analysisStatus === 'completed' && t('parallel.analysisComplete', 'Analysis complete!')}
+                  {analysisStatus === 'error' && t('parallel.analysisError', 'Analysis failed, using fallback')}
+                </div>
+              </div>
+            )}
           </div>
         )}
 
