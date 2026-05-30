@@ -66,11 +66,11 @@ const formatExecutionLoop = (payload: Record<string, unknown>) => {
     ? payload.steps.map((item) => String(item || '')).filter(Boolean).slice(0, 4)
     : []
   const retryText = typeof payload.max_retries === 'number' && payload.max_retries > 0
-    ? `，失败后最多重试 ${payload.max_retries} 次`
+    ? `${i18n('stream.retryMax')}${payload.max_retries}${i18n('stream.retryMaxUnit')}`
     : ''
   return steps.length > 0
-    ? `已启用执行闭环：${steps.join(' -> ')}${retryText}`
-    : `已启用执行闭环${retryText}`
+    ? `${i18n('stream.executionLoop')}：${steps.join(' -> ')}${retryText}`
+    : `${i18n('stream.executionLoop')}${retryText}`
 }
 
 export const validationStatusLabel = (status: string) => {
@@ -94,7 +94,7 @@ export const validationStatusLabel = (status: string) => {
 
 const formatExecutionSummary = (payload: Record<string, unknown>) => {
   const intentLabel = String(payload.intent_label || payload.intent || '常规任务')
-  const confidence = payload.confidence ? `，置信度：${String(payload.confidence)}` : ''
+  const confidence = payload.confidence ? `${i18n('stream.confidence')}${String(payload.confidence)}` : ''
   const checks = Array.isArray(payload.checks)
     ? payload.checks
         .map((item) => {
@@ -104,13 +104,13 @@ const formatExecutionSummary = (payload: Record<string, unknown>) => {
         .filter(Boolean)
         .slice(0, 4)
     : []
-  const validation = checks.length > 0 ? `。建议验证：${checks.join('、')}` : ''
-  return `已识别任务：${intentLabel}${confidence}${validation}`
+  const validation = checks.length > 0 ? `${i18n('stream.suggestValidation')}${checks.join(i18n('stream.separator.cn'))}` : ''
+  return `${i18n('stream.intentDetected')}${intentLabel}${confidence}${validation}`
 }
 
 const formatExecutionPlan = (payload: Record<string, unknown>) => {
   const intent = String(payload.intent_label || payload.intent || '常规任务')
-  const mode = payload.execution_mode ? `，模式：${String(payload.execution_mode)}` : ''
+  const mode = payload.execution_mode ? `${i18n('stream.mode')}${String(payload.execution_mode)}` : ''
   const checks = Array.isArray(payload.validation_checks)
     ? payload.validation_checks
         .map((item) => {
@@ -120,14 +120,14 @@ const formatExecutionPlan = (payload: Record<string, unknown>) => {
         .filter(Boolean)
         .slice(0, 3)
     : []
-  const validation = checks.length > 0 ? `。验证入口：${checks.join('、')}` : ''
+  const validation = checks.length > 0 ? `${i18n('stream.validationEntry')}${checks.join(i18n('stream.separator.cn'))}` : ''
   const recent = payload.recent_run_context && typeof payload.recent_run_context === 'object'
     ? payload.recent_run_context as Record<string, unknown>
     : null
   const recentText = recent
-    ? `。参考上轮：${String(recent.status || 'unknown')}${recent.next_step ? `，下一步：${String(recent.next_step)}` : ''}`
+    ? `${i18n('stream.referPrevious')}${String(recent.status || 'unknown')}${recent.next_step ? `${i18n('stream.nextStepLabel')}${String(recent.next_step)}` : ''}`
     : ''
-  return `执行前计划：${intent}${mode}${validation}${recentText}`
+  return `${i18n('stream.planLabel')}${intent}${mode}${validation}${recentText}`
 }
 
 const formatValidationStart = (payload: Record<string, unknown>) => {
@@ -139,7 +139,7 @@ const formatValidationStart = (payload: Record<string, unknown>) => {
         })
         .filter(Boolean)
     : []
-  return checks.length > 0 ? `开始自动验证：${checks.join('、')}` : '开始自动验证'
+  return checks.length > 0 ? `${i18n('stream.startValidation')}${checks.join(i18n('stream.separator.cn'))}` : i18n('stream.startValidationDefault')
 }
 
 const formatValidationSummary = (payload: Record<string, unknown>) => {
@@ -150,13 +150,13 @@ const formatValidationSummary = (payload: Record<string, unknown>) => {
         .map((item) => item as ValidationSummaryResult)
         .filter((item) => item.title || item.id)
     : []
-  if (results.length === 0) return `自动验证${status}${message}`
+  if (results.length === 0) return `${i18n('stream.autoValidation')}${status}${message}`
   const detail = results
-    .map((item) => `${item.title || item.id}：${validationStatusLabel(String(item.status || ''))}`)
-    .join('、')
+    .map((item) => `${item.title || item.id}${i18n('stream.autoValidationDetail')}${validationStatusLabel(String(item.status || ''))}`)
+    .join(i18n('stream.separator.cn'))
   const failed = results.find((item) => item.status === 'failed' && item.summary)
-  const failure = failed?.summary ? `。失败摘要：${failed.summary}` : ''
-  return `自动验证${status}：${detail}${message}${failure}`
+  const failure = failed?.summary ? `${i18n('stream.failureSummary')}${failed.summary}` : ''
+  return `${i18n('stream.autoValidation')}${status}${i18n('stream.autoValidationDetail')}${detail}${message}${failure}`
 }
 
 export const formatFinalReport = (payload: FinalReportPayload) => {
@@ -190,7 +190,7 @@ export const formatFinalReport = (payload: FinalReportPayload) => {
 }
 
 const formatPermissionMessage = (payload: PermissionPayload) => {
-  const lines = [`权限请求：${payload.tool_name || 'tool'}`]
+  const lines = [`${i18n('stream.permissionRequest')}${payload.tool_name || 'tool'}`]
   if (payload.reason) lines.push(`原因：${payload.reason}`)
   if (payload.rule) lines.push(`规则：${payload.rule}`)
   if (payload.diff?.file || payload.diff?.summary) {
@@ -204,7 +204,7 @@ const handlePermissionRequest = async (payload: PermissionPayload, addMessage: (
   const requestID = String(payload.request_id || '')
   const permissionID = String(payload.id || '')
   if (!requestID || !permissionID) {
-    addMessage({ id: '', role: 'error', content: '权限请求缺少 request_id 或 permission_id，已阻止继续执行。', isError: true })
+    addMessage({ id: '', role: 'error', content: i18n('stream.permissionMissing'), isError: true })
     return
   }
 
@@ -222,7 +222,7 @@ const handlePermissionRequest = async (payload: PermissionPayload, addMessage: (
     addMessage({
       id: '',
       role: 'system',
-      content: approved ? `已允许一次：${payload.tool_name || 'tool'}` : `已拒绝权限请求：${payload.tool_name || 'tool'}`,
+      content: approved ? `${i18n('stream.permissionApproved')}${payload.tool_name || 'tool'}` : `${i18n('stream.permissionDenied')}${payload.tool_name || 'tool'}`,
     })
   } catch (err) {
     addMessage({
@@ -306,8 +306,8 @@ export function createStreamEventHandler({ addMessage, setStreaming, setRunning,
           role: 'system',
           content: formatExecutionSummary(payload),
           actions: [
-            { label: '查看活动', tab: 'agents' },
-            { label: '查看验证', tab: 'diagnostics' },
+            { label: i18n('stream.actionViewActivity'), tab: 'agents' },
+            { label: i18n('stream.actionViewValidation'), tab: 'diagnostics' },
           ],
         })
         break
@@ -318,8 +318,8 @@ export function createStreamEventHandler({ addMessage, setStreaming, setRunning,
           role: 'system',
           content: formatExecutionPlan(payload),
           actions: [
-            { label: '查看活动', tab: 'agents' },
-            { label: '查看验证', tab: 'diagnostics' },
+            { label: i18n('stream.actionViewActivity'), tab: 'agents' },
+            { label: i18n('stream.actionViewValidation'), tab: 'diagnostics' },
           ],
         })
         break
@@ -329,7 +329,7 @@ export function createStreamEventHandler({ addMessage, setStreaming, setRunning,
           id: '',
           role: 'system',
           content: formatExecutionLoop(payload),
-          actions: [{ label: '查看活动', tab: 'agents' }],
+          actions: [{ label: i18n('stream.actionViewActivity'), tab: 'agents' }],
         })
         break
       }
@@ -338,10 +338,10 @@ export function createStreamEventHandler({ addMessage, setStreaming, setRunning,
         addMessage({
           id: '',
           role: 'system',
-          content: `自动验证失败，开始第 ${retry.attempt || 1} 次修复重试${retry.failed ? `（失败项 ${retry.failed} 个）` : ''}`,
+          content: `${i18n('stream.retryAttempt')}${retry.attempt || 1}${i18n('stream.retryAttemptUnit')}${retry.failed ? `${i18n('stream.retryFailedCount')}${retry.failed}${i18n('stream.retryFailedUnit')}` : ''}`,
           actions: [
-            { label: '查看验证', tab: 'diagnostics' },
-            { label: '查看活动', tab: 'agents' },
+            { label: i18n('stream.actionViewValidation'), tab: 'diagnostics' },
+            { label: i18n('stream.actionViewActivity'), tab: 'agents' },
           ],
         })
         break
@@ -351,7 +351,7 @@ export function createStreamEventHandler({ addMessage, setStreaming, setRunning,
           id: '',
           role: 'system',
           content: formatValidationStart(payload),
-          actions: [{ label: '查看验证', tab: 'diagnostics' }],
+          actions: [{ label: i18n('stream.actionViewValidation'), tab: 'diagnostics' }],
         })
         break
       }
@@ -361,8 +361,8 @@ export function createStreamEventHandler({ addMessage, setStreaming, setRunning,
           role: 'system',
           content: formatValidationSummary(payload),
           actions: [
-            { label: '查看验证', tab: 'diagnostics' },
-            { label: '查看当前变更', tab: 'changes' },
+            { label: i18n('stream.actionViewValidation'), tab: 'diagnostics' },
+            { label: i18n('stream.actionViewChanges'), tab: 'changes' },
           ],
         })
         break
@@ -373,9 +373,9 @@ export function createStreamEventHandler({ addMessage, setStreaming, setRunning,
           role: 'system',
           content: formatFinalReport(payload as FinalReportPayload),
           actions: [
-            { label: '查看任务证据', tab: 'events' },
-            { label: '查看验证', tab: 'diagnostics' },
-            { label: '查看当前变更', tab: 'changes' },
+            { label: i18n('stream.actionViewEvidence'), tab: 'events' },
+            { label: i18n('stream.actionViewValidation'), tab: 'diagnostics' },
+            { label: i18n('stream.actionViewChanges'), tab: 'changes' },
           ],
         })
         break
