@@ -122,6 +122,8 @@
   "inspector.memory": "Memory",
   "inspector.mcp": "MCP",
   "inspector.chronicle": "Story",
+  "inspector.cost": "Cost",
+  "inspector.snippets": "Snippets",
   "inspector.searchFiles": "Search files...",
   "inspector.noMemories": "No memories yet",
   "inspector.noChanges": "No changes",

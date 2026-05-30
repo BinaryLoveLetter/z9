@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { ChevronRight, ChevronLeft, Activity, FolderGit2, GitBranch, Target, ClipboardCheck, Bug, Terminal, Zap, Bot, Brain, BookOpen, Plug, DollarSign, Code2, GitFork } from 'lucide-react'
 import { useSettingsStore } from '../../store/settingsStore'
+import { useTranslation } from '../../i18n'
 import RuntimeTab from '../inspector/RuntimeTab'
 import WorkspaceTab from '../inspector/WorkspaceTab'
 import ChangesTab from '../inspector/ChangesTab'
@@ -21,6 +22,7 @@ import PRAutomationTab from '../inspector/PRAutomationTab'
 type InspectorTab = 'runtime' | 'workspace' | 'changes' | 'git' | 'goal' | 'review' | 'diagnostics' | 'commands' | 'events' | 'agents' | 'memory' | 'mcp' | 'chronicle' | 'cost' | 'snippets' | 'prAutomation'
 
 export default function Inspector() {
+  const { t } = useTranslation()
   const [activeTab, setActiveTab] = useState<InspectorTab>('runtime')
   const inspectorCollapsed = useSettingsStore((s) => s.inspectorCollapsed)
   const toggleInspector = useSettingsStore((s) => s.toggleInspector)
@@ -31,22 +33,22 @@ export default function Inspector() {
   const settings = useSettingsStore((s) => s)
 
   const allTabs: { id: InspectorTab; icon: typeof Activity; label: string; gate?: boolean }[] = [
-    { id: 'runtime', icon: Activity, label: '运行' },
-    { id: 'workspace', icon: FolderGit2, label: '工作区' },
-    { id: 'changes', icon: GitBranch, label: '变更' },
-    { id: 'git', icon: GitFork, label: 'Git' },
+    { id: 'runtime', icon: Activity, label: t('inspector.runtime', '运行') },
+    { id: 'workspace', icon: FolderGit2, label: t('inspector.workspace', '工作区') },
+    { id: 'changes', icon: GitBranch, label: t('inspector.changes', '变更') },
+    { id: 'git', icon: GitFork, label: t('git.title', 'Git') },
     { id: 'goal', icon: Target, label: 'Goal' },
-    { id: 'review', icon: ClipboardCheck, label: '复盘', gate: settings.digestEnabled },
-    { id: 'diagnostics', icon: Bug, label: '诊断', gate: settings.healthReportEnabled },
-    { id: 'commands', icon: Terminal, label: '命令' },
-    { id: 'events', icon: Zap, label: '事件' },
-    { id: 'agents', icon: Bot, label: 'Agent' },
-    { id: 'memory', icon: Brain, label: '记忆' },
-    { id: 'mcp', icon: Plug, label: 'MCP', gate: settings.mcpEnabled },
-    { id: 'chronicle', icon: BookOpen, label: '故事线', gate: settings.storylineEnabled },
-    { id: 'cost', icon: DollarSign, label: '成本' },
-    { id: 'snippets', icon: Code2, label: '片段' },
-    { id: 'prAutomation', icon: Bot, label: 'PR 自动化' },
+    { id: 'review', icon: ClipboardCheck, label: t('inspector.review', '复盘'), gate: settings.digestEnabled },
+    { id: 'diagnostics', icon: Bug, label: t('inspector.diagnostics', '诊断'), gate: settings.healthReportEnabled },
+    { id: 'commands', icon: Terminal, label: t('inspector.commands', '命令') },
+    { id: 'events', icon: Zap, label: t('inspector.events', '事件') },
+    { id: 'agents', icon: Bot, label: t('inspector.agents', 'Agent') },
+    { id: 'memory', icon: Brain, label: t('inspector.memory', '记忆') },
+    { id: 'mcp', icon: Plug, label: t('inspector.mcp', 'MCP'), gate: settings.mcpEnabled },
+    { id: 'chronicle', icon: BookOpen, label: t('inspector.chronicle', '故事线'), gate: settings.storylineEnabled },
+    { id: 'cost', icon: DollarSign, label: t('inspector.cost', '成本') },
+    { id: 'snippets', icon: Code2, label: t('inspector.snippets', '片段') },
+    { id: 'prAutomation', icon: Bot, label: t('prAutomation.title', 'PR 自动化') },
   ]
   const tabs = allTabs.filter((t) => t.gate !== false)
 

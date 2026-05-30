@@ -122,6 +122,8 @@
   "inspector.memory": "记忆",
   "inspector.mcp": "MCP",
   "inspector.chronicle": "故事线",
+  "inspector.cost": "成本",
+  "inspector.snippets": "片段",
   "inspector.searchFiles": "搜索文件...",
   "inspector.noMemories": "暂无跨会话记忆",
   "inspector.noChanges": "无变更",
