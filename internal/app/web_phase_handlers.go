@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"os/exec"
 	"strings"
+	"time"
 
 	"github.com/alaric-ai/alaric/internal/agent"
 	"github.com/alaric-ai/alaric/internal/automation"
@@ -1147,4 +1148,67 @@ func syncApprovalMode(s *webServer, mode string) {
 	if s.app != nil && s.app.PermissionEngine != nil {
 		s.app.PermissionEngine.SetMode(s.cfg.PermissionMode)
 	}
+}
+
+// ============================================================================
+// Parallel Task API
+// ============================================================================
+
+// handleAgentRunParallel handles POST /api/agent/run-parallel
+func (s *webServer) handleAgentRunParallel(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	var req struct {
+		Tasks []string `json:"tasks"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		webJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid json"})
+		return
+	}
+	if len(req.Tasks) == 0 {
+		webJSON(w, http.StatusBadRequest, map[string]any{"error": "tasks required"})
+		return
+	}
+	if len(req.Tasks) > 10 {
+		webJSON(w, http.StatusBadRequest, map[string]any{"error": "max 10 tasks allowed"})
+		return
+	}
+
+	// TODO: 实现真实的并行任务提交
+	// 目前返回模拟数据
+	runID := fmt.Sprintf("run-%d", time.Now().UnixNano())
+	tasks := make([]map[string]any, len(req.Tasks))
+	for i, prompt := range req.Tasks {
+		tasks[i] = map[string]any{
+			"id":     fmt.Sprintf("task-%d-%d", time.Now().UnixNano(), i),
+			"prompt": prompt,
+			"status": "pending",
+		}
+	}
+
+	webJSON(w, http.StatusOK, map[string]any{
+		"run_id": runID,
+		"tasks":  tasks,
+	})
+}
+
+// handleAgentParallelStatus handles GET /api/agent/parallel/:id/status
+func (s *webServer) handleAgentParallelStatus(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	// TODO: 实现真实的状态查询
+	// 目前返回模拟数据
+	webJSON(w, http.StatusOK, map[string]any{
+		"run_id": "demo",
+		"status": "completed",
+		"tasks":  []map[string]any{},
+	})
 }

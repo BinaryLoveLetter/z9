@@ -49,6 +49,8 @@ func (s *webServer) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/agent/abort", s.handleAgentAbort)
 	mux.HandleFunc("/api/agent/run", s.handleAgentRun)
 	mux.HandleFunc("/api/agent/artifact", s.handleAgentArtifact)
+	mux.HandleFunc("/api/agent/run-parallel", s.handleAgentRunParallel)
+	mux.HandleFunc("/api/agent/parallel/status", s.handleAgentParallelStatus)
 	mux.HandleFunc("/api/review/diff", s.handleReviewDiff)
 	mux.HandleFunc("/api/review/apply", s.handleReviewApply)
 	mux.HandleFunc("/api/review/discard", s.handleReviewDiscard)
