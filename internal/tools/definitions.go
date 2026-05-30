@@ -1,0 +1,223 @@
+package tools
+
+// ============================================================================
+// 工具描述精细化
+// 参考: Claude Code Tool.prompt() + Codex ToolSpec.description
+// 目标: 每个工具 200+ 字详细描述，帮助 LLM 正确使用
+// ============================================================================
+
+// ToolDescriptions 工具描述映射
+var ToolDescriptions = map[string]string{
+	"read": `Read the contents of a file from the filesystem.
+
+Use this tool to:
+- Understand existing code before making changes
+- Check configuration files and their values
+- Read test files to understand expected behavior
+- Examine error logs and debug output
+
+The file content is returned with line numbers for easy reference.
+Always read a file before editing it to understand the current state.
+
+Important:
+- Binary files will return an error
+- Very large files should be read in chunks using offset/limit
+- The path can be absolute or relative to the working directory`,
+
+	"write": `Write content to a file, creating it if it doesn't exist or overwriting if it does.
+
+Use this tool to:
+- Create new files
+- Completely rewrite existing files
+- Generate code from scratch
+
+Important:
+- This will OVERWRITE the entire file content
+- For partial edits, use the edit tool instead
+- Always read the file first to understand the current state
+- The path can be absolute or relative to the working directory
+
+WARNING: This is a destructive operation. Make sure you have the right file path.`,
+
+	"edit": `Make targeted edits to a file by replacing specific text.
+
+Use this tool to:
+- Fix bugs in existing code
+- Add new code to specific locations
+- Update configuration values
+- Refactor specific sections
+
+The edit requires:
+- old_text: The exact text to find and replace (must be unique in the file)
+- new_text: The replacement text
+
+Important:
+- The old_text must be EXACT (including whitespace and indentation)
+- If old_text appears multiple times, the edit will fail
+- For large changes, consider using write tool instead
+- Always read the file first to see the current content`,
+
+	"patch": `Apply a patch to a file using unified diff format.
+
+Use this tool to:
+- Apply multiple changes to a file at once
+- Apply changes from code reviews
+- Apply patches from version control
+
+The patch should be in unified diff format:
+--- a/file.go
++++ b/file.go
+@@ -1,3 +1,4 @@
+ line1
++new line
+ line2
+
+Important:
+- The patch must be valid unified diff format
+- Context lines must match exactly
+- This is useful for applying multiple related changes`,
+
+	"bash": `Execute a shell command in the working directory.
+
+Use this tool to:
+- Run build commands (go build, npm run build)
+- Run tests (go test, npm test)
+- Execute git commands
+- Run any shell command
+
+Important:
+- Commands run in the working directory
+- Use && to chain multiple commands
+- For long-running commands, consider timeout
+- Be careful with destructive commands (rm, mv)
+- Always check the output for errors
+
+Common commands:
+- go test ./... - Run all Go tests
+- go build ./... - Build all Go packages
+- npm install - Install dependencies
+- git status - Check git status`,
+
+	"grep": `Search for patterns in files using regular expressions.
+
+Use this tool to:
+- Find all occurrences of a function or variable
+- Search for error messages
+- Find configuration values
+- Locate specific code patterns
+
+The search supports:
+- Regular expressions
+- File type filtering
+- Case-sensitive/insensitive search
+- Context lines around matches
+
+Important:
+- Returns file paths and matching lines
+- Use glob to filter by file pattern
+- Results are limited to prevent overwhelming output`,
+
+	"glob": `Find files matching a glob pattern.
+
+Use this tool to:
+- Find all Go files: **/*.go
+- Find test files: **/*_test.go
+- Find config files: **/*.json, **/*.yaml
+- List directory contents
+
+Common patterns:
+- *.go - All Go files in current directory
+- **/*.go - All Go files recursively
+- src/**/*.ts - All TypeScript files in src
+- **/*test* - All files with "test" in name
+
+Important:
+- Returns file paths only (not content)
+- Use read tool to view file contents
+- Patterns are relative to working directory`,
+
+	"ls": `List directory contents with file details.
+
+Use this tool to:
+- See what files exist in a directory
+- Check file sizes and dates
+- Understand project structure
+- Navigate the file system
+
+Returns:
+- File/directory names
+- File sizes
+- Modification dates
+- Permissions
+
+Important:
+- Shows hidden files (starting with .)
+- Use path parameter to list specific directory
+- Default is current working directory`,
+
+	"ast": `Search code using AST (Abstract Syntax Tree) analysis.
+
+Use this tool to:
+- Find function definitions
+- Find type definitions
+- Find all usages of a function
+- Understand code structure
+
+Supported queries:
+- func:FunctionName - Find function definitions
+- type:TypeName - Find type definitions
+- call:FunctionName - Find function calls
+- ref:VariableName - Find variable references
+
+Important:
+- Only works with Go code currently
+- More accurate than text search for code
+- Returns structured results with locations`,
+
+	"browser": `Interact with a web browser for testing and automation.
+
+Use this tool to:
+- Take screenshots of web pages
+- Navigate to URLs
+- Click elements
+- Type text into forms
+- Read page content
+
+Actions:
+- screenshot: Capture current page
+- navigate: Go to URL
+- click: Click element by selector
+- type: Type text into element
+- read: Get page text content
+
+Important:
+- Requires Chrome/Chromium installed
+- Useful for testing web applications
+- Can be used for visual verification`,
+
+	"desktop": `Interact with the desktop environment.
+
+Use this tool to:
+- Take screenshots of the desktop
+- Open applications
+- Automate desktop tasks
+- Interact with native apps
+
+This is a platform-specific tool:
+- Windows: Uses Windows API
+- macOS: Uses AppleScript
+- Linux: Uses X11/Wayland
+
+Important:
+- May require elevated permissions
+- Results vary by platform
+- Use with caution for destructive actions`,
+}
+
+// GetToolDescription 获取工具的详细描述
+func GetToolDescription(name string) string {
+	if desc, ok := ToolDescriptions[name]; ok {
+		return desc
+	}
+	return ""
+}

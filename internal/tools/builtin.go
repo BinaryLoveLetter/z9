@@ -48,7 +48,7 @@ type ReadTool struct {
 
 func NewReadTool(workingDir string) *ReadTool {
 	return &ReadTool{
-		BaseTool:   NewBaseTool("read", "读取文件内容", true, true, schema.ReadToolSchema),
+		BaseTool:   NewBaseTool("read", GetToolDescription("read"), true, true, schema.ReadToolSchema),
 		workingDir: workingDir,
 	}
 }
@@ -100,7 +100,7 @@ type WriteTool struct {
 
 func NewWriteTool(workingDir string) *WriteTool {
 	return &WriteTool{
-		BaseTool:   NewBaseTool("write", "创建或覆盖文件\n使用此工具写入新文件或完全替换现有文件内容", false, false, schema.WriteToolSchema),
+		BaseTool:   NewBaseTool("write", GetToolDescription("write"), false, false, schema.WriteToolSchema),
 		workingDir: workingDir,
 	}
 }
@@ -146,7 +146,7 @@ type EditTool struct {
 
 func NewEditTool(workingDir string) *EditTool {
 	return &EditTool{
-		BaseTool:   NewBaseTool("edit", "精确编辑文件\n使用 old_string 和 new_string 进行精确文本替换", false, false, schema.EditToolSchema),
+		BaseTool:   NewBaseTool("edit", GetToolDescription("edit"), false, false, schema.EditToolSchema),
 		workingDir: workingDir,
 	}
 }
@@ -215,7 +215,7 @@ type PatchTool struct {
 
 func NewPatchTool(workingDir string) *PatchTool {
 	return &PatchTool{
-		BaseTool:   NewBaseTool("patch", "精确编辑文件（Codex风格）\n使用内容锚定而非行号进行精确替换", false, false, schema.PatchToolSchema),
+		BaseTool:   NewBaseTool("patch", GetToolDescription("patch"), false, false, schema.PatchToolSchema),
 		workingDir: workingDir,
 	}
 }
@@ -271,7 +271,7 @@ type BashTool struct {
 
 func NewBashTool(workingDir string) *BashTool {
 	return &BashTool{
-		BaseTool:   NewBaseTool("bash", "执行 shell 命令\n始终先说明命令用途再执行", false, false, schema.BashToolSchema),
+		BaseTool:   NewBaseTool("bash", GetToolDescription("bash"), false, false, schema.BashToolSchema),
 		workingDir: workingDir,
 	}
 }
@@ -352,7 +352,7 @@ type GrepTool struct {
 
 func NewGrepTool(workingDir string) *GrepTool {
 	return &GrepTool{
-		BaseTool:   NewBaseTool("grep", "正则搜索文件内容\n使用 ripgrep 风格的搜索语法", true, true, schema.GrepToolSchema),
+		BaseTool:   NewBaseTool("grep", GetToolDescription("grep"), true, true, schema.GrepToolSchema),
 		workingDir: workingDir,
 	}
 }
@@ -402,7 +402,7 @@ type GlobTool struct {
 
 func NewGlobTool(workingDir string) *GlobTool {
 	return &GlobTool{
-		BaseTool:   NewBaseTool("glob", "文件路径匹配\n使用 glob 模式搜索文件（如 **/*.go）", true, true, schema.GlobToolSchema),
+		BaseTool:   NewBaseTool("glob", GetToolDescription("glob"), true, true, schema.GlobToolSchema),
 		workingDir: workingDir,
 	}
 }
@@ -459,7 +459,7 @@ type LSTool struct {
 
 func NewLSTool(workingDir string) *LSTool {
 	return &LSTool{
-		BaseTool: NewBaseTool("ls", "列出目录内容", true, true, []schema.Field{
+		BaseTool: NewBaseTool("ls", GetToolDescription("ls"), true, true, []schema.Field{
 			{Name: "path", Type: schema.TypeString, Description: "目录路径"},
 		}),
 		workingDir: workingDir,
