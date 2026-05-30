@@ -939,6 +939,33 @@ Important:
 - Supports multiple package managers
 - Returns vulnerability details
 - Provides fix versions`,
+
+	// 安全报告和修复工具
+	"security_report": `Generate security scan report.
+
+Use this tool to:
+- Generate security reports
+- Support multiple formats
+- Include vulnerability details
+- Provide fix suggestions
+
+Important:
+- Supports text, JSON, HTML
+- Includes detailed metrics
+- Provides recommendations`,
+
+	"security_fix": `Get security fix suggestions.
+
+Use this tool to:
+- Get fix suggestions
+- Provide code examples
+- Show before/after code
+- Explain fix rationale
+
+Important:
+- Returns fix suggestions
+- Provides code examples
+- Supports multiple languages`,
 }
 
 // GetToolDescription 获取工具的详细描述

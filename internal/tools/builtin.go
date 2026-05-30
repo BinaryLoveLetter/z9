@@ -109,6 +109,9 @@ func BuiltinTools(workingDir string) []Tool {
 		NewCommandInjectionTool(workingDir),
 		// 依赖漏洞检测工具
 		NewDependencyVulnTool(workingDir),
+		// 安全报告和修复工具
+		NewSecurityReportTool(workingDir),
+		NewSecurityFixTool(workingDir),
 	}
 }
 
