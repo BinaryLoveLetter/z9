@@ -82,7 +82,7 @@ func TestHandleSessionEventsReadsIncrementalEvents(t *testing.T) {
 	}
 	defer database.Close()
 
-	session, err := database.CreateSession(nil, "events api")
+	session, err := database.CreateSession(nil, "events api", "")
 	if err != nil {
 		t.Fatalf("create session: %v", err)
 	}

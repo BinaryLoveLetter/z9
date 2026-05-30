@@ -61,7 +61,7 @@ func TestGoalServicesPersistToDB(t *testing.T) {
 	}
 	defer database.Close()
 
-	session, err := database.CreateSession(nil, "goal app")
+	session, err := database.CreateSession(nil, "goal app", "")
 	if err != nil {
 		t.Fatalf("CreateSession failed: %v", err)
 	}
@@ -128,7 +128,7 @@ func TestGoalStepServicesPersistToDB(t *testing.T) {
 	}
 	defer database.Close()
 
-	session, err := database.CreateSession(nil, "goal steps")
+	session, err := database.CreateSession(nil, "goal steps", "")
 	if err != nil {
 		t.Fatalf("CreateSession failed: %v", err)
 	}
@@ -268,7 +268,7 @@ func TestRunScheduledGoalResumesSessionAndCompletes(t *testing.T) {
 		t.Fatalf("connect db: %v", err)
 	}
 	defer database.Close()
-	session, err := database.CreateSession(nil, "scheduled session")
+	session, err := database.CreateSession(nil, "scheduled session", "")
 	if err != nil {
 		t.Fatalf("create session: %v", err)
 	}

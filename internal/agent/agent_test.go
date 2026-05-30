@@ -52,7 +52,7 @@ func TestRunSequential_CoordinatorDecomposesWorkersExecute(t *testing.T) {
 	defer database.Close()
 
 	// 创建 session（agent_threads 表有 FOREIGN KEY 约束）
-	session, err := database.CreateSession(nil, "test-session")
+	session, err := database.CreateSession(nil, "test-session", "")
 	if err != nil {
 		t.Fatalf("create session: %v", err)
 	}
@@ -138,7 +138,7 @@ func TestRunSequential_ParseSubtasksOnly(t *testing.T) {
 	}
 	defer database.Close()
 
-	session, err := database.CreateSession(nil, "test-session-2")
+	session, err := database.CreateSession(nil, "test-session-2", "")
 	if err != nil {
 		t.Fatalf("create session: %v", err)
 	}
@@ -176,7 +176,7 @@ func TestSpawnSync_ReturnsMessagesAndStatus(t *testing.T) {
 	}
 	defer database.Close()
 
-	session, err := database.CreateSession(nil, "test-session-sync")
+	session, err := database.CreateSession(nil, "test-session-sync", "")
 	if err != nil {
 		t.Fatalf("create session: %v", err)
 	}

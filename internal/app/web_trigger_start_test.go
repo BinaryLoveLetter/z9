@@ -166,7 +166,7 @@ func TestHandleTriggerStartConfirmDelegatesToStartFlow(t *testing.T) {
 		t.Fatalf("Connect failed: %v", err)
 	}
 	defer database.Close()
-	session, err := database.CreateSession(nil, "trigger start")
+	session, err := database.CreateSession(nil, "trigger start", "")
 	if err != nil {
 		t.Fatalf("CreateSession failed: %v", err)
 	}
@@ -238,7 +238,7 @@ func TestHandleTriggerStartConfirmRetryRecordsMetadata(t *testing.T) {
 		t.Fatalf("Connect failed: %v", err)
 	}
 	defer database.Close()
-	session, err := database.CreateSession(nil, "trigger retry start")
+	session, err := database.CreateSession(nil, "trigger retry start", "")
 	if err != nil {
 		t.Fatalf("CreateSession failed: %v", err)
 	}

@@ -71,7 +71,7 @@ func TestPlanWebStart_GoalResumeRestoresSessionMessages(t *testing.T) {
 	}
 	defer database.Close()
 
-	session, err := database.CreateSession(nil, "goal resume")
+	session, err := database.CreateSession(nil, "goal resume", "")
 	if err != nil {
 		t.Fatalf("create session: %v", err)
 	}
@@ -188,7 +188,7 @@ func TestHandleStartEmitsStatusForLocalCommand(t *testing.T) {
 	}
 	defer database.Close()
 
-	session, err := database.CreateSession(nil, "status local")
+	session, err := database.CreateSession(nil, "status local", "")
 	if err != nil {
 		t.Fatalf("create session: %v", err)
 	}
@@ -313,7 +313,7 @@ func TestHandleStartFinalReportIncludesGitSnapshotFiles(t *testing.T) {
 	}
 	defer database.Close()
 
-	session, err := database.CreateSession(nil, "git snapshot")
+	session, err := database.CreateSession(nil, "git snapshot", "")
 	if err != nil {
 		t.Fatalf("create session: %v", err)
 	}

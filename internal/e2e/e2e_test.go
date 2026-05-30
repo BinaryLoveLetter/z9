@@ -54,7 +54,7 @@ func newE2EEnv(t *testing.T) *e2eEnv {
 	server := httptest.NewUnstartedServer(handler)
 	server.EnableHTTP2 = true
 
-	session, err := database.CreateSession(nil, "e2e-test")
+	session, err := database.CreateSession(nil, "e2e-test", "")
 	if err != nil {
 		database.Close()
 		t.Fatalf("CreateSession: %v", err)

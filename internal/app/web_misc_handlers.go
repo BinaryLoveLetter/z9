@@ -66,6 +66,32 @@ func (s *webServer) handleSessionTitle(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(map[string]any{"ok": true})
 }
 
+func (s *webServer) handleSessionModel(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	if r.Method != http.MethodPost {
+		http.Error(w, "POST required", http.StatusMethodNotAllowed)
+		return
+	}
+	var req struct {
+		SessionID string `json:"session_id"`
+		ModelID   string `json:"model_id"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.SessionID == "" {
+		json.NewEncoder(w).Encode(map[string]any{"error": "session_id required"})
+		return
+	}
+	if s == nil || s.app == nil || s.app.DB == nil {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "db not available"})
+		return
+	}
+	if err := s.app.DB.SetSessionModel(req.SessionID, req.ModelID); err != nil {
+		webJSON(w, http.StatusOK, map[string]any{"error": webFriendlyError(err)})
+		return
+	}
+	json.NewEncoder(w).Encode(map[string]any{"ok": true})
+}
+
 // handleSettings serves GET (read) and POST (update) for web settings.
 // The AI can also modify the underlying file with its edit tool.
 func (s *webServer) handleSettings(w http.ResponseWriter, r *http.Request) {

@@ -12,7 +12,7 @@ func TestAgentThreadCreateUpdateList(t *testing.T) {
 	}
 	defer database.Close()
 
-	session, err := database.CreateSession(nil, "agent-thread-test")
+	session, err := database.CreateSession(nil, "agent-thread-test", "")
 	if err != nil {
 		t.Fatalf("CreateSession failed: %v", err)
 	}

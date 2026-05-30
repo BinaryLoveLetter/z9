@@ -13,7 +13,7 @@ func TestSessionEventsAppendAndReadInOrder(t *testing.T) {
 	}
 	defer database.Close()
 
-	session, err := database.CreateSession(nil, "events")
+	session, err := database.CreateSession(nil, "events", "")
 	if err != nil {
 		t.Fatalf("CreateSession failed: %v", err)
 	}
@@ -75,7 +75,7 @@ func TestSessionEventPositionMonotonic(t *testing.T) {
 	}
 	defer database.Close()
 
-	session, err := database.CreateSession(nil, "position-monotonic")
+	session, err := database.CreateSession(nil, "position-monotonic", "")
 	if err != nil {
 		t.Fatalf("CreateSession failed: %v", err)
 	}
@@ -106,7 +106,7 @@ func TestSessionEventConcurrentAppendPositions(t *testing.T) {
 	}
 	defer database.Close()
 
-	session, err := database.CreateSession(nil, "concurrent-events")
+	session, err := database.CreateSession(nil, "concurrent-events", "")
 	if err != nil {
 		t.Fatalf("CreateSession failed: %v", err)
 	}
@@ -160,7 +160,7 @@ func TestReadEventsFromIncremental(t *testing.T) {
 	}
 	defer database.Close()
 
-	session, err := database.CreateSession(nil, "incremental")
+	session, err := database.CreateSession(nil, "incremental", "")
 	if err != nil {
 		t.Fatalf("CreateSession failed: %v", err)
 	}
@@ -210,7 +210,7 @@ func TestSessionEventThreadIsolation(t *testing.T) {
 	}
 	defer database.Close()
 
-	session, err := database.CreateSession(nil, "thread-isolation")
+	session, err := database.CreateSession(nil, "thread-isolation", "")
 	if err != nil {
 		t.Fatalf("CreateSession failed: %v", err)
 	}

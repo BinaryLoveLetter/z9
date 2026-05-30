@@ -144,7 +144,7 @@ func TestMaybeRunRetryPolicyValidation_RunsWhenAllowed(t *testing.T) {
 	}
 	defer database.Close()
 
-	session, err := database.CreateSession(nil, "Retry Policy Accept")
+	session, err := database.CreateSession(nil, "Retry Policy Accept", "")
 	if err != nil {
 		t.Fatalf("create session: %v", err)
 	}

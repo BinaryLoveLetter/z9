@@ -253,7 +253,7 @@ func TestHandleAbortPausesActiveGoalAndEmitsGoalUpdate(t *testing.T) {
 	}
 	defer database.Close()
 
-	session, err := database.CreateSession(nil, "abort goal")
+	session, err := database.CreateSession(nil, "abort goal", "")
 	if err != nil {
 		t.Fatalf("create session: %v", err)
 	}

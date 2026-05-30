@@ -88,7 +88,7 @@ func TestPermissionBroker_AllowSessionPersistsAndReloads(t *testing.T) {
 		t.Fatalf("Connect failed: %v", err)
 	}
 	defer database.Close()
-	session, err := database.CreateSession(nil, "tui permissions")
+	session, err := database.CreateSession(nil, "tui permissions", "")
 	if err != nil {
 		t.Fatalf("CreateSession failed: %v", err)
 	}

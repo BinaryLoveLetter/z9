@@ -217,6 +217,9 @@ func (db *DB) migrate() error {
 	if err := db.ensureColumn("trigger_events", "status_reason", "TEXT"); err != nil {
 		return err
 	}
+	if err := db.ensureColumn("sessions", "model_id", "TEXT"); err != nil {
+		return err
+	}
 	if err := db.ensureTrigramFTSMessageColumns(); err != nil {
 		return err
 	}

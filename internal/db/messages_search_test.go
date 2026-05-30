@@ -14,7 +14,7 @@ func TestSaveAndGetMessages(t *testing.T) {
 	db, _ := Connect(tmpDir)
 	defer db.Close()
 
-	s, _ := db.CreateSession(nil, "消息测试")
+	s, _ := db.CreateSession(nil, "消息测试", "")
 
 	msg := &types.Message{
 		Role:      types.RoleUser,
@@ -60,7 +60,7 @@ func TestSaveMessage_WithToolCalls(t *testing.T) {
 	db, _ := Connect(tmpDir)
 	defer db.Close()
 
-	s, _ := db.CreateSession(nil, "工具调用测试")
+	s, _ := db.CreateSession(nil, "工具调用测试", "")
 
 	msg := &types.Message{
 		Role:      types.RoleAssistant,
@@ -92,7 +92,7 @@ func TestMessageCountIncrement(t *testing.T) {
 	db, _ := Connect(tmpDir)
 	defer db.Close()
 
-	s, _ := db.CreateSession(nil, "计数测试")
+	s, _ := db.CreateSession(nil, "计数测试", "")
 	if s.MessageCount != 0 {
 		t.Errorf("初始计数应为 0，得到 %d", s.MessageCount)
 	}
@@ -111,7 +111,7 @@ func TestSaveMessage_UpsertDoesNotDuplicate(t *testing.T) {
 	db, _ := Connect(tmpDir)
 	defer db.Close()
 
-	s, _ := db.CreateSession(nil, "去重测试")
+	s, _ := db.CreateSession(nil, "去重测试", "")
 	msg := &types.Message{
 		ID:        "fixed-id",
 		Role:      types.RoleUser,
@@ -149,8 +149,8 @@ func TestSaveMessage_UpsertAcrossSessionsMovesMessageCount(t *testing.T) {
 	db, _ := Connect(tmpDir)
 	defer db.Close()
 
-	first, _ := db.CreateSession(nil, "first")
-	second, _ := db.CreateSession(nil, "second")
+	first, _ := db.CreateSession(nil, "first", "")
+	second, _ := db.CreateSession(nil, "second", "")
 	msg := &types.Message{
 		ID:        "move-id",
 		Role:      types.RoleUser,
@@ -188,7 +188,7 @@ func TestSearchMessagesCJKTrigramReturnsSessionAndMessageIDs(t *testing.T) {
 	}
 	defer db.Close()
 
-	session, err := db.CreateSession(nil, "中文搜索")
+	session, err := db.CreateSession(nil, "中文搜索", "")
 	if err != nil {
 		t.Fatalf("create session: %v", err)
 	}
@@ -316,7 +316,7 @@ func TestSaveAndLoadMessagePreservesImageParts(t *testing.T) {
 	}
 	defer database.Close()
 
-	session, err := database.CreateSession(nil, "image message")
+	session, err := database.CreateSession(nil, "image message", "")
 	if err != nil {
 		t.Fatalf("CreateSession failed: %v", err)
 	}

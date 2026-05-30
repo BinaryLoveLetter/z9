@@ -23,7 +23,7 @@ func TestHandleAgentThreadsIncludesGovernance(t *testing.T) {
 	}
 	defer database.Close()
 
-	session, err := database.CreateSession(nil, "agent governance")
+	session, err := database.CreateSession(nil, "agent governance", "")
 	if err != nil {
 		t.Fatalf("create session: %v", err)
 	}
@@ -83,7 +83,7 @@ func TestHandleAgentAbortWritesGovernanceEvent(t *testing.T) {
 	}
 	defer database.Close()
 
-	session, err := database.CreateSession(nil, "agent abort")
+	session, err := database.CreateSession(nil, "agent abort", "")
 	if err != nil {
 		t.Fatalf("create session: %v", err)
 	}
@@ -186,7 +186,7 @@ func TestHandleAgentRunDryRun(t *testing.T) {
 		t.Fatalf("connect db: %v", err)
 	}
 	defer database.Close()
-	session, err := database.CreateSession(nil, "dry run")
+	session, err := database.CreateSession(nil, "dry run", "")
 	if err != nil {
 		t.Fatalf("create session: %v", err)
 	}
@@ -225,7 +225,7 @@ func TestHandleAgentRunCreatesThreadsAndThreadsAPIReadsBack(t *testing.T) {
 		t.Fatalf("connect db: %v", err)
 	}
 	defer database.Close()
-	session, err := database.CreateSession(nil, "agent run flow")
+	session, err := database.CreateSession(nil, "agent run flow", "")
 	if err != nil {
 		t.Fatalf("create session: %v", err)
 	}
@@ -318,7 +318,7 @@ func TestHandleAgentRunGovernanceRejection(t *testing.T) {
 		t.Fatalf("connect db: %v", err)
 	}
 	defer database.Close()
-	session, err := database.CreateSession(nil, "governance reject")
+	session, err := database.CreateSession(nil, "governance reject", "")
 	if err != nil {
 		t.Fatalf("create session: %v", err)
 	}

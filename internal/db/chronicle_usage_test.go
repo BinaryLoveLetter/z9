@@ -40,7 +40,7 @@ func TestUsageSummaryCalculatesCacheRates(t *testing.T) {
 	}
 	defer database.Close()
 
-	session, err := database.CreateSession(nil, "S1")
+	session, err := database.CreateSession(nil, "S1", "")
 	if err != nil {
 		t.Fatalf("CreateSession failed: %v", err)
 	}

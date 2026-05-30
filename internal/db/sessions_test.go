@@ -10,7 +10,7 @@ func TestGetSession(t *testing.T) {
 	db, _ := Connect(tmpDir)
 	defer db.Close()
 
-	s, _ := db.CreateSession(nil, "test")
+	s, _ := db.CreateSession(nil, "test", "")
 	s2, err := db.GetSession(s.ID)
 	if err != nil {
 		t.Fatalf("获取会话失败: %v", err)
@@ -36,8 +36,8 @@ func TestListSessions(t *testing.T) {
 	db, _ := Connect(tmpDir)
 	defer db.Close()
 
-	db.CreateSession(nil, "会话1")
-	db.CreateSession(nil, "会话2")
+	db.CreateSession(nil, "会话1", "")
+	db.CreateSession(nil, "会话2", "")
 
 	sessions, err := db.ListSessions()
 	if err != nil {
@@ -53,7 +53,7 @@ func TestUpdateSession(t *testing.T) {
 	db, _ := Connect(tmpDir)
 	defer db.Close()
 
-	s, _ := db.CreateSession(nil, "原标题")
+	s, _ := db.CreateSession(nil, "原标题", "")
 	s.Title = "新标题"
 	s.PromptTokens = 100
 	s.CompletionTokens = 50
@@ -78,7 +78,7 @@ func TestDeleteSession(t *testing.T) {
 	db, _ := Connect(tmpDir)
 	defer db.Close()
 
-	s, _ := db.CreateSession(nil, "删除测试")
+	s, _ := db.CreateSession(nil, "删除测试", "")
 	db.DeleteSession(s.ID)
 
 	_, err := db.GetSession(s.ID)
@@ -94,7 +94,7 @@ func TestClearMessages(t *testing.T) {
 	}
 	defer database.Close()
 
-	s, _ := database.CreateSession(nil, "清空消息")
+	s, _ := database.CreateSession(nil, "清空消息", "")
 	if err := database.SaveMessage(&types.Message{
 		Role:      types.RoleUser,
 		SessionID: s.ID,
@@ -131,7 +131,7 @@ func TestSessionPermissionsPersistAndCascade(t *testing.T) {
 		t.Fatalf("Connect failed: %v", err)
 	}
 
-	session, err := database.CreateSession(nil, "permissions")
+	session, err := database.CreateSession(nil, "permissions", "")
 	if err != nil {
 		t.Fatalf("CreateSession failed: %v", err)
 	}

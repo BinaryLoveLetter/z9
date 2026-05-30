@@ -25,7 +25,7 @@ func newLifecycleTestServer(t *testing.T, harnesses *[]*fakeWebHarness, runner w
 		t.Fatalf("connect db: %v", err)
 	}
 
-	session, err := database.CreateSession(nil, "Lifecycle Test")
+	session, err := database.CreateSession(nil, "Lifecycle Test", "")
 	if err != nil {
 		t.Fatalf("create session: %v", err)
 	}

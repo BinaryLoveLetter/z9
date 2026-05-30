@@ -41,7 +41,7 @@ func (a *App) NewHarness(sessionID *string, maxTurns int) (*harness.Harness, *ty
 		}
 		if session == nil {
 			title := fmt.Sprintf("会话 %s", time.Now().Format("01-02 15:04"))
-			s, err := a.DB.CreateSession(nil, title)
+			s, err := a.DB.CreateSession(nil, title, "")
 			if err == nil {
 				session = s
 				sid = s.ID

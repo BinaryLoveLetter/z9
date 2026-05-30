@@ -16,14 +16,14 @@ import (
 // ============================================================================
 
 // CreateSession 创建会话
-func (db *DB) CreateSession(parentID *string, title string) (*types.Session, error) {
+func (db *DB) CreateSession(parentID *string, title string, modelID string) (*types.Session, error) {
 	now := time.Now().Unix()
 	id := newUUID()
 
 	_, err := db.conn.Exec(
-		`INSERT INTO sessions (id, parent_session_id, title, created_at, updated_at)
-		 VALUES (?, ?, ?, ?, ?)`,
-		id, parentID, title, now, now,
+		`INSERT INTO sessions (id, parent_session_id, title, model_id, created_at, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?)`,
+		id, parentID, title, modelID, now, now,
 	)
 	if err != nil {
 		return nil, fmt.Errorf("创建会话失败: %w", err)
@@ -33,6 +33,7 @@ func (db *DB) CreateSession(parentID *string, title string) (*types.Session, err
 		ID:              id,
 		ParentSessionID: parentID,
 		Title:           title,
+		ModelID:         modelID,
 		CreatedAt:       time.Unix(now, 0),
 		UpdatedAt:       time.Unix(now, 0),
 	}, nil
@@ -41,20 +42,22 @@ func (db *DB) CreateSession(parentID *string, title string) (*types.Session, err
 // GetSession 获取会话
 func (db *DB) GetSession(id string) (*types.Session, error) {
 	row := db.conn.QueryRow(
-		`SELECT id, parent_session_id, title, message_count,
+		`SELECT id, parent_session_id, title, model_id, message_count,
 		        prompt_tokens, completion_tokens, cost, summary_message_id,
 		        created_at, updated_at
 		 FROM sessions WHERE id = ?`, id,
 	)
 
 	var s types.Session
+	var modelID sql.NullString
 	var createdAt, updatedAt int64
-	err := row.Scan(&s.ID, &s.ParentSessionID, &s.Title, &s.MessageCount,
+	err := row.Scan(&s.ID, &s.ParentSessionID, &s.Title, &modelID, &s.MessageCount,
 		&s.PromptTokens, &s.CompletionTokens, &s.Cost, &s.SummaryMessageID,
 		&createdAt, &updatedAt)
 	if err != nil {
 		return nil, err
 	}
+	s.ModelID = modelID.String
 	s.CreatedAt = time.Unix(createdAt, 0)
 	s.UpdatedAt = time.Unix(updatedAt, 0)
 	return &s, nil
@@ -76,10 +79,22 @@ func (db *DB) SetSessionTitle(sessionID, title string) error {
 	return err
 }
 
+// SetSessionModel updates the session model.
+func (db *DB) SetSessionModel(sessionID, modelID string) error {
+	if db == nil || db.conn == nil {
+		return nil
+	}
+	_, err := db.executeWrite(
+		`UPDATE sessions SET model_id = ?, updated_at = ? WHERE id = ?`,
+		modelID, time.Now().Unix(), sessionID,
+	)
+	return err
+}
+
 // ListSessions 列出所有顶级会话
 func (db *DB) ListSessions() ([]types.Session, error) {
 	rows, err := db.conn.Query(
-		`SELECT id, parent_session_id, title, message_count,
+		`SELECT id, parent_session_id, title, model_id, message_count,
 		        prompt_tokens, completion_tokens, cost, summary_message_id,
 		        created_at, updated_at
 		 FROM sessions WHERE parent_session_id IS NULL
@@ -93,12 +108,14 @@ func (db *DB) ListSessions() ([]types.Session, error) {
 	var sessions []types.Session
 	for rows.Next() {
 		var s types.Session
+		var modelID sql.NullString
 		var createdAt, updatedAt int64
-		if err := rows.Scan(&s.ID, &s.ParentSessionID, &s.Title, &s.MessageCount,
+		if err := rows.Scan(&s.ID, &s.ParentSessionID, &s.Title, &modelID, &s.MessageCount,
 			&s.PromptTokens, &s.CompletionTokens, &s.Cost, &s.SummaryMessageID,
 			&createdAt, &updatedAt); err != nil {
 			return nil, err
 		}
+		s.ModelID = modelID.String
 		s.CreatedAt = time.Unix(createdAt, 0)
 		s.UpdatedAt = time.Unix(updatedAt, 0)
 		sessions = append(sessions, s)

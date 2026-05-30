@@ -21,7 +21,7 @@ func TestWebPermissionBroker_AllowsSessionAndSkipsSecondPrompt(t *testing.T) {
 		t.Fatalf("connect db: %v", err)
 	}
 	defer database.Close()
-	session, err := database.CreateSession(nil, "web permission")
+	session, err := database.CreateSession(nil, "web permission", "")
 	if err != nil {
 		t.Fatalf("create session: %v", err)
 	}
@@ -146,7 +146,7 @@ func TestWebPermissionBroker_LoadsPersistedSessionPermission(t *testing.T) {
 		t.Fatalf("connect db: %v", err)
 	}
 	defer database.Close()
-	session, err := database.CreateSession(nil, "persisted permission")
+	session, err := database.CreateSession(nil, "persisted permission", "")
 	if err != nil {
 		t.Fatalf("create session: %v", err)
 	}

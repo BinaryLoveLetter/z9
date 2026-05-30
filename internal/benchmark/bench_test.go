@@ -52,7 +52,7 @@ func BenchmarkSessionCreate(b *testing.B) {
 
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		_, _ = database.CreateSession(nil, fmt.Sprintf("bench-%d", i))
+		_, _ = database.CreateSession(nil, fmt.Sprintf("bench-%d", i), "")
 	}
 }
 
@@ -62,7 +62,7 @@ func BenchmarkMessagePersist(b *testing.B) {
 		b.Fatal(err)
 	}
 	defer database.Close()
-	session, _ := database.CreateSession(nil, "bench-session")
+	session, _ := database.CreateSession(nil, "bench-session", "")
 
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {

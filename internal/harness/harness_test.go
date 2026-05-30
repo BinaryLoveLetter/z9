@@ -209,7 +209,7 @@ func TestRunPersistsSessionEvents(t *testing.T) {
 		t.Fatalf("Connect failed: %v", err)
 	}
 	defer database.Close()
-	session, err := database.CreateSession(nil, "harness events")
+	session, err := database.CreateSession(nil, "harness events", "")
 	if err != nil {
 		t.Fatalf("CreateSession failed: %v", err)
 	}
@@ -257,7 +257,7 @@ func TestSessionEventsRedactSecrets(t *testing.T) {
 		t.Fatalf("Connect failed: %v", err)
 	}
 	defer database.Close()
-	session, err := database.CreateSession(nil, "redact events")
+	session, err := database.CreateSession(nil, "redact events", "")
 	if err != nil {
 		t.Fatalf("CreateSession failed: %v", err)
 	}
@@ -494,7 +494,7 @@ func TestRun_MultiTurnWithDB(t *testing.T) {
 	}
 	defer database.Close()
 
-	session, err := database.CreateSession(nil, "multi-turn-test")
+	session, err := database.CreateSession(nil, "multi-turn-test", "")
 	if err != nil {
 		t.Fatalf("session: %v", err)
 	}
@@ -640,7 +640,7 @@ func TestDesktopToolEvidenceIsRecordedAsArtifact(t *testing.T) {
 		t.Fatalf("Connect failed: %v", err)
 	}
 	defer database.Close()
-	session, err := database.CreateSession(nil, "desktop-audit")
+	session, err := database.CreateSession(nil, "desktop-audit", "")
 	if err != nil {
 		t.Fatalf("CreateSession failed: %v", err)
 	}
@@ -694,7 +694,7 @@ func TestDesktopToolCircuitBreakerStopsConsecutiveFailures(t *testing.T) {
 		t.Fatalf("Connect failed: %v", err)
 	}
 	defer database.Close()
-	session, err := database.CreateSession(nil, "desktop-fail")
+	session, err := database.CreateSession(nil, "desktop-fail", "")
 	if err != nil {
 		t.Fatalf("CreateSession failed: %v", err)
 	}
@@ -740,7 +740,7 @@ func TestDesktopToolCircuitBreakerStillRollsBackActiveTransaction(t *testing.T) 
 		t.Fatalf("Connect failed: %v", err)
 	}
 	defer database.Close()
-	session, err := database.CreateSession(nil, "desktop-fail-tx")
+	session, err := database.CreateSession(nil, "desktop-fail-tx", "")
 	if err != nil {
 		t.Fatalf("CreateSession failed: %v", err)
 	}

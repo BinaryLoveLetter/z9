@@ -13,7 +13,7 @@ func TestConnectAndCreateSession(t *testing.T) {
 	}
 	defer db.Close()
 
-	s, err := db.CreateSession(nil, "测试会话")
+	s, err := db.CreateSession(nil, "测试会话", "")
 	if err != nil {
 		t.Fatalf("创建会话失败: %v", err)
 	}

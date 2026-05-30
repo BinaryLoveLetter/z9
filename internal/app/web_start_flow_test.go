@@ -27,7 +27,7 @@ func TestWebHarnessHTTPFlowPollsToolEventsAndPersistsMessages(t *testing.T) {
 	}
 	defer database.Close()
 
-	session, err := database.CreateSession(nil, "Harness Flow")
+	session, err := database.CreateSession(nil, "Harness Flow", "")
 	if err != nil {
 		t.Fatalf("create session: %v", err)
 	}
@@ -213,7 +213,7 @@ func TestWebStartUsesLocalRunnerWhenEnabled(t *testing.T) {
 	}
 	defer database.Close()
 
-	session, err := database.CreateSession(nil, "Local Runner Flow")
+	session, err := database.CreateSession(nil, "Local Runner Flow", "")
 	if err != nil {
 		t.Fatalf("create session: %v", err)
 	}
@@ -318,7 +318,7 @@ func TestWebStartLocalRunnerFailurePersistsReportAndArtifact(t *testing.T) {
 	}
 	defer database.Close()
 
-	session, err := database.CreateSession(nil, "Local Runner Failure")
+	session, err := database.CreateSession(nil, "Local Runner Failure", "")
 	if err != nil {
 		t.Fatalf("create session: %v", err)
 	}
@@ -430,7 +430,7 @@ func TestWebStartLocalRunnerRetriesOnceAfterValidationFailure(t *testing.T) {
 	}
 	defer database.Close()
 
-	session, err := database.CreateSession(nil, "Local Runner Retry")
+	session, err := database.CreateSession(nil, "Local Runner Retry", "")
 	if err != nil {
 		t.Fatalf("create session: %v", err)
 	}
@@ -547,7 +547,7 @@ func TestWebStartLocalRunnerRetryPersistsFailedValidation(t *testing.T) {
 	}
 	defer database.Close()
 
-	session, err := database.CreateSession(nil, "Local Runner Retry Failed")
+	session, err := database.CreateSession(nil, "Local Runner Retry Failed", "")
 	if err != nil {
 		t.Fatalf("create session: %v", err)
 	}
@@ -682,7 +682,7 @@ func TestWebStartLocalRunnerSmoke(t *testing.T) {
 	}
 	defer database.Close()
 
-	session, err := database.CreateSession(nil, "Local Runner Smoke")
+	session, err := database.CreateSession(nil, "Local Runner Smoke", "")
 	if err != nil {
 		t.Fatalf("create session: %v", err)
 	}
@@ -805,7 +805,7 @@ func TestPlanWebStart_ClearCommandClearsDBMessages(t *testing.T) {
 	}
 	defer database.Close()
 
-	session, err := database.CreateSession(nil, "clear db")
+	session, err := database.CreateSession(nil, "clear db", "")
 	if err != nil {
 		t.Fatalf("create session: %v", err)
 	}

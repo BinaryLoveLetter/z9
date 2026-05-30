@@ -32,6 +32,7 @@ func (s *webServer) handleSessions(w http.ResponseWriter, r *http.Request) {
 	type sessInfo struct {
 		ID        string `json:"id"`
 		Title     string `json:"title"`
+		ModelID   string `json:"model_id,omitempty"`
 		Count     int32  `json:"count"`
 		CreatedAt int64  `json:"created_at"`
 		UpdatedAt int64  `json:"updated_at"`
@@ -47,6 +48,7 @@ func (s *webServer) handleSessions(w http.ResponseWriter, r *http.Request) {
 			list = append(list, sessInfo{
 				ID:        sess.ID,
 				Title:     sess.Title,
+				ModelID:   sess.ModelID,
 				Count:     sess.MessageCount,
 				CreatedAt: sess.CreatedAt.Unix(),
 				UpdatedAt: sess.UpdatedAt.Unix(),
@@ -135,7 +137,7 @@ func (s *webServer) handleNewSession(w http.ResponseWriter, r *http.Request) {
 		UpdatedAt int64  `json:"updated_at"`
 	}
 	if s.app != nil && s.app.DB != nil {
-		sess, err := s.app.DB.CreateSession(nil, title)
+		sess, err := s.app.DB.CreateSession(nil, title, "")
 		if err != nil {
 			webHTTPError(w, err, http.StatusInternalServerError)
 			return

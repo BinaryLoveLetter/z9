@@ -37,7 +37,7 @@ func TestHandleUsageReportsCacheHitRate(t *testing.T) {
 		t.Fatalf("connect db: %v", err)
 	}
 	defer database.Close()
-	session, err := database.CreateSession(nil, "S1")
+	session, err := database.CreateSession(nil, "S1", "")
 	if err != nil {
 		t.Fatalf("CreateSession failed: %v", err)
 	}
@@ -504,7 +504,7 @@ func TestHandleReviewDiffMissingFileReturnsError(t *testing.T) {
 		t.Fatalf("connect db: %v", err)
 	}
 	defer database.Close()
-	session, err := database.CreateSession(nil, "review-diff-missing")
+	session, err := database.CreateSession(nil, "review-diff-missing", "")
 	if err != nil {
 		t.Fatalf("create session: %v", err)
 	}
@@ -537,7 +537,7 @@ func TestHandleReviewApplyReturnsErrorWhenWorktreeRemovalFails(t *testing.T) {
 		t.Fatalf("connect db: %v", err)
 	}
 	defer database.Close()
-	session, err := database.CreateSession(nil, "review-apply-remove")
+	session, err := database.CreateSession(nil, "review-apply-remove", "")
 	if err != nil {
 		t.Fatalf("create session: %v", err)
 	}
@@ -597,7 +597,7 @@ func TestHandleReviewApplyRejectsEscapingFiles(t *testing.T) {
 		t.Fatalf("connect db: %v", err)
 	}
 	defer database.Close()
-	session, err := database.CreateSession(nil, "review-apply-escape")
+	session, err := database.CreateSession(nil, "review-apply-escape", "")
 	if err != nil {
 		t.Fatalf("create session: %v", err)
 	}
@@ -652,7 +652,7 @@ func TestHandleReviewDiffBlocksBinaryFiles(t *testing.T) {
 		t.Fatalf("connect db: %v", err)
 	}
 	defer database.Close()
-	session, err := database.CreateSession(nil, "review-diff-binary")
+	session, err := database.CreateSession(nil, "review-diff-binary", "")
 	if err != nil {
 		t.Fatalf("create session: %v", err)
 	}
@@ -702,7 +702,7 @@ func TestHandleReviewDiffBlocksLargeFiles(t *testing.T) {
 		t.Fatalf("connect db: %v", err)
 	}
 	defer database.Close()
-	session, err := database.CreateSession(nil, "review-diff-large")
+	session, err := database.CreateSession(nil, "review-diff-large", "")
 	if err != nil {
 		t.Fatalf("create session: %v", err)
 	}
@@ -750,7 +750,7 @@ func TestHandleReviewApplyRejectsUnsafeFilesBeforeApplying(t *testing.T) {
 		t.Fatalf("connect db: %v", err)
 	}
 	defer database.Close()
-	session, err := database.CreateSession(nil, "review-apply-unsafe")
+	session, err := database.CreateSession(nil, "review-apply-unsafe", "")
 	if err != nil {
 		t.Fatalf("create session: %v", err)
 	}

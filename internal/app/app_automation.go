@@ -24,7 +24,7 @@ func (a *App) enqueueAutomationGoal(am automation.Automation) error {
 	g.ParentID = am.ID
 
 	// Bind a session so runScheduledGoal can execute
-	session, err := a.DB.CreateSession(nil, am.Name)
+	session, err := a.DB.CreateSession(nil, am.Name, "")
 	if err != nil {
 		return fmt.Errorf("create automation session: %w", err)
 	}

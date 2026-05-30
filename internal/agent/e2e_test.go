@@ -57,7 +57,7 @@ func TestE2E_SimpleTask(t *testing.T) {
 	}
 	defer database.Close()
 
-	session, _ := database.CreateSession(nil, "e2e-simple")
+	session, _ := database.CreateSession(nil, "e2e-simple", "")
 	reg := NewRegistry()
 	orc := NewOrchestrator(reg, database)
 
@@ -105,7 +105,7 @@ func TestE2E_MultiAgent(t *testing.T) {
 	}
 	defer database.Close()
 
-	session, _ := database.CreateSession(nil, "e2e-multi")
+	session, _ := database.CreateSession(nil, "e2e-multi", "")
 	reg := NewRegistry()
 	orc := NewOrchestrator(reg, database)
 	orc.SetGovernancePolicy(GovernancePolicy{

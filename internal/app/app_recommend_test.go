@@ -12,11 +12,11 @@ func TestSessionRecommendUsesRecentMessages(t *testing.T) {
 		t.Fatalf("connect db: %v", err)
 	}
 	defer database.Close()
-	related, err := database.CreateSession(nil, "old bug")
+	related, err := database.CreateSession(nil, "old bug", "")
 	if err != nil {
 		t.Fatalf("CreateSession related failed: %v", err)
 	}
-	other, err := database.CreateSession(nil, "frontend layout")
+	other, err := database.CreateSession(nil, "frontend layout", "")
 	if err != nil {
 		t.Fatalf("CreateSession other failed: %v", err)
 	}
@@ -54,11 +54,11 @@ func TestSessionRecommendMatchesCJKQueryWithoutSpaces(t *testing.T) {
 		t.Fatalf("connect db: %v", err)
 	}
 	defer database.Close()
-	related, err := database.CreateSession(nil, "中文召回")
+	related, err := database.CreateSession(nil, "中文召回", "")
 	if err != nil {
 		t.Fatalf("CreateSession related failed: %v", err)
 	}
-	other, err := database.CreateSession(nil, "前端布局")
+	other, err := database.CreateSession(nil, "前端布局", "")
 	if err != nil {
 		t.Fatalf("CreateSession other failed: %v", err)
 	}

@@ -309,7 +309,7 @@ func TestPlanWebStart_InjectsRecentRunFailureContext(t *testing.T) {
 		t.Fatalf("connect db: %v", err)
 	}
 	defer database.Close()
-	session, err := database.CreateSession(nil, "recent run context")
+	session, err := database.CreateSession(nil, "recent run context", "")
 	if err != nil {
 		t.Fatalf("create session: %v", err)
 	}

@@ -44,7 +44,7 @@ func TestSaveAndGetGoal(t *testing.T) {
 	}
 	defer database.Close()
 
-	session, err := database.CreateSession(nil, "goal session")
+	session, err := database.CreateSession(nil, "goal session", "")
 	if err != nil {
 		t.Fatalf("CreateSession failed: %v", err)
 	}
@@ -124,7 +124,7 @@ func TestGoalSessionCascadeOnDelete(t *testing.T) {
 	}
 	defer database.Close()
 
-	session, err := database.CreateSession(nil, "goal cascade")
+	session, err := database.CreateSession(nil, "goal cascade", "")
 	if err != nil {
 		t.Fatalf("CreateSession failed: %v", err)
 	}

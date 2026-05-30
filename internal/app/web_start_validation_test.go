@@ -153,7 +153,7 @@ func TestHandleStartEmitsValidationSummary(t *testing.T) {
 	}
 	defer database.Close()
 
-	session, err := database.CreateSession(nil, "validation summary")
+	session, err := database.CreateSession(nil, "validation summary", "")
 	if err != nil {
 		t.Fatalf("create session: %v", err)
 	}
@@ -251,7 +251,7 @@ func TestHandleStartRunsAutoValidationAfterHarnessCompletes(t *testing.T) {
 	}
 	defer database.Close()
 
-	session, err := database.CreateSession(nil, "validation order")
+	session, err := database.CreateSession(nil, "validation order", "")
 	if err != nil {
 		t.Fatalf("create session: %v", err)
 	}
@@ -335,7 +335,7 @@ func TestHandleStartIncludesHeavyValidationWhenEnabled(t *testing.T) {
 	}
 	defer database.Close()
 
-	session, err := database.CreateSession(nil, "heavy validation")
+	session, err := database.CreateSession(nil, "heavy validation", "")
 	if err != nil {
 		t.Fatalf("create session: %v", err)
 	}
@@ -389,7 +389,7 @@ func TestHandleStartRetriesOnceAfterValidationFailure(t *testing.T) {
 	}
 	defer database.Close()
 
-	session, err := database.CreateSession(nil, "validation retry")
+	session, err := database.CreateSession(nil, "validation retry", "")
 	if err != nil {
 		t.Fatalf("create session: %v", err)
 	}

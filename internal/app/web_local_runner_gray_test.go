@@ -58,7 +58,7 @@ func TestWebStartLocalRunnerGrayEventOrderAndValidationEvidence(t *testing.T) {
 	}
 	defer database.Close()
 
-	session, err := database.CreateSession(nil, "Local Runner Gray Matrix")
+	session, err := database.CreateSession(nil, "Local Runner Gray Matrix", "")
 	if err != nil {
 		t.Fatalf("create session: %v", err)
 	}
@@ -149,7 +149,7 @@ func TestWebStartLocalRunnerDefaultDisabledRecordsFallbackEvidence(t *testing.T)
 	}
 	defer database.Close()
 
-	session, err := database.CreateSession(nil, "Local Runner Fallback")
+	session, err := database.CreateSession(nil, "Local Runner Fallback", "")
 	if err != nil {
 		t.Fatalf("create session: %v", err)
 	}

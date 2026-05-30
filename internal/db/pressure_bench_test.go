@@ -14,7 +14,7 @@ func BenchmarkSaveMessageLongSession(b *testing.B) {
 	}
 	defer database.Close()
 
-	session, err := database.CreateSession(nil, "long-session")
+	session, err := database.CreateSession(nil, "long-session", "")
 	if err != nil {
 		b.Fatalf("CreateSession failed: %v", err)
 	}
@@ -39,7 +39,7 @@ func BenchmarkListSessionEventsLargeLog(b *testing.B) {
 	}
 	defer database.Close()
 
-	session, err := database.CreateSession(nil, "large-event-log")
+	session, err := database.CreateSession(nil, "large-event-log", "")
 	if err != nil {
 		b.Fatalf("CreateSession failed: %v", err)
 	}

@@ -374,6 +374,7 @@ type Session struct {
 	ID               string    `json:"id"`
 	ParentSessionID  *string   `json:"parent_session_id,omitempty"`
 	Title            string    `json:"title"`
+	ModelID          string    `json:"model_id,omitempty"`
 	MessageCount     int32     `json:"message_count"`
 	PromptTokens     int64     `json:"prompt_tokens"`
 	CompletionTokens int64     `json:"completion_tokens"`

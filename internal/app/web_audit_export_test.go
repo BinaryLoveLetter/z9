@@ -683,7 +683,7 @@ func TestHandleAuditExportReturnsRunAuditPackage(t *testing.T) {
 		t.Fatalf("connect db: %v", err)
 	}
 	defer database.Close()
-	session, err := database.CreateSession(nil, "audit")
+	session, err := database.CreateSession(nil, "audit", "")
 	if err != nil {
 		t.Fatalf("create session: %v", err)
 	}

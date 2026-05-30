@@ -81,7 +81,7 @@ func TestHandleGitHubCommentStartDelegatesToStartFlow(t *testing.T) {
 		t.Fatalf("connect db: %v", err)
 	}
 	defer database.Close()
-	session, err := database.CreateSession(nil, "github comment")
+	session, err := database.CreateSession(nil, "github comment", "")
 	if err != nil {
 		t.Fatalf("create session: %v", err)
 	}
