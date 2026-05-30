@@ -1304,7 +1304,6 @@ func (s *webServer) handleAgentParallelStream(w http.ResponseWriter, r *http.Req
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Connection", "keep-alive")
-	w.Header().Set("Access-Control-Allow-Origin", "*")
 
 	// Get run ID from query
 	runID := r.URL.Query().Get("run_id")

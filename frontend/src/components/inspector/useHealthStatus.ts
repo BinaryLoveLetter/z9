@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../../services/api'
 import { useSessionStore } from '../../store/sessionStore'
 import type { ReleaseChecklistResponse, ReleasePreflightSummary, ReleaseRun } from '../../types/release'
@@ -14,6 +14,7 @@ export function useHealthStatus(): UseHealthStatusResult {
   const [releasePreflight, setReleasePreflight] = useState<ReleasePreflightSummary | null>(null)
   const [releaseRunning, setReleaseRunning] = useState('')
   const sid = useSessionStore((s) => s.currentSessionId) || ''
+  const pollingRef = useRef<boolean>(false)
 
   const loadHealth = useCallback(async () => {
     setLoading(true)
@@ -48,18 +49,25 @@ export function useHealthStatus(): UseHealthStatusResult {
   }, [loadHealth])
 
   const pollReleaseJob = async (jobId: string) => {
-    let active = true
-    while (active) {
+    pollingRef.current = true
+    while (pollingRef.current) {
       await new Promise((resolve) => setTimeout(resolve, RELEASE_POLL_MS))
       const result = await api.get<ReleaseChecklistResponse>(`/release/checklist?job_id=${encodeURIComponent(jobId)}`)
       const nextRuns = result.checklist?.runs || []
       if (nextRuns.length > 0) setReleaseRuns(nextRuns)
       if (result.preflight) setReleasePreflight(result.preflight)
       if (result.status !== 'running') {
-        active = false
+        pollingRef.current = false
       }
     }
   }
+
+  // Cleanup polling on unmount
+  useEffect(() => {
+    return () => {
+      pollingRef.current = false
+    }
+  }, [])
 
   const runReleaseChecks = async (ids?: string[]) => {
     const runningLabel = ids?.length === 1 ? ids[0] : 'all'
