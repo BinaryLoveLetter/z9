@@ -2,6 +2,46 @@
 
 All notable changes to Alaric will be documented in this file.
 
+## [0.9.0] - 2026-05-31
+
+### Added
+- **Tool System Enhancement**:
+  - 16 new tools: think, todo, web_search, web_fetch, search_replace, create_directory, delete_file, copy_file, move_file, explain, summarize, test_generate, diff_compare, format_code, lint_check, dependency_analyze
+  - Total tools: 16 → 32
+  - Detailed tool descriptions (200+ words each)
+
+- **Competitive Optimization**:
+  - User-friendly error messages with actionable suggestions
+  - Differentiated tool result renderers (bash, file, search, diff, git)
+  - Pre-turn context check with proactive compaction
+  - Backpressure control for streaming delta updates
+  - Model thinking/reasoning display (ThinkingBlock)
+  - HTTP gzip compression middleware
+
+- **Quality & Security**:
+  - Transaction protection for ClearMessages and SaveMessage
+  - Structured error codes (8 error types)
+  - Pre-turn context overflow prevention
+  - Concurrent safety improvements (atomic writeCount, mutex protection)
+
+- **Testing**:
+  - 30 new tests for tools, harness, and provider packages
+  - Test coverage: tools 34% → 47%, harness 55% → 59%, provider 45% → 48%
+
+### Changed
+- Simplified message handling: LLM now judges chat vs task (no hardcoded keywords)
+- Error messages now include user-friendly descriptions and suggestions
+- Tool results now rendered with specialized formatters per tool type
+- Streaming updates use backpressure control (50ms batching)
+- API response format unified with {ok, data} envelope
+
+### Fixed
+- React Hooks violation in MessageContextMenu
+- EventSource memory leak in ParallelTaskPanel
+- Garbled error message in OpenAI provider
+- Hardcoded Chinese in achievement store and other components
+- Transaction protection for database operations
+
 ## [0.8.0] - 2026-05-30
 
 ### Added
