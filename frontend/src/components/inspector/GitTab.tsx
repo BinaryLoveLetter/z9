@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
-import { GitBranch, GitCommit, GitFork, History, RefreshCw, Plus, Trash2, ChevronDown, ChevronRight, Upload, Download, ExternalLink } from 'lucide-react'
+import { GitBranch, GitCommit, GitFork, History, RefreshCw, Plus, Trash2, ChevronDown, ChevronRight, Upload, Download, ExternalLink, CheckCircle, XCircle, Clock, MessageSquare } from 'lucide-react'
 import { api } from '../../services/api'
 import { useTranslation } from '../../i18n'
 import Skeleton from '../common/Skeleton'
@@ -24,13 +24,41 @@ interface GitCommitInfo {
   date: string
 }
 
+interface CICheck {
+  name: string
+  status: string
+  conclusion: string
+  details_url?: string
+}
+
+interface CIStatus {
+  state: string
+  message: string
+  pr_url?: string
+  pr_number?: number
+  total: number
+  successful: number
+  pending: number
+  failed: number
+  checks: CICheck[]
+}
+
+interface ReviewComment {
+  id: number
+  body: string
+  author: string
+  path: string
+  line?: number
+  created_at: string
+}
+
 export default function GitTab() {
   const { t } = useTranslation()
   const [status, setStatus] = useState<GitStatus | null>(null)
   const [branches, setBranches] = useState<GitBranchInfo[]>([])
   const [log, setLog] = useState<GitCommitInfo[]>([])
   const [loading, setLoading] = useState(false)
-  const [activeSection, setActiveSection] = useState<'status' | 'branches' | 'log'>('status')
+  const [activeSection, setActiveSection] = useState<'status' | 'branches' | 'log' | 'ci' | 'reviews'>('status')
   const [newBranchName, setNewBranchName] = useState('')
   const [showNewBranch, setShowNewBranch] = useState(false)
   const [commitMessage, setCommitMessage] = useState('')
@@ -42,6 +70,10 @@ export default function GitTab() {
   const [prBody, setPrBody] = useState('')
   const [prURL, setPrURL] = useState('')
   const [creatingPR, setCreatingPR] = useState(false)
+  const [ciStatus, setCIStatus] = useState<CIStatus | null>(null)
+  const [ciLoading, setCILoading] = useState(false)
+  const [reviews, setReviews] = useState<ReviewComment[]>([])
+  const [reviewsLoading, setReviewsLoading] = useState(false)
 
   const loadGitData = useCallback(async () => {
     setLoading(true)
@@ -165,6 +197,30 @@ export default function GitTab() {
     }
   }
 
+  const loadCIStatus = useCallback(async () => {
+    setCILoading(true)
+    try {
+      const data = await api.get<{ ci?: CIStatus }>('/github/checks')
+      if (data.ci) setCIStatus(data.ci)
+    } catch (err) {
+      console.error('Failed to load CI status:', err)
+    } finally {
+      setCILoading(false)
+    }
+  }, [])
+
+  const loadReviews = useCallback(async () => {
+    setReviewsLoading(true)
+    try {
+      const data = await api.get<{ comments?: ReviewComment[] }>('/github/comments')
+      setReviews(data.comments || [])
+    } catch (err) {
+      console.error('Failed to load reviews:', err)
+    } finally {
+      setReviewsLoading(false)
+    }
+  }, [])
+
   return (
     <div className="flex flex-col h-full">
       {/* Header */}
@@ -205,16 +261,22 @@ export default function GitTab() {
       </div>
 
       {/* Section tabs */}
-      <div className="flex border-b px-2" style={{ borderColor: 'var(--border)' }}>
+      <div className="flex border-b px-2 overflow-x-auto" style={{ borderColor: 'var(--border)' }}>
         {[
           { id: 'status' as const, icon: GitCommit, label: t('git.status', 'Status') },
           { id: 'branches' as const, icon: GitFork, label: t('git.branches', 'Branches') },
           { id: 'log' as const, icon: History, label: t('git.log', 'Log') },
+          { id: 'ci' as const, icon: CheckCircle, label: t('git.ci', 'CI') },
+          { id: 'reviews' as const, icon: MessageSquare, label: t('git.reviews', 'Reviews') },
         ].map(({ id, icon: Icon, label }) => (
           <button
             key={id}
-            onClick={() => setActiveSection(id)}
-            className="flex items-center gap-1 px-2 py-1.5 text-xs transition-colors border-b-2"
+            onClick={() => {
+              setActiveSection(id)
+              if (id === 'ci' && !ciStatus) loadCIStatus()
+              if (id === 'reviews' && reviews.length === 0) loadReviews()
+            }}
+            className="flex items-center gap-1 px-2 py-1.5 text-xs transition-colors border-b-2 whitespace-nowrap"
             style={{
               color: activeSection === id ? 'var(--accent)' : 'var(--text2)',
               borderBottomColor: activeSection === id ? 'var(--accent)' : 'transparent',
@@ -431,6 +493,150 @@ export default function GitTab() {
                 </div>
               </div>
             ))}
+          </div>
+        )}
+
+        {/* CI section */}
+        {!loading && activeSection === 'ci' && (
+          <div className="space-y-2">
+            {ciLoading && <Skeleton lines={2} />}
+            {!ciLoading && !ciStatus && (
+              <div className="text-xs text-center py-6" style={{ color: 'var(--text2)' }}>
+                <CheckCircle size={24} className="mx-auto mb-2 opacity-30" />
+                <p>{t('git.noCI', 'No CI status available')}</p>
+                <p className="opacity-50 mt-1">{t('git.noCIHint', 'Create a PR first to see CI checks')}</p>
+              </div>
+            )}
+            {!ciLoading && ciStatus && (
+              <>
+                {/* CI Summary */}
+                <div className="rounded-lg p-2.5" style={{ background: 'var(--bg3)' }}>
+                  <div className="flex items-center gap-2 mb-2">
+                    {ciStatus.state === 'passed' ? (
+                      <CheckCircle size={14} style={{ color: 'var(--green)' }} />
+                    ) : ciStatus.state === 'failed' ? (
+                      <XCircle size={14} style={{ color: 'var(--red)' }} />
+                    ) : (
+                      <Clock size={14} style={{ color: 'var(--orange)' }} />
+                    )}
+                    <span className="font-medium text-xs" style={{ color: 'var(--text)' }}>
+                      {ciStatus.message}
+                    </span>
+                  </div>
+                  {ciStatus.pr_url && (
+                    <a
+                      href={ciStatus.pr_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-xs hover:underline"
+                      style={{ color: 'var(--accent)' }}
+                    >
+                      PR #{ciStatus.pr_number}
+                    </a>
+                  )}
+                  <div className="flex gap-3 mt-2 text-xs" style={{ color: 'var(--text2)' }}>
+                    <span style={{ color: 'var(--green)' }}>✓ {ciStatus.successful}</span>
+                    <span style={{ color: 'var(--orange)' }}>⟳ {ciStatus.pending}</span>
+                    <span style={{ color: 'var(--red)' }}>✗ {ciStatus.failed}</span>
+                  </div>
+                </div>
+
+                {/* CI Checks list */}
+                {ciStatus.checks.map((check, idx) => (
+                  <div
+                    key={idx}
+                    className="flex items-center gap-2 px-2.5 py-2 rounded-lg"
+                    style={{ background: 'var(--bg3)' }}
+                  >
+                    {check.conclusion === 'SUCCESS' ? (
+                      <CheckCircle size={12} style={{ color: 'var(--green)' }} />
+                    ) : check.conclusion === 'FAILURE' || check.conclusion === 'FAILED' ? (
+                      <XCircle size={12} style={{ color: 'var(--red)' }} />
+                    ) : (
+                      <Clock size={12} style={{ color: 'var(--orange)' }} />
+                    )}
+                    <span className="flex-1 text-xs truncate" style={{ color: 'var(--text)' }}>
+                      {check.name}
+                    </span>
+                    {check.details_url && (
+                      <a
+                        href={check.details_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-xs hover:underline"
+                        style={{ color: 'var(--accent)', fontSize: '10px' }}
+                      >
+                        {t('git.details', 'Details')}
+                      </a>
+                    )}
+                  </div>
+                ))}
+
+                {/* Refresh button */}
+                <button
+                  onClick={loadCIStatus}
+                  className="w-full flex items-center justify-center gap-1 py-2 rounded-lg text-xs transition-colors hover:opacity-80"
+                  style={{ color: 'var(--text2)', border: '1px dashed var(--border)' }}
+                >
+                  <RefreshCw size={12} />
+                  {t('git.refreshCI', 'Refresh CI Status')}
+                </button>
+              </>
+            )}
+          </div>
+        )}
+
+        {/* Reviews section */}
+        {!loading && activeSection === 'reviews' && (
+          <div className="space-y-2">
+            {reviewsLoading && <Skeleton lines={2} />}
+            {!reviewsLoading && reviews.length === 0 && (
+              <div className="text-xs text-center py-6" style={{ color: 'var(--text2)' }}>
+                <MessageSquare size={24} className="mx-auto mb-2 opacity-30" />
+                <p>{t('git.noReviews', 'No review comments')}</p>
+              </div>
+            )}
+            {!reviewsLoading && reviews.map((review) => (
+              <div
+                key={review.id}
+                className="rounded-lg px-2.5 py-2"
+                style={{ background: 'var(--bg3)' }}
+              >
+                <div className="flex items-start gap-2">
+                  <MessageSquare size={12} className="shrink-0 mt-0.5" style={{ color: 'var(--text2)' }} />
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 mb-1">
+                      <span className="text-xs font-medium" style={{ color: 'var(--text)' }}>
+                        {review.author}
+                      </span>
+                      {review.path && (
+                        <span className="text-xs font-mono truncate" style={{ color: 'var(--text2)', fontSize: '10px' }}>
+                          {review.path}{review.line ? `:${review.line}` : ''}
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-xs" style={{ color: 'var(--text)' }}>
+                      {review.body}
+                    </div>
+                    <div className="text-xs mt-1" style={{ color: 'var(--text2)', fontSize: '10px' }}>
+                      {formatDate(review.created_at)}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ))}
+
+            {/* Refresh button */}
+            {!reviewsLoading && (
+              <button
+                onClick={loadReviews}
+                className="w-full flex items-center justify-center gap-1 py-2 rounded-lg text-xs transition-colors hover:opacity-80"
+                style={{ color: 'var(--text2)', border: '1px dashed var(--border)' }}
+              >
+                <RefreshCw size={12} />
+                {t('git.refreshReviews', 'Refresh Reviews')}
+              </button>
+            )}
           </div>
         )}
       </div>
