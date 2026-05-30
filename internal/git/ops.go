@@ -4,6 +4,7 @@ package git
 
 import (
 	"fmt"
+	"net/url"
 	"os"
 	"os/exec"
 	"regexp"
@@ -13,6 +14,23 @@ import (
 // ============================================================================
 // Branch operations
 // ============================================================================
+
+// DetectDefaultBranch detects the default branch name from the remote HEAD.
+// Falls back to "main" if detection fails.
+func DetectDefaultBranch(workingDir string) string {
+	cmd := exec.Command("git", "symbolic-ref", "refs/remotes/origin/HEAD", "--short")
+	cmd.Dir = workingDir
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		return "main"
+	}
+	// Output format: origin/main or origin/master
+	branch := strings.TrimSpace(string(out))
+	if parts := strings.Split(branch, "/"); len(parts) >= 2 {
+		return parts[len(parts)-1]
+	}
+	return "main"
+}
 
 // CreateBranch creates a new branch from the current HEAD.
 func CreateBranch(workingDir, name string) error {
@@ -173,7 +191,7 @@ type CreatePROpts struct {
 
 func prepareCreatePROpts(workingDir string, opts CreatePROpts) (CreatePROpts, error) {
 	if opts.Base == "" {
-		opts.Base = "main"
+		opts.Base = DetectDefaultBranch(workingDir)
 	}
 	if opts.Head == "" {
 		branch, err := CurrentBranch(workingDir)
@@ -269,11 +287,7 @@ func parseOwnerRepo(remoteURL string) string {
 }
 
 func urlEncode(s string) string {
-	// Simple encoding sufficient for GitHub URLs
-	s = strings.ReplaceAll(s, " ", "+")
-	s = strings.ReplaceAll(s, "\n", "%0A")
-	s = strings.ReplaceAll(s, "#", "%23")
-	return s
+	return url.QueryEscape(s)
 }
 
 // ============================================================================
@@ -326,7 +340,6 @@ func GetStatus(workingDir string) (*GitStatus, error) {
 type BranchInfo struct {
 	Name    string `json:"name"`
 	Current bool   `json:"current"`
-	Remote  string `json:"remote,omitempty"`
 }
 
 // ListBranches returns all local branches.
