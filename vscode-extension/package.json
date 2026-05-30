@@ -18,7 +18,10 @@
       { "command": "alaric.fixCode", "title": "Alaric: Fix Selected Code" },
       { "command": "alaric.explainCode", "title": "Alaric: Explain Selected Code" },
       { "command": "alaric.acceptDiff", "title": "Alaric: Accept Suggested Changes" },
-      { "command": "alaric.rejectDiff", "title": "Alaric: Reject Suggested Changes" }
+      { "command": "alaric.rejectDiff", "title": "Alaric: Reject Suggested Changes" },
+      { "command": "alaric.reviewDiff", "title": "Alaric: Review File Diff" },
+      { "command": "alaric.applyReview", "title": "Alaric: Apply Review Changes" },
+      { "command": "alaric.discardReview", "title": "Alaric: Discard Review Changes" }
     ],
     "keybindings": [
       { "command": "alaric.openChat", "key": "ctrl+shift+l", "mac": "cmd+shift+l" },

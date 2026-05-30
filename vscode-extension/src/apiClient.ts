@@ -119,6 +119,84 @@ export class ApiClient {
       return false;
     }
   }
+
+  // Get review diff for a file
+  async getReviewDiff(
+    sessionId: string,
+    threadId: string,
+    file: string
+  ): Promise<{
+    ok: boolean;
+    file?: string;
+    original?: string;
+    modified?: string;
+    previewable?: boolean;
+    can_apply?: boolean;
+    blocked_reason?: string;
+    worktree?: string;
+    error?: string;
+  }> {
+    try {
+      const res = await fetch(
+        `${this.baseUrl}/api/review/diff?session_id=${encodeURIComponent(sessionId)}&thread_id=${encodeURIComponent(threadId)}&file=${encodeURIComponent(file)}`
+      );
+      return (await res.json()) as {
+        ok: boolean;
+        file?: string;
+        original?: string;
+        modified?: string;
+        previewable?: boolean;
+        can_apply?: boolean;
+        blocked_reason?: string;
+        worktree?: string;
+        error?: string;
+      };
+    } catch {
+      return { ok: false, error: 'fetch failed' };
+    }
+  }
+
+  // Apply review changes
+  async applyReview(
+    sessionId: string,
+    threadId: string,
+    files?: string[]
+  ): Promise<{ ok: boolean; error?: string }> {
+    try {
+      const res = await fetch(`${this.baseUrl}/api/review/apply`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          session_id: sessionId,
+          thread_id: threadId,
+          files,
+        }),
+      });
+      return (await res.json()) as { ok: boolean; error?: string };
+    } catch {
+      return { ok: false, error: 'fetch failed' };
+    }
+  }
+
+  // Discard review changes
+  async discardReview(
+    sessionId: string,
+    threadId: string
+  ): Promise<{ ok: boolean; error?: string }> {
+    try {
+      const res = await fetch(`${this.baseUrl}/api/review/discard`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          session_id: sessionId,
+          thread_id: threadId,
+        }),
+      });
+      return (await res.json()) as { ok: boolean; error?: string };
+    } catch {
+      return { ok: false, error: 'fetch failed' };
+    }
+  }
 }
 
 // Singleton

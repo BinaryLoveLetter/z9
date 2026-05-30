@@ -1,6 +1,14 @@
 import * as vscode from 'vscode';
 import { apiClient } from './apiClient';
 
+interface ReviewArtifact {
+  id: string;
+  session_id: string;
+  thread_id: string;
+  files: string[];
+  status: string;
+}
+
 interface PermissionRequest {
   id: string;
   request_id: string;
@@ -76,6 +84,48 @@ export class ChatPanelProvider implements vscode.WebviewViewProvider {
   sendMessage(text: string) {
     this._view?.webview.postMessage({ type: 'send', text });
     this._view?.show?.(true);
+  }
+
+  async showReviewDiff(sessionId: string, threadId: string, file: string) {
+    try {
+      const result = await apiClient.getReviewDiff(sessionId, threadId, file);
+      if (result.ok && result.previewable) {
+        // Show diff in VS Code
+        const uri = vscode.Uri.parse(`alaric-review://${encodeURIComponent(file)}?session=${sessionId}&thread=${threadId}`);
+        const doc = await vscode.workspace.openTextDocument(uri);
+        await vscode.window.showTextDocument(doc, { preview: true });
+      } else {
+        vscode.window.showWarningMessage(result.blocked_reason || result.error || 'Cannot preview file');
+      }
+    } catch (err) {
+      vscode.window.showErrorMessage(`Failed to load review diff: ${err}`);
+    }
+  }
+
+  async applyReview(sessionId: string, threadId: string, files?: string[]) {
+    try {
+      const result = await apiClient.applyReview(sessionId, threadId, files);
+      if (result.ok) {
+        vscode.window.showInformationMessage('Review changes applied');
+      } else {
+        vscode.window.showWarningMessage(result.error || 'Failed to apply changes');
+      }
+    } catch (err) {
+      vscode.window.showErrorMessage(`Failed to apply review: ${err}`);
+    }
+  }
+
+  async discardReview(sessionId: string, threadId: string) {
+    try {
+      const result = await apiClient.discardReview(sessionId, threadId);
+      if (result.ok) {
+        vscode.window.showInformationMessage('Review changes discarded');
+      } else {
+        vscode.window.showWarningMessage(result.error || 'Failed to discard changes');
+      }
+    } catch (err) {
+      vscode.window.showErrorMessage(`Failed to discard review: ${err}`);
+    }
   }
 
   private _getHtml(webview: vscode.Webview) {

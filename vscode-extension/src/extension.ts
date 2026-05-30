@@ -4,6 +4,14 @@ import { InlineCompletionProvider } from './inlineCompletion';
 import { DiffHandler } from './diffHandler';
 import { apiClient } from './apiClient';
 
+// Register alaric-review scheme for diff viewing
+class ReviewDiffProvider implements vscode.TextDocumentContentProvider {
+  provideTextDocumentContent(uri: vscode.Uri): string {
+    // Content will be loaded from API
+    return 'Loading diff...';
+  }
+}
+
 export function activate(context: vscode.ExtensionContext) {
   const config = vscode.workspace.getConfiguration('alaric');
   const apiUrl = config.get<string>('apiUrl') || 'http://127.0.0.1:9876';
@@ -80,6 +88,38 @@ export function activate(context: vscode.ExtensionContext) {
   context.subscriptions.push(
     vscode.commands.registerCommand('alaric.acceptDiff', () => diffHandler.accept()),
     vscode.commands.registerCommand('alaric.rejectDiff', () => diffHandler.reject())
+  );
+
+  // Review commands
+  context.subscriptions.push(
+    vscode.commands.registerCommand('alaric.reviewDiff', async () => {
+      const sessionId = await vscode.window.showInputBox({ prompt: 'Session ID' });
+      const threadId = await vscode.window.showInputBox({ prompt: 'Thread ID' });
+      const file = await vscode.window.showInputBox({ prompt: 'File path' });
+      if (sessionId && threadId && file) {
+        chatProvider.showReviewDiff(sessionId, threadId, file);
+      }
+    })
+  );
+
+  context.subscriptions.push(
+    vscode.commands.registerCommand('alaric.applyReview', async () => {
+      const sessionId = await vscode.window.showInputBox({ prompt: 'Session ID' });
+      const threadId = await vscode.window.showInputBox({ prompt: 'Thread ID' });
+      if (sessionId && threadId) {
+        chatProvider.applyReview(sessionId, threadId);
+      }
+    })
+  );
+
+  context.subscriptions.push(
+    vscode.commands.registerCommand('alaric.discardReview', async () => {
+      const sessionId = await vscode.window.showInputBox({ prompt: 'Session ID' });
+      const threadId = await vscode.window.showInputBox({ prompt: 'Thread ID' });
+      if (sessionId && threadId) {
+        chatProvider.discardReview(sessionId, threadId);
+      }
+    })
   );
 }
 
