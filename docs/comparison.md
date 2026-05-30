@@ -42,10 +42,8 @@
 | **启动时加载记忆** | ✅ 自动读文件 | ✅ | ✅ loadMemoriesFromDB() |
 
 **Alaric 记忆系统薄弱点：**
-- 无文件级记忆 (不能像 CLAUDE.md 那样持久化规则/偏好)
-- 5 条硬限制，超出就截断
-- MemoryTab 前端 UI 只有骨架，无法编辑/删除
-- 只匹配中文 "重要" "记住" 关键词，英文记忆无法提取
+- MemoryTab 前端 UI 只有骨架，无法编辑/删除（待验证）
+- 记忆提取依赖关键词匹配，语义理解不足
 
 ---
 
@@ -150,7 +148,7 @@
 |------|------------|------------|
 | 界面 | Web+TUI+VS Code 三端, 中英双语, 移动端 | — |
 | 引擎 | 多模型 Prompt Caching, CJK Token 估算, 1M 可配 | — |
-| 记忆 | 自动提取对话记忆 | 无文件级记忆 (CLAUDE.md), 5条限制, 英文不提取 |
+| 记忆 | 自动提取对话记忆, ALARIC.md/MEMORY.md/AGENTS.md 文件级记忆 | MemoryTab UI 待完善, 语义提取不足 |
 | 安全 | 敏感文件保护, 网络隔离, 进程树 Kill | — |
 | 扩展 | Plugin 系统, 12 Provider, Ollama 本地 | MCP 生态不如 Claude Code |
 | 工程 | E2E 测试, Benchmark, go vet 全覆盖 | 未在真实项目大规模验证 |
