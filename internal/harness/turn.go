@@ -33,26 +33,32 @@ func (h *Harness) runTurn(ctx context.Context) error {
 	}
 
 	h.state.TurnCount++
+	turnCount := h.state.TurnCount
+	pendingSummary := h.state.PendingToolSummary
+	h.state.PendingToolSummary = ""
+	goalProvider := h.state.GoalContextProvider
+	agentProvider := h.state.AgentContextProvider
+	taskTrackerEnabled := h.state.TaskTracker.Enabled
 	h.mu.Unlock()
-	h.emitEvent(EventTurnStarted, h.state.TurnCount)
 
-	if h.state.PendingToolSummary != "" {
+	h.emitEvent(EventTurnStarted, turnCount)
+
+	if pendingSummary != "" {
 		summaryMsg := types.Message{
 			Role: types.RoleUser,
 			Parts: []types.ContentPart{
-				types.TextContent{Text: "[Tool Use Summary]\n" + h.state.PendingToolSummary},
+				types.TextContent{Text: "[Tool Use Summary]\n" + pendingSummary},
 			},
 		}
 		ensureMessageIdentity(&summaryMsg)
 		h.mu.Lock()
 		h.state.Messages = append(h.state.Messages, summaryMsg)
-		h.state.PendingToolSummary = ""
 		h.mu.Unlock()
 	}
 
 	// Inject goal context (every turn if available)
-	if h.state.GoalContextProvider != nil {
-		if goalCtx := h.state.GoalContextProvider(); goalCtx != "" {
+	if goalProvider != nil {
+		if goalCtx := goalProvider(); goalCtx != "" {
 			goalMsg := types.Message{Role: types.RoleSystem, Parts: []types.ContentPart{types.TextContent{Text: "[Current Goals]\n" + goalCtx}}}
 			ensureMessageIdentity(&goalMsg)
 			h.mu.Lock()
@@ -62,8 +68,8 @@ func (h *Harness) runTurn(ctx context.Context) error {
 	}
 
 	// Inject completed agent results (every 3 turns)
-	if h.state.TurnCount%3 == 0 {
-		provider := h.state.AgentContextProvider
+	if turnCount%3 == 0 {
+		provider := agentProvider
 		if provider == nil {
 			provider = h.defaultAgentContextProvider
 		}
@@ -77,7 +83,7 @@ func (h *Harness) runTurn(ctx context.Context) error {
 	}
 
 	// 每 3 轮注入一次任务追踪状态
-	if h.state.TaskTracker.Enabled && h.state.TurnCount%3 == 0 {
+	if taskTrackerEnabled && turnCount%3 == 0 {
 		if taskSummary := h.state.TaskTracker.Summary(); taskSummary != "" {
 			taskMsg := types.Message{
 				Role: types.RoleUser,

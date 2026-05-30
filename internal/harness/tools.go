@@ -293,6 +293,8 @@ func (h *Harness) generateToolSummary(results map[string]*executor.ToolTaskResul
 		sb.WriteString(summaryBody)
 
 		// TDD 循环: 检测到测试失败时激活自动修复模式
+		// 所有 TDDLoop 操作在锁内执行
+		h.mu.Lock()
 		if testOutput != "" && strings.Contains(testOutput, "--- FAIL") {
 			h.state.TDDLoop.Active = true
 			h.state.TDDLoop.Mode = "test"
@@ -340,8 +342,6 @@ func (h *Harness) generateToolSummary(results map[string]*executor.ToolTaskResul
 				h.state.TDDLoop.Reset()
 			}
 		}
-
-		h.mu.Lock()
 		h.state.PendingToolSummary = sb.String()
 		h.mu.Unlock()
 	}()

@@ -3,13 +3,14 @@ package db
 import (
 	"database/sql"
 	"fmt"
+	"sync/atomic"
 	"time"
 
 	_ "modernc.org/sqlite"
 )
 
 // executeWrite wraps a write query with retry + jitter + WAL checkpoint.
-var writeCount int
+var writeCount atomic.Int64
 
 func (db *DB) executeWrite(query string, args ...any) (sql.Result, error) {
 	if db == nil || db.conn == nil {
@@ -22,8 +23,8 @@ func (db *DB) executeWrite(query string, args ...any) (sql.Result, error) {
 		}
 		result, err := db.conn.Exec(query, args...)
 		if err == nil {
-			writeCount++
-			if writeCount%50 == 0 {
+			count := writeCount.Add(1)
+			if count%50 == 0 {
 				db.conn.Exec("PRAGMA wal_checkpoint(PASSIVE)")
 			}
 			return result, nil
