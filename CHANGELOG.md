@@ -2,6 +2,19 @@
 
 All notable changes to Alaric will be documented in this file.
 
+## [0.6.0] - 2026-05-30
+
+### Added
+- Frontend test round 4: LeftTree groupSessionsByDate (9 tests), total 184 tests across 10 suites
+- Complete streamEvents i18n: all hardcoded Chinese replaced with translation keys (40+ keys in zh.json and en.json)
+- Zero Chinese character leakage in streamEvents.ts (verified by automated scan)
+
+### Fixed
+- Localized last hardcoded permission status string in streamEvents
+
+### Changed
+- streamEvents format functions now fully i18n-aware: formatFinalReport, formatExecutionSummary, formatExecutionPlan, formatExecutionLoop, formatValidationStart, formatValidationSummary, formatPermissionMessage, execution_retry, all action labels
+
 ## [0.5.1] - 2026-05-30
 
 ### Added
