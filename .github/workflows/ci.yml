@@ -114,7 +114,7 @@ jobs:
         run: cp -r frontend/dist/* internal/app/dist/
 
       - name: Go build (release binary)
-        run: go build -o alaric ./cmd/alaric
+        run: go build -ldflags="-s -w" -o alaric ./cmd/alaric
 
       - name: Secret scan
         uses: gitleaks/gitleaks-action@v2
