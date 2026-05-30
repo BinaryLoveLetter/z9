@@ -1273,20 +1273,21 @@ func (s *webServer) handleParallelWithAnalyses(w http.ResponseWriter, analyses [
 		response["conflicts"] = conflicts
 	}
 
-	webJSON(w, http.StatusOK, response)
+	// Use unified response format
+	webJSONEnvelope(w, http.StatusOK, response)
 }
 
 // handleAgentParallelStatus handles GET /api/agent/parallel/:id/status
 func (s *webServer) handleAgentParallelStatus(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	if r.Method != http.MethodGet {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 
 	// TODO: 实现真实的状态查询
 	// 目前返回模拟数据
-	webJSON(w, http.StatusOK, map[string]any{
+	webJSONEnvelope(w, http.StatusOK, map[string]any{
 		"run_id": "demo",
 		"status": "completed",
 		"tasks":  []map[string]any{},
