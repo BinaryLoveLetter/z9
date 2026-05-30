@@ -20,6 +20,13 @@ export default function MessageList() {
   const sentinelRef = useRef<HTMLDivElement>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [searchOpen, setSearchOpen] = useState(false)
+  const [tick, setTick] = useState(0)
+
+  // Unified timer for all messages (refresh relative timestamps)
+  useEffect(() => {
+    const timer = setInterval(() => setTick((t) => t + 1), 30000)
+    return () => clearInterval(timer)
+  }, [])
 
   // Update page title only when message count changes
   useEffect(() => {
@@ -96,7 +103,7 @@ export default function MessageList() {
         </div>
       )}
       {visible.map((msg) => (
-        <MessageBlock key={msg.id} msg={msg} />
+        <MessageBlock key={msg.id} msg={msg} tick={tick} />
       ))}
     </div>
   )
@@ -113,26 +120,19 @@ function formatTime(ts: number): string {
   return new Date(ts).toLocaleDateString()
 }
 
-function MessageBlock({ msg }: { msg: ChatMessage }) {
+function MessageBlock({ msg, tick }: { msg: ChatMessage; tick?: number }) {
   const { t } = useTranslation()
   const verbose = useSettingsStore((s) => s.verboseTools)
   const openWorkbenchPanel = useSettingsStore((s) => s.openWorkbenchPanel)
   const [collapsed, setCollapsed] = useState(!verbose)
   const [hovered, setHovered] = useState(false)
   const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number } | null>(null)
-  const [, setTick] = useState(0)
 
   const onContextMenu = (e: React.MouseEvent) => {
     if (!useSettingsStore.getState().contextMenuEnabled) return
     e.preventDefault()
     setCtxMenu({ x: e.clientX, y: e.clientY })
   }
-
-  // Refresh relative timestamps every 30s
-  useEffect(() => {
-    const timer = setInterval(() => setTick((t) => t + 1), 30000)
-    return () => clearInterval(timer)
-  }, [])
 
   const copyText = () => {
     navigator.clipboard.writeText(msg.content).then(() => {
