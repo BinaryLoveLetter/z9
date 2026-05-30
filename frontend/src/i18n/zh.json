@@ -24,6 +24,8 @@
   "parallel.analyzingTasks": "正在使用 LLM 分析任务...",
   "parallel.analysisComplete": "分析完成！",
   "parallel.analysisError": "分析失败，使用备用方案",
+  "parallel.subtitle": "并行执行多个任务",
+  "parallel.refresh": "刷新",
   "header.theme": "切换主题",
   "header.settings": "设置",
   "header.openWorkbench": "打开工作台",

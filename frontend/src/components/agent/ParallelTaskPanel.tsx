@@ -129,44 +129,45 @@ export default function ParallelTaskPanel() {
   return (
     <div className="flex flex-col h-full">
       {/* Header */}
-      <div className="flex items-center justify-between px-3 pt-3 pb-2">
+      <div className="flex items-center justify-between px-4 pt-4 pb-3">
         <div className="flex items-center gap-2">
-          <Play size={16} style={{ color: 'var(--accent)' }} />
-          <h3 className="text-sm font-semibold" style={{ color: 'var(--text)' }}>
-            {t('parallel.title', 'Parallel Tasks')}
-          </h3>
+          <div className="w-8 h-8 rounded-lg flex items-center justify-center" style={{ background: 'linear-gradient(135deg, var(--accent), var(--accent-dark))' }}>
+            <Play size={16} className="text-white" />
+          </div>
+          <div>
+            <h3 className="text-sm font-semibold" style={{ color: 'var(--text)' }}>
+              {t('parallel.title', 'Parallel Tasks')}
+            </h3>
+            <p className="text-xs" style={{ color: 'var(--text2)' }}>
+              {t('parallel.subtitle', 'Run multiple tasks in parallel')}
+            </p>
+          </div>
         </div>
         <button
           onClick={loadRuns}
           disabled={loading}
-          className="p-1.5 rounded-md hover:opacity-80 transition-opacity"
-          style={{ color: 'var(--text2)' }}
+          className="btn btn-secondary p-2"
+          title={t('parallel.refresh', 'Refresh')}
         >
           <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
         </button>
       </div>
 
       {/* Task Input */}
-      <div className="px-3 pb-3">
-        <div className="flex gap-2">
+      <div className="px-4 pb-4">
+        <div className="flex gap-3">
           <input
             type="text"
             value={newTaskPrompt}
             onChange={(e) => setNewTaskPrompt(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && addTask()}
             placeholder={t('parallel.addTask', 'Add a task...')}
-            className="flex-1 px-3 py-2 text-sm rounded-md"
-            style={{
-              background: 'var(--bg)',
-              color: 'var(--text)',
-              border: '1px solid var(--border)',
-            }}
+            className="input flex-1"
           />
           <button
             onClick={addTask}
             disabled={!newTaskPrompt.trim()}
-            className="px-3 py-2 text-sm rounded-md font-medium transition-opacity hover:opacity-80 disabled:opacity-40"
-            style={{ background: 'var(--accent)', color: '#fff' }}
+            className="btn btn-primary"
           >
             {t('parallel.add', 'Add')}
           </button>
@@ -174,22 +175,24 @@ export default function ParallelTaskPanel() {
 
         {/* Task List */}
         {taskPrompts.length > 0 && (
-          <div className="mt-3 space-y-2">
+          <div className="mt-4 space-y-2">
             {taskPrompts.map((prompt, index) => (
               <div
                 key={index}
-                className="flex items-center gap-2 px-3 py-2 rounded-md"
-                style={{ background: 'var(--bg3)' }}
+                className="card flex items-center gap-3 group"
               >
+                <div className="w-6 h-6 rounded-full flex items-center justify-center text-xs font-medium" style={{ background: 'var(--accent)', color: '#fff' }}>
+                  {index + 1}
+                </div>
                 <span className="flex-1 text-sm truncate" style={{ color: 'var(--text)' }}>
                   {prompt}
                 </span>
                 <button
                   onClick={() => removeTask(index)}
-                  className="p-1 rounded hover:opacity-80 transition-opacity"
-                  style={{ color: 'var(--text2)' }}
+                  className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg transition-all hover:bg-red-50 dark:hover:bg-red-900/20"
+                  style={{ color: 'var(--red)' }}
                 >
-                  <Trash2 size={12} />
+                  <Trash2 size={14} />
                 </button>
               </div>
             ))}
@@ -197,38 +200,59 @@ export default function ParallelTaskPanel() {
             <button
               onClick={submitParallelRun}
               disabled={loading}
-              className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-md text-sm font-medium transition-opacity hover:opacity-80 disabled:opacity-40"
-              style={{ background: 'var(--accent)', color: '#fff' }}
+              className="btn btn-primary w-full"
             >
-              <Play size={14} />
+              <Play size={16} />
               {loading ? t('parallel.analyzing', 'Analyzing...') : t('parallel.runAll', 'Run All Parallel')}
             </button>
 
             {/* Progress Bar */}
             {loading && (
-              <div className="mt-3">
-                <div className="flex items-center justify-between mb-1">
-                  <span className="text-xs" style={{ color: 'var(--text2)' }}>
+              <div className="mt-4">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-medium" style={{ color: 'var(--text2)' }}>
                     {t('parallel.analysisProgress', 'Analysis Progress')}
                   </span>
-                  <span className="text-xs" style={{ color: 'var(--text2)' }}>
+                  <span className="text-xs font-medium" style={{ color: 'var(--accent)' }}>
                     {analysisProgress}%
                   </span>
                 </div>
-                <div className="w-full h-2 rounded-full" style={{ background: 'var(--bg)' }}>
+                <div className="progress-bar">
                   <div
-                    className="h-2 rounded-full transition-all duration-300"
+                    className="progress-bar-fill"
                     style={{
                       width: `${analysisProgress}%`,
-                      background: analysisStatus === 'completed' ? 'var(--green)' : 'var(--accent)',
+                      background: analysisStatus === 'completed'
+                        ? 'linear-gradient(90deg, var(--green), #34d399)'
+                        : 'linear-gradient(90deg, var(--accent), var(--accent-light))',
                     }}
                   />
                 </div>
-                <div className="mt-1 text-xs" style={{ color: 'var(--text2)' }}>
-                  {analysisStatus === 'submitting' && t('parallel.submitting', 'Submitting tasks...')}
-                  {analysisStatus === 'analyzing' && t('parallel.analyzingTasks', 'Analyzing tasks with LLM...')}
-                  {analysisStatus === 'completed' && t('parallel.analysisComplete', 'Analysis complete!')}
-                  {analysisStatus === 'error' && t('parallel.analysisError', 'Analysis failed, using fallback')}
+                <div className="mt-2 flex items-center gap-2">
+                  {analysisStatus === 'submitting' && (
+                    <>
+                      <div className="animate-spin rounded-full h-3 w-3 border-2 border-t-transparent" style={{ borderColor: 'var(--accent)', borderTopColor: 'transparent' }} />
+                      <span className="text-xs" style={{ color: 'var(--text2)' }}>{t('parallel.submitting', 'Submitting tasks...')}</span>
+                    </>
+                  )}
+                  {analysisStatus === 'analyzing' && (
+                    <>
+                      <div className="animate-spin rounded-full h-3 w-3 border-2 border-t-transparent" style={{ borderColor: 'var(--accent)', borderTopColor: 'transparent' }} />
+                      <span className="text-xs" style={{ color: 'var(--text2)' }}>{t('parallel.analyzingTasks', 'Analyzing tasks with LLM...')}</span>
+                    </>
+                  )}
+                  {analysisStatus === 'completed' && (
+                    <>
+                      <CheckCircle size={14} style={{ color: 'var(--green)' }} />
+                      <span className="text-xs" style={{ color: 'var(--green)' }}>{t('parallel.analysisComplete', 'Analysis complete!')}</span>
+                    </>
+                  )}
+                  {analysisStatus === 'error' && (
+                    <>
+                      <XCircle size={14} style={{ color: 'var(--red)' }} />
+                      <span className="text-xs" style={{ color: 'var(--red)' }}>{t('parallel.analysisError', 'Analysis failed, using fallback')}</span>
+                    </>
+                  )}
                 </div>
               </div>
             )}
