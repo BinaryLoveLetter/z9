@@ -91,6 +91,7 @@ func (s *webServer) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/search", s.handleSearch)
 	mux.HandleFunc("/api/session/title", s.handleSessionTitle)
 	mux.HandleFunc("/api/session/model", s.handleSessionModel)
+	mux.HandleFunc("/api/mcp/", s.handleMCPManage)
 	mux.HandleFunc("/api/settings", s.handleSettings)
 	mux.HandleFunc("/api/chronicle", s.handleChronicle)
 	mux.HandleFunc("/api/chronicle/generate", s.handleChronicleGenerate)
