@@ -406,7 +406,8 @@ func (s *webServer) handleGitCommit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Message string `json:"message"`
+		Message  string `json:"message"`
+		AutoStage bool  `json:"auto_stage,omitempty"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "invalid json"})
@@ -422,6 +423,15 @@ func (s *webServer) handleGitCommit(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "app not available"})
 		return
 	}
+
+	// Auto-stage all changes if requested
+	if body.AutoStage {
+		if err := alaricgit.StageAll(workingDir); err != nil {
+			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "stage failed: " + err.Error()})
+			return
+		}
+	}
+
 	if err := alaricgit.Commit(workingDir, body.Message); err != nil {
 		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "commit failed: " + err.Error()})
 		return

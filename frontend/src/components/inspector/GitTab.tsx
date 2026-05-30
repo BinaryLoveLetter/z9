@@ -112,7 +112,8 @@ export default function GitTab() {
     if (!commitMessage.trim()) return
     setCommitting(true)
     try {
-      await api.post('/git/commit', { message: commitMessage })
+      // Auto-stage all changes before commit
+      await api.post('/git/commit', { message: commitMessage, auto_stage: true })
       setCommitMessage('')
       loadGitData()
     } catch (err) {
