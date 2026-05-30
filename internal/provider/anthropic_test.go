@@ -1,6 +1,8 @@
 package provider
 
 import (
+	"io"
+	"net/http"
 	"strings"
 	"testing"
 
@@ -63,5 +65,83 @@ func TestAnthropicProcessStreamMapsCacheTokens(t *testing.T) {
 		usage.CacheReadTokens != 25 ||
 		usage.TotalInputTokens() != 100 {
 		t.Fatalf("usage = %#v", usage)
+	}
+}
+
+// ============================================================================
+// mustParseJSON 测试
+// ============================================================================
+
+func TestMustParseJSON_Valid(t *testing.T) {
+	result := mustParseJSON(`{"key": "value"}`)
+	m, ok := result.(map[string]any)
+	if !ok {
+		t.Fatalf("期望 map 类型，得到 %T", result)
+	}
+	if m["key"] != "value" {
+		t.Errorf("期望 'value'，得到 %v", m["key"])
+	}
+}
+
+func TestMustParseJSON_Invalid(t *testing.T) {
+	result := mustParseJSON("not json")
+	m, ok := result.(map[string]any)
+	if !ok {
+		t.Fatalf("无效 JSON 应返回空 map，得到 %T", result)
+	}
+	if len(m) != 0 {
+		t.Errorf("空 map 期望长度 0，得到 %d", len(m))
+	}
+}
+
+func TestMustParseJSON_Array(t *testing.T) {
+	result := mustParseJSON(`[1, 2, 3]`)
+	arr, ok := result.([]any)
+	if !ok {
+		t.Fatalf("期望数组类型，得到 %T", result)
+	}
+	if len(arr) != 3 {
+		t.Errorf("期望长度 3，得到 %d", len(arr))
+	}
+}
+
+// ============================================================================
+// handleError 测试
+// ============================================================================
+
+func TestHandleError_WithErrorMessage(t *testing.T) {
+	p := &anthropicProvider{}
+	body := `{"error": {"type": "invalid_request_error", "message": "Invalid API key"}}`
+	resp := &http.Response{
+		StatusCode: 401,
+		Body:       io.NopCloser(strings.NewReader(body)),
+	}
+
+	err := p.handleError(resp)
+	if err == nil {
+		t.Fatal("期望错误")
+	}
+	if !strings.Contains(err.Error(), "401") {
+		t.Errorf("错误应包含状态码 401，得到: %s", err.Error())
+	}
+	if !strings.Contains(err.Error(), "Invalid API key") {
+		t.Errorf("错误应包含消息，得到: %s", err.Error())
+	}
+}
+
+func TestHandleError_WithoutErrorField(t *testing.T) {
+	p := &anthropicProvider{}
+	body := `{"message": "something went wrong"}`
+	resp := &http.Response{
+		StatusCode: 500,
+		Body:       io.NopCloser(strings.NewReader(body)),
+	}
+
+	err := p.handleError(resp)
+	if err == nil {
+		t.Fatal("期望错误")
+	}
+	if !strings.Contains(err.Error(), "500") {
+		t.Errorf("错误应包含状态码 500，得到: %s", err.Error())
 	}
 }
