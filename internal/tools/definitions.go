@@ -501,6 +501,178 @@ Use this tool to:
 Important:
 - Supports Go, Node.js, Python
 - Returns dependency tree`,
+
+	// Agent 编排工具
+	"agent_spawn": `Spawn a new agent to handle a task.
+
+Use this tool to:
+- Create a new agent with a specific task
+- Assign a label for identification
+- Specify model and max turns
+- Run tasks in parallel
+
+Important:
+- Each agent runs independently
+- Use label to track agent progress
+- Can specify different models`,
+
+	"agent_send_message": `Send a message to an agent.
+
+Use this tool to:
+- Send instructions to a running agent
+- Provide additional context
+- Update task requirements
+- Request status updates
+
+Important:
+- Agent must be running
+- Message is delivered immediately`,
+
+	"agent_list": `List all active agents.
+
+Use this tool to:
+- See running agents
+- Check agent status
+- Get agent IDs for communication
+- Monitor parallel execution
+
+Important:
+- Returns agent IDs and labels
+- Shows current status`,
+
+	"agent_status": `Get agent status and progress.
+
+Use this tool to:
+- Check agent execution progress
+- See turn count and tool calls
+- Monitor agent health
+- Get completion status
+
+Important:
+- Returns detailed status
+- Shows turn and tool counts`,
+
+	"agent_abort": `Abort a running agent.
+
+Use this tool to:
+- Stop a running agent
+- Cancel long-running tasks
+- Free up resources
+- Handle stuck agents
+
+Important:
+- Agent stops immediately
+- No partial results saved`,
+
+	// MCP 工具
+	"mcp_list_servers": `List configured MCP servers.
+
+Use this tool to:
+- See available MCP servers
+- Check server status
+- Get server capabilities
+- Discover available tools
+
+Important:
+- Returns server list
+- Shows enabled/disabled status`,
+
+	"mcp_list_tools": `List tools from an MCP server.
+
+Use this tool to:
+- Discover available tools
+- See tool parameters
+- Understand tool capabilities
+- Plan tool usage
+
+Important:
+- Requires server name
+- Returns tool definitions`,
+
+	"mcp_call_tool": `Call a tool on an MCP server.
+
+Use this tool to:
+- Execute MCP server tools
+- Pass arguments to tools
+- Get tool results
+- Integrate external tools
+
+Important:
+- Requires server and tool name
+- Arguments as JSON object`,
+
+	"mcp_list_resources": `List resources from an MCP server.
+
+Use this tool to:
+- Discover available resources
+- See resource types
+- Access external data
+- Integrate with MCP servers
+
+Important:
+- Requires server name
+- Returns resource list`,
+
+	"mcp_read_resource": `Read a resource from an MCP server.
+
+Use this tool to:
+- Access MCP server resources
+- Read external data
+- Get resource content
+- Integrate with MCP servers
+
+Important:
+- Requires server and resource URI
+- Returns resource content`,
+
+	// 任务管理工具
+	"task_create": `Create a new task.
+
+Use this tool to:
+- Track work items
+- Set task priorities
+- Assign responsibilities
+- Plan project work
+
+Important:
+- Returns task ID
+- Can set active form for progress display`,
+
+	"task_get": `Get task details.
+
+Use this tool to:
+- Check task status
+- See task description
+- View task progress
+- Get task metadata
+
+Important:
+- Requires task ID
+- Returns full task details`,
+
+	"task_list": `List all tasks.
+
+Use this tool to:
+- See all work items
+- Check task status
+- Filter by status
+- Monitor progress
+
+Important:
+- Returns task list
+- Shows status and owner`,
+
+	"task_update": `Update a task.
+
+Use this tool to:
+- Change task status
+- Update description
+- Assign owner
+- Track progress
+
+Important:
+- Requires task ID
+- Can update multiple fields`,
 }
 
 // GetToolDescription 获取工具的详细描述

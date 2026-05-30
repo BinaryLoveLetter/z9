@@ -66,6 +66,23 @@ func BuiltinTools(workingDir string) []Tool {
 		// 网络工具
 		NewWebFetchTool(),
 		NewWebSearchTool(),
+		// Agent 编排工具
+		NewAgentSpawnTool(),
+		NewAgentSendMessageTool(),
+		NewAgentListTool(),
+		NewAgentStatusTool(),
+		NewAgentAbortTool(),
+		// MCP 工具
+		NewMCPListServersTool(),
+		NewMCPListToolsTool(),
+		NewMCPCallToolTool(),
+		NewMCPListResourcesTool(),
+		NewMCPReadResourceTool(),
+		// 任务管理工具
+		NewTaskCreateTool(),
+		NewTaskGetTool(),
+		NewTaskListTool(),
+		NewTaskUpdateTool(),
 	}
 }
 
