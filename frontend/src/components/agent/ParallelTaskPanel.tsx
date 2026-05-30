@@ -36,7 +36,7 @@ export default function ParallelTaskPanel() {
   const [loading, setLoading] = useState(false)
   const [newTaskPrompt, setNewTaskPrompt] = useState('')
   const [taskPrompts, setTaskPrompts] = useState<string[]>([])
-  const [conflicts, setConflicts] = useState<FileConflict[]>([])
+  const [conflicts, _setConflicts] = useState<FileConflict[]>([])
   const [analysisProgress, setAnalysisProgress] = useState(0)
   const [analysisStatus, setAnalysisStatus] = useState('')
   const eventSourceRef = useRef<EventSource | null>(null)
@@ -276,7 +276,7 @@ export default function ParallelTaskPanel() {
           <div className="mt-3">
             <ConflictList
               conflicts={conflicts}
-              onResolve={(strategy) => {
+              onResolve={(_strategy) => {
                 // TODO: Implement conflict resolution
               }}
             />

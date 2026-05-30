@@ -21,11 +21,11 @@ export default function MessageList() {
   const sentinelRef = useRef<HTMLDivElement>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [searchOpen, setSearchOpen] = useState(false)
-  const [tick, setTick] = useState(0)
+  const [, forceUpdate] = useState(0)
 
   // Unified timer for all messages (refresh relative timestamps)
   useEffect(() => {
-    const timer = setInterval(() => setTick((t) => t + 1), 30000)
+    const timer = setInterval(() => forceUpdate((t) => t + 1), 30000)
     return () => clearInterval(timer)
   }, [])
 
@@ -104,7 +104,7 @@ export default function MessageList() {
         </div>
       )}
       {visible.map((msg) => (
-        <MessageBlock key={msg.id} msg={msg} tick={tick} />
+        <MessageBlock key={msg.id} msg={msg} />
       ))}
     </div>
   )
@@ -121,7 +121,7 @@ function formatTime(ts: number): string {
   return new Date(ts).toLocaleDateString()
 }
 
-function MessageBlock({ msg, tick }: { msg: ChatMessage; tick?: number }) {
+function MessageBlock({ msg }: { msg: ChatMessage }) {
   const { t } = useTranslation()
   const verbose = useSettingsStore((s) => s.verboseTools)
   const openWorkbenchPanel = useSettingsStore((s) => s.openWorkbenchPanel)
