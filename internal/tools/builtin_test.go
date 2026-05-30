@@ -400,3 +400,93 @@ func TestPatchTool_CheckPermissions(t *testing.T) {
 		t.Error("权限检查应该返回有效决策")
 	}
 }
+
+// ============================================================================
+// getInt 工具函数测试
+// ============================================================================
+
+func TestGetInt_Float64(t *testing.T) {
+	input := map[string]any{"val": float64(3.14)}
+	if v := getInt(input, "val"); v != 3 {
+		t.Errorf("期望 3，得到 %v", v)
+	}
+}
+
+func TestGetInt_Int(t *testing.T) {
+	input := map[string]any{"val": 42}
+	if v := getInt(input, "val"); v != 42 {
+		t.Errorf("期望 42，得到 %v", v)
+	}
+}
+
+func TestGetInt_String(t *testing.T) {
+	input := map[string]any{"val": "100"}
+	if v := getInt(input, "val"); v != 100 {
+		t.Errorf("期望 100，得到 %v", v)
+	}
+}
+
+func TestGetInt_Missing(t *testing.T) {
+	input := map[string]any{}
+	if v := getInt(input, "missing"); v != 0 {
+		t.Errorf("期望 0，得到 %v", v)
+	}
+}
+
+func TestGetInt_InvalidString(t *testing.T) {
+	input := map[string]any{"val": "abc"}
+	if v := getInt(input, "val"); v != 0 {
+		t.Errorf("无效字符串应返回 0，得到 %v", v)
+	}
+}
+
+// ============================================================================
+// truncateStr 工具函数测试
+// ============================================================================
+
+func TestTruncateStr_Short(t *testing.T) {
+	if v := truncateStr("hello", 10); v != "hello" {
+		t.Errorf("短字符串不应截断，得到 %q", v)
+	}
+}
+
+func TestTruncateStr_Long(t *testing.T) {
+	if v := truncateStr("hello world", 5); v != "hello..." {
+		t.Errorf("期望 'hello...'，得到 %q", v)
+	}
+}
+
+func TestTruncateStr_ExactLength(t *testing.T) {
+	if v := truncateStr("hello", 5); v != "hello" {
+		t.Errorf("刚好长度不应截断，得到 %q", v)
+	}
+}
+
+// ============================================================================
+// GetToolDescription 测试
+// ============================================================================
+
+func TestGetToolDescription_Exists(t *testing.T) {
+	desc := GetToolDescription("bash")
+	if desc == "" {
+		t.Error("bash 工具应该有描述")
+	}
+}
+
+func TestGetToolDescription_NotExists(t *testing.T) {
+	desc := GetToolDescription("nonexistent_tool_xyz")
+	if desc != "" {
+		t.Errorf("不存在的工具应返回空字符串，得到 %q", desc)
+	}
+}
+
+func TestGetToolDescription_AllToolsHaveDescriptions(t *testing.T) {
+	tools := BuiltinTools(t.TempDir())
+	for _, tool := range tools {
+		info := tool.Info()
+		desc := GetToolDescription(info.Name)
+		if desc == "" {
+			t.Errorf("工具 %s 缺少描述", info.Name)
+		}
+	}
+}
