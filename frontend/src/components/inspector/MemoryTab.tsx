@@ -14,7 +14,7 @@ interface Memory {
 const categories: MemoryCategory[] = [
   { id: 'language', icon: Globe, labelKey: 'memory.langPref', color: 'var(--accent)',
     match: (k: string, v: string) =>
-      k.includes('language') || k.includes('lang') || v.includes('中文') || v.includes('简体') || v.includes('回复') },
+      k.includes('language') || k.includes('lang') || v.includes('中文') || v.includes('简体') || v.includes('回复') || v.includes('chinese') || v.includes('simplified') || v.includes('reply') },
   { id: 'style', icon: Code, labelKey: 'memory.codeStyle', color: 'var(--green)',
     match: (k: string) =>
       k.includes('style') || k.includes('code') || k.includes('pattern') || k.includes('test') || k.includes('format') },
@@ -23,7 +23,7 @@ const categories: MemoryCategory[] = [
       k.includes('structure') || k.includes('dir') || k.includes('package') || k.includes('module') || k.includes('file') },
   { id: 'security', icon: Shield, labelKey: 'memory.security', color: 'var(--red)',
     match: (k: string, v: string) =>
-      k.includes('security') || k.includes('safety') || k.includes('env') || v.includes('.env') || v.includes('API key') || v.includes('密码') },
+      k.includes('security') || k.includes('safety') || k.includes('env') || v.includes('.env') || v.includes('API key') || v.includes('密码') || v.includes('password') },
   { id: 'workflow', icon: Bookmark, labelKey: 'memory.workflow', color: 'var(--purple)',
     match: (k: string) =>
       k.includes('workflow') || k.includes('process') || k.includes('review') || k.includes('commit') || k.includes('deploy') },
