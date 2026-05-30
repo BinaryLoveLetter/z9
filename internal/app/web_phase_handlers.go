@@ -1160,7 +1160,13 @@ func syncApprovalMode(s *webServer, mode string) {
 func (s *webServer) handleAgentRunParallel(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
+
+	// Nil protection (prevents panic)
+	if s.app == nil {
+		webJSONError(w, http.StatusServiceUnavailable, "app not available")
 		return
 	}
 
@@ -1168,15 +1174,15 @@ func (s *webServer) handleAgentRunParallel(w http.ResponseWriter, r *http.Reques
 		Tasks []string `json:"tasks"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		webJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid json"})
+		webJSONError(w, http.StatusBadRequest, "invalid json")
 		return
 	}
 	if len(req.Tasks) == 0 {
-		webJSON(w, http.StatusBadRequest, map[string]any{"error": "tasks required"})
+		webJSONError(w, http.StatusBadRequest, "tasks required")
 		return
 	}
 	if len(req.Tasks) > 10 {
-		webJSON(w, http.StatusBadRequest, map[string]any{"error": "max 10 tasks allowed"})
+		webJSONError(w, http.StatusBadRequest, "max 10 tasks allowed")
 		return
 	}
 

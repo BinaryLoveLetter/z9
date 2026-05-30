@@ -212,8 +212,10 @@ export default function GitTab() {
   const loadReviews = useCallback(async () => {
     setReviewsLoading(true)
     try {
-      const data = await api.get<{ comments?: ReviewComment[] }>('/github/comments')
-      setReviews(data.comments || [])
+      const data = await api.get<{ review_comments?: { comments?: ReviewComment[] } }>('/github/comments')
+      // Backend returns {ok: true, review_comments: {comments: [...]}}
+      const comments = data.review_comments?.comments || []
+      setReviews(comments)
     } catch (err) {
       console.error('Failed to load reviews:', err)
     } finally {
