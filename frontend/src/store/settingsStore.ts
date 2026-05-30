@@ -213,6 +213,7 @@ export const useSettingsStore = create<SettingsState>((set) => ({
         approvalMode: data.approval_mode || defaults.approvalMode,
         autoApproveSafe: data.auto_approve_safe ?? defaults.autoApproveSafe,
         autoRunHeavyValidation: data.auto_run_heavy_validation ?? defaults.autoRunHeavyValidation,
+        prAutomationEnabled: data.pr_automation_enabled ?? defaults.prAutomationEnabled,
       })
     } catch { /* server not available, use defaults */ }
   },
