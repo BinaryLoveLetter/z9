@@ -12,7 +12,6 @@ import {
   fileKindLabel,
   timelineKindLabel,
   evidenceTabOptions,
-  remainingText,
   booleanText,
   validationCountsSummary,
 } from './runDetailsHelpers'
