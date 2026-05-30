@@ -50,14 +50,35 @@ export default function MCPTab() {
 
   const addServer = async () => {
     const name = await appPrompt(t('mcp.namePrompt'), t('mcp.add'))
-    if (name) {
-      navigator.clipboard.writeText(
-        `[mcp.${name}]\ncommand = "npx"\nargs = ["-y", "@anthropic/mcp-${name}"]`
-      ).then(() => {
-        document.dispatchEvent(new CustomEvent('alaric-toast', {
-          detail: t('mcp.templateCopied')
-        }))
-      }).catch(() => {})
+    if (!name) return
+    const url = await appPrompt('MCP Server URL (HTTP) or leave empty for stdio', 'URL (optional)')
+    const command = !url ? await appPrompt('Command to start MCP server (e.g. npx -y @anthropic/mcp-filesystem)', 'Command') : ''
+    if (!url && !command) return
+    try {
+      await api.post('/mcp/add', { name, url: url || undefined, command: command || undefined })
+      document.dispatchEvent(new CustomEvent('alaric-toast', { detail: `Added MCP server: ${name}` }))
+      load()
+    } catch {
+      document.dispatchEvent(new CustomEvent('alaric-toast', { detail: 'Failed to add MCP server' }))
+    }
+  }
+
+  const removeServer = async (name: string) => {
+    try {
+      await api.post('/mcp/remove', { name })
+      document.dispatchEvent(new CustomEvent('alaric-toast', { detail: `Removed MCP server: ${name}` }))
+      load()
+    } catch {
+      document.dispatchEvent(new CustomEvent('alaric-toast', { detail: 'Failed to remove MCP server' }))
+    }
+  }
+
+  const toggleServer = async (name: string, enabled: boolean) => {
+    try {
+      await api.post('/mcp/toggle', { name, enabled })
+      load()
+    } catch {
+      document.dispatchEvent(new CustomEvent('alaric-toast', { detail: 'Failed to toggle MCP server' }))
     }
   }
 
@@ -155,6 +176,22 @@ export default function MCPTab() {
                       <span>{srv.resource_count} {t('mcp.resources')}</span>
                     </div>
                   )}
+                  <div className="mt-2 flex items-center gap-2">
+                    <button
+                      onClick={(e) => { e.stopPropagation(); toggleServer(srv.name, !isConnected) }}
+                      className="px-2 py-1 rounded text-xs transition-colors hover:opacity-80"
+                      style={{ background: 'var(--bg)', color: isConnected ? 'var(--orange)' : 'var(--green)' }}
+                    >
+                      {isConnected ? 'Disable' : 'Enable'}
+                    </button>
+                    <button
+                      onClick={async (e) => { e.stopPropagation(); await removeServer(srv.name) }}
+                      className="px-2 py-1 rounded text-xs transition-colors hover:opacity-80"
+                      style={{ background: 'var(--bg)', color: 'var(--red)' }}
+                    >
+                      Remove
+                    </button>
+                  </div>
                 </div>
               )}
             </div>
