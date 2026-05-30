@@ -966,6 +966,46 @@ Important:
 - Returns fix suggestions
 - Provides code examples
 - Supports multiple languages`,
+
+	// 错误处理工具
+	"error_handler": `Handle errors with user-friendly messages.
+
+Use this tool to:
+- Convert errors to friendly messages
+- Provide error suggestions
+- Show error context
+- Support error codes
+
+Important:
+- Returns user-friendly messages
+- Provides fix suggestions
+- Supports error codes`,
+
+	"error_list": `List all error codes.
+
+Use this tool to:
+- List all error codes
+- Show error categories
+- Provide error descriptions
+- Support error search
+
+Important:
+- Returns error code list
+- Shows error categories
+- Provides descriptions`,
+
+	"error_search": `Search error codes.
+
+Use this tool to:
+- Search error codes
+- Find error descriptions
+- Get error suggestions
+- Support keyword search
+
+Important:
+- Returns matching errors
+- Shows error details
+- Provides suggestions`,
 }
 
 // GetToolDescription 获取工具的详细描述

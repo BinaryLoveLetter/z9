@@ -112,6 +112,10 @@ func BuiltinTools(workingDir string) []Tool {
 		// 安全报告和修复工具
 		NewSecurityReportTool(workingDir),
 		NewSecurityFixTool(workingDir),
+		// 错误处理工具
+		NewErrorHandlerTool(workingDir),
+		NewErrorListTool(workingDir),
+		NewErrorSearchTool(workingDir),
 	}
 }
 
