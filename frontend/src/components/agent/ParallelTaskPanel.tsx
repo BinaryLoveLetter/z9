@@ -1,0 +1,230 @@
+import { useState, useEffect, useCallback } from 'react'
+import { Play, RefreshCw, Trash2, CheckCircle, XCircle, Clock, AlertTriangle } from 'lucide-react'
+import { api } from '../../services/api'
+import { useTranslation } from '../../i18n'
+
+interface ParallelTask {
+  id: string
+  prompt: string
+  status: 'pending' | 'running' | 'completed' | 'failed'
+  progress?: number
+  result?: string
+  error?: string
+  startedAt?: string
+  completedAt?: string
+}
+
+interface ParallelRun {
+  id: string
+  tasks: ParallelTask[]
+  status: 'pending' | 'running' | 'completed' | 'failed'
+  startedAt: string
+  completedAt?: string
+}
+
+export default function ParallelTaskPanel() {
+  const { t } = useTranslation()
+  const [runs, setRuns] = useState<ParallelRun[]>([])
+  const [loading, setLoading] = useState(false)
+  const [newTaskPrompt, setNewTaskPrompt] = useState('')
+  const [taskPrompts, setTaskPrompts] = useState<string[]>([])
+
+  const loadRuns = useCallback(async () => {
+    setLoading(true)
+    try {
+      // TODO: 实现真实的 API 调用
+      // const data = await api.get<{ runs?: ParallelRun[] }>('/agent/parallel')
+      // setRuns(data.runs || [])
+      setRuns([]) // 临时：空列表
+    } catch (err) {
+      console.error('Failed to load parallel runs:', err)
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    const timer = setTimeout(() => loadRuns(), 0)
+    return () => clearTimeout(timer)
+  }, [loadRuns])
+
+  const addTask = () => {
+    if (!newTaskPrompt.trim()) return
+    setTaskPrompts([...taskPrompts, newTaskPrompt.trim()])
+    setNewTaskPrompt('')
+  }
+
+  const removeTask = (index: number) => {
+    setTaskPrompts(taskPrompts.filter((_, i) => i !== index))
+  }
+
+  const submitParallelRun = async () => {
+    if (taskPrompts.length === 0) return
+    setLoading(true)
+    try {
+      // TODO: 实现真实的 API 调用
+      // const data = await api.post<{ runId?: string }>('/agent/run-parallel', {
+      //   tasks: taskPrompts
+      // })
+      // if (data.runId) {
+      //   setTaskPrompts([])
+      //   loadRuns()
+      // }
+      console.log('Submitting parallel tasks:', taskPrompts)
+      setTaskPrompts([])
+    } catch (err) {
+      console.error('Failed to submit parallel run:', err)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const getStatusIcon = (status: string) => {
+    switch (status) {
+      case 'completed':
+        return <CheckCircle size={14} style={{ color: 'var(--green)' }} />
+      case 'failed':
+        return <XCircle size={14} style={{ color: 'var(--red)' }} />
+      case 'running':
+        return <Clock size={14} style={{ color: 'var(--orange)' }} className="animate-spin" />
+      default:
+        return <Clock size={14} style={{ color: 'var(--text2)' }} />
+    }
+  }
+
+  return (
+    <div className="flex flex-col h-full">
+      {/* Header */}
+      <div className="flex items-center justify-between px-3 pt-3 pb-2">
+        <div className="flex items-center gap-2">
+          <Play size={16} style={{ color: 'var(--accent)' }} />
+          <h3 className="text-sm font-semibold" style={{ color: 'var(--text)' }}>
+            {t('parallel.title', 'Parallel Tasks')}
+          </h3>
+        </div>
+        <button
+          onClick={loadRuns}
+          disabled={loading}
+          className="p-1.5 rounded-md hover:opacity-80 transition-opacity"
+          style={{ color: 'var(--text2)' }}
+        >
+          <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+        </button>
+      </div>
+
+      {/* Task Input */}
+      <div className="px-3 pb-3">
+        <div className="flex gap-2">
+          <input
+            type="text"
+            value={newTaskPrompt}
+            onChange={(e) => setNewTaskPrompt(e.target.value)}
+            onKeyDown={(e) => e.key === 'Enter' && addTask()}
+            placeholder={t('parallel.addTask', 'Add a task...')}
+            className="flex-1 px-3 py-2 text-sm rounded-md"
+            style={{
+              background: 'var(--bg)',
+              color: 'var(--text)',
+              border: '1px solid var(--border)',
+            }}
+          />
+          <button
+            onClick={addTask}
+            disabled={!newTaskPrompt.trim()}
+            className="px-3 py-2 text-sm rounded-md font-medium transition-opacity hover:opacity-80 disabled:opacity-40"
+            style={{ background: 'var(--accent)', color: '#fff' }}
+          >
+            {t('parallel.add', 'Add')}
+          </button>
+        </div>
+
+        {/* Task List */}
+        {taskPrompts.length > 0 && (
+          <div className="mt-3 space-y-2">
+            {taskPrompts.map((prompt, index) => (
+              <div
+                key={index}
+                className="flex items-center gap-2 px-3 py-2 rounded-md"
+                style={{ background: 'var(--bg3)' }}
+              >
+                <span className="flex-1 text-sm truncate" style={{ color: 'var(--text)' }}>
+                  {prompt}
+                </span>
+                <button
+                  onClick={() => removeTask(index)}
+                  className="p-1 rounded hover:opacity-80 transition-opacity"
+                  style={{ color: 'var(--text2)' }}
+                >
+                  <Trash2 size={12} />
+                </button>
+              </div>
+            ))}
+
+            <button
+              onClick={submitParallelRun}
+              disabled={loading}
+              className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-md text-sm font-medium transition-opacity hover:opacity-80 disabled:opacity-40"
+              style={{ background: 'var(--accent)', color: '#fff' }}
+            >
+              <Play size={14} />
+              {t('parallel.runAll', 'Run All Parallel')}
+            </button>
+          </div>
+        )}
+      </div>
+
+      {/* Runs History */}
+      <div className="flex-1 overflow-y-auto px-3 pb-3">
+        <h4 className="text-xs font-medium mb-2" style={{ color: 'var(--text2)' }}>
+          {t('parallel.history', 'History')}
+        </h4>
+
+        {runs.length === 0 && (
+          <div className="text-center py-8" style={{ color: 'var(--text2)' }}>
+            <Play size={32} className="mx-auto mb-2 opacity-30" />
+            <p className="text-sm">{t('parallel.noRuns', 'No parallel runs yet')}</p>
+            <p className="text-xs mt-1 opacity-60">
+              {t('parallel.noRunsHint', 'Add tasks above and run them in parallel')}
+            </p>
+          </div>
+        )}
+
+        {runs.map((run) => (
+          <div
+            key={run.id}
+            className="mb-3 rounded-lg overflow-hidden"
+            style={{ background: 'var(--bg3)' }}
+          >
+            {/* Run Header */}
+            <div className="flex items-center gap-2 px-3 py-2" style={{ borderBottom: '1px solid var(--border)' }}>
+              {getStatusIcon(run.status)}
+              <span className="flex-1 text-xs font-medium" style={{ color: 'var(--text)' }}>
+                {run.tasks.length} {t('parallel.tasks', 'tasks')}
+              </span>
+              <span className="text-xs" style={{ color: 'var(--text2)' }}>
+                {new Date(run.startedAt).toLocaleTimeString()}
+              </span>
+            </div>
+
+            {/* Tasks */}
+            <div className="px-3 py-2 space-y-1.5">
+              {run.tasks.map((task) => (
+                <div key={task.id} className="flex items-center gap-2">
+                  {getStatusIcon(task.status)}
+                  <span className="flex-1 text-xs truncate" style={{ color: 'var(--text)' }}>
+                    {task.prompt}
+                  </span>
+                  {task.progress !== undefined && (
+                    <span className="text-xs" style={{ color: 'var(--text2)' }}>
+                      {task.progress}%
+                    </span>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}

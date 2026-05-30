@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ChevronRight, ChevronLeft, Activity, FolderGit2, GitBranch, Target, ClipboardCheck, Bug, Terminal, Zap, Bot, Brain, BookOpen, Plug, DollarSign, Code2, GitFork } from 'lucide-react'
+import { ChevronRight, ChevronLeft, Activity, FolderGit2, GitBranch, Target, ClipboardCheck, Bug, Terminal, Zap, Bot, Brain, BookOpen, Plug, DollarSign, Code2, GitFork, Play } from 'lucide-react'
 import { useSettingsStore } from '../../store/settingsStore'
 import { useTranslation } from '../../i18n'
 import RuntimeTab from '../inspector/RuntimeTab'
@@ -18,8 +18,9 @@ import CommandsTab from '../inspector/CommandsTab'
 import CostTab from '../inspector/CostTab'
 import SnippetsTab from '../inspector/SnippetsTab'
 import PRAutomationTab from '../inspector/PRAutomationTab'
+import ParallelTaskPanel from '../agent/ParallelTaskPanel'
 
-type InspectorTab = 'runtime' | 'workspace' | 'changes' | 'git' | 'goal' | 'review' | 'diagnostics' | 'commands' | 'events' | 'agents' | 'memory' | 'mcp' | 'chronicle' | 'cost' | 'snippets' | 'prAutomation'
+type InspectorTab = 'runtime' | 'workspace' | 'changes' | 'git' | 'goal' | 'review' | 'diagnostics' | 'commands' | 'events' | 'agents' | 'memory' | 'mcp' | 'chronicle' | 'cost' | 'snippets' | 'prAutomation' | 'parallel'
 
 export default function Inspector() {
   const { t } = useTranslation()
@@ -49,6 +50,7 @@ export default function Inspector() {
     { id: 'cost', icon: DollarSign, label: t('inspector.cost', '成本') },
     { id: 'snippets', icon: Code2, label: t('inspector.snippets', '片段') },
     { id: 'prAutomation', icon: Bot, label: t('prAutomation.title', 'PR 自动化') },
+    { id: 'parallel', icon: Play, label: t('parallel.title', '并行任务') },
   ]
   const tabs = allTabs.filter((t) => t.gate !== false)
 
@@ -112,6 +114,7 @@ export default function Inspector() {
             {activeTab === 'cost' && <CostTab />}
             {activeTab === 'snippets' && <SnippetsTab />}
             {activeTab === 'prAutomation' && <PRAutomationTab />}
+            {activeTab === 'parallel' && <ParallelTaskPanel />}
           </div>
         </>
       )}
