@@ -176,11 +176,11 @@ export default function CommandsTab() {
           {/* Add form */}
           {adding && (
             <div className="space-y-1 mb-2 p-2 rounded" style={{ background: 'var(--bg3)' }}>
-              <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="命令名 (如: review)"
+              <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder={t('commands.namePlaceholder')}
                 className="w-full px-2 py-1 rounded text-xs border-none outline-none" style={{ background: 'var(--bg)', color: 'var(--text)' }} />
-              <input value={newDesc} onChange={(e) => setNewDesc(e.target.value)} placeholder="描述"
+              <input value={newDesc} onChange={(e) => setNewDesc(e.target.value)} placeholder={t('commands.descPlaceholder')}
                 className="w-full px-2 py-1 rounded text-xs border-none outline-none" style={{ background: 'var(--bg)', color: 'var(--text)' }} />
-              <textarea value={newPrompt} onChange={(e) => setNewPrompt(e.target.value)} placeholder="发送给 AI 的提示词..."
+              <textarea value={newPrompt} onChange={(e) => setNewPrompt(e.target.value)} placeholder={t('commands.promptPlaceholder')}
                 className="w-full px-2 py-1 rounded text-xs border-none outline-none resize-none" rows={2}
                 style={{ background: 'var(--bg)', color: 'var(--text)' }} />
               <button onClick={() => {
@@ -189,7 +189,7 @@ export default function CommandsTab() {
                 setCustomCmds(updated); saveCustom(updated)
                 setNewName(''); setNewDesc(''); setNewPrompt(''); setAdding(false)
               }}
-                className="px-3 py-1 rounded text-xs font-medium" style={{ background: 'var(--accent)', color: '#fff' }}>保存</button>
+                className="px-3 py-1 rounded text-xs font-medium" style={{ background: 'var(--accent)', color: '#fff' }}>{t('commands.save')}</button>
             </div>
           )}
 
@@ -210,7 +210,7 @@ export default function CommandsTab() {
           ))}
           {!adding && customCmds.length === 0 && (
             <div className="text-xs py-2" style={{ color: 'var(--text2)', opacity: 0.6 }}>
-              点击「新建」创建自定义命令，之后输入 / 即可使用
+              {t('commands.emptyHint')}
             </div>
           )}
         </div>
