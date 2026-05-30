@@ -244,6 +244,15 @@ export function createStreamEventHandler({ addMessage, setStreaming, setRunning,
   let streamingContent = ''
 
   const finalizeStreamingAssistant = (fallback = ' ') => {
+    // Flush any pending delta before finalizing
+    if (deltaFlushTimer) {
+      clearTimeout(deltaFlushTimer)
+      deltaFlushTimer = null
+    }
+    if (pendingDelta) {
+      pendingDelta = '' // Clear pending delta
+    }
+
     // Use functional update to ensure React detects the change
     useChatStore.setState((state) => {
       const msgs = state.messages
@@ -263,24 +272,44 @@ export function createStreamEventHandler({ addMessage, setStreaming, setRunning,
     setCurReq(null)
   }
 
+  // Backpressure control: batch delta updates
+  // Reference: Codex StreamCore adaptive drain pattern
+  let pendingDelta = ''
+  let deltaFlushTimer: ReturnType<typeof setTimeout> | null = null
+  const FLUSH_INTERVAL = 50 // ms - batch updates every 50ms
+
+  const flushDelta = () => {
+    if (!pendingDelta) return
+    const deltaToFlush = pendingDelta
+    pendingDelta = ''
+
+    // Use functional update to ensure React detects the change
+    useChatStore.setState((state) => {
+      const msgs = state.messages
+      for (let i = msgs.length - 1; i >= 0; i--) {
+        if (msgs[i].role === 'assistant' && msgs[i].isStreaming) {
+          const updated = { ...msgs[i], content: msgs[i].content + deltaToFlush }
+          return { messages: [...msgs.slice(0, i), updated, ...msgs.slice(i + 1)] }
+        }
+      }
+      return state
+    })
+
+    deltaFlushTimer = null
+  }
+
   const handler = (event: string, payload: Record<string, unknown>) => {
     switch (event) {
       case 'delta': {
         const deltaText = (payload.text || payload.delta || '') as string
         if (deltaText) {
           streamingContent += deltaText
-          // Use functional update to ensure React detects the change
-          // Reference: Codex StreamCore pattern - create new array reference
-          useChatStore.setState((state) => {
-            const msgs = state.messages
-            for (let i = msgs.length - 1; i >= 0; i--) {
-              if (msgs[i].role === 'assistant' && msgs[i].isStreaming) {
-                const updated = { ...msgs[i], content: msgs[i].content + deltaText }
-                return { messages: [...msgs.slice(0, i), updated, ...msgs.slice(i + 1)] }
-              }
-            }
-            return state
-          })
+          pendingDelta += deltaText
+
+          // Batch updates: flush every FLUSH_INTERVAL ms
+          if (!deltaFlushTimer) {
+            deltaFlushTimer = setTimeout(flushDelta, FLUSH_INTERVAL)
+          }
         }
         break
       }
