@@ -14,6 +14,8 @@ import {
   evidenceTabOptions,
   booleanText,
   validationCountsSummary,
+  computeDurationSteps,
+  formatDuration,
 } from './runDetailsHelpers'
 import type { Translate } from './runDetailsTypes'
 
@@ -237,5 +239,99 @@ describe('validationCountsSummary', () => {
 
   it('returns empty for undefined counts', () => {
     expect(validationCountsSummary(undefined, t)).toBe('')
+  })
+})
+
+describe('formatDuration', () => {
+  it('formats milliseconds', () => {
+    expect(formatDuration(500)).toBe('500ms')
+    expect(formatDuration(999)).toBe('999ms')
+  })
+
+  it('formats seconds', () => {
+    expect(formatDuration(1000)).toBe('1.0s')
+    expect(formatDuration(1500)).toBe('1.5s')
+    expect(formatDuration(59999)).toBe('60.0s')
+  })
+
+  it('formats minutes', () => {
+    expect(formatDuration(60000)).toBe('1m 0s')
+    expect(formatDuration(90000)).toBe('1m 30s')
+    expect(formatDuration(125000)).toBe('2m 5s')
+  })
+
+  it('handles zero', () => {
+    expect(formatDuration(0)).toBe('0ms')
+  })
+})
+
+describe('computeDurationSteps', () => {
+  it('returns empty for single item', () => {
+    const steps = computeDurationSteps([{ kind: 'tool', name: 'bash', status: 'ok', timestamp_ms: 1000 }])
+    expect(steps).toHaveLength(0)
+  })
+
+  it('returns empty for empty timeline', () => {
+    expect(computeDurationSteps([])).toHaveLength(0)
+  })
+
+  it('computes duration between consecutive items', () => {
+    const steps = computeDurationSteps([
+      { kind: 'tool', name: 'bash', status: 'ok', timestamp_ms: 1000 },
+      { kind: 'tool_result', name: 'bash', status: 'ok', timestamp_ms: 2500 },
+      { kind: 'tool', name: 'edit', status: 'ok', timestamp_ms: 4000 },
+    ])
+    expect(steps).toHaveLength(2)
+    expect(steps[0].durationMs).toBe(1500)
+    expect(steps[0].label).toBe('bash')
+    expect(steps[1].durationMs).toBe(1500)
+    expect(steps[1].label).toBe('bash')
+  })
+
+  it('calculates percentages', () => {
+    const steps = computeDurationSteps([
+      { kind: 'tool', name: 'a', status: 'ok', timestamp_ms: 0 },
+      { kind: 'tool', name: 'b', status: 'ok', timestamp_ms: 1000 },
+      { kind: 'tool', name: 'c', status: 'ok', timestamp_ms: 4000 },
+    ])
+    expect(steps[0].percent).toBe(25) // 1000/4000
+    expect(steps[1].percent).toBe(75) // 3000/4000
+  })
+
+  it('handles zero duration between items', () => {
+    const steps = computeDurationSteps([
+      { kind: 'tool', name: 'a', status: 'ok', timestamp_ms: 1000 },
+      { kind: 'tool', name: 'b', status: 'ok', timestamp_ms: 1000 },
+    ])
+    expect(steps).toHaveLength(1)
+    expect(steps[0].durationMs).toBe(0)
+    expect(steps[0].percent).toBe(0)
+  })
+
+  it('preserves kind and status from each item', () => {
+    const steps = computeDurationSteps([
+      { kind: 'tool', name: 'bash', status: 'completed', timestamp_ms: 0 },
+      { kind: 'validation_summary', name: 'test', status: 'passed', timestamp_ms: 1000 },
+    ])
+    expect(steps[0].kind).toBe('tool')
+    expect(steps[0].status).toBe('completed')
+  })
+})
+
+describe('evidenceTabOptions with duration', () => {
+  it('includes duration tab when timeline has 2+ items', () => {
+    const tabs = evidenceTabOptions(
+      [{ kind: 'tool', name: 'a', status: 'ok', timestamp_ms: 0 }, { kind: 'tool', name: 'b', status: 'ok', timestamp_ms: 1000 }],
+      [], [], t,
+    )
+    expect(tabs.some((tab) => tab.id === 'duration')).toBe(true)
+  })
+
+  it('excludes duration tab when timeline has < 2 items', () => {
+    const tabs = evidenceTabOptions(
+      [{ kind: 'tool', name: 'a', status: 'ok', timestamp_ms: 0 }],
+      [], [], t,
+    )
+    expect(tabs.some((tab) => tab.id === 'duration')).toBe(false)
   })
 })
