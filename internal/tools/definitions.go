@@ -673,6 +673,20 @@ Use this tool to:
 Important:
 - Requires task ID
 - Can update multiple fields`,
+
+	// Lint 工具
+	"lint": `Run linter on code files.
+
+Use this tool to:
+- Check code quality
+- Find potential issues
+- Enforce code standards
+- Detect common mistakes
+
+Important:
+- Supports Go, TypeScript, Python
+- Returns lint warnings/errors
+- Use before committing code`,
 }
 
 // GetToolDescription 获取工具的详细描述

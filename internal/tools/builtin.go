@@ -83,6 +83,8 @@ func BuiltinTools(workingDir string) []Tool {
 		NewTaskGetTool(),
 		NewTaskListTool(),
 		NewTaskUpdateTool(),
+		// Lint 工具
+		NewLintTool(workingDir),
 	}
 }
 
