@@ -1,4 +1,5 @@
-﻿import { trackConversationComplete, trackMessages, trackToolUsed } from '../../../store/achievementStore'
+﻿import { t as i18n } from '../../../i18n'
+import { trackConversationComplete, trackMessages, trackToolUsed } from '../../../store/achievementStore'
 import { useChatStore, type ChatMessage } from '../../../store/chatStore'
 import { useSessionStore } from '../../../store/sessionStore'
 import { useSettingsStore } from '../../../store/settingsStore'
@@ -75,19 +76,19 @@ const formatExecutionLoop = (payload: Record<string, unknown>) => {
 export const validationStatusLabel = (status: string) => {
   switch (status) {
     case 'passed':
-      return '通过'
+      return i18n('status.passed')
     case 'failed':
-      return '失败'
+      return i18n('status.failed')
     case 'skipped':
-      return '跳过'
+      return i18n('status.skipped')
     case 'not_run':
-      return '未验证'
+      return i18n('status.notRun')
     case 'pending':
-      return '等待'
+      return i18n('status.pending')
     case 'running':
-      return '运行中'
+      return i18n('status.running')
     default:
-      return status || '未知'
+      return status || i18n('status.unknown')
   }
 }
 
@@ -159,10 +160,10 @@ const formatValidationSummary = (payload: Record<string, unknown>) => {
 }
 
 export const formatFinalReport = (payload: FinalReportPayload) => {
-  const lines = [payload.summary || `任务结束：${validationStatusLabel(String(payload.status || ''))}`]
+  const lines = [payload.summary || `${i18n('stream.taskEnd')}${validationStatusLabel(String(payload.status || ''))}`]
   const changedFiles = Array.isArray(payload.changed_files) ? payload.changed_files.filter((item) => item.path).slice(0, 5) : []
   if (changedFiles.length > 0) {
-    lines.push(`改动文件：${changedFiles.map((item) => item.path).join('、')}`)
+    lines.push(`${i18n('stream.changedFiles')}${changedFiles.map((item) => item.path).join(i18n('stream.separator.cn'))}`)
   }
   const validation = payload.validation
   if (validation?.status) {
@@ -170,20 +171,20 @@ export const formatFinalReport = (payload: FinalReportPayload) => {
       ? validation.results.filter((item) => item.title || item.id).slice(0, 4)
       : []
     const detail = results.length > 0
-      ? `（${results.map((item) => `${item.title || item.id}：${validationStatusLabel(String(item.status || ''))}`).join('、')}）`
+      ? `（${results.map((item) => `${item.title || item.id}：${validationStatusLabel(String(item.status || ''))}`).join(i18n('stream.separator.cn'))}）`
       : ''
-    lines.push(`验证：${validationStatusLabel(String(validation.status))}${detail}`)
+    lines.push(`${i18n('stream.validation')}${validationStatusLabel(String(validation.status))}${detail}`)
   }
   if (typeof payload.retry_count === 'number' && payload.retry_count > 0) {
-    lines.push(`重试：${payload.retry_count} 次`)
+    lines.push(`${i18n('stream.retry')}${payload.retry_count}${i18n('stream.retryUnit')}`)
   }
   const risks = Array.isArray(payload.remaining_risks) ? payload.remaining_risks.filter(Boolean).slice(0, 3) : []
   if (risks.length > 0) {
-    lines.push(`风险：${risks.join('；')}`)
+    lines.push(`${i18n('stream.risks')}${risks.join(i18n('stream.separator.risk'))}`)
   }
   const nextSteps = Array.isArray(payload.next_steps) ? payload.next_steps.filter(Boolean).slice(0, 2) : []
   if (nextSteps.length > 0) {
-    lines.push(`下一步：${nextSteps.join('；')}`)
+    lines.push(`${i18n('stream.nextSteps')}${nextSteps.join(i18n('stream.separator.risk'))}`)
   }
   return lines.join('\n')
 }
