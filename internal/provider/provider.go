@@ -110,9 +110,9 @@ var DetectableProviders = []ProviderDetection{
 
 // MultiProvider 管理多个 Provider
 type MultiProvider struct {
-	providers map[types.ModelProvider]Provider
-	default_  types.ModelProvider
-	mu        sync.RWMutex
+	providers       map[types.ModelProvider]Provider
+	defaultProvider types.ModelProvider
+	mu              sync.RWMutex
 }
 
 // NewMultiProvider 创建多 Provider 管理器
@@ -134,7 +134,7 @@ func (mp *MultiProvider) Register(provider Provider) {
 func (mp *MultiProvider) SetDefault(provider types.ModelProvider) {
 	mp.mu.Lock()
 	defer mp.mu.Unlock()
-	mp.default_ = provider
+	mp.defaultProvider = provider
 }
 
 // Get 获取指定 Provider
@@ -150,8 +150,8 @@ func (mp *MultiProvider) Default() (Provider, error) {
 	mp.mu.RLock()
 	defer mp.mu.RUnlock()
 
-	if mp.default_ != "" {
-		if p, ok := mp.providers[mp.default_]; ok {
+	if mp.defaultProvider != "" {
+		if p, ok := mp.providers[mp.defaultProvider]; ok {
 			return p, nil
 		}
 	}
