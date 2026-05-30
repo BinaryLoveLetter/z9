@@ -41,6 +41,9 @@ interface SettingsState {
   contextMenuEnabled: boolean
   dataExportEnabled: boolean
 
+  // PR Automation
+  prAutomationEnabled: boolean
+
   // Zen mode
   zenMode: boolean
 
@@ -91,6 +94,7 @@ const defaults = {
   approvalMode: 'manual' as ApprovalMode,
   autoApproveSafe: false,
   autoRunHeavyValidation: false,
+  prAutomationEnabled: false,
 }
 
 function postSettings(patch: Record<string, unknown>) {

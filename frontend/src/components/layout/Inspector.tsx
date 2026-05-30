@@ -16,8 +16,9 @@ import DigestTab from '../inspector/DigestTab'
 import CommandsTab from '../inspector/CommandsTab'
 import CostTab from '../inspector/CostTab'
 import SnippetsTab from '../inspector/SnippetsTab'
+import PRAutomationTab from '../inspector/PRAutomationTab'
 
-type InspectorTab = 'runtime' | 'workspace' | 'changes' | 'git' | 'goal' | 'review' | 'diagnostics' | 'commands' | 'events' | 'agents' | 'memory' | 'mcp' | 'chronicle' | 'cost' | 'snippets'
+type InspectorTab = 'runtime' | 'workspace' | 'changes' | 'git' | 'goal' | 'review' | 'diagnostics' | 'commands' | 'events' | 'agents' | 'memory' | 'mcp' | 'chronicle' | 'cost' | 'snippets' | 'prAutomation'
 
 export default function Inspector() {
   const [activeTab, setActiveTab] = useState<InspectorTab>('runtime')
@@ -45,6 +46,7 @@ export default function Inspector() {
     { id: 'chronicle', icon: BookOpen, label: '故事线', gate: settings.storylineEnabled },
     { id: 'cost', icon: DollarSign, label: '成本' },
     { id: 'snippets', icon: Code2, label: '片段' },
+    { id: 'prAutomation', icon: Bot, label: 'PR 自动化' },
   ]
   const tabs = allTabs.filter((t) => t.gate !== false)
 
@@ -107,6 +109,7 @@ export default function Inspector() {
             {activeTab === 'chronicle' && <ChronicleTab />}
             {activeTab === 'cost' && <CostTab />}
             {activeTab === 'snippets' && <SnippetsTab />}
+            {activeTab === 'prAutomation' && <PRAutomationTab />}
           </div>
         </>
       )}
