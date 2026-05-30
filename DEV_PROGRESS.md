@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-30。
-- 当前阶段：v0.6.0 已发布，前端测试补充中（214 个测试，11 个套件）。
-- 最新完成：autocomplete 17 个 + buildDeliverySummary/runContextGroups 13 个测试。
-- 最新模块化提交：7f5ab4b test: add buildDeliverySummary and runContextGroups tests。
-- 当前剩余：继续补充前端测试覆盖。
-- 下一步建议：继续补测试或新功能开发。
+- 当前阶段：v0.6.0 已发布，前端测试补充中（228 个测试，12 个套件）+ 记忆系统改善。
+- 最新完成：SSE normalizeStreamPayload 14 个测试 + 记忆关键词扩展 + 对比文档更新。
+- 最新模块化提交：aac444a test: add SSE normalizeStreamPayload unit tests。
+- 当前剩余：继续补充测试 + MCP StreamableHTTP transport。
+- 下一步建议：继续补测试或 MCP transport。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -51,6 +51,23 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-30 - 竞品对齐 + 测试补充
+#### Completed
+- 更新 `docs/comparison.md`：修正记忆系统过时描述（已有 ALARIC.md/MEMORY.md/AGENTS.md 文件级记忆），更新 MCP 差距为 StreamableHTTP transport。
+- 改善记忆提取：新增 12 个英文关键词（PREFERENCE, WORKFLOW, PATTERN, DECISION, LESSON, always, never, prefer, avoid, best practice, lesson learned, key insight），降低最小行长度从 20→10 字符，提高最大长度从 300→500。
+- 新增 `sse.test.ts`（14 个）：normalizeStreamPayload 包络归一化、各事件类型字符串数据处理、null/undefined 处理、事件回退。
+- 前端测试总计：228 个，12 个套件。
+
+#### Verification
+- `go test -short -count=1 ./internal/harness` — PASS
+- `npm test` — 228/228 PASS
+
+#### Current position
+- 前端有 228 个单元测试覆盖 12 个模块。记忆系统关键词扩展。对比文档已更新。
+
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-05-30 - 前端单元测试补充（第五轮）
 #### Completed
