@@ -357,3 +357,87 @@ func TestPermissionRuntimeDelegation(t *testing.T) {
 		t.Fatalf("RequestPermission behavior = %q, want deny", pd.Behavior)
 	}
 }
+
+func TestSummarizeToolCall(t *testing.T) {
+	tests := []struct {
+		name string
+		call types.ToolCall
+		want string
+	}{
+		{
+			name: "read file",
+			call: types.ToolCall{ID: "c1", Name: "read", Input: json.RawMessage(`{"file_path":"/tmp/test.go"}`)},
+			want: "read /tmp/test.go",
+		},
+		{
+			name: "bash command",
+			call: types.ToolCall{ID: "c2", Name: "bash", Input: json.RawMessage(`{"command":"go test ./..."}`)},
+			want: "bash go test ./...",
+		},
+		{
+			name: "bash long command truncated",
+			call: types.ToolCall{ID: "c3", Name: "bash", Input: json.RawMessage(`{"command":"` + strings.Repeat("x", 100) + `"}`)},
+			want: "bash " + strings.Repeat("x", 80) + "...",
+		},
+		{
+			name: "grep pattern",
+			call: types.ToolCall{ID: "c4", Name: "grep", Input: json.RawMessage(`{"pattern":"TODO"}`)},
+			want: "grep TODO",
+		},
+		{
+			name: "edit file",
+			call: types.ToolCall{ID: "c5", Name: "edit", Input: json.RawMessage(`{"file_path":"a.go"}`)},
+			want: "edit a.go",
+		},
+		{
+			name: "write file",
+			call: types.ToolCall{ID: "c6", Name: "write", Input: json.RawMessage(`{"file_path":"b.go"}`)},
+			want: "write b.go",
+		},
+		{
+			name: "unknown tool",
+			call: types.ToolCall{ID: "c7", Name: "custom_tool", Input: json.RawMessage(`{}`)},
+			want: "custom_tool",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := summarizeToolCall(tt.call)
+			if got != tt.want {
+				t.Errorf("summarizeToolCall(%s) = %q, want %q", tt.name, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestSummarizeToolResult(t *testing.T) {
+	// Error result
+	errResult := summarizeToolResult(types.ToolResult{Content: "", Error: "connection refused", IsError: true})
+	if !strings.Contains(errResult, "connection refused") {
+		t.Errorf("error result should contain error text: %q", errResult)
+	}
+
+	// Result with error line
+	errLine := summarizeToolResult(types.ToolResult{Content: "main.go:10: syntax error\nok"})
+	if !strings.Contains(errLine, "syntax error") {
+		t.Errorf("should extract error line: %q", errLine)
+	}
+
+	// Result with pass/fail markers
+	passResult := summarizeToolResult(types.ToolResult{Content: "--- PASS: TestFoo\nok  package 0.01s"})
+	if !strings.Contains(passResult, "PASS") {
+		t.Errorf("should extract pass marker: %q", passResult)
+	}
+
+	// Empty result
+	emptyResult := summarizeToolResult(types.ToolResult{Content: ""})
+	if emptyResult != "" {
+		t.Errorf("empty result should return empty: %q", emptyResult)
+	}
+
+	// Normal result with no special keywords
+	normalResult := summarizeToolResult(types.ToolResult{Content: "file created successfully"})
+	if !strings.Contains(normalResult, "file created") {
+		t.Errorf("normal result should contain content: %q", normalResult)
+	}
+}
