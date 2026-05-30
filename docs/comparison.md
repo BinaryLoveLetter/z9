@@ -148,7 +148,7 @@
 |------|------------|------------|
 | 界面 | Web+TUI+VS Code 三端, 中英双语, 移动端 | — |
 | 引擎 | 多模型 Prompt Caching, CJK Token 估算, 1M 可配 | — |
-| 记忆 | 自动提取对话记忆, ALARIC.md/MEMORY.md/AGENTS.md 文件级记忆 | MemoryTab UI 待完善, 语义提取不足 |
+| 记忆 | 自动提取对话记忆, ALARIC.md/MEMORY.md/AGENTS.md 文件级记忆, MemoryTab CRUD | 语义提取不足 |
 | 安全 | 敏感文件保护, 网络隔离, 进程树 Kill | — |
 | 扩展 | Plugin 系统, 12 Provider, Ollama 本地, MCP Client/Server/stdio | MCP 缺 StreamableHTTP transport |
 | 工程 | E2E 测试, Benchmark, go vet 全覆盖 | 未在真实项目大规模验证 |
