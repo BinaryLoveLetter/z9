@@ -4,11 +4,11 @@
 
 - 当前日期：2026-05-30。
 - 当前日期：2026-05-30。
-- 当前阶段：v0.5.1 已发布，前端测试补充中（184 个测试，10 个套件）。
-- 最新完成：LeftTree groupSessionsByDate 9 个测试。
-- 最新模块化提交：0252dc6 test: add LeftTree groupSessionsByDate tests。
-- 当前剩余：继续补测试 + streamEvents i18n。
-- 下一步建议：继续补测试或 streamEvents i18n。
+- 当前阶段：v0.5.1 已发布，streamEvents i18n 部分完成。
+- 最新完成：streamEvents formatFinalReport + validationStatusLabel i18n（16 个翻译 key）。
+- 最新模块化提交：30c55ed i18n: localize streamEvents formatFinalReport and validationStatusLabel。
+- 当前剩余：streamEvents 其余格式化函数 i18n（execution summary、plan、loop、validation start）。
+- 下一步建议：完成 streamEvents i18n 剩余函数。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -52,6 +52,20 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-30 - streamEvents i18n（第一部分）
+#### Completed
+- 导入 `t` 函数（`import { t as i18n } from '../../../i18n'`）。
+- `validationStatusLabel` 全部替换为 i18n key：`status.passed/failed/skipped/notRun/pending/running/unknown`。
+- `formatFinalReport` 全部替换：`stream.taskEnd`、`stream.changedFiles`、`stream.validation`、`stream.retry`、`stream.retryUnit`、`stream.risks`、`stream.nextSteps`、`stream.separator.cn`、`stream.separator.risk`。
+- 新增 16 个 i18n key（zh.json + en.json）。
+- 验证：lint 0 errors、184 tests pass、smoke ok。
+
+#### Current position
+- formatFinalReport 和 validationStatusLabel 已 i18n。其余格式化函数待跟进。
+
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-05-30 - 前端单元测试补充（第四轮）
 #### Completed
