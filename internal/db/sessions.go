@@ -148,16 +148,40 @@ func (db *DB) DeleteSession(id string) error {
 }
 
 // ClearMessages 删除会话内的所有消息并重置计数
+// Uses transaction to ensure atomicity (reference: Codex transaction pattern)
 func (db *DB) ClearMessages(sessionID string) error {
-	now := time.Now().Unix()
-	if _, err := db.conn.Exec("DELETE FROM messages WHERE session_id = ?", sessionID); err != nil {
-		return err
+	if db == nil || db.conn == nil {
+		return fmt.Errorf("database is not connected")
 	}
-	_, err := db.conn.Exec(
+
+	now := time.Now().Unix()
+
+	// Use transaction to ensure atomicity
+	tx, err := db.conn.Begin()
+	if err != nil {
+		return fmt.Errorf("begin transaction: %w", err)
+	}
+	defer tx.Rollback() // Rollback if commit fails
+
+	// Delete messages
+	if _, err := tx.Exec("DELETE FROM messages WHERE session_id = ?", sessionID); err != nil {
+		return fmt.Errorf("delete messages: %w", err)
+	}
+
+	// Update session counters
+	if _, err := tx.Exec(
 		`UPDATE sessions SET message_count=0, prompt_tokens=0, completion_tokens=0, updated_at=? WHERE id=?`,
 		now, sessionID,
-	)
-	return err
+	); err != nil {
+		return fmt.Errorf("update session: %w", err)
+	}
+
+	// Commit transaction
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit transaction: %w", err)
+	}
+
+	return nil
 }
 
 // SaveSessionPermission saves an exact per-session permission approval.

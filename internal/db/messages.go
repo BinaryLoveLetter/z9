@@ -16,7 +16,13 @@ import (
 // ============================================================================
 
 // SaveMessage 保存消息
+// Uses transaction to ensure atomicity of message save and session counter update
+// FTS sync is done outside transaction (can fail without affecting message save)
 func (db *DB) SaveMessage(msg *types.Message) error {
+	if db == nil || db.conn == nil {
+		return fmt.Errorf("database is not connected")
+	}
+
 	now := time.Now().Unix()
 	partsJSON, err := marshalParts(msg.Parts)
 	if err != nil {
@@ -36,7 +42,15 @@ func (db *DB) SaveMessage(msg *types.Message) error {
 		createdAt = msg.CreatedAt.Unix()
 	}
 
-	_, err = db.executeWrite(
+	// Use transaction for message save and session counter update
+	tx, err := db.conn.Begin()
+	if err != nil {
+		return fmt.Errorf("begin transaction: %w", err)
+	}
+	defer tx.Rollback()
+
+	// Insert/update message
+	_, err = tx.Exec(
 		`INSERT INTO messages (id, session_id, role, parts, model, created_at, updated_at)
 		 VALUES (?, ?, ?, ?, ?, ?, ?)
 		 ON CONFLICT(id) DO UPDATE SET
@@ -51,16 +65,51 @@ func (db *DB) SaveMessage(msg *types.Message) error {
 		return fmt.Errorf("保存消息失败: %w", err)
 	}
 
+	// Update session counters
+	if existed {
+		// Message already exists (upsert)
+		if previousSessionID != msg.SessionID {
+			// Move message between sessions
+			// Decrement old session count
+			_, err = tx.Exec(
+				`UPDATE sessions SET message_count = CASE WHEN message_count > 0 THEN message_count - 1 ELSE 0 END, updated_at = ? WHERE id = ?`,
+				now, previousSessionID,
+			)
+			if err != nil {
+				return fmt.Errorf("update old session: %w", err)
+			}
+			// Increment new session count
+			_, err = tx.Exec(
+				`UPDATE sessions SET message_count = message_count + 1, updated_at = ? WHERE id = ?`,
+				now, msg.SessionID,
+			)
+			if err != nil {
+				return fmt.Errorf("update new session: %w", err)
+			}
+		}
+		// If same session, no counter change needed
+	} else {
+		// New message, increment session count
+		_, err = tx.Exec(
+			`UPDATE sessions SET message_count = message_count + 1, updated_at = ? WHERE id = ?`,
+			now, msg.SessionID,
+		)
+		if err != nil {
+			return fmt.Errorf("update session: %w", err)
+		}
+	}
+
+	// Commit transaction
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("commit transaction: %w", err)
+	}
+
 	msg.CreatedAt = time.Unix(createdAt, 0)
 	msg.UpdatedAt = time.Unix(now, 0)
 
-	// Sync to FTS5 index
+	// Sync to FTS5 index (outside transaction, can fail without affecting message)
 	content := extractMessageText(msg)
 	db.SyncToFTS(msg.ID, msg.SessionID, string(msg.Role), content)
-
-	if err := db.updateMessageCountAfterSave(previousSessionID, msg.SessionID, existed, now); err != nil {
-		return err
-	}
 
 	return nil
 }
