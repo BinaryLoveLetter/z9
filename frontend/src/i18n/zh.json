@@ -16,6 +16,8 @@
   "parallel.conflictType": "类型",
   "parallel.skipConflicts": "跳过冲突",
   "parallel.runSerial": "串行执行",
+  "parallel.mergeSuccess": "结果合并成功",
+  "parallel.mergeFailed": "合并失败 - 需要手动处理",
   "header.theme": "切换主题",
   "header.settings": "设置",
   "header.openWorkbench": "打开工作台",

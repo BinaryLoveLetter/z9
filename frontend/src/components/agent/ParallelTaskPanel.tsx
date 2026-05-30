@@ -248,6 +248,28 @@ export default function ParallelTaskPanel() {
                 </div>
               ))}
             </div>
+
+            {/* Merge Result */}
+            {run.status === 'completed' && (
+              <div className="px-3 py-2" style={{ borderTop: '1px solid var(--border)' }}>
+                <div className="flex items-center gap-2">
+                  <CheckCircle size={12} style={{ color: 'var(--green)' }} />
+                  <span className="text-xs" style={{ color: 'var(--text)' }}>
+                    {t('parallel.mergeSuccess', 'Results merged successfully')}
+                  </span>
+                </div>
+              </div>
+            )}
+            {run.status === 'failed' && (
+              <div className="px-3 py-2" style={{ borderTop: '1px solid var(--border)' }}>
+                <div className="flex items-center gap-2">
+                  <XCircle size={12} style={{ color: 'var(--red)' }} />
+                  <span className="text-xs" style={{ color: 'var(--text)' }}>
+                    {t('parallel.mergeFailed', 'Merge failed - manual resolution required')}
+                  </span>
+                </div>
+              </div>
+            )}
           </div>
         ))}
       </div>

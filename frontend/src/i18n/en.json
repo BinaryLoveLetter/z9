@@ -16,6 +16,8 @@
   "parallel.conflictType": "Type",
   "parallel.skipConflicts": "Skip Conflicts",
   "parallel.runSerial": "Run Serially",
+  "parallel.mergeSuccess": "Results merged successfully",
+  "parallel.mergeFailed": "Merge failed - manual resolution required",
   "header.theme": "Toggle theme",
   "header.settings": "Settings",
   "header.openWorkbench": "Open workbench",
