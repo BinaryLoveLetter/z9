@@ -2,6 +2,17 @@
 
 All notable changes to Alaric will be documented in this file.
 
+## [0.6.2] - 2026-05-30
+
+### Added
+- Frontend test round 7: i18n translation function (7 tests), total 285 tests across 17 suites
+- Harness accessor and permission runtime tests, coverage 49.9% → 51.3%
+- Competitive comparison doc updated: memory system, MCP gap clarification
+
+### Fixed
+- Tests updated for new default settings (memory_enabled and local_runner_enabled now true)
+- Missing type fields in test fixtures (isDir, branch, RunArtifact required fields)
+
 ## [0.6.1] - 2026-05-30
 
 ### Added
