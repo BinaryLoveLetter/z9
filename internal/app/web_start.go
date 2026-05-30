@@ -589,6 +589,23 @@ func (s *webServer) planWebStart(sessionID string, ws *webSession, req webStartR
 		}
 	}
 	if !strings.HasPrefix(trimmed, "/") {
+		// 聊天消息：直接让 LLM 回复，不进入任务执行流程
+		if intent.Kind == taskIntentChat {
+			userMessages := append(messages, makeUserMessageWithImages(input, req.Images))
+			return webStartPlan{
+				runHarness: true,
+				messages:   userMessages,
+				metadata: map[string]any{
+					"task_intent": map[string]any{
+						"kind":       string(intent.Kind),
+						"confidence": intent.Confidence,
+						"reason":     intent.Reason,
+					},
+				},
+			}
+		}
+
+		// 任务消息：进入完整的任务执行流程
 		validation := s.validationStrategyForIntent(intent)
 		loop := executionLoopForIntent(intent)
 		userMessages := append(messages, makeUserMessageWithImages(input, req.Images))
