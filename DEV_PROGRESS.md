@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-30。
-- 当前阶段：v0.6.1 已发布，测试持续补充中（前端 285 个/17 套件 + harness 51.3%）。
-- 最新完成：harness accessor + permission runtime 测试（coverage 49.9%→51.3%）。
-- 最新模块化提交：ae7db18 test: add harness accessor and permission runtime tests。
+- 当前阶段：v0.6.2 已发布，测试持续补充中（前端 285 个/17 套件 + harness 57%）。
+- 最新完成：harness tool summary + parseGoTestOutput + memory context 测试（coverage 55%→57%）。
+- 最新模块化提交：0366862 test: add parseGoTestOutput and memory context provider tests。
 - 当前剩余：继续补充测试覆盖。
-- 下一步建议：继续补测试或发布 v0.6.2。
+- 下一步建议：继续补测试或发布 v0.6.3。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
