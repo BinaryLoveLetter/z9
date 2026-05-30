@@ -1,11 +1,38 @@
 package harness
 
-import "github.com/alaric-ai/alaric/internal/types"
+import (
+	"context"
 
+	"github.com/alaric-ai/alaric/internal/types"
+)
+
+// checkTokenBudget checks if token usage exceeds the budget
+// Returns true if budget is exceeded
 func (h *Harness) checkTokenBudget() bool {
 	estimatedTokens := h.estimateTotalTokens()
 	threshold := int64(float64(h.state.AutoCompactTracking.TokenBudget) * 0.95)
 	return estimatedTokens >= threshold
+}
+
+// checkAndCompactPreTurn performs pre-turn context check and compaction if needed
+// Reference: Codex auto-compact v2 pre-sampling check
+func (h *Harness) checkAndCompactPreTurn(ctx context.Context) bool {
+	if !h.state.AutoCompactTracking.Enabled {
+		return false
+	}
+
+	estimatedTokens := h.estimateTotalTokens()
+	budget := h.state.AutoCompactTracking.TokenBudget
+
+	// If over 80% of budget, trigger proactive compaction
+	if float64(estimatedTokens) > float64(budget)*0.8 {
+		h.emitEvent(EventCompact, "pre-turn proactive")
+		if err := h.compact(ctx); err == nil {
+			return true // Compaction successful
+		}
+	}
+
+	return false
 }
 
 func (h *Harness) estimateTotalTokens() int64 {

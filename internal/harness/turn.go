@@ -23,6 +23,12 @@ func (h *Harness) runTurn(ctx context.Context) error {
 	h.state.HasAttemptedReactiveCompact = false
 	h.state.MaxOutputTokensRecoveryCount = 0
 
+	// Pre-turn context check: proactive compaction if over 80% budget
+	// Reference: Codex auto-compact v2 pre-sampling check
+	h.mu.Unlock()
+	h.checkAndCompactPreTurn(ctx)
+	h.mu.Lock()
+
 	if h.state.AutoCompactTracking.Enabled {
 		if exceeded := h.checkTokenBudget(); exceeded {
 			h.state.Transition = TransitionTokenBudgetExceeded
