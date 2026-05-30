@@ -359,6 +359,64 @@ Important:
 - Returns raw content (HTML, JSON, text)
 - Response limited to 1MB
 - Some URLs may require authentication`,
+
+	"search_replace": `Search and replace text in a file.
+
+Use this tool to:
+- Fix specific bugs in code
+- Update configuration values
+- Make targeted edits
+- Refactor specific sections
+
+Important:
+- old_text must be unique in the file
+- Only replaces the first occurrence
+- Use read tool first to see current content`,
+
+	"create_directory": `Create a new directory.
+
+Use this tool to:
+- Create project structure
+- Organize files
+- Set up new modules
+
+Important:
+- Creates parent directories if needed
+- Path relative to working directory`,
+
+	"delete_file": `Delete a file.
+
+Use this tool to:
+- Remove temporary files
+- Clean up unused code
+- Delete test artifacts
+
+Important:
+- This is a destructive operation
+- Cannot be undone
+- Use with caution`,
+
+	"copy_file": `Copy a file to a new location.
+
+Use this tool to:
+- Create backups
+- Duplicate templates
+- Copy configuration files
+
+Important:
+- Source file must exist
+- Destination will be overwritten if exists`,
+
+	"move_file": `Move or rename a file.
+
+Use this tool to:
+- Rename files
+- Reorganize project structure
+- Move files between directories
+
+Important:
+- Source file must exist
+- Atomic operation (rename)`,
 }
 
 // GetToolDescription 获取工具的详细描述

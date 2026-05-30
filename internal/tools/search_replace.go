@@ -1,0 +1,68 @@
+package tools
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"strings"
+
+	"github.com/alaric-ai/alaric/internal/schema"
+	"github.com/alaric-ai/alaric/internal/types"
+)
+
+// SearchReplaceTool performs search and replace in files
+// Reference: Claude Code's search_replace capability
+type SearchReplaceTool struct {
+	BaseTool
+	workingDir string
+}
+
+func NewSearchReplaceTool(workingDir string) *SearchReplaceTool {
+	return &SearchReplaceTool{
+		BaseTool: NewBaseTool("search_replace", GetToolDescription("search_replace"), false, false, []schema.Field{
+			{Name: "file_path", Type: schema.TypeString, Description: "File path", Required: true},
+			{Name: "old_text", Type: schema.TypeString, Description: "Text to search for", Required: true},
+			{Name: "new_text", Type: schema.TypeString, Description: "Replacement text", Required: true},
+		}),
+		workingDir: workingDir,
+	}
+}
+
+func (t *SearchReplaceTool) Execute(ctx context.Context, input map[string]any, toolCtx types.ToolContext) (types.ToolResult, error) {
+	filePath := getString(input, "file_path")
+	oldText := getString(input, "old_text")
+	newText := getString(input, "new_text")
+
+	if filePath == "" || oldText == "" {
+		return types.ToolResult{Error: "file_path and old_text are required", IsError: true}, nil
+	}
+
+	// Resolve file path
+	fullPath, err := resolveSafePath(t.workingDir, filePath)
+	if err != nil {
+		return types.ToolResult{Error: err.Error(), IsError: true}, nil
+	}
+
+	// Read file
+	content, err := os.ReadFile(fullPath)
+	if err != nil {
+		return types.ToolResult{Error: fmt.Sprintf("failed to read file: %v", err), IsError: true}, nil
+	}
+
+	// Check if old_text exists
+	if !strings.Contains(string(content), oldText) {
+		return types.ToolResult{Error: "old_text not found in file", IsError: true}, nil
+	}
+
+	// Replace
+	newContent := strings.Replace(string(content), oldText, newText, 1)
+
+	// Write back
+	if err := os.WriteFile(fullPath, []byte(newContent), 0644); err != nil {
+		return types.ToolResult{Error: fmt.Sprintf("failed to write file: %v", err), IsError: true}, nil
+	}
+
+	return types.ToolResult{
+		Content: fmt.Sprintf("Replaced in %s", filePath),
+	}, nil
+}

@@ -28,6 +28,12 @@ func BuiltinTools(workingDir string) []Tool {
 		NewWriteTool(workingDir),
 		NewEditTool(workingDir),
 		NewPatchTool(workingDir),
+		NewSearchReplaceTool(workingDir),
+		// 文件管理
+		NewCreateDirectoryTool(workingDir),
+		NewDeleteFileTool(workingDir),
+		NewCopyFileTool(workingDir),
+		NewMoveFileTool(workingDir),
 		// 命令执行
 		NewBashTool(workingDir),
 		// 搜索工具
