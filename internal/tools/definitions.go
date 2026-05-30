@@ -687,6 +687,46 @@ Important:
 - Supports Go, TypeScript, Python
 - Returns lint warnings/errors
 - Use before committing code`,
+
+	// 智能代码编辑工具
+	"code_complete": `Intelligent code completion.
+
+Use this tool to:
+- Get code completion suggestions
+- Analyze context for completions
+- Support multiple languages
+- Provide smart suggestions
+
+Important:
+- Analyzes file context
+- Returns completion items
+- Supports position-based completion`,
+
+	"code_generate": `Generate code from description.
+
+Use this tool to:
+- Generate functions, classes, modules
+- Generate test cases
+- Generate documentation
+- Support multiple languages
+
+Important:
+- Requires description and language
+- Returns generated code
+- Can write to file`,
+
+	"refactor": `Get refactoring suggestions.
+
+Use this tool to:
+- Analyze code structure
+- Identify refactoring opportunities
+- Provide refactoring suggestions
+- Support safe refactoring
+
+Important:
+- Analyzes code complexity
+- Returns refactoring suggestions
+- Supports multiple refactoring types`,
 }
 
 // GetToolDescription 获取工具的详细描述

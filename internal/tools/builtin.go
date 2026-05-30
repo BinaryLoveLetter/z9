@@ -85,6 +85,10 @@ func BuiltinTools(workingDir string) []Tool {
 		NewTaskUpdateTool(),
 		// Lint 工具
 		NewLintTool(workingDir),
+		// 智能代码编辑工具
+		NewCodeCompleteTool(workingDir),
+		NewCodeGenerateTool(workingDir),
+		NewRefactorTool(workingDir),
 	}
 }
 
