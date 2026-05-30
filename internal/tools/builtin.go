@@ -123,6 +123,28 @@ func BuiltinTools(workingDir string) []Tool {
 		NewWorkflowInfoTool(workingDir),
 		// 工具推荐
 		NewToolRecommendTool(workingDir),
+		// 批量文件操作
+		NewBatchRenameTool(workingDir),
+		NewBatchReplaceTool(workingDir),
+		NewBatchDeleteTool(workingDir),
+		NewBatchCopyTool(workingDir),
+		NewBatchMoveTool(workingDir),
+		// 智能格式化
+		NewFormatJSONTool(workingDir),
+		NewFormatTableTool(workingDir),
+		NewFormatCodeTool2(workingDir),
+		NewFormatMarkdownTool(workingDir),
+		// 语法高亮
+		NewSyntaxHighlightTool(workingDir),
+		// 结果过滤
+		NewFilterOutputTool(workingDir),
+		NewFilterJSONTool(workingDir),
+		NewFilterLinesTool(workingDir),
+		// 输出导出
+		NewExportToFileTool(workingDir),
+		NewExportToJSONTool(workingDir),
+		NewExportToMarkdownTool(workingDir),
+		NewExportToHTMLTool(workingDir),
 	}
 }
 

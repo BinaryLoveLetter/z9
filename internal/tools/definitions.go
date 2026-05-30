@@ -1073,6 +1073,214 @@ Important:
 - Requires task description
 - Returns tool recommendations
 - Provides usage reasons`,
+
+	// 批量文件操作
+	"batch_rename": `Batch rename files.
+
+Use this tool to:
+- Rename multiple files
+- Use pattern matching
+- Support regex patterns
+
+Important:
+- Requires file list
+- Supports pattern matching
+- Returns rename results`,
+
+	"batch_replace": `Batch replace text in files.
+
+Use this tool to:
+- Replace text in multiple files
+- Support regex patterns
+- Preview changes
+
+Important:
+- Requires file list
+- Supports regex
+- Returns replace results`,
+
+	"batch_delete": `Batch delete files.
+
+Use this tool to:
+- Delete multiple files
+- Require confirmation
+- Support wildcards
+
+Important:
+- Requires file list
+- Requires confirmation
+- Returns delete results`,
+
+	"batch_copy": `Batch copy files.
+
+Use this tool to:
+- Copy multiple files
+- Support directories
+- Preserve permissions
+
+Important:
+- Requires file list
+- Requires destination
+- Returns copy results`,
+
+	"batch_move": `Batch move files.
+
+Use this tool to:
+- Move multiple files
+- Support directories
+- Preserve permissions
+
+Important:
+- Requires file list
+- Requires destination
+- Returns move results`,
+
+	// 智能格式化
+	"format_json": `Format JSON content.
+
+Use this tool to:
+- Format JSON strings
+- Pretty print JSON
+- Validate JSON
+
+Important:
+- Requires JSON content
+- Returns formatted JSON
+- Supports indentation`,
+
+	"format_table": `Format data as table.
+
+Use this tool to:
+- Format data as table
+- Support custom headers
+- Align columns
+
+Important:
+- Requires data array
+- Returns formatted table
+- Supports headers`,
+
+	"format_code_v2": `Format code content.
+
+Use this tool to:
+- Format code strings
+- Support multiple languages
+- Clean up code
+
+Important:
+- Requires code content
+- Returns formatted code
+- Supports languages`,
+
+	"format_markdown": `Format Markdown content.
+
+Use this tool to:
+- Format Markdown strings
+- Clean up formatting
+- Normalize whitespace
+
+Important:
+- Requires Markdown content
+- Returns formatted Markdown`,
+
+	// 语法高亮
+	"syntax_highlight": `Highlight code syntax.
+
+Use this tool to:
+- Highlight code syntax
+- Support multiple languages
+- Support themes
+
+Important:
+- Requires code content
+- Returns highlighted code
+- Supports themes`,
+
+	// 结果过滤
+	"filter_output": `Filter output by type.
+
+Use this tool to:
+- Filter by error/warning/info
+- Filter by keyword
+- Extract specific lines
+
+Important:
+- Requires content
+- Supports filter types
+- Returns filtered content`,
+
+	"filter_json": `Filter JSON by path.
+
+Use this tool to:
+- Extract JSON values
+- Support dot notation
+- Navigate JSON structure
+
+Important:
+- Requires JSON content
+- Supports path notation
+- Returns filtered value`,
+
+	"filter_lines": `Filter lines by pattern.
+
+Use this tool to:
+- Filter lines by pattern
+- Support regex
+- Invert filter
+
+Important:
+- Requires content
+- Supports patterns
+- Returns filtered lines`,
+
+	// 输出导出
+	"export_to_file": `Export content to file.
+
+Use this tool to:
+- Export to file
+- Support multiple formats
+- Create directories
+
+Important:
+- Requires content
+- Requires file path
+- Returns export status`,
+
+	"export_to_json": `Export data to JSON.
+
+Use this tool to:
+- Export to JSON
+- Pretty print
+- Validate data
+
+Important:
+- Requires data
+- Returns JSON string
+- Supports formatting`,
+
+	"export_to_markdown": `Export to Markdown.
+
+Use this tool to:
+- Export to Markdown
+- Support sections
+- Include metadata
+
+Important:
+- Requires title and content
+- Returns Markdown string
+- Supports sections`,
+
+	"export_to_html": `Export to HTML.
+
+Use this tool to:
+- Export to HTML
+- Support styles
+- Include metadata
+
+Important:
+- Requires title and content
+- Returns HTML string
+- Supports styles`,
 }
 
 // GetToolDescription 获取工具的详细描述
