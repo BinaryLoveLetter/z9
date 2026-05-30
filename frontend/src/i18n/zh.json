@@ -155,6 +155,7 @@
   "chat.openLocalProject": "打开本地项目...",
   "chat.scrollToBottom": "回到底部",
   "message.turn": "轮次",
+  "message.pageTitle": "{count} 条消息",
   "message.searchPlaceholder": "搜索消息...",
   "message.search": "搜索消息",
   "message.searchResults": "找到 {count} 条匹配消息",

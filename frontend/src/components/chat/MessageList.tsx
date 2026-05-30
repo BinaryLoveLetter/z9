@@ -30,8 +30,8 @@ export default function MessageList() {
 
   // Update page title only when message count changes
   useEffect(() => {
-    document.title = count > 0 ? `Alaric · ${count} 条消息` : 'Alaric'
-  }, [count])
+    document.title = count > 0 ? `Alaric · ${t('message.pageTitle', { count })}` : 'Alaric'
+  }, [count, t])
 
   // Reset visible count when messages change significantly (e.g., session switch)
   const firstMsgId = messages.length > 0 ? messages[0].id : ''
