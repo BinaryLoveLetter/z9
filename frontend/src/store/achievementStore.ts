@@ -3,8 +3,8 @@ import { readJSON, readJSONArray, writeJSON } from '../utils/storage'
 
 export interface Achievement {
   id: string
-  title: string
-  desc: string
+  titleKey: string  // i18n translation key for title
+  descKey: string   // i18n translation key for description
   icon: string // emoji
   unlockedAt?: number
   condition: (stats: AchievementStats) => boolean
@@ -29,71 +29,71 @@ export interface AchievementStats {
 export const ACHIEVEMENTS: Achievement[] = [
   {
     id: 'first-flame',
-    title: '初火',
-    desc: '完成第一次 AI 对话',
+    titleKey: 'achievement.firstFlame' as const,
+    descKey: 'achievement.firstFlameDesc' as const,
     icon: '🔥',
     condition: (s) => s.totalConversations >= 1,
   },
   {
     id: 'bug-hunter',
-    title: '灭 Bug 大师',
-    desc: '累计修复 10 个 Bug',
+    titleKey: 'achievement.bugHunter' as const,
+    descKey: 'achievement.bugHunterDesc' as const,
     icon: '🐛',
     condition: (s) => s.bugsFixed >= 10,
   },
   {
     id: 'documenter',
-    title: '文档之光',
-    desc: '累计撰写 500 行注释/文档',
+    titleKey: 'achievement.documenter' as const,
+    descKey: 'achievement.documenterDesc' as const,
     icon: '📝',
     condition: (s) => s.docsLines >= 500,
   },
   {
     id: 'streak-7',
-    title: '连续冲刺',
-    desc: '连续 7 天使用 Alaric',
+    titleKey: 'achievement.streak7' as const,
+    descKey: 'achievement.streak7Desc' as const,
     icon: '⚡',
     condition: (s) => s.consecutiveDays >= 7,
   },
   {
     id: 'architect',
-    title: '架构师',
-    desc: '创建了 5 个 package',
+    titleKey: 'achievement.architect' as const,
+    descKey: 'achievement.architectDesc' as const,
     icon: '🏗️',
     condition: (s) => s.packages >= 5,
   },
   {
     id: 'night-owl',
-    title: '夜猫子',
-    desc: '在深夜使用 Alaric',
+    titleKey: 'achievement.nightOwl' as const,
+    descKey: 'achievement.nightOwlDesc' as const,
     icon: '🦉',
     condition: (s) => s.nightSessions >= 1,
   },
   {
     id: 'chatter',
-    title: '话痨模式',
-    desc: '单次会话超过 100 条消息',
+    titleKey: 'achievement.chatter' as const,
+    descKey: 'achievement.chatterDesc' as const,
     icon: '💬',
     condition: (s) => s.maxSessionMessages >= 100,
   },
   {
     id: 'multitool',
-    title: '多面手',
-    desc: '使用了 5 种以上的工具',
+    titleKey: 'achievement.multitool' as const,
+    descKey: 'achievement.multitoolDesc' as const,
     icon: '🔧',
     condition: (s) => s.toolsUsed.length >= 5,
   },
   {
     id: 'centurion',
-    title: '百战老将',
-    desc: '累计完成 100 次对话',
+    titleKey: 'achievement.centurion' as const,
+    descKey: 'achievement.centurionDesc' as const,
     icon: '💯',
     condition: (s) => s.totalConversations >= 100,
   },
   {
     id: 'tester',
-    title: '测试狂人',
-    desc: '累计编写 50 个测试用例',
+    titleKey: 'achievement.tester' as const,
+    descKey: 'achievement.testerDesc' as const,
     icon: '🧪',
     condition: (s) => s.testCases >= 50,
   },
