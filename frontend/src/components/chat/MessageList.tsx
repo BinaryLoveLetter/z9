@@ -114,6 +114,7 @@ function formatTime(ts: number): string {
 }
 
 function MessageBlock({ msg }: { msg: ChatMessage }) {
+  const { t } = useTranslation()
   const verbose = useSettingsStore((s) => s.verboseTools)
   const openWorkbenchPanel = useSettingsStore((s) => s.openWorkbenchPanel)
   const [collapsed, setCollapsed] = useState(!verbose)
@@ -135,7 +136,7 @@ function MessageBlock({ msg }: { msg: ChatMessage }) {
 
   const copyText = () => {
     navigator.clipboard.writeText(msg.content).then(() => {
-      document.dispatchEvent(new CustomEvent('alaric-toast', { detail: '已复制' }))
+      document.dispatchEvent(new CustomEvent('alaric-toast', { detail: t('message.copied') }))
     }).catch(() => {})
   }
 
@@ -196,10 +197,10 @@ function MessageBlock({ msg }: { msg: ChatMessage }) {
         {/* Role label */}
         <div className="flex items-center gap-2 mb-0.5">
           <span className="text-xs font-semibold" style={{ color: isUser ? 'var(--accent)' : isError ? 'var(--red)' : 'var(--text2)' }}>
-            {isUser ? 'You' : isError ? 'Error' : 'Alaric'}
+            {isUser ? t('chat.you') : isError ? t('chat.error') : t('chat.agent')}
           </span>
           {msg.timestamp && <span className="text-xs" style={{ color: 'var(--text2)', opacity: 0.4, fontSize: '10px' }}>{formatTime(msg.timestamp)}</span>}
-          {msg.turnNumber && <span className="text-xs" style={{ color: 'var(--text2)', opacity: 0.4, fontSize: '10px' }}>· Turn {msg.turnNumber}</span>}
+          {msg.turnNumber && <span className="text-xs" style={{ color: 'var(--text2)', opacity: 0.4, fontSize: '10px' }}>· {t('message.turn', 'Turn')} {msg.turnNumber}</span>}
         </div>
         {/* Content */}
         <div className={`text-sm leading-relaxed ${isUser ? 'rounded-2xl rounded-tr-md px-4 py-2.5' : 'py-0.5'}`}
@@ -242,8 +243,8 @@ function MessageBlock({ msg }: { msg: ChatMessage }) {
         ) : null}
         {/* Hover actions */}
         <div className={`flex items-center gap-1 mt-0.5 transition-opacity ${hovered && !msg.isStreaming ? 'opacity-100' : 'opacity-0'}`}>
-          <button onClick={copyText} className="p-0.5 rounded hover:opacity-80" style={{ color: 'var(--text2)' }} title="复制"><Copy size={11} /></button>
-          {isUser && <button onClick={retry} className="p-0.5 rounded hover:opacity-80" style={{ color: 'var(--text2)' }} title="重新发送"><RefreshCw size={11} /></button>}
+          <button onClick={copyText} className="p-0.5 rounded hover:opacity-80" style={{ color: 'var(--text2)' }} title={t('message.copy')}><Copy size={11} /></button>
+          {isUser && <button onClick={retry} className="p-0.5 rounded hover:opacity-80" style={{ color: 'var(--text2)' }} title={t('message.resend')}><RefreshCw size={11} /></button>}
         </div>
       </div>
       {/* User avatar */}

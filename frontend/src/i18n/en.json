@@ -141,6 +141,7 @@
   "chat.dropFilesHere": "Drop files here",
   "chat.openLocalProject": "Open local project...",
   "chat.scrollToBottom": "Scroll to bottom",
+  "message.turn": "Turn",
   "message.searchPlaceholder": "Search messages...",
   "message.search": "Search messages",
   "message.searchResults": "Found {count} matching messages",

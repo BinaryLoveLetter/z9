@@ -4,6 +4,19 @@ import (
 	"strings"
 )
 
+// 置信度常量
+const (
+	confidenceLow    = "low"
+	confidenceMedium = "medium"
+	confidenceHigh   = "high"
+)
+
+// 信号数量阈值
+const (
+	signalThresholdLow  = 0  // 0 个信号 → low 置信度
+	signalThresholdHigh = 3  // 3+ 个信号 → high 置信度
+)
+
 // 信号词表（统一定义，避免重复）
 var (
 	uiTerms       = []string{"截图", "屏幕", "页面", "界面", "样式", "布局", "白屏", "错位", "视觉", "前端", "mobile", "desktop"}
@@ -102,11 +115,11 @@ func inferWebTaskIntent(input string, imageCount int) taskIntent {
 }
 
 func buildTaskIntent(kind taskIntentKind, signals []string, reason string) taskIntent {
-	confidence := "medium"
-	if len(signals) == 0 {
-		confidence = "low"
-	} else if len(signals) >= 3 {
-		confidence = "high"
+	confidence := confidenceMedium
+	if len(signals) == signalThresholdLow {
+		confidence = confidenceLow
+	} else if len(signals) >= signalThresholdHigh {
+		confidence = confidenceHigh
 	}
 	return taskIntent{
 		Kind:       kind,

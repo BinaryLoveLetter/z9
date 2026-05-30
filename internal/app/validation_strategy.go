@@ -14,6 +14,13 @@ const (
 	cmdGitDiffCheck  = "git diff --check"
 )
 
+// 验证检查数量限制
+const (
+	maxValidationChecks = 8
+	maxAuditFieldLength = 220
+	maxRecentContextLength = 180
+)
+
 type validationRecommendation struct {
 	ID      string `json:"id"`
 	Title   string `json:"title"`
@@ -100,14 +107,14 @@ func webExecutionPlanEvent(metadata map[string]any) map[string]any {
 func webExecutionPlanValidationChecks(raw any) []map[string]any {
 	strategy := webAuditMap(raw)
 	items := webAuditMapList(strategy["checks"])
-	out := make([]map[string]any, 0, min(len(items), 8))
+	out := make([]map[string]any, 0, min(len(items), maxValidationChecks))
 	for _, item := range items {
-		if len(out) >= 8 {
+		if len(out) >= maxValidationChecks {
 			break
 		}
 		safe := map[string]any{}
 		for _, key := range []string{"id", "title", "command", "reason"} {
-			copyAuditString(safe, item, key, 220)
+			copyAuditString(safe, item, key, maxAuditFieldLength)
 		}
 		if len(safe) > 0 {
 			out = append(out, safe)
@@ -119,7 +126,7 @@ func webExecutionPlanValidationChecks(raw any) []map[string]any {
 func webExecutionPlanRecentRunContext(raw map[string]any) map[string]any {
 	out := map[string]any{}
 	for _, key := range []string{"run_id", "status", "summary", "validation_status", "next_step"} {
-		copyAuditString(out, raw, key, 180)
+		copyAuditString(out, raw, key, maxRecentContextLength)
 	}
 	if failure := webAuditValidationFailure(raw["validation_failure"]); len(failure) > 0 {
 		out["validation_failure"] = failure
