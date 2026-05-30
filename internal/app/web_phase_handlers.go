@@ -1206,7 +1206,7 @@ func (s *webServer) handleAgentRunParallel(w http.ResponseWriter, r *http.Reques
 	// Use LLM analyzer
 	llmAnalyzer := agent.NewLLMAnalyzer(provider, projectFiles)
 	fallbackAnalyzer := agent.NewFallbackAnalyzer(projectFiles)
-	analyzer := agent.NewAnalyzerWithFallback(llmAnalyzer, fallbackAnalyzer, 30*time.Second)
+	analyzer := agent.NewAnalyzerWithFallback(llmAnalyzer, fallbackAnalyzer, 60*time.Second)
 
 	ctx := r.Context()
 	analyses, err := analyzer.AnalyzeTasks(ctx, req.Tasks)
