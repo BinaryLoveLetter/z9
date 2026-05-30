@@ -64,6 +64,8 @@ export default function MarkdownRenderer({ content }: { content: string }) {
 
 function CodeBlock({ lang, code }: { lang: string; code: string }) {
   const [copied, setCopied] = useState(false)
+  const lines = code.split('\n')
+  const showLineNumbers = lines.length > 2
 
   const copy = () => {
     navigator.clipboard.writeText(code)
@@ -80,9 +82,16 @@ function CodeBlock({ lang, code }: { lang: string; code: string }) {
           {copied ? 'Copied' : 'Copy'}
         </button>
       </div>
-      <pre className="p-3 overflow-x-auto text-xs" style={{ fontFamily: 'var(--font-mono)', color: 'var(--text)' }}>
-        <code className={`language-${lang}`}>{code}</code>
-      </pre>
+      <div className="overflow-x-auto" style={{ display: 'flex' }}>
+        {showLineNumbers && (
+          <div className="py-3 pl-2 pr-1 text-right select-none shrink-0" style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--text2)', opacity: 0.5, lineHeight: '1.5' }}>
+            {lines.map((_, i) => <div key={i}>{i + 1}</div>)}
+          </div>
+        )}
+        <pre className="py-3 px-3 text-xs flex-1 min-w-0" style={{ fontFamily: 'var(--font-mono)', color: 'var(--text)', lineHeight: '1.5' }}>
+          <code className={`language-${lang}`}>{code}</code>
+        </pre>
+      </div>
     </div>
   )
 }
