@@ -10,7 +10,9 @@ import (
 	"html"
 	"io"
 	"net/http"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -1178,22 +1180,100 @@ func (s *webServer) handleAgentRunParallel(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	// TODO: 实现真实的并行任务提交
-	// 目前返回模拟数据
+	// Get project files
+	workingDir, ok := s.phaseWorkingDir()
+	if !ok {
+		webJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "app not available"})
+		return
+	}
+
+	projectFiles := listProjectFiles(workingDir)
+
+	// Get provider for LLM analysis
+	provider, err := s.app.defaultHarnessProvider()
+	if err != nil {
+		// Fallback to keyword matching if no provider
+		analyzer := agent.NewTaskAnalyzer(projectFiles)
+		analyses, err := analyzer.AnalyzeTasks(req.Tasks)
+		if err != nil {
+			webJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+			return
+		}
+		s.handleParallelWithAnalyses(w, analyses, req.Tasks)
+		return
+	}
+
+	// Use LLM analyzer
+	llmAnalyzer := agent.NewLLMAnalyzer(provider, projectFiles)
+	fallbackAnalyzer := agent.NewFallbackAnalyzer(projectFiles)
+	analyzer := agent.NewAnalyzerWithFallback(llmAnalyzer, fallbackAnalyzer, 30*time.Second)
+
+	ctx := r.Context()
+	analyses, err := analyzer.AnalyzeTasks(ctx, req.Tasks)
+	if err != nil {
+		webJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+		return
+	}
+
+	s.handleParallelWithAnalyses(w, analyses, req.Tasks)
+}
+
+// handleParallelWithAnalyses processes parallel tasks with existing analyses.
+func (s *webServer) handleParallelWithAnalyses(w http.ResponseWriter, analyses []agent.TaskAnalysis, prompts []string) {
+	// Detect conflicts
+	detector := agent.NewConflictDetector()
+	conflictResult := detector.Detect(analyses)
+
+	// Get execution plan
+	planner := agent.NewExecutionPlanner(nil)
+	plan, err := planner.PlanFromAnalyses(analyses)
+	if err != nil {
+		webJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+		return
+	}
+
+	// Generate run ID
 	runID := fmt.Sprintf("run-%d", time.Now().UnixNano())
-	tasks := make([]map[string]any, len(req.Tasks))
-	for i, prompt := range req.Tasks {
+
+	// Build task list
+	tasks := make([]map[string]any, len(analyses))
+	for i, analysis := range analyses {
 		tasks[i] = map[string]any{
-			"id":     fmt.Sprintf("task-%d-%d", time.Now().UnixNano(), i),
-			"prompt": prompt,
-			"status": "pending",
+			"id":           analysis.TaskID,
+			"prompt":       analysis.Prompt,
+			"status":       "pending",
+			"files":        analysis.Files,
+			"complexity":   analysis.Complexity,
+			"dependencies": analysis.Dependencies,
 		}
 	}
 
-	webJSON(w, http.StatusOK, map[string]any{
-		"run_id": runID,
-		"tasks":  tasks,
-	})
+	// Build response
+	response := map[string]any{
+		"run_id":          runID,
+		"tasks":           tasks,
+		"total_tasks":     len(analyses),
+		"max_parallel":    plan.GetParallelCount(),
+		"total_batches":   plan.GetTotalBatches(),
+		"has_conflicts":   conflictResult.HasConflicts,
+		"conflicted_files": conflictResult.ConflictedFiles,
+	}
+
+	// Add conflicts if any
+	if conflictResult.HasConflicts {
+		conflicts := make([]map[string]any, len(conflictResult.Conflicts))
+		for i, conflict := range conflictResult.Conflicts {
+			conflicts[i] = map[string]any{
+				"file":          conflict.File,
+				"task_ids":      conflict.TaskIDs,
+				"conflict_type": conflict.ConflictType,
+				"severity":      conflict.Severity,
+			}
+		}
+		response["conflicts"] = conflicts
+	}
+
+	webJSON(w, http.StatusOK, response)
 }
 
 // handleAgentParallelStatus handles GET /api/agent/parallel/:id/status
@@ -1211,4 +1291,53 @@ func (s *webServer) handleAgentParallelStatus(w http.ResponseWriter, r *http.Req
 		"status": "completed",
 		"tasks":  []map[string]any{},
 	})
+}
+
+// listProjectFiles lists all source files in the project directory.
+func listProjectFiles(root string) []string {
+	var files []string
+	extensions := map[string]bool{
+		".go": true, ".ts": true, ".tsx": true, ".js": true, ".jsx": true,
+		".py": true, ".java": true, ".rs": true, ".c": true, ".cpp": true,
+		".h": true, ".hpp": true, ".cs": true, ".rb": true, ".php": true,
+		".swift": true, ".kt": true, ".scala": true, ".r": true, ".m": true,
+		".html": true, ".css": true, ".scss": true, ".less": true,
+		".json": true, ".yaml": true, ".yml": true, ".toml": true, ".xml": true,
+		".md": true, ".txt": true, ".rst": true,
+		".sql": true, ".graphql": true, ".proto": true,
+	}
+
+	filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
+		if err != nil {
+			return nil
+		}
+
+		// Skip hidden directories and common non-source directories
+		if info.IsDir() {
+			name := info.Name()
+			if strings.HasPrefix(name, ".") || name == "node_modules" || name == "vendor" || name == "__pycache__" || name == "dist" || name == "build" {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+
+		// Check file extension
+		ext := strings.ToLower(filepath.Ext(path))
+		if extensions[ext] {
+			// Get relative path
+			relPath, err := filepath.Rel(root, path)
+			if err == nil {
+				files = append(files, filepath.ToSlash(relPath))
+			}
+		}
+
+		return nil
+	})
+
+	// Limit to 500 files
+	if len(files) > 500 {
+		files = files[:500]
+	}
+
+	return files
 }
