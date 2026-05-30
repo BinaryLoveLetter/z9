@@ -97,6 +97,28 @@ export class ApiClient {
     if (!res.ok) return {};
     return (await res.json()) as Record<string, unknown>;
   }
+
+  // Resolve permission request
+  async resolvePermission(
+    requestId: string,
+    permissionId: string,
+    action: 'allow' | 'deny' | 'allow_session'
+  ): Promise<boolean> {
+    try {
+      const res = await fetch(`${this.baseUrl}/api/permission`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          request_id: requestId,
+          permission_id: permissionId,
+          action,
+        }),
+      });
+      return res.ok;
+    } catch {
+      return false;
+    }
+  }
 }
 
 // Singleton

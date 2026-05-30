@@ -1,6 +1,14 @@
 import * as vscode from 'vscode';
 import { apiClient } from './apiClient';
 
+interface PermissionRequest {
+  id: string;
+  request_id: string;
+  tool_name: string;
+  description: string;
+  input: Record<string, unknown>;
+}
+
 export class ChatPanelProvider implements vscode.WebviewViewProvider {
   private _view?: vscode.WebviewView;
   private _abortController: AbortController | null = null;
@@ -53,6 +61,14 @@ export class ChatPanelProvider implements vscode.WebviewViewProvider {
           } catch { /* ignore */ }
           break;
         }
+        case 'permission': {
+          const { requestId, permissionId, action } = message;
+          try {
+            await apiClient.resolvePermission(requestId, permissionId, action);
+            webviewView.webview.postMessage({ type: 'permissionResolved', permissionId });
+          } catch { /* ignore */ }
+          break;
+        }
       }
     });
   }
@@ -78,6 +94,12 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-siz
 .msg.asst{border-left:3px solid #a371f7}
 .msg.error{background:rgba(248,81,73,0.1);border-left:3px solid #f85149;color:#f85149}
 .msg.tool{background:rgba(88,166,255,0.08);border-left:3px solid #58a6ff;font-family:var(--vscode-editor-font-family,monospace);font-size:11px}
+.msg.permission{background:rgba(210,153,34,0.1);border-left:3px solid #d29922;padding:10px}
+.msg.permission .perm-actions{display:flex;gap:6px;margin-top:8px}
+.msg.permission .perm-actions button{font-size:11px;padding:4px 10px;border-radius:4px}
+.msg.permission .perm-actions button.allow{background:#238636;color:#fff;border-color:#238636}
+.msg.permission .perm-actions button.deny{background:#da3633;color:#fff;border-color:#da3633}
+.msg.permission .perm-actions button.allow-session{background:#58a6ff;color:#fff;border-color:#58a6ff}
 .msg pre{background:rgba(0,0,0,0.3);padding:6px;border-radius:4px;font-family:var(--vscode-editor-font-family,monospace);font-size:11px;overflow-x:auto;margin:4px 0}
 .msg code{font-family:var(--vscode-editor-font-family,monospace);font-size:11px;background:rgba(0,0,0,0.2);padding:1px 4px;border-radius:3px}
 #input-area{display:flex;gap:4px}
@@ -181,6 +203,12 @@ window.addEventListener('message', e => {
         addMsg('tool','🔧 '+(msg.data?.name||msg.data?.tool_name||'tool'),'tool');
         break;
       }
+      case 'permission': {
+        if(streamingEl&&streamBuf) { streamingEl.innerHTML=renderMD(streamBuf); streamingEl=null; }
+        const p = msg.data;
+        addPermissionMsg(p);
+        break;
+      }
       case 'done': case 'content_done':
         if(streamingEl) { streamingEl.innerHTML=renderMD(streamBuf); streamingEl=null; }
         document.getElementById('btnSend').style.display='';
@@ -201,8 +229,35 @@ window.addEventListener('message', e => {
     const el = document.getElementById('sessions');
     el.style.display='block';
     el.innerHTML = (msg.data||[]).map(s => '<button onclick="vscode.postMessage({type:\'send\',text:\'restore session '+s.id+'\'})">'+escapeHtml(s.title||'Untitled')+' ('+s.message_count+')</button>').join('');
+  } else if(msg.type === 'permissionResolved') {
+    const el = document.getElementById('perm-'+msg.permissionId);
+    if(el) el.remove();
   }
 });
+
+function addPermissionMsg(p) {
+  const el = document.createElement('div');
+  el.className = 'msg permission';
+  el.id = 'perm-'+p.id;
+  const inputStr = JSON.stringify(p.input||{}, null, 2);
+  const reason = p.reason || p.rule || '';
+  const preview = p.preview || '';
+  el.innerHTML = '<div><b>🔒 权限请求: '+escapeHtml(p.tool_name)+'</b></div>'
+    +(reason ? '<div>'+escapeHtml(reason)+'</div>' : '')
+    +(preview ? '<div>'+escapeHtml(preview)+'</div>' : '')
+    +'<pre>'+escapeHtml(inputStr)+'</pre>'
+    +'<div class="perm-actions">'
+    +'<button class="allow" onclick="resolvePerm(\\''+p.request_id+'\\',\\''+p.id+'\\',\\'allow\\')">允许</button>'
+    +'<button class="deny" onclick="resolvePerm(\\''+p.request_id+'\\',\\''+p.id+'\\',\\'deny\\')">拒绝</button>'
+    +'<button class="allow-session" onclick="resolvePerm(\\''+p.request_id+'\\',\\''+p.id+'\\',\\'allow_session\\')">本次会话允许</button>'
+    +'</div>';
+  document.getElementById('messages').appendChild(el);
+  el.scrollIntoView({behavior:'smooth'});
+}
+
+function resolvePerm(requestId, permissionId, action) {
+  vscode.postMessage({type:'permission', requestId, permissionId, action});
+}
 </script>
 </body></html>`;
   }
