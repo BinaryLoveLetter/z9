@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type KeyboardEvent, type RefObject } from 'react'
+import { useChatStore } from '../../../store/chatStore'
 import { getCustomCommands } from '../../inspector/CommandsTab'
 import {
   buildCustomCommands,
@@ -130,6 +131,27 @@ export function useComposerAutocomplete({
         const item = acItems[acIndex]
         const text = 'name' in item ? (item as SlashCommand).name : (item as FileMention).path
         insertAutocomplete(text, acOpen === 'file' ? '@' : '/')
+        return
+      }
+    }
+
+    // Input history: ↑/↓ when autocomplete is closed and input is empty or at cursor boundary
+    const textarea = e.target as HTMLTextAreaElement
+    if (e.key === 'ArrowUp' && !acOpen) {
+      const atTop = textarea.selectionStart === 0 && textarea.selectionEnd === 0
+      if (atTop || !textarea.value) {
+        e.preventDefault()
+        const prev = useChatStore.getState().historyUp()
+        if (prev !== null) useChatStore.getState().setInput(prev)
+        return
+      }
+    }
+    if (e.key === 'ArrowDown' && !acOpen) {
+      const atBottom = textarea.selectionStart === textarea.value.length
+      if (atBottom || !textarea.value) {
+        e.preventDefault()
+        const next = useChatStore.getState().historyDown()
+        if (next !== null) useChatStore.getState().setInput(next)
         return
       }
     }

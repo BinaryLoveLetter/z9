@@ -30,6 +30,8 @@ interface ChatState {
   turnCount: number
   tokensUsed: number
   activeGoalId: string | null
+  inputHistory: string[]
+  historyIndex: number
   addMessage: (msg: ChatMessage) => void
   updateLastMessage: (content: string) => void
   appendToLastMessage: (text: string) => void
@@ -46,6 +48,9 @@ interface ChatState {
   setActiveGoalId: (id: string | null) => void
   clearMessages: () => void
   recallLastUserMessage: () => string | null
+  pushHistory: (text: string) => void
+  historyUp: () => string | null
+  historyDown: () => string | null
 }
 
 export interface ChatImageAttachment {
@@ -68,6 +73,8 @@ export const useChatStore = create<ChatState>((set, get) => ({
   turnCount: 0,
   tokensUsed: 0,
   activeGoalId: null,
+  inputHistory: [],
+  historyIndex: -1,
   addMessage: (msg) =>
     set((s) => ({ messages: [...s.messages, { ...msg, id: msg.id || nextId(), timestamp: Date.now() }] })),
   updateLastMessage: (content) =>
@@ -111,5 +118,29 @@ export const useChatStore = create<ChatState>((set, get) => ({
       }
     }
     return null
+  },
+  pushHistory: (text) => {
+    if (!text.trim()) return
+    const history = get().inputHistory
+    const next = [...history.filter((h) => h !== text), text].slice(-50)
+    set({ inputHistory: next, historyIndex: -1 })
+  },
+  historyUp: () => {
+    const { inputHistory, historyIndex } = get()
+    if (inputHistory.length === 0) return null
+    const next = historyIndex < 0 ? inputHistory.length - 1 : Math.max(0, historyIndex - 1)
+    set({ historyIndex: next })
+    return inputHistory[next]
+  },
+  historyDown: () => {
+    const { inputHistory, historyIndex } = get()
+    if (historyIndex < 0) return null
+    const next = historyIndex + 1
+    if (next >= inputHistory.length) {
+      set({ historyIndex: -1 })
+      return ''
+    }
+    set({ historyIndex: next })
+    return inputHistory[next]
   },
 }))
