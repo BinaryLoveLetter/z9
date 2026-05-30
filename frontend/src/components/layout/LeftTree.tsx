@@ -225,6 +225,9 @@ export default function LeftTree() {
                     style={{ color: s.id === currentSessionId ? 'var(--text)' : 'var(--text2)' }}
                   >
                     <span className="block truncate">{s.title || t('sidebar.untitled')}</span>
+                    {s.modelId && (
+                      <span className="text-xs opacity-60 ml-1 shrink-0" style={{ fontSize: '9px' }}>{s.modelId.split('-').slice(0, 2).join('-')}</span>
+                    )}
                   </button>
                   <span className="text-xs opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-0.5 ml-1 pr-1" style={{ fontSize: '9px' }}>
                     <button type="button" aria-label={archivedIds.includes(s.id) ? t('sidebar.unarchive') : t('sidebar.archive')} title={archivedIds.includes(s.id) ? t('sidebar.unarchive') : t('sidebar.archive')} onClick={(e) => { e.stopPropagation(); toggleArchive(s.id) }} style={{ color: archivedIds.includes(s.id) ? 'var(--green)' : 'var(--text2)' }}>

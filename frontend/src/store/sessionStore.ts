@@ -12,6 +12,7 @@ interface SessionState {
   setCurrentSession: (id: string | null) => void
   rememberCurrentSession: (id: string | null) => void
   addSession: (s: Session) => void
+  updateSession: (id: string, patch: Partial<Session>) => void
 }
 
 export const useSessionStore = create<SessionState>((set) => ({
@@ -43,6 +44,9 @@ export const useSessionStore = create<SessionState>((set) => ({
     set({ currentSessionId: id })
   },
   addSession: (s) => set((state) => ({ sessions: [s, ...state.sessions] })),
+  updateSession: (id, patch) => set((state) => ({
+    sessions: state.sessions.map((s) => s.id === id ? { ...s, ...patch } : s),
+  })),
 }))
 
 function readStoredSessionId() {

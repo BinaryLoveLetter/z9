@@ -1,9 +1,11 @@
-﻿import { useState, useEffect } from 'react'
-import { Search, Sun, Moon, Settings, Menu, PanelLeft, PanelRight, Maximize2, Minimize2, PanelsTopLeft } from 'lucide-react'
+﻿import { useState, useEffect, useRef } from 'react'
+import { Search, Sun, Moon, Settings, Menu, PanelLeft, PanelRight, Maximize2, Minimize2, PanelsTopLeft, ChevronDown } from 'lucide-react'
 import { useSettingsStore } from '../../store/settingsStore'
 import { useChatStore } from '../../store/chatStore'
+import { useSessionStore } from '../../store/sessionStore'
 import { useTranslation } from '../../i18n'
 import { formatShortcut, useShortcutConfig } from '../../utils/shortcuts'
+import { api } from '../../services/api'
 import SettingsPanel from '../settings/SettingsPanel'
 
 export default function Header() {
@@ -97,9 +99,7 @@ export default function Header() {
       </div>
       <div className="flex items-center gap-2">
         <StatusDot />
-        {!isMobile && (
-          <span className="text-xs px-2 py-0.5 rounded-full" style={{ background: 'var(--bg3)', color: 'var(--text2)' }}>deepseek-v4-pro</span>
-        )}
+        {!isMobile && <ModelSelector />}
         {isMobile && (
           <button
             onClick={() => setMobileInspectorOpen(true)}
@@ -130,6 +130,74 @@ export default function Header() {
       </div>
       {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
     </header>
+  )
+}
+
+const MODEL_PRESETS = [
+  { id: 'deepseek-v4-flash', label: 'DeepSeek V4 Flash' },
+  { id: 'deepseek-v4-pro', label: 'DeepSeek V4 Pro' },
+  { id: 'deepseek-v3', label: 'DeepSeek V3' },
+  { id: 'claude-sonnet-4-20250514', label: 'Claude Sonnet' },
+  { id: 'claude-opus-4-20250514', label: 'Claude Opus' },
+  { id: 'gpt-4o', label: 'GPT-4o' },
+]
+
+function ModelSelector() {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  const sessions = useSessionStore((s) => s.sessions)
+  const currentSessionId = useSessionStore((s) => s.currentSessionId)
+  const currentSession = sessions.find((s) => s.id === currentSessionId)
+  const selectedModel = currentSession?.modelId || 'deepseek-v4-flash'
+
+  useEffect(() => {
+    if (!open) return
+    const close = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false) }
+    document.addEventListener('mousedown', close)
+    return () => document.removeEventListener('mousedown', close)
+  }, [open])
+
+  const select = async (modelId: string) => {
+    setOpen(false)
+    if (currentSessionId) {
+      useSessionStore.getState().updateSession(currentSessionId, { modelId })
+      await api.post('/session/model', { session_id: currentSessionId, model_id: modelId }).catch(() => {})
+    }
+  }
+
+  const currentLabel = MODEL_PRESETS.find((m) => m.id === selectedModel)?.label || selectedModel
+
+  return (
+    <div ref={ref} className="relative">
+      <button
+        onClick={() => setOpen((v) => !v)}
+        className="flex items-center gap-1 text-xs px-2 py-0.5 rounded-full transition-colors hover:opacity-80"
+        style={{ background: 'var(--bg3)', color: 'var(--text2)' }}
+        title="切换模型（下次发消息生效，首次调用无缓存）"
+      >
+        {currentLabel}
+        <ChevronDown size={10} />
+      </button>
+      {open && (
+        <div className="absolute top-full right-0 mt-1 rounded-lg shadow-lg z-50 py-1 min-w-[180px]"
+          style={{ background: 'var(--bg2)', border: '1px solid var(--border)' }}>
+          {MODEL_PRESETS.map((m) => (
+            <button
+              key={m.id}
+              onClick={() => select(m.id)}
+              className="w-full text-left px-3 py-1.5 text-xs transition-colors hover:bg-[var(--bg3)]"
+              style={{ color: m.id === selectedModel ? 'var(--accent)' : 'var(--text)' }}
+            >
+              {m.label}
+              {m.id === selectedModel && <span className="ml-1 opacity-50">✓</span>}
+            </button>
+          ))}
+          <div className="px-3 py-1 text-xs" style={{ color: 'var(--text2)', opacity: 0.5, borderTop: '1px solid var(--border)' }}>
+            切换后首次调用无缓存
+          </div>
+        </div>
+      )}
+    </div>
   )
 }
 

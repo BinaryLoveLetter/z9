@@ -98,6 +98,7 @@ export function useGitHubReviewTasks() {
             : [...state.sessions, {
                 id: sessionId,
                 title: task.title.slice(0, 30) || t('agents.reviewCommentTask'),
+                modelId: '',
                 messageCount: 1,
                 createdAt: new Date().toISOString(),
                 updatedAt: new Date().toISOString(),

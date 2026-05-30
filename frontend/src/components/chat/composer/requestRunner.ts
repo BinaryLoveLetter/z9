@@ -28,7 +28,7 @@ export async function runComposerRequest({
     useSessionStore.setState((s) => ({
       sessions: s.sessions.some((x) => x.id === sessionId)
         ? s.sessions
-        : [...s.sessions, { id: sessionId, title: message.slice(0, 30), messageCount: 1, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }],
+        : [...s.sessions, { id: sessionId, title: message.slice(0, 30), modelId: '', messageCount: 1, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() }],
     }))
     useSessionStore.getState().rememberCurrentSession(sessionId)
   }
