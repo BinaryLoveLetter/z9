@@ -1,6 +1,6 @@
 import { useChatStore } from '../../store/chatStore'
 import type { ChatMessage } from '../../store/chatStore'
-import { Bot, User, AlertCircle, Copy, RefreshCw } from 'lucide-react'
+import { Bot, User, AlertCircle, Copy, RefreshCw, Search, X } from 'lucide-react'
 import MarkdownRenderer from '../common/Markdown'
 import ToolCard from '../common/ToolCard'
 import MascotAvatar from '../common/MascotAvatar'
@@ -16,6 +16,8 @@ export default function MessageList() {
   const count = messages.length
   const [visibleCount, setVisibleCount] = useState(MAX_VISIBLE)
   const sentinelRef = useRef<HTMLDivElement>(null)
+  const [searchQuery, setSearchQuery] = useState('')
+  const [searchOpen, setSearchOpen] = useState(false)
 
   // Update page title only when message count changes
   useEffect(() => {
@@ -44,11 +46,49 @@ export default function MessageList() {
   }, [visibleCount, messages.length, loadMore])
 
   const hasMore = messages.length > visibleCount
-  const visible = hasMore ? messages.slice(messages.length - visibleCount) : messages
+  const baseVisible = hasMore ? messages.slice(messages.length - visibleCount) : messages
+  const searchFiltered = searchQuery
+    ? baseVisible.filter((msg) => msg.content?.toLowerCase().includes(searchQuery.toLowerCase()))
+    : baseVisible
+  const visible = searchFiltered
 
   return (
     <div className="px-4 py-4 space-y-5 max-w-3xl mx-auto">
-      {hasMore && (
+      {count > 5 && (
+        <div className="flex items-center justify-end gap-1">
+          {searchOpen && (
+            <div className="flex items-center gap-1 px-2 py-1 rounded" style={{ background: 'var(--bg3)' }}>
+              <input
+                className="bg-transparent border-none outline-none text-xs w-40"
+                style={{ color: 'var(--text)' }}
+                placeholder="搜索消息..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                autoFocus
+              />
+              {searchQuery && (
+                <button onClick={() => setSearchQuery('')} className="shrink-0" style={{ color: 'var(--text2)' }}>
+                  <X size={10} />
+                </button>
+              )}
+            </div>
+          )}
+          <button
+            onClick={() => { setSearchOpen((v) => !v); if (searchOpen) setSearchQuery('') }}
+            className="p-1 rounded transition-colors hover:bg-[var(--bg3)]"
+            style={{ color: searchOpen ? 'var(--accent)' : 'var(--text2)' }}
+            title="搜索消息"
+          >
+            <Search size={12} />
+          </button>
+        </div>
+      )}
+      {searchQuery && (
+        <div className="text-xs" style={{ color: 'var(--text2)' }}>
+          找到 {visible.length} 条匹配消息
+        </div>
+      )}
+      {hasMore && !searchQuery && (
         <div ref={sentinelRef} className="w-full text-center text-xs py-1" style={{ color: 'var(--text2)' }}>
           加载更多消息...（{messages.length - visibleCount} 条未显示）
         </div>
