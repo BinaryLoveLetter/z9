@@ -12,6 +12,7 @@ interface DialogOptions {
   defaultValue?: string
   confirmLabel?: string
   cancelLabel?: string
+  thirdLabel?: string
   danger?: boolean
 }
 
@@ -112,6 +113,14 @@ export default function AppDialogContainer() {
                   className="px-4 py-1.5 rounded text-xs transition-colors"
                   style={{ background: 'var(--bg3)', color: 'var(--text2)' }}>
                   {d.cancelLabel || t('dialog.cancel')}
+                </button>
+              )}
+              {d.thirdLabel && (
+                <button
+                  onClick={() => dismiss(d.id, 'third')}
+                  className="px-4 py-1.5 rounded text-xs font-medium transition-colors"
+                  style={{ background: 'var(--orange)', color: '#fff' }}>
+                  {d.thirdLabel}
                 </button>
               )}
               {d.type === 'prompt' ? (

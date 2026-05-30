@@ -208,27 +208,33 @@ const handlePermissionRequest = async (payload: PermissionPayload, addMessage: (
     return
   }
 
-  const approved = await showDialog({
-    title: '需要权限确认',
+  const result = await showDialog({
+    title: i18n('stream.permissionTitle', '需要权限确认'),
     message: formatPermissionMessage(payload),
     type: 'confirm',
-    confirmLabel: '允许一次',
-    cancelLabel: '拒绝',
+    confirmLabel: i18n('stream.permissionAllowOnce', '允许一次'),
+    cancelLabel: i18n('stream.permissionDeny', '拒绝'),
+    thirdLabel: i18n('stream.permissionAllowSession', '本次会话允许'),
     danger: true,
   })
-  const action = approved ? 'allow' : 'deny'
+
+  let action = 'deny'
+  if (result === 'confirm') action = 'allow'
+  else if (result === 'third') action = 'allow_session'
+
   try {
     await api.post('/permission', { request_id: requestID, permission_id: permissionID, action })
-    addMessage({
-      id: '',
-      role: 'system',
-      content: approved ? `${i18n('stream.permissionApproved')}${payload.tool_name || 'tool'}` : `${i18n('stream.permissionDenied')}${payload.tool_name || 'tool'}`,
-    })
+    const toolName = payload.tool_name || 'tool'
+    let msg = ''
+    if (action === 'allow') msg = `${i18n('stream.permissionApproved')}${toolName}`
+    else if (action === 'allow_session') msg = `${i18n('stream.permissionApprovedSession', '已允许本次会话：')}${toolName}`
+    else msg = `${i18n('stream.permissionDenied')}${toolName}`
+    addMessage({ id: '', role: 'system', content: msg })
   } catch (err) {
     addMessage({
       id: '',
       role: 'error',
-      content: `提交权限决策失败：${err instanceof Error ? err.message : String(err)}`,
+      content: `${i18n('stream.permissionFailed', '提交权限决策失败：')}${err instanceof Error ? err.message : String(err)}`,
       isError: true,
     })
   }
