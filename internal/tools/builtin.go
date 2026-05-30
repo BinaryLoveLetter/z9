@@ -89,6 +89,12 @@ func BuiltinTools(workingDir string) []Tool {
 		NewCodeCompleteTool(workingDir),
 		NewCodeGenerateTool(workingDir),
 		NewRefactorTool(workingDir),
+		// 自动 Git 工作流工具
+		NewGitAutoCommitTool(workingDir),
+		NewGitAnalyzeChangeTool(workingDir),
+		NewGitSmartPushTool(workingDir),
+		NewGitSmartPullTool(workingDir),
+		NewGitConflictResolverTool(workingDir),
 	}
 }
 

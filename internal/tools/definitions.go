@@ -727,6 +727,72 @@ Important:
 - Analyzes code complexity
 - Returns refactoring suggestions
 - Supports multiple refactoring types`,
+
+	// 自动 Git 工作流工具
+	"git_auto_commit": `Automatic git commit with smart message generation.
+
+Use this tool to:
+- Auto-generate commit messages
+- Analyze changes for commit
+- Support selective file commit
+- Auto-push after commit
+
+Important:
+- Analyzes code changes
+- Generates meaningful commit messages
+- Supports auto-push`,
+
+	"git_analyze_change": `Analyze git changes.
+
+Use this tool to:
+- Analyze file changes
+- Count additions/deletions
+- Identify change types
+- Provide change suggestions
+
+Important:
+- Returns detailed change analysis
+- Supports selective file analysis
+- Provides change summary`,
+
+	"git_smart_push": `Smart git push with conflict detection.
+
+Use this tool to:
+- Push with conflict detection
+- Support force push
+- Auto-resolve simple conflicts
+- Provide push suggestions
+
+Important:
+- Detects conflicts before push
+- Supports multiple remotes
+- Provides push status`,
+
+	"git_smart_pull": `Smart git pull with rebase support.
+
+Use this tool to:
+- Pull with rebase support
+- Auto-resolve conflicts
+- Support multiple remotes
+- Provide pull suggestions
+
+Important:
+- Supports rebase mode
+- Auto-resolves simple conflicts
+- Provides pull status`,
+
+	"git_conflict_resolver": `Resolve git conflicts.
+
+Use this tool to:
+- Resolve merge conflicts
+- Support multiple strategies
+- Auto-resolve when possible
+- Provide resolution suggestions
+
+Important:
+- Supports ours/theirs strategies
+- Auto-resolves when possible
+- Provides resolution status`,
 }
 
 // GetToolDescription 获取工具的详细描述
