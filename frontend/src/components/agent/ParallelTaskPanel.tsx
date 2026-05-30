@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { Play, RefreshCw, Trash2, CheckCircle, XCircle, Clock, AlertTriangle } from 'lucide-react'
+import { Play, RefreshCw, Trash2, CheckCircle, XCircle, Clock } from 'lucide-react'
 import { api } from '../../services/api'
 import { useTranslation } from '../../i18n'
 import ConflictList from './ConflictList'
@@ -277,7 +277,6 @@ export default function ParallelTaskPanel() {
             <ConflictList
               conflicts={conflicts}
               onResolve={(strategy) => {
-                console.log('Resolve conflicts with strategy:', strategy)
                 // TODO: Implement conflict resolution
               }}
             />
