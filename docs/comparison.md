@@ -150,7 +150,7 @@
 | 引擎 | 多模型 Prompt Caching, CJK Token 估算, 1M 可配 | — |
 | 记忆 | 自动提取对话记忆, ALARIC.md/MEMORY.md/AGENTS.md 文件级记忆 | MemoryTab UI 待完善, 语义提取不足 |
 | 安全 | 敏感文件保护, 网络隔离, 进程树 Kill | — |
-| 扩展 | Plugin 系统, 12 Provider, Ollama 本地 | MCP 生态不如 Claude Code |
+| 扩展 | Plugin 系统, 12 Provider, Ollama 本地, MCP Client/Server/stdio | MCP 缺 StreamableHTTP transport |
 | 工程 | E2E 测试, Benchmark, go vet 全覆盖 | 未在真实项目大规模验证 |
 | 模型 | 12 Provider vs 1, 成本追踪 | 无模型训练/微调能力 |
 | 生态 | 开源 (计划中) | 无官方支持/社区 |
