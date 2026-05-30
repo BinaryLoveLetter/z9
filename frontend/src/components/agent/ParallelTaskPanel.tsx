@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { Play, RefreshCw, Trash2, CheckCircle, XCircle, Clock, AlertTriangle } from 'lucide-react'
 import { api } from '../../services/api'
 import { useTranslation } from '../../i18n'
+import ConflictList from './ConflictList'
 
 interface ParallelTask {
   id: string
@@ -22,12 +23,20 @@ interface ParallelRun {
   completedAt?: string
 }
 
+interface FileConflict {
+  file: string
+  task_ids: string[]
+  conflict_type: string
+  severity: 'low' | 'medium' | 'high'
+}
+
 export default function ParallelTaskPanel() {
   const { t } = useTranslation()
   const [runs, setRuns] = useState<ParallelRun[]>([])
   const [loading, setLoading] = useState(false)
   const [newTaskPrompt, setNewTaskPrompt] = useState('')
   const [taskPrompts, setTaskPrompts] = useState<string[]>([])
+  const [conflicts, setConflicts] = useState<FileConflict[]>([])
 
   const loadRuns = useCallback(async () => {
     setLoading(true)
@@ -173,6 +182,19 @@ export default function ParallelTaskPanel() {
               <Play size={14} />
               {t('parallel.runAll', 'Run All Parallel')}
             </button>
+          </div>
+        )}
+
+        {/* Conflict List */}
+        {conflicts.length > 0 && (
+          <div className="mt-3">
+            <ConflictList
+              conflicts={conflicts}
+              onResolve={(strategy) => {
+                console.log('Resolve conflicts with strategy:', strategy)
+                // TODO: Implement conflict resolution
+              }}
+            />
           </div>
         )}
       </div>
