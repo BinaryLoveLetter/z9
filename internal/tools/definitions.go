@@ -417,6 +417,42 @@ Use this tool to:
 Important:
 - Source file must exist
 - Atomic operation (rename)`,
+
+	"explain": `Explain code or a concept.
+
+Use this tool to:
+- Understand complex code
+- Get explanations of algorithms
+- Learn about design patterns
+- Clarify technical concepts
+
+Important:
+- Returns detailed explanation
+- Use when you need to understand something`,
+
+	"summarize": `Summarize content.
+
+Use this tool to:
+- Summarize long documents
+- Create code summaries
+- Generate brief overviews
+- Extract key points
+
+Important:
+- Returns concise summary
+- Use for long content`,
+
+	"test_generate": `Generate tests for code.
+
+Use this tool to:
+- Create unit tests
+- Generate test cases
+- Improve test coverage
+- Automate test creation
+
+Important:
+- Generates test code
+- Use for files without tests`,
 }
 
 // GetToolDescription 获取工具的详细描述

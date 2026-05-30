@@ -54,6 +54,10 @@ func BuiltinTools(workingDir string) []Tool {
 		// 思考和任务管理
 		NewThinkTool(),
 		NewTodoTool(),
+		// AI 辅助工具
+		NewExplainTool(),
+		NewSummarizeTool(),
+		NewTestGenerateTool(),
 		// 网络工具
 		NewWebFetchTool(),
 		NewWebSearchTool(),
