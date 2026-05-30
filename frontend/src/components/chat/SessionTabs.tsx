@@ -1,8 +1,10 @@
 import { useSessionStore } from '../../store/sessionStore'
 import { useChatStore } from '../../store/chatStore'
+import { useTranslation } from '../../i18n'
 import { Plus } from 'lucide-react'
 
 export default function SessionTabs() {
+  const { t } = useTranslation()
   const { sessions, currentSessionId, setCurrentSession } = useSessionStore()
   const messages = useChatStore((s) => s.messages)
 
@@ -39,12 +41,12 @@ export default function SessionTabs() {
         }}
         className="flex items-center justify-center w-6 h-6 rounded text-xs shrink-0 transition-colors"
         style={{ color: 'var(--text2)' }}
-        title="新会话">
+        title={t('session.new')}>
         <Plus size={14} />
       </button>
       {current && messages.length > 0 && (
         <span className="ml-auto text-xs mr-2 shrink-0" style={{ color: 'var(--text2)', fontSize: '10px' }}>
-          {current.title} · {messages.length} 条消息
+          {current.title} · {t('session.messageCount', { count: messages.length })}
         </span>
       )}
     </div>

@@ -143,6 +143,7 @@ const MODEL_PRESETS = [
 ]
 
 function ModelSelector() {
+  const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   const sessions = useSessionStore((s) => s.sessions)
@@ -173,7 +174,7 @@ function ModelSelector() {
         onClick={() => setOpen((v) => !v)}
         className="flex items-center gap-1 text-xs px-2 py-0.5 rounded-full transition-colors hover:opacity-80"
         style={{ background: 'var(--bg3)', color: 'var(--text2)' }}
-        title="切换模型（下次发消息生效，首次调用无缓存）"
+        title={t('header.switchModel')}
       >
         {currentLabel}
         <ChevronDown size={10} />
@@ -193,7 +194,7 @@ function ModelSelector() {
             </button>
           ))}
           <div className="px-3 py-1 text-xs" style={{ color: 'var(--text2)', opacity: 0.5, borderTop: '1px solid var(--border)' }}>
-            切换后首次调用无缓存
+            {t('header.noCache')}
           </div>
         </div>
       )}

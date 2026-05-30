@@ -1,5 +1,6 @@
 import { useRef, useState, useCallback } from 'react'
 import { useChatStore, type ChatImageAttachment } from '../../store/chatStore'
+import { useTranslation } from '../../i18n'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import ContextHints from './ContextHints'
 import AutocompleteDropdown from './composer/AutocompleteDropdown'
@@ -10,6 +11,7 @@ import { useComposerResources } from './composer/useComposerResources'
 import { useComposerSubmit } from './composer/useComposerSubmit'
 
 export default function InputArea() {
+  const { t } = useTranslation()
   const { input, setInput, running, messages, attachments, addAttachments, removeAttachment } = useChatStore()
   const { openTabs } = useWorkspaceStore()
   const textareaRef = useRef<HTMLTextAreaElement>(null)
@@ -78,9 +80,9 @@ export default function InputArea() {
         const snippet = text.length > 2000 ? text.slice(0, 2000) + '\n...(truncated)' : text
         const current = useChatStore.getState().input
         setInput(current ? `${current}\n\n--- ${file.name} ---\n${snippet}` : `--- ${file.name} ---\n${snippet}`)
-        document.dispatchEvent(new CustomEvent('alaric-toast', { detail: `已添加 ${file.name}`, }))
+        document.dispatchEvent(new CustomEvent('alaric-toast', { detail: t('chat.fileAdded', { name: file.name }) }))
       } catch {
-        document.dispatchEvent(new CustomEvent('alaric-toast', { detail: `读取 ${file.name} 失败` }))
+        document.dispatchEvent(new CustomEvent('alaric-toast', { detail: t('chat.fileReadFailed', { name: file.name }) }))
       }
     }
   }, [setInput])
@@ -92,11 +94,11 @@ export default function InputArea() {
     const next: ChatImageAttachment[] = []
     for (const file of Array.from(files)) {
       if (!file.type.startsWith('image/')) {
-        document.dispatchEvent(new CustomEvent('alaric-toast', { detail: `${file.name} 不是图片文件` }))
+        document.dispatchEvent(new CustomEvent('alaric-toast', { detail: t('chat.notImageFile', { name: file.name }) }))
         continue
       }
       if (file.size > 4 * 1024 * 1024) {
-        document.dispatchEvent(new CustomEvent('alaric-toast', { detail: `${file.name} 超过 4MB` }))
+        document.dispatchEvent(new CustomEvent('alaric-toast', { detail: t('chat.imageTooLarge', { name: file.name }) }))
         continue
       }
       const url = await new Promise<string>((resolve, reject) => {
@@ -105,7 +107,7 @@ export default function InputArea() {
         reader.onerror = () => reject(reader.error || new Error('read image failed'))
         reader.readAsDataURL(file)
       }).catch((err) => {
-        document.dispatchEvent(new CustomEvent('alaric-toast', { detail: `读取图片失败: ${err}` }))
+        document.dispatchEvent(new CustomEvent('alaric-toast', { detail: t('chat.imageReadFailed', { error: String(err) }) }))
         return ''
       })
       if (url) {
@@ -127,7 +129,7 @@ export default function InputArea() {
     >
       {dragging && (
         <div className="absolute inset-0 z-10 flex items-center justify-center rounded" style={{ background: 'var(--accent)', opacity: 0.1, border: '2px dashed var(--accent)', pointerEvents: 'none' }}>
-          <span className="text-sm font-medium" style={{ color: 'var(--accent)' }}>拖放文件到此处</span>
+          <span className="text-sm font-medium" style={{ color: 'var(--accent)' }}>{t('chat.dropFilesHere')}</span>
         </div>
       )}
       <input

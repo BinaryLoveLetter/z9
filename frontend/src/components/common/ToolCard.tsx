@@ -1,4 +1,5 @@
 import { ChevronDown, ChevronRight, Wrench, CheckCircle, XCircle } from 'lucide-react'
+import { useTranslation } from '../../i18n'
 
 interface ToolCardProps {
   name: string
@@ -11,6 +12,7 @@ interface ToolCardProps {
 }
 
 export default function ToolCard({ name, input, result, isError, isResult, collapsed, onToggle }: ToolCardProps) {
+  const { t } = useTranslation()
   const iconColor = isResult ? (isError ? 'var(--red)' : 'var(--green)') : 'var(--accent)'
   const StatusIcon = isResult ? (isError ? XCircle : CheckCircle) : Wrench
 
@@ -31,7 +33,7 @@ export default function ToolCard({ name, input, result, isError, isResult, colla
           </span>
         )}
         <span className="ml-auto shrink-0" style={{ color: isResult ? (isError ? 'var(--red)' : 'var(--green)') : 'var(--text2)', fontSize: '10px' }}>
-          {isResult ? (isError ? '失败' : '完成') : '执行中…'}
+          {isResult ? (isError ? t('tool.failed') : t('tool.done')) : t('tool.running')}
         </span>
         <span style={{ color: 'var(--text2)', opacity: 0.5 }}>{collapsed ? <ChevronRight size={10} /> : <ChevronDown size={10} />}</span>
       </button>

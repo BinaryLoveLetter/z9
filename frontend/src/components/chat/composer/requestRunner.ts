@@ -1,6 +1,7 @@
 import { useSessionStore } from '../../../store/sessionStore'
 import { api } from '../../../services/api'
 import { createSSEStream, pollEvents } from '../../../services/sse'
+import { t } from '../../../i18n'
 
 interface RunComposerRequestOptions {
   message: string
@@ -21,7 +22,7 @@ export async function runComposerRequest({
   const data: Record<string, unknown> = await api.post('/start', { session_id: sid, message, images })
   const requestId = data.request_id as string
   const sessionId = data.session_id as string
-  if (!requestId) throw new Error('任务启动失败：缺少 request_id')
+  if (!requestId) throw new Error(t('composer.taskStartFailed'))
   onRequestStart(requestId)
 
   if (sessionId) {
@@ -38,7 +39,7 @@ export async function runComposerRequest({
     (event: string, data: unknown) => onEvent(event, (data as Record<string, unknown>) || {}),
     onDone,
     () => {
-      document.dispatchEvent(new CustomEvent('alaric-toast', { detail: 'SSE 连接失败，已切换到轮询模式' }))
+      document.dispatchEvent(new CustomEvent('alaric-toast', { detail: t('composer.sseFallback') }))
       pollEvents(requestId, onEvent)
     },
   )

@@ -1,6 +1,7 @@
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { useChatStore } from '../../store/chatStore'
 import { useSettingsStore } from '../../store/settingsStore'
+import { useTranslation } from '../../i18n'
 import { Sparkles, FileText, TestTube, GitBranch, Lightbulb } from 'lucide-react'
 
 interface Hint {
@@ -11,6 +12,7 @@ interface Hint {
 }
 
 export default function ContextHints() {
+  const { t } = useTranslation()
   const enabled = useSettingsStore((s) => s.contextHintsEnabled)
   const { openTabs, diagnostics } = useWorkspaceStore()
   const setInput = useChatStore((s) => s.setInput)
@@ -30,8 +32,8 @@ export default function ContextHints() {
   if (unsavedTabs.length > 0) {
     hints.push({
       icon: GitBranch,
-      text: `${unsavedTabs.length} 个文件未保存`,
-      prompt: `帮我总结一下当前的改动并生成 commit message`,
+      text: t('hint.unsavedFiles', { count: unsavedTabs.length }),
+      prompt: t('hint.commitPrompt'),
       color: 'var(--orange)',
     })
   }
@@ -40,8 +42,8 @@ export default function ContextHints() {
   if (testFiles.length > 0 && sourceFiles.length > 0) {
     hints.push({
       icon: TestTube,
-      text: '代码 + 测试已打开',
-      prompt: `帮我运行测试并检查覆盖率`,
+      text: t('hint.codeAndTest'),
+      prompt: t('hint.testPrompt'),
       color: 'var(--purple)',
     })
   }
@@ -50,8 +52,8 @@ export default function ContextHints() {
   if (hasErrors) {
     hints.push({
       icon: Lightbulb,
-      text: `${diagnostics.filter((d) => d.severity === 'error').length} 个诊断错误`,
-      prompt: `帮我修复当前文件的诊断错误`,
+      text: t('hint.diagErrors', { count: diagnostics.filter((d) => d.severity === 'error').length }),
+      prompt: t('hint.fixErrorsPrompt'),
       color: 'var(--red)',
     })
   }
@@ -60,8 +62,8 @@ export default function ContextHints() {
   if (tabs.length === 1 && sourceFiles.length === 1) {
     hints.push({
       icon: FileText,
-      text: `正在编辑 ${tabs[0][0]}`,
-      prompt: `帮我审查 ${tabs[0][0]} 的代码质量`,
+      text: t('hint.editing', { file: tabs[0][0] }),
+      prompt: t('hint.editPrompt', { file: tabs[0][0] }),
       color: 'var(--accent)',
     })
   }
@@ -70,8 +72,8 @@ export default function ContextHints() {
   if (sourceFiles.length >= 3) {
     hints.push({
       icon: Sparkles,
-      text: `${sourceFiles.length} 个源文件已打开`,
-      prompt: `帮我分析这 ${sourceFiles.length} 个文件的依赖关系并提出重构建议`,
+      text: t('hint.sourceFilesOpen', { count: sourceFiles.length }),
+      prompt: t('hint.refactorPrompt', { count: sourceFiles.length }),
       color: 'var(--green)',
     })
   }
@@ -81,7 +83,7 @@ export default function ContextHints() {
   return (
     <div className="flex items-center gap-1.5 px-3 py-1.5 overflow-x-auto" style={{ borderTop: '1px solid var(--border)' }}>
       <span className="text-xs shrink-0" style={{ color: 'var(--text2)', fontSize: '10px' }}>
-        💡 嗅探到:
+        {t('hint.sniffing')}
       </span>
       {hints.slice(0, 3).map((hint, i) => {
         const Icon = hint.icon

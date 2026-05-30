@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { AlertTriangle, Check, X } from 'lucide-react'
+import { t } from '../../i18n'
 
 export type DialogType = 'confirm' | 'prompt' | 'alert'
 
@@ -28,15 +29,15 @@ export function showDialog(opts: DialogOptions): Promise<string | boolean> {
 }
 
 // Convenience wrappers
-export function appConfirm(message: string, title = '确认'): Promise<boolean> {
+export function appConfirm(message: string, title = t('dialog.confirmTitle')): Promise<boolean> {
   return showDialog({ title, message, type: 'confirm' }) as Promise<boolean>
 }
 
-export function appPrompt(message: string, title = '输入', defaultValue = ''): Promise<string> {
+export function appPrompt(message: string, title = t('dialog.promptTitle'), defaultValue = ''): Promise<string> {
   return showDialog({ title, message, type: 'prompt', defaultValue }) as Promise<string>
 }
 
-export function appAlert(message: string, title = '提示'): Promise<boolean> {
+export function appAlert(message: string, title = t('dialog.alertTitle')): Promise<boolean> {
   return showDialog({ title, message, type: 'alert' }) as Promise<boolean>
 }
 
@@ -110,7 +111,7 @@ export default function AppDialogContainer() {
                   onClick={() => dismiss(d.id, false)}
                   className="px-4 py-1.5 rounded text-xs transition-colors"
                   style={{ background: 'var(--bg3)', color: 'var(--text2)' }}>
-                  {d.cancelLabel || '取消'}
+                  {d.cancelLabel || t('dialog.cancel')}
                 </button>
               )}
               {d.type === 'prompt' ? (
@@ -122,7 +123,7 @@ export default function AppDialogContainer() {
                   className="flex items-center gap-1 px-4 py-1.5 rounded text-xs font-medium transition-colors"
                   style={{ background: d.danger ? 'var(--red)' : 'var(--accent)', color: '#fff' }}>
                   <Check size={12} />
-                  {d.confirmLabel || '确定'}
+                  {d.confirmLabel || t('dialog.confirm')}
                 </button>
               ) : (
                 <button
@@ -130,7 +131,7 @@ export default function AppDialogContainer() {
                   className="flex items-center gap-1 px-4 py-1.5 rounded text-xs font-medium transition-colors"
                   style={{ background: d.danger ? 'var(--red)' : 'var(--accent)', color: '#fff' }}>
                   <Check size={12} />
-                  {d.confirmLabel || '确定'}
+                  {d.confirmLabel || t('dialog.confirm')}
                 </button>
               )}
             </div>

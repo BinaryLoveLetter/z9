@@ -1,15 +1,16 @@
 ﻿import type { AutocompleteMode, FileMention, SlashCommand } from './types'
+import { t } from '../../../i18n'
 
 export const frontendOnlyCommands: string[] = ['copy', 'export', 'zen']
 
 export const builtinFrontendCommands: SlashCommand[] = [
-  { name: 'copy', description: '复制最后一条 AI 回复到剪贴板', type: 'slash' },
-  { name: 'export', description: '导出当前对话为 Markdown 文件', type: 'slash' },
-  { name: 'zen', description: '切换 Zen 模式（全屏沉浸编码）', type: 'slash' },
+  { name: 'copy', description: t('command.copy'), type: 'slash' },
+  { name: 'export', description: t('command.export'), type: 'slash' },
+  { name: 'zen', description: t('command.zen'), type: 'slash' },
 ]
 
 export function buildCustomCommands(commands: Array<{ name: string; description: string }>): SlashCommand[] {
-  return commands.map((c) => ({ name: c.name, description: c.description || '自定义命令', type: 'slash' as const }))
+  return commands.map((c) => ({ name: c.name, description: c.description || t('command.custom'), type: 'slash' as const }))
 }
 
 export function getMatchingFiles(mode: AutocompleteMode | null, files: FileMention[], query: string): FileMention[] {

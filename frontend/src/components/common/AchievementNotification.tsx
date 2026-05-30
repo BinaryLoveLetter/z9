@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
 import { useAchievementStore, ACHIEVEMENTS } from '../../store/achievementStore'
 import { useSettingsStore } from '../../store/settingsStore'
+import { useTranslation } from '../../i18n'
 import MascotAvatar from './MascotAvatar'
 
 export default function AchievementNotification() {
+  const { t } = useTranslation()
   const enabled = useSettingsStore((s) => s.achievementsEnabled)
   const newUnlock = useAchievementStore((s) => s.newUnlock)
   const dismiss = useAchievementStore((s) => s.dismissNewUnlock)
@@ -77,7 +79,7 @@ export default function AchievementNotification() {
 
         <div className="flex-1 min-w-0">
           <div className="text-xs font-bold" style={{ color: 'var(--accent)' }}>
-            🏆 成就解锁！
+            {t('achievement.unlocked')}
           </div>
           <div className="text-sm font-bold mt-0.5" style={{ color: 'var(--text)' }}>
             {ach.icon} {ach.title}

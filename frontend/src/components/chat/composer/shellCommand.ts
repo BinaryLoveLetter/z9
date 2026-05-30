@@ -1,4 +1,5 @@
 ﻿import { api } from '../../../services/api'
+import { t } from '../../../i18n'
 import type { ChatMessage } from '../../../store/chatStore'
 
 interface ShellCommandOptions {
@@ -27,7 +28,7 @@ export async function runShellCommandMessage(text: string, { setInput, setRunnin
       isError: !!result.error,
     })
   } catch (err) {
-    addMessage({ id: '', role: 'error', content: `命令执行失败: ${err}`, isError: true })
+    addMessage({ id: '', role: 'error', content: t('composer.shellExecFailed', { error: String(err) }), isError: true })
   }
 
   setRunning(false)

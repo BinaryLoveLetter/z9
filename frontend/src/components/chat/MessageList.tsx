@@ -1,5 +1,6 @@
 import { useChatStore } from '../../store/chatStore'
 import type { ChatMessage } from '../../store/chatStore'
+import { t as translate, useTranslation } from '../../i18n'
 import { Bot, User, AlertCircle, Copy, RefreshCw, Search, X } from 'lucide-react'
 import MarkdownRenderer from '../common/Markdown'
 import ToolCard from '../common/ToolCard'
@@ -12,6 +13,7 @@ const MAX_VISIBLE = 200
 const LOAD_STEP = 100
 
 export default function MessageList() {
+  const { t } = useTranslation()
   const messages = useChatStore((s) => s.messages)
   const count = messages.length
   const [visibleCount, setVisibleCount] = useState(MAX_VISIBLE)
@@ -61,7 +63,7 @@ export default function MessageList() {
               <input
                 className="bg-transparent border-none outline-none text-xs w-40"
                 style={{ color: 'var(--text)' }}
-                placeholder="搜索消息..."
+                placeholder={t('message.searchPlaceholder')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 autoFocus
@@ -77,7 +79,7 @@ export default function MessageList() {
             onClick={() => { setSearchOpen((v) => !v); if (searchOpen) setSearchQuery('') }}
             className="p-1 rounded transition-colors hover:bg-[var(--bg3)]"
             style={{ color: searchOpen ? 'var(--accent)' : 'var(--text2)' }}
-            title="搜索消息"
+            title={t('message.search')}
           >
             <Search size={12} />
           </button>
@@ -85,12 +87,12 @@ export default function MessageList() {
       )}
       {searchQuery && (
         <div className="text-xs" style={{ color: 'var(--text2)' }}>
-          找到 {visible.length} 条匹配消息
+          {t('message.searchResults', { count: visible.length })}
         </div>
       )}
       {hasMore && !searchQuery && (
         <div ref={sentinelRef} className="w-full text-center text-xs py-1" style={{ color: 'var(--text2)' }}>
-          加载更多消息...（{messages.length - visibleCount} 条未显示）
+          {t('message.loadMore', { count: messages.length - visibleCount })}
         </div>
       )}
       {visible.map((msg) => (
@@ -103,12 +105,12 @@ export default function MessageList() {
 function formatTime(ts: number): string {
   const diff = Date.now() - ts
   const sec = Math.floor(diff / 1000)
-  if (sec < 60) return '刚刚'
+  if (sec < 60) return translate('message.timeJustNow')
   const min = Math.floor(sec / 60)
-  if (min < 60) return `${min}分钟前`
+  if (min < 60) return translate('message.timeMinutesAgo', { n: min })
   const hour = Math.floor(min / 60)
-  if (hour < 24) return `${hour}小时前`
-  return new Date(ts).toLocaleDateString('zh-CN')
+  if (hour < 24) return translate('message.timeHoursAgo', { n: hour })
+  return new Date(ts).toLocaleDateString()
 }
 
 function MessageBlock({ msg }: { msg: ChatMessage }) {

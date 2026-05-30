@@ -1,5 +1,6 @@
 import { useRef, useEffect, useState } from 'react'
 import { useChatStore } from '../../store/chatStore'
+import { useTranslation } from '../../i18n'
 import { useSessionStore } from '../../store/sessionStore'
 import MessageList from './MessageList'
 import InputArea from './InputArea'
@@ -10,6 +11,7 @@ import { api } from '../../services/api'
 import { parseJSON } from '../../utils/storage'
 
 export default function ChatView() {
+  const { t } = useTranslation()
   const messages = useChatStore((s) => s.messages)
   const running = useChatStore((s) => s.running)
   const bottomRef = useRef<HTMLDivElement>(null)
@@ -69,7 +71,7 @@ export default function ChatView() {
           <button onClick={async () => { try { const d = await api.post<{ path?: string }>('/status', { action: 'pick_folder' }); if (d.path) location.reload() } catch { /* ignore */ } }}
             className="absolute bottom-24 left-4 flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs transition-colors hover:opacity-80 z-10"
             style={{ background: 'var(--bg3)', color: 'var(--text2)', border: '1px solid var(--border)' }}>
-            <FolderOpen size={13} /> 打开本地项目...
+            <FolderOpen size={13} /> {t('chat.openLocalProject')}
           </button>
         )}
         {messages.length === 0 && <TaskLauncher />}
@@ -81,7 +83,7 @@ export default function ChatView() {
           onClick={scrollToBottom}
           className="absolute bottom-[60px] right-4 z-10 w-8 h-8 rounded-full flex items-center justify-center shadow-lg transition-all hover:scale-110"
           style={{ background: 'var(--accent)', color: '#fff' }}
-          title="回到底部"
+          title={t('chat.scrollToBottom')}
         >
           <ChevronDown size={16} />
         </button>

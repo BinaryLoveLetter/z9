@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from 'react'
 import { parseJSON } from '../../utils/storage'
 import { useChatStore } from '../../store/chatStore'
+import { t } from '../../i18n'
 
 interface ToastItem {
   id: number
@@ -22,7 +23,7 @@ export default function ToastContainer() {
     const id = ++toastId
     setToasts((prev) => [...prev.slice(-4), { id, message, type }])
     setTimeout(() => {
-      setToasts((prev) => prev.filter((t) => t.id !== id))
+      setToasts((prev) => prev.filter((item) => item.id !== id))
     }, 3000)
   }, [])
 
@@ -40,7 +41,7 @@ export default function ToastContainer() {
       const id = ++toastId
       setToasts((prev) => [...prev.slice(-4), {
         id,
-        message: `已发送: ${preview}`,
+        message: t('toast.sent', { preview }),
         type: 'undo',
         onUndo: () => {
           const recalled = useChatStore.getState().recallLastUserMessage()
@@ -49,10 +50,10 @@ export default function ToastContainer() {
             useChatStore.getState().setRunning(false)
             useChatStore.getState().setStreaming(false)
           }
-          setToasts((prev) => prev.filter((t) => t.id !== id))
+          setToasts((prev) => prev.filter((item) => item.id !== id))
         },
       }])
-      setTimeout(() => setToasts((prev) => prev.filter((t) => t.id !== id)), 5000)
+      setTimeout(() => setToasts((prev) => prev.filter((item) => item.id !== id)), 5000)
     }
     document.addEventListener('alaric-toast', handler)
     document.addEventListener('alaric-toast-undo', undoHandler)
@@ -73,20 +74,20 @@ export default function ToastContainer() {
 
   return (
     <div className="fixed top-12 right-4 z-[100] flex flex-col gap-2 pointer-events-none">
-      {toasts.map((t) => (
+      {toasts.map((toast) => (
         <div
-          key={t.id}
+          key={toast.id}
           className="px-3 py-2 rounded-lg text-xs font-medium shadow-lg animate-fade-in pointer-events-auto flex items-center gap-2"
-          style={{ background: colors[t.type].bg, color: colors[t.type].text }}
+          style={{ background: colors[toast.type].bg, color: colors[toast.type].text }}
         >
-          <span className="flex-1">{t.message}</span>
-          {t.onUndo && (
+          <span className="flex-1">{toast.message}</span>
+          {toast.onUndo && (
             <button
-              onClick={t.onUndo}
+              onClick={toast.onUndo}
               className="px-2 py-0.5 rounded text-xs font-bold shrink-0"
               style={{ background: 'var(--accent)', color: '#fff' }}
             >
-              撤回
+              {t('toast.undo')}
             </button>
           )}
         </div>

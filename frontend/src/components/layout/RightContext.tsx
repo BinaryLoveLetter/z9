@@ -60,7 +60,7 @@ export default function RightContext() {
           {hasOpenTabs && wsActiveTab ? (
             <div className="flex-1"><MonacoEditor value={openTabs[wsActiveTab]?.content || ''} filename={wsActiveTab} height="100%" onChange={(c) => updateTabContent(wsActiveTab!, c)} onSend={doSend} onSave={saveFile} diagnostics={diagnostics} /></div>
           ) : (
-            <div className="flex-1 flex items-center justify-center text-xs" style={{ color: 'var(--text2)' }}>在左侧「文件浏览」中打开文件</div>
+            <div className="flex-1 flex items-center justify-center text-xs" style={{ color: 'var(--text2)' }}>{t('context.openFilePrompt')}</div>
           )}
         </div>
       )
@@ -89,16 +89,16 @@ export default function RightContext() {
       case 'vault': return <VaultTab />
       case 'environment': return <EnvironmentTab />
       case 'status': return <RuntimeTab />
-      default: return <div className="p-4 text-xs" style={{ color: 'var(--text2)' }}>选择功能</div>
+      default: return <div className="p-4 text-xs" style={{ color: 'var(--text2)' }}>{t('context.selectFeature')}</div>
     }
   }
 
   const tabs = [
-    { id: 'agents', icon: Bot, label: '活动' },
-    { id: 'editor', icon: Code2, label: '文件' },
-    { id: 'terminal', icon: TerminalIcon, label: '命令' },
-    { id: 'changes', icon: GitBranch, label: '变更' },
-    { id: 'diagnostics', icon: Bug, label: '验证' },
+    { id: 'agents', icon: Bot, label: t('context.activity') },
+    { id: 'editor', icon: Code2, label: t('context.files') },
+    { id: 'terminal', icon: TerminalIcon, label: t('context.commands') },
+    { id: 'changes', icon: GitBranch, label: t('context.changes') },
+    { id: 'diagnostics', icon: Bug, label: t('context.validate') },
   ]
   if (CONTENT_TABS.includes(activeTab) && !tabs.find((t) => t.id === activeTab)) {
     tabs.push({ id: activeTab, icon: Activity, label: activeTab })
