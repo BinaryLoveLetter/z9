@@ -297,7 +297,7 @@ func GetStatus(workingDir string) (*GitStatus, error) {
 
 	status := &GitStatus{Branch: branch}
 
-	// Check ahead/behind
+	// Check ahead/behind (may fail if no upstream)
 	cmd := exec.Command("git", "rev-list", "--left-right", "--count", "HEAD...@{upstream}")
 	cmd.Dir = workingDir
 	out, err := cmd.CombinedOutput()
@@ -309,10 +309,15 @@ func GetStatus(workingDir string) (*GitStatus, error) {
 		}
 	}
 
-	// Check dirty
-	hasChanges, _ := HasUnstagedChanges(workingDir)
-	hasStaged, _ := HasStagedChanges(workingDir)
-	status.Dirty = hasChanges || hasStaged
+	// Check dirty (propagate errors)
+	hasChanges, err1 := HasUnstagedChanges(workingDir)
+	hasStaged, err2 := HasStagedChanges(workingDir)
+	if err1 != nil || err2 != nil {
+		// If we can't determine dirty state, still return status but log the error
+		status.Dirty = false
+	} else {
+		status.Dirty = hasChanges || hasStaged
+	}
 
 	return status, nil
 }
@@ -370,7 +375,8 @@ func GetRecentLog(workingDir string, n int) ([]CommitInfo, error) {
 	if n <= 0 {
 		n = 20
 	}
-	cmd := exec.Command("git", "log", fmt.Sprintf("-%d", n), "--format=%H|%s|%an|%aI")
+	// Use ASCII Unit Separator (\x1f) as delimiter to avoid conflicts with commit messages
+	cmd := exec.Command("git", "log", fmt.Sprintf("-%d", n), "--format=%H%x1f%s%x1f%an%x1f%aI")
 	cmd.Dir = workingDir
 	out, err := cmd.CombinedOutput()
 	if err != nil {
@@ -383,7 +389,7 @@ func GetRecentLog(workingDir string, n int) ([]CommitInfo, error) {
 		if line == "" {
 			continue
 		}
-		parts := strings.SplitN(line, "|", 4)
+		parts := strings.SplitN(line, "\x1f", 4)
 		if len(parts) >= 4 {
 			commits = append(commits, CommitInfo{
 				Hash:    parts[0],

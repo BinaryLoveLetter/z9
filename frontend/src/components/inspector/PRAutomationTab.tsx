@@ -1,6 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
 import { Bot, CheckCircle, XCircle, Clock, RefreshCw, ExternalLink, Play, Pause } from 'lucide-react'
-import { api } from '../../services/api'
 import { useTranslation } from '../../i18n'
 import { useSettingsStore } from '../../store/settingsStore'
 import Skeleton from '../common/Skeleton'

@@ -459,11 +459,8 @@ func (s *webServer) handleGitPull(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "app not available"})
 		return
 	}
-	cmd := exec.Command("git", "pull")
-	cmd.Dir = workingDir
-	out, err := cmd.CombinedOutput()
-	if err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": string(out)})
+	if err := alaricgit.Pull(workingDir, ""); err != nil {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
 		return
 	}
 	branch, _ := alaricgit.CurrentBranch(workingDir)

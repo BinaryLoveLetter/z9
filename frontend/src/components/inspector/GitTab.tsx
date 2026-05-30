@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
-import { GitBranch, GitCommit, GitFork, History, RefreshCw, Plus, Trash2, ChevronDown, ChevronRight, Upload, Download, ExternalLink, CheckCircle, XCircle, Clock, MessageSquare } from 'lucide-react'
+import { GitBranch, GitCommit, GitFork, History, RefreshCw, Plus, Trash2, Upload, Download, ExternalLink, CheckCircle, XCircle, Clock, MessageSquare } from 'lucide-react'
 import { api } from '../../services/api'
 import { useTranslation } from '../../i18n'
 import Skeleton from '../common/Skeleton'
