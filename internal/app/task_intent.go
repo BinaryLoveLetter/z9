@@ -4,6 +4,17 @@ import (
 	"strings"
 )
 
+// 信号词表（统一定义，避免重复）
+var (
+	uiTerms       = []string{"截图", "屏幕", "页面", "界面", "样式", "布局", "白屏", "错位", "视觉", "前端", "mobile", "desktop"}
+	validateTerms = []string{"测试", "构建", "lint", "build", "go test", "npm run build", "check"}
+	regressTerms  = []string{"回归", "综合回归", "预检", "preflight", "regression", "性能", "架构稳定", "architecture", "performance"}
+	debugTerms    = []string{"修复", "排查", "报错", "错误", "失败", "崩溃", "bug", "debug", "问题", "异常"}
+	documentTerms = []string{"文档", "说明", "readme", "docs", "markdown"}
+	prTerms       = []string{"提交", "commit", "pr", "pull request", "创建 pr"}
+	changeTerms   = []string{"改", "实现", "优化", "添加", "新增", "调整", "重构", "更新"}
+)
+
 type taskIntentKind string
 
 const (
@@ -59,31 +70,31 @@ func inferWebTaskIntent(input string, imageCount int) taskIntent {
 	}
 
 	appendSignal(imageCount > 0, "has images")
-	appendSignal(hasAny(lower, "截图", "屏幕", "页面", "界面", "样式", "布局", "白屏", "错位", "视觉", "前端", "mobile", "desktop"), "ui terms")
-	appendSignal(hasAny(lower, "测试", "构建", "lint", "build", "go test", "npm run build", "check"), "validation terms")
-	appendSignal(hasAny(lower, "回归", "综合回归", "预检", "preflight", "regression", "性能", "架构稳定", "architecture", "performance"), "regression terms")
-	appendSignal(hasAny(lower, "修复", "排查", "报错", "错误", "失败", "崩溃", "bug", "debug", "问题", "异常"), "debug terms")
-	appendSignal(hasAny(lower, "文档", "说明", "readme", "docs", "markdown"), "document terms")
-	appendSignal(hasAny(lower, "提交", "commit", "pr", "pull request", "创建 pr"), "pr terms")
-	appendSignal(hasAny(lower, "改", "实现", "优化", "添加", "新增", "调整", "重构", "更新"), "change terms")
+	appendSignal(hasAny(lower, uiTerms...), "ui terms")
+	appendSignal(hasAny(lower, validateTerms...), "validation terms")
+	appendSignal(hasAny(lower, regressTerms...), "regression terms")
+	appendSignal(hasAny(lower, debugTerms...), "debug terms")
+	appendSignal(hasAny(lower, documentTerms...), "document terms")
+	appendSignal(hasAny(lower, prTerms...), "pr terms")
+	appendSignal(hasAny(lower, changeTerms...), "change terms")
 	appendSignal(hasQuestion(lower), "question mark")
 
 	switch {
-	case containsAny(lower, "回归", "综合回归", "预检", "preflight", "regression", "性能", "架构稳定", "architecture", "performance"):
+	case containsAny(lower, regressTerms...):
 		return buildTaskIntent(taskIntentRegress, signals, "regression terms")
-	case hasQuestion(lower) && !containsAny(lower, "修复", "排查", "报错", "错误", "失败", "崩溃", "bug", "debug", "问题", "异常", "改", "实现", "优化", "添加", "新增", "调整", "重构", "更新"):
+	case hasQuestion(lower) && !containsAny(lower, debugTerms...) && !containsAny(lower, changeTerms...):
 		return buildTaskIntent(taskIntentQuestion, signals, "question form")
-	case containsAny(lower, "修复", "排查", "报错", "错误", "失败", "崩溃", "bug", "debug", "问题", "异常"):
+	case containsAny(lower, debugTerms...):
 		return buildTaskIntent(taskIntentDebug, signals, "debug terms")
-	case containsAny(lower, "截图", "屏幕", "页面", "界面", "样式", "布局", "白屏", "错位", "视觉", "前端", "mobile", "desktop") || (imageCount > 0 && hasAny(lower, "看", "检查", "分析", "验证")):
+	case containsAny(lower, uiTerms...) || (imageCount > 0 && hasAny(lower, "看", "检查", "分析", "验证")):
 		return buildTaskIntent(taskIntentUI, signals, "ui or vision terms")
-	case containsAny(lower, "测试", "构建", "lint", "build") || strings.Contains(lower, "go test") || strings.Contains(lower, "npm run build"):
+	case containsAny(lower, validateTerms...):
 		return buildTaskIntent(taskIntentValidate, signals, "validation terms")
-	case containsAny(lower, "文档", "说明", "readme", "docs", "markdown"):
+	case containsAny(lower, documentTerms...):
 		return buildTaskIntent(taskIntentDocument, signals, "document terms")
-	case containsAny(lower, "提交", "commit", "pr", "pull request", "创建 pr"):
+	case containsAny(lower, prTerms...):
 		return buildTaskIntent(taskIntentPR, signals, "pr terms")
-	case containsAny(lower, "改", "实现", "优化", "添加", "新增", "调整", "重构", "更新"):
+	case containsAny(lower, changeTerms...):
 		return buildTaskIntent(taskIntentCode, signals, "change terms")
 	default:
 		return buildTaskIntent(taskIntentGeneral, signals, "general task")
