@@ -91,9 +91,11 @@ func (h *Harness) loadMemoriesFromDB() {
 
 // memoryKeywords for both Chinese and English extraction.
 var memoryKeywords = []string{
-	"总结", "建议", "完成", "修复", "发现", "关键", "结论",
+	"总结", "建议", "完成", "修复", "发现", "关键", "结论", "重要", "记住", "注意", "关键点",
 	"IMPORTANT", "REMEMBER", "KEY", "NOTE", "SUMMARY", "CONCLUSION",
-	"重要", "记住", "注意", "关键点",
+	"PREFERENCE", "WORKFLOW", "PATTERN", "DECISION", "LESSON",
+	"always", "never", "prefer", "avoid", "use instead",
+	"best practice", "lesson learned", "key insight",
 }
 
 // extractSessionMemory extracts cross-session key learnings and persists them.
@@ -111,7 +113,7 @@ func (h *Harness) extractSessionMemory() {
 			if text, ok := part.(types.TextContent); ok && len(text.Text) > 100 {
 				for _, line := range strings.Split(text.Text, nl) {
 					line = strings.TrimSpace(line)
-					if len(line) < 20 || len(line) > 300 {
+					if len(line) < 10 || len(line) > 500 {
 						continue
 					}
 					lower := strings.ToLower(line)
