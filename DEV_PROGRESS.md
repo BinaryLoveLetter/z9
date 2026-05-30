@@ -4,11 +4,11 @@
 
 - 当前日期：2026-05-30。
 - 当前日期：2026-05-30。
-- 当前阶段：v0.5.0 已发布。
-- 最新完成：v0.5.0 发布——会话模型绑定、UX 打磨、102 个前端测试。
-- 最新模块化提交：05a12e2 docs: prepare v0.5.0 release notes。
-- 当前剩余：无已规划未完成任务。
-- 下一步建议：继续补测试、任务耗时面板、或新功能开发。
+- 当前阶段：v0.5.0 已发布，前端测试补充中（163 个测试，9 个套件）。
+- 最新完成：runDetailsHelpers 44 个 + storage 17 个测试。
+- 最新模块化提交：2529344 fix: remove unused remainingText import in test。
+- 当前剩余：继续补充前端测试覆盖。
+- 下一步建议：继续补测试或新功能开发。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -52,6 +52,25 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-30 - 前端单元测试补充（第三轮）
+#### Completed
+- 新增 2 个测试套件，共 61 个测试：
+  - `runDetailsHelpers.test.ts`（44 个）：statusColor、validationLabel、deliveryStatusLabel/Color、retrySummaryText、retryDecisionLabel、diffLine helpers、timelineItemTitle、fileKindLabel、timelineKindLabel、evidenceTabOptions、booleanText、validationCountsSummary。
+  - `storage.test.ts`（17 个）：readString/writeString、readJSON/writeJSON、readJSONArray、parseJSON（含 localStorage mock）。
+- 前端测试总计：163 个，9 个套件。
+
+#### Verification
+- `npm test` — 163/163 PASS
+- `npm run lint` — 0 errors, 19 warnings
+- `npm run smoke:task-lifecycle` — ok
+- `npm run smoke:run-details` — ok
+
+#### Current position
+- 前端有 163 个单元测试覆盖 9 个模块。继续补充。
+
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-05-30 - 前端单元测试补充（第二轮）
 #### Completed
