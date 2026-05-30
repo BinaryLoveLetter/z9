@@ -59,7 +59,7 @@ export default function ComposerInputBar({
               <button
                 type="button"
                 onClick={() => item.id && onRemoveAttachment(item.id)}
-                title="移除图片"
+                title={t('chat.removeImage')}
                 className="absolute -right-1 -top-1 rounded-full p-0.5"
                 style={{ background: 'var(--bg)', color: 'var(--text)' }}
               >
@@ -84,7 +84,7 @@ export default function ComposerInputBar({
         <div className="flex items-center gap-1">
           {!disabled && (
             <button onClick={onAttachClick} className="p-1.5 rounded transition-colors"
-              title="添加图片"
+              title={t('chat.addImage')}
               style={{ background: 'var(--bg3)', color: 'var(--text2)' }}>
               <ImagePlus size={14} />
             </button>

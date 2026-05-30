@@ -4,6 +4,7 @@ import { api } from '../../../services/api'
 import { runComposerRequest } from './requestRunner'
 import { runShellCommandMessage } from './shellCommand'
 import { createStreamEventHandler } from './streamEvents'
+import { t } from '../../../i18n'
 
 export function useComposerSubmit() {
   const { input, running, attachments, setInput, setRunning, addMessage, setCurReq, setStreaming, setTurnCount, clearAttachments } = useChatStore()
@@ -39,7 +40,7 @@ export function useComposerSubmit() {
       if (last?.isStreaming && last?.role === 'assistant') {
         useChatStore.setState({ messages: msgs.slice(0, -1) })
       }
-      addMessage({ id: '', role: 'error', content: `请求失败: ${err}`, isError: true })
+      addMessage({ id: '', role: 'error', content: t('composer.requestFailed', { error: String(err) }), isError: true })
       setRunning(false)
       setStreaming(false)
       setCurReq(null)

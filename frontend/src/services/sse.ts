@@ -1,6 +1,7 @@
 import { api } from './api'
 import { fetchWithAuth } from './auth'
 import { withTraceHeader } from '../utils/trace'
+import { t } from '../i18n'
 
 type StreamEnvelope = { event?: string; data?: unknown }
 
@@ -108,11 +109,11 @@ export function pollEvents(
       if (retryCount < MAX_RETRIES) {
         const delay = Math.min(1000 * Math.pow(2, retryCount), 8000)
         document.dispatchEvent(new CustomEvent('alaric-toast', {
-          detail: `连接中断，${delay / 1000}s 后自动重试 (${retryCount + 1}/${MAX_RETRIES})`
+          detail: `${t('sse.reconnectRetry', { seconds: delay / 1000 })} (${retryCount + 1}/${MAX_RETRIES})`
         }))
         setTimeout(() => { pollEvents(requestId, handler, after, retryCount + 1) }, delay)
       } else {
-        const message = '连接失败，请检查网络后重试'
+        const message = t('sse.reconnectFailed')
         document.dispatchEvent(new CustomEvent('alaric-toast', { detail: message }))
         handler('error', { message })
       }

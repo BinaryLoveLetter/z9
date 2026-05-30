@@ -93,7 +93,7 @@ export const validationStatusLabel = (status: string) => {
 }
 
 const formatExecutionSummary = (payload: Record<string, unknown>) => {
-  const intentLabel = String(payload.intent_label || payload.intent || '常规任务')
+  const intentLabel = String(payload.intent_label || payload.intent || i18n('stream.defaultTask'))
   const confidence = payload.confidence ? `${i18n('stream.confidence')}${String(payload.confidence)}` : ''
   const checks = Array.isArray(payload.checks)
     ? payload.checks
@@ -109,7 +109,7 @@ const formatExecutionSummary = (payload: Record<string, unknown>) => {
 }
 
 const formatExecutionPlan = (payload: Record<string, unknown>) => {
-  const intent = String(payload.intent_label || payload.intent || '常规任务')
+  const intent = String(payload.intent_label || payload.intent || i18n('stream.defaultTask'))
   const mode = payload.execution_mode ? `${i18n('stream.mode')}${String(payload.execution_mode)}` : ''
   const checks = Array.isArray(payload.validation_checks)
     ? payload.validation_checks
@@ -191,12 +191,12 @@ export const formatFinalReport = (payload: FinalReportPayload) => {
 
 const formatPermissionMessage = (payload: PermissionPayload) => {
   const lines = [`${i18n('stream.permissionRequest')}${payload.tool_name || 'tool'}`]
-  if (payload.reason) lines.push(`原因：${payload.reason}`)
-  if (payload.rule) lines.push(`规则：${payload.rule}`)
+  if (payload.reason) lines.push(`${i18n('stream.reasonLabel')}${payload.reason}`)
+  if (payload.rule) lines.push(`${i18n('stream.ruleLabel')}${payload.rule}`)
   if (payload.diff?.file || payload.diff?.summary) {
-    lines.push(`变更：${[payload.diff?.file, payload.diff?.summary].filter(Boolean).join(' - ')}`)
+    lines.push(`${i18n('stream.changeLabel')}${[payload.diff?.file, payload.diff?.summary].filter(Boolean).join(' - ')}`)
   }
-  if (payload.preview) lines.push(`预览：${payload.preview}`)
+  if (payload.preview) lines.push(`${i18n('stream.previewLabel')}${payload.preview}`)
   return lines.join('\n')
 }
 
@@ -391,7 +391,7 @@ export function createStreamEventHandler({ addMessage, setStreaming, setRunning,
         addMessage({
           id: '',
           role: 'system',
-          content: `等待权限确认：${permissionPayload.tool_name || 'tool'}`,
+          content: `${i18n('stream.waitingPermission')}${permissionPayload.tool_name || 'tool'}`,
         })
         void handlePermissionRequest(permissionPayload, addMessage)
         break
@@ -420,7 +420,7 @@ export function createStreamEventHandler({ addMessage, setStreaming, setRunning,
         const latestMsgs = useChatStore.getState().messages
         const firstUser = latestMsgs.find((m) => m.role === 'user')
         if (useSettingsStore.getState().desktopNotify && document.hidden) {
-          const taskTitle = firstUser?.content?.slice(0, 60) || '任务完成'
+          const taskTitle = firstUser?.content?.slice(0, 60) || i18n('stream.taskComplete')
           showDesktopNotification('Alaric', `✅ ${taskTitle}`)
         }
         if (firstUser?.content) {

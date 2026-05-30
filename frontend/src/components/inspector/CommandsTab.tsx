@@ -3,6 +3,7 @@ import { Terminal, Search, Zap, GitBranch, Code, Settings, Plus, Trash2, Star } 
 import { api } from '../../services/api'
 import Skeleton from '../common/Skeleton'
 import { readJSONArray, writeJSON } from '../../utils/storage'
+import { useTranslation, type TranslationKey } from '../../i18n'
 
 interface CustomCommand { name: string; description: string; prompt: string }
 
@@ -23,11 +24,11 @@ const typeIcons: Record<string, typeof Terminal> = {
   internal: Settings,
 }
 
-const typeLabels: Record<string, string> = {
-  slash: '斜杠命令',
-  prompt: '快捷提示',
-  local: '本地命令',
-  internal: '系统命令',
+const typeLabelKeys: Record<string, TranslationKey> = {
+  slash: 'commands.typeSlash',
+  prompt: 'commands.typePrompt',
+  local: 'commands.typeLocal',
+  internal: 'commands.typeInternal',
 }
 
 const categoryIcons: Record<string, typeof Terminal> = {
@@ -47,6 +48,7 @@ function saveCustom(cmds: CustomCommand[]) { writeJSON('alaric-custom-commands',
 export function getCustomCommands(): CustomCommand[] { return loadCustom() }
 
 export default function CommandsTab() {
+  const { t } = useTranslation()
   const [commands, setCommands] = useState<CommandInfo[]>([])
   const [loading, setLoading] = useState(false)
   const [search, setSearch] = useState('')
@@ -78,10 +80,10 @@ export default function CommandsTab() {
       <div className="flex items-center justify-between px-2 pt-2 pb-1">
         <div className="flex items-center gap-1.5 text-xs font-medium" style={{ color: 'var(--text)' }}>
           <Terminal size={13} style={{ color: 'var(--accent)' }} />
-          命令面板
+          {t('commands.panel')}
         </div>
         <span className="text-xs" style={{ color: 'var(--text2)' }}>
-          {commands.length} 个命令
+          {t('commands.count', { count: commands.length })}
         </span>
       </div>
 
@@ -93,7 +95,7 @@ export default function CommandsTab() {
           <input
             className="flex-1 bg-transparent border-none outline-none text-xs"
             style={{ color: 'var(--text)' }}
-            placeholder="搜索命令..."
+            placeholder={t('commands.searchPlaceholder')}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
@@ -102,14 +104,14 @@ export default function CommandsTab() {
 
       {/* Type filter */}
       <div className="flex gap-1 px-2 pb-2">
-        {['', 'slash', 'prompt', 'local', 'internal'].map((t) => (
-          <button key={t} onClick={() => setFilterType(t)}
+        {['', 'slash', 'prompt', 'local', 'internal'].map((ft) => (
+          <button key={ft} onClick={() => setFilterType(ft)}
             className="text-xs px-1.5 py-0.5 rounded-full transition-colors"
             style={{
-              background: filterType === t ? 'var(--accent)' : 'var(--bg3)',
-              color: filterType === t ? '#fff' : 'var(--text2)',
+              background: filterType === ft ? 'var(--accent)' : 'var(--bg3)',
+              color: filterType === ft ? '#fff' : 'var(--text2)',
             }}>
-            {t ? typeLabels[t] || t : '全部'}
+            {ft ? t(typeLabelKeys[ft] || (ft as TranslationKey)) : t('commands.filterAll')}
           </button>
         ))}
       </div>
@@ -120,7 +122,7 @@ export default function CommandsTab() {
         {!loading && filtered.length === 0 && (
           <div className="text-xs text-center py-6" style={{ color: 'var(--text2)' }}>
             <Terminal size={24} className="mx-auto mb-2 opacity-25" />
-            <p>无匹配命令</p>
+            <p>{t('commands.noMatch')}</p>
           </div>
         )}
 
@@ -142,7 +144,7 @@ export default function CommandsTab() {
                   </span>
                 )}
                 <span className="ml-auto text-xs px-1 py-0.5 rounded shrink-0" style={{ background: 'var(--bg)', color: 'var(--text2)', fontSize: '9px' }}>
-                  {typeLabels[cmd.type] || cmd.type}
+                  {t(typeLabelKeys[cmd.type] || (cmd.type as TranslationKey))}
                 </span>
               </div>
               <div className="text-xs mt-1" style={{ color: 'var(--text2)' }}>
@@ -163,11 +165,11 @@ export default function CommandsTab() {
           <div className="flex items-center justify-between mb-1.5">
             <span className="text-xs font-medium flex items-center gap-1" style={{ color: 'var(--text)' }}>
               <Star size={10} style={{ color: 'var(--orange)' }} />
-              我的命令
+              {t('commands.myCommands')}
             </span>
             <button onClick={() => setAdding(!adding)}
               className="text-xs px-2 py-0.5 rounded" style={{ background: adding ? 'var(--bg3)' : 'var(--accent)', color: adding ? 'var(--text2)' : '#fff' }}>
-              <Plus size={10} className="inline mr-0.5" />{adding ? '取消' : '新建'}
+              <Plus size={10} className="inline mr-0.5" />{adding ? t('commands.cancel') : t('commands.new')}
             </button>
           </div>
 

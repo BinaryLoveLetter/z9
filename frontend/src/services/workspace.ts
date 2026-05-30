@@ -1,5 +1,6 @@
 import { fetchWithAuth } from './auth'
 import { withTraceHeader } from '../utils/trace'
+import { t } from '../i18n'
 
 export interface WorkspaceSaveResponse {
   ok?: boolean
@@ -37,10 +38,10 @@ export async function saveWorkspaceFile(path: string, content: string, baseHash?
   })
   const data = await readWorkspaceSaveResponse(res)
   if (res.status === 409) {
-    throw new WorkspaceSaveConflictError(data.error || '文件已在外部修改', data.hash)
+    throw new WorkspaceSaveConflictError(data.error || t('workspace.saveConflict'), data.hash)
   }
   if (!res.ok || data.ok === false) {
-    throw new Error(data.error || `保存失败(${res.status})`)
+    throw new Error(data.error || t('workspace.saveFailedStatus', { status: res.status }))
   }
   return data
 }
