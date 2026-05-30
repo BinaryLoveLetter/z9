@@ -2,29 +2,32 @@ import { Copy, CornerDownLeft, RefreshCw, BookmarkPlus } from 'lucide-react'
 import { useChatStore } from '../../store/chatStore'
 import { useSettingsStore } from '../../store/settingsStore'
 import { readJSONArray, writeJSON } from '../../utils/storage'
+import { useTranslation } from '../../i18n'
 
 interface Props { x: number; y: number; role: string; content: string; onClose: () => void }
 
 export default function MessageContextMenu({ x, y, role, content, onClose }: Props) {
   if (!useSettingsStore.getState().contextMenuEnabled) return null
 
+  const { t } = useTranslation()
+
   const actions = [
-    { icon: Copy, label: '复制', action: () => {
+    { icon: Copy, label: t('message.copy'), action: () => {
       navigator.clipboard.writeText(content)
-      document.dispatchEvent(new CustomEvent('alaric-toast', { detail: '已复制' }))
+      document.dispatchEvent(new CustomEvent('alaric-toast', { detail: t('message.copied') }))
     }},
-    { icon: CornerDownLeft, label: '引用回复', action: () => {
+    { icon: CornerDownLeft, label: t('message.quoteReply'), action: () => {
       useChatStore.getState().setInput(content.split('\n').map((l: string) => '> ' + l).join('\n') + '\n\n')
     }},
-    ...(role === 'user' ? [{ icon: RefreshCw, label: '重新发送', action: () => {
+    ...(role === 'user' ? [{ icon: RefreshCw, label: t('message.resend'), action: () => {
       useChatStore.getState().setInput(content)
       document.dispatchEvent(new CustomEvent('alaric-send-message'))
     }}] : []),
-    { icon: BookmarkPlus, label: '收藏到片段', action: () => {
+    { icon: BookmarkPlus, label: t('message.saveSnippet'), action: () => {
       const snippets = readJSONArray<Record<string, unknown>>('alaric-snippets')
       snippets.unshift({ id: 'snip-' + Date.now(), title: content.slice(0, 40), code: content, language: 'text', tags: [], createdAt: Date.now() })
       writeJSON('alaric-snippets', snippets.slice(0, 100))
-      document.dispatchEvent(new CustomEvent('alaric-toast', { detail: '已收藏' }))
+      document.dispatchEvent(new CustomEvent('alaric-toast', { detail: t('message.saved') }))
     }},
   ]
 

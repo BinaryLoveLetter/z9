@@ -25,8 +25,16 @@ export function getLocale(): Locale {
   return currentLocale
 }
 
-export function t(key: TranslationKey, fallback?: string): string {
-  return messages[currentLocale]?.[key] || messages.zh[key] || fallback || key
+export function t(key: TranslationKey, params?: Record<string, string | number> | string): string {
+  const fallback = typeof params === 'string' ? params : undefined
+  const replacements = typeof params === 'object' ? params : undefined
+  let result = messages[currentLocale]?.[key] || messages.zh[key] || fallback || key
+  if (replacements) {
+    for (const [k, v] of Object.entries(replacements)) {
+      result = result.replace(new RegExp(`\\{${k}\\}`, 'g'), String(v))
+    }
+  }
+  return result
 }
 
 // React hook

@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
 import { Lock } from 'lucide-react'
 import { loginAuthSession } from '../../services/auth'
+import { useTranslation } from '../../i18n'
 
 interface AuthGateProps {
   children: React.ReactNode
 }
 
 export default function AuthGate({ children }: AuthGateProps) {
+  const { t } = useTranslation()
   const [checking, setChecking] = useState(true)
   const [authed, setAuthed] = useState(false)
   const [token, setToken] = useState('')
@@ -38,13 +40,13 @@ export default function AuthGate({ children }: AuthGateProps) {
       setToken('')
       return
     }
-    setError('认证失败，请检查访问 Token')
+    setError(t('auth.failed'))
   }
 
   if (checking) {
     return (
       <div className="flex flex-1 items-center justify-center" style={{ color: 'var(--text2)' }}>
-        正在检查认证状态...
+        {t('auth.checking')}
       </div>
     )
   }
@@ -60,7 +62,7 @@ export default function AuthGate({ children }: AuthGateProps) {
       >
         <div className="mb-4 flex items-center gap-2">
           <Lock size={16} style={{ color: 'var(--accent)' }} />
-          <h1 className="text-sm font-semibold" style={{ color: 'var(--text)' }}>需要访问 Token</h1>
+          <h1 className="text-sm font-semibold" style={{ color: 'var(--text)' }}>{t('auth.required')}</h1>
         </div>
         <input
           autoFocus
@@ -69,7 +71,7 @@ export default function AuthGate({ children }: AuthGateProps) {
           onChange={(e) => setToken(e.target.value)}
           className="mb-3 w-full rounded-md border px-3 py-2 text-sm outline-none"
           style={{ background: 'var(--bg)', borderColor: 'var(--border)', color: 'var(--text)' }}
-          placeholder="输入 ALARIC_API_TOKEN"
+          placeholder={t('auth.tokenPlaceholder')}
         />
         {error && <div className="mb-3 text-xs" style={{ color: 'var(--red)' }}>{error}</div>}
         <button
@@ -77,7 +79,7 @@ export default function AuthGate({ children }: AuthGateProps) {
           className="w-full rounded-md px-3 py-2 text-sm font-medium transition-opacity hover:opacity-90"
           style={{ background: 'var(--accent)', color: '#fff' }}
         >
-          登录
+          {t('auth.login')}
         </button>
       </form>
     </div>

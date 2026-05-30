@@ -1,6 +1,7 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useMemo } from 'react'
 import { BookOpen, Star, Bug, Sparkles, Wrench, FileText, FlaskConical, Lightbulb, ChevronDown, ChevronRight, RefreshCw, Wand2 } from 'lucide-react'
 import { api } from '../../services/api'
+import { useTranslation, type TranslationKey } from '../../i18n'
 import Skeleton from '../common/Skeleton'
 
 interface ChronicleEntry {
@@ -13,34 +14,36 @@ interface ChronicleEntry {
   created_at?: number // Unix timestamp in seconds
 }
 
-const categoryMeta: Record<string, { icon: typeof Bug; label: string; color: string }> = {
-  bug_fix:   { icon: Bug,        label: 'Bug 修复',   color: 'var(--red)' },
-  feature:   { icon: Sparkles,   label: '新功能',     color: 'var(--green)' },
-  refactor:  { icon: Wrench,     label: '重构',       color: 'var(--orange)' },
-  docs:      { icon: FileText,   label: '文档',       color: 'var(--accent)' },
-  test:      { icon: FlaskConical, label: '测试',     color: 'var(--purple)' },
-  insight:   { icon: Lightbulb,  label: '洞察',       color: 'var(--orange)' },
-  pattern:   { icon: Lightbulb,  label: '模式',       color: 'var(--orange)' },
-  preference:{ icon: Star,       label: '偏好',       color: 'var(--accent)' },
-  general:   { icon: BookOpen,   label: '通用',       color: 'var(--text2)' },
+type CategoryMeta = Record<string, { icon: typeof Bug; labelKey: TranslationKey; color: string }>
+
+const categoryMetaDef: CategoryMeta = {
+  bug_fix:   { icon: Bug,        labelKey: 'chronicle.bugFix',    color: 'var(--red)' },
+  feature:   { icon: Sparkles,   labelKey: 'chronicle.feature',   color: 'var(--green)' },
+  refactor:  { icon: Wrench,     labelKey: 'chronicle.refactor',  color: 'var(--orange)' },
+  docs:      { icon: FileText,   labelKey: 'chronicle.docs',      color: 'var(--accent)' },
+  test:      { icon: FlaskConical, labelKey: 'chronicle.test',    color: 'var(--purple)' },
+  insight:   { icon: Lightbulb,  labelKey: 'chronicle.insight',   color: 'var(--orange)' },
+  pattern:   { icon: Lightbulb,  labelKey: 'chronicle.pattern',   color: 'var(--orange)' },
+  preference:{ icon: Star,       labelKey: 'chronicle.preference', color: 'var(--accent)' },
+  general:   { icon: BookOpen,   labelKey: 'chronicle.general',   color: 'var(--text2)' },
 }
 
-function formatDate(ts: number | string | undefined): string {
+function formatDate(ts: number | string | undefined, t: (key: TranslationKey, fallback?: string) => string): string {
   if (!ts) return ''
   const ms = typeof ts === 'string' ? Date.parse(ts) : Number(ts) * 1000
   if (isNaN(ms)) return ''
   const d = new Date(ms)
   const now = new Date()
   const diff = now.getTime() - d.getTime()
-  if (diff < 86400000) return '今天'
-  if (diff < 172800000) return '昨天'
+  if (diff < 86400000) return t('chronicle.today')
+  if (diff < 172800000) return t('chronicle.yesterday')
   return d.toLocaleDateString('zh-CN', { month: 'short', day: 'numeric' })
 }
 
-function groupByDate(entries: ChronicleEntry[]): Map<string, ChronicleEntry[]> {
+function groupByDate(entries: ChronicleEntry[], t: (key: TranslationKey, fallback?: string) => string): Map<string, ChronicleEntry[]> {
   const groups = new Map<string, ChronicleEntry[]>()
   for (const e of entries) {
-    const key = formatDate(e.created_at)
+    const key = formatDate(e.created_at, t)
     const arr = groups.get(key) || []
     arr.push(e)
     groups.set(key, arr)
@@ -49,11 +52,16 @@ function groupByDate(entries: ChronicleEntry[]): Map<string, ChronicleEntry[]> {
 }
 
 export default function ChronicleTab() {
+  const { t } = useTranslation()
   const [entries, setEntries] = useState<ChronicleEntry[]>([])
   const [loading, setLoading] = useState(false)
   const [generating, setGenerating] = useState(false)
   const [filter, setFilter] = useState('')
   const [expanded, setExpanded] = useState<Set<number>>(new Set())
+
+  const categoryMeta = useMemo(() => Object.fromEntries(
+    Object.entries(categoryMetaDef).map(([k, v]) => [k, { ...v, label: t(v.labelKey) }])
+  ), [t])
 
   const loadEntries = useCallback((cat: string) => {
     setLoading(true)
@@ -85,7 +93,7 @@ export default function ChronicleTab() {
   }
 
   const categories = ['', 'bug_fix', 'feature', 'refactor', 'docs', 'test', 'insight', 'preference', 'general']
-  const grouped = groupByDate(entries)
+  const grouped = groupByDate(entries, t)
 
   return (
     <div className="flex flex-col h-full">
@@ -93,7 +101,7 @@ export default function ChronicleTab() {
       <div className="flex items-center justify-between px-2 pt-2 pb-1">
         <div className="flex items-center gap-1.5 text-xs font-medium" style={{ color: 'var(--text)' }}>
           <BookOpen size={13} style={{ color: 'var(--accent)' }} />
-          代码故事线
+          {t('chronicle.title')}
         </div>
         <div className="flex items-center gap-1">
           <button
@@ -101,16 +109,16 @@ export default function ChronicleTab() {
             disabled={generating}
             className="flex items-center gap-1 text-xs px-2 py-0.5 rounded transition-colors"
             style={{ background: 'var(--accent)', color: '#fff', opacity: generating ? 0.6 : 1 }}
-            title="AI 自动生成本次会话的故事摘要"
+            title={t('chronicle.aiHint')}
           >
             <Wand2 size={10} />
-            {generating ? '生成中…' : '生成故事'}
+            {generating ? t('chronicle.generating') : t('chronicle.generate')}
           </button>
           <button
             onClick={() => { loadEntries(filter) }}
             className="p-0.5 rounded transition-colors"
             style={{ color: 'var(--text2)' }}
-            title="刷新"
+            title={t('chronicle.refresh')}
           >
             <RefreshCw size={12} />
           </button>
@@ -128,7 +136,7 @@ export default function ChronicleTab() {
                 background: filter === c ? 'var(--accent)' : 'var(--bg3)',
                 color: filter === c ? '#fff' : 'var(--text2)',
               }}>
-              {c ? (meta?.label || c) : '全部'}
+              {c ? (meta?.label || c) : t('chronicle.all')}
             </button>
           )
         })}
@@ -140,9 +148,8 @@ export default function ChronicleTab() {
         {!loading && entries.length === 0 && (
           <div className="text-xs text-center py-6" style={{ color: 'var(--text2)' }}>
             <BookOpen size={24} className="mx-auto mb-2 opacity-30" />
-            <p>还没有故事记录</p>
-            <p className="opacity-50 mt-1">完成一次对话后，点击「生成故事」</p>
-            <p className="opacity-50">AI 会自动生成代码故事摘要</p>
+            <p>{t('chronicle.empty')}</p>
+            <p className="opacity-50 mt-1">{t('chronicle.emptyHint')}</p>
           </div>
         )}
 
