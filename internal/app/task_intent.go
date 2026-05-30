@@ -152,7 +152,7 @@ func hasQuestion(text string) bool {
 	return false
 }
 
-// isChatMessage 检测是否是聊天消息（问候、闲聊）
+// isChatMessage 检测是否是聊天消息（问候、闲聊、能力询问）
 func isChatMessage(text string) bool {
 	// 问候语
 	greetings := []string{
@@ -166,11 +166,48 @@ func isChatMessage(text string) bool {
 		}
 	}
 
+	// 能力询问（不应该触发任务执行）
+	capabilityQuestions := []string{
+		"你能做什么", "你可以做什么", "你有什么功能", "你擅长什么",
+		"你会什么", "你能帮我什么", "你的能力",
+		"what can you do", "what are you capable of",
+		"how can you help", "what do you do",
+	}
+	for _, q := range capabilityQuestions {
+		if strings.Contains(text, q) {
+			return true
+		}
+	}
+
+	// 简单问题（包含疑问词但没有任务动词）
+	questionWords := []string{"是什么", "什么是", "怎么", "如何", "为什么", "能不能", "可以吗"}
+	hasQuestionWord := false
+	for _, qw := range questionWords {
+		if strings.Contains(text, qw) {
+			hasQuestionWord = true
+			break
+		}
+	}
+	if hasQuestionWord {
+		// 检查是否有明确的任务动词
+		taskVerbs := []string{"帮我", "请", "修复", "添加", "删除", "优化", "创建", "修改", "实现", "写", "改"}
+		hasTaskVerb := false
+		for _, tv := range taskVerbs {
+			if strings.Contains(text, tv) {
+				hasTaskVerb = true
+				break
+			}
+		}
+		if !hasTaskVerb {
+			return true
+		}
+	}
+
 	// 简短闲聊（长度小于10且没有任务关键词）
 	if len([]rune(text)) < 10 {
 		taskKeywords := []string{
 			"帮我", "请", "修复", "添加", "删除", "优化", "创建", "修改", "实现",
-			"写", "改", "做", "弄", "搞", "搞个", "写个", "做个",
+			"写", "改", "弄", "搞", "搞个", "写个",
 			"bug", "fix", "add", "create", "implement", "write",
 		}
 		hasTaskKeyword := false
