@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { ChevronRight, ChevronLeft, Activity, FolderGit2, GitBranch, Target, ClipboardCheck, Bug, Terminal, Zap, Bot, Brain, BookOpen, Plug, DollarSign, Code2 } from 'lucide-react'
+import { ChevronRight, ChevronLeft, Activity, FolderGit2, GitBranch, Target, ClipboardCheck, Bug, Terminal, Zap, Bot, Brain, BookOpen, Plug, DollarSign, Code2, GitFork } from 'lucide-react'
 import { useSettingsStore } from '../../store/settingsStore'
 import RuntimeTab from '../inspector/RuntimeTab'
 import WorkspaceTab from '../inspector/WorkspaceTab'
 import ChangesTab from '../inspector/ChangesTab'
+import GitTab from '../inspector/GitTab'
 import GoalTab from '../inspector/GoalTab'
 import EventsTab from '../inspector/EventsTab'
 import AgentsTab from '../inspector/AgentsTab'
@@ -16,7 +17,7 @@ import CommandsTab from '../inspector/CommandsTab'
 import CostTab from '../inspector/CostTab'
 import SnippetsTab from '../inspector/SnippetsTab'
 
-type InspectorTab = 'runtime' | 'workspace' | 'changes' | 'goal' | 'review' | 'diagnostics' | 'commands' | 'events' | 'agents' | 'memory' | 'mcp' | 'chronicle' | 'cost' | 'snippets'
+type InspectorTab = 'runtime' | 'workspace' | 'changes' | 'git' | 'goal' | 'review' | 'diagnostics' | 'commands' | 'events' | 'agents' | 'memory' | 'mcp' | 'chronicle' | 'cost' | 'snippets'
 
 export default function Inspector() {
   const [activeTab, setActiveTab] = useState<InspectorTab>('runtime')
@@ -32,6 +33,7 @@ export default function Inspector() {
     { id: 'runtime', icon: Activity, label: '运行' },
     { id: 'workspace', icon: FolderGit2, label: '工作区' },
     { id: 'changes', icon: GitBranch, label: '变更' },
+    { id: 'git', icon: GitFork, label: 'Git' },
     { id: 'goal', icon: Target, label: 'Goal' },
     { id: 'review', icon: ClipboardCheck, label: '复盘', gate: settings.digestEnabled },
     { id: 'diagnostics', icon: Bug, label: '诊断', gate: settings.healthReportEnabled },
@@ -93,6 +95,7 @@ export default function Inspector() {
             {activeTab === 'runtime' && <RuntimeTab />}
             {activeTab === 'workspace' && <WorkspaceTab />}
             {activeTab === 'changes' && <ChangesTab />}
+            {activeTab === 'git' && <GitTab />}
             {activeTab === 'goal' && <GoalTab />}
             {activeTab === 'review' && <DigestTab />}
             {activeTab === 'diagnostics' && <HealthTab />}

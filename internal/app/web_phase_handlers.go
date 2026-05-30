@@ -287,6 +287,70 @@ func (s *webServer) handleReviewDiscard(w http.ResponseWriter, r *http.Request) 
 // Git Branch / Commit / PR
 // ============================================================================
 
+func (s *webServer) handleGitStatus(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	workingDir, ok := s.phaseWorkingDir()
+	if !ok {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "app not available"})
+		return
+	}
+	status, err := alaricgit.GetStatus(workingDir)
+	if err != nil {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	json.NewEncoder(w).Encode(map[string]any{"ok": true, "branch": status.Branch, "ahead": status.Ahead, "behind": status.Behind, "dirty": status.Dirty})
+}
+
+func (s *webServer) handleGitBranches(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	workingDir, ok := s.phaseWorkingDir()
+	if !ok {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "app not available"})
+		return
+	}
+	branches, err := alaricgit.ListBranches(workingDir)
+	if err != nil {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	json.NewEncoder(w).Encode(map[string]any{"ok": true, "branches": branches})
+}
+
+func (s *webServer) handleGitLog(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	workingDir, ok := s.phaseWorkingDir()
+	if !ok {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "app not available"})
+		return
+	}
+	limit := 20
+	if v := r.URL.Query().Get("limit"); v != "" {
+		fmt.Sscanf(v, "%d", &limit)
+	}
+	commits, err := alaricgit.GetRecentLog(workingDir, limit)
+	if err != nil {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	json.NewEncoder(w).Encode(map[string]any{"ok": true, "commits": commits})
+}
+
 func (s *webServer) handleGitBranch(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	if r.Method != http.MethodPost {
@@ -294,7 +358,8 @@ func (s *webServer) handleGitBranch(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Name string `json:"name"`
+		Name   string `json:"name"`
+		Action string `json:"action"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "invalid json"})
@@ -310,7 +375,21 @@ func (s *webServer) handleGitBranch(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "app not available"})
 		return
 	}
-	if err := alaricgit.CreateBranch(workingDir, body.Name); err != nil {
+
+	var err error
+	switch body.Action {
+	case "create", "":
+		err = alaricgit.CreateBranch(workingDir, body.Name)
+	case "switch":
+		err = alaricgit.SwitchBranch(workingDir, body.Name)
+	case "delete":
+		err = alaricgit.DeleteBranch(workingDir, body.Name)
+	default:
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "unknown action: " + body.Action})
+		return
+	}
+
+	if err != nil {
 		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
 		return
 	}

@@ -262,6 +262,153 @@ func urlEncode(s string) string {
 }
 
 // ============================================================================
+// Status, Branches, Log
+// ============================================================================
+
+// GitStatus holds the current git status information.
+type GitStatus struct {
+	Branch string `json:"branch"`
+	Ahead  int    `json:"ahead"`
+	Behind int    `json:"behind"`
+	Dirty  bool   `json:"dirty"`
+}
+
+// GetStatus returns the current git status (branch, ahead/behind, dirty).
+func GetStatus(workingDir string) (*GitStatus, error) {
+	branch, err := CurrentBranch(workingDir)
+	if err != nil {
+		return nil, err
+	}
+
+	status := &GitStatus{Branch: branch}
+
+	// Check ahead/behind
+	cmd := exec.Command("git", "rev-list", "--left-right", "--count", "HEAD...@{upstream}")
+	cmd.Dir = workingDir
+	out, err := cmd.CombinedOutput()
+	if err == nil {
+		parts := strings.Fields(strings.TrimSpace(string(out)))
+		if len(parts) == 2 {
+			fmt.Sscanf(parts[0], "%d", &status.Ahead)
+			fmt.Sscanf(parts[1], "%d", &status.Behind)
+		}
+	}
+
+	// Check dirty
+	hasChanges, _ := HasUnstagedChanges(workingDir)
+	hasStaged, _ := HasStagedChanges(workingDir)
+	status.Dirty = hasChanges || hasStaged
+
+	return status, nil
+}
+
+// BranchInfo holds information about a git branch.
+type BranchInfo struct {
+	Name    string `json:"name"`
+	Current bool   `json:"current"`
+	Remote  string `json:"remote,omitempty"`
+}
+
+// ListBranches returns all local branches.
+func ListBranches(workingDir string) ([]BranchInfo, error) {
+	cmd := exec.Command("git", "branch", "-v", "--no-abbrev")
+	cmd.Dir = workingDir
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		return nil, fmt.Errorf("list branches: %w", err)
+	}
+
+	var branches []BranchInfo
+	for _, line := range strings.Split(string(out), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+
+		isCurrent := strings.HasPrefix(line, "* ")
+		if isCurrent {
+			line = strings.TrimPrefix(line, "* ")
+		}
+
+		parts := strings.Fields(line)
+		if len(parts) >= 2 {
+			branches = append(branches, BranchInfo{
+				Name:    parts[0],
+				Current: isCurrent,
+			})
+		}
+	}
+
+	return branches, nil
+}
+
+// CommitInfo holds information about a single commit.
+type CommitInfo struct {
+	Hash    string `json:"hash"`
+	Message string `json:"message"`
+	Author  string `json:"author"`
+	Date    string `json:"date"`
+}
+
+// GetRecentLog returns the last N commits.
+func GetRecentLog(workingDir string, n int) ([]CommitInfo, error) {
+	if n <= 0 {
+		n = 20
+	}
+	cmd := exec.Command("git", "log", fmt.Sprintf("-%d", n), "--format=%H|%s|%an|%aI")
+	cmd.Dir = workingDir
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		return nil, fmt.Errorf("git log: %w", err)
+	}
+
+	var commits []CommitInfo
+	for _, line := range strings.Split(string(out), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		parts := strings.SplitN(line, "|", 4)
+		if len(parts) >= 4 {
+			commits = append(commits, CommitInfo{
+				Hash:    parts[0],
+				Message: parts[1],
+				Author:  parts[2],
+				Date:    parts[3],
+			})
+		}
+	}
+
+	return commits, nil
+}
+
+// SwitchBranch switches to an existing branch.
+func SwitchBranch(workingDir, name string) error {
+	if workingDir == "" || name == "" {
+		return fmt.Errorf("workingDir and name required")
+	}
+	cmd := exec.Command("git", "checkout", name)
+	cmd.Dir = workingDir
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("switch branch: %w\n%s", err, string(out))
+	}
+	return nil
+}
+
+// DeleteBranch deletes a local branch.
+func DeleteBranch(workingDir, name string) error {
+	if workingDir == "" || name == "" {
+		return fmt.Errorf("workingDir and name required")
+	}
+	cmd := exec.Command("git", "branch", "-d", name)
+	cmd.Dir = workingDir
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("delete branch: %w\n%s", err, string(out))
+	}
+	return nil
+}
+
+// ============================================================================
 // Diff / Status helpers
 // ============================================================================
 
