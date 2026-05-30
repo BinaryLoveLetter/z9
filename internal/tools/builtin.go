@@ -107,6 +107,8 @@ func BuiltinTools(workingDir string) []Tool {
 		NewXSSDetectionTool(workingDir),
 		NewPathTraversalTool(workingDir),
 		NewCommandInjectionTool(workingDir),
+		// 依赖漏洞检测工具
+		NewDependencyVulnTool(workingDir),
 	}
 }
 

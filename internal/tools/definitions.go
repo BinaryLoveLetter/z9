@@ -925,6 +925,20 @@ Important:
 - Analyzes command patterns
 - Returns vulnerability details
 - Provides fix suggestions`,
+
+	// 依赖漏洞检测工具
+	"dependency_vuln": `Detect dependency vulnerabilities.
+
+Use this tool to:
+- Scan dependency files
+- Check known vulnerabilities
+- Find outdated packages
+- Provide upgrade suggestions
+
+Important:
+- Supports multiple package managers
+- Returns vulnerability details
+- Provides fix versions`,
 }
 
 // GetToolDescription 获取工具的详细描述
