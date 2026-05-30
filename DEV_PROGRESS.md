@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-30。
-- 当前阶段：v0.4.0 已发布，前端单元测试搭建完成。
-- 最新完成：Vitest 框架搭建 + 4 个测试套件（shortcuts 16 + runDetailsData 19 + streamEvents 20 + chatStore 17 = 72 个测试）。
-- 最新模块化提交：f188304 fix: remove unused normalizeKey import in shortcuts test。
-- 当前剩余：阶段三 UX 深度打磨待执行。
-- 下一步建议：UX 打磨（undo send、代码块行号、消息搜索、输入历史）。
+- 当前阶段：v0.4.0 已发布，阶段二+三完成。
+- 最新完成：UX 打磨——undo send、输入历史、代码块行号、消息搜索。
+- 最新模块化提交：d773f8b feat: message search in chat history。
+- 当前剩余：无已规划未完成任务。
+- 下一步建议：新功能开发或发布 v0.4.1。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -51,6 +51,26 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-30 - UX 深度打磨
+#### Completed
+- **Undo send**：发送消息后 Toast 出现"撤回"按钮（5 秒），点击调用 `recallLastUserMessage()` 恢复输入并停止运行状态。
+- **输入历史**：chatStore 新增 `inputHistory`/`historyIndex`，发送时 push，↑ 浏览上一条（光标在顶部或输入为空时），↓ 浏览下一条，最多 50 条去重。
+- **代码块行号**：MarkdownRenderer 的 CodeBlock 组件，3 行以上代码块左侧显示行号，不可选中，半透明。
+- **消息搜索**：MessageList 顶部搜索图标，点击展开搜索框，按内容过滤消息（不区分大小写），显示匹配数量，仅在消息 >5 条时可见。
+
+#### Verification
+- `npm test` — 72/72 PASS
+- `npm run lint` — 0 errors, 15 warnings（pre-existing）
+- `npm run build` — clean
+- `npm run smoke:task-lifecycle` — ok
+- `npm run smoke:run-details` — ok
+
+#### Current position
+- 阶段二+三全部完成。无已规划未完成任务。
+
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-05-30 - 前端单元测试搭建
 #### Completed
