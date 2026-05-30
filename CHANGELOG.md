@@ -1,6 +1,29 @@
-# Changelog
+# 更新日志
 
-All notable changes to Alaric will be documented in this file.
+本文件记录 Alaric 的所有重要变更。
+
+## [0.9.1] - 2026-05-31
+
+### 测试改进
+- **覆盖率提升**:
+  - tools: 54.6% → 58.4%
+  - provider: 50.7% → 51.9%
+  - git: 7.4% → 9.3%
+
+- **新增测试**:
+  - PatchTool 执行/路径逃逸/文件不存在
+  - getFloat/int 多类型测试（float64/int/int64/string/缺失）
+  - truncateStr/GetToolDescription 测试
+  - classifyGHPRViewError/firstStringField 测试
+  - mustParseJSON/handleError 测试
+  - ReadTool/WriteTool/EditTool 完整测试
+  - FormatCodeTool/LintCheckTool/detectLanguage 测试
+  - TodoTool.updateTask 测试
+  - detectProjectLanguage 测试
+
+### 工程改进
+- 添加 CLAUDE.md 项目指令文件
+- CI 新增 integration-test job（Chromium 浏览器集成测试）
 
 ## [0.9.0] - 2026-05-31
 
