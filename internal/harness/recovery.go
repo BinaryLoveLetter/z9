@@ -7,31 +7,49 @@ import (
 
 // ============================================================================
 // 恢复路径 — 处理各种错误并尝试恢复
+// 参考: Claude Code 恢复链: collapse → compact → escalation
+// 参考: Codex 结构化错误码分类
 // ============================================================================
 
 // attemptRecovery 尝试错误恢复
-// 参考: Claude Code 恢复链: collapse → compact → escalation
 func (h *Harness) attemptRecovery(ctx context.Context, originalErr error) error {
 	errMsg := originalErr.Error()
 
-	// 1. 上下文过长 — 尝试压缩
-	if isContextOverflow(errMsg) {
+	// Classify error using structured error codes
+	// Priority: HTTP status code > error type > string matching
+	errCode := classifyError(0, errMsg) // TODO: pass actual HTTP status code
+
+	switch errCode {
+	case ErrContextOverflow:
 		return h.reactiveCompact(ctx)
-	}
 
-	// 2. 输出 Token 超限 — 逐步提升限制
-	if isOutputTokenLimit(errMsg) {
+	case ErrTokenLimit:
 		return h.escalateOutputTokens()
-	}
 
-	// 3. 取消 — 保存当前状态并返回
-	if isCancellation(errMsg) {
+	case ErrRateLimit:
+		// Rate limit errors are transient, will be retried by provider
+		return originalErr
+
+	case ErrTimeout:
+		// Timeout errors may be retried
+		return originalErr
+
+	case ErrCancellation:
 		h.state.Transition = TransitionAborted
 		return originalErr
-	}
 
-	// 4. 不可恢复的错误
-	return originalErr
+	case ErrNetworkError:
+		// Network errors may be retried
+		return originalErr
+
+	case ErrAuthError:
+		// Auth errors cannot be recovered
+		return originalErr
+
+	default:
+		// Unknown errors cannot be recovered
+		return originalErr
+	}
 }
 
 // reactiveCompact 响应式压缩
