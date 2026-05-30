@@ -57,6 +57,8 @@ func (s *webServer) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/git/log", s.handleGitLog)
 	mux.HandleFunc("/api/git/branch", s.handleGitBranch)
 	mux.HandleFunc("/api/git/commit", s.handleGitCommit)
+	mux.HandleFunc("/api/git/push", s.handleGitPush)
+	mux.HandleFunc("/api/git/pull", s.handleGitPull)
 	mux.HandleFunc("/api/git/pr", s.handleGitPR)
 	mux.HandleFunc("/api/github/status", s.handleGitHubStatus)
 	mux.HandleFunc("/api/github/checks", s.handleGitHubChecks)

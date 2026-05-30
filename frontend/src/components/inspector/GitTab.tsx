@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
-import { GitBranch, GitCommit, GitFork, History, RefreshCw, Plus, Trash2, ChevronDown, ChevronRight } from 'lucide-react'
+import { GitBranch, GitCommit, GitFork, History, RefreshCw, Plus, Trash2, ChevronDown, ChevronRight, Upload, Download, ExternalLink } from 'lucide-react'
 import { api } from '../../services/api'
 import { useTranslation } from '../../i18n'
 import Skeleton from '../common/Skeleton'
@@ -35,6 +35,13 @@ export default function GitTab() {
   const [showNewBranch, setShowNewBranch] = useState(false)
   const [commitMessage, setCommitMessage] = useState('')
   const [committing, setCommitting] = useState(false)
+  const [pushing, setPushing] = useState(false)
+  const [pulling, setPulling] = useState(false)
+  const [showPRModal, setShowPRModal] = useState(false)
+  const [prTitle, setPrTitle] = useState('')
+  const [prBody, setPrBody] = useState('')
+  const [prURL, setPrURL] = useState('')
+  const [creatingPR, setCreatingPR] = useState(false)
 
   const loadGitData = useCallback(async () => {
     setLoading(true)
@@ -114,6 +121,50 @@ export default function GitTab() {
     }
   }
 
+  const handlePush = async () => {
+    if (!confirm(t('git.confirmPush', 'Push current branch to remote?'))) return
+    setPushing(true)
+    try {
+      await api.post('/git/push', {})
+      loadGitData()
+    } catch (err) {
+      console.error('Push failed:', err)
+    } finally {
+      setPushing(false)
+    }
+  }
+
+  const handlePull = async () => {
+    if (!confirm(t('git.confirmPull', 'Pull latest changes from remote?'))) return
+    setPulling(true)
+    try {
+      await api.post('/git/pull', {})
+      loadGitData()
+    } catch (err) {
+      console.error('Pull failed:', err)
+    } finally {
+      setPulling(false)
+    }
+  }
+
+  const handleCreatePR = async () => {
+    if (!prTitle.trim()) return
+    setCreatingPR(true)
+    try {
+      const data = await api.post<{ url?: string }>('/git/pr', { title: prTitle, body: prBody })
+      if (data.url) {
+        setPrURL(data.url)
+        setShowPRModal(false)
+        setPrTitle('')
+        setPrBody('')
+      }
+    } catch (err) {
+      console.error('Create PR failed:', err)
+    } finally {
+      setCreatingPR(false)
+    }
+  }
+
   return (
     <div className="flex flex-col h-full">
       {/* Header */}
@@ -122,15 +173,35 @@ export default function GitTab() {
           <GitBranch size={13} style={{ color: 'var(--accent)' }} />
           {t('git.title', 'Git')}
         </div>
-        <button
-          onClick={loadGitData}
-          disabled={loading}
-          className="p-0.5 rounded transition-colors"
-          style={{ color: 'var(--text2)' }}
-          title={t('git.refresh', 'Refresh')}
-        >
-          <RefreshCw size={12} className={loading ? 'animate-spin' : ''} />
-        </button>
+        <div className="flex items-center gap-1">
+          <button
+            onClick={handlePull}
+            disabled={pulling || loading}
+            className="p-0.5 rounded transition-colors hover:opacity-80"
+            style={{ color: 'var(--text2)' }}
+            title={t('git.pull', 'Pull')}
+          >
+            <Download size={12} className={pulling ? 'animate-spin' : ''} />
+          </button>
+          <button
+            onClick={handlePush}
+            disabled={pushing || loading}
+            className="p-0.5 rounded transition-colors hover:opacity-80"
+            style={{ color: 'var(--text2)' }}
+            title={t('git.push', 'Push')}
+          >
+            <Upload size={12} className={pushing ? 'animate-spin' : ''} />
+          </button>
+          <button
+            onClick={loadGitData}
+            disabled={loading}
+            className="p-0.5 rounded transition-colors"
+            style={{ color: 'var(--text2)' }}
+            title={t('git.refresh', 'Refresh')}
+          >
+            <RefreshCw size={12} className={loading ? 'animate-spin' : ''} />
+          </button>
+        </div>
       </div>
 
       {/* Section tabs */}
@@ -208,6 +279,38 @@ export default function GitTab() {
                     {committing ? '...' : t('git.commit', 'Commit')}
                   </button>
                 </div>
+              </div>
+            )}
+
+            {/* Create PR */}
+            {!status.dirty && (
+              <div className="rounded-lg p-2.5" style={{ background: 'var(--bg3)' }}>
+                <button
+                  onClick={() => setShowPRModal(true)}
+                  className="w-full flex items-center justify-center gap-1.5 py-2 rounded text-xs transition-opacity hover:opacity-80"
+                  style={{ background: 'var(--accent)', color: '#fff' }}
+                >
+                  <ExternalLink size={12} />
+                  {t('git.createPR', 'Create Pull Request')}
+                </button>
+              </div>
+            )}
+
+            {/* PR URL display */}
+            {prURL && (
+              <div className="rounded-lg p-2.5" style={{ background: 'var(--bg3)' }}>
+                <div className="text-xs font-medium mb-1" style={{ color: 'var(--text)' }}>
+                  {t('git.prCreated', 'PR Created')}
+                </div>
+                <a
+                  href={prURL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-xs break-all hover:underline"
+                  style={{ color: 'var(--accent)' }}
+                >
+                  {prURL}
+                </a>
               </div>
             )}
           </div>
@@ -331,6 +434,62 @@ export default function GitTab() {
           </div>
         )}
       </div>
+
+      {/* PR Modal */}
+      {showPRModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center" style={{ background: 'rgba(0,0,0,0.5)' }}>
+          <div className="rounded-lg p-4 w-96 max-w-[90vw]" style={{ background: 'var(--bg2)', border: '1px solid var(--border)' }}>
+            <div className="text-sm font-medium mb-3" style={{ color: 'var(--text)' }}>
+              {t('git.createPR', 'Create Pull Request')}
+            </div>
+            <div className="space-y-3">
+              <div>
+                <label className="text-xs mb-1 block" style={{ color: 'var(--text2)' }}>
+                  {t('git.prTitle', 'Title')}
+                </label>
+                <input
+                  type="text"
+                  value={prTitle}
+                  onChange={(e) => setPrTitle(e.target.value)}
+                  placeholder={t('git.prTitlePlaceholder', 'PR title...')}
+                  className="w-full px-2 py-1.5 rounded text-xs"
+                  style={{ background: 'var(--bg)', color: 'var(--text)', border: '1px solid var(--border)' }}
+                />
+              </div>
+              <div>
+                <label className="text-xs mb-1 block" style={{ color: 'var(--text2)' }}>
+                  {t('git.prDescription', 'Description')}
+                </label>
+                <textarea
+                  value={prBody}
+                  onChange={(e) => setPrBody(e.target.value)}
+                  placeholder={t('git.prDescriptionPlaceholder', 'Describe your changes...')}
+                  rows={4}
+                  className="w-full px-2 py-1.5 rounded text-xs resize-none"
+                  style={{ background: 'var(--bg)', color: 'var(--text)', border: '1px solid var(--border)' }}
+                />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 mt-4">
+              <button
+                onClick={() => { setShowPRModal(false); setPrTitle(''); setPrBody('') }}
+                className="px-3 py-1.5 rounded text-xs transition-opacity hover:opacity-80"
+                style={{ background: 'var(--bg)', color: 'var(--text2)' }}
+              >
+                {t('git.cancel', 'Cancel')}
+              </button>
+              <button
+                onClick={handleCreatePR}
+                disabled={creatingPR || !prTitle.trim()}
+                className="px-3 py-1.5 rounded text-xs transition-opacity hover:opacity-80 disabled:opacity-40"
+                style={{ background: 'var(--accent)', color: '#fff' }}
+              >
+                {creatingPR ? '...' : t('git.create', 'Create')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

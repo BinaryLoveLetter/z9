@@ -427,6 +427,49 @@ func (s *webServer) handleGitCommit(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(map[string]any{"ok": true, "branch": branch})
 }
 
+func (s *webServer) handleGitPush(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	workingDir, ok := s.phaseWorkingDir()
+	if !ok {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "app not available"})
+		return
+	}
+	if err := alaricgit.Push(workingDir, ""); err != nil {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
+		return
+	}
+	branch, _ := alaricgit.CurrentBranch(workingDir)
+	json.NewEncoder(w).Encode(map[string]any{"ok": true, "branch": branch})
+}
+
+func (s *webServer) handleGitPull(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", "application/json")
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	workingDir, ok := s.phaseWorkingDir()
+	if !ok {
+		w.WriteHeader(http.StatusServiceUnavailable)
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "app not available"})
+		return
+	}
+	cmd := exec.Command("git", "pull")
+	cmd.Dir = workingDir
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": string(out)})
+		return
+	}
+	branch, _ := alaricgit.CurrentBranch(workingDir)
+	json.NewEncoder(w).Encode(map[string]any{"ok": true, "branch": branch})
+}
+
 func (s *webServer) handleGitHubStatus(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	if r.Method != http.MethodGet {

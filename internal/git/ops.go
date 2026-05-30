@@ -143,6 +143,21 @@ func Push(workingDir, remote string) error {
 	return nil
 }
 
+// Pull pulls the latest changes from the remote.
+// If remote is empty, defaults to "origin".
+func Pull(workingDir, remote string) error {
+	if remote == "" {
+		remote = "origin"
+	}
+	cmd := exec.Command("git", "pull", remote)
+	cmd.Dir = workingDir
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		return fmt.Errorf("pull failed: %w\n%s", err, string(out))
+	}
+	return nil
+}
+
 // ============================================================================
 // PR operations
 // ============================================================================
