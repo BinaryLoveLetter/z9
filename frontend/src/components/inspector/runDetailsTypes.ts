@@ -84,7 +84,7 @@ export interface BlockedReasonGroup {
   items: string[]
 }
 
-export type EvidenceTabId = 'timeline' | 'files' | 'diff'
+export type EvidenceTabId = 'timeline' | 'files' | 'diff' | 'duration'
 
 export interface CloudRunnerAuditData {
   status?: string

@@ -7,6 +7,8 @@ import {
   remainingText,
   timelineItemTitle,
   timelineKindLabel,
+  computeDurationSteps,
+  formatDuration,
 } from './runDetailsHelpers'
 import type {
   EvidenceTabId,
@@ -68,6 +70,10 @@ export function RunEvidenceTabs({ timeline, files, diff, t }: { timeline: RunTim
             <div style={{ color: 'var(--text2)' }}>{remainingText(timeline.length - 6, 'events.moreTimeline', t)}</div>
           )}
         </div>
+      )}
+
+      {activeEvidenceTab === 'duration' && timeline.length > 1 && (
+        <DurationChart timeline={timeline} t={t} />
       )}
 
       {activeEvidenceTab === 'files' && files.length > 0 && (
@@ -147,6 +153,39 @@ export function RunEvidenceTabs({ timeline, files, diff, t }: { timeline: RunTim
           )}
         </div>
       )}
+    </div>
+  )
+}
+
+function DurationChart({ timeline, t }: { timeline: RunTimelineItem[]; t: Translate }) {
+  const steps = computeDurationSteps(timeline)
+  const totalMs = steps.reduce((sum, s) => sum + s.durationMs, 0)
+
+  return (
+    <div className="space-y-1">
+      <div className="flex items-center justify-between px-1.5 py-1 rounded" style={{ background: 'var(--bg)' }}>
+        <span style={{ color: 'var(--text2)', fontSize: '10px' }}>{t('events.duration.total')}</span>
+        <span className="font-mono" style={{ color: 'var(--text)', fontSize: '10px' }}>{formatDuration(totalMs)}</span>
+      </div>
+      {steps.map((step, i) => (
+        <div key={`${step.kind}-${i}`} className="rounded px-1.5 py-1 space-y-0.5" style={{ background: 'var(--bg)' }}>
+          <div className="flex items-center justify-between gap-2">
+            <span className="truncate flex-1" style={{ color: 'var(--text)', fontSize: '10px' }}>{step.label}</span>
+            <span className="shrink-0 font-mono" style={{ color: 'var(--text2)', fontSize: '10px' }}>{formatDuration(step.durationMs)}</span>
+            <span className="shrink-0" style={{ color: 'var(--text2)', fontSize: '9px', opacity: 0.6 }}>{step.percent}%</span>
+          </div>
+          <div className="h-1 rounded-full overflow-hidden" style={{ background: 'var(--bg2)' }}>
+            <div
+              className="h-full rounded-full transition-all"
+              style={{
+                width: `${Math.max(step.percent, 2)}%`,
+                background: statusColor(step.status),
+                minWidth: '2px',
+              }}
+            />
+          </div>
+        </div>
+      ))}
     </div>
   )
 }

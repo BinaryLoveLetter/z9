@@ -59,6 +59,7 @@ export function booleanText(value: boolean, t: Translate) {
 export function evidenceTabOptions(timeline: RunTimelineItem[], files: RunDiffSummaryFile[], diff: RunUnifiedDiffFile[], t: Translate) {
   const options: Array<{ id: EvidenceTabId; label: string }> = []
   if (timeline.length > 0) options.push({ id: 'timeline', label: t('events.timeline') })
+  if (timeline.length > 1) options.push({ id: 'duration', label: t('events.duration') })
   if (files.length > 0) options.push({ id: 'files', label: t('events.files') })
   if (diff.length > 0) options.push({ id: 'diff', label: t('events.unifiedDiff') })
   return options
@@ -350,6 +351,48 @@ function deliveryNextAction(reportStatus: string | undefined, validationStatus: 
   if (validation === 'not_run' || validation === 'skipped') return t('events.deliveryNextValidationMissing')
   if (report && report !== 'done') return t('events.deliveryNextRerun')
   return t('events.deliveryNextReview')
+}
+
+export interface DurationStep {
+  label: string
+  durationMs: number
+  percent: number
+  kind: string
+  status: string
+}
+
+export function computeDurationSteps(timeline: RunTimelineItem[]): DurationStep[] {
+  if (timeline.length < 2) return []
+  const steps: DurationStep[] = []
+  for (let i = 1; i < timeline.length; i++) {
+    const prev = timeline[i - 1]
+    const curr = timeline[i]
+    const prevTs = prev.timestamp_ms || 0
+    const currTs = curr.timestamp_ms || 0
+    const durationMs = currTs > prevTs ? currTs - prevTs : 0
+    steps.push({
+      label: timelineItemTitle(prev) || prev.kind || `Step ${i}`,
+      durationMs,
+      percent: 0,
+      kind: prev.kind || '',
+      status: prev.status || prev.test_status || '',
+    })
+  }
+  const totalMs = steps.reduce((sum, s) => sum + s.durationMs, 0)
+  if (totalMs > 0) {
+    for (const step of steps) {
+      step.percent = Math.round((step.durationMs / totalMs) * 100)
+    }
+  }
+  return steps
+}
+
+export function formatDuration(ms: number): string {
+  if (ms < 1000) return `${ms}ms`
+  if (ms < 60000) return `${(ms / 1000).toFixed(1)}s`
+  const min = Math.floor(ms / 60000)
+  const sec = Math.round((ms % 60000) / 1000)
+  return `${min}m ${sec}s`
 }
 
 function compactStrings(values: string[]) {
