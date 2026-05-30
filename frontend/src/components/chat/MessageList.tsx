@@ -175,21 +175,23 @@ function MessageBlock({ msg }: { msg: ChatMessage }) {
   const isAssistant = msg.role === 'assistant'
 
   return (
-    <div className={`flex gap-3 animate-fade-in group ${isUser ? 'justify-end' : ''}`}
+    <div className={`flex gap-3 animate-fade-in group ${isUser ? 'flex-row-reverse' : ''}`}
       onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)} onContextMenu={onContextMenu}>
-      {/* Assistant avatar */}
-      {!isUser && (
-        <div className="shrink-0 mt-0.5">
-          {isAssistant && msg.isStreaming ? (
-            <div style={{ width: 26, height: 26 }}><MascotAvatar active size={26} /></div>
-          ) : (
-            <div className="w-7 h-7 rounded-full flex items-center justify-center"
-              style={{ background: isError ? 'var(--red)' : 'var(--purple)' }}>
-              {isError ? <AlertCircle size={14} color="#fff" /> : <Bot size={14} color="#fff" />}
-            </div>
-          )}
-        </div>
-      )}
+      {/* Avatar */}
+      <div className="shrink-0 mt-0.5">
+        {isUser ? (
+          <div className="w-7 h-7 rounded-full flex items-center justify-center" style={{ background: 'var(--accent)' }}>
+            <User size={14} color="#fff" />
+          </div>
+        ) : isAssistant && msg.isStreaming ? (
+          <div style={{ width: 26, height: 26 }}><MascotAvatar active size={26} /></div>
+        ) : (
+          <div className="w-7 h-7 rounded-full flex items-center justify-center"
+            style={{ background: isError ? 'var(--red)' : 'var(--purple)' }}>
+            {isError ? <AlertCircle size={14} color="#fff" /> : <Bot size={14} color="#fff" />}
+          </div>
+        )}
+      </div>
       <div className={`min-w-0 ${isUser ? 'max-w-[75%]' : 'flex-1 max-w-[85%]'}`}>
         {/* Role label */}
         <div className="flex items-center gap-2 mb-0.5">
