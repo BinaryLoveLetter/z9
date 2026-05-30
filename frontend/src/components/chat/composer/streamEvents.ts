@@ -244,14 +244,17 @@ export function createStreamEventHandler({ addMessage, setStreaming, setRunning,
   let streamingContent = ''
 
   const finalizeStreamingAssistant = (fallback = ' ') => {
-    const msgs = useChatStore.getState().messages
-    for (let i = msgs.length - 1; i >= 0; i--) {
-      if (msgs[i].role === 'assistant' && msgs[i].isStreaming) {
-        msgs[i] = { ...msgs[i], content: streamingContent || fallback, isStreaming: false }
-        useChatStore.setState({ messages: msgs })
-        break
+    // Use functional update to ensure React detects the change
+    useChatStore.setState((state) => {
+      const msgs = state.messages
+      for (let i = msgs.length - 1; i >= 0; i--) {
+        if (msgs[i].role === 'assistant' && msgs[i].isStreaming) {
+          const updated = { ...msgs[i], content: streamingContent || fallback, isStreaming: false }
+          return { messages: [...msgs.slice(0, i), updated, ...msgs.slice(i + 1)] }
+        }
       }
-    }
+      return state
+    })
   }
 
   const finish = () => {
@@ -266,14 +269,18 @@ export function createStreamEventHandler({ addMessage, setStreaming, setRunning,
         const deltaText = (payload.text || payload.delta || '') as string
         if (deltaText) {
           streamingContent += deltaText
-          const dlMsgs = useChatStore.getState().messages
-          for (let i = dlMsgs.length - 1; i >= 0; i--) {
-            if (dlMsgs[i].role === 'assistant' && dlMsgs[i].isStreaming) {
-              dlMsgs[i] = { ...dlMsgs[i], content: dlMsgs[i].content + deltaText }
-              useChatStore.setState({ messages: dlMsgs })
-              break
+          // Use functional update to ensure React detects the change
+          // Reference: Codex StreamCore pattern - create new array reference
+          useChatStore.setState((state) => {
+            const msgs = state.messages
+            for (let i = msgs.length - 1; i >= 0; i--) {
+              if (msgs[i].role === 'assistant' && msgs[i].isStreaming) {
+                const updated = { ...msgs[i], content: msgs[i].content + deltaText }
+                return { messages: [...msgs.slice(0, i), updated, ...msgs.slice(i + 1)] }
+              }
             }
-          }
+            return state
+          })
         }
         break
       }
