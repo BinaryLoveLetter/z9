@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-30。
-- 当前阶段：v0.4.0 已发布，会话级模型绑定已完成。
-- 最新完成：session-level model selector——Header 下拉选择器、sidebar 模型标签、POST /api/session/model、DB migration。
-- 最新模块化提交：aac2277 feat: session-level model selector UI。
-- 当前剩余：无已规划未完成任务。
-- 下一步建议：新功能开发或发布 v0.4.1。
+- 当前阶段：前端单元测试补充中（102 个测试，7 个套件）。
+- 最新完成：sessionStore 13 个 + session types 5 个 + settingsStore 12 个测试。
+- 最新模块化提交：d8fdfae test: add settingsStore unit tests。
+- 当前剩余：继续补充前端测试覆盖。
+- 下一步建议：继续补测试或发布新版本。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -51,6 +51,26 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-30 - 前端单元测试补充（第二轮）
+#### Completed
+- 新增 3 个测试套件，共 30 个测试：
+  - `sessionStore.test.ts`（13 个）：addSession 顺序、setSessions 替换与 currentSessionId 保留、setCurrentSession 清除聊天和运行状态、rememberCurrentSession 无副作用、updateSession 字段更新。
+  - `session.test.ts`（5 个）：toSession 字段映射、缺失字段默认值、null 处理、数值转换。
+  - `settingsStore.test.ts`（12 个）：theme 切换、布局 toggles、mobile 互斥、sidebar tab、偏好设置。
+- 前端测试总计：102 个，7 个套件。
+
+#### Verification
+- `npm test` — 102/102 PASS
+- `npm run lint` — 0 errors, 19 warnings
+- `npm run smoke:task-lifecycle` — ok
+- `npm run smoke:run-details` — ok
+
+#### Current position
+- 前端有 102 个单元测试覆盖 7 个模块。继续补充。
+
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-05-30 - 会话级模型绑定
 #### Completed
