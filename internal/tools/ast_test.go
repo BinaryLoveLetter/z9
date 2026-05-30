@@ -2,6 +2,7 @@ package tools
 
 import (
 	"context"
+	"go/ast"
 	"os"
 	"path/filepath"
 	"strings"
@@ -111,5 +112,43 @@ func writeGoFile(t *testing.T, dir, name, content string) {
 	path := filepath.Join(dir, name)
 	if err := os.WriteFile(path, []byte(content), 0644); err != nil {
 		t.Fatalf("write file: %v", err)
+	}
+}
+
+// ============================================================================
+// formatReceiver Tests
+// ============================================================================
+
+func TestFormatReceiver_Ident(t *testing.T) {
+	expr := &ast.Ident{Name: "MyStruct"}
+	result := formatReceiver(expr)
+	if result != "MyStruct" {
+		t.Errorf("expected 'MyStruct', got %q", result)
+	}
+}
+
+func TestFormatReceiver_StarExpr(t *testing.T) {
+	expr := &ast.StarExpr{X: &ast.Ident{Name: "MyStruct"}}
+	result := formatReceiver(expr)
+	if result != "*MyStruct" {
+		t.Errorf("expected '*MyStruct', got %q", result)
+	}
+}
+
+func TestFormatReceiver_DoublePointer(t *testing.T) {
+	expr := &ast.StarExpr{
+		X: &ast.StarExpr{X: &ast.Ident{Name: "MyStruct"}},
+	}
+	result := formatReceiver(expr)
+	if result != "**MyStruct" {
+		t.Errorf("expected '**MyStruct', got %q", result)
+	}
+}
+
+func TestFormatReceiver_UnknownType(t *testing.T) {
+	expr := &ast.ArrayType{Elt: &ast.Ident{Name: "int"}}
+	result := formatReceiver(expr)
+	if result == "" {
+		t.Error("expected non-empty result for unknown type")
 	}
 }

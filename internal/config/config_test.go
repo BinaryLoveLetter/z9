@@ -354,3 +354,55 @@ func TestLoadProjectSkillRootsMissingFile(t *testing.T) {
 		t.Fatal("expected missing .alaric.toml error")
 	}
 }
+
+// ============================================================================
+// parseContextWindow Tests
+// ============================================================================
+
+func TestParseContextWindow_Empty(t *testing.T) {
+	if v := parseContextWindow(""); v != 0 {
+		t.Errorf("expected 0, got %d", v)
+	}
+	if v := parseContextWindow("  "); v != 0 {
+		t.Errorf("expected 0 for whitespace, got %d", v)
+	}
+}
+
+func TestParseContextWindow_PlainNumber(t *testing.T) {
+	if v := parseContextWindow("1048576"); v != 1048576 {
+		t.Errorf("expected 1048576, got %d", v)
+	}
+}
+
+func TestParseContextWindow_Megabytes(t *testing.T) {
+	if v := parseContextWindow("1M"); v != 1048576 {
+		t.Errorf("expected 1048576, got %d", v)
+	}
+	if v := parseContextWindow("2m"); v != 2097152 {
+		t.Errorf("expected 2097152, got %d", v)
+	}
+}
+
+func TestParseContextWindow_Kilobytes(t *testing.T) {
+	if v := parseContextWindow("200K"); v != 204800 {
+		t.Errorf("expected 204800, got %d", v)
+	}
+	if v := parseContextWindow("100k"); v != 102400 {
+		t.Errorf("expected 102400, got %d", v)
+	}
+}
+
+func TestParseContextWindow_Invalid(t *testing.T) {
+	if v := parseContextWindow("abc"); v != 0 {
+		t.Errorf("expected 0 for invalid input, got %d", v)
+	}
+	if v := parseContextWindow("1.5M"); v != 0 {
+		t.Errorf("expected 0 for float, got %d", v)
+	}
+}
+
+func TestParseContextWindow_WithSpaces(t *testing.T) {
+	if v := parseContextWindow("  1M  "); v != 1048576 {
+		t.Errorf("expected 1048576, got %d", v)
+	}
+}
