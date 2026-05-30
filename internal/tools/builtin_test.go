@@ -267,3 +267,136 @@ func TestEditTool_MissingFields(t *testing.T) {
 		t.Error("expected error for missing old_string/new_string")
 	}
 }
+
+// ============================================================================
+// PatchTool 执行测试
+// ============================================================================
+
+func TestPatchTool_Execute(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "patch.txt"), []byte("line1\nline2\nline3"), 0644)
+	tool := NewPatchTool(dir)
+	ctx := context.Background()
+
+	result, err := tool.Execute(ctx, map[string]any{
+		"file_path":      "patch.txt",
+		"change_context": "line1",
+		"old_lines":      []any{"line2"},
+		"new_lines":      []any{"replaced"},
+	}, types.ToolContext{})
+	if err != nil {
+		t.Fatalf("意外错误: %v", err)
+	}
+	if result.IsError {
+		t.Fatalf("执行失败: %s", result.Error)
+	}
+
+	data, _ := os.ReadFile(filepath.Join(dir, "patch.txt"))
+	if !strings.Contains(string(data), "replaced") {
+		t.Errorf("patch 未生效，内容: %q", string(data))
+	}
+}
+
+func TestPatchTool_PathEscape(t *testing.T) {
+	tool := NewPatchTool(t.TempDir())
+	result, err := tool.Execute(context.Background(), map[string]any{
+		"file_path":      "../outside.txt",
+		"old_lines":      []any{"old"},
+		"new_lines":      []any{"new"},
+		"change_context": "test",
+	}, types.ToolContext{})
+	if err != nil {
+		t.Fatalf("意外错误: %v", err)
+	}
+	if !result.IsError {
+		t.Error("路径逃逸应该报错")
+	}
+}
+
+func TestPatchTool_FileNotFound(t *testing.T) {
+	tool := NewPatchTool(t.TempDir())
+	result, err := tool.Execute(context.Background(), map[string]any{
+		"file_path":      "nonexistent.txt",
+		"old_lines":      []any{"old"},
+		"new_lines":      []any{"new"},
+		"change_context": "test",
+	}, types.ToolContext{})
+	if err != nil {
+		t.Fatalf("意外错误: %v", err)
+	}
+	if !result.IsError {
+		t.Error("文件不存在应该报错")
+	}
+}
+
+// ============================================================================
+// getFloat 工具函数测试
+// ============================================================================
+
+func TestGetFloat_Float64(t *testing.T) {
+	input := map[string]any{"val": float64(3.14)}
+	if v := getFloat(input, "val"); v != 3.14 {
+		t.Errorf("期望 3.14，得到 %v", v)
+	}
+}
+
+func TestGetFloat_Int(t *testing.T) {
+	input := map[string]any{"val": 42}
+	if v := getFloat(input, "val"); v != 42.0 {
+		t.Errorf("期望 42.0，得到 %v", v)
+	}
+}
+
+func TestGetFloat_Int64(t *testing.T) {
+	input := map[string]any{"val": int64(100)}
+	if v := getFloat(input, "val"); v != 100.0 {
+		t.Errorf("期望 100.0，得到 %v", v)
+	}
+}
+
+func TestGetFloat_Missing(t *testing.T) {
+	input := map[string]any{}
+	if v := getFloat(input, "missing"); v != 0 {
+		t.Errorf("期望 0，得到 %v", v)
+	}
+}
+
+func TestGetFloat_StringType(t *testing.T) {
+	input := map[string]any{"val": "not a number"}
+	if v := getFloat(input, "val"); v != 0 {
+		t.Errorf("字符串应该返回 0，得到 %v", v)
+	}
+}
+
+// ============================================================================
+// BuiltinTools 工厂函数测试
+// ============================================================================
+
+func TestBuiltinTools_ReturnsAllTools(t *testing.T) {
+	tools := BuiltinTools(t.TempDir())
+	if len(tools) < 20 {
+		t.Errorf("期望至少 20 个工具，得到 %d", len(tools))
+	}
+}
+
+func TestBuiltinTools_AllHaveNames(t *testing.T) {
+	tools := BuiltinTools(t.TempDir())
+	for _, tool := range tools {
+		info := tool.Info()
+		if info.Name == "" {
+			t.Errorf("工具缺少名称: %T", tool)
+		}
+	}
+}
+
+// ============================================================================
+// PatchTool 权限检查测试
+// ============================================================================
+
+func TestPatchTool_CheckPermissions(t *testing.T) {
+	tool := NewPatchTool(t.TempDir())
+	decision := tool.CheckPermissions(map[string]any{"file_path": "test.txt"}, types.ToolContext{})
+	if decision.Behavior == "" {
+		t.Error("权限检查应该返回有效决策")
+	}
+}
