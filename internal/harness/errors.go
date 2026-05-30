@@ -20,6 +20,78 @@ const (
 	ErrUnknown          ErrorCode = "UNKNOWN"
 )
 
+// ErrorMessage provides user-friendly error messages with actionable suggestions
+// Reference: Claude Code's detailed error messages with next steps
+type ErrorMessage struct {
+	Title       string `json:"title"`
+	Description string `json:"description"`
+	Suggestion  string `json:"suggestion"`
+	IsRetryable bool   `json:"is_retryable"`
+}
+
+// GetErrorMessage returns a user-friendly error message for the given error code
+// Reference: Claude Code's error message design
+func GetErrorMessage(code ErrorCode, isInteractive bool) ErrorMessage {
+	switch code {
+	case ErrContextOverflow:
+		return ErrorMessage{
+			Title:       "上下文过长",
+			Description: "对话历史超过了模型的最大上下文窗口限制。",
+			Suggestion:  "系统将自动压缩历史消息。如果问题持续，请开始新会话。",
+			IsRetryable: true,
+		}
+	case ErrTokenLimit:
+		return ErrorMessage{
+			Title:       "输出超限",
+			Description: "模型的输出超过了最大 token 限制。",
+			Suggestion:  "系统将自动提升限制并重试。如果问题持续，请简化您的请求。",
+			IsRetryable: true,
+		}
+	case ErrRateLimit:
+		return ErrorMessage{
+			Title:       "请求过于频繁",
+			Description: "API 请求频率超过了服务限制。",
+			Suggestion:  "请稍等片刻后重试。如果问题持续，考虑升级 API 套餐。",
+			IsRetryable: true,
+		}
+	case ErrTimeout:
+		return ErrorMessage{
+			Title:       "请求超时",
+			Description: "API 请求等待时间过长。",
+			Suggestion:  "请检查网络连接后重试。如果问题持续，可能是服务端繁忙。",
+			IsRetryable: true,
+		}
+	case ErrCancellation:
+		return ErrorMessage{
+			Title:       "操作已取消",
+			Description: "用户取消了当前操作。",
+			Suggestion:  "无需操作，您可以重新开始。",
+			IsRetryable: false,
+		}
+	case ErrNetworkError:
+		return ErrorMessage{
+			Title:       "网络错误",
+			Description: "无法连接到 API 服务。",
+			Suggestion:  "请检查网络连接和 API 配置。如果使用代理，请确认代理设置正确。",
+			IsRetryable: true,
+		}
+	case ErrAuthError:
+		return ErrorMessage{
+			Title:       "认证失败",
+			Description: "API 密钥无效或已过期。",
+			Suggestion:  "请检查 API Key 配置。可以在设置中更新 API Key。",
+			IsRetryable: false,
+		}
+	default:
+		return ErrorMessage{
+			Title:       "未知错误",
+			Description: "发生了意外错误。",
+			Suggestion:  "请重试。如果问题持续，请查看日志获取详细信息。",
+			IsRetryable: true,
+		}
+	}
+}
+
 // classifyError classifies an error into a structured error code
 // Priority: HTTP status code > error type > string matching
 func classifyError(statusCode int, errMsg string) ErrorCode {

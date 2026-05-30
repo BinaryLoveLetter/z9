@@ -19,6 +19,16 @@ func (h *Harness) attemptRecovery(ctx context.Context, originalErr error) error 
 	// Priority: HTTP status code > error type > string matching
 	errCode := classifyError(0, errMsg) // TODO: pass actual HTTP status code
 
+	// Emit error event with user-friendly message
+	errMsgObj := GetErrorMessage(errCode, true)
+	h.emitEvent(EventError, map[string]any{
+		"code":        string(errCode),
+		"title":       errMsgObj.Title,
+		"description": errMsgObj.Description,
+		"suggestion":  errMsgObj.Suggestion,
+		"is_retryable": errMsgObj.IsRetryable,
+	})
+
 	switch errCode {
 	case ErrContextOverflow:
 		return h.reactiveCompact(ctx)
@@ -50,6 +60,12 @@ func (h *Harness) attemptRecovery(ctx context.Context, originalErr error) error 
 		// Unknown errors cannot be recovered
 		return originalErr
 	}
+}
+
+// GetFormattedErrorMessage returns a formatted error message for display
+func GetFormattedErrorMessage(errCode ErrorCode) string {
+	msg := GetErrorMessage(errCode, true)
+	return fmt.Sprintf("%s: %s\n%s", msg.Title, msg.Description, msg.Suggestion)
 }
 
 // reactiveCompact 响应式压缩
