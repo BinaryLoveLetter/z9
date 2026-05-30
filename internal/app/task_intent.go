@@ -8,6 +8,7 @@ type taskIntentKind string
 
 const (
 	taskIntentGeneral  taskIntentKind = "general"
+	taskIntentChat     taskIntentKind = "chat"          // 聊天消息
 	taskIntentQuestion taskIntentKind = "question"
 	taskIntentCode     taskIntentKind = "code_change"
 	taskIntentDebug    taskIntentKind = "debug_fix"
@@ -38,6 +39,11 @@ func inferWebTaskIntent(input string, imageCount int) taskIntent {
 
 	if trimmed == "" {
 		return taskIntent{Kind: taskIntentGeneral, Confidence: "low", Reason: "empty input"}
+	}
+
+	// 检测聊天消息（问候、闲聊）
+	if isChatMessage(lower) {
+		return taskIntent{Kind: taskIntentChat, Confidence: "high", Reason: "chat message"}
 	}
 
 	if strings.HasPrefix(trimmed, "/") {
@@ -143,5 +149,41 @@ func hasQuestion(text string) bool {
 			return true
 		}
 	}
+	return false
+}
+
+// isChatMessage 检测是否是聊天消息（问候、闲聊）
+func isChatMessage(text string) bool {
+	// 问候语
+	greetings := []string{
+		"你好", "您好", "嗨", "hi", "hello", "hey",
+		"早上好", "下午好", "晚上好", "早安", "晚安",
+		"在吗", "在不在", "有人吗",
+	}
+	for _, g := range greetings {
+		if text == g || text == g+"!" || text == g+"！" || text == g+"~" || text == g+"～" {
+			return true
+		}
+	}
+
+	// 简短闲聊（长度小于10且没有任务关键词）
+	if len([]rune(text)) < 10 {
+		taskKeywords := []string{
+			"帮我", "请", "修复", "添加", "删除", "优化", "创建", "修改", "实现",
+			"写", "改", "做", "弄", "搞", "搞个", "写个", "做个",
+			"bug", "fix", "add", "create", "implement", "write",
+		}
+		hasTaskKeyword := false
+		for _, kw := range taskKeywords {
+			if strings.Contains(text, kw) {
+				hasTaskKeyword = true
+				break
+			}
+		}
+		if !hasTaskKeyword {
+			return true
+		}
+	}
+
 	return false
 }
