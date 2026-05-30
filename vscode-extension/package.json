@@ -21,18 +21,25 @@
       { "command": "alaric.rejectDiff", "title": "Alaric: Reject Suggested Changes" },
       { "command": "alaric.reviewDiff", "title": "Alaric: Review File Diff" },
       { "command": "alaric.applyReview", "title": "Alaric: Apply Review Changes" },
-      { "command": "alaric.discardReview", "title": "Alaric: Discard Review Changes" }
+      { "command": "alaric.discardReview", "title": "Alaric: Discard Review Changes" },
+      { "command": "alaric.runInTerminal", "title": "Alaric: Run in Terminal" },
+      { "command": "alaric.openTerminal", "title": "Alaric: Open Terminal" },
+      { "command": "alaric.explainInTerminal", "title": "Alaric: Explain in Terminal" },
+      { "command": "alaric.fixInTerminal", "title": "Alaric: Fix in Terminal" }
     ],
     "keybindings": [
       { "command": "alaric.openChat", "key": "ctrl+shift+l", "mac": "cmd+shift+l" },
       { "command": "alaric.fixCode", "key": "ctrl+shift+f", "mac": "cmd+shift+f" },
       { "command": "alaric.acceptDiff", "key": "ctrl+shift+y", "mac": "cmd+shift+y" },
-      { "command": "alaric.rejectDiff", "key": "ctrl+shift+n", "mac": "cmd+shift+n" }
+      { "command": "alaric.rejectDiff", "key": "ctrl+shift+n", "mac": "cmd+shift+n" },
+      { "command": "alaric.runInTerminal", "key": "ctrl+shift+r", "mac": "cmd+shift+r" }
     ],
     "menus": {
       "editor/context": [
         { "command": "alaric.fixCode", "group": "navigation", "when": "editorHasSelection" },
-        { "command": "alaric.explainCode", "group": "navigation", "when": "editorHasSelection" }
+        { "command": "alaric.explainCode", "group": "navigation", "when": "editorHasSelection" },
+        { "command": "alaric.fixInTerminal", "group": "navigation", "when": "editorHasSelection" },
+        { "command": "alaric.explainInTerminal", "group": "navigation", "when": "editorHasSelection" }
       ]
     }
   },

@@ -121,6 +121,78 @@ export function activate(context: vscode.ExtensionContext) {
       }
     })
   );
+
+  // Terminal commands
+  context.subscriptions.push(
+    vscode.commands.registerCommand('alaric.runInTerminal', async () => {
+      const prompt = await vscode.window.showInputBox({
+        prompt: 'Enter prompt for Alaric',
+        placeHolder: 'e.g., explain this codebase, fix this bug, write tests for...',
+      });
+      if (!prompt) return;
+
+      // Find or create Alaric terminal
+      let terminal = vscode.window.terminals.find((t) => t.name === 'Alaric');
+      if (!terminal) {
+        terminal = vscode.window.createTerminal('Alaric');
+      }
+
+      // Escape prompt for shell
+      const escapedPrompt = prompt.replace(/"/g, '\\"');
+      terminal.sendText(`alaric --run "${escapedPrompt}"`);
+      terminal.show();
+    })
+  );
+
+  context.subscriptions.push(
+    vscode.commands.registerCommand('alaric.openTerminal', () => {
+      let terminal = vscode.window.terminals.find((t) => t.name === 'Alaric');
+      if (!terminal) {
+        terminal = vscode.window.createTerminal('Alaric');
+      }
+      terminal.show();
+    })
+  );
+
+  context.subscriptions.push(
+    vscode.commands.registerCommand('alaric.explainInTerminal', async () => {
+      const editor = vscode.window.activeTextEditor;
+      if (!editor) return;
+      const selection = editor.document.getText(editor.selection) || editor.document.getText();
+      const escapedSelection = selection.replace(/"/g, '\\"').replace(/\n/g, '\\n');
+
+      let terminal = vscode.window.terminals.find((t) => t.name === 'Alaric');
+      if (!terminal) {
+        terminal = vscode.window.createTerminal('Alaric');
+      }
+
+      terminal.sendText(`alaric --run "explain the following code: ${escapedSelection}"`);
+      terminal.show();
+    })
+  );
+
+  context.subscriptions.push(
+    vscode.commands.registerCommand('alaric.fixInTerminal', async () => {
+      const editor = vscode.window.activeTextEditor;
+      if (!editor) return;
+      const selection = editor.document.getText(editor.selection);
+      const diagnostics = vscode.languages.getDiagnostics(editor.document.uri);
+      const errors = diagnostics
+        .filter((d) => d.severity === vscode.DiagnosticSeverity.Error)
+        .map((d) => `Line ${d.range.start.line + 1}: ${d.message}`)
+        .join('; ');
+      const escapedSelection = selection.replace(/"/g, '\\"').replace(/\n/g, '\\n');
+      const escapedErrors = errors.replace(/"/g, '\\"');
+
+      let terminal = vscode.window.terminals.find((t) => t.name === 'Alaric');
+      if (!terminal) {
+        terminal = vscode.window.createTerminal('Alaric');
+      }
+
+      terminal.sendText(`alaric --run "fix the following code issues: ${escapedSelection}. Errors: ${escapedErrors}"`);
+      terminal.show();
+    })
+  );
 }
 
 export function deactivate() {}
