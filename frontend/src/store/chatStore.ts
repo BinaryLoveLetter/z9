@@ -87,14 +87,15 @@ export const useChatStore = create<ChatState>((set, get) => ({
     }),
   appendToLastMessage: (text) =>
     set((s) => {
-      const msgs = [...s.messages]
+      const msgs = s.messages
       if (msgs.length > 0) {
+        // Only update the last message, don't copy entire array
         const last = msgs[msgs.length - 1]
-        msgs[msgs.length - 1] = { ...last, content: last.content + text, isStreaming: true }
+        const updated = { ...last, content: last.content + text, isStreaming: true }
+        return { messages: [...msgs.slice(0, -1), updated] }
       } else {
-        msgs.push({ id: nextId(), role: 'assistant', content: text, isStreaming: true })
+        return { messages: [...msgs, { id: nextId(), role: 'assistant', content: text, isStreaming: true }] }
       }
-      return { messages: msgs }
     }),
   setAttachments: (attachments) => set({ attachments }),
   addAttachments: (attachments) => set((s) => ({ attachments: [...s.attachments, ...attachments] })),
