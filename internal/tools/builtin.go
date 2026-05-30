@@ -34,6 +34,12 @@ func BuiltinTools(workingDir string) []Tool {
 		NewAstTool(workingDir),
 		NewBrowserTool(),
 		NewDesktopTool(),
+		// Git 工具
+		NewGitStatusTool(workingDir),
+		NewGitDiffTool(workingDir),
+		NewGitCommitTool(workingDir),
+		NewGitLogTool(workingDir),
+		NewGitBranchTool(workingDir),
 	}
 }
 

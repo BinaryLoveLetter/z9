@@ -212,6 +212,94 @@ Important:
 - May require elevated permissions
 - Results vary by platform
 - Use with caution for destructive actions`,
+
+	"git_status": `Show the working tree status.
+
+Use this tool to:
+- See which files are modified, added, or deleted
+- Check if there are uncommitted changes
+- See which branch you're on
+- Check if you're ahead/behind remote
+
+Returns:
+- Current branch name
+- List of changed files with status
+- Ahead/behind count (if tracking remote)
+
+Important:
+- This is a read-only operation
+- Use before committing to see what will be committed
+- Use after operations to verify changes`,
+
+	"git_diff": `Show changes between commits, working tree, etc.
+
+Use this tool to:
+- See what changed in the working tree
+- See staged changes (before commit)
+- See changes in a specific file
+- Review code before committing
+
+Options:
+- staged: Show staged changes (ready to commit)
+- file: Show changes in specific file only
+
+Important:
+- This is a read-only operation
+- Use before committing to review changes
+- Large diffs may be truncated`,
+
+	"git_commit": `Record changes to the repository.
+
+Use this tool to:
+- Save staged changes with a message
+- Create a snapshot of current state
+- Document what changed and why
+
+Options:
+- message: Required commit message
+- add_all: Stage all changes before commit
+
+Important:
+- This is a write operation
+- Commit message should be descriptive
+- Follow conventional commit format: type(scope): description
+- Common types: feat, fix, docs, style, refactor, test, chore`,
+
+	"git_log": `Show commit logs.
+
+Use this tool to:
+- See recent commit history
+- Find specific commits
+- Understand project history
+- See who made changes
+
+Options:
+- limit: Number of commits to show (default 10)
+- oneline: Use compact one-line format
+
+Important:
+- This is a read-only operation
+- Shows most recent commits first
+- Use to understand context before making changes`,
+
+	"git_branch": `List, create, or delete branches.
+
+Use this tool to:
+- See all branches (list)
+- Create new feature branches (create)
+- Switch between branches (switch)
+- Delete merged branches (delete)
+
+Actions:
+- list: Show all branches (default)
+- create: Create and switch to new branch
+- switch: Switch to existing branch
+- delete: Delete merged branch
+
+Important:
+- Cannot delete current branch
+- Cannot delete unmerged branches (use -D to force)
+- Create branches for features/fixes`,
 }
 
 // GetToolDescription 获取工具的详细描述
