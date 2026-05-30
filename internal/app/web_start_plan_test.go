@@ -407,10 +407,19 @@ func TestPlanWebStart_ProjectMemoryRequiresSetting(t *testing.T) {
 
 	plan := srv.planWebStart("session-1", &webSession{}, webStartRequest{Message: "bug debug"})
 	statusText := textFromMessage(plan.messages[1])
-	if strings.Contains(statusText, "- Project memory:") {
-		t.Fatalf("project memory should stay disabled by default: %q", statusText)
+	if !strings.Contains(statusText, "- Project memory:") {
+		t.Fatalf("project memory should be enabled by default: %q", statusText)
 	}
 
+	srv.settings.mu.Lock()
+	srv.settings.MemoryEnabled = false
+	srv.settings.mu.Unlock()
+	plan = srv.planWebStart("session-1", &webSession{}, webStartRequest{Message: "bug debug"})
+	statusText = textFromMessage(plan.messages[1])
+	if strings.Contains(statusText, "- Project memory:") {
+		t.Fatalf("project memory should be disabled when turned off: %q", statusText)
+	}
+	// Re-enable for subsequent assertions
 	srv.settings.mu.Lock()
 	srv.settings.MemoryEnabled = true
 	srv.settings.mu.Unlock()

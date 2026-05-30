@@ -33,6 +33,7 @@ func newLifecycleTestServer(t *testing.T, harnesses *[]*fakeWebHarness, runner w
 	workingDir := t.TempDir()
 	settings := defaultSettings()
 	settings.AutoRunHeavyValidation = true
+	settings.LocalRunnerEnabled = false // use legacy harness for tool/tool_result timeline
 	srv := &webServer{app: &App{
 		DB:              database,
 		Config:          &config.Config{WorkingDir: workingDir, MaxTurns: 3, PermissionMode: types.ModeDefault},

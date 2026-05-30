@@ -151,8 +151,8 @@ func TestHandleSettingsUpdatesLocalRunnerFlag(t *testing.T) {
 	dir := t.TempDir()
 	settings := defaultSettings()
 	settings.path = filepath.Join(dir, "settings.json")
-	if settings.LocalRunnerEnabled {
-		t.Fatal("local runner should be disabled by default")
+	if !settings.LocalRunnerEnabled {
+		t.Fatal("local runner should be enabled by default")
 	}
 	srv := &webServer{settings: settings}
 
@@ -166,18 +166,18 @@ func TestHandleSettingsUpdatesLocalRunnerFlag(t *testing.T) {
 	if err := json.Unmarshal(getRR.Body.Bytes(), &got); err != nil {
 		t.Fatalf("decode get settings: %v", err)
 	}
-	if got.LocalRunnerEnabled {
-		t.Fatalf("expected local runner disabled by default, got local_runner_enabled=%v", got.LocalRunnerEnabled)
+	if !got.LocalRunnerEnabled {
+		t.Fatalf("expected local runner enabled by default, got local_runner_enabled=%v", got.LocalRunnerEnabled)
 	}
 
-	postReq := httptest.NewRequest(http.MethodPost, "/api/settings", strings.NewReader(`{"local_runner_enabled":true}`))
+	postReq := httptest.NewRequest(http.MethodPost, "/api/settings", strings.NewReader(`{"local_runner_enabled":false}`))
 	postRR := httptest.NewRecorder()
 	srv.handleSettings(postRR, postReq)
 	if postRR.Code != http.StatusOK {
 		t.Fatalf("unexpected post status: %d body=%s", postRR.Code, postRR.Body.String())
 	}
-	if !settings.LocalRunnerEnabled {
-		t.Fatal("expected local runner setting to be enabled")
+	if settings.LocalRunnerEnabled {
+		t.Fatal("expected local runner setting to be disabled after toggle")
 	}
 	saved := defaultSettings()
 	data, err := os.ReadFile(settings.path)
@@ -187,13 +187,13 @@ func TestHandleSettingsUpdatesLocalRunnerFlag(t *testing.T) {
 	if err := json.Unmarshal(data, saved); err != nil {
 		t.Fatalf("decode settings: %v", err)
 	}
-	if !saved.LocalRunnerEnabled {
-		t.Fatal("expected local runner setting to be saved")
+	if saved.LocalRunnerEnabled {
+		t.Fatal("expected local runner setting to be saved as disabled")
 	}
-	settings.LocalRunnerEnabled = false
+	settings.LocalRunnerEnabled = true
 	settings.Reload()
-	if !settings.LocalRunnerEnabled {
-		t.Fatal("expected local runner setting to reload from disk")
+	if settings.LocalRunnerEnabled {
+		t.Fatal("expected local runner setting to reload disabled from disk")
 	}
 }
 

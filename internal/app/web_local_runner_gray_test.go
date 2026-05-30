@@ -164,7 +164,11 @@ func TestWebStartLocalRunnerDefaultDisabledRecordsFallbackEvidence(t *testing.T)
 			CommandRegistry: commands.NewRegistry(),
 			CommandServices: &commands.ServiceContext{WorkingDir: workingDir},
 		},
-		settings: defaultSettings(),
+		settings: func() *WebSettings {
+			s := defaultSettings()
+			s.LocalRunnerEnabled = false // explicitly disable to test fallback path
+			return s
+		}(),
 		newHarness: func(sessionID *string, maxTurns int) (webHarnessRunner, *types.Session, error) {
 			return fakeHarness, session, nil
 		},
