@@ -199,3 +199,142 @@ func TestBrowserTool_InvalidAction(t *testing.T) {
 		t.Error("expected error for invalid action")
 	}
 }
+
+// ============================================================================
+// Browser Integration Tests (require Chrome, skip in -short mode)
+// ============================================================================
+
+func TestBrowserTool_Click(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping browser integration test in short mode")
+	}
+	tool := NewBrowserTool()
+	defer func() {
+		if tool.started {
+			tool.tabCancel()
+			tool.allocCancel()
+		}
+	}()
+
+	tool.Execute(context.Background(), map[string]any{
+		"action": "navigate",
+		"url":    "https://example.com",
+	}, types.ToolContext{})
+
+	result, err := tool.Execute(context.Background(), map[string]any{
+		"action": "click",
+		"selector": "a",
+	}, types.ToolContext{})
+	if err != nil {
+		t.Fatalf("click: %v", err)
+	}
+	t.Logf("click result: %s (isError: %v)", result.Content, result.IsError)
+}
+
+func TestBrowserTool_Type(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping browser integration test in short mode")
+	}
+	tool := NewBrowserTool()
+	defer func() {
+		if tool.started {
+			tool.tabCancel()
+			tool.allocCancel()
+		}
+	}()
+
+	tool.Execute(context.Background(), map[string]any{
+		"action": "navigate",
+		"url":    "https://example.com",
+	}, types.ToolContext{})
+
+	result, err := tool.Execute(context.Background(), map[string]any{
+		"action": "type",
+		"text":   "hello",
+	}, types.ToolContext{})
+	if err != nil {
+		t.Fatalf("type: %v", err)
+	}
+	t.Logf("type result: %s (isError: %v)", result.Content, result.IsError)
+}
+
+func TestBrowserTool_Scroll(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping browser integration test in short mode")
+	}
+	tool := NewBrowserTool()
+	defer func() {
+		if tool.started {
+			tool.tabCancel()
+			tool.allocCancel()
+		}
+	}()
+
+	tool.Execute(context.Background(), map[string]any{
+		"action": "navigate",
+		"url":    "https://example.com",
+	}, types.ToolContext{})
+
+	result, err := tool.Execute(context.Background(), map[string]any{
+		"action": "scroll",
+		"direction": "down",
+	}, types.ToolContext{})
+	if err != nil {
+		t.Fatalf("scroll: %v", err)
+	}
+	t.Logf("scroll result: %s (isError: %v)", result.Content, result.IsError)
+}
+
+func TestBrowserTool_Key(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping browser integration test in short mode")
+	}
+	tool := NewBrowserTool()
+	defer func() {
+		if tool.started {
+			tool.tabCancel()
+			tool.allocCancel()
+		}
+	}()
+
+	tool.Execute(context.Background(), map[string]any{
+		"action": "navigate",
+		"url":    "https://example.com",
+	}, types.ToolContext{})
+
+	result, err := tool.Execute(context.Background(), map[string]any{
+		"action": "key",
+		"key":    "Tab",
+	}, types.ToolContext{})
+	if err != nil {
+		t.Fatalf("key: %v", err)
+	}
+	t.Logf("key result: %s (isError: %v)", result.Content, result.IsError)
+}
+
+func TestBrowserTool_Hover(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping browser integration test in short mode")
+	}
+	tool := NewBrowserTool()
+	defer func() {
+		if tool.started {
+			tool.tabCancel()
+			tool.allocCancel()
+		}
+	}()
+
+	tool.Execute(context.Background(), map[string]any{
+		"action": "navigate",
+		"url":    "https://example.com",
+	}, types.ToolContext{})
+
+	result, err := tool.Execute(context.Background(), map[string]any{
+		"action": "hover",
+		"selector": "a",
+	}, types.ToolContext{})
+	if err != nil {
+		t.Fatalf("hover: %v", err)
+	}
+	t.Logf("hover result: %s (isError: %v)", result.Content, result.IsError)
+}

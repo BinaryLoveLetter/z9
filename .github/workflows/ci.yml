@@ -24,13 +24,9 @@ jobs:
       - name: Go test (fast)
         run: go test -short -count=1 ./...
 
-      - name: Go test (full)
-        if: github.event_name == 'push'
-        run: go test -count=1 ./...
-
       - name: Go test with coverage
         if: matrix.os == 'ubuntu-latest'
-        run: go test -coverprofile=coverage.out -covermode=atomic ./...
+        run: go test -short -coverprofile=coverage.out -covermode=atomic ./...
 
       - name: Upload coverage
         if: matrix.os == 'ubuntu-latest'
@@ -41,6 +37,27 @@ jobs:
 
       - name: Go build
         run: go build ./...
+
+  integration-test:
+    needs: [go-test]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with: { go-version: '1.26' }
+
+      - name: Install Chromium
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y chromium-browser || sudo apt-get install -y chromium
+
+      - name: Browser integration tests
+        run: go test -count=1 -run "TestBrowserTool" ./internal/tools/ -v -timeout 120s
+
+      - name: Full integration tests (no -short)
+        run: go test -count=1 ./... -timeout 300s
 
   frontend:
     runs-on: ubuntu-latest
