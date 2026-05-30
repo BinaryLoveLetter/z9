@@ -339,7 +339,28 @@ export function createStreamEventHandler({ addMessage, setStreaming, setRunning,
       }
       case 'thinking': {
         const thinkText = (payload.text || payload.thinking || '') as string
-        if (thinkText) addMessage({ id: '', role: 'system', content: thinkText })
+        if (thinkText) {
+          // Add thinking to the last assistant message
+          useChatStore.setState((state) => {
+            const msgs = state.messages
+            for (let i = msgs.length - 1; i >= 0; i--) {
+              if (msgs[i].role === 'assistant' && msgs[i].isStreaming) {
+                const updated = { ...msgs[i], thinking: (msgs[i].thinking || '') + thinkText }
+                return { messages: [...msgs.slice(0, i), updated, ...msgs.slice(i + 1)] }
+              }
+            }
+            // If no streaming assistant message, create one
+            return {
+              messages: [...msgs, {
+                id: `thinking-${Date.now()}`,
+                role: 'assistant' as const,
+                content: '',
+                thinking: thinkText,
+                isStreaming: true,
+              }]
+            }
+          })
+        }
         break
       }
       case 'execution_summary': {

@@ -4,6 +4,7 @@ import { t as translate, useTranslation } from '../../i18n'
 import { Bot, User, AlertCircle, Copy, RefreshCw, Search, X } from 'lucide-react'
 import MarkdownRenderer from '../common/Markdown'
 import ToolCard from '../common/ToolCard'
+import ThinkingBlock from '../common/ThinkingBlock'
 import MascotAvatar from '../common/MascotAvatar'
 import MessageContextMenu from './MessageContextMenu'
 import { useSettingsStore } from '../../store/settingsStore'
@@ -223,7 +224,12 @@ function MessageBlock({ msg, tick }: { msg: ChatMessage; tick?: number }) {
               ) : null}
             </div>
           ) : (
-            <MarkdownRenderer content={msg.content} />
+            <>
+              {isAssistant && msg.thinking && (
+                <ThinkingBlock content={msg.thinking} isStreaming={msg.isStreaming} />
+              )}
+              <MarkdownRenderer content={msg.content} />
+            </>
           )}
         </div>
         {msg.actions?.length ? (

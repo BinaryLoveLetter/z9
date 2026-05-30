@@ -9,6 +9,7 @@ export interface ChatMessage {
   id: string
   role: 'user' | 'assistant' | 'system' | 'tool' | 'tool_result' | 'error'
   content: string
+  thinking?: string  // Model thinking/reasoning content
   actions?: ChatAction[]
   images?: ChatImageAttachment[]
   isStreaming?: boolean
