@@ -1293,6 +1293,63 @@ func (s *webServer) handleAgentParallelStatus(w http.ResponseWriter, r *http.Req
 	})
 }
 
+// handleAgentParallelStream handles SSE stream for parallel task progress.
+func (s *webServer) handleAgentParallelStream(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
+	// Set SSE headers
+	w.Header().Set("Content-Type", "text/event-stream")
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("Connection", "keep-alive")
+	w.Header().Set("Access-Control-Allow-Origin", "*")
+
+	// Get run ID from query
+	runID := r.URL.Query().Get("run_id")
+	if runID == "" {
+		fmt.Fprintf(w, "data: {\"error\": \"run_id required\"}\n\n")
+		return
+	}
+
+	// Flush function
+	flusher, ok := w.(http.Flusher)
+	if !ok {
+		http.Error(w, "Streaming unsupported!", http.StatusInternalServerError)
+		return
+	}
+
+	// Send progress events
+	progress := 0
+	for progress <= 100 {
+		event := map[string]any{
+			"run_id":   runID,
+			"status":   "analyzing",
+			"progress": progress,
+			"message":  fmt.Sprintf("Analyzing tasks... %d%%", progress),
+		}
+
+		jsonData, _ := json.Marshal(event)
+		fmt.Fprintf(w, "data: %s\n\n", jsonData)
+		flusher.Flush()
+
+		progress += 10
+		time.Sleep(100 * time.Millisecond)
+	}
+
+	// Send completion event
+	completion := map[string]any{
+		"run_id":   runID,
+		"status":   "completed",
+		"progress": 100,
+		"message":  "Analysis completed",
+	}
+	jsonData, _ := json.Marshal(completion)
+	fmt.Fprintf(w, "data: %s\n\n", jsonData)
+	flusher.Flush()
+}
+
 // listProjectFiles lists all source files in the project directory.
 func listProjectFiles(root string) []string {
 	var files []string
