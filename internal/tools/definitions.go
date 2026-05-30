@@ -300,6 +300,65 @@ Important:
 - Cannot delete current branch
 - Cannot delete unmerged branches (use -D to force)
 - Create branches for features/fixes`,
+
+	"think": `Use the tool to think/reason about a task before taking action.
+
+Use this tool to:
+- Analyze a complex problem step by step
+- Plan your approach before writing code
+- Consider different solutions and their trade-offs
+- Reflect on potential issues or edge cases
+
+The thinking content will be recorded and can be referenced later.
+
+Important:
+- This tool does not modify any files
+- Use it when you need to reason through complex problems
+- Your thinking will be visible in the conversation history`,
+
+	"todo": `Create and manage a structured task list for your current coding session.
+
+Use this tool to:
+- Create a structured task list for complex multi-step tasks
+- Track progress on long-running tasks
+- Break down large tasks into smaller, manageable steps
+- Mark tasks as completed when done
+
+Task states:
+- pending: Not started
+- in_progress: Currently working on
+- completed: Finished
+
+Important:
+- Use for tasks with 3+ steps
+- Update task status as you work
+- Keep tasks focused and actionable`,
+
+	"web_search": `Search the web for information.
+
+Use this tool to:
+- Search for documentation or examples
+- Find solutions to problems
+- Look up API references
+- Research best practices
+
+Important:
+- Returns search results with links
+- Use web_fetch to access specific pages
+- Search results may be cached`,
+
+	"web_fetch": `Fetch content from a URL.
+
+Use this tool to:
+- Read documentation pages
+- Fetch API responses
+- Download files
+- Access web resources
+
+Important:
+- Returns raw content (HTML, JSON, text)
+- Response limited to 1MB
+- Some URLs may require authentication`,
 }
 
 // GetToolDescription 获取工具的详细描述

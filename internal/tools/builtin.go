@@ -23,15 +23,20 @@ import (
 // BuiltinTools 返回所有内置工具
 func BuiltinTools(workingDir string) []Tool {
 	return []Tool{
+		// 核心文件操作
 		NewReadTool(workingDir),
 		NewWriteTool(workingDir),
 		NewEditTool(workingDir),
 		NewPatchTool(workingDir),
+		// 命令执行
 		NewBashTool(workingDir),
+		// 搜索工具
 		NewGrepTool(workingDir),
 		NewGlobTool(workingDir),
 		NewLSTool(workingDir),
+		// 代码分析
 		NewAstTool(workingDir),
+		// 浏览器和桌面
 		NewBrowserTool(),
 		NewDesktopTool(),
 		// Git 工具
@@ -40,6 +45,12 @@ func BuiltinTools(workingDir string) []Tool {
 		NewGitCommitTool(workingDir),
 		NewGitLogTool(workingDir),
 		NewGitBranchTool(workingDir),
+		// 思考和任务管理
+		NewThinkTool(),
+		NewTodoTool(),
+		// 网络工具
+		NewWebFetchTool(),
+		NewWebSearchTool(),
 	}
 }
 
