@@ -3,11 +3,12 @@
 ## 当前状态
 
 - 当前日期：2026-05-30。
-- 当前阶段：前端单元测试补充中（102 个测试，7 个套件）。
-- 最新完成：sessionStore 13 个 + session types 5 个 + settingsStore 12 个测试。
-- 最新模块化提交：d8fdfae test: add settingsStore unit tests。
-- 当前剩余：继续补充前端测试覆盖。
-- 下一步建议：继续补测试或发布新版本。
+- 当前日期：2026-05-30。
+- 当前阶段：v0.5.0 已发布。
+- 最新完成：v0.5.0 发布——会话模型绑定、UX 打磨、102 个前端测试。
+- 最新模块化提交：05a12e2 docs: prepare v0.5.0 release notes。
+- 当前剩余：无已规划未完成任务。
+- 下一步建议：继续补测试、任务耗时面板、或新功能开发。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
