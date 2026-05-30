@@ -1,10 +1,13 @@
 package harness
 
 import (
+	"context"
 	"encoding/json"
+	"os/exec"
 	"strings"
 	"testing"
 
+	"github.com/alaric-ai/alaric/internal/tools"
 	"github.com/alaric-ai/alaric/internal/types"
 )
 
@@ -271,5 +274,86 @@ func TestGroupToolCallsByDependency(t *testing.T) {
 	groups = groupToolCallsByDependency(nil, nil)
 	if len(groups) != 1 {
 		t.Fatalf("empty calls: got %d groups, want 1", len(groups))
+	}
+}
+
+func TestAccessorTools(t *testing.T) {
+	provider := &mockProvider{responses: []string{"ok"}}
+	toolList := []tools.Tool{
+		stubHarnessTool{
+			BaseTool: tools.NewBaseTool("test.tool", "test tool", false, false, nil),
+			result:   types.ToolResult{Content: "ok"},
+		},
+	}
+	h := New(provider, "system", toolList, nil, "", 10, 8, types.ModeAcceptEdits, nil)
+	got := h.Tools()
+	if len(got) != 1 {
+		t.Fatalf("Tools() returned %d tools, want 1", len(got))
+	}
+}
+
+func TestAccessorSetRuntime(t *testing.T) {
+	provider := &mockProvider{responses: []string{"ok"}}
+	h := New(provider, "system", nil, nil, "", 10, 8, types.ModeAcceptEdits, nil)
+	if h.state.ToolContext.Runtime != nil {
+		t.Fatal("expected nil runtime initially")
+	}
+	h.SetRuntime(nil)
+	// SetRuntime with nil should not panic
+}
+
+func TestAccessorSetPermissionRequester(t *testing.T) {
+	provider := &mockProvider{responses: []string{"ok"}}
+	h := New(provider, "system", nil, nil, "", 10, 8, types.ModeAcceptEdits, nil)
+	// nil requester should be no-op
+	h.SetPermissionRequester(nil)
+}
+
+func TestAccessorCompact(t *testing.T) {
+	provider := &mockProvider{responses: []string{""}}
+	h := New(provider, "system", nil, nil, "", 10, 8, types.ModeAcceptEdits, nil)
+	// Too few messages to compact
+	h.state.Messages = []types.Message{
+		{Role: types.RoleUser, Parts: []types.ContentPart{types.TextContent{Text: "Q1"}}},
+		{Role: types.RoleAssistant, Parts: []types.ContentPart{types.TextContent{Text: "A1"}}},
+	}
+	err := h.Compact(context.Background())
+	if err != nil {
+		t.Fatalf("Compact with few messages: %v", err)
+	}
+	if len(h.state.Messages) != 2 {
+		t.Fatalf("should not compact with < 6 messages: got %d", len(h.state.Messages))
+	}
+}
+
+func TestPermissionRuntimeDelegation(t *testing.T) {
+	pr := &permissionRuntime{}
+
+	// PrepareCommand with nil base returns cmd as-is
+	cmd := &exec.Cmd{}
+	got, err := pr.PrepareCommand(context.Background(), cmd)
+	if err != nil {
+		t.Fatalf("PrepareCommand: %v", err)
+	}
+	if got != cmd {
+		t.Fatal("PrepareCommand should return same cmd when base is nil")
+	}
+
+	// CleanupCommand with nil base should not panic
+	pr.CleanupCommand(cmd)
+
+	// PreToolUse with nil base returns allow
+	decision := pr.PreToolUse(context.Background(), types.ToolHookData{})
+	if decision.Outcome != "allow" {
+		t.Fatalf("PreToolUse outcome = %q, want allow", decision.Outcome)
+	}
+
+	// PostToolUse with nil base should not panic
+	pr.PostToolUse(context.Background(), types.ToolHookData{}, types.ToolResult{})
+
+	// RequestPermission with nil base and requester returns deny
+	pd := pr.RequestPermission(context.Background(), types.PermissionRequestData{})
+	if pd.Behavior != "deny" {
+		t.Fatalf("RequestPermission behavior = %q, want deny", pd.Behavior)
 	}
 }
