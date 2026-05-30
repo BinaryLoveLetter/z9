@@ -7,9 +7,10 @@ import { useTranslation } from '../../i18n'
 interface Props { x: number; y: number; role: string; content: string; onClose: () => void }
 
 export default function MessageContextMenu({ x, y, role, content, onClose }: Props) {
-  if (!useSettingsStore.getState().contextMenuEnabled) return null
-
   const { t } = useTranslation()
+  const contextMenuEnabled = useSettingsStore((s) => s.contextMenuEnabled)
+
+  if (!contextMenuEnabled) return null
 
   const actions = [
     { icon: Copy, label: t('message.copy'), action: () => {

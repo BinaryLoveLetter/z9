@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { Play, RefreshCw, Trash2, CheckCircle, XCircle, Clock, AlertTriangle } from 'lucide-react'
 import { api } from '../../services/api'
 import { useTranslation } from '../../i18n'
@@ -39,6 +39,14 @@ export default function ParallelTaskPanel() {
   const [conflicts, setConflicts] = useState<FileConflict[]>([])
   const [analysisProgress, setAnalysisProgress] = useState(0)
   const [analysisStatus, setAnalysisStatus] = useState('')
+  const eventSourceRef = useRef<EventSource | null>(null)
+
+  // Cleanup EventSource on unmount
+  useEffect(() => {
+    return () => {
+      eventSourceRef.current?.close()
+    }
+  }, [])
 
   const loadRuns = useCallback(async () => {
     setLoading(true)
@@ -90,18 +98,22 @@ export default function ParallelTaskPanel() {
         setRuns([newRun, ...runs])
 
         // 监听 SSE 进度
+        eventSourceRef.current?.close()  // 关闭之前的连接
         const eventSource = new EventSource(`/api/agent/parallel/stream?run_id=${data.run_id}`)
+        eventSourceRef.current = eventSource
         eventSource.onmessage = (event) => {
           const status = JSON.parse(event.data)
           setAnalysisProgress(status.progress || 0)
           setAnalysisStatus(status.status || '')
           if (status.status === 'completed') {
             eventSource.close()
+            eventSourceRef.current = null
             setAnalysisStatus('completed')
           }
         }
         eventSource.onerror = () => {
           eventSource.close()
+          eventSourceRef.current = null
           setAnalysisStatus('error')
         }
       }
