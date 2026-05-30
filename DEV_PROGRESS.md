@@ -3,12 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-30。
-- 当前日期：2026-05-30。
-- 当前阶段：v0.5.1 已发布，streamEvents i18n 完成。
-- 最新完成：streamEvents 全量 i18n——40+ 翻译 key，零硬编码中文残留。
-- 最新模块化提交：e3fff38 fix: localize last hardcoded permission status in streamEvents。
-- 当前剩余：无已规划未完成任务。
-- 下一步建议：新功能开发或发布 v0.5.2。
+- 当前阶段：v0.6.0 已发布，前端测试补充中（214 个测试，11 个套件）。
+- 最新完成：autocomplete 17 个 + buildDeliverySummary/runContextGroups 13 个测试。
+- 最新模块化提交：7f5ab4b test: add buildDeliverySummary and runContextGroups tests。
+- 当前剩余：继续补充前端测试覆盖。
+- 下一步建议：继续补测试或新功能开发。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -52,6 +51,24 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-30 - 前端单元测试补充（第五轮）
+#### Completed
+- 新增 2 个测试套件，共 30 个测试：
+  - `autocomplete.test.ts`（17 个）：buildCustomCommands、getMatchingFiles（名称/路径/大小写/限制）、getMatchingCommands（查询/空/限制）、getAutocompleteItems 模式切换。
+  - `runDetailsHelpers.test.ts` 新增（13 个）：buildDeliverySummary（ready/blocked/review 状态逻辑、diff 文件计数）、remainingText、runContextGroups（capability/runner/plan_review 分组）。
+- 前端测试总计：214 个，11 个套件。
+
+#### Verification
+- `npm test` — 214/214 PASS
+- `npm run lint` — 0 errors, 21 warnings
+- `npm run smoke:task-lifecycle` — ok
+
+#### Current position
+- 前端有 214 个单元测试覆盖 11 个模块。
+
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-05-30 - streamEvents i18n（完成）
 #### Completed
