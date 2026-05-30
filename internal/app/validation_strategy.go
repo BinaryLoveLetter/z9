@@ -147,8 +147,6 @@ func webExecutionPlanQuality(data map[string]any) []map[string]any {
 
 func taskIntentLabel(kind string) string {
 	switch taskIntentKind(kind) {
-	case taskIntentChat:
-		return "聊天"
 	case taskIntentDebug:
 		return "调试修复"
 	case taskIntentUI:
