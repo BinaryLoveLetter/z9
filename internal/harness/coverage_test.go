@@ -441,3 +441,48 @@ func TestSummarizeToolResult(t *testing.T) {
 		t.Errorf("normal result should contain content: %q", normalResult)
 	}
 }
+
+func TestParseGoTestOutput(t *testing.T) {
+	// Empty output returns empty
+	if got := parseGoTestOutput(""); got != "" {
+		t.Errorf("empty output should return empty: %q", got)
+	}
+
+	// Passing output returns empty
+	if got := parseGoTestOutput("ok  package 0.01s\n--- PASS: TestFoo"); got != "" {
+		t.Errorf("passing output should return empty: %q", got)
+	}
+
+	// Failed test
+	output := "--- FAIL: TestBar (0.01s)\nFAIL\tgithub.com/test/pkg\n"
+	got := parseGoTestOutput(output)
+	if !strings.Contains(got, "--- FAIL: TestBar") {
+		t.Errorf("should contain failed test: %q", got)
+	}
+	if !strings.Contains(got, "1 tests failed") {
+		t.Errorf("should contain failure count: %q", got)
+	}
+
+	// Failed package only
+	output = "FAIL\tgithub.com/test/pkg\n"
+	got = parseGoTestOutput(output)
+	if !strings.Contains(got, "FAIL") {
+		t.Errorf("should contain package failure: %q", got)
+	}
+}
+
+func TestMemoryContextProviders(t *testing.T) {
+	provider := &mockProvider{responses: []string{""}}
+	h := New(provider, "system", nil, nil, "", 1, 8, types.ModeAcceptEdits, nil)
+
+	// Default agent context provider should return empty (no DB)
+	if got := h.defaultAgentContextProvider(); got != "" {
+		t.Errorf("defaultAgentContextProvider() = %q, want empty", got)
+	}
+
+	// SetGoalContextProvider should not panic
+	h.SetGoalContextProvider(func() string { return "goal context" })
+
+	// SetAgentContextProvider should not panic
+	h.SetAgentContextProvider(func() string { return "agent context" })
+}
