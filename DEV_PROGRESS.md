@@ -3,9 +3,9 @@
 ## 当前状态
 
 - 当前日期：2026-05-30。
-- 当前阶段：v0.4.0 已发布，阶段二+三完成。
-- 最新完成：UX 打磨——undo send、输入历史、代码块行号、消息搜索。
-- 最新模块化提交：d773f8b feat: message search in chat history。
+- 当前阶段：v0.4.0 已发布，会话级模型绑定已完成。
+- 最新完成：session-level model selector——Header 下拉选择器、sidebar 模型标签、POST /api/session/model、DB migration。
+- 最新模块化提交：aac2277 feat: session-level model selector UI。
 - 当前剩余：无已规划未完成任务。
 - 下一步建议：新功能开发或发布 v0.4.1。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
@@ -51,6 +51,26 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-30 - 会话级模型绑定
+#### Completed
+- 后端：sessions 表新增 `model_id` 列（ensureColumn migration）、Session struct 新增 ModelID 字段、CreateSession 签名更新（93 个调用点）、SetSessionModel DB 函数、POST /api/session/model 端点、sessions API 返回 model_id。
+- 前端：Session 类型新增 modelId、sessionStore 新增 updateSession 方法、Header 替换硬编码模型名为可点击 ModelSelector 下拉（6 个预设模型）、sidebar 会话列表显示模型标签。
+- 设计决策：会话绑定模型，切换模型开新会话，避免 prompt cache 失效。切换时提示"切换后首次调用无缓存"。
+
+#### Verification
+- `go build ./...` — clean
+- `go test -short -count=1 ./internal/app ./internal/db ./internal/harness` — PASS
+- `npm run lint` — 0 errors, 15 warnings
+- `npm run build` — clean
+- `npm test` — 72/72 PASS
+- `npm run smoke:task-lifecycle` — ok
+
+#### Current position
+- 会话级模型绑定完成。无已规划未完成任务。
+
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-05-30 - UX 深度打磨
 #### Completed
