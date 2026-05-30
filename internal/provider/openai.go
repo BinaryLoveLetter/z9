@@ -674,7 +674,7 @@ func (p *openAIProvider) newRequest(ctx context.Context, path string, body []byt
 func (p *openAIProvider) handleError(resp *http.Response) error {
 	body, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return fmt.Errorf("API 閿欒 (%d): read error response: %w", resp.StatusCode, err)
+		return fmt.Errorf("API error (%d): read error response: %w", resp.StatusCode, err)
 	}
 	var errResp struct {
 		Error struct {
