@@ -59,8 +59,10 @@ func (s *webServer) handleStream(w http.ResponseWriter, r *http.Request) {
 	flusher.Flush()
 
 	// Listen for new events via notifyCh
-	ticker := time.NewTicker(100 * time.Millisecond)
-	defer ticker.Stop()
+	// Use standard SSE heartbeat (30s interval) instead of 100ms ticker
+	// Reference: Codex SSE heartbeat pattern
+	heartbeat := time.NewTicker(30 * time.Second)
+	defer heartbeat.Stop()
 
 	for {
 		select {
@@ -80,7 +82,13 @@ func (s *webServer) handleStream(w http.ResponseWriter, r *http.Request) {
 				flusher.Flush()
 				return
 			}
-		case <-ticker.C:
+		case <-heartbeat.C:
+			// Send standard SSE heartbeat comment
+			// This keeps the connection alive without triggering event handlers
+			fmt.Fprintf(w, ":heartbeat\n\n")
+			flusher.Flush()
+
+			// Check if done
 			pr.mu.Lock()
 			isDone := pr.done.Load()
 			hasNew := len(pr.events) > after
