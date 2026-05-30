@@ -1059,6 +1059,20 @@ Important:
 - Returns workflow details
 - Shows all steps
 - Provides description`,
+
+	// 工具推荐
+	"tool_recommend": `Get tool recommendations for a task.
+
+Use this tool to:
+- Get tool suggestions
+- Find appropriate tools
+- Understand tool usage
+- Plan task execution
+
+Important:
+- Requires task description
+- Returns tool recommendations
+- Provides usage reasons`,
 }
 
 // GetToolDescription 获取工具的详细描述

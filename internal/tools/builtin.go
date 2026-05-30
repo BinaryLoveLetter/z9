@@ -121,6 +121,8 @@ func BuiltinTools(workingDir string) []Tool {
 		NewWorkflowListTool(workingDir),
 		NewWorkflowSearchTool(workingDir),
 		NewWorkflowInfoTool(workingDir),
+		// 工具推荐
+		NewToolRecommendTool(workingDir),
 	}
 }
 
