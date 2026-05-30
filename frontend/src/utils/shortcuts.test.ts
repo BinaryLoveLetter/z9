@@ -4,11 +4,9 @@ import {
   isValidShortcut,
   formatShortcut,
   getShortcutConflicts,
-  normalizeKey,
   defaultShortcutConfig,
 } from './shortcuts'
 
-// normalizeKey is not exported, so test through shortcutFromKeyboardEvent
 describe('shortcutFromKeyboardEvent', () => {
   it('returns Ctrl+K for ctrl+k', () => {
     const result = shortcutFromKeyboardEvent({ key: 'k', ctrlKey: true, metaKey: false, shiftKey: false, altKey: false })
