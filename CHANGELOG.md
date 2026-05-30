@@ -2,6 +2,22 @@
 
 All notable changes to Alaric will be documented in this file.
 
+## [0.8.0] - 2026-05-30
+
+### Added
+- Git panel: status, branches, log, commit, push, pull, PR creation
+- CI status panel: view GitHub Actions checks with pass/fail indicators
+- Review comments panel: view PR review comments with author and file info
+- PR automation panel: toggle for automatic PR creation after task completion
+- Backend API: GET /git/status, /git/branches, /git/log; POST /git/push, /git/pull
+- Git operations: GetStatus, ListBranches, GetRecentLog, SwitchBranch, DeleteBranch, Pull
+- 5 new git operations tests (GetStatus, GetStatusDirty, ListBranches, SwitchBranch, DeleteBranch, GetRecentLog)
+- i18n: Chinese and English translations for all git/CI/review/automation UI
+
+### Changed
+- Enhanced /api/git/branch to support create/switch/delete actions
+- Inspector: added Git, CI, Reviews, PR Automation tabs
+
 ## [0.7.0] - 2026-05-30
 
 ### Added
