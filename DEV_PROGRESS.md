@@ -4,11 +4,11 @@
 
 - 当前日期：2026-05-30。
 - 当前日期：2026-05-30。
-- 当前阶段：v0.5.0 已发布，前端测试补充中（163 个测试，9 个套件）。
-- 最新完成：runDetailsHelpers 44 个 + storage 17 个测试。
-- 最新模块化提交：2529344 fix: remove unused remainingText import in test。
-- 当前剩余：继续补充前端测试覆盖。
-- 下一步建议：继续补测试或新功能开发。
+- 当前阶段：v0.5.0 已发布，任务耗时面板已完成。
+- 最新完成：Run Details 新增"耗时"标签页——时间线条形图、每步耗时百分比、总耗时。
+- 最新模块化提交：4cf23d1 test: add duration panel unit tests。
+- 当前剩余：无已规划未完成任务。
+- 下一步建议：新功能开发或发布 v0.5.1。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -52,6 +52,28 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-30 - 任务耗时面板
+#### Completed
+- Run Details 证据区域新增"耗时"标签页，当 timeline 有 2+ 项时显示。
+- `computeDurationSteps()` 计算每步耗时和百分比，`formatDuration()` 格式化 ms/s/m。
+- 每步显示：标签、耗时、百分比、颜色编码进度条（绿=passed、红=failed、蓝=running）。
+- 顶部显示总耗时。
+- 新增 12 个 duration 相关测试（formatDuration、computeDurationSteps、evidenceTabOptions duration tab）。
+- 前端测试总计：175 个，9 个套件。
+
+#### Verification
+- `npm test` — 175/175 PASS
+- `npm run lint` — 0 errors, 19 warnings
+- `npm run build` — clean
+- `npm run smoke:task-lifecycle` — ok
+- `npm run smoke:run-details` — ok
+
+#### Current position
+- 任务耗时面板完成。前端有 175 个单元测试。
+
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-05-30 - 前端单元测试补充（第三轮）
 #### Completed
