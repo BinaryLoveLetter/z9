@@ -2,6 +2,28 @@
 
 All notable changes to Alaric will be documented in this file.
 
+## [0.5.0] - 2026-05-30
+
+### Added
+- Session-level model binding: each session stores its own model_id, persisted in DB
+- Model selector dropdown in header (DeepSeek V4 Flash/Pro/V3, Claude Sonnet/Opus, GPT-4o)
+- Model tag displayed in sidebar session list
+- POST /api/session/model API endpoint for updating session model
+- Undo send: toast with 撤回 button appears for 5 seconds after sending
+- Input history: ↑/↓ arrow keys browse previously sent messages (max 50, deduped)
+- Code block line numbers for blocks with 3+ lines
+- Message search: search icon toggles filter in message list (case-insensitive)
+- Frontend unit tests: 102 tests across 7 suites (shortcuts, runDetailsData, streamEvents, chatStore, sessionStore, session types, settingsStore)
+- Vitest framework with test/test:watch scripts
+
+### Fixed
+- Removed unused normalizeKey import in shortcuts test
+
+### Changed
+- CreateSession API signature adds model_id parameter (backward compatible with empty string)
+- Sessions API now returns model_id field
+- settingsStore tightened: no-empty and no-unused-vars back to error
+
 ## [0.4.0] - 2026-05-30
 
 ### Added
