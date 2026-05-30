@@ -3,11 +3,11 @@
 ## 当前状态
 
 - 当前日期：2026-05-30。
-- 当前阶段：feature flags 清理完成。项目所有已规划任务收口。
-- 最新完成：打开 memory_enabled + local_runner_enabled，删除 4 个死开关（review/warRoom/workshop/releaseNotes）。
-- 最新模块化提交：4712c81 chore: remove dead feature toggle i18n keys。
-- 当前剩余：无已规划未完成任务。
-- 下一步建议：发布 v0.4.0 或新功能开发。
+- 当前阶段：v0.4.0 已发布，前端单元测试搭建完成。
+- 最新完成：Vitest 框架搭建 + 4 个测试套件（shortcuts 16 + runDetailsData 19 + streamEvents 20 + chatStore 17 = 72 个测试）。
+- 最新模块化提交：f188304 fix: remove unused normalizeKey import in shortcuts test。
+- 当前剩余：阶段三 UX 深度打磨待执行。
+- 下一步建议：UX 打磨（undo send、代码块行号、消息搜索、输入历史）。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -51,6 +51,29 @@
 - 文档索引：docs/INDEX.md。
 
 ## 最近记录
+
+### 2026-05-30 - 前端单元测试搭建
+#### Completed
+- 搭建 Vitest 框架：`vitest.config.ts`、`npm run test`、`npm run test:watch`。
+- 新增 4 个测试套件，共 72 个测试：
+  - `shortcuts.test.ts`（16 个）：key normalization、validation、formatting、conflict detection。
+  - `runDetailsData.test.ts`（19 个）：event grouping、report/artifact mapping、multi-run separation、thread_id fallback。
+  - `streamEvents.test.ts`（20 个）：validationStatusLabel 所有状态（含 not_run → 未验证）、formatFinalReport 全字段。
+  - `chatStore.test.ts`（17 个）：addMessage、updateLastMessage、appendToLastMessage、attachments、recallLastUserMessage。
+- 导出 `validationStatusLabel` 和 `formatFinalReport` 以便测试。
+- 修复 shortcuts.test.ts 未使用的 import。
+
+#### Verification
+- `npm test` — 72/72 PASS
+- `npm run lint` — 0 errors, 15 warnings（pre-existing）
+- `npm run smoke:task-lifecycle` — ok
+
+#### Current position
+- 前端有 72 个单元测试覆盖 4 个核心模块。
+- 下一步建议 UX 打磨。
+
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-05-30 - Feature Flags 清理
 #### Completed
