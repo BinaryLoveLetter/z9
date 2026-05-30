@@ -6,6 +6,14 @@ import (
 	"strings"
 )
 
+// 验证命令常量（避免重复硬编码）
+const (
+	cmdGoTestShort   = "go test -short -count=1 ./..."
+	cmdFrontendLint  = "cd frontend && npm run lint"
+	cmdFrontendBuild = "cd frontend && npm run build"
+	cmdGitDiffCheck  = "git diff --check"
+)
+
 type validationRecommendation struct {
 	ID      string `json:"id"`
 	Title   string `json:"title"`
@@ -243,39 +251,39 @@ func inferValidationStrategy(intent taskIntent, files []string) validationStrate
 	case taskIntentRegress:
 		add("regression-preflight", "Regression preflight", ".\\scripts\\regression-preflight.ps1", "性能与架构稳定性任务建议复跑综合回归入口")
 	case taskIntentValidate:
-		add("go-test-short", "Go short tests", "go test -short -count=1 ./...", "用户请求验证或构建")
-		add("frontend-lint", "Frontend lint", "cd frontend && npm run lint", "用户请求验证或构建")
-		add("frontend-build", "Frontend build", "cd frontend && npm run build", "用户请求验证或构建")
+		add("go-test-short", "Go short tests", cmdGoTestShort, "用户请求验证或构建")
+		add("frontend-lint", "Frontend lint", cmdFrontendLint, "用户请求验证或构建")
+		add("frontend-build", "Frontend build", cmdFrontendBuild, "用户请求验证或构建")
 	case taskIntentUI:
-		add("frontend-lint", "Frontend lint", "cd frontend && npm run lint", "UI/前端任务需要 lint")
-		add("frontend-build", "Frontend build", "cd frontend && npm run build", "UI/前端任务需要构建")
+		add("frontend-lint", "Frontend lint", cmdFrontendLint, "UI/前端任务需要 lint")
+		add("frontend-build", "Frontend build", cmdFrontendBuild, "UI/前端任务需要构建")
 		add("web-vision-smoke", "Web vision smoke", "", "UI/视觉任务建议截图分析")
 	case taskIntentDebug, taskIntentCode:
 		if hasGo || len(files) == 0 {
-			add("go-test-short", "Go short tests", "go test -short -count=1 ./...", "代码修改或修复建议先跑快速 Go 测试")
+			add("go-test-short", "Go short tests", cmdGoTestShort, "代码修改或修复建议先跑快速 Go 测试")
 		}
 		if hasFrontend || len(files) == 0 {
-			add("frontend-lint", "Frontend lint", "cd frontend && npm run lint", "前端相关修改建议 lint")
-			add("frontend-build", "Frontend build", "cd frontend && npm run build", "前端相关修改建议构建")
+			add("frontend-lint", "Frontend lint", cmdFrontendLint, "前端相关修改建议 lint")
+			add("frontend-build", "Frontend build", cmdFrontendBuild, "前端相关修改建议构建")
 		}
 	case taskIntentDocument:
-		add("git-diff-check", "Git diff check", "git diff --check", "文档改动需要检查 diff 格式")
+		add("git-diff-check", "Git diff check", cmdGitDiffCheck, "文档改动需要检查 diff 格式")
 		add("secret-scan", "Secret scan", "", "文档改动需要检查是否误写敏感值")
 	case taskIntentPR:
-		add("git-diff-check", "Git diff check", "git diff --check", "提交或 PR 前需要检查 diff")
+		add("git-diff-check", "Git diff check", cmdGitDiffCheck, "提交或 PR 前需要检查 diff")
 		add("secret-scan", "Secret scan", "", "提交或 PR 前需要检查敏感值")
 	default:
 		if hasGo {
-			add("go-test-short", "Go short tests", "go test -short -count=1 ./...", "Go 文件变更")
+			add("go-test-short", "Go short tests", cmdGoTestShort, "Go 文件变更")
 		}
 		if hasFrontend {
-			add("frontend-lint", "Frontend lint", "cd frontend && npm run lint", "前端文件变更")
-			add("frontend-build", "Frontend build", "cd frontend && npm run build", "前端文件变更")
+			add("frontend-lint", "Frontend lint", cmdFrontendLint, "前端文件变更")
+			add("frontend-build", "Frontend build", cmdFrontendBuild, "前端文件变更")
 		}
 	}
 
 	if hasConfig {
-		add("git-diff-check", "Git diff check", "git diff --check", "配置或依赖文件变更需要检查 diff")
+		add("git-diff-check", "Git diff check", cmdGitDiffCheck, "配置或依赖文件变更需要检查 diff")
 	}
 	if len(strategy.Checks) == 0 && !hasDocs {
 		add("git-diff-check", "Git diff check", "git diff --check", "默认轻量检查")
