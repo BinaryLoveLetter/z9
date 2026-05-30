@@ -427,3 +427,162 @@ func TestWebSearchTool_Execute(t *testing.T) {
 		t.Errorf("expected success, got error: %s", result.Error)
 	}
 }
+
+// ============================================================================
+// FormatCode Tool Tests
+// ============================================================================
+
+func TestFormatCodeTool_MissingFilePath(t *testing.T) {
+	tool := NewFormatCodeTool(t.TempDir())
+	ctx := context.Background()
+
+	result, err := tool.Execute(ctx, map[string]any{}, types.ToolContext{})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !result.IsError {
+		t.Error("expected error for missing file_path")
+	}
+}
+
+func TestFormatCodeTool_UnsupportedLanguage(t *testing.T) {
+	tool := NewFormatCodeTool(t.TempDir())
+	ctx := context.Background()
+
+	result, err := tool.Execute(ctx, map[string]any{
+		"file_path": "file.xyz",
+		"language":  "rust",
+	}, types.ToolContext{})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !result.IsError {
+		t.Error("expected error for unsupported language")
+	}
+}
+
+// ============================================================================
+// LintCheck Tool Tests
+// ============================================================================
+
+func TestLintCheckTool_UnsupportedLanguage(t *testing.T) {
+	tool := NewLintCheckTool(t.TempDir())
+	ctx := context.Background()
+
+	result, err := tool.Execute(ctx, map[string]any{
+		"file_path": "file.xyz",
+		"language":  "rust",
+	}, types.ToolContext{})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !result.IsError {
+		t.Error("expected error for unsupported language")
+	}
+}
+
+// ============================================================================
+// detectLanguage Tests
+// ============================================================================
+
+func TestDetectLanguage(t *testing.T) {
+	tests := []struct {
+		path string
+		want string
+	}{
+		{"main.go", "go"},
+		{"app.ts", "typescript"},
+		{"page.tsx", "typescript"},
+		{"script.js", "javascript"},
+		{"page.jsx", "javascript"},
+		{"main.py", "python"},
+		{"readme.md", "unknown"},
+		{"Makefile", "unknown"},
+		{"style.css", "unknown"},
+	}
+	for _, tt := range tests {
+		got := detectLanguage(tt.path)
+		if got != tt.want {
+			t.Errorf("detectLanguage(%q) = %q, want %q", tt.path, got, tt.want)
+		}
+	}
+}
+
+// ============================================================================
+// Todo updateTask Tests
+// ============================================================================
+
+func TestTodoTool_UpdateTask(t *testing.T) {
+	tool := NewTodoTool()
+	ctx := context.Background()
+
+	// Test update action
+	result, err := tool.Execute(ctx, map[string]any{
+		"action": "update",
+		"id":     "task-1",
+		"status": "done",
+	}, types.ToolContext{})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if result.IsError {
+		t.Errorf("expected success, got error: %s", result.Error)
+	}
+	if result.Content != "Task task-1 updated to done" {
+		t.Errorf("unexpected content: %s", result.Content)
+	}
+}
+
+func TestTodoTool_UpdateTask_MissingFields(t *testing.T) {
+	tool := NewTodoTool()
+	ctx := context.Background()
+
+	result, err := tool.Execute(ctx, map[string]any{
+		"action": "update",
+	}, types.ToolContext{})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !result.IsError {
+		t.Error("expected error for missing id/status")
+	}
+}
+
+// ============================================================================
+// detectProjectLanguage Tests
+// ============================================================================
+
+func TestDetectProjectLanguage_EmptyDir(t *testing.T) {
+	lang := detectProjectLanguage("/nonexistent/dir")
+	if lang != "unknown" {
+		t.Errorf("expected 'unknown' for nonexistent dir, got %q", lang)
+	}
+}
+
+func TestDetectProjectLanguage_WithGoMod(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module test\n"), 0644)
+	lang := detectProjectLanguage(dir)
+	// May be "go" if go is in PATH, or "unknown" if not
+	if lang != "go" && lang != "unknown" {
+		t.Errorf("unexpected language: %q", lang)
+	}
+}
+
+func TestDetectProjectLanguage_WithPackageJson(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "package.json"), []byte("{}"), 0644)
+	lang := detectProjectLanguage(dir)
+	if lang != "node" && lang != "unknown" {
+		t.Errorf("unexpected language: %q", lang)
+	}
+}
+
+func TestDetectProjectLanguage_WithRequirements(t *testing.T) {
+	dir := t.TempDir()
+	os.WriteFile(filepath.Join(dir, "requirements.txt"), []byte("flask\n"), 0644)
+	lang := detectProjectLanguage(dir)
+	if lang != "python" && lang != "unknown" {
+		t.Errorf("unexpected language: %q", lang)
+	}
+}
