@@ -62,16 +62,20 @@ export default function ParallelTaskPanel() {
     if (taskPrompts.length === 0) return
     setLoading(true)
     try {
-      // TODO: 实现真实的 API 调用
-      // const data = await api.post<{ runId?: string }>('/agent/run-parallel', {
-      //   tasks: taskPrompts
-      // })
-      // if (data.runId) {
-      //   setTaskPrompts([])
-      //   loadRuns()
-      // }
-      console.log('Submitting parallel tasks:', taskPrompts)
-      setTaskPrompts([])
+      const data = await api.post<{ run_id?: string; tasks?: ParallelTask[] }>('/agent/run-parallel', {
+        tasks: taskPrompts
+      })
+      if (data.run_id) {
+        setTaskPrompts([])
+        // 添加到运行历史
+        const newRun: ParallelRun = {
+          id: data.run_id,
+          tasks: data.tasks || [],
+          status: 'running',
+          startedAt: new Date().toISOString(),
+        }
+        setRuns([newRun, ...runs])
+      }
     } catch (err) {
       console.error('Failed to submit parallel run:', err)
     } finally {
