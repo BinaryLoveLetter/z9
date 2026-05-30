@@ -42,6 +42,10 @@ func BuiltinTools(workingDir string) []Tool {
 		NewLSTool(workingDir),
 		// 代码分析
 		NewAstTool(workingDir),
+		NewDiffCompareTool(workingDir),
+		// 代码质量
+		NewFormatCodeTool(workingDir),
+		NewLintCheckTool(workingDir),
 		// 浏览器和桌面
 		NewBrowserTool(),
 		NewDesktopTool(),

@@ -453,6 +453,42 @@ Use this tool to:
 Important:
 - Generates test code
 - Use for files without tests`,
+
+	"diff_compare": `Compare two files and show differences.
+
+Use this tool to:
+- Compare file versions
+- Find changes between files
+- Review modifications
+- Understand differences
+
+Important:
+- Shows line-by-line differences
+- Uses +/- format like git diff`,
+
+	"format_code": `Format code files.
+
+Use this tool to:
+- Format Go code (gofmt)
+- Format TypeScript/JavaScript (prettier)
+- Format Python (black)
+- Standardize code style
+
+Important:
+- Modifies files in place
+- Uses language-specific formatters`,
+
+	"lint_check": `Run linter on code files.
+
+Use this tool to:
+- Check code quality
+- Find potential issues
+- Enforce code standards
+- Detect common mistakes
+
+Important:
+- Returns lint warnings/errors
+- Use before committing code`,
 }
 
 // GetToolDescription 获取工具的详细描述
