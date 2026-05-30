@@ -43,6 +43,7 @@ func BuiltinTools(workingDir string) []Tool {
 		// 代码分析
 		NewAstTool(workingDir),
 		NewDiffCompareTool(workingDir),
+		NewDependencyAnalyzeTool(workingDir),
 		// 代码质量
 		NewFormatCodeTool(workingDir),
 		NewLintCheckTool(workingDir),

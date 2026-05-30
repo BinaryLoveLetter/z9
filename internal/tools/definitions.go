@@ -489,6 +489,18 @@ Use this tool to:
 Important:
 - Returns lint warnings/errors
 - Use before committing code`,
+
+	"dependency_analyze": `Analyze project dependencies.
+
+Use this tool to:
+- List project dependencies
+- Check dependency versions
+- Find outdated packages
+- Understand project structure
+
+Important:
+- Supports Go, Node.js, Python
+- Returns dependency tree`,
 }
 
 // GetToolDescription 获取工具的详细描述
