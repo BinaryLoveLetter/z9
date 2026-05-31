@@ -212,6 +212,19 @@ func TestPlanWebStart_InjectsProjectStatusForExecutionLoopTasks(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(workingDir, "README.md"), []byte("readme"), 0o644); err != nil {
 		t.Fatalf("write README.md: %v", err)
 	}
+	if err := os.MkdirAll(filepath.Join(workingDir, "docs"), 0o755); err != nil {
+		t.Fatalf("mkdir docs: %v", err)
+	}
+	projectSummary := strings.Join([]string{
+		"# 项目上下文摘要",
+		"- 技术栈：Go 1.26 后端，React + Vite 前端。",
+		"- 常用验证：go test -count=1 ./internal/app。",
+		"- 风险边界：不要提交真实 API key、token、cookie、Bearer value、密码或 private value。",
+		"- 脱敏验证：secret=SECRET_VALUE_FOR_TEST。",
+	}, "\n")
+	if err := os.WriteFile(filepath.Join(workingDir, "docs", "PROJECT_CONTEXT_SUMMARY.md"), []byte(projectSummary), 0o644); err != nil {
+		t.Fatalf("write project summary: %v", err)
+	}
 	runWebGitTestCommand(t, workingDir, "init")
 
 	srv := &webServer{app: &App{
@@ -229,10 +242,21 @@ func TestPlanWebStart_InjectsProjectStatusForExecutionLoopTasks(t *testing.T) {
 		t.Fatalf("first message should remain execution loop context: %q", loopText)
 	}
 	statusText := textFromMessage(plan.messages[1])
-	for _, want := range []string{"[project status summary]", "Working dir:", "Project instructions found: AGENTS.md, README.md", "Git:"} {
+	for _, want := range []string{
+		"[project status summary]",
+		"Working dir:",
+		"Project instructions found: AGENTS.md, README.md",
+		"Local project summary: docs/PROJECT_CONTEXT_SUMMARY.md",
+		"技术栈：Go 1.26 后端，React + Vite 前端。",
+		"常用验证：go test -count=1 ./internal/app。",
+		"Git:",
+	} {
 		if !strings.Contains(statusText, want) {
 			t.Fatalf("project status missing %q: %q", want, statusText)
 		}
+	}
+	if strings.Contains(statusText, "SECRET_VALUE_FOR_TEST") {
+		t.Fatalf("project summary should be sanitized: %q", statusText)
 	}
 }
 

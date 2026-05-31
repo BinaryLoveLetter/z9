@@ -819,6 +819,10 @@ func (s *webServer) webProjectStatusContextMessage(sessionID string) string {
 	if files := projectInstructionFiles(workingDir); len(files) > 0 {
 		sb.WriteString(fmt.Sprintf("- Project instructions found: %s\n", strings.Join(files, ", ")))
 	}
+	if summary := webProjectSummaryContextMessage(workingDir); summary != "" {
+		sb.WriteString(summary)
+		sb.WriteString("\n")
+	}
 	if git.Error != "" {
 		sb.WriteString(fmt.Sprintf("- Git status unavailable: %s\n", truncateForWebEvent(webRuntimeLogMessage(git.Error), 160)))
 	} else {
@@ -863,6 +867,38 @@ func (s *webServer) webProjectStatusContextMessage(sessionID string) string {
 	}
 	sb.WriteString("- Follow repository instructions; repository documents should be Chinese except professional terms.\n")
 	return strings.TrimSpace(sb.String())
+}
+
+func webProjectSummaryContextMessage(workingDir string) string {
+	path := filepath.Join(strings.TrimSpace(workingDir), "docs", "PROJECT_CONTEXT_SUMMARY.md")
+	content, err := os.ReadFile(path)
+	if err != nil || len(content) == 0 {
+		return ""
+	}
+	lines := []string{"- Local project summary: docs/PROJECT_CONTEXT_SUMMARY.md"}
+	for _, raw := range strings.Split(string(content), "\n") {
+		line := strings.TrimSpace(raw)
+		if line == "" || strings.HasPrefix(line, "#") {
+			continue
+		}
+		line = strings.TrimSpace(strings.TrimPrefix(line, "-"))
+		line = strings.TrimSpace(strings.TrimPrefix(line, "*"))
+		if line == "" {
+			continue
+		}
+		line = truncateForWebEvent(webRuntimeLogMessage(line), 180)
+		if line == "" {
+			continue
+		}
+		lines = append(lines, "  - "+line)
+		if len(lines) >= 9 {
+			break
+		}
+	}
+	if len(lines) == 1 {
+		return ""
+	}
+	return strings.Join(lines, "\n")
 }
 
 func (s *webServer) webRecentRunContextMessage(sessionID string) string {

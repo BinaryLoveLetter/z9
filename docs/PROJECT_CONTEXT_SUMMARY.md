@@ -1,0 +1,10 @@
+# 项目上下文摘要
+
+- 技术栈：Go 1.26 后端，React 19 + Vite 8 + TypeScript 前端，SQLite 本地存储，Playwright 用于浏览器 smoke。
+- 主要入口：后端 CLI 在 `cmd/alaric`；Web 执行入口集中在 `internal/app`；前端入口在 `frontend/src/main.tsx` 和 `frontend/src/App.tsx`。
+- 本地启动：优先使用 `.\scripts\dev-web.ps1 -CheckOnly` 做启动前检查，需要启动时使用 `.\scripts\dev-web.ps1`。
+- 提交前守门：优先使用 `.\scripts\pre-commit-local.ps1`，它会做空白检查、敏感扫描，并按变更类型选择最小验证。
+- 常用后端验证：Go 变更优先跑相关包的 `go test -count=1 ./internal/...`；跨模块改动再扩大到 `go test -count=1 ./...`。
+- 常用前端验证：前端源码变更优先跑 `npm run lint`、`npm test` 和必要的 `npm run build`；Run Details 相关改动优先补 `npm run smoke:run-details`。
+- 风险边界：不要提交真实 API key、token、cookie、Bearer value、密码或 private value；文档除专业术语外保持中文。
+- 当前优化主线：个人本机长期使用体验，优先减少重复上下文说明、Run Details 噪声、错误提示噪声和大仓库操作阻力。

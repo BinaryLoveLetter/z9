@@ -268,8 +268,9 @@ Health 面板能说明缺什么，不误报敏感值。
 
 - [x] P4-2 Run Details 降噪第一版：Run Details 展开首屏新增“本轮结论”，前置下一步动作、优先风险、变更文件和验证建议；底层上下文、timeline、diff 和 cloud runner 细节保留在后续区域。
 - [x] P4-3 错误提示收敛第一版：Run Details 首屏从现有证据推导 Provider 未配置、验证失败、命令失败和权限被拒绝卡片，每类卡片给最小下一步，Provider 卡片只展示环境变量名级提示。
+- [x] P2-1 项目上下文自动摘要第一版：新增 `docs/PROJECT_CONTEXT_SUMMARY.md`，Web 执行型任务会把这份可审阅摘要注入 `[project status summary]`，覆盖技术栈、入口、常用命令、验证命令和风险边界。
 
 第二轮下一步建议：
 
-1. P2-1 项目上下文自动摘要：把当前仓库状态、最近失败项和常用验证入口自动整理为短摘要，减少每轮重复解释。
-2. P5-2 大仓库响应优化：复查 workspace tree/search 的默认跳过目录和懒加载体验。
+1. P2-2 个人偏好规则收敛：作用是把 `AGENTS.md`、`CLAUDE.md`、`DEV_PROGRESS.md` 里的稳定规则整理为可审阅摘要，减少重复说明和误操作。
+2. P5-2 大仓库响应优化：作用是复查 workspace tree/search 的默认跳过目录和懒加载体验，降低当前仓库长期使用卡顿。

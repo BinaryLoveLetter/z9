@@ -6,9 +6,9 @@
 - 当前阶段：v1.1.0 已完成本地 tag，后续主线切换为个人使用优化打磨。
 - 最新发布标记：`v1.1.0` 指向 `ea9597c chore: prepare v1.1.0 release notes`。
 - 当前记录锚点：`v1.1.0` tag；最新提交以 `git log --oneline -n 1` 为准。
-- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环、P4-2 Run Details 首屏降噪和 P4-3 错误提示收敛第一版。
-- 当前剩余：进入个人使用优化第二轮后续，继续打磨项目上下文自动摘要或大仓库响应体验。
-- 下一步建议：推进 P2-1 项目上下文自动摘要，把仓库状态、最近失败项和常用验证入口整理为更短的可复用上下文。
+- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环、P4-2 Run Details 首屏降噪、P4-3 错误提示收敛第一版和 P2-1 项目上下文自动摘要第一版。
+- 当前剩余：进入个人使用优化第二轮后续，继续打磨个人偏好规则收敛或大仓库响应体验。
+- 下一步建议：推进 P2-2 个人偏好规则收敛；作用是把“文档中文、不要提交密钥、先查源码再改”等稳定规则整理成可审阅上下文，减少每轮重复说明。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -148,6 +148,26 @@
 
 #### Secret handling
 - 本轮只使用脱敏 fixture 和字段名级配置提示；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-01 - 个人使用第二轮 P2-1 项目上下文自动摘要第一版
+#### Completed
+- 新增 `docs/PROJECT_CONTEXT_SUMMARY.md`，以中文记录当前仓库技术栈、主要入口、本地启动、提交前守门、常用验证命令和风险边界。
+- Web 执行型任务的 `[project status summary]` 现在会读取 `docs/PROJECT_CONTEXT_SUMMARY.md`，把可审阅项目摘要注入新任务上下文。
+- 摘要注入复用现有 `webRuntimeLogMessage` 脱敏与长度限制，不新增后端协议、前端面板或不可审阅的隐藏存储。
+- 扩展 `TestPlanWebStart_InjectsProjectStatusForExecutionLoopTasks`，覆盖项目摘要注入、常用验证命令可见和敏感示例脱敏。
+- 更新 `docs/INDEX.md` 和个人优化计划，把项目上下文摘要加入日常入口和第二轮完成项。
+
+#### Verification
+- `go test -count=1 ./internal/app -run "TestPlanWebStart_InjectsProjectStatusForExecutionLoopTasks|TestPlanWebStart_InjectsProjectMemoryForExecutionLoopTasks|TestPlanWebStart_InjectsRecentRunFailureContext"` — PASS。
+- `go test -count=1 ./internal/app` — PASS。
+
+#### Current position
+- 个人使用优化第二轮已完成 P4-2、P4-3 第一版和 P2-1 第一版：Run Details 可读性、错误提示收敛和新任务项目上下文注入均已闭环。
+- 当前没有本轮已规划但未完成的代码任务。
+- 下一步建议推进 P2-2 个人偏好规则收敛；作用是把仓库规则和个人工作约定整理成可编辑摘要，减少每轮重复说明并降低误操作风险。
+
+#### Secret handling
+- 本轮新增的项目摘要只记录命令、路径、技术栈和变量名级风险边界；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-05-31 - v1.0.0 发布后进度校准
 #### Completed
