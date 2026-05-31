@@ -1,8 +1,13 @@
 import { Shield, ShieldCheck, ShieldAlert, ShieldOff, Eye, Zap } from 'lucide-react'
-import { useTranslation } from '../../i18n'
+import { useTranslation, type TranslationKey } from '../../i18n'
 import { useSettingsStore } from '../../store/settingsStore'
 
-const modeConfig = {
+const modeConfig: Record<string, {
+  icon: typeof Shield
+  color: string
+  labelKey: TranslationKey
+  descKey: TranslationKey
+}> = {
   default: { icon: Shield, color: 'var(--accent)', labelKey: 'permission.mode.default', descKey: 'permission.mode.defaultDesc' },
   plan: { icon: Eye, color: 'var(--blue)', labelKey: 'permission.mode.plan', descKey: 'permission.mode.planDesc' },
   accept_edits: { icon: ShieldCheck, color: 'var(--green)', labelKey: 'permission.mode.acceptEdits', descKey: 'permission.mode.acceptEditsDesc' },
@@ -23,10 +28,10 @@ export default function PermissionModeIndicator() {
     <div
       className="flex items-center gap-1.5 px-2 py-1 text-xs"
       style={{ color: 'var(--text2)' }}
-      title={t(config.descKey as any)}
+      title={t(config.descKey)}
     >
       <Icon size={12} style={{ color: config.color }} />
-      <span>{t(config.labelKey as any)}</span>
+      <span>{t(config.labelKey)}</span>
     </div>
   )
 }

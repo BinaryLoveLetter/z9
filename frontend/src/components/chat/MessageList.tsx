@@ -17,7 +17,7 @@ export default function MessageList() {
   const { t } = useTranslation()
   const messages = useChatStore((s) => s.messages)
   const count = messages.length
-  const [visibleCount, setVisibleCount] = useState(MAX_VISIBLE)
+  const [visibleState, setVisibleState] = useState({ firstMsgId: '', count: MAX_VISIBLE })
   const sentinelRef = useRef<HTMLDivElement>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [searchOpen, setSearchOpen] = useState(false)
@@ -34,16 +34,16 @@ export default function MessageList() {
     document.title = count > 0 ? `Alaric · ${t('message.pageTitle', { count })}` : 'Alaric'
   }, [count, t])
 
-  // Reset visible count when messages change significantly (e.g., session switch)
   const firstMsgId = messages.length > 0 ? messages[0].id : ''
-  useEffect(() => {
-    setVisibleCount(MAX_VISIBLE)
-  }, [firstMsgId])
+  const visibleCount = visibleState.firstMsgId === firstMsgId ? visibleState.count : MAX_VISIBLE
 
   // IntersectionObserver: load more when sentinel is visible
   const loadMore = useCallback(() => {
-    setVisibleCount((prev) => Math.min(prev + LOAD_STEP, messages.length))
-  }, [messages.length])
+    setVisibleState((prev) => {
+      const current = prev.firstMsgId === firstMsgId ? prev.count : MAX_VISIBLE
+      return { firstMsgId, count: Math.min(current + LOAD_STEP, messages.length) }
+    })
+  }, [firstMsgId, messages.length])
 
   useEffect(() => {
     const sentinel = sentinelRef.current

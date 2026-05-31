@@ -61,36 +61,7 @@ export default function InputArea() {
     e.stopPropagation()
   }, [])
 
-  const handleDrop = useCallback(async (e: React.DragEvent) => {
-    e.preventDefault()
-    e.stopPropagation()
-    setDragging(false)
-    dragCounter.current = 0
-    const files = e.dataTransfer.files
-    if (!files || files.length === 0) return
-    const imageFiles = Array.from(files).filter((f) => f.type.startsWith('image/'))
-    const textFiles = Array.from(files).filter((f) => !f.type.startsWith('image/') && f.size < 500 * 1024)
-    if (imageFiles.length > 0) {
-      const dt = new DataTransfer()
-      imageFiles.forEach((f) => dt.items.add(f))
-      handleFiles(dt.files)
-    }
-    for (const file of textFiles) {
-      try {
-        const text = await file.text()
-        const snippet = text.length > 2000 ? text.slice(0, 2000) + '\n...(truncated)' : text
-        const current = useChatStore.getState().input
-        setInput(current ? `${current}\n\n--- ${file.name} ---\n${snippet}` : `--- ${file.name} ---\n${snippet}`)
-        document.dispatchEvent(new CustomEvent('alaric-toast', { detail: t('chat.fileAdded', { name: file.name }) }))
-      } catch {
-        document.dispatchEvent(new CustomEvent('alaric-toast', { detail: t('chat.fileReadFailed', { name: file.name }) }))
-      }
-    }
-  }, [setInput])
-
-  const handleAttachClick = () => fileInputRef.current?.click()
-
-  const handleFiles = async (files: FileList | null) => {
+  const handleFiles = useCallback(async (files: FileList | null) => {
     if (!files || files.length === 0) return
     const next: ChatImageAttachment[] = []
     for (const file of Array.from(files)) {
@@ -117,7 +88,36 @@ export default function InputArea() {
     }
     if (next.length > 0) addAttachments(next)
     if (fileInputRef.current) fileInputRef.current.value = ''
-  }
+  }, [addAttachments, t])
+
+  const handleDrop = useCallback(async (e: React.DragEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    setDragging(false)
+    dragCounter.current = 0
+    const files = e.dataTransfer.files
+    if (!files || files.length === 0) return
+    const imageFiles = Array.from(files).filter((f) => f.type.startsWith('image/'))
+    const textFiles = Array.from(files).filter((f) => !f.type.startsWith('image/') && f.size < 500 * 1024)
+    if (imageFiles.length > 0) {
+      const dt = new DataTransfer()
+      imageFiles.forEach((f) => dt.items.add(f))
+      handleFiles(dt.files)
+    }
+    for (const file of textFiles) {
+      try {
+        const text = await file.text()
+        const snippet = text.length > 2000 ? text.slice(0, 2000) + '\n...(truncated)' : text
+        const current = useChatStore.getState().input
+        setInput(current ? `${current}\n\n--- ${file.name} ---\n${snippet}` : `--- ${file.name} ---\n${snippet}`)
+        document.dispatchEvent(new CustomEvent('alaric-toast', { detail: t('chat.fileAdded', { name: file.name }) }))
+      } catch {
+        document.dispatchEvent(new CustomEvent('alaric-toast', { detail: t('chat.fileReadFailed', { name: file.name }) }))
+      }
+    }
+  }, [handleFiles, setInput, t])
+
+  const handleAttachClick = () => fileInputRef.current?.click()
 
   return (
     <div

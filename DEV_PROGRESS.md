@@ -76,6 +76,26 @@
 #### Secret handling
 - 本轮只执行本地构建、测试、HTTP smoke 和 diff 扫描；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
+### 2026-05-31 - 前端组件 lint warning 收口
+#### Completed
+- 修复 `InputArea.tsx`：将 `handleFiles` 提升为 `useCallback` 并放在 `handleDrop` 前，补齐 `handleDrop` 依赖，消除声明前访问和 hook 依赖 warning。
+- 修复 `MessageList.tsx`：移除 effect 内同步 `setVisibleCount`，改为按首条消息 ID 保存可见数量状态，保留会话切换时重置可见消息数的行为。
+- 修复 `PermissionModeIndicator.tsx`：使用 `TranslationKey` 类型约束配置，移除翻译 key 的 `any` 转换。
+- 修复 `DigestTab.tsx`：用 `useCallback` 固定 `generateDigest`，消除 effect 依赖每次渲染变化的 warning。
+
+#### Verification
+- `cd frontend && npm run lint -- --quiet` — PASS。
+- `cd frontend && npm run lint` — PASS，0 errors / 33 warnings；实际组件 hook warning 已清零，剩余主要为测试文件 `any` 和 coverage 生成文件 eslint-disable warning。
+- `cd frontend && npm test` — 17/17 files、285/285 tests PASS。
+- `cd frontend && npm run build:embed` — PASS，Vite 仅输出 chunk size warning；嵌入产物无额外 diff。
+
+#### Current position
+- 发布前最小验收后的最高价值前端 lint 问题已收口。
+- 剩余 lint warning 以测试 `any` 和 coverage 生成文件为主，可作为低风险清理项分批处理，不阻塞当前 v1.1.0 整理。
+
+#### Secret handling
+- 本轮只修改前端组件和中文记录；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-05-26 - 全量鲁棒性审计与修复
 #### Completed
 - 对项目执行全量鲁棒性审计、产品工程闭环、API 对齐和调用逻辑审查：`go build ./...` 零错误、`go vet ./...` 零警告、26 个测试包通过（3 个环境依赖 E2E/MCP 用例除外）。

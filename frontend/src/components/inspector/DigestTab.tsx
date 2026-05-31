@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useChatStore } from '../../store/chatStore'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { api } from '../../services/api'
@@ -40,7 +40,7 @@ export default function DigestTab() {
   const [copied, setCopied] = useState('')
 
   // Generate new digest from current session
-  const generateDigest = async () => {
+  const generateDigest = useCallback(async () => {
     if (messages.length === 0) return
     setGenerating(true)
 
@@ -89,7 +89,7 @@ export default function DigestTab() {
       setSelected(digest)
     } catch { /* ignore */ }
     setGenerating(false)
-  }
+  }, [digests, messages, openTabs, t])
 
   // Auto-generate digest when conversation completes
   useEffect(() => {
