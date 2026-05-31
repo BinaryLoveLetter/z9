@@ -6,9 +6,9 @@
 - 当前阶段：v1.1.0 已完成本地 tag，后续主线切换为个人使用优化打磨。
 - 最新发布标记：`v1.1.0` 指向 `ea9597c chore: prepare v1.1.0 release notes`。
 - 当前记录锚点：`v1.1.0` tag；最新提交以 `git log --oneline -n 1` 为准。
-- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，以及个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3 第一版。
-- 当前剩余：进入个人使用优化第二轮后续，继续打磨本地维护命令或常驻进程健康。
-- 下一步建议：推进 P5-1 常驻进程健康；作用是长期运行时能看到 Web uptime、内存、goroutine 和最近错误，提前发现本机后台服务异常。
+- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，以及个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1 第一版。
+- 当前剩余：进入个人使用优化第二轮后续，继续打磨本地维护命令。
+- 下一步建议：推进 P5-3 日志和数据库维护；作用是长期运行后能清理旧事件、压缩 SQLite、导出审计摘要，降低本地数据膨胀。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -276,6 +276,26 @@
 
 #### Secret handling
 - 本轮只记录工具名、环境变量名和布尔状态；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-01 - 个人使用第二轮 P5-1 常驻进程健康第一版
+#### Completed
+- `/api/status` 新增 `process_health`，返回 Web 启动时间、运行时长、goroutine 数、内存占用和最近错误数。
+- `webServer` 记录 `startedAt`，状态轮询只读取 Go runtime 指标和内存统计，不执行外部命令。
+- Health 面板新增“常驻进程”块，展示 uptime、goroutine、内存、最近错误数和启动时间。
+- 最近错误只暴露计数，原始错误内容继续走既有日志摘要，避免在进程健康摘要中扩大敏感信息面。
+- 更新 `docs/PERSONAL_USE_OPTIMIZATION_PLAN.md`，标记 P5-1 第一版完成。
+
+#### Verification
+- `go test -count=1 ./internal/app -run "TestHandleStatus|Test.*Process|Test.*Health"` — PASS。
+- `npm run lint` — PASS。
+
+#### Current position
+- 个人使用优化第二轮已完成 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3 和 P5-1 第一版。
+- 当前没有本轮已规划但未完成的代码任务。
+- 下一步建议推进 P5-3 日志和数据库维护；作用是长期运行后能清理旧事件、压缩 SQLite、导出审计摘要，降低本地数据膨胀。
+
+#### Secret handling
+- 本轮只记录 runtime 指标、内存数字和错误计数；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-05-31 - v1.0.0 发布后进度校准
 #### Completed

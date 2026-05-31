@@ -1,11 +1,11 @@
 import { useMemo } from 'react'
-import { Activity, AlertCircle, AlertTriangle, CheckCircle2, DollarSign, GitBranch, RotateCcw, Wrench } from 'lucide-react'
+import { Activity, AlertCircle, AlertTriangle, CheckCircle2, Cpu, DollarSign, GitBranch, RotateCcw, Wrench } from 'lucide-react'
 import Skeleton from '../common/Skeleton'
 import ReleaseChecklistPanel from './release/ReleaseChecklistPanel'
 import DesktopPanel from './DesktopStatus'
 import HealthOverview from './HealthOverview'
 import VisionPanel from './VisionStatus'
-import { EmptyState, KeyValue, Section, StatCard } from './healthCommon'
+import { CompactMetric, EmptyState, KeyValue, Section, StatCard } from './healthCommon'
 import { useHealthStatus } from './useHealthStatus'
 import { buildHealthSummary, buildReleaseSummary, gitDirtyCount, gitStagedCount, gitUntrackedCount } from './healthUtils'
 import { useTranslation } from '../../i18n'
@@ -31,6 +31,7 @@ export default function HealthTab() {
   const desktop = data?.desktop
   const recovery = data?.recovery_summary
   const localEnv = data?.local_environment
+  const processHealth = data?.process_health
   const releaseSummary = useMemo(() => buildReleaseSummary(releaseRuns, t), [releaseRuns, t])
   const healthSummary = useMemo(() => buildHealthSummary(data, releaseSummary, t), [data, releaseSummary, t])
 
@@ -122,6 +123,33 @@ export default function HealthTab() {
         </Section>
       )}
 
+      {processHealth && (
+        <Section title={t('health.processHealth')} icon={<Cpu size={12} />}>
+          <div className="rounded p-2 space-y-2" style={{ background: 'var(--bg3)' }}>
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="font-medium" style={{ color: processHealth.status === 'attention' ? 'var(--orange)' : 'var(--text)' }}>
+                  {processHealth.summary}
+                </div>
+                <div className="mt-0.5" style={{ color: 'var(--text2)', fontSize: 11 }}>{processHealth.next_action}</div>
+              </div>
+              <span className="shrink-0" style={{ color: processHealth.status === 'attention' ? 'var(--orange)' : 'var(--green)', fontSize: 11 }}>
+                {processHealth.status}
+              </span>
+            </div>
+            <div className="grid grid-cols-4 gap-2">
+              <CompactMetric label={t('health.uptime')} value={formatDuration(processHealth.uptime_seconds)} />
+              <StatCard label={t('health.goroutines')} value={processHealth.goroutines} color="var(--purple)" />
+              <CompactMetric label={t('health.memory')} value={formatBytes(processHealth.heap_alloc_bytes || processHealth.alloc_bytes)} />
+              <StatCard label={t('health.recentErrors')} value={processHealth.recent_error_count} color={processHealth.recent_error_count > 0 ? 'var(--orange)' : 'var(--green)'} />
+            </div>
+            {processHealth.started_at ? (
+              <KeyValue label={t('health.processStartedAt')} value={formatTime(processHealth.started_at)} />
+            ) : null}
+          </div>
+        </Section>
+      )}
+
       <Section title={t('health.lspDiagnostics')} icon={<AlertCircle size={12} />}>
         {lsp ? (
           <div className="grid grid-cols-3 gap-2">
@@ -206,6 +234,23 @@ function template(value: string, replacements: Record<string, string>) {
 function formatTime(value: number) {
   if (!value) return '—'
   return new Date(value * 1000).toLocaleString()
+}
+
+function formatDuration(seconds: number) {
+  if (!Number.isFinite(seconds) || seconds <= 0) return '<1m'
+  const days = Math.floor(seconds / 86400)
+  const hours = Math.floor((seconds % 86400) / 3600)
+  const minutes = Math.floor((seconds % 3600) / 60)
+  if (days > 0) return `${days}d ${hours}h`
+  if (hours > 0) return `${hours}h ${minutes}m`
+  return `${Math.max(1, minutes)}m`
+}
+
+function formatBytes(bytes: number) {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 MB'
+  const mb = bytes / 1024 / 1024
+  if (mb < 1024) return `${mb.toFixed(mb >= 10 ? 0 : 1)} MB`
+  return `${(mb / 1024).toFixed(1)} GB`
 }
 
 function providerEnvSummary(env: LocalEnvironmentSummary) {

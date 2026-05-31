@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -401,6 +402,55 @@ func (s *webServer) runtimeLogSummary(hooks commands.HookSummary) webLogSummary 
 				out.LastPermission = entry.Message
 			}
 		}
+	}
+	return out
+}
+
+func (s *webServer) processHealthSummary() webProcessHealthSummary {
+	var mem runtime.MemStats
+	runtime.ReadMemStats(&mem)
+
+	startedAt := time.Time{}
+	if s != nil {
+		startedAt = s.startedAt
+	}
+	now := time.Now()
+	uptimeSeconds := int64(0)
+	startedAtUnix := int64(0)
+	if !startedAt.IsZero() {
+		startedAtUnix = startedAt.Unix()
+		if startedAt.Before(now) {
+			uptimeSeconds = int64(now.Sub(startedAt).Seconds())
+		}
+	}
+
+	recentErrors := 0
+	if s != nil {
+		s.logsMu.Lock()
+		for _, entry := range s.logs {
+			if entry.Kind == "error" {
+				recentErrors++
+			}
+		}
+		s.logsMu.Unlock()
+	}
+
+	out := webProcessHealthSummary{
+		Status:           "ok",
+		Summary:          "Web 常驻进程运行中。",
+		NextAction:       "继续观察 uptime、goroutine 和内存是否持续异常增长。",
+		StartedAt:        startedAtUnix,
+		UptimeSeconds:    uptimeSeconds,
+		Goroutines:       runtime.NumGoroutine(),
+		AllocBytes:       mem.Alloc,
+		SysBytes:         mem.Sys,
+		HeapAllocBytes:   mem.HeapAlloc,
+		RecentErrorCount: recentErrors,
+	}
+	if recentErrors > 0 {
+		out.Status = "attention"
+		out.Summary = "Web 常驻进程最近记录过错误。"
+		out.NextAction = "先查看最近错误摘要；如果错误数持续增加，再重启 Web 并复核日志。"
 	}
 	return out
 }

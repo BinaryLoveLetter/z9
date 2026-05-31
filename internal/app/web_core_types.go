@@ -4,6 +4,7 @@ import (
 	"context"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/alaric-ai/alaric/internal/config"
 	"github.com/alaric-ai/alaric/internal/harness"
@@ -14,6 +15,7 @@ type webServer struct {
 	app           *App
 	cfg           *config.Config
 	settings      *WebSettings
+	startedAt     time.Time
 	newHarness    webHarnessFactory
 	runRelease    webReleaseRunnerFactory
 	runValidation webValidationRunnerFactory

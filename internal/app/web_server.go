@@ -20,7 +20,7 @@ func NewTestHandler(a *App, cfg *config.Config) http.Handler {
 }
 
 func newWebServer(a *App, cfg *config.Config) *webServer {
-	return &webServer{app: a, cfg: cfg, settings: loadSettings(cfg.WorkingDir)}
+	return &webServer{app: a, cfg: cfg, settings: loadSettings(cfg.WorkingDir), startedAt: time.Now()}
 }
 
 func (s *webServer) routes() http.Handler {

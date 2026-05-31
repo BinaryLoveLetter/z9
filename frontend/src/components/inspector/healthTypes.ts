@@ -9,6 +9,7 @@ export interface HealthData {
   desktop?: DesktopStatus
   recovery_summary?: RecoverySummary
   local_environment?: LocalEnvironmentSummary
+  process_health?: ProcessHealthSummary
   diagnostics?: Array<{ file: string; line: number; column: number; severity: string; message: string }>
 }
 
@@ -33,6 +34,19 @@ export interface LocalEnvironmentSummary {
   tools: Array<{ name: string; required: boolean; found: boolean; message: string }>
   provider_envs: Array<{ provider: string; env_var: string; loaded: boolean; current?: boolean }>
   missing?: string[]
+}
+
+export interface ProcessHealthSummary {
+  status: string
+  summary: string
+  next_action: string
+  started_at?: number
+  uptime_seconds: number
+  goroutines: number
+  alloc_bytes: number
+  sys_bytes: number
+  heap_alloc_bytes: number
+  recent_error_count: number
 }
 
 export interface ModelRuntimeStatus {

@@ -79,6 +79,19 @@ type webLocalEnvironmentSummary struct {
 	Missing      []string                  `json:"missing,omitempty"`
 }
 
+type webProcessHealthSummary struct {
+	Status           string `json:"status"`
+	Summary          string `json:"summary"`
+	NextAction       string `json:"next_action"`
+	StartedAt        int64  `json:"started_at,omitempty"`
+	UptimeSeconds    int64  `json:"uptime_seconds"`
+	Goroutines       int    `json:"goroutines"`
+	AllocBytes       uint64 `json:"alloc_bytes"`
+	SysBytes         uint64 `json:"sys_bytes"`
+	HeapAllocBytes   uint64 `json:"heap_alloc_bytes"`
+	RecentErrorCount int    `json:"recent_error_count"`
+}
+
 type webLocalToolStatus struct {
 	Name     string `json:"name"`
 	Required bool   `json:"required"`

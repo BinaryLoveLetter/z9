@@ -213,6 +213,7 @@ func TestHandleStatus(t *testing.T) {
 		AgentGovernance webAgentGovernance            `json:"agent_governance"`
 		Credentials     webCredentialSummary          `json:"credentials"`
 		LocalEnv        webLocalEnvironmentSummary    `json:"local_environment"`
+		ProcessHealth   webProcessHealthSummary       `json:"process_health"`
 		History         webHistorySummary             `json:"history"`
 		Vision          types.VisionCapabilities      `json:"vision"`
 		Desktop         desktop.Capabilities          `json:"desktop"`
@@ -313,6 +314,9 @@ func TestHandleStatus(t *testing.T) {
 	}
 	if len(got.LocalEnv.Tools) == 0 || len(got.LocalEnv.ProviderEnvs) == 0 {
 		t.Fatalf("expected local environment summary: %#v", got.LocalEnv)
+	}
+	if got.ProcessHealth.Status == "" || got.ProcessHealth.Goroutines <= 0 || got.ProcessHealth.HeapAllocBytes == 0 {
+		t.Fatalf("expected process health summary: %#v", got.ProcessHealth)
 	}
 	if len(got.History.Diagnostics) == 0 || got.History.Diagnostics[0].Message != "undefined: thing" {
 		t.Fatalf("expected diagnostic history: %#v", got.History)
@@ -811,6 +815,41 @@ func TestHandleStatusIncludesLocalEnvironmentSummary(t *testing.T) {
 	}
 	if strings.Contains(fmt.Sprintf("%#v", got.LocalEnv), "configured-for-test") {
 		t.Fatalf("local environment summary leaked env value: %#v", got.LocalEnv)
+	}
+}
+
+func TestHandleStatusIncludesProcessHealthSummary(t *testing.T) {
+	startedAt := time.Now().Add(-2 * time.Hour)
+	srv := &webServer{startedAt: startedAt}
+	srv.recordRuntimeLog("error", "transient process error")
+
+	req := httptest.NewRequest(http.MethodGet, "/api/status", nil)
+	rr := httptest.NewRecorder()
+	srv.handleStatus(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+
+	var got struct {
+		ProcessHealth webProcessHealthSummary `json:"process_health"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode status: %v", err)
+	}
+	if got.ProcessHealth.Status != "attention" {
+		t.Fatalf("expected attention process health, got %#v", got.ProcessHealth)
+	}
+	if got.ProcessHealth.StartedAt != startedAt.Unix() || got.ProcessHealth.UptimeSeconds < 7000 {
+		t.Fatalf("unexpected uptime fields: %#v", got.ProcessHealth)
+	}
+	if got.ProcessHealth.Goroutines <= 0 || got.ProcessHealth.HeapAllocBytes == 0 {
+		t.Fatalf("runtime metrics missing: %#v", got.ProcessHealth)
+	}
+	if got.ProcessHealth.RecentErrorCount != 1 {
+		t.Fatalf("expected one recent error: %#v", got.ProcessHealth)
+	}
+	if strings.Contains(fmt.Sprintf("%#v", got.ProcessHealth), "transient process error") {
+		t.Fatalf("process health should expose counts, not raw errors: %#v", got.ProcessHealth)
 	}
 }
 
