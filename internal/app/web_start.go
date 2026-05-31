@@ -823,6 +823,10 @@ func (s *webServer) webProjectStatusContextMessage(sessionID string) string {
 		sb.WriteString(summary)
 		sb.WriteString("\n")
 	}
+	if rules := webPersonalRulesContextMessage(workingDir); rules != "" {
+		sb.WriteString(rules)
+		sb.WriteString("\n")
+	}
 	if git.Error != "" {
 		sb.WriteString(fmt.Sprintf("- Git status unavailable: %s\n", truncateForWebEvent(webRuntimeLogMessage(git.Error), 160)))
 	} else {
@@ -870,12 +874,20 @@ func (s *webServer) webProjectStatusContextMessage(sessionID string) string {
 }
 
 func webProjectSummaryContextMessage(workingDir string) string {
-	path := filepath.Join(strings.TrimSpace(workingDir), "docs", "PROJECT_CONTEXT_SUMMARY.md")
+	return webMarkdownContextMessage(workingDir, filepath.Join("docs", "PROJECT_CONTEXT_SUMMARY.md"), "- Local project summary: docs/PROJECT_CONTEXT_SUMMARY.md")
+}
+
+func webPersonalRulesContextMessage(workingDir string) string {
+	return webMarkdownContextMessage(workingDir, filepath.Join("docs", "PERSONAL_WORKING_RULES.md"), "- Personal working rules: docs/PERSONAL_WORKING_RULES.md")
+}
+
+func webMarkdownContextMessage(workingDir, relPath, title string) string {
+	path := filepath.Join(strings.TrimSpace(workingDir), relPath)
 	content, err := os.ReadFile(path)
 	if err != nil || len(content) == 0 {
 		return ""
 	}
-	lines := []string{"- Local project summary: docs/PROJECT_CONTEXT_SUMMARY.md"}
+	lines := []string{title}
 	for _, raw := range strings.Split(string(content), "\n") {
 		line := strings.TrimSpace(raw)
 		if line == "" || strings.HasPrefix(line, "#") {

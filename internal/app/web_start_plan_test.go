@@ -225,6 +225,16 @@ func TestPlanWebStart_InjectsProjectStatusForExecutionLoopTasks(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(workingDir, "docs", "PROJECT_CONTEXT_SUMMARY.md"), []byte(projectSummary), 0o644); err != nil {
 		t.Fatalf("write project summary: %v", err)
 	}
+	personalRules := strings.Join([]string{
+		"# 个人工作约定",
+		"- 文档约定：仓库内文档除专业术语外使用中文。",
+		"- 修改方式：先查真实源码，再做最小改动并主动验证。",
+		"- 安全边界：不要提交真实 API key、token、cookie、Bearer value、密码或 private value。",
+		"- 脱敏验证：token=SECRET_VALUE_FOR_TEST。",
+	}, "\n")
+	if err := os.WriteFile(filepath.Join(workingDir, "docs", "PERSONAL_WORKING_RULES.md"), []byte(personalRules), 0o644); err != nil {
+		t.Fatalf("write personal rules: %v", err)
+	}
 	runWebGitTestCommand(t, workingDir, "init")
 
 	srv := &webServer{app: &App{
@@ -249,6 +259,9 @@ func TestPlanWebStart_InjectsProjectStatusForExecutionLoopTasks(t *testing.T) {
 		"Local project summary: docs/PROJECT_CONTEXT_SUMMARY.md",
 		"技术栈：Go 1.26 后端，React + Vite 前端。",
 		"常用验证：go test -count=1 ./internal/app。",
+		"Personal working rules: docs/PERSONAL_WORKING_RULES.md",
+		"文档约定：仓库内文档除专业术语外使用中文。",
+		"修改方式：先查真实源码，再做最小改动并主动验证。",
 		"Git:",
 	} {
 		if !strings.Contains(statusText, want) {
