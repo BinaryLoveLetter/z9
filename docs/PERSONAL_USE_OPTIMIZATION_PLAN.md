@@ -209,7 +209,8 @@ Health 面板能说明缺什么，不误报敏感值。
 验收：
 
 - 已能在 Health 面板看到 uptime、goroutine、内存、最近错误数和趋势摘要。
-- 可执行 `.\scripts\watch-process-health.ps1 -DurationMinutes 240 -IntervalSeconds 600`，复核趋势采样里的内存和 goroutine 没有明显异常增长。
+- 快速观察可执行 `.\scripts\watch-process-health.ps1 -DurationMinutes 10 -IntervalSeconds 60`，先确认采样链路和趋势输出正常。
+- 完整观察再执行 `.\scripts\watch-process-health.ps1 -DurationMinutes 240 -IntervalSeconds 600`，复核趋势采样里的内存和 goroutine 没有明显异常增长。
 
 ### P5-2 大仓库响应优化
 
@@ -294,5 +295,6 @@ Health 面板能说明缺什么，不误报敏感值。
 
 第二轮下一步建议：
 
-1. P5-1 真实 4 小时运行观察：作用是运行 `scripts/watch-process-health.ps1` 收集本机实际采样，复核 uptime、内存和 goroutine 趋势，确认常驻进程没有持续异常增长。
-2. P5-3 维护策略复核：作用是根据真实本地数据量调整低价值事件类型和默认保留天数。
+1. P5-1 快速观察：作用是运行 `scripts/watch-process-health.ps1 -DurationMinutes 10 -IntervalSeconds 60`，先确认采样链路和趋势输出正常，不必每次都等待 4 小时。
+2. P5-1 完整 4 小时运行观察：作用是运行 `scripts/watch-process-health.ps1 -DurationMinutes 240 -IntervalSeconds 600` 收集更高置信的本机实际采样，复核 uptime、内存和 goroutine 趋势。
+3. P5-3 维护策略复核：作用是根据真实本地数据量调整低价值事件类型和默认保留天数。
