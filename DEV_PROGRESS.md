@@ -2,12 +2,13 @@
 
 ## 当前状态
 
-- 当前日期：2026-05-30。
-- 当前阶段：v0.6.2 已发布，测试持续补充中（前端 285 个/17 套件 + harness 57%）。
-- 最新完成：harness tool summary + parseGoTestOutput + memory context 测试（coverage 55%→57%）。
-- 最新模块化提交：0366862 test: add parseGoTestOutput and memory context provider tests。
-- 当前剩余：继续补充测试覆盖。
-- 下一步建议：继续补测试或发布 v0.6.3。
+- 当前日期：2026-05-31。
+- 当前阶段：v1.0.0 已发布并打 tag，当前 `master` 已继续推进到 `v1.0.0-21-ge0a1634`。
+- 最新发布标记：`v1.0.0` 指向 `ef0911b docs: 更新 CHANGELOG v1.0.0`。
+- 最新提交：`e0a1634 refactor: 完善批量操作、测试、代码生成、工作流工具实现`。
+- 最新完成：v1.0.0 后继续补充智能代码编辑、Git 自动工作流、测试优化、安全扫描、依赖漏洞检测、安全报告、错误处理、工作流模板、工具推荐、批量操作与工具组合等能力，并完成一轮工具实现重构。
+- 当前剩余：同步发布后进度记录，继续按 v1.2 计划收口发布前补充项与后续增强。
+- 下一步建议：复跑当前发布前最小验收入口，确认 v1.0.0 后 21 个提交无回归，再决定是否准备下一个版本 tag。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -19,6 +20,33 @@
 - 阶段五：internal/tui/tui.go 拆分，已完成。
 - 阶段六：internal/goal/goal.go、internal/config/config.go、前端 HealthTab 拆分，已完成。
 - 阶段七：进度文档归档，已完成。
+
+### 2026-05-31 - v1.0.0 发布后进度校准
+#### Completed
+- 确认 `CHANGELOG.md` 已记录 `1.0.0 - 2026-05-31`，内容包含 Monaco Editor 代码分割与 Release 二进制精简。
+- 确认本地 tag `v1.0.0` 已存在，指向 `ef0911b docs: 更新 CHANGELOG v1.0.0`。
+- 确认当前 `master` 已在 `v1.0.0` 之后继续推进 21 个提交，最新提交为 `e0a1634 refactor: 完善批量操作、测试、代码生成、工作流工具实现`。
+- 校准本文件顶部状态，避免继续显示过期的 `v0.6.2` 阶段。
+- 接上 v1.0 后工具扩展收尾：新增 `BuiltinTools` 注册覆盖测试，覆盖智能代码编辑、Git 自动工作流、测试优化、安全扫描、依赖漏洞、安全报告、错误处理、工作流模板、工具推荐、批量操作、格式化、高亮、过滤、导出和工具组合等工具名。
+- 更新 `CHANGELOG.md` 的 `Unreleased` 段，记录 v1.0 后 21 个提交的工具扩展和工具实现重构。
+
+#### Verification
+- `git describe --tags --always --dirty` — `v1.0.0-21-ge0a1634`
+- `git show --no-patch --decorate --oneline v1.0.0` — `ef0911b (tag: v1.0.0) docs: 更新 CHANGELOG v1.0.0`
+- `git status --short --branch` — `master` 分支，修改文档前工作区干净
+- `go build ./...` — PASS
+- `go test -count=1 ./internal/tools` — PASS
+- `go test -count=1 ./internal/app -run "Test.*Tool|TestWeb.*Tool|TestHandle.*Tool"` — PASS
+- `go test -count=1 ./internal/tools -run "TestBuiltinTools|TestGetToolDescription"` — PASS
+- `go test -count=1 ./...` — 首次全量复跑仅 `internal/mcp TestStdioClientInitialize` 一次性超时；随后 `go test -count=1 ./internal/mcp -run TestStdioClientInitialize -v` 和 `go test -count=1 ./internal/mcp` 均 PASS。
+
+#### Current position
+- 当前已不是 v0.6.x 测试补充阶段，而是 v1.0.0 发布后的增强阶段。
+- v1.2 计划文档显示 L-Q 已全部完成，仍需发布前补充 VS Code 插件 icon 和自举/demo 人工执行记录。
+- Claude Code 推进的 v1.0 后工具扩展已完成基础接管验收；当前未发现工具注册缺口。
+
+#### Secret handling
+- 本轮只读取版本、提交和文档状态；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-05-26 - 全量鲁棒性审计与修复
 #### Completed

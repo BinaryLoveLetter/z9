@@ -379,6 +379,70 @@ func TestBuiltinTools_ReturnsAllTools(t *testing.T) {
 	}
 }
 
+func TestBuiltinTools_IncludesPostV1ToolExpansion(t *testing.T) {
+	builtin := BuiltinTools(t.TempDir())
+	seen := make(map[string]bool, len(builtin))
+	for _, tool := range builtin {
+		seen[tool.Info().Name] = true
+	}
+
+	expected := []string{
+		"code_complete",
+		"code_generate",
+		"refactor",
+		"git_auto_commit",
+		"git_analyze_change",
+		"git_smart_push",
+		"git_smart_pull",
+		"git_conflict_resolver",
+		"test_coverage",
+		"test_smart_generate",
+		"test_run",
+		"test_report",
+		"test_quality",
+		"secret_scan",
+		"sql_injection",
+		"xss_detection",
+		"path_traversal",
+		"command_injection",
+		"dependency_vuln",
+		"security_report",
+		"security_fix",
+		"error_handler",
+		"error_list",
+		"error_search",
+		"workflow_run",
+		"workflow_list",
+		"workflow_search",
+		"workflow_info",
+		"tool_recommend",
+		"batch_rename",
+		"batch_replace",
+		"batch_delete",
+		"batch_copy",
+		"batch_move",
+		"format_json",
+		"format_table",
+		"format_code_v2",
+		"format_markdown",
+		"syntax_highlight",
+		"filter_output",
+		"filter_json",
+		"filter_lines",
+		"export_to_file",
+		"export_to_json",
+		"export_to_markdown",
+		"export_to_html",
+		"tool_combo",
+	}
+
+	for _, name := range expected {
+		if !seen[name] {
+			t.Errorf("BuiltinTools 缺少 v1.0 后新增工具: %s", name)
+		}
+	}
+}
+
 func TestBuiltinTools_AllHaveNames(t *testing.T) {
 	tools := BuiltinTools(t.TempDir())
 	for _, tool := range tools {

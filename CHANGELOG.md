@@ -2,6 +2,19 @@
 
 本文件记录 Alaric 的所有重要变更。
 
+## [Unreleased]
+
+### 新增
+- 智能代码编辑工具：`code_complete`、`code_generate`、`refactor`。
+- 自动 Git 工作流工具：`git_auto_commit`、`git_analyze_change`、`git_smart_push`、`git_smart_pull`、`git_conflict_resolver`。
+- 测试优化工具：`test_coverage`、`test_smart_generate`、`test_run`、`test_report`、`test_quality`。
+- 安全与依赖工具：`secret_scan`、`sql_injection`、`xss_detection`、`path_traversal`、`command_injection`、`dependency_vuln`、`security_report`、`security_fix`。
+- 错误处理、工作流模板、工具推荐、批量文件操作、格式化、语法高亮、结果过滤、导出和工具组合能力。
+
+### 工程改进
+- 重构批量操作、测试优化、代码生成和工作流工具实现，移除旧 `workflow_tools.go` 聚合文件。
+- 新增默认工具注册覆盖测试，防止 v1.0 后扩展工具实现后未注册到 `BuiltinTools`。
+
 ## [1.0.0] - 2026-05-31
 
 ### 工程改进
