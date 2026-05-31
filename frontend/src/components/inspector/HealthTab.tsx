@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { Activity, AlertCircle, AlertTriangle, CheckCircle2, Cpu, DollarSign, GitBranch, RotateCcw, Wrench } from 'lucide-react'
+import { Activity, AlertCircle, AlertTriangle, CheckCircle2, Cpu, Database, DollarSign, GitBranch, RotateCcw, Wrench } from 'lucide-react'
 import Skeleton from '../common/Skeleton'
 import ReleaseChecklistPanel from './release/ReleaseChecklistPanel'
 import DesktopPanel from './DesktopStatus'
@@ -21,6 +21,7 @@ export default function HealthTab() {
     releasePreflight,
     releaseRunning,
     runReleaseChecks,
+    runMaintenance,
   } = useHealthStatus()
 
   const lsp = data?.lsp
@@ -32,6 +33,7 @@ export default function HealthTab() {
   const recovery = data?.recovery_summary
   const localEnv = data?.local_environment
   const processHealth = data?.process_health
+  const maintenance = data?.maintenance
   const releaseSummary = useMemo(() => buildReleaseSummary(releaseRuns, t), [releaseRuns, t])
   const healthSummary = useMemo(() => buildHealthSummary(data, releaseSummary, t), [data, releaseSummary, t])
 
@@ -146,6 +148,30 @@ export default function HealthTab() {
             {processHealth.started_at ? (
               <KeyValue label={t('health.processStartedAt')} value={formatTime(processHealth.started_at)} />
             ) : null}
+          </div>
+        </Section>
+      )}
+
+      {maintenance && (
+        <Section title={t('health.maintenance')} icon={<Database size={12} />}>
+          <div className="rounded p-2 space-y-2" style={{ background: 'var(--bg3)' }}>
+            <div className="grid grid-cols-3 gap-2">
+              <StatCard label={t('health.oldEvents')} value={maintenance.old_low_value_events} color={maintenance.old_low_value_events > 0 ? 'var(--orange)' : 'var(--green)'} />
+              <StatCard label={t('health.oldMemory')} value={maintenance.old_low_importance_memory} color={maintenance.old_low_importance_memory > 0 ? 'var(--orange)' : 'var(--green)'} />
+              <CompactMetric label={t('health.dbSize')} value={formatBytes(maintenance.size_after_bytes || maintenance.size_before_bytes || 0)} />
+            </div>
+            <KeyValue label={t('health.retention')} value={template(t('health.retentionDays'), { days: String(maintenance.retention_days) })} />
+            {(maintenance.deleted_events > 0 || maintenance.deleted_memory > 0 || maintenance.vacuumed) && (
+              <KeyValue
+                label={t('health.lastMaintenance')}
+                value={template(t('health.deletedRows'), { events: String(maintenance.deleted_events), memory: String(maintenance.deleted_memory) })}
+                valueColor="var(--green)"
+              />
+            )}
+            <div className="flex gap-2">
+              <button className="btn btn-secondary text-xs" onClick={() => { void runMaintenance(false) }}>{t('health.cleanOldData')}</button>
+              <button className="btn btn-secondary text-xs" onClick={() => { void runMaintenance(true) }}>{t('health.cleanAndVacuum')}</button>
+            </div>
           </div>
         </Section>
       )}

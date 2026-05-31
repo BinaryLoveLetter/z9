@@ -10,6 +10,7 @@ export interface HealthData {
   recovery_summary?: RecoverySummary
   local_environment?: LocalEnvironmentSummary
   process_health?: ProcessHealthSummary
+  maintenance?: MaintenanceSummary
   diagnostics?: Array<{ file: string; line: number; column: number; severity: string; message: string }>
 }
 
@@ -47,6 +48,27 @@ export interface ProcessHealthSummary {
   sys_bytes: number
   heap_alloc_bytes: number
   recent_error_count: number
+}
+
+export interface MaintenanceSummary {
+  retention_days: number
+  cutoff_unix: number
+  low_value_event_types: string[]
+  old_low_value_events: number
+  old_low_importance_memory: number
+  deleted_events: number
+  deleted_memory: number
+  vacuum_requested: boolean
+  vacuumed: boolean
+  size_before_bytes?: number
+  size_after_bytes?: number
+}
+
+export interface MaintenanceResponse {
+  ok: boolean
+  mode: string
+  requires_confirm?: boolean
+  summary: MaintenanceSummary
 }
 
 export interface ModelRuntimeStatus {
@@ -131,4 +153,5 @@ export interface UseHealthStatusResult {
   releasePreflight: ReleasePreflightSummary | null
   releaseRunning: string
   runReleaseChecks: (ids?: string[]) => Promise<void>
+  runMaintenance: (vacuum?: boolean) => Promise<void>
 }

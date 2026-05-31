@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../../services/api'
 import { useSessionStore } from '../../store/sessionStore'
 import type { ReleaseChecklistResponse, ReleasePreflightSummary, ReleaseRun } from '../../types/release'
-import type { HealthCost, HealthData, UseHealthStatusResult } from './healthTypes'
+import type { HealthCost, HealthData, MaintenanceResponse, UseHealthStatusResult } from './healthTypes'
 
 const RELEASE_POLL_MS = 1500
 
@@ -19,14 +19,17 @@ export function useHealthStatus(): UseHealthStatusResult {
   const loadHealth = useCallback(async () => {
     setLoading(true)
     try {
-      const [status, release, usage] = await Promise.all([
+      const [status, maintenance, release, usage] = await Promise.all([
         api.get<HealthData>('/status').catch(() => null),
+        api.get<MaintenanceResponse>('/maintenance').catch(() => null),
         api.get<ReleaseChecklistResponse>('/release/checklist').catch(() => null),
         sid
           ? api.get<{ session_cost: number; today_cost: number; month_cost: number }>(`/usage?session_id=${sid}`).catch(() => null)
           : Promise.resolve(null),
       ])
-      if (status) setData(status)
+      if (status) {
+        setData(maintenance?.summary ? { ...status, maintenance: maintenance.summary } : status)
+      }
       if (release) {
         setReleaseRuns(release.checklist?.runs || [])
         setReleasePreflight(release.preflight || null)
@@ -96,6 +99,14 @@ export function useHealthStatus(): UseHealthStatusResult {
     }
   }
 
+  const runMaintenance = async (vacuum = false) => {
+    const result = await api.post<MaintenanceResponse>('/maintenance', { retention_days: 30, vacuum, confirm: true })
+    if (result.summary) {
+      setData((prev) => prev ? { ...prev, maintenance: result.summary } : prev)
+    }
+    await loadHealth()
+  }
+
   return {
     data,
     loading,
@@ -104,5 +115,6 @@ export function useHealthStatus(): UseHealthStatusResult {
     releasePreflight,
     releaseRunning,
     runReleaseChecks,
+    runMaintenance,
   }
 }

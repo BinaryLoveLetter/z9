@@ -6,9 +6,9 @@
 - 当前阶段：v1.1.0 已完成本地 tag，后续主线切换为个人使用优化打磨。
 - 最新发布标记：`v1.1.0` 指向 `ea9597c chore: prepare v1.1.0 release notes`。
 - 当前记录锚点：`v1.1.0` tag；最新提交以 `git log --oneline -n 1` 为准。
-- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，以及个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1 第一版。
-- 当前剩余：进入个人使用优化第二轮后续，继续打磨本地维护命令。
-- 下一步建议：推进 P5-3 日志和数据库维护；作用是长期运行后能清理旧事件、压缩 SQLite、导出审计摘要，降低本地数据膨胀。
+- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，以及个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1、P5-3 第一版。
+- 当前剩余：进入个人使用优化第二轮后续，继续打磨维护审计导出和长跑观察。
+- 下一步建议：推进 P5-3 审计导出摘要增强；作用是把维护前后的影响范围和最近运行摘要导出成可复盘文件，方便长期使用后做本地检查。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -296,6 +296,29 @@
 
 #### Secret handling
 - 本轮只记录 runtime 指标、内存数字和错误计数；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-01 - 个人使用第二轮 P5-3 日志和数据库维护第一版
+#### Completed
+- 新增 DB 维护能力：`MaintenancePreview` 只读预览，`RunMaintenance` 确认后清理并可选 `VACUUM`。
+- 默认保留 30 天数据，只清理旧的低价值事件类型：`agent.tool_result`、`usage`、`context.transform`。
+- 低重要度未验证记忆会被清理；会话正文 `messages`、用户/助手消息事件、高重要度或已验证记忆不会被删除。
+- 新增 `/api/maintenance`：GET 返回预览；POST 默认返回预览并要求确认，`confirm=true` 时才执行清理。
+- Health 面板新增“本地维护”块，展示可清理旧事件、低重要度记忆、数据库大小，并提供清理旧数据和清理并压缩按钮。
+- 更新 `docs/PERSONAL_USE_OPTIMIZATION_PLAN.md`，标记 P5-3 第一版完成。
+
+#### Verification
+- `go test -count=1 ./internal/db -run Maintenance` — PASS。
+- `go test -count=1 ./internal/app -run Maintenance` — PASS。
+- `npm run lint` — PASS。
+- `npm run build` — PASS；仍有既有 Monaco chunk 体积提示。
+
+#### Current position
+- 个人使用优化第二轮已完成 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1 和 P5-3 第一版。
+- 当前没有本轮已规划但未完成的代码任务。
+- 下一步建议推进 P5-3 审计导出摘要增强；作用是把维护前后的影响范围和最近运行摘要导出成可复盘文件，方便长期使用后做本地检查。
+
+#### Secret handling
+- 本轮只记录计数、事件类型名、数据库大小和是否压缩；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-05-31 - v1.0.0 发布后进度校准
 #### Completed

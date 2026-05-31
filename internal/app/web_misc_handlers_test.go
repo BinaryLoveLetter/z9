@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/alaric-ai/alaric/internal/agent"
 	"github.com/alaric-ai/alaric/internal/config"
@@ -441,6 +442,113 @@ func TestHandleChronicleGenerateWritesGroupedMemory(t *testing.T) {
 	content, _ := entries[0]["content"].(string)
 	if !strings.Contains(content, "validation.recent:") || !strings.Contains(content, "frontend build passed") {
 		t.Fatalf("generated memory should be grouped: %q", content)
+	}
+}
+
+func TestHandleMaintenanceNoDB(t *testing.T) {
+	srv := &webServer{app: &App{}}
+	req := httptest.NewRequest(http.MethodGet, "/api/maintenance", nil)
+	rr := httptest.NewRecorder()
+
+	srv.handleMaintenance(rr, req)
+
+	if rr.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected service unavailable, got %d body=%s", rr.Code, rr.Body.String())
+	}
+}
+
+func TestHandleMaintenancePreviewsAndRequiresConfirm(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+	session, err := database.CreateSession(nil, "maintenance", "")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	if _, err := database.AppendSessionEvent(&types.SessionEvent{
+		SessionID: session.ID,
+		Type:      types.SessionEventAgentToolResult,
+		Data:      map[string]any{"summary": "old tool result"},
+		CreatedAt: time.Now().Add(-40 * 24 * time.Hour),
+	}); err != nil {
+		t.Fatalf("append old event: %v", err)
+	}
+	srv := &webServer{app: &App{DB: database}}
+
+	req := httptest.NewRequest(http.MethodPost, "/api/maintenance", strings.NewReader(`{"retention_days":30}`))
+	rr := httptest.NewRecorder()
+	srv.handleMaintenance(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+	var got struct {
+		OK              bool   `json:"ok"`
+		Mode            string `json:"mode"`
+		RequiresConfirm bool   `json:"requires_confirm"`
+		Summary         struct {
+			OldLowValueEvents int64 `json:"old_low_value_events"`
+			DeletedEvents     int64 `json:"deleted_events"`
+		} `json:"summary"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if !got.OK || got.Mode != "preview" || !got.RequiresConfirm || got.Summary.OldLowValueEvents != 1 || got.Summary.DeletedEvents != 0 {
+		t.Fatalf("unexpected preview response: %#v", got)
+	}
+	events, err := database.ListSessionEvents(session.ID, types.SessionEventFilter{Limit: 10})
+	if err != nil || len(events) != 1 {
+		t.Fatalf("preview should not delete events, events=%#v err=%v", events, err)
+	}
+}
+
+func TestHandleMaintenanceRunsConfirmedCleanup(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+	session, err := database.CreateSession(nil, "maintenance-run", "")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	if _, err := database.AppendSessionEvent(&types.SessionEvent{
+		SessionID: session.ID,
+		Type:      types.SessionEventUsage,
+		Data:      map[string]any{"summary": "old usage"},
+		CreatedAt: time.Now().Add(-40 * 24 * time.Hour),
+	}); err != nil {
+		t.Fatalf("append old event: %v", err)
+	}
+	srv := &webServer{app: &App{DB: database}}
+
+	req := httptest.NewRequest(http.MethodPost, "/api/maintenance", strings.NewReader(`{"retention_days":30,"confirm":true}`))
+	rr := httptest.NewRecorder()
+	srv.handleMaintenance(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+	var got struct {
+		OK      bool   `json:"ok"`
+		Mode    string `json:"mode"`
+		Summary struct {
+			DeletedEvents int64 `json:"deleted_events"`
+		} `json:"summary"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if !got.OK || got.Mode != "run" || got.Summary.DeletedEvents != 1 {
+		t.Fatalf("unexpected run response: %#v", got)
+	}
+	events, err := database.ListSessionEvents(session.ID, types.SessionEventFilter{Limit: 10})
+	if err != nil {
+		t.Fatalf("ListSessionEvents failed: %v", err)
+	}
+	if len(events) != 0 {
+		t.Fatalf("confirmed cleanup should delete old low-value event: %#v", events)
 	}
 }
 
