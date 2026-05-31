@@ -289,12 +289,12 @@ Health 面板能说明缺什么，不误报敏感值。
 - [x] P5-1 常驻进程健康第一版：`/api/status` 返回 `process_health`，Health 面板展示 Web uptime、goroutine、内存和最近错误数。
 - [x] P5-1 长跑观察趋势采样第一版：`process_health` 返回历史采样数量、goroutine/Heap delta 和趋势摘要，Health 面板可直接查看变化方向。
 - [x] P5-1 长跑观察脚本第一版：`scripts/watch-process-health.ps1` 支持按时长和间隔采样 `/api/status`，输出本地 `tmp_*.json` 观察结果。
+- [x] P5-1 快速观察：临时启动当前源码构建的本地 Web，3/3 真实样本有效，goroutine delta 为 0，最近错误计数 delta 为 0。
 - [x] P5-3 日志和数据库维护第一版：`/api/maintenance` 支持预览和确认执行，Health 面板展示可清理旧事件、低重要度记忆和数据库大小。
 - [x] P5-3 审计导出摘要增强：维护执行会写入安全的 maintenance 记录，审计导出包含当前维护预览和最近维护摘要，不暴露本地数据库路径。
 - [x] P5-3 维护确认交互微调：Health 面板执行维护前会先获取 preview，并在有清理影响或请求压缩时确认。
 
 第二轮下一步建议：
 
-1. P5-1 快速观察：作用是运行 `scripts/watch-process-health.ps1 -DurationMinutes 10 -IntervalSeconds 60`，先确认采样链路和趋势输出正常，不必每次都等待 4 小时。
-2. P5-1 完整 4 小时运行观察：作用是运行 `scripts/watch-process-health.ps1 -DurationMinutes 240 -IntervalSeconds 600` 收集更高置信的本机实际采样，复核 uptime、内存和 goroutine 趋势。
-3. P5-3 维护策略复核：作用是根据真实本地数据量调整低价值事件类型和默认保留天数。
+1. P5-1 完整 4 小时运行观察：作用是运行 `scripts/watch-process-health.ps1 -DurationMinutes 240 -IntervalSeconds 600` 收集更高置信的本机实际采样，复核 uptime、内存和 goroutine 趋势。
+2. P5-3 维护策略复核：作用是根据真实本地数据量调整低价值事件类型和默认保留天数。

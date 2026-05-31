@@ -7,8 +7,8 @@
 - 最新发布标记：`v1.1.0` 指向 `ea9597c chore: prepare v1.1.0 release notes`。
 - 当前记录锚点：`v1.1.0` tag；最新提交以 `git log --oneline -n 1` 为准。
 - 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，以及个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1、P5-3 第一版、P5-3 审计导出摘要增强、P5-1 趋势采样第一版、P5-1 长跑观察脚本第一版和 P5-3 维护确认交互微调。
-- 当前剩余：进入个人使用优化第二轮后续，先做 P5-1 快速观察，再按需要做完整 4 小时观察和维护策略复核。
-- 下一步建议：先执行 P5-1 快速观察；作用是用 10 分钟或 3 次采样确认趋势采样链路正常，不必每次都等待 4 小时。
+- 当前剩余：进入个人使用优化第二轮后续，按需要做 P5-1 完整 4 小时观察和维护策略复核。
+- 下一步建议：按需要执行 P5-1 完整 4 小时观察；作用是收集更高置信的本机实际采样，确认常驻进程没有持续异常增长。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -421,6 +421,27 @@
 
 #### Secret handling
 - 本轮只调整中文文档说明；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-01 - P5-1 真实 Web 快速观察
+#### Completed
+- 使用临时端口 `127.0.0.1:19992` 启动本地 Web，并用 `scripts/watch-process-health.ps1` 采集 3 次真实 `/api/status` 样本。
+- 首次使用旧 `alaric.exe` 运行时，脚本能连通 Web，但样本报 `response does not include process_health`；重建当前源码二进制后复跑通过。
+- 复跑结果：3/3 有效样本，goroutine delta 为 0，Heap delta 约 +0.6 MB，最近错误计数 delta 为 0。
+- 观察输出文件 `tmp_process_health_live.json` 已删除；本地 `alaric.exe` 为忽略文件，不纳入提交。
+
+#### Verification
+- `go build -o alaric.exe ./cmd/alaric` — PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\watch-process-health.ps1 -Url http://127.0.0.1:19992 -DurationMinutes 1 -IntervalSeconds 2 -MaxSamples 3 -OutputPath tmp_process_health_live.json` — PASS。
+- 临时 Web 进程已停止，临时观察 JSON 已删除。
+- `git diff --check` — PASS。
+- `.\scripts\pre-commit-local.ps1` — PASS，完成空白检查和敏感信息扫描；本轮仅文档变更，无需代码验证。
+
+#### Current position
+- P5-1 快速观察已完成，采样链路、输出文件和趋势字段已用真实本地 Web 验证。
+- 下一步建议按需要执行完整 4 小时观察；作用是用更高置信数据确认长时间内存和 goroutine 没有持续异常增长。
+
+#### Secret handling
+- 本轮只读取本地 `/api/status` 的 runtime 数字、状态和错误计数；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-05-31 - v1.0.0 发布后进度校准
 #### Completed
