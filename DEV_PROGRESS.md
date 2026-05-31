@@ -6,9 +6,9 @@
 - 当前阶段：v1.1.0 已完成本地 tag，后续主线切换为个人使用优化打磨。
 - 最新发布标记：`v1.1.0` 指向 `ea9597c chore: prepare v1.1.0 release notes`。
 - 当前记录锚点：`v1.1.0` tag；最新提交以 `git log --oneline -n 1` 为准。
-- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零和个人使用优化第一轮 3/3 小闭环。
-- 当前剩余：进入个人使用优化第二轮，优先打磨 Run Details 降噪和下一步动作展示。
-- 下一步建议：推进 P4-2 Run Details 降噪，让摘要、变更文件、验证建议和下一步动作更容易在 10 秒内判断。
+- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环和 P4-2 Run Details 首屏降噪。
+- 当前剩余：进入个人使用优化第二轮后续，继续打磨错误提示收敛或项目上下文自动摘要。
+- 下一步建议：推进 P4-3 错误提示收敛，把 provider 未配置、权限拒绝、命令失败、验证失败分成更明确的最小下一步卡片。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -103,6 +103,29 @@
 
 #### Secret handling
 - 本轮只处理验证策略、release 检查定义、Run Details 验证证据字段和中文记录；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-01 - 个人使用第二轮 P4-2 Run Details 降噪
+#### Completed
+- 新增 `RunOutcomeOverview`，在 Run Details 展开首屏集中展示本轮结论。
+- 本轮结论按日常复盘优先级展示下一步动作、优先风险、变更文件和验证建议，帮助在 10 秒内判断是否成功、改了什么、还要做什么。
+- `RunDetailsCard` 保留交付摘要、策略、验证、cloud manifest、上下文和证据详情，但把底层上下文与 timeline/diff 放在首屏结论之后，降低默认扫读噪声。
+- Run Details smoke fixture 新增 `validation_evidence.recommended` 对象样例，并断言“本轮结论 / 下一步动作 / 变更文件 / 验证建议”可见。
+- 更新中英文 i18n 文案，保持 UI 双语路径可用。
+
+#### Verification
+- `npm run lint` — PASS。
+- `npm run build` — PASS；仍有既有 Monaco chunk 体积提示。
+- `npm run smoke:run-details` — PASS。
+- `npm run smoke:task-lifecycle` — PASS。
+- `git diff --check` — PASS。
+
+#### Current position
+- 个人使用优化第二轮已完成 P4-2：Run Details 首屏已经从“证据堆叠”转为“先结论、再细节”。
+- 当前没有本轮已规划但未完成的代码任务。
+- 下一步建议推进 P4-3 错误提示收敛，优先把 provider 未配置、权限拒绝、命令失败、验证失败做成可扫读的最小下一步卡片。
+
+#### Secret handling
+- 本轮只调整前端 Run Details 展示、脱敏 smoke fixture 和中文记录；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-05-31 - v1.0.0 发布后进度校准
 #### Completed

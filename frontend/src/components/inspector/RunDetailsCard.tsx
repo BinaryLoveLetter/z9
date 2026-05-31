@@ -4,7 +4,7 @@ import { api } from '../../services/api'
 import { RunCloudManifestSummary } from './RunCloudManifestSummary'
 import { RunDeliverySummary } from './RunDeliverySummary'
 import { RunEvidenceTabs } from './RunEvidenceTabs'
-import { RunFollowupLists } from './RunFollowupLists'
+import { RunOutcomeOverview } from './RunOutcomeOverview'
 import { RunRetryPolicySummary } from './RunRetryPolicySummary'
 import { RunValidationEvidence } from './RunValidationEvidence'
 import { RunValidationSummary } from './RunValidationSummary'
@@ -99,6 +99,14 @@ export function RunDetailsCard({ run, sessionId, t, expanded, onToggle }: { run:
           </div>
 
           <RunDeliverySummary summary={deliverySummary} t={t} />
+          <RunOutcomeOverview
+            changedFiles={changedFiles}
+            risks={risks}
+            nextSteps={nextSteps}
+            validationEvidence={run.validationEvidence}
+            validationStatus={validation?.status}
+            t={t}
+          />
           <RunRetryPolicySummary report={report} taskEvents={run.taskEvents} t={t} />
 
           {typeof report?.retry_count === 'number' && report.retry_count > 0 && (
@@ -154,8 +162,6 @@ export function RunDetailsCard({ run, sessionId, t, expanded, onToggle }: { run:
           )}
 
           <RunEvidenceTabs timeline={timeline} files={changedFiles} diff={unifiedDiff} t={t} />
-
-          <RunFollowupLists risks={risks} nextSteps={nextSteps} t={t} />
         </div>
       )}
     </div>

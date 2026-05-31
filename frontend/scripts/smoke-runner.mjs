@@ -293,6 +293,31 @@ const events = [
       ],
     },
   },
+  {
+    id: 'evt-validation-evidence',
+    type: 'run.artifact',
+    thread_id: RUN_ID,
+    position: 6,
+    created_at: '2026-05-28T00:00:06Z',
+    data: {
+      run_id: RUN_ID,
+      artifact_type: 'validation_evidence',
+      status: 'failed',
+      summary: '1 failed validation, rerun the focused smoke after fixing the fixture',
+      next_action: 'rerun npm run smoke:ui after fixing validation-smoke',
+      recommended: [
+        {
+          id: 'validation-smoke',
+          title: 'validation smoke',
+          status: 'failed',
+          command: 'npm run smoke:ui',
+          summary: 'validation failed',
+        },
+      ],
+      executed: [],
+      skipped: [],
+    },
+  },
 ]
 
 const taskLifecycleSessions = [
@@ -869,6 +894,10 @@ async function assertRunDetails(page) {
 
   step('assert run details text')
   await expectVisibleText(page, '交付摘要')
+  await expectVisibleText(page, '本轮结论')
+  await expectVisibleText(page, '下一步动作')
+  await expectVisibleText(page, '变更文件')
+  await expectVisibleText(page, '验证建议')
   await expectVisibleText(page, '自动重试')
   await expectVisibleText(page, '重试后仍需修复失败验证项')
   await expectVisibleText(page, '阻断原因')
@@ -916,6 +945,7 @@ async function assertTaskLifecycle(page) {
 
   step('assert task lifecycle run details')
   await expectVisibleText(page, '任务已完成，所有验证通过')
+  await expectVisibleText(page, '本轮结论')
 
   step('assert remaining risks and next steps')
   await expectVisibleText(page, '未覆盖边界场景')

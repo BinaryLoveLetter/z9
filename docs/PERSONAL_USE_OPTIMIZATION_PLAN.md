@@ -261,3 +261,14 @@ Health 面板能说明缺什么，不误报敏感值。
 - 不需要真实 provider 凭据也能完成基础检查。
 - 不写入或输出真实 API key、token、cookie、Bearer value、密码或 private value。
 - `DEV_PROGRESS.md` 记录验证结果。
+
+## 第二轮进度
+
+当前进度：
+
+- [x] P4-2 Run Details 降噪第一版：Run Details 展开首屏新增“本轮结论”，前置下一步动作、优先风险、变更文件和验证建议；底层上下文、timeline、diff 和 cloud runner 细节保留在后续区域。
+
+第二轮下一步建议：
+
+1. P4-3 错误提示收敛：把 provider 未配置、权限拒绝、命令失败、验证失败分成不同卡片，每种错误给一个最小下一步。
+2. P2-1 项目上下文自动摘要：把当前仓库状态、最近失败项和常用验证入口自动整理为短摘要，减少每轮重复解释。
