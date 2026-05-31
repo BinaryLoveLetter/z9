@@ -2,13 +2,13 @@
 
 ## 当前状态
 
-- 当前日期：2026-05-31。
-- 当前阶段：v1.0.0 已发布并打 tag，当前 `master` 已继续推进到 `v1.0.0-22-gfd6254c`。
+- 当前日期：2026-06-01。
+- 当前阶段：v1.1.0 候选整理中，当前 `master` 基于 `v1.0.0-25-g469f927` 进入版本整理。
 - 最新发布标记：`v1.0.0` 指向 `ef0911b docs: 更新 CHANGELOG v1.0.0`。
-- 最新提交：`fd6254c test: cover post-v1 tool registration`。
+- 最新提交：`469f927 chore: clear frontend lint warnings`。
 - 最新完成：v1.0.0 后继续补充智能代码编辑、Git 自动工作流、测试优化、安全扫描、依赖漏洞检测、安全报告、错误处理、工作流模板、工具推荐、批量操作与工具组合等能力，并完成一轮工具实现重构。
-- 当前剩余：继续按 v1.2 计划收口发布前补充项与后续增强。
-- 下一步建议：处理前端 lint warning 中的 `InputArea` hook/声明顺序问题，随后决定是否整理 `Unreleased` 为 v1.1.0。
+- 当前剩余：创建 v1.1.0 版本整理 commit，然后创建 `v1.1.0` tag。
+- 下一步建议：提交版本记录并打本地 `v1.1.0` tag。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -113,6 +113,29 @@
 
 #### Secret handling
 - 本轮只修改前端 lint 配置、成就类型和中文记录；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-01 - v1.1.0 候选整理
+#### Completed
+- 将 `CHANGELOG.md` 顶部 `Unreleased` 整理为 `1.1.0 - 2026-06-01`。
+- v1.1.0 候选内容包含 v1.0 后工具扩展、工具注册覆盖、前端组件 lint 修复和前端 lint 清零。
+
+#### Verification
+- `go test -short -count=1 ./...` — PASS。
+- `go vet ./...` — PASS。
+- `go build ./...` — PASS。
+- `go build -o alaric.exe ./cmd/alaric` — PASS。
+- `cd frontend && npm run lint` — PASS，0 errors / 0 warnings。
+- `cd frontend && npm test` — 17/17 files、285/285 tests PASS。
+- `cd frontend && npm run build:embed` — PASS，Vite 仅输出 chunk size warning；嵌入产物无新增 diff。
+- `git diff --check` — PASS。
+- unstaged diff 敏感信息扫描 — 仅命中文档安全说明句，无真实敏感值。
+
+#### Current position
+- v1.1.0 tag 前门禁已通过。
+- 下一步是创建版本整理 commit 并创建 `v1.1.0` 本地 tag。
+
+#### Secret handling
+- 本轮只更新中文版本记录；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-05-26 - 全量鲁棒性审计与修复
 #### Completed

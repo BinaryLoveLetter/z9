@@ -2,7 +2,7 @@
 
 本文件记录 Alaric 的所有重要变更。
 
-## [Unreleased]
+## [1.1.0] - 2026-06-01
 
 ### 新增
 - 智能代码编辑工具：`code_complete`、`code_generate`、`refactor`。
