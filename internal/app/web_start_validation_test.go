@@ -40,6 +40,45 @@ func TestInferValidationStrategy(t *testing.T) {
 	}
 }
 
+func TestInferValidationStrategyUsesDiffScopedCommands(t *testing.T) {
+	strategy := inferValidationStrategy(taskIntent{Kind: taskIntentCode}, []string{
+		"internal/app/web_start.go",
+		"internal/tools/tool.go",
+		"frontend/src/App.tsx",
+		"scripts/dev-web.ps1",
+	})
+	checks := map[string]validationRecommendation{}
+	for _, check := range strategy.Checks {
+		checks[check.ID] = check
+	}
+	if got := checks["go-test-short"].Command; got != "go test -count=1 ./internal/app ./internal/tools" {
+		t.Fatalf("go package command = %q", got)
+	}
+	if got := checks["frontend-test"].Command; got != "cd frontend && npm test" {
+		t.Fatalf("frontend test command = %q", got)
+	}
+	if got := checks["frontend-build"].Command; got != "cd frontend && npm run build:embed" {
+		t.Fatalf("frontend build command = %q", got)
+	}
+	if got := checks["dev-web-check"].Command; got != "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev-web.ps1 -CheckOnly" {
+		t.Fatalf("script validation command = %q", got)
+	}
+}
+
+func TestInferValidationStrategyDocsOnlyStaysLightweight(t *testing.T) {
+	strategy := inferValidationStrategy(taskIntent{Kind: taskIntentDocument}, []string{"docs/PERSONAL_USE_OPTIMIZATION_PLAN.md"})
+	if !validationContains(strategy, "git-diff-check") || !validationContains(strategy, "secret-scan") {
+		t.Fatalf("docs strategy missing lightweight checks: %#v", strategy)
+	}
+	for _, check := range strategy.Checks {
+		switch check.ID {
+		case "git-diff-check", "secret-scan":
+		default:
+			t.Fatalf("docs-only strategy should not include heavy check: %#v", strategy)
+		}
+	}
+}
+
 func TestWebExecutionSummaryEvent(t *testing.T) {
 	strategy := validationStrategyPayload(validationStrategy{
 		Intent: string(taskIntentDebug),
@@ -575,13 +614,15 @@ func TestAutoValidationIDsIncludesHeavyWhenEnabled(t *testing.T) {
 			"checks": []any{
 				map[string]any{"id": "go-test-short", "title": "Go short tests"},
 				map[string]any{"id": "frontend-lint", "title": "Frontend lint"},
+				map[string]any{"id": "frontend-test", "title": "Frontend unit tests"},
 				map[string]any{"id": "frontend-build", "title": "Frontend build"},
+				map[string]any{"id": "dev-web-check", "title": "Local Web startup check"},
 				map[string]any{"id": "regression-preflight", "title": "Regression preflight"},
 				map[string]any{"id": "git-diff-check", "title": "Git diff check"},
 			},
 		},
 	}, true)
-	want := []string{"go-test-short", "frontend-lint", "frontend-build", "regression-preflight", "git-diff-check"}
+	want := []string{"go-test-short", "frontend-lint", "frontend-test", "frontend-build", "dev-web-check", "regression-preflight", "git-diff-check"}
 	if len(ids) != len(want) {
 		t.Fatalf("ids = %#v, want %#v", ids, want)
 	}
@@ -589,6 +630,18 @@ func TestAutoValidationIDsIncludesHeavyWhenEnabled(t *testing.T) {
 		if ids[i] != want[i] {
 			t.Fatalf("ids = %#v, want %#v", ids, want)
 		}
+	}
+}
+
+func TestValidationStrategyAnyChecksPreservesCommands(t *testing.T) {
+	checks := validationStrategyAnyChecks([]any{map[string]any{
+		"id":      "go-test-short",
+		"title":   "Go changed package tests",
+		"command": "go test -count=1 ./internal/app",
+		"reason":  "Go 文件变更",
+	}})
+	if len(checks) != 1 || checks[0]["command"] != "go test -count=1 ./internal/app" {
+		t.Fatalf("command should be preserved for Run Details: %#v", checks)
 	}
 }
 

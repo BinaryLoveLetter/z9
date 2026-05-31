@@ -54,6 +54,8 @@ func DefaultDefinitions() []Definition {
 		{ID: "release-package-smoke", Title: "Release package smoke", Kind: KindAction, Description: "Build the final executable and verify it starts from a clean directory with Web HTTP smoke.", Required: true},
 		{ID: "frontend-build", Title: "Frontend build", Kind: KindShell, Command: "cd frontend && npm run build:embed", Description: "TypeScript production bundle check and Go embed asset sync.", Required: true},
 		{ID: "frontend-lint", Title: "Frontend lint", Kind: KindShell, Command: "cd frontend && npm run lint", Description: "Frontend lint baseline check.", Required: true},
+		{ID: "frontend-test", Title: "Frontend unit tests", Kind: KindShell, Command: "cd frontend && npm test", Description: "Frontend unit tests for changed source paths.", Required: false},
+		{ID: "dev-web-check", Title: "Local Web startup check", Kind: KindShell, Command: "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev-web.ps1 -CheckOnly", Description: "Check the local Windows Web startup script without launching the server.", Required: false},
 		{ID: "git-diff-check", Title: "Git diff check", Kind: KindShell, Command: "git diff --check", Description: "Whitespace and patch sanity check.", Required: true},
 		{ID: "secret-scan", Title: "Secret scan", Kind: KindAction, Description: "Scan the current diff for key-like secrets and direct credential values.", Required: true},
 		{ID: "regression-preflight", Title: "Regression preflight", Kind: KindShell, Command: ".\\scripts\\regression-preflight.ps1", Description: "Run architecture boundary, core Go, frontend lint, Run Details, workspace lazy tree, and interaction performance checks.", Required: false},

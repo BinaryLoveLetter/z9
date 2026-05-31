@@ -170,7 +170,7 @@ func webRunValidationSkipped(events []map[string]any, recommended []map[string]a
 
 func webRunValidationEvidenceCheck(raw map[string]any, source string) map[string]any {
 	item := map[string]any{}
-	for _, key := range []string{"id", "title"} {
+	for _, key := range []string{"id", "title", "command"} {
 		if text := webAuditSafeString(raw[key], webRunValidationEvidenceTextLimit); text != "" {
 			item[key] = text
 		}

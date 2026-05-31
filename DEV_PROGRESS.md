@@ -6,9 +6,9 @@
 - 当前阶段：v1.1.0 已完成本地 tag，后续主线切换为个人使用优化打磨。
 - 最新发布标记：`v1.1.0` 指向 `ea9597c chore: prepare v1.1.0 release notes`。
 - 当前记录锚点：`v1.1.0` tag；最新提交以 `git log --oneline -n 1` 为准。
-- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零和个人使用优化方案策划。
-- 当前剩余：按个人使用优化方案推进第一轮小闭环。
-- 下一步建议：实现 `scripts/dev-web.ps1` 本地 Web 一键启动脚本。
+- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零和个人使用优化第一轮 3/3 小闭环。
+- 当前剩余：进入个人使用优化第二轮，优先打磨 Run Details 降噪和下一步动作展示。
+- 下一步建议：推进 P4-2 Run Details 降噪，让摘要、变更文件、验证建议和下一步动作更容易在 10 秒内判断。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -76,6 +76,33 @@
 
 #### Secret handling
 - 本轮只新增本地守门脚本和中文记录；敏感扫描不输出疑似值正文，只输出文件位置和阻断原因，未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-01 - 个人使用第一轮 P3-2 自动验收建议更精准
+#### Completed
+- 将 `scripts/pre-commit-local.ps1` 中按 diff 文件类型推荐最小命令的策略沉淀到应用内 `validation_strategy`。
+- Go 变更现在优先推荐当前 diff 涉及 package 的 `go test -count=1 ...`，避免默认直接跑全仓短测。
+- 前端变更推荐 `npm run lint`，前端源码变更额外推荐 `npm test`，前端或 embed 产物变更推荐 `npm run build:embed`。
+- 脚本变更推荐 `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev-web.ps1 -CheckOnly`，文档变更保持轻量 `git diff --check` 和敏感扫描。
+- Run Details 的 `validation_evidence`、跳过验证项和 validation summary 现在保留安全的建议命令，便于人工复跑。
+- 新增 `frontend-test` 和 `dev-web-check` release definition；开启重型自动验证时可选择运行前端单元测试和本地 Web 启动脚本检查。
+- 缓解本地门禁复跑时暴露的 SQLite 并发写入偶发 `database is locked` 问题：为 SQLite 连接设置 `busy_timeout`，降低 local runner 测试和运行期事件写入竞争。
+- 更新 `docs/PERSONAL_USE_OPTIMIZATION_PLAN.md`，标记第一轮第三项完成。
+
+#### Verification
+- `go test -count=1 ./internal/app -run "TestInferValidationStrategy|TestAutoValidationIDsIncludesHeavyWhenEnabled|TestValidationStrategyAnyChecksPreservesCommands|TestWebFinalReportPreservesCommandFromValidationSummary|TestWebFinalReportPlanReviewAttributesMissingValidation"` — PASS。
+- `go test -count=1 ./internal/release -run "TestFrontendBuildSyncsGoEmbedAssets|TestDefaultDefinitionsIncludeFrontendUnitTests|TestDefaultDefinitionsAreStable"` — PASS。
+- `go test -count=1 ./internal/db -run "TestConnectConfiguresSQLiteBusyTimeout|TestConnectAndCreateSession"` — PASS。
+- `go test -count=1 ./internal/app ./internal/release ./internal/db` — PASS。
+- `git diff --check` — PASS。
+- `go test -count=1 ./internal/app -run TestWebStartLocalRunnerRetriesOnceAfterValidationFailure -v` — PASS，用于复核本地门禁中暴露的 local runner retry 偶发失败。
+- `.\scripts\pre-commit-local.ps1` — PASS，完成空白检查、敏感扫描，并执行 `go test -count=1 ./internal/app ./internal/db ./internal/release`。
+
+#### Current position
+- 个人使用优化第一轮 3/3 已完成：本地 Web 一键启动、本地提交前守门、应用内按 diff 推荐最小验收命令均已闭环。
+- 下一步建议进入第二轮：优先做 P4-2 Run Details 降噪，把摘要、变更文件、验证建议和下一步动作放到更清晰的首屏区域。
+
+#### Secret handling
+- 本轮只处理验证策略、release 检查定义、Run Details 验证证据字段和中文记录；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-05-31 - v1.0.0 发布后进度校准
 #### Completed

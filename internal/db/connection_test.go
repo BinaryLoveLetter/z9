@@ -68,3 +68,19 @@ func TestDBClose(t *testing.T) {
 		t.Errorf("关闭失败: %v", err)
 	}
 }
+
+func TestConnectConfiguresSQLiteBusyTimeout(t *testing.T) {
+	database, err := Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+
+	var timeoutMs int
+	if err := database.Conn().QueryRow("PRAGMA busy_timeout").Scan(&timeoutMs); err != nil {
+		t.Fatalf("read busy_timeout: %v", err)
+	}
+	if timeoutMs < 5000 {
+		t.Fatalf("busy_timeout = %d, want at least 5000", timeoutMs)
+	}
+}

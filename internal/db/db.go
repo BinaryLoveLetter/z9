@@ -32,8 +32,8 @@ func Connect(dataDir string) (*DB, error) {
 	if err != nil {
 		return nil, fmt.Errorf("打开数据库失败: %w", err)
 	}
-
 	// 性能设置
+	conn.Exec("PRAGMA busy_timeout = 5000")
 	conn.Exec("PRAGMA journal_mode = WAL")
 	conn.Exec("PRAGMA foreign_keys = ON")
 	conn.Exec("PRAGMA synchronous = NORMAL")

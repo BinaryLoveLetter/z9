@@ -184,6 +184,9 @@ func validationStrategyAnyChecks(checks []any) []map[string]any {
 		if reason := strings.TrimSpace(fmt.Sprint(check["reason"])); reason != "" && reason != "<nil>" {
 			copied["reason"] = reason
 		}
+		if command := strings.TrimSpace(fmt.Sprint(check["command"])); command != "" && command != "<nil>" {
+			copied["command"] = command
+		}
 		out = append(out, copied)
 	}
 	return out
@@ -195,7 +198,7 @@ func autoValidationAllowedIDs(includeHeavy bool) map[string]struct{} {
 		"secret-scan":    {},
 	}
 	if includeHeavy {
-		for _, id := range []string{"go-test-short", "frontend-lint", "frontend-build", "regression-preflight"} {
+		for _, id := range []string{"go-test-short", "frontend-lint", "frontend-test", "frontend-build", "dev-web-check", "regression-preflight"} {
 			allowed[id] = struct{}{}
 		}
 	}
@@ -227,6 +230,9 @@ func skippedAutoValidationChecks(metadata map[string]any, includeHeavy bool) []m
 		}
 		if reason := strings.TrimSpace(fmt.Sprint(check["reason"])); reason != "" && reason != "<nil>" {
 			item["reason"] = reason
+		}
+		if command := strings.TrimSpace(fmt.Sprint(check["command"])); command != "" && command != "<nil>" {
+			item["command"] = command
 		}
 		skipped = append(skipped, item)
 	}
@@ -268,12 +274,16 @@ func webValidationSummaryEvent(checklist release.Checklist, status string, messa
 	if len(checklist.Runs) > 0 {
 		results := make([]map[string]any, 0, len(checklist.Runs))
 		for _, run := range checklist.Runs {
-			results = append(results, map[string]any{
+			item := map[string]any{
 				"id":      run.Definition.ID,
 				"title":   run.Definition.Title,
 				"status":  string(run.Status),
 				"summary": run.Summary,
-			})
+			}
+			if strings.TrimSpace(run.Definition.Command) != "" {
+				item["command"] = run.Definition.Command
+			}
+			results = append(results, item)
 		}
 		data["results"] = results
 		data["counts"] = checklist.Counts()

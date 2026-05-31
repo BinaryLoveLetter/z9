@@ -36,6 +36,32 @@ func TestFrontendBuildSyncsGoEmbedAssets(t *testing.T) {
 	}
 }
 
+func TestDefaultDefinitionsIncludeFrontendUnitTests(t *testing.T) {
+	def := findDefinition(DefaultDefinitions(), "frontend-test")
+	if def == nil {
+		t.Fatal("frontend-test definition missing")
+	}
+	if def.Kind != KindShell || def.Required {
+		t.Fatalf("frontend-test should be an optional shell check: %+v", def)
+	}
+	if def.Command != "cd frontend && npm test" {
+		t.Fatalf("frontend-test command mismatch: %+v", def)
+	}
+}
+
+func TestDefaultDefinitionsIncludeDevWebCheck(t *testing.T) {
+	def := findDefinition(DefaultDefinitions(), "dev-web-check")
+	if def == nil {
+		t.Fatal("dev-web-check definition missing")
+	}
+	if def.Kind != KindShell || def.Required {
+		t.Fatalf("dev-web-check should be an optional shell check: %+v", def)
+	}
+	if !strings.Contains(def.Command, "scripts/dev-web.ps1") || !strings.Contains(def.Command, "-CheckOnly") {
+		t.Fatalf("dev-web-check command should use check-only startup script: %+v", def)
+	}
+}
+
 func TestBuildScriptsUseReproducibleFrontendInstall(t *testing.T) {
 	root := filepath.Clean(filepath.Join("..", ".."))
 	for _, name := range []string{"build.bat", "build.sh"} {

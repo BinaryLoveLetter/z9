@@ -3,6 +3,7 @@ package app
 import (
 	"fmt"
 	"path/filepath"
+	"sort"
 	"strings"
 )
 
@@ -10,14 +11,16 @@ import (
 const (
 	cmdGoTestShort   = "go test -short -count=1 ./..."
 	cmdFrontendLint  = "cd frontend && npm run lint"
-	cmdFrontendBuild = "cd frontend && npm run build"
+	cmdFrontendTest  = "cd frontend && npm test"
+	cmdFrontendBuild = "cd frontend && npm run build:embed"
 	cmdGitDiffCheck  = "git diff --check"
+	cmdDevWebCheck   = "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev-web.ps1 -CheckOnly"
 )
 
 // 验证检查数量限制
 const (
-	maxValidationChecks = 8
-	maxAuditFieldLength = 220
+	maxValidationChecks    = 8
+	maxAuditFieldLength    = 220
 	maxRecentContextLength = 180
 )
 
@@ -250,7 +253,10 @@ func inferValidationStrategy(intent taskIntent, files []string) validationStrate
 	}
 
 	hasGo := hasFileExt(files, ".go")
-	hasFrontend := hasAnyFilePrefix(files, "frontend/") || hasFileExt(files, ".ts", ".tsx", ".js", ".jsx", ".css")
+	hasFrontend := hasFrontendValidationFile(files)
+	hasFrontendSource := hasAnyFilePrefixExt(files, "frontend/src/", ".ts", ".tsx")
+	hasEmbed := hasAnyFilePrefix(files, "internal/app/dist/")
+	hasScript := hasAnyFilePrefix(files, "scripts/")
 	hasDocs := hasFileExt(files, ".md", ".mdx", ".txt")
 	hasConfig := hasFileExt(files, ".toml", ".yaml", ".yml", ".json") || hasAnyFileBase(files, "go.mod", "go.sum", "package.json", "package-lock.json")
 
@@ -266,12 +272,17 @@ func inferValidationStrategy(intent taskIntent, files []string) validationStrate
 		add("frontend-build", "Frontend build", cmdFrontendBuild, "UI/前端任务需要构建")
 		add("web-vision-smoke", "Web vision smoke", "", "UI/视觉任务建议截图分析")
 	case taskIntentDebug, taskIntentCode:
-		if hasGo || len(files) == 0 {
+		if hasGo && len(files) > 0 {
+			add("go-test-short", "Go changed package tests", goChangedPackageTestCommand(files), "Go 文件变更，按 diff package 运行最小测试")
+		} else if hasGo || len(files) == 0 {
 			add("go-test-short", "Go short tests", cmdGoTestShort, "代码修改或修复建议先跑快速 Go 测试")
 		}
 		if hasFrontend || len(files) == 0 {
 			add("frontend-lint", "Frontend lint", cmdFrontendLint, "前端相关修改建议 lint")
-			add("frontend-build", "Frontend build", cmdFrontendBuild, "前端相关修改建议构建")
+			if hasFrontendSource || len(files) == 0 {
+				add("frontend-test", "Frontend unit tests", cmdFrontendTest, "前端源码变更建议运行单元测试")
+			}
+			add("frontend-build", "Frontend build", cmdFrontendBuild, "前端相关修改建议同步 embed 构建")
 		}
 	case taskIntentDocument:
 		add("git-diff-check", "Git diff check", cmdGitDiffCheck, "文档改动需要检查 diff 格式")
@@ -281,14 +292,23 @@ func inferValidationStrategy(intent taskIntent, files []string) validationStrate
 		add("secret-scan", "Secret scan", "", "提交或 PR 前需要检查敏感值")
 	default:
 		if hasGo {
-			add("go-test-short", "Go short tests", cmdGoTestShort, "Go 文件变更")
+			add("go-test-short", "Go changed package tests", goChangedPackageTestCommand(files), "Go 文件变更，按 diff package 运行最小测试")
 		}
 		if hasFrontend {
 			add("frontend-lint", "Frontend lint", cmdFrontendLint, "前端文件变更")
+			if hasFrontendSource {
+				add("frontend-test", "Frontend unit tests", cmdFrontendTest, "前端源码变更")
+			}
 			add("frontend-build", "Frontend build", cmdFrontendBuild, "前端文件变更")
 		}
 	}
 
+	if hasEmbed && !hasFrontend {
+		add("frontend-build", "Frontend build", cmdFrontendBuild, "嵌入式前端产物变更需要确认 build:embed")
+	}
+	if hasScript {
+		add("dev-web-check", "Local Web startup check", cmdDevWebCheck, "脚本变更需要检查本地 Web 启动入口")
+	}
 	if hasConfig {
 		add("git-diff-check", "Git diff check", cmdGitDiffCheck, "配置或依赖文件变更需要检查 diff")
 	}
@@ -296,6 +316,47 @@ func inferValidationStrategy(intent taskIntent, files []string) validationStrate
 		add("git-diff-check", "Git diff check", "git diff --check", "默认轻量检查")
 	}
 	return strategy
+}
+
+func goChangedPackageTestCommand(files []string) string {
+	packages := goChangedPackages(files)
+	if len(packages) == 0 {
+		return cmdGoTestShort
+	}
+	return "go test -count=1 " + strings.Join(packages, " ")
+}
+
+func goChangedPackages(files []string) []string {
+	seen := map[string]struct{}{}
+	for _, file := range files {
+		path := filepath.ToSlash(strings.TrimSpace(file))
+		if path == "" || strings.ToLower(filepath.Ext(path)) != ".go" {
+			continue
+		}
+		dir := strings.TrimSpace(pathDirSlash(path))
+		if dir == "." || dir == "" {
+			continue
+		}
+		seen["./"+dir] = struct{}{}
+	}
+	out := make([]string, 0, len(seen))
+	for pkg := range seen {
+		out = append(out, pkg)
+	}
+	sort.Strings(out)
+	return out
+}
+
+func pathDirSlash(path string) string {
+	path = filepath.ToSlash(strings.TrimSpace(path))
+	if idx := strings.LastIndex(path, "/"); idx >= 0 {
+		return path[:idx]
+	}
+	return "."
+}
+
+func hasFrontendValidationFile(files []string) bool {
+	return hasAnyFilePrefixExt(files, "frontend/", ".ts", ".tsx", ".js", ".jsx", ".json", ".css", ".html")
 }
 
 func webGitChangedPaths(git webGitSummary) []string {
@@ -348,6 +409,24 @@ func hasAnyFilePrefix(files []string, prefixes ...string) bool {
 			if strings.HasPrefix(path, strings.ToLower(prefix)) {
 				return true
 			}
+		}
+	}
+	return false
+}
+
+func hasAnyFilePrefixExt(files []string, prefix string, exts ...string) bool {
+	wanted := map[string]struct{}{}
+	for _, ext := range exts {
+		wanted[strings.ToLower(ext)] = struct{}{}
+	}
+	prefix = strings.ToLower(filepath.ToSlash(prefix))
+	for _, file := range files {
+		path := strings.ToLower(filepath.ToSlash(file))
+		if !strings.HasPrefix(path, prefix) {
+			continue
+		}
+		if _, ok := wanted[strings.ToLower(filepath.Ext(path))]; ok {
+			return true
 		}
 	}
 	return false
