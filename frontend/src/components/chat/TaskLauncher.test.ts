@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { t } from '../../i18n'
 import { taskLauncherTemplates } from './TaskLauncher'
 
 describe('taskLauncherTemplates', () => {
@@ -19,5 +20,14 @@ describe('taskLauncherTemplates', () => {
       expect(item.promptKey).toMatch(/^task\.prompt\./)
       expect(item.descKey).toMatch(/^task\.desc\./)
     }
+  })
+
+  it('keeps weekly check tied to the local checklist and safety boundary', () => {
+    const weekly = taskLauncherTemplates.find((item) => item.labelKey === 'task.weeklyCheck')
+    expect(weekly).toBeTruthy()
+    const prompt = t(weekly!.promptKey)
+    expect(prompt).toContain('docs/PERSONAL_WEEKLY_CHECKLIST.md')
+    expect(prompt).toContain('不自动清理')
+    expect(prompt).toContain('真实 API key')
   })
 })

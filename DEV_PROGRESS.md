@@ -7,8 +7,8 @@
 - 最新发布标记：`v1.1.0` 指向 `ea9597c chore: prepare v1.1.0 release notes`。
 - 当前记录锚点：`v1.1.0` tag；最新提交以 `git log --oneline -n 1` 为准。
 - 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，以及个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1、P5-3 第一版、P5-3 审计导出摘要增强、P5-1 趋势采样第一版、P5-1 长跑观察脚本第一版和 P5-3 维护确认交互微调。
-- 当前剩余：个人使用优化第三轮 R3-1 到 R3-5 已完成第一版；第四轮 R4-1 到 R4-4 已完成第一版，后续继续做周检最小回归。
-- 下一步建议：执行 R4-5 周检最小回归；作用是把周检清单、任务模板和 Automation 预设纳入稳定测试，避免后续文案或入口调整破坏周检链路。
+- 当前剩余：个人使用优化第三轮 R3-1 到 R3-5 已完成第一版；第四轮 R4-1 到 R4-5 已完成第一版，当前没有本轮已规划但未完成的代码任务。
+- 下一步建议：执行一次真实个人周检；作用是用 `docs/PERSONAL_WEEKLY_CHECKLIST.md` 验证第四轮链路是否顺手，并把结果写回 `DEV_PROGRESS.md`。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -667,6 +667,26 @@
 
 #### Secret handling
 - 本轮只新增前端预设文案和测试；未自动创建 automation，未执行维护，未记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-01 - R4-5 周检最小回归
+#### Completed
+- 增强 `TaskLauncher.test.ts`，确认“个人周检”模板 prompt 持续引用 `docs/PERSONAL_WEEKLY_CHECKLIST.md`，并保留“不自动清理”和敏感信息边界。
+- 增强 `AutomationTab.test.ts`，确认 Automation 周检预设 prompt 持续引用 `docs/PERSONAL_WEEKLY_CHECKLIST.md` 和 `docs/PERSONAL_MAINTENANCE_POLICY.md`，并保留“不自动清理”和敏感信息边界。
+- 第四轮 R4-1 到 R4-5 已全部完成第一版。
+
+#### Verification
+- `cd frontend && npm run lint` — PASS。
+- `cd frontend && npm test` — PASS，22 个测试文件、301 个用例通过。
+- `cd frontend && npm run build` — PASS；仍有既有 Monaco chunk size warning。
+- `git diff --check` — PASS。
+- `.\scripts\pre-commit-local.ps1` — PASS，包含前端 lint、测试、`build:embed` 和敏感信息扫描；仅保留既有 Monaco chunk size / Vite 插件耗时 warning。
+
+#### Current position
+- 第四轮已完成第一版，周检清单、输入区模板、维护策略、Automation 预设和回归测试已经收口。
+- 下一步建议执行一次真实个人周检；作用是用 `docs/PERSONAL_WEEKLY_CHECKLIST.md` 验证第四轮链路是否顺手，并把结果写回 `DEV_PROGRESS.md`。
+
+#### Secret handling
+- 本轮只新增前端测试断言和中文记录；未自动创建 automation，未执行维护，未记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-05-31 - v1.0.0 发布后进度校准
 #### Completed
