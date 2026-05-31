@@ -19,4 +19,6 @@ const (
 	webWorkspaceSearchLineLimit      = 260
 	webHistoryTestLimit              = 12
 	webHistoryDiagnosticLimit        = 24
+	webProcessHealthHistoryLimit     = 24
+	webProcessHealthSampleIntervalMs = 10 * 60 * 1000
 )

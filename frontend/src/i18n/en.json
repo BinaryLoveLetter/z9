@@ -424,6 +424,8 @@
   "health.memory": "Memory",
   "health.recentErrors": "Recent errors",
   "health.processStartedAt": "Started at",
+  "health.processTrend": "Trend",
+  "health.processTrendFallback": "Last {samples} samples: Goroutines {goroutines}, Heap {heap}.",
   "health.maintenance": "Local maintenance",
   "health.oldEvents": "Old events",
   "health.oldMemory": "Old memory",

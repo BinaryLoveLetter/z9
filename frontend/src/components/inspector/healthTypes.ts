@@ -48,6 +48,10 @@ export interface ProcessHealthSummary {
   sys_bytes: number
   heap_alloc_bytes: number
   recent_error_count: number
+  history_count?: number
+  goroutine_delta?: number
+  heap_alloc_delta?: number
+  trend_summary?: string
 }
 
 export interface MaintenanceSummary {

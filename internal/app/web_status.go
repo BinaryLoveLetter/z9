@@ -159,7 +159,7 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 		Credentials:     webCredentialSummaryFor(s.cfg),
 		LocalEnv:        webLocalEnvironmentSummaryFor(s.effectiveConfig()),
 		ProcessHealth:   s.processHealthSummary(),
-		History:         webHistorySummary{TestRuns: []webHistoryTestRun{}, Diagnostics: []webHistoryDiagnostic{}},
+		History:         webHistorySummary{TestRuns: []webHistoryTestRun{}, Diagnostics: []webHistoryDiagnostic{}, Process: []webProcessHealthPoint{}},
 		Vision:          webVisionCapabilities(s.cfg),
 		Desktop:         webDesktopCapabilities(),
 		RecoverySummary: s.recoverySummary(),

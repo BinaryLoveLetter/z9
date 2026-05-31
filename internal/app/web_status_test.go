@@ -853,6 +853,63 @@ func TestHandleStatusIncludesProcessHealthSummary(t *testing.T) {
 	}
 }
 
+func TestProcessHealthSummaryIncludesHistoryTrend(t *testing.T) {
+	startedAt := time.Now().Add(-2 * time.Hour)
+	old := webProcessHealthPoint{
+		At:             time.Now().Add(-20 * time.Minute).UnixMilli(),
+		UptimeSeconds:  1200,
+		Goroutines:     1,
+		HeapAllocBytes: 1024,
+	}
+	srv := &webServer{
+		startedAt:     startedAt,
+		historyLoaded: true,
+		history:       webHistorySummary{Process: []webProcessHealthPoint{old}},
+	}
+
+	got := srv.processHealthSummary()
+
+	if got.HistoryCount != 2 {
+		t.Fatalf("expected current and previous process samples, got %#v", got)
+	}
+	if got.GoroutineDelta != got.Goroutines-old.Goroutines {
+		t.Fatalf("unexpected goroutine delta: %#v", got)
+	}
+	if got.HeapAllocDelta != int64(got.HeapAllocBytes)-int64(old.HeapAllocBytes) {
+		t.Fatalf("unexpected heap delta: %#v", got)
+	}
+	if got.TrendSummary == "" {
+		t.Fatalf("expected trend summary: %#v", got)
+	}
+}
+
+func TestRecordProcessHealthPointRespectsSampleInterval(t *testing.T) {
+	base := time.Now().UnixMilli()
+	recent := webProcessHealthPoint{At: base, Goroutines: 2, HeapAllocBytes: 2048}
+	srv := &webServer{
+		historyLoaded: true,
+		history:       webHistorySummary{Process: []webProcessHealthPoint{recent}},
+	}
+
+	points := srv.recordProcessHealthPoint(webProcessHealthPoint{
+		At:             base + webProcessHealthSampleIntervalMs/2,
+		Goroutines:     7,
+		HeapAllocBytes: 4096,
+	})
+	if len(points) != 1 || points[0].Goroutines != recent.Goroutines {
+		t.Fatalf("recent sample should not append, got %#v", points)
+	}
+
+	points = srv.recordProcessHealthPoint(webProcessHealthPoint{
+		At:             base + webProcessHealthSampleIntervalMs + 1,
+		Goroutines:     8,
+		HeapAllocBytes: 8192,
+	})
+	if len(points) != 2 || points[0].Goroutines != 8 {
+		t.Fatalf("older interval should append newest sample first, got %#v", points)
+	}
+}
+
 func TestWebCredentialSummaryForDeepSeekEnv(t *testing.T) {
 	t.Setenv("DEEPSEEK_API_KEY", "test")
 	cfg := &config.Config{

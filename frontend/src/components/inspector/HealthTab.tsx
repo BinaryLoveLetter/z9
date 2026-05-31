@@ -9,7 +9,7 @@ import { CompactMetric, EmptyState, KeyValue, Section, StatCard } from './health
 import { useHealthStatus } from './useHealthStatus'
 import { buildHealthSummary, buildReleaseSummary, gitDirtyCount, gitStagedCount, gitUntrackedCount } from './healthUtils'
 import { useTranslation } from '../../i18n'
-import type { LocalEnvironmentSummary } from './healthTypes'
+import type { LocalEnvironmentSummary, ProcessHealthSummary } from './healthTypes'
 
 export default function HealthTab() {
   const { t } = useTranslation()
@@ -148,6 +148,13 @@ export default function HealthTab() {
             {processHealth.started_at ? (
               <KeyValue label={t('health.processStartedAt')} value={formatTime(processHealth.started_at)} />
             ) : null}
+            {(processHealth.history_count || 0) > 0 ? (
+              <KeyValue
+                label={t('health.processTrend')}
+                value={processHealth.trend_summary || processTrendSummary(processHealth, t)}
+                valueColor={processHealth.heap_alloc_delta && processHealth.heap_alloc_delta > 0 ? 'var(--text)' : 'var(--text2)'}
+              />
+            ) : null}
           </div>
         </Section>
       )}
@@ -277,6 +284,24 @@ function formatBytes(bytes: number) {
   const mb = bytes / 1024 / 1024
   if (mb < 1024) return `${mb.toFixed(mb >= 10 ? 0 : 1)} MB`
   return `${(mb / 1024).toFixed(1)} GB`
+}
+
+function processTrendSummary(processHealth: ProcessHealthSummary, translate: ReturnType<typeof useTranslation>['t']) {
+  return template(translate('health.processTrendFallback'), {
+    samples: String(processHealth.history_count || 0),
+    goroutines: formatSignedNumber(processHealth.goroutine_delta || 0),
+    heap: formatSignedBytes(processHealth.heap_alloc_delta || 0),
+  })
+}
+
+function formatSignedNumber(value: number) {
+  if (!Number.isFinite(value) || value === 0) return '0'
+  return value > 0 ? `+${value}` : String(value)
+}
+
+function formatSignedBytes(value: number) {
+  if (!Number.isFinite(value) || value === 0) return '0 MB'
+  return `${value > 0 ? '+' : '-'}${formatBytes(Math.abs(value))}`
 }
 
 function providerEnvSummary(env: LocalEnvironmentSummary) {

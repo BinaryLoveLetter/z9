@@ -144,7 +144,7 @@ func webHistoryDiagnosticKey(item webHistoryDiagnostic) string {
 }
 
 func (s *webServer) historySummary() webHistorySummary {
-	out := webHistorySummary{TestRuns: []webHistoryTestRun{}, Diagnostics: []webHistoryDiagnostic{}}
+	out := webHistorySummary{TestRuns: []webHistoryTestRun{}, Diagnostics: []webHistoryDiagnostic{}, Process: []webProcessHealthPoint{}}
 	if s == nil {
 		return out
 	}
@@ -154,6 +154,7 @@ func (s *webServer) historySummary() webHistorySummary {
 	out.UpdatedAt = s.history.UpdatedAt
 	out.TestRuns = append([]webHistoryTestRun(nil), s.history.TestRuns...)
 	out.Diagnostics = append([]webHistoryDiagnostic(nil), s.history.Diagnostics...)
+	out.Process = append([]webProcessHealthPoint(nil), s.history.Process...)
 	return out
 }
 
@@ -182,6 +183,9 @@ func (s *webServer) ensureHistoryLoaded() {
 	}
 	if len(s.history.Diagnostics) == 0 {
 		s.history.Diagnostics = history.Diagnostics
+	}
+	if len(s.history.Process) == 0 {
+		s.history.Process = history.Process
 	}
 	if history.UpdatedAt > s.history.UpdatedAt {
 		s.history.UpdatedAt = history.UpdatedAt
@@ -257,7 +261,7 @@ func (s *webServer) historyStorePath() string {
 }
 
 func sanitizeWebHistorySummary(in webHistorySummary) webHistorySummary {
-	out := webHistorySummary{TestRuns: []webHistoryTestRun{}, Diagnostics: []webHistoryDiagnostic{}, UpdatedAt: in.UpdatedAt}
+	out := webHistorySummary{TestRuns: []webHistoryTestRun{}, Diagnostics: []webHistoryDiagnostic{}, Process: []webProcessHealthPoint{}, UpdatedAt: in.UpdatedAt}
 	for i, run := range in.TestRuns {
 		if i >= webHistoryTestLimit {
 			break
@@ -302,6 +306,27 @@ func sanitizeWebHistorySummary(in webHistorySummary) webHistorySummary {
 			out.UpdatedAt = item.At
 		}
 		out.Diagnostics = append(out.Diagnostics, item)
+	}
+	for i, point := range in.Process {
+		if i >= webProcessHealthHistoryLimit {
+			break
+		}
+		if point.At == 0 {
+			point.At = in.UpdatedAt
+		}
+		if point.At == 0 {
+			continue
+		}
+		if point.At > out.UpdatedAt {
+			out.UpdatedAt = point.At
+		}
+		out.Process = append(out.Process, webProcessHealthPoint{
+			At:               point.At,
+			UptimeSeconds:    point.UptimeSeconds,
+			Goroutines:       point.Goroutines,
+			HeapAllocBytes:   point.HeapAllocBytes,
+			RecentErrorCount: point.RecentErrorCount,
+		})
 	}
 	return out
 }
@@ -406,6 +431,56 @@ func (s *webServer) runtimeLogSummary(hooks commands.HookSummary) webLogSummary 
 	return out
 }
 
+func (s *webServer) recordProcessHealthPoint(point webProcessHealthPoint) []webProcessHealthPoint {
+	if s == nil || point.At == 0 {
+		return nil
+	}
+	s.ensureHistoryLoaded()
+
+	var history webHistorySummary
+	shouldSave := false
+	s.historyMu.Lock()
+	if len(s.history.Process) == 0 || point.At-s.history.Process[0].At >= webProcessHealthSampleIntervalMs {
+		s.history.Process = append([]webProcessHealthPoint{point}, s.history.Process...)
+		if len(s.history.Process) > webProcessHealthHistoryLimit {
+			s.history.Process = append([]webProcessHealthPoint(nil), s.history.Process[:webProcessHealthHistoryLimit]...)
+		}
+		if point.At > s.history.UpdatedAt {
+			s.history.UpdatedAt = point.At
+		}
+		shouldSave = true
+	}
+	history = sanitizeWebHistorySummary(s.history)
+	points := append([]webProcessHealthPoint(nil), history.Process...)
+	s.historyMu.Unlock()
+
+	if shouldSave {
+		s.saveHistorySummary(history)
+	}
+	return points
+}
+
+func applyProcessHealthTrend(out *webProcessHealthSummary, points []webProcessHealthPoint, current webProcessHealthPoint) {
+	if out == nil {
+		return
+	}
+	out.HistoryCount = len(points)
+	if len(points) == 0 {
+		return
+	}
+	oldest := points[len(points)-1]
+	out.GoroutineDelta = current.Goroutines - oldest.Goroutines
+	out.HeapAllocDelta = int64(current.HeapAllocBytes) - int64(oldest.HeapAllocBytes)
+	if len(points) > 1 {
+		out.TrendSummary = fmt.Sprintf(
+			"最近 %d 个采样：Goroutine %+d，Heap %+0.1f MB。",
+			len(points),
+			out.GoroutineDelta,
+			float64(out.HeapAllocDelta)/(1024*1024),
+		)
+	}
+}
+
 func (s *webServer) processHealthSummary() webProcessHealthSummary {
 	var mem runtime.MemStats
 	runtime.ReadMemStats(&mem)
@@ -447,6 +522,14 @@ func (s *webServer) processHealthSummary() webProcessHealthSummary {
 		HeapAllocBytes:   mem.HeapAlloc,
 		RecentErrorCount: recentErrors,
 	}
+	point := webProcessHealthPoint{
+		At:               now.UnixMilli(),
+		UptimeSeconds:    uptimeSeconds,
+		Goroutines:       out.Goroutines,
+		HeapAllocBytes:   out.HeapAllocBytes,
+		RecentErrorCount: recentErrors,
+	}
+	applyProcessHealthTrend(&out, s.recordProcessHealthPoint(point), point)
 	if recentErrors > 0 {
 		out.Status = "attention"
 		out.Summary = "Web 常驻进程最近记录过错误。"

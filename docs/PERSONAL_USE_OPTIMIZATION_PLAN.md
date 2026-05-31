@@ -200,14 +200,15 @@ Health 面板能说明缺什么，不误报敏感值。
 
 ### P5-1 常驻进程健康
 
-- 状态：已完成第一版，`/api/status` 返回 `process_health`，Health 面板展示常驻进程摘要。
+- 状态：已完成第一版和趋势采样第一版，`/api/status` 返回 `process_health`，Health 面板展示常驻进程摘要与轻量历史趋势。
 - 记录 Web 服务运行时间、goroutine 数、内存占用、最近错误数。
 - Health 面板给出轻量健康摘要。
+- 每 10 分钟最多记录 1 个进程健康采样，最多保留 24 条，用于观察 goroutine 和 Heap 变化。
 
 验收：
 
-- 已能在 Health 面板看到 uptime、goroutine、内存和最近错误数。
-- 后续连续运行 4 小时后，复核内存和 goroutine 没有明显异常增长。
+- 已能在 Health 面板看到 uptime、goroutine、内存、最近错误数和趋势摘要。
+- 后续连续运行 4 小时后，复核趋势采样里的内存和 goroutine 没有明显异常增长。
 
 ### P5-2 大仓库响应优化
 
@@ -283,10 +284,11 @@ Health 面板能说明缺什么，不误报敏感值。
 - [x] P1-2 崩溃和重启恢复第一版：`/api/status` 返回 `recovery_summary`，Health 面板展示最近会话、中断运行、可恢复 Goal、自动任务和异常退出摘要。
 - [x] P1-3 本机配置体检第一版：`/api/status` 返回 `local_environment`，Health 面板展示 Go、Node、npm、git、gh 和 Provider 环境变量状态，且只显示变量名和布尔状态。
 - [x] P5-1 常驻进程健康第一版：`/api/status` 返回 `process_health`，Health 面板展示 Web uptime、goroutine、内存和最近错误数。
+- [x] P5-1 长跑观察趋势采样第一版：`process_health` 返回历史采样数量、goroutine/Heap delta 和趋势摘要，Health 面板可直接查看变化方向。
 - [x] P5-3 日志和数据库维护第一版：`/api/maintenance` 支持预览和确认执行，Health 面板展示可清理旧事件、低重要度记忆和数据库大小。
 - [x] P5-3 审计导出摘要增强：维护执行会写入安全的 maintenance 记录，审计导出包含当前维护预览和最近维护摘要，不暴露本地数据库路径。
 
 第二轮下一步建议：
 
-1. P5-1 长跑观察：作用是连续运行 4 小时后复核 uptime、内存和 goroutine 曲线，确认常驻进程没有异常增长。
+1. P5-1 真实 4 小时运行观察：作用是用本机实际采样复核 uptime、内存和 goroutine 趋势，确认常驻进程没有持续异常增长。
 2. P5-3 维护体验微调：作用是根据真实本地数据量调整低价值事件类型、默认保留天数和按钮文案。

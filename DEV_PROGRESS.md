@@ -6,9 +6,9 @@
 - 当前阶段：v1.1.0 已完成本地 tag，后续主线切换为个人使用优化打磨。
 - 最新发布标记：`v1.1.0` 指向 `ea9597c chore: prepare v1.1.0 release notes`。
 - 当前记录锚点：`v1.1.0` tag；最新提交以 `git log --oneline -n 1` 为准。
-- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，以及个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1、P5-3 第一版和 P5-3 审计导出摘要增强。
-- 当前剩余：进入个人使用优化第二轮后续，继续做 P5-1 长跑观察和维护体验微调。
-- 下一步建议：推进 P5-1 长跑观察；作用是连续运行 4 小时后复核 uptime、内存和 goroutine 曲线，确认常驻进程没有异常增长。
+- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，以及个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1、P5-3 第一版、P5-3 审计导出摘要增强和 P5-1 趋势采样第一版。
+- 当前剩余：进入个人使用优化第二轮后续，继续做 P5-1 真实 4 小时观察和维护体验微调。
+- 下一步建议：执行 P5-1 真实 4 小时运行观察；作用是用本机实际数据复核 uptime、内存和 goroutine 趋势，确认常驻进程没有持续异常增长。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -339,6 +339,28 @@
 
 #### Secret handling
 - 本轮只导出维护计数、事件类型名和数据库大小数字；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-01 - 个人使用第二轮 P5-1 长跑观察趋势采样第一版
+#### Completed
+- `/api/status` 的 `process_health` 增加轻量趋势字段：`history_count`、`goroutine_delta`、`heap_alloc_delta` 和 `trend_summary`。
+- 复用现有 `web-history` 本地存储，新增 `history.process` 采样队列，最多保留 24 条进程健康点。
+- 采样节流为 10 分钟；Health 面板轮询状态时，不会每次都写盘。
+- Health 面板在“常驻进程”块展示趋势摘要，继续展示 uptime、goroutine、内存、最近错误数和启动时间。
+- 新增后端回归测试，覆盖趋势 delta 计算和采样间隔内不追加历史点。
+
+#### Verification
+- `go test -count=1 ./internal/app -run "TestHandleStatus|Test.*Process|Test.*Health"` — PASS。
+- `cd frontend; npm run lint` — PASS。
+- `cd frontend; npm run build` — PASS；仍有既有 Monaco chunk size warning。
+- `npm run lint` 在仓库根目录失败，原因是根目录没有 `package.json`；已改在 `frontend` 目录完成前端校验。
+
+#### Current position
+- 个人使用优化第二轮已完成 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1、P5-3 第一版、P5-3 审计导出摘要增强和 P5-1 趋势采样第一版。
+- 当前没有本轮已规划但未完成的代码任务。
+- 下一步建议执行 P5-1 真实 4 小时运行观察；作用是用真实本机运行数据确认内存和 goroutine 没有持续异常增长。
+
+#### Secret handling
+- 本轮只记录 runtime 指标、内存数字、错误计数和本地历史采样；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-05-31 - v1.0.0 发布后进度校准
 #### Completed

@@ -27,9 +27,10 @@ type webTestPackageInfo struct {
 }
 
 type webHistorySummary struct {
-	TestRuns    []webHistoryTestRun    `json:"test_runs"`
-	Diagnostics []webHistoryDiagnostic `json:"diagnostics"`
-	UpdatedAt   int64                  `json:"updated_at,omitempty"`
+	TestRuns    []webHistoryTestRun     `json:"test_runs"`
+	Diagnostics []webHistoryDiagnostic  `json:"diagnostics"`
+	Process     []webProcessHealthPoint `json:"process,omitempty"`
+	UpdatedAt   int64                   `json:"updated_at,omitempty"`
 }
 
 type webHistoryTestRun struct {
@@ -47,6 +48,14 @@ type webHistoryDiagnostic struct {
 	Severity string `json:"severity"`
 	Message  string `json:"message"`
 	At       int64  `json:"at"`
+}
+
+type webProcessHealthPoint struct {
+	At               int64  `json:"at"`
+	UptimeSeconds    int64  `json:"uptime_seconds"`
+	Goroutines       int    `json:"goroutines"`
+	HeapAllocBytes   uint64 `json:"heap_alloc_bytes"`
+	RecentErrorCount int    `json:"recent_error_count"`
 }
 
 type webHistoryStoreFile struct {
@@ -90,6 +99,10 @@ type webProcessHealthSummary struct {
 	SysBytes         uint64 `json:"sys_bytes"`
 	HeapAllocBytes   uint64 `json:"heap_alloc_bytes"`
 	RecentErrorCount int    `json:"recent_error_count"`
+	HistoryCount     int    `json:"history_count"`
+	GoroutineDelta   int    `json:"goroutine_delta"`
+	HeapAllocDelta   int64  `json:"heap_alloc_delta"`
+	TrendSummary     string `json:"trend_summary,omitempty"`
 }
 
 type webLocalToolStatus struct {
