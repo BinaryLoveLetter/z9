@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../../services/api'
+import { t } from '../../i18n'
 import { useSessionStore } from '../../store/sessionStore'
 import type { ReleaseChecklistResponse, ReleasePreflightSummary, ReleaseRun } from '../../types/release'
 import type { HealthCost, HealthData, MaintenanceResponse, UseHealthStatusResult } from './healthTypes'
@@ -100,6 +101,23 @@ export function useHealthStatus(): UseHealthStatusResult {
   }
 
   const runMaintenance = async (vacuum = false) => {
+    const preview = await api.post<MaintenanceResponse>('/maintenance', { retention_days: 30, vacuum, confirm: false })
+    const previewSummary = preview.summary
+    if (previewSummary) {
+      setData((prev) => prev ? { ...prev, maintenance: previewSummary } : prev)
+      const hasCleanup = previewSummary.old_low_value_events > 0 || previewSummary.old_low_importance_memory > 0
+      if (!hasCleanup && !vacuum) {
+        return
+      }
+      const confirmed = window.confirm(t('health.maintenanceConfirm', {
+        events: previewSummary.old_low_value_events,
+        memory: previewSummary.old_low_importance_memory,
+        vacuum: vacuum ? t('health.enabled') : t('health.disabled'),
+      }))
+      if (!confirmed) {
+        return
+      }
+    }
     const result = await api.post<MaintenanceResponse>('/maintenance', { retention_days: 30, vacuum, confirm: true })
     if (result.summary) {
       setData((prev) => prev ? { ...prev, maintenance: result.summary } : prev)
