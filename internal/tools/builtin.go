@@ -145,6 +145,8 @@ func BuiltinTools(workingDir string) []Tool {
 		NewExportToJSONTool(workingDir),
 		NewExportToMarkdownTool(workingDir),
 		NewExportToHTMLTool(workingDir),
+		// 工具组合
+		NewToolComboTool(workingDir),
 	}
 }
 

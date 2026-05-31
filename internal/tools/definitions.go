@@ -1281,6 +1281,29 @@ Important:
 - Requires title and content
 - Returns HTML string
 - Supports styles`,
+
+	// 工具组合
+	"tool_combo": `Execute tool combinations for complex tasks.
+
+Use this tool to:
+- Execute multiple tools in sequence
+- Automate common workflows
+- Combine tools for complex tasks
+
+Supported combinations:
+- code review (lint + security + test coverage)
+- test generation (analysis + generation + run + coverage)
+- commit code (status + analyze + lint + commit + push)
+- code generation (generate + format + lint + test)
+- refactoring (analysis + suggest + coverage + lint + test)
+- security scan (secrets + SQL + XSS + path + command + dependency)
+- dependency management (analyze + vulnerability + report)
+- documentation (analysis + explain + summarize + export)
+
+Important:
+- Requires task description
+- Returns tool combination
+- Supports auto-execution`,
 }
 
 // GetToolDescription 获取工具的详细描述
