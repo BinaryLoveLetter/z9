@@ -7,8 +7,8 @@
 - 最新发布标记：`v1.1.0` 指向 `ea9597c chore: prepare v1.1.0 release notes`。
 - 当前记录锚点：`v1.1.0` tag；最新提交以 `git log --oneline -n 1` 为准。
 - 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，以及个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1、P5-3 第一版、P5-3 审计导出摘要增强、P5-1 趋势采样第一版、P5-1 长跑观察脚本第一版和 P5-3 维护确认交互微调。
-- 当前剩余：个人使用优化第三轮 R3-1 到 R3-5 已完成第一版；第四轮 R4-1、R4-2 已完成第一版，后续继续做维护策略复核记录、自动化预设和周检回归。
-- 下一步建议：执行 R4-3 维护策略复核记录；作用是把已有 Health 维护入口的清理边界、保留规则和确认流程写清楚，避免长期运行后误清理或不敢清理。
+- 当前剩余：个人使用优化第三轮 R3-1 到 R3-5 已完成第一版；第四轮 R4-1、R4-2、R4-3 已完成第一版，后续继续做自动化预设和周检回归。
+- 下一步建议：执行 R4-4 自动化预设对齐个人周检；作用是让 Automation 面板的快捷模板也能生成可编辑的个人周检任务，但仍由用户主动创建和确认。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -627,6 +627,25 @@
 
 #### Secret handling
 - 本轮只新增前端模板文案和测试；未记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-01 - R4-3 维护策略复核记录第一版
+#### Completed
+- 新增 `docs/PERSONAL_MAINTENANCE_POLICY.md`，记录 Health 维护入口的清理边界、保留规则、preview/confirm 流程和周检记录格式。
+- 明确当前默认保留 30 天，只允许清理旧 `agent_tool_result`、`usage`、`context_transform` 事件。
+- 明确会话正文、用户消息、assistant 回复、`agent_message`、当前任务事件、重要/已验证记忆不应自动清理。
+- 更新 `docs/PERSONAL_WEEKLY_CHECKLIST.md`，维护预览步骤先引用维护策略。
+- 更新总计划、第四轮方案和文档索引。
+
+#### Verification
+- `git diff --check` — PASS。
+- `.\scripts\pre-commit-local.ps1` — PASS；当前 diff 仅文档变更，无需代码验证，敏感信息扫描未发现明显密钥。
+
+#### Current position
+- R4-1 到 R4-3 已完成第一版，周检已有清单、输入入口和维护策略边界。
+- 下一步建议执行 R4-4 自动化预设对齐个人周检；作用是让 Automation 面板的快捷模板也能生成可编辑的个人周检任务，但仍由用户主动创建和确认。
+
+#### Secret handling
+- 本轮只新增中文维护策略和记录；未记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-05-31 - v1.0.0 发布后进度校准
 #### Completed
