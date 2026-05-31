@@ -1,4 +1,5 @@
-import { AlertCircle, CheckSquare, FileText, ListChecks } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { AlertCircle, CheckSquare, FileText, ListChecks, ShieldAlert } from 'lucide-react'
 import {
   fileKindLabel,
   remainingText,
@@ -7,6 +8,9 @@ import {
 } from './runDetailsHelpers'
 import type {
   RunDiffSummaryFile,
+  CloudRunnerAuditData,
+  FinalReportData,
+  RunTimelineItem,
   RunValidationEvidenceData,
   RunValidationEvidenceItem,
   Translate,
@@ -18,6 +22,9 @@ export function RunOutcomeOverview({
   nextSteps,
   validationEvidence,
   validationStatus,
+  validationResults,
+  timeline,
+  cloudRunner,
   t,
 }: {
   changedFiles: RunDiffSummaryFile[]
@@ -25,15 +32,29 @@ export function RunOutcomeOverview({
   nextSteps: string[]
   validationEvidence?: RunValidationEvidenceData
   validationStatus?: string
+  validationResults?: NonNullable<FinalReportData['validation']>['results']
+  timeline: RunTimelineItem[]
+  cloudRunner?: CloudRunnerAuditData
   t: Translate
 }) {
   const recommended = validationEvidence?.recommended || []
   const nextAction = validationEvidence?.next_action
+  const issueCards = buildIssueCards({
+    risks,
+    nextSteps,
+    validationStatus,
+    validationResults,
+    validationEvidence,
+    timeline,
+    cloudRunner,
+    t,
+  })
   const hasOverview =
     changedFiles.length > 0 ||
     risks.length > 0 ||
     nextSteps.length > 0 ||
     recommended.length > 0 ||
+    issueCards.length > 0 ||
     Boolean(nextAction) ||
     Boolean(validationStatus || validationEvidence?.status)
   if (!hasOverview) return null
@@ -53,6 +74,25 @@ export function RunOutcomeOverview({
           </span>
         )}
       </div>
+
+      {issueCards.length > 0 && (
+        <OverviewSection icon={<ShieldAlert size={11} />} title={t('events.issueTriage')}>
+          {issueCards.map((issue) => (
+            <div key={issue.kind} className="rounded px-1.5 py-1.5 space-y-1" style={{ background: 'var(--bg2)' }}>
+              <div className="flex items-start gap-2">
+                <span className="flex-1 min-w-0" style={{ color: issue.color }}>{issue.title}</span>
+                <span className="shrink-0 rounded px-1 py-0.5" style={{ background: 'var(--bg3)', color: issue.color, fontSize: '10px' }}>
+                  {issue.label}
+                </span>
+              </div>
+              <div className="leading-relaxed break-words" style={{ color: 'var(--text2)' }}>{issue.detail}</div>
+              <div className="rounded px-1.5 py-1 leading-relaxed break-words" style={{ background: 'var(--bg3)', color: 'var(--text)' }}>
+                {issue.nextAction}
+              </div>
+            </div>
+          ))}
+        </OverviewSection>
+      )}
 
       {(nextSteps.length > 0 || nextAction) && (
         <OverviewSection icon={<CheckSquare size={11} />} title={t('events.nextAction')}>
@@ -116,7 +156,7 @@ export function RunOutcomeOverview({
   )
 }
 
-function OverviewSection({ icon, title, children }: { icon: React.ReactNode; title: string; children: React.ReactNode }) {
+function OverviewSection({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
   return (
     <div className="space-y-1">
       <div className="flex items-center gap-1.5" style={{ color: 'var(--text)', fontSize: '10px' }}>
@@ -129,6 +169,13 @@ function OverviewSection({ icon, title, children }: { icon: React.ReactNode; tit
 }
 
 function ValidationSuggestion({ item, t }: { item: RunValidationEvidenceItem; t: Translate }) {
+  if (typeof item === 'string') {
+    return (
+      <div className="rounded px-1.5 py-1" style={{ background: 'var(--bg2)', color: 'var(--text)' }}>
+        {item}
+      </div>
+    )
+  }
   return (
     <div className="rounded px-1.5 py-1 space-y-0.5" style={{ background: 'var(--bg2)' }}>
       <div className="flex items-start gap-2">
@@ -148,4 +195,108 @@ function ValidationSuggestion({ item, t }: { item: RunValidationEvidenceItem; t:
       )}
     </div>
   )
+}
+
+interface IssueCard {
+  kind: string
+  label: string
+  title: string
+  detail: string
+  nextAction: string
+  color: string
+}
+
+function buildIssueCards({
+  risks,
+  nextSteps,
+  validationStatus,
+  validationResults,
+  validationEvidence,
+  timeline,
+  cloudRunner,
+  t,
+}: {
+  risks: string[]
+  nextSteps: string[]
+  validationStatus?: string
+  validationResults?: NonNullable<FinalReportData['validation']>['results']
+  validationEvidence?: RunValidationEvidenceData
+  timeline: RunTimelineItem[]
+  cloudRunner?: CloudRunnerAuditData
+  t: Translate
+}): IssueCard[] {
+  const cards: IssueCard[] = []
+  const textPool = [
+    ...risks,
+    ...nextSteps,
+    ...(cloudRunner?.blocked_reasons || []),
+    ...(cloudRunner?.missing || []),
+    cloudRunner?.status,
+    cloudRunner?.readiness_gate,
+  ].filter(Boolean).join(' ').toLowerCase()
+
+  if (textPool.includes('missing_provider') || cloudRunner?.missing?.includes('provider')) {
+    const requiredEnv = Object.entries(cloudRunner?.required_env_present || {})
+      .filter(([, present]) => !present)
+      .map(([name]) => name)
+    const envNames = requiredEnv.length > 0 ? requiredEnv : (cloudRunner?.required_env || [])
+    cards.push({
+      kind: 'provider',
+      label: t('events.issueProviderLabel'),
+      title: t('events.issueProviderTitle'),
+      detail: envNames.length > 0
+        ? t('events.issueProviderEnv').replace('{env}', envNames.slice(0, 4).join(', '))
+        : t('events.issueProviderDetail'),
+      nextAction: cloudRunner?.next_action || t('events.issueProviderNext'),
+      color: 'var(--orange)',
+    })
+  }
+
+  const failedValidation = [
+    ...(validationResults || []),
+    ...(validationEvidence?.recommended || []),
+    ...(validationEvidence?.executed || []),
+  ].find((item) => typeof item !== 'string' && item.status === 'failed')
+  if (validationStatus === 'failed' || validationEvidence?.status === 'failed' || failedValidation) {
+    const command = typeof failedValidation !== 'string' ? failedValidation?.command : ''
+    cards.push({
+      kind: 'validation',
+      label: t('events.issueValidationLabel'),
+      title: t('events.issueValidationTitle'),
+      detail: typeof failedValidation !== 'string'
+        ? failedValidation?.summary || failedValidation?.title || failedValidation?.id || t('events.issueValidationDetail')
+        : t('events.issueValidationDetail'),
+      nextAction: command || validationEvidence?.next_action || t('events.issueValidationNext'),
+      color: 'var(--red)',
+    })
+  }
+
+  const failedCommand = timeline.find((item) => {
+    const status = String(item.status || item.test_status || '').toLowerCase()
+    const kind = String(item.kind || '').toLowerCase()
+    return item.is_error || status === 'failed' || status === 'error' || kind.includes('error')
+  })
+  if (failedCommand && !cards.some((card) => card.kind === 'validation')) {
+    cards.push({
+      kind: 'command',
+      label: t('events.issueCommandLabel'),
+      title: t('events.issueCommandTitle'),
+      detail: failedCommand.summary || failedCommand.target || failedCommand.name || t('events.issueCommandDetail'),
+      nextAction: failedCommand.test_command || t('events.issueCommandNext'),
+      color: 'var(--red)',
+    })
+  }
+
+  if (textPool.includes('permission') || textPool.includes('denied') || textPool.includes('权限')) {
+    cards.push({
+      kind: 'permission',
+      label: t('events.issuePermissionLabel'),
+      title: t('events.issuePermissionTitle'),
+      detail: t('events.issuePermissionDetail'),
+      nextAction: nextSteps.find((step) => /permission|denied|权限/i.test(step)) || t('events.issuePermissionNext'),
+      color: 'var(--orange)',
+    })
+  }
+
+  return cards.slice(0, 4)
 }

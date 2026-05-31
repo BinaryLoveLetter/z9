@@ -6,9 +6,9 @@
 - 当前阶段：v1.1.0 已完成本地 tag，后续主线切换为个人使用优化打磨。
 - 最新发布标记：`v1.1.0` 指向 `ea9597c chore: prepare v1.1.0 release notes`。
 - 当前记录锚点：`v1.1.0` tag；最新提交以 `git log --oneline -n 1` 为准。
-- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环和 P4-2 Run Details 首屏降噪。
-- 当前剩余：进入个人使用优化第二轮后续，继续打磨错误提示收敛或项目上下文自动摘要。
-- 下一步建议：推进 P4-3 错误提示收敛，把 provider 未配置、权限拒绝、命令失败、验证失败分成更明确的最小下一步卡片。
+- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环、P4-2 Run Details 首屏降噪和 P4-3 错误提示收敛第一版。
+- 当前剩余：进入个人使用优化第二轮后续，继续打磨项目上下文自动摘要或大仓库响应体验。
+- 下一步建议：推进 P2-1 项目上下文自动摘要，把仓库状态、最近失败项和常用验证入口整理为更短的可复用上下文。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -126,6 +126,28 @@
 
 #### Secret handling
 - 本轮只调整前端 Run Details 展示、脱敏 smoke fixture 和中文记录；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-01 - 个人使用第二轮 P4-3 错误提示收敛第一版
+#### Completed
+- Run Details 首屏“本轮结论”新增错误提示区，会从现有 report、validation evidence、timeline 和 cloud runner 摘要推导问题卡片。
+- 已覆盖四类问题：Provider 未配置、验证失败、命令失败、权限被拒绝；只有有对应证据时才显示，避免无依据制造告警。
+- Provider 卡片只展示环境变量名或下一步动作，不展示任何真实值；验证失败卡片优先展示失败摘要和可重跑命令。
+- Run Details smoke fixture 覆盖 Provider 未配置和验证失败卡片，断言“错误提示 / Provider 未配置 / 检查并配置：ALARIC_CLOUD_TOKEN / 验证失败”可见。
+- 更新中英文 i18n 文案，保持中文主界面和英文切换路径一致。
+
+#### Verification
+- `npm run lint` — PASS。
+- `npm run build` — PASS；仍有既有 Monaco chunk 体积提示。
+- `npm run smoke:run-details` — PASS。
+- `git diff --check` — PASS。
+
+#### Current position
+- 个人使用优化第二轮已完成 P4-2 和 P4-3 第一版：Run Details 先给结论，再给按类型收敛的错误卡片，底层证据仍可继续展开复盘。
+- 当前没有本轮已规划但未完成的代码任务。
+- 下一步建议推进 P2-1 项目上下文自动摘要，减少连续任务中重复说明仓库状态、最近失败项和常用验证命令。
+
+#### Secret handling
+- 本轮只使用脱敏 fixture 和字段名级配置提示；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-05-31 - v1.0.0 发布后进度校准
 #### Completed

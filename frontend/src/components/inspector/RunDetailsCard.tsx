@@ -105,6 +105,9 @@ export function RunDetailsCard({ run, sessionId, t, expanded, onToggle }: { run:
             nextSteps={nextSteps}
             validationEvidence={run.validationEvidence}
             validationStatus={validation?.status}
+            validationResults={validation?.results}
+            timeline={timeline}
+            cloudRunner={report?.cloud_runner}
             t={t}
           />
           <RunRetryPolicySummary report={report} taskEvents={run.taskEvents} t={t} />
