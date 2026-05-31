@@ -7,8 +7,8 @@
 - 最新发布标记：`v1.1.0` 指向 `ea9597c chore: prepare v1.1.0 release notes`。
 - 当前记录锚点：`v1.1.0` tag；最新提交以 `git log --oneline -n 1` 为准。
 - 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，以及个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1、P5-3 第一版、P5-3 审计导出摘要增强、P5-1 趋势采样第一版、P5-1 长跑观察脚本第一版和 P5-3 维护确认交互微调。
-- 当前剩余：个人使用优化第二轮已基本收口；第三轮建议转向输入效率和任务启动体验。
-- 下一步建议：执行 R3-1 输入区快速任务条；作用是把常用任务变成可编辑模板，减少每天发起任务时的重复输入。
+- 当前剩余：个人使用优化第三轮已完成 R3-1 第一版，后续继续做上下文快捷插入和任务启动 smoke。
+- 下一步建议：执行 R3-2 上下文快捷插入；作用是在任务模板之后继续减少重复说明进度、个人规则和验证方式的输入成本。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -460,6 +460,28 @@
 
 #### Secret handling
 - 本轮只新增中文方案文档和索引记录；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-01 - R3-1 输入区快速任务条第一版
+#### Completed
+- 将空会话 `TaskLauncher` 从通用 Bug/Feature/UI 模板改为个人日常工作流模板。
+- 新增 6 个可编辑 prompt 入口：继续推进、修复验证失败、补测试、小范围重构、更新文档进度、本地门禁。
+- 每个模板增加一句简短说明，点击后仍只填入输入框并聚焦，不自动发送、不读取文件、不执行命令。
+- 更新中英文 i18n 文案，模板 prompt 明确包含下一步作用、最小切片、验证和进度记录要求。
+- 更新第三轮方案和个人优化计划，把 R3-1 标记为第一版完成。
+
+#### Verification
+- `cd frontend && npm run lint` — PASS。
+- `cd frontend && npm run build` — PASS；仍有既有 Monaco chunk size warning。
+- `cd frontend && npm test` — PASS，17 个测试文件、285 个用例通过。
+- `git diff --check` — PASS。
+- `.\scripts\pre-commit-local.ps1` — PASS，包含前端 lint、测试、`build:embed` 和敏感信息扫描；仅保留既有 Monaco chunk size / Vite 插件耗时 warning。
+
+#### Current position
+- 个人使用优化第三轮已完成 R3-1 第一版，任务启动入口已经更贴近日常仓库工作流。
+- 下一步建议执行 R3-2 上下文快捷插入；作用是在任务模板之后继续减少重复说明进度、个人规则和验证方式的输入成本。
+
+#### Secret handling
+- 本轮只修改前端任务模板和中文记录；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-05-31 - v1.0.0 发布后进度校准
 #### Completed

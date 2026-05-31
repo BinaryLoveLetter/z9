@@ -1,15 +1,15 @@
-import { Bug, Puzzle, Palette, FlaskConical, FileSearch, BookOpen } from 'lucide-react'
+import { BookOpen, ClipboardCheck, FileSearch, FlaskConical, GitPullRequest, Wrench } from 'lucide-react'
 import { useChatStore } from '../../store/chatStore'
 import { useTranslation, type TranslationKey } from '../../i18n'
 
 const templates = [
-  { icon: Bug, labelKey: 'task.bugfix', promptKey: 'task.prompt.bugfix' },
-  { icon: Puzzle, labelKey: 'task.feature', promptKey: 'task.prompt.feature' },
-  { icon: Palette, labelKey: 'task.ui', promptKey: 'task.prompt.ui' },
-  { icon: FlaskConical, labelKey: 'task.test', promptKey: 'task.prompt.test' },
-  { icon: FileSearch, labelKey: 'task.review', promptKey: 'task.prompt.review' },
-  { icon: BookOpen, labelKey: 'task.docs', promptKey: 'task.prompt.docs' },
-] satisfies Array<{ icon: typeof Bug; labelKey: TranslationKey; promptKey: TranslationKey }>
+  { icon: GitPullRequest, labelKey: 'task.continue', promptKey: 'task.prompt.continue', descKey: 'task.desc.continue' },
+  { icon: ClipboardCheck, labelKey: 'task.fixValidation', promptKey: 'task.prompt.fixValidation', descKey: 'task.desc.fixValidation' },
+  { icon: FlaskConical, labelKey: 'task.addTests', promptKey: 'task.prompt.addTests', descKey: 'task.desc.addTests' },
+  { icon: Wrench, labelKey: 'task.refactor', promptKey: 'task.prompt.refactor', descKey: 'task.desc.refactor' },
+  { icon: BookOpen, labelKey: 'task.docsProgress', promptKey: 'task.prompt.docsProgress', descKey: 'task.desc.docsProgress' },
+  { icon: FileSearch, labelKey: 'task.localGate', promptKey: 'task.prompt.localGate', descKey: 'task.desc.localGate' },
+] satisfies Array<{ icon: typeof BookOpen; labelKey: TranslationKey; promptKey: TranslationKey; descKey: TranslationKey }>
 
 export default function TaskLauncher() {
   const setInput = useChatStore((s) => s.setInput)
@@ -21,18 +21,21 @@ export default function TaskLauncher() {
         Alaric
       </div>
       <div className="text-sm mb-7 max-w-md leading-relaxed" style={{ color: 'var(--text2)' }}>
-        {t('app.tagline')}
+        {t('task.launcherHint')}
       </div>
       <div className="grid w-full max-w-xl grid-cols-2 gap-2 sm:grid-cols-3">
-        {templates.map(({ icon: Icon, labelKey, promptKey }) => (
+        {templates.map(({ icon: Icon, labelKey, promptKey, descKey }) => (
           <button
             key={labelKey}
             onClick={() => { setInput(t(promptKey)); document.dispatchEvent(new CustomEvent('alaric-focus-input')) }}
-            className="flex items-center justify-center gap-2 rounded-md px-3 py-2.5 text-xs font-medium transition-colors hover:bg-[var(--bg3)]"
+            className="flex min-h-20 flex-col items-start justify-start gap-1 rounded-md px-3 py-2.5 text-left text-xs transition-colors hover:bg-[var(--bg3)]"
             style={{ background: 'var(--bg2)', color: 'var(--text)', border: '1px solid var(--border)' }}
           >
-            <Icon size={14} style={{ color: 'var(--text2)' }} />
-            {t(labelKey)}
+            <span className="flex items-center gap-2 font-medium">
+              <Icon size={14} style={{ color: 'var(--text2)' }} />
+              {t(labelKey)}
+            </span>
+            <span className="leading-relaxed" style={{ color: 'var(--text2)' }}>{t(descKey)}</span>
           </button>
         ))}
       </div>
