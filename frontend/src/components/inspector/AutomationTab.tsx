@@ -15,7 +15,8 @@ interface Automation {
   run_count: number
 }
 
-const PRESETS = [
+export const automationPresets = [
+  { nameKey: 'automation.preset.weeklyCheck.name', cron: '0 9 * * 1', promptKey: 'automation.preset.weeklyCheck.prompt' },
   { nameKey: 'automation.preset.dailyHealth.name', cron: '0 9 * * *', promptKey: 'automation.preset.dailyHealth.prompt' },
   { nameKey: 'automation.preset.hourlyDeps.name', cron: '0 * * * *', promptKey: 'automation.preset.hourlyDeps.prompt' },
   { nameKey: 'automation.preset.weekdayBuild.name', cron: '0 8 * * 1-5', promptKey: 'automation.preset.weekdayBuild.prompt' },
@@ -80,6 +81,7 @@ export default function AutomationTab() {
   }
 
   const cronLabel = (expr: string): string => {
+    if (expr === '0 9 * * 1') return t('automation.cron.weeklyMonday9')
     if (expr === '0 9 * * *') return t('automation.cron.daily9')
     if (expr === '0 * * * *') return t('automation.cron.hourly')
     if (expr === '0 8 * * 1-5') return t('automation.cron.weekday8')
@@ -102,7 +104,7 @@ export default function AutomationTab() {
       {/* Presets */}
       <div className="mb-2">
         <div className="text-xs mb-1" style={{ color: 'var(--text2)' }}>{t('automation.quickTemplates')}</div>
-        {PRESETS.map((p, i) => (
+        {automationPresets.map((p, i) => (
           <button key={i} onClick={() => add({ name: t(p.nameKey), cron: p.cron, prompt: t(p.promptKey) })}
             className="w-full text-left text-xs px-2 py-1 rounded mb-0.5 transition-colors hover:opacity-80"
             style={{ background: 'var(--bg)' }}>

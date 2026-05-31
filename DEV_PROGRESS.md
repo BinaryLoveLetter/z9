@@ -7,8 +7,8 @@
 - 最新发布标记：`v1.1.0` 指向 `ea9597c chore: prepare v1.1.0 release notes`。
 - 当前记录锚点：`v1.1.0` tag；最新提交以 `git log --oneline -n 1` 为准。
 - 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，以及个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1、P5-3 第一版、P5-3 审计导出摘要增强、P5-1 趋势采样第一版、P5-1 长跑观察脚本第一版和 P5-3 维护确认交互微调。
-- 当前剩余：个人使用优化第三轮 R3-1 到 R3-5 已完成第一版；第四轮 R4-1、R4-2、R4-3 已完成第一版，后续继续做自动化预设和周检回归。
-- 下一步建议：执行 R4-4 自动化预设对齐个人周检；作用是让 Automation 面板的快捷模板也能生成可编辑的个人周检任务，但仍由用户主动创建和确认。
+- 当前剩余：个人使用优化第三轮 R3-1 到 R3-5 已完成第一版；第四轮 R4-1 到 R4-4 已完成第一版，后续继续做周检最小回归。
+- 下一步建议：执行 R4-5 周检最小回归；作用是把周检清单、任务模板和 Automation 预设纳入稳定测试，避免后续文案或入口调整破坏周检链路。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -646,6 +646,27 @@
 
 #### Secret handling
 - 本轮只新增中文维护策略和记录；未记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-01 - R4-4 自动化预设对齐个人周检第一版
+#### Completed
+- Automation 面板快捷模板新增“个人本地周检”，默认 cron 为每周一 9:00。
+- 预设 prompt 引用 `docs/PERSONAL_WEEKLY_CHECKLIST.md` 和 `docs/PERSONAL_MAINTENANCE_POLICY.md`，要求只记录命令、状态、计数和脱敏摘要，不自动清理。
+- 导出 `automationPresets` 并新增单元测试，固定个人周检预设顺序、cron 和 translation key。
+- 更新中英文 i18n 文案。
+
+#### Verification
+- `cd frontend && npm run lint` — PASS。
+- `cd frontend && npm test` — PASS，22 个测试文件、299 个用例通过。
+- `cd frontend && npm run build` — PASS；仍有既有 Monaco chunk size warning。
+- `git diff --check` — PASS。
+- `.\scripts\pre-commit-local.ps1` — PASS，包含前端 lint、测试、`build:embed` 和敏感信息扫描；仅保留既有 Monaco chunk size / Vite 插件耗时 warning。
+
+#### Current position
+- R4-1 到 R4-4 已完成第一版，周检已有文档、输入区模板、维护策略和 Automation 预设入口。
+- 下一步建议执行 R4-5 周检最小回归；作用是把周检清单、任务模板和 Automation 预设纳入稳定测试，避免后续文案或入口调整破坏周检链路。
+
+#### Secret handling
+- 本轮只新增前端预设文案和测试；未自动创建 automation，未执行维护，未记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-05-31 - v1.0.0 发布后进度校准
 #### Completed
