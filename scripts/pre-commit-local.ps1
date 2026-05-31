@@ -1,0 +1,198 @@
+param(
+    [switch]$PlanOnly,
+    [switch]$SkipTests
+)
+
+$ErrorActionPreference = "Stop"
+
+$scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+$repoRoot = Resolve-Path (Join-Path $scriptDir "..")
+
+function Write-Step {
+    param([string]$Message)
+    Write-Host ""
+    Write-Host "==> $Message"
+}
+
+function Invoke-NativeCommand {
+    param(
+        [string]$FilePath,
+        [string[]]$Arguments,
+        [string]$WorkingDirectory = $repoRoot
+    )
+
+    Push-Location $WorkingDirectory
+    try {
+        & $FilePath @Arguments
+        if ($LASTEXITCODE -ne 0) {
+            throw "$FilePath $($Arguments -join ' ') failed with exit code $LASTEXITCODE"
+        }
+    } finally {
+        Pop-Location
+    }
+}
+
+function Get-ChangedFiles {
+    $unstaged = git diff --name-only
+    $staged = git diff --cached --name-only
+    $untracked = git ls-files --others --exclude-standard
+    @($unstaged + $staged + $untracked) | Where-Object { $_ } | Sort-Object -Unique
+}
+
+function Test-SecretDiff {
+    param([string[]]$Arguments)
+
+    $pattern = "sk-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9_]{16,}|AKIA[0-9A-Z]{16}|Bearer\s+[A-Za-z0-9._-]{16,}|api[_-]?key\s*[:=]\s*['""]?[A-Za-z0-9._-]{16,}|token\s*[:=]\s*['""]?[A-Za-z0-9._-]{16,}|password\s*[:=]\s*['""]?[^\s``]{8,}"
+    $diff = & git @Arguments
+    if ($LASTEXITCODE -ne 0) {
+        throw "git $($Arguments -join ' ') failed with exit code $LASTEXITCODE"
+    }
+    $matches = $diff | Select-String -Pattern "^\+.*($pattern)" -CaseSensitive
+    if ($matches) {
+        $matches | ForEach-Object { Write-Host $_.Line -ForegroundColor Red }
+        throw "possible secret found in diff"
+    }
+}
+
+function Test-SecretFiles {
+    param([string[]]$Files)
+
+    if ($Files.Count -eq 0) {
+        return
+    }
+
+    $pattern = "sk-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9_]{16,}|AKIA[0-9A-Z]{16}|Bearer\s+[A-Za-z0-9._-]{16,}|api[_-]?key\s*[:=]\s*['""]?[A-Za-z0-9._-]{16,}|token\s*[:=]\s*['""]?[A-Za-z0-9._-]{16,}|password\s*[:=]\s*['""]?[^\s``]{8,}"
+    foreach ($file in $Files) {
+        if (-not (Test-Path $file -PathType Leaf)) {
+            continue
+        }
+        $matches = Select-String -Path $file -Pattern $pattern -CaseSensitive -ErrorAction SilentlyContinue
+        if ($matches) {
+            $matches | ForEach-Object { Write-Host "$($_.Path):$($_.LineNumber): possible secret" -ForegroundColor Red }
+            throw "possible secret found in untracked file"
+        }
+    }
+}
+
+function New-ValidationPlan {
+    param([string[]]$Files)
+
+    $commands = [System.Collections.Generic.List[string]]::new()
+
+    if ($Files.Count -eq 0) {
+        return $commands
+    }
+
+    $hasGo = $Files | Where-Object { $_ -match '\.go$' }
+    $hasFrontend = $Files | Where-Object { $_ -match '^frontend/' -and $_ -match '\.(ts|tsx|js|jsx|json|css|html)$' }
+    $hasFrontendSource = $Files | Where-Object { $_ -match '^frontend/src/' -and $_ -match '\.(ts|tsx)$' }
+    $hasEmbed = $Files | Where-Object { $_ -match '^internal/app/dist/' }
+    $hasScript = $Files | Where-Object { $_ -match '^scripts/' }
+
+    if ($hasGo) {
+        $packages = [System.Collections.Generic.HashSet[string]]::new()
+        foreach ($file in $hasGo) {
+            $dir = Split-Path $file -Parent
+            if (-not $dir) {
+                continue
+            }
+            $package = "./" + ($dir -replace '\\', '/')
+            [void]$packages.Add($package)
+        }
+        $packageList = @($packages) | Sort-Object
+        if ($packageList.Count -gt 0) {
+            $commands.Add("go test -count=1 $($packageList -join ' ')")
+        }
+    }
+
+    if ($hasFrontend) {
+        $commands.Add("cd frontend && npm run lint")
+    }
+
+    if ($hasFrontendSource) {
+        $commands.Add("cd frontend && npm test")
+    }
+
+    if ($hasFrontend -or $hasEmbed) {
+        $commands.Add("cd frontend && npm run build:embed")
+    }
+
+    if ($hasScript) {
+        $commands.Add("powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev-web.ps1 -CheckOnly")
+    }
+
+    return $commands
+}
+
+function Invoke-ValidationCommand {
+    param([string]$Command)
+
+    if ($Command -eq "cd frontend && npm run lint") {
+        Invoke-NativeCommand "npm" @("run", "lint") (Join-Path $repoRoot "frontend")
+        return
+    }
+    if ($Command -eq "cd frontend && npm test") {
+        Invoke-NativeCommand "npm" @("test") (Join-Path $repoRoot "frontend")
+        return
+    }
+    if ($Command -eq "cd frontend && npm run build:embed") {
+        Invoke-NativeCommand "npm" @("run", "build:embed") (Join-Path $repoRoot "frontend")
+        return
+    }
+    if ($Command -eq "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev-web.ps1 -CheckOnly") {
+        Invoke-NativeCommand "powershell" @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/dev-web.ps1", "-CheckOnly")
+        return
+    }
+    if ($Command.StartsWith("go test ")) {
+        $parts = $Command.Split(" ", [System.StringSplitOptions]::RemoveEmptyEntries)
+        Invoke-NativeCommand "go" $parts[1..($parts.Length - 1)]
+        return
+    }
+    throw "unknown validation command: $Command"
+}
+
+Push-Location $repoRoot
+try {
+    Write-Step "Changed files"
+    $files = @(Get-ChangedFiles)
+    if ($files.Count -eq 0) {
+        Write-Host "No staged or unstaged changes."
+    } else {
+        $files | ForEach-Object { Write-Host " - $_" }
+    }
+
+    Write-Step "Whitespace check"
+    Invoke-NativeCommand "git" @("diff", "--check")
+    Invoke-NativeCommand "git" @("diff", "--cached", "--check")
+
+    Write-Step "Secret scan"
+    Test-SecretDiff @("diff", "--unified=0")
+    Test-SecretDiff @("diff", "--cached", "--unified=0")
+    $untracked = @(git ls-files --others --exclude-standard)
+    Test-SecretFiles $untracked
+    Write-Host "No obvious secrets found in staged, unstaged, or untracked changes."
+
+    Write-Step "Validation plan"
+    $plan = @(New-ValidationPlan $files)
+    if ($plan.Count -eq 0) {
+        Write-Host "No code validation needed for current diff."
+    } else {
+        $plan | ForEach-Object { Write-Host " - $_" }
+    }
+
+    if ($PlanOnly -or $SkipTests) {
+        Write-Host ""
+        Write-Host "pre-commit-local:ok"
+        exit 0
+    }
+
+    foreach ($command in $plan) {
+        Write-Step $command
+        Invoke-ValidationCommand $command
+    }
+
+    Write-Host ""
+    Write-Host "pre-commit-local:ok"
+} finally {
+    Pop-Location
+}

@@ -252,7 +252,7 @@ Health 面板能说明缺什么，不误报敏感值。
 当前进度：
 
 - [x] `scripts/dev-web.ps1` 第一版已完成，支持默认地址、端口占用检查、缺失/强制构建、`-Open` 和 `-CheckOnly`。
-- [ ] `scripts/pre-commit-local.ps1`
+- [x] `scripts/pre-commit-local.ps1` 第一版已完成，覆盖 tracked/untracked 变更、空白检查、敏感扫描和按 diff 类型选择验证命令。
 - [ ] 按 diff 文件类型推荐最小命令
 
 第一轮完成标准：

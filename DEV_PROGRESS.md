@@ -58,6 +58,25 @@
 #### Secret handling
 - 本轮只新增本地启动脚本和中文记录；脚本只输出配置文件名和环境变量说明，不读取、记录或输出真实 API key、token、cookie、Bearer value、密码或 private value。
 
+### 2026-06-01 - 个人使用第一轮 P3-3 提交前本地守门
+#### Completed
+- 新增 `scripts/pre-commit-local.ps1`，作为个人本地提交前守门脚本。
+- 覆盖 `git diff --check`、`git diff --cached --check`、staged/unstaged diff 敏感扫描和 untracked 文件敏感扫描。
+- 根据当前 diff 文件类型生成最小验证计划：Go 文件跑相关 package tests，前端文件跑 lint/test/build:embed，脚本文件跑 `dev-web.ps1 -CheckOnly`。
+- 支持 `-PlanOnly` 只输出计划和基础检查，支持 `-SkipTests` 跳过验证执行。
+- 更新 `docs/PERSONAL_USE_OPTIMIZATION_PLAN.md`，标记第一轮第二项完成。
+
+#### Verification
+- `.\scripts\pre-commit-local.ps1 -PlanOnly` — PASS，能识别 untracked `scripts/pre-commit-local.ps1` 并建议脚本验证。
+- `.\scripts\pre-commit-local.ps1` — PASS，完成空白检查、敏感扫描，并执行 `powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev-web.ps1 -CheckOnly`。
+
+#### Current position
+- 个人使用优化第一轮 2/3 已完成。
+- 下一步建议把“按 diff 文件类型推荐最小命令”从脚本内策略沉淀到 Web/Run Details 的自动验收建议中。
+
+#### Secret handling
+- 本轮只新增本地守门脚本和中文记录；敏感扫描不输出疑似值正文，只输出文件位置和阻断原因，未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-05-31 - v1.0.0 发布后进度校准
 #### Completed
 - 确认 `CHANGELOG.md` 已记录 `1.0.0 - 2026-05-31`，内容包含 Monaco Editor 代码分割与 Release 二进制精简。
