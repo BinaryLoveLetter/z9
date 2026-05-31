@@ -674,7 +674,7 @@ func webWorkspaceSkipName(name string) bool {
 	if lower == "" {
 		return true
 	}
-	if lower == ".git" || lower == ".idea" || lower == ".vscode" || lower == ".trae" || lower == "node_modules" || lower == "vendor" || lower == "dist" || lower == "build" || lower == "coverage" {
+	if lower == ".git" || lower == ".idea" || lower == ".vscode" || lower == ".trae" || lower == ".alaric" || lower == ".claude" || lower == "node_modules" || lower == "vendor" || lower == "dist" || lower == "build" || lower == "coverage" {
 		return true
 	}
 	if lower == "claude-code-rebuilt" || lower == "codex" || lower == "opencode" {

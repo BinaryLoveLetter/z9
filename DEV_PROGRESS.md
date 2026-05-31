@@ -6,9 +6,9 @@
 - 当前阶段：v1.1.0 已完成本地 tag，后续主线切换为个人使用优化打磨。
 - 最新发布标记：`v1.1.0` 指向 `ea9597c chore: prepare v1.1.0 release notes`。
 - 当前记录锚点：`v1.1.0` tag；最新提交以 `git log --oneline -n 1` 为准。
-- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环、P4-2 Run Details 首屏降噪、P4-3 错误提示收敛第一版、P2-1 项目上下文自动摘要第一版和 P2-2 个人偏好规则收敛第一版。
-- 当前剩余：进入个人使用优化第二轮后续，继续打磨大仓库响应体验或记忆回收清理。
-- 下一步建议：推进 P5-2 大仓库响应优化；作用是复查 workspace tree/search 默认跳过目录和懒加载体验，降低当前仓库长期使用卡顿。
+- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环、P4-2 Run Details 首屏降噪、P4-3 错误提示收敛第一版、P2-1 项目上下文自动摘要第一版、P2-2 个人偏好规则收敛第一版和 P5-2 大仓库响应优化第一版。
+- 当前剩余：进入个人使用优化第二轮后续，继续打磨记忆回收清理或崩溃重启恢复。
+- 下一步建议：推进 P2-3 记忆回收和清理；作用是给长期记忆增加可控删除、合并和过期路径，避免个人偏好和项目事实越积越乱。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -188,6 +188,27 @@
 
 #### Secret handling
 - 本轮只记录稳定规则、命令、路径和变量名级安全边界；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-01 - 个人使用第二轮 P5-2 大仓库响应优化第一版
+#### Completed
+- 扩展 workspace tree/search 默认跳过目录，新增 `.alaric` 和 `.claude`，避免本地运行状态、agent 配置和生成内容进入树展示或全文搜索。
+- 保留既有 `.git`、`node_modules`、`dist`、`build`、`coverage`、`vendor`、`opencode`、`codex` 等跳过策略不变。
+- 扩展 workspace tree 回归测试，确认 `.alaric`、`.claude`、`node_modules`、`dist` 和 `coverage` 不会出现在工作区树。
+- 扩展 workspace search 回归测试，确认生成目录中的 `needle` 不会被扫描或返回。
+- 复跑前端 `workspace-lazy-tree` smoke，确认懒加载目录展开路径不受影响。
+
+#### Verification
+- `go test -count=1 ./internal/app -run "TestHandleWorkspace(TreeSkipsSensitiveFiles|SearchReturnsSafeMatches|TreeSupportsLazyDirectoryLoading|SearchLargeWorkspaceStopsAtScanLimit)"` — PASS。
+- `npm run smoke:workspace-lazy-tree` — PASS。
+- `go test -count=1 ./internal/app` — PASS。
+
+#### Current position
+- 个人使用优化第二轮已完成 P4-2、P4-3、P2-1、P2-2 和 P5-2 第一版。
+- 当前没有本轮已规划但未完成的代码任务。
+- 下一步建议推进 P2-3 记忆回收和清理；作用是给长期记忆增加可控删除、合并和过期路径，避免个人偏好和项目事实越积越乱。
+
+#### Secret handling
+- 本轮只调整 workspace tree/search 跳过规则和脱敏测试夹具；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-05-31 - v1.0.0 发布后进度校准
 #### Completed

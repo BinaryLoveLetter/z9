@@ -249,6 +249,15 @@ func TestHandleWorkspaceTreeSkipsSensitiveFiles(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(dir, "opencode"), 0700); err != nil {
 		t.Fatalf("mkdir external reference: %v", err)
 	}
+	for _, generated := range []string{"node_modules", "dist", "coverage", ".alaric", ".claude"} {
+		generatedDir := filepath.Join(dir, generated)
+		if err := os.Mkdir(generatedDir, 0700); err != nil {
+			t.Fatalf("mkdir %s: %v", generated, err)
+		}
+		if err := os.WriteFile(filepath.Join(generatedDir, "ignored.txt"), []byte("private generated content\n"), 0600); err != nil {
+			t.Fatalf("write %s ignored file: %v", generated, err)
+		}
+	}
 
 	srv := &webServer{app: &App{CommandServices: &commands.ServiceContext{WorkingDir: dir}}}
 	req := httptest.NewRequest(http.MethodGet, "/api/workspace/tree", nil)
@@ -264,7 +273,7 @@ func TestHandleWorkspaceTreeSkipsSensitiveFiles(t *testing.T) {
 	if !got.OK || !workspaceEntryExists(got.Entries, "README.md") {
 		t.Fatalf("expected README in tree: %#v", got)
 	}
-	for _, blocked := range []string{".env", ".alaric.toml", "secret-token.txt", ".git", ".git/config", "opencode"} {
+	for _, blocked := range []string{".env", ".alaric.toml", "secret-token.txt", ".git", ".git/config", "opencode", "node_modules", "dist", "coverage", ".alaric", ".claude"} {
 		if workspaceEntryExists(got.Entries, blocked) {
 			t.Fatalf("sensitive path %q should not be exposed: %#v", blocked, got.Entries)
 		}
@@ -408,6 +417,15 @@ func TestHandleWorkspaceSearchReturnsSafeMatches(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "safe.txt"), []byte("needle api_"+"key=local-example-value\n"), 0600); err != nil {
 		t.Fatalf("write safe: %v", err)
 	}
+	for _, generated := range []string{"node_modules", "dist", "coverage", ".alaric", ".claude"} {
+		generatedDir := filepath.Join(dir, generated)
+		if err := os.Mkdir(generatedDir, 0700); err != nil {
+			t.Fatalf("mkdir %s: %v", generated, err)
+		}
+		if err := os.WriteFile(filepath.Join(generatedDir, "ignored.txt"), []byte("needle generated\n"), 0600); err != nil {
+			t.Fatalf("write %s ignored file: %v", generated, err)
+		}
+	}
 	srv := &webServer{app: &App{CommandServices: &commands.ServiceContext{WorkingDir: dir}}}
 
 	req := httptest.NewRequest(http.MethodGet, "/api/workspace/search?q=needle", nil)
@@ -427,6 +445,11 @@ func TestHandleWorkspaceSearchReturnsSafeMatches(t *testing.T) {
 	for _, result := range got.Results {
 		if strings.Contains(result.Path, ".env") {
 			t.Fatalf("sensitive path should not be searched: %#v", got.Results)
+		}
+		for _, generated := range []string{"node_modules", "dist", "coverage", ".alaric", ".claude"} {
+			if result.Path == generated+"/ignored.txt" || strings.HasPrefix(result.Path, generated+"/") {
+				t.Fatalf("generated path %q should not be searched: %#v", generated, got.Results)
+			}
 		}
 		if strings.Contains(result.Preview, "local-example-value") {
 			t.Fatalf("secret-like value should be redacted in preview: %#v", result)
