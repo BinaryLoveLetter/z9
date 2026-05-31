@@ -6,9 +6,9 @@
 - 当前阶段：v1.1.0 已完成本地 tag，后续主线切换为个人使用优化打磨。
 - 最新发布标记：`v1.1.0` 指向 `ea9597c chore: prepare v1.1.0 release notes`。
 - 当前记录锚点：`v1.1.0` tag；最新提交以 `git log --oneline -n 1` 为准。
-- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，以及个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1、P5-3 第一版、P5-3 审计导出摘要增强和 P5-1 趋势采样第一版。
+- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，以及个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1、P5-3 第一版、P5-3 审计导出摘要增强、P5-1 趋势采样第一版和 P5-1 长跑观察脚本第一版。
 - 当前剩余：进入个人使用优化第二轮后续，继续做 P5-1 真实 4 小时观察和维护体验微调。
-- 下一步建议：执行 P5-1 真实 4 小时运行观察；作用是用本机实际数据复核 uptime、内存和 goroutine 趋势，确认常驻进程没有持续异常增长。
+- 下一步建议：执行 P5-1 真实 4 小时运行观察；作用是运行 `scripts/watch-process-health.ps1` 收集本机实际采样，确认常驻进程没有持续异常增长。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -357,10 +357,30 @@
 #### Current position
 - 个人使用优化第二轮已完成 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1、P5-3 第一版、P5-3 审计导出摘要增强和 P5-1 趋势采样第一版。
 - 当前没有本轮已规划但未完成的代码任务。
-- 下一步建议执行 P5-1 真实 4 小时运行观察；作用是用真实本机运行数据确认内存和 goroutine 没有持续异常增长。
+- 下一步建议执行 P5-1 真实 4 小时运行观察；作用是运行 `scripts/watch-process-health.ps1` 收集本机实际采样，确认常驻进程没有持续异常增长。
 
 #### Secret handling
 - 本轮只记录 runtime 指标、内存数字、错误计数和本地历史采样；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-01 - 个人使用第二轮 P5-1 长跑观察脚本第一版
+#### Completed
+- 新增 `scripts/watch-process-health.ps1`，支持按时长、间隔和最大采样数轮询 `/api/status`。
+- 默认观察 240 分钟、每 600 秒采样一次，输出到已忽略的 `tmp_process_health_*.json`，避免把本机运行数据误提交。
+- 输出包含 summary 和 samples；summary 记录有效采样数、错误采样数、goroutine delta、Heap delta 和最近错误计数 delta。
+- 脚本支持 `-CheckOnly`，用于快速验证参数和输出路径；支持 `-MaxSamples`，用于短 smoke。
+- 更新 `docs/PERSONAL_USE_OPTIMIZATION_PLAN.md`，把真实 4 小时观察入口改为可直接复跑的脚本命令。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\watch-process-health.ps1 -CheckOnly -MaxSamples 1` — PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\watch-process-health.ps1 -Url http://127.0.0.1:1 -DurationMinutes 1 -IntervalSeconds 1 -MaxSamples 1 -OutputPath tmp_process_health_smoke.json` — PASS，Web 不可达时也能写出结构化错误样本；临时输出已删除。
+
+#### Current position
+- 个人使用优化第二轮已完成 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1、P5-3 第一版、P5-3 审计导出摘要增强、P5-1 趋势采样第一版和 P5-1 长跑观察脚本第一版。
+- 当前没有本轮已规划但未完成的代码任务。
+- 下一步建议执行 P5-1 真实 4 小时运行观察；作用是运行 `scripts/watch-process-health.ps1` 收集本机实际采样，确认常驻进程没有持续异常增长。
+
+#### Secret handling
+- 本轮只新增本地观察脚本和中文记录；脚本只读取 `/api/status` 的 runtime 数字、状态和错误计数，不读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-05-31 - v1.0.0 发布后进度校准
 #### Completed
