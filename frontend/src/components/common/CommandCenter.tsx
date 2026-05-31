@@ -1,10 +1,11 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
-import { Search, MessageSquare, FolderGit2, Terminal, Target, File } from 'lucide-react'
+import { Search, MessageSquare, FolderGit2, Terminal, Target, File, Brain, ClipboardList, HeartPulse, Scissors } from 'lucide-react'
 import { useSessionStore } from '../../store/sessionStore'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { useSettingsStore } from '../../store/settingsStore'
 import { api } from '../../services/api'
 import { useTranslation, type TranslationKey } from '../../i18n'
+import { insertSlashCommand, openWorkbenchTab, openWorkspaceFile } from './commandCenterActions'
 
 interface CommandItem {
   id: string
@@ -23,6 +24,14 @@ const staticCommandDefs = [
   { id: 'toggle-terminal', labelKey: 'cmd.toggleTerminal', detailKey: undefined, icon: Terminal },
   { id: 'help', labelKey: 'cmd.help', detailKey: 'cmd.helpDetail', icon: Search },
 ] satisfies Array<{ id: string; labelKey: TranslationKey; detailKey?: TranslationKey; icon: typeof Search }>
+
+const workbenchCommandDefs = [
+  { id: 'open-health', labelKey: 'cmd.openHealth', detailKey: 'cmd.openPanelDetail', tab: 'diagnostics', icon: HeartPulse },
+  { id: 'open-commands', labelKey: 'cmd.openCommands', detailKey: 'cmd.openPanelDetail', tab: 'commands', icon: Terminal },
+  { id: 'open-memory', labelKey: 'cmd.openMemory', detailKey: 'cmd.openPanelDetail', tab: 'memory', icon: Brain },
+  { id: 'open-snippets', labelKey: 'cmd.openSnippets', detailKey: 'cmd.openPanelDetail', tab: 'snippets', icon: Scissors },
+  { id: 'open-changes', labelKey: 'cmd.openChanges', detailKey: 'cmd.openPanelDetail', tab: 'changes', icon: ClipboardList },
+] satisfies Array<{ id: string; labelKey: TranslationKey; detailKey: TranslationKey; tab: string; icon: typeof Search }>
 
 export default function CommandCenter() {
   const { t } = useTranslation()
@@ -89,7 +98,10 @@ export default function CommandCenter() {
           kind: t('cmd.kind.command'),
           detail: c.description || '',
           icon: Terminal,
-          action: () => setOpen(false),
+          action: () => {
+            insertSlashCommand(c.name)
+            setOpen(false)
+          },
         })))
       }
     }).catch(() => {})
@@ -131,7 +143,10 @@ export default function CommandCenter() {
           kind: t('cmd.kind.file'),
           detail: prefix || e.path,
           icon: e.isDir ? FolderGit2 : File,
-          action: () => setOpen(false),
+          action: () => {
+            if (!e.isDir) void openWorkspaceFile(e.path, e.name)
+            setOpen(false)
+          },
         }
         if (e.children) return [item, ...flatten(e.children, e.path)]
         return [item]
@@ -149,9 +164,21 @@ export default function CommandCenter() {
     action: () => {},
   })), [t])
 
+  const workbenchCommands = useMemo<CommandItem[]>(() => workbenchCommandDefs.map((item) => ({
+    id: item.id,
+    label: t(item.labelKey),
+    kind: t('cmd.kind.panel'),
+    detail: t(item.detailKey),
+    icon: item.icon,
+    action: () => {
+      openWorkbenchTab(item.tab)
+      setOpen(false)
+    },
+  })), [t])
+
   const allItems = useMemo(() =>
-    [...staticCommands, ...commandData, ...sessionData, ...goalData, ...workspaceData, ...searchResults],
-    [staticCommands, commandData, sessionData, goalData, workspaceData, searchResults]
+    [...staticCommands, ...workbenchCommands, ...commandData, ...sessionData, ...goalData, ...workspaceData, ...searchResults],
+    [staticCommands, workbenchCommands, commandData, sessionData, goalData, workspaceData, searchResults]
   )
 
   const filtered = useMemo(() => {
