@@ -3,12 +3,12 @@
 ## 当前状态
 
 - 当前日期：2026-06-01。
-- 当前阶段：v1.1.0 候选整理中，当前 `master` 基于 `v1.0.0-25-g469f927` 进入版本整理。
-- 最新发布标记：`v1.0.0` 指向 `ef0911b docs: 更新 CHANGELOG v1.0.0`。
-- 最新提交：`469f927 chore: clear frontend lint warnings`。
-- 最新完成：v1.0.0 后继续补充智能代码编辑、Git 自动工作流、测试优化、安全扫描、依赖漏洞检测、安全报告、错误处理、工作流模板、工具推荐、批量操作与工具组合等能力，并完成一轮工具实现重构。
-- 当前剩余：创建 v1.1.0 版本整理 commit，然后创建 `v1.1.0` tag。
-- 下一步建议：提交版本记录并打本地 `v1.1.0` tag。
+- 当前阶段：v1.1.0 已完成本地 tag，后续主线切换为个人使用优化打磨。
+- 最新发布标记：`v1.1.0` 指向 `ea9597c chore: prepare v1.1.0 release notes`。
+- 当前记录锚点：`v1.1.0` tag；最新提交以 `git log --oneline -n 1` 为准。
+- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零和个人使用优化方案策划。
+- 当前剩余：按个人使用优化方案推进第一轮小闭环。
+- 下一步建议：实现 `scripts/dev-web.ps1` 本地 Web 一键启动脚本。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -20,6 +20,24 @@
 - 阶段五：internal/tui/tui.go 拆分，已完成。
 - 阶段六：internal/goal/goal.go、internal/config/config.go、前端 HealthTab 拆分，已完成。
 - 阶段七：进度文档归档，已完成。
+
+### 2026-06-01 - 个人使用优化打磨方案
+#### Completed
+- 新增 `docs/PERSONAL_USE_OPTIMIZATION_PLAN.md`，将后续方向从公开发布和展示包装切换为个人长期使用优化。
+- 方案明确不再优先投入 VS Code marketplace 包装、对外 Demo、团队协作、cloud runner 真实远端执行和继续堆叠 P3 编号规划。
+- 第一轮建议收敛为 3 个小闭环：本地 Web 一键启动、提交前本地守门、按 diff 推荐最小验收命令。
+- 更新 `docs/INDEX.md`，把个人使用优化方案加入当前计划入口。
+
+#### Verification
+- 文档方案基于 `docs/v1.2-plan.md`、`docs/REMAINING.md`、`docs/INDEX.md` 和当前 `DEV_PROGRESS.md` 对齐，避免重复规划已完成事项。
+- 待提交前执行 `git diff --check` 和敏感信息扫描。
+
+#### Current position
+- v1.1.0 已完成本地 tag；后续优化主线切换为个人本机使用体验。
+- 下一步建议实现第一轮第一个闭环：`scripts/dev-web.ps1` 本地 Web 一键启动脚本。
+
+#### Secret handling
+- 本轮只新增中文规划文档和索引记录；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-05-31 - v1.0.0 发布后进度校准
 #### Completed
