@@ -3,12 +3,12 @@
 ## 当前状态
 
 - 当前日期：2026-05-31。
-- 当前阶段：v1.0.0 已发布并打 tag，当前 `master` 已继续推进到 `v1.0.0-21-ge0a1634`。
+- 当前阶段：v1.0.0 已发布并打 tag，当前 `master` 已继续推进到 `v1.0.0-22-gfd6254c`。
 - 最新发布标记：`v1.0.0` 指向 `ef0911b docs: 更新 CHANGELOG v1.0.0`。
-- 最新提交：`e0a1634 refactor: 完善批量操作、测试、代码生成、工作流工具实现`。
+- 最新提交：`fd6254c test: cover post-v1 tool registration`。
 - 最新完成：v1.0.0 后继续补充智能代码编辑、Git 自动工作流、测试优化、安全扫描、依赖漏洞检测、安全报告、错误处理、工作流模板、工具推荐、批量操作与工具组合等能力，并完成一轮工具实现重构。
-- 当前剩余：同步发布后进度记录，继续按 v1.2 计划收口发布前补充项与后续增强。
-- 下一步建议：复跑当前发布前最小验收入口，确认 v1.0.0 后 21 个提交无回归，再决定是否准备下一个版本 tag。
+- 当前剩余：继续按 v1.2 计划收口发布前补充项与后续增强。
+- 下一步建议：处理前端 lint warning 中的 `InputArea` hook/声明顺序问题，随后决定是否整理 `Unreleased` 为 v1.1.0。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -47,6 +47,34 @@
 
 #### Secret handling
 - 本轮只读取版本、提交和文档状态；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-05-31 - 发布前最小验收复跑
+#### Completed
+- 按 `docs/RELEASE_PREFLIGHT_CURRENT.md` 执行当前发布前最小验收入口。
+- 复跑 Go 最小门禁、前端门禁、二进制构建、local runner 前置/显式 smoke 和真实 Web HTTP smoke。
+- 确认 `npm run build:embed` 后工作区没有产生新的 embed 产物 diff，说明嵌入前端产物已同步。
+
+#### Verification
+- `git status --short --branch` — `master` 分支，开始前工作区干净。
+- `go test -short -count=1 ./...` — PASS。
+- `go vet ./...` — PASS。
+- `go build ./...` — PASS。
+- `go build -o alaric.exe ./cmd/alaric` — PASS。
+- `cd frontend && npm ci` — PASS。
+- `cd frontend && npm run lint` — PASS，0 errors / 39 warnings；其中 `InputArea.tsx` 存在 `handleFiles` 声明顺序与 hook 依赖 warning，另有既有 `any`、coverage 文件 eslint-disable 和 MessageList/DigestTab hook warning。
+- `cd frontend && npm run build:embed` — PASS，Vite 仅输出 chunk size 和 plugin timing warning。
+- `go test -count=1 ./internal/app ./internal/release -run "Test.*LocalRunner|Test.*Checklist"` — PASS。
+- `$env:ALARIC_LOCAL_RUNNER_SMOKE="1"; go test -count=1 ./internal/app -run TestWebStartLocalRunnerSmoke -v` — PASS；测试日志中出现一次 `database is locked (517)` 的事件记录失败，但未导致 smoke 失败。
+- Web HTTP smoke：临时启动 `alaric.exe --web` 于 `127.0.0.1:19991`，`/ping`、`/api/status`、`/api/sessions`、`/api/release/checklist` 和 `/` 均返回 200，随后已停止临时进程。
+- `git diff --check` — PASS。
+- unstaged diff 敏感信息扫描 — 无命中。
+
+#### Current position
+- v1.0 后工具扩展已完成基础接管，并通过发布前最小验收复跑。
+- 仍不建议直接打 tag：前端 lint 虽无 error，但 39 个 warning 中有 `InputArea.tsx` 的 hook/声明顺序问题，适合作为下一个小修复先收口。
+
+#### Secret handling
+- 本轮只执行本地构建、测试、HTTP smoke 和 diff 扫描；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-05-26 - 全量鲁棒性审计与修复
 #### Completed
