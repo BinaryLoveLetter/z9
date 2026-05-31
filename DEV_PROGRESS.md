@@ -7,8 +7,8 @@
 - 最新发布标记：`v1.1.0` 指向 `ea9597c chore: prepare v1.1.0 release notes`。
 - 当前记录锚点：`v1.1.0` tag；最新提交以 `git log --oneline -n 1` 为准。
 - 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，以及个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1、P5-3 第一版、P5-3 审计导出摘要增强、P5-1 趋势采样第一版、P5-1 长跑观察脚本第一版和 P5-3 维护确认交互微调。
-- 当前剩余：个人使用优化第三轮 R3-1 到 R3-5 已完成第一版；第四轮方案已创建，后续从 R4-1 本地周检清单开始。
-- 下一步建议：执行 R4-1 本地周检清单；作用是把分散在 `DEV_PROGRESS.md`、Health、Maintenance、Automation 和 `pre-commit-local` 的检查动作整理成一份低风险、可复制执行、可后续接入模板的个人周检入口。
+- 当前剩余：个人使用优化第三轮 R3-1 到 R3-5 已完成第一版；第四轮方案已创建，R4-1 本地周检清单已完成第一版。
+- 下一步建议：执行 R4-2 周检输入入口；作用是把周检清单接入现有任务启动链路，让“做一次个人周检”可以从输入区模板填入可编辑 prompt，而不是每次翻文档。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -588,6 +588,24 @@
 
 #### Secret handling
 - 本轮只新增中文方案文档和索引记录；未记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-01 - R4-1 本地周检清单第一版
+#### Completed
+- 新增 `docs/PERSONAL_WEEKLY_CHECKLIST.md`，串联进度复核、本地门禁、Health 面板、维护预览、可选进程观察和下一阶段计划复核。
+- 每个周检项都写明作用、执行命令、检查点和何时跳过。
+- 增加最小周检命令，适合时间不足时确认当前方向、基础门禁和工作区状态。
+- 更新 `docs/INDEX.md`、`docs/PERSONAL_USE_OPTIMIZATION_PLAN.md` 和第四轮方案，把 R4-1 标记为第一版完成。
+
+#### Verification
+- `git diff --check` — PASS。
+- `.\scripts\pre-commit-local.ps1` — PASS；当前 diff 仅文档变更，无需代码验证，敏感信息扫描未发现明显密钥。
+
+#### Current position
+- R4-1 已完成第一版，周检节奏已有可直接执行的中文清单。
+- 下一步建议执行 R4-2 周检输入入口；作用是把周检清单接入现有任务启动链路，让“做一次个人周检”可以从输入区模板填入可编辑 prompt，而不是每次翻文档。
+
+#### Secret handling
+- 本轮只新增中文清单和计划记录；未记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-05-31 - v1.0.0 发布后进度校准
 #### Completed

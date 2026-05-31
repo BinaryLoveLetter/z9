@@ -319,4 +319,6 @@ R3-5 任务启动最小 smoke 已完成：前端测试现在覆盖任务模板�
 
 第三轮已把输入效率和任务启动链路做成可验证闭环。第四轮建议转向“任务复盘和维护节奏”，具体方案见 `docs/PERSONAL_USE_OPTIMIZATION_ROUND4_PLAN.md`。
 
-第一小步建议执行 R4-1 本地周检清单；作用是把分散在 `DEV_PROGRESS.md`、Health、Maintenance、Automation 和 `pre-commit-local` 的检查动作整理成一份低风险、可复制执行、可后续接入模板的个人周检入口。
+R4-1 本地周检清单已完成第一版：`docs/PERSONAL_WEEKLY_CHECKLIST.md` 已串联进度复核、本地门禁、Health、维护预览、进程观察和下一阶段计划复核。
+
+下一步建议执行 R4-2 周检输入入口；作用是把周检清单接入现有任务启动链路，让“做一次个人周检”可以从输入区模板填入可编辑 prompt，而不是每次翻文档。
