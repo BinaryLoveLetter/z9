@@ -39,6 +39,25 @@
 #### Secret handling
 - 本轮只新增中文规划文档和索引记录；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
+### 2026-06-01 - 个人使用第一轮 P1-1 本地 Web 一键启动
+#### Completed
+- 新增 `scripts/dev-web.ps1`，提供 Windows 本机 Web 启动入口。
+- 默认使用 `127.0.0.1:9876`，支持 `-Addr` 指定地址、`-Build` 强制构建、`-Open` 打开浏览器和 `-CheckOnly` 只检查不启动。
+- 启动前检查端口占用，端口被占用时给出备用端口示例。
+- 缺少 `alaric.exe` 或显式传入 `-Build` 时自动执行 `go build -o alaric.exe ./cmd/alaric`。
+- 更新 `docs/PERSONAL_USE_OPTIMIZATION_PLAN.md`，标记 P1-1 第一版完成。
+
+#### Verification
+- `.\scripts\dev-web.ps1 -CheckOnly` — PASS。
+- `.\scripts\dev-web.ps1 -Build -CheckOnly` — PASS。
+
+#### Current position
+- 个人使用优化第一轮 1/3 已完成。
+- 下一步建议实现 `scripts/pre-commit-local.ps1`，覆盖 `git diff --check`、敏感信息扫描和按 diff 类型选择最小验证。
+
+#### Secret handling
+- 本轮只新增本地启动脚本和中文记录；脚本只输出配置文件名和环境变量说明，不读取、记录或输出真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-05-31 - v1.0.0 发布后进度校准
 #### Completed
 - 确认 `CHANGELOG.md` 已记录 `1.0.0 - 2026-05-31`，内容包含 Monaco Editor 代码分割与 Release 二进制精简。

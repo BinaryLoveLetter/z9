@@ -30,6 +30,7 @@
 
 ### P1-1 本地启动入口固定化
 
+- 状态：已完成第一版，见 `scripts/dev-web.ps1`。
 - 增加一个 Windows 友好的启动脚本，例如 `scripts/dev-web.ps1`。
 - 自动设置 `ALARIC_WEB_ADDR=127.0.0.1:9876`。
 - 自动构建缺失的 `alaric.exe`，或提示需要先构建。
@@ -247,6 +248,12 @@ Health 面板能说明缺什么，不误报敏感值。
 1. `scripts/dev-web.ps1`：一键启动本地 Web。
 2. `scripts/pre-commit-local.ps1`：提交前本地守门。
 3. 自动验收建议：按 diff 文件类型推荐最小命令。
+
+当前进度：
+
+- [x] `scripts/dev-web.ps1` 第一版已完成，支持默认地址、端口占用检查、缺失/强制构建、`-Open` 和 `-CheckOnly`。
+- [ ] `scripts/pre-commit-local.ps1`
+- [ ] 按 diff 文件类型推荐最小命令
 
 第一轮完成标准：
 

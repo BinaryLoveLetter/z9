@@ -1,0 +1,95 @@
+param(
+    [string]$Addr = "127.0.0.1:9876",
+    [switch]$Build,
+    [switch]$Open,
+    [switch]$CheckOnly
+)
+
+$ErrorActionPreference = "Stop"
+
+$scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+$repoRoot = Resolve-Path (Join-Path $scriptDir "..")
+$binary = Join-Path $repoRoot "alaric.exe"
+
+function Write-Step {
+    param([string]$Message)
+    Write-Host "[dev-web] $Message"
+}
+
+function Test-CommandAvailable {
+    param([string]$Name)
+    return $null -ne (Get-Command $Name -ErrorAction SilentlyContinue)
+}
+
+function Test-TcpPortInUse {
+    param([string]$HostName, [int]$Port)
+    $client = [System.Net.Sockets.TcpClient]::new()
+    try {
+        $iar = $client.BeginConnect($HostName, $Port, $null, $null)
+        if (-not $iar.AsyncWaitHandle.WaitOne(300)) {
+            return $false
+        }
+        $client.EndConnect($iar)
+        return $true
+    } catch {
+        return $false
+    } finally {
+        $client.Close()
+    }
+}
+
+if ($Addr -notmatch "^(.+):(\d+)$") {
+    throw "Addr must be in host:port format, got: $Addr"
+}
+
+$hostName = $Matches[1]
+$port = [int]$Matches[2]
+$url = "http://$Addr"
+
+Write-Step "repo: $repoRoot"
+Write-Step "addr: $Addr"
+
+if (Test-TcpPortInUse -HostName $hostName -Port $port) {
+    Write-Host "Port $Addr is already in use." -ForegroundColor Yellow
+    Write-Host "Try: .\scripts\dev-web.ps1 -Addr 127.0.0.1:19991"
+    exit 1
+}
+
+if ($Build -or -not (Test-Path $binary)) {
+    if (-not (Test-CommandAvailable "go")) {
+        throw "go is required to build alaric.exe"
+    }
+    Write-Step "building alaric.exe"
+    Push-Location $repoRoot
+    try {
+        go build -o alaric.exe ./cmd/alaric
+    } finally {
+        Pop-Location
+    }
+}
+
+if (-not (Test-Path $binary)) {
+    throw "alaric.exe was not found or built"
+}
+
+Write-Step "binary: $binary"
+Write-Step "web url: $url"
+Write-Step "config: .alaric.toml / .z9.toml or provider environment variables"
+
+if ($CheckOnly) {
+    Write-Step "check only complete"
+    exit 0
+}
+
+$env:ALARIC_WEB_ADDR = $Addr
+if ($Open) {
+    Start-Process $url
+}
+
+Write-Step "starting web server, press Ctrl+C to stop"
+Push-Location $repoRoot
+try {
+    & $binary --web
+} finally {
+    Pop-Location
+}
