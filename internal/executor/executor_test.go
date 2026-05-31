@@ -3,6 +3,7 @@ package executor
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -41,6 +42,32 @@ func (m blockingTool) Execute(ctx context.Context, input map[string]any, tc type
 	<-ctx.Done()
 	close(m.done)
 	return types.ToolResult{Content: "late result"}, errors.New("late return after interrupt")
+}
+
+type errorTool struct{ name string }
+
+func (m errorTool) Info() tools.ToolDef {
+	return tools.ToolDef{Name: m.name, IsConcurrencySafe: true}
+}
+func (m errorTool) ValidateInput(input map[string]any) error { return nil }
+func (m errorTool) CheckPermissions(input map[string]any, ctx types.ToolContext) types.PermissionDecision {
+	return types.PermissionDecision{Behavior: "allow"}
+}
+func (m errorTool) Execute(ctx context.Context, input map[string]any, tc types.ToolContext) (types.ToolResult, error) {
+	return types.ToolResult{}, errors.New("tool exploded")
+}
+
+type panicTool struct{ name string }
+
+func (m panicTool) Info() tools.ToolDef {
+	return tools.ToolDef{Name: m.name, IsConcurrencySafe: true}
+}
+func (m panicTool) ValidateInput(input map[string]any) error { return nil }
+func (m panicTool) CheckPermissions(input map[string]any, ctx types.ToolContext) types.PermissionDecision {
+	return types.PermissionDecision{Behavior: "allow"}
+}
+func (m panicTool) Execute(ctx context.Context, input map[string]any, tc types.ToolContext) (types.ToolResult, error) {
+	panic("boom")
 }
 
 func TestNewStreamingExecutor(t *testing.T) {
@@ -148,6 +175,47 @@ func TestInterruptKeepsInterruptedResultAndDoesNotPoisonNextTask(t *testing.T) {
 	nextResults := e.WaitAll(context.Background())
 	if got := nextResults["next"].Result.Content; got != "ok" {
 		t.Fatalf("next task result = %q, want ok", got)
+	}
+}
+
+func TestQueueTaskNormalizesExecuteError(t *testing.T) {
+	e := NewStreamingExecutor()
+	e.QueueTask(context.Background(), ToolTask{
+		Call:    types.ToolCall{ID: "err1", Input: json.RawMessage("{}")},
+		Tool:    errorTool{name: "error"},
+		Input:   map[string]any{},
+		Context: types.ToolContext{},
+	})
+
+	results := e.WaitAll(context.Background())
+	result := results["err1"]
+	if result == nil {
+		t.Fatal("missing error tool result")
+	}
+	if !result.Result.IsError {
+		t.Fatal("execute error should be normalized into an error tool result")
+	}
+	if result.Result.Error != "tool exploded" || result.Result.Content != "tool exploded" {
+		t.Fatalf("unexpected normalized error result: %#v", result.Result)
+	}
+}
+
+func TestQueueTaskNormalizesPanicRecovery(t *testing.T) {
+	e := NewStreamingExecutor()
+	e.QueueTask(context.Background(), ToolTask{
+		Call:    types.ToolCall{ID: "panic1", Input: json.RawMessage("{}")},
+		Tool:    panicTool{name: "panic"},
+		Input:   map[string]any{},
+		Context: types.ToolContext{},
+	})
+
+	results := e.WaitAll(context.Background())
+	result := results["panic1"]
+	if result == nil {
+		t.Fatal("missing panic tool result")
+	}
+	if !result.Result.IsError || !strings.Contains(result.Result.Error, "panic") {
+		t.Fatalf("panic should be normalized into an error tool result: %#v", result.Result)
 	}
 }
 

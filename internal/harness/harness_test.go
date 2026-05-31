@@ -25,10 +25,11 @@ type mockProvider struct {
 type stubHarnessTool struct {
 	tools.BaseTool
 	result types.ToolResult
+	err    error
 }
 
 func (s stubHarnessTool) Execute(ctx context.Context, input map[string]any, toolCtx types.ToolContext) (types.ToolResult, error) {
-	return s.result, nil
+	return s.result, s.err
 }
 
 func (m *mockProvider) StreamResponse(ctx context.Context, messages []types.Message, systemPrompt string, tls []tools.ToolDef) <-chan types.ProviderEvent {
@@ -764,4 +765,49 @@ func TestDesktopToolCircuitBreakerStillRollsBackActiveTransaction(t *testing.T) 
 	if h.state.Transaction.Active {
 		t.Fatalf("expected active transaction to be cleared after circuit breaker")
 	}
+}
+
+func TestToolResultSessionEventIncludesErrorCause(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("Connect failed: %v", err)
+	}
+	defer database.Close()
+	session, err := database.CreateSession(nil, "tool-error-cause", "")
+	if err != nil {
+		t.Fatalf("CreateSession failed: %v", err)
+	}
+	provider := &mockProvider{
+		responses: []string{""},
+		model:     types.Model{ID: "test", Name: "test", APIModel: "test", ContextWindow: 128000, DefaultMaxTokens: 4096},
+	}
+	tool := stubHarnessTool{
+		BaseTool: tools.NewBaseTool("boom", "stub failing tool", true, true, nil),
+		err:      fmt.Errorf("tool exploded"),
+	}
+	h := New(provider, "system", []tools.Tool{tool}, database, session.ID, 10, 8, types.ModeAcceptEdits, nil)
+	if err := h.processToolCalls(context.Background(), []types.ToolCall{{ID: "call-1", Name: "boom", Input: json.RawMessage(`{}`)}}); err != nil {
+		t.Fatalf("processToolCalls failed: %v", err)
+	}
+	events, err := database.ListSessionEvents(session.ID, types.SessionEventFilter{Limit: 20})
+	if err != nil {
+		t.Fatalf("ListSessionEvents failed: %v", err)
+	}
+	for _, evt := range events {
+		if evt.Type != types.SessionEventAgentToolResult {
+			continue
+		}
+		data, ok := evt.Data.(map[string]any)
+		if !ok {
+			t.Fatalf("tool result event should be map data, got %T", evt.Data)
+		}
+		if data["error_cause"] != "tool_error" {
+			t.Fatalf("error_cause = %#v, want tool_error", data["error_cause"])
+		}
+		if data["is_error"] != true {
+			t.Fatalf("is_error = %#v, want true", data["is_error"])
+		}
+		return
+	}
+	t.Fatalf("expected tool result session event, got %#v", events)
 }

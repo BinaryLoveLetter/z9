@@ -73,7 +73,8 @@ func harnessEventToMapWithStateRaw(event harness.Event, toolCalls map[string]web
 			return map[string]any{"event": "tool_result", "data": map[string]any{
 				"name": tr.Name, "content": tr.Content, "isError": tr.IsError,
 				"callId": tr.CallID, "file": tr.File, "status": status,
-				"target": target, "timestamp_ms": time.Now().UnixMilli(),
+				"error_cause": tr.ErrorCause,
+				"target":      target, "timestamp_ms": time.Now().UnixMilli(),
 				"diff": diff, "test_summary": testSummary,
 			}}
 		}

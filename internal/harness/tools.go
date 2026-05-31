@@ -147,16 +147,18 @@ func (h *Harness) processToolCalls(ctx context.Context, toolCalls []types.ToolCa
 		}
 
 		h.emitEvent(EventToolResult, ToolResultData{
-			CallID:  r.CallID,
-			Name:    toolName,
-			Content: content,
-			IsError: r.Result.IsError,
+			CallID:     r.CallID,
+			Name:       toolName,
+			Content:    content,
+			IsError:    r.Result.IsError,
+			ErrorCause: classifyToolErrorCause(r),
 		})
 		h.recordSessionEvent(types.SessionEventAgentToolResult, map[string]any{
-			"call_id":  r.CallID,
-			"name":     toolName,
-			"content":  sanitizeEventString(content),
-			"is_error": r.Result.IsError,
+			"call_id":     r.CallID,
+			"name":        toolName,
+			"content":     sanitizeEventString(content),
+			"is_error":    r.Result.IsError,
+			"error_cause": classifyToolErrorCause(r),
 		})
 		h.recordDesktopToolEvidence(toolName, r.CallID, r.Result)
 		if strings.HasPrefix(toolName, "desktop") {
@@ -205,6 +207,31 @@ func (h *Harness) processToolCalls(ctx context.Context, toolCalls []types.ToolCa
 
 	h.state.Transition = TransitionContinue
 	return desktopCircuitBreakerErr
+}
+
+func classifyToolErrorCause(r *executor.ToolTaskResult) string {
+	if r == nil || !r.Result.IsError {
+		return ""
+	}
+	errorText := strings.ToLower(strings.TrimSpace(r.Result.Error + "\n" + r.Result.Content))
+	switch {
+	case strings.Contains(errorText, "unknown tool"):
+		return "unknown_tool"
+	case strings.Contains(errorText, "invalid tool input json"):
+		return "invalid_input"
+	case strings.Contains(errorText, "permission denied"):
+		return "permission_denied"
+	case strings.Contains(errorText, "requires user approval"):
+		return "permission_required"
+	case strings.Contains(errorText, "interrupted") || strings.Contains(errorText, "aborted") || strings.Contains(errorText, "context canceled"):
+		return "interrupted"
+	case r.Error != nil && strings.Contains(strings.ToLower(r.Error.Error()), "panic"):
+		return "panic"
+	case r.Error != nil:
+		return "tool_error"
+	default:
+		return "tool_result_error"
+	}
 }
 
 // buildCompactSummaryV2 分层构建结构化压缩摘要

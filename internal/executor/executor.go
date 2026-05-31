@@ -89,6 +89,7 @@ func (e *StreamingExecutor) QueueTask(ctx context.Context, task ToolTask) {
 			if _, stillPending := e.pending[task.Call.ID]; stillPending {
 				e.completed[task.Call.ID] = &ToolTaskResult{
 					CallID: task.Call.ID,
+					Result: normalizeToolErrorResult(types.ToolResult{}, err),
 					Error:  err,
 				}
 			}
@@ -100,7 +101,7 @@ func (e *StreamingExecutor) QueueTask(ctx context.Context, task ToolTask) {
 
 		taskResult := &ToolTaskResult{
 			CallID: task.Call.ID,
-			Result: result,
+			Result: normalizeToolErrorResult(result, err),
 			Error:  err,
 		}
 
@@ -127,7 +128,7 @@ func (e *StreamingExecutor) QueueTaskSync(ctx context.Context, task ToolTask) *T
 
 	taskResult := &ToolTaskResult{
 		CallID: task.Call.ID,
-		Result: result,
+		Result: normalizeToolErrorResult(result, err),
 		Error:  err,
 	}
 
@@ -293,6 +294,20 @@ func buildToolResultMessages(results []*ToolTaskResult) []types.Message {
 		})
 	}
 	return msgs
+}
+
+func normalizeToolErrorResult(result types.ToolResult, err error) types.ToolResult {
+	if err == nil {
+		return result
+	}
+	if result.Error == "" {
+		result.Error = err.Error()
+	}
+	if result.Content == "" {
+		result.Content = err.Error()
+	}
+	result.IsError = true
+	return result
 }
 
 // ============================================================================

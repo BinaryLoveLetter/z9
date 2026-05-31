@@ -6,9 +6,9 @@
 - 当前阶段：v1.1.0 已完成本地 tag，后续主线切换为个人使用优化打磨。
 - 最新发布标记：`v1.1.0` 指向 `ea9597c chore: prepare v1.1.0 release notes`。
 - 当前记录锚点：`v1.1.0` tag；最新提交以 `git log --oneline -n 1` 为准。
-- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1、P5-3 第一版、P5-3 审计导出摘要增强、P5-1 趋势采样第一版、P5-1 长跑观察脚本第一版、P5-3 维护确认交互微调，以及执行层工具结果顺序稳定性和中断状态污染修复。
+- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1、P5-3 第一版、P5-3 审计导出摘要增强、P5-1 趋势采样第一版、P5-1 长跑观察脚本第一版、P5-3 维护确认交互微调，以及执行层工具结果顺序稳定性、中断状态污染修复和失败事件归因补强。
 - 当前剩余：个人使用优化第三轮 R3-1 到 R3-5 已完成第一版；第四轮 R4-1 到 R4-5 已完成第一版，当前没有本轮已规划但未完成的代码任务。
-- 下一步建议：继续做执行层失败事件归因体检；作用是确认工具执行错误、panic、权限拒绝和用户中断在事件、摘要和最终报告中都有可追踪原因。
+- 下一步建议：继续做执行层工具摘要顺序与失败摘要体检；作用是让 `PendingToolSummary` 和 TDD/build 自动判断也复用稳定顺序与失败归因，减少长任务复盘噪声。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -20,6 +20,28 @@
 - 阶段五：internal/tui/tui.go 拆分，已完成。
 - 阶段六：internal/goal/goal.go、internal/config/config.go、前端 HealthTab 拆分，已完成。
 - 阶段七：进度文档归档，已完成。
+
+### 2026-06-01 - 执行层失败事件归因补强
+#### Completed
+- `StreamingExecutor` 将工具 `Execute` 返回的 Go error 和 panic recovery 统一正规化为 `ToolResult.IsError=true`，避免真实执行失败被后续消息和事件当成普通空结果。
+- 同步执行入口 `QueueTaskSync` 与异步入口保持一致，都会保留错误文本、错误状态和原始 Go error。
+- `ToolResultData`、Web tool_result 事件和 `agent.tool_result` session event 新增 `error_cause`，区分 `unknown_tool`、`invalid_input`、`permission_denied`、`permission_required`、`interrupted`、`panic`、`tool_error` 和 `tool_result_error`。
+- 新增执行器测试覆盖工具返回 error 和 panic 时的错误正规化。
+- 新增 harness 测试覆盖工具执行错误进入 session event，并记录机器可读的 `error_cause=tool_error`。
+
+#### Verification
+- `go test -count=1 ./internal/executor ./internal/harness ./internal/app -run "TestQueueTask|TestToolResultSessionEventIncludesErrorCause|TestDesktopToolCircuitBreaker|TestDesktopToolEvidence|Test.*HarnessEvent|Test.*ToolResult"`
+- `git diff --check`
+- `.\scripts\pre-commit-local.ps1`
+- 本地预检包含敏感信息扫描，未发现真实 API key、token、cookie、Bearer value、密码或 private value。
+
+#### Current position
+- 执行层失败事件现在有更稳定的错误通道和机器可读归因，后续回放、审计导出和最终报告可以基于 `error_cause` 做更精确的判断。
+- 当前没有本轮已规划但未完成的代码任务。
+- 下一步建议继续做执行层工具摘要顺序与失败摘要体检；作用是让 `PendingToolSummary` 和 TDD/build 自动判断也复用稳定顺序与失败归因，减少长任务复盘噪声。
+
+#### Secret handling
+- 本轮只记录错误类别、工具调用 ID、脱敏内容和布尔状态；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-06-01 - 执行层中断状态污染修复
 #### Completed

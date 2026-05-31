@@ -15,11 +15,12 @@ type ToolCallData struct {
 
 // ToolResultData 工具结果事件数据
 type ToolResultData struct {
-	CallID  string
-	Name    string
-	Content string
-	IsError bool
-	File    string // 关联文件路径
+	CallID     string
+	Name       string
+	Content    string
+	IsError    bool
+	ErrorCause string
+	File       string // 关联文件路径
 }
 
 // UsageData Token 用量事件数据
