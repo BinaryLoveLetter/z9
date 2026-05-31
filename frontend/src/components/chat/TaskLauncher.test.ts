@@ -10,6 +10,7 @@ describe('taskLauncherTemplates', () => {
       'task.refactor',
       'task.docsProgress',
       'task.localGate',
+      'task.weeklyCheck',
     ])
   })
 

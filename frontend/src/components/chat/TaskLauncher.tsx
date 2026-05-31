@@ -1,4 +1,4 @@
-import { BookOpen, ClipboardCheck, FileSearch, FlaskConical, GitPullRequest, Wrench } from 'lucide-react'
+import { BookOpen, CalendarCheck, ClipboardCheck, FileSearch, FlaskConical, GitPullRequest, Wrench } from 'lucide-react'
 import { useChatStore } from '../../store/chatStore'
 import { useTranslation, type TranslationKey } from '../../i18n'
 
@@ -9,6 +9,7 @@ export const taskLauncherTemplates = [
   { icon: Wrench, labelKey: 'task.refactor', promptKey: 'task.prompt.refactor', descKey: 'task.desc.refactor' },
   { icon: BookOpen, labelKey: 'task.docsProgress', promptKey: 'task.prompt.docsProgress', descKey: 'task.desc.docsProgress' },
   { icon: FileSearch, labelKey: 'task.localGate', promptKey: 'task.prompt.localGate', descKey: 'task.desc.localGate' },
+  { icon: CalendarCheck, labelKey: 'task.weeklyCheck', promptKey: 'task.prompt.weeklyCheck', descKey: 'task.desc.weeklyCheck' },
 ] satisfies Array<{ icon: typeof BookOpen; labelKey: TranslationKey; promptKey: TranslationKey; descKey: TranslationKey }>
 
 export default function TaskLauncher() {
