@@ -1045,7 +1045,12 @@ func (s *webServer) webProjectMemoryContextMessage() string {
 		if key == "" || seen[key] {
 			continue
 		}
-		if strings.HasSuffix(value, "__deleted__") {
+		source, _ := entry["source_session"].(string)
+		if source == "low_confidence" {
+			deleted[key] = true
+			continue
+		}
+		if strings.HasSuffix(value, "__deleted__") || strings.HasSuffix(value, "__expired__") {
 			deleted[key] = true
 			continue
 		}

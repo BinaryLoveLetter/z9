@@ -71,6 +71,24 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 			}
 			json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
 			return
+		case "expire_memory":
+			if s.app != nil && s.app.DB != nil && action.Key != "" {
+				key := formatProjectMemoryKey(action.Group, action.Key)
+				s.app.DB.WriteChronicle(key+": __expired__", "memory", "manual", 99)
+			}
+			json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
+			return
+		case "low_confidence_memory":
+			if s.app != nil && s.app.DB != nil && action.Key != "" {
+				key := formatProjectMemoryKey(action.Group, action.Key)
+				value := strings.TrimSpace(action.Value)
+				if value == "" {
+					value = "needs review"
+				}
+				s.app.DB.WriteChronicle(key+": "+value, "memory", "low_confidence", 99)
+			}
+			json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
+			return
 		}
 	}
 

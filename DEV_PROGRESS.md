@@ -6,9 +6,9 @@
 - 当前阶段：v1.1.0 已完成本地 tag，后续主线切换为个人使用优化打磨。
 - 最新发布标记：`v1.1.0` 指向 `ea9597c chore: prepare v1.1.0 release notes`。
 - 当前记录锚点：`v1.1.0` tag；最新提交以 `git log --oneline -n 1` 为准。
-- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环、P4-2 Run Details 首屏降噪、P4-3 错误提示收敛第一版、P2-1 项目上下文自动摘要第一版、P2-2 个人偏好规则收敛第一版和 P5-2 大仓库响应优化第一版。
-- 当前剩余：进入个人使用优化第二轮后续，继续打磨记忆回收清理或崩溃重启恢复。
-- 下一步建议：推进 P2-3 记忆回收和清理；作用是给长期记忆增加可控删除、合并和过期路径，避免个人偏好和项目事实越积越乱。
+- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，以及个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3 第一版。
+- 当前剩余：进入个人使用优化第二轮后续，继续打磨崩溃重启恢复或本地维护命令。
+- 下一步建议：推进 P1-2 崩溃和重启恢复；作用是减少本地 Web 长期运行时因中断或重启导致的状态丢失。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -209,6 +209,28 @@
 
 #### Secret handling
 - 本轮只调整 workspace tree/search 跳过规则和脱敏测试夹具；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-01 - 个人使用第二轮 P2-3 记忆回收和清理第一版
+#### Completed
+- Web `/api/status` 记忆动作新增 `expire_memory`，复用 chronicle tombstone 写入 `__expired__`，不新增 DB migration。
+- Web `/api/status` 记忆动作新增 `low_confidence_memory`，以 `source_session=low_confidence` 写入待复核记忆，UI 可见但不会自动提升为执行上下文。
+- `loadMemoriesForStatus` 会忽略 `__expired__`，执行型任务项目记忆注入会忽略 `__expired__` 和低置信度同 key 旧记忆，避免过期或待复核内容继续影响执行。
+- Memory 面板新增“标记低置信度”和“标记过期”按钮，低置信度会保留条目但降级标识，过期会从当前列表移除并写入 tombstone。
+- 扩展状态接口测试，覆盖 update / delete / expire / low confidence 四类动作、显式分组前缀和 UI 状态读取。
+
+#### Verification
+- `go test -count=1 ./internal/app -run "TestHandleStatusMemoryWritesExplicitGroup|TestPlanWebStart_InjectsProjectMemoryForExecutionLoopTasks"` — PASS。
+- `npm run lint` — PASS。
+- `npm run build` — PASS；仍有既有 Monaco chunk 体积提示。
+- `go test -count=1 ./internal/app` — PASS。
+
+#### Current position
+- 个人使用优化第二轮已完成 P4-2、P4-3、P2-1、P2-2、P5-2 和 P2-3 第一版。
+- 当前没有本轮已规划但未完成的代码任务。
+- 下一步建议推进 P1-2 崩溃和重启恢复；作用是减少本地 Web 长期运行时因中断或重启导致的状态丢失。
+
+#### Secret handling
+- 本轮只调整记忆动作、UI 控制和脱敏测试夹具；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-05-31 - v1.0.0 发布后进度校准
 #### Completed

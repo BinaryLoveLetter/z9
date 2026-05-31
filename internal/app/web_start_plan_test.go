@@ -288,6 +288,9 @@ func TestPlanWebStart_InjectsProjectMemoryForExecutionLoopTasks(t *testing.T) {
 	if err := database.WriteChronicle("validation: last frontend build passed", "memory", "manual", 3); err != nil {
 		t.Fatalf("write validation memory: %v", err)
 	}
+	if err := database.WriteChronicle("workflow: uncertain old workflow", "memory", "low_confidence", 99); err != nil {
+		t.Fatalf("write low confidence memory: %v", err)
+	}
 	if err := database.WriteChronicle("deleted: __deleted__", "memory", "manual", 99); err != nil {
 		t.Fatalf("write deleted memory: %v", err)
 	}
@@ -319,7 +322,6 @@ func TestPlanWebStart_InjectsProjectMemoryForExecutionLoopTasks(t *testing.T) {
 	for _, want := range []string{
 		"- Project memory:",
 		"preferences: style=keep responses concise",
-		"workflows: workflow=run focused tests before broad checks",
 		"validation conclusions: validation=last frontend build passed",
 	} {
 		if !strings.Contains(statusText, want) {
@@ -331,6 +333,9 @@ func TestPlanWebStart_InjectsProjectMemoryForExecutionLoopTasks(t *testing.T) {
 	}
 	if strings.Contains(statusText, "stale value") || strings.Contains(statusText, "deleted=") {
 		t.Fatalf("project memory should ignore stale or deleted entries: %q", statusText)
+	}
+	if strings.Contains(statusText, "uncertain old workflow") || strings.Contains(statusText, "workflow=run focused tests before broad checks") {
+		t.Fatalf("project memory should not promote low confidence entries or older same-key values: %q", statusText)
 	}
 	if strings.Contains(statusText, "local-example-value") {
 		t.Fatalf("project memory should be sanitized: %q", statusText)

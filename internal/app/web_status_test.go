@@ -611,6 +611,20 @@ func TestHandleStatusMemoryWritesExplicitGroup(t *testing.T) {
 	if rr.Code != http.StatusOK {
 		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
 	}
+	body = bytes.NewBufferString(`{"action":"expire_memory","group":"workflow","key":"stale","value":""}`)
+	req = httptest.NewRequest(http.MethodPost, "/api/status", body)
+	rr = httptest.NewRecorder()
+	srv.handleStatus(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+	body = bytes.NewBufferString(`{"action":"low_confidence_memory","group":"validation","key":"flaky","value":"needs more evidence"}`)
+	req = httptest.NewRequest(http.MethodPost, "/api/status", body)
+	rr = httptest.NewRecorder()
+	srv.handleStatus(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
 
 	entries, err := database.GetChronicle("memory", 10)
 	if err != nil {
@@ -628,10 +642,26 @@ func TestHandleStatusMemoryWritesExplicitGroup(t *testing.T) {
 	if !strings.Contains(joined, "workflow.old: __deleted__") {
 		t.Fatalf("memory delete should write explicit group prefix: %q", joined)
 	}
+	if !strings.Contains(joined, "workflow.stale: __expired__") {
+		t.Fatalf("memory expire should write explicit group prefix: %q", joined)
+	}
+	if !strings.Contains(joined, "validation.flaky: needs more evidence") {
+		t.Fatalf("low confidence memory should write explicit group prefix: %q", joined)
+	}
 
 	memories := srv.loadMemoriesForStatus()
-	if len(memories) != 1 || memories[0].Key != "release" || memories[0].Value != "run release checklist" {
-		t.Fatalf("status memories should hide group prefix and deleted entries: %#v", memories)
+	if len(memories) != 2 {
+		t.Fatalf("status memories should hide group prefix and deleted/expired entries: %#v", memories)
+	}
+	byKey := map[string]webMemoryItem{}
+	for _, memory := range memories {
+		byKey[memory.Key] = memory
+	}
+	if byKey["release"].Value != "run release checklist" {
+		t.Fatalf("release memory missing: %#v", memories)
+	}
+	if byKey["flaky"].Value != "needs more evidence" || byKey["flaky"].Source != "low_confidence" {
+		t.Fatalf("low confidence memory missing: %#v", memories)
 	}
 }
 

@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
-import { Brain, Trash2, Edit3, Check, X, Sparkles, Globe, Code, FolderTree, Shield, Bookmark, Plus } from 'lucide-react'
+import { Brain, Trash2, Edit3, Check, X, Sparkles, Globe, Code, FolderTree, Shield, Bookmark, Plus, Archive, AlertTriangle } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { api } from '../../services/api'
 import { useTranslation, type TranslationKey } from '../../i18n'
@@ -76,6 +76,17 @@ export default function MemoryTab() {
   const remove = (key: string) => {
     setMemories((prev) => prev.filter((m) => m.key !== key))
     api.post('/status', { action: 'delete_memory', key }).catch(() => {})
+  }
+
+  const expire = (key: string) => {
+    setMemories((prev) => prev.filter((m) => m.key !== key))
+    api.post('/status', { action: 'expire_memory', key }).catch(() => {})
+  }
+
+  const markLowConfidence = (m: Memory) => {
+    const value = m.value.startsWith('[low confidence]') ? m.value : `[low confidence] ${m.value}`
+    setMemories((prev) => prev.map((item) => item.key === m.key ? { ...item, value, source: 'low_confidence' } : item))
+    api.post('/status', { action: 'low_confidence_memory', key: m.key, value }).catch(() => {})
   }
 
   const addNew = () => {
@@ -189,6 +200,8 @@ export default function MemoryTab() {
                   onSave={() => saveEdit(m.key)}
                   onCancel={() => setEditingKey(null)}
                   onDelete={() => remove(m.key)}
+                  onExpire={() => expire(m.key)}
+                  onLowConfidence={() => markLowConfidence(m)}
                 />
               ))}
             </div>
@@ -211,6 +224,8 @@ export default function MemoryTab() {
                 onSave={() => saveEdit(m.key)}
                 onCancel={() => setEditingKey(null)}
                 onDelete={() => remove(m.key)}
+                onExpire={() => expire(m.key)}
+                onLowConfidence={() => markLowConfidence(m)}
               />
             ))}
           </div>
@@ -220,7 +235,7 @@ export default function MemoryTab() {
   )
 }
 
-function MemoryCard({ memory: m, t, editing, editValue, onEdit, onStartEdit, onSave, onCancel, onDelete }: {
+function MemoryCard({ memory: m, t, editing, editValue, onEdit, onStartEdit, onSave, onCancel, onDelete, onExpire, onLowConfidence }: {
   memory: Memory
   t: Translate
   editing: boolean
@@ -230,6 +245,8 @@ function MemoryCard({ memory: m, t, editing, editValue, onEdit, onStartEdit, onS
   onSave: () => void
   onCancel: () => void
   onDelete: () => void
+  onExpire: () => void
+  onLowConfidence: () => void
 }) {
   return (
     <div className="rounded-lg p-2 mb-1" style={{ background: 'var(--bg3)' }}>
@@ -244,6 +261,9 @@ function MemoryCard({ memory: m, t, editing, editValue, onEdit, onStartEdit, onS
           {m.source === 'manual' && (
             <span title={t('memory.manualAdded')} style={{ color: 'var(--text2)', fontSize: '10px' }}>✏️</span>
           )}
+          {m.source === 'low_confidence' && (
+            <span title={t('memory.lowConfidence')} style={{ color: 'var(--orange)', fontSize: '10px' }}>?</span>
+          )}
         </div>
         <div className="flex items-center gap-0.5 shrink-0">
           {editing ? (
@@ -253,6 +273,8 @@ function MemoryCard({ memory: m, t, editing, editValue, onEdit, onStartEdit, onS
             </>
           ) : (
             <>
+              <button onClick={onLowConfidence} className="p-0.5 rounded" style={{ color: 'var(--orange)' }} title={t('memory.markLowConfidence')}><AlertTriangle size={10} /></button>
+              <button onClick={onExpire} className="p-0.5 rounded" style={{ color: 'var(--text2)' }} title={t('memory.expire')}><Archive size={10} /></button>
               <button onClick={onStartEdit} className="p-0.5 rounded" style={{ color: 'var(--text2)' }}><Edit3 size={10} /></button>
               <button onClick={onDelete} className="p-0.5 rounded" style={{ color: 'var(--red)' }}><Trash2 size={10} /></button>
             </>

@@ -406,8 +406,8 @@ func (s *webServer) handleGitCommit(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var body struct {
-		Message  string `json:"message"`
-		AutoStage bool  `json:"auto_stage,omitempty"`
+		Message   string `json:"message"`
+		AutoStage bool   `json:"auto_stage,omitempty"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "invalid json"})
@@ -1033,7 +1033,7 @@ func (s *webServer) loadMemoriesForStatus() []webMemoryItem {
 		if key == "" || seen[key] {
 			continue
 		}
-		if strings.HasSuffix(value, "__deleted__") {
+		if strings.HasSuffix(value, "__deleted__") || strings.HasSuffix(value, "__expired__") {
 			deleted[key] = true
 			continue
 		}
@@ -1266,12 +1266,12 @@ func (s *webServer) handleParallelWithAnalyses(w http.ResponseWriter, analyses [
 
 	// Build response
 	response := map[string]any{
-		"run_id":          runID,
-		"tasks":           tasks,
-		"total_tasks":     len(analyses),
-		"max_parallel":    plan.GetParallelCount(),
-		"total_batches":   plan.GetTotalBatches(),
-		"has_conflicts":   conflictResult.HasConflicts,
+		"run_id":           runID,
+		"tasks":            tasks,
+		"total_tasks":      len(analyses),
+		"max_parallel":     plan.GetParallelCount(),
+		"total_batches":    plan.GetTotalBatches(),
+		"has_conflicts":    conflictResult.HasConflicts,
 		"conflicted_files": conflictResult.ConflictedFiles,
 	}
 

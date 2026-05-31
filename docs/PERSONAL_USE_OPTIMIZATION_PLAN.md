@@ -271,8 +271,9 @@ Health 面板能说明缺什么，不误报敏感值。
 - [x] P2-1 项目上下文自动摘要第一版：新增 `docs/PROJECT_CONTEXT_SUMMARY.md`，Web 执行型任务会把这份可审阅摘要注入 `[project status summary]`，覆盖技术栈、入口、常用命令、验证命令和风险边界。
 - [x] P2-2 个人偏好规则收敛第一版：新增 `docs/PERSONAL_WORKING_RULES.md`，Web 执行型任务会把这份可审阅规则注入 `[project status summary]`，覆盖中文文档、密钥保护、先查源码、主动验证和提交节奏。
 - [x] P5-2 大仓库响应优化第一版：workspace tree/search 默认跳过 `.alaric`、`.claude`、`node_modules`、`dist`、`coverage` 等本地状态或生成目录，并用后端测试和懒加载 smoke 覆盖。
+- [x] P2-3 记忆回收和清理第一版：Memory 面板新增标记过期和低置信度，后端复用 chronicle tombstone/低 importance 写入，执行上下文会忽略过期记忆。
 
 第二轮下一步建议：
 
-1. P2-3 记忆回收和清理：作用是给长期记忆增加可控删除、合并和过期路径，避免个人偏好和项目事实越积越乱。
-2. P1-2 崩溃和重启恢复：作用是减少本地 Web 长期运行时因中断或重启导致的状态丢失。
+1. P1-2 崩溃和重启恢复：作用是减少本地 Web 长期运行时因中断或重启导致的状态丢失。
+2. P5-3 日志和数据库维护：作用是给长期运行后的旧事件和 SQLite 维护提供可控清理入口。
