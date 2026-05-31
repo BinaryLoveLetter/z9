@@ -8,6 +8,7 @@ export interface HealthData {
   vision?: VisionStatus
   desktop?: DesktopStatus
   recovery_summary?: RecoverySummary
+  local_environment?: LocalEnvironmentSummary
   diagnostics?: Array<{ file: string; line: number; column: number; severity: string; message: string }>
 }
 
@@ -23,6 +24,15 @@ export interface RecoverySummary {
   interrupted_runs: Array<{ session_id: string; run_id: string; status: string; summary?: string; updated_at?: number }>
   resumable_goals: Array<{ id: string; session_id?: string; description: string; status: string }>
   automation: { enabled: number; last_run_at?: string; last_run_error?: string }
+}
+
+export interface LocalEnvironmentSummary {
+  status: string
+  summary: string
+  next_action: string
+  tools: Array<{ name: string; required: boolean; found: boolean; message: string }>
+  provider_envs: Array<{ provider: string; env_var: string; loaded: boolean; current?: boolean }>
+  missing?: string[]
 }
 
 export interface ModelRuntimeStatus {

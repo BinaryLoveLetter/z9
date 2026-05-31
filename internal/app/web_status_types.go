@@ -70,6 +70,29 @@ type webCredentialSummary struct {
 	Message  string `json:"message"`
 }
 
+type webLocalEnvironmentSummary struct {
+	Status       string                    `json:"status"`
+	Summary      string                    `json:"summary"`
+	NextAction   string                    `json:"next_action"`
+	Tools        []webLocalToolStatus      `json:"tools"`
+	ProviderEnvs []webProviderEnvVarStatus `json:"provider_envs"`
+	Missing      []string                  `json:"missing,omitempty"`
+}
+
+type webLocalToolStatus struct {
+	Name     string `json:"name"`
+	Required bool   `json:"required"`
+	Found    bool   `json:"found"`
+	Message  string `json:"message"`
+}
+
+type webProviderEnvVarStatus struct {
+	Provider string `json:"provider"`
+	EnvVar   string `json:"env_var"`
+	Loaded   bool   `json:"loaded"`
+	Current  bool   `json:"current,omitempty"`
+}
+
 type webRuntimeLogEntry struct {
 	Kind    string
 	Message string

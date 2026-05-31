@@ -212,6 +212,7 @@ func TestHandleStatus(t *testing.T) {
 		Logs            webLogSummary                 `json:"logs"`
 		AgentGovernance webAgentGovernance            `json:"agent_governance"`
 		Credentials     webCredentialSummary          `json:"credentials"`
+		LocalEnv        webLocalEnvironmentSummary    `json:"local_environment"`
 		History         webHistorySummary             `json:"history"`
 		Vision          types.VisionCapabilities      `json:"vision"`
 		Desktop         desktop.Capabilities          `json:"desktop"`
@@ -309,6 +310,9 @@ func TestHandleStatus(t *testing.T) {
 	}
 	if got.Credentials.Provider == "" {
 		t.Fatalf("expected credential summary: %#v", got.Credentials)
+	}
+	if len(got.LocalEnv.Tools) == 0 || len(got.LocalEnv.ProviderEnvs) == 0 {
+		t.Fatalf("expected local environment summary: %#v", got.LocalEnv)
 	}
 	if len(got.History.Diagnostics) == 0 || got.History.Diagnostics[0].Message != "undefined: thing" {
 		t.Fatalf("expected diagnostic history: %#v", got.History)
@@ -758,6 +762,55 @@ func TestHandleStatusIncludesRecoverySummary(t *testing.T) {
 	}
 	if strings.Contains(fmt.Sprintf("%#v", got.Recovery), dataDir) {
 		t.Fatalf("recovery summary should not expose local data dir: %#v", got.Recovery)
+	}
+}
+
+func TestHandleStatusIncludesLocalEnvironmentSummary(t *testing.T) {
+	t.Setenv("DEEPSEEK_API_KEY", "configured-for-test")
+	cfg := &config.Config{
+		DefaultProvider: types.ProviderDeepSeek,
+		Providers: map[types.ModelProvider]provider.ProviderConfig{
+			types.ProviderDeepSeek: {APIKey: "configured-for-test"},
+		},
+	}
+	srv := &webServer{app: &App{Config: cfg}, cfg: cfg}
+
+	req := httptest.NewRequest(http.MethodGet, "/api/status", nil)
+	rr := httptest.NewRecorder()
+	srv.handleStatus(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+
+	var got struct {
+		LocalEnv webLocalEnvironmentSummary `json:"local_environment"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode status: %v", err)
+	}
+	toolNames := map[string]bool{}
+	for _, tool := range got.LocalEnv.Tools {
+		toolNames[tool.Name] = true
+	}
+	for _, want := range []string{"go", "node", "npm", "git", "gh"} {
+		if !toolNames[want] {
+			t.Fatalf("missing tool status %q in %#v", want, got.LocalEnv.Tools)
+		}
+	}
+	var sawDeepSeek bool
+	for _, env := range got.LocalEnv.ProviderEnvs {
+		if env.EnvVar == "DEEPSEEK_API_KEY" {
+			sawDeepSeek = true
+			if !env.Loaded || !env.Current {
+				t.Fatalf("deepseek env should be loaded current provider: %#v", env)
+			}
+		}
+	}
+	if !sawDeepSeek {
+		t.Fatalf("missing deepseek env status: %#v", got.LocalEnv.ProviderEnvs)
+	}
+	if strings.Contains(fmt.Sprintf("%#v", got.LocalEnv), "configured-for-test") {
+		t.Fatalf("local environment summary leaked env value: %#v", got.LocalEnv)
 	}
 }
 

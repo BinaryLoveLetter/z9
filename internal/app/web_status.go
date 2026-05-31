@@ -124,6 +124,7 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 		AgentGovernance webAgentGovernance            `json:"agent_governance"`
 		Memories        []webMemoryItem               `json:"memories"`
 		Credentials     webCredentialSummary          `json:"credentials"`
+		LocalEnv        webLocalEnvironmentSummary    `json:"local_environment"`
 		History         webHistorySummary             `json:"history"`
 		Vision          types.VisionCapabilities      `json:"vision"`
 		Desktop         desktop.Capabilities          `json:"desktop"`
@@ -155,6 +156,7 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 		AgentGovernance: s.agentGovernanceForSession(sessionID),
 		Memories:        s.loadMemoriesForStatus(),
 		Credentials:     webCredentialSummaryFor(s.cfg),
+		LocalEnv:        webLocalEnvironmentSummaryFor(s.effectiveConfig()),
 		History:         webHistorySummary{TestRuns: []webHistoryTestRun{}, Diagnostics: []webHistoryDiagnostic{}},
 		Vision:          webVisionCapabilities(s.cfg),
 		Desktop:         webDesktopCapabilities(),

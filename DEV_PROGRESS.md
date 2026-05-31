@@ -6,9 +6,9 @@
 - 当前阶段：v1.1.0 已完成本地 tag，后续主线切换为个人使用优化打磨。
 - 最新发布标记：`v1.1.0` 指向 `ea9597c chore: prepare v1.1.0 release notes`。
 - 当前记录锚点：`v1.1.0` tag；最新提交以 `git log --oneline -n 1` 为准。
-- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，以及个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2 第一版。
-- 当前剩余：进入个人使用优化第二轮后续，继续打磨本机配置体检或本地维护命令。
-- 下一步建议：推进 P1-3 本机配置体检；作用是启动后直接知道 Go、Node、git、gh、Provider 环境变量和本地能力缺什么，减少排障时间。
+- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，以及个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3 第一版。
+- 当前剩余：进入个人使用优化第二轮后续，继续打磨本地维护命令或常驻进程健康。
+- 下一步建议：推进 P5-1 常驻进程健康；作用是长期运行时能看到 Web uptime、内存、goroutine 和最近错误，提前发现本机后台服务异常。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -255,6 +255,27 @@
 
 #### Secret handling
 - 本轮只记录状态摘要、会话/run/Goal ID、状态和脱敏摘要；不暴露本地数据目录、真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-01 - 个人使用第二轮 P1-3 本机配置体检第一版
+#### Completed
+- `/api/status` 新增 `local_environment`，汇总 Go、Node、npm、git、gh 在 PATH 中的可用状态。
+- `local_environment.provider_envs` 汇总可检测 Provider 的环境变量名和是否已加载，当前 Provider 缺变量时会进入 missing 列表。
+- 体检只返回变量名、Provider 名、是否存在和状态说明，不读取或返回真实环境变量值。
+- Health 面板新增“本机配置”块，展示本机工具状态、当前 Provider 环境变量状态和缺失项。
+- 更新 `docs/PERSONAL_USE_OPTIMIZATION_PLAN.md`，标记 P1-3 第一版完成。
+
+#### Verification
+- `go test -count=1 ./internal/app -run "TestHandleStatus|TestHandleStatusIncludesLocalEnvironmentSummary|TestWebCredentialSummary"` — PASS。
+- `npm run lint` — PASS。
+- `npm run build` — PASS；仍有既有 Monaco chunk 体积提示。
+
+#### Current position
+- 个人使用优化第二轮已完成 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2 和 P1-3 第一版。
+- 当前没有本轮已规划但未完成的代码任务。
+- 下一步建议推进 P5-1 常驻进程健康；作用是长期运行时能看到 Web uptime、内存、goroutine 和最近错误，提前发现本机后台服务异常。
+
+#### Secret handling
+- 本轮只记录工具名、环境变量名和布尔状态；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-05-31 - v1.0.0 发布后进度校准
 #### Completed

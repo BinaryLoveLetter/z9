@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { Activity, AlertCircle, AlertTriangle, DollarSign, GitBranch, RotateCcw } from 'lucide-react'
+import { Activity, AlertCircle, AlertTriangle, CheckCircle2, DollarSign, GitBranch, RotateCcw, Wrench } from 'lucide-react'
 import Skeleton from '../common/Skeleton'
 import ReleaseChecklistPanel from './release/ReleaseChecklistPanel'
 import DesktopPanel from './DesktopStatus'
@@ -9,6 +9,7 @@ import { EmptyState, KeyValue, Section, StatCard } from './healthCommon'
 import { useHealthStatus } from './useHealthStatus'
 import { buildHealthSummary, buildReleaseSummary, gitDirtyCount, gitStagedCount, gitUntrackedCount } from './healthUtils'
 import { useTranslation } from '../../i18n'
+import type { LocalEnvironmentSummary } from './healthTypes'
 
 export default function HealthTab() {
   const { t } = useTranslation()
@@ -29,6 +30,7 @@ export default function HealthTab() {
   const vision = data?.vision
   const desktop = data?.desktop
   const recovery = data?.recovery_summary
+  const localEnv = data?.local_environment
   const releaseSummary = useMemo(() => buildReleaseSummary(releaseRuns, t), [releaseRuns, t])
   const healthSummary = useMemo(() => buildHealthSummary(data, releaseSummary, t), [data, releaseSummary, t])
 
@@ -79,6 +81,42 @@ export default function HealthTab() {
                 value={`${recovery.interrupted_runs[0].status} · ${recovery.interrupted_runs[0].run_id}`}
                 valueColor="var(--orange)"
               />
+            )}
+          </div>
+        </Section>
+      )}
+
+      {localEnv && (
+        <Section title={t('health.localEnvironment')} icon={<Wrench size={12} />}>
+          <div className="rounded p-2 space-y-2" style={{ background: 'var(--bg3)' }}>
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="font-medium" style={{ color: localEnv.status === 'attention' ? 'var(--orange)' : 'var(--text)' }}>
+                  {localEnv.summary}
+                </div>
+                <div className="mt-0.5" style={{ color: 'var(--text2)', fontSize: 11 }}>{localEnv.next_action}</div>
+              </div>
+              <span className="shrink-0" style={{ color: localEnv.status === 'attention' ? 'var(--orange)' : 'var(--green)', fontSize: 11 }}>
+                {localEnv.status}
+              </span>
+            </div>
+            <div className="grid grid-cols-5 gap-1.5">
+              {localEnv.tools.map((tool) => (
+                <div key={tool.name} className="rounded p-1.5 text-center" style={{ background: 'var(--bg)' }} title={tool.message}>
+                  <div className="flex justify-center mb-0.5" style={{ color: tool.found ? 'var(--green)' : tool.required ? 'var(--orange)' : 'var(--text2)' }}>
+                    {tool.found ? <CheckCircle2 size={12} /> : <AlertTriangle size={12} />}
+                  </div>
+                  <div style={{ color: 'var(--text)', fontFamily: 'var(--font-mono)', fontSize: 11 }}>{tool.name}</div>
+                </div>
+              ))}
+            </div>
+            <KeyValue
+              label={t('health.providerEnv')}
+              value={providerEnvSummary(localEnv)}
+              valueColor={localEnv.provider_envs.some((env) => env.current && !env.loaded) ? 'var(--orange)' : 'var(--text)'}
+            />
+            {localEnv.missing && localEnv.missing.length > 0 && (
+              <KeyValue label={t('health.missing')} value={localEnv.missing.join(', ')} valueColor="var(--orange)" />
             )}
           </div>
         </Section>
@@ -168,4 +206,11 @@ function template(value: string, replacements: Record<string, string>) {
 function formatTime(value: number) {
   if (!value) return '—'
   return new Date(value * 1000).toLocaleString()
+}
+
+function providerEnvSummary(env: LocalEnvironmentSummary) {
+  const current = env.provider_envs.find((item) => item.current)
+  if (current) return `${current.env_var}: ${current.loaded ? 'OK' : 'missing'}`
+  const loaded = env.provider_envs.filter((item) => item.loaded).length
+  return `${loaded}/${env.provider_envs.length}`
 }

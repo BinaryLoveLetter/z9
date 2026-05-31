@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -480,5 +481,70 @@ func webCredentialSummaryFor(cfg *config.Config) webCredentialSummary {
 	}
 	out.Source = "missing"
 	out.Message = out.EnvVar + " 未加载到当前 Web 进程。请在本地设置后重启 Web 服务。"
+	return out
+}
+
+func webLocalEnvironmentSummaryFor(cfg *config.Config) webLocalEnvironmentSummary {
+	out := webLocalEnvironmentSummary{
+		Status:       "ok",
+		Summary:      "本机基础依赖已就绪。",
+		NextAction:   "可以继续运行本地 Web 和常用验证命令。",
+		Tools:        []webLocalToolStatus{},
+		ProviderEnvs: []webProviderEnvVarStatus{},
+	}
+	for _, tool := range []struct {
+		name     string
+		required bool
+	}{
+		{name: "go", required: true},
+		{name: "node", required: true},
+		{name: "npm", required: true},
+		{name: "git", required: true},
+		{name: "gh", required: false},
+	} {
+		_, err := exec.LookPath(tool.name)
+		found := err == nil
+		if !found {
+			out.Missing = append(out.Missing, tool.name)
+		}
+		message := "已在 PATH 中找到"
+		if !found && tool.required {
+			message = "未在 PATH 中找到，相关本地验证可能不可用"
+		} else if !found {
+			message = "未在 PATH 中找到，仅影响可选功能"
+		}
+		out.Tools = append(out.Tools, webLocalToolStatus{
+			Name:     tool.name,
+			Required: tool.required,
+			Found:    found,
+			Message:  message,
+		})
+	}
+
+	currentProvider := types.ModelProvider("")
+	if cfg != nil {
+		currentProvider = cfg.DefaultProvider
+	}
+	for _, d := range provider.DetectableProviders {
+		if strings.TrimSpace(d.EnvAPIKey) == "" {
+			continue
+		}
+		loaded := strings.TrimSpace(os.Getenv(d.EnvAPIKey)) != ""
+		current := currentProvider != "" && d.Provider == currentProvider
+		if current && !loaded {
+			out.Missing = append(out.Missing, d.EnvAPIKey)
+		}
+		out.ProviderEnvs = append(out.ProviderEnvs, webProviderEnvVarStatus{
+			Provider: string(d.Provider),
+			EnvVar:   d.EnvAPIKey,
+			Loaded:   loaded,
+			Current:  current,
+		})
+	}
+	if len(out.Missing) > 0 {
+		out.Status = "attention"
+		out.Summary = "本机配置存在缺口。"
+		out.NextAction = "先补齐缺失工具或当前 Provider 环境变量，再运行需要它们的任务。"
+	}
 	return out
 }

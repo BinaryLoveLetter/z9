@@ -59,6 +59,7 @@
 
 ### P1-3 本机配置体检
 
+- 状态：已完成第一版，`/api/status` 返回 `local_environment`，Health 面板展示本机配置摘要。
 - 增加本机体检命令或 Health 面板项。
 - 检查 Go、Node、npm、git、gh、常用 provider 环境变量是否存在。
 - 只显示变量名和是否配置，不显示真实值。
