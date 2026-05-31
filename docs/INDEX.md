@@ -14,6 +14,7 @@
 - [PERFORMANCE_ARCHITECTURE_NEXT_STAGE_PLAN](PERFORMANCE_ARCHITECTURE_NEXT_STAGE_PLAN.md)：性能、可用性和架构稳定性下一阶段方案，A1 到 A5 第一轮已完成，保留为基线依据。
 - [PERFORMANCE_BASELINE_CURRENT](PERFORMANCE_BASELINE_CURRENT.md)：当前性能基线、复跑命令和建议阈值。
 - [PERSONAL_USE_OPTIMIZATION_PLAN](PERSONAL_USE_OPTIMIZATION_PLAN.md)：个人长期使用优先的优化打磨方案，聚焦本地稳定、上下文质量、任务闭环和少维护。
+- [PERSONAL_USE_OPTIMIZATION_ROUND3_PLAN](PERSONAL_USE_OPTIMIZATION_ROUND3_PLAN.md)：个人使用优化第三轮方案，聚焦输入效率、任务模板、上下文快捷插入和任务启动 smoke。
 - [PROJECT_CONTEXT_SUMMARY](PROJECT_CONTEXT_SUMMARY.md)：可审阅的本地项目上下文摘要，会进入 Web 执行型任务上下文，记录技术栈、入口、常用命令、验证命令和风险边界。
 - [PERSONAL_WORKING_RULES](PERSONAL_WORKING_RULES.md)：可审阅的个人工作约定摘要，会进入 Web 执行型任务上下文，记录语言、安全、修改、验证和提交规则。
 - [ARCHITECTURE_BOUNDARY_REVIEW](ARCHITECTURE_BOUNDARY_REVIEW.md)：A5 架构边界稳定性复核、风险清单和边界测试入口。

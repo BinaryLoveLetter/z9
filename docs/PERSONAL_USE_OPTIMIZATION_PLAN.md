@@ -298,3 +298,9 @@ Health 面板能说明缺什么，不误报敏感值。
 
 1. P5-1 完整 4 小时运行观察：作用是运行 `scripts/watch-process-health.ps1 -DurationMinutes 240 -IntervalSeconds 600` 收集更高置信的本机实际采样，复核 uptime、内存和 goroutine 趋势。
 2. P5-3 维护策略复核：作用是根据真实本地数据量调整低价值事件类型和默认保留天数。
+
+## 第三轮建议
+
+第二轮已把本地稳定、恢复、健康、维护和上下文质量打到可用状态。下一轮建议转向“输入效率和任务启动体验”，具体方案见 `docs/PERSONAL_USE_OPTIMIZATION_ROUND3_PLAN.md`。
+
+第一小步建议执行 R3-1 输入区快速任务条；作用是把常用任务变成可编辑模板，减少每天发起任务时的重复输入。

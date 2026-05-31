@@ -7,8 +7,8 @@
 - 最新发布标记：`v1.1.0` 指向 `ea9597c chore: prepare v1.1.0 release notes`。
 - 当前记录锚点：`v1.1.0` tag；最新提交以 `git log --oneline -n 1` 为准。
 - 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，以及个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1、P5-3 第一版、P5-3 审计导出摘要增强、P5-1 趋势采样第一版、P5-1 长跑观察脚本第一版和 P5-3 维护确认交互微调。
-- 当前剩余：进入个人使用优化第二轮后续，按需要做 P5-1 完整 4 小时观察和维护策略复核。
-- 下一步建议：按需要执行 P5-1 完整 4 小时观察；作用是收集更高置信的本机实际采样，确认常驻进程没有持续异常增长。
+- 当前剩余：个人使用优化第二轮已基本收口；第三轮建议转向输入效率和任务启动体验。
+- 下一步建议：执行 R3-1 输入区快速任务条；作用是把常用任务变成可编辑模板，减少每天发起任务时的重复输入。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -442,6 +442,24 @@
 
 #### Secret handling
 - 本轮只读取本地 `/api/status` 的 runtime 数字、状态和错误计数；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-01 - 个人使用优化第三轮方案策划
+#### Completed
+- 新增 `docs/PERSONAL_USE_OPTIMIZATION_ROUND3_PLAN.md`，把下一轮方向从健康/维护转向输入效率和任务启动体验。
+- 方案基于现有 `TaskLauncher`、`ContextHints`、`CommandCenter`、`SnippetsTab`、自定义命令和项目摘要能力，不规划重写输入区。
+- 第三轮拆为 5 个小切片：输入区快速任务条、上下文快捷插入、CommandCenter 动作补齐、片段和任务模板互通、任务启动最小 smoke。
+- 更新 `docs/INDEX.md` 和 `docs/PERSONAL_USE_OPTIMIZATION_PLAN.md`，把第三轮方案加入当前计划入口。
+
+#### Verification
+- `git diff --check` — PASS。
+- `.\scripts\pre-commit-local.ps1` — PASS，完成空白检查和敏感信息扫描；本轮仅文档变更，无需代码验证。
+
+#### Current position
+- 个人使用优化第二轮已基本收口；第三轮建议从 R3-1 输入区快速任务条开始。
+- 下一步建议执行 R3-1 输入区快速任务条；作用是把常用任务变成可编辑模板，减少每天发起任务时的重复输入。
+
+#### Secret handling
+- 本轮只新增中文方案文档和索引记录；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-05-31 - v1.0.0 发布后进度校准
 #### Completed
