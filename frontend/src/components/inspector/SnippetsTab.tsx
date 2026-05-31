@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { Code2, Copy, Trash2, Search, Plus, Tag } from 'lucide-react'
+import { Code2, Copy, Trash2, Search, Plus, Tag, CornerDownLeft } from 'lucide-react'
 import { useTranslation } from '../../i18n'
 import { readJSONArray, writeJSON } from '../../utils/storage'
+import { insertSnippetIntoComposer } from './snippetActions'
 
 interface Snippet {
   id: string
@@ -56,6 +57,11 @@ export default function SnippetsTab() {
     navigator.clipboard.writeText(code).then(() => {
       document.dispatchEvent(new CustomEvent('alaric-toast', { detail: t('snippets.copied') }))
     }).catch(() => {})
+  }
+
+  const insertSnippet = (code: string) => {
+    insertSnippetIntoComposer(code)
+    document.dispatchEvent(new CustomEvent('alaric-toast', { detail: t('snippets.inserted') }))
   }
 
   const toggle = (id: string) => {
@@ -125,6 +131,7 @@ export default function SnippetsTab() {
                     </span>
                   ))}
                   <div className="flex-1" />
+                  <button onClick={() => insertSnippet(s.code)} className="p-0.5 rounded" style={{ color: 'var(--text2)' }} title={t('snippets.insert')}><CornerDownLeft size={10} /></button>
                   <button onClick={() => copySnippet(s.code)} className="p-0.5 rounded" style={{ color: 'var(--text2)' }} title={t('snippets.copy')}><Copy size={10} /></button>
                   <button onClick={() => remove(s.id)} className="p-0.5 rounded" style={{ color: 'var(--red)' }} title={t('snippets.delete')}><Trash2 size={10} /></button>
                 </div>

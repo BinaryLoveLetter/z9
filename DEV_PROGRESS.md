@@ -7,8 +7,8 @@
 - 最新发布标记：`v1.1.0` 指向 `ea9597c chore: prepare v1.1.0 release notes`。
 - 当前记录锚点：`v1.1.0` tag；最新提交以 `git log --oneline -n 1` 为准。
 - 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，以及个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1、P5-3 第一版、P5-3 审计导出摘要增强、P5-1 趋势采样第一版、P5-1 长跑观察脚本第一版和 P5-3 维护确认交互微调。
-- 当前剩余：个人使用优化第三轮已完成 R3-1、R3-2、R3-3 第一版，后续继续做片段互通和任务启动 smoke。
-- 下一步建议：执行 R3-4 片段和任务模板互通；作用是把已保存片段变成可直接插入输入框的任务素材，减少复制粘贴。
+- 当前剩余：个人使用优化第三轮已完成 R3-1、R3-2、R3-3、R3-4 第一版，后续继续做任务启动 smoke。
+- 下一步建议：执行 R3-5 任务启动最小 smoke；作用是把模板、上下文插入、命令中心动作和片段插入纳入稳定回归，避免后续 UI 调整破坏启动链路。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -526,6 +526,28 @@
 
 #### Secret handling
 - 本轮只新增命令中心动作和前端测试；未记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-01 - R3-4 片段和任务模板互通第一版
+#### Completed
+- `SnippetsTab` 新增“插入输入框”动作，保存的片段现在可以直接追加到当前输入框。
+- 插入动作只更新输入框并聚焦，不自动发送、不执行命令、不读取额外文件。
+- 复制和删除能力保留，现有片段本地存储结构不变。
+- 新增 `snippetActions` 纯函数和单元测试，覆盖空输入、追加输入、空片段和实际写入 composer。
+- 更新中英文 i18n 文案，区分“复制”和“插入输入框”的反馈。
+
+#### Verification
+- `cd frontend && npm run lint` — PASS。
+- `cd frontend && npm test` — PASS，20 个测试文件、295 个用例通过。
+- `cd frontend && npm run build` — PASS；仍有既有 Monaco chunk size warning。
+- `git diff --check` — PASS。
+- `.\scripts\pre-commit-local.ps1` — PASS，包含前端 lint、测试、`build:embed` 和敏感信息扫描；仅保留既有 Monaco chunk size / Vite 插件耗时 warning。
+
+#### Current position
+- 个人使用优化第三轮已完成 R3-1 到 R3-4 第一版，输入区模板、上下文插入、命令中心动作和片段插入都已形成任务启动链路。
+- 下一步建议执行 R3-5 任务启动最小 smoke；作用是把这些入口纳入稳定回归，避免后续 UI 调整破坏启动链路。
+
+#### Secret handling
+- 本轮只复用用户主动保存的本地片段，不自动采集文件或消息；未记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-05-31 - v1.0.0 发布后进度校准
 #### Completed
