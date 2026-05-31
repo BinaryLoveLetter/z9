@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os/exec"
 	"strings"
 
 	"github.com/alaric-ai/alaric/internal/schema"
@@ -39,15 +40,34 @@ func (t *TestCoverageTool) Execute(ctx context.Context, input map[string]any, to
 		language = detectLanguage(filePath)
 	}
 
-	// 构建覆盖分析请求
-	request := map[string]any{
-		"file_path": filePath,
-		"language":  language,
+	// 根据语言执行覆盖率分析
+	var cmd *exec.Cmd
+	switch language {
+	case "go":
+		if filePath != "" {
+			cmd = exec.CommandContext(ctx, "go", "test", "-coverprofile=coverage.out", filePath)
+		} else {
+			cmd = exec.CommandContext(ctx, "go", "test", "-coverprofile=coverage.out", "./...")
+		}
+	case "javascript", "typescript":
+		cmd = exec.CommandContext(ctx, "npm", "run", "test:coverage")
+	case "python":
+		cmd = exec.CommandContext(ctx, "pytest", "--cov", "--cov-report=term-missing")
+	default:
+		return types.ToolResult{Error: fmt.Sprintf("unsupported language: %s", language), IsError: true}, nil
 	}
 
-	requestJSON, _ := json.Marshal(request)
+	cmd.Dir = t.workingDir
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		return types.ToolResult{
+			Content: string(out),
+			IsError: false, // 测试失败不是工具错误
+		}, nil
+	}
+
 	return types.ToolResult{
-		Content: fmt.Sprintf("测试覆盖分析请求: %s", string(requestJSON)),
+		Content: string(out),
 	}, nil
 }
 
@@ -84,18 +104,81 @@ func (t *TestSmartGenerateTool) Execute(ctx context.Context, input map[string]an
 		language = detectLanguage(filePath)
 	}
 
-	// 构建生成请求
-	request := map[string]any{
-		"file_path":   filePath,
-		"function":    functionName,
-		"language":    language,
-		"test_type":   testType,
+	// 读取源文件内容
+	fullPath := t.workingDir + "/" + filePath
+	content, err := readFileContent(fullPath)
+	if err != nil {
+		return types.ToolResult{Error: fmt.Sprintf("failed to read file: %v", err), IsError: true}, nil
 	}
 
-	requestJSON, _ := json.Marshal(request)
+	// 生成测试代码
+	testCode := generateTestCode(content, language, functionName, testType)
+
+	// 构建结果
+	result := map[string]any{
+		"source_file": filePath,
+		"language":    language,
+		"function":    functionName,
+		"test_type":   testType,
+		"test_code":   testCode,
+	}
+
+	resultJSON, _ := json.MarshalIndent(result, "", "  ")
 	return types.ToolResult{
-		Content: fmt.Sprintf("智能测试生成请求: %s", string(requestJSON)),
+		Content: string(resultJSON),
 	}, nil
+}
+
+// readFileContent 读取文件内容
+func readFileContent(filePath string) (string, error) {
+	cmd := exec.Command("cat", filePath)
+	out, err := cmd.Output()
+	if err != nil {
+		return "", err
+	}
+	return string(out), nil
+}
+
+// generateTestCode 生成测试代码
+func generateTestCode(content string, language string, functionName string, testType string) string {
+	// 简单的测试代码生成
+	var sb strings.Builder
+
+	switch language {
+	case "go":
+		sb.WriteString("package main\n\n")
+		sb.WriteString("import \"testing\"\n\n")
+		if functionName != "" {
+			sb.WriteString(fmt.Sprintf("func Test%s(t *testing.T) {\n", functionName))
+			sb.WriteString("\t// TODO: Add test cases\n")
+			sb.WriteString("}\n")
+		} else {
+			sb.WriteString("// TODO: Add test functions\n")
+		}
+	case "javascript", "typescript":
+		sb.WriteString("describe('Test Suite', () => {\n")
+		if functionName != "" {
+			sb.WriteString(fmt.Sprintf("  test('%s', () => {\n", functionName))
+			sb.WriteString("    // TODO: Add test cases\n")
+			sb.WriteString("  });\n")
+		} else {
+			sb.WriteString("  // TODO: Add test cases\n")
+		}
+		sb.WriteString("});\n")
+	case "python":
+		sb.WriteString("import unittest\n\n")
+		sb.WriteString("class TestSuite(unittest.TestCase):\n")
+		if functionName != "" {
+			sb.WriteString(fmt.Sprintf("    def test_%s(self):\n", functionName))
+			sb.WriteString("        # TODO: Add test cases\n")
+			sb.WriteString("        pass\n")
+		} else {
+			sb.WriteString("    # TODO: Add test methods\n")
+			sb.WriteString("    pass\n")
+		}
+	}
+
+	return sb.String()
 }
 
 // TestRunTool 测试执行工具
@@ -125,16 +208,38 @@ func (t *TestRunTool) Execute(ctx context.Context, input map[string]any, toolCtx
 		language = detectLanguage(filePath)
 	}
 
-	// 构建执行请求
-	request := map[string]any{
-		"file_path": filePath,
-		"language":  language,
-		"verbose":   verbose,
+	// 构建命令
+	var cmd *exec.Cmd
+	switch language {
+	case "go":
+		if filePath != "" {
+			cmd = exec.CommandContext(ctx, "go", "test", "-v", filePath)
+		} else {
+			cmd = exec.CommandContext(ctx, "go", "test", "-v", "./...")
+		}
+	case "javascript", "typescript":
+		cmd = exec.CommandContext(ctx, "npm", "test")
+	case "python":
+		if verbose {
+			cmd = exec.CommandContext(ctx, "pytest", "-v")
+		} else {
+			cmd = exec.CommandContext(ctx, "pytest")
+		}
+	default:
+		return types.ToolResult{Error: fmt.Sprintf("unsupported language: %s", language), IsError: true}, nil
 	}
 
-	requestJSON, _ := json.Marshal(request)
+	cmd.Dir = t.workingDir
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		return types.ToolResult{
+			Content: string(out),
+			IsError: false, // 测试失败不是工具错误
+		}, nil
+	}
+
 	return types.ToolResult{
-		Content: fmt.Sprintf("测试执行请求: %s", string(requestJSON)),
+		Content: string(out),
 	}, nil
 }
 
@@ -162,16 +267,45 @@ func (t *TestReportTool) Execute(ctx context.Context, input map[string]any, tool
 		format = "text"
 	}
 
-	// 构建报告请求
-	request := map[string]any{
-		"file_path": filePath,
-		"format":    format,
+	// 读取测试结果
+	var content string
+	if filePath != "" {
+		fullPath := t.workingDir + "/" + filePath
+		data, err := readFileContent(fullPath)
+		if err != nil {
+			return types.ToolResult{Error: fmt.Sprintf("failed to read file: %v", err), IsError: true}, nil
+		}
+		content = data
+	} else {
+		// 运行测试并获取结果
+		cmd := exec.Command("go", "test", "-v", "./...")
+		cmd.Dir = t.workingDir
+		out, err := cmd.CombinedOutput()
+		if err != nil {
+			content = string(out)
+		} else {
+			content = string(out)
+		}
 	}
 
-	requestJSON, _ := json.Marshal(request)
+	// 生成报告
+	report := generateTestReport(content, format)
+
 	return types.ToolResult{
-		Content: fmt.Sprintf("测试报告请求: %s", string(requestJSON)),
+		Content: report,
 	}, nil
+}
+
+// generateTestReport 生成测试报告
+func generateTestReport(content string, format string) string {
+	switch format {
+	case "json":
+		return fmt.Sprintf(`{"content": %q}`, content)
+	case "html":
+		return fmt.Sprintf("<html><body><pre>%s</pre></body></html>", content)
+	default:
+		return content
+	}
 }
 
 // TestQualityTool 测试质量评估工具
@@ -195,87 +329,57 @@ func (t *TestQualityTool) Execute(ctx context.Context, input map[string]any, too
 		return types.ToolResult{Error: "file_path is required", IsError: true}, nil
 	}
 
-	// 构建质量评估请求
-	request := map[string]any{
-		"file_path": filePath,
+	// 读取测试文件内容
+	fullPath := t.workingDir + "/" + filePath
+	content, err := readFileContent(fullPath)
+	if err != nil {
+		return types.ToolResult{Error: fmt.Sprintf("failed to read file: %v", err), IsError: true}, nil
 	}
 
-	requestJSON, _ := json.Marshal(request)
+	// 分析测试质量
+	quality := analyzeTestQuality(content)
+
+	// 构建结果
+	result := map[string]any{
+		"file":    filePath,
+		"quality": quality,
+	}
+
+	resultJSON, _ := json.MarshalIndent(result, "", "  ")
 	return types.ToolResult{
-		Content: fmt.Sprintf("测试质量评估请求: %s", string(requestJSON)),
+		Content: string(resultJSON),
 	}, nil
 }
 
-// TestCoverageResult 覆盖率结果
-type TestCoverageResult struct {
-	TotalLines   int              `json:"total_lines"`
-	CoveredLines int              `json:"covered_lines"`
-	Coverage     float64          `json:"coverage"`
-	Files        []FileCoverage   `json:"files"`
-}
+// analyzeTestQuality 分析测试质量
+func analyzeTestQuality(content string) map[string]any {
+	lines := strings.Split(content, "\n")
+	totalLines := len(lines)
+	testFunctions := 0
+	assertions := 0
 
-// FileCoverage 文件覆盖率
-type FileCoverage struct {
-	Path         string  `json:"path"`
-	TotalLines   int     `json:"total_lines"`
-	CoveredLines int     `json:"covered_lines"`
-	Coverage     float64 `json:"coverage"`
-}
-
-// TestQualityResult 测试质量结果
-type TestQualityResult struct {
-	Score       float64          `json:"score"`
-	TotalTests  int              `json:"total_tests"`
-	PassedTests int              `json:"passed_tests"`
-	FailedTests int              `json:"failed_tests"`
-	Suggestions []string         `json:"suggestions"`
-}
-
-// FormatCoverageResult 格式化覆盖率结果
-func FormatCoverageResult(result *TestCoverageResult) string {
-	var sb strings.Builder
-
-	sb.WriteString("测试覆盖率报告:\n\n")
-	sb.WriteString(fmt.Sprintf("总行数: %d\n", result.TotalLines))
-	sb.WriteString(fmt.Sprintf("覆盖行数: %d\n", result.CoveredLines))
-	sb.WriteString(fmt.Sprintf("覆盖率: %.2f%%\n\n", result.Coverage))
-
-	sb.WriteString("文件覆盖率:\n")
-	for _, file := range result.Files {
-		sb.WriteString(fmt.Sprintf("  %s: %.2f%% (%d/%d)\n", file.Path, file.Coverage, file.CoveredLines, file.TotalLines))
-	}
-
-	return sb.String()
-}
-
-// FormatQualityResult 格式化质量结果
-func FormatQualityResult(result *TestQualityResult) string {
-	var sb strings.Builder
-
-	sb.WriteString("测试质量报告:\n\n")
-	sb.WriteString(fmt.Sprintf("质量评分: %.2f\n", result.Score))
-	sb.WriteString(fmt.Sprintf("总测试数: %d\n", result.TotalTests))
-	sb.WriteString(fmt.Sprintf("通过: %d\n", result.PassedTests))
-	sb.WriteString(fmt.Sprintf("失败: %d\n\n", result.FailedTests))
-
-	if len(result.Suggestions) > 0 {
-		sb.WriteString("改进建议:\n")
-		for _, suggestion := range result.Suggestions {
-			sb.WriteString(fmt.Sprintf("  - %s\n", suggestion))
+	for _, line := range lines {
+		line = strings.TrimSpace(line)
+		if strings.HasPrefix(line, "func Test") || strings.HasPrefix(line, "test(") || strings.HasPrefix(line, "def test_") {
+			testFunctions++
+		}
+		if strings.Contains(line, "assert") || strings.Contains(line, "expect") || strings.Contains(line, "require") {
+			assertions++
 		}
 	}
 
-	return sb.String()
-}
+	score := 0.0
+	if testFunctions > 0 {
+		score = float64(assertions) / float64(testFunctions) * 10
+		if score > 100 {
+			score = 100
+		}
+	}
 
-// CoverageResultToJSON 将覆盖率结果转换为 JSON
-func CoverageResultToJSON(result *TestCoverageResult) string {
-	data, _ := json.MarshalIndent(result, "", "  ")
-	return string(data)
-}
-
-// QualityResultToJSON 将质量结果转换为 JSON
-func QualityResultToJSON(result *TestQualityResult) string {
-	data, _ := json.MarshalIndent(result, "", "  ")
-	return string(data)
+	return map[string]any{
+		"total_lines":     totalLines,
+		"test_functions":  testFunctions,
+		"assertions":      assertions,
+		"score":           score,
+	}
 }

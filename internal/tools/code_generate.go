@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 
 	"github.com/alaric-ai/alaric/internal/schema"
@@ -45,47 +47,145 @@ func (t *CodeGenerateTool) Execute(ctx context.Context, input map[string]any, to
 	filePath := getString(input, "file_path")
 	contextStr := getString(input, "context")
 
-	// 构建生成请求
-	request := map[string]any{
+	// 生成代码
+	code := generateCode(description, language, codeType, contextStr)
+
+	// 如果指定了文件路径，写入文件
+	if filePath != "" {
+		fullPath := filepath.Join(t.workingDir, filePath)
+		dir := filepath.Dir(fullPath)
+		if err := os.MkdirAll(dir, 0755); err != nil {
+			return types.ToolResult{Error: fmt.Sprintf("failed to create directory: %v", err), IsError: true}, nil
+		}
+		if err := os.WriteFile(fullPath, []byte(code), 0644); err != nil {
+			return types.ToolResult{Error: fmt.Sprintf("failed to write file: %v", err), IsError: true}, nil
+		}
+	}
+
+	// 构建结果
+	result := map[string]any{
 		"description": description,
 		"language":    language,
 		"type":        codeType,
+		"code":        code,
 		"file_path":   filePath,
-		"context":     contextStr,
 	}
 
-	requestJSON, _ := json.Marshal(request)
+	resultJSON, _ := json.MarshalIndent(result, "", "  ")
 	return types.ToolResult{
-		Content: fmt.Sprintf("代码生成请求: %s", string(requestJSON)),
+		Content: string(resultJSON),
 	}, nil
 }
 
-// CodeGenerateResult 生成结果
-type CodeGenerateResult struct {
-	Code        string `json:"code"`
-	Language    string `json:"language"`
-	Type        string `json:"type"`
-	Description string `json:"description"`
-}
-
-// FormatGenerateResult 格式化生成结果
-func FormatGenerateResult(result *CodeGenerateResult) string {
+// generateCode 生成代码
+func generateCode(description string, language string, codeType string, context string) string {
 	var sb strings.Builder
 
-	sb.WriteString(fmt.Sprintf("生成代码 (%s - %s):\n\n", result.Language, result.Type))
-	sb.WriteString("```" + result.Language + "\n")
-	sb.WriteString(result.Code)
-	sb.WriteString("\n```\n")
-
-	if result.Description != "" {
-		sb.WriteString(fmt.Sprintf("\n说明: %s\n", result.Description))
+	switch language {
+	case "go":
+		sb.WriteString(generateGoCode(description, codeType, context))
+	case "javascript", "typescript":
+		sb.WriteString(generateJSCode(description, codeType, context))
+	case "python":
+		sb.WriteString(generatePythonCode(description, codeType, context))
+	default:
+		sb.WriteString(fmt.Sprintf("// Generated code for: %s\n// Language: %s\n// TODO: Implement", description, language))
 	}
 
 	return sb.String()
 }
 
-// GenerateResultToJSON 将生成结果转换为 JSON
-func GenerateResultToJSON(result *CodeGenerateResult) string {
-	data, _ := json.MarshalIndent(result, "", "  ")
-	return string(data)
+// generateGoCode 生成 Go 代码
+func generateGoCode(description string, codeType string, context string) string {
+	var sb strings.Builder
+
+	switch codeType {
+	case "function":
+		sb.WriteString("package main\n\n")
+		sb.WriteString(fmt.Sprintf("// %s\n", description))
+		sb.WriteString("func generatedFunction() {\n")
+		sb.WriteString("\t// TODO: Implement\n")
+		sb.WriteString("}\n")
+	case "class", "struct":
+		sb.WriteString("package main\n\n")
+		sb.WriteString(fmt.Sprintf("// %s\n", description))
+		sb.WriteString("type GeneratedStruct struct {\n")
+		sb.WriteString("\t// TODO: Add fields\n")
+		sb.WriteString("}\n")
+	case "test":
+		sb.WriteString("package main\n\n")
+		sb.WriteString("import \"testing\"\n\n")
+		sb.WriteString(fmt.Sprintf("func TestGenerated(t *testing.T) {\n"))
+		sb.WriteString("\t// TODO: Add test cases\n")
+		sb.WriteString("}\n")
+	default:
+		sb.WriteString("package main\n\n")
+		sb.WriteString(fmt.Sprintf("// %s\n", description))
+		sb.WriteString("// TODO: Implement\n")
+	}
+
+	return sb.String()
+}
+
+// generateJSCode 生成 JavaScript/TypeScript 代码
+func generateJSCode(description string, codeType string, context string) string {
+	var sb strings.Builder
+
+	switch codeType {
+	case "function":
+		sb.WriteString(fmt.Sprintf("// %s\n", description))
+		sb.WriteString("function generatedFunction() {\n")
+		sb.WriteString("  // TODO: Implement\n")
+		sb.WriteString("}\n")
+		sb.WriteString("\nexport { generatedFunction };\n")
+	case "class":
+		sb.WriteString(fmt.Sprintf("// %s\n", description))
+		sb.WriteString("class GeneratedClass {\n")
+		sb.WriteString("  constructor() {\n")
+		sb.WriteString("    // TODO: Initialize\n")
+		sb.WriteString("  }\n")
+		sb.WriteString("}\n")
+		sb.WriteString("\nexport { GeneratedClass };\n")
+	case "test":
+		sb.WriteString("describe('Generated Test Suite', () => {\n")
+		sb.WriteString(fmt.Sprintf("  test('%s', () => {\n", description))
+		sb.WriteString("    // TODO: Add test cases\n")
+		sb.WriteString("  });\n")
+		sb.WriteString("});\n")
+	default:
+		sb.WriteString(fmt.Sprintf("// %s\n", description))
+		sb.WriteString("// TODO: Implement\n")
+	}
+
+	return sb.String()
+}
+
+// generatePythonCode 生成 Python 代码
+func generatePythonCode(description string, codeType string, context string) string {
+	var sb strings.Builder
+
+	switch codeType {
+	case "function":
+		sb.WriteString(fmt.Sprintf("# %s\n", description))
+		sb.WriteString("def generated_function():\n")
+		sb.WriteString("    # TODO: Implement\n")
+		sb.WriteString("    pass\n")
+	case "class":
+		sb.WriteString(fmt.Sprintf("# %s\n", description))
+		sb.WriteString("class GeneratedClass:\n")
+		sb.WriteString("    def __init__(self):\n")
+		sb.WriteString("        # TODO: Initialize\n")
+		sb.WriteString("        pass\n")
+	case "test":
+		sb.WriteString("import unittest\n\n")
+		sb.WriteString("class TestGenerated(unittest.TestCase):\n")
+		sb.WriteString(fmt.Sprintf("    def test_generated(self):\n"))
+		sb.WriteString("        # TODO: Add test cases\n")
+		sb.WriteString("        pass\n")
+	default:
+		sb.WriteString(fmt.Sprintf("# %s\n", description))
+		sb.WriteString("# TODO: Implement\n")
+	}
+
+	return sb.String()
 }

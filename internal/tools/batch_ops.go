@@ -4,6 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
 
 	"github.com/alaric-ai/alaric/internal/schema"
 	"github.com/alaric-ai/alaric/internal/types"
@@ -39,16 +43,58 @@ func (t *BatchRenameTool) Execute(ctx context.Context, input map[string]any, too
 		return types.ToolResult{Error: "files and pattern are required", IsError: true}, nil
 	}
 
-	// 构建批量重命名请求
-	request := map[string]any{
-		"files":       files,
-		"pattern":     pattern,
-		"replacement": replacement,
+	// 编译正则表达式
+	regex, err := regexp.Compile(pattern)
+	if err != nil {
+		return types.ToolResult{Error: fmt.Sprintf("invalid pattern: %v", err), IsError: true}, nil
 	}
 
-	requestJSON, _ := json.Marshal(request)
+	// 批量重命名
+	var results []map[string]any
+	var errors []string
+
+	for _, file := range files {
+		filePath, ok := file.(string)
+		if !ok {
+			continue
+		}
+
+		fullPath := filepath.Join(t.workingDir, filePath)
+		dir := filepath.Dir(fullPath)
+		oldName := filepath.Base(fullPath)
+		newName := regex.ReplaceAllString(oldName, replacement)
+
+		if oldName == newName {
+			continue
+		}
+
+		newPath := filepath.Join(dir, newName)
+		if err := os.Rename(fullPath, newPath); err != nil {
+			errors = append(errors, fmt.Sprintf("%s: %v", filePath, err))
+			continue
+		}
+
+		results = append(results, map[string]any{
+			"old": filePath,
+			"new": filepath.Join(filepath.Dir(filePath), newName),
+		})
+	}
+
+	// 构建结果
+	result := map[string]any{
+		"total":   len(files),
+		"renamed": len(results),
+		"errors":  len(errors),
+		"results": results,
+	}
+
+	if len(errors) > 0 {
+		result["error_details"] = errors
+	}
+
+	resultJSON, _ := json.MarshalIndent(result, "", "  ")
 	return types.ToolResult{
-		Content: fmt.Sprintf("批量重命名请求: %s", string(requestJSON)),
+		Content: string(resultJSON),
 	}, nil
 }
 
@@ -78,16 +124,57 @@ func (t *BatchReplaceTool) Execute(ctx context.Context, input map[string]any, to
 		return types.ToolResult{Error: "files and old_text are required", IsError: true}, nil
 	}
 
-	// 构建批量替换请求
-	request := map[string]any{
-		"files":   files,
-		"old_text": oldText,
-		"new_text": newText,
+	// 批量替换
+	var results []map[string]any
+	var errors []string
+
+	for _, file := range files {
+		filePath, ok := file.(string)
+		if !ok {
+			continue
+		}
+
+		fullPath := filepath.Join(t.workingDir, filePath)
+		content, err := os.ReadFile(fullPath)
+		if err != nil {
+			errors = append(errors, fmt.Sprintf("%s: %v", filePath, err))
+			continue
+		}
+
+		oldContent := string(content)
+		newContent := strings.ReplaceAll(oldContent, oldText, newText)
+
+		if oldContent == newContent {
+			continue
+		}
+
+		if err := os.WriteFile(fullPath, []byte(newContent), 0644); err != nil {
+			errors = append(errors, fmt.Sprintf("%s: %v", filePath, err))
+			continue
+		}
+
+		count := strings.Count(oldContent, oldText)
+		results = append(results, map[string]any{
+			"file":       filePath,
+			"replacements": count,
+		})
 	}
 
-	requestJSON, _ := json.Marshal(request)
+	// 构建结果
+	result := map[string]any{
+		"total":     len(files),
+		"modified":  len(results),
+		"errors":    len(errors),
+		"results":   results,
+	}
+
+	if len(errors) > 0 {
+		result["error_details"] = errors
+	}
+
+	resultJSON, _ := json.MarshalIndent(result, "", "  ")
 	return types.ToolResult{
-		Content: fmt.Sprintf("批量替换请求: %s", string(requestJSON)),
+		Content: string(resultJSON),
 	}, nil
 }
 
@@ -121,15 +208,42 @@ func (t *BatchDeleteTool) Execute(ctx context.Context, input map[string]any, too
 		}, nil
 	}
 
-	// 构建批量删除请求
-	request := map[string]any{
-		"files":   files,
-		"confirm": confirm,
+	// 批量删除
+	var results []map[string]any
+	var errors []string
+
+	for _, file := range files {
+		filePath, ok := file.(string)
+		if !ok {
+			continue
+		}
+
+		fullPath := filepath.Join(t.workingDir, filePath)
+		if err := os.Remove(fullPath); err != nil {
+			errors = append(errors, fmt.Sprintf("%s: %v", filePath, err))
+			continue
+		}
+
+		results = append(results, map[string]any{
+			"file": filePath,
+		})
 	}
 
-	requestJSON, _ := json.Marshal(request)
+	// 构建结果
+	result := map[string]any{
+		"total":   len(files),
+		"deleted": len(results),
+		"errors":  len(errors),
+		"results": results,
+	}
+
+	if len(errors) > 0 {
+		result["error_details"] = errors
+	}
+
+	resultJSON, _ := json.MarshalIndent(result, "", "  ")
 	return types.ToolResult{
-		Content: fmt.Sprintf("批量删除请求: %s", string(requestJSON)),
+		Content: string(resultJSON),
 	}, nil
 }
 
@@ -157,15 +271,60 @@ func (t *BatchCopyTool) Execute(ctx context.Context, input map[string]any, toolC
 		return types.ToolResult{Error: "files and destination are required", IsError: true}, nil
 	}
 
-	// 构建批量复制请求
-	request := map[string]any{
-		"files":       files,
-		"destination": destination,
+	// 创建目标目录
+	destPath := filepath.Join(t.workingDir, destination)
+	if err := os.MkdirAll(destPath, 0755); err != nil {
+		return types.ToolResult{Error: fmt.Sprintf("failed to create destination: %v", err), IsError: true}, nil
 	}
 
-	requestJSON, _ := json.Marshal(request)
+	// 批量复制
+	var results []map[string]any
+	var errors []string
+
+	for _, file := range files {
+		filePath, ok := file.(string)
+		if !ok {
+			continue
+		}
+
+		srcPath := filepath.Join(t.workingDir, filePath)
+		dstPath := filepath.Join(destPath, filepath.Base(filePath))
+
+		// 读取源文件
+		content, err := os.ReadFile(srcPath)
+		if err != nil {
+			errors = append(errors, fmt.Sprintf("%s: %v", filePath, err))
+			continue
+		}
+
+		// 写入目标文件
+		if err := os.WriteFile(dstPath, content, 0644); err != nil {
+			errors = append(errors, fmt.Sprintf("%s: %v", filePath, err))
+			continue
+		}
+
+		results = append(results, map[string]any{
+			"source":      filePath,
+			"destination": filepath.Join(destination, filepath.Base(filePath)),
+		})
+	}
+
+	// 构建结果
+	result := map[string]any{
+		"total":      len(files),
+		"copied":     len(results),
+		"errors":     len(errors),
+		"destination": destination,
+		"results":    results,
+	}
+
+	if len(errors) > 0 {
+		result["error_details"] = errors
+	}
+
+	resultJSON, _ := json.MarshalIndent(result, "", "  ")
 	return types.ToolResult{
-		Content: fmt.Sprintf("批量复制请求: %s", string(requestJSON)),
+		Content: string(resultJSON),
 	}, nil
 }
 
@@ -193,14 +352,52 @@ func (t *BatchMoveTool) Execute(ctx context.Context, input map[string]any, toolC
 		return types.ToolResult{Error: "files and destination are required", IsError: true}, nil
 	}
 
-	// 构建批量移动请求
-	request := map[string]any{
-		"files":       files,
-		"destination": destination,
+	// 创建目标目录
+	destPath := filepath.Join(t.workingDir, destination)
+	if err := os.MkdirAll(destPath, 0755); err != nil {
+		return types.ToolResult{Error: fmt.Sprintf("failed to create destination: %v", err), IsError: true}, nil
 	}
 
-	requestJSON, _ := json.Marshal(request)
+	// 批量移动
+	var results []map[string]any
+	var errors []string
+
+	for _, file := range files {
+		filePath, ok := file.(string)
+		if !ok {
+			continue
+		}
+
+		srcPath := filepath.Join(t.workingDir, filePath)
+		dstPath := filepath.Join(destPath, filepath.Base(filePath))
+
+		// 移动文件
+		if err := os.Rename(srcPath, dstPath); err != nil {
+			errors = append(errors, fmt.Sprintf("%s: %v", filePath, err))
+			continue
+		}
+
+		results = append(results, map[string]any{
+			"source":      filePath,
+			"destination": filepath.Join(destination, filepath.Base(filePath)),
+		})
+	}
+
+	// 构建结果
+	result := map[string]any{
+		"total":      len(files),
+		"moved":      len(results),
+		"errors":     len(errors),
+		"destination": destination,
+		"results":    results,
+	}
+
+	if len(errors) > 0 {
+		result["error_details"] = errors
+	}
+
+	resultJSON, _ := json.MarshalIndent(result, "", "  ")
 	return types.ToolResult{
-		Content: fmt.Sprintf("批量移动请求: %s", string(requestJSON)),
+		Content: string(resultJSON),
 	}, nil
 }
