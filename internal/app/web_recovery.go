@@ -1,0 +1,318 @@
+package app
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/alaric-ai/alaric/internal/commands"
+	"github.com/alaric-ai/alaric/internal/config"
+	"github.com/alaric-ai/alaric/internal/types"
+)
+
+type webRuntimeStateFile struct {
+	StartedAt           int64 `json:"started_at,omitempty"`
+	LastSeenAt          int64 `json:"last_seen_at,omitempty"`
+	CleanShutdownAt     int64 `json:"clean_shutdown_at,omitempty"`
+	LastAbnormalExitAt  int64 `json:"last_abnormal_exit_at,omitempty"`
+	LastCleanShutdownAt int64 `json:"last_clean_shutdown_at,omitempty"`
+}
+
+func startWebRuntimeState(ctx context.Context, cfg *config.Config) func() {
+	path := webRuntimeStatePath(cfg)
+	if path == "" {
+		return func() {}
+	}
+	now := time.Now().Unix()
+	prev := readWebRuntimeState(path)
+	state := webRuntimeStateFile{
+		StartedAt:           now,
+		LastSeenAt:          now,
+		LastCleanShutdownAt: prev.CleanShutdownAt,
+	}
+	if prev.StartedAt > 0 && prev.CleanShutdownAt == 0 {
+		state.LastAbnormalExitAt = prev.LastSeenAt
+		if state.LastAbnormalExitAt == 0 {
+			state.LastAbnormalExitAt = prev.StartedAt
+		}
+	} else {
+		state.LastAbnormalExitAt = prev.LastAbnormalExitAt
+	}
+	writeWebRuntimeState(path, state)
+
+	done := make(chan struct{})
+	go func() {
+		ticker := time.NewTicker(30 * time.Second)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ticker.C:
+				state.LastSeenAt = time.Now().Unix()
+				writeWebRuntimeState(path, state)
+			case <-ctx.Done():
+				return
+			case <-done:
+				return
+			}
+		}
+	}()
+
+	return func() {
+		close(done)
+		state.LastSeenAt = time.Now().Unix()
+		state.CleanShutdownAt = state.LastSeenAt
+		state.LastCleanShutdownAt = state.CleanShutdownAt
+		writeWebRuntimeState(path, state)
+	}
+}
+
+func webRuntimeStatePath(cfg *config.Config) string {
+	if cfg == nil || strings.TrimSpace(cfg.DataDir) == "" {
+		return ""
+	}
+	return filepath.Join(cfg.DataDir, "runtime", "web_state.json")
+}
+
+func readWebRuntimeState(path string) webRuntimeStateFile {
+	var state webRuntimeStateFile
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return state
+	}
+	_ = json.Unmarshal(data, &state)
+	return state
+}
+
+func writeWebRuntimeState(path string, state webRuntimeStateFile) {
+	if path == "" {
+		return
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		return
+	}
+	data, err := json.MarshalIndent(state, "", "  ")
+	if err != nil {
+		return
+	}
+	_ = os.WriteFile(path, data, 0600)
+}
+
+func (s *webServer) recoverySummary() webRecoverySummary {
+	out := webRecoverySummary{
+		Status:          "ready",
+		Summary:         "已准备恢复最近工作。",
+		NextAction:      "打开最近会话，查看 Run Details 或继续未完成 Goal。",
+		InterruptedRuns: []webRecoveryRun{},
+		ResumableGoals:  []webRecoveryGoal{},
+	}
+	if s == nil {
+		out.Status = "unavailable"
+		out.Summary = "恢复状态不可用。"
+		out.NextAction = "重新加载 Web 状态后再检查。"
+		return out
+	}
+
+	if statePath := webRuntimeStatePath(s.effectiveConfig()); statePath != "" {
+		state := readWebRuntimeState(statePath)
+		out.StartedAt = state.StartedAt
+		out.LastSeenAt = state.LastSeenAt
+		out.LastCleanShutdownAt = state.LastCleanShutdownAt
+		out.LastAbnormalExitAt = state.LastAbnormalExitAt
+	}
+
+	out.LatestSession = s.latestRecoverySession()
+	out.InterruptedRuns = s.interruptedRecoveryRuns()
+	out.ResumableGoals = recoveryGoalsFrom(s.goalsForStatus())
+	out.Automation = s.recoveryAutomation()
+
+	recentAbnormalExit := out.LastAbnormalExitAt > 0 && out.LastAbnormalExitAt > out.LastCleanShutdownAt
+	if len(out.InterruptedRuns) > 0 || len(out.ResumableGoals) > 0 || recentAbnormalExit {
+		out.Status = "attention"
+		out.Summary = "发现可恢复的中断状态。"
+		if len(out.InterruptedRuns) > 0 {
+			out.NextAction = "打开最近会话的 Run Details，复核中断运行后继续。"
+		} else if len(out.ResumableGoals) > 0 {
+			out.NextAction = "从 Goal 面板恢复暂停的任务。"
+		} else {
+			out.NextAction = "检查最近会话，确认异常退出前的最后操作。"
+		}
+		return out
+	}
+	if out.LatestSession == nil {
+		out.Summary = "暂无可恢复会话。"
+		out.NextAction = "新建会话开始任务。"
+		return out
+	}
+	out.Summary = "最近会话和后台状态可恢复。"
+	return out
+}
+
+func (s *webServer) latestRecoverySession() *webRecoverySession {
+	if s == nil || s.app == nil || s.app.DB == nil {
+		return nil
+	}
+	sessions, err := s.app.DB.ListSessions()
+	if err != nil || len(sessions) == 0 {
+		return nil
+	}
+	sort.SliceStable(sessions, func(i, j int) bool {
+		return sessions[i].UpdatedAt.After(sessions[j].UpdatedAt)
+	})
+	latest := sessions[0]
+	return &webRecoverySession{
+		ID:           latest.ID,
+		Title:        latest.Title,
+		MessageCount: latest.MessageCount,
+		UpdatedAt:    latest.UpdatedAt.Unix(),
+	}
+}
+
+func (s *webServer) interruptedRecoveryRuns() []webRecoveryRun {
+	if s == nil || s.app == nil || s.app.DB == nil {
+		return []webRecoveryRun{}
+	}
+	sessions, err := s.app.DB.ListSessions()
+	if err != nil {
+		return []webRecoveryRun{}
+	}
+	sort.SliceStable(sessions, func(i, j int) bool {
+		return sessions[i].UpdatedAt.After(sessions[j].UpdatedAt)
+	})
+	if len(sessions) > 5 {
+		sessions = sessions[:5]
+	}
+	var out []webRecoveryRun
+	for _, session := range sessions {
+		events, err := s.app.DB.ListSessionEvents(session.ID, types.SessionEventFilter{Limit: 120})
+		if err != nil {
+			continue
+		}
+		for _, run := range interruptedRunsFromSessionEvents(session.ID, events) {
+			out = append(out, run)
+			if len(out) >= 5 {
+				return out
+			}
+		}
+	}
+	return out
+}
+
+func interruptedRunsFromSessionEvents(sessionID string, events []types.SessionEvent) []webRecoveryRun {
+	type runState struct {
+		runID     string
+		status    string
+		summary   string
+		updatedAt int64
+		reported  bool
+	}
+	byRun := map[string]*runState{}
+	order := []string{}
+	for _, evt := range events {
+		data, _ := evt.Data.(map[string]any)
+		runID := eventRunID(evt, data)
+		if runID == "" {
+			continue
+		}
+		if _, ok := byRun[runID]; !ok {
+			byRun[runID] = &runState{runID: runID}
+			order = append(order, runID)
+		}
+		state := byRun[runID]
+		switch evt.Type {
+		case types.SessionEventTaskRun:
+			if status, _ := data["status"].(string); status != "" {
+				state.status = status
+			}
+			if summary, _ := data["summary"].(string); summary != "" {
+				state.summary = truncateForWebEvent(webRuntimeLogMessage(summary), 220)
+			}
+			if !evt.CreatedAt.IsZero() {
+				state.updatedAt = evt.CreatedAt.Unix()
+			}
+		case types.SessionEventRunReport:
+			state.reported = true
+		}
+	}
+	var out []webRecoveryRun
+	for i := len(order) - 1; i >= 0; i-- {
+		state := byRun[order[i]]
+		if state == nil || state.reported || !isInterruptedRunStatus(state.status) {
+			continue
+		}
+		out = append(out, webRecoveryRun{
+			SessionID: sessionID,
+			RunID:     state.runID,
+			Status:    state.status,
+			Summary:   state.summary,
+			UpdatedAt: state.updatedAt,
+		})
+	}
+	return out
+}
+
+func eventRunID(evt types.SessionEvent, data map[string]any) string {
+	if data != nil {
+		if runID, _ := data["run_id"].(string); strings.TrimSpace(runID) != "" {
+			return strings.TrimSpace(runID)
+		}
+	}
+	return strings.TrimSpace(evt.ThreadID)
+}
+
+func isInterruptedRunStatus(status string) bool {
+	switch strings.ToLower(strings.TrimSpace(status)) {
+	case "planning", "executing", "validating", "retrying", "running", "pending":
+		return true
+	default:
+		return false
+	}
+}
+
+func recoveryGoalsFrom(goals []commands.GoalInfo) []webRecoveryGoal {
+	out := []webRecoveryGoal{}
+	for _, g := range goals {
+		switch strings.ToLower(strings.TrimSpace(g.Status)) {
+		case "active", "paused", "running":
+			out = append(out, webRecoveryGoal{
+				ID:          g.ID,
+				SessionID:   g.SessionID,
+				Description: truncateForWebEvent(webRuntimeLogMessage(g.Description), 220),
+				Status:      g.Status,
+			})
+		}
+		if len(out) >= 5 {
+			return out
+		}
+	}
+	return out
+}
+
+func (s *webServer) recoveryAutomation() webRecoveryAutomation {
+	var out webRecoveryAutomation
+	if s == nil || s.app == nil || s.app.AutomationStore == nil {
+		return out
+	}
+	items, err := s.app.AutomationStore.List()
+	if err != nil {
+		return out
+	}
+	for _, item := range items {
+		if item.Enabled {
+			out.Enabled++
+		}
+		if item.LastRunAt != "" && item.LastRunAt > out.LastRunAt {
+			out.LastRunAt = item.LastRunAt
+			out.LastRunError = truncateForWebEvent(webRuntimeLogMessage(item.LastRunErr), 220)
+		}
+	}
+	return out
+}
+
+func isServerClosed(err error) bool {
+	return errors.Is(err, os.ErrClosed) || strings.Contains(strings.ToLower(err.Error()), "server closed")
+}

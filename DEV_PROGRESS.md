@@ -6,9 +6,9 @@
 - 当前阶段：v1.1.0 已完成本地 tag，后续主线切换为个人使用优化打磨。
 - 最新发布标记：`v1.1.0` 指向 `ea9597c chore: prepare v1.1.0 release notes`。
 - 当前记录锚点：`v1.1.0` tag；最新提交以 `git log --oneline -n 1` 为准。
-- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，以及个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3 第一版。
-- 当前剩余：进入个人使用优化第二轮后续，继续打磨崩溃重启恢复或本地维护命令。
-- 下一步建议：推进 P1-2 崩溃和重启恢复；作用是减少本地 Web 长期运行时因中断或重启导致的状态丢失。
+- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，以及个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2 第一版。
+- 当前剩余：进入个人使用优化第二轮后续，继续打磨本机配置体检或本地维护命令。
+- 下一步建议：推进 P1-3 本机配置体检；作用是启动后直接知道 Go、Node、git、gh、Provider 环境变量和本地能力缺什么，减少排障时间。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -231,6 +231,30 @@
 
 #### Secret handling
 - 本轮只调整记忆动作、UI 控制和脱敏测试夹具；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-01 - 个人使用第二轮 P1-2 崩溃和重启恢复第一版
+#### Completed
+- `/api/status` 新增 `recovery_summary`，汇总最近会话、疑似中断运行、可恢复 Goal、automation 状态和 Web 运行标记。
+- Web 启动时写入 `.alaric/runtime/web_state.json` 运行标记，正常关闭会记录 clean shutdown；下次启动可识别上次异常退出时间。
+- 中断运行识别复用既有 `session_events` 中的 `task.run` / `run.report`，只扫描最近少量会话和事件，避免 Health 轮询放大 SQLite 读写竞争。
+- Health 面板新增“恢复状态”块，展示中断运行数、可恢复 Goal 数、启用自动任务数、最近会话、上次异常退出和最近中断 run。
+- 更新 `docs/PERSONAL_USE_OPTIMIZATION_PLAN.md`，标记 P1-2 第一版完成。
+
+#### Verification
+- `go test -count=1 ./internal/app -run TestHandleStatusIncludesRecoverySummary` — PASS。
+- `go test -count=1 ./internal/app -run "TestHandleStatus|TestHandleStatusIncludesRecoverySummary|TestHandleStatusMemoryWritesExplicitGroup"` — PASS。
+- `go test -count=1 ./internal/app` — PASS；首次复跑暴露既有 SQLite 写入锁竞争偶发失败，收窄恢复扫描后复跑通过。
+- `npm run lint` — PASS。
+- `npm run build` — PASS；仍有既有 Monaco chunk 体积提示。
+- `git diff --check` — PASS。
+
+#### Current position
+- 个人使用优化第二轮已完成 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3 和 P1-2 第一版。
+- 当前没有本轮已规划但未完成的代码任务。
+- 下一步建议推进 P1-3 本机配置体检；作用是启动后直接看到 Go、Node、npm、git、gh、Provider 环境变量和本地能力缺口，减少每次排障成本。
+
+#### Secret handling
+- 本轮只记录状态摘要、会话/run/Goal ID、状态和脱敏摘要；不暴露本地数据目录、真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-05-31 - v1.0.0 发布后进度校准
 #### Completed

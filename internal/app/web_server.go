@@ -112,7 +112,10 @@ func (s *webServer) registerRoutes(mux *http.ServeMux) {
 }
 
 func RunWeb(ctx context.Context, a *App, cfg *config.Config) error {
-	handler := NewTestHandler(a, cfg)
+	srv := newWebServer(a, cfg)
+	handler := traceRequests(rateLimitRequests(checkAPIToken(securityHeaders(compressMiddleware(srv.routes())))))
+	stopRuntimeState := startWebRuntimeState(ctx, cfg)
+	defer stopRuntimeState()
 
 	addr := webListenAddr()
 	fmt.Printf("Alaric Web: %s\n", webDisplayURL(addr))
@@ -131,7 +134,10 @@ func RunWeb(ctx context.Context, a *App, cfg *config.Config) error {
 		server.Close()
 	})
 
-	return server.ListenAndServe()
+	if err := server.ListenAndServe(); err != nil && !isServerClosed(err) {
+		return err
+	}
+	return nil
 }
 
 func webListenAddr() string {

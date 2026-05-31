@@ -128,6 +128,7 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 		Vision          types.VisionCapabilities      `json:"vision"`
 		Desktop         desktop.Capabilities          `json:"desktop"`
 		SessionStats    *webSessionRuntimeStats       `json:"session_stats,omitempty"`
+		RecoverySummary webRecoverySummary            `json:"recovery_summary"`
 	}
 
 	out := statusInfo{
@@ -157,6 +158,7 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 		History:         webHistorySummary{TestRuns: []webHistoryTestRun{}, Diagnostics: []webHistoryDiagnostic{}},
 		Vision:          webVisionCapabilities(s.cfg),
 		Desktop:         webDesktopCapabilities(),
+		RecoverySummary: s.recoverySummary(),
 	}
 	if s.cfg != nil {
 		out.ModelRuntime = modelRuntimeSummaryForConfig(s.cfg)

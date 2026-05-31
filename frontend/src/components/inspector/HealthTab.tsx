@@ -1,11 +1,11 @@
 import { useMemo } from 'react'
-import { Activity, AlertCircle, AlertTriangle, DollarSign, GitBranch } from 'lucide-react'
+import { Activity, AlertCircle, AlertTriangle, DollarSign, GitBranch, RotateCcw } from 'lucide-react'
 import Skeleton from '../common/Skeleton'
 import ReleaseChecklistPanel from './release/ReleaseChecklistPanel'
 import DesktopPanel from './DesktopStatus'
 import HealthOverview from './HealthOverview'
 import VisionPanel from './VisionStatus'
-import { EmptyState, Section, StatCard } from './healthCommon'
+import { EmptyState, KeyValue, Section, StatCard } from './healthCommon'
 import { useHealthStatus } from './useHealthStatus'
 import { buildHealthSummary, buildReleaseSummary, gitDirtyCount, gitStagedCount, gitUntrackedCount } from './healthUtils'
 import { useTranslation } from '../../i18n'
@@ -28,6 +28,7 @@ export default function HealthTab() {
   const modelRuntime = data?.model_runtime
   const vision = data?.vision
   const desktop = data?.desktop
+  const recovery = data?.recovery_summary
   const releaseSummary = useMemo(() => buildReleaseSummary(releaseRuns, t), [releaseRuns, t])
   const healthSummary = useMemo(() => buildHealthSummary(data, releaseSummary, t), [data, releaseSummary, t])
 
@@ -43,6 +44,45 @@ export default function HealthTab() {
         stats={stats}
         release={releaseSummary}
       />
+
+      {recovery && (
+        <Section title={t('health.recovery')} icon={<RotateCcw size={12} />}>
+          <div className="rounded p-2 space-y-2" style={{ background: 'var(--bg3)' }}>
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="font-medium" style={{ color: recovery.status === 'attention' ? 'var(--orange)' : 'var(--text)' }}>
+                  {recovery.summary || t('health.recoveryReady')}
+                </div>
+                <div className="mt-0.5" style={{ color: 'var(--text2)', fontSize: 11 }}>{recovery.next_action}</div>
+              </div>
+              <span className="shrink-0" style={{ color: recovery.status === 'attention' ? 'var(--orange)' : 'var(--green)', fontSize: 11 }}>
+                {recovery.status}
+              </span>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <StatCard label={t('health.recoveryRuns')} value={recovery.interrupted_runs?.length || 0} color={recovery.interrupted_runs?.length ? 'var(--orange)' : 'var(--green)'} />
+              <StatCard label={t('health.recoveryGoals')} value={recovery.resumable_goals?.length || 0} color={recovery.resumable_goals?.length ? 'var(--accent)' : 'var(--green)'} />
+              <StatCard label={t('health.recoveryAutomations')} value={recovery.automation?.enabled || 0} color="var(--text2)" />
+            </div>
+            {recovery.latest_session && (
+              <KeyValue
+                label={t('health.recoveryLatestSession')}
+                value={`${recovery.latest_session.title || recovery.latest_session.id} · ${recovery.latest_session.message_count}`}
+              />
+            )}
+            {recovery.last_abnormal_exit_at ? (
+              <KeyValue label={t('health.recoveryLastAbnormalExit')} value={formatTime(recovery.last_abnormal_exit_at)} valueColor="var(--orange)" />
+            ) : null}
+            {recovery.interrupted_runs?.[0] && (
+              <KeyValue
+                label={t('health.recoveryInterruptedRun')}
+                value={`${recovery.interrupted_runs[0].status} · ${recovery.interrupted_runs[0].run_id}`}
+                valueColor="var(--orange)"
+              />
+            )}
+          </div>
+        </Section>
+      )}
 
       <Section title={t('health.lspDiagnostics')} icon={<AlertCircle size={12} />}>
         {lsp ? (
@@ -123,4 +163,9 @@ export default function HealthTab() {
 
 function template(value: string, replacements: Record<string, string>) {
   return Object.entries(replacements).reduce((text, [key, replacement]) => text.replace(`{${key}}`, replacement), value)
+}
+
+function formatTime(value: number) {
+  if (!value) return '—'
+  return new Date(value * 1000).toLocaleString()
 }

@@ -7,7 +7,22 @@ export interface HealthData {
   model_runtime?: ModelRuntimeStatus
   vision?: VisionStatus
   desktop?: DesktopStatus
+  recovery_summary?: RecoverySummary
   diagnostics?: Array<{ file: string; line: number; column: number; severity: string; message: string }>
+}
+
+export interface RecoverySummary {
+  status: string
+  summary: string
+  next_action: string
+  started_at?: number
+  last_seen_at?: number
+  last_clean_shutdown_at?: number
+  last_abnormal_exit_at?: number
+  latest_session?: { id: string; title: string; message_count: number; updated_at: number }
+  interrupted_runs: Array<{ session_id: string; run_id: string; status: string; summary?: string; updated_at?: number }>
+  resumable_goals: Array<{ id: string; session_id?: string; description: string; status: string }>
+  automation: { enabled: number; last_run_at?: string; last_run_error?: string }
 }
 
 export interface ModelRuntimeStatus {

@@ -665,6 +665,102 @@ func TestHandleStatusMemoryWritesExplicitGroup(t *testing.T) {
 	}
 }
 
+func TestHandleStatusIncludesRecoverySummary(t *testing.T) {
+	dataDir := t.TempDir()
+	database, err := db.Connect(dataDir)
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+	session, err := database.CreateSession(nil, "恢复测试", "")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	if _, err := database.AppendSessionEvent(&types.SessionEvent{
+		SessionID: session.ID,
+		ThreadID:  "run-interrupted",
+		Type:      types.SessionEventTaskRun,
+		Data: map[string]any{
+			"run_id":  "run-interrupted",
+			"status":  "executing",
+			"summary": "正在执行本地验证",
+		},
+	}); err != nil {
+		t.Fatalf("append interrupted run: %v", err)
+	}
+	if _, err := database.AppendSessionEvent(&types.SessionEvent{
+		SessionID: session.ID,
+		ThreadID:  "run-done",
+		Type:      types.SessionEventTaskRun,
+		Data:      map[string]any{"run_id": "run-done", "status": "done"},
+	}); err != nil {
+		t.Fatalf("append done run: %v", err)
+	}
+	if _, err := database.AppendSessionEvent(&types.SessionEvent{
+		SessionID: session.ID,
+		ThreadID:  "run-done",
+		Type:      types.SessionEventRunReport,
+		Data:      map[string]any{"run_id": "run-done", "status": "done"},
+	}); err != nil {
+		t.Fatalf("append done report: %v", err)
+	}
+
+	cfg := &config.Config{DataDir: dataDir, WorkingDir: t.TempDir()}
+	writeWebRuntimeState(webRuntimeStatePath(cfg), webRuntimeStateFile{
+		StartedAt:           100,
+		LastSeenAt:          120,
+		LastAbnormalExitAt:  90,
+		LastCleanShutdownAt: 80,
+	})
+	srv := &webServer{
+		app: &App{
+			DB:     database,
+			Config: cfg,
+			CommandServices: &commands.ServiceContext{GoalList: func() []commands.GoalInfo {
+				return []commands.GoalInfo{{
+					ID:          "goal-1",
+					SessionID:   session.ID,
+					Description: "继续未完成任务",
+					Status:      "paused",
+				}}
+			}},
+		},
+		cfg: cfg,
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/api/status", nil)
+	rr := httptest.NewRecorder()
+	srv.handleStatus(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+	var got struct {
+		Recovery webRecoverySummary `json:"recovery_summary"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode status: %v", err)
+	}
+	if got.Recovery.Status != "attention" {
+		t.Fatalf("expected attention recovery status, got %#v", got.Recovery)
+	}
+	if got.Recovery.LatestSession == nil || got.Recovery.LatestSession.ID != session.ID {
+		t.Fatalf("latest session missing: %#v", got.Recovery.LatestSession)
+	}
+	if got.Recovery.LastAbnormalExitAt != 90 {
+		t.Fatalf("last abnormal exit not preserved: %#v", got.Recovery)
+	}
+	if len(got.Recovery.InterruptedRuns) != 1 || got.Recovery.InterruptedRuns[0].RunID != "run-interrupted" {
+		t.Fatalf("unexpected interrupted runs: %#v", got.Recovery.InterruptedRuns)
+	}
+	if len(got.Recovery.ResumableGoals) != 1 || got.Recovery.ResumableGoals[0].ID != "goal-1" {
+		t.Fatalf("unexpected resumable goals: %#v", got.Recovery.ResumableGoals)
+	}
+	if strings.Contains(fmt.Sprintf("%#v", got.Recovery), dataDir) {
+		t.Fatalf("recovery summary should not expose local data dir: %#v", got.Recovery)
+	}
+}
+
 func TestWebCredentialSummaryForDeepSeekEnv(t *testing.T) {
 	t.Setenv("DEEPSEEK_API_KEY", "test")
 	cfg := &config.Config{

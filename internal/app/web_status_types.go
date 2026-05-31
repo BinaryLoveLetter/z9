@@ -75,3 +75,45 @@ type webRuntimeLogEntry struct {
 	Message string
 	At      time.Time
 }
+
+type webRecoverySummary struct {
+	Status              string                `json:"status"`
+	Summary             string                `json:"summary"`
+	NextAction          string                `json:"next_action"`
+	StartedAt           int64                 `json:"started_at,omitempty"`
+	LastSeenAt          int64                 `json:"last_seen_at,omitempty"`
+	LastCleanShutdownAt int64                 `json:"last_clean_shutdown_at,omitempty"`
+	LastAbnormalExitAt  int64                 `json:"last_abnormal_exit_at,omitempty"`
+	LatestSession       *webRecoverySession   `json:"latest_session,omitempty"`
+	InterruptedRuns     []webRecoveryRun      `json:"interrupted_runs"`
+	ResumableGoals      []webRecoveryGoal     `json:"resumable_goals"`
+	Automation          webRecoveryAutomation `json:"automation"`
+}
+
+type webRecoverySession struct {
+	ID           string `json:"id"`
+	Title        string `json:"title"`
+	MessageCount int32  `json:"message_count"`
+	UpdatedAt    int64  `json:"updated_at"`
+}
+
+type webRecoveryRun struct {
+	SessionID string `json:"session_id"`
+	RunID     string `json:"run_id"`
+	Status    string `json:"status"`
+	Summary   string `json:"summary,omitempty"`
+	UpdatedAt int64  `json:"updated_at,omitempty"`
+}
+
+type webRecoveryGoal struct {
+	ID          string `json:"id"`
+	SessionID   string `json:"session_id,omitempty"`
+	Description string `json:"description"`
+	Status      string `json:"status"`
+}
+
+type webRecoveryAutomation struct {
+	Enabled      int    `json:"enabled"`
+	LastRunAt    string `json:"last_run_at,omitempty"`
+	LastRunError string `json:"last_run_error,omitempty"`
+}
