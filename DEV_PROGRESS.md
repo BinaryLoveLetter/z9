@@ -6,9 +6,9 @@
 - 当前阶段：v1.1.0 已完成本地 tag，后续主线切换为个人使用优化打磨。
 - 最新发布标记：`v1.1.0` 指向 `ea9597c chore: prepare v1.1.0 release notes`。
 - 当前记录锚点：`v1.1.0` tag；最新提交以 `git log --oneline -n 1` 为准。
-- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，以及个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1、P5-3 第一版。
-- 当前剩余：进入个人使用优化第二轮后续，继续打磨维护审计导出和长跑观察。
-- 下一步建议：推进 P5-3 审计导出摘要增强；作用是把维护前后的影响范围和最近运行摘要导出成可复盘文件，方便长期使用后做本地检查。
+- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，以及个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1、P5-3 第一版和 P5-3 审计导出摘要增强。
+- 当前剩余：进入个人使用优化第二轮后续，继续做 P5-1 长跑观察和维护体验微调。
+- 下一步建议：推进 P5-1 长跑观察；作用是连续运行 4 小时后复核 uptime、内存和 goroutine 曲线，确认常驻进程没有异常增长。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -319,6 +319,26 @@
 
 #### Secret handling
 - 本轮只记录计数、事件类型名、数据库大小和是否压缩；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-01 - 个人使用第二轮 P5-3 审计导出摘要增强
+#### Completed
+- 维护执行后会写入一条安全的 `maintenance` chronicle 记录，只包含保留天数、删除计数、是否压缩和数据库大小数字。
+- `/api/audit/export` 新增 `maintenance_summary`，包含当前维护预览和最近维护记录。
+- 审计导出不暴露本地数据库路径，只保留低价值事件类型、可清理计数、大小和最近维护摘要。
+- 扩展审计导出测试，覆盖维护记录进入导出包、清理后预览归零，以及不泄露 `.alaric`、`alaric.db` 或密钥样例。
+- 更新 `docs/PERSONAL_USE_OPTIMIZATION_PLAN.md`，标记 P5-3 审计导出摘要增强完成。
+
+#### Verification
+- `go test -count=1 ./internal/db -run Maintenance` — PASS。
+- `go test -count=1 ./internal/app -run "TestHandleAuditExportIncludesMaintenanceSummary|TestHandleAuditExportReturnsRunAuditPackage|TestWebAuditExportFromEventsBuildsSafeSchema"` — PASS。
+
+#### Current position
+- 个人使用优化第二轮已完成 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1、P5-3 第一版和 P5-3 审计导出摘要增强。
+- 当前没有本轮已规划但未完成的代码任务。
+- 下一步建议推进 P5-1 长跑观察；作用是连续运行 4 小时后复核 uptime、内存和 goroutine 曲线，确认常驻进程没有异常增长。
+
+#### Secret handling
+- 本轮只导出维护计数、事件类型名和数据库大小数字；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-05-31 - v1.0.0 发布后进度校准
 #### Completed

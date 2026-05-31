@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/alaric-ai/alaric/internal/db"
 	"github.com/alaric-ai/alaric/internal/types"
 	"github.com/alaric-ai/alaric/internal/vault"
 )
@@ -24,6 +25,7 @@ type webAuditExport struct {
 	GeneratedAtMs      int64                   `json:"generated_at_ms"`
 	Summary            webAuditSummary         `json:"summary"`
 	DeliverySummary    webAuditDeliverySummary `json:"delivery_summary,omitempty"`
+	MaintenanceSummary webAuditMaintenance     `json:"maintenance_summary,omitempty"`
 	TaskRun            []webAuditTaskRun       `json:"task_run"`
 	FinalReport        map[string]any          `json:"final_report,omitempty"`
 	Timeline           []map[string]any        `json:"timeline,omitempty"`
@@ -72,6 +74,12 @@ type webAuditTaskRun struct {
 	TimestampMs int64  `json:"timestamp_ms,omitempty"`
 }
 
+type webAuditMaintenance struct {
+	Available bool             `json:"available"`
+	Preview   map[string]any   `json:"preview,omitempty"`
+	Recent    []map[string]any `json:"recent,omitempty"`
+}
+
 type webAuditSecurity struct {
 	Redacted              bool     `json:"redacted"`
 	RawToolOutputIncluded bool     `json:"raw_tool_output_included"`
@@ -107,11 +115,49 @@ func (s *webServer) handleAuditExport(w http.ResponseWriter, r *http.Request) {
 		events = []types.SessionEvent{}
 	}
 	export := webAuditExportFromEvents(sessionID, runID, events)
+	export.MaintenanceSummary = s.webAuditMaintenanceSummary()
 	webJSON(w, http.StatusOK, map[string]any{
 		"ok":     true,
 		"export": export,
 		"count":  len(events),
 	})
+}
+
+func (s *webServer) webAuditMaintenanceSummary() webAuditMaintenance {
+	out := webAuditMaintenance{Available: false, Recent: []map[string]any{}}
+	if s == nil || s.app == nil || s.app.DB == nil {
+		return out
+	}
+	out.Available = true
+	if preview, err := s.app.DB.MaintenancePreview(db.MaintenanceOptions{}); err == nil {
+		out.Preview = map[string]any{
+			"retention_days":            preview.RetentionDays,
+			"cutoff_unix":               preview.CutoffUnix,
+			"low_value_event_types":     append([]string(nil), preview.LowValueEventTypes...),
+			"old_low_value_events":      preview.OldLowValueEvents,
+			"old_low_importance_memory": preview.OldLowImportanceMemory,
+			"size_before_bytes":         preview.SizeBeforeBytes,
+			"vacuum_available":          true,
+		}
+	}
+	if entries, err := s.app.DB.GetChronicle("maintenance", 5); err == nil {
+		for _, entry := range entries {
+			item := map[string]any{}
+			if content, ok := entry["content"].(string); ok {
+				item["summary"] = webAuditSafeString(content, 220)
+			}
+			if createdAt, ok := webFinalReportInt64(entry["created_at"]); ok {
+				item["created_at"] = createdAt
+			}
+			if importance, ok := webFinalReportInt(entry["importance"]); ok {
+				item["importance"] = importance
+			}
+			if len(item) > 0 {
+				out.Recent = append(out.Recent, item)
+			}
+		}
+	}
+	return out
 }
 
 func webAuditExportFromEvents(sessionID, runID string, events []types.SessionEvent) webAuditExport {

@@ -83,6 +83,20 @@ func (db *DB) RunMaintenance(opts MaintenanceOptions) (MaintenanceSummary, error
 			summary.SizeAfterBytes = size
 		}
 	}
+	_ = db.WriteChronicle(
+		fmt.Sprintf(
+			"retention_days=%d deleted_events=%d deleted_memory=%d vacuumed=%t size_before_bytes=%d size_after_bytes=%d",
+			summary.RetentionDays,
+			summary.DeletedEvents,
+			summary.DeletedMemory,
+			summary.Vacuumed,
+			summary.SizeBeforeBytes,
+			summary.SizeAfterBytes,
+		),
+		"maintenance",
+		"system",
+		2,
+	)
 	return summary, nil
 }
 

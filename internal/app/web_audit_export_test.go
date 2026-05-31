@@ -677,6 +677,75 @@ func TestHandleAuditExportNoDB(t *testing.T) {
 	}
 }
 
+func TestHandleAuditExportIncludesMaintenanceSummary(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+	auditSession, err := database.CreateSession(nil, "audit-maintenance", "")
+	if err != nil {
+		t.Fatalf("create audit session: %v", err)
+	}
+	if _, err := database.AppendSessionEvent(&types.SessionEvent{
+		SessionID: auditSession.ID,
+		ThreadID:  "run-1",
+		Type:      types.SessionEventRunReport,
+		Data:      map[string]any{"status": "done", "summary": "finished"},
+	}); err != nil {
+		t.Fatalf("append report: %v", err)
+	}
+	staleSession, err := database.CreateSession(nil, "stale", "")
+	if err != nil {
+		t.Fatalf("create stale session: %v", err)
+	}
+	if _, err := database.AppendSessionEvent(&types.SessionEvent{
+		SessionID: staleSession.ID,
+		Type:      types.SessionEventAgentToolResult,
+		Data:      map[string]any{"summary": "old low value"},
+		CreatedAt: time.Now().Add(-40 * 24 * time.Hour),
+	}); err != nil {
+		t.Fatalf("append stale event: %v", err)
+	}
+	if _, err := database.RunMaintenance(db.MaintenanceOptions{RetentionDays: 30}); err != nil {
+		t.Fatalf("run maintenance: %v", err)
+	}
+
+	srv := &webServer{app: &App{DB: database}}
+	req := httptest.NewRequest(http.MethodGet, "/api/audit/export?session_id="+auditSession.ID+"&run_id=run-1", nil)
+	rr := httptest.NewRecorder()
+	srv.handleAuditExport(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("status = %d body=%s", rr.Code, rr.Body.String())
+	}
+	var got struct {
+		OK     bool           `json:"ok"`
+		Export webAuditExport `json:"export"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if !got.OK || !got.Export.MaintenanceSummary.Available {
+		t.Fatalf("maintenance summary missing: %#v", got.Export.MaintenanceSummary)
+	}
+	if n, ok := webFinalReportInt64(got.Export.MaintenanceSummary.Preview["old_low_value_events"]); !ok || n != 0 {
+		t.Fatalf("maintenance preview should reflect post-cleanup state: %#v", got.Export.MaintenanceSummary.Preview)
+	}
+	if len(got.Export.MaintenanceSummary.Recent) == 0 || !strings.Contains(fmt.Sprint(got.Export.MaintenanceSummary.Recent[0]["summary"]), "deleted_events=1") {
+		t.Fatalf("recent maintenance result missing: %#v", got.Export.MaintenanceSummary.Recent)
+	}
+	encoded, err := json.Marshal(got)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	text := string(encoded)
+	for _, unsafe := range []string{"alaric.db", ".alaric", "SECRET_VALUE_FOR_TEST"} {
+		if strings.Contains(text, unsafe) {
+			t.Fatalf("maintenance audit leaked unsafe value %q: %s", unsafe, text)
+		}
+	}
+}
+
 func TestHandleAuditExportReturnsRunAuditPackage(t *testing.T) {
 	database, err := db.Connect(t.TempDir())
 	if err != nil {
