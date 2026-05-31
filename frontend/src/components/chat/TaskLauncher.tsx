@@ -2,7 +2,7 @@ import { BookOpen, ClipboardCheck, FileSearch, FlaskConical, GitPullRequest, Wre
 import { useChatStore } from '../../store/chatStore'
 import { useTranslation, type TranslationKey } from '../../i18n'
 
-const templates = [
+export const taskLauncherTemplates = [
   { icon: GitPullRequest, labelKey: 'task.continue', promptKey: 'task.prompt.continue', descKey: 'task.desc.continue' },
   { icon: ClipboardCheck, labelKey: 'task.fixValidation', promptKey: 'task.prompt.fixValidation', descKey: 'task.desc.fixValidation' },
   { icon: FlaskConical, labelKey: 'task.addTests', promptKey: 'task.prompt.addTests', descKey: 'task.desc.addTests' },
@@ -24,7 +24,7 @@ export default function TaskLauncher() {
         {t('task.launcherHint')}
       </div>
       <div className="grid w-full max-w-xl grid-cols-2 gap-2 sm:grid-cols-3">
-        {templates.map(({ icon: Icon, labelKey, promptKey, descKey }) => (
+        {taskLauncherTemplates.map(({ icon: Icon, labelKey, promptKey, descKey }) => (
           <button
             key={labelKey}
             onClick={() => { setInput(t(promptKey)); document.dispatchEvent(new CustomEvent('alaric-focus-input')) }}
