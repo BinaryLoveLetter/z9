@@ -82,10 +82,10 @@ export default function AchievementNotification() {
             {t('achievement.unlocked')}
           </div>
           <div className="text-sm font-bold mt-0.5" style={{ color: 'var(--text)' }}>
-            {ach.icon} {t(ach.titleKey as any)}
+            {ach.icon} {t(ach.titleKey)}
           </div>
           <div className="text-xs mt-0.5" style={{ color: 'var(--text2)' }}>
-            {t(ach.descKey as any)}
+            {t(ach.descKey)}
           </div>
         </div>
 

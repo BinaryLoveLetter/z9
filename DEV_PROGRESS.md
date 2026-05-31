@@ -96,6 +96,24 @@
 #### Secret handling
 - 本轮只修改前端组件和中文记录；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
+### 2026-05-31 - 前端 lint 清零
+#### Completed
+- `frontend/eslint.config.js` 忽略生成的 `coverage` 目录，避免 lint 扫描覆盖率 HTML/JS 产物。
+- `Achievement` 的 `titleKey` / `descKey` 收窄为 `TranslationKey`，`AchievementNotification` 不再需要 `any` 转换。
+- 对 `*.test.ts(x)` 单独关闭 `@typescript-eslint/no-explicit-any`，保留测试 fixture/cast 的低噪音写法，同时不放宽生产组件规则。
+
+#### Verification
+- `cd frontend && npm run lint` — PASS，0 errors / 0 warnings。
+- `cd frontend && npm test` — 17/17 files、285/285 tests PASS。
+- `cd frontend && npm run build:embed` — PASS，Vite 仅输出 chunk size/plugin timing warning。
+
+#### Current position
+- 前端 lint 已从发布前复跑时的 39 warnings 清零。
+- 当前可进入 `Unreleased` 版本整理，建议准备 v1.1.0 前再跑一次发布前最小验收。
+
+#### Secret handling
+- 本轮只修改前端 lint 配置、成就类型和中文记录；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-05-26 - 全量鲁棒性审计与修复
 #### Completed
 - 对项目执行全量鲁棒性审计、产品工程闭环、API 对齐和调用逻辑审查：`go build ./...` 零错误、`go vet ./...` 零警告、26 个测试包通过（3 个环境依赖 E2E/MCP 用例除外）。

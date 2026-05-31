@@ -1,10 +1,11 @@
 import { create } from 'zustand'
 import { readJSON, readJSONArray, writeJSON } from '../utils/storage'
+import type { TranslationKey } from '../i18n'
 
 export interface Achievement {
   id: string
-  titleKey: string  // i18n translation key for title
-  descKey: string   // i18n translation key for description
+  titleKey: TranslationKey  // i18n translation key for title
+  descKey: TranslationKey   // i18n translation key for description
   icon: string // emoji
   unlockedAt?: number
   condition: (stats: AchievementStats) => boolean
