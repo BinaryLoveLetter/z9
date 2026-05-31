@@ -6,9 +6,9 @@
 - 当前阶段：v1.1.0 已完成本地 tag，后续主线切换为个人使用优化打磨。
 - 最新发布标记：`v1.1.0` 指向 `ea9597c chore: prepare v1.1.0 release notes`。
 - 当前记录锚点：`v1.1.0` tag；最新提交以 `git log --oneline -n 1` 为准。
-- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1、P5-3 第一版、P5-3 审计导出摘要增强、P5-1 趋势采样第一版、P5-1 长跑观察脚本第一版、P5-3 维护确认交互微调，以及执行层工具结果顺序稳定性修复。
+- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1、P5-3 第一版、P5-3 审计导出摘要增强、P5-1 趋势采样第一版、P5-1 长跑观察脚本第一版、P5-3 维护确认交互微调，以及执行层工具结果顺序稳定性和中断状态污染修复。
 - 当前剩余：个人使用优化第三轮 R3-1 到 R3-5 已完成第一版；第四轮 R4-1 到 R4-5 已完成第一版，当前没有本轮已规划但未完成的代码任务。
-- 下一步建议：继续做执行层回放与中断恢复体检；作用是确认任务被中断、重启或部分失败时，状态、事件和最终报告仍能稳定对齐。
+- 下一步建议：继续做执行层失败事件归因体检；作用是确认工具执行错误、panic、权限拒绝和用户中断在事件、摘要和最终报告中都有可追踪原因。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -20,6 +20,27 @@
 - 阶段五：internal/tui/tui.go 拆分，已完成。
 - 阶段六：internal/goal/goal.go、internal/config/config.go、前端 HealthTab 拆分，已完成。
 - 阶段七：进度文档归档，已完成。
+
+### 2026-06-01 - 执行层中断状态污染修复
+#### Completed
+- 修复 `StreamingExecutor.Interrupt` 后 pending 计数可能被迟到 goroutine 再次递减的问题，避免中断后执行器内部状态被污染。
+- 中断后的工具迟到返回或 panic 恢复结果不再覆盖已记录的 `interrupted` 结果。
+- 移除单一 `interrupted` 状态位，改为以 `pending` map 判断任务是否仍属于当前执行窗口，避免一次中断影响后续新任务。
+- 新增回归测试，覆盖中断结果不被迟到返回覆盖，并确认同一个 executor 后续还能正常执行新任务。
+
+#### Verification
+- `go test -count=1 ./internal/executor ./internal/harness`
+- `git diff --check`
+- `.\scripts\pre-commit-local.ps1`
+- 本地预检包含敏感信息扫描，未发现真实 API key、token、cookie、Bearer value、密码或 private value。
+
+#### Current position
+- 执行层已完成中断恢复稳定性补强：工具中断不会把 pending 计数打成异常状态，也不会让迟到结果覆盖中断事实。
+- 当前没有本轮已规划但未完成的代码任务。
+- 下一步建议继续做执行层失败事件归因体检；作用是确认工具执行错误、panic、权限拒绝和用户中断在事件、摘要和最终报告中都有可追踪原因。
+
+#### Secret handling
+- 本轮只处理工具调用 ID、执行状态和错误类型；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-06-01 - 执行层工具结果顺序稳定性修复
 #### Completed

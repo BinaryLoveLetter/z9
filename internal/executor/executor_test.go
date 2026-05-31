@@ -2,6 +2,7 @@ package executor
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -22,6 +23,24 @@ func (m mockTool) CheckPermissions(input map[string]any, ctx types.ToolContext) 
 }
 func (m mockTool) Execute(ctx context.Context, input map[string]any, tc types.ToolContext) (types.ToolResult, error) {
 	return types.ToolResult{Content: "ok"}, nil
+}
+
+type blockingTool struct {
+	name string
+	done chan struct{}
+}
+
+func (m blockingTool) Info() tools.ToolDef {
+	return tools.ToolDef{Name: m.name, IsConcurrencySafe: true}
+}
+func (m blockingTool) ValidateInput(input map[string]any) error { return nil }
+func (m blockingTool) CheckPermissions(input map[string]any, ctx types.ToolContext) types.PermissionDecision {
+	return types.PermissionDecision{Behavior: "allow"}
+}
+func (m blockingTool) Execute(ctx context.Context, input map[string]any, tc types.ToolContext) (types.ToolResult, error) {
+	<-ctx.Done()
+	close(m.done)
+	return types.ToolResult{Content: "late result"}, errors.New("late return after interrupt")
 }
 
 func TestNewStreamingExecutor(t *testing.T) {
@@ -92,6 +111,43 @@ func TestInterrupt(t *testing.T) {
 	}
 	if !e.HasCompleted() {
 		t.Fatal("interrupted tasks should appear in completed")
+	}
+}
+
+func TestInterruptKeepsInterruptedResultAndDoesNotPoisonNextTask(t *testing.T) {
+	e := NewStreamingExecutor()
+	done := make(chan struct{})
+
+	e.QueueTask(context.Background(), ToolTask{
+		Call:    types.ToolCall{ID: "block1", Input: json.RawMessage("{}")},
+		Tool:    blockingTool{name: "blocker", done: done},
+		Input:   map[string]any{},
+		Context: types.ToolContext{},
+	})
+
+	for i := 0; i < 50 && !e.HasPending(); i++ {
+		time.Sleep(time.Millisecond)
+	}
+	e.Interrupt()
+	<-done
+
+	results := e.WaitAll(context.Background())
+	if got := results["block1"].Result.Error; got != "interrupted" {
+		t.Fatalf("interrupted result was overwritten: %q", got)
+	}
+	if e.HasPending() {
+		t.Fatal("interrupted task should not leave pending state")
+	}
+
+	e.QueueTask(context.Background(), ToolTask{
+		Call:    types.ToolCall{ID: "next", Input: json.RawMessage("{}")},
+		Tool:    mockTool{name: "mock"},
+		Input:   map[string]any{},
+		Context: types.ToolContext{},
+	})
+	nextResults := e.WaitAll(context.Background())
+	if got := nextResults["next"].Result.Content; got != "ok" {
+		t.Fatalf("next task result = %q, want ok", got)
 	}
 }
 

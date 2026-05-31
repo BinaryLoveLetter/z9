@@ -40,7 +40,6 @@ type StreamingExecutor struct {
 	pending      map[string]context.CancelFunc
 	pendingCount int
 	done         chan struct{}
-	interrupted  bool
 }
 
 // NewStreamingExecutor 创建流式执行器
@@ -74,8 +73,10 @@ func (e *StreamingExecutor) QueueTask(ctx context.Context, task ToolTask) {
 	go func() {
 		defer func() {
 			e.mu.Lock()
-			delete(e.pending, task.Call.ID)
-			e.pendingCount--
+			if _, ok := e.pending[task.Call.ID]; ok {
+				delete(e.pending, task.Call.ID)
+				e.pendingCount--
+			}
 			e.mu.Unlock()
 			cancel()
 			// 通知等待者
@@ -85,9 +86,11 @@ func (e *StreamingExecutor) QueueTask(ctx context.Context, task ToolTask) {
 		// 执行工具（通过模板方法确保安全顺序）
 		defer safego.RecoverFunc("executor.tool_task", func(err error) {
 			e.mu.Lock()
-			e.completed[task.Call.ID] = &ToolTaskResult{
-				CallID: task.Call.ID,
-				Error:  err,
+			if _, stillPending := e.pending[task.Call.ID]; stillPending {
+				e.completed[task.Call.ID] = &ToolTaskResult{
+					CallID: task.Call.ID,
+					Error:  err,
+				}
 			}
 			e.mu.Unlock()
 		})
@@ -102,7 +105,9 @@ func (e *StreamingExecutor) QueueTask(ctx context.Context, task ToolTask) {
 		}
 
 		e.mu.Lock()
-		e.completed[task.Call.ID] = taskResult
+		if _, stillPending := e.pending[task.Call.ID]; stillPending {
+			e.completed[task.Call.ID] = taskResult
+		}
 		e.mu.Unlock()
 	}()
 }
@@ -183,11 +188,6 @@ func (e *StreamingExecutor) WaitAll(ctx context.Context) map[string]*ToolTaskRes
 func (e *StreamingExecutor) Interrupt() {
 	e.mu.Lock()
 	defer e.mu.Unlock()
-
-	if e.interrupted {
-		return // Already interrupted
-	}
-	e.interrupted = true
 
 	for id, cancel := range e.pending {
 		cancel()
