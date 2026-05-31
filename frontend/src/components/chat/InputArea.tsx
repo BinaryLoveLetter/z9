@@ -3,6 +3,7 @@ import { useChatStore, type ChatImageAttachment } from '../../store/chatStore'
 import { useTranslation } from '../../i18n'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import ContextHints from './ContextHints'
+import ContextQuickInsert from './ContextQuickInsert'
 import PermissionModeIndicator from './PermissionModeIndicator'
 import AutocompleteDropdown from './composer/AutocompleteDropdown'
 import ComposerInputBar from './composer/ComposerInputBar'
@@ -142,6 +143,7 @@ export default function InputArea() {
         onChange={(e) => handleFiles(e.target.files)}
       />
       <ContextHints />
+      <ContextQuickInsert />
       <PermissionModeIndicator />
       {acOpen && acItems.length > 0 && (
         <AutocompleteDropdown
