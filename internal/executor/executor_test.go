@@ -125,6 +125,60 @@ func TestBuildToolResultMessages(t *testing.T) {
 	}
 }
 
+func TestBuildToolResultMessagesForCallsPreservesCallOrder(t *testing.T) {
+	calls := []types.ToolCall{
+		{ID: "call_b"},
+		{ID: "call_a"},
+		{ID: "call_c"},
+	}
+	results := map[string]*ToolTaskResult{
+		"call_c": {CallID: "call_c", Result: types.ToolResult{Content: "third"}},
+		"call_a": {CallID: "call_a", Result: types.ToolResult{Content: "second"}},
+		"call_b": {CallID: "call_b", Result: types.ToolResult{Content: "first"}},
+	}
+
+	msgs := BuildToolResultMessagesForCalls(calls, results)
+	assertToolResultOrder(t, msgs, []string{"call_b", "call_a", "call_c"})
+}
+
+func TestOrderedToolTaskResultsForCallsAppendsOrphansDeterministically(t *testing.T) {
+	calls := []types.ToolCall{{ID: "call_b"}}
+	results := map[string]*ToolTaskResult{
+		"orphan_z": {CallID: "orphan_z", Result: types.ToolResult{Content: "z"}},
+		"call_b":   {CallID: "call_b", Result: types.ToolResult{Content: "b"}},
+		"orphan_a": {CallID: "orphan_a", Result: types.ToolResult{Content: "a"}},
+	}
+
+	ordered := OrderedToolTaskResultsForCalls(calls, results)
+	if len(ordered) != 3 {
+		t.Fatalf("expected 3 ordered results, got %d", len(ordered))
+	}
+	for i, want := range []string{"call_b", "orphan_a", "orphan_z"} {
+		if ordered[i].CallID != want {
+			t.Fatalf("ordered[%d] = %s, want %s", i, ordered[i].CallID, want)
+		}
+	}
+}
+
+func assertToolResultOrder(t *testing.T, msgs []types.Message, want []string) {
+	t.Helper()
+	if len(msgs) != len(want) {
+		t.Fatalf("expected %d messages, got %d", len(want), len(msgs))
+	}
+	for i, msg := range msgs {
+		if len(msg.Parts) != 1 {
+			t.Fatalf("message %d expected 1 part, got %d", i, len(msg.Parts))
+		}
+		tr, ok := msg.Parts[0].(types.ToolResult)
+		if !ok {
+			t.Fatalf("message %d part has type %T, want ToolResult", i, msg.Parts[0])
+		}
+		if tr.ToolCallID != want[i] {
+			t.Fatalf("message %d call ID = %s, want %s", i, tr.ToolCallID, want[i])
+		}
+	}
+}
+
 func TestParseToolInput(t *testing.T) {
 	input, err := ParseToolInput(types.ToolCall{ID: "1", Input: json.RawMessage("{}")})
 	if err != nil || len(input) != 0 {

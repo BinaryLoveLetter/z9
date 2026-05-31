@@ -109,7 +109,8 @@ func (h *Harness) processToolCalls(ctx context.Context, toolCalls []types.ToolCa
 	}
 	results := allResults
 
-	toolMsgs := executor.BuildToolResultMessages(results)
+	orderedResults := executor.OrderedToolTaskResultsForCalls(toolCalls, results)
+	toolMsgs := executor.BuildToolResultMessagesForCalls(toolCalls, results)
 	// 截断过长的工具输出，节省上下文
 	for i := range toolMsgs {
 		for j, part := range toolMsgs[i].Parts {
@@ -125,7 +126,7 @@ func (h *Harness) processToolCalls(ctx context.Context, toolCalls []types.ToolCa
 	h.mu.Unlock()
 
 	var desktopCircuitBreakerErr error
-	for _, r := range results {
+	for _, r := range orderedResults {
 		toolName := ""
 		content := r.Result.Content
 		for _, call := range toolCalls {

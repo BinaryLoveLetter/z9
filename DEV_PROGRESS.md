@@ -6,9 +6,9 @@
 - 当前阶段：v1.1.0 已完成本地 tag，后续主线切换为个人使用优化打磨。
 - 最新发布标记：`v1.1.0` 指向 `ea9597c chore: prepare v1.1.0 release notes`。
 - 当前记录锚点：`v1.1.0` tag；最新提交以 `git log --oneline -n 1` 为准。
-- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，以及个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1、P5-3 第一版、P5-3 审计导出摘要增强、P5-1 趋势采样第一版、P5-1 长跑观察脚本第一版和 P5-3 维护确认交互微调。
+- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1、P5-3 第一版、P5-3 审计导出摘要增强、P5-1 趋势采样第一版、P5-1 长跑观察脚本第一版、P5-3 维护确认交互微调，以及执行层工具结果顺序稳定性修复。
 - 当前剩余：个人使用优化第三轮 R3-1 到 R3-5 已完成第一版；第四轮 R4-1 到 R4-5 已完成第一版，当前没有本轮已规划但未完成的代码任务。
-- 下一步建议：执行一次真实个人周检；作用是用 `docs/PERSONAL_WEEKLY_CHECKLIST.md` 验证第四轮链路是否顺手，并把结果写回 `DEV_PROGRESS.md`。
+- 下一步建议：继续做执行层回放与中断恢复体检；作用是确认任务被中断、重启或部分失败时，状态、事件和最终报告仍能稳定对齐。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -20,6 +20,28 @@
 - 阶段五：internal/tui/tui.go 拆分，已完成。
 - 阶段六：internal/goal/goal.go、internal/config/config.go、前端 HealthTab 拆分，已完成。
 - 阶段七：进度文档归档，已完成。
+
+### 2026-06-01 - 执行层工具结果顺序稳定性修复
+#### Completed
+- `executor` 新增按原始 `ToolCall` 顺序构造工具结果消息的入口，避免从 `map` 直接遍历导致消息顺序不稳定。
+- 新增 `OrderedToolTaskResultsForCalls`，按调用顺序返回结果，并把意外孤儿结果按 `call_id` 排序追加，保留兼容兜底。
+- `harness.processToolCalls` 改为使用有序结果生成 tool messages，并按同一顺序发送 `EventToolResult` 和 session event。
+- 保留旧 `BuildToolResultMessages` 入口，但内部改为稳定排序，避免其它调用点继续受 Go map 随机顺序影响。
+- 新增执行器单元测试，覆盖工具结果按调用顺序输出，以及孤儿结果按 ID 稳定追加。
+
+#### Verification
+- `go test -count=1 ./internal/executor ./internal/harness`
+- `git diff --check`
+- `.\scripts\pre-commit-local.ps1`
+- 本地预检包含敏感信息扫描，未发现真实 API key、token、cookie、Bearer value、密码或 private value。
+
+#### Current position
+- 执行层已完成一处低风险稳定性优化：工具结果消息、UI 事件和 session event 的顺序与模型发起的 tool call 顺序对齐，更利于回放、调试和测试稳定性。
+- 当前没有本轮已规划但未完成的代码任务。
+- 下一步建议继续做执行层回放与中断恢复体检；作用是确认任务被中断、重启或部分失败时，状态、事件和最终报告仍能稳定对齐。
+
+#### Secret handling
+- 本轮只处理工具调用 ID、工具结果内容和执行事件顺序；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-06-01 - 个人使用优化打磨方案
 #### Completed

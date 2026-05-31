@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"sort"
 	"sync"
 
 	"github.com/alaric-ai/alaric/internal/safego"
@@ -226,6 +227,42 @@ func (e *StreamingExecutor) HasCompleted() bool {
 
 // BuildToolResultMessages 将执行结果转换为 ToolResult 消息
 func BuildToolResultMessages(results map[string]*ToolTaskResult) []types.Message {
+	return buildToolResultMessages(OrderedToolTaskResultsForCalls(nil, results))
+}
+
+// BuildToolResultMessagesForCalls keeps tool results aligned with the original tool call order.
+func BuildToolResultMessagesForCalls(calls []types.ToolCall, results map[string]*ToolTaskResult) []types.Message {
+	return buildToolResultMessages(OrderedToolTaskResultsForCalls(calls, results))
+}
+
+// OrderedToolTaskResultsForCalls returns results in call order and appends orphan results deterministically.
+func OrderedToolTaskResultsForCalls(calls []types.ToolCall, results map[string]*ToolTaskResult) []*ToolTaskResult {
+	ordered := make([]*ToolTaskResult, 0, len(results))
+	seen := make(map[string]bool, len(calls))
+	for _, call := range calls {
+		r, ok := results[call.ID]
+		if !ok || r == nil {
+			continue
+		}
+		ordered = append(ordered, r)
+		seen[call.ID] = true
+	}
+
+	orphanIDs := make([]string, 0, len(results))
+	for id, r := range results {
+		if seen[id] || r == nil {
+			continue
+		}
+		orphanIDs = append(orphanIDs, id)
+	}
+	sort.Strings(orphanIDs)
+	for _, id := range orphanIDs {
+		ordered = append(ordered, results[id])
+	}
+	return ordered
+}
+
+func buildToolResultMessages(results []*ToolTaskResult) []types.Message {
 	var msgs []types.Message
 	for _, r := range results {
 		content := r.Result.Content
