@@ -7,8 +7,8 @@
 - 最新发布标记：`v1.1.0` 指向 `ea9597c chore: prepare v1.1.0 release notes`。
 - 当前记录锚点：`v1.1.0` tag；最新提交以 `git log --oneline -n 1` 为准。
 - 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，以及个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1、P5-3 第一版、P5-3 审计导出摘要增强、P5-1 趋势采样第一版、P5-1 长跑观察脚本第一版和 P5-3 维护确认交互微调。
-- 当前剩余：个人使用优化第三轮 R3-1 到 R3-5 已完成第一版，当前没有本轮已规划但未完成的代码任务。
-- 下一步建议：进入第四轮“个人任务复盘和维护节奏”方案；作用是把已经完成的输入效率链路和本地门禁结果沉淀成周期性自检，避免个人项目长期使用后再次积累隐性摩擦。
+- 当前剩余：个人使用优化第三轮 R3-1 到 R3-5 已完成第一版；第四轮方案已创建，后续从 R4-1 本地周检清单开始。
+- 下一步建议：执行 R4-1 本地周检清单；作用是把分散在 `DEV_PROGRESS.md`、Health、Maintenance、Automation 和 `pre-commit-local` 的检查动作整理成一份低风险、可复制执行、可后续接入模板的个人周检入口。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -570,6 +570,24 @@
 
 #### Secret handling
 - 本轮只新增前端模板清单测试和中文记录；未记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-01 - 第四轮个人任务复盘和维护节奏方案
+#### Completed
+- 新增 `docs/PERSONAL_USE_OPTIMIZATION_ROUND4_PLAN.md`，把第四轮定位为“任务复盘和维护节奏”。
+- 规划 R4-1 到 R4-5：本地周检清单、周检输入入口、维护策略复核记录、自动化预设对齐个人周检、周检最小回归。
+- 更新 `docs/PERSONAL_USE_OPTIMIZATION_PLAN.md`，追加第四轮建议和第一小步。
+- 更新 `docs/INDEX.md`，把第四轮方案加入当前计划入口。
+
+#### Verification
+- `git diff --check` — PASS。
+- `.\scripts\pre-commit-local.ps1` — PASS；当前 diff 仅文档变更，无需代码验证，敏感信息扫描未发现明显密钥。
+
+#### Current position
+- 第三轮已完成，第四轮方案已建立。
+- 下一步建议执行 R4-1 本地周检清单；作用是先用低风险文档把周检动作整理清楚，再把它接入任务模板或自动化入口。
+
+#### Secret handling
+- 本轮只新增中文方案文档和索引记录；未记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-05-31 - v1.0.0 发布后进度校准
 #### Completed
