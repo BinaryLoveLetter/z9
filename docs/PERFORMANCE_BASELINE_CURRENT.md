@@ -13,7 +13,7 @@
 | 路径 | 当前基线 | 判断 |
 |---|---:|---|
 | 工作区 1000 文件读取 | 约 1.4ms/op | 可接受，后续重点看 10000 文件和真实 tree API |
-| 真实 workspace tree handler | 约 11-12ms/op，约 5.3MB/op | 已支持懒加载参数；默认全量兼容路径分配仍偏高 |
+| 真实 workspace tree handler | 约 10.6-12.1ms/op，约 5.13MB/op | 已支持懒加载参数；大目录候选项改为有界 Top-N 选择，避免全量排序 |
 | 真实 workspace search handler | 约 35-40ms/op，约 1.2MB/op | 小文件走快速路径，大文件走逐行扫描；继续优化可考虑轻量索引 |
 | 单文件大文本搜索 | 约 0.8ms/op，约 3MB/op | 可接受，但内存分配提示后续需要避免重复整文件读入 |
 | 会话创建 | 约 0.15ms/op | 可接受 |
@@ -30,6 +30,7 @@
 - 工作区 tree/search 后续如果进入 10000 文件场景，应优先观察 P95 耗时和内存分配，而不是只看单次平均值。
 - DB 会话和消息路径已补第一组压力 benchmark；后续重点看 Run Details 聚合层和前端渲染，而不是继续盲目改底层 DB。
 - workspace handler benchmark 已纳入 `perf-baseline.ps1`，后续应把 tree/search 的本机结果追加到本文件。
+- 2026-06-01 focused benchmark 已优化 `BenchmarkHandleWorkspaceTreeLargeDirectory`：从约 15.6-16.4ms/op、5.30MB/op、23758 allocs/op 降到约 10.6-12.1ms/op、5.13MB/op、23749 allocs/op。主要变化是 `/api/workspace/tree` 大目录只维护前 `webWorkspaceDirEntryLimit` 个排序候选项，并延迟到输出时读取 `DirEntry.Info()`。
 - patch 路径当前不优先优化，除非真实大 diff 或多文件 apply 暴露新瓶颈。
 - benchmark 不作为发布硬阻塞项，但如果同机同命令出现 30% 以上退化，应先解释原因再继续合并优化。
 
@@ -47,4 +48,4 @@
 
 ## 下一步
 
-执行 `docs/PERFORMANCE_ARCHITECTURE_NEXT_STAGE_PLAN.md` 的 A2：大仓库工作区体验优化。重点补真实 `/api/workspace/tree` 和 `/api/workspace/search` 的大目录性能用例。
+继续执行 `docs/PERFORMANCE_ARCHITECTURE_NEXT_STAGE_PLAN.md` 的 A2：大仓库工作区体验优化。下一步重点看 `/api/workspace/search` 的大工作区扫描成本，作用是确认约 35-40ms/op 的搜索路径是否还能通过候选剪枝、读取策略或轻量索引降低延迟。

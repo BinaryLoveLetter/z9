@@ -6,10 +6,10 @@
 - 当前阶段：v1.1.0 已完成本地 tag，后续主线切换为个人使用优化打磨。
 - 最新发布标记：`v1.1.0` 指向 `ea9597c chore: prepare v1.1.0 release notes`。
 - 当前记录锚点：`v1.1.0` tag；最新提交以 `git log --oneline -n 1` 为准。
-- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1、P5-3 第一版、P5-3 审计导出摘要增强、P5-1 趋势采样第一版、P5-1 长跑观察脚本第一版、P5-3 维护确认交互微调，以及执行层工具结果顺序稳定性、中断状态污染、失败事件归因、工具摘要稳定性、早期失败统一结果流和事务失败归因补强。
+- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1、P5-3 第一版、P5-3 审计导出摘要增强、P5-1 趋势采样第一版、P5-1 长跑观察脚本第一版、P5-3 维护确认交互微调，以及执行层工具结果顺序稳定性、中断状态污染、失败事件归因、工具摘要稳定性、早期失败统一结果流、事务失败归因补强和 workspace tree 大目录性能优化。
 - 当前剩余：个人使用优化第三轮 R3-1 到 R3-5 已完成第一版；第四轮 R4-1 到 R4-5 已完成第一版，当前没有本轮已规划但未完成的代码任务。
-- 下一步建议：继续做恢复提示在 Web 状态页的可见性体检；作用是让最近的事务错误、工具失败和中断原因能在本机 Health/Recovery 区域直接看到，不必翻事件日志。
-- 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
+- 下一步建议：继续分析 workspace search 大工作区扫描成本；作用是确认当前约 35-40ms/op 的搜索路径是否还能通过候选剪枝、读取策略或轻量索引降低延迟。
+- 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark，workspace tree 大目录 focused benchmark 已从约 15.6-16.4ms/op 降到约 10.6-12.1ms/op，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
 
@@ -20,6 +20,27 @@
 - 阶段五：internal/tui/tui.go 拆分，已完成。
 - 阶段六：internal/goal/goal.go、internal/config/config.go、前端 HealthTab 拆分，已完成。
 - 阶段七：进度文档归档，已完成。
+
+### 2026-06-01 - workspace tree 大目录性能优化
+#### Completed
+- `webWorkspaceEntries` 不再为大目录构造完整候选列表后全量排序，改为只维护 `webWorkspaceDirEntryLimit` 范围内的有界 Top-N 候选项。
+- `webWorkspaceDirEntry` 改为保存 `os.DirEntry`，只在候选项真正输出时调用 `Info()`，减少未展示条目的文件信息读取和排序成本。
+- 新增 `insertWorkspaceCandidate` 和 `webWorkspaceCandidateLess`，保持原有优先级、目录优先和大小写不敏感排序规则。
+- 新增 `TestWorkspaceEntriesBoundedCandidatesPreserveSortOrder`，固定有界候选选择后的展示顺序，避免后续优化破坏工作区树可读性。
+- 更新 `docs/PERFORMANCE_BASELINE_CURRENT.md`，记录本轮 workspace tree focused benchmark 的前后对比。
+
+#### Verification
+- `go test -count=1 ./internal/app -run "TestWorkspaceEntriesBoundedCandidatesPreserveSortOrder|TestHandleWorkspaceTree"` — PASS。
+- `go test -run ^$ -bench BenchmarkHandleWorkspaceTreeLargeDirectory -benchmem -count=3 ./internal/app` — 优化前约 15.6-16.4ms/op、5.30MB/op、23758 allocs/op；优化后约 10.6-12.1ms/op、5.13MB/op、23749 allocs/op。
+- `.\scripts\pre-commit-local.ps1` — PASS。
+
+#### Current position
+- A2 大仓库工作区体验优化继续推进：workspace tree 大目录响应已完成一轮有实测收益的低风险优化。
+- 当前没有本轮已规划但未完成的代码任务。
+- 下一步建议继续分析 workspace search 大工作区扫描成本；作用是确认当前约 35-40ms/op 的搜索路径是否还能通过候选剪枝、读取策略或轻量索引降低延迟。
+
+#### Secret handling
+- 本轮只调整 workspace tree 候选项排序与性能记录；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-06-01 - 执行层事务失败归因补强
 #### Completed

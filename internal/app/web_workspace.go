@@ -11,7 +11,6 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
-	"sort"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -361,37 +360,24 @@ func webWorkspaceEntries(root, rel string, depth int, maxDepth int, count *int) 
 	if err != nil {
 		return []webWorkspaceEntry{}, false
 	}
-	candidates := make([]webWorkspaceDirEntry, 0, len(dirEntries))
+	candidates := make([]webWorkspaceDirEntry, 0, min(len(dirEntries), webWorkspaceDirEntryLimit))
+	candidateCount := 0
 	for _, de := range dirEntries {
 		name := de.Name()
 		childRel := strings.Trim(strings.ReplaceAll(filepath.ToSlash(filepath.Join(rel, name)), "\\", "/"), "/")
 		if webWorkspaceSkipName(name) || webWorkspaceSkipRel(childRel) {
 			continue
 		}
-		info, err := de.Info()
-		if err != nil {
-			continue
-		}
-		candidates = append(candidates, webWorkspaceDirEntry{
+		candidateCount++
+		insertWorkspaceCandidate(&candidates, webWorkspaceDirEntry{
 			name:     name,
 			lower:    strings.ToLower(name),
 			path:     childRel,
-			info:     info,
-			isDir:    info.IsDir(),
+			dirEntry: de,
+			isDir:    de.IsDir(),
 			priority: webWorkspacePriority(name),
 		})
 	}
-	sort.Slice(candidates, func(i, j int) bool {
-		pi := candidates[i].priority
-		pj := candidates[j].priority
-		if pi != pj {
-			return pi < pj
-		}
-		if candidates[i].isDir != candidates[j].isDir {
-			return candidates[i].isDir
-		}
-		return candidates[i].lower < candidates[j].lower
-	})
 	outCap := len(candidates)
 	remaining := webWorkspaceEntryLimit - *count
 	if outCap > webWorkspaceDirEntryLimit {
@@ -404,7 +390,7 @@ func webWorkspaceEntries(root, rel string, depth int, maxDepth int, count *int) 
 		outCap = 0
 	}
 	out := make([]webWorkspaceEntry, 0, outCap)
-	truncated := false
+	truncated := candidateCount > len(candidates)
 	seen := 0
 	for _, candidate := range candidates {
 		if *count >= webWorkspaceEntryLimit {
@@ -415,14 +401,18 @@ func webWorkspaceEntries(root, rel string, depth int, maxDepth int, count *int) 
 			truncated = true
 			break
 		}
+		info, err := candidate.dirEntry.Info()
+		if err != nil {
+			continue
+		}
 		seen++
 		*count++
 		item := webWorkspaceEntry{
 			Name:       candidate.name,
 			Path:       candidate.path,
 			Type:       "file",
-			Size:       candidate.info.Size(),
-			ModifiedAt: candidate.info.ModTime().Unix(),
+			Size:       info.Size(),
+			ModifiedAt: info.ModTime().Unix(),
 		}
 		if candidate.isDir {
 			item.Type = "dir"
@@ -454,9 +444,35 @@ type webWorkspaceDirEntry struct {
 	name     string
 	lower    string
 	path     string
-	info     os.FileInfo
+	dirEntry os.DirEntry
 	isDir    bool
 	priority int
+}
+
+func insertWorkspaceCandidate(candidates *[]webWorkspaceDirEntry, candidate webWorkspaceDirEntry) {
+	items := *candidates
+	if len(items) == webWorkspaceDirEntryLimit && !webWorkspaceCandidateLess(candidate, items[len(items)-1]) {
+		return
+	}
+	if len(items) < webWorkspaceDirEntryLimit {
+		items = append(items, candidate)
+	} else {
+		items[len(items)-1] = candidate
+	}
+	for i := len(items) - 1; i > 0 && webWorkspaceCandidateLess(items[i], items[i-1]); i-- {
+		items[i], items[i-1] = items[i-1], items[i]
+	}
+	*candidates = items
+}
+
+func webWorkspaceCandidateLess(a, b webWorkspaceDirEntry) bool {
+	if a.priority != b.priority {
+		return a.priority < b.priority
+	}
+	if a.isDir != b.isDir {
+		return a.isDir
+	}
+	return a.lower < b.lower
 }
 
 func webWorkspaceSearchFiles(root, query string) ([]webWorkspaceSearchResult, int, bool) {

@@ -314,6 +314,37 @@ func TestHandleWorkspaceTreeKeepsRootFilesWhenPriorityDirsAreLarge(t *testing.T)
 	}
 }
 
+func TestWorkspaceEntriesBoundedCandidatesPreserveSortOrder(t *testing.T) {
+	dir := t.TempDir()
+	names := []string{"zeta.go", "README.md", "alpha.go", "internal", "cmd", "Beta.go"}
+	for _, name := range names {
+		path := filepath.Join(dir, name)
+		if name == "internal" || name == "cmd" {
+			if err := os.Mkdir(path, 0700); err != nil {
+				t.Fatalf("mkdir %s: %v", name, err)
+			}
+			continue
+		}
+		if err := os.WriteFile(path, []byte("x\n"), 0600); err != nil {
+			t.Fatalf("write %s: %v", name, err)
+		}
+	}
+
+	count := 0
+	entries, truncated := webWorkspaceEntries(dir, "", 0, 0, &count)
+	if !truncated {
+		t.Fatal("depth 0 should mark child directories truncated")
+	}
+	var got []string
+	for _, entry := range entries {
+		got = append(got, entry.Name)
+	}
+	want := []string{"cmd", "internal", "README.md", "alpha.go", "Beta.go", "zeta.go"}
+	if strings.Join(got, "|") != strings.Join(want, "|") {
+		t.Fatalf("entry order = %#v, want %#v", got, want)
+	}
+}
+
 func TestHandleWorkspaceTreeSupportsLazyDirectoryLoading(t *testing.T) {
 	dir := t.TempDir()
 	internalDir := filepath.Join(dir, "internal")
