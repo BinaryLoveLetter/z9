@@ -13,11 +13,18 @@ func buildToolSummaryBody(turnCount int, results map[string]*executor.ToolTaskRe
 
 	var testCmd string
 	var testOutput string
-	for _, r := range results {
-		content := r.Result.Content
+	for _, r := range orderedToolResults(results) {
+		content := toolResultContent(r)
 		status := "ok"
-		if r.Result.IsError {
-			status = "failed: " + r.Result.Error
+		if isToolTaskResultError(r) {
+			errMsg := r.Result.Error
+			if errMsg == "" && r.Error != nil {
+				errMsg = r.Error.Error()
+			}
+			status = "failed: " + errMsg
+			if cause := classifyToolErrorCause(r); cause != "" {
+				status += " (" + cause + ")"
+			}
 		}
 		if len(content) > 500 {
 			content = content[:500] + "..."

@@ -635,6 +635,37 @@ func TestExtractBuildErrors(t *testing.T) {
 	}
 }
 
+func TestBuildToolSummaryBodyUsesStableOrderAndErrorCause(t *testing.T) {
+	results := map[string]*executor.ToolTaskResult{
+		"call_b": {
+			CallID: "call_b",
+			Result: types.ToolResult{Content: "ok"},
+		},
+		"call_a": {
+			CallID: "call_a",
+			Result: types.ToolResult{Error: "permission denied: no", IsError: true},
+		},
+		"call_c": {
+			CallID: "call_c",
+			Error:  fmt.Errorf("raw tool error"),
+		},
+	}
+
+	body, _, _ := buildToolSummaryBody(7, results)
+	a := strings.Index(body, "[call_a]")
+	b := strings.Index(body, "[call_b]")
+	c := strings.Index(body, "[call_c]")
+	if a < 0 || b < 0 || c < 0 || !(a < b && b < c) {
+		t.Fatalf("summary should be ordered by call ID, got:\n%s", body)
+	}
+	if !strings.Contains(body, "failed: permission denied: no (permission_denied)") {
+		t.Fatalf("summary should include error cause, got:\n%s", body)
+	}
+	if !strings.Contains(body, "raw tool error") {
+		t.Fatalf("summary should fall back to raw error text, got:\n%s", body)
+	}
+}
+
 func TestDesktopToolEvidenceIsRecordedAsArtifact(t *testing.T) {
 	database, err := db.Connect(t.TempDir())
 	if err != nil {

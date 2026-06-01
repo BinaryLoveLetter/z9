@@ -210,10 +210,13 @@ func (h *Harness) processToolCalls(ctx context.Context, toolCalls []types.ToolCa
 }
 
 func classifyToolErrorCause(r *executor.ToolTaskResult) string {
-	if r == nil || !r.Result.IsError {
+	if !isToolTaskResultError(r) {
 		return ""
 	}
-	errorText := strings.ToLower(strings.TrimSpace(r.Result.Error + "\n" + r.Result.Content))
+	errorText := strings.ToLower(strings.TrimSpace(toolResultContent(r)))
+	if r.Result.Error != "" {
+		errorText = strings.ToLower(strings.TrimSpace(r.Result.Error + "\n" + errorText))
+	}
 	switch {
 	case strings.Contains(errorText, "unknown tool"):
 		return "unknown_tool"
@@ -232,6 +235,10 @@ func classifyToolErrorCause(r *executor.ToolTaskResult) string {
 	default:
 		return "tool_result_error"
 	}
+}
+
+func isToolTaskResultError(r *executor.ToolTaskResult) bool {
+	return r != nil && (r.Result.IsError || r.Error != nil)
 }
 
 // buildCompactSummaryV2 分层构建结构化压缩摘要

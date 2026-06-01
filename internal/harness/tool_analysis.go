@@ -2,14 +2,15 @@ package harness
 
 import (
 	"fmt"
+	"sort"
 	"strings"
 
 	"github.com/alaric-ai/alaric/internal/executor"
 )
 
 func hasBuildErrors(results map[string]*executor.ToolTaskResult) bool {
-	for _, r := range results {
-		content := r.Result.Content
+	for _, r := range orderedToolResults(results) {
+		content := toolResultContent(r)
 		if strings.Contains(content, "syntax error") ||
 			strings.Contains(content, "cannot find package") ||
 			strings.Contains(content, "imported and not used") ||
@@ -23,8 +24,8 @@ func hasBuildErrors(results map[string]*executor.ToolTaskResult) bool {
 }
 
 func extractBuildErrors(results map[string]*executor.ToolTaskResult) string {
-	for _, r := range results {
-		content := r.Result.Content
+	for _, r := range orderedToolResults(results) {
+		content := toolResultContent(r)
 		var errors []string
 		lines := strings.Split(content, "\n")
 		for _, line := range lines {
@@ -48,8 +49,8 @@ func extractBuildErrors(results map[string]*executor.ToolTaskResult) string {
 func analyzeToolOutputs(results map[string]*executor.ToolTaskResult) string {
 	var insights []string
 
-	for _, r := range results {
-		content := r.Result.Content
+	for _, r := range orderedToolResults(results) {
+		content := toolResultContent(r)
 		if content == "" {
 			continue
 		}
@@ -112,6 +113,39 @@ func analyzeToolOutputs(results map[string]*executor.ToolTaskResult) string {
 		result += "  - " + insight + "\n"
 	}
 	return result
+}
+
+func orderedToolResults(results map[string]*executor.ToolTaskResult) []*executor.ToolTaskResult {
+	ids := make([]string, 0, len(results))
+	for id, r := range results {
+		if r == nil {
+			continue
+		}
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+
+	ordered := make([]*executor.ToolTaskResult, 0, len(ids))
+	for _, id := range ids {
+		ordered = append(ordered, results[id])
+	}
+	return ordered
+}
+
+func toolResultContent(r *executor.ToolTaskResult) string {
+	if r == nil {
+		return ""
+	}
+	if r.Result.Content != "" {
+		return r.Result.Content
+	}
+	if r.Result.Error != "" {
+		return r.Result.Error
+	}
+	if r.Error != nil {
+		return r.Error.Error()
+	}
+	return ""
 }
 
 func parseGoTestOutput(content string) string {
