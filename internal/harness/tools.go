@@ -36,41 +36,33 @@ func (h *Harness) processToolCalls(ctx context.Context, toolCalls []types.ToolCa
 
 	// 依赖分析：按文件路径分组，同一文件的读必须在写之前
 	groups := groupToolCallsByDependency(toolCalls, toolMap)
-	var allResults map[string]*executor.ToolTaskResult
+	allResults := make(map[string]*executor.ToolTaskResult)
 
 	for _, group := range groups {
 		for _, call := range group {
 			tool, ok := toolMap[call.Name]
 			if !ok {
-				errMsg := types.Message{
-					Role: types.RoleTool,
-					Parts: []types.ContentPart{
-						types.ToolResult{
-							ToolCallID: call.ID,
-							Content:    fmt.Sprintf("Error: Unknown tool '%s'", call.Name),
-							IsError:    true,
-						},
+				allResults[call.ID] = &executor.ToolTaskResult{
+					CallID: call.ID,
+					Result: types.ToolResult{
+						Content: fmt.Sprintf("Unknown tool '%s'", call.Name),
+						Error:   fmt.Sprintf("Unknown tool '%s'", call.Name),
+						IsError: true,
 					},
 				}
-				ensureMessageIdentity(&errMsg)
-				h.mu.Lock()
-				h.state.Messages = append(h.state.Messages, errMsg)
-				h.mu.Unlock()
 				continue
 			}
 
 			input, err := executor.ParseToolInput(call)
 			if err != nil {
-				msg := types.Message{
-					Role: types.RoleTool,
-					Parts: []types.ContentPart{
-						types.ToolResult{ToolCallID: call.ID, Content: err.Error(), IsError: true},
+				allResults[call.ID] = &executor.ToolTaskResult{
+					CallID: call.ID,
+					Result: types.ToolResult{
+						Content: err.Error(),
+						Error:   err.Error(),
+						IsError: true,
 					},
 				}
-				ensureMessageIdentity(&msg)
-				h.mu.Lock()
-				h.state.Messages = append(h.state.Messages, msg)
-				h.mu.Unlock()
 				continue
 			}
 
@@ -96,16 +88,9 @@ func (h *Harness) processToolCalls(ctx context.Context, toolCalls []types.ToolCa
 		}
 		// 等待当前组完成后再执行下一组
 		groupResults := h.executor.WaitAll(ctx)
-		if allResults == nil {
-			allResults = groupResults
-		} else {
-			for k, v := range groupResults {
-				allResults[k] = v
-			}
+		for k, v := range groupResults {
+			allResults[k] = v
 		}
-	}
-	if allResults == nil {
-		allResults = make(map[string]*executor.ToolTaskResult)
 	}
 	results := allResults
 

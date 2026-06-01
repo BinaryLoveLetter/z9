@@ -842,3 +842,86 @@ func TestToolResultSessionEventIncludesErrorCause(t *testing.T) {
 	}
 	t.Fatalf("expected tool result session event, got %#v", events)
 }
+
+func TestProcessToolCallsRecordsUnknownToolAsToolResult(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("Connect failed: %v", err)
+	}
+	defer database.Close()
+	session, err := database.CreateSession(nil, "unknown-tool", "")
+	if err != nil {
+		t.Fatalf("CreateSession failed: %v", err)
+	}
+	h := New(&mockProvider{}, "system", nil, database, session.ID, 10, 8, types.ModeAcceptEdits, nil)
+	if err := h.processToolCalls(context.Background(), []types.ToolCall{{ID: "call-unknown", Name: "missing.tool", Input: json.RawMessage(`{}`)}}); err != nil {
+		t.Fatalf("processToolCalls failed: %v", err)
+	}
+
+	assertToolResultSessionEvent(t, database, session.ID, "call-unknown", "unknown_tool")
+	assertToolResultMessage(t, h.state.Messages, "call-unknown")
+}
+
+func TestProcessToolCallsRecordsInvalidInputAsToolResult(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("Connect failed: %v", err)
+	}
+	defer database.Close()
+	session, err := database.CreateSession(nil, "invalid-input", "")
+	if err != nil {
+		t.Fatalf("CreateSession failed: %v", err)
+	}
+	tool := stubHarnessTool{
+		BaseTool: tools.NewBaseTool("stub", "stub tool", true, true, nil),
+		result:   types.ToolResult{Content: "ok"},
+	}
+	h := New(&mockProvider{}, "system", []tools.Tool{tool}, database, session.ID, 10, 8, types.ModeAcceptEdits, nil)
+	if err := h.processToolCalls(context.Background(), []types.ToolCall{{ID: "call-invalid", Name: "stub", Input: json.RawMessage(`not json`)}}); err != nil {
+		t.Fatalf("processToolCalls failed: %v", err)
+	}
+
+	assertToolResultSessionEvent(t, database, session.ID, "call-invalid", "invalid_input")
+	assertToolResultMessage(t, h.state.Messages, "call-invalid")
+}
+
+func assertToolResultSessionEvent(t *testing.T, database *db.DB, sessionID, callID, cause string) {
+	t.Helper()
+	events, err := database.ListSessionEvents(sessionID, types.SessionEventFilter{Limit: 20})
+	if err != nil {
+		t.Fatalf("ListSessionEvents failed: %v", err)
+	}
+	for _, evt := range events {
+		if evt.Type != types.SessionEventAgentToolResult {
+			continue
+		}
+		data, ok := evt.Data.(map[string]any)
+		if !ok || data["call_id"] != callID {
+			continue
+		}
+		if data["error_cause"] != cause {
+			t.Fatalf("error_cause = %#v, want %s", data["error_cause"], cause)
+		}
+		if data["is_error"] != true {
+			t.Fatalf("is_error = %#v, want true", data["is_error"])
+		}
+		return
+	}
+	t.Fatalf("expected tool result session event for %s, got %#v", callID, events)
+}
+
+func assertToolResultMessage(t *testing.T, messages []types.Message, callID string) {
+	t.Helper()
+	for _, msg := range messages {
+		if msg.Role != types.RoleTool {
+			continue
+		}
+		for _, part := range msg.Parts {
+			tr, ok := part.(types.ToolResult)
+			if ok && tr.ToolCallID == callID && tr.IsError {
+				return
+			}
+		}
+	}
+	t.Fatalf("expected error tool result message for %s, got %#v", callID, messages)
+}
