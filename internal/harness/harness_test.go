@@ -885,6 +885,56 @@ func TestProcessToolCallsRecordsInvalidInputAsToolResult(t *testing.T) {
 	assertToolResultMessage(t, h.state.Messages, "call-invalid")
 }
 
+func TestTransactionErrorsAreRecordedAsSessionEvents(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("Connect failed: %v", err)
+	}
+	defer database.Close()
+	session, err := database.CreateSession(nil, "transaction-errors", "")
+	if err != nil {
+		t.Fatalf("CreateSession failed: %v", err)
+	}
+	h := New(&mockProvider{}, "system", nil, database, session.ID, 10, 8, types.ModeAcceptEdits, nil)
+	h.state.WorkingDir = t.TempDir()
+
+	h.startTransaction()
+	assertTransactionErrorEvent(t, database, session.ID, "transaction_start_failed")
+
+	h.state.Transaction.Active = true
+	h.rollbackTransaction()
+	assertTransactionErrorEvent(t, database, session.ID, "transaction_rollback_failed")
+
+	h.state.Transaction.Active = true
+	h.commitTransaction()
+	assertTransactionErrorEvent(t, database, session.ID, "transaction_commit_failed")
+}
+
+func assertTransactionErrorEvent(t *testing.T, database *db.DB, sessionID, cause string) {
+	t.Helper()
+	events, err := database.ListSessionEvents(sessionID, types.SessionEventFilter{Limit: 20})
+	if err != nil {
+		t.Fatalf("ListSessionEvents failed: %v", err)
+	}
+	for _, evt := range events {
+		if evt.Type != types.SessionEventError {
+			continue
+		}
+		data, ok := evt.Data.(map[string]any)
+		if !ok || data["error_cause"] != cause {
+			continue
+		}
+		if data["needs_review"] != true {
+			t.Fatalf("needs_review = %#v, want true", data["needs_review"])
+		}
+		if !strings.Contains(fmt.Sprint(data["recovery_hint"]), "git") {
+			t.Fatalf("missing git recovery hint: %#v", data)
+		}
+		return
+	}
+	t.Fatalf("expected transaction error %s, got %#v", cause, events)
+}
+
 func assertToolResultSessionEvent(t *testing.T, database *db.DB, sessionID, callID, cause string) {
 	t.Helper()
 	events, err := database.ListSessionEvents(sessionID, types.SessionEventFilter{Limit: 20})
