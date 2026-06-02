@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { useSettingsStore } from '../../store/settingsStore'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { useWorkspaceSave } from '../../hooks/useWorkspaceSave'
@@ -28,14 +28,23 @@ import { formatShortcut, useShortcutConfig } from '../../utils/shortcuts'
 
 const CONTENT_TABS = ['workspace','changes','goal','review','diagnostics','commands','events','agents','memory','mcp','chronicle','cost','snippets','transcript','automation','vault','environment','status']
 
-export default function RightContext() {
+function RightContext() {
   const { t } = useTranslation()
   const shortcuts = useShortcutConfig()
   const [activeTab, setActiveTab] = useState('editor')
   const sidebarTab = useSettingsStore((s) => s.sidebarTab)
-  const { openTabs, activeTab: wsActiveTab, diagnostics, updateTabContent } = useWorkspaceStore()
+  const openTabs = useWorkspaceStore((s) => s.openTabs)
+  const wsActiveTab = useWorkspaceStore((s) => s.activeTab)
+  const diagnostics = useWorkspaceStore((s) => s.diagnostics)
+  const updateTabContent = useWorkspaceStore((s) => s.updateTabContent)
   const toggleTerminal = useSettingsStore((s) => s.toggleTerminal)
-  const hasOpenTabs = Object.keys(openTabs).length > 0
+  const hasOpenTabs = useMemo(() => Object.keys(openTabs).length > 0, [openTabs])
+  const activeWorkspaceTab = useMemo(() => wsActiveTab ? openTabs[wsActiveTab] : undefined, [openTabs, wsActiveTab])
+  const terminalShortcut = useMemo(() => formatShortcut(shortcuts.toggleTerminal), [shortcuts.toggleTerminal])
+  const terminalPrompt = useMemo(
+    () => t('shortcuts.openTerminalPanel').replace('{shortcut}', terminalShortcut),
+    [terminalShortcut, t],
+  )
 
   useEffect(() => {
     if (!CONTENT_TABS.includes(sidebarTab)) return
@@ -56,16 +65,19 @@ export default function RightContext() {
     return () => window.clearTimeout(timer)
   }, [])
 
-  const doSend = () => document.dispatchEvent(new CustomEvent('alaric-send-message'))
+  const doSend = useCallback(() => document.dispatchEvent(new CustomEvent('alaric-send-message')), [])
   const saveFile = useWorkspaceSave()
+  const handleEditorChange = useCallback((content: string) => {
+    if (wsActiveTab) updateTabContent(wsActiveTab, content)
+  }, [updateTabContent, wsActiveTab])
 
-  const renderContent = (tab: string) => {
+  const renderContent = useCallback((tab: string) => {
     switch (tab) {
       case 'editor': return (
         <div className="flex-1 flex flex-col min-h-0">
           <TabBar />
           {hasOpenTabs && wsActiveTab ? (
-            <div className="flex-1"><MonacoEditor value={openTabs[wsActiveTab]?.content || ''} filename={wsActiveTab} height="100%" onChange={(c) => updateTabContent(wsActiveTab!, c)} onSend={doSend} onSave={saveFile} diagnostics={diagnostics} metadata={openTabs[wsActiveTab]?.metadata} /></div>
+            <div className="flex-1"><MonacoEditor value={activeWorkspaceTab?.content || ''} filename={wsActiveTab} height="100%" onChange={handleEditorChange} onSend={doSend} onSave={saveFile} diagnostics={diagnostics} metadata={activeWorkspaceTab?.metadata} /></div>
           ) : (
             <div className="flex-1 flex items-center justify-center text-xs" style={{ color: 'var(--text2)' }}>{t('context.openFilePrompt')}</div>
           )}
@@ -74,7 +86,7 @@ export default function RightContext() {
       case 'terminal': return (
         <div className="flex-1 flex items-center justify-center">
           <button onClick={toggleTerminal} className="px-4 py-2 rounded text-xs" style={{ background: 'var(--bg3)', color: 'var(--text2)' }}>
-            {t('shortcuts.openTerminalPanel').replace('{shortcut}', formatShortcut(shortcuts.toggleTerminal))}
+            {terminalPrompt}
           </button>
         </div>
       )
@@ -98,18 +110,21 @@ export default function RightContext() {
       case 'status': return <RuntimeTab />
       default: return <div className="p-4 text-xs" style={{ color: 'var(--text2)' }}>{t('context.selectFeature')}</div>
     }
-  }
+  }, [activeWorkspaceTab, diagnostics, doSend, handleEditorChange, hasOpenTabs, saveFile, terminalPrompt, t, toggleTerminal, wsActiveTab])
 
-  const tabs = [
-    { id: 'agents', icon: Bot, label: t('context.activity') },
-    { id: 'editor', icon: Code2, label: t('context.files') },
-    { id: 'terminal', icon: TerminalIcon, label: t('context.commands') },
-    { id: 'changes', icon: GitBranch, label: t('context.changes') },
-    { id: 'diagnostics', icon: Bug, label: t('context.validate') },
-  ]
-  if (CONTENT_TABS.includes(activeTab) && !tabs.find((t) => t.id === activeTab)) {
-    tabs.push({ id: activeTab, icon: Activity, label: activeTab })
-  }
+  const tabs = useMemo(() => {
+    const visibleTabs = [
+      { id: 'agents', icon: Bot, label: t('context.activity') },
+      { id: 'editor', icon: Code2, label: t('context.files') },
+      { id: 'terminal', icon: TerminalIcon, label: t('context.commands') },
+      { id: 'changes', icon: GitBranch, label: t('context.changes') },
+      { id: 'diagnostics', icon: Bug, label: t('context.validate') },
+    ]
+    if (CONTENT_TABS.includes(activeTab) && !visibleTabs.find((tab) => tab.id === activeTab)) {
+      visibleTabs.push({ id: activeTab, icon: Activity, label: activeTab })
+    }
+    return visibleTabs
+  }, [activeTab, t])
 
   return (
     <aside className="w-[288px] shrink-0 border-l flex flex-col" style={{ background: 'var(--bg2)', borderColor: 'var(--border)' }}>
@@ -126,3 +141,5 @@ export default function RightContext() {
     </aside>
   )
 }
+
+export default memo(RightContext)

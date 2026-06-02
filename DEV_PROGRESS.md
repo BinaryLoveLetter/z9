@@ -6,9 +6,9 @@
 - 当前阶段：v1.1.0 已完成本地 tag，后续主线切换为个人使用优化打磨。
 - 最新发布标记：`v1.1.0` 指向 `ea9597c chore: prepare v1.1.0 release notes`。
 - 当前记录锚点：`v1.1.0` tag；最新提交以 `git log --oneline -n 1` 为准。
-- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1、P5-3 第一版、P5-3 审计导出摘要增强、P5-1 趋势采样第一版、P5-1 长跑观察脚本第一版、P5-3 维护确认交互微调，以及执行层工具结果顺序稳定性、中断状态污染、失败事件归因、工具摘要稳定性、早期失败统一结果流、事务失败归因补强、workspace tree 大目录性能优化、workspace search 重复查询缓存、workspace file 重复预览缓存、status 高频轮询缓存、session events 重复读取缓存、前端 Run Details 无变化轮询跳过、Run Details 卡片渲染 smoke 加固、Monaco 文件打开首屏预览优化、大文件轻量编辑器保护、前端文件 tab 缓存上限、后台轮询可见性收敛、SSE/poll 生命周期收敛、stream delta/thinking batching、消息列表 memo 边界、Markdown 渲染缓存边界、长代码块默认渲染上限、聊天输入区渲染边界、ChatView 自动滚动降频、session 空状态订阅边界、SessionTabs 派生 memo、TaskLauncher 模板 memo、输入区辅助组件订阅边界、消息 hover/右键菜单渲染边界、工具结果/thinking 渲染边界、工具结果长输出默认渲染上限、LeftTree 会话分组派生 memo、CommandCenter 关闭态派生跳过、Header 当前会话派生 memo、ModelSelector session 订阅粒度和 StatusBar 快捷键/状态派生 memo，以及四轮多维度交叉检验安全加固（body 大小限制、并发安全、错误脱敏、方法校验、权限加固、逻辑修复等）。
+- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1、P5-3 第一版、P5-3 审计导出摘要增强、P5-1 趋势采样第一版、P5-1 长跑观察脚本第一版、P5-3 维护确认交互微调，以及执行层工具结果顺序稳定性、中断状态污染、失败事件归因、工具摘要稳定性、早期失败统一结果流、事务失败归因补强、workspace tree 大目录性能优化、workspace search 重复查询缓存、workspace file 重复预览缓存、status 高频轮询缓存、session events 重复读取缓存、前端 Run Details 无变化轮询跳过、Run Details 卡片渲染 smoke 加固、Monaco 文件打开首屏预览优化、大文件轻量编辑器保护、前端文件 tab 缓存上限、后台轮询可见性收敛、SSE/poll 生命周期收敛、stream delta/thinking batching、消息列表 memo 边界、Markdown 渲染缓存边界、长代码块默认渲染上限、聊天输入区渲染边界、ChatView 自动滚动降频、session 空状态订阅边界、SessionTabs 派生 memo、TaskLauncher 模板 memo、输入区辅助组件订阅边界、消息 hover/右键菜单渲染边界、工具结果/thinking 渲染边界、工具结果长输出默认渲染上限、LeftTree 会话分组派生 memo、CommandCenter 关闭态派生跳过、Header 当前会话派生 memo、ModelSelector session 订阅粒度、StatusBar 快捷键/状态派生 memo 和 RightContext 工作区 tab 派生 memo，以及四轮多维度交叉检验安全加固（body 大小限制、并发安全、错误脱敏、方法校验、权限加固、逻辑修复等）。
 - 当前剩余：当前没有本轮已规划但未完成的代码任务。
-- 下一步建议：继续分析 `RightContext` 工作区 tab 派生 memo；作用是减少右侧工作区面板在文件切换/保存时的重复查找和渲染。
+- 下一步建议：继续分析 `TabBar` tab 列表 memo；作用是减少打开文件较多时顶部文件标签列表的重复 `Object.entries` 和渲染。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark；workspace tree 大目录 focused benchmark 已从约 15.6-16.4ms/op 降到约 10.6-12.1ms/op，workspace search 重复查询缓存约 9.7-11.9us/op，workspace file 重复预览缓存约 90-97us/op，status 重复轮询缓存约 9-11us/op，session events 重复读取缓存约 23-30us/op，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -20,6 +20,29 @@
 - 阶段五：internal/tui/tui.go 拆分，已完成。
 - 阶段六：internal/goal/goal.go、internal/config/config.go、前端 HealthTab 拆分，已完成。
 - 阶段七：进度文档归档，已完成。
+
+### 2026-06-02 - RightContext 工作区 tab 派生 memo
+#### Completed
+- `RightContext` 改为 `memo(RightContext)` 导出，父级无关刷新时可跳过右侧面板主体。
+- workspace store 从完整订阅拆成 `openTabs`、`activeTab`、`diagnostics`、`updateTabContent` 细粒度 selector，减少无关 store 字段变化牵连右侧面板。
+- `hasOpenTabs`、`activeWorkspaceTab`、终端快捷键文案和终端提示文案收进 `useMemo`，避免渲染期重复 `Object.keys`、tab 查找和快捷键格式化。
+- 编辑器发送/内容变更 handler 改为 `useCallback`，可见 tab 描述列表改为 `useMemo`，减少传给编辑器和顶部 tab 按钮区的无谓新引用。
+- `smoke:workspace-save` 增加 `RightContext` 静态断言，覆盖窄 selector、active tab memo、编辑器 handler memo、tab descriptors memo 和 memo 导出。
+
+#### Verification
+- `cd frontend; npm run lint` — PASS。
+- `cd frontend; npm run smoke:workspace-save` — PASS。
+- `cd frontend; npm test` — PASS，24 files / 320 tests。
+- `cd frontend; npm run build:embed` — PASS；仍有既有 Monaco chunk size warning。
+- `cd frontend; npm run smoke:interaction-performance` — PASS；桌面 `initial-load=754ms`、`select-session=198ms`、`open-workspace-panel=164ms`、`expand-workspace-dir=58ms`、`open-readme-file=95ms`、`open-run-details=592ms`；窄屏 `initial-load=533ms`、`mobile-open-sidebar=344ms`、`select-session=505ms`、`open-workspace-panel=885ms`、`expand-workspace-dir=84ms`、`open-readme-file=309ms`、`open-run-details=964ms`。
+
+#### Current position
+- 个人使用性能打磨继续推进：右侧面板已经减少完整 workspace store 订阅和活动文件查找成本，工作区文件切换路径的派生边界更明确。
+- 当前没有本轮已规划但未完成的代码任务。
+- 下一步建议继续分析 `TabBar` tab 列表 memo；作用是减少打开文件较多时顶部文件标签列表的重复 `Object.entries` 和渲染。
+
+#### Secret handling
+- 本轮只处理前端右侧面板派生数据、smoke 静态断言和性能记录；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-06-02 - StatusBar 快捷键/状态派生 memo
 #### Completed
