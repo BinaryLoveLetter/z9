@@ -14,16 +14,17 @@ interface MonacoEditorProps {
 
 export default function MonacoEditor(props: MonacoEditorProps) {
   const { containerRef, textareaRef, loading, loadFailed } = useMonaco(props)
+  const showFallbackTextarea = loadFailed || loading
 
   return (
     <div className="relative" style={{ height: props.height || '200px' }}>
       {loading && (
-        <div className="absolute inset-0 flex items-center justify-center rounded"
-          style={{ background: 'var(--bg2)', color: 'var(--text2)', fontSize: '13px' }}>
-          Loading editor...
+        <div className="absolute right-2 top-2 z-10 rounded px-2 py-1"
+          style={{ background: 'var(--bg3)', color: 'var(--text2)', fontSize: '11px' }}>
+          Loading editor
         </div>
       )}
-      {loadFailed ? (
+      {showFallbackTextarea && (
         <textarea
           ref={textareaRef}
           defaultValue={props.value}
@@ -38,9 +39,16 @@ export default function MonacoEditor(props: MonacoEditorProps) {
           }}
           spellCheck={false}
         />
-      ) : (
-        <div ref={containerRef} style={{ height: '100%', borderRadius: 'var(--radius)', overflow: 'hidden' }} />
       )}
+      <div
+        ref={containerRef}
+        style={{
+          height: '100%',
+          borderRadius: 'var(--radius)',
+          overflow: 'hidden',
+          display: loadFailed || loading ? 'none' : 'block',
+        }}
+      />
     </div>
   )
 }

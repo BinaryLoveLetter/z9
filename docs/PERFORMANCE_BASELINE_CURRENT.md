@@ -19,6 +19,7 @@
 | 真实 status handler | 冷聚合约 0.52-0.58s/op；重复状态缓存约 9-11us/op | GET `/api/status` 走 1 秒本地缓存；POST 记忆变更后清理缓存 |
 | 真实 session events handler | 冷读取约 0.50-0.58ms/op，约 249KB/op；重复事件缓存约 23-30us/op | 同 session/after/limit 的短时间重复读取走 1 秒本地缓存；写入 run event 后清理缓存 |
 | 前端 Run Details 聚合/渲染 | 600 事件 pressure smoke 低于 80ms；专项首屏阈值 2.5s；interaction smoke 桌面 215ms、窄屏 896ms | 无新事件轮询跳过 `setEvents`；卡片派生摘要使用 `useMemo` |
+| 前端 Monaco/文件打开 | interaction smoke 桌面 `open-readme-file=86ms`、窄屏 `open-readme-file=262ms` | 文件打开时先展示轻量文本预览，再等待 Monaco 接管；右侧观察区和 Workspace 面板会预热 Monaco |
 | 单文件大文本搜索 | 约 0.8ms/op，约 3MB/op | 可接受，但内存分配提示后续需要避免重复整文件读入 |
 | 会话创建 | 约 0.15ms/op | 可接受 |
 | 消息写入 | 约 1.4ms/op | 可接受，后续需要压测大量历史消息 |
@@ -41,6 +42,7 @@
 - 2026-06-02 focused benchmark 增加 session events 短 TTL 缓存：冷读取 `BenchmarkHandleSessionEvents` 约 0.50-0.58ms/op，重复读取 `BenchmarkHandleSessionEventsCached` 约 23-30us/op、约 51KB/op、32 allocs/op。缓存按 `session_id+after+limit` 命中 1 秒，写入 run event 后清理。
 - 2026-06-02 前端 Run Details 聚合优化：EventsTab 通过 `sessionEventsSignature(session_id, events, latest_position)` 判断事件集是否变化；无新事件时不再 `setEvents`，避免 5 秒轮询重复触发 `buildRunDetails` 和卡片重渲染。
 - 2026-06-02 前端 Run Details 卡片渲染优化：`RunDetailsCard` 对 context groups 和 delivery summary 使用 `useMemo`；`smoke:run-details` 增加首屏 2.5s 阈值；`smoke:interaction-performance` 复跑数据为桌面 open-run-details 215ms、窄屏 896ms。
+- 2026-06-02 前端 Monaco/文件打开优化：`RightContext` 和 `WorkspaceTab` 预热 Monaco；`MonacoEditor` 在内核加载期间先显示轻量 textarea 预览。`smoke:interaction-performance` 复跑数据为桌面 open-readme-file 86ms、窄屏 262ms。
 - patch 路径当前不优先优化，除非真实大 diff 或多文件 apply 暴露新瓶颈。
 - benchmark 不作为发布硬阻塞项，但如果同机同命令出现 30% 以上退化，应先解释原因再继续合并优化。
 
@@ -58,4 +60,4 @@
 
 ## 下一步
 
-继续执行个人使用性能打磨。下一步重点看前端 Monaco/工作区文件打开成本，作用是减少第一次打开 README 或大文件时的等待。
+继续执行个人使用性能打磨。下一步重点看前端编辑器模型复用和大文件保护，作用是减少多标签切换、大文件打开和 Monaco 接管时的内存与重建成本。

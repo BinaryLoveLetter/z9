@@ -6,9 +6,9 @@
 - 当前阶段：v1.1.0 已完成本地 tag，后续主线切换为个人使用优化打磨。
 - 最新发布标记：`v1.1.0` 指向 `ea9597c chore: prepare v1.1.0 release notes`。
 - 当前记录锚点：`v1.1.0` tag；最新提交以 `git log --oneline -n 1` 为准。
-- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1、P5-3 第一版、P5-3 审计导出摘要增强、P5-1 趋势采样第一版、P5-1 长跑观察脚本第一版、P5-3 维护确认交互微调，以及执行层工具结果顺序稳定性、中断状态污染、失败事件归因、工具摘要稳定性、早期失败统一结果流、事务失败归因补强、workspace tree 大目录性能优化、workspace search 重复查询缓存、workspace file 重复预览缓存、status 高频轮询缓存、session events 重复读取缓存、前端 Run Details 无变化轮询跳过和 Run Details 卡片渲染 smoke 加固。
+- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1、P5-3 第一版、P5-3 审计导出摘要增强、P5-1 趋势采样第一版、P5-1 长跑观察脚本第一版、P5-3 维护确认交互微调，以及执行层工具结果顺序稳定性、中断状态污染、失败事件归因、工具摘要稳定性、早期失败统一结果流、事务失败归因补强、workspace tree 大目录性能优化、workspace search 重复查询缓存、workspace file 重复预览缓存、status 高频轮询缓存、session events 重复读取缓存、前端 Run Details 无变化轮询跳过、Run Details 卡片渲染 smoke 加固和 Monaco 文件打开首屏预览优化。
 - 当前剩余：个人使用优化第三轮 R3-1 到 R3-5 已完成第一版；第四轮 R4-1 到 R4-5 已完成第一版，当前没有本轮已规划但未完成的代码任务。
-- 下一步建议：继续分析前端 Monaco/工作区文件打开成本；作用是减少第一次打开 README 或大文件时的等待。
+- 下一步建议：继续分析前端编辑器模型复用和大文件保护；作用是减少多标签切换、大文件打开和 Monaco 接管时的内存与重建成本。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark；workspace tree 大目录 focused benchmark 已从约 15.6-16.4ms/op 降到约 10.6-12.1ms/op，workspace search 重复查询缓存约 9.7-11.9us/op，workspace file 重复预览缓存约 90-97us/op，status 重复轮询缓存约 9-11us/op，session events 重复读取缓存约 23-30us/op，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -20,6 +20,25 @@
 - 阶段五：internal/tui/tui.go 拆分，已完成。
 - 阶段六：internal/goal/goal.go、internal/config/config.go、前端 HealthTab 拆分，已完成。
 - 阶段七：进度文档归档，已完成。
+
+### 2026-06-02 - Monaco 文件打开首屏预览优化
+#### Completed
+- `RightContext` 挂载后短延迟预热 Monaco，并保留 `WorkspaceTab` 挂载时的预热兜底，让编辑器内核加载更早开始。
+- `MonacoEditor` 在 Monaco 仍在加载时先展示同内容的轻量 textarea 预览，避免第一次打开文件时用户只能看到 loading 遮罩。
+- `useMonaco` 在编辑器尚未创建前同步最新 `value` 到初始值引用，保证预热或异步加载完成后 Monaco 接管时仍使用最新文件内容。
+- `smoke:interaction-performance` 复跑显示桌面 `open-readme-file=86ms`，窄屏 `open-readme-file=262ms`；桌面从上一轮约 876ms 降到 86ms，未发现 long task。
+
+#### Verification
+- `cd frontend; npm run lint` — PASS。
+- `cd frontend; npm run smoke:interaction-performance` — PASS。
+
+#### Current position
+- 个人使用性能打磨继续推进：工作区文件首次打开现在先显示内容，再等待 Monaco 接管，体感等待明显降低。
+- 当前没有本轮已规划但未完成的代码任务。
+- 下一步建议继续分析前端编辑器模型复用和大文件保护；作用是减少多标签切换、大文件打开和 Monaco 接管时的内存与重建成本。
+
+#### Secret handling
+- 本轮只处理前端编辑器加载与脱敏 smoke 指标；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-06-02 - Run Details 卡片渲染 smoke 加固
 #### Completed

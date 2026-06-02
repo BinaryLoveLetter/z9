@@ -21,7 +21,7 @@ import TranscriptTab from '../inspector/TranscriptTab'
 import AutomationTab from '../inspector/AutomationTab'
 import VaultTab from '../inspector/VaultTab'
 import EnvironmentTab from '../inspector/EnvironmentTab'
-import MonacoEditor from '../editor/MonacoEditor'
+import MonacoEditor, { loadMonaco } from '../editor/MonacoEditor'
 import TabBar from '../editor/TabBar'
 import { useTranslation } from '../../i18n'
 import { formatShortcut, useShortcutConfig } from '../../utils/shortcuts'
@@ -47,6 +47,13 @@ export default function RightContext() {
     const openEditor = () => setActiveTab('editor')
     document.addEventListener('alaric-open-editor', openEditor)
     return () => document.removeEventListener('alaric-open-editor', openEditor)
+  }, [])
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      void loadMonaco(8000).catch(() => {})
+    }, 250)
+    return () => window.clearTimeout(timer)
   }, [])
 
   const doSend = () => document.dispatchEvent(new CustomEvent('alaric-send-message'))

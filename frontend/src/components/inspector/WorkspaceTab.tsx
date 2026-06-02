@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { api } from '../../services/api'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { useTranslation } from '../../i18n'
-import { detectLang } from '../editor/MonacoEditor'
+import { detectLang, loadMonaco } from '../editor/MonacoEditor'
 import FileTree, { type FileTreeEntry } from '../common/FileTree'
 
 interface Entry { name: string; path: string; is_dir?: boolean; type?: string; children?: Entry[]; size?: number; truncated?: boolean }
@@ -38,6 +38,7 @@ export default function WorkspaceTab() {
     api.get<{ entries?: Entry[] }>('/workspace/tree?depth=1').then((data) => {
       if (data.entries) setTree(data.entries.map(normalizeEntry))
     }).catch(() => {})
+    void loadMonaco(8000).catch(() => {})
   }, [])
 
   const handleToggleDir = (entry: FileTreeEntry, expanded: boolean) => {

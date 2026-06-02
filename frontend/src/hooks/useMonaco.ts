@@ -86,6 +86,9 @@ export function useMonaco(opts: UseMonacoOptions) {
   useEffect(() => { onChangeRef.current = onChange }, [onChange])
   useEffect(() => { onSendRef.current = onSend }, [onSend])
   useEffect(() => { onSaveRef.current = onSave }, [onSave])
+  useEffect(() => {
+    if (!editorRef.current) initialValueRef.current = value
+  }, [value])
 
   // Create/destroy editor
   useEffect(() => {
