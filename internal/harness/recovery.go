@@ -15,9 +15,7 @@ import (
 func (h *Harness) attemptRecovery(ctx context.Context, originalErr error) error {
 	errMsg := originalErr.Error()
 
-	// Classify error using structured error codes
-	// Priority: HTTP status code > error type > string matching
-	errCode := classifyError(0, errMsg) // TODO: pass actual HTTP status code
+	errCode := classifyError(extractHTTPStatusFromError(errMsg), errMsg)
 
 	// Emit error event with user-friendly message
 	errMsgObj := GetErrorMessage(errCode, true)

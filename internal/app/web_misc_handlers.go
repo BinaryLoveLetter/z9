@@ -12,6 +12,10 @@ import (
 
 func (s *webServer) handleUsage(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
 	sessionID := r.URL.Query().Get("session_id")
 	if sessionID == "" {
 		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "session_id required"})
@@ -107,7 +111,7 @@ func (s *webServer) handleSettings(w http.ResponseWriter, r *http.Request) {
 		s.settings.Reload()
 		json.NewEncoder(w).Encode(s.settings.Snapshot())
 	case "POST":
-		var raw map[string]interface{}
+		var raw map[string]any
 		if err := json.NewDecoder(r.Body).Decode(&raw); err != nil {
 			webHTTPError(w, err, http.StatusBadRequest)
 			return
@@ -173,7 +177,7 @@ func (s *webServer) handleSettings(w http.ResponseWriter, r *http.Request) {
 
 		if err := s.settings.Save(); err != nil {
 			w.WriteHeader(http.StatusInternalServerError)
-			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
+			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": webFriendlyError(err)})
 			return
 		}
 		syncApprovalMode(s, s.settings.ApprovalMode)
@@ -185,6 +189,10 @@ func (s *webServer) handleSettings(w http.ResponseWriter, r *http.Request) {
 
 func (s *webServer) handleChronicle(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
 	if s == nil || s.app == nil || s.app.DB == nil {
 		w.WriteHeader(http.StatusServiceUnavailable)
 		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "db not available"})
@@ -288,6 +296,10 @@ func inferGeneratedMemoryTarget(summary string) (string, string) {
 
 func (s *webServer) handleSearch(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
 	q := r.URL.Query().Get("q")
 	if q == "" {
 		json.NewEncoder(w).Encode(map[string]any{"results": []any{}})
@@ -328,7 +340,7 @@ func (s *webServer) handleGitDiff(w http.ResponseWriter, r *http.Request) {
 		_, rel, err := safeWorkspaceRelPath(root, file)
 		if err != nil {
 			w.WriteHeader(http.StatusBadRequest)
-			json.NewEncoder(w).Encode(webGitDiffResponse{Path: rel, Lines: []webPermissionDiffLine{}, Error: err.Error()})
+			json.NewEncoder(w).Encode(webGitDiffResponse{Path: rel, Lines: []webPermissionDiffLine{}, Error: webFriendlyError(err)})
 			return
 		}
 		if webWorkspaceSkipRel(rel) {
@@ -348,7 +360,7 @@ func (s *webServer) handleGitDiff(w http.ResponseWriter, r *http.Request) {
 	out := webGitDiffResponse{Path: rel, Lines: []webPermissionDiffLine{}}
 	if err != nil {
 		w.WriteHeader(http.StatusBadRequest)
-		out.Error = err.Error()
+		out.Error = webFriendlyError(err)
 		json.NewEncoder(w).Encode(out)
 		return
 	}
@@ -363,7 +375,7 @@ func (s *webServer) handleGitDiff(w http.ResponseWriter, r *http.Request) {
 	diff, source, err := webGitDiffFor(root, rel, r.URL.Query().Get("source"))
 	if err != nil {
 		w.WriteHeader(http.StatusBadRequest)
-		out.Error = err.Error()
+		out.Error = webFriendlyError(err)
 		json.NewEncoder(w).Encode(out)
 		return
 	}

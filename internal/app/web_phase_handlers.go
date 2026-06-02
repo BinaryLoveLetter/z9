@@ -62,6 +62,10 @@ func (s *webServer) phaseWorkingDir() (string, bool) {
 
 func (s *webServer) handleAgentArtifact(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
 	sessionID := strings.TrimSpace(r.URL.Query().Get("session_id"))
 	threadID := strings.TrimSpace(r.URL.Query().Get("thread_id"))
 	if sessionID == "" {
@@ -74,7 +78,7 @@ func (s *webServer) handleAgentArtifact(w http.ResponseWriter, r *http.Request) 
 	}
 	events, err := s.app.DB.ListSessionEvents(sessionID, types.SessionEventFilter{Limit: 200})
 	if err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": webFriendlyError(err)})
 		return
 	}
 	var artifacts []*agent.RunArtifact
@@ -107,6 +111,10 @@ func (s *webServer) handleAgentArtifact(w http.ResponseWriter, r *http.Request) 
 
 func (s *webServer) handleReviewDiff(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
 	sessionID := strings.TrimSpace(r.URL.Query().Get("session_id"))
 	threadID := strings.TrimSpace(r.URL.Query().Get("thread_id"))
 	fileName := strings.TrimSpace(r.URL.Query().Get("file"))
@@ -131,7 +139,7 @@ func (s *webServer) handleReviewDiff(w http.ResponseWriter, r *http.Request) {
 	}
 	pair, err := webReviewLoadFilePair(workingDir, art.Worktree, fileName)
 	if err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": webFriendlyError(err)})
 		return
 	}
 	if pair.PreviewBlocked != "" {
@@ -216,7 +224,7 @@ func (s *webServer) handleReviewApply(w http.ResponseWriter, r *http.Request) {
 	}
 	diff, err := webReviewDiffForFiles(workingDir, art.Worktree, safeFiles)
 	if err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": webFriendlyError(err)})
 		return
 	}
 	if strings.TrimSpace(diff) == "" {
@@ -245,7 +253,7 @@ func (s *webServer) handleReviewApply(w http.ResponseWriter, r *http.Request) {
 	}
 	// Cleanup worktree
 	if err := s.app.WorktreeManager.Remove(art.Worktree); err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "remove worktree failed: " + err.Error()})
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": webFriendlyError(err)})
 		return
 	}
 	json.NewEncoder(w).Encode(map[string]any{
@@ -280,7 +288,7 @@ func (s *webServer) handleReviewDiscard(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	if err := s.app.WorktreeManager.Remove(art.Worktree); err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "remove failed: " + err.Error()})
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": webFriendlyError(err)})
 		return
 	}
 	json.NewEncoder(w).Encode(map[string]any{"ok": true, "discarded": true})
@@ -304,7 +312,7 @@ func (s *webServer) handleGitStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	status, err := alaricgit.GetStatus(workingDir)
 	if err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": webFriendlyError(err)})
 		return
 	}
 	json.NewEncoder(w).Encode(map[string]any{"ok": true, "branch": status.Branch, "ahead": status.Ahead, "behind": status.Behind, "dirty": status.Dirty})
@@ -324,7 +332,7 @@ func (s *webServer) handleGitBranches(w http.ResponseWriter, r *http.Request) {
 	}
 	branches, err := alaricgit.ListBranches(workingDir)
 	if err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": webFriendlyError(err)})
 		return
 	}
 	json.NewEncoder(w).Encode(map[string]any{"ok": true, "branches": branches})
@@ -348,7 +356,7 @@ func (s *webServer) handleGitLog(w http.ResponseWriter, r *http.Request) {
 	}
 	commits, err := alaricgit.GetRecentLog(workingDir, limit)
 	if err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": webFriendlyError(err)})
 		return
 	}
 	json.NewEncoder(w).Encode(map[string]any{"ok": true, "commits": commits})
@@ -393,7 +401,7 @@ func (s *webServer) handleGitBranch(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": webFriendlyError(err)})
 		return
 	}
 	json.NewEncoder(w).Encode(map[string]any{"ok": true, "branch": body.Name})
@@ -427,13 +435,13 @@ func (s *webServer) handleGitCommit(w http.ResponseWriter, r *http.Request) {
 	// Auto-stage all changes if requested
 	if body.AutoStage {
 		if err := alaricgit.StageAll(workingDir); err != nil {
-			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "stage failed: " + err.Error()})
+			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": webFriendlyError(err)})
 			return
 		}
 	}
 
 	if err := alaricgit.Commit(workingDir, body.Message); err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "commit failed: " + err.Error()})
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": webFriendlyError(err)})
 		return
 	}
 	branch, _ := alaricgit.CurrentBranch(workingDir)
@@ -453,7 +461,7 @@ func (s *webServer) handleGitPush(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := alaricgit.Push(workingDir, ""); err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": webFriendlyError(err)})
 		return
 	}
 	branch, _ := alaricgit.CurrentBranch(workingDir)
@@ -473,7 +481,7 @@ func (s *webServer) handleGitPull(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := alaricgit.Pull(workingDir, ""); err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": webFriendlyError(err)})
 		return
 	}
 	branch, _ := alaricgit.CurrentBranch(workingDir)
@@ -550,7 +558,7 @@ func (s *webServer) handleGitHubCommentStart(w http.ResponseWriter, r *http.Requ
 	}
 	task, err := webGitHubReviewTaskForStart(workingDir, body.Task)
 	if err != nil {
-		webJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": err.Error()})
+		webJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": webFriendlyError(err)})
 		return
 	}
 	if body.DryRun {
@@ -820,7 +828,7 @@ func (s *webServer) handleGitPR(w http.ResponseWriter, r *http.Request) {
 			Draft: body.Draft,
 		})
 		if err != nil {
-			json.NewEncoder(w).Encode(map[string]any{"ok": false, "dry_run": true, "error": err.Error()})
+			json.NewEncoder(w).Encode(map[string]any{"ok": false, "dry_run": true, "error": webFriendlyError(err)})
 			return
 		}
 		json.NewEncoder(w).Encode(map[string]any{
@@ -834,14 +842,14 @@ func (s *webServer) handleGitPR(w http.ResponseWriter, r *http.Request) {
 	}
 	if body.Commit {
 		if err := alaricgit.Commit(workingDir, body.Title); err != nil {
-			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "commit: " + err.Error()})
+			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": webFriendlyError(err)})
 			return
 		}
 	}
 	var pushWarn string
 	if body.Push {
 		if err := alaricgit.Push(workingDir, ""); err != nil {
-			pushWarn = "push failed: " + err.Error()
+			pushWarn = webFriendlyError(err)
 		}
 	}
 	url, automated, err := alaricgit.CreatePR(workingDir, alaricgit.CreatePROpts{
@@ -851,7 +859,7 @@ func (s *webServer) handleGitPR(w http.ResponseWriter, r *http.Request) {
 		Draft: body.Draft,
 	})
 	if err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": webFriendlyError(err)})
 		return
 	}
 	resp := map[string]any{"ok": true, "url": url, "automated": automated}
@@ -867,6 +875,10 @@ func (s *webServer) handleGitPR(w http.ResponseWriter, r *http.Request) {
 
 func (s *webServer) handleAutomations(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
 	if s == nil || s.app == nil || s.app.AutomationStore == nil {
 		w.WriteHeader(http.StatusServiceUnavailable)
 		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "automation store not available"})
@@ -874,7 +886,7 @@ func (s *webServer) handleAutomations(w http.ResponseWriter, r *http.Request) {
 	}
 	items, err := s.app.AutomationStore.List()
 	if err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": webFriendlyError(err)})
 		return
 	}
 	json.NewEncoder(w).Encode(map[string]any{"ok": true, "automations": items})
@@ -895,14 +907,14 @@ func (s *webServer) handleAutomation(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if err := s.app.AutomationStore.Upsert(a); err != nil {
-			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
+			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": webFriendlyError(err)})
 			return
 		}
 		json.NewEncoder(w).Encode(map[string]any{"ok": true})
 	case http.MethodDelete:
 		id := r.URL.Query().Get("id")
 		if err := s.app.AutomationStore.Delete(id); err != nil {
-			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
+			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": webFriendlyError(err)})
 			return
 		}
 		json.NewEncoder(w).Encode(map[string]any{"ok": true})
@@ -916,7 +928,7 @@ func (s *webServer) handleAutomation(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if err := s.app.AutomationStore.Toggle(body.ID, body.Enabled); err != nil {
-			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
+			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": webFriendlyError(err)})
 			return
 		}
 		json.NewEncoder(w).Encode(map[string]any{"ok": true})
@@ -991,7 +1003,7 @@ func verifyGitHubSignature(r *http.Request, secret string) bool {
 		return false
 	}
 	sig = strings.TrimPrefix(sig, "sha256=")
-	body, err := io.ReadAll(r.Body)
+	body, err := io.ReadAll(io.LimitReader(r.Body, triggerWebhookMaxBodyBytes))
 	if err != nil {
 		return false
 	}
@@ -1212,7 +1224,7 @@ func (s *webServer) handleAgentRunParallel(w http.ResponseWriter, r *http.Reques
 		analyzer := agent.NewTaskAnalyzer(projectFiles)
 		analyses, err := analyzer.AnalyzeTasks(req.Tasks)
 		if err != nil {
-			webJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+			webJSON(w, http.StatusInternalServerError, map[string]any{"error": webFriendlyError(err)})
 			return
 		}
 		s.handleParallelWithAnalyses(w, analyses, req.Tasks)
@@ -1227,7 +1239,7 @@ func (s *webServer) handleAgentRunParallel(w http.ResponseWriter, r *http.Reques
 	ctx := r.Context()
 	analyses, err := analyzer.AnalyzeTasks(ctx, req.Tasks)
 	if err != nil {
-		webJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+		webJSON(w, http.StatusInternalServerError, map[string]any{"error": webFriendlyError(err)})
 		return
 	}
 
@@ -1244,7 +1256,7 @@ func (s *webServer) handleParallelWithAnalyses(w http.ResponseWriter, analyses [
 	planner := agent.NewExecutionPlanner(nil)
 	plan, err := planner.PlanFromAnalyses(analyses)
 	if err != nil {
-		webJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+		webJSON(w, http.StatusInternalServerError, map[string]any{"error": webFriendlyError(err)})
 		return
 	}
 
@@ -1301,12 +1313,57 @@ func (s *webServer) handleAgentParallelStatus(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	// TODO: 实现真实的状态查询
-	// 目前返回模拟数据
+	runID := strings.TrimSpace(r.URL.Query().Get("run_id"))
+	if runID == "" {
+		webJSONError(w, http.StatusBadRequest, "run_id required")
+		return
+	}
+
+	if s.app == nil || s.app.DB == nil {
+		webJSONEnvelope(w, http.StatusOK, map[string]any{
+			"run_id": runID,
+			"status": "unknown",
+		})
+		return
+	}
+
+	threads, err := s.app.DB.ListAgentThreads("")
+	if err != nil {
+		webJSONEnvelope(w, http.StatusOK, map[string]any{
+			"run_id": runID,
+			"status": "unknown",
+		})
+		return
+	}
+
+	var matched []map[string]any
+	for _, t := range threads {
+		if strings.HasPrefix(t.ThreadID, runID) || t.ParentThreadID == runID {
+			matched = append(matched, map[string]any{
+				"thread_id":  t.ThreadID,
+				"agent_name": t.AgentName,
+				"agent_role": t.AgentRole,
+				"status":     string(t.Status),
+			})
+		}
+	}
+
+	status := "completed"
+	for _, t := range matched {
+		s, _ := t["status"].(string)
+		if s == string(types.AgentThreadRunning) || s == string(types.AgentThreadPending) {
+			status = "running"
+			break
+		}
+	}
+	if len(matched) == 0 {
+		status = "not_found"
+	}
+
 	webJSONEnvelope(w, http.StatusOK, map[string]any{
-		"run_id": "demo",
-		"status": "completed",
-		"tasks":  []map[string]any{},
+		"run_id":  runID,
+		"status":  status,
+		"threads": matched,
 	})
 }
 

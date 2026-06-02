@@ -158,7 +158,7 @@ type jsonRPCRequest struct {
 	JSONRPC string      `json:"jsonrpc"`
 	ID      int         `json:"id"`
 	Method  string      `json:"method"`
-	Params  interface{} `json:"params,omitempty"`
+	Params  any         `json:"params,omitempty"`
 }
 
 type jsonRPCResponse struct {

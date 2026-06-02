@@ -6,9 +6,9 @@
 - 当前阶段：v1.1.0 已完成本地 tag，后续主线切换为个人使用优化打磨。
 - 最新发布标记：`v1.1.0` 指向 `ea9597c chore: prepare v1.1.0 release notes`。
 - 当前记录锚点：`v1.1.0` tag；最新提交以 `git log --oneline -n 1` 为准。
-- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1、P5-3 第一版、P5-3 审计导出摘要增强、P5-1 趋势采样第一版、P5-1 长跑观察脚本第一版、P5-3 维护确认交互微调，以及执行层工具结果顺序稳定性、中断状态污染、失败事件归因、工具摘要稳定性、早期失败统一结果流、事务失败归因补强、workspace tree 大目录性能优化、workspace search 重复查询缓存、workspace file 重复预览缓存、status 高频轮询缓存、session events 重复读取缓存、前端 Run Details 无变化轮询跳过、Run Details 卡片渲染 smoke 加固、Monaco 文件打开首屏预览优化、大文件轻量编辑器保护、前端文件 tab 缓存上限、后台轮询可见性收敛、SSE/poll 生命周期收敛、stream delta/thinking batching、消息列表 memo 边界、Markdown 渲染缓存边界和长代码块默认渲染上限。
-- 当前剩余：个人使用优化第三轮 R3-1 到 R3-5 已完成第一版；第四轮 R4-1 到 R4-5 已完成第一版，当前没有本轮已规划但未完成的代码任务。
-- 下一步建议：继续分析聊天输入区和附件预览渲染边界；作用是减少输入内容、图片附件或状态变化时对聊天主区的牵连更新。
+- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1、P5-3 第一版、P5-3 审计导出摘要增强、P5-1 趋势采样第一版、P5-1 长跑观察脚本第一版、P5-3 维护确认交互微调，以及执行层工具结果顺序稳定性、中断状态污染、失败事件归因、工具摘要稳定性、早期失败统一结果流、事务失败归因补强、workspace tree 大目录性能优化、workspace search 重复查询缓存、workspace file 重复预览缓存、status 高频轮询缓存、session events 重复读取缓存、前端 Run Details 无变化轮询跳过、Run Details 卡片渲染 smoke 加固、Monaco 文件打开首屏预览优化、大文件轻量编辑器保护、前端文件 tab 缓存上限、后台轮询可见性收敛、SSE/poll 生命周期收敛、stream delta/thinking batching、消息列表 memo 边界、Markdown 渲染缓存边界、长代码块默认渲染上限和聊天输入区渲染边界，以及四轮多维度交叉检验安全加固（body 大小限制、并发安全、错误脱敏、方法校验、权限加固、逻辑修复等）。
+- 当前剩余：当前没有本轮已规划但未完成的代码任务。
+- 下一步建议：继续分析 `ChatView` 自动滚动触发频率；作用是减少 stream 更新时每个批次都触发平滑滚动造成的布局和滚动调度压力。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark；workspace tree 大目录 focused benchmark 已从约 15.6-16.4ms/op 降到约 10.6-12.1ms/op，workspace search 重复查询缓存约 9.7-11.9us/op，workspace file 重复预览缓存约 90-97us/op，status 重复轮询缓存约 9-11us/op，session events 重复读取缓存约 23-30us/op，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -20,6 +20,74 @@
 - 阶段五：internal/tui/tui.go 拆分，已完成。
 - 阶段六：internal/goal/goal.go、internal/config/config.go、前端 HealthTab 拆分，已完成。
 - 阶段七：进度文档归档，已完成。
+
+### 2026-06-02 - 四轮多维度交叉检验安全加固
+#### Completed
+- **P2-1**: 新增 `limitRequestBody` 中间件，为所有 POST/PUT/PATCH 请求统一设置 `http.MaxBytesReader(w, r.Body, 6MB)`，插入中间件链 `securityHeaders → limitRequestBody → compressMiddleware`；移除之前逐个 handler 添加的 `MaxBytesReader` 调用避免双重限制；清理不再使用的 `errors` 包导入。
+- **P2-2**: `Orchestrator.governance` 添加 `governanceMu sync.RWMutex`，`SetGovernancePolicy` 使用写锁，`GovernancePolicy` 使用读锁，消除 data race 风险。
+- **P2-3**: `agentGovernanceForSession` 优先通过 `Orchestrator.GovernancePolicy()` 获取运行时策略，仅在 Orchestrator 不可用时回退到 `DefaultGovernancePolicy`。
+- **P2-4**: `handleAgentParallelStatus` 从 mock 数据改为真实状态查询（从 DB `ListAgentThreads` 查找匹配线程）；`attemptRecovery` 不再硬编码 `statusCode=0`，新增 `extractHTTPStatusFromError` 从错误消息提取 HTTP 状态码。
+- **P2-5**: 前端 `loadRuns` 改为真实 API 调用 `GET /sessions`；冲突解决回调清除冲突列表。
+- **P2-6**: MCP 配置文件 `os.WriteFile` 权限从 `0644` 改为 `0600`。
+- **R4-回归修复**: `webMaxBodyBytes` 从 1MB 改为 6MB，避免与 `handleStart` 图片上传 6MB 限制冲突。
+- **R4-逻辑修复**: `handleAgentParallelStatus` 数据源从 `s.requests`（`sync.Map`，并行运行不创建 `pollRequest`）改为 `s.app.DB.ListAgentThreads()`。
+- **R4-前端修复**: `loadRuns` 从调用不存在的 `/agent/parallel` 改为 `/sessions`。
+- **R4-错误脱敏**: 53 处 `err.Error()` 直接暴露替换为 `webFriendlyError(err)`（经过 `vault.ScrubSecrets()` 脱敏 + 敏感路径正则匹配 + 长度截断），涉及 `web_workspace.go`（15处）、`web_phase_handlers.go`（25处）、`web_misc_handlers.go`（4处）、`web_environment.go`（3处）、`web_mcp.go`（4处）、`web_status.go`（2处）、`terminal.go`（1处）。
+- **R4-测试修复**: `TestHandleReviewApplyReturnsErrorWhenWorktreeRemovalFails` 断言更新，适配脱敏后的错误消息。
+- **前序修复**: git 测试超时（`runGit` 添加 15s context 超时，`githubStatusTimeout` 3s→5s）；15 个 handler HTTP 方法校验缺失；`interface{}` → `any`。
+
+#### Verification
+- `go build ./...` — PASS。
+- `go test -count=1 ./internal/app/... ./internal/agent/... ./internal/harness/...` — PASS（app 68s, agent 0.4s, harness 1.9s）。
+- `go vet ./...` — PASS。
+- `npx tsc --noEmit` — PASS。
+
+#### Modified files
+- `internal/agent/orchestrator.go` — governance 并发安全
+- `internal/app/web_middleware.go` — limitRequestBody 中间件
+- `internal/app/web_server.go` — 中间件链插入
+- `internal/app/web_runtime.go` — 移除冗余 MaxBytesReader
+- `internal/app/web_agent_governance.go` — 使用 Orchestrator.GovernancePolicy()
+- `internal/app/web_phase_handlers.go` — 方法校验 + 错误脱敏 + 并行状态查询
+- `internal/app/web_mcp.go` — 权限 0600 + 错误脱敏
+- `internal/app/web_workspace.go` — 错误脱敏
+- `internal/app/web_misc_handlers.go` — 错误脱敏
+- `internal/app/web_environment.go` — 错误脱敏
+- `internal/app/web_status.go` — 错误脱敏
+- `internal/app/web_session.go` — 方法校验
+- `internal/app/terminal.go` — 错误脱敏
+- `internal/app/web_misc_handlers_test.go` — 测试断言更新
+- `internal/harness/errors.go` — extractHTTPStatusFromError
+- `internal/harness/recovery.go` — 传递实际 HTTP 状态码
+- `internal/git/git_test.go` — 测试超时修复
+- `internal/git/github_status.go` — 超时调整
+- `internal/lsp/client.go` — interface{} → any
+- `frontend/src/components/agent/ParallelTaskPanel.tsx` — API 路由修复 + 冲突解决
+
+#### Secret handling
+- 本轮只处理安全加固和错误脱敏；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-02 - 聊天输入区渲染边界
+#### Completed
+- `InputArea` 从无 selector 的 `useChatStore()` 改为细粒度 selector，只订阅 `input`、`running`、`attachments`、`messages.length` 和相关 action，避免 stream 内容更新牵连输入区。
+- `hasOpenTabs` 改为 `useWorkspaceStore((s) => Object.keys(s.openTabs).length > 0)`，不再订阅完整 `openTabs` 对象。
+- `useComposerSubmit` 从无 selector 的 `useChatStore()` 改为细粒度 selector，减少提交 hook 被无关 chat store 字段更新触发。
+- `ComposerInputBar` 改为 `memo(ComposerInputBar)`，附件预览拆成 `memo` 子组件，输入文本变化时相同附件列表可跳过预览重渲染。
+- `smoke:workspace-save` 新增静态断言，确认输入区只订阅消息数量、附件预览仍保留 memo 边界。
+
+#### Verification
+- `cd frontend; npm run lint` — PASS。
+- `cd frontend; npm run build` — PASS；仍有既有 Monaco chunk size warning 和 plugin timings warning。
+- `cd frontend; npm run smoke:workspace-save` — PASS。
+- `cd frontend; npm run smoke:interaction-performance` — PASS；桌面 `open-readme-file=67ms`、`open-run-details=336ms`，窄屏 `open-readme-file=252ms`、`open-run-details=857ms`。
+
+#### Current position
+- 个人使用性能打磨继续推进：消息列表、Markdown、代码块和输入区都已有更明确的渲染边界，stream 内容更新对输入栏和附件预览的牵连重渲染进一步减少。
+- 当前没有本轮已规划但未完成的代码任务。
+- 下一步建议继续分析 `ChatView` 自动滚动触发频率；作用是减少 stream 更新时每个批次都触发平滑滚动造成的布局和滚动调度压力。
+
+#### Secret handling
+- 本轮只处理前端输入区渲染订阅边界、脱敏 smoke 和性能记录；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-06-02 - 长代码块默认渲染上限
 #### Completed

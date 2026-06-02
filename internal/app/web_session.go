@@ -30,6 +30,10 @@ type webSessionImageInfo struct {
 
 func (s *webServer) handleSessions(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
 	type sessInfo struct {
 		ID        string `json:"id"`
 		Title     string `json:"title"`
@@ -75,6 +79,10 @@ func (s *webServer) handleSessions(w http.ResponseWriter, r *http.Request) {
 
 func (s *webServer) handleSessionRecommend(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
 	query := strings.TrimSpace(r.URL.Query().Get("q"))
 	currentID := strings.TrimSpace(r.URL.Query().Get("current_session_id"))
 	limit := 5
@@ -213,7 +221,7 @@ func (s *webServer) handleSessionEvents(w http.ResponseWriter, r *http.Request) 
 	}
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(payload); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		webHTTPError(w, err, http.StatusInternalServerError)
 		return
 	}
 	body := buf.Bytes()
@@ -277,13 +285,18 @@ func (s *webServer) clearSessionEventsCache(sessionID string) {
 
 func (s *webServer) handleSession(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
+
+	if r.Method != http.MethodGet && r.Method != http.MethodDelete {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
 	id := r.URL.Query().Get("id")
 	if id == "" {
 		http.Error(w, "id required", http.StatusBadRequest)
 		return
 	}
 
-	// DELETE — remove session and its messages
 	if r.Method == "DELETE" {
 		if s.app == nil || s.app.DB == nil {
 			json.NewEncoder(w).Encode(map[string]string{"error": "db not available"})

@@ -1,4 +1,5 @@
 import { ImagePlus, Send, Square, X } from 'lucide-react'
+import { memo } from 'react'
 import type { RefObject } from 'react'
 import type { ChatImageAttachment } from '../../../store/chatStore'
 import { useTranslation } from '../../../i18n'
@@ -19,7 +20,7 @@ interface ComposerInputBarProps {
   onSend: () => void
 }
 
-export default function ComposerInputBar({
+function ComposerInputBar({
   textareaRef,
   value,
   disabled,
@@ -46,29 +47,7 @@ export default function ComposerInputBar({
 
   return (
     <div className="rounded-xl p-3 m-2" style={{ background: 'var(--bg3)', border: '1px solid var(--border)' }}>
-      {attachments.length > 0 && (
-        <div className="flex flex-wrap gap-2 mb-2">
-          {attachments.map((item, idx) => (
-            <div key={item.id || `${item.url}-${idx}`} className="relative">
-              <img
-                src={item.url}
-                alt={item.name || `attachment-${idx + 1}`}
-                className="h-16 w-16 object-cover rounded border"
-                style={{ borderColor: 'var(--border)', background: 'var(--bg)' }}
-              />
-              <button
-                type="button"
-                onClick={() => item.id && onRemoveAttachment(item.id)}
-                title={t('chat.removeImage')}
-                className="absolute -right-1 -top-1 rounded-full p-0.5"
-                style={{ background: 'var(--bg)', color: 'var(--text)' }}
-              >
-                <X size={11} />
-              </button>
-            </div>
-          ))}
-        </div>
-      )}
+      <AttachmentPreview attachments={attachments} onRemoveAttachment={onRemoveAttachment} />
       <div className="flex items-end gap-2">
         <textarea
           ref={textareaRef}
@@ -105,3 +84,40 @@ export default function ComposerInputBar({
     </div>
   )
 }
+
+export default memo(ComposerInputBar)
+
+const AttachmentPreview = memo(function AttachmentPreview({
+  attachments,
+  onRemoveAttachment,
+}: {
+  attachments: ChatImageAttachment[]
+  onRemoveAttachment: (id: string) => void
+}) {
+  const { t } = useTranslation()
+  if (attachments.length === 0) return null
+
+  return (
+    <div className="flex flex-wrap gap-2 mb-2">
+      {attachments.map((item, idx) => (
+        <div key={item.id || `${item.url}-${idx}`} className="relative">
+          <img
+            src={item.url}
+            alt={item.name || `attachment-${idx + 1}`}
+            className="h-16 w-16 object-cover rounded border"
+            style={{ borderColor: 'var(--border)', background: 'var(--bg)' }}
+          />
+          <button
+            type="button"
+            onClick={() => item.id && onRemoveAttachment(item.id)}
+            title={t('chat.removeImage')}
+            className="absolute -right-1 -top-1 rounded-full p-0.5"
+            style={{ background: 'var(--bg)', color: 'var(--text)' }}
+          >
+            <X size={11} />
+          </button>
+        </div>
+      ))}
+    </div>
+  )
+})

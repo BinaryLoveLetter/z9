@@ -34,7 +34,7 @@ func (s *webServer) handleWorkspaceTree(w http.ResponseWriter, r *http.Request) 
 	}
 	absRoot, err := filepath.Abs(root)
 	if err != nil {
-		out.Error = err.Error()
+		out.Error = webFriendlyError(err)
 		json.NewEncoder(w).Encode(out)
 		return
 	}
@@ -43,14 +43,14 @@ func (s *webServer) handleWorkspaceTree(w http.ResponseWriter, r *http.Request) 
 		abs, cleanRel, pathErr := safeWorkspaceRelPath(root, rel)
 		if pathErr != nil {
 			w.WriteHeader(http.StatusBadRequest)
-			out.Error = pathErr.Error()
+			out.Error = webFriendlyError(pathErr)
 			json.NewEncoder(w).Encode(out)
 			return
 		}
 		info, statErr := os.Stat(abs)
 		if statErr != nil {
 			w.WriteHeader(http.StatusNotFound)
-			out.Error = statErr.Error()
+			out.Error = webFriendlyError(statErr)
 			json.NewEncoder(w).Encode(out)
 			return
 		}
@@ -86,14 +86,14 @@ func (s *webServer) handleWorkspaceFile(w http.ResponseWriter, r *http.Request) 
 	out := webWorkspaceFile{Path: rel, Lines: []string{}}
 	if err != nil {
 		w.WriteHeader(http.StatusBadRequest)
-		out.Error = err.Error()
+		out.Error = webFriendlyError(err)
 		json.NewEncoder(w).Encode(out)
 		return
 	}
 	info, err := os.Stat(abs)
 	if err != nil {
 		w.WriteHeader(http.StatusNotFound)
-		out.Error = err.Error()
+		out.Error = webFriendlyError(err)
 		json.NewEncoder(w).Encode(out)
 		return
 	}
@@ -118,7 +118,7 @@ func (s *webServer) handleWorkspaceFile(w http.ResponseWriter, r *http.Request) 
 	data, err := os.ReadFile(abs)
 	if err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
-		out.Error = err.Error()
+		out.Error = webFriendlyError(err)
 		json.NewEncoder(w).Encode(out)
 		return
 	}
@@ -226,7 +226,7 @@ func (s *webServer) handleWorkspaceSearch(w http.ResponseWriter, r *http.Request
 	if err != nil || strings.TrimSpace(root) == "" {
 		w.WriteHeader(http.StatusBadRequest)
 		if err != nil {
-			out.Error = err.Error()
+			out.Error = webFriendlyError(err)
 		} else {
 			out.Error = "working directory unavailable"
 		}
@@ -311,20 +311,20 @@ func (s *webServer) handleWorkspaceOpen(w http.ResponseWriter, r *http.Request) 
 	out := webWorkspaceOpenResponse{Path: rel}
 	if err != nil {
 		w.WriteHeader(http.StatusBadRequest)
-		out.Error = err.Error()
+		out.Error = webFriendlyError(err)
 		json.NewEncoder(w).Encode(out)
 		return
 	}
 	if err := webWorkspaceOpenAllowed(abs, rel); err != nil {
 		w.WriteHeader(http.StatusForbidden)
-		out.Error = err.Error()
+		out.Error = webFriendlyError(err)
 		json.NewEncoder(w).Encode(out)
 		return
 	}
 	editor, err := openWorkspacePath(abs)
 	if err != nil {
 		w.WriteHeader(http.StatusBadRequest)
-		out.Error = err.Error()
+		out.Error = webFriendlyError(err)
 		json.NewEncoder(w).Encode(out)
 		return
 	}
@@ -351,14 +351,14 @@ func (s *webServer) handleWorkspaceSave(w http.ResponseWriter, r *http.Request) 
 	out := webWorkspaceSaveResponse{Path: rel}
 	if err != nil {
 		w.WriteHeader(http.StatusBadRequest)
-		out.Error = err.Error()
+		out.Error = webFriendlyError(err)
 		json.NewEncoder(w).Encode(out)
 		return
 	}
 	info, err := os.Stat(abs)
 	if err != nil {
 		w.WriteHeader(http.StatusNotFound)
-		out.Error = err.Error()
+		out.Error = webFriendlyError(err)
 		json.NewEncoder(w).Encode(out)
 		return
 	}
@@ -380,7 +380,7 @@ func (s *webServer) handleWorkspaceSave(w http.ResponseWriter, r *http.Request) 
 	current, err := os.ReadFile(abs)
 	if err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
-		out.Error = err.Error()
+		out.Error = webFriendlyError(err)
 		json.NewEncoder(w).Encode(out)
 		return
 	}
@@ -426,7 +426,7 @@ func (s *webServer) handleWorkspaceSave(w http.ResponseWriter, r *http.Request) 
 	}
 	if err := os.WriteFile(abs, next, info.Mode().Perm()); err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
-		out.Error = err.Error()
+		out.Error = webFriendlyError(err)
 		json.NewEncoder(w).Encode(out)
 		return
 	}
@@ -1111,7 +1111,7 @@ func webGitDiffSourcesFor(workingDir, rel string) []webGitDiffSource {
 		item := webGitDiffSource{Source: source}
 		diff, _, err := webGitDiffFor(workingDir, rel, source)
 		if err != nil {
-			item.Error = err.Error()
+			item.Error = webFriendlyError(err)
 			out = append(out, item)
 			continue
 		}

@@ -16,7 +16,11 @@ import (
 func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 
-	// Handle POST actions (shell, memory, etc.)
+	if r.Method != http.MethodGet && r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+
 	if r.Method == "POST" {
 		var action struct {
 			Action  string `json:"action"`
@@ -26,7 +30,7 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 			Group   string `json:"group"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&action); err != nil {
-			http.Error(w, err.Error(), http.StatusBadRequest)
+			webHTTPError(w, err, http.StatusBadRequest)
 			return
 		}
 		switch action.Action {
@@ -46,7 +50,7 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 			}
 			out, err := runShellCmd(workingDir, action.Command)
 			if err != nil {
-				json.NewEncoder(w).Encode(map[string]string{"error": err.Error(), "output": out})
+				json.NewEncoder(w).Encode(map[string]string{"error": webFriendlyError(err), "output": out})
 			} else {
 				json.NewEncoder(w).Encode(map[string]string{"output": out})
 			}
@@ -54,7 +58,7 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 		case "pick_folder":
 			path, err := nativeFolderPicker()
 			if err != nil {
-				json.NewEncoder(w).Encode(map[string]string{"error": err.Error()})
+				json.NewEncoder(w).Encode(map[string]string{"error": webFriendlyError(err)})
 			} else {
 				json.NewEncoder(w).Encode(map[string]string{"path": path})
 			}
@@ -273,7 +277,7 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 
 	var buf bytes.Buffer
 	if err := json.NewEncoder(&buf).Encode(out); err != nil {
-		http.Error(w, err.Error(), http.StatusInternalServerError)
+		webHTTPError(w, err, http.StatusInternalServerError)
 		return
 	}
 	body := buf.Bytes()

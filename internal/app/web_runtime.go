@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -21,6 +20,10 @@ func validWebRequestID(reqID string) bool {
 }
 
 func (s *webServer) handleStream(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
 	reqID := strings.TrimSpace(r.URL.Query().Get("request_id"))
 	if !validWebRequestID(reqID) {
 		http.Error(w, "invalid request_id", http.StatusBadRequest)
@@ -112,6 +115,10 @@ func writeSSEEvent(w io.Writer, evt map[string]any) {
 }
 
 func (s *webServer) handlePoll(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
 	reqID := strings.TrimSpace(r.URL.Query().Get("request_id"))
 	if !validWebRequestID(reqID) {
 		webJSON(w, http.StatusBadRequest, map[string]any{"events": []any{}, "done": true, "error": "invalid request_id"})
@@ -165,13 +172,16 @@ func (s *webServer) handleAbort(w http.ResponseWriter, r *http.Request) {
 
 	body, err := io.ReadAll(r.Body)
 	if err != nil {
-		webHTTPError(w, errors.New("read request body failed"), http.StatusBadRequest)
+		webHTTPError(w, err, http.StatusBadRequest)
 		return
 	}
 	var req struct {
 		RequestID string `json:"request_id"`
 	}
-	json.Unmarshal(body, &req)
+	if err := json.Unmarshal(body, &req); err != nil {
+		webHTTPError(w, err, http.StatusBadRequest)
+		return
+	}
 
 	if val, ok := s.requests.Load(req.RequestID); ok {
 		pr := val.(*pollRequest)

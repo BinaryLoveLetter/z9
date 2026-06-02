@@ -11,6 +11,8 @@ const ssePath = resolve('src/services/sse.ts')
 const streamEventsPath = resolve('src/components/chat/composer/streamEvents.ts')
 const messageListPath = resolve('src/components/chat/MessageList.tsx')
 const markdownPath = resolve('src/components/common/Markdown.tsx')
+const inputAreaPath = resolve('src/components/chat/InputArea.tsx')
+const composerInputBarPath = resolve('src/components/chat/composer/ComposerInputBar.tsx')
 
 async function main() {
   const source = await readFile(sourcePath, 'utf8')
@@ -23,6 +25,8 @@ async function main() {
   const streamEvents = await readFile(streamEventsPath, 'utf8')
   const messageList = await readFile(messageListPath, 'utf8')
   const markdown = await readFile(markdownPath, 'utf8')
+  const inputArea = await readFile(inputAreaPath, 'utf8')
+  const composerInputBar = await readFile(composerInputBarPath, 'utf8')
   assertIncludes(source, 'lines?: string[]', 'WorkspaceFileResponse exposes lines fallback')
   assertIncludes(
     source,
@@ -51,6 +55,8 @@ async function main() {
   assertIncludes(markdown, 'export default memo(MarkdownRenderer)', 'markdown renderer skips unchanged content')
   assertIncludes(markdown, 'MAX_RENDERED_CODE_LINES = 400', 'long code blocks have a bounded default render')
   assertIncludes(markdown, 'navigator.clipboard.writeText(code)', 'long code block copy keeps the full source')
+  assertIncludes(inputArea, 'useChatStore((s) => s.messages.length)', 'input area only subscribes to message count')
+  assertIncludes(composerInputBar, 'const AttachmentPreview = memo(', 'attachment previews keep a memo render boundary')
   console.log('smoke:workspace-save:ok')
 }
 

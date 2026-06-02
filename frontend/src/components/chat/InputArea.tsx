@@ -14,11 +14,16 @@ import { useComposerSubmit } from './composer/useComposerSubmit'
 
 export default function InputArea() {
   const { t } = useTranslation()
-  const { input, setInput, running, messages, attachments, addAttachments, removeAttachment } = useChatStore()
-  const { openTabs } = useWorkspaceStore()
+  const input = useChatStore((s) => s.input)
+  const setInput = useChatStore((s) => s.setInput)
+  const running = useChatStore((s) => s.running)
+  const messageCount = useChatStore((s) => s.messages.length)
+  const attachments = useChatStore((s) => s.attachments)
+  const addAttachments = useChatStore((s) => s.addAttachments)
+  const removeAttachment = useChatStore((s) => s.removeAttachment)
+  const hasOpenTabs = useWorkspaceStore((s) => Object.keys(s.openTabs).length > 0)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
-  const hasOpenTabs = Object.keys(openTabs).length > 0
   const { slashCommands, fileList } = useComposerResources()
   const { doSend, abort } = useComposerSubmit()
   const {
@@ -161,7 +166,7 @@ export default function InputArea() {
         disabled={running}
         attachments={attachments}
         hasOpenTabs={hasOpenTabs}
-        messageCount={messages.length}
+        messageCount={messageCount}
         onChange={handleInput}
         onKeyDown={handleKeyDown}
         onAttachClick={handleAttachClick}

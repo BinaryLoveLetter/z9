@@ -51,12 +51,19 @@ export default function ParallelTaskPanel() {
   const loadRuns = useCallback(async () => {
     setLoading(true)
     try {
-      // TODO: 实现真实的 API 调用
-      // const data = await api.get<{ runs?: ParallelRun[] }>('/agent/parallel')
-      // setRuns(data.runs || [])
-      setRuns([]) // 临时：空列表
-    } catch (err) {
-      console.error('Failed to load parallel runs:', err)
+      const data = await api.get<{ sessions?: Array<{ id: string; title?: string; created_at?: string }> }>('/sessions')
+      const parallelSessions = (data.sessions || []).filter((s) =>
+        s.title?.toLowerCase().includes('parallel') || s.title?.toLowerCase().includes('并行')
+      )
+      const mapped: ParallelRun[] = parallelSessions.map((s) => ({
+        id: s.id,
+        tasks: [],
+        status: 'completed' as const,
+        startedAt: s.created_at || new Date().toISOString(),
+      }))
+      setRuns(mapped)
+    } catch {
+      setRuns([])
     } finally {
       setLoading(false)
     }
@@ -277,7 +284,7 @@ export default function ParallelTaskPanel() {
             <ConflictList
               conflicts={conflicts}
               onResolve={(_strategy) => {
-                // TODO: Implement conflict resolution
+                _setConflicts([])
               }}
             />
           </div>

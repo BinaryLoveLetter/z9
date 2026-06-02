@@ -29,14 +29,34 @@ func (s *webServer) handleMCPManage(w http.ResponseWriter, r *http.Request) {
 	path := strings.TrimPrefix(r.URL.Path, "/api/mcp")
 	switch path {
 	case "/list":
+		if r.Method != http.MethodGet {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
 		s.handleMCPList(w, r)
 	case "/add":
+		if r.Method != http.MethodPost {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
 		s.handleMCPAdd(w, r)
 	case "/update":
+		if r.Method != http.MethodPost {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
 		s.handleMCPUpdate(w, r)
 	case "/remove":
+		if r.Method != http.MethodPost {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
 		s.handleMCPRemove(w, r)
 	case "/toggle":
+		if r.Method != http.MethodPost {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
 		s.handleMCPToggle(w, r)
 	default:
 		webJSON(w, http.StatusNotFound, map[string]any{"error": "unknown mcp endpoint"})
@@ -85,7 +105,7 @@ func (s *webServer) handleMCPAdd(w http.ResponseWriter, r *http.Request) {
 		Enabled: req.Enabled,
 	}
 	if err := s.saveMCPConfigs(servers); err != nil {
-		webJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+		webJSON(w, http.StatusInternalServerError, map[string]any{"error": webFriendlyError(err)})
 		return
 	}
 	s.reloadMCPManager()
@@ -115,7 +135,7 @@ func (s *webServer) handleMCPUpdate(w http.ResponseWriter, r *http.Request) {
 		Enabled: req.Enabled,
 	}
 	if err := s.saveMCPConfigs(servers); err != nil {
-		webJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+		webJSON(w, http.StatusInternalServerError, map[string]any{"error": webFriendlyError(err)})
 		return
 	}
 	s.reloadMCPManager()
@@ -139,7 +159,7 @@ func (s *webServer) handleMCPRemove(w http.ResponseWriter, r *http.Request) {
 
 	delete(servers, req.Name)
 	if err := s.saveMCPConfigs(servers); err != nil {
-		webJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+		webJSON(w, http.StatusInternalServerError, map[string]any{"error": webFriendlyError(err)})
 		return
 	}
 	s.reloadMCPManager()
@@ -166,7 +186,7 @@ func (s *webServer) handleMCPToggle(w http.ResponseWriter, r *http.Request) {
 	srv.Enabled = &req.Enabled
 	servers[req.Name] = srv
 	if err := s.saveMCPConfigs(servers); err != nil {
-		webJSON(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
+		webJSON(w, http.StatusInternalServerError, map[string]any{"error": webFriendlyError(err)})
 		return
 	}
 	s.reloadMCPManager()
@@ -215,7 +235,7 @@ func (s *webServer) saveMCPConfigs(servers map[string]mcpServerRequest) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(path, data, 0644)
+	return os.WriteFile(path, data, 0600)
 }
 
 // reloadMCPManager restarts the MCP manager with updated configs.

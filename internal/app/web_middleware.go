@@ -13,13 +13,22 @@ import (
 
 const webAuthCookieName = "alaric_auth"
 const webContentSecurityPolicy = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; worker-src 'self' blob:; connect-src 'self'"
+const webMaxBodyBytes = 6 << 20 // 6 MB default body size limit (accommodates image uploads in /api/start)
 
 var webSensitiveErrorPatterns = []*regexp.Regexp{
 	regexp.MustCompile(`(?i)([a-z]:\\|/)[^\s"'<>]+`),
 	regexp.MustCompile(`\b(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?\b`),
 }
 
-// securityHeaders adds basic security headers to every response.
+func limitRequestBody(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost || r.Method == http.MethodPut || r.Method == http.MethodPatch {
+			r.Body = http.MaxBytesReader(w, r.Body, webMaxBodyBytes)
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 func securityHeaders(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Content-Type-Options", "nosniff")

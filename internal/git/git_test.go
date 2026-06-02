@@ -1,16 +1,20 @@
 package git
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
-// helpers
+const testGitTimeout = 15 * time.Second
+
 func initGitRepo(t *testing.T, dir string) {
+	t.Helper()
 	runGit(t, dir, "init")
 	runGit(t, dir, "config", "user.email", "test@test.com")
 	runGit(t, dir, "config", "user.name", "Test")
@@ -24,7 +28,10 @@ func skipShortGitIntegration(t *testing.T) {
 }
 
 func runGit(t *testing.T, dir string, args ...string) {
-	cmd := exec.Command("git", args...)
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), testGitTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, "git", args...)
 	cmd.Dir = dir
 	out, err := cmd.CombinedOutput()
 	if err != nil {

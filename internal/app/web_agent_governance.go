@@ -34,14 +34,19 @@ func (s *webServer) maxToolCallsPerTurn() int {
 }
 
 func (s *webServer) agentGovernanceForSession(sessionID string) webAgentGovernance {
-	maxToolCalls := 0
-	if s != nil && s.cfg != nil {
-		maxToolCalls = s.cfg.MaxToolCallsPerTurn
+	var policy agent.GovernancePolicy
+	if s != nil && s.app != nil && s.app.AgentOrchestrator != nil {
+		policy = s.app.AgentOrchestrator.GovernancePolicy()
+	} else {
+		maxToolCalls := 0
+		if s != nil && s.cfg != nil {
+			maxToolCalls = s.cfg.MaxToolCallsPerTurn
+		}
+		if s != nil && s.app != nil && s.app.Config != nil && s.app.Config.MaxToolCallsPerTurn > 0 {
+			maxToolCalls = s.app.Config.MaxToolCallsPerTurn
+		}
+		policy = agent.DefaultGovernancePolicy(maxToolCalls).Normalize()
 	}
-	if s != nil && s.app != nil && s.app.Config != nil && s.app.Config.MaxToolCallsPerTurn > 0 {
-		maxToolCalls = s.app.Config.MaxToolCallsPerTurn
-	}
-	policy := agent.DefaultGovernancePolicy(maxToolCalls).Normalize()
 	out := webAgentGovernance{
 		Mode:                 policy.Mode,
 		MaxAgents:            policy.MaxAgents,

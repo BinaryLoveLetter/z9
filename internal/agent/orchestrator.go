@@ -52,6 +52,7 @@ type Orchestrator struct {
 	db         *db.DB
 	mailbox    *Mailbox
 	governance GovernancePolicy
+	governanceMu sync.RWMutex
 	// Worktree isolation (optional). When set, each spawned agent runs in its own
 	// git worktree so that concurrent agents don't step on each other's files.
 	worktreeMgr  *worktree.Manager
@@ -78,7 +79,10 @@ func (o *Orchestrator) SetGovernancePolicy(policy GovernancePolicy) {
 	if o == nil {
 		return
 	}
-	o.governance = policy.Normalize()
+	normalized := policy.Normalize()
+	o.governanceMu.Lock()
+	o.governance = normalized
+	o.governanceMu.Unlock()
 }
 
 // SetWorktreeManager enables per-agent git worktree isolation.
@@ -97,7 +101,10 @@ func (o *Orchestrator) GovernancePolicy() GovernancePolicy {
 	if o == nil {
 		return DefaultGovernancePolicy(0)
 	}
-	return o.governance.Normalize()
+	o.governanceMu.RLock()
+	policy := o.governance
+	o.governanceMu.RUnlock()
+	return policy.Normalize()
 }
 
 // Spawn 启动一个子 Agent 线程

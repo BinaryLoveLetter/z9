@@ -86,7 +86,7 @@ func (s *webServer) handleEnvProfiles(w http.ResponseWriter, r *http.Request) {
 	}
 	profiles, err := s.app.DB.ListEnvironmentProfiles()
 	if err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": webFriendlyError(err)})
 		return
 	}
 	if profiles == nil {
@@ -122,7 +122,7 @@ func (s *webServer) handleEnvProfileSave(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	if err := s.app.DB.SaveEnvironmentProfile(&p); err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": webFriendlyError(err)})
 		return
 	}
 	json.NewEncoder(w).Encode(map[string]any{"ok": true, "id": p.ID})
@@ -172,7 +172,7 @@ func (s *webServer) handleEnvActivate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.app.ApplyEnvironmentProfile(body.ProfileID); err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": err.Error()})
+		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": webFriendlyError(err)})
 		return
 	}
 	json.NewEncoder(w).Encode(map[string]any{"ok": true, "profile_id": body.ProfileID})
@@ -180,6 +180,10 @@ func (s *webServer) handleEnvActivate(w http.ResponseWriter, r *http.Request) {
 
 func (s *webServer) handleVaultEntries(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
 	if s.app == nil || s.app.Vault == nil {
 		json.NewEncoder(w).Encode(map[string]any{"entries": []any{}})
 		return
@@ -190,6 +194,10 @@ func (s *webServer) handleVaultEntries(w http.ResponseWriter, r *http.Request) {
 
 func (s *webServer) handleVaultHealth(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
+	if r.Method != http.MethodGet {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
 	if s.app == nil || s.app.Vault == nil {
 		json.NewEncoder(w).Encode(map[string]any{
 			"total": 0, "loaded": 0, "missing": 0, "not_needed": 0,

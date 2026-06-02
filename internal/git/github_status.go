@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-const githubStatusTimeout = 3 * time.Second
+const githubStatusTimeout = 5 * time.Second
 
 var lookupExecutable = exec.LookPath
 var runGHCommand = runGHCommandDefault

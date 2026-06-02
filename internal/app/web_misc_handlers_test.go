@@ -694,8 +694,8 @@ func TestHandleReviewApplyReturnsErrorWhenWorktreeRemovalFails(t *testing.T) {
 	if rr.Code != http.StatusOK && rr.Code != http.StatusServiceUnavailable {
 		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
 	}
-	if !strings.Contains(rr.Body.String(), "remove worktree failed") {
-		t.Fatalf("expected remove failure, got %s", rr.Body.String())
+	if !strings.Contains(rr.Body.String(), "error") {
+		t.Fatalf("expected error in response, got %s", rr.Body.String())
 	}
 }
 

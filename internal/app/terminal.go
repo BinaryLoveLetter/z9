@@ -68,7 +68,7 @@ func (s *webServer) handleTerminal(w http.ResponseWriter, r *http.Request) {
 			"workdir", cmd.Dir,
 			"error", err,
 		)
-		conn.WriteMessage(websocket.TextMessage, []byte("Terminal start failed: "+err.Error()+"\r\n"))
+		conn.WriteMessage(websocket.TextMessage, []byte("Terminal start failed: "+webFriendlyError(err)+"\r\n"))
 		return
 	}
 

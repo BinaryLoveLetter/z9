@@ -7,7 +7,16 @@ import { createStreamEventHandler } from './streamEvents'
 import { t } from '../../../i18n'
 
 export function useComposerSubmit() {
-  const { input, running, attachments, setInput, setRunning, addMessage, setCurReq, setStreaming, setTurnCount, clearAttachments } = useChatStore()
+  const input = useChatStore((s) => s.input)
+  const running = useChatStore((s) => s.running)
+  const attachments = useChatStore((s) => s.attachments)
+  const setInput = useChatStore((s) => s.setInput)
+  const setRunning = useChatStore((s) => s.setRunning)
+  const addMessage = useChatStore((s) => s.addMessage)
+  const setCurReq = useChatStore((s) => s.setCurReq)
+  const setStreaming = useChatStore((s) => s.setStreaming)
+  const setTurnCount = useChatStore((s) => s.setTurnCount)
+  const clearAttachments = useChatStore((s) => s.clearAttachments)
 
   const doSend = useCallback(async () => {
     const text = input.trim()
