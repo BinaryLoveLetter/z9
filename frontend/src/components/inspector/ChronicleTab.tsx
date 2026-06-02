@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react'
+import { memo, useState, useEffect, useCallback, useMemo } from 'react'
 import { BookOpen, Star, Bug, Sparkles, Wrench, FileText, FlaskConical, Lightbulb, ChevronDown, ChevronRight, RefreshCw, Wand2 } from 'lucide-react'
 import { api } from '../../services/api'
 import { useTranslation, type TranslationKey } from '../../i18n'
@@ -27,6 +27,7 @@ const categoryMetaDef: CategoryMeta = {
   preference:{ icon: Star,       labelKey: 'chronicle.preference', color: 'var(--accent)' },
   general:   { icon: BookOpen,   labelKey: 'chronicle.general',   color: 'var(--text2)' },
 }
+const CHRONICLE_CATEGORIES = ['', 'bug_fix', 'feature', 'refactor', 'docs', 'test', 'insight', 'preference', 'general']
 
 function formatDate(ts: number | string | undefined, t: (key: TranslationKey, fallback?: string) => string): string {
   if (!ts) return ''
@@ -51,7 +52,7 @@ function groupByDate(entries: ChronicleEntry[], t: (key: TranslationKey, fallbac
   return groups
 }
 
-export default function ChronicleTab() {
+function ChronicleTab() {
   const { t } = useTranslation()
   const [entries, setEntries] = useState<ChronicleEntry[]>([])
   const [loading, setLoading] = useState(false)
@@ -75,25 +76,25 @@ export default function ChronicleTab() {
     return () => clearTimeout(timer)
   }, [filter, loadEntries])
 
-  const toggle = (id: number) => {
+  const toggle = useCallback((id: number) => {
     setExpanded((prev) => {
       const next = new Set(prev)
       if (next.has(id)) next.delete(id); else next.add(id)
       return next
     })
-  }
+  }, [])
 
-  const generateSummary = async () => {
+  const generateSummary = useCallback(async () => {
     setGenerating(true)
     try {
       await api.post('/chronicle/generate', {})
       loadEntries(filter)
     } catch { /* ignore */ }
     setGenerating(false)
-  }
+  }, [filter, loadEntries])
 
-  const categories = ['', 'bug_fix', 'feature', 'refactor', 'docs', 'test', 'insight', 'preference', 'general']
-  const grouped = groupByDate(entries, t)
+  const refreshEntries = useCallback(() => { loadEntries(filter) }, [filter, loadEntries])
+  const groupedEntries = useMemo(() => Array.from(groupByDate(entries, t).entries()), [entries, t])
 
   return (
     <div className="flex flex-col h-full">
@@ -115,7 +116,7 @@ export default function ChronicleTab() {
             {generating ? t('chronicle.generating') : t('chronicle.generate')}
           </button>
           <button
-            onClick={() => { loadEntries(filter) }}
+            onClick={refreshEntries}
             className="p-0.5 rounded transition-colors"
             style={{ color: 'var(--text2)' }}
             title={t('chronicle.refresh')}
@@ -127,7 +128,7 @@ export default function ChronicleTab() {
 
       {/* Category filter chips */}
       <div className="flex gap-1 px-2 pb-2 flex-wrap">
-        {categories.map((c) => {
+        {CHRONICLE_CATEGORIES.map((c) => {
           const meta = categoryMeta[c]
           return (
             <button key={c} onClick={() => setFilter(c)}
@@ -153,7 +154,7 @@ export default function ChronicleTab() {
           </div>
         )}
 
-        {Array.from(grouped.entries()).map(([dateLabel, dayEntries]) => (
+        {groupedEntries.map(([dateLabel, dayEntries]) => (
           <div key={dateLabel} className="mb-3">
             {/* Date divider */}
             <div className="flex items-center gap-2 mb-2">
@@ -222,3 +223,5 @@ export default function ChronicleTab() {
     </div>
   )
 }
+
+export default memo(ChronicleTab)
