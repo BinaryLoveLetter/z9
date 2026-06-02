@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react'
+import { memo, useState, useEffect, useCallback, useMemo } from 'react'
 import { Search, MessageSquare, FolderGit2, Terminal, Target, File, Brain, ClipboardList, HeartPulse, Scissors } from 'lucide-react'
 import { useSessionStore } from '../../store/sessionStore'
 import { useWorkspaceStore } from '../../store/workspaceStore'
@@ -33,7 +33,7 @@ const workbenchCommandDefs = [
   { id: 'open-changes', labelKey: 'cmd.openChanges', detailKey: 'cmd.openPanelDetail', tab: 'changes', icon: ClipboardList },
 ] satisfies Array<{ id: string; labelKey: TranslationKey; detailKey: TranslationKey; tab: string; icon: typeof Search }>
 
-export default function CommandCenter() {
+function CommandCenter() {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -107,17 +107,20 @@ export default function CommandCenter() {
     }).catch(() => {})
   }, [open, t])
 
-  const sessionData = useMemo(() => sessions.slice(0, 10).map((s) => ({
-    id: `session-${s.id}`,
-    label: s.title || t('sidebar.untitled'),
-    kind: t('cmd.kind.session'),
-    detail: `${s.messageCount} ${t('cmd.messages')}`,
-    icon: MessageSquare,
-    action: () => {
-      useSessionStore.getState().setCurrentSession(s.id)
-      setOpen(false)
-    },
-  })), [sessions, t])
+  const sessionData = useMemo(() => {
+    if (!open) return []
+    return sessions.slice(0, 10).map((s) => ({
+      id: `session-${s.id}`,
+      label: s.title || t('sidebar.untitled'),
+      kind: t('cmd.kind.session'),
+      detail: `${s.messageCount} ${t('cmd.messages')}`,
+      icon: MessageSquare,
+      action: () => {
+        useSessionStore.getState().setCurrentSession(s.id)
+        setOpen(false)
+      },
+    }))
+  }, [open, sessions, t])
 
   useEffect(() => {
     const handler = () => toggle()
@@ -135,6 +138,7 @@ export default function CommandCenter() {
 
   // Build workspace file items
   const workspaceData = useMemo(() => {
+    if (!open) return []
     const flatten = (entries: typeof tree, prefix = ''): CommandItem[] => {
       return entries.flatMap((e) => {
         const item: CommandItem = {
@@ -153,62 +157,69 @@ export default function CommandCenter() {
       })
     }
     return flatten(tree).slice(0, 20)
-  }, [tree, t])
+  }, [open, tree, t])
 
-  const staticCommands = useMemo<CommandItem[]>(() => staticCommandDefs.map((item) => ({
-    id: item.id,
-    label: t(item.labelKey),
-    kind: t('cmd.kind.command'),
-    detail: item.detailKey ? t(item.detailKey) : '',
-    icon: item.icon,
-    action: () => {},
-  })), [t])
+  const staticCommands = useMemo<CommandItem[]>(() => {
+    if (!open) return []
+    return staticCommandDefs.map((item) => ({
+      id: item.id,
+      label: t(item.labelKey),
+      kind: t('cmd.kind.command'),
+      detail: item.detailKey ? t(item.detailKey) : '',
+      icon: item.icon,
+      action: () => {},
+    }))
+  }, [open, t])
 
-  const workbenchCommands = useMemo<CommandItem[]>(() => workbenchCommandDefs.map((item) => ({
-    id: item.id,
-    label: t(item.labelKey),
-    kind: t('cmd.kind.panel'),
-    detail: t(item.detailKey),
-    icon: item.icon,
-    action: () => {
-      openWorkbenchTab(item.tab)
-      setOpen(false)
-    },
-  })), [t])
+  const workbenchCommands = useMemo<CommandItem[]>(() => {
+    if (!open) return []
+    return workbenchCommandDefs.map((item) => ({
+      id: item.id,
+      label: t(item.labelKey),
+      kind: t('cmd.kind.panel'),
+      detail: t(item.detailKey),
+      icon: item.icon,
+      action: () => {
+        openWorkbenchTab(item.tab)
+        setOpen(false)
+      },
+    }))
+  }, [open, t])
 
-  const allItems = useMemo(() =>
-    [...staticCommands, ...workbenchCommands, ...commandData, ...sessionData, ...goalData, ...workspaceData, ...searchResults],
-    [staticCommands, workbenchCommands, commandData, sessionData, goalData, workspaceData, searchResults]
-  )
+  const allItems = useMemo(() => {
+    if (!open) return []
+    return [...staticCommands, ...workbenchCommands, ...commandData, ...sessionData, ...goalData, ...workspaceData, ...searchResults]
+  }, [commandData, goalData, open, searchResults, sessionData, staticCommands, workbenchCommands, workspaceData])
 
   const filtered = useMemo(() => {
+    if (!open) return []
     if (!query.trim()) return allItems.slice(0, 20)
     const q = query.toLowerCase()
     return allItems
       .filter((item) => item.label.toLowerCase().includes(q) || item.detail.toLowerCase().includes(q))
       .slice(0, 15)
-  }, [allItems, query])
+  }, [allItems, open, query])
 
   useEffect(() => {
     const timer = setTimeout(() => setIndex(0), 0)
     return () => clearTimeout(timer)
   }, [query])
 
-  const execute = (item: CommandItem) => {
+  const execute = useCallback((item: CommandItem) => {
     item.action()
     if (item.id === 'toggle-theme') useSettingsStore.getState().toggleTheme()
     if (item.id === 'toggle-inspector') useSettingsStore.getState().toggleInspector()
     if (item.id === 'toggle-terminal') useSettingsStore.getState().toggleTerminal()
     if (item.id === 'new-session') document.dispatchEvent(new CustomEvent('alaric-new-session'))
     if (item.id === 'help') document.dispatchEvent(new CustomEvent('alaric-toggle-help'))
-  }
+  }, [])
 
-  const handleKeyDown = (e: React.KeyboardEvent) => {
+  const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
     if (e.key === 'ArrowDown') { e.preventDefault(); setIndex((i) => Math.min(i + 1, filtered.length - 1)) }
     if (e.key === 'ArrowUp') { e.preventDefault(); setIndex((i) => Math.max(i - 1, 0)) }
     if (e.key === 'Enter' && filtered[index]) { execute(filtered[index]) }
     if (e.key === 'Escape') setOpen(false)
-  }
+  }, [execute, filtered, index])
 
   if (!open) return null
 
@@ -261,3 +272,5 @@ export default function CommandCenter() {
     </div>
   )
 }
+
+export default memo(CommandCenter)

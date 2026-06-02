@@ -6,9 +6,9 @@
 - 当前阶段：v1.1.0 已完成本地 tag，后续主线切换为个人使用优化打磨。
 - 最新发布标记：`v1.1.0` 指向 `ea9597c chore: prepare v1.1.0 release notes`。
 - 当前记录锚点：`v1.1.0` tag；最新提交以 `git log --oneline -n 1` 为准。
-- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1、P5-3 第一版、P5-3 审计导出摘要增强、P5-1 趋势采样第一版、P5-1 长跑观察脚本第一版、P5-3 维护确认交互微调，以及执行层工具结果顺序稳定性、中断状态污染、失败事件归因、工具摘要稳定性、早期失败统一结果流、事务失败归因补强、workspace tree 大目录性能优化、workspace search 重复查询缓存、workspace file 重复预览缓存、status 高频轮询缓存、session events 重复读取缓存、前端 Run Details 无变化轮询跳过、Run Details 卡片渲染 smoke 加固、Monaco 文件打开首屏预览优化、大文件轻量编辑器保护、前端文件 tab 缓存上限、后台轮询可见性收敛、SSE/poll 生命周期收敛、stream delta/thinking batching、消息列表 memo 边界、Markdown 渲染缓存边界、长代码块默认渲染上限、聊天输入区渲染边界、ChatView 自动滚动降频、session 空状态订阅边界、SessionTabs 派生 memo、TaskLauncher 模板 memo、输入区辅助组件订阅边界、消息 hover/右键菜单渲染边界、工具结果/thinking 渲染边界、工具结果长输出默认渲染上限和 LeftTree 会话分组派生 memo，以及四轮多维度交叉检验安全加固（body 大小限制、并发安全、错误脱敏、方法校验、权限加固、逻辑修复等）。
+- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1、P5-3 第一版、P5-3 审计导出摘要增强、P5-1 趋势采样第一版、P5-1 长跑观察脚本第一版、P5-3 维护确认交互微调，以及执行层工具结果顺序稳定性、中断状态污染、失败事件归因、工具摘要稳定性、早期失败统一结果流、事务失败归因补强、workspace tree 大目录性能优化、workspace search 重复查询缓存、workspace file 重复预览缓存、status 高频轮询缓存、session events 重复读取缓存、前端 Run Details 无变化轮询跳过、Run Details 卡片渲染 smoke 加固、Monaco 文件打开首屏预览优化、大文件轻量编辑器保护、前端文件 tab 缓存上限、后台轮询可见性收敛、SSE/poll 生命周期收敛、stream delta/thinking batching、消息列表 memo 边界、Markdown 渲染缓存边界、长代码块默认渲染上限、聊天输入区渲染边界、ChatView 自动滚动降频、session 空状态订阅边界、SessionTabs 派生 memo、TaskLauncher 模板 memo、输入区辅助组件订阅边界、消息 hover/右键菜单渲染边界、工具结果/thinking 渲染边界、工具结果长输出默认渲染上限、LeftTree 会话分组派生 memo 和 CommandCenter 关闭态派生跳过，以及四轮多维度交叉检验安全加固（body 大小限制、并发安全、错误脱敏、方法校验、权限加固、逻辑修复等）。
 - 当前剩余：当前没有本轮已规划但未完成的代码任务。
-- 下一步建议：继续分析 `CommandCenter` 会话搜索派生 memo；作用是减少命令中心打开和输入搜索时对 session 列表的重复映射与过滤成本。
+- 下一步建议：继续分析 `Header` 当前会话派生 memo；作用是减少顶部栏在 session 列表变化时的当前会话查找和标题派生成本。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark；workspace tree 大目录 focused benchmark 已从约 15.6-16.4ms/op 降到约 10.6-12.1ms/op，workspace search 重复查询缓存约 9.7-11.9us/op，workspace file 重复预览缓存约 90-97us/op，status 重复轮询缓存约 9-11us/op，session events 重复读取缓存约 23-30us/op，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -66,6 +66,29 @@
 
 #### Secret handling
 - 本轮只处理安全加固和错误脱敏；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-02 - CommandCenter 关闭态派生跳过
+#### Completed
+- `CommandCenter` 改为 `memo(CommandCenter)` 导出，父级无关刷新时可跳过命令中心子树。
+- `sessionData`、`workspaceData`、`staticCommands`、`workbenchCommands`、`allItems` 和 `filtered` 在 `open=false` 时直接返回空数组，避免命令中心关闭时仍映射 session、flatten workspace tree 和拼装搜索列表。
+- `execute` 和 `handleKeyDown` 改为 `useCallback`，减少输入搜索和键盘移动时的 handler 重建。
+- `smoke:workspace-save` 新增静态断言，确认 CommandCenter 关闭态派生跳过和 memo 导出仍存在。
+
+#### Verification
+- `cd frontend; npm run lint` — PASS。
+- `cd frontend; npm run smoke:workspace-save` — PASS。
+- `cd frontend; npm test -- commandCenter` — PASS，2 tests。
+- `cd frontend; npm test` — PASS，24 files / 320 tests。
+- `cd frontend; npm run build:embed` — PASS；仍有既有 Monaco chunk size warning。
+- `cd frontend; npm run smoke:interaction-performance` — PASS；桌面 `open-readme-file=93ms`、`open-run-details=369ms`，窄屏 `open-readme-file=271ms`、`open-run-details=933ms`。
+
+#### Current position
+- 个人使用性能打磨继续推进：左侧栏、命令中心、顶部 session 区、聊天主区和工具结果路径都已有更明确的订阅/派生计算边界。
+- 当前没有本轮已规划但未完成的代码任务。
+- 下一步建议继续分析 `Header` 当前会话派生 memo；作用是减少顶部栏在 session 列表变化时的当前会话查找和标题派生成本。
+
+#### Secret handling
+- 本轮只处理前端命令中心派生数据、脱敏 smoke 和性能记录；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-06-02 - LeftTree 会话分组派生 memo
 #### Completed
