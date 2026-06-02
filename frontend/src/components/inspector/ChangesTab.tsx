@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, FileText, GitBranch, Minus, Plus, RefreshCw, X } from 'lucide-react'
 import { api } from '../../services/api'
 import { useTranslation, type TranslationKey } from '../../i18n'
@@ -27,7 +27,7 @@ const CONFIG_EXTENSIONS = ['.json', '.toml', '.yaml', '.yml', '.env', '.ini']
 const CODE_EXTENSIONS = ['.go', '.ts', '.tsx', '.js', '.jsx', '.css', '.scss']
 type Translate = (key: TranslationKey, fallback?: string) => string
 
-export default function ChangesTab() {
+function ChangesTab() {
   const { t } = useTranslation()
   const [changes, setChanges] = useState<Change[]>([])
   const [loading, setLoading] = useState(false)
@@ -57,8 +57,16 @@ export default function ChangesTab() {
 
   const summary = useMemo(() => buildSummary(changes), [changes])
   const riskNotes = useMemo(() => buildRiskNotes(changes, t), [changes, t])
+  const changeRows = useMemo(
+    () => changes.map((change) => ({
+      ...change,
+      kindColorValue: kindColor(change.kind),
+      kindLabelValue: kindLabel(change.kind),
+    })),
+    [changes],
+  )
 
-  const showDiff = async (file: string) => {
+  const showDiff = useCallback(async (file: string) => {
     if (!diffEnabled) return
     setDiffFile(file)
     setDiffContent('')
@@ -72,7 +80,7 @@ export default function ChangesTab() {
     } finally {
       setDiffLoading(false)
     }
-  }
+  }, [diffEnabled, t])
 
   return (
     <div className="p-2 space-y-3 text-xs">
@@ -113,31 +121,14 @@ export default function ChangesTab() {
       )}
 
       <div className="space-y-1.5">
-        {changes.map((ch) => (
-          <button
+        {changeRows.map((ch) => (
+          <ChangeRow
             key={ch.file}
-            type="button"
-            onClick={() => showDiff(ch.file)}
-            className="w-full flex items-center gap-2 px-2 py-1.5 rounded text-left transition-colors hover:opacity-80"
-            style={{ background: diffFile === ch.file ? 'var(--bg4)' : 'var(--bg3)', cursor: diffEnabled ? 'pointer' : 'default' }}
-          >
-            <span className="shrink-0 text-xs px-1 py-0.5 rounded" style={{ background: kindColor(ch.kind), color: '#fff' }}>
-              {kindLabel(ch.kind)}
-            </span>
-            <span className="flex-1 truncate" style={{ fontFamily: 'var(--font-mono)', color: 'var(--text)' }}>
-              {ch.file}
-            </span>
-            {ch.additions > 0 && (
-              <span className="shrink-0 flex items-center gap-0.5" style={{ color: 'var(--green)' }}>
-                <Plus size={10} />{ch.additions}
-              </span>
-            )}
-            {ch.deletions > 0 && (
-              <span className="shrink-0 flex items-center gap-0.5" style={{ color: 'var(--red)' }}>
-                <Minus size={10} />{ch.deletions}
-              </span>
-            )}
-          </button>
+            active={diffFile === ch.file}
+            change={ch}
+            diffEnabled={diffEnabled}
+            onShowDiff={showDiff}
+          />
         ))}
       </div>
 
@@ -172,6 +163,53 @@ export default function ChangesTab() {
     </div>
   )
 }
+
+export default memo(ChangesTab)
+
+type ChangeRowData = Change & {
+  kindColorValue: string
+  kindLabelValue: string
+}
+
+const ChangeRow = memo(function ChangeRow({
+  active,
+  change,
+  diffEnabled,
+  onShowDiff,
+}: {
+  active: boolean
+  change: ChangeRowData
+  diffEnabled: boolean
+  onShowDiff: (file: string) => void
+}) {
+  const handleClick = useCallback(() => onShowDiff(change.file), [change.file, onShowDiff])
+
+  return (
+    <button
+      type="button"
+      onClick={handleClick}
+      className="w-full flex items-center gap-2 px-2 py-1.5 rounded text-left transition-colors hover:opacity-80"
+      style={{ background: active ? 'var(--bg4)' : 'var(--bg3)', cursor: diffEnabled ? 'pointer' : 'default' }}
+    >
+      <span className="shrink-0 text-xs px-1 py-0.5 rounded" style={{ background: change.kindColorValue, color: '#fff' }}>
+        {change.kindLabelValue}
+      </span>
+      <span className="flex-1 truncate" style={{ fontFamily: 'var(--font-mono)', color: 'var(--text)' }}>
+        {change.file}
+      </span>
+      {change.additions > 0 && (
+        <span className="shrink-0 flex items-center gap-0.5" style={{ color: 'var(--green)' }}>
+          <Plus size={10} />{change.additions}
+        </span>
+      )}
+      {change.deletions > 0 && (
+        <span className="shrink-0 flex items-center gap-0.5" style={{ color: 'var(--red)' }}>
+          <Minus size={10} />{change.deletions}
+        </span>
+      )}
+    </button>
+  )
+})
 
 function ChangeSummary({ summary, riskNotes, t }: { summary: ChangeSummaryData; riskNotes: string[]; t: Translate }) {
   return (

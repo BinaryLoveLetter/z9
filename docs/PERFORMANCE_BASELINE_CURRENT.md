@@ -45,6 +45,7 @@
 | 前端 TabBar tab 列表 memo | `TabBar` 拆分 workspace store selector，tab 列表和单 tab 按钮使用 `useMemo/React.memo`，激活/关闭 handler 使用 `useCallback`；interaction smoke 桌面 `open-readme-file=86ms`、窄屏 `open-readme-file=299ms` | 减少打开文件较多时顶部文件标签列表的重复 `Object.entries` 和渲染 |
 | 前端 ContextHints 派生 memo | `ContextHints` 可见提示切片、tab stats、diagnostics 计数和按钮点击 handler 使用 `useMemo/useCallback`，tab/diagnostics 统计改为单次 reduce；interaction smoke 桌面 `open-readme-file=91ms`、窄屏 `open-readme-file=277ms` | 减少输入区上下文提示在文件 tab/诊断变化时的重复提示列表构造 |
 | 前端 DigestTab openTabs selector 收敛 | `DigestTab` 只订阅 `openTabs`，tab name 列表使用 `useMemo`，组件使用 `React.memo`；interaction smoke 桌面 `open-readme-file=124ms`、窄屏 `open-readme-file=336ms` | 减少 Review/Digest 面板对完整 workspace store 的订阅和摘要重复计算 |
+| 前端 ChangesTab 列表派生 memo | `ChangesTab` 使用 `React.memo`，change row 数据、diff handler 和单文件行组件使用 `useMemo/useCallback/React.memo`；interaction smoke 桌面 `open-readme-file=86ms`、窄屏 `open-readme-file=241ms` | 减少变更面板在刷新 diff 时的摘要和风险提示重复构造 |
 | 单文件大文本搜索 | 约 0.8ms/op，约 3MB/op | 可接受，但内存分配提示后续需要避免重复整文件读入 |
 | 会话创建 | 约 0.15ms/op | 可接受 |
 | 消息写入 | 约 1.4ms/op | 可接受，后续需要压测大量历史消息 |
@@ -94,6 +95,7 @@
 - 2026-06-02 前端 TabBar tab 列表 memo：`TabBar` 使用 memo 导出；workspace store 拆成 `openTabs/activeTab/closeTab/activateTab` selector，tab 列表只在 `openTabs` 变化时派生为 `filename/saved`，单个 tab 按钮使用 memo 和稳定 handler。`smoke:interaction-performance` 复跑数据为桌面 open-readme-file 86ms、open-run-details 432ms，窄屏 open-readme-file 299ms、open-run-details 892ms。
 - 2026-06-03 前端 ContextHints 派生 memo：`ContextHints` 可见前三条提示收进 `visibleHints` memo；`buildContextHints` 中 tab 分类从多次 `filter` 改为一次 `tabs.reduce`，diagnostics 错误计数改为 `reduce`，提示按钮点击 handler 使用 `useCallback`。`smoke:interaction-performance` 复跑数据为桌面 open-readme-file 91ms、open-run-details 407ms，窄屏 open-readme-file 277ms、open-run-details 901ms。
 - 2026-06-03 前端 DigestTab openTabs selector 收敛：`DigestTab` 从完整 `useWorkspaceStore()` 改为只订阅 `openTabs`，打开 tab 名称列表收进 `useMemo`，组件使用 memo 导出。`smoke:interaction-performance` 复跑数据为桌面 open-readme-file 124ms、open-run-details 489ms，窄屏 open-readme-file 336ms、open-run-details 1063ms。
+- 2026-06-03 前端 ChangesTab 列表派生 memo：`ChangesTab` 使用 memo 导出；变更文件行数据收进 `changeRows` memo，diff 加载 handler 使用 `useCallback`，单个文件行拆成 `memo(ChangeRow)`。`smoke:interaction-performance` 复跑数据为桌面 open-readme-file 86ms、open-run-details 441ms，窄屏 open-readme-file 241ms、open-run-details 826ms。
 - patch 路径当前不优先优化，除非真实大 diff 或多文件 apply 暴露新瓶颈。
 - benchmark 不作为发布硬阻塞项，但如果同机同命令出现 30% 以上退化，应先解释原因再继续合并优化。
 
@@ -111,4 +113,4 @@
 
 ## 下一步
 
-继续执行个人使用性能打磨。下一步重点看 `ChangesTab` 列表派生 memo，作用是减少变更面板在刷新 diff 时的摘要和风险提示重复构造。
+继续执行个人使用性能打磨。下一步重点看 `ChronicleTab` 分类/筛选 memo，作用是减少历史记录面板在分类切换时的重复过滤和格式化。
