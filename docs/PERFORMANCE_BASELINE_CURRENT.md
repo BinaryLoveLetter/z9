@@ -17,6 +17,7 @@
 | 真实 workspace search handler | 冷扫描约 31.6-35.3ms/op，约 1.18-1.22MB/op；重复查询缓存约 9.7-11.9us/op | 小文件走快速路径，大文件走逐行扫描；同 root+query 的短时间重复查询走 2 秒本地缓存 |
 | 真实 workspace file preview handler | 冷预览约 2.18-2.24ms/op，约 185KB/op；重复预览缓存约 90-97us/op | 同 root+path 且 size/mtime 未变化的短时间重复预览走 2 秒本地缓存；Web 保存后清理缓存 |
 | 真实 status handler | 冷聚合约 0.52-0.58s/op；重复状态缓存约 9-11us/op | GET `/api/status` 走 1 秒本地缓存；POST 记忆变更后清理缓存 |
+| 真实 session events handler | 冷读取约 0.50-0.58ms/op，约 249KB/op；重复事件缓存约 23-30us/op | 同 session/after/limit 的短时间重复读取走 1 秒本地缓存；写入 run event 后清理缓存 |
 | 单文件大文本搜索 | 约 0.8ms/op，约 3MB/op | 可接受，但内存分配提示后续需要避免重复整文件读入 |
 | 会话创建 | 约 0.15ms/op | 可接受 |
 | 消息写入 | 约 1.4ms/op | 可接受，后续需要压测大量历史消息 |
@@ -36,6 +37,7 @@
 - 2026-06-02 focused benchmark 增加 workspace search 短 TTL 缓存：冷扫描 `BenchmarkHandleWorkspaceSearchLargeWorkspace` 约 31.6-35.3ms/op，重复查询 `BenchmarkHandleWorkspaceSearchLargeWorkspaceCached` 约 9.7-11.9us/op、约 8.8KB/op、26 allocs/op。缓存只按 `root+query` 保留 2 秒，用于吸收前端连续相同搜索请求。
 - 2026-06-02 focused benchmark 增加 workspace file preview 短 TTL 缓存：冷预览 `BenchmarkHandleWorkspaceFilePreview` 约 2.18-2.24ms/op，重复预览 `BenchmarkHandleWorkspaceFilePreviewCached` 约 90-97us/op、约 22KB/op、40 allocs/op。缓存按 `root+path+size+mtime` 命中，并在 Web 保存后清理。
 - 2026-06-02 focused benchmark 增加 status GET 短 TTL 缓存：冷聚合 `BenchmarkHandleStatus` 约 0.52-0.58s/op，重复状态 `BenchmarkHandleStatusCached` 约 9-11us/op、约 25KB/op、20 allocs/op。缓存按 `session_id` 命中 1 秒，POST 记忆动作后清理。
+- 2026-06-02 focused benchmark 增加 session events 短 TTL 缓存：冷读取 `BenchmarkHandleSessionEvents` 约 0.50-0.58ms/op，重复读取 `BenchmarkHandleSessionEventsCached` 约 23-30us/op、约 51KB/op、32 allocs/op。缓存按 `session_id+after+limit` 命中 1 秒，写入 run event 后清理。
 - patch 路径当前不优先优化，除非真实大 diff 或多文件 apply 暴露新瓶颈。
 - benchmark 不作为发布硬阻塞项，但如果同机同命令出现 30% 以上退化，应先解释原因再继续合并优化。
 
@@ -53,4 +55,4 @@
 
 ## 下一步
 
-继续执行个人使用性能打磨。下一步重点看 session events / Run Details 数据传输成本，作用是减少打开运行详情时的事件数据量和前端聚合等待。
+继续执行个人使用性能打磨。下一步重点看前端 Run Details 聚合成本，作用是减少事件数据已到达浏览器后 `buildRunDetails` 和卡片渲染的等待。

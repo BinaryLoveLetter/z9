@@ -6,10 +6,10 @@
 - 当前阶段：v1.1.0 已完成本地 tag，后续主线切换为个人使用优化打磨。
 - 最新发布标记：`v1.1.0` 指向 `ea9597c chore: prepare v1.1.0 release notes`。
 - 当前记录锚点：`v1.1.0` tag；最新提交以 `git log --oneline -n 1` 为准。
-- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1、P5-3 第一版、P5-3 审计导出摘要增强、P5-1 趋势采样第一版、P5-1 长跑观察脚本第一版、P5-3 维护确认交互微调，以及执行层工具结果顺序稳定性、中断状态污染、失败事件归因、工具摘要稳定性、早期失败统一结果流、事务失败归因补强、workspace tree 大目录性能优化、workspace search 重复查询缓存、workspace file 重复预览缓存和 status 高频轮询缓存。
+- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1、P5-3 第一版、P5-3 审计导出摘要增强、P5-1 趋势采样第一版、P5-1 长跑观察脚本第一版、P5-3 维护确认交互微调，以及执行层工具结果顺序稳定性、中断状态污染、失败事件归因、工具摘要稳定性、早期失败统一结果流、事务失败归因补强、workspace tree 大目录性能优化、workspace search 重复查询缓存、workspace file 重复预览缓存、status 高频轮询缓存和 session events 重复读取缓存。
 - 当前剩余：个人使用优化第三轮 R3-1 到 R3-5 已完成第一版；第四轮 R4-1 到 R4-5 已完成第一版，当前没有本轮已规划但未完成的代码任务。
-- 下一步建议：继续分析 session events / Run Details 数据传输成本；作用是减少打开运行详情时的事件数据量和前端聚合等待。
-- 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark；workspace tree 大目录 focused benchmark 已从约 15.6-16.4ms/op 降到约 10.6-12.1ms/op，workspace search 重复查询缓存约 9.7-11.9us/op，workspace file 重复预览缓存约 90-97us/op，status 重复轮询缓存约 9-11us/op，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
+- 下一步建议：继续分析前端 Run Details 聚合成本；作用是减少事件数据已到达浏览器后 `buildRunDetails` 和卡片渲染的等待。
+- 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark；workspace tree 大目录 focused benchmark 已从约 15.6-16.4ms/op 降到约 10.6-12.1ms/op，workspace search 重复查询缓存约 9.7-11.9us/op，workspace file 重复预览缓存约 90-97us/op，status 重复轮询缓存约 9-11us/op，session events 重复读取缓存约 23-30us/op，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
 
@@ -20,6 +20,26 @@
 - 阶段五：internal/tui/tui.go 拆分，已完成。
 - 阶段六：internal/goal/goal.go、internal/config/config.go、前端 HealthTab 拆分，已完成。
 - 阶段七：进度文档归档，已完成。
+
+### 2026-06-02 - session events 重复读取缓存
+#### Completed
+- GET `/api/session/events` 新增按 `session_id+after+limit` 命中的 1 秒短 TTL 缓存，用于 Run Details 面板 5 秒轮询和重复切换时复用事件 JSON。
+- 缓存保存最终 JSON bytes，命中时直接返回副本，避免重复读取 DB、解码事件 data 和重新编码响应。
+- `recordRunSessionEvent` 持久化 task/run report/artifact 事件成功后会清理对应 session 的 events cache，保证运行中有新事件时下一次请求立即刷新。
+- 新增 `BenchmarkHandleSessionEvents` 和 `BenchmarkHandleSessionEventsCached`，冷读取 benchmark 每轮清理缓存，热读取 benchmark 先 warm cache。
+- 新增缓存失效回归测试，确认写入 run event 后 session events cache 会清空并返回新事件。
+
+#### Verification
+- `go test -count=1 ./internal/app -run "TestHandleSessionEvents"` — PASS。
+- `go test -run ^$ -bench "BenchmarkHandleSessionEvents" -benchmem -count=3 ./internal/app` — 冷读取约 0.50-0.58ms/op、约 249KB/op；重复读取缓存约 23-30us/op、约 51KB/op、32 allocs/op。
+
+#### Current position
+- 个人使用性能打磨继续推进：workspace、status 和 session events 高频路径都已有短 TTL 缓存与可复跑 benchmark。
+- 当前没有本轮已规划但未完成的代码任务。
+- 下一步建议继续分析前端 Run Details 聚合成本；作用是减少事件数据已到达浏览器后 `buildRunDetails` 和卡片渲染的等待。
+
+#### Secret handling
+- 本轮只缓存已脱敏的 session events JSON 响应和性能记录；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-06-02 - status 高频轮询缓存
 #### Completed

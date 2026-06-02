@@ -125,6 +125,137 @@ func TestHandleSessionEventsReadsIncrementalEvents(t *testing.T) {
 	}
 }
 
+func TestHandleSessionEventsCachesRepeatedReadsAndClearsOnRunEvent(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+	session, err := database.CreateSession(nil, "events cache", "")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	if _, err := database.AppendSessionEvent(&types.SessionEvent{
+		SessionID: session.ID,
+		ThreadID:  "run-1",
+		Type:      types.SessionEventTaskRun,
+		Data:      map[string]any{"run_id": "run-1", "status": "started"},
+	}); err != nil {
+		t.Fatalf("append initial event: %v", err)
+	}
+	srv := &webServer{app: &App{DB: database}}
+
+	readEvents := func() []types.SessionEvent {
+		req := httptest.NewRequest(http.MethodGet, "/api/session/events?session_id="+session.ID+"&limit=80", nil)
+		rr := httptest.NewRecorder()
+		srv.handleSessionEvents(rr, req)
+		if rr.Code != http.StatusOK {
+			t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+		}
+		var got struct {
+			Events []types.SessionEvent `json:"events"`
+		}
+		if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+			t.Fatalf("decode events: %v", err)
+		}
+		return got.Events
+	}
+
+	if got := readEvents(); len(got) != 1 {
+		t.Fatalf("expected initial event, got %#v", got)
+	}
+	if len(srv.sessionEventsCache.Body) == 0 {
+		t.Fatal("expected session events cache to be populated")
+	}
+	srv.recordRunSessionEvent(map[string]any{
+		"event": "task_run",
+		"data": map[string]any{
+			"session_id": session.ID,
+			"run_id":     "run-1",
+			"status":     "done",
+		},
+	})
+	if len(srv.sessionEventsCache.Body) != 0 {
+		t.Fatal("expected run event append to clear session events cache")
+	}
+	got := readEvents()
+	lastData, _ := got[1].Data.(map[string]any)
+	if len(got) != 2 || lastData["status"] != "done" {
+		t.Fatalf("expected refreshed events after cache clear, got %#v", got)
+	}
+}
+
+func BenchmarkHandleSessionEvents(b *testing.B) {
+	srv, sessionID := newBenchmarkSessionEventsServer(b)
+
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		srv.clearSessionEventsCache(sessionID)
+		req := httptest.NewRequest(http.MethodGet, "/api/session/events?session_id="+sessionID+"&limit=80", nil)
+		rr := httptest.NewRecorder()
+		srv.handleSessionEvents(rr, req)
+		if rr.Code != http.StatusOK {
+			b.Fatalf("unexpected status: %d", rr.Code)
+		}
+	}
+}
+
+func BenchmarkHandleSessionEventsCached(b *testing.B) {
+	srv, sessionID := newBenchmarkSessionEventsServer(b)
+	warmReq := httptest.NewRequest(http.MethodGet, "/api/session/events?session_id="+sessionID+"&limit=80", nil)
+	warmRR := httptest.NewRecorder()
+	srv.handleSessionEvents(warmRR, warmReq)
+	if warmRR.Code != http.StatusOK {
+		b.Fatalf("warm events status: %d", warmRR.Code)
+	}
+
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		req := httptest.NewRequest(http.MethodGet, "/api/session/events?session_id="+sessionID+"&limit=80", nil)
+		rr := httptest.NewRecorder()
+		srv.handleSessionEvents(rr, req)
+		if rr.Code != http.StatusOK {
+			b.Fatalf("unexpected status: %d", rr.Code)
+		}
+	}
+}
+
+func newBenchmarkSessionEventsServer(tb testing.TB) (*webServer, string) {
+	tb.Helper()
+	database, err := db.Connect(tb.TempDir())
+	if err != nil {
+		tb.Fatalf("connect db: %v", err)
+	}
+	tb.Cleanup(func() { database.Close() })
+	session, err := database.CreateSession(nil, "events benchmark", "")
+	if err != nil {
+		tb.Fatalf("create session: %v", err)
+	}
+	for i := 0; i < 160; i++ {
+		eventType := types.SessionEventTaskRun
+		if i%3 == 1 {
+			eventType = types.SessionEventRunArtifact
+		} else if i%3 == 2 {
+			eventType = types.SessionEventRunReport
+		}
+		if _, err := database.AppendSessionEvent(&types.SessionEvent{
+			SessionID: session.ID,
+			ThreadID:  "run-bench",
+			Type:      eventType,
+			Data: map[string]any{
+				"run_id":  "run-bench",
+				"status":  "executing",
+				"summary": fmt.Sprintf("event %d", i),
+			},
+		}); err != nil {
+			tb.Fatalf("append event %d: %v", i, err)
+		}
+	}
+	return &webServer{app: &App{DB: database}}, session.ID
+}
+
 func TestHandleSessionRecommendUsesService(t *testing.T) {
 	now := time.Now()
 	svc := &commands.ServiceContext{

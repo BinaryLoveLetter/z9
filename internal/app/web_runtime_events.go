@@ -188,6 +188,8 @@ func (s *webServer) recordRunSessionEvent(evt map[string]any) {
 			"run_id", runID,
 			"error", err,
 		)
+	} else {
+		s.clearSessionEventsCache(sessionID)
 	}
 }
 

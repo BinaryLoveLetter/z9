@@ -1,6 +1,7 @@
 package app
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -187,6 +188,10 @@ func (s *webServer) handleSessionEvents(w http.ResponseWriter, r *http.Request) 
 		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "db not available"})
 		return
 	}
+	if cached, ok := s.cachedSessionEventsResponse(sessionID, after, limit); ok {
+		w.Write(cached)
+		return
+	}
 	events, err := s.app.DB.ReadEventsFrom(sessionID, after, limit)
 	if err != nil {
 		webJSON(w, http.StatusOK, map[string]any{"ok": false, "error": webFriendlyError(err)})
@@ -201,11 +206,73 @@ func (s *webServer) handleSessionEvents(w http.ResponseWriter, r *http.Request) 
 	} else {
 		latestPos = after
 	}
-	json.NewEncoder(w).Encode(map[string]any{
+	payload := map[string]any{
 		"ok":              true,
 		"events":          events,
 		"latest_position": latestPos,
-	})
+	}
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(payload); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	body := buf.Bytes()
+	s.storeSessionEventsResponse(sessionID, after, limit, body)
+	w.Write(body)
+}
+
+const webSessionEventsCacheTTL = time.Second
+
+type webSessionEventsCacheEntry struct {
+	SessionID string
+	After    int64
+	Limit    int
+	ExpiresAt int64
+	Body     []byte
+}
+
+func (s *webServer) cachedSessionEventsResponse(sessionID string, after int64, limit int) ([]byte, bool) {
+	if s == nil {
+		return nil, false
+	}
+	now := time.Now().UnixNano()
+	s.sessionEventsMu.Lock()
+	defer s.sessionEventsMu.Unlock()
+	cached := s.sessionEventsCache
+	if cached.SessionID != sessionID || cached.After != after || cached.Limit != limit || cached.ExpiresAt <= now || len(cached.Body) == 0 {
+		return nil, false
+	}
+	body := make([]byte, len(cached.Body))
+	copy(body, cached.Body)
+	return body, true
+}
+
+func (s *webServer) storeSessionEventsResponse(sessionID string, after int64, limit int, body []byte) {
+	if s == nil || len(body) == 0 {
+		return
+	}
+	cached := make([]byte, len(body))
+	copy(cached, body)
+	s.sessionEventsMu.Lock()
+	defer s.sessionEventsMu.Unlock()
+	s.sessionEventsCache = webSessionEventsCacheEntry{
+		SessionID: sessionID,
+		After:    after,
+		Limit:    limit,
+		ExpiresAt: time.Now().Add(webSessionEventsCacheTTL).UnixNano(),
+		Body:     cached,
+	}
+}
+
+func (s *webServer) clearSessionEventsCache(sessionID string) {
+	if s == nil {
+		return
+	}
+	s.sessionEventsMu.Lock()
+	defer s.sessionEventsMu.Unlock()
+	if sessionID == "" || s.sessionEventsCache.SessionID == sessionID {
+		s.sessionEventsCache = webSessionEventsCacheEntry{}
+	}
 }
 
 func (s *webServer) handleSession(w http.ResponseWriter, r *http.Request) {
