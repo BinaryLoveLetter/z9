@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { memo, useCallback, useMemo, useState } from 'react'
 import { api } from '../../services/api'
 import { useSessionStore } from '../../store/sessionStore'
 import { appConfirm } from '../common/AppDialog'
@@ -57,17 +57,32 @@ interface TriggerStartPreviewResponse {
   remote_write?: boolean
 }
 
-export function TriggerHistoryPanel({ history, t, onChanged }: { history: TriggerHistoryResponse; t: Translate; onChanged: () => void }) {
-  const summary = history.summary || {}
-  const triggers = history.events || []
+const TRIGGER_STATUS_KEYS = ['received', 'ready', 'converted', 'skipped', 'failed'] as const
+
+export const TriggerHistoryPanel = memo(function TriggerHistoryPanel({ history, t, onChanged }: { history: TriggerHistoryResponse; t: Translate; onChanged: () => void }) {
+  const summary = useMemo(() => history.summary || {}, [history.summary])
+  const triggers = useMemo(() => history.events || [], [history.events])
   const [previewingId, setPreviewingId] = useState('')
   const [startingId, setStartingId] = useState('')
   const [preview, setPreview] = useState<TriggerStartPreviewResponse | null>(null)
   const sid = useSessionStore((s) => s.currentSessionId) || ''
   const setCurrentSession = useSessionStore((s) => s.setCurrentSession)
-  if ((summary.total || 0) === 0 && triggers.length === 0) return null
+  const nextActionMeta = useMemo(() => ({
+    color: triggerNextActionColor(summary.next_action || ''),
+    label: triggerNextActionLabel(summary.next_action, t),
+  }), [summary.next_action, t])
+  const statusCounts = useMemo(
+    () => TRIGGER_STATUS_KEYS.map((status) => ({
+      color: triggerStatusColor(status),
+      count: summary[status] || 0,
+      label: triggerStatusLabel(status, t),
+      status,
+    })),
+    [summary, t],
+  )
+  const visibleTriggers = useMemo(() => triggers.slice(0, 4), [triggers])
 
-  const previewTrigger = async (eventId: string) => {
+  const previewTrigger = useCallback(async (eventId: string) => {
     if (!eventId || previewingId) return
     setPreviewingId(eventId)
     try {
@@ -78,9 +93,9 @@ export function TriggerHistoryPanel({ history, t, onChanged }: { history: Trigge
     } finally {
       setPreviewingId('')
     }
-  }
+  }, [previewingId])
 
-  const startTrigger = async (eventId: string, title: string, retry: boolean) => {
+  const startTrigger = useCallback(async (eventId: string, title: string, retry: boolean) => {
     if (!eventId || startingId) return
     const confirmed = await appConfirm(
       (retry ? t('events.trigger.confirmRetry') : t('events.trigger.confirmStart')).replace('{title}', title || eventId),
@@ -103,33 +118,26 @@ export function TriggerHistoryPanel({ history, t, onChanged }: { history: Trigge
     } finally {
       setStartingId('')
     }
-  }
+  }, [onChanged, setCurrentSession, sid, startingId, t])
+
+  if ((summary.total || 0) === 0 && triggers.length === 0) return null
 
   return (
     <div className="rounded p-2 space-y-2" style={{ background: 'var(--bg3)', border: '1px solid var(--border)' }}>
       <div className="flex items-center justify-between gap-2">
         <div className="font-medium" style={{ color: 'var(--text)' }}>{t('events.triggers')}</div>
-        <span className="rounded px-1.5 py-0.5" style={{ color: triggerNextActionColor(summary.next_action || ''), background: 'var(--bg)', fontSize: '10px' }}>
-          {triggerNextActionLabel(summary.next_action, t)}
+        <span className="rounded px-1.5 py-0.5" style={{ color: nextActionMeta.color, background: 'var(--bg)', fontSize: '10px' }}>
+          {nextActionMeta.label}
         </span>
       </div>
       <div className="grid grid-cols-5 gap-1">
-        {([
-          ['received', summary.received],
-          ['ready', summary.ready],
-          ['converted', summary.converted],
-          ['skipped', summary.skipped],
-          ['failed', summary.failed],
-        ] as Array<[string, number | undefined]>).map(([status, count]) => (
-          <div key={status} className="rounded px-1.5 py-1 min-w-0" style={{ background: 'var(--bg)' }}>
-            <div className="truncate" style={{ color: 'var(--text2)', fontSize: '10px' }}>{triggerStatusLabel(status, t)}</div>
-            <div className="font-mono" style={{ color: triggerStatusColor(status), fontSize: '11px' }}>{count || 0}</div>
-          </div>
+        {statusCounts.map((item) => (
+          <TriggerStatusCount key={item.status} item={item} />
         ))}
       </div>
       {triggers.length > 0 && (
         <div className="space-y-1">
-          {triggers.slice(0, 4).map((trigger) => (
+          {visibleTriggers.map((trigger) => (
             <div key={trigger.id || `${trigger.source}-${trigger.received_at}`} className="rounded px-1.5 py-1.5 space-y-1" style={{ background: 'var(--bg)' }}>
               <div className="flex items-start gap-2">
                 <span className="shrink-0 rounded px-1 py-0.5" style={{ background: 'var(--bg2)', color: triggerStatusColor(trigger.status || ''), fontSize: '10px' }}>
@@ -179,9 +187,22 @@ export function TriggerHistoryPanel({ history, t, onChanged }: { history: Trigge
       )}
     </div>
   )
-}
+})
 
-function TriggerPreviewBlock({ preview, t, starting, onStart }: { preview: TriggerStartPreviewResponse | null; t: Translate; starting: boolean; onStart: () => void }) {
+const TriggerStatusCount = memo(function TriggerStatusCount({
+  item,
+}: {
+  item: { color: string; count: number; label: string; status: string }
+}) {
+  return (
+    <div className="rounded px-1.5 py-1 min-w-0" style={{ background: 'var(--bg)' }}>
+      <div className="truncate" style={{ color: 'var(--text2)', fontSize: '10px' }}>{item.label}</div>
+      <div className="font-mono" style={{ color: item.color, fontSize: '11px' }}>{item.count}</div>
+    </div>
+  )
+})
+
+const TriggerPreviewBlock = memo(function TriggerPreviewBlock({ preview, t, starting, onStart }: { preview: TriggerStartPreviewResponse | null; t: Translate; starting: boolean; onStart: () => void }) {
   const task = preview?.task
   if (!task) return null
 
@@ -222,7 +243,7 @@ function TriggerPreviewBlock({ preview, t, starting, onStart }: { preview: Trigg
       </div>
     </div>
   )
-}
+})
 
 function triggerStatusLabel(status: string | undefined, t: Translate) {
   switch (status) {

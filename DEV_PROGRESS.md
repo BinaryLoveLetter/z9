@@ -6,9 +6,9 @@
 - 当前阶段：v1.1.0 已完成本地 tag，后续主线切换为个人使用优化打磨。
 - 最新发布标记：`v1.1.0` 指向 `ea9597c chore: prepare v1.1.0 release notes`。
 - 当前记录锚点：`v1.1.0` tag；最新提交以 `git log --oneline -n 1` 为准。
-- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1、P5-3 第一版、P5-3 审计导出摘要增强、P5-1 趋势采样第一版、P5-1 长跑观察脚本第一版、P5-3 维护确认交互微调，以及执行层工具结果顺序稳定性、中断状态污染、失败事件归因、工具摘要稳定性、早期失败统一结果流、事务失败归因补强、workspace tree 大目录性能优化、workspace search 重复查询缓存、workspace file 重复预览缓存、status 高频轮询缓存、session events 重复读取缓存、前端 Run Details 无变化轮询跳过、Run Details 卡片渲染 smoke 加固、Monaco 文件打开首屏预览优化、大文件轻量编辑器保护、前端文件 tab 缓存上限、后台轮询可见性收敛、SSE/poll 生命周期收敛、stream delta/thinking batching、消息列表 memo 边界、Markdown 渲染缓存边界、长代码块默认渲染上限、聊天输入区渲染边界、ChatView 自动滚动降频、session 空状态订阅边界、SessionTabs 派生 memo、TaskLauncher 模板 memo、输入区辅助组件订阅边界、消息 hover/右键菜单渲染边界、工具结果/thinking 渲染边界、工具结果长输出默认渲染上限、LeftTree 会话分组派生 memo、CommandCenter 关闭态派生跳过、Header 当前会话派生 memo、ModelSelector session 订阅粒度、StatusBar 快捷键/状态派生 memo、RightContext 工作区 tab 派生 memo、TabBar tab 列表 memo、ContextHints 派生 memo、DigestTab openTabs selector 收敛、ChangesTab 列表派生 memo 和 ChronicleTab 分类/筛选 memo，以及四轮多维度交叉检验安全加固（body 大小限制、并发安全、错误脱敏、方法校验、权限加固、逻辑修复等）。
+- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1、P5-3 第一版、P5-3 审计导出摘要增强、P5-1 趋势采样第一版、P5-1 长跑观察脚本第一版、P5-3 维护确认交互微调，以及执行层工具结果顺序稳定性、中断状态污染、失败事件归因、工具摘要稳定性、早期失败统一结果流、事务失败归因补强、workspace tree 大目录性能优化、workspace search 重复查询缓存、workspace file 重复预览缓存、status 高频轮询缓存、session events 重复读取缓存、前端 Run Details 无变化轮询跳过、Run Details 卡片渲染 smoke 加固、Monaco 文件打开首屏预览优化、大文件轻量编辑器保护、前端文件 tab 缓存上限、后台轮询可见性收敛、SSE/poll 生命周期收敛、stream delta/thinking batching、消息列表 memo 边界、Markdown 渲染缓存边界、长代码块默认渲染上限、聊天输入区渲染边界、ChatView 自动滚动降频、session 空状态订阅边界、SessionTabs 派生 memo、TaskLauncher 模板 memo、输入区辅助组件订阅边界、消息 hover/右键菜单渲染边界、工具结果/thinking 渲染边界、工具结果长输出默认渲染上限、LeftTree 会话分组派生 memo、CommandCenter 关闭态派生跳过、Header 当前会话派生 memo、ModelSelector session 订阅粒度、StatusBar 快捷键/状态派生 memo、RightContext 工作区 tab 派生 memo、TabBar tab 列表 memo、ContextHints 派生 memo、DigestTab openTabs selector 收敛、ChangesTab 列表派生 memo、ChronicleTab 分类/筛选 memo 和 TriggerHistoryPanel 摘要派生 memo，以及四轮多维度交叉检验安全加固（body 大小限制、并发安全、错误脱敏、方法校验、权限加固、逻辑修复等）。
 - 当前剩余：当前没有本轮已规划但未完成的代码任务。
-- 下一步建议：继续分析 `TriggerHistoryPanel` 摘要派生 memo；作用是减少触发历史面板状态计数和标签文案重复构造。
+- 下一步建议：继续分析 `RunDeliverySummary` 状态 chip 派生 memo；作用是减少 Run Details 交付摘要状态标签重复计算。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark；workspace tree 大目录 focused benchmark 已从约 15.6-16.4ms/op 降到约 10.6-12.1ms/op，workspace search 重复查询缓存约 9.7-11.9us/op，workspace file 重复预览缓存约 90-97us/op，status 重复轮询缓存约 9-11us/op，session events 重复读取缓存约 23-30us/op，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -20,6 +20,29 @@
 - 阶段五：internal/tui/tui.go 拆分，已完成。
 - 阶段六：internal/goal/goal.go、internal/config/config.go、前端 HealthTab 拆分，已完成。
 - 阶段七：进度文档归档，已完成。
+
+### 2026-06-03 - TriggerHistoryPanel 摘要派生 memo
+#### Completed
+- `TriggerHistoryPanel` 保持 named export，同时改为 `memo(function TriggerHistoryPanel)`，父级无关刷新时可跳过触发历史面板主体。
+- 触发状态 key 提升为模块级 `TRIGGER_STATUS_KEYS` 常量，状态计数卡片数据收进 `statusCounts` memo。
+- 触发列表可见前 4 条收进 `visibleTriggers` memo，下一步动作标签/颜色收进 `nextActionMeta` memo。
+- 预览和启动 handler 改为 `useCallback`，状态计数卡片和预览块拆为 memo 子组件。
+- `smoke:workspace-save` 增加 `TriggerHistoryPanel` 静态断言，覆盖状态 key 常量、状态计数 memo、可见触发切片 memo、状态卡片 memo 和 named memo export。
+
+#### Verification
+- `cd frontend; npm run lint` — PASS。
+- `cd frontend; npm run smoke:workspace-save` — PASS。
+- `cd frontend; npm test` — PASS，24 files / 320 tests。
+- `cd frontend; npm run build:embed` — PASS；仍有既有 Monaco chunk size warning 和插件耗时提示。
+- `cd frontend; npm run smoke:interaction-performance` — PASS；桌面 `initial-load=643ms`、`select-session=206ms`、`open-workspace-panel=152ms`、`expand-workspace-dir=60ms`、`open-readme-file=103ms`、`open-run-details=580ms`；窄屏 `initial-load=680ms`、`mobile-open-sidebar=317ms`、`select-session=540ms`、`open-workspace-panel=908ms`、`expand-workspace-dir=91ms`、`open-readme-file=315ms`、`open-run-details=959ms`。
+
+#### Current position
+- 个人使用性能打磨继续推进：触发历史面板的状态计数、可见触发列表和预览块已有更稳定的派生与渲染边界。
+- 当前没有本轮已规划但未完成的代码任务。
+- 下一步建议继续分析 `RunDeliverySummary` 状态 chip 派生 memo；作用是减少 Run Details 交付摘要状态标签重复计算。
+
+#### Secret handling
+- 本轮只处理前端触发历史面板派生数据、smoke 静态断言和性能记录；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-06-03 - ChronicleTab 分类/筛选 memo
 #### Completed

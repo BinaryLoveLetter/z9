@@ -47,6 +47,7 @@
 | 前端 DigestTab openTabs selector 收敛 | `DigestTab` 只订阅 `openTabs`，tab name 列表使用 `useMemo`，组件使用 `React.memo`；interaction smoke 桌面 `open-readme-file=124ms`、窄屏 `open-readme-file=336ms` | 减少 Review/Digest 面板对完整 workspace store 的订阅和摘要重复计算 |
 | 前端 ChangesTab 列表派生 memo | `ChangesTab` 使用 `React.memo`，change row 数据、diff handler 和单文件行组件使用 `useMemo/useCallback/React.memo`；interaction smoke 桌面 `open-readme-file=86ms`、窄屏 `open-readme-file=241ms` | 减少变更面板在刷新 diff 时的摘要和风险提示重复构造 |
 | 前端 ChronicleTab 分类/筛选 memo | `ChronicleTab` 使用 `React.memo`，分类 ID 模块级常量，日期分组和常用 handler 使用 `useMemo/useCallback`；interaction smoke 桌面 `open-readme-file=89ms`、窄屏 `open-readme-file=266ms` | 减少历史记录面板在分类切换时的重复过滤和格式化 |
+| 前端 TriggerHistoryPanel 摘要派生 memo | `TriggerHistoryPanel` 保持 named memo export，状态 key 模块级常量，状态计数、可见触发列表、下一步动作标签和预览块使用 `useMemo/useCallback/React.memo`；interaction smoke 桌面 `open-readme-file=103ms`、窄屏 `open-readme-file=315ms` | 减少触发历史面板状态计数和标签文案重复构造 |
 | 单文件大文本搜索 | 约 0.8ms/op，约 3MB/op | 可接受，但内存分配提示后续需要避免重复整文件读入 |
 | 会话创建 | 约 0.15ms/op | 可接受 |
 | 消息写入 | 约 1.4ms/op | 可接受，后续需要压测大量历史消息 |
@@ -98,6 +99,7 @@
 - 2026-06-03 前端 DigestTab openTabs selector 收敛：`DigestTab` 从完整 `useWorkspaceStore()` 改为只订阅 `openTabs`，打开 tab 名称列表收进 `useMemo`，组件使用 memo 导出。`smoke:interaction-performance` 复跑数据为桌面 open-readme-file 124ms、open-run-details 489ms，窄屏 open-readme-file 336ms、open-run-details 1063ms。
 - 2026-06-03 前端 ChangesTab 列表派生 memo：`ChangesTab` 使用 memo 导出；变更文件行数据收进 `changeRows` memo，diff 加载 handler 使用 `useCallback`，单个文件行拆成 `memo(ChangeRow)`。`smoke:interaction-performance` 复跑数据为桌面 open-readme-file 86ms、open-run-details 441ms，窄屏 open-readme-file 241ms、open-run-details 826ms。
 - 2026-06-03 前端 ChronicleTab 分类/筛选 memo：`ChronicleTab` 使用 memo 导出；分类 ID 提升为模块级 `CHRONICLE_CATEGORIES`，日期分组收进 `groupedEntries` memo，展开、刷新和生成摘要 handler 使用 `useCallback`。`smoke:interaction-performance` 复跑数据为桌面 open-readme-file 89ms、open-run-details 358ms，窄屏 open-readme-file 266ms、open-run-details 866ms。
+- 2026-06-03 前端 TriggerHistoryPanel 摘要派生 memo：`TriggerHistoryPanel` 保持 named memo export；触发状态 key 提升为模块级 `TRIGGER_STATUS_KEYS`，状态计数卡片、可见触发列表和下一步动作标签收进 `useMemo`，预览/启动 handler 与预览块使用稳定 memo 边界。`smoke:interaction-performance` 复跑数据为桌面 open-readme-file 103ms、open-run-details 580ms，窄屏 open-readme-file 315ms、open-run-details 959ms。
 - patch 路径当前不优先优化，除非真实大 diff 或多文件 apply 暴露新瓶颈。
 - benchmark 不作为发布硬阻塞项，但如果同机同命令出现 30% 以上退化，应先解释原因再继续合并优化。
 
@@ -115,4 +117,4 @@
 
 ## 下一步
 
-继续执行个人使用性能打磨。下一步重点看 `TriggerHistoryPanel` 摘要派生 memo，作用是减少触发历史面板状态计数和标签文案重复构造。
+继续执行个人使用性能打磨。下一步重点看 `RunDeliverySummary` 状态 chip 派生 memo，作用是减少 Run Details 交付摘要状态标签重复计算。
