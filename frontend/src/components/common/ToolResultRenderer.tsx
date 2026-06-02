@@ -8,6 +8,26 @@ interface ToolResultRendererProps {
   isError?: boolean
 }
 
+const MAX_RENDERED_TOOL_LINES = 400
+
+function getVisibleLines(lines: string[], showAll: boolean) {
+  return showAll || lines.length <= MAX_RENDERED_TOOL_LINES ? lines : lines.slice(0, MAX_RENDERED_TOOL_LINES)
+}
+
+const HiddenLinesToggle = memo(function HiddenLinesToggle({ hiddenLineCount, onShowAll }: { hiddenLineCount: number; onShowAll: () => void }) {
+  if (hiddenLineCount <= 0) return null
+  return (
+    <button
+      type="button"
+      onClick={onShowAll}
+      className="mt-2 rounded px-2 py-1 text-xs hover:opacity-80"
+      style={{ background: 'var(--bg3)', border: '1px solid var(--border)', color: 'var(--text2)' }}
+    >
+      Show all {hiddenLineCount} hidden lines
+    </button>
+  )
+})
+
 function ToolResultRenderer({ toolName, input, result, isError }: ToolResultRendererProps) {
   const [expanded, setExpanded] = useState(!isError)
   const toggleExpanded = useCallback(() => setExpanded((value) => !value), [])
@@ -41,10 +61,14 @@ function ToolResultRenderer({ toolName, input, result, isError }: ToolResultRend
 
 // Bash command result renderer
 const BashResult = memo(function BashResult({ result, isError, expanded, onToggle }: { result: string; isError?: boolean; expanded: boolean; onToggle: () => void }) {
-  const { lineCount, hasOutput } = useMemo(() => {
+  const [showAll, setShowAll] = useState(false)
+  const showAllLines = useCallback(() => setShowAll(true), [])
+  const { lines, lineCount, hasOutput } = useMemo(() => {
     const lines = result.split('\n')
-    return { lineCount: lines.length, hasOutput: lines.length > 0 && result.trim() !== '' }
+    return { lines, lineCount: lines.length, hasOutput: lines.length > 0 && result.trim() !== '' }
   }, [result])
+  const visibleText = useMemo(() => getVisibleLines(lines, showAll).join('\n'), [lines, showAll])
+  const hiddenLineCount = showAll ? 0 : Math.max(0, lineCount - MAX_RENDERED_TOOL_LINES)
 
   return (
     <div className="mt-2 rounded-lg overflow-hidden" style={{ background: 'var(--code-bg)', border: '1px solid var(--border)' }}>
@@ -65,8 +89,9 @@ const BashResult = memo(function BashResult({ result, isError, expanded, onToggl
       {expanded && hasOutput && (
         <div className="px-3 pb-2 overflow-x-auto max-h-64">
           <pre className="text-xs font-mono whitespace-pre-wrap" style={{ color: 'var(--text)', lineHeight: 1.5 }}>
-            {result}
+            {visibleText}
           </pre>
+          <HiddenLinesToggle hiddenLineCount={hiddenLineCount} onShowAll={showAllLines} />
         </div>
       )}
     </div>
@@ -75,8 +100,12 @@ const BashResult = memo(function BashResult({ result, isError, expanded, onToggl
 
 // File read result renderer
 const FileReadResult = memo(function FileReadResult({ result, input, expanded, onToggle }: { result: string; input?: Record<string, unknown>; expanded: boolean; onToggle: () => void }) {
+  const [showAll, setShowAll] = useState(false)
+  const showAllLines = useCallback(() => setShowAll(true), [])
   const filePath = (input?.file_path || input?.path || 'unknown') as string
   const lines = useMemo(() => result.split('\n'), [result])
+  const visibleLines = useMemo(() => getVisibleLines(lines, showAll), [lines, showAll])
+  const hiddenLineCount = showAll ? 0 : Math.max(0, lines.length - MAX_RENDERED_TOOL_LINES)
 
   return (
     <div className="mt-2 rounded-lg overflow-hidden" style={{ background: 'var(--code-bg)', border: '1px solid var(--border)' }}>
@@ -97,7 +126,7 @@ const FileReadResult = memo(function FileReadResult({ result, input, expanded, o
       {expanded && (
         <div className="px-3 pb-2 overflow-x-auto max-h-96">
           <pre className="text-xs font-mono whitespace-pre-wrap" style={{ color: 'var(--text)', lineHeight: 1.6 }}>
-            {lines.map((line, i) => (
+            {visibleLines.map((line, i) => (
               <div key={i} className="flex">
                 <span className="w-10 shrink-0 text-right pr-2 select-none" style={{ color: 'var(--text2)', opacity: 0.5 }}>
                   {i + 1}
@@ -106,6 +135,7 @@ const FileReadResult = memo(function FileReadResult({ result, input, expanded, o
               </div>
             ))}
           </pre>
+          <HiddenLinesToggle hiddenLineCount={hiddenLineCount} onShowAll={showAllLines} />
         </div>
       )}
     </div>
@@ -114,8 +144,15 @@ const FileReadResult = memo(function FileReadResult({ result, input, expanded, o
 
 // Search result renderer
 const SearchResult = memo(function SearchResult({ result, input, expanded, onToggle }: { result: string; input?: Record<string, unknown>; expanded: boolean; onToggle: () => void }) {
+  const [showAll, setShowAll] = useState(false)
+  const showAllLines = useCallback(() => setShowAll(true), [])
   const pattern = (input?.pattern || '') as string
-  const lineCount = useMemo(() => result.split('\n').filter(l => l.trim()).length, [result])
+  const { lines, lineCount } = useMemo(() => {
+    const lines = result.split('\n')
+    return { lines, lineCount: lines.filter(l => l.trim()).length }
+  }, [result])
+  const visibleText = useMemo(() => getVisibleLines(lines, showAll).join('\n'), [lines, showAll])
+  const hiddenLineCount = showAll ? 0 : Math.max(0, lines.length - MAX_RENDERED_TOOL_LINES)
 
   return (
     <div className="mt-2 rounded-lg overflow-hidden" style={{ background: 'var(--code-bg)', border: '1px solid var(--border)' }}>
@@ -136,8 +173,9 @@ const SearchResult = memo(function SearchResult({ result, input, expanded, onTog
       {expanded && (
         <div className="px-3 pb-2 overflow-x-auto max-h-64">
           <pre className="text-xs font-mono whitespace-pre-wrap" style={{ color: 'var(--text)', lineHeight: 1.5 }}>
-            {result}
+            {visibleText}
           </pre>
+          <HiddenLinesToggle hiddenLineCount={hiddenLineCount} onShowAll={showAllLines} />
         </div>
       )}
     </div>
@@ -146,6 +184,8 @@ const SearchResult = memo(function SearchResult({ result, input, expanded, onTog
 
 // Diff result renderer
 const DiffResult = memo(function DiffResult({ result, expanded, onToggle }: { result: string; expanded: boolean; onToggle: () => void }) {
+  const [showAll, setShowAll] = useState(false)
+  const showAllLines = useCallback(() => setShowAll(true), [])
   const { lines, added, removed } = useMemo(() => {
     const nextLines = result.split('\n')
     return {
@@ -154,6 +194,8 @@ const DiffResult = memo(function DiffResult({ result, expanded, onToggle }: { re
       removed: nextLines.filter(l => l.startsWith('-')).length,
     }
   }, [result])
+  const visibleLines = useMemo(() => getVisibleLines(lines, showAll), [lines, showAll])
+  const hiddenLineCount = showAll ? 0 : Math.max(0, lines.length - MAX_RENDERED_TOOL_LINES)
 
   return (
     <div className="mt-2 rounded-lg overflow-hidden" style={{ background: 'var(--code-bg)', border: '1px solid var(--border)' }}>
@@ -175,7 +217,7 @@ const DiffResult = memo(function DiffResult({ result, expanded, onToggle }: { re
       {expanded && (
         <div className="px-3 pb-2 overflow-x-auto max-h-64">
           <pre className="text-xs font-mono whitespace-pre-wrap" style={{ lineHeight: 1.5 }}>
-            {lines.map((line, i) => {
+            {visibleLines.map((line, i) => {
               let color = 'var(--text)'
               if (line.startsWith('+')) color = 'var(--green)'
               else if (line.startsWith('-')) color = 'var(--red)'
@@ -183,6 +225,7 @@ const DiffResult = memo(function DiffResult({ result, expanded, onToggle }: { re
               return <div key={i} style={{ color }}>{line}</div>
             })}
           </pre>
+          <HiddenLinesToggle hiddenLineCount={hiddenLineCount} onShowAll={showAllLines} />
         </div>
       )}
     </div>
@@ -191,7 +234,14 @@ const DiffResult = memo(function DiffResult({ result, expanded, onToggle }: { re
 
 // Git status renderer
 const GitStatusResult = memo(function GitStatusResult({ result, expanded, onToggle }: { result: string; expanded: boolean; onToggle: () => void }) {
-  const lineCount = useMemo(() => result.split('\n').filter(l => l.trim()).length, [result])
+  const [showAll, setShowAll] = useState(false)
+  const showAllLines = useCallback(() => setShowAll(true), [])
+  const { lines, lineCount } = useMemo(() => {
+    const lines = result.split('\n')
+    return { lines, lineCount: lines.filter(l => l.trim()).length }
+  }, [result])
+  const visibleText = useMemo(() => getVisibleLines(lines, showAll).join('\n'), [lines, showAll])
+  const hiddenLineCount = showAll ? 0 : Math.max(0, lines.length - MAX_RENDERED_TOOL_LINES)
 
   return (
     <div className="mt-2 rounded-lg overflow-hidden" style={{ background: 'var(--code-bg)', border: '1px solid var(--border)' }}>
@@ -212,8 +262,9 @@ const GitStatusResult = memo(function GitStatusResult({ result, expanded, onTogg
       {expanded && (
         <div className="px-3 pb-2 overflow-x-auto">
           <pre className="text-xs font-mono whitespace-pre-wrap" style={{ color: 'var(--text)', lineHeight: 1.5 }}>
-            {result}
+            {visibleText}
           </pre>
+          <HiddenLinesToggle hiddenLineCount={hiddenLineCount} onShowAll={showAllLines} />
         </div>
       )}
     </div>

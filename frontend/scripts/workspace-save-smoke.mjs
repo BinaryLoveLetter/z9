@@ -83,6 +83,8 @@ async function main() {
   assertIncludes(toolCard, 'export default memo(ToolCard)', 'tool cards skip unchanged parent rerenders')
   assertIncludes(toolResultRenderer, 'export default memo(ToolResultRenderer)', 'tool result renderer skips unchanged parent rerenders')
   assertIncludes(toolResultRenderer, 'const DiffResult = memo(', 'diff tool result keeps a memo render boundary')
+  assertIncludes(toolResultRenderer, 'MAX_RENDERED_TOOL_LINES = 400', 'tool results have a bounded default line render')
+  assertIncludes(toolResultRenderer, 'const HiddenLinesToggle = memo(', 'hidden tool result lines keep an explicit show-all control')
   assertIncludes(thinkingBlock, 'const displayContent = useMemo(', 'thinking block memoizes truncated content')
   assertIncludes(thinkingBlock, 'export default memo(ThinkingBlock)', 'thinking block skips unchanged parent rerenders')
   assertIncludes(inputArea, 'useChatStore((s) => s.messages.length)', 'input area only subscribes to message count')
