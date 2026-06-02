@@ -62,3 +62,8 @@ export function asRecord(value: unknown): Record<string, unknown> {
 export function stringValue(value: unknown) {
   return typeof value === 'string' ? value : value == null ? '' : String(value)
 }
+
+export function sessionEventsSignature(sessionId: string, events: SessionEvent[], latestPosition?: number) {
+  const latest = latestPosition ?? events[events.length - 1]?.position ?? 0
+  return `${sessionId}:${latest}:${events.length}`
+}

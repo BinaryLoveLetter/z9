@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildRunDetails, asRecord, stringValue, type SessionEvent } from './runDetailsData'
+import { buildRunDetails, asRecord, sessionEventsSignature, stringValue, type SessionEvent } from './runDetailsData'
 
 describe('stringValue', () => {
   it('returns string as-is', () => {
@@ -32,6 +32,23 @@ describe('asRecord', () => {
 
   it('returns empty object for primitive', () => {
     expect(asRecord('string')).toEqual({})
+  })
+})
+
+describe('sessionEventsSignature', () => {
+  it('uses latest_position from the response when present', () => {
+    const events: SessionEvent[] = [
+      { id: '1', type: 'task.run', position: 1, data: { run_id: 'run-1' } },
+    ]
+    expect(sessionEventsSignature('session-1', events, 8)).toBe('session-1:8:1')
+  })
+
+  it('falls back to the last event position', () => {
+    const events: SessionEvent[] = [
+      { id: '1', type: 'task.run', position: 1, data: { run_id: 'run-1' } },
+      { id: '2', type: 'run.report', position: 2, data: { run_id: 'run-1' } },
+    ]
+    expect(sessionEventsSignature('session-1', events)).toBe('session-1:2:2')
   })
 })
 

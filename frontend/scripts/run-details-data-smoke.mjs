@@ -23,19 +23,21 @@ async function main() {
   await mkdir(TMP_DIR, { recursive: true })
   await writeFile(TMP_MODULE, compiled, 'utf8')
 
-  const { buildRunDetails, asRecord, stringValue } = await import(`${pathToFileURL(TMP_MODULE).href}?v=${Date.now()}`)
-  assertHelpers(asRecord, stringValue)
+  const { buildRunDetails, asRecord, sessionEventsSignature, stringValue } = await import(`${pathToFileURL(TMP_MODULE).href}?v=${Date.now()}`)
+  assertHelpers(asRecord, sessionEventsSignature, stringValue)
   assertBuildRunDetails(buildRunDetails)
   assertBuildRunDetailsPressure(buildRunDetails)
   console.log('smoke:run-details-data:ok')
 }
 
-function assertHelpers(asRecord, stringValue) {
+function assertHelpers(asRecord, sessionEventsSignature, stringValue) {
   assertEqual(JSON.stringify(asRecord({ ok: true })), '{"ok":true}', 'asRecord keeps plain objects')
   assertEqual(JSON.stringify(asRecord(['nope'])), '{}', 'asRecord rejects arrays')
   assertEqual(stringValue('ready'), 'ready', 'stringValue keeps strings')
   assertEqual(stringValue(42), '42', 'stringValue stringifies numbers')
   assertEqual(stringValue(null), '', 'stringValue maps null to empty')
+  assertEqual(sessionEventsSignature('session-1', [{ position: 2 }], 8), 'session-1:8:1', 'signature uses response latest position')
+  assertEqual(sessionEventsSignature('session-1', [{ position: 2 }]), 'session-1:2:1', 'signature falls back to last event position')
 }
 
 function assertBuildRunDetails(buildRunDetails) {

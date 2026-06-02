@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Activity, AlertCircle, FileText, MessageSquare, RefreshCw, Wrench, Zap } from 'lucide-react'
 import { api } from '../../services/api'
 import { useTranslation } from '../../i18n'
 import Skeleton from '../common/Skeleton'
 import { RunDetailsCard } from './RunDetailsCard'
-import { asRecord, buildRunDetails, stringValue, type SessionEvent } from './runDetailsData'
+import { asRecord, buildRunDetails, sessionEventsSignature, stringValue, type SessionEvent } from './runDetailsData'
 import { TriggerHistoryPanel, type TriggerHistoryResponse } from './TriggerHistoryPanel'
 import type { Translate } from './runDetailsTypes'
 
@@ -17,6 +17,7 @@ export default function EventsTab() {
   const [loading, setLoading] = useState(false)
   const [triggerLoading, setTriggerLoading] = useState(false)
   const [expandedRun, setExpandedRun] = useState<string | null | undefined>(undefined)
+  const eventsSignatureRef = useRef('')
   const sid = useSessionStore((s) => s.currentSessionId) || ''
 
   const loadTriggerHistory = useCallback(async (quiet = false) => {
@@ -33,13 +34,20 @@ export default function EventsTab() {
 
   const loadEvents = useCallback(async (quiet = false) => {
     if (!sid) {
+      eventsSignatureRef.current = ''
       setEvents([])
     } else {
       if (!quiet) setLoading(true)
       try {
-        const data = await api.get<{ events?: SessionEvent[] }>(`/session/events?session_id=${sid}&limit=80`)
-        setEvents(data.events || [])
+        const data = await api.get<{ events?: SessionEvent[], latest_position?: number }>(`/session/events?session_id=${sid}&limit=80`)
+        const nextEvents = data.events || []
+        const nextSignature = sessionEventsSignature(sid, nextEvents, data.latest_position)
+        if (eventsSignatureRef.current !== nextSignature) {
+          eventsSignatureRef.current = nextSignature
+          setEvents(nextEvents)
+        }
       } catch {
+        eventsSignatureRef.current = ''
         if (!quiet) setEvents([])
       } finally {
         if (!quiet) setLoading(false)
