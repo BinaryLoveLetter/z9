@@ -16,6 +16,7 @@ const composerInputBarPath = resolve('src/components/chat/composer/ComposerInput
 const chatViewPath = resolve('src/components/chat/ChatView.tsx')
 const sessionTabsPath = resolve('src/components/chat/SessionTabs.tsx')
 const onboardingPath = resolve('src/components/chat/OnboardingWizard.tsx')
+const taskLauncherPath = resolve('src/components/chat/TaskLauncher.tsx')
 
 async function main() {
   const source = await readFile(sourcePath, 'utf8')
@@ -33,6 +34,7 @@ async function main() {
   const chatView = await readFile(chatViewPath, 'utf8')
   const sessionTabs = await readFile(sessionTabsPath, 'utf8')
   const onboarding = await readFile(onboardingPath, 'utf8')
+  const taskLauncher = await readFile(taskLauncherPath, 'utf8')
   assertIncludes(source, 'lines?: string[]', 'WorkspaceFileResponse exposes lines fallback')
   assertIncludes(
     source,
@@ -69,6 +71,8 @@ async function main() {
   assertIncludes(sessionTabs, 'export default memo(SessionTabs)', 'session tabs skip parent-only rerenders')
   assertIncludes(sessionTabs, 'const recent = useMemo(', 'session tabs memoize recent sessions')
   assertIncludes(onboarding, 'useChatStore((s) => s.messages.length)', 'onboarding only subscribes to message count')
+  assertIncludes(taskLauncher, 'const templates = useMemo(', 'task launcher memoizes translated templates')
+  assertIncludes(taskLauncher, 'const TaskLauncherCard = memo(', 'task launcher cards keep a memo render boundary')
   console.log('smoke:workspace-save:ok')
 }
 
