@@ -343,6 +343,64 @@ func TestHandleStatus(t *testing.T) {
 	}
 }
 
+func BenchmarkHandleStatus(b *testing.B) {
+	srv := newBenchmarkStatusServer(b)
+
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		srv.clearStatusCache()
+		req := httptest.NewRequest(http.MethodGet, "/api/status", nil)
+		rr := httptest.NewRecorder()
+		srv.handleStatus(rr, req)
+		if rr.Code != http.StatusOK {
+			b.Fatalf("unexpected status: %d", rr.Code)
+		}
+	}
+}
+
+func BenchmarkHandleStatusCached(b *testing.B) {
+	srv := newBenchmarkStatusServer(b)
+	warmReq := httptest.NewRequest(http.MethodGet, "/api/status", nil)
+	warmRR := httptest.NewRecorder()
+	srv.handleStatus(warmRR, warmReq)
+	if warmRR.Code != http.StatusOK {
+		b.Fatalf("warm status: %d", warmRR.Code)
+	}
+
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		req := httptest.NewRequest(http.MethodGet, "/api/status", nil)
+		rr := httptest.NewRecorder()
+		srv.handleStatus(rr, req)
+		if rr.Code != http.StatusOK {
+			b.Fatalf("unexpected status: %d", rr.Code)
+		}
+	}
+}
+
+func newBenchmarkStatusServer(tb testing.TB) *webServer {
+	tb.Helper()
+	workingDir := tb.TempDir()
+	svc := &commands.ServiceContext{
+		WorkingDir:      workingDir,
+		DefaultModel:    types.ModelID("demo-model"),
+		DefaultProvider: types.ModelProvider("local"),
+		PermissionMode:  types.ModePlan,
+		SandboxLevel:    "restricted",
+		MaxTurns:        12,
+	}
+	registry := commands.NewRegistry()
+	app := &App{
+		Config:          &config.Config{WorkingDir: workingDir},
+		CommandRegistry: registry,
+		CommandServices: svc,
+	}
+	registry.RegisterAll(commands.BuiltinCommands(svc))
+	return &webServer{app: app, cfg: app.Config, startedAt: time.Now()}
+}
+
 func TestWebVisionCapabilitiesOpenAIAdapter(t *testing.T) {
 	cfg := &config.Config{
 		Vision: config.VisionConfig{
@@ -670,6 +728,36 @@ func TestHandleStatusMemoryWritesExplicitGroup(t *testing.T) {
 	}
 	if byKey["flaky"].Value != "needs more evidence" || byKey["flaky"].Source != "low_confidence" {
 		t.Fatalf("low confidence memory missing: %#v", memories)
+	}
+}
+
+func TestHandleStatusPostMemoryClearsStatusCache(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+	srv := &webServer{app: &App{DB: database}}
+
+	req := httptest.NewRequest(http.MethodGet, "/api/status", nil)
+	rr := httptest.NewRecorder()
+	srv.handleStatus(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected initial status: %d body=%s", rr.Code, rr.Body.String())
+	}
+	if len(srv.statusCache.Body) == 0 {
+		t.Fatal("expected status cache to be populated")
+	}
+
+	body := bytes.NewBufferString(`{"action":"update_memory","group":"workflow","key":"cache","value":"refresh status"}`)
+	req = httptest.NewRequest(http.MethodPost, "/api/status", body)
+	rr = httptest.NewRecorder()
+	srv.handleStatus(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected post status: %d body=%s", rr.Code, rr.Body.String())
+	}
+	if len(srv.statusCache.Body) != 0 {
+		t.Fatal("expected memory update to clear status cache")
 	}
 }
 

@@ -1,10 +1,12 @@
 package app
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/alaric-ai/alaric/internal/commands"
 	"github.com/alaric-ai/alaric/internal/desktop"
@@ -62,6 +64,7 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 				key := formatProjectMemoryKey(action.Group, action.Key)
 				s.app.DB.WriteChronicle(key+": "+action.Value, "memory", "manual", 3)
 			}
+			s.clearStatusCache()
 			json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
 			return
 		case "delete_memory":
@@ -69,6 +72,7 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 				key := formatProjectMemoryKey(action.Group, action.Key)
 				s.app.DB.WriteChronicle(key+": __deleted__", "memory", "manual", 99)
 			}
+			s.clearStatusCache()
 			json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
 			return
 		case "expire_memory":
@@ -76,6 +80,7 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 				key := formatProjectMemoryKey(action.Group, action.Key)
 				s.app.DB.WriteChronicle(key+": __expired__", "memory", "manual", 99)
 			}
+			s.clearStatusCache()
 			json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
 			return
 		case "low_confidence_memory":
@@ -87,12 +92,17 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 				}
 				s.app.DB.WriteChronicle(key+": "+value, "memory", "low_confidence", 99)
 			}
+			s.clearStatusCache()
 			json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
 			return
 		}
 	}
 
 	sessionID := strings.TrimSpace(r.URL.Query().Get("session_id"))
+	if cached, ok := s.cachedStatusResponse(sessionID); ok {
+		w.Write(cached)
+		return
+	}
 
 	type commandInfo struct {
 		Name         string `json:"name"`
@@ -261,7 +271,62 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	out.History = s.historySummary()
 
-	json.NewEncoder(w).Encode(out)
+	var buf bytes.Buffer
+	if err := json.NewEncoder(&buf).Encode(out); err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	body := buf.Bytes()
+	s.storeStatusResponse(sessionID, body)
+	w.Write(body)
+}
+
+const webStatusCacheTTL = time.Second
+
+type webStatusCacheEntry struct {
+	SessionID string
+	ExpiresAt int64
+	Body      []byte
+}
+
+func (s *webServer) cachedStatusResponse(sessionID string) ([]byte, bool) {
+	if s == nil {
+		return nil, false
+	}
+	now := time.Now().UnixNano()
+	s.statusMu.Lock()
+	defer s.statusMu.Unlock()
+	cached := s.statusCache
+	if cached.SessionID != sessionID || cached.ExpiresAt <= now || len(cached.Body) == 0 {
+		return nil, false
+	}
+	body := make([]byte, len(cached.Body))
+	copy(body, cached.Body)
+	return body, true
+}
+
+func (s *webServer) storeStatusResponse(sessionID string, body []byte) {
+	if s == nil || len(body) == 0 {
+		return
+	}
+	cached := make([]byte, len(body))
+	copy(cached, body)
+	s.statusMu.Lock()
+	defer s.statusMu.Unlock()
+	s.statusCache = webStatusCacheEntry{
+		SessionID: sessionID,
+		ExpiresAt: time.Now().Add(webStatusCacheTTL).UnixNano(),
+		Body:      cached,
+	}
+}
+
+func (s *webServer) clearStatusCache() {
+	if s == nil {
+		return
+	}
+	s.statusMu.Lock()
+	defer s.statusMu.Unlock()
+	s.statusCache = webStatusCacheEntry{}
 }
 
 func formatProjectMemoryKey(group, key string) string {
