@@ -6,9 +6,9 @@
 - 当前阶段：v1.1.0 已完成本地 tag，后续主线切换为个人使用优化打磨。
 - 最新发布标记：`v1.1.0` 指向 `ea9597c chore: prepare v1.1.0 release notes`。
 - 当前记录锚点：`v1.1.0` tag；最新提交以 `git log --oneline -n 1` 为准。
-- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1、P5-3 第一版、P5-3 审计导出摘要增强、P5-1 趋势采样第一版、P5-1 长跑观察脚本第一版、P5-3 维护确认交互微调，以及执行层工具结果顺序稳定性、中断状态污染、失败事件归因、工具摘要稳定性、早期失败统一结果流、事务失败归因补强、workspace tree 大目录性能优化、workspace search 重复查询缓存、workspace file 重复预览缓存、status 高频轮询缓存、session events 重复读取缓存、前端 Run Details 无变化轮询跳过、Run Details 卡片渲染 smoke 加固、Monaco 文件打开首屏预览优化、大文件轻量编辑器保护、前端文件 tab 缓存上限、后台轮询可见性收敛、SSE/poll 生命周期收敛、stream delta/thinking batching、消息列表 memo 边界、Markdown 渲染缓存边界、长代码块默认渲染上限、聊天输入区渲染边界、ChatView 自动滚动降频、session 空状态订阅边界、SessionTabs 派生 memo、TaskLauncher 模板 memo 和输入区辅助组件订阅边界，以及四轮多维度交叉检验安全加固（body 大小限制、并发安全、错误脱敏、方法校验、权限加固、逻辑修复等）。
+- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1、P5-3 第一版、P5-3 审计导出摘要增强、P5-1 趋势采样第一版、P5-1 长跑观察脚本第一版、P5-3 维护确认交互微调，以及执行层工具结果顺序稳定性、中断状态污染、失败事件归因、工具摘要稳定性、早期失败统一结果流、事务失败归因补强、workspace tree 大目录性能优化、workspace search 重复查询缓存、workspace file 重复预览缓存、status 高频轮询缓存、session events 重复读取缓存、前端 Run Details 无变化轮询跳过、Run Details 卡片渲染 smoke 加固、Monaco 文件打开首屏预览优化、大文件轻量编辑器保护、前端文件 tab 缓存上限、后台轮询可见性收敛、SSE/poll 生命周期收敛、stream delta/thinking batching、消息列表 memo 边界、Markdown 渲染缓存边界、长代码块默认渲染上限、聊天输入区渲染边界、ChatView 自动滚动降频、session 空状态订阅边界、SessionTabs 派生 memo、TaskLauncher 模板 memo、输入区辅助组件订阅边界和消息 hover/右键菜单渲染边界，以及四轮多维度交叉检验安全加固（body 大小限制、并发安全、错误脱敏、方法校验、权限加固、逻辑修复等）。
 - 当前剩余：当前没有本轮已规划但未完成的代码任务。
-- 下一步建议：继续分析 `MessageContextMenu` 和消息 hover 操作区渲染边界；作用是减少消息 hover、右键菜单和复制/重发操作对消息块主体的牵连更新。
+- 下一步建议：继续分析 `ToolCard` 和 `ThinkingBlock` 渲染边界；作用是减少工具结果折叠/展开、长工具输出和 thinking 更新对消息列表的牵连渲染。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark；workspace tree 大目录 focused benchmark 已从约 15.6-16.4ms/op 降到约 10.6-12.1ms/op，workspace search 重复查询缓存约 9.7-11.9us/op，workspace file 重复预览缓存约 90-97us/op，status 重复轮询缓存约 9-11us/op，session events 重复读取缓存约 23-30us/op，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -66,6 +66,30 @@
 
 #### Secret handling
 - 本轮只处理安全加固和错误脱敏；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-02 - 消息 hover/右键菜单渲染边界
+#### Completed
+- `MessageBlock` 移除本地 `hovered` state，复制/重发按钮显隐改由 `group-hover:opacity-100` 控制，鼠标进入和离开消息时不再触发整条消息重渲染。
+- 新增 `MessageHoverActions` memo 子组件，复制和重发 handler 使用 `useCallback`，把 hover 操作区更新限制在独立按钮子树内。
+- `MessageContextMenu` 改为 `memo(MessageContextMenu)`，复制、引用回复、重发和收藏动作使用 `useCallback`，菜单 actions 描述使用 `useMemo`。
+- 右键菜单项去掉内联 `onMouseEnter/onMouseLeave` 样式切换，改用 CSS hover class，降低菜单内部鼠标移动时的 JS 处理成本。
+- `smoke:workspace-save` 新增静态断言，确认消息 hover actions memo、CSS hover 显隐、context menu actions memo 和 memo 导出仍存在。
+
+#### Verification
+- `cd frontend; npm run lint` — PASS。
+- `cd frontend; npm test -- Message` — 未找到匹配测试文件，命令按 Vitest 规则退出 1；已改用全量测试覆盖。
+- `cd frontend; npm test` — PASS，24 files / 320 tests。
+- `cd frontend; npm run build:embed` — PASS；仍有既有 Monaco chunk size warning。
+- `cd frontend; npm run smoke:workspace-save` — PASS。
+- `cd frontend; npm run smoke:interaction-performance` — PASS；桌面 `open-readme-file=78ms`、`open-run-details=354ms`，窄屏 `open-readme-file=268ms`、`open-run-details=794ms`。
+
+#### Current position
+- 个人使用性能打磨继续推进：长会话消息主体、Markdown、代码块、输入区、空状态模板、上下文提示、消息 hover 操作和右键菜单都已有更明确的渲染边界。
+- 当前没有本轮已规划但未完成的代码任务。
+- 下一步建议继续分析 `ToolCard` 和 `ThinkingBlock` 渲染边界；作用是减少工具结果折叠/展开、长工具输出和 thinking 更新对消息列表的牵连渲染。
+
+#### Secret handling
+- 本轮只处理前端消息交互渲染边界、脱敏 smoke 和性能记录；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-06-02 - 输入区辅助组件订阅边界
 #### Completed

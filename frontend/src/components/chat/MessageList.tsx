@@ -137,37 +137,24 @@ const MessageBlock = memo(function MessageBlock({ msg }: { msg: ChatMessage; rel
   const verbose = useSettingsStore((s) => s.verboseTools)
   const openWorkbenchPanel = useSettingsStore((s) => s.openWorkbenchPanel)
   const [collapsed, setCollapsed] = useState(!verbose)
-  const [hovered, setHovered] = useState(false)
   const [ctxMenu, setCtxMenu] = useState<{ x: number; y: number } | null>(null)
 
-  const onContextMenu = (e: React.MouseEvent) => {
+  const onContextMenu = useCallback((e: React.MouseEvent) => {
     if (!useSettingsStore.getState().contextMenuEnabled) return
     e.preventDefault()
     setCtxMenu({ x: e.clientX, y: e.clientY })
-  }
+  }, [])
 
-  const copyText = () => {
-    navigator.clipboard.writeText(msg.content).then(() => {
-      document.dispatchEvent(new CustomEvent('alaric-toast', { detail: t('message.copied') }))
-    }).catch(() => {})
-  }
-
-  const retry = () => {
-    // Re-send this user message
-    if (msg.content) {
-      useChatStore.getState().setInput(msg.content)
-      document.dispatchEvent(new CustomEvent('alaric-send-message'))
-    }
-  }
-
-  const openAction = (tab: string) => {
+  const openAction = useCallback((tab: string) => {
     openWorkbenchPanel(tab)
     if (tab === 'diagnostics') {
       window.setTimeout(() => {
         window.dispatchEvent(new CustomEvent('alaric-refresh-health'))
       }, 0)
     }
-  }
+  }, [openWorkbenchPanel])
+
+  const closeContextMenu = useCallback(() => setCtxMenu(null), [])
 
   if (msg.role === 'tool' || msg.role === 'tool_result') {
     return (
@@ -178,7 +165,7 @@ const MessageBlock = memo(function MessageBlock({ msg }: { msg: ChatMessage; rel
         isError={msg.isError}
         isResult={msg.role === 'tool_result'}
         collapsed={collapsed}
-        onToggle={() => setCollapsed(!collapsed)}
+        onToggle={() => setCollapsed((value) => !value)}
       />
     )
   }
@@ -189,7 +176,7 @@ const MessageBlock = memo(function MessageBlock({ msg }: { msg: ChatMessage; rel
 
   return (
     <div className={`flex gap-3 animate-fade-in group ${isUser ? 'flex-row-reverse' : ''}`}
-      onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)} onContextMenu={onContextMenu}>
+      onContextMenu={onContextMenu}>
       {/* Avatar */}
       <div className="shrink-0 mt-0.5">
         {isUser ? (
@@ -258,11 +245,7 @@ const MessageBlock = memo(function MessageBlock({ msg }: { msg: ChatMessage; rel
             ))}
           </div>
         ) : null}
-        {/* Hover actions */}
-        <div className={`flex items-center gap-1 mt-0.5 transition-opacity ${hovered && !msg.isStreaming ? 'opacity-100' : 'opacity-0'}`}>
-          <button onClick={copyText} className="p-0.5 rounded hover:opacity-80" style={{ color: 'var(--text2)' }} title={t('message.copy')}><Copy size={11} /></button>
-          {isUser && <button onClick={retry} className="p-0.5 rounded hover:opacity-80" style={{ color: 'var(--text2)' }} title={t('message.resend')}><RefreshCw size={11} /></button>}
-        </div>
+        <MessageHoverActions content={msg.content} isUser={isUser} isStreaming={Boolean(msg.isStreaming)} />
       </div>
       {/* User avatar */}
       {isUser && (
@@ -273,8 +256,39 @@ const MessageBlock = memo(function MessageBlock({ msg }: { msg: ChatMessage; rel
         </div>
       )}
       {ctxMenu && (
-        <MessageContextMenu x={ctxMenu.x} y={ctxMenu.y} role={msg.role} content={msg.content} onClose={() => setCtxMenu(null)} />
+        <MessageContextMenu x={ctxMenu.x} y={ctxMenu.y} role={msg.role} content={msg.content} onClose={closeContextMenu} />
       )}
     </div>
   )
 }, (prev, next) => prev.msg === next.msg && prev.relativeTimeTick === next.relativeTimeTick)
+
+const MessageHoverActions = memo(function MessageHoverActions({
+  content,
+  isUser,
+  isStreaming,
+}: {
+  content: string
+  isUser: boolean
+  isStreaming: boolean
+}) {
+  const { t } = useTranslation()
+
+  const copyText = useCallback(() => {
+    navigator.clipboard.writeText(content).then(() => {
+      document.dispatchEvent(new CustomEvent('alaric-toast', { detail: t('message.copied') }))
+    }).catch(() => {})
+  }, [content, t])
+
+  const retry = useCallback(() => {
+    if (!content) return
+    useChatStore.getState().setInput(content)
+    document.dispatchEvent(new CustomEvent('alaric-send-message'))
+  }, [content])
+
+  return (
+    <div className={`flex items-center gap-1 mt-0.5 transition-opacity ${isStreaming ? 'opacity-0' : 'opacity-0 group-hover:opacity-100'}`}>
+      <button onClick={copyText} className="p-0.5 rounded hover:opacity-80" style={{ color: 'var(--text2)' }} title={t('message.copy')}><Copy size={11} /></button>
+      {isUser && <button onClick={retry} className="p-0.5 rounded hover:opacity-80" style={{ color: 'var(--text2)' }} title={t('message.resend')}><RefreshCw size={11} /></button>}
+    </div>
+  )
+})

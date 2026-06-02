@@ -33,6 +33,7 @@
 | 前端 SessionTabs 派生 memo | `SessionTabs` 使用 `React.memo`，recent/current/summary 派生数据使用 `useMemo`；interaction smoke 桌面 `open-readme-file=78ms`、窄屏 `open-readme-file=258ms` | 减少顶部栏父级重渲染和 session 列表切片/查找重复计算 |
 | 前端 TaskLauncher 模板 memo | 空状态模板区和单个模板卡片使用 `React.memo`，翻译后的模板数据使用 `useMemo`；interaction smoke 桌面 `open-readme-file=83ms`、窄屏 `open-readme-file=247ms` | 减少空会话首屏和语言切换时模板卡片重复构造成本 |
 | 前端输入区辅助组件订阅 | `ContextQuickInsert` 点击时读取 input，`ContextHints` 拆分 workspace selector，按钮子树使用 `React.memo`；interaction smoke 桌面 `open-readme-file=75ms`、窄屏 `open-readme-file=256ms` | 减少输入变化和 workspace store 无关字段变化对辅助提示条的牵连重渲染 |
+| 前端消息 hover/右键菜单渲染边界 | `MessageHoverActions` 使用 `React.memo`，hover 显隐改为 CSS group-hover，`MessageContextMenu` actions 使用 `useMemo`；interaction smoke 桌面 `open-readme-file=78ms`、窄屏 `open-readme-file=268ms` | 减少消息 hover、右键菜单和复制/重发操作对消息块主体的牵连更新 |
 | 单文件大文本搜索 | 约 0.8ms/op，约 3MB/op | 可接受，但内存分配提示后续需要避免重复整文件读入 |
 | 会话创建 | 约 0.15ms/op | 可接受 |
 | 消息写入 | 约 1.4ms/op | 可接受，后续需要压测大量历史消息 |
@@ -70,6 +71,7 @@
 - 2026-06-02 前端 SessionTabs 派生 memo：`SessionTabs` 使用 `React.memo`，recent sessions、current session 和当前 session 消息计数文案使用 `useMemo`。`smoke:interaction-performance` 复跑数据为桌面 open-readme-file 78ms、窄屏 258ms。
 - 2026-06-02 前端 TaskLauncher 模板 memo：`TaskLauncher` 和 `TaskLauncherCard` 使用 `React.memo`，翻译后的模板 label/prompt/desc 使用 `useMemo`。`smoke:interaction-performance` 复跑数据为桌面 open-readme-file 83ms、窄屏 247ms。
 - 2026-06-02 前端输入区辅助组件订阅边界：`ContextQuickInsert` 不再订阅 `input`，点击时读取当前输入；`ContextHints` 拆分 `openTabs/diagnostics` selector，hints 派生和按钮子树使用 memo。`smoke:interaction-performance` 复跑数据为桌面 open-readme-file 75ms、窄屏 256ms。
+- 2026-06-02 前端消息 hover/右键菜单渲染边界：`MessageBlock` 移除 hover state，hover 操作显隐改由 CSS group-hover 控制；`MessageHoverActions` 和 `MessageContextMenu` 使用 memo，右键菜单 actions 使用 `useMemo`。`smoke:interaction-performance` 复跑数据为桌面 open-readme-file 78ms、窄屏 268ms。
 - patch 路径当前不优先优化，除非真实大 diff 或多文件 apply 暴露新瓶颈。
 - benchmark 不作为发布硬阻塞项，但如果同机同命令出现 30% 以上退化，应先解释原因再继续合并优化。
 
@@ -87,4 +89,4 @@
 
 ## 下一步
 
-继续执行个人使用性能打磨。下一步重点看 `MessageContextMenu` 和消息 hover 操作区渲染边界，作用是减少消息 hover、右键菜单和复制/重发操作对消息块主体的牵连更新。
+继续执行个人使用性能打磨。下一步重点看 `ToolCard` 和 `ThinkingBlock` 渲染边界，作用是减少工具结果折叠/展开、长工具输出和 thinking 更新对消息列表的牵连渲染。
