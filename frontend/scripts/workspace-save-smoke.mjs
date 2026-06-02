@@ -135,6 +135,11 @@ async function main() {
   assertIncludes(contextQuickInsert, 'const QuickInsertButton = memo(', 'context quick insert buttons keep a memo boundary')
   assertIncludes(contextHints, 'export default memo(ContextHints)', 'context hints skip parent-only rerenders')
   assertIncludes(contextHints, 'const hints = useMemo(', 'context hints memoize derived hints')
+  assertIncludes(contextHints, 'const visibleHints = useMemo(', 'context hints memoize visible hint slice')
+  assertIncludes(contextHints, 'const tabStats = tabs.reduce(', 'context hints derive tab stats in one pass')
+  assertIncludes(contextHints, 'diagnostics.reduce(', 'context hints count diagnostics in one pass')
+  assertIncludes(contextHints, 'const handleSelect = useCallback(', 'context hint buttons memoize select handler')
+  assertIncludes(contextHints, 'const ContextHintButton = memo(', 'context hint buttons skip unchanged hints')
   console.log('smoke:workspace-save:ok')
 }
 

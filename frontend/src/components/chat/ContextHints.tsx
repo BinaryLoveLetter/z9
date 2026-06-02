@@ -25,16 +25,17 @@ function ContextHints() {
     () => buildContextHints({ enabled, openTabs, diagnostics, t }),
     [diagnostics, enabled, openTabs, t],
   )
+  const visibleHints = useMemo(() => hints.slice(0, 3), [hints])
   const selectHint = useCallback((prompt: string) => setInput(prompt), [setInput])
 
-  if (hints.length === 0) return null
+  if (visibleHints.length === 0) return null
 
   return (
     <div className="flex items-center gap-1.5 px-3 py-1.5 overflow-x-auto" style={{ borderTop: '1px solid var(--border)' }}>
       <span className="text-xs shrink-0" style={{ color: 'var(--text2)', fontSize: '10px' }}>
         {t('hint.sniffing')}
       </span>
-      {hints.slice(0, 3).map((hint) => (
+      {visibleHints.map((hint) => (
         <ContextHintButton key={`${hint.text}-${hint.prompt}`} hint={hint} onSelect={selectHint} />
       ))}
     </div>
@@ -59,22 +60,30 @@ function buildContextHints({
   const tabs = Object.entries(openTabs)
   if (tabs.length === 0) return []
 
-  const unsavedTabs = tabs.filter(([, tab]) => !tab.saved)
-  const testFiles = tabs.filter(([name]) => name.includes('_test.') || name.includes('.test.'))
-  const sourceFiles = tabs.filter(([name]) => !name.includes('_test.') && !name.includes('.test.'))
-  const errorCount = diagnostics.filter((d) => d.severity === 'error').length
+  const tabStats = tabs.reduce((stats, [name, tab]) => {
+    const isTestFile = name.includes('_test.') || name.includes('.test.')
+    if (!tab.saved) stats.unsavedCount += 1
+    if (isTestFile) {
+      stats.testCount += 1
+    } else {
+      stats.sourceCount += 1
+      if (!stats.firstSourceFile) stats.firstSourceFile = name
+    }
+    return stats
+  }, { firstSourceFile: '', sourceCount: 0, testCount: 0, unsavedCount: 0 })
+  const errorCount = diagnostics.reduce((count, diagnostic) => diagnostic.severity === 'error' ? count + 1 : count, 0)
   const hints: Hint[] = []
 
-  if (unsavedTabs.length > 0) {
+  if (tabStats.unsavedCount > 0) {
     hints.push({
       icon: GitBranch,
-      text: t('hint.unsavedFiles', { count: unsavedTabs.length }),
+      text: t('hint.unsavedFiles', { count: tabStats.unsavedCount }),
       prompt: t('hint.commitPrompt'),
       color: 'var(--orange)',
     })
   }
 
-  if (testFiles.length > 0 && sourceFiles.length > 0) {
+  if (tabStats.testCount > 0 && tabStats.sourceCount > 0) {
     hints.push({
       icon: TestTube,
       text: t('hint.codeAndTest'),
@@ -92,20 +101,20 @@ function buildContextHints({
     })
   }
 
-  if (tabs.length === 1 && sourceFiles.length === 1) {
+  if (tabs.length === 1 && tabStats.sourceCount === 1) {
     hints.push({
       icon: FileText,
       text: t('hint.editing', { file: tabs[0][0] }),
-      prompt: t('hint.editPrompt', { file: tabs[0][0] }),
+      prompt: t('hint.editPrompt', { file: tabStats.firstSourceFile }),
       color: 'var(--accent)',
     })
   }
 
-  if (sourceFiles.length >= 3) {
+  if (tabStats.sourceCount >= 3) {
     hints.push({
       icon: Sparkles,
-      text: t('hint.sourceFilesOpen', { count: sourceFiles.length }),
-      prompt: t('hint.refactorPrompt', { count: sourceFiles.length }),
+      text: t('hint.sourceFilesOpen', { count: tabStats.sourceCount }),
+      prompt: t('hint.refactorPrompt', { count: tabStats.sourceCount }),
       color: 'var(--green)',
     })
   }
@@ -121,9 +130,10 @@ const ContextHintButton = memo(function ContextHintButton({
   onSelect: (prompt: string) => void
 }) {
   const Icon = hint.icon
+  const handleSelect = useCallback(() => onSelect(hint.prompt), [hint.prompt, onSelect])
   return (
     <button
-      onClick={() => onSelect(hint.prompt)}
+      onClick={handleSelect}
       className="flex items-center gap-1 px-2 py-0.5 rounded-full text-xs shrink-0 transition-colors hover:opacity-80"
       style={{ background: 'var(--bg3)', color: hint.color, fontSize: '10px' }}>
       <Icon size={9} />
