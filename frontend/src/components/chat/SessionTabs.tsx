@@ -2,8 +2,9 @@ import { useSessionStore } from '../../store/sessionStore'
 import { useChatStore } from '../../store/chatStore'
 import { useTranslation } from '../../i18n'
 import { Plus } from 'lucide-react'
+import { memo, useMemo } from 'react'
 
-export default function SessionTabs() {
+function SessionTabs() {
   const { t } = useTranslation()
   const sessions = useSessionStore((s) => s.sessions)
   const currentSessionId = useSessionStore((s) => s.currentSessionId)
@@ -11,10 +12,14 @@ export default function SessionTabs() {
   const messageCount = useChatStore((s) => s.messages.length)
 
   // Show last 6 sessions
-  const recent = sessions.slice(0, 6)
-  if (recent.length <= 1) return null
+  const recent = useMemo(() => sessions.slice(0, 6), [sessions])
+  const current = useMemo(() => sessions.find((s) => s.id === currentSessionId), [currentSessionId, sessions])
+  const currentSummary = useMemo(() => {
+    if (!current || messageCount === 0) return ''
+    return `${current.title} · ${t('session.messageCount', { count: messageCount })}`
+  }, [current, messageCount, t])
 
-  const current = sessions.find((s) => s.id === currentSessionId)
+  if (recent.length <= 1) return null
 
   return (
     <div className="flex items-center border-b overflow-x-auto shrink-0 px-1 gap-0.5"
@@ -46,11 +51,13 @@ export default function SessionTabs() {
         title={t('session.new')}>
         <Plus size={14} />
       </button>
-      {current && messageCount > 0 && (
+      {currentSummary && (
         <span className="ml-auto text-xs mr-2 shrink-0" style={{ color: 'var(--text2)', fontSize: '10px' }}>
-          {current.title} · {t('session.messageCount', { count: messageCount })}
+          {currentSummary}
         </span>
       )}
     </div>
   )
 }
+
+export default memo(SessionTabs)

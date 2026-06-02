@@ -6,9 +6,9 @@
 - 当前阶段：v1.1.0 已完成本地 tag，后续主线切换为个人使用优化打磨。
 - 最新发布标记：`v1.1.0` 指向 `ea9597c chore: prepare v1.1.0 release notes`。
 - 当前记录锚点：`v1.1.0` tag；最新提交以 `git log --oneline -n 1` 为准。
-- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1、P5-3 第一版、P5-3 审计导出摘要增强、P5-1 趋势采样第一版、P5-1 长跑观察脚本第一版、P5-3 维护确认交互微调，以及执行层工具结果顺序稳定性、中断状态污染、失败事件归因、工具摘要稳定性、早期失败统一结果流、事务失败归因补强、workspace tree 大目录性能优化、workspace search 重复查询缓存、workspace file 重复预览缓存、status 高频轮询缓存、session events 重复读取缓存、前端 Run Details 无变化轮询跳过、Run Details 卡片渲染 smoke 加固、Monaco 文件打开首屏预览优化、大文件轻量编辑器保护、前端文件 tab 缓存上限、后台轮询可见性收敛、SSE/poll 生命周期收敛、stream delta/thinking batching、消息列表 memo 边界、Markdown 渲染缓存边界、长代码块默认渲染上限、聊天输入区渲染边界、ChatView 自动滚动降频和 session 空状态订阅边界，以及四轮多维度交叉检验安全加固（body 大小限制、并发安全、错误脱敏、方法校验、权限加固、逻辑修复等）。
+- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1、P5-3 第一版、P5-3 审计导出摘要增强、P5-1 趋势采样第一版、P5-1 长跑观察脚本第一版、P5-3 维护确认交互微调，以及执行层工具结果顺序稳定性、中断状态污染、失败事件归因、工具摘要稳定性、早期失败统一结果流、事务失败归因补强、workspace tree 大目录性能优化、workspace search 重复查询缓存、workspace file 重复预览缓存、status 高频轮询缓存、session events 重复读取缓存、前端 Run Details 无变化轮询跳过、Run Details 卡片渲染 smoke 加固、Monaco 文件打开首屏预览优化、大文件轻量编辑器保护、前端文件 tab 缓存上限、后台轮询可见性收敛、SSE/poll 生命周期收敛、stream delta/thinking batching、消息列表 memo 边界、Markdown 渲染缓存边界、长代码块默认渲染上限、聊天输入区渲染边界、ChatView 自动滚动降频、session 空状态订阅边界和 SessionTabs 派生 memo，以及四轮多维度交叉检验安全加固（body 大小限制、并发安全、错误脱敏、方法校验、权限加固、逻辑修复等）。
 - 当前剩余：当前没有本轮已规划但未完成的代码任务。
-- 下一步建议：继续分析 `SessionTabs` 派生数据 memo 和会话标题计数展示；作用是减少 session 列表较多时每次顶部栏渲染的切片和查找成本。
+- 下一步建议：继续分析 `TaskLauncher` 空状态模板渲染边界；作用是减少空会话首屏和语言切换时模板卡片重复构造成本。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark；workspace tree 大目录 focused benchmark 已从约 15.6-16.4ms/op 降到约 10.6-12.1ms/op，workspace search 重复查询缓存约 9.7-11.9us/op，workspace file 重复预览缓存约 90-97us/op，status 重复轮询缓存约 9-11us/op，session events 重复读取缓存约 23-30us/op，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -66,6 +66,28 @@
 
 #### Secret handling
 - 本轮只处理安全加固和错误脱敏；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-02 - SessionTabs 派生 memo
+#### Completed
+- `SessionTabs` 改为 `memo(SessionTabs)`，父组件因 stream 滚动签名变化重渲染时，顶部栏可跳过无 props 的父级重渲染。
+- `recent = sessions.slice(0, 6)` 收进 `useMemo`，只在 sessions 引用变化时重新切片。
+- 当前 session 查找和标题计数展示收进 `useMemo`，只在 `sessions/currentSessionId/messageCount/t` 变化时重新计算。
+- 修正 hooks 顺序，确保 `useMemo` 不在 early return 之后条件调用。
+- `smoke:workspace-save` 新增静态断言，确认 `SessionTabs` 保留 `memo` 和 recent sessions `useMemo`。
+
+#### Verification
+- `cd frontend; npm run lint` — PASS。
+- `cd frontend; npm run build` — PASS；仍有既有 Monaco chunk size warning。
+- `cd frontend; npm run smoke:workspace-save` — PASS。
+- `cd frontend; npm run smoke:interaction-performance` — PASS；桌面 `open-readme-file=78ms`、`open-run-details=279ms`，窄屏 `open-readme-file=258ms`、`open-run-details=830ms`。
+
+#### Current position
+- 个人使用性能打磨继续推进：顶部 session 区已经收敛消息订阅、父级重渲染和 session 派生数据重复计算。
+- 当前没有本轮已规划但未完成的代码任务。
+- 下一步建议继续分析 `TaskLauncher` 空状态模板渲染边界；作用是减少空会话首屏和语言切换时模板卡片重复构造成本。
+
+#### Secret handling
+- 本轮只处理前端 SessionTabs 派生数据、脱敏 smoke 和性能记录；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-06-02 - Session 空状态订阅边界
 #### Completed
