@@ -65,16 +65,17 @@ export interface UseMonacoOptions {
   onSave?: () => void
   diagnostics?: Array<{ line: number; column: number; message: string; severity: 'error' | 'warning' | 'info' }>
   onChange?: (value: string) => void
+  lightweight?: boolean
 }
 
 export function useMonaco(opts: UseMonacoOptions) {
+  const { value, filename, language, readOnly, onSend, onSave, onChange, diagnostics, lightweight } = opts
   const containerRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const editorRef = useRef<import('monaco-editor').editor.IStandaloneCodeEditor | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(!lightweight)
   const [loadFailed, setLoadFailed] = useState(false)
 
-  const { value, filename, language, readOnly, onSend, onSave, onChange, diagnostics } = opts
   const lang = filename ? detectLang(filename) : language || 'plaintext'
   const initialValueRef = useRef(value)
   const initialLangRef = useRef(lang)
@@ -92,6 +93,9 @@ export function useMonaco(opts: UseMonacoOptions) {
 
   // Create/destroy editor
   useEffect(() => {
+    if (lightweight) {
+      return
+    }
     loadMonacoWithTimeout(8000).then(() => {
       if (!containerRef.current || !window.monaco) return
       const monaco = window.monaco
@@ -121,7 +125,7 @@ export function useMonaco(opts: UseMonacoOptions) {
     }).catch(() => { setLoading(false); setLoadFailed(true) })
 
     return () => { editorRef.current?.dispose(); editorRef.current = null }
-  }, [])
+  }, [lightweight])
 
   // LSP diagnostic markers
   useEffect(() => {

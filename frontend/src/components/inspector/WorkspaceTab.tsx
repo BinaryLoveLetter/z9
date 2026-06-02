@@ -6,7 +6,17 @@ import { detectLang, loadMonaco } from '../editor/MonacoEditor'
 import FileTree, { type FileTreeEntry } from '../common/FileTree'
 
 interface Entry { name: string; path: string; is_dir?: boolean; type?: string; children?: Entry[]; size?: number; truncated?: boolean }
-interface WorkspaceFileResponse { content?: string; lines?: string[]; hash?: string }
+interface WorkspaceFileResponse {
+  content?: string
+  lines?: string[]
+  hash?: string
+  size?: number
+  line_count?: number
+  truncated?: boolean
+  can_edit?: boolean
+  edit_blocked_reason?: string
+  redacted?: boolean
+}
 
 function normalizeEntry(entry: Entry): FileTreeEntry {
   const isDir = entry.is_dir ?? entry.type === 'dir'
@@ -65,7 +75,14 @@ export default function WorkspaceTab() {
     api.get<WorkspaceFileResponse>(`/workspace/file?path=${encodeURIComponent(entry.path)}`)
       .then((data) => {
         const content = data.content ?? (Array.isArray(data.lines) ? data.lines.join('\n') : '')
-        openTab(entry.path, content, detectLang(entry.name), data.hash)
+        openTab(entry.path, content, detectLang(entry.name), data.hash, {
+          size: data.size,
+          lineCount: data.line_count,
+          truncated: data.truncated,
+          canEdit: data.can_edit,
+          editBlockedReason: data.edit_blocked_reason,
+          redacted: data.redacted,
+        })
         document.dispatchEvent(new CustomEvent('alaric-open-editor'))
       })
       .catch(() => {

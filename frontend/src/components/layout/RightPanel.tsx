@@ -23,6 +23,7 @@ export default function RightPanel() {
   const saveFile = useWorkspaceSave(refreshDiagnostics)
 
   const activeContent = activeTab && openTabs[activeTab] ? openTabs[activeTab].content : ''
+  const activeMetadata = activeTab && openTabs[activeTab] ? openTabs[activeTab].metadata : undefined
 
   return (
     <aside className="w-[340px] shrink-0 border-l flex flex-col max-lg:w-[280px]"
@@ -38,6 +39,7 @@ export default function RightPanel() {
             onSend={doSend}
             onSave={saveFile}
             diagnostics={diagnostics}
+            metadata={activeMetadata}
           />
         </div>
       ) : (

@@ -10,6 +10,12 @@ interface WorkspaceFileResponse {
   content?: string
   lines?: string[]
   hash?: string
+  size?: number
+  line_count?: number
+  truncated?: boolean
+  can_edit?: boolean
+  edit_blocked_reason?: string
+  redacted?: boolean
   error?: string
 }
 
@@ -59,7 +65,20 @@ export function useWorkspaceSave(afterSaved?: AfterSaved) {
             return {
               openTabs: {
                 ...s.openTabs,
-                [path]: { ...current, content, hash: fresh.hash, saved: true },
+                [path]: {
+                  ...current,
+                  content,
+                  hash: fresh.hash,
+                  saved: true,
+                  metadata: {
+                    size: fresh.size,
+                    lineCount: fresh.line_count,
+                    truncated: fresh.truncated,
+                    canEdit: fresh.can_edit,
+                    editBlockedReason: fresh.edit_blocked_reason,
+                    redacted: fresh.redacted,
+                  },
+                },
               },
             }
           })

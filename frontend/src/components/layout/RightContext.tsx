@@ -65,7 +65,7 @@ export default function RightContext() {
         <div className="flex-1 flex flex-col min-h-0">
           <TabBar />
           {hasOpenTabs && wsActiveTab ? (
-            <div className="flex-1"><MonacoEditor value={openTabs[wsActiveTab]?.content || ''} filename={wsActiveTab} height="100%" onChange={(c) => updateTabContent(wsActiveTab!, c)} onSend={doSend} onSave={saveFile} diagnostics={diagnostics} /></div>
+            <div className="flex-1"><MonacoEditor value={openTabs[wsActiveTab]?.content || ''} filename={wsActiveTab} height="100%" onChange={(c) => updateTabContent(wsActiveTab!, c)} onSend={doSend} onSave={saveFile} diagnostics={diagnostics} metadata={openTabs[wsActiveTab]?.metadata} /></div>
           ) : (
             <div className="flex-1 flex items-center justify-center text-xs" style={{ color: 'var(--text2)' }}>{t('context.openFilePrompt')}</div>
           )}

@@ -8,6 +8,12 @@ interface WorkspaceFileResponse {
   content?: string
   lines?: string[]
   hash?: string
+  size?: number
+  line_count?: number
+  truncated?: boolean
+  can_edit?: boolean
+  edit_blocked_reason?: string
+  redacted?: boolean
 }
 
 export function insertSlashCommand(name: string) {
@@ -24,7 +30,14 @@ export async function openWorkspaceFile(path: string, name = path) {
   try {
     const data = await api.get<WorkspaceFileResponse>(`/workspace/file?path=${encodeURIComponent(path)}`)
     const content = data.content ?? (Array.isArray(data.lines) ? data.lines.join('\n') : '')
-    openTab(path, content, detectLang(name), data.hash)
+    openTab(path, content, detectLang(name), data.hash, {
+      size: data.size,
+      lineCount: data.line_count,
+      truncated: data.truncated,
+      canEdit: data.can_edit,
+      editBlockedReason: data.edit_blocked_reason,
+      redacted: data.redacted,
+    })
   } catch {
     openTab(path, '', detectLang(name))
   }

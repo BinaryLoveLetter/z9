@@ -9,16 +9,33 @@ export interface FileEntry {
   modTime?: string
 }
 
+export interface WorkspaceTabMetadata {
+  size?: number
+  lineCount?: number
+  truncated?: boolean
+  canEdit?: boolean
+  editBlockedReason?: string
+  redacted?: boolean
+}
+
+export interface WorkspaceOpenTab {
+  content: string
+  lang: string
+  saved: boolean
+  hash?: string
+  metadata?: WorkspaceTabMetadata
+}
+
 interface WorkspaceState {
   tree: FileEntry[]
   selectedFile: string | null
   fileContent: string | null
-  openTabs: Record<string, { content: string; lang: string; saved: boolean; hash?: string }>
+  openTabs: Record<string, WorkspaceOpenTab>
   activeTab: string | null
   diagnostics: Array<{ line: number; column: number; message: string; severity: 'error' | 'warning' | 'info' }>
   setTree: (tree: FileEntry[]) => void
   selectFile: (path: string, content: string) => void
-  openTab: (filename: string, content: string, lang: string, hash?: string) => void
+  openTab: (filename: string, content: string, lang: string, hash?: string, metadata?: WorkspaceTabMetadata) => void
   closeTab: (filename: string) => void
   activateTab: (filename: string) => void
   updateTabContent: (filename: string, content: string) => void
@@ -35,9 +52,9 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
   diagnostics: [],
   setTree: (tree) => set({ tree }),
   selectFile: (path, content) => set({ selectedFile: path, fileContent: content }),
-  openTab: (filename, content, lang, hash) =>
+  openTab: (filename, content, lang, hash, metadata) =>
     set((s) => ({
-      openTabs: { ...s.openTabs, [filename]: { content, lang, saved: true, hash } },
+      openTabs: { ...s.openTabs, [filename]: { content, lang, saved: true, hash, metadata } },
       activeTab: filename,
     })),
   closeTab: (filename) =>

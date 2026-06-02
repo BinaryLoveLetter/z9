@@ -42,6 +42,23 @@ describe('workspaceStore tabs', () => {
     expect(useWorkspaceStore.getState().openTabs['main.go'].hash).toBe('abc123')
   })
 
+  it('openTab preserves workspace file metadata', () => {
+    useWorkspaceStore.getState().openTab('large.txt', 'preview', 'plaintext', 'abc123', {
+      size: 200000,
+      lineCount: 5000,
+      truncated: true,
+      canEdit: false,
+      editBlockedReason: 'too large',
+    })
+    expect(useWorkspaceStore.getState().openTabs['large.txt'].metadata).toEqual({
+      size: 200000,
+      lineCount: 5000,
+      truncated: true,
+      canEdit: false,
+      editBlockedReason: 'too large',
+    })
+  })
+
   it('closeTab removes tab', () => {
     useWorkspaceStore.getState().openTab('a.go', 'a', 'go')
     useWorkspaceStore.getState().openTab('b.go', 'b', 'go')
