@@ -1,5 +1,10 @@
 import { create } from 'zustand'
 
+export const WORKSPACE_OPEN_TAB_LIMIT = 12
+export const WORKSPACE_OPEN_TAB_CONTENT_LIMIT = 512 * 1024
+
+let workspaceTabAccessCounter = 0
+
 export interface FileEntry {
   name: string
   path: string
@@ -24,6 +29,7 @@ export interface WorkspaceOpenTab {
   saved: boolean
   hash?: string
   metadata?: WorkspaceTabMetadata
+  lastAccessed: number
 }
 
 interface WorkspaceState {
@@ -53,10 +59,16 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
   setTree: (tree) => set({ tree }),
   selectFile: (path, content) => set({ selectedFile: path, fileContent: content }),
   openTab: (filename, content, lang, hash, metadata) =>
-    set((s) => ({
-      openTabs: { ...s.openTabs, [filename]: { content, lang, saved: true, hash, metadata } },
-      activeTab: filename,
-    })),
+    set((s) => {
+      const nextTabs = {
+        ...s.openTabs,
+        [filename]: { content, lang, saved: true, hash, metadata, lastAccessed: nextWorkspaceTabAccess() },
+      }
+      return {
+        openTabs: pruneWorkspaceTabs(nextTabs, filename),
+        activeTab: filename,
+      }
+    }),
   closeTab: (filename) =>
     set((s) => {
       const tabs = { ...s.openTabs }
@@ -67,7 +79,17 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
         activeTab: s.activeTab === filename ? (keys[0] || null) : s.activeTab,
       }
     }),
-  activateTab: (filename) => set({ activeTab: filename }),
+  activateTab: (filename) => set((s) => {
+    const tab = s.openTabs[filename]
+    if (!tab) return s
+    return {
+      openTabs: {
+        ...s.openTabs,
+        [filename]: { ...tab, lastAccessed: nextWorkspaceTabAccess() },
+      },
+      activeTab: filename,
+    }
+  }),
   updateTabContent: (filename, content) =>
     set((s) => {
       if (!s.openTabs[filename]) return s
@@ -90,3 +112,26 @@ export const useWorkspaceStore = create<WorkspaceState>((set) => ({
     }),
   setDiagnostics: (diags) => set({ diagnostics: diags }),
 }))
+
+function nextWorkspaceTabAccess() {
+  workspaceTabAccessCounter += 1
+  return workspaceTabAccessCounter
+}
+
+export function pruneWorkspaceTabs(tabs: Record<string, WorkspaceOpenTab>, activeTab: string | null): Record<string, WorkspaceOpenTab> {
+  let next = { ...tabs }
+  while (Object.keys(next).length > WORKSPACE_OPEN_TAB_LIMIT || workspaceTabsContentSize(next) > WORKSPACE_OPEN_TAB_CONTENT_LIMIT) {
+    const evictable = Object.entries(next)
+      .filter(([filename, tab]) => filename !== activeTab && tab.saved)
+      .sort((a, b) => a[1].lastAccessed - b[1].lastAccessed)
+    if (evictable.length === 0) break
+    const [filename] = evictable[0]
+    const { [filename]: _removed, ...rest } = next
+    next = rest
+  }
+  return next
+}
+
+function workspaceTabsContentSize(tabs: Record<string, WorkspaceOpenTab>): number {
+  return Object.values(tabs).reduce((total, tab) => total + tab.content.length, 0)
+}

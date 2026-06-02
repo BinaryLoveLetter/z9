@@ -6,9 +6,9 @@
 - 当前阶段：v1.1.0 已完成本地 tag，后续主线切换为个人使用优化打磨。
 - 最新发布标记：`v1.1.0` 指向 `ea9597c chore: prepare v1.1.0 release notes`。
 - 当前记录锚点：`v1.1.0` tag；最新提交以 `git log --oneline -n 1` 为准。
-- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1、P5-3 第一版、P5-3 审计导出摘要增强、P5-1 趋势采样第一版、P5-1 长跑观察脚本第一版、P5-3 维护确认交互微调，以及执行层工具结果顺序稳定性、中断状态污染、失败事件归因、工具摘要稳定性、早期失败统一结果流、事务失败归因补强、workspace tree 大目录性能优化、workspace search 重复查询缓存、workspace file 重复预览缓存、status 高频轮询缓存、session events 重复读取缓存、前端 Run Details 无变化轮询跳过、Run Details 卡片渲染 smoke 加固、Monaco 文件打开首屏预览优化和大文件轻量编辑器保护。
+- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1、P5-3 第一版、P5-3 审计导出摘要增强、P5-1 趋势采样第一版、P5-1 长跑观察脚本第一版、P5-3 维护确认交互微调，以及执行层工具结果顺序稳定性、中断状态污染、失败事件归因、工具摘要稳定性、早期失败统一结果流、事务失败归因补强、workspace tree 大目录性能优化、workspace search 重复查询缓存、workspace file 重复预览缓存、status 高频轮询缓存、session events 重复读取缓存、前端 Run Details 无变化轮询跳过、Run Details 卡片渲染 smoke 加固、Monaco 文件打开首屏预览优化、大文件轻量编辑器保护和前端文件 tab 缓存上限。
 - 当前剩余：个人使用优化第三轮 R3-1 到 R3-5 已完成第一版；第四轮 R4-1 到 R4-5 已完成第一版，当前没有本轮已规划但未完成的代码任务。
-- 下一步建议：继续分析前端文件 tab 数量和内容缓存上限；作用是避免长时间个人使用时打开很多文件导致前端状态和内存持续膨胀。
+- 下一步建议：继续分析前端后台轮询和定时器收敛；作用是减少长时间开着应用时的无效请求、状态更新和渲染。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark；workspace tree 大目录 focused benchmark 已从约 15.6-16.4ms/op 降到约 10.6-12.1ms/op，workspace search 重复查询缓存约 9.7-11.9us/op，workspace file 重复预览缓存约 90-97us/op，status 重复轮询缓存约 9-11us/op，session events 重复读取缓存约 23-30us/op，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -20,6 +20,29 @@
 - 阶段五：internal/tui/tui.go 拆分，已完成。
 - 阶段六：internal/goal/goal.go、internal/config/config.go、前端 HealthTab 拆分，已完成。
 - 阶段七：进度文档归档，已完成。
+
+### 2026-06-02 - 前端文件 tab 缓存上限
+#### Completed
+- `workspaceStore` 新增 `WORKSPACE_OPEN_TAB_LIMIT=12` 和 `WORKSPACE_OPEN_TAB_CONTENT_LIMIT=512KB`，打开文件时会自动收敛已保存 tab。
+- `openTab` 和 `activateTab` 维护 `lastAccessed`，超过数量或内容上限时优先淘汰最久未访问、非当前、已保存的 tab。
+- 未保存 tab 和当前 active tab 不会被自动淘汰，避免为了控制内存丢失用户编辑内容。
+- `workspaceStore.test.ts` 覆盖数量上限、访问时间刷新、未保存 tab 保护和内容大小上限。
+- `smoke:workspace-save` 新增静态断言，确认 tab 数量上限、内容上限和打开文件时 pruning 逻辑仍存在。
+
+#### Verification
+- `cd frontend; npm test -- workspaceStore` — PASS，19 tests。
+- `cd frontend; npm run lint` — PASS。
+- `cd frontend; npm run smoke:workspace-save` — PASS。
+- `cd frontend; npm run smoke:interaction-performance` — PASS；桌面 `open-readme-file=87ms`，窄屏 `open-readme-file=251ms`，未发现 long task。
+- `.\scripts\pre-commit-local.ps1` — PASS，包含前端 lint、312 个测试、`build:embed` 和敏感信息扫描；仍有既有 Monaco chunk size warning。
+
+#### Current position
+- 个人使用性能打磨继续推进：工作区文件打开现在有首屏轻量预览、大文件轻量模式和 tab 缓存上限，能降低长期打开大量文件时的前端内存增长。
+- 当前没有本轮已规划但未完成的代码任务。
+- 下一步建议继续分析前端后台轮询和定时器收敛；作用是减少长时间开着应用时的无效请求、状态更新和渲染。
+
+#### Secret handling
+- 本轮只处理前端 tab 状态、缓存上限、脱敏 smoke 和测试；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-06-02 - 大文件轻量编辑器保护
 #### Completed
