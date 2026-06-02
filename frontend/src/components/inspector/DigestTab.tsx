@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { memo, useState, useEffect, useCallback, useMemo } from 'react'
 import { useChatStore } from '../../store/chatStore'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { api } from '../../services/api'
@@ -30,10 +30,11 @@ function saveDigests(digests: Digest[]) {
   writeJSON('alaric-digests', digests.slice(0, 50))
 }
 
-export default function DigestTab() {
+function DigestTab() {
   const { t, locale } = useTranslation()
   const messages = useChatStore((s) => s.messages)
-  const { openTabs } = useWorkspaceStore()
+  const openTabs = useWorkspaceStore((s) => s.openTabs)
+  const tabNames = useMemo(() => Object.keys(openTabs), [openTabs])
   const [digests, setDigests] = useState<Digest[]>(loadDigests)
   const [generating, setGenerating] = useState(false)
   const [selected, setSelected] = useState<Digest | null>(null)
@@ -59,8 +60,6 @@ export default function DigestTab() {
       const userMessages = messages.filter((m) => m.role === 'user')
       const toolCalls = messages.filter((m) => m.role === 'tool')
       const errors = messages.filter((m) => m.role === 'error')
-      const tabNames = Object.keys(openTabs)
-
       // Build the digest
       const digest: Digest = {
         id: `digest-${Date.now()}`,
@@ -89,7 +88,7 @@ export default function DigestTab() {
       setSelected(digest)
     } catch { /* ignore */ }
     setGenerating(false)
-  }, [digests, messages, openTabs, t])
+  }, [digests, messages, tabNames, t])
 
   // Auto-generate digest when conversation completes
   useEffect(() => {
@@ -371,3 +370,5 @@ function formatDate(value: number, locale: string) {
 function template(value: string, replacements: Record<string, string>) {
   return Object.entries(replacements).reduce((text, [key, replacement]) => text.replace(`{${key}}`, replacement), value)
 }
+
+export default memo(DigestTab)
