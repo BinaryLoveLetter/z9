@@ -1,3 +1,4 @@
+import { memo, useMemo } from 'react'
 import { Cloud, FileCheck2, ShieldCheck } from 'lucide-react'
 import {
   remainingText,
@@ -6,21 +7,36 @@ import {
 } from './runDetailsHelpers'
 import type { CloudRunnerAuditData, CloudRunnerManifestFileData, Translate } from './runDetailsTypes'
 
-export function RunCloudManifestSummary({ cloudRunner, t }: { cloudRunner?: CloudRunnerAuditData; t: Translate }) {
-  if (!cloudRunner) return null
-  const manifest = cloudRunner.manifest
+export const RunCloudManifestSummary = memo(function RunCloudManifestSummary({ cloudRunner, t }: { cloudRunner?: CloudRunnerAuditData; t: Translate }) {
+  const manifest = cloudRunner?.manifest
   const summary = manifest?.summary
-  const status = cloudRunner.package_manifest_status || summary?.status
-  const decision = cloudRunner.review_decision
-  const readiness = cloudRunner.adapter_readiness
-  const approval = cloudRunner.approval_preview
-  const envelope = cloudRunner.provider_request_envelope
-  const handshakeHealth = cloudRunner.handshake_health
-  const noUpload = cloudRunner.package_manifest_no_upload
-  const envPresence = Object.entries(cloudRunner.required_env_present || {})
-  const allowedCount = typeof summary?.allowed_files === 'number' ? summary.allowed_files : manifest?.allowed_files?.length
-  const deniedCount = typeof summary?.denied_files === 'number' ? summary.denied_files : manifest?.denied_files?.length
-  const denied = manifest?.denied_files || []
+  const status = cloudRunner?.package_manifest_status || summary?.status
+  const decision = cloudRunner?.review_decision
+  const readiness = cloudRunner?.adapter_readiness
+  const approval = cloudRunner?.approval_preview
+  const envelope = cloudRunner?.provider_request_envelope
+  const handshakeHealth = cloudRunner?.handshake_health
+  const noUpload = cloudRunner?.package_manifest_no_upload
+  const envPresence = useMemo(() => Object.entries(cloudRunner?.required_env_present || {}).slice(0, 3), [cloudRunner?.required_env_present])
+  const manifestStats = useMemo(() => ({
+    allowedCount: typeof summary?.allowed_files === 'number' ? summary.allowed_files : manifest?.allowed_files?.length,
+    deniedCount: typeof summary?.denied_files === 'number' ? summary.denied_files : manifest?.denied_files?.length,
+    totalBytesText: typeof summary?.total_bytes === 'number' ? formatBytes(summary.total_bytes) : '',
+  }), [manifest?.allowed_files?.length, manifest?.denied_files?.length, summary?.allowed_files, summary?.denied_files, summary?.total_bytes])
+  const denied = useMemo(() => manifest?.denied_files || [], [manifest?.denied_files])
+  const statusMeta = useMemo(() => {
+    if (!status) return null
+    return {
+      color: statusColor(status),
+      label: manifestStatusLabel(status, t),
+    }
+  }, [status, t])
+  const approvalItems = useMemo(() => approval?.items || [], [approval?.items])
+  const approvalItemLabels = useMemo(() => approvalItems.map((item) => [item.id, item.risk].filter(Boolean).join(': ')).filter(Boolean), [approvalItems])
+  const envelopeTags = useMemo(() => [envelope?.provider, envelope?.endpoint_host, envelope?.workspace_template, envelope?.network_policy].filter(Boolean).slice(0, 4), [envelope?.endpoint_host, envelope?.network_policy, envelope?.provider, envelope?.workspace_template])
+
+  if (!cloudRunner) return null
+  const { allowedCount, deniedCount, totalBytesText } = manifestStats
   if (!status && !decision?.status && !readiness?.status && !approval?.status && !envelope?.status && !handshakeHealth?.status && typeof noUpload !== 'boolean' && typeof allowedCount !== 'number' && typeof deniedCount !== 'number') return null
 
   return (
@@ -29,9 +45,9 @@ export function RunCloudManifestSummary({ cloudRunner, t }: { cloudRunner?: Clou
         <span className="flex items-center gap-1.5" style={{ color: 'var(--text)' }}>
           <Cloud size={12} />{t('events.cloudManifest')}
         </span>
-        {status && (
-          <span className="shrink-0" style={{ color: statusColor(status) }}>
-            {manifestStatusLabel(status, t)}
+        {statusMeta && (
+          <span className="shrink-0" style={{ color: statusMeta.color }}>
+            {statusMeta.label}
           </span>
         )}
       </div>
@@ -51,9 +67,9 @@ export function RunCloudManifestSummary({ cloudRunner, t }: { cloudRunner?: Clou
             {t('events.manifestDenied')}: {deniedCount}
           </span>
         )}
-        {typeof summary?.total_bytes === 'number' && (
+        {totalBytesText && (
           <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: 'var(--text2)' }}>
-            {formatBytes(summary.total_bytes)}
+            {totalBytesText}
           </span>
         )}
         {summary?.truncated && (
@@ -61,7 +77,7 @@ export function RunCloudManifestSummary({ cloudRunner, t }: { cloudRunner?: Clou
             {t('events.truncated')}
           </span>
         )}
-        {envPresence.slice(0, 3).map(([name, present]) => (
+        {envPresence.map(([name, present]) => (
           <span key={name} className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: present ? 'var(--green)' : 'var(--orange)' }}>
             {name}: {present ? t('events.envPresent') : t('events.envMissing')}
           </span>
@@ -146,7 +162,7 @@ export function RunCloudManifestSummary({ cloudRunner, t }: { cloudRunner?: Clou
                 {t('events.previewOnly')}: {approval.preview_only ? t('common.yes') : t('common.no')}
               </span>
             )}
-            {(approval.items || []).slice(0, 3).map((item) => (
+            {approvalItems.slice(0, 3).map((item) => (
               <span key={item.id || item.status} className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg)', color: statusColor(item.status) }}>
                 {item.id || t('events.approvalItems')}: {item.status || t('status.unknown')}
               </span>
@@ -156,7 +172,7 @@ export function RunCloudManifestSummary({ cloudRunner, t }: { cloudRunner?: Clou
             <div className="leading-relaxed" style={{ color: 'var(--text2)' }}>{approval.next_action}</div>
           )}
           <DecisionList label={t('events.blockedReasons')} items={approval.blocked_reasons || []} color="var(--orange)" />
-          <DecisionList label={t('events.approvalItems')} items={(approval.items || []).map((item) => [item.id, item.risk].filter(Boolean).join(': ')).filter(Boolean)} color="var(--text2)" />
+          <DecisionList label={t('events.approvalItems')} items={approvalItemLabels} color="var(--text2)" />
         </div>
       )}
       {envelope?.status && (
@@ -176,7 +192,7 @@ export function RunCloudManifestSummary({ cloudRunner, t }: { cloudRunner?: Clou
                 remote_write: {envelope.remote_write ? t('common.yes') : t('common.no')}
               </span>
             )}
-            {[envelope.provider, envelope.endpoint_host, envelope.workspace_template, envelope.network_policy].filter(Boolean).slice(0, 4).map((item) => (
+            {envelopeTags.map((item) => (
               <span key={item} className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg)', color: 'var(--text2)' }}>
                 {item}
               </span>
@@ -196,16 +212,17 @@ export function RunCloudManifestSummary({ cloudRunner, t }: { cloudRunner?: Clou
       <DeniedFiles files={denied} t={t} />
     </div>
   )
-}
+})
 
-function DeniedFiles({ files, t }: { files: CloudRunnerManifestFileData[]; t: Translate }) {
+const DeniedFiles = memo(function DeniedFiles({ files, t }: { files: CloudRunnerManifestFileData[]; t: Translate }) {
+  const visibleFiles = useMemo(() => files.slice(0, 3), [files])
   if (files.length === 0) return null
   return (
     <div className="space-y-1">
       <div className="flex items-center gap-1" style={{ color: 'var(--text)', fontSize: 10 }}>
         <FileCheck2 size={10} />{t('events.manifestDenied')}
       </div>
-      {files.slice(0, 3).map((file, index) => (
+      {visibleFiles.map((file, index) => (
         <div key={`${file.path || 'denied'}-${index}`} className="rounded px-1.5 py-1" style={{ background: 'var(--bg2)' }}>
           <div className="truncate" style={{ color: 'var(--text)' }}>{file.path || file.kind || t('events.files')}</div>
           {file.reason && (
@@ -220,21 +237,22 @@ function DeniedFiles({ files, t }: { files: CloudRunnerManifestFileData[]; t: Tr
       )}
     </div>
   )
-}
+})
 
-function DecisionList({ label, items, color }: { label: string; items: string[]; color: string }) {
+const DecisionList = memo(function DecisionList({ label, items, color }: { label: string; items: string[]; color: string }) {
+  const visibleItems = useMemo(() => items.slice(0, 3), [items])
   if (items.length === 0) return null
   return (
     <div className="flex flex-wrap gap-1">
       <span style={{ color: 'var(--text2)' }}>{label}:</span>
-      {items.slice(0, 3).map((item) => (
+      {visibleItems.map((item) => (
         <span key={item} className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg)', color }}>
           {item}
         </span>
       ))}
     </div>
   )
-}
+})
 
 function manifestStatusLabel(status: string, t: Translate) {
   switch (status) {

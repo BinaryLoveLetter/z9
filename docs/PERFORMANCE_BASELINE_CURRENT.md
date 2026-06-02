@@ -53,6 +53,7 @@
 | 前端 RunRetryPolicySummary 策略项派生 memo | `RunRetryPolicySummary` 保持 named memo export，最近策略、重试次数、决策状态和 chip 列表使用 `useMemo`，单个 chip 使用 `React.memo`；interaction smoke 桌面 `open-run-details=345ms`、窄屏 `open-run-details=824ms` | 减少 Run Details 重试策略摘要状态标签和原因列表重复计算 |
 | 前端 RunValidationSummary 验证结果派生 memo | `RunValidationSummary` 保持 named memo export，验证结果、可见结果、计数摘要和整体状态使用 `useMemo`，单条验证结果使用 `React.memo`；interaction smoke 桌面 `open-run-details=425ms`、窄屏 `open-run-details=1014ms` | 减少 Run Details 验证摘要状态标签和结果列表重复计算 |
 | 前端 RunValidationEvidence 验证证据派生 memo | `RunValidationEvidence` 保持 named memo export，推荐/执行/跳过列表、状态标签和组内可见项使用 `useMemo`，单条证据使用 `React.memo`；interaction smoke 桌面 `open-run-details=413ms`、窄屏 `open-run-details=976ms` | 减少 Run Details 验证证据推荐/执行列表和状态标签重复计算 |
+| 前端 RunCloudManifestSummary 云端清单派生 memo | `RunCloudManifestSummary` 保持 named memo export，环境变量、清单统计、审批项、request envelope 标签和 denied 文件列表使用 `useMemo/React.memo`；interaction smoke 桌面 `open-run-details=522ms`、窄屏 `open-run-details=801ms` | 减少 Run Details 云端清单摘要状态标签、缺失项和环境变量列表重复计算 |
 | 单文件大文本搜索 | 约 0.8ms/op，约 3MB/op | 可接受，但内存分配提示后续需要避免重复整文件读入 |
 | 会话创建 | 约 0.15ms/op | 可接受 |
 | 消息写入 | 约 1.4ms/op | 可接受，后续需要压测大量历史消息 |
@@ -110,6 +111,7 @@
 - 2026-06-03 前端 RunRetryPolicySummary 策略项派生 memo：`RunRetryPolicySummary` 保持 named memo export；最近策略、重试启动次数、策略决策状态文案和 chip 列表收进 `useMemo`，重试启动次数从 `filter` 改为 memoized `reduce`，cause、source item、自动重试、重试次数和验证状态 chip 通过 `buildRetryPolicyChips` 集中派生，单个 chip 使用 `memo(Chip)`。`smoke:interaction-performance` 复跑数据为桌面 open-readme-file 78ms、open-run-details 345ms，窄屏 open-readme-file 247ms、open-run-details 824ms。
 - 2026-06-03 前端 RunValidationSummary 验证结果派生 memo：`RunValidationSummary` 保持 named memo export；验证结果数组、前 4 条可见结果、计数摘要和整体状态文案收进 `useMemo`，单条验证结果拆成 `memo(ValidationResultRow)` 并在行内 memo 化状态文案。`smoke:interaction-performance` 复跑数据为桌面 open-readme-file 82ms、open-run-details 425ms，窄屏 open-readme-file 270ms、open-run-details 1014ms。
 - 2026-06-03 前端 RunValidationEvidence 验证证据派生 memo：`RunValidationEvidence` 保持 named memo export；recommended、executed、skipped 三组证据列表和整体状态文案收进 `useMemo`，组内前 4 条可见列表收进 `visibleItems` memo，单条证据拆成 `memo(ValidationEvidenceItemRow)` 并在行内 memo 化状态文案。`smoke:interaction-performance` 复跑数据为桌面 open-readme-file 93ms、open-run-details 413ms，窄屏 open-readme-file 269ms、open-run-details 976ms。
+- 2026-06-03 前端 RunCloudManifestSummary 云端清单派生 memo：`RunCloudManifestSummary` 保持 named memo export；环境变量可见项、清单统计、denied 文件、整体状态文案、审批项标签和 request envelope 标签收进 `useMemo`，`DeniedFiles` 和 `DecisionList` 改为 memo 子组件并在内部 memo 化可见列表。`smoke:interaction-performance` 复跑数据为桌面 open-readme-file 67ms、open-run-details 522ms，窄屏 open-readme-file 273ms、open-run-details 801ms。
 - patch 路径当前不优先优化，除非真实大 diff 或多文件 apply 暴露新瓶颈。
 - benchmark 不作为发布硬阻塞项，但如果同机同命令出现 30% 以上退化，应先解释原因再继续合并优化。
 
@@ -127,4 +129,4 @@
 
 ## 下一步
 
-继续执行个人使用性能打磨。下一步重点看 `RunCloudManifestSummary` 云端清单派生 memo，作用是减少 Run Details 云端清单摘要在报告切换时的状态标签、缺失项和环境变量列表重复计算。
+继续执行个人使用性能打磨。下一步重点看 `RunEvidenceTabs` 证据 tab 派生 memo，作用是减少 Run Details 证据 tab 在报告切换时的 tab 列表、活跃项和子面板重复计算。

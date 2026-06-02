@@ -6,9 +6,9 @@
 - 当前阶段：v1.1.0 已完成本地 tag，后续主线切换为个人使用优化打磨。
 - 最新发布标记：`v1.1.0` 指向 `ea9597c chore: prepare v1.1.0 release notes`。
 - 当前记录锚点：`v1.1.0` tag；最新提交以 `git log --oneline -n 1` 为准。
-- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1、P5-3 第一版、P5-3 审计导出摘要增强、P5-1 趋势采样第一版、P5-1 长跑观察脚本第一版、P5-3 维护确认交互微调，以及执行层工具结果顺序稳定性、中断状态污染、失败事件归因、工具摘要稳定性、早期失败统一结果流、事务失败归因补强、workspace tree 大目录性能优化、workspace search 重复查询缓存、workspace file 重复预览缓存、status 高频轮询缓存、session events 重复读取缓存、前端 Run Details 无变化轮询跳过、Run Details 卡片渲染 smoke 加固、Monaco 文件打开首屏预览优化、大文件轻量编辑器保护、前端文件 tab 缓存上限、后台轮询可见性收敛、SSE/poll 生命周期收敛、stream delta/thinking batching、消息列表 memo 边界、Markdown 渲染缓存边界、长代码块默认渲染上限、聊天输入区渲染边界、ChatView 自动滚动降频、session 空状态订阅边界、SessionTabs 派生 memo、TaskLauncher 模板 memo、输入区辅助组件订阅边界、消息 hover/右键菜单渲染边界、工具结果/thinking 渲染边界、工具结果长输出默认渲染上限、LeftTree 会话分组派生 memo、CommandCenter 关闭态派生跳过、Header 当前会话派生 memo、ModelSelector session 订阅粒度、StatusBar 快捷键/状态派生 memo、RightContext 工作区 tab 派生 memo、TabBar tab 列表 memo、ContextHints 派生 memo、DigestTab openTabs selector 收敛、ChangesTab 列表派生 memo、ChronicleTab 分类/筛选 memo、TriggerHistoryPanel 摘要派生 memo、RunDeliverySummary 状态 chip 派生 memo、RunOutcomeOverview 问题/状态派生 memo、RunRetryPolicySummary 策略项派生 memo、RunValidationSummary 验证结果派生 memo 和 RunValidationEvidence 验证证据派生 memo，以及十轮多维度交叉检验安全加固（累计修复约 375+ 处问题：body 大小限制、并发安全、错误脱敏、方法校验、权限加固、逻辑修复、XSS 防护、SSE 注入防护、null byte 注入防护、OOM 防护、安全头补全、认证架构修复、前端 DRY 重构等）。
+- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1、P5-3 第一版、P5-3 审计导出摘要增强、P5-1 趋势采样第一版、P5-1 长跑观察脚本第一版、P5-3 维护确认交互微调，以及执行层工具结果顺序稳定性、中断状态污染、失败事件归因、工具摘要稳定性、早期失败统一结果流、事务失败归因补强、workspace tree 大目录性能优化、workspace search 重复查询缓存、workspace file 重复预览缓存、status 高频轮询缓存、session events 重复读取缓存、前端 Run Details 无变化轮询跳过、Run Details 卡片渲染 smoke 加固、Monaco 文件打开首屏预览优化、大文件轻量编辑器保护、前端文件 tab 缓存上限、后台轮询可见性收敛、SSE/poll 生命周期收敛、stream delta/thinking batching、消息列表 memo 边界、Markdown 渲染缓存边界、长代码块默认渲染上限、聊天输入区渲染边界、ChatView 自动滚动降频、session 空状态订阅边界、SessionTabs 派生 memo、TaskLauncher 模板 memo、输入区辅助组件订阅边界、消息 hover/右键菜单渲染边界、工具结果/thinking 渲染边界、工具结果长输出默认渲染上限、LeftTree 会话分组派生 memo、CommandCenter 关闭态派生跳过、Header 当前会话派生 memo、ModelSelector session 订阅粒度、StatusBar 快捷键/状态派生 memo、RightContext 工作区 tab 派生 memo、TabBar tab 列表 memo、ContextHints 派生 memo、DigestTab openTabs selector 收敛、ChangesTab 列表派生 memo、ChronicleTab 分类/筛选 memo、TriggerHistoryPanel 摘要派生 memo、RunDeliverySummary 状态 chip 派生 memo、RunOutcomeOverview 问题/状态派生 memo、RunRetryPolicySummary 策略项派生 memo、RunValidationSummary 验证结果派生 memo、RunValidationEvidence 验证证据派生 memo 和 RunCloudManifestSummary 云端清单派生 memo，以及十轮多维度交叉检验安全加固（累计修复约 375+ 处问题：body 大小限制、并发安全、错误脱敏、方法校验、权限加固、逻辑修复、XSS 防护、SSE 注入防护、null byte 注入防护、OOM 防护、安全头补全、认证架构修复、前端 DRY 重构等）。
 - 当前剩余：当前没有本轮已规划但未完成的代码任务。
-- 下一步建议：继续分析 `RunCloudManifestSummary` 云端清单派生 memo；作用是减少 Run Details 云端清单摘要在报告切换时的状态标签、缺失项和环境变量列表重复计算。
+- 下一步建议：继续分析 `RunEvidenceTabs` 证据 tab 派生 memo；作用是减少 Run Details 证据 tab 在报告切换时的 tab 列表、活跃项和子面板重复计算。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark；workspace tree 大目录 focused benchmark 已从约 15.6-16.4ms/op 降到约 10.6-12.1ms/op，workspace search 重复查询缓存约 9.7-11.9us/op，workspace file 重复预览缓存约 90-97us/op，status 重复轮询缓存约 9-11us/op，session events 重复读取缓存约 23-30us/op，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -47,6 +47,29 @@
 
 #### Secret handling
 - 本轮未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-03 - RunCloudManifestSummary 云端清单派生 memo
+#### Completed
+- `RunCloudManifestSummary` 改为 named memo export，父级无关刷新时可跳过云端清单摘要主体。
+- 环境变量可见项、清单统计、denied 文件、整体状态文案、审批项标签和 request envelope 标签分别收进 `useMemo`。
+- `DeniedFiles` 和 `DecisionList` 改为 memo 子组件，内部可见列表使用 `visibleFiles` / `visibleItems` memo。
+- 保持现有云端清单、审批预览、request envelope、握手健康和 adapter readiness 展示逻辑不变，只收敛重复派生和列表切片。
+- `smoke:workspace-save` 增加 `RunCloudManifestSummary` 静态断言，覆盖 named memo export、环境变量 memo、清单统计 memo、审批标签 memo、denied 文件 memo 和决策列表 memo 边界。
+
+#### Verification
+- `cd frontend; npm run lint` — PASS。
+- `cd frontend; npm run smoke:workspace-save` — PASS。
+- `cd frontend; npm test` — PASS，24 files / 320 tests。
+- `cd frontend; npm run build:embed` — PASS；仍有既有 Monaco chunk size warning。
+- `cd frontend; npm run smoke:interaction-performance` — PASS；桌面 `initial-load=412ms`、`select-session=163ms`、`open-workspace-panel=130ms`、`expand-workspace-dir=78ms`、`open-readme-file=67ms`、`open-run-details=522ms`；窄屏 `initial-load=394ms`、`mobile-open-sidebar=298ms`、`select-session=450ms`、`open-workspace-panel=887ms`、`expand-workspace-dir=75ms`、`open-readme-file=273ms`、`open-run-details=801ms`。
+
+#### Current position
+- 个人使用性能打磨继续推进：Run Details 云端清单摘要的环境变量、审批项、request envelope 标签和 denied 文件列表已有更稳定的派生与渲染边界。
+- 当前没有本轮已规划但未完成的代码任务。
+- 下一步建议继续分析 `RunEvidenceTabs` 证据 tab 派生 memo；作用是减少 Run Details 证据 tab 在报告切换时的 tab 列表、活跃项和子面板重复计算。
+
+#### Secret handling
+- 本轮只处理前端云端清单摘要派生数据、smoke 静态断言和性能记录；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-06-03 - RunValidationEvidence 验证证据派生 memo
 #### Completed
