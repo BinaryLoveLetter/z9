@@ -8,7 +8,7 @@ import ThinkingBlock from '../common/ThinkingBlock'
 import MascotAvatar from '../common/MascotAvatar'
 import MessageContextMenu from './MessageContextMenu'
 import { useSettingsStore } from '../../store/settingsStore'
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { memo, useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { onPageVisible, shouldRunForegroundRefresh } from '../../utils/visibility'
 
 const MAX_VISIBLE = 200
@@ -22,11 +22,11 @@ export default function MessageList() {
   const sentinelRef = useRef<HTMLDivElement>(null)
   const [searchQuery, setSearchQuery] = useState('')
   const [searchOpen, setSearchOpen] = useState(false)
-  const [, forceUpdate] = useState(0)
+  const [relativeTimeTick, setRelativeTimeTick] = useState(0)
 
   // Unified timer for all messages (refresh relative timestamps)
   useEffect(() => {
-    const refresh = () => forceUpdate((t) => t + 1)
+    const refresh = () => setRelativeTimeTick((t) => t + 1)
     const timer = setInterval(() => {
       if (shouldRunForegroundRefresh()) refresh()
     }, 30000)
@@ -63,12 +63,15 @@ export default function MessageList() {
     return () => observer.disconnect()
   }, [visibleCount, messages.length, loadMore])
 
-  const hasMore = messages.length > visibleCount
-  const baseVisible = hasMore ? messages.slice(messages.length - visibleCount) : messages
-  const searchFiltered = searchQuery
-    ? baseVisible.filter((msg) => msg.content?.toLowerCase().includes(searchQuery.toLowerCase()))
-    : baseVisible
-  const visible = searchFiltered
+  const { hasMore, visible } = useMemo(() => {
+    const more = messages.length > visibleCount
+    const baseVisible = more ? messages.slice(messages.length - visibleCount) : messages
+    const normalizedQuery = searchQuery.toLowerCase()
+    const filtered = normalizedQuery
+      ? baseVisible.filter((msg) => msg.content?.toLowerCase().includes(normalizedQuery))
+      : baseVisible
+    return { hasMore: more, visible: filtered }
+  }, [messages, searchQuery, visibleCount])
 
   return (
     <div className="px-4 py-4 space-y-5 max-w-3xl mx-auto">
@@ -112,7 +115,7 @@ export default function MessageList() {
         </div>
       )}
       {visible.map((msg) => (
-        <MessageBlock key={msg.id} msg={msg} />
+        <MessageBlock key={msg.id} msg={msg} relativeTimeTick={relativeTimeTick} />
       ))}
     </div>
   )
@@ -129,7 +132,7 @@ function formatTime(ts: number): string {
   return new Date(ts).toLocaleDateString()
 }
 
-function MessageBlock({ msg }: { msg: ChatMessage }) {
+const MessageBlock = memo(function MessageBlock({ msg }: { msg: ChatMessage; relativeTimeTick: number }) {
   const { t } = useTranslation()
   const verbose = useSettingsStore((s) => s.verboseTools)
   const openWorkbenchPanel = useSettingsStore((s) => s.openWorkbenchPanel)
@@ -274,4 +277,4 @@ function MessageBlock({ msg }: { msg: ChatMessage }) {
       )}
     </div>
   )
-}
+}, (prev, next) => prev.msg === next.msg && prev.relativeTimeTick === next.relativeTimeTick)
