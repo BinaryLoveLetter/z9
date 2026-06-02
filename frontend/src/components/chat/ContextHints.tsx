@@ -1,3 +1,4 @@
+import { memo, useCallback, useMemo } from 'react'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { useChatStore } from '../../store/chatStore'
 import { useSettingsStore } from '../../store/settingsStore'
@@ -11,24 +12,59 @@ interface Hint {
   color: string
 }
 
-export default function ContextHints() {
+type WorkspaceState = ReturnType<typeof useWorkspaceStore.getState>
+type Translate = ReturnType<typeof useTranslation>['t']
+
+function ContextHints() {
   const { t } = useTranslation()
   const enabled = useSettingsStore((s) => s.contextHintsEnabled)
-  const { openTabs, diagnostics } = useWorkspaceStore()
+  const openTabs = useWorkspaceStore((s) => s.openTabs)
+  const diagnostics = useWorkspaceStore((s) => s.diagnostics)
   const setInput = useChatStore((s) => s.setInput)
+  const hints = useMemo(
+    () => buildContextHints({ enabled, openTabs, diagnostics, t }),
+    [diagnostics, enabled, openTabs, t],
+  )
+  const selectHint = useCallback((prompt: string) => setInput(prompt), [setInput])
 
-  if (!enabled) return null
+  if (hints.length === 0) return null
+
+  return (
+    <div className="flex items-center gap-1.5 px-3 py-1.5 overflow-x-auto" style={{ borderTop: '1px solid var(--border)' }}>
+      <span className="text-xs shrink-0" style={{ color: 'var(--text2)', fontSize: '10px' }}>
+        {t('hint.sniffing')}
+      </span>
+      {hints.slice(0, 3).map((hint) => (
+        <ContextHintButton key={`${hint.text}-${hint.prompt}`} hint={hint} onSelect={selectHint} />
+      ))}
+    </div>
+  )
+}
+
+export default memo(ContextHints)
+
+function buildContextHints({
+  enabled,
+  openTabs,
+  diagnostics,
+  t,
+}: {
+  enabled: boolean
+  openTabs: WorkspaceState['openTabs']
+  diagnostics: WorkspaceState['diagnostics']
+  t: Translate
+}) {
+  if (!enabled) return []
 
   const tabs = Object.entries(openTabs)
-  if (tabs.length === 0) return null
+  if (tabs.length === 0) return []
 
-  const unsavedTabs = tabs.filter(([, t]) => !t.saved)
+  const unsavedTabs = tabs.filter(([, tab]) => !tab.saved)
   const testFiles = tabs.filter(([name]) => name.includes('_test.') || name.includes('.test.'))
   const sourceFiles = tabs.filter(([name]) => !name.includes('_test.') && !name.includes('.test.'))
-  const hasErrors = diagnostics.some((d) => d.severity === 'error')
+  const errorCount = diagnostics.filter((d) => d.severity === 'error').length
   const hints: Hint[] = []
 
-  // Unsaved changes → offer to commit
   if (unsavedTabs.length > 0) {
     hints.push({
       icon: GitBranch,
@@ -38,7 +74,6 @@ export default function ContextHints() {
     })
   }
 
-  // Test + source opened together → offer to write tests
   if (testFiles.length > 0 && sourceFiles.length > 0) {
     hints.push({
       icon: TestTube,
@@ -48,17 +83,15 @@ export default function ContextHints() {
     })
   }
 
-  // Errors present → offer to fix
-  if (hasErrors) {
+  if (errorCount > 0) {
     hints.push({
       icon: Lightbulb,
-      text: t('hint.diagErrors', { count: diagnostics.filter((d) => d.severity === 'error').length }),
+      text: t('hint.diagErrors', { count: errorCount }),
       prompt: t('hint.fixErrorsPrompt'),
       color: 'var(--red)',
     })
   }
 
-  // Single file open → offer code review
   if (tabs.length === 1 && sourceFiles.length === 1) {
     hints.push({
       icon: FileText,
@@ -68,7 +101,6 @@ export default function ContextHints() {
     })
   }
 
-  // Multiple files → offer refactor
   if (sourceFiles.length >= 3) {
     hints.push({
       icon: Sparkles,
@@ -78,26 +110,24 @@ export default function ContextHints() {
     })
   }
 
-  if (hints.length === 0) return null
-
-  return (
-    <div className="flex items-center gap-1.5 px-3 py-1.5 overflow-x-auto" style={{ borderTop: '1px solid var(--border)' }}>
-      <span className="text-xs shrink-0" style={{ color: 'var(--text2)', fontSize: '10px' }}>
-        {t('hint.sniffing')}
-      </span>
-      {hints.slice(0, 3).map((hint, i) => {
-        const Icon = hint.icon
-        return (
-          <button
-            key={i}
-            onClick={() => setInput(hint.prompt)}
-            className="flex items-center gap-1 px-2 py-0.5 rounded-full text-xs shrink-0 transition-colors hover:opacity-80"
-            style={{ background: 'var(--bg3)', color: hint.color, fontSize: '10px' }}>
-            <Icon size={9} />
-            {hint.text}
-          </button>
-        )
-      })}
-    </div>
-  )
+  return hints
 }
+
+const ContextHintButton = memo(function ContextHintButton({
+  hint,
+  onSelect,
+}: {
+  hint: Hint
+  onSelect: (prompt: string) => void
+}) {
+  const Icon = hint.icon
+  return (
+    <button
+      onClick={() => onSelect(hint.prompt)}
+      className="flex items-center gap-1 px-2 py-0.5 rounded-full text-xs shrink-0 transition-colors hover:opacity-80"
+      style={{ background: 'var(--bg3)', color: hint.color, fontSize: '10px' }}>
+      <Icon size={9} />
+      {hint.text}
+    </button>
+  )
+})

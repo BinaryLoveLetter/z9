@@ -17,6 +17,8 @@ const chatViewPath = resolve('src/components/chat/ChatView.tsx')
 const sessionTabsPath = resolve('src/components/chat/SessionTabs.tsx')
 const onboardingPath = resolve('src/components/chat/OnboardingWizard.tsx')
 const taskLauncherPath = resolve('src/components/chat/TaskLauncher.tsx')
+const contextQuickInsertPath = resolve('src/components/chat/ContextQuickInsert.tsx')
+const contextHintsPath = resolve('src/components/chat/ContextHints.tsx')
 
 async function main() {
   const source = await readFile(sourcePath, 'utf8')
@@ -35,6 +37,8 @@ async function main() {
   const sessionTabs = await readFile(sessionTabsPath, 'utf8')
   const onboarding = await readFile(onboardingPath, 'utf8')
   const taskLauncher = await readFile(taskLauncherPath, 'utf8')
+  const contextQuickInsert = await readFile(contextQuickInsertPath, 'utf8')
+  const contextHints = await readFile(contextHintsPath, 'utf8')
   assertIncludes(source, 'lines?: string[]', 'WorkspaceFileResponse exposes lines fallback')
   assertIncludes(
     source,
@@ -73,6 +77,10 @@ async function main() {
   assertIncludes(onboarding, 'useChatStore((s) => s.messages.length)', 'onboarding only subscribes to message count')
   assertIncludes(taskLauncher, 'const templates = useMemo(', 'task launcher memoizes translated templates')
   assertIncludes(taskLauncher, 'const TaskLauncherCard = memo(', 'task launcher cards keep a memo render boundary')
+  assertIncludes(contextQuickInsert, 'useChatStore.getState().input', 'context quick insert reads input only when clicked')
+  assertIncludes(contextQuickInsert, 'const QuickInsertButton = memo(', 'context quick insert buttons keep a memo boundary')
+  assertIncludes(contextHints, 'export default memo(ContextHints)', 'context hints skip parent-only rerenders')
+  assertIncludes(contextHints, 'const hints = useMemo(', 'context hints memoize derived hints')
   console.log('smoke:workspace-save:ok')
 }
 
