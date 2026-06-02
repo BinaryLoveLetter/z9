@@ -10,6 +10,7 @@ const appPath = resolve('src/App.tsx')
 const ssePath = resolve('src/services/sse.ts')
 const streamEventsPath = resolve('src/components/chat/composer/streamEvents.ts')
 const messageListPath = resolve('src/components/chat/MessageList.tsx')
+const markdownPath = resolve('src/components/common/Markdown.tsx')
 
 async function main() {
   const source = await readFile(sourcePath, 'utf8')
@@ -21,6 +22,7 @@ async function main() {
   const sse = await readFile(ssePath, 'utf8')
   const streamEvents = await readFile(streamEventsPath, 'utf8')
   const messageList = await readFile(messageListPath, 'utf8')
+  const markdown = await readFile(markdownPath, 'utf8')
   assertIncludes(source, 'lines?: string[]', 'WorkspaceFileResponse exposes lines fallback')
   assertIncludes(
     source,
@@ -45,6 +47,8 @@ async function main() {
   assertIncludes(streamEvents, 'STREAM_FLUSH_CHAR_LIMIT = 2048', 'stream deltas flush large batches eagerly')
   assertIncludes(messageList, 'const MessageBlock = memo(', 'message rows keep a memo render boundary')
   assertIncludes(messageList, 'prev.msg === next.msg', 'message memo comparator keys off stable message objects')
+  assertIncludes(markdown, 'const MARKDOWN_COMPONENTS', 'markdown renderer uses a stable components map')
+  assertIncludes(markdown, 'export default memo(MarkdownRenderer)', 'markdown renderer skips unchanged content')
   console.log('smoke:workspace-save:ok')
 }
 

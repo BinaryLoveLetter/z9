@@ -1,70 +1,76 @@
 import ReactMarkdown from 'react-markdown'
 import rehypeHighlight from 'rehype-highlight'
-import { useState } from 'react'
+import { memo, useMemo, useState } from 'react'
 import { Check, Copy } from 'lucide-react'
+import type { Components } from 'react-markdown'
 
-export default function MarkdownRenderer({ content }: { content: string }) {
-  return (
-    <ReactMarkdown
-      rehypePlugins={[rehypeHighlight]}
-      components={{
-        code({ className, children, ...props }) {
-          const match = /language-(\w+)/.exec(className || '')
-          const codeStr = String(children).replace(/\n$/, '')
-          if (match) {
-            return <CodeBlock lang={match[1]} code={codeStr} />
-          }
-          return (
-            <code className="px-1 py-0.5 rounded text-xs" style={{ background: 'var(--bg3)', fontFamily: 'var(--font-mono)' }}
-              {...props}>
-              {children}
-            </code>
-          )
-        },
-        pre({ children }) {
-          return <>{children}</>
-        },
-        h1({ children }) {
-          return <h1 className="text-lg font-bold mt-3 mb-2" style={{ color: 'var(--text)' }}>{children}</h1>
-        },
-        h2({ children }) {
-          return <h2 className="text-base font-bold mt-2 mb-1" style={{ color: 'var(--text)' }}>{children}</h2>
-        },
-        h3({ children }) {
-          return <h3 className="text-sm font-bold mt-2 mb-1" style={{ color: 'var(--text)' }}>{children}</h3>
-        },
-        p({ children }) {
-          return <p className="mb-1.5">{children}</p>
-        },
-        ul({ children }) {
-          return <ul className="list-disc pl-5 mb-1.5 space-y-0.5">{children}</ul>
-        },
-        ol({ children }) {
-          return <ol className="list-decimal pl-5 mb-1.5 space-y-0.5">{children}</ol>
-        },
-        blockquote({ children }) {
-          return (
-            <blockquote className="border-l-2 pl-3 my-1.5 italic" style={{ borderColor: 'var(--accent)', color: 'var(--text2)' }}>
-              {children}
-            </blockquote>
-          )
-        },
-        strong({ children }) {
-          return <strong style={{ color: 'var(--text)' }}>{children}</strong>
-        },
-        a({ href, children }) {
-          return <a href={href} className="underline" style={{ color: 'var(--accent)' }} target="_blank" rel="noreferrer">{children}</a>
-        },
-      }}
-    >
-      {content}
-    </ReactMarkdown>
-  )
+const REHYPE_PLUGINS = [rehypeHighlight]
+
+const MARKDOWN_COMPONENTS: Components = {
+  code({ className, children, ...props }) {
+    const match = /language-(\w+)/.exec(className || '')
+    const codeStr = String(children).replace(/\n$/, '')
+    if (match) {
+      return <CodeBlock lang={match[1]} code={codeStr} />
+    }
+    return (
+      <code className="px-1 py-0.5 rounded text-xs" style={{ background: 'var(--bg3)', fontFamily: 'var(--font-mono)' }}
+        {...props}>
+        {children}
+      </code>
+    )
+  },
+  pre({ children }) {
+    return <>{children}</>
+  },
+  h1({ children }) {
+    return <h1 className="text-lg font-bold mt-3 mb-2" style={{ color: 'var(--text)' }}>{children}</h1>
+  },
+  h2({ children }) {
+    return <h2 className="text-base font-bold mt-2 mb-1" style={{ color: 'var(--text)' }}>{children}</h2>
+  },
+  h3({ children }) {
+    return <h3 className="text-sm font-bold mt-2 mb-1" style={{ color: 'var(--text)' }}>{children}</h3>
+  },
+  p({ children }) {
+    return <p className="mb-1.5">{children}</p>
+  },
+  ul({ children }) {
+    return <ul className="list-disc pl-5 mb-1.5 space-y-0.5">{children}</ul>
+  },
+  ol({ children }) {
+    return <ol className="list-decimal pl-5 mb-1.5 space-y-0.5">{children}</ol>
+  },
+  blockquote({ children }) {
+    return (
+      <blockquote className="border-l-2 pl-3 my-1.5 italic" style={{ borderColor: 'var(--accent)', color: 'var(--text2)' }}>
+        {children}
+      </blockquote>
+    )
+  },
+  strong({ children }) {
+    return <strong style={{ color: 'var(--text)' }}>{children}</strong>
+  },
+  a({ href, children }) {
+    return <a href={href} className="underline" style={{ color: 'var(--accent)' }} target="_blank" rel="noreferrer">{children}</a>
+  },
 }
 
-function CodeBlock({ lang, code }: { lang: string; code: string }) {
+function MarkdownRenderer({ content }: { content: string }) {
+  const rendered = useMemo(() => (
+    <ReactMarkdown rehypePlugins={REHYPE_PLUGINS} components={MARKDOWN_COMPONENTS}>
+      {content}
+    </ReactMarkdown>
+  ), [content])
+
+  return rendered
+}
+
+export default memo(MarkdownRenderer)
+
+const CodeBlock = memo(function CodeBlock({ lang, code }: { lang: string; code: string }) {
   const [copied, setCopied] = useState(false)
-  const lines = code.split('\n')
+  const lines = useMemo(() => code.split('\n'), [code])
   const showLineNumbers = lines.length > 2
 
   const copy = () => {
@@ -94,4 +100,4 @@ function CodeBlock({ lang, code }: { lang: string; code: string }) {
       </div>
     </div>
   )
-}
+})

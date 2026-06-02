@@ -25,6 +25,7 @@
 | 前端 SSE/poll fallback | poll fallback 有统一 stop 句柄；interaction smoke 桌面 `open-readme-file=96ms`、窄屏 `open-readme-file=302ms` | 手动 abort、切换 session、新会话会同时停止 SSE 和 fallback poll |
 | 前端 stream batching | delta/thinking 100ms 批量刷新，2048 字符提前 flush；interaction smoke 桌面 `open-readme-file=62ms`、窄屏 `open-readme-file=249ms` | 减少长输出任务中频繁 token 追加造成的消息列表重渲染 |
 | 前端消息列表 memo 边界 | 消息行使用 `React.memo`，可见列表派生计算使用 `useMemo`；interaction smoke 桌面 `open-readme-file=67ms`、窄屏 `open-readme-file=264ms` | 减少长会话中非流式旧消息被父列表更新牵连重渲染 |
+| 前端 Markdown 渲染缓存边界 | Markdown renderer 和代码块使用 `React.memo`，插件和 components 映射为模块级常量；interaction smoke 桌面 `open-readme-file=82ms`、窄屏 `open-readme-file=271ms` | 减少长会话旧消息在父组件刷新时重复 Markdown 解析和代码行拆分 |
 | 单文件大文本搜索 | 约 0.8ms/op，约 3MB/op | 可接受，但内存分配提示后续需要避免重复整文件读入 |
 | 会话创建 | 约 0.15ms/op | 可接受 |
 | 消息写入 | 约 1.4ms/op | 可接受，后续需要压测大量历史消息 |
@@ -54,6 +55,7 @@
 - 2026-06-02 前端 SSE/poll 生命周期收敛：`pollEvents` 返回可停止句柄，`createStreamLifecycleHandle` 统一管理 SSE abort 和 fallback poll stop；手动 abort、切换 session、新会话会同时停止 SSE 和 fallback poll。`smoke:interaction-performance` 复跑数据为桌面 open-readme-file 96ms、窄屏 302ms。
 - 2026-06-02 前端 stream batching：delta flush 从 50ms 调整为 100ms，并新增 2048 字符提前 flush；thinking 事件同样走 100ms/2048 字符 batching。`smoke:interaction-performance` 复跑数据为桌面 open-readme-file 62ms、窄屏 249ms。
 - 2026-06-02 前端消息列表 memo 边界：`MessageBlock` 使用 `React.memo`，按稳定 `msg` 对象引用和 `relativeTimeTick` 判断是否重渲染；`MessageList` 的可见消息切片和搜索过滤收进 `useMemo`。`smoke:interaction-performance` 复跑数据为桌面 open-readme-file 67ms、窄屏 264ms。
+- 2026-06-02 前端 Markdown 渲染缓存边界：`MarkdownRenderer` 和 `CodeBlock` 使用 `React.memo`，`rehypePlugins` 和 `components` 映射提升为模块级常量，代码行拆分使用 `useMemo`。`smoke:interaction-performance` 复跑数据为桌面 open-readme-file 82ms、窄屏 271ms。
 - patch 路径当前不优先优化，除非真实大 diff 或多文件 apply 暴露新瓶颈。
 - benchmark 不作为发布硬阻塞项，但如果同机同命令出现 30% 以上退化，应先解释原因再继续合并优化。
 
@@ -71,4 +73,4 @@
 
 ## 下一步
 
-继续执行个人使用性能打磨。下一步重点看 Markdown 渲染缓存和长文本消息渲染成本，作用是减少长输出或长历史消息在首次进入视图时的解析压力。
+继续执行个人使用性能打磨。下一步重点看长代码块渲染上限，作用是避免很长代码块一次性生成大量行号和高亮节点。
