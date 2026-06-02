@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../../../services/api'
-import { createSSEStream, pollEvents } from '../../../services/sse'
+import { createSSEStream, createStreamLifecycleHandle, pollEvents, type StreamLifecycleHandle } from '../../../services/sse'
 import { useChatStore } from '../../../store/chatStore'
 import { useSessionStore } from '../../../store/sessionStore'
 import { useTranslation } from '../../../i18n'
@@ -115,16 +115,19 @@ export function useGitHubReviewTasks() {
         setTurnCount: nextChat.setTurnCount,
       })
       nextChat.setCurReq(requestId)
+      const lifecycleRef: { current?: StreamLifecycleHandle } = {}
       const controller = createSSEStream(
         requestId,
         (event, data) => handleEvent(event, (data as Record<string, unknown>) || {}),
         finalizeOnClose,
         () => {
           document.dispatchEvent(new CustomEvent('alaric-toast', { detail: t('agents.sseFallback') }))
-          pollEvents(requestId, handleEvent)
+          lifecycleRef.current?.setPoll(pollEvents(requestId, handleEvent))
         },
       )
-      ;(window as unknown as Record<string, unknown>).__sseController = controller
+      const streamHandle = createStreamLifecycleHandle(controller)
+      lifecycleRef.current = streamHandle
+      window.__alaricStreamHandle = streamHandle
       document.dispatchEvent(new CustomEvent('alaric-toast', { detail: t('agents.startedLocalTask') }))
     } catch (err) {
       const msgs = useChatStore.getState().messages

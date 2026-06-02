@@ -15,8 +15,7 @@ export function useComposerEvents({ textareaRef, onSend }: ComposerEventsOptions
     const newSessionHandler = () => {
       const chat = useChatStore.getState()
       if (chat.running) {
-        const ctrl = (window as unknown as Record<string, unknown>).__sseController as AbortController | undefined
-        if (ctrl) ctrl.abort()
+        window.__alaricStreamHandle?.abort()
       }
       chat.clearMessages()
       chat.clearAttachments()

@@ -1,7 +1,13 @@
 import { useSessionStore } from '../../../store/sessionStore'
 import { api } from '../../../services/api'
-import { createSSEStream, pollEvents } from '../../../services/sse'
+import { createSSEStream, createStreamLifecycleHandle, pollEvents, type StreamLifecycleHandle } from '../../../services/sse'
 import { t } from '../../../i18n'
+
+declare global {
+  interface Window {
+    __alaricStreamHandle?: StreamLifecycleHandle
+  }
+}
 
 interface RunComposerRequestOptions {
   message: string
@@ -34,14 +40,17 @@ export async function runComposerRequest({
     useSessionStore.getState().rememberCurrentSession(sessionId)
   }
 
+  const lifecycleRef: { current?: StreamLifecycleHandle } = {}
   const controller = createSSEStream(
     requestId,
     (event: string, data: unknown) => onEvent(event, (data as Record<string, unknown>) || {}),
     onDone,
     () => {
       document.dispatchEvent(new CustomEvent('alaric-toast', { detail: t('composer.sseFallback') }))
-      pollEvents(requestId, onEvent)
+      lifecycleRef.current?.setPoll(pollEvents(requestId, onEvent))
     },
   )
-  ;(window as unknown as Record<string, unknown>).__sseController = controller
+  const streamHandle = createStreamLifecycleHandle(controller)
+  lifecycleRef.current = streamHandle
+  window.__alaricStreamHandle = streamHandle
 }

@@ -5,6 +5,30 @@ import { t } from '../i18n'
 
 type StreamEnvelope = { event?: string; data?: unknown }
 
+export interface PollEventsHandle {
+  stop: () => void
+}
+
+export interface StreamLifecycleHandle {
+  abort: () => void
+  setPoll: (handle: PollEventsHandle) => void
+}
+
+export function createStreamLifecycleHandle(controller: AbortController): StreamLifecycleHandle {
+  let pollHandle: PollEventsHandle | null = null
+  return {
+    abort: () => {
+      controller.abort()
+      pollHandle?.stop()
+      pollHandle = null
+    },
+    setPoll: (handle) => {
+      pollHandle?.stop()
+      pollHandle = handle
+    },
+  }
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value)
 }
@@ -89,37 +113,63 @@ export function pollEvents(
   handler: (event: string, payload: Record<string, unknown>) => void,
   after = 0,
   retryCount = 0
-) {
+): PollEventsHandle {
   const MAX_RETRIES = 3
-  const timer = setInterval(async () => {
-    try {
-      const data = await api.get<{ events?: Array<{ event: string; data?: unknown }>; done?: boolean }>(
-        `/poll?request_id=${requestId}&after=${after}`
-      )
-      if (data.events) {
-        for (const ev of data.events) {
-          const normalized = normalizeStreamPayload(ev.event, ev)
-          handler(normalized.event, normalized.payload)
+  let stopped = false
+  let currentRetry = retryCount
+  let intervalTimer: ReturnType<typeof setInterval> | null = null
+  let retryTimer: ReturnType<typeof setTimeout> | null = null
+
+  const startPollLoop = () => {
+    intervalTimer = setInterval(async () => {
+      if (stopped) return
+      try {
+        const data = await api.get<{ events?: Array<{ event: string; data?: unknown }>; done?: boolean }>(
+          `/poll?request_id=${requestId}&after=${after}`
+        )
+        if (stopped) return
+        if (data.events) {
+          for (const ev of data.events) {
+            const normalized = normalizeStreamPayload(ev.event, ev)
+            handler(normalized.event, normalized.payload)
+          }
+          after += data.events.length
         }
-        after += data.events.length
+        if (data.done) {
+          stopped = true
+          if (intervalTimer) clearInterval(intervalTimer)
+          handler('done', {})
+        }
+      } catch {
+        if (intervalTimer) clearInterval(intervalTimer)
+        if (stopped) return
+        if (currentRetry < MAX_RETRIES) {
+          const delay = Math.min(1000 * Math.pow(2, currentRetry), 8000)
+          currentRetry += 1
+          document.dispatchEvent(new CustomEvent('alaric-toast', {
+            detail: `${t('sse.reconnectRetry', { seconds: delay / 1000 })} (${currentRetry}/${MAX_RETRIES})`
+          }))
+          retryTimer = setTimeout(() => {
+            if (!stopped) startPollLoop()
+          }, delay)
+        } else {
+          stopped = true
+          const message = t('sse.reconnectFailed')
+          document.dispatchEvent(new CustomEvent('alaric-toast', { detail: message }))
+          handler('error', { message })
+        }
       }
-      if (data.done) { clearInterval(timer); handler('done', {}) }
-    } catch {
-      clearInterval(timer)
-      if (retryCount < MAX_RETRIES) {
-        const delay = Math.min(1000 * Math.pow(2, retryCount), 8000)
-        document.dispatchEvent(new CustomEvent('alaric-toast', {
-          detail: `${t('sse.reconnectRetry', { seconds: delay / 1000 })} (${retryCount + 1}/${MAX_RETRIES})`
-        }))
-        setTimeout(() => { pollEvents(requestId, handler, after, retryCount + 1) }, delay)
-      } else {
-        const message = t('sse.reconnectFailed')
-        document.dispatchEvent(new CustomEvent('alaric-toast', { detail: message }))
-        handler('error', { message })
-      }
-    }
-  }, Math.min(300 + retryCount * 200, 1000))
-  return timer
+    }, Math.min(300 + currentRetry * 200, 1000))
+  }
+
+  startPollLoop()
+  return {
+    stop: () => {
+      stopped = true
+      if (intervalTimer) clearInterval(intervalTimer)
+      if (retryTimer) clearTimeout(retryTimer)
+    },
+  }
 }
 
 // Desktop notification helper.

@@ -7,6 +7,7 @@ const storePath = resolve('src/store/workspaceStore.ts')
 const eventsPath = resolve('src/components/inspector/EventsTab.tsx')
 const runtimePath = resolve('src/components/inspector/RuntimeTab.tsx')
 const appPath = resolve('src/App.tsx')
+const ssePath = resolve('src/services/sse.ts')
 
 async function main() {
   const source = await readFile(sourcePath, 'utf8')
@@ -15,6 +16,7 @@ async function main() {
   const events = await readFile(eventsPath, 'utf8')
   const runtime = await readFile(runtimePath, 'utf8')
   const app = await readFile(appPath, 'utf8')
+  const sse = await readFile(ssePath, 'utf8')
   assertIncludes(source, 'lines?: string[]', 'WorkspaceFileResponse exposes lines fallback')
   assertIncludes(
     source,
@@ -32,6 +34,9 @@ async function main() {
   assertIncludes(app, 'shouldRunForegroundRefresh()', 'settings refresh skips hidden pages')
   assertIncludes(events, 'shouldRunForegroundRefresh()', 'events polling skips hidden pages')
   assertIncludes(runtime, 'shouldRunForegroundRefresh()', 'runtime polling skips hidden pages')
+  assertIncludes(sse, 'createStreamLifecycleHandle', 'SSE fallback exposes lifecycle handle')
+  assertIncludes(sse, 'pollHandle?.stop()', 'replacing stream fallback stops previous poll')
+  assertIncludes(sse, 'if (retryTimer) clearTimeout(retryTimer)', 'poll fallback stop clears retry timeout')
   console.log('smoke:workspace-save:ok')
 }
 

@@ -1,5 +1,17 @@
-import { describe, it, expect } from 'vitest'
-import { normalizeStreamPayload } from './sse'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createStreamLifecycleHandle, normalizeStreamPayload, pollEvents } from './sse'
+import { api } from './api'
+
+vi.mock('./api', () => ({
+  api: {
+    get: vi.fn(),
+  },
+}))
+
+afterEach(() => {
+  vi.useRealTimers()
+  vi.clearAllMocks()
+})
 
 describe('normalizeStreamPayload', () => {
   it('passes through record payload as-is', () => {
@@ -84,5 +96,35 @@ describe('normalizeStreamPayload', () => {
   it('falls back to provided event when envelope has no event', () => {
     const result = normalizeStreamPayload('fallback', { data: { x: 1 } })
     expect(result.event).toBe('fallback')
+  })
+})
+
+describe('pollEvents lifecycle', () => {
+  it('does not poll after stop is called before the interval fires', async () => {
+    vi.useFakeTimers()
+    const handler = vi.fn()
+    const handle = pollEvents('req-1', handler)
+
+    handle.stop()
+    await vi.advanceTimersByTimeAsync(500)
+
+    expect(api.get).not.toHaveBeenCalled()
+    expect(handler).not.toHaveBeenCalled()
+  })
+
+  it('stops the active poll handle when replaced or aborted', () => {
+    const controller = new AbortController()
+    const firstPoll = { stop: vi.fn() }
+    const secondPoll = { stop: vi.fn() }
+    const lifecycle = createStreamLifecycleHandle(controller)
+
+    lifecycle.setPoll(firstPoll)
+    lifecycle.setPoll(secondPoll)
+    expect(firstPoll.stop).toHaveBeenCalledTimes(1)
+    expect(secondPoll.stop).not.toHaveBeenCalled()
+
+    lifecycle.abort()
+    expect(controller.signal.aborted).toBe(true)
+    expect(secondPoll.stop).toHaveBeenCalledTimes(1)
   })
 })

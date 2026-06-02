@@ -49,8 +49,7 @@ export function useComposerSubmit() {
 
   const abort = useCallback(async () => {
     const { curReq } = useChatStore.getState()
-    const ctrl = (window as unknown as Record<string, unknown>).__sseController as AbortController | undefined
-    if (ctrl) ctrl.abort()
+    window.__alaricStreamHandle?.abort()
     if (curReq) {
       await api.post('/abort', { request_id: curReq }).catch(() => {})
     }
