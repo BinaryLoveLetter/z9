@@ -12,10 +12,17 @@ import { parseJSON } from '../../utils/storage'
 
 export default function ChatView() {
   const { t } = useTranslation()
-  const messages = useChatStore((s) => s.messages)
+  const messageCount = useChatStore((s) => s.messages.length)
+  const scrollSignature = useChatStore((s) => {
+    const last = s.messages[s.messages.length - 1]
+    if (!last) return ''
+    return `${last.id}:${last.content.length}:${last.thinking?.length || 0}:${last.isStreaming ? 1 : 0}`
+  })
   const running = useChatStore((s) => s.running)
   const bottomRef = useRef<HTMLDivElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
+  const scrollFrameRef = useRef<number | null>(null)
+  const previousMessageCountRef = useRef(0)
   const [showScrollBtn, setShowScrollBtn] = useState(false)
   const currentSessionId = useSessionStore((s) => s.currentSessionId)
 
@@ -40,10 +47,27 @@ export default function ChatView() {
       .catch(() => undefined)
   }, [currentSessionId])
 
-  // Auto-scroll to bottom on new messages
+  // Auto-scroll to bottom on new messages, but avoid smooth scrolling every stream chunk.
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [messages, running])
+    const el = containerRef.current
+    const bottom = bottomRef.current
+    if (!el || !bottom) return
+
+    const countChanged = previousMessageCountRef.current !== messageCount
+    previousMessageCountRef.current = messageCount
+    const dist = el.scrollHeight - el.scrollTop - el.clientHeight
+    if (!countChanged && dist > 160) return
+
+    if (scrollFrameRef.current !== null) cancelAnimationFrame(scrollFrameRef.current)
+    scrollFrameRef.current = requestAnimationFrame(() => {
+      bottom.scrollIntoView({ behavior: running || !countChanged ? 'auto' : 'smooth' })
+      scrollFrameRef.current = null
+    })
+  }, [messageCount, running, scrollSignature])
+
+  useEffect(() => () => {
+    if (scrollFrameRef.current !== null) cancelAnimationFrame(scrollFrameRef.current)
+  }, [])
 
   // Track scroll position to show/hide "scroll to bottom" button
   useEffect(() => {
@@ -67,14 +91,14 @@ export default function ChatView() {
       <SessionTabs />
       <div ref={containerRef} className="flex-1 overflow-y-auto" id="messages-container">
         {/* Open project button — bottom-left corner of chat */}
-        {messages.length === 0 && (
+        {messageCount === 0 && (
           <button onClick={async () => { try { const d = await api.post<{ path?: string }>('/status', { action: 'pick_folder' }); if (d.path) location.reload() } catch { /* ignore */ } }}
             className="absolute bottom-24 left-4 flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs transition-colors hover:opacity-80 z-10"
             style={{ background: 'var(--bg3)', color: 'var(--text2)', border: '1px solid var(--border)' }}>
             <FolderOpen size={13} /> {t('chat.openLocalProject')}
           </button>
         )}
-        {messages.length === 0 && <TaskLauncher />}
+        {messageCount === 0 && <TaskLauncher />}
         <MessageList />
         <div ref={bottomRef} />
       </div>
