@@ -6,9 +6,9 @@
 - 当前阶段：v1.1.0 已完成本地 tag，后续主线切换为个人使用优化打磨。
 - 最新发布标记：`v1.1.0` 指向 `ea9597c chore: prepare v1.1.0 release notes`。
 - 当前记录锚点：`v1.1.0` tag；最新提交以 `git log --oneline -n 1` 为准。
-- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1、P5-3 第一版、P5-3 审计导出摘要增强、P5-1 趋势采样第一版、P5-1 长跑观察脚本第一版、P5-3 维护确认交互微调，以及执行层工具结果顺序稳定性、中断状态污染、失败事件归因、工具摘要稳定性、早期失败统一结果流、事务失败归因补强、workspace tree 大目录性能优化、workspace search 重复查询缓存、workspace file 重复预览缓存、status 高频轮询缓存、session events 重复读取缓存和前端 Run Details 无变化轮询跳过。
+- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1、P5-3 第一版、P5-3 审计导出摘要增强、P5-1 趋势采样第一版、P5-1 长跑观察脚本第一版、P5-3 维护确认交互微调，以及执行层工具结果顺序稳定性、中断状态污染、失败事件归因、工具摘要稳定性、早期失败统一结果流、事务失败归因补强、workspace tree 大目录性能优化、workspace search 重复查询缓存、workspace file 重复预览缓存、status 高频轮询缓存、session events 重复读取缓存、前端 Run Details 无变化轮询跳过和 Run Details 卡片渲染 smoke 加固。
 - 当前剩余：个人使用优化第三轮 R3-1 到 R3-5 已完成第一版；第四轮 R4-1 到 R4-5 已完成第一版，当前没有本轮已规划但未完成的代码任务。
-- 下一步建议：继续分析前端 Run Details 卡片渲染 smoke；作用是确认数据聚合跳过后，首屏卡片本身还有没有可见卡顿。
+- 下一步建议：继续分析前端 Monaco/工作区文件打开成本；作用是减少第一次打开 README 或大文件时的等待。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark；workspace tree 大目录 focused benchmark 已从约 15.6-16.4ms/op 降到约 10.6-12.1ms/op，workspace search 重复查询缓存约 9.7-11.9us/op，workspace file 重复预览缓存约 90-97us/op，status 重复轮询缓存约 9-11us/op，session events 重复读取缓存约 23-30us/op，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -20,6 +20,25 @@
 - 阶段五：internal/tui/tui.go 拆分，已完成。
 - 阶段六：internal/goal/goal.go、internal/config/config.go、前端 HealthTab 拆分，已完成。
 - 阶段七：进度文档归档，已完成。
+
+### 2026-06-02 - Run Details 卡片渲染 smoke 加固
+#### Completed
+- `RunDetailsCard` 对 `runContextGroups(report, t)` 和 `buildDeliverySummary(report, run.diffSummary, t)` 增加 `useMemo`，避免同一 run props 下重复构造派生摘要。
+- `smoke:run-details` 新增首屏打开耗时阈值：从点击工具/事件到 Run Details 关键首屏文本出现必须低于 2.5 秒。
+- 复跑 `smoke:interaction-performance`，桌面 `open-run-details=215ms`，窄屏 `open-run-details=896ms`，未发现 long task。
+
+#### Verification
+- `cd frontend; npm run lint` — PASS。
+- `cd frontend; npm run smoke:run-details` — PASS。
+- `cd frontend; npm run smoke:interaction-performance` — PASS；首次并行复跑曾因本地 Vite 端口连接拒绝失败，串行复跑通过。
+
+#### Current position
+- 个人使用性能打磨继续推进：Run Details 后端读取、前端无变化聚合和卡片首屏渲染都已有回归门槛。
+- 当前没有本轮已规划但未完成的代码任务。
+- 下一步建议继续分析前端 Monaco/工作区文件打开成本；作用是减少第一次打开 README 或大文件时的等待。
+
+#### Secret handling
+- 本轮只处理脱敏 smoke fixture 的渲染阈值和前端派生摘要 memo；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-06-02 - 前端 Run Details 无变化轮询跳过
 #### Completed

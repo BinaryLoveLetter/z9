@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Activity, CheckCircle2, ChevronDown, ChevronRight, Download, RotateCcw, XCircle } from 'lucide-react'
 import { api } from '../../services/api'
 import { RunCloudManifestSummary } from './RunCloudManifestSummary'
@@ -26,8 +26,8 @@ export function RunDetailsCard({ run, sessionId, t, expanded, onToggle }: { run:
   const timeline = run.timeline || []
   const unifiedDiff = run.unifiedDiff || []
   const canExport = Boolean(sessionId && run.runId)
-  const contextGroups = runContextGroups(report, t)
-  const deliverySummary = buildDeliverySummary(report, run.diffSummary, t)
+  const contextGroups = useMemo(() => runContextGroups(report, t), [report, t])
+  const deliverySummary = useMemo(() => buildDeliverySummary(report, run.diffSummary, t), [report, run.diffSummary, t])
 
   const exportAudit = async () => {
     if (!canExport || exporting) return

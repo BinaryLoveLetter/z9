@@ -889,6 +889,7 @@ async function assertWorkspaceLazyTree(page) {
 
 async function assertRunDetails(page) {
   step('open events panel')
+  const started = performance.now()
   await page.getByRole('button', { name: '工具' }).click({ timeout: 10000 })
   await page.getByRole('button', { name: '事件' }).click({ timeout: 10000 })
 
@@ -929,6 +930,10 @@ async function assertRunDetails(page) {
   await expectVisibleText(page, 'review denied files before provider setup')
   await expectVisibleText(page, 'sensitive path is excluded')
   await expectVisibleText(page, '证据详情')
+  const elapsed = performance.now() - started
+  if (elapsed > 2500) {
+    throw new Error(`run details first paint too slow: ${elapsed.toFixed(1)}ms > 2500ms`)
+  }
   await page.getByRole('button', { name: '文件' }).last().click({ timeout: 10000 })
   await expectVisibleText(page, 'smoke fixture skeleton')
   await page.getByRole('button', { name: '本次 Diff' }).last().click({ timeout: 10000 })
