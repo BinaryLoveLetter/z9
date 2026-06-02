@@ -42,6 +42,7 @@
 | 前端 ModelSelector session 订阅粒度 | `ModelSelector` 在 session store selector 内直接派生当前模型，不再订阅完整 `sessions` 后在组件内查找；interaction smoke 桌面 `open-readme-file=89ms`、窄屏 `open-readme-file=275ms` | 减少非当前 session 更新对顶部模型选择器的牵连重渲染 |
 | 前端 StatusBar 快捷键/状态派生 memo | `StatusBar` 使用 `React.memo`，diagnostics 计数、运行状态文案、快捷键格式化和终端 title 使用 `useMemo`；interaction smoke 桌面 `open-readme-file=88ms`、窄屏 `open-readme-file=263ms` | 减少底部栏常驻显示的快捷键格式化和状态文案重复计算 |
 | 前端 RightContext 工作区 tab 派生 memo | `RightContext` 拆分 workspace store selector，active tab、终端提示、编辑器 handler 和可见 tab 描述使用 `useMemo/useCallback`；interaction smoke 桌面 `open-readme-file=95ms`、窄屏 `open-readme-file=309ms` | 减少右侧工作区面板在文件切换/保存时的重复查找和渲染 |
+| 前端 TabBar tab 列表 memo | `TabBar` 拆分 workspace store selector，tab 列表和单 tab 按钮使用 `useMemo/React.memo`，激活/关闭 handler 使用 `useCallback`；interaction smoke 桌面 `open-readme-file=86ms`、窄屏 `open-readme-file=299ms` | 减少打开文件较多时顶部文件标签列表的重复 `Object.entries` 和渲染 |
 | 单文件大文本搜索 | 约 0.8ms/op，约 3MB/op | 可接受，但内存分配提示后续需要避免重复整文件读入 |
 | 会话创建 | 约 0.15ms/op | 可接受 |
 | 消息写入 | 约 1.4ms/op | 可接受，后续需要压测大量历史消息 |
@@ -88,6 +89,7 @@
 - 2026-06-02 前端 ModelSelector session 订阅粒度：`ModelSelector` 当前模型值改为在 `useSessionStore` selector 内按 `currentSessionId` 派生，不再把完整 `sessions` 数组作为组件订阅值；选中标记修复为 `[selected]`。`smoke:interaction-performance` 复跑数据为桌面 open-readme-file 89ms、open-run-details 643ms，窄屏 open-readme-file 275ms、open-run-details 933ms。
 - 2026-06-02 前端 StatusBar 快捷键/状态派生 memo：`StatusBar` 使用 memo 导出；diagnostics 计数从两次 `filter` 改为一次 memoized `reduce`，运行状态文案、命令中心快捷键、终端快捷键和终端 title 收进 `useMemo`。`smoke:interaction-performance` 复跑数据为桌面 open-readme-file 88ms、open-run-details 395ms，窄屏 open-readme-file 263ms、open-run-details 841ms。
 - 2026-06-02 前端 RightContext 工作区 tab 派生 memo：`RightContext` 使用 memo 导出；workspace store 拆成 `openTabs/activeTab/diagnostics/updateTabContent` selector，`hasOpenTabs`、`activeWorkspaceTab`、终端提示、编辑器 handler 和可见 tab 描述收进 `useMemo/useCallback`。`smoke:interaction-performance` 复跑数据为桌面 open-readme-file 95ms、open-run-details 592ms，窄屏 open-readme-file 309ms、open-run-details 964ms。
+- 2026-06-02 前端 TabBar tab 列表 memo：`TabBar` 使用 memo 导出；workspace store 拆成 `openTabs/activeTab/closeTab/activateTab` selector，tab 列表只在 `openTabs` 变化时派生为 `filename/saved`，单个 tab 按钮使用 memo 和稳定 handler。`smoke:interaction-performance` 复跑数据为桌面 open-readme-file 86ms、open-run-details 432ms，窄屏 open-readme-file 299ms、open-run-details 892ms。
 - patch 路径当前不优先优化，除非真实大 diff 或多文件 apply 暴露新瓶颈。
 - benchmark 不作为发布硬阻塞项，但如果同机同命令出现 30% 以上退化，应先解释原因再继续合并优化。
 
@@ -105,4 +107,4 @@
 
 ## 下一步
 
-继续执行个人使用性能打磨。下一步重点看 `TabBar` tab 列表 memo，作用是减少打开文件较多时顶部文件标签列表的重复 `Object.entries` 和渲染。
+继续执行个人使用性能打磨。下一步重点看 `ContextHints` 派生 memo，作用是减少输入区上下文提示在文件 tab/诊断变化时的重复提示列表构造。
