@@ -9,6 +9,7 @@ import MascotAvatar from '../common/MascotAvatar'
 import MessageContextMenu from './MessageContextMenu'
 import { useSettingsStore } from '../../store/settingsStore'
 import { useState, useEffect, useRef, useCallback } from 'react'
+import { onPageVisible, shouldRunForegroundRefresh } from '../../utils/visibility'
 
 const MAX_VISIBLE = 200
 const LOAD_STEP = 100
@@ -25,8 +26,15 @@ export default function MessageList() {
 
   // Unified timer for all messages (refresh relative timestamps)
   useEffect(() => {
-    const timer = setInterval(() => forceUpdate((t) => t + 1), 30000)
-    return () => clearInterval(timer)
+    const refresh = () => forceUpdate((t) => t + 1)
+    const timer = setInterval(() => {
+      if (shouldRunForegroundRefresh()) refresh()
+    }, 30000)
+    const cleanupVisible = onPageVisible(refresh)
+    return () => {
+      clearInterval(timer)
+      cleanupVisible()
+    }
   }, [])
 
   // Update page title only when message count changes

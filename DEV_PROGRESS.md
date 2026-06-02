@@ -6,9 +6,9 @@
 - 当前阶段：v1.1.0 已完成本地 tag，后续主线切换为个人使用优化打磨。
 - 最新发布标记：`v1.1.0` 指向 `ea9597c chore: prepare v1.1.0 release notes`。
 - 当前记录锚点：`v1.1.0` tag；最新提交以 `git log --oneline -n 1` 为准。
-- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1、P5-3 第一版、P5-3 审计导出摘要增强、P5-1 趋势采样第一版、P5-1 长跑观察脚本第一版、P5-3 维护确认交互微调，以及执行层工具结果顺序稳定性、中断状态污染、失败事件归因、工具摘要稳定性、早期失败统一结果流、事务失败归因补强、workspace tree 大目录性能优化、workspace search 重复查询缓存、workspace file 重复预览缓存、status 高频轮询缓存、session events 重复读取缓存、前端 Run Details 无变化轮询跳过、Run Details 卡片渲染 smoke 加固、Monaco 文件打开首屏预览优化、大文件轻量编辑器保护和前端文件 tab 缓存上限。
+- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1、P5-3 第一版、P5-3 审计导出摘要增强、P5-1 趋势采样第一版、P5-1 长跑观察脚本第一版、P5-3 维护确认交互微调，以及执行层工具结果顺序稳定性、中断状态污染、失败事件归因、工具摘要稳定性、早期失败统一结果流、事务失败归因补强、workspace tree 大目录性能优化、workspace search 重复查询缓存、workspace file 重复预览缓存、status 高频轮询缓存、session events 重复读取缓存、前端 Run Details 无变化轮询跳过、Run Details 卡片渲染 smoke 加固、Monaco 文件打开首屏预览优化、大文件轻量编辑器保护、前端文件 tab 缓存上限和后台轮询可见性收敛。
 - 当前剩余：个人使用优化第三轮 R3-1 到 R3-5 已完成第一版；第四轮 R4-1 到 R4-5 已完成第一版，当前没有本轮已规划但未完成的代码任务。
-- 下一步建议：继续分析前端后台轮询和定时器收敛；作用是减少长时间开着应用时的无效请求、状态更新和渲染。
+- 下一步建议：继续分析前端 SSE/poll fallback 生命周期；作用是减少运行任务期间连接失败后的轮询残留和重复 fallback。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark；workspace tree 大目录 focused benchmark 已从约 15.6-16.4ms/op 降到约 10.6-12.1ms/op，workspace search 重复查询缓存约 9.7-11.9us/op，workspace file 重复预览缓存约 90-97us/op，status 重复轮询缓存约 9-11us/op，session events 重复读取缓存约 23-30us/op，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -20,6 +20,29 @@
 - 阶段五：internal/tui/tui.go 拆分，已完成。
 - 阶段六：internal/goal/goal.go、internal/config/config.go、前端 HealthTab 拆分，已完成。
 - 阶段七：进度文档归档，已完成。
+
+### 2026-06-02 - 后台轮询可见性收敛
+#### Completed
+- 新增 `utils/visibility.ts`，统一封装 `shouldRunForegroundRefresh` 和 `onPageVisible`。
+- Settings 30 秒刷新、Events 5 秒轮询、Runtime 15 秒轮询和 MessageList 30 秒相对时间刷新在页面隐藏时跳过周期任务。
+- 页面从 hidden 恢复 visible 时会立即补一次对应刷新，避免用户切回页面看到旧状态。
+- `smoke:workspace-save` 新增静态断言，确认 settings/events/runtime 的后台轮询仍接入可见性判断。
+- 新增 `visibility.test.ts` 覆盖无 document、hidden、visible 和 visibilitychange 回调。
+
+#### Verification
+- `cd frontend; npm test -- visibility` — PASS，3 tests。
+- `cd frontend; npm run lint` — PASS。
+- `cd frontend; npm run smoke:workspace-save` — PASS。
+- `cd frontend; npm run smoke:interaction-performance` — PASS；桌面 `open-readme-file=99ms`，窄屏 `open-readme-file=300ms`，未发现 long task。
+- `.\scripts\pre-commit-local.ps1` — PASS，包含前端 lint、315 个测试、`build:embed` 和敏感信息扫描；仍有既有 Monaco chunk size warning。
+
+#### Current position
+- 个人使用性能打磨继续推进：主要持续 interval 已能在后台隐藏页面时停止空转，恢复可见时再补刷新。
+- 当前没有本轮已规划但未完成的代码任务。
+- 下一步建议继续分析前端 SSE/poll fallback 生命周期；作用是减少运行任务期间连接失败后的轮询残留和重复 fallback。
+
+#### Secret handling
+- 本轮只处理前端可见性判断、后台轮询和脱敏 smoke；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-06-02 - 前端文件 tab 缓存上限
 #### Completed

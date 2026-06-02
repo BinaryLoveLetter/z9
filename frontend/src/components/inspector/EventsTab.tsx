@@ -9,6 +9,7 @@ import { TriggerHistoryPanel, type TriggerHistoryResponse } from './TriggerHisto
 import type { Translate } from './runDetailsTypes'
 
 import { useSessionStore } from '../../store/sessionStore'
+import { onPageVisible, shouldRunForegroundRefresh } from '../../utils/visibility'
 
 export default function EventsTab() {
   const { t } = useTranslation()
@@ -59,10 +60,14 @@ export default function EventsTab() {
   useEffect(() => {
     const initialTimer = setTimeout(() => { void loadEvents() }, 0)
     if (!sid) return () => clearTimeout(initialTimer)
-    const timer = setInterval(() => { void loadEvents(true) }, 5000)
+    const timer = setInterval(() => {
+      if (shouldRunForegroundRefresh()) void loadEvents(true)
+    }, 5000)
+    const cleanupVisible = onPageVisible(() => { void loadEvents(true) })
     return () => {
       clearTimeout(initialTimer)
       clearInterval(timer)
+      cleanupVisible()
     }
   }, [loadEvents, sid])
 

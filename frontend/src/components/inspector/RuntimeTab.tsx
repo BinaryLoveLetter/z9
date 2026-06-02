@@ -3,6 +3,7 @@ import { Activity, DollarSign, Zap } from 'lucide-react'
 import { api } from '../../services/api'
 import { useSessionStore } from '../../store/sessionStore'
 import { useTranslation } from '../../i18n'
+import { onPageVisible, shouldRunForegroundRefresh } from '../../utils/visibility'
 
 export default function RuntimeTab() {
   const { t } = useTranslation()
@@ -20,8 +21,14 @@ export default function RuntimeTab() {
       }
     }
     fetchData()
-    const timer = setInterval(fetchData, 15000)
-    return () => clearInterval(timer)
+    const timer = setInterval(() => {
+      if (shouldRunForegroundRefresh()) fetchData()
+    }, 15000)
+    const cleanupVisible = onPageVisible(fetchData)
+    return () => {
+      clearInterval(timer)
+      cleanupVisible()
+    }
   }, [sid])
 
   return (

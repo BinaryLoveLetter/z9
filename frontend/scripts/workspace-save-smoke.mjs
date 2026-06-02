@@ -4,11 +4,17 @@ import { resolve } from 'node:path'
 const sourcePath = resolve('src/hooks/useWorkspaceSave.ts')
 const editorPath = resolve('src/components/editor/MonacoEditor.tsx')
 const storePath = resolve('src/store/workspaceStore.ts')
+const eventsPath = resolve('src/components/inspector/EventsTab.tsx')
+const runtimePath = resolve('src/components/inspector/RuntimeTab.tsx')
+const appPath = resolve('src/App.tsx')
 
 async function main() {
   const source = await readFile(sourcePath, 'utf8')
   const editor = await readFile(editorPath, 'utf8')
   const store = await readFile(storePath, 'utf8')
+  const events = await readFile(eventsPath, 'utf8')
+  const runtime = await readFile(runtimePath, 'utf8')
+  const app = await readFile(appPath, 'utf8')
   assertIncludes(source, 'lines?: string[]', 'WorkspaceFileResponse exposes lines fallback')
   assertIncludes(
     source,
@@ -23,6 +29,9 @@ async function main() {
   assertIncludes(store, 'pruneWorkspaceTabs(nextTabs, filename)', 'opening files prunes saved tabs')
   assertIncludes(editor, 'shouldUseLightweightEditor', 'Monaco editor exposes lightweight editor guard')
   assertIncludes(editor, 'metadata.canEdit === false || metadata.truncated || metadata.redacted', 'blocked previews skip Monaco')
+  assertIncludes(app, 'shouldRunForegroundRefresh()', 'settings refresh skips hidden pages')
+  assertIncludes(events, 'shouldRunForegroundRefresh()', 'events polling skips hidden pages')
+  assertIncludes(runtime, 'shouldRunForegroundRefresh()', 'runtime polling skips hidden pages')
   console.log('smoke:workspace-save:ok')
 }
 

@@ -15,6 +15,7 @@ import OnboardingWizard from './components/chat/OnboardingWizard'
 import { useKeyboardShortcuts } from './hooks/useKeyboard'
 import ErrorBoundary from './components/common/ErrorBoundary'
 import AuthGate from './components/auth/AuthGate'
+import { onPageVisible, shouldRunForegroundRefresh } from './utils/visibility'
 
 export default function App() {
   const theme = useSettingsStore((s) => s.theme)
@@ -63,8 +64,14 @@ function AuthenticatedApp() {
   // Load settings from server file on mount + auto-refresh every 30s
   useEffect(() => {
     loadFromServer()
-    const timer = setInterval(loadFromServer, 30000)
-    return () => clearInterval(timer)
+    const timer = setInterval(() => {
+      if (shouldRunForegroundRefresh()) void loadFromServer()
+    }, 30000)
+    const cleanupVisible = onPageVisible(() => { void loadFromServer() })
+    return () => {
+      clearInterval(timer)
+      cleanupVisible()
+    }
   }, [loadFromServer])
 
   // Detect mobile viewport
