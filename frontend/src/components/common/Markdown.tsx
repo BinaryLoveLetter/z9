@@ -4,6 +4,8 @@ import { memo, useMemo, useState } from 'react'
 import { Check, Copy } from 'lucide-react'
 import type { Components } from 'react-markdown'
 
+export const MAX_RENDERED_CODE_LINES = 400
+
 const REHYPE_PLUGINS = [rehypeHighlight]
 
 const MARKDOWN_COMPONENTS: Components = {
@@ -70,8 +72,9 @@ export default memo(MarkdownRenderer)
 
 const CodeBlock = memo(function CodeBlock({ lang, code }: { lang: string; code: string }) {
   const [copied, setCopied] = useState(false)
-  const lines = useMemo(() => code.split('\n'), [code])
-  const showLineNumbers = lines.length > 2
+  const [expanded, setExpanded] = useState(false)
+  const codePreview = useMemo(() => summarizeCodeBlock(code, expanded), [code, expanded])
+  const showLineNumbers = codePreview.totalLineCount > 2
 
   const copy = () => {
     navigator.clipboard.writeText(code)
@@ -83,21 +86,54 @@ const CodeBlock = memo(function CodeBlock({ lang, code }: { lang: string; code: 
     <div className="rounded-lg my-2 overflow-hidden" style={{ background: 'var(--code-bg)', border: '1px solid var(--border)' }}>
       <div className="flex items-center justify-between px-3 py-1.5 text-xs" style={{ background: 'var(--code-header)', color: 'var(--text2)' }}>
         <span>{lang}</span>
-        <button onClick={copy} className="flex items-center gap-1 transition-colors hover:opacity-80">
-          {copied ? <Check size={12} /> : <Copy size={12} />}
-          {copied ? 'Copied' : 'Copy'}
-        </button>
+        <div className="flex items-center gap-2">
+          {codePreview.truncated && (
+            <button onClick={() => setExpanded((v) => !v)} className="transition-colors hover:opacity-80">
+              {expanded ? 'Collapse' : `${codePreview.visibleLineCount}/${codePreview.totalLineCount} lines`}
+            </button>
+          )}
+          <button onClick={copy} className="flex items-center gap-1 transition-colors hover:opacity-80">
+            {copied ? <Check size={12} /> : <Copy size={12} />}
+            {copied ? 'Copied' : 'Copy'}
+          </button>
+        </div>
       </div>
       <div className="overflow-x-auto" style={{ display: 'flex' }}>
         {showLineNumbers && (
           <div className="py-3 pl-2 pr-1 text-right select-none shrink-0" style={{ fontFamily: 'var(--font-mono)', fontSize: '11px', color: 'var(--text2)', opacity: 0.5, lineHeight: '1.5' }}>
-            {lines.map((_, i) => <div key={i}>{i + 1}</div>)}
+            {Array.from({ length: codePreview.visibleLineCount }, (_, i) => <div key={i}>{i + 1}</div>)}
           </div>
         )}
         <pre className="py-3 px-3 text-xs flex-1 min-w-0" style={{ fontFamily: 'var(--font-mono)', color: 'var(--text)', lineHeight: '1.5' }}>
-          <code className={`language-${lang}`}>{code}</code>
+          <code className={`language-${lang}`}>{codePreview.visibleCode}</code>
         </pre>
       </div>
     </div>
   )
 })
+
+function summarizeCodeBlock(code: string, expanded: boolean) {
+  let totalLineCount = code.length > 0 ? 1 : 0
+  let visibleLineCount = totalLineCount
+  let visibleEnd = code.length
+
+  for (let i = 0; i < code.length; i += 1) {
+    if (code.charCodeAt(i) !== 10) continue
+    totalLineCount += 1
+    if (!expanded && totalLineCount === MAX_RENDERED_CODE_LINES + 1) {
+      visibleEnd = i
+      visibleLineCount = MAX_RENDERED_CODE_LINES
+    }
+  }
+
+  const truncated = totalLineCount > MAX_RENDERED_CODE_LINES
+  if (expanded || !truncated) {
+    return { visibleCode: code, visibleLineCount: totalLineCount, totalLineCount, truncated }
+  }
+  return {
+    visibleCode: code.slice(0, visibleEnd),
+    visibleLineCount,
+    totalLineCount,
+    truncated,
+  }
+}

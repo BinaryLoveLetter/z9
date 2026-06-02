@@ -6,9 +6,9 @@
 - 当前阶段：v1.1.0 已完成本地 tag，后续主线切换为个人使用优化打磨。
 - 最新发布标记：`v1.1.0` 指向 `ea9597c chore: prepare v1.1.0 release notes`。
 - 当前记录锚点：`v1.1.0` tag；最新提交以 `git log --oneline -n 1` 为准。
-- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1、P5-3 第一版、P5-3 审计导出摘要增强、P5-1 趋势采样第一版、P5-1 长跑观察脚本第一版、P5-3 维护确认交互微调，以及执行层工具结果顺序稳定性、中断状态污染、失败事件归因、工具摘要稳定性、早期失败统一结果流、事务失败归因补强、workspace tree 大目录性能优化、workspace search 重复查询缓存、workspace file 重复预览缓存、status 高频轮询缓存、session events 重复读取缓存、前端 Run Details 无变化轮询跳过、Run Details 卡片渲染 smoke 加固、Monaco 文件打开首屏预览优化、大文件轻量编辑器保护、前端文件 tab 缓存上限、后台轮询可见性收敛、SSE/poll 生命周期收敛、stream delta/thinking batching、消息列表 memo 边界和 Markdown 渲染缓存边界。
+- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1、P5-3 第一版、P5-3 审计导出摘要增强、P5-1 趋势采样第一版、P5-1 长跑观察脚本第一版、P5-3 维护确认交互微调，以及执行层工具结果顺序稳定性、中断状态污染、失败事件归因、工具摘要稳定性、早期失败统一结果流、事务失败归因补强、workspace tree 大目录性能优化、workspace search 重复查询缓存、workspace file 重复预览缓存、status 高频轮询缓存、session events 重复读取缓存、前端 Run Details 无变化轮询跳过、Run Details 卡片渲染 smoke 加固、Monaco 文件打开首屏预览优化、大文件轻量编辑器保护、前端文件 tab 缓存上限、后台轮询可见性收敛、SSE/poll 生命周期收敛、stream delta/thinking batching、消息列表 memo 边界、Markdown 渲染缓存边界和长代码块默认渲染上限。
 - 当前剩余：个人使用优化第三轮 R3-1 到 R3-5 已完成第一版；第四轮 R4-1 到 R4-5 已完成第一版，当前没有本轮已规划但未完成的代码任务。
-- 下一步建议：继续分析长代码块渲染上限；作用是避免很长代码块一次性生成大量行号和高亮节点。
+- 下一步建议：继续分析聊天输入区和附件预览渲染边界；作用是减少输入内容、图片附件或状态变化时对聊天主区的牵连更新。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark；workspace tree 大目录 focused benchmark 已从约 15.6-16.4ms/op 降到约 10.6-12.1ms/op，workspace search 重复查询缓存约 9.7-11.9us/op，workspace file 重复预览缓存约 90-97us/op，status 重复轮询缓存约 9-11us/op，session events 重复读取缓存约 23-30us/op，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
@@ -20,6 +20,28 @@
 - 阶段五：internal/tui/tui.go 拆分，已完成。
 - 阶段六：internal/goal/goal.go、internal/config/config.go、前端 HealthTab 拆分，已完成。
 - 阶段七：进度文档归档，已完成。
+
+### 2026-06-02 - 长代码块默认渲染上限
+#### Completed
+- `CodeBlock` 新增 `MAX_RENDERED_CODE_LINES=400`，长代码块默认只渲染前 400 行，减少首屏 DOM 行号和高亮节点数量。
+- 长代码块 header 显示 `400/总行数 lines`，点击后可展开完整内容，再次点击可收起。
+- 复制按钮仍使用完整 `code` 字符串，默认截断渲染不会影响复制完整源码。
+- `summarizeCodeBlock` 单次扫描代码内容，统计总行数和默认可见片段，避免为了截断先全量创建行数组。
+- `smoke:workspace-save` 新增静态断言，确认长代码块默认渲染上限和完整复制行为仍存在。
+
+#### Verification
+- `cd frontend; npm run lint` — PASS。
+- `cd frontend; npm run build` — PASS；仍有既有 Monaco chunk size warning。
+- `cd frontend; npm run smoke:workspace-save` — PASS。
+- `cd frontend; npm run smoke:interaction-performance` — PASS；桌面 `open-readme-file=87ms`、`open-run-details=385ms`，窄屏 `open-readme-file=291ms`、`open-run-details=838ms`。
+
+#### Current position
+- 个人使用性能打磨继续推进：长会话消息、Markdown 渲染、代码块默认渲染量都已有边界，长输出场景的前端渲染压力进一步收敛。
+- 当前没有本轮已规划但未完成的代码任务。
+- 下一步建议继续分析聊天输入区和附件预览渲染边界；作用是减少输入内容、图片附件或状态变化时对聊天主区的牵连更新。
+
+#### Secret handling
+- 本轮只处理前端代码块显示边界、脱敏 smoke 和性能记录；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-06-02 - Markdown 渲染缓存边界
 #### Completed

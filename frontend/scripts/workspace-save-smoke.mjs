@@ -49,6 +49,8 @@ async function main() {
   assertIncludes(messageList, 'prev.msg === next.msg', 'message memo comparator keys off stable message objects')
   assertIncludes(markdown, 'const MARKDOWN_COMPONENTS', 'markdown renderer uses a stable components map')
   assertIncludes(markdown, 'export default memo(MarkdownRenderer)', 'markdown renderer skips unchanged content')
+  assertIncludes(markdown, 'MAX_RENDERED_CODE_LINES = 400', 'long code blocks have a bounded default render')
+  assertIncludes(markdown, 'navigator.clipboard.writeText(code)', 'long code block copy keeps the full source')
   console.log('smoke:workspace-save:ok')
 }
 
