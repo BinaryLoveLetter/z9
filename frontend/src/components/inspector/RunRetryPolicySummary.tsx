@@ -1,3 +1,4 @@
+import { memo, useMemo } from 'react'
 import { RotateCcw } from 'lucide-react'
 import {
   booleanText,
@@ -7,10 +8,25 @@ import {
 } from './runDetailsHelpers'
 import type { FinalReportData, RetryPolicyData, TaskRunData, Translate } from './runDetailsTypes'
 
-export function RunRetryPolicySummary({ report, taskEvents, t }: { report?: FinalReportData; taskEvents: TaskRunData[]; t: Translate }) {
-  const policy = report?.plan_review?.retry_policy || latestTaskRetryPolicy(taskEvents)
-  const retryStarts = taskEvents.filter((item) => item.retry_policy).length
+interface RetryChip {
+  id: string
+  label: string
+  value: string
+  tone?: string
+}
+
+export const RunRetryPolicySummary = memo(function RunRetryPolicySummary({ report, taskEvents, t }: { report?: FinalReportData; taskEvents: TaskRunData[]; t: Translate }) {
+  const policy = useMemo(() => report?.plan_review?.retry_policy || latestTaskRetryPolicy(taskEvents), [report?.plan_review?.retry_policy, taskEvents])
+  const retryStarts = useMemo(() => taskEvents.reduce((count, item) => count + (item.retry_policy ? 1 : 0), 0), [taskEvents])
   const validation = report?.validation
+  const decisionMeta = useMemo(() => {
+    if (!policy?.decision) return null
+    return {
+      color: statusColor(policyDecisionStatus(policy)),
+      label: retryDecisionLabel(policy.decision, t),
+    }
+  }, [policy, t])
+  const chips = useMemo(() => buildRetryPolicyChips(policy, retryStarts, validation, t), [policy, retryStarts, validation, t])
   if (!policy && retryStarts === 0) return null
 
   return (
@@ -19,22 +35,15 @@ export function RunRetryPolicySummary({ report, taskEvents, t }: { report?: Fina
         <span className="flex items-center gap-1.5" style={{ color: 'var(--text)' }}>
           <RotateCcw size={12} />{t('events.retryPolicy')}
         </span>
-        {policy?.decision && (
-          <span className="shrink-0 rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: statusColor(policyDecisionStatus(policy)) }}>
-            {retryDecisionLabel(policy.decision, t)}
+        {decisionMeta && (
+          <span className="shrink-0 rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: decisionMeta.color }}>
+            {decisionMeta.label}
           </span>
         )}
       </div>
 
       <div className="flex flex-wrap gap-1">
-        {policy?.cause && <Chip label={t('events.retryCause')} value={policy.cause} />}
-        {policy?.source_item && <Chip label={t('events.retrySourceItem')} value={policy.source_item} />}
-        {typeof policy?.auto_retry_allowed === 'boolean' && (
-          <Chip label={t('events.autoRetryAllowed')} value={booleanText(policy.auto_retry_allowed, t)} />
-        )}
-        {retryStarts > 0 && <Chip label={t('events.retryRunSource')} value="retry_policy" />}
-        {retryStarts > 0 && <Chip label={t('events.retryPolicyRuns')} value={String(retryStarts)} />}
-        {validation?.status && <Chip label={t('events.validation')} value={validationLabel(validation.status, t)} tone={statusColor(validation.status)} />}
+        {chips.map((chip) => <Chip key={chip.id} chip={chip} />)}
       </div>
 
       {policy?.reason && (
@@ -54,6 +63,32 @@ export function RunRetryPolicySummary({ report, taskEvents, t }: { report?: Fina
       )}
     </div>
   )
+})
+
+function buildRetryPolicyChips(
+  policy: RetryPolicyData | undefined,
+  retryStarts: number,
+  validation: FinalReportData['validation'] | undefined,
+  t: Translate,
+): RetryChip[] {
+  const chips: RetryChip[] = []
+  if (policy?.cause) {
+    chips.push({ id: 'cause', label: t('events.retryCause'), value: policy.cause })
+  }
+  if (policy?.source_item) {
+    chips.push({ id: 'source_item', label: t('events.retrySourceItem'), value: policy.source_item })
+  }
+  if (typeof policy?.auto_retry_allowed === 'boolean') {
+    chips.push({ id: 'auto_retry_allowed', label: t('events.autoRetryAllowed'), value: booleanText(policy.auto_retry_allowed, t) })
+  }
+  if (retryStarts > 0) {
+    chips.push({ id: 'retry_run_source', label: t('events.retryRunSource'), value: 'retry_policy' })
+    chips.push({ id: 'retry_policy_runs', label: t('events.retryPolicyRuns'), value: String(retryStarts) })
+  }
+  if (validation?.status) {
+    chips.push({ id: 'validation', label: t('events.validation'), value: validationLabel(validation.status, t), tone: statusColor(validation.status) })
+  }
+  return chips
 }
 
 function latestTaskRetryPolicy(taskEvents: TaskRunData[]): RetryPolicyData | undefined {
@@ -69,10 +104,10 @@ function policyDecisionStatus(policy: RetryPolicyData) {
   return policy.decision || ''
 }
 
-function Chip({ label, value, tone }: { label: string; value: string; tone?: string }) {
+const Chip = memo(function Chip({ chip }: { chip: RetryChip }) {
   return (
-    <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: tone || 'var(--text2)' }}>
-      {label}: {value}
+    <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: chip.tone || 'var(--text2)' }}>
+      {chip.label}: {chip.value}
     </span>
   )
-}
+})
