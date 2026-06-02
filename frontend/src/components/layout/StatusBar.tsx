@@ -1,3 +1,4 @@
+import { memo, useMemo } from 'react'
 import { useChatStore } from '../../store/chatStore'
 import { useSettingsStore } from '../../store/settingsStore'
 import { useWorkspaceStore } from '../../store/workspaceStore'
@@ -5,7 +6,7 @@ import { Terminal, AlertCircle, AlertTriangle } from 'lucide-react'
 import { useTranslation } from '../../i18n'
 import { formatShortcut, useShortcutConfig } from '../../utils/shortcuts'
 
-export default function StatusBar() {
+function StatusBar() {
   const { t } = useTranslation()
   const shortcuts = useShortcutConfig()
   const running = useChatStore((s) => s.running)
@@ -13,8 +14,17 @@ export default function StatusBar() {
   const toggleTerminal = useSettingsStore((s) => s.toggleTerminal)
   const diagnostics = useWorkspaceStore((s) => s.diagnostics)
 
-  const errors = diagnostics.filter((d) => d.severity === 'error').length
-  const warnings = diagnostics.filter((d) => d.severity === 'warning').length
+  const { errors, warnings } = useMemo(() => {
+    return diagnostics.reduce((counts, diagnostic) => {
+      if (diagnostic.severity === 'error') counts.errors += 1
+      if (diagnostic.severity === 'warning') counts.warnings += 1
+      return counts
+    }, { errors: 0, warnings: 0 })
+  }, [diagnostics])
+  const statusLabel = useMemo(() => running ? t('status.running') : t('status.idle'), [running, t])
+  const commandShortcut = useMemo(() => formatShortcut(shortcuts.commandCenter), [shortcuts.commandCenter])
+  const terminalShortcut = useMemo(() => formatShortcut(shortcuts.toggleTerminal), [shortcuts.toggleTerminal])
+  const terminalTitle = useMemo(() => `${t('help.toggleTerminal')} (${terminalShortcut})`, [terminalShortcut, t])
 
   return (
     <footer className="h-6 flex items-center px-3 text-xs shrink-0 border-t"
@@ -22,7 +32,7 @@ export default function StatusBar() {
       <div className="flex items-center gap-3">
         <span className="flex items-center gap-1">
           <span className="w-1.5 h-1.5 rounded-full" style={{ background: running ? 'var(--green)' : 'var(--text2)' }} />
-          {running ? t('status.running') : t('status.idle')}
+          {statusLabel}
         </span>
         {turnCount > 0 && <span>Turn {turnCount}</span>}
         {errors > 0 && (
@@ -37,13 +47,15 @@ export default function StatusBar() {
         )}
       </div>
       <div className="ml-auto flex items-center gap-2">
-        <span style={{ fontSize: '10px', opacity: 0.6 }}>{formatShortcut(shortcuts.commandCenter)} {t('cmd.kind.command')}</span>
-        <button onClick={toggleTerminal} className="flex items-center gap-1 hover:opacity-80 transition-colors" title={`${t('help.toggleTerminal')} (${formatShortcut(shortcuts.toggleTerminal)})`}>
+        <span style={{ fontSize: '10px', opacity: 0.6 }}>{commandShortcut} {t('cmd.kind.command')}</span>
+        <button onClick={toggleTerminal} className="flex items-center gap-1 hover:opacity-80 transition-colors" title={terminalTitle}>
           <Terminal size={12} />
-          <span>{formatShortcut(shortcuts.toggleTerminal)}</span>
+          <span>{terminalShortcut}</span>
         </button>
         <span>? {t('cmd.help')}</span>
       </div>
     </footer>
   )
 }
+
+export default memo(StatusBar)
