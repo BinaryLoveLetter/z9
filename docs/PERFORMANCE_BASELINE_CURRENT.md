@@ -38,6 +38,7 @@
 | 前端工具结果长输出上限 | 工具结果默认最多渲染前 400 行，长 bash/search/git/file/diff 输出提供显示全部入口；interaction smoke 桌面 `open-readme-file=87ms`、窄屏 `open-readme-file=285ms` | 避免展开长工具结果时一次生成过多 DOM 节点 |
 | 前端 LeftTree 会话分组派生 memo | `LeftTree` 拆分 session store selector，归档查找使用 memo Set，搜索过滤、日期分组和 active section 使用 `useMemo`；interaction smoke 桌面 `open-readme-file=83ms`、窄屏 `open-readme-file=368ms` | 减少 session 较多时左侧栏分组、归档计数和 section 查找重复计算 |
 | 前端 CommandCenter 关闭态派生跳过 | 命令中心关闭时跳过 session/workspace/static/workbench/allItems/filtered 派生列表，组件使用 `React.memo`；interaction smoke 桌面 `open-readme-file=93ms`、窄屏 `open-readme-file=271ms` | 减少命令中心未打开时对 session 列表和 workspace tree 的重复映射 |
+| 前端 Header 当前会话派生 memo | `Header`、`ModelSelector` 和 `StatusDot` 使用 `React.memo`，当前 session 查找和模型 label 查找使用 `useMemo`；interaction smoke 桌面 `open-readme-file=128ms`、窄屏 `open-readme-file=269ms` | 减少顶部栏在 session 列表变化时的当前会话查找和模型文案派生成本 |
 | 单文件大文本搜索 | 约 0.8ms/op，约 3MB/op | 可接受，但内存分配提示后续需要避免重复整文件读入 |
 | 会话创建 | 约 0.15ms/op | 可接受 |
 | 消息写入 | 约 1.4ms/op | 可接受，后续需要压测大量历史消息 |
@@ -80,6 +81,7 @@
 - 2026-06-02 前端工具结果长输出上限：`ToolResultRenderer` 新增 `MAX_RENDERED_TOOL_LINES=400`；bash/search/git/file/diff 输出默认只渲染前 400 行，并通过 `HiddenLinesToggle` 保留显示全部入口。`smoke:interaction-performance` 复跑数据为桌面 open-readme-file 87ms、窄屏 285ms。
 - 2026-06-02 前端 LeftTree 会话分组派生 memo：`LeftTree` 拆分 session store selector；`archivedSet/archivedCount/filtered/groupedSessions/activeSection` 使用 `useMemo`，`LeftTree` 使用 memo 导出。`smoke:interaction-performance` 复跑数据为桌面 open-readme-file 83ms、窄屏 368ms。
 - 2026-06-02 前端 CommandCenter 关闭态派生跳过：`CommandCenter` 使用 memo 导出；关闭时 `sessionData/workspaceData/staticCommands/workbenchCommands/allItems/filtered` 直接返回空数组，避免常驻组件在未打开时仍映射 session 和 flatten workspace tree。`smoke:interaction-performance` 复跑数据为桌面 open-readme-file 93ms、窄屏 271ms。
+- 2026-06-02 前端 Header 当前会话派生 memo：`Header`、`ModelSelector` 和 `StatusDot` 使用 memo；当前 session 查找、模型 label 查找和模型选择 handler 分别使用 `useMemo/useCallback`。`smoke:interaction-performance` 复跑数据为桌面 open-readme-file 128ms、窄屏 269ms。
 - patch 路径当前不优先优化，除非真实大 diff 或多文件 apply 暴露新瓶颈。
 - benchmark 不作为发布硬阻塞项，但如果同机同命令出现 30% 以上退化，应先解释原因再继续合并优化。
 
@@ -97,4 +99,4 @@
 
 ## 下一步
 
-继续执行个人使用性能打磨。下一步重点看 `Header` 当前会话派生 memo，作用是减少顶部栏在 session 列表变化时的当前会话查找和标题派生成本。
+继续执行个人使用性能打磨。下一步重点看 `ModelSelector` session 订阅粒度，作用是减少非当前 session 更新对顶部模型选择器的牵连重渲染。

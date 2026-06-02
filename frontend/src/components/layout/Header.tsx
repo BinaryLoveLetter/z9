@@ -1,4 +1,4 @@
-﻿import { useState, useEffect, useRef } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Search, Sun, Moon, Settings, Menu, PanelLeft, PanelRight, Maximize2, Minimize2, PanelsTopLeft, ChevronDown } from 'lucide-react'
 import { useSettingsStore } from '../../store/settingsStore'
 import { useChatStore } from '../../store/chatStore'
@@ -8,7 +8,7 @@ import { formatShortcut, useShortcutConfig } from '../../utils/shortcuts'
 import { api } from '../../services/api'
 import SettingsPanel from '../settings/SettingsPanel'
 
-export default function Header() {
+function Header() {
   const { t } = useTranslation()
   const shortcuts = useShortcutConfig()
   const theme = useSettingsStore((s) => s.theme)
@@ -142,13 +142,13 @@ const MODEL_PRESETS = [
   { id: 'gpt-4o', label: 'GPT-4o' },
 ]
 
-function ModelSelector() {
+const ModelSelector = memo(function ModelSelector() {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   const sessions = useSessionStore((s) => s.sessions)
   const currentSessionId = useSessionStore((s) => s.currentSessionId)
-  const currentSession = sessions.find((s) => s.id === currentSessionId)
+  const currentSession = useMemo(() => sessions.find((s) => s.id === currentSessionId), [currentSessionId, sessions])
   const selectedModel = currentSession?.modelId || 'deepseek-v4-flash'
 
   useEffect(() => {
@@ -158,15 +158,15 @@ function ModelSelector() {
     return () => document.removeEventListener('mousedown', close)
   }, [open])
 
-  const select = async (modelId: string) => {
+  const select = useCallback(async (modelId: string) => {
     setOpen(false)
     if (currentSessionId) {
       useSessionStore.getState().updateSession(currentSessionId, { modelId })
       await api.post('/session/model', { session_id: currentSessionId, model_id: modelId }).catch(() => {})
     }
-  }
+  }, [currentSessionId])
 
-  const currentLabel = MODEL_PRESETS.find((m) => m.id === selectedModel)?.label || selectedModel
+  const currentLabel = useMemo(() => MODEL_PRESETS.find((m) => m.id === selectedModel)?.label || selectedModel, [selectedModel])
 
   return (
     <div ref={ref} className="relative">
@@ -200,9 +200,9 @@ function ModelSelector() {
       )}
     </div>
   )
-}
+})
 
-function StatusDot() {
+const StatusDot = memo(function StatusDot() {
   const running = useChatStore((s) => s.running)
   const { t } = useTranslation()
   return (
@@ -212,4 +212,6 @@ function StatusDot() {
       title={running ? t('status.running') : t('status.idle')}
     />
   )
-}
+})
+
+export default memo(Header)
