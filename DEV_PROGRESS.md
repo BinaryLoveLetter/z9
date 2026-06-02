@@ -48,6 +48,29 @@
 #### Secret handling
 - 本轮未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
+### 2026-06-03 - RunValidationEvidence 验证证据派生 memo
+#### Completed
+- `RunValidationEvidence` 改为 named memo export，父级无关刷新时可跳过验证证据主体。
+- recommended、executed、skipped 三组证据列表和整体状态文案分别收进 `useMemo`。
+- `ValidationEvidenceGroup` 改为 memo 子组件，组内前 4 条可见列表收进 `visibleItems` memo。
+- 单条证据拆成 `memo(ValidationEvidenceItemRow)`，每行状态颜色和文案在行内 memo 化。
+- `smoke:workspace-save` 增加 `RunValidationEvidence` 静态断言，覆盖 named memo export、推荐列表 memo、状态 memo、组内可见列表 memo 和行级 memo 边界。
+
+#### Verification
+- `cd frontend; npm run lint` — PASS。
+- `cd frontend; npm run smoke:workspace-save` — PASS。
+- `cd frontend; npm test` — PASS，24 files / 320 tests。
+- `cd frontend; npm run build:embed` — PASS；仍有既有 Monaco chunk size warning。
+- `cd frontend; npm run smoke:interaction-performance` — PASS；桌面 `initial-load=607ms`、`select-session=147ms`、`open-workspace-panel=152ms`、`expand-workspace-dir=71ms`、`open-readme-file=93ms`、`open-run-details=413ms`；窄屏 `initial-load=572ms`、`mobile-open-sidebar=335ms`、`select-session=509ms`、`open-workspace-panel=881ms`、`expand-workspace-dir=73ms`、`open-readme-file=269ms`、`open-run-details=976ms`。
+
+#### Current position
+- 个人使用性能打磨继续推进：Run Details 验证证据区块的推荐、执行、跳过列表和状态标签已有更稳定的派生与渲染边界。
+- 当前没有本轮已规划但未完成的代码任务。
+- 下一步建议继续分析 `RunCloudManifestSummary` 云端清单派生 memo；作用是减少 Run Details 云端清单摘要在报告切换时的状态标签、缺失项和环境变量列表重复计算。
+
+#### Secret handling
+- 本轮只处理前端验证证据派生数据、smoke 静态断言和性能记录；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-03 - RunValidationSummary 验证结果派生 memo
 #### Completed
 - `RunValidationSummary` 改为 named memo export，父级无关刷新时可跳过验证摘要主体。
