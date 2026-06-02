@@ -28,7 +28,9 @@ type webServer struct {
 	historyMu     sync.Mutex
 	history       webHistorySummary
 	historyLoaded bool
-	workspaceMu   sync.Mutex
+	workspaceMu          sync.Mutex
+	workspaceSearchMu    sync.Mutex
+	workspaceSearchCache webWorkspaceSearchCacheEntry
 }
 
 type webSession struct {

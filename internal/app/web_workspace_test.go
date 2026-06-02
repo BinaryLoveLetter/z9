@@ -507,6 +507,77 @@ func TestHandleWorkspaceSearchReturnsSafeMatches(t *testing.T) {
 	}
 }
 
+func TestWorkspaceSearchSmallFileSupportsASCIIAndUnicodeQueries(t *testing.T) {
+	dir := t.TempDir()
+	asciiPath := filepath.Join(dir, "ascii.txt")
+	if err := os.WriteFile(asciiPath, []byte("MixedCase Needle\n"), 0600); err != nil {
+		t.Fatalf("write ascii: %v", err)
+	}
+	unicodePath := filepath.Join(dir, "unicode.txt")
+	if err := os.WriteFile(unicodePath, []byte("中文 线索\n"), 0600); err != nil {
+		t.Fatalf("write unicode: %v", err)
+	}
+
+	asciiResults, _, err := webWorkspaceSearchFile(asciiPath, "needle", "ascii.txt", "ascii.txt")
+	if err != nil {
+		t.Fatalf("search ascii: %v", err)
+	}
+	if len(asciiResults) != 1 || asciiResults[0].Line != 1 || !strings.Contains(asciiResults[0].Preview, "Needle") {
+		t.Fatalf("ascii search results = %#v", asciiResults)
+	}
+
+	unicodeResults, _, err := webWorkspaceSearchFile(unicodePath, "线索", "unicode.txt", "unicode.txt")
+	if err != nil {
+		t.Fatalf("search unicode: %v", err)
+	}
+	if len(unicodeResults) != 1 || unicodeResults[0].Line != 1 || !strings.Contains(unicodeResults[0].Preview, "线索") {
+		t.Fatalf("unicode search results = %#v", unicodeResults)
+	}
+}
+
+func TestHandleWorkspaceSearchCachesShortRepeatedQueries(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "target.txt")
+	if err := os.WriteFile(path, []byte("needle first\n"), 0600); err != nil {
+		t.Fatalf("write target: %v", err)
+	}
+	srv := &webServer{app: &App{CommandServices: &commands.ServiceContext{WorkingDir: dir}}}
+
+	search := func() webWorkspaceSearch {
+		req := httptest.NewRequest(http.MethodGet, "/api/workspace/search?q=needle", nil)
+		rr := httptest.NewRecorder()
+		srv.handleWorkspaceSearch(rr, req)
+		if rr.Code != http.StatusOK {
+			t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+		}
+		var got webWorkspaceSearch
+		if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+			t.Fatalf("decode search: %v", err)
+		}
+		return got
+	}
+
+	first := search()
+	if first.Count != 1 || !strings.Contains(first.Results[0].Preview, "first") {
+		t.Fatalf("first search = %#v", first)
+	}
+	if err := os.WriteFile(path, []byte("needle second\n"), 0600); err != nil {
+		t.Fatalf("rewrite target: %v", err)
+	}
+	cached := search()
+	if cached.Count != 1 || !strings.Contains(cached.Results[0].Preview, "first") {
+		t.Fatalf("expected cached search to return first result, got %#v", cached)
+	}
+
+	srv.workspaceSearchMu.Lock()
+	srv.workspaceSearchCache.ExpiresAt = 0
+	srv.workspaceSearchMu.Unlock()
+	refreshed := search()
+	if refreshed.Count != 1 || !strings.Contains(refreshed.Results[0].Preview, "second") {
+		t.Fatalf("expected expired cache to refresh, got %#v", refreshed)
+	}
+}
+
 func TestHandleWorkspaceSearchLargeWorkspaceStopsAtScanLimit(t *testing.T) {
 	dir := t.TempDir()
 	for i := 0; i < webWorkspaceSearchFileLimit+40; i++ {
@@ -647,6 +718,41 @@ func BenchmarkHandleWorkspaceSearchLargeWorkspace(b *testing.B) {
 		}
 	}
 	srv := &webServer{app: &App{CommandServices: &commands.ServiceContext{WorkingDir: dir}}}
+
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		srv.workspaceSearchMu.Lock()
+		srv.workspaceSearchCache.ExpiresAt = 0
+		srv.workspaceSearchMu.Unlock()
+		req := httptest.NewRequest(http.MethodGet, "/api/workspace/search?q=needle", nil)
+		rr := httptest.NewRecorder()
+		srv.handleWorkspaceSearch(rr, req)
+		if rr.Code != http.StatusOK {
+			b.Fatalf("unexpected status: %d", rr.Code)
+		}
+	}
+}
+
+func BenchmarkHandleWorkspaceSearchLargeWorkspaceCached(b *testing.B) {
+	dir := b.TempDir()
+	for i := 0; i < 360; i++ {
+		body := "plain content\n"
+		if i%40 == 0 {
+			body = "needle in file\nplain content\n"
+		}
+		name := fmt.Sprintf("file-%04d.txt", i)
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0600); err != nil {
+			b.Fatalf("write %s: %v", name, err)
+		}
+	}
+	srv := &webServer{app: &App{CommandServices: &commands.ServiceContext{WorkingDir: dir}}}
+	warmReq := httptest.NewRequest(http.MethodGet, "/api/workspace/search?q=needle", nil)
+	warmRR := httptest.NewRecorder()
+	srv.handleWorkspaceSearch(warmRR, warmReq)
+	if warmRR.Code != http.StatusOK {
+		b.Fatalf("warm search status: %d", warmRR.Code)
+	}
 
 	b.ReportAllocs()
 	b.ResetTimer()

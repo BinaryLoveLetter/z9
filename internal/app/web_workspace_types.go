@@ -56,6 +56,13 @@ type webWorkspaceSearchResult struct {
 	ModifiedAt int64  `json:"modified_at,omitempty"`
 }
 
+type webWorkspaceSearchCacheEntry struct {
+	Root      string
+	Query     string
+	ExpiresAt int64
+	Response  webWorkspaceSearch
+}
+
 type webWorkspaceOpenResponse struct {
 	OK      bool   `json:"ok"`
 	Path    string `json:"path"`

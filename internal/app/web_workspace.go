@@ -13,6 +13,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/alaric-ai/alaric/internal/vault"
@@ -177,10 +178,63 @@ func (s *webServer) handleWorkspaceSearch(w http.ResponseWriter, r *http.Request
 		json.NewEncoder(w).Encode(out)
 		return
 	}
+	if cached, ok := s.cachedWorkspaceSearch(absRoot, query); ok {
+		json.NewEncoder(w).Encode(cached)
+		return
+	}
 	out.Results, out.Scanned, out.Truncated = webWorkspaceSearchFiles(absRoot, query)
 	out.OK = true
 	out.Count = len(out.Results)
+	s.storeWorkspaceSearch(absRoot, query, out)
 	json.NewEncoder(w).Encode(out)
+}
+
+const webWorkspaceSearchCacheTTL = 2 * time.Second
+
+func (s *webServer) cachedWorkspaceSearch(root, query string) (webWorkspaceSearch, bool) {
+	if s == nil {
+		return webWorkspaceSearch{}, false
+	}
+	now := time.Now().UnixNano()
+	s.workspaceSearchMu.Lock()
+	defer s.workspaceSearchMu.Unlock()
+	cached := s.workspaceSearchCache
+	if cached.Root != root || cached.Query != query || cached.ExpiresAt <= now {
+		return webWorkspaceSearch{}, false
+	}
+	return cloneWorkspaceSearch(cached.Response), true
+}
+
+func (s *webServer) storeWorkspaceSearch(root, query string, response webWorkspaceSearch) {
+	if s == nil {
+		return
+	}
+	s.workspaceSearchMu.Lock()
+	defer s.workspaceSearchMu.Unlock()
+	s.workspaceSearchCache = webWorkspaceSearchCacheEntry{
+		Root:      root,
+		Query:     query,
+		ExpiresAt: time.Now().Add(webWorkspaceSearchCacheTTL).UnixNano(),
+		Response:  cloneWorkspaceSearch(response),
+	}
+}
+
+func (s *webServer) clearWorkspaceSearchCache() {
+	if s == nil {
+		return
+	}
+	s.workspaceSearchMu.Lock()
+	defer s.workspaceSearchMu.Unlock()
+	s.workspaceSearchCache = webWorkspaceSearchCacheEntry{}
+}
+
+func cloneWorkspaceSearch(response webWorkspaceSearch) webWorkspaceSearch {
+	if response.Results != nil {
+		results := make([]webWorkspaceSearchResult, len(response.Results))
+		copy(results, response.Results)
+		response.Results = results
+	}
+	return response
 }
 
 func (s *webServer) handleWorkspaceOpen(w http.ResponseWriter, r *http.Request) {
@@ -321,6 +375,7 @@ func (s *webServer) handleWorkspaceSave(w http.ResponseWriter, r *http.Request) 
 		json.NewEncoder(w).Encode(out)
 		return
 	}
+	s.clearWorkspaceSearchCache()
 	out.OK = true
 	out.Path = rel
 	out.Hash = webWorkspaceContentHash(next)
@@ -483,6 +538,7 @@ func webWorkspaceSearchFiles(root, query string) ([]webWorkspaceSearchResult, in
 	if query == "" {
 		return results, scanned, false
 	}
+	rootPrefix := webWorkspaceRootPrefix(root)
 	_ = filepath.WalkDir(root, func(abs string, de os.DirEntry, err error) error {
 		if err != nil {
 			return nil
@@ -490,14 +546,19 @@ func webWorkspaceSearchFiles(root, query string) ([]webWorkspaceSearchResult, in
 		if abs == root {
 			return nil
 		}
-		rel, relErr := filepath.Rel(root, abs)
+		name := de.Name()
+		if webWorkspaceSkipName(name) {
+			if de.IsDir() {
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		rel, relErr := webWorkspaceRelFromWalkPath(root, rootPrefix, abs)
 		if relErr != nil {
 			return nil
 		}
-		rel = filepath.ToSlash(rel)
-		name := de.Name()
 		if de.IsDir() {
-			if webWorkspaceSkipName(name) || webWorkspaceSkipRel(rel) {
+			if webWorkspaceSkipRel(rel) {
 				return filepath.SkipDir
 			}
 			return nil
@@ -506,14 +567,10 @@ func webWorkspaceSearchFiles(root, query string) ([]webWorkspaceSearchResult, in
 			truncated = true
 			return filepath.SkipAll
 		}
-		if webWorkspaceSkipName(name) || webWorkspaceSkipRel(rel) {
+		if webWorkspaceSkipRel(rel) {
 			return nil
 		}
-		info, infoErr := de.Info()
-		if infoErr != nil || info.Size() > webWorkspaceFileSizeLimit {
-			return nil
-		}
-		matches, fileRedacted, searchErr := webWorkspaceSearchFile(abs, query, info.Size(), info.ModTime().Unix(), rel, name)
+		matches, fileRedacted, searchErr := webWorkspaceSearchFile(abs, query, rel, name)
 		if searchErr != nil {
 			return nil
 		}
@@ -531,15 +588,44 @@ func webWorkspaceSearchFiles(root, query string) ([]webWorkspaceSearchResult, in
 	return results, scanned, truncated
 }
 
-func webWorkspaceSearchFile(abs, query string, size int64, modifiedAt int64, rel string, name string) ([]webWorkspaceSearchResult, bool, error) {
-	if size <= webWorkspaceSearchSmallFileLimit {
-		return webWorkspaceSearchSmallFile(abs, query, modifiedAt, rel, name)
+func webWorkspaceRootPrefix(root string) string {
+	if strings.HasSuffix(root, string(os.PathSeparator)) || strings.HasSuffix(root, "/") {
+		return root
 	}
-	return webWorkspaceSearchLargeFile(abs, query, modifiedAt, rel, name)
+	return root + string(os.PathSeparator)
 }
 
-func webWorkspaceSearchSmallFile(abs, query string, modifiedAt int64, rel string, name string) ([]webWorkspaceSearchResult, bool, error) {
-	data, err := os.ReadFile(abs)
+func webWorkspaceRelFromWalkPath(root, rootPrefix, abs string) (string, error) {
+	if strings.HasPrefix(abs, rootPrefix) {
+		return filepath.ToSlash(abs[len(rootPrefix):]), nil
+	}
+	rel, err := filepath.Rel(root, abs)
+	if err != nil {
+		return "", err
+	}
+	return filepath.ToSlash(rel), nil
+}
+
+func webWorkspaceSearchFile(abs, query string, rel string, name string) ([]webWorkspaceSearchResult, bool, error) {
+	file, err := os.Open(abs)
+	if err != nil {
+		return nil, false, err
+	}
+	defer file.Close()
+	info, err := file.Stat()
+	if err != nil || info.Size() > webWorkspaceFileSizeLimit {
+		return nil, false, err
+	}
+	size := info.Size()
+	modifiedAt := info.ModTime().Unix()
+	if size <= webWorkspaceSearchSmallFileLimit {
+		return webWorkspaceSearchSmallFile(file, query, modifiedAt, rel, name)
+	}
+	return webWorkspaceSearchLargeFile(file, query, modifiedAt, rel, name)
+}
+
+func webWorkspaceSearchSmallFile(file *os.File, query string, modifiedAt int64, rel string, name string) ([]webWorkspaceSearchResult, bool, error) {
+	data, err := io.ReadAll(file)
 	if err != nil {
 		return nil, false, err
 	}
@@ -581,12 +667,7 @@ func webWorkspaceSearchSmallFile(abs, query string, modifiedAt int64, rel string
 	return results, redactedFile, nil
 }
 
-func webWorkspaceSearchLargeFile(abs, query string, modifiedAt int64, rel string, name string) ([]webWorkspaceSearchResult, bool, error) {
-	file, err := os.Open(abs)
-	if err != nil {
-		return nil, false, err
-	}
-	defer file.Close()
+func webWorkspaceSearchLargeFile(file *os.File, query string, modifiedAt int64, rel string, name string) ([]webWorkspaceSearchResult, bool, error) {
 	sample := make([]byte, 4096)
 	n, err := file.Read(sample)
 	if err != nil && err != io.EOF {
@@ -687,6 +768,10 @@ func safeWorkspaceRelPath(root, rel string) (string, string, error) {
 
 func webWorkspaceSkipName(name string) bool {
 	lower := strings.ToLower(strings.TrimSpace(name))
+	return webWorkspaceSkipLowerName(lower)
+}
+
+func webWorkspaceSkipLowerName(lower string) bool {
 	if lower == "" {
 		return true
 	}
@@ -732,10 +817,10 @@ func webWorkspaceSkipRel(rel string) bool {
 		return false
 	}
 	for _, part := range strings.Split(rel, "/") {
-		if webWorkspaceSkipName(part) {
+		lower := strings.ToLower(strings.TrimSpace(part))
+		if webWorkspaceSkipLowerName(lower) {
 			return true
 		}
-		lower := strings.ToLower(part)
 		if strings.Contains(lower, "apikey") || strings.Contains(lower, "api_key") || strings.Contains(lower, "secret") || strings.Contains(lower, "token") || strings.Contains(lower, "password") {
 			return true
 		}

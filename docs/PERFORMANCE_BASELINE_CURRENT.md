@@ -14,7 +14,7 @@
 |---|---:|---|
 | 工作区 1000 文件读取 | 约 1.4ms/op | 可接受，后续重点看 10000 文件和真实 tree API |
 | 真实 workspace tree handler | 约 10.6-12.1ms/op，约 5.13MB/op | 已支持懒加载参数；大目录候选项改为有界 Top-N 选择，避免全量排序 |
-| 真实 workspace search handler | 约 35-40ms/op，约 1.2MB/op | 小文件走快速路径，大文件走逐行扫描；继续优化可考虑轻量索引 |
+| 真实 workspace search handler | 冷扫描约 31.6-35.3ms/op，约 1.18-1.22MB/op；重复查询缓存约 9.7-11.9us/op | 小文件走快速路径，大文件走逐行扫描；同 root+query 的短时间重复查询走 2 秒本地缓存 |
 | 单文件大文本搜索 | 约 0.8ms/op，约 3MB/op | 可接受，但内存分配提示后续需要避免重复整文件读入 |
 | 会话创建 | 约 0.15ms/op | 可接受 |
 | 消息写入 | 约 1.4ms/op | 可接受，后续需要压测大量历史消息 |
@@ -31,6 +31,7 @@
 - DB 会话和消息路径已补第一组压力 benchmark；后续重点看 Run Details 聚合层和前端渲染，而不是继续盲目改底层 DB。
 - workspace handler benchmark 已纳入 `perf-baseline.ps1`，后续应把 tree/search 的本机结果追加到本文件。
 - 2026-06-01 focused benchmark 已优化 `BenchmarkHandleWorkspaceTreeLargeDirectory`：从约 15.6-16.4ms/op、5.30MB/op、23758 allocs/op 降到约 10.6-12.1ms/op、5.13MB/op、23749 allocs/op。主要变化是 `/api/workspace/tree` 大目录只维护前 `webWorkspaceDirEntryLimit` 个排序候选项，并延迟到输出时读取 `DirEntry.Info()`。
+- 2026-06-02 focused benchmark 增加 workspace search 短 TTL 缓存：冷扫描 `BenchmarkHandleWorkspaceSearchLargeWorkspace` 约 31.6-35.3ms/op，重复查询 `BenchmarkHandleWorkspaceSearchLargeWorkspaceCached` 约 9.7-11.9us/op、约 8.8KB/op、26 allocs/op。缓存只按 `root+query` 保留 2 秒，用于吸收前端连续相同搜索请求。
 - patch 路径当前不优先优化，除非真实大 diff 或多文件 apply 暴露新瓶颈。
 - benchmark 不作为发布硬阻塞项，但如果同机同命令出现 30% 以上退化，应先解释原因再继续合并优化。
 
@@ -48,4 +49,4 @@
 
 ## 下一步
 
-继续执行 `docs/PERFORMANCE_ARCHITECTURE_NEXT_STAGE_PLAN.md` 的 A2：大仓库工作区体验优化。下一步重点看 `/api/workspace/search` 的大工作区扫描成本，作用是确认约 35-40ms/op 的搜索路径是否还能通过候选剪枝、读取策略或轻量索引降低延迟。
+继续执行 `docs/PERFORMANCE_ARCHITECTURE_NEXT_STAGE_PLAN.md` 的 A2：大仓库工作区体验优化。下一步重点看 workspace file/open 的重复读取成本，作用是减少工作区里反复打开同一文件时的磁盘读取和脱敏计算。
