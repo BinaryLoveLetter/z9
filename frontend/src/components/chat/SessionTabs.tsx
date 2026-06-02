@@ -5,8 +5,10 @@ import { Plus } from 'lucide-react'
 
 export default function SessionTabs() {
   const { t } = useTranslation()
-  const { sessions, currentSessionId, setCurrentSession } = useSessionStore()
-  const messages = useChatStore((s) => s.messages)
+  const sessions = useSessionStore((s) => s.sessions)
+  const currentSessionId = useSessionStore((s) => s.currentSessionId)
+  const setCurrentSession = useSessionStore((s) => s.setCurrentSession)
+  const messageCount = useChatStore((s) => s.messages.length)
 
   // Show last 6 sessions
   const recent = sessions.slice(0, 6)
@@ -44,9 +46,9 @@ export default function SessionTabs() {
         title={t('session.new')}>
         <Plus size={14} />
       </button>
-      {current && messages.length > 0 && (
+      {current && messageCount > 0 && (
         <span className="ml-auto text-xs mr-2 shrink-0" style={{ color: 'var(--text2)', fontSize: '10px' }}>
-          {current.title} · {t('session.messageCount', { count: messages.length })}
+          {current.title} · {t('session.messageCount', { count: messageCount })}
         </span>
       )}
     </div>

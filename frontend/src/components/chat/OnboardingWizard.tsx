@@ -13,7 +13,7 @@ export default function OnboardingWizard() {
   const [step, setStep] = useState(0)
   const [dismissed, setDismissed] = useState(readString('alaric-onboarding-done') === 'true')
   const setInput = useChatStore((s) => s.setInput)
-  const messages = useChatStore((s) => s.messages)
+  const messageCount = useChatStore((s) => s.messages.length)
   const shortcuts = useShortcutConfig()
 
   const STEPS = [
@@ -39,7 +39,7 @@ export default function OnboardingWizard() {
     },
   ]
 
-  if (dismissed || messages.length > 0) return null
+  if (dismissed || messageCount > 0) return null
 
   const finish = () => {
     writeString('alaric-onboarding-done', 'true')

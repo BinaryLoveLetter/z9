@@ -29,6 +29,7 @@
 | 前端长代码块渲染上限 | 代码块默认最多渲染 400 行，可展开完整内容；interaction smoke 桌面 `open-readme-file=87ms`、窄屏 `open-readme-file=291ms` | 避免超长代码块默认生成大量行号和高亮节点，复制仍保留完整源码 |
 | 前端聊天输入区渲染边界 | `InputArea` 和 `useComposerSubmit` 使用细粒度 store selector，附件预览使用 `React.memo`；interaction smoke 桌面 `open-readme-file=67ms`、窄屏 `open-readme-file=252ms` | 减少 stream 内容更新对输入栏和附件预览的牵连重渲染 |
 | 前端 ChatView 自动滚动 | 自动滚动使用 `requestAnimationFrame` 合并，stream 更新使用 `auto` 滚动；interaction smoke 桌面 `open-readme-file=77ms`、窄屏 `open-readme-file=234ms` | 减少 stream 批次触发重复 smooth scroll 和布局调度 |
+| 前端 session 空状态订阅 | `SessionTabs` 和 `OnboardingWizard` 只订阅 `messages.length`；interaction smoke 桌面 `open-readme-file=78ms`、窄屏 `open-readme-file=245ms` | 减少 stream 内容更新对顶部 session 区和 onboarding 判断的牵连重渲染 |
 | 单文件大文本搜索 | 约 0.8ms/op，约 3MB/op | 可接受，但内存分配提示后续需要避免重复整文件读入 |
 | 会话创建 | 约 0.15ms/op | 可接受 |
 | 消息写入 | 约 1.4ms/op | 可接受，后续需要压测大量历史消息 |
@@ -62,6 +63,7 @@
 - 2026-06-02 前端长代码块渲染上限：`CodeBlock` 默认最多渲染前 400 行，header 可展开完整内容；复制按钮仍复制完整 `code`。`smoke:interaction-performance` 复跑数据为桌面 open-readme-file 87ms、窄屏 291ms。
 - 2026-06-02 前端聊天输入区渲染边界：`InputArea` 和 `useComposerSubmit` 从无 selector 的 `useChatStore()` 改为细粒度 selector；`ComposerInputBar` 和附件预览使用 `React.memo`。`smoke:interaction-performance` 复跑数据为桌面 open-readme-file 67ms、窄屏 252ms。
 - 2026-06-02 前端 ChatView 自动滚动降频：`ChatView` 订阅消息数量和最后消息滚动签名，滚动通过 `requestAnimationFrame` 合并；stream 内容追加时使用 `auto` 而非重复 `smooth`。`smoke:interaction-performance` 复跑数据为桌面 open-readme-file 77ms、窄屏 234ms。
+- 2026-06-02 前端 session 空状态订阅边界：`SessionTabs` 和 `OnboardingWizard` 从完整 `messages` 数组订阅改为 `messages.length`；`SessionTabs` 也拆分 session store selector。`smoke:interaction-performance` 复跑数据为桌面 open-readme-file 78ms、窄屏 245ms。
 - patch 路径当前不优先优化，除非真实大 diff 或多文件 apply 暴露新瓶颈。
 - benchmark 不作为发布硬阻塞项，但如果同机同命令出现 30% 以上退化，应先解释原因再继续合并优化。
 
@@ -79,4 +81,4 @@
 
 ## 下一步
 
-继续执行个人使用性能打磨。下一步重点看 `SessionTabs` 和空状态入口的消息订阅边界，作用是减少 stream 更新时顶部 session 区和空状态判断的无关重渲染。
+继续执行个人使用性能打磨。下一步重点看 `SessionTabs` 派生数据 memo 和会话标题计数展示，作用是减少 session 列表较多时每次顶部栏渲染的切片和查找成本。

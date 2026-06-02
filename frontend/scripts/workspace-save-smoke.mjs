@@ -14,6 +14,8 @@ const markdownPath = resolve('src/components/common/Markdown.tsx')
 const inputAreaPath = resolve('src/components/chat/InputArea.tsx')
 const composerInputBarPath = resolve('src/components/chat/composer/ComposerInputBar.tsx')
 const chatViewPath = resolve('src/components/chat/ChatView.tsx')
+const sessionTabsPath = resolve('src/components/chat/SessionTabs.tsx')
+const onboardingPath = resolve('src/components/chat/OnboardingWizard.tsx')
 
 async function main() {
   const source = await readFile(sourcePath, 'utf8')
@@ -29,6 +31,8 @@ async function main() {
   const inputArea = await readFile(inputAreaPath, 'utf8')
   const composerInputBar = await readFile(composerInputBarPath, 'utf8')
   const chatView = await readFile(chatViewPath, 'utf8')
+  const sessionTabs = await readFile(sessionTabsPath, 'utf8')
+  const onboarding = await readFile(onboardingPath, 'utf8')
   assertIncludes(source, 'lines?: string[]', 'WorkspaceFileResponse exposes lines fallback')
   assertIncludes(
     source,
@@ -61,6 +65,8 @@ async function main() {
   assertIncludes(composerInputBar, 'const AttachmentPreview = memo(', 'attachment previews keep a memo render boundary')
   assertIncludes(chatView, 'scrollFrameRef', 'chat auto-scroll batches DOM scroll work')
   assertIncludes(chatView, "behavior: running || !countChanged ? 'auto' : 'smooth'", 'streaming scroll avoids repeated smooth animation')
+  assertIncludes(sessionTabs, 'useChatStore((s) => s.messages.length)', 'session tabs only subscribe to message count')
+  assertIncludes(onboarding, 'useChatStore((s) => s.messages.length)', 'onboarding only subscribes to message count')
   console.log('smoke:workspace-save:ok')
 }
 
