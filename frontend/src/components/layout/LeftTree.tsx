@@ -5,6 +5,7 @@ import {
   DollarSign, Code2, FileText, Activity, Clock, Key, Shield,
   Plus, Search, Archive, Undo, Trash2,
 } from 'lucide-react'
+import { memo, useCallback, useMemo } from 'react'
 import { useSettingsStore } from '../../store/settingsStore'
 import { useSessionStore } from '../../store/sessionStore'
 import { useChatStore } from '../../store/chatStore'
@@ -99,14 +100,17 @@ export function groupSessionsByDate(sessions: Session[], t: (key: TranslationKey
     .map(([key, items]) => ({ label: t(labelMap[key]), key, sessions: items }))
 }
 
-export default function LeftTree() {
+function LeftTree() {
   const { t } = useTranslation()
   const sidebarTab = useSettingsStore((s) => s.sidebarTab)
   const setSidebarTab = useSettingsStore((s) => s.setSidebarTab)
   const isMobile = useSettingsStore((s) => s.isMobile)
   const mobileSidebarOpen = useSettingsStore((s) => s.mobileSidebarOpen)
   const setMobileSidebarOpen = useSettingsStore((s) => s.setMobileSidebarOpen)
-  const { sessions, currentSessionId, setSessions, setCurrentSession } = useSessionStore()
+  const sessions = useSessionStore((s) => s.sessions)
+  const currentSessionId = useSessionStore((s) => s.currentSessionId)
+  const setSessions = useSessionStore((s) => s.setSessions)
+  const setCurrentSession = useSessionStore((s) => s.setCurrentSession)
   const [search, setSearch] = useState('')
   const [showArchived, setShowArchived] = useState(false)
   const [archivedIds, setArchivedIds] = useState<string[]>(() => readJSONArray<string>('alaric-archived'))
@@ -120,26 +124,31 @@ export default function LeftTree() {
       .catch(() => undefined)
   }, [setSessions])
 
-  const toggleArchive = (id: string) => {
+  const archivedSet = useMemo(() => new Set(archivedIds), [archivedIds])
+  const archivedCount = useMemo(() => sessions.reduce((count, session) => count + (archivedSet.has(session.id) ? 1 : 0), 0), [archivedSet, sessions])
+  const normalizedSearch = useMemo(() => search.toLowerCase(), [search])
+
+  const toggleArchive = useCallback((id: string) => {
     setArchivedIds((prev) => {
       const next = prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
       writeJSON('alaric-archived', next)
       return next
     })
-  }
+  }, [])
 
-  const filtered = sessions.filter((s: Session) => {
-    const archived = archivedIds.includes(s.id)
+  const filtered = useMemo(() => sessions.filter((s: Session) => {
+    const archived = archivedSet.has(s.id)
     if (!showArchived && archived) return false
     if (showArchived && !archived) return false
-    return s.title.toLowerCase().includes(search.toLowerCase())
-  })
+    return s.title.toLowerCase().includes(normalizedSearch)
+  }), [archivedSet, normalizedSearch, sessions, showArchived])
   const visibleSessions = filtered
 
-  const activeSection = sectionIdForTab(sidebarTab)
-  const activeSectionConfig = SECTIONS.find((section) => section.id === activeSection) ?? SECTIONS[0]
+  const groupedSessions = useMemo(() => groupSessionsByDate(filtered, t), [filtered, t])
+  const activeSection = useMemo(() => sectionIdForTab(sidebarTab), [sidebarTab])
+  const activeSectionConfig = useMemo(() => SECTIONS.find((section) => section.id === activeSection) ?? SECTIONS[0], [activeSection])
 
-  const openSection = (sectionId: SectionId) => {
+  const openSection = useCallback((sectionId: SectionId) => {
     if (sectionId === 'sessions') {
       setSidebarTab('sessions')
       return
@@ -149,7 +158,7 @@ export default function LeftTree() {
     if (next) {
       setSidebarTab(next.id)
     }
-  }
+  }, [setSidebarTab, sidebarTab])
 
   const renderSessions = () => (
     <>
@@ -181,14 +190,14 @@ export default function LeftTree() {
       </div>
 
       <div className="flex-1 overflow-y-auto px-2 py-2 space-y-1">
-        {sessions.some((s) => archivedIds.includes(s.id)) && (
+        {archivedCount > 0 && (
           <button
             onClick={() => setShowArchived(!showArchived)}
             className="w-full flex items-center gap-1.5 px-2 py-1 rounded text-xs transition-colors hover:bg-[var(--bg3)]"
             style={{ color: showArchived ? 'var(--accent)' : 'var(--text2)' }}
           >
             <Archive size={10} />
-            {showArchived ? t('sidebar.archiveBack') : `${t('sidebar.archived')} (${sessions.filter((s) => archivedIds.includes(s.id)).length})`}
+            {showArchived ? t('sidebar.archiveBack') : `${t('sidebar.archived')} (${archivedCount})`}
           </button>
         )}
 
@@ -201,7 +210,7 @@ export default function LeftTree() {
             </div>
           ))
         ) : (
-          groupSessionsByDate(filtered, t).map((group) => (
+          groupedSessions.map((group) => (
             <div key={group.key}>
               <button
                 onClick={() => setCollapsedGroups((prev) => { const next = new Set(prev); if (next.has(group.key)) { next.delete(group.key) } else { next.add(group.key) }; return next })}
@@ -306,3 +315,5 @@ export default function LeftTree() {
     </aside>
   )
 }
+
+export default memo(LeftTree)
