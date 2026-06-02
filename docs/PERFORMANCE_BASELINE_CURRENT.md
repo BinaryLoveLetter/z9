@@ -23,6 +23,7 @@
 | 前端 workspace tab 缓存 | 最多保留 12 个已保存 tab，总内容目标 512KB；interaction smoke 桌面 `open-readme-file=87ms`、窄屏 `open-readme-file=251ms` | 自动淘汰最久未访问的已保存非当前 tab；未保存 tab 不自动淘汰 |
 | 前端后台轮询 | settings/events/runtime/message relative-time interval 在 hidden 页面跳过；interaction smoke 桌面 `open-readme-file=99ms`、窄屏 `open-readme-file=300ms` | 页面恢复 visible 时补一次刷新，减少长时间后台空转 |
 | 前端 SSE/poll fallback | poll fallback 有统一 stop 句柄；interaction smoke 桌面 `open-readme-file=96ms`、窄屏 `open-readme-file=302ms` | 手动 abort、切换 session、新会话会同时停止 SSE 和 fallback poll |
+| 前端 stream batching | delta/thinking 100ms 批量刷新，2048 字符提前 flush；interaction smoke 桌面 `open-readme-file=62ms`、窄屏 `open-readme-file=249ms` | 减少长输出任务中频繁 token 追加造成的消息列表重渲染 |
 | 单文件大文本搜索 | 约 0.8ms/op，约 3MB/op | 可接受，但内存分配提示后续需要避免重复整文件读入 |
 | 会话创建 | 约 0.15ms/op | 可接受 |
 | 消息写入 | 约 1.4ms/op | 可接受，后续需要压测大量历史消息 |
@@ -50,6 +51,7 @@
 - 2026-06-02 前端文件 tab 缓存上限：`workspaceStore` 打开文件时自动收敛已保存 tab，最多 12 个、总内容目标 512KB；未保存 tab 和当前 tab 不自动淘汰。`smoke:interaction-performance` 复跑数据为桌面 open-readme-file 87ms、窄屏 251ms。
 - 2026-06-02 前端后台轮询收敛：settings 30 秒刷新、Events 5 秒轮询、Runtime 15 秒轮询和 MessageList 30 秒相对时间刷新在 hidden 页面跳过，恢复 visible 时补一次刷新。`smoke:interaction-performance` 复跑数据为桌面 open-readme-file 99ms、窄屏 300ms。
 - 2026-06-02 前端 SSE/poll 生命周期收敛：`pollEvents` 返回可停止句柄，`createStreamLifecycleHandle` 统一管理 SSE abort 和 fallback poll stop；手动 abort、切换 session、新会话会同时停止 SSE 和 fallback poll。`smoke:interaction-performance` 复跑数据为桌面 open-readme-file 96ms、窄屏 302ms。
+- 2026-06-02 前端 stream batching：delta flush 从 50ms 调整为 100ms，并新增 2048 字符提前 flush；thinking 事件同样走 100ms/2048 字符 batching。`smoke:interaction-performance` 复跑数据为桌面 open-readme-file 62ms、窄屏 249ms。
 - patch 路径当前不优先优化，除非真实大 diff 或多文件 apply 暴露新瓶颈。
 - benchmark 不作为发布硬阻塞项，但如果同机同命令出现 30% 以上退化，应先解释原因再继续合并优化。
 
@@ -67,4 +69,4 @@
 
 ## 下一步
 
-继续执行个人使用性能打磨。下一步重点看 stream delta batching 和消息列表渲染刷新频率，作用是减少长输出任务时频繁追加 token 造成的重渲染。
+继续执行个人使用性能打磨。下一步重点看消息列表 memo 和长会话渲染边界，作用是减少长会话中非流式旧消息被反复重渲染。

@@ -8,6 +8,7 @@ const eventsPath = resolve('src/components/inspector/EventsTab.tsx')
 const runtimePath = resolve('src/components/inspector/RuntimeTab.tsx')
 const appPath = resolve('src/App.tsx')
 const ssePath = resolve('src/services/sse.ts')
+const streamEventsPath = resolve('src/components/chat/composer/streamEvents.ts')
 
 async function main() {
   const source = await readFile(sourcePath, 'utf8')
@@ -17,6 +18,7 @@ async function main() {
   const runtime = await readFile(runtimePath, 'utf8')
   const app = await readFile(appPath, 'utf8')
   const sse = await readFile(ssePath, 'utf8')
+  const streamEvents = await readFile(streamEventsPath, 'utf8')
   assertIncludes(source, 'lines?: string[]', 'WorkspaceFileResponse exposes lines fallback')
   assertIncludes(
     source,
@@ -37,6 +39,8 @@ async function main() {
   assertIncludes(sse, 'createStreamLifecycleHandle', 'SSE fallback exposes lifecycle handle')
   assertIncludes(sse, 'pollHandle?.stop()', 'replacing stream fallback stops previous poll')
   assertIncludes(sse, 'if (retryTimer) clearTimeout(retryTimer)', 'poll fallback stop clears retry timeout')
+  assertIncludes(streamEvents, 'STREAM_FLUSH_INTERVAL_MS = 100', 'stream deltas use bounded flush interval')
+  assertIncludes(streamEvents, 'STREAM_FLUSH_CHAR_LIMIT = 2048', 'stream deltas flush large batches eagerly')
   console.log('smoke:workspace-save:ok')
 }
 

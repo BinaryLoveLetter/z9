@@ -61,6 +61,9 @@ interface PermissionPayload {
   }
 }
 
+export const STREAM_FLUSH_INTERVAL_MS = 100
+export const STREAM_FLUSH_CHAR_LIMIT = 2048
+
 const formatExecutionLoop = (payload: Record<string, unknown>) => {
   const steps = Array.isArray(payload.steps)
     ? payload.steps.map((item) => String(item || '')).filter(Boolean).slice(0, 4)
@@ -244,21 +247,28 @@ export function createStreamEventHandler({ addMessage, setStreaming, setRunning,
   let streamingContent = ''
 
   const finalizeStreamingAssistant = (fallback = ' ') => {
-    // Flush any pending delta before finalizing
     if (deltaFlushTimer) {
       clearTimeout(deltaFlushTimer)
       deltaFlushTimer = null
     }
-    if (pendingDelta) {
-      pendingDelta = '' // Clear pending delta
+    if (thinkingFlushTimer) {
+      clearTimeout(thinkingFlushTimer)
+      thinkingFlushTimer = null
     }
+    const finalThinking = pendingThinking
+    pendingDelta = ''
+    pendingThinking = ''
 
-    // Use functional update to ensure React detects the change
     useChatStore.setState((state) => {
       const msgs = state.messages
       for (let i = msgs.length - 1; i >= 0; i--) {
         if (msgs[i].role === 'assistant' && msgs[i].isStreaming) {
-          const updated = { ...msgs[i], content: streamingContent || fallback, isStreaming: false }
+          const updated = {
+            ...msgs[i],
+            content: streamingContent || fallback,
+            thinking: finalThinking ? (msgs[i].thinking || '') + finalThinking : msgs[i].thinking,
+            isStreaming: false,
+          }
           return { messages: [...msgs.slice(0, i), updated, ...msgs.slice(i + 1)] }
         }
       }
@@ -275,27 +285,53 @@ export function createStreamEventHandler({ addMessage, setStreaming, setRunning,
   // Backpressure control: batch delta updates
   // Reference: Codex StreamCore adaptive drain pattern
   let pendingDelta = ''
+  let pendingThinking = ''
   let deltaFlushTimer: ReturnType<typeof setTimeout> | null = null
-  const FLUSH_INTERVAL = 50 // ms - batch updates every 50ms
+  let thinkingFlushTimer: ReturnType<typeof setTimeout> | null = null
 
   const flushDelta = () => {
     if (!pendingDelta) return
     const deltaToFlush = pendingDelta
     pendingDelta = ''
 
-    // Use functional update to ensure React detects the change
+    appendToStreamingAssistant({ content: deltaToFlush })
+    deltaFlushTimer = null
+  }
+
+  const flushThinking = () => {
+    if (!pendingThinking) return
+    const thinkingToFlush = pendingThinking
+    pendingThinking = ''
+    appendToStreamingAssistant({ thinking: thinkingToFlush })
+    thinkingFlushTimer = null
+  }
+
+  const appendToStreamingAssistant = (patch: { content?: string; thinking?: string }) => {
     useChatStore.setState((state) => {
       const msgs = state.messages
       for (let i = msgs.length - 1; i >= 0; i--) {
         if (msgs[i].role === 'assistant' && msgs[i].isStreaming) {
-          const updated = { ...msgs[i], content: msgs[i].content + deltaToFlush }
+          const updated = {
+            ...msgs[i],
+            content: patch.content ? msgs[i].content + patch.content : msgs[i].content,
+            thinking: patch.thinking ? (msgs[i].thinking || '') + patch.thinking : msgs[i].thinking,
+          }
           return { messages: [...msgs.slice(0, i), updated, ...msgs.slice(i + 1)] }
+        }
+      }
+      if (patch.thinking) {
+        return {
+          messages: [...msgs, {
+            id: `thinking-${Date.now()}`,
+            role: 'assistant' as const,
+            content: '',
+            thinking: patch.thinking,
+            isStreaming: true,
+          }],
         }
       }
       return state
     })
-
-    deltaFlushTimer = null
   }
 
   const handler = (event: string, payload: Record<string, unknown>) => {
@@ -306,10 +342,8 @@ export function createStreamEventHandler({ addMessage, setStreaming, setRunning,
           streamingContent += deltaText
           pendingDelta += deltaText
 
-          // Batch updates: flush every FLUSH_INTERVAL ms
-          if (!deltaFlushTimer) {
-            deltaFlushTimer = setTimeout(flushDelta, FLUSH_INTERVAL)
-          }
+          if (pendingDelta.length >= STREAM_FLUSH_CHAR_LIMIT) flushDelta()
+          else if (!deltaFlushTimer) deltaFlushTimer = setTimeout(flushDelta, STREAM_FLUSH_INTERVAL_MS)
         }
         break
       }
@@ -340,26 +374,9 @@ export function createStreamEventHandler({ addMessage, setStreaming, setRunning,
       case 'thinking': {
         const thinkText = (payload.text || payload.thinking || '') as string
         if (thinkText) {
-          // Add thinking to the last assistant message
-          useChatStore.setState((state) => {
-            const msgs = state.messages
-            for (let i = msgs.length - 1; i >= 0; i--) {
-              if (msgs[i].role === 'assistant' && msgs[i].isStreaming) {
-                const updated = { ...msgs[i], thinking: (msgs[i].thinking || '') + thinkText }
-                return { messages: [...msgs.slice(0, i), updated, ...msgs.slice(i + 1)] }
-              }
-            }
-            // If no streaming assistant message, create one
-            return {
-              messages: [...msgs, {
-                id: `thinking-${Date.now()}`,
-                role: 'assistant' as const,
-                content: '',
-                thinking: thinkText,
-                isStreaming: true,
-              }]
-            }
-          })
+          pendingThinking += thinkText
+          if (pendingThinking.length >= STREAM_FLUSH_CHAR_LIMIT) flushThinking()
+          else if (!thinkingFlushTimer) thinkingFlushTimer = setTimeout(flushThinking, STREAM_FLUSH_INTERVAL_MS)
         }
         break
       }

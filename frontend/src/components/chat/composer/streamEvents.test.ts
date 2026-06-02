@@ -1,5 +1,19 @@
-import { describe, it, expect } from 'vitest'
-import { validationStatusLabel, formatFinalReport } from './streamEvents'
+import { afterEach, describe, it, expect, vi } from 'vitest'
+import { createStreamEventHandler, validationStatusLabel, formatFinalReport, STREAM_FLUSH_CHAR_LIMIT, STREAM_FLUSH_INTERVAL_MS } from './streamEvents'
+import { useChatStore } from '../../../store/chatStore'
+
+if (typeof globalThis.document === 'undefined') {
+  (globalThis as Record<string, unknown>).document = {
+    dispatchEvent: () => true,
+    hidden: false,
+  }
+}
+
+afterEach(() => {
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+  useChatStore.setState({ messages: [] })
+})
 
 describe('validationStatusLabel', () => {
   it('returns 通过 for passed', () => {
@@ -141,5 +155,56 @@ describe('formatFinalReport', () => {
     expect(result).toContain('重试：1 次')
     expect(result).toContain('风险：未覆盖边界')
     expect(result).toContain('下一步：人工复核')
+  })
+})
+
+describe('createStreamEventHandler batching', () => {
+  function setupStreamingAssistant() {
+    useChatStore.setState({
+      messages: [{ id: 'assistant-1', role: 'assistant', content: '', isStreaming: true }],
+    })
+    return createStreamEventHandler({
+      addMessage: useChatStore.getState().addMessage,
+      setStreaming: vi.fn(),
+      setRunning: vi.fn(),
+      setCurReq: vi.fn(),
+      setTurnCount: vi.fn(),
+    })
+  }
+
+  it('batches small delta events until the flush interval', async () => {
+    vi.useFakeTimers()
+    const setStateSpy = vi.spyOn(useChatStore, 'setState')
+    const { handleEvent } = setupStreamingAssistant()
+
+    handleEvent('delta', { text: 'a' })
+    handleEvent('delta', { text: 'b' })
+
+    expect(useChatStore.getState().messages[0].content).toBe('')
+    await vi.advanceTimersByTimeAsync(STREAM_FLUSH_INTERVAL_MS)
+    expect(useChatStore.getState().messages[0].content).toBe('ab')
+    expect(setStateSpy).toHaveBeenCalledTimes(2)
+  })
+
+  it('flushes large delta batches without waiting for the timer', () => {
+    vi.useFakeTimers()
+    const { handleEvent } = setupStreamingAssistant()
+
+    handleEvent('delta', { text: 'x'.repeat(STREAM_FLUSH_CHAR_LIMIT) })
+
+    expect(useChatStore.getState().messages[0].content).toHaveLength(STREAM_FLUSH_CHAR_LIMIT)
+  })
+
+  it('batches thinking events and preserves them on done', () => {
+    vi.useFakeTimers()
+    const { handleEvent } = setupStreamingAssistant()
+
+    handleEvent('thinking', { text: 'reasoning' })
+    expect(useChatStore.getState().messages[0].thinking).toBeUndefined()
+    handleEvent('done', {})
+
+    const msg = useChatStore.getState().messages[0]
+    expect(msg.thinking).toBe('reasoning')
+    expect(msg.isStreaming).toBe(false)
   })
 })
