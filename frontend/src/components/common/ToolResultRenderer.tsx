@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { memo, useCallback, useMemo, useState } from 'react'
 import { ChevronDown, ChevronRight, File, Terminal, Search, GitBranch } from 'lucide-react'
 
 interface ToolResultRendererProps {
@@ -8,40 +8,43 @@ interface ToolResultRendererProps {
   isError?: boolean
 }
 
-export default function ToolResultRenderer({ toolName, input, result, isError }: ToolResultRendererProps) {
+function ToolResultRenderer({ toolName, input, result, isError }: ToolResultRendererProps) {
   const [expanded, setExpanded] = useState(!isError)
+  const toggleExpanded = useCallback(() => setExpanded((value) => !value), [])
 
   if (!result) return null
 
   // Choose renderer based on tool type
   if (toolName === 'bash' || toolName === 'shell') {
-    return <BashResult result={result} isError={isError} expanded={expanded} onToggle={() => setExpanded(!expanded)} />
+    return <BashResult result={result} isError={isError} expanded={expanded} onToggle={toggleExpanded} />
   }
 
   if (toolName === 'read' || toolName === 'read_file') {
-    return <FileReadResult result={result} input={input} expanded={expanded} onToggle={() => setExpanded(!expanded)} />
+    return <FileReadResult result={result} input={input} expanded={expanded} onToggle={toggleExpanded} />
   }
 
   if (toolName === 'grep' || toolName === 'search') {
-    return <SearchResult result={result} input={input} expanded={expanded} onToggle={() => setExpanded(!expanded)} />
+    return <SearchResult result={result} input={input} expanded={expanded} onToggle={toggleExpanded} />
   }
 
   if (toolName === 'git_diff' || toolName === 'diff') {
-    return <DiffResult result={result} expanded={expanded} onToggle={() => setExpanded(!expanded)} />
+    return <DiffResult result={result} expanded={expanded} onToggle={toggleExpanded} />
   }
 
   if (toolName === 'git_status') {
-    return <GitStatusResult result={result} expanded={expanded} onToggle={() => setExpanded(!expanded)} />
+    return <GitStatusResult result={result} expanded={expanded} onToggle={toggleExpanded} />
   }
 
   // Default renderer
-  return <DefaultResult result={result} expanded={expanded} onToggle={() => setExpanded(!expanded)} />
+  return <DefaultResult result={result} expanded={expanded} onToggle={toggleExpanded} />
 }
 
 // Bash command result renderer
-function BashResult({ result, isError, expanded, onToggle }: { result: string; isError?: boolean; expanded: boolean; onToggle: () => void }) {
-  const lines = result.split('\n')
-  const hasOutput = lines.length > 0 && result.trim() !== ''
+const BashResult = memo(function BashResult({ result, isError, expanded, onToggle }: { result: string; isError?: boolean; expanded: boolean; onToggle: () => void }) {
+  const { lineCount, hasOutput } = useMemo(() => {
+    const lines = result.split('\n')
+    return { lineCount: lines.length, hasOutput: lines.length > 0 && result.trim() !== '' }
+  }, [result])
 
   return (
     <div className="mt-2 rounded-lg overflow-hidden" style={{ background: 'var(--code-bg)', border: '1px solid var(--border)' }}>
@@ -55,7 +58,7 @@ function BashResult({ result, isError, expanded, onToggle }: { result: string; i
           {isError ? 'Command Failed' : 'Command Output'}
         </span>
         <span className="ml-auto" style={{ color: 'var(--text2)' }}>
-          {lines.length} lines
+          {lineCount} lines
         </span>
         {expanded ? <ChevronDown size={10} /> : <ChevronRight size={10} />}
       </button>
@@ -68,12 +71,12 @@ function BashResult({ result, isError, expanded, onToggle }: { result: string; i
       )}
     </div>
   )
-}
+})
 
 // File read result renderer
-function FileReadResult({ result, input, expanded, onToggle }: { result: string; input?: Record<string, unknown>; expanded: boolean; onToggle: () => void }) {
+const FileReadResult = memo(function FileReadResult({ result, input, expanded, onToggle }: { result: string; input?: Record<string, unknown>; expanded: boolean; onToggle: () => void }) {
   const filePath = (input?.file_path || input?.path || 'unknown') as string
-  const lines = result.split('\n')
+  const lines = useMemo(() => result.split('\n'), [result])
 
   return (
     <div className="mt-2 rounded-lg overflow-hidden" style={{ background: 'var(--code-bg)', border: '1px solid var(--border)' }}>
@@ -107,12 +110,12 @@ function FileReadResult({ result, input, expanded, onToggle }: { result: string;
       )}
     </div>
   )
-}
+})
 
 // Search result renderer
-function SearchResult({ result, input, expanded, onToggle }: { result: string; input?: Record<string, unknown>; expanded: boolean; onToggle: () => void }) {
+const SearchResult = memo(function SearchResult({ result, input, expanded, onToggle }: { result: string; input?: Record<string, unknown>; expanded: boolean; onToggle: () => void }) {
   const pattern = (input?.pattern || '') as string
-  const lines = result.split('\n').filter(l => l.trim())
+  const lineCount = useMemo(() => result.split('\n').filter(l => l.trim()).length, [result])
 
   return (
     <div className="mt-2 rounded-lg overflow-hidden" style={{ background: 'var(--code-bg)', border: '1px solid var(--border)' }}>
@@ -126,7 +129,7 @@ function SearchResult({ result, input, expanded, onToggle }: { result: string; i
           Search: {pattern}
         </span>
         <span className="ml-auto" style={{ color: 'var(--text2)' }}>
-          {lines.length} matches
+          {lineCount} matches
         </span>
         {expanded ? <ChevronDown size={10} /> : <ChevronRight size={10} />}
       </button>
@@ -139,13 +142,18 @@ function SearchResult({ result, input, expanded, onToggle }: { result: string; i
       )}
     </div>
   )
-}
+})
 
 // Diff result renderer
-function DiffResult({ result, expanded, onToggle }: { result: string; expanded: boolean; onToggle: () => void }) {
-  const lines = result.split('\n')
-  const added = lines.filter(l => l.startsWith('+')).length
-  const removed = lines.filter(l => l.startsWith('-')).length
+const DiffResult = memo(function DiffResult({ result, expanded, onToggle }: { result: string; expanded: boolean; onToggle: () => void }) {
+  const { lines, added, removed } = useMemo(() => {
+    const nextLines = result.split('\n')
+    return {
+      lines: nextLines,
+      added: nextLines.filter(l => l.startsWith('+')).length,
+      removed: nextLines.filter(l => l.startsWith('-')).length,
+    }
+  }, [result])
 
   return (
     <div className="mt-2 rounded-lg overflow-hidden" style={{ background: 'var(--code-bg)', border: '1px solid var(--border)' }}>
@@ -179,11 +187,11 @@ function DiffResult({ result, expanded, onToggle }: { result: string; expanded: 
       )}
     </div>
   )
-}
+})
 
 // Git status renderer
-function GitStatusResult({ result, expanded, onToggle }: { result: string; expanded: boolean; onToggle: () => void }) {
-  const lines = result.split('\n').filter(l => l.trim())
+const GitStatusResult = memo(function GitStatusResult({ result, expanded, onToggle }: { result: string; expanded: boolean; onToggle: () => void }) {
+  const lineCount = useMemo(() => result.split('\n').filter(l => l.trim()).length, [result])
 
   return (
     <div className="mt-2 rounded-lg overflow-hidden" style={{ background: 'var(--code-bg)', border: '1px solid var(--border)' }}>
@@ -197,7 +205,7 @@ function GitStatusResult({ result, expanded, onToggle }: { result: string; expan
           Git Status
         </span>
         <span className="ml-auto" style={{ color: 'var(--text2)' }}>
-          {lines.length} changes
+          {lineCount} changes
         </span>
         {expanded ? <ChevronDown size={10} /> : <ChevronRight size={10} />}
       </button>
@@ -210,11 +218,11 @@ function GitStatusResult({ result, expanded, onToggle }: { result: string; expan
       )}
     </div>
   )
-}
+})
 
 // Default result renderer
-function DefaultResult({ result, expanded, onToggle }: { result: string; expanded: boolean; onToggle: () => void }) {
-  const truncated = result.length > 3000 ? result.slice(0, 3000) + '\n...(truncated)' : result
+const DefaultResult = memo(function DefaultResult({ result, expanded, onToggle }: { result: string; expanded: boolean; onToggle: () => void }) {
+  const truncated = useMemo(() => result.length > 3000 ? result.slice(0, 3000) + '\n...(truncated)' : result, [result])
 
   return (
     <div className="mt-2 rounded-lg overflow-hidden" style={{ background: 'var(--code-bg)', border: '1px solid var(--border)' }}>
@@ -240,4 +248,6 @@ function DefaultResult({ result, expanded, onToggle }: { result: string; expande
       )}
     </div>
   )
-}
+})
+
+export default memo(ToolResultRenderer)

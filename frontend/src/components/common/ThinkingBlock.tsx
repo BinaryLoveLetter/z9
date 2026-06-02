@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { memo, useCallback, useMemo, useState } from 'react'
 import { Brain, ChevronDown, ChevronRight } from 'lucide-react'
 
 interface ThinkingBlockProps {
@@ -6,18 +6,20 @@ interface ThinkingBlockProps {
   isStreaming?: boolean
 }
 
-export default function ThinkingBlock({ content, isStreaming }: ThinkingBlockProps) {
+function ThinkingBlock({ content, isStreaming }: ThinkingBlockProps) {
   const [expanded, setExpanded] = useState(false)
+  const toggleExpanded = useCallback(() => setExpanded((value) => !value), [])
+  const displayContent = useMemo(() => {
+    if (expanded || content.length <= 200) return content
+    return `${content.slice(0, 200)}...`
+  }, [content, expanded])
 
   if (!content) return null
-
-  const truncated = content.length > 200 ? content.slice(0, 200) + '...' : content
-  const displayContent = expanded ? content : truncated
 
   return (
     <div className="my-2 rounded-lg overflow-hidden animate-fade-in" style={{ background: 'var(--bg3)', border: '1px solid var(--border)' }}>
       <button
-        onClick={() => setExpanded(!expanded)}
+        onClick={toggleExpanded}
         className="w-full flex items-center gap-2 px-3 py-2 text-xs hover:opacity-80 transition-opacity"
       >
         <Brain size={14} style={{ color: 'var(--purple)' }} />
@@ -39,3 +41,5 @@ export default function ThinkingBlock({ content, isStreaming }: ThinkingBlockPro
     </div>
   )
 }
+
+export default memo(ThinkingBlock)
