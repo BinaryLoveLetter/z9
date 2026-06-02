@@ -6,10 +6,10 @@
 - 当前阶段：v1.1.0 已完成本地 tag，后续主线切换为个人使用优化打磨。
 - 最新发布标记：`v1.1.0` 指向 `ea9597c chore: prepare v1.1.0 release notes`。
 - 当前记录锚点：`v1.1.0` tag；最新提交以 `git log --oneline -n 1` 为准。
-- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1、P5-3 第一版、P5-3 审计导出摘要增强、P5-1 趋势采样第一版、P5-1 长跑观察脚本第一版、P5-3 维护确认交互微调，以及执行层工具结果顺序稳定性、中断状态污染、失败事件归因、工具摘要稳定性、早期失败统一结果流、事务失败归因补强、workspace tree 大目录性能优化和 workspace search 重复查询缓存。
+- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1、P5-3 第一版、P5-3 审计导出摘要增强、P5-1 趋势采样第一版、P5-1 长跑观察脚本第一版、P5-3 维护确认交互微调，以及执行层工具结果顺序稳定性、中断状态污染、失败事件归因、工具摘要稳定性、早期失败统一结果流、事务失败归因补强、workspace tree 大目录性能优化、workspace search 重复查询缓存和 workspace file 重复预览缓存。
 - 当前剩余：个人使用优化第三轮 R3-1 到 R3-5 已完成第一版；第四轮 R4-1 到 R4-5 已完成第一版，当前没有本轮已规划但未完成的代码任务。
-- 下一步建议：继续分析 workspace file/open 的重复读取成本；作用是减少工作区里反复打开同一文件时的磁盘读取和脱敏计算。
-- 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark；workspace tree 大目录 focused benchmark 已从约 15.6-16.4ms/op 降到约 10.6-12.1ms/op，workspace search 重复查询缓存约 9.7-11.9us/op，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
+- 下一步建议：继续分析 Run Details / status 高频面板聚合成本；作用是减少长时间使用后切换运行记录和状态页的等待。
+- 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark；workspace tree 大目录 focused benchmark 已从约 15.6-16.4ms/op 降到约 10.6-12.1ms/op，workspace search 重复查询缓存约 9.7-11.9us/op，workspace file 重复预览缓存约 90-97us/op，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
 
 ## 当前计划进度
 
@@ -20,6 +20,26 @@
 - 阶段五：internal/tui/tui.go 拆分，已完成。
 - 阶段六：internal/goal/goal.go、internal/config/config.go、前端 HealthTab 拆分，已完成。
 - 阶段七：进度文档归档，已完成。
+
+### 2026-06-02 - workspace file 重复预览缓存
+#### Completed
+- `/api/workspace/file` 新增按 `root+path+size+mtime` 命中的 2 秒短 TTL 缓存，用于反复打开同一文件时复用已脱敏预览、hash、行切分和编辑状态。
+- 缓存响应会复制 `Lines` 切片再返回，避免调用方意外修改缓存内容。
+- Web 保存文件成功后会同步清理 file preview cache 和 search cache，保证页面内编辑后下一次预览和搜索都能看到新内容。
+- 新增 `BenchmarkHandleWorkspaceFilePreview` 和 `BenchmarkHandleWorkspaceFilePreviewCached`，冷预览 benchmark 每轮清理缓存，热预览 benchmark 先 warm cache。
+- 新增文件预览缓存回归测试，覆盖文件变化自动 miss、保存后清缓存、敏感文件阻断和 hash 保存路径。
+
+#### Verification
+- `go test -count=1 ./internal/app -run "TestHandleWorkspaceFile(CachesUnchangedPreview|RedactsAndBlocksSensitiveFiles)|TestHandleWorkspaceSaveUsesHashAndSafetyGuards"` — PASS。
+- `go test -run ^$ -bench "BenchmarkHandleWorkspaceFilePreview" -benchmem -count=3 ./internal/app` — 冷预览约 2.18-2.24ms/op、约 185KB/op；重复预览缓存约 90-97us/op、约 22KB/op、40 allocs/op。
+
+#### Current position
+- A2 大仓库工作区体验优化继续推进：workspace tree、workspace search 和 workspace file preview 的高频路径都已有可复跑性能收益。
+- 当前没有本轮已规划但未完成的代码任务。
+- 下一步建议继续分析 Run Details / status 高频面板聚合成本；作用是减少长时间使用后切换运行记录和状态页的等待。
+
+#### Secret handling
+- 本轮只缓存已脱敏的 workspace file preview 响应和性能记录；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-06-02 - workspace search 重复查询缓存
 #### Completed

@@ -37,6 +37,15 @@ type webWorkspaceFile struct {
 	Error             string   `json:"error,omitempty"`
 }
 
+type webWorkspaceFileCacheEntry struct {
+	Root      string
+	Path      string
+	Size      int64
+	Modified  int64
+	ExpiresAt int64
+	Response  webWorkspaceFile
+}
+
 type webWorkspaceSearch struct {
 	OK        bool                       `json:"ok"`
 	Query     string                     `json:"query"`

@@ -31,6 +31,8 @@ type webServer struct {
 	workspaceMu          sync.Mutex
 	workspaceSearchMu    sync.Mutex
 	workspaceSearchCache webWorkspaceSearchCacheEntry
+	workspaceFileMu      sync.Mutex
+	workspaceFileCache   webWorkspaceFileCacheEntry
 }
 
 type webSession struct {

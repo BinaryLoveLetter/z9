@@ -431,6 +431,63 @@ func TestHandleWorkspaceFileRedactsAndBlocksSensitiveFiles(t *testing.T) {
 	}
 }
 
+func TestHandleWorkspaceFileCachesUnchangedPreview(t *testing.T) {
+	dir := t.TempDir()
+	path := filepath.Join(dir, "safe.txt")
+	if err := os.WriteFile(path, []byte("first\n"), 0600); err != nil {
+		t.Fatalf("write safe: %v", err)
+	}
+	srv := &webServer{app: &App{CommandServices: &commands.ServiceContext{WorkingDir: dir}}}
+
+	preview := func() webWorkspaceFile {
+		req := httptest.NewRequest(http.MethodGet, "/api/workspace/file?path=safe.txt", nil)
+		rr := httptest.NewRecorder()
+		srv.handleWorkspaceFile(rr, req)
+		if rr.Code != http.StatusOK {
+			t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+		}
+		var got webWorkspaceFile
+		if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+			t.Fatalf("decode file: %v", err)
+		}
+		return got
+	}
+
+	first := preview()
+	if first.Content != "first\n" {
+		t.Fatalf("first preview = %#v", first)
+	}
+	if err := os.WriteFile(path, []byte("second\n"), 0600); err != nil {
+		t.Fatalf("rewrite safe: %v", err)
+	}
+	cached := preview()
+	if cached.Content != "second\n" {
+		t.Fatalf("changed file should miss preview cache, got %#v", cached)
+	}
+
+	srv.storeWorkspaceFile(path, "safe.txt", fileInfoForTest(t, path), webWorkspaceFile{OK: true, Path: "safe.txt", Content: "stale\n", Lines: []string{"stale"}})
+	saveBody, _ := json.Marshal(webWorkspaceSaveRequest{Path: "safe.txt", Content: "saved\n", BaseHash: cached.Hash})
+	saveReq := httptest.NewRequest(http.MethodPost, "/api/workspace/save", bytes.NewReader(saveBody))
+	saveRR := httptest.NewRecorder()
+	srv.handleWorkspaceSave(saveRR, saveReq)
+	if saveRR.Code != http.StatusOK {
+		t.Fatalf("unexpected save status: %d body=%s", saveRR.Code, saveRR.Body.String())
+	}
+	afterSave := preview()
+	if afterSave.Content != "saved\n" {
+		t.Fatalf("save should clear preview cache, got %#v", afterSave)
+	}
+}
+
+func fileInfoForTest(t *testing.T, path string) os.FileInfo {
+	t.Helper()
+	info, err := os.Stat(path)
+	if err != nil {
+		t.Fatalf("stat %s: %v", path, err)
+	}
+	return info
+}
+
 func TestHandleWorkspaceSearchReturnsSafeMatches(t *testing.T) {
 	dir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(dir, "README.md"), []byte("hello needle\nsecond line\n"), 0600); err != nil {
@@ -760,6 +817,63 @@ func BenchmarkHandleWorkspaceSearchLargeWorkspaceCached(b *testing.B) {
 		req := httptest.NewRequest(http.MethodGet, "/api/workspace/search?q=needle", nil)
 		rr := httptest.NewRecorder()
 		srv.handleWorkspaceSearch(rr, req)
+		if rr.Code != http.StatusOK {
+			b.Fatalf("unexpected status: %d", rr.Code)
+		}
+	}
+}
+
+func BenchmarkHandleWorkspaceFilePreview(b *testing.B) {
+	dir := b.TempDir()
+	var builder strings.Builder
+	for i := 0; i < 500; i++ {
+		builder.WriteString("line ")
+		builder.WriteString(fmt.Sprint(i))
+		builder.WriteString(" plain content\n")
+	}
+	if err := os.WriteFile(filepath.Join(dir, "large.txt"), []byte(builder.String()), 0600); err != nil {
+		b.Fatalf("write large file: %v", err)
+	}
+	srv := &webServer{app: &App{CommandServices: &commands.ServiceContext{WorkingDir: dir}}}
+
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		srv.clearWorkspaceFileCache()
+		req := httptest.NewRequest(http.MethodGet, "/api/workspace/file?path=large.txt", nil)
+		rr := httptest.NewRecorder()
+		srv.handleWorkspaceFile(rr, req)
+		if rr.Code != http.StatusOK {
+			b.Fatalf("unexpected status: %d", rr.Code)
+		}
+	}
+}
+
+func BenchmarkHandleWorkspaceFilePreviewCached(b *testing.B) {
+	dir := b.TempDir()
+	var builder strings.Builder
+	for i := 0; i < 500; i++ {
+		builder.WriteString("line ")
+		builder.WriteString(fmt.Sprint(i))
+		builder.WriteString(" plain content\n")
+	}
+	if err := os.WriteFile(filepath.Join(dir, "large.txt"), []byte(builder.String()), 0600); err != nil {
+		b.Fatalf("write large file: %v", err)
+	}
+	srv := &webServer{app: &App{CommandServices: &commands.ServiceContext{WorkingDir: dir}}}
+	warmReq := httptest.NewRequest(http.MethodGet, "/api/workspace/file?path=large.txt", nil)
+	warmRR := httptest.NewRecorder()
+	srv.handleWorkspaceFile(warmRR, warmReq)
+	if warmRR.Code != http.StatusOK {
+		b.Fatalf("warm preview status: %d", warmRR.Code)
+	}
+
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		req := httptest.NewRequest(http.MethodGet, "/api/workspace/file?path=large.txt", nil)
+		rr := httptest.NewRecorder()
+		srv.handleWorkspaceFile(rr, req)
 		if rr.Code != http.StatusOK {
 			b.Fatalf("unexpected status: %d", rr.Code)
 		}

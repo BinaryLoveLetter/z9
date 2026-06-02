@@ -111,6 +111,10 @@ func (s *webServer) handleWorkspaceFile(w http.ResponseWriter, r *http.Request) 
 		json.NewEncoder(w).Encode(out)
 		return
 	}
+	if cached, ok := s.cachedWorkspaceFile(abs, rel, info); ok {
+		json.NewEncoder(w).Encode(cached)
+		return
+	}
 	data, err := os.ReadFile(abs)
 	if err != nil {
 		w.WriteHeader(http.StatusInternalServerError)
@@ -143,7 +147,58 @@ func (s *webServer) handleWorkspaceFile(w http.ResponseWriter, r *http.Request) 
 	} else if truncated {
 		out.EditBlockedReason = "文件过长或行过长，请用本地编辑器修改"
 	}
+	s.storeWorkspaceFile(abs, rel, info, out)
 	json.NewEncoder(w).Encode(out)
+}
+
+const webWorkspaceFileCacheTTL = 2 * time.Second
+
+func (s *webServer) cachedWorkspaceFile(root, rel string, info os.FileInfo) (webWorkspaceFile, bool) {
+	if s == nil || info == nil {
+		return webWorkspaceFile{}, false
+	}
+	now := time.Now().UnixNano()
+	s.workspaceFileMu.Lock()
+	defer s.workspaceFileMu.Unlock()
+	cached := s.workspaceFileCache
+	if cached.Root != root || cached.Path != rel || cached.Size != info.Size() || cached.Modified != info.ModTime().UnixNano() || cached.ExpiresAt <= now {
+		return webWorkspaceFile{}, false
+	}
+	return cloneWorkspaceFile(cached.Response), true
+}
+
+func (s *webServer) storeWorkspaceFile(root, rel string, info os.FileInfo, response webWorkspaceFile) {
+	if s == nil || info == nil {
+		return
+	}
+	s.workspaceFileMu.Lock()
+	defer s.workspaceFileMu.Unlock()
+	s.workspaceFileCache = webWorkspaceFileCacheEntry{
+		Root:      root,
+		Path:      rel,
+		Size:      info.Size(),
+		Modified:  info.ModTime().UnixNano(),
+		ExpiresAt: time.Now().Add(webWorkspaceFileCacheTTL).UnixNano(),
+		Response:  cloneWorkspaceFile(response),
+	}
+}
+
+func (s *webServer) clearWorkspaceFileCache() {
+	if s == nil {
+		return
+	}
+	s.workspaceFileMu.Lock()
+	defer s.workspaceFileMu.Unlock()
+	s.workspaceFileCache = webWorkspaceFileCacheEntry{}
+}
+
+func cloneWorkspaceFile(response webWorkspaceFile) webWorkspaceFile {
+	if response.Lines != nil {
+		lines := make([]string, len(response.Lines))
+		copy(lines, response.Lines)
+		response.Lines = lines
+	}
+	return response
 }
 
 func (s *webServer) handleWorkspaceSearch(w http.ResponseWriter, r *http.Request) {
@@ -376,6 +431,7 @@ func (s *webServer) handleWorkspaceSave(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	s.clearWorkspaceSearchCache()
+	s.clearWorkspaceFileCache()
 	out.OK = true
 	out.Path = rel
 	out.Hash = webWorkspaceContentHash(next)
