@@ -29,14 +29,12 @@ func writeAgentError(r *http.Request, w http.ResponseWriter, status int, userMes
 			"error", err,
 		)
 	}
-	w.WriteHeader(status)
-	json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": userMessage})
+	webJSONError(w, status, userMessage)
 }
 
 func (s *webServer) handleAgentThreads(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
 	if r.Method != http.MethodGet {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	sessionID := strings.TrimSpace(r.URL.Query().Get("session_id"))
@@ -56,13 +54,12 @@ func (s *webServer) handleAgentThreads(w http.ResponseWriter, r *http.Request) {
 	if threads == nil {
 		threads = []types.AgentThread{}
 	}
-	json.NewEncoder(w).Encode(map[string]any{"ok": true, "threads": threads, "governance": s.agentGovernanceForSession(sessionID)})
+	webJSON(w, http.StatusOK, map[string]any{"ok": true, "threads": threads, "governance": s.agentGovernanceForSession(sessionID)})
 }
 
 func (s *webServer) handleAgentAbort(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
 	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	type req struct {
@@ -107,7 +104,7 @@ func (s *webServer) handleAgentAbort(w http.ResponseWriter, r *http.Request) {
 	if summary != "" {
 		resp["summary"] = summary
 	}
-	json.NewEncoder(w).Encode(resp)
+	webJSON(w, http.StatusOK, resp)
 }
 
 func (s *webServer) appendAgentAbortEvent(sessionID, threadID, reason string) string {
@@ -144,9 +141,8 @@ func (s *webServer) appendAgentAbortEvent(sessionID, threadID, reason string) st
 }
 
 func (s *webServer) handleAgentRun(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
 	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	type reqBody struct {
@@ -180,8 +176,7 @@ func (s *webServer) handleAgentRun(w http.ResponseWriter, r *http.Request) {
 		AgentCount:        governance.ActiveAgents + len(body.Roles),
 		ToolCallsPerAgent: s.maxToolCallsPerTurn(),
 	}); err != nil {
-		w.WriteHeader(http.StatusConflict)
-		json.NewEncoder(w).Encode(map[string]any{
+		webJSON(w, http.StatusConflict, map[string]any{
 			"ok":         false,
 			"error":      "agent governance limit reached",
 			"governance": governance,
@@ -196,7 +191,7 @@ func (s *webServer) handleAgentRun(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if body.DryRun {
-		json.NewEncoder(w).Encode(map[string]any{
+		webJSON(w, http.StatusOK, map[string]any{
 			"ok":         true,
 			"dry_run":    true,
 			"governance": governance,
@@ -302,7 +297,7 @@ func (s *webServer) handleAgentRun(w http.ResponseWriter, r *http.Request) {
 			"mode":       "sequential",
 			"governance": governance,
 		}
-		json.NewEncoder(w).Encode(resp)
+		webJSON(w, http.StatusOK, resp)
 		return
 	}
 	// 并行 fan-out 链路：无 coordinator 时按角色生成任务。
@@ -519,5 +514,5 @@ func (s *webServer) handleAgentRun(w http.ResponseWriter, r *http.Request) {
 		})
 	}
 	resp["threads"] = ts
-	json.NewEncoder(w).Encode(resp)
+	webJSON(w, http.StatusOK, resp)
 }

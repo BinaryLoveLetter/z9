@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { AlertTriangle, Check, Save, Shield, Sparkles } from 'lucide-react'
 import { api } from '../../services/api'
 import { useTranslation, type TranslationKey } from '../../i18n'
+import { template } from '../../utils/template'
 
 interface EnvProfile {
   id: string
@@ -200,6 +201,3 @@ function categoryLabel(category: string, t: (key: TranslationKey, fallback?: str
   return key ? t(key) : category
 }
 
-function template(value: string, replacements: Record<string, string>) {
-  return Object.entries(replacements).reduce((text, [key, replacement]) => text.replace(`{${key}}`, replacement), value)
-}

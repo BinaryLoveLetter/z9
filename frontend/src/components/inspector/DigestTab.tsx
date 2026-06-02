@@ -5,6 +5,7 @@ import { api } from '../../services/api'
 import { ClipboardCheck, FileText, GitPullRequest, Wand2 } from 'lucide-react'
 import { readJSONArray, writeJSON } from '../../utils/storage'
 import { useTranslation, type TranslationKey } from '../../i18n'
+import { template } from '../../utils/template'
 
 interface Digest {
   id: string
@@ -367,8 +368,5 @@ function formatDate(value: number, locale: string) {
   return new Date(value).toLocaleDateString(locale === 'en' ? 'en-US' : 'zh-CN')
 }
 
-function template(value: string, replacements: Record<string, string>) {
-  return Object.entries(replacements).reduce((text, [key, replacement]) => text.replace(`{${key}}`, replacement), value)
-}
-
 export default memo(DigestTab)
+

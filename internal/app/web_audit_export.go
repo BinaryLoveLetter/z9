@@ -89,7 +89,7 @@ type webAuditSecurity struct {
 
 func (s *webServer) handleAuditExport(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
-		http.Error(w, "GET required", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "GET required")
 		return
 	}
 	sessionID := strings.TrimSpace(r.URL.Query().Get("session_id"))

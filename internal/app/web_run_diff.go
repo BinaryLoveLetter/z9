@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/alaric-ai/alaric/internal/vault"
 )
 
 const (
@@ -138,7 +140,7 @@ func webRunUnifiedDiffInput(workingDir string, file map[string]any) map[string]a
 	item := map[string]any{"path": path}
 	diff, source, err := webGitDiffFor(workingDir, path, "auto")
 	if err != nil {
-		item["blocked_reason"] = err.Error()
+		item["blocked_reason"] = vault.ScrubSecrets(err.Error())
 		item["truncated"] = true
 		return item
 	}

@@ -1,5 +1,6 @@
 import { GitBranch, FileText, Check, Trash2, GitPullRequest, AlertTriangle } from 'lucide-react'
 import { useTranslation } from '../../../i18n'
+import { template } from '../../../utils/template'
 import { allArtifactFiles } from './helpers'
 import type { ReviewState } from './types'
 
@@ -206,6 +207,3 @@ export default function AgentReviewModal({
   )
 }
 
-function template(value: string, replacements: Record<string, string>) {
-  return Object.entries(replacements).reduce((text, [key, replacement]) => text.replace(`{${key}}`, replacement), value)
-}

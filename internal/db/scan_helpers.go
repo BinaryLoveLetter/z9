@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"time"
 
 	_ "modernc.org/sqlite"
 )
@@ -15,7 +16,13 @@ import (
 
 func newUUID() string {
 	b := make([]byte, 16)
-	rand.Read(b)
+	if _, err := rand.Read(b); err != nil {
+		// crypto/rand 读取失败时使用时间戳作为 fallback，确保不会返回空字符串
+		now := time.Now().UnixNano()
+		for i := 0; i < 16; i++ {
+			b[i] = byte(now >> (i * 8))
+		}
+	}
 	b[6] = (b[6] & 0x0f) | 0x40
 	b[8] = (b[8] & 0x3f) | 0x80
 	return fmt.Sprintf("%08x-%04x-%04x-%04x-%012x",

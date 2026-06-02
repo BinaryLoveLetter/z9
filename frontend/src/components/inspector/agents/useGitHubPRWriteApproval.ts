@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from 'react'
 import { api } from '../../../services/api'
 import { useTranslation } from '../../../i18n'
 import { appConfirm } from '../../common/AppDialog'
+import { template } from '../../../utils/template'
 import type { GitHubReviewTask } from './useGitHubReviewTasks'
 
 export type GitHubPRWriteMode = 'update' | 'comment'
@@ -208,6 +209,3 @@ export function useGitHubPRWriteApproval(tasks: GitHubReviewTask[]) {
   }
 }
 
-function template(value: string, replacements: Record<string, string>) {
-  return Object.entries(replacements).reduce((text, [key, replacement]) => text.replace(`{${key}}`, replacement), value)
-}

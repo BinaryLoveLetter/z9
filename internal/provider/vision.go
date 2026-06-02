@@ -193,7 +193,7 @@ func (s *openAIVisionService) Analyze(ctx context.Context, image types.ImageArti
 		return types.VisionObservation{}, err
 	}
 	defer resp.Body.Close()
-	respBody, err := io.ReadAll(resp.Body)
+	respBody, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
 	if err != nil {
 		return types.VisionObservation{}, fmt.Errorf("vision API read response: %w", err)
 	}
@@ -335,7 +335,7 @@ func (s *anthropicVisionService) Analyze(ctx context.Context, image types.ImageA
 		return types.VisionObservation{}, err
 	}
 	defer resp.Body.Close()
-	respBody, err := io.ReadAll(resp.Body)
+	respBody, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
 	if err != nil {
 		return types.VisionObservation{}, fmt.Errorf("vision API read response: %w", err)
 	}

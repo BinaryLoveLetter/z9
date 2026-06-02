@@ -1,5 +1,6 @@
 import { Square, GitBranch, FileText, TestTube, Hash, Timer, Eye } from 'lucide-react'
 import { useTranslation, type TranslationKey } from '../../../i18n'
+import { template } from '../../../utils/template'
 import { fmtDuration, statusStyle } from './helpers'
 import type { AgentThread, RunArtifact } from './types'
 
@@ -177,6 +178,3 @@ function agentStatusLabel(status: string, t: (key: TranslationKey, fallback?: st
   }
 }
 
-function template(value: string, replacements: Record<string, string>) {
-  return Object.entries(replacements).reduce((text, [key, replacement]) => text.replace(`{${key}}`, replacement), value)
-}

@@ -24,7 +24,7 @@ import (
 
 func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "POST" {
-		http.Error(w, "POST required", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "POST required")
 		return
 	}
 
@@ -209,6 +209,7 @@ func (s *webServer) startWebRun(requestCtx context.Context, req webStartRequest)
 
 	safego.Go("web.start_request", func() {
 		defer func() {
+			pr.cancelFn()
 			pr.done.Store(true)
 			slog.Info("web.start.done",
 				"trace_id", traceID,
@@ -605,7 +606,7 @@ func (s *webServer) planWebStart(sessionID string, ws *webSession, req webStartR
 		result, err := command.Handler.Handle(context.Background(), args, s.webCommandContext(sessionID, ws, messages, trimmed))
 		if err != nil {
 			return webStartPlan{
-				events: []map[string]any{{"event": "error", "data": fmt.Sprintf("command failed: %v", err)}},
+				events: []map[string]any{{"event": "error", "data": "command failed: " + webFriendlyError(err)}},
 			}
 		}
 
@@ -616,7 +617,7 @@ func (s *webServer) planWebStart(sessionID string, ws *webSession, req webStartR
 				restored, err := s.webMessagesForSession(restoreID)
 				if err != nil {
 					return webStartPlan{
-						events: []map[string]any{{"event": "error", "data": fmt.Sprintf("restore session failed: %v", err)}},
+						events: []map[string]any{{"event": "error", "data": "restore session failed: " + webFriendlyError(err)}},
 					}
 				}
 				messages = restored
@@ -1155,6 +1156,8 @@ func (s *webServer) compactWebSession(sessionID string, ws *webSession) error {
 	if ws == nil {
 		ws = s.getSession(sessionID)
 	}
+	ws.mu.Lock()
+	defer ws.mu.Unlock()
 	if len(ws.messages) == 0 {
 		return nil
 	}

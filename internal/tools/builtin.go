@@ -626,6 +626,10 @@ func resolveSafePath(workingDir, path string) (string, error) {
 	if strings.TrimSpace(path) == "" {
 		return "", fmt.Errorf("path is required")
 	}
+	// 防止 null byte 注入
+	if strings.ContainsRune(path, 0) {
+		return "", fmt.Errorf("path contains null byte")
+	}
 
 	base, err := filepath.Abs(workingDir)
 	if err != nil {

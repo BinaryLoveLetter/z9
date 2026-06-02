@@ -17,7 +17,7 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 
 	if r.Method != http.MethodGet && r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 
@@ -36,7 +36,7 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 		switch action.Action {
 		case "shell":
 			if action.Command == "" {
-				json.NewEncoder(w).Encode(map[string]string{"error": "command required"})
+				webJSONError(w, http.StatusBadRequest, "command required")
 				return
 			}
 			workingDir := ""
@@ -44,23 +44,22 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 				workingDir = strings.TrimSpace(s.app.Config.WorkingDir)
 			}
 			if workingDir == "" {
-				w.WriteHeader(http.StatusServiceUnavailable)
-				json.NewEncoder(w).Encode(map[string]string{"error": "working directory not configured"})
+				webJSONError(w, http.StatusServiceUnavailable, "working directory not configured")
 				return
 			}
 			out, err := runShellCmd(workingDir, action.Command)
 			if err != nil {
-				json.NewEncoder(w).Encode(map[string]string{"error": webFriendlyError(err), "output": out})
+				webJSON(w, http.StatusOK, map[string]string{"error": webFriendlyError(err), "output": out})
 			} else {
-				json.NewEncoder(w).Encode(map[string]string{"output": out})
+				webJSON(w, http.StatusOK, map[string]string{"output": out})
 			}
 			return
 		case "pick_folder":
 			path, err := nativeFolderPicker()
 			if err != nil {
-				json.NewEncoder(w).Encode(map[string]string{"error": webFriendlyError(err)})
+				webJSONError(w, http.StatusInternalServerError, webFriendlyError(err))
 			} else {
-				json.NewEncoder(w).Encode(map[string]string{"path": path})
+				webJSON(w, http.StatusOK, map[string]string{"path": path})
 			}
 			return
 		case "update_memory":
@@ -69,7 +68,7 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 				s.app.DB.WriteChronicle(key+": "+action.Value, "memory", "manual", 3)
 			}
 			s.clearStatusCache()
-			json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
+			webJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 			return
 		case "delete_memory":
 			if s.app != nil && s.app.DB != nil && action.Key != "" {
@@ -77,7 +76,7 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 				s.app.DB.WriteChronicle(key+": __deleted__", "memory", "manual", 99)
 			}
 			s.clearStatusCache()
-			json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
+			webJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 			return
 		case "expire_memory":
 			if s.app != nil && s.app.DB != nil && action.Key != "" {
@@ -85,7 +84,7 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 				s.app.DB.WriteChronicle(key+": __expired__", "memory", "manual", 99)
 			}
 			s.clearStatusCache()
-			json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
+			webJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 			return
 		case "low_confidence_memory":
 			if s.app != nil && s.app.DB != nil && action.Key != "" {
@@ -97,7 +96,10 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 				s.app.DB.WriteChronicle(key+": "+value, "memory", "low_confidence", 99)
 			}
 			s.clearStatusCache()
-			json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
+			webJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+			return
+		default:
+			webJSONError(w, http.StatusBadRequest, "unknown action: "+action.Action)
 			return
 		}
 	}

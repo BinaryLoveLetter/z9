@@ -65,9 +65,7 @@ func rateLimitRequests(next http.Handler) http.Handler {
 			return
 		}
 		if !limiter.allow(webRateLimitKey(r), time.Now()) {
-			w.Header().Set("Content-Type", "application/json")
-			w.WriteHeader(http.StatusTooManyRequests)
-			w.Write([]byte(`{"error":"rate limit exceeded"}` + "\n"))
+			webJSONError(w, http.StatusTooManyRequests, "rate limit exceeded")
 			return
 		}
 		next.ServeHTTP(w, r)

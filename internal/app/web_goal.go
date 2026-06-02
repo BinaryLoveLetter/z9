@@ -12,13 +12,12 @@ import (
 )
 
 func (s *webServer) handleGoalStep(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
 	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	if s == nil || s.app == nil || s.app.CommandServices == nil {
-		http.Error(w, "goal service is not initialized", http.StatusServiceUnavailable)
+		webJSONError(w, http.StatusServiceUnavailable, "goal service is not initialized")
 		return
 	}
 	type request struct {
@@ -30,7 +29,7 @@ func (s *webServer) handleGoalStep(w http.ResponseWriter, r *http.Request) {
 	}
 	var req request
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "invalid json", http.StatusBadRequest)
+		webJSONError(w, http.StatusBadRequest, "invalid json")
 		return
 	}
 	req.GoalID = strings.TrimSpace(req.GoalID)
@@ -39,7 +38,7 @@ func (s *webServer) handleGoalStep(w http.ResponseWriter, r *http.Request) {
 	req.Title = strings.TrimSpace(req.Title)
 	req.Detail = strings.TrimSpace(req.Detail)
 	if req.GoalID == "" {
-		http.Error(w, "goal_id is required", http.StatusBadRequest)
+		webJSONError(w, http.StatusBadRequest, "goal_id is required")
 		return
 	}
 	svc := s.app.CommandServices
@@ -50,26 +49,26 @@ func (s *webServer) handleGoalStep(w http.ResponseWriter, r *http.Request) {
 	switch req.Action {
 	case "add":
 		if svc.GoalStepAdd == nil {
-			http.Error(w, "goal step add service is not initialized", http.StatusServiceUnavailable)
+			webJSONError(w, http.StatusServiceUnavailable, "goal step add service is not initialized")
 			return
 		}
 		if req.Title == "" {
-			http.Error(w, "title is required", http.StatusBadRequest)
+			webJSONError(w, http.StatusBadRequest, "title is required")
 			return
 		}
 		step, err = svc.GoalStepAdd(req.GoalID, req.Title)
 	case "start", "run", "done", "complete", "fail", "skip", "retry":
 		if svc.GoalStepUpdate == nil {
-			http.Error(w, "goal step update service is not initialized", http.StatusServiceUnavailable)
+			webJSONError(w, http.StatusServiceUnavailable, "goal step update service is not initialized")
 			return
 		}
 		if req.StepID == "" {
-			http.Error(w, "step_id is required", http.StatusBadRequest)
+			webJSONError(w, http.StatusBadRequest, "step_id is required")
 			return
 		}
 		step, err = svc.GoalStepUpdate(req.GoalID, req.StepID, req.Action, req.Detail)
 	default:
-		http.Error(w, "unsupported action", http.StatusBadRequest)
+		webJSONError(w, http.StatusBadRequest, "unsupported action")
 		return
 	}
 	if err != nil {
@@ -80,7 +79,7 @@ func (s *webServer) handleGoalStep(w http.ResponseWriter, r *http.Request) {
 	if svc.GoalList != nil {
 		goals = svc.GoalList()
 	}
-	json.NewEncoder(w).Encode(map[string]any{
+	webJSON(w, http.StatusOK, map[string]any{
 		"ok":      true,
 		"step":    step,
 		"goals":   goals,
@@ -89,9 +88,8 @@ func (s *webServer) handleGoalStep(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *webServer) handleGoalScheduler(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
 	if s == nil || s.app == nil || s.app.GoalScheduler == nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "scheduler not available"})
+		webJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "scheduler not available"})
 		return
 	}
 	switch r.Method {
@@ -109,7 +107,7 @@ func (s *webServer) handleGoalScheduler(w http.ResponseWriter, r *http.Request) 
 		if snap.RunningGoal != nil {
 			out["running"] = snap.RunningGoal
 		}
-		json.NewEncoder(w).Encode(out)
+		webJSON(w, http.StatusOK, out)
 	case http.MethodPost:
 		type req struct {
 			Action string `json:"action"`
@@ -117,36 +115,35 @@ func (s *webServer) handleGoalScheduler(w http.ResponseWriter, r *http.Request) 
 		}
 		var body req
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "invalid json"})
+			webJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "invalid json"})
 			return
 		}
 		body.GoalID = strings.TrimSpace(body.GoalID)
 		switch body.Action {
 		case "enqueue":
 			if body.GoalID == "" {
-				json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "goal_id required"})
+				webJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "goal_id required"})
 				return
 			}
 			s.app.GoalScheduler.Enqueue(body.GoalID)
-			json.NewEncoder(w).Encode(map[string]any{"ok": true, "action": "enqueued", "goal_id": body.GoalID})
+			webJSON(w, http.StatusOK, map[string]any{"ok": true, "action": "enqueued", "goal_id": body.GoalID})
 		case "stop":
 			s.app.GoalScheduler.Stop()
-			json.NewEncoder(w).Encode(map[string]any{"ok": true, "action": "stopped"})
+			webJSON(w, http.StatusOK, map[string]any{"ok": true, "action": "stopped"})
 		case "start":
 			s.app.GoalScheduler.Start()
-			json.NewEncoder(w).Encode(map[string]any{"ok": true, "action": "started"})
+			webJSON(w, http.StatusOK, map[string]any{"ok": true, "action": "started"})
 		default:
-			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "unsupported action"})
+			webJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "unsupported action"})
 		}
 	default:
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 	}
 }
 
 func (s *webServer) handleGoalOutcome(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
 	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	type req struct {
@@ -157,62 +154,58 @@ func (s *webServer) handleGoalOutcome(w http.ResponseWriter, r *http.Request) {
 	}
 	var body req
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "invalid json"})
+		webJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "invalid json"})
 		return
 	}
 	if body.GoalID == "" {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "goal_id required"})
+		webJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "goal_id required"})
 		return
 	}
 	if s == nil || s.app == nil || s.app.CommandServices == nil || s.app.CommandServices.GoalSetOutcome == nil {
-		w.WriteHeader(http.StatusServiceUnavailable)
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "service not available"})
+		webJSON(w, http.StatusServiceUnavailable, map[string]any{"ok": false, "error": "service not available"})
 		return
 	}
 	if err := s.app.CommandServices.GoalSetOutcome(body.GoalID, body.Outcome, body.Rubric, body.MaxIterations); err != nil {
 		webJSON(w, http.StatusOK, map[string]any{"ok": false, "error": webFriendlyError(err)})
 		return
 	}
-	json.NewEncoder(w).Encode(map[string]any{"ok": true, "goal_id": body.GoalID})
+	webJSON(w, http.StatusOK, map[string]any{"ok": true, "goal_id": body.GoalID})
 }
 
 func (s *webServer) handleGoalEvaluate(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
 	switch r.Method {
 	case http.MethodGet:
 		goalID := strings.TrimSpace(r.URL.Query().Get("goal_id"))
 		if goalID == "" {
-			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "goal_id required"})
+			webJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "goal_id required"})
 			return
 		}
 		if s == nil || s.app == nil || s.app.DB == nil {
-			w.WriteHeader(http.StatusServiceUnavailable)
-			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "db not available"})
+			webJSON(w, http.StatusServiceUnavailable, map[string]any{"ok": false, "error": "db not available"})
 			return
 		}
 		rec, err := s.app.DB.GetGoal(goalID)
 		if err != nil || rec == nil {
-			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "goal not found"})
+			webJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "goal not found"})
 			return
 		}
 		result := rec.Goal.EvaluationResult
-		json.NewEncoder(w).Encode(map[string]any{"ok": true, "evaluation": result})
+		webJSON(w, http.StatusOK, map[string]any{"ok": true, "evaluation": result})
 	case http.MethodPost:
 		type req struct {
 			GoalID string `json:"goal_id"`
 		}
 		var body req
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "invalid json"})
+			webJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "invalid json"})
 			return
 		}
 		if body.GoalID == "" {
-			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "goal_id required"})
+			webJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "goal_id required"})
 			return
 		}
 		if s == nil || s.app == nil || s.app.CommandServices == nil || s.app.CommandServices.GoalEvaluate == nil {
-			w.WriteHeader(http.StatusServiceUnavailable)
-			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "service not available"})
+			webJSON(w, http.StatusServiceUnavailable, map[string]any{"ok": false, "error": "service not available"})
 			return
 		}
 		result, err := s.app.CommandServices.GoalEvaluate(body.GoalID)
@@ -220,9 +213,9 @@ func (s *webServer) handleGoalEvaluate(w http.ResponseWriter, r *http.Request) {
 			webJSON(w, http.StatusOK, map[string]any{"ok": false, "error": webFriendlyError(err)})
 			return
 		}
-		json.NewEncoder(w).Encode(map[string]any{"ok": true, "evaluation": result, "goal_id": body.GoalID})
+		webJSON(w, http.StatusOK, map[string]any{"ok": true, "evaluation": result, "goal_id": body.GoalID})
 	default:
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 	}
 }
 

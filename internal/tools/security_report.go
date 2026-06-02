@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"html"
 	"strings"
 	"time"
 
@@ -357,7 +358,7 @@ func (g *SecurityReportGenerator) formatHTML(report *SecurityReport) string {
 		sb.WriteString("<tr><th>严重程度</th><th>类型</th><th>标题</th><th>文件</th><th>描述</th></tr>\n")
 		for _, vuln := range report.Vulns {
 			sb.WriteString(fmt.Sprintf("<tr><td class=\"%s\">%s</td><td>%s</td><td>%s</td><td>%s:%d</td><td>%s</td></tr>\n",
-				vuln.Severity, vuln.Severity, vuln.Type, vuln.Title, vuln.File, vuln.Line, vuln.Description))
+				html.EscapeString(vuln.Severity), html.EscapeString(vuln.Severity), html.EscapeString(vuln.Type), html.EscapeString(vuln.Title), html.EscapeString(vuln.File), vuln.Line, html.EscapeString(vuln.Description)))
 		}
 		sb.WriteString("</table>\n")
 	}
@@ -366,7 +367,7 @@ func (g *SecurityReportGenerator) formatHTML(report *SecurityReport) string {
 		sb.WriteString("<h2>安全建议</h2>\n")
 		sb.WriteString("<ul>\n")
 		for _, rec := range report.Recommendations {
-			sb.WriteString(fmt.Sprintf("<li>%s</li>\n", rec))
+			sb.WriteString(fmt.Sprintf("<li>%s</li>\n", html.EscapeString(rec)))
 		}
 		sb.WriteString("</ul>\n")
 	}

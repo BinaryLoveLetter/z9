@@ -21,17 +21,17 @@ func validWebRequestID(reqID string) bool {
 
 func (s *webServer) handleStream(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	reqID := strings.TrimSpace(r.URL.Query().Get("request_id"))
 	if !validWebRequestID(reqID) {
-		http.Error(w, "invalid request_id", http.StatusBadRequest)
+		webJSONError(w, http.StatusBadRequest, "invalid request_id")
 		return
 	}
 	flusher, ok := w.(http.Flusher)
 	if !ok {
-		http.Error(w, "streaming not supported", http.StatusInternalServerError)
+		webJSONError(w, http.StatusInternalServerError, "streaming not supported")
 		return
 	}
 
@@ -50,7 +50,6 @@ func (s *webServer) handleStream(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
 	after := 0
 
-	// Send existing events first
 	pr.mu.Lock()
 	for i, evt := range pr.events {
 		if i >= after {
@@ -61,9 +60,6 @@ func (s *webServer) handleStream(w http.ResponseWriter, r *http.Request) {
 	pr.mu.Unlock()
 	flusher.Flush()
 
-	// Listen for new events via notifyCh
-	// Use standard SSE heartbeat (30s interval) instead of 100ms ticker
-	// Reference: Codex SSE heartbeat pattern
 	heartbeat := time.NewTicker(30 * time.Second)
 	defer heartbeat.Stop()
 
@@ -86,12 +82,9 @@ func (s *webServer) handleStream(w http.ResponseWriter, r *http.Request) {
 				return
 			}
 		case <-heartbeat.C:
-			// Send standard SSE heartbeat comment
-			// This keeps the connection alive without triggering event handlers
 			fmt.Fprintf(w, ":heartbeat\n\n")
 			flusher.Flush()
 
-			// Check if done
 			pr.mu.Lock()
 			isDone := pr.done.Load()
 			hasNew := len(pr.events) > after
@@ -110,13 +103,20 @@ func writeSSEEvent(w io.Writer, evt map[string]any) {
 	if eventType == "" {
 		eventType = "message"
 	}
+	// 过滤换行符防止 SSE 事件注入
+	eventType = strings.Map(func(r rune) rune {
+		if r == '\r' || r == '\n' {
+			return -1
+		}
+		return r
+	}, eventType)
 	data, _ := json.Marshal(evt)
 	fmt.Fprintf(w, "event: %s\ndata: %s\n\n", eventType, data)
 }
 
 func (s *webServer) handlePoll(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	reqID := strings.TrimSpace(r.URL.Query().Get("request_id"))
@@ -132,8 +132,7 @@ func (s *webServer) handlePoll(w http.ResponseWriter, r *http.Request) {
 
 	val, ok := s.requests.Load(reqID)
 	if !ok {
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]any{"events": []any{}, "done": true})
+		webJSON(w, http.StatusOK, map[string]any{"events": []any{}, "done": true})
 		return
 	}
 
@@ -152,34 +151,29 @@ func (s *webServer) handlePoll(w http.ResponseWriter, r *http.Request) {
 		s.requests.Delete(reqID)
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]any{
+	webJSON(w, http.StatusOK, map[string]any{
 		"events": newEvents,
 		"done":   isDone && after >= len(events),
 		"next":   len(events),
 	})
 }
 
-// ============================================================================
-// handleAbort — POST 中止请求
-// ============================================================================
-
 func (s *webServer) handleAbort(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "POST" {
-		http.Error(w, "POST required", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "POST required")
 		return
 	}
 
-	body, err := io.ReadAll(r.Body)
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 64*1024))
 	if err != nil {
-		webHTTPError(w, err, http.StatusBadRequest)
+		webJSONError(w, http.StatusBadRequest, webFriendlyError(err))
 		return
 	}
 	var req struct {
 		RequestID string `json:"request_id"`
 	}
 	if err := json.Unmarshal(body, &req); err != nil {
-		webHTTPError(w, err, http.StatusBadRequest)
+		webJSONError(w, http.StatusBadRequest, "invalid json")
 		return
 	}
 
@@ -201,8 +195,7 @@ func (s *webServer) handleAbort(w http.ResponseWriter, r *http.Request) {
 		pr.done.Store(true)
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
+	webJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }
 
 func (s *webServer) pauseGoalFromRequest(pr *pollRequest) map[string]any {
@@ -222,13 +215,13 @@ func (s *webServer) pauseGoalFromRequest(pr *pollRequest) map[string]any {
 
 func (s *webServer) handlePermission(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "POST" {
-		http.Error(w, "POST required", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "POST required")
 		return
 	}
 
-	body, err := io.ReadAll(r.Body)
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 64*1024))
 	if err != nil {
-		webHTTPError(w, err, http.StatusBadRequest)
+		webJSONError(w, http.StatusBadRequest, webFriendlyError(err))
 		return
 	}
 
@@ -238,13 +231,13 @@ func (s *webServer) handlePermission(w http.ResponseWriter, r *http.Request) {
 		Action       string `json:"action"`
 	}
 	if err := json.Unmarshal(body, &req); err != nil {
-		webHTTPError(w, err, http.StatusBadRequest)
+		webJSONError(w, http.StatusBadRequest, "invalid json")
 		return
 	}
 
 	val, ok := s.requests.Load(req.RequestID)
 	if !ok {
-		http.Error(w, "request not found", http.StatusNotFound)
+		webJSONError(w, http.StatusNotFound, "request not found")
 		return
 	}
 
@@ -258,16 +251,15 @@ func (s *webServer) handlePermission(w http.ResponseWriter, r *http.Request) {
 		cacheSession = true
 	case "deny":
 	default:
-		http.Error(w, "invalid permission action", http.StatusBadRequest)
+		webJSONError(w, http.StatusBadRequest, "invalid permission action")
 		return
 	}
 
 	pr := val.(*pollRequest)
 	if !pr.resolvePermission(req.PermissionID, decision, cacheSession) {
-		http.Error(w, "permission request not found", http.StatusNotFound)
+		webJSONError(w, http.StatusNotFound, "permission request not found")
 		return
 	}
 
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
+	webJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 }

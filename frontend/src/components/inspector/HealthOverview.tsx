@@ -3,6 +3,7 @@ import type { HealthCost, HealthData, HealthSummary, ReleaseSummary } from './he
 import { CompactMetric } from './healthCommon'
 import { gitDirtyCount } from './healthUtils'
 import { useTranslation } from '../../i18n'
+import { template } from '../../utils/template'
 
 export default function HealthOverview({
   summary,
@@ -69,6 +70,3 @@ export default function HealthOverview({
   )
 }
 
-function template(value: string, replacements: Record<string, string>) {
-  return Object.entries(replacements).reduce((text, [key, replacement]) => text.replace(`{${key}}`, replacement), value)
-}

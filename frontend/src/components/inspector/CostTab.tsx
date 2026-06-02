@@ -4,6 +4,7 @@ import { api } from '../../services/api'
 import { useSessionStore } from '../../store/sessionStore'
 import { useTranslation } from '../../i18n'
 import Skeleton from '../common/Skeleton'
+import { template } from '../../utils/template'
 
 interface CostData {
   session_cost: number; today_cost: number; month_cost: number
@@ -124,10 +125,6 @@ function formatSavingTip(value: string) {
       {after}
     </>
   )
-}
-
-function template(value: string, replacements: Record<string, string>) {
-  return Object.entries(replacements).reduce((text, [key, replacement]) => text.replace(`{${key}}`, replacement), value)
 }
 
 function formatPercent(value: number | undefined) {

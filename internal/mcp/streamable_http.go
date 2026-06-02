@@ -231,7 +231,7 @@ func (c *StreamableHTTPClient) doHTTPRequest(ctx context.Context, body []byte) (
 	}
 
 	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusAccepted {
-		errBody, _ := io.ReadAll(resp.Body)
+		errBody, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 		return nil, fmt.Errorf("HTTP %d: %s", resp.StatusCode, string(errBody))
 	}
 
@@ -241,7 +241,7 @@ func (c *StreamableHTTPClient) doHTTPRequest(ctx context.Context, body []byte) (
 	}
 
 	// JSON response
-	raw, err := io.ReadAll(resp.Body)
+	raw, err := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
 	if err != nil {
 		return nil, fmt.Errorf("读取响应失败: %w", err)
 	}

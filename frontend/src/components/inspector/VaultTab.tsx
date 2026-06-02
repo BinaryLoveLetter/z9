@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { Key, Shield } from 'lucide-react'
 import { api } from '../../services/api'
 import { useTranslation } from '../../i18n'
+import { template } from '../../utils/template'
 
 interface VaultEntry {
   provider: string
@@ -48,6 +49,3 @@ export default function VaultTab() {
   )
 }
 
-function template(value: string, replacements: Record<string, string>) {
-  return Object.entries(replacements).reduce((text, [key, replacement]) => text.replace(`{${key}}`, replacement), value)
-}

@@ -5,6 +5,7 @@ import { useWorkspaceStore } from '../store/workspaceStore'
 import { t } from '../i18n'
 import { showDialog } from '../components/common/AppDialog'
 import { showToast } from '../components/common/Toast'
+import { template } from '../utils/template'
 
 interface WorkspaceFileResponse {
   content?: string
@@ -92,8 +93,4 @@ export function useWorkspaceSave(afterSaved?: AfterSaved) {
       return false
     }
   }, [afterSaved])
-}
-
-function template(value: string, replacements: Record<string, string>) {
-  return Object.entries(replacements).reduce((text, [key, replacement]) => text.replace(`{${key}}`, replacement), value)
 }

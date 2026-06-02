@@ -40,7 +40,7 @@ func requestHasTriggerToken(r *http.Request) bool {
 
 func (s *webServer) handleTriggerWebhook(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	if triggerIntakeToken() == "" {

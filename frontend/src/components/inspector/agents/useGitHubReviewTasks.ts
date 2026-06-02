@@ -5,6 +5,7 @@ import { useChatStore } from '../../../store/chatStore'
 import { useSessionStore } from '../../../store/sessionStore'
 import { useTranslation } from '../../../i18n'
 import { createStreamEventHandler } from '../../chat/composer/streamEvents'
+import { template } from '../../../utils/template'
 
 export interface GitHubReviewTask {
   id: string
@@ -160,6 +161,3 @@ export function useGitHubReviewTasks() {
   }
 }
 
-function template(value: string, replacements: Record<string, string>) {
-  return Object.entries(replacements).reduce((text, [key, replacement]) => text.replace(`{${key}}`, replacement), value)
-}

@@ -232,9 +232,8 @@ func mimeTypeFromDataURL(dataURL string) string {
 }
 
 func (s *webServer) handleVisionAnalyze(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
 	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	var req struct {
@@ -243,14 +242,12 @@ func (s *webServer) handleVisionAnalyze(w http.ResponseWriter, r *http.Request) 
 		Detail string `json:"detail"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		w.WriteHeader(http.StatusBadRequest)
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "invalid request"})
+		webJSONError(w, http.StatusBadRequest, "invalid request")
 		return
 	}
 	url := strings.TrimSpace(req.URL)
 	if url == "" {
-		w.WriteHeader(http.StatusBadRequest)
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "url required"})
+		webJSONError(w, http.StatusBadRequest, "url required")
 		return
 	}
 
@@ -265,12 +262,10 @@ func (s *webServer) handleVisionAnalyze(w http.ResponseWriter, r *http.Request) 
 	ctx, cancel := context.WithTimeout(r.Context(), 45*time.Second)
 	defer cancel()
 	if result, err := browser.Execute(ctx, map[string]any{"action": "navigate", "url": url}, types.ToolContext{}); err != nil {
-		w.WriteHeader(http.StatusInternalServerError)
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": webFriendlyError(err)})
+		webJSONError(w, http.StatusInternalServerError, webFriendlyError(err))
 		return
 	} else if result.IsError {
-		w.WriteHeader(http.StatusBadGateway)
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": webFriendlyErrorString(result.Error)})
+		webJSONError(w, http.StatusBadGateway, webFriendlyErrorString(result.Error))
 		return
 	}
 	result, err := browser.Execute(ctx, map[string]any{
@@ -279,20 +274,18 @@ func (s *webServer) handleVisionAnalyze(w http.ResponseWriter, r *http.Request) 
 		"detail": req.Detail,
 	}, types.ToolContext{})
 	if err != nil {
-		w.WriteHeader(http.StatusInternalServerError)
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": webFriendlyError(err)})
+		webJSONError(w, http.StatusInternalServerError, webFriendlyError(err))
 		return
 	}
 	if result.IsError {
-		w.WriteHeader(http.StatusBadGateway)
-		json.NewEncoder(w).Encode(map[string]any{
+		webJSON(w, http.StatusBadGateway, map[string]any{
 			"ok":     false,
 			"error":  webFriendlyErrorString(result.Error),
 			"images": result.Images,
 		})
 		return
 	}
-	json.NewEncoder(w).Encode(map[string]any{
+	webJSON(w, http.StatusOK, map[string]any{
 		"ok":           true,
 		"content":      result.Content,
 		"vision":       result.Vision,

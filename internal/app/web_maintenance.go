@@ -9,10 +9,8 @@ import (
 )
 
 func (s *webServer) handleMaintenance(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
 	if s == nil || s.app == nil || s.app.DB == nil {
-		w.WriteHeader(http.StatusServiceUnavailable)
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "db not available"})
+		webJSONError(w, http.StatusServiceUnavailable, "db not available")
 		return
 	}
 	switch r.Method {
@@ -55,7 +53,7 @@ func (s *webServer) handleMaintenance(w http.ResponseWriter, r *http.Request) {
 		}
 		webJSON(w, http.StatusOK, map[string]any{"ok": true, "mode": "run", "summary": summary})
 	default:
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 	}
 }
 

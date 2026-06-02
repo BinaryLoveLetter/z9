@@ -39,16 +39,15 @@ type webReleaseRunnerFactory func(workingDir string, smokeBaseURL string, timeou
 var webReleaseJobCounter atomic.Int64
 
 func (s *webServer) handleReleaseChecklist(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
 	switch r.Method {
 	case http.MethodGet:
 		if jobID := strings.TrimSpace(r.URL.Query().Get("job_id")); jobID != "" {
 			job := s.releaseJobSnapshot(jobID)
 			if job == nil {
-				http.Error(w, "release job not found", http.StatusNotFound)
+				webJSONError(w, http.StatusNotFound, "release job not found")
 				return
 			}
-			json.NewEncoder(w).Encode(map[string]any{
+			webJSON(w, http.StatusOK, map[string]any{
 				"job":       job,
 				"job_id":    job.ID,
 				"status":    job.Status,
@@ -60,7 +59,7 @@ func (s *webServer) handleReleaseChecklist(w http.ResponseWriter, r *http.Reques
 			return
 		}
 		checklist := release.DefaultChecklist()
-		json.NewEncoder(w).Encode(map[string]any{
+		webJSON(w, http.StatusOK, map[string]any{
 			"checklist": checklist,
 			"preflight": s.releasePreflightSummary(r.Context(), checklist),
 		})
@@ -72,7 +71,7 @@ func (s *webServer) handleReleaseChecklist(w http.ResponseWriter, r *http.Reques
 		}
 		defs := release.DefaultDefinitions()
 		if unknown := unknownReleaseCheckIDs(defs, req.IDs); len(unknown) > 0 {
-			http.Error(w, "unknown release check id: "+unknown[0], http.StatusBadRequest)
+			webJSONError(w, http.StatusBadRequest, "unknown release check id: "+unknown[0])
 			return
 		}
 		workingDir, err := s.releaseWorkingDir()
@@ -83,7 +82,7 @@ func (s *webServer) handleReleaseChecklist(w http.ResponseWriter, r *http.Reques
 		runner := s.createReleaseRunner(r, workingDir, requestBaseURL(r), 10*time.Minute)
 		if req.Async {
 			job := s.startReleaseJob(runner, defs, req.IDs)
-			json.NewEncoder(w).Encode(map[string]any{
+			webJSON(w, http.StatusOK, map[string]any{
 				"job":       job,
 				"job_id":    job.ID,
 				"status":    job.Status,
@@ -94,13 +93,13 @@ func (s *webServer) handleReleaseChecklist(w http.ResponseWriter, r *http.Reques
 			return
 		}
 		checklist := runner.Run(r.Context(), defs, req.IDs...)
-		json.NewEncoder(w).Encode(map[string]any{
+		webJSON(w, http.StatusOK, map[string]any{
 			"checklist": checklist,
 			"counts":    checklist.Counts(),
 			"preflight": s.releasePreflightSummary(r.Context(), checklist),
 		})
 	default:
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 	}
 }
 

@@ -5,6 +5,8 @@ import (
 	"os/exec"
 	"strings"
 	"time"
+
+	"github.com/alaric-ai/alaric/internal/vault"
 )
 
 func webGitSummaryFor(workingDir string) webGitSummary {
@@ -24,7 +26,7 @@ func webGitSummaryForContext(ctx context.Context, workingDir string) webGitSumma
 		if fallback, fallbackErr := runGitSummaryCommandContext(ctx, workingDir, "symbolic-ref", "--short", "HEAD"); fallbackErr == nil {
 			branch = fallback
 		} else {
-			out.Error = err.Error()
+			out.Error = vault.ScrubSecrets(err.Error())
 		}
 	}
 	out.Branch = strings.TrimSpace(branch)
@@ -43,7 +45,7 @@ func webGitSummaryForContext(ctx context.Context, workingDir string) webGitSumma
 		}
 		finalizeWebGitSummary(&out)
 	} else {
-		out.Error = err.Error()
+		out.Error = vault.ScrubSecrets(err.Error())
 		return out
 	}
 	if commit, err := runGitSummaryCommandContext(ctx, workingDir, "log", "-1", "--pretty=format:%h%x00%s"); err == nil {

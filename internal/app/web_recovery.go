@@ -12,6 +12,7 @@ import (
 
 	"github.com/alaric-ai/alaric/internal/commands"
 	"github.com/alaric-ai/alaric/internal/config"
+	"github.com/alaric-ai/alaric/internal/safego"
 	"github.com/alaric-ai/alaric/internal/types"
 )
 
@@ -46,7 +47,7 @@ func startWebRuntimeState(ctx context.Context, cfg *config.Config) func() {
 	writeWebRuntimeState(path, state)
 
 	done := make(chan struct{})
-	go func() {
+	safego.Go("web.runtime_state_ticker", func() {
 		ticker := time.NewTicker(30 * time.Second)
 		defer ticker.Stop()
 		for {
@@ -60,7 +61,7 @@ func startWebRuntimeState(ctx context.Context, cfg *config.Config) func() {
 				return
 			}
 		}
-	}()
+	})
 
 	return func() {
 		close(done)

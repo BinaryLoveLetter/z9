@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback } from 'react'
 import { Clock, Plus, Trash2, ToggleLeft, ToggleRight, AlertCircle } from 'lucide-react'
 import { api } from '../../services/api'
 import { useTranslation, type TranslationKey } from '../../i18n'
+import { template } from '../../utils/template'
 
 interface Automation {
   id: string
@@ -166,6 +167,3 @@ export default function AutomationTab() {
   )
 }
 
-function template(value: string, replacements: Record<string, string>) {
-  return Object.entries(replacements).reduce((text, [key, replacement]) => text.replace(`{${key}}`, replacement), value)
-}

@@ -19,8 +19,6 @@ import (
 // POST /api/mcp/toggle  — enable/disable a server
 // GET  /api/mcp/list    — list configured servers
 func (s *webServer) handleMCPManage(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-
 	if s.app == nil || s.app.Config == nil {
 		webJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "app not available"})
 		return
@@ -30,31 +28,31 @@ func (s *webServer) handleMCPManage(w http.ResponseWriter, r *http.Request) {
 	switch path {
 	case "/list":
 		if r.Method != http.MethodGet {
-			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 			return
 		}
 		s.handleMCPList(w, r)
 	case "/add":
 		if r.Method != http.MethodPost {
-			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 			return
 		}
 		s.handleMCPAdd(w, r)
 	case "/update":
 		if r.Method != http.MethodPost {
-			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 			return
 		}
 		s.handleMCPUpdate(w, r)
 	case "/remove":
 		if r.Method != http.MethodPost {
-			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 			return
 		}
 		s.handleMCPRemove(w, r)
 	case "/toggle":
 		if r.Method != http.MethodPost {
-			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 			return
 		}
 		s.handleMCPToggle(w, r)

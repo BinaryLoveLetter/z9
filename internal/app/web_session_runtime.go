@@ -36,7 +36,10 @@ func (s *webServer) getSession(id string) *webSession {
 			ws.messages = append([]types.Message(nil), messages...)
 		}
 	}
-	s.sessions.Store(id, ws)
+	// 使用 LoadOrStore 保证原子性，避免并发创建导致数据丢失
+	if actual, loaded := s.sessions.LoadOrStore(id, ws); loaded {
+		return actual.(*webSession)
+	}
 	return ws
 }
 

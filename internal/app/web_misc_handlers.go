@@ -11,23 +11,21 @@ import (
 )
 
 func (s *webServer) handleUsage(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
 	if r.Method != http.MethodGet {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	sessionID := r.URL.Query().Get("session_id")
 	if sessionID == "" {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "session_id required"})
+		webJSONError(w, http.StatusBadRequest, "session_id required")
 		return
 	}
 	if s == nil || s.app == nil || s.app.DB == nil {
-		w.WriteHeader(http.StatusServiceUnavailable)
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "db not available"})
+		webJSONError(w, http.StatusServiceUnavailable, "db not available")
 		return
 	}
 	sessionUsage, todayUsage, monthUsage := s.app.DB.GetUsageSummary(sessionID)
-	json.NewEncoder(w).Encode(map[string]any{
+	webJSON(w, http.StatusOK, map[string]any{
 		"session_cost":          sessionUsage.Cost,
 		"today_cost":            todayUsage.Cost,
 		"month_cost":            monthUsage.Cost,
@@ -45,9 +43,8 @@ func (s *webServer) handleUsage(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *webServer) handleSessionTitle(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
 	if r.Method != http.MethodPost {
-		http.Error(w, "POST required", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "POST required")
 		return
 	}
 	var req struct {
@@ -55,25 +52,23 @@ func (s *webServer) handleSessionTitle(w http.ResponseWriter, r *http.Request) {
 		Title     string `json:"title"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.SessionID == "" || req.Title == "" {
-		json.NewEncoder(w).Encode(map[string]any{"error": "session_id and title required"})
+		webJSON(w, http.StatusBadRequest, map[string]any{"error": "session_id and title required"})
 		return
 	}
 	if s == nil || s.app == nil || s.app.DB == nil {
-		w.WriteHeader(http.StatusServiceUnavailable)
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "db not available"})
+		webJSONError(w, http.StatusServiceUnavailable, "db not available")
 		return
 	}
 	if err := s.app.DB.SetSessionTitle(req.SessionID, req.Title); err != nil {
 		webJSON(w, http.StatusOK, map[string]any{"error": webFriendlyError(err)})
 		return
 	}
-	json.NewEncoder(w).Encode(map[string]any{"ok": true})
+	webJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
 func (s *webServer) handleSessionModel(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
 	if r.Method != http.MethodPost {
-		http.Error(w, "POST required", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "POST required")
 		return
 	}
 	var req struct {
@@ -81,35 +76,31 @@ func (s *webServer) handleSessionModel(w http.ResponseWriter, r *http.Request) {
 		ModelID   string `json:"model_id"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.SessionID == "" {
-		json.NewEncoder(w).Encode(map[string]any{"error": "session_id required"})
+		webJSON(w, http.StatusBadRequest, map[string]any{"error": "session_id required"})
 		return
 	}
 	if s == nil || s.app == nil || s.app.DB == nil {
-		w.WriteHeader(http.StatusServiceUnavailable)
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "db not available"})
+		webJSONError(w, http.StatusServiceUnavailable, "db not available")
 		return
 	}
 	if err := s.app.DB.SetSessionModel(req.SessionID, req.ModelID); err != nil {
 		webJSON(w, http.StatusOK, map[string]any{"error": webFriendlyError(err)})
 		return
 	}
-	json.NewEncoder(w).Encode(map[string]any{"ok": true})
+	webJSON(w, http.StatusOK, map[string]any{"ok": true})
 }
 
 // handleSettings serves GET (read) and POST (update) for web settings.
 // The AI can also modify the underlying file with its edit tool.
 func (s *webServer) handleSettings(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
 	if s == nil || s.settings == nil {
-		w.WriteHeader(http.StatusServiceUnavailable)
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "settings not available"})
+		webJSONError(w, http.StatusServiceUnavailable, "settings not available")
 		return
 	}
 	switch r.Method {
 	case "GET":
-		// Reload from disk in case AI edited the file
 		s.settings.Reload()
-		json.NewEncoder(w).Encode(s.settings.Snapshot())
+		webJSON(w, http.StatusOK, s.settings.Snapshot())
 	case "POST":
 		var raw map[string]any
 		if err := json.NewDecoder(r.Body).Decode(&raw); err != nil {
@@ -176,26 +167,23 @@ func (s *webServer) handleSettings(w http.ResponseWriter, r *http.Request) {
 		s.settings.mu.Unlock()
 
 		if err := s.settings.Save(); err != nil {
-			w.WriteHeader(http.StatusInternalServerError)
-			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": webFriendlyError(err)})
+			webJSONError(w, http.StatusInternalServerError, webFriendlyError(err))
 			return
 		}
 		syncApprovalMode(s, s.settings.ApprovalMode)
-		json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
+		webJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	default:
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 	}
 }
 
 func (s *webServer) handleChronicle(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
 	if r.Method != http.MethodGet {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	if s == nil || s.app == nil || s.app.DB == nil {
-		w.WriteHeader(http.StatusServiceUnavailable)
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "db not available"})
+		webJSONError(w, http.StatusServiceUnavailable, "db not available")
 		return
 	}
 	cat := r.URL.Query().Get("category")
@@ -203,19 +191,17 @@ func (s *webServer) handleChronicle(w http.ResponseWriter, r *http.Request) {
 	if results == nil {
 		results = []map[string]any{}
 	}
-	json.NewEncoder(w).Encode(map[string]any{"entries": results})
+	webJSON(w, http.StatusOK, map[string]any{"entries": results})
 }
 
 // handleChronicleGenerate generates a grouped project memory entry from recent session messages.
 func (s *webServer) handleChronicleGenerate(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "POST" {
-		http.Error(w, "POST required", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "POST required")
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
 	if s == nil || s.app == nil || s.app.DB == nil {
-		w.WriteHeader(http.StatusServiceUnavailable)
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "db not available"})
+		webJSONError(w, http.StatusServiceUnavailable, "db not available")
 		return
 	}
 
@@ -230,7 +216,7 @@ func (s *webServer) handleChronicleGenerate(w http.ResponseWriter, r *http.Reque
 		}
 	}
 
-	json.NewEncoder(w).Encode(map[string]any{
+	webJSON(w, http.StatusOK, map[string]any{
 		"ok":      true,
 		"written": written,
 		"group":   group,
@@ -295,43 +281,39 @@ func inferGeneratedMemoryTarget(summary string) (string, string) {
 }
 
 func (s *webServer) handleSearch(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
 	if r.Method != http.MethodGet {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	q := r.URL.Query().Get("q")
 	if q == "" {
-		json.NewEncoder(w).Encode(map[string]any{"results": []any{}})
+		webJSON(w, http.StatusOK, map[string]any{"results": []any{}})
 		return
 	}
 	if s == nil || s.app == nil || s.app.DB == nil {
-		w.WriteHeader(http.StatusServiceUnavailable)
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "db not available"})
+		webJSONError(w, http.StatusServiceUnavailable, "db not available")
 		return
 	}
 	results, _ := s.app.DB.SearchMessages(q, 10)
 	if results == nil {
 		results = make([]db.SearchResult, 0)
 	}
-	json.NewEncoder(w).Encode(map[string]any{"results": results})
+	webJSON(w, http.StatusOK, map[string]any{"results": results})
 }
 
 func (s *webServer) handleGitDiff(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
 	if r.Method != http.MethodGet {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 
-	// If a specific file is requested, return its unified diff
 	source := r.URL.Query().Get("source")
 	file := r.URL.Query().Get("file")
 	path := r.URL.Query().Get("path")
 	if file == "" && path == "" {
 		if source == "worktree" || source == "staged" || source == "untracked" || source == "all" {
 			files := s.listGitChangedFiles(source)
-			json.NewEncoder(w).Encode(map[string]any{"ok": true, "files": files})
+			webJSON(w, http.StatusOK, map[string]any{"ok": true, "files": files})
 			return
 		}
 	}
@@ -339,13 +321,11 @@ func (s *webServer) handleGitDiff(w http.ResponseWriter, r *http.Request) {
 		root := s.webWorkingDir()
 		_, rel, err := safeWorkspaceRelPath(root, file)
 		if err != nil {
-			w.WriteHeader(http.StatusBadRequest)
-			json.NewEncoder(w).Encode(webGitDiffResponse{Path: rel, Lines: []webPermissionDiffLine{}, Error: webFriendlyError(err)})
+			webJSON(w, http.StatusBadRequest, webGitDiffResponse{Path: rel, Lines: []webPermissionDiffLine{}, Error: webFriendlyError(err)})
 			return
 		}
 		if webWorkspaceSkipRel(rel) {
-			w.WriteHeader(http.StatusForbidden)
-			json.NewEncoder(w).Encode(webGitDiffResponse{Path: rel, Lines: []webPermissionDiffLine{}, Error: "file is blocked from Web diff preview"})
+			webJSON(w, http.StatusForbidden, webGitDiffResponse{Path: rel, Lines: []webPermissionDiffLine{}, Error: "file is blocked from Web diff preview"})
 			return
 		}
 		cmd := exec.Command("git", "-C", root, "diff", "HEAD", "--", rel)
@@ -359,24 +339,21 @@ func (s *webServer) handleGitDiff(w http.ResponseWriter, r *http.Request) {
 	_, rel, err := safeWorkspaceRelPath(root, r.URL.Query().Get("path"))
 	out := webGitDiffResponse{Path: rel, Lines: []webPermissionDiffLine{}}
 	if err != nil {
-		w.WriteHeader(http.StatusBadRequest)
 		out.Error = webFriendlyError(err)
-		json.NewEncoder(w).Encode(out)
+		webJSON(w, http.StatusBadRequest, out)
 		return
 	}
 	if webWorkspaceSkipRel(rel) {
-		w.WriteHeader(http.StatusForbidden)
 		out.Error = "file is blocked from Web diff preview"
-		json.NewEncoder(w).Encode(out)
+		webJSON(w, http.StatusForbidden, out)
 		return
 	}
 	out.Sources = webGitDiffSourcesFor(root, rel)
 	out.Compare = webGitDiffCompareFor(out.Sources)
 	diff, source, err := webGitDiffFor(root, rel, r.URL.Query().Get("source"))
 	if err != nil {
-		w.WriteHeader(http.StatusBadRequest)
 		out.Error = webFriendlyError(err)
-		json.NewEncoder(w).Encode(out)
+		webJSON(w, http.StatusBadRequest, out)
 		return
 	}
 	text, redacted := webSafeContent(diff)
@@ -390,5 +367,5 @@ func (s *webServer) handleGitDiff(w http.ResponseWriter, r *http.Request) {
 	out.Removed = removed
 	out.Truncated = truncated
 	out.Redacted = redacted
-	json.NewEncoder(w).Encode(out)
+	webJSON(w, http.StatusOK, out)
 }

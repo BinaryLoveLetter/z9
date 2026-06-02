@@ -47,5 +47,5 @@ func webJSONError(w http.ResponseWriter, status int, errMsg string) {
 }
 
 func webHTTPError(w http.ResponseWriter, err error, status int) {
-	http.Error(w, webFriendlyError(err), status)
+	webJSONError(w, status, webFriendlyError(err))
 }

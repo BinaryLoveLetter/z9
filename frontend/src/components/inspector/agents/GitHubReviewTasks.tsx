@@ -1,5 +1,6 @@
 import { GitPullRequest, Loader2, Play, RefreshCw } from 'lucide-react'
 import { useTranslation } from '../../../i18n'
+import { template } from '../../../utils/template'
 import type { GitHubReviewTask } from './useGitHubReviewTasks'
 
 interface GitHubReviewTasksProps {
@@ -116,6 +117,3 @@ export default function GitHubReviewTasks({
   )
 }
 
-function template(value: string, replacements: Record<string, string>) {
-  return Object.entries(replacements).reduce((text, [key, replacement]) => text.replace(`{${key}}`, replacement), value)
-}

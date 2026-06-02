@@ -194,7 +194,7 @@ func isNetworkError(errMsg string) bool {
 	return false
 }
 
-var httpStatusInErrorRE = regexp.MustCompile(`(?:API\s*(?:错误|error))\s*\((\d{3})\)`)
+var httpStatusInErrorRE = regexp.MustCompile(`(?i)API\s*(?:错误|error)\s*\((\d{3})\)`)
 
 func extractHTTPStatusFromError(errMsg string) int {
 	m := httpStatusInErrorRE.FindStringSubmatch(errMsg)

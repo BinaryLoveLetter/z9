@@ -20,6 +20,7 @@ import (
 	"github.com/alaric-ai/alaric/internal/automation"
 	alaricgit "github.com/alaric-ai/alaric/internal/git"
 	"github.com/alaric-ai/alaric/internal/types"
+	"github.com/alaric-ai/alaric/internal/vault"
 )
 
 // ============================================================================
@@ -61,24 +62,23 @@ func (s *webServer) phaseWorkingDir() (string, bool) {
 // ============================================================================
 
 func (s *webServer) handleAgentArtifact(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
 	if r.Method != http.MethodGet {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	sessionID := strings.TrimSpace(r.URL.Query().Get("session_id"))
 	threadID := strings.TrimSpace(r.URL.Query().Get("thread_id"))
 	if sessionID == "" {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "session_id required"})
+		webJSONError(w, http.StatusBadRequest, "session_id required")
 		return
 	}
 	if s.app == nil || s.app.DB == nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "db not available"})
+		webJSONError(w, http.StatusServiceUnavailable, "db not available")
 		return
 	}
 	events, err := s.app.DB.ListSessionEvents(sessionID, types.SessionEventFilter{Limit: 200})
 	if err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": webFriendlyError(err)})
+		webJSONError(w, http.StatusInternalServerError, webFriendlyError(err))
 		return
 	}
 	var artifacts []*agent.RunArtifact
@@ -98,7 +98,7 @@ func (s *webServer) handleAgentArtifact(w http.ResponseWriter, r *http.Request) 
 	if artifacts == nil {
 		artifacts = []*agent.RunArtifact{}
 	}
-	json.NewEncoder(w).Encode(map[string]any{
+	webJSON(w, http.StatusOK, map[string]any{
 		"ok":        true,
 		"artifacts": artifacts,
 		"count":     len(artifacts),
@@ -110,40 +110,38 @@ func (s *webServer) handleAgentArtifact(w http.ResponseWriter, r *http.Request) 
 // ============================================================================
 
 func (s *webServer) handleReviewDiff(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
 	if r.Method != http.MethodGet {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	sessionID := strings.TrimSpace(r.URL.Query().Get("session_id"))
 	threadID := strings.TrimSpace(r.URL.Query().Get("thread_id"))
 	fileName := strings.TrimSpace(r.URL.Query().Get("file"))
 	if sessionID == "" || threadID == "" || fileName == "" {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "session_id, thread_id, file required"})
+		webJSONError(w, http.StatusBadRequest, "session_id, thread_id, file required")
 		return
 	}
 	if s == nil || s.app == nil || s.app.DB == nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "db not available"})
+		webJSONError(w, http.StatusServiceUnavailable, "db not available")
 		return
 	}
 	workingDir, ok := s.phaseWorkingDir()
 	if !ok {
-		w.WriteHeader(http.StatusServiceUnavailable)
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "working directory not configured"})
+		webJSONError(w, http.StatusServiceUnavailable, "working directory not configured")
 		return
 	}
 	art, err := findArtifactByThread(s, sessionID, threadID)
 	if err != nil || art.Worktree == "" {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "artifact or worktree not found"})
+		webJSONError(w, http.StatusNotFound, "artifact or worktree not found")
 		return
 	}
 	pair, err := webReviewLoadFilePair(workingDir, art.Worktree, fileName)
 	if err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": webFriendlyError(err)})
+		webJSONError(w, http.StatusInternalServerError, webFriendlyError(err))
 		return
 	}
 	if pair.PreviewBlocked != "" {
-		json.NewEncoder(w).Encode(map[string]any{
+		webJSON(w, http.StatusOK, map[string]any{
 			"ok":             true,
 			"file":           pair.Rel,
 			"previewable":    false,
@@ -153,7 +151,7 @@ func (s *webServer) handleReviewDiff(w http.ResponseWriter, r *http.Request) {
 		})
 		return
 	}
-	json.NewEncoder(w).Encode(map[string]any{
+	webJSON(w, http.StatusOK, map[string]any{
 		"ok":          true,
 		"file":        pair.Rel,
 		"original":    pair.Original.Content,
@@ -165,9 +163,8 @@ func (s *webServer) handleReviewDiff(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *webServer) handleReviewApply(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
 	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	type reqBody struct {
@@ -177,26 +174,25 @@ func (s *webServer) handleReviewApply(w http.ResponseWriter, r *http.Request) {
 	}
 	var body reqBody
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "invalid json"})
+		webJSONError(w, http.StatusBadRequest, "invalid json")
 		return
 	}
 	if body.SessionID == "" || body.ThreadID == "" {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "session_id, thread_id required"})
+		webJSONError(w, http.StatusBadRequest, "session_id, thread_id required")
 		return
 	}
 	if s == nil || s.app == nil || s.app.DB == nil || s.app.WorktreeManager == nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "app not available"})
+		webJSONError(w, http.StatusServiceUnavailable, "app not available")
 		return
 	}
 	workingDir, ok := s.phaseWorkingDir()
 	if !ok {
-		w.WriteHeader(http.StatusServiceUnavailable)
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "working directory not configured"})
+		webJSONError(w, http.StatusServiceUnavailable, "working directory not configured")
 		return
 	}
 	art, err := findArtifactByThread(s, body.SessionID, body.ThreadID)
 	if err != nil || art.Worktree == "" {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "artifact or worktree not found"})
+		webJSONError(w, http.StatusNotFound, "artifact or worktree not found")
 		return
 	}
 
@@ -205,17 +201,16 @@ func (s *webServer) handleReviewApply(w http.ResponseWriter, r *http.Request) {
 		filesToApply = body.Files
 	}
 	if len(filesToApply) == 0 {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "no files to apply"})
+		webJSONError(w, http.StatusBadRequest, "no files to apply")
 		return
 	}
 	safeFiles, skippedFiles, err := webReviewSafeFilesForApply(workingDir, art.Worktree, filesToApply)
 	if err != nil {
-		w.WriteHeader(http.StatusBadRequest)
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "invalid file path"})
+		webJSONError(w, http.StatusBadRequest, "invalid file path")
 		return
 	}
 	if len(skippedFiles) > 0 {
-		json.NewEncoder(w).Encode(map[string]any{
+		webJSON(w, http.StatusOK, map[string]any{
 			"ok":            false,
 			"error":         "包含二进制、大文件或敏感文件，请先在本地处理后再采纳",
 			"skipped_files": skippedFiles,
@@ -224,39 +219,36 @@ func (s *webServer) handleReviewApply(w http.ResponseWriter, r *http.Request) {
 	}
 	diff, err := webReviewDiffForFiles(workingDir, art.Worktree, safeFiles)
 	if err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": webFriendlyError(err)})
+		webJSONError(w, http.StatusInternalServerError, webFriendlyError(err))
 		return
 	}
 	if strings.TrimSpace(diff) == "" {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "no safe text diff to apply"})
+		webJSONError(w, http.StatusBadRequest, "no safe text diff to apply")
 		return
 	}
 	cmd := exec.Command("git", "apply")
 	cmd.Dir = workingDir
 	cmd.Stdin = strings.NewReader(diff)
 	if out, err := cmd.CombinedOutput(); err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": fmt.Sprintf("apply failed: %v — %s", err, string(out))})
+		webJSONError(w, http.StatusInternalServerError, "apply failed: "+webFriendlyError(err)+" — "+vault.ScrubSecrets(string(out)))
 		return
 	}
-	// Auto-stage applied files for PR commit
 	for _, f := range safeFiles {
 		_, rel, pathErr := safeWorkspaceRelPath(workingDir, f)
 		if pathErr != nil {
-			w.WriteHeader(http.StatusBadRequest)
-			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "invalid file path"})
+			webJSONError(w, http.StatusBadRequest, "invalid file path")
 			return
 		}
 		if out, err := exec.Command("git", "-C", workingDir, "add", "--", rel).CombinedOutput(); err != nil {
-			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": fmt.Sprintf("stage failed: %v - %s", err, string(out))})
+			webJSONError(w, http.StatusInternalServerError, "stage failed: "+webFriendlyError(err)+" - "+vault.ScrubSecrets(string(out)))
 			return
 		}
 	}
-	// Cleanup worktree
 	if err := s.app.WorktreeManager.Remove(art.Worktree); err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": webFriendlyError(err)})
+		webJSONError(w, http.StatusInternalServerError, webFriendlyError(err))
 		return
 	}
-	json.NewEncoder(w).Encode(map[string]any{
+	webJSON(w, http.StatusOK, map[string]any{
 		"ok":               true,
 		"applied":          len(safeFiles),
 		"worktree_removed": true,
@@ -264,9 +256,8 @@ func (s *webServer) handleReviewApply(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *webServer) handleReviewDiscard(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
 	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	type reqBody struct {
@@ -275,23 +266,23 @@ func (s *webServer) handleReviewDiscard(w http.ResponseWriter, r *http.Request) 
 	}
 	var body reqBody
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "invalid json"})
+		webJSONError(w, http.StatusBadRequest, "invalid json")
 		return
 	}
 	if s == nil || s.app == nil || s.app.DB == nil || s.app.WorktreeManager == nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "app not available"})
+		webJSONError(w, http.StatusServiceUnavailable, "app not available")
 		return
 	}
 	art, err := findArtifactByThread(s, body.SessionID, body.ThreadID)
 	if err != nil || art.Worktree == "" {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "artifact or worktree not found"})
+		webJSONError(w, http.StatusNotFound, "artifact or worktree not found")
 		return
 	}
 	if err := s.app.WorktreeManager.Remove(art.Worktree); err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": webFriendlyError(err)})
+		webJSONError(w, http.StatusInternalServerError, webFriendlyError(err))
 		return
 	}
-	json.NewEncoder(w).Encode(map[string]any{"ok": true, "discarded": true})
+	webJSON(w, http.StatusOK, map[string]any{"ok": true, "discarded": true})
 }
 
 // ============================================================================
@@ -299,55 +290,49 @@ func (s *webServer) handleReviewDiscard(w http.ResponseWriter, r *http.Request) 
 // ============================================================================
 
 func (s *webServer) handleGitStatus(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
 	if r.Method != http.MethodGet {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	workingDir, ok := s.phaseWorkingDir()
 	if !ok {
-		w.WriteHeader(http.StatusServiceUnavailable)
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "app not available"})
+		webJSONError(w, http.StatusServiceUnavailable, "app not available")
 		return
 	}
 	status, err := alaricgit.GetStatus(workingDir)
 	if err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": webFriendlyError(err)})
+		webJSONError(w, http.StatusInternalServerError, webFriendlyError(err))
 		return
 	}
-	json.NewEncoder(w).Encode(map[string]any{"ok": true, "branch": status.Branch, "ahead": status.Ahead, "behind": status.Behind, "dirty": status.Dirty})
+	webJSON(w, http.StatusOK, map[string]any{"ok": true, "branch": status.Branch, "ahead": status.Ahead, "behind": status.Behind, "dirty": status.Dirty})
 }
 
 func (s *webServer) handleGitBranches(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
 	if r.Method != http.MethodGet {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	workingDir, ok := s.phaseWorkingDir()
 	if !ok {
-		w.WriteHeader(http.StatusServiceUnavailable)
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "app not available"})
+		webJSONError(w, http.StatusServiceUnavailable, "app not available")
 		return
 	}
 	branches, err := alaricgit.ListBranches(workingDir)
 	if err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": webFriendlyError(err)})
+		webJSONError(w, http.StatusInternalServerError, webFriendlyError(err))
 		return
 	}
-	json.NewEncoder(w).Encode(map[string]any{"ok": true, "branches": branches})
+	webJSON(w, http.StatusOK, map[string]any{"ok": true, "branches": branches})
 }
 
 func (s *webServer) handleGitLog(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
 	if r.Method != http.MethodGet {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	workingDir, ok := s.phaseWorkingDir()
 	if !ok {
-		w.WriteHeader(http.StatusServiceUnavailable)
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "app not available"})
+		webJSONError(w, http.StatusServiceUnavailable, "app not available")
 		return
 	}
 	limit := 20
@@ -356,16 +341,15 @@ func (s *webServer) handleGitLog(w http.ResponseWriter, r *http.Request) {
 	}
 	commits, err := alaricgit.GetRecentLog(workingDir, limit)
 	if err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": webFriendlyError(err)})
+		webJSONError(w, http.StatusInternalServerError, webFriendlyError(err))
 		return
 	}
-	json.NewEncoder(w).Encode(map[string]any{"ok": true, "commits": commits})
+	webJSON(w, http.StatusOK, map[string]any{"ok": true, "commits": commits})
 }
 
 func (s *webServer) handleGitBranch(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
 	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	var body struct {
@@ -373,17 +357,16 @@ func (s *webServer) handleGitBranch(w http.ResponseWriter, r *http.Request) {
 		Action string `json:"action"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "invalid json"})
+		webJSONError(w, http.StatusBadRequest, "invalid json")
 		return
 	}
 	if body.Name == "" {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "branch name required"})
+		webJSONError(w, http.StatusBadRequest, "branch name required")
 		return
 	}
 	workingDir, ok := s.phaseWorkingDir()
 	if !ok {
-		w.WriteHeader(http.StatusServiceUnavailable)
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "app not available"})
+		webJSONError(w, http.StatusServiceUnavailable, "app not available")
 		return
 	}
 
@@ -396,21 +379,20 @@ func (s *webServer) handleGitBranch(w http.ResponseWriter, r *http.Request) {
 	case "delete":
 		err = alaricgit.DeleteBranch(workingDir, body.Name)
 	default:
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "unknown action: " + body.Action})
+		webJSONError(w, http.StatusBadRequest, "unknown action: "+body.Action)
 		return
 	}
 
 	if err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": webFriendlyError(err)})
+		webJSONError(w, http.StatusInternalServerError, webFriendlyError(err))
 		return
 	}
-	json.NewEncoder(w).Encode(map[string]any{"ok": true, "branch": body.Name})
+	webJSON(w, http.StatusOK, map[string]any{"ok": true, "branch": body.Name})
 }
 
 func (s *webServer) handleGitCommit(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
 	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	var body struct {
@@ -418,128 +400,115 @@ func (s *webServer) handleGitCommit(w http.ResponseWriter, r *http.Request) {
 		AutoStage bool   `json:"auto_stage,omitempty"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "invalid json"})
+		webJSONError(w, http.StatusBadRequest, "invalid json")
 		return
 	}
 	if body.Message == "" {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "commit message required"})
+		webJSONError(w, http.StatusBadRequest, "commit message required")
 		return
 	}
 	workingDir, ok := s.phaseWorkingDir()
 	if !ok {
-		w.WriteHeader(http.StatusServiceUnavailable)
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "app not available"})
+		webJSONError(w, http.StatusServiceUnavailable, "app not available")
 		return
 	}
 
-	// Auto-stage all changes if requested
 	if body.AutoStage {
 		if err := alaricgit.StageAll(workingDir); err != nil {
-			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": webFriendlyError(err)})
+			webJSONError(w, http.StatusInternalServerError, webFriendlyError(err))
 			return
 		}
 	}
 
 	if err := alaricgit.Commit(workingDir, body.Message); err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": webFriendlyError(err)})
+		webJSONError(w, http.StatusInternalServerError, webFriendlyError(err))
 		return
 	}
 	branch, _ := alaricgit.CurrentBranch(workingDir)
-	json.NewEncoder(w).Encode(map[string]any{"ok": true, "branch": branch})
+	webJSON(w, http.StatusOK, map[string]any{"ok": true, "branch": branch})
 }
 
 func (s *webServer) handleGitPush(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
 	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	workingDir, ok := s.phaseWorkingDir()
 	if !ok {
-		w.WriteHeader(http.StatusServiceUnavailable)
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "app not available"})
+		webJSONError(w, http.StatusServiceUnavailable, "app not available")
 		return
 	}
 	if err := alaricgit.Push(workingDir, ""); err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": webFriendlyError(err)})
+		webJSONError(w, http.StatusInternalServerError, webFriendlyError(err))
 		return
 	}
 	branch, _ := alaricgit.CurrentBranch(workingDir)
-	json.NewEncoder(w).Encode(map[string]any{"ok": true, "branch": branch})
+	webJSON(w, http.StatusOK, map[string]any{"ok": true, "branch": branch})
 }
 
 func (s *webServer) handleGitPull(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
 	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	workingDir, ok := s.phaseWorkingDir()
 	if !ok {
-		w.WriteHeader(http.StatusServiceUnavailable)
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "app not available"})
+		webJSONError(w, http.StatusServiceUnavailable, "app not available")
 		return
 	}
 	if err := alaricgit.Pull(workingDir, ""); err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": webFriendlyError(err)})
+		webJSONError(w, http.StatusInternalServerError, webFriendlyError(err))
 		return
 	}
 	branch, _ := alaricgit.CurrentBranch(workingDir)
-	json.NewEncoder(w).Encode(map[string]any{"ok": true, "branch": branch})
+	webJSON(w, http.StatusOK, map[string]any{"ok": true, "branch": branch})
 }
 
 func (s *webServer) handleGitHubStatus(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
 	if r.Method != http.MethodGet {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	workingDir, ok := s.phaseWorkingDir()
 	if !ok {
-		w.WriteHeader(http.StatusServiceUnavailable)
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "app not available"})
+		webJSONError(w, http.StatusServiceUnavailable, "app not available")
 		return
 	}
 	status := alaricgit.CheckGitHubStatus(workingDir)
-	json.NewEncoder(w).Encode(map[string]any{"ok": true, "github": status})
+	webJSON(w, http.StatusOK, map[string]any{"ok": true, "github": status})
 }
 
 func (s *webServer) handleGitHubChecks(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
 	if r.Method != http.MethodGet {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	workingDir, ok := s.phaseWorkingDir()
 	if !ok {
-		w.WriteHeader(http.StatusServiceUnavailable)
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "app not available"})
+		webJSONError(w, http.StatusServiceUnavailable, "app not available")
 		return
 	}
 	checks := alaricgit.CheckGitHubChecks(workingDir)
-	json.NewEncoder(w).Encode(map[string]any{"ok": true, "ci": checks})
+	webJSON(w, http.StatusOK, map[string]any{"ok": true, "ci": checks})
 }
 
 func (s *webServer) handleGitHubComments(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
 	if r.Method != http.MethodGet {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	workingDir, ok := s.phaseWorkingDir()
 	if !ok {
-		w.WriteHeader(http.StatusServiceUnavailable)
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "app not available"})
+		webJSONError(w, http.StatusServiceUnavailable, "app not available")
 		return
 	}
 	comments := alaricgit.CheckGitHubReviewComments(workingDir)
-	json.NewEncoder(w).Encode(map[string]any{"ok": true, "review_comments": comments})
+	webJSON(w, http.StatusOK, map[string]any{"ok": true, "review_comments": comments})
 }
 
 func (s *webServer) handleGitHubCommentStart(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
 	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	var body struct {
@@ -603,9 +572,8 @@ func (s *webServer) handleGitHubCommentStart(w http.ResponseWriter, r *http.Requ
 }
 
 func (s *webServer) handleGitHubPRUpdate(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
 	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	var body struct {
@@ -660,9 +628,8 @@ func (s *webServer) handleGitHubPRUpdate(w http.ResponseWriter, r *http.Request)
 }
 
 func (s *webServer) handleGitHubPRComment(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
 	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	var body struct {
@@ -792,9 +759,8 @@ func webGitHubReviewTaskPrompt(task alaricgit.GitHubReviewTaskCandidate) string 
 }
 
 func (s *webServer) handleGitPR(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
 	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	var body struct {
@@ -807,17 +773,16 @@ func (s *webServer) handleGitPR(w http.ResponseWriter, r *http.Request) {
 		DryRun bool   `json:"dry_run,omitempty"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "invalid json"})
+		webJSONError(w, http.StatusBadRequest, "invalid json")
 		return
 	}
 	if body.Title == "" {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "title required"})
+		webJSONError(w, http.StatusBadRequest, "title required")
 		return
 	}
 	workingDir, ok := s.phaseWorkingDir()
 	if !ok {
-		w.WriteHeader(http.StatusServiceUnavailable)
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "app not available"})
+		webJSONError(w, http.StatusServiceUnavailable, "app not available")
 		return
 	}
 	if body.DryRun {
@@ -828,10 +793,10 @@ func (s *webServer) handleGitPR(w http.ResponseWriter, r *http.Request) {
 			Draft: body.Draft,
 		})
 		if err != nil {
-			json.NewEncoder(w).Encode(map[string]any{"ok": false, "dry_run": true, "error": webFriendlyError(err)})
+			webJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "dry_run": true, "error": webFriendlyError(err)})
 			return
 		}
-		json.NewEncoder(w).Encode(map[string]any{
+		webJSON(w, http.StatusOK, map[string]any{
 			"ok":        true,
 			"dry_run":   true,
 			"url":       preview.URL,
@@ -842,7 +807,7 @@ func (s *webServer) handleGitPR(w http.ResponseWriter, r *http.Request) {
 	}
 	if body.Commit {
 		if err := alaricgit.Commit(workingDir, body.Title); err != nil {
-			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": webFriendlyError(err)})
+			webJSONError(w, http.StatusInternalServerError, webFriendlyError(err))
 			return
 		}
 	}
@@ -859,14 +824,14 @@ func (s *webServer) handleGitPR(w http.ResponseWriter, r *http.Request) {
 		Draft: body.Draft,
 	})
 	if err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": webFriendlyError(err)})
+		webJSONError(w, http.StatusInternalServerError, webFriendlyError(err))
 		return
 	}
 	resp := map[string]any{"ok": true, "url": url, "automated": automated}
 	if pushWarn != "" {
 		resp["warn"] = pushWarn
 	}
-	json.NewEncoder(w).Encode(resp)
+	webJSON(w, http.StatusOK, resp)
 }
 
 // ============================================================================
@@ -874,66 +839,62 @@ func (s *webServer) handleGitPR(w http.ResponseWriter, r *http.Request) {
 // ============================================================================
 
 func (s *webServer) handleAutomations(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
 	if r.Method != http.MethodGet {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	if s == nil || s.app == nil || s.app.AutomationStore == nil {
-		w.WriteHeader(http.StatusServiceUnavailable)
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "automation store not available"})
+		webJSONError(w, http.StatusServiceUnavailable, "automation store not available")
 		return
 	}
 	items, err := s.app.AutomationStore.List()
 	if err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": webFriendlyError(err)})
+		webJSONError(w, http.StatusInternalServerError, webFriendlyError(err))
 		return
 	}
-	json.NewEncoder(w).Encode(map[string]any{"ok": true, "automations": items})
+	webJSON(w, http.StatusOK, map[string]any{"ok": true, "automations": items})
 }
 
 func (s *webServer) handleAutomation(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
 	if s == nil || s.app == nil || s.app.AutomationStore == nil {
-		w.WriteHeader(http.StatusServiceUnavailable)
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "automation store not available"})
+		webJSONError(w, http.StatusServiceUnavailable, "automation store not available")
 		return
 	}
 	switch r.Method {
 	case http.MethodPost:
 		var a automation.Automation
 		if err := json.NewDecoder(r.Body).Decode(&a); err != nil {
-			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "invalid json"})
+			webJSONError(w, http.StatusBadRequest, "invalid json")
 			return
 		}
 		if err := s.app.AutomationStore.Upsert(a); err != nil {
-			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": webFriendlyError(err)})
+			webJSONError(w, http.StatusInternalServerError, webFriendlyError(err))
 			return
 		}
-		json.NewEncoder(w).Encode(map[string]any{"ok": true})
+		webJSON(w, http.StatusOK, map[string]any{"ok": true})
 	case http.MethodDelete:
 		id := r.URL.Query().Get("id")
 		if err := s.app.AutomationStore.Delete(id); err != nil {
-			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": webFriendlyError(err)})
+			webJSONError(w, http.StatusInternalServerError, webFriendlyError(err))
 			return
 		}
-		json.NewEncoder(w).Encode(map[string]any{"ok": true})
+		webJSON(w, http.StatusOK, map[string]any{"ok": true})
 	case http.MethodPut:
 		var body struct {
 			ID      string `json:"id"`
 			Enabled bool   `json:"enabled"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "invalid json"})
+			webJSONError(w, http.StatusBadRequest, "invalid json")
 			return
 		}
 		if err := s.app.AutomationStore.Toggle(body.ID, body.Enabled); err != nil {
-			json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": webFriendlyError(err)})
+			webJSONError(w, http.StatusInternalServerError, webFriendlyError(err))
 			return
 		}
-		json.NewEncoder(w).Encode(map[string]any{"ok": true})
+		webJSON(w, http.StatusOK, map[string]any{"ok": true})
 	default:
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 	}
 }
 
@@ -942,26 +903,22 @@ func (s *webServer) handleAutomation(w http.ResponseWriter, r *http.Request) {
 // ============================================================================
 
 func (s *webServer) handleGitHubHook(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
 	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
-	// Require webhook secret to be configured (refuse unsigned requests)
 	if s == nil || s.cfg == nil || s.cfg.GitHubWebhookSecret == "" {
-		w.WriteHeader(http.StatusServiceUnavailable)
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "webhook secret not configured"})
+		webJSONError(w, http.StatusServiceUnavailable, "webhook secret not configured")
 		return
 	}
 	if !verifyGitHubSignature(r, s.cfg.GitHubWebhookSecret) {
-		w.WriteHeader(http.StatusUnauthorized)
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "invalid signature"})
+		webJSONError(w, http.StatusUnauthorized, "invalid signature")
 		return
 	}
 	eventType := r.Header.Get("X-GitHub-Event")
 	var payload map[string]any
 	if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "invalid payload"})
+		webJSONError(w, http.StatusBadRequest, "invalid payload")
 		return
 	}
 	var goalDesc string
@@ -993,7 +950,7 @@ func (s *webServer) handleGitHubHook(w http.ResponseWriter, r *http.Request) {
 			s.app.GoalScheduler.Enqueue(g.ID)
 		}
 	}
-	json.NewEncoder(w).Encode(map[string]any{"ok": true, "event": eventType, "goal": goalDesc})
+	webJSON(w, http.StatusOK, map[string]any{"ok": true, "event": eventType, "goal": goalDesc})
 }
 
 // verifyGitHubSignature validates the X-Hub-Signature-256 header against the secret.
@@ -1180,7 +1137,6 @@ func syncApprovalMode(s *webServer, mode string) {
 
 // handleAgentRunParallel handles POST /api/agent/run-parallel
 func (s *webServer) handleAgentRunParallel(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
 	if r.Method != http.MethodPost {
 		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
@@ -1307,7 +1263,6 @@ func (s *webServer) handleParallelWithAnalyses(w http.ResponseWriter, analyses [
 
 // handleAgentParallelStatus handles GET /api/agent/parallel/:id/status
 func (s *webServer) handleAgentParallelStatus(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
 	if r.Method != http.MethodGet {
 		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
@@ -1370,7 +1325,7 @@ func (s *webServer) handleAgentParallelStatus(w http.ResponseWriter, r *http.Req
 // handleAgentParallelStream handles SSE stream for parallel task progress.
 func (s *webServer) handleAgentParallelStream(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 
@@ -1389,7 +1344,7 @@ func (s *webServer) handleAgentParallelStream(w http.ResponseWriter, r *http.Req
 	// Flush function
 	flusher, ok := w.(http.Flusher)
 	if !ok {
-		http.Error(w, "Streaming unsupported!", http.StatusInternalServerError)
+		webJSONError(w, http.StatusInternalServerError, "streaming not supported")
 		return
 	}
 

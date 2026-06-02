@@ -29,9 +29,8 @@ type webSessionImageInfo struct {
 }
 
 func (s *webServer) handleSessions(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
 	if r.Method != http.MethodGet {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	type sessInfo struct {
@@ -59,7 +58,7 @@ func (s *webServer) handleSessions(w http.ResponseWriter, r *http.Request) {
 				UpdatedAt: sess.UpdatedAt.Unix(),
 			})
 		}
-		json.NewEncoder(w).Encode(list)
+		webJSON(w, http.StatusOK, list)
 		return
 	}
 	s.sessions.Range(func(key, val any) bool {
@@ -74,13 +73,12 @@ func (s *webServer) handleSessions(w http.ResponseWriter, r *http.Request) {
 		list = append(list, sessInfo{ID: id, Title: id, Count: count})
 		return true
 	})
-	json.NewEncoder(w).Encode(list)
+	webJSON(w, http.StatusOK, list)
 }
 
 func (s *webServer) handleSessionRecommend(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
 	if r.Method != http.MethodGet {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	query := strings.TrimSpace(r.URL.Query().Get("q"))
@@ -95,7 +93,7 @@ func (s *webServer) handleSessionRecommend(w http.ResponseWriter, r *http.Reques
 		limit = 10
 	}
 	if s.app == nil || s.app.CommandServices == nil || s.app.CommandServices.SessionRecommend == nil {
-		json.NewEncoder(w).Encode([]webSessionRecommendationInfo{})
+		webJSON(w, http.StatusOK, []webSessionRecommendationInfo{})
 		return
 	}
 	recs, err := s.app.CommandServices.SessionRecommend(query, currentID, limit)
@@ -116,21 +114,19 @@ func (s *webServer) handleSessionRecommend(w http.ResponseWriter, r *http.Reques
 			Reason:       rec.Reason,
 		})
 	}
-	json.NewEncoder(w).Encode(out)
+	webJSON(w, http.StatusOK, out)
 }
 
 func (s *webServer) handleNewSession(w http.ResponseWriter, r *http.Request) {
 	if r.Method != "POST" {
-		http.Error(w, "POST required", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "POST required")
 		return
 	}
-	w.Header().Set("Content-Type", "application/json")
-
 	var req struct {
 		Title string `json:"title"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		http.Error(w, "invalid JSON body", http.StatusBadRequest)
+		webJSONError(w, http.StatusBadRequest, "invalid JSON body")
 		return
 	}
 	title := strings.TrimSpace(req.Title)
@@ -152,7 +148,7 @@ func (s *webServer) handleNewSession(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		s.getSession(sess.ID)
-		json.NewEncoder(w).Encode(resp{
+		webJSON(w, http.StatusOK, resp{
 			ID:        sess.ID,
 			Title:     sess.Title,
 			Count:     sess.MessageCount,
@@ -165,18 +161,18 @@ func (s *webServer) handleNewSession(w http.ResponseWriter, r *http.Request) {
 	id := fmt.Sprintf("web_%d", reqCounter.Add(1))
 	s.sessions.Store(id, &webSession{permissionAllows: make(map[string]struct{})})
 	now := time.Now().Unix()
-	json.NewEncoder(w).Encode(resp{ID: id, Title: title, CreatedAt: now, UpdatedAt: now})
+	webJSON(w, http.StatusOK, resp{ID: id, Title: title, CreatedAt: now, UpdatedAt: now})
 }
 
 func (s *webServer) handleSessionEvents(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "application/json")
 	if r.Method != http.MethodGet {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	sessionID := strings.TrimSpace(r.URL.Query().Get("session_id"))
 	if sessionID == "" {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "session_id required"})
+		webJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "session_id required"})
 		return
 	}
 	var after int64
@@ -193,7 +189,7 @@ func (s *webServer) handleSessionEvents(w http.ResponseWriter, r *http.Request) 
 		}
 	}
 	if s.app == nil || s.app.DB == nil {
-		json.NewEncoder(w).Encode(map[string]any{"ok": false, "error": "db not available"})
+		webJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "db not available"})
 		return
 	}
 	if cached, ok := s.cachedSessionEventsResponse(sessionID, after, limit); ok {
@@ -284,29 +280,27 @@ func (s *webServer) clearSessionEventsCache(sessionID string) {
 }
 
 func (s *webServer) handleSession(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-
 	if r.Method != http.MethodGet && r.Method != http.MethodDelete {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 
 	id := r.URL.Query().Get("id")
 	if id == "" {
-		http.Error(w, "id required", http.StatusBadRequest)
+		webJSONError(w, http.StatusBadRequest, "id required")
 		return
 	}
 
 	if r.Method == "DELETE" {
 		if s.app == nil || s.app.DB == nil {
-			json.NewEncoder(w).Encode(map[string]string{"error": "db not available"})
+			webJSON(w, http.StatusOK, map[string]string{"error": "db not available"})
 			return
 		}
 		if err := s.app.DB.DeleteSession(id); err != nil {
 			webJSON(w, http.StatusOK, map[string]string{"error": webFriendlyError(err)})
 			return
 		}
-		json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
+		webJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 		return
 	}
 
@@ -322,7 +316,7 @@ func (s *webServer) handleSession(w http.ResponseWriter, r *http.Request) {
 	if s.app != nil && s.app.DB != nil {
 		sess, err := s.app.DB.GetSession(id)
 		if err != nil {
-			http.Error(w, "session not found", http.StatusNotFound)
+			webJSONError(w, http.StatusNotFound, "session not found")
 			return
 		}
 		messages, err := s.app.DB.GetMessages(id)
@@ -342,7 +336,7 @@ func (s *webServer) handleSession(w http.ResponseWriter, r *http.Request) {
 		ws.mu.Lock()
 		ws.messages = append([]types.Message(nil), messages...)
 		ws.mu.Unlock()
-		json.NewEncoder(w).Encode(out)
+		webJSON(w, http.StatusOK, out)
 		return
 	}
 
@@ -350,7 +344,7 @@ func (s *webServer) handleSession(w http.ResponseWriter, r *http.Request) {
 	ws.mu.Lock()
 	messages := append([]types.Message(nil), ws.messages...)
 	ws.mu.Unlock()
-	json.NewEncoder(w).Encode(resp{ID: id, Title: id, Count: int32(len(messages)), Messages: webMessageInfos(messages)})
+	webJSON(w, http.StatusOK, resp{ID: id, Title: id, Count: int32(len(messages)), Messages: webMessageInfos(messages)})
 }
 
 func webMessageInfos(messages []types.Message) []webSessionMessageInfo {

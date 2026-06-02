@@ -9,6 +9,7 @@ import { CompactMetric, EmptyState, KeyValue, Section, StatCard } from './health
 import { useHealthStatus } from './useHealthStatus'
 import { buildHealthSummary, buildReleaseSummary, gitDirtyCount, gitStagedCount, gitUntrackedCount } from './healthUtils'
 import { useTranslation } from '../../i18n'
+import { template } from '../../utils/template'
 import type { LocalEnvironmentSummary, ProcessHealthSummary } from './healthTypes'
 
 export default function HealthTab() {
@@ -258,10 +259,6 @@ export default function HealthTab() {
       )}
     </div>
   )
-}
-
-function template(value: string, replacements: Record<string, string>) {
-  return Object.entries(replacements).reduce((text, [key, replacement]) => text.replace(`{${key}}`, replacement), value)
 }
 
 function formatTime(value: number) {

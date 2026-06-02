@@ -3,6 +3,7 @@ import { Code2, Copy, Trash2, Search, Plus, Tag, CornerDownLeft } from 'lucide-r
 import { useTranslation } from '../../i18n'
 import { readJSONArray, writeJSON } from '../../utils/storage'
 import { insertSnippetIntoComposer } from './snippetActions'
+import { template } from '../../utils/template'
 
 interface Snippet {
   id: string
@@ -151,6 +152,3 @@ export default function SnippetsTab() {
   )
 }
 
-function template(value: string, replacements: Record<string, string>) {
-  return Object.entries(replacements).reduce((text, [key, replacement]) => text.replace(`{${key}}`, replacement), value)
-}

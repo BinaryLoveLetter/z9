@@ -35,8 +35,12 @@ var upgrader = websocket.Upgrader{
 
 // handleTerminal provides a WebSocket-based terminal connected to a shell.
 func (s *webServer) handleTerminal(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
+		return
+	}
 	if !terminalRequestAuthorized(r) {
-		http.Error(w, "unauthorized", http.StatusUnauthorized)
+		webJSONError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
 
@@ -49,6 +53,7 @@ func (s *webServer) handleTerminal(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer conn.Close()
+	conn.SetReadLimit(1 << 20)
 
 	var cmd *exec.Cmd
 	if isWindowsShell() {
@@ -58,9 +63,24 @@ func (s *webServer) handleTerminal(w http.ResponseWriter, r *http.Request) {
 	}
 	cmd.Dir = s.app.Config.WorkingDir
 
-	stdin, _ := cmd.StdinPipe()
-	stdout, _ := cmd.StdoutPipe()
-	stderr, _ := cmd.StderrPipe()
+	stdin, err := cmd.StdinPipe()
+	if err != nil {
+		slog.Error("web.terminal.stdin_pipe_failed", "error", err)
+		conn.WriteMessage(websocket.TextMessage, []byte("Terminal stdin pipe failed\r\n"))
+		return
+	}
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		slog.Error("web.terminal.stdout_pipe_failed", "error", err)
+		conn.WriteMessage(websocket.TextMessage, []byte("Terminal stdout pipe failed\r\n"))
+		return
+	}
+	stderr, err := cmd.StderrPipe()
+	if err != nil {
+		slog.Error("web.terminal.stderr_pipe_failed", "error", err)
+		conn.WriteMessage(websocket.TextMessage, []byte("Terminal stderr pipe failed\r\n"))
+		return
+	}
 
 	if err := cmd.Start(); err != nil {
 		slog.Error("web.terminal.start_failed",

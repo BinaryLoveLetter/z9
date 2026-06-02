@@ -672,7 +672,7 @@ func (p *openAIProvider) newRequest(ctx context.Context, path string, body []byt
 }
 
 func (p *openAIProvider) handleError(resp *http.Response) error {
-	body, err := io.ReadAll(resp.Body)
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if err != nil {
 		return fmt.Errorf("API error (%d): read error response: %w", resp.StatusCode, err)
 	}

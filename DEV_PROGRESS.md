@@ -6,7 +6,7 @@
 - 当前阶段：v1.1.0 已完成本地 tag，后续主线切换为个人使用优化打磨。
 - 最新发布标记：`v1.1.0` 指向 `ea9597c chore: prepare v1.1.0 release notes`。
 - 当前记录锚点：`v1.1.0` tag；最新提交以 `git log --oneline -n 1` 为准。
-- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1、P5-3 第一版、P5-3 审计导出摘要增强、P5-1 趋势采样第一版、P5-1 长跑观察脚本第一版、P5-3 维护确认交互微调，以及执行层工具结果顺序稳定性、中断状态污染、失败事件归因、工具摘要稳定性、早期失败统一结果流、事务失败归因补强、workspace tree 大目录性能优化、workspace search 重复查询缓存、workspace file 重复预览缓存、status 高频轮询缓存、session events 重复读取缓存、前端 Run Details 无变化轮询跳过、Run Details 卡片渲染 smoke 加固、Monaco 文件打开首屏预览优化、大文件轻量编辑器保护、前端文件 tab 缓存上限、后台轮询可见性收敛、SSE/poll 生命周期收敛、stream delta/thinking batching、消息列表 memo 边界、Markdown 渲染缓存边界、长代码块默认渲染上限、聊天输入区渲染边界、ChatView 自动滚动降频、session 空状态订阅边界、SessionTabs 派生 memo、TaskLauncher 模板 memo、输入区辅助组件订阅边界、消息 hover/右键菜单渲染边界、工具结果/thinking 渲染边界、工具结果长输出默认渲染上限、LeftTree 会话分组派生 memo、CommandCenter 关闭态派生跳过、Header 当前会话派生 memo、ModelSelector session 订阅粒度、StatusBar 快捷键/状态派生 memo、RightContext 工作区 tab 派生 memo、TabBar tab 列表 memo、ContextHints 派生 memo、DigestTab openTabs selector 收敛、ChangesTab 列表派生 memo、ChronicleTab 分类/筛选 memo、TriggerHistoryPanel 摘要派生 memo、RunDeliverySummary 状态 chip 派生 memo、RunOutcomeOverview 问题/状态派生 memo、RunRetryPolicySummary 策略项派生 memo 和 RunValidationSummary 验证结果派生 memo，以及四轮多维度交叉检验安全加固（body 大小限制、并发安全、错误脱敏、方法校验、权限加固、逻辑修复等）。
+- 最新完成：v1.1.0 本地 tag、发布前最小门禁、前端 lint 清零、个人使用优化第一轮 3/3 小闭环，个人使用优化第二轮 P4-2、P4-3、P2-1、P2-2、P5-2、P2-3、P1-2、P1-3、P5-1、P5-3 第一版、P5-3 审计导出摘要增强、P5-1 趋势采样第一版、P5-1 长跑观察脚本第一版、P5-3 维护确认交互微调，以及执行层工具结果顺序稳定性、中断状态污染、失败事件归因、工具摘要稳定性、早期失败统一结果流、事务失败归因补强、workspace tree 大目录性能优化、workspace search 重复查询缓存、workspace file 重复预览缓存、status 高频轮询缓存、session events 重复读取缓存、前端 Run Details 无变化轮询跳过、Run Details 卡片渲染 smoke 加固、Monaco 文件打开首屏预览优化、大文件轻量编辑器保护、前端文件 tab 缓存上限、后台轮询可见性收敛、SSE/poll 生命周期收敛、stream delta/thinking batching、消息列表 memo 边界、Markdown 渲染缓存边界、长代码块默认渲染上限、聊天输入区渲染边界、ChatView 自动滚动降频、session 空状态订阅边界、SessionTabs 派生 memo、TaskLauncher 模板 memo、输入区辅助组件订阅边界、消息 hover/右键菜单渲染边界、工具结果/thinking 渲染边界、工具结果长输出默认渲染上限、LeftTree 会话分组派生 memo、CommandCenter 关闭态派生跳过、Header 当前会话派生 memo、ModelSelector session 订阅粒度、StatusBar 快捷键/状态派生 memo、RightContext 工作区 tab 派生 memo、TabBar tab 列表 memo、ContextHints 派生 memo、DigestTab openTabs selector 收敛、ChangesTab 列表派生 memo、ChronicleTab 分类/筛选 memo、TriggerHistoryPanel 摘要派生 memo、RunDeliverySummary 状态 chip 派生 memo、RunOutcomeOverview 问题/状态派生 memo、RunRetryPolicySummary 策略项派生 memo 和 RunValidationSummary 验证结果派生 memo，以及十轮多维度交叉检验安全加固（累计修复约 375+ 处问题：body 大小限制、并发安全、错误脱敏、方法校验、权限加固、逻辑修复、XSS 防护、SSE 注入防护、null byte 注入防护、OOM 防护、安全头补全、认证架构修复、前端 DRY 重构等）。
 - 当前剩余：当前没有本轮已规划但未完成的代码任务。
 - 下一步建议：继续分析 `RunValidationEvidence` 验证证据派生 memo；作用是减少 Run Details 验证证据区块在报告切换时的推荐/执行列表和状态标签重复计算。
 - 最新性能基线：`.\scripts\perf-baseline.ps1` 已纳入真实 workspace tree/search handler benchmark；workspace tree 大目录 focused benchmark 已从约 15.6-16.4ms/op 降到约 10.6-12.1ms/op，workspace search 重复查询缓存约 9.7-11.9us/op，workspace file 重复预览缓存约 90-97us/op，status 重复轮询缓存约 9-11us/op，session events 重复读取缓存约 23-30us/op，当前基线记录在 `docs/PERFORMANCE_BASELINE_CURRENT.md`。
@@ -20,6 +20,33 @@
 - 阶段五：internal/tui/tui.go 拆分，已完成。
 - 阶段六：internal/goal/goal.go、internal/config/config.go、前端 HealthTab 拆分，已完成。
 - 阶段七：进度文档归档，已完成。
+
+### 2026-06-03 - 第十轮多维度交叉检验安全加固
+#### Completed
+- **严重** `getSession()` Load+Store 竞态条件 → 改用 `LoadOrStore` 保证原子性
+- **高** `compactWebSession()` 修改 messages 未持锁 → 添加 `ws.mu.Lock/Unlock`
+- **高** `formatHTML` XSS 漏洞 → 所有字段添加 `html.EscapeString()`
+- **高** 5 处 Provider `io.ReadAll` 无大小限制 → 添加 `io.LimitReader` (1MB/4MB)
+- **高** MCP StreamableHTTP 2 处 `io.ReadAll` 无限制 → 添加 `LimitReader`
+- **中** `writeSSEEvent` eventType 未过滤换行符 → 添加 SSE 注入防护
+- **中** 2 处 `fmt.Sprintf("%v", err)` SSE 错误未脱敏 → 改用 `webFriendlyError`
+- **中** webhook/trigger 端点被 `checkAPIToken` 阻挡 → 添加放行逻辑（它们有自己的签名验证）
+- **中** 缺少 HSTS/Referrer-Policy/Permissions-Policy/X-XSS-Protection 安全头 → 添加
+- **中** `handleTerminal` 缺少 GET 方法校验 → 添加
+- **中** `handleStatus` POST 未知 action 无错误响应 → 添加 `default` 分支返回 400
+- **P2** `safeWorkspaceRelPath` 和 `resolveSafePath` 缺少 null byte 防护 → 添加
+- **低** `limitRequestBody` 未覆盖 DELETE 方法 → 添加
+- **中** 2 处裸 `go func()` 无 panic 恢复 → 改用 `safego.Go`
+- **高** `template` 函数 18 处重复 + `api.ts` 错误处理重复 → 提取公共模块 `utils/template.ts`
+
+#### Verification
+- `go build ./...` — PASS
+- `go vet ./...` — PASS
+- `go test` 关键测试（auth/session/headers/rate-limit）— PASS
+- `npx tsc --noEmit` — PASS
+
+#### Secret handling
+- 本轮未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-06-03 - RunValidationSummary 验证结果派生 memo
 #### Completed

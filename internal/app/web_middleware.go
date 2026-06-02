@@ -22,7 +22,7 @@ var webSensitiveErrorPatterns = []*regexp.Regexp{
 
 func limitRequestBody(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodPost || r.Method == http.MethodPut || r.Method == http.MethodPatch {
+		if r.Method == http.MethodPost || r.Method == http.MethodPut || r.Method == http.MethodPatch || r.Method == http.MethodDelete {
 			r.Body = http.MaxBytesReader(w, r.Body, webMaxBodyBytes)
 		}
 		next.ServeHTTP(w, r)
@@ -34,6 +34,12 @@ func securityHeaders(next http.Handler) http.Handler {
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("X-Frame-Options", "DENY")
 		w.Header().Set("Content-Security-Policy", webContentSecurityPolicy)
+		w.Header().Set("X-XSS-Protection", "0")
+		w.Header().Set("Referrer-Policy", "strict-origin-when-cross-origin")
+		w.Header().Set("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+		if shouldSetSecureCookie(r) {
+			w.Header().Set("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
+		}
 		next.ServeHTTP(w, r)
 	})
 }
@@ -64,6 +70,15 @@ func requestHasAuthCookie(r *http.Request, token string) bool {
 	return false
 }
 
+// shouldSetSecureCookie 判断 Cookie 是否应设置 Secure 标志。
+// 默认仅在 TLS 连接时设置，但可通过 ALARIC_SECURE_COOKIE 环境变量强制开启（适用于反向代理 TLS 终止场景）。
+func shouldSetSecureCookie(r *http.Request) bool {
+	if os.Getenv("ALARIC_SECURE_COOKIE") == "true" {
+		return true
+	}
+	return r != nil && r.TLS != nil
+}
+
 func setAuthCookie(w http.ResponseWriter, r *http.Request, token string) {
 	if token == "" {
 		return
@@ -74,7 +89,7 @@ func setAuthCookie(w http.ResponseWriter, r *http.Request, token string) {
 		Path:     "/",
 		HttpOnly: true,
 		SameSite: http.SameSiteStrictMode,
-		Secure:   r != nil && r.TLS != nil,
+		Secure:   shouldSetSecureCookie(r),
 	})
 }
 
@@ -86,7 +101,7 @@ func clearAuthCookie(w http.ResponseWriter, r *http.Request) {
 		MaxAge:   -1,
 		HttpOnly: true,
 		SameSite: http.SameSiteStrictMode,
-		Secure:   r != nil && r.TLS != nil,
+		Secure:   shouldSetSecureCookie(r),
 	})
 }
 
@@ -108,6 +123,7 @@ func isLocalhost(r *http.Request) bool {
 
 // checkAPIToken validates the request against the configured API token.
 // Public frontend paths skip token validation; API endpoints remain protected.
+// Webhook/trigger endpoints have their own signature verification and are exempted.
 func checkAPIToken(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		token := apiToken()
@@ -116,10 +132,15 @@ func checkAPIToken(next http.Handler) http.Handler {
 				next.ServeHTTP(w, r)
 				return
 			}
-			http.Error(w, "ALARIC_API_TOKEN not configured; refusing non-localhost connection", http.StatusForbidden)
+			webJSONError(w, http.StatusForbidden, "ALARIC_API_TOKEN not configured; refusing non-localhost connection")
 			return
 		}
 		if isPublicWebPath(r.URL.Path) {
+			next.ServeHTTP(w, r)
+			return
+		}
+		// Webhook 和 trigger 端点有自己的签名验证机制，不需要 API Token 认证
+		if r.URL.Path == "/api/hooks/github" || r.URL.Path == "/api/triggers/webhook" {
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -135,15 +156,13 @@ func checkAPIToken(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusUnauthorized)
-		w.Write([]byte(`{"error":"unauthorized"}` + "\n"))
+		webJSONError(w, http.StatusUnauthorized, "unauthorized")
 	})
 }
 
 func (s *webServer) handleAuthSession(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	token := apiToken()
@@ -161,7 +180,7 @@ func (s *webServer) handleAuthSession(w http.ResponseWriter, r *http.Request) {
 
 func (s *webServer) handleAuthLogout(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	clearAuthCookie(w, r)

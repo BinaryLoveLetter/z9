@@ -16,7 +16,7 @@ import (
 // NewTestHandler returns the web handler for testing without starting a server.
 func NewTestHandler(a *App, cfg *config.Config) http.Handler {
 	srv := newWebServer(a, cfg)
-	return traceRequests(rateLimitRequests(checkAPIToken(securityHeaders(limitRequestBody(compressMiddleware(srv.routes()))))))
+	return traceRequests(rateLimitRequests(securityHeaders(checkAPIToken(limitRequestBody(compressMiddleware(srv.routes()))))))
 }
 
 func newWebServer(a *App, cfg *config.Config) *webServer {
@@ -114,7 +114,7 @@ func (s *webServer) registerRoutes(mux *http.ServeMux) {
 
 func RunWeb(ctx context.Context, a *App, cfg *config.Config) error {
 	srv := newWebServer(a, cfg)
-	handler := traceRequests(rateLimitRequests(checkAPIToken(securityHeaders(limitRequestBody(compressMiddleware(srv.routes()))))))
+	handler := traceRequests(rateLimitRequests(securityHeaders(checkAPIToken(limitRequestBody(compressMiddleware(srv.routes()))))))
 	stopRuntimeState := startWebRuntimeState(ctx, cfg)
 	defer stopRuntimeState()
 

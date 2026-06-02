@@ -4,6 +4,7 @@ import { X, Circle } from 'lucide-react'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { appConfirm } from '../common/AppDialog'
 import { useTranslation } from '../../i18n'
+import { template } from '../../utils/template'
 
 interface TabButtonProps {
   active: boolean
@@ -99,7 +100,3 @@ function TabBar() {
 }
 
 export default memo(TabBar)
-
-function template(value: string, replacements: Record<string, string>) {
-  return Object.entries(replacements).reduce((text, [key, replacement]) => text.replace(`{${key}}`, replacement), value)
-}

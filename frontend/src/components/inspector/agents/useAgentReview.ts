@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react'
 import { api } from '../../../services/api'
 import { useTranslation } from '../../../i18n'
 import { appConfirm } from '../../common/AppDialog'
+import { template } from '../../../utils/template'
 import type { ReviewState, RunArtifact } from './types'
 
 interface UseAgentReviewOptions {
@@ -106,7 +107,7 @@ export function useAgentReview({ sessionId, onChanged }: UseAgentReviewOptions) 
           try { document.dispatchEvent(new CustomEvent('alaric-toast', { detail: resp.warn })) } catch { /* ignore */ }
         }
         if (!resp.automated) {
-          window.open(resp.url, '_blank')
+          window.open(resp.url, '_blank', 'noopener,noreferrer')
         }
       }
     } catch (e) {
@@ -137,6 +138,3 @@ export function useAgentReview({ sessionId, onChanged }: UseAgentReviewOptions) 
   }
 }
 
-function template(value: string, replacements: Record<string, string>) {
-  return Object.entries(replacements).reduce((text, [key, replacement]) => text.replace(`{${key}}`, replacement), value)
-}

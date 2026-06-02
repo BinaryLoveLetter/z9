@@ -20,44 +20,40 @@ import (
 )
 
 func (s *webServer) handleWorkspaceTree(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
 	if r.Method != http.MethodGet {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	root := s.webWorkingDir()
 	out := webWorkspaceTree{Root: root, Entries: []webWorkspaceEntry{}}
 	if strings.TrimSpace(root) == "" {
 		out.Error = "working directory unavailable"
-		json.NewEncoder(w).Encode(out)
+		webJSON(w, http.StatusOK, out)
 		return
 	}
 	absRoot, err := filepath.Abs(root)
 	if err != nil {
 		out.Error = webFriendlyError(err)
-		json.NewEncoder(w).Encode(out)
+		webJSON(w, http.StatusOK, out)
 		return
 	}
 	rel := strings.Trim(strings.ReplaceAll(r.URL.Query().Get("path"), "\\", "/"), "/")
 	if rel != "" {
 		abs, cleanRel, pathErr := safeWorkspaceRelPath(root, rel)
 		if pathErr != nil {
-			w.WriteHeader(http.StatusBadRequest)
 			out.Error = webFriendlyError(pathErr)
-			json.NewEncoder(w).Encode(out)
+			webJSON(w, http.StatusBadRequest, out)
 			return
 		}
 		info, statErr := os.Stat(abs)
 		if statErr != nil {
-			w.WriteHeader(http.StatusNotFound)
 			out.Error = webFriendlyError(statErr)
-			json.NewEncoder(w).Encode(out)
+			webJSON(w, http.StatusNotFound, out)
 			return
 		}
 		if !info.IsDir() {
-			w.WriteHeader(http.StatusBadRequest)
 			out.Error = "path must be a directory"
-			json.NewEncoder(w).Encode(out)
+			webJSON(w, http.StatusBadRequest, out)
 			return
 		}
 		rel = cleanRel
@@ -72,60 +68,53 @@ func (s *webServer) handleWorkspaceTree(w http.ResponseWriter, r *http.Request) 
 	out.Entries = entries
 	out.EntryCount = count
 	out.Truncated = truncated || count >= webWorkspaceEntryLimit
-	json.NewEncoder(w).Encode(out)
+	webJSON(w, http.StatusOK, out)
 }
 
 func (s *webServer) handleWorkspaceFile(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
 	if r.Method != http.MethodGet {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	root := s.webWorkingDir()
 	abs, rel, err := safeWorkspaceRelPath(root, r.URL.Query().Get("path"))
 	out := webWorkspaceFile{Path: rel, Lines: []string{}}
 	if err != nil {
-		w.WriteHeader(http.StatusBadRequest)
 		out.Error = webFriendlyError(err)
-		json.NewEncoder(w).Encode(out)
+		webJSON(w, http.StatusBadRequest, out)
 		return
 	}
 	info, err := os.Stat(abs)
 	if err != nil {
-		w.WriteHeader(http.StatusNotFound)
 		out.Error = webFriendlyError(err)
-		json.NewEncoder(w).Encode(out)
+		webJSON(w, http.StatusNotFound, out)
 		return
 	}
 	out.Name = info.Name()
 	out.Size = info.Size()
 	if info.IsDir() {
-		w.WriteHeader(http.StatusBadRequest)
 		out.Error = "directories cannot be previewed"
-		json.NewEncoder(w).Encode(out)
+		webJSON(w, http.StatusBadRequest, out)
 		return
 	}
 	if webWorkspaceSkipRel(rel) || webWorkspaceSkipName(info.Name()) || info.Size() > webWorkspaceFileSizeLimit {
-		w.WriteHeader(http.StatusForbidden)
 		out.Error = "file is blocked from Web preview"
-		json.NewEncoder(w).Encode(out)
+		webJSON(w, http.StatusForbidden, out)
 		return
 	}
 	if cached, ok := s.cachedWorkspaceFile(abs, rel, info); ok {
-		json.NewEncoder(w).Encode(cached)
+		webJSON(w, http.StatusOK, cached)
 		return
 	}
 	data, err := os.ReadFile(abs)
 	if err != nil {
-		w.WriteHeader(http.StatusInternalServerError)
 		out.Error = webFriendlyError(err)
-		json.NewEncoder(w).Encode(out)
+		webJSON(w, http.StatusInternalServerError, out)
 		return
 	}
 	if webWorkspaceIsBinary(data) {
-		w.WriteHeader(http.StatusForbidden)
 		out.Error = "binary files cannot be previewed"
-		json.NewEncoder(w).Encode(out)
+		webJSON(w, http.StatusForbidden, out)
 		return
 	}
 	text, redacted := webSafeContent(string(data))
@@ -148,7 +137,7 @@ func (s *webServer) handleWorkspaceFile(w http.ResponseWriter, r *http.Request) 
 		out.EditBlockedReason = "文件过长或行过长，请用本地编辑器修改"
 	}
 	s.storeWorkspaceFile(abs, rel, info, out)
-	json.NewEncoder(w).Encode(out)
+	webJSON(w, http.StatusOK, out)
 }
 
 const webWorkspaceFileCacheTTL = 2 * time.Second
@@ -202,46 +191,42 @@ func cloneWorkspaceFile(response webWorkspaceFile) webWorkspaceFile {
 }
 
 func (s *webServer) handleWorkspaceSearch(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
 	if r.Method != http.MethodGet {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	root := s.webWorkingDir()
 	query := strings.TrimSpace(r.URL.Query().Get("q"))
 	out := webWorkspaceSearch{Query: query, Results: []webWorkspaceSearchResult{}}
 	if query == "" {
-		w.WriteHeader(http.StatusBadRequest)
 		out.Error = "query is required"
-		json.NewEncoder(w).Encode(out)
+		webJSON(w, http.StatusBadRequest, out)
 		return
 	}
 	if len([]rune(query)) < 2 {
-		w.WriteHeader(http.StatusBadRequest)
 		out.Error = "query must be at least 2 characters"
-		json.NewEncoder(w).Encode(out)
+		webJSON(w, http.StatusBadRequest, out)
 		return
 	}
 	absRoot, err := filepath.Abs(root)
 	if err != nil || strings.TrimSpace(root) == "" {
-		w.WriteHeader(http.StatusBadRequest)
 		if err != nil {
 			out.Error = webFriendlyError(err)
 		} else {
 			out.Error = "working directory unavailable"
 		}
-		json.NewEncoder(w).Encode(out)
+		webJSON(w, http.StatusBadRequest, out)
 		return
 	}
 	if cached, ok := s.cachedWorkspaceSearch(absRoot, query); ok {
-		json.NewEncoder(w).Encode(cached)
+		webJSON(w, http.StatusOK, cached)
 		return
 	}
 	out.Results, out.Scanned, out.Truncated = webWorkspaceSearchFiles(absRoot, query)
 	out.OK = true
 	out.Count = len(out.Results)
 	s.storeWorkspaceSearch(absRoot, query, out)
-	json.NewEncoder(w).Encode(out)
+	webJSON(w, http.StatusOK, out)
 }
 
 const webWorkspaceSearchCacheTTL = 2 * time.Second
@@ -293,9 +278,8 @@ func cloneWorkspaceSearch(response webWorkspaceSearch) webWorkspaceSearch {
 }
 
 func (s *webServer) handleWorkspaceOpen(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
 	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	type request struct {
@@ -303,131 +287,114 @@ func (s *webServer) handleWorkspaceOpen(w http.ResponseWriter, r *http.Request) 
 	}
 	var req request
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil && err != io.EOF {
-		http.Error(w, "invalid request", http.StatusBadRequest)
+		webJSONError(w, http.StatusBadRequest, "invalid request")
 		return
 	}
 	root := s.webWorkingDir()
 	abs, rel, err := safeWorkspaceRelPath(root, req.Path)
 	out := webWorkspaceOpenResponse{Path: rel}
 	if err != nil {
-		w.WriteHeader(http.StatusBadRequest)
 		out.Error = webFriendlyError(err)
-		json.NewEncoder(w).Encode(out)
+		webJSON(w, http.StatusBadRequest, out)
 		return
 	}
 	if err := webWorkspaceOpenAllowed(abs, rel); err != nil {
-		w.WriteHeader(http.StatusForbidden)
 		out.Error = webFriendlyError(err)
-		json.NewEncoder(w).Encode(out)
+		webJSON(w, http.StatusForbidden, out)
 		return
 	}
 	editor, err := openWorkspacePath(abs)
 	if err != nil {
-		w.WriteHeader(http.StatusBadRequest)
 		out.Error = webFriendlyError(err)
-		json.NewEncoder(w).Encode(out)
+		webJSON(w, http.StatusBadRequest, out)
 		return
 	}
 	out.OK = true
 	out.Path = rel
 	out.Editor = editor
 	out.Message = "Opened " + rel
-	json.NewEncoder(w).Encode(out)
+	webJSON(w, http.StatusOK, out)
 }
 
 func (s *webServer) handleWorkspaceSave(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
 	if r.Method != http.MethodPost {
-		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
 	var req webWorkspaceSaveRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil && err != io.EOF {
-		http.Error(w, "invalid request", http.StatusBadRequest)
+		webJSONError(w, http.StatusBadRequest, "invalid request")
 		return
 	}
 	root := s.webWorkingDir()
 	abs, rel, err := safeWorkspaceRelPath(root, req.Path)
 	out := webWorkspaceSaveResponse{Path: rel}
 	if err != nil {
-		w.WriteHeader(http.StatusBadRequest)
 		out.Error = webFriendlyError(err)
-		json.NewEncoder(w).Encode(out)
+		webJSON(w, http.StatusBadRequest, out)
 		return
 	}
 	info, err := os.Stat(abs)
 	if err != nil {
-		w.WriteHeader(http.StatusNotFound)
 		out.Error = webFriendlyError(err)
-		json.NewEncoder(w).Encode(out)
+		webJSON(w, http.StatusNotFound, out)
 		return
 	}
 	out.Size = info.Size()
 	if info.IsDir() {
-		w.WriteHeader(http.StatusBadRequest)
 		out.Error = "directories cannot be edited from Web"
-		json.NewEncoder(w).Encode(out)
+		webJSON(w, http.StatusBadRequest, out)
 		return
 	}
 	if webWorkspaceSkipRel(rel) || webWorkspaceSkipName(info.Name()) || info.Size() > webWorkspaceFileSizeLimit {
-		w.WriteHeader(http.StatusForbidden)
 		out.Error = "file is blocked from Web editing"
-		json.NewEncoder(w).Encode(out)
+		webJSON(w, http.StatusForbidden, out)
 		return
 	}
 	s.workspaceMu.Lock()
 	defer s.workspaceMu.Unlock()
 	current, err := os.ReadFile(abs)
 	if err != nil {
-		w.WriteHeader(http.StatusInternalServerError)
 		out.Error = webFriendlyError(err)
-		json.NewEncoder(w).Encode(out)
+		webJSON(w, http.StatusInternalServerError, out)
 		return
 	}
 	if webWorkspaceIsBinary(current) {
-		w.WriteHeader(http.StatusForbidden)
 		out.Error = "binary files cannot be edited from Web"
-		json.NewEncoder(w).Encode(out)
+		webJSON(w, http.StatusForbidden, out)
 		return
 	}
 	currentHash := webWorkspaceContentHash(current)
 	out.Hash = currentHash
-	// Only check hash conflict if client provided a base_hash (React frontend doesn't)
 	if req.BaseHash != "" && !strings.EqualFold(strings.TrimSpace(req.BaseHash), currentHash) {
-		w.WriteHeader(http.StatusConflict)
 		out.Error = "file changed outside Web; reload before saving"
-		json.NewEncoder(w).Encode(out)
+		webJSON(w, http.StatusConflict, out)
 		return
 	}
 	if _, redacted := webSafeContent(string(current)); redacted {
-		w.WriteHeader(http.StatusForbidden)
 		out.Error = "files with redacted preview cannot be edited from Web"
-		json.NewEncoder(w).Encode(out)
+		webJSON(w, http.StatusForbidden, out)
 		return
 	}
 	next := []byte(req.Content)
 	if len(next) > webWorkspaceFileSizeLimit {
-		w.WriteHeader(http.StatusRequestEntityTooLarge)
 		out.Error = "content is too large for Web editing"
-		json.NewEncoder(w).Encode(out)
+		webJSON(w, http.StatusRequestEntityTooLarge, out)
 		return
 	}
 	if webWorkspaceIsBinary(next) {
-		w.WriteHeader(http.StatusForbidden)
 		out.Error = "binary content cannot be saved from Web"
-		json.NewEncoder(w).Encode(out)
+		webJSON(w, http.StatusForbidden, out)
 		return
 	}
 	if _, redacted := webSafeContent(req.Content); redacted {
-		w.WriteHeader(http.StatusForbidden)
 		out.Error = "content looks like it contains a secret; use a local editor instead"
-		json.NewEncoder(w).Encode(out)
+		webJSON(w, http.StatusForbidden, out)
 		return
 	}
 	if err := os.WriteFile(abs, next, info.Mode().Perm()); err != nil {
-		w.WriteHeader(http.StatusInternalServerError)
 		out.Error = webFriendlyError(err)
-		json.NewEncoder(w).Encode(out)
+		webJSON(w, http.StatusInternalServerError, out)
 		return
 	}
 	s.clearWorkspaceSearchCache()
@@ -437,7 +404,7 @@ func (s *webServer) handleWorkspaceSave(w http.ResponseWriter, r *http.Request) 
 	out.Hash = webWorkspaceContentHash(next)
 	out.Size = int64(len(next))
 	out.Message = "Saved " + rel
-	json.NewEncoder(w).Encode(out)
+	webJSON(w, http.StatusOK, out)
 }
 
 func webWorkspaceTreeDepth(r *http.Request, rel string) int {
@@ -796,6 +763,10 @@ func webWorkspaceSearchPreview(line string, limit int) string {
 func safeWorkspaceRelPath(root, rel string) (string, string, error) {
 	if strings.TrimSpace(root) == "" {
 		return "", "", fmt.Errorf("working directory unavailable")
+	}
+	// 防止 null byte 注入
+	if strings.ContainsRune(rel, 0) {
+		return "", "", fmt.Errorf("path contains null byte")
 	}
 	absRoot, err := filepath.Abs(root)
 	if err != nil {

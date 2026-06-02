@@ -3,6 +3,7 @@ import { useChatStore } from '../../store/chatStore'
 import type { ChatMessage } from '../../store/chatStore'
 import { useTranslation, type TranslationKey } from '../../i18n'
 import { ChevronDown, ChevronRight, Copy, FileText, User, Bot, Wrench, AlertCircle } from 'lucide-react'
+import { template } from '../../utils/template'
 
 export default function TranscriptTab() {
   const { t } = useTranslation()
@@ -124,6 +125,3 @@ function TranscriptItem({ msg, idx, isExpanded, onToggle, t }: { msg: ChatMessag
   )
 }
 
-function template(value: string, replacements: Record<string, string>) {
-  return Object.entries(replacements).reduce((text, [key, replacement]) => text.replace(`{${key}}`, replacement), value)
-}

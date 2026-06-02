@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/alaric-ai/alaric/internal/harness"
+	"github.com/alaric-ai/alaric/internal/safego"
 	"github.com/alaric-ai/alaric/internal/types"
 )
 
@@ -85,10 +86,10 @@ func (r *LocalRunner) Run(ctx context.Context, prepared Prepared, spec Spec) (Re
 		return Result{RunID: prepared.RunID, Status: StatusFailed, Artifact: artifact}, err
 	}
 	forwardDone := make(chan struct{})
-	go func() {
+	safego.Go("runner.forward_events", func() {
 		defer close(forwardDone)
 		r.forwardHarnessEvents(ctx, prepared.RunID, h.Events())
-	}()
+	})
 
 	messages := spec.Messages
 	if len(messages) == 0 {

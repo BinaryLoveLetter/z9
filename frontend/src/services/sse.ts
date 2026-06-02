@@ -66,7 +66,17 @@ export function createSSEStream(
     signal: controller.signal,
   })
     .then(async (res) => {
-      if (!res.ok) throw new Error(`SSE error: ${res.status}`)
+      if (!res.ok) {
+        const text = await res.text()
+        let errMsg = `SSE error: ${res.status}`
+        try {
+          const data = JSON.parse(text)
+          if (data && typeof data === 'object' && typeof data.error === 'string' && data.error) {
+            errMsg = data.error
+          }
+        } catch { /* 非 JSON 格式 */ }
+        throw new Error(errMsg)
+      }
       const reader = res.body?.getReader()
       if (!reader) throw new Error('No reader')
       const decoder = new TextDecoder()
