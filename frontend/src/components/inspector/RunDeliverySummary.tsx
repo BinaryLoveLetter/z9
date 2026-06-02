@@ -1,86 +1,55 @@
+import { memo, useMemo } from 'react'
 import {
   deliveryStatusColor,
   deliveryStatusLabel,
 } from './runDetailsHelpers'
 import type { DeliverySummaryData, Translate } from './runDetailsTypes'
 
-export function RunDeliverySummary({ summary, t }: { summary: DeliverySummaryData | null; t: Translate }) {
+interface DeliveryChip {
+  id: string
+  color: string
+  label: string
+  value: number | string
+}
+
+export const RunDeliverySummary = memo(function RunDeliverySummary({ summary, t }: { summary: DeliverySummaryData | null; t: Translate }) {
+  const overallStatus = useMemo(() => {
+    const status = summary?.overall_status || ''
+    return {
+      color: deliveryStatusColor(status),
+      label: deliveryStatusLabel(status, t),
+    }
+  }, [summary?.overall_status, t])
+
+  const chips = useMemo(() => {
+    if (!summary) return []
+    return buildDeliveryChips(summary, t)
+  }, [summary, t])
+  const missingEvidence = summary?.missing_evidence || []
+  const blockedReasonGroups = summary?.blocked_reason_groups || []
+
   if (!summary) return null
 
   return (
     <div className="rounded p-2 space-y-1.5" style={{ background: 'var(--bg)' }}>
       <div className="flex items-center justify-between gap-2">
         <span style={{ color: 'var(--text)' }}>{t('events.deliverySummary')}</span>
-        <span className="shrink-0 rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: deliveryStatusColor(summary.overall_status || '') }}>
-          {deliveryStatusLabel(summary.overall_status, t)}
+        <span className="shrink-0 rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: overallStatus.color }}>
+          {overallStatus.label}
         </span>
       </div>
       <div className="flex flex-wrap gap-1">
-        {summary.validation_status && (
-          <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: statusColor(summary.validation_status) }}>
-            {t('events.validation')}: {validationLabel(summary.validation_status, t)}
-          </span>
-        )}
-        {summary.evidence_status && (
-          <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: statusColor(summary.evidence_status) }}>
-            {t('events.evidence')}: {summary.evidence_status}
-          </span>
-        )}
-        {summary.runner_mode && (
-          <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: 'var(--text2)' }}>
-            {t('events.runnerMode')}: {summary.runner_mode}
-          </span>
-        )}
-        {summary.cloud_status && (
-          <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: statusColor(summary.cloud_status) }}>
-            {t('events.cloud')}: {summary.cloud_status}
-          </span>
-        )}
-        {summary.cloud_manifest_status && (
-          <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: statusColor(summary.cloud_manifest_status) }}>
-            {t('events.cloudManifest')}: {summary.cloud_manifest_status}
-          </span>
-        )}
-        {summary.cloud_review_status && (
-          <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: statusColor(summary.cloud_review_status) }}>
-            {t('events.cloudReview')}: {summary.cloud_review_status}
-          </span>
-        )}
-        {summary.cloud_adapter_readiness_status && (
-          <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: statusColor(summary.cloud_adapter_readiness_status) }}>
-            {t('events.adapterReadiness')}: {summary.cloud_adapter_readiness_status}
-          </span>
-        )}
-        {summary.cloud_approval_preview_status && (
-          <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: statusColor(summary.cloud_approval_preview_status) }}>
-            {t('events.approvalPreview')}: {summary.cloud_approval_preview_status}
-          </span>
-        )}
-        {summary.cloud_request_envelope_status && (
-          <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: statusColor(summary.cloud_request_envelope_status) }}>
-            {t('events.requestEnvelope')}: {summary.cloud_request_envelope_status}
-          </span>
-        )}
-        {summary.handshake_status && (
-          <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: statusColor(summary.handshake_status) }}>
-            {t('events.handshake')}: {summary.handshake_status}
-          </span>
-        )}
-        {typeof summary.diff_files === 'number' && (
-          <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: 'var(--text2)' }}>
-            {t('events.diffFiles')}: {summary.diff_files}
-          </span>
-        )}
+        {chips.map((chip) => <DeliveryChip key={chip.id} chip={chip} />)}
       </div>
-      {(summary.missing_evidence || []).length > 0 && (
+      {missingEvidence.length > 0 && (
         <div className="leading-relaxed break-words" style={{ color: 'var(--orange)' }}>
-          {t('events.missingEvidence')}: {(summary.missing_evidence || []).join(', ')}
+          {t('events.missingEvidence')}: {missingEvidence.join(', ')}
         </div>
       )}
-      {(summary.blocked_reason_groups || []).length > 0 && (
+      {blockedReasonGroups.length > 0 && (
         <div className="space-y-1">
           <div style={{ color: 'var(--text)' }}>{t('events.blockedReasons')}</div>
-          {(summary.blocked_reason_groups || []).map((group) => (
+          {blockedReasonGroups.map((group) => (
             <div key={group.id} className="flex items-start gap-1.5">
               <span className="shrink-0 rounded px-1 py-0.5" style={{ background: 'var(--bg2)', color: 'var(--text2)', fontSize: '10px' }}>
                 {group.label}
@@ -103,6 +72,52 @@ export function RunDeliverySummary({ summary, t }: { summary: DeliverySummaryDat
       )}
     </div>
   )
+})
+
+const DeliveryChip = memo(function DeliveryChip({ chip }: { chip: DeliveryChip }) {
+  return (
+    <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: chip.color }}>
+      {chip.label}: {chip.value}
+    </span>
+  )
+})
+
+function buildDeliveryChips(summary: DeliverySummaryData, t: Translate): DeliveryChip[] {
+  const chips: DeliveryChip[] = []
+  if (summary.validation_status) {
+    chips.push({ id: 'validation', color: statusColor(summary.validation_status), label: t('events.validation'), value: validationLabel(summary.validation_status, t) })
+  }
+  if (summary.evidence_status) {
+    chips.push({ id: 'evidence', color: statusColor(summary.evidence_status), label: t('events.evidence'), value: summary.evidence_status })
+  }
+  if (summary.runner_mode) {
+    chips.push({ id: 'runner', color: 'var(--text2)', label: t('events.runnerMode'), value: summary.runner_mode })
+  }
+  if (summary.cloud_status) {
+    chips.push({ id: 'cloud', color: statusColor(summary.cloud_status), label: t('events.cloud'), value: summary.cloud_status })
+  }
+  if (summary.cloud_manifest_status) {
+    chips.push({ id: 'cloud_manifest', color: statusColor(summary.cloud_manifest_status), label: t('events.cloudManifest'), value: summary.cloud_manifest_status })
+  }
+  if (summary.cloud_review_status) {
+    chips.push({ id: 'cloud_review', color: statusColor(summary.cloud_review_status), label: t('events.cloudReview'), value: summary.cloud_review_status })
+  }
+  if (summary.cloud_adapter_readiness_status) {
+    chips.push({ id: 'cloud_adapter_readiness', color: statusColor(summary.cloud_adapter_readiness_status), label: t('events.adapterReadiness'), value: summary.cloud_adapter_readiness_status })
+  }
+  if (summary.cloud_approval_preview_status) {
+    chips.push({ id: 'cloud_approval_preview', color: statusColor(summary.cloud_approval_preview_status), label: t('events.approvalPreview'), value: summary.cloud_approval_preview_status })
+  }
+  if (summary.cloud_request_envelope_status) {
+    chips.push({ id: 'cloud_request_envelope', color: statusColor(summary.cloud_request_envelope_status), label: t('events.requestEnvelope'), value: summary.cloud_request_envelope_status })
+  }
+  if (summary.handshake_status) {
+    chips.push({ id: 'handshake', color: statusColor(summary.handshake_status), label: t('events.handshake'), value: summary.handshake_status })
+  }
+  if (typeof summary.diff_files === 'number') {
+    chips.push({ id: 'diff_files', color: 'var(--text2)', label: t('events.diffFiles'), value: summary.diff_files })
+  }
+  return chips
 }
 
 function statusColor(status: string) {
