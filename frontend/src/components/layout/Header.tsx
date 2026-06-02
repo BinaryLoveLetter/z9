@@ -146,10 +146,8 @@ const ModelSelector = memo(function ModelSelector() {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
-  const sessions = useSessionStore((s) => s.sessions)
   const currentSessionId = useSessionStore((s) => s.currentSessionId)
-  const currentSession = useMemo(() => sessions.find((s) => s.id === currentSessionId), [currentSessionId, sessions])
-  const selectedModel = currentSession?.modelId || 'deepseek-v4-flash'
+  const selectedModel = useSessionStore((s) => s.sessions.find((session) => session.id === s.currentSessionId)?.modelId || 'deepseek-v4-flash')
 
   useEffect(() => {
     if (!open) return
@@ -171,7 +169,7 @@ const ModelSelector = memo(function ModelSelector() {
   return (
     <div ref={ref} className="relative">
       <button
-        onClick={() => setOpen((v) => !v)}
+        onClick={() => setOpen((value) => !value)}
         className="flex items-center gap-1 text-xs px-2 py-0.5 rounded-full transition-colors hover:opacity-80"
         style={{ background: 'var(--bg3)', color: 'var(--text2)' }}
         title={t('header.switchModel')}
@@ -182,15 +180,15 @@ const ModelSelector = memo(function ModelSelector() {
       {open && (
         <div className="absolute top-full right-0 mt-1 rounded-lg shadow-lg z-50 py-1 min-w-[180px]"
           style={{ background: 'var(--bg2)', border: '1px solid var(--border)' }}>
-          {MODEL_PRESETS.map((m) => (
+          {MODEL_PRESETS.map((model) => (
             <button
-              key={m.id}
-              onClick={() => select(m.id)}
+              key={model.id}
+              onClick={() => select(model.id)}
               className="w-full text-left px-3 py-1.5 text-xs transition-colors hover:bg-[var(--bg3)]"
-              style={{ color: m.id === selectedModel ? 'var(--accent)' : 'var(--text)' }}
+              style={{ color: model.id === selectedModel ? 'var(--accent)' : 'var(--text)' }}
             >
-              {m.label}
-              {m.id === selectedModel && <span className="ml-1 opacity-50">✓</span>}
+              {model.label}
+              {model.id === selectedModel && <span className="ml-1 opacity-50">[selected]</span>}
             </button>
           ))}
           <div className="px-3 py-1 text-xs" style={{ color: 'var(--text2)', opacity: 0.5, borderTop: '1px solid var(--border)' }}>
