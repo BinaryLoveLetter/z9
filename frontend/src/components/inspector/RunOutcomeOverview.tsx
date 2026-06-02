@@ -1,3 +1,4 @@
+import { memo, useMemo } from 'react'
 import type { ReactNode } from 'react'
 import { AlertCircle, CheckSquare, FileText, ListChecks, ShieldAlert } from 'lucide-react'
 import {
@@ -16,7 +17,7 @@ import type {
   Translate,
 } from './runDetailsTypes'
 
-export function RunOutcomeOverview({
+export const RunOutcomeOverview = memo(function RunOutcomeOverview({
   changedFiles,
   risks,
   nextSteps,
@@ -37,9 +38,17 @@ export function RunOutcomeOverview({
   cloudRunner?: CloudRunnerAuditData
   t: Translate
 }) {
-  const recommended = validationEvidence?.recommended || []
+  const recommended = useMemo(() => validationEvidence?.recommended || [], [validationEvidence?.recommended])
   const nextAction = validationEvidence?.next_action
-  const issueCards = buildIssueCards({
+  const validationStatusValue = validationStatus || validationEvidence?.status || ''
+  const validationStatusMeta = useMemo(() => {
+    if (!validationStatusValue) return null
+    return {
+      color: statusColor(validationStatusValue),
+      label: validationLabel(validationStatusValue, t),
+    }
+  }, [validationStatusValue, t])
+  const issueCards = useMemo(() => buildIssueCards({
     risks,
     nextSteps,
     validationStatus,
@@ -48,7 +57,11 @@ export function RunOutcomeOverview({
     timeline,
     cloudRunner,
     t,
-  })
+  }), [risks, nextSteps, validationStatus, validationResults, validationEvidence, timeline, cloudRunner, t])
+  const visibleNextActions = useMemo(() => (nextAction ? [nextAction, ...nextSteps] : nextSteps).slice(0, 3), [nextAction, nextSteps])
+  const visibleRisks = useMemo(() => risks.slice(0, 3), [risks])
+  const visibleChangedFiles = useMemo(() => changedFiles.slice(0, 4), [changedFiles])
+  const visibleRecommended = useMemo(() => recommended.slice(0, 3), [recommended])
   const hasOverview =
     changedFiles.length > 0 ||
     risks.length > 0 ||
@@ -56,7 +69,7 @@ export function RunOutcomeOverview({
     recommended.length > 0 ||
     issueCards.length > 0 ||
     Boolean(nextAction) ||
-    Boolean(validationStatus || validationEvidence?.status)
+    Boolean(validationStatusValue)
   if (!hasOverview) return null
 
   return (
@@ -65,12 +78,12 @@ export function RunOutcomeOverview({
         <span className="flex items-center gap-1.5" style={{ color: 'var(--text)' }}>
           <ListChecks size={12} />{t('events.outcomeOverview')}
         </span>
-        {(validationStatus || validationEvidence?.status) && (
+        {validationStatusMeta && (
           <span
             className="shrink-0 rounded px-1.5 py-0.5"
-            style={{ background: 'var(--bg2)', color: statusColor(validationStatus || validationEvidence?.status) }}
+            style={{ background: 'var(--bg2)', color: validationStatusMeta.color }}
           >
-            {t('events.validation')}: {validationLabel(validationStatus || validationEvidence?.status, t)}
+            {t('events.validation')}: {validationStatusMeta.label}
           </span>
         )}
       </div>
@@ -78,25 +91,14 @@ export function RunOutcomeOverview({
       {issueCards.length > 0 && (
         <OverviewSection icon={<ShieldAlert size={11} />} title={t('events.issueTriage')}>
           {issueCards.map((issue) => (
-            <div key={issue.kind} className="rounded px-1.5 py-1.5 space-y-1" style={{ background: 'var(--bg2)' }}>
-              <div className="flex items-start gap-2">
-                <span className="flex-1 min-w-0" style={{ color: issue.color }}>{issue.title}</span>
-                <span className="shrink-0 rounded px-1 py-0.5" style={{ background: 'var(--bg3)', color: issue.color, fontSize: '10px' }}>
-                  {issue.label}
-                </span>
-              </div>
-              <div className="leading-relaxed break-words" style={{ color: 'var(--text2)' }}>{issue.detail}</div>
-              <div className="rounded px-1.5 py-1 leading-relaxed break-words" style={{ background: 'var(--bg3)', color: 'var(--text)' }}>
-                {issue.nextAction}
-              </div>
-            </div>
+            <IssueCardView key={issue.kind} issue={issue} />
           ))}
         </OverviewSection>
       )}
 
       {(nextSteps.length > 0 || nextAction) && (
         <OverviewSection icon={<CheckSquare size={11} />} title={t('events.nextAction')}>
-          {(nextAction ? [nextAction, ...nextSteps] : nextSteps).slice(0, 3).map((step, index) => (
+          {visibleNextActions.map((step, index) => (
             <div key={`${step}-${index}`} className="rounded px-1.5 py-1 leading-relaxed" style={{ background: 'var(--bg2)', color: 'var(--text)' }}>
               {step}
             </div>
@@ -106,35 +108,16 @@ export function RunOutcomeOverview({
 
       {risks.length > 0 && (
         <OverviewSection icon={<AlertCircle size={11} />} title={t('events.riskFirst')}>
-          {risks.slice(0, 3).map((risk, index) => (
-            <div key={`${risk}-${index}`} className="flex items-start gap-1.5 leading-relaxed" style={{ color: 'var(--orange)' }}>
-              <AlertCircle size={11} className="shrink-0 mt-0.5" />
-              <span>{risk}</span>
-            </div>
+          {visibleRisks.map((risk, index) => (
+            <RiskRow key={`${risk}-${index}`} risk={risk} />
           ))}
         </OverviewSection>
       )}
 
       {changedFiles.length > 0 && (
         <OverviewSection icon={<FileText size={11} />} title={t('events.changedFiles')}>
-          {changedFiles.slice(0, 4).map((file) => (
-            <div key={file.path || file.summary} className="rounded px-1.5 py-1 space-y-0.5" style={{ background: 'var(--bg2)' }}>
-              <div className="flex items-start gap-2">
-                <span className="flex-1 min-w-0 font-mono break-words" style={{ color: 'var(--text)', fontSize: '10px' }}>
-                  {file.path || file.summary}
-                </span>
-                {(file.kind || file.truncated) && (
-                  <span className="shrink-0 rounded px-1 py-0.5" style={{ background: 'var(--bg3)', color: 'var(--text2)', fontSize: '10px' }}>
-                    {fileKindLabel(file.kind, t)}{file.truncated ? ` / ${t('events.truncated')}` : ''}
-                  </span>
-                )}
-              </div>
-              {file.summary && (
-                <div className="leading-relaxed break-words" style={{ color: 'var(--text2)' }}>
-                  {file.summary}
-                </div>
-              )}
-            </div>
+          {visibleChangedFiles.map((file) => (
+            <ChangedFileRow key={file.path || file.summary} file={file} t={t} />
           ))}
           {changedFiles.length > 4 && (
             <div style={{ color: 'var(--text2)' }}>{remainingText(changedFiles.length - 4, 'events.moreFiles', t)}</div>
@@ -144,7 +127,7 @@ export function RunOutcomeOverview({
 
       {recommended.length > 0 && (
         <OverviewSection icon={<ListChecks size={11} />} title={t('events.recommendedValidation')}>
-          {recommended.slice(0, 3).map((item, index) => (
+          {visibleRecommended.map((item, index) => (
             <ValidationSuggestion key={`${item.id || item.title || 'recommended'}-${index}`} item={item} t={t} />
           ))}
           {recommended.length > 3 && (
@@ -154,9 +137,9 @@ export function RunOutcomeOverview({
       )}
     </div>
   )
-}
+})
 
-function OverviewSection({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
+const OverviewSection = memo(function OverviewSection({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
   return (
     <div className="space-y-1">
       <div className="flex items-center gap-1.5" style={{ color: 'var(--text)', fontSize: '10px' }}>
@@ -166,9 +149,57 @@ function OverviewSection({ icon, title, children }: { icon: ReactNode; title: st
       <div className="space-y-1">{children}</div>
     </div>
   )
-}
+})
 
-function ValidationSuggestion({ item, t }: { item: RunValidationEvidenceItem; t: Translate }) {
+const IssueCardView = memo(function IssueCardView({ issue }: { issue: IssueCard }) {
+  return (
+    <div className="rounded px-1.5 py-1.5 space-y-1" style={{ background: 'var(--bg2)' }}>
+      <div className="flex items-start gap-2">
+        <span className="flex-1 min-w-0" style={{ color: issue.color }}>{issue.title}</span>
+        <span className="shrink-0 rounded px-1 py-0.5" style={{ background: 'var(--bg3)', color: issue.color, fontSize: '10px' }}>
+          {issue.label}
+        </span>
+      </div>
+      <div className="leading-relaxed break-words" style={{ color: 'var(--text2)' }}>{issue.detail}</div>
+      <div className="rounded px-1.5 py-1 leading-relaxed break-words" style={{ background: 'var(--bg3)', color: 'var(--text)' }}>
+        {issue.nextAction}
+      </div>
+    </div>
+  )
+})
+
+const RiskRow = memo(function RiskRow({ risk }: { risk: string }) {
+  return (
+    <div className="flex items-start gap-1.5 leading-relaxed" style={{ color: 'var(--orange)' }}>
+      <AlertCircle size={11} className="shrink-0 mt-0.5" />
+      <span>{risk}</span>
+    </div>
+  )
+})
+
+const ChangedFileRow = memo(function ChangedFileRow({ file, t }: { file: RunDiffSummaryFile; t: Translate }) {
+  return (
+    <div className="rounded px-1.5 py-1 space-y-0.5" style={{ background: 'var(--bg2)' }}>
+      <div className="flex items-start gap-2">
+        <span className="flex-1 min-w-0 font-mono break-words" style={{ color: 'var(--text)', fontSize: '10px' }}>
+          {file.path || file.summary}
+        </span>
+        {(file.kind || file.truncated) && (
+          <span className="shrink-0 rounded px-1 py-0.5" style={{ background: 'var(--bg3)', color: 'var(--text2)', fontSize: '10px' }}>
+            {fileKindLabel(file.kind, t)}{file.truncated ? ` / ${t('events.truncated')}` : ''}
+          </span>
+        )}
+      </div>
+      {file.summary && (
+        <div className="leading-relaxed break-words" style={{ color: 'var(--text2)' }}>
+          {file.summary}
+        </div>
+      )}
+    </div>
+  )
+})
+
+const ValidationSuggestion = memo(function ValidationSuggestion({ item, t }: { item: RunValidationEvidenceItem; t: Translate }) {
   if (typeof item === 'string') {
     return (
       <div className="rounded px-1.5 py-1" style={{ background: 'var(--bg2)', color: 'var(--text)' }}>
@@ -195,7 +226,7 @@ function ValidationSuggestion({ item, t }: { item: RunValidationEvidenceItem; t:
       )}
     </div>
   )
-}
+})
 
 interface IssueCard {
   kind: string
