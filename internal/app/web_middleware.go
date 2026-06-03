@@ -59,7 +59,7 @@ func requestHasBearerAPIToken(r *http.Request, token string) bool {
 	return false
 }
 
-func requestHasAuthCookie(r *http.Request, token string) bool {
+func requestHasAuthCookie(store *webAuthSessionStore, r *http.Request, token string) bool {
 	if token == "" || r == nil {
 		return false
 	}
@@ -68,7 +68,7 @@ func requestHasAuthCookie(r *http.Request, token string) bool {
 		return false
 	}
 	// 通过 Session 存储查找：Cookie Value 为随机 Session ID，而非 API Token
-	storedToken, ok := globalAuthSessionStore.lookup(cookie.Value)
+	storedToken, ok := store.lookup(cookie.Value)
 	if !ok {
 		return false
 	}
@@ -84,11 +84,11 @@ func shouldSetSecureCookie(r *http.Request) bool {
 	return r != nil && r.TLS != nil
 }
 
-func setAuthCookie(w http.ResponseWriter, r *http.Request, token string) {
-	if token == "" {
+func setAuthCookie(store *webAuthSessionStore, w http.ResponseWriter, r *http.Request, token string) {
+	if token == "" || store == nil {
 		return
 	}
-	sid := globalAuthSessionStore.create(token)
+	sid := store.create(token)
 	http.SetCookie(w, &http.Cookie{
 		Name:     webAuthCookieName,
 		Value:    sid,
@@ -131,7 +131,7 @@ func isLocalhost(r *http.Request) bool {
 // checkAPIToken validates the request against the configured API token.
 // Public frontend paths skip token validation; API endpoints remain protected.
 // Webhook/trigger endpoints have their own signature verification and are exempted.
-func checkAPIToken(next http.Handler) http.Handler {
+func checkAPIToken(store *webAuthSessionStore, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		token := apiToken()
 		if token == "" {
@@ -159,7 +159,7 @@ func checkAPIToken(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
-		if requestHasAuthCookie(r, token) || (r.URL.Path == "/api/terminal" && terminalRequestAuthorized(r)) {
+		if requestHasAuthCookie(store, r, token) || (r.URL.Path == "/api/terminal" && terminalRequestAuthorized(store, r)) {
 			next.ServeHTTP(w, r)
 			return
 		}
@@ -181,7 +181,7 @@ func (s *webServer) handleAuthSession(w http.ResponseWriter, r *http.Request) {
 		webJSON(w, http.StatusUnauthorized, map[string]any{"ok": false, "error": "unauthorized"})
 		return
 	}
-	setAuthCookie(w, r, token)
+	setAuthCookie(s.authSessionStore, w, r, token)
 	webJSON(w, http.StatusOK, map[string]any{"ok": true, "cookie": true})
 }
 
@@ -191,7 +191,7 @@ func (s *webServer) handleAuthLogout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if cookie, err := r.Cookie(webAuthCookieName); err == nil {
-		globalAuthSessionStore.delete(cookie.Value)
+		s.authSessionStore.delete(cookie.Value)
 	}
 	clearAuthCookie(w, r)
 	webJSON(w, http.StatusOK, map[string]any{"ok": true})

@@ -10,8 +10,6 @@ import (
 
 	"github.com/alaric-ai/alaric/internal/tools"
 	"github.com/alaric-ai/alaric/internal/types"
-
-	"time"
 )
 
 type ollamaProvider struct {
@@ -29,8 +27,6 @@ func newOllamaProvider(cfg ProviderConfig) Provider {
 func (p *ollamaProvider) Model() types.Model { return p.cfg.Model }
 
 func (p *ollamaProvider) SetMaxTokens(n int64) { p.cfg.MaxTokens = n }
-
-var ollamaClient = &http.Client{Timeout: 120 * time.Second}
 
 func (p *ollamaProvider) SendMessages(ctx context.Context, messages []types.Message, systemPrompt string, tls []tools.ToolDef) (*types.ProviderResponse, error) {
 	// Ollama has OpenAI-compatible API, reuse

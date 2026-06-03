@@ -303,7 +303,7 @@ func (s *webServer) handleWorkspaceOpen(w http.ResponseWriter, r *http.Request) 
 		webJSON(w, http.StatusForbidden, out)
 		return
 	}
-	editor, err := openWorkspacePath(abs)
+	editor, err := s.openWorkspacePath(abs)
 	if err != nil {
 		out.Error = webFriendlyError(err)
 		webJSON(w, http.StatusBadRequest, out)
@@ -897,7 +897,11 @@ func webWorkspaceOpenAllowed(abs, rel string) error {
 	return nil
 }
 
-func openWorkspacePath(abs string) (string, error) {
+func (s *webServer) openWorkspacePath(abs string) (string, error) {
+	startEditorCommand := defaultStartEditorCommand
+	if s != nil && s.startEditorCommand != nil {
+		startEditorCommand = s.startEditorCommand
+	}
 	editor := strings.TrimSpace(os.Getenv("Z9_EDITOR"))
 	if editor != "" {
 		parts := strings.Fields(editor)
@@ -906,24 +910,24 @@ func openWorkspacePath(abs string) (string, error) {
 		}
 		args := append([]string{}, parts[1:]...)
 		args = append(args, abs)
-		if err := startWorkspaceEditorCommand(parts[0], args...); err != nil {
+		if err := startEditorCommand(parts[0], args...); err != nil {
 			return parts[0], err
 		}
 		return parts[0], nil
 	}
 	switch runtime.GOOS {
 	case "windows":
-		if err := startWorkspaceEditorCommand("rundll32.exe", "url.dll,FileProtocolHandler", abs); err != nil {
+		if err := startEditorCommand("rundll32.exe", "url.dll,FileProtocolHandler", abs); err != nil {
 			return "default", err
 		}
 		return "default", nil
 	case "darwin":
-		if err := startWorkspaceEditorCommand("open", abs); err != nil {
+		if err := startEditorCommand("open", abs); err != nil {
 			return "open", err
 		}
 		return "open", nil
 	default:
-		if err := startWorkspaceEditorCommand("xdg-open", abs); err != nil {
+		if err := startEditorCommand("xdg-open", abs); err != nil {
 			return "xdg-open", err
 		}
 		return "xdg-open", nil

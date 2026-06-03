@@ -174,7 +174,7 @@ func (s *webServer) handleVaultEntries(w http.ResponseWriter, r *http.Request) {
 		webJSON(w, http.StatusOK, map[string]any{"entries": []any{}})
 		return
 	}
-	entries := s.app.Vault.ResolveAll()
+	entries := s.app.Vault.ResolveAll(providerMetas())
 	webJSON(w, http.StatusOK, map[string]any{"entries": entries})
 }
 

@@ -16,11 +16,19 @@ import (
 // NewTestHandler returns the web handler for testing without starting a server.
 func NewTestHandler(a *App, cfg *config.Config) http.Handler {
 	srv := newWebServer(a, cfg)
-	return traceRequests(rateLimitRequests(context.Background(), securityHeaders(checkAPIToken(limitRequestBody(compressMiddleware(srv.routes()))))))
+	return traceRequests(rateLimitRequests(context.Background(), securityHeaders(checkAPIToken(srv.authSessionStore, limitRequestBody(compressMiddleware(srv.routes()))))))
 }
 
 func newWebServer(a *App, cfg *config.Config) *webServer {
-	return &webServer{app: a, cfg: cfg, settings: loadSettings(cfg.WorkingDir), startedAt: time.Now()}
+	return &webServer{
+		app:                a,
+		cfg:                cfg,
+		frontendFS:         frontendFSDefault,
+		startEditorCommand: defaultStartEditorCommand,
+		authSessionStore:   newWebAuthSessionStore(),
+		settings:           loadSettings(cfg.WorkingDir),
+		startedAt:          time.Now(),
+	}
 }
 
 func (s *webServer) routes() http.Handler {
@@ -114,11 +122,11 @@ func (s *webServer) registerRoutes(mux *http.ServeMux) {
 
 func RunWeb(ctx context.Context, a *App, cfg *config.Config) error {
 	srv := newWebServer(a, cfg)
-	handler := traceRequests(rateLimitRequests(ctx, securityHeaders(checkAPIToken(limitRequestBody(compressMiddleware(srv.routes()))))))
+	handler := traceRequests(rateLimitRequests(ctx, securityHeaders(checkAPIToken(srv.authSessionStore, limitRequestBody(compressMiddleware(srv.routes()))))))
 	stopRuntimeState := startWebRuntimeState(ctx, cfg)
 	defer stopRuntimeState()
 	safego.Go("web.session_cleanup", func() { srv.startSessionCleanup(ctx) })
-	startAuthSessionCleanup(ctx)
+	startAuthSessionCleanup(ctx, srv.authSessionStore)
 
 	addr := webListenAddr()
 	fmt.Printf("Alaric Web: %s\n", webDisplayURL(addr))

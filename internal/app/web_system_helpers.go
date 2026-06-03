@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-var startWorkspaceEditorCommand = func(name string, args ...string) error {
+var defaultStartEditorCommand = func(name string, args ...string) error {
 	return exec.Command(name, args...).Start()
 }
 

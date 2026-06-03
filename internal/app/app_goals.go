@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 
 	"github.com/alaric-ai/alaric/internal/commands"
@@ -135,12 +136,16 @@ func (a *App) finishGoalFromMetadata(metadata map[string]any, runErr error) {
 	}
 	if runErr != nil {
 		if a.CommandServices.GoalFail != nil {
-			_ = a.CommandServices.GoalFail(goalID, runErr.Error())
+			if err := a.CommandServices.GoalFail(goalID, runErr.Error()); err != nil {
+				slog.Warn("goal: fail notification failed", "goalID", goalID, "error", err)
+			}
 		}
 		return
 	}
 	if a.CommandServices.GoalComplete != nil {
-		_ = a.CommandServices.GoalComplete(goalID)
+		if err := a.CommandServices.GoalComplete(goalID); err != nil {
+			slog.Warn("goal: complete notification failed", "goalID", goalID, "error", err)
+		}
 	}
 }
 

@@ -3,7 +3,6 @@ package vault
 import (
 	"os"
 
-	"github.com/alaric-ai/alaric/internal/provider"
 	"github.com/alaric-ai/alaric/internal/types"
 )
 
@@ -12,16 +11,23 @@ import (
 // 只返回凭证状态，绝不返回真实值
 // ============================================================================
 
+// ProviderMeta Provider 元数据，由调用方注入，解耦 vault 对 provider 包的依赖
+type ProviderMeta struct {
+	Provider    types.ModelProvider
+	EnvAPIKey   string
+	Description string
+}
+
 // ResolveCredential 解析指定 Provider 的凭证状态
-func (v *Vault) ResolveCredential(providerName types.ModelProvider) CredentialEntry {
+func (v *Vault) ResolveCredential(providerName types.ModelProvider, metas []ProviderMeta) CredentialEntry {
 	if e, ok := v.Get(string(providerName), ScopeProvider); ok {
 		return e
 	}
-	return detectCredentialEntry(providerName)
+	return detectCredentialEntry(providerName, metas)
 }
 
 // ResolveAll 解析所有已知 Provider 的凭证状态
-func (v *Vault) ResolveAll() []CredentialEntry {
+func (v *Vault) ResolveAll(metas []ProviderMeta) []CredentialEntry {
 	seen := make(map[string]bool)
 	var out []CredentialEntry
 
@@ -35,11 +41,11 @@ func (v *Vault) ResolveAll() []CredentialEntry {
 		}
 	}
 
-	for _, d := range provider.DetectableProviders {
+	for _, d := range metas {
 		key := entryKey(string(d.Provider), ScopeProvider)
 		if !seen[key] {
 			seen[key] = true
-			out = append(out, detectCredentialEntry(d.Provider))
+			out = append(out, detectCredentialEntry(d.Provider, metas))
 		}
 	}
 
@@ -47,8 +53,8 @@ func (v *Vault) ResolveAll() []CredentialEntry {
 }
 
 // detectCredentialEntry 从环境变量检测凭证状态
-func detectCredentialEntry(providerName types.ModelProvider) CredentialEntry {
-	for _, d := range provider.DetectableProviders {
+func detectCredentialEntry(providerName types.ModelProvider, metas []ProviderMeta) CredentialEntry {
+	for _, d := range metas {
 		if d.Provider != providerName {
 			continue
 		}

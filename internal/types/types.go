@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"os/exec"
 	"time"
+
+	"github.com/alaric-ai/alaric/internal/schema"
 )
 
 // ============================================================================
@@ -542,4 +544,33 @@ type SessionService interface {
 	List(ctx context.Context) ([]Session, error)
 	Save(ctx context.Context, session *Session) error
 	Delete(ctx context.Context, id string) error
+}
+
+// ============================================================================
+// Tool 接口 — 工具系统的核心契约
+// 从 tools 包提升到 types 包，使上层包无需依赖 tools 包即可引用 Tool 接口
+// ============================================================================
+
+// ToolInfo 工具定义信息
+type ToolInfo struct {
+	Name              string
+	Description       string
+	Parameters        []schema.Field
+	IsReadOnly        bool
+	IsConcurrencySafe bool
+}
+
+// Tool 工具接口 — 所有工具必须实现此接口
+type Tool interface {
+	// Info 返回工具定义
+	Info() ToolInfo
+
+	// ValidateInput 验证输入参数
+	ValidateInput(input map[string]any) error
+
+	// CheckPermissions 检查执行权限
+	CheckPermissions(input map[string]any, ctx ToolContext) PermissionDecision
+
+	// Execute 执行工具逻辑
+	Execute(ctx context.Context, input map[string]any, toolCtx ToolContext) (ToolResult, error)
 }

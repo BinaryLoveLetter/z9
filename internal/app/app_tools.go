@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"os/exec"
 
 	"github.com/alaric-ai/alaric/internal/hooks"
@@ -67,7 +68,10 @@ type ToolRuntime struct {
 	Diagnostics    interface {
 		RefreshFromTool(context.Context, types.ToolHookData, types.ToolResult) error
 	}
-	Permission types.PermissionRequester
+	Permission  types.PermissionRequester
+	FileChecker interface {
+		IsSensitivePath(path string) bool
+	}
 }
 
 func (r *ToolRuntime) PrepareCommand(ctx context.Context, cmd *exec.Cmd) (*exec.Cmd, error) {
@@ -85,7 +89,19 @@ func (r *ToolRuntime) CleanupCommand(cmd *exec.Cmd) {
 }
 
 func (r *ToolRuntime) PreToolUse(ctx context.Context, data types.ToolHookData) types.HookDecision {
-	if r == nil || r.HookEngine == nil {
+	if r == nil {
+		return types.HookDecision{Outcome: "allow"}
+	}
+	// 对写操作工具进行敏感路径检查
+	if r.FileChecker != nil && data.Input != nil {
+		if sensitive := r.checkSensitivePaths(data.Input); sensitive != "" {
+			return types.HookDecision{
+				Outcome: "ask",
+				Message: fmt.Sprintf("目标路径可能敏感: %s，需要确认", sensitive),
+			}
+		}
+	}
+	if r.HookEngine == nil {
 		return types.HookDecision{Outcome: "allow"}
 	}
 	decision := r.HookEngine.OnPreToolUse(ctx, hooks.PreToolUseData{
@@ -100,6 +116,30 @@ func (r *ToolRuntime) PreToolUse(ctx context.Context, data types.ToolHookData) t
 	}
 }
 
+// pathKeys 列出工具 Input 中可能包含路径的键名
+var pathKeys = []string{"path", "file_path", "source", "destination", "files"}
+
+// checkSensitivePaths 检查工具 Input 中所有路径键名对应的值是否为敏感路径
+func (r *ToolRuntime) checkSensitivePaths(input map[string]any) string {
+	if r.FileChecker == nil {
+		return ""
+	}
+	for _, key := range pathKeys {
+		if val, _ := input[key].(string); val != "" && r.FileChecker.IsSensitivePath(val) {
+			return val
+		}
+		// 处理 files 数组（batch_* 工具）
+		if arr, ok := input[key].([]any); ok {
+			for _, item := range arr {
+				if s, _ := item.(string); s != "" && r.FileChecker.IsSensitivePath(s) {
+					return s
+				}
+			}
+		}
+	}
+	return ""
+}
+
 func (r *ToolRuntime) PostToolUse(ctx context.Context, data types.ToolHookData, result types.ToolResult) {
 	if r == nil {
 		return
@@ -109,16 +149,20 @@ func (r *ToolRuntime) PostToolUse(ctx context.Context, data types.ToolHookData, 
 		if result.IsError && result.Error != "" {
 			output = result.Error
 		}
-		_ = r.HookEngine.OnPostToolUse(ctx, hooks.PostToolUseData{
+		if err := r.HookEngine.OnPostToolUse(ctx, hooks.PostToolUseData{
 			ToolName:  data.ToolName,
 			Input:     data.Input,
 			Output:    output,
 			IsError:   result.IsError,
 			SessionID: data.SessionID,
-		})
+		}); err != nil {
+			slog.Warn("hook: post-tool-use failed", "tool", data.ToolName, "error", err)
+		}
 	}
 	if r.Diagnostics != nil {
-		_ = r.Diagnostics.RefreshFromTool(ctx, data, result)
+		if err := r.Diagnostics.RefreshFromTool(ctx, data, result); err != nil {
+			slog.Warn("diagnostics: refresh from tool failed", "tool", data.ToolName, "error", err)
+		}
 	}
 }
 

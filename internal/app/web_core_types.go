@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"io/fs"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -12,9 +13,12 @@ import (
 )
 
 type webServer struct {
-	app           *App
-	cfg           *config.Config
-	settings      *WebSettings
+	app                *App
+	cfg                *config.Config
+	frontendFS         func() fs.FS
+	startEditorCommand func(name string, args ...string) error
+	authSessionStore   *webAuthSessionStore
+	settings           *WebSettings
 	startedAt     time.Time
 	newHarness    webHarnessFactory
 	runRelease    webReleaseRunnerFactory

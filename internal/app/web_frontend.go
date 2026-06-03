@@ -12,9 +12,9 @@ import (
 //go:embed dist/*
 var embeddedFrontend embed.FS
 
-// frontendFS returns the embedded frontend filesystem, or os.DirFS
+// frontendFSDefault returns the embedded frontend filesystem, or os.DirFS
 // pointing to the dist directory in development mode.
-func frontendFS() fs.FS {
+func frontendFSDefault() fs.FS {
 	if _, err := os.Stat("frontend/dist"); err == nil {
 		return os.DirFS("frontend/dist")
 	}
@@ -26,11 +26,13 @@ func frontendFS() fs.FS {
 	return sub
 }
 
-var frontendFSProvider = frontendFS
-
 func (s *webServer) handleIndex(w http.ResponseWriter, r *http.Request) {
 	// Serve SPA: try embedded/development frontend first, fall back to a static safe page.
-	fs := frontendFSProvider()
+	frontendFS := s.frontendFS
+	if frontendFS == nil {
+		frontendFS = frontendFSDefault
+	}
+	fs := frontendFS()
 	path := strings.TrimPrefix(r.URL.Path, "/")
 	if path == "" || path == "/" {
 		path = "index.html"

@@ -39,7 +39,7 @@ func (s *webServer) handleTerminal(w http.ResponseWriter, r *http.Request) {
 		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
-	if !terminalRequestAuthorized(r) {
+	if !terminalRequestAuthorized(s.authSessionStore, r) {
 		webJSONError(w, http.StatusUnauthorized, "unauthorized")
 		return
 	}
@@ -111,12 +111,12 @@ func (s *webServer) handleTerminal(w http.ResponseWriter, r *http.Request) {
 	cmd.Wait()
 }
 
-func terminalRequestAuthorized(r *http.Request) bool {
+func terminalRequestAuthorized(store *webAuthSessionStore, r *http.Request) bool {
 	token := apiToken()
 	if token == "" {
 		return isLocalhost(r)
 	}
-	if requestHasAuthCookie(r, token) {
+	if requestHasAuthCookie(store, r, token) {
 		return true
 	}
 	return false

@@ -16,29 +16,12 @@ import (
 // ============================================================================
 
 // ToolDef 工具定义（用户注册时提供）
-type ToolDef struct {
-	Name              string
-	Description       string
-	Parameters        []schema.Field // 运行时 schema
-	IsReadOnly        bool
-	IsConcurrencySafe bool // 是否可与其他工具并发执行
-}
+// 类型别名，等价于 types.ToolInfo，保持向后兼容
+type ToolDef = types.ToolInfo
 
-// Tool 工具接口 — 所有工具必须实现此接口
-type Tool interface {
-	// Info 返回工具定义
-	Info() ToolDef
-
-	// ValidateInput 验证输入参数（ZOD 风格运行时校验）
-	ValidateInput(input map[string]any) error
-
-	// CheckPermissions 检查执行权限
-	// 返回 Allow/Deny/Ask 三级决策
-	CheckPermissions(input map[string]any, ctx types.ToolContext) types.PermissionDecision
-
-	// Execute 执行工具逻辑 — 此时已通过校验和权限检查
-	Execute(ctx context.Context, input map[string]any, toolCtx types.ToolContext) (types.ToolResult, error)
-}
+// Tool 工具接口 — 类型别名，等价于 types.Tool
+// 上层包应优先使用 types.Tool，避免依赖 tools 包
+type Tool = types.Tool
 
 // ============================================================================
 // ExecuteTool — 模板方法：强制安全执行顺序

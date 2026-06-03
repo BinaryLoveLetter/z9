@@ -75,7 +75,8 @@ func TestHandleGitHubHookEscapesGoalDescription(t *testing.T) {
 
 func TestCheckAPITokenAllowsStaticAssetsButProtectsAPI(t *testing.T) {
 	t.Setenv("ALARIC_API_TOKEN", "test")
-	handler := checkAPIToken(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	store := newWebAuthSessionStore()
+	handler := checkAPIToken(store, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	}))
 
@@ -127,8 +128,24 @@ func TestCheckAPITokenAllowsStaticAssetsButProtectsAPI(t *testing.T) {
 		t.Fatalf("expected auth session bearer request through, got %d", sessionRR.Code)
 	}
 
+	// 通过 handleAuthSession 获取真实的 Session Cookie
+	srv := &webServer{authSessionStore: store}
+	authReq := httptest.NewRequest(http.MethodPost, "/api/auth/session", nil)
+	authReq.Header.Set("Authorization", "Bearer test")
+	authRR := httptest.NewRecorder()
+	srv.handleAuthSession(authRR, authReq)
+	var sid string
+	for _, c := range authRR.Result().Cookies() {
+		if c.Name == webAuthCookieName {
+			sid = c.Value
+		}
+	}
+	if sid == "" {
+		t.Fatal("expected auth session to set cookie")
+	}
+
 	cookieReq := httptest.NewRequest(http.MethodGet, "/api/status", nil)
-	cookieReq.AddCookie(&http.Cookie{Name: webAuthCookieName, Value: "test"})
+	cookieReq.AddCookie(&http.Cookie{Name: webAuthCookieName, Value: sid})
 	cookieRR := httptest.NewRecorder()
 	handler.ServeHTTP(cookieRR, cookieReq)
 	if cookieRR.Code != http.StatusNoContent {
@@ -138,7 +155,7 @@ func TestCheckAPITokenAllowsStaticAssetsButProtectsAPI(t *testing.T) {
 
 func TestHandleAuthSessionSetsHttpOnlyCookie(t *testing.T) {
 	t.Setenv("ALARIC_API_TOKEN", "test")
-	srv := &webServer{}
+	srv := &webServer{authSessionStore: newWebAuthSessionStore()}
 	req := httptest.NewRequest(http.MethodPost, "/api/auth/session", nil)
 	req.Header.Set("Authorization", "Bearer test")
 	rr := httptest.NewRecorder()
@@ -152,13 +169,13 @@ func TestHandleAuthSessionSetsHttpOnlyCookie(t *testing.T) {
 		t.Fatalf("expected cookie marker, got %s", rr.Body.String())
 	}
 	cookies := rr.Result().Cookies()
-	if len(cookies) != 1 || cookies[0].Name != webAuthCookieName || cookies[0].Value != "test" || !cookies[0].HttpOnly || cookies[0].SameSite != http.SameSiteStrictMode {
+	if len(cookies) != 1 || cookies[0].Name != webAuthCookieName || cookies[0].Value == "" || cookies[0].Value == "test" || !cookies[0].HttpOnly || cookies[0].SameSite != http.SameSiteStrictMode {
 		t.Fatalf("unexpected auth cookie: %#v", cookies)
 	}
 }
 
 func TestHandleAuthLogoutClearsCookie(t *testing.T) {
-	srv := &webServer{}
+	srv := &webServer{authSessionStore: newWebAuthSessionStore()}
 	req := httptest.NewRequest(http.MethodPost, "/api/auth/logout", nil)
 	rr := httptest.NewRecorder()
 
@@ -202,26 +219,28 @@ func TestTerminalCheckOriginRejectsPrefixSpoofing(t *testing.T) {
 
 func TestTerminalRequestAuthorizedUsesCookieToken(t *testing.T) {
 	t.Setenv("ALARIC_API_TOKEN", "test/token value")
+	store := newWebAuthSessionStore()
 	req := httptest.NewRequest(http.MethodGet, "/api/terminal", nil)
 	req.Header.Set("Authorization", "Bearer test/token value")
-	if terminalRequestAuthorized(req) {
+	if terminalRequestAuthorized(store, req) {
 		t.Fatalf("terminal bearer token should not authorize request")
 	}
 
 	badReq := httptest.NewRequest(http.MethodGet, "/api/terminal?token=test%2Ftoken%20value", nil)
-	if terminalRequestAuthorized(badReq) {
+	if terminalRequestAuthorized(store, badReq) {
 		t.Fatalf("query token should not authorize terminal request")
 	}
 
 	cookieReq := httptest.NewRequest(http.MethodGet, "/api/terminal", nil)
-	cookieReq.AddCookie(&http.Cookie{Name: webAuthCookieName, Value: "test/token value"})
-	if !terminalRequestAuthorized(cookieReq) {
+	sid := store.create("test/token value")
+	cookieReq.AddCookie(&http.Cookie{Name: webAuthCookieName, Value: sid})
+	if !terminalRequestAuthorized(store, cookieReq) {
 		t.Fatalf("expected terminal cookie token to authorize request")
 	}
 
 	protocolReq := httptest.NewRequest(http.MethodGet, "/api/terminal", nil)
 	protocolReq.Header.Set("Sec-WebSocket-Protocol", "alaric-token.test%2Ftoken%20value")
-	if terminalRequestAuthorized(protocolReq) {
+	if terminalRequestAuthorized(store, protocolReq) {
 		t.Fatalf("websocket subprotocol token should not authorize terminal request")
 	}
 }
@@ -240,12 +259,9 @@ func TestWebFriendlyErrorHidesSensitiveDetails(t *testing.T) {
 }
 
 func TestHandleIndexFallsBackToSecureFallbackPage(t *testing.T) {
-	t.Cleanup(func() { frontendFSProvider = frontendFS })
-	frontendFSProvider = func() fs.FS {
+	srv := &webServer{frontendFS: func() fs.FS {
 		return os.DirFS(t.TempDir())
-	}
-
-	srv := &webServer{}
+	}}
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	rr := httptest.NewRecorder()
 	srv.handleIndex(rr, req)
@@ -274,12 +290,9 @@ func TestHandleIndexFallsBackToSecureFallbackPage(t *testing.T) {
 }
 
 func TestHandleIndexDoesNotSetWildcardCORS(t *testing.T) {
-	t.Cleanup(func() { frontendFSProvider = frontendFS })
-	frontendFSProvider = func() fs.FS {
+	srv := &webServer{frontendFS: func() fs.FS {
 		return os.DirFS(t.TempDir())
-	}
-
-	srv := &webServer{}
+	}}
 	req := httptest.NewRequest(http.MethodGet, "/", nil)
 	rr := httptest.NewRecorder()
 	srv.handleIndex(rr, req)

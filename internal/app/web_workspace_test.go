@@ -673,12 +673,10 @@ func TestHandleWorkspaceOpenUsesSafeEditorLaunch(t *testing.T) {
 	}
 	srv := &webServer{app: &App{CommandServices: &commands.ServiceContext{WorkingDir: dir}}}
 
-	originalStarter := startWorkspaceEditorCommand
-	t.Cleanup(func() { startWorkspaceEditorCommand = originalStarter })
 	t.Setenv("Z9_EDITOR", "test-editor --reuse-window")
 	var gotName string
 	var gotArgs []string
-	startWorkspaceEditorCommand = func(name string, args ...string) error {
+	srv.startEditorCommand = func(name string, args ...string) error {
 		gotName = name
 		gotArgs = append([]string(nil), args...)
 		return nil

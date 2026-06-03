@@ -48,6 +48,26 @@ func TestCorePackagesDoNotDependOnOuterLayers(t *testing.T) {
 			"internal/app",
 			"internal/runner",
 		},
+		"internal/git": {
+			"internal/app",
+			"internal/agent",
+			"internal/harness",
+			"internal/runner",
+			"internal/provider",
+		},
+		"internal/safety": {
+			"internal/app",
+			"internal/agent",
+			"internal/harness",
+			"internal/runner",
+			"internal/provider",
+		},
+		"internal/tools": {
+			"internal/app",
+			"internal/agent",
+			"internal/harness",
+			"internal/runner",
+		},
 	}
 
 	for pkg, forbidden := range rules {
