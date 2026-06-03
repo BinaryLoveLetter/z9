@@ -22,7 +22,7 @@ export function useAgentsThreads() {
     setLoading(true)
     api.get<{ threads?: AgentThread[] }>(`/agent/threads?session_id=${sid}`).then((data) => {
       if (data.threads) setThreads(data.threads)
-    }).catch(() => {}).finally(() => setLoading(false))
+    }).catch((err) => { console.warn('[useAgentsThreads] 加载线程列表失败', err) }).finally(() => setLoading(false))
   }, [sid])
 
   useEffect(() => {
@@ -43,8 +43,8 @@ export function useAgentsThreads() {
         useSessionStore.getState().rememberCurrentSession(resp.session_id)
       }
       setTimeout(() => { if (mountedRef.current) load() }, 500)
-    } catch {
-      // ignore
+    } catch (err) {
+      console.warn('[useAgentsThreads] 发送 agent 消息失败', err)
     }
   }, [load, sid, t])
 
@@ -56,8 +56,8 @@ export function useAgentsThreads() {
         agent_thread_id: thread.thread_id,
       })
       load()
-    } catch {
-      // ignore
+    } catch (err) {
+      console.warn('[useAgentsThreads] 中断 agent 失败', err)
     }
   }, [load, sid])
 

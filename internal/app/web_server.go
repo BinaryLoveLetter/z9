@@ -117,6 +117,7 @@ func RunWeb(ctx context.Context, a *App, cfg *config.Config) error {
 	handler := traceRequests(rateLimitRequests(securityHeaders(checkAPIToken(limitRequestBody(compressMiddleware(srv.routes()))))))
 	stopRuntimeState := startWebRuntimeState(ctx, cfg)
 	defer stopRuntimeState()
+	safego.Go("web.session_cleanup", func() { srv.startSessionCleanup(ctx) })
 
 	addr := webListenAddr()
 	fmt.Printf("Alaric Web: %s\n", webDisplayURL(addr))

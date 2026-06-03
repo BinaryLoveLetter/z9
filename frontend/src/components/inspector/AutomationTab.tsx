@@ -37,7 +37,7 @@ export default function AutomationTab() {
     try {
       const d = await api.get<{ automations?: Automation[] }>('/automations')
       if (d.automations) setItems(d.automations)
-    } catch { /* */ } finally { setLoading(false) }
+    } catch (err) { console.warn('[AutomationTab] 加载自动化列表失败', err) } finally { setLoading(false) }
   }, [])
 
   useEffect(() => {
@@ -52,14 +52,14 @@ export default function AutomationTab() {
     try {
       await api.post('/automation', a)
       load()
-    } catch { /* */ }
+    } catch (err) { console.warn('[AutomationTab] 添加自动化失败', err) }
   }
 
   const toggle = async (id: string, enabled: boolean) => {
     try {
       await api.put('/automation', { id, enabled })
       load()
-    } catch { /* */ }
+    } catch (err) { console.warn('[AutomationTab] 切换自动化状态失败', err) }
   }
 
   const startEdit = (a: Automation) => {
@@ -71,14 +71,14 @@ export default function AutomationTab() {
     try {
       await api.post('/automation', { id: editing, name: editName, cron_expr: editCron, goal_prompt: editPrompt, goal_budget: orig?.goal_budget || 100000, enabled: orig?.enabled ?? true })
       setEditing(null); load()
-    } catch { /* */ }
+    } catch (err) { console.warn('[AutomationTab] 保存自动化编辑失败', err) }
   }
 
   const remove = async (id: string) => {
     try {
       await api.delete('/automation?id=' + id)
       load()
-    } catch { /* */ }
+    } catch (err) { console.warn('[AutomationTab] 删除自动化失败', err) }
   }
 
   const cronLabel = (expr: string): string => {

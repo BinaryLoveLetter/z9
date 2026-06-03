@@ -57,6 +57,7 @@ func (s *webServer) handleTriggerWebhook(w http.ResponseWriter, r *http.Request)
 	}
 
 	var body triggerWebhookRequest
+	// 全局中间件限制 6MB，此处设置更严格的 1MB 限制（triggerWebhookMaxBodyBytes）
 	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, triggerWebhookMaxBodyBytes))
 	if err := decoder.Decode(&body); err != nil {
 		var maxErr *http.MaxBytesError

@@ -215,7 +215,7 @@ export const useSettingsStore = create<SettingsState>((set) => ({
         autoRunHeavyValidation: data.auto_run_heavy_validation ?? defaults.autoRunHeavyValidation,
         prAutomationEnabled: data.pr_automation_enabled ?? defaults.prAutomationEnabled,
       })
-    } catch { /* server not available, use defaults */ }
+    } catch (err) { console.warn('[settingsStore] 服务器设置加载失败', err) }
   },
 
   syncToServer: async (patch) => {

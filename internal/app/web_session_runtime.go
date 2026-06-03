@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"fmt"
 	"time"
 
@@ -28,9 +29,13 @@ func (s *webServer) goalsForStatus() []commands.GoalInfo {
 
 func (s *webServer) getSession(id string) *webSession {
 	if val, ok := s.sessions.Load(id); ok {
-		return val.(*webSession)
+		ws := val.(*webSession)
+		ws.mu.Lock()
+		ws.lastAccessAt = time.Now()
+		ws.mu.Unlock()
+		return ws
 	}
-	ws := &webSession{permissionAllows: make(map[string]struct{})}
+	ws := &webSession{permissionAllows: make(map[string]struct{}), lastAccessAt: time.Now()}
 	if s.app != nil && s.app.DB != nil && id != "" {
 		if messages, err := s.app.DB.GetMessages(id); err == nil {
 			ws.messages = append([]types.Message(nil), messages...)
@@ -38,7 +43,11 @@ func (s *webServer) getSession(id string) *webSession {
 	}
 	// 使用 LoadOrStore 保证原子性，避免并发创建导致数据丢失
 	if actual, loaded := s.sessions.LoadOrStore(id, ws); loaded {
-		return actual.(*webSession)
+		ws2 := actual.(*webSession)
+		ws2.mu.Lock()
+		ws2.lastAccessAt = time.Now()
+		ws2.mu.Unlock()
+		return ws2
 	}
 	return ws
 }
@@ -72,4 +81,39 @@ func (s *webServer) ensureWebSession(id string) (string, error) {
 	}
 	s.getSession(sess.ID)
 	return sess.ID, nil
+}
+
+const webSessionTTL = 30 * time.Minute
+
+// startSessionCleanup 启动后台 goroutine 定期清理过期的内存 session。
+// 仅在内存模式（无 DB）下有效，DB 模式由数据库管理 session 生命周期。
+func (s *webServer) startSessionCleanup(ctx context.Context) {
+	ticker := time.NewTicker(5 * time.Minute)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ticker.C:
+			s.cleanExpiredSessions()
+		case <-ctx.Done():
+			return
+		}
+	}
+}
+
+func (s *webServer) cleanExpiredSessions() {
+	now := time.Now()
+	s.sessions.Range(func(key, value any) bool {
+		ws, ok := value.(*webSession)
+		if !ok {
+			s.sessions.Delete(key)
+			return true
+		}
+		ws.mu.Lock()
+		expired := now.Sub(ws.lastAccessAt) > webSessionTTL
+		ws.mu.Unlock()
+		if expired {
+			s.sessions.Delete(key)
+		}
+		return true
+	})
 }

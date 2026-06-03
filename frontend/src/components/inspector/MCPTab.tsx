@@ -32,7 +32,7 @@ export default function MCPTab() {
     setLoading(true)
     api.get<{ mcp?: MCPStatus }>('/status').then((data) => {
       if (data.mcp) setStatus(data.mcp)
-    }).catch(() => {}).finally(() => setLoading(false))
+    }).catch((err) => { console.warn('[MCPTab] 加载 MCP 状态失败', err) }).finally(() => setLoading(false))
   }, [])
 
   useEffect(() => {
@@ -58,7 +58,8 @@ export default function MCPTab() {
       await api.post('/mcp/add', { name, url: url || undefined, command: command || undefined })
       document.dispatchEvent(new CustomEvent('alaric-toast', { detail: `Added MCP server: ${name}` }))
       load()
-    } catch {
+    } catch (err) {
+      console.warn('[MCPTab] 添加 MCP 服务器失败', err)
       document.dispatchEvent(new CustomEvent('alaric-toast', { detail: 'Failed to add MCP server' }))
     }
   }
@@ -68,7 +69,8 @@ export default function MCPTab() {
       await api.post('/mcp/remove', { name })
       document.dispatchEvent(new CustomEvent('alaric-toast', { detail: `Removed MCP server: ${name}` }))
       load()
-    } catch {
+    } catch (err) {
+      console.warn('[MCPTab] 删除 MCP 服务器失败', err)
       document.dispatchEvent(new CustomEvent('alaric-toast', { detail: 'Failed to remove MCP server' }))
     }
   }
@@ -77,7 +79,8 @@ export default function MCPTab() {
     try {
       await api.post('/mcp/toggle', { name, enabled })
       load()
-    } catch {
+    } catch (err) {
+      console.warn('[MCPTab] 切换 MCP 服务器状态失败', err)
       document.dispatchEvent(new CustomEvent('alaric-toast', { detail: 'Failed to toggle MCP server' }))
     }
   }

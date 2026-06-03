@@ -86,7 +86,7 @@ func setAuthCookie(w http.ResponseWriter, r *http.Request, token string) {
 	http.SetCookie(w, &http.Cookie{
 		Name:     webAuthCookieName,
 		Value:    token,
-		Path:     "/",
+		Path:     "/api",
 		HttpOnly: true,
 		SameSite: http.SameSiteStrictMode,
 		Secure:   shouldSetSecureCookie(r),
@@ -97,7 +97,7 @@ func clearAuthCookie(w http.ResponseWriter, r *http.Request) {
 	http.SetCookie(w, &http.Cookie{
 		Name:     webAuthCookieName,
 		Value:    "",
-		Path:     "/",
+		Path:     "/api",
 		MaxAge:   -1,
 		HttpOnly: true,
 		SameSite: http.SameSiteStrictMode,

@@ -16,7 +16,7 @@ import (
 // CreateAgentThread 创建 Agent 线程记录
 func (db *DB) CreateAgentThread(thread *types.AgentThread) error {
 	if thread.ID == "" {
-		thread.ID = newUUID()
+		thread.ID = NewUUID()
 	}
 	now := time.Now().Unix()
 	thread.CreatedAt = time.Unix(now, 0)

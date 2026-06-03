@@ -22,7 +22,7 @@ func (db *DB) AppendSessionEvent(event *types.SessionEvent) (int64, error) {
 		return 0, fmt.Errorf("session event requires type")
 	}
 	if event.ID == "" {
-		event.ID = newUUID()
+		event.ID = NewUUID()
 	}
 	now := time.Now().Unix()
 	if !event.CreatedAt.IsZero() {

@@ -45,7 +45,8 @@ export function useAgentReview({ sessionId, onChanged }: UseAgentReviewOptions) 
         previewable: data.previewable !== false,
         blockedReason: data.blocked_reason || '',
       } : null)
-    } catch {
+    } catch (err) {
+      console.warn('[useAgentReview] 加载 diff 预览失败', err)
       setReview((prev) => prev ? { ...prev, loading: false, previewable: false, blockedReason: t('agents.diffPreviewLoadFailed') } : null)
     }
   }, [sessionId, t])
@@ -66,7 +67,8 @@ export function useAgentReview({ sessionId, onChanged }: UseAgentReviewOptions) 
         previewable: data.previewable !== false,
         blockedReason: data.blocked_reason || '',
       } : null)
-    } catch {
+    } catch (err) {
+      console.warn('[useAgentReview] 切换文件 diff 预览失败', err)
       setReview((prev) => prev ? { ...prev, loading: false, previewable: false, blockedReason: t('agents.diffPreviewLoadFailed') } : null)
     }
   }, [review, sessionId, t])
@@ -80,8 +82,8 @@ export function useAgentReview({ sessionId, onChanged }: UseAgentReviewOptions) 
       setPrBody('## Summary\n' + (review.artifact.summary || '') + '\n\n## Changed Files\n' + (review.artifact.files_modified || review.artifact.diff_files || []).map((f: string) => '- ' + f).join('\n'))
       setPrMode(true)
       onChanged()
-    } catch {
-      // ignore
+    } catch (err) {
+      console.warn('[useAgentReview] apply 失败', err)
     }
   }, [onChanged, review, sessionId, t])
 
@@ -92,8 +94,8 @@ export function useAgentReview({ sessionId, onChanged }: UseAgentReviewOptions) 
       await api.post('/review/discard', { session_id: sessionId, thread_id: review.artifact.thread_id })
       setReview(null)
       onChanged()
-    } catch {
-      // ignore
+    } catch (err) {
+      console.warn('[useAgentReview] discard 失败', err)
     }
   }, [onChanged, review, sessionId, t])
 

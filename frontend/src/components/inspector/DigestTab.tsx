@@ -56,7 +56,7 @@ function DigestTab() {
             `- ${f.file} (${gitKindLabel(f.kind, t)}, +${f.additions}/-${f.deletions})`
           ).join('\n')
         }
-      } catch { /* no git info */ }
+      } catch (err) { console.warn('[DigestTab] git diff 摘要获取失败', err) }
 
       const userMessages = messages.filter((m) => m.role === 'user')
       const toolCalls = messages.filter((m) => m.role === 'tool')
@@ -87,7 +87,7 @@ function DigestTab() {
       setDigests(updated)
       saveDigests(updated)
       setSelected(digest)
-    } catch { /* ignore */ }
+    } catch (err) { console.warn('[DigestTab] 摘要生成失败', err) }
     setGenerating(false)
   }, [digests, messages, tabNames, t])
 

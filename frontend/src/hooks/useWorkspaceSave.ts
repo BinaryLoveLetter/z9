@@ -84,7 +84,8 @@ export function useWorkspaceSave(afterSaved?: AfterSaved) {
             }
           })
           showToast(t('workspace.reloadedExternalVersion'), 'success')
-        } catch {
+        } catch (err) {
+          console.warn('[useWorkspaceSave] workspace 重新加载失败', err)
           showToast(t('workspace.reloadFailed'), 'error')
         }
         return false

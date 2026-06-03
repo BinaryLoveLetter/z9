@@ -88,7 +88,8 @@ export const TriggerHistoryPanel = memo(function TriggerHistoryPanel({ history, 
     try {
       const data = await api.post<TriggerStartPreviewResponse>('/triggers/start', { event_id: eventId, confirm: false })
       setPreview(data)
-    } catch {
+    } catch (err) {
+      console.warn('[TriggerHistoryPanel] trigger 预览失败', err)
       setPreview(null)
     } finally {
       setPreviewingId('')
@@ -113,7 +114,8 @@ export const TriggerHistoryPanel = memo(function TriggerHistoryPanel({ history, 
       toast(t('events.trigger.started'))
       setPreview(null)
       onChanged()
-    } catch {
+    } catch (err) {
+      console.warn('[TriggerHistoryPanel] trigger 确认启动失败', err)
       toast(t('events.trigger.startFailed'))
     } finally {
       setStartingId('')

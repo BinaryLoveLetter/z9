@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
@@ -37,6 +38,10 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 		case "shell":
 			if action.Command == "" {
 				webJSONError(w, http.StatusBadRequest, "command required")
+				return
+			}
+			if !isShellCommandAllowed(action.Command) {
+				webJSONError(w, http.StatusForbidden, "command not allowed")
 				return
 			}
 			workingDir := ""
@@ -348,4 +353,34 @@ func formatProjectMemoryKey(group, key string) string {
 		return fmt.Sprintf("%s.%s", existing, rest)
 	}
 	return fmt.Sprintf("%s.%s", normalized, key)
+}
+
+// shellAllowedPrefixes 定义 shell action 允许执行的命令前缀白名单。
+// 可通过 ALARIC_SHELL_ALLOW_EXTRA 环境变量追加额外命令（逗号分隔）。
+var shellAllowedPrefixes = []string{
+	"git status", "git log", "git diff", "git branch", "git remote",
+	"ls", "dir", "pwd", "echo", "cat", "head", "tail", "find", "which",
+	"npm run", "npm test", "npm lint", "npm list",
+	"go test", "go build", "go vet", "go mod", "go list", "go run",
+	"python", "python3", "node",
+	"cargo test", "cargo build", "cargo check",
+	"make", "cmake",
+}
+
+func isShellCommandAllowed(cmd string) bool {
+	lower := strings.ToLower(strings.TrimSpace(cmd))
+	for _, prefix := range shellAllowedPrefixes {
+		if strings.HasPrefix(lower, prefix) {
+			return true
+		}
+	}
+	// 支持通过环境变量追加额外允许的命令
+	if extra := os.Getenv("ALARIC_SHELL_ALLOW_EXTRA"); extra != "" {
+		for _, p := range strings.Split(extra, ",") {
+			if strings.HasPrefix(lower, strings.TrimSpace(strings.ToLower(p))) {
+				return true
+			}
+		}
+	}
+	return false
 }

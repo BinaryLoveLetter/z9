@@ -93,8 +93,8 @@ export function useHealthStatus(): UseHealthStatusResult {
           await pollReleaseJob(result.job_id)
         }
       }
-    } catch {
-      // ignore
+    } catch (err) {
+      console.warn('[useHealthStatus] release checklist 执行失败', err)
     } finally {
       setReleaseRunning('')
     }

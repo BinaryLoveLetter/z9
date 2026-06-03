@@ -104,6 +104,7 @@ func (s *webServer) handleCapabilityPlan(w http.ResponseWriter, r *http.Request)
 		Message string          `json:"message"`
 		Images  []webStartImage `json:"images,omitempty"`
 	}
+	// 全局中间件限制 6MB，此处设置更严格的 1MB 限制
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1*1024*1024)).Decode(&body); err != nil {
 		webJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "invalid json"})
 		return

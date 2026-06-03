@@ -30,7 +30,7 @@ func (db *DB) SaveMessage(msg *types.Message) error {
 	}
 
 	if msg.ID == "" {
-		msg.ID = newUUID()
+		msg.ID = NewUUID()
 	}
 	previousSessionID, existed, err := db.messageSession(msg.ID)
 	if err != nil {

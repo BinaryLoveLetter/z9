@@ -92,7 +92,7 @@ export default function ChatView() {
       <div ref={containerRef} className="flex-1 overflow-y-auto" id="messages-container">
         {/* Open project button — bottom-left corner of chat */}
         {messageCount === 0 && (
-          <button onClick={async () => { try { const d = await api.post<{ path?: string }>('/status', { action: 'pick_folder' }); if (d.path) location.reload() } catch { /* ignore */ } }}
+          <button onClick={async () => { try { const d = await api.post<{ path?: string }>('/status', { action: 'pick_folder' }); if (d.path) location.reload() } catch (err) { console.warn('[ChatView] pick_folder 失败', err) } }}
             className="absolute bottom-24 left-4 flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs transition-colors hover:opacity-80 z-10"
             style={{ background: 'var(--bg3)', color: 'var(--text2)', border: '1px solid var(--border)' }}>
             <FolderOpen size={13} /> {t('chat.openLocalProject')}

@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/alaric-ai/alaric/internal/db"
 	"github.com/alaric-ai/alaric/internal/types"
 )
 
@@ -158,7 +159,7 @@ func (s *webServer) handleNewSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	id := fmt.Sprintf("web_%d", reqCounter.Add(1))
+	id := db.NewUUID()
 	s.sessions.Store(id, &webSession{permissionAllows: make(map[string]struct{})})
 	now := time.Now().Unix()
 	webJSON(w, http.StatusOK, resp{ID: id, Title: title, CreatedAt: now, UpdatedAt: now})

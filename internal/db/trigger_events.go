@@ -26,7 +26,7 @@ func (db *DB) SaveTriggerEvent(event *types.TriggerEvent) error {
 		return fmt.Errorf("trigger event requires event_type")
 	}
 	if event.ID == "" {
-		event.ID = newUUID()
+		event.ID = NewUUID()
 	}
 	if event.Status == "" {
 		event.Status = types.TriggerEventReceived

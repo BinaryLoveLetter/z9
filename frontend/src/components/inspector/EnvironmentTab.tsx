@@ -81,7 +81,7 @@ export default function EnvironmentTab() {
       await api.post('/environment/activate', { profile_id: id })
       setActiveId(id)
       setProfiles((items) => items.map((p) => ({ ...p, is_active: p.id === id })))
-    } catch { /* handled by api toast */ }
+    } catch (err) { console.warn('[EnvironmentTab] 环境激活失败', err) }
   }
 
   const saveInferred = async (activateAfterSave = false) => {

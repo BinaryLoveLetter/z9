@@ -164,6 +164,7 @@ func (s *webServer) handleAbort(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// 全局中间件限制 6MB，此处设置更严格的 64KB 限制
 	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 64*1024))
 	if err != nil {
 		webJSONError(w, http.StatusBadRequest, webFriendlyError(err))

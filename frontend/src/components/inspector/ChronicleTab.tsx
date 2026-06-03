@@ -89,7 +89,7 @@ function ChronicleTab() {
     try {
       await api.post('/chronicle/generate', {})
       loadEntries(filter)
-    } catch { /* ignore */ }
+    } catch (err) { console.warn('[ChronicleTab] 编年史生成失败', err) }
     setGenerating(false)
   }, [filter, loadEntries])
 

@@ -62,7 +62,8 @@ export default function ParallelTaskPanel() {
         startedAt: s.created_at || new Date().toISOString(),
       }))
       setRuns(mapped)
-    } catch {
+    } catch (err) {
+      console.warn('[ParallelTaskPanel] 加载并行任务列表失败', err)
       setRuns([])
     } finally {
       setLoading(false)

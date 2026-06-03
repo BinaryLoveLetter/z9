@@ -61,7 +61,8 @@ export default function TerminalPanel() {
       dataDisposerRef.current = term.onData((data: string) => {
         if (ws.readyState === WebSocket.OPEN) ws.send(data)
       })
-    } catch {
+    } catch (err) {
+      console.warn('[TerminalPanel] WebSocket 连接失败', err)
       setConnected(false)
       term.writeln(`\x1b[31m${t('terminal.failedToConnect')}\x1b[0m`)
     }

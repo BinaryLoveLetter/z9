@@ -18,7 +18,7 @@ import (
 // CreateSession 创建会话
 func (db *DB) CreateSession(parentID *string, title string, modelID string) (*types.Session, error) {
 	now := time.Now().Unix()
-	id := newUUID()
+	id := NewUUID()
 
 	_, err := db.conn.Exec(
 		`INSERT INTO sessions (id, parent_session_id, title, model_id, created_at, updated_at)

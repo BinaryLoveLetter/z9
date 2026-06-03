@@ -21,7 +21,7 @@ func (db *DB) SaveEnvironmentProfile(p *types.EnvironmentProfile) error {
 		return fmt.Errorf("database is not connected")
 	}
 	if p.ID == "" {
-		p.ID = newUUID()
+		p.ID = NewUUID()
 	}
 	now := time.Now().Unix()
 	p.UpdatedAt = time.Unix(now, 0)

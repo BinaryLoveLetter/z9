@@ -38,7 +38,8 @@ export async function openWorkspaceFile(path: string, name = path) {
       editBlockedReason: data.edit_blocked_reason,
       redacted: data.redacted,
     })
-  } catch {
+  } catch (err) {
+    console.warn('[commandCenterActions] 打开工作区文件失败', err)
     openTab(path, '', detectLang(name))
   }
   document.dispatchEvent(new CustomEvent('alaric-open-editor'))

@@ -197,8 +197,11 @@ function onKeyDown(e) {
 }
 
 function escapeHtml(t) { const d=document.createElement('div'); d.textContent=t; return d.innerHTML; }
+function escapeAttr(t) {
+  return t.replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/'/g,'&#39;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
 function renderMD(t) {
-  return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/\x60([^\x60]+)\x60/g,'<code>$1</code>').replace(/\\n/g,'<br>');
+  return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\x60([^\x60]+)\x60/g,'<code>$1</code>').replace(/\\n/g,'<br>');
 }
 
 function addMsg(role, text, extra) {
@@ -230,7 +233,7 @@ function send() {
 
 function abort() {
   vscode.postMessage({type:'abort'});
-  if(streamingEl) streamingEl.innerHTML = streamBuf || '(stopped)';
+  if(streamingEl) streamingEl.innerHTML = renderMD(streamBuf) || '(stopped)';
   streamingEl = null;
   document.getElementById('btnSend').style.display='';
   document.getElementById('btnAbort').style.display='none';
@@ -278,7 +281,7 @@ window.addEventListener('message', e => {
   } else if(msg.type === 'sessions') {
     const el = document.getElementById('sessions');
     el.style.display='block';
-    el.innerHTML = (msg.data||[]).map(s => '<button onclick="vscode.postMessage({type:\'send\',text:\'restore session '+s.id+'\'})">'+escapeHtml(s.title||'Untitled')+' ('+s.message_count+')</button>').join('');
+    el.innerHTML = (msg.data||[]).map(s => '<button onclick="vscode.postMessage({type:\'send\',text:\'restore session '+escapeAttr(s.id)+'\'})">'+escapeHtml(s.title||'Untitled')+' ('+s.message_count+')</button>').join('');
   } else if(msg.type === 'permissionResolved') {
     const el = document.getElementById('perm-'+msg.permissionId);
     if(el) el.remove();

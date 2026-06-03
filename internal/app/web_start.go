@@ -28,7 +28,7 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 6*1024*1024))
+	body, err := io.ReadAll(r.Body)
 	if err != nil {
 		webHTTPError(w, err, http.StatusBadRequest)
 		return

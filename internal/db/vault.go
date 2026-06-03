@@ -19,7 +19,7 @@ func (db *DB) SaveVaultEntry(e *vault.CredentialEntry) error {
 		return fmt.Errorf("database is not connected")
 	}
 	if e.ID == "" {
-		e.ID = newUUID()
+		e.ID = NewUUID()
 	}
 	now := time.Now().Unix()
 	e.UpdatedAt = time.Unix(now, 0)

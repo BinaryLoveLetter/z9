@@ -516,6 +516,7 @@ func (s *webServer) handleGitHubCommentStart(w http.ResponseWriter, r *http.Requ
 		Task      alaricgit.GitHubReviewTaskCandidate `json:"task"`
 		DryRun    bool                                `json:"dry_run,omitempty"`
 	}
+	// 全局中间件限制 6MB，此处设置更严格的 1MB 限制
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1*1024*1024)).Decode(&body); err != nil {
 		webJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "invalid json"})
 		return
@@ -582,6 +583,7 @@ func (s *webServer) handleGitHubPRUpdate(w http.ResponseWriter, r *http.Request)
 		DryRun  bool   `json:"dry_run,omitempty"`
 		Confirm bool   `json:"confirm,omitempty"`
 	}
+	// 全局中间件限制 6MB，此处设置更严格的 64KB 限制
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64*1024)).Decode(&body); err != nil {
 		webJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "invalid json"})
 		return
@@ -639,6 +641,7 @@ func (s *webServer) handleGitHubPRComment(w http.ResponseWriter, r *http.Request
 		DryRun    bool   `json:"dry_run,omitempty"`
 		Confirm   bool   `json:"confirm,omitempty"`
 	}
+	// 全局中间件限制 6MB，此处设置更严格的 64KB 限制
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64*1024)).Decode(&body); err != nil {
 		webJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "invalid json"})
 		return

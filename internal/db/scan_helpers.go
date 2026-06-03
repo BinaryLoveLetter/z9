@@ -14,7 +14,7 @@ import (
 // 辅助函数
 // ============================================================================
 
-func newUUID() string {
+func NewUUID() string {
 	b := make([]byte, 16)
 	if _, err := rand.Read(b); err != nil {
 		// crypto/rand 读取失败时使用时间戳作为 fallback，确保不会返回空字符串

@@ -43,6 +43,7 @@ type webSession struct {
 	mu               sync.Mutex
 	messages         []types.Message
 	permissionAllows map[string]struct{}
+	lastAccessAt     time.Time
 }
 
 type pollRequest struct {

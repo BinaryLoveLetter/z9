@@ -75,7 +75,8 @@ function ChangesTab() {
       const resp = await api.get<GitDiffResponse>(`/git/diff?path=${encodeURIComponent(file)}`)
       if (resp.error) throw new Error(resp.error)
       setDiffContent(formatDiffResponse(resp))
-    } catch {
+    } catch (err) {
+      console.warn('[ChangesTab] git diff 加载失败', err)
       setDiffContent(t('changes.diffLoadFailed'))
     } finally {
       setDiffLoading(false)

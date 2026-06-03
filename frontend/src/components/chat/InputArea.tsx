@@ -117,7 +117,8 @@ export default function InputArea() {
         const current = useChatStore.getState().input
         setInput(current ? `${current}\n\n--- ${file.name} ---\n${snippet}` : `--- ${file.name} ---\n${snippet}`)
         document.dispatchEvent(new CustomEvent('alaric-toast', { detail: t('chat.fileAdded', { name: file.name }) }))
-      } catch {
+      } catch (err) {
+        console.warn('[InputArea] 文件读取失败', err)
         document.dispatchEvent(new CustomEvent('alaric-toast', { detail: t('chat.fileReadFailed', { name: file.name }) }))
       }
     }
