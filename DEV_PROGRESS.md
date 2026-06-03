@@ -7673,6 +7673,22 @@
 - 下一阶段建议进入“任务上下文记忆使用效果”小闭环：让系统在连续任务中稳定复用上轮失败项、验证命令、工作区路径和最近结论，减少重复分析并提升下一轮执行质量。
 #### Secret handling
 - 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；新增逻辑只处理验证项 ID、标题、命令和脱敏摘要。
+### 2026-06-03 - 前端性能优化：RunDetailsCard 折叠态派生延后
+#### Completed
+- `RunDetailsCard` 现在只在展开时计算上下文分组、交付摘要和任务事件 chip，折叠态不再为不可见内容做重派生。
+- 为风险、下一步、diff 文件、timeline 和 unified diff 增加稳定空数组引用，减少缺省空值导致的子组件 props 抖动。
+- 保持现有展开态展示结构不变，改动集中在派生计算边界。
+#### Verification
+- `npm run build`
+- `npm run lint`
+- `npm run test -- runDetailsHelpers.test.ts`
+#### Current position
+- 前端轮询性能优化继续推进中；本轮完成了 Run Details 卡片折叠状态的不可见计算收敛。
+- 当前没有本轮已规划但未完成的代码任务。
+- 下一步建议检查 `RunOutcomeOverview` 的 issue card 构建是否可以进一步拆分为更细粒度的 memo 输入；作用是降低展开态中云端/验证证据字段变化时的联动重算。
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；改动只涉及前端展示派生逻辑和进度记录。
+
 ### 2026-06-03 - 前端性能优化：EventsTab 事件行派生收敛
 #### Completed
 - 将 `EventsTab` 普通事件行的摘要生成和图标分类抽到 `runDetailsHelpers`，让事件行渲染逻辑只接收已经派生好的轻量模型。

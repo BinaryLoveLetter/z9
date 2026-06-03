@@ -13,7 +13,7 @@ import {
   retrySummaryText,
   runContextGroups,
 } from './runDetailsHelpers'
-import type { RunDetails, Translate } from './runDetailsTypes'
+import type { BlockedReasonGroup, RunDetails, RunDiffSummaryFile, RunTimelineItem, RunUnifiedDiffFile, Translate } from './runDetailsTypes'
 
 interface TaskEventChip {
   id: string
@@ -21,31 +21,43 @@ interface TaskEventChip {
   label: string
 }
 
+const EMPTY_STRINGS: string[] = []
+const EMPTY_DIFF_FILES: RunDiffSummaryFile[] = []
+const EMPTY_TIMELINE: RunTimelineItem[] = []
+const EMPTY_UNIFIED_DIFF: RunUnifiedDiffFile[] = []
+const EMPTY_CONTEXT_GROUPS: BlockedReasonGroup[] = []
+const EMPTY_TASK_EVENT_CHIPS: TaskEventChip[] = []
+
 export const RunDetailsCard = memo(function RunDetailsCard({ run, sessionId, t, expanded, onToggle }: { run: RunDetails; sessionId: string; t: Translate; expanded: boolean; onToggle: () => void }) {
   const [exporting, setExporting] = useState(false)
   const report = run.report
   const validation = report?.validation
   const latest = run.taskEvents[run.taskEvents.length - 1]
-  const risks = report?.remaining_risks || []
-  const nextSteps = report?.next_steps || []
-  const changedFiles = (run.diffSummary && run.diffSummary.length > 0) ? run.diffSummary : (report?.changed_files || [])
-  const timeline = run.timeline || []
-  const unifiedDiff = run.unifiedDiff || []
+  const risks = report?.remaining_risks || EMPTY_STRINGS
+  const nextSteps = report?.next_steps || EMPTY_STRINGS
+  const changedFiles = useMemo(() => (
+    run.diffSummary && run.diffSummary.length > 0 ? run.diffSummary : (report?.changed_files || EMPTY_DIFF_FILES)
+  ), [report?.changed_files, run.diffSummary])
+  const timeline = run.timeline || EMPTY_TIMELINE
+  const unifiedDiff = run.unifiedDiff || EMPTY_UNIFIED_DIFF
   const canExport = Boolean(sessionId && run.runId)
-  const contextGroups = useMemo(() => runContextGroups(report, t), [report, t])
-  const deliverySummary = useMemo(() => buildDeliverySummary(report, run.diffSummary, t), [report, run.diffSummary, t])
+  const contextGroups = useMemo(() => expanded ? runContextGroups(report, t) : EMPTY_CONTEXT_GROUPS, [expanded, report, t])
+  const deliverySummary = useMemo(() => expanded ? buildDeliverySummary(report, run.diffSummary, t) : null, [expanded, report, run.diffSummary, t])
   const headerStatus = useMemo(() => ({
     color: statusColor(run.latestStatus),
     label: statusLabel(run.latestStatus, t),
   }), [run.latestStatus, t])
-  const taskEventChips = useMemo(() => run.taskEvents.map((item, index) => {
-    const status = item.status || ''
-    return {
-      id: `${status}-${index}`,
-      color: statusColor(status),
-      label: statusLabel(status, t),
-    }
-  }), [run.taskEvents, t])
+  const taskEventChips = useMemo(() => {
+    if (!expanded) return EMPTY_TASK_EVENT_CHIPS
+    return run.taskEvents.map((item, index) => {
+      const status = item.status || ''
+      return {
+        id: `${status}-${index}`,
+        color: statusColor(status),
+        label: statusLabel(status, t),
+      }
+    })
+  }, [expanded, run.taskEvents, t])
 
   const exportAudit = useCallback(async () => {
     if (!canExport || exporting) return
