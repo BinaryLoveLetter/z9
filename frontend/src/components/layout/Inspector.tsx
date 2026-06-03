@@ -1,26 +1,27 @@
-import { useState } from 'react'
+import { lazy, type ReactNode, Suspense, useState } from 'react'
 import { ChevronRight, ChevronLeft, Activity, FolderGit2, GitBranch, Target, ClipboardCheck, Bug, Terminal, Zap, Bot, Brain, BookOpen, Plug, DollarSign, Code2, GitFork, Play } from 'lucide-react'
 import { useSettingsStore } from '../../store/settingsStore'
 import { useTranslation } from '../../i18n'
-import RuntimeTab from '../inspector/RuntimeTab'
-import WorkspaceTab from '../inspector/WorkspaceTab'
-import ChangesTab from '../inspector/ChangesTab'
-import GitTab from '../inspector/GitTab'
-import GoalTab from '../inspector/GoalTab'
-import EventsTab from '../inspector/EventsTab'
-import AgentsTab from '../inspector/AgentsTab'
-import MemoryTab from '../inspector/MemoryTab'
-import MCPTab from '../inspector/MCPTab'
-import ChronicleTab from '../inspector/ChronicleTab'
-import HealthTab from '../inspector/HealthTab'
-import DigestTab from '../inspector/DigestTab'
-import CommandsTab from '../inspector/CommandsTab'
-import CostTab from '../inspector/CostTab'
-import SnippetsTab from '../inspector/SnippetsTab'
-import PRAutomationTab from '../inspector/PRAutomationTab'
-import ParallelTaskPanel from '../agent/ParallelTaskPanel'
 
 type InspectorTab = 'runtime' | 'workspace' | 'changes' | 'git' | 'goal' | 'review' | 'diagnostics' | 'commands' | 'events' | 'agents' | 'memory' | 'mcp' | 'chronicle' | 'cost' | 'snippets' | 'prAutomation' | 'parallel'
+
+const RuntimeTab = lazy(() => import('../inspector/RuntimeTab'))
+const WorkspaceTab = lazy(() => import('../inspector/WorkspaceTab'))
+const ChangesTab = lazy(() => import('../inspector/ChangesTab'))
+const GitTab = lazy(() => import('../inspector/GitTab'))
+const GoalTab = lazy(() => import('../inspector/GoalTab'))
+const EventsTab = lazy(() => import('../inspector/EventsTab'))
+const AgentsTab = lazy(() => import('../inspector/AgentsTab'))
+const MemoryTab = lazy(() => import('../inspector/MemoryTab'))
+const MCPTab = lazy(() => import('../inspector/MCPTab'))
+const ChronicleTab = lazy(() => import('../inspector/ChronicleTab'))
+const HealthTab = lazy(() => import('../inspector/HealthTab'))
+const DigestTab = lazy(() => import('../inspector/DigestTab'))
+const CommandsTab = lazy(() => import('../inspector/CommandsTab'))
+const CostTab = lazy(() => import('../inspector/CostTab'))
+const SnippetsTab = lazy(() => import('../inspector/SnippetsTab'))
+const PRAutomationTab = lazy(() => import('../inspector/PRAutomationTab'))
+const ParallelTaskPanel = lazy(() => import('../agent/ParallelTaskPanel'))
 
 export default function Inspector() {
   const { t } = useTranslation()
@@ -98,26 +99,44 @@ export default function Inspector() {
             </button>
           </div>
           <div className="flex-1 overflow-y-auto">
-            {activeTab === 'runtime' && <RuntimeTab />}
-            {activeTab === 'workspace' && <WorkspaceTab />}
-            {activeTab === 'changes' && <ChangesTab />}
-            {activeTab === 'git' && <GitTab />}
-            {activeTab === 'goal' && <GoalTab />}
-            {activeTab === 'review' && <DigestTab />}
-            {activeTab === 'diagnostics' && <HealthTab />}
-            {activeTab === 'commands' && <CommandsTab />}
-            {activeTab === 'events' && <EventsTab />}
-            {activeTab === 'agents' && <AgentsTab />}
-            {activeTab === 'memory' && <MemoryTab />}
-            {activeTab === 'mcp' && <MCPTab />}
-            {activeTab === 'chronicle' && <ChronicleTab />}
-            {activeTab === 'cost' && <CostTab />}
-            {activeTab === 'snippets' && <SnippetsTab />}
-            {activeTab === 'prAutomation' && <PRAutomationTab />}
-            {activeTab === 'parallel' && <ParallelTaskPanel />}
+            {activeTab === 'runtime' && <LazyInspectorTab><RuntimeTab /></LazyInspectorTab>}
+            {activeTab === 'workspace' && <LazyInspectorTab><WorkspaceTab /></LazyInspectorTab>}
+            {activeTab === 'changes' && <LazyInspectorTab><ChangesTab /></LazyInspectorTab>}
+            {activeTab === 'git' && <LazyInspectorTab><GitTab /></LazyInspectorTab>}
+            {activeTab === 'goal' && <LazyInspectorTab><GoalTab /></LazyInspectorTab>}
+            {activeTab === 'review' && <LazyInspectorTab><DigestTab /></LazyInspectorTab>}
+            {activeTab === 'diagnostics' && <LazyInspectorTab><HealthTab /></LazyInspectorTab>}
+            {activeTab === 'commands' && <LazyInspectorTab><CommandsTab /></LazyInspectorTab>}
+            {activeTab === 'events' && <LazyInspectorTab><EventsTab /></LazyInspectorTab>}
+            {activeTab === 'agents' && <LazyInspectorTab><AgentsTab /></LazyInspectorTab>}
+            {activeTab === 'memory' && <LazyInspectorTab><MemoryTab /></LazyInspectorTab>}
+            {activeTab === 'mcp' && <LazyInspectorTab><MCPTab /></LazyInspectorTab>}
+            {activeTab === 'chronicle' && <LazyInspectorTab><ChronicleTab /></LazyInspectorTab>}
+            {activeTab === 'cost' && <LazyInspectorTab><CostTab /></LazyInspectorTab>}
+            {activeTab === 'snippets' && <LazyInspectorTab><SnippetsTab /></LazyInspectorTab>}
+            {activeTab === 'prAutomation' && <LazyInspectorTab><PRAutomationTab /></LazyInspectorTab>}
+            {activeTab === 'parallel' && <LazyInspectorTab><ParallelTaskPanel /></LazyInspectorTab>}
           </div>
         </>
       )}
     </aside>
+  )
+}
+
+function LazyInspectorTab({ children }: { children: ReactNode }) {
+  return (
+    <Suspense fallback={<InspectorTabLoading />}>
+      {children}
+    </Suspense>
+  )
+}
+
+function InspectorTabLoading() {
+  return (
+    <div className="p-3 space-y-2">
+      <div className="h-3 w-24 rounded" style={{ background: 'var(--bg3)' }} />
+      <div className="h-16 rounded" style={{ background: 'var(--bg)' }} />
+      <div className="h-10 rounded" style={{ background: 'var(--bg)' }} />
+    </div>
   )
 }

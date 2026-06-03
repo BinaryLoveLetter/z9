@@ -7673,6 +7673,22 @@
 - 下一阶段建议进入“任务上下文记忆使用效果”小闭环：让系统在连续任务中稳定复用上轮失败项、验证命令、工作区路径和最近结论，减少重复分析并提升下一轮执行质量。
 #### Secret handling
 - 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；新增逻辑只处理验证项 ID、标题、命令和脱敏摘要。
+### 2026-06-03 - 前端加载性能专项：旧 Inspector 路径懒加载防回归
+#### Completed
+- 确认当前 App 主路径使用 `RightContext`，旧 `Inspector.tsx` 暂未被主入口引用。
+- 将旧 `Inspector.tsx` 中 runtime、workspace、changes、git、goal、review、diagnostics、commands、events、agents、memory、mcp、chronicle、cost、snippets、prAutomation、parallel 等 tab 同步改为 `React.lazy`。
+- 增加旧 Inspector 专用轻量 fallback，避免未来切回旧布局时重新把大量 inspector 面板静态打进首屏。
+- 构建主 `index` chunk 维持约 128.3 KB，未重新引入 inspector 静态大块。
+#### Verification
+- `npm run lint`
+- `npm run build`
+#### Current position
+- 前端加载性能专项第七步完成：主 `RightContext` 和备用旧 `Inspector` 路径都已具备面板级懒加载边界。
+- 当前没有本轮已规划但未完成的前端代码任务。
+- 下一步建议做一次前端加载性能阶段总结和剩余瓶颈清单；作用是决定是否继续处理 `vendor-ui`/`i18n`/Monaco worker，还是转入后端未提交改动的合并检查。
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；改动只涉及前端 lazy 边界和进度记录。
+
 ### 2026-06-03 - 前端加载性能专项：CommandsTab 静态依赖解耦
 #### Completed
 - 将自定义命令读写逻辑从 `CommandsTab` 抽到 `utils/customCommands.ts`，聊天输入补全不再静态导入 `CommandsTab` UI 文件。
