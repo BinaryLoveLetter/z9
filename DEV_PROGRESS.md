@@ -2,11 +2,30 @@
 
 ## 当前状态快照（2026-06-03）
 
-- 当前阶段：个人使用优化打磨；本轮前端 i18n 语言包懒加载已完成并验证。
-- 最新完成：默认中文包保留同步 fallback，英文语言包改为切换到英文或本地保存英文时按需异步加载。
-- 当前前端构建基线：主 `index` chunk 约 `128.38 kB`，gzip 约 `33.47 kB`；`i18n` chunk 从约 `108.26 kB` 降到约 `54.73 kB`，gzip 从约 `34.32 kB` 降到约 `18.73 kB`；新增异步 `en` chunk 约 `53.92 kB`，gzip 约 `16.14 kB`。
-- 仍然较大的异步块：`vendor-monaco` 约 `4,184.19 kB`，gzip 约 `1,069.84 kB`；`vendor-ui` 约 `364.57 kB`，gzip 约 `94.72 kB`；`vendor-markdown` 约 `282.00 kB`，gzip 约 `87.73 kB`。
-- 下一步建议：分析 `vendor-ui` 来源，优先确认 `lucide-react` 和 `@xterm` 是否能进一步拆分；作用是继续压缩交互面板首次打开时的下载和解析体积。
+- 当前阶段：个人使用优化打磨；本轮前端 vendor-ui 构建分组拆分已完成并验证。
+- 最新完成：`lucide-react` 图标依赖和 `@xterm/xterm` 终端依赖从同一个 `vendor-ui` chunk 拆开，终端运行时只随 TerminalPanel 动态路径加载。
+- 当前前端构建基线：主 `index` chunk 约 `128.39 kB`，gzip 约 `33.49 kB`；原 `vendor-ui` 约 `364.57 kB` 拆为首屏 `vendor-icons` 约 `24.01 kB`（gzip 约 `8.13 kB`）和异步 `vendor-terminal` 约 `340.41 kB`（gzip 约 `86.36 kB`）。
+- 仍然较大的异步块：`vendor-monaco` 约 `4,184.19 kB`，gzip 约 `1,069.84 kB`；Monaco workers 仍然很大；`vendor-markdown` 约 `282.00 kB`，gzip 约 `87.73 kB`。
+- 下一步建议：继续分析 Monaco worker/language 加载策略；作用是判断是否可以减少打开编辑器时的 worker 下载体积，而不破坏代码编辑能力。
+
+### 2026-06-03 - vendor-ui 图标与终端依赖拆分
+
+#### Completed
+- `frontend/vite.config.ts` 将原 `vendor-ui` 分组拆成 `vendor-icons` 和 `vendor-terminal`。
+- `lucide-react` 保持作为主界面图标 shared chunk，`@xterm/xterm` 改为独立终端 shared chunk。
+- 构建产物确认主入口只静态引用 `vendor-icons`，`vendor-terminal` 只出现在 `TerminalPanel` 动态依赖路径。
+
+#### Verification
+- `cd frontend; npm run lint` - PASS。
+- `cd frontend; npm run build` - PASS；仍保留 Monaco 大 chunk warning。
+- 构建结果：`vendor-icons` 约 `24.01 kB`，gzip 约 `8.13 kB`；`vendor-terminal` 约 `340.41 kB`，gzip 约 `86.36 kB`。
+
+#### Current position
+- 默认首屏不再因为图标库 shared chunk 同时下载 xterm 终端运行时；终端依赖延后到打开终端面板时加载。
+- 下一步建议：评估 Monaco worker/language 策略；作用是继续压缩编辑器首次打开路径，但需要比前几轮更谨慎。
+
+#### Secret handling
+- 本轮只处理前端构建分组和进度文档；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-06-03 - i18n 英文语言包懒加载
 

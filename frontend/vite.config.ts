@@ -20,7 +20,8 @@ export default defineConfig({
           groups: [
             { name: 'vendor-react', test: /node_modules[\\/](react|react-dom|scheduler)[\\/]/ },
             { name: 'vendor-markdown', test: /node_modules[\\/](react-markdown|remark-|rehype-|micromark|mdast-|hast-|unist-)[^\\/]*/ },
-            { name: 'vendor-ui', test: /node_modules[\\/](lucide-react|@xterm)[\\/]/ },
+            { name: 'vendor-icons', test: /node_modules[\\/]lucide-react[\\/]/ },
+            { name: 'vendor-terminal', test: /node_modules[\\/]@xterm[\\/]/ },
             { name: 'vendor-monaco', test: /node_modules[\\/]monaco-editor[\\/]/ },
           ],
         },
