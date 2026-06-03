@@ -40,6 +40,11 @@ func (s *webServer) handleTriggerStart(w http.ResponseWriter, r *http.Request) {
 		webJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "invalid json"})
 		return
 	}
+	body.SessionID = strings.TrimSpace(body.SessionID)
+	if body.SessionID != "" && !validWebSessionID(body.SessionID) {
+		webJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "invalid session_id"})
+		return
+	}
 	if s == nil || s.app == nil || s.app.DB == nil {
 		webJSON(w, http.StatusServiceUnavailable, map[string]any{"ok": false, "error": "db not available"})
 		return

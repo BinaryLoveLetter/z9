@@ -15,9 +15,13 @@ func (s *webServer) handleUsage(w http.ResponseWriter, r *http.Request) {
 		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
 	}
-	sessionID := r.URL.Query().Get("session_id")
+	sessionID := strings.TrimSpace(r.URL.Query().Get("session_id"))
 	if sessionID == "" {
 		webJSONError(w, http.StatusBadRequest, "session_id required")
+		return
+	}
+	if !validWebSessionID(sessionID) {
+		webJSONError(w, http.StatusBadRequest, "invalid session_id")
 		return
 	}
 	if s == nil || s.app == nil || s.app.DB == nil {
@@ -51,8 +55,18 @@ func (s *webServer) handleSessionTitle(w http.ResponseWriter, r *http.Request) {
 		SessionID string `json:"session_id"`
 		Title     string `json:"title"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.SessionID == "" || req.Title == "" {
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		webJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid json"})
+		return
+	}
+	req.SessionID = strings.TrimSpace(req.SessionID)
+	req.Title = strings.TrimSpace(req.Title)
+	if req.SessionID == "" || req.Title == "" {
 		webJSON(w, http.StatusBadRequest, map[string]any{"error": "session_id and title required"})
+		return
+	}
+	if !validWebSessionID(req.SessionID) {
+		webJSONError(w, http.StatusBadRequest, "invalid session_id")
 		return
 	}
 	if s == nil || s.app == nil || s.app.DB == nil {
@@ -75,8 +89,18 @@ func (s *webServer) handleSessionModel(w http.ResponseWriter, r *http.Request) {
 		SessionID string `json:"session_id"`
 		ModelID   string `json:"model_id"`
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.SessionID == "" {
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		webJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid json"})
+		return
+	}
+	req.SessionID = strings.TrimSpace(req.SessionID)
+	req.ModelID = strings.TrimSpace(req.ModelID)
+	if req.SessionID == "" {
 		webJSON(w, http.StatusBadRequest, map[string]any{"error": "session_id required"})
+		return
+	}
+	if !validWebSessionID(req.SessionID) {
+		webJSONError(w, http.StatusBadRequest, "invalid session_id")
 		return
 	}
 	if s == nil || s.app == nil || s.app.DB == nil {

@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/alaric-ai/alaric/internal/types"
@@ -177,6 +178,9 @@ func (db *DB) GetMessages(sessionID string) ([]types.Message, error) {
 			return nil, err
 		}
 		msg.Parts, _ = unmarshalParts(partsJSON)
+		if msg.Parts == nil {
+			slog.Warn("db: message parts unmarshal returned nil", "messageID", msg.ID)
+		}
 		msg.CreatedAt = time.Unix(createdAt, 0)
 		msg.UpdatedAt = time.Unix(updatedAt, 0)
 		messages = append(messages, msg)

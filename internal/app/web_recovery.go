@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"sort"
@@ -85,7 +86,9 @@ func readWebRuntimeState(path string) webRuntimeStateFile {
 	if err != nil {
 		return state
 	}
-	_ = json.Unmarshal(data, &state)
+	if err := json.Unmarshal(data, &state); err != nil {
+		slog.Warn("web_recovery: parse runtime state failed, using zero values", "path", path, "error", err)
+	}
 	return state
 }
 
@@ -100,7 +103,9 @@ func writeWebRuntimeState(path string, state webRuntimeStateFile) {
 	if err != nil {
 		return
 	}
-	_ = os.WriteFile(path, data, 0600)
+	if err := os.WriteFile(path, data, 0600); err != nil {
+		slog.Warn("web_recovery: write runtime state failed", "path", path, "error", err)
+	}
 }
 
 func (s *webServer) recoverySummary() webRecoverySummary {

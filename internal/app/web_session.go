@@ -84,6 +84,10 @@ func (s *webServer) handleSessionRecommend(w http.ResponseWriter, r *http.Reques
 	}
 	query := strings.TrimSpace(r.URL.Query().Get("q"))
 	currentID := strings.TrimSpace(r.URL.Query().Get("current_session_id"))
+	if currentID != "" && !validWebSessionID(currentID) {
+		webJSONError(w, http.StatusBadRequest, "invalid current_session_id")
+		return
+	}
 	limit := 5
 	if raw := strings.TrimSpace(r.URL.Query().Get("limit")); raw != "" {
 		if n, err := strconv.Atoi(raw); err == nil && n > 0 {
@@ -174,6 +178,10 @@ func (s *webServer) handleSessionEvents(w http.ResponseWriter, r *http.Request) 
 	sessionID := strings.TrimSpace(r.URL.Query().Get("session_id"))
 	if sessionID == "" {
 		webJSON(w, http.StatusOK, map[string]any{"ok": false, "error": "session_id required"})
+		return
+	}
+	if !validWebSessionID(sessionID) {
+		webJSONError(w, http.StatusBadRequest, "invalid session_id")
 		return
 	}
 	var after int64
@@ -286,9 +294,13 @@ func (s *webServer) handleSession(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	id := r.URL.Query().Get("id")
+	id := strings.TrimSpace(r.URL.Query().Get("id"))
 	if id == "" {
 		webJSONError(w, http.StatusBadRequest, "id required")
+		return
+	}
+	if !validWebSessionID(id) {
+		webJSONError(w, http.StatusBadRequest, "invalid session_id")
 		return
 	}
 

@@ -78,6 +78,15 @@ func DefaultFileChecker() *FileChecker {
 	}
 }
 
+// IsSensitivePath 检查路径是否为敏感路径（供工具执行链调用）
+func (c *FileChecker) IsSensitivePath(path string) bool {
+	if c == nil {
+		return false
+	}
+	result := c.checkFilePath(path)
+	return result.Decision >= AskUser
+}
+
 // ============================================================================
 // AssessPatch — 安全评估 Patch（完整管线）
 // 参考: Codex safety.rs assess_patch_safety()

@@ -110,6 +110,10 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 	}
 
 	sessionID := strings.TrimSpace(r.URL.Query().Get("session_id"))
+	if sessionID != "" && !validWebSessionID(sessionID) {
+		webJSONError(w, http.StatusBadRequest, "invalid session_id")
+		return
+	}
 	if cached, ok := s.cachedStatusResponse(sessionID); ok {
 		w.Write(cached)
 		return

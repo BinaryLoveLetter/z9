@@ -414,7 +414,7 @@ func (r Runner) runReleasePackageSmoke(ctx context.Context) (string, error) {
 	}()
 
 	baseURL := "http://" + addr
-	if err := waitForReleasePackageHTTP(ctx, baseURL, 10*time.Second); err != nil {
+	if err := waitForReleasePackageHTTP(ctx, baseURL, 30*time.Second); err != nil {
 		return strings.Join(append(lines, vault.ScrubSecrets(buf.String())), "\n"), err
 	}
 	lines = append(lines, "/ping -> 200")
@@ -487,13 +487,17 @@ func releasePackageMissingProviderOK(output string) bool {
 
 const tcpListenFallback = "127.0.0.1:0"
 
+// freeLoopbackAddr 获取一个空闲的回环地址。
+// 注意：存在 TOCTOU 竞态（端口在返回后、使用前可能被抢占），
+// 调用方应处理端口绑定失败的情况。
 func freeLoopbackAddr(fallback string) string {
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		return fallback
 	}
-	defer ln.Close()
-	return ln.Addr().String()
+	addr := ln.Addr().String()
+	ln.Close()
+	return addr
 }
 
 func runReleasePackageCommand(ctx context.Context, binaryPath, workDir, homeDir string, extraEnv map[string]string, args ...string) (string, error) {
@@ -534,7 +538,7 @@ func withoutReleasePackageSensitiveEnv(env []string) []string {
 		"DEEPSEEK_API_KEY":     {},
 		"MINIMAX_API_KEY":      {},
 	}
-	out := env[:0]
+	out := make([]string, 0, len(env))
 	for _, item := range env {
 		key, _, ok := strings.Cut(item, "=")
 		if ok {
@@ -549,7 +553,7 @@ func withoutReleasePackageSensitiveEnv(env []string) []string {
 
 func appendFilteredEnv(env []string, key, value string) []string {
 	prefix := key + "="
-	out := env[:0]
+	out := make([]string, 0, len(env))
 	for _, item := range env {
 		if !strings.HasPrefix(item, prefix) {
 			out = append(out, item)

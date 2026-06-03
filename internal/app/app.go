@@ -137,6 +137,7 @@ func New(cfg *config.Config) (*App, error) {
 	app.ToolRuntime = &ToolRuntime{
 		SandboxManager: app.SandboxManager,
 		HookEngine:     app.HookEngine,
+		FileChecker:    app.FileChecker,
 	}
 
 	// 6.5 初始化 Vault（凭证引用模型）

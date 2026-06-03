@@ -61,6 +61,8 @@ func (b *webRateBucket) advance(now time.Time) {
 	if idx <= 0 {
 		return
 	}
+	// 对齐 slotStart 到当前子窗口，再基于新 slotStart 计算要清除的 slot
+	newSlotStart := now.Truncate(slotDuration())
 	// 清除从 0 到 min(idx, webRateLimitSlots) 的子窗口
 	clearCount := idx
 	if clearCount > webRateLimitSlots {
@@ -74,7 +76,7 @@ func (b *webRateBucket) advance(now time.Time) {
 		b.slots[slotIdx] = 0
 	}
 	// 更新 slotStart 到当前子窗口对齐的时间
-	b.slotStart = now.Truncate(slotDuration())
+	b.slotStart = newSlotStart
 }
 
 func (l *webRateLimiter) allow(key string, now time.Time) bool {
@@ -114,7 +116,7 @@ func (l *webRateLimiter) allow(key string, now time.Time) bool {
 	}
 
 	// 在当前子窗口中计数+1
-	currentSlot := int(now.Sub(b.slotStart)/slotDuration()) % webRateLimitSlots
+	currentSlot := b.currentSlotIndex(now) % webRateLimitSlots
 	if currentSlot < 0 {
 		currentSlot += webRateLimitSlots
 	}

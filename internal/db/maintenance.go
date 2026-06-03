@@ -2,6 +2,7 @@ package db
 
 import (
 	"fmt"
+	"log/slog"
 	"os"
 	"strings"
 	"time"
@@ -73,17 +74,21 @@ func (db *DB) RunMaintenance(opts MaintenanceOptions) (MaintenanceSummary, error
 	summary.DeletedMemory, _ = result.RowsAffected()
 
 	if summary.VacuumRequested {
-		_, _ = db.conn.Exec("PRAGMA wal_checkpoint(TRUNCATE)")
+		if _, err := db.conn.Exec("PRAGMA wal_checkpoint(TRUNCATE)"); err != nil {
+			slog.Warn("db: WAL checkpoint failed", "error", err)
+		}
 		if _, err := db.conn.Exec("VACUUM"); err != nil {
 			return summary, err
 		}
-		_, _ = db.conn.Exec("PRAGMA optimize")
+		if _, err := db.conn.Exec("PRAGMA optimize"); err != nil {
+			slog.Warn("db: PRAGMA optimize failed", "error", err)
+		}
 		summary.Vacuumed = true
 		if size, err := fileSize(summary.DatabasePath); err == nil {
 			summary.SizeAfterBytes = size
 		}
 	}
-	_ = db.WriteChronicle(
+	if err := db.WriteChronicle(
 		fmt.Sprintf(
 			"retention_days=%d deleted_events=%d deleted_memory=%d vacuumed=%t size_before_bytes=%d size_after_bytes=%d",
 			summary.RetentionDays,
@@ -96,7 +101,9 @@ func (db *DB) RunMaintenance(opts MaintenanceOptions) (MaintenanceSummary, error
 		"maintenance",
 		"system",
 		2,
-	)
+	); err != nil {
+		slog.Warn("db: write maintenance chronicle failed", "error", err)
+	}
 	return summary, nil
 }
 

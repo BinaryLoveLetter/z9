@@ -42,6 +42,10 @@ func (s *webServer) handleAgentThreads(w http.ResponseWriter, r *http.Request) {
 		writeAgentError(r, w, http.StatusBadRequest, "session_id required", nil)
 		return
 	}
+	if !validWebSessionID(sessionID) {
+		writeAgentError(r, w, http.StatusBadRequest, "invalid session_id", nil)
+		return
+	}
 	if s.app == nil || s.app.DB == nil {
 		writeAgentError(r, w, http.StatusServiceUnavailable, "agent storage is not available", nil)
 		return
@@ -75,6 +79,10 @@ func (s *webServer) handleAgentAbort(w http.ResponseWriter, r *http.Request) {
 	body.ThreadID = strings.TrimSpace(body.ThreadID)
 	body.SessionID = strings.TrimSpace(body.SessionID)
 	body.AgentThreadID = strings.TrimSpace(body.AgentThreadID)
+	if body.SessionID != "" && !validWebSessionID(body.SessionID) {
+		writeAgentError(r, w, http.StatusBadRequest, "invalid session_id", nil)
+		return
+	}
 	if body.ThreadID == "" {
 		writeAgentError(r, w, http.StatusBadRequest, "thread_id required", nil)
 		return
@@ -158,6 +166,10 @@ func (s *webServer) handleAgentRun(w http.ResponseWriter, r *http.Request) {
 	}
 	body.SessionID = strings.TrimSpace(body.SessionID)
 	body.Task = strings.TrimSpace(body.Task)
+	if body.SessionID != "" && !validWebSessionID(body.SessionID) {
+		writeAgentError(r, w, http.StatusBadRequest, "invalid session_id", nil)
+		return
+	}
 	if body.Task == "" {
 		writeAgentError(r, w, http.StatusBadRequest, "task required", nil)
 		return
@@ -176,7 +188,11 @@ func (s *webServer) handleAgentRun(w http.ResponseWriter, r *http.Request) {
 		AgentCount:        governance.ActiveAgents + len(body.Roles),
 		ToolCallsPerAgent: s.maxToolCallsPerTurn(),
 	}); err != nil {
-		webJSON(w, http.StatusConflict, map[string]any{
+		statusCode := http.StatusConflict
+		if govErr, ok := err.(*agent.GovernanceError); ok && govErr.Kind == "invalid_request" {
+			statusCode = http.StatusBadRequest
+		}
+		webJSON(w, statusCode, map[string]any{
 			"ok":         false,
 			"error":      "agent governance limit reached",
 			"governance": governance,
@@ -210,6 +226,9 @@ func (s *webServer) handleAgentRun(w http.ResponseWriter, r *http.Request) {
 		body.SessionID, _ = s.ensureWebSession("")
 	} else {
 		body.SessionID, _ = s.ensureWebSession(body.SessionID)
+	}
+	if body.SessionID == "" {
+		slog.Warn("web_agent: ensureWebSession returned empty session ID")
 	}
 
 	maxTurns := 2

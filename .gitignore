@@ -28,6 +28,13 @@ alaric_web.err
 .z9.toml
 .z9.local.toml
 
+# Sensitive key and credential files
+*.pem
+*.key
+credentials
+credentials.json
+service-account*.json
+
 # Alaric runtime artifacts (worktrees, memory, settings, skills)
 .alaric/
 

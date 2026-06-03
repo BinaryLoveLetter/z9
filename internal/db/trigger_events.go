@@ -231,6 +231,8 @@ func scrubTriggerPayloadValue(value any) any {
 	}
 }
 
+// isSensitiveTriggerPayloadKey 检测 JSON 键名是否为敏感字段。
+// 字符串值脱敏已委托给 vault.ScrubSecrets，此处仅做键名级别的字段遮蔽。
 func isSensitiveTriggerPayloadKey(key string) bool {
 	key = strings.ToLower(key)
 	return strings.Contains(key, "key") ||

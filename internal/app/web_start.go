@@ -39,6 +39,11 @@ func (s *webServer) handleStart(w http.ResponseWriter, r *http.Request) {
 		webHTTPError(w, err, http.StatusBadRequest)
 		return
 	}
+	req.SessionID = strings.TrimSpace(req.SessionID)
+	if req.SessionID != "" && !validWebSessionID(req.SessionID) {
+		webJSONError(w, http.StatusBadRequest, "invalid session_id")
+		return
+	}
 	resp, err := s.startWebRun(r.Context(), req)
 	if err != nil {
 		webHTTPError(w, err, http.StatusInternalServerError)

@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+
+	"github.com/alaric-ai/alaric/internal/vault"
 )
 
 // ============================================================================
@@ -74,6 +76,9 @@ func ScanStagedForSecrets(workingDir string) error {
 			for _, s := range secrets {
 				violations = append(violations, fmt.Sprintf("⚠ %s: %s", file, s))
 			}
+		} else if vault.HasSecrets(content) {
+			// vault.HasSecrets 覆盖了更广泛的模式，补充 git 包 secretPatterns 未覆盖的检测
+			violations = append(violations, fmt.Sprintf("⚠ %s: 检测到疑似机密信息（API Key / Token / Password）", file))
 		}
 	}
 

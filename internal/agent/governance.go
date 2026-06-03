@@ -78,6 +78,10 @@ func (p GovernancePolicy) Normalize() GovernancePolicy {
 // Validate rejects candidate runs that exceed the configured policy.
 func (p GovernancePolicy) Validate(req GovernanceRequest) error {
 	p = p.Normalize()
+	// 防御性校验：负值是异常数据，直接拒绝而非静默归零
+	if req.AgentCount < 0 || req.EventCount < 0 || req.DurationSeconds < 0 || req.ToolCallsPerAgent < 0 {
+		return &GovernanceError{Kind: "invalid_request", Limit: 0, Actual: -1}
+	}
 	if req.AgentCount > p.MaxAgents {
 		return &GovernanceError{Kind: "agents", Limit: p.MaxAgents, Actual: req.AgentCount}
 	}

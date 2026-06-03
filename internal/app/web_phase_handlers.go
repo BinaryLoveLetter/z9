@@ -72,6 +72,10 @@ func (s *webServer) handleAgentArtifact(w http.ResponseWriter, r *http.Request) 
 		webJSONError(w, http.StatusBadRequest, "session_id required")
 		return
 	}
+	if !validWebSessionID(sessionID) {
+		webJSONError(w, http.StatusBadRequest, "invalid session_id")
+		return
+	}
 	if s.app == nil || s.app.DB == nil {
 		webJSONError(w, http.StatusServiceUnavailable, "db not available")
 		return
@@ -119,6 +123,10 @@ func (s *webServer) handleReviewDiff(w http.ResponseWriter, r *http.Request) {
 	fileName := strings.TrimSpace(r.URL.Query().Get("file"))
 	if sessionID == "" || threadID == "" || fileName == "" {
 		webJSONError(w, http.StatusBadRequest, "session_id, thread_id, file required")
+		return
+	}
+	if !validWebSessionID(sessionID) {
+		webJSONError(w, http.StatusBadRequest, "invalid session_id")
 		return
 	}
 	if s == nil || s.app == nil || s.app.DB == nil {
@@ -177,8 +185,14 @@ func (s *webServer) handleReviewApply(w http.ResponseWriter, r *http.Request) {
 		webJSONError(w, http.StatusBadRequest, "invalid json")
 		return
 	}
+	body.SessionID = strings.TrimSpace(body.SessionID)
+	body.ThreadID = strings.TrimSpace(body.ThreadID)
 	if body.SessionID == "" || body.ThreadID == "" {
-		webJSONError(w, http.StatusBadRequest, "session_id, thread_id required")
+		webJSONError(w, http.StatusBadRequest, "session_id and thread_id required")
+		return
+	}
+	if !validWebSessionID(body.SessionID) {
+		webJSONError(w, http.StatusBadRequest, "invalid session_id")
 		return
 	}
 	if s == nil || s.app == nil || s.app.DB == nil || s.app.WorktreeManager == nil {
@@ -267,6 +281,16 @@ func (s *webServer) handleReviewDiscard(w http.ResponseWriter, r *http.Request) 
 	var body reqBody
 	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 		webJSONError(w, http.StatusBadRequest, "invalid json")
+		return
+	}
+	body.SessionID = strings.TrimSpace(body.SessionID)
+	body.ThreadID = strings.TrimSpace(body.ThreadID)
+	if body.SessionID == "" || body.ThreadID == "" {
+		webJSONError(w, http.StatusBadRequest, "session_id and thread_id required")
+		return
+	}
+	if !validWebSessionID(body.SessionID) {
+		webJSONError(w, http.StatusBadRequest, "invalid session_id")
 		return
 	}
 	if s == nil || s.app == nil || s.app.DB == nil || s.app.WorktreeManager == nil {
@@ -519,6 +543,11 @@ func (s *webServer) handleGitHubCommentStart(w http.ResponseWriter, r *http.Requ
 	// 全局中间件限制 6MB，此处设置更严格的 1MB 限制
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1*1024*1024)).Decode(&body); err != nil {
 		webJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "invalid json"})
+		return
+	}
+	body.SessionID = strings.TrimSpace(body.SessionID)
+	if body.SessionID != "" && !validWebSessionID(body.SessionID) {
+		webJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "invalid session_id"})
 		return
 	}
 	workingDir, ok := s.phaseWorkingDir()

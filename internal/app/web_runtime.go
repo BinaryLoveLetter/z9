@@ -19,6 +19,12 @@ func validWebRequestID(reqID string) bool {
 	return webRequestIDRE.MatchString(strings.TrimSpace(reqID))
 }
 
+var webSessionIDRE = regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`)
+
+func validWebSessionID(sid string) bool {
+	return webSessionIDRE.MatchString(strings.TrimSpace(sid))
+}
+
 func (s *webServer) handleStream(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")

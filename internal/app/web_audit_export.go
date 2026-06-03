@@ -98,6 +98,10 @@ func (s *webServer) handleAuditExport(w http.ResponseWriter, r *http.Request) {
 		webJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "session_id required"})
 		return
 	}
+	if !validWebSessionID(sessionID) {
+		webJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "invalid session_id"})
+		return
+	}
 	if s == nil || s.app == nil || s.app.DB == nil {
 		webJSON(w, http.StatusServiceUnavailable, map[string]any{"ok": false, "error": "db not available"})
 		return

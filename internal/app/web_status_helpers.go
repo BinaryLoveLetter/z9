@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -233,7 +234,10 @@ func (s *webServer) saveHistorySummary(history webHistorySummary) {
 		return
 	}
 	if err := os.Rename(tmp, path); err != nil {
-		_ = os.WriteFile(path, data, 0600)
+		slog.Warn("web_status: atomic rename failed, falling back to direct write", "path", path, "error", err)
+		if writeErr := os.WriteFile(path, data, 0600); writeErr != nil {
+			slog.Warn("web_status: fallback write failed", "path", path, "error", writeErr)
+		}
 		_ = os.Remove(tmp)
 	}
 }
