@@ -8,7 +8,7 @@ import { detectLang } from '../utils/language'
 
 declare global {
   interface Window {
-    monaco?: typeof import('monaco-editor')
+    monaco?: typeof import('monaco-editor/esm/vs/editor/editor.api.js')
     monacoReady?: Promise<void>
     resolveMonaco?: () => void
   }
@@ -37,7 +37,7 @@ function loadMonaco(): Promise<void> {
     },
   }
 
-  window.monacoReady = import('monaco-editor').then((monaco) => {
+  window.monacoReady = import('monaco-editor/esm/vs/editor/editor.api.js').then((monaco) => {
     window.monaco = monaco
     window.resolveMonaco?.()
   })
@@ -60,7 +60,7 @@ export function useMonaco(opts: UseMonacoOptions) {
   const { value, filename, language, readOnly, onSend, onSave, onChange, diagnostics, lightweight } = opts
   const containerRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
-  const editorRef = useRef<import('monaco-editor').editor.IStandaloneCodeEditor | null>(null)
+  const editorRef = useRef<import('monaco-editor/esm/vs/editor/editor.api.js').editor.IStandaloneCodeEditor | null>(null)
   const [loading, setLoading] = useState(!lightweight)
   const [loadFailed, setLoadFailed] = useState(false)
 

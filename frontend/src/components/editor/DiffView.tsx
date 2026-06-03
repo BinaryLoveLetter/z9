@@ -3,7 +3,7 @@
 
 import { useEffect, useRef } from 'react'
 
-declare global { interface Window { monaco?: typeof import('monaco-editor') } }
+declare global { interface Window { monaco?: typeof import('monaco-editor/esm/vs/editor/editor.api.js') } }
 
 interface DiffViewProps {
   original: string
@@ -13,7 +13,7 @@ interface DiffViewProps {
 
 export default function DiffView({ original, modified, height = '300px' }: DiffViewProps) {
   const containerRef = useRef<HTMLDivElement>(null)
-  const editorRef = useRef<import('monaco-editor').editor.IStandaloneDiffEditor | null>(null)
+  const editorRef = useRef<import('monaco-editor/esm/vs/editor/editor.api.js').editor.IStandaloneDiffEditor | null>(null)
 
   useEffect(() => {
     if (!containerRef.current || !window.monaco) return

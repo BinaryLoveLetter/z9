@@ -2,11 +2,32 @@
 
 ## 当前状态快照（2026-06-03）
 
-- 当前阶段：个人使用优化打磨；本轮前端 vendor-ui 构建分组拆分已完成并验证。
-- 最新完成：`lucide-react` 图标依赖和 `@xterm/xterm` 终端依赖从同一个 `vendor-ui` chunk 拆开，终端运行时只随 TerminalPanel 动态路径加载。
-- 当前前端构建基线：主 `index` chunk 约 `128.39 kB`，gzip 约 `33.49 kB`；原 `vendor-ui` 约 `364.57 kB` 拆为首屏 `vendor-icons` 约 `24.01 kB`（gzip 约 `8.13 kB`）和异步 `vendor-terminal` 约 `340.41 kB`（gzip 约 `86.36 kB`）。
-- 仍然较大的异步块：`vendor-monaco` 约 `4,184.19 kB`，gzip 约 `1,069.84 kB`；Monaco workers 仍然很大；`vendor-markdown` 约 `282.00 kB`，gzip 约 `87.73 kB`。
-- 下一步建议：继续分析 Monaco worker/language 加载策略；作用是判断是否可以减少打开编辑器时的 worker 下载体积，而不破坏代码编辑能力。
+- 当前阶段：个人使用优化打磨；本轮 Monaco editor API 入口瘦身已完成并验证。
+- 最新完成：Monaco 动态加载入口从完整 `monaco-editor` 包入口改为更窄的 `editor.api.js`，并同步 DiffView 全局类型声明。
+- 当前前端构建基线：主 `index` chunk 约 `128.41 kB`，gzip 约 `33.51 kB`；`vendor-monaco` JS 从约 `4,184.19 kB` 降到约 `2,525.16 kB`，gzip 从约 `1,069.84 kB` 降到约 `647.14 kB`；`vendor-monaco` CSS 从约 `145.98 kB` 降到约 `74.44 kB`。
+- 仍然较大的异步块：Monaco workers 仍然很大，尤其 `ts.worker` 约 `6,895.04 kB`；`vendor-terminal` 约 `340.41 kB`，但只随终端路径加载；`vendor-markdown` 约 `282.00 kB`，但只随 Markdown 渲染路径加载。
+- 下一步建议：检查 Monaco worker 使用策略，尤其 TypeScript/JavaScript worker 是否能按文件类型延后或降级；作用是继续压缩打开非 TS/JS 文件时的编辑器成本。
+
+### 2026-06-03 - Monaco editor API 入口瘦身
+
+#### Completed
+- `frontend/src/hooks/useMonaco.ts` 将动态导入从 `monaco-editor` 改为 `monaco-editor/esm/vs/editor/editor.api.js`。
+- `window.monaco` 与 editor ref 类型同步改为更窄的 editor API 类型。
+- `frontend/src/components/editor/DiffView.tsx` 同步全局 Monaco 类型声明和 diff editor ref 类型，避免全局声明冲突。
+- 保留现有 worker 映射、editor create、diff editor、marker、theme、language sync 和快捷键能力。
+
+#### Verification
+- `cd frontend; npm run test -- MonacoEditor.test.ts language.test.ts` - PASS，2 files / 6 tests。
+- `cd frontend; npm run lint` - PASS。
+- `cd frontend; npm run build` - PASS；仍保留 Monaco worker 大 chunk warning。
+- 构建结果：`vendor-monaco` JS 约 `2,525.16 kB`，gzip 约 `647.14 kB`；CSS 约 `74.44 kB`，gzip 约 `11.76 kB`。
+
+#### Current position
+- 打开编辑器时的 Monaco 运行时下载体积已显著下降，但 TypeScript worker 仍是最大单项成本。
+- 下一步建议：评估按语言加载 worker 或对非代码/大文件继续使用 lightweight editor；作用是减少编辑器路径里 worker 的峰值下载体积。
+
+#### Secret handling
+- 本轮只处理前端 Monaco 加载入口、DiffView 类型和进度文档；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-06-03 - vendor-ui 图标与终端依赖拆分
 
