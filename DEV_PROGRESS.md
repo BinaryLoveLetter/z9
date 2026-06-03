@@ -7673,6 +7673,22 @@
 - 下一阶段建议进入“任务上下文记忆使用效果”小闭环：让系统在连续任务中稳定复用上轮失败项、验证命令、工作区路径和最近结论，减少重复分析并提升下一轮执行质量。
 #### Secret handling
 - 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；新增逻辑只处理验证项 ID、标题、命令和脱敏摘要。
+### 2026-06-03 - 前端加载性能专项：TerminalPanel 入口懒加载
+#### Completed
+- `App` 中的 `TerminalPanel` 改为 `React.lazy + Suspense`，只有 `terminalVisible` 为 true 时才加载终端面板组件。
+- 保留现有 `TerminalPanel` 内部对 `@xterm/xterm` 的运行时动态导入，终端未打开时不会加载面板组件和 xterm。
+- 构建输出新增独立 `TerminalPanel` chunk（约 3.6 KB），主 `index` chunk 从约 457.6 KB 降到约 454.7 KB。
+#### Verification
+- `npm run lint`
+- `npm run build`
+- `npm run test -- settingsStore.test.ts`
+#### Current position
+- 前端加载性能专项第四步完成：Monaco、Markdown、Terminal 的组件入口均已按需加载。
+- 当前没有本轮已规划但未完成的前端代码任务。
+- 下一步建议评估 Inspector 重面板懒加载；作用是让右侧非当前 tab 的较重 inspector 面板不进入首屏同步路径。
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；改动只涉及前端 lazy 边界和进度记录。
+
 ### 2026-06-03 - 前端加载性能专项：Markdown 渲染入口懒加载
 #### Completed
 - `MessageList` 将 `MarkdownRenderer` 改为 `React.lazy + Suspense`，聊天消息渲染不再静态导入 `react-markdown` 和 `rehype-highlight`。

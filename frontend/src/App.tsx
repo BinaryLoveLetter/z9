@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { useSettingsStore } from './store/settingsStore'
 import Header from './components/layout/Header'
 import LeftTree from './components/layout/LeftTree'
@@ -7,7 +7,6 @@ import RightContext from './components/layout/RightContext'
 import StatusBar from './components/layout/StatusBar'
 import CommandCenter from './components/common/CommandCenter'
 import KeyboardHelp from './components/common/KeyboardHelp'
-import TerminalPanel from './components/terminal/TerminalPanel'
 import ToastContainer from './components/common/Toast'
 import AchievementNotification from './components/common/AchievementNotification'
 import AppDialogContainer from './components/common/AppDialog'
@@ -16,6 +15,8 @@ import { useKeyboardShortcuts } from './hooks/useKeyboard'
 import ErrorBoundary from './components/common/ErrorBoundary'
 import AuthGate from './components/auth/AuthGate'
 import { onPageVisible, shouldRunForegroundRefresh } from './utils/visibility'
+
+const TerminalPanel = lazy(() => import('./components/terminal/TerminalPanel'))
 
 export default function App() {
   const theme = useSettingsStore((s) => s.theme)
@@ -60,6 +61,7 @@ function AuthenticatedApp() {
   const workbenchEnabled = useSettingsStore((s) => s.workbenchEnabled)
   const leftPanelVisible = useSettingsStore((s) => s.leftPanelVisible)
   const rightPanelVisible = useSettingsStore((s) => s.rightPanelVisible)
+  const terminalVisible = useSettingsStore((s) => s.terminalVisible)
 
   // Load settings from server file on mount + auto-refresh every 30s
   useEffect(() => {
@@ -113,7 +115,11 @@ function AuthenticatedApp() {
         />
       )}
       {!zenMode && <StatusBar />}
-      <TerminalPanel />
+      {terminalVisible && (
+        <Suspense fallback={null}>
+          <TerminalPanel />
+        </Suspense>
+      )}
       <CommandCenter />
       <KeyboardHelp />
       <ToastContainer />
