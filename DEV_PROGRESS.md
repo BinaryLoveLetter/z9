@@ -7673,6 +7673,21 @@
 - 下一阶段建议进入“任务上下文记忆使用效果”小闭环：让系统在连续任务中稳定复用上轮失败项、验证命令、工作区路径和最近结论，减少重复分析并提升下一轮执行质量。
 #### Secret handling
 - 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；新增逻辑只处理验证项 ID、标题、命令和脱敏摘要。
+### 2026-06-03 - 前端性能优化：验证列表行模型派生收敛
+#### Completed
+- `RunValidationSummary` 将可见验证结果的标题、命令、摘要、状态颜色和状态文案提前派生成行模型，行组件只负责渲染。
+- `RunValidationEvidence` 将 executed、skipped、recommended 三组验证证据的可见项提前派生成行模型，避免每个行组件重复执行状态映射。
+- 为验证结果和验证证据列表增加稳定空数组引用，减少缺省空值造成的 memo 抖动。
+#### Verification
+- `npm run lint`
+- `npm run build`
+#### Current position
+- 前端 Run Details 展开态性能优化继续推进中；本轮完成了验证结果与验证证据列表的行模型派生收敛。
+- 当前没有本轮已规划但未完成的代码任务。
+- 下一步建议检查 `RunEvidenceTabs` 的 timeline/files/diff tab 内容是否可以延后到选中 tab 再派生；作用是降低展开 Run Details 时非当前 tab 的无效计算。
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；改动只涉及前端展示派生逻辑和进度记录。
+
 ### 2026-06-03 - 前端性能优化：RunOutcomeOverview 问题卡片依赖细化
 #### Completed
 - `RunOutcomeOverview` 的 issue card 构建不再依赖整个 `validationEvidence` 和 `cloudRunner` 对象引用，改为传入状态、next action、推荐/已执行验证项、云端缺失项和阻塞原因等细粒度字段。

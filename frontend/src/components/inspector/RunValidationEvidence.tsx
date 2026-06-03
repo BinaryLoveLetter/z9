@@ -6,10 +6,12 @@ import {
 } from './runDetailsHelpers'
 import type { RunValidationEvidenceData, RunValidationEvidenceItem, Translate } from './runDetailsTypes'
 
+const EMPTY_VALIDATION_ITEMS: RunValidationEvidenceItem[] = []
+
 export const RunValidationEvidence = memo(function RunValidationEvidence({ evidence, t }: { evidence?: RunValidationEvidenceData; t: Translate }) {
-  const recommended = useMemo(() => evidence?.recommended || [], [evidence?.recommended])
-  const executed = useMemo(() => evidence?.executed || [], [evidence?.executed])
-  const skipped = useMemo(() => evidence?.skipped || [], [evidence?.skipped])
+  const recommended = evidence?.recommended || EMPTY_VALIDATION_ITEMS
+  const executed = evidence?.executed || EMPTY_VALIDATION_ITEMS
+  const skipped = evidence?.skipped || EMPTY_VALIDATION_ITEMS
   const statusMeta = useMemo(() => {
     if (!evidence?.status) return null
     return {
@@ -49,13 +51,24 @@ export const RunValidationEvidence = memo(function RunValidationEvidence({ evide
 })
 
 const ValidationEvidenceGroup = memo(function ValidationEvidenceGroup({ title, items, t }: { title: string; items: RunValidationEvidenceItem[]; t: Translate }) {
-  const visibleItems = useMemo(() => items.slice(0, 4), [items])
+  const visibleItems = useMemo(() => items.slice(0, 4).map((item, index) => {
+    const status = item.status || ''
+    return {
+      key: `${item.id || item.title || status || 'validation'}-${index}`,
+      title: item.title || item.id,
+      command: item.command,
+      detail: item.reason || item.summary,
+      detailColor: item.reason ? 'var(--orange)' : 'var(--text2)',
+      statusColor: status ? statusColor(status) : '',
+      statusLabel: status ? validationLabel(status, t) : '',
+    }
+  }), [items, t])
   if (items.length === 0) return null
   return (
     <div className="space-y-1">
       <div style={{ color: 'var(--text)', fontSize: '10px' }}>{title}</div>
-      {visibleItems.map((item, index) => (
-        <ValidationEvidenceItemRow key={`${item.id || item.title || 'validation'}-${index}`} item={item} t={t} />
+      {visibleItems.map((item) => (
+        <ValidationEvidenceItemRow key={item.key} item={item} />
       ))}
       {items.length > 4 && (
         <div style={{ color: 'var(--text2)' }}>{remainingText(items.length - 4, 'events.moreValidation', t)}</div>
@@ -64,21 +77,23 @@ const ValidationEvidenceGroup = memo(function ValidationEvidenceGroup({ title, i
   )
 })
 
-const ValidationEvidenceItemRow = memo(function ValidationEvidenceItemRow({ item, t }: { item: RunValidationEvidenceItem; t: Translate }) {
-  const statusMeta = useMemo(() => {
-    if (!item.status) return null
-    return {
-      color: statusColor(item.status),
-      label: validationLabel(item.status, t),
-    }
-  }, [item.status, t])
+type ValidationEvidenceRowModel = {
+  key: string
+  title?: string
+  command?: string
+  detail?: string
+  detailColor: string
+  statusColor: string
+  statusLabel: string
+}
 
+const ValidationEvidenceItemRow = memo(function ValidationEvidenceItemRow({ item }: { item: ValidationEvidenceRowModel }) {
   return (
     <div className="rounded px-1.5 py-1.5 space-y-1" style={{ background: 'var(--bg2)' }}>
       <div className="flex items-start gap-2">
-        <span className="flex-1 min-w-0 break-words" style={{ color: 'var(--text)' }}>{item.title || item.id}</span>
-        {statusMeta && (
-          <span className="shrink-0" style={{ color: statusMeta.color }}>{statusMeta.label}</span>
+        <span className="flex-1 min-w-0 break-words" style={{ color: 'var(--text)' }}>{item.title}</span>
+        {item.statusLabel && (
+          <span className="shrink-0" style={{ color: item.statusColor }}>{item.statusLabel}</span>
         )}
       </div>
       {item.command && (
@@ -86,9 +101,9 @@ const ValidationEvidenceItemRow = memo(function ValidationEvidenceItemRow({ item
           {item.command}
         </div>
       )}
-      {(item.reason || item.summary) && (
-        <div className="leading-relaxed break-words" style={{ color: item.reason ? 'var(--orange)' : 'var(--text2)' }}>
-          {item.reason || item.summary}
+      {item.detail && (
+        <div className="leading-relaxed break-words" style={{ color: item.detailColor }}>
+          {item.detail}
         </div>
       )}
     </div>
