@@ -1,4 +1,5 @@
 import type { TranslationKey } from '../../i18n'
+import { asRecord, type SessionEvent } from './runDetailsData'
 import type {
   BlockedReasonGroup,
   DeliverySummaryData,
@@ -271,6 +272,45 @@ export function statusColor(status: string | undefined) {
 export function remainingText(count: number, key: TranslationKey, t: Translate) {
   const template = t(key)
   return template.includes('{count}') ? template.replace('{count}', String(count)) : `${count} ${template}`
+}
+
+export function eventIconKind(type: string): 'tool' | 'message' | 'error' | 'report' | 'task' | 'default' {
+  if (type.includes('tool')) return 'tool'
+  if (type.includes('message')) return 'message'
+  if (type.includes('error')) return 'error'
+  if (type === 'run.report') return 'report'
+  if (type === 'task.run') return 'task'
+  return 'default'
+}
+
+export function eventStatusLabel(status: string, t: Translate) {
+  switch (status) {
+    case 'planning': return t('status.planning')
+    case 'executing': return t('status.executing')
+    case 'validating': return t('status.validating')
+    case 'retrying': return t('status.retrying')
+    case 'done': return t('status.done')
+    case 'failed': return t('status.failed')
+    case 'aborted': return t('status.aborted')
+    case 'passed': return t('status.passed')
+    case 'skipped': return t('status.skipped')
+    case 'not_run': return t('status.notRun')
+    case 'pending': return t('status.pending')
+    default: return status || t('status.unknown')
+  }
+}
+
+export function eventSummary(evt: SessionEvent, t: Translate) {
+  const data = asRecord(evt.data)
+  if (evt.type === 'task.run') {
+    return `${eventStatusLabel(stringValue(data.status), t)}${data.message ? `: ${stringValue(data.message)}` : ''}`
+  }
+  if (evt.type === 'run.report') return stringValue(data.summary) || t('events.finalReport')
+  if (evt.type === 'run.artifact') return stringValue(data.summary) || t('events.timeline')
+  if (data.summary) return stringValue(data.summary)
+  if (data.message) return stringValue(data.message)
+  if (data.status) return `${evt.type}: ${stringValue(data.status)}`
+  return evt.type
 }
 
 function buildBlockedReasonGroups(report: FinalReportData, t: Translate): BlockedReasonGroup[] {

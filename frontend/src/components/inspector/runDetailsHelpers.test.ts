@@ -19,6 +19,9 @@ import {
   buildDeliverySummary,
   remainingText,
   runContextGroups,
+  eventIconKind,
+  eventStatusLabel,
+  eventSummary,
 } from './runDetailsHelpers'
 import type { FinalReportData } from './runDetailsTypes'
 import type { Translate } from './runDetailsTypes'
@@ -349,6 +352,53 @@ describe('remainingText', () => {
   it('prepends count when no placeholder', () => {
     const mockT = () => 'items remaining'
     expect(remainingText(5, 'key' as any, mockT)).toBe('5 items remaining')
+  })
+})
+
+describe('eventIconKind', () => {
+  it('groups event types into stable icon kinds', () => {
+    expect(eventIconKind('tool.call')).toBe('tool')
+    expect(eventIconKind('assistant.message')).toBe('message')
+    expect(eventIconKind('run.error')).toBe('error')
+    expect(eventIconKind('run.report')).toBe('report')
+    expect(eventIconKind('task.run')).toBe('task')
+    expect(eventIconKind('custom')).toBe('default')
+  })
+})
+
+describe('eventStatusLabel', () => {
+  it('maps task statuses through translations', () => {
+    expect(eventStatusLabel('planning', t)).toBe('status.planning')
+    expect(eventStatusLabel('done', t)).toBe('status.done')
+    expect(eventStatusLabel('not_run', t)).toBe('status.notRun')
+  })
+
+  it('returns raw status or unknown fallback', () => {
+    expect(eventStatusLabel('custom', t)).toBe('custom')
+    expect(eventStatusLabel('', t)).toBe('status.unknown')
+  })
+})
+
+describe('eventSummary', () => {
+  it('summarizes task.run with status and message', () => {
+    expect(eventSummary({
+      id: '1',
+      type: 'task.run',
+      position: 1,
+      data: { status: 'executing', message: 'running tests' },
+    }, t)).toBe('status.executing: running tests')
+  })
+
+  it('uses report and artifact fallbacks', () => {
+    expect(eventSummary({ id: '1', type: 'run.report', position: 1, data: {} }, t)).toBe('events.finalReport')
+    expect(eventSummary({ id: '2', type: 'run.artifact', position: 2, data: {} }, t)).toBe('events.timeline')
+  })
+
+  it('prefers summary then message then status for generic events', () => {
+    expect(eventSummary({ id: '1', type: 'custom', position: 1, data: { summary: 'ready' } }, t)).toBe('ready')
+    expect(eventSummary({ id: '2', type: 'custom', position: 2, data: { message: 'hello' } }, t)).toBe('hello')
+    expect(eventSummary({ id: '3', type: 'custom', position: 3, data: { status: 'ok' } }, t)).toBe('custom: ok')
+    expect(eventSummary({ id: '4', type: 'custom', position: 4 }, t)).toBe('custom')
   })
 })
 

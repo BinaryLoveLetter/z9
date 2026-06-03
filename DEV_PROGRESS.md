@@ -7673,3 +7673,18 @@
 - 下一阶段建议进入“任务上下文记忆使用效果”小闭环：让系统在连续任务中稳定复用上轮失败项、验证命令、工作区路径和最近结论，减少重复分析并提升下一轮执行质量。
 #### Secret handling
 - 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；新增逻辑只处理验证项 ID、标题、命令和脱敏摘要。
+### 2026-06-03 - 前端性能优化：EventsTab 事件行派生收敛
+#### Completed
+- 将 `EventsTab` 普通事件行的摘要生成和图标分类抽到 `runDetailsHelpers`，让事件行渲染逻辑只接收已经派生好的轻量模型。
+- `EventsTab` 现在只对前 30 条可见事件批量生成 `summary`、`iconKind` 和位置字段，减少轮询刷新时每行组件内部重复解析事件数据。
+- 为 `eventIconKind`、`eventStatusLabel` 和 `eventSummary` 新增单元测试，锁定事件类型分类、状态翻译和摘要回退顺序。
+#### Verification
+- `npm run test -- runDetailsHelpers.test.ts`
+- `npm run build`
+- `git diff --check`
+#### Current position
+- 前端轮询性能优化继续推进中；本轮完成了 `EventsTab` 普通事件列表的派生数据收敛。
+- 当前没有本轮已规划但未完成的代码任务。
+- 下一步建议继续检查 `RunDetailsCard` 下游子组件是否还有可见区域外的派生计算；作用是进一步降低 Run Details 展开/收起和轮询刷新时的无效计算。
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；改动只涉及前端事件展示派生逻辑和测试。

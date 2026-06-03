@@ -4,7 +4,8 @@ import { api } from '../../services/api'
 import { useTranslation } from '../../i18n'
 import Skeleton from '../common/Skeleton'
 import { RunDetailsCard } from './RunDetailsCard'
-import { asRecord, buildRunDetails, sessionEventsSignature, stringValue, type SessionEvent } from './runDetailsData'
+import { buildRunDetails, sessionEventsSignature, type SessionEvent } from './runDetailsData'
+import { eventIconKind, eventSummary } from './runDetailsHelpers'
 import { TriggerHistoryPanel, type TriggerHistoryResponse } from './TriggerHistoryPanel'
 import type { Translate } from './runDetailsTypes'
 
@@ -75,7 +76,12 @@ function EventsTab() {
 
   const runs = useMemo(() => buildRunDetails(events), [events])
   const visibleRuns = useMemo(() => runs.slice(0, 3), [runs])
-  const visibleEvents = useMemo(() => events.slice(0, 30), [events])
+  const visibleEvents = useMemo(() => events.slice(0, 30).map((event) => ({
+    id: event.id,
+    position: event.position,
+    summary: eventSummary(event, t),
+    iconKind: eventIconKind(event.type),
+  })), [events, t])
   const visibleExpandedRun = useMemo(() => (
     expandedRun === undefined
       ? runs[0]?.runId || null
@@ -125,7 +131,7 @@ function EventsTab() {
         <div className="text-xs" style={{ color: 'var(--text2)' }}>{t('events.empty')}</div>
       )}
       <div className="space-y-1">
-        {visibleEvents.map((evt) => <EventRow key={evt.id} event={evt} t={t} />)}
+        {visibleEvents.map((evt) => <EventRow key={evt.id} event={evt} />)}
       </div>
     </div>
   )
@@ -144,12 +150,18 @@ const RunDetailsCardItem = memo(function RunDetailsCardItem({ run, sessionId, t,
   )
 })
 
-const EventRow = memo(function EventRow({ event, t }: { event: SessionEvent; t: Translate }) {
-  const summary = useMemo(() => eventSummary(event, t), [event, t])
+type EventRowModel = {
+  id: string
+  position: number
+  summary: string
+  iconKind: ReturnType<typeof eventIconKind>
+}
+
+const EventRow = memo(function EventRow({ event }: { event: EventRowModel }) {
   return (
     <div className="flex items-center gap-2 px-2 py-1 rounded text-xs" style={{ background: 'var(--bg3)' }}>
-      {eventIcon(event.type)}
-      <span className="flex-1 truncate" style={{ color: 'var(--text2)' }}>{summary}</span>
+      {eventIcon(event.iconKind)}
+      <span className="flex-1 truncate" style={{ color: 'var(--text2)' }}>{event.summary}</span>
       <span className="shrink-0" style={{ color: 'var(--text2)', fontFamily: 'var(--font-mono)', fontSize: '10px' }}>
         #{event.position}
       </span>
@@ -157,42 +169,14 @@ const EventRow = memo(function EventRow({ event, t }: { event: SessionEvent; t: 
   )
 })
 
-function eventIcon(type: string) {
-  if (type.includes('tool')) return <Wrench size={10} />
-  if (type.includes('message')) return <MessageSquare size={10} />
-  if (type.includes('error')) return <AlertCircle size={10} style={{ color: 'var(--red)' }} />
-  if (type === 'run.report') return <FileText size={10} style={{ color: 'var(--accent)' }} />
-  if (type === 'task.run') return <Activity size={10} style={{ color: 'var(--accent)' }} />
-  return <Zap size={10} style={{ color: 'var(--accent)' }} />
-}
-
-function eventSummary(evt: SessionEvent, t: Translate) {
-  const data = asRecord(evt.data)
-  if (evt.type === 'task.run') {
-    return `${statusLabel(stringValue(data.status), t)}${data.message ? `: ${stringValue(data.message)}` : ''}`
-  }
-  if (evt.type === 'run.report') return stringValue(data.summary) || t('events.finalReport')
-  if (evt.type === 'run.artifact') return stringValue(data.summary) || t('events.timeline')
-  if (data.summary) return stringValue(data.summary)
-  if (data.message) return stringValue(data.message)
-  if (data.status) return `${evt.type}: ${stringValue(data.status)}`
-  return evt.type
-}
-
-function statusLabel(status: string, t: Translate) {
-  switch (status) {
-    case 'planning': return t('status.planning')
-    case 'executing': return t('status.executing')
-    case 'validating': return t('status.validating')
-    case 'retrying': return t('status.retrying')
-    case 'done': return t('status.done')
-    case 'failed': return t('status.failed')
-    case 'aborted': return t('status.aborted')
-    case 'passed': return t('status.passed')
-    case 'skipped': return t('status.skipped')
-    case 'not_run': return t('status.notRun')
-    case 'pending': return t('status.pending')
-    default: return status || t('status.unknown')
+function eventIcon(kind: EventRowModel['iconKind']) {
+  switch (kind) {
+    case 'tool': return <Wrench size={10} />
+    case 'message': return <MessageSquare size={10} />
+    case 'error': return <AlertCircle size={10} style={{ color: 'var(--red)' }} />
+    case 'report': return <FileText size={10} style={{ color: 'var(--accent)' }} />
+    case 'task': return <Activity size={10} style={{ color: 'var(--accent)' }} />
+    default: return <Zap size={10} style={{ color: 'var(--accent)' }} />
   }
 }
 
