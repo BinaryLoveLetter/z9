@@ -2,17 +2,17 @@ import { useChatStore } from '../../store/chatStore'
 import type { ChatMessage } from '../../store/chatStore'
 import { t as translate, useTranslation } from '../../i18n'
 import { Bot, User, AlertCircle, Copy, RefreshCw, Search, X } from 'lucide-react'
-import MarkdownRenderer from '../common/Markdown'
 import ToolCard from '../common/ToolCard'
 import ThinkingBlock from '../common/ThinkingBlock'
 import MascotAvatar from '../common/MascotAvatar'
 import MessageContextMenu from './MessageContextMenu'
 import { useSettingsStore } from '../../store/settingsStore'
-import { memo, useState, useEffect, useRef, useCallback, useMemo } from 'react'
+import { lazy, memo, Suspense, useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { onPageVisible, shouldRunForegroundRefresh } from '../../utils/visibility'
 
 const MAX_VISIBLE = 200
 const LOAD_STEP = 100
+const MarkdownRenderer = lazy(() => import('../common/Markdown'))
 
 export default function MessageList() {
   const { t } = useTranslation()
@@ -226,7 +226,9 @@ const MessageBlock = memo(function MessageBlock({ msg }: { msg: ChatMessage; rel
               {isAssistant && msg.thinking && (
                 <ThinkingBlock content={msg.thinking} isStreaming={msg.isStreaming} />
               )}
-              <MarkdownRenderer content={msg.content} />
+              <Suspense fallback={<MarkdownFallback content={msg.content} />}>
+                <MarkdownRenderer content={msg.content} />
+              </Suspense>
             </>
           )}
         </div>
@@ -291,4 +293,8 @@ const MessageHoverActions = memo(function MessageHoverActions({
       {isUser && <button onClick={retry} className="p-0.5 rounded hover:opacity-80" style={{ color: 'var(--text2)' }} title={t('message.resend')}><RefreshCw size={11} /></button>}
     </div>
   )
+})
+
+const MarkdownFallback = memo(function MarkdownFallback({ content }: { content: string }) {
+  return <p className="whitespace-pre-wrap">{content}</p>
 })
