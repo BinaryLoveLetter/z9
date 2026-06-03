@@ -7673,6 +7673,21 @@
 - 下一阶段建议进入“任务上下文记忆使用效果”小闭环：让系统在连续任务中稳定复用上轮失败项、验证命令、工作区路径和最近结论，减少重复分析并提升下一轮执行质量。
 #### Secret handling
 - 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；新增逻辑只处理验证项 ID、标题、命令和脱敏摘要。
+### 2026-06-03 - 前端性能优化：交付摘要 chip 派生依赖收敛
+#### Completed
+- `RunDeliverySummary` 的 chip 构建从依赖整个 `summary` 对象改为依赖具体状态字段和 `hasSummary`，减少 summary 对象引用变化时的无效重算。
+- missing evidence 和 blocked reason groups 使用稳定空数组引用，降低缺省列表造成的 props 抖动。
+- 删除组件内重复的 `statusColor` 和 `validationLabel` 实现，复用 `runDetailsHelpers` 中的统一 helper。
+#### Verification
+- `npm run lint`
+- `npm run build`
+#### Current position
+- 前端 Run Details 展开态性能优化进入收尾；本轮完成了交付摘要 chip/list 派生依赖收敛。
+- 当前没有本轮已规划但未完成的前端代码任务。
+- 下一步建议检查 `RunRetryPolicySummary` 的 retry policy 来源和 chip 构建依赖；作用是收尾最后一块 retry policy 展示的轻量重复计算。
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；改动只涉及前端展示派生逻辑和进度记录。
+
 ### 2026-06-03 - 前端性能优化：云端清单列表默认值稳定化
 #### Completed
 - `RunCloudManifestSummary` 为 denied manifest files、approval preview items 和通用字符串列表增加稳定空数组引用，避免缺省 `[]` 在展开态造成 memo 失效。

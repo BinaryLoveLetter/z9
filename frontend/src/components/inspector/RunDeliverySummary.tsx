@@ -2,8 +2,10 @@ import { memo, useMemo } from 'react'
 import {
   deliveryStatusColor,
   deliveryStatusLabel,
+  statusColor,
+  validationLabel,
 } from './runDetailsHelpers'
-import type { DeliverySummaryData, Translate } from './runDetailsTypes'
+import type { BlockedReasonGroup, DeliverySummaryData, Translate } from './runDetailsTypes'
 
 interface DeliveryChip {
   id: string
@@ -12,7 +14,22 @@ interface DeliveryChip {
   value: number | string
 }
 
+const EMPTY_STRINGS: string[] = []
+const EMPTY_BLOCKED_REASON_GROUPS: BlockedReasonGroup[] = []
+
 export const RunDeliverySummary = memo(function RunDeliverySummary({ summary, t }: { summary: DeliverySummaryData | null; t: Translate }) {
+  const hasSummary = Boolean(summary)
+  const validationStatus = summary?.validation_status
+  const evidenceStatus = summary?.evidence_status
+  const runnerMode = summary?.runner_mode
+  const cloudStatus = summary?.cloud_status
+  const cloudManifestStatus = summary?.cloud_manifest_status
+  const cloudReviewStatus = summary?.cloud_review_status
+  const cloudAdapterReadinessStatus = summary?.cloud_adapter_readiness_status
+  const cloudApprovalPreviewStatus = summary?.cloud_approval_preview_status
+  const cloudRequestEnvelopeStatus = summary?.cloud_request_envelope_status
+  const handshakeStatus = summary?.handshake_status
+  const diffFiles = summary?.diff_files
   const overallStatus = useMemo(() => {
     const status = summary?.overall_status || ''
     return {
@@ -22,11 +39,38 @@ export const RunDeliverySummary = memo(function RunDeliverySummary({ summary, t 
   }, [summary?.overall_status, t])
 
   const chips = useMemo(() => {
-    if (!summary) return []
-    return buildDeliveryChips(summary, t)
-  }, [summary, t])
-  const missingEvidence = summary?.missing_evidence || []
-  const blockedReasonGroups = summary?.blocked_reason_groups || []
+    if (!hasSummary) return []
+    return buildDeliveryChips({
+      validationStatus,
+      evidenceStatus,
+      runnerMode,
+      cloudStatus,
+      cloudManifestStatus,
+      cloudReviewStatus,
+      cloudAdapterReadinessStatus,
+      cloudApprovalPreviewStatus,
+      cloudRequestEnvelopeStatus,
+      handshakeStatus,
+      diffFiles,
+      t,
+    })
+  }, [
+    hasSummary,
+    validationStatus,
+    evidenceStatus,
+    runnerMode,
+    cloudStatus,
+    cloudManifestStatus,
+    cloudReviewStatus,
+    cloudAdapterReadinessStatus,
+    cloudApprovalPreviewStatus,
+    cloudRequestEnvelopeStatus,
+    handshakeStatus,
+    diffFiles,
+    t,
+  ])
+  const missingEvidence = summary?.missing_evidence || EMPTY_STRINGS
+  const blockedReasonGroups = summary?.blocked_reason_groups || EMPTY_BLOCKED_REASON_GROUPS
 
   if (!summary) return null
 
@@ -82,79 +126,66 @@ const DeliveryChip = memo(function DeliveryChip({ chip }: { chip: DeliveryChip }
   )
 })
 
-function buildDeliveryChips(summary: DeliverySummaryData, t: Translate): DeliveryChip[] {
+function buildDeliveryChips({
+  validationStatus,
+  evidenceStatus,
+  runnerMode,
+  cloudStatus,
+  cloudManifestStatus,
+  cloudReviewStatus,
+  cloudAdapterReadinessStatus,
+  cloudApprovalPreviewStatus,
+  cloudRequestEnvelopeStatus,
+  handshakeStatus,
+  diffFiles,
+  t,
+}: {
+  validationStatus?: string
+  evidenceStatus?: string
+  runnerMode?: string
+  cloudStatus?: string
+  cloudManifestStatus?: string
+  cloudReviewStatus?: string
+  cloudAdapterReadinessStatus?: string
+  cloudApprovalPreviewStatus?: string
+  cloudRequestEnvelopeStatus?: string
+  handshakeStatus?: string
+  diffFiles?: number
+  t: Translate
+}): DeliveryChip[] {
   const chips: DeliveryChip[] = []
-  if (summary.validation_status) {
-    chips.push({ id: 'validation', color: statusColor(summary.validation_status), label: t('events.validation'), value: validationLabel(summary.validation_status, t) })
+  if (validationStatus) {
+    chips.push({ id: 'validation', color: statusColor(validationStatus), label: t('events.validation'), value: validationLabel(validationStatus, t) })
   }
-  if (summary.evidence_status) {
-    chips.push({ id: 'evidence', color: statusColor(summary.evidence_status), label: t('events.evidence'), value: summary.evidence_status })
+  if (evidenceStatus) {
+    chips.push({ id: 'evidence', color: statusColor(evidenceStatus), label: t('events.evidence'), value: evidenceStatus })
   }
-  if (summary.runner_mode) {
-    chips.push({ id: 'runner', color: 'var(--text2)', label: t('events.runnerMode'), value: summary.runner_mode })
+  if (runnerMode) {
+    chips.push({ id: 'runner', color: 'var(--text2)', label: t('events.runnerMode'), value: runnerMode })
   }
-  if (summary.cloud_status) {
-    chips.push({ id: 'cloud', color: statusColor(summary.cloud_status), label: t('events.cloud'), value: summary.cloud_status })
+  if (cloudStatus) {
+    chips.push({ id: 'cloud', color: statusColor(cloudStatus), label: t('events.cloud'), value: cloudStatus })
   }
-  if (summary.cloud_manifest_status) {
-    chips.push({ id: 'cloud_manifest', color: statusColor(summary.cloud_manifest_status), label: t('events.cloudManifest'), value: summary.cloud_manifest_status })
+  if (cloudManifestStatus) {
+    chips.push({ id: 'cloud_manifest', color: statusColor(cloudManifestStatus), label: t('events.cloudManifest'), value: cloudManifestStatus })
   }
-  if (summary.cloud_review_status) {
-    chips.push({ id: 'cloud_review', color: statusColor(summary.cloud_review_status), label: t('events.cloudReview'), value: summary.cloud_review_status })
+  if (cloudReviewStatus) {
+    chips.push({ id: 'cloud_review', color: statusColor(cloudReviewStatus), label: t('events.cloudReview'), value: cloudReviewStatus })
   }
-  if (summary.cloud_adapter_readiness_status) {
-    chips.push({ id: 'cloud_adapter_readiness', color: statusColor(summary.cloud_adapter_readiness_status), label: t('events.adapterReadiness'), value: summary.cloud_adapter_readiness_status })
+  if (cloudAdapterReadinessStatus) {
+    chips.push({ id: 'cloud_adapter_readiness', color: statusColor(cloudAdapterReadinessStatus), label: t('events.adapterReadiness'), value: cloudAdapterReadinessStatus })
   }
-  if (summary.cloud_approval_preview_status) {
-    chips.push({ id: 'cloud_approval_preview', color: statusColor(summary.cloud_approval_preview_status), label: t('events.approvalPreview'), value: summary.cloud_approval_preview_status })
+  if (cloudApprovalPreviewStatus) {
+    chips.push({ id: 'cloud_approval_preview', color: statusColor(cloudApprovalPreviewStatus), label: t('events.approvalPreview'), value: cloudApprovalPreviewStatus })
   }
-  if (summary.cloud_request_envelope_status) {
-    chips.push({ id: 'cloud_request_envelope', color: statusColor(summary.cloud_request_envelope_status), label: t('events.requestEnvelope'), value: summary.cloud_request_envelope_status })
+  if (cloudRequestEnvelopeStatus) {
+    chips.push({ id: 'cloud_request_envelope', color: statusColor(cloudRequestEnvelopeStatus), label: t('events.requestEnvelope'), value: cloudRequestEnvelopeStatus })
   }
-  if (summary.handshake_status) {
-    chips.push({ id: 'handshake', color: statusColor(summary.handshake_status), label: t('events.handshake'), value: summary.handshake_status })
+  if (handshakeStatus) {
+    chips.push({ id: 'handshake', color: statusColor(handshakeStatus), label: t('events.handshake'), value: handshakeStatus })
   }
-  if (typeof summary.diff_files === 'number') {
-    chips.push({ id: 'diff_files', color: 'var(--text2)', label: t('events.diffFiles'), value: summary.diff_files })
+  if (typeof diffFiles === 'number') {
+    chips.push({ id: 'diff_files', color: 'var(--text2)', label: t('events.diffFiles'), value: diffFiles })
   }
   return chips
-}
-
-function statusColor(status: string) {
-  switch (status) {
-    case 'passed':
-    case 'done':
-    case 'ready':
-      return 'var(--green)'
-    case 'failed':
-    case 'error':
-    case 'blocked':
-      return 'var(--red)'
-    case 'running':
-      return 'var(--accent)'
-    case 'skipped':
-    case 'pending':
-      return 'var(--orange)'
-    default:
-      return 'var(--text2)'
-  }
-}
-
-function validationLabel(status: string, t: Translate) {
-  switch (status) {
-    case 'passed':
-      return t('status.passed')
-    case 'failed':
-      return t('status.failed')
-    case 'running':
-      return t('status.running')
-    case 'pending':
-      return t('status.pending')
-    case 'skipped':
-      return t('status.skipped')
-    case 'not_run':
-      return t('status.notRun')
-    default:
-      return status || t('status.unknown')
-  }
 }
