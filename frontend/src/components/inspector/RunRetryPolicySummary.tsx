@@ -16,17 +16,33 @@ interface RetryChip {
 }
 
 export const RunRetryPolicySummary = memo(function RunRetryPolicySummary({ report, taskEvents, t }: { report?: FinalReportData; taskEvents: TaskRunData[]; t: Translate }) {
-  const policy = useMemo(() => report?.plan_review?.retry_policy || latestTaskRetryPolicy(taskEvents), [report?.plan_review?.retry_policy, taskEvents])
-  const retryStarts = useMemo(() => taskEvents.reduce((count, item) => count + (item.retry_policy ? 1 : 0), 0), [taskEvents])
+  const taskRetryStats = useMemo(() => taskRetryPolicyStats(taskEvents), [taskEvents])
+  const policy = report?.plan_review?.retry_policy || taskRetryStats.latestPolicy
+  const retryStarts = taskRetryStats.retryStarts
   const validation = report?.validation
+  const decision = policy?.decision
+  const autoRetryAllowed = policy?.auto_retry_allowed
+  const cause = policy?.cause
+  const sourceItem = policy?.source_item
+  const reason = policy?.reason
+  const nextAction = policy?.next_action
+  const validationStatus = validation?.status
+  const validationMessage = validation?.message
   const decisionMeta = useMemo(() => {
-    if (!policy?.decision) return null
+    if (!decision) return null
     return {
-      color: statusColor(policyDecisionStatus(policy)),
-      label: retryDecisionLabel(policy.decision, t),
+      color: statusColor(policyDecisionStatus(decision, autoRetryAllowed)),
+      label: retryDecisionLabel(decision, t),
     }
-  }, [policy, t])
-  const chips = useMemo(() => buildRetryPolicyChips(policy, retryStarts, validation, t), [policy, retryStarts, validation, t])
+  }, [autoRetryAllowed, decision, t])
+  const chips = useMemo(() => buildRetryPolicyChips({
+    autoRetryAllowed,
+    cause,
+    retryStarts,
+    sourceItem,
+    validationStatus,
+    t,
+  }), [autoRetryAllowed, cause, retryStarts, sourceItem, validationStatus, t])
   if (!policy && retryStarts === 0) return null
 
   return (
@@ -46,62 +62,75 @@ export const RunRetryPolicySummary = memo(function RunRetryPolicySummary({ repor
         {chips.map((chip) => <Chip key={chip.id} chip={chip} />)}
       </div>
 
-      {policy?.reason && (
+      {reason && (
         <div className="rounded px-1.5 py-1 leading-relaxed" style={{ background: 'var(--bg2)', color: 'var(--text2)' }}>
-          {policy.reason}
+          {reason}
         </div>
       )}
-      {policy?.next_action && (
+      {nextAction && (
         <div className="rounded px-1.5 py-1 leading-relaxed" style={{ background: 'var(--bg2)', color: 'var(--text2)' }}>
-          {policy.next_action}
+          {nextAction}
         </div>
       )}
-      {validation?.message && (
-        <div className="rounded px-1.5 py-1 leading-relaxed" style={{ background: 'var(--bg2)', color: statusColor(validation.status) }}>
-          {t('events.finalValidation')}: {validation.message}
+      {validationMessage && (
+        <div className="rounded px-1.5 py-1 leading-relaxed" style={{ background: 'var(--bg2)', color: statusColor(validationStatus) }}>
+          {t('events.finalValidation')}: {validationMessage}
         </div>
       )}
     </div>
   )
 })
 
-function buildRetryPolicyChips(
-  policy: RetryPolicyData | undefined,
-  retryStarts: number,
-  validation: FinalReportData['validation'] | undefined,
-  t: Translate,
-): RetryChip[] {
+function buildRetryPolicyChips({
+  autoRetryAllowed,
+  cause,
+  retryStarts,
+  sourceItem,
+  validationStatus,
+  t,
+}: {
+  autoRetryAllowed?: boolean
+  cause?: string
+  retryStarts: number
+  sourceItem?: string
+  validationStatus?: string
+  t: Translate
+}): RetryChip[] {
   const chips: RetryChip[] = []
-  if (policy?.cause) {
-    chips.push({ id: 'cause', label: t('events.retryCause'), value: policy.cause })
+  if (cause) {
+    chips.push({ id: 'cause', label: t('events.retryCause'), value: cause })
   }
-  if (policy?.source_item) {
-    chips.push({ id: 'source_item', label: t('events.retrySourceItem'), value: policy.source_item })
+  if (sourceItem) {
+    chips.push({ id: 'source_item', label: t('events.retrySourceItem'), value: sourceItem })
   }
-  if (typeof policy?.auto_retry_allowed === 'boolean') {
-    chips.push({ id: 'auto_retry_allowed', label: t('events.autoRetryAllowed'), value: booleanText(policy.auto_retry_allowed, t) })
+  if (typeof autoRetryAllowed === 'boolean') {
+    chips.push({ id: 'auto_retry_allowed', label: t('events.autoRetryAllowed'), value: booleanText(autoRetryAllowed, t) })
   }
   if (retryStarts > 0) {
     chips.push({ id: 'retry_run_source', label: t('events.retryRunSource'), value: 'retry_policy' })
     chips.push({ id: 'retry_policy_runs', label: t('events.retryPolicyRuns'), value: String(retryStarts) })
   }
-  if (validation?.status) {
-    chips.push({ id: 'validation', label: t('events.validation'), value: validationLabel(validation.status, t), tone: statusColor(validation.status) })
+  if (validationStatus) {
+    chips.push({ id: 'validation', label: t('events.validation'), value: validationLabel(validationStatus, t), tone: statusColor(validationStatus) })
   }
   return chips
 }
 
-function latestTaskRetryPolicy(taskEvents: TaskRunData[]): RetryPolicyData | undefined {
+function taskRetryPolicyStats(taskEvents: TaskRunData[]): { latestPolicy?: RetryPolicyData; retryStarts: number } {
+  let latestPolicy: RetryPolicyData | undefined
+  let retryStarts = 0
   for (let i = taskEvents.length - 1; i >= 0; i -= 1) {
-    if (taskEvents[i].retry_policy) return taskEvents[i].retry_policy
+    if (!taskEvents[i].retry_policy) continue
+    retryStarts += 1
+    if (!latestPolicy) latestPolicy = taskEvents[i].retry_policy
   }
-  return undefined
+  return { latestPolicy, retryStarts }
 }
 
-function policyDecisionStatus(policy: RetryPolicyData) {
-  if (policy.decision === 'retry_validation' && policy.auto_retry_allowed) return 'running'
-  if (policy.decision === 'manual_review' || policy.decision === 'replan') return 'review'
-  return policy.decision || ''
+function policyDecisionStatus(decision: string, autoRetryAllowed?: boolean) {
+  if (decision === 'retry_validation' && autoRetryAllowed) return 'running'
+  if (decision === 'manual_review' || decision === 'replan') return 'review'
+  return decision || ''
 }
 
 const Chip = memo(function Chip({ chip }: { chip: RetryChip }) {
