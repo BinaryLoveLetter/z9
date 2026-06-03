@@ -1,26 +1,8 @@
-import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
+import { lazy, memo, type ReactNode, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { useSettingsStore } from '../../store/settingsStore'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { useWorkspaceSave } from '../../hooks/useWorkspaceSave'
 import { Code2, Terminal as TerminalIcon, Activity, GitBranch, Bug, Bot } from 'lucide-react'
-import WorkspaceTab from '../inspector/WorkspaceTab'
-import ChangesTab from '../inspector/ChangesTab'
-import GoalTab from '../inspector/GoalTab'
-import DigestTab from '../inspector/DigestTab'
-import HealthTab from '../inspector/HealthTab'
-import CommandsTab from '../inspector/CommandsTab'
-import EventsTab from '../inspector/EventsTab'
-import AgentsTab from '../inspector/AgentsTab'
-import MemoryTab from '../inspector/MemoryTab'
-import MCPTab from '../inspector/MCPTab'
-import ChronicleTab from '../inspector/ChronicleTab'
-import CostTab from '../inspector/CostTab'
-import SnippetsTab from '../inspector/SnippetsTab'
-import RuntimeTab from '../inspector/RuntimeTab'
-import TranscriptTab from '../inspector/TranscriptTab'
-import AutomationTab from '../inspector/AutomationTab'
-import VaultTab from '../inspector/VaultTab'
-import EnvironmentTab from '../inspector/EnvironmentTab'
 import type { MonacoEditorProps } from '../editor/MonacoEditor'
 import TabBar from '../editor/TabBar'
 import { useTranslation } from '../../i18n'
@@ -28,6 +10,24 @@ import { formatShortcut, useShortcutConfig } from '../../utils/shortcuts'
 
 const CONTENT_TABS = ['workspace','changes','goal','review','diagnostics','commands','events','agents','memory','mcp','chronicle','cost','snippets','transcript','automation','vault','environment','status']
 const MonacoEditor = lazy(() => import('../editor/MonacoEditor'))
+const WorkspaceTab = lazy(() => import('../inspector/WorkspaceTab'))
+const ChangesTab = lazy(() => import('../inspector/ChangesTab'))
+const GoalTab = lazy(() => import('../inspector/GoalTab'))
+const DigestTab = lazy(() => import('../inspector/DigestTab'))
+const HealthTab = lazy(() => import('../inspector/HealthTab'))
+const CommandsTab = lazy(() => import('../inspector/CommandsTab'))
+const EventsTab = lazy(() => import('../inspector/EventsTab'))
+const AgentsTab = lazy(() => import('../inspector/AgentsTab'))
+const MemoryTab = lazy(() => import('../inspector/MemoryTab'))
+const MCPTab = lazy(() => import('../inspector/MCPTab'))
+const ChronicleTab = lazy(() => import('../inspector/ChronicleTab'))
+const CostTab = lazy(() => import('../inspector/CostTab'))
+const SnippetsTab = lazy(() => import('../inspector/SnippetsTab'))
+const RuntimeTab = lazy(() => import('../inspector/RuntimeTab'))
+const TranscriptTab = lazy(() => import('../inspector/TranscriptTab'))
+const AutomationTab = lazy(() => import('../inspector/AutomationTab'))
+const VaultTab = lazy(() => import('../inspector/VaultTab'))
+const EnvironmentTab = lazy(() => import('../inspector/EnvironmentTab'))
 
 function RightContext() {
   const { t } = useTranslation()
@@ -84,24 +84,24 @@ function RightContext() {
           </button>
         </div>
       )
-      case 'workspace': return <WorkspaceTab />
-      case 'changes': return <ChangesTab />
-      case 'goal': return <GoalTab />
-      case 'review': return <DigestTab />
-      case 'diagnostics': return <HealthTab />
-      case 'commands': return <CommandsTab />
-      case 'events': return <EventsTab />
-      case 'agents': return <AgentsTab />
-      case 'memory': return <MemoryTab />
-      case 'mcp': return <MCPTab />
-      case 'chronicle': return <ChronicleTab />
-      case 'cost': return <CostTab />
-      case 'snippets': return <SnippetsTab />
-      case 'transcript': return <TranscriptTab />
-      case 'automation': return <AutomationTab />
-      case 'vault': return <VaultTab />
-      case 'environment': return <EnvironmentTab />
-      case 'status': return <RuntimeTab />
+      case 'workspace': return <LazyTabFrame><WorkspaceTab /></LazyTabFrame>
+      case 'changes': return <LazyTabFrame><ChangesTab /></LazyTabFrame>
+      case 'goal': return <LazyTabFrame><GoalTab /></LazyTabFrame>
+      case 'review': return <LazyTabFrame><DigestTab /></LazyTabFrame>
+      case 'diagnostics': return <LazyTabFrame><HealthTab /></LazyTabFrame>
+      case 'commands': return <LazyTabFrame><CommandsTab /></LazyTabFrame>
+      case 'events': return <LazyTabFrame><EventsTab /></LazyTabFrame>
+      case 'agents': return <LazyTabFrame><AgentsTab /></LazyTabFrame>
+      case 'memory': return <LazyTabFrame><MemoryTab /></LazyTabFrame>
+      case 'mcp': return <LazyTabFrame><MCPTab /></LazyTabFrame>
+      case 'chronicle': return <LazyTabFrame><ChronicleTab /></LazyTabFrame>
+      case 'cost': return <LazyTabFrame><CostTab /></LazyTabFrame>
+      case 'snippets': return <LazyTabFrame><SnippetsTab /></LazyTabFrame>
+      case 'transcript': return <LazyTabFrame><TranscriptTab /></LazyTabFrame>
+      case 'automation': return <LazyTabFrame><AutomationTab /></LazyTabFrame>
+      case 'vault': return <LazyTabFrame><VaultTab /></LazyTabFrame>
+      case 'environment': return <LazyTabFrame><EnvironmentTab /></LazyTabFrame>
+      case 'status': return <LazyTabFrame><RuntimeTab /></LazyTabFrame>
       default: return <div className="p-4 text-xs" style={{ color: 'var(--text2)' }}>{t('context.selectFeature')}</div>
     }
   }, [activeWorkspaceTab, diagnostics, doSend, handleEditorChange, hasOpenTabs, saveFile, terminalPrompt, t, toggleTerminal, wsActiveTab])
@@ -145,6 +145,24 @@ const LazyEditorFrame = memo(function LazyEditorFrame(props: MonacoEditorProps) 
     </div>
   )
 })
+
+const LazyTabFrame = memo(function LazyTabFrame({ children }: { children: ReactNode }) {
+  return (
+    <Suspense fallback={<TabLoadingFallback />}>
+      {children}
+    </Suspense>
+  )
+})
+
+function TabLoadingFallback() {
+  return (
+    <div className="p-3 space-y-2">
+      <div className="h-3 w-24 rounded" style={{ background: 'var(--bg3)' }} />
+      <div className="h-16 rounded" style={{ background: 'var(--bg)' }} />
+      <div className="h-10 rounded" style={{ background: 'var(--bg)' }} />
+    </div>
+  )
+}
 
 function EditorLoadingFallback({ height }: { height?: string }) {
   return (
