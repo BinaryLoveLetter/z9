@@ -17,6 +17,9 @@ import type {
   Translate,
 } from './runDetailsTypes'
 
+const EMPTY_STRINGS: string[] = []
+const EMPTY_VALIDATION_ITEMS: RunValidationEvidenceItem[] = []
+
 export const RunOutcomeOverview = memo(function RunOutcomeOverview({
   changedFiles,
   risks,
@@ -38,9 +41,18 @@ export const RunOutcomeOverview = memo(function RunOutcomeOverview({
   cloudRunner?: CloudRunnerAuditData
   t: Translate
 }) {
-  const recommended = useMemo(() => validationEvidence?.recommended || [], [validationEvidence?.recommended])
+  const recommended = validationEvidence?.recommended || EMPTY_VALIDATION_ITEMS
+  const executed = validationEvidence?.executed || EMPTY_VALIDATION_ITEMS
   const nextAction = validationEvidence?.next_action
-  const validationStatusValue = validationStatus || validationEvidence?.status || ''
+  const evidenceStatus = validationEvidence?.status || ''
+  const validationStatusValue = validationStatus || evidenceStatus
+  const cloudMissing = cloudRunner?.missing || EMPTY_STRINGS
+  const cloudBlockedReasons = cloudRunner?.blocked_reasons || EMPTY_STRINGS
+  const cloudRequiredEnv = cloudRunner?.required_env || EMPTY_STRINGS
+  const cloudRequiredEnvPresent = cloudRunner?.required_env_present
+  const cloudStatus = cloudRunner?.status
+  const cloudReadinessGate = cloudRunner?.readiness_gate
+  const cloudNextAction = cloudRunner?.next_action
   const validationStatusMeta = useMemo(() => {
     if (!validationStatusValue) return null
     return {
@@ -53,11 +65,38 @@ export const RunOutcomeOverview = memo(function RunOutcomeOverview({
     nextSteps,
     validationStatus,
     validationResults,
-    validationEvidence,
+    evidenceStatus,
+    nextAction,
+    recommended,
+    executed,
     timeline,
-    cloudRunner,
+    cloudMissing,
+    cloudBlockedReasons,
+    cloudRequiredEnv,
+    cloudRequiredEnvPresent,
+    cloudStatus,
+    cloudReadinessGate,
+    cloudNextAction,
     t,
-  }), [risks, nextSteps, validationStatus, validationResults, validationEvidence, timeline, cloudRunner, t])
+  }), [
+    risks,
+    nextSteps,
+    validationStatus,
+    validationResults,
+    evidenceStatus,
+    nextAction,
+    recommended,
+    executed,
+    timeline,
+    cloudMissing,
+    cloudBlockedReasons,
+    cloudRequiredEnv,
+    cloudRequiredEnvPresent,
+    cloudStatus,
+    cloudReadinessGate,
+    cloudNextAction,
+    t,
+  ])
   const visibleNextActions = useMemo(() => (nextAction ? [nextAction, ...nextSteps] : nextSteps).slice(0, 3), [nextAction, nextSteps])
   const visibleRisks = useMemo(() => risks.slice(0, 3), [risks])
   const visibleChangedFiles = useMemo(() => changedFiles.slice(0, 4), [changedFiles])
@@ -242,35 +281,53 @@ function buildIssueCards({
   nextSteps,
   validationStatus,
   validationResults,
-  validationEvidence,
+  evidenceStatus,
+  nextAction,
+  recommended,
+  executed,
   timeline,
-  cloudRunner,
+  cloudMissing,
+  cloudBlockedReasons,
+  cloudRequiredEnv,
+  cloudRequiredEnvPresent,
+  cloudStatus,
+  cloudReadinessGate,
+  cloudNextAction,
   t,
 }: {
   risks: string[]
   nextSteps: string[]
   validationStatus?: string
   validationResults?: NonNullable<FinalReportData['validation']>['results']
-  validationEvidence?: RunValidationEvidenceData
+  evidenceStatus: string
+  nextAction?: string
+  recommended: RunValidationEvidenceItem[]
+  executed: RunValidationEvidenceItem[]
   timeline: RunTimelineItem[]
-  cloudRunner?: CloudRunnerAuditData
+  cloudMissing: string[]
+  cloudBlockedReasons: string[]
+  cloudRequiredEnv: string[]
+  cloudRequiredEnvPresent?: Record<string, boolean>
+  cloudStatus?: string
+  cloudReadinessGate?: string
+  cloudNextAction?: string
   t: Translate
 }): IssueCard[] {
   const cards: IssueCard[] = []
   const textPool = [
     ...risks,
     ...nextSteps,
-    ...(cloudRunner?.blocked_reasons || []),
-    ...(cloudRunner?.missing || []),
-    cloudRunner?.status,
-    cloudRunner?.readiness_gate,
+    ...cloudBlockedReasons,
+    ...cloudMissing,
+    cloudStatus,
+    cloudReadinessGate,
   ].filter(Boolean).join(' ').toLowerCase()
 
-  if (textPool.includes('missing_provider') || cloudRunner?.missing?.includes('provider')) {
-    const requiredEnv = Object.entries(cloudRunner?.required_env_present || {})
+  if (textPool.includes('missing_provider') || cloudMissing.includes('provider')) {
+    const requiredEnv = Object.entries(cloudRequiredEnvPresent || {})
       .filter(([, present]) => !present)
       .map(([name]) => name)
-    const envNames = requiredEnv.length > 0 ? requiredEnv : (cloudRunner?.required_env || [])
+    const envNames = requiredEnv.length > 0 ? requiredEnv : cloudRequiredEnv
     cards.push({
       kind: 'provider',
       label: t('events.issueProviderLabel'),
@@ -278,17 +335,17 @@ function buildIssueCards({
       detail: envNames.length > 0
         ? t('events.issueProviderEnv').replace('{env}', envNames.slice(0, 4).join(', '))
         : t('events.issueProviderDetail'),
-      nextAction: cloudRunner?.next_action || t('events.issueProviderNext'),
+      nextAction: cloudNextAction || t('events.issueProviderNext'),
       color: 'var(--orange)',
     })
   }
 
   const failedValidation = [
     ...(validationResults || []),
-    ...(validationEvidence?.recommended || []),
-    ...(validationEvidence?.executed || []),
+    ...recommended,
+    ...executed,
   ].find((item) => typeof item !== 'string' && item.status === 'failed')
-  if (validationStatus === 'failed' || validationEvidence?.status === 'failed' || failedValidation) {
+  if (validationStatus === 'failed' || evidenceStatus === 'failed' || failedValidation) {
     const command = typeof failedValidation !== 'string' ? failedValidation?.command : ''
     cards.push({
       kind: 'validation',
@@ -297,7 +354,7 @@ function buildIssueCards({
       detail: typeof failedValidation !== 'string'
         ? failedValidation?.summary || failedValidation?.title || failedValidation?.id || t('events.issueValidationDetail')
         : t('events.issueValidationDetail'),
-      nextAction: command || validationEvidence?.next_action || t('events.issueValidationNext'),
+      nextAction: command || nextAction || t('events.issueValidationNext'),
       color: 'var(--red)',
     })
   }
