@@ -2,11 +2,33 @@
 
 ## 当前状态快照（2026-06-03）
 
-- 当前阶段：个人使用优化打磨；本轮前端加载性能拆包阶段已完成并验证。
-- 最新完成：语言识别从 Monaco 依赖中拆出，Monaco 编辑器、Markdown 渲染器、TerminalPanel、右侧检查器 tabs、旧版 Inspector tabs 均改为按需加载；CommandsTab 与 composer 自动补全解耦。
-- 当前前端构建基线：主 `index` chunk 约 `128.30 kB`，gzip 约 `33.48 kB`；已不再出现 `INEFFECTIVE_DYNAMIC_IMPORT` 警告。
-- 仍然较大的异步块：`vendor-monaco` 约 `4,184.19 kB`，gzip 约 `1,069.84 kB`；`vendor-ui` 约 `364.57 kB`，gzip 约 `94.72 kB`；`vendor-markdown` 约 `282.00 kB`，gzip 约 `87.73 kB`；`i18n` 约 `108.26 kB`，gzip 约 `34.32 kB`。
-- 下一步建议：优先检查 `i18n` 字典是否可以按语言懒加载；作用是继续压缩初始加载路径，并且风险低于深度调整 Monaco worker 或全局替换图标导入。
+- 当前阶段：个人使用优化打磨；本轮前端 i18n 语言包懒加载已完成并验证。
+- 最新完成：默认中文包保留同步 fallback，英文语言包改为切换到英文或本地保存英文时按需异步加载。
+- 当前前端构建基线：主 `index` chunk 约 `128.38 kB`，gzip 约 `33.47 kB`；`i18n` chunk 从约 `108.26 kB` 降到约 `54.73 kB`，gzip 从约 `34.32 kB` 降到约 `18.73 kB`；新增异步 `en` chunk 约 `53.92 kB`，gzip 约 `16.14 kB`。
+- 仍然较大的异步块：`vendor-monaco` 约 `4,184.19 kB`，gzip 约 `1,069.84 kB`；`vendor-ui` 约 `364.57 kB`，gzip 约 `94.72 kB`；`vendor-markdown` 约 `282.00 kB`，gzip 约 `87.73 kB`。
+- 下一步建议：分析 `vendor-ui` 来源，优先确认 `lucide-react` 和 `@xterm` 是否能进一步拆分；作用是继续压缩交互面板首次打开时的下载和解析体积。
+
+### 2026-06-03 - i18n 英文语言包懒加载
+
+#### Completed
+- `frontend/src/i18n/index.ts` 移除英文 JSON 静态导入，只保留中文包作为同步默认语言和 fallback。
+- 新增 `preloadLocale(locale)`，对语言包加载结果和加载中的 Promise 做模块级缓存，避免重复请求。
+- `setLocale(locale)` 改为先加载目标语言包，再写入本地语言偏好并广播语言变更。
+- 当本地偏好已经是英文时，启动后自动异步补齐英文包并触发重渲染。
+- `subscribe` 和语言广播增加非浏览器环境保护，保证 Node/Vitest 纯函数测试路径可运行。
+- `frontend/src/i18n/index.test.ts` 增加英文包按需加载和语言切换测试。
+
+#### Verification
+- `cd frontend; npm run test -- i18n/index.test.ts` - PASS，9 tests。
+- `cd frontend; npm run lint` - PASS。
+- `cd frontend; npm run build` - PASS；仍保留 Monaco 大 chunk warning。
+
+#### Current position
+- 默认中文个人使用场景下，初始 i18n 同步负载已减少约一半；英文包只在需要时加载。
+- 下一步建议：检查 `vendor-ui` 依赖归因；作用是判断图标库和终端依赖是否可以继续拆分，避免盲目替换稳定 UI 代码。
+
+#### Secret handling
+- 本轮只处理前端 i18n 加载路径和测试；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-06-03 - 前端加载性能拆包阶段总结
 

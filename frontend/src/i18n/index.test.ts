@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { t, getLocale } from './index'
+import { t, getLocale, preloadLocale, setLocale } from './index'
 
 describe('i18n t function', () => {
   it('returns translation for existing key', () => {
@@ -33,6 +33,20 @@ describe('i18n t function', () => {
     expect(t('status.passed')).toBeTruthy()
     expect(t('status.failed')).toBeTruthy()
     expect(t('status.notRun')).toBeTruthy()
+  })
+
+  it('loads en translations on demand', async () => {
+    const en = await preloadLocale('en')
+    expect(en['settings.language.en']).toBe('English')
+  })
+
+  it('switches locale after loading messages', async () => {
+    await setLocale('en')
+    expect(getLocale()).toBe('en')
+    expect(t('settings.language.en')).toBe('English')
+
+    await setLocale('zh')
+    expect(getLocale()).toBe('zh')
   })
 })
 
