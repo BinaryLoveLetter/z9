@@ -7673,6 +7673,21 @@
 - 下一阶段建议进入“任务上下文记忆使用效果”小闭环：让系统在连续任务中稳定复用上轮失败项、验证命令、工作区路径和最近结论，减少重复分析并提升下一轮执行质量。
 #### Secret handling
 - 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；新增逻辑只处理验证项 ID、标题、命令和脱敏摘要。
+### 2026-06-03 - 前端性能优化：RunEvidenceTabs 非当前 tab 派生延后
+#### Completed
+- `RunEvidenceTabs` 现在只在当前选中的 timeline/files/diff tab 中派生可见列表，避免展开 Run Details 时为非当前 tab 提前做 slice 和行数据准备。
+- timeline 行的类型标签、状态颜色、标题和详情提前派生成轻量行模型，行组件只负责渲染。
+- files 行的元信息、摘要和阻塞原因提前派生成轻量行模型，减少每行重复执行文件类型标签和截断文案拼接。
+#### Verification
+- `npm run lint`
+- `npm run build`
+#### Current position
+- 前端 Run Details 展开态性能优化继续推进中；本轮完成了证据 tab 的非当前内容延后派生。
+- 当前没有本轮已规划但未完成的代码任务。
+- 下一步建议检查 `RunCloudManifestSummary` 下游 manifest 文件列表是否还能按当前可见小节延后派生；作用是降低云端清单较大时展开卡片的初始计算。
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；改动只涉及前端展示派生逻辑和进度记录。
+
 ### 2026-06-03 - 前端性能优化：验证列表行模型派生收敛
 #### Completed
 - `RunValidationSummary` 将可见验证结果的标题、命令、摘要、状态颜色和状态文案提前派生成行模型，行组件只负责渲染。

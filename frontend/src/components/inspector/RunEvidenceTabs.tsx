@@ -24,9 +24,32 @@ export const RunEvidenceTabs = memo(function RunEvidenceTabs({ timeline, files, 
   const activeEvidenceTab = useMemo(() => (
     evidenceTabs.some((tab) => tab.id === evidenceTab) ? evidenceTab : evidenceTabs[0]?.id
   ), [evidenceTab, evidenceTabs])
-  const visibleTimeline = useMemo(() => timeline.slice(0, 6), [timeline])
-  const visibleFiles = useMemo(() => files.slice(0, 6), [files])
-  const visibleDiff = useMemo(() => diff.slice(0, 3), [diff])
+  const visibleTimeline = useMemo(() => {
+    if (activeEvidenceTab !== 'timeline') return []
+    return timeline.slice(0, 6).map((item, index) => {
+      const status = item.status || item.test_status || ''
+      return {
+        key: `${item.kind || 'event'}-${item.call_id || index}`,
+        kindLabel: timelineKindLabel(item.kind, t),
+        statusColor: statusColor(status),
+        title: timelineItemTitle(item),
+        detail: item.target || item.summary || item.test_command,
+      }
+    })
+  }, [activeEvidenceTab, timeline, t])
+  const visibleFiles = useMemo(() => {
+    if (activeEvidenceTab !== 'files') return []
+    return files.slice(0, 6).map((file) => ({
+      key: file.path || file.summary || file.kind || 'file',
+      path: file.path,
+      summary: file.summary,
+      blockedReason: file.blocked_reason,
+      meta: (file.kind || file.source || file.truncated)
+        ? `${fileKindLabel(file.kind, t)}${file.source ? ` / ${file.source}` : ''}${file.truncated ? ` / ${t('events.truncated')}` : ''}`
+        : '',
+    }))
+  }, [activeEvidenceTab, files, t])
+  const visibleDiff = useMemo(() => activeEvidenceTab === 'diff' ? diff.slice(0, 3) : [], [activeEvidenceTab, diff])
   if (evidenceTabs.length === 0) return null
 
   return (
@@ -49,7 +72,7 @@ export const RunEvidenceTabs = memo(function RunEvidenceTabs({ timeline, files, 
       {activeEvidenceTab === 'timeline' && timeline.length > 0 && (
         <div className="space-y-1">
           {visibleTimeline.map((item, index) => (
-            <TimelineRow key={`${item.kind || 'event'}-${item.call_id || index}`} item={item} t={t} />
+            <TimelineRow key={item.key || index} item={item} />
           ))}
           {timeline.length > 6 && (
             <div style={{ color: 'var(--text2)' }}>{remainingText(timeline.length - 6, 'events.moreTimeline', t)}</div>
@@ -64,7 +87,7 @@ export const RunEvidenceTabs = memo(function RunEvidenceTabs({ timeline, files, 
       {activeEvidenceTab === 'files' && files.length > 0 && (
         <div className="space-y-1">
           {visibleFiles.map((file) => (
-            <FileEvidenceRow key={file.path} file={file} t={t} />
+            <FileEvidenceRow key={file.key} file={file} />
           ))}
           {files.length > 6 && (
             <div style={{ color: 'var(--text2)' }}>{remainingText(files.length - 6, 'events.moreFiles', t)}</div>
@@ -101,37 +124,52 @@ const EvidenceTabButton = memo(function EvidenceTabButton({ id, label, active, o
   )
 })
 
-const TimelineRow = memo(function TimelineRow({ item, t }: { item: RunTimelineItem; t: Translate }) {
-  const status = item.status || item.test_status || ''
+type TimelineRowModel = {
+  key: string
+  kindLabel: string
+  statusColor: string
+  title: string
+  detail?: string
+}
+
+const TimelineRow = memo(function TimelineRow({ item }: { item: TimelineRowModel }) {
   return (
     <div className="rounded px-1.5 py-1.5 space-y-1" style={{ background: 'var(--bg)' }}>
       <div className="flex items-start gap-2">
-        <span className="shrink-0 rounded px-1 py-0.5" style={{ background: 'var(--bg2)', color: statusColor(status), fontSize: '10px' }}>
-          {timelineKindLabel(item.kind, t)}
+        <span className="shrink-0 rounded px-1 py-0.5" style={{ background: 'var(--bg2)', color: item.statusColor, fontSize: '10px' }}>
+          {item.kindLabel}
         </span>
         <span className="flex-1 min-w-0 break-words" style={{ color: 'var(--text)' }}>
-          {timelineItemTitle(item)}
+          {item.title}
         </span>
       </div>
-      {(item.target || item.summary || item.test_command) && (
+      {item.detail && (
         <div className="font-mono break-words" style={{ color: 'var(--text2)', fontSize: '10px' }}>
-          {item.target || item.summary || item.test_command}
+          {item.detail}
         </div>
       )}
     </div>
   )
 })
 
-const FileEvidenceRow = memo(function FileEvidenceRow({ file, t }: { file: RunDiffSummaryFile; t: Translate }) {
+type FileEvidenceRowModel = {
+  key: string
+  path?: string
+  summary?: string
+  blockedReason?: string
+  meta: string
+}
+
+const FileEvidenceRow = memo(function FileEvidenceRow({ file }: { file: FileEvidenceRowModel }) {
   return (
     <div className="rounded px-1.5 py-1.5 space-y-1" style={{ background: 'var(--bg)' }}>
       <div className="flex items-start gap-2">
         <span className="flex-1 min-w-0 font-mono break-words" style={{ color: 'var(--text)', fontSize: '10px' }}>
           {file.path}
         </span>
-        {(file.kind || file.source || file.truncated) && (
+        {file.meta && (
           <span className="shrink-0 rounded px-1 py-0.5" style={{ background: 'var(--bg2)', color: 'var(--text2)', fontSize: '10px' }}>
-            {fileKindLabel(file.kind, t)}{file.source ? ` / ${file.source}` : ''}{file.truncated ? ` / ${t('events.truncated')}` : ''}
+            {file.meta}
           </span>
         )}
       </div>
@@ -140,9 +178,9 @@ const FileEvidenceRow = memo(function FileEvidenceRow({ file, t }: { file: RunDi
           {file.summary}
         </div>
       )}
-      {file.blocked_reason && (
+      {file.blockedReason && (
         <div className="leading-relaxed break-words" style={{ color: 'var(--orange)' }}>
-          {file.blocked_reason}
+          {file.blockedReason}
         </div>
       )}
     </div>
