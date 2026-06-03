@@ -2,11 +2,31 @@
 
 ## 当前状态快照（2026-06-03）
 
-- 当前阶段：个人使用优化打磨；本轮前端懒加载真实 smoke 验证与脚本加固已完成。
-- 最新完成：修复 `workspace-save` 静态 smoke 的过期断言，并让交互性能 smoke 点击会话时只点击 viewport 内可见按钮。
+- 当前阶段：个人使用优化打磨；本轮前端懒加载专项 smoke 已完成并验证。
+- 最新完成：新增 `lazy-loading` smoke 场景，直接覆盖 Markdown、英文语言包、TerminalPanel、MonacoEditor 懒加载路径。
 - 当前前端构建基线：主 `index` chunk 约 `128.30 kB`，gzip 约 `33.47 kB`；`vendor-monaco` JS 约 `2,525.30 kB`，gzip 约 `647.30 kB`；`MonacoEditor` chunk 约 `5.58 kB`，gzip 约 `2.13 kB`。
-- 最新验证：`smoke:workspace-save` PASS；`smoke:interaction-performance` 在默认 300ms long-task 阈值下出现一次 `342ms` long task，放宽到 `500ms` 后 PASS，桌面首屏约 `612ms`，窄屏首屏约 `526ms`。
-- 下一步建议：继续做真实浏览器专项验证（语言切换、终端打开、编辑器打开、Markdown 展开）；作用是补足 smoke 未直接覆盖的 UI 细节。
+- 最新验证：`smoke:lazy-loading` PASS；`smoke:workspace-save` PASS；`npm run build` PASS。
+- 下一步建议：暂停前端加载体积主线，转向检查并行后端/config 改动；作用是确认另一边 AI 的未提交改动是否引入安全或架构风险。
+
+### 2026-06-03 - 前端懒加载专项 smoke
+
+#### Completed
+- `frontend/scripts/smoke-runner.mjs` 新增 `lazy-loading` 场景。
+- smoke fixture 的 assistant 消息加入 TypeScript 代码块，用于触发 Markdown renderer 懒加载路径。
+- 专项场景依次验证：Markdown 代码块显示、设置面板切换英文语言、终端快捷键打开并出现 xterm 容器、工作区 README 打开并出现 Monaco editor。
+- skeleton smoke console 过滤复用已知无害的 `Element already has context attribute` 忽略逻辑，避免 xterm/Monaco StrictMode 重复 context 警告误报。
+
+#### Verification
+- `cd frontend; node scripts/smoke-runner.mjs lazy-loading` - PASS。
+- `cd frontend; npm run smoke:workspace-save` - PASS。
+- `cd frontend; npm run build` - PASS；仍保留 Monaco worker 大 chunk warning。
+
+#### Current position
+- 前端懒加载优化已有单测、构建、静态 smoke、交互性能 smoke 和专项 smoke 覆盖。
+- 下一步建议：查看当前并行后端/config dirty diff；作用是判断是否需要接手安全、认证、session 或 CI 相关未完成工作。
+
+#### Secret handling
+- 本轮只处理前端 smoke 场景和进度文档；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-06-03 - 前端懒加载 smoke 验证与脚本加固
 

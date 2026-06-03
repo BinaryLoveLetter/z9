@@ -37,7 +37,7 @@ const messages = [
   {
     id: 'msg-p3-22a-assistant',
     role: 'assistant',
-    content: 'smoke final report',
+    content: 'smoke final report\n\n```ts\nconst lazyLoadingSmoke = true\n```',
     created_at: 1780000001,
   },
 ]
@@ -533,7 +533,7 @@ const reportUnderstandEvents = [
 ]
 
 async function main() {
-  if (!['skeleton', 'session-restore', 'run-details', 'left-tree', 'workspace-lazy-tree', 'interaction-performance', 'release-local-runner', 'release-optional-smokes', 'task-lifecycle', 'report-understandability'].includes(SCENARIO)) {
+  if (!['skeleton', 'session-restore', 'run-details', 'left-tree', 'workspace-lazy-tree', 'interaction-performance', 'lazy-loading', 'release-local-runner', 'release-optional-smokes', 'task-lifecycle', 'report-understandability'].includes(SCENARIO)) {
     throw new Error(`Unknown smoke scenario: ${SCENARIO}`)
   }
 
@@ -792,7 +792,7 @@ async function runSkeletonSmoke() {
   const pageErrors = []
 
   page.on('console', (message) => {
-    if (message.type() === 'error') consoleErrors.push(message.text())
+    if (message.type() === 'error' && !isIgnoredConsoleError(message.text())) consoleErrors.push(message.text())
   })
   page.on('pageerror', (error) => pageErrors.push(error.message))
 
@@ -836,6 +836,9 @@ async function runSkeletonSmoke() {
     }
     if (SCENARIO === 'workspace-lazy-tree') {
       await assertWorkspaceLazyTree(page)
+    }
+    if (SCENARIO === 'lazy-loading') {
+      await assertLazyLoadingPaths(page)
     }
     if (SCENARIO === 'release-local-runner') {
       await assertReleaseLocalRunnerSmoke(page)
@@ -885,6 +888,30 @@ async function assertWorkspaceLazyTree(page) {
   step('expand lazy directory')
   await page.getByRole('button', { name: /src/ }).click({ timeout: 10000 })
   await expectVisibleText(page, 'lazy-child.ts')
+}
+
+async function assertLazyLoadingPaths(page) {
+  step('assert markdown renderer loaded')
+  await expectVisibleText(page, 'lazyLoadingSmoke')
+
+  step('switch language to english')
+  await page.evaluate(() => document.dispatchEvent(new CustomEvent('alaric-open-settings')))
+  await expectVisibleText(page, '语言')
+  await clickVisibleButton(page, 'English')
+  await expectVisibleText(page, 'Settings')
+  await clickVisibleButton(page, 'Done')
+
+  step('open terminal panel')
+  await page.keyboard.press('Control+J')
+  await expectVisibleText(page, 'Terminal')
+  await page.locator('.xterm').first().waitFor({ state: 'visible', timeout: 10000 })
+
+  step('open workspace file and editor')
+  await clickVisibleButton(page, 'Workspace')
+  await expectVisibleText(page, 'README.md')
+  await page.getByRole('button', { name: /README\.md/ }).click({ timeout: 10000 })
+  await expectVisibleText(page, 'smoke workspace readme')
+  await page.locator('.monaco-editor').first().waitFor({ state: 'visible', timeout: 15000 })
 }
 
 async function assertRunDetails(page) {
