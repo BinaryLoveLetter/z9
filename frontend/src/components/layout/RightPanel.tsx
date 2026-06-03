@@ -2,9 +2,11 @@ import { useWorkspaceStore } from '../../store/workspaceStore'
 import { api } from '../../services/api'
 import { useWorkspaceSave } from '../../hooks/useWorkspaceSave'
 import TabBar from '../editor/TabBar'
-import MonacoEditor from '../editor/MonacoEditor'
-import { useCallback } from 'react'
+import type { MonacoEditorProps } from '../editor/MonacoEditor'
+import { lazy, memo, Suspense, useCallback } from 'react'
 import { useTranslation } from '../../i18n'
+
+const MonacoEditor = lazy(() => import('../editor/MonacoEditor'))
 
 export default function RightPanel() {
   const { t } = useTranslation()
@@ -31,7 +33,7 @@ export default function RightPanel() {
       <TabBar />
       {hasOpenTabs && activeTab ? (
         <div className="flex-1 flex flex-col min-h-0">
-          <MonacoEditor
+          <LazyEditorFrame
             value={activeContent}
             filename={activeTab}
             height="100%"
@@ -52,5 +54,32 @@ export default function RightPanel() {
         </div>
       )}
     </aside>
+  )
+}
+
+const LazyEditorFrame = memo(function LazyEditorFrame(props: MonacoEditorProps) {
+  return (
+    <Suspense fallback={<EditorLoadingFallback height={props.height} />}>
+      <MonacoEditor {...props} />
+    </Suspense>
+  )
+})
+
+function EditorLoadingFallback({ height }: { height?: string }) {
+  return (
+    <textarea
+      readOnly
+      className="w-full resize-none p-3 text-xs font-mono outline-none rounded"
+      style={{
+        height: height || '100%',
+        background: 'var(--bg)',
+        color: 'var(--text2)',
+        border: '1px solid var(--border)',
+        borderRadius: 'var(--radius)',
+        fontFamily: 'var(--font-mono), Consolas, Courier New, monospace',
+        lineHeight: 1.6,
+      }}
+      value="Loading editor"
+    />
   )
 }

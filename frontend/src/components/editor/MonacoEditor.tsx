@@ -4,7 +4,7 @@ import type { WorkspaceTabMetadata } from '../../store/workspaceStore'
 
 const LIGHTWEIGHT_EDITOR_SIZE_LIMIT = 120 * 1024
 
-interface MonacoEditorProps {
+export interface MonacoEditorProps {
   value: string
   onChange?: (value: string) => void
   language?: string

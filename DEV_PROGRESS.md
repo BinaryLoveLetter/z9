@@ -7673,6 +7673,23 @@
 - 下一阶段建议进入“任务上下文记忆使用效果”小闭环：让系统在连续任务中稳定复用上轮失败项、验证命令、工作区路径和最近结论，减少重复分析并提升下一轮执行质量。
 #### Secret handling
 - 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；新增逻辑只处理验证项 ID、标题、命令和脱敏摘要。
+### 2026-06-03 - 前端加载性能专项：MonacoEditor 入口懒加载
+#### Completed
+- `RightContext` 和 `RightPanel` 的编辑器入口改为 `React.lazy + Suspense`，非编辑器路径不再静态导入 `MonacoEditor`。
+- 移除 `WorkspaceTab` 首次加载时的无条件 Monaco 预热，浏览 workspace tree 不再主动触发 Monaco 加载。
+- `MonacoEditorProps` 显式导出，供 lazy 边界保持类型约束。
+- 构建输出新增独立 `MonacoEditor` chunk（约 4.8 KB），主 `index` chunk 从约 464.5 KB 降到约 460.7 KB；`vendor-monaco` 仍作为异步大块保留，后续可继续优化 worker/语言能力加载策略。
+#### Verification
+- `npm run lint`
+- `npm run build`
+- `npm run test -- MonacoEditor.test.ts language.test.ts`
+#### Current position
+- 前端加载性能专项第二步完成：Monaco editor 组件入口已延后到实际打开编辑器时加载。
+- 当前没有本轮已规划但未完成的前端代码任务。
+- 下一步建议处理 Markdown/代码高亮懒加载；作用是让聊天首屏不再同步拉取 `react-markdown` 与 `rehype-highlight` 相关大块。
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；改动只涉及前端 lazy 边界、导入路径和进度记录。
+
 ### 2026-06-03 - 前端加载性能专项：构建体积基线与语言检测解耦
 #### Completed
 - 梳理当前 Vite 构建体积基线：`vendor-monaco` 约 4.18 MB，`ts.worker` 约 6.9 MB，`css/html/json/editor worker`、`vendor-ui` 和 `vendor-markdown` 仍是主要大块来源。

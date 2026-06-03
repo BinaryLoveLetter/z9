@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useMemo, useState } from 'react'
+import { lazy, memo, Suspense, useCallback, useEffect, useMemo, useState } from 'react'
 import { useSettingsStore } from '../../store/settingsStore'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { useWorkspaceSave } from '../../hooks/useWorkspaceSave'
@@ -21,12 +21,13 @@ import TranscriptTab from '../inspector/TranscriptTab'
 import AutomationTab from '../inspector/AutomationTab'
 import VaultTab from '../inspector/VaultTab'
 import EnvironmentTab from '../inspector/EnvironmentTab'
-import MonacoEditor, { loadMonaco } from '../editor/MonacoEditor'
+import type { MonacoEditorProps } from '../editor/MonacoEditor'
 import TabBar from '../editor/TabBar'
 import { useTranslation } from '../../i18n'
 import { formatShortcut, useShortcutConfig } from '../../utils/shortcuts'
 
 const CONTENT_TABS = ['workspace','changes','goal','review','diagnostics','commands','events','agents','memory','mcp','chronicle','cost','snippets','transcript','automation','vault','environment','status']
+const MonacoEditor = lazy(() => import('../editor/MonacoEditor'))
 
 function RightContext() {
   const { t } = useTranslation()
@@ -58,13 +59,6 @@ function RightContext() {
     return () => document.removeEventListener('alaric-open-editor', openEditor)
   }, [])
 
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      void loadMonaco(8000).catch(() => {})
-    }, 250)
-    return () => window.clearTimeout(timer)
-  }, [])
-
   const doSend = useCallback(() => document.dispatchEvent(new CustomEvent('alaric-send-message')), [])
   const saveFile = useWorkspaceSave()
   const handleEditorChange = useCallback((content: string) => {
@@ -77,7 +71,7 @@ function RightContext() {
         <div className="flex-1 flex flex-col min-h-0">
           <TabBar />
           {hasOpenTabs && wsActiveTab ? (
-            <div className="flex-1"><MonacoEditor value={activeWorkspaceTab?.content || ''} filename={wsActiveTab} height="100%" onChange={handleEditorChange} onSend={doSend} onSave={saveFile} diagnostics={diagnostics} metadata={activeWorkspaceTab?.metadata} /></div>
+            <LazyEditorFrame value={activeWorkspaceTab?.content || ''} filename={wsActiveTab} height="100%" onChange={handleEditorChange} onSend={doSend} onSave={saveFile} diagnostics={diagnostics} metadata={activeWorkspaceTab?.metadata} />
           ) : (
             <div className="flex-1 flex items-center justify-center text-xs" style={{ color: 'var(--text2)' }}>{t('context.openFilePrompt')}</div>
           )}
@@ -139,6 +133,35 @@ function RightContext() {
       </div>
       <div className="flex-1 overflow-y-auto flex flex-col min-h-0">{renderContent(activeTab)}</div>
     </aside>
+  )
+}
+
+const LazyEditorFrame = memo(function LazyEditorFrame(props: MonacoEditorProps) {
+  return (
+    <div className="flex-1">
+      <Suspense fallback={<EditorLoadingFallback height={props.height} />}>
+        <MonacoEditor {...props} />
+      </Suspense>
+    </div>
+  )
+})
+
+function EditorLoadingFallback({ height }: { height?: string }) {
+  return (
+    <textarea
+      readOnly
+      className="w-full resize-none p-3 text-xs font-mono outline-none rounded"
+      style={{
+        height: height || '100%',
+        background: 'var(--bg)',
+        color: 'var(--text2)',
+        border: '1px solid var(--border)',
+        borderRadius: 'var(--radius)',
+        fontFamily: 'var(--font-mono), Consolas, Courier New, monospace',
+        lineHeight: 1.6,
+      }}
+      value="Loading editor"
+    />
   )
 }
 
