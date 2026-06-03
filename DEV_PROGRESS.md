@@ -7673,6 +7673,21 @@
 - 下一阶段建议进入“任务上下文记忆使用效果”小闭环：让系统在连续任务中稳定复用上轮失败项、验证命令、工作区路径和最近结论，减少重复分析并提升下一轮执行质量。
 #### Secret handling
 - 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；新增逻辑只处理验证项 ID、标题、命令和脱敏摘要。
+### 2026-06-03 - 前端加载性能专项：CommandsTab 静态依赖解耦
+#### Completed
+- 将自定义命令读写逻辑从 `CommandsTab` 抽到 `utils/customCommands.ts`，聊天输入补全不再静态导入 `CommandsTab` UI 文件。
+- `CommandsTab` 和 `useComposerAutocomplete` 统一复用新的纯工具，保持自定义 slash command 行为不变。
+- 构建中的 `INEFFECTIVE_DYNAMIC_IMPORT` 警告消失，`CommandsTab` 成为独立异步 chunk；主 `index` chunk 从约 134.2 KB 降到约 128.3 KB。
+#### Verification
+- `npm run lint`
+- `npm run build`
+#### Current position
+- 前端加载性能专项第六步完成：RightContext 的 Commands tab 动态导入已真正生效。
+- 当前没有本轮已规划但未完成的前端代码任务。
+- 下一步建议评估旧 `Inspector.tsx` 路径是否仍需要保留或同步懒加载；作用是避免未来切回旧布局时重新引入大量静态 inspector 面板。
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；改动只涉及前端自定义命令工具、导入路径和进度记录。
+
 ### 2026-06-03 - 前端加载性能专项：RightContext Inspector 面板懒加载
 #### Completed
 - `RightContext` 的 workspace、changes、goal、review、diagnostics、commands、events、agents、memory、mcp、chronicle、cost、snippets、transcript、automation、vault、environment、status 等 inspector tab 改为 `React.lazy`。

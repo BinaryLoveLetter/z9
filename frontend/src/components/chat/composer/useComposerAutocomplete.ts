@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type ChangeEvent, type KeyboardEvent, type RefObject } from 'react'
 import { useChatStore } from '../../../store/chatStore'
-import { getCustomCommands } from '../../inspector/CommandsTab'
+import { getCustomCommands } from '../../../utils/customCommands'
 import {
   buildCustomCommands,
   builtinFrontendCommands,

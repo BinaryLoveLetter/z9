@@ -2,10 +2,8 @@ import { useState, useEffect } from 'react'
 import { Terminal, Search, Zap, GitBranch, Code, Settings, Plus, Trash2, Star } from 'lucide-react'
 import { api } from '../../services/api'
 import Skeleton from '../common/Skeleton'
-import { readJSONArray, writeJSON } from '../../utils/storage'
+import { getCustomCommands, saveCustomCommands, type CustomCommand } from '../../utils/customCommands'
 import { useTranslation, type TranslationKey } from '../../i18n'
-
-interface CustomCommand { name: string; description: string; prompt: string }
 
 interface CommandInfo {
   name: string
@@ -39,21 +37,13 @@ const categoryIcons: Record<string, typeof Terminal> = {
   system: Settings,
 }
 
-function loadCustom(): CustomCommand[] {
-  return readJSONArray<CustomCommand>('alaric-custom-commands')
-}
-function saveCustom(cmds: CustomCommand[]) { writeJSON('alaric-custom-commands', cmds) }
-
-// Export for use in InputArea slash autocomplete
-export function getCustomCommands(): CustomCommand[] { return loadCustom() }
-
 export default function CommandsTab() {
   const { t } = useTranslation()
   const [commands, setCommands] = useState<CommandInfo[]>([])
   const [loading, setLoading] = useState(false)
   const [search, setSearch] = useState('')
   const [filterType, setFilterType] = useState('')
-  const [customCmds, setCustomCmds] = useState<CustomCommand[]>(loadCustom)
+  const [customCmds, setCustomCmds] = useState<CustomCommand[]>(getCustomCommands)
   const [adding, setAdding] = useState(false)
   const [newName, setNewName] = useState('')
   const [newDesc, setNewDesc] = useState('')
@@ -186,7 +176,7 @@ export default function CommandsTab() {
               <button onClick={() => {
                 if (!newName || !newPrompt) return
                 const updated = [{ name: newName, description: newDesc, prompt: newPrompt }, ...customCmds]
-                setCustomCmds(updated); saveCustom(updated)
+                setCustomCmds(updated); saveCustomCommands(updated)
                 setNewName(''); setNewDesc(''); setNewPrompt(''); setAdding(false)
               }}
                 className="px-3 py-1 rounded text-xs font-medium" style={{ background: 'var(--accent)', color: '#fff' }}>{t('commands.save')}</button>
@@ -202,7 +192,7 @@ export default function CommandsTab() {
               <span className="flex-1 truncate" style={{ color: 'var(--text2)' }}>{cmd.description}</span>
               <button onClick={() => {
                 const updated = customCmds.filter((c) => c.name !== cmd.name)
-                setCustomCmds(updated); saveCustom(updated)
+                setCustomCmds(updated); saveCustomCommands(updated)
               }} className="p-0.5 rounded shrink-0" style={{ color: 'var(--red)' }}>
                 <Trash2 size={10} />
               </button>
