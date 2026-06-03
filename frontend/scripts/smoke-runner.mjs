@@ -616,7 +616,7 @@ async function runInteractionPerformanceViewport(browser, viewport) {
       })
     }
     await measure(metrics, viewport.name, 'select-session', 3000, async () => {
-      await page.getByRole('button', { name: 'P3-22A Smoke Fixture' }).click({ timeout: 10000 })
+      await clickVisibleButton(page, 'P3-22A Smoke Fixture')
       await expectVisibleText(page, 'smoke final report')
     })
     await measure(metrics, viewport.name, 'open-workspace-panel', 3000, async () => {
@@ -808,7 +808,7 @@ async function runSkeletonSmoke() {
     if (SCENARIO !== 'session-restore') {
       step('click smoke session')
       const sessionTitle = SCENARIO === 'task-lifecycle' ? 'Task Lifecycle Smoke' : SCENARIO === 'report-understandability' ? 'Report Understand Smoke' : 'P3-22A Smoke Fixture'
-      await page.getByRole('button', { name: sessionTitle }).click({ timeout: 10000 })
+      await clickVisibleButton(page, sessionTitle)
     }
 
     step('assert fixture text')

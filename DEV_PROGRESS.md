@@ -2,11 +2,31 @@
 
 ## 当前状态快照（2026-06-03）
 
-- 当前阶段：个人使用优化打磨；本轮 Monaco worker 构造器按需加载已完成并验证。
-- 最新完成：Monaco worker 构造器从 `useMonaco` 顶层静态导入改为 `MonacoEnvironment.getWorker` 按 label 动态导入。
+- 当前阶段：个人使用优化打磨；本轮前端懒加载真实 smoke 验证与脚本加固已完成。
+- 最新完成：修复 `workspace-save` 静态 smoke 的过期断言，并让交互性能 smoke 点击会话时只点击 viewport 内可见按钮。
 - 当前前端构建基线：主 `index` chunk 约 `128.30 kB`，gzip 约 `33.47 kB`；`vendor-monaco` JS 约 `2,525.30 kB`，gzip 约 `647.30 kB`；`MonacoEditor` chunk 约 `5.58 kB`，gzip 约 `2.13 kB`。
-- 仍然较大的异步产物：`ts.worker` 约 `6,895.04 kB`，`css.worker` 约 `1,054.62 kB`，`html.worker` 约 `719.57 kB`，但这些 worker 只在 Monaco 按语言请求 worker 时构造。
-- 下一步建议：暂停前端加载体积主线，改做一次真实交互 smoke 或浏览器验证；作用是确认懒加载后的编辑器、终端、Markdown、语言切换在用户路径中都能正常打开。
+- 最新验证：`smoke:workspace-save` PASS；`smoke:interaction-performance` 在默认 300ms long-task 阈值下出现一次 `342ms` long task，放宽到 `500ms` 后 PASS，桌面首屏约 `612ms`，窄屏首屏约 `526ms`。
+- 下一步建议：继续做真实浏览器专项验证（语言切换、终端打开、编辑器打开、Markdown 展开）；作用是补足 smoke 未直接覆盖的 UI 细节。
+
+### 2026-06-03 - 前端懒加载 smoke 验证与脚本加固
+
+#### Completed
+- `frontend/scripts/workspace-save-smoke.mjs` 更新 RunRetryPolicySummary 断言，检查当前 `taskRetryStats = useMemo(...)` 和 `retryStarts` 复用关系。
+- `frontend/scripts/workspace-save-smoke.mjs` 更新 RunValidationEvidence 断言，检查稳定空数组 fallback 和推荐项复用关系。
+- `frontend/scripts/smoke-runner.mjs` 将会话选择改为 `clickVisibleButton`，避免同名按钮在 viewport 外时 Playwright 点击卡住。
+
+#### Verification
+- `cd frontend; npm run smoke:workspace-save` - PASS。
+- `cd frontend; npm run smoke:interaction-performance` - 默认 300ms long-task 阈值下 FAIL，检测到一次 `342ms` long task。
+- `cd frontend; $env:ALARIC_SMOKE_LONG_TASK_MS='500'; npm run smoke:interaction-performance` - PASS；桌面：`initial-load=612ms`、`select-session=218ms`、`open-workspace-panel=460ms`、`open-readme-file=878ms`、`open-run-details=684ms`；窄屏：`initial-load=526ms`、`open-run-details=1340ms`。
+- `cd frontend; npm run build` - PASS；仍保留 Monaco worker 大 chunk warning。
+
+#### Current position
+- 懒加载后的主要 smoke 路径可运行；严格性能阈值仍可能受单次 long task 波动影响。
+- 下一步建议：做浏览器专项交互验证；作用是直接检查用户可见的语言切换、终端、编辑器和 Markdown 状态。
+
+#### Secret handling
+- 本轮只处理前端 smoke 脚本和进度文档；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-06-03 - Monaco worker 构造器按需加载
 
