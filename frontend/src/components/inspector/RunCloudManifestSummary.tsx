@@ -5,7 +5,11 @@ import {
   statusColor,
   validationLabel,
 } from './runDetailsHelpers'
-import type { CloudRunnerAuditData, CloudRunnerManifestFileData, Translate } from './runDetailsTypes'
+import type { CloudRunnerApprovalPreviewItemData, CloudRunnerAuditData, CloudRunnerManifestFileData, Translate } from './runDetailsTypes'
+
+const EMPTY_MANIFEST_FILES: CloudRunnerManifestFileData[] = []
+const EMPTY_APPROVAL_ITEMS: CloudRunnerApprovalPreviewItemData[] = []
+const EMPTY_STRINGS: string[] = []
 
 export const RunCloudManifestSummary = memo(function RunCloudManifestSummary({ cloudRunner, t }: { cloudRunner?: CloudRunnerAuditData; t: Translate }) {
   const manifest = cloudRunner?.manifest
@@ -23,7 +27,7 @@ export const RunCloudManifestSummary = memo(function RunCloudManifestSummary({ c
     deniedCount: typeof summary?.denied_files === 'number' ? summary.denied_files : manifest?.denied_files?.length,
     totalBytesText: typeof summary?.total_bytes === 'number' ? formatBytes(summary.total_bytes) : '',
   }), [manifest?.allowed_files?.length, manifest?.denied_files?.length, summary?.allowed_files, summary?.denied_files, summary?.total_bytes])
-  const denied = useMemo(() => manifest?.denied_files || [], [manifest?.denied_files])
+  const denied = manifest?.denied_files || EMPTY_MANIFEST_FILES
   const statusMeta = useMemo(() => {
     if (!status) return null
     return {
@@ -31,7 +35,13 @@ export const RunCloudManifestSummary = memo(function RunCloudManifestSummary({ c
       label: manifestStatusLabel(status, t),
     }
   }, [status, t])
-  const approvalItems = useMemo(() => approval?.items || [], [approval?.items])
+  const approvalItems = approval?.items || EMPTY_APPROVAL_ITEMS
+  const visibleApprovalItems = useMemo(() => approvalItems.slice(0, 3).map((item, index) => ({
+    key: item.id || item.status || `approval-${index}`,
+    label: item.id || t('events.approvalItems'),
+    status: item.status || t('status.unknown'),
+    color: statusColor(item.status),
+  })), [approvalItems, t])
   const approvalItemLabels = useMemo(() => approvalItems.map((item) => [item.id, item.risk].filter(Boolean).join(': ')).filter(Boolean), [approvalItems])
   const envelopeTags = useMemo(() => [envelope?.provider, envelope?.endpoint_host, envelope?.workspace_template, envelope?.network_policy].filter(Boolean).slice(0, 4), [envelope?.endpoint_host, envelope?.network_policy, envelope?.provider, envelope?.workspace_template])
 
@@ -130,8 +140,8 @@ export const RunCloudManifestSummary = memo(function RunCloudManifestSummary({ c
           {decision.next_action && (
             <div className="leading-relaxed" style={{ color: 'var(--text2)' }}>{decision.next_action}</div>
           )}
-          <DecisionList label={t('events.blockedReasons')} items={decision.reasons || []} color="var(--orange)" />
-          <DecisionList label={t('events.requiredActions')} items={decision.required_actions || []} color="var(--text2)" />
+          <DecisionList label={t('events.blockedReasons')} items={decision.reasons || EMPTY_STRINGS} color="var(--orange)" />
+          <DecisionList label={t('events.requiredActions')} items={decision.required_actions || EMPTY_STRINGS} color="var(--text2)" />
         </div>
       )}
       {readiness?.status && (
@@ -146,8 +156,8 @@ export const RunCloudManifestSummary = memo(function RunCloudManifestSummary({ c
           {readiness.next_action && (
             <div className="leading-relaxed" style={{ color: 'var(--text2)' }}>{readiness.next_action}</div>
           )}
-          <DecisionList label={t('events.blockedReasons')} items={readiness.blocked_reasons || []} color="var(--orange)" />
-          <DecisionList label={t('events.approvalRequired')} items={readiness.approval_required || []} color="var(--text2)" />
+          <DecisionList label={t('events.blockedReasons')} items={readiness.blocked_reasons || EMPTY_STRINGS} color="var(--orange)" />
+          <DecisionList label={t('events.approvalRequired')} items={readiness.approval_required || EMPTY_STRINGS} color="var(--text2)" />
         </div>
       )}
       {approval?.status && (
@@ -162,16 +172,16 @@ export const RunCloudManifestSummary = memo(function RunCloudManifestSummary({ c
                 {t('events.previewOnly')}: {approval.preview_only ? t('common.yes') : t('common.no')}
               </span>
             )}
-            {approvalItems.slice(0, 3).map((item) => (
-              <span key={item.id || item.status} className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg)', color: statusColor(item.status) }}>
-                {item.id || t('events.approvalItems')}: {item.status || t('status.unknown')}
+            {visibleApprovalItems.map((item) => (
+              <span key={item.key} className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg)', color: item.color }}>
+                {item.label}: {item.status}
               </span>
             ))}
           </div>
           {approval.next_action && (
             <div className="leading-relaxed" style={{ color: 'var(--text2)' }}>{approval.next_action}</div>
           )}
-          <DecisionList label={t('events.blockedReasons')} items={approval.blocked_reasons || []} color="var(--orange)" />
+          <DecisionList label={t('events.blockedReasons')} items={approval.blocked_reasons || EMPTY_STRINGS} color="var(--orange)" />
           <DecisionList label={t('events.approvalItems')} items={approvalItemLabels} color="var(--text2)" />
         </div>
       )}
@@ -201,7 +211,7 @@ export const RunCloudManifestSummary = memo(function RunCloudManifestSummary({ c
           {envelope.next_action && (
             <div className="leading-relaxed" style={{ color: 'var(--text2)' }}>{envelope.next_action}</div>
           )}
-          <DecisionList label={t('events.blockedReasons')} items={envelope.blocked_reasons || []} color="var(--orange)" />
+          <DecisionList label={t('events.blockedReasons')} items={envelope.blocked_reasons || EMPTY_STRINGS} color="var(--orange)" />
         </div>
       )}
       {summary?.next_action && (

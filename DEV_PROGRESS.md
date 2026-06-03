@@ -7673,6 +7673,21 @@
 - 下一阶段建议进入“任务上下文记忆使用效果”小闭环：让系统在连续任务中稳定复用上轮失败项、验证命令、工作区路径和最近结论，减少重复分析并提升下一轮执行质量。
 #### Secret handling
 - 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；新增逻辑只处理验证项 ID、标题、命令和脱敏摘要。
+### 2026-06-03 - 前端性能优化：云端清单列表默认值稳定化
+#### Completed
+- `RunCloudManifestSummary` 为 denied manifest files、approval preview items 和通用字符串列表增加稳定空数组引用，避免缺省 `[]` 在展开态造成 memo 失效。
+- approval preview 的可见项提前派生成轻量行模型，避免渲染时重复拼接标签和状态颜色。
+- 决策、readiness、approval、request envelope 的列表组件统一复用稳定空数组，降低云端清单字段缺失时的 props 抖动。
+#### Verification
+- `npm run lint`
+- `npm run build`
+#### Current position
+- 前端 Run Details 展开态性能优化继续推进中；本轮完成了云端清单摘要的列表默认值稳定化和 approval 行模型派生。
+- 当前没有本轮已规划但未完成的前端代码任务。
+- 下一步建议转向 `RunRetryPolicySummary` 或 `RunDeliverySummary` 的小型 chip/list 派生复查；作用是收尾 Run Details 展开态剩余轻量重复计算。
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；改动只涉及前端展示派生逻辑和进度记录。
+
 ### 2026-06-03 - 前端性能优化：RunEvidenceTabs 非当前 tab 派生延后
 #### Completed
 - `RunEvidenceTabs` 现在只在当前选中的 timeline/files/diff tab 中派生可见列表，避免展开 Run Details 时为非当前 tab 提前做 slice 和行数据准备。
