@@ -1,9 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import CssWorker from 'monaco-editor/esm/vs/language/css/css.worker?worker'
-import EditorWorker from 'monaco-editor/esm/vs/editor/editor.worker?worker'
-import HtmlWorker from 'monaco-editor/esm/vs/language/html/html.worker?worker'
-import JsonWorker from 'monaco-editor/esm/vs/language/json/json.worker?worker'
-import TsWorker from 'monaco-editor/esm/vs/language/typescript/ts.worker?worker'
 import { detectLang } from '../utils/language'
 
 declare global {
@@ -25,16 +20,10 @@ function loadMonaco(): Promise<void> {
   if (window.monacoReady) return window.monacoReady
 
   const global = globalThis as typeof globalThis & {
-    MonacoEnvironment?: { getWorker: (_: string, label: string) => Worker }
+    MonacoEnvironment?: { getWorker: (_: string, label: string) => Promise<Worker> }
   }
   global.MonacoEnvironment = {
-    getWorker: (_: string, label: string) => {
-      if (label === 'json') return new JsonWorker()
-      if (label === 'css' || label === 'scss' || label === 'less') return new CssWorker()
-      if (label === 'html' || label === 'handlebars' || label === 'razor') return new HtmlWorker()
-      if (label === 'typescript' || label === 'javascript') return new TsWorker()
-      return new EditorWorker()
-    },
+    getWorker: (_: string, label: string) => loadMonacoWorker(label),
   }
 
   window.monacoReady = import('monaco-editor/esm/vs/editor/editor.api.js').then((monaco) => {
@@ -42,6 +31,27 @@ function loadMonaco(): Promise<void> {
     window.resolveMonaco?.()
   })
   return window.monacoReady
+}
+
+async function loadMonacoWorker(label: string): Promise<Worker> {
+  if (label === 'json') {
+    const { default: JsonWorker } = await import('monaco-editor/esm/vs/language/json/json.worker?worker')
+    return new JsonWorker()
+  }
+  if (label === 'css' || label === 'scss' || label === 'less') {
+    const { default: CssWorker } = await import('monaco-editor/esm/vs/language/css/css.worker?worker')
+    return new CssWorker()
+  }
+  if (label === 'html' || label === 'handlebars' || label === 'razor') {
+    const { default: HtmlWorker } = await import('monaco-editor/esm/vs/language/html/html.worker?worker')
+    return new HtmlWorker()
+  }
+  if (label === 'typescript' || label === 'javascript') {
+    const { default: TsWorker } = await import('monaco-editor/esm/vs/language/typescript/ts.worker?worker')
+    return new TsWorker()
+  }
+  const { default: EditorWorker } = await import('monaco-editor/esm/vs/editor/editor.worker?worker')
+  return new EditorWorker()
 }
 
 export interface UseMonacoOptions {

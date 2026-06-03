@@ -2,11 +2,31 @@
 
 ## 当前状态快照（2026-06-03）
 
-- 当前阶段：个人使用优化打磨；本轮 Monaco editor API 入口瘦身已完成并验证。
-- 最新完成：Monaco 动态加载入口从完整 `monaco-editor` 包入口改为更窄的 `editor.api.js`，并同步 DiffView 全局类型声明。
-- 当前前端构建基线：主 `index` chunk 约 `128.41 kB`，gzip 约 `33.51 kB`；`vendor-monaco` JS 从约 `4,184.19 kB` 降到约 `2,525.16 kB`，gzip 从约 `1,069.84 kB` 降到约 `647.14 kB`；`vendor-monaco` CSS 从约 `145.98 kB` 降到约 `74.44 kB`。
-- 仍然较大的异步块：Monaco workers 仍然很大，尤其 `ts.worker` 约 `6,895.04 kB`；`vendor-terminal` 约 `340.41 kB`，但只随终端路径加载；`vendor-markdown` 约 `282.00 kB`，但只随 Markdown 渲染路径加载。
-- 下一步建议：检查 Monaco worker 使用策略，尤其 TypeScript/JavaScript worker 是否能按文件类型延后或降级；作用是继续压缩打开非 TS/JS 文件时的编辑器成本。
+- 当前阶段：个人使用优化打磨；本轮 Monaco worker 构造器按需加载已完成并验证。
+- 最新完成：Monaco worker 构造器从 `useMonaco` 顶层静态导入改为 `MonacoEnvironment.getWorker` 按 label 动态导入。
+- 当前前端构建基线：主 `index` chunk 约 `128.30 kB`，gzip 约 `33.47 kB`；`vendor-monaco` JS 约 `2,525.30 kB`，gzip 约 `647.30 kB`；`MonacoEditor` chunk 约 `5.58 kB`，gzip 约 `2.13 kB`。
+- 仍然较大的异步产物：`ts.worker` 约 `6,895.04 kB`，`css.worker` 约 `1,054.62 kB`，`html.worker` 约 `719.57 kB`，但这些 worker 只在 Monaco 按语言请求 worker 时构造。
+- 下一步建议：暂停前端加载体积主线，改做一次真实交互 smoke 或浏览器验证；作用是确认懒加载后的编辑器、终端、Markdown、语言切换在用户路径中都能正常打开。
+
+### 2026-06-03 - Monaco worker 构造器按需加载
+
+#### Completed
+- `frontend/src/hooks/useMonaco.ts` 移除 css/editor/html/json/ts worker 顶层静态导入。
+- `MonacoEnvironment.getWorker` 改为返回 `Promise<Worker>`，按 Monaco 传入的 language label 动态导入对应 worker 构造器。
+- 保留 json/css/html/typescript/javascript/editor fallback 的现有路由规则。
+- 构建产物确认 `MonacoEditor` chunk 内只保留按 label 分支的动态导入逻辑，worker 构造器不再作为组件模块顶层依赖。
+
+#### Verification
+- `cd frontend; npm run test -- MonacoEditor.test.ts language.test.ts` - PASS，2 files / 6 tests。
+- `cd frontend; npm run lint` - PASS。
+- `cd frontend; npm run build` - PASS；仍保留 Monaco worker 大 chunk warning。
+
+#### Current position
+- Monaco editor API 运行时已瘦身，worker 构造器加载边界也已收敛；剩余大 worker 文件属于 Monaco 语言能力本身，继续压缩需要浏览器行为验证配合。
+- 下一步建议：跑编辑器/终端/Markdown/语言切换相关 smoke；作用是用真实交互覆盖前几轮懒加载改动。
+
+#### Secret handling
+- 本轮只处理前端 Monaco worker 加载边界和进度文档；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-06-03 - Monaco editor API 入口瘦身
 
