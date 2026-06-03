@@ -1,4 +1,4 @@
-import { detectLang } from '../editor/MonacoEditor'
+import { detectLang } from '../../utils/language'
 import { api } from '../../services/api'
 import { useChatStore } from '../../store/chatStore'
 import { useSettingsStore } from '../../store/settingsStore'

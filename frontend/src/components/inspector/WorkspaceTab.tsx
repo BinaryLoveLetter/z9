@@ -2,7 +2,8 @@ import { useState, useEffect } from 'react'
 import { api } from '../../services/api'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { useTranslation } from '../../i18n'
-import { detectLang, loadMonaco } from '../editor/MonacoEditor'
+import { loadMonaco } from '../editor/MonacoEditor'
+import { detectLang } from '../../utils/language'
 import FileTree, { type FileTreeEntry } from '../common/FileTree'
 
 interface Entry { name: string; path: string; is_dir?: boolean; type?: string; children?: Entry[]; size?: number; truncated?: boolean }

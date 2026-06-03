@@ -1,4 +1,5 @@
-import { useMonaco, detectLang, loadMonacoWithTimeout as loadMonaco } from '../../hooks/useMonaco'
+import { useMonaco, loadMonacoWithTimeout as loadMonaco } from '../../hooks/useMonaco'
+import { detectLang } from '../../utils/language'
 import type { WorkspaceTabMetadata } from '../../store/workspaceStore'
 
 const LIGHTWEIGHT_EDITOR_SIZE_LIMIT = 120 * 1024

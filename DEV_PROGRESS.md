@@ -7673,6 +7673,23 @@
 - 下一阶段建议进入“任务上下文记忆使用效果”小闭环：让系统在连续任务中稳定复用上轮失败项、验证命令、工作区路径和最近结论，减少重复分析并提升下一轮执行质量。
 #### Secret handling
 - 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；新增逻辑只处理验证项 ID、标题、命令和脱敏摘要。
+### 2026-06-03 - 前端加载性能专项：构建体积基线与语言检测解耦
+#### Completed
+- 梳理当前 Vite 构建体积基线：`vendor-monaco` 约 4.18 MB，`ts.worker` 约 6.9 MB，`css/html/json/editor worker`、`vendor-ui` 和 `vendor-markdown` 仍是主要大块来源。
+- 确认首个明确导入链问题：`commandCenterActions` 和 `WorkspaceTab` 为了 `detectLang` 间接导入 `MonacoEditor`，而 `MonacoEditor -> useMonaco` 顶层引入 Monaco workers。
+- 新增 `utils/language.ts`，将 `detectLang` 拆成纯工具；`commandCenterActions` 与 `WorkspaceTab` 改为直接使用纯工具，切断无关路径对 Monaco 入口的误依赖。
+- 保留现有 `WorkspaceTab` 的 Monaco 预热行为不变，避免本轮同时改变加载策略和用户体验。
+#### Verification
+- `npm run test -- language.test.ts MonacoEditor.test.ts`
+- `npm run lint`
+- `npm run build`
+#### Current position
+- 前端加载性能与构建体积专项已启动；本轮完成基线确认和第一处低风险导入链解耦。
+- 当前没有本轮已规划但未完成的前端代码任务。
+- 下一步建议推进 `MonacoEditor` 入口懒加载；作用是让右侧面板非编辑器路径不再同步加载 Monaco editor 组件与 worker 入口。
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；改动只涉及前端语言检测工具、导入路径、测试和进度记录。
+
 ### 2026-06-03 - 前端性能优化：Retry Policy 摘要依赖收敛
 #### Completed
 - `RunRetryPolicySummary` 将 taskEvents 中最新 retry policy 查找和 retry 次数统计合并为一次反向遍历。
