@@ -1,5 +1,43 @@
 # Alaric - 开发进度
 
+## 当前状态快照（2026-06-03）
+
+- 当前阶段：个人使用优化打磨；本轮前端加载性能拆包阶段已完成并验证。
+- 最新完成：语言识别从 Monaco 依赖中拆出，Monaco 编辑器、Markdown 渲染器、TerminalPanel、右侧检查器 tabs、旧版 Inspector tabs 均改为按需加载；CommandsTab 与 composer 自动补全解耦。
+- 当前前端构建基线：主 `index` chunk 约 `128.30 kB`，gzip 约 `33.48 kB`；已不再出现 `INEFFECTIVE_DYNAMIC_IMPORT` 警告。
+- 仍然较大的异步块：`vendor-monaco` 约 `4,184.19 kB`，gzip 约 `1,069.84 kB`；`vendor-ui` 约 `364.57 kB`，gzip 约 `94.72 kB`；`vendor-markdown` 约 `282.00 kB`，gzip 约 `87.73 kB`；`i18n` 约 `108.26 kB`，gzip 约 `34.32 kB`。
+- 下一步建议：优先检查 `i18n` 字典是否可以按语言懒加载；作用是继续压缩初始加载路径，并且风险低于深度调整 Monaco worker 或全局替换图标导入。
+
+### 2026-06-03 - 前端加载性能拆包阶段总结
+
+#### Completed
+- 新增独立语言识别工具，避免 composer 和工作区预览路径静态引入 Monaco。
+- `MonacoEditor` 改为在文件编辑需要时懒加载，移除工作区 tab 的无条件 Monaco preload。
+- `MarkdownRenderer` 改为消息需要 Markdown 渲染时懒加载，避免普通消息列表首屏拉入 Markdown 解析链路。
+- `TerminalPanel` 改为终端面板可见时才加载，减少默认首屏模块数量。
+- `RightContext` 和旧版 `Inspector` 的检查器 tab 改为按需加载，显著降低主入口 chunk。
+- 新增 `utils/customCommands.ts`，让 composer 自动补全只依赖命令数据，不再静态拉入 `CommandsTab`。
+- 主 `index` chunk 从约 `454.7 kB` 降至约 `128.3 kB`，并清除动态导入无效警告。
+
+#### Verification
+- `cd frontend; npm run lint` - PASS。
+- `cd frontend; npm run build` - PASS；仍保留 Monaco 和部分 vendor chunk size warning，但相关重块已在异步路径中。
+- `cd frontend; npm run test -- language.test.ts MonacoEditor.test.ts` - PASS。
+- `cd frontend; npm run test -- settingsStore.test.ts` - PASS。
+
+#### Remaining bottlenecks
+- `vendor-monaco` 与 Monaco workers 仍然很大，但已不在主入口首屏路径；后续若继续处理，应单独评估 worker/language 策略。
+- `vendor-ui` 仍约 `364.57 kB`，主要可能来自图标库和终端相关依赖；需要先做依赖归因再决定是否替换导入方式。
+- `vendor-markdown` 仍约 `282.00 kB`，但已经变成按需加载，优先级低于首屏同步块。
+- `i18n` 约 `108.26 kB`，看起来适合作为下一轮低风险优化入口。
+
+#### Current position
+- 本轮前端加载性能阶段已完成：主入口体积已降到约 `128.3 kB`，后续优化应从剩余同步或近首屏依赖继续收敛。
+- 下一步建议：分析并实现 i18n 语言包懒加载；作用是减少默认首屏下载和解析的字典体积，同时保持用户个人使用场景下的行为稳定。
+
+#### Secret handling
+- 本轮只处理前端性能代码路径和进度文档；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ## 当前状态
 
 - 当前日期：2026-06-03。
