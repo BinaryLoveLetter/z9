@@ -96,12 +96,11 @@ func (h *prHandler) Handle(ctx context.Context, args []string, sessionCtx Comman
 func runGitCmd(workingDir string, args ...string) string {
 	cmd := exec.Command("git", args...)
 	cmd.Dir = workingDir
-	var stdout bytes.Buffer
+	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout
-	cmd.Stderr = nil
+	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {
 		return ""
 	}
 	return stdout.String()
-
 }

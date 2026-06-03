@@ -12,6 +12,7 @@ import (
 	"sync"
 
 	"github.com/alaric-ai/alaric/internal/safego"
+	"github.com/alaric-ai/alaric/internal/vault"
 )
 
 // ============================================================================
@@ -155,10 +156,10 @@ func (c *Client) initialize(ctx context.Context, rootPath string) error {
 // ============================================================================
 
 type jsonRPCRequest struct {
-	JSONRPC string      `json:"jsonrpc"`
-	ID      int         `json:"id"`
-	Method  string      `json:"method"`
-	Params  any         `json:"params,omitempty"`
+	JSONRPC string `json:"jsonrpc"`
+	ID      int    `json:"id"`
+	Method  string `json:"method"`
+	Params  any    `json:"params,omitempty"`
 }
 
 type jsonRPCResponse struct {
@@ -287,7 +288,7 @@ func (c *Client) failPending(err error) {
 	c.mu.Unlock()
 	for _, ch := range pending {
 		ch <- jsonRPCResponse{
-			Error: &jsonRPCError{Code: -32000, Message: err.Error()},
+			Error: &jsonRPCError{Code: -32000, Message: vault.ScrubSecrets(err.Error())},
 		}
 	}
 }

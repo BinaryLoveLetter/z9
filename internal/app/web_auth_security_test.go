@@ -2,6 +2,7 @@ package app
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -387,7 +388,7 @@ func TestSecurityHeadersUseStrictDefaultCSP(t *testing.T) {
 }
 
 func TestRateLimitRequestsRejectsExcessAPIRequests(t *testing.T) {
-	handler := rateLimitRequests(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	handler := rateLimitRequests(context.Background(), http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	for i := 0; i < webRateLimitMaxBurst; i++ {

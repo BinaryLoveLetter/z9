@@ -4,6 +4,8 @@ import (
 	"context"
 	"strings"
 	"time"
+
+	"github.com/alaric-ai/alaric/internal/vault"
 )
 
 // CloudStubRunner is an explicit non-executing placeholder for future cloud runners.
@@ -50,7 +52,7 @@ func (r *CloudStubRunner) Prepare(ctx context.Context, spec Spec) (Prepared, err
 		prepared.RunID = "cloud-unavailable"
 	}
 	err := r.unavailable()
-	r.emit(ctx, Event{Type: EventFailed, RunID: prepared.RunID, Message: err.Error(), Data: map[string]any{
+	r.emit(ctx, Event{Type: EventFailed, RunID: prepared.RunID, Message: vault.ScrubSecrets(err.Error()), Data: map[string]any{
 		"reason": string(r.Reason),
 		"detail": r.Detail,
 	}})
@@ -62,11 +64,11 @@ func (r *CloudStubRunner) Run(ctx context.Context, prepared Prepared, spec Spec)
 	artifact := Artifact{
 		RunID:        prepared.RunID,
 		Status:       StatusSkipped,
-		ErrorMessage: err.Error(),
+		ErrorMessage: vault.ScrubSecrets(err.Error()),
 		StartedAt:    prepared.StartedAt,
 		FinishedAt:   r.now(),
 	}
-	r.emit(ctx, Event{Type: EventFailed, RunID: prepared.RunID, Message: err.Error(), Data: map[string]any{
+	r.emit(ctx, Event{Type: EventFailed, RunID: prepared.RunID, Message: vault.ScrubSecrets(err.Error()), Data: map[string]any{
 		"reason": string(r.Reason),
 		"detail": r.Detail,
 	}})
@@ -82,7 +84,7 @@ func (r *CloudStubRunner) CollectArtifacts(ctx context.Context, prepared Prepare
 	return Artifact{
 		RunID:        prepared.RunID,
 		Status:       StatusSkipped,
-		ErrorMessage: err.Error(),
+		ErrorMessage: vault.ScrubSecrets(err.Error()),
 		StartedAt:    prepared.StartedAt,
 		FinishedAt:   r.now(),
 	}, err

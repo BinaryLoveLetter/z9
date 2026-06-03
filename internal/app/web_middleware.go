@@ -64,10 +64,15 @@ func requestHasAuthCookie(r *http.Request, token string) bool {
 		return false
 	}
 	cookie, err := r.Cookie(webAuthCookieName)
-	if err == nil && subtle.ConstantTimeCompare([]byte(cookie.Value), []byte(token)) == 1 {
-		return true
+	if err != nil {
+		return false
 	}
-	return false
+	// 通过 Session 存储查找：Cookie Value 为随机 Session ID，而非 API Token
+	storedToken, ok := globalAuthSessionStore.lookup(cookie.Value)
+	if !ok {
+		return false
+	}
+	return subtle.ConstantTimeCompare([]byte(storedToken), []byte(token)) == 1
 }
 
 // shouldSetSecureCookie 判断 Cookie 是否应设置 Secure 标志。
@@ -83,10 +88,12 @@ func setAuthCookie(w http.ResponseWriter, r *http.Request, token string) {
 	if token == "" {
 		return
 	}
+	sid := globalAuthSessionStore.create(token)
 	http.SetCookie(w, &http.Cookie{
 		Name:     webAuthCookieName,
-		Value:    token,
+		Value:    sid,
 		Path:     "/api",
+		MaxAge:   86400, // 24 小时，与 Session TTL 同步
 		HttpOnly: true,
 		SameSite: http.SameSiteStrictMode,
 		Secure:   shouldSetSecureCookie(r),
@@ -182,6 +189,9 @@ func (s *webServer) handleAuthLogout(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
 		return
+	}
+	if cookie, err := r.Cookie(webAuthCookieName); err == nil {
+		globalAuthSessionStore.delete(cookie.Value)
 	}
 	clearAuthCookie(w, r)
 	webJSON(w, http.StatusOK, map[string]any{"ok": true})

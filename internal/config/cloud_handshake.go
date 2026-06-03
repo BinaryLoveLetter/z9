@@ -94,11 +94,11 @@ func ProbeCloudRunnerHandshake(ctx context.Context, in CloudRunnerConfig, envPre
 	requestPayload := BuildCloudRunnerHandshakeRequest(cfg, envPresent)
 	body, err := json.Marshal(requestPayload)
 	if err != nil {
-		return handshakeLocalFailure("provider_error", err.Error())
+		return handshakeLocalFailure("provider_error", vault.ScrubSecrets(err.Error()))
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, cfg.Endpoint, bytes.NewReader(body))
 	if err != nil {
-		return handshakeLocalFailure("provider_error", err.Error())
+		return handshakeLocalFailure("provider_error", vault.ScrubSecrets(err.Error()))
 	}
 	req.Header.Set("Content-Type", "application/json")
 	resp, err := client.Do(req)
@@ -106,12 +106,12 @@ func ProbeCloudRunnerHandshake(ctx context.Context, in CloudRunnerConfig, envPre
 		if ctx.Err() != nil {
 			return handshakeLocalFailure("timeout", "cloud runner handshake timed out")
 		}
-		return handshakeLocalFailure("provider_error", err.Error())
+		return handshakeLocalFailure("provider_error", vault.ScrubSecrets(err.Error()))
 	}
 	defer resp.Body.Close()
 	limited, err := io.ReadAll(io.LimitReader(resp.Body, 64*1024))
 	if err != nil {
-		return handshakeLocalFailure("provider_error", err.Error())
+		return handshakeLocalFailure("provider_error", vault.ScrubSecrets(err.Error()))
 	}
 	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden {
 		return handshakeProviderFailure("auth_missing", string(limited))

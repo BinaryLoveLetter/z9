@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/alaric-ai/alaric/internal/safego"
+	"github.com/alaric-ai/alaric/internal/vault"
 )
 
 // ============================================================================
@@ -303,13 +304,13 @@ func (s *Scheduler) finishRun(item ScheduledGoal, err error) {
 	s.running = nil
 	s.lastRunAt = time.Now()
 	if err != nil {
-		s.lastRunErr = err.Error()
+		s.lastRunErr = vault.ScrubSecrets(err.Error())
 	} else {
 		s.lastRunErr = ""
 	}
 	s.mu.Unlock()
 	if err != nil {
-		s.emit(Event{Type: EventGoalFailed, GoalID: item.GoalID, Data: err.Error()})
+		s.emit(Event{Type: EventGoalFailed, GoalID: item.GoalID, Data: vault.ScrubSecrets(err.Error())})
 		return
 	}
 	s.emit(Event{Type: EventGoalCompleted, GoalID: item.GoalID, Data: item})

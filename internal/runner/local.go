@@ -9,6 +9,7 @@ import (
 	"github.com/alaric-ai/alaric/internal/harness"
 	"github.com/alaric-ai/alaric/internal/safego"
 	"github.com/alaric-ai/alaric/internal/types"
+	"github.com/alaric-ai/alaric/internal/vault"
 )
 
 // LocalHarness is the existing local execution shape adapted by LocalRunner.
@@ -80,9 +81,9 @@ func (r *LocalRunner) Run(ctx context.Context, prepared Prepared, spec Spec) (Re
 
 	h, err := r.factory(ctx, spec)
 	if err != nil {
-		artifact := Artifact{RunID: prepared.RunID, Status: StatusFailed, ErrorMessage: err.Error(), StartedAt: startedAt, FinishedAt: r.now()}
+		artifact := Artifact{RunID: prepared.RunID, Status: StatusFailed, ErrorMessage: vault.ScrubSecrets(err.Error()), StartedAt: startedAt, FinishedAt: r.now()}
 		r.storeArtifact(artifact)
-		r.emit(ctx, Event{Type: EventFailed, RunID: prepared.RunID, Message: err.Error()})
+		r.emit(ctx, Event{Type: EventFailed, RunID: prepared.RunID, Message: vault.ScrubSecrets(err.Error())})
 		return Result{RunID: prepared.RunID, Status: StatusFailed, Artifact: artifact}, err
 	}
 	forwardDone := make(chan struct{})
@@ -113,11 +114,11 @@ func (r *LocalRunner) Run(ctx context.Context, prepared Prepared, spec Spec) (Re
 		StartedAt:    startedAt,
 		FinishedAt:   r.now(),
 		Worktree:     prepared.WorkingDir,
-		ErrorMessage: errorString(runErr),
+		ErrorMessage: vault.ScrubSecrets(errorString(runErr)),
 	}
 	r.storeArtifact(artifact)
 	if runErr != nil {
-		r.emit(ctx, Event{Type: EventFailed, RunID: prepared.RunID, Message: runErr.Error()})
+		r.emit(ctx, Event{Type: EventFailed, RunID: prepared.RunID, Message: vault.ScrubSecrets(runErr.Error())})
 		return Result{RunID: prepared.RunID, Status: status, Messages: finalMessages, Artifact: artifact}, runErr
 	}
 	r.emit(ctx, Event{Type: EventCompleted, RunID: prepared.RunID, Message: "local runner completed"})

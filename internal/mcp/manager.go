@@ -13,6 +13,7 @@ import (
 	"github.com/alaric-ai/alaric/internal/schema"
 	"github.com/alaric-ai/alaric/internal/tools"
 	"github.com/alaric-ai/alaric/internal/types"
+	"github.com/alaric-ai/alaric/internal/vault"
 )
 
 // ServerStatus is the safe runtime summary for one configured MCP server.
@@ -112,7 +113,7 @@ func (m *Manager) addServer(ctx context.Context, name string, cfg config.MCPServ
 		ms.status.Command = url
 		httpClient := NewStreamableHTTPClient(name, url, cfg.Headers)
 		if err := httpClient.Connect(ctx); err != nil {
-			ms.status.LastError = err.Error()
+			ms.status.LastError = vault.ScrubSecrets(err.Error())
 			return
 		}
 		ms.client = httpClient
@@ -155,7 +156,7 @@ func (m *Manager) addServer(ctx context.Context, name string, cfg config.MCPServ
 	}
 	client := NewClient(clientCfg)
 	if err := client.Connect(ctx, clientCfg); err != nil {
-		ms.status.LastError = err.Error()
+		ms.status.LastError = vault.ScrubSecrets(err.Error())
 		return
 	}
 	ms.client = client
@@ -317,7 +318,7 @@ func (t *remoteTool) CheckPermissions(input map[string]any, ctx types.ToolContex
 func (t *remoteTool) Execute(ctx context.Context, input map[string]any, toolCtx types.ToolContext) (types.ToolResult, error) {
 	result, err := t.client.CallTool(ctx, t.remote, input)
 	if err != nil {
-		return types.ToolResult{Error: err.Error(), IsError: true, ToolCallID: toolCtx.CallID}, nil
+		return types.ToolResult{Error: vault.ScrubSecrets(err.Error()), IsError: true, ToolCallID: toolCtx.CallID}, nil
 	}
 	var parts []string
 	for _, block := range result.Content {

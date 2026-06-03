@@ -10,6 +10,7 @@ import (
 	"github.com/alaric-ai/alaric/internal/executor"
 	"github.com/alaric-ai/alaric/internal/tools"
 	"github.com/alaric-ai/alaric/internal/types"
+	"github.com/alaric-ai/alaric/internal/vault"
 )
 
 // ============================================================================
@@ -58,8 +59,8 @@ func (h *Harness) processToolCalls(ctx context.Context, toolCalls []types.ToolCa
 				allResults[call.ID] = &executor.ToolTaskResult{
 					CallID: call.ID,
 					Result: types.ToolResult{
-						Content: err.Error(),
-						Error:   err.Error(),
+						Content: vault.ScrubSecrets(err.Error()),
+						Error:   vault.ScrubSecrets(err.Error()),
 						IsError: true,
 					},
 				}

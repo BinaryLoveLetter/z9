@@ -32,11 +32,11 @@ func (r Runner) runProjectOnboardingSmoke(ctx context.Context) (string, error) {
 	lines = append(lines, fmt.Sprintf("pass working_dir: accessible (name: %s)", filepath.Base(filepath.Clean(workingDir))))
 
 	if ok, err := r.isGitWorkTree(ctx); err != nil {
-		warnings = append(warnings, "git status unavailable: "+err.Error())
+		warnings = append(warnings, "git status unavailable: "+vault.ScrubSecrets(err.Error()))
 	} else if ok {
 		lines = append(lines, "pass git: repository detected")
 		if out, err := r.runGitForOnboarding(ctx, "status", "--porcelain"); err != nil {
-			warnings = append(warnings, "git status unavailable: "+err.Error())
+			warnings = append(warnings, "git status unavailable: "+vault.ScrubSecrets(err.Error()))
 		} else {
 			changed := countNonEmptyLines(out)
 			if changed > 0 {
@@ -69,21 +69,21 @@ func (r Runner) runProjectOnboardingSmoke(ctx context.Context) (string, error) {
 	secretIgnorePaths := []string{".env", ".env.local", ".alaric.toml", ".z9.toml", ".z9.local.toml", ".alaric/"}
 	localCredentialPaths := []string{".env", ".env.local", ".alaric.toml", ".z9.toml", ".z9.local.toml"}
 	if ignored, err := r.gitIgnoresAll(ctx, secretIgnorePaths...); err != nil {
-		warnings = append(warnings, "secret ignore check unavailable: "+err.Error())
+		warnings = append(warnings, "secret ignore check unavailable: "+vault.ScrubSecrets(err.Error()))
 	} else if len(ignored) > 0 {
 		lines = append(lines, "pass ignored_paths: "+strings.Join(ignored, ", "))
 	} else {
 		warnings = append(warnings, "no common local credential paths are ignored")
 	}
 	if tracked, err := r.trackedGitFiles(ctx, localCredentialPaths...); err != nil {
-		warnings = append(warnings, "tracked secret file check unavailable: "+err.Error())
+		warnings = append(warnings, "tracked secret file check unavailable: "+vault.ScrubSecrets(err.Error()))
 	} else if len(tracked) > 0 {
 		lines = append(lines, "fail sensitive_files: tracked local credential path(s): "+strings.Join(tracked, ", "))
 	} else {
 		lines = append(lines, "pass sensitive_files: no common local credential paths are tracked")
 	}
 	if tracked, err := r.trackedGitFiles(ctx, ".alaric/"); err != nil {
-		warnings = append(warnings, "tracked runtime artifact check unavailable: "+err.Error())
+		warnings = append(warnings, "tracked runtime artifact check unavailable: "+vault.ScrubSecrets(err.Error()))
 	} else if len(tracked) > 0 {
 		warnings = append(warnings, "runtime artifact paths are tracked: "+strings.Join(tracked, ", "))
 	}

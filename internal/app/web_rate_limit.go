@@ -1,11 +1,14 @@
 package app
 
 import (
+	"context"
 	"net"
 	"net/http"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/alaric-ai/alaric/internal/safego"
 )
 
 const (
@@ -14,6 +17,7 @@ const (
 	webRateLimitSoftCap  = 4096
 	webRateLimitHardCap  = 8192
 	webRateLimitSlots    = 6 // 将 1 分钟窗口分为 6 个 10 秒子窗口
+	webRateLimitCleanInterval = 5 * time.Minute
 )
 
 type webRateLimiter struct {
@@ -118,8 +122,33 @@ func (l *webRateLimiter) allow(key string, now time.Time) bool {
 	return true
 }
 
-func rateLimitRequests(next http.Handler) http.Handler {
+// cleanup 删除所有过期的 bucket
+func (l *webRateLimiter) cleanup() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	now := time.Now()
+	for k, b := range l.buckets {
+		if now.Sub(b.slotStart) > webRateLimitWindow {
+			delete(l.buckets, k)
+		}
+	}
+}
+
+func rateLimitRequests(ctx context.Context, next http.Handler) http.Handler {
 	limiter := newWebRateLimiter()
+	// 定时清理过期 bucket，防止低流量下内存泄漏
+	safego.Go("web.rate_limit_cleanup", func() {
+		ticker := time.NewTicker(webRateLimitCleanInterval)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ticker.C:
+				limiter.cleanup()
+			case <-ctx.Done():
+				return
+			}
+		}
+	})
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if !strings.HasPrefix(r.URL.Path, "/api/") {
 			next.ServeHTTP(w, r)

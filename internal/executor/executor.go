@@ -10,6 +10,7 @@ import (
 	"github.com/alaric-ai/alaric/internal/safego"
 	"github.com/alaric-ai/alaric/internal/tools"
 	"github.com/alaric-ai/alaric/internal/types"
+	"github.com/alaric-ai/alaric/internal/vault"
 )
 
 // ============================================================================
@@ -301,10 +302,10 @@ func normalizeToolErrorResult(result types.ToolResult, err error) types.ToolResu
 		return result
 	}
 	if result.Error == "" {
-		result.Error = err.Error()
+		result.Error = vault.ScrubSecrets(err.Error())
 	}
 	if result.Content == "" {
-		result.Content = err.Error()
+		result.Content = vault.ScrubSecrets(err.Error())
 	}
 	result.IsError = true
 	return result
