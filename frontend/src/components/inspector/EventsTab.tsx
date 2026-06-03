@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Activity, AlertCircle, FileText, MessageSquare, RefreshCw, Wrench, Zap } from 'lucide-react'
 import { api } from '../../services/api'
 import { useTranslation } from '../../i18n'
@@ -11,7 +11,7 @@ import type { Translate } from './runDetailsTypes'
 import { useSessionStore } from '../../store/sessionStore'
 import { onPageVisible, shouldRunForegroundRefresh } from '../../utils/visibility'
 
-export default function EventsTab() {
+function EventsTab() {
   const { t } = useTranslation()
   const [events, setEvents] = useState<SessionEvent[]>([])
   const [triggerHistory, setTriggerHistory] = useState<TriggerHistoryResponse | null>(null)
@@ -26,7 +26,8 @@ export default function EventsTab() {
     try {
       const data = await api.get<TriggerHistoryResponse>('/triggers/history?limit=6')
       setTriggerHistory(data)
-    } catch {
+    } catch (err) {
+      console.warn('[EventsTab] 加载 trigger history 失败', err)
       if (!quiet) setTriggerHistory(null)
     } finally {
       if (!quiet) setTriggerLoading(false)
@@ -47,7 +48,8 @@ export default function EventsTab() {
           eventsSignatureRef.current = nextSignature
           setEvents(nextEvents)
         }
-      } catch {
+      } catch (err) {
+        console.warn('[EventsTab] 加载 session events 失败', err)
         eventsSignatureRef.current = ''
         if (!quiet) setEvents([])
       } finally {
@@ -72,18 +74,19 @@ export default function EventsTab() {
   }, [loadEvents, sid])
 
   const runs = useMemo(() => buildRunDetails(events), [events])
-  const visibleExpandedRun = expandedRun === undefined
-    ? runs[0]?.runId || null
-    : expandedRun && runs.some((run) => run.runId === expandedRun) ? expandedRun : null
-
-  const eventIcon = (type: string) => {
-    if (type.includes('tool')) return <Wrench size={10} />
-    if (type.includes('message')) return <MessageSquare size={10} />
-    if (type.includes('error')) return <AlertCircle size={10} style={{ color: 'var(--red)' }} />
-    if (type === 'run.report') return <FileText size={10} style={{ color: 'var(--accent)' }} />
-    if (type === 'task.run') return <Activity size={10} style={{ color: 'var(--accent)' }} />
-    return <Zap size={10} style={{ color: 'var(--accent)' }} />
-  }
+  const visibleRuns = useMemo(() => runs.slice(0, 3), [runs])
+  const visibleEvents = useMemo(() => events.slice(0, 30), [events])
+  const visibleExpandedRun = useMemo(() => (
+    expandedRun === undefined
+      ? runs[0]?.runId || null
+      : expandedRun && runs.some((run) => run.runId === expandedRun) ? expandedRun : null
+  ), [expandedRun, runs])
+  const toggleRun = useCallback((runId: string) => {
+    setExpandedRun((current) => {
+      const activeRun = current === undefined ? runs[0]?.runId || null : current
+      return activeRun === runId ? null : runId
+    })
+  }, [runs])
 
   return (
     <div className="p-2 space-y-3 text-xs">
@@ -106,14 +109,14 @@ export default function EventsTab() {
       )}
       {!loading && runs.length > 0 && (
         <div className="space-y-1.5">
-          {runs.slice(0, 3).map((run) => (
-            <RunDetailsCard
+          {visibleRuns.map((run) => (
+            <RunDetailsCardItem
               key={run.runId}
               run={run}
               sessionId={sid}
               t={t}
               expanded={visibleExpandedRun === run.runId}
-              onToggle={() => setExpandedRun(visibleExpandedRun === run.runId ? null : run.runId)}
+              onToggleRun={toggleRun}
             />
           ))}
         </div>
@@ -122,18 +125,45 @@ export default function EventsTab() {
         <div className="text-xs" style={{ color: 'var(--text2)' }}>{t('events.empty')}</div>
       )}
       <div className="space-y-1">
-        {events.slice(0, 30).map((evt) => (
-          <div key={evt.id} className="flex items-center gap-2 px-2 py-1 rounded text-xs" style={{ background: 'var(--bg3)' }}>
-            {eventIcon(evt.type)}
-            <span className="flex-1 truncate" style={{ color: 'var(--text2)' }}>{eventSummary(evt, t)}</span>
-            <span className="shrink-0" style={{ color: 'var(--text2)', fontFamily: 'var(--font-mono)', fontSize: '10px' }}>
-              #{evt.position}
-            </span>
-          </div>
-        ))}
+        {visibleEvents.map((evt) => <EventRow key={evt.id} event={evt} t={t} />)}
       </div>
     </div>
   )
+}
+
+const RunDetailsCardItem = memo(function RunDetailsCardItem({ run, sessionId, t, expanded, onToggleRun }: { run: ReturnType<typeof buildRunDetails>[number]; sessionId: string; t: Translate; expanded: boolean; onToggleRun: (runId: string) => void }) {
+  const handleToggle = useCallback(() => onToggleRun(run.runId), [onToggleRun, run.runId])
+  return (
+    <RunDetailsCard
+      run={run}
+      sessionId={sessionId}
+      t={t}
+      expanded={expanded}
+      onToggle={handleToggle}
+    />
+  )
+})
+
+const EventRow = memo(function EventRow({ event, t }: { event: SessionEvent; t: Translate }) {
+  const summary = useMemo(() => eventSummary(event, t), [event, t])
+  return (
+    <div className="flex items-center gap-2 px-2 py-1 rounded text-xs" style={{ background: 'var(--bg3)' }}>
+      {eventIcon(event.type)}
+      <span className="flex-1 truncate" style={{ color: 'var(--text2)' }}>{summary}</span>
+      <span className="shrink-0" style={{ color: 'var(--text2)', fontFamily: 'var(--font-mono)', fontSize: '10px' }}>
+        #{event.position}
+      </span>
+    </div>
+  )
+})
+
+function eventIcon(type: string) {
+  if (type.includes('tool')) return <Wrench size={10} />
+  if (type.includes('message')) return <MessageSquare size={10} />
+  if (type.includes('error')) return <AlertCircle size={10} style={{ color: 'var(--red)' }} />
+  if (type === 'run.report') return <FileText size={10} style={{ color: 'var(--accent)' }} />
+  if (type === 'task.run') return <Activity size={10} style={{ color: 'var(--accent)' }} />
+  return <Zap size={10} style={{ color: 'var(--accent)' }} />
 }
 
 function eventSummary(evt: SessionEvent, t: Translate) {
@@ -165,3 +195,5 @@ function statusLabel(status: string, t: Translate) {
     default: return status || t('status.unknown')
   }
 }
+
+export default memo(EventsTab)

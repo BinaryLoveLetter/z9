@@ -56,6 +56,7 @@
 | 前端 RunCloudManifestSummary 云端清单派生 memo | `RunCloudManifestSummary` 保持 named memo export，环境变量、清单统计、审批项、request envelope 标签和 denied 文件列表使用 `useMemo/React.memo`；interaction smoke 桌面 `open-run-details=522ms`、窄屏 `open-run-details=801ms` | 减少 Run Details 云端清单摘要状态标签、缺失项和环境变量列表重复计算 |
 | 前端 RunEvidenceTabs 证据 tab 派生 memo | `RunEvidenceTabs` 保持 named memo export，tab 列表、活跃 tab、timeline/files/diff 可见切片和 duration chart 使用 `useMemo/React.memo`；interaction smoke 桌面 `open-run-details=320ms`、窄屏 `open-run-details=761ms` | 减少 Run Details 证据 tab 列表、活跃项和子面板重复计算 |
 | 前端 RunDetailsCard 任务事件 chip 派生 memo | `RunDetailsCard` 保持 named memo export，header 状态、task event chips、审计导出 handler 和 retry summary 使用 `useMemo/useCallback/React.memo`；interaction smoke 桌面 `open-run-details=540ms`、窄屏 `open-run-details=758ms` | 减少 Run Details 顶层卡片任务事件标签和导出状态重复计算 |
+| 前端 EventsTab Run Details 列表项派生 memo | `EventsTab` 使用 `React.memo`，可见 run/event 切片、展开 run fallback、run card item 和 event row 使用 `useMemo/useCallback/React.memo`；interaction smoke 桌面 `open-run-details=351ms`、窄屏 `open-run-details=873ms` | 减少事件轮询和 run 列表刷新时的 run 卡片摘要、展开状态和分组列表重复计算 |
 | 单文件大文本搜索 | 约 0.8ms/op，约 3MB/op | 可接受，但内存分配提示后续需要避免重复整文件读入 |
 | 会话创建 | 约 0.15ms/op | 可接受 |
 | 消息写入 | 约 1.4ms/op | 可接受，后续需要压测大量历史消息 |
@@ -116,6 +117,7 @@
 - 2026-06-03 前端 RunCloudManifestSummary 云端清单派生 memo：`RunCloudManifestSummary` 保持 named memo export；环境变量可见项、清单统计、denied 文件、整体状态文案、审批项标签和 request envelope 标签收进 `useMemo`，`DeniedFiles` 和 `DecisionList` 改为 memo 子组件并在内部 memo 化可见列表。`smoke:interaction-performance` 复跑数据为桌面 open-readme-file 67ms、open-run-details 522ms，窄屏 open-readme-file 273ms、open-run-details 801ms。
 - 2026-06-03 前端 RunEvidenceTabs 证据 tab 派生 memo：`RunEvidenceTabs` 保持 named memo export；tab 列表、活跃 tab fallback、timeline/files/diff 可见切片收进 `useMemo`，timeline 行、文件证据行、diff 文件、tab 按钮和 duration chart 拆成 memo 子组件，diff 文件行内容和 duration 总耗时也收进 memo。`smoke:interaction-performance` 复跑数据为桌面 open-readme-file 64ms、open-run-details 320ms，窄屏 open-readme-file 203ms、open-run-details 761ms。
 - 2026-06-03 前端 RunDetailsCard 任务事件 chip 派生 memo：`RunDetailsCard` 保持 named memo export；顶部状态颜色/文案、任务事件状态 chip 列表和审计导出 handler 收进 `useMemo/useCallback`，任务事件状态标签拆成 `memo(TaskEventStatusChip)`，重试摘要块拆成 `memo(RetrySummaryBlock)` 并在内部 memo 化状态和摘要文案。`smoke:interaction-performance` 复跑数据为桌面 open-readme-file 100ms、open-run-details 540ms，窄屏 open-readme-file 237ms、open-run-details 758ms。
+- 2026-06-03 前端 EventsTab Run Details 列表项派生 memo：`EventsTab` 使用 memo 默认导出；Run Details 可见卡片、普通事件可见行和展开 run fallback 收进 `useMemo`，展开切换逻辑收进 callback，单个 Run Details 卡片和普通事件行拆成 memo 子组件，事件摘要在行内 memo 化。`smoke:interaction-performance` 复跑数据为桌面 open-readme-file 79ms、open-run-details 351ms，窄屏 open-readme-file 260ms、open-run-details 873ms。
 - patch 路径当前不优先优化，除非真实大 diff 或多文件 apply 暴露新瓶颈。
 - benchmark 不作为发布硬阻塞项，但如果同机同命令出现 30% 以上退化，应先解释原因再继续合并优化。
 
@@ -133,4 +135,4 @@
 
 ## 下一步
 
-继续执行个人使用性能打磨。下一步重点看 `EventsTab` Run Details 列表项派生 memo，作用是减少事件轮询和 run 列表刷新时的 run 卡片摘要、展开状态和分组列表重复计算。
+继续执行个人使用性能打磨。下一步重点看 `EventsTab` 事件行摘要派生细化，作用是减少普通事件列表在轮询刷新时的图标和摘要重复计算。
