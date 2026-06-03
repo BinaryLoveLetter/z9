@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { memo, useCallback, useMemo, useState } from 'react'
 import { Activity, CheckCircle2, ChevronDown, ChevronRight, Download, RotateCcw, XCircle } from 'lucide-react'
 import { api } from '../../services/api'
 import { RunCloudManifestSummary } from './RunCloudManifestSummary'
@@ -15,7 +15,13 @@ import {
 } from './runDetailsHelpers'
 import type { RunDetails, Translate } from './runDetailsTypes'
 
-export function RunDetailsCard({ run, sessionId, t, expanded, onToggle }: { run: RunDetails; sessionId: string; t: Translate; expanded: boolean; onToggle: () => void }) {
+interface TaskEventChip {
+  id: string
+  color: string
+  label: string
+}
+
+export const RunDetailsCard = memo(function RunDetailsCard({ run, sessionId, t, expanded, onToggle }: { run: RunDetails; sessionId: string; t: Translate; expanded: boolean; onToggle: () => void }) {
   const [exporting, setExporting] = useState(false)
   const report = run.report
   const validation = report?.validation
@@ -28,8 +34,20 @@ export function RunDetailsCard({ run, sessionId, t, expanded, onToggle }: { run:
   const canExport = Boolean(sessionId && run.runId)
   const contextGroups = useMemo(() => runContextGroups(report, t), [report, t])
   const deliverySummary = useMemo(() => buildDeliverySummary(report, run.diffSummary, t), [report, run.diffSummary, t])
+  const headerStatus = useMemo(() => ({
+    color: statusColor(run.latestStatus),
+    label: statusLabel(run.latestStatus, t),
+  }), [run.latestStatus, t])
+  const taskEventChips = useMemo(() => run.taskEvents.map((item, index) => {
+    const status = item.status || ''
+    return {
+      id: `${status}-${index}`,
+      color: statusColor(status),
+      label: statusLabel(status, t),
+    }
+  }), [run.taskEvents, t])
 
-  const exportAudit = async () => {
+  const exportAudit = useCallback(async () => {
     if (!canExport || exporting) return
     setExporting(true)
     try {
@@ -45,12 +63,13 @@ export function RunDetailsCard({ run, sessionId, t, expanded, onToggle }: { run:
       a.click()
       URL.revokeObjectURL(url)
       toast(t('events.auditExported'))
-    } catch {
+    } catch (err) {
+      console.warn('[RunDetailsCard] 审计导出失败', err)
       toast(t('events.auditExportFailed'))
     } finally {
       setExporting(false)
     }
-  }
+  }, [canExport, exporting, run.runId, sessionId, t])
 
   return (
     <div className="rounded overflow-hidden" style={{ background: 'var(--bg3)', border: '1px solid var(--border)' }}>
@@ -62,10 +81,10 @@ export function RunDetailsCard({ run, sessionId, t, expanded, onToggle }: { run:
         {expanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
         {statusIcon(run.latestStatus)}
         <span className="flex-1 min-w-0 truncate" style={{ color: 'var(--text)' }}>
-          {report?.summary || latest?.message || statusLabel(run.latestStatus, t)}
+          {report?.summary || latest?.message || headerStatus.label}
         </span>
-        <span className="shrink-0 rounded px-1.5 py-0.5" style={{ color: statusColor(run.latestStatus), background: 'var(--bg)' }}>
-          {statusLabel(run.latestStatus, t)}
+        <span className="shrink-0 rounded px-1.5 py-0.5" style={{ color: headerStatus.color, background: 'var(--bg)' }}>
+          {headerStatus.label}
         </span>
       </button>
 
@@ -91,11 +110,7 @@ export function RunDetailsCard({ run, sessionId, t, expanded, onToggle }: { run:
           </div>
 
           <div className="flex flex-wrap gap-1">
-            {run.taskEvents.map((item, index) => (
-              <span key={`${item.status}-${index}`} className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg)', color: statusColor(item.status || '') }}>
-                {statusLabel(item.status || '', t)}
-              </span>
-            ))}
+            {taskEventChips.map((chip) => <TaskEventStatusChip key={chip.id} chip={chip} />)}
           </div>
 
           <RunDeliverySummary summary={deliverySummary} t={t} />
@@ -112,31 +127,7 @@ export function RunDetailsCard({ run, sessionId, t, expanded, onToggle }: { run:
           />
           <RunRetryPolicySummary report={report} taskEvents={run.taskEvents} t={t} />
 
-          {typeof report?.retry_count === 'number' && report.retry_count > 0 && (
-            <div className="rounded p-2 space-y-1.5" style={{ background: 'var(--bg)' }}>
-              <div className="flex items-center justify-between gap-2">
-                <span className="flex items-center gap-1.5" style={{ color: 'var(--text)' }}>
-                  <RotateCcw size={12} />{t('events.retrySummary')}
-                </span>
-                <span className="shrink-0 rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: statusColor(report.status || '') }}>
-                  {statusLabel(report.status || '', t)}
-                </span>
-              </div>
-              <div className="flex flex-wrap gap-1">
-                <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: 'var(--text2)' }}>
-                  {t('events.retryCount')}: {report.retry_count}
-                </span>
-                {validation?.status && (
-                  <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: statusColor(validation.status) }}>
-                    {t('events.validation')}: {validationLabel(validation.status, t)}
-                  </span>
-                )}
-              </div>
-              <div className="rounded px-1.5 py-1 leading-relaxed" style={{ background: 'var(--bg2)', color: 'var(--text2)' }}>
-                {retrySummaryText(report.retry_count, report.status, validation?.status, t)}
-              </div>
-            </div>
-          )}
+          <RetrySummaryBlock report={report} validationStatus={validation?.status} t={t} />
 
           <RunValidationSummary validation={validation} t={t} />
           <RunValidationEvidence evidence={run.validationEvidence} t={t} />
@@ -169,7 +160,62 @@ export function RunDetailsCard({ run, sessionId, t, expanded, onToggle }: { run:
       )}
     </div>
   )
-}
+})
+
+const TaskEventStatusChip = memo(function TaskEventStatusChip({ chip }: { chip: TaskEventChip }) {
+  return (
+    <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg)', color: chip.color }}>
+      {chip.label}
+    </span>
+  )
+})
+
+const RetrySummaryBlock = memo(function RetrySummaryBlock({ report, validationStatus, t }: { report?: RunDetails['report']; validationStatus?: string; t: Translate }) {
+  const retryCount = report?.retry_count
+  const retryStatus = report?.status || ''
+  const retryStatusMeta = useMemo(() => ({
+    color: statusColor(retryStatus),
+    label: statusLabel(retryStatus, t),
+  }), [retryStatus, t])
+  const validationStatusMeta = useMemo(() => {
+    if (!validationStatus) return null
+    return {
+      color: statusColor(validationStatus),
+      label: validationLabel(validationStatus, t),
+    }
+  }, [validationStatus, t])
+  const summaryText = useMemo(() => (
+    typeof retryCount === 'number' ? retrySummaryText(retryCount, retryStatus, validationStatus, t) : ''
+  ), [retryCount, retryStatus, validationStatus, t])
+
+  if (typeof retryCount !== 'number' || retryCount <= 0) return null
+
+  return (
+    <div className="rounded p-2 space-y-1.5" style={{ background: 'var(--bg)' }}>
+      <div className="flex items-center justify-between gap-2">
+        <span className="flex items-center gap-1.5" style={{ color: 'var(--text)' }}>
+          <RotateCcw size={12} />{t('events.retrySummary')}
+        </span>
+        <span className="shrink-0 rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: retryStatusMeta.color }}>
+          {retryStatusMeta.label}
+        </span>
+      </div>
+      <div className="flex flex-wrap gap-1">
+        <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: 'var(--text2)' }}>
+          {t('events.retryCount')}: {retryCount}
+        </span>
+        {validationStatusMeta && (
+          <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: validationStatusMeta.color }}>
+            {t('events.validation')}: {validationStatusMeta.label}
+          </span>
+        )}
+      </div>
+      <div className="rounded px-1.5 py-1 leading-relaxed" style={{ background: 'var(--bg2)', color: 'var(--text2)' }}>
+        {summaryText}
+      </div>
+    </div>
+  )
+})
 
 function statusIcon(status: string) {
   switch (status) {
