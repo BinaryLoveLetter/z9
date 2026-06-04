@@ -3,6 +3,7 @@ package runner
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"sync"
 	"time"
 
@@ -162,6 +163,7 @@ func (r *LocalRunner) emit(ctx context.Context, event Event) {
 	case r.events <- event:
 	case <-ctx.Done():
 	default:
+		slog.Warn("runner.local: event dropped, channel full", "event_type", event.Type)
 	}
 }
 

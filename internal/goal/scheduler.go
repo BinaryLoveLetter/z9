@@ -2,6 +2,7 @@ package goal
 
 import (
 	"context"
+	"log/slog"
 	"sync"
 	"time"
 
@@ -320,5 +321,6 @@ func (s *Scheduler) emit(event Event) {
 	select {
 	case s.events <- event:
 	default:
+		slog.Warn("goal.scheduler: event dropped, channel full", "event_type", event.Type)
 	}
 }

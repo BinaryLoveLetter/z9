@@ -47,16 +47,22 @@ func (s *webServer) handleStream(w http.ResponseWriter, r *http.Request) {
 
 	val, ok := s.requests.Load(reqID)
 	if !ok {
-		fmt.Fprintf(w, "event: done\ndata: {}\n\n")
+		_, _ = fmt.Fprintf(w, "event: done\ndata: {}\n\n")
 		flusher.Flush()
 		return
 	}
 
-	pr := val.(*pollRequest)
+	pr, ok := val.(*pollRequest)
+	if !ok {
+		_, _ = fmt.Fprintf(w, "event: done\ndata: {}\n\n")
+		flusher.Flush()
+		return
+	}
 	ctx := r.Context()
 	after := 0
 
 	pr.mu.Lock()
+	pr.lastPollAt = time.Now()
 	for i, evt := range pr.events {
 		if i >= after {
 			writeSSEEvent(w, evt)
@@ -83,12 +89,12 @@ func (s *webServer) handleStream(w http.ResponseWriter, r *http.Request) {
 			pr.mu.Unlock()
 			flusher.Flush()
 			if isDone {
-				fmt.Fprintf(w, "event: done\ndata: {}\n\n")
+				_, _ = fmt.Fprintf(w, "event: done\ndata: {}\n\n")
 				flusher.Flush()
 				return
 			}
 		case <-heartbeat.C:
-			fmt.Fprintf(w, ":heartbeat\n\n")
+			_, _ = fmt.Fprintf(w, ":heartbeat\n\n")
 			flusher.Flush()
 
 			pr.mu.Lock()
@@ -96,7 +102,7 @@ func (s *webServer) handleStream(w http.ResponseWriter, r *http.Request) {
 			hasNew := len(pr.events) > after
 			pr.mu.Unlock()
 			if isDone && !hasNew {
-				fmt.Fprintf(w, "event: done\ndata: {}\n\n")
+				_, _ = fmt.Fprintf(w, "event: done\ndata: {}\n\n")
 				flusher.Flush()
 				return
 			}
@@ -117,7 +123,7 @@ func writeSSEEvent(w io.Writer, evt map[string]any) {
 		return r
 	}, eventType)
 	data, _ := json.Marshal(evt)
-	fmt.Fprintf(w, "event: %s\ndata: %s\n\n", eventType, data)
+	_, _ = fmt.Fprintf(w, "event: %s\ndata: %s\n\n", eventType, data)
 }
 
 func (s *webServer) handlePoll(w http.ResponseWriter, r *http.Request) {
@@ -133,7 +139,9 @@ func (s *webServer) handlePoll(w http.ResponseWriter, r *http.Request) {
 	afterStr := r.URL.Query().Get("after")
 	after := 0
 	if afterStr != "" {
-		fmt.Sscanf(afterStr, "%d", &after)
+		if _, err := fmt.Sscanf(afterStr, "%d", &after); err != nil {
+			after = 0
+		}
 	}
 
 	val, ok := s.requests.Load(reqID)
@@ -142,10 +150,15 @@ func (s *webServer) handlePoll(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	pr := val.(*pollRequest)
+	pr, ok := val.(*pollRequest)
+	if !ok {
+		webJSON(w, http.StatusOK, map[string]any{"events": []any{}, "done": true})
+		return
+	}
 	pr.mu.Lock()
 	events := pr.events
 	isDone := pr.done.Load()
+	pr.lastPollAt = time.Now()
 	pr.mu.Unlock()
 
 	var newEvents []map[string]any
@@ -185,7 +198,11 @@ func (s *webServer) handleAbort(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if val, ok := s.requests.Load(req.RequestID); ok {
-		pr := val.(*pollRequest)
+		pr, ok := val.(*pollRequest)
+		if !ok {
+			webJSON(w, http.StatusOK, map[string]string{"status": "ok"})
+			return
+		}
 		if pr.cancelFn != nil {
 			pr.cancelFn()
 		}
@@ -262,7 +279,11 @@ func (s *webServer) handlePermission(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	pr := val.(*pollRequest)
+	pr, ok := val.(*pollRequest)
+	if !ok {
+		webJSONError(w, http.StatusNotFound, "request not found")
+		return
+	}
 	if !pr.resolvePermission(req.PermissionID, decision, cacheSession) {
 		webJSONError(w, http.StatusNotFound, "permission request not found")
 		return

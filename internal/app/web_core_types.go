@@ -62,6 +62,7 @@ type pollRequest struct {
 	metadata      map[string]any
 	notifyCh      chan struct{} // SSE notification
 	eventRecorder func(map[string]any)
+	lastPollAt    time.Time
 }
 
 type webPermissionRequest struct {

@@ -29,7 +29,11 @@ func (s *webServer) goalsForStatus() []commands.GoalInfo {
 
 func (s *webServer) getSession(id string) *webSession {
 	if val, ok := s.sessions.Load(id); ok {
-		ws := val.(*webSession)
+		ws, ok := val.(*webSession)
+		if !ok {
+			s.sessions.Delete(id)
+			return s.getSession(id)
+		}
 		ws.mu.Lock()
 		ws.lastAccessAt = time.Now()
 		ws.mu.Unlock()
@@ -43,7 +47,11 @@ func (s *webServer) getSession(id string) *webSession {
 	}
 	// 使用 LoadOrStore 保证原子性，避免并发创建导致数据丢失
 	if actual, loaded := s.sessions.LoadOrStore(id, ws); loaded {
-		ws2 := actual.(*webSession)
+		ws2, ok := actual.(*webSession)
+		if !ok {
+			s.sessions.Delete(id)
+			return s.getSession(id)
+		}
 		ws2.mu.Lock()
 		ws2.lastAccessAt = time.Now()
 		ws2.mu.Unlock()
@@ -94,10 +102,33 @@ func (s *webServer) startSessionCleanup(ctx context.Context) {
 		select {
 		case <-ticker.C:
 			s.cleanExpiredSessions()
+			s.cleanStalePollRequests()
 		case <-ctx.Done():
 			return
 		}
 	}
+}
+
+func (s *webServer) cleanStalePollRequests() {
+	now := time.Now()
+	s.requests.Range(func(key, value any) bool {
+		pr, ok := value.(*pollRequest)
+		if !ok {
+			s.requests.Delete(key)
+			return true
+		}
+		pr.mu.Lock()
+		isDone := pr.done.Load()
+		stale := isDone && now.Sub(pr.lastPollAt) > 30*time.Minute
+		pr.mu.Unlock()
+		if stale {
+			if pr.cancelFn != nil {
+				pr.cancelFn()
+			}
+			s.requests.Delete(key)
+		}
+		return true
+	})
 }
 
 func (s *webServer) cleanExpiredSessions() {

@@ -20,6 +20,7 @@ const webMaxBodyBytes = 6 << 20 // 6 MB default body size limit (accommodates im
 var webSensitiveErrorPatterns = []*regexp.Regexp{
 	regexp.MustCompile(`(?i)([a-z]:\\|/)[^\s"'<>]+`),
 	regexp.MustCompile(`\b(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?\b`),
+	regexp.MustCompile(`(?i)(?:open|stat|read|write|access)\s+\S+\.\S+`),
 }
 
 func recoverPanic(next http.Handler) http.Handler {

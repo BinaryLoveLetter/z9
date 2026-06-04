@@ -232,9 +232,17 @@ func (s *webServer) handleAgentRun(w http.ResponseWriter, r *http.Request) {
 
 	allTools := s.app.AllTools()
 	if body.SessionID == "" {
-		body.SessionID, _ = s.ensureWebSession("")
+		var err error
+		body.SessionID, err = s.ensureWebSession("")
+		if err != nil {
+			slog.Warn("web_agent: ensureWebSession failed", "error", err)
+		}
 	} else {
-		body.SessionID, _ = s.ensureWebSession(body.SessionID)
+		var err error
+		body.SessionID, err = s.ensureWebSession(body.SessionID)
+		if err != nil {
+			slog.Warn("web_agent: ensureWebSession failed", "session_id", body.SessionID, "error", err)
+		}
 	}
 	if body.SessionID == "" {
 		slog.Warn("web_agent: ensureWebSession returned empty session ID")
@@ -390,6 +398,9 @@ func (s *webServer) handleAgentRun(w http.ResponseWriter, r *http.Request) {
 			// 使用独立 context，不依赖 HTTP 请求生命周期
 			collectCtx, collectCancel := context.WithTimeout(context.Background(), time.Duration(collectPolicy.MaxDurationSeconds)*time.Second+30*time.Second)
 			defer collectCancel()
+			if s.app == nil || s.app.DB == nil {
+				return
+			}
 			collectTimeout := time.Duration(collectPolicy.MaxDurationSeconds) * time.Second
 			deadline := time.Now().Add(collectTimeout)
 			ticker := time.NewTicker(2 * time.Second)

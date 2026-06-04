@@ -2,6 +2,7 @@ package goal
 
 import (
 	"fmt"
+	"log/slog"
 	"sync"
 )
 
@@ -40,12 +41,14 @@ func (o *Orchestrator) emit(event Event) {
 	select {
 	case o.events <- event:
 	default:
+		slog.Warn("goal.orchestrator: event dropped, channel full", "event_type", event.Type)
 	}
 	o.mu.Lock()
 	for _, ch := range o.subs {
 		select {
 		case ch <- event:
 		default:
+			slog.Warn("goal.orchestrator: subscriber event dropped, channel full", "event_type", event.Type)
 		}
 	}
 	o.mu.Unlock()

@@ -208,7 +208,7 @@ func (s *webServer) startWebRun(requestCtx context.Context, req webStartRequest)
 			pr.appendEvent(stepEvt)
 		}
 		pr.appendTaskRunStatus("failed", "执行环境初始化失败", nil)
-		pr.appendFinalReport("failed", release.Checklist{}, 0, err.Error())
+		pr.appendFinalReport("failed", release.Checklist{}, 0, webFriendlyRuntimeError(err.Error()))
 		s.requests.Delete(reqID)
 		cancel()
 		return webStartResponse{}, err
