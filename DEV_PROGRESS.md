@@ -8146,6 +8146,134 @@
 #### Completed
 - `.github/workflows/ci.yml` 新增 ubuntu-only `Go lint baseline (non-blocking)`，固定 `golangci-lint v2.12.2`，使用 `continue-on-error: true` 和 `--issues-exit-code=0`，先观测不阻塞。
 - `.golangci.yml` 保留 `errcheck`、`gosec`、`govet`、`ineffassign`、`staticcheck`、`unused` 六类基础检查，暂不启用噪音较高的 `revive` 和 `gocritic`。
+
+---
+
+## 已知问题与技术债（多维度交叉检验遗留）
+
+| # | 问题 | 严重度 | 状态 | 迭代批次 |
+|---|------|--------|------|----------|
+| 1 | `web_goal.go` 三个 handler 所有错误返回 200 OK | 🟡 | 待处理 | I4 |
+| 2 | 错误响应格式不统一（3 种并存：`{error}` / `{ok,error}` / `{ok,data}`） | 🟡 | 待处理 | I4 |
+| 3 | `isShellCommandAllowed` 前缀匹配过于宽松，可被绕过 | 🟡 | 待处理 | I3 |
+| 4 | `ALARIC_SHELL_ALLOW_EXTRA` 环境变量可绕过命令白名单 | 🟢 | 待处理 | I3 |
+| 5 | `webCredentialSummaryFor` 泄露凭证来源（source 字段） | 🟢 | 待处理 | I1 |
+| 6 | `goal/orchestrator.go` + `goal/scheduler.go` emit 方法静默丢弃事件 | 🟡 | 待处理 | I2 |
+| 7 | `runner/local.go` emit 方法高负载下丢弃事件 | 🟢 | 待处理 | I2 |
+| 8 | `web_status_helpers.go` 多处 Lock 未用 defer Unlock | 🟢 | 待处理 | I1 |
+| 9 | `mcp/server.go` 阻塞读取期间无法响应 context 取消 | 🟡 | 待处理 | I3 |
+| 10 | `agent/orchestrator.go` Spawn/SpawnSync 使用 Background() | 🟡 | 待处理 | I3 |
+| 11 | `web_start.go:611` 命令处理使用 Background() | 🟡 | 待处理 | I3 |
+| 12 | `web_start.go:122` pollRequest 在 sync.Map 中无 TTL 清理 | 🟢 | 待处理 | I2 |
+| 13 | `e2e_test.go` get() 返回未关闭 Body 的 Response | 🟢 | 待处理 | I1 |
+| 14 | `web_agent.go` goroutine 中 s.app.DB 无 nil check | 🟡 | 待处理 | I2 |
+| 15 | `web_agent.go` body.Roles 未检查空字符串元素 | 🟢 | 待处理 | I1 |
+| 16 | `web_agent_governance.go` int(latest.Position) 不安全类型转换 | 🟢 | 待处理 | I1 |
+| 17 | `db/maintenance.go` time.Duration 乘法溢出风险 | 🟢 | 待处理 | I1 |
+| 18 | SSE 端点错误格式不一致 | 🟡 | 待处理 | I4 |
+| 19 | POST handler 未验证 Content-Type | 🟢 | 待处理 | I4 |
+| 20 | `handleAutomation` DELETE 未验证 id 非空 | 🟢 | 待处理 | I1 |
+| 21 | `settings.go` json.Unmarshal 错误被静默忽略 | 🟡 | 待处理 | I1 |
+| 22 | `web_agent.go` ensureWebSession 返回值被忽略 | 🟡 | 待处理 | I2 |
+| 23 | `web_trigger_start.go` UpdateTriggerEventStatusReason 错误被忽略 | 🟡 | 待处理 | I1 |
+| 24 | `web_start.go` ClearMessages 错误被静默忽略 | 🟡 | 待处理 | I1 |
+| 25 | `web_phase_handlers.go` filepath.Walk 错误被忽略 | 🟢 | 待处理 | I1 |
+| 26 | `web_workspace.go` filepath.WalkDir 错误被忽略 | 🟢 | 待处理 | I1 |
+| 27 | `web_start.go` appendFinalReport 传入原始 err.Error() 可能泄露内部信息 | 🟡 | 待处理 | I2 |
+| 28 | `web_middleware.go` webSensitiveErrorPatterns 不覆盖 Unix 路径 | 🟡 | 待处理 | I2 |
+| 29 | `web_recovery.go` MkdirAll 失败静默返回 | 🟡 | 待处理 | I1 |
+| 30 | `settings.go` loadSettings 目录创建失败静默返回 | 🟡 | 待处理 | I1 |
+| 31 | `mcp/client.go` sendRequest 阻塞读取不尊重 context | 🟡 | 待处理 | I3 |
+| 32 | `release/runner.go` shell 命令执行来自配置文件，缺乏运行时校验 | 🟢 | 待处理 | I3 |
+
+---
+
+## 后续迭代计划
+
+### I1: 防御性补强（低风险，单文件修改为主）
+
+**目标**：修复 14 个低风险防御性问题，每项修改范围明确、不影响现有功能。
+
+| # | 文件 | 修改内容 | 测试覆盖 | 风险 |
+|---|------|---------|---------|------|
+| 5 | `web_status_helpers.go` | `webCredentialSummaryFor` 移除 source 字段或统一为 `"loaded"/"not_loaded"` | `web_status_test.go` | 低 |
+| 8 | `web_status_helpers.go` | 5 处 Lock/Unlock 改为 defer Unlock | 无直接测试 | 低 |
+| 13 | `e2e_test.go` | `get()` 内关闭 Body 并返回已读取内容 | e2e 测试 | 低 |
+| 15 | `web_agent.go` | 过滤 body.Roles 中的空字符串 | `web_agent_test.go` | 低 |
+| 16 | `web_agent_governance.go` | `int(latest.Position)` 改为安全转换 | `web_agent_governance_test.go` | 低 |
+| 17 | `db/maintenance.go` | `retentionDays` 增加上限检查 | `maintenance_test.go` | 低 |
+| 20 | `web_phase_handlers.go` | DELETE 分支验证 id 非空 | `web_automation_test.go` | 低 |
+| 21 | `settings.go` | `json.Unmarshal` 错误记录 slog.Warn | 无直接测试 | 低 |
+| 23 | `web_trigger_start.go` | `UpdateTriggerEventStatusReason` 错误记录 slog.Warn | `web_trigger_test.go` | 低 |
+| 24 | `web_start.go` | `ClearMessages` 错误返回给客户端 | `web_start_test.go` | 低 |
+| 25 | `web_phase_handlers.go` | `filepath.Walk` 错误记录 slog.Warn | 无直接测试 | 低 |
+| 26 | `web_workspace.go` | `filepath.WalkDir` 错误记录 slog.Warn | 无直接测试 | 低 |
+| 29 | `web_recovery.go` | `MkdirAll` 失败记录 slog.Warn | 无直接测试 | 低 |
+| 30 | `settings.go` | `MkdirAll` 失败记录 slog.Warn | 无直接测试 | 低 |
+
+**验证标准**：每项修改后 `go build ./...` + `go test ./...` 通过，不引入新 lint 问题。
+
+### I2: 错误处理与日志加固（中风险，需审查锁语义）
+
+**目标**：修复 7 个中等风险的错误处理和日志问题。
+
+| # | 文件 | 修改内容 | 测试覆盖 | 风险 |
+|---|------|---------|---------|------|
+| 6 | `goal/orchestrator.go` + `scheduler.go` | emit 方法丢弃事件时记录 slog.Warn | `goal/*_test.go` | 中 |
+| 7 | `runner/local.go` | emit 方法丢弃事件时记录 slog.Warn | `runner/*_test.go` | 中 |
+| 12 | `web_start.go` | pollRequest 添加 TTL 清理逻辑 | `web_start_test.go` | 中 |
+| 14 | `web_agent.go` | goroutine 中 s.app.DB 添加 nil check | `web_agent_test.go` | 中 |
+| 22 | `web_agent.go` | ensureWebSession 错误返回给客户端 | `web_agent_test.go` | 中 |
+| 27 | `web_start.go` | appendFinalReport 使用 webFriendlyRuntimeError | `web_start_test.go` | 中 |
+| 28 | `web_middleware.go` | webSensitiveErrorPatterns 添加 Unix 路径模式 | `web_middleware_test.go` | 中 |
+
+**验证标准**：每项修改后 `go build ./...` + `go test ./...` 通过，重点验证错误路径不改变成功路径的行为。
+
+### I3: Context 传播与安全加固（中风险，需评估后台任务影响）
+
+**目标**：修复 7 个涉及 context 传播和安全策略的问题。
+
+| # | 文件 | 修改内容 | 测试覆盖 | 风险 |
+|---|------|---------|---------|------|
+| 3 | `web_status.go` | `isShellCommandAllowed` 改为精确匹配或子命令解析 | `web_status_test.go` | 中 |
+| 4 | `web_status.go` | `ALARIC_SHELL_ALLOW_EXTRA` 添加格式校验和审计日志 | `web_status_test.go` | 低 |
+| 9 | `mcp/server.go` | 阻塞读取改为非阻塞 + context 检查 | `mcp/*_test.go` | 中 |
+| 10 | `agent/orchestrator.go` | Spawn/SpawnSync 传入调用者 context | `agent/*_test.go` | 中 |
+| 11 | `web_start.go` | 命令处理传入可取消 context | `web_start_test.go` | 中 |
+| 31 | `mcp/client.go` | sendRequest 改为 pending map + channel 模式（参照 lsp/client.go） | `mcp/*_test.go` | 中 |
+| 32 | `release/runner.go` | 构建命令添加安全校验 | `release/*_test.go` | 低 |
+
+**关键约束**：
+- #10 Spawn/SpawnSync 改用调用者 context 时，需确保 Agent 运行不受 HTTP 请求超时影响（使用 `context.WithTimeout` 而非直接传递请求 context）
+- #31 mcp/client.go 重构需参照 `lsp/client.go` 的 pending map 模式，确保不引入新的死锁风险
+- #3 isShellCommandAllowed 修改需同时更新前端调用方（如果有命令白名单 UI）
+
+### I4: API 契约统一（高风险，需前后端协调）
+
+**目标**：统一 HTTP 状态码和错误响应格式。
+
+| # | 文件 | 修改内容 | 测试覆盖 | 风险 |
+|---|------|---------|---------|------|
+| 1 | `web_goal.go` | 三个 handler 错误场景使用正确 HTTP 状态码 | `web_goal_test.go` | 高 |
+| 2 | `web_misc_handlers.go` + `web_mcp.go` + `web_phase_handlers.go` | 统一错误响应格式为 `{ok, error}` | 多个测试文件 | 高 |
+| 18 | `web_phase_handlers.go` | SSE 端点错误格式统一 | `web_phase_handlers_test.go` | 中 |
+| 19 | 所有 POST handler | 验证 Content-Type | 多个测试文件 | 中 |
+
+**关键约束**：
+- #1 和 #2 是**破坏性变更**，前端必须同步适配
+- 建议分两步：先统一错误格式（后端兼容两种格式），再逐步迁移前端
+- #19 Content-Type 验证可能影响 curl/Postman 等非浏览器客户端，需评估影响范围
+- 每项修改后必须跑前端 smoke 测试确认无回归
+
+---
+
+## 迭代执行原则
+
+1. **每批次独立提交**：一个批次完成后 `go build + go vet + golangci-lint + go test` 全部通过再提交
+2. **最小改动**：每项修复只做必要的改动，不做额外重构
+3. **测试先行**：修改前确认对应测试文件存在，修改后验证测试通过
+4. **不跨批次混合**：I1 的修改不依赖 I2，I2 不依赖 I3，确保可独立回滚
+5. **每批次完成后更新此文档**
 - baseline 排除 `frontend/`、`internal/app/dist/`、`workspace/`、`examples/`、coverage 产物和测试文件中的 errcheck/gosec，避免生成物、前端依赖和测试 fixture 噪音污染 Go baseline。
 #### Verification
 - `go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.12.2 run --timeout=5m --issues-exit-code=0` 返回成功，当前 baseline 输出 136 个历史问题。
