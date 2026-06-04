@@ -43,12 +43,12 @@ func (a *App) syncVaultFromProviders() {
 			if entry.ID == "" {
 				if err := a.DB.SaveVaultEntry(&entry); err != nil {
 					slog.Warn("vault: save new entry failed", "provider", d.Provider, "error", err)
-					return
+					continue
 				}
 			} else {
 				if err := a.DB.SaveVaultEntry(&entry); err != nil {
 					slog.Warn("vault: update entry failed", "provider", d.Provider, "error", err)
-					return
+					continue
 				}
 			}
 		}

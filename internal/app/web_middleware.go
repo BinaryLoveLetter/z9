@@ -3,9 +3,11 @@ package app
 import (
 	"crypto/subtle"
 	"errors"
+	"log/slog"
 	"net/http"
 	"os"
 	"regexp"
+	"runtime/debug"
 	"strings"
 
 	"github.com/alaric-ai/alaric/internal/vault"
@@ -18,6 +20,18 @@ const webMaxBodyBytes = 6 << 20 // 6 MB default body size limit (accommodates im
 var webSensitiveErrorPatterns = []*regexp.Regexp{
 	regexp.MustCompile(`(?i)([a-z]:\\|/)[^\s"'<>]+`),
 	regexp.MustCompile(`\b(?:\d{1,3}\.){3}\d{1,3}(?::\d+)?\b`),
+}
+
+func recoverPanic(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer func() {
+			if rec := recover(); rec != nil {
+				slog.Error("web.panic_recovered", "path", r.URL.Path, "panic", rec, "stack", string(debug.Stack()))
+				http.Error(w, `{"ok":false,"error":"internal server error"}`, http.StatusInternalServerError)
+			}
+		}()
+		next.ServeHTTP(w, r)
+	})
 }
 
 func limitRequestBody(next http.Handler) http.Handler {
@@ -89,7 +103,7 @@ func setAuthCookie(store *webAuthSessionStore, w http.ResponseWriter, r *http.Re
 		return
 	}
 	sid := store.create(token)
-	http.SetCookie(w, &http.Cookie{
+	http.SetCookie(w, &http.Cookie{ // #nosec G124 -- attributes are set below; Secure is conditional for localhost HTTP.
 		Name:     webAuthCookieName,
 		Value:    sid,
 		Path:     "/api",
@@ -101,7 +115,7 @@ func setAuthCookie(store *webAuthSessionStore, w http.ResponseWriter, r *http.Re
 }
 
 func clearAuthCookie(w http.ResponseWriter, r *http.Request) {
-	http.SetCookie(w, &http.Cookie{
+	http.SetCookie(w, &http.Cookie{ // #nosec G124 -- attributes are set below; Secure is conditional for localhost HTTP.
 		Name:     webAuthCookieName,
 		Value:    "",
 		Path:     "/api",

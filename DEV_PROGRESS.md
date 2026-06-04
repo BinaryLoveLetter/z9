@@ -9,14 +9,28 @@
 
 ### 2026-06-04 - 全量鲁棒性与产品工程闭环
 
-#### Completed
+#### Completed - 第一轮：Goroutine 泄漏修复
 - 修复 `NewTestHandler` 使用 `context.Background()` 导致 `rateLimitRequests` 清理 goroutine 永不退出：改为接受 `ctx context.Context` 参数，所有调用处传入 `t.Context()`。
 - 修复 `TestHandleAgentRunGovernanceRejection` 同时调用 `AttemptEntry()` + `Register()` 导致 `entryCount` 翻倍（4→8），且测试结束后未 Unregister：移除多余 `AttemptEntry`，添加 `t.Cleanup` 清理。
-- 修复 `web.agent_parallel_collector` goroutine 无 context 取消分支，超时可达 15 分钟：添加 `case <-r.Context().Done(): return`。
+- 修复 `web.agent_parallel_collector` goroutine 无 context 取消分支：添加 `case <-r.Context().Done(): return`。
 - 修复 `webAgentRunTestProvider.StreamResponse` goroutine 不受 ctx 控制：使用 `select + ctx.Done()` 保护每次 channel 发送。
 - 修复 `web.agent_sequential` goroutine 无 context 取消：添加 `seqCtx` 检查 `r.Context().Done()`。
 - 修复 `web_runtime_test.go`、`web_permission_test.go`、`web_auth_security_test.go` 中 5 处 `context.Background()` → 全部替换为 `t.Context()`。
 - 修复 `TestWebFetchTool_Execute` / `TestWebSearchTool_Execute` 网络不可用时 `t.Fatalf` → 改为 `t.Skipf`，添加 10s 超时。
+
+#### Completed - 第二轮：多维度交叉检验修复（12 个高严重度问题）
+- **H1 安全**：`handleGitDiff` file 参数分支原始 diff 未经 `webSafeContent` 脱敏 → 改为 JSON 响应 + 脱敏
+- **H2 安全**：HTTP handler 链缺少全局 panic 恢复中间件 → 添加 `recoverPanic` 中间件
+- **H3 资源泄漏**：`web.agent_sequential` 和 `web.agent_parallel_collector` 使用 `r.Context()` 导致 HTTP 响应后 goroutine 过早退出 → 改为独立 `context.WithTimeout(context.Background(), ...)`
+- **H4 空值**：`syncApprovalMode` 中 `s.cfg` 为 nil 时解引用 `s.cfg.PermissionMode` → 使用局部变量缓存
+- **H5 空值**：`web_start.go` 中 `s.app.Config.MaxTurns` 未检查 nil → 添加 nil check
+- **H6 降级**：`app_vault.go` 单个 provider `SaveVaultEntry` 失败导致后续全部跳过 → `return` 改为 `continue`
+- **H7 错误处理**：`harness/events.go` emitEvent channel 满时静默丢弃 → 添加 `slog.Warn` 日志
+- **H8 错误处理**：`harness/tools.go` generateToolSummary 使用裸 `go func` + `fmt.Fprintf(os.Stderr)` → 改为 `safego.Go` + `slog.Error`
+- **H9 并发**：`agent/registry.go` EntryGuard.Release 可能被重复调用导致 `entryCount` 下溢 → 添加 `released` 标志
+- **H10 边界**：`web_maintenance.go` POST body `RetentionDays` 接受负值 → 添加非负校验
+- **H11 并发**：`web_recovery.go` state 局部变量在 goroutine 和清理闭包间存在数据竞争 → 添加 `sync.Mutex` 保护
+- **H12 类型**：`webGitDiffResponse` 添加 `Diff` 字段用于脱敏后的 diff 输出
 
 #### Verification
 - `go build ./...` - PASS

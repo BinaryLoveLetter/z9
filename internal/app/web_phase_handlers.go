@@ -253,6 +253,7 @@ func (s *webServer) handleReviewApply(w http.ResponseWriter, r *http.Request) {
 			webJSONError(w, http.StatusBadRequest, "invalid file path")
 			return
 		}
+		// #nosec G204 -- fixed git executable; rel is constrained by safeWorkspaceRelPath.
 		if out, err := exec.Command("git", "-C", workingDir, "add", "--", rel).CombinedOutput(); err != nil {
 			webJSONError(w, http.StatusInternalServerError, "stage failed: "+webFriendlyError(err)+" - "+vault.ScrubSecrets(string(out)))
 			return
@@ -361,7 +362,9 @@ func (s *webServer) handleGitLog(w http.ResponseWriter, r *http.Request) {
 	}
 	limit := 20
 	if v := r.URL.Query().Get("limit"); v != "" {
-		fmt.Sscanf(v, "%d", &limit)
+		if _, err := fmt.Sscanf(v, "%d", &limit); err != nil {
+			limit = 20
+		}
 	}
 	commits, err := alaricgit.GetRecentLog(workingDir, limit)
 	if err != nil {
@@ -1074,7 +1077,7 @@ func (s *webServer) listGitChangedFiles(source string) []map[string]any {
 	default:
 		args = []string{"-C", root, "diff", "--name-status"}
 	}
-	cmd := exec.Command("git", args...)
+	cmd := exec.Command("git", args...) // #nosec G204 -- fixed git executable; args are built from whitelisted change sources.
 	out, err := cmd.Output()
 	if err != nil {
 		return nil
@@ -1094,12 +1097,12 @@ func (s *webServer) listGitChangedFiles(source string) []map[string]any {
 		}
 		adds, dels := 0, 0
 		if source != "untracked" {
-			statCmd := exec.Command("git", "-C", root, "diff", "--numstat", "HEAD", "--", name)
+			statCmd := exec.Command("git", "-C", root, "diff", "--numstat", "HEAD", "--", name) // #nosec G204 -- fixed git executable; name comes from git diff output.
 			if statOut, statErr := statCmd.Output(); statErr == nil {
 				sp := strings.Fields(strings.TrimSpace(string(statOut)))
 				if len(sp) >= 2 {
-					fmt.Sscanf(sp[0], "%d", &adds)
-					fmt.Sscanf(sp[1], "%d", &dels)
+					_, _ = fmt.Sscanf(sp[0], "%d", &adds)
+					_, _ = fmt.Sscanf(sp[1], "%d", &dels)
 				}
 			}
 		}
@@ -1150,6 +1153,7 @@ func appendGitFiles(lists ...[]map[string]any) []map[string]any {
 // ============================================================================
 
 func syncApprovalMode(s *webServer, mode string) {
+	permMode := types.ModeDefault
 	if s.cfg != nil {
 		switch mode {
 		case "auto":
@@ -1157,9 +1161,10 @@ func syncApprovalMode(s *webServer, mode string) {
 		default:
 			s.cfg.PermissionMode = types.ModeDefault
 		}
+		permMode = s.cfg.PermissionMode
 	}
 	if s.app != nil && s.app.PermissionEngine != nil {
-		s.app.PermissionEngine.SetMode(s.cfg.PermissionMode)
+		s.app.PermissionEngine.SetMode(permMode)
 	}
 }
 
@@ -1369,7 +1374,7 @@ func (s *webServer) handleAgentParallelStream(w http.ResponseWriter, r *http.Req
 	// Get run ID from query
 	runID := r.URL.Query().Get("run_id")
 	if runID == "" {
-		fmt.Fprintf(w, "data: {\"error\": \"run_id required\"}\n\n")
+		_, _ = fmt.Fprintf(w, "data: {\"error\": \"run_id required\"}\n\n")
 		return
 	}
 
@@ -1391,7 +1396,9 @@ func (s *webServer) handleAgentParallelStream(w http.ResponseWriter, r *http.Req
 		}
 
 		jsonData, _ := json.Marshal(event)
-		fmt.Fprintf(w, "data: %s\n\n", jsonData)
+		if _, err := fmt.Fprintf(w, "data: %s\n\n", jsonData); err != nil {
+			return
+		}
 		flusher.Flush()
 
 		progress += 10
@@ -1406,7 +1413,9 @@ func (s *webServer) handleAgentParallelStream(w http.ResponseWriter, r *http.Req
 		"message":  "Analysis completed",
 	}
 	jsonData, _ := json.Marshal(completion)
-	fmt.Fprintf(w, "data: %s\n\n", jsonData)
+	if _, err := fmt.Fprintf(w, "data: %s\n\n", jsonData); err != nil {
+		return
+	}
 	flusher.Flush()
 }
 
@@ -1424,7 +1433,7 @@ func listProjectFiles(root string) []string {
 		".sql": true, ".graphql": true, ".proto": true,
 	}
 
-	filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
+	_ = filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
 		if err != nil {
 			return nil
 		}

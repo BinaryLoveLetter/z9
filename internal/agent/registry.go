@@ -18,13 +18,13 @@ const MaxAgents = 128
 
 // State Agent 状态
 type State struct {
-	ID         string            `json:"id"`
-	Name       string            `json:"name"`
-	Role       string            `json:"role"`
-	statusVal  atomic.Value      // Status (concurrent-safe)
-	ThreadID   string            `json:"thread_id"`
-	ParentID   string            `json:"parent_id,omitempty"`
-	CreatedAt  time.Time         `json:"created_at"`
+	ID        string       `json:"id"`
+	Name      string       `json:"name"`
+	Role      string       `json:"role"`
+	statusVal atomic.Value // Status (concurrent-safe)
+	ThreadID  string       `json:"thread_id"`
+	ParentID  string       `json:"parent_id,omitempty"`
+	CreatedAt time.Time    `json:"created_at"`
 }
 
 // Status returns the current agent status (concurrent-safe).
@@ -33,7 +33,11 @@ func (s *State) Status() Status {
 	if v == nil {
 		return ""
 	}
-	return v.(Status)
+	status, ok := v.(Status)
+	if !ok {
+		return ""
+	}
+	return status
 }
 
 // SetStatus updates the agent status (concurrent-safe).
@@ -45,8 +49,8 @@ func (s *State) SetStatus(st Status) {
 type Status string
 
 const (
-	StatusStarting Status = "starting"
-	StatusRunning  Status = "running"
+	StatusStarting  Status = "starting"
+	StatusRunning   Status = "running"
 	StatusIdle      Status = "idle"
 	StatusPaused    Status = "paused"
 	StatusStopping  Status = "stopping"
@@ -57,12 +61,12 @@ const (
 
 // Registry Agent 注册表
 type Registry struct {
-	agents      map[string]*State
-	children    map[string][]string // parentID → childIDs
-	mu          sync.Mutex
-	entryCount  atomic.Int32      // CAS 原子计数，上限 MaxAgents(128)
-	stopCh      chan struct{}
-	closed      atomic.Bool
+	agents     map[string]*State
+	children   map[string][]string // parentID → childIDs
+	mu         sync.Mutex
+	entryCount atomic.Int32 // CAS 原子计数，上限 MaxAgents(128)
+	stopCh     chan struct{}
+	closed     atomic.Bool
 }
 
 // NewRegistry 创建注册表
@@ -101,6 +105,19 @@ func (r *Registry) AttemptEntry() (*EntryGuard, error) {
 
 // Register 注册 Agent
 func (r *Registry) Register(state *State, parentID string) error {
+	guard, err := r.AttemptEntry()
+	if err != nil {
+		return err
+	}
+	if err := r.registerReserved(state, parentID); err != nil {
+		guard.Release()
+		return err
+	}
+	guard.Commit()
+	return nil
+}
+
+func (r *Registry) registerReserved(state *State, parentID string) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
@@ -122,6 +139,9 @@ func (r *Registry) Unregister(id string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
+	if _, ok := r.agents[id]; !ok {
+		return
+	}
 	delete(r.agents, id)
 	r.entryCount.Add(-1)
 
@@ -245,6 +265,7 @@ func (r *Registry) collectSubtree(rootID string) []string {
 type EntryGuard struct {
 	registry  *Registry
 	committed bool
+	released  bool
 }
 
 // Commit 确认注册成功
@@ -254,6 +275,10 @@ func (g *EntryGuard) Commit() {
 
 // Release 释放入口（不注册，回退计数）
 func (g *EntryGuard) Release() {
+	if g.released {
+		return
+	}
+	g.released = true
 	if !g.committed {
 		g.registry.entryCount.Add(-1)
 	}
@@ -268,26 +293,26 @@ func (g *EntryGuard) Release() {
 type MessageKind string
 
 const (
-	KindToolRequest MessageKind = "tool_request"
-	KindResponse    MessageKind = "response"
+	KindToolRequest  MessageKind = "tool_request"
+	KindResponse     MessageKind = "response"
 	KindNotification MessageKind = "notification"
 )
 
 // MailboxMessage Agent 间消息
 type MailboxMessage struct {
-	ID         string      `json:"id"`
-	FromAgent  string      `json:"from_agent"`
-	ToAgent    string      `json:"to_agent"`
-	Kind       MessageKind `json:"kind"`
-	Content    string      `json:"content"`
-	SentAt     time.Time   `json:"sent_at"`
+	ID        string      `json:"id"`
+	FromAgent string      `json:"from_agent"`
+	ToAgent   string      `json:"to_agent"`
+	Kind      MessageKind `json:"kind"`
+	Content   string      `json:"content"`
+	SentAt    time.Time   `json:"sent_at"`
 }
 
 // Mailbox Agent 邮箱
 type Mailbox struct {
 	messages  map[string][]MailboxMessage // agentID → messages
 	mu        sync.RWMutex
-	cooldowns map[string]time.Time        // agentID → last send time
+	cooldowns map[string]time.Time // agentID → last send time
 }
 
 // NewMailbox 创建邮箱

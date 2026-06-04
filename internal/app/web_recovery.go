@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/alaric-ai/alaric/internal/commands"
@@ -48,14 +49,17 @@ func startWebRuntimeState(ctx context.Context, cfg *config.Config) func() {
 	writeWebRuntimeState(path, state)
 
 	done := make(chan struct{})
+	var stateMu sync.Mutex
 	safego.Go("web.runtime_state_ticker", func() {
 		ticker := time.NewTicker(30 * time.Second)
 		defer ticker.Stop()
 		for {
 			select {
 			case <-ticker.C:
+				stateMu.Lock()
 				state.LastSeenAt = time.Now().Unix()
 				writeWebRuntimeState(path, state)
+				stateMu.Unlock()
 			case <-ctx.Done():
 				return
 			case <-done:
@@ -66,10 +70,12 @@ func startWebRuntimeState(ctx context.Context, cfg *config.Config) func() {
 
 	return func() {
 		close(done)
+		stateMu.Lock()
 		state.LastSeenAt = time.Now().Unix()
 		state.CleanShutdownAt = state.LastSeenAt
 		state.LastCleanShutdownAt = state.CleanShutdownAt
 		writeWebRuntimeState(path, state)
+		stateMu.Unlock()
 	}
 }
 
@@ -82,7 +88,7 @@ func webRuntimeStatePath(cfg *config.Config) string {
 
 func readWebRuntimeState(path string) webRuntimeStateFile {
 	var state webRuntimeStateFile
-	data, err := os.ReadFile(path)
+	data, err := os.ReadFile(path) // #nosec G304 -- path is fixed to runtime/web_state.json under the configured data directory.
 	if err != nil {
 		return state
 	}

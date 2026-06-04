@@ -192,7 +192,11 @@ func (s *webServer) startWebRun(requestCtx context.Context, req webStartRequest)
 		return webStartResponse{RequestID: reqID, RunID: runID, SessionID: req.SessionID}, nil
 	}
 
-	h, _, err := s.createWebHarness(&req.SessionID, s.app.Config.MaxTurns)
+	maxTurns := 0
+	if s.app.Config != nil {
+		maxTurns = s.app.Config.MaxTurns
+	}
+	h, _, err := s.createWebHarness(&req.SessionID, maxTurns)
 	if err != nil {
 		slog.Error("web.start.new_harness_failed",
 			"trace_id", traceID,
@@ -254,7 +258,7 @@ func (s *webServer) startWebRun(requestCtx context.Context, req webStartRequest)
 				if retryEvt := webExecutionRetryEvent(1, checklist); retryEvt != nil {
 					pr.appendEvent(retryEvt)
 				}
-				retryHarness, _, retryHarnessErr := s.createWebHarness(&req.SessionID, s.app.Config.MaxTurns)
+				retryHarness, _, retryHarnessErr := s.createWebHarness(&req.SessionID, maxTurns)
 				if retryHarnessErr != nil {
 					runErr = retryHarnessErr
 				} else {
@@ -889,7 +893,7 @@ func webPersonalRulesContextMessage(workingDir string) string {
 
 func webMarkdownContextMessage(workingDir, relPath, title string) string {
 	path := filepath.Join(strings.TrimSpace(workingDir), relPath)
-	content, err := os.ReadFile(path)
+	content, err := os.ReadFile(path) // #nosec G304 -- path is fixed to a known markdown context file under the selected working directory.
 	if err != nil || len(content) == 0 {
 		return ""
 	}

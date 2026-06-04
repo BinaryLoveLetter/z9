@@ -1,9 +1,7 @@
 package harness
 
 import (
-	"fmt"
 	"log/slog"
-	"os"
 	"strings"
 
 	"github.com/alaric-ai/alaric/internal/types"
@@ -23,12 +21,13 @@ func (h *Harness) CloseEvents() {
 func (h *Harness) emitEvent(eventType EventType, data any) {
 	defer func() {
 		if r := recover(); r != nil {
-			fmt.Fprintf(os.Stderr, "[alaric] panic in emitEvent(%v): %v\n", eventType, r)
+			slog.Error("harness.emit_event_panic", "event_type", eventType, "panic", r)
 		}
 	}()
 	select {
 	case h.eventCh <- Event{Type: eventType, Data: data}:
 	default:
+		slog.Warn("harness.emit_event_dropped", "event_type", eventType, "reason", "channel full")
 	}
 }
 

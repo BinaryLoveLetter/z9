@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"log/slog"
@@ -271,7 +272,10 @@ func (s *webServer) handleAgentRun(w http.ResponseWriter, r *http.Request) {
 		sessionID := body.SessionID
 		parentID := parentThreadID
 		safego.Go("web.agent_sequential", func() {
-			seqCtx := r.Context()
+			// 使用独立 context，不依赖 HTTP 请求生命周期
+			// Agent 运行可能持续数分钟，HTTP 响应发送后请求 context 会被取消
+			seqCtx, seqCancel := context.WithTimeout(context.Background(), time.Duration(maxTurns*maxToolCalls)*time.Minute)
+			defer seqCancel()
 			run := s.app.AgentOrchestrator.RunSequential(
 				defaultProvider, allTools, sessionID, body.Task,
 				maxTurns, maxToolCalls, permMode, permChecker,
@@ -375,6 +379,9 @@ func (s *webServer) handleAgentRun(w http.ResponseWriter, r *http.Request) {
 		gov := governance
 		safego.Go("web.agent_parallel_collector", func() {
 			collectPolicy := agent.DefaultGovernancePolicy(maxToolCalls)
+			// 使用独立 context，不依赖 HTTP 请求生命周期
+			collectCtx, collectCancel := context.WithTimeout(context.Background(), time.Duration(collectPolicy.MaxDurationSeconds)*time.Second+30*time.Second)
+			defer collectCancel()
 			collectTimeout := time.Duration(collectPolicy.MaxDurationSeconds) * time.Second
 			deadline := time.Now().Add(collectTimeout)
 			ticker := time.NewTicker(2 * time.Second)
@@ -440,7 +447,7 @@ func (s *webServer) handleAgentRun(w http.ResponseWriter, r *http.Request) {
 						slog.Warn("web.agent.session_event_append_failed", "thread_id", parentID, "error", err)
 					}
 					return
-				case <-r.Context().Done():
+				case <-collectCtx.Done():
 					return
 				default:
 				}

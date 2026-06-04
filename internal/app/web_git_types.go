@@ -38,6 +38,7 @@ type webGitDiffResponse struct {
 	OK        bool                    `json:"ok"`
 	Path      string                  `json:"path"`
 	Source    string                  `json:"source"`
+	Diff      string                  `json:"diff,omitempty"`
 	Lines     []webPermissionDiffLine `json:"lines"`
 	Added     int                     `json:"added,omitempty"`
 	Removed   int                     `json:"removed,omitempty"`

@@ -3,11 +3,11 @@ package harness
 import (
 	"context"
 	"fmt"
-	"os"
 	"sort"
 	"strings"
 
 	"github.com/alaric-ai/alaric/internal/executor"
+	"github.com/alaric-ai/alaric/internal/safego"
 	"github.com/alaric-ai/alaric/internal/tools"
 	"github.com/alaric-ai/alaric/internal/types"
 	"github.com/alaric-ai/alaric/internal/vault"
@@ -303,12 +303,7 @@ func (h *Harness) buildToolDefs() []tools.ToolDef {
 // generateToolSummary 异步生成工具摘要 + TDD 检测
 func (h *Harness) generateToolSummary(results map[string]*executor.ToolTaskResult) {
 	turnCount := h.state.TurnCount
-	go func() {
-		defer func() {
-			if r := recover(); r != nil {
-				fmt.Fprintf(os.Stderr, "[alaric] generateToolSummary panic: %v\n", r)
-			}
-		}()
+	safego.Go("harness.generate_tool_summary", func() {
 		summaryBody, testCmd, testOutput := buildToolSummaryBody(turnCount, results)
 		var sb strings.Builder
 		sb.WriteString(summaryBody)
@@ -365,7 +360,7 @@ func (h *Harness) generateToolSummary(results map[string]*executor.ToolTaskResul
 		}
 		h.state.PendingToolSummary = sb.String()
 		h.mu.Unlock()
-	}()
+	})
 }
 
 // ============================================================================

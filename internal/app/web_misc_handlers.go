@@ -352,10 +352,11 @@ func (s *webServer) handleGitDiff(w http.ResponseWriter, r *http.Request) {
 			webJSON(w, http.StatusForbidden, webGitDiffResponse{Path: rel, Lines: []webPermissionDiffLine{}, Error: "file is blocked from Web diff preview"})
 			return
 		}
+		// #nosec G204 -- fixed git executable; rel is constrained by safeWorkspaceRelPath.
 		cmd := exec.Command("git", "-C", root, "diff", "HEAD", "--", rel)
 		out, _ := cmd.Output()
-		w.Header().Set("Content-Type", "text/plain")
-		w.Write(out)
+		safeDiff, _ := webSafeContent(string(out))
+		webJSON(w, http.StatusOK, webGitDiffResponse{Path: rel, Diff: safeDiff})
 		return
 	}
 

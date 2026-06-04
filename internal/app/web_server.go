@@ -18,7 +18,7 @@ import (
 // callers should pass t.Context() (Go 1.24+) so goroutines are cancelled when the test ends.
 func NewTestHandler(ctx context.Context, a *App, cfg *config.Config) http.Handler {
 	srv := newWebServer(a, cfg)
-	return traceRequests(rateLimitRequests(ctx, securityHeaders(checkAPIToken(srv.authSessionStore, limitRequestBody(compressMiddleware(srv.routes()))))))
+	return traceRequests(rateLimitRequests(ctx, recoverPanic(securityHeaders(checkAPIToken(srv.authSessionStore, limitRequestBody(compressMiddleware(srv.routes())))))))
 }
 
 func newWebServer(a *App, cfg *config.Config) *webServer {

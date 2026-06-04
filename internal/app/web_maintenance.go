@@ -31,6 +31,10 @@ func (s *webServer) handleMaintenance(w http.ResponseWriter, r *http.Request) {
 			webHTTPError(w, err, http.StatusBadRequest)
 			return
 		}
+		if req.RetentionDays < 0 {
+			webJSONError(w, http.StatusBadRequest, "retention_days must be non-negative")
+			return
+		}
 		opts := db.MaintenanceOptions{RetentionDays: req.RetentionDays, Vacuum: req.Vacuum}
 		if !req.Confirm {
 			summary, err := s.app.DB.MaintenancePreview(opts)
