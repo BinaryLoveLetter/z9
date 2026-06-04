@@ -1,11 +1,64 @@
 # Alaric - 开发进度
 
-## 当前状态快照（2026-06-04）
+## 当前状态快照（2026-06-05）
 
-- 当前阶段：个人使用优化打磨；全量鲁棒性与产品工程闭环已完成。
-- 最新完成：修复 6 处 goroutine 泄漏导致 `internal/app` 测试超时的问题，修复 2 处网络依赖测试在离线环境下 FAIL 的问题。
-- 最新验证：`go build ./...` PASS；`go vet ./...` PASS；`golangci-lint run ./...` 0 issues；`go test ./...` 全部 PASS；覆盖率 app:70.6% agent:74.9% vault:97.8% db:74.2%。
-- 下一步建议：考虑为 `webLocalEnvironmentSummaryFor` 中的 `exec.LookPath` 添加超时或 mock，减少 Windows 环境下测试耗时（当前 ~200s）。
+- 当前阶段：I1-I4 迭代修复 + 深度安全审查已完成；三轮递进式质量保障全部完成。
+- 最新完成：I3（Context/安全 7 项）+ I4（API 契约统一 8 项）+ 深度审查（资源泄漏 3 项 + 安全漏洞 4 项）。
+- 最新验证：`go build ./...` PASS；`go vet ./...` PASS；`golangci-lint run ./...` 0 issues；关键模块测试全部 PASS。
+- 下一步建议：持续补充测试覆盖（goal/harness/tools 目录），考虑 CI 环境启用 `-race` 检测。
+
+### 2026-06-05 - I3+I4 迭代修复 + 深度安全审查
+
+#### Completed - I3: Context 传播与安全加固（7 项）
+- I3-3: `isShellCommandAllowed` 改为前缀+元字符检查，拒绝 `;|&$\`` 等注入
+- I3-4: `ALARIC_SHELL_ALLOW_EXTRA` 添加 `sync.Once` 延迟加载 + 元字符过滤 + `slog` 审计日志
+- I3-9: `mcp/server.go` `readMessage` 放入独立 goroutine，主循环 `select` 监听 `ctx.Done()`
+- I3-10: `agent/orchestrator.go` 新增 `SpawnContext`/`SpawnSyncContext`，原方法委托，向后兼容
+- I3-11: `web_start.go` `planWebStart` 接收 `ctx`，`command.Handler.Handle` 使用 `ctx`
+- I3-31: `mcp/client.go` pending map + readLoop + channel select 模式（参照 lsp/client.go），支持 context 取消
+- I3-32: `release/runner.go` 审计日志 + 危险命令模式校验（`rm -rf /`、`curl|sh` 等）
+
+#### Completed - I4: API 契约统一（8 项，I4-19 跳过）
+- I4-1a: `web_goal.go` 3 处 `webJSONError` 参数类型错误（map→string）
+- I4-1b: `web_goal.go` 消除 HTTP 200+ok:false 模式，改用正确状态码+webJSONError
+- I4-2a: `web_misc_handlers.go` handleSessionTitle/Model 错误格式统一为 webJSONError
+- I4-2b: `web_misc_handlers.go` handleGitDiff 错误格式统一为 webJSONError
+- I4-2c: `web_mcp.go` 15 处错误响应改为 webJSONError
+- I4-2d: `web_phase_handlers.go` 17 处混合格式统一为 webJSONError
+- I4-18: SSE 端点错误格式统一，定义 `sseError` 辅助函数
+- I4-19: POST handler Content-Type 验证（跳过，低优先级，影响 curl 用户）
+
+#### Completed - 深度审查：资源泄漏修复（3 项）
+- RL-1: `mcp/client.go` Close 添加 `c.stdin.Close()`
+- RL-2: `lsp/client.go` Shutdown 添加 `c.stdin.Close()`
+- RL-3: `mcp/stdio_client.go` Close 添加 `c.stdout.Close()`
+
+#### Completed - 深度审查：安全漏洞修复（4 项）
+- SEC-1: `web_fetch.go` SSRF 防护 — 自定义 `DialContext`，DNS 解析后拦截 RFC 1918/链路本地/回环/云元数据 IP
+- SEC-2: `git_tools.go` 参数注入 — 4 处添加 `--` 分隔符
+- SEC-3: `web_status.go` shell 白名单 `python -c`/`node -e` 绕过 — 添加 `shellCodeExecFlags` 检查
+- SEC-4: `web_status.go` ALARIC_SHELL_ALLOW_EXTRA 配置风险 — 与 SEC-3 合并修复
+
+#### Completed - 技术债修复（3 项）
+- R1: `db/messages.go` unmarshalParts 错误日志优化（合并 nil 检查日志为 error 日志）
+- R2: `web_mcp.go` + `app.go` MCP Close 错误添加 `slog.Warn`
+- R3: `hooks_test.go` 补写 `TestFire_DenyPriority` 测试（用 helper process 方式）
+
+#### Verification
+- `go build ./...` - PASS
+- `go vet ./...` - PASS
+- `golangci-lint run ./...` - 0 issues
+- 关键模块测试全部 PASS（app/hooks/db/mcp/lsp/tools/goal）
+
+#### 深度审查排除项（经代码验证的误报/已有覆盖）
+- HTTP 服务中 panic → `recoverPanic` 中间件兜底，crypto/rand 失败不应降级
+- goalFromModel 静默丢弃返回值 → 丢弃的是 createdAt/updatedAt，无业务用途
+- goal/ 零测试覆盖 → 实际有 615 行、30+ 测试函数
+- 编辑器僵尸进程 → Windows OS 自动回收，`Wait()` 会阻塞 HTTP
+- context.Background() 在 HTTP handler → Agent 需超出请求生命周期，设计正确
+- HTTP Response.Body/文件句柄/数据库连接/Channel/Context 泄漏 → 全部验证有正确关闭
+- 路径遍历 → `safeWorkspaceRelPath` 多层防御已验证
+- 认证绕过 → `subtle.ConstantTimeCompare` + `crypto/rand` 已验证
 
 ### 2026-06-04 - 全量鲁棒性与产品工程闭环
 
@@ -8151,40 +8204,56 @@
 
 ## 已知问题与技术债（多维度交叉检验遗留）
 
-| # | 问题 | 严重度 | 状态 | 迭代批次 |
+> I1-I4 迭代 + 深度审查已全部完成，以下问题均已修复。
+
+| # | 问题 | 严重度 | 状态 | 修复批次 |
 |---|------|--------|------|----------|
-| 1 | `web_goal.go` 三个 handler 所有错误返回 200 OK | 🟡 | 待处理 | I4 |
-| 2 | 错误响应格式不统一（3 种并存：`{error}` / `{ok,error}` / `{ok,data}`） | 🟡 | 待处理 | I4 |
-| 3 | `isShellCommandAllowed` 前缀匹配过于宽松，可被绕过 | 🟡 | 待处理 | I3 |
-| 4 | `ALARIC_SHELL_ALLOW_EXTRA` 环境变量可绕过命令白名单 | 🟢 | 待处理 | I3 |
-| 5 | `webCredentialSummaryFor` 泄露凭证来源（source 字段） | 🟢 | 待处理 | I1 |
-| 6 | `goal/orchestrator.go` + `goal/scheduler.go` emit 方法静默丢弃事件 | 🟡 | 待处理 | I2 |
-| 7 | `runner/local.go` emit 方法高负载下丢弃事件 | 🟢 | 待处理 | I2 |
-| 8 | `web_status_helpers.go` 多处 Lock 未用 defer Unlock | 🟢 | 待处理 | I1 |
-| 9 | `mcp/server.go` 阻塞读取期间无法响应 context 取消 | 🟡 | 待处理 | I3 |
-| 10 | `agent/orchestrator.go` Spawn/SpawnSync 使用 Background() | 🟡 | 待处理 | I3 |
-| 11 | `web_start.go:611` 命令处理使用 Background() | 🟡 | 待处理 | I3 |
-| 12 | `web_start.go:122` pollRequest 在 sync.Map 中无 TTL 清理 | 🟢 | 待处理 | I2 |
-| 13 | `e2e_test.go` get() 返回未关闭 Body 的 Response | 🟢 | 待处理 | I1 |
-| 14 | `web_agent.go` goroutine 中 s.app.DB 无 nil check | 🟡 | 待处理 | I2 |
-| 15 | `web_agent.go` body.Roles 未检查空字符串元素 | 🟢 | 待处理 | I1 |
-| 16 | `web_agent_governance.go` int(latest.Position) 不安全类型转换 | 🟢 | 待处理 | I1 |
-| 17 | `db/maintenance.go` time.Duration 乘法溢出风险 | 🟢 | 待处理 | I1 |
-| 18 | SSE 端点错误格式不一致 | 🟡 | 待处理 | I4 |
-| 19 | POST handler 未验证 Content-Type | 🟢 | 待处理 | I4 |
-| 20 | `handleAutomation` DELETE 未验证 id 非空 | 🟢 | 待处理 | I1 |
-| 21 | `settings.go` json.Unmarshal 错误被静默忽略 | 🟡 | 待处理 | I1 |
-| 22 | `web_agent.go` ensureWebSession 返回值被忽略 | 🟡 | 待处理 | I2 |
-| 23 | `web_trigger_start.go` UpdateTriggerEventStatusReason 错误被忽略 | 🟡 | 待处理 | I1 |
-| 24 | `web_start.go` ClearMessages 错误被静默忽略 | 🟡 | 待处理 | I1 |
-| 25 | `web_phase_handlers.go` filepath.Walk 错误被忽略 | 🟢 | 待处理 | I1 |
-| 26 | `web_workspace.go` filepath.WalkDir 错误被忽略 | 🟢 | 待处理 | I1 |
-| 27 | `web_start.go` appendFinalReport 传入原始 err.Error() 可能泄露内部信息 | 🟡 | 待处理 | I2 |
-| 28 | `web_middleware.go` webSensitiveErrorPatterns 不覆盖 Unix 路径 | 🟡 | 待处理 | I2 |
-| 29 | `web_recovery.go` MkdirAll 失败静默返回 | 🟡 | 待处理 | I1 |
-| 30 | `settings.go` loadSettings 目录创建失败静默返回 | 🟡 | 待处理 | I1 |
-| 31 | `mcp/client.go` sendRequest 阻塞读取不尊重 context | 🟡 | 待处理 | I3 |
-| 32 | `release/runner.go` shell 命令执行来自配置文件，缺乏运行时校验 | 🟢 | 待处理 | I3 |
+| 1 | `web_goal.go` 三个 handler 所有错误返回 200 OK | 🟡 | ✅ 已修复 | I4 |
+| 2 | 错误响应格式不统一（3 种并存） | 🟡 | ✅ 已修复 | I4 |
+| 3 | `isShellCommandAllowed` 前缀匹配过于宽松 | 🟡 | ✅ 已修复 | I3+SEC-3 |
+| 4 | `ALARIC_SHELL_ALLOW_EXTRA` 环境变量可绕过命令白名单 | 🟢 | ✅ 已修复 | I3+SEC-4 |
+| 5 | `webCredentialSummaryFor` 泄露凭证来源 | 🟢 | ✅ 已修复 | I1 |
+| 6 | `goal/orchestrator.go` + `goal/scheduler.go` emit 静默丢弃事件 | 🟡 | ✅ 已修复 | I2 |
+| 7 | `runner/local.go` emit 方法高负载下丢弃事件 | 🟢 | ✅ 已修复 | I2 |
+| 8 | `web_status_helpers.go` 多处 Lock 未用 defer Unlock | 🟢 | ✅ 已修复 | I1 |
+| 9 | `mcp/server.go` 阻塞读取期间无法响应 context 取消 | 🟡 | ✅ 已修复 | I3 |
+| 10 | `agent/orchestrator.go` Spawn/SpawnSync 使用 Background() | 🟡 | ✅ 已修复 | I3 |
+| 11 | `web_start.go:611` 命令处理使用 Background() | 🟡 | ✅ 已修复 | I3 |
+| 12 | `web_start.go:122` pollRequest 在 sync.Map 中无 TTL 清理 | 🟢 | ✅ 已修复 | I2 |
+| 13 | `e2e_test.go` get() 返回未关闭 Body 的 Response | 🟢 | ✅ 已修复 | I1 |
+| 14 | `web_agent.go` goroutine 中 s.app.DB 无 nil check | 🟡 | ✅ 已修复 | I2 |
+| 15 | `web_agent.go` body.Roles 未检查空字符串元素 | 🟢 | ✅ 已修复 | I1 |
+| 16 | `web_agent_governance.go` int(latest.Position) 不安全类型转换 | 🟢 | ✅ 已修复 | I1 |
+| 17 | `db/maintenance.go` time.Duration 乘法溢出风险 | 🟢 | ✅ 已修复 | I1 |
+| 18 | SSE 端点错误格式不一致 | 🟡 | ✅ 已修复 | I4 |
+| 19 | POST handler 未验证 Content-Type | 🟢 | 跳过 | I4 |
+| 20 | `handleAutomation` DELETE 未验证 id 非空 | 🟢 | ✅ 已修复 | I1 |
+| 21 | `settings.go` json.Unmarshal 错误被静默忽略 | 🟡 | ✅ 已修复 | I1 |
+| 22 | `web_agent.go` ensureWebSession 返回值被忽略 | 🟡 | ✅ 已修复 | I2 |
+| 23 | `web_trigger_start.go` UpdateTriggerEventStatusReason 错误被忽略 | 🟡 | ✅ 已修复 | I1 |
+| 24 | `web_start.go` ClearMessages 错误被静默忽略 | 🟡 | ✅ 已修复 | I1 |
+| 25 | `web_phase_handlers.go` filepath.Walk 错误被忽略 | 🟢 | ✅ 已修复 | I1 |
+| 26 | `web_workspace.go` filepath.WalkDir 错误被忽略 | 🟢 | ✅ 已修复 | I1 |
+| 27 | `web_start.go` appendFinalReport 传入原始 err.Error() | 🟡 | ✅ 已修复 | I2 |
+| 28 | `web_middleware.go` webSensitiveErrorPatterns 不覆盖 Unix 路径 | 🟡 | ✅ 已修复 | I2 |
+| 29 | `web_recovery.go` MkdirAll 失败静默返回 | 🟡 | ✅ 已修复 | I1 |
+| 30 | `settings.go` loadSettings 目录创建失败静默返回 | 🟡 | ✅ 已修复 | I1 |
+| 31 | `mcp/client.go` sendRequest 阻塞读取不尊重 context | 🟡 | ✅ 已修复 | I3 |
+| 32 | `release/runner.go` shell 命令执行缺乏运行时校验 | 🟢 | ✅ 已修复 | I3 |
+
+### 深度审查新增修复项
+
+| # | 问题 | 严重度 | 状态 | 修复批次 |
+|---|------|--------|------|----------|
+| 33 | `mcp/client.go` Close 未关闭 stdin 管道 | 🟡 | ✅ 已修复 | RL-1 |
+| 34 | `lsp/client.go` Shutdown 未关闭 stdin 管道 | 🟡 | ✅ 已修复 | RL-2 |
+| 35 | `mcp/stdio_client.go` Close 未关闭 stdout 管道 | 🟡 | ✅ 已修复 | RL-3 |
+| 36 | `web_fetch.go` SSRF 无 URL 限制 | 🔴 | ✅ 已修复 | SEC-1 |
+| 37 | `git_tools.go` 参数注入（缺 `--` 分隔符） | 🟡 | ✅ 已修复 | SEC-2 |
+| 38 | `web_status.go` shell 白名单 python -c 绕过 | 🟡 | ✅ 已修复 | SEC-3 |
+| 39 | `db/messages.go` unmarshalParts 错误静默忽略 | 🟡 | ✅ 已修复 | R1 |
+| 40 | `web_mcp.go` + `app.go` MCP Close 错误静默忽略 | 🟡 | ✅ 已修复 | R2 |
+| 41 | `hooks_test.go` 并发测试空壳 | 🟡 | ✅ 已修复 | R3 |
 
 ---
 
@@ -8397,3 +8466,83 @@
 
 #### Secret handling
 - 本轮只处理权限、整数边界、路径/命令审计注释、lint 基线和进度文档；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-04 - Go lint CI 阻塞门禁启用
+
+#### Completed
+- `.github/workflows/ci.yml` 中的 Go lint job 从观察基线升级为阻塞门禁：移除 `continue-on-error` 和 `--issues-exit-code=0`，保留 `golangci-lint v2.12.2` 与 `--timeout=5m`。
+- lint 仍只在 `ubuntu-latest` 上运行，避免 Windows matrix 重复执行同一静态检查。
+- 清理本地验证生成的未跟踪 `coverage` 覆盖率产物，保留已跟踪 `coverage.out` 不变。
+
+#### Verification
+- `go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.12.2 run --timeout=5m` - PASS，`0 issues`。
+
+#### Current position
+- Go lint 基线已经从“非阻塞观察”进入“阻塞门禁”，后续 CI 会阻止重新引入当前已清零的 lint 问题。
+- 下一步建议：做一次脏工作树分组复核；作用是区分本轮 lint/安全收敛、之前 GoalModel/测试补充、以及其它并行 AI 遗留改动，方便后续提交或拆分。
+
+#### Secret handling
+- 本轮只调整 CI lint 门禁和进度文档；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-04 - 脏工作树分组复核
+
+#### Completed
+- 当前工作树仍为大范围脏状态：已跟踪差异覆盖约 140 个文件，另有 19 个未跟踪测试/模型文件；本轮没有回退或覆盖任何并行改动。
+- 已将现有改动划分为四组，方便后续拆分验证：
+  - A. Go lint/CI/security baseline：`.golangci.yml`、`.github/workflows/ci.yml`、`DEV_PROGRESS.md`，以及 app、db、mcp、provider、release、tools、worktree 等包内的 errcheck/gosec 修复或审计注释。
+  - B. GoalModel 架构边界：`internal/db/goals.go`、`internal/db/goals_test.go`、`internal/app/app_goals.go`、`internal/app/app_goal_model.go`、`internal/app/app_goal_model_test.go`、`internal/architecture/boundary_test.go`；核心方向是 db 层只保存 `GoalModel`，goal 业务对象转换放回 app 层。
+  - C. 三处执行层回归修复：`internal/tools/filter_output.go`、`internal/tools/filter_output_test.go`、`internal/agent/orchestrator.go`、`internal/agent/registry.go`、`internal/agent/registry_test.go`、`internal/agent/governance_test.go`；对应 `filterJSON` 数组路径、`stripRolePrefix` UTF-8 切割、`Register` 计数语义。
+  - D. 其它并行 AI/历史遗留改动：`internal/app/web_agent_governance.go`、`internal/app/web_trigger_start.go`、`internal/e2e/e2e_test.go`、多组 untracked 测试文件等；这些文件需要逐个看 diff 后再决定是否归入 A/B/C 或单独处理。
+- 抽样确认：`internal/db/goals.go` 是架构边界重构，不应混入单纯 lint 提交；`internal/agent/orchestrator.go` 同时包含执行层 bug 修复和 errcheck 修复，后续拆分时要按 hunk 细分。
+
+#### Verification
+- `git status --short` - 已读取，确认存在大量 tracked/untracked 改动。
+- `git diff --name-only` - 已读取，用于建立文件分组。
+- `git diff --stat` 与 `git diff --numstat` - 已读取，用于识别大改动文件和横切面修复范围。
+- 抽样读取 `.github/workflows/ci.yml`、`.golangci.yml`、`internal/tools/filter_output.go`、`internal/agent/orchestrator.go`、`internal/db/goals.go`、`internal/app/app_goals.go`、`internal/architecture/boundary_test.go`、`internal/db/goals_test.go` 的 diff。
+
+#### Current position
+- 当前处在“脏工作树整理与拆分验证”阶段；lint/CI baseline 已完成，但尚未提交，GoalModel 架构组与其它并行改动仍需进一步复核。
+- 下一步建议：先复核 B 组 GoalModel 架构边界；作用是确认 db/app/goal 的依赖方向和序列化转换是否一致，避免后续在大量 lint 修复中隐藏架构回归。
+
+#### Secret handling
+- 本轮只读取 git 状态、diff 与进度文档，并补充分组记录；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-04 - GoalModel 架构边界复核
+
+#### Completed
+- 复核 B 组 GoalModel 改动：`internal/db` 现在只暴露 `GoalModel` 持久化模型，不再直接依赖 `internal/goal` 业务包。
+- `goalToModel` / `goalFromModel` 位于 `internal/app/app_goal_model.go`，负责业务对象与持久化模型之间的 JSON 序列化、时间兜底和会话绑定转换。
+- app 层调用点已适配新边界：`loadPersistedGoals`、`findGoal`、`saveGoal`、`GoalList`、`GoalInfo`、`handleGoalEvaluate` 以及相关测试不再依赖旧的 `GoalRecord.Goal`。
+- 架构边界测试已把 `internal/db -> internal/goal` 和 `internal/goal -> internal/db` 加入禁止依赖清单，后续会阻止 db/goal 双向耦合回流。
+
+#### Verification
+- `go test ./internal/app ./internal/db ./internal/architecture -run 'TestGoal|Test.*Goal|TestCorePackagesDoNotDependOnOuterLayers' -count=1` - PASS。
+- `go test ./internal/app -run 'TestGoalToModel|TestGoalFromModel|TestFindGoal|TestBindGoalFromMetadata|TestWeb.*Goal|Test.*Goal' -count=1` - PASS。
+- `rg "SaveGoal\\(|GetGoal\\(|ListGoals\\(|GoalRecord|GoalModel" internal -g "*.go"` - 已复核调用点，未发现仍按旧 `GoalRecord.Goal` 访问的 app/db 代码。
+
+#### Current position
+- B 组 GoalModel 架构边界具备独立推进条件：依赖方向合理，核心转换和 app/db 目标测试已通过。
+- 下一步建议：复核 D 组其它并行 AI/历史遗留改动；作用是找出不属于 lint、GoalModel 或三处回归修复的散点改动，避免后续提交时夹带未解释的行为变化。
+
+#### Secret handling
+- 本轮只读取源码、diff 和运行本地测试；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-04 - D 组散点改动复核与 e2e 测试辅助修正
+
+#### Completed
+- 抽样复核 D 组散点改动：`web_agent_governance.go` 的负数 clamp、`web_trigger_start.go` 的错误日志、`errors/user_friendly.go` / `review/report.go` / `workflow/templates.go` 的 `fmt.Fprintf` 替换，均属于 lint/staticcheck/errcheck 收敛或低风险输出格式等价改动。
+- 发现 `internal/e2e/e2e_test.go` 中 `getJSON` 为了处理错误绕开了已有 `e.get()` 辅助函数，并且仍未检查 JSON decode 错误；已改为复用 `e.get()` 并显式检查 `json.Decoder.Decode` 返回值。
+- 未跟踪文件仍有 19 个，主要是测试补充与 `app_goal_model.go`；其中 `app_goal_model.go` / `app_goal_model_test.go` 已归入 B 组，其它测试文件后续需要按包继续归属复核。
+
+#### Verification
+- `go test ./internal/e2e -count=1` - PASS。
+- `go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.12.2 run --timeout=5m` - PASS，`0 issues`。
+- `git diff --check` - PASS。
+
+#### Current position
+- D 组第一轮抽样复核完成，并修正 1 处测试辅助函数质量回退；lint 阻塞门禁仍保持干净。
+- 下一步建议：继续按包复核未跟踪测试文件；作用是确认这些测试分别服务于 lint/GoalModel/执行层回归还是其它历史改动，方便后续拆分提交时不夹带未知测试。
+
+#### Secret handling
+- 本轮只读取 diff、修改测试辅助函数和运行本地测试/lint；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。

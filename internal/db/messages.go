@@ -48,7 +48,7 @@ func (db *DB) SaveMessage(msg *types.Message) error {
 	if err != nil {
 		return fmt.Errorf("begin transaction: %w", err)
 	}
-	defer tx.Rollback()
+	defer func() { _ = tx.Rollback() }()
 
 	// Insert/update message
 	_, err = tx.Exec(
@@ -130,31 +130,6 @@ func (db *DB) messageSession(messageID string) (string, bool, error) {
 	return "", false, err
 }
 
-func (db *DB) updateMessageCountAfterSave(previousSessionID, nextSessionID string, existed bool, now int64) error {
-	if !existed {
-		_, err := db.executeWrite(
-			`UPDATE sessions SET message_count = message_count + 1, updated_at = ? WHERE id = ?`,
-			now, nextSessionID,
-		)
-		return err
-	}
-	if previousSessionID == nextSessionID {
-		_, err := db.executeWrite(`UPDATE sessions SET updated_at = ? WHERE id = ?`, now, nextSessionID)
-		return err
-	}
-	if _, err := db.executeWrite(
-		`UPDATE sessions SET message_count = CASE WHEN message_count > 0 THEN message_count - 1 ELSE 0 END, updated_at = ? WHERE id = ?`,
-		now, previousSessionID,
-	); err != nil {
-		return err
-	}
-	_, err := db.executeWrite(
-		`UPDATE sessions SET message_count = message_count + 1, updated_at = ? WHERE id = ?`,
-		now, nextSessionID,
-	)
-	return err
-}
-
 // GetMessages 获取会话的所有消息
 func (db *DB) GetMessages(sessionID string) ([]types.Message, error) {
 	rows, err := db.conn.Query(
@@ -166,7 +141,7 @@ func (db *DB) GetMessages(sessionID string) ([]types.Message, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	var messages []types.Message
 	for rows.Next() {
@@ -177,9 +152,10 @@ func (db *DB) GetMessages(sessionID string) ([]types.Message, error) {
 			&partsJSON, &msg.Model, &createdAt, &updatedAt); err != nil {
 			return nil, err
 		}
-		msg.Parts, _ = unmarshalParts(partsJSON)
-		if msg.Parts == nil {
-			slog.Warn("db: message parts unmarshal returned nil", "messageID", msg.ID)
+		var unmarshalErr error
+		msg.Parts, unmarshalErr = unmarshalParts(partsJSON)
+		if unmarshalErr != nil {
+			slog.Warn("db: message parts unmarshal failed", "messageID", msg.ID, "error", unmarshalErr)
 		}
 		msg.CreatedAt = time.Unix(createdAt, 0)
 		msg.UpdatedAt = time.Unix(updatedAt, 0)
@@ -215,27 +191,39 @@ func unmarshalParts(jsonStr string) ([]types.ContentPart, error) {
 		switch types.ContentType(w.Type) {
 		case types.ContentText:
 			var t types.TextContent
-			json.Unmarshal(w.Data, &t)
+			if err := json.Unmarshal(w.Data, &t); err != nil {
+				return nil, err
+			}
 			parts[i] = t
 		case types.ContentThinking:
 			var t types.ReasoningContent
-			json.Unmarshal(w.Data, &t)
+			if err := json.Unmarshal(w.Data, &t); err != nil {
+				return nil, err
+			}
 			parts[i] = t
 		case types.ContentImage:
 			var t types.ImageURLContent
-			json.Unmarshal(w.Data, &t)
+			if err := json.Unmarshal(w.Data, &t); err != nil {
+				return nil, err
+			}
 			parts[i] = t
 		case types.ContentToolCall:
 			var t types.ToolCall
-			json.Unmarshal(w.Data, &t)
+			if err := json.Unmarshal(w.Data, &t); err != nil {
+				return nil, err
+			}
 			parts[i] = t
 		case types.ContentToolResult:
 			var t types.ToolResult
-			json.Unmarshal(w.Data, &t)
+			if err := json.Unmarshal(w.Data, &t); err != nil {
+				return nil, err
+			}
 			parts[i] = t
 		case types.ContentFinish:
 			var t types.Finish
-			json.Unmarshal(w.Data, &t)
+			if err := json.Unmarshal(w.Data, &t); err != nil {
+				return nil, err
+			}
 			parts[i] = t
 		}
 	}

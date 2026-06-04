@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log/slog"
 	"os/exec"
 	"strings"
 	"sync"
@@ -28,6 +29,10 @@ type Client struct {
 	stdout      *bufio.Reader
 	nextID      int
 	mu          sync.Mutex
+	writeMu     sync.Mutex // 保护 stdin 写入的互斥锁
+	pending     map[int]chan *Response
+	done        chan struct{}
+	readErr     error
 	initialized bool
 	serverInfo  *ServerInfo
 	tools       []ToolDef
@@ -47,8 +52,10 @@ type ClientConfig struct {
 // NewClient 创建 MCP 客户端
 func NewClient(cfg ClientConfig) *Client {
 	return &Client{
-		name: cfg.Command,
-		info: ClientInfo{Name: cfg.Name, Version: cfg.Version},
+		name:    cfg.Command,
+		info:    ClientInfo{Name: cfg.Name, Version: cfg.Version},
+		pending: make(map[int]chan *Response),
+		done:    make(chan struct{}),
 	}
 }
 
@@ -58,7 +65,7 @@ func NewClient(cfg ClientConfig) *Client {
 
 // Connect 启动 MCP 服务进程并握手
 func (c *Client) Connect(ctx context.Context, cfg ClientConfig) error {
-	c.cmd = exec.Command(cfg.Command, cfg.Args...)
+	c.cmd = exec.Command(cfg.Command, cfg.Args...) // #nosec G204 -- MCP server command is explicit user configuration and is executed without a shell.
 	if len(cfg.Env) > 0 {
 		c.cmd.Env = append([]string(nil), c.cmd.Environ()...)
 		for key, val := range cfg.Env {
@@ -85,6 +92,10 @@ func (c *Client) Connect(ctx context.Context, cfg ClientConfig) error {
 	if err := c.cmd.Start(); err != nil {
 		return fmt.Errorf("启动 MCP 进程失败: %w", err)
 	}
+
+	// 启动后台读取协程，持续读取服务端响应并分发到 pending map
+	safego.Go("mcp.read_loop", c.readLoop)
+
 	startupDone := make(chan struct{})
 	safego.Go("mcp.startup_cancel", func() {
 		select {
@@ -104,13 +115,13 @@ func (c *Client) Connect(ctx context.Context, cfg ClientConfig) error {
 		Capabilities:    Capabilities{Tools: &ToolsCapability{}},
 	})
 	if err != nil {
-		c.cmd.Process.Kill()
+		_ = c.cmd.Process.Kill()
 		return fmt.Errorf("MCP 初始化失败: %w", err)
 	}
 
 	var initResult InitializeResult
 	if err := json.Unmarshal(result, &initResult); err != nil {
-		c.cmd.Process.Kill()
+		_ = c.cmd.Process.Kill()
 		return fmt.Errorf("解析初始化结果失败: %w", err)
 	}
 
@@ -118,17 +129,25 @@ func (c *Client) Connect(ctx context.Context, cfg ClientConfig) error {
 	c.initialized = true
 
 	// 发送 initialized 通知
-	c.sendNotification(ctx, MethodInitialized, nil)
+	if err := c.sendNotification(ctx, MethodInitialized, nil); err != nil {
+		return fmt.Errorf("send initialized notification: %w", err)
+	}
 
 	// 获取工具列表
 	if initResult.Capabilities.Tools != nil {
-		c.refreshTools(ctx)
+		if err := c.refreshTools(ctx); err != nil {
+			slog.Warn("refresh MCP tools failed", "name", c.name, "error", err)
+		}
 	}
 	if initResult.Capabilities.Resources != nil {
-		c.refreshResources(ctx)
+		if err := c.refreshResources(ctx); err != nil {
+			slog.Warn("refresh MCP resources failed", "name", c.name, "error", err)
+		}
 	}
 	if initResult.Capabilities.Prompts != nil {
-		c.refreshPrompts(ctx)
+		if err := c.refreshPrompts(ctx); err != nil {
+			slog.Warn("refresh MCP prompts failed", "name", c.name, "error", err)
+		}
 	}
 
 	return nil
@@ -253,6 +272,8 @@ func (c *Client) sendRequest(ctx context.Context, method string, params any) (js
 	c.mu.Lock()
 	c.nextID++
 	id := c.nextID
+	ch := make(chan *Response, 1)
+	c.pending[id] = ch
 	c.mu.Unlock()
 
 	req := Request{
@@ -264,6 +285,7 @@ func (c *Client) sendRequest(ctx context.Context, method string, params any) (js
 	if params != nil {
 		data, err := json.Marshal(params)
 		if err != nil {
+			c.removePending(id)
 			return nil, err
 		}
 		req.Params = data
@@ -271,30 +293,103 @@ func (c *Client) sendRequest(ctx context.Context, method string, params any) (js
 
 	body, _ := json.Marshal(req)
 
-	// 写入请求
+	// 写入请求（使用 writeMu 保护并发写入）
+	c.writeMu.Lock()
 	header := fmt.Sprintf("Content-Length: %d\r\n\r\n", len(body))
 	if _, err := c.stdin.Write([]byte(header)); err != nil {
+		c.writeMu.Unlock()
+		c.removePending(id)
 		return nil, fmt.Errorf("写入请求失败: %w", err)
 	}
 	if _, err := c.stdin.Write(body); err != nil {
+		c.writeMu.Unlock()
+		c.removePending(id)
 		return nil, fmt.Errorf("写入请求体失败: %w", err)
 	}
+	c.writeMu.Unlock()
 
-	// 读取响应
-	raw, err := readMessage(c.stdout)
-	if err != nil {
-		return nil, fmt.Errorf("读取响应失败: %w", err)
+	// 等待响应、context 取消或连接关闭
+	select {
+	case resp := <-ch:
+		if resp.Error != nil {
+			return nil, fmt.Errorf("MCP 错误 (%d): %s", resp.Error.Code, resp.Error.Message)
+		}
+		return resp.Result, nil
+	case <-ctx.Done():
+		c.removePending(id)
+		return nil, ctx.Err()
+	case <-c.done:
+		c.removePending(id)
+		if c.readErr != nil {
+			return nil, fmt.Errorf("MCP 连接已关闭: %w", c.readErr)
+		}
+		return nil, fmt.Errorf("MCP 连接已关闭")
 	}
+}
 
-	var resp Response
-	if err := json.Unmarshal(raw, &resp); err != nil {
-		return nil, fmt.Errorf("解析响应失败: %w", err)
-	}
-	if resp.Error != nil {
-		return nil, fmt.Errorf("MCP 错误 (%d): %s", resp.Error.Code, resp.Error.Message)
-	}
+func (c *Client) removePending(id int) {
+	c.mu.Lock()
+	delete(c.pending, id)
+	c.mu.Unlock()
+}
 
-	return resp.Result, nil
+// readLoop 后台持续读取服务端消息并分发到对应的 pending channel
+func (c *Client) readLoop() {
+	defer c.failPending(fmt.Errorf("MCP 读取循环退出"))
+	for {
+		raw, err := readMessage(c.stdout)
+		if err != nil {
+			if err == io.EOF {
+				close(c.done)
+				return
+			}
+			c.mu.Lock()
+			c.readErr = err
+			c.mu.Unlock()
+			close(c.done)
+			return
+		}
+
+		var resp Response
+		if err := json.Unmarshal(raw, &resp); err != nil {
+			slog.Warn("mcp.client.parse_response_failed", "error", err)
+			continue
+		}
+
+		// 分发响应到等待的 sendRequest
+		// JSON 数字默认解析为 float64，需要转换为 int
+		var id int
+		switch v := resp.ID.(type) {
+		case float64:
+			id = int(v)
+		case int:
+			id = v
+		default:
+			slog.Warn("mcp.client.unexpected_id_type", "id", resp.ID, "type", fmt.Sprintf("%T", resp.ID))
+			continue
+		}
+		c.mu.Lock()
+		ch, ok := c.pending[id]
+		if ok {
+			delete(c.pending, id)
+		}
+		c.mu.Unlock()
+		if ok {
+			ch <- &resp
+		}
+	}
+}
+
+// failPending 通知所有等待中的请求连接已断开
+func (c *Client) failPending(err error) {
+	c.mu.Lock()
+	c.readErr = err
+	pending := c.pending
+	c.pending = make(map[int]chan *Response)
+	c.mu.Unlock()
+	for _, ch := range pending {
+		ch <- &Response{Error: &Error{Code: -32000, Message: err.Error()}}
+	}
 }
 
 func (c *Client) sendNotification(ctx context.Context, method string, params any) error {
@@ -308,6 +403,8 @@ func (c *Client) sendNotification(ctx context.Context, method string, params any
 	}
 
 	body, _ := json.Marshal(notif)
+	c.writeMu.Lock()
+	defer c.writeMu.Unlock()
 	header := fmt.Sprintf("Content-Length: %d\r\n\r\n", len(body))
 	if _, err := c.stdin.Write([]byte(header)); err != nil {
 		return err
@@ -322,6 +419,18 @@ func (c *Client) sendNotification(ctx context.Context, method string, params any
 
 // Close 关闭客户端
 func (c *Client) Close() error {
+	// 通知所有等待中的请求
+	select {
+	case <-c.done:
+		// done 已关闭，无需重复
+	default:
+		c.failPending(fmt.Errorf("MCP 客户端关闭"))
+		close(c.done)
+	}
+	// 先关闭 stdin 通知子进程输入结束，再 Kill 进程
+	if c.stdin != nil {
+		_ = c.stdin.Close()
+	}
 	if c.cmd != nil && c.cmd.Process != nil {
 		return c.cmd.Process.Kill()
 	}

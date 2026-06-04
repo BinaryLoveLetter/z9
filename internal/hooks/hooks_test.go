@@ -150,15 +150,49 @@ func TestDiagnosticsRecordHookExecution(t *testing.T) {
 }
 
 func TestHookHelperProcess(t *testing.T) {
-	if os.Getenv("Z9_HOOK_HELPER") != "1" {
+	switch os.Getenv("Z9_HOOK_HELPER") {
+	case "1":
+		fmt.Fprintln(os.Stdout, `{"outcome":"allow","message":"ok"}`)
+		os.Exit(0)
+	case "deny":
+		fmt.Fprintln(os.Stdout, `{"outcome":"deny","message":"forbidden"}`)
+		os.Exit(0)
+	default:
 		return
 	}
-	fmt.Fprintln(os.Stdout, `{"outcome":"allow","message":"ok"}`)
-	os.Exit(0)
 }
 
 func TestFire_DenyPriority(t *testing.T) {
-	return // 跳过：并发执行结果不确定
+	exe, err := os.Executable()
+	if err != nil {
+		t.Fatalf("os.Executable failed: %v", err)
+	}
+
+	e := NewEngine()
+	// 注册 allow handler
+	e.Register(Handler{
+		EventName: string(EventPreToolUse),
+		Command:   exe + " -test.run=TestHookHelperProcess",
+		Timeout:   5 * time.Second,
+		Env:       map[string]string{"Z9_HOOK_HELPER": "1"},
+	})
+	// 注册 deny handler
+	e.Register(Handler{
+		EventName: string(EventPreToolUse),
+		Command:   exe + " -test.run=TestHookHelperProcess",
+		Timeout:   5 * time.Second,
+		Env:       map[string]string{"Z9_HOOK_HELPER": "deny"},
+	})
+
+	decision := e.OnPreToolUse(context.Background(), PreToolUseData{
+		ToolName: "write", Input: map[string]any{"file": "secret.go"},
+	})
+	if decision.Outcome != OutcomeDeny {
+		t.Errorf("deny 应优先于 allow，得到 %s", decision.Outcome)
+	}
+	if decision.Message != "forbidden" {
+		t.Errorf("deny 消息应为 forbidden，得到 %s", decision.Message)
+	}
 }
 
 func TestClear(t *testing.T) {

@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/alaric-ai/alaric/internal/commands"
@@ -70,7 +72,9 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 		case "update_memory":
 			if s.app != nil && s.app.DB != nil && action.Key != "" {
 				key := formatProjectMemoryKey(action.Group, action.Key)
-				s.app.DB.WriteChronicle(key+": "+action.Value, "memory", "manual", 3)
+				if err := s.app.DB.WriteChronicle(key+": "+action.Value, "memory", "manual", 3); err != nil {
+					slog.Warn("web.status.chronicle_write_failed", "key", key, "error", err)
+				}
 			}
 			s.clearStatusCache()
 			webJSON(w, http.StatusOK, map[string]string{"status": "ok"})
@@ -78,7 +82,9 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 		case "delete_memory":
 			if s.app != nil && s.app.DB != nil && action.Key != "" {
 				key := formatProjectMemoryKey(action.Group, action.Key)
-				s.app.DB.WriteChronicle(key+": __deleted__", "memory", "manual", 99)
+				if err := s.app.DB.WriteChronicle(key+": __deleted__", "memory", "manual", 99); err != nil {
+					slog.Warn("web.status.chronicle_write_failed", "key", key, "error", err)
+				}
 			}
 			s.clearStatusCache()
 			webJSON(w, http.StatusOK, map[string]string{"status": "ok"})
@@ -86,7 +92,9 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 		case "expire_memory":
 			if s.app != nil && s.app.DB != nil && action.Key != "" {
 				key := formatProjectMemoryKey(action.Group, action.Key)
-				s.app.DB.WriteChronicle(key+": __expired__", "memory", "manual", 99)
+				if err := s.app.DB.WriteChronicle(key+": __expired__", "memory", "manual", 99); err != nil {
+					slog.Warn("web.status.chronicle_write_failed", "key", key, "error", err)
+				}
 			}
 			s.clearStatusCache()
 			webJSON(w, http.StatusOK, map[string]string{"status": "ok"})
@@ -98,7 +106,9 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 				if value == "" {
 					value = "needs review"
 				}
-				s.app.DB.WriteChronicle(key+": "+value, "memory", "low_confidence", 99)
+				if err := s.app.DB.WriteChronicle(key+": "+value, "memory", "low_confidence", 99); err != nil {
+					slog.Warn("write low confidence memory failed", "error", err)
+				}
 			}
 			s.clearStatusCache()
 			webJSON(w, http.StatusOK, map[string]string{"status": "ok"})
@@ -115,7 +125,7 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if cached, ok := s.cachedStatusResponse(sessionID); ok {
-		w.Write(cached)
+		_, _ = w.Write(cached)
 		return
 	}
 
@@ -293,7 +303,7 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 	}
 	body := buf.Bytes()
 	s.storeStatusResponse(sessionID, body)
-	w.Write(body)
+	_, _ = w.Write(body)
 }
 
 const webStatusCacheTTL = time.Second
@@ -366,25 +376,105 @@ var shellAllowedPrefixes = []string{
 	"ls", "dir", "pwd", "echo", "cat", "head", "tail", "find", "which",
 	"npm run", "npm test", "npm lint", "npm list",
 	"go test", "go build", "go vet", "go mod", "go list", "go run",
-	"python", "python3", "node",
+	"python3", "python", "node",
 	"cargo test", "cargo build", "cargo check",
 	"make", "cmake",
 }
 
+// shellMetaChars 包含不允许紧跟在白名单前缀后的 shell 元字符。
+// 如果白名单前缀后紧跟这些字符，说明命令被注入了额外操作。
+var shellMetaChars = ";|&$`()><\n\r"
+
+// shellExtraAllowed 缓存 ALARIC_SHELL_ALLOW_EXTRA 解析后的合法条目。
+var shellExtraAllowed []string
+
+var shellExtraOnce sync.Once
+
+// loadShellExtra 解析 ALARIC_SHELL_ALLOW_EXTRA 环境变量，过滤含元字符的条目并记录审计日志。
+func loadShellExtra() {
+	extra := os.Getenv("ALARIC_SHELL_ALLOW_EXTRA")
+	if extra == "" {
+		return
+	}
+	var valid []string
+	for _, p := range strings.Split(extra, ",") {
+		p = strings.TrimSpace(p)
+		if p == "" {
+			continue
+		}
+		if strings.ContainsAny(p, shellMetaChars) {
+			slog.Warn("shell.extra_rejected", "entry", p, "reason", "contains shell meta characters")
+			continue
+		}
+		valid = append(valid, strings.ToLower(p))
+	}
+	if len(valid) > 0 {
+		slog.Info("shell.extra_loaded", "commands", valid)
+	}
+	shellExtraAllowed = valid
+}
+
+// shellCodeExecFlags 是解释器中可执行任意代码的参数，必须拒绝
+var shellCodeExecFlags = []string{"-c", "-e", "--eval", "--exec", "--command"}
+
 func isShellCommandAllowed(cmd string) bool {
 	lower := strings.ToLower(strings.TrimSpace(cmd))
 	for _, prefix := range shellAllowedPrefixes {
-		if strings.HasPrefix(lower, prefix) {
+		if !strings.HasPrefix(lower, prefix) {
+			continue
+		}
+		rest := lower[len(prefix):]
+		if rest == "" {
 			return true
 		}
-	}
-	// 支持通过环境变量追加额外允许的命令
-	if extra := os.Getenv("ALARIC_SHELL_ALLOW_EXTRA"); extra != "" {
-		for _, p := range strings.Split(extra, ",") {
-			if strings.HasPrefix(lower, strings.TrimSpace(strings.ToLower(p))) {
-				return true
+		// 前缀后紧跟 shell 元字符 → 拒绝（如 "git log;rm -rf /"）
+		if strings.ContainsAny(string(rest[0]), shellMetaChars) {
+			return false
+		}
+		// 前缀后是空格，检查参数部分是否包含注入的元字符
+		if rest[0] == ' ' && strings.ContainsAny(rest, shellMetaChars) {
+			return false
+		}
+		// 检查解释器代码执行参数（如 "python -c ..."、"node -e ..."）
+		if rest[0] == ' ' {
+			args := strings.Fields(rest)
+			for _, arg := range args {
+				for _, flag := range shellCodeExecFlags {
+					if arg == flag {
+						return false
+					}
+				}
 			}
 		}
+		return true
+	}
+	// 支持通过环境变量追加额外允许的命令（延迟加载+格式校验）
+	shellExtraOnce.Do(loadShellExtra)
+	for _, prefix := range shellExtraAllowed {
+		if !strings.HasPrefix(lower, prefix) {
+			continue
+		}
+		rest := lower[len(prefix):]
+		if rest == "" {
+			return true
+		}
+		if strings.ContainsAny(string(rest[0]), shellMetaChars) {
+			return false
+		}
+		if rest[0] == ' ' && strings.ContainsAny(rest, shellMetaChars) {
+			return false
+		}
+		if rest[0] == ' ' {
+			args := strings.Fields(rest)
+			for _, arg := range args {
+				for _, flag := range shellCodeExecFlags {
+					if arg == flag {
+						return false
+					}
+				}
+			}
+		}
+		return true
 	}
 	return false
 }

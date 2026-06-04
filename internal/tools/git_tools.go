@@ -76,7 +76,7 @@ func (t *GitDiffTool) Execute(ctx context.Context, input map[string]any, toolCtx
 		args = append(args, "--cached")
 	}
 	if file != "" {
-		args = append(args, file)
+		args = append(args, "--", file)
 	}
 
 	cmd := exec.CommandContext(ctx, "git", args...)
@@ -134,7 +134,7 @@ func (t *GitCommitTool) Execute(ctx context.Context, input map[string]any, toolC
 	}
 
 	// Commit
-	cmd := exec.CommandContext(ctx, "git", "commit", "-m", message)
+	cmd := exec.CommandContext(ctx, "git", "commit", "-m", message) // #nosec G204 -- fixed git executable; commit message is passed as an argument, not through a shell.
 	cmd.Dir = t.workingDir
 	out, err := cmd.CombinedOutput()
 	if err != nil {
@@ -181,7 +181,7 @@ func (t *GitLogTool) Execute(ctx context.Context, input map[string]any, toolCtx 
 		args = append(args, "--format=%h %s (%an, %ar)")
 	}
 
-	cmd := exec.CommandContext(ctx, "git", args...)
+	cmd := exec.CommandContext(ctx, "git", args...) // #nosec G204 -- fixed git executable; log args are built from whitelisted options.
 	cmd.Dir = t.workingDir
 	out, err := cmd.CombinedOutput()
 	if err != nil {
@@ -234,22 +234,22 @@ func (t *GitBranchTool) Execute(ctx context.Context, input map[string]any, toolC
 		if name == "" {
 			return types.ToolResult{Error: "branch name is required for create", IsError: true}, nil
 		}
-		args = []string{"checkout", "-b", name}
+		args = []string{"checkout", "-b", "--", name}
 	case "switch":
 		if name == "" {
 			return types.ToolResult{Error: "branch name is required for switch", IsError: true}, nil
 		}
-		args = []string{"checkout", name}
+		args = []string{"checkout", "--", name}
 	case "delete":
 		if name == "" {
 			return types.ToolResult{Error: "branch name is required for delete", IsError: true}, nil
 		}
-		args = []string{"branch", "-d", name}
+		args = []string{"branch", "-d", "--", name}
 	default:
 		return types.ToolResult{Error: fmt.Sprintf("unknown action: %s", action), IsError: true}, nil
 	}
 
-	cmd := exec.CommandContext(ctx, "git", args...)
+	cmd := exec.CommandContext(ctx, "git", args...) // #nosec G204 -- fixed git executable; branch args are built from whitelisted actions.
 	cmd.Dir = t.workingDir
 	out, err := cmd.CombinedOutput()
 	if err != nil {

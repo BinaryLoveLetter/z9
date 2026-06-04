@@ -48,10 +48,10 @@ type RunResult struct {
 // Orchestrator 多 Agent 编排器
 // 一级 delegation：coordinator 创建子线程并行执行，不递归创建孙 Agent
 type Orchestrator struct {
-	registry   *Registry
-	db         *db.DB
-	mailbox    *Mailbox
-	governance GovernancePolicy
+	registry     *Registry
+	db           *db.DB
+	mailbox      *Mailbox
+	governance   GovernancePolicy
 	governanceMu sync.RWMutex
 	// Worktree isolation (optional). When set, each spawned agent runs in its own
 	// git worktree so that concurrent agents don't step on each other's files.
@@ -125,6 +125,22 @@ func (o *Orchestrator) Spawn(
 	permMode types.PermissionMode,
 	permChecker types.PermissionChecker,
 ) (*State, *types.AgentThread, error) {
+	return o.SpawnContext(context.TODO(), provider, allTools, sessionID, parentThreadID, task, profileName, maxTurns, maxToolCallsPerTurn, permMode, permChecker)
+}
+
+func (o *Orchestrator) SpawnContext(
+	parentCtx context.Context,
+	provider harness.LLMProvider,
+	allTools []tools.Tool,
+	sessionID string,
+	parentThreadID string,
+	task string,
+	profileName string,
+	maxTurns int,
+	maxToolCallsPerTurn int,
+	permMode types.PermissionMode,
+	permChecker types.PermissionChecker,
+) (*State, *types.AgentThread, error) {
 	activeAgents := 0
 	if o.registry != nil {
 		activeAgents = o.registry.Count()
@@ -157,7 +173,7 @@ func (o *Orchestrator) Spawn(
 	}
 	state.SetStatus(StatusStarting)
 
-	if err := o.registry.Register(state, parentThreadID); err != nil {
+	if err := o.registry.registerReserved(state, parentThreadID); err != nil {
 		guard.Release()
 		return nil, nil, fmt.Errorf("register agent failed: %w", err)
 	}
@@ -191,7 +207,13 @@ func (o *Orchestrator) Spawn(
 		if err := o.db.CreateAgentThread(threadRec); err != nil {
 			o.registry.Unregister(state.ID)
 			if wtPath != "" {
-				o.worktreeMgr.Remove(wtPath)
+				if rmErr := o.worktreeMgr.Remove(wtPath); rmErr != nil {
+					slog.Error("agent.worktree_cleanup_failed",
+						"thread_id", threadID,
+						"worktree_path", wtPath,
+						"error", rmErr,
+					)
+				}
 			}
 			return nil, nil, fmt.Errorf("create agent thread record failed: %w", err)
 		}
@@ -208,11 +230,15 @@ func (o *Orchestrator) Spawn(
 	)
 
 	governance := o.GovernancePolicy()
-	parentCtx, parentCancel := context.WithTimeout(context.Background(), time.Duration(governance.MaxDurationSeconds)*time.Second)
+	bg := parentCtx
+	if bg == nil {
+		bg = context.Background()
+	}
+	runCtx, runCancel := context.WithTimeout(bg, time.Duration(governance.MaxDurationSeconds)*time.Second)
 
 	safego.Go("agent.spawn", func() {
 		defer o.registry.Unregister(state.ID)
-		defer parentCancel()
+		defer runCancel()
 
 		// ── Worktree cleanup: keep if there are changes to review ──
 		needsCleanup := true
@@ -230,14 +256,16 @@ func (o *Orchestrator) Spawn(
 
 		state.SetStatus(StatusRunning)
 		if o.db != nil && threadRec != nil {
-			o.db.UpdateAgentThreadStatus(threadRec.ID, types.AgentThreadRunning, "", "")
+			if err := o.db.UpdateAgentThreadStatus(threadRec.ID, types.AgentThreadRunning, "", ""); err != nil {
+				slog.Warn("agent.thread_status_update_failed", "thread_id", threadRec.ID, "status", types.AgentThreadRunning, "error", err)
+			}
 		}
 
 		start := time.Now()
 		msgs := []types.Message{
 			{Role: "user", Parts: []types.ContentPart{types.TextContent{Text: task}}},
 		}
-		finalMsgs, runErr := h.Run(parentCtx, msgs)
+		finalMsgs, runErr := h.Run(runCtx, msgs)
 		elapsed := time.Since(start)
 		var summary string
 		var threadStatus types.AgentThreadStatus
@@ -245,7 +273,7 @@ func (o *Orchestrator) Spawn(
 		timeout := false
 
 		if runErr != nil {
-			if parentCtx.Err() != nil {
+			if runCtx.Err() != nil {
 				threadStatus = types.AgentThreadStopped
 				errMsg = fmt.Sprintf("运行超时（%s）: %s", elapsed.Round(time.Second), runErr.Error())
 				timeout = true
@@ -306,16 +334,18 @@ func (o *Orchestrator) Spawn(
 			FinishedAt:    time.Now(),
 		})
 		if o.db != nil {
-			o.db.AppendSessionEvent(&types.SessionEvent{
+			if _, err := o.db.AppendSessionEvent(&types.SessionEvent{
 				SessionID: sessionID,
 				ThreadID:  threadID,
 				Type:      types.SessionEventRunArtifact,
 				Data:      artifact,
-			})
+			}); err != nil {
+				slog.Warn("agent.session_event_append_failed", "thread_id", threadID, "event_type", types.SessionEventRunArtifact, "error", err)
+			}
 		}
 
 		if timeout && o.db != nil {
-			o.db.AppendSessionEvent(&types.SessionEvent{
+			if _, err := o.db.AppendSessionEvent(&types.SessionEvent{
 				SessionID: sessionID,
 				ThreadID:  threadID,
 				Type:      types.SessionEventSessionStatus,
@@ -326,7 +356,9 @@ func (o *Orchestrator) Spawn(
 					"failure_summary": governance.FailureSummary("运行超时"),
 					"governance":      governance,
 				},
-			})
+			}); err != nil {
+				slog.Warn("agent.session_event_append_failed", "thread_id", threadID, "event_type", types.SessionEventSessionStatus, "error", err)
+			}
 		}
 
 		// Persist the actual terminal status (completed/failed/stopped)
@@ -339,7 +371,9 @@ func (o *Orchestrator) Spawn(
 			state.SetStatus(StatusStopped)
 		}
 		if o.db != nil && threadRec != nil {
-			o.db.UpdateAgentThreadStatus(threadRec.ID, threadStatus, summary, errMsg)
+			if err := o.db.UpdateAgentThreadStatus(threadRec.ID, threadStatus, summary, errMsg); err != nil {
+				slog.Warn("agent.thread_status_update_failed", "thread_id", threadRec.ID, "status", threadStatus, "error", err)
+			}
 		}
 	})
 
@@ -435,7 +469,7 @@ func BuildRunSummary(result *RunResult) string {
 	lines = append(lines, "")
 
 	for _, r := range result.Results {
-		icon := "✓"
+		var icon string
 		switch r.Status {
 		case types.AgentThreadCompleted:
 			completed++
@@ -476,7 +510,7 @@ func BuildRunSummary(result *RunResult) string {
 	lines = append(lines, "")
 
 	// 状态汇总
-	lines = append(lines, fmt.Sprintf("| 状态 | 数量 |"))
+	lines = append(lines, "| 状态 | 数量 |")
 	lines = append(lines, "|------|------|")
 	if completed > 0 {
 		lines = append(lines, fmt.Sprintf("| ✓ 已完成 | %d |", completed))
@@ -540,6 +574,22 @@ func (o *Orchestrator) SpawnSync(
 	permMode types.PermissionMode,
 	permChecker types.PermissionChecker,
 ) (*State, *types.AgentThread, []types.Message, error) {
+	return o.SpawnSyncContext(context.TODO(), provider, allTools, sessionID, parentThreadID, task, profileName, maxTurns, maxToolCallsPerTurn, permMode, permChecker)
+}
+
+func (o *Orchestrator) SpawnSyncContext(
+	parentCtx context.Context,
+	provider harness.LLMProvider,
+	allTools []tools.Tool,
+	sessionID string,
+	parentThreadID string,
+	task string,
+	profileName string,
+	maxTurns int,
+	maxToolCallsPerTurn int,
+	permMode types.PermissionMode,
+	permChecker types.PermissionChecker,
+) (*State, *types.AgentThread, []types.Message, error) {
 	activeAgents := 0
 	if o.registry != nil {
 		activeAgents = o.registry.Count()
@@ -572,7 +622,7 @@ func (o *Orchestrator) SpawnSync(
 	}
 	state.SetStatus(StatusStarting)
 
-	if err := o.registry.Register(state, parentThreadID); err != nil {
+	if err := o.registry.registerReserved(state, parentThreadID); err != nil {
 		guard.Release()
 		return nil, nil, nil, fmt.Errorf("register agent failed: %w", err)
 	}
@@ -632,11 +682,17 @@ func (o *Orchestrator) SpawnSync(
 	)
 
 	governance := o.GovernancePolicy()
-	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(governance.MaxDurationSeconds)*time.Second)
+	bg := parentCtx
+	if bg == nil {
+		bg = context.Background()
+	}
+	ctx, cancel := context.WithTimeout(bg, time.Duration(governance.MaxDurationSeconds)*time.Second)
 	defer cancel()
 
 	if o.db != nil && threadRec != nil {
-		o.db.UpdateAgentThreadStatus(threadRec.ID, types.AgentThreadRunning, "", "")
+		if err := o.db.UpdateAgentThreadStatus(threadRec.ID, types.AgentThreadRunning, "", ""); err != nil {
+			slog.Warn("agent.thread_status_update_failed", "thread_id", threadRec.ID, "status", types.AgentThreadRunning, "error", err)
+		}
 		threadRec.Status = types.AgentThreadRunning
 	}
 
@@ -708,17 +764,21 @@ func (o *Orchestrator) SpawnSync(
 		FinishedAt:    time.Now(),
 	})
 	if o.db != nil {
-		o.db.AppendSessionEvent(&types.SessionEvent{
+		if _, err := o.db.AppendSessionEvent(&types.SessionEvent{
 			SessionID: sessionID,
 			ThreadID:  threadID,
 			Type:      types.SessionEventRunArtifact,
 			Data:      syncArtifact,
-		})
+		}); err != nil {
+			slog.Warn("agent.session_event_append_failed", "thread_id", threadID, "event_type", types.SessionEventRunArtifact, "error", err)
+		}
 	}
 
 	state.SetStatus(StatusStopped)
 	if o.db != nil && threadRec != nil {
-		o.db.UpdateAgentThreadStatus(threadRec.ID, threadStatus, summary, errMsg)
+		if err := o.db.UpdateAgentThreadStatus(threadRec.ID, threadStatus, summary, errMsg); err != nil {
+			slog.Warn("agent.thread_status_update_failed", "thread_id", threadRec.ID, "status", threadStatus, "error", err)
+		}
 		threadRec.Status = threadStatus
 		threadRec.ResultSummary = summary
 		threadRec.ErrorMessage = errMsg
@@ -913,11 +973,11 @@ func stripRolePrefix(s string) string {
 	// 匹配 "[worker] xxx" 或 "【worker】xxx" 模式
 	if strings.HasPrefix(s, "[") {
 		if idx := strings.Index(s, "]"); idx > 0 && idx < 20 {
-			s = strings.TrimSpace(s[idx+1:])
+			s = strings.TrimSpace(s[idx+len("]"):])
 		}
 	} else if strings.HasPrefix(s, "【") {
 		if idx := strings.Index(s, "】"); idx > 0 && idx < 20 {
-			s = strings.TrimSpace(s[idx+1:])
+			s = strings.TrimSpace(s[idx+len("】"):])
 		}
 	}
 	return s

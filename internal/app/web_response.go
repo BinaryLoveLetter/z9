@@ -2,6 +2,7 @@ package app
 
 import (
 	"encoding/json"
+	"fmt"
 	"log/slog"
 	"net/http"
 )
@@ -48,4 +49,14 @@ func webJSONError(w http.ResponseWriter, status int, errMsg string) {
 
 func webHTTPError(w http.ResponseWriter, err error, status int) {
 	webJSONError(w, status, webFriendlyError(err))
+}
+
+// sseError sends a standardized SSE error event with {ok: false, error} format.
+// Must be called before or after setting SSE headers; never after WriteHeader.
+func sseError(w http.ResponseWriter, flusher http.Flusher, errMsg string) {
+	data, _ := json.Marshal(map[string]any{"ok": false, "error": errMsg})
+	_, _ = fmt.Fprintf(w, "event: error\ndata: %s\n\n", data)
+	if flusher != nil {
+		flusher.Flush()
+	}
 }

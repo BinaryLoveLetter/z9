@@ -66,7 +66,7 @@ type Diagnostic struct {
 
 // NewClient 创建并初始化 LSP 客户端
 func NewClient(ctx context.Context, command string, args []string, workingDir string) (*Client, error) {
-	cmd := exec.CommandContext(ctx, command, args...)
+	cmd := exec.CommandContext(ctx, command, args...) // #nosec G204 -- LSP command comes from project configuration and is executed without a shell.
 	cmd.Dir = workingDir
 
 	stdin, err := cmd.StdinPipe()
@@ -95,7 +95,7 @@ func NewClient(ctx context.Context, command string, args []string, workingDir st
 
 	// 发送 initialize 请求
 	if err := c.initialize(ctx, workingDir); err != nil {
-		cmd.Process.Kill()
+		_ = cmd.Process.Kill()
 		return nil, fmt.Errorf("LSP 初始化失败: %w", err)
 	}
 
@@ -145,7 +145,9 @@ func (c *Client) initialize(ctx context.Context, rootPath string) error {
 	}
 
 	// 发送 initialized 通知
-	c.sendNotification("initialized", map[string]any{})
+	if err := c.sendNotification("initialized", map[string]any{}); err != nil {
+		return err
+	}
 	c.initialized = true
 
 	return nil
@@ -311,9 +313,9 @@ func readLSPMessage(r *bufio.Reader) ([]byte, error) {
 			break
 		}
 		if strings.HasPrefix(strings.ToLower(headerLine), "content-length:") {
-			fmt.Sscanf(headerLine, "Content-Length: %d", &contentLength)
+			_, _ = fmt.Sscanf(headerLine, "Content-Length: %d", &contentLength)
 			if contentLength == 0 {
-				fmt.Sscanf(headerLine, "content-length: %d", &contentLength)
+				_, _ = fmt.Sscanf(headerLine, "content-length: %d", &contentLength)
 			}
 		}
 	}
@@ -524,7 +526,11 @@ func (c *Client) Shutdown(ctx context.Context) error {
 	if _, err := c.sendRequest(ctx, "shutdown", nil); err != nil {
 		_ = err // 忽略关闭错误
 	}
-	c.sendNotification("exit", nil)
+	_ = c.sendNotification("exit", nil)
+	// 先关闭 stdin 通知子进程输入结束，再 Kill 进程
+	if c.stdin != nil {
+		_ = c.stdin.Close()
+	}
 	if c.cmd != nil && c.cmd.Process != nil {
 		return c.cmd.Process.Kill()
 	}

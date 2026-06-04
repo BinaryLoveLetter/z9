@@ -225,11 +225,7 @@ func (s *webServer) handleReviewApply(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if len(skippedFiles) > 0 {
-		webJSON(w, http.StatusOK, map[string]any{
-			"ok":            false,
-			"error":         "包含二进制、大文件或敏感文件，请先在本地处理后再采纳",
-			"skipped_files": skippedFiles,
-		})
+		webJSONError(w, http.StatusBadRequest, "包含二进制、大文件或敏感文件，请先在本地处理后再采纳")
 		return
 	}
 	diff, err := webReviewDiffForFiles(workingDir, art.Worktree, safeFiles)
@@ -546,22 +542,22 @@ func (s *webServer) handleGitHubCommentStart(w http.ResponseWriter, r *http.Requ
 	}
 	// 全局中间件限制 6MB，此处设置更严格的 1MB 限制
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1*1024*1024)).Decode(&body); err != nil {
-		webJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "invalid json"})
+		webJSONError(w, http.StatusBadRequest, "invalid json")
 		return
 	}
 	body.SessionID = strings.TrimSpace(body.SessionID)
 	if body.SessionID != "" && !validWebSessionID(body.SessionID) {
-		webJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "invalid session_id"})
+		webJSONError(w, http.StatusBadRequest, "invalid session_id")
 		return
 	}
 	workingDir, ok := s.phaseWorkingDir()
 	if !ok {
-		webJSON(w, http.StatusServiceUnavailable, map[string]any{"ok": false, "error": "app not available"})
+		webJSONError(w, http.StatusServiceUnavailable, "app not available")
 		return
 	}
 	task, err := webGitHubReviewTaskForStart(workingDir, body.Task)
 	if err != nil {
-		webJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": webFriendlyError(err)})
+		webJSONError(w, http.StatusBadRequest, webFriendlyError(err))
 		return
 	}
 	if body.DryRun {
@@ -618,27 +614,27 @@ func (s *webServer) handleGitHubPRUpdate(w http.ResponseWriter, r *http.Request)
 	}
 	// 全局中间件限制 6MB，此处设置更严格的 64KB 限制
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64*1024)).Decode(&body); err != nil {
-		webJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "invalid json"})
+		webJSONError(w, http.StatusBadRequest, "invalid json")
 		return
 	}
 	if strings.TrimSpace(body.Title) == "" {
-		webJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "title required"})
+		webJSONError(w, http.StatusBadRequest, "title required")
 		return
 	}
 	if strings.TrimSpace(body.Body) == "" {
-		webJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "body required"})
+		webJSONError(w, http.StatusBadRequest, "body required")
 		return
 	}
 	workingDir, ok := s.phaseWorkingDir()
 	if !ok {
-		webJSON(w, http.StatusServiceUnavailable, map[string]any{"ok": false, "error": "app not available"})
+		webJSONError(w, http.StatusServiceUnavailable, "app not available")
 		return
 	}
 	opts := alaricgit.UpdatePROpts{Title: body.Title, Body: body.Body}
 	if body.DryRun || !body.Confirm {
 		preview, err := alaricgit.DryRunUpdatePR(workingDir, opts)
 		if err != nil {
-			webJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "dry_run": true, "remote_write": false, "error": webFriendlyError(err)})
+			webJSONError(w, http.StatusBadRequest, webFriendlyError(err))
 			return
 		}
 		webJSON(w, http.StatusOK, map[string]any{
@@ -651,7 +647,7 @@ func (s *webServer) handleGitHubPRUpdate(w http.ResponseWriter, r *http.Request)
 	}
 	result, err := alaricgit.UpdatePR(workingDir, opts)
 	if err != nil {
-		webJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "dry_run": false, "remote_write": false, "error": webFriendlyError(err)})
+		webJSONError(w, http.StatusBadRequest, webFriendlyError(err))
 		return
 	}
 	webJSON(w, http.StatusOK, map[string]any{
@@ -676,23 +672,23 @@ func (s *webServer) handleGitHubPRComment(w http.ResponseWriter, r *http.Request
 	}
 	// 全局中间件限制 6MB，此处设置更严格的 64KB 限制
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 64*1024)).Decode(&body); err != nil {
-		webJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "invalid json"})
+		webJSONError(w, http.StatusBadRequest, "invalid json")
 		return
 	}
 	if strings.TrimSpace(body.Body) == "" {
-		webJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "error": "body required"})
+		webJSONError(w, http.StatusBadRequest, "body required")
 		return
 	}
 	workingDir, ok := s.phaseWorkingDir()
 	if !ok {
-		webJSON(w, http.StatusServiceUnavailable, map[string]any{"ok": false, "error": "app not available"})
+		webJSONError(w, http.StatusServiceUnavailable, "app not available")
 		return
 	}
 	opts := alaricgit.PRCommentOpts{Body: body.Body, CommentID: body.CommentID, Source: body.Source}
 	if body.DryRun || !body.Confirm {
 		preview, err := alaricgit.DryRunPostPRComment(workingDir, opts)
 		if err != nil {
-			webJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "dry_run": true, "remote_write": false, "error": webFriendlyError(err)})
+			webJSONError(w, http.StatusBadRequest, webFriendlyError(err))
 			return
 		}
 		webJSON(w, http.StatusOK, map[string]any{
@@ -705,7 +701,7 @@ func (s *webServer) handleGitHubPRComment(w http.ResponseWriter, r *http.Request
 	}
 	result, err := alaricgit.PostPRComment(workingDir, opts)
 	if err != nil {
-		webJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "dry_run": false, "remote_write": false, "error": webFriendlyError(err)})
+		webJSONError(w, http.StatusBadRequest, webFriendlyError(err))
 		return
 	}
 	webJSON(w, http.StatusOK, map[string]any{
@@ -829,7 +825,7 @@ func (s *webServer) handleGitPR(w http.ResponseWriter, r *http.Request) {
 			Draft: body.Draft,
 		})
 		if err != nil {
-			webJSON(w, http.StatusBadRequest, map[string]any{"ok": false, "dry_run": true, "error": webFriendlyError(err)})
+			webJSONError(w, http.StatusBadRequest, webFriendlyError(err))
 			return
 		}
 		webJSON(w, http.StatusOK, map[string]any{
@@ -1209,7 +1205,7 @@ func (s *webServer) handleAgentRunParallel(w http.ResponseWriter, r *http.Reques
 	// Get project files
 	workingDir, ok := s.phaseWorkingDir()
 	if !ok {
-		webJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "app not available"})
+		webJSONError(w, http.StatusServiceUnavailable, "app not available")
 		return
 	}
 
@@ -1222,7 +1218,7 @@ func (s *webServer) handleAgentRunParallel(w http.ResponseWriter, r *http.Reques
 		analyzer := agent.NewTaskAnalyzer(projectFiles)
 		analyses, err := analyzer.AnalyzeTasks(req.Tasks)
 		if err != nil {
-			webJSON(w, http.StatusInternalServerError, map[string]any{"error": webFriendlyError(err)})
+			webJSONError(w, http.StatusInternalServerError, webFriendlyError(err))
 			return
 		}
 		s.handleParallelWithAnalyses(w, analyses, req.Tasks)
@@ -1237,7 +1233,7 @@ func (s *webServer) handleAgentRunParallel(w http.ResponseWriter, r *http.Reques
 	ctx := r.Context()
 	analyses, err := analyzer.AnalyzeTasks(ctx, req.Tasks)
 	if err != nil {
-		webJSON(w, http.StatusInternalServerError, map[string]any{"error": webFriendlyError(err)})
+		webJSONError(w, http.StatusInternalServerError, webFriendlyError(err))
 		return
 	}
 
@@ -1254,7 +1250,7 @@ func (s *webServer) handleParallelWithAnalyses(w http.ResponseWriter, analyses [
 	planner := agent.NewExecutionPlanner(nil)
 	plan, err := planner.PlanFromAnalyses(analyses)
 	if err != nil {
-		webJSON(w, http.StatusInternalServerError, map[string]any{"error": webFriendlyError(err)})
+		webJSONError(w, http.StatusInternalServerError, webFriendlyError(err))
 		return
 	}
 
@@ -1376,17 +1372,18 @@ func (s *webServer) handleAgentParallelStream(w http.ResponseWriter, r *http.Req
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Connection", "keep-alive")
 
-	// Get run ID from query
-	runID := r.URL.Query().Get("run_id")
-	if runID == "" {
-		_, _ = fmt.Fprintf(w, "data: {\"error\": \"run_id required\"}\n\n")
-		return
-	}
-
 	// Flush function
 	flusher, ok := w.(http.Flusher)
 	if !ok {
-		webJSONError(w, http.StatusInternalServerError, "streaming not supported")
+		// SSE headers 已设置，无法再切换为 JSON 响应，直接写 SSE 错误事件
+		sseError(w, nil, "streaming not supported")
+		return
+	}
+
+	// Get run ID from query
+	runID := r.URL.Query().Get("run_id")
+	if runID == "" {
+		sseError(w, flusher, "run_id required")
 		return
 	}
 

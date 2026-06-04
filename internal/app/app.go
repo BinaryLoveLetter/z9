@@ -217,7 +217,9 @@ func (a *App) Shutdown() error {
 		cancel()
 	}
 	if a.MCPManager != nil {
-		_ = a.MCPManager.Close()
+		if err := a.MCPManager.Close(); err != nil {
+			slog.Warn("mcp: manager close failed during shutdown", "error", err)
+		}
 	}
 	if a.DB != nil {
 		return a.DB.Close()

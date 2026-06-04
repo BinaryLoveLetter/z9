@@ -3,6 +3,8 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -20,7 +22,7 @@ import (
 // GET  /api/mcp/list    — list configured servers
 func (s *webServer) handleMCPManage(w http.ResponseWriter, r *http.Request) {
 	if s.app == nil || s.app.Config == nil {
-		webJSON(w, http.StatusServiceUnavailable, map[string]any{"error": "app not available"})
+		webJSONError(w, http.StatusServiceUnavailable, "app not available")
 		return
 	}
 
@@ -57,7 +59,7 @@ func (s *webServer) handleMCPManage(w http.ResponseWriter, r *http.Request) {
 		}
 		s.handleMCPToggle(w, r)
 	default:
-		webJSON(w, http.StatusNotFound, map[string]any{"error": "unknown mcp endpoint"})
+		webJSONError(w, http.StatusNotFound, "unknown mcp endpoint")
 	}
 }
 
@@ -79,17 +81,17 @@ func (s *webServer) handleMCPList(w http.ResponseWriter, _ *http.Request) {
 func (s *webServer) handleMCPAdd(w http.ResponseWriter, r *http.Request) {
 	var req mcpServerRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Name == "" {
-		webJSON(w, http.StatusBadRequest, map[string]any{"error": "name required"})
+		webJSONError(w, http.StatusBadRequest, "name required")
 		return
 	}
 	if req.URL == "" && req.Command == "" {
-		webJSON(w, http.StatusBadRequest, map[string]any{"error": "url or command required"})
+		webJSONError(w, http.StatusBadRequest, "url or command required")
 		return
 	}
 
 	servers := s.getMCPConfigs()
 	if _, exists := servers[req.Name]; exists {
-		webJSON(w, http.StatusConflict, map[string]any{"error": "server already exists"})
+		webJSONError(w, http.StatusConflict, "server already exists")
 		return
 	}
 
@@ -103,7 +105,7 @@ func (s *webServer) handleMCPAdd(w http.ResponseWriter, r *http.Request) {
 		Enabled: req.Enabled,
 	}
 	if err := s.saveMCPConfigs(servers); err != nil {
-		webJSON(w, http.StatusInternalServerError, map[string]any{"error": webFriendlyError(err)})
+		webJSONError(w, http.StatusInternalServerError, webFriendlyError(err))
 		return
 	}
 	s.reloadMCPManager()
@@ -113,13 +115,13 @@ func (s *webServer) handleMCPAdd(w http.ResponseWriter, r *http.Request) {
 func (s *webServer) handleMCPUpdate(w http.ResponseWriter, r *http.Request) {
 	var req mcpServerRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Name == "" {
-		webJSON(w, http.StatusBadRequest, map[string]any{"error": "name required"})
+		webJSONError(w, http.StatusBadRequest, "name required")
 		return
 	}
 
 	servers := s.getMCPConfigs()
 	if _, exists := servers[req.Name]; !exists {
-		webJSON(w, http.StatusNotFound, map[string]any{"error": "server not found"})
+		webJSONError(w, http.StatusNotFound, "server not found")
 		return
 	}
 
@@ -133,7 +135,7 @@ func (s *webServer) handleMCPUpdate(w http.ResponseWriter, r *http.Request) {
 		Enabled: req.Enabled,
 	}
 	if err := s.saveMCPConfigs(servers); err != nil {
-		webJSON(w, http.StatusInternalServerError, map[string]any{"error": webFriendlyError(err)})
+		webJSONError(w, http.StatusInternalServerError, webFriendlyError(err))
 		return
 	}
 	s.reloadMCPManager()
@@ -145,19 +147,19 @@ func (s *webServer) handleMCPRemove(w http.ResponseWriter, r *http.Request) {
 		Name string `json:"name"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Name == "" {
-		webJSON(w, http.StatusBadRequest, map[string]any{"error": "name required"})
+		webJSONError(w, http.StatusBadRequest, "name required")
 		return
 	}
 
 	servers := s.getMCPConfigs()
 	if _, exists := servers[req.Name]; !exists {
-		webJSON(w, http.StatusNotFound, map[string]any{"error": "server not found"})
+		webJSONError(w, http.StatusNotFound, "server not found")
 		return
 	}
 
 	delete(servers, req.Name)
 	if err := s.saveMCPConfigs(servers); err != nil {
-		webJSON(w, http.StatusInternalServerError, map[string]any{"error": webFriendlyError(err)})
+		webJSONError(w, http.StatusInternalServerError, webFriendlyError(err))
 		return
 	}
 	s.reloadMCPManager()
@@ -170,21 +172,21 @@ func (s *webServer) handleMCPToggle(w http.ResponseWriter, r *http.Request) {
 		Enabled bool   `json:"enabled"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Name == "" {
-		webJSON(w, http.StatusBadRequest, map[string]any{"error": "name required"})
+		webJSONError(w, http.StatusBadRequest, "name required")
 		return
 	}
 
 	servers := s.getMCPConfigs()
 	srv, exists := servers[req.Name]
 	if !exists {
-		webJSON(w, http.StatusNotFound, map[string]any{"error": "server not found"})
+		webJSONError(w, http.StatusNotFound, "server not found")
 		return
 	}
 
 	srv.Enabled = &req.Enabled
 	servers[req.Name] = srv
 	if err := s.saveMCPConfigs(servers); err != nil {
-		webJSON(w, http.StatusInternalServerError, map[string]any{"error": webFriendlyError(err)})
+		webJSONError(w, http.StatusInternalServerError, webFriendlyError(err))
 		return
 	}
 	s.reloadMCPManager()
@@ -227,7 +229,9 @@ func (s *webServer) saveMCPConfigs(servers map[string]mcpServerRequest) error {
 	s.app.Config.MCPServers = mcpServers
 
 	dir := filepath.Join(s.app.Config.WorkingDir, ".alaric")
-	os.MkdirAll(dir, 0755)
+	if err := os.MkdirAll(dir, 0750); err != nil {
+		return fmt.Errorf("create MCP config directory: %w", err)
+	}
 	path := filepath.Join(dir, "mcp-servers.json")
 	data, err := json.MarshalIndent(servers, "", "  ")
 	if err != nil {
@@ -239,7 +243,9 @@ func (s *webServer) saveMCPConfigs(servers map[string]mcpServerRequest) error {
 // reloadMCPManager restarts the MCP manager with updated configs.
 func (s *webServer) reloadMCPManager() {
 	if s.app.MCPManager != nil {
-		_ = s.app.MCPManager.Close()
+		if err := s.app.MCPManager.Close(); err != nil {
+			slog.Warn("mcp: manager close failed during reload", "error", err)
+		}
 	}
 	s.app.MCPManager = mcp.NewManager(context.Background(), s.app.Config.MCPServers)
 }

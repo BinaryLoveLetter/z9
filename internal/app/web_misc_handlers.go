@@ -56,13 +56,13 @@ func (s *webServer) handleSessionTitle(w http.ResponseWriter, r *http.Request) {
 		Title     string `json:"title"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		webJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid json"})
+		webJSONError(w, http.StatusBadRequest, "invalid json")
 		return
 	}
 	req.SessionID = strings.TrimSpace(req.SessionID)
 	req.Title = strings.TrimSpace(req.Title)
 	if req.SessionID == "" || req.Title == "" {
-		webJSON(w, http.StatusBadRequest, map[string]any{"error": "session_id and title required"})
+		webJSONError(w, http.StatusBadRequest, "session_id and title required")
 		return
 	}
 	if !validWebSessionID(req.SessionID) {
@@ -74,7 +74,7 @@ func (s *webServer) handleSessionTitle(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.app.DB.SetSessionTitle(req.SessionID, req.Title); err != nil {
-		webJSON(w, http.StatusOK, map[string]any{"error": webFriendlyError(err)})
+		webHTTPError(w, err, http.StatusInternalServerError)
 		return
 	}
 	webJSON(w, http.StatusOK, map[string]any{"ok": true})
@@ -90,13 +90,13 @@ func (s *webServer) handleSessionModel(w http.ResponseWriter, r *http.Request) {
 		ModelID   string `json:"model_id"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		webJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid json"})
+		webJSONError(w, http.StatusBadRequest, "invalid json")
 		return
 	}
 	req.SessionID = strings.TrimSpace(req.SessionID)
 	req.ModelID = strings.TrimSpace(req.ModelID)
 	if req.SessionID == "" {
-		webJSON(w, http.StatusBadRequest, map[string]any{"error": "session_id required"})
+		webJSONError(w, http.StatusBadRequest, "session_id required")
 		return
 	}
 	if !validWebSessionID(req.SessionID) {
@@ -108,7 +108,7 @@ func (s *webServer) handleSessionModel(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.app.DB.SetSessionModel(req.SessionID, req.ModelID); err != nil {
-		webJSON(w, http.StatusOK, map[string]any{"error": webFriendlyError(err)})
+		webHTTPError(w, err, http.StatusInternalServerError)
 		return
 	}
 	webJSON(w, http.StatusOK, map[string]any{"ok": true})
@@ -345,11 +345,11 @@ func (s *webServer) handleGitDiff(w http.ResponseWriter, r *http.Request) {
 		root := s.webWorkingDir()
 		_, rel, err := safeWorkspaceRelPath(root, file)
 		if err != nil {
-			webJSON(w, http.StatusBadRequest, webGitDiffResponse{Path: rel, Lines: []webPermissionDiffLine{}, Error: webFriendlyError(err)})
+			webJSONError(w, http.StatusBadRequest, webFriendlyError(err))
 			return
 		}
 		if webWorkspaceSkipRel(rel) {
-			webJSON(w, http.StatusForbidden, webGitDiffResponse{Path: rel, Lines: []webPermissionDiffLine{}, Error: "file is blocked from Web diff preview"})
+			webJSONError(w, http.StatusForbidden, "file is blocked from Web diff preview")
 			return
 		}
 		// #nosec G204 -- fixed git executable; rel is constrained by safeWorkspaceRelPath.
@@ -362,23 +362,20 @@ func (s *webServer) handleGitDiff(w http.ResponseWriter, r *http.Request) {
 
 	root := s.webWorkingDir()
 	_, rel, err := safeWorkspaceRelPath(root, r.URL.Query().Get("path"))
-	out := webGitDiffResponse{Path: rel, Lines: []webPermissionDiffLine{}}
 	if err != nil {
-		out.Error = webFriendlyError(err)
-		webJSON(w, http.StatusBadRequest, out)
+		webJSONError(w, http.StatusBadRequest, webFriendlyError(err))
 		return
 	}
 	if webWorkspaceSkipRel(rel) {
-		out.Error = "file is blocked from Web diff preview"
-		webJSON(w, http.StatusForbidden, out)
+		webJSONError(w, http.StatusForbidden, "file is blocked from Web diff preview")
 		return
 	}
+	out := webGitDiffResponse{Path: rel}
 	out.Sources = webGitDiffSourcesFor(root, rel)
 	out.Compare = webGitDiffCompareFor(out.Sources)
 	diff, source, err := webGitDiffFor(root, rel, r.URL.Query().Get("source"))
 	if err != nil {
-		out.Error = webFriendlyError(err)
-		webJSON(w, http.StatusBadRequest, out)
+		webJSONError(w, http.StatusBadRequest, webFriendlyError(err))
 		return
 	}
 	text, redacted := webSafeContent(diff)

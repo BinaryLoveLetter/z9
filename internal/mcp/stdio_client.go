@@ -31,7 +31,7 @@ type StdioServerConfig struct {
 
 // NewStdioClient starts the MCP server subprocess and performs initialization.
 func NewStdioClient(ctx context.Context, cfg StdioServerConfig) (*StdioClient, error) {
-	cmd := exec.CommandContext(ctx, cfg.Command, cfg.Args...)
+	cmd := exec.CommandContext(ctx, cfg.Command, cfg.Args...) // #nosec G204 -- MCP server command is explicit user configuration and is executed without a shell.
 	for k, v := range cfg.Env {
 		cmd.Env = append(cmd.Env, k+"="+v)
 	}
@@ -81,7 +81,7 @@ func NewStdioClient(ctx context.Context, cfg StdioServerConfig) (*StdioClient, e
 			"version": "0.4.0",
 		},
 	}); err != nil {
-		cmd.Process.Kill()
+		_ = cmd.Process.Kill()
 		return nil, fmt.Errorf("initialize: %w", err)
 	}
 
@@ -117,7 +117,8 @@ func (c *StdioClient) CallTool(ctx context.Context, name string, args map[string
 
 // Close stops the subprocess.
 func (c *StdioClient) Close() error {
-	c.stdin.Close()
+	_ = c.stdin.Close()
+	_ = c.stdout.Close()
 	return c.cmd.Process.Kill()
 }
 
