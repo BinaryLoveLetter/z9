@@ -401,7 +401,9 @@ func TestSecurityHeadersUseStrictDefaultCSP(t *testing.T) {
 }
 
 func TestRateLimitRequestsRejectsExcessAPIRequests(t *testing.T) {
-	handler := rateLimitRequests(context.Background(), http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithCancel(t.Context())
+	t.Cleanup(cancel)
+	handler := rateLimitRequests(ctx, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	for i := 0; i < webRateLimitMaxBurst; i++ {

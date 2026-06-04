@@ -253,7 +253,7 @@ func (s *webServer) handleAgentRun(w http.ResponseWriter, r *http.Request) {
 	if hasCoordinator {
 		parentThreadID := fmt.Sprintf("run-%s", uuid.New().String()[:8])
 		if s.app.DB != nil {
-			s.app.DB.AppendSessionEvent(&types.SessionEvent{
+			if _, err := s.app.DB.AppendSessionEvent(&types.SessionEvent{
 				SessionID: body.SessionID,
 				ThreadID:  parentThreadID,
 				Type:      types.SessionEventSessionStatus,
@@ -264,15 +264,23 @@ func (s *webServer) handleAgentRun(w http.ResponseWriter, r *http.Request) {
 					"mode":       "sequential",
 					"governance": governance,
 				},
-			})
+			}); err != nil {
+				slog.Warn("web.agent.session_event_append_failed", "thread_id", parentThreadID, "error", err)
+			}
 		}
 		sessionID := body.SessionID
 		parentID := parentThreadID
 		safego.Go("web.agent_sequential", func() {
+			seqCtx := r.Context()
 			run := s.app.AgentOrchestrator.RunSequential(
 				defaultProvider, allTools, sessionID, body.Task,
 				maxTurns, maxToolCalls, permMode, permChecker,
 			)
+			select {
+			case <-seqCtx.Done():
+				return
+			default:
+			}
 			// 收集所有结果并写入摘要事件。
 			var allResults []agent.AgentResult
 			if run.Coordinator != nil {
@@ -291,7 +299,7 @@ func (s *webServer) handleAgentRun(w http.ResponseWriter, r *http.Request) {
 			}
 			summary := agent.BuildRunSummary(runResult)
 			if s.app.DB != nil {
-				s.app.DB.AppendSessionEvent(&types.SessionEvent{
+				if _, err := s.app.DB.AppendSessionEvent(&types.SessionEvent{
 					SessionID: sessionID,
 					ThreadID:  parentID,
 					Type:      types.SessionEventSessionStatus,
@@ -305,7 +313,9 @@ func (s *webServer) handleAgentRun(w http.ResponseWriter, r *http.Request) {
 						"failed_count":    countResultsByStatus(allResults, types.AgentThreadFailed),
 						"stopped_count":   countResultsByStatus(allResults, types.AgentThreadStopped) + countResultsByStatus(allResults, types.AgentThreadAborted),
 					},
-				})
+				}); err != nil {
+					slog.Warn("web.agent.session_event_append_failed", "thread_id", parentID, "error", err)
+				}
 			}
 		})
 
@@ -378,120 +388,126 @@ func (s *webServer) handleAgentRun(w http.ResponseWriter, r *http.Request) {
 			}
 
 			var results []agent.AgentResult
-			for {
+			timeout := time.After(time.Until(deadline))
+			for range ticker.C {
 				select {
-				case <-ticker.C:
-					allDone := true
-					allThreads, listErr := s.app.DB.ListAgentThreads(sessionID)
-					if listErr == nil {
-						for tid := range threadIDs {
-							var found *types.AgentThread
-							for i := range allThreads {
-								if allThreads[i].ThreadID == tid {
-									found = &allThreads[i]
-									break
+				case <-timeout:
+					allThreads, _ := s.app.DB.ListAgentThreads(sessionID)
+					for tid := range threadIDs {
+						for i := range allThreads {
+							if allThreads[i].ThreadID == tid {
+								th := allThreads[i]
+								ar := agent.AgentResult{
+									ThreadID:  th.ThreadID,
+									AgentName: th.AgentName,
+									AgentRole: th.AgentRole,
+									Status:    th.Status,
+									Summary:   th.ResultSummary,
+									Error:     th.ErrorMessage,
 								}
-							}
-							if found == nil || found.Status == types.AgentThreadPending || found.Status == types.AgentThreadRunning {
-								allDone = false
+								if th.Status == types.AgentThreadPending || th.Status == types.AgentThreadRunning {
+									ar.Status = types.AgentThreadStopped
+									ar.Error = "agent collection timed out"
+								}
+								results = append(results, ar)
 								break
 							}
 						}
 					}
-					if allDone {
-						allThreads, _ := s.app.DB.ListAgentThreads(sessionID)
-						for tid := range threadIDs {
-							for i := range allThreads {
-								if allThreads[i].ThreadID == tid {
-									th := allThreads[i]
-									ar := agent.AgentResult{
-										ThreadID:  th.ThreadID,
-										AgentName: th.AgentName,
-										AgentRole: th.AgentRole,
-										Status:    th.Status,
-										Summary:   th.ResultSummary,
-										Error:     th.ErrorMessage,
-									}
-									if th.Status == types.AgentThreadStopped {
-										ar.Timeout = true
-									}
-									results = append(results, ar)
-									break
-								}
+					runResult := &agent.RunResult{
+						SessionID:      sessionID,
+						ParentThreadID: parentID,
+						Tasks:          []string{task},
+						Profiles:       roles,
+						Results:        results,
+						Timeout:        true,
+					}
+					summary := agent.BuildRunSummary(runResult)
+					if _, err := s.app.DB.AppendSessionEvent(&types.SessionEvent{
+						SessionID: sessionID,
+						ThreadID:  parentID,
+						Type:      types.SessionEventSessionStatus,
+						Data: map[string]any{
+							"status":          "timeout",
+							"summary":         summary,
+							"agent_count":     len(results),
+							"governance":      gov,
+							"completed_count": countResultsByStatus(results, types.AgentThreadCompleted),
+							"failed_count":    countResultsByStatus(results, types.AgentThreadFailed),
+							"stopped_count":   countResultsByStatus(results, types.AgentThreadStopped) + countResultsByStatus(results, types.AgentThreadAborted),
+						},
+					}); err != nil {
+						slog.Warn("web.agent.session_event_append_failed", "thread_id", parentID, "error", err)
+					}
+					return
+				case <-r.Context().Done():
+					return
+				default:
+				}
+				allDone := true
+				allThreads, listErr := s.app.DB.ListAgentThreads(sessionID)
+				if listErr == nil {
+					for tid := range threadIDs {
+						var found *types.AgentThread
+						for i := range allThreads {
+							if allThreads[i].ThreadID == tid {
+								found = &allThreads[i]
+								break
 							}
 						}
-						runResult := &agent.RunResult{
-							SessionID:      sessionID,
-							ParentThreadID: parentID,
-							Tasks:          []string{task},
-							Profiles:       roles,
-							Results:        results,
+						if found == nil || found.Status == types.AgentThreadPending || found.Status == types.AgentThreadRunning {
+							allDone = false
+							break
 						}
-						summary := agent.BuildRunSummary(runResult)
-						s.app.DB.AppendSessionEvent(&types.SessionEvent{
-							SessionID: sessionID,
-							ThreadID:  parentID,
-							Type:      types.SessionEventSessionStatus,
-							Data: map[string]any{
-								"status":          "completed",
-								"summary":         summary,
-								"agent_count":     len(results),
-								"governance":      gov,
-								"completed_count": countResultsByStatus(results, types.AgentThreadCompleted),
-								"failed_count":    countResultsByStatus(results, types.AgentThreadFailed),
-								"stopped_count":   countResultsByStatus(results, types.AgentThreadStopped) + countResultsByStatus(results, types.AgentThreadAborted),
-							},
-						})
-						return
 					}
-					if time.Now().After(deadline) {
-						allThreads, _ := s.app.DB.ListAgentThreads(sessionID)
-						for tid := range threadIDs {
-							for i := range allThreads {
-								if allThreads[i].ThreadID == tid {
-									th := allThreads[i]
-									ar := agent.AgentResult{
-										ThreadID:  th.ThreadID,
-										AgentName: th.AgentName,
-										AgentRole: th.AgentRole,
-										Status:    th.Status,
-										Summary:   th.ResultSummary,
-										Error:     th.ErrorMessage,
-									}
-									if th.Status == types.AgentThreadPending || th.Status == types.AgentThreadRunning {
-										ar.Status = types.AgentThreadStopped
-										ar.Error = "agent collection timed out"
-									}
-									results = append(results, ar)
-									break
+				}
+				if allDone {
+					allThreads, _ := s.app.DB.ListAgentThreads(sessionID)
+					for tid := range threadIDs {
+						for i := range allThreads {
+							if allThreads[i].ThreadID == tid {
+								th := allThreads[i]
+								ar := agent.AgentResult{
+									ThreadID:  th.ThreadID,
+									AgentName: th.AgentName,
+									AgentRole: th.AgentRole,
+									Status:    th.Status,
+									Summary:   th.ResultSummary,
+									Error:     th.ErrorMessage,
 								}
+								if th.Status == types.AgentThreadStopped {
+									ar.Timeout = true
+								}
+								results = append(results, ar)
+								break
 							}
 						}
-						runResult := &agent.RunResult{
-							SessionID:      sessionID,
-							ParentThreadID: parentID,
-							Tasks:          []string{task},
-							Profiles:       roles,
-							Results:        results,
-							Timeout:        true,
-						}
-						summary := agent.BuildRunSummary(runResult)
-						s.app.DB.AppendSessionEvent(&types.SessionEvent{
-							SessionID: sessionID,
-							ThreadID:  parentID,
-							Type:      types.SessionEventSessionStatus,
-							Data: map[string]any{
-								"status":          "timeout",
-								"summary":         summary,
-								"agent_count":     len(results),
-								"governance":      gov,
-								"completed_count": countResultsByStatus(results, types.AgentThreadCompleted),
-								"failed_count":    countResultsByStatus(results, types.AgentThreadFailed),
-								"stopped_count":   countResultsByStatus(results, types.AgentThreadStopped) + countResultsByStatus(results, types.AgentThreadAborted),
-							},
-						})
-						return
 					}
+					runResult := &agent.RunResult{
+						SessionID:      sessionID,
+						ParentThreadID: parentID,
+						Tasks:          []string{task},
+						Profiles:       roles,
+						Results:        results,
+					}
+					summary := agent.BuildRunSummary(runResult)
+					if _, err := s.app.DB.AppendSessionEvent(&types.SessionEvent{
+						SessionID: sessionID,
+						ThreadID:  parentID,
+						Type:      types.SessionEventSessionStatus,
+						Data: map[string]any{
+							"status":          "completed",
+							"summary":         summary,
+							"agent_count":     len(results),
+							"governance":      gov,
+							"completed_count": countResultsByStatus(results, types.AgentThreadCompleted),
+							"failed_count":    countResultsByStatus(results, types.AgentThreadFailed),
+							"stopped_count":   countResultsByStatus(results, types.AgentThreadStopped) + countResultsByStatus(results, types.AgentThreadAborted),
+						},
+					}); err != nil {
+						slog.Warn("web.agent.session_event_append_failed", "thread_id", parentID, "error", err)
+					}
+					return
 				}
 			}
 		})

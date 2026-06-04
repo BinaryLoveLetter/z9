@@ -50,7 +50,7 @@ func newE2EEnv(t *testing.T) *e2eEnv {
 	}
 	application.DB = database
 
-	handler := app.NewTestHandler(application, cfg)
+	handler := app.NewTestHandler(t.Context(), application, cfg)
 	server := httptest.NewUnstartedServer(handler)
 	server.EnableHTTP2 = true
 

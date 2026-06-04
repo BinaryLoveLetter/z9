@@ -323,19 +323,18 @@ func TestHandleAgentRunGovernanceRejection(t *testing.T) {
 		t.Fatalf("create session: %v", err)
 	}
 	reg := agent.NewRegistry()
+	agentIDs := make([]string, 0, 4)
 	for i := 0; i < 4; i++ {
-		guard, err := reg.AttemptEntry()
-		if err != nil {
-			t.Fatalf("attempt entry: %v", err)
-		}
 		st := &agent.State{
 			ID:   fmt.Sprintf("agent-%d", i),
 			Name: "worker",
 			Role: "实现",
 		}
 		st.SetStatus(agent.StatusRunning)
-		reg.Register(st, "")
-		guard.Commit()
+		if err := reg.Register(st, ""); err != nil {
+			t.Fatalf("register agent: %v", err)
+		}
+		agentIDs = append(agentIDs, st.ID)
 		thread := &types.AgentThread{
 			SessionID: session.ID,
 			ThreadID:  st.ID,
@@ -345,6 +344,11 @@ func TestHandleAgentRunGovernanceRejection(t *testing.T) {
 		}
 		database.CreateAgentThread(thread)
 	}
+	t.Cleanup(func() {
+		for _, id := range agentIDs {
+			reg.Unregister(id)
+		}
+	})
 	srv := &webServer{
 		app: &App{DB: database, AgentRegistry: reg, Config: &config.Config{MaxToolCallsPerTurn: 3}},
 		cfg: &config.Config{MaxToolCallsPerTurn: 3},

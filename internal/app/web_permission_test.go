@@ -2,7 +2,6 @@ package app
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -41,7 +40,7 @@ func TestWebPermissionBroker_AllowsSessionAndSkipsSecondPrompt(t *testing.T) {
 	}
 
 	go func() {
-		resultCh <- broker.RequestPermission(context.Background(), data)
+		resultCh <- broker.RequestPermission(t.Context(), data)
 	}()
 
 	permEvent := waitPermissionEvent(t, pr)
@@ -87,7 +86,7 @@ func TestWebPermissionBroker_AllowsSessionAndSkipsSecondPrompt(t *testing.T) {
 		t.Fatal("session permission should be persisted")
 	}
 
-	decision := broker.RequestPermission(context.Background(), data)
+	decision := broker.RequestPermission(t.Context(), data)
 	if decision.Behavior != "allow" || decision.Reason != "allowed for session" {
 		t.Fatalf("expected cached session allow, got %#v", decision)
 	}
@@ -110,7 +109,7 @@ func TestWebPermissionBrokerRedactsSensitiveEvidence(t *testing.T) {
 
 	done := make(chan types.PermissionDecision, 1)
 	go func() {
-		done <- broker.RequestPermission(context.Background(), data)
+		done <- broker.RequestPermission(t.Context(), data)
 	}()
 
 	permEvent := waitPermissionEvent(t, pr)
@@ -164,7 +163,7 @@ func TestWebPermissionBroker_LoadsPersistedSessionPermission(t *testing.T) {
 	pr := &pollRequest{}
 	broker := newWebPermissionBroker("req_2", session.ID, pr, ws, database)
 
-	decision := broker.RequestPermission(context.Background(), data)
+	decision := broker.RequestPermission(t.Context(), data)
 	if decision.Behavior != "allow" || decision.Reason != "allowed for session" {
 		t.Fatalf("expected persisted session allow, got %#v", decision)
 	}

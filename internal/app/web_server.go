@@ -14,9 +14,11 @@ import (
 )
 
 // NewTestHandler returns the web handler for testing without starting a server.
-func NewTestHandler(a *App, cfg *config.Config) http.Handler {
+// The ctx is used to control the lifecycle of background goroutines (e.g. rate-limit cleanup);
+// callers should pass t.Context() (Go 1.24+) so goroutines are cancelled when the test ends.
+func NewTestHandler(ctx context.Context, a *App, cfg *config.Config) http.Handler {
 	srv := newWebServer(a, cfg)
-	return traceRequests(rateLimitRequests(context.Background(), securityHeaders(checkAPIToken(srv.authSessionStore, limitRequestBody(compressMiddleware(srv.routes()))))))
+	return traceRequests(rateLimitRequests(ctx, securityHeaders(checkAPIToken(srv.authSessionStore, limitRequestBody(compressMiddleware(srv.routes()))))))
 }
 
 func newWebServer(a *App, cfg *config.Config) *webServer {
@@ -115,7 +117,7 @@ func (s *webServer) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/favicon.ico", func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusNoContent) })
 	mux.HandleFunc("/ping", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/plain")
-		w.Write([]byte("ok"))
+		_, _ = w.Write([]byte("ok"))
 	})
 	mux.HandleFunc("/", s.handleIndex)
 }
@@ -142,7 +144,7 @@ func RunWeb(ctx context.Context, a *App, cfg *config.Config) error {
 
 	safego.Go("web.server_shutdown", func() {
 		<-ctx.Done()
-		server.Close()
+		_ = server.Close()
 	})
 
 	if err := server.ListenAndServe(); err != nil && !isServerClosed(err) {

@@ -1,12 +1,37 @@
 # Alaric - 开发进度
 
-## 当前状态快照（2026-06-03）
+## 当前状态快照（2026-06-04）
 
-- 当前阶段：个人使用优化打磨；本轮前端懒加载专项 smoke 已完成并验证。
-- 最新完成：新增 `lazy-loading` smoke 场景，直接覆盖 Markdown、英文语言包、TerminalPanel、MonacoEditor 懒加载路径。
-- 当前前端构建基线：主 `index` chunk 约 `128.30 kB`，gzip 约 `33.47 kB`；`vendor-monaco` JS 约 `2,525.30 kB`，gzip 约 `647.30 kB`；`MonacoEditor` chunk 约 `5.58 kB`，gzip 约 `2.13 kB`。
-- 最新验证：`smoke:lazy-loading` PASS；`smoke:workspace-save` PASS；`npm run build` PASS。
-- 下一步建议：暂停前端加载体积主线，转向检查并行后端/config 改动；作用是确认另一边 AI 的未提交改动是否引入安全或架构风险。
+- 当前阶段：个人使用优化打磨；全量鲁棒性与产品工程闭环已完成。
+- 最新完成：修复 6 处 goroutine 泄漏导致 `internal/app` 测试超时的问题，修复 2 处网络依赖测试在离线环境下 FAIL 的问题。
+- 最新验证：`go build ./...` PASS；`go vet ./...` PASS；`golangci-lint run ./...` 0 issues；`go test ./...` 全部 PASS；覆盖率 app:70.6% agent:74.9% vault:97.8% db:74.2%。
+- 下一步建议：考虑为 `webLocalEnvironmentSummaryFor` 中的 `exec.LookPath` 添加超时或 mock，减少 Windows 环境下测试耗时（当前 ~200s）。
+
+### 2026-06-04 - 全量鲁棒性与产品工程闭环
+
+#### Completed
+- 修复 `NewTestHandler` 使用 `context.Background()` 导致 `rateLimitRequests` 清理 goroutine 永不退出：改为接受 `ctx context.Context` 参数，所有调用处传入 `t.Context()`。
+- 修复 `TestHandleAgentRunGovernanceRejection` 同时调用 `AttemptEntry()` + `Register()` 导致 `entryCount` 翻倍（4→8），且测试结束后未 Unregister：移除多余 `AttemptEntry`，添加 `t.Cleanup` 清理。
+- 修复 `web.agent_parallel_collector` goroutine 无 context 取消分支，超时可达 15 分钟：添加 `case <-r.Context().Done(): return`。
+- 修复 `webAgentRunTestProvider.StreamResponse` goroutine 不受 ctx 控制：使用 `select + ctx.Done()` 保护每次 channel 发送。
+- 修复 `web.agent_sequential` goroutine 无 context 取消：添加 `seqCtx` 检查 `r.Context().Done()`。
+- 修复 `web_runtime_test.go`、`web_permission_test.go`、`web_auth_security_test.go` 中 5 处 `context.Background()` → 全部替换为 `t.Context()`。
+- 修复 `TestWebFetchTool_Execute` / `TestWebSearchTool_Execute` 网络不可用时 `t.Fatalf` → 改为 `t.Skipf`，添加 10s 超时。
+
+#### Verification
+- `go build ./...` - PASS
+- `go vet ./...` - PASS
+- `golangci-lint run ./...` - 0 issues
+- `go test ./... -count=1 -timeout=300s` - 全部 PASS
+- 覆盖率：app:70.6% agent:74.9% vault:97.8% safety:69.9% db:74.2%
+
+#### Known limitations
+- Windows 下 SQLite 偶发 `SQLITE_BUSY` 锁冲突（日志中可见但测试仍 PASS）
+- Windows 无 cgo 导致 `-race` 不可用，CI 环境需启用
+- `internal/app` 测试耗时 ~200s，主要因 `exec.LookPath` 在 Windows PATH 较长时较慢
+
+#### Secret handling
+- 本轮只处理 goroutine 泄漏修复和测试容错；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
 ### 2026-06-03 - 前端懒加载专项 smoke
 
@@ -8066,3 +8091,167 @@
 - 下一步建议继续检查 `RunDetailsCard` 下游子组件是否还有可见区域外的派生计算；作用是进一步降低 Run Details 展开/收起和轮询刷新时的无效计算。
 #### Secret handling
 - 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；改动只涉及前端事件展示派生逻辑和测试。
+### 2026-06-03 - 后端 dirty 改动审查与目标持久化重构复核
+#### Completed
+- 审查另一侧推进的后端/config dirty 改动，重点检查 Web auth session、workspace editor 注入、ToolRuntime 敏感路径、Vault/provider 解耦、secret scan、goals 持久化解耦和 CI lint 配置。
+- 修正 Web auth session 容量驱逐语义：新增 `lastUsed` 并在 lookup 时刷新，硬上限驱逐改为真正按最近最少使用；同时为 session store lookup/delete/cleanup 和 workspace editor command 注入增加防御性兜底。
+- 验证 `golangci-lint v2.12.2` 可运行，但仓库当前存在历史 lint 问题；阻塞式 CI lint 不适合直接启用，需改为 baseline 方式逐步收敛。
+- 复核 goals 持久化解耦，确认 `db` 层改为只暴露 `GoalModel` 后，app/web 侧测试已同步使用 `goal.FromModel`，目标相关 app/db 测试恢复通过。
+#### Verification
+- `go test ./internal/app -run 'TestSessionStore|TestCheckAPIToken|TestHandleAuth|TestTerminalRequest|TestHandleWorkspaceOpen' -count=1`
+- `go test ./internal/db -run 'Test.*Goal' -count=1 -v`
+- `go test ./internal/app -run 'Test.*Goal|TestHandleAbortPausesActiveGoalAndEmitsGoalUpdate' -count=1 -v`
+- `go test ./internal/safety ./internal/tools ./internal/vault ./internal/provider ./internal/architecture -count=1`
+- `go vet ./...`
+- `go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.12.2 run --timeout=5m` 读取配置成功但发现历史 lint 问题，因此不应直接加入阻塞 CI。
+#### Current position
+- 这批后端 dirty 改动里，Cookie 从 API Token 改独立 Session ID 的方向正确；需要保留我补的 LRU/兜底修复。
+- 不建议当前直接启用阻塞式 golangci-lint CI；下一步建议先做 lint baseline 策略（限定新代码、排除生成/前端产物、逐包收敛），作用是避免历史问题一次性压垮 CI。
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；测试中的疑似密钥字符串仅作为已有假 fixture 使用。
+
+### 2026-06-04 - GoalModel 转换边界收口
+#### Completed
+- 将 Goal 与 `db.GoalModel` 的互转 helper 从 `internal/goal` 移到 `internal/app`，由应用层承担持久化模型编排，避免 domain 包反向依赖 db 层。
+- 删除 `internal/goal/converter.go`，新增 `internal/app/app_goal_model.go`，同步 `app_goals`、`app_services`、`web_goal` 和目标相关测试调用。
+- `internal/architecture/boundary_test.go` 新增 `internal/goal` 规则，并禁止 `internal/db` 依赖 `internal/goal`，让后续类似越层依赖被边界测试拦住。
+#### Verification
+- `go test ./internal/goal -count=1`
+- `go test ./internal/db -count=1`
+- `go test ./internal/architecture -count=1`
+- `go test ./internal/app -run 'Test.*Goal|TestHandleAbortPausesActiveGoalAndEmitsGoalUpdate' -count=1`
+- `go test ./internal/safety ./internal/tools ./internal/vault ./internal/provider -count=1`
+- `go vet ./...`
+#### Current position
+- goals 持久化解耦已从“db 不依赖 goal”进一步收口为“goal 也不依赖 db”，转换逻辑集中在 app 编排层。
+- 下一步建议处理 lint baseline 方案；作用是把 lint 引入方式改成可逐步收敛，而不是一次性阻塞 201 个历史问题。
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；仅调整目标持久化模型转换和架构边界测试。
+
+### 2026-06-04 - Go lint baseline 非阻塞接入
+#### Completed
+- `.github/workflows/ci.yml` 新增 ubuntu-only `Go lint baseline (non-blocking)`，固定 `golangci-lint v2.12.2`，使用 `continue-on-error: true` 和 `--issues-exit-code=0`，先观测不阻塞。
+- `.golangci.yml` 保留 `errcheck`、`gosec`、`govet`、`ineffassign`、`staticcheck`、`unused` 六类基础检查，暂不启用噪音较高的 `revive` 和 `gocritic`。
+- baseline 排除 `frontend/`、`internal/app/dist/`、`workspace/`、`examples/`、coverage 产物和测试文件中的 errcheck/gosec，避免生成物、前端依赖和测试 fixture 噪音污染 Go baseline。
+#### Verification
+- `go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.12.2 run --timeout=5m --issues-exit-code=0` 返回成功，当前 baseline 输出 136 个历史问题。
+- `go vet ./...`
+#### Current position
+- Go lint 现在可在 CI 中稳定观测，但不会阻塞主线；下一步建议优先收敛 `ineffassign` 和 `unused`，作用是先处理低风险且真实 bug 率较高的问题。
+#### Secret handling
+- 本轮没有写入真实 API key、token、cookie、Bearer value、密码或 private value；仅新增 lint baseline 配置和进度记录。
+
+
+### 2026-06-04 - Go lint 基线收敛：ineffassign 与 unused 清零
+
+#### Completed
+- `.golangci.yml` 的非阻塞 lint 基线继续收敛，`ineffassign` 从 6 项降为 0，`unused` 从 13 项降为 0。
+- 清理了重构后遗留的未使用字段、函数和 import，覆盖 agent、app、db、patch、permission、release、tui 相关文件。
+- CI lint 仍保持非阻塞，当前剩余基线集中在 `errcheck`、`gosec`、`staticcheck`。
+
+#### Verification
+- `go test ./internal/agent ./internal/db ./internal/patch ./internal/permission ./internal/tui -count=1` - PASS。
+- `go test ./internal/app -run 'Test.*Goal|TestPolicy|TestSession|TestHandleAbortPausesActiveGoalAndEmitsGoalUpdate' -count=1` - PASS。
+- `go test ./internal/release -run 'TestRunnerBinaryBuildProducesArtifact|TestRunnerReleasePackageSmokeStartsCleanWeb' -count=1` - PASS。
+- `go vet ./...` - PASS。
+- `git diff --check` - PASS。
+- `go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.12.2 run --timeout=5m --issues-exit-code=0` - 当前 118 issues：`errcheck` 50、`gosec` 38、`staticcheck` 30。
+- 一次整组 `go test ./internal/agent ./internal/app ./internal/db ./internal/patch ./internal/permission ./internal/release ./internal/tui -count=1` 在 5 分钟超时；拆分后相关包均通过。
+
+#### Current position
+- Go lint 基线第一轮低风险清理完成：`ineffassign` 和 `unused` 已清零。
+- 下一步建议：先处理 `staticcheck` 中的明确问题；作用是继续降低基线，同时优先修复静态分析能直接证明的逻辑或维护性问题，风险低于批量处理 `errcheck/gosec`。
+
+#### Secret handling
+- 本轮只处理 lint 配置、死代码清理、架构边界和进度文档；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-04 - Go lint 基线收敛：staticcheck 清零
+
+#### Completed
+- `staticcheck` 从 30 项降为 0，主要处理 append 展开、冗余 Sprintf、错误字符串格式、tagged switch、常量组类型和明确的 QuickFix 项。
+- 对大面积风格噪音 `QF1012` 建立 baseline 排除，避免 `strings.Builder.WriteString(fmt.Sprintf(...))` 这类低价值建议淹没后续 lint 收敛。
+- 当前 lint 基线剩余 88 issues：`errcheck` 50、`gosec` 38；`ineffassign`、`unused`、`staticcheck` 均已清零。
+
+#### Verification
+- `go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.12.2 run --timeout=5m --issues-exit-code=0` - 当前 88 issues：`errcheck` 50、`gosec` 38。
+- `go test ./internal/commands -count=1` - PASS。
+- `go test ./internal/agent ./internal/workflow -count=1` - PASS。
+- `go test ./internal/provider ./internal/worktree -count=1` - PASS。
+- `go test ./internal/git ./internal/skills -count=1` - PASS。
+- `go test ./internal/app -run 'Test.*Goal|TestPolicy|TestSession|TestHandleAbortPausesActiveGoalAndEmitsGoalUpdate|TestWeb.*Agent' -count=1` - PASS。
+- `go vet ./...` - PASS。
+- `git diff --check` - PASS。
+- 大范围组合测试在 5 分钟超时；拆分后的相关包已通过。
+
+#### Current position
+- Go lint 低风险阶段完成：`ineffassign`、`unused`、`staticcheck` 已清零或通过 baseline 策略排除纯风格噪音。
+- 下一步建议：处理 `errcheck`；作用是补上容易吞掉失败信号的错误处理，但要按包拆分推进，避免把审计型 gosec 与真实运行错误混在一起。
+
+#### Secret handling
+- 本轮只处理 lint 基线、机械性静态分析修复、进度文档和临时覆盖率输出清理；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-04 - Go lint 基线收敛：errcheck 清零
+
+#### Completed
+- `errcheck` 从 50 项降为 0，重点补齐 app、MCP、db、agent、provider、release、harness、tools、LSP、desktop、sandbox 等路径中被吞掉的错误返回。
+- MCP 初始化路径现在会返回 initialized 通知失败，capability refresh 失败则记录告警；stdio/HTTP transport、release smoke、vision/cloud handshake 的资源释放都改为显式处理或显式忽略。
+- Web runtime/session/status 路径补上安全类型断言和 Chronicle 写入错误记录，避免异常 map 内容导致 panic 或静默失败。
+- 当前 lint 基线剩余 39 issues，全部为 `gosec`；`ineffassign`、`unused`、`staticcheck`、`errcheck` 已清零。
+
+#### Verification
+- `go test ./internal/mcp ./internal/provider ./internal/release ./internal/config -count=1` - PASS。
+- `go test ./internal/app -run 'Test.*Goal|TestPolicy|TestSession|TestHandleAbortPausesActiveGoalAndEmitsGoalUpdate|TestWeb.*Agent' -count=1` - PASS。
+- `go vet ./...` - PASS。
+- `git diff --check` - PASS。
+- `go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.12.2 run --timeout=5m --issues-exit-code=0` - 当前 39 issues：`gosec` 39。
+
+#### Current position
+- Go lint 运行错误处理阶段完成：`errcheck` 已清零，lint 剩余问题集中到安全审计类 `gosec`。
+- 下一步建议：分组审查 `gosec`；作用是区分真实安全风险、个人本地使用可接受的 false positive，以及需要用更窄代码或注释解释的审计项，避免为了清数字引入过度重构。
+
+#### Secret handling
+- 本轮只处理错误返回、资源释放、类型断言、lint 基线和进度文档；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-04 - 三处执行层回归修复
+
+#### Completed
+- 修复 `filterJSON` 数组递归路径问题：数组元素递归时现在保留剩余 path，`items.name` 这类嵌套数组路径可以正确返回字段数组。
+- 修复 `stripRolePrefix` UTF-8 切割问题：中文全角 `】` 前缀现在按 `len("】")` 跳过完整分隔符，不再从多字节字符中间切割。
+- 修复 Agent `Register` 计数语义：公开 `Register` 现在会执行入口计数，orchestrator 的 `AttemptEntry` 预占路径改用内部 `registerReserved`，避免双计数并保留容量上限控制。
+- 顺手补齐 `goals.go` 和 `ollama.go` 中两个资源关闭的显式错误处理，保持 `errcheck` 基线清零。
+
+#### Verification
+- `go test ./internal/tools -run 'TestFilterJSON' -count=1` - PASS。
+- `go test ./internal/agent -run 'TestRegistry|TestStripRolePrefix|TestOrchestratorCountsExistingAgentsInGovernanceBudget|TestEntryGuard|TestAttemptEntry' -count=1` - PASS。
+- `go test ./internal/db ./internal/provider -count=1` - PASS。
+- `go vet ./...` - PASS。
+- `git diff --check` - PASS。
+- `go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.12.2 run --timeout=5m --issues-exit-code=0` - 当前 39 issues：`gosec` 39。
+
+#### Current position
+- 这轮指出的 3 个 bug 已修复并有回归测试覆盖；Go lint 仍保持 `errcheck` 清零，仅剩 `gosec` 基线。
+- 下一步建议：继续分组审查 `gosec`；作用是把真实安全风险和本地个人使用场景可接受的 false positive 分开处理，避免过度重构。
+
+#### Secret handling
+- 本轮只处理 JSON 过滤、角色前缀解析、Agent 注册计数、资源释放和进度文档；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-04 - Go lint 基线收敛：gosec 清零
+
+#### Completed
+- `gosec` 从 39 项降为 0，Go lint 基线当前达到 `0 issues`。
+- 真实安全收益项已直接改代码：自动化/记忆/工具写入默认权限收紧为 `0600`，目录创建收紧为 `0750`；多处整数转换增加饱和边界；`patch` 原子写入改用 `os.CreateTemp` 生成同目录临时文件；`batch_ops` 读取路径改走 `resolveSafePath`；`test_optimize` 读取文件不再调用外部 `cat`。
+- 审计型误报使用窄范围 `#nosec` 注释收敛，并在注释中说明边界：固定 git/gh/go/linter 命令不经 shell 拼接，MCP/LSP/hook/shell helper 属于显式本地配置能力，Windows unsafe 调用是系统 API 必需指针传递，Provider API key 字符串只是环境变量名。
+- Cookie 报警已补充安全属性或说明本地 HTTP 场景：真实 Web auth cookie 保持 `HttpOnly`、`SameSite`，`Secure` 只在 HTTPS/非 localhost 场景启用，避免破坏个人本地使用。
+
+#### Verification
+- `go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.12.2 run --timeout=5m --issues-exit-code=0` - `0 issues`。
+- `go test ./internal/automation ./internal/harness ./internal/tools ./internal/app ./internal/db ./internal/provider ./internal/release ./internal/desktop ./internal/patch ./internal/config ./internal/mcp ./internal/worktree -run 'TestFilterJSON|Test.*Goal|TestPolicy|TestSession|TestHandleAbortPausesActiveGoalAndEmitsGoalUpdate|TestWeb.*Agent|Test.*Release|Test.*Settings|Test.*Provider|Test.*Registry|Test.*Worktree|Test.*Patch|Test.*MCP|Test.*Config' -count=1` - PASS。
+- `go vet ./...` - PASS。
+- `git diff --check` - PASS。
+
+#### Current position
+- Go lint 基线收敛阶段完成：`ineffassign`、`unused`、`staticcheck`、`errcheck`、`gosec` 均已清零，CI 的非阻塞 lint 现在可以作为干净观测基线。
+- 下一步建议：把 lint CI 从“观察基线”逐步提升为“阻塞基线”；作用是防止后续改动重新引入已清零的问题，同时保持当前脏工作树未整理前不贸然提交。
+
+#### Secret handling
+- 本轮只处理权限、整数边界、路径/命令审计注释、lint 基线和进度文档；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。

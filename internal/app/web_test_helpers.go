@@ -115,7 +115,7 @@ func workspaceEntryExists(entries []webWorkspaceEntry, path string) bool {
 
 func runWebGitTestCommand(t *testing.T, dir string, args ...string) {
 	t.Helper()
-	cmd := exec.Command("git", args...)
+	cmd := exec.Command("git", args...) // #nosec G204 -- test helper uses fixed git executable and test-controlled args.
 	cmd.Dir = dir
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("git %v failed: %v\n%s", args, err, string(out))
@@ -380,13 +380,25 @@ func (webAgentRunTestProvider) SendMessages(context.Context, []types.Message, st
 	return nil, nil
 }
 
-func (webAgentRunTestProvider) StreamResponse(context.Context, []types.Message, string, []tools.ToolDef) <-chan types.ProviderEvent {
+func (webAgentRunTestProvider) StreamResponse(ctx context.Context, _ []types.Message, _ string, _ []tools.ToolDef) <-chan types.ProviderEvent {
 	ch := make(chan types.ProviderEvent, 4)
 	go func() {
 		defer close(ch)
-		ch <- types.ProviderEvent{Type: types.EventContentDelta, Delta: "agent run complete"}
-		ch <- types.ProviderEvent{Type: types.EventContentStop}
-		ch <- types.ProviderEvent{Type: types.EventComplete}
+		select {
+		case ch <- types.ProviderEvent{Type: types.EventContentDelta, Delta: "agent run complete"}:
+		case <-ctx.Done():
+			return
+		}
+		select {
+		case ch <- types.ProviderEvent{Type: types.EventContentStop}:
+		case <-ctx.Done():
+			return
+		}
+		select {
+		case ch <- types.ProviderEvent{Type: types.EventComplete}:
+		case <-ctx.Done():
+			return
+		}
 	}()
 	return ch
 }

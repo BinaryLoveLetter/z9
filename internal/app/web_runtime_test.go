@@ -2,7 +2,6 @@ package app
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -60,7 +59,7 @@ func TestRuntimeLogSummaryRecordsPermissionToolOnly(t *testing.T) {
 
 	done := make(chan types.PermissionDecision, 1)
 	go func() {
-		done <- broker.RequestPermission(context.Background(), data)
+		done <- broker.RequestPermission(t.Context(), data)
 	}()
 
 	permEvent := waitPermissionEvent(t, pr)
@@ -596,7 +595,7 @@ func TestNewTestHandlerCoreHTTPSmoke(t *testing.T) {
 		DefaultProvider: types.ProviderLocal,
 		MaxTurns:        5,
 	}
-	handler := NewTestHandler(&App{
+	handler := NewTestHandler(t.Context(), &App{
 		DB:              database,
 		Config:          cfg,
 		CommandRegistry: reg,
