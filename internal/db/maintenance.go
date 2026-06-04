@@ -115,6 +115,9 @@ func (db *DB) maintenanceSummary(opts MaintenanceOptions) (MaintenanceSummary, e
 	if retentionDays <= 0 {
 		retentionDays = defaultMaintenanceRetentionDays
 	}
+	if retentionDays > 36500 {
+		retentionDays = 36500
+	}
 	cutoff := time.Now().Add(-time.Duration(retentionDays) * 24 * time.Hour).Unix()
 	eventTypes := lowValueSessionEventTypes()
 	summary := MaintenanceSummary{
@@ -177,7 +180,7 @@ func (db *DB) databaseFilePath() string {
 	if err != nil {
 		return ""
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	for rows.Next() {
 		var seq int
 		var name, file string

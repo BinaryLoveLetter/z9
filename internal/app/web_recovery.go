@@ -103,6 +103,7 @@ func writeWebRuntimeState(path string, state webRuntimeStateFile) {
 		return
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
+		slog.Warn("web_recovery: failed to create runtime state directory", "path", filepath.Dir(path), "error", err)
 		return
 	}
 	data, err := json.MarshalIndent(state, "", "  ")

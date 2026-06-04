@@ -106,5 +106,7 @@ func (e *e2eEnv) getJSON(t *testing.T, path string, v any) {
 	t.Helper()
 	resp := e.get(t, path)
 	defer resp.Body.Close()
-	json.NewDecoder(resp.Body).Decode(v)
+	if err := json.NewDecoder(resp.Body).Decode(v); err != nil {
+		t.Fatalf("decode GET %s response: %v", path, err)
+	}
 }

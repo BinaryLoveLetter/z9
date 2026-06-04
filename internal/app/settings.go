@@ -2,6 +2,7 @@ package app
 
 import (
 	"encoding/json"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"sync"
@@ -58,18 +59,23 @@ func loadSettings(workingDir string) *WebSettings {
 	s.path = settingsPath
 
 	// Ensure .alaric directory exists
-	os.MkdirAll(settingsDir, 0755)
+	if err := os.MkdirAll(settingsDir, 0750); err != nil {
+		slog.Warn("settings: failed to create settings directory", "dir", settingsDir, "error", err)
+		return s
+	}
 
-	data, err := os.ReadFile(settingsPath)
+	data, err := os.ReadFile(settingsPath) // #nosec G304 -- settingsPath is fixed to settings.json under the configured settings directory.
 	if err != nil {
 		// File doesn't exist — write defaults
-		s.Save()
+		_ = s.Save()
 		return s
 	}
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	json.Unmarshal(data, s)
+	if err := json.Unmarshal(data, s); err != nil {
+		slog.Warn("settings: failed to parse settings file", "path", s.path, "error", err)
+	}
 	return s
 }
 
@@ -83,7 +89,7 @@ func (s *WebSettings) Save() error {
 	}
 
 	tmpPath := s.path + ".tmp"
-	if err := os.WriteFile(tmpPath, data, 0644); err != nil {
+	if err := os.WriteFile(tmpPath, data, 0600); err != nil {
 		return err
 	}
 	return os.Rename(tmpPath, s.path)
@@ -97,7 +103,9 @@ func (s *WebSettings) Reload() {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	json.Unmarshal(data, s)
+	if err := json.Unmarshal(data, s); err != nil {
+		slog.Warn("settings: failed to parse settings file on reload", "path", s.path, "error", err)
+	}
 }
 
 // Snapshot returns a copy of current settings for API responses.

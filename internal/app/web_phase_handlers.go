@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"html"
 	"io"
+	"log/slog"
 	"net/http"
 	"os"
 	"os/exec"
@@ -909,6 +910,10 @@ func (s *webServer) handleAutomation(w http.ResponseWriter, r *http.Request) {
 		webJSON(w, http.StatusOK, map[string]any{"ok": true})
 	case http.MethodDelete:
 		id := r.URL.Query().Get("id")
+		if strings.TrimSpace(id) == "" {
+			webJSONError(w, http.StatusBadRequest, "id required")
+			return
+		}
 		if err := s.app.AutomationStore.Delete(id); err != nil {
 			webJSONError(w, http.StatusInternalServerError, webFriendlyError(err))
 			return
@@ -1435,6 +1440,7 @@ func listProjectFiles(root string) []string {
 
 	_ = filepath.Walk(root, func(path string, info os.FileInfo, err error) error {
 		if err != nil {
+			slog.Warn("web.list_project_files: walk error", "path", path, "error", err)
 			return nil
 		}
 

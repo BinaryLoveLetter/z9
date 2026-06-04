@@ -1007,7 +1007,7 @@ func TestWebCredentialSummaryForDeepSeekEnv(t *testing.T) {
 		},
 	}
 	got := webCredentialSummaryFor(cfg)
-	if !got.Loaded || got.EnvVar != "DEEPSEEK_API_KEY" || got.Source != "environment" {
+	if !got.Loaded || got.EnvVar != "DEEPSEEK_API_KEY" || got.Source != "loaded" {
 		t.Fatalf("unexpected credential summary: %#v", got)
 	}
 	if strings.Contains(fmt.Sprintf("%#v", got), "test") {

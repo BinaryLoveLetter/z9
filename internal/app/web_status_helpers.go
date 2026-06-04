@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -198,7 +199,7 @@ func (s *webServer) loadHistorySummary() (webHistorySummary, error) {
 	if path == "" {
 		return webHistorySummary{}, fmt.Errorf("history store path unavailable")
 	}
-	data, err := os.ReadFile(path)
+	data, err := os.ReadFile(path) // #nosec G304 -- path is fixed to the history store under the configured data directory.
 	if err != nil {
 		return webHistorySummary{}, err
 	}
@@ -474,7 +475,7 @@ func applyProcessHealthTrend(out *webProcessHealthSummary, points []webProcessHe
 	}
 	oldest := points[len(points)-1]
 	out.GoroutineDelta = current.Goroutines - oldest.Goroutines
-	out.HeapAllocDelta = int64(current.HeapAllocBytes) - int64(oldest.HeapAllocBytes)
+	out.HeapAllocDelta = uint64DeltaToInt64(current.HeapAllocBytes, oldest.HeapAllocBytes)
 	if len(points) > 1 {
 		out.TrendSummary = fmt.Sprintf(
 			"最近 %d 个采样：Goroutine %+d，Heap %+0.1f MB。",
@@ -483,6 +484,21 @@ func applyProcessHealthTrend(out *webProcessHealthSummary, points []webProcessHe
 			float64(out.HeapAllocDelta)/(1024*1024),
 		)
 	}
+}
+
+func uint64DeltaToInt64(current, oldest uint64) int64 {
+	if current >= oldest {
+		delta := current - oldest
+		if delta > math.MaxInt64 {
+			return math.MaxInt64
+		}
+		return int64(delta)
+	}
+	delta := oldest - current
+	if delta > math.MaxInt64 {
+		return math.MinInt64
+	}
+	return -int64(delta)
 }
 
 func (s *webServer) processHealthSummary() webProcessHealthSummary {
@@ -601,9 +617,8 @@ func webCredentialSummaryFor(cfg *config.Config) webCredentialSummary {
 	}
 	if strings.TrimSpace(pcfg.APIKey) != "" {
 		out.Loaded = true
-		out.Source = "process"
+		out.Source = "loaded"
 		if strings.TrimSpace(os.Getenv(out.EnvVar)) != "" {
-			out.Source = "environment"
 			out.Message = out.EnvVar + " 已加载到当前 Web 进程"
 		} else {
 			out.Message = "凭据已从配置加载，但当前 Web 进程看不到对应环境变量"
@@ -612,7 +627,7 @@ func webCredentialSummaryFor(cfg *config.Config) webCredentialSummary {
 	}
 	if strings.TrimSpace(os.Getenv(out.EnvVar)) != "" {
 		out.Loaded = true
-		out.Source = "environment"
+		out.Source = "loaded"
 		out.Message = out.EnvVar + " 可用于当前 Web 进程"
 		return out
 	}

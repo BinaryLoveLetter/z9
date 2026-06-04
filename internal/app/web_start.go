@@ -661,7 +661,9 @@ func (s *webServer) planWebStart(sessionID string, ws *webSession, req webStartR
 			sessionMessages = nil
 			updateSession = true
 			if s.app != nil && s.app.DB != nil {
-				_ = s.app.DB.ClearMessages(sessionID)
+				if err := s.app.DB.ClearMessages(sessionID); err != nil {
+					slog.Warn("web.start: failed to clear messages", "session_id", sessionID, "error", err)
+				}
 			}
 		}
 		if result.Content != "" && result.Action != commands.ActionCompact && result.Action != commands.ActionAbort {

@@ -178,6 +178,14 @@ func (s *webServer) handleAgentRun(w http.ResponseWriter, r *http.Request) {
 	if len(body.Roles) == 0 {
 		body.Roles = []string{"worker", "reviewer"}
 	}
+	// 过滤空字符串 role
+	filtered := make([]string, 0, len(body.Roles))
+	for _, r := range body.Roles {
+		if strings.TrimSpace(r) != "" {
+			filtered = append(filtered, r)
+		}
+	}
+	body.Roles = filtered
 	if s.app == nil {
 		writeAgentError(r, w, http.StatusServiceUnavailable, "agent runtime is not available", nil)
 		return

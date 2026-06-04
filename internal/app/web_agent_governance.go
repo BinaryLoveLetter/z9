@@ -80,7 +80,7 @@ func (s *webServer) agentGovernanceForSession(sessionID string) webAgentGovernan
 			}
 		}
 		if latest, err := s.app.DB.LatestSessionEvent(sessionID); err == nil && latest != nil {
-			out.CurrentEvents = int(latest.Position)
+			out.CurrentEvents = clampNonNegative(int(latest.Position))
 			out.RemainingEvents = clampNonNegative(policy.MaxEvents - out.CurrentEvents)
 			if out.CurrentEvents >= policy.MaxEvents && out.StopReason == "" {
 				out.StopReason = "已达到事件上限"

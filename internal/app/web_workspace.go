@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -106,7 +107,7 @@ func (s *webServer) handleWorkspaceFile(w http.ResponseWriter, r *http.Request) 
 		webJSON(w, http.StatusOK, cached)
 		return
 	}
-	data, err := os.ReadFile(abs)
+	data, err := os.ReadFile(abs) // #nosec G304 -- abs is resolved and constrained by resolveWorkspacePath.
 	if err != nil {
 		out.Error = webFriendlyError(err)
 		webJSON(w, http.StatusInternalServerError, out)
@@ -353,7 +354,7 @@ func (s *webServer) handleWorkspaceSave(w http.ResponseWriter, r *http.Request) 
 	}
 	s.workspaceMu.Lock()
 	defer s.workspaceMu.Unlock()
-	current, err := os.ReadFile(abs)
+	current, err := os.ReadFile(abs) // #nosec G304 -- abs is resolved and constrained by resolveWorkspacePath.
 	if err != nil {
 		out.Error = webFriendlyError(err)
 		webJSON(w, http.StatusInternalServerError, out)
@@ -564,6 +565,7 @@ func webWorkspaceSearchFiles(root, query string) ([]webWorkspaceSearchResult, in
 	rootPrefix := webWorkspaceRootPrefix(root)
 	_ = filepath.WalkDir(root, func(abs string, de os.DirEntry, err error) error {
 		if err != nil {
+			slog.Warn("web.search_workspace_files: walk error", "path", abs, "error", err)
 			return nil
 		}
 		if abs == root {
@@ -630,11 +632,11 @@ func webWorkspaceRelFromWalkPath(root, rootPrefix, abs string) (string, error) {
 }
 
 func webWorkspaceSearchFile(abs, query string, rel string, name string) ([]webWorkspaceSearchResult, bool, error) {
-	file, err := os.Open(abs)
+	file, err := os.Open(abs) // #nosec G304 -- abs is resolved and constrained by workspace path checks.
 	if err != nil {
 		return nil, false, err
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 	info, err := file.Stat()
 	if err != nil || info.Size() > webWorkspaceFileSizeLimit {
 		return nil, false, err
@@ -887,7 +889,7 @@ func webWorkspaceOpenAllowed(abs, rel string) error {
 	if webWorkspaceSkipRel(rel) || webWorkspaceSkipName(info.Name()) || info.Size() > webWorkspaceFileSizeLimit {
 		return fmt.Errorf("file is blocked from Web open")
 	}
-	data, err := os.ReadFile(abs)
+	data, err := os.ReadFile(abs) // #nosec G304 -- abs is resolved and constrained by workspace path checks.
 	if err != nil {
 		return err
 	}
@@ -999,7 +1001,7 @@ func webGitDiffFor(workingDir, rel, requestedSource string) (string, string, err
 			return "", "", fmt.Errorf("no untracked diff available")
 		}
 		abs := filepath.Join(workingDir, filepath.FromSlash(rel))
-		data, readErr := os.ReadFile(abs)
+		data, readErr := os.ReadFile(abs) // #nosec G304 -- abs is constrained to the requested git untracked file under workingDir.
 		if readErr != nil {
 			return "", "", readErr
 		}

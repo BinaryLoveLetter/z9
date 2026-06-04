@@ -3,6 +3,7 @@ package app
 import (
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"strings"
 
@@ -110,7 +111,9 @@ func (s *webServer) handleTriggerStart(w http.ResponseWriter, r *http.Request) {
 	if retry.Retry {
 		convertedReason = "retry started local task"
 	}
-	_ = s.app.DB.UpdateTriggerEventStatusReason(event.ID, types.TriggerEventConverted, convertedReason)
+	if err := s.app.DB.UpdateTriggerEventStatusReason(event.ID, types.TriggerEventConverted, convertedReason); err != nil {
+		slog.Warn("trigger: failed to update event status reason", "event_id", event.ID, "error", err)
+	}
 	webJSON(w, http.StatusOK, map[string]any{
 		"ok":           true,
 		"dry_run":      false,
