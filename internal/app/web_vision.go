@@ -231,6 +231,14 @@ func mimeTypeFromDataURL(dataURL string) string {
 	return header
 }
 
+type webVisionBrowser interface {
+	Execute(context.Context, map[string]any, types.ToolContext) (types.ToolResult, error)
+	SetVisionService(types.VisionService)
+	Close()
+}
+
+type webVisionBrowserFactory func() webVisionBrowser
+
 func (s *webServer) handleVisionAnalyze(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		webJSONError(w, http.StatusMethodNotAllowed, "method not allowed")
@@ -251,7 +259,10 @@ func (s *webServer) handleVisionAnalyze(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 
-	browser := tools.NewBrowserTool()
+	var browser webVisionBrowser = tools.NewBrowserTool()
+	if s != nil && s.newBrowser != nil {
+		browser = s.newBrowser()
+	}
 	defer browser.Close()
 	if s != nil && s.app != nil {
 		if service := s.app.newVisionService(); service != nil {

@@ -345,8 +345,10 @@ func (s *webServer) startLocalRunnerWebRun(ctx context.Context, pr *pollRequest,
 		Environment: env,
 	}
 	safego.Go("web.local_runner", func() {
+		forwardDone := make(chan struct{})
 		defer func() {
 			runnerCancel()
+			<-forwardDone
 			pr.done.Store(true)
 			slog.Info("web.local_runner.done",
 				"trace_id", traceID,
@@ -355,6 +357,7 @@ func (s *webServer) startLocalRunnerWebRun(ctx context.Context, pr *pollRequest,
 			)
 		}()
 		safego.Go("web.local_runner_events", func() {
+			defer close(forwardDone)
 			forwardWebRunnerEvents(runnerCtx, req.SessionID, local.Events(), pr)
 		})
 		prepared, err := local.Prepare(runnerCtx, spec)
@@ -452,15 +455,34 @@ func forwardWebRunnerEvents(ctx context.Context, sessionID string, events <-chan
 	for {
 		select {
 		case <-ctx.Done():
+			drainWebRunnerEvents(sessionID, events, pr)
 			return
 		case event, ok := <-events:
 			if !ok {
 				return
 			}
-			for _, evt := range webRunnerEventToSessionEvents(sessionID, event) {
-				pr.appendEvent(evt)
-			}
+			appendWebRunnerEvent(sessionID, event, pr)
 		}
+	}
+}
+
+func drainWebRunnerEvents(sessionID string, events <-chan runner.Event, pr *pollRequest) {
+	for {
+		select {
+		case event, ok := <-events:
+			if !ok {
+				return
+			}
+			appendWebRunnerEvent(sessionID, event, pr)
+		default:
+			return
+		}
+	}
+}
+
+func appendWebRunnerEvent(sessionID string, event runner.Event, pr *pollRequest) {
+	for _, evt := range webRunnerEventToSessionEvents(sessionID, event) {
+		pr.appendEvent(evt)
 	}
 }
 

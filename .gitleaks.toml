@@ -1,0 +1,12 @@
+title = "z9 gitleaks configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Allow public identifiers that match generic high-entropy key heuristics."
+regexTarget = "secret"
+regexes = [
+  '''achievement\.[A-Za-z0-9]+''',
+  '''claude-(?:opus|sonnet)-4-\d{8}''',
+]

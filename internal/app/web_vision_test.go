@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"strconv"
 	"strings"
 	"testing"
 
@@ -29,14 +28,13 @@ func TestHandleVisionAnalyzeRequiresURL(t *testing.T) {
 }
 
 func TestHandleVisionAnalyzeUsesFallbackVision(t *testing.T) {
-	srv := &webServer{app: &App{Config: &config.Config{WorkingDir: t.TempDir()}}}
-	page := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		_, _ = w.Write([]byte(`<html><body><main><h1>Vision smoke</h1><p>check layout</p></main></body></html>`))
-	}))
-	defer page.Close()
-	body := `{"url":` + strconv.Quote(page.URL) + `,"prompt":"check layout","detail":"high"}`
-	req := httptest.NewRequest(http.MethodPost, "/api/vision/analyze", strings.NewReader(body))
+	srv := &webServer{
+		app: &App{Config: &config.Config{WorkingDir: t.TempDir()}},
+		newBrowser: func() webVisionBrowser {
+			return &fakeVisionBrowser{}
+		},
+	}
+	req := httptest.NewRequest(http.MethodPost, "/api/vision/analyze", strings.NewReader(`{"url":"http://127.0.0.1/","prompt":"check layout","detail":"high"}`))
 	rr := httptest.NewRecorder()
 
 	srv.handleVisionAnalyze(rr, req)
@@ -63,6 +61,31 @@ func TestHandleVisionAnalyzeUsesFallbackVision(t *testing.T) {
 		t.Fatalf("unexpected content: %q", got.Content)
 	}
 }
+
+type fakeVisionBrowser struct{}
+
+func (fakeVisionBrowser) Execute(ctx context.Context, input map[string]any, tc types.ToolContext) (types.ToolResult, error) {
+	switch input["action"] {
+	case "navigate":
+		return types.ToolResult{Content: "navigated"}, nil
+	case "screenshot_analyze":
+		obs := types.VisionObservation{
+			Mode:       "local_fallback",
+			Summary:    "semantic visual understanding not available",
+			Confidence: "low",
+		}
+		return types.ToolResult{
+			Content: "Vision Observation\n- " + obs.Summary,
+			Vision:  &obs,
+		}, nil
+	default:
+		return types.ToolResult{IsError: true, Error: "unexpected action"}, nil
+	}
+}
+
+func (fakeVisionBrowser) SetVisionService(types.VisionService) {}
+
+func (fakeVisionBrowser) Close() {}
 
 func TestPrepareWebStartImageRequestConvertsImageForTextOnlyModel(t *testing.T) {
 	srv := &webServer{app: &App{Config: &config.Config{

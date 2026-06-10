@@ -202,7 +202,7 @@ func TestDetectCredentialEntry_EnvSet(t *testing.T) {
 
 func TestDetectCredentialEntry_EnvNotSet(t *testing.T) {
 	metas := []ProviderMeta{
-		{Provider: "missing-provider", EnvAPIKey: "MISSING_VAULT_KEY_12345", Description: "Missing"},
+		{Provider: "missing-provider", EnvAPIKey: "MISSING_VAULT_KEY", Description: "Missing"},
 	}
 	e := detectCredentialEntry("missing-provider", metas)
 	if e.Source != SourceMissing {

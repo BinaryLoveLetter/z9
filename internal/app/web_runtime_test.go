@@ -109,7 +109,7 @@ func TestHarnessEventToMapRedactsEvidenceSecrets(t *testing.T) {
 			ID:   "call-secret",
 			Name: "bash",
 			Input: map[string]any{
-				"command": "curl -H 'Authorization: Bearer abc.def.ghi' https://example.test?api_key=" + rawAPIKey,
+				"command": "curl -H 'Authorization: Bearer " + "abc" + ".def.ghi' https://example.test?api_key=" + rawAPIKey,
 			},
 			Status: "running",
 		},
@@ -149,7 +149,7 @@ func TestHarnessEventToMapRedactsEvidenceSecrets(t *testing.T) {
 			ID:   "call-step-secret",
 			Name: "bash",
 			Input: map[string]any{
-				"command": "echo auth_token=abcdefghijklmnopqrstuvwxyz123456",
+				"command": "echo auth_token=" + "abcdefghijklmnopqrstuvwxyz123456",
 			},
 			Status: "running",
 		},

@@ -101,7 +101,7 @@ func TestWebPermissionBrokerRedactsSensitiveEvidence(t *testing.T) {
 		ToolName: "write",
 		Input: map[string]any{
 			"file_path": "secret.txt",
-			"content":   "api_key=" + rawAPIKey + "\nAuthorization: Bearer abc.def.ghi",
+			"content":   "api_key=" + rawAPIKey + "\nAuthorization: Bearer " + "abc" + ".def.ghi",
 		},
 		Reason: "write includes token=" + rawAPIKey,
 		Rule:   "rule token=" + rawAPIKey,

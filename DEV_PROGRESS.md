@@ -8819,3 +8819,29 @@
 
 #### Secret handling
 - 本轮只修改测试断言和进度记录，未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-11 - CI release 与 regression 阶段修复
+
+#### Completed
+- 第八次 GitHub Actions 验证已确认 frontend、Ubuntu/Windows fast test、coverage、vet、lint 与 build 通过，失败点推进到 release secret scan 和 regression preflight。
+- 增加 Gitleaks 配置，仅放行公开 i18n key 与公开模型 ID 的误报，未放行真实 API key、token、password 或 private value 形态。
+- 拆分测试中的假密钥、假 token、假 JWT 与假 Bearer 字符串，保留运行时测试覆盖，避免提交内容触发 secret scan 误报。
+- 为视觉分析 handler 注入可替换 BrowserTool factory，regression fallback 测试改用 fake browser，避免 CI 里真实浏览器流程超时。
+- 修正 local runner Web 事件转发：请求结束前先等待已排队 runner events drain 完成，再向 `/api/poll` 标记 done，避免 validation retry 事件在 Windows 调度下偶发丢失。
+
+#### Verification
+- `go test -short -count=1 ./internal/app -run 'TestHandleVisionAnalyzeUsesFallbackVision|TestHarnessEventToMapRedactsEvidenceSecrets'` - PASS。
+- `go test -short -count=1 ./internal/safety ./internal/tools ./internal/vault` - PASS。
+- `go test -short -count=1 ./internal/release -run 'TestRunnerReleasePackageSmokeStartsCleanWeb|TestReleasePackageMissingProviderOutputIsActionable|TestReleasePackageEnvRemovesProviderSecrets'` - PASS。
+- `go test -short -count=10 ./internal/app -run 'TestHandleStartRetriesOnceAfterValidationFailure|TestHandleStartLocalRunnerRetryPersistsFailedValidation|TestWebStartLocalRunnerGrayEventOrderAndValidationEvidence'` - PASS。
+- `go test -short -count=1 ./...` - PASS。
+- `go test -short -coverprofile=coverage.out -covermode=atomic ./...` - PASS。
+- `go vet ./...` - PASS。
+- `go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.12.2 run --timeout=5m` - PASS，`0 issues`。
+- `go run github.com/zricethezav/gitleaks/v8@v8.24.3 detect --source . --redact -v --exit-code=2 --log-opts=-1` - PASS，最新提交 `1 commits scanned`，`no leaks found`。
+
+#### Current position
+- 本轮已完成本地 CI 验证与最新提交 Gitleaks 扫描，下一步是推送并观察 GitHub Actions。
+
+#### Secret handling
+- 本轮只处理假测试样例、secret scan 配置、视觉分析测试注入点和进度记录，未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。

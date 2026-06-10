@@ -1,24 +1,38 @@
 package vault
 
 import (
+	"strings"
 	"testing"
 )
 
+func testSecretValue(prefix, body string) string {
+	return prefix + "-" + body
+}
+
+func testJWTValue(parts ...string) string {
+	return strings.Join(parts, ".")
+}
+
 func TestScrubSecrets(t *testing.T) {
+	openAIKey := testSecretValue("sk", "abc123def456")
+	projectKey := testSecretValue("sk", "proj-abc123def456ghi789")
+	githubToken := "ghp_" + "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+	awsKey := "AKIA" + "IOSFODNN7EXAMPLE"
+	jwt := testJWTValue("eyJhbGciOiJIUzI1NiJ9", "abc")
 	tests := []struct {
 		name  string
 		input string
 		want  string
 	}{
-		{"api_key assignment", `api_key=sk-abc123def456`, `api_key=<redacted>`},
-		{"bearer token", `Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.abc`, `Authorization: bearer <redacted>`},
-		{"sk-key", `key=sk-proj-abc123def456ghi789`, `key=sk-<redacted>`},
-		{"github token", `token=ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789`, `token=<redacted>`},
-		{"aws key", `aws_key=AKIAIOSFODNN7EXAMPLE`, `aws_key=AKIA<redacted>`},
+		{"api_key assignment", "api_key=" + openAIKey, `api_key=<redacted>`},
+		{"bearer token", "Authorization: Bearer " + jwt, `Authorization: bearer <redacted>`},
+		{"sk-key", "key=" + projectKey, `key=sk-<redacted>`},
+		{"github token", "token=" + githubToken, `token=<redacted>`},
+		{"aws key", "aws_key=" + awsKey, `aws_key=AKIA<redacted>`},
 		{"password assignment", `password=mysecret123`, `password=<redacted>`},
-		{"token assignment", `auth_token=abcdef1234567890abcd`, `auth_token=<redacted>`},
+		{"token assignment", "auth_token=" + "abcdef1234567890abcd", `auth_token=<redacted>`},
 		{"no secrets", `hello world 123`, `hello world 123`},
-		{"quoted api_key", `api_key: "sk-longkey12345678"`, `api_key=<redacted>`},
+		{"quoted api_key", `api_key: "` + testSecretValue("sk", "longkey12345678") + `"`, `api_key=<redacted>`},
 	}
 
 	for _, tt := range tests {
@@ -36,11 +50,11 @@ func TestHasSecrets(t *testing.T) {
 		input string
 		want  bool
 	}{
-		{`api_key=sk-abc123def456`, true},
-		{`Bearer eyJhbGciOiJIUzI1NiJ9.abc`, true},
-		{`sk-proj-abc123def456ghi789`, true},
-		{`ghp_ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789`, true},
-		{`AKIAIOSFODNN7EXAMPLE`, true},
+		{"api_key=" + testSecretValue("sk", "abc123def456"), true},
+		{"Bearer " + testJWTValue("eyJhbGciOiJIUzI1NiJ9", "abc"), true},
+		{testSecretValue("sk", "proj-abc123def456ghi789"), true},
+		{"ghp_" + "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789", true},
+		{"AKIA" + "IOSFODNN7EXAMPLE", true},
 		{`password=mysecret123`, true},
 		{`hello world 123`, false},
 		{`just a normal log line`, false},
@@ -64,7 +78,7 @@ func TestScrubEventData(t *testing.T) {
 	}{
 		{
 			"string with secret",
-			`api_key=sk-abc123def456`,
+			"api_key=" + testSecretValue("sk", "abc123def456"),
 			func(t *testing.T, result any) {
 				s, ok := result.(string)
 				if !ok {
@@ -77,7 +91,7 @@ func TestScrubEventData(t *testing.T) {
 		},
 		{
 			"map with secret",
-			map[string]any{"header": "Authorization: Bearer eyJhbGciOiJIUzI1NiJ9.abc"},
+			map[string]any{"header": "Authorization: Bearer " + testJWTValue("eyJhbGciOiJIUzI1NiJ9", "abc")},
 			func(t *testing.T, result any) {
 				m, ok := result.(map[string]any)
 				if !ok {
@@ -90,7 +104,7 @@ func TestScrubEventData(t *testing.T) {
 		},
 		{
 			"slice with secret",
-			[]any{"sk-proj-abc123def456ghi789"},
+			[]any{testSecretValue("sk", "proj-abc123def456ghi789")},
 			func(t *testing.T, result any) {
 				s, ok := result.([]any)
 				if !ok {
@@ -180,11 +194,11 @@ func TestVaultHealth(t *testing.T) {
 
 func TestScrubMapValues(t *testing.T) {
 	input := map[string]string{
-		"api_key":   "sk-abc123def456",
-		"auth":      "Bearer eyJhbGciOiJIUzI1NiJ9.abc",
-		"normal":    "hello world",
-		"secret":    "mysecret",
-		"token":     "tok_abc123",
+		"api_key": testSecretValue("sk", "abc123def456"),
+		"auth":    "Bearer " + testJWTValue("eyJhbGciOiJIUzI1NiJ9", "abc"),
+		"normal":  "hello world",
+		"secret":  "mysecret",
+		"token":   "tok_abc123",
 	}
 	result := ScrubMapValues(input)
 

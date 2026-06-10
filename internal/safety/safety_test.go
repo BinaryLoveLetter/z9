@@ -65,10 +65,10 @@ func TestFileChecker_AllowInsideWritableRoot(t *testing.T) {
 }
 
 func TestDetectSecrets_APIKey(t *testing.T) {
-	if !detectSecrets("api_key = 'sk-abcdefghijklmnopqrstuvwxyz123456'") {
+	if !detectSecrets("api_key = '" + testSecretValue("sk", "abcdefghijklmnopqrstuvwxyz123456") + "'") {
 		t.Error("应检测到 API Key")
 	}
-	if !detectSecrets(`API_KEY=sk-12345678901234567890123456789012`) {
+	if !detectSecrets("API_KEY=" + testSecretValue("sk", "12345678901234567890123456789012")) {
 		t.Error("应检测到 API_KEY 环境变量格式")
 	}
 	if !detectSecrets("password: 'mysecret123'") {
@@ -86,21 +86,25 @@ func TestDetectSecrets_NoSecrets(t *testing.T) {
 }
 
 func TestDetectSecrets_GitHubToken(t *testing.T) {
-	if !detectSecrets("ghp_1234567890abcdef1234567890abcdef1234") {
+	if !detectSecrets("ghp_" + "1234567890abcdef1234567890abcdef1234") {
 		t.Error("应检测到 GitHub Token")
 	}
 }
 
 func TestDetectSecrets_OpenAIKey(t *testing.T) {
-	if !detectSecrets("sk-123456789012345678901234567890123456") {
+	if !detectSecrets(testSecretValue("sk", "123456789012345678901234567890123456")) {
 		t.Error("应检测到 OpenAI Key")
 	}
 }
 
 func TestDetectSecrets_AWSKey(t *testing.T) {
-	if !detectSecrets("AKIAIOSFODNN7EXAMPLE") {
+	if !detectSecrets("AKIA" + "IOSFODNN7EXAMPLE") {
 		t.Error("应检测到 AWS Access Key")
 	}
+}
+
+func testSecretValue(prefix, body string) string {
+	return prefix + "-" + body
 }
 
 func TestAssessPatch_RejectOnSensitiveFile(t *testing.T) {

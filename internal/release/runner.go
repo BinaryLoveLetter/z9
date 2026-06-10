@@ -43,7 +43,7 @@ func (e checkSkippedError) Error() string {
 
 var (
 	smokeAssetPathRE                = regexp.MustCompile(`(?:src|href)="([^"]+\.(?:css|ico|js|png|svg))"`)
-	providerPlaceholderEnvExampleRE = regexp.MustCompile(`(?m)^\s*(?:export\s+)?(?:OPENAI_API_KEY|ANTHROPIC_API_KEY|GEMINI_API_KEY|GROQ_API_KEY)\s*=\s*\S*\.\.\.\s*$`)
+	providerPlaceholderEnvExampleRE = regexp.MustCompile(`(?m)^\s*(?:export\s+)?(?:OPENAI_API_KEY|ANTHROPIC_API_KEY|GEMINI_API_KEY|GROQ_API_KEY)\s*=\s*(?:\S*\.\.\.|<redacted>|<your-[a-z0-9-]+>)\s*$`)
 )
 
 func (r Runner) Run(ctx context.Context, defs []Definition, ids ...string) Checklist {

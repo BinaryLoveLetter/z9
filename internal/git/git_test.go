@@ -190,7 +190,7 @@ func TestScanStagedForSecrets_APIKey(t *testing.T) {
 	runGit(t, dir, "commit", "-m", "init")
 
 	// Add an API key
-	os.WriteFile(filepath.Join(dir, "main.go"), []byte("package main\n\nconst key = \"sk-proj-deadbeef1234567890abcdef\"\n"), 0644)
+	os.WriteFile(filepath.Join(dir, "main.go"), []byte("package main\n\nconst key = \""+gitTestSecretValue("proj-deadbeef1234567890abcdef")+"\"\n"), 0644)
 	runGit(t, dir, "add", "main.go")
 
 	if err := ScanStagedForSecrets(dir); err == nil {
@@ -221,10 +221,10 @@ func TestFindSecrets_InCode(t *testing.T) {
 		hasSecret bool
 	}{
 		{"func main() {}", false},
-		{"const key = \"sk-abc123def456ghi789jkl\"", true},
-		{"ghp_abcdefghijklmnopqrstuvwxyz1234567890", true},
+		{"const key = \"" + gitTestSecretValue("abc123def456ghi789jkl") + "\"", true},
+		{"ghp_" + "abcdefghijklmnopqrstuvwxyz1234567890", true},
 		{"api_key: 'normal config'", false},
-		{"api_key: 'sk-proj-longsecretkeyhere'", true},
+		{"api_key: '" + gitTestSecretValue("proj-longsecretkeyhere") + "'", true},
 	}
 	for _, tt := range tests {
 		found := findSecrets(tt.content)
@@ -235,6 +235,10 @@ func TestFindSecrets_InCode(t *testing.T) {
 			t.Errorf("unexpected secrets in: %s", tt.content)
 		}
 	}
+}
+
+func gitTestSecretValue(body string) string {
+	return "sk" + "-" + body
 }
 
 func TestIsSensitiveFile(t *testing.T) {

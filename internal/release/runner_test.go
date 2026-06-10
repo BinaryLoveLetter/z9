@@ -43,7 +43,7 @@ func TestRunnerBoundsAndScrubsFailingOutput(t *testing.T) {
 	defs := []Definition{{ID: "fail", Title: "Fail", Kind: KindShell, Command: "fail", Description: "fail"}}
 	runner := Runner{
 		RunCommand: func(ctx context.Context, workingDir, command string) (string, error) {
-			return strings.Repeat("line\n", 20) + "api_key=sk-local-example-secret-value", errors.New("failed")
+			return strings.Repeat("line\n", 20) + "api_key=" + releaseTestSecretValue(), errors.New("failed")
 		},
 	}
 
@@ -55,12 +55,16 @@ func TestRunnerBoundsAndScrubsFailingOutput(t *testing.T) {
 	if run.Status != StatusFailed {
 		t.Fatalf("expected failed status, got %s", run.Status)
 	}
-	if strings.Contains(run.Summary, "sk-local-example-secret-value") {
+	if strings.Contains(run.Summary, releaseTestSecretValue()) {
 		t.Fatalf("summary leaked secret: %q", run.Summary)
 	}
 	if len(run.Summary) > 1300 {
 		t.Fatalf("summary should be bounded, got %d chars", len(run.Summary))
 	}
+}
+
+func releaseTestSecretValue() string {
+	return "sk" + "-local-example-secret-value"
 }
 
 func TestDefaultRunCommandSupportsChainedCommands(t *testing.T) {
@@ -122,7 +126,7 @@ func TestRunnerActionSecretScanDetectsUnstagedDiffWithoutLeakingValue(t *testing
 	}
 	runGit(t, dir, "add", "config.txt")
 	runGit(t, dir, "commit", "-m", "init")
-	if err := os.WriteFile(path, []byte("api_key=sk-local-example-secret-value\n"), 0600); err != nil {
+	if err := os.WriteFile(path, []byte("api_key="+releaseTestSecretValue()+"\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -135,7 +139,7 @@ func TestRunnerActionSecretScanDetectsUnstagedDiffWithoutLeakingValue(t *testing
 	if run.Status != StatusFailed {
 		t.Fatalf("expected secret scan failure, got %s summary=%q", run.Status, run.Summary)
 	}
-	if strings.Contains(run.Summary, "sk-local-example-secret-value") {
+	if strings.Contains(run.Summary, releaseTestSecretValue()) {
 		t.Fatalf("summary leaked secret: %q", run.Summary)
 	}
 	if !strings.Contains(run.Summary, "unstaged diff") {
@@ -502,7 +506,7 @@ func TestRunnerReleasePackageSmokeStartsCleanWeb(t *testing.T) {
 }
 
 func TestReleasePackageMissingProviderOutputIsActionable(t *testing.T) {
-	output := "alaric: Provider 自动检测失败: 未检测到任何可用的 AI Provider。请设置 API Key 环境变量或创建 .alaric.toml 配置文件\n  export OPENAI_API_KEY=sk-...\n"
+	output := "alaric: Provider 自动检测失败: 未检测到任何可用的 AI Provider。请设置 API Key 环境变量或创建 .alaric.toml 配置文件\n  export OPENAI_API_KEY=<your-openai-key>\n"
 	if !releasePackageMissingProviderOK(output) {
 		t.Fatalf("expected missing provider output to be accepted")
 	}

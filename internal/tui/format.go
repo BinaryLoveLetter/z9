@@ -34,7 +34,7 @@ func generateDemoResponse(input string) string {
 		return "我可以帮你处理代码相关任务。\n\n请告诉我你需要什么：\n1. 读取某个文件\n2. 搜索特定代码模式\n3. 执行代码重构\n4. 进行代码审查\n5. 编写新功能\n\n直接描述你的需求即可。"
 
 	default:
-		return fmt.Sprintf("收到你的消息：「%s」\n\n我是 Alaric。当前处于 Demo 模式，消息由本地模板生成。\n\n配置 API Key 后即可连接真实的 LLM：\n  export OPENAI_API_KEY=sk-...\n  export ANTHROPIC_API_KEY=sk-ant-...\n\n然后重新启动即可使用真实的 AI 能力。", input)
+		return fmt.Sprintf("收到你的消息：「%s」\n\n我是 Alaric。当前处于 Demo 模式，消息由本地模板生成。\n\n配置 API Key 后即可连接真实的 LLM：\n  export OPENAI_API_KEY=<your-openai-key>\n  export ANTHROPIC_API_KEY=<your-anthropic-key>\n\n然后重新启动即可使用真实的 AI 能力。", input)
 	}
 }
 

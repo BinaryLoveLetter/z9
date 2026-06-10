@@ -13,25 +13,26 @@ import (
 )
 
 type webServer struct {
-	app                *App
-	cfg                *config.Config
-	frontendFS         func() fs.FS
-	startEditorCommand func(name string, args ...string) error
-	authSessionStore   *webAuthSessionStore
-	settings           *WebSettings
-	startedAt     time.Time
-	newHarness    webHarnessFactory
-	runRelease    webReleaseRunnerFactory
-	runValidation webValidationRunnerFactory
-	releaseJobsMu sync.Mutex
-	releaseJobs   map[string]*webReleaseJob
-	sessions      sync.Map
-	requests      sync.Map
-	logsMu        sync.Mutex
-	logs          []webRuntimeLogEntry
-	historyMu     sync.Mutex
-	history       webHistorySummary
-	historyLoaded bool
+	app                  *App
+	cfg                  *config.Config
+	frontendFS           func() fs.FS
+	startEditorCommand   func(name string, args ...string) error
+	authSessionStore     *webAuthSessionStore
+	settings             *WebSettings
+	startedAt            time.Time
+	newHarness           webHarnessFactory
+	newBrowser           webVisionBrowserFactory
+	runRelease           webReleaseRunnerFactory
+	runValidation        webValidationRunnerFactory
+	releaseJobsMu        sync.Mutex
+	releaseJobs          map[string]*webReleaseJob
+	sessions             sync.Map
+	requests             sync.Map
+	logsMu               sync.Mutex
+	logs                 []webRuntimeLogEntry
+	historyMu            sync.Mutex
+	history              webHistorySummary
+	historyLoaded        bool
 	workspaceMu          sync.Mutex
 	workspaceSearchMu    sync.Mutex
 	workspaceSearchCache webWorkspaceSearchCacheEntry

@@ -262,7 +262,7 @@ func TestSessionEventsRedactSecrets(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreateSession failed: %v", err)
 	}
-	provider := &mockProvider{responses: []string{"api_key=local-example-value sk-local-example-value-secret"}}
+	provider := &mockProvider{responses: []string{"api_key=local-example-value " + "sk" + "-local-example-value-secret"}}
 	h := New(provider, "system", nil, database, session.ID, 10, 8, types.ModeAcceptEdits, nil)
 
 	if _, err := h.Run(context.Background(), []types.Message{{

@@ -187,10 +187,10 @@ func Load(workingDir string, debug bool) (*Config, error) {
 		return nil, fmt.Errorf(`provider 自动检测失败: %w
 
 请设置以下任一环境变量:
-  export OPENAI_API_KEY=sk-...
-  export ANTHROPIC_API_KEY=sk-ant-...
-  export GEMINI_API_KEY=...
-  export GROQ_API_KEY=gsk_...
+  export OPENAI_API_KEY=<your-openai-key>
+  export ANTHROPIC_API_KEY=<your-anthropic-key>
+  export GEMINI_API_KEY=<your-gemini-key>
+  export GROQ_API_KEY=<your-groq-key>
   请配置后重试`, err)
 	}
 
