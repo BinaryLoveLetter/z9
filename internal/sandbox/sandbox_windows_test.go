@@ -49,3 +49,12 @@ func TestPlatformSandbox_WindowsRestrictedTokenRunsCommand(t *testing.T) {
 		t.Fatalf("unexpected restricted command output: %q", string(output))
 	}
 }
+
+func hasEnv(env []string, want string) bool {
+	for _, kv := range env {
+		if strings.EqualFold(kv, want) {
+			return true
+		}
+	}
+	return false
+}

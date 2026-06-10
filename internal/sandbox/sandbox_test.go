@@ -126,15 +126,6 @@ func TestPlatformSandbox_SeatbeltProfileEscapesPaths(t *testing.T) {
 	}
 }
 
-func hasEnv(env []string, want string) bool {
-	for _, kv := range env {
-		if strings.EqualFold(kv, want) {
-			return true
-		}
-	}
-	return false
-}
-
 func TestConfigFromProfile(t *testing.T) {
 	p := types.EnvironmentProfile{
 		Name:            "test",
