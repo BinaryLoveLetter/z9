@@ -8685,3 +8685,21 @@
 
 #### Secret handling
 - 本轮未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value；测试中的环境变量名仅作为配置键存在，不包含真实凭据。
+
+### 2026-06-11 - CI Linux vet 失败修复
+
+#### Completed
+- 已定位 GitHub Actions 首次 CI 失败原因：`ubuntu-latest` 的 `go vet ./...` 会编译 `internal/sandbox/sandbox_test.go`，其中测试代码直接访问 Windows 专属 `syscall.SysProcAttr.Token` 字段。
+- 已将 Windows restricted token 相关测试拆到 `internal/sandbox/sandbox_windows_test.go`，并添加 `//go:build windows`，避免非 Windows runner 解析 Windows-only 字段。
+- 保留 Windows 11 本地测试覆盖，未改动 sandbox 运行逻辑。
+
+#### Verification
+- `go test ./internal/sandbox -count=1` - PASS。
+- `go vet ./...` - PASS。
+- `GOOS=linux go vet ./internal/sandbox` - PASS。
+
+#### Current position
+- CI 失败点已在本地覆盖验证，下一步是提交并推送触发 GitHub Actions 重跑。
+
+#### Secret handling
+- 本轮只修改测试构建边界和进度记录，未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
