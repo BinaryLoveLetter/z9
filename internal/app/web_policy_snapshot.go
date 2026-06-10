@@ -1,7 +1,6 @@
 package app
 
 import (
-	"fmt"
 	"sort"
 	"strings"
 
@@ -328,20 +327,4 @@ func webPolicyLimitStrings(values []string, limit int) []string {
 		clean = clean[:limit]
 	}
 	return clean
-}
-
-func webPolicySnapshotSummary(snapshot map[string]any) string {
-	if len(snapshot) == 0 {
-		return ""
-	}
-	mode := strings.TrimSpace(fmt.Sprint(snapshot["permission_mode"]))
-	sandboxMap := webAuditMap(snapshot["sandbox"])
-	level := strings.TrimSpace(fmt.Sprint(sandboxMap["level"]))
-	if mode == "" || mode == "<nil>" {
-		mode = "unknown"
-	}
-	if level == "" || level == "<nil>" {
-		level = "unknown"
-	}
-	return "policy mode " + mode + ", sandbox " + level
 }

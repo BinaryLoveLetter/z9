@@ -71,11 +71,11 @@ func (p *anthropicProvider) SendMessages(ctx context.Context, messages []types.M
 			if retryErr != nil {
 				return nil, retryErr
 			}
-			return nil, fmt.Errorf("Anthropic API request failed: %w", err)
+			return nil, fmt.Errorf("anthropic API request failed: %w", err)
 		}
 
 		if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500 {
-			resp.Body.Close()
+			_ = resp.Body.Close()
 			if retry, after, _ := shouldRetry(attempts, fmt.Errorf("status %d", resp.StatusCode)); retry {
 				select {
 				case <-ctx.Done():
@@ -88,10 +88,10 @@ func (p *anthropicProvider) SendMessages(ctx context.Context, messages []types.M
 		}
 
 		if resp.StatusCode != http.StatusOK {
-			defer resp.Body.Close()
+			defer func() { _ = resp.Body.Close() }()
 			return nil, p.handleError(resp)
 		}
-		defer resp.Body.Close()
+		defer func() { _ = resp.Body.Close() }()
 
 		var result anthropicResponse
 		if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
@@ -146,7 +146,7 @@ func (p *anthropicProvider) StreamResponse(ctx context.Context, messages []types
 			}
 
 			if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500 {
-				resp.Body.Close()
+				_ = resp.Body.Close()
 				if retry, after, _ := shouldRetry(attempts, fmt.Errorf("status %d", resp.StatusCode)); retry {
 					select {
 					case <-ctx.Done():
@@ -160,11 +160,11 @@ func (p *anthropicProvider) StreamResponse(ctx context.Context, messages []types
 			}
 
 			if resp.StatusCode != http.StatusOK {
-				defer resp.Body.Close()
+				defer func() { _ = resp.Body.Close() }()
 				ch <- types.ProviderEvent{Type: types.EventError, Error: p.handleError(resp)}
 				return
 			}
-			defer resp.Body.Close()
+			defer func() { _ = resp.Body.Close() }()
 
 			p.processStream(resp.Body, ch)
 			return
@@ -442,7 +442,7 @@ func (p *anthropicProvider) processStream(body io.Reader, ch chan<- types.Provid
 		case "error":
 			ch <- types.ProviderEvent{
 				Type:  types.EventError,
-				Error: fmt.Errorf("Anthropic 流式错误: %+v", event.Error),
+				Error: fmt.Errorf("anthropic 流式错误: %+v", event.Error),
 			}
 			return
 		}
@@ -470,7 +470,7 @@ func (p *anthropicProvider) newRequest(ctx context.Context, path string, body []
 func (p *anthropicProvider) handleError(resp *http.Response) error {
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
 	if err != nil {
-		return fmt.Errorf("Anthropic API error (%d): read error response: %w", resp.StatusCode, err)
+		return fmt.Errorf("anthropic API error (%d): read error response: %w", resp.StatusCode, err)
 	}
 	var errResp struct {
 		Error struct {
@@ -478,11 +478,13 @@ func (p *anthropicProvider) handleError(resp *http.Response) error {
 			Message string `json:"message"`
 		} `json:"error"`
 	}
-	json.Unmarshal(body, &errResp)
-	if errResp.Error.Message != "" {
-		return fmt.Errorf("Anthropic API error (%d): %s �?%s", resp.StatusCode, errResp.Error.Type, errResp.Error.Message)
+	if err := json.Unmarshal(body, &errResp); err != nil {
+		return fmt.Errorf("anthropic API error (%d): parse error response: %w", resp.StatusCode, err)
 	}
-	return fmt.Errorf("Anthropic API error (%d): %s", resp.StatusCode, string(body))
+	if errResp.Error.Message != "" {
+		return fmt.Errorf("anthropic API error (%d): %s �?%s", resp.StatusCode, errResp.Error.Type, errResp.Error.Message)
+	}
+	return fmt.Errorf("anthropic API error (%d): %s", resp.StatusCode, string(body))
 }
 
 // ============================================================================
@@ -593,7 +595,9 @@ func anthropicTokenUsage(usage *anthropicUsageInfo) types.TokenUsage {
 
 func mustParseJSON(s string) any {
 	var v any
-	json.Unmarshal([]byte(s), &v)
+	if err := json.Unmarshal([]byte(s), &v); err != nil {
+		return map[string]any{}
+	}
 	if v == nil {
 		v = map[string]any{}
 	}

@@ -36,9 +36,10 @@ func (h *Harness) appendMessagesLocked(messages []types.Message) []types.Message
 		userCount := 0
 		assistantCount := 0
 		for _, m := range h.state.Messages {
-			if m.Role == types.RoleUser {
+			switch m.Role {
+			case types.RoleUser:
 				userCount++
-			} else if m.Role == types.RoleAssistant {
+			case types.RoleAssistant:
 				assistantCount++
 			}
 		}
@@ -109,7 +110,9 @@ func (h *Harness) persistMessages() {
 			}
 		}
 	}
-	h.state.DB.Conn().Exec(
+	if _, err := h.state.DB.Conn().Exec(
 		"UPDATE sessions SET prompt_tokens=?, completion_tokens=?, message_count=(SELECT COUNT(*) FROM messages WHERE session_id=?), updated_at=strftime('%s', 'now') WHERE id=?",
-		promptTokens, completionTokens, sessionID, sessionID)
+		promptTokens, completionTokens, sessionID, sessionID); err != nil {
+		slog.Warn("harness.session_stats_update_failed", "session_id", sessionID, "error", err)
+	}
 }

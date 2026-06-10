@@ -2,6 +2,7 @@ package harness
 
 import (
 	"context"
+	"log/slog"
 
 	"github.com/alaric-ai/alaric/internal/safego"
 	"github.com/alaric-ai/alaric/internal/types"
@@ -71,15 +72,16 @@ func (h *Harness) processStream(ctx context.Context, eventCh <-chan types.Provid
 					modelName := string(h.state.Provider.Model().ID)
 					cost := h.state.Provider.Model().CostInDollars(totalUsage)
 					safego.Go("harness.record_usage", func() {
-						h.state.DB.RecordUsage(h.state.SessionID, modelName,
+						if err := h.state.DB.RecordUsage(h.state.SessionID, modelName,
 							totalUsage.TotalInputTokens(), totalUsage.OutputTokens,
-							totalUsage.CacheReadTokens, totalUsage.CacheCreationTokens, cost)
+							totalUsage.CacheReadTokens, totalUsage.CacheCreationTokens, cost); err != nil {
+							slog.Warn("harness.record_usage_failed", "session_id", h.state.SessionID, "error", err)
+						}
 					})
 				}
 			}
 			if textBuf != "" && !textFinalized {
 				msg.Parts = append(msg.Parts, types.TextContent{Text: textBuf})
-				textFinalized = true
 				h.emitEvent(EventContentDone, textBuf)
 			}
 			finish := types.Finish{

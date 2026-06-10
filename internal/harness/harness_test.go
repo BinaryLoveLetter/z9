@@ -655,7 +655,7 @@ func TestBuildToolSummaryBodyUsesStableOrderAndErrorCause(t *testing.T) {
 	a := strings.Index(body, "[call_a]")
 	b := strings.Index(body, "[call_b]")
 	c := strings.Index(body, "[call_c]")
-	if a < 0 || b < 0 || c < 0 || !(a < b && b < c) {
+	if a < 0 || b < 0 || c < 0 || a >= b || b >= c {
 		t.Fatalf("summary should be ordered by call ID, got:\n%s", body)
 	}
 	if !strings.Contains(body, "failed: permission denied: no (permission_denied)") {

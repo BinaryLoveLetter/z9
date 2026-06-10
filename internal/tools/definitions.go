@@ -7,6 +7,7 @@ package tools
 // ============================================================================
 
 // ToolDescriptions 工具描述映射
+// #nosec G101 -- descriptions mention credentials conceptually but do not contain secret values.
 var ToolDescriptions = map[string]string{
 	"read": `Read the contents of a file from the filesystem.
 

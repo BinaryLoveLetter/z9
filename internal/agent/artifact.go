@@ -94,12 +94,10 @@ func BuildRunArtifact(params ArtifactParams) *RunArtifact {
 	artifact.Summary = cleanSummary(params.Summary)
 
 	// File change classification from diff files
-	for _, f := range params.DiffFiles {
-		// Simple heuristic: files that exist in both worktree and the diff
-		// are "modified", but we can't distinguish created from modified without
-		// more git analysis. For now, classify all as modified.
-		artifact.FilesModified = append(artifact.FilesModified, f)
-	}
+	// Simple heuristic: files that exist in both worktree and the diff
+	// are "modified", but we can't distinguish created from modified without
+	// more git analysis. For now, classify all as modified.
+	artifact.FilesModified = append(artifact.FilesModified, params.DiffFiles...)
 	// Categorize by git status if available
 	if len(params.DiffStat) > 0 {
 		classifyFilesFromDiffStat(params.DiffStat, artifact)

@@ -47,10 +47,13 @@ func compressMiddleware(next http.Handler) http.Handler {
 		}
 
 		// Get gzip writer from pool
-		gz := pool.Get().(*gzip.Writer)
+		gz, ok := pool.Get().(*gzip.Writer)
+		if !ok {
+			gz = gzip.NewWriter(w)
+		}
 		defer pool.Put(gz)
 		gz.Reset(w)
-		defer gz.Close()
+		defer func() { _ = gz.Close() }()
 
 		// Set headers
 		w.Header().Set("Content-Encoding", "gzip")

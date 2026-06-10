@@ -73,7 +73,7 @@ func (m *Manager) Create(name string) (string, error) {
 
 	// git worktree add --detach <path> HEAD
 	// --detach avoids creating a new branch that would clutter the repo
-	cmd := exec.Command("git", "worktree", "add", "--detach", worktreePath, "HEAD")
+	cmd := exec.Command("git", "worktree", "add", "--detach", worktreePath, "HEAD") // #nosec G204 -- fixed git executable; worktreePath is an internal managed path.
 	cmd.Dir = m.projectRoot
 	out, err := cmd.CombinedOutput()
 	if err != nil {
@@ -94,14 +94,18 @@ func (m *Manager) Remove(worktreePath string) error {
 // removeWorktree is the internal implementation.
 func (m *Manager) removeWorktree(worktreePath string) error {
 	// git worktree remove <path> --force
-	cmd := exec.Command("git", "worktree", "remove", worktreePath, "--force")
+	cmd := exec.Command("git", "worktree", "remove", worktreePath, "--force") // #nosec G204 -- fixed git executable; worktreePath is an internal managed path.
 	cmd.Dir = m.projectRoot
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		// Fallback: manual cleanup
-		os.RemoveAll(worktreePath)
+		if rmErr := os.RemoveAll(worktreePath); rmErr != nil {
+			return fmt.Errorf("git worktree remove failed: %w; fallback cleanup failed: %v\n%s", err, rmErr, strings.TrimSpace(string(out)))
+		}
 		// Also prune
-		exec.Command("git", "worktree", "prune").Run()
+		if pruneErr := exec.Command("git", "worktree", "prune").Run(); pruneErr != nil { // #nosec G204 -- fixed git executable and static args.
+			return fmt.Errorf("git worktree remove failed: %w; prune failed: %v\n%s", err, pruneErr, strings.TrimSpace(string(out)))
+		}
 		return fmt.Errorf("git worktree remove failed: %w\n%s", err, strings.TrimSpace(string(out)))
 	}
 	return nil
@@ -115,14 +119,14 @@ func (m *Manager) Diff(worktreePath string) (string, error) {
 	}
 	var sb strings.Builder
 	// Modified/deleted files
-	cmd := exec.Command("git", "-C", worktreePath, "diff", "HEAD")
+	cmd := exec.Command("git", "-C", worktreePath, "diff", "HEAD") // #nosec G204 -- fixed git executable; worktreePath is an internal managed path.
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return "", fmt.Errorf("git diff failed: %w\n%s", err, strings.TrimSpace(string(out)))
 	}
 	sb.Write(out)
 	// Untracked new files — include content as "new file" (safe: skip binary/large)
-	untrackedCmd := exec.Command("git", "-C", worktreePath, "ls-files", "--others", "--exclude-standard")
+	untrackedCmd := exec.Command("git", "-C", worktreePath, "ls-files", "--others", "--exclude-standard") // #nosec G204 -- fixed git executable; worktreePath is an internal managed path.
 	if untrackedOut, uErr := untrackedCmd.CombinedOutput(); uErr == nil {
 		for _, line := range strings.Split(strings.TrimSpace(string(untrackedOut)), "\n") {
 			line = strings.TrimSpace(line)
@@ -134,19 +138,19 @@ func (m *Manager) Diff(worktreePath string) (string, error) {
 			if statErr != nil || info.Size() > 500*1024 { // skip > 500KB
 				continue
 			}
-			content, rErr := os.ReadFile(fullPath)
+			content, rErr := os.ReadFile(fullPath) // #nosec G304 -- fullPath comes from git ls-files output under worktreePath and is size/binary checked.
 			if rErr != nil {
 				continue
 			}
 			if isBinaryContent(content) {
 				continue
 			}
-			sb.WriteString(fmt.Sprintf("\ndiff --git a/%s b/%s\n", line, line))
+			fmt.Fprintf(&sb, "\ndiff --git a/%s b/%s\n", line, line)
 			sb.WriteString("new file mode 100644\n")
 			sb.WriteString("--- /dev/null\n")
-			sb.WriteString(fmt.Sprintf("+++ b/%s\n", line))
+			fmt.Fprintf(&sb, "+++ b/%s\n", line)
 			lines := strings.Split(string(content), "\n")
-			sb.WriteString(fmt.Sprintf("@@ -0,0 +1,%d @@\n", len(lines)))
+			fmt.Fprintf(&sb, "@@ -0,0 +1,%d @@\n", len(lines))
 			for _, l := range lines {
 				sb.WriteString("+" + l + "\n")
 			}
@@ -160,7 +164,7 @@ func (m *Manager) DiffStat(worktreePath string) (string, error) {
 	if m == nil {
 		return "", fmt.Errorf("manager is nil")
 	}
-	cmd := exec.Command("git", "-C", worktreePath, "diff", "HEAD", "--stat")
+	cmd := exec.Command("git", "-C", worktreePath, "diff", "HEAD", "--stat") // #nosec G204 -- fixed git executable; worktreePath is an internal managed path.
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return "", fmt.Errorf("git diff --stat failed: %w\n%s", err, strings.TrimSpace(string(out)))
@@ -176,7 +180,7 @@ func (m *Manager) DiffFiles(worktreePath string) ([]string, error) {
 	}
 	var files []string
 	// Modified/deleted files
-	cmd := exec.Command("git", "-C", worktreePath, "diff", "HEAD", "--name-only")
+	cmd := exec.Command("git", "-C", worktreePath, "diff", "HEAD", "--name-only") // #nosec G204 -- fixed git executable; worktreePath is an internal managed path.
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return nil, fmt.Errorf("git diff --name-only failed: %w\n%s", err, strings.TrimSpace(string(out)))
@@ -187,13 +191,17 @@ func (m *Manager) DiffFiles(worktreePath string) ([]string, error) {
 		}
 	}
 	// Untracked new files — filter same as Diff (skip binary/large)
-	untrackedCmd := exec.Command("git", "-C", worktreePath, "ls-files", "--others", "--exclude-standard")
+	untrackedCmd := exec.Command("git", "-C", worktreePath, "ls-files", "--others", "--exclude-standard") // #nosec G204 -- fixed git executable; worktreePath is an internal managed path.
 	if untrackedOut, uErr := untrackedCmd.CombinedOutput(); uErr == nil {
 		for _, line := range strings.Split(strings.TrimSpace(string(untrackedOut)), "\n") {
 			if line = strings.TrimSpace(line); line != "" {
-				if isBinaryExt(line) { continue }
+				if isBinaryExt(line) {
+					continue
+				}
 				fullPath := filepath.Join(worktreePath, line)
-				if info, stErr := os.Stat(fullPath); stErr != nil || info.Size() > 500*1024 { continue }
+				if info, stErr := os.Stat(fullPath); stErr != nil || info.Size() > 500*1024 {
+					continue
+				}
 				files = append(files, line)
 			}
 		}

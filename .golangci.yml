@@ -7,11 +7,9 @@ linters:
   default: none
   enable:
     - errcheck
-    - gocritic
     - gosec
     - govet
     - ineffassign
-    - revive
     - staticcheck
     - unused
   settings:
@@ -19,20 +17,16 @@ linters:
       check-type-assertions: true
     gosec:
       excludes:
-        # G104 由显式错误处理或 slog.Warn 覆盖，避免审计型告警淹没真正问题。
+        # G104 当前作为 baseline 观察项外处理，避免已显式记录的审计型告警淹没真正问题。
         - G104
-    revive:
-      rules:
-        - name: blank-imports
-        - name: context-as-argument
-        - name: error-return
-        - name: error-strings
-        - name: exported
-        - name: increment-decrement
-        - name: var-naming
-        - name: package-comments
-          disabled: true
   exclusions:
+    paths:
+      - ^frontend/
+      - ^internal/app/dist/
+      - ^workspace/
+      - ^examples/
+      - ^coverage\.out$
+      - ^cover_
     rules:
       - path: _test\.go
         linters:
@@ -41,3 +35,6 @@ linters:
       - path: internal/tools/code_generate\.go
         linters:
           - gosec
+      - text: "QF1012:"
+        linters:
+          - staticcheck

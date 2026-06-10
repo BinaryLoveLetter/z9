@@ -94,7 +94,7 @@ func (db *DB) ListEnvironmentProfiles() ([]types.EnvironmentProfile, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var profiles []types.EnvironmentProfile
 	for rows.Next() {
 		p, err := scanEnvironmentProfile(rows)
@@ -124,8 +124,14 @@ func (db *DB) ActivateEnvironmentProfile(id string) error {
 		return err
 	}
 	now := time.Now().Unix()
-	tx.Exec(`UPDATE environment_profiles SET is_active = 0, updated_at = ?`, now)
-	tx.Exec(`UPDATE environment_profiles SET is_active = 1, updated_at = ? WHERE id = ?`, now, id)
+	if _, err := tx.Exec(`UPDATE environment_profiles SET is_active = 0, updated_at = ?`, now); err != nil {
+		_ = tx.Rollback()
+		return err
+	}
+	if _, err := tx.Exec(`UPDATE environment_profiles SET is_active = 1, updated_at = ? WHERE id = ?`, now, id); err != nil {
+		_ = tx.Rollback()
+		return err
+	}
 	return tx.Commit()
 }
 
@@ -167,13 +173,27 @@ func scanEnvironmentProfile(scanner goalScanner) (*types.EnvironmentProfile, err
 	p.CreatedAt = time.Unix(createdAt, 0)
 	p.UpdatedAt = time.Unix(updatedAt, 0)
 
-	json.Unmarshal([]byte(readableJSON), &p.ReadablePaths)
-	json.Unmarshal([]byte(writableJSON), &p.WritablePaths)
-	json.Unmarshal([]byte(deniedJSON), &p.DeniedPaths)
-	json.Unmarshal([]byte(allowedCmdJSON), &p.AllowedCommands)
-	json.Unmarshal([]byte(deniedCmdJSON), &p.DeniedCommands)
-	json.Unmarshal([]byte(pkgMgrJSON), &p.PackageManagers)
-	json.Unmarshal([]byte(commandsJSON), &p.Commands)
+	if err := json.Unmarshal([]byte(readableJSON), &p.ReadablePaths); err != nil {
+		return nil, fmt.Errorf("parse readable paths: %w", err)
+	}
+	if err := json.Unmarshal([]byte(writableJSON), &p.WritablePaths); err != nil {
+		return nil, fmt.Errorf("parse writable paths: %w", err)
+	}
+	if err := json.Unmarshal([]byte(deniedJSON), &p.DeniedPaths); err != nil {
+		return nil, fmt.Errorf("parse denied paths: %w", err)
+	}
+	if err := json.Unmarshal([]byte(allowedCmdJSON), &p.AllowedCommands); err != nil {
+		return nil, fmt.Errorf("parse allowed commands: %w", err)
+	}
+	if err := json.Unmarshal([]byte(deniedCmdJSON), &p.DeniedCommands); err != nil {
+		return nil, fmt.Errorf("parse denied commands: %w", err)
+	}
+	if err := json.Unmarshal([]byte(pkgMgrJSON), &p.PackageManagers); err != nil {
+		return nil, fmt.Errorf("parse package managers: %w", err)
+	}
+	if err := json.Unmarshal([]byte(commandsJSON), &p.Commands); err != nil {
+		return nil, fmt.Errorf("parse environment commands: %w", err)
+	}
 
 	return &p, nil
 }

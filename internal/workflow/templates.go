@@ -19,10 +19,10 @@ type WorkflowTemplate struct {
 
 // Step 工作流步骤
 type Step struct {
-	Name     string `json:"name"`
-	Tool     string `json:"tool"`
+	Name     string         `json:"name"`
+	Tool     string         `json:"tool"`
 	Args     map[string]any `json:"args,omitempty"`
-	Optional bool   `json:"optional,omitempty"`
+	Optional bool           `json:"optional,omitempty"`
 }
 
 // WorkflowTemplateManager 工作流模板管理器
@@ -181,16 +181,16 @@ func containsKeyword(s, keyword string) bool {
 func FormatTemplate(template *WorkflowTemplate) string {
 	var sb strings.Builder
 
-	sb.WriteString(fmt.Sprintf("工作流: %s\n", template.Name))
-	sb.WriteString(fmt.Sprintf("描述: %s\n\n", template.Description))
+	fmt.Fprintf(&sb, "工作流: %s\n", template.Name)
+	fmt.Fprintf(&sb, "描述: %s\n\n", template.Description)
 
 	sb.WriteString("步骤:\n")
 	for i, step := range template.Rows() {
-		sb.WriteString(fmt.Sprintf("  %d. %s (工具: %s)\n", i+1, step.Name, step.Tool))
+		fmt.Fprintf(&sb, "  %d. %s (工具: %s)\n", i+1, step.Name, step.Tool)
 	}
 
 	if len(template.Tags) > 0 {
-		sb.WriteString(fmt.Sprintf("\n标签: %s\n", strings.Join(template.Tags, ", ")))
+		fmt.Fprintf(&sb, "\n标签: %s\n", strings.Join(template.Tags, ", "))
 	}
 
 	return sb.String()
@@ -207,7 +207,7 @@ func FormatTemplateList(templates map[string]*WorkflowTemplate) string {
 
 	sb.WriteString("可用工作流模板:\n\n")
 	for name, template := range templates {
-		sb.WriteString(fmt.Sprintf("- %s: %s\n", name, template.Description))
+		fmt.Fprintf(&sb, "- %s: %s\n", name, template.Description)
 	}
 
 	return sb.String()

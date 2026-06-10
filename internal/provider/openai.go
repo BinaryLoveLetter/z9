@@ -95,7 +95,7 @@ func (p *openAIProvider) SendMessages(ctx context.Context, messages []types.Mess
 		}
 
 		if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500 {
-			resp.Body.Close()
+			_ = resp.Body.Close()
 			if retry, after, _ := shouldRetry(attempts, fmt.Errorf("status %d", resp.StatusCode)); retry {
 				select {
 				case <-ctx.Done():
@@ -108,10 +108,10 @@ func (p *openAIProvider) SendMessages(ctx context.Context, messages []types.Mess
 		}
 
 		if resp.StatusCode != http.StatusOK {
-			defer resp.Body.Close()
+			defer func() { _ = resp.Body.Close() }()
 			return nil, p.handleError(resp)
 		}
-		defer resp.Body.Close()
+		defer func() { _ = resp.Body.Close() }()
 
 		var result openAIChatResponse
 		if err := json.NewDecoder(resp.Body).Decode(&result); err != nil {
@@ -170,7 +170,7 @@ func (p *openAIProvider) StreamResponse(ctx context.Context, messages []types.Me
 			}
 
 			if resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500 {
-				resp.Body.Close()
+				_ = resp.Body.Close()
 				if retry, after, _ := shouldRetry(attempts, fmt.Errorf("status %d", resp.StatusCode)); retry {
 					select {
 					case <-ctx.Done():
@@ -184,11 +184,11 @@ func (p *openAIProvider) StreamResponse(ctx context.Context, messages []types.Me
 			}
 
 			if resp.StatusCode != http.StatusOK {
-				defer resp.Body.Close()
+				defer func() { _ = resp.Body.Close() }()
 				ch <- types.ProviderEvent{Type: types.EventError, Error: p.handleError(resp)}
 				return
 			}
-			defer resp.Body.Close()
+			defer func() { _ = resp.Body.Close() }()
 
 			p.processStream(resp.Body, ch)
 			return
@@ -682,7 +682,9 @@ func (p *openAIProvider) handleError(resp *http.Response) error {
 			Type    string `json:"type"`
 		} `json:"error"`
 	}
-	json.Unmarshal(body, &errResp)
+	if err := json.Unmarshal(body, &errResp); err != nil {
+		return fmt.Errorf("API 错误 (%d): parse error response: %w", resp.StatusCode, err)
+	}
 	if errResp.Error.Message != "" {
 		return fmt.Errorf("API 错误 (%d): %s", resp.StatusCode, errResp.Error.Message)
 	}

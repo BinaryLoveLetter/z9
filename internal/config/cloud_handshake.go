@@ -108,7 +108,7 @@ func ProbeCloudRunnerHandshake(ctx context.Context, in CloudRunnerConfig, envPre
 		}
 		return handshakeLocalFailure("provider_error", vault.ScrubSecrets(err.Error()))
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	limited, err := io.ReadAll(io.LimitReader(resp.Body, 64*1024))
 	if err != nil {
 		return handshakeLocalFailure("provider_error", vault.ScrubSecrets(err.Error()))

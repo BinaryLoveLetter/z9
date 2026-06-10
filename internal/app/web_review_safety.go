@@ -77,7 +77,7 @@ func webReviewReadTextFile(abs string) (webReviewFileSnapshot, error) {
 			BlockReason: fmt.Sprintf("文件超过 Agent Review 文本限制（最大 %d KB）", webReviewFileSizeLimit/1024),
 		}, nil
 	}
-	data, err := os.ReadFile(abs)
+	data, err := os.ReadFile(abs) // #nosec G304 -- abs is resolved by the Agent Review workspace path checks before this helper is called.
 	if err != nil {
 		return webReviewFileSnapshot{}, err
 	}
@@ -132,7 +132,7 @@ func webReviewDiffForFiles(workingDir, worktree string, files []string) (string,
 	var diff strings.Builder
 	if len(tracked) > 0 {
 		args := append([]string{"-C", worktree, "diff", "HEAD", "--"}, tracked...)
-		out, err := exec.Command("git", args...).CombinedOutput()
+		out, err := exec.Command("git", args...).CombinedOutput() // #nosec G204 -- fixed git executable; tracked paths are resolved from review-safe path pairs.
 		if err != nil {
 			return "", fmt.Errorf("diff failed: %w - %s", err, strings.TrimSpace(string(out)))
 		}
@@ -158,7 +158,7 @@ func webReviewAppendNewFilePatch(sb *strings.Builder, rel, content string) {
 	sb.WriteString("\nnew file mode 100644\n--- /dev/null\n+++ b/")
 	sb.WriteString(rel)
 	sb.WriteString("\n@@ -0,0 +1,")
-	sb.WriteString(fmt.Sprint(len(lines)))
+	fmt.Fprint(sb, len(lines))
 	sb.WriteString(" @@\n")
 	for _, line := range lines {
 		sb.WriteString("+")

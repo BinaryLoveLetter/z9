@@ -51,15 +51,15 @@ func (platformService) ClickWindow(handle string, x, y int) (Window, error) {
 	if x < 0 || y < 0 || x > win.Rect.Width() || y > win.Rect.Height() {
 		return Window{}, fmt.Errorf("click coordinates outside target window: %d,%d", x, y)
 	}
-	procSetForegroundWin.Call(uintptr(hwnd))
+	_, _, _ = procSetForegroundWin.Call(uintptr(hwnd))
 	screenX := win.Rect.Left + x
 	screenY := win.Rect.Top + y
 	ret, _, _ := procSetCursorPos.Call(uintptr(screenX), uintptr(screenY))
 	if ret == 0 {
 		return Window{}, fmt.Errorf("SetCursorPos failed")
 	}
-	procMouseEvent.Call(mouseeventfLeftDown, 0, 0, 0, 0)
-	procMouseEvent.Call(mouseeventfLeftUp, 0, 0, 0, 0)
+	_, _, _ = procMouseEvent.Call(mouseeventfLeftDown, 0, 0, 0, 0)
+	_, _, _ = procMouseEvent.Call(mouseeventfLeftUp, 0, 0, 0, 0)
 	return win, nil
 }
 
@@ -68,8 +68,8 @@ func (platformService) TypeText(text string) error {
 		return fmt.Errorf("text is required")
 	}
 	for _, unit := range utf16.Encode([]rune(text)) {
-		procKeybdEvent.Call(0, uintptr(unit), keyeventfUnicode, 0)
-		procKeybdEvent.Call(0, uintptr(unit), keyeventfUnicode|keyeventfKeyUp, 0)
+		_, _, _ = procKeybdEvent.Call(0, uintptr(unit), keyeventfUnicode, 0)
+		_, _, _ = procKeybdEvent.Call(0, uintptr(unit), keyeventfUnicode|keyeventfKeyUp, 0)
 	}
 	return nil
 }
@@ -83,10 +83,10 @@ func (platformService) Hotkey(keys string) error {
 		return err
 	}
 	for _, vk := range parsed {
-		procKeybdEvent.Call(uintptr(vk), 0, 0, 0)
+		_, _, _ = procKeybdEvent.Call(uintptr(vk), 0, 0, 0)
 	}
 	for i := len(parsed) - 1; i >= 0; i-- {
-		procKeybdEvent.Call(uintptr(parsed[i]), 0, keyeventfKeyUp, 0)
+		_, _, _ = procKeybdEvent.Call(uintptr(parsed[i]), 0, keyeventfKeyUp, 0)
 	}
 	return nil
 }
@@ -99,9 +99,25 @@ func (platformService) ScrollWindow(handle string, delta int) (Window, error) {
 	if delta == 0 {
 		delta = -120
 	}
-	procSetForegroundWin.Call(uintptr(hwnd))
-	procMouseEvent.Call(mouseeventfWheel, 0, 0, uintptr(int32(delta)), 0)
+	_, _, _ = procSetForegroundWin.Call(uintptr(hwnd))
+	_, _, _ = procMouseEvent.Call(mouseeventfWheel, 0, 0, wheelDeltaParam(delta), 0)
 	return win, nil
+}
+
+func wheelDeltaParam(delta int) uintptr {
+	return uintptr(uint32(saturatingInt32(delta))) // #nosec G115 -- delta is clamped to int32 range before conversion.
+}
+
+func saturatingInt32(n int) int32 {
+	const maxInt32 = int(^uint32(0) >> 1)
+	const minInt32 = -maxInt32 - 1
+	if n > maxInt32 {
+		return 1<<31 - 1
+	}
+	if n < minInt32 {
+		return -1 << 31
+	}
+	return int32(int64(n))
 }
 
 func (platformService) Wait(durationMS int) error {

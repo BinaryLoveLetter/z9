@@ -103,7 +103,7 @@ func (db *DB) ListSessions() ([]types.Session, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	var sessions []types.Session
 	for rows.Next() {
@@ -161,7 +161,7 @@ func (db *DB) ClearMessages(sessionID string) error {
 	if err != nil {
 		return fmt.Errorf("begin transaction: %w", err)
 	}
-	defer tx.Rollback() // Rollback if commit fails
+	defer func() { _ = tx.Rollback() }() // Rollback if commit fails
 
 	// Delete messages
 	if _, err := tx.Exec("DELETE FROM messages WHERE session_id = ?", sessionID); err != nil {

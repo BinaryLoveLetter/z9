@@ -92,7 +92,6 @@ func (m *Model) chatViewWithSidebar() string {
 		}
 	}
 
-	inputLine := InputPromptStyle.Render("> ")
 	cursorDisplay := m.input
 	if m.cursorPos >= len(m.input) {
 		cursorDisplay += "█"
@@ -103,7 +102,7 @@ func (m *Model) chatViewWithSidebar() string {
 		cursorDisplay = "[处理中...按 Ctrl+C 中断]"
 	}
 	hint := HelpTextStyle.Render(" [Ctrl+H 帮助] [Ctrl+B 侧栏]")
-	inputLine = InputPromptStyle.Render("> ") + cursorDisplay + hint
+	inputLine := InputPromptStyle.Render("> ") + cursorDisplay + hint
 	inputLine = lipgloss.NewStyle().Width(chatWidth).Render(inputLine)
 
 	chatFull := chatContent + "\n" + inputLine

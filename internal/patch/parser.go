@@ -39,7 +39,7 @@ type Hunk struct {
 type ParseMode int
 
 const (
-	ModeStrict ParseMode = iota // 严格模式 — 仅接受标准格式
+	ModeStrict  ParseMode = iota // 严格模式 — 仅接受标准格式
 	ModeLenient                  // 宽松模式 — 兼容 markdown 代码块/heredoc 包装
 )
 
@@ -63,11 +63,10 @@ func Parse(text string, mode ParseMode) (*Patch, error) {
 }
 
 type parser struct {
-	mode      ParseMode
-	lines     []string
-	pos       int
-	inPatch   bool
-	inHeredoc bool
+	mode    ParseMode
+	lines   []string
+	pos     int
+	inPatch bool
 }
 
 func (p *parser) parse() (*Patch, error) {

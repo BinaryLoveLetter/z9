@@ -241,37 +241,23 @@ func TestHandleStartEmitsValidationSummary(t *testing.T) {
 		t.Fatalf("start response should include request and run ids: %#v", started)
 	}
 
-	var polled struct {
-		Events []map[string]any `json:"events"`
-		Done   bool             `json:"done"`
-		Next   int              `json:"next"`
-	}
-	deadline := time.Now().Add(2 * time.Second)
-	for time.Now().Before(deadline) {
-		pollReq := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/poll?request_id=%s&after=%d", started.RequestID, polled.Next), nil)
-		pollRR := httptest.NewRecorder()
-		srv.handlePoll(pollRR, pollReq)
-		if err := json.NewDecoder(pollRR.Body).Decode(&polled); err != nil {
-			t.Fatalf("decode poll response: %v", err)
-		}
-		found := false
-		for _, evt := range polled.Events {
-			if evt["event"] == "validation_summary" {
-				found = true
-				data, _ := evt["data"].(map[string]any)
-				if data["status"] != "passed" {
-					t.Fatalf("unexpected validation summary: %#v", evt)
-				}
-				break
+	events, _ := pollRunEventsForTest(t, srv, started.RequestID, 2*time.Second)
+	foundValidationSummary := false
+	for _, evt := range events {
+		if evt["event"] == "validation_summary" {
+			foundValidationSummary = true
+			data, _ := evt["data"].(map[string]any)
+			if data["status"] != "passed" {
+				t.Fatalf("unexpected validation summary: %#v", evt)
 			}
-		}
-		if found {
 			break
 		}
-		time.Sleep(10 * time.Millisecond)
 	}
-	if len(polled.Events) == 0 {
+	if len(events) == 0 {
 		t.Fatal("expected events")
+	}
+	if !foundValidationSummary {
+		t.Fatalf("expected validation_summary event, got %#v", eventNames(events))
 	}
 	select {
 	case ids := <-runner.ids:
@@ -329,29 +315,8 @@ func TestHandleStartRunsAutoValidationAfterHarnessCompletes(t *testing.T) {
 		t.Fatalf("decode start response: %v", err)
 	}
 
-	deadline := time.Now().Add(2 * time.Second)
-	var eventOrder []string
-	for time.Now().Before(deadline) {
-		pollReq := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/poll?request_id=%s", started.RequestID), nil)
-		pollRR := httptest.NewRecorder()
-		srv.handlePoll(pollRR, pollReq)
-		var polled struct {
-			Events []map[string]any `json:"events"`
-		}
-		if err := json.NewDecoder(pollRR.Body).Decode(&polled); err != nil {
-			t.Fatalf("decode poll response: %v", err)
-		}
-		eventOrder = eventOrder[:0]
-		for _, evt := range polled.Events {
-			if name, _ := evt["event"].(string); name != "" {
-				eventOrder = append(eventOrder, name)
-			}
-		}
-		if indexOf(eventOrder, "validation_start") >= 0 {
-			break
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
+	events, _ := pollRunEventsForTest(t, srv, started.RequestID, 2*time.Second)
+	eventOrder := eventNames(events)
 	toolResultAt := indexOf(eventOrder, "tool_result")
 	validationAt := indexOf(eventOrder, "validation_start")
 	if toolResultAt < 0 || validationAt < 0 {
@@ -477,30 +442,7 @@ func TestHandleStartRetriesOnceAfterValidationFailure(t *testing.T) {
 		t.Fatalf("start response should include request and run ids: %#v", started)
 	}
 
-	allEvents := []map[string]any{}
-	nextAfter := 0
-	done := false
-	deadline := time.Now().Add(2 * time.Second)
-	for time.Now().Before(deadline) {
-		pollReq := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/poll?request_id=%s&after=%d", started.RequestID, nextAfter), nil)
-		pollRR := httptest.NewRecorder()
-		srv.handlePoll(pollRR, pollReq)
-		var polled struct {
-			Events []map[string]any `json:"events"`
-			Done   bool             `json:"done"`
-			Next   int              `json:"next"`
-		}
-		if err := json.NewDecoder(pollRR.Body).Decode(&polled); err != nil {
-			t.Fatalf("decode poll response: %v", err)
-		}
-		allEvents = append(allEvents, polled.Events...)
-		nextAfter = polled.Next
-		if polled.Done {
-			done = true
-			break
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
+	allEvents, done := pollRunEventsForTest(t, srv, started.RequestID, 2*time.Second)
 	if !done {
 		t.Fatal("request should finish after retry loop")
 	}

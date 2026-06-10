@@ -209,10 +209,6 @@ func toTypeEnvironmentCommands(commands []EnvironmentProfileCommand) []types.Env
 	return out
 }
 
-func detectedProjectCommands(workingDir string) []string {
-	return InferEnvironmentProfile(workingDir).CommandStrings()
-}
-
 func detectGoProfile(profile *EnvironmentProfile, workingDir string) {
 	if !hasFile(workingDir, "go.mod") {
 		return
@@ -427,7 +423,7 @@ func nodePackageManager(dir string) string {
 }
 
 func packageManagerFromPackageJSON(path string) string {
-	data, err := os.ReadFile(path)
+	data, err := os.ReadFile(path) // #nosec G304 -- path is a package.json candidate discovered under the selected project directory.
 	if err != nil {
 		return ""
 	}
@@ -482,7 +478,7 @@ func nodeRunCommand(pm, script string) string {
 }
 
 func readPackageScripts(path string) map[string]string {
-	data, err := os.ReadFile(path)
+	data, err := os.ReadFile(path) // #nosec G304 -- path is a package.json candidate discovered under the selected project directory.
 	if err != nil {
 		return nil
 	}
@@ -496,7 +492,7 @@ func readPackageScripts(path string) map[string]string {
 }
 
 func readMakeTargets(path string) map[string]struct{} {
-	data, err := os.ReadFile(path)
+	data, err := os.ReadFile(path) // #nosec G304 -- path is a Makefile candidate discovered under the selected project directory.
 	if err != nil {
 		return nil
 	}
@@ -586,7 +582,7 @@ func uniqueSorted(values []string) []string {
 }
 
 func fileContains(workingDir, name, needle string) bool {
-	data, err := os.ReadFile(filepath.Join(workingDir, name))
+	data, err := os.ReadFile(filepath.Join(workingDir, name)) // #nosec G304 -- name is a fixed release-profile candidate under the selected working directory.
 	if err != nil {
 		return false
 	}

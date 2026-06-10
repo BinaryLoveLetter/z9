@@ -73,7 +73,6 @@ func ExecuteTool(ctx context.Context, tool Tool, input map[string]any, toolCtx t
 				IsError: true,
 			}, nil
 		}
-		break
 	}
 
 	if toolCtx.Runtime != nil {

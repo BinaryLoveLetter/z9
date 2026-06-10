@@ -12,10 +12,9 @@ import (
 
 // mockLLMProvider 模拟 LLM 响应，用于编排集成测试
 type mockLLMProvider struct {
-	name       string
-	response   string
-	toolOutput string
-	callCount  int
+	name      string
+	response  string
+	callCount int
 }
 
 func (m *mockLLMProvider) StreamResponse(ctx context.Context, messages []types.Message, systemPrompt string, tls []tools.ToolDef) <-chan types.ProviderEvent {

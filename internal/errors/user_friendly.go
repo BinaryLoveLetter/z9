@@ -28,15 +28,15 @@ type ErrorCode string
 
 const (
 	// 文件错误 (F001-F099)
-	CodeFileNotFound     ErrorCode = "F001"
-	CodeFileExists       ErrorCode = "F002"
-	CodeFilePermission   ErrorCode = "F003"
-	CodeFileReadError    ErrorCode = "F004"
-	CodeFileWriteError   ErrorCode = "F005"
-	CodeFileDeleteError  ErrorCode = "F006"
-	CodeDirNotFound      ErrorCode = "F007"
-	CodeDirNotEmpty      ErrorCode = "F008"
-	CodePathTraversal    ErrorCode = "F009"
+	CodeFileNotFound    ErrorCode = "F001"
+	CodeFileExists      ErrorCode = "F002"
+	CodeFilePermission  ErrorCode = "F003"
+	CodeFileReadError   ErrorCode = "F004"
+	CodeFileWriteError  ErrorCode = "F005"
+	CodeFileDeleteError ErrorCode = "F006"
+	CodeDirNotFound     ErrorCode = "F007"
+	CodeDirNotEmpty     ErrorCode = "F008"
+	CodePathTraversal   ErrorCode = "F009"
 
 	// 权限错误 (P001-P099)
 	CodePermissionDenied  ErrorCode = "P001"
@@ -44,34 +44,34 @@ const (
 	CodePermissionCancel  ErrorCode = "P003"
 
 	// 参数错误 (A001-A099)
-	CodeParamRequired  ErrorCode = "A001"
-	CodeParamInvalid   ErrorCode = "A002"
-	CodeParamType      ErrorCode = "A003"
-	CodeParamRange     ErrorCode = "A004"
+	CodeParamRequired ErrorCode = "A001"
+	CodeParamInvalid  ErrorCode = "A002"
+	CodeParamType     ErrorCode = "A003"
+	CodeParamRange    ErrorCode = "A004"
 
 	// 网络错误 (N001-N099)
-	CodeNetworkTimeout  ErrorCode = "N001"
-	CodeNetworkRefused  ErrorCode = "N002"
-	CodeNetworkDNS      ErrorCode = "N003"
-	CodeNetworkProxy    ErrorCode = "N004"
+	CodeNetworkTimeout ErrorCode = "N001"
+	CodeNetworkRefused ErrorCode = "N002"
+	CodeNetworkDNS     ErrorCode = "N003"
+	CodeNetworkProxy   ErrorCode = "N004"
 
 	// 认证错误 (U001-U099)
-	CodeAuthRequired    ErrorCode = "U001"
-	CodeAuthInvalid     ErrorCode = "U002"
-	CodeAuthExpired     ErrorCode = "U003"
-	CodeAuthPermission  ErrorCode = "U004"
+	CodeAuthRequired   ErrorCode = "U001"
+	CodeAuthInvalid    ErrorCode = "U002"
+	CodeAuthExpired    ErrorCode = "U003"
+	CodeAuthPermission ErrorCode = "U004"
 
 	// 系统错误 (S001-S099)
-	CodeSystemMemory    ErrorCode = "S001"
-	CodeSystemDisk      ErrorCode = "S002"
-	CodeSystemCPU       ErrorCode = "S003"
-	CodeSystemProcess   ErrorCode = "S004"
+	CodeSystemMemory  ErrorCode = "S001"
+	CodeSystemDisk    ErrorCode = "S002"
+	CodeSystemCPU     ErrorCode = "S003"
+	CodeSystemProcess ErrorCode = "S004"
 
 	// 工具错误 (T001-T099)
-	CodeToolNotFound    ErrorCode = "T001"
-	CodeToolExecution   ErrorCode = "T002"
-	CodeToolTimeout     ErrorCode = "T003"
-	CodeToolCancel      ErrorCode = "T004"
+	CodeToolNotFound  ErrorCode = "T001"
+	CodeToolExecution ErrorCode = "T002"
+	CodeToolTimeout   ErrorCode = "T003"
+	CodeToolCancel    ErrorCode = "T004"
 )
 
 // UserFriendlyError 用户友好错误
@@ -336,14 +336,14 @@ func getCategoryFromCode(code ErrorCode) ErrorCategory {
 func FormatError(err *UserFriendlyError) string {
 	var sb strings.Builder
 
-	sb.WriteString(fmt.Sprintf("【%s】%s\n", err.Title, err.Code))
-	sb.WriteString(fmt.Sprintf("错误: %s\n", err.Message))
+	fmt.Fprintf(&sb, "【%s】%s\n", err.Title, err.Code)
+	fmt.Fprintf(&sb, "错误: %s\n", err.Message)
 
 	if err.Context != "" {
-		sb.WriteString(fmt.Sprintf("上下文: %s\n", err.Context))
+		fmt.Fprintf(&sb, "上下文: %s\n", err.Context)
 	}
 
-	sb.WriteString(fmt.Sprintf("建议: %s\n", err.Suggestion))
+	fmt.Fprintf(&sb, "建议: %s\n", err.Suggestion)
 
 	return sb.String()
 }

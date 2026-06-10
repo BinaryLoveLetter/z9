@@ -2,6 +2,7 @@ package skills
 
 import (
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -135,7 +136,7 @@ func (l *Loader) scanRoot(root string) ([]Skill, error) {
 
 // parseSkillFile 解析 skill.md 文件
 func (l *Loader) parseSkillFile(filePath, dirPath string) (*Skill, error) {
-	data, err := os.ReadFile(filePath)
+	data, err := os.ReadFile(filePath) // #nosec G304 -- filePath comes from Loader directory enumeration.
 	if err != nil {
 		return nil, err
 	}
@@ -272,18 +273,18 @@ func (r *Renderer) Render(skills []Skill) string {
 	for i := range sorted {
 		skill := &sorted[i]
 
-		sb.WriteString(fmt.Sprintf("### %s\n", skill.Name))
+		fmt.Fprintf(&sb, "### %s\n", skill.Name)
 		if skill.Description != "" {
-			sb.WriteString(fmt.Sprintf("- 描述: %s\n", skill.Description))
+			fmt.Fprintf(&sb, "- 描述: %s\n", skill.Description)
 		}
 		if skill.WhenToUse != "" {
-			sb.WriteString(fmt.Sprintf("- 使用场景: %s\n", skill.WhenToUse))
+			fmt.Fprintf(&sb, "- 使用场景: %s\n", skill.WhenToUse)
 		}
 		if len(skill.Tools) > 0 {
-			sb.WriteString(fmt.Sprintf("- 工具: %s\n", strings.Join(skill.Tools, ", ")))
+			fmt.Fprintf(&sb, "- 工具: %s\n", strings.Join(skill.Tools, ", "))
 		}
 		skillMDPath := filepath.Join(skill.Path, "skill.md")
-		sb.WriteString(fmt.Sprintf("- 详细内容: %s\n", skillMDPath))
+		fmt.Fprintf(&sb, "- 详细内容: %s\n", skillMDPath)
 		sb.WriteString("\n")
 
 		r.budget.Consume(sb.Len())
@@ -293,7 +294,7 @@ func (r *Renderer) Render(skills []Skill) string {
 		}
 	}
 
-	sb.WriteString(fmt.Sprintf("[技能摘要: %d 个技能已索引，详细内容按需读取]\n", len(sorted)))
+	fmt.Fprintf(&sb, "[技能摘要: %d 个技能已索引，详细内容按需读取]\n", len(sorted))
 	return sb.String()
 }
 
@@ -335,28 +336,28 @@ func (r *Renderer) RenderFull(skills []Skill) string {
 	}
 
 	for _, item := range items {
-		sb.WriteString(fmt.Sprintf("\n## %s\n", item.Skill.Name))
+		fmt.Fprintf(&sb, "\n## %s\n", item.Skill.Name)
 		sb.WriteString(item.Skill.Description + "\n")
 		if item.Skill.WhenToUse != "" {
-			sb.WriteString(fmt.Sprintf("使用场景: %s\n", item.Skill.WhenToUse))
+			fmt.Fprintf(&sb, "使用场景: %s\n", item.Skill.WhenToUse)
 		}
 		sb.WriteString("\n---\n")
 		sb.WriteString(item.Skill.Content + "\n")
 	}
 
-	sb.WriteString(fmt.Sprintf("\n[技能预算: %d/%d 字符]\n", r.budget.Used, r.budget.Total))
+	fmt.Fprintf(&sb, "\n[技能预算: %d/%d 字符]\n", r.budget.Used, r.budget.Total)
 	return sb.String()
 }
 
 func (r *Renderer) renderSkillFull(skill *Skill) string {
 	var sb strings.Builder
-	sb.WriteString(fmt.Sprintf("\n## %s\n", skill.Name))
+	fmt.Fprintf(&sb, "\n## %s\n", skill.Name)
 	sb.WriteString(skill.Description + "\n")
 	if skill.WhenToUse != "" {
-		sb.WriteString(fmt.Sprintf("使用场景: %s\n", skill.WhenToUse))
+		fmt.Fprintf(&sb, "使用场景: %s\n", skill.WhenToUse)
 	}
 	if len(skill.Tools) > 0 {
-		sb.WriteString(fmt.Sprintf("工具: %s\n", strings.Join(skill.Tools, ", ")))
+		fmt.Fprintf(&sb, "工具: %s\n", strings.Join(skill.Tools, ", "))
 	}
 	sb.WriteString("\n" + skill.Content)
 	return sb.String()
@@ -443,7 +444,9 @@ func (m *Manager) Reload() error {
 // GetPrompt 获取 prompt 注入文本（Progressive Disclosure 模式）
 func (m *Manager) GetPrompt() string {
 	if len(m.cache) == 0 {
-		m.Reload()
+		if err := m.Reload(); err != nil {
+			slog.Warn("skills.reload_failed", "error", err)
+		}
 	}
 	return NewRenderer(NewBudget(m.budget)).Render(m.cache)
 }
@@ -451,7 +454,9 @@ func (m *Manager) GetPrompt() string {
 // List 列出所有技能
 func (m *Manager) List() []Skill {
 	if len(m.cache) == 0 {
-		m.Reload()
+		if err := m.Reload(); err != nil {
+			slog.Warn("skills.reload_failed", "error", err)
+		}
 	}
 	return m.cache
 }

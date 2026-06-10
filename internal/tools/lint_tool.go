@@ -61,21 +61,21 @@ func (t *LintTool) Execute(ctx context.Context, input map[string]any, toolCtx ty
 	switch linter {
 	case "golangci-lint":
 		if filePath != "" {
-			cmd = exec.CommandContext(ctx, "golangci-lint", "run", filePath)
+			cmd = exec.CommandContext(ctx, "golangci-lint", "run", filePath) // #nosec G204 -- linter executable is selected from a whitelist.
 		} else {
-			cmd = exec.CommandContext(ctx, "golangci-lint", "run", "./...")
+			cmd = exec.CommandContext(ctx, "golangci-lint", "run", "./...") // #nosec G204 -- linter executable is selected from a whitelist.
 		}
 	case "eslint":
 		if filePath != "" {
-			cmd = exec.CommandContext(ctx, "eslint", filePath)
+			cmd = exec.CommandContext(ctx, "eslint", filePath) // #nosec G204 -- linter executable is selected from a whitelist.
 		} else {
-			cmd = exec.CommandContext(ctx, "eslint", ".")
+			cmd = exec.CommandContext(ctx, "eslint", ".") // #nosec G204 -- linter executable is selected from a whitelist.
 		}
 	case "pylint":
 		if filePath != "" {
-			cmd = exec.CommandContext(ctx, "pylint", filePath)
+			cmd = exec.CommandContext(ctx, "pylint", filePath) // #nosec G204 -- linter executable is selected from a whitelist.
 		} else {
-			cmd = exec.CommandContext(ctx, "pylint", ".")
+			cmd = exec.CommandContext(ctx, "pylint", ".") // #nosec G204 -- linter executable is selected from a whitelist.
 		}
 	default:
 		return types.ToolResult{Error: fmt.Sprintf("unsupported linter: %s", linter), IsError: true}, nil
@@ -124,8 +124,12 @@ func ParseLintOutput(output string, linter string) []LintResult {
 			parts := strings.SplitN(line, ":", 4)
 			if len(parts) >= 4 {
 				result.File = parts[0]
-				fmt.Sscanf(parts[1], "%d", &result.Line)
-				fmt.Sscanf(parts[2], "%d", &result.Column)
+				if _, err := fmt.Sscanf(parts[1], "%d", &result.Line); err != nil {
+					result.Line = 0
+				}
+				if _, err := fmt.Sscanf(parts[2], "%d", &result.Column); err != nil {
+					result.Column = 0
+				}
 				msg := parts[3]
 				if idx := strings.Index(msg, "("); idx > 0 {
 					result.Message = strings.TrimSpace(msg[:idx])
@@ -140,8 +144,12 @@ func ParseLintOutput(output string, linter string) []LintResult {
 			parts := strings.SplitN(line, ":", 4)
 			if len(parts) >= 4 {
 				result.File = parts[0]
-				fmt.Sscanf(parts[1], "%d", &result.Line)
-				fmt.Sscanf(parts[2], "%d", &result.Column)
+				if _, err := fmt.Sscanf(parts[1], "%d", &result.Line); err != nil {
+					result.Line = 0
+				}
+				if _, err := fmt.Sscanf(parts[2], "%d", &result.Column); err != nil {
+					result.Column = 0
+				}
 				msg := parts[3]
 				if strings.Contains(msg, "error") {
 					result.Severity = "error"
@@ -162,8 +170,12 @@ func ParseLintOutput(output string, linter string) []LintResult {
 			parts := strings.SplitN(line, ":", 4)
 			if len(parts) >= 4 {
 				result.File = parts[0]
-				fmt.Sscanf(parts[1], "%d", &result.Line)
-				fmt.Sscanf(parts[2], "%d", &result.Column)
+				if _, err := fmt.Sscanf(parts[1], "%d", &result.Line); err != nil {
+					result.Line = 0
+				}
+				if _, err := fmt.Sscanf(parts[2], "%d", &result.Column); err != nil {
+					result.Column = 0
+				}
 				msg := parts[3]
 				if idx := strings.Index(msg, ":"); idx > 0 {
 					result.Rule = strings.TrimSpace(msg[:idx])

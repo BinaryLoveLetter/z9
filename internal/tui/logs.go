@@ -15,7 +15,7 @@ import (
 // LogEntry 日志条目
 type LogEntry struct {
 	Time    time.Time
-	Level   string  // INFO / WARN / ERROR / TOOL
+	Level   string // INFO / WARN / ERROR / TOOL
 	Message string
 }
 
@@ -25,7 +25,6 @@ type LogsPage struct {
 	scroll  int
 	width   int
 	height  int
-	focused bool
 }
 
 // NewLogsPage 创建日志页面
@@ -61,10 +60,14 @@ func (l *LogsPage) View(width, height int) string {
 	// 日志条目
 	visible := height - 4
 	start := len(l.entries) - visible
-	if start < 0 { start = 0 }
+	if start < 0 {
+		start = 0
+	}
 	if l.scroll > 0 {
 		start -= l.scroll
-		if start < 0 { start = 0 }
+		if start < 0 {
+			start = 0
+		}
 	}
 
 	for i := start; i < len(l.entries) && i < start+visible; i++ {

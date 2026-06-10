@@ -134,8 +134,12 @@ func (t *BatchReplaceTool) Execute(ctx context.Context, input map[string]any, to
 			continue
 		}
 
-		fullPath := filepath.Join(t.workingDir, filePath)
-		content, err := os.ReadFile(fullPath)
+		fullPath, err := resolveSafePath(t.workingDir, filePath)
+		if err != nil {
+			errors = append(errors, fmt.Sprintf("%s: %v", filePath, err))
+			continue
+		}
+		content, err := os.ReadFile(fullPath) // #nosec G304 -- fullPath is constrained by resolveSafePath.
 		if err != nil {
 			errors = append(errors, fmt.Sprintf("%s: %v", filePath, err))
 			continue
@@ -148,24 +152,24 @@ func (t *BatchReplaceTool) Execute(ctx context.Context, input map[string]any, to
 			continue
 		}
 
-		if err := os.WriteFile(fullPath, []byte(newContent), 0644); err != nil {
+		if err := os.WriteFile(fullPath, []byte(newContent), 0600); err != nil { // #nosec G703 -- fullPath is constrained by resolveSafePath.
 			errors = append(errors, fmt.Sprintf("%s: %v", filePath, err))
 			continue
 		}
 
 		count := strings.Count(oldContent, oldText)
 		results = append(results, map[string]any{
-			"file":       filePath,
+			"file":         filePath,
 			"replacements": count,
 		})
 	}
 
 	// 构建结果
 	result := map[string]any{
-		"total":     len(files),
-		"modified":  len(results),
-		"errors":    len(errors),
-		"results":   results,
+		"total":    len(files),
+		"modified": len(results),
+		"errors":   len(errors),
+		"results":  results,
 	}
 
 	if len(errors) > 0 {
@@ -273,7 +277,7 @@ func (t *BatchCopyTool) Execute(ctx context.Context, input map[string]any, toolC
 
 	// 创建目标目录
 	destPath := filepath.Join(t.workingDir, destination)
-	if err := os.MkdirAll(destPath, 0755); err != nil {
+	if err := os.MkdirAll(destPath, 0750); err != nil {
 		return types.ToolResult{Error: fmt.Sprintf("failed to create destination: %v", err), IsError: true}, nil
 	}
 
@@ -291,14 +295,14 @@ func (t *BatchCopyTool) Execute(ctx context.Context, input map[string]any, toolC
 		dstPath := filepath.Join(destPath, filepath.Base(filePath))
 
 		// 读取源文件
-		content, err := os.ReadFile(srcPath)
+		content, err := os.ReadFile(srcPath) // #nosec G304 -- srcPath is constrained by resolveSafePath.
 		if err != nil {
 			errors = append(errors, fmt.Sprintf("%s: %v", filePath, err))
 			continue
 		}
 
 		// 写入目标文件
-		if err := os.WriteFile(dstPath, content, 0644); err != nil {
+		if err := os.WriteFile(dstPath, content, 0600); err != nil { // #nosec G703 -- dstPath is constrained by resolveSafePath.
 			errors = append(errors, fmt.Sprintf("%s: %v", filePath, err))
 			continue
 		}
@@ -311,11 +315,11 @@ func (t *BatchCopyTool) Execute(ctx context.Context, input map[string]any, toolC
 
 	// 构建结果
 	result := map[string]any{
-		"total":      len(files),
-		"copied":     len(results),
-		"errors":     len(errors),
+		"total":       len(files),
+		"copied":      len(results),
+		"errors":      len(errors),
 		"destination": destination,
-		"results":    results,
+		"results":     results,
 	}
 
 	if len(errors) > 0 {
@@ -354,7 +358,7 @@ func (t *BatchMoveTool) Execute(ctx context.Context, input map[string]any, toolC
 
 	// 创建目标目录
 	destPath := filepath.Join(t.workingDir, destination)
-	if err := os.MkdirAll(destPath, 0755); err != nil {
+	if err := os.MkdirAll(destPath, 0750); err != nil {
 		return types.ToolResult{Error: fmt.Sprintf("failed to create destination: %v", err), IsError: true}, nil
 	}
 
@@ -385,11 +389,11 @@ func (t *BatchMoveTool) Execute(ctx context.Context, input map[string]any, toolC
 
 	// 构建结果
 	result := map[string]any{
-		"total":      len(files),
-		"moved":      len(results),
-		"errors":     len(errors),
+		"total":       len(files),
+		"moved":       len(results),
+		"errors":      len(errors),
 		"destination": destination,
-		"results":    results,
+		"results":     results,
 	}
 
 	if len(errors) > 0 {

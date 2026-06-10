@@ -455,7 +455,7 @@ func (e *Engine) executeHandler(ctx context.Context, handler Handler, data any) 
 		return record(&Decision{Outcome: OutcomeAllow, Message: "Hook 命令为空，默认允许"})
 	}
 
-	cmd := exec.CommandContext(timeoutCtx, parts[0], parts[1:]...)
+	cmd := exec.CommandContext(timeoutCtx, parts[0], parts[1:]...) // #nosec G204 -- hook commands are explicit user configuration and are executed without a shell.
 
 	cmd.Env = cmd.Environ()
 	for k, v := range handler.Env {

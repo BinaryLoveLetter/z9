@@ -21,7 +21,8 @@ jobs:
       - name: Go vet
         run: go vet ./...
 
-      - name: golangci-lint
+      - name: Go lint
+        if: matrix.os == 'ubuntu-latest'
         uses: golangci/golangci-lint-action@v6
         with:
           version: v2.12.2

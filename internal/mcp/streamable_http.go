@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"strings"
 	"sync"
@@ -21,19 +22,19 @@ import (
 
 // StreamableHTTPClient MCP 客户端（Streamable HTTP 传输）
 type StreamableHTTPClient struct {
-	name       string
-	info       ClientInfo
-	baseURL    string
-	httpClient *http.Client
-	sessionID  string
-	nextID     int
-	mu         sync.Mutex
+	name        string
+	info        ClientInfo
+	baseURL     string
+	httpClient  *http.Client
+	sessionID   string
+	nextID      int
+	mu          sync.Mutex
 	initialized bool
-	serverInfo *ServerInfo
-	tools      []ToolDef
-	resources  []Resource
-	prompts    []Prompt
-	headers    map[string]string
+	serverInfo  *ServerInfo
+	tools       []ToolDef
+	resources   []Resource
+	prompts     []Prompt
+	headers     map[string]string
 }
 
 // NewStreamableHTTPClient 创建 HTTP 传输的 MCP 客户端
@@ -73,13 +74,19 @@ func (c *StreamableHTTPClient) Connect(ctx context.Context) error {
 
 	// Refresh capabilities
 	if initResult.Capabilities.Tools != nil {
-		c.refreshTools(ctx)
+		if err := c.refreshTools(ctx); err != nil {
+			slog.Warn("refresh MCP HTTP tools failed", "name", c.name, "error", err)
+		}
 	}
 	if initResult.Capabilities.Resources != nil {
-		c.refreshResources(ctx)
+		if err := c.refreshResources(ctx); err != nil {
+			slog.Warn("refresh MCP HTTP resources failed", "name", c.name, "error", err)
+		}
 	}
 	if initResult.Capabilities.Prompts != nil {
-		c.refreshPrompts(ctx)
+		if err := c.refreshPrompts(ctx); err != nil {
+			slog.Warn("refresh MCP HTTP prompts failed", "name", c.name, "error", err)
+		}
 	}
 
 	return nil
@@ -130,13 +137,13 @@ func (c *StreamableHTTPClient) refreshPrompts(ctx context.Context) error {
 	return nil
 }
 
-func (c *StreamableHTTPClient) Tools() []ToolDef               { return c.tools }
-func (c *StreamableHTTPClient) Resources() []Resource           { return c.resources }
-func (c *StreamableHTTPClient) Prompts() []Prompt               { return c.prompts }
-func (c *StreamableHTTPClient) ServerInfo() *ServerInfo         { return c.serverInfo }
-func (c *StreamableHTTPClient) GetServerInfo() *ServerInfo      { return c.serverInfo }
-func (c *StreamableHTTPClient) Initialized() bool               { return c.initialized }
-func (c *StreamableHTTPClient) Close() error                    { return c.Shutdown(context.Background()) }
+func (c *StreamableHTTPClient) Tools() []ToolDef           { return c.tools }
+func (c *StreamableHTTPClient) Resources() []Resource      { return c.resources }
+func (c *StreamableHTTPClient) Prompts() []Prompt          { return c.prompts }
+func (c *StreamableHTTPClient) ServerInfo() *ServerInfo    { return c.serverInfo }
+func (c *StreamableHTTPClient) GetServerInfo() *ServerInfo { return c.serverInfo }
+func (c *StreamableHTTPClient) Initialized() bool          { return c.initialized }
+func (c *StreamableHTTPClient) Close() error               { return c.Shutdown(context.Background()) }
 
 // CallTool 调用远程 MCP 工具
 func (c *StreamableHTTPClient) CallTool(ctx context.Context, name string, arguments map[string]any) (*CallToolResult, error) {
@@ -223,7 +230,7 @@ func (c *StreamableHTTPClient) doHTTPRequest(ctx context.Context, body []byte) (
 	if err != nil {
 		return nil, fmt.Errorf("HTTP 请求失败: %w", err)
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	// Capture session ID from response
 	if sid := resp.Header.Get("Mcp-Session-Id"); sid != "" {

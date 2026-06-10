@@ -44,7 +44,7 @@ func (db *DB) AppendSessionEvent(event *types.SessionEvent) (int64, error) {
 	var pos int64
 	row := tx.QueryRow(`SELECT COALESCE(MAX(position), 0) + 1 FROM session_events WHERE session_id = ?`, event.SessionID)
 	if err := row.Scan(&pos); err != nil {
-		tx.Rollback()
+		_ = tx.Rollback()
 		return 0, err
 	}
 	_, err = tx.Exec(
@@ -53,11 +53,11 @@ func (db *DB) AppendSessionEvent(event *types.SessionEvent) (int64, error) {
 		event.ID, event.SessionID, nullableString(event.ThreadID), string(event.Type), pos, string(data), now,
 	)
 	if err != nil {
-		tx.Rollback()
+		_ = tx.Rollback()
 		return 0, fmt.Errorf("append session event failed: %w", err)
 	}
 	if _, err := tx.Exec(`UPDATE sessions SET updated_at = ? WHERE id = ?`, now, event.SessionID); err != nil {
-		tx.Rollback()
+		_ = tx.Rollback()
 		return 0, err
 	}
 	if err := tx.Commit(); err != nil {
@@ -99,7 +99,7 @@ func (db *DB) ListSessionEvents(sessionID string, filter types.SessionEventFilte
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	var events []types.SessionEvent
 	for rows.Next() {
@@ -138,7 +138,7 @@ func (db *DB) ReadEventsFrom(sessionID string, afterPosition int64, limit int) (
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var events []types.SessionEvent
 	for rows.Next() {
 		event, err := scanSessionEvent(rows)

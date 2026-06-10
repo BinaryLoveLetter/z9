@@ -2,6 +2,7 @@ package app
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -25,7 +26,7 @@ func TestPlanWebStart_AttachesImagesToNormalChatMessage(t *testing.T) {
 	}}
 	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
 
-	plan := srv.planWebStart("session-1", &webSession{}, webStartRequest{
+	plan := srv.planWebStart(context.Background(), "session-1", &webSession{}, webStartRequest{
 		Message: "inspect this",
 		Images:  []webStartImage{{URL: "data:image/png;base64,QUJD", Detail: "high"}},
 	})
@@ -52,7 +53,7 @@ func TestPlanWebStart_RejectsImageSlashCommand(t *testing.T) {
 	}}
 	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
 
-	plan := srv.planWebStart("session-1", &webSession{}, webStartRequest{
+	plan := srv.planWebStart(context.Background(), "session-1", &webSession{}, webStartRequest{
 		Message: "/clear",
 		Images:  []webStartImage{{URL: "data:image/png;base64,QUJD"}},
 	})
@@ -110,7 +111,7 @@ func TestPlanWebStart_GoalResumeRestoresSessionMessages(t *testing.T) {
 	}}
 	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
 
-	plan := srv.planWebStart("current-session", &webSession{}, webStartRequest{Message: "/goal resume 1"})
+	plan := srv.planWebStart(context.Background(), "current-session", &webSession{}, webStartRequest{Message: "/goal resume 1"})
 	if !plan.runHarness {
 		t.Fatal("/goal resume should continue to harness")
 	}
@@ -146,7 +147,7 @@ func TestPlanWebStart_CompactCommandCompactsSession(t *testing.T) {
 	}}
 	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
 
-	plan := srv.planWebStart("session-1", ws, webStartRequest{Message: "/compact"})
+	plan := srv.planWebStart(context.Background(), "session-1", ws, webStartRequest{Message: "/compact"})
 	if plan.runHarness {
 		t.Fatal("/compact should not invoke harness")
 	}
@@ -166,7 +167,7 @@ func TestPlanWebStart_ExitCommandEmitsExitEvent(t *testing.T) {
 	}}
 	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
 
-	plan := srv.planWebStart("session-1", &webSession{}, webStartRequest{Message: "/exit"})
+	plan := srv.planWebStart(context.Background(), "session-1", &webSession{}, webStartRequest{Message: "/exit"})
 	if plan.runHarness {
 		t.Fatal("/exit should not invoke harness")
 	}

@@ -254,7 +254,7 @@ func buildReviewTaskPrompt(comment GitHubReviewComment) string {
 		b.WriteString("\n文件：")
 		b.WriteString(comment.Path)
 		if comment.Line > 0 {
-			b.WriteString(fmt.Sprintf(":%d", comment.Line))
+			fmt.Fprintf(&b, ":%d", comment.Line)
 		}
 	}
 	if comment.Author != "" {
@@ -268,8 +268,8 @@ func buildReviewTaskPrompt(comment GitHubReviewComment) string {
 }
 
 func summarizeGitHubReviewComments(comments GitHubReviewComments) (string, string) {
-	switch {
-	case comments.Total == 0:
+	switch comments.Total {
+	case 0:
 		return "no_comments", "No PR review comments were found."
 	default:
 		return "available", "PR review comments are available as local task candidates."

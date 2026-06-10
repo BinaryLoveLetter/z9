@@ -52,7 +52,7 @@ func (s *webServer) handleTerminal(w http.ResponseWriter, r *http.Request) {
 		)
 		return
 	}
-	defer conn.Close()
+	defer func() { _ = conn.Close() }()
 	conn.SetReadLimit(1 << 20)
 
 	var cmd *exec.Cmd
@@ -66,19 +66,19 @@ func (s *webServer) handleTerminal(w http.ResponseWriter, r *http.Request) {
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
 		slog.Error("web.terminal.stdin_pipe_failed", "error", err)
-		conn.WriteMessage(websocket.TextMessage, []byte("Terminal stdin pipe failed\r\n"))
+		_ = conn.WriteMessage(websocket.TextMessage, []byte("Terminal stdin pipe failed\r\n"))
 		return
 	}
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		slog.Error("web.terminal.stdout_pipe_failed", "error", err)
-		conn.WriteMessage(websocket.TextMessage, []byte("Terminal stdout pipe failed\r\n"))
+		_ = conn.WriteMessage(websocket.TextMessage, []byte("Terminal stdout pipe failed\r\n"))
 		return
 	}
 	stderr, err := cmd.StderrPipe()
 	if err != nil {
 		slog.Error("web.terminal.stderr_pipe_failed", "error", err)
-		conn.WriteMessage(websocket.TextMessage, []byte("Terminal stderr pipe failed\r\n"))
+		_ = conn.WriteMessage(websocket.TextMessage, []byte("Terminal stderr pipe failed\r\n"))
 		return
 	}
 
@@ -88,18 +88,20 @@ func (s *webServer) handleTerminal(w http.ResponseWriter, r *http.Request) {
 			"workdir", cmd.Dir,
 			"error", err,
 		)
-		conn.WriteMessage(websocket.TextMessage, []byte("Terminal start failed: "+webFriendlyError(err)+"\r\n"))
+		_ = conn.WriteMessage(websocket.TextMessage, []byte("Terminal start failed: "+webFriendlyError(err)+"\r\n"))
 		return
 	}
 
 	safego.Go("terminal.stdin_pump", func() {
-		defer cmd.Process.Kill()
+		defer func() { _ = cmd.Process.Kill() }()
 		for {
 			_, msg, err := conn.ReadMessage()
 			if err != nil {
 				return
 			}
-			stdin.Write(msg)
+			if _, err := stdin.Write(msg); err != nil {
+				return
+			}
 		}
 	})
 
@@ -108,7 +110,7 @@ func (s *webServer) handleTerminal(w http.ResponseWriter, r *http.Request) {
 	safego.Go("terminal.stdout_pump", func() { _, _ = io.Copy(wr, stdout) })
 	safego.Go("terminal.stderr_pump", func() { _, _ = io.Copy(wr, stderr) })
 
-	cmd.Wait()
+	_ = cmd.Wait()
 }
 
 func terminalRequestAuthorized(store *webAuthSessionStore, r *http.Request) bool {

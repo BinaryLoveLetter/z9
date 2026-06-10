@@ -46,18 +46,18 @@ func (t *CopyFileTool) Execute(ctx context.Context, input map[string]any, toolCt
 	}
 
 	// Open source file
-	srcFile, err := os.Open(sourcePath)
+	srcFile, err := os.Open(sourcePath) // #nosec G304 -- sourcePath is constrained by resolveSafePath.
 	if err != nil {
 		return types.ToolResult{Error: fmt.Sprintf("failed to open source: %v", err), IsError: true}, nil
 	}
-	defer srcFile.Close()
+	defer func() { _ = srcFile.Close() }()
 
 	// Create destination file
-	destFile, err := os.Create(destPath)
+	destFile, err := os.Create(destPath) // #nosec G304 -- destPath is constrained by resolveSafePath.
 	if err != nil {
 		return types.ToolResult{Error: fmt.Sprintf("failed to create destination: %v", err), IsError: true}, nil
 	}
-	defer destFile.Close()
+	defer func() { _ = destFile.Close() }()
 
 	// Copy
 	if _, err := io.Copy(destFile, srcFile); err != nil {

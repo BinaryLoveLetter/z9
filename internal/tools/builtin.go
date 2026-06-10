@@ -176,7 +176,7 @@ func (t *ReadTool) Execute(ctx context.Context, input map[string]any, toolCtx ty
 	if err != nil {
 		return types.ToolResult{Error: err.Error(), IsError: true}, nil
 	}
-	content, err := os.ReadFile(fullPath)
+	content, err := os.ReadFile(fullPath) // #nosec G304 -- fullPath is constrained by resolveSafePath.
 	if err != nil {
 		return types.ToolResult{Error: fmt.Sprintf("读取文件失败: %v", err), IsError: true}, nil
 	}
@@ -275,7 +275,7 @@ func (t *EditTool) Execute(ctx context.Context, input map[string]any, toolCtx ty
 		return types.ToolResult{Error: err.Error(), IsError: true}, nil
 	}
 
-	content, err := os.ReadFile(fullPath)
+	content, err := os.ReadFile(fullPath) // #nosec G304 -- fullPath is constrained by resolveSafePath.
 	if err != nil {
 		return types.ToolResult{Error: fmt.Sprintf("读取文件失败: %v", err), IsError: true}, nil
 	}
@@ -401,9 +401,9 @@ func (t *BashTool) Execute(ctx context.Context, input map[string]any, toolCtx ty
 
 	var cmd *exec.Cmd
 	if isWindows() {
-		cmd = exec.CommandContext(cmdCtx, "cmd", "/C", command)
+		cmd = exec.CommandContext(cmdCtx, "cmd", "/C", command) // #nosec G204 -- this is the explicit shell command tool; execution is permission/runtime controlled.
 	} else {
-		cmd = exec.CommandContext(cmdCtx, "sh", "-c", command)
+		cmd = exec.CommandContext(cmdCtx, "sh", "-c", command) // #nosec G204 -- this is the explicit shell command tool; execution is permission/runtime controlled.
 	}
 	cmd.Dir = t.workingDir
 	if toolCtx.Runtime != nil {
@@ -598,7 +598,7 @@ func (t *LSTool) Execute(ctx context.Context, input map[string]any, toolCtx type
 
 	var sb strings.Builder
 	for _, entry := range entries {
-		prefix := "  "
+		var prefix string
 		if entry.IsDir() {
 			prefix = "📁"
 		} else {
@@ -609,7 +609,7 @@ func (t *LSTool) Execute(ctx context.Context, input map[string]any, toolCtx type
 		if info != nil && !entry.IsDir() {
 			size = fmt.Sprintf(" (%s)", formatSize(info.Size()))
 		}
-		sb.WriteString(fmt.Sprintf("%s %s%s\n", prefix, entry.Name(), size))
+		fmt.Fprintf(&sb, "%s %s%s\n", prefix, entry.Name(), size)
 	}
 
 	return types.ToolResult{
@@ -683,7 +683,9 @@ func getInt(input map[string]any, key string) int {
 		case string:
 			// 语义化数字
 			var i int
-			fmt.Sscanf(val, "%d", &i)
+			if _, err := fmt.Sscanf(val, "%d", &i); err != nil {
+				return 0
+			}
 			return i
 		}
 	}

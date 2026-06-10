@@ -131,7 +131,7 @@ func gitRemoteURL(workingDir string) (string, error) {
 func runGitStatusCommand(workingDir string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), githubStatusTimeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "git", args...)
+	cmd := exec.CommandContext(ctx, "git", args...) // #nosec G204 -- fixed git executable; args come from GitHub status helpers and are passed without a shell.
 	cmd.Dir = workingDir
 	out, err := cmd.CombinedOutput()
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
@@ -154,7 +154,7 @@ func checkGHAuth(workingDir, ghPath string) error {
 func runGHCommandDefault(workingDir, ghPath string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), githubStatusTimeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, ghPath, args...)
+	cmd := exec.CommandContext(ctx, ghPath, args...) // #nosec G204 -- ghPath is discovered/validated by the caller and args are passed without a shell.
 	cmd.Dir = workingDir
 	out, err := cmd.CombinedOutput()
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
@@ -169,7 +169,7 @@ func runGHCommandDefault(workingDir, ghPath string, args ...string) (string, err
 func runGHCommandWithInputDefault(workingDir, ghPath, input string, args ...string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), githubStatusTimeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, ghPath, args...)
+	cmd := exec.CommandContext(ctx, ghPath, args...) // #nosec G204 -- ghPath is discovered/validated by the caller and args are passed without a shell.
 	cmd.Dir = workingDir
 	cmd.Stdin = strings.NewReader(input)
 	out, err := cmd.CombinedOutput()

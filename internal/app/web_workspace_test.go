@@ -111,13 +111,20 @@ func TestWebHistoryPersistsByProject(t *testing.T) {
 func TestWebGitSummaryIncludesDiffFiles(t *testing.T) {
 	dir := t.TempDir()
 	runWebGitTestCommand(t, dir, "init")
+	runWebGitTestCommand(t, dir, "config", "user.email", "test@example.invalid")
+	runWebGitTestCommand(t, dir, "config", "user.name", "Test User")
 	path := filepath.Join(dir, "tracked.txt")
 	if err := os.WriteFile(path, []byte("old\n"), 0600); err != nil {
 		t.Fatalf("write tracked: %v", err)
 	}
 	runWebGitTestCommand(t, dir, "add", "tracked.txt")
+	runWebGitTestCommand(t, dir, "commit", "-m", "base")
 	if err := os.WriteFile(path, []byte("old\nnew\n"), 0600); err != nil {
 		t.Fatalf("modify tracked: %v", err)
+	}
+	runWebGitTestCommand(t, dir, "add", "tracked.txt")
+	if err := os.WriteFile(path, []byte("old\nnew\nagain\n"), 0600); err != nil {
+		t.Fatalf("modify tracked again: %v", err)
 	}
 	if err := os.WriteFile(filepath.Join(dir, "new.txt"), []byte("fresh\n"), 0600); err != nil {
 		t.Fatalf("write untracked: %v", err)
@@ -826,7 +833,7 @@ func BenchmarkHandleWorkspaceFilePreview(b *testing.B) {
 	var builder strings.Builder
 	for i := 0; i < 500; i++ {
 		builder.WriteString("line ")
-		builder.WriteString(fmt.Sprint(i))
+		fmt.Fprint(&builder, i)
 		builder.WriteString(" plain content\n")
 	}
 	if err := os.WriteFile(filepath.Join(dir, "large.txt"), []byte(builder.String()), 0600); err != nil {
@@ -852,7 +859,7 @@ func BenchmarkHandleWorkspaceFilePreviewCached(b *testing.B) {
 	var builder strings.Builder
 	for i := 0; i < 500; i++ {
 		builder.WriteString("line ")
-		builder.WriteString(fmt.Sprint(i))
+		fmt.Fprint(&builder, i)
 		builder.WriteString(" plain content\n")
 	}
 	if err := os.WriteFile(filepath.Join(dir, "large.txt"), []byte(builder.String()), 0600); err != nil {

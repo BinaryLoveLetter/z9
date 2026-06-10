@@ -25,7 +25,7 @@ func (db *DB) executeWrite(query string, args ...any) (sql.Result, error) {
 		if err == nil {
 			count := writeCount.Add(1)
 			if count%50 == 0 {
-				db.conn.Exec("PRAGMA wal_checkpoint(PASSIVE)")
+				_, _ = db.conn.Exec("PRAGMA wal_checkpoint(PASSIVE)")
 			}
 			return result, nil
 		}

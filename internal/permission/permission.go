@@ -130,15 +130,6 @@ func isReadOnlyTool(toolName string) bool {
 	}
 }
 
-func isSafeTool(toolName string) bool {
-	switch toolName {
-	case "bash":
-		return false // bash 需要检查命令内容
-	default:
-		return isReadOnlyTool(toolName) || isEditTool(toolName)
-	}
-}
-
 // matchRules 匹配规则列表
 func (e *Engine) matchRules(rules []types.PermissionRule, input string) *types.PermissionDecision {
 	// 先收集所有匹配的规则，按优先级: deny > ask > allow

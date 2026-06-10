@@ -38,9 +38,9 @@ func (t *GitAutoCommitTool) Execute(ctx context.Context, input map[string]any, t
 
 	// 构建提交请求
 	request := map[string]any{
-		"message":    message,
-		"files":      files,
-		"auto_push":  autoPush,
+		"message":   message,
+		"files":     files,
+		"auto_push": autoPush,
 	}
 
 	requestJSON, _ := json.Marshal(request)
@@ -145,9 +145,9 @@ func (t *GitSmartPullTool) Execute(ctx context.Context, input map[string]any, to
 
 	// 构建拉取请求
 	request := map[string]any{
-		"remote":  remote,
-		"branch":  branch,
-		"rebase":  rebase,
+		"remote": remote,
+		"branch": branch,
+		"rebase": rebase,
 	}
 
 	requestJSON, _ := json.Marshal(request)
@@ -194,9 +194,9 @@ func (t *GitConflictResolverTool) Execute(ctx context.Context, input map[string]
 
 // GitChangeAnalysis 变更分析结果
 type GitChangeAnalysis struct {
-	Files       []FileChange `json:"files"`
+	Files       []FileChange  `json:"files"`
 	Summary     ChangeSummary `json:"summary"`
-	Suggestions []string     `json:"suggestions"`
+	Suggestions []string      `json:"suggestions"`
 }
 
 // FileChange 文件变更
@@ -209,9 +209,9 @@ type FileChange struct {
 
 // ChangeSummary 变更摘要
 type ChangeSummary struct {
-	TotalFiles  int `json:"total_files"`
-	Additions   int `json:"additions"`
-	Deletions   int `json:"deletions"`
+	TotalFiles int `json:"total_files"`
+	Additions  int `json:"additions"`
+	Deletions  int `json:"deletions"`
 }
 
 // FormatChangeAnalysis 格式化变更分析
@@ -225,7 +225,7 @@ func FormatChangeAnalysis(analysis *GitChangeAnalysis) string {
 		sb.WriteString(fmt.Sprintf("  %s: %s (+%d, -%d)\n", file.Path, file.Status, file.Additions, file.Deletions))
 	}
 
-	sb.WriteString(fmt.Sprintf("\n摘要:\n"))
+	sb.WriteString("\n摘要:\n")
 	sb.WriteString(fmt.Sprintf("  文件数: %d\n", analysis.Summary.TotalFiles))
 	sb.WriteString(fmt.Sprintf("  新增: %d\n", analysis.Summary.Additions))
 	sb.WriteString(fmt.Sprintf("  删除: %d\n", analysis.Summary.Deletions))

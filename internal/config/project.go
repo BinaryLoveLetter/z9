@@ -58,7 +58,7 @@ type SandboxConfig struct {
 // LoadProjectConfig 从项目 .alaric.toml 读取非 Provider 配置。
 func LoadProjectConfig(workingDir string) (*ProjectConfig, error) {
 	path := filepath.Join(workingDir, ".alaric.toml")
-	data, err := os.ReadFile(path)
+	data, err := os.ReadFile(path) // #nosec G304 -- path is fixed to .alaric.toml under the selected working directory.
 	if err != nil {
 		return nil, err
 	}

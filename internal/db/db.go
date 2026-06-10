@@ -33,12 +33,20 @@ func Connect(dataDir string) (*DB, error) {
 		return nil, fmt.Errorf("打开数据库失败: %w", err)
 	}
 	// 性能设置
-	conn.Exec("PRAGMA busy_timeout = 5000")
-	conn.Exec("PRAGMA journal_mode = WAL")
-	conn.Exec("PRAGMA foreign_keys = ON")
-	conn.Exec("PRAGMA synchronous = NORMAL")
-	conn.Exec("PRAGMA page_size = 4096")
-	conn.Exec("PRAGMA cache_size = -8000") // 约 8MB 缓存
+	pragmas := []string{
+		"PRAGMA busy_timeout = 5000",
+		"PRAGMA journal_mode = WAL",
+		"PRAGMA foreign_keys = ON",
+		"PRAGMA synchronous = NORMAL",
+		"PRAGMA page_size = 4096",
+		"PRAGMA cache_size = -8000", // 约 8MB 缓存
+	}
+	for _, pragma := range pragmas {
+		if _, err := conn.Exec(pragma); err != nil {
+			_ = conn.Close()
+			return nil, fmt.Errorf("apply sqlite pragma %q: %w", pragma, err)
+		}
+	}
 
 	db := &DB{conn: conn}
 	if err := db.migrate(); err != nil {

@@ -20,7 +20,7 @@ func NewUUID() string {
 		// crypto/rand 读取失败时使用时间戳作为 fallback，确保不会返回空字符串
 		now := time.Now().UnixNano()
 		for i := 0; i < 16; i++ {
-			b[i] = byte(now >> (i * 8))
+			b[i] = byte(uint64(now) >> (i * 8) & 0xff)
 		}
 	}
 	b[6] = (b[6] & 0x0f) | 0x40

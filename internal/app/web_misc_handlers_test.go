@@ -889,18 +889,17 @@ func TestHandleReviewApplyRejectsUnsafeFilesBeforeApplying(t *testing.T) {
 	rr := httptest.NewRecorder()
 	srv.handleReviewApply(rr, req)
 
-	if rr.Code != http.StatusOK {
+	if rr.Code != http.StatusBadRequest {
 		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
 	}
 	var got struct {
-		OK           bool                   `json:"ok"`
-		Error        string                 `json:"error"`
-		SkippedFiles []webReviewSkippedFile `json:"skipped_files"`
+		OK    bool   `json:"ok"`
+		Error string `json:"error"`
 	}
 	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
 		t.Fatalf("decode response: %v", err)
 	}
-	if got.OK || len(got.SkippedFiles) != 1 || got.SkippedFiles[0].Path != "asset.bin" {
+	if got.OK || !strings.Contains(got.Error, "包含二进制、大文件或敏感文件") {
 		t.Fatalf("expected unsafe file rejection, got %#v", got)
 	}
 	rootText, err := os.ReadFile(filepath.Join(repoRoot, "a.txt"))

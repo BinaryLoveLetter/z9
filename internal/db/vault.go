@@ -68,7 +68,7 @@ func (db *DB) ListVaultEntries() ([]vault.CredentialEntry, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var entries []vault.CredentialEntry
 	for rows.Next() {
 		e, err := scanVaultEntry(rows)
@@ -91,7 +91,7 @@ func (db *DB) ListVaultEntriesByScope(scope vault.CredentialScope) ([]vault.Cred
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var entries []vault.CredentialEntry
 	for rows.Next() {
 		e, err := scanVaultEntry(rows)

@@ -109,7 +109,7 @@ func detectFromConfigFile() ([]ProviderEntry, string, int, int) {
 
 	for _, dir := range dirs {
 		path := dir + "/.alaric.toml"
-		data, err := os.ReadFile(path)
+		data, err := os.ReadFile(path) // #nosec G304 -- path is fixed to .alaric.toml under known config directories.
 		if err != nil {
 			continue
 		}

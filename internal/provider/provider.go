@@ -90,18 +90,18 @@ type ProviderDetection struct {
 
 // DetectableProviders 可自动检测的 Provider 列表（按优先级排列）
 var DetectableProviders = []ProviderDetection{
-	{Provider: types.ProviderAnthropic, EnvAPIKey: "ANTHROPIC_API_KEY", Description: "Anthropic Claude"},
-	{Provider: types.ProviderOpenAI, EnvAPIKey: "OPENAI_API_KEY", Description: "OpenAI GPT"},
-	{Provider: types.ProviderGemini, EnvAPIKey: "GEMINI_API_KEY", Description: "Google Gemini"},
-	{Provider: types.ProviderGroq, EnvAPIKey: "GROQ_API_KEY", Description: "Groq"},
-	{Provider: types.ProviderOpenRouter, EnvAPIKey: "OPENROUTER_API_KEY", Description: "OpenRouter", BaseURL: "https://openrouter.ai/api/v1"},
-	{Provider: types.ProviderXAI, EnvAPIKey: "XAI_API_KEY", Description: "xAI Grok", BaseURL: "https://api.x.ai/v1"},
+	{Provider: types.ProviderAnthropic, EnvAPIKey: "ANTHROPIC_API_KEY", Description: "Anthropic Claude"},                                      // #nosec G101 -- environment variable name, not a credential value.
+	{Provider: types.ProviderOpenAI, EnvAPIKey: "OPENAI_API_KEY", Description: "OpenAI GPT"},                                                  // #nosec G101 -- environment variable name, not a credential value.
+	{Provider: types.ProviderGemini, EnvAPIKey: "GEMINI_API_KEY", Description: "Google Gemini"},                                               // #nosec G101 -- environment variable name, not a credential value.
+	{Provider: types.ProviderGroq, EnvAPIKey: "GROQ_API_KEY", Description: "Groq"},                                                            // #nosec G101 -- environment variable name, not a credential value.
+	{Provider: types.ProviderOpenRouter, EnvAPIKey: "OPENROUTER_API_KEY", Description: "OpenRouter", BaseURL: "https://openrouter.ai/api/v1"}, // #nosec G101 -- environment variable name, not a credential value.
+	{Provider: types.ProviderXAI, EnvAPIKey: "XAI_API_KEY", Description: "xAI Grok", BaseURL: "https://api.x.ai/v1"},                          // #nosec G101 -- environment variable name, not a credential value.
 	{Provider: types.ProviderBedrock, EnvAPIKey: "", Description: "AWS Bedrock"},
-	{Provider: types.ProviderAzure, EnvAPIKey: "AZURE_OPENAI_API_KEY", Description: "Azure OpenAI"},
+	{Provider: types.ProviderAzure, EnvAPIKey: "AZURE_OPENAI_API_KEY", Description: "Azure OpenAI"}, // #nosec G101 -- environment variable name, not a credential value.
 	{Provider: types.ProviderVertexAI, EnvAPIKey: "", Description: "Google Vertex AI"},
 	{Provider: types.ProviderOllama, EnvAPIKey: "", Description: "Ollama (本地)", BaseURL: "http://localhost:11434/v1"},
-	{Provider: types.ProviderDeepSeek, EnvAPIKey: "DEEPSEEK_API_KEY", Description: "DeepSeek", BaseURL: "https://api.deepseek.com"},
-	{Provider: types.ProviderMiniMax, EnvAPIKey: "MINIMAX_API_KEY", Description: "MiniMax", BaseURL: "https://api.minimaxi.com/v1"},
+	{Provider: types.ProviderDeepSeek, EnvAPIKey: "DEEPSEEK_API_KEY", Description: "DeepSeek", BaseURL: "https://api.deepseek.com"}, // #nosec G101 -- environment variable name, not a credential value.
+	{Provider: types.ProviderMiniMax, EnvAPIKey: "MINIMAX_API_KEY", Description: "MiniMax", BaseURL: "https://api.minimaxi.com/v1"}, // #nosec G101 -- environment variable name, not a credential value.
 }
 
 // ============================================================================

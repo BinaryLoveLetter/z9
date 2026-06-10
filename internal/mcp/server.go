@@ -201,31 +201,43 @@ func (s *Server) ServeStdio(ctx context.Context) error {
 	reader := bufio.NewReader(os.Stdin)
 	writer := os.Stdout
 
+	type readResult struct {
+		raw []byte
+		err error
+	}
+
 	for {
+		// 在独立 goroutine 中阻塞读取，主循环可响应 context 取消
+		ch := make(chan readResult, 1)
+		go func() {
+			raw, err := readMessage(reader)
+			ch <- readResult{raw: raw, err: err}
+		}()
+
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
-		default:
-		}
-
-		raw, err := readMessage(reader)
-		if err != nil {
-			if err == io.EOF {
-				return nil
+		case result := <-ch:
+			if result.err != nil {
+				if result.err == io.EOF {
+					return nil
+				}
+				return fmt.Errorf("读取消息失败: %w", result.err)
 			}
-			return fmt.Errorf("读取消息失败: %w", err)
-		}
 
-		resp, err := s.Handle(ctx, raw)
-		if err != nil {
-			errResp := newErrorResponse(nil, ErrInternalError, err.Error())
-			writeMessage(writer, errResp)
-			continue
-		}
+			resp, err := s.Handle(ctx, result.raw)
+			if err != nil {
+				errResp := newErrorResponse(nil, ErrInternalError, err.Error())
+				if err := writeMessage(writer, errResp); err != nil {
+					return fmt.Errorf("write error response: %w", err)
+				}
+				continue
+			}
 
-		if resp != nil {
-			if err := writeMessage(writer, resp); err != nil {
-				return fmt.Errorf("写入响应失败: %w", err)
+			if resp != nil {
+				if err := writeMessage(writer, resp); err != nil {
+					return fmt.Errorf("写入响应失败: %w", err)
+				}
 			}
 		}
 	}
@@ -272,10 +284,17 @@ func readMessage(reader *bufio.Reader) ([]byte, error) {
 	}
 
 	var contentLength int
-	fmt.Sscanf(line, "Content-Length: %d", &contentLength)
+	if _, err := fmt.Sscanf(line, "Content-Length: %d", &contentLength); err != nil {
+		return nil, fmt.Errorf("invalid content length header: %w", err)
+	}
+	if contentLength < 0 {
+		return nil, fmt.Errorf("invalid negative content length: %d", contentLength)
+	}
 
 	// 跳过空行
-	reader.ReadString('\n')
+	if _, err := reader.ReadString('\n'); err != nil {
+		return nil, fmt.Errorf("read header terminator: %w", err)
+	}
 
 	// 读取 body
 	body := make([]byte, contentLength)

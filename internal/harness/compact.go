@@ -152,7 +152,7 @@ func (h *Harness) buildCompactSummaryV2(keepFrom int) string {
 	}
 
 	var sb strings.Builder
-	sb.WriteString(fmt.Sprintf("历史上下文摘要（第 %d 到 %d 条消息）:\n\n", lockCount+1, keepFrom))
+	fmt.Fprintf(&sb, "历史上下文摘要（第 %d 到 %d 条消息）:\n\n", lockCount+1, keepFrom)
 
 	userCount := 0
 	toolCount := 0
@@ -186,7 +186,7 @@ func (h *Harness) buildCompactSummaryV2(keepFrom int) string {
 					if len(content) > 300 {
 						content = content[:300] + "..."
 					}
-					sb.WriteString(fmt.Sprintf("[助手] %s\n", content))
+					fmt.Fprintf(&sb, "[助手] %s\n", content)
 					totalChars += len(content)
 				}
 			}
@@ -217,6 +217,6 @@ func (h *Harness) buildCompactSummaryV2(keepFrom int) string {
 		}
 	}
 
-	sb.WriteString(fmt.Sprintf("\n---\n统计: %d 条用户消息 | %d 次工具调用 | %d 个错误", userCount, toolCount, errorCount))
+	fmt.Fprintf(&sb, "\n---\n统计: %d 条用户消息 | %d 次工具调用 | %d 个错误", userCount, toolCount, errorCount)
 	return sb.String()
 }

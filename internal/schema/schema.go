@@ -115,12 +115,12 @@ func validateType(name string, val any, field Field) error {
 			return fmt.Errorf("%s: expected string, got %T", name, val)
 		}
 	case TypeNumber:
-		switch val.(type) {
+		switch val := val.(type) {
 		case float64, float32, int, int32, int64:
 			return nil
 		case string:
 			// 语义化数字：允许 "30s" → 30 这样的字符串
-			if _, err := parseSemanticNumber(val.(string)); err != nil {
+			if _, err := parseSemanticNumber(val); err != nil {
 				return fmt.Errorf("%s: expected number, got string '%v'", name, val)
 			}
 			return nil

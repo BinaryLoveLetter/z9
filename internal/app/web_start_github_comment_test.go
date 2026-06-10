@@ -2,7 +2,6 @@ package app
 
 import (
 	"encoding/json"
-	"fmt"
 	"github.com/alaric-ai/alaric/internal/config"
 	"github.com/alaric-ai/alaric/internal/db"
 	"github.com/alaric-ai/alaric/internal/types"
@@ -143,25 +142,8 @@ func TestHandleGitHubCommentStartDelegatesToStartFlow(t *testing.T) {
 		t.Fatalf("unexpected start response: %#v", got)
 	}
 
-	var polled struct {
-		Events []map[string]any `json:"events"`
-		Done   bool             `json:"done"`
-		Next   int              `json:"next"`
+	events, done := pollRunEventsForTest(t, srv, got.RequestID, 2*time.Second)
+	if !done || len(finalReportData(events)) == 0 {
+		t.Fatalf("expected final_report event for delegated start flow, events=%#v", eventNames(events))
 	}
-	deadline := time.Now().Add(2 * time.Second)
-	for time.Now().Before(deadline) {
-		pollReq := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/poll?request_id=%s&after=%d", got.RequestID, polled.Next), nil)
-		pollRR := httptest.NewRecorder()
-		srv.handlePoll(pollRR, pollReq)
-		if err := json.NewDecoder(pollRR.Body).Decode(&polled); err != nil {
-			t.Fatalf("decode poll response: %v", err)
-		}
-		for _, evt := range polled.Events {
-			if evt["event"] == "final_report" {
-				return
-			}
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	t.Fatalf("expected final_report event for delegated start flow, last poll=%#v", polled)
 }

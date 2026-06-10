@@ -2,9 +2,9 @@ package app
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"github.com/alaric-ai/alaric/internal/commands"
 	"github.com/alaric-ai/alaric/internal/config"
 	"github.com/alaric-ai/alaric/internal/db"
@@ -74,48 +74,20 @@ func TestWebHarnessHTTPFlowPollsToolEventsAndPersistsMessages(t *testing.T) {
 		t.Fatalf("unexpected start response: %#v", started)
 	}
 
-	var polled struct {
-		Events []map[string]any `json:"events"`
-		Done   bool             `json:"done"`
-		Next   int              `json:"next"`
-	}
-	deadline := time.Now().Add(2 * time.Second)
-	for time.Now().Before(deadline) {
-		pollReq := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/poll?request_id=%s&after=%d", started.RequestID, polled.Next), nil)
-		pollRR := httptest.NewRecorder()
-		srv.handlePoll(pollRR, pollReq)
-		if pollRR.Code != http.StatusOK {
-			t.Fatalf("poll status: %d body=%s", pollRR.Code, pollRR.Body.String())
-		}
-		var next struct {
-			Events []map[string]any `json:"events"`
-			Done   bool             `json:"done"`
-			Next   int              `json:"next"`
-		}
-		if err := json.NewDecoder(pollRR.Body).Decode(&next); err != nil {
-			t.Fatalf("decode poll response: %v", err)
-		}
-		polled.Events = append(polled.Events, next.Events...)
-		polled.Done = next.Done
-		polled.Next = next.Next
-		if next.Done {
-			break
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	if !polled.Done {
-		t.Fatalf("harness request did not finish, events=%#v", polled.Events)
+	events, done := pollRunEventsForTest(t, srv, started.RequestID, 2*time.Second)
+	if !done {
+		t.Fatalf("harness request did not finish, events=%#v", events)
 	}
 
 	seen := map[string]bool{}
-	for _, evt := range polled.Events {
+	for _, evt := range events {
 		if name, _ := evt["event"].(string); name != "" {
 			seen[name] = true
 		}
 	}
 	for _, name := range []string{"status", "tool", "tool_result", "turn_done"} {
 		if !seen[name] {
-			t.Fatalf("expected %s event, got %#v", name, polled.Events)
+			t.Fatalf("expected %s event, got %#v", name, events)
 		}
 	}
 
@@ -257,51 +229,23 @@ func TestWebStartUsesLocalRunnerWhenEnabled(t *testing.T) {
 		t.Fatalf("decode start response: %v", err)
 	}
 
-	var polled struct {
-		Events []map[string]any `json:"events"`
-		Done   bool             `json:"done"`
-		Next   int              `json:"next"`
-	}
-	deadline := time.Now().Add(2 * time.Second)
-	for time.Now().Before(deadline) {
-		pollReq := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/poll?request_id=%s&after=%d", started.RequestID, polled.Next), nil)
-		pollRR := httptest.NewRecorder()
-		srv.handlePoll(pollRR, pollReq)
-		if pollRR.Code != http.StatusOK {
-			t.Fatalf("poll status: %d body=%s", pollRR.Code, pollRR.Body.String())
-		}
-		var next struct {
-			Events []map[string]any `json:"events"`
-			Done   bool             `json:"done"`
-			Next   int              `json:"next"`
-		}
-		if err := json.NewDecoder(pollRR.Body).Decode(&next); err != nil {
-			t.Fatalf("decode poll response: %v", err)
-		}
-		polled.Events = append(polled.Events, next.Events...)
-		polled.Done = next.Done
-		polled.Next = next.Next
-		if next.Done {
-			break
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	if !polled.Done {
-		t.Fatalf("local runner request did not finish, events=%#v", polled.Events)
+	events, done := pollRunEventsForTest(t, srv, started.RequestID, 2*time.Second)
+	if !done {
+		t.Fatalf("local runner request did not finish, events=%#v", events)
 	}
 	if !harnessCreated {
 		t.Fatal("local runner should create the local harness through its adapter")
 	}
-	statuses := taskRunStatuses(polled.Events)
+	statuses := taskRunStatuses(events)
 	for _, want := range []string{"planning", "executing", "done"} {
 		if indexOf(statuses, want) < 0 {
 			t.Fatalf("task_run statuses missing %q: %#v", want, statuses)
 		}
 	}
-	if !hasTaskRunRunnerEvent(polled.Events, "started") || !hasTaskRunRunnerEvent(polled.Events, "completed") {
-		t.Fatalf("expected runner_event metadata in task_run events: %#v", polled.Events)
+	if !hasTaskRunRunnerEvent(events, "started") || !hasTaskRunRunnerEvent(events, "completed") {
+		t.Fatalf("expected runner_event metadata in task_run events: %#v", events)
 	}
-	report := finalReportData(polled.Events)
+	report := finalReportData(events)
 	runnerPlan, _ := report["runner_plan"].(map[string]any)
 	if runnerPlan["execution_mode"] != webRunnerPlanModeLocalRunner {
 		t.Fatalf("runner plan should record local runner execution: %#v", runnerPlan)
@@ -776,7 +720,7 @@ func TestHandleStartBindsGoalStepMetadataForPlainPrompt(t *testing.T) {
 	}}
 	ws := &webSession{}
 	req := webStartRequest{Message: "run this step", SessionID: "session-1", GoalID: "goal-1", GoalStepID: "step-1", Source: "goal_step"}
-	plan := srv.planWebStart("session-1", ws, req)
+	plan := srv.planWebStart(context.Background(), "session-1", ws, req)
 	if !plan.runHarness {
 		t.Fatal("plain prompt should run harness")
 	}
@@ -832,7 +776,7 @@ func TestPlanWebStart_ClearCommandClearsDBMessages(t *testing.T) {
 		}},
 	}
 
-	plan := srv.planWebStart(session.ID, ws, webStartRequest{Message: "/clear"})
+	plan := srv.planWebStart(context.Background(), session.ID, ws, webStartRequest{Message: "/clear"})
 	if !plan.updateSession || len(plan.sessionMessages) != 0 {
 		t.Fatalf("expected clear plan, got %#v", plan)
 	}

@@ -106,7 +106,7 @@ type SyntaxHighlightResult struct {
 func FormatHighlightResult(result *SyntaxHighlightResult) string {
 	var sb strings.Builder
 
-	sb.WriteString(fmt.Sprintf("语法高亮结果:\n"))
+	sb.WriteString("语法高亮结果:\n")
 	sb.WriteString(fmt.Sprintf("语言: %s\n", result.Language))
 	sb.WriteString(fmt.Sprintf("主题: %s\n", result.Theme))
 	sb.WriteString(fmt.Sprintf("行数: %d\n\n", result.LineCount))

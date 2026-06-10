@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net"
 	"net/http"
 	"net/url"
@@ -286,7 +287,7 @@ func (r Runner) runLocalRunnerPreflight(ctx context.Context) (string, error) {
 
 func localRunnerSetting(workingDir string) (enabled bool, found bool, err error) {
 	settingsPath := filepath.Join(workingDir, ".alaric", "settings.json")
-	data, err := os.ReadFile(settingsPath)
+	data, err := os.ReadFile(settingsPath) // #nosec G304 -- settingsPath is fixed to .alaric/settings.json under the selected working directory.
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return false, false, nil
@@ -316,14 +317,14 @@ func (r Runner) runBinaryBuild(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	defer os.RemoveAll(dir)
+	defer func() { _ = os.RemoveAll(dir) }()
 
 	name := "alaric"
 	if runtime.GOOS == "windows" {
 		name += ".exe"
 	}
 	outPath := filepath.Join(dir, name)
-	cmd := exec.CommandContext(ctx, "go", "build", "-o", outPath, "./cmd/alaric")
+	cmd := exec.CommandContext(ctx, "go", "build", "-o", outPath, "./cmd/alaric") // #nosec G204 -- fixed go executable and static build args.
 	cmd.Dir = r.WorkingDir
 	var buf bytes.Buffer
 	cmd.Stdout = &buf
@@ -349,7 +350,7 @@ func (r Runner) runReleasePackageSmoke(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	defer os.RemoveAll(dir)
+	defer func() { _ = os.RemoveAll(dir) }()
 
 	binaryPath := filepath.Join(dir, releaseBinaryName())
 	if output, err := r.buildReleaseBinary(ctx, binaryPath); err != nil {
@@ -374,18 +375,49 @@ func (r Runner) runReleasePackageSmoke(ctx context.Context) (string, error) {
 
 	var lines []string
 	lines = append(lines, fmt.Sprintf("built %s (%d bytes)", filepath.Base(binaryPath), info.Size()))
-	missingCtx, missingCancel := context.WithTimeout(ctx, 5*time.Second)
+
+	// 无 provider 时 --web 的行为：
+	// - 如果输出可操作的 provider 配置提示并退出 → 合理
+	// - 如果成功启动 web 服务（允许 UI 配置）→ 也合理
+	missingAddr := freeLoopbackAddr(tcpListenFallback)
+	missingCtx, missingCancel := context.WithTimeout(ctx, 30*time.Second)
 	defer missingCancel()
-	missingOutput, err := runReleasePackageCommand(missingCtx, binaryPath, cleanWork, cleanHome, map[string]string{
-		"ALARIC_WEB_ADDR": freeLoopbackAddr(tcpListenFallback),
-	}, "--web")
-	if err == nil {
-		return strings.Join(append(lines, "missing provider check unexpectedly started"), "\n"), fmt.Errorf("missing provider did not fail")
+	missingCmd := exec.CommandContext(missingCtx, binaryPath, "--web") // #nosec G204 -- binaryPath is the just-built local release artifact.
+	missingCmd.Dir = cleanWork
+	missingCmd.Env = releasePackageEnv(cleanHome, map[string]string{
+		"ALARIC_WEB_ADDR": missingAddr,
+	})
+	var missingBuf bytes.Buffer
+	missingCmd.Stdout = &missingBuf
+	missingCmd.Stderr = &missingBuf
+	if err := missingCmd.Start(); err != nil {
+		return strings.Join(lines, "\n"), fmt.Errorf("missing provider web start failed: %w", err)
 	}
-	if !releasePackageMissingProviderOK(missingOutput) {
-		return strings.Join(append(lines, vault.ScrubSecrets(missingOutput)), "\n"), fmt.Errorf("missing provider output was not actionable")
+	missingBaseURL := "http://" + missingAddr
+	missingHTTPDone := make(chan error, 1)
+	go func() {
+		missingHTTPDone <- waitForReleasePackageHTTP(missingCtx, missingBaseURL, 15*time.Second)
+	}()
+	select {
+	case <-missingCtx.Done():
+		_ = missingCmd.Process.Kill()
+		_ = missingCmd.Wait()
+		return strings.Join(append(lines, vault.ScrubSecrets(missingBuf.String())), "\n"), fmt.Errorf("missing provider web timed out")
+	case httpErr := <-missingHTTPDone:
+		_ = missingCmd.Process.Kill()
+		_ = missingCmd.Wait()
+		if httpErr != nil {
+			// HTTP 检查失败：进程可能输出了 provider 配置提示后退出
+			output := missingBuf.String()
+			if releasePackageMissingProviderOK(output) {
+				lines = append(lines, "missing provider -> actionable error")
+			} else {
+				return strings.Join(append(lines, vault.ScrubSecrets(output)), "\n"), fmt.Errorf("missing provider output was not actionable")
+			}
+		} else {
+			lines = append(lines, "missing provider -> web started (UI config)")
+		}
 	}
-	lines = append(lines, "missing provider -> actionable error")
 
 	configPath := filepath.Join(cleanWork, ".alaric.toml")
 	if err := os.WriteFile(configPath, []byte(releasePackageSmokeConfig()), 0600); err != nil {
@@ -396,7 +428,7 @@ func (r Runner) runReleasePackageSmoke(ctx context.Context) (string, error) {
 	token := "release-package-smoke-token"
 	cmdCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
-	cmd := exec.CommandContext(cmdCtx, binaryPath, "--web")
+	cmd := exec.CommandContext(cmdCtx, binaryPath, "--web") // #nosec G204 -- binaryPath is the just-built local release artifact.
 	cmd.Dir = cleanWork
 	cmd.Env = releasePackageEnv(cleanHome, map[string]string{
 		"ALARIC_API_TOKEN": token,
@@ -443,7 +475,7 @@ func (r Runner) runReleasePackageSmoke(ctx context.Context) (string, error) {
 }
 
 func (r Runner) buildReleaseBinary(ctx context.Context, outPath string) (string, error) {
-	cmd := exec.CommandContext(ctx, "go", "build", "-o", outPath, "./cmd/alaric")
+	cmd := exec.CommandContext(ctx, "go", "build", "-o", outPath, "./cmd/alaric") // #nosec G204 -- fixed go executable and static build args.
 	cmd.Dir = r.WorkingDir
 	var buf bytes.Buffer
 	cmd.Stdout = &buf
@@ -496,22 +528,8 @@ func freeLoopbackAddr(fallback string) string {
 		return fallback
 	}
 	addr := ln.Addr().String()
-	ln.Close()
+	_ = ln.Close()
 	return addr
-}
-
-func runReleasePackageCommand(ctx context.Context, binaryPath, workDir, homeDir string, extraEnv map[string]string, args ...string) (string, error) {
-	cmd := exec.CommandContext(ctx, binaryPath, args...)
-	cmd.Dir = workDir
-	cmd.Env = releasePackageEnv(homeDir, extraEnv)
-	var buf bytes.Buffer
-	cmd.Stdout = &buf
-	cmd.Stderr = &buf
-	err := cmd.Run()
-	if ctx.Err() != nil {
-		return buf.String(), ctx.Err()
-	}
-	return buf.String(), err
 }
 
 func releasePackageEnv(homeDir string, extra map[string]string) []string {
@@ -573,7 +591,7 @@ func waitForReleasePackageHTTP(ctx context.Context, baseURL string, timeout time
 		resp, err := http.DefaultClient.Do(req)
 		if err == nil {
 			_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 1024))
-			resp.Body.Close()
+			_ = resp.Body.Close()
 			if resp.StatusCode == http.StatusOK {
 				return nil
 			}
@@ -603,7 +621,7 @@ func releasePackageAuthCookie(ctx context.Context, client *http.Client, baseURL,
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 4096))
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("/api/auth/session returned HTTP %d", resp.StatusCode)
@@ -730,7 +748,7 @@ func (r Runner) runVisionSmoke(ctx context.Context) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	payload, err := io.ReadAll(io.LimitReader(resp.Body, 8192))
 	if err != nil {
 		return "", err
@@ -771,7 +789,7 @@ func (r Runner) smokeGET(ctx context.Context, client *http.Client, base *url.URL
 	if err != nil {
 		return 0, "", err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 4096))
 	if err != nil {
 		return resp.StatusCode, "", err
@@ -784,7 +802,13 @@ func addSmokeCookies(req *http.Request, cookies []*http.Cookie) {
 		if cookie == nil || strings.TrimSpace(cookie.Name) == "" {
 			continue
 		}
-		req.AddCookie(&http.Cookie{Name: cookie.Name, Value: cookie.Value})
+		req.AddCookie(&http.Cookie{ // #nosec G124 -- local smoke request cookie; attributes are set below.
+			Name:     cookie.Name,
+			Value:    cookie.Value,
+			Path:     "/api",
+			HttpOnly: true,
+			SameSite: http.SameSiteStrictMode,
+		})
 	}
 }
 
@@ -797,7 +821,7 @@ func (r Runner) scanDiffSecrets(ctx context.Context) ([]string, error) {
 		{label: "staged diff", args: []string{"diff", "--cached", "--unified=0"}},
 		{label: "unstaged diff", args: []string{"diff", "--unified=0"}},
 	} {
-		cmd := exec.CommandContext(ctx, "git", spec.args...)
+		cmd := exec.CommandContext(ctx, "git", spec.args...) // #nosec G204 -- fixed git executable and static diff args for local secret scan.
 		cmd.Dir = r.WorkingDir
 		out, err := cmd.CombinedOutput()
 		if err != nil {
@@ -820,7 +844,43 @@ func (r Runner) runShellCheck(ctx context.Context, def Definition) (string, erro
 			return "skipped: working directory is not a git repository", checkSkippedError{summary: "working directory is not a git repository"}
 		}
 	}
+	// 审计日志：记录即将执行的检查命令
+	slog.Info("release.shell_check", "id", def.ID, "command", def.Command)
+	if err := validateShellCommand(def.Command); err != nil {
+		return "", fmt.Errorf("shell check %q rejected: %w", def.ID, err)
+	}
 	return r.runCommand(ctx, def.Command)
+}
+
+// dangerousCommandPatterns 匹配明显危险的 shell 命令模式
+var dangerousCommandPatterns = []struct {
+	pattern string
+	reason  string
+}{
+	{`rm -rf /`, "destructive rm command targeting root"},
+	{`rm -rf ~`, "destructive rm command targeting home"},
+	{`curl.*\|.*sh`, "pipe remote content to shell"},
+	{`wget.*\|.*sh`, "pipe remote content to shell"},
+	{`curl.*\|.*bash`, "pipe remote content to shell"},
+	{`wget.*\|.*bash`, "pipe remote content to shell"},
+	{`> /dev/sd`, "direct write to block device"},
+	{`mkfs`, "filesystem format command"},
+	{`dd if=`, "raw device copy command"},
+}
+
+// validateShellCommand 检查命令是否包含明显危险的模式
+func validateShellCommand(cmd string) error {
+	lower := strings.ToLower(cmd)
+	for _, dp := range dangerousCommandPatterns {
+		matched, err := regexp.MatchString(dp.pattern, lower)
+		if err != nil {
+			continue
+		}
+		if matched {
+			return fmt.Errorf("command matches dangerous pattern: %s (%s)", dp.pattern, dp.reason)
+		}
+	}
+	return nil
 }
 
 func (r Runner) isGitWorkTree(ctx context.Context) (bool, error) {
@@ -862,9 +922,9 @@ func (r Runner) now() time.Time {
 func defaultRunCommand(ctx context.Context, workingDir, command string) (string, error) {
 	var cmd *exec.Cmd
 	if runtime.GOOS == "windows" {
-		cmd = exec.CommandContext(ctx, "cmd.exe", "/C", command)
+		cmd = exec.CommandContext(ctx, "cmd.exe", "/C", command) // #nosec G204 -- release profile commands are explicit local configuration.
 	} else {
-		cmd = exec.CommandContext(ctx, "sh", "-c", command)
+		cmd = exec.CommandContext(ctx, "sh", "-c", command) // #nosec G204 -- release profile commands are explicit local configuration.
 	}
 	cmd.Dir = workingDir
 

@@ -19,14 +19,14 @@ import (
 
 // LLMAnalyzer analyzes task prompts using a language model.
 type LLMAnalyzer struct {
-	provider    provider.Provider
+	provider     provider.Provider
 	projectFiles []string
 }
 
 // NewLLMAnalyzer creates a new LLM-based task analyzer.
 func NewLLMAnalyzer(p provider.Provider, projectFiles []string) *LLMAnalyzer {
 	return &LLMAnalyzer{
-		provider:    p,
+		provider:     p,
 		projectFiles: projectFiles,
 	}
 }
@@ -196,9 +196,10 @@ func extractJSON(content string) string {
 	// Find matching closing brace
 	depth := 0
 	for i := start; i < len(content); i++ {
-		if content[i] == '{' {
+		switch content[i] {
+		case '{':
 			depth++
-		} else if content[i] == '}' {
+		case '}':
 			depth--
 			if depth == 0 {
 				return content[start : i+1]
@@ -228,9 +229,9 @@ func (a *FallbackAnalyzer) AnalyzeTasks(ctx context.Context, prompts []string) (
 
 // AnalyzerWithFallback wraps an LLM analyzer with a fallback.
 type AnalyzerWithFallback struct {
-	primary   *LLMAnalyzer
-	fallback  *FallbackAnalyzer
-	timeout   time.Duration
+	primary  *LLMAnalyzer
+	fallback *FallbackAnalyzer
+	timeout  time.Duration
 }
 
 // NewAnalyzerWithFallback creates an analyzer with fallback.

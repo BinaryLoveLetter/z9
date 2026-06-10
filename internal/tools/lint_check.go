@@ -39,18 +39,18 @@ func (t *LintCheckTool) Execute(ctx context.Context, input map[string]any, toolC
 	switch language {
 	case "go":
 		if filePath != "" {
-			cmd = exec.CommandContext(ctx, "go", "vet", filePath)
+			cmd = exec.CommandContext(ctx, "go", "vet", filePath) // #nosec G204 -- linter executable is fixed by whitelisted language.
 		} else {
-			cmd = exec.CommandContext(ctx, "go", "vet", "./...")
+			cmd = exec.CommandContext(ctx, "go", "vet", "./...") // #nosec G204 -- linter executable is fixed by whitelisted language.
 		}
 	case "typescript", "javascript":
 		if filePath != "" {
-			cmd = exec.CommandContext(ctx, "npm", "run", "lint", "--", filePath)
+			cmd = exec.CommandContext(ctx, "npm", "run", "lint", "--", filePath) // #nosec G204 -- linter executable is fixed by whitelisted language.
 		} else {
-			cmd = exec.CommandContext(ctx, "npm", "run", "lint")
+			cmd = exec.CommandContext(ctx, "npm", "run", "lint") // #nosec G204 -- linter executable is fixed by whitelisted language.
 		}
 	case "python":
-		cmd = exec.CommandContext(ctx, "pylint", filePath)
+		cmd = exec.CommandContext(ctx, "pylint", filePath) // #nosec G204 -- linter executable is fixed by whitelisted language.
 	default:
 		return types.ToolResult{Error: fmt.Sprintf("unsupported language: %s", language), IsError: true}, nil
 	}

@@ -77,7 +77,7 @@ func (s *webServer) startWebRun(requestCtx context.Context, req webStartRequest)
 
 	ws := s.getSession(req.SessionID)
 	ws.mu.Lock()
-	plan := s.planWebStart(req.SessionID, ws, req)
+	plan := s.planWebStart(requestCtx, req.SessionID, ws, req)
 	ws.mu.Unlock()
 	if plan.sessionID != "" && plan.sessionID != req.SessionID {
 		req.SessionID = plan.sessionID
@@ -565,7 +565,7 @@ func sandboxDefaultProfileForRunner(workingDir string) types.EnvironmentProfile 
 // 参数: ?request_id=xxx&after=0  (after 是上次已消费的事件索引)
 // ============================================================================
 
-func (s *webServer) planWebStart(sessionID string, ws *webSession, req webStartRequest) webStartPlan {
+func (s *webServer) planWebStart(ctx context.Context, sessionID string, ws *webSession, req webStartRequest) webStartPlan {
 	messages := make([]types.Message, len(ws.messages))
 	copy(messages, ws.messages)
 
@@ -612,7 +612,7 @@ func (s *webServer) planWebStart(sessionID string, ws *webSession, req webStartR
 			}
 		}
 
-		result, err := command.Handler.Handle(context.Background(), args, s.webCommandContext(sessionID, ws, messages, trimmed))
+		result, err := command.Handler.Handle(ctx, args, s.webCommandContext(sessionID, ws, messages, trimmed))
 		if err != nil {
 			return webStartPlan{
 				events: []map[string]any{{"event": "error", "data": "command failed: " + webFriendlyError(err)}},

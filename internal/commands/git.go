@@ -94,7 +94,7 @@ func (h *prHandler) Handle(ctx context.Context, args []string, sessionCtx Comman
 
 // runGitCmd runs a git command in the working directory, returns empty on error
 func runGitCmd(workingDir string, args ...string) string {
-	cmd := exec.Command("git", args...)
+	cmd := exec.Command("git", args...) // #nosec G204 -- fixed executable; args are selected by command helpers and passed without a shell.
 	cmd.Dir = workingDir
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout = &stdout

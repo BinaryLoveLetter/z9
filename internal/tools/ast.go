@@ -23,15 +23,15 @@ type AstTool struct {
 
 func NewAstTool(workingDir string) *AstTool {
 	return &AstTool{
-		BaseTool: NewBaseTool("ast", "AST-based Go code search. Find definitions/calls/implementations by code structure, not text. Use for precise symbol lookup.", false, true, schema.AstToolSchema),
+		BaseTool:   NewBaseTool("ast", "AST-based Go code search. Find definitions/calls/implementations by code structure, not text. Use for precise symbol lookup.", false, true, schema.AstToolSchema),
 		workingDir: workingDir,
 	}
 }
 
 type astQuery struct {
-	Kind   string // func | type | call | impl | symbols
-	Name   string // symbol name or pattern
-	Path   string // optional: limit to file or directory
+	Kind string // func | type | call | impl | symbols
+	Name string // symbol name or pattern
+	Path string // optional: limit to file or directory
 }
 
 func parseAstQuery(input map[string]any) astQuery {
@@ -86,10 +86,10 @@ func (t *AstTool) Execute(ctx context.Context, input map[string]any, tc types.To
 }
 
 type astMatch struct {
-	File string
-	Line int
-	Kind string // func | type | call | impl | const | var
-	Name string
+	File  string
+	Line  int
+	Kind  string // func | type | call | impl | const | var
+	Name  string
 	Extra string // method receiver, return type, etc.
 }
 
@@ -239,10 +239,7 @@ func formatReceiver(expr ast.Expr) string {
 // isDefinition checks if an Ident node is a definition (not a reference).
 // In Go AST, definitions have Obj != nil (resolved by parser within the file).
 func isDefinition(id *ast.Ident) bool {
-	if id.Obj != nil {
-		return true
-	}
-	return false
+	return id.Obj != nil
 }
 
 func formatAstResults(results []astMatch, kind string) string {
@@ -250,13 +247,13 @@ func formatAstResults(results []astMatch, kind string) string {
 		return ""
 	}
 	var sb strings.Builder
-	sb.WriteString(fmt.Sprintf("%d %s matches:\n\n", len(results), kind))
+	fmt.Fprintf(&sb, "%d %s matches:\n\n", len(results), kind)
 	for _, r := range results {
 		extra := ""
 		if r.Extra != "" {
 			extra = " (" + r.Extra + ")"
 		}
-		sb.WriteString(fmt.Sprintf("%s:%d  %s %s%s\n", r.File, r.Line, r.Kind, r.Name, extra))
+		fmt.Fprintf(&sb, "%s:%d  %s %s%s\n", r.File, r.Line, r.Kind, r.Name, extra)
 	}
 	return sb.String()
 }

@@ -234,7 +234,7 @@ func (db *DB) ensureColumn(table, column, definition string) error {
 	if err != nil {
 		return err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	for rows.Next() {
 		var (
 			cid        int
@@ -291,7 +291,7 @@ func (db *DB) ensureTrigramFTSMessageColumns() error {
 	if err != nil {
 		return err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	columns := map[string]bool{}
 	for rows.Next() {
 		var (
@@ -326,7 +326,7 @@ func (db *DB) ensureTrigramFTSMessageColumns() error {
 	if err != nil {
 		return err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	for rows.Next() {
 		var id, sessionID, role, partsJSON string
 		if err := rows.Scan(&id, &sessionID, &role, &partsJSON); err != nil {

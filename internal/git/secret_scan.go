@@ -117,7 +117,7 @@ func isSensitiveFile(path string) bool {
 
 // getStagedContent reads the staged version of a file.
 func getStagedContent(workingDir, file string) (string, error) {
-	cmd := exec.Command("git", "show", ":"+file)
+	cmd := exec.Command("git", "show", ":"+file) // #nosec G204 -- fixed git executable; file path is passed as an argument, not through a shell.
 	cmd.Dir = workingDir
 	out, err := cmd.CombinedOutput()
 	if err != nil {
@@ -145,7 +145,7 @@ func findSecrets(content string) []string {
 // ScanFileForSecrets checks a single file for secret patterns.
 // Returns a list of human-readable warnings.
 func ScanFileForSecrets(path string) ([]string, error) {
-	data, err := os.ReadFile(path)
+	data, err := os.ReadFile(path) // #nosec G304 -- caller supplies explicit local file path for secret scanning.
 	if err != nil {
 		return nil, err
 	}

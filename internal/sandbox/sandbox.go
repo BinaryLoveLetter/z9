@@ -486,7 +486,7 @@ func (s *PlatformSandbox) wrapDarwin(ctx context.Context, cmd *exec.Cmd) (*exec.
 	}
 	newArgs = append(newArgs, originalArgs...)
 
-	wrapped := exec.CommandContext(ctx, sandboxExec, newArgs...)
+	wrapped := exec.CommandContext(ctx, sandboxExec, newArgs...) // #nosec G204 -- sandboxExec is resolved by lookupSandboxExecPath and args are passed without a shell.
 	wrapped.Env = ensureCommandEnv(cmd.Env)
 	wrapped.Dir = cmd.Dir
 	wrapped.Stdin = cmd.Stdin
@@ -555,7 +555,7 @@ func (s *PlatformSandbox) wrapLinux(ctx context.Context, cmd *exec.Cmd) (*exec.C
 
 	bwrapArgs := s.buildBubblewrapArgs(cmd)
 
-	wrapped := exec.CommandContext(ctx, bwrap, bwrapArgs...)
+	wrapped := exec.CommandContext(ctx, bwrap, bwrapArgs...) // #nosec G204 -- bwrap is resolved from PATH and args are constructed without a shell.
 	wrapped.Env = ensureCommandEnv(cmd.Env)
 	wrapped.Dir = cmd.Dir
 	wrapped.Stdin = cmd.Stdin
@@ -801,14 +801,14 @@ func killProcessTree(pid int) {
 		return
 	}
 	if runtime.GOOS == "windows" {
-		if err := exec.Command("taskkill", "/F", "/T", "/PID", fmt.Sprint(pid)).Run(); err != nil {
+		if err := exec.Command("taskkill", "/F", "/T", "/PID", fmt.Sprint(pid)).Run(); err != nil { // #nosec G204 -- fixed executable and arguments; pid is validated above.
 			slog.Warn("sandbox.kill_process_tree_failed", "pid", pid, "error", err)
 		}
 	} else {
-		if err := exec.Command("kill", "-9", fmt.Sprintf("-%d", pid)).Run(); err != nil {
+		if err := exec.Command("kill", "-9", fmt.Sprintf("-%d", pid)).Run(); err != nil { // #nosec G204 -- fixed executable and arguments; pid is validated above.
 			slog.Warn("sandbox.kill_process_group_failed", "pid", pid, "error", err)
 		}
-		if err := exec.Command("kill", "-9", fmt.Sprint(pid)).Run(); err != nil {
+		if err := exec.Command("kill", "-9", fmt.Sprint(pid)).Run(); err != nil { // #nosec G204 -- fixed executable and arguments; pid is validated above.
 			slog.Warn("sandbox.kill_process_failed", "pid", pid, "error", err)
 		}
 	}

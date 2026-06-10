@@ -8637,3 +8637,31 @@
 
 #### Secret handling
 - 本轮只读取 diff、运行本地测试/lint、提交已复核代码批次并更新进度记录；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。B 组敏感词扫描只命中 `CheckpointToken`、`TokenCount`、`TokenBudget` 这类业务字段。
+
+### 2026-06-11 - A 组 lint/security baseline 暂存复核与测试收敛
+
+#### Completed
+- 已暂存 A 组 lint/security baseline 候选改动，共 125 个文件；范围包括 `.github/workflows/ci.yml`、`.golangci.yml`、多包 errcheck/gosec/staticcheck 收敛、CI lint 门禁、以及 A 组测试补充。
+- D 组历史功能测试补充仍保持未跟踪且未暂存：`internal/commands/commands_pure_test.go`、`internal/commands/history_helpers_test.go`、`internal/models/models_test.go`、`internal/review/history_test.go`、`internal/review/template_test.go`、`internal/vault/resolver_test.go`。
+- 修正 A 组验证中暴露的测试期望和轮询稳定性问题：
+  - `TestHandleReviewApplyRejectsUnsafeFilesBeforeApplying` 适配 unsafe apply 现在返回 HTTP 400 的错误契约。
+  - 多个 web start 测试改为复用 `pollRunEventsForTest`，避免 Windows / 大 diff 下 final report 晚到造成测试提前关闭数据库。
+  - `TestWebGitSummaryIncludesDiffFiles` 改为先提交基线，再制造 staged+unstaged mixed diff，避免 unborn HEAD 场景下行数统计不可用。
+
+#### Verification
+- `go test ./internal/app -count=1` - PASS，耗时约 337 秒。
+- `go test ./internal/tools ./internal/errors ./internal/review ./internal/workflow -count=1` - PASS。
+- `go test ./internal/mcp -count=1` - PASS。
+- `go test ./internal/release -count=1` - PASS；此前与 `mcp` 并行跑时 onboarding smoke 因当前 131 个脏文件导致只读 git 检查超时，单包重跑通过。
+- `go vet ./...` - PASS。
+- `go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.12.2 run --timeout=5m` - PASS，`0 issues`。
+- `git diff --cached --check` - PASS。
+- staged diff 敏感词扫描只命中环境变量名、测试占位值、`#nosec` 说明、业务 token 字段和 cookie 安全属性说明；未发现真实 API key、token、cookie、Bearer value、密码或 private key 值。
+
+#### Current position
+- A 组已经完成暂存复核和目标验证，具备独立提交条件。
+- 当前只剩 D 组 6 个未跟踪测试文件待后续单独复核和提交。
+- 下一步建议提交 A 组，然后复核 D 组历史功能测试补充；作用是把 lint/security baseline 与历史测试补充继续分开。
+
+#### Secret handling
+- 本轮未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。敏感词扫描命中的 `*_API_KEY` 是环境变量名，`CheckpointToken` / `TokenBudget` 是业务字段；其它命中为既有占位文本或测试占位，不是真实凭据。

@@ -130,7 +130,7 @@ func (r Runner) runProjectOnboardingSmoke(ctx context.Context) (string, error) {
 func (r Runner) runGitForOnboarding(ctx context.Context, args ...string) (string, error) {
 	gitCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(gitCtx, "git", args...)
+	cmd := exec.CommandContext(gitCtx, "git", args...) // #nosec G204 -- fixed git executable; onboarding args are built by release checks and passed without a shell.
 	cmd.Dir = r.WorkingDir
 	out, err := cmd.CombinedOutput()
 	if gitCtx.Err() != nil {

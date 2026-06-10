@@ -46,12 +46,12 @@ func (t *DiffCompareTool) Execute(ctx context.Context, input map[string]any, too
 	}
 
 	// Read files
-	content1, err := os.ReadFile(path1)
+	content1, err := os.ReadFile(path1) // #nosec G304 -- path1 is constrained by resolveSafePath.
 	if err != nil {
 		return types.ToolResult{Error: fmt.Sprintf("failed to read file1: %v", err), IsError: true}, nil
 	}
 
-	content2, err := os.ReadFile(path2)
+	content2, err := os.ReadFile(path2) // #nosec G304 -- path2 is constrained by resolveSafePath.
 	if err != nil {
 		return types.ToolResult{Error: fmt.Sprintf("failed to read file2: %v", err), IsError: true}, nil
 	}

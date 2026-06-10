@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
 	"os/exec"
 	"strings"
 
@@ -45,14 +46,14 @@ func (t *TestCoverageTool) Execute(ctx context.Context, input map[string]any, to
 	switch language {
 	case "go":
 		if filePath != "" {
-			cmd = exec.CommandContext(ctx, "go", "test", "-coverprofile=coverage.out", filePath)
+			cmd = exec.CommandContext(ctx, "go", "test", "-coverprofile=coverage.out", filePath) // #nosec G204 -- test executable is selected from a language whitelist.
 		} else {
-			cmd = exec.CommandContext(ctx, "go", "test", "-coverprofile=coverage.out", "./...")
+			cmd = exec.CommandContext(ctx, "go", "test", "-coverprofile=coverage.out", "./...") // #nosec G204 -- test executable is selected from a language whitelist.
 		}
 	case "javascript", "typescript":
-		cmd = exec.CommandContext(ctx, "npm", "run", "test:coverage")
+		cmd = exec.CommandContext(ctx, "npm", "run", "test:coverage") // #nosec G204 -- test executable is selected from a language whitelist.
 	case "python":
-		cmd = exec.CommandContext(ctx, "pytest", "--cov", "--cov-report=term-missing")
+		cmd = exec.CommandContext(ctx, "pytest", "--cov", "--cov-report=term-missing") // #nosec G204 -- test executable is selected from a language whitelist.
 	default:
 		return types.ToolResult{Error: fmt.Sprintf("unsupported language: %s", language), IsError: true}, nil
 	}
@@ -131,8 +132,7 @@ func (t *TestSmartGenerateTool) Execute(ctx context.Context, input map[string]an
 
 // readFileContent 读取文件内容
 func readFileContent(filePath string) (string, error) {
-	cmd := exec.Command("cat", filePath)
-	out, err := cmd.Output()
+	out, err := os.ReadFile(filePath) // #nosec G304 -- callers pass paths already resolved by tool path handling.
 	if err != nil {
 		return "", err
 	}
@@ -213,17 +213,17 @@ func (t *TestRunTool) Execute(ctx context.Context, input map[string]any, toolCtx
 	switch language {
 	case "go":
 		if filePath != "" {
-			cmd = exec.CommandContext(ctx, "go", "test", "-v", filePath)
+			cmd = exec.CommandContext(ctx, "go", "test", "-v", filePath) // #nosec G204 -- test executable is selected from a language whitelist.
 		} else {
-			cmd = exec.CommandContext(ctx, "go", "test", "-v", "./...")
+			cmd = exec.CommandContext(ctx, "go", "test", "-v", "./...") // #nosec G204 -- test executable is selected from a language whitelist.
 		}
 	case "javascript", "typescript":
-		cmd = exec.CommandContext(ctx, "npm", "test")
+		cmd = exec.CommandContext(ctx, "npm", "test") // #nosec G204 -- test executable is selected from a language whitelist.
 	case "python":
 		if verbose {
-			cmd = exec.CommandContext(ctx, "pytest", "-v")
+			cmd = exec.CommandContext(ctx, "pytest", "-v") // #nosec G204 -- test executable is selected from a language whitelist.
 		} else {
-			cmd = exec.CommandContext(ctx, "pytest")
+			cmd = exec.CommandContext(ctx, "pytest") // #nosec G204 -- test executable is selected from a language whitelist.
 		}
 	default:
 		return types.ToolResult{Error: fmt.Sprintf("unsupported language: %s", language), IsError: true}, nil
@@ -377,9 +377,9 @@ func analyzeTestQuality(content string) map[string]any {
 	}
 
 	return map[string]any{
-		"total_lines":     totalLines,
-		"test_functions":  testFunctions,
-		"assertions":      assertions,
-		"score":           score,
+		"total_lines":    totalLines,
+		"test_functions": testFunctions,
+		"assertions":     assertions,
+		"score":          score,
 	}
 }

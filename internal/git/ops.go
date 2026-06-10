@@ -38,13 +38,13 @@ func CreateBranch(workingDir, name string) error {
 		return fmt.Errorf("workingDir and name required")
 	}
 	// Check if branch already exists
-	cmd := exec.Command("git", "branch", "--list", name)
+	cmd := exec.Command("git", "branch", "--list", name) // #nosec G204 -- fixed git executable; branch name is passed as an argument, not through a shell.
 	cmd.Dir = workingDir
 	out, _ := cmd.CombinedOutput()
 	if strings.TrimSpace(string(out)) != "" {
 		return fmt.Errorf("branch %q already exists", name)
 	}
-	cmd = exec.Command("git", "checkout", "-b", name)
+	cmd = exec.Command("git", "checkout", "-b", name) // #nosec G204 -- fixed git executable; branch name is passed as an argument, not through a shell.
 	cmd.Dir = workingDir
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("create branch: %w\n%s", err, string(out))
@@ -128,7 +128,7 @@ func Commit(workingDir, message string) error {
 	if err := ScanStagedForSecrets(workingDir); err != nil {
 		return fmt.Errorf("safety scan failed: %w", err)
 	}
-	cmd := exec.Command("git", "commit", "-m", message)
+	cmd := exec.Command("git", "commit", "-m", message) // #nosec G204 -- fixed git executable; commit message is passed as an argument, not through a shell.
 	cmd.Dir = workingDir
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("commit: %w\n%s", err, string(out))
@@ -150,7 +150,7 @@ func Push(workingDir, remote string) error {
 	if err != nil {
 		return err
 	}
-	cmd := exec.Command("git", "push", "-u", remote, branch)
+	cmd := exec.Command("git", "push", "-u", remote, branch) // #nosec G204 -- fixed git executable; remote and branch are passed as arguments, not through a shell.
 	cmd.Dir = workingDir
 	// Inherit stderr for interactive prompts (e.g. password)
 	cmd.Stderr = os.Stderr
@@ -167,7 +167,7 @@ func Pull(workingDir, remote string) error {
 	if remote == "" {
 		remote = "origin"
 	}
-	cmd := exec.Command("git", "pull", remote)
+	cmd := exec.Command("git", "pull", remote) // #nosec G204 -- fixed git executable; remote is passed as an argument, not through a shell.
 	cmd.Dir = workingDir
 	out, err := cmd.CombinedOutput()
 	if err != nil {
@@ -238,7 +238,7 @@ func createPRWithGH(workingDir, ghPath string, opts CreatePROpts) (string, error
 	if opts.Draft {
 		args = append(args, "--draft")
 	}
-	cmd := exec.Command(ghPath, args...)
+	cmd := exec.Command(ghPath, args...) // #nosec G204 -- ghPath is resolved by caller and args are passed without a shell.
 	cmd.Dir = workingDir
 	out, err := cmd.CombinedOutput()
 	if err != nil {
@@ -318,8 +318,12 @@ func GetStatus(workingDir string) (*GitStatus, error) {
 	if err == nil {
 		parts := strings.Fields(strings.TrimSpace(string(out)))
 		if len(parts) == 2 {
-			fmt.Sscanf(parts[0], "%d", &status.Ahead)
-			fmt.Sscanf(parts[1], "%d", &status.Behind)
+			if _, err := fmt.Sscanf(parts[0], "%d", &status.Ahead); err != nil {
+				status.Ahead = 0
+			}
+			if _, err := fmt.Sscanf(parts[1], "%d", &status.Behind); err != nil {
+				status.Behind = 0
+			}
 		}
 	}
 
@@ -389,7 +393,7 @@ func GetRecentLog(workingDir string, n int) ([]CommitInfo, error) {
 		n = 20
 	}
 	// Use ASCII Unit Separator (\x1f) as delimiter to avoid conflicts with commit messages
-	cmd := exec.Command("git", "log", fmt.Sprintf("-%d", n), "--format=%H%x1f%s%x1f%an%x1f%aI")
+	cmd := exec.Command("git", "log", fmt.Sprintf("-%d", n), "--format=%H%x1f%s%x1f%an%x1f%aI") // #nosec G204 -- fixed git executable and bounded numeric argument.
 	cmd.Dir = workingDir
 	out, err := cmd.CombinedOutput()
 	if err != nil {
@@ -421,7 +425,7 @@ func SwitchBranch(workingDir, name string) error {
 	if workingDir == "" || name == "" {
 		return fmt.Errorf("workingDir and name required")
 	}
-	cmd := exec.Command("git", "checkout", name)
+	cmd := exec.Command("git", "checkout", name) // #nosec G204 -- fixed git executable; branch name is passed as an argument, not through a shell.
 	cmd.Dir = workingDir
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("switch branch: %w\n%s", err, string(out))
@@ -434,7 +438,7 @@ func DeleteBranch(workingDir, name string) error {
 	if workingDir == "" || name == "" {
 		return fmt.Errorf("workingDir and name required")
 	}
-	cmd := exec.Command("git", "branch", "-d", name)
+	cmd := exec.Command("git", "branch", "-d", name) // #nosec G204 -- fixed git executable; branch name is passed as an argument, not through a shell.
 	cmd.Dir = workingDir
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("delete branch: %w\n%s", err, string(out))
@@ -448,7 +452,7 @@ func DeleteBranch(workingDir, name string) error {
 
 // DiffStat returns git diff --stat between two revisions.
 func DiffStat(workingDir, from, to string) (string, error) {
-	cmd := exec.Command("git", "diff", from+"..."+to, "--stat")
+	cmd := exec.Command("git", "diff", from+"..."+to, "--stat") // #nosec G204 -- fixed git executable; revisions are passed as arguments, not through a shell.
 	cmd.Dir = workingDir
 	out, err := cmd.CombinedOutput()
 	if err != nil {
@@ -459,7 +463,7 @@ func DiffStat(workingDir, from, to string) (string, error) {
 
 // Log returns recent commit log.
 func Log(workingDir, from, to string, n int) (string, error) {
-	cmd := exec.Command("git", "log", from+".."+to, "--oneline", fmt.Sprintf("-%d", n))
+	cmd := exec.Command("git", "log", from+".."+to, "--oneline", fmt.Sprintf("-%d", n)) // #nosec G204 -- fixed git executable; revisions are passed as arguments, not through a shell.
 	cmd.Dir = workingDir
 	out, err := cmd.CombinedOutput()
 	if err != nil {

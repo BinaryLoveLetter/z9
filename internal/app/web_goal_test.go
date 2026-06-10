@@ -297,8 +297,9 @@ func TestHandleAbortPausesActiveGoalAndEmitsGoalUpdate(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetGoal failed: %v", err)
 	}
-	if rec.Goal.Snapshot().Status != goal.StatusPaused {
-		t.Fatalf("goal should be paused after abort, got %s", rec.Goal.Snapshot().Status)
+	g, _, _, _ := goalFromModel(rec)
+	if g.Snapshot().Status != goal.StatusPaused {
+		t.Fatalf("goal should be paused after abort, got %s", g.Snapshot().Status)
 	}
 	goalEvt := waitEventType(t, pr, "goal_update")
 	data := goalEvt["data"].(map[string]any)

@@ -15,7 +15,6 @@ type DiffView struct {
 	content  string
 	width    int
 	height   int
-	visible  bool
 }
 
 func NewDiffView() DiffView {

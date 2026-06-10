@@ -48,7 +48,7 @@ func createRestrictedPrimaryToken(config Config) (windows.Token, error) {
 	if err := windows.OpenProcessToken(windows.CurrentProcess(), access, &current); err != nil {
 		return 0, err
 	}
-	defer current.Close()
+	defer func() { _ = current.Close() }()
 
 	denyOnly, err := denyOnlySIDs(current)
 	if err != nil {
@@ -65,7 +65,7 @@ func createRestrictedPrimaryToken(config Config) (windows.Token, error) {
 		return 0, err
 	}
 	if err := setMediumIntegrity(restricted); err != nil {
-		restricted.Close()
+		_ = restricted.Close()
 		return 0, err
 	}
 	return restricted, nil
@@ -156,7 +156,7 @@ func setMediumIntegrity(token windows.Token) error {
 			Attributes: windows.SE_GROUP_INTEGRITY,
 		},
 	}
-	return windows.SetTokenInformation(token, windows.TokenIntegrityLevel, (*byte)(unsafe.Pointer(&label)), label.Size())
+	return windows.SetTokenInformation(token, windows.TokenIntegrityLevel, (*byte)(unsafe.Pointer(&label)), label.Size()) // #nosec G103 -- Windows API requires passing a pointer to TOKEN_MANDATORY_LABEL.
 }
 
 func createRestrictedToken(
@@ -184,12 +184,12 @@ func createRestrictedToken(
 		uintptr(existing),
 		uintptr(flags),
 		uintptr(len(disable)),
-		uintptr(unsafe.Pointer(disablePtr)),
+		uintptr(unsafe.Pointer(disablePtr)), // #nosec G103 -- Windows API requires pointer arrays for SID attributes.
 		uintptr(len(deletePrivileges)),
-		uintptr(unsafe.Pointer(deletePtr)),
+		uintptr(unsafe.Pointer(deletePtr)), // #nosec G103 -- Windows API requires pointer arrays for LUID attributes.
 		uintptr(len(restrict)),
-		uintptr(unsafe.Pointer(restrictPtr)),
-		uintptr(unsafe.Pointer(newToken)),
+		uintptr(unsafe.Pointer(restrictPtr)), // #nosec G103 -- Windows API requires pointer arrays for SID attributes.
+		uintptr(unsafe.Pointer(newToken)),    // #nosec G103 -- Windows API writes the restricted token handle through this pointer.
 	)
 	if r1 == 0 {
 		if err != syscall.Errno(0) {

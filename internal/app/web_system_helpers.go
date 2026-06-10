@@ -10,7 +10,7 @@ import (
 )
 
 var defaultStartEditorCommand = func(name string, args ...string) error {
-	return exec.Command(name, args...).Start()
+	return exec.Command(name, args...).Start() // #nosec G204 -- editor command is explicit local UI configuration.
 }
 
 func (s *webServer) webWorkingDir() string {
@@ -34,14 +34,14 @@ $f = New-Object System.Windows.Forms.FolderBrowserDialog
 $f.Description = '选择项目文件夹'
 $f.ShowNewFolderButton = $true
 if ($f.ShowDialog() -eq 'OK') { $f.SelectedPath }`
-		cmd := exec.Command("powershell.exe", "-NoProfile", "-Command", script)
+		cmd := exec.Command("powershell.exe", "-NoProfile", "-Command", script) // #nosec G204 -- fixed PowerShell executable and static folder-picker script.
 		out, err := cmd.Output()
 		if err != nil {
 			return "", fmt.Errorf("folder picker failed: %w", err)
 		}
 		return strings.TrimSpace(string(out)), nil
 	}
-	cmd := exec.Command("zenity", "--file-selection", "--directory", "--title=选择项目文件夹")
+	cmd := exec.Command("zenity", "--file-selection", "--directory", "--title=选择项目文件夹") // #nosec G204 -- fixed zenity executable and static folder-picker args.
 	out, err := cmd.Output()
 	if err != nil {
 		return "", fmt.Errorf("folder picker failed (install zenity): %w", err)
@@ -53,9 +53,9 @@ func runShellCmd(dir, cmd string) (string, error) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 
-	c := exec.CommandContext(ctx, "bash", "-c", cmd)
+	c := exec.CommandContext(ctx, "bash", "-c", cmd) // #nosec G204 -- explicit local shell helper for configured system commands.
 	if isWindowsShell() {
-		c = exec.CommandContext(ctx, "powershell.exe", "-Command", cmd)
+		c = exec.CommandContext(ctx, "powershell.exe", "-Command", cmd) // #nosec G204 -- explicit local shell helper for configured system commands.
 	}
 	c.Dir = dir
 	out, err := c.CombinedOutput()

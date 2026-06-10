@@ -58,7 +58,7 @@ func (db *DB) SearchMessages(query string, limit int) ([]SearchResult, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	var results []SearchResult
 	for rows.Next() {
@@ -103,12 +103,14 @@ func (db *DB) SyncToFTS(messageID, sessionID, role, content string) {
 	if db == nil || db.conn == nil {
 		return
 	}
-	db.conn.Exec(
+	if _, err := db.conn.Exec(
 		`INSERT OR REPLACE INTO messages_fts_trigram(rowid, content, session_id, role, message_id)
 		 VALUES((SELECT rowid FROM messages_fts_trigram WHERE message_id = ?), ?, ?, ?, ?)`,
 		messageID, content, sessionID, role, messageID,
-	)
-	db.conn.Exec(
+	); err != nil {
+		return
+	}
+	_, _ = db.conn.Exec(
 		`INSERT OR REPLACE INTO messages_fts(rowid, content, session_id, role, message_id)
 		 VALUES((SELECT rowid FROM messages_fts WHERE message_id = ?), ?, ?, ?, ?)`,
 		messageID, content, sessionID, role, messageID,

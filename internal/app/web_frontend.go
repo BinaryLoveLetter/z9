@@ -40,30 +40,30 @@ func (s *webServer) handleIndex(w http.ResponseWriter, r *http.Request) {
 	if path == "fallback.css" {
 		w.Header().Set("Content-Type", "text/css; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
-		io.WriteString(w, secureChatPageFallbackCSS)
+		_, _ = io.WriteString(w, secureChatPageFallbackCSS)
 		return
 	}
 	f, err := fs.Open(path)
 	if err == nil {
-		defer f.Close()
+		defer func() { _ = f.Close() }()
 		w.Header().Set("Content-Type", webContentType(path))
 		w.Header().Set("Cache-Control", "public, max-age=3600")
-		io.Copy(w, f)
+		_, _ = io.Copy(w, f)
 		return
 	}
 	if !strings.HasPrefix(r.URL.Path, "/api/") {
 		f, err := fs.Open("index.html")
 		if err == nil {
-			defer f.Close()
+			defer func() { _ = f.Close() }()
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
-			io.Copy(w, f)
+			_, _ = io.Copy(w, f)
 			return
 		}
 	}
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Content-Security-Policy", webContentSecurityPolicy)
-	io.WriteString(w, secureChatPageFallback)
+	_, _ = io.WriteString(w, secureChatPageFallback)
 }
 
 func webContentType(path string) string {

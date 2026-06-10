@@ -22,9 +22,9 @@ type ReviewReport struct {
 
 // FileReview 文件审查结果
 type FileReview struct {
-	Path     string         `json:"path"`
-	Issues   []ReviewIssue  `json:"issues"`
-	LintResult []LintResult `json:"lint_result,omitempty"`
+	Path       string        `json:"path"`
+	Issues     []ReviewIssue `json:"issues"`
+	LintResult []LintResult  `json:"lint_result,omitempty"`
 }
 
 // ReviewIssue 审查问题
@@ -142,15 +142,15 @@ func (g *ReviewReportGenerator) generateSummary(files []FileReview) ReviewSummar
 func (g *ReviewReportGenerator) FormatReport(report *ReviewReport) string {
 	var sb strings.Builder
 
-	sb.WriteString(fmt.Sprintf("审查报告 #%s\n", report.ID))
-	sb.WriteString(fmt.Sprintf("时间: %s\n\n", report.Timestamp.Format("2006-01-02 15:04:05")))
+	fmt.Fprintf(&sb, "审查报告 #%s\n", report.ID)
+	fmt.Fprintf(&sb, "时间: %s\n\n", report.Timestamp.Format("2006-01-02 15:04:05"))
 
 	sb.WriteString("摘要:\n")
-	sb.WriteString(fmt.Sprintf("  文件数: %d\n", report.Summary.TotalFiles))
-	sb.WriteString(fmt.Sprintf("  问题数: %d\n", report.Summary.TotalIssues))
-	sb.WriteString(fmt.Sprintf("  错误: %d\n", report.Summary.Errors))
-	sb.WriteString(fmt.Sprintf("  警告: %d\n", report.Summary.Warnings))
-	sb.WriteString(fmt.Sprintf("  信息: %d\n\n", report.Summary.Infos))
+	fmt.Fprintf(&sb, "  文件数: %d\n", report.Summary.TotalFiles)
+	fmt.Fprintf(&sb, "  问题数: %d\n", report.Summary.TotalIssues)
+	fmt.Fprintf(&sb, "  错误: %d\n", report.Summary.Errors)
+	fmt.Fprintf(&sb, "  警告: %d\n", report.Summary.Warnings)
+	fmt.Fprintf(&sb, "  信息: %d\n\n", report.Summary.Infos)
 
 	sb.WriteString("详细结果:\n")
 	for _, file := range report.Files {

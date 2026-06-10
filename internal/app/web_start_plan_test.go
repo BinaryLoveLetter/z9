@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"github.com/alaric-ai/alaric/internal/commands"
 	"github.com/alaric-ai/alaric/internal/config"
 	"github.com/alaric-ai/alaric/internal/db"
@@ -19,7 +20,7 @@ func TestPlanWebStart_ClearCommandIsLocal(t *testing.T) {
 	}}
 	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
 
-	plan := srv.planWebStart("session-1", &webSession{}, webStartRequest{Message: "/clear"})
+	plan := srv.planWebStart(context.Background(), "session-1", &webSession{}, webStartRequest{Message: "/clear"})
 	if plan.runHarness {
 		t.Fatal("/clear should not invoke harness")
 	}
@@ -42,7 +43,7 @@ func TestPlanWebStart_PromptCommandContinuesToHarness(t *testing.T) {
 	}}
 	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
 
-	plan := srv.planWebStart("session-1", &webSession{}, webStartRequest{Message: "/review"})
+	plan := srv.planWebStart(context.Background(), "session-1", &webSession{}, webStartRequest{Message: "/review"})
 	if !plan.runHarness {
 		t.Fatal("/review should continue to harness with generated prompt")
 	}
@@ -74,7 +75,7 @@ func TestPlanWebStart_GoalCommandContinuesToHarness(t *testing.T) {
 	}}
 	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
 
-	plan := srv.planWebStart("session-1", &webSession{}, webStartRequest{Message: "/goal fix tests"})
+	plan := srv.planWebStart(context.Background(), "session-1", &webSession{}, webStartRequest{Message: "/goal fix tests"})
 	if !plan.runHarness {
 		t.Fatal("/goal should continue to harness with generated prompt")
 	}
@@ -124,7 +125,7 @@ func TestPlanWebStart_UsesRegressionPreflightForStabilityTasks(t *testing.T) {
 	}}
 	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
 
-	plan := srv.planWebStart("session-1", &webSession{}, webStartRequest{Message: "跑一下性能和架构稳定性综合回归"})
+	plan := srv.planWebStart(context.Background(), "session-1", &webSession{}, webStartRequest{Message: "跑一下性能和架构稳定性综合回归"})
 	intent, ok := plan.metadata["task_intent"].(map[string]any)
 	if !ok {
 		t.Fatalf("task_intent metadata missing: %#v", plan.metadata)
@@ -158,7 +159,7 @@ func TestPlanWebStart_AttachesTaskIntentMetadata(t *testing.T) {
 	}}
 	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
 
-	plan := srv.planWebStart("session-1", &webSession{}, webStartRequest{Message: "帮我修复登录页并测试"})
+	plan := srv.planWebStart(context.Background(), "session-1", &webSession{}, webStartRequest{Message: "帮我修复登录页并测试"})
 	intent, ok := plan.metadata["task_intent"].(map[string]any)
 	if !ok {
 		t.Fatalf("task_intent metadata missing: %#v", plan.metadata)
@@ -179,7 +180,7 @@ func TestPlanWebStart_InjectsExecutionLoopForChangeTasks(t *testing.T) {
 	}}
 	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
 
-	plan := srv.planWebStart("session-1", &webSession{}, webStartRequest{Message: "帮我修复登录页并测试"})
+	plan := srv.planWebStart(context.Background(), "session-1", &webSession{}, webStartRequest{Message: "帮我修复登录页并测试"})
 	if !plan.runHarness {
 		t.Fatal("change task should run harness")
 	}
@@ -244,7 +245,7 @@ func TestPlanWebStart_InjectsProjectStatusForExecutionLoopTasks(t *testing.T) {
 	}}
 	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
 
-	plan := srv.planWebStart("session-1", &webSession{}, webStartRequest{Message: "bug debug"})
+	plan := srv.planWebStart(context.Background(), "session-1", &webSession{}, webStartRequest{Message: "bug debug"})
 	if len(plan.messages) < 3 {
 		t.Fatalf("expected project status, execution loop, and user message, got %d", len(plan.messages))
 	}
@@ -314,7 +315,7 @@ func TestPlanWebStart_InjectsProjectMemoryForExecutionLoopTasks(t *testing.T) {
 	srv.settings.mu.Unlock()
 	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
 
-	plan := srv.planWebStart("session-1", &webSession{}, webStartRequest{Message: "bug debug"})
+	plan := srv.planWebStart(context.Background(), "session-1", &webSession{}, webStartRequest{Message: "bug debug"})
 	if len(plan.messages) < 3 {
 		t.Fatalf("expected project status, execution loop, and user message, got %d", len(plan.messages))
 	}
@@ -400,7 +401,7 @@ func TestPlanWebStart_InjectsRecentRunFailureContext(t *testing.T) {
 	}}
 	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
 
-	plan := srv.planWebStart(session.ID, &webSession{}, webStartRequest{Message: "继续修复失败验证"})
+	plan := srv.planWebStart(context.Background(), session.ID, &webSession{}, webStartRequest{Message: "继续修复失败验证"})
 	if len(plan.messages) < 3 {
 		t.Fatalf("expected project status, execution loop, and user message, got %d", len(plan.messages))
 	}
@@ -447,7 +448,7 @@ func TestPlanWebStart_ProjectMemoryRequiresSetting(t *testing.T) {
 	}, settings: defaultSettings()}
 	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
 
-	plan := srv.planWebStart("session-1", &webSession{}, webStartRequest{Message: "bug debug"})
+	plan := srv.planWebStart(context.Background(), "session-1", &webSession{}, webStartRequest{Message: "bug debug"})
 	statusText := textFromMessage(plan.messages[1])
 	if !strings.Contains(statusText, "- Project memory:") {
 		t.Fatalf("project memory should be enabled by default: %q", statusText)
@@ -456,7 +457,7 @@ func TestPlanWebStart_ProjectMemoryRequiresSetting(t *testing.T) {
 	srv.settings.mu.Lock()
 	srv.settings.MemoryEnabled = false
 	srv.settings.mu.Unlock()
-	plan = srv.planWebStart("session-1", &webSession{}, webStartRequest{Message: "bug debug"})
+	plan = srv.planWebStart(context.Background(), "session-1", &webSession{}, webStartRequest{Message: "bug debug"})
 	statusText = textFromMessage(plan.messages[1])
 	if strings.Contains(statusText, "- Project memory:") {
 		t.Fatalf("project memory should be disabled when turned off: %q", statusText)
@@ -465,7 +466,7 @@ func TestPlanWebStart_ProjectMemoryRequiresSetting(t *testing.T) {
 	srv.settings.mu.Lock()
 	srv.settings.MemoryEnabled = true
 	srv.settings.mu.Unlock()
-	plan = srv.planWebStart("session-1", &webSession{}, webStartRequest{Message: "bug debug"})
+	plan = srv.planWebStart(context.Background(), "session-1", &webSession{}, webStartRequest{Message: "bug debug"})
 	statusText = textFromMessage(plan.messages[1])
 	if !strings.Contains(statusText, "preferences: style=keep concise") {
 		t.Fatalf("project memory should appear when enabled: %q", statusText)
@@ -497,7 +498,7 @@ func TestPlanWebStart_ProjectMemoryUsesExplicitGroupPrefix(t *testing.T) {
 	srv.settings.mu.Unlock()
 	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
 
-	plan := srv.planWebStart("session-1", &webSession{}, webStartRequest{Message: "bug debug"})
+	plan := srv.planWebStart(context.Background(), "session-1", &webSession{}, webStartRequest{Message: "bug debug"})
 	statusText := textFromMessage(plan.messages[1])
 	for _, want := range []string{
 		"workflows: release=run release checklist",
@@ -517,7 +518,7 @@ func TestPlanWebStart_DoesNotInjectExecutionLoopForQuestions(t *testing.T) {
 	}}
 	srv.app.CommandRegistry.RegisterAll(commands.BuiltinCommands(srv.app.CommandServices))
 
-	plan := srv.planWebStart("session-1", &webSession{}, webStartRequest{Message: "Go channel 是什么?"})
+	plan := srv.planWebStart(context.Background(), "session-1", &webSession{}, webStartRequest{Message: "Go channel 是什么?"})
 	if !plan.runHarness {
 		t.Fatal("question should still run harness")
 	}

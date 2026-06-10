@@ -187,7 +187,7 @@ func currentGitHubPRForWrite(workingDir string) (githubPRWriteView, error) {
 		return githubPRWriteView{}, fmt.Errorf("GitHub CLI returned an unreadable PR response")
 	}
 	if view.Number <= 0 {
-		return githubPRWriteView{}, fmt.Errorf("No pull request was found for the current branch.")
+		return githubPRWriteView{}, fmt.Errorf("no pull request was found for the current branch")
 	}
 	return view, nil
 }

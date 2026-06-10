@@ -75,7 +75,7 @@ func (db *DB) ListAgentThreads(sessionID string) ([]types.AgentThread, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var threads []types.AgentThread
 	for rows.Next() {
 		t, err := scanAgentThread(rows)

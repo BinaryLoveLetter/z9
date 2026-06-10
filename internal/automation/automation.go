@@ -46,7 +46,9 @@ func NewStore(dataDir string) (*Store, error) {
 	}
 	p := filepath.Join(dataDir, "automations.json")
 	if _, err := os.Stat(p); os.IsNotExist(err) {
-		os.WriteFile(p, []byte("[]"), 0644)
+		if err := os.WriteFile(p, []byte("[]"), 0600); err != nil {
+			return nil, fmt.Errorf("init automations file: %w", err)
+		}
 	}
 	return &Store{path: p}, nil
 }
@@ -77,7 +79,7 @@ func (s *Store) Save(items []Automation) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(s.path, data, 0644)
+	return os.WriteFile(s.path, data, 0600)
 }
 
 // Upsert adds or updates an automation.

@@ -2,6 +2,7 @@ package app
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -415,7 +416,7 @@ func TestPlanWebStartAttachesCapabilityPlan(t *testing.T) {
 	dir := t.TempDir()
 	srv := &webServer{app: &App{Config: &config.Config{WorkingDir: dir}}, cfg: &config.Config{WorkingDir: dir}}
 
-	plan := srv.planWebStart("session-1", &webSession{}, webStartRequest{Message: "请修复登录 bug 并测试"})
+	plan := srv.planWebStart(context.Background(), "session-1", &webSession{}, webStartRequest{Message: "请修复登录 bug 并测试"})
 	capability, ok := plan.metadata["capability_plan"].(webCapabilityPlan)
 	if !ok {
 		t.Fatalf("capability_plan metadata missing: %#v", plan.metadata)

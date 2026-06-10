@@ -23,12 +23,12 @@ func (h *configHandler) Handle(ctx context.Context, args []string, sessionCtx Co
 	if len(args) == 0 {
 		var sb strings.Builder
 		sb.WriteString("📋 当前配置:\n\n")
-		sb.WriteString(fmt.Sprintf("  模型:        %s\n", h.svc.DefaultModel))
-		sb.WriteString(fmt.Sprintf("  Provider:    %s\n", h.svc.DefaultProvider))
-		sb.WriteString(fmt.Sprintf("  权限模式:    %s\n", h.svc.PermissionMode))
-		sb.WriteString(fmt.Sprintf("  沙箱层级:    %s\n", h.svc.SandboxLevel))
-		sb.WriteString(fmt.Sprintf("  最大轮次:    %d\n", h.svc.MaxTurns))
-		sb.WriteString(fmt.Sprintf("  工作目录:    %s\n", h.svc.WorkingDir))
+		fmt.Fprintf(&sb, "  模型:        %s\n", h.svc.DefaultModel)
+		fmt.Fprintf(&sb, "  Provider:    %s\n", h.svc.DefaultProvider)
+		fmt.Fprintf(&sb, "  权限模式:    %s\n", h.svc.PermissionMode)
+		fmt.Fprintf(&sb, "  沙箱层级:    %s\n", h.svc.SandboxLevel)
+		fmt.Fprintf(&sb, "  最大轮次:    %d\n", h.svc.MaxTurns)
+		fmt.Fprintf(&sb, "  工作目录:    %s\n", h.svc.WorkingDir)
 		sb.WriteString("\n使用 /config <key> <value> 修改配置\n")
 		sb.WriteString("可用的 key: model, provider, permission_mode\n")
 		return CommandResult{Content: sb.String(), Action: ActionContinue}, nil

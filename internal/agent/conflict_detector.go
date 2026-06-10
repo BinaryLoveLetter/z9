@@ -20,18 +20,18 @@ const (
 
 // FileConflict represents a conflict between two tasks on a specific file.
 type FileConflict struct {
-	File      string       `json:"file"`
-	TaskIDs   []string     `json:"task_ids"`   // Tasks involved in the conflict
+	File         string       `json:"file"`
+	TaskIDs      []string     `json:"task_ids"` // Tasks involved in the conflict
 	ConflictType ConflictType `json:"conflict_type"`
-	Severity  string       `json:"severity"`   // low, medium, high
+	Severity     string       `json:"severity"` // low, medium, high
 }
 
 // ConflictDetectionResult contains all detected conflicts.
 type ConflictDetectionResult struct {
-	Conflicts    []FileConflict `json:"conflicts"`
-	HasConflicts bool           `json:"has_conflicts"`
-	TotalFiles   int            `json:"total_files"`
-	ConflictedFiles int         `json:"conflicted_files"`
+	Conflicts       []FileConflict `json:"conflicts"`
+	HasConflicts    bool           `json:"has_conflicts"`
+	TotalFiles      int            `json:"total_files"`
+	ConflictedFiles int            `json:"conflicted_files"`
 }
 
 // ConflictDetector detects file conflicts between tasks.
@@ -150,13 +150,13 @@ func (d *ConflictDetector) String(result *ConflictDetectionResult) string {
 	}
 
 	var sb strings.Builder
-	sb.WriteString(fmt.Sprintf("Conflicts detected: %d files affected\n\n", result.ConflictedFiles))
+	fmt.Fprintf(&sb, "Conflicts detected: %d files affected\n\n", result.ConflictedFiles)
 
 	for _, conflict := range result.Conflicts {
-		sb.WriteString(fmt.Sprintf("File: %s\n", conflict.File))
-		sb.WriteString(fmt.Sprintf("  Type: %s\n", conflict.ConflictType))
-		sb.WriteString(fmt.Sprintf("  Severity: %s\n", conflict.Severity))
-		sb.WriteString(fmt.Sprintf("  Tasks: %s\n", strings.Join(conflict.TaskIDs, ", ")))
+		fmt.Fprintf(&sb, "File: %s\n", conflict.File)
+		fmt.Fprintf(&sb, "  Type: %s\n", conflict.ConflictType)
+		fmt.Fprintf(&sb, "  Severity: %s\n", conflict.Severity)
+		fmt.Fprintf(&sb, "  Tasks: %s\n", strings.Join(conflict.TaskIDs, ", "))
 		sb.WriteString("\n")
 	}
 

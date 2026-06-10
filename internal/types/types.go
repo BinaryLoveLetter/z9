@@ -50,11 +50,11 @@ type ContentType string
 
 const (
 	ContentText       ContentType = "text"
-	ContentThinking               = "thinking"
-	ContentImage                  = "image"
-	ContentToolCall               = "tool_call"
-	ContentToolResult             = "tool_result"
-	ContentFinish                 = "finish"
+	ContentThinking   ContentType = "thinking"
+	ContentImage      ContentType = "image"
+	ContentToolCall   ContentType = "tool_call"
+	ContentToolResult ContentType = "tool_result"
+	ContentFinish     ContentType = "finish"
 )
 
 // TextContent 文本内容

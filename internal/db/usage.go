@@ -39,7 +39,9 @@ func (db *DB) GetSessionCost(sessionID string) float64 {
 		return 0
 	}
 	var cost float64
-	db.conn.QueryRow(`SELECT COALESCE(SUM(cost), 0) FROM usage_logs WHERE session_id = ?`, sessionID).Scan(&cost)
+	if err := db.conn.QueryRow(`SELECT COALESCE(SUM(cost), 0) FROM usage_logs WHERE session_id = ?`, sessionID).Scan(&cost); err != nil {
+		return 0
+	}
 	return cost
 }
 
@@ -52,8 +54,12 @@ func (db *DB) GetCostSummary() (today, month float64) {
 	todayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location()).Unix()
 	monthStart := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, now.Location()).Unix()
 
-	db.conn.QueryRow(`SELECT COALESCE(SUM(cost), 0) FROM usage_logs WHERE created_at >= ?`, todayStart).Scan(&today)
-	db.conn.QueryRow(`SELECT COALESCE(SUM(cost), 0) FROM usage_logs WHERE created_at >= ?`, monthStart).Scan(&month)
+	if err := db.conn.QueryRow(`SELECT COALESCE(SUM(cost), 0) FROM usage_logs WHERE created_at >= ?`, todayStart).Scan(&today); err != nil {
+		today = 0
+	}
+	if err := db.conn.QueryRow(`SELECT COALESCE(SUM(cost), 0) FROM usage_logs WHERE created_at >= ?`, monthStart).Scan(&month); err != nil {
+		month = 0
+	}
 	return
 }
 
@@ -109,7 +115,7 @@ func (db *DB) queryUsageCostByModel(monthStart int64) map[string]float64 {
 	if err != nil {
 		return nil
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	out := make(map[string]float64)
 	for rows.Next() {

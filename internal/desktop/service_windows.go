@@ -240,7 +240,7 @@ func windowText(hwnd windows.Handle) string {
 		return ""
 	}
 	buf := make([]uint16, length+1)
-	ret, _, _ := procGetWindowTextW.Call(uintptr(hwnd), uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf)))
+	ret, _, _ := procGetWindowTextW.Call(uintptr(hwnd), uintptr(unsafe.Pointer(&buf[0])), uintptr(len(buf))) // #nosec G103 -- Windows API requires a UTF-16 buffer pointer.
 	if ret == 0 {
 		return ""
 	}
@@ -249,7 +249,7 @@ func windowText(hwnd windows.Handle) string {
 
 func windowRect(hwnd windows.Handle) (Rect, bool) {
 	var r winRect
-	ret, _, _ := procGetWindowRect.Call(uintptr(hwnd), uintptr(unsafe.Pointer(&r)))
+	ret, _, _ := procGetWindowRect.Call(uintptr(hwnd), uintptr(unsafe.Pointer(&r))) // #nosec G103 -- Windows API writes RECT through this pointer.
 	if ret == 0 {
 		return Rect{}, false
 	}
@@ -264,9 +264,9 @@ func processPath(pid uint32) string {
 	if err != nil {
 		return ""
 	}
-	defer windows.CloseHandle(handle)
+	defer func() { _ = windows.CloseHandle(handle) }()
 	buf := make([]uint16, windows.MAX_PATH)
-	size := uint32(len(buf))
+	size := uint32Saturating(len(buf))
 	if err := windows.QueryFullProcessImageName(handle, 0, &buf[0], &size); err != nil || size == 0 {
 		return ""
 	}
@@ -283,22 +283,22 @@ func captureRect(rect Rect) ([]byte, int, int, error) {
 	if screenDC == 0 {
 		return nil, 0, 0, fmt.Errorf("GetDC failed")
 	}
-	defer procReleaseDC.Call(desktop, screenDC)
+	defer func() { _, _, _ = procReleaseDC.Call(desktop, screenDC) }()
 
 	memDC, _, _ := procCreateCompatibleDC.Call(screenDC)
 	if memDC == 0 {
 		return nil, 0, 0, fmt.Errorf("CreateCompatibleDC failed")
 	}
-	defer procDeleteDC.Call(memDC)
+	defer func() { _, _, _ = procDeleteDC.Call(memDC) }()
 
 	bitmap, _, _ := procCreateCompatBitmap.Call(screenDC, uintptr(width), uintptr(height))
 	if bitmap == 0 {
 		return nil, 0, 0, fmt.Errorf("CreateCompatibleBitmap failed")
 	}
-	defer procDeleteObject.Call(bitmap)
+	defer func() { _, _, _ = procDeleteObject.Call(bitmap) }()
 
 	old, _, _ := procSelectObject.Call(memDC, bitmap)
-	defer procSelectObject.Call(memDC, old)
+	defer func() { _, _, _ = procSelectObject.Call(memDC, old) }()
 
 	ret, _, _ := procBitBlt.Call(memDC, 0, 0, uintptr(width), uintptr(height), screenDC, uintptr(rect.Left), uintptr(rect.Top), srccopy)
 	if ret == 0 {
@@ -308,12 +308,12 @@ func captureRect(rect Rect) ([]byte, int, int, error) {
 	pixels := make([]byte, width*height*4)
 	info := bitmapInfo{}
 	info.Header.Size = uint32(unsafe.Sizeof(info.Header))
-	info.Header.Width = int32(width)
-	info.Header.Height = -int32(height)
+	info.Header.Width = int32Saturating(width)
+	info.Header.Height = -int32Saturating(height)
 	info.Header.Planes = 1
 	info.Header.BitCount = 32
 	info.Header.Compression = biRGB
-	ret, _, _ = procGetDIBits.Call(memDC, bitmap, 0, uintptr(height), uintptr(unsafe.Pointer(&pixels[0])), uintptr(unsafe.Pointer(&info)), dibRGBColors)
+	ret, _, _ = procGetDIBits.Call(memDC, bitmap, 0, uintptr(height), uintptr(unsafe.Pointer(&pixels[0])), uintptr(unsafe.Pointer(&info)), dibRGBColors) // #nosec G103 -- Windows API fills pixel and bitmap info buffers through pointers.
 	if ret == 0 {
 		return nil, 0, 0, fmt.Errorf("GetDIBits failed")
 	}
@@ -366,4 +366,23 @@ func parseWindowHandle(value string) (windows.Handle, error) {
 
 func formatWindowHandle(hwnd windows.Handle) string {
 	return fmt.Sprintf("0x%X", uintptr(hwnd))
+}
+
+func uint32Saturating(n int) uint32 {
+	if n <= 0 {
+		return 0
+	}
+	const maxUint32 = int64(^uint32(0))
+	if int64(n) > maxUint32 {
+		return ^uint32(0)
+	}
+	return uint32(n)
+}
+
+func int32Saturating(n int) int32 {
+	const maxInt32 = int64(1<<31 - 1)
+	if int64(n) > maxInt32 {
+		return 1<<31 - 1
+	}
+	return int32(int64(n)) // #nosec G115 -- n is clamped to int32 range above.
 }

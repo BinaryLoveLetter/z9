@@ -100,7 +100,7 @@ const (
 	TransitionContinue            Transition = "continue"
 	TransitionComplete            Transition = "complete"
 	TransitionAborted             Transition = "aborted"
-	TransitionTokenBudgetExceeded Transition = "token_budget_exceeded"
+	TransitionTokenBudgetExceeded Transition = "token_budget_exceeded" // #nosec G101 -- token here means model token budget, not a credential.
 	TransitionMaxTurns            Transition = "max_turns"
 	TransitionError               Transition = "error"
 )

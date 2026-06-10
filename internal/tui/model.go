@@ -196,7 +196,7 @@ func (m *Model) SetCommands(registry *commands.Registry, services *commands.Serv
 		}
 		m.services.OnCompact = func() error {
 			if m.harness == nil {
-				return fmt.Errorf("Harness 未初始化")
+				return fmt.Errorf("harness 未初始化")
 			}
 			return m.harness.Compact(context.Background())
 		}

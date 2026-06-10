@@ -112,7 +112,7 @@ func (m *Manager) RefreshFile(ctx context.Context, filePath string) error {
 	if !ok {
 		return nil
 	}
-	content, err := os.ReadFile(absPath)
+	content, err := os.ReadFile(absPath) // #nosec G304 -- absPath is constrained by resolvePath before reading.
 	if err != nil {
 		m.recordRefreshError(err)
 		return err

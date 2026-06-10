@@ -594,7 +594,7 @@ func TestNewTestHandlerLiveHTTPSmoke(t *testing.T) {
 		DB:     database,
 		Config: &config.Config{WorkingDir: workingDir},
 	}
-	server := httptest.NewServer(NewTestHandler(srv, srv.Config))
+	server := httptest.NewServer(NewTestHandler(t.Context(), srv, srv.Config))
 	defer server.Close()
 
 	pingResp, err := http.Get(server.URL + "/ping")
@@ -677,7 +677,7 @@ func TestNewTestHandlerLiveHTTPSmokeUsesAuthCookie(t *testing.T) {
 		DB:     database,
 		Config: &config.Config{WorkingDir: workingDir},
 	}
-	server := httptest.NewServer(NewTestHandler(srv, srv.Config))
+	server := httptest.NewServer(NewTestHandler(t.Context(), srv, srv.Config))
 	defer server.Close()
 	client := server.Client()
 

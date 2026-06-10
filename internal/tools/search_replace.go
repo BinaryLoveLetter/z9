@@ -44,7 +44,7 @@ func (t *SearchReplaceTool) Execute(ctx context.Context, input map[string]any, t
 	}
 
 	// Read file
-	content, err := os.ReadFile(fullPath)
+	content, err := os.ReadFile(fullPath) // #nosec G304 -- fullPath is constrained by resolveSafePath.
 	if err != nil {
 		return types.ToolResult{Error: fmt.Sprintf("failed to read file: %v", err), IsError: true}, nil
 	}
@@ -58,7 +58,7 @@ func (t *SearchReplaceTool) Execute(ctx context.Context, input map[string]any, t
 	newContent := strings.Replace(string(content), oldText, newText, 1)
 
 	// Write back
-	if err := os.WriteFile(fullPath, []byte(newContent), 0644); err != nil {
+	if err := os.WriteFile(fullPath, []byte(newContent), 0600); err != nil { // #nosec G703 -- fullPath is constrained by resolveSafePath.
 		return types.ToolResult{Error: fmt.Sprintf("failed to write file: %v", err), IsError: true}, nil
 	}
 

@@ -115,7 +115,7 @@ func generateGoCode(description string, codeType string, context string) string 
 	case "test":
 		sb.WriteString("package main\n\n")
 		sb.WriteString("import \"testing\"\n\n")
-		sb.WriteString(fmt.Sprintf("func TestGenerated(t *testing.T) {\n"))
+		sb.WriteString("func TestGenerated(t *testing.T) {\n")
 		sb.WriteString("\t// TODO: Add test cases\n")
 		sb.WriteString("}\n")
 	default:
@@ -179,7 +179,7 @@ func generatePythonCode(description string, codeType string, context string) str
 	case "test":
 		sb.WriteString("import unittest\n\n")
 		sb.WriteString("class TestGenerated(unittest.TestCase):\n")
-		sb.WriteString(fmt.Sprintf("    def test_generated(self):\n"))
+		sb.WriteString("    def test_generated(self):\n")
 		sb.WriteString("        # TODO: Add test cases\n")
 		sb.WriteString("        pass\n")
 	default:

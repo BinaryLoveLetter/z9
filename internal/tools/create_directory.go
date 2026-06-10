@@ -37,7 +37,7 @@ func (t *CreateDirectoryTool) Execute(ctx context.Context, input map[string]any,
 	}
 
 	// Create directory
-	if err := os.MkdirAll(fullPath, 0755); err != nil {
+	if err := os.MkdirAll(fullPath, 0750); err != nil {
 		return types.ToolResult{Error: fmt.Sprintf("failed to create directory: %v", err), IsError: true}, nil
 	}
 

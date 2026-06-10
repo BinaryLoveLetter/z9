@@ -265,7 +265,14 @@ func releaseSmokeCookies(r *http.Request) []*http.Cookie {
 	if err != nil {
 		return nil
 	}
-	return []*http.Cookie{{Name: cookie.Name, Value: cookie.Value}}
+	return []*http.Cookie{{ // #nosec G124 -- copied only for local release smoke requests; attributes are set below.
+		Name:     cookie.Name,
+		Value:    cookie.Value,
+		Path:     "/api",
+		HttpOnly: true,
+		SameSite: http.SameSiteStrictMode,
+		Secure:   shouldSetSecureCookie(r),
+	}}
 }
 
 func unknownReleaseCheckIDs(defs []release.Definition, ids []string) []string {

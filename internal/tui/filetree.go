@@ -20,7 +20,6 @@ type FileTreeModel struct {
 	entries  []fileEntry
 	width    int
 	height   int
-	visible  bool
 	selected string
 }
 
@@ -32,7 +31,7 @@ type fileEntry struct {
 }
 
 func (f fileEntry) Title() string {
-	prefix := "  "
+	var prefix string
 	if f.isDir {
 		prefix = "📁 "
 	} else {
@@ -164,7 +163,7 @@ func readDir(root string, depth int) []list.Item {
 // FilterDirFiles filters entries to only Go source files.
 func FilterDirFiles(root string) []string {
 	var files []string
-	filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
+	_ = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return nil
 		}

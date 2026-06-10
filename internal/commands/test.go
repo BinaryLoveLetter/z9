@@ -16,9 +16,9 @@ func (h *testHandler) Handle(ctx context.Context, args []string, sessionCtx Comm
 	if len(args) > 0 {
 		pkg = args[0]
 	}
-	output := runGitCmd(workingDir, "test", pkg)
+
 	// go test uses "go" not "git", so use custom exec
-	output = runCmd(workingDir, "go", "test", pkg)
+	output, runErr := runCmd(workingDir, "go", "test", pkg)
 
 	if strings.TrimSpace(output) == "" {
 		return CommandResult{Content: "No test output (tests may have been skipped or package has no tests).", Action: ActionContinue}, nil
@@ -34,7 +34,9 @@ func (h *testHandler) Handle(ctx context.Context, args []string, sessionCtx Comm
 	}
 
 	result := fmt.Sprintf("Test: go test %s\n\n%s\n\nResult: ", pkg, lastLine)
-	if hasFail {
+	if runErr != nil && !hasFail {
+		result += "ERROR - " + runErr.Error()
+	} else if hasFail {
 		result += "FAIL - some tests failed. Use the TDD loop to auto-fix."
 	} else if hasPass {
 		result += "PASS - all tests passed."
@@ -46,13 +48,13 @@ func (h *testHandler) Handle(ctx context.Context, args []string, sessionCtx Comm
 }
 
 // runCmd runs a command in the working directory, returns stdout.
-func runCmd(workingDir string, name string, args ...string) string {
+func runCmd(workingDir string, name string, args ...string) (string, error) {
 	// reuse exec approach from runGitCmd but for arbitrary commands
-	cmd := exec.Command(name, args...)
+	cmd := exec.Command(name, args...) // #nosec G204 -- command is intentionally user-selected test runner and passed without a shell.
 	cmd.Dir = workingDir
 	var stdout strings.Builder
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stdout
-	cmd.Run()
-	return stdout.String()
+	err := cmd.Run()
+	return stdout.String(), err
 }

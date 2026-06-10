@@ -42,11 +42,11 @@ func (t *FormatCodeTool) Execute(ctx context.Context, input map[string]any, tool
 	var cmd *exec.Cmd
 	switch language {
 	case "go":
-		cmd = exec.CommandContext(ctx, "gofmt", "-w", filePath)
+		cmd = exec.CommandContext(ctx, "gofmt", "-w", filePath) // #nosec G204 -- formatter executable is fixed by whitelisted language.
 	case "typescript", "javascript":
-		cmd = exec.CommandContext(ctx, "prettier", "--write", filePath)
+		cmd = exec.CommandContext(ctx, "prettier", "--write", filePath) // #nosec G204 -- formatter executable is fixed by whitelisted language.
 	case "python":
-		cmd = exec.CommandContext(ctx, "black", filePath)
+		cmd = exec.CommandContext(ctx, "black", filePath) // #nosec G204 -- formatter executable is fixed by whitelisted language.
 	default:
 		return types.ToolResult{Error: fmt.Sprintf("unsupported language: %s", language), IsError: true}, nil
 	}

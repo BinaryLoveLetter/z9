@@ -235,9 +235,10 @@ func newBenchmarkSessionEventsServer(tb testing.TB) (*webServer, string) {
 	}
 	for i := 0; i < 160; i++ {
 		eventType := types.SessionEventTaskRun
-		if i%3 == 1 {
+		switch i % 3 {
+		case 1:
 			eventType = types.SessionEventRunArtifact
-		} else if i%3 == 2 {
+		case 2:
 			eventType = types.SessionEventRunReport
 		}
 		if _, err := database.AppendSessionEvent(&types.SessionEvent{

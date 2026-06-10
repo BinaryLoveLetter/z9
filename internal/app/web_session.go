@@ -68,7 +68,7 @@ func (s *webServer) handleSessions(w http.ResponseWriter, r *http.Request) {
 			return true
 		}
 		ws.mu.Lock()
-		count := int32(len(ws.messages))
+		count := int32Saturating(len(ws.messages))
 		ws.mu.Unlock()
 		id, _ := key.(string)
 		list = append(list, sessInfo{ID: id, Title: id, Count: count})
@@ -202,7 +202,7 @@ func (s *webServer) handleSessionEvents(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	if cached, ok := s.cachedSessionEventsResponse(sessionID, after, limit); ok {
-		w.Write(cached)
+		_, _ = w.Write(cached)
 		return
 	}
 	events, err := s.app.DB.ReadEventsFrom(sessionID, after, limit)
@@ -231,17 +231,17 @@ func (s *webServer) handleSessionEvents(w http.ResponseWriter, r *http.Request) 
 	}
 	body := buf.Bytes()
 	s.storeSessionEventsResponse(sessionID, after, limit, body)
-	w.Write(body)
+	_, _ = w.Write(body)
 }
 
 const webSessionEventsCacheTTL = time.Second
 
 type webSessionEventsCacheEntry struct {
 	SessionID string
-	After    int64
-	Limit    int
+	After     int64
+	Limit     int
 	ExpiresAt int64
-	Body     []byte
+	Body      []byte
 }
 
 func (s *webServer) cachedSessionEventsResponse(sessionID string, after int64, limit int) ([]byte, bool) {
@@ -270,10 +270,10 @@ func (s *webServer) storeSessionEventsResponse(sessionID string, after int64, li
 	defer s.sessionEventsMu.Unlock()
 	s.sessionEventsCache = webSessionEventsCacheEntry{
 		SessionID: sessionID,
-		After:    after,
-		Limit:    limit,
+		After:     after,
+		Limit:     limit,
 		ExpiresAt: time.Now().Add(webSessionEventsCacheTTL).UnixNano(),
-		Body:     cached,
+		Body:      cached,
 	}
 }
 
@@ -357,7 +357,16 @@ func (s *webServer) handleSession(w http.ResponseWriter, r *http.Request) {
 	ws.mu.Lock()
 	messages := append([]types.Message(nil), ws.messages...)
 	ws.mu.Unlock()
-	webJSON(w, http.StatusOK, resp{ID: id, Title: id, Count: int32(len(messages)), Messages: webMessageInfos(messages)})
+	webJSON(w, http.StatusOK, resp{ID: id, Title: id, Count: int32Saturating(len(messages)), Messages: webMessageInfos(messages)})
+}
+
+const maxInt32Value = int64(1<<31 - 1)
+
+func int32Saturating(n int) int32 {
+	if int64(n) > maxInt32Value {
+		return 1<<31 - 1
+	}
+	return int32(int64(n)) // #nosec G115 -- n is clamped to int32 range above.
 }
 
 func webMessageInfos(messages []types.Message) []webSessionMessageInfo {
@@ -396,26 +405,4 @@ func webMessageInfos(messages []types.Message) []webSessionMessageInfo {
 		out = append(out, info)
 	}
 	return out
-}
-
-func webMessageText(msg types.Message) string {
-	var sb strings.Builder
-	for _, part := range msg.Parts {
-		switch p := part.(type) {
-		case types.TextContent:
-			if sb.Len() > 0 {
-				sb.WriteString("\n")
-			}
-			sb.WriteString(p.Text)
-		case types.ToolResult:
-			if sb.Len() > 0 {
-				sb.WriteString("\n")
-			}
-			if p.IsError {
-				sb.WriteString("Error: ")
-			}
-			sb.WriteString(p.Content)
-		}
-	}
-	return sb.String()
 }

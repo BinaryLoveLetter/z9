@@ -162,14 +162,3 @@ func (p PermDialogModel) renderButtons(width int) string {
 func (p *PermDialogModel) Next()                    { p.SelectedOption = (p.SelectedOption + 1) % 3 }
 func (p *PermDialogModel) Prev()                    { p.SelectedOption = (p.SelectedOption + 2) % 3 }
 func (p *PermDialogModel) Action() PermissionAction { return PermissionAction(p.SelectedOption) }
-
-// isSensitiveTool 判断是否敏感工具（需要权限确认）
-// 参考 opencode BashToolName/EditToolName/WriteToolName 分流
-func isSensitiveTool(name string) bool {
-	switch name {
-	case "write", "edit", "patch", "bash":
-		return true
-	default:
-		return false
-	}
-}

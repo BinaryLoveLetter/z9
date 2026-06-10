@@ -2,6 +2,7 @@ package harness
 
 import (
 	"fmt"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -53,7 +54,7 @@ func (h *Harness) loadFileMemories() {
 	h.loadAGENTSMD()
 	// 1. 读取项目根目录 ALARIC.md (类似 Claude Code CLAUDE.md)
 	alaricMD := filepath.Join(h.state.WorkingDir, "ALARIC.md")
-	if data, err := os.ReadFile(alaricMD); err == nil {
+	if data, err := os.ReadFile(alaricMD); err == nil { // #nosec G304 -- alaricMD is fixed to ALARIC.md under the session working directory.
 		h.state.SessionMemory = append(h.state.SessionMemory,
 			"[ALARIC.md] "+string(data))
 	}
@@ -63,7 +64,7 @@ func (h *Harness) loadFileMemories() {
 		memoryDir = filepath.Join(h.state.WorkingDir, ".alaric", "memory")
 	}
 	memoryMD := filepath.Join(memoryDir, "MEMORY.md")
-	if data, err := os.ReadFile(memoryMD); err == nil {
+	if data, err := os.ReadFile(memoryMD); err == nil { // #nosec G304 -- memoryMD is fixed to MEMORY.md under the configured memory directory.
 		h.state.SessionMemory = append(h.state.SessionMemory,
 			"[MEMORY.md] "+string(data))
 	}
@@ -172,7 +173,10 @@ func (h *Harness) extractSkill() {
 
 	// Create skill file
 	skillDir := filepath.Join(h.state.WorkingDir, ".alaric", "skills", "auto")
-	os.MkdirAll(skillDir, 0700)
+	if err := os.MkdirAll(skillDir, 0700); err != nil {
+		slog.Warn("harness.auto_skill.mkdir_failed", "path", skillDir, "error", err)
+		return
+	}
 	skillName := sanitizeSkillName(taskDesc)
 	skillPath := filepath.Join(skillDir, skillName+".md")
 	if _, err := os.Stat(skillPath); err == nil {
@@ -196,7 +200,9 @@ func (h *Harness) extractSkill() {
 		content += fmt.Sprintf("%d. %s\n", i+1, t)
 	}
 	content += "\n## Auto-generated\nThis skill was auto-created by Alaric after a successful complex task.\n"
-	os.WriteFile(skillPath, []byte(content), 0644)
+	if err := os.WriteFile(skillPath, []byte(content), 0600); err != nil {
+		slog.Warn("harness.auto_skill.write_failed", "path", skillPath, "error", err)
+	}
 }
 
 func sanitizeSkillName(desc string) string {
@@ -223,12 +229,22 @@ func (h *Harness) appendToMemoryFile(line string) {
 	if memoryDir == "" || memoryDir == "/.alaric/projects" {
 		memoryDir = filepath.Join(h.state.WorkingDir, ".alaric", "memory")
 	}
-	os.MkdirAll(memoryDir, 0700)
-	memoryPath := filepath.Join(memoryDir, "MEMORY.md")
-	f, err := os.OpenFile(memoryPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0644)
-	if err != nil {
+	if err := os.MkdirAll(memoryDir, 0700); err != nil {
+		slog.Warn("harness.memory.mkdir_failed", "path", memoryDir, "error", err)
 		return
 	}
-	defer f.Close()
-	f.WriteString(fmt.Sprintf("- %s\n", line))
+	memoryPath := filepath.Join(memoryDir, "MEMORY.md")
+	f, err := os.OpenFile(memoryPath, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0600) // #nosec G304 -- memoryPath is fixed to MEMORY.md under the configured memory directory.
+	if err != nil {
+		slog.Warn("harness.memory.open_failed", "path", memoryPath, "error", err)
+		return
+	}
+	defer func() {
+		if err := f.Close(); err != nil {
+			slog.Warn("harness.memory.close_failed", "path", memoryPath, "error", err)
+		}
+	}()
+	if _, err := fmt.Fprintf(f, "- %s\n", line); err != nil {
+		slog.Warn("harness.memory.write_failed", "path", memoryPath, "error", err)
+	}
 }

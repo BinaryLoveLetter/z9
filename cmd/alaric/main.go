@@ -43,7 +43,9 @@ func run() error {
 	sessionID := getFlagValue(args, "--session", "-s")
 	maxTurns := 0
 	if v := getFlagValue(args, "--max-turns", ""); v != "" {
-		fmt.Sscanf(v, "%d", &maxTurns)
+		if _, err := fmt.Sscanf(v, "%d", &maxTurns); err != nil {
+			maxTurns = 0
+		}
 	}
 
 	if showHelp {
@@ -113,7 +115,7 @@ func run() error {
 	if appErr != nil {
 		return fmt.Errorf("应用初始化失败: %w", appErr)
 	}
-	defer application.Shutdown()
+	defer func() { _ = application.Shutdown() }()
 
 	if useRun {
 		prompt := getFlagValue(args, "--run", "")

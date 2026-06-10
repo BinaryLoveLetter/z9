@@ -68,11 +68,11 @@ func (db *DB) SaveTriggerEvent(event *types.TriggerEvent) error {
 	var existingID string
 	var createdAt int64
 	err = row.Scan(&existingID, &createdAt)
-	switch {
-	case err == nil:
+	switch err {
+	case nil:
 		event.ID = existingID
 		event.CreatedAt = time.Unix(createdAt, 0)
-	case err == sql.ErrNoRows:
+	case sql.ErrNoRows:
 	default:
 		return fmt.Errorf("read trigger dedupe state failed: %w", err)
 	}
@@ -120,7 +120,7 @@ func (db *DB) ListTriggerEvents(limit int) ([]types.TriggerEvent, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	var events []types.TriggerEvent
 	for rows.Next() {
@@ -142,7 +142,7 @@ func (db *DB) CountTriggerEventsByStatus() (map[types.TriggerEventStatus]int, er
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 
 	counts := map[types.TriggerEventStatus]int{}
 	for rows.Next() {

@@ -181,12 +181,13 @@ func webTestSummaryForTool(name string, input map[string]any, output string, isE
 		}
 		if match := goTestPackageLineRE.FindStringSubmatch(trimmed); match != nil {
 			status := match[1]
-			if status == "ok" {
+			switch status {
+			case "ok":
 				status = "passed"
-			} else if status == "FAIL" {
+			case "FAIL":
 				status = "failed"
 				summary.Status = "failed"
-			} else {
+			default:
 				status = "skipped"
 			}
 			pkg := webTestPackageInfo{Package: match[2], Status: status}

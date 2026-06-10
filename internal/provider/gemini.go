@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"strings"
 	"time"
 
@@ -16,6 +17,16 @@ import (
 )
 
 const maxRetries = 8
+
+func int32Saturating(n int64) int32 {
+	if n <= 0 {
+		return 0
+	}
+	if n > math.MaxInt32 {
+		return math.MaxInt32
+	}
+	return int32(n)
+}
 
 // ============================================================================
 // Gemini Provider — using Google genai SDK
@@ -36,7 +47,7 @@ func newGeminiProvider(providerType types.ModelProvider, cfg ProviderConfig) (*g
 
 	client, err := genai.NewClient(context.Background(), &genai.ClientConfig{APIKey: apiKey})
 	if err != nil {
-		return nil, fmt.Errorf("failed to create Gemini client: %w", err)
+		return nil, fmt.Errorf("failed to create gemini client: %w", err)
 	}
 
 	return &geminiProvider{cfg: cfg, client: client}, nil
@@ -58,7 +69,7 @@ func (p *geminiProvider) SendMessages(ctx context.Context, messages []types.Mess
 	lastMsg := geminiMsgs[len(geminiMsgs)-1]
 
 	cfg := &genai.GenerateContentConfig{
-		MaxOutputTokens: int32(p.cfg.MaxTokens),
+		MaxOutputTokens: int32Saturating(p.cfg.MaxTokens),
 		SystemInstruction: &genai.Content{
 			Parts: []*genai.Part{{Text: systemPrompt}},
 		},
@@ -69,7 +80,7 @@ func (p *geminiProvider) SendMessages(ctx context.Context, messages []types.Mess
 
 	chat, err := p.client.Chats.Create(ctx, p.cfg.Model.APIModel, cfg, history)
 	if err != nil {
-		return nil, fmt.Errorf("Gemini Chat 创建失败: %w", err)
+		return nil, fmt.Errorf("gemini Chat 创建失败: %w", err)
 	}
 
 	attempts := 0
@@ -90,7 +101,7 @@ func (p *geminiProvider) SendMessages(ctx context.Context, messages []types.Mess
 					continue
 				}
 			}
-			return nil, fmt.Errorf("Gemini API 错误: %w", err)
+			return nil, fmt.Errorf("gemini API 错误: %w", err)
 		}
 
 		return p.parseResponse(resp), nil
@@ -119,7 +130,7 @@ func (p *geminiProvider) StreamResponse(ctx context.Context, messages []types.Me
 		lastMsg := geminiMsgs[len(geminiMsgs)-1]
 
 		cfg := &genai.GenerateContentConfig{
-			MaxOutputTokens: int32(p.cfg.MaxTokens),
+			MaxOutputTokens: int32Saturating(p.cfg.MaxTokens),
 			SystemInstruction: &genai.Content{
 				Parts: []*genai.Part{{Text: systemPrompt}},
 			},
@@ -130,7 +141,7 @@ func (p *geminiProvider) StreamResponse(ctx context.Context, messages []types.Me
 
 		chat, err := p.client.Chats.Create(ctx, p.cfg.Model.APIModel, cfg, history)
 		if err != nil {
-			ch <- types.ProviderEvent{Type: types.EventError, Error: fmt.Errorf("Gemini Chat 创建失败: %w", err)}
+			ch <- types.ProviderEvent{Type: types.EventError, Error: fmt.Errorf("gemini Chat 创建失败: %w", err)}
 			return
 		}
 
@@ -188,7 +199,7 @@ func (p *geminiProvider) StreamResponse(ctx context.Context, messages []types.Me
 			if streamErr {
 				chat, err = p.client.Chats.Create(ctx, p.cfg.Model.APIModel, cfg, history)
 				if err != nil {
-					ch <- types.ProviderEvent{Type: types.EventError, Error: fmt.Errorf("Gemini Chat 重建失败: %w", err)}
+					ch <- types.ProviderEvent{Type: types.EventError, Error: fmt.Errorf("gemini Chat 重建失败: %w", err)}
 					return
 				}
 				continue

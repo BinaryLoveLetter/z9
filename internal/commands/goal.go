@@ -253,7 +253,7 @@ func resolveGoalID(arg string, list func() []GoalInfo) (string, error) {
 		if idx >= 1 && idx <= len(goals) {
 			return goals[idx-1].ID, nil
 		}
-		return "", fmt.Errorf("Goal 序号超出范围: %d", idx)
+		return "", fmt.Errorf("goal 序号超出范围: %d", idx)
 	}
 	for _, g := range goals {
 		if g.ID == arg {
@@ -264,7 +264,7 @@ func resolveGoalID(arg string, list func() []GoalInfo) (string, error) {
 	for _, g := range goals {
 		if strings.HasPrefix(g.ID, arg) {
 			if match != "" {
-				return "", fmt.Errorf("Goal ID 前缀不唯一: %s", arg)
+				return "", fmt.Errorf("goal ID 前缀不唯一: %s", arg)
 			}
 			match = g.ID
 		}
@@ -291,7 +291,7 @@ func resolveGoalStepID(arg, goalID string, list func() []GoalInfo) (string, erro
 			if idx >= 1 && idx <= len(g.Steps) {
 				return g.Steps[idx-1].ID, nil
 			}
-			return "", fmt.Errorf("Goal step index out of range: %d", idx)
+			return "", fmt.Errorf("goal step index out of range: %d", idx)
 		}
 		for _, step := range g.Steps {
 			if step.ID == arg {
@@ -302,7 +302,7 @@ func resolveGoalStepID(arg, goalID string, list func() []GoalInfo) (string, erro
 		for _, step := range g.Steps {
 			if strings.HasPrefix(step.ID, arg) {
 				if match != "" {
-					return "", fmt.Errorf("Goal step ID prefix is ambiguous: %s", arg)
+					return "", fmt.Errorf("goal step ID prefix is ambiguous: %s", arg)
 				}
 				match = step.ID
 			}

@@ -18,9 +18,9 @@ type GoalProgress struct {
 }
 
 type GoalInfo struct {
-	Title     string
-	Status    string
-	StepsDone int
+	Title      string
+	Status     string
+	StepsDone  int
 	StepsTotal int
 }
 
@@ -43,7 +43,9 @@ func (g GoalProgress) Update(msg tea.Msg) (GoalProgress, tea.Cmd) {
 	switch msg := msg.(type) {
 	case progress.FrameMsg:
 		progressModel, cmd := g.progress.Update(msg)
-		g.progress = progressModel.(progress.Model)
+		if next, ok := progressModel.(progress.Model); ok {
+			g.progress = next
+		}
 		return g, cmd
 	}
 	return g, nil

@@ -53,8 +53,8 @@ func groupToolCallsByDependency(calls []types.ToolCall, toolMap map[string]tools
 		} else {
 			needsNewGroup := false
 			if call.Name == "write" || call.Name == "edit" || call.Name == "patch" || call.Name == "bash" {
-				for j := 0; j < i; j++ {
-					if toolTarget(calls[j]) == target {
+				for _, previous := range calls[:i] {
+					if toolTarget(previous) == target {
 						needsNewGroup = true
 						break
 					}

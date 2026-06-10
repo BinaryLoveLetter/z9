@@ -184,7 +184,14 @@ func Load(workingDir string, debug bool) (*Config, error) {
 
 	allEntries, result, err := AutoDetect()
 	if err != nil {
-		return nil, fmt.Errorf("Provider 自动检测失败: %w\n\n请设置以下任一环境变量:\n  export OPENAI_API_KEY=sk-...\n  export ANTHROPIC_API_KEY=sk-ant-...\n  export GEMINI_API_KEY=...\n  export GROQ_API_KEY=gsk_...", err)
+		return nil, fmt.Errorf(`provider 自动检测失败: %w
+
+请设置以下任一环境变量:
+  export OPENAI_API_KEY=sk-...
+  export ANTHROPIC_API_KEY=sk-ant-...
+  export GEMINI_API_KEY=...
+  export GROQ_API_KEY=gsk_...
+  请配置后重试`, err)
 	}
 
 	cfg.DefaultProvider = result.Provider

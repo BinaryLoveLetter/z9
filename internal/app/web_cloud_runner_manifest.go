@@ -630,9 +630,7 @@ func webCloudRunnerApprovalPreviewForPlan(plan webCloudRunnerPlan) webCloudRunne
 	markRequired("cost_and_quota", "manual quota and cost review required before provider execution")
 	if readiness.Status != "ready_for_adapter_design" {
 		preview.BlockedReasons = append(preview.BlockedReasons, "adapter_readiness_not_ready")
-		for _, reason := range readiness.BlockedReasons {
-			preview.BlockedReasons = append(preview.BlockedReasons, reason)
-		}
+		preview.BlockedReasons = append(preview.BlockedReasons, readiness.BlockedReasons...)
 		markBlocked("remote_execution", "adapter_readiness_not_ready")
 	}
 	if plan.Manifest == nil {

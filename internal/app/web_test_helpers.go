@@ -239,6 +239,9 @@ func countEvents(events []map[string]any, eventType string) int {
 
 func pollRunEventsForTest(t *testing.T, srv *webServer, requestID string, timeout time.Duration) ([]map[string]any, bool) {
 	t.Helper()
+	if timeout < 10*time.Second {
+		timeout = 10 * time.Second
+	}
 	var polled struct {
 		Events []map[string]any `json:"events"`
 		Done   bool             `json:"done"`

@@ -237,6 +237,7 @@ func runGitSummaryCommand(workingDir string, args ...string) (string, error) {
 }
 
 func runGitSummaryCommandContext(ctx context.Context, workingDir string, args ...string) (string, error) {
+	// #nosec G204 -- fixed git executable; args come from git summary helpers and are passed without a shell.
 	cmd := exec.CommandContext(ctx, "git", args...)
 	cmd.Dir = workingDir
 	out, err := cmd.Output()
