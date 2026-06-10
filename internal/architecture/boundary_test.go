@@ -22,6 +22,15 @@ func TestCorePackagesDoNotDependOnOuterLayers(t *testing.T) {
 		"internal/db": {
 			"internal/app",
 			"internal/agent",
+			"internal/goal",
+			"internal/harness",
+			"internal/provider",
+			"internal/runner",
+		},
+		"internal/goal": {
+			"internal/app",
+			"internal/agent",
+			"internal/db",
 			"internal/harness",
 			"internal/provider",
 			"internal/runner",

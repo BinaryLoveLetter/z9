@@ -79,8 +79,9 @@ func TestGoalServicesPersistToDB(t *testing.T) {
 	if rec.SessionID != session.ID {
 		t.Fatalf("sessionID = %q, want %q", rec.SessionID, session.ID)
 	}
-	if rec.Goal.Description != "persist from app" {
-		t.Fatalf("unexpected description: %q", rec.Goal.Description)
+	g, _, _, _ := goalFromModel(rec)
+	if g.Description != "persist from app" {
+		t.Fatalf("unexpected description: %q", g.Description)
 	}
 
 	if err := application.CommandServices.GoalComplete(id); err != nil {
@@ -90,8 +91,9 @@ func TestGoalServicesPersistToDB(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetGoal after complete failed: %v", err)
 	}
-	if rec.Goal.Status != goal.StatusComplete {
-		t.Fatalf("status = %s, want complete", rec.Goal.Status)
+	g, _, _, _ = goalFromModel(rec)
+	if g.Status != goal.StatusComplete {
+		t.Fatalf("status = %s, want complete", g.Status)
 	}
 	if rec.SessionID != session.ID {
 		t.Fatalf("session association should be retained, got %q", rec.SessionID)
@@ -106,7 +108,11 @@ func TestGoalServicesPersistToDB(t *testing.T) {
 		t.Fatalf("resume goal missing from manager")
 	}
 	resumeGoal.Pause()
-	if err := database.SaveGoal(resumeGoal, session.ID); err != nil {
+	resumeModel, err := goalToModel(resumeGoal, session.ID)
+	if err != nil {
+		t.Fatalf("goalToModel paused failed: %v", err)
+	}
+	if err := database.SaveGoal(resumeModel); err != nil {
 		t.Fatalf("SaveGoal paused failed: %v", err)
 	}
 	info, err := application.CommandServices.GoalResume(resumeID)
@@ -163,7 +169,8 @@ func TestGoalStepServicesPersistToDB(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetGoal failed: %v", err)
 	}
-	steps := rec.Goal.Steps()
+	g, _, _, _ := goalFromModel(rec)
+	steps := g.Steps()
 	if len(steps) != 1 || steps[0].Status != goal.GoalStepComplete {
 		t.Fatalf("persisted steps = %#v", steps)
 	}
@@ -182,7 +189,11 @@ func TestLoadPersistedGoalsRestoresGoalManager(t *testing.T) {
 
 	g := goal.NewGoal("restored goal", 1000, time.Minute)
 	g.Pause()
-	if err := database.SaveGoal(g, ""); err != nil {
+	model, err := goalToModel(g, "")
+	if err != nil {
+		t.Fatalf("goalToModel failed: %v", err)
+	}
+	if err := database.SaveGoal(model); err != nil {
 		t.Fatalf("SaveGoal failed: %v", err)
 	}
 
@@ -215,8 +226,9 @@ func TestFinishGoalFromMetadataPersistsStatus(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetGoal failed: %v", err)
 	}
-	if rec.Goal.Status != goal.StatusComplete {
-		t.Fatalf("status = %s, want complete", rec.Goal.Status)
+	g, _, _, _ := goalFromModel(rec)
+	if g.Status != goal.StatusComplete {
+		t.Fatalf("status = %s, want complete", g.Status)
 	}
 }
 
@@ -316,8 +328,9 @@ func TestRunScheduledGoalResumesSessionAndCompletes(t *testing.T) {
 	if err != nil {
 		t.Fatalf("get goal: %v", err)
 	}
-	if rec.Goal.Status != goal.StatusComplete {
-		t.Fatalf("goal status = %s, want complete", rec.Goal.Status)
+	gotGoal, _, _, _ := goalFromModel(rec)
+	if gotGoal.Status != goal.StatusComplete {
+		t.Fatalf("goal status = %s, want complete", gotGoal.Status)
 	}
 }
 

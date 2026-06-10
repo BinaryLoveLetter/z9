@@ -16,16 +16,17 @@ func (a *App) loadPersistedGoals() error {
 	if a == nil || a.DB == nil || a.GoalManager == nil {
 		return nil
 	}
-	records, err := a.DB.ListGoals()
+	models, err := a.DB.ListGoals()
 	if err != nil {
 		return err
 	}
-	for _, rec := range records {
+	for _, m := range models {
+		g, _, _, _ := goalFromModel(&m)
 		// Reset stuck "active" goals to "paused" so scheduler can re-enqueue
-		if rec.Goal != nil && rec.Goal.Status == goal.StatusActive {
-			rec.Goal.Pause()
+		if g != nil && g.Status == goal.StatusActive {
+			g.Pause()
 		}
-		a.GoalManager.Upsert(rec.Goal)
+		a.GoalManager.Upsert(g)
 	}
 	// Re-enqueue resumable goals on restart
 	if a.GoalScheduler != nil {
@@ -44,12 +45,13 @@ func (a *App) findGoal(id string) (*goal.Goal, error) {
 		}
 	}
 	if a != nil && a.DB != nil {
-		rec, err := a.DB.GetGoal(id)
+		m, err := a.DB.GetGoal(id)
 		if err == nil {
+			g, _, _, _ := goalFromModel(m)
 			if a.GoalManager != nil {
-				a.GoalManager.Upsert(rec.Goal)
+				a.GoalManager.Upsert(g)
 			}
-			return rec.Goal, nil
+			return g, nil
 		}
 		if !errors.Is(err, sql.ErrNoRows) {
 			return nil, err
@@ -62,7 +64,11 @@ func (a *App) saveGoal(g *goal.Goal, sessionID string) error {
 	if a == nil || a.DB == nil || g == nil {
 		return nil
 	}
-	return a.DB.SaveGoal(g, sessionID)
+	m, err := goalToModel(g, sessionID)
+	if err != nil {
+		return err
+	}
+	return a.DB.SaveGoal(m)
 }
 
 func (a *App) bindGoalFromMetadata(metadata map[string]any, sessionID string) error {

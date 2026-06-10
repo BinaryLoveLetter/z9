@@ -1,7 +1,6 @@
 package db
 
 import (
-	"github.com/alaric-ai/alaric/internal/goal"
 	"testing"
 	"time"
 )
@@ -20,20 +19,19 @@ func TestGoalScanAllowsLegacyNullOutcomeCounters(t *testing.T) {
 			wall_clock_ms, time_budget_ms, started_at, last_active_at,
 			checkpoint_token, max_iterations, iteration_count, created_at, updated_at
 		 ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?)`,
-		"legacy-null-goal", "legacy goal", string(goal.StatusActive),
+		"legacy-null-goal", "legacy goal", "active",
 		0, 0, 0, 0, 0, now, now, 0, now, now,
 	)
 	if err != nil {
 		t.Fatalf("insert legacy goal failed: %v", err)
 	}
 
-	rec, err := database.GetGoal("legacy-null-goal")
+	m, err := database.GetGoal("legacy-null-goal")
 	if err != nil {
 		t.Fatalf("GetGoal failed for legacy NULL counters: %v", err)
 	}
-	snap := rec.Goal.Snapshot()
-	if snap.MaxIterations != 0 || snap.IterationCount != 0 {
-		t.Fatalf("legacy NULL counters should default to zero, got max=%d iteration=%d", snap.MaxIterations, snap.IterationCount)
+	if m.MaxIterations != 0 || m.IterationCount != 0 {
+		t.Fatalf("legacy NULL counters should default to zero, got max=%d iteration=%d", m.MaxIterations, m.IterationCount)
 	}
 }
 
@@ -49,70 +47,68 @@ func TestSaveAndGetGoal(t *testing.T) {
 		t.Fatalf("CreateSession failed: %v", err)
 	}
 
-	g := goal.NewGoal("persist goal", 1234, 2*time.Minute)
-	g.Account(42, 3*time.Second)
-	g.SaveCheckpoint("checkpoint", 21)
-	step, err := g.AddStep("persist step")
-	if err != nil {
-		t.Fatalf("AddStep failed: %v", err)
+	now := time.Now().Unix()
+	model := &GoalModel{
+		ID:               "test-goal-1",
+		SessionID:        session.ID,
+		Description:      "persist goal",
+		Status:           "paused",
+		TurnCount:        1,
+		TokenCount:       42,
+		TokenBudget:      1234,
+		WallClockMS:      3000,
+		TimeBudgetMS:     120000,
+		StartedAtUnix:    now,
+		LastActiveAtUnix: now,
+		CheckpointData:   "checkpoint",
+		CheckpointToken:  21,
+		StepsJSON:        `[{"id":"s1","title":"persist step","status":"running","attempt":1,"created_at":"2025-01-01T00:00:00Z","updated_at":"2025-01-01T00:00:00Z"}]`,
 	}
-	if err := g.StartStep(step.ID); err != nil {
-		t.Fatalf("StartStep failed: %v", err)
-	}
-	g.Pause()
 
-	if err := database.SaveGoal(g, session.ID); err != nil {
+	if err := database.SaveGoal(model); err != nil {
 		t.Fatalf("SaveGoal failed: %v", err)
 	}
 
-	rec, err := database.GetGoal(g.ID)
+	got, err := database.GetGoal("test-goal-1")
 	if err != nil {
 		t.Fatalf("GetGoal failed: %v", err)
 	}
-	if rec.SessionID != session.ID {
-		t.Fatalf("sessionID = %q, want %q", rec.SessionID, session.ID)
+	if got.SessionID != session.ID {
+		t.Fatalf("sessionID = %q, want %q", got.SessionID, session.ID)
 	}
-	if rec.Goal == nil {
-		t.Fatal("goal record missing goal")
+	if got.Description != "persist goal" || got.Status != "paused" {
+		t.Fatalf("unexpected goal model: %#v", got)
 	}
-	if rec.Goal.Description != "persist goal" || rec.Goal.Status != goal.StatusPaused {
-		t.Fatalf("unexpected goal snapshot: %#v", rec.Goal)
+	if got.TokenCount != 42 || got.TokenBudget != 1234 {
+		t.Fatalf("unexpected accounting: token_count=%d token_budget=%d", got.TokenCount, got.TokenBudget)
 	}
-	if rec.Goal.Accounting.TokenCount != 42 || rec.Goal.Accounting.TokenBudget != 1234 {
-		t.Fatalf("unexpected accounting: %#v", rec.Goal.Accounting)
-	}
-	steps := rec.Goal.Steps()
-	if len(steps) != 1 || steps[0].Title != "persist step" || steps[0].Status != goal.GoalStepRunning {
-		t.Fatalf("unexpected persisted steps: %#v", steps)
+	if got.StepsJSON == "" {
+		t.Fatal("steps_json should not be empty")
 	}
 
-	g.Complete()
-	if err := g.CompleteStep(step.ID); err != nil {
-		t.Fatalf("CompleteStep failed: %v", err)
-	}
-	if err := database.SaveGoal(g, ""); err != nil {
+	// Update
+	got.Status = "complete"
+	got.StepsJSON = `[{"id":"s1","title":"persist step","status":"complete","attempt":1,"created_at":"2025-01-01T00:00:00Z","updated_at":"2025-01-01T00:00:00Z","completed_at":"2025-01-01T00:01:00Z"}]`
+	if err := database.SaveGoal(got); err != nil {
 		t.Fatalf("SaveGoal update failed: %v", err)
 	}
 
-	updated, err := database.GetGoal(g.ID)
+	updated, err := database.GetGoal("test-goal-1")
 	if err != nil {
 		t.Fatalf("GetGoal after update failed: %v", err)
 	}
 	if updated.SessionID != session.ID {
 		t.Fatalf("session association should persist, got %q", updated.SessionID)
 	}
-	if updated.Goal.Status != goal.StatusComplete {
-		t.Fatalf("goal status should be complete, got %s", updated.Goal.Status)
-	}
-	if steps := updated.Goal.Steps(); len(steps) != 1 || steps[0].Status != goal.GoalStepComplete {
-		t.Fatalf("goal steps should be complete, got %#v", steps)
+	if updated.Status != "complete" {
+		t.Fatalf("goal status should be complete, got %s", updated.Status)
 	}
 
 	goals, err := database.ListGoals()
 	if err != nil {
 		t.Fatalf("ListGoals failed: %v", err)
 	}
-	if len(goals) != 1 || goals[0].Goal == nil || goals[0].Goal.ID != g.ID {
+	if len(goals) != 1 || goals[0].ID != "test-goal-1" {
 		t.Fatalf("unexpected goal list: %#v", goals)
 	}
 }
@@ -129,19 +125,31 @@ func TestGoalSessionCascadeOnDelete(t *testing.T) {
 		t.Fatalf("CreateSession failed: %v", err)
 	}
 
-	g := goal.NewGoal("cascade goal", 100, time.Minute)
-	if err := database.SaveGoal(g, session.ID); err != nil {
+	model := &GoalModel{
+		ID:               "cascade-goal",
+		SessionID:        session.ID,
+		Description:      "cascade goal",
+		Status:           "active",
+		TurnCount:        0,
+		TokenCount:       0,
+		TokenBudget:      100,
+		WallClockMS:      0,
+		TimeBudgetMS:     60000,
+		StartedAtUnix:    time.Now().Unix(),
+		LastActiveAtUnix: time.Now().Unix(),
+	}
+	if err := database.SaveGoal(model); err != nil {
 		t.Fatalf("SaveGoal failed: %v", err)
 	}
 	if err := database.DeleteSession(session.ID); err != nil {
 		t.Fatalf("DeleteSession failed: %v", err)
 	}
 
-	rec, err := database.GetGoal(g.ID)
+	m, err := database.GetGoal("cascade-goal")
 	if err != nil {
 		t.Fatalf("GetGoal after delete failed: %v", err)
 	}
-	if rec.SessionID != "" {
-		t.Fatalf("session should be cleared after delete, got %q", rec.SessionID)
+	if m.SessionID != "" {
+		t.Fatalf("session should be cleared after delete, got %q", m.SessionID)
 	}
 }

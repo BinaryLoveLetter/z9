@@ -76,16 +76,17 @@ func (a *App) buildServiceContext() *commands.ServiceContext {
 		}
 		svc.GoalList = func() []commands.GoalInfo {
 			if a.DB != nil {
-				records, err := a.DB.ListGoals()
+				models, err := a.DB.ListGoals()
 				if err == nil {
-					out := make([]commands.GoalInfo, 0, len(records))
-					for _, rec := range records {
-						if rec.Goal == nil {
+					out := make([]commands.GoalInfo, 0, len(models))
+					for _, m := range models {
+						g, sessionID, _, _ := goalFromModel(&m)
+						if g == nil {
 							continue
 						}
-						a.GoalManager.Upsert(rec.Goal)
-						snap := rec.Goal.Snapshot()
-						out = append(out, goalInfoFromSnapshot(snap, rec.SessionID))
+						a.GoalManager.Upsert(g)
+						snap := g.Snapshot()
+						out = append(out, goalInfoFromSnapshot(snap, sessionID))
 					}
 					return out
 				}
@@ -105,10 +106,9 @@ func (a *App) buildServiceContext() *commands.ServiceContext {
 				return commands.GoalInfo{}, err
 			}
 			if a.DB != nil {
-				rec, err := a.DB.GetGoal(id)
+				m, err := a.DB.GetGoal(id)
 				if err == nil {
-					sessionID = rec.SessionID
-					g = rec.Goal
+					g, sessionID, _, _ = goalFromModel(m)
 					a.GoalManager.Upsert(g)
 				} else if !errors.Is(err, sql.ErrNoRows) {
 					return commands.GoalInfo{}, err
