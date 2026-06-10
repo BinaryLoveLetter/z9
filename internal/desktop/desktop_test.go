@@ -1,6 +1,9 @@
 package desktop
 
-import "testing"
+import (
+	"runtime"
+	"testing"
+)
 
 func TestCheckWindowAllowedBlocksSensitiveProcess(t *testing.T) {
 	err := CheckWindowAllowed(Window{ProcessName: "Bitwarden.exe", Title: "Vault"})
@@ -21,6 +24,15 @@ func TestCheckScreenCaptureAllowedBlocksSensitiveWindow(t *testing.T) {
 
 func TestCapabilitiesIncludeLowRiskInputActions(t *testing.T) {
 	caps := NewService().Capabilities()
+	if runtime.GOOS != "windows" {
+		if caps.Available {
+			t.Fatalf("desktop service should not be available on %s: %#v", runtime.GOOS, caps)
+		}
+		if len(caps.DeniedProcesses) == 0 {
+			t.Fatalf("expected denied process policy in capabilities: %#v", caps)
+		}
+		return
+	}
 	if !caps.Available {
 		t.Fatalf("desktop service should be available on this platform: %#v", caps)
 	}

@@ -280,10 +280,19 @@ func TestHandleStartRunsAutoValidationAfterHarnessCompletes(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create session: %v", err)
 	}
+	orderErr := make(chan string, 1)
 	runner := fakeValidationRunner{ids: make(chan []string, 1)}
 	fakeHarness := newFakeWebHarness()
 	fakeHarness.database = database
 	fakeHarness.sessionID = session.ID
+	fakeHarness.done = make(chan struct{}, 1)
+	runner.beforeRun = func() {
+		select {
+		case <-fakeHarness.done:
+		default:
+			orderErr <- "validation started before harness completed"
+		}
+	}
 	workingDir := t.TempDir()
 	srv := &webServer{
 		app: &App{
@@ -322,13 +331,15 @@ func TestHandleStartRunsAutoValidationAfterHarnessCompletes(t *testing.T) {
 	if toolResultAt < 0 || validationAt < 0 {
 		t.Fatalf("expected tool_result and validation_start events, got %#v", eventOrder)
 	}
-	if validationAt < toolResultAt {
-		t.Fatalf("validation started before harness tool result: %#v", eventOrder)
-	}
 	select {
 	case <-runner.ids:
 	case <-time.After(2 * time.Second):
 		t.Fatal("expected validation runner to be called")
+	}
+	select {
+	case err := <-orderErr:
+		t.Fatal(err)
+	default:
 	}
 }
 

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -325,8 +326,15 @@ func TestHandleStatus(t *testing.T) {
 	if !got.Vision.Enabled || !got.Vision.LocalFallback || got.Vision.Mode != "local_fallback" {
 		t.Fatalf("expected local fallback vision status, got %#v", got.Vision)
 	}
-	if got.Desktop.Platform == "" || !got.Desktop.Available || !got.Desktop.CanInputActions || !got.Desktop.RequiresApproval {
+	if got.Desktop.Platform == "" {
 		t.Fatalf("expected desktop capabilities, got %#v", got.Desktop)
+	}
+	if runtime.GOOS == "windows" {
+		if !got.Desktop.Available || !got.Desktop.CanInputActions || !got.Desktop.RequiresApproval {
+			t.Fatalf("expected desktop capabilities, got %#v", got.Desktop)
+		}
+	} else if got.Desktop.Available {
+		t.Fatalf("desktop capabilities should be unavailable on %s, got %#v", runtime.GOOS, got.Desktop)
 	}
 	if len(got.Commands) == 0 {
 		t.Fatal("expected commands in status response")

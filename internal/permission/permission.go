@@ -1,7 +1,9 @@
 package permission
 
 import (
+	"path"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/alaric-ai/alaric/internal/types"
@@ -235,11 +237,52 @@ func matchWildcard(input, pattern string) bool {
 	}
 
 	// 3. filepath.Match 风格的 glob 匹配
-	if matched, err := filepath.Match(pattern, input); err == nil && matched {
+	if matchGlob(input, pattern) {
 		return true
 	}
 
 	return false
+}
+
+func matchGlob(input, pattern string) bool {
+	input = filepath.ToSlash(input)
+	pattern = filepath.ToSlash(pattern)
+
+	if matched, err := path.Match(pattern, input); err == nil && matched {
+		return true
+	}
+	if !strings.Contains(pattern, "/") {
+		if matched, err := path.Match(pattern, path.Base(input)); err == nil && matched {
+			return true
+		}
+	}
+	if strings.Contains(pattern, "**") {
+		return globstarMatch(input, pattern)
+	}
+	return false
+}
+
+func globstarMatch(input, pattern string) bool {
+	var b strings.Builder
+	b.WriteString("^")
+	for i := 0; i < len(pattern); i++ {
+		switch pattern[i] {
+		case '*':
+			if i+1 < len(pattern) && pattern[i+1] == '*' {
+				b.WriteString(".*")
+				i++
+			} else {
+				b.WriteString("[^/]*")
+			}
+		case '?':
+			b.WriteString("[^/]")
+		default:
+			b.WriteString(regexp.QuoteMeta(string(pattern[i])))
+		}
+	}
+	b.WriteString("$")
+	matched, err := regexp.MatchString(b.String(), input)
+	return err == nil && matched
 }
 
 // isCompoundCommand 检测是否为复合命令（含 &&, ||, ;, |）

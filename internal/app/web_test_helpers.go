@@ -128,6 +128,7 @@ type fakeWebHarness struct {
 	sessionID string
 	runErr    error
 	runCount  int
+	done      chan struct{}
 }
 
 func newFakeWebHarness() *fakeWebHarness {
@@ -135,6 +136,14 @@ func newFakeWebHarness() *fakeWebHarness {
 }
 
 func (f *fakeWebHarness) Run(ctx context.Context, messages []types.Message) ([]types.Message, error) {
+	defer func() {
+		if f.done != nil {
+			select {
+			case f.done <- struct{}{}:
+			default:
+			}
+		}
+	}()
 	f.runCount++
 	f.events <- harness.Event{Type: harness.EventToolCall, Data: harness.ToolCallData{
 		ID:     "call-1",
@@ -178,11 +187,15 @@ func (f *fakeWebHarness) CloseEvents() {
 func (f *fakeWebHarness) SetPermissionRequester(types.PermissionRequester) {}
 
 type fakeValidationRunner struct {
-	ids    chan []string
-	status release.Status
+	ids       chan []string
+	status    release.Status
+	beforeRun func()
 }
 
 func (f fakeValidationRunner) Run(ctx context.Context, defs []release.Definition, ids ...string) release.Checklist {
+	if f.beforeRun != nil {
+		f.beforeRun()
+	}
 	if f.ids != nil {
 		cp := append([]string(nil), ids...)
 		select {

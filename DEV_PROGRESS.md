@@ -8738,3 +8738,23 @@
 
 #### Secret handling
 - 本轮只移动测试 helper 并更新进度记录，未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-11 - CI short test 跨平台失败修复
+
+#### Completed
+- 第四次 GitHub Actions 验证已通过 `go vet` 和 `golangci-lint`，失败推进到 `go test -short -count=1 ./...`。
+- 修正 `internal/app` 自动验证顺序测试：不再依赖 SQLite 并发事件持久化顺序，改用 fake harness 完成信号验证 validation 在 harness 返回后启动。
+- 修正 `internal/desktop` 与 `/api/status` 测试：按平台断言桌面自动化能力，非 Windows 平台应报告 unavailable，同时保留 denied process policy。
+- 修正 `internal/permission` glob 匹配：统一 slash 语义，并支持测试覆盖的 `**` 深层路径匹配，避免 Windows 与 Linux 路径匹配结果不一致。
+
+#### Verification
+- `go test -short -count=1 ./internal/permission ./internal/desktop ./internal/app -run 'TestMatchWildcard_Glob|TestCapabilitiesIncludeLowRiskInputActions|TestHandleStatus|TestHandleStartRunsAutoValidationAfterHarnessCompletes'` - PASS。
+- `go test -short -count=1 ./...` - PASS。
+- `go vet ./...` - PASS。
+- `go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.12.2 run --timeout=5m` - PASS，`0 issues`。
+
+#### Current position
+- 下一步是提交并推送 short test 修复，触发第五次 GitHub Actions 验证。
+
+#### Secret handling
+- 本轮只修改跨平台测试断言、glob 匹配逻辑和进度记录，未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
