@@ -36,6 +36,24 @@ func (db *DB) AppendSessionEvent(event *types.SessionEvent) (int64, error) {
 	db.eventMu.Lock()
 	defer db.eventMu.Unlock()
 
+	var pos int64
+	var lastErr error
+	for attempt := 0; attempt < 3; attempt++ {
+		if attempt > 0 {
+			time.Sleep(time.Duration(20+attempt*30) * time.Millisecond)
+		}
+		pos, err = db.appendSessionEventLocked(event, data, now)
+		if err == nil {
+			event.Position = pos
+			event.CreatedAt = time.Unix(now, 0)
+			return pos, nil
+		}
+		lastErr = err
+	}
+	return 0, lastErr
+}
+
+func (db *DB) appendSessionEventLocked(event *types.SessionEvent, data []byte, now int64) (int64, error) {
 	tx, err := db.conn.Begin()
 	if err != nil {
 		return 0, err
@@ -63,8 +81,6 @@ func (db *DB) AppendSessionEvent(event *types.SessionEvent) (int64, error) {
 	if err := tx.Commit(); err != nil {
 		return 0, err
 	}
-	event.Position = pos
-	event.CreatedAt = time.Unix(now, 0)
 	return pos, nil
 }
 
