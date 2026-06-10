@@ -69,6 +69,7 @@ func TestWebStartLocalRunnerGrayEventOrderAndValidationEvidence(t *testing.T) {
 	workingDir := t.TempDir()
 	settings := defaultSettings()
 	settings.LocalRunnerEnabled = true
+	settings.AutoRunHeavyValidation = true
 	srv := &webServer{
 		app: &App{
 			DB:              database,

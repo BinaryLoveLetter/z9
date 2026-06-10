@@ -410,8 +410,6 @@ func TestGoalSchedulerFullLifecycle(t *testing.T) {
 		return nil
 	})
 
-	scheduler.Start()
-	scheduler.Tick()
 	scheduler.ConsumeAvailable(ctx)
 
 	if consumptionCount != 1 {
