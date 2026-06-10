@@ -8845,3 +8845,23 @@
 
 #### Secret handling
 - 本轮只处理假测试样例、secret scan 配置、视觉分析测试注入点和进度记录，未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-11 - CI integration no-short 重试测试稳定性修复
+
+#### Completed
+- 第九次 GitHub Actions 验证已确认 frontend、Ubuntu/Windows Go、release-binary secret scan 和 regression preflight 通过，剩余失败点收敛到 integration-test 的 `go test -count=1 ./... -timeout 300s`。
+- 已定位失败用例为 `TestWebStartLocalRunnerRetryPersistsFailedValidation`：fake harness 在 retry 路径重复保存上一轮已持久化消息，放大 SQLite/FTS 竞争，导致第二轮执行偶发进入 error 分支并缺少第二条 `validation_summary`。
+- 修正 fake harness 测试持久化逻辑：只保存当前 run 中尚未分配 ID 的新消息，避免重试时重复 upsert 旧消息，同时保留首轮用户消息和 assistant 输出的持久化覆盖。
+
+#### Verification
+- `go test -count=30 ./internal/app -run 'TestWebStartLocalRunnerRetryPersistsFailedValidation'` - PASS。
+- `go test -count=1 ./internal/app -timeout 300s` - PASS。
+- `go test -short -count=1 ./internal/app` - PASS。
+- `go vet ./...` - PASS。
+- `go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.12.2 run --timeout=5m` - PASS，`0 issues`。
+
+#### Current position
+- 下一步是提交并推送 integration no-short 修复，触发 GitHub Actions 重新验证。
+
+#### Secret handling
+- 本轮只修改测试 helper 和进度记录，未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。

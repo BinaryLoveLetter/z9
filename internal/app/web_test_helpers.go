@@ -167,6 +167,9 @@ func (f *fakeWebHarness) Run(ctx context.Context, messages []types.Message) ([]t
 	})
 	if f.database != nil && f.sessionID != "" {
 		for i := range out {
+			if out[i].ID != "" {
+				continue
+			}
 			out[i].SessionID = f.sessionID
 			if err := f.database.SaveMessage(&out[i]); err != nil {
 				return nil, err
