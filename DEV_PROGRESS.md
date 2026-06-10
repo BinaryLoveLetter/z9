@@ -8665,3 +8665,23 @@
 
 #### Secret handling
 - 本轮未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。敏感词扫描命中的 `*_API_KEY` 是环境变量名，`CheckpointToken` / `TokenBudget` 是业务字段；其它命中为既有占位文本或测试占位，不是真实凭据。
+
+### 2026-06-11 - D 组历史功能测试补充提交完成
+
+#### Completed
+- 已完成 D 组 6 个历史功能测试文件复核与补充，范围包括 `internal/commands`、`internal/models`、`internal/review`、`internal/vault`。
+- 已清理测试源码中的完整密钥形状字面量：保留脱敏与安全检测测试语义，但通过运行时拼接构造测试输入，避免把完整敏感样例写入仓库。
+- D 组与 A/B/C 组保持独立，当前拆分批次已覆盖本轮剩余未跟踪测试文件。
+
+#### Verification
+- `go test ./internal/commands ./internal/models ./internal/review ./internal/vault -count=1` - PASS。
+- `go vet ./...` - PASS。
+- `go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.12.2 run --timeout=5m` - PASS，`0 issues`。
+- D 组文件敏感词扫描只剩测试名称、环境变量名、业务字段名与脱敏期望值，未发现真实凭据。
+
+#### Current position
+- A/B/C/D 四个拆分批次均已完成本地复核、验证与提交准备。
+- 当前下一步建议是查看最终工作树状态，确认是否还有用户未说明的残留文件或需要推送/开 PR 的动作。
+
+#### Secret handling
+- 本轮未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value；测试中的环境变量名仅作为配置键存在，不包含真实凭据。
