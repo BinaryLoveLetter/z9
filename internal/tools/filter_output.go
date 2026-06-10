@@ -143,31 +143,32 @@ func (t *FilterJSONTool) Execute(ctx context.Context, input map[string]any, tool
 // filterJSON 过滤 JSON
 func filterJSON(data any, path string) any {
 	parts := strings.Split(path, ".")
-	current := data
+	return filterJSONPath(data, parts)
+}
 
-	for _, part := range parts {
-		switch v := current.(type) {
-		case map[string]any:
-			if val, ok := v[part]; ok {
-				current = val
-			} else {
-				return nil
-			}
-		case []any:
-			// 处理数组
-			var results []any
-			for _, item := range v {
-				if filtered := filterJSON(item, path); filtered != nil {
-					results = append(results, filtered)
-				}
-			}
-			return results
-		default:
-			return nil
-		}
+func filterJSONPath(data any, parts []string) any {
+	if len(parts) == 0 {
+		return data
 	}
 
-	return current
+	switch v := data.(type) {
+	case map[string]any:
+		val, ok := v[parts[0]]
+		if !ok {
+			return nil
+		}
+		return filterJSONPath(val, parts[1:])
+	case []any:
+		var results []any
+		for _, item := range v {
+			if filtered := filterJSONPath(item, parts); filtered != nil {
+				results = append(results, filtered)
+			}
+		}
+		return results
+	default:
+		return nil
+	}
 }
 
 // FilterLinesTool 行过滤工具

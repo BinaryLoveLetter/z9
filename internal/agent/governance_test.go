@@ -68,18 +68,13 @@ func TestOrchestratorRejectsParallelRunOverGovernanceBudget(t *testing.T) {
 
 func TestOrchestratorCountsExistingAgentsInGovernanceBudget(t *testing.T) {
 	reg := NewRegistry()
-	guard, err := reg.AttemptEntry()
-	if err != nil {
-		t.Fatalf("AttemptEntry failed: %v", err)
-	}
 	if err := reg.Register(&State{ID: "existing", Name: "existing", ThreadID: "agent-existing"}, ""); err != nil {
 		t.Fatalf("Register failed: %v", err)
 	}
-	guard.Commit()
 
 	orch := NewOrchestrator(reg, nil)
 	orch.SetGovernancePolicy(GovernancePolicy{MaxAgents: 1, MaxEvents: 50, MaxDurationSeconds: 60, MaxToolCallsPerAgent: 8})
-	_, _, err = orch.Spawn(nil, nil, "session-1", "", "task", "worker", 1, 4, "", nil)
+	_, _, err := orch.Spawn(nil, nil, "session-1", "", "task", "worker", 1, 4, "", nil)
 	var govErr *GovernanceError
 	if !errors.As(err, &govErr) {
 		t.Fatalf("expected governance rejection, got %T %v", err, err)
