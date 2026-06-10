@@ -8546,3 +8546,94 @@
 
 #### Secret handling
 - 本轮只读取 diff、修改测试辅助函数和运行本地测试/lint；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-09 - 未跟踪测试文件归属复核
+
+#### Completed
+- 复核当前 19 个未跟踪文件并按用途归属：
+  - B 组 GoalModel 架构边界：`internal/app/app_goal_model.go`、`internal/app/app_goal_model_test.go`。
+  - C 组三处执行层回归修复：`internal/agent/registry_test.go`、`internal/tools/filter_output_test.go`。
+  - A 组 lint/security/format baseline 覆盖：`internal/tools/error_handler_test.go`、`internal/tools/export_workflow_test.go`、`internal/tools/format_output_test.go`、`internal/tools/git_workflow_test.go`、`internal/tools/security_report_test.go`、`internal/tools/syntax_highlight_test.go`，以及 `internal/errors/user_friendly_test.go`、`internal/review/report_test.go`、`internal/workflow/templates_test.go`。
+  - D 组历史功能测试补充：`internal/commands/commands_pure_test.go`、`internal/commands/history_helpers_test.go`、`internal/models/models_test.go`、`internal/review/history_test.go`、`internal/review/template_test.go`、`internal/vault/resolver_test.go`。
+- 初次组合运行 `go test ./internal/agent ./internal/app ./internal/tools -count=1` 在 120 秒级超时；拆包后确认是组合过重/工具包较慢，不是单包失败。
+
+#### Verification
+- `go test ./internal/commands ./internal/errors ./internal/models ./internal/review ./internal/workflow -count=1` - PASS。
+- `go test ./internal/vault -count=1` - PASS。
+- `go test ./internal/agent -count=1` - PASS。
+- `go test ./internal/tools -count=1` - PASS，耗时约 68 秒。
+- `go test ./internal/app -run 'TestGoalToModel|TestGoalFromModel|TestFindGoal|TestBindGoalFromMetadata|TestWeb.*Goal|Test.*Goal|TestPolicy|TestSession|TestWeb.*Agent' -count=1` - PASS。
+
+#### Current position
+- 未跟踪测试文件已完成第一轮归属和目标验证；当前剩余风险主要是工作树仍很大，提交前需要按 A/B/C/D 分批 staged diff 复核。
+- 下一步建议：做一次最终 lint 与状态复核；作用是确认 2026-06-09 继续推进后没有重新引入 lint 问题，也让下一轮可以直接进入拆分提交准备。
+
+#### Secret handling
+- 本轮只读取未跟踪文件名、测试名称并运行本地测试；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-10 - C 组执行层回归修复暂存复核
+
+#### Completed
+- 已优先复核 C 组三处执行层回归修复，作为第一批拆分提交候选。
+- 暂存区当前只包含 4 个 C 组文件：`internal/tools/filter_output.go`、`internal/tools/filter_output_test.go`、`internal/agent/governance_test.go`、`internal/agent/registry_test.go`。
+- `filterJSON` 数组路径修复和对应回归测试已在 staged diff 中；`registry_test.go` 覆盖 `Register` 计数、`EntryGuard`、Mailbox、治理错误与 `stripRolePrefix` 等执行层辅助行为。
+- 复核确认 staged diff 未夹带 A 组 lint/CI/security、B 组 GoalModel 或 D 组历史测试补充。
+
+#### Verification
+- `go test ./internal/tools -run 'TestFilterJSON|TestFilterContent|TestContainsLine|TestFilterLines|TestNewFilter' -count=1` - PASS。
+- `go test ./internal/agent -run 'TestRegistry|TestStripRolePrefix|TestOrchestratorCountsExistingAgentsInGovernanceBudget|TestEntryGuard|TestAttemptEntry|TestGovernanceError' -count=1` - PASS。
+- `git diff --cached --check` - PASS。
+- `git diff --cached` 敏感词扫描 - 未命中 `api key`、`secret`、`token`、`bearer`、`cookie`、private key 等模式。
+
+#### Current position
+- C 组执行层回归修复已经处于 staged 状态，可作为第一批提交候选；尚未提交。
+- 下一步建议：复核并准备 B 组 GoalModel staged diff；作用是把架构边界调整作为第二个独立批次，避免和执行层 bug 修复混在同一个提交里。
+
+#### Secret handling
+- 本轮只读取 diff、运行目标测试、暂存 C 组文件并做 cached 敏感词扫描；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-10 - B 组 GoalModel 预暂存复核
+
+#### Completed
+- 在保持主暂存区只包含 C 组的前提下，复核 B 组 GoalModel 架构边界改动。
+- B 组候选文件为：`internal/db/goals.go`、`internal/db/goals_test.go`、`internal/app/app_goals.go`、`internal/app/app_goal_test.go`、`internal/app/app_services.go`、`internal/app/app_goal_model.go`、`internal/app/app_goal_model_test.go`、`internal/architecture/boundary_test.go`。
+- 通过临时 `GIT_INDEX_FILE` 生成 B 组模拟 staged diff，确认该组会新增 `app_goal_model.go` / `app_goal_model_test.go`，并只修改 app/db/architecture 的 Goal 持久化边界。
+- 主暂存区复核后仍只包含 C 组 4 个文件，没有混入 B 组。
+
+#### Verification
+- `rg "GoalRecord|\\.Goal\\b|SaveGoal\\([^\\n]*,\\s*[^\\n]*\\)|GetGoal\\(|ListGoals\\(" internal/app internal/db internal/architecture -g "*.go"` - 已复核旧 API 残留；未发现 `GoalRecord` 类型残留，剩余 `.Goal` 命中为类型名或测试变量访问。
+- `go test ./internal/app ./internal/db ./internal/architecture -run 'TestGoal|Test.*Goal|TestCorePackagesDoNotDependOnOuterLayers' -count=1` - PASS。
+- `go test ./internal/app -run 'TestGoalToModel|TestGoalFromModel|TestFindGoal|TestBindGoalFromMetadata|TestWeb.*Goal|Test.*Goal|TestPolicy|TestSession' -count=1` - PASS。
+- 临时 index 下 `git diff --cached --check` - PASS。
+- `go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.12.2 run --timeout=5m` - PASS，`0 issues`。
+
+#### Current position
+- C 组仍在主暂存区，B 组完成预暂存复核但尚未进入主暂存区；这样保留了两个独立批次的边界。
+- 下一步建议：处理暂存区策略；作用是决定先提交 C 组，还是先取消 C 组暂存再切换到 B 组，从而继续保持每个批次可独立审查。
+
+#### Secret handling
+- 本轮只读取源码/diff、运行本地测试、使用临时 index 做 B 组模拟暂存；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。敏感词扫描仅命中 `CheckpointToken` / `token=%d` 这类业务字段或测试输出标签，不是真实凭据。
+
+### 2026-06-11 - C/B 分批提交完成
+
+#### Completed
+- 已将 C 组执行层回归修复作为独立提交落地：`a73dbf1 fix: execution layer regression coverage`。
+- 已将 B 组 GoalModel 架构边界作为独立提交落地：`321e034 refactor: isolate goal persistence model`。
+- C 组提交只包含 `internal/tools/filter_output.go`、`internal/tools/filter_output_test.go`、`internal/agent/governance_test.go`、`internal/agent/registry_test.go`，没有夹带 GoalModel 或 lint baseline 改动。
+- B 组提交只包含 app/db/architecture 的 Goal 持久化边界改动与 `app_goal_model` 转换测试，没有夹带 A 组 lint/security baseline 或 D 组历史测试补充。
+
+#### Verification
+- C 组提交前重新运行 `go test ./internal/tools -run 'TestFilterJSON|TestFilterContent|TestContainsLine|TestFilterLines|TestNewFilter' -count=1` - PASS。
+- C 组提交前重新运行 `go test ./internal/agent -run 'TestRegistry|TestStripRolePrefix|TestOrchestratorCountsExistingAgentsInGovernanceBudget|TestEntryGuard|TestAttemptEntry|TestGovernanceError' -count=1` - PASS。
+- C 组提交前 `git diff --cached --check` - PASS；cached 敏感词扫描未命中真实凭据。
+- B 组提交前重新运行 `go test ./internal/app ./internal/db ./internal/architecture -run 'TestGoal|Test.*Goal|TestCorePackagesDoNotDependOnOuterLayers' -count=1` - PASS。
+- B 组提交前重新运行 `go test ./internal/app -run 'TestGoalToModel|TestGoalFromModel|TestFindGoal|TestBindGoalFromMetadata|TestWeb.*Goal|Test.*Goal|TestPolicy|TestSession' -count=1` - PASS。
+- B 组提交前 `go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.12.2 run --timeout=5m` - PASS，`0 issues`。
+
+#### Current position
+- C 组与 B 组均已完成独立提交。
+- 当前剩余工作树主要是 A 组 lint/security baseline 与 D 组历史测试补充，仍需继续按批次 staged diff 复核后提交。
+- 下一步建议优先复核 A 组 lint/security baseline；作用是把已清零的 lint baseline、CI 门禁和对应安全/错误处理收敛作为独立批次落地，再单独处理 D 组历史测试补充。
+
+#### Secret handling
+- 本轮只读取 diff、运行本地测试/lint、提交已复核代码批次并更新进度记录；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。B 组敏感词扫描只命中 `CheckpointToken`、`TokenCount`、`TokenBudget` 这类业务字段。
