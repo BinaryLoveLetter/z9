@@ -8758,3 +8758,23 @@
 
 #### Secret handling
 - 本轮只修改跨平台测试断言、glob 匹配逻辑和进度记录，未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-11 - CI app smoke 稳定性修复
+
+#### Completed
+- 第五次 GitHub Actions 验证已确认 `go vet`、`golangci-lint` 和前端检查通过，失败点推进到 `go test -short -count=1 ./...` 中的 app smoke 测试。
+- 修正触发事件状态更新：`UpdateTriggerEventStatusReason` 改用统一写入重试路径，避免本地运行写事件期间 SQLite 短暂 busy 导致状态未更新。
+- 修正触发确认测试：等待触发事件进入目标状态后再断言，覆盖异步本地启动流程中的持久化延迟。
+- 修正视觉分析 fallback 测试：使用本地 `httptest.Server` 替代外部 `https://example.com`，避免 CI runner 网络超时影响测试结果。
+
+#### Verification
+- `go test -short -count=1 ./internal/app ./internal/db -run 'TestHandleTriggerStartConfirmDelegatesToStartFlow|TestHandleTriggerStartConfirmRetryRecordsMetadata|TestHandleVisionAnalyzeUsesFallbackVision|TestUpdateTriggerEventStatusReasonAndCounts'` - PASS。
+- `go test -short -count=1 ./...` - PASS。
+- `go vet ./...` - PASS。
+- `go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.12.2 run --timeout=5m` - PASS，`0 issues`。
+
+#### Current position
+- 本轮已在本地覆盖最新 CI 失败点，下一步是提交并推送 app smoke 稳定性修复，触发 GitHub Actions 重新验证。
+
+#### Secret handling
+- 本轮只修改数据库写入重试路径、异步测试等待逻辑、本地测试服务器和进度记录，未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。

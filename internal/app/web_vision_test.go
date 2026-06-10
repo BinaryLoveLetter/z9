@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -29,7 +30,13 @@ func TestHandleVisionAnalyzeRequiresURL(t *testing.T) {
 
 func TestHandleVisionAnalyzeUsesFallbackVision(t *testing.T) {
 	srv := &webServer{app: &App{Config: &config.Config{WorkingDir: t.TempDir()}}}
-	req := httptest.NewRequest(http.MethodPost, "/api/vision/analyze", strings.NewReader(`{"url":"https://example.com","prompt":"check layout","detail":"high"}`))
+	page := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		_, _ = w.Write([]byte(`<html><body><main><h1>Vision smoke</h1><p>check layout</p></main></body></html>`))
+	}))
+	defer page.Close()
+	body := `{"url":` + strconv.Quote(page.URL) + `,"prompt":"check layout","detail":"high"}`
+	req := httptest.NewRequest(http.MethodPost, "/api/vision/analyze", strings.NewReader(body))
 	rr := httptest.NewRecorder()
 
 	srv.handleVisionAnalyze(rr, req)

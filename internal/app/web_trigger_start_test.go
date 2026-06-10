@@ -223,10 +223,7 @@ func TestHandleTriggerStartConfirmDelegatesToStartFlow(t *testing.T) {
 	if !got.OK || got.DryRun || got.RequestID == "" || got.RunID == "" || got.SessionID != session.ID || got.RemoteWrite {
 		t.Fatalf("unexpected start response: %#v", got)
 	}
-	converted, err := database.GetTriggerEvent(event.ID)
-	if err != nil {
-		t.Fatalf("GetTriggerEvent failed: %v", err)
-	}
+	converted := waitForTriggerEventStatus(t, database, event.ID, types.TriggerEventConverted)
 	if converted.Status != types.TriggerEventConverted || converted.StatusReason != "started local task" {
 		t.Fatalf("confirmed trigger should be converted, got %#v", converted)
 	}
@@ -289,10 +286,7 @@ func TestHandleTriggerStartConfirmRetryRecordsMetadata(t *testing.T) {
 	if !got.OK || got.DryRun || got.RequestID == "" || got.RunID == "" {
 		t.Fatalf("unexpected start response: %#v", got)
 	}
-	converted, err := database.GetTriggerEvent(event.ID)
-	if err != nil {
-		t.Fatalf("GetTriggerEvent failed: %v", err)
-	}
+	converted := waitForTriggerEventStatus(t, database, event.ID, types.TriggerEventConverted)
 	if converted.Status != types.TriggerEventConverted || converted.StatusReason != "retry started local task" {
 		t.Fatalf("retry trigger should be converted with retry reason, got %#v", converted)
 	}
@@ -309,6 +303,24 @@ func TestHandleTriggerStartConfirmRetryRecordsMetadata(t *testing.T) {
 		triggerEvent["dedupe_key"] != "issue-11" {
 		t.Fatalf("final report trigger retry metadata missing: %#v", report)
 	}
+}
+
+func waitForTriggerEventStatus(t *testing.T, database *db.DB, id string, status types.TriggerEventStatus) *types.TriggerEvent {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	var last *types.TriggerEvent
+	for time.Now().Before(deadline) {
+		event, err := database.GetTriggerEvent(id)
+		if err != nil {
+			t.Fatalf("GetTriggerEvent failed: %v", err)
+		}
+		last = event
+		if event.Status == status {
+			return event
+		}
+		time.Sleep(25 * time.Millisecond)
+	}
+	return last
 }
 
 func TestHandleTriggerStartRejectsMissingEvent(t *testing.T) {

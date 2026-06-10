@@ -172,7 +172,7 @@ func (db *DB) UpdateTriggerEventStatusReason(id string, status types.TriggerEven
 	if status == "" {
 		return fmt.Errorf("trigger event status required")
 	}
-	result, err := db.conn.Exec(
+	result, err := db.executeWrite(
 		`UPDATE trigger_events SET status = ?, status_reason = ?, updated_at = ? WHERE id = ?`,
 		string(status), nullableString(reason), time.Now().Unix(), id,
 	)
