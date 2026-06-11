@@ -10,7 +10,7 @@ import (
 )
 
 func webGitSummaryFor(workingDir string) webGitSummary {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	return webGitSummaryForContext(ctx, workingDir)
 }
@@ -231,7 +231,7 @@ func attachWebGitDiff(files []webGitFileSummary, diff string) {
 }
 
 func runGitSummaryCommand(workingDir string, args ...string) (string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	return runGitSummaryCommandContext(ctx, workingDir, args...)
 }

@@ -237,6 +237,10 @@ func TestPlanWebStart_InjectsProjectStatusForExecutionLoopTasks(t *testing.T) {
 		t.Fatalf("write personal rules: %v", err)
 	}
 	runWebGitTestCommand(t, workingDir, "init")
+	runWebGitTestCommand(t, workingDir, "config", "user.email", "test@example.invalid")
+	runWebGitTestCommand(t, workingDir, "config", "user.name", "Test User")
+	runWebGitTestCommand(t, workingDir, "add", "AGENTS.md", "README.md", "docs/PROJECT_CONTEXT_SUMMARY.md", "docs/PERSONAL_WORKING_RULES.md")
+	runWebGitTestCommand(t, workingDir, "commit", "-m", "initial")
 
 	srv := &webServer{app: &App{
 		Config:          &config.Config{WorkingDir: workingDir},

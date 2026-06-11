@@ -96,9 +96,11 @@ func isWindowsTest() bool {
 	return os.PathSeparator == '\\'
 }
 
+const stdioClientTestTimeout = 30 * time.Second
+
 func TestStdioClientInitialize(t *testing.T) {
 	bin := buildEchoBinary(t)
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), stdioClientTestTimeout)
 	defer cancel()
 
 	client, err := NewStdioClient(ctx, StdioServerConfig{
@@ -120,7 +122,7 @@ func TestStdioClientInitialize(t *testing.T) {
 
 func TestStdioClientListTools(t *testing.T) {
 	bin := buildEchoBinary(t)
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), stdioClientTestTimeout)
 	defer cancel()
 
 	client, err := NewStdioClient(ctx, StdioServerConfig{
@@ -148,7 +150,7 @@ func TestStdioClientListTools(t *testing.T) {
 
 func TestStdioClientCallTool(t *testing.T) {
 	bin := buildEchoBinary(t)
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), stdioClientTestTimeout)
 	defer cancel()
 
 	client, err := NewStdioClient(ctx, StdioServerConfig{

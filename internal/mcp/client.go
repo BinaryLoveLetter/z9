@@ -30,6 +30,7 @@ type Client struct {
 	nextID      int
 	mu          sync.Mutex
 	writeMu     sync.Mutex // 保护 stdin 写入的互斥锁
+	doneOnce    sync.Once
 	pending     map[int]chan *Response
 	done        chan struct{}
 	readErr     error
@@ -335,18 +336,14 @@ func (c *Client) removePending(id int) {
 
 // readLoop 后台持续读取服务端消息并分发到对应的 pending channel
 func (c *Client) readLoop() {
-	defer c.failPending(fmt.Errorf("MCP 读取循环退出"))
 	for {
 		raw, err := readMessage(c.stdout)
 		if err != nil {
 			if err == io.EOF {
-				close(c.done)
+				c.closeDone(fmt.Errorf("MCP connection closed"))
 				return
 			}
-			c.mu.Lock()
-			c.readErr = err
-			c.mu.Unlock()
-			close(c.done)
+			c.closeDone(err)
 			return
 		}
 
@@ -392,6 +389,13 @@ func (c *Client) failPending(err error) {
 	}
 }
 
+func (c *Client) closeDone(err error) {
+	c.doneOnce.Do(func() {
+		c.failPending(err)
+		close(c.done)
+	})
+}
+
 func (c *Client) sendNotification(ctx context.Context, method string, params any) error {
 	notif := Notification{
 		JSONRPC: "2.0",
@@ -420,13 +424,7 @@ func (c *Client) sendNotification(ctx context.Context, method string, params any
 // Close 关闭客户端
 func (c *Client) Close() error {
 	// 通知所有等待中的请求
-	select {
-	case <-c.done:
-		// done 已关闭，无需重复
-	default:
-		c.failPending(fmt.Errorf("MCP 客户端关闭"))
-		close(c.done)
-	}
+	c.closeDone(fmt.Errorf("MCP client closed"))
 	// 先关闭 stdin 通知子进程输入结束，再 Kill 进程
 	if c.stdin != nil {
 		_ = c.stdin.Close()
