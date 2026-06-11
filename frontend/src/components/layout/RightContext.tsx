@@ -48,15 +48,15 @@ function RightContext() {
   )
 
   useEffect(() => {
-    const preloadPrimaryTabs = () => {
-      void import('../inspector/WorkspaceTab')
+    void import('../inspector/WorkspaceTab')
+    const preloadEventsTab = () => {
       void import('../inspector/EventsTab')
     }
     if ('requestIdleCallback' in window) {
-      const idleId = window.requestIdleCallback(preloadPrimaryTabs, { timeout: 1200 })
+      const idleId = window.requestIdleCallback(preloadEventsTab, { timeout: 1200 })
       return () => window.cancelIdleCallback(idleId)
     }
-    const timer = globalThis.setTimeout(preloadPrimaryTabs, 250)
+    const timer = globalThis.setTimeout(preloadEventsTab, 250)
     return () => globalThis.clearTimeout(timer)
   }, [])
 

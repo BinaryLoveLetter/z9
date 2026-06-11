@@ -1,5 +1,28 @@
 # Alaric - 开发进度
 
+### 2026-06-12 - WorkspaceTab 立即预取
+
+#### Completed
+- 将 `RightContext` 中 `WorkspaceTab` 的预取从 idle 阶段提前到挂载后立即触发。
+- `EventsTab` 继续保留 idle 预取，避免把较大的事件面板 chunk 提前抢占首屏资源。
+
+#### Current position
+- 桌面 `open-workspace-panel` repeat=3 median 从上一轮约 `924ms` 降到本轮 `428ms`。
+- 窄屏 `open-workspace-panel` 仍在约 `1031ms`，主要剩余成本来自移动侧栏打开和二级项路径；下一项单独处理。
+- `open-readme-file` 保持约 `59ms`，桌面 `open-run-details` 约 `193ms`，窄屏 `open-run-details` 约 `671ms`。
+
+#### Verification
+- `cd frontend; npm run build` - PASS，仍有既有 Monaco chunk size warning。
+- `cd frontend; npm run smoke:workspace-save` - PASS。
+- `cd frontend; $env:ALARIC_SMOKE_REPEAT='3'; npm run smoke:interaction-performance` - PASS；median：桌面 `initial-load=313ms`、`select-session=146ms`、`open-workspace-panel=428ms`、`expand-workspace-dir=64ms`、`open-readme-file=59ms`、`open-run-details=193ms`；窄屏 `initial-load=283ms`、`mobile-open-sidebar=317ms`、`select-session=425ms`、`open-workspace-panel=1031ms`、`expand-workspace-dir=63ms`、`open-readme-file=59ms`、`open-run-details=671ms`。
+- `cd frontend; npm run lint` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` - PASS。
+- `git diff --check` - PASS。
+- 提交前 staged secret scan - PASS。
+
+#### Secret handling
+- 本轮只调整前端 tab 预取时机和中文进度/性能记录；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-12 - 右侧高频面板预取与 Run Details 首开提速
 
 #### Completed
