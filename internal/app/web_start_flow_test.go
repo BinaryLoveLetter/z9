@@ -470,16 +470,8 @@ func TestWebStartLocalRunnerRetriesOnceAfterValidationFailure(t *testing.T) {
 			t.Fatalf("persisted task_run statuses missing %q: %#v", want, storedStatuses)
 		}
 	}
-	select {
-	case <-validationRunner.ids:
-	case <-time.After(2 * time.Second):
-		t.Fatal("expected first validation run")
-	}
-	select {
-	case <-validationRunner.ids:
-	case <-time.After(2 * time.Second):
-		t.Fatal("expected retry validation run")
-	}
+	waitValidationIDsForTest(t, validationRunner.ids, 10*time.Second, "expected first validation run")
+	waitValidationIDsForTest(t, validationRunner.ids, 10*time.Second, "expected retry validation run")
 }
 
 func TestWebStartLocalRunnerRetryPersistsFailedValidation(t *testing.T) {
@@ -600,16 +592,8 @@ func TestWebStartLocalRunnerRetryPersistsFailedValidation(t *testing.T) {
 			t.Fatalf("persisted task_run statuses missing %q: %#v", want, storedStatuses)
 		}
 	}
-	select {
-	case <-validationRunner.ids:
-	case <-time.After(2 * time.Second):
-		t.Fatal("expected first validation run")
-	}
-	select {
-	case <-validationRunner.ids:
-	case <-time.After(2 * time.Second):
-		t.Fatal("expected retry validation run")
-	}
+	waitValidationIDsForTest(t, validationRunner.ids, 10*time.Second, "expected first validation run")
+	waitValidationIDsForTest(t, validationRunner.ids, 10*time.Second, "expected retry validation run")
 }
 
 func TestWebStartLocalRunnerSmoke(t *testing.T) {

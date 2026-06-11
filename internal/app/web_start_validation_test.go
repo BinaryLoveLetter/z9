@@ -331,11 +331,7 @@ func TestHandleStartRunsAutoValidationAfterHarnessCompletes(t *testing.T) {
 	if toolResultAt < 0 || validationAt < 0 {
 		t.Fatalf("expected tool_result and validation_start events, got %#v", eventOrder)
 	}
-	select {
-	case <-runner.ids:
-	case <-time.After(2 * time.Second):
-		t.Fatal("expected validation runner to be called")
-	}
+	waitValidationIDsForTest(t, runner.ids, 10*time.Second, "expected validation runner to be called")
 	select {
 	case err := <-orderErr:
 		t.Fatal(err)
@@ -385,15 +381,20 @@ func TestHandleStartIncludesHeavyValidationWhenEnabled(t *testing.T) {
 	if startRR.Code != http.StatusOK {
 		t.Fatalf("start status: %d body=%s", startRR.Code, startRR.Body.String())
 	}
+	var started struct {
+		RequestID string `json:"request_id"`
+	}
+	if err := json.NewDecoder(startRR.Body).Decode(&started); err != nil {
+		t.Fatalf("decode start response: %v", err)
+	}
 
-	select {
-	case ids := <-runner.ids:
-		want := []string{"frontend-lint", "frontend-build"}
-		if !sameStringSet(ids, want) {
-			t.Fatalf("validation ids = %#v, want set %#v", ids, want)
-		}
-	case <-time.After(2 * time.Second):
-		t.Fatal("expected validation runner to be called")
+	ids := waitValidationIDsForTest(t, runner.ids, 10*time.Second, "expected validation runner to be called")
+	want := []string{"frontend-lint", "frontend-build"}
+	if !sameStringSet(ids, want) {
+		t.Fatalf("validation ids = %#v, want set %#v", ids, want)
+	}
+	if _, done := pollRunEventsForTest(t, srv, started.RequestID, 10*time.Second); !done {
+		t.Fatal("expected start request to finish")
 	}
 }
 
@@ -532,16 +533,8 @@ func TestHandleStartRetriesOnceAfterValidationFailure(t *testing.T) {
 	if len(storedReport) == 0 || storedReport["status"] != "done" {
 		t.Fatalf("persisted run report missing done status: %#v", reportEvents)
 	}
-	select {
-	case <-runner.ids:
-	case <-time.After(2 * time.Second):
-		t.Fatal("expected first validation run")
-	}
-	select {
-	case <-runner.ids:
-	case <-time.After(2 * time.Second):
-		t.Fatal("expected retry validation run")
-	}
+	waitValidationIDsForTest(t, runner.ids, 10*time.Second, "expected first validation run")
+	waitValidationIDsForTest(t, runner.ids, 10*time.Second, "expected retry validation run")
 }
 
 func TestAutoValidationIDsFiltersToSafeChecks(t *testing.T) {

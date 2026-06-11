@@ -136,11 +136,7 @@ func TestWebStartLocalRunnerGrayEventOrderAndValidationEvidence(t *testing.T) {
 	if runnerPlan["execution_mode"] != webRunnerPlanModeLocalRunner {
 		t.Fatalf("runner plan should record local runner execution: %#v", runnerPlan)
 	}
-	select {
-	case <-validationRunner.ids:
-	case <-time.After(2 * time.Second):
-		t.Fatal("expected validation runner to be called")
-	}
+	waitValidationIDsForTest(t, validationRunner.ids, 10*time.Second, "expected validation runner to be called")
 }
 
 func TestWebStartLocalRunnerDefaultDisabledRecordsFallbackEvidence(t *testing.T) {

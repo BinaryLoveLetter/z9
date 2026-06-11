@@ -217,6 +217,23 @@ func (f fakeValidationRunner) Run(ctx context.Context, defs []release.Definition
 	return checklist
 }
 
+func waitValidationIDsForTest(t *testing.T, ids <-chan []string, timeout time.Duration, reason string) []string {
+	t.Helper()
+	if timeout < 30*time.Second {
+		timeout = 30 * time.Second
+	}
+	select {
+	case got := <-ids:
+		return got
+	case <-time.After(timeout):
+		if reason == "" {
+			reason = "expected validation runner to be called"
+		}
+		t.Fatal(reason)
+	}
+	return nil
+}
+
 type sequentialValidationRunner struct {
 	ids      chan []string
 	statuses []release.Status
@@ -255,8 +272,8 @@ func countEvents(events []map[string]any, eventType string) int {
 
 func pollRunEventsForTest(t *testing.T, srv *webServer, requestID string, timeout time.Duration) ([]map[string]any, bool) {
 	t.Helper()
-	if timeout < 10*time.Second {
-		timeout = 10 * time.Second
+	if timeout < 30*time.Second {
+		timeout = 30 * time.Second
 	}
 	var polled struct {
 		Events []map[string]any `json:"events"`

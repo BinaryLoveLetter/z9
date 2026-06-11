@@ -8,18 +8,21 @@ import (
 	"io"
 	"os/exec"
 	"sync"
+	"time"
 
 	"github.com/alaric-ai/alaric/internal/safego"
 )
 
 // StdioClient connects to an MCP server via stdio (subprocess).
 type StdioClient struct {
-	cmd     *exec.Cmd
-	stdin   io.WriteCloser
-	stdout  io.ReadCloser
-	mu      sync.Mutex
-	idSeq   int
-	pending map[int]chan json.RawMessage
+	cmd       *exec.Cmd
+	stdin     io.WriteCloser
+	stdout    io.ReadCloser
+	mu        sync.Mutex
+	idSeq     int
+	pending   map[int]chan json.RawMessage
+	closeOnce sync.Once
+	closeErr  error
 }
 
 // StdioServerConfig describes how to launch an MCP server subprocess.
@@ -48,6 +51,7 @@ func NewStdioClient(ctx context.Context, cfg StdioServerConfig) (*StdioClient, e
 	if err != nil {
 		return nil, fmt.Errorf("stderr pipe: %w", err)
 	}
+	cmd.WaitDelay = 500 * time.Millisecond
 
 	if err := cmd.Start(); err != nil {
 		return nil, fmt.Errorf("start %s: %w", cfg.Command, err)
@@ -82,6 +86,7 @@ func NewStdioClient(ctx context.Context, cfg StdioServerConfig) (*StdioClient, e
 		},
 	}); err != nil {
 		_ = cmd.Process.Kill()
+		_ = cmd.Wait()
 		return nil, fmt.Errorf("initialize: %w", err)
 	}
 
@@ -117,9 +122,32 @@ func (c *StdioClient) CallTool(ctx context.Context, name string, args map[string
 
 // Close stops the subprocess.
 func (c *StdioClient) Close() error {
-	_ = c.stdin.Close()
-	_ = c.stdout.Close()
-	return c.cmd.Process.Kill()
+	if c == nil {
+		return nil
+	}
+	c.closeOnce.Do(func() {
+		if c.cmd == nil || c.cmd.Process == nil {
+			return
+		}
+		_ = c.stdin.Close()
+		done := make(chan error, 1)
+		safego.Go("mcp.stdio_wait", func() {
+			done <- c.cmd.Wait()
+		})
+		select {
+		case err := <-done:
+			c.closeErr = err
+		case <-time.After(2 * time.Second):
+			if err := c.cmd.Process.Kill(); err != nil {
+				c.closeErr = err
+			}
+			if err := <-done; c.closeErr == nil {
+				c.closeErr = err
+			}
+		}
+		_ = c.stdout.Close()
+	})
+	return c.closeErr
 }
 
 type jsonrpcRequest struct {

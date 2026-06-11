@@ -237,9 +237,12 @@ func runGitSummaryCommand(workingDir string, args ...string) (string, error) {
 }
 
 func runGitSummaryCommandContext(ctx context.Context, workingDir string, args ...string) (string, error) {
+	cmdCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
 	// #nosec G204 -- fixed git executable; args come from git summary helpers and are passed without a shell.
-	cmd := exec.CommandContext(ctx, "git", args...)
+	cmd := exec.CommandContext(cmdCtx, "git", args...)
 	cmd.Dir = workingDir
+	cmd.WaitDelay = 500 * time.Millisecond
 	out, err := cmd.Output()
 	if err != nil {
 		return "", err
