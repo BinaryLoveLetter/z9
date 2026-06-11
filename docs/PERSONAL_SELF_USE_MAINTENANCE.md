@@ -8,6 +8,20 @@
 
 ## 日常检查入口
 
+最轻自检：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1 -FastOnly
+```
+
+适合场景：
+
+- 刚做了很小的后端改动。
+- 想快速确认仓库安全检查、核心 Go 包、构建和启动前置检查没坏。
+- 还没准备提交，只想低成本看一眼。
+
+`-FastOnly` 会跳过 MCP 真实 stdio 覆盖、Web local runner smoke 和 frontend lint。涉及 MCP、Web runner、frontend 或准备提交时，不要只依赖这个模式。
+
 快速自检：
 
 ```powershell
@@ -28,6 +42,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-quick-check
 - 如果 `frontend/node_modules` 已存在，则运行 frontend lint；不存在则跳过并提示。
 - 构建 `alaric.exe`，检查 `--version`。
 - 执行 Web 启动前置检查。
+
+模式选择：
+
+- `-FastOnly`：日常最轻检查，适合小改后的快速反馈。
+- 默认模式：日常提交前检查，包含 MCP 和 Web runner 关键路径。
+- `-Full`：大改或推送前检查，运行全项目 short tests、`go vet` 和可用的 Go lint。
 
 完整本地守门：
 

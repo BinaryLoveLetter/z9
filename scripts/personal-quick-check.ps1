@@ -1,5 +1,6 @@
 param(
     [switch]$Full,
+    [switch]$FastOnly,
     [switch]$SkipFrontend,
     [switch]$SkipWebSmoke
 )
@@ -42,6 +43,10 @@ function Test-CommandAvailable {
 
 Push-Location $repoRoot
 try {
+    if ($Full -and $FastOnly) {
+        throw "-Full and -FastOnly cannot be used together"
+    }
+
     Write-Step "Workspace safety checks"
     Invoke-NativeCommand "powershell" @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/pre-commit-local.ps1", "-PlanOnly")
 
@@ -58,6 +63,15 @@ try {
         } else {
             Write-Host "golangci-lint not found, skipped." -ForegroundColor Yellow
         }
+    } elseif ($FastOnly) {
+        Write-Step "FastOnly Go package tests"
+        Invoke-NativeCommand "go" @(
+            "test", "-short", "-count=1",
+            "./cmd/alaric",
+            "./internal/config",
+            "./internal/vault",
+            "./internal/runner"
+        )
     } else {
         Write-Step "Fast Go package tests"
         Invoke-NativeCommand "go" @(
@@ -80,7 +94,11 @@ try {
         }
     }
 
-    if (-not $SkipFrontend) {
+    if ($FastOnly) {
+        Write-Host ""
+        Write-Host "==> Frontend lint"
+        Write-Host "FastOnly mode skips frontend lint. Use default or -Full when frontend files changed." -ForegroundColor Yellow
+    } elseif (-not $SkipFrontend) {
         if (Test-Path (Join-Path $frontendDir "node_modules")) {
             Write-Step "Frontend lint"
             Invoke-NativeCommand "npm" @("run", "lint") $frontendDir

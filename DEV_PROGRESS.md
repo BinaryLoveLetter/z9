@@ -85,6 +85,27 @@
 #### Secret handling
 - 本轮只修改测试 helper 构建方式和进度记录；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
+### 2026-06-12 - FastOnly 自用检查模式
+
+#### Completed
+- `scripts/personal-quick-check.ps1` 新增 `-FastOnly` 模式。
+- `-FastOnly` 保留 workspace 安全检查、核心 Go 包测试、Windows binary 构建、`--version` 检查和 Web 启动前置检查。
+- `-FastOnly` 跳过 MCP 真实 stdio 覆盖、Web local runner smoke 和 frontend lint；默认模式和 `-Full` 语义保持不变。
+- `docs/PERSONAL_SELF_USE_MAINTENANCE.md` 补充最轻自检、默认自检和完整守门的使用边界。
+
+#### Current position
+- `personal-quick-check.ps1 -FastOnly` 本轮测量：约 40 秒。
+- 默认 `personal-quick-check.ps1` 本轮测量：约 67 秒。
+- 下一步建议：进入“本地 doctor”打磨，检查端口、配置、数据库、git 状态和敏感文件忽略规则。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1 -FastOnly` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS。
+- 提交前 staged secret scan - PASS。
+
+#### Secret handling
+- 本轮只修改本地检查脚本、自用维护文档和进度记录；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ## 当前状态快照（2026-06-05）
 
 - 当前阶段：I1-I4 迭代修复 + 深度安全审查已完成；三轮递进式质量保障全部完成。
