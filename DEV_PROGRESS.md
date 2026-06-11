@@ -64,6 +64,27 @@
 #### Secret handling
 - 本轮只修改测试分层、测试 helper 和进度记录；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
+### 2026-06-12 - MCP 测试提速与稳定性修复
+
+#### Completed
+- `internal/mcp` 的 stdio client 测试改为在 `TestMain` 中只构建一次 JSON-RPC echo helper，避免每个测试重复 `go build`。
+- fake MCP server helper 子进程检测 `Z9_MCP_FAKE_SERVER=1` 后跳过 echo helper 构建，避免 manager 集成测试被 TestMain 额外构建拖到启动超时。
+- 保留真实 stdio 子进程覆盖，未改为纯 mock。
+
+#### Current position
+- `internal/mcp` short 单包本轮测量：约 14 秒。
+- 本轮开始时 JSON 采样显示 stdio client 单测每个约 9-11 秒，且连续 3 轮会触发 manager 初始化超时。
+- 下一步建议：如果还要继续提速，可以给 `personal-quick-check.ps1` 增加更轻的 `-FastOnly` 模式，跳过 MCP 真实 stdio 覆盖，只在提交前跑完整快速自检。
+
+#### Verification
+- `go test -short -count=3 ./internal/mcp -v` - PASS。
+- `go test -short -count=1 ./internal/mcp` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS。
+- 提交前 staged secret scan - PASS。
+
+#### Secret handling
+- 本轮只修改测试 helper 构建方式和进度记录；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ## 当前状态快照（2026-06-05）
 
 - 当前阶段：I1-I4 迭代修复 + 深度安全审查已完成；三轮递进式质量保障全部完成。

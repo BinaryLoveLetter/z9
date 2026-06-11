@@ -2,8 +2,10 @@ package mcp
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -72,24 +74,68 @@ func main() {
 }
 `
 
-// buildEchoBinary compiles the JSON-RPC echo helper.
-func buildEchoBinary(t *testing.T) string {
-	t.Helper()
-	dir := t.TempDir()
-	src := dir + "/echo.go"
-	if err := os.WriteFile(src, []byte(jsonrpcEchoSrc), 0644); err != nil {
-		t.Fatalf("write echo source: %v", err)
+var jsonrpcEchoBinary string
+
+func TestMain(m *testing.M) {
+	if os.Getenv("Z9_MCP_FAKE_SERVER") == "1" {
+		os.Exit(m.Run())
 	}
-	bin := dir + "/echo"
+
+	dir, err := os.MkdirTemp("", "alaric-mcp-echo-*")
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "create echo helper dir: %v\n", err)
+		os.Exit(1)
+	}
+	jsonrpcEchoBinary = filepath.Join(dir, "echo")
 	if isWindowsTest() {
-		bin += ".exe"
+		jsonrpcEchoBinary += ".exe"
+	}
+	if err := buildEchoBinary(dir, jsonrpcEchoBinary); err != nil {
+		_ = os.RemoveAll(dir)
+		fmt.Fprintf(os.Stderr, "build echo helper: %v\n", err)
+		os.Exit(1)
+	}
+
+	code := m.Run()
+	if err := removeEchoHelperDir(dir); err != nil && code == 0 {
+		fmt.Fprintf(os.Stderr, "remove echo helper dir: %v\n", err)
+		code = 1
+	}
+	os.Exit(code)
+}
+
+func removeEchoHelperDir(dir string) error {
+	var err error
+	for i := 0; i < 5; i++ {
+		err = os.RemoveAll(dir)
+		if err == nil {
+			return nil
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	return err
+}
+
+// buildEchoBinary compiles the JSON-RPC echo helper once for this test package.
+func buildEchoBinary(dir, bin string) error {
+	src := filepath.Join(dir, "echo.go")
+	if err := os.WriteFile(src, []byte(jsonrpcEchoSrc), 0644); err != nil {
+		return fmt.Errorf("write echo source: %w", err)
 	}
 	cmd := exec.Command("go", "build", "-o", bin, src)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
-		t.Fatalf("build echo binary: %v\n%s", err, out)
+		return fmt.Errorf("%w\n%s", err, out)
 	}
-	return bin
+	return nil
+}
+
+func echoBinaryForTest(t *testing.T) string {
+	t.Helper()
+	if jsonrpcEchoBinary == "" {
+		t.Fatal("echo helper binary was not built")
+	}
+	return jsonrpcEchoBinary
 }
 
 func isWindowsTest() bool {
@@ -99,7 +145,7 @@ func isWindowsTest() bool {
 const stdioClientTestTimeout = 30 * time.Second
 
 func TestStdioClientInitialize(t *testing.T) {
-	bin := buildEchoBinary(t)
+	bin := echoBinaryForTest(t)
 	ctx, cancel := context.WithTimeout(context.Background(), stdioClientTestTimeout)
 	defer cancel()
 
@@ -121,7 +167,7 @@ func TestStdioClientInitialize(t *testing.T) {
 }
 
 func TestStdioClientListTools(t *testing.T) {
-	bin := buildEchoBinary(t)
+	bin := echoBinaryForTest(t)
 	ctx, cancel := context.WithTimeout(context.Background(), stdioClientTestTimeout)
 	defer cancel()
 
@@ -149,7 +195,7 @@ func TestStdioClientListTools(t *testing.T) {
 }
 
 func TestStdioClientCallTool(t *testing.T) {
-	bin := buildEchoBinary(t)
+	bin := echoBinaryForTest(t)
 	ctx, cancel := context.WithTimeout(context.Background(), stdioClientTestTimeout)
 	defer cancel()
 
@@ -186,7 +232,7 @@ func TestStdioClientNoProcess(t *testing.T) {
 }
 
 func TestStdioClientContextCancel(t *testing.T) {
-	bin := buildEchoBinary(t)
+	bin := echoBinaryForTest(t)
 	ctx, cancel := context.WithCancel(context.Background())
 
 	client, err := NewStdioClient(ctx, StdioServerConfig{
