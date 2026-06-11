@@ -2,7 +2,9 @@ package app
 
 import (
 	"context"
+	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -10,7 +12,7 @@ import (
 )
 
 func webGitSummaryFor(workingDir string) webGitSummary {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	return webGitSummaryForContext(ctx, workingDir)
 }
@@ -19,6 +21,10 @@ func webGitSummaryForContext(ctx context.Context, workingDir string) webGitSumma
 	out := webGitSummary{Branch: "unknown", Files: []webGitFileSummary{}}
 	if strings.TrimSpace(workingDir) == "" {
 		out.Error = "working directory unavailable"
+		return out
+	}
+	if !webGitMetadataExists(workingDir) {
+		out.Error = "working directory is not a git repository"
 		return out
 	}
 	branch, err := runGitSummaryCommandContext(ctx, workingDir, "rev-parse", "--abbrev-ref", "HEAD")
@@ -56,6 +62,23 @@ func webGitSummaryForContext(ctx context.Context, workingDir string) webGitSumma
 		}
 	}
 	return out
+}
+
+func webGitMetadataExists(workingDir string) bool {
+	dir, err := filepath.Abs(strings.TrimSpace(workingDir))
+	if err != nil {
+		dir = filepath.Clean(strings.TrimSpace(workingDir))
+	}
+	for {
+		if _, err := os.Stat(filepath.Join(dir, ".git")); err == nil {
+			return true
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return false
+		}
+		dir = parent
+	}
 }
 
 func parseWebGitStatus(status string) []webGitFileSummary {
@@ -231,18 +254,18 @@ func attachWebGitDiff(files []webGitFileSummary, diff string) {
 }
 
 func runGitSummaryCommand(workingDir string, args ...string) (string, error) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	return runGitSummaryCommandContext(ctx, workingDir, args...)
 }
 
 func runGitSummaryCommandContext(ctx context.Context, workingDir string, args ...string) (string, error) {
-	cmdCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	cmdCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
 	defer cancel()
 	// #nosec G204 -- fixed git executable; args come from git summary helpers and are passed without a shell.
 	cmd := exec.CommandContext(cmdCtx, "git", args...)
 	cmd.Dir = workingDir
-	cmd.WaitDelay = 500 * time.Millisecond
+	cmd.WaitDelay = 2 * time.Second
 	out, err := cmd.Output()
 	if err != nil {
 		return "", err

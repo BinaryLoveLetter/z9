@@ -19,6 +19,28 @@
 #### Secret handling
 - 本轮只新增维护脚本和中文文档；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
+### 2026-06-12 - 测试提速第一轮
+
+#### Completed
+- `webGitSummaryFor` 在执行 git 子命令前先检查当前目录或父目录是否存在 `.git`，非 Git 临时目录直接返回，避免大量 Web 测试在 `t.TempDir()` 上启动 git。
+- 将真实 Git 仓库摘要测试从 `-short` 模式拆出，保留在完整测试中覆盖。
+- 放宽真实 Git 仓库摘要的命令预算，避免 Windows 上 `git diff --cached` 偶发慢导致完整测试误失败。
+
+#### Current position
+- `internal/app` short 全包本轮测量：约 211 秒。
+- 本轮优化前同机测量：约 428 秒。
+- 下一步建议：继续拆分其他真实进程/真实仓库集成测试，目标是把个人日常自检稳定压到 1-2 分钟内。
+
+#### Verification
+- `go test -short -count=1 ./internal/app -run "TestWebGitSummary|TestWebStartUsesLocalRunnerWhenEnabled" -v` - PASS。
+- `go test -count=1 ./internal/app -run "TestWebGitSummaryIncludesDiffFiles|TestWebGitSummaryGroupsChangedFiles" -v` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS。
+- `go test -short -count=1 ./internal/app -timeout 1200s` - PASS。
+- 提交前 staged secret scan - PASS。
+
+#### Secret handling
+- 本轮只修改 Git 摘要逻辑、测试分层和进度记录；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ## 当前状态快照（2026-06-05）
 
 - 当前阶段：I1-I4 迭代修复 + 深度安全审查已完成；三轮递进式质量保障全部完成。

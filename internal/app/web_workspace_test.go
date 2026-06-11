@@ -109,6 +109,9 @@ func TestWebHistoryPersistsByProject(t *testing.T) {
 }
 
 func TestWebGitSummaryIncludesDiffFiles(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping real git repository integration test in short mode")
+	}
 	dir := t.TempDir()
 	runWebGitTestCommand(t, dir, "init")
 	runWebGitTestCommand(t, dir, "config", "user.email", "test@example.invalid")
@@ -170,7 +173,23 @@ func TestWebGitSummaryForContextHonorsCanceledContext(t *testing.T) {
 	}
 }
 
+func TestWebGitSummarySkipsNonGitDirectory(t *testing.T) {
+	summary := webGitSummaryFor(t.TempDir())
+	if summary.Branch != "unknown" {
+		t.Fatalf("branch = %q, want unknown", summary.Branch)
+	}
+	if summary.Error != "working directory is not a git repository" {
+		t.Fatalf("error = %q", summary.Error)
+	}
+	if len(summary.Files) != 0 {
+		t.Fatalf("expected no files for non-git directory, got %#v", summary.Files)
+	}
+}
+
 func TestWebGitSummaryGroupsChangedFiles(t *testing.T) {
+	if testing.Short() {
+		t.Skip("skipping real git repository integration test in short mode")
+	}
 	dir := t.TempDir()
 	runWebGitTestCommand(t, dir, "init")
 	runWebGitTestCommand(t, dir, "config", "user.email", "test@example.invalid")
