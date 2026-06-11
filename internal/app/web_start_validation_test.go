@@ -425,8 +425,6 @@ func TestHandleStartRetriesOnceAfterValidationFailure(t *testing.T) {
 		settings: settings,
 		newHarness: func(sessionID *string, maxTurns int) (webHarnessRunner, *types.Session, error) {
 			fakeHarness := newFakeWebHarness()
-			fakeHarness.database = database
-			fakeHarness.sessionID = session.ID
 			return fakeHarness, session, nil
 		},
 		runValidation: func(workingDir string, timeout time.Duration) webValidationRunner {

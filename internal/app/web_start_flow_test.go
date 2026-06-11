@@ -401,8 +401,6 @@ func TestWebStartLocalRunnerRetriesOnceAfterValidationFailure(t *testing.T) {
 			t.Fatalf("unexpected max turns: %d", maxTurns)
 		}
 		fakeHarness := newFakeWebHarness()
-		fakeHarness.database = database
-		fakeHarness.sessionID = session.ID
 		harnesses = append(harnesses, fakeHarness)
 		return fakeHarness, session, nil
 	}, runValidation: func(workingDir string, timeout time.Duration) webValidationRunner {
@@ -518,8 +516,6 @@ func TestWebStartLocalRunnerRetryPersistsFailedValidation(t *testing.T) {
 			t.Fatalf("unexpected max turns: %d", maxTurns)
 		}
 		fakeHarness := newFakeWebHarness()
-		fakeHarness.database = database
-		fakeHarness.sessionID = session.ID
 		harnesses = append(harnesses, fakeHarness)
 		return fakeHarness, session, nil
 	}, runValidation: func(workingDir string, timeout time.Duration) webValidationRunner {

@@ -8865,3 +8865,23 @@
 
 #### Secret handling
 - 本轮只修改测试 helper 和进度记录，未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-11 - CI Ubuntu fast retry 用例隔离
+
+#### Completed
+- 第十次 GitHub Actions 验证已确认 frontend 通过，Ubuntu `go vet` 与 `golangci-lint` 通过，失败点回到 `go test -short -count=1 ./...` 中的 app retry 用例。
+- 已定位 `TestWebStartLocalRunnerRetriesOnceAfterValidationFailure` 与 `TestHandleStartRetriesOnceAfterValidationFailure` 同样不需要 fake harness 写入 messages 表；它们验证的是 retry 事件、validation summary 和 final report。
+- 已将这些 validation retry 用例的 fake harness 与 DB message 写入解耦，保留事件流、runCount 和 session event 断言，避免无关 SQLite message 保存路径把测试带入执行 error 分支。
+
+#### Verification
+- `go test -short -count=5 ./internal/app -run 'TestWebStartLocalRunnerRetriesOnceAfterValidationFailure|TestWebStartLocalRunnerRetryPersistsFailedValidation|TestHandleStartRetriesOnceAfterValidationFailure'` - PASS。
+- `go test -short -count=1 ./internal/app` - PASS。
+- `go test -short -count=1 ./...` - PASS。
+- `go vet ./...` - PASS。
+- `go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.12.2 run --timeout=5m` - PASS，`0 issues`。
+
+#### Current position
+- 下一步是提交并推送 Ubuntu fast retry 隔离修复，触发 GitHub Actions 重新验证。
+
+#### Secret handling
+- 本轮只修改测试用例隔离逻辑和进度记录，未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
