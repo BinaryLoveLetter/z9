@@ -1,5 +1,30 @@
 # Alaric - 开发进度
 
+### 2026-06-12 - 前端事件行性能打磨
+
+#### Completed
+- 优化 `EventsTab` 普通事件行渲染边界，`EventRow` 不再接收整块事件模型对象，而是接收 `position`、`summary`、`iconKind` 等 primitive props。
+- 保留已有 `visibleEvents` 派生和 `React.memo` 子组件结构，降低轮询刷新或新增事件时未变化事件行被对象引用变化牵连重渲染的概率。
+
+#### Current position
+- 当前性能打磨继续沿用 `docs/PERFORMANCE_BASELINE_CURRENT.md` 的前端事件面板方向。
+- 本轮是低风险渲染边界优化，不改变事件数据、排序、摘要文案或图标规则。
+- 交互性能 smoke 本轮通过；`open-run-details` 数字有本机波动，作为趋势参考，不作为单次硬结论。
+
+#### Verification
+- `cd frontend; npm ci` - PASS。
+- `cd frontend; npm run lint` - PASS。
+- `cd frontend; npm test` - PASS，25 个测试文件、330 个用例通过。
+- `cd frontend; npm run build` - PASS，仍有既有 Monaco chunk size warning。
+- `cd frontend; npm run smoke:interaction-performance` - PASS；桌面 `initial-load=335ms`、`select-session=148ms`、`open-workspace-panel=429ms`、`expand-workspace-dir=77ms`、`open-readme-file=827ms`、`open-run-details=1004ms`；窄屏 `initial-load=315ms`、`mobile-open-sidebar=299ms`、`select-session=321ms`、`open-workspace-panel=977ms`、`expand-workspace-dir=75ms`、`open-readme-file=844ms`、`open-run-details=1516ms`。
+- `cd frontend; npm run build:embed` - PASS，仍有既有 Monaco chunk size warning。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` - PASS。
+- `git diff --check` - PASS。
+- 提交前 staged secret scan - PASS。
+
+#### Secret handling
+- 本轮只修改前端事件行渲染边界和中文进度/性能记录；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-12 - 文档瘦身
 
 #### Completed

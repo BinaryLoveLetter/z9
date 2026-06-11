@@ -131,7 +131,14 @@ function EventsTab() {
         <div className="text-xs" style={{ color: 'var(--text2)' }}>{t('events.empty')}</div>
       )}
       <div className="space-y-1">
-        {visibleEvents.map((evt) => <EventRow key={evt.id} event={evt} />)}
+        {visibleEvents.map((evt) => (
+          <EventRow
+            key={evt.id}
+            position={evt.position}
+            summary={evt.summary}
+            iconKind={evt.iconKind}
+          />
+        ))}
       </div>
     </div>
   )
@@ -157,13 +164,17 @@ type EventRowModel = {
   iconKind: ReturnType<typeof eventIconKind>
 }
 
-const EventRow = memo(function EventRow({ event }: { event: EventRowModel }) {
+const EventRow = memo(function EventRow({
+  position,
+  summary,
+  iconKind,
+}: Omit<EventRowModel, 'id'>) {
   return (
     <div className="flex items-center gap-2 px-2 py-1 rounded text-xs" style={{ background: 'var(--bg3)' }}>
-      {eventIcon(event.iconKind)}
-      <span className="flex-1 truncate" style={{ color: 'var(--text2)' }}>{event.summary}</span>
+      {eventIcon(iconKind)}
+      <span className="flex-1 truncate" style={{ color: 'var(--text2)' }}>{summary}</span>
       <span className="shrink-0" style={{ color: 'var(--text2)', fontFamily: 'var(--font-mono)', fontSize: '10px' }}>
-        #{event.position}
+        #{position}
       </span>
     </div>
   )
