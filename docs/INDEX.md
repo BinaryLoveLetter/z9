@@ -18,6 +18,7 @@
 - [PERSONAL_USE_OPTIMIZATION_ROUND4_PLAN](PERSONAL_USE_OPTIMIZATION_ROUND4_PLAN.md)：个人使用优化第四轮方案，聚焦任务复盘、维护节奏、本地周检和低打扰自检。
 - [PERSONAL_WEEKLY_CHECKLIST](PERSONAL_WEEKLY_CHECKLIST.md)：个人本地周检清单，串联进度、门禁、Health、维护预览和下一阶段计划。
 - [PERSONAL_MAINTENANCE_POLICY](PERSONAL_MAINTENANCE_POLICY.md)：个人本地维护策略，记录 Health 维护入口的清理边界、保留规则、preview/confirm 流程和周检记录格式。
+- [PERSONAL_SELF_USE_MAINTENANCE](PERSONAL_SELF_USE_MAINTENANCE.md)：个人自用维护手册，记录快速自检、备份点、回滚和密钥边界。
 - [PROJECT_CONTEXT_SUMMARY](PROJECT_CONTEXT_SUMMARY.md)：可审阅的本地项目上下文摘要，会进入 Web 执行型任务上下文，记录技术栈、入口、常用命令、验证命令和风险边界。
 - [PERSONAL_WORKING_RULES](PERSONAL_WORKING_RULES.md)：可审阅的个人工作约定摘要，会进入 Web 执行型任务上下文，记录语言、安全、修改、验证和提交规则。
 - [ARCHITECTURE_BOUNDARY_REVIEW](ARCHITECTURE_BOUNDARY_REVIEW.md)：A5 架构边界稳定性复核、风险清单和边界测试入口。

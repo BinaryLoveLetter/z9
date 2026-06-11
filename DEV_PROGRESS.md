@@ -1,5 +1,24 @@
 # Alaric - 开发进度
 
+### 2026-06-12 - 个人自用维护模式收口
+
+#### Completed
+- 新增 `scripts/personal-quick-check.ps1`，作为 Windows 11 日常快速自检入口。
+- 新增 `docs/PERSONAL_SELF_USE_MAINTENANCE.md`，明确项目按个人自用工具维护，不按公开产品发布节奏推进。
+- 更新 `docs/INDEX.md`，加入个人自用维护手册入口。
+
+#### Current position
+- 当前项目状态：`v1.1.1-rc1` 保留为个人备份点和回滚点，不作为公开发布承诺。
+- 日常推荐入口：`powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1`。
+- 大改或推送前推荐入口：`powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1 -Full`。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS。
+- 提交前 staged secret scan - PASS。
+
+#### Secret handling
+- 本轮只新增维护脚本和中文文档；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ## 当前状态快照（2026-06-05）
 
 - 当前阶段：I1-I4 迭代修复 + 深度安全审查已完成；三轮递进式质量保障全部完成。
