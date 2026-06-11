@@ -129,6 +129,8 @@ async function main() {
   assertIncludes(rightContext, 'const activeWorkspaceTab = useMemo(', 'right context memoizes active workspace tab lookup')
   assertIncludes(rightContext, 'const handleEditorChange = useCallback(', 'right context memoizes editor change handler')
   assertIncludes(rightContext, 'const tabs = useMemo(', 'right context memoizes visible tab descriptors')
+  assertIncludes(rightContext, "void import('../inspector/WorkspaceTab')", 'right context preloads workspace tab on idle')
+  assertIncludes(rightContext, "void import('../inspector/EventsTab')", 'right context preloads events tab on idle')
   assertIncludes(rightContext, 'fallback={<EditorLoadingFallback height={props.height} value={props.value} />}', 'right context editor fallback shows file content while Monaco chunk loads')
   assertIncludes(rightContext, 'export default memo(RightContext)', 'right context skips unchanged parent rerenders')
   assertIncludes(rightPanel, 'fallback={<EditorLoadingFallback height={props.height} value={props.value} />}', 'right panel editor fallback shows file content while Monaco chunk loads')

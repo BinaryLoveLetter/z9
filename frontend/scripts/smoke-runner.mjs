@@ -628,10 +628,12 @@ async function runInteractionPerformanceViewport(browser, viewport, round) {
         await page.locator('header button').first().click({ timeout: 10000 })
         const sidebar = page.locator('aside.mobile-panel.left.open')
         await sidebar.waitFor({ state: 'visible', timeout: 10000 })
-        await delay(300)
-        await sidebar.locator('button[title="工作区"]').click({ timeout: 10000 })
-        await delay(200)
-        await sidebar.locator('div.flex-1.overflow-y-auto button').first().click({ timeout: 10000 })
+        const workspaceButton = sidebar.locator('button[title="工作区"]')
+        await workspaceButton.waitFor({ state: 'visible', timeout: 10000 })
+        await workspaceButton.click({ timeout: 10000 })
+        const firstWorkspaceItem = sidebar.locator('div.flex-1.overflow-y-auto button').first()
+        await firstWorkspaceItem.waitFor({ state: 'visible', timeout: 10000 })
+        await firstWorkspaceItem.click({ timeout: 10000 })
       } else {
         await clickVisibleButton(page, '工作区')
       }
@@ -650,13 +652,15 @@ async function runInteractionPerformanceViewport(browser, viewport, round) {
         await page.locator('header button').first().click({ timeout: 10000 })
         const sidebar = page.locator('aside.mobile-panel.left.open')
         await sidebar.waitFor({ state: 'visible', timeout: 10000 })
-        await delay(300)
-        await sidebar.locator('button[title="工具"]').click({ timeout: 10000 })
-        await delay(200)
+        const toolsButton = sidebar.locator('button[title="工具"]')
+        await toolsButton.waitFor({ state: 'visible', timeout: 10000 })
+        await toolsButton.click({ timeout: 10000 })
       }
       if (viewport.name === 'narrow') {
         const sidebar = page.locator('aside.mobile-panel.left.open')
-        await sidebar.locator('div.flex-1.overflow-y-auto button').last().click({ timeout: 10000 })
+        const eventsButton = sidebar.locator('div.flex-1.overflow-y-auto button').last()
+        await eventsButton.waitFor({ state: 'visible', timeout: 10000 })
+        await eventsButton.click({ timeout: 10000 })
       } else {
         await clickVisibleButton(page, '工具')
         await clickVisibleButton(page, '事件')

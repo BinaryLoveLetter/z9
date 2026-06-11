@@ -1,5 +1,31 @@
 # Alaric - 开发进度
 
+### 2026-06-12 - 右侧高频面板预取与 Run Details 首开提速
+
+#### Completed
+- `smoke:interaction-performance` 的窄屏工作区/事件路径去掉固定 `delay(300/200)`，改为等待真实按钮可见后点击，减少测量噪声。
+- `RightContext` 挂载后通过 `requestIdleCallback` 预取 `WorkspaceTab` 和 `EventsTab`，默认首屏仍保持 lazy，但高频右侧 tab 首开更少等待 chunk 加载。
+- `workspace-save-smoke.mjs` 增加静态断言，保护 Workspace/Events idle preload。
+
+#### Current position
+- `open-run-details` 本轮 repeat=3 median：桌面 `190ms`，窄屏 `818ms`；上一轮同机数据为桌面 `975ms`、窄屏 `975ms`。
+- `open-readme-file` 继续稳定在 50-60ms 级别。
+- 主入口构建体积从约 `128.30 kB` 到 `128.72 kB`，增加约 `0.42 kB`，换取 Workspace/Events 首开预取。
+
+#### Verification
+- `cd frontend; npm run lint` - PASS。
+- `cd frontend; npm run build` - PASS，仍有既有 Monaco chunk size warning。
+- `cd frontend; $env:ALARIC_SMOKE_REPEAT='3'; npm run smoke:interaction-performance` - PASS；median：桌面 `initial-load=299ms`、`select-session=153ms`、`open-workspace-panel=924ms`、`expand-workspace-dir=54ms`、`open-readme-file=62ms`、`open-run-details=190ms`；窄屏 `initial-load=294ms`、`mobile-open-sidebar=310ms`、`select-session=376ms`、`open-workspace-panel=928ms`、`expand-workspace-dir=77ms`、`open-readme-file=51ms`、`open-run-details=818ms`。
+- `cd frontend; npm test` - PASS，25 个测试文件、333 个用例通过。
+- `cd frontend; npm run build:embed` - PASS，仍有既有 Monaco chunk size warning。
+- `cd frontend; npm run smoke:workspace-save` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` - PASS。
+- `git diff --check` - PASS。
+- 提交前 staged secret scan - PASS。
+
+#### Secret handling
+- 本轮只修改前端 smoke 计时、右侧面板预取和中文进度/性能记录；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-12 - 文件打开首屏预览提速
 
 #### Completed

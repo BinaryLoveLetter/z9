@@ -121,6 +121,7 @@
 - 2026-06-12 前端 EventsTab 普通事件行 props 收敛：`EventRow` 不再接收整块事件模型对象，改为接收 `position`、`summary`、`iconKind` primitive props，避免 API 返回新对象时未变化事件行被浅比较牵连重渲染。`smoke:interaction-performance` 本轮通过；桌面 open-run-details 1004ms、窄屏 open-run-details 1516ms，存在本机波动，作为趋势样本记录。
 - 2026-06-12 前端性能测量体系：`EventsTab` 普通事件行模型抽为 `buildEventRowModels` 并补稳定性测试；`smoke:interaction-performance` 支持 `ALARIC_SMOKE_REPEAT` 多轮采样，repeat=3 时输出 median。本轮 repeat=3 median：桌面 open-readme-file 852ms、open-run-details 552ms，窄屏 open-readme-file 848ms、open-run-details 1058ms。
 - 2026-06-12 前端文件打开首屏预览：`RightContext` 和 `RightPanel` 的 Monaco lazy fallback 改为显示当前文件内容，避免 Suspense 加载 MonacoEditor chunk 时用 `Loading editor` 挡住文件内容。repeat=3 median：桌面 open-readme-file 62ms、open-run-details 509ms，窄屏 open-readme-file 64ms、open-run-details 1115ms。
+- 2026-06-12 右侧高频面板预取：`smoke:interaction-performance` 窄屏路径去掉固定等待并改为 DOM 可见等待；`RightContext` 空闲时预取 `WorkspaceTab` 和 `EventsTab`。repeat=3 median：桌面 open-workspace-panel 924ms、open-readme-file 62ms、open-run-details 190ms；窄屏 open-workspace-panel 928ms、open-readme-file 51ms、open-run-details 818ms。主入口约 128.72kB，较上一轮增加约 0.42kB。
 - patch 路径当前不优先优化，除非真实大 diff 或多文件 apply 暴露新瓶颈。
 - benchmark 不作为发布硬阻塞项，但如果同机同命令出现 30% 以上退化，应先解释原因再继续合并优化。
 
@@ -147,4 +148,4 @@ Remove-Item Env:\ALARIC_SMOKE_REPEAT
 
 ## 下一步
 
-继续执行个人使用性能打磨。`open-readme-file` 已明显降到 100ms 内，下一步建议看 `open-run-details` 的窄屏路径和 `open-workspace-panel` 的接近 1 秒波动。
+继续执行个人使用性能打磨。`open-readme-file` 已明显降到 100ms 内，`open-run-details` 桌面已降到 200ms 左右；下一步建议继续看 `open-workspace-panel` 的接近 1 秒波动和窄屏 `open-run-details` 剩余成本。

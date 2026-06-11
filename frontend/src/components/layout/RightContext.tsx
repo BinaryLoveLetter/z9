@@ -48,6 +48,19 @@ function RightContext() {
   )
 
   useEffect(() => {
+    const preloadPrimaryTabs = () => {
+      void import('../inspector/WorkspaceTab')
+      void import('../inspector/EventsTab')
+    }
+    if ('requestIdleCallback' in window) {
+      const idleId = window.requestIdleCallback(preloadPrimaryTabs, { timeout: 1200 })
+      return () => window.cancelIdleCallback(idleId)
+    }
+    const timer = globalThis.setTimeout(preloadPrimaryTabs, 250)
+    return () => globalThis.clearTimeout(timer)
+  }, [])
+
+  useEffect(() => {
     if (!CONTENT_TABS.includes(sidebarTab)) return
     const timer = setTimeout(() => setActiveTab(sidebarTab), 0)
     return () => clearTimeout(timer)
