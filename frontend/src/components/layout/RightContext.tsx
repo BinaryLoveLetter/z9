@@ -139,7 +139,7 @@ function RightContext() {
 const LazyEditorFrame = memo(function LazyEditorFrame(props: MonacoEditorProps) {
   return (
     <div className="flex-1">
-      <Suspense fallback={<EditorLoadingFallback height={props.height} />}>
+      <Suspense fallback={<EditorLoadingFallback height={props.height} value={props.value} />}>
         <MonacoEditor {...props} />
       </Suspense>
     </div>
@@ -164,7 +164,7 @@ function TabLoadingFallback() {
   )
 }
 
-function EditorLoadingFallback({ height }: { height?: string }) {
+function EditorLoadingFallback({ height, value }: { height?: string; value: string }) {
   return (
     <textarea
       readOnly
@@ -178,7 +178,7 @@ function EditorLoadingFallback({ height }: { height?: string }) {
         fontFamily: 'var(--font-mono), Consolas, Courier New, monospace',
         lineHeight: 1.6,
       }}
-      value="Loading editor"
+      value={value}
     />
   )
 }

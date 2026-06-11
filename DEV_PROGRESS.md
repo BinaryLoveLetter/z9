@@ -1,5 +1,31 @@
 # Alaric - 开发进度
 
+### 2026-06-12 - 文件打开首屏预览提速
+
+#### Completed
+- `RightContext` 的 Monaco lazy fallback 改为显示当前文件内容，而不是固定显示 `Loading editor`。
+- `RightPanel` 保持同样修复，避免旧布局入口在 Monaco chunk 加载期间挡住文件内容。
+- `workspace-save-smoke.mjs` 增加静态断言，防止编辑器 lazy fallback 回退成不显示文件内容。
+
+#### Current position
+- `open-readme-file` 已从上一轮 repeat=3 median 的桌面约 `852ms`、窄屏约 `848ms`，降到本轮桌面 `62ms`、窄屏 `64ms`。
+- Monaco 仍然 lazy load 并在后台接管；用户首屏先看到轻量文本预览，感知速度明显改善。
+- 既有 Monaco chunk size warning 仍存在，但不再阻塞文件内容首屏出现。
+
+#### Verification
+- `cd frontend; npm run lint` - PASS。
+- `cd frontend; npm run build` - PASS，仍有既有 Monaco chunk size warning。
+- `cd frontend; $env:ALARIC_SMOKE_REPEAT='3'; npm run smoke:interaction-performance` - PASS；median：桌面 `initial-load=325ms`、`select-session=157ms`、`open-workspace-panel=938ms`、`expand-workspace-dir=53ms`、`open-readme-file=62ms`、`open-run-details=509ms`；窄屏 `initial-load=319ms`、`mobile-open-sidebar=302ms`、`select-session=323ms`、`open-workspace-panel=993ms`、`expand-workspace-dir=66ms`、`open-readme-file=64ms`、`open-run-details=1115ms`。
+- `cd frontend; npm run smoke:workspace-save` - PASS。
+- `cd frontend; npm test` - PASS，25 个测试文件、333 个用例通过。
+- `cd frontend; npm run build:embed` - PASS，仍有既有 Monaco chunk size warning。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` - PASS。
+- `git diff --check` - PASS。
+- 提交前 staged secret scan - PASS。
+
+#### Secret handling
+- 本轮只修改前端编辑器 fallback、静态 smoke 和中文进度/性能记录；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-12 - 前端性能测量体系第一轮
 
 #### Completed

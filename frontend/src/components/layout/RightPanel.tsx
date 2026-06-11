@@ -59,13 +59,13 @@ export default function RightPanel() {
 
 const LazyEditorFrame = memo(function LazyEditorFrame(props: MonacoEditorProps) {
   return (
-    <Suspense fallback={<EditorLoadingFallback height={props.height} />}>
+    <Suspense fallback={<EditorLoadingFallback height={props.height} value={props.value} />}>
       <MonacoEditor {...props} />
     </Suspense>
   )
 })
 
-function EditorLoadingFallback({ height }: { height?: string }) {
+function EditorLoadingFallback({ height, value }: { height?: string; value: string }) {
   return (
     <textarea
       readOnly
@@ -79,7 +79,7 @@ function EditorLoadingFallback({ height }: { height?: string }) {
         fontFamily: 'var(--font-mono), Consolas, Courier New, monospace',
         lineHeight: 1.6,
       }}
-      value="Loading editor"
+      value={value}
     />
   )
 }
