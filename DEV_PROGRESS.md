@@ -1,5 +1,28 @@
 # Alaric - 开发进度
 
+### 2026-06-12 - 性能优化阶段收口
+
+#### Completed
+- 完成前端性能测量体系第一轮：`smoke:interaction-performance` 支持 `ALARIC_SMOKE_REPEAT` 多轮 median，`EventsTab` 事件行模型有稳定性测试。
+- 完成文件打开首屏优化：Monaco lazy fallback 显示真实文件内容，`open-readme-file` 稳定在约 50-60ms。
+- 完成右侧高频面板优化：WorkspaceTab 提前预取，EventsTab idle 预取，桌面 `open-run-details` 降到约 190ms。
+- 完成窄屏侧栏优化：移动侧栏动画缩短并添加 transform 合成提示，窄屏 `mobile-open-sidebar` 降到约 157-165ms。
+
+#### Current position
+- 当前性能阶段的可落地任务已完成并逐项提交。
+- 最终 repeat=3 median：桌面 `initial-load=262ms`、`select-session=128ms`、`open-workspace-panel=930ms`、`expand-workspace-dir=62ms`、`open-readme-file=59ms`、`open-run-details=193ms`；窄屏 `initial-load=283ms`、`mobile-open-sidebar=157ms`、`select-session=185ms`、`open-workspace-panel=759ms`、`expand-workspace-dir=77ms`、`open-readme-file=54ms`、`open-run-details=476ms`。
+- 桌面 `open-workspace-panel` 仍有波动，保留为后续观察项；本轮不继续盲改。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1 -FastOnly` - PASS。
+- `cd frontend; $env:ALARIC_SMOKE_REPEAT='3'; npm run smoke:interaction-performance` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` - PASS。
+- `git diff --check` - PASS。
+- 提交前 staged secret scan - PASS。
+
+#### Secret handling
+- 本轮收口只更新中文进度和性能记录；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-12 - 窄屏侧栏动效提速
 
 #### Completed

@@ -124,6 +124,7 @@
 - 2026-06-12 右侧高频面板预取：`smoke:interaction-performance` 窄屏路径去掉固定等待并改为 DOM 可见等待；`RightContext` 空闲时预取 `WorkspaceTab` 和 `EventsTab`。repeat=3 median：桌面 open-workspace-panel 924ms、open-readme-file 62ms、open-run-details 190ms；窄屏 open-workspace-panel 928ms、open-readme-file 51ms、open-run-details 818ms。主入口约 128.72kB，较上一轮增加约 0.42kB。
 - 2026-06-12 WorkspaceTab 立即预取：`WorkspaceTab` 挂载后立即预取，`EventsTab` 仍保留 idle 预取。repeat=3 median：桌面 open-workspace-panel 428ms、open-readme-file 59ms、open-run-details 193ms；窄屏 open-workspace-panel 1031ms、open-readme-file 59ms、open-run-details 671ms。
 - 2026-06-12 窄屏侧栏动效提速：`.mobile-panel` transform 动画从 250ms 降到 150ms，并添加 `will-change: transform`。repeat=3 median：窄屏 mobile-open-sidebar 165ms、open-workspace-panel 750ms、open-readme-file 60ms、open-run-details 493ms；桌面 open-run-details 178ms。
+- 2026-06-12 性能优化阶段收口：`personal-quick-check.ps1 -FastOnly` 通过；最终 repeat=3 median：桌面 initial-load 262ms、select-session 128ms、open-workspace-panel 930ms、open-readme-file 59ms、open-run-details 193ms；窄屏 initial-load 283ms、mobile-open-sidebar 157ms、select-session 185ms、open-workspace-panel 759ms、open-readme-file 54ms、open-run-details 476ms。
 - patch 路径当前不优先优化，除非真实大 diff 或多文件 apply 暴露新瓶颈。
 - benchmark 不作为发布硬阻塞项，但如果同机同命令出现 30% 以上退化，应先解释原因再继续合并优化。
 
