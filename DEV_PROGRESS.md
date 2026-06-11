@@ -1,5 +1,33 @@
 # Alaric - 开发进度
 
+### 2026-06-12 - 前端性能测量体系第一轮
+
+#### Completed
+- 新增 `buildEventRowModels`，把 `EventsTab` 普通事件行模型构造从组件内抽到可测试 helper。
+- `EventsTab` 继续只向 `EventRow` 传递 `position`、`summary`、`iconKind` 等 primitive props，事件行模型构造集中复用。
+- 为 `buildEventRowModels` 补充压力/稳定性测试，覆盖默认 30 条限制、显式 limit、克隆 API payload 下相同事件行 props 仍保持相同 primitive 值。
+- `smoke:interaction-performance` 新增 `ALARIC_SMOKE_REPEAT` 环境变量；默认仍跑 1 轮，设置为 3 时输出各交互指标 median，降低单次耗时波动对判断的影响。
+
+#### Current position
+- 性能优化已进入“先把尺子做准”的阶段：事件行渲染前置模型已有单测，交互 smoke 已支持多轮 median。
+- 当前没有引入新的测试框架或依赖，继续沿用 Vitest、Vite build 和 Playwright smoke。
+- 下一步建议：基于 repeat=3 median 观察 `open-readme-file` 和 `open-run-details` 的真实波动，再决定是否继续拆 Run Details 或文件打开路径。
+
+#### Verification
+- `cd frontend; npm test -- runDetailsHelpers.test.ts` - PASS，1 个测试文件、78 个用例通过。
+- `cd frontend; npm run lint` - PASS。
+- `cd frontend; npm run build` - PASS，仍有既有 Monaco chunk size warning。
+- `cd frontend; npm run smoke:interaction-performance` - PASS；桌面 `initial-load=360ms`、`select-session=179ms`、`open-workspace-panel=936ms`、`expand-workspace-dir=69ms`、`open-readme-file=350ms`、`open-run-details=945ms`；窄屏 `initial-load=344ms`、`mobile-open-sidebar=315ms`、`select-session=324ms`、`open-workspace-panel=1021ms`、`expand-workspace-dir=76ms`、`open-readme-file=845ms`、`open-run-details=1066ms`。
+- `cd frontend; $env:ALARIC_SMOKE_REPEAT='3'; npm run smoke:interaction-performance` - PASS；median：桌面 `initial-load=357ms`、`select-session=151ms`、`open-workspace-panel=946ms`、`expand-workspace-dir=62ms`、`open-readme-file=852ms`、`open-run-details=552ms`；窄屏 `initial-load=334ms`、`mobile-open-sidebar=308ms`、`select-session=321ms`、`open-workspace-panel=984ms`、`expand-workspace-dir=78ms`、`open-readme-file=848ms`、`open-run-details=1058ms`。
+- `cd frontend; npm test` - PASS，25 个测试文件、333 个用例通过。
+- `cd frontend; npm run build:embed` - PASS，仍有既有 Monaco chunk size warning。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` - PASS。
+- `git diff --check` - PASS。
+- 提交前 staged secret scan - PASS。
+
+#### Secret handling
+- 本轮只修改前端性能 helper、smoke runner 和中文进度/性能记录；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-12 - 前端事件行性能打磨
 
 #### Completed

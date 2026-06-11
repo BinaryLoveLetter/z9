@@ -13,6 +13,7 @@ const RUN_ID = 'p3-22a-smoke-run'
 const TASK_LIFECYCLE_SESSION_ID = 'task-lifecycle-session'
 const TASK_LIFECYCLE_RUN_ID = 'task-lifecycle-run'
 const LONG_TASK_THRESHOLD_MS = Number(process.env.ALARIC_SMOKE_LONG_TASK_MS || 300)
+const INTERACTION_REPEAT = positiveInteger(process.env.ALARIC_SMOKE_REPEAT, 1)
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const FRONTEND_DIR = resolve(SCRIPT_DIR, '..')
 const releasePostBodies = []
@@ -566,17 +567,20 @@ async function runInteractionPerformanceSmoke() {
   const browser = await chromium.launch()
   const results = []
   try {
-    for (const viewport of viewports) {
-      results.push(...await runInteractionPerformanceViewport(browser, viewport))
+    for (let round = 1; round <= INTERACTION_REPEAT; round += 1) {
+      for (const viewport of viewports) {
+        results.push(...await runInteractionPerformanceViewport(browser, viewport, round))
+      }
     }
   } finally {
     await browser.close()
   }
-  console.log(`smoke:${SCENARIO}:ok ${BASE_URL} ${formatPerfResults(results)}`)
+  const suffix = INTERACTION_REPEAT > 1 ? ` repeat=${INTERACTION_REPEAT} median` : ''
+  console.log(`smoke:${SCENARIO}:ok ${BASE_URL}${suffix} ${formatPerfResults(results)}`)
 }
 
-async function runInteractionPerformanceViewport(browser, viewport) {
-  step(`interaction performance ${viewport.name}`)
+async function runInteractionPerformanceViewport(browser, viewport, round) {
+  step(`interaction performance ${viewport.name} round ${round}`)
   const page = await browser.newPage({ viewport: { width: viewport.width, height: viewport.height } })
   const consoleErrors = []
   const pageErrors = []
@@ -672,7 +676,7 @@ async function runInteractionPerformanceViewport(browser, viewport) {
     if (consoleErrors.length > 0 || pageErrors.length > 0 || requestFailures.length > 0) {
       throw new Error(`Interaction performance browser errors:\nconsole=${JSON.stringify(consoleErrors)}\npage=${JSON.stringify(pageErrors)}\nrequest=${JSON.stringify(requestFailures)}`)
     }
-    return metrics
+    return metrics.map((metric) => ({ ...metric, round }))
   } finally {
     await page.close()
   }
@@ -689,7 +693,31 @@ async function measure(metrics, viewport, name, thresholdMs, action) {
 }
 
 function formatPerfResults(results) {
-  return results.map((item) => `${item.viewport}.${item.name}=${item.ms}ms`).join(' ')
+  if (INTERACTION_REPEAT <= 1) {
+    return results.map((item) => `${item.viewport}.${item.name}=${item.ms}ms`).join(' ')
+  }
+  const grouped = new Map()
+  for (const item of results) {
+    const key = `${item.viewport}.${item.name}`
+    const values = grouped.get(key) || []
+    values.push(item.ms)
+    grouped.set(key, values)
+  }
+  return Array.from(grouped.entries())
+    .map(([key, values]) => `${key}=${median(values)}ms`)
+    .join(' ')
+}
+
+function positiveInteger(raw, fallback) {
+  const value = Number(raw || fallback)
+  return Number.isInteger(value) && value > 0 ? value : fallback
+}
+
+function median(values) {
+  const sorted = [...values].sort((left, right) => left - right)
+  const midpoint = Math.floor(sorted.length / 2)
+  if (sorted.length % 2 === 1) return sorted[midpoint]
+  return Math.round((sorted[midpoint - 1] + sorted[midpoint]) / 2)
 }
 
 function isIgnoredConsoleError(text) {

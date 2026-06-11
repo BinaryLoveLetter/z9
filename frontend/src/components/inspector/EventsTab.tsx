@@ -5,7 +5,7 @@ import { useTranslation } from '../../i18n'
 import Skeleton from '../common/Skeleton'
 import { RunDetailsCard } from './RunDetailsCard'
 import { buildRunDetails, sessionEventsSignature, type SessionEvent } from './runDetailsData'
-import { eventIconKind, eventSummary } from './runDetailsHelpers'
+import { buildEventRowModels, type EventIconKind } from './runDetailsHelpers'
 import { TriggerHistoryPanel, type TriggerHistoryResponse } from './TriggerHistoryPanel'
 import type { Translate } from './runDetailsTypes'
 
@@ -76,12 +76,7 @@ function EventsTab() {
 
   const runs = useMemo(() => buildRunDetails(events), [events])
   const visibleRuns = useMemo(() => runs.slice(0, 3), [runs])
-  const visibleEvents = useMemo(() => events.slice(0, 30).map((event) => ({
-    id: event.id,
-    position: event.position,
-    summary: eventSummary(event, t),
-    iconKind: eventIconKind(event.type),
-  })), [events, t])
+  const visibleEvents = useMemo(() => buildEventRowModels(events, t), [events, t])
   const visibleExpandedRun = useMemo(() => (
     expandedRun === undefined
       ? runs[0]?.runId || null
@@ -158,10 +153,9 @@ const RunDetailsCardItem = memo(function RunDetailsCardItem({ run, sessionId, t,
 })
 
 type EventRowModel = {
-  id: string
   position: number
   summary: string
-  iconKind: ReturnType<typeof eventIconKind>
+  iconKind: EventIconKind
 }
 
 const EventRow = memo(function EventRow({
@@ -180,7 +174,7 @@ const EventRow = memo(function EventRow({
   )
 })
 
-function eventIcon(kind: EventRowModel['iconKind']) {
+function eventIcon(kind: EventIconKind) {
   switch (kind) {
     case 'tool': return <Wrench size={10} />
     case 'message': return <MessageSquare size={10} />

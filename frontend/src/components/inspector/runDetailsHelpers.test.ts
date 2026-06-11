@@ -20,6 +20,7 @@ import {
   remainingText,
   runContextGroups,
   eventIconKind,
+  buildEventRowModels,
   eventStatusLabel,
   eventSummary,
 } from './runDetailsHelpers'
@@ -399,6 +400,66 @@ describe('eventSummary', () => {
     expect(eventSummary({ id: '2', type: 'custom', position: 2, data: { message: 'hello' } }, t)).toBe('hello')
     expect(eventSummary({ id: '3', type: 'custom', position: 3, data: { status: 'ok' } }, t)).toBe('custom: ok')
     expect(eventSummary({ id: '4', type: 'custom', position: 4 }, t)).toBe('custom')
+  })
+})
+
+describe('buildEventRowModels', () => {
+  it('builds limited primitive row models for memoized event rows', () => {
+    const events = Array.from({ length: 35 }, (_, index) => ({
+      id: `evt-${index}`,
+      type: index % 2 === 0 ? 'tool.call' : 'assistant.message',
+      position: index + 1,
+      data: { summary: `event ${index}` },
+    }))
+
+    const rows = buildEventRowModels(events, t)
+
+    expect(rows).toHaveLength(30)
+    expect(rows[0]).toEqual({
+      id: 'evt-0',
+      position: 1,
+      summary: 'event 0',
+      iconKind: 'tool',
+    })
+    expect(rows[1]).toEqual({
+      id: 'evt-1',
+      position: 2,
+      summary: 'event 1',
+      iconKind: 'message',
+    })
+  })
+
+  it('keeps unchanged event row props stable across cloned API payloads', () => {
+    const events = [
+      { id: 'evt-1', type: 'task.run', position: 1, data: { status: 'done', message: 'ok' } },
+      { id: 'evt-2', type: 'run.report', position: 2, data: { summary: 'finished' } },
+    ]
+    const clonedEvents = events.map((event) => ({ ...event, data: { ...(event.data as Record<string, unknown>) } }))
+
+    const rows = buildEventRowModels(events, t)
+    const clonedRows = buildEventRowModels(clonedEvents, t)
+
+    expect(clonedRows).toEqual(rows)
+    for (const [index, row] of rows.entries()) {
+      const cloned = clonedRows[index]
+      expect(cloned.id).toBe(row.id)
+      expect(cloned.position).toBe(row.position)
+      expect(cloned.summary).toBe(row.summary)
+      expect(cloned.iconKind).toBe(row.iconKind)
+    }
+  })
+
+  it('supports explicit limits including zero', () => {
+    const events = [
+      { id: 'evt-1', type: 'custom', position: 1, data: { summary: 'one' } },
+      { id: 'evt-2', type: 'custom', position: 2, data: { summary: 'two' } },
+    ]
+
+    expect(buildEventRowModels(events, t, 1)).toEqual([
+      { id: 'evt-1', position: 1, summary: 'one', iconKind: 'default' },
+    ])
+    expect(buildEventRowModels(events, t, 0)).toEqual([])
+    expect(buildEventRowModels(events, t, -5)).toEqual([])
   })
 })
 

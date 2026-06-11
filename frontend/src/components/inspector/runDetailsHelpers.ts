@@ -283,6 +283,30 @@ export function eventIconKind(type: string): 'tool' | 'message' | 'error' | 'rep
   return 'default'
 }
 
+export type EventIconKind = ReturnType<typeof eventIconKind>
+
+export type EventRowModel = {
+  id: string
+  position: number
+  summary: string
+  iconKind: EventIconKind
+}
+
+export function buildEventRowModels(events: SessionEvent[], t: Translate, limit = 30): EventRowModel[] {
+  const count = Math.max(0, Math.min(limit, events.length))
+  const rows: EventRowModel[] = []
+  for (let index = 0; index < count; index += 1) {
+    const event = events[index]
+    rows.push({
+      id: event.id,
+      position: event.position,
+      summary: eventSummary(event, t),
+      iconKind: eventIconKind(event.type),
+    })
+  }
+  return rows
+}
+
 export function eventStatusLabel(status: string, t: Translate) {
   switch (status) {
     case 'planning': return t('status.planning')
