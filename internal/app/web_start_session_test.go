@@ -308,6 +308,8 @@ func TestHandleStartEmitsStatusForLocalCommand(t *testing.T) {
 }
 
 func TestHandleStartFinalReportIncludesGitSnapshotFiles(t *testing.T) {
+	skipRealGitIntegrationInShort(t)
+
 	database, err := db.Connect(t.TempDir())
 	if err != nil {
 		t.Fatalf("connect db: %v", err)

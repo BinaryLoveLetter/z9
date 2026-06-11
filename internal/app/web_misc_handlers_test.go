@@ -637,6 +637,8 @@ func TestHandleReviewDiffMissingFileReturnsError(t *testing.T) {
 }
 
 func TestHandleReviewApplyReturnsErrorWhenWorktreeRemovalFails(t *testing.T) {
+	skipRealGitIntegrationInShort(t)
+
 	database, err := db.Connect(t.TempDir())
 	if err != nil {
 		t.Fatalf("connect db: %v", err)
@@ -694,6 +696,8 @@ func TestHandleReviewApplyReturnsErrorWhenWorktreeRemovalFails(t *testing.T) {
 }
 
 func TestHandleReviewApplyRejectsEscapingFiles(t *testing.T) {
+	skipRealGitIntegrationInShort(t)
+
 	database, err := db.Connect(t.TempDir())
 	if err != nil {
 		t.Fatalf("connect db: %v", err)
@@ -749,6 +753,8 @@ func TestHandleReviewApplyRejectsEscapingFiles(t *testing.T) {
 }
 
 func TestHandleReviewDiffBlocksBinaryFiles(t *testing.T) {
+	skipRealGitIntegrationInShort(t)
+
 	database, err := db.Connect(t.TempDir())
 	if err != nil {
 		t.Fatalf("connect db: %v", err)
@@ -799,6 +805,8 @@ func TestHandleReviewDiffBlocksBinaryFiles(t *testing.T) {
 }
 
 func TestHandleReviewDiffBlocksLargeFiles(t *testing.T) {
+	skipRealGitIntegrationInShort(t)
+
 	database, err := db.Connect(t.TempDir())
 	if err != nil {
 		t.Fatalf("connect db: %v", err)
@@ -847,6 +855,8 @@ func TestHandleReviewDiffBlocksLargeFiles(t *testing.T) {
 }
 
 func TestHandleReviewApplyRejectsUnsafeFilesBeforeApplying(t *testing.T) {
+	skipRealGitIntegrationInShort(t)
+
 	database, err := db.Connect(t.TempDir())
 	if err != nil {
 		t.Fatalf("connect db: %v", err)
@@ -964,6 +974,8 @@ func TestHandleGitHubStatusNoConfig(t *testing.T) {
 }
 
 func TestHandleGitHubStatusReportsGitHubRemote(t *testing.T) {
+	skipRealGitIntegrationInShort(t)
+
 	repoRoot := initGitHubRepoForPRTest(t)
 	srv := &webServer{app: &App{Config: &config.Config{WorkingDir: repoRoot}}}
 	req := httptest.NewRequest(http.MethodGet, "/api/github/status", nil)
@@ -1110,6 +1122,8 @@ func TestHandleGitHubPRWriteNoConfig(t *testing.T) {
 }
 
 func TestHandleGitPRDryRunDoesNotCommitOrPush(t *testing.T) {
+	skipRealGitIntegrationInShort(t)
+
 	repoRoot := initGitHubRepoForPRTest(t)
 	runAppGit(t, repoRoot, "checkout", "-b", "feature/test")
 	if err := os.WriteFile(filepath.Join(repoRoot, "a.txt"), []byte("changed\n"), 0600); err != nil {

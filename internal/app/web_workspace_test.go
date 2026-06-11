@@ -109,9 +109,7 @@ func TestWebHistoryPersistsByProject(t *testing.T) {
 }
 
 func TestWebGitSummaryIncludesDiffFiles(t *testing.T) {
-	if testing.Short() {
-		t.Skip("skipping real git repository integration test in short mode")
-	}
+	skipRealGitIntegrationInShort(t)
 	dir := t.TempDir()
 	runWebGitTestCommand(t, dir, "init")
 	runWebGitTestCommand(t, dir, "config", "user.email", "test@example.invalid")
@@ -187,9 +185,7 @@ func TestWebGitSummarySkipsNonGitDirectory(t *testing.T) {
 }
 
 func TestWebGitSummaryGroupsChangedFiles(t *testing.T) {
-	if testing.Short() {
-		t.Skip("skipping real git repository integration test in short mode")
-	}
+	skipRealGitIntegrationInShort(t)
 	dir := t.TempDir()
 	runWebGitTestCommand(t, dir, "init")
 	runWebGitTestCommand(t, dir, "config", "user.email", "test@example.invalid")
@@ -1031,6 +1027,8 @@ func TestHandleGitDiffEndpoint(t *testing.T) {
 }
 
 func TestHandleGitDiffEndpointSupportsSourceSelection(t *testing.T) {
+	skipRealGitIntegrationInShort(t)
+
 	dir := t.TempDir()
 	runWebGitTestCommand(t, dir, "init")
 	runWebGitTestCommand(t, dir, "config", "user.email", "test@example.invalid")
@@ -1089,6 +1087,8 @@ func TestHandleGitDiffEndpointSupportsSourceSelection(t *testing.T) {
 }
 
 func TestHandleGitDiffEndpointListsRealChangedFilesOnly(t *testing.T) {
+	skipRealGitIntegrationInShort(t)
+
 	dir := t.TempDir()
 	runWebGitTestCommand(t, dir, "init")
 	runWebGitTestCommand(t, dir, "config", "user.email", "test@example.invalid")

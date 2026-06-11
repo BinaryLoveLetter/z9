@@ -122,6 +122,13 @@ func runWebGitTestCommand(t *testing.T, dir string, args ...string) {
 	}
 }
 
+func skipRealGitIntegrationInShort(t *testing.T) {
+	t.Helper()
+	if testing.Short() {
+		t.Skip("skipping real git integration test in short mode")
+	}
+}
+
 type fakeWebHarness struct {
 	events    chan harness.Event
 	database  *db.DB

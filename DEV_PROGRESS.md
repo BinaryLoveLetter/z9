@@ -41,6 +41,29 @@
 #### Secret handling
 - 本轮只修改 Git 摘要逻辑、测试分层和进度记录；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
 
+### 2026-06-12 - 测试提速第二轮
+
+#### Completed
+- 新增 `skipRealGitIntegrationInShort` 测试 helper，用于把真实 git/worktree 集成测试从日常 `-short` 拆出。
+- 将 review apply/diff、GitHub remote status、Git PR dry-run、Git diff source selection、final report git snapshot 等真实 git 集成测试保留到完整测试中。
+- 移除 `planWebStart` 的 memory/recent-run 测试中不必要的 `git init`，这些逻辑测试继续留在 `-short` 中运行。
+
+#### Current position
+- `internal/app` short 全包本轮测量：约 63 秒。
+- 上轮测量：约 211 秒。
+- 第一轮优化前同机测量：约 428 秒。
+- 下一步建议：继续优化 `internal/mcp` 测试耗时，或给 `personal-quick-check.ps1` 增加更细的 `-FastOnly` 模式。
+
+#### Verification
+- `go test -short -count=1 ./internal/app -run "TestHandleReviewApplyReturnsErrorWhenWorktreeRemovalFails|TestHandleGitPRDryRunDoesNotCommitOrPush|TestHandleGitDiffEndpointSupportsSourceSelection|TestHandleGitHubStatusReportsGitHubRemote|TestPlanWebStart_InjectsProjectMemoryForExecutionLoopTasks|TestPlanWebStart_InjectsRecentRunFailureContext|TestHandleStartFinalReportIncludesGitSnapshotFiles" -v` - PASS。
+- `go test -count=1 ./internal/app -run "TestHandleReviewApplyRejectsEscapingFiles|TestHandleReviewDiffBlocksBinaryFiles|TestHandleGitDiffEndpointSupportsSourceSelection|TestHandleGitHubStatusReportsGitHubRemote|TestHandleStartFinalReportIncludesGitSnapshotFiles" -v` - PASS。
+- `go test -short -count=1 ./internal/app -timeout 1200s` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS。
+- 提交前 staged secret scan - PASS。
+
+#### Secret handling
+- 本轮只修改测试分层、测试 helper 和进度记录；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ## 当前状态快照（2026-06-05）
 
 - 当前阶段：I1-I4 迭代修复 + 深度安全审查已完成；三轮递进式质量保障全部完成。

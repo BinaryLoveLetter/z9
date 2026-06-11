@@ -206,6 +206,8 @@ func TestPlanWebStart_InjectsExecutionLoopForChangeTasks(t *testing.T) {
 }
 
 func TestPlanWebStart_InjectsProjectStatusForExecutionLoopTasks(t *testing.T) {
+	skipRealGitIntegrationInShort(t)
+
 	workingDir := t.TempDir()
 	if err := os.WriteFile(filepath.Join(workingDir, "AGENTS.md"), []byte("rules"), 0o644); err != nil {
 		t.Fatalf("write AGENTS.md: %v", err)
@@ -307,7 +309,6 @@ func TestPlanWebStart_InjectsProjectMemoryForExecutionLoopTasks(t *testing.T) {
 	}
 
 	workingDir := t.TempDir()
-	runWebGitTestCommand(t, workingDir, "init")
 	srv := &webServer{app: &App{
 		DB:              database,
 		Config:          &config.Config{WorkingDir: workingDir},
@@ -396,7 +397,6 @@ func TestPlanWebStart_InjectsRecentRunFailureContext(t *testing.T) {
 	}
 
 	workingDir := t.TempDir()
-	runWebGitTestCommand(t, workingDir, "init")
 	srv := &webServer{app: &App{
 		DB:              database,
 		Config:          &config.Config{WorkingDir: workingDir},
