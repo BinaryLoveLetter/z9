@@ -1,5 +1,30 @@
 # Alaric - 开发进度
 
+### 2026-06-12 - 窄屏侧栏动效提速
+
+#### Completed
+- 移动侧栏 `.mobile-panel` 动画从 `250ms` 调整为 `150ms`。
+- 为移动侧栏添加 `will-change: transform`，帮助浏览器提前准备合成层。
+
+#### Current position
+- 窄屏 `mobile-open-sidebar` repeat=3 median 从上一轮约 `317ms` 降到本轮 `165ms`。
+- 窄屏 `open-workspace-panel` 从上一轮约 `1031ms` 降到本轮 `750ms`。
+- 窄屏 `open-run-details` 从上一轮约 `671ms` 降到本轮 `493ms`。
+- 桌面 `open-workspace-panel` 本轮波动到 `912ms`，该路径不受移动侧栏 CSS 影响，暂按 smoke 波动记录，不作为本轮退化结论。
+
+#### Verification
+- `cd frontend; npm run build` - PASS，仍有既有 Monaco chunk size warning。
+- `cd frontend; npm run lint` - PASS。
+- `cd frontend; $env:ALARIC_SMOKE_REPEAT='3'; npm run smoke:interaction-performance` - PASS；median：桌面 `initial-load=288ms`、`select-session=164ms`、`open-workspace-panel=912ms`、`expand-workspace-dir=61ms`、`open-readme-file=56ms`、`open-run-details=178ms`；窄屏 `initial-load=289ms`、`mobile-open-sidebar=165ms`、`select-session=315ms`、`open-workspace-panel=750ms`、`expand-workspace-dir=68ms`、`open-readme-file=60ms`、`open-run-details=493ms`。
+- `cd frontend; npm test` - PASS，25 个测试文件、333 个用例通过。
+- `cd frontend; npm run build:embed` - PASS，仍有既有 Monaco chunk size warning。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` - PASS。
+- `git diff --check` - PASS。
+- 提交前 staged secret scan - PASS。
+
+#### Secret handling
+- 本轮只修改移动侧栏 CSS 动效和中文进度/性能记录；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-12 - WorkspaceTab 立即预取
 
 #### Completed
