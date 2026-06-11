@@ -105,10 +105,10 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for development guidelines.
 
 ## Documentation
 
-- [User test guide](docs/USER_TEST_GUIDE.md)
-- [Documentation index](docs/INDEX.md)
-- [Changelog](CHANGELOG.md)
-- [Example config](.z9.example.toml)
+- [个人自用维护手册](docs/PERSONAL_SELF_USE_MAINTENANCE.md)
+- [当前文档索引](docs/INDEX.md)
+- [开发进度](DEV_PROGRESS.md)
+- [配置示例](.z9.example.toml)
 - Runtime: `/doctor`, `/help`
 
 ## Security

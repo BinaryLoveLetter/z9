@@ -1,5 +1,25 @@
 # Alaric - 开发进度
 
+### 2026-06-12 - 文档瘦身
+
+#### Completed
+- 重写 `docs/INDEX.md`，主索引只保留个人自用维护、当前验证、用户与接口、历史资料搜索入口。
+- 更新 `README.md` 的 Documentation 区域，改为指向个人维护手册、当前索引、开发进度和配置示例。
+- 保留历史设计稿、P3 记录、旧 roadmap、竞品分析和长期方案文档，不删除内容，只从主索引中降噪。
+
+#### Current position
+- 日常查文档优先看 `docs/INDEX.md` 和 `DEV_PROGRESS.md`。
+- 历史资料按关键词用 `rg` 搜索，不再在主索引中逐条维护。
+
+#### Verification
+- Markdown 本地链接检查 - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` - PASS。
+- `git diff --check` - PASS。
+- 提交前 staged secret scan - PASS。
+
+#### Secret handling
+- 本轮只整理文档入口和进度记录；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-12 - 个人自用维护模式收口
 
 #### Completed
