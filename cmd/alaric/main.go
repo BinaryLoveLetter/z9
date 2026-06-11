@@ -17,6 +17,8 @@ import (
 	"github.com/alaric-ai/alaric/internal/types"
 )
 
+const version = "v1.1.1-rc1"
+
 func main() {
 	if err := run(); err != nil {
 		fmt.Fprintf(os.Stderr, "alaric: %v\n", err)
@@ -49,7 +51,7 @@ func run() error {
 	}
 
 	if showHelp {
-		fmt.Println("Alaric v0.9.0")
+		fmt.Printf("Alaric %s\n", version)
 		fmt.Println()
 		fmt.Println("Usage: alaric [flags] [prompt]")
 		fmt.Println()
@@ -78,7 +80,7 @@ func run() error {
 	}
 
 	if showVersion {
-		fmt.Println("Alaric v0.9.0")
+		fmt.Printf("Alaric %s\n", version)
 		fmt.Println("架构: Claude Code(框架) + Codex CLI(引擎) + OpenCode(适配)")
 		fmt.Println("语言: Go")
 		return nil
