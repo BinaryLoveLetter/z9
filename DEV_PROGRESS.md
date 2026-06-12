@@ -1,5 +1,36 @@
 # Alaric - 开发进度
 
+### 2026-06-12 - 自用维护打磨与工作区首开稳定化
+
+#### Completed
+- 新增 `scripts/personal-doctor.ps1`，检查本机命令、Git upstream、工作区状态、敏感文件忽略规则、已跟踪敏感文件模式、前端依赖和常用端口。
+- 新增 `scripts/personal-push-gate.ps1`，作为推送私人仓库前的组合门禁：Doctor、工作区干净检查、diff/secret scan、完整个人自检和前端性能 smoke。
+- `scripts/personal-quick-check.ps1` 接入 Doctor，日常检查先确认本机维护边界。
+- `smoke:interaction-performance` 支持 `ALARIC_SMOKE_DETAIL=1` 子指标，能拆出 `workspace.click-tab`、`workspace.wait-readme`、窄屏 `workspace.mobile-sidebar` 等路径。
+- `WorkspaceTab` 根目录树改为模块级预取，`RightContext` 预载 WorkspaceTab 时同步预取 `/workspace/tree?depth=1`，用户打开工作区时复用结果。
+- 更新个人自用维护手册和文档索引，新增 Doctor、推送门禁、性能详细复测和长会话观察入口。
+
+#### Current position
+- 当前自用维护打磨第一轮已完成：本机 Doctor、推送前门禁、性能观测细分、长会话观察入口和工作区首开优化都有可执行入口。
+- 详细性能复测显示桌面 `open-workspace-panel` repeat=3 median 从本轮定位前约 `921ms` 降到约 `489ms`；主要等待项 `workspace.wait-readme` 从约 `833ms` 降到约 `323ms`。
+- 窄屏 `open-workspace-panel` 仍约 `756ms`，其中移动侧栏和工作区 tab 切换各约 100-250ms，当前已属于可观察项，不继续盲改。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-doctor.ps1` - PASS；当前仅因本轮编辑中的 dirty 工作区返回 `review`，无 `block`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\watch-process-health.ps1 -CheckOnly` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-push-gate.ps1 -AllowDirty -SkipFullCheck -SkipFrontendPerf` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1 -FastOnly` - PASS。
+- `cd frontend; npm run lint` - PASS。
+- `cd frontend; npm run smoke:workspace-save` - PASS。
+- `cd frontend; $env:ALARIC_SMOKE_REPEAT='3'; $env:ALARIC_SMOKE_DETAIL='1'; npm run smoke:interaction-performance` - PASS；median：桌面 `initial-load=428ms`、`select-session=202ms`、`workspace.click-tab=166ms`、`workspace.wait-readme=323ms`、`open-workspace-panel=489ms`、`expand-workspace-dir=77ms`、`open-readme-file=61ms`、`open-run-details=242ms`；窄屏 `initial-load=340ms`、`mobile-open-sidebar=161ms`、`select-session=209ms`、`workspace.mobile-sidebar=138ms`、`workspace.click-tab=250ms`、`workspace.select-root=48ms`、`workspace.wait-readme=320ms`、`open-workspace-panel=756ms`、`expand-workspace-dir=61ms`、`open-readme-file=58ms`、`open-run-details=534ms`。
+- `cd frontend; npm test` - PASS，25 个测试文件、333 个用例通过。
+- `cd frontend; npm run build` - PASS，仍有既有 Monaco chunk size warning。
+- `cd frontend; npm run build:embed` - PASS，仍有既有 Monaco chunk size warning。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1 -Full` - PASS；包含全项目 Go short tests、`go vet ./...`、`golangci-lint run ./...`、frontend lint、Windows binary build 和 Web startup precheck。
+
+#### Secret handling
+- 本轮只新增本地脚本、前端预取和中文维护文档；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-12 - 性能优化阶段收口
 
 #### Completed

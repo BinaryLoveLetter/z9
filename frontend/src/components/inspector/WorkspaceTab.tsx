@@ -18,6 +18,8 @@ interface WorkspaceFileResponse {
   redacted?: boolean
 }
 
+let rootTreeRequest: Promise<FileTreeEntry[]> | null = null
+
 function normalizeEntry(entry: Entry): FileTreeEntry {
   const isDir = entry.is_dir ?? entry.type === 'dir'
   return {
@@ -38,6 +40,21 @@ function updateTreeEntry(entries: FileTreeEntry[], path: string, updater: (entry
   })
 }
 
+function fetchRootWorkspaceTree(): Promise<FileTreeEntry[]> {
+  return api.get<{ entries?: Entry[] }>('/workspace/tree?depth=1')
+    .then((data) => data.entries?.map(normalizeEntry) ?? [])
+}
+
+export function preloadWorkspaceTree(): Promise<FileTreeEntry[]> {
+  if (!rootTreeRequest) {
+    rootTreeRequest = fetchRootWorkspaceTree().catch((error) => {
+      rootTreeRequest = null
+      throw error
+    })
+  }
+  return rootTreeRequest
+}
+
 export default function WorkspaceTab() {
   const { t } = useTranslation()
   const [tree, setTree] = useState<FileTreeEntry[]>([])
@@ -45,9 +62,15 @@ export default function WorkspaceTab() {
   const openTab = useWorkspaceStore((s) => s.openTab)
 
   useEffect(() => {
-    api.get<{ entries?: Entry[] }>('/workspace/tree?depth=1').then((data) => {
-      if (data.entries) setTree(data.entries.map(normalizeEntry))
-    }).catch(() => {})
+    let cancelled = false
+    preloadWorkspaceTree()
+      .then((entries) => {
+        if (!cancelled) setTree(entries)
+      })
+      .catch(() => {})
+    return () => {
+      cancelled = true
+    }
   }, [])
 
   const handleToggleDir = (entry: FileTreeEntry, expanded: boolean) => {

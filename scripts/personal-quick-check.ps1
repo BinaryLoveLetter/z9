@@ -47,6 +47,9 @@ try {
         throw "-Full and -FastOnly cannot be used together"
     }
 
+    Write-Step "Local doctor"
+    Invoke-NativeCommand "powershell" @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/personal-doctor.ps1")
+
     Write-Step "Workspace safety checks"
     Invoke-NativeCommand "powershell" @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/pre-commit-local.ps1", "-PlanOnly")
 

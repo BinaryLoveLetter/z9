@@ -125,6 +125,7 @@
 - 2026-06-12 WorkspaceTab 立即预取：`WorkspaceTab` 挂载后立即预取，`EventsTab` 仍保留 idle 预取。repeat=3 median：桌面 open-workspace-panel 428ms、open-readme-file 59ms、open-run-details 193ms；窄屏 open-workspace-panel 1031ms、open-readme-file 59ms、open-run-details 671ms。
 - 2026-06-12 窄屏侧栏动效提速：`.mobile-panel` transform 动画从 250ms 降到 150ms，并添加 `will-change: transform`。repeat=3 median：窄屏 mobile-open-sidebar 165ms、open-workspace-panel 750ms、open-readme-file 60ms、open-run-details 493ms；桌面 open-run-details 178ms。
 - 2026-06-12 性能优化阶段收口：`personal-quick-check.ps1 -FastOnly` 通过；最终 repeat=3 median：桌面 initial-load 262ms、select-session 128ms、open-workspace-panel 930ms、open-readme-file 59ms、open-run-details 193ms；窄屏 initial-load 283ms、mobile-open-sidebar 157ms、select-session 185ms、open-workspace-panel 759ms、open-readme-file 54ms、open-run-details 476ms。
+- 2026-06-12 工作区首开细分与根目录树预取：`smoke:interaction-performance` 增加 `ALARIC_SMOKE_DETAIL=1` 子指标，定位桌面 `open-workspace-panel` 主要成本在 `workspace.wait-readme`。`RightContext` 预载 `WorkspaceTab` 时同步预取 `/workspace/tree?depth=1`，`WorkspaceTab` 挂载后复用模块级请求结果。repeat=3 detail median：桌面 open-workspace-panel 489ms、workspace.click-tab 166ms、workspace.wait-readme 323ms、open-readme-file 61ms、open-run-details 242ms；窄屏 open-workspace-panel 756ms、workspace.mobile-sidebar 138ms、workspace.click-tab 250ms、workspace.select-root 48ms、workspace.wait-readme 320ms、open-readme-file 58ms、open-run-details 534ms。
 - patch 路径当前不优先优化，除非真实大 diff 或多文件 apply 暴露新瓶颈。
 - benchmark 不作为发布硬阻塞项，但如果同机同命令出现 30% 以上退化，应先解释原因再继续合并优化。
 
@@ -143,6 +144,17 @@ npm run smoke:interaction-performance
 Remove-Item Env:\ALARIC_SMOKE_REPEAT
 ```
 
+需要定位工作区首开或 Run Details 首开的子步骤时开启详细指标：
+
+```powershell
+cd frontend
+$env:ALARIC_SMOKE_REPEAT='3'
+$env:ALARIC_SMOKE_DETAIL='1'
+npm run smoke:interaction-performance
+Remove-Item Env:\ALARIC_SMOKE_REPEAT -ErrorAction SilentlyContinue
+Remove-Item Env:\ALARIC_SMOKE_DETAIL -ErrorAction SilentlyContinue
+```
+
 需要更稳定的数据时可以提高次数：
 
 ```powershell
@@ -151,4 +163,4 @@ Remove-Item Env:\ALARIC_SMOKE_REPEAT
 
 ## 下一步
 
-继续执行个人使用性能打磨。`open-readme-file` 已明显降到 100ms 内，`open-run-details` 桌面已降到 200ms 左右，窄屏侧栏打开已降到约 165ms；下一步建议复跑最终个人快速检查，并把仍然波动的桌面 `open-workspace-panel` 作为后续观察项。
+继续执行个人使用性能打磨。`open-readme-file` 已稳定在 60ms 左右，桌面 `open-workspace-panel` 已通过详细指标和根目录树预取降到约 489ms，窄屏 `open-workspace-panel` 保持约 750ms 级别。下一步不建议继续盲改工作区首开，除非真实项目大目录场景显示 `workspace.wait-readme` 或 tree API 再次成为 P95 瓶颈。

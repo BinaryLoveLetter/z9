@@ -14,6 +14,7 @@ const TASK_LIFECYCLE_SESSION_ID = 'task-lifecycle-session'
 const TASK_LIFECYCLE_RUN_ID = 'task-lifecycle-run'
 const LONG_TASK_THRESHOLD_MS = Number(process.env.ALARIC_SMOKE_LONG_TASK_MS || 300)
 const INTERACTION_REPEAT = positiveInteger(process.env.ALARIC_SMOKE_REPEAT, 1)
+const INTERACTION_DETAIL = process.env.ALARIC_SMOKE_DETAIL === '1'
 const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url))
 const FRONTEND_DIR = resolve(SCRIPT_DIR, '..')
 const releasePostBodies = []
@@ -625,19 +626,29 @@ async function runInteractionPerformanceViewport(browser, viewport, round) {
     })
     await measure(metrics, viewport.name, 'open-workspace-panel', 3000, async () => {
       if (viewport.name === 'narrow') {
-        await page.locator('header button').first().click({ timeout: 10000 })
         const sidebar = page.locator('aside.mobile-panel.left.open')
-        await sidebar.waitFor({ state: 'visible', timeout: 10000 })
-        const workspaceButton = sidebar.locator('button[title="工作区"]')
-        await workspaceButton.waitFor({ state: 'visible', timeout: 10000 })
-        await workspaceButton.click({ timeout: 10000 })
-        const firstWorkspaceItem = sidebar.locator('div.flex-1.overflow-y-auto button').first()
-        await firstWorkspaceItem.waitFor({ state: 'visible', timeout: 10000 })
-        await firstWorkspaceItem.click({ timeout: 10000 })
+        await measureDetail(metrics, viewport.name, 'workspace.mobile-sidebar', async () => {
+          await page.locator('header button').first().click({ timeout: 10000 })
+          await sidebar.waitFor({ state: 'visible', timeout: 10000 })
+        })
+        await measureDetail(metrics, viewport.name, 'workspace.click-tab', async () => {
+          const workspaceButton = sidebar.locator('button[title="工作区"]')
+          await workspaceButton.waitFor({ state: 'visible', timeout: 10000 })
+          await workspaceButton.click({ timeout: 10000 })
+        })
+        await measureDetail(metrics, viewport.name, 'workspace.select-root', async () => {
+          const firstWorkspaceItem = sidebar.locator('div.flex-1.overflow-y-auto button').first()
+          await firstWorkspaceItem.waitFor({ state: 'visible', timeout: 10000 })
+          await firstWorkspaceItem.click({ timeout: 10000 })
+        })
       } else {
-        await clickVisibleButton(page, '工作区')
+        await measureDetail(metrics, viewport.name, 'workspace.click-tab', async () => {
+          await clickVisibleButton(page, '工作区')
+        })
       }
-      await expectVisibleText(page, 'README.md')
+      await measureDetail(metrics, viewport.name, 'workspace.wait-readme', async () => {
+        await expectVisibleText(page, 'README.md')
+      })
     })
     await measure(metrics, viewport.name, 'expand-workspace-dir', 3000, async () => {
       await page.getByRole('button', { name: /src/ }).click({ timeout: 10000 })
@@ -690,10 +701,24 @@ async function measure(metrics, viewport, name, thresholdMs, action) {
   const started = performance.now()
   await action()
   const elapsed = performance.now() - started
-  metrics.push({ viewport, name, ms: Math.round(elapsed) })
+  recordMetric(metrics, viewport, name, elapsed)
   if (elapsed > thresholdMs) {
     throw new Error(`${viewport} ${name} too slow: ${elapsed.toFixed(1)}ms > ${thresholdMs}ms`)
   }
+}
+
+async function measureDetail(metrics, viewport, name, action) {
+  if (!INTERACTION_DETAIL) {
+    await action()
+    return
+  }
+  const started = performance.now()
+  await action()
+  recordMetric(metrics, viewport, name, performance.now() - started)
+}
+
+function recordMetric(metrics, viewport, name, elapsed) {
+  metrics.push({ viewport, name, ms: Math.round(elapsed) })
 }
 
 function formatPerfResults(results) {

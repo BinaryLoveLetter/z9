@@ -8,6 +8,24 @@
 
 ## 日常检查入口
 
+本机 Doctor：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-doctor.ps1
+```
+
+适合场景：
+
+- 想快速确认当前 Windows 11 本机环境、Git 状态、端口、依赖和敏感文件忽略规则是否正常。
+- 准备继续开发前先看一眼仓库是否存在明显阻断项。
+- 不想打印任何真实密钥，只需要确认密钥文件是否被 Git 忽略。
+
+Doctor 会把问题分成三类：
+
+- `pass`：可以继续。
+- `review`：需要留意，但不一定阻断开发，例如本地有未提交改动或常用端口被占用。
+- `block`：应先修复，例如缺少必要命令、敏感配置文件未被 Git 忽略，或敏感文件模式被跟踪。
+
 最轻自检：
 
 ```powershell
@@ -36,6 +54,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-quick-check
 
 这个脚本会做：
 
+- 本机 Doctor。
 - workspace 空白字符和明显敏感信息检查。
 - 快速 Go package 测试。
 - Web local runner 关键 smoke 测试。
@@ -57,6 +76,44 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-quick-check
 
 `-Full` 会运行 `go test -short -count=1 ./... -timeout 1500s`、`go vet ./...`，并在本机存在 `golangci-lint` 时运行 lint。这个模式耗时明显更长，适合推送前或大改后使用。
 
+私人仓库推送前门禁：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-push-gate.ps1
+```
+
+适合场景：
+
+- 本地提交完成，准备推送到私人仓库前。
+- 想确认工作区干净、明显敏感信息没有进入 diff、完整本地检查通过。
+- 想把前端交互性能详细指标一起复测。
+
+默认情况下，推送前门禁会要求工作区干净。如果只是开发脚本本身，需要验证门禁流程，可以临时加 `-AllowDirty`；不要把它当成真正推送前的通过标准。
+
+性能详细复测：
+
+```powershell
+cd frontend
+$env:ALARIC_SMOKE_REPEAT = "3"
+$env:ALARIC_SMOKE_DETAIL = "1"
+npm run smoke:interaction-performance
+Remove-Item Env:\ALARIC_SMOKE_REPEAT -ErrorAction SilentlyContinue
+Remove-Item Env:\ALARIC_SMOKE_DETAIL -ErrorAction SilentlyContinue
+```
+
+`ALARIC_SMOKE_DETAIL=1` 会额外输出 `workspace.click-tab`、`workspace.wait-readme` 等子指标，用来判断 `open-workspace-panel` 的波动来自点击、移动侧栏、列表选择还是等待文件树渲染。
+
+长会话观察：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\watch-process-health.ps1 -DurationMinutes 240 -IntervalSeconds 600
+```
+
+适合场景：
+
+- 本地 Web 已运行，想观察长时间使用时的 goroutine、heap、近期错误数和历史计数变化。
+- 做大改后，确认没有明显的进程泄漏或错误堆积。
+
 ## 自用维护节奏
 
 平时小改：
@@ -69,7 +126,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-quick-check
 
 大改或准备设置备份点：
 
-1. 运行 `scripts\personal-quick-check.ps1 -Full`。
+1. 运行 `scripts\personal-push-gate.ps1`。
 2. 如涉及 frontend，先在 `frontend` 目录运行 `npm ci`，再运行脚本。
 3. 推送到私人仓库后查看 GitHub Actions。
 4. CI 通过后再打 tag，例如 `v1.1.1-rc1`。

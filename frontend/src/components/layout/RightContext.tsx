@@ -49,6 +49,8 @@ function RightContext() {
 
   useEffect(() => {
     void import('../inspector/WorkspaceTab')
+      .then((module) => module.preloadWorkspaceTree())
+      .catch(() => {})
     const preloadEventsTab = () => {
       void import('../inspector/EventsTab')
     }
