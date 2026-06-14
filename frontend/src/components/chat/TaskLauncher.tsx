@@ -30,14 +30,14 @@ function TaskLauncher() {
   }, [setInput])
 
   return (
-    <div className="flex min-h-[360px] flex-col items-center justify-center px-5 py-10 text-center">
-      <div className="text-xl font-semibold mb-2" style={{ color: 'var(--text)' }}>
+    <div className="mx-auto flex min-h-[360px] w-full max-w-3xl flex-col items-center justify-center px-5 py-10 text-center">
+      <div className="text-2xl font-semibold mb-2" style={{ color: 'var(--text)' }}>
         Alaric
       </div>
       <div className="text-sm mb-7 max-w-md leading-relaxed" style={{ color: 'var(--text2)' }}>
         {t('task.launcherHint')}
       </div>
-      <div className="grid w-full max-w-xl grid-cols-2 gap-2 sm:grid-cols-3">
+      <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
         {templates.map(({ Icon, labelKey, label, prompt, desc }) => (
           <TaskLauncherCard
             key={labelKey}
@@ -71,7 +71,7 @@ const TaskLauncherCard = memo(function TaskLauncherCard({
   return (
     <button
       onClick={() => onSelect(prompt)}
-      className="flex min-h-20 flex-col items-start justify-start gap-1 rounded-md px-3 py-2.5 text-left text-xs transition-colors hover:bg-[var(--bg3)]"
+      className="flex min-h-20 flex-col items-start justify-start gap-1.5 rounded-lg px-3.5 py-3 text-left text-xs transition-colors hover:bg-[var(--bg3)]"
       style={{ background: 'var(--bg2)', color: 'var(--text)', border: '1px solid var(--border)' }}
     >
       <span className="flex items-center gap-2 font-medium">

@@ -4,6 +4,7 @@
 import { useState } from 'react'
 import { ArrowRight, Check, X } from 'lucide-react'
 import { useChatStore } from '../../store/chatStore'
+import { useSettingsStore } from '../../store/settingsStore'
 import { useTranslation } from '../../i18n'
 import { readString, writeString } from '../../utils/storage'
 import { formatShortcut, useShortcutConfig } from '../../utils/shortcuts'
@@ -14,6 +15,8 @@ export default function OnboardingWizard() {
   const [dismissed, setDismissed] = useState(readString('alaric-onboarding-done') === 'true')
   const setInput = useChatStore((s) => s.setInput)
   const messageCount = useChatStore((s) => s.messages.length)
+  const onboardingEnabled = useSettingsStore((s) => s.onboardingEnabled)
+  const isMobile = useSettingsStore((s) => s.isMobile)
   const shortcuts = useShortcutConfig()
 
   const STEPS = [
@@ -39,7 +42,7 @@ export default function OnboardingWizard() {
     },
   ]
 
-  if (dismissed || messageCount > 0) return null
+  if (!onboardingEnabled || dismissed || messageCount > 0) return null
 
   const finish = () => {
     writeString('alaric-onboarding-done', 'true')
@@ -50,7 +53,7 @@ export default function OnboardingWizard() {
   const currentDesc = current.desc
 
   return (
-    <div className="fixed inset-0 z-[180] flex items-end justify-end p-4 pointer-events-none">
+    <div className={`fixed inset-0 z-[180] flex pointer-events-none ${isMobile ? 'items-start justify-center p-3 pt-16' : 'items-end justify-end p-4 pb-20'}`}>
       <div className="pointer-events-auto w-[320px] max-w-[92vw] mr-1 mb-1 rounded-lg overflow-hidden shadow-2xl" style={{ background: 'var(--bg2)', border: '1px solid var(--border)' }}>
         {/* Progress bar */}
         <div className="flex h-0.5">

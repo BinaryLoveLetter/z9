@@ -1,5 +1,33 @@
 # Alaric - 开发进度
 
+### 2026-06-14 - 前端首轮体验打磨
+
+#### Completed
+- 修复移动端布局：窄屏下左侧会话树和右侧上下文面板不再参与主 flex 宽度计算，改为按需打开的 overlay 抽屉，Chat 主区不再被挤窄。
+- 移动端从左侧选择工作区/工具子项时自动打开右侧上下文抽屉，保持“选功能 -> 看内容”的连续流程。
+- 移动端抽屉和遮罩从 Header 下方开始，顶部工具栏保持可操作，避免抽屉打开后无法切换侧栏。
+- 首次引导弹窗尊重 `onboardingEnabled`，默认关闭遮挡式引导；已有空态任务模板承担首屏引导。
+- 收紧全局视觉 token：降低默认圆角，暗色主题从偏蓝 slate 调整为更中性的 graphite，减少卡片和按钮 hover 上浮感。
+- 优化首屏任务模板密度和响应式列数；右侧编辑器空态从纯文本改为可点击的“打开文件”操作。
+
+#### Current position
+- 前端第一轮打磨已解决一个明确移动端布局 bug，并降低首屏遮挡和模板感。
+- 桌面仍保持三栏工作台结构；移动端变为单栏主工作流 + 左右抽屉。
+- 后续如果继续前端打磨，建议进入第二轮：重新设计 Header/SessionTabs 信息层级、右侧 Inspector tab 密度和空态内容体系。
+
+#### Verification
+- 临时 Playwright QA 截图：桌面与移动端首屏均无控制台 error/warn；移动端 Chat 主区恢复可用宽度。
+- `cd frontend; npm run lint` - PASS。
+- `cd frontend; npm test -- settingsStore.test.ts LeftTree.test.ts` - PASS，2 个测试文件、21 个用例通过。
+- `cd frontend; npm test` - PASS，25 个测试文件、333 个用例通过。
+- `cd frontend; npm run smoke:ui` - PASS。
+- `cd frontend; $env:ALARIC_SMOKE_REPEAT='2'; $env:ALARIC_SMOKE_DETAIL='1'; npm run smoke:interaction-performance` - PASS；median：桌面 `open-workspace-panel=457ms`、`open-readme-file=56ms`、`open-run-details=221ms`；窄屏 `mobile-open-sidebar=86ms`、`open-workspace-panel=806ms`、`open-readme-file=52ms`、`open-run-details=795ms`。
+- `cd frontend; npm run build` - PASS，仍有既有 Monaco chunk size warning。
+- `cd frontend; npm run build:embed` - PASS，仍有既有 Monaco chunk size warning，并同步前端构建产物到忽略的 `internal/app/dist`。
+
+#### Secret handling
+- 本轮只修改前端布局、样式、空态和进度记录；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-14 - Agent 可维护性第二阶段
 
 #### Completed

@@ -62,6 +62,8 @@ function AuthenticatedApp() {
   const leftPanelVisible = useSettingsStore((s) => s.leftPanelVisible)
   const rightPanelVisible = useSettingsStore((s) => s.rightPanelVisible)
   const terminalVisible = useSettingsStore((s) => s.terminalVisible)
+  const showLeftPanel = !zenMode && workbenchEnabled && (isMobile ? mobileSidebarOpen : leftPanelVisible)
+  const showRightPanel = !zenMode && workbenchEnabled && (isMobile ? mobileInspectorOpen : rightPanelVisible)
 
   // Load settings from server file on mount + auto-refresh every 30s
   useEffect(() => {
@@ -93,15 +95,15 @@ function AuthenticatedApp() {
       <Header />
       <ErrorBoundary>
         <div className="flex flex-1 overflow-hidden">
-          {!zenMode && workbenchEnabled && leftPanelVisible && <LeftTree />}
-          {!zenMode && workbenchEnabled && leftPanelVisible && (
+          {showLeftPanel && <LeftTree />}
+          {showLeftPanel && !isMobile && (
             <div className="w-0.5 cursor-col-resize hover:bg-[var(--accent)] transition-colors shrink-0" style={{ background: 'var(--border)' }} />
           )}
           <ChatView />
-          {!zenMode && workbenchEnabled && rightPanelVisible && (
+          {showRightPanel && !isMobile && (
             <div className="w-0.5 cursor-col-resize hover:bg-[var(--accent)] transition-colors shrink-0" style={{ background: 'var(--border)' }} />
           )}
-          {!zenMode && workbenchEnabled && rightPanelVisible && <RightContext />}
+          {showRightPanel && <RightContext />}
         </div>
       </ErrorBoundary>
       {/* Mobile overlay */}

@@ -17,10 +17,10 @@
 }
 
 :root {
-  --bg: #fafbfc;
-  --bg2: #f0f2f5;
-  --bg3: #e4e7eb;
-  --border: #d1d5db;
+  --bg: #f7f8fa;
+  --bg2: #eef1f4;
+  --bg3: #dfe4ea;
+  --border: #c8ced8;
   --text: #111827;
   --text2: #6b7280;
   --accent: #6366f1;
@@ -32,7 +32,7 @@
   --purple: #8b5cf6;
   --code-bg: #f9fafb;
   --code-header: #e5e7eb;
-  --radius: 12px;
+  --radius: 8px;
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
   --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1);
   --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.1);
@@ -40,15 +40,15 @@
 }
 
 .dark {
-  --bg: #0f172a;
-  --bg2: #1e293b;
-  --bg3: #334155;
-  --border: #475569;
-  --text: #f1f5f9;
-  --text2: #94a3b8;
-  --accent: #818cf8;
-  --accent-light: #a5b4fc;
-  --accent-dark: #6366f1;
+  --bg: #101214;
+  --bg2: #181b20;
+  --bg3: #242932;
+  --border: #343b46;
+  --text: #f4f7fb;
+  --text2: #a0a8b4;
+  --accent: #7c9cff;
+  --accent-light: #a5b8ff;
+  --accent-dark: #5c72e8;
   --green: #34d399;
   --red: #f87171;
   --orange: #fbbf24;
@@ -107,7 +107,7 @@ body {
 @media (max-width: 768px) {
   .mobile-panel {
     position: fixed;
-    top: 0;
+    top: 2.75rem;
     bottom: 0;
     z-index: 40;
     transition: transform 0.15s ease;
@@ -129,7 +129,10 @@ body {
   }
   .mobile-overlay {
     position: fixed;
-    inset: 0;
+    left: 0;
+    right: 0;
+    top: 2.75rem;
+    bottom: 0;
     background: rgba(0,0,0,0.4);
     z-index: 39;
     display: none;
@@ -232,12 +235,12 @@ body {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 1rem;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .card:hover {
-  box-shadow: var(--shadow-md);
-  transform: translateY(-1px);
+  border-color: var(--accent);
+  box-shadow: var(--shadow-sm);
 }
 
 /* Modern Button Styles */
@@ -247,7 +250,7 @@ body {
   justify-content: center;
   gap: 0.5rem;
   padding: 0.625rem 1.25rem;
-  border-radius: 10px;
+  border-radius: var(--radius);
   font-size: 0.875rem;
   font-weight: 500;
   transition: all 0.2s ease;
@@ -263,8 +266,7 @@ body {
 }
 
 .btn-primary:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(99, 102, 241, 0.4);
+  box-shadow: 0 0 0 3px rgba(124, 156, 255, 0.16);
 }
 
 .btn-primary:active {
@@ -279,14 +281,13 @@ body {
 
 .btn-secondary:hover {
   background: var(--border);
-  transform: translateY(-1px);
 }
 
 /* Modern Input Styles */
 .input {
   width: 100%;
   padding: 0.625rem 1rem;
-  border-radius: 10px;
+  border-radius: var(--radius);
   font-size: 0.875rem;
   background: var(--bg);
   border: 1.5px solid var(--border);
@@ -297,7 +298,7 @@ body {
 
 .input:focus {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+  box-shadow: 0 0 0 3px rgba(124, 156, 255, 0.14);
 }
 
 .input::placeholder {
@@ -397,7 +398,7 @@ body {
 /* Focus Ring */
 .focus-ring:focus {
   outline: none;
-  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.2);
+  box-shadow: 0 0 0 3px rgba(124, 156, 255, 0.22);
 }
 
 /* Modern Shadows */

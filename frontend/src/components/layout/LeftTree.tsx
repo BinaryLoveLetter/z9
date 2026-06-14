@@ -107,6 +107,7 @@ function LeftTree() {
   const isMobile = useSettingsStore((s) => s.isMobile)
   const mobileSidebarOpen = useSettingsStore((s) => s.mobileSidebarOpen)
   const setMobileSidebarOpen = useSettingsStore((s) => s.setMobileSidebarOpen)
+  const setMobileInspectorOpen = useSettingsStore((s) => s.setMobileInspectorOpen)
   const sessions = useSessionStore((s) => s.sessions)
   const currentSessionId = useSessionStore((s) => s.currentSessionId)
   const setSessions = useSessionStore((s) => s.setSessions)
@@ -268,7 +269,7 @@ function LeftTree() {
             key={child.id}
             onClick={() => {
               setSidebarTab(child.id)
-              if (isMobile) setMobileSidebarOpen(false)
+              if (isMobile) setMobileInspectorOpen(true)
             }}
             className="w-full flex items-center gap-1.5 rounded px-2 py-1.5 text-xs transition-colors"
             style={{ background: sidebarTab === child.id ? 'var(--bg3)' : 'transparent', color: sidebarTab === child.id ? 'var(--text)' : 'var(--text2)' }}

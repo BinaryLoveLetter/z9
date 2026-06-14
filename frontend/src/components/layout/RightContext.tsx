@@ -2,7 +2,7 @@ import { lazy, memo, type ReactNode, Suspense, useCallback, useEffect, useMemo, 
 import { useSettingsStore } from '../../store/settingsStore'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { useWorkspaceSave } from '../../hooks/useWorkspaceSave'
-import { Code2, Terminal as TerminalIcon, Activity, GitBranch, Bug, Bot } from 'lucide-react'
+import { Code2, Terminal as TerminalIcon, Activity, GitBranch, Bug, Bot, FolderOpen } from 'lucide-react'
 import type { MonacoEditorProps } from '../editor/MonacoEditor'
 import TabBar from '../editor/TabBar'
 import { useTranslation } from '../../i18n'
@@ -34,6 +34,9 @@ function RightContext() {
   const shortcuts = useShortcutConfig()
   const [activeTab, setActiveTab] = useState('editor')
   const sidebarTab = useSettingsStore((s) => s.sidebarTab)
+  const setSidebarTab = useSettingsStore((s) => s.setSidebarTab)
+  const isMobile = useSettingsStore((s) => s.isMobile)
+  const mobileInspectorOpen = useSettingsStore((s) => s.mobileInspectorOpen)
   const openTabs = useWorkspaceStore((s) => s.openTabs)
   const wsActiveTab = useWorkspaceStore((s) => s.activeTab)
   const diagnostics = useWorkspaceStore((s) => s.diagnostics)
@@ -88,7 +91,17 @@ function RightContext() {
           {hasOpenTabs && wsActiveTab ? (
             <LazyEditorFrame value={activeWorkspaceTab?.content || ''} filename={wsActiveTab} height="100%" onChange={handleEditorChange} onSend={doSend} onSave={saveFile} diagnostics={diagnostics} metadata={activeWorkspaceTab?.metadata} />
           ) : (
-            <div className="flex-1 flex items-center justify-center text-xs" style={{ color: 'var(--text2)' }}>{t('context.openFilePrompt')}</div>
+            <div className="flex-1 flex items-center justify-center px-6 text-center">
+              <button
+                type="button"
+                onClick={() => setSidebarTab('workspace')}
+                className="flex max-w-[220px] flex-col items-center gap-2 rounded-lg border px-4 py-4 text-xs transition-colors hover:bg-[var(--bg3)]"
+                style={{ color: 'var(--text2)', borderColor: 'var(--border)' }}
+              >
+                <FolderOpen size={18} style={{ color: 'var(--accent)' }} />
+                <span>{t('context.openFilePrompt')}</span>
+              </button>
+            </div>
           )}
         </div>
       )
@@ -119,7 +132,7 @@ function RightContext() {
       case 'status': return <LazyTabFrame><RuntimeTab /></LazyTabFrame>
       default: return <div className="p-4 text-xs" style={{ color: 'var(--text2)' }}>{t('context.selectFeature')}</div>
     }
-  }, [activeWorkspaceTab, diagnostics, doSend, handleEditorChange, hasOpenTabs, saveFile, terminalPrompt, t, toggleTerminal, wsActiveTab])
+  }, [activeWorkspaceTab, diagnostics, doSend, handleEditorChange, hasOpenTabs, saveFile, setSidebarTab, terminalPrompt, t, toggleTerminal, wsActiveTab])
 
   const tabs = useMemo(() => {
     const visibleTabs = [
@@ -136,7 +149,15 @@ function RightContext() {
   }, [activeTab, t])
 
   return (
-    <aside className="w-[288px] shrink-0 border-l flex flex-col" style={{ background: 'var(--bg2)', borderColor: 'var(--border)' }}>
+    <aside
+      className={`${isMobile ? `mobile-panel right ${mobileInspectorOpen ? 'open' : ''}` : 'w-[288px]'} shrink-0 border-l flex flex-col`}
+      style={{
+        background: 'var(--bg2)',
+        borderColor: 'var(--border)',
+        width: isMobile ? '340px' : undefined,
+        maxWidth: isMobile ? '88vw' : undefined,
+      }}
+    >
       <div className="flex items-center border-b shrink-0 overflow-x-auto" style={{ borderColor: 'var(--border)' }}>
         {tabs.map(({ id, icon: Icon, label }) => (
           <button key={id} onClick={() => setActiveTab(id)}

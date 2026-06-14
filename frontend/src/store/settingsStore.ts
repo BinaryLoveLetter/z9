@@ -81,7 +81,7 @@ const defaults = {
   desktopNotify: true,
   verboseTools: true,
   diffEditorEnabled: true,
-  onboardingEnabled: true,
+  onboardingEnabled: false,
   contextMenuEnabled: true,
   dataExportEnabled: true,
   storylineEnabled: true,
