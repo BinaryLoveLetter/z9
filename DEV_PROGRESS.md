@@ -1,5 +1,31 @@
 # Alaric - 开发进度
 
+### 2026-06-14 - 前端信息架构重构第一阶段
+
+#### Completed
+- 重构右侧 Inspector 顶部入口：默认只暴露 `文件`、`变更`、`验证`、`事件` 4 个高频页签，低频页签收纳进 `更多` 菜单，降低桌面右上角信息密度。
+- 重构首屏任务模板：保留 `继续推进`、`修复验证失败`、`本地门禁` 3 个主入口，其余任务改为紧凑次级操作，减少新会话首屏压迫感。
+- 补充中英文 i18n 文案：新增 `context.more` 和 `context.terminal`，避免 UI 入口硬编码。
+- 调整交互性能 smoke：右侧面板内容变为更紧凑的层级后，Run Details 断言会滚动到证据文本再验证，减少因可视区域变化造成的误报。
+
+#### Current position
+- 前端信息架构第一阶段已完成：常用路径更清晰，低频能力没有删除，只是下沉到更多菜单或次级入口。
+- 桌面三栏工作台结构保持稳定；移动端首屏任务入口比上一轮更轻，输入框和底部流程仍保持可达。
+- 后续如果继续前端重构，建议进入第二阶段：Header/SessionTabs 信息层级、Inspector 内部内容分组、移动端工作区打开性能。
+
+#### Verification
+- 最终 Playwright QA 截图：桌面与移动端首屏均无控制台 error/warn。
+- `cd frontend; npm run lint` - PASS。
+- `cd frontend; npm test -- contextQuickInsert.test.ts language.test.ts settingsStore.test.ts LeftTree.test.ts` - PASS，4 个测试文件、27 个用例通过。
+- `cd frontend; npm test` - PASS，25 个测试文件、333 个用例通过。
+- `cd frontend; npm run smoke:ui` - PASS。
+- `cd frontend; $env:ALARIC_SMOKE_REPEAT='2'; $env:ALARIC_SMOKE_DETAIL='1'; npm run smoke:interaction-performance` - PASS；median：桌面 `open-workspace-panel=425ms`、`open-readme-file=58ms`、`open-run-details=240ms`；窄屏 `mobile-open-sidebar=97ms`、`open-workspace-panel=1043ms`、`open-readme-file=50ms`、`open-run-details=791ms`。
+- `cd frontend; npm run build` - PASS，仍有既有 Monaco chunk size warning。
+- `cd frontend; npm run build:embed` - PASS，仍有既有 Monaco chunk size warning，并同步前端构建产物到忽略的 `internal/app/dist`。
+
+#### Secret handling
+- 本轮只修改前端组件、i18n、smoke 断言和进度记录；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-14 - 前端首轮体验打磨
 
 #### Completed

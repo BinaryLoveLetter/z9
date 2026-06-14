@@ -677,7 +677,7 @@ async function runInteractionPerformanceViewport(browser, viewport, round) {
         await clickVisibleButton(page, '事件')
       }
       await expectVisibleText(page, 'smoke final report')
-      await expectVisibleText(page, 'Cloud manifest')
+      await expectVisibleTextInScrolledView(page, 'Cloud manifest')
       if (viewport.name === 'narrow') {
         await assertRetryPolicyDetails(page)
       }
@@ -1555,6 +1555,12 @@ function auditExportResponse() {
 
 async function expectVisibleText(page, text) {
   const locator = page.getByText(text, { exact: false }).first()
+  await locator.waitFor({ state: 'visible', timeout: 10000 })
+}
+
+async function expectVisibleTextInScrolledView(page, text) {
+  const locator = page.getByText(text, { exact: false }).first()
+  await locator.scrollIntoViewIfNeeded({ timeout: 10000 })
   await locator.waitFor({ state: 'visible', timeout: 10000 })
 }
 

@@ -2,7 +2,7 @@ import { lazy, memo, type ReactNode, Suspense, useCallback, useEffect, useMemo, 
 import { useSettingsStore } from '../../store/settingsStore'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { useWorkspaceSave } from '../../hooks/useWorkspaceSave'
-import { Code2, Terminal as TerminalIcon, Activity, GitBranch, Bug, Bot, FolderOpen } from 'lucide-react'
+import { Code2, Terminal as TerminalIcon, Activity, GitBranch, Bug, FolderOpen, MoreHorizontal, Target, FileText, Brain, Plug, BookOpen, DollarSign, Key, Shield, Clock, Scissors, ClipboardList } from 'lucide-react'
 import type { MonacoEditorProps } from '../editor/MonacoEditor'
 import TabBar from '../editor/TabBar'
 import { useTranslation } from '../../i18n'
@@ -33,6 +33,7 @@ function RightContext() {
   const { t } = useTranslation()
   const shortcuts = useShortcutConfig()
   const [activeTab, setActiveTab] = useState('editor')
+  const [moreOpen, setMoreOpen] = useState(false)
   const sidebarTab = useSettingsStore((s) => s.sidebarTab)
   const setSidebarTab = useSettingsStore((s) => s.setSidebarTab)
   const isMobile = useSettingsStore((s) => s.isMobile)
@@ -70,6 +71,13 @@ function RightContext() {
     const timer = setTimeout(() => setActiveTab(sidebarTab), 0)
     return () => clearTimeout(timer)
   }, [sidebarTab])
+
+  useEffect(() => {
+    if (!moreOpen) return
+    const close = () => setMoreOpen(false)
+    document.addEventListener('mousedown', close)
+    return () => document.removeEventListener('mousedown', close)
+  }, [moreOpen])
 
   useEffect(() => {
     const openEditor = () => setActiveTab('editor')
@@ -134,19 +142,33 @@ function RightContext() {
     }
   }, [activeWorkspaceTab, diagnostics, doSend, handleEditorChange, hasOpenTabs, saveFile, setSidebarTab, terminalPrompt, t, toggleTerminal, wsActiveTab])
 
-  const tabs = useMemo(() => {
-    const visibleTabs = [
-      { id: 'agents', icon: Bot, label: t('context.activity') },
-      { id: 'editor', icon: Code2, label: t('context.files') },
-      { id: 'terminal', icon: TerminalIcon, label: t('context.commands') },
-      { id: 'changes', icon: GitBranch, label: t('context.changes') },
-      { id: 'diagnostics', icon: Bug, label: t('context.validate') },
-    ]
-    if (CONTENT_TABS.includes(activeTab) && !visibleTabs.find((tab) => tab.id === activeTab)) {
-      visibleTabs.push({ id: activeTab, icon: Activity, label: activeTab })
-    }
-    return visibleTabs
-  }, [activeTab, t])
+  const primaryTabs = useMemo(() => [
+    { id: 'editor', icon: Code2, label: t('context.files') },
+    { id: 'changes', icon: GitBranch, label: t('context.changes') },
+    { id: 'diagnostics', icon: Bug, label: t('context.validate') },
+    { id: 'events', icon: Activity, label: t('inspector.events') },
+  ], [t])
+
+  const secondaryTabs = useMemo(() => [
+    { id: 'workspace', icon: FolderOpen, label: t('sidebar.fileBrowser') },
+    { id: 'goal', icon: Target, label: t('inspector.goal') },
+    { id: 'review', icon: FileText, label: t('inspector.review') },
+    { id: 'commands', icon: TerminalIcon, label: t('inspector.commands') },
+    { id: 'terminal', icon: TerminalIcon, label: t('context.terminal') },
+    { id: 'agents', icon: Activity, label: t('inspector.agents') },
+    { id: 'memory', icon: Brain, label: t('inspector.memory') },
+    { id: 'mcp', icon: Plug, label: t('inspector.mcp') },
+    { id: 'chronicle', icon: BookOpen, label: t('inspector.chronicle') },
+    { id: 'cost', icon: DollarSign, label: t('inspector.cost') },
+    { id: 'snippets', icon: Scissors, label: t('inspector.snippets') },
+    { id: 'transcript', icon: ClipboardList, label: t('sidebar.transcript') },
+    { id: 'automation', icon: Clock, label: t('sidebar.automation') },
+    { id: 'vault', icon: Key, label: t('sidebar.vault') },
+    { id: 'environment', icon: Shield, label: t('sidebar.environment') },
+    { id: 'status', icon: Activity, label: t('sidebar.status') },
+  ], [t])
+
+  const moreActive = useMemo(() => secondaryTabs.some((tab) => tab.id === activeTab), [activeTab, secondaryTabs])
 
   return (
     <aside
@@ -158,14 +180,49 @@ function RightContext() {
         maxWidth: isMobile ? '88vw' : undefined,
       }}
     >
-      <div className="flex items-center border-b shrink-0 overflow-x-auto" style={{ borderColor: 'var(--border)' }}>
-        {tabs.map(({ id, icon: Icon, label }) => (
-          <button key={id} onClick={() => setActiveTab(id)}
-            className="flex items-center gap-1 px-2.5 py-1.5 text-xs whitespace-nowrap transition-colors border-b-2 shrink-0"
-            style={{ color: activeTab === id ? 'var(--accent)' : 'var(--text2)', borderBottomColor: activeTab === id ? 'var(--accent)' : 'transparent' }}>
-            <Icon size={12} />{label}
+      <div className="flex items-center justify-between border-b shrink-0 px-1.5" style={{ borderColor: 'var(--border)' }}>
+        <div className="flex min-w-0 items-center overflow-x-auto">
+          {primaryTabs.map(({ id, icon: Icon, label }) => (
+            <button key={id} onClick={() => { setMoreOpen(false); setActiveTab(id) }}
+              className="flex items-center gap-1 px-2 py-1.5 text-xs whitespace-nowrap transition-colors border-b-2 shrink-0"
+              style={{ color: activeTab === id ? 'var(--accent)' : 'var(--text2)', borderBottomColor: activeTab === id ? 'var(--accent)' : 'transparent' }}>
+              <Icon size={12} />{label}
+            </button>
+          ))}
+        </div>
+        <div className="relative shrink-0">
+          <button
+            type="button"
+            onMouseDown={(event) => event.stopPropagation()}
+            onClick={() => setMoreOpen((value) => !value)}
+            className="flex h-7 items-center gap-1 rounded px-2 text-xs transition-colors hover:bg-[var(--bg3)]"
+            style={{ color: moreActive ? 'var(--accent)' : 'var(--text2)' }}
+            title={t('context.more')}
+          >
+            <MoreHorizontal size={13} />
+            <span>{t('context.more')}</span>
           </button>
-        ))}
+          {moreOpen && (
+            <div
+              className="absolute right-0 top-full z-50 mt-1 grid w-48 grid-cols-1 rounded-lg border p-1 shadow-lg"
+              style={{ background: 'var(--bg2)', borderColor: 'var(--border)' }}
+              onMouseDown={(event) => event.stopPropagation()}
+            >
+              {secondaryTabs.map(({ id, icon: Icon, label }) => (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => { setActiveTab(id); setMoreOpen(false) }}
+                  className="flex items-center gap-2 rounded px-2 py-1.5 text-left text-xs transition-colors hover:bg-[var(--bg3)]"
+                  style={{ color: activeTab === id ? 'var(--accent)' : 'var(--text)' }}
+                >
+                  <Icon size={12} />
+                  <span className="truncate">{label}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
       <div className="flex-1 overflow-y-auto flex flex-col min-h-0">{renderContent(activeTab)}</div>
     </aside>

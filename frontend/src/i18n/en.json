@@ -1082,6 +1082,8 @@
   "context.commands": "Commands",
   "context.changes": "Changes",
   "context.validate": "Validate",
+  "context.more": "More",
+  "context.terminal": "Terminal",
   "header.switchModel": "Switch model (takes effect on next message, no cache for first call)",
   "header.noCache": "No cache for first call after switching",
   "review.summary": "Session Stats",

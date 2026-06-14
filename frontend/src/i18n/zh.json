@@ -1082,6 +1082,8 @@
   "context.commands": "命令",
   "context.changes": "变更",
   "context.validate": "验证",
+  "context.more": "更多",
+  "context.terminal": "终端",
   "header.switchModel": "切换模型（下次发消息生效，首次调用无缓存）",
   "header.noCache": "切换后首次调用无缓存",
   "review.summary": "会话统计",

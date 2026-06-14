@@ -13,6 +13,8 @@ export const taskLauncherTemplates = [
   { icon: CalendarCheck, labelKey: 'task.weeklyCheck', promptKey: 'task.prompt.weeklyCheck', descKey: 'task.desc.weeklyCheck' },
 ] satisfies Array<{ icon: typeof BookOpen; labelKey: TranslationKey; promptKey: TranslationKey; descKey: TranslationKey }>
 
+const PRIMARY_TEMPLATE_KEYS = new Set<TranslationKey>(['task.continue', 'task.fixValidation', 'task.localGate'])
+
 function TaskLauncher() {
   const setInput = useChatStore((s) => s.setInput)
   const { t } = useTranslation()
@@ -23,6 +25,8 @@ function TaskLauncher() {
     prompt: t(promptKey),
     desc: t(descKey),
   })), [t])
+  const primaryTemplates = useMemo(() => templates.filter((template) => PRIMARY_TEMPLATE_KEYS.has(template.labelKey)), [templates])
+  const secondaryTemplates = useMemo(() => templates.filter((template) => !PRIMARY_TEMPLATE_KEYS.has(template.labelKey)), [templates])
 
   const selectTemplate = useCallback((prompt: string) => {
     setInput(prompt)
@@ -30,15 +34,15 @@ function TaskLauncher() {
   }, [setInput])
 
   return (
-    <div className="mx-auto flex min-h-[360px] w-full max-w-3xl flex-col items-center justify-center px-5 py-10 text-center">
+    <div className="mx-auto flex min-h-[360px] w-full max-w-2xl flex-col items-center justify-center px-5 py-10 text-center">
       <div className="text-2xl font-semibold mb-2" style={{ color: 'var(--text)' }}>
         Alaric
       </div>
-      <div className="text-sm mb-7 max-w-md leading-relaxed" style={{ color: 'var(--text2)' }}>
+      <div className="text-sm mb-6 max-w-md leading-relaxed" style={{ color: 'var(--text2)' }}>
         {t('task.launcherHint')}
       </div>
-      <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-        {templates.map(({ Icon, labelKey, label, prompt, desc }) => (
+      <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-3">
+        {primaryTemplates.map(({ Icon, labelKey, label, prompt, desc }) => (
           <TaskLauncherCard
             key={labelKey}
             Icon={Icon}
@@ -47,6 +51,19 @@ function TaskLauncher() {
             desc={desc}
             onSelect={selectTemplate}
           />
+        ))}
+      </div>
+      <div className="mt-4 flex max-w-xl flex-wrap justify-center gap-1.5">
+        {secondaryTemplates.map(({ Icon, labelKey, label, prompt }) => (
+          <button
+            key={labelKey}
+            onClick={() => selectTemplate(prompt)}
+            className="inline-flex items-center gap-1.5 rounded border px-2.5 py-1.5 text-xs transition-colors hover:bg-[var(--bg3)]"
+            style={{ color: 'var(--text2)', borderColor: 'var(--border)' }}
+          >
+            <Icon size={12} />
+            {label}
+          </button>
         ))}
       </div>
     </div>
