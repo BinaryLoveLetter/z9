@@ -50,6 +50,9 @@ try {
     Write-Step "Local doctor"
     Invoke-NativeCommand "powershell" @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/personal-doctor.ps1")
 
+    Write-Step "Agent maintainability regression"
+    Invoke-NativeCommand "powershell" @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/agent-regression-check.ps1")
+
     Write-Step "Workspace safety checks"
     Invoke-NativeCommand "powershell" @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/pre-commit-local.ps1", "-PlanOnly")
 

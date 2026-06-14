@@ -1,5 +1,32 @@
 # Alaric - 开发进度
 
+### 2026-06-14 - Agent 可维护性第一阶段
+
+#### Completed
+- 新增根目录 `AGENTS.md`，把 API Key 禁止提交、私有自用边界、中文文档、最小改动和本地验证规则沉淀为跨 Agent 可读取入口。
+- 新增 `docs/AGENT_MAINTAINABILITY_TARGETS.md`，记录第一阶段目标、非目标和后续候选方向。
+- 新增 `scripts/update-repo-map.ps1`，生成本地 `.alaric/repo-map.md` 仓库摘要；输出目录保持 Git 忽略，不提交。
+- 新增 `scripts/record-ai-change.ps1`，把 AI 工作目标、验证、分支、起点提交和当前改动文件记录到本地 `.alaric/changes/`；不保存 diff 内容，避免误存敏感信息。
+- 新增 `scripts/agent-regression-check.ps1`，检查 `AGENTS.md`、敏感文件忽略、repo map、AI 变更记录目录和私有文件跟踪状态。
+- `scripts/personal-quick-check.ps1` 接入 Agent 可维护性回归检查，日常自检会自动覆盖这些边界。
+- 从 Git 跟踪中移除 `.alaric/settings.json`，保留本地文件，避免本地运行配置继续进入仓库。
+- 更新 `docs/INDEX.md`，加入 Agent 目标、repo map、变更记录和回归检查入口。
+
+#### Current position
+- 长期演进第一阶段的 Agent 工程化底座已落地：规则有入口、上下文有本地摘要、AI 修改有本地留痕、关键安全边界有脚本回归。
+- `.alaric/` 继续作为本地私有运行目录；生成的 repo map 和 AI change record 不会进入提交。
+- 当前仍未推送远端；继续遵守“不明确要求不 push”的边界。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` - PASS，22 项检查通过，包含 repo map 生成和私有文件跟踪检查。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\record-ai-change.ps1 -Goal "agent-maintainability-phase-one" -Validation "agent-regression-check" -Notes "local ignored record"` - PASS，记录写入被忽略的 `.alaric/changes/`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1 -FastOnly` - PASS；Doctor 仅因本轮编辑中的 dirty 工作区返回 `review`，无 `block`。
+- `git diff --check` - PASS；仅有既有 Windows 换行提示。
+
+#### Secret handling
+- 本轮未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+- `.alaric/settings.json` 只从 Git 索引移除，未删除本地文件；后续由 `.gitignore` 继续保护。
+
 ### 2026-06-14 - 长期维护制度化
 
 #### Completed

@@ -1,0 +1,163 @@
+param(
+    [switch]$SkipRepoMapGeneration
+)
+
+$ErrorActionPreference = "Stop"
+
+$scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+$repoRoot = Resolve-Path (Join-Path $scriptDir "..")
+
+function New-Check {
+    param(
+        [string]$Id,
+        [string]$Status,
+        [string]$Message,
+        [string]$Detail = ""
+    )
+    [pscustomobject]@{
+        id = $Id
+        status = $Status
+        message = $Message
+        detail = $Detail
+    }
+}
+
+function Add-Check {
+    param(
+        [System.Collections.Generic.List[object]]$Checks,
+        [string]$Id,
+        [string]$Status,
+        [string]$Message,
+        [string]$Detail = ""
+    )
+    $Checks.Add((New-Check $Id $Status $Message $Detail)) | Out-Null
+}
+
+function Test-GitIgnored {
+    param([string]$Path)
+
+    git check-ignore -q -- $Path
+    return $LASTEXITCODE -eq 0
+}
+
+function Test-FileContains {
+    param(
+        [string]$Path,
+        [string]$Pattern
+    )
+
+    if (-not (Test-Path $Path -PathType Leaf)) {
+        return $false
+    }
+    return [bool](Select-String -LiteralPath $Path -Pattern $Pattern -SimpleMatch -Quiet)
+}
+
+function Invoke-NativeCommand {
+    param(
+        [string]$FilePath,
+        [string[]]$Arguments
+    )
+
+    & $FilePath @Arguments
+    if ($LASTEXITCODE -ne 0) {
+        throw "$FilePath $($Arguments -join ' ') failed with exit code $LASTEXITCODE"
+    }
+}
+
+Push-Location $repoRoot
+try {
+    $checks = [System.Collections.Generic.List[object]]::new()
+
+    if (Test-Path "AGENTS.md" -PathType Leaf) {
+        Add-Check $checks "agent.rules_file" "pass" "AGENTS.md exists"
+    } else {
+        Add-Check $checks "agent.rules_file" "block" "AGENTS.md is missing"
+    }
+
+    $requiredRules = @(
+        "API Key",
+        ".env",
+        "git status",
+        "scripts/personal-quick-check.ps1",
+        "docs/PERSONAL_WORKING_RULES.md"
+    )
+    foreach ($rule in $requiredRules) {
+        if (Test-FileContains "AGENTS.md" $rule) {
+            Add-Check $checks "agent.rule.$rule" "pass" "required rule is documented" $rule
+        } else {
+            Add-Check $checks "agent.rule.$rule" "block" "required rule is missing from AGENTS.md" $rule
+        }
+    }
+
+    if (Test-Path "docs/AGENT_MAINTAINABILITY_TARGETS.md" -PathType Leaf) {
+        Add-Check $checks "agent.targets_doc" "pass" "agent maintainability targets are documented"
+    } else {
+        Add-Check $checks "agent.targets_doc" "block" "docs/AGENT_MAINTAINABILITY_TARGETS.md is missing"
+    }
+
+    foreach ($script in @("scripts/update-repo-map.ps1", "scripts/record-ai-change.ps1")) {
+        if (Test-Path $script -PathType Leaf) {
+            Add-Check $checks "agent.script.$script" "pass" "$script exists"
+        } else {
+            Add-Check $checks "agent.script.$script" "block" "$script is missing"
+        }
+    }
+
+    foreach ($path in @(".alaric/repo-map.md", ".alaric/changes/probe.md")) {
+        if (Test-GitIgnored $path) {
+            Add-Check $checks "agent.ignore.$path" "pass" "$path is ignored by git"
+        } else {
+            Add-Check $checks "agent.ignore.$path" "block" "$path must be ignored by git"
+        }
+    }
+
+    foreach ($path in @(".env", ".env.local", ".z9.toml", ".z9.local.toml", ".alaric.toml", "*.pem", "*.key", "credentials.json", "service-account-test.json")) {
+        if (Test-GitIgnored $path) {
+            Add-Check $checks "agent.sensitive_ignore.$path" "pass" "$path is ignored by git"
+        } else {
+            Add-Check $checks "agent.sensitive_ignore.$path" "block" "$path is not ignored by git"
+        }
+    }
+
+    if (-not $SkipRepoMapGeneration) {
+        try {
+            Invoke-NativeCommand "powershell" @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/update-repo-map.ps1")
+            if (Test-Path ".alaric/repo-map.md" -PathType Leaf) {
+                Add-Check $checks "agent.repo_map" "pass" "repo map generated"
+            } else {
+                Add-Check $checks "agent.repo_map" "block" "repo map was not generated"
+            }
+        } catch {
+            Add-Check $checks "agent.repo_map" "block" "repo map generation failed" $_.Exception.Message
+        }
+    } else {
+        Add-Check $checks "agent.repo_map" "review" "repo map generation skipped"
+    }
+
+    $trackedPrivate = @(git ls-files ".alaric" ".env" ".env.local" ".z9.toml" ".z9.local.toml" ".alaric.toml" "*.pem" "*.key" "credentials.json" "service-account*.json")
+    if ($LASTEXITCODE -ne 0) {
+        throw "git ls-files private patterns failed with exit code $LASTEXITCODE"
+    }
+    if ($trackedPrivate.Count -eq 0) {
+        Add-Check $checks "agent.private_tracked_files" "pass" "no known private files are tracked"
+    } else {
+        Add-Check $checks "agent.private_tracked_files" "block" "known private files are tracked" ($trackedPrivate -join ", ")
+    }
+
+    $blockCount = @($checks | Where-Object { $_.status -eq "block" }).Count
+    $reviewCount = @($checks | Where-Object { $_.status -eq "review" }).Count
+    $passCount = @($checks | Where-Object { $_.status -eq "pass" }).Count
+    $summary = if ($blockCount -gt 0) { "block" } elseif ($reviewCount -gt 0) { "review" } else { "pass" }
+
+    Write-Host "agent-regression-check:$summary pass=$passCount review=$reviewCount block=$blockCount"
+    foreach ($check in $checks) {
+        $detail = if ([string]::IsNullOrWhiteSpace($check.detail)) { "" } else { " - $($check.detail)" }
+        Write-Host "[$($check.status)] $($check.id): $($check.message)$detail"
+    }
+
+    if ($blockCount -gt 0) {
+        exit 1
+    }
+} finally {
+    Pop-Location
+}
