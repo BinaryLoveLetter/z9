@@ -1,5 +1,31 @@
 # Alaric - 开发进度
 
+### 2026-06-14 - Agent 可维护性第二阶段
+
+#### Completed
+- 扩展 `docs/AGENT_MAINTAINABILITY_TARGETS.md`，把长期可维护性目标整理为 7 项总体任务，并明确第二阶段范围。
+- 新增 `docs/AGENT_CONTEXT_WORKFLOW.md`，说明本地上下文包的生成、内容、使用规则和安全边界。
+- 新增 `docs/MCP_SECURITY_POLICY.md`，记录 MCP server 准入、网络访问、外部写操作和敏感输出策略。
+- 新增 `docs/LSP_CONTEXT_POLICY.md`，记录 Agent 使用 LSP 诊断、符号信息和降级路径的流程。
+- 新增 `scripts/update-agent-context-pack.ps1`，组合 `AGENTS.md`、项目上下文、近期进度、repo map、MCP/LSP 策略，生成本地 `.alaric/context/agent-context.md`。
+- 新增 `scripts/agent-behavior-fixtures.ps1`，验证禁止密钥提交、默认不 push、私有目录忽略、上下文包生成、MCP/LSP 策略和必要脚本存在。
+- `scripts/agent-regression-check.ps1` 接入行为 fixture，并检查上下文包生成脚本和 `.alaric/context/` 忽略边界。
+- 更新 `docs/INDEX.md`，加入第二阶段文档和脚本入口。
+
+#### Current position
+- 长期可维护性第二阶段已完成：Agent 开工上下文、MCP/网络边界、LSP 使用策略和行为 fixture 都已有本地入口。
+- `scripts/personal-quick-check.ps1` 继续通过 Agent 回归检查间接覆盖第二阶段能力。
+- 当前仍未推送远端；继续遵守“不明确要求不 push”的边界。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS，生成 `.alaric/context/agent-context.md`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-behavior-fixtures.ps1` - PASS，17 项检查通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` - PASS，26 项检查通过，并连带执行行为 fixture。
+
+#### Secret handling
+- 本轮只新增中文文档、ASCII PowerShell 脚本和本地忽略生成物；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+- `.alaric/repo-map.md`、`.alaric/context/agent-context.md` 和 `.alaric/changes/` 继续保持 Git 忽略。
+
 ### 2026-06-14 - Agent 可维护性第一阶段
 
 #### Completed

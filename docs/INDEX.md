@@ -8,6 +8,9 @@
 - [个人工作约定](PERSONAL_WORKING_RULES.md)：本项目的语言、安全、修改、验证和提交规则。
 - [项目上下文摘要](PROJECT_CONTEXT_SUMMARY.md)：Web 执行型任务会读取的简短项目上下文。
 - [Agent 可维护性优化目标](AGENT_MAINTAINABILITY_TARGETS.md)：Agent 规则入口、repo map、变更留痕和回归检查的阶段目标。
+- [Agent 上下文工作流](AGENT_CONTEXT_WORKFLOW.md)：生成和使用本地上下文包的规则。
+- [MCP 与网络安全策略](MCP_SECURITY_POLICY.md)：MCP server、网络访问和外部写操作的自用安全边界。
+- [LSP 上下文策略](LSP_CONTEXT_POLICY.md)：Agent 使用 LSP 诊断和符号信息的流程。
 - [开发进度](../DEV_PROGRESS.md)：当前完成事项、验证记录、剩余建议和最近提交说明。
 
 ## 本地验证
@@ -17,6 +20,8 @@
 - [每周维护脚本](../scripts/personal-weekly-maintenance.ps1)：组合运行 Doctor、secret scan、完整自检、健康脚本预检和前端性能详细 smoke。
 - [Agent 回归检查](../scripts/agent-regression-check.ps1)：验证 `AGENTS.md`、敏感文件忽略、repo map 和 AI 变更记录边界。
 - [仓库摘要生成](../scripts/update-repo-map.ps1)：生成本地 `.alaric/repo-map.md`，用于快速建立项目上下文，不提交。
+- [Agent 上下文包生成](../scripts/update-agent-context-pack.ps1)：组合规则、项目摘要、近期进度和 repo map，生成本地 `.alaric/context/agent-context.md`。
+- [Agent 行为 fixture](../scripts/agent-behavior-fixtures.ps1)：验证禁止密钥提交、默认不 push、私有目录忽略、MCP/LSP 策略和上下文包边界。
 - [AI 变更记录](../scripts/record-ai-change.ps1)：把目标、验证命令、分支和改动文件写入本地 `.alaric/changes/`，不提交。
 - [当前 release preflight](RELEASE_PREFLIGHT_CURRENT.md)：需要完整守门时使用，包含 Web smoke、local runner smoke 和敏感信息扫描。
 - [个人周检清单](PERSONAL_WEEKLY_CHECKLIST.md)：定期检查 Health、维护预览、门禁和下一步计划。

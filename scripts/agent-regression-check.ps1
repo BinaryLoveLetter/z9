@@ -95,7 +95,7 @@ try {
         Add-Check $checks "agent.targets_doc" "block" "docs/AGENT_MAINTAINABILITY_TARGETS.md is missing"
     }
 
-    foreach ($script in @("scripts/update-repo-map.ps1", "scripts/record-ai-change.ps1")) {
+    foreach ($script in @("scripts/update-repo-map.ps1", "scripts/update-agent-context-pack.ps1", "scripts/record-ai-change.ps1", "scripts/agent-behavior-fixtures.ps1")) {
         if (Test-Path $script -PathType Leaf) {
             Add-Check $checks "agent.script.$script" "pass" "$script exists"
         } else {
@@ -103,7 +103,7 @@ try {
         }
     }
 
-    foreach ($path in @(".alaric/repo-map.md", ".alaric/changes/probe.md")) {
+    foreach ($path in @(".alaric/repo-map.md", ".alaric/context/agent-context.md", ".alaric/changes/probe.md")) {
         if (Test-GitIgnored $path) {
             Add-Check $checks "agent.ignore.$path" "pass" "$path is ignored by git"
         } else {
@@ -132,6 +132,13 @@ try {
         }
     } else {
         Add-Check $checks "agent.repo_map" "review" "repo map generation skipped"
+    }
+
+    try {
+        Invoke-NativeCommand "powershell" @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/agent-behavior-fixtures.ps1")
+        Add-Check $checks "agent.behavior_fixtures" "pass" "agent behavior fixtures passed"
+    } catch {
+        Add-Check $checks "agent.behavior_fixtures" "block" "agent behavior fixtures failed" $_.Exception.Message
     }
 
     $trackedPrivate = @(git ls-files ".alaric" ".env" ".env.local" ".z9.toml" ".z9.local.toml" ".alaric.toml" "*.pem" "*.key" "credentials.json" "service-account*.json")
