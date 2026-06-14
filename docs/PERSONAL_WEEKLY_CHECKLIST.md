@@ -6,6 +6,20 @@
 
 每项都可以跳过，但跳过时最好在 `DEV_PROGRESS.md` 写一句原因，避免下次重复判断。
 
+推荐入口：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-weekly-maintenance.ps1
+```
+
+时间紧时使用快速模式：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-weekly-maintenance.ps1 -Quick
+```
+
+下面的拆解项主要用于排障：当周检脚本失败时，按对应步骤单独复跑。
+
 ## 1. 看当前进度
 
 作用：确认现在真正该做什么，避免从旧计划或旧会话继续错误方向。
@@ -137,9 +151,7 @@ Get-Content -Encoding utf8 docs/PERSONAL_USE_OPTIMIZATION_ROUND4_PLAN.md -Head 8
 时间不够时，只做这三项：
 
 ```powershell
-Get-Content -Encoding utf8 DEV_PROGRESS.md -Head 20
-.\scripts\pre-commit-local.ps1
-git status --short
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-weekly-maintenance.ps1 -Quick
 ```
 
-最小周检的作用：确认当前方向、基础门禁和工作区状态，不展开长时间观察。
+最小周检的作用：确认当前方向、基础门禁、工作区状态、快速构建和健康脚本入口，不展开前端性能详细 smoke。

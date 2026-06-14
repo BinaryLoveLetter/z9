@@ -18,6 +18,11 @@ cmd/debug_api/
 alaric_web.log
 alaric_web.err
 
+# Generated coverage reports
+coverage.out
+*_coverage.out
+*_coverage_new.out
+
 # Local Claude Code sessions and worktrees
 .claude/
 

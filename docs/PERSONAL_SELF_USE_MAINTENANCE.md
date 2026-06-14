@@ -114,6 +114,24 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\watch-process-health
 - 本地 Web 已运行，想观察长时间使用时的 goroutine、heap、近期错误数和历史计数变化。
 - 做大改后，确认没有明显的进程泄漏或错误堆积。
 
+每周维护：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-weekly-maintenance.ps1
+```
+
+适合场景：
+
+- 每周或阶段性大改后做一次长期维护巡检。
+- 组合运行 Doctor、diff/secret scan、完整个人自检、进程健康脚本预检和前端详细性能 smoke。
+- 时间紧时可以加 `-Quick`，只跑最轻自检和健康脚本预检。
+
+前端本地版本边界：
+
+- CI 使用 Node 20。
+- 本地支持 Node `>=20 <25`、npm `>=10`。
+- 当前 Windows 11 本机使用 Node 24 也在支持范围内；如遇到前端依赖或构建差异，优先用 Node 20 复现 CI 行为。
+
 ## 自用维护节奏
 
 平时小改：
@@ -130,6 +148,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\watch-process-health
 2. 如涉及 frontend，先在 `frontend` 目录运行 `npm ci`，再运行脚本。
 3. 推送到私人仓库后查看 GitHub Actions。
 4. CI 通过后再打 tag，例如 `v1.1.1-rc1`。
+
+每周或阶段性巡检：
+
+1. 确认不准备提交的临时文件已清理。
+2. 运行 `scripts\personal-weekly-maintenance.ps1`。
+3. 如发现性能或长会话异常，把输出记录到 `DEV_PROGRESS.md` 后再处理。
+4. 周检不要求公开发布，只用于确认个人自用主线仍可继续演进。
 
 ## 密钥规则
 

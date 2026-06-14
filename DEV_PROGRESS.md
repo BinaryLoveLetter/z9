@@ -1,5 +1,32 @@
 # Alaric - 开发进度
 
+### 2026-06-14 - 长期维护制度化
+
+#### Completed
+- 新增 `scripts/personal-weekly-maintenance.ps1`，把 Doctor、diff/secret scan、个人自检、进程健康脚本预检和前端详细性能 smoke 组合成每周维护入口。
+- 更新 `docs/PERSONAL_WEEKLY_CHECKLIST.md`、`docs/PERSONAL_SELF_USE_MAINTENANCE.md` 和 `docs/INDEX.md`，统一推荐周检脚本，保留手动拆解项作为失败排障路径。
+- 在 `frontend/package.json` 和 `frontend/package-lock.json` 记录前端本地版本边界：Node `>=20 <25`、npm `>=10`；CI 继续使用 Node 20，本机 Node 24 仍在支持范围内。
+- 从仓库跟踪中移除根目录生成覆盖率产物：`coverage.out`、`harness_coverage*.out`、`provider_coverage*.out`、`tools_coverage.out`。
+- `.gitignore` 新增覆盖率产物忽略规则，避免本地或 CI 复跑 coverage 后误提交。
+
+#### Current position
+- 项目长期自用维护入口更集中：日常用 Doctor/quick check，提交或推送前用 push gate，每周或阶段性巡检用 weekly maintenance。
+- 生成产物不再污染根目录跟踪文件；CI 仍会自行生成并上传 `coverage.out` artifact。
+- 当前仍未推送远端；本轮继续遵守“不明确要求不 push”的边界。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-doctor.ps1` - PASS；当前仅因本轮编辑中的 dirty 工作区返回 `review`，无 `block`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-weekly-maintenance.ps1 -Quick` - PASS。
+- `cd frontend; npm ci --ignore-scripts` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` - PASS。
+- `cd frontend; npm run lint` - PASS。
+- `cd frontend; npm test` - PASS，25 个测试文件、333 个用例通过。
+- `cd frontend; npm run build:embed` - PASS，仍有既有 Monaco chunk size warning。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-weekly-maintenance.ps1` - PASS；包含全项目 Go short tests、`go vet ./...`、`golangci-lint run ./...`、frontend lint、进程健康脚本预检和前端详细性能 smoke。detail median：桌面 `open-workspace-panel=432ms`、`open-readme-file=56ms`、`open-run-details=174ms`；窄屏 `mobile-open-sidebar=157ms`、`open-workspace-panel=747ms`、`open-readme-file=62ms`、`open-run-details=476ms`。
+
+#### Secret handling
+- 本轮只新增维护脚本、更新中文文档、记录前端版本边界并清理生成覆盖率产物；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-12 - 自用维护打磨与工作区首开稳定化
 
 #### Completed
