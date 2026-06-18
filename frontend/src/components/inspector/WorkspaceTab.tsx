@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { AlertCircle, FolderOpen, Search } from 'lucide-react'
 import { api } from '../../services/api'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { useTranslation } from '../../i18n'
@@ -59,19 +60,29 @@ export default function WorkspaceTab() {
   const { t } = useTranslation()
   const [tree, setTree] = useState<FileTreeEntry[]>([])
   const [search, setSearch] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
   const openTab = useWorkspaceStore((s) => s.openTab)
 
   useEffect(() => {
     let cancelled = false
     preloadWorkspaceTree()
       .then((entries) => {
-        if (!cancelled) setTree(entries)
+        if (!cancelled) {
+          setTree(entries)
+          setLoading(false)
+        }
       })
-      .catch(() => {})
+      .catch((err) => {
+        if (!cancelled) {
+          setError(err instanceof Error ? err.message : t('workspace.loadFailed'))
+          setLoading(false)
+        }
+      })
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [t])
 
   const handleToggleDir = (entry: FileTreeEntry, expanded: boolean) => {
     if (!expanded || !entry.isDir || entry.loading || entry.childrenLoaded) return
@@ -114,11 +125,35 @@ export default function WorkspaceTab() {
   }
 
   return (
-    <div className="p-2">
-      <input className="w-full px-2 py-1.5 rounded text-xs mb-2 border-none outline-none"
-        style={{ background: 'var(--bg3)', color: 'var(--text)' }}
-        placeholder={t('workspace.searchFiles')} value={search} onChange={(e) => setSearch(e.target.value)} />
+    <div className="p-2 space-y-2">
+      <div className="ui-focus-ring flex min-h-8 items-center gap-1.5 rounded-md px-2" style={{ background: 'var(--bg3)' }}>
+        <Search size={11} style={{ color: 'var(--text2)' }} />
+        <input
+          className="min-w-0 flex-1 bg-transparent border-none outline-none text-xs"
+          style={{ color: 'var(--text)' }}
+          placeholder={t('workspace.searchFiles')}
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      </div>
+      {error && (
+        <div className="ui-card-muted flex items-start gap-2 p-2 text-xs leading-relaxed" style={{ color: 'var(--red)' }}>
+          <AlertCircle size={13} className="mt-0.5 shrink-0" />
+          <span className="min-w-0 break-words">{error}</span>
+        </div>
+      )}
+      {!loading && !error && tree.length === 0 && (
+        <div className="ui-card-muted flex items-start gap-2 p-2 text-xs leading-relaxed" style={{ color: 'var(--text2)' }}>
+          <FolderOpen size={13} className="mt-0.5 shrink-0" style={{ color: 'var(--accent)' }} />
+          <span>{t('workspace.selectFilePrompt')}</span>
+        </div>
+      )}
       <div className="overflow-y-auto max-h-[calc(100vh-200px)]">
+        {loading && (
+          <div className="ui-card-muted p-2 text-xs" style={{ color: 'var(--text2)' }}>
+            {t('workspace.loading')}
+          </div>
+        )}
         <FileTree tree={tree} onSelect={handleSelect} onToggleDir={handleToggleDir} search={search} />
       </div>
     </div>

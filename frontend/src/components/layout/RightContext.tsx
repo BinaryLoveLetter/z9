@@ -115,8 +115,8 @@ function RightContext() {
               <button
                 type="button"
                 onClick={() => setSidebarTab('workspace')}
-                className="flex max-w-[220px] flex-col items-center gap-2 rounded-lg border px-4 py-4 text-xs transition-colors hover:bg-[var(--bg3)]"
-                style={{ color: 'var(--text2)', borderColor: 'var(--border)' }}
+                className="ui-card-muted ui-focus-ring flex max-w-[220px] flex-col items-center gap-2 px-4 py-4 text-xs leading-relaxed transition-colors hover:bg-[var(--bg3)]"
+                style={{ color: 'var(--text2)' }}
               >
                 <FolderOpen size={18} style={{ color: 'var(--accent)' }} />
                 <span>{t('context.openFilePrompt')}</span>
@@ -127,7 +127,7 @@ function RightContext() {
       )
       case 'terminal': return (
         <div className="flex-1 flex items-center justify-center">
-          <button onClick={toggleTerminal} className="px-4 py-2 rounded text-xs" style={{ background: 'var(--bg3)', color: 'var(--text2)' }}>
+          <button onClick={toggleTerminal} className="ui-card-muted ui-focus-ring px-4 py-2 text-xs transition-colors hover:bg-[var(--bg3)]" style={{ color: 'var(--text2)' }}>
             {terminalPrompt}
           </button>
         </div>

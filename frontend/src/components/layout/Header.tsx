@@ -115,19 +115,23 @@ function Header() {
           style={{ color: 'var(--text2)' }} title={t('header.settings')}>
           <Settings size={14} />
         </button>
-        <button onClick={toggleZenMode} className="ui-icon-button ui-focus-ring !min-h-8 !min-w-8"
-          style={{ color: zenMode ? 'var(--accent)' : 'var(--text2)' }}
-          title={`${zenMode ? t('header.exitZen') : t('header.enterZen')} (${formatShortcut(shortcuts.toggleZen)})`}>
-          {zenMode ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
-        </button>
-        <button
-          onClick={toggleTheme}
-          className="ui-icon-button ui-focus-ring !min-h-8 !min-w-8"
-          style={{ color: 'var(--text2)' }}
-          title={t('header.theme')}
-        >
-          {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
-        </button>
+        {!isMobile && (
+          <>
+            <button onClick={toggleZenMode} className="ui-icon-button ui-focus-ring !min-h-8 !min-w-8"
+              style={{ color: zenMode ? 'var(--accent)' : 'var(--text2)' }}
+              title={`${zenMode ? t('header.exitZen') : t('header.enterZen')} (${formatShortcut(shortcuts.toggleZen)})`}>
+              {zenMode ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
+            </button>
+            <button
+              onClick={toggleTheme}
+              className="ui-icon-button ui-focus-ring !min-h-8 !min-w-8"
+              style={{ color: 'var(--text2)' }}
+              title={t('header.theme')}
+            >
+              {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
+            </button>
+          </>
+        )}
       </div>
       {settingsOpen && <SettingsPanel onClose={() => setSettingsOpen(false)} />}
     </header>

@@ -123,7 +123,7 @@ function ChangesTab() {
           onClick={() => { void loadChanges(); void loadRecentEvents() }}
           disabled={loading}
           title={t('changes.refresh')}
-          className="p-1 rounded transition-opacity disabled:opacity-40 hover:opacity-80"
+          className="ui-icon-button ui-focus-ring !min-h-7 !min-w-7 disabled:opacity-40"
           style={{ color: 'var(--text2)' }}
         >
           <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
@@ -131,17 +131,18 @@ function ChangesTab() {
       </div>
       {loading && <Skeleton lines={2} />}
       {error && (
-        <div className="rounded p-2" style={{ color: 'var(--red)', background: 'var(--bg3)' }}>
+        <div className="ui-card-muted p-2" style={{ color: 'var(--red)' }}>
           {error}
         </div>
       )}
       {!loading && !error && changes.length === 0 && (
-        <div className="ui-card-muted p-2 leading-relaxed" style={{ color: 'var(--text2)' }}>
+        <div className="ui-card-muted flex items-start gap-2 p-2 leading-relaxed" style={{ color: 'var(--text2)' }}>
+          <CheckCircle2 size={13} className="mt-0.5 shrink-0" style={{ color: 'var(--green)' }} />
           {t('changes.empty')}
         </div>
       )}
 
-      {changes.length > 0 && (
+      {!loading && !error && (
         <ChangeSummary summary={summary} riskNotes={riskNotes} t={t} />
       )}
 
@@ -221,7 +222,8 @@ const ChangeRow = memo(function ChangeRow({
     <button
       type="button"
       onClick={handleClick}
-      className="w-full flex items-center gap-2 px-2 py-1.5 rounded text-left transition-colors hover:opacity-80"
+      className="ui-focus-ring w-full flex items-center gap-2 px-2 py-1.5 rounded text-left transition-colors hover:bg-[var(--bg4)] disabled:opacity-60"
+      disabled={!diffEnabled}
       style={{ background: active ? 'var(--bg4)' : 'var(--bg3)', cursor: diffEnabled ? 'pointer' : 'default' }}
     >
       <span className="shrink-0 text-xs px-1 py-0.5 rounded" style={{ background: change.kindColorValue, color: '#fff' }}>
@@ -255,7 +257,7 @@ const RecentRunEvidenceCard = memo(function RecentRunEvidenceCard({ summary, run
   }, [runId])
 
   return (
-    <div className="rounded p-2 space-y-2" style={{ background: 'var(--bg3)' }}>
+    <div className="ui-card-muted p-2 space-y-2">
       <div className="flex items-center justify-between gap-2">
         <span className="flex items-center gap-1.5 font-medium" style={{ color: 'var(--text)' }}>
           <ListChecks size={13} />{t('changes.recentEvidence')}
@@ -283,7 +285,7 @@ const RecentRunEvidenceCard = memo(function RecentRunEvidenceCard({ summary, run
       <button
         type="button"
         onClick={openRunDetails}
-        className="w-full rounded px-2 py-1.5 text-left transition-colors hover:opacity-80"
+        className="ui-focus-ring w-full rounded px-2 py-1.5 text-left transition-colors hover:bg-[var(--bg3)]"
         style={{ background: 'var(--bg)', color: 'var(--accent)' }}
       >
         {t('changes.openRunDetails')}
@@ -329,7 +331,7 @@ const EvidenceRow = memo(function EvidenceRow({
 
 function ChangeSummary({ summary, riskNotes, t }: { summary: ChangeSummaryData; riskNotes: string[]; t: Translate }) {
   return (
-    <div className="rounded p-2 space-y-2" style={{ background: 'var(--bg3)' }}>
+    <div className="ui-card-muted p-2 space-y-2">
       <div className="grid grid-cols-4 gap-1.5">
         <SummaryCell label={t('changes.files')} value={summary.total} color="var(--accent)" />
         <SummaryCell label={t('changes.added')} value={summary.added} color="var(--green)" />
@@ -341,7 +343,12 @@ function ChangeSummary({ summary, riskNotes, t }: { summary: ChangeSummaryData; 
         <span className="flex items-center gap-0.5"><Minus size={10} />{summary.deletions}</span>
         <span className="flex items-center gap-1"><FileText size={10} />{summary.docs} {t('changes.docs')}</span>
       </div>
-      {riskNotes.length > 0 && (
+      {riskNotes.length === 0 ? (
+        <div className="flex items-start gap-1.5 leading-relaxed" style={{ color: 'var(--text2)' }}>
+          <CheckCircle2 size={11} className="shrink-0 mt-0.5" style={{ color: 'var(--green)' }} />
+          <span>{summary.total === 0 ? t('changes.summaryClean') : t('changes.summaryLowRisk')}</span>
+        </div>
+      ) : (
         <div className="space-y-1">
           {riskNotes.map((note) => (
             <div key={note} className="flex items-start gap-1.5" style={{ color: 'var(--orange)' }}>

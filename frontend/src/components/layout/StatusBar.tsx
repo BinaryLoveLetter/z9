@@ -49,9 +49,9 @@ function StatusBar() {
       </div>
       <div className="ml-auto flex items-center gap-2">
         {!isMobile && <span style={{ fontSize: '10px', opacity: 0.6 }}>{commandShortcut} {t('cmd.kind.command')}</span>}
-        <button onClick={toggleTerminal} className="ui-focus-ring flex items-center gap-1 rounded px-1 hover:bg-[var(--bg3)] transition-colors" title={terminalTitle}>
+        <button onClick={toggleTerminal} className="ui-icon-button ui-focus-ring !min-h-5 !min-w-5 gap-1 px-1 transition-colors" title={terminalTitle}>
           <Terminal size={12} />
-          <span>{terminalShortcut}</span>
+          <span className="hidden sm:inline">{terminalShortcut}</span>
         </button>
         {!isMobile && <span>? {t('cmd.help')}</span>}
       </div>

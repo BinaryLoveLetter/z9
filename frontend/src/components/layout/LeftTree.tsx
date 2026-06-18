@@ -179,7 +179,7 @@ function LeftTree() {
       </div>
 
       <div className="px-2 pt-2">
-        <div className="flex min-h-8 items-center gap-1.5 rounded-md px-2 py-1" style={{ background: 'var(--bg3)' }}>
+        <div className="ui-focus-ring flex min-h-8 items-center gap-1.5 rounded-md px-2 py-1" style={{ background: 'var(--bg3)' }}>
           <Search size={10} style={{ color: 'var(--text2)' }} />
           <input
             className="flex-1 bg-transparent border-none outline-none text-xs"
@@ -273,7 +273,7 @@ function LeftTree() {
               if (isMobile) setMobileInspectorOpen(true)
             }}
             className="ui-focus-ring flex w-full min-h-9 items-center gap-1.5 rounded-md px-2 py-1.5 text-xs transition-colors hover:bg-[var(--bg3)]"
-            style={{ background: sidebarTab === child.id ? 'var(--bg3)' : 'transparent', color: sidebarTab === child.id ? 'var(--text)' : 'var(--text2)' }}
+            style={{ background: sidebarTab === child.id ? 'var(--bg4)' : 'transparent', color: sidebarTab === child.id ? 'var(--text)' : 'var(--text2)' }}
           >
             <child.icon size={12} />
             <span className="truncate">{t(child.labelKey)}</span>

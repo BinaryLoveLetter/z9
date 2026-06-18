@@ -31,7 +31,7 @@ export default function PermissionModeIndicator() {
       title={t(config.descKey)}
     >
       <Icon size={12} style={{ color: config.color }} />
-      <span className="truncate">{t(config.labelKey)}</span>
+      <span className="hidden truncate sm:inline">{t(config.labelKey)}</span>
     </div>
   )
 }

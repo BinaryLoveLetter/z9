@@ -1,5 +1,33 @@
 # Alaric - 开发进度
 
+### 2026-06-19 - 前端视觉与排版第 3-6 轮收尾
+
+#### Completed
+- 第 3 轮：右侧 Git 变更面板补齐空状态、摘要卡片、低风险提示和最近任务证据卡片样式；工作树干净时也能看到结构化摘要。
+- 第 3 轮：文件浏览面板补齐加载、错误和空状态，搜索框加入图标和统一 focus ring。
+- 第 4 轮：移动端顶部继续减负，隐藏低频禅模式和主题按钮；底部权限模式与终端快捷入口在移动端只保留图标。
+- 第 5 轮：侧栏、文件树、右侧编辑器空状态和终端入口统一使用现有 `ui-card-muted`、`ui-icon-button`、`ui-focus-ring` 视觉基线。
+- 第 5 轮：补齐全局 `--bg4` 选中态 token，修复 Git 变更行和分支列表选中背景依赖未定义变量的问题。
+- 第 6 轮：完成桌面/移动截图检查，并保留本地截图到 `tmp_visual_qa_frontend_round_6/` 供人工复看；该目录按 `tmp_*` 规则不提交。
+
+#### Current position
+- 6 轮前端视觉打磨已全部完成：空状态更聚焦，移动端首屏信息更少，右侧上下文的摘要和状态表达更完整。
+- 移动端 390x844 视口可见按钮约 17 个、可见正文约 111 字符，较第二轮继续下降；桌面与移动端均无横向滚动。
+- 本轮仍只改前端表现层、翻译和进度记录；不改后端 API，不引入新 UI 框架，不发布，不推送远端。
+
+#### Verification
+- `cd frontend; npm test -- src/components/layout/RightContext.test.ts src/components/layout/LeftTree.test.ts src/components/chat/TaskLauncher.test.ts src/components/chat/ContextQuickInsert.test.ts` - PASS，4 个测试文件、20 个用例通过。
+- `cd frontend; npm run lint` - PASS。
+- `cd frontend; npm run build:embed` - PASS。
+- `cd frontend; npm run smoke:left-tree` - PASS。
+- `cd frontend; npm run smoke:run-details` - PASS。
+- `cd frontend; npm run smoke:workspace-lazy-tree` - PASS。
+- `cd frontend; npm run smoke:daily-workflow` - PASS，单独复跑通过；并行跑多个 smoke 会共享默认端口，容易造成场景互相干扰。
+- 桌面与移动视口截图检查 - PASS，无横向滚动、无明显重叠。
+
+#### Secret handling
+- 本轮只处理前端组件、样式、翻译和中文进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-19 - 前端视觉与排版第二轮调整
 
 #### Completed
