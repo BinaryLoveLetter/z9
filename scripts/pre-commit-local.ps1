@@ -74,6 +74,35 @@ function Test-SecretFiles {
     }
 }
 
+function Get-FrontendTestTargets {
+    param([string[]]$Files)
+
+    $targets = [System.Collections.Generic.HashSet[string]]::new()
+    foreach ($file in $Files) {
+        if ($file -notmatch '^frontend/' -or $file -notmatch '\.(ts|tsx)$') {
+            continue
+        }
+
+        $relative = $file.Substring("frontend/".Length)
+        if ($relative -match '\.test\.(ts|tsx)$') {
+            [void]$targets.Add($relative)
+            continue
+        }
+
+        $dir = Split-Path $file -Parent
+        $name = [System.IO.Path]::GetFileNameWithoutExtension($file)
+        foreach ($ext in @(".test.ts", ".test.tsx")) {
+            $candidate = (($dir, ($name + $ext)) -join "/") -replace '\\', '/'
+            $absolute = Join-Path $repoRoot $candidate
+            if (Test-Path $absolute -PathType Leaf) {
+                [void]$targets.Add($candidate.Substring("frontend/".Length))
+            }
+        }
+    }
+
+    return @($targets) | Sort-Object
+}
+
 function New-ValidationPlan {
     param([string[]]$Files)
 
@@ -110,7 +139,12 @@ function New-ValidationPlan {
     }
 
     if ($hasFrontendSource) {
-        $commands.Add("cd frontend && npm test")
+        $testTargets = @(Get-FrontendTestTargets $Files)
+        if ($testTargets.Count -gt 0 -and $testTargets.Count -le 8) {
+            $commands.Add("cd frontend && npm test -- $($testTargets -join ' ')")
+        } else {
+            $commands.Add("cd frontend && npm test")
+        }
     }
 
     if ($hasFrontend -or $hasEmbed) {
@@ -133,6 +167,12 @@ function Invoke-ValidationCommand {
     }
     if ($Command -eq "cd frontend && npm test") {
         Invoke-NativeCommand "npm" @("test") (Join-Path $repoRoot "frontend")
+        return
+    }
+    if ($Command.StartsWith("cd frontend && npm test -- ")) {
+        $targets = $Command.Substring("cd frontend && npm test -- ".Length).Split(" ", [System.StringSplitOptions]::RemoveEmptyEntries)
+        $arguments = @("test", "--") + $targets
+        Invoke-NativeCommand "npm" $arguments (Join-Path $repoRoot "frontend")
         return
     }
     if ($Command -eq "cd frontend && npm run build:embed") {

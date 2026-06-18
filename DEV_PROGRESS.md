@@ -1,5 +1,26 @@
 # Alaric - 开发进度
 
+### 2026-06-19 - 下一轮优化 7/7 测试提速继续压缩
+
+#### Completed
+- `scripts/pre-commit-local.ps1` 新增前端 targeted test 计划：当前端 `.ts/.tsx` 文件有同名 `.test.ts/.test.tsx` 时，验证计划改为 `npm test -- <target>`，避免日常小改动默认跑全量 Vitest。
+- 当无法定位同名测试、目标测试数量过多或变更范围更宽时，脚本仍回退到 `cd frontend && npm test`，保持覆盖率边界不降级。
+- 保留原有分层：前端变更仍跑 lint 和 build:embed；脚本变更仍跑 `scripts/dev-web.ps1 -CheckOnly`；Go 变更仍按变更包运行 `go test`。
+- 通过合成计划验证 `CostTab.tsx + CostTab.test.ts` 会生成 targeted Vitest 命令。
+
+#### Current position
+- 下一轮第 7 项已完成：日常前端组件变更的提交前计划从“全量 test”压缩为“同名测试优先”，完整门禁和 weekly maintenance 仍可覆盖更重检查。
+- 这一轮 7 项优化全部完成并分别提交；没有推送远端。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` - PASS。
+- 合成计划：`CostTab.tsx + CostTab.test.ts + zh.json` 生成 `cd frontend && npm test -- src/components/inspector/CostTab.test.ts`。
+- `cd frontend; npm test -- src/components/inspector/CostTab.test.ts` - PASS，1 个测试文件、3 个用例通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS。
+
+#### Secret handling
+- 本轮只修改本地验证脚本和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-19 - 下一轮优化 6/7 扩展管理器第二阶段
 
 #### Completed
