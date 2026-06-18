@@ -1156,6 +1156,7 @@
   "context.moreCapabilities": "本地能力",
   "context.moreMaintenance": "系统维护",
   "context.terminal": "终端",
+  "context.editor": "编辑器",
   "header.switchModel": "切换模型（下次发消息生效，首次调用无缓存）",
   "header.noCache": "切换后首次调用无缓存",
   "review.summary": "会话统计",

@@ -159,7 +159,6 @@ function RightContext() {
     { id: 'editor', icon: Code2, label: t('context.files') },
     { id: 'changes', icon: GitBranch, label: t('context.changes') },
     { id: 'diagnostics', icon: Bug, label: t('context.validate') },
-    { id: 'events', icon: Activity, label: t('inspector.events') },
   ], [t])
 
   const secondaryTabs = useMemo(() => [
@@ -169,6 +168,7 @@ function RightContext() {
         { id: 'workspace', icon: FolderOpen, label: t('sidebar.fileBrowser') },
         { id: 'goal', icon: Target, label: t('inspector.goal') },
         { id: 'review', icon: FileText, label: t('inspector.review') },
+        { id: 'events', icon: Activity, label: t('inspector.events') },
         { id: 'terminal', icon: TerminalIcon, label: t('context.terminal') },
         { id: 'transcript', icon: ClipboardList, label: t('sidebar.transcript') },
       ],
@@ -199,6 +199,10 @@ function RightContext() {
   const secondaryTabItems = useMemo(() => secondaryTabs.flatMap((group) => group.items), [secondaryTabs])
 
   const moreActive = useMemo(() => secondaryTabItems.some((tab) => tab.id === activeTab), [activeTab, secondaryTabItems])
+  const activeContextLabel = useMemo(
+    () => rightContextActiveLabel(activeTab, primaryTabs, secondaryTabItems, t('context.editor')),
+    [activeTab, primaryTabs, secondaryTabItems, t],
+  )
 
   return (
     <aside
@@ -219,6 +223,9 @@ function RightContext() {
               <Icon size={12} />{label}
             </button>
           ))}
+        </div>
+        <div className="min-w-0 flex-1 px-1 text-right text-[10px]" style={{ color: 'var(--text2)' }}>
+          <span className="inline-block max-w-[72px] truncate align-bottom">{activeContextLabel}</span>
         </div>
         <div className="relative shrink-0">
           <button
@@ -264,6 +271,17 @@ function RightContext() {
       <div className="flex-1 overflow-y-auto flex flex-col min-h-0">{renderContent(activeTab)}</div>
     </aside>
   )
+}
+
+export function rightContextActiveLabel(
+  activeTab: string,
+  primaryTabs: Array<{ id: string; label: string }>,
+  secondaryTabs: Array<{ id: string; label: string }>,
+  editorFallback: string,
+) {
+  return primaryTabs.find((tab) => tab.id === activeTab)?.label ||
+    secondaryTabs.find((tab) => tab.id === activeTab)?.label ||
+    editorFallback
 }
 
 const LazyEditorFrame = memo(function LazyEditorFrame(props: MonacoEditorProps) {

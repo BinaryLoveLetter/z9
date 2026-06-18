@@ -1,5 +1,25 @@
 # Alaric - 开发进度
 
+### 2026-06-19 - 长期打磨 1/5 前端体验继续精简
+
+#### Completed
+- 右侧工作区主入口从 4 项收敛为 3 项：文件、变更、验证，把“事件”下沉到“更多 / 当前任务”分组。
+- 在右侧顶部新增当前上下文短标题，打开低频面板时仍能确认当前所在功能，不需要在一排图标里反复辨认。
+- 保留所有原有能力和 `alaric-open-context-tab` 跳转能力，不删除 Events、MCP、成本、扩展等低频面板。
+- 抽出 `rightContextActiveLabel` helper 并补测试，防止后续右侧入口信息层级回退。
+
+#### Current position
+- 长期打磨第 1 项已完成：右侧面板更聚焦个人 coding loop 的“改文件 / 看变更 / 做验证”，低频能力继续可达但不抢占主路径。
+- 下一步进入第 2 项：本地长期数据治理，优先补可预览、可确认的本地数据清理能力。
+
+#### Verification
+- `cd frontend; npm run lint` - PASS。
+- `cd frontend; npm test -- RightContext.test.ts` - PASS，1 个测试文件、3 个用例通过。
+- `cd frontend; npm run build:embed` - PASS。
+
+#### Secret handling
+- 本轮只修改前端布局、文案、测试和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-19 - 下一轮优化 7/7 测试提速继续压缩
 
 #### Completed
