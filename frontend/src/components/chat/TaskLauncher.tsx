@@ -1,4 +1,4 @@
-import { BookOpen, CalendarCheck, ClipboardCheck, FileSearch, FlaskConical, GitPullRequest, Wrench } from 'lucide-react'
+import { BookOpen, CalendarCheck, ClipboardCheck, FileSearch, FlaskConical, GitBranch, GitPullRequest, Wrench } from 'lucide-react'
 import { memo, useCallback, useMemo } from 'react'
 import { useChatStore } from '../../store/chatStore'
 import { useTranslation, type TranslationKey } from '../../i18n'
@@ -6,6 +6,7 @@ import { useTranslation, type TranslationKey } from '../../i18n'
 export const taskLauncherTemplates = [
   { icon: GitPullRequest, labelKey: 'task.continue', promptKey: 'task.prompt.continue', descKey: 'task.desc.continue' },
   { icon: ClipboardCheck, labelKey: 'task.fixValidation', promptKey: 'task.prompt.fixValidation', descKey: 'task.desc.fixValidation' },
+  { icon: GitBranch, labelKey: 'task.reviewChanges', promptKey: 'task.prompt.reviewChanges', descKey: 'task.desc.reviewChanges' },
   { icon: FlaskConical, labelKey: 'task.addTests', promptKey: 'task.prompt.addTests', descKey: 'task.desc.addTests' },
   { icon: Wrench, labelKey: 'task.refactor', promptKey: 'task.prompt.refactor', descKey: 'task.desc.refactor' },
   { icon: BookOpen, labelKey: 'task.docsProgress', promptKey: 'task.prompt.docsProgress', descKey: 'task.desc.docsProgress' },
@@ -13,7 +14,7 @@ export const taskLauncherTemplates = [
   { icon: CalendarCheck, labelKey: 'task.weeklyCheck', promptKey: 'task.prompt.weeklyCheck', descKey: 'task.desc.weeklyCheck' },
 ] satisfies Array<{ icon: typeof BookOpen; labelKey: TranslationKey; promptKey: TranslationKey; descKey: TranslationKey }>
 
-const PRIMARY_TEMPLATE_KEYS = new Set<TranslationKey>(['task.continue', 'task.fixValidation', 'task.localGate'])
+const PRIMARY_TEMPLATE_KEYS = new Set<TranslationKey>(['task.continue', 'task.fixValidation', 'task.reviewChanges', 'task.localGate'])
 
 function TaskLauncher() {
   const setInput = useChatStore((s) => s.setInput)
@@ -30,8 +31,11 @@ function TaskLauncher() {
 
   const selectTemplate = useCallback((prompt: string) => {
     setInput(prompt)
+    if (prompt === t('task.prompt.reviewChanges')) {
+      document.dispatchEvent(new CustomEvent('alaric-open-context-tab', { detail: { tab: 'changes' } }))
+    }
     document.dispatchEvent(new CustomEvent('alaric-focus-input'))
-  }, [setInput])
+  }, [setInput, t])
 
   return (
     <div className="mx-auto flex min-h-[360px] w-full max-w-2xl flex-col items-center justify-center px-5 py-10 text-center">
@@ -41,7 +45,7 @@ function TaskLauncher() {
       <div className="text-sm mb-6 max-w-md leading-relaxed" style={{ color: 'var(--text2)' }}>
         {t('task.launcherHint')}
       </div>
-      <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-3">
+      <div className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
         {primaryTemplates.map(({ Icon, labelKey, label, prompt, desc }) => (
           <TaskLauncherCard
             key={labelKey}

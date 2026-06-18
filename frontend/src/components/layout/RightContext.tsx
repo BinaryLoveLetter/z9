@@ -33,7 +33,7 @@ const EnvironmentTab = lazy(() => import('../inspector/EnvironmentTab'))
 function RightContext() {
   const { t } = useTranslation()
   const shortcuts = useShortcutConfig()
-  const [activeTab, setActiveTab] = useState('editor')
+  const [activeTab, setActiveTab] = useState('changes')
   const [moreOpen, setMoreOpen] = useState(false)
   const sidebarTab = useSettingsStore((s) => s.sidebarTab)
   const setSidebarTab = useSettingsStore((s) => s.setSidebarTab)
@@ -163,26 +163,42 @@ function RightContext() {
   ], [t])
 
   const secondaryTabs = useMemo(() => [
-    { id: 'workspace', icon: FolderOpen, label: t('sidebar.fileBrowser') },
-    { id: 'goal', icon: Target, label: t('inspector.goal') },
-    { id: 'review', icon: FileText, label: t('inspector.review') },
-    { id: 'commands', icon: TerminalIcon, label: t('inspector.commands') },
-    { id: 'terminal', icon: TerminalIcon, label: t('context.terminal') },
-    { id: 'agents', icon: Activity, label: t('inspector.agents') },
-    { id: 'memory', icon: Brain, label: t('inspector.memory') },
-    { id: 'extensions', icon: Wrench, label: t('inspector.extensions') },
-    { id: 'mcp', icon: Plug, label: t('inspector.mcp') },
-    { id: 'chronicle', icon: BookOpen, label: t('inspector.chronicle') },
-    { id: 'cost', icon: DollarSign, label: t('inspector.cost') },
-    { id: 'snippets', icon: Scissors, label: t('inspector.snippets') },
-    { id: 'transcript', icon: ClipboardList, label: t('sidebar.transcript') },
-    { id: 'automation', icon: Clock, label: t('sidebar.automation') },
-    { id: 'vault', icon: Key, label: t('sidebar.vault') },
-    { id: 'environment', icon: Shield, label: t('sidebar.environment') },
-    { id: 'status', icon: Activity, label: t('sidebar.status') },
+    {
+      title: t('context.moreCurrent'),
+      items: [
+        { id: 'workspace', icon: FolderOpen, label: t('sidebar.fileBrowser') },
+        { id: 'goal', icon: Target, label: t('inspector.goal') },
+        { id: 'review', icon: FileText, label: t('inspector.review') },
+        { id: 'terminal', icon: TerminalIcon, label: t('context.terminal') },
+        { id: 'transcript', icon: ClipboardList, label: t('sidebar.transcript') },
+      ],
+    },
+    {
+      title: t('context.moreCapabilities'),
+      items: [
+        { id: 'commands', icon: TerminalIcon, label: t('inspector.commands') },
+        { id: 'agents', icon: Activity, label: t('inspector.agents') },
+        { id: 'extensions', icon: Wrench, label: t('inspector.extensions') },
+        { id: 'mcp', icon: Plug, label: t('inspector.mcp') },
+        { id: 'snippets', icon: Scissors, label: t('inspector.snippets') },
+      ],
+    },
+    {
+      title: t('context.moreMaintenance'),
+      items: [
+        { id: 'memory', icon: Brain, label: t('inspector.memory') },
+        { id: 'chronicle', icon: BookOpen, label: t('inspector.chronicle') },
+        { id: 'cost', icon: DollarSign, label: t('inspector.cost') },
+        { id: 'automation', icon: Clock, label: t('sidebar.automation') },
+        { id: 'vault', icon: Key, label: t('sidebar.vault') },
+        { id: 'environment', icon: Shield, label: t('sidebar.environment') },
+        { id: 'status', icon: Activity, label: t('sidebar.status') },
+      ],
+    },
   ], [t])
+  const secondaryTabItems = useMemo(() => secondaryTabs.flatMap((group) => group.items), [secondaryTabs])
 
-  const moreActive = useMemo(() => secondaryTabs.some((tab) => tab.id === activeTab), [activeTab, secondaryTabs])
+  const moreActive = useMemo(() => secondaryTabItems.some((tab) => tab.id === activeTab), [activeTab, secondaryTabItems])
 
   return (
     <aside
@@ -222,17 +238,24 @@ function RightContext() {
               style={{ background: 'var(--bg2)', borderColor: 'var(--border)' }}
               onMouseDown={(event) => event.stopPropagation()}
             >
-              {secondaryTabs.map(({ id, icon: Icon, label }) => (
-                <button
-                  key={id}
-                  type="button"
-                  onClick={() => { setActiveTab(id); setMoreOpen(false) }}
-                  className="flex items-center gap-2 rounded px-2 py-1.5 text-left text-xs transition-colors hover:bg-[var(--bg3)]"
-                  style={{ color: activeTab === id ? 'var(--accent)' : 'var(--text)' }}
-                >
-                  <Icon size={12} />
-                  <span className="truncate">{label}</span>
-                </button>
+              {secondaryTabs.map((group) => (
+                <div key={group.title} className="py-0.5">
+                  <div className="px-2 pb-1 pt-1.5 text-[10px] font-medium uppercase tracking-wide" style={{ color: 'var(--text2)' }}>
+                    {group.title}
+                  </div>
+                  {group.items.map(({ id, icon: Icon, label }) => (
+                    <button
+                      key={id}
+                      type="button"
+                      onClick={() => { setActiveTab(id); setMoreOpen(false) }}
+                      className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-xs transition-colors hover:bg-[var(--bg3)]"
+                      style={{ color: activeTab === id ? 'var(--accent)' : 'var(--text)' }}
+                    >
+                      <Icon size={12} />
+                      <span className="truncate">{label}</span>
+                    </button>
+                  ))}
+                </div>
               ))}
             </div>
           )}

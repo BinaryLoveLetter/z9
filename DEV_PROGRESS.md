@@ -1,5 +1,26 @@
 # Alaric - 开发进度
 
+### 2026-06-19 - Web 主路径瘦身第一阶段
+
+#### Completed
+- 首屏任务启动器从“常用模板集合”收敛为 4 个主动作：继续推进、修复验证失败、看变更、本地门禁。
+- 新增“看变更”模板，选择后会打开右侧 Changes 面板，并把本地 diff 复盘 prompt 填入输入框；prompt 明确禁止推送远端。
+- 右侧工作区默认打开 Changes，不再默认停在空编辑器提示，首屏更容易先看到当前改动状态。
+- 右侧更多菜单从 17 个平铺入口改为“当前任务 / 本地能力 / 系统维护”三组，低频能力继续保留但不抢占主路径。
+- 补充中英文文案和 TaskLauncher 测试，确保主任务模板顺序和“本地 only”边界稳定。
+
+#### Current position
+- `P2-1 Web 主路径瘦身` 第一阶段已完成：新会话首屏现在围绕个人 coding loop 的四件事组织，右侧默认展示当前变更，低频功能下沉到分组更多菜单。
+- 本轮只调整前端信息架构，不删除任何能力，不改后端接口，不新增外部写操作。
+- 对标差距任务 P0-2、P1-1、P1-2、P2-1 都已完成第一阶段，可进入整体稳定性复核。
+
+#### Verification
+- `cd frontend; npm test -- TaskLauncher` - PASS，1 个测试文件、4 个用例通过。
+- `cd frontend; npm run lint` - PASS。
+
+#### Secret handling
+- 新增模板只写入本地 prompt 和 UI 文案；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-19 - DeepSeek 长会话专项优化第一阶段
 
 #### Completed
