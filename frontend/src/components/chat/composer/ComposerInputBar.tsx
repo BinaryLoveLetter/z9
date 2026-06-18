@@ -48,9 +48,8 @@ function ComposerInputBar({
 
   return (
     <div
-      className={`${emptyComposer ? 'mx-auto mb-4 p-3.5' : 'm-2 p-2.5'} rounded-xl transition-[background-color,border-color,box-shadow] focus-within:border-[var(--accent)]`}
+      className={`${emptyComposer ? 'm-2 p-3 sm:m-3 sm:p-3.5' : 'm-2 p-2.5'} rounded-xl transition-[background-color,border-color,box-shadow] focus-within:border-[var(--accent)]`}
       style={{
-        width: emptyComposer ? 'min(calc(100% - 32px), 760px)' : undefined,
         background: emptyComposer ? 'color-mix(in srgb, var(--bg2) 78%, var(--bg) 22%)' : 'var(--bg3)',
         border: '1px solid var(--border)',
         boxShadow: emptyComposer ? 'var(--shadow-md)' : undefined,
