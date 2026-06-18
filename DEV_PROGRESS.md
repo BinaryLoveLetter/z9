@@ -1,5 +1,27 @@
 # Alaric - 开发进度
 
+### 2026-06-19 - 下一轮优化 5/7 DeepSeek Cost 面板细化
+
+#### Completed
+- Cost 面板补充 `session_usage` / `today_usage` / `month_usage` 三个用量窗口展示，能同时看到调用次数、输入/输出 token 和成本。
+- 新增缓存健康判断：按月度 cache hit rate 和调用次数区分“缓存良好 / 需要观察 / 缓存偏冷 / 暂无调用”，并给出长会话上下文整理建议。
+- 新增输入 token 组成条，区分 fresh input、cache read、cache write，帮助判断 DeepSeek 长会话是否真正吃到缓存。
+- 移除成本趋势标题中的 emoji，改用已有图标体系，保持前端视觉更克制一致。
+- 补充 `CostTab` helper 单元测试，覆盖百分比、token 格式、缓存健康分类和 token mix 计算。
+
+#### Current position
+- 下一轮第 5 项已完成：成本面板不再只是金额看板，已经能作为 DeepSeek 长会话成本和缓存效率的日常观察入口。
+- 本轮复用现有 `/api/usage` 响应，没有新增外部请求或账号写操作。
+- 下一步进入第 6 项：扩展管理器第二阶段，补本地健康历史和更明确的禁用/回滚预案。
+
+#### Verification
+- `cd frontend; npm run lint` - PASS。
+- `cd frontend; npm test -- CostTab.test.ts` - PASS，1 个测试文件、3 个用例通过。
+- `cd frontend; npm run build:embed` - PASS。
+
+#### Secret handling
+- 本轮只展示汇总 usage 指标、成本和 token 计数；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-19 - 下一轮优化 4/7 编辑闭环第三阶段
 
 #### Completed
