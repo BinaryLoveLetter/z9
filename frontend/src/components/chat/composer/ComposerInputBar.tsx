@@ -46,7 +46,7 @@ function ComposerInputBar({
         : t('chat.placeholder')
 
   return (
-    <div className="rounded-xl p-3 m-2" style={{ background: 'var(--bg3)', border: '1px solid var(--border)' }}>
+    <div className="m-2 rounded-lg p-2.5 transition-colors focus-within:border-[var(--accent)]" style={{ background: 'var(--bg3)', border: '1px solid var(--border)' }}>
       <AttachmentPreview attachments={attachments} onRemoveAttachment={onRemoveAttachment} />
       <div className="flex items-end gap-2">
         <textarea
@@ -56,25 +56,25 @@ function ComposerInputBar({
           onKeyDown={onKeyDown}
           placeholder={placeholder}
           disabled={disabled}
-          rows={hasOpenTabs ? 1 : 3}
-          className="flex-1 bg-transparent border-none outline-none resize-none text-sm"
+          rows={hasOpenTabs || messageCount === 0 ? 2 : 3}
+          className="flex-1 resize-none border-none bg-transparent text-sm leading-relaxed outline-none"
           style={{ color: 'var(--text)' }}
         />
         <div className="flex items-center gap-1">
           {!disabled && (
-            <button onClick={onAttachClick} className="p-1.5 rounded transition-colors"
+            <button onClick={onAttachClick} className="ui-icon-button ui-focus-ring"
               title={t('chat.addImage')}
               style={{ background: 'var(--bg3)', color: 'var(--text2)' }}>
               <ImagePlus size={14} />
             </button>
           )}
           {disabled ? (
-            <button onClick={onAbort} className="p-1.5 rounded transition-colors"
+            <button onClick={onAbort} className="ui-icon-button ui-focus-ring"
               style={{ background: 'var(--red)', color: '#fff' }}>
               <Square size={14} fill="#fff" />
             </button>
           ) : (
-            <button onClick={onSend} className="p-1.5 rounded transition-colors"
+            <button onClick={onSend} className="ui-icon-button ui-focus-ring"
               style={{ background: canSend ? 'var(--accent)' : 'var(--bg3)', color: canSend ? '#fff' : 'var(--text2)' }}>
               <Send size={14} />
             </button>

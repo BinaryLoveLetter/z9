@@ -170,7 +170,7 @@ function LeftTree() {
             document.dispatchEvent(new CustomEvent('alaric-new-session'))
             useChatStore.getState().clearMessages()
           }}
-          className="w-full flex items-center gap-2 px-2 py-1.5 rounded transition-colors hover:bg-[var(--bg3)]"
+          className="ui-focus-ring w-full flex min-h-9 items-center gap-2 rounded-md px-2 py-1.5 transition-colors hover:bg-[var(--bg3)]"
           style={{ color: 'var(--text)' }}
         >
           <Plus size={14} />
@@ -179,7 +179,7 @@ function LeftTree() {
       </div>
 
       <div className="px-2 pt-2">
-        <div className="flex items-center gap-1.5 px-2 py-1 rounded" style={{ background: 'var(--bg3)' }}>
+        <div className="flex min-h-8 items-center gap-1.5 rounded-md px-2 py-1" style={{ background: 'var(--bg3)' }}>
           <Search size={10} style={{ color: 'var(--text2)' }} />
           <input
             className="flex-1 bg-transparent border-none outline-none text-xs"
@@ -205,8 +205,8 @@ function LeftTree() {
 
         {search ? (
           visibleSessions.map((s) => (
-            <div key={s.id} className="w-full rounded text-xs transition-colors group flex items-center" style={{ background: s.id === currentSessionId ? 'var(--bg3)' : 'transparent' }}>
-              <button type="button" onClick={() => { setCurrentSession(s.id); if (isMobile) setMobileSidebarOpen(false) }} className="flex-1 min-w-0 text-left px-2 py-1.5 rounded transition-colors" style={{ color: s.id === currentSessionId ? 'var(--text)' : 'var(--text2)' }}>
+            <div key={s.id} className="group flex w-full items-center rounded-md text-xs transition-colors" style={{ background: s.id === currentSessionId ? 'var(--bg3)' : 'transparent' }}>
+              <button type="button" onClick={() => { setCurrentSession(s.id); if (isMobile) setMobileSidebarOpen(false) }} className="ui-focus-ring flex min-h-8 flex-1 min-w-0 items-center rounded-md px-2 py-1.5 text-left transition-colors hover:bg-[var(--bg3)]" style={{ color: s.id === currentSessionId ? 'var(--text)' : 'var(--text2)' }}>
                 <span className="block truncate">{s.title || t('sidebar.untitled')}</span>
               </button>
             </div>
@@ -216,7 +216,7 @@ function LeftTree() {
             <div key={group.key}>
               <button
                 onClick={() => setCollapsedGroups((prev) => { const next = new Set(prev); if (next.has(group.key)) { next.delete(group.key) } else { next.add(group.key) }; return next })}
-                className="w-full flex items-center gap-1 px-2 py-1 text-xs font-medium"
+                className="ui-focus-ring flex w-full min-h-7 items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors hover:bg-[var(--bg3)]"
                 style={{ color: 'var(--text2)' }}
               >
                 <span className="transition-transform" style={{ transform: collapsedGroups.has(group.key) ? 'rotate(-90deg)' : 'rotate(0deg)', fontSize: '8px' }}>▼</span>
@@ -226,26 +226,26 @@ function LeftTree() {
               {!collapsedGroups.has(group.key) && group.sessions.map((s) => (
                 <div
                   key={s.id}
-                  className="w-full rounded text-xs transition-colors group flex items-center"
+                  className="group flex w-full items-center rounded-md text-xs transition-colors"
                   style={{ background: s.id === currentSessionId ? 'var(--bg3)' : 'transparent' }}
                 >
                   <button
                     type="button"
                     onClick={() => { setCurrentSession(s.id); if (isMobile) setMobileSidebarOpen(false) }}
-                    className="flex-1 min-w-0 text-left px-2 py-1.5 rounded transition-colors"
+                    className="ui-focus-ring flex min-h-9 flex-1 min-w-0 flex-col justify-center rounded-md px-2 py-1.5 text-left transition-colors hover:bg-[var(--bg3)]"
                     style={{ color: s.id === currentSessionId ? 'var(--text)' : 'var(--text2)' }}
                   >
                     <span className="block truncate">{s.title || t('sidebar.untitled')}</span>
                     {s.modelId && (
-                      <span className="text-xs opacity-60 ml-1 shrink-0" style={{ fontSize: '9px' }}>{s.modelId.split('-').slice(0, 2).join('-')}</span>
+                      <span className="mt-0.5 truncate text-xs opacity-60" style={{ fontSize: '9px' }}>{s.modelId.split('-').slice(0, 2).join('-')}</span>
                     )}
                   </button>
-                  <span className="text-xs opacity-0 group-hover:opacity-100 transition-opacity flex items-center gap-0.5 ml-1 pr-1" style={{ fontSize: '9px' }}>
-                    <button type="button" aria-label={archivedIds.includes(s.id) ? t('sidebar.unarchive') : t('sidebar.archive')} title={archivedIds.includes(s.id) ? t('sidebar.unarchive') : t('sidebar.archive')} onClick={(e) => { e.stopPropagation(); toggleArchive(s.id) }} style={{ color: archivedIds.includes(s.id) ? 'var(--green)' : 'var(--text2)' }}>
-                      {archivedIds.includes(s.id) ? <Undo size={9} /> : <Archive size={9} />}
+                  <span className="ml-1 flex items-center gap-0.5 pr-1 text-xs opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100" style={{ fontSize: '9px' }}>
+                    <button type="button" className="ui-icon-button ui-focus-ring !min-h-7 !min-w-7" aria-label={archivedIds.includes(s.id) ? t('sidebar.unarchive') : t('sidebar.archive')} title={archivedIds.includes(s.id) ? t('sidebar.unarchive') : t('sidebar.archive')} onClick={(e) => { e.stopPropagation(); toggleArchive(s.id) }} style={{ color: archivedIds.includes(s.id) ? 'var(--green)' : 'var(--text2)' }}>
+                      {archivedIds.includes(s.id) ? <Undo size={10} /> : <Archive size={10} />}
                     </button>
-                    <button type="button" aria-label={t('sidebar.deleteTitle')} title={t('sidebar.deleteTitle')} onClick={async (e) => { e.stopPropagation(); if (!(await appConfirm(`${t('sidebar.deleteTitle')} "${s.title || t('sidebar.untitled')}"?`, t('sidebar.deleteTitle')))) return; try { await api.delete('/session?id=' + s.id); setSessions(sessions.filter((x) => x.id !== s.id)); if (s.id === currentSessionId) useChatStore.getState().clearMessages() } catch (err) { console.warn('[LeftTree] 删除会话失败', err) } }} style={{ color: 'var(--red)' }}>
-                      <Trash2 size={9} />
+                    <button type="button" className="ui-icon-button ui-focus-ring !min-h-7 !min-w-7" aria-label={t('sidebar.deleteTitle')} title={t('sidebar.deleteTitle')} onClick={async (e) => { e.stopPropagation(); if (!(await appConfirm(`${t('sidebar.deleteTitle')} "${s.title || t('sidebar.untitled')}"?`, t('sidebar.deleteTitle')))) return; try { await api.delete('/session?id=' + s.id); setSessions(sessions.filter((x) => x.id !== s.id)); if (s.id === currentSessionId) useChatStore.getState().clearMessages() } catch (err) { console.warn('[LeftTree] 删除会话失败', err) } }} style={{ color: 'var(--red)' }}>
+                      <Trash2 size={10} />
                     </button>
                   </span>
                 </div>
@@ -272,7 +272,7 @@ function LeftTree() {
               setSidebarTab(child.id)
               if (isMobile) setMobileInspectorOpen(true)
             }}
-            className="w-full flex items-center gap-1.5 rounded px-2 py-1.5 text-xs transition-colors"
+            className="ui-focus-ring flex w-full min-h-9 items-center gap-1.5 rounded-md px-2 py-1.5 text-xs transition-colors hover:bg-[var(--bg3)]"
             style={{ background: sidebarTab === child.id ? 'var(--bg3)' : 'transparent', color: sidebarTab === child.id ? 'var(--text)' : 'var(--text2)' }}
           >
             <child.icon size={12} />
@@ -301,7 +301,7 @@ function LeftTree() {
             <button
               key={section.id}
               onClick={() => openSection(section.id)}
-              className="w-8 h-8 rounded flex items-center justify-center transition-colors"
+              className="ui-icon-button ui-focus-ring"
               style={{ background: active ? 'var(--bg3)' : 'transparent', color: active ? 'var(--accent)' : 'var(--text2)' }}
               title={t(section.labelKey)}
             >

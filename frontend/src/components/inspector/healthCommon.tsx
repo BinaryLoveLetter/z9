@@ -12,7 +12,7 @@ export function Section({ title, icon, children }: { title: string; icon: React.
 
 export function StatCard({ label, value, color }: { label: string; value: number; color: string }) {
   return (
-    <div className="rounded p-2 text-center" style={{ background: 'var(--bg3)' }}>
+    <div className="ui-card-muted p-2 text-center">
       <div className="text-lg font-bold" style={{ color }}>{value}</div>
       <div style={{ color: 'var(--text2)', fontSize: '10px' }}>{label}</div>
     </div>
@@ -21,7 +21,7 @@ export function StatCard({ label, value, color }: { label: string; value: number
 
 export function CompactMetric({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded p-2" style={{ background: 'var(--bg)' }}>
+    <div className="rounded-md p-2" style={{ background: 'var(--bg)' }}>
       <div style={{ color: 'var(--text2)', fontSize: 10 }}>{label}</div>
       <div className="truncate mt-0.5" style={{ color: 'var(--text)' }}>{value}</div>
     </div>

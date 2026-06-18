@@ -1,5 +1,37 @@
 # Alaric - 开发进度
 
+### 2026-06-19 - 前端视觉与排版第一轮调整
+
+#### Completed
+- 新增 `docs/FRONTEND_REDESIGN_DIRECTION.md`，把前端视觉调整拆成 6 个阶段：全局视觉基线、空状态重排、顶部降噪、左侧扫描优化、右侧摘要化、输入区减负。
+- 空状态 `TaskLauncher` 从 4 张同权重卡片调整为“主行动 + 三个快捷动作 + 次级模板”，并把“打开本地项目”纳入空状态入口。
+- 移动端 `SessionTabs` 不再展示横向历史会话标题，只保留当前任务条；桌面端最近会话数量从 6 个收敛到 4 个。
+- 底部输入区、上下文提示、快捷插入、权限模式和状态栏整体减高，隐藏移动端低频标签，保留常用入口。
+- 左侧会话列表增强当前项、hover/focus 状态和归档/删除按钮命中区域，降低长列表扫描压力。
+- 右侧上下文顶部移除重复当前标签，主 tab 保持文件 / 变更 / 验证，更多入口继续承载低频能力。
+- 全局样式新增 `ui-panel`、`ui-card-muted`、`ui-icon-button`、`ui-focus-ring` 等轻量视觉基线类，不引入新 UI 框架。
+- 顺手修复 `scripts/test-impact-plan.ps1` 在单项前端测试目标下的 HashSet 枚举问题，影响计划现在能稳定输出 targeted Vitest 命令。
+
+#### Current position
+- 第一轮前端视觉降噪已落地：桌面端主工作区更聚焦，移动端不再出现被截断的历史会话 tab。
+- 视觉检查截图显示：桌面端无横向滚动，移动端可见按钮从此前约 31 个降到约 22 个，空状态主行动更明确。
+- 仍保持私人自用边界：没有发布、没有推送远端、没有改后端 API。
+
+#### Verification
+- `cd frontend; npm test -- TaskLauncher.test.ts LeftTree.test.ts RightContext.test.ts` - PASS，3 个测试文件、16 个用例通过。
+- `cd frontend; npm run lint` - PASS。
+- `cd frontend; npm run build:embed` - PASS。
+- `cd frontend; npm run smoke:daily-workflow` - PASS。
+- `cd frontend; npm run smoke:run-details` - PASS。
+- `cd frontend; npm run smoke:left-tree` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` - PASS。
+- 桌面与移动视口截图检查 - PASS，无横向滚动、无明显重叠。
+
+#### Secret handling
+- 本轮只处理前端组件、样式、翻译和中文方案文档；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-19 - 长期打磨 5/5 测试进一步分层
 
 #### Completed

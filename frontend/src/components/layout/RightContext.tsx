@@ -214,30 +214,28 @@ function RightContext() {
         maxWidth: isMobile ? '88vw' : undefined,
       }}
     >
-      <div className="flex items-center justify-between border-b shrink-0 px-1.5" style={{ borderColor: 'var(--border)' }}>
+      <div className="flex min-h-9 items-center justify-between border-b shrink-0 px-1.5" style={{ borderColor: 'var(--border)' }}>
         <div className="flex min-w-0 items-center overflow-x-auto">
           {primaryTabs.map(({ id, icon: Icon, label }) => (
             <button key={id} onClick={() => { setMoreOpen(false); setActiveTab(id) }}
-              className="flex items-center gap-1 px-2 py-1.5 text-xs whitespace-nowrap transition-colors border-b-2 shrink-0"
+              className="ui-focus-ring flex min-h-8 shrink-0 items-center gap-1 rounded-t-md border-b-2 px-2 py-1.5 text-xs whitespace-nowrap transition-colors hover:bg-[var(--bg3)]"
               style={{ color: activeTab === id ? 'var(--accent)' : 'var(--text2)', borderBottomColor: activeTab === id ? 'var(--accent)' : 'transparent' }}>
               <Icon size={12} />{label}
             </button>
           ))}
         </div>
-        <div className="min-w-0 flex-1 px-1 text-right text-[10px]" style={{ color: 'var(--text2)' }}>
-          <span className="inline-block max-w-[72px] truncate align-bottom">{activeContextLabel}</span>
-        </div>
+        <div className="min-w-0 flex-1" />
         <div className="relative shrink-0">
           <button
             type="button"
             onMouseDown={(event) => event.stopPropagation()}
             onClick={() => setMoreOpen((value) => !value)}
-            className="flex h-7 items-center gap-1 rounded px-2 text-xs transition-colors hover:bg-[var(--bg3)]"
+            className="ui-focus-ring flex h-8 items-center gap-1 rounded-md px-2 text-xs transition-colors hover:bg-[var(--bg3)]"
             style={{ color: moreActive ? 'var(--accent)' : 'var(--text2)' }}
-            title={t('context.more')}
+            title={`${t('context.more')} · ${activeContextLabel}`}
           >
             <MoreHorizontal size={13} />
-            <span>{t('context.more')}</span>
+            <span className="hidden sm:inline">{t('context.more')}</span>
           </button>
           {moreOpen && (
             <div
@@ -255,7 +253,7 @@ function RightContext() {
                       key={id}
                       type="button"
                       onClick={() => { setActiveTab(id); setMoreOpen(false) }}
-                      className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-xs transition-colors hover:bg-[var(--bg3)]"
+                      className="ui-focus-ring flex min-h-8 w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs transition-colors hover:bg-[var(--bg3)]"
                       style={{ color: activeTab === id ? 'var(--accent)' : 'var(--text)' }}
                     >
                       <Icon size={12} />

@@ -129,10 +129,6 @@ function ChangesTab() {
           <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
         </button>
       </div>
-      <div className="rounded p-2 leading-relaxed" style={{ color: 'var(--text2)', background: 'var(--bg3)' }}>
-        {t('changes.description')}
-      </div>
-
       {loading && <Skeleton lines={2} />}
       {error && (
         <div className="rounded p-2" style={{ color: 'var(--red)', background: 'var(--bg3)' }}>
@@ -140,7 +136,7 @@ function ChangesTab() {
         </div>
       )}
       {!loading && !error && changes.length === 0 && (
-        <div className="rounded p-2" style={{ color: 'var(--text2)', background: 'var(--bg3)' }}>
+        <div className="ui-card-muted p-2 leading-relaxed" style={{ color: 'var(--text2)' }}>
           {t('changes.empty')}
         </div>
       )}

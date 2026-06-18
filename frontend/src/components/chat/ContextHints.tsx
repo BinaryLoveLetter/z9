@@ -31,8 +31,8 @@ function ContextHints() {
   if (visibleHints.length === 0) return null
 
   return (
-    <div className="flex items-center gap-1.5 px-3 py-1.5 overflow-x-auto" style={{ borderTop: '1px solid var(--border)' }}>
-      <span className="text-xs shrink-0" style={{ color: 'var(--text2)', fontSize: '10px' }}>
+    <div className="flex items-center gap-1.5 overflow-x-auto px-3 py-1" style={{ borderTop: '1px solid var(--border)' }}>
+      <span className="hidden shrink-0 text-xs sm:inline" style={{ color: 'var(--text2)', fontSize: '10px' }}>
         {t('hint.sniffing')}
       </span>
       {visibleHints.map((hint) => (
@@ -134,7 +134,7 @@ const ContextHintButton = memo(function ContextHintButton({
   return (
     <button
       onClick={handleSelect}
-      className="flex items-center gap-1 px-2 py-0.5 rounded-full text-xs shrink-0 transition-colors hover:opacity-80"
+      className="ui-focus-ring flex min-h-7 shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-xs transition-colors hover:bg-[var(--bg3)]"
       style={{ background: 'var(--bg3)', color: hint.color, fontSize: '10px' }}>
       <Icon size={9} />
       {hint.text}

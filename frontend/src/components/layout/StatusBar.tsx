@@ -13,6 +13,7 @@ function StatusBar() {
   const turnCount = useChatStore((s) => s.turnCount)
   const toggleTerminal = useSettingsStore((s) => s.toggleTerminal)
   const diagnostics = useWorkspaceStore((s) => s.diagnostics)
+  const isMobile = useSettingsStore((s) => s.isMobile)
 
   const { errors, warnings } = useMemo(() => {
     return diagnostics.reduce((counts, diagnostic) => {
@@ -27,14 +28,14 @@ function StatusBar() {
   const terminalTitle = useMemo(() => `${t('help.toggleTerminal')} (${terminalShortcut})`, [terminalShortcut, t])
 
   return (
-    <footer className="h-6 flex items-center px-3 text-xs shrink-0 border-t"
+    <footer className="flex h-6 shrink-0 items-center px-2 text-xs sm:px-3 border-t"
       style={{ background: 'var(--bg2)', color: 'var(--text2)', borderColor: 'var(--border)' }}>
-      <div className="flex items-center gap-3">
+      <div className="flex min-w-0 items-center gap-2 sm:gap-3">
         <span className="flex items-center gap-1">
           <span className="w-1.5 h-1.5 rounded-full" style={{ background: running ? 'var(--green)' : 'var(--text2)' }} />
           {statusLabel}
         </span>
-        {turnCount > 0 && <span>Turn {turnCount}</span>}
+        {turnCount > 0 && <span className="hidden sm:inline">Turn {turnCount}</span>}
         {errors > 0 && (
           <span className="flex items-center gap-0.5" style={{ color: 'var(--red)' }}>
             <AlertCircle size={10} />{errors}
@@ -47,12 +48,12 @@ function StatusBar() {
         )}
       </div>
       <div className="ml-auto flex items-center gap-2">
-        <span style={{ fontSize: '10px', opacity: 0.6 }}>{commandShortcut} {t('cmd.kind.command')}</span>
-        <button onClick={toggleTerminal} className="flex items-center gap-1 hover:opacity-80 transition-colors" title={terminalTitle}>
+        {!isMobile && <span style={{ fontSize: '10px', opacity: 0.6 }}>{commandShortcut} {t('cmd.kind.command')}</span>}
+        <button onClick={toggleTerminal} className="ui-focus-ring flex items-center gap-1 rounded px-1 hover:bg-[var(--bg3)] transition-colors" title={terminalTitle}>
           <Terminal size={12} />
           <span>{terminalShortcut}</span>
         </button>
-        <span>? {t('cmd.help')}</span>
+        {!isMobile && <span>? {t('cmd.help')}</span>}
       </div>
     </footer>
   )

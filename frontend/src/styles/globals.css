@@ -26,6 +26,7 @@
   --accent: #6366f1;
   --accent-light: #818cf8;
   --accent-dark: #4f46e5;
+  --blue: #2563eb;
   --green: #10b981;
   --red: #ef4444;
   --orange: #f59e0b;
@@ -33,6 +34,9 @@
   --code-bg: #f9fafb;
   --code-header: #e5e7eb;
   --radius: 8px;
+  --radius-panel: 10px;
+  --radius-card: 8px;
+  --radius-control: 6px;
   --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.05);
   --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1);
   --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.1), 0 4px 6px -4px rgba(0, 0, 0, 0.1);
@@ -49,6 +53,7 @@
   --accent: #7c9cff;
   --accent-light: #a5b8ff;
   --accent-dark: #5c72e8;
+  --blue: #60a5fa;
   --green: #34d399;
   --red: #f87171;
   --orange: #fbbf24;
@@ -73,6 +78,7 @@ body {
   transition: background-color 0.3s ease, color 0.3s ease;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  font-variant-numeric: tabular-nums;
 }
 
 #root {
@@ -388,7 +394,9 @@ body {
 
 /* Smooth Transitions */
 .transition-all {
-  transition: all 0.2s ease;
+  transition-property: color, background-color, border-color, box-shadow, opacity, transform;
+  transition-duration: 0.2s;
+  transition-timing-function: ease;
 }
 
 .transition-colors {
@@ -405,6 +413,57 @@ body {
 .shadow-sm { box-shadow: var(--shadow-sm); }
 .shadow-md { box-shadow: var(--shadow-md); }
 .shadow-lg { box-shadow: var(--shadow-lg); }
+
+.ui-panel {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+}
+
+.ui-card {
+  background: color-mix(in srgb, var(--bg2) 82%, var(--bg) 18%);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+}
+
+.ui-card-muted {
+  background: color-mix(in srgb, var(--bg3) 54%, transparent);
+  border: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
+  border-radius: var(--radius-card);
+}
+
+.ui-icon-button {
+  min-width: 32px;
+  min-height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-control);
+  transition-property: color, background-color, opacity, transform;
+  transition-duration: 150ms;
+  transition-timing-function: ease-out;
+}
+
+.ui-icon-button:hover {
+  background: var(--bg3);
+}
+
+.ui-icon-button:active {
+  transform: scale(0.96);
+}
+
+.ui-focus-ring:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+.text-pretty {
+  text-wrap: pretty;
+}
+
+.text-balance {
+  text-wrap: balance;
+}
 
 /* Gradient Backgrounds */
 .gradient-bg {

@@ -26,12 +26,12 @@ export default function PermissionModeIndicator() {
 
   return (
     <div
-      className="flex items-center gap-1.5 px-2 py-1 text-xs"
+      className="flex items-center gap-1.5 px-3 py-1 text-xs"
       style={{ color: 'var(--text2)' }}
       title={t(config.descKey)}
     >
       <Icon size={12} style={{ color: config.color }} />
-      <span>{t(config.labelKey)}</span>
+      <span className="truncate">{t(config.labelKey)}</span>
     </div>
   )
 }

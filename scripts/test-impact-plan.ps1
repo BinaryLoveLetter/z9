@@ -29,7 +29,7 @@ function Get-GoPackages {
             [void]$packages.Add("./" + ($dir -replace '\\', '/'))
         }
     }
-    return @($packages.ToArray()) | Sort-Object
+    return @($packages.GetEnumerator() | ForEach-Object { $_ }) | Sort-Object
 }
 
 function Get-FrontendTestTargets {
@@ -54,7 +54,7 @@ function Get-FrontendTestTargets {
             }
         }
     }
-    return @($targets.ToArray()) | Sort-Object
+    return @($targets.GetEnumerator() | ForEach-Object { $_ }) | Sort-Object
 }
 
 function Get-SmokeSuggestions {

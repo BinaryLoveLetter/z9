@@ -3,6 +3,7 @@ import { useChatStore } from '../../store/chatStore'
 import { useTranslation } from '../../i18n'
 import { Bug, GitBranch, Plus } from 'lucide-react'
 import { memo, useCallback, useMemo } from 'react'
+import { useSettingsStore } from '../../store/settingsStore'
 
 function SessionTabs() {
   const { t } = useTranslation()
@@ -10,9 +11,9 @@ function SessionTabs() {
   const currentSessionId = useSessionStore((s) => s.currentSessionId)
   const setCurrentSession = useSessionStore((s) => s.setCurrentSession)
   const messageCount = useChatStore((s) => s.messages.length)
+  const isMobile = useSettingsStore((s) => s.isMobile)
 
-  // Show last 6 sessions
-  const recent = useMemo(() => sessions.slice(0, 6), [sessions])
+  const recent = useMemo(() => sessions.slice(0, 4), [sessions])
   const current = useMemo(() => sessions.find((s) => s.id === currentSessionId), [currentSessionId, sessions])
   const currentTitle = current?.title || t('session.noSession')
   const messageLabel = useMemo(() => t('session.messageCount', { count: messageCount }), [messageCount, t])
@@ -20,7 +21,7 @@ function SessionTabs() {
     document.dispatchEvent(new CustomEvent('alaric-open-context-tab', { detail: { tab } }))
   }, [])
 
-  if (recent.length <= 1) {
+  if (isMobile || recent.length <= 1) {
     return (
       <CurrentTaskBar
         title={currentTitle}
@@ -34,14 +35,14 @@ function SessionTabs() {
 
   return (
     <div className="shrink-0 border-b" style={{ background: 'var(--bg2)', borderColor: 'var(--border)' }}>
-      <div className="flex h-7 items-center overflow-x-auto px-1 gap-0.5">
+      <div className="flex h-7 items-center overflow-x-auto px-2 gap-0.5">
         {recent.map((s) => {
           const isActive = s.id === currentSessionId
           return (
             <button
               key={s.id}
               onClick={() => setCurrentSession(s.id)}
-              className="flex items-center gap-1 px-2 py-0.5 rounded-t text-[11px] transition-colors whitespace-nowrap max-w-[150px] shrink-0"
+              className="ui-focus-ring flex items-center gap-1 px-2 py-0.5 rounded-t text-[11px] transition-colors whitespace-nowrap max-w-[132px] shrink-0"
               style={{
                 background: isActive ? 'var(--bg)' : 'transparent',
                 color: isActive ? 'var(--text)' : 'var(--text2)',
@@ -88,7 +89,7 @@ const CurrentTaskBar = memo(function CurrentTaskBar({
   t: ReturnType<typeof useTranslation>['t']
 }) {
   return (
-    <div className="flex h-8 items-center gap-2 border-t px-2 text-xs" style={{ borderColor: 'var(--border)' }}>
+    <div className="flex min-h-9 items-center gap-2 border-t px-3 text-xs" style={{ borderColor: 'var(--border)' }}>
       <div className="min-w-0 flex-1">
         <div className="truncate font-medium" style={{ color: 'var(--text)' }}>{title}</div>
         <div className="truncate text-[10px]" style={{ color: 'var(--text2)' }}>{messageLabel}</div>
@@ -96,7 +97,7 @@ const CurrentTaskBar = memo(function CurrentTaskBar({
       <button
         type="button"
         onClick={onOpenChanges}
-        className="flex h-6 items-center gap-1 rounded px-2 text-[11px] transition-colors hover:bg-[var(--bg3)]"
+        className="ui-focus-ring hidden h-7 items-center gap-1 rounded-md px-2 text-[11px] transition-colors hover:bg-[var(--bg3)] sm:flex"
         style={{ color: 'var(--text2)' }}
         title={t('session.openChanges')}
       >
@@ -106,7 +107,7 @@ const CurrentTaskBar = memo(function CurrentTaskBar({
       <button
         type="button"
         onClick={onOpenValidation}
-        className="flex h-6 items-center gap-1 rounded px-2 text-[11px] transition-colors hover:bg-[var(--bg3)]"
+        className="ui-focus-ring hidden h-7 items-center gap-1 rounded-md px-2 text-[11px] transition-colors hover:bg-[var(--bg3)] sm:flex"
         style={{ color: 'var(--text2)' }}
         title={t('session.openValidation')}
       >

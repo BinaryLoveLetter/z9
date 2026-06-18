@@ -22,7 +22,7 @@ export default function HealthOverview({
 }) {
   const { t } = useTranslation()
   return (
-    <div className="rounded-lg p-3 space-y-3" style={{ background: 'var(--bg3)' }}>
+    <div className="ui-panel p-3 space-y-3">
       <div className="flex items-center gap-3">
         <div className="text-2xl font-bold" style={{ color: summary.color, fontFamily: 'var(--font-mono)' }}>
           {summary.grade}
@@ -36,7 +36,7 @@ export default function HealthOverview({
         <button
           type="button"
           onClick={() => window.dispatchEvent(new CustomEvent('alaric-refresh-health'))}
-          className="p-1 rounded transition-opacity hover:opacity-80"
+          className="ui-icon-button ui-focus-ring !min-h-8 !min-w-8"
           style={{ color: 'var(--text2)' }}
           title={t('health.refresh')}
         >
@@ -69,4 +69,3 @@ export default function HealthOverview({
     </div>
   )
 }
-
