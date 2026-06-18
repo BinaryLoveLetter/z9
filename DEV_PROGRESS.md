@@ -1,5 +1,24 @@
 # Alaric - 开发进度
 
+### 2026-06-19 - GitHub 同类项目差距对标
+
+#### Completed
+- 调研 GitHub 上个人开发者、社区或小团队发布的 AI coding agent、terminal coding harness、browser pair programmer 和 agent orchestration 项目。
+- 新增 `docs/OPEN_SOURCE_PEER_GAPS.md`，记录 Nanocoder、oh-my-pi / OMP、Pi、Reasonix、OpenDev、Papertlab、zot 和 `awesome-cli-coding-agents` 的可借鉴点。
+- 将差距收敛为后续任务：编辑闭环强化、VS Code 原生工作流、MCP/Skills/Plugin 管理器、DeepSeek 长会话专项优化和 Web 主路径继续瘦身。
+- 更新 `docs/INDEX.md`，把同类项目对标文档加入日常维护入口。
+
+#### Current position
+- 本轮只做调研策划和中文文档沉淀，没有修改产品代码。
+- 对标结论：Alaric 的差距主要不在能力数量，而在主路径克制、编辑原语、扩展入口产品化和高频 provider 深度优化。
+- 下一步建议优先进入 `P0-1 编辑闭环强化`，先提升每次 AI 改代码的可复盘、可验证和可回滚能力。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` - PASS，secret scan 未发现明显敏感内容。
+
+#### Secret handling
+- 本轮只写入公开来源链接、中文对标结论和任务建议；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-14 - 前端信息架构重构第一阶段
 
 #### Completed

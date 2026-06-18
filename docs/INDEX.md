@@ -11,6 +11,7 @@
 - [Agent 上下文工作流](AGENT_CONTEXT_WORKFLOW.md)：生成和使用本地上下文包的规则。
 - [MCP 与网络安全策略](MCP_SECURITY_POLICY.md)：MCP server、网络访问和外部写操作的自用安全边界。
 - [LSP 上下文策略](LSP_CONTEXT_POLICY.md)：Agent 使用 LSP 诊断和符号信息的流程。
+- [GitHub 同类开源项目差距对标](OPEN_SOURCE_PEER_GAPS.md)：对比个人/小团队 AI coding agent 项目，沉淀 Alaric 后续可执行差距。
 - [开发进度](../DEV_PROGRESS.md)：当前完成事项、验证记录、剩余建议和最近提交说明。
 
 ## 本地验证
