@@ -76,9 +76,22 @@ const SECTIONS: Section[] = [
   },
 ]
 
-function sectionIdForTab(tab: string): SectionId {
+const MOBILE_SECTIONS: Section[] = [
+  SECTIONS[0],
+  SECTIONS[1],
+  SECTIONS[2],
+  {
+    ...SECTIONS[4],
+    children: [
+      ...(SECTIONS[3].children ?? []),
+      ...(SECTIONS[4].children ?? []),
+    ],
+  },
+]
+
+function sectionIdForTab(tab: string, sections: Section[] = SECTIONS): SectionId {
   if (tab === 'sessions') return 'sessions'
-  return SECTIONS.find((section) => section.children?.some((child) => child.id === tab))?.id ?? 'sessions'
+  return sections.find((section) => section.children?.some((child) => child.id === tab))?.id ?? 'sessions'
 }
 
 type DateGroup = { label: string; key: string; sessions: Session[] }
@@ -131,6 +144,7 @@ function LeftTree({ compact = false }: { compact?: boolean }) {
   const archivedSet = useMemo(() => new Set(archivedIds), [archivedIds])
   const archivedCount = useMemo(() => sessions.reduce((count, session) => count + (archivedSet.has(session.id) ? 1 : 0), 0), [archivedSet, sessions])
   const normalizedSearch = useMemo(() => search.toLowerCase(), [search])
+  const sections = useMemo(() => (isMobile ? MOBILE_SECTIONS : SECTIONS), [isMobile])
 
   const toggleArchive = useCallback((id: string) => {
     setArchivedIds((prev) => {
@@ -149,8 +163,8 @@ function LeftTree({ compact = false }: { compact?: boolean }) {
   const visibleSessions = filtered
 
   const groupedSessions = useMemo(() => groupSessionsByDate(filtered, t), [filtered, t])
-  const activeSection = useMemo(() => sectionIdForTab(sidebarTab), [sidebarTab])
-  const activeSectionConfig = useMemo(() => SECTIONS.find((section) => section.id === activeSection) ?? SECTIONS[0], [activeSection])
+  const activeSection = useMemo(() => sectionIdForTab(sidebarTab, sections), [sections, sidebarTab])
+  const activeSectionConfig = useMemo(() => sections.find((section) => section.id === activeSection) ?? sections[0], [activeSection, sections])
 
   const openSection = useCallback((sectionId: SectionId) => {
     if (compact) setCompactExpanded(true)
@@ -158,12 +172,12 @@ function LeftTree({ compact = false }: { compact?: boolean }) {
       setSidebarTab('sessions')
       return
     }
-    const section = SECTIONS.find((s) => s.id === sectionId)
+    const section = sections.find((s) => s.id === sectionId)
     const next = section?.children?.find((child) => child.id === sidebarTab) ?? section?.children?.[0]
     if (next) {
       setSidebarTab(next.id)
     }
-  }, [compact, setSidebarTab, sidebarTab])
+  }, [compact, sections, setSidebarTab, sidebarTab])
 
   const startNewSession = useCallback(() => {
     document.dispatchEvent(new CustomEvent('alaric-new-session'))
@@ -300,7 +314,7 @@ function LeftTree({ compact = false }: { compact?: boolean }) {
       }}
     >
       <div className={`${railOnly ? 'w-11' : 'w-10 border-r'} shrink-0 flex flex-col items-center py-2 gap-1`} style={{ borderColor: 'var(--border)' }}>
-        {SECTIONS.map((section) => {
+        {sections.map((section) => {
           const Icon = section.icon
           const active = activeSection === section.id
           return (

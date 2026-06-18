@@ -36,8 +36,17 @@ function ComposerInputBar({
 }: ComposerInputBarProps) {
   const { t } = useTranslation()
   const shortcuts = useShortcutConfig()
-  const canSend = value.trim() || attachments.length > 0 || hasOpenTabs
+  const canSend = Boolean(value.trim() || attachments.length > 0 || hasOpenTabs)
   const emptyComposer = messageCount === 0 && !hasOpenTabs
+  const statusText = disabled
+    ? t('composer.status.processing')
+    : attachments.length > 0
+      ? t('composer.status.attachments', { count: attachments.length })
+      : hasOpenTabs
+        ? t('composer.status.context')
+        : value.trim()
+          ? t('composer.status.ready')
+          : t('composer.status.empty')
   const placeholder = disabled
     ? t('chat.processing')
     : hasOpenTabs
@@ -82,12 +91,17 @@ function ComposerInputBar({
               <Square size={14} fill="#fff" />
             </button>
           ) : (
-            <button onClick={onSend} className="ui-icon-button ui-focus-ring"
+            <button onClick={onSend} disabled={!canSend} className="ui-icon-button ui-focus-ring"
+              title={canSend ? t('chat.send') : t('composer.status.empty')}
               style={{ background: canSend ? 'var(--accent)' : 'var(--bg3)', color: canSend ? '#fff' : 'var(--text2)' }}>
               <Send size={14} />
             </button>
           )}
         </div>
+      </div>
+      <div className="mt-1.5 flex min-h-4 items-center justify-between gap-2 text-[10px] leading-none" style={{ color: 'var(--text2)' }}>
+        <span className="truncate">{statusText}</span>
+        <span className="shrink-0 opacity-70">{formatShortcut(shortcuts.sendMessage)}</span>
       </div>
     </div>
   )

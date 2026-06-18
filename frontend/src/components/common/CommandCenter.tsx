@@ -1,5 +1,5 @@
 import { memo, useState, useEffect, useCallback, useMemo } from 'react'
-import { Search, MessageSquare, FolderGit2, Terminal, Target, File, Brain, ClipboardList, HeartPulse, Scissors } from 'lucide-react'
+import { Search, MessageSquare, FolderGit2, Terminal, Target, File, Brain, ClipboardList, HeartPulse, Scissors, Activity } from 'lucide-react'
 import { useSessionStore } from '../../store/sessionStore'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { useSettingsStore } from '../../store/settingsStore'
@@ -19,6 +19,7 @@ interface CommandItem {
 // Static commands always available
 const staticCommandDefs = [
   { id: 'new-session', labelKey: 'cmd.newSession', detailKey: undefined, icon: MessageSquare },
+  { id: 'focus-composer', labelKey: 'cmd.focusComposer', detailKey: 'cmd.focusComposerDetail', icon: MessageSquare },
   { id: 'toggle-theme', labelKey: 'cmd.toggleTheme', detailKey: undefined, icon: Terminal },
   { id: 'toggle-inspector', labelKey: 'cmd.toggleInspector', detailKey: undefined, icon: Terminal },
   { id: 'toggle-terminal', labelKey: 'cmd.toggleTerminal', detailKey: undefined, icon: Terminal },
@@ -27,6 +28,9 @@ const staticCommandDefs = [
 
 const workbenchCommandDefs = [
   { id: 'open-health', labelKey: 'cmd.openHealth', detailKey: 'cmd.openPanelDetail', tab: 'diagnostics', icon: HeartPulse },
+  { id: 'open-goal', labelKey: 'cmd.openGoal', detailKey: 'cmd.openPanelDetail', tab: 'goal', icon: Target },
+  { id: 'open-events', labelKey: 'cmd.openEvents', detailKey: 'cmd.openPanelDetail', tab: 'events', icon: Activity },
+  { id: 'open-status', labelKey: 'cmd.openStatus', detailKey: 'cmd.openPanelDetail', tab: 'status', icon: Activity },
   { id: 'open-commands', labelKey: 'cmd.openCommands', detailKey: 'cmd.openPanelDetail', tab: 'commands', icon: Terminal },
   { id: 'open-memory', labelKey: 'cmd.openMemory', detailKey: 'cmd.openPanelDetail', tab: 'memory', icon: Brain },
   { id: 'open-snippets', labelKey: 'cmd.openSnippets', detailKey: 'cmd.openPanelDetail', tab: 'snippets', icon: Scissors },
@@ -211,6 +215,7 @@ function CommandCenter() {
     if (item.id === 'toggle-inspector') useSettingsStore.getState().toggleInspector()
     if (item.id === 'toggle-terminal') useSettingsStore.getState().toggleTerminal()
     if (item.id === 'new-session') document.dispatchEvent(new CustomEvent('alaric-new-session'))
+    if (item.id === 'focus-composer') document.dispatchEvent(new CustomEvent('alaric-focus-input'))
     if (item.id === 'help') document.dispatchEvent(new CustomEvent('alaric-toggle-help'))
   }, [])
 

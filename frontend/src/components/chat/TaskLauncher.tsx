@@ -1,6 +1,7 @@
 import { BookOpen, CalendarCheck, ChevronDown, ClipboardCheck, FileSearch, FlaskConical, FolderOpen, GitBranch, GitPullRequest, Wrench } from 'lucide-react'
 import { memo, useCallback, useMemo, useState } from 'react'
 import { useChatStore } from '../../store/chatStore'
+import { useSettingsStore } from '../../store/settingsStore'
 import { useTranslation, type TranslationKey } from '../../i18n'
 
 export const taskLauncherTemplates = [
@@ -16,8 +17,25 @@ export const taskLauncherTemplates = [
 
 const PRIMARY_TEMPLATE_KEYS = new Set<TranslationKey>(['task.continue', 'task.fixValidation', 'task.reviewChanges', 'task.localGate'])
 
+export const taskLauncherTargetTabs: Partial<Record<TranslationKey, string>> = {
+  'task.fixValidation': 'diagnostics',
+  'task.reviewChanges': 'changes',
+  'task.addTests': 'diagnostics',
+  'task.refactor': 'workspace',
+  'task.docsProgress': 'review',
+  'task.localGate': 'diagnostics',
+  'task.weeklyCheck': 'status',
+}
+
+export function getTaskLauncherTargetTab(labelKey: TranslationKey): string | undefined {
+  return taskLauncherTargetTabs[labelKey]
+}
+
 function TaskLauncher({ onOpenProject }: { onOpenProject?: () => void }) {
   const setInput = useChatStore((s) => s.setInput)
+  const isMobile = useSettingsStore((s) => s.isMobile)
+  const openWorkbenchPanel = useSettingsStore((s) => s.openWorkbenchPanel)
+  const setMobileInspectorOpen = useSettingsStore((s) => s.setMobileInspectorOpen)
   const { t } = useTranslation()
   const [moreOpen, setMoreOpen] = useState(false)
   const templates = useMemo(() => taskLauncherTemplates.map(({ icon: Icon, labelKey, promptKey, descKey }) => ({
@@ -34,13 +52,17 @@ function TaskLauncher({ onOpenProject }: { onOpenProject?: () => void }) {
   )
   const secondaryTemplates = useMemo(() => templates.filter((template) => !PRIMARY_TEMPLATE_KEYS.has(template.labelKey)), [templates])
 
-  const selectTemplate = useCallback((prompt: string) => {
-    setInput(prompt)
-    if (prompt === t('task.prompt.reviewChanges')) {
-      document.dispatchEvent(new CustomEvent('alaric-open-context-tab', { detail: { tab: 'changes' } }))
+  const selectTemplate = useCallback((template: { labelKey: TranslationKey; label: string; prompt: string }) => {
+    setInput(template.prompt)
+    const targetTab = getTaskLauncherTargetTab(template.labelKey)
+    if (targetTab) {
+      openWorkbenchPanel(targetTab)
+      document.dispatchEvent(new CustomEvent('alaric-open-context-tab', { detail: { tab: targetTab } }))
+      if (isMobile) setMobileInspectorOpen(true)
     }
+    document.dispatchEvent(new CustomEvent('alaric-toast', { detail: t('task.templatePrepared', { name: template.label }) }))
     document.dispatchEvent(new CustomEvent('alaric-focus-input'))
-  }, [setInput, t])
+  }, [isMobile, openWorkbenchPanel, setInput, setMobileInspectorOpen, t])
 
   return (
     <div
@@ -61,7 +83,7 @@ function TaskLauncher({ onOpenProject }: { onOpenProject?: () => void }) {
 
       <button
         type="button"
-        onClick={() => selectTemplate(primaryTemplate.prompt)}
+        onClick={() => selectTemplate(primaryTemplate)}
         className="ui-panel ui-focus-ring group flex w-full items-start gap-3 px-3.5 py-3.5 text-left transition-[background-color,border-color,transform] hover:border-[var(--accent)] hover:bg-[var(--bg2)] active:scale-[0.99] sm:gap-4 sm:px-4 sm:py-4"
         style={{ color: 'var(--text)' }}
       >
@@ -82,6 +104,7 @@ function TaskLauncher({ onOpenProject }: { onOpenProject?: () => void }) {
             key={labelKey}
             Icon={Icon}
             label={label}
+            labelKey={labelKey}
             prompt={prompt}
             desc={desc}
             onSelect={selectTemplate}
@@ -106,7 +129,7 @@ function TaskLauncher({ onOpenProject }: { onOpenProject?: () => void }) {
             <button
               key={labelKey}
               type="button"
-              onClick={() => selectTemplate(prompt)}
+              onClick={() => selectTemplate({ labelKey, label, prompt })}
               className="ui-card-muted ui-focus-ring flex min-h-9 items-center gap-1.5 px-2.5 py-1.5 text-left text-xs transition-colors hover:bg-[var(--bg3)]"
               style={{ color: 'var(--text2)' }}
             >
@@ -136,19 +159,21 @@ export default memo(TaskLauncher)
 const TaskLauncherCompactButton = memo(function TaskLauncherCompactButton({
   Icon,
   label,
+  labelKey,
   prompt,
   desc,
   onSelect,
 }: {
   Icon: typeof BookOpen
   label: string
+  labelKey: TranslationKey
   prompt: string
   desc: string
-  onSelect: (prompt: string) => void
+  onSelect: (template: { labelKey: TranslationKey; label: string; prompt: string }) => void
 }) {
   return (
     <button
-      onClick={() => onSelect(prompt)}
+      onClick={() => onSelect({ labelKey, label, prompt })}
       className="ui-focus-ring flex min-h-9 items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-center text-xs transition-[background-color,color,transform] hover:bg-[var(--bg3)] active:scale-[0.98] sm:justify-start sm:text-left"
       style={{ color: 'var(--text)' }}
     >

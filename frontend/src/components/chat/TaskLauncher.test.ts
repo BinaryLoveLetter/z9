@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { t } from '../../i18n'
-import { taskLauncherTemplates } from './TaskLauncher'
+import { getTaskLauncherTargetTab, taskLauncherTemplates } from './TaskLauncher'
 
 describe('taskLauncherTemplates', () => {
   it('keeps the personal task starter set stable', () => {
@@ -38,5 +38,12 @@ describe('taskLauncherTemplates', () => {
     const prompt = t(reviewChanges!.promptKey)
     expect(prompt).toContain('Git 变更')
     expect(prompt).toContain('不要推送远端')
+  })
+
+  it('opens relevant context panels for actionable starters', () => {
+    expect(getTaskLauncherTargetTab('task.reviewChanges')).toBe('changes')
+    expect(getTaskLauncherTargetTab('task.fixValidation')).toBe('diagnostics')
+    expect(getTaskLauncherTargetTab('task.localGate')).toBe('diagnostics')
+    expect(getTaskLauncherTargetTab('task.continue')).toBeUndefined()
   })
 })

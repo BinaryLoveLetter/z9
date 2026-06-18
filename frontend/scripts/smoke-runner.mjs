@@ -535,7 +535,7 @@ const reportUnderstandEvents = [
 ]
 
 async function main() {
-  if (!['skeleton', 'session-restore', 'run-details', 'left-tree', 'workspace-lazy-tree', 'interaction-performance', 'lazy-loading', 'release-local-runner', 'release-optional-smokes', 'task-lifecycle', 'report-understandability', 'daily-workflow'].includes(SCENARIO)) {
+  if (!['skeleton', 'session-restore', 'run-details', 'left-tree', 'workspace-lazy-tree', 'interaction-performance', 'interaction-polish', 'lazy-loading', 'release-local-runner', 'release-optional-smokes', 'task-lifecycle', 'report-understandability', 'daily-workflow'].includes(SCENARIO)) {
     throw new Error(`Unknown smoke scenario: ${SCENARIO}`)
   }
 
@@ -862,7 +862,7 @@ async function runSkeletonSmoke() {
   try {
     step('goto app')
     await page.goto(BASE_URL, { waitUntil: 'domcontentloaded', timeout: 30000 })
-    if (SCENARIO !== 'session-restore') {
+    if (SCENARIO !== 'session-restore' && SCENARIO !== 'interaction-polish') {
       step('click smoke session')
       const sessionTitle = SCENARIO === 'task-lifecycle' ? 'Task Lifecycle Smoke' : SCENARIO === 'report-understandability' ? 'Report Understand Smoke' : 'P3-22A Smoke Fixture'
       await clickVisibleButton(page, sessionTitle)
@@ -875,6 +875,8 @@ async function runSkeletonSmoke() {
     } else if (SCENARIO === 'report-understandability') {
       await expectVisibleText(page, 'Report Understand Smoke')
       await expectVisibleText(page, '任务已完成，未运行自动验证。')
+    } else if (SCENARIO === 'interaction-polish') {
+      await expectVisibleText(page, 'Alaric')
     } else {
       await expectVisibleText(page, 'P3-22A Smoke Fixture')
       await expectVisibleText(page, 'smoke final report')
@@ -911,6 +913,9 @@ async function runSkeletonSmoke() {
     }
     if (SCENARIO === 'daily-workflow') {
       await assertDailyWorkflow(page)
+    }
+    if (SCENARIO === 'interaction-polish') {
+      await assertInteractionPolish(page)
     }
 
     if (consoleErrors.length > 0 || pageErrors.length > 0) {
@@ -1066,6 +1071,27 @@ async function assertDailyWorkflow(page) {
   await expectVisibleText(page, '扩展管理')
   await expectVisibleText(page, 'filesystem')
   await expectVisibleText(page, 'Dry-run')
+}
+
+async function assertInteractionPolish(page) {
+  step('assert task launcher fills composer and opens context')
+  await clickVisibleButton(page, '看变更')
+  await expectVisibleText(page, '已填入任务：看变更')
+  await expectVisibleText(page, '当前 Git 变更')
+  await expectVisibleText(page, 'frontend/src/large-fixture-01.ts')
+  await expectVisibleText(page, '准备发送')
+  const textarea = page.locator('textarea').first()
+  const value = await textarea.inputValue({ timeout: 10000 })
+  if (!value.includes('复盘当前 Git 变更')) {
+    throw new Error(`interaction polish smoke expected review prompt in composer, got: ${value}`)
+  }
+
+  step('assert command center opens workbench paths')
+  await page.keyboard.press('Control+K')
+  await expectVisibleText(page, '聚焦输入框')
+  await page.locator('input[placeholder="搜索会话、文件、命令、Goal..."]').fill('目标')
+  await page.getByRole('button', { name: /打开目标追踪/ }).click({ timeout: 10000 })
+  await expectVisibleText(page, '目标追踪')
 }
 
 async function openContextTab(page, tab) {

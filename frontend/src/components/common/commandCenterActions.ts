@@ -22,7 +22,10 @@ export function insertSlashCommand(name: string) {
 }
 
 export function openWorkbenchTab(tab: string) {
-  useSettingsStore.getState().openWorkbenchPanel(tab)
+  const settings = useSettingsStore.getState()
+  settings.openWorkbenchPanel(tab)
+  document.dispatchEvent(new CustomEvent('alaric-open-context-tab', { detail: { tab } }))
+  if (settings.isMobile) settings.setMobileInspectorOpen(true)
 }
 
 export async function openWorkspaceFile(path: string, name = path) {

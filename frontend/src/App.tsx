@@ -63,14 +63,16 @@ function AuthenticatedApp() {
   const workbenchEnabled = useSettingsStore((s) => s.workbenchEnabled)
   const leftPanelVisible = useSettingsStore((s) => s.leftPanelVisible)
   const rightPanelVisible = useSettingsStore((s) => s.rightPanelVisible)
+  const sidebarTab = useSettingsStore((s) => s.sidebarTab)
   const terminalVisible = useSettingsStore((s) => s.terminalVisible)
   const messageCount = useChatStore((s) => s.messages.length)
   const currentSessionId = useSessionStore((s) => s.currentSessionId)
   const [newSessionFocus, setNewSessionFocus] = useState(false)
   const hasConversation = messageCount > 0
+  const contextRequested = sidebarTab !== 'sessions'
   const emptyFocusMode = !isMobile && !hasConversation && !currentSessionId && newSessionFocus
   const showLeftPanel = !zenMode && workbenchEnabled && (isMobile ? mobileSidebarOpen : leftPanelVisible)
-  const showRightPanel = !zenMode && workbenchEnabled && (isMobile ? mobileInspectorOpen : rightPanelVisible && hasConversation)
+  const showRightPanel = !zenMode && workbenchEnabled && (isMobile ? mobileInspectorOpen : rightPanelVisible && (hasConversation || contextRequested))
 
   // Load settings from server file on mount + auto-refresh every 30s
   useEffect(() => {

@@ -1,5 +1,37 @@
 # Alaric - 开发进度
 
+### 2026-06-19 - 前端交互打磨 5 项
+
+#### Completed
+- 任务模板点击后不再只是填入输入框：现在会弹出“已填入任务”反馈，并按模板类型联动打开对应工作台上下文面板。
+- “看变更 / 修复验证失败 / 本地门禁 / 补测试 / 文档进度 / 周检”等模板建立了显式目标面板映射，避免依赖 prompt 文案判断。
+- 空任务状态下，用户主动请求上下文面板时桌面右侧工作台会打开；保留默认空首屏安静策略，但不再阻断主动交互。
+- 输入区增加发送状态线，区分空输入、准备发送、已带附件、已带打开文件上下文和处理中状态；空输入发送按钮现在不可点击。
+- 移动端左侧入口收敛为会话、工作区、工具、更多 4 个主入口，记忆、扩展、MCP、故事线等低频项并入“更多”。
+- 命令面板补齐“聚焦输入框”、目标、事件、状态面板入口；命令打开工作台时在移动端会同步打开检查器。
+- 新增 `smoke:interaction-polish`，覆盖模板点击、toast、输入框填充、右侧变更面板联动和命令面板路径。
+
+#### Current position
+- 这轮是交互层补齐，不改后端 API、不引入新 UI 框架、不发布、不推送远端。
+- 桌面截图确认“看变更”模板会同时填入输入框并打开右侧 Git 变更面板；移动截图确认检查器和低频入口收敛有效。
+- 本轮发现并修复一个真实交互问题：空任务状态下右侧面板原本被 `hasConversation` 条件挡住，导致模板只能切左侧标签，不能展示上下文面板。
+
+#### Verification
+- `cd frontend; npm run test -- TaskLauncher commandCenterActions` - PASS，2 个测试文件、8 个用例通过。
+- `cd frontend; npm run lint` - PASS。
+- `cd frontend; npm run test` - PASS，28 个测试文件、353 个用例通过。
+- `cd frontend; npm run build` - PASS。
+- `cd frontend; npm run smoke:interaction-polish` - PASS。
+- `.\scripts\pre-commit-local.ps1 -PlanOnly` - PASS，敏感信息扫描未发现明显密钥。
+- `cd frontend; npm run build:embed` - PASS，并同步 `frontend/dist` 到嵌入资源目录。
+
+#### QA Notes
+- Browser 插件本轮可加载，但 `browser.documentation()` 接口不可用，重连后的 `iab` 显示 disconnected，无法稳定创建页面；最终截图 QA 使用本地 Playwright fallback。
+- QA 截图保存在本地 `tmp_interaction_polish_qa/`，不提交：`desktop-interaction-polish.png`、`mobile-interaction-polish.png`、`mobile-sidebar-polish.png`。
+
+#### Secret handling
+- 本轮只处理前端组件、前端 smoke、翻译、嵌入资源和中文进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-19 - Chat-first 工作台最终打磨
 
 #### Completed
