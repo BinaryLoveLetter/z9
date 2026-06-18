@@ -2,13 +2,13 @@ import { lazy, memo, type ReactNode, Suspense, useCallback, useEffect, useMemo, 
 import { useSettingsStore } from '../../store/settingsStore'
 import { useWorkspaceStore } from '../../store/workspaceStore'
 import { useWorkspaceSave } from '../../hooks/useWorkspaceSave'
-import { Code2, Terminal as TerminalIcon, Activity, GitBranch, Bug, FolderOpen, MoreHorizontal, Target, FileText, Brain, Plug, BookOpen, DollarSign, Key, Shield, Clock, Scissors, ClipboardList } from 'lucide-react'
+import { Code2, Terminal as TerminalIcon, Activity, GitBranch, Bug, FolderOpen, MoreHorizontal, Target, FileText, Brain, Plug, BookOpen, DollarSign, Key, Shield, Clock, Scissors, ClipboardList, Wrench } from 'lucide-react'
 import type { MonacoEditorProps } from '../editor/MonacoEditor'
 import TabBar from '../editor/TabBar'
 import { useTranslation } from '../../i18n'
 import { formatShortcut, useShortcutConfig } from '../../utils/shortcuts'
 
-const CONTENT_TABS = ['workspace','changes','goal','review','diagnostics','commands','events','agents','memory','mcp','chronicle','cost','snippets','transcript','automation','vault','environment','status']
+const CONTENT_TABS = ['workspace','changes','goal','review','diagnostics','commands','events','agents','memory','extensions','mcp','chronicle','cost','snippets','transcript','automation','vault','environment','status']
 const MonacoEditor = lazy(() => import('../editor/MonacoEditor'))
 const WorkspaceTab = lazy(() => import('../inspector/WorkspaceTab'))
 const ChangesTab = lazy(() => import('../inspector/ChangesTab'))
@@ -19,6 +19,7 @@ const CommandsTab = lazy(() => import('../inspector/CommandsTab'))
 const EventsTab = lazy(() => import('../inspector/EventsTab'))
 const AgentsTab = lazy(() => import('../inspector/AgentsTab'))
 const MemoryTab = lazy(() => import('../inspector/MemoryTab'))
+const ExtensionManagerTab = lazy(() => import('../inspector/ExtensionManagerTab'))
 const MCPTab = lazy(() => import('../inspector/MCPTab'))
 const ChronicleTab = lazy(() => import('../inspector/ChronicleTab'))
 const CostTab = lazy(() => import('../inspector/CostTab'))
@@ -140,6 +141,7 @@ function RightContext() {
       case 'events': return <LazyTabFrame><EventsTab /></LazyTabFrame>
       case 'agents': return <LazyTabFrame><AgentsTab /></LazyTabFrame>
       case 'memory': return <LazyTabFrame><MemoryTab /></LazyTabFrame>
+      case 'extensions': return <LazyTabFrame><ExtensionManagerTab /></LazyTabFrame>
       case 'mcp': return <LazyTabFrame><MCPTab /></LazyTabFrame>
       case 'chronicle': return <LazyTabFrame><ChronicleTab /></LazyTabFrame>
       case 'cost': return <LazyTabFrame><CostTab /></LazyTabFrame>
@@ -168,6 +170,7 @@ function RightContext() {
     { id: 'terminal', icon: TerminalIcon, label: t('context.terminal') },
     { id: 'agents', icon: Activity, label: t('inspector.agents') },
     { id: 'memory', icon: Brain, label: t('inspector.memory') },
+    { id: 'extensions', icon: Wrench, label: t('inspector.extensions') },
     { id: 'mcp', icon: Plug, label: t('inspector.mcp') },
     { id: 'chronicle', icon: BookOpen, label: t('inspector.chronicle') },
     { id: 'cost', icon: DollarSign, label: t('inspector.cost') },

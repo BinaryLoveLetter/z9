@@ -1,9 +1,9 @@
 import { lazy, type ReactNode, Suspense, useState } from 'react'
-import { ChevronRight, ChevronLeft, Activity, FolderGit2, GitBranch, Target, ClipboardCheck, Bug, Terminal, Zap, Bot, Brain, BookOpen, Plug, DollarSign, Code2, GitFork, Play } from 'lucide-react'
+import { ChevronRight, ChevronLeft, Activity, FolderGit2, GitBranch, Target, ClipboardCheck, Bug, Terminal, Zap, Bot, Brain, BookOpen, Plug, DollarSign, Code2, GitFork, Play, Wrench } from 'lucide-react'
 import { useSettingsStore } from '../../store/settingsStore'
 import { useTranslation } from '../../i18n'
 
-type InspectorTab = 'runtime' | 'workspace' | 'changes' | 'git' | 'goal' | 'review' | 'diagnostics' | 'commands' | 'events' | 'agents' | 'memory' | 'mcp' | 'chronicle' | 'cost' | 'snippets' | 'prAutomation' | 'parallel'
+type InspectorTab = 'runtime' | 'workspace' | 'changes' | 'git' | 'goal' | 'review' | 'diagnostics' | 'commands' | 'events' | 'agents' | 'memory' | 'extensions' | 'mcp' | 'chronicle' | 'cost' | 'snippets' | 'prAutomation' | 'parallel'
 
 const RuntimeTab = lazy(() => import('../inspector/RuntimeTab'))
 const WorkspaceTab = lazy(() => import('../inspector/WorkspaceTab'))
@@ -13,6 +13,7 @@ const GoalTab = lazy(() => import('../inspector/GoalTab'))
 const EventsTab = lazy(() => import('../inspector/EventsTab'))
 const AgentsTab = lazy(() => import('../inspector/AgentsTab'))
 const MemoryTab = lazy(() => import('../inspector/MemoryTab'))
+const ExtensionManagerTab = lazy(() => import('../inspector/ExtensionManagerTab'))
 const MCPTab = lazy(() => import('../inspector/MCPTab'))
 const ChronicleTab = lazy(() => import('../inspector/ChronicleTab'))
 const HealthTab = lazy(() => import('../inspector/HealthTab'))
@@ -46,6 +47,7 @@ export default function Inspector() {
     { id: 'events', icon: Zap, label: t('inspector.events', '事件') },
     { id: 'agents', icon: Bot, label: t('inspector.agents', 'Agent') },
     { id: 'memory', icon: Brain, label: t('inspector.memory', '记忆') },
+    { id: 'extensions', icon: Wrench, label: t('inspector.extensions', '扩展') },
     { id: 'mcp', icon: Plug, label: t('inspector.mcp', 'MCP'), gate: settings.mcpEnabled },
     { id: 'chronicle', icon: BookOpen, label: t('inspector.chronicle', '故事线'), gate: settings.storylineEnabled },
     { id: 'cost', icon: DollarSign, label: t('inspector.cost', '成本') },
@@ -110,6 +112,7 @@ export default function Inspector() {
             {activeTab === 'events' && <LazyInspectorTab><EventsTab /></LazyInspectorTab>}
             {activeTab === 'agents' && <LazyInspectorTab><AgentsTab /></LazyInspectorTab>}
             {activeTab === 'memory' && <LazyInspectorTab><MemoryTab /></LazyInspectorTab>}
+            {activeTab === 'extensions' && <LazyInspectorTab><ExtensionManagerTab /></LazyInspectorTab>}
             {activeTab === 'mcp' && <LazyInspectorTab><MCPTab /></LazyInspectorTab>}
             {activeTab === 'chronicle' && <LazyInspectorTab><ChronicleTab /></LazyInspectorTab>}
             {activeTab === 'cost' && <LazyInspectorTab><CostTab /></LazyInspectorTab>}

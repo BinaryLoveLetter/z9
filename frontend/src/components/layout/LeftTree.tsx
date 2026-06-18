@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import {
   MessageSquare, FolderGit2, GitBranch, Target,
   Bug, Terminal, Zap, Bot, Brain, Plug, BookOpen,
-  DollarSign, Code2, FileText, Activity, Clock, Key, Shield,
+  DollarSign, Code2, FileText, Activity, Clock, Key, Shield, Wrench,
   Plus, Search, Archive, Undo, Trash2,
 } from 'lucide-react'
 import { memo, useCallback, useMemo } from 'react'
@@ -54,6 +54,7 @@ const SECTIONS: Section[] = [
     labelKey: 'sidebar.memory',
     children: [
       { id: 'memory', icon: Brain, labelKey: 'sidebar.memoryManage' },
+      { id: 'extensions', icon: Wrench, labelKey: 'sidebar.extensions' },
       { id: 'mcp', icon: Plug, labelKey: 'sidebar.mcpPlugins' },
       { id: 'chronicle', icon: BookOpen, labelKey: 'sidebar.chronicle' },
     ],

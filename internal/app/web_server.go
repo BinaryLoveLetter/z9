@@ -90,6 +90,8 @@ func (s *webServer) registerRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("/api/environment/profile", s.handleEnvProfileSave)
 	mux.HandleFunc("/api/environment/active", s.handleEnvActive)
 	mux.HandleFunc("/api/environment/activate", s.handleEnvActivate)
+	mux.HandleFunc("/api/extensions/summary", s.handleExtensionsSummary)
+	mux.HandleFunc("/api/extensions/dry-run", s.handleExtensionDryRun)
 	mux.HandleFunc("/api/vault/entries", s.handleVaultEntries)
 	mux.HandleFunc("/api/vault/health", s.handleVaultHealth)
 	mux.HandleFunc("/api/maintenance", s.handleMaintenance)

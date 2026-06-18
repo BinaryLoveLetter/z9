@@ -73,9 +73,9 @@ Alaric 当前不是能力太少，而是能力偏多、入口偏重。对比个�
 
 具体任务：
 
-1. 在 Web 增加统一扩展页：MCP servers、skills、plugins、custom commands 分区展示。
-2. 每个扩展显示来源、启用状态、风险等级、需要的环境变量、最近一次健康检查。
-3. 支持本地 dry-run 验证和禁用/回滚，不自动执行外部写操作。
+1. 在 Web 增加统一扩展页：MCP servers、skills、plugins、custom commands 分区展示。已完成第一阶段。
+2. 每个扩展显示来源、启用状态、风险等级、需要的环境变量、最近一次健康检查。已完成安全摘要，不展示 env/header 值。
+3. 支持本地 dry-run 验证和禁用/回滚，不自动执行外部写操作。已完成 dry-run；MCP 启停/移除继续复用既有 `MCPTab`。
 
 参考项目：Nanocoder、Pi、Cline MCP Marketplace、Codex skills/plugins。
 验收标准：新增一个本地 MCP server 或 skill 时，能在 UI 里看到风险、状态和验证结果。

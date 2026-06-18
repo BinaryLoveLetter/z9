@@ -1,5 +1,30 @@
 # Alaric - 开发进度
 
+### 2026-06-19 - 扩展管理器第一阶段
+
+#### Completed
+- 新增只读 `/api/extensions/summary`，统一汇总 MCP servers、Skills、Go native Plugins 和注册命令，返回启用状态、健康摘要、风险等级、工具/资源/Prompt 计数和可用动作提示。
+- 新增 `/api/extensions/dry-run`，只做本地配置、平台、文件存在性和 env 名称检查；不启动 MCP server、不加载 plugin、不执行外部写操作、不返回 env/header 值。
+- Web 新增 `ExtensionManagerTab`，在右侧 Inspector、工作区更多菜单和左侧导航中提供统一“扩展管理”入口。
+- 扩展清单支持按 All/MCP/Skills/Plugins/Commands 筛选，并展示风险、来源、健康信息、env 名称、dry-run 结果和后续动作提示。
+- 保留既有 `MCPTab` 作为 MCP 细分管理页；统一页负责总览和安全 dry-run，不替代已有 MCP 启停/移除流程。
+
+#### Current position
+- `P1-1 MCP / Skills / Plugin 管理器` 第一阶段已完成：已有扩展底座现在有统一可视化入口和本地 dry-run 安全检查。
+- 本轮未新增自动安装、远端市场、外部账号写操作或真实凭据展示；Plugin 在 Windows 下会明确标记 Go native plugin 平台不可用风险。
+- 下一步继续推进 `P1-2 DeepSeek 长会话专项优化`，优先从 provider 配置、缓存命中、长上下文成本提示和会话压缩策略入手。
+
+#### Verification
+- `go test -count=1 ./internal/app -run TestHandleExtensionsSummaryRedactsMCPEnvValues` - PASS。
+- `go test -count=1 ./internal/app` - PASS。
+- `cd frontend; npm run lint` - PASS。
+- `cd frontend; npm test` - PASS，25 个测试文件、337 个用例通过。
+- `cd frontend; npm run build` - PASS，仍有既有 Monaco chunk size warning。
+- `cd frontend; npm run build:embed` - PASS，仍有既有 Monaco chunk size warning，并同步前端构建产物到忽略的 `internal/app/dist`。
+
+#### Secret handling
+- 扩展 summary/dry-run 只返回 env/header 名称和本地健康状态，不返回真实 env/header 值、API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-19 - VS Code 原生工作流第一阶段
 
 #### Completed
