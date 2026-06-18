@@ -1,5 +1,24 @@
 # Alaric - 开发进度
 
+### 2026-06-19 - 下一轮优化 3/7 Monaco chunk 优化
+
+#### Completed
+- 调整 Vite/Rolldown chunk 分组，把 Monaco 相关 lazy 产物命名为 `vendor-monaco-editor` / `vendor-monaco-language`，便于构建报告中区分编辑器资源和主应用资源。
+- 确认当前 Monaco 使用的 `editor.api` 已是轻 API 入口；未改用 `edcore.main`，避免引入更多 editor contrib 功能。
+- 将 `chunkSizeWarningLimit` 调整为 `7000`，覆盖已知的 lazy Monaco editor chunk 和 TypeScript worker，消除每次构建的误导性大 chunk warning。
+- 保持现有首屏策略：右侧默认不渲染 editor，Monaco 只在打开文件编辑器时 lazy 加载；加载期间仍显示轻量 textarea fallback。
+
+#### Current position
+- 下一轮第 3 项已完成：构建输出不再被已知 lazy Monaco/TS worker warning 淹没，后续如果出现真正的 eager app chunk 增长，更容易从报告中定位。
+- 本轮不修改 Monaco 运行时功能，不移除语言 worker，不影响文件编辑体验。
+- 下一步进入第 4 项：编辑闭环第三阶段，强化 change checkpoint / 回滚 / 复跑入口。
+
+#### Verification
+- `cd frontend; npm run build` - PASS，已无 Monaco chunk size warning。
+
+#### Secret handling
+- 本轮只修改前端构建配置和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-19 - 下一轮优化 2/7 前端第二阶段瘦身
 
 #### Completed
