@@ -1,5 +1,26 @@
 # Alaric - 开发进度
 
+### 2026-06-19 - 下一轮优化 1/7 整体稳定性复核
+
+#### Completed
+- 按下一轮优化顺序完成第 1 项整体稳定性复核，使用 `scripts/personal-weekly-maintenance.ps1 -Quick` 覆盖 Doctor、diff/secret scan、FastOnly 自检、Windows binary 构建和 Web startup precheck。
+- Doctor 结果：`pass=21 review=0 block=0`，工作区干净，关键工具 `git/go/node/npm/powershell` 可用，敏感配置文件仍被 Git ignore 保护。
+- Agent 可维护性回归通过，行为 fixture、repo map、agent context pack 和敏感文件追踪检查均为 pass。
+- FastOnly Go 包测试通过：`cmd/alaric`、`internal/config`、`internal/vault`、`internal/runner`。
+- Windows binary 构建通过，`alaric.exe --version` 返回 `Alaric v1.1.1-rc1`。
+- Web startup precheck 和 process health 脚本预检通过。
+
+#### Current position
+- 下一轮 7 项优化的第 1 项已完成，当前项目处于可继续推进后续前端与工程优化的稳定状态。
+- 本轮未修改产品代码，仅记录本地复核结果；未推送远端。
+- 下一步进入第 2 项：前端第二阶段瘦身，优先处理 Header / SessionTabs 信息层级和右侧高频面板分组。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-weekly-maintenance.ps1 -Quick` - PASS。
+
+#### Secret handling
+- 本轮只记录命令、状态和计数；未记录真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-19 - Web 主路径瘦身第一阶段
 
 #### Completed
