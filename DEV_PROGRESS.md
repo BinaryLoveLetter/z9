@@ -1,5 +1,25 @@
 # Alaric - 开发进度
 
+### 2026-06-19 - 长期打磨 3/5 真实使用路径压测
+
+#### Completed
+- 新增 `npm run smoke:daily-workflow`，基于 Playwright + 本地 mock API 覆盖自用日常路径，不连接真实 provider。
+- smoke 覆盖当前变更、大量 diff 文件列表、最近任务证据、健康维护卡片、成本缓存洞察和扩展管理器基础展示。
+- `smoke-runner.mjs` 增加 daily-workflow 场景，补充 `/git/diff`、`/usage`、`/maintenance`、`/extensions/summary`、`/extensions/dry-run` 的脱敏 fixture 响应。
+- 该 smoke 可用于后续 UI 打磨后的快速回归，重点发现多面板切换、长会话成本信号和本地数据治理入口是否空白或报错。
+
+#### Current position
+- 长期打磨第 3 项已完成：真实使用路径已有专门 smoke 入口，覆盖“看变更 -> 看验证/维护 -> 看成本 -> 看扩展”的个人日常闭环。
+- 下一步进入第 4 项：错误恢复体验，补失败后的复跑计划、失败来源和恢复动作提示。
+
+#### Verification
+- `cd frontend; npm run smoke:daily-workflow` - PASS。
+- `cd frontend; npm run lint` - PASS。
+- `cd frontend; npm run build:embed` - PASS。
+
+#### Secret handling
+- smoke fixture 使用本地脱敏数据和假模型/假文件名，不记录真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-19 - 长期打磨 2/5 本地长期数据治理
 
 #### Completed

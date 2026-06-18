@@ -535,7 +535,7 @@ const reportUnderstandEvents = [
 ]
 
 async function main() {
-  if (!['skeleton', 'session-restore', 'run-details', 'left-tree', 'workspace-lazy-tree', 'interaction-performance', 'lazy-loading', 'release-local-runner', 'release-optional-smokes', 'task-lifecycle', 'report-understandability'].includes(SCENARIO)) {
+  if (!['skeleton', 'session-restore', 'run-details', 'left-tree', 'workspace-lazy-tree', 'interaction-performance', 'lazy-loading', 'release-local-runner', 'release-optional-smokes', 'task-lifecycle', 'report-understandability', 'daily-workflow'].includes(SCENARIO)) {
     throw new Error(`Unknown smoke scenario: ${SCENARIO}`)
   }
 
@@ -909,6 +909,9 @@ async function runSkeletonSmoke() {
     if (SCENARIO === 'report-understandability') {
       await assertReportUnderstandability(page)
     }
+    if (SCENARIO === 'daily-workflow') {
+      await assertDailyWorkflow(page)
+    }
 
     if (consoleErrors.length > 0 || pageErrors.length > 0) {
       throw new Error(`Browser smoke errors:\nconsole=${JSON.stringify(consoleErrors)}\npage=${JSON.stringify(pageErrors)}`)
@@ -1034,6 +1037,39 @@ async function assertRetryPolicyDetails(page) {
   await expectVisibleText(page, 'retry_policy')
   await expectVisibleText(page, 'planned validation did not run and can be retried without changing files')
   await expectVisibleText(page, 'run planned validation command')
+}
+
+async function assertDailyWorkflow(page) {
+  step('assert changes and large diff summary')
+  await openContextTab(page, 'changes')
+  await expectVisibleText(page, '当前 Git 变更')
+  await expectVisibleText(page, '最近任务证据')
+  await expectVisibleText(page, 'frontend/src/large-fixture-01.ts')
+
+  step('assert validation and maintenance panel')
+  await openContextTab(page, 'diagnostics')
+  await expectVisibleText(page, '系统健康概览')
+  await expectVisibleText(page, '本地维护')
+  await expectVisibleText(page, '旧用量')
+  await expectVisibleText(page, '清理旧数据')
+
+  step('assert cost long-session signals')
+  await openContextTab(page, 'cost')
+  await expectVisibleText(page, '成本分析')
+  await expectVisibleText(page, '缓存健康')
+  await expectVisibleText(page, '用量窗口')
+
+  step('assert extension manager health')
+  await openContextTab(page, 'extensions')
+  await expectVisibleText(page, '扩展管理')
+  await expectVisibleText(page, 'filesystem')
+  await expectVisibleText(page, 'Dry-run')
+}
+
+async function openContextTab(page, tab) {
+  await page.evaluate((target) => {
+    document.dispatchEvent(new CustomEvent('alaric-open-context-tab', { detail: { tab: target } }))
+  }, tab)
 }
 
 async function assertTaskLifecycle(page) {
@@ -1167,6 +1203,20 @@ async function installRoutes(page) {
     if (method === 'GET' && path === '/session') return json(route, scenarioSessionResponse(url))
     if (method === 'DELETE' && path === '/session') return json(route, { ok: true })
     if (method === 'GET' && path === '/session/events') return json(route, { events: scenarioEvents() })
+    if (method === 'GET' && path === '/git/diff') return json(route, gitDiffResponse(url))
+    if (method === 'GET' && path === '/usage') return json(route, usageResponse())
+    if (method === 'GET' && path === '/maintenance') return json(route, maintenanceResponse())
+    if (method === 'POST' && path === '/maintenance') {
+      let body = {}
+      try {
+        body = request.postDataJSON()
+      } catch {
+        body = {}
+      }
+      return json(route, maintenanceResponse(body.confirm ? 'run' : 'preview'))
+    }
+    if (method === 'GET' && path === '/extensions/summary') return json(route, extensionsSummaryResponse())
+    if (method === 'POST' && path === '/extensions/dry-run') return json(route, extensionDryRunResponse())
     if (method === 'GET' && path === '/triggers/history') return json(route, triggerHistoryResponse())
     if (method === 'GET' && path === '/workspace/tree') return json(route, workspaceTreeResponse(url))
     if (method === 'GET' && path === '/workspace/file') return json(route, workspaceFileResponse(url))
@@ -1248,6 +1298,127 @@ function releaseRuns() {
     releaseRun('local-runner-smoke', 'Local runner smoke', 'Run the explicit gated local runner Web smoke with redacted local test data.', false, 'pending', ''),
     releaseRun('frontend-ui-smoke', 'Frontend UI smoke', 'Run optional local browser smoke checks for the React UI using redacted fixtures.', false, 'skipped', 'not selected'),
   ]
+}
+
+function gitDiffResponse(url) {
+  const filePath = url.searchParams.get('path')
+  if (filePath) {
+    return {
+      ok: true,
+      path: filePath,
+      source: 'worktree',
+      added: 80,
+      removed: 20,
+      lines: Array.from({ length: 120 }, (_, index) => ({
+        kind: index % 5 === 0 ? 'add' : index % 7 === 0 ? 'remove' : 'context',
+        text: `daily workflow large diff line ${index}`,
+      })),
+    }
+  }
+  return {
+    ok: true,
+    files: Array.from({ length: 18 }, (_, index) => ({
+      file: `frontend/src/large-fixture-${String(index + 1).padStart(2, '0')}.ts`,
+      kind: index % 4 === 0 ? 'added' : 'modified',
+      additions: 30 + index,
+      deletions: index % 3,
+    })),
+  }
+}
+
+function usageResponse() {
+  const usage = {
+    calls: 8,
+    input_tokens: 120000,
+    output_tokens: 18000,
+    cache_read_tokens: 42000,
+    cache_creation_tokens: 9000,
+    cost: 0.42,
+    cache_hit_rate: 0.35,
+    cache_reusable_rate: 0.425,
+  }
+  return {
+    session_cost: 0.12,
+    today_cost: 0.18,
+    month_cost: 0.42,
+    session_usage: { ...usage, calls: 2, cost: 0.12 },
+    today_usage: { ...usage, calls: 4, cost: 0.18 },
+    month_usage: usage,
+    cache_hit_rate: usage.cache_hit_rate,
+    cache_reusable_rate: usage.cache_reusable_rate,
+    cache_read_tokens: usage.cache_read_tokens,
+    cache_creation_tokens: usage.cache_creation_tokens,
+    input_tokens: usage.input_tokens,
+    output_tokens: usage.output_tokens,
+    by_model: { 'deepseek-v4-flash': 0.42 },
+  }
+}
+
+function maintenanceResponse(mode = 'preview') {
+  return {
+    ok: true,
+    mode,
+    requires_confirm: mode === 'preview',
+    summary: {
+      retention_days: 30,
+      cutoff_unix: 1780000000,
+      low_value_event_types: ['agent.tool_result', 'usage', 'context.transform'],
+      old_low_value_events: 12,
+      old_low_importance_memory: 3,
+      old_usage_logs: 9,
+      deleted_events: mode === 'run' ? 12 : 0,
+      deleted_memory: mode === 'run' ? 3 : 0,
+      deleted_usage_logs: mode === 'run' ? 9 : 0,
+      vacuum_requested: false,
+      vacuumed: false,
+      size_before_bytes: 4200000,
+      size_after_bytes: 4200000,
+    },
+  }
+}
+
+function extensionsSummaryResponse() {
+  return {
+    summary: { total: 2, attention: 0, mcp: 1, skills: 1, plugins: 0, commands: 0 },
+    items: [
+      {
+        id: 'mcp:filesystem',
+        type: 'mcp',
+        name: 'filesystem',
+        source: 'stdio',
+        status: 'ready',
+        enabled: true,
+        risk: 'low',
+        health: '已连接。',
+        tool_count: 5,
+        resource_count: 1,
+        actions: ['dry-run', 'toggle'],
+      },
+      {
+        id: 'skill:repo-scan',
+        type: 'skill',
+        name: 'repo-scan',
+        source: 'skills',
+        status: 'ready',
+        enabled: true,
+        risk: 'low',
+        health: '已加载。',
+        actions: ['inspect'],
+      },
+    ],
+  }
+}
+
+function extensionDryRunResponse() {
+  return {
+    ok: true,
+    id: 'mcp:filesystem',
+    status: 'passed',
+    checks: [
+      { name: 'enabled', status: 'passed', message: '当前允许启用。' },
+      { name: 'entry', status: 'passed', message: 'stdio' },
+    ],
+  }
 }
 
 function releaseRun(id, title, description, required, status, summary) {
