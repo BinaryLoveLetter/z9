@@ -88,6 +88,23 @@ type webLocalEnvironmentSummary struct {
 	Missing      []string                  `json:"missing,omitempty"`
 }
 
+type webDeepSeekLongSessionSummary struct {
+	Active           bool     `json:"active"`
+	Status           string   `json:"status"`
+	Summary          string   `json:"summary"`
+	NextAction       string   `json:"next_action"`
+	Provider         string   `json:"provider,omitempty"`
+	Model            string   `json:"model,omitempty"`
+	ContextWindow    int64    `json:"context_window,omitempty"`
+	SessionTokens    int64    `json:"session_tokens,omitempty"`
+	ContextUsedRatio float64  `json:"context_used_ratio,omitempty"`
+	Calls            int64    `json:"calls,omitempty"`
+	InputTokens      int64    `json:"input_tokens,omitempty"`
+	CacheReadTokens  int64    `json:"cache_read_tokens,omitempty"`
+	CacheHitRate     float64  `json:"cache_hit_rate,omitempty"`
+	Recommendations  []string `json:"recommendations"`
+}
+
 type webProcessHealthSummary struct {
 	Status           string `json:"status"`
 	Summary          string `json:"summary"`

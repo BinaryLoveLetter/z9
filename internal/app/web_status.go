@@ -160,6 +160,7 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 		Memories        []webMemoryItem               `json:"memories"`
 		Credentials     webCredentialSummary          `json:"credentials"`
 		LocalEnv        webLocalEnvironmentSummary    `json:"local_environment"`
+		DeepSeekLong    webDeepSeekLongSessionSummary `json:"deepseek_long_session"`
 		ProcessHealth   webProcessHealthSummary       `json:"process_health"`
 		History         webHistorySummary             `json:"history"`
 		Vision          types.VisionCapabilities      `json:"vision"`
@@ -193,6 +194,7 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 		Memories:        s.loadMemoriesForStatus(),
 		Credentials:     webCredentialSummaryFor(s.cfg),
 		LocalEnv:        webLocalEnvironmentSummaryFor(s.effectiveConfig()),
+		DeepSeekLong:    s.deepSeekLongSessionSummary(sessionID, nil),
 		ProcessHealth:   s.processHealthSummary(),
 		History:         webHistorySummary{TestRuns: []webHistoryTestRun{}, Diagnostics: []webHistoryDiagnostic{}, Process: []webProcessHealthPoint{}},
 		Vision:          webVisionCapabilities(s.cfg),
@@ -290,6 +292,7 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 	if sessionID != "" && s.app != nil && s.app.DB != nil {
 		out.SessionStats = s.sessionRuntimeStats(sessionID)
 	}
+	out.DeepSeekLong = s.deepSeekLongSessionSummary(sessionID, out.SessionStats)
 	out.Credentials = webCredentialSummaryFor(s.cfg)
 	if len(out.LSP.Diagnostics) > 0 {
 		s.recordDiagnosticsHistory(out.LSP.Diagnostics)

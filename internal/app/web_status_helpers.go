@@ -591,6 +591,112 @@ func (s *webServer) sessionRuntimeStats(sessionID string) *webSessionRuntimeStat
 	return stats
 }
 
+func (s *webServer) deepSeekLongSessionSummary(sessionID string, stats *webSessionRuntimeStats) webDeepSeekLongSessionSummary {
+	out := webDeepSeekLongSessionSummary{
+		Status:          "inactive",
+		Summary:         "当前默认 Provider 不是 DeepSeek。",
+		NextAction:      "切换到 DeepSeek 后再查看长会话专项建议。",
+		Recommendations: []string{"仅在 DeepSeek 作为当前默认 Provider 时启用专项观察。"},
+	}
+	cfg := s.effectiveConfig()
+	if cfg == nil {
+		out.Summary = "模型配置不可用，无法判断 DeepSeek 长会话状态。"
+		out.NextAction = "先确认本地配置已加载，再刷新健康面板。"
+		return out
+	}
+
+	runtimeSummary := modelRuntimeSummaryForConfig(cfg)
+	providerName := types.ModelProvider(runtimeSummary.Provider)
+	if providerName == "" {
+		providerName = cfg.DefaultProvider
+	}
+	out.Provider = string(providerName)
+	out.Model = runtimeSummary.ModelID
+	if out.Model == "" {
+		out.Model = string(cfg.DefaultModel)
+	}
+	if providerName != types.ProviderDeepSeek && cfg.DefaultProvider != types.ProviderDeepSeek {
+		if out.Provider == "" {
+			out.Provider = string(cfg.DefaultProvider)
+		}
+		return out
+	}
+
+	out.Active = true
+	out.Status = "ok"
+	out.Summary = "DeepSeek 长会话观察已启用。"
+	out.NextAction = "保持 system prompt 和稳定上下文顺序不变，持续观察上下文占用与缓存命中。"
+	out.ContextWindow = deepSeekContextWindow(cfg)
+	if stats != nil {
+		out.SessionTokens = stats.TokensUsed
+	}
+	if out.ContextWindow > 0 && out.SessionTokens > 0 {
+		out.ContextUsedRatio = float64(out.SessionTokens) / float64(out.ContextWindow)
+	}
+
+	if s != nil && s.app != nil && s.app.DB != nil && strings.TrimSpace(sessionID) != "" {
+		sessionUsage, _, _ := s.app.DB.GetUsageSummary(sessionID)
+		out.Calls = sessionUsage.Calls
+		out.InputTokens = sessionUsage.InputTokens
+		out.CacheReadTokens = sessionUsage.CacheReadTokens
+		out.CacheHitRate = sessionUsage.CacheHitRate
+	}
+
+	recommendations := []string{}
+	if out.ContextWindow <= 0 {
+		out.Status = "attention"
+		recommendations = append(recommendations, "未配置 context_window，建议在本地配置中写入 DeepSeek 的真实上下文窗口。")
+	}
+	if out.ContextWindow > 0 && out.ContextUsedRatio >= 0.75 {
+		out.Status = "attention"
+		out.Summary = "DeepSeek 会话上下文占用偏高。"
+		out.NextAction = "先运行 /compact 或减少重复日志、大文件上下文，再继续长任务。"
+		recommendations = append(recommendations, "上下文占用超过 75%，继续长会话前建议压缩或裁剪重复上下文。")
+	}
+	if out.Calls > 0 && out.InputTokens > 0 && out.CacheHitRate < 0.10 {
+		if out.Status == "ok" {
+			out.Status = "attention"
+			out.Summary = "DeepSeek 缓存命中偏低。"
+			out.NextAction = "稳定 system prompt、工具说明和长上下文顺序，避免每轮重排。"
+		}
+		recommendations = append(recommendations, "缓存命中低于 10%，优先保持静态前缀稳定，减少无意义的上下文重排。")
+	}
+	if out.Calls == 0 && strings.TrimSpace(sessionID) != "" {
+		recommendations = append(recommendations, "当前会话还没有 usage 记录；完成一次模型调用后再判断缓存命中。")
+	}
+	if len(recommendations) == 0 {
+		recommendations = append(recommendations, "DeepSeek 长会话状态正常，继续按当前上下文组织方式推进。")
+	}
+	out.Recommendations = recommendations
+	return out
+}
+
+func deepSeekContextWindow(cfg *config.Config) int64 {
+	if cfg == nil {
+		return 0
+	}
+	if pcfg, ok := cfg.Providers[types.ProviderDeepSeek]; ok {
+		if pcfg.ContextWindow > 0 {
+			return pcfg.ContextWindow
+		}
+		if pcfg.Model.ContextWindow > 0 {
+			return pcfg.Model.ContextWindow
+		}
+	}
+	if cfg.DefaultProvider != types.ProviderDeepSeek {
+		return 0
+	}
+	if model, ok := cfg.Providers[cfg.DefaultProvider]; ok {
+		if model.ContextWindow > 0 {
+			return model.ContextWindow
+		}
+		if model.Model.ContextWindow > 0 {
+			return model.Model.ContextWindow
+		}
+	}
+	return 0
+}
+
 func webCredentialSummaryFor(cfg *config.Config) webCredentialSummary {
 	out := webCredentialSummary{Provider: "unknown", Source: "unknown", Message: "凭据状态不可用"}
 	if cfg == nil {

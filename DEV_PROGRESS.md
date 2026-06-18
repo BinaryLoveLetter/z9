@@ -1,5 +1,26 @@
 # Alaric - 开发进度
 
+### 2026-06-19 - DeepSeek 长会话专项优化第一阶段
+
+#### Completed
+- `/api/status` 新增 `deepseek_long_session` 安全摘要，判断当前 DeepSeek 启用状态、模型、上下文窗口、会话 token 占用、调用次数、输入 token、cache read token 和 cache hit rate。
+- DeepSeek 摘要复用既有 session stats 和 `usage_logs` 聚合，不读取原始消息、不暴露 base URL、API key、token、cookie、Bearer value、密码或 private value。
+- 当 DeepSeek 未启用、`context_window` 缺失、上下文占用超过 75%、cache hit rate 低于 10% 或当前会话尚无 usage 记录时，返回明确下一步建议。
+- Web 健康面板新增“DeepSeek 长会话”区块，展示上下文占用、缓存命中、缓存 token、输入 token、模型和上下文窗口。
+- 补充后端测试，覆盖 DeepSeek 长会话摘要、上下文占用、cache hit rate 和非 DeepSeek provider inactive 状态。
+
+#### Current position
+- `P1-2 DeepSeek 长会话专项优化` 第一阶段已完成：Alaric 现在能在健康面板说明 DeepSeek 长会话上下文是否接近上限、缓存是否友好、下一步是否应压缩或稳定上下文前缀。
+- 本轮只做状态可观测和建议，不改 provider 请求格式，不新增外部网络调用，不记录真实凭据。
+- 下一步继续推进 `P2-1 Web 主路径瘦身`，把首屏和 Inspector 进一步收敛到个人 coding loop。
+
+#### Verification
+- `go test -count=1 ./internal/app -run "TestHandleStatusIncludesDeepSeekLongSessionSummary|TestDeepSeekLongSessionSummaryInactiveForOtherProviders"` - PASS。
+- `cd frontend; npm run lint` - PASS。
+
+#### Secret handling
+- DeepSeek 摘要只返回 provider/model 名称和数值指标；测试确认响应体不包含测试 API key，代码也不输出 env/header 真实值。
+
 ### 2026-06-19 - 扩展管理器第一阶段
 
 #### Completed

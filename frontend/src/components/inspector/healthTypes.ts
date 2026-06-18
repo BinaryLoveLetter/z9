@@ -9,6 +9,7 @@ export interface HealthData {
   desktop?: DesktopStatus
   recovery_summary?: RecoverySummary
   local_environment?: LocalEnvironmentSummary
+  deepseek_long_session?: DeepSeekLongSessionSummary
   process_health?: ProcessHealthSummary
   maintenance?: MaintenanceSummary
   diagnostics?: Array<{ file: string; line: number; column: number; severity: string; message: string }>
@@ -35,6 +36,23 @@ export interface LocalEnvironmentSummary {
   tools: Array<{ name: string; required: boolean; found: boolean; message: string }>
   provider_envs: Array<{ provider: string; env_var: string; loaded: boolean; current?: boolean }>
   missing?: string[]
+}
+
+export interface DeepSeekLongSessionSummary {
+  active: boolean
+  status: string
+  summary: string
+  next_action: string
+  provider?: string
+  model?: string
+  context_window?: number
+  session_tokens?: number
+  context_used_ratio?: number
+  calls?: number
+  input_tokens?: number
+  cache_read_tokens?: number
+  cache_hit_rate?: number
+  recommendations: string[]
 }
 
 export interface ProcessHealthSummary {

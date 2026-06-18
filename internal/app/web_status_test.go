@@ -915,6 +915,99 @@ func TestHandleStatusIncludesLocalEnvironmentSummary(t *testing.T) {
 	}
 }
 
+func TestHandleStatusIncludesDeepSeekLongSessionSummary(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("Connect failed: %v", err)
+	}
+	defer func() { _ = database.Close() }()
+
+	session, err := database.CreateSession(nil, "deepseek long session", "deepseek-chat")
+	if err != nil {
+		t.Fatalf("CreateSession failed: %v", err)
+	}
+	session.MessageCount = 8
+	session.PromptTokens = 700
+	session.CompletionTokens = 100
+	if err := database.UpdateSession(session); err != nil {
+		t.Fatalf("UpdateSession failed: %v", err)
+	}
+	if err := database.RecordUsage(session.ID, "deepseek-chat", 100, 10, 20, 0, 0.01); err != nil {
+		t.Fatalf("RecordUsage failed: %v", err)
+	}
+
+	cfg := &config.Config{
+		DefaultProvider: types.ProviderDeepSeek,
+		DefaultModel:    types.ModelID("deepseek-chat"),
+		Providers: map[types.ModelProvider]provider.ProviderConfig{
+			types.ProviderDeepSeek: {
+				APIKey:        "deepseek-secret-for-test",
+				Provider:      types.ProviderDeepSeek,
+				ContextWindow: 1000,
+				Model: types.Model{
+					ID:            types.ModelID("deepseek-chat"),
+					Provider:      types.ProviderDeepSeek,
+					ContextWindow: 1000,
+				},
+			},
+		},
+	}
+	srv := &webServer{app: &App{DB: database, Config: cfg}, cfg: cfg}
+
+	req := httptest.NewRequest(http.MethodGet, "/api/status?session_id="+session.ID, nil)
+	rr := httptest.NewRecorder()
+	srv.handleStatus(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+	if strings.Contains(rr.Body.String(), "deepseek-secret-for-test") {
+		t.Fatalf("status response leaked API key: %s", rr.Body.String())
+	}
+
+	var got struct {
+		DeepSeek webDeepSeekLongSessionSummary `json:"deepseek_long_session"`
+		Stats    *webSessionRuntimeStats       `json:"session_stats"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode status: %v", err)
+	}
+	if !got.DeepSeek.Active || got.DeepSeek.Provider != string(types.ProviderDeepSeek) {
+		t.Fatalf("expected active deepseek summary: %#v", got.DeepSeek)
+	}
+	if got.DeepSeek.ContextWindow != 1000 || got.DeepSeek.SessionTokens != 800 || got.DeepSeek.ContextUsedRatio < 0.79 {
+		t.Fatalf("unexpected context fields: %#v", got.DeepSeek)
+	}
+	if got.DeepSeek.Calls != 1 || got.DeepSeek.InputTokens != 100 || got.DeepSeek.CacheReadTokens != 20 || got.DeepSeek.CacheHitRate != 0.2 {
+		t.Fatalf("unexpected usage fields: %#v", got.DeepSeek)
+	}
+	if got.DeepSeek.Status != "attention" || len(got.DeepSeek.Recommendations) == 0 {
+		t.Fatalf("expected high context recommendation: %#v", got.DeepSeek)
+	}
+	if got.Stats == nil || got.Stats.TokensUsed != 800 {
+		t.Fatalf("session stats should still be populated: %#v", got.Stats)
+	}
+}
+
+func TestDeepSeekLongSessionSummaryInactiveForOtherProviders(t *testing.T) {
+	cfg := &config.Config{
+		DefaultProvider: types.ProviderOpenAI,
+		DefaultModel:    types.ModelID("gpt-4.1"),
+		Providers: map[types.ModelProvider]provider.ProviderConfig{
+			types.ProviderOpenAI: {Provider: types.ProviderOpenAI},
+		},
+	}
+	srv := &webServer{app: &App{Config: cfg}, cfg: cfg}
+
+	got := srv.deepSeekLongSessionSummary("", nil)
+
+	if got.Active || got.Status != "inactive" {
+		t.Fatalf("expected inactive summary: %#v", got)
+	}
+	if got.Provider == string(types.ProviderDeepSeek) {
+		t.Fatalf("inactive summary should preserve current provider: %#v", got)
+	}
+}
+
 func TestHandleStatusIncludesProcessHealthSummary(t *testing.T) {
 	startedAt := time.Now().Add(-2 * time.Hour)
 	srv := &webServer{startedAt: startedAt}

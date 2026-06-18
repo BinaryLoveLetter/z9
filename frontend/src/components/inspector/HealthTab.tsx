@@ -33,6 +33,7 @@ export default function HealthTab() {
   const desktop = data?.desktop
   const recovery = data?.recovery_summary
   const localEnv = data?.local_environment
+  const deepSeekLong = data?.deepseek_long_session
   const processHealth = data?.process_health
   const maintenance = data?.maintenance
   const releaseSummary = useMemo(() => buildReleaseSummary(releaseRuns, t), [releaseRuns, t])
@@ -121,6 +122,43 @@ export default function HealthTab() {
             />
             {localEnv.missing && localEnv.missing.length > 0 && (
               <KeyValue label={t('health.missing')} value={localEnv.missing.join(', ')} valueColor="var(--orange)" />
+            )}
+          </div>
+        </Section>
+      )}
+
+      {deepSeekLong && (
+        <Section title={t('health.deepseekLongSession')} icon={<Activity size={12} />}>
+          <div className="rounded p-2 space-y-2" style={{ background: 'var(--bg3)' }}>
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <div className="font-medium" style={{ color: deepSeekLong.status === 'attention' ? 'var(--orange)' : deepSeekLong.active ? 'var(--text)' : 'var(--text2)' }}>
+                  {deepSeekLong.summary}
+                </div>
+                <div className="mt-0.5" style={{ color: 'var(--text2)', fontSize: 11 }}>{deepSeekLong.next_action}</div>
+              </div>
+              <span className="shrink-0" style={{ color: deepSeekLong.status === 'attention' ? 'var(--orange)' : deepSeekLong.active ? 'var(--green)' : 'var(--text2)', fontSize: 11 }}>
+                {deepSeekLong.status}
+              </span>
+            </div>
+            <div className="grid grid-cols-4 gap-2">
+              <CompactMetric label={t('health.contextUsage')} value={formatPercent(deepSeekLong.context_used_ratio)} />
+              <CompactMetric label={t('health.cacheHit')} value={formatPercent(deepSeekLong.cache_hit_rate)} />
+              <StatCard label={t('health.cacheRead')} value={deepSeekLong.cache_read_tokens || 0} color="var(--green)" />
+              <StatCard label={t('health.inputTokens')} value={deepSeekLong.input_tokens || 0} color="var(--text2)" />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <KeyValue label={t('health.deepseekModel')} value={deepSeekLong.model || deepSeekLong.provider || '—'} />
+              <KeyValue label={t('health.contextWindow')} value={deepSeekLong.context_window ? formatCompactNumber(deepSeekLong.context_window) : '—'} />
+            </div>
+            {deepSeekLong.recommendations?.length > 0 && (
+              <div className="space-y-1">
+                {deepSeekLong.recommendations.slice(0, 3).map((item, index) => (
+                  <div key={`${item}-${index}`} className="rounded px-2 py-1" style={{ background: 'var(--bg)', color: 'var(--text2)', fontSize: 11 }}>
+                    {item}
+                  </div>
+                ))}
+              </div>
             )}
           </div>
         </Section>
@@ -281,6 +319,18 @@ function formatBytes(bytes: number) {
   const mb = bytes / 1024 / 1024
   if (mb < 1024) return `${mb.toFixed(mb >= 10 ? 0 : 1)} MB`
   return `${(mb / 1024).toFixed(1)} GB`
+}
+
+function formatPercent(value?: number) {
+  if (!Number.isFinite(value || 0) || !value || value <= 0) return '0%'
+  return `${Math.round(value * 100)}%`
+}
+
+function formatCompactNumber(value: number) {
+  if (!Number.isFinite(value) || value <= 0) return '0'
+  if (value >= 1000000) return `${(value / 1000000).toFixed(value >= 10000000 ? 0 : 1)}M`
+  if (value >= 1000) return `${(value / 1000).toFixed(value >= 10000 ? 0 : 1)}K`
+  return String(value)
 }
 
 function processTrendSummary(processHealth: ProcessHealthSummary, translate: ReturnType<typeof useTranslation>['t']) {
