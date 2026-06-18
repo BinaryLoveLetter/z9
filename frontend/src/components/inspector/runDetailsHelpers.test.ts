@@ -18,6 +18,7 @@ import {
   formatDuration,
   buildDeliverySummary,
   buildEditLoopSummary,
+  buildRunRecoveryPlan,
   remainingText,
   runContextGroups,
   eventIconKind,
@@ -594,6 +595,54 @@ describe('buildEditLoopSummary', () => {
     )
 
     expect(summary?.checkpoint_id).toBe(clonedSummary?.checkpoint_id)
+  })
+})
+
+describe('buildRunRecoveryPlan', () => {
+  it('returns blocked recovery plan for failed validation', () => {
+    const report: FinalReportData = {
+      status: 'done',
+      validation: {
+        status: 'failed',
+        results: [
+          { id: 'lint', status: 'passed', command: 'npm run lint' },
+          { id: 'test', status: 'failed', command: 'npm test -- CostTab.test.ts' },
+        ],
+      },
+    }
+    const plan = buildRunRecoveryPlan(report, [{ path: 'frontend/src/CostTab.tsx', kind: 'modified' }], undefined, t)
+
+    expect(plan?.status).toBe('blocked')
+    expect(plan?.source_label).toBe('events.recoverySourceValidation')
+    expect(plan?.failed_count).toBe(1)
+    expect(plan?.rerun_command).toBe('npm test -- CostTab.test.ts')
+    expect(plan?.rollback_command).toBe('git restore --worktree -- frontend/src/CostTab.tsx')
+  })
+
+  it('returns review recovery plan when validation is missing', () => {
+    const plan = buildRunRecoveryPlan(
+      { status: 'done', validation: { status: 'not_run' }, next_steps: ['run focused smoke'] },
+      undefined,
+      { status: 'not_run', recommended: [{ command: 'npm run smoke:daily-workflow', status: 'pending' }] },
+      t,
+    )
+
+    expect(plan?.status).toBe('review')
+    expect(plan?.source_label).toBe('events.recoverySourceMissingValidation')
+    expect(plan?.failed_count).toBe(0)
+    expect(plan?.rerun_command).toBe('npm run smoke:daily-workflow')
+    expect(plan?.next_action).toBe('run focused smoke')
+  })
+
+  it('returns null for ready runs', () => {
+    const plan = buildRunRecoveryPlan(
+      { status: 'done', validation: { status: 'passed' } },
+      undefined,
+      { status: 'passed', executed: [{ command: 'npm test', status: 'passed' }] },
+      t,
+    )
+
+    expect(plan).toBeNull()
   })
 })
 

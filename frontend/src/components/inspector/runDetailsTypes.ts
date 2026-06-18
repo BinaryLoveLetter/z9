@@ -92,6 +92,15 @@ export interface EditLoopSummaryData {
   rollback_note?: string
 }
 
+export interface RunRecoveryPlanData {
+  status: string
+  source_label: string
+  failed_count: number
+  rerun_command?: string
+  next_action?: string
+  rollback_command?: string
+}
+
 export interface BlockedReasonGroup {
   id: string
   label: string

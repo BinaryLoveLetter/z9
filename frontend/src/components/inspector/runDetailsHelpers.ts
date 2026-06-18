@@ -7,6 +7,7 @@ import type {
   EvidenceTabId,
   FinalReportData,
   RunDiffSummaryFile,
+  RunRecoveryPlanData,
   RunTimelineItem,
   RunUnifiedDiffFile,
   Translate,
@@ -239,6 +240,33 @@ export function buildEditLoopSummary(
     next_action: nextAction,
     rollback_command: rollbackCommand,
     rollback_note: rollbackCommand ? t('events.editLoopRollbackNote') : '',
+  }
+}
+
+export function buildRunRecoveryPlan(
+  report: FinalReportData | undefined,
+  diffSummary: RunDiffSummaryFile[] | undefined,
+  validationEvidence: { status?: string; next_action?: string; recommended?: Array<{ command?: string; status?: string }>; executed?: Array<{ command?: string; status?: string }> } | undefined,
+  t: Translate,
+): RunRecoveryPlanData | null {
+  if (!report && !validationEvidence) return null
+  const changedFiles = diffSummary && diffSummary.length > 0 ? diffSummary : (report?.changed_files || [])
+  const validationStatus = (report?.validation?.status || validationEvidence?.status || '').trim().toLowerCase()
+  const reportStatus = (report?.status || '').trim().toLowerCase()
+  const failedCount = failedValidationCount(report, validationEvidence)
+  const blocked = reportStatus === 'failed' || reportStatus === 'aborted' || validationStatus === 'failed' || failedCount > 0
+  const needsValidation = validationStatus === 'not_run' || validationStatus === 'skipped'
+  if (!blocked && !needsValidation) return null
+
+  const rerunCommand = pickValidationCommand(report, validationEvidence)
+  const rollbackCommand = changedFiles.length > 0 ? rollbackCommandForFiles(changedFiles) : ''
+  return {
+    status: blocked ? 'blocked' : 'review',
+    source_label: recoverySourceLabel(reportStatus, validationStatus, failedCount, t),
+    failed_count: failedCount,
+    rerun_command: rerunCommand,
+    next_action: validationEvidence?.next_action || report?.next_steps?.[0] || recoveryFallbackNextAction(blocked, needsValidation, t),
+    rollback_command: rollbackCommand,
   }
 }
 
@@ -481,6 +509,29 @@ function pickValidationCommand(
   const reportCommand = reportResults.find((item) => item.command)?.command
   if (reportCommand) return reportCommand
   return validationEvidence?.recommended?.find((item) => item.command)?.command || ''
+}
+
+function failedValidationCount(
+  report: FinalReportData | undefined,
+  validationEvidence: { recommended?: Array<{ status?: string }>; executed?: Array<{ status?: string }> } | undefined,
+) {
+  const reportFailed = (report?.validation?.results || []).filter((item) => item.status === 'failed').length
+  const executedFailed = (validationEvidence?.executed || []).filter((item) => item.status === 'failed').length
+  const recommendedFailed = (validationEvidence?.recommended || []).filter((item) => item.status === 'failed').length
+  return Math.max(reportFailed, executedFailed, recommendedFailed)
+}
+
+function recoverySourceLabel(reportStatus: string, validationStatus: string, failedCount: number, t: Translate) {
+  if (failedCount > 0 || validationStatus === 'failed') return t('events.recoverySourceValidation')
+  if (reportStatus === 'aborted') return t('events.recoverySourceAborted')
+  if (reportStatus === 'failed') return t('events.recoverySourceRun')
+  return t('events.recoverySourceMissingValidation')
+}
+
+function recoveryFallbackNextAction(blocked: boolean, needsValidation: boolean, t: Translate) {
+  if (blocked) return t('events.recoveryNextFixAndRerun')
+  if (needsValidation) return t('events.recoveryNextRunValidation')
+  return t('events.deliveryNextReview')
 }
 
 function rollbackCommandForFiles(files: RunDiffSummaryFile[]) {

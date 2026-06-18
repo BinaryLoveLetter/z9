@@ -1,5 +1,5 @@
 import { memo, useCallback, useMemo, useState } from 'react'
-import { Activity, CheckCircle2, ChevronDown, ChevronRight, Download, RotateCcw, XCircle } from 'lucide-react'
+import { Activity, AlertCircle, CheckCircle2, ChevronDown, ChevronRight, Download, RotateCcw, XCircle } from 'lucide-react'
 import { api } from '../../services/api'
 import { RunCloudManifestSummary } from './RunCloudManifestSummary'
 import { RunDeliverySummary } from './RunDeliverySummary'
@@ -12,10 +12,11 @@ import { RunValidationSummary } from './RunValidationSummary'
 import {
   buildDeliverySummary,
   buildEditLoopSummary,
+  buildRunRecoveryPlan,
   retrySummaryText,
   runContextGroups,
 } from './runDetailsHelpers'
-import type { BlockedReasonGroup, RunDetails, RunDiffSummaryFile, RunTimelineItem, RunUnifiedDiffFile, Translate } from './runDetailsTypes'
+import type { BlockedReasonGroup, RunDetails, RunDiffSummaryFile, RunRecoveryPlanData, RunTimelineItem, RunUnifiedDiffFile, Translate } from './runDetailsTypes'
 
 interface TaskEventChip {
   id: string
@@ -46,6 +47,7 @@ export const RunDetailsCard = memo(function RunDetailsCard({ run, sessionId, t, 
   const contextGroups = useMemo(() => expanded ? runContextGroups(report, t) : EMPTY_CONTEXT_GROUPS, [expanded, report, t])
   const deliverySummary = useMemo(() => expanded ? buildDeliverySummary(report, run.diffSummary, t) : null, [expanded, report, run.diffSummary, t])
   const editLoopSummary = useMemo(() => expanded ? buildEditLoopSummary(report, run.diffSummary, run.validationEvidence, t) : null, [expanded, report, run.diffSummary, run.validationEvidence, t])
+  const recoveryPlan = useMemo(() => expanded ? buildRunRecoveryPlan(report, run.diffSummary, run.validationEvidence, t) : null, [expanded, report, run.diffSummary, run.validationEvidence, t])
   const headerStatus = useMemo(() => ({
     color: statusColor(run.latestStatus),
     label: statusLabel(run.latestStatus, t),
@@ -130,6 +132,7 @@ export const RunDetailsCard = memo(function RunDetailsCard({ run, sessionId, t, 
 
           <RunDeliverySummary summary={deliverySummary} t={t} />
           <RunEditLoopSummary summary={editLoopSummary} t={t} />
+          <RunRecoveryPlan summary={recoveryPlan} t={t} />
           <RunOutcomeOverview
             changedFiles={changedFiles}
             risks={risks}
@@ -174,6 +177,44 @@ export const RunDetailsCard = memo(function RunDetailsCard({ run, sessionId, t, 
           <RunEvidenceTabs timeline={timeline} files={changedFiles} diff={unifiedDiff} t={t} />
         </div>
       )}
+    </div>
+  )
+})
+
+const RunRecoveryPlan = memo(function RunRecoveryPlan({ summary, t }: { summary: RunRecoveryPlanData | null; t: Translate }) {
+  if (!summary) return null
+  const tone = summary.status === 'blocked' ? 'var(--red)' : 'var(--orange)'
+  return (
+    <div className="rounded p-2 space-y-1.5" style={{ background: 'var(--bg)' }}>
+      <div className="flex items-center justify-between gap-2">
+        <span className="flex items-center gap-1.5" style={{ color: 'var(--text)' }}>
+          <AlertCircle size={12} />{t('events.recoveryPlan')}
+        </span>
+        <span className="rounded px-1.5 py-0.5" style={{ background: 'var(--bg2)', color: tone }}>
+          {summary.source_label}
+        </span>
+      </div>
+      <div className="grid grid-cols-2 gap-1.5">
+        <RecoveryPlanRow label={t('events.recoveryFailedCount')} value={String(summary.failed_count)} tone={tone} />
+        {summary.rerun_command && <RecoveryPlanRow label={t('events.recoveryRerun')} value={summary.rerun_command} mono />}
+        {summary.rollback_command && <RecoveryPlanRow label={t('events.recoveryRollback')} value={summary.rollback_command} mono />}
+      </div>
+      {summary.next_action && (
+        <div className="rounded px-1.5 py-1 leading-relaxed" style={{ background: 'var(--bg2)', color: 'var(--text2)' }}>
+          {summary.next_action}
+        </div>
+      )}
+    </div>
+  )
+})
+
+const RecoveryPlanRow = memo(function RecoveryPlanRow({ label, value, tone, mono }: { label: string; value: string; tone?: string; mono?: boolean }) {
+  return (
+    <div className="rounded px-1.5 py-1" style={{ background: 'var(--bg2)' }}>
+      <div style={{ color: 'var(--text2)', fontSize: 10 }}>{label}</div>
+      <div className={mono ? 'font-mono break-words' : 'break-words'} style={{ color: tone || 'var(--text)', fontSize: mono ? 10 : undefined }}>
+        {value}
+      </div>
     </div>
   )
 })

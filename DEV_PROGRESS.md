@@ -1,5 +1,27 @@
 # Alaric - 开发进度
 
+### 2026-06-19 - 长期打磨 4/5 错误恢复体验
+
+#### Completed
+- Run Details 新增“恢复计划”卡片，统一展示失败来源、失败项数量、复跑命令、回滚命令和下一步动作。
+- 新增 `buildRunRecoveryPlan` helper，把 validation failed、run failed、aborted、not_run/skipped validation 归一成可展示的恢复计划。
+- 恢复计划复用现有验证命令优先级和回滚命令生成逻辑，不新增后端接口，也不自动执行命令。
+- 补充 helper 单元测试，覆盖验证失败、缺少验证和 ready run 不显示恢复计划。
+- run-details smoke 增加“恢复计划 / 复跑命令”断言，防止后续 UI 回归。
+
+#### Current position
+- 长期打磨第 4 项已完成：失败后不再只散落显示验证证据和重试策略，Run Details 会明确告诉你失败来自哪里、该复跑什么、必要时如何回滚。
+- 下一步进入第 5 项：测试进一步分层，补变更影响计划和日常/完整门禁说明落地。
+
+#### Verification
+- `cd frontend; npm test -- runDetailsHelpers.test.ts` - PASS，1 个测试文件、86 个用例通过。
+- `cd frontend; npm run lint` - PASS。
+- `cd frontend; npm run build:embed` - PASS。
+- `cd frontend; npm run smoke:run-details` - PASS。
+
+#### Secret handling
+- 本轮只处理本地任务证据、验证命令和文件路径摘要；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-19 - 长期打磨 3/5 真实使用路径压测
 
 #### Completed

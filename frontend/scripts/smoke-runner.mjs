@@ -992,6 +992,8 @@ async function assertRunDetails(page) {
   await expectVisibleText(page, 'Provider 未配置')
   await expectVisibleText(page, '检查并配置：ALARIC_CLOUD_TOKEN')
   await expectVisibleText(page, '验证失败')
+  await expectVisibleText(page, '恢复计划')
+  await expectVisibleText(page, '复跑命令')
   await expectVisibleText(page, '下一步动作')
   await expectVisibleText(page, '变更文件')
   await expectVisibleText(page, '验证建议')
