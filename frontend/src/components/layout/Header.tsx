@@ -56,12 +56,13 @@ function Header() {
         <span className="text-sm font-bold tracking-wide" style={{ color: 'var(--accent)' }}>Alaric</span>
         {!isMobile && (
           <button
-            className="flex items-center gap-1.5 px-2 py-1 rounded text-xs transition-colors"
+            className="flex h-7 items-center gap-1.5 rounded px-2 text-xs transition-colors hover:bg-[var(--bg)]"
             style={{ background: 'var(--bg3)', color: 'var(--text2)' }}
             onClick={() => document.dispatchEvent(new CustomEvent('alaric-open-command-center'))}
+            title={`${t('cmd.placeholder')} (${formatShortcut(shortcuts.commandCenter)})`}
           >
             <Search size={12} />
-            <span>{formatShortcut(shortcuts.commandCenter)}</span>
+            <span className="font-mono text-[10px]">{formatShortcut(shortcuts.commandCenter)}</span>
           </button>
         )}
         {!isMobile && (

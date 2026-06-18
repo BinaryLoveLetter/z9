@@ -1,5 +1,26 @@
 # Alaric - 开发进度
 
+### 2026-06-19 - 下一轮优化 2/7 前端第二阶段瘦身
+
+#### Completed
+- Header 命令中心入口从宽按钮收敛为图标 + 快捷键短按钮，保留 tooltip 中的搜索说明，减少顶部横向信息压力。
+- `SessionTabs` 新增固定“当前任务”信息条：即使只有一个会话，也展示当前会话标题、消息数，并提供“变更 / 验证”两个高频跳转。
+- 多会话场景保留最近 6 个会话 tab，但把当前任务摘要下沉到第二行，避免会话标题、消息数和操作按钮挤在同一横排。
+- 补充中英文文案：当前任务、打开当前变更、打开验证状态。
+
+#### Current position
+- 下一轮第 2 项已完成：顶部和会话区域的信息层级更接近“当前任务 -> 看变更/验证 -> 再切换低频能力”，继续保持个人 coding loop 主路径。
+- 本轮不删除能力、不改后端接口，仅调整前端信息密度和导航层级。
+- 下一步进入第 3 项：Monaco chunk 优化，优先降低构建 warning 噪音和首开资源压力。
+
+#### Verification
+- `cd frontend; npm run lint` - PASS。
+- `cd frontend; npm test -- TaskLauncher settingsStore` - PASS，2 个测试文件、16 个用例通过。
+- `cd frontend; npm run smoke:ui` - PASS。
+
+#### Secret handling
+- 本轮只修改前端 UI 和中文/英文文案；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-19 - 下一轮优化 1/7 整体稳定性复核
 
 #### Completed
