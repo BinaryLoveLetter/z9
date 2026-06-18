@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { AlertTriangle, CheckCircle2, Command, Plug, RefreshCw, ShieldAlert, Sparkles, Wrench } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Command, History, Plug, Power, RefreshCw, RotateCcw, ShieldAlert, Sparkles, Wrench } from 'lucide-react'
 import { api } from '../../services/api'
 import { useTranslation } from '../../i18n'
 import Skeleton from '../common/Skeleton'
@@ -15,7 +15,7 @@ interface ExtensionSummary {
   commands: number
 }
 
-interface ExtensionItem {
+export interface ExtensionItem {
   id: string
   type: Exclude<ExtensionType, 'all'>
   name: string
@@ -50,6 +50,27 @@ interface DryRunResponse {
   checks: DryRunCheck[]
 }
 
+export interface ExtensionHealthEntry {
+  id: string
+  name: string
+  status: string
+  checked_at: number
+  failed: number
+  warnings: number
+}
+
+export interface ExtensionLocalAction {
+  id: string
+  name: string
+  previous_enabled: boolean
+  next_enabled: boolean
+  changed_at: number
+}
+
+const HISTORY_STORAGE_KEY = 'alaric.extensionHealthHistory.v1'
+const ACTION_STORAGE_KEY = 'alaric.extensionLocalActions.v1'
+const MAX_HEALTH_HISTORY = 20
+
 const typeIcons: Record<Exclude<ExtensionType, 'all'>, typeof Plug> = {
   mcp: Plug,
   skill: Sparkles,
@@ -63,6 +84,8 @@ export default function ExtensionManagerTab() {
   const [loading, setLoading] = useState(false)
   const [filter, setFilter] = useState<ExtensionType>('all')
   const [dryRuns, setDryRuns] = useState<Record<string, DryRunResponse>>({})
+  const [history, setHistory] = useState<ExtensionHealthEntry[]>(() => readExtensionHealthHistory())
+  const [localActions, setLocalActions] = useState<ExtensionLocalAction[]>(() => readExtensionLocalActions())
 
   const load = useCallback(() => {
     setLoading(true)
@@ -81,6 +104,36 @@ export default function ExtensionManagerTab() {
     const list = data?.items || []
     return filter === 'all' ? list : list.filter((item) => item.type === filter)
   }, [data?.items, filter])
+
+  const recordHealth = useCallback((item: ExtensionItem, result: DryRunResponse) => {
+    setHistory((prev) => {
+      const next = appendExtensionHealthEntry(prev, item, result)
+      writeJSONStorage(HISTORY_STORAGE_KEY, next)
+      return next
+    })
+  }, [])
+
+  const recordAction = useCallback((action: ExtensionLocalAction) => {
+    setLocalActions((prev) => {
+      const next = appendExtensionLocalAction(prev, action)
+      writeJSONStorage(ACTION_STORAGE_KEY, next)
+      return next
+    })
+  }, [])
+
+  const toggleMCP = useCallback(async (item: ExtensionItem, enabled: boolean) => {
+    const name = mcpNameFromExtensionId(item.id)
+    if (!name) return
+    await api.post('/mcp/toggle', { name, enabled })
+    recordAction({
+      id: item.id,
+      name: item.name,
+      previous_enabled: item.enabled,
+      next_enabled: enabled,
+      changed_at: Date.now(),
+    })
+    load()
+  }, [load, recordAction])
 
   return (
     <div className="flex h-full flex-col">
@@ -125,10 +178,15 @@ export default function ExtensionManagerTab() {
             key={item.id}
             item={item}
             dryRun={dryRuns[item.id]}
+            history={history.filter((entry) => entry.id === item.id).slice(0, 3)}
+            lastAction={localActions.find((entry) => entry.id === item.id)}
             onDryRun={async () => {
               const result = await api.post<DryRunResponse>('/extensions/dry-run', { id: item.id })
               setDryRuns((prev) => ({ ...prev, [item.id]: result }))
+              recordHealth(item, result)
             }}
+            onToggle={(enabled) => toggleMCP(item, enabled)}
+            onRollback={(enabled) => toggleMCP(item, enabled)}
           />
         ))}
       </div>
@@ -157,9 +215,26 @@ function Metric({ label, value, color }: { label: string; value: number; color: 
   )
 }
 
-function ExtensionRow({ item, dryRun, onDryRun }: { item: ExtensionItem; dryRun?: DryRunResponse; onDryRun: () => Promise<void> }) {
+function ExtensionRow({
+  item,
+  dryRun,
+  history,
+  lastAction,
+  onDryRun,
+  onToggle,
+  onRollback,
+}: {
+  item: ExtensionItem
+  dryRun?: DryRunResponse
+  history: ExtensionHealthEntry[]
+  lastAction?: ExtensionLocalAction
+  onDryRun: () => Promise<void>
+  onToggle: (enabled: boolean) => Promise<void>
+  onRollback: (enabled: boolean) => Promise<void>
+}) {
   const { t } = useTranslation()
   const [running, setRunning] = useState(false)
+  const [toggling, setToggling] = useState(false)
   const Icon = typeIcons[item.type] || Wrench
   const attention = item.status === 'attention' || item.risk === 'high'
   const runDryRun = async () => {
@@ -168,6 +243,23 @@ function ExtensionRow({ item, dryRun, onDryRun }: { item: ExtensionItem; dryRun?
       await onDryRun()
     } finally {
       setRunning(false)
+    }
+  }
+  const runToggle = async (enabled: boolean) => {
+    setToggling(true)
+    try {
+      await onToggle(enabled)
+    } finally {
+      setToggling(false)
+    }
+  }
+  const runRollback = async () => {
+    if (!lastAction) return
+    setToggling(true)
+    try {
+      await onRollback(lastAction.previous_enabled)
+    } finally {
+      setToggling(false)
     }
   }
   return (
@@ -203,19 +295,33 @@ function ExtensionRow({ item, dryRun, onDryRun }: { item: ExtensionItem; dryRun?
 
       {item.actions && item.actions.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-1">
-          {item.actions.map((action) => action === 'dry-run' ? (
-            <button
+          {item.actions.map((action) => (
+            <ActionButton
               key={action}
-              onClick={() => { void runDryRun() }}
-              className="rounded border px-1.5 py-0.5 transition-colors hover:bg-[var(--bg)]"
-              style={{ borderColor: 'var(--border)', color: 'var(--text)', fontSize: 10 }}
-            >
-              {running ? t('extensions.running') : actionLabel(action, t)}
-            </button>
-          ) : (
-            <span key={action} className="rounded border px-1.5 py-0.5" style={{ borderColor: 'var(--border)', color: 'var(--text2)', fontSize: 10 }}>
-              {actionLabel(action, t)}
-            </span>
+              action={action}
+              item={item}
+              running={running}
+              toggling={toggling}
+              runDryRun={runDryRun}
+              runToggle={runToggle}
+              t={t}
+            />
+          ))}
+        </div>
+      )}
+
+      {history.length > 0 && (
+        <div className="mt-2 rounded p-1.5" style={{ background: 'var(--bg)' }}>
+          <div className="mb-1 flex items-center gap-1" style={{ color: 'var(--text2)', fontSize: 10 }}>
+            <History size={10} />
+            {t('extensions.healthHistory')}
+          </div>
+          {history.map((entry) => (
+            <div key={`${entry.id}:${entry.checked_at}`} className="flex items-center justify-between gap-2" style={{ color: 'var(--text2)', fontSize: 10 }}>
+              <span className="font-mono" style={{ color: statusColor(entry.status) }}>{entry.status}</span>
+              <span className="truncate">{entry.failed} failed / {entry.warnings} warnings</span>
+              <span>{formatRelativeTime(entry.checked_at)}</span>
+            </div>
           ))}
         </div>
       )}
@@ -234,6 +340,24 @@ function ExtensionRow({ item, dryRun, onDryRun }: { item: ExtensionItem; dryRun?
               {check.message && <span className="truncate">{check.message}</span>}
             </div>
           ))}
+        </div>
+      )}
+
+      {lastAction && (
+        <div className="mt-2 flex items-center justify-between gap-2 rounded p-1.5" style={{ background: 'var(--bg)', color: 'var(--text2)', fontSize: 10 }}>
+          <span className="truncate">
+            {t('extensions.lastLocalChange')}: {lastAction.previous_enabled ? t('extensions.enabled') : t('extensions.disabled')} → {lastAction.next_enabled ? t('extensions.enabled') : t('extensions.disabled')}
+          </span>
+          <button
+            type="button"
+            onClick={() => { void runRollback() }}
+            disabled={toggling}
+            className="shrink-0 rounded border px-1.5 py-0.5 transition-colors hover:bg-[var(--bg2)] disabled:opacity-50"
+            style={{ borderColor: 'var(--border)', color: 'var(--accent)' }}
+          >
+            <RotateCcw size={10} className="inline mr-1" />
+            {t('extensions.rollback')}
+          </button>
         </div>
       )}
     </div>
@@ -279,5 +403,120 @@ function actionLabel(action: string, translate: ReturnType<typeof useTranslation
     case 'remove': return translate('extensions.actionRemove')
     case 'inspect': return translate('extensions.actionInspect')
     default: return action
+  }
+}
+
+function ActionButton({
+  action,
+  item,
+  running,
+  toggling,
+  runDryRun,
+  runToggle,
+  t,
+}: {
+  action: string
+  item: ExtensionItem
+  running: boolean
+  toggling: boolean
+  runDryRun: () => Promise<void>
+  runToggle: (enabled: boolean) => Promise<void>
+  t: ReturnType<typeof useTranslation>['t']
+}) {
+  if (action === 'dry-run') {
+    return (
+      <button
+        key={action}
+        onClick={() => { void runDryRun() }}
+        className="rounded border px-1.5 py-0.5 transition-colors hover:bg-[var(--bg)]"
+        style={{ borderColor: 'var(--border)', color: 'var(--text)', fontSize: 10 }}
+      >
+        {running ? t('extensions.running') : actionLabel(action, t)}
+      </button>
+    )
+  }
+  if (action === 'toggle' && item.type === 'mcp') {
+    const nextEnabled = !item.enabled
+    return (
+      <button
+        key={action}
+        onClick={() => { void runToggle(nextEnabled) }}
+        disabled={toggling}
+        className="rounded border px-1.5 py-0.5 transition-colors hover:bg-[var(--bg)] disabled:opacity-50"
+        style={{ borderColor: 'var(--border)', color: item.enabled ? 'var(--orange)' : 'var(--green)', fontSize: 10 }}
+      >
+        <Power size={10} className="inline mr-1" />
+        {toggling ? t('extensions.running') : item.enabled ? t('extensions.actionDisable') : t('extensions.actionEnable')}
+      </button>
+    )
+  }
+  return (
+    <span key={action} className="rounded border px-1.5 py-0.5" style={{ borderColor: 'var(--border)', color: 'var(--text2)', fontSize: 10 }}>
+      {actionLabel(action, t)}
+    </span>
+  )
+}
+
+export function appendExtensionHealthEntry(history: ExtensionHealthEntry[], item: ExtensionItem, result: DryRunResponse): ExtensionHealthEntry[] {
+  const failed = result.checks.filter((check) => check.status === 'failed').length
+  const warnings = result.checks.filter((check) => check.status === 'warning').length
+  const entry: ExtensionHealthEntry = {
+    id: item.id,
+    name: item.name,
+    status: result.status,
+    checked_at: Date.now(),
+    failed,
+    warnings,
+  }
+  return [entry, ...history].slice(0, MAX_HEALTH_HISTORY)
+}
+
+export function appendExtensionLocalAction(actions: ExtensionLocalAction[], action: ExtensionLocalAction): ExtensionLocalAction[] {
+  return [action, ...actions.filter((item) => item.id !== action.id)].slice(0, 20)
+}
+
+export function mcpNameFromExtensionId(id: string) {
+  return id.startsWith('mcp:') ? id.slice(4) : ''
+}
+
+function statusColor(status: string) {
+  if (status === 'failed') return 'var(--red)'
+  if (status === 'warning') return 'var(--orange)'
+  return 'var(--green)'
+}
+
+function formatRelativeTime(timestamp: number) {
+  const ageMs = Date.now() - timestamp
+  if (ageMs < 60_000) return 'now'
+  if (ageMs < 3_600_000) return `${Math.floor(ageMs / 60_000)}m`
+  if (ageMs < 86_400_000) return `${Math.floor(ageMs / 3_600_000)}h`
+  return `${Math.floor(ageMs / 86_400_000)}d`
+}
+
+function readExtensionHealthHistory(): ExtensionHealthEntry[] {
+  return readJSONStorage<ExtensionHealthEntry[]>(HISTORY_STORAGE_KEY, [])
+}
+
+function readExtensionLocalActions(): ExtensionLocalAction[] {
+  return readJSONStorage<ExtensionLocalAction[]>(ACTION_STORAGE_KEY, [])
+}
+
+function readJSONStorage<T>(key: string, fallback: T): T {
+  if (typeof window === 'undefined') return fallback
+  try {
+    const raw = window.localStorage.getItem(key)
+    if (!raw) return fallback
+    return JSON.parse(raw) as T
+  } catch {
+    return fallback
+  }
+}
+
+function writeJSONStorage(key: string, value: unknown) {
+  if (typeof window === 'undefined') return
+  try {
+    window.localStorage.setItem(key, JSON.stringify(value))
+  } catch {
+    // Local health history is a UI convenience; storage failures should not block extension management.
   }
 }

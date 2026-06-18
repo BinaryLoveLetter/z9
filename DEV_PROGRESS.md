@@ -1,5 +1,27 @@
 # Alaric - 开发进度
 
+### 2026-06-19 - 下一轮优化 6/7 扩展管理器第二阶段
+
+#### Completed
+- 扩展管理器新增本地健康历史：每次 dry-run 会记录最近结果、失败数和 warning 数，保存在浏览器本地 `localStorage`，不写入仓库或远端。
+- MCP 扩展的“启停”从静态标签升级为真实本地操作，复用已有 `/api/mcp/toggle`，执行后刷新扩展清单。
+- 启停 MCP 后记录本地变更前后状态，并在行内提供“回滚”按钮，可恢复到上一次启停前的 enabled 状态。
+- 保持安全边界：只对 MCP 暴露启停按钮；remove 仍保持非执行标签，避免误删配置。
+- 补充 helper 测试，覆盖 MCP id 解析、dry-run 健康历史记录、同一扩展本地操作回滚记录去重。
+
+#### Current position
+- 下一轮第 6 项已完成：扩展管理器从只读清单升级为可做本地 MCP 启停、健康回看和回滚的日常维护入口。
+- 本轮不自动启停任何扩展、不删除配置、不触发外部账号写操作；只有用户点击按钮时才会调用本地 MCP toggle 接口。
+- 下一步进入第 7 项：测试提速继续压缩，完善日常/完整门禁分层。
+
+#### Verification
+- `cd frontend; npm run lint` - PASS。
+- `cd frontend; npm test -- ExtensionManagerTab.test.ts` - PASS，1 个测试文件、3 个用例通过。
+- `cd frontend; npm run build:embed` - PASS。
+
+#### Secret handling
+- 扩展清单和 dry-run 仍只显示环境变量名称，不显示真实值；本地健康历史只记录状态、扩展名称和计数，未记录 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-19 - 下一轮优化 5/7 DeepSeek Cost 面板细化
 
 #### Completed
