@@ -1,5 +1,33 @@
 # Alaric - 开发进度
 
+### 2026-06-19 - 编辑闭环强化第一阶段
+
+#### Completed
+- 新增 Run Details 的 `编辑闭环` 摘要块，把本轮改动文件、验证状态、优先验证命令、下一步动作和回滚提示集中展示，减少复盘时在多个区块间来回查找。
+- 新增 `buildEditLoopSummary`，复用现有 `run.report`、`diff_summary` 和 `validation_evidence` 数据推导摘要，不新增后端表或接口。
+- 新增 `RunEditLoopSummary` 前端组件，并接入 `RunDetailsCard`，位置放在交付摘要之后、本轮结论之前。
+- 补充中英文 i18n 文案，包含改动、验证、下一步、回滚和新增文件复核提示。
+- 加固 `smoke-runner.mjs` 中 Run Details 相关按钮选择器，避免同名“事件”入口触发 Playwright strict mode 误报，并把 `编辑闭环` 纳入 smoke 断言。
+- 为编辑闭环摘要补充单元测试，覆盖通过验证、失败验证命令优先级、validation evidence fallback 和回滚命令生成。
+
+#### Current position
+- `P0-1 编辑闭环强化` 第一阶段已完成：用户不看 Git CLI 也能在 Run Details 中看到改动、验证、下一步和可复制的跟踪文件回滚命令。
+- 本轮刻意不新增持久化 checkpoint 表；先用已有事件证据完成 UI 层复盘闭环，降低改动风险。
+- 下一步建议：进入第二阶段，评估后端是否需要记录稳定 change checkpoint id，并把 Changes 面板与 Run Details 的当前任务证据互相跳转。
+
+#### Verification
+- `cd frontend; npm test -- runDetailsHelpers.test.ts` - PASS，1 个测试文件、82 个用例通过。
+- `cd frontend; npm run lint` - PASS。
+- `cd frontend; npm run build` - PASS，仍有既有 Monaco chunk size warning。
+- `cd frontend; npm run smoke:run-details` - PASS。
+- `cd frontend; npm test` - PASS，25 个测试文件、337 个用例通过。
+- `cd frontend; npm run smoke:ui` - PASS。
+- `cd frontend; npm run build:embed` - PASS，仍有既有 Monaco chunk size warning，并同步前端构建产物到忽略的 `internal/app/dist`。
+- `cd frontend; npm run smoke:interaction-performance` - PASS；本轮数据：桌面 `open-run-details=242ms`，窄屏 `open-run-details=1066ms`。
+
+#### Secret handling
+- 本轮只修改前端 Run Details 展示、i18n、smoke 断言和进度记录；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-19 - GitHub 同类项目差距对标
 
 #### Completed

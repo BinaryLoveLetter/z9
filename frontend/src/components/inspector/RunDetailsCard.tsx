@@ -3,6 +3,7 @@ import { Activity, CheckCircle2, ChevronDown, ChevronRight, Download, RotateCcw,
 import { api } from '../../services/api'
 import { RunCloudManifestSummary } from './RunCloudManifestSummary'
 import { RunDeliverySummary } from './RunDeliverySummary'
+import { RunEditLoopSummary } from './RunEditLoopSummary'
 import { RunEvidenceTabs } from './RunEvidenceTabs'
 import { RunOutcomeOverview } from './RunOutcomeOverview'
 import { RunRetryPolicySummary } from './RunRetryPolicySummary'
@@ -10,6 +11,7 @@ import { RunValidationEvidence } from './RunValidationEvidence'
 import { RunValidationSummary } from './RunValidationSummary'
 import {
   buildDeliverySummary,
+  buildEditLoopSummary,
   retrySummaryText,
   runContextGroups,
 } from './runDetailsHelpers'
@@ -43,6 +45,7 @@ export const RunDetailsCard = memo(function RunDetailsCard({ run, sessionId, t, 
   const canExport = Boolean(sessionId && run.runId)
   const contextGroups = useMemo(() => expanded ? runContextGroups(report, t) : EMPTY_CONTEXT_GROUPS, [expanded, report, t])
   const deliverySummary = useMemo(() => expanded ? buildDeliverySummary(report, run.diffSummary, t) : null, [expanded, report, run.diffSummary, t])
+  const editLoopSummary = useMemo(() => expanded ? buildEditLoopSummary(report, run.diffSummary, run.validationEvidence, t) : null, [expanded, report, run.diffSummary, run.validationEvidence, t])
   const headerStatus = useMemo(() => ({
     color: statusColor(run.latestStatus),
     label: statusLabel(run.latestStatus, t),
@@ -126,6 +129,7 @@ export const RunDetailsCard = memo(function RunDetailsCard({ run, sessionId, t, 
           </div>
 
           <RunDeliverySummary summary={deliverySummary} t={t} />
+          <RunEditLoopSummary summary={editLoopSummary} t={t} />
           <RunOutcomeOverview
             changedFiles={changedFiles}
             risks={risks}

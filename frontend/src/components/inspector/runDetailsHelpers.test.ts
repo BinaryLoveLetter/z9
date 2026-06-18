@@ -17,6 +17,7 @@ import {
   computeDurationSteps,
   formatDuration,
   buildDeliverySummary,
+  buildEditLoopSummary,
   remainingText,
   runContextGroups,
   eventIconKind,
@@ -505,6 +506,71 @@ describe('buildDeliverySummary', () => {
     const report: FinalReportData = { status: 'done', validation: { status: 'passed' } }
     const summary = buildDeliverySummary(report, [{ path: 'a.go', kind: 'modified' }], t)
     expect(summary?.diff_files).toBe(1)
+  })
+})
+
+describe('buildEditLoopSummary', () => {
+  it('returns null when no run evidence exists', () => {
+    expect(buildEditLoopSummary(undefined, undefined, undefined, t)).toBeNull()
+  })
+
+  it('summarizes changed files, passed validation, next action, and rollback command', () => {
+    const report: FinalReportData = {
+      status: 'done',
+      validation: {
+        status: 'passed',
+        results: [{ id: 'unit', title: 'Unit tests', status: 'passed', command: 'npm test' }],
+      },
+      next_steps: ['review and commit'],
+    }
+    const summary = buildEditLoopSummary(report, [
+      { path: 'frontend/src/App.tsx', kind: 'modified' },
+      { path: 'docs/With Space.md', kind: 'modified' },
+    ], undefined, t)
+
+    expect(summary?.status).toBe('ready')
+    expect(summary?.changed_file_count).toBe(2)
+    expect(summary?.changed_file_preview).toEqual(['frontend/src/App.tsx', 'docs/With Space.md'])
+    expect(summary?.validation_label).toBe('status.passed')
+    expect(summary?.validation_command).toBe('npm test')
+    expect(summary?.next_action).toBe('review and commit')
+    expect(summary?.rollback_command).toBe("git restore --worktree -- frontend/src/App.tsx 'docs/With Space.md'")
+    expect(summary?.rollback_note).toBe('events.editLoopRollbackNote')
+  })
+
+  it('prioritizes failed validation command and marks the loop blocked', () => {
+    const report: FinalReportData = {
+      status: 'done',
+      validation: {
+        status: 'failed',
+        results: [
+          { id: 'lint', status: 'passed', command: 'npm run lint' },
+          { id: 'test', status: 'failed', command: 'npm test' },
+        ],
+      },
+    }
+    const summary = buildEditLoopSummary(report, [{ path: 'a.ts', kind: 'modified' }], undefined, t)
+
+    expect(summary?.status).toBe('blocked')
+    expect(summary?.validation_command).toBe('npm test')
+    expect(summary?.next_action).toBe('events.deliveryNextValidationFailed')
+  })
+
+  it('uses validation evidence when report validation is missing', () => {
+    const summary = buildEditLoopSummary(
+      { status: 'done', changed_files: [{ path: 'a.go', kind: 'modified' }] },
+      undefined,
+      {
+        status: 'passed',
+        next_action: 'ship it',
+        executed: [{ status: 'passed', command: 'go test ./...' }],
+      },
+      t,
+    )
+
+    expect(summary?.status).toBe('ready')
+    expect(summary?.validation_command).toBe('go test ./...')
+    expect(summary?.next_action).toBe('ship it')
   })
 })
 

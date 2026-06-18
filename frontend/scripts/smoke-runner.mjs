@@ -974,11 +974,13 @@ async function assertLazyLoadingPaths(page) {
 async function assertRunDetails(page) {
   step('open events panel')
   const started = performance.now()
-  await page.getByRole('button', { name: '工具' }).click({ timeout: 10000 })
-  await page.getByRole('button', { name: '事件' }).click({ timeout: 10000 })
+  await clickVisibleButton(page, '工具')
+  await clickVisibleButton(page, '事件')
 
   step('assert run details text')
   await expectVisibleText(page, '交付摘要')
+  await expectVisibleText(page, '编辑闭环')
+  await expectVisibleText(page, 'git restore --worktree')
   await expectVisibleText(page, '本轮结论')
   await expectVisibleText(page, '错误提示')
   await expectVisibleText(page, 'Provider 未配置')
@@ -1033,11 +1035,12 @@ async function assertRetryPolicyDetails(page) {
 
 async function assertTaskLifecycle(page) {
   step('open events panel')
-  await page.getByRole('button', { name: '工具' }).click({ timeout: 10000 })
-  await page.getByRole('button', { name: '事件' }).click({ timeout: 10000 })
+  await clickVisibleButton(page, '工具')
+  await clickVisibleButton(page, '事件')
 
   step('assert task lifecycle run details')
   await expectVisibleText(page, '任务已完成，所有验证通过')
+  await expectVisibleText(page, '编辑闭环')
   await expectVisibleText(page, '本轮结论')
 
   step('assert remaining risks and next steps')
@@ -1055,8 +1058,8 @@ async function assertReportUnderstandability(page) {
   await expectVisibleText(page, '任务已完成，未运行自动验证。')
 
   step('open events panel')
-  await page.getByRole('button', { name: '工具' }).click({ timeout: 10000 })
-  await page.getByRole('button', { name: '事件' }).click({ timeout: 10000 })
+  await clickVisibleButton(page, '工具')
+  await clickVisibleButton(page, '事件')
 
   step('assert run details shows 未验证 not raw not_run')
   await expectVisibleText(page, '未验证')

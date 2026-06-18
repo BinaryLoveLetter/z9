@@ -3,6 +3,7 @@ import { asRecord, type SessionEvent } from './runDetailsData'
 import type {
   BlockedReasonGroup,
   DeliverySummaryData,
+  EditLoopSummaryData,
   EvidenceTabId,
   FinalReportData,
   RunDiffSummaryFile,
@@ -210,6 +211,34 @@ export function buildDeliverySummary(report: FinalReportData | undefined, diffSu
   return summary
 }
 
+export function buildEditLoopSummary(
+  report: FinalReportData | undefined,
+  diffSummary: RunDiffSummaryFile[] | undefined,
+  validationEvidence: { status?: string; next_action?: string; recommended?: Array<{ command?: string; status?: string }>; executed?: Array<{ command?: string; status?: string }> } | undefined,
+  t: Translate,
+): EditLoopSummaryData | null {
+  if (!report && (!diffSummary || diffSummary.length === 0) && !validationEvidence) return null
+
+  const changedFiles = diffSummary && diffSummary.length > 0 ? diffSummary : (report?.changed_files || [])
+  const validationStatus = report?.validation?.status || validationEvidence?.status || ''
+  const nextAction = validationEvidence?.next_action || report?.next_steps?.[0] || editLoopFallbackNextAction(report?.status, validationStatus, changedFiles.length, t)
+  const validationCommand = pickValidationCommand(report, validationEvidence)
+  const rollbackCommand = changedFiles.length > 0 ? rollbackCommandForFiles(changedFiles) : ''
+  const status = editLoopStatus(report?.status, validationStatus, changedFiles.length)
+
+  return {
+    status,
+    changed_file_count: changedFiles.length,
+    changed_file_preview: changedFiles.map((file) => file.path || file.summary || '').filter(Boolean).slice(0, 3),
+    validation_status: validationStatus,
+    validation_label: validationStatus ? validationLabel(validationStatus, t) : '',
+    validation_command: validationCommand,
+    next_action: nextAction,
+    rollback_command: rollbackCommand,
+    rollback_note: rollbackCommand ? t('events.editLoopRollbackNote') : '',
+  }
+}
+
 export function deliveryStatusLabel(status: string | undefined, t: Translate) {
   switch (status) {
     case 'ready': return t('events.deliveryReady')
@@ -415,6 +444,52 @@ function deliveryNextAction(reportStatus: string | undefined, validationStatus: 
   if (validation === 'not_run' || validation === 'skipped') return t('events.deliveryNextValidationMissing')
   if (report && report !== 'done') return t('events.deliveryNextRerun')
   return t('events.deliveryNextReview')
+}
+
+function editLoopStatus(reportStatus: string | undefined, validationStatus: string | undefined, changedFileCount: number) {
+  const report = (reportStatus || '').trim().toLowerCase()
+  const validation = (validationStatus || '').trim().toLowerCase()
+  if (report === 'failed' || report === 'aborted' || validation === 'failed') return 'blocked'
+  if (changedFileCount > 0 && validation === 'passed') return 'ready'
+  return 'review'
+}
+
+function editLoopFallbackNextAction(reportStatus: string | undefined, validationStatus: string | undefined, changedFileCount: number, t: Translate) {
+  const report = (reportStatus || '').trim().toLowerCase()
+  const validation = (validationStatus || '').trim().toLowerCase()
+  if (validation === 'failed') return t('events.deliveryNextValidationFailed')
+  if (validation === 'not_run' || validation === 'skipped') return t('events.deliveryNextValidationMissing')
+  if (report && report !== 'done') return t('events.deliveryNextRerun')
+  if (changedFileCount > 0) return t('events.editLoopNextReviewChanges')
+  return t('events.deliveryNextReview')
+}
+
+function pickValidationCommand(
+  report: FinalReportData | undefined,
+  validationEvidence: { recommended?: Array<{ command?: string; status?: string }>; executed?: Array<{ command?: string; status?: string }> } | undefined,
+) {
+  const reportResults = report?.validation?.results || []
+  const failedReportCommand = reportResults.find((item) => item.status === 'failed' && item.command)?.command
+  if (failedReportCommand) return failedReportCommand
+  const failedExecutedCommand = validationEvidence?.executed?.find((item) => item.status === 'failed' && item.command)?.command
+  if (failedExecutedCommand) return failedExecutedCommand
+  const executedCommand = validationEvidence?.executed?.find((item) => item.command)?.command
+  if (executedCommand) return executedCommand
+  const reportCommand = reportResults.find((item) => item.command)?.command
+  if (reportCommand) return reportCommand
+  return validationEvidence?.recommended?.find((item) => item.command)?.command || ''
+}
+
+function rollbackCommandForFiles(files: RunDiffSummaryFile[]) {
+  const paths = files.map((file) => file.path || '').filter(Boolean).slice(0, 4)
+  if (paths.length === 0) return ''
+  const suffix = files.length > paths.length ? ' ...' : ''
+  return `git restore --worktree -- ${paths.map(quoteShellArg).join(' ')}${suffix}`
+}
+
+function quoteShellArg(value: string) {
+  if (/^[A-Za-z0-9._/\\:-]+$/.test(value)) return value
+  return `'${value.replace(/'/g, "''")}'`
 }
 
 export interface DurationStep {
