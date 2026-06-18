@@ -101,7 +101,7 @@ export function groupSessionsByDate(sessions: Session[], t: (key: TranslationKey
     .map(([key, items]) => ({ label: t(labelMap[key]), key, sessions: items }))
 }
 
-function LeftTree() {
+function LeftTree({ compact = false }: { compact?: boolean }) {
   const { t } = useTranslation()
   const sidebarTab = useSettingsStore((s) => s.sidebarTab)
   const setSidebarTab = useSettingsStore((s) => s.setSidebarTab)
@@ -115,8 +115,10 @@ function LeftTree() {
   const setCurrentSession = useSessionStore((s) => s.setCurrentSession)
   const [search, setSearch] = useState('')
   const [showArchived, setShowArchived] = useState(false)
+  const [compactExpanded, setCompactExpanded] = useState(false)
   const [archivedIds, setArchivedIds] = useState<string[]>(() => readJSONArray<string>('alaric-archived'))
   const [collapsedGroups, setCollapsedGroups] = useState<Set<string>>(new Set())
+  const railOnly = compact && !compactExpanded
 
   useEffect(() => {
     api.get<SessionResponse[]>('/sessions')
@@ -151,6 +153,7 @@ function LeftTree() {
   const activeSectionConfig = useMemo(() => SECTIONS.find((section) => section.id === activeSection) ?? SECTIONS[0], [activeSection])
 
   const openSection = useCallback((sectionId: SectionId) => {
+    if (compact) setCompactExpanded(true)
     if (sectionId === 'sessions') {
       setSidebarTab('sessions')
       return
@@ -160,16 +163,19 @@ function LeftTree() {
     if (next) {
       setSidebarTab(next.id)
     }
-  }, [setSidebarTab, sidebarTab])
+  }, [compact, setSidebarTab, sidebarTab])
+
+  const startNewSession = useCallback(() => {
+    document.dispatchEvent(new CustomEvent('alaric-new-session'))
+    useChatStore.getState().clearMessages()
+    if (compact) setCompactExpanded(false)
+  }, [compact])
 
   const renderSessions = () => (
     <>
       <div className="p-2 border-b" style={{ borderColor: 'var(--border)' }}>
         <button
-          onClick={() => {
-            document.dispatchEvent(new CustomEvent('alaric-new-session'))
-            useChatStore.getState().clearMessages()
-          }}
+          onClick={startNewSession}
           className="ui-focus-ring w-full flex min-h-9 items-center gap-2 rounded-md px-2 py-1.5 transition-colors hover:bg-[var(--bg3)]"
           style={{ color: 'var(--text)' }}
         >
@@ -285,15 +291,15 @@ function LeftTree() {
 
   return (
     <aside
-      className={`${isMobile ? `mobile-panel left ${mobileSidebarOpen ? 'open' : ''}` : 'w-[252px]'} shrink-0 border-r flex overflow-hidden text-xs`}
+      className={`${isMobile ? `mobile-panel left ${mobileSidebarOpen ? 'open' : ''}` : railOnly ? 'w-11' : 'w-[252px]'} shrink-0 border-r flex overflow-hidden text-xs`}
       style={{
         background: 'var(--bg2)',
         borderColor: 'var(--border)',
-        width: isMobile ? '300px' : undefined,
-        maxWidth: isMobile ? '300px' : undefined,
+        width: isMobile ? '300px' : railOnly ? '44px' : undefined,
+        maxWidth: isMobile ? '300px' : railOnly ? '44px' : undefined,
       }}
     >
-      <div className="w-10 shrink-0 border-r flex flex-col items-center py-2 gap-1" style={{ borderColor: 'var(--border)' }}>
+      <div className={`${railOnly ? 'w-11' : 'w-10 border-r'} shrink-0 flex flex-col items-center py-2 gap-1`} style={{ borderColor: 'var(--border)' }}>
         {SECTIONS.map((section) => {
           const Icon = section.icon
           const active = activeSection === section.id
@@ -309,11 +315,24 @@ function LeftTree() {
             </button>
           )
         })}
+        {railOnly && (
+          <button
+            type="button"
+            onClick={startNewSession}
+            className="ui-icon-button ui-focus-ring mt-auto"
+            style={{ color: 'var(--text2)' }}
+            title={t('sidebar.newSession')}
+          >
+            <Plus size={13} />
+          </button>
+        )}
       </div>
 
-      <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
-        {activeSection === 'sessions' ? renderSessions() : renderSection()}
-      </div>
+      {!railOnly && (
+        <div className="flex-1 min-w-0 flex flex-col overflow-hidden">
+          {activeSection === 'sessions' ? renderSessions() : renderSection()}
+        </div>
+      )}
     </aside>
   )
 }

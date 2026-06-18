@@ -37,6 +37,7 @@ function ComposerInputBar({
   const { t } = useTranslation()
   const shortcuts = useShortcutConfig()
   const canSend = value.trim() || attachments.length > 0 || hasOpenTabs
+  const emptyComposer = messageCount === 0 && !hasOpenTabs
   const placeholder = disabled
     ? t('chat.processing')
     : hasOpenTabs
@@ -46,7 +47,15 @@ function ComposerInputBar({
         : t('chat.placeholder')
 
   return (
-    <div className="m-2 rounded-lg p-2.5 transition-colors focus-within:border-[var(--accent)]" style={{ background: 'var(--bg3)', border: '1px solid var(--border)' }}>
+    <div
+      className={`${emptyComposer ? 'mx-auto mb-4 p-3.5' : 'm-2 p-2.5'} rounded-xl transition-[background-color,border-color,box-shadow] focus-within:border-[var(--accent)]`}
+      style={{
+        width: emptyComposer ? 'min(calc(100% - 32px), 760px)' : undefined,
+        background: emptyComposer ? 'color-mix(in srgb, var(--bg2) 78%, var(--bg) 22%)' : 'var(--bg3)',
+        border: '1px solid var(--border)',
+        boxShadow: emptyComposer ? 'var(--shadow-md)' : undefined,
+      }}
+    >
       <AttachmentPreview attachments={attachments} onRemoveAttachment={onRemoveAttachment} />
       <div className="flex items-end gap-2">
         <textarea
@@ -56,7 +65,7 @@ function ComposerInputBar({
           onKeyDown={onKeyDown}
           placeholder={placeholder}
           disabled={disabled}
-          rows={hasOpenTabs || messageCount === 0 ? 2 : 3}
+          rows={emptyComposer ? 3 : hasOpenTabs ? 2 : 3}
           className="flex-1 resize-none border-none bg-transparent text-sm leading-relaxed outline-none"
           style={{ color: 'var(--text)' }}
         />

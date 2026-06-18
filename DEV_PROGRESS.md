@@ -1,5 +1,33 @@
 # Alaric - 开发进度
 
+### 2026-06-19 - Chat-first 工作台最终打磨
+
+#### Completed
+- 将当前阶段前端目标定为 `chat-first 本地工作台`：默认把注意力放在任务描述和发送上，侧栏、右栏和上下文辅助能力只在需要时显性出现。
+- 空会话进入新任务时，桌面左侧从完整会话列表收敛为 44px 窄工具轨；初始选择历史会话时仍保留完整左栏，避免破坏会话选择路径。
+- 空会话时隐藏右侧上下文面板和顶部最近会话条，让首屏只保留品牌、主任务入口、次级任务入口和输入主控件。
+- 空任务输入区升级为居中的大主控件，增加更明确的表面层级和阴影；已有对话或打开文件后仍恢复上下文提示、快捷插入和权限模式条。
+- 调整暗色表面阴影和背景层级，减少纯边框拼装感，让主输入区和任务入口更像同一个工作台系统。
+- 修复第一次尝试中“应用初始态左栏被收起导致无法选择历史会话”的回归，改为只在用户明确新建空会话后进入 focus mode。
+
+#### Current position
+- 当前前端已经达到我认为这个阶段的最好状态：不是最终世界级视觉系统，但已经从“工程拼装界面”推进到“安静、聚焦、可长期自用的本地工作台”。
+- 桌面空任务 focus 视口可见按钮约 22 个、移动端约 11 个，均无横向滚动；桌面左轨 44px，输入区成为首屏主控件。
+- 本轮仍只改前端表现层和中文进度记录；不改后端 API，不引入新 UI 框架，不发布，不推送远端。
+
+#### Verification
+- `cd frontend; npm run lint` - PASS。
+- `cd frontend; npm test -- src/components/layout/LeftTree.test.ts src/components/chat/TaskLauncher.test.ts src/components/chat/ContextQuickInsert.test.ts src/components/layout/RightContext.test.ts` - PASS，4 个测试文件、20 个用例通过。
+- `cd frontend; npm run build:embed` - PASS。
+- `cd frontend; npm run smoke:left-tree` - PASS，确认初始会话选择路径未被 focus mode 破坏。
+- `cd frontend; npm run smoke:daily-workflow` - PASS，单独复跑通过；多个 smoke 并发默认共享端口时仍可能互相干扰。
+- `cd frontend; npm run smoke:run-details` - PASS。
+- `cd frontend; npm run smoke:workspace-lazy-tree` - PASS。
+- 桌面与移动视口截图检查 - PASS，截图保存在本地 `tmp_visual_qa_frontend_best_done/`，不提交。
+
+#### Secret handling
+- 本轮只处理前端组件、样式、嵌入静态资源和中文进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-19 - 前端空状态视觉重构
 
 #### Completed

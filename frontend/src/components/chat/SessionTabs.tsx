@@ -17,11 +17,14 @@ function SessionTabs() {
   const current = useMemo(() => sessions.find((s) => s.id === currentSessionId), [currentSessionId, sessions])
   const currentTitle = current?.title || t('session.noSession')
   const messageLabel = useMemo(() => t('session.messageCount', { count: messageCount }), [messageCount, t])
+  const hasMessages = messageCount > 0
   const openContextTab = useCallback((tab: string) => {
     document.dispatchEvent(new CustomEvent('alaric-open-context-tab', { detail: { tab } }))
   }, [])
 
-  const hasMessages = messageCount > 0
+  if (!hasMessages && !currentSessionId) {
+    return null
+  }
 
   if ((isMobile || recent.length <= 1) && !hasMessages) {
     return null

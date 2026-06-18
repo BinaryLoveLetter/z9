@@ -22,6 +22,7 @@ export default function InputArea() {
   const addAttachments = useChatStore((s) => s.addAttachments)
   const removeAttachment = useChatStore((s) => s.removeAttachment)
   const hasOpenTabs = useWorkspaceStore((s) => Object.keys(s.openTabs).length > 0)
+  const showContextControls = messageCount > 0 || hasOpenTabs
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const { slashCommands, fileList } = useComposerResources()
@@ -148,9 +149,13 @@ export default function InputArea() {
         className="hidden"
         onChange={(e) => handleFiles(e.target.files)}
       />
-      <ContextHints />
-      <ContextQuickInsert />
-      <PermissionModeIndicator />
+      {showContextControls && (
+        <>
+          <ContextHints />
+          <ContextQuickInsert />
+          <PermissionModeIndicator />
+        </>
+      )}
       {acOpen && acItems.length > 0 && (
         <AutocompleteDropdown
           mode={acOpen}

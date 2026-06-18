@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { useSettingsStore } from './store/settingsStore'
 import Header from './components/layout/Header'
 import LeftTree from './components/layout/LeftTree'
@@ -16,6 +16,7 @@ import ErrorBoundary from './components/common/ErrorBoundary'
 import AuthGate from './components/auth/AuthGate'
 import { onPageVisible, shouldRunForegroundRefresh } from './utils/visibility'
 import { useChatStore } from './store/chatStore'
+import { useSessionStore } from './store/sessionStore'
 
 const TerminalPanel = lazy(() => import('./components/terminal/TerminalPanel'))
 
@@ -64,7 +65,10 @@ function AuthenticatedApp() {
   const rightPanelVisible = useSettingsStore((s) => s.rightPanelVisible)
   const terminalVisible = useSettingsStore((s) => s.terminalVisible)
   const messageCount = useChatStore((s) => s.messages.length)
+  const currentSessionId = useSessionStore((s) => s.currentSessionId)
+  const [newSessionFocus, setNewSessionFocus] = useState(false)
   const hasConversation = messageCount > 0
+  const emptyFocusMode = !isMobile && !hasConversation && !currentSessionId && newSessionFocus
   const showLeftPanel = !zenMode && workbenchEnabled && (isMobile ? mobileSidebarOpen : leftPanelVisible)
   const showRightPanel = !zenMode && workbenchEnabled && (isMobile ? mobileInspectorOpen : rightPanelVisible && hasConversation)
 
@@ -92,14 +96,20 @@ function AuthenticatedApp() {
 
   useKeyboardShortcuts()
 
+  useEffect(() => {
+    const enterNewSessionFocus = () => setNewSessionFocus(true)
+    document.addEventListener('alaric-new-session', enterNewSessionFocus)
+    return () => document.removeEventListener('alaric-new-session', enterNewSessionFocus)
+  }, [])
+
   return (
     <ErrorBoundary>
     <>
       <Header />
       <ErrorBoundary>
         <div className="flex flex-1 overflow-hidden">
-          {showLeftPanel && <LeftTree />}
-          {showLeftPanel && !isMobile && (
+          {showLeftPanel && <LeftTree compact={emptyFocusMode} />}
+          {showLeftPanel && !isMobile && !emptyFocusMode && (
             <div className="w-0.5 cursor-col-resize hover:bg-[var(--accent)] transition-colors shrink-0" style={{ background: 'var(--border)' }} />
           )}
           <ChatView />
