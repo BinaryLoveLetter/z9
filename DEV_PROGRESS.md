@@ -1,5 +1,32 @@
 # Alaric - 开发进度
 
+### 2026-06-19 - 编辑闭环强化第二阶段
+
+#### Completed
+- Changes 面板新增 `最近任务证据` 卡片：读取当前 session 的最近 Run Details，展示任务改动数、验证状态、验证命令、回滚命令和下一步动作。
+- RightContext 新增通用 `alaric-open-context-tab` 事件，Changes 面板可通过按钮跳转到 `事件` 面板查看完整 Run Details。
+- 复用第一阶段的 `buildEditLoopSummary`，不新增后端接口或存储表，保持现有事件证据链为单一来源。
+- 补充中英文 i18n 文案，覆盖最近任务证据、任务改动、任务验证、任务回滚和打开 Run Details。
+- 加固 `smoke:run-details`：先从 Changes 面板验证 `最近任务证据`，再点击跳转进入 Run Details，覆盖新的跨面板路径。
+
+#### Current position
+- `P0-1 编辑闭环强化` 第二阶段已完成：当前工作树视图和最近任务证据已经互通，用户可以从 Changes 面板直接定位最近任务的改动、验证和回滚提示。
+- 本轮仍保持前端最小切片，没有引入持久化 checkpoint id；后续如果需要更强审计，再评估后端 change checkpoint。
+- 下一步建议：进入 `P0-2 VS Code 原生工作流`，把选区修复、diff 预览、接受/拒绝和验证闭环做进编辑器入口。
+
+#### Verification
+- `cd frontend; npm run lint` - PASS。
+- `cd frontend; npm run smoke:run-details` - PASS，覆盖 Changes -> Run Details 跨面板入口。
+- `cd frontend; npm run build` - PASS，仍有既有 Monaco chunk size warning。
+- `cd frontend; npm test` - PASS，25 个测试文件、337 个用例通过。
+- `cd frontend; npm run smoke:ui` - PASS。
+- `cd frontend; npm run build:embed` - PASS，仍有既有 Monaco chunk size warning，并同步前端构建产物到忽略的 `internal/app/dist`。
+- `cd frontend; npm run smoke:interaction-performance` - PASS；本轮数据：桌面 `open-run-details=209ms`，窄屏 `open-run-details=1065ms`。
+- 浏览器截图 QA：Browser 插件侧 Playwright 缓存缺失，已降级使用项目本地 Playwright；截图 `C:/pg-temp/alaric-changes-evidence-qa.png` 显示 Changes 面板中最近任务证据、验证、回滚命令和跳转入口可见。
+
+#### Secret handling
+- 本轮只修改前端 Changes/RightContext、i18n、smoke 断言和进度记录；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-19 - 编辑闭环强化第一阶段
 
 #### Completed

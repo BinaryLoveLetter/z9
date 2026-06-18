@@ -1,9 +1,14 @@
 import { memo, useCallback, useEffect, useMemo, useState } from 'react'
-import { AlertTriangle, FileText, GitBranch, Minus, Plus, RefreshCw, X } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { AlertTriangle, CheckCircle2, FileText, GitBranch, ListChecks, Minus, Plus, RefreshCw, RotateCcw, X } from 'lucide-react'
 import { api } from '../../services/api'
 import { useTranslation, type TranslationKey } from '../../i18n'
 import { useSettingsStore } from '../../store/settingsStore'
+import { useSessionStore } from '../../store/sessionStore'
 import Skeleton from '../common/Skeleton'
+import { buildRunDetails, type SessionEvent } from './runDetailsData'
+import { buildEditLoopSummary, deliveryStatusColor, deliveryStatusLabel, statusColor } from './runDetailsHelpers'
+import type { EditLoopSummaryData } from './runDetailsTypes'
 
 interface Change {
   file: string
@@ -35,7 +40,9 @@ function ChangesTab() {
   const [diffFile, setDiffFile] = useState<string | null>(null)
   const [diffContent, setDiffContent] = useState('')
   const [diffLoading, setDiffLoading] = useState(false)
+  const [recentEvents, setRecentEvents] = useState<SessionEvent[]>([])
   const diffEnabled = useSettingsStore((s) => s.diffEditorEnabled)
+  const sid = useSessionStore((s) => s.currentSessionId) || ''
 
   const loadChanges = useCallback(async () => {
     setLoading(true)
@@ -50,10 +57,27 @@ function ChangesTab() {
     }
   }, [t])
 
+  const loadRecentEvents = useCallback(async () => {
+    if (!sid) {
+      setRecentEvents([])
+      return
+    }
+    try {
+      const data = await api.get<{ events?: SessionEvent[] }>(`/session/events?session_id=${encodeURIComponent(sid)}&limit=80`)
+      setRecentEvents(data.events || [])
+    } catch (err) {
+      console.warn('[ChangesTab] 最近任务证据加载失败', err)
+      setRecentEvents([])
+    }
+  }, [sid])
+
   useEffect(() => {
-    const timer = setTimeout(() => { void loadChanges() }, 0)
+    const timer = setTimeout(() => {
+      void loadChanges()
+      void loadRecentEvents()
+    }, 0)
     return () => clearTimeout(timer)
-  }, [loadChanges])
+  }, [loadChanges, loadRecentEvents])
 
   const summary = useMemo(() => buildSummary(changes), [changes])
   const riskNotes = useMemo(() => buildRiskNotes(changes, t), [changes, t])
@@ -65,6 +89,10 @@ function ChangesTab() {
     })),
     [changes],
   )
+  const recentRun = useMemo(() => buildRunDetails(recentEvents)[0], [recentEvents])
+  const recentEditLoop = useMemo(() => (
+    recentRun ? buildEditLoopSummary(recentRun.report, recentRun.diffSummary, recentRun.validationEvidence, t) : null
+  ), [recentRun, t])
 
   const showDiff = useCallback(async (file: string) => {
     if (!diffEnabled) return
@@ -92,7 +120,7 @@ function ChangesTab() {
         </div>
         <button
           type="button"
-          onClick={() => void loadChanges()}
+          onClick={() => { void loadChanges(); void loadRecentEvents() }}
           disabled={loading}
           title={t('changes.refresh')}
           className="p-1 rounded transition-opacity disabled:opacity-40 hover:opacity-80"
@@ -119,6 +147,14 @@ function ChangesTab() {
 
       {changes.length > 0 && (
         <ChangeSummary summary={summary} riskNotes={riskNotes} t={t} />
+      )}
+
+      {recentEditLoop && (
+        <RecentRunEvidenceCard
+          summary={recentEditLoop}
+          runId={recentRun?.runId || ''}
+          t={t}
+        />
       )}
 
       <div className="space-y-1.5">
@@ -209,6 +245,85 @@ const ChangeRow = memo(function ChangeRow({
         </span>
       )}
     </button>
+  )
+})
+
+const RecentRunEvidenceCard = memo(function RecentRunEvidenceCard({ summary, runId, t }: { summary: EditLoopSummaryData; runId: string; t: Translate }) {
+  const statusMeta = useMemo(() => ({
+    label: deliveryStatusLabel(summary.status, t),
+    color: deliveryStatusColor(summary.status),
+  }), [summary.status, t])
+  const validationColor = useMemo(() => statusColor(summary.validation_status), [summary.validation_status])
+  const openRunDetails = useCallback(() => {
+    document.dispatchEvent(new CustomEvent('alaric-open-context-tab', { detail: { tab: 'events', runId } }))
+  }, [runId])
+
+  return (
+    <div className="rounded p-2 space-y-2" style={{ background: 'var(--bg3)' }}>
+      <div className="flex items-center justify-between gap-2">
+        <span className="flex items-center gap-1.5 font-medium" style={{ color: 'var(--text)' }}>
+          <ListChecks size={13} />{t('changes.recentEvidence')}
+        </span>
+        <span className="shrink-0 rounded px-1.5 py-0.5" style={{ background: 'var(--bg)', color: statusMeta.color }}>
+          {statusMeta.label}
+        </span>
+      </div>
+      <div className="grid grid-cols-1 gap-1.5">
+        <EvidenceRow icon={<FileText size={11} />} label={t('changes.evidenceFiles')} value={String(summary.changed_file_count)} detail={summary.changed_file_preview.join(', ')} />
+        <EvidenceRow icon={<CheckCircle2 size={11} />} label={t('changes.evidenceValidation')} value={summary.validation_label || t('status.notRun')} detail={summary.validation_command} tone={validationColor} monoDetail />
+        {summary.rollback_command && (
+          <EvidenceRow icon={<RotateCcw size={11} />} label={t('changes.evidenceRollback')} value={summary.rollback_command} detail={summary.rollback_note} monoValue />
+        )}
+      </div>
+      {summary.next_action && (
+        <div className="rounded px-1.5 py-1 leading-relaxed" style={{ background: 'var(--bg)', color: 'var(--text2)' }}>
+          {summary.next_action}
+        </div>
+      )}
+      <button
+        type="button"
+        onClick={openRunDetails}
+        className="w-full rounded px-2 py-1.5 text-left transition-colors hover:opacity-80"
+        style={{ background: 'var(--bg)', color: 'var(--accent)' }}
+      >
+        {t('changes.openRunDetails')}
+      </button>
+    </div>
+  )
+})
+
+const EvidenceRow = memo(function EvidenceRow({
+  icon,
+  label,
+  value,
+  detail,
+  tone,
+  monoValue,
+  monoDetail,
+}: {
+  icon: ReactNode
+  label: string
+  value: string
+  detail?: string
+  tone?: string
+  monoValue?: boolean
+  monoDetail?: boolean
+}) {
+  return (
+    <div className="rounded px-1.5 py-1.5 space-y-1" style={{ background: 'var(--bg)' }}>
+      <div className="flex items-start gap-2">
+        <span className="shrink-0 mt-0.5" style={{ color: tone || 'var(--text2)' }}>{icon}</span>
+        <span className="shrink-0" style={{ color: 'var(--text2)', fontSize: '10px' }}>{label}</span>
+        <span className={`flex-1 min-w-0 break-words ${monoValue ? 'font-mono' : ''}`} style={{ color: tone || 'var(--text)', fontSize: monoValue ? '10px' : undefined }}>
+          {value}
+        </span>
+      </div>
+      {detail && (
+        <div className={`rounded px-1.5 py-1 break-words ${monoDetail ? 'font-mono' : ''}`} style={{ background: 'var(--bg2)', color: 'var(--text2)', fontSize: '10px' }}>
+          {detail}
+        </div>
+      )}
+    </div>
   )
 })
 

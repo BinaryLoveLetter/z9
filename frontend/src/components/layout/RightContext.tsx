@@ -85,6 +85,17 @@ function RightContext() {
     return () => document.removeEventListener('alaric-open-editor', openEditor)
   }, [])
 
+  useEffect(() => {
+    const openContextTab = (event: Event) => {
+      const tab = (event as CustomEvent<{ tab?: string }>).detail?.tab || ''
+      if (!CONTENT_TABS.includes(tab)) return
+      setMoreOpen(false)
+      setActiveTab(tab)
+    }
+    document.addEventListener('alaric-open-context-tab', openContextTab)
+    return () => document.removeEventListener('alaric-open-context-tab', openContextTab)
+  }, [])
+
   const doSend = useCallback(() => document.dispatchEvent(new CustomEvent('alaric-send-message')), [])
   const saveFile = useWorkspaceSave()
   const handleEditorChange = useCallback((content: string) => {

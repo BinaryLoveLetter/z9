@@ -972,10 +972,13 @@ async function assertLazyLoadingPaths(page) {
 }
 
 async function assertRunDetails(page) {
-  step('open events panel')
+  step('open changes task evidence')
   const started = performance.now()
-  await clickVisibleButton(page, '工具')
-  await clickVisibleButton(page, '事件')
+  await clickVisibleButton(page, '变更')
+  await expectVisibleText(page, '最近任务证据')
+  await expectVisibleText(page, '任务验证')
+  await expectVisibleText(page, 'git restore --worktree')
+  await clickVisibleButton(page, '打开 Run Details 查看完整任务证据')
 
   step('assert run details text')
   await expectVisibleText(page, '交付摘要')
