@@ -1,5 +1,29 @@
 # Alaric - 开发进度
 
+### 2026-06-19 - VS Code 原生工作流第一阶段
+
+#### Completed
+- 新增 VS Code 扩展上下文构建模块，把当前文件路径、语言、选区/当前行范围、VS Code 诊断、建议最小验证命令和最近失败验证摘要统一注入修复/解释 prompt。
+- `Fix Selected Code`、`Explain Selected Code`、`Fix in Terminal` 和 `Explain in Terminal` 改为共用同一套上下文，避免只发送裸代码片段导致模型缺少文件和验证线索。
+- 扩展 `apiClient`：兼容 `/api/sessions` 的 `count/message_count` 字段，新增只读 `/api/session/events` 读取，并从既有 `run.report` / `validation_evidence` 中提炼最近失败验证，不新增后端接口。
+- 状态栏增加 30 秒连接刷新和 `Alaric: Refresh Connection Status` 命令，tooltip 显示本地 API 地址和最近 session 摘要。
+- 修复 `DiffHandler.showDiff` 并接入 `reviewDiff`：使用 VS Code 原生 diff editor 打开真实 original/modified 内存文档，接受变更时可把 modified 内容写回原始编辑器。
+- 新增 `Alaric: Run Suggested Validation`，可根据当前文件类型在 Alaric 终端运行建议最小验证命令。
+- 将 VS Code 扩展 README 改为中文，补充上下文注入、连接状态、终端入口和 diff 预览说明。
+
+#### Current position
+- `P0-2 VS Code 原生工作流` 第一阶段已完成：编辑器入口已经能携带文件、选区、诊断、验证建议和最近失败验证上下文，并具备原生 diff 预览/接受/拒绝与建议验证入口。
+- 本轮只做扩展侧只读聚合和命令改造，没有新增后端表、后端 API 或外部账号写操作。
+- 下一步继续推进 `P1-1 MCP / Skills / Plugin 管理器`，优先把本地能力、启用状态、配置入口和风险提示产品化。
+
+#### Verification
+- `cd vscode-extension; npm run compile` - PASS。
+- `git diff --check` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` - PASS，secret scan 未发现明显敏感内容；该脚本未识别 VS Code 扩展专项验证，已用 `npm run compile` 覆盖。
+
+#### Secret handling
+- 本轮只读取本地后端的 session 列表和 session events schema，扩展侧只提炼失败验证命令/摘要；未读取、记录或写入真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-19 - 编辑闭环强化第二阶段
 
 #### Completed

@@ -6,16 +6,12 @@ export class DiffHandler {
   private _targetEditor: vscode.TextEditor | null = null;
 
   async showDiff(original: string, modified: string, language: string) {
-    const ext = language === 'typescript' ? '.ts' : language === 'javascript' ? '.js' : '.txt';
-    this._originalUri = vscode.Uri.parse(`untitled:original${ext}`);
-    this._modifiedUri = vscode.Uri.parse(`untitled:modified${ext}`);
-
-    const origDoc = await vscode.workspace.openTextDocument(this._originalUri);
-    const modDoc = await vscode.workspace.openTextDocument(this._modifiedUri);
-    const origEditor = await vscode.window.showTextDocument(origDoc);
-    await origEditor.edit((edit) => edit.insert(new vscode.Position(0, 0), original));
-
     this._targetEditor = vscode.window.activeTextEditor || null;
+
+    const origDoc = await vscode.workspace.openTextDocument({ content: original, language });
+    const modDoc = await vscode.workspace.openTextDocument({ content: modified, language });
+    this._originalUri = origDoc.uri;
+    this._modifiedUri = modDoc.uri;
     await vscode.commands.executeCommand('vscode.diff',
       this._originalUri,
       this._modifiedUri,

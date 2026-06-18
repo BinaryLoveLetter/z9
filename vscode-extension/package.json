@@ -15,6 +15,7 @@
   "contributes": {
     "commands": [
       { "command": "alaric.openChat", "title": "Alaric: Open Chat" },
+      { "command": "alaric.refreshStatus", "title": "Alaric: Refresh Connection Status" },
       { "command": "alaric.fixCode", "title": "Alaric: Fix Selected Code" },
       { "command": "alaric.explainCode", "title": "Alaric: Explain Selected Code" },
       { "command": "alaric.acceptDiff", "title": "Alaric: Accept Suggested Changes" },
@@ -24,6 +25,7 @@
       { "command": "alaric.discardReview", "title": "Alaric: Discard Review Changes" },
       { "command": "alaric.runInTerminal", "title": "Alaric: Run in Terminal" },
       { "command": "alaric.openTerminal", "title": "Alaric: Open Terminal" },
+      { "command": "alaric.runSuggestedValidation", "title": "Alaric: Run Suggested Validation" },
       { "command": "alaric.explainInTerminal", "title": "Alaric: Explain in Terminal" },
       { "command": "alaric.fixInTerminal", "title": "Alaric: Fix in Terminal" }
     ],
@@ -38,6 +40,7 @@
       "editor/context": [
         { "command": "alaric.fixCode", "group": "navigation", "when": "editorHasSelection" },
         { "command": "alaric.explainCode", "group": "navigation", "when": "editorHasSelection" },
+        { "command": "alaric.runSuggestedValidation", "group": "navigation" },
         { "command": "alaric.fixInTerminal", "group": "navigation", "when": "editorHasSelection" },
         { "command": "alaric.explainInTerminal", "group": "navigation", "when": "editorHasSelection" }
       ]

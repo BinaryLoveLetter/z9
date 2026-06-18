@@ -60,9 +60,9 @@ Alaric 当前不是能力太少，而是能力偏多、入口偏重。对比个�
 
 具体任务：
 
-1. 当前文件/选区修复：自动带上文件路径、选区、诊断和最近验证失败。
-2. Diff 预览与接受/拒绝：优先使用 VS Code 原生 diff editor 或稳定 virtual document。
-3. 会话切换和连接状态：明确显示本地 Alaric 服务状态、当前 session 和失败重试。
+1. 当前文件/选区修复：自动带上文件路径、选区、诊断和最近验证失败。已完成第一阶段。
+2. Diff 预览与接受/拒绝：优先使用 VS Code 原生 diff editor 或稳定 virtual document。已完成 review diff 接入和接受/拒绝修正。
+3. 会话切换和连接状态：明确显示本地 Alaric 服务状态、当前 session 和失败重试。已完成连接状态刷新和最近 session 摘要，后续如需要再深化主动 session 选择。
 
 参考项目：Nanocoder VS Code diff 预览、Cline、Continue。
 验收标准：在 VS Code 内完成“选中错误代码 -> 让 Alaric 修复 -> 看 diff -> 接受 -> 跑验证”的闭环。

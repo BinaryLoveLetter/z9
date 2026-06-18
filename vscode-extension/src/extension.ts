@@ -3,14 +3,12 @@ import { ChatPanelProvider } from './chatProvider';
 import { InlineCompletionProvider } from './inlineCompletion';
 import { DiffHandler } from './diffHandler';
 import { apiClient } from './apiClient';
-
-// Register alaric-review scheme for diff viewing
-class ReviewDiffProvider implements vscode.TextDocumentContentProvider {
-  provideTextDocumentContent(uri: vscode.Uri): string {
-    // Content will be loaded from API
-    return 'Loading diff...';
-  }
-}
+import {
+  buildEditorContext,
+  buildExplainPrompt,
+  buildFixPrompt,
+  shellQuoteForTerminal,
+} from './contextBuilder';
 
 export function activate(context: vscode.ExtensionContext) {
   const config = vscode.workspace.getConfiguration('alaric');
@@ -25,19 +23,28 @@ export function activate(context: vscode.ExtensionContext) {
   statusBar.show();
   context.subscriptions.push(statusBar);
 
-  // Check connection
-  apiClient.ping().then((ok) => {
+  const refreshStatus = async () => {
+    const ok = await apiClient.ping();
     if (ok) {
       statusBar.text = '$(hubot) Alaric';
-      statusBar.tooltip = 'Alaric — Connected';
+      const sessions = await apiClient.listSessions().catch(() => []);
+      const recentSession = sessions[0];
+      const sessionText = recentSession ? `\n最近 Session: ${recentSession.title} (${recentSession.message_count})` : '';
+      statusBar.tooltip = `Alaric — Connected\nAPI: ${apiUrl}${sessionText}`;
     } else {
       statusBar.text = '$(circle-slash) Alaric';
-      statusBar.tooltip = 'Alaric — Not connected. Run `alaric --web` to start.';
+      statusBar.tooltip = `Alaric — Not connected\nAPI: ${apiUrl}\nRun \`alaric --web\` to start.`;
     }
-  });
+  };
+
+  refreshStatus();
+  const statusTimer = setInterval(refreshStatus, 30_000);
+  context.subscriptions.push({ dispose: () => clearInterval(statusTimer) });
+
+  const diffHandler = new DiffHandler();
 
   // Chat panel
-  const chatProvider = new ChatPanelProvider(context.extensionUri);
+  const chatProvider = new ChatPanelProvider(context.extensionUri, diffHandler);
   context.subscriptions.push(
     vscode.window.registerWebviewViewProvider('alaric.chatView', chatProvider)
   );
@@ -50,16 +57,15 @@ export function activate(context: vscode.ExtensionContext) {
   );
 
   context.subscriptions.push(
+    vscode.commands.registerCommand('alaric.refreshStatus', refreshStatus)
+  );
+
+  context.subscriptions.push(
     vscode.commands.registerCommand('alaric.fixCode', async () => {
       const editor = vscode.window.activeTextEditor;
       if (!editor) return;
-      const selection = editor.document.getText(editor.selection);
-      const diagnostics = vscode.languages.getDiagnostics(editor.document.uri);
-      const errors = diagnostics
-        .filter((d) => d.severity === vscode.DiagnosticSeverity.Error)
-        .map((d) => `- Line ${d.range.start.line + 1}: ${d.message}`)
-        .join('\n');
-      const prompt = `Fix the following code issues:\n\nFile: ${editor.document.fileName}\n\n\`\`\`\n${selection}\n\`\`\`\n\nErrors:\n${errors || 'none'}`;
+      const recentFailure = await apiClient.getRecentFailedValidation();
+      const prompt = buildFixPrompt(buildEditorContext(editor), recentFailure);
       chatProvider.sendMessage(prompt);
     })
   );
@@ -68,8 +74,8 @@ export function activate(context: vscode.ExtensionContext) {
     vscode.commands.registerCommand('alaric.explainCode', async () => {
       const editor = vscode.window.activeTextEditor;
       if (!editor) return;
-      const selection = editor.document.getText(editor.selection) || editor.document.getText();
-      const prompt = `Explain the following code:\n\n\`\`\`\n${selection}\n\`\`\``;
+      const recentFailure = await apiClient.getRecentFailedValidation();
+      const prompt = buildExplainPrompt(buildEditorContext(editor), recentFailure);
       chatProvider.sendMessage(prompt);
     })
   );
@@ -84,7 +90,6 @@ export function activate(context: vscode.ExtensionContext) {
   );
 
   // Diff commands
-  const diffHandler = new DiffHandler();
   context.subscriptions.push(
     vscode.commands.registerCommand('alaric.acceptDiff', () => diffHandler.accept()),
     vscode.commands.registerCommand('alaric.rejectDiff', () => diffHandler.reject())
@@ -131,25 +136,31 @@ export function activate(context: vscode.ExtensionContext) {
       });
       if (!prompt) return;
 
-      // Find or create Alaric terminal
-      let terminal = vscode.window.terminals.find((t) => t.name === 'Alaric');
-      if (!terminal) {
-        terminal = vscode.window.createTerminal('Alaric');
-      }
-
-      // Escape prompt for shell
-      const escapedPrompt = prompt.replace(/"/g, '\\"');
-      terminal.sendText(`alaric --run "${escapedPrompt}"`);
+      const terminal = getOrCreateAlaricTerminal();
+      terminal.sendText(`alaric --run ${shellQuoteForTerminal(prompt)}`);
       terminal.show();
     })
   );
 
   context.subscriptions.push(
     vscode.commands.registerCommand('alaric.openTerminal', () => {
-      let terminal = vscode.window.terminals.find((t) => t.name === 'Alaric');
-      if (!terminal) {
-        terminal = vscode.window.createTerminal('Alaric');
+      const terminal = getOrCreateAlaricTerminal();
+      terminal.show();
+    })
+  );
+
+  context.subscriptions.push(
+    vscode.commands.registerCommand('alaric.runSuggestedValidation', () => {
+      const editor = vscode.window.activeTextEditor;
+      if (!editor) return;
+      const contextForEditor = buildEditorContext(editor);
+      const command = contextForEditor.validationCommands[0];
+      if (!command) {
+        vscode.window.showWarningMessage('No suggested validation command for current file');
+        return;
       }
+      const terminal = getOrCreateAlaricTerminal();
+      terminal.sendText(command);
       terminal.show();
     })
   );
@@ -158,15 +169,10 @@ export function activate(context: vscode.ExtensionContext) {
     vscode.commands.registerCommand('alaric.explainInTerminal', async () => {
       const editor = vscode.window.activeTextEditor;
       if (!editor) return;
-      const selection = editor.document.getText(editor.selection) || editor.document.getText();
-      const escapedSelection = selection.replace(/"/g, '\\"').replace(/\n/g, '\\n');
-
-      let terminal = vscode.window.terminals.find((t) => t.name === 'Alaric');
-      if (!terminal) {
-        terminal = vscode.window.createTerminal('Alaric');
-      }
-
-      terminal.sendText(`alaric --run "explain the following code: ${escapedSelection}"`);
+      const recentFailure = await apiClient.getRecentFailedValidation();
+      const prompt = buildExplainPrompt(buildEditorContext(editor), recentFailure);
+      const terminal = getOrCreateAlaricTerminal();
+      terminal.sendText(`alaric --run ${shellQuoteForTerminal(prompt)}`);
       terminal.show();
     })
   );
@@ -175,24 +181,18 @@ export function activate(context: vscode.ExtensionContext) {
     vscode.commands.registerCommand('alaric.fixInTerminal', async () => {
       const editor = vscode.window.activeTextEditor;
       if (!editor) return;
-      const selection = editor.document.getText(editor.selection);
-      const diagnostics = vscode.languages.getDiagnostics(editor.document.uri);
-      const errors = diagnostics
-        .filter((d) => d.severity === vscode.DiagnosticSeverity.Error)
-        .map((d) => `Line ${d.range.start.line + 1}: ${d.message}`)
-        .join('; ');
-      const escapedSelection = selection.replace(/"/g, '\\"').replace(/\n/g, '\\n');
-      const escapedErrors = errors.replace(/"/g, '\\"');
-
-      let terminal = vscode.window.terminals.find((t) => t.name === 'Alaric');
-      if (!terminal) {
-        terminal = vscode.window.createTerminal('Alaric');
-      }
-
-      terminal.sendText(`alaric --run "fix the following code issues: ${escapedSelection}. Errors: ${escapedErrors}"`);
+      const recentFailure = await apiClient.getRecentFailedValidation();
+      const prompt = buildFixPrompt(buildEditorContext(editor), recentFailure);
+      const terminal = getOrCreateAlaricTerminal();
+      terminal.sendText(`alaric --run ${shellQuoteForTerminal(prompt)}`);
       terminal.show();
     })
   );
 }
 
 export function deactivate() {}
+
+function getOrCreateAlaricTerminal(): vscode.Terminal {
+  const existing = vscode.window.terminals.find((terminal) => terminal.name === 'Alaric');
+  return existing || vscode.window.createTerminal('Alaric');
+}

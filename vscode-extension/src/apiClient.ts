@@ -1,4 +1,22 @@
+import type { RecentFailedValidation } from './contextBuilder';
+
 // Alaric API client for VS Code extension
+export interface SessionInfo {
+  id: string;
+  title: string;
+  message_count: number;
+  updated_at?: number;
+}
+
+export interface SessionEvent {
+  id?: string;
+  type: string;
+  thread_id?: string;
+  position?: number;
+  data?: unknown;
+  created_at?: string;
+}
+
 export class ApiClient {
   private baseUrl: string;
 
@@ -74,10 +92,12 @@ export class ApiClient {
   }
 
   // List sessions
-  async listSessions(): Promise<Array<{ id: string; title: string; message_count: number }>> {
+  async listSessions(): Promise<SessionInfo[]> {
     const res = await fetch(`${this.baseUrl}/api/sessions`);
     if (!res.ok) return [];
-    return (await res.json()) as Array<{ id: string; title: string; message_count: number }>;
+    const data = await res.json();
+    const sessions = Array.isArray(data) ? data : Array.isArray(data?.sessions) ? data.sessions : [];
+    return sessions.map((session: unknown) => normalizeSession(session)).filter((session: SessionInfo | null): session is SessionInfo => session !== null);
   }
 
   // Create new session
@@ -96,6 +116,33 @@ export class ApiClient {
     const res = await fetch(`${this.baseUrl}/api/status`);
     if (!res.ok) return {};
     return (await res.json()) as Record<string, unknown>;
+  }
+
+  async getSessionEvents(sessionId: string, limit = 80): Promise<SessionEvent[]> {
+    const res = await fetch(
+      `${this.baseUrl}/api/session/events?session_id=${encodeURIComponent(sessionId)}&limit=${encodeURIComponent(String(limit))}`
+    );
+    if (!res.ok) return [];
+    const data = await res.json();
+    const events = Array.isArray(data?.events) ? data.events : [];
+    return events.map((event: unknown) => normalizeSessionEvent(event)).filter((event: SessionEvent | null): event is SessionEvent => event !== null);
+  }
+
+  async getRecentFailedValidation(): Promise<RecentFailedValidation | null> {
+    try {
+      const sessions = await this.listSessions();
+      const recentSessions = [...sessions]
+        .sort((left, right) => (right.updated_at || 0) - (left.updated_at || 0))
+        .slice(0, 5);
+      for (const session of recentSessions) {
+        const events = await this.getSessionEvents(session.id, 120);
+        const failure = extractRecentFailedValidation(session.id, events);
+        if (failure) return failure;
+      }
+      return null;
+    } catch {
+      return null;
+    }
   }
 
   // Resolve permission request
@@ -201,3 +248,92 @@ export class ApiClient {
 
 // Singleton
 export const apiClient = new ApiClient();
+
+function normalizeSession(value: unknown): SessionInfo | null {
+  const session = asRecord(value);
+  const id = stringValue(session.id);
+  if (!id) return null;
+  return {
+    id,
+    title: stringValue(session.title) || id,
+    message_count: numberValue(session.message_count ?? session.count),
+    updated_at: optionalNumber(session.updated_at),
+  };
+}
+
+function normalizeSessionEvent(value: unknown): SessionEvent | null {
+  const event = asRecord(value);
+  const type = stringValue(event.type);
+  if (!type) return null;
+  return {
+    id: stringValue(event.id) || undefined,
+    type,
+    thread_id: stringValue(event.thread_id) || undefined,
+    position: optionalNumber(event.position),
+    data: event.data,
+    created_at: stringValue(event.created_at) || undefined,
+  };
+}
+
+function extractRecentFailedValidation(sessionId: string, events: SessionEvent[]): RecentFailedValidation | null {
+  for (const event of [...events].reverse()) {
+    const data = asRecord(event.data);
+    if (event.type === 'run.report') {
+      const validation = asRecord(data.validation);
+      const status = stringValue(validation.status).toLowerCase();
+      if (status === 'failed') {
+        return {
+          sessionId,
+          runId: stringValue(data.run_id || event.thread_id) || undefined,
+          status,
+          command: firstValidationCommand(validation),
+          summary: stringValue(validation.message || data.summary) || undefined,
+        };
+      }
+    }
+    if (event.type === 'run.artifact' && stringValue(data.artifact_type) === 'validation_evidence') {
+      const status = stringValue(data.status).toLowerCase();
+      if (status === 'failed') {
+        return {
+          sessionId,
+          runId: stringValue(data.run_id || event.thread_id) || undefined,
+          status,
+          command: firstValidationCommand(data),
+          summary: stringValue(data.summary || data.next_action) || undefined,
+        };
+      }
+    }
+  }
+  return null;
+}
+
+function firstValidationCommand(value: Record<string, unknown>): string | undefined {
+  for (const key of ['results', 'executed', 'recommended']) {
+    const items = Array.isArray(value[key]) ? value[key] as unknown[] : [];
+    for (const item of items) {
+      const record = asRecord(item);
+      const status = stringValue(record.status).toLowerCase();
+      const command = stringValue(record.command);
+      if (command && (!status || status === 'failed')) return command;
+    }
+  }
+  return undefined;
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
+}
+
+function stringValue(value: unknown): string {
+  return typeof value === 'string' ? value : value == null ? '' : String(value);
+}
+
+function numberValue(value: unknown): number {
+  const number = Number(value);
+  return Number.isFinite(number) ? number : 0;
+}
+
+function optionalNumber(value: unknown): number | undefined {
+  const number = Number(value);
+  return Number.isFinite(number) ? number : undefined;
+}

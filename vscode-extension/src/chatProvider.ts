@@ -1,5 +1,6 @@
 import * as vscode from 'vscode';
 import { apiClient } from './apiClient';
+import { DiffHandler } from './diffHandler';
 
 interface ReviewArtifact {
   id: string;
@@ -21,7 +22,10 @@ export class ChatPanelProvider implements vscode.WebviewViewProvider {
   private _view?: vscode.WebviewView;
   private _abortController: AbortController | null = null;
 
-  constructor(private readonly _extensionUri: vscode.Uri) {}
+  constructor(
+    private readonly _extensionUri: vscode.Uri,
+    private readonly _diffHandler?: DiffHandler
+  ) {}
 
   resolveWebviewView(webviewView: vscode.WebviewView) {
     this._view = webviewView;
@@ -90,10 +94,11 @@ export class ChatPanelProvider implements vscode.WebviewViewProvider {
     try {
       const result = await apiClient.getReviewDiff(sessionId, threadId, file);
       if (result.ok && result.previewable) {
-        // Show diff in VS Code
-        const uri = vscode.Uri.parse(`alaric-review://${encodeURIComponent(file)}?session=${sessionId}&thread=${threadId}`);
-        const doc = await vscode.workspace.openTextDocument(uri);
-        await vscode.window.showTextDocument(doc, { preview: true });
+        if (!result.original || !result.modified) {
+          vscode.window.showWarningMessage('Review diff missing original or modified content');
+          return;
+        }
+        await this._diffHandler?.showDiff(result.original, result.modified, languageFromFile(file));
       } else {
         vscode.window.showWarningMessage(result.blocked_reason || result.error || 'Cannot preview file');
       }
@@ -314,4 +319,18 @@ function resolvePerm(requestId, permissionId, action) {
 </script>
 </body></html>`;
   }
+}
+
+function languageFromFile(file: string): string {
+  const lower = file.toLowerCase();
+  if (lower.endsWith('.ts')) return 'typescript';
+  if (lower.endsWith('.tsx')) return 'typescriptreact';
+  if (lower.endsWith('.js')) return 'javascript';
+  if (lower.endsWith('.jsx')) return 'javascriptreact';
+  if (lower.endsWith('.go')) return 'go';
+  if (lower.endsWith('.py')) return 'python';
+  if (lower.endsWith('.ps1')) return 'powershell';
+  if (lower.endsWith('.md')) return 'markdown';
+  if (lower.endsWith('.json')) return 'json';
+  return 'plaintext';
 }
