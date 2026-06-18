@@ -1,5 +1,28 @@
 # Alaric - 开发进度
 
+### 2026-06-19 - 长期打磨 2/5 本地长期数据治理
+
+#### Completed
+- 数据库维护摘要新增 `old_usage_logs` / `deleted_usage_logs`，长期 usage 日志现在可以随 retention 预览和确认清理。
+- `RunMaintenance` 在清理旧低价值 session events、低重要未验证 chronicle 后，同步清理超过 retention 的 `usage_logs`。
+- 维护 chronicle 记录补充 `deleted_usage_logs`，便于后续回看本地维护效果。
+- Health 面板维护卡片新增“旧用量”指标，确认弹窗和上次维护结果也展示 usage 清理数量。
+- 补充数据库维护测试，覆盖旧 usage 日志会被清理、近期 usage 日志保留。
+
+#### Current position
+- 长期打磨第 2 项已完成：本地长期数据治理覆盖事件、低重要记忆和 usage 日志三类增长数据。
+- 维护操作仍保持 preview + confirm，GET 或未确认 POST 不会删除数据。
+- 下一步进入第 3 项：真实使用路径压测，补长会话、多面板和大 diff 的本地 smoke 入口。
+
+#### Verification
+- `go test -count=1 ./internal/db -run TestMaintenance` - PASS。
+- `go test -count=1 ./internal/app -run TestHandleMaintenance` - PASS。
+- `cd frontend; npm run lint` - PASS。
+- `cd frontend; npm run build:embed` - PASS。
+
+#### Secret handling
+- 本轮只清理本地 usage 汇总日志，不读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-19 - 长期打磨 1/5 前端体验继续精简
 
 #### Completed

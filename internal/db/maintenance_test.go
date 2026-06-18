@@ -25,6 +25,8 @@ func TestMaintenancePreviewAndRunCleansOnlyOldLowValueData(t *testing.T) {
 	appendMaintenanceEvent(t, database, session.ID, types.SessionEventUsage, old)
 	appendMaintenanceEvent(t, database, session.ID, types.SessionEventAgentMessage, old)
 	appendMaintenanceEvent(t, database, session.ID, types.SessionEventAgentToolResult, recent)
+	insertMaintenanceUsage(t, database, session.ID, old)
+	insertMaintenanceUsage(t, database, session.ID, recent)
 	if err := database.WriteChronicle("old low", "memory", "", 1); err != nil {
 		t.Fatalf("WriteChronicle old low: %v", err)
 	}
@@ -42,7 +44,7 @@ func TestMaintenancePreviewAndRunCleansOnlyOldLowValueData(t *testing.T) {
 	if err != nil {
 		t.Fatalf("MaintenancePreview failed: %v", err)
 	}
-	if preview.OldLowValueEvents != 2 || preview.OldLowImportanceMemory != 1 {
+	if preview.OldLowValueEvents != 2 || preview.OldLowImportanceMemory != 1 || preview.OldUsageLogs != 1 {
 		t.Fatalf("unexpected preview: %#v", preview)
 	}
 	if strings.Contains(strings.Join(preview.LowValueEventTypes, ","), string(types.SessionEventAgentMessage)) {
@@ -53,7 +55,7 @@ func TestMaintenancePreviewAndRunCleansOnlyOldLowValueData(t *testing.T) {
 	if err != nil {
 		t.Fatalf("RunMaintenance failed: %v", err)
 	}
-	if result.DeletedEvents != 2 || result.DeletedMemory != 1 {
+	if result.DeletedEvents != 2 || result.DeletedMemory != 1 || result.DeletedUsageLogs != 1 {
 		t.Fatalf("unexpected cleanup result: %#v", result)
 	}
 
@@ -80,6 +82,13 @@ func TestMaintenancePreviewAndRunCleansOnlyOldLowValueData(t *testing.T) {
 		if memory["content"] == "old low" {
 			t.Fatalf("old low importance memory should have been deleted: %#v", memories)
 		}
+	}
+	var usageLogs int
+	if err := database.Conn().QueryRow(`SELECT COUNT(*) FROM usage_logs`).Scan(&usageLogs); err != nil {
+		t.Fatalf("count usage logs: %v", err)
+	}
+	if usageLogs != 1 {
+		t.Fatalf("expected recent usage log to remain, got %d", usageLogs)
 	}
 }
 
@@ -108,5 +117,16 @@ func appendMaintenanceEvent(t *testing.T, database *DB, sessionID string, eventT
 		CreatedAt: createdAt,
 	}); err != nil {
 		t.Fatalf("AppendSessionEvent %s failed: %v", eventType, err)
+	}
+}
+
+func insertMaintenanceUsage(t *testing.T, database *DB, sessionID string, createdAt time.Time) {
+	t.Helper()
+	if _, err := database.Conn().Exec(
+		`INSERT INTO usage_logs (session_id, model, input_tokens, output_tokens, cache_read, cache_create, cost, created_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		sessionID, "test-model", 100, 20, 10, 5, 0.01, createdAt.Unix(),
+	); err != nil {
+		t.Fatalf("insert usage log: %v", err)
 	}
 }

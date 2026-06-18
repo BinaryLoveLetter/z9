@@ -25,8 +25,10 @@ type MaintenanceSummary struct {
 	LowValueEventTypes     []string `json:"low_value_event_types"`
 	OldLowValueEvents      int64    `json:"old_low_value_events"`
 	OldLowImportanceMemory int64    `json:"old_low_importance_memory"`
+	OldUsageLogs           int64    `json:"old_usage_logs"`
 	DeletedEvents          int64    `json:"deleted_events"`
 	DeletedMemory          int64    `json:"deleted_memory"`
+	DeletedUsageLogs       int64    `json:"deleted_usage_logs"`
 	VacuumRequested        bool     `json:"vacuum_requested"`
 	Vacuumed               bool     `json:"vacuumed"`
 	DatabasePath           string   `json:"-"`
@@ -73,6 +75,15 @@ func (db *DB) RunMaintenance(opts MaintenanceOptions) (MaintenanceSummary, error
 	}
 	summary.DeletedMemory, _ = result.RowsAffected()
 
+	result, err = db.executeWrite(
+		`DELETE FROM usage_logs WHERE created_at < ?`,
+		summary.CutoffUnix,
+	)
+	if err != nil {
+		return summary, err
+	}
+	summary.DeletedUsageLogs, _ = result.RowsAffected()
+
 	if summary.VacuumRequested {
 		if _, err := db.conn.Exec("PRAGMA wal_checkpoint(TRUNCATE)"); err != nil {
 			slog.Warn("db: WAL checkpoint failed", "error", err)
@@ -90,10 +101,11 @@ func (db *DB) RunMaintenance(opts MaintenanceOptions) (MaintenanceSummary, error
 	}
 	if err := db.WriteChronicle(
 		fmt.Sprintf(
-			"retention_days=%d deleted_events=%d deleted_memory=%d vacuumed=%t size_before_bytes=%d size_after_bytes=%d",
+			"retention_days=%d deleted_events=%d deleted_memory=%d deleted_usage_logs=%d vacuumed=%t size_before_bytes=%d size_after_bytes=%d",
 			summary.RetentionDays,
 			summary.DeletedEvents,
 			summary.DeletedMemory,
+			summary.DeletedUsageLogs,
 			summary.Vacuumed,
 			summary.SizeBeforeBytes,
 			summary.SizeAfterBytes,
@@ -148,6 +160,12 @@ func (db *DB) maintenanceSummary(opts MaintenanceOptions) (MaintenanceSummary, e
 		 WHERE created_at < ? AND importance <= 1 AND verified = 0`,
 		cutoff,
 	).Scan(&summary.OldLowImportanceMemory); err != nil {
+		return summary, err
+	}
+	if err := db.conn.QueryRow(
+		`SELECT COUNT(*) FROM usage_logs WHERE created_at < ?`,
+		cutoff,
+	).Scan(&summary.OldUsageLogs); err != nil {
 		return summary, err
 	}
 	return summary, nil

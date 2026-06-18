@@ -78,8 +78,10 @@ export interface MaintenanceSummary {
   low_value_event_types: string[]
   old_low_value_events: number
   old_low_importance_memory: number
+  old_usage_logs: number
   deleted_events: number
   deleted_memory: number
+  deleted_usage_logs: number
   vacuum_requested: boolean
   vacuumed: boolean
   size_before_bytes?: number

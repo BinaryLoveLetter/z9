@@ -105,13 +105,14 @@ export function useHealthStatus(): UseHealthStatusResult {
     const previewSummary = preview.summary
     if (previewSummary) {
       setData((prev) => prev ? { ...prev, maintenance: previewSummary } : prev)
-      const hasCleanup = previewSummary.old_low_value_events > 0 || previewSummary.old_low_importance_memory > 0
+      const hasCleanup = previewSummary.old_low_value_events > 0 || previewSummary.old_low_importance_memory > 0 || (previewSummary.old_usage_logs || 0) > 0
       if (!hasCleanup && !vacuum) {
         return
       }
       const confirmed = window.confirm(t('health.maintenanceConfirm', {
         events: previewSummary.old_low_value_events,
         memory: previewSummary.old_low_importance_memory,
+        usage: previewSummary.old_usage_logs || 0,
         vacuum: vacuum ? t('health.enabled') : t('health.disabled'),
       }))
       if (!confirmed) {

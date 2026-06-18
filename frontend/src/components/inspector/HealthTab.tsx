@@ -201,16 +201,17 @@ export default function HealthTab() {
       {maintenance && (
         <Section title={t('health.maintenance')} icon={<Database size={12} />}>
           <div className="rounded p-2 space-y-2" style={{ background: 'var(--bg3)' }}>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-4 gap-2">
               <StatCard label={t('health.oldEvents')} value={maintenance.old_low_value_events} color={maintenance.old_low_value_events > 0 ? 'var(--orange)' : 'var(--green)'} />
               <StatCard label={t('health.oldMemory')} value={maintenance.old_low_importance_memory} color={maintenance.old_low_importance_memory > 0 ? 'var(--orange)' : 'var(--green)'} />
+              <StatCard label={t('health.oldUsage')} value={maintenance.old_usage_logs || 0} color={(maintenance.old_usage_logs || 0) > 0 ? 'var(--orange)' : 'var(--green)'} />
               <CompactMetric label={t('health.dbSize')} value={formatBytes(maintenance.size_after_bytes || maintenance.size_before_bytes || 0)} />
             </div>
             <KeyValue label={t('health.retention')} value={template(t('health.retentionDays'), { days: String(maintenance.retention_days) })} />
             {(maintenance.deleted_events > 0 || maintenance.deleted_memory > 0 || maintenance.vacuumed) && (
               <KeyValue
                 label={t('health.lastMaintenance')}
-                value={template(t('health.deletedRows'), { events: String(maintenance.deleted_events), memory: String(maintenance.deleted_memory) })}
+                value={template(t('health.deletedRows'), { events: String(maintenance.deleted_events), memory: String(maintenance.deleted_memory), usage: String(maintenance.deleted_usage_logs || 0) })}
                 valueColor="var(--green)"
               />
             )}
