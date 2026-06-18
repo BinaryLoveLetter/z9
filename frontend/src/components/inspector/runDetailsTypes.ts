@@ -80,11 +80,13 @@ export interface DeliverySummaryData {
 
 export interface EditLoopSummaryData {
   status: string
+  checkpoint_id: string
   changed_file_count: number
   changed_file_preview: string[]
   validation_status?: string
   validation_label?: string
   validation_command?: string
+  rerun_validation_command?: string
   next_action?: string
   rollback_command?: string
   rollback_note?: string

@@ -529,10 +529,12 @@ describe('buildEditLoopSummary', () => {
     ], undefined, t)
 
     expect(summary?.status).toBe('ready')
+    expect(summary?.checkpoint_id).toMatch(/^edit-[a-z0-9]+$/)
     expect(summary?.changed_file_count).toBe(2)
     expect(summary?.changed_file_preview).toEqual(['frontend/src/App.tsx', 'docs/With Space.md'])
     expect(summary?.validation_label).toBe('status.passed')
     expect(summary?.validation_command).toBe('npm test')
+    expect(summary?.rerun_validation_command).toBe('npm test')
     expect(summary?.next_action).toBe('review and commit')
     expect(summary?.rollback_command).toBe("git restore --worktree -- frontend/src/App.tsx 'docs/With Space.md'")
     expect(summary?.rollback_note).toBe('events.editLoopRollbackNote')
@@ -571,6 +573,27 @@ describe('buildEditLoopSummary', () => {
     expect(summary?.status).toBe('ready')
     expect(summary?.validation_command).toBe('go test ./...')
     expect(summary?.next_action).toBe('ship it')
+  })
+
+  it('keeps checkpoint stable across cloned evidence payloads', () => {
+    const report: FinalReportData = {
+      status: 'done',
+      validation: { status: 'passed', results: [{ status: 'passed', command: 'npm test' }] },
+    }
+    const files = [
+      { path: 'b.ts', kind: 'modified' },
+      { path: 'a.ts', kind: 'modified' },
+    ]
+
+    const summary = buildEditLoopSummary(report, files, undefined, t)
+    const clonedSummary = buildEditLoopSummary(
+      { ...report, validation: { ...report.validation, results: [...(report.validation?.results || [])] } },
+      files.map((file) => ({ ...file })),
+      undefined,
+      t,
+    )
+
+    expect(summary?.checkpoint_id).toBe(clonedSummary?.checkpoint_id)
   })
 })
 

@@ -269,8 +269,12 @@ const RecentRunEvidenceCard = memo(function RecentRunEvidenceCard({ summary, run
         </span>
       </div>
       <div className="grid grid-cols-1 gap-1.5">
+        <EvidenceRow icon={<GitBranch size={11} />} label={t('changes.evidenceCheckpoint')} value={summary.checkpoint_id} monoValue />
         <EvidenceRow icon={<FileText size={11} />} label={t('changes.evidenceFiles')} value={String(summary.changed_file_count)} detail={summary.changed_file_preview.join(', ')} />
         <EvidenceRow icon={<CheckCircle2 size={11} />} label={t('changes.evidenceValidation')} value={summary.validation_label || t('status.notRun')} detail={summary.validation_command} tone={validationColor} monoDetail />
+        {summary.rerun_validation_command && (
+          <EvidenceRow icon={<RefreshCw size={11} />} label={t('changes.evidenceRerun')} value={summary.rerun_validation_command} monoValue />
+        )}
         {summary.rollback_command && (
           <EvidenceRow icon={<RotateCcw size={11} />} label={t('changes.evidenceRollback')} value={summary.rollback_command} detail={summary.rollback_note} monoValue />
         )}

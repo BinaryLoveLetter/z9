@@ -225,14 +225,17 @@ export function buildEditLoopSummary(
   const validationCommand = pickValidationCommand(report, validationEvidence)
   const rollbackCommand = changedFiles.length > 0 ? rollbackCommandForFiles(changedFiles) : ''
   const status = editLoopStatus(report?.status, validationStatus, changedFiles.length)
+  const checkpointId = buildEditLoopCheckpointId(report, changedFiles, validationStatus, validationCommand)
 
   return {
     status,
+    checkpoint_id: checkpointId,
     changed_file_count: changedFiles.length,
     changed_file_preview: changedFiles.map((file) => file.path || file.summary || '').filter(Boolean).slice(0, 3),
     validation_status: validationStatus,
     validation_label: validationStatus ? validationLabel(validationStatus, t) : '',
     validation_command: validationCommand,
+    rerun_validation_command: validationCommand,
     next_action: nextAction,
     rollback_command: rollbackCommand,
     rollback_note: rollbackCommand ? t('events.editLoopRollbackNote') : '',
@@ -485,6 +488,37 @@ function rollbackCommandForFiles(files: RunDiffSummaryFile[]) {
   if (paths.length === 0) return ''
   const suffix = files.length > paths.length ? ' ...' : ''
   return `git restore --worktree -- ${paths.map(quoteShellArg).join(' ')}${suffix}`
+}
+
+function buildEditLoopCheckpointId(
+  report: FinalReportData | undefined,
+  files: RunDiffSummaryFile[],
+  validationStatus: string,
+  validationCommand: string,
+) {
+  const runId = (report?.run_id || '').trim()
+  if (runId) return `edit-${slugifyCheckpointPart(runId).slice(0, 32)}`
+
+  const source = [
+    report?.status || '',
+    validationStatus || '',
+    validationCommand || '',
+    ...files.map((file) => file.path || file.summary || '').filter(Boolean).sort(),
+  ].join('\n')
+  return `edit-${hashCheckpointSource(source)}`
+}
+
+function hashCheckpointSource(source: string) {
+  let hash = 2166136261
+  for (let index = 0; index < source.length; index += 1) {
+    hash ^= source.charCodeAt(index)
+    hash = Math.imul(hash, 16777619) >>> 0
+  }
+  return hash.toString(36).padStart(7, '0')
+}
+
+function slugifyCheckpointPart(value: string) {
+  return value.replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^-+|-+$/g, '') || 'run'
 }
 
 function quoteShellArg(value: string) {

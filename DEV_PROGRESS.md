@@ -1,5 +1,25 @@
 # Alaric - 开发进度
 
+### 2026-06-19 - 下一轮优化 4/7 编辑闭环第三阶段
+
+#### Completed
+- 在最近任务证据中新增稳定 `checkpoint_id`，优先复用 run id，缺失时基于任务状态、验证命令和改动文件生成确定性 hash，方便对照一次编辑闭环。
+- `Changes` 面板的最近任务证据卡新增 checkpoint、复跑验证命令、回滚命令展示，把“看改动 -> 复跑验证 -> 必要时回滚 -> 打开 Run Details”串成同一张卡片。
+- `buildEditLoopSummary` 扩展 `rerun_validation_command`，优先使用失败验证命令，其次使用已执行或推荐命令，保持和现有验证证据来源一致。
+- 补充中英文文案和单元测试，覆盖 checkpoint 格式、复跑命令和 cloned API payload 下 checkpoint 稳定性。
+
+#### Current position
+- 下一轮第 4 项已完成：编辑闭环已经具备可引用的 checkpoint、可复跑验证提示和回滚提示，不需要新增后端接口。
+- 本轮不执行真实回滚、不自动删除未跟踪文件，仍由用户或 Agent 在复核 diff 后执行具体命令。
+- 下一步进入第 5 项：DeepSeek Cost 面板细化，重点展示缓存友好的成本趋势和长会话信号。
+
+#### Verification
+- `cd frontend; npm run lint` - PASS。
+- `cd frontend; npm test -- runDetailsHelpers.test.ts` - PASS，1 个测试文件、83 个用例通过。
+
+#### Secret handling
+- 本轮只处理任务证据字段、UI 文案和测试；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-19 - 下一轮优化 3/7 Monaco chunk 优化
 
 #### Completed
