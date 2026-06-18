@@ -134,10 +134,11 @@ const ContextHintButton = memo(function ContextHintButton({
   return (
     <button
       onClick={handleSelect}
+      title={hint.text}
       className="ui-focus-ring flex min-h-7 shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-xs transition-colors hover:bg-[var(--bg3)]"
       style={{ background: 'var(--bg3)', color: hint.color, fontSize: '10px' }}>
       <Icon size={9} />
-      {hint.text}
+      <span className="hidden sm:inline">{hint.text}</span>
     </button>
   )
 })

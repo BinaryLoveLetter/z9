@@ -66,10 +66,10 @@ function Header() {
           </button>
         )}
         {!isMobile && (
-          <div className="flex items-center gap-1 rounded-md px-1.5 py-0.5" style={{ background: 'var(--bg3)', border: '1px solid var(--border)' }}>
+          <div className="flex items-center gap-0.5 rounded-md px-1 py-0.5 opacity-70 transition-opacity hover:opacity-100" style={{ background: 'transparent', border: '1px solid transparent' }}>
             <button
               onClick={toggleWorkbench}
-              className="p-1 rounded transition-colors hover:opacity-80"
+              className="ui-icon-button ui-focus-ring !min-h-7 !min-w-7"
               style={{ color: workbenchEnabled ? 'var(--accent)' : 'var(--text2)' }}
               title={workbenchEnabled ? t('header.closeWorkbench') : t('header.openWorkbench')}
             >
@@ -79,7 +79,7 @@ function Header() {
               <>
                 <button
                   onClick={toggleLeftPanel}
-                  className="p-1 rounded transition-colors hover:opacity-80"
+                  className="ui-icon-button ui-focus-ring !min-h-7 !min-w-7"
                   style={{ color: leftPanelVisible ? 'var(--accent)' : 'var(--text2)' }}
                   title={leftPanelVisible ? t('header.hideLeftPanel') : t('header.showLeftPanel')}
                 >
@@ -87,7 +87,7 @@ function Header() {
                 </button>
                 <button
                   onClick={toggleRightPanel}
-                  className="p-1 rounded transition-colors hover:opacity-80"
+                  className="ui-icon-button ui-focus-ring !min-h-7 !min-w-7"
                   style={{ color: rightPanelVisible ? 'var(--accent)' : 'var(--text2)' }}
                   title={rightPanelVisible ? t('header.hideRightPanel') : t('header.showRightPanel')}
                 >
@@ -104,25 +104,25 @@ function Header() {
         {isMobile && (
           <button
             onClick={() => setMobileInspectorOpen(true)}
-            className="p-1 rounded transition-colors"
+            className="ui-icon-button ui-focus-ring !min-h-8 !min-w-8"
             style={{ color: 'var(--text2)' }}
             title={t('header.inspector')}
           >
             <PanelRight size={18} />
           </button>
         )}
-        <button onClick={() => setSettingsOpen(true)} className="p-1 rounded transition-colors hover:opacity-80"
+        <button onClick={() => setSettingsOpen(true)} className="ui-icon-button ui-focus-ring !min-h-8 !min-w-8"
           style={{ color: 'var(--text2)' }} title={t('header.settings')}>
           <Settings size={14} />
         </button>
-        <button onClick={toggleZenMode} className="p-1 rounded transition-colors hover:opacity-80"
+        <button onClick={toggleZenMode} className="ui-icon-button ui-focus-ring !min-h-8 !min-w-8"
           style={{ color: zenMode ? 'var(--accent)' : 'var(--text2)' }}
           title={`${zenMode ? t('header.exitZen') : t('header.enterZen')} (${formatShortcut(shortcuts.toggleZen)})`}>
           {zenMode ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
         </button>
         <button
           onClick={toggleTheme}
-          className="p-1 rounded transition-colors hover:opacity-80"
+          className="ui-icon-button ui-focus-ring !min-h-8 !min-w-8"
           style={{ color: 'var(--text2)' }}
           title={t('header.theme')}
         >

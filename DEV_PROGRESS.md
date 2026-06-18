@@ -1,5 +1,29 @@
 # Alaric - 开发进度
 
+### 2026-06-19 - 前端视觉与排版第二轮调整
+
+#### Completed
+- 移动端 `TaskLauncher` 继续压缩：三项高频快捷动作改为一行紧凑入口，说明文字只在桌面端展示。
+- 低频任务模板在移动端折叠到“更多”，默认只保留继续推进、修复验证、看变更、本地门禁和打开本地项目。
+- 底部 `ContextQuickInsert` / `ContextHints` 在移动端只显示图标并保留 title，减少输入区上方文字噪音。
+- 顶部工作台布局按钮弱化为透明轻量图标组，设置、禅模式、主题等图标按钮统一命中区域和 focus ring。
+
+#### Current position
+- 第二轮继续降低移动端首屏密度：390x844 视口可见按钮约从 22 个降到 19 个，可见正文从约 200 字符降到约 123 字符。
+- 桌面端顶部工具仍可用，但视觉权重更低，主任务区域更突出。
+- 本轮仍只改前端表现层和嵌入资源，不改后端 API，不引入新 UI 框架。
+
+#### Verification
+- `cd frontend; npm test -- src/components/chat/TaskLauncher.test.ts src/components/chat/ContextQuickInsert.test.ts` - PASS，2 个测试文件、8 个用例通过。
+- `cd frontend; npm run lint` - PASS。
+- `cd frontend; npm run build:embed` - PASS。
+- `cd frontend; npm run smoke:daily-workflow` - PASS。
+- `cd frontend; npm run smoke:left-tree` - PASS。
+- 桌面与移动视口截图检查 - PASS，移动端无横向滚动，任务入口更紧凑。
+
+#### Secret handling
+- 本轮只处理前端组件、样式和嵌入静态资源；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-19 - 前端视觉与排版第一轮调整
 
 #### Completed
