@@ -19,6 +19,7 @@
 - [本机 Doctor 脚本](../scripts/personal-doctor.ps1)：检查本机命令、Git 状态、敏感文件忽略规则、依赖和常用端口。
 - [私人仓库推送前门禁](../scripts/personal-push-gate.ps1)：推送前组合运行 Doctor、敏感信息扫描、完整自检和前端性能 smoke。
 - [每周维护脚本](../scripts/personal-weekly-maintenance.ps1)：组合运行 Doctor、secret scan、完整自检、健康脚本预检和前端性能详细 smoke。
+- [个人测试分层](PERSONAL_TESTING_TIERS.md)：按变更影响选择日常门禁、聚焦 smoke、阶段性门禁和完整门禁。
 - [Agent 回归检查](../scripts/agent-regression-check.ps1)：验证 `AGENTS.md`、敏感文件忽略、repo map 和 AI 变更记录边界。
 - [仓库摘要生成](../scripts/update-repo-map.ps1)：生成本地 `.alaric/repo-map.md`，用于快速建立项目上下文，不提交。
 - [Agent 上下文包生成](../scripts/update-agent-context-pack.ps1)：组合规则、项目摘要、近期进度和 repo map，生成本地 `.alaric/context/agent-context.md`。

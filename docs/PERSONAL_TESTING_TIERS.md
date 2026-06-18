@@ -1,0 +1,55 @@
+# 个人测试分层
+
+本文档用于自用开发时选择验证强度，不用于公开发布流程。
+
+## 影响计划
+
+先运行只读影响计划：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1
+```
+
+它会根据当前 staged、unstaged 和 untracked 文件输出：
+
+- 影响面：Go、前端、脚本、文档。
+- 日常门禁：当前 diff 对应的最小验证命令。
+- 推荐 smoke：Run Details、daily workflow、LeftTree 或 Workspace 等聚焦浏览器 smoke。
+- 完整门禁：适合阶段性复核或推送私人仓库前执行。
+
+## 日常门禁
+
+小改动优先执行：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly
+```
+
+如果计划合理，再执行计划中的聚焦命令。前端组件有同名测试时，优先跑 targeted Vitest；没有同名测试或影响面较宽时，回退到全量 `npm test`。
+
+## 阶段性门禁
+
+较大改动或完成一组任务后执行：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-weekly-maintenance.ps1 -Quick
+```
+
+它覆盖 Doctor、敏感信息检查、Agent 回归、FastOnly Go 测试、Windows binary 构建和 Web startup precheck。
+
+## 完整门禁
+
+准备推送私人仓库、做大重构或怀疑基础能力被影响时执行：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1 -Full
+```
+
+完整门禁会扩大到全项目 Go short tests、`go vet ./...`、可用时的 `golangci-lint`、前端 lint、Windows binary 构建和 Web startup precheck。
+
+## 边界
+
+- 不为了省时间跳过 secret scan。
+- 不把真实 API Key、token、cookie、Bearer value、密码或 private value 写入测试 fixture。
+- 不用 smoke 替代必要的单元测试；smoke 只验证用户可见路径不空白、不报错。
+- 不发布时也保留完整门禁入口，作为本地长期演进的回归基线。

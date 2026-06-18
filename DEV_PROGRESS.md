@@ -1,5 +1,25 @@
 # Alaric - 开发进度
 
+### 2026-06-19 - 长期打磨 5/5 测试进一步分层
+
+#### Completed
+- 新增只读脚本 `scripts/test-impact-plan.ps1`，根据 staged、unstaged 和 untracked 文件输出影响面、日常门禁、推荐 smoke 和完整门禁。
+- 影响计划会识别 Go、前端、脚本和文档改动；前端组件有同名测试时优先给出 targeted Vitest，否则回退到全量 `npm test`。
+- 新增 `docs/PERSONAL_TESTING_TIERS.md`，把影响计划、日常门禁、阶段性门禁和完整门禁的使用边界沉淀为中文文档。
+- `docs/INDEX.md` 已加入个人测试分层入口，日常维护时不用在历史文档里翻找。
+
+#### Current position
+- 长期打磨 5 项已全部完成：前端主路径精简、本地长期数据治理、真实使用路径 smoke、错误恢复计划、测试分层入口均已落地。
+- 当前仍保持私人自用边界：未发布、未推送远端、未创建公开 PR。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` - PASS。
+
+#### Secret handling
+- 本轮只新增本地验证规划脚本和中文维护文档；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-19 - 长期打磨 4/5 错误恢复体验
 
 #### Completed
