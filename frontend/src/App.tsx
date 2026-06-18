@@ -15,6 +15,7 @@ import { useKeyboardShortcuts } from './hooks/useKeyboard'
 import ErrorBoundary from './components/common/ErrorBoundary'
 import AuthGate from './components/auth/AuthGate'
 import { onPageVisible, shouldRunForegroundRefresh } from './utils/visibility'
+import { useChatStore } from './store/chatStore'
 
 const TerminalPanel = lazy(() => import('./components/terminal/TerminalPanel'))
 
@@ -62,8 +63,10 @@ function AuthenticatedApp() {
   const leftPanelVisible = useSettingsStore((s) => s.leftPanelVisible)
   const rightPanelVisible = useSettingsStore((s) => s.rightPanelVisible)
   const terminalVisible = useSettingsStore((s) => s.terminalVisible)
+  const messageCount = useChatStore((s) => s.messages.length)
+  const hasConversation = messageCount > 0
   const showLeftPanel = !zenMode && workbenchEnabled && (isMobile ? mobileSidebarOpen : leftPanelVisible)
-  const showRightPanel = !zenMode && workbenchEnabled && (isMobile ? mobileInspectorOpen : rightPanelVisible)
+  const showRightPanel = !zenMode && workbenchEnabled && (isMobile ? mobileInspectorOpen : rightPanelVisible && hasConversation)
 
   // Load settings from server file on mount + auto-refresh every 30s
   useEffect(() => {

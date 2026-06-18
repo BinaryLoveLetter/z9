@@ -29,7 +29,7 @@ function ContextQuickInsert() {
   }, [setInput])
 
   return (
-    <div className="flex items-center gap-1.5 overflow-x-auto px-3 py-1" style={{ borderTop: '1px solid var(--border)' }}>
+    <div className="hidden items-center gap-1.5 overflow-x-auto px-3 py-1 sm:flex" style={{ borderTop: '1px solid var(--border)' }}>
       <span className="hidden shrink-0 text-xs sm:inline" style={{ color: 'var(--text2)', fontSize: '10px' }}>
         {t('contextInsert.label')}
       </span>

@@ -21,6 +21,12 @@ function SessionTabs() {
     document.dispatchEvent(new CustomEvent('alaric-open-context-tab', { detail: { tab } }))
   }, [])
 
+  const hasMessages = messageCount > 0
+
+  if ((isMobile || recent.length <= 1) && !hasMessages) {
+    return null
+  }
+
   if (isMobile || recent.length <= 1) {
     return (
       <CurrentTaskBar
@@ -64,13 +70,15 @@ function SessionTabs() {
           <Plus size={14} />
         </button>
       </div>
-      <CurrentTaskBar
-        title={currentTitle}
-        messageLabel={messageLabel}
-        onOpenChanges={() => openContextTab('changes')}
-        onOpenValidation={() => openContextTab('diagnostics')}
-        t={t}
-      />
+      {hasMessages && (
+        <CurrentTaskBar
+          title={currentTitle}
+          messageLabel={messageLabel}
+          onOpenChanges={() => openContextTab('changes')}
+          onOpenValidation={() => openContextTab('diagnostics')}
+          t={t}
+        />
+      )}
     </div>
   )
 }

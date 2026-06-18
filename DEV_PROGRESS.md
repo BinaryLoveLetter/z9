@@ -1,5 +1,31 @@
 # Alaric - 开发进度
 
+### 2026-06-19 - 前端空状态视觉重构
+
+#### Completed
+- 针对第 3-6 轮后仍显生硬的问题，重新按首屏视觉层级做了一轮重构，而不是继续微调边距。
+- `TaskLauncher` 从“主卡片 + 三张同权重小卡 + 多个次级按钮”改为“单主行动 + 一行轻量次行动 + 默认收起更多任务”。
+- 空会话时桌面端不再显示右侧上下文面板，避免空白面板抢占首屏；进入对话后仍按原工作台设置显示右侧面板。
+- 移动端默认隐藏上下文提示、快捷插入和权限模式条，解决输入区上方碎图标挤压的问题。
+- 空会话时隐藏“当前任务 / 0 消息”会话信息条，让首屏更安静。
+- 首屏容器改为明确的 `min(calc(100% - 40px), 560px)` 宽度，桌面居中、移动端保留 20px 安全边距。
+
+#### Current position
+- 当前首屏更接近“私人本地工作台”：入口更少、主行动更清晰、移动端底部干扰明显减少。
+- 390x844 移动视口可见按钮约 11 个、可见正文约 136 字符，无横向滚动；桌面主入口居中在 560px 宽度。
+- 本轮仍只改前端表现层和中文进度记录；不改后端 API，不引入新 UI 框架，不发布，不推送远端。
+
+#### Verification
+- `cd frontend; npm run lint` - PASS。
+- `cd frontend; npm test -- src/components/chat/TaskLauncher.test.ts src/components/chat/ContextQuickInsert.test.ts src/components/layout/RightContext.test.ts src/components/layout/LeftTree.test.ts` - PASS，4 个测试文件、20 个用例通过。
+- `cd frontend; npm run build:embed` - PASS。
+- `cd frontend; npm run smoke:left-tree` - PASS。
+- `cd frontend; npm run smoke:daily-workflow` - PASS。
+- 桌面与移动视口截图检查 - PASS，无横向滚动、无明显遮挡；截图保存在本地 `tmp_visual_qa_frontend_redesign_final/`，不提交。
+
+#### Secret handling
+- 本轮只处理前端组件、嵌入静态资源和中文进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-19 - 前端视觉与排版第 3-6 轮收尾
 
 #### Completed

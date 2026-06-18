@@ -1,4 +1,4 @@
-import { BookOpen, CalendarCheck, ClipboardCheck, FileSearch, FlaskConical, GitBranch, GitPullRequest, Wrench } from 'lucide-react'
+import { BookOpen, CalendarCheck, ChevronDown, ClipboardCheck, FileSearch, FlaskConical, FolderOpen, GitBranch, GitPullRequest, Wrench } from 'lucide-react'
 import { memo, useCallback, useMemo, useState } from 'react'
 import { useChatStore } from '../../store/chatStore'
 import { useTranslation, type TranslationKey } from '../../i18n'
@@ -19,7 +19,7 @@ const PRIMARY_TEMPLATE_KEYS = new Set<TranslationKey>(['task.continue', 'task.fi
 function TaskLauncher({ onOpenProject }: { onOpenProject?: () => void }) {
   const setInput = useChatStore((s) => s.setInput)
   const { t } = useTranslation()
-  const [mobileMoreOpen, setMobileMoreOpen] = useState(false)
+  const [moreOpen, setMoreOpen] = useState(false)
   const templates = useMemo(() => taskLauncherTemplates.map(({ icon: Icon, labelKey, promptKey, descKey }) => ({
     Icon,
     labelKey,
@@ -43,15 +43,18 @@ function TaskLauncher({ onOpenProject }: { onOpenProject?: () => void }) {
   }, [setInput, t])
 
   return (
-    <div className="mx-auto flex min-h-[320px] w-full max-w-2xl flex-col justify-center px-4 py-6 sm:min-h-[360px] sm:px-6 sm:py-10">
-      <div className="mb-4 text-center sm:mb-6">
+    <div
+      className="flex min-h-[360px] flex-col justify-center py-8 sm:min-h-[420px] sm:py-12"
+      style={{ width: 'min(calc(100% - 40px), 560px)', marginLeft: 'auto', marginRight: 'auto' }}
+    >
+      <div className="mb-6 text-left sm:mb-7">
         <div className="text-[11px] font-medium" style={{ color: 'var(--accent)' }}>
           {t('task.launcherEyebrow')}
         </div>
-        <div className="mt-1 text-2xl font-semibold text-balance" style={{ color: 'var(--text)' }}>
+        <div className="mt-1 text-[28px] font-semibold leading-tight text-balance sm:text-[32px]" style={{ color: 'var(--text)' }}>
           Alaric
         </div>
-        <div className="mx-auto mt-2 max-w-md text-sm leading-relaxed text-pretty" style={{ color: 'var(--text2)' }}>
+        <div className="mt-3 max-w-[42ch] text-sm leading-relaxed text-pretty" style={{ color: 'var(--text2)' }}>
           {t('task.launcherHint')}
         </div>
       </div>
@@ -59,21 +62,21 @@ function TaskLauncher({ onOpenProject }: { onOpenProject?: () => void }) {
       <button
         type="button"
         onClick={() => selectTemplate(primaryTemplate.prompt)}
-        className="ui-panel ui-focus-ring flex w-full items-start gap-3 px-3 py-3 text-left transition-all hover:border-[var(--accent)] hover:bg-[var(--bg2)] active:scale-[0.99] sm:px-4 sm:py-4"
+        className="ui-panel ui-focus-ring group flex w-full items-start gap-3 px-3.5 py-3.5 text-left transition-[background-color,border-color,transform] hover:border-[var(--accent)] hover:bg-[var(--bg2)] active:scale-[0.99] sm:gap-4 sm:px-4 sm:py-4"
         style={{ color: 'var(--text)' }}
       >
-        <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-md sm:h-9 sm:w-9" style={{ background: 'var(--accent)', color: '#fff' }}>
+        <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-md sm:h-10 sm:w-10" style={{ background: 'var(--accent)', color: '#fff' }}>
           <primaryTemplate.Icon size={17} />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block text-sm font-semibold">{primaryTemplate.label}</span>
+          <span className="block text-base font-semibold leading-snug">{primaryTemplate.label}</span>
           <span className="mt-1 block text-xs leading-relaxed text-pretty" style={{ color: 'var(--text2)' }}>
             {primaryTemplate.desc}
           </span>
         </span>
       </button>
 
-      <div className="mt-2 grid grid-cols-3 gap-1.5 sm:mt-3 sm:gap-2">
+      <div className="mt-3 grid grid-cols-3 gap-1">
         {quickTemplates.map(({ Icon, labelKey, label, prompt, desc }) => (
           <TaskLauncherCompactButton
             key={labelKey}
@@ -86,51 +89,19 @@ function TaskLauncher({ onOpenProject }: { onOpenProject?: () => void }) {
         ))}
       </div>
 
-      <div className="mt-4 hidden flex-wrap items-center justify-center gap-1.5 sm:flex">
-        {secondaryTemplates.map(({ Icon, labelKey, label, prompt }) => (
-          <button
-            key={labelKey}
-            onClick={() => selectTemplate(prompt)}
-            className="ui-focus-ring inline-flex min-h-8 items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs transition-colors hover:bg-[var(--bg3)]"
-            style={{ color: 'var(--text2)', borderColor: 'var(--border)' }}
-          >
-            <Icon size={12} />
-            {label}
-          </button>
-        ))}
-        {onOpenProject && (
-          <button
-            type="button"
-            onClick={onOpenProject}
-            className="ui-focus-ring inline-flex min-h-8 items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs transition-colors hover:bg-[var(--bg3)]"
-            style={{ color: 'var(--text2)', borderColor: 'var(--border)' }}
-          >
-            {t('chat.openLocalProject')}
-          </button>
-        )}
-      </div>
-      <div className="mt-3 flex flex-wrap items-center justify-center gap-1.5 sm:hidden">
-        {onOpenProject && (
-          <button
-            type="button"
-            onClick={onOpenProject}
-            className="ui-focus-ring inline-flex min-h-8 items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs transition-colors hover:bg-[var(--bg3)]"
-            style={{ color: 'var(--text2)', borderColor: 'var(--border)' }}
-          >
-            {t('chat.openLocalProject')}
-          </button>
-        )}
+      <div className="mt-4">
         <button
           type="button"
-          onClick={() => setMobileMoreOpen((value) => !value)}
-          className="ui-focus-ring inline-flex min-h-8 items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs transition-colors hover:bg-[var(--bg3)]"
-          style={{ color: 'var(--text2)', borderColor: 'var(--border)' }}
+          onClick={() => setMoreOpen((value) => !value)}
+          className="ui-focus-ring inline-flex min-h-8 items-center gap-1.5 rounded-md px-1.5 py-1 text-xs transition-colors hover:bg-[var(--bg3)]"
+          style={{ color: 'var(--text2)' }}
         >
           {t('context.more')}
+          <ChevronDown size={12} className="transition-transform" style={{ transform: moreOpen ? 'rotate(180deg)' : 'rotate(0deg)' }} />
         </button>
       </div>
-      {mobileMoreOpen && (
-        <div className="mt-2 grid grid-cols-2 gap-1.5 sm:hidden">
+      {moreOpen && (
+        <div className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-3">
           {secondaryTemplates.map(({ Icon, labelKey, label, prompt }) => (
             <button
               key={labelKey}
@@ -143,6 +114,17 @@ function TaskLauncher({ onOpenProject }: { onOpenProject?: () => void }) {
               <span className="truncate">{label}</span>
             </button>
           ))}
+          {onOpenProject && (
+            <button
+              type="button"
+              onClick={onOpenProject}
+              className="ui-card-muted ui-focus-ring flex min-h-9 items-center gap-1.5 px-2.5 py-1.5 text-left text-xs transition-colors hover:bg-[var(--bg3)]"
+              style={{ color: 'var(--text2)' }}
+            >
+              <FolderOpen size={12} />
+              <span className="truncate">{t('chat.openLocalProject')}</span>
+            </button>
+          )}
         </div>
       )}
     </div>
@@ -167,14 +149,14 @@ const TaskLauncherCompactButton = memo(function TaskLauncherCompactButton({
   return (
     <button
       onClick={() => onSelect(prompt)}
-      className="ui-card-muted ui-focus-ring flex min-h-10 items-center justify-center gap-1.5 px-2 py-2 text-center text-xs transition-all hover:border-[var(--accent)] hover:bg-[var(--bg3)] active:scale-[0.99] sm:min-h-[76px] sm:flex-col sm:items-start sm:justify-start sm:px-3 sm:py-2.5 sm:text-left"
+      className="ui-focus-ring flex min-h-9 items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-center text-xs transition-[background-color,color,transform] hover:bg-[var(--bg3)] active:scale-[0.98] sm:justify-start sm:text-left"
       style={{ color: 'var(--text)' }}
     >
       <span className="flex min-w-0 items-center gap-1.5 font-medium sm:gap-2">
         <Icon size={14} style={{ color: 'var(--text2)' }} />
         <span className="truncate">{label}</span>
       </span>
-      <span className="hidden leading-relaxed sm:block" style={{ color: 'var(--text2)' }}>{desc}</span>
+      <span className="sr-only">{desc}</span>
     </button>
   )
 })
