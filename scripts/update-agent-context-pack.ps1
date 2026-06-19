@@ -112,6 +112,7 @@ try {
     $lines.Add("") | Out-Null
 
     Add-FileSection $lines "Agent Rules" "AGENTS.md"
+    Add-FileSection $lines "Personal Working Rules" "docs/PERSONAL_WORKING_RULES.md"
     Add-FileSection $lines "Project Context Summary" "docs/PROJECT_CONTEXT_SUMMARY.md"
     Add-FileSection $lines "Recent Progress" "DEV_PROGRESS.md" $ProgressLines
     Add-FileSection $lines "Repo Map Excerpt" ".alaric/repo-map.md" $RepoMapLines

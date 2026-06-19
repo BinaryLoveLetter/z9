@@ -124,7 +124,7 @@ function New-ValidationPlan {
     $hasAgentContext = $Files | Where-Object {
         $_ -match '^AGENTS\.md$' -or
         $_ -match '^DEV_PROGRESS\.md$' -or
-        $_ -match '^docs/(PROJECT_CONTEXT_SUMMARY|MCP_SECURITY_POLICY|LSP_CONTEXT_POLICY)\.md$' -or
+        $_ -match '^docs/(PERSONAL_WORKING_RULES|PROJECT_CONTEXT_SUMMARY|MCP_SECURITY_POLICY|LSP_CONTEXT_POLICY)\.md$' -or
         $_ -match '^scripts/update-(repo-map|agent-context-pack)\.ps1$' -or
         $_ -match '^scripts/agent-(regression-check|behavior-fixtures)\.ps1$'
     }

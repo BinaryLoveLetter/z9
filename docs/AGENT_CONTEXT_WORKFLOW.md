@@ -20,6 +20,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context
 上下文包只汇总适合开工前快速阅读的材料：
 
 - `AGENTS.md`：项目级 Agent 规则。
+- `docs/PERSONAL_WORKING_RULES.md`：个人自用协作、验证、提交和安全约定。
 - `docs/PROJECT_CONTEXT_SUMMARY.md`：项目技术栈、入口和验证方式。
 - `DEV_PROGRESS.md` 顶部摘录：最近完成事项和当前阶段。
 - `.alaric/repo-map.md`：本地生成的仓库摘要。

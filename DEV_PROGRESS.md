@@ -2,6 +2,25 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-20 - 个人工作约定纳入 Agent 上下文包
+
+#### Completed
+- `scripts/update-agent-context-pack.ps1` 将 `docs/PERSONAL_WORKING_RULES.md` 加入本地 Agent 上下文包，确保新会话能直接看到个人自用协作、验证、提交和安全约定。
+- `docs/AGENT_CONTEXT_WORKFLOW.md` 补充个人工作约定来源说明，避免上下文包内容和生成脚本脱节。
+- `scripts/test-impact-plan.ps1` 和 `scripts/pre-commit-local.ps1` 将 `docs/PERSONAL_WORKING_RULES.md` 变化纳入 Agent 上下文包生成建议和提交前验证计划。
+- `scripts/agent-regression-check.ps1` 新增个人工作约定相关 marker，防止上下文包、影响计划和 pre-commit 联动以后被误删。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过，新增个人工作约定相关 marker 均为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 建议 Agent 上下文包、Agent 回归、pre-commit 计划和 Web 启动预检。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过，生成的 `.alaric\context\agent-context.md` 已包含 `Personal Working Rules` 来源段落。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，验证计划已列出 `scripts/update-agent-context-pack.ps1`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1` 通过，清理预览候选数为 0。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过，实际执行影响计划、Agent 上下文包生成、Agent 回归和 Web 启动预检。
+
+#### Secret handling
+- 本轮只处理本地 Agent 上下文包来源、门禁联动、回归 marker 和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-20 - pre-commit 执行 Agent 上下文包验证
 
 #### Completed
