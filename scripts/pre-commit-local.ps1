@@ -39,10 +39,25 @@ function Get-ChangedFiles {
     @($unstaged + $staged + $untracked) | Where-Object { $_ } | Sort-Object -Unique
 }
 
+function Get-SecretPattern {
+    return @(
+        'sk-[A-Za-z0-9_-]{20,}',
+        'github_pat_[A-Za-z0-9_]{22,}',
+        'ghp_[A-Za-z0-9_]{16,}',
+        'AKIA[0-9A-Z]{16}',
+        'ya29\.[0-9A-Za-z\-_]+',
+        'xox[baprs]-[0-9A-Za-z-]+',
+        'Bearer\s+[A-Za-z0-9._-]{16,}',
+        '(api[_-]?key|apikey|api-key)\s*[:=]\s*[''"]?[A-Za-z0-9._-]{16,}',
+        '(secret|token|auth[_-]?token)\s*[:=]\s*[''"]?[A-Za-z0-9._-]{16,}',
+        '(password|passwd|pwd)\s*[:=]\s*[''"]?[^\s''"]{8,}'
+    ) -join "|"
+}
+
 function Test-SecretDiff {
     param([string[]]$Arguments)
 
-    $pattern = "sk-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9_]{16,}|AKIA[0-9A-Z]{16}|Bearer\s+[A-Za-z0-9._-]{16,}|api[_-]?key\s*[:=]\s*['""]?[A-Za-z0-9._-]{16,}|token\s*[:=]\s*['""]?[A-Za-z0-9._-]{16,}|password\s*[:=]\s*['""]?[^\s``]{8,}"
+    $pattern = Get-SecretPattern
     $diff = & git @Arguments
     if ($LASTEXITCODE -ne 0) {
         throw "git $($Arguments -join ' ') failed with exit code $LASTEXITCODE"
@@ -61,7 +76,7 @@ function Test-SecretFiles {
         return
     }
 
-    $pattern = "sk-[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9_]{16,}|AKIA[0-9A-Z]{16}|Bearer\s+[A-Za-z0-9._-]{16,}|api[_-]?key\s*[:=]\s*['""]?[A-Za-z0-9._-]{16,}|token\s*[:=]\s*['""]?[A-Za-z0-9._-]{16,}|password\s*[:=]\s*['""]?[^\s``]{8,}"
+    $pattern = Get-SecretPattern
     foreach ($file in $Files) {
         if (-not (Test-Path $file -PathType Leaf)) {
             continue

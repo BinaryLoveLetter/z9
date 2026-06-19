@@ -2,6 +2,24 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-20 - pre-commit secret 扫描覆盖补齐
+
+#### Completed
+- `scripts/pre-commit-local.ps1` 将 diff 与 untracked 文件 secret 扫描的正则抽成 `Get-SecretPattern`，避免两处 pattern 漂移。
+- 提交前扫描补齐 `github_pat_`、Google OAuth `ya29.`、Slack `xox*`、`secret`、`auth_token`、`passwd`、`pwd` 等常见形态，和项目内 Go secret scanner 的覆盖更一致。
+- `scripts/agent-regression-check.ps1` 新增 pre-commit secret pattern marker，防止共享 pattern 和扩展覆盖以后被误删。
+
+#### Verification
+- `git diff --check` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过，新增 `agent.script.precommit_secret_pattern_helper` 为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 建议 Agent 上下文包、Agent 回归、pre-commit 计划和 Web 启动预检。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，secret scan 未对本轮 pattern 文本误报。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过，实际执行影响计划、Agent 上下文包、Agent 回归和 Web 启动预检。
+- PowerShell 内存合成样本检查通过，`github_pat_`、`ya29.`、`xoxb-`、`auth_token=` 和 `passwd=` 5 类形态均被 `Get-SecretPattern` 命中，未写入仓库文件。
+
+#### Secret handling
+- 本轮只处理提交前本地 secret 扫描 pattern、回归 marker 和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-20 - repo map 补齐 Agent 维护入口
 
 #### Completed
