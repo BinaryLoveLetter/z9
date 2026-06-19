@@ -2,6 +2,33 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-20 - 记录 ChangedFiles 模拟验证入口
+
+#### Completed
+- `docs/PERSONAL_TESTING_TIERS.md` 补充 `scripts\test-impact-plan.ps1 -ChangedFiles frontend/package.json` 示例，方便不制造真实 diff 时复核影响计划。
+- `docs/PERSONAL_TESTING_TIERS.md` 补充 `scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles frontend/package.json` 示例，方便复核提交前计划映射。
+- `docs/INDEX.md` 的提交前本地门禁和个人测试分层说明同步提到 `-ChangedFiles` 模拟文件列表。
+- `scripts/agent-regression-check.ps1` 新增文档 marker，固定测试分层文档和索引中的 ChangedFiles 说明。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles frontend/package.json` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles frontend/package.json` 通过。
+- `git diff --check` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` 通过；新增文档 marker 均为 pass。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过，临时 `alaric.exe` 已自动删除。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-doctor.ps1` 通过，无 block；因本轮存在未提交改动返回 working tree review。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1` 通过，预览为 0 个候选。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1 -FastOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-weekly-maintenance.ps1 -Quick -SkipFrontendPerf` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-push-gate.ps1 -AllowDirty -SkipFullCheck -SkipFrontendPerf` 通过。
+
+#### Secret handling
+- 本轮只处理本地验证说明、文档索引和 Agent 回归 marker；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-20 - pre-commit 支持模拟变更计划自检
 
 #### Completed

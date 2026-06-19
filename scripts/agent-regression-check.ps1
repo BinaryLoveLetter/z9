@@ -226,6 +226,8 @@ try {
         @{ id = "docs.index.local_cleanup_debug"; path = "docs/INDEX.md"; pattern = "debug/log"; message = "docs index describes debug/log artifact cleanup" },
         @{ id = "docs.index.push_gate_cleanup_preview"; path = "docs/INDEX.md"; pattern = "personal-push-gate\.ps1.*clean-local-artifacts\.ps1"; message = "docs index describes push gate cleanup preview" },
         @{ id = "docs.index.weekly_cleanup_preview"; path = "docs/INDEX.md"; pattern = "personal-weekly-maintenance\.ps1.*clean-local-artifacts\.ps1"; message = "docs index describes weekly cleanup preview" },
+        @{ id = "docs.index.precommit_changed_files"; path = "docs/INDEX.md"; pattern = "pre-commit-local\.ps1[\s\S]*ChangedFiles"; message = "docs index describes pre-commit ChangedFiles simulation" },
+        @{ id = "docs.testing_tiers_changed_files"; path = "docs/PERSONAL_TESTING_TIERS.md"; pattern = "test-impact-plan\.ps1 -ChangedFiles frontend/package\.json[\s\S]*pre-commit-local\.ps1 -PlanOnly -ChangedFiles frontend/package\.json"; message = "testing tiers document ChangedFiles simulation examples" },
         @{ id = "docs.readme.local_entrypoints"; path = "README.md"; pattern = "dev-web\.ps1[\s\S]*pre-commit-local\.ps1[\s\S]*personal-quick-check\.ps1[\s\S]*clean-local-artifacts\.ps1"; message = "README includes local maintenance entrypoints" }
     )
     foreach ($marker in $requiredDocMarkers) {

@@ -10,6 +10,12 @@
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1
 ```
 
+需要验证某类文件变更会触发哪些计划，但不想制造真实 git diff 时，可以传入模拟文件列表：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles frontend/package.json
+```
+
 它会根据当前 staged、unstaged 和 untracked 文件输出：
 
 - 影响面：Go、前端、脚本、文档。
@@ -24,6 +30,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly
+```
+
+需要复核提交前计划映射本身时，也可以传入模拟文件列表：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles frontend/package.json
 ```
 
 `pre-commit-local.ps1 -PlanOnly` 会做空白检查、敏感扫描，并把 `scripts\test-impact-plan.ps1` 纳入验证计划；如果已经单独运行过影响计划，可以把它作为同一份计划复核，不需要为了文档流程重复执行。
