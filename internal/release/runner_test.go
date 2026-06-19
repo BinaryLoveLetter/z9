@@ -224,6 +224,22 @@ func TestRunnerProjectOnboardingSmokeWarnsForPartialSecretIgnores(t *testing.T) 
 	}
 }
 
+func TestGitIgnoresAllBatchesPathsIncludingLastItem(t *testing.T) {
+	dir := t.TempDir()
+	runGit(t, dir, "init")
+	if err := os.WriteFile(filepath.Join(dir, ".gitignore"), []byte("*.pem\n*.pfx\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := (Runner{WorkingDir: dir}).gitIgnoresAll(context.Background(), "sample.pem", "sample.pfx")
+	if err != nil {
+		t.Fatalf("gitIgnoresAll: %v", err)
+	}
+	if strings.Join(got, ",") != "sample.pem,sample.pfx" {
+		t.Fatalf("expected both ignored paths including final stdin item, got %#v", got)
+	}
+}
+
 func TestRunnerProjectOnboardingSmokeFailsForTrackedSensitiveConfig(t *testing.T) {
 	dir := t.TempDir()
 	runGit(t, dir, "init")

@@ -141,25 +141,36 @@ func (r Runner) runGitForOnboarding(ctx context.Context, args ...string) (string
 	return string(out), err
 }
 
+func (r Runner) runGitForOnboardingInput(ctx context.Context, input string, args ...string) (string, error) {
+	gitCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	cmd := exec.CommandContext(gitCtx, "git", args...) // #nosec G204 -- fixed git executable; onboarding args are built by release checks and passed without a shell.
+	cmd.Dir = r.WorkingDir
+	cmd.Stdin = strings.NewReader(input)
+	out, err := cmd.CombinedOutput()
+	if gitCtx.Err() != nil {
+		return string(out), gitCtx.Err()
+	}
+	return string(out), err
+}
+
 func (r Runner) gitIgnoresAll(ctx context.Context, paths ...string) ([]string, error) {
 	if ok, err := r.isGitWorkTree(ctx); err != nil {
 		return nil, err
 	} else if !ok {
 		return nil, nil
 	}
-	var ignored []string
-	for _, path := range paths {
-		_, err := r.runGitForOnboarding(ctx, "check-ignore", "-q", "--", path)
-		if err == nil {
-			ignored = append(ignored, path)
-			continue
-		}
-		if exit, ok := err.(*exec.ExitError); ok && exit.ExitCode() == 1 {
-			continue
-		}
-		return ignored, err
+	if len(paths) == 0 {
+		return nil, nil
 	}
-	return ignored, nil
+	out, err := r.runGitForOnboardingInput(ctx, strings.Join(paths, "\n")+"\n", "check-ignore", "--stdin")
+	if err != nil {
+		if exit, ok := err.(*exec.ExitError); ok && exit.ExitCode() == 1 {
+			return nil, nil
+		}
+		return nil, err
+	}
+	return nonEmptyLines(out), nil
 }
 
 func (r Runner) trackedGitFiles(ctx context.Context, paths ...string) ([]string, error) {
@@ -173,14 +184,7 @@ func (r Runner) trackedGitFiles(ctx context.Context, paths ...string) ([]string,
 	if err != nil {
 		return nil, err
 	}
-	var tracked []string
-	for _, line := range strings.Split(out, "\n") {
-		line = strings.TrimSpace(line)
-		if line != "" {
-			tracked = append(tracked, line)
-		}
-	}
-	return tracked, nil
+	return nonEmptyLines(out), nil
 }
 
 func onboardingSecretIgnorePaths() []string {
@@ -249,6 +253,17 @@ func countNonEmptyLines(text string) int {
 		}
 	}
 	return count
+}
+
+func nonEmptyLines(text string) []string {
+	var lines []string
+	for _, line := range strings.Split(text, "\n") {
+		line = strings.TrimSpace(line)
+		if line != "" {
+			lines = append(lines, line)
+		}
+	}
+	return lines
 }
 
 func countStatusLines(lines []string, status string) int {

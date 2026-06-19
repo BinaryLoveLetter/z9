@@ -2,6 +2,23 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-20 - onboarding ignore 检查批量化
+
+#### Completed
+- `internal/release/onboarding.go` 将 onboarding smoke 的 `git check-ignore` 从逐路径进程调用改为一次 `--stdin` 批量调用，减少本地自检和相关测试的 Git 进程启动成本。
+- 新增 `runGitForOnboardingInput` 和 `nonEmptyLines` helper，保留 Git 命令超时、工作目录和输出解析的现有边界。
+- `internal/release/runner_test.go` 新增 `TestGitIgnoresAllBatchesPathsIncludingLastItem`，确认批量 stdin 输入末尾补换行，最后一个路径也会被识别。
+
+#### Verification
+- `go test -count=1 -v ./internal/release -run "Test(GitIgnoresAllBatchesPathsIncludingLastItem|RunnerProjectOnboardingSmoke(PassesForRepo|WarnsForPartialSecretIgnores|FailsForTrackedSensitiveConfig|FailsForTrackedExtendedSensitivePath))$"` 通过，focused onboarding 相关测试约 59 秒完成。
+- `go test -count=1 ./internal/release` 通过。
+- `git diff --check` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+
+#### Secret handling
+- 本轮只处理 onboarding smoke 的 Git ignore 批量查询和占位路径测试；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-20 - onboarding ignore 覆盖语义收紧
 
 #### Completed
