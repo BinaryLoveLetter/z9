@@ -10,6 +10,10 @@ alaric.exe
 *.swp
 *.swo
 
+# Dependency directories and tool caches
+node_modules/
+.vite/
+
 # Temporary/debug files
 tmp_*
 debug_js.txt

@@ -1,5 +1,22 @@
 # Alaric - 开发进度
 
+### 2026-06-19 - 清理误跟踪的前端依赖缓存
+
+#### Completed
+- 审视当前自用状态后，确认仓库仍有一个已跟踪的 `node_modules/.vite/vitest/.../results.json` 生成缓存文件。
+- `.gitignore` 现在显式忽略 `node_modules/` 和 `.vite/`，避免依赖目录与 Vite/Vitest 缓存再次进入提交。
+- 本轮只清理 Git 索引中的生成缓存，保留本地工作文件，不删除本机依赖目录。
+
+#### Verification
+- `git ls-files node_modules ".vite" "*/.vite/*"` - PASS，已无被 Git 跟踪的依赖/Vite 缓存文件。
+- `git check-ignore -v node_modules/.vite/vitest/da39a3ee5e6b4b0d3255bfef95601890afd80709/results.json` - PASS，缓存文件由 `.gitignore` 的 `node_modules/` 规则覆盖。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` - PASS，敏感信息扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-doctor.ps1` - REVIEW，无阻断；唯一 review 是当前工作树有本轮待提交改动。
+- `git diff --check` - PASS。
+
+#### Secret handling
+- 本轮只处理依赖缓存忽略规则、Git 索引清理和中文进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-19 - 提交前敏感 ignore 探针补齐
 
 #### Completed
