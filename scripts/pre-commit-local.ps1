@@ -176,6 +176,7 @@ function New-ValidationPlan {
     $hasEmbed = $Files | Where-Object { $_ -match '^internal/app/dist/' }
     $hasScript = $Files | Where-Object { $_ -match '^scripts/' }
     $hasGitIgnore = $Files | Where-Object { $_ -match '^\.gitignore$' }
+    $hasCleanupScript = $Files | Where-Object { $_ -match '^scripts/clean-local-artifacts\.ps1$' }
     $hasDoctorCheck = $Files | Where-Object {
         $_ -match '^\.gitignore$' -or
         $_ -match '^docs/INDEX\.md$' -or
@@ -214,6 +215,7 @@ function New-ValidationPlan {
         $_ -match '^scripts/record-ai-change\.ps1$' -or
         $_ -match '^scripts/watch-process-health\.ps1$' -or
         $_ -match '^scripts/personal-doctor\.ps1$' -or
+        $_ -match '^scripts/clean-local-artifacts\.ps1$' -or
         $_ -match '^scripts/pre-commit-local\.ps1$'
     }
 
@@ -259,6 +261,10 @@ function New-ValidationPlan {
     }
 
     if ($hasGitIgnore) {
+        $commands.Add("powershell -NoProfile -ExecutionPolicy Bypass -File scripts/clean-local-artifacts.ps1")
+    }
+
+    if ($hasCleanupScript) {
         $commands.Add("powershell -NoProfile -ExecutionPolicy Bypass -File scripts/clean-local-artifacts.ps1")
     }
 

@@ -265,6 +265,7 @@ try {
         @{ id = "script.watch_process_status_url_report"; path = "scripts/watch-process-health.ps1"; pattern = 'Get-ReportStatusUrl[\s\S]*status_url = \$reportStatusUrl'; message = "process health report stores sanitized status url" },
         @{ id = "script.watch_process_error_redaction"; path = "scripts/watch-process-health.ps1"; pattern = 'ConvertTo-SafeReportText[\s\S]*safeError[\s\S]*error = \$safeError'; message = "process health error samples redact request URL text" },
         @{ id = "script.impact_watch_process_agent_regression"; path = "scripts/test-impact-plan.ps1"; pattern = "watch-process-health[\s\S]*scripts\\agent-regression-check\.ps1"; message = "impact plan suggests agent regression for process health script changes" },
+        @{ id = "script.impact_cleanup_agent_regression"; path = "scripts/test-impact-plan.ps1"; pattern = "clean-local-artifacts[\s\S]*scripts\\agent-regression-check\.ps1"; message = "impact plan suggests agent regression for cleanup script changes" },
         @{ id = "script.impact_readme_agent_regression"; path = "scripts/test-impact-plan.ps1"; pattern = "\^README\\\.md\$[\s\S]*scripts\\agent-regression-check\.ps1"; message = "impact plan suggests agent regression for README changes" },
         @{ id = "script.agent_regression_ascii_marker_guard"; path = "scripts/agent-regression-check.ps1"; pattern = "Test-AsciiText[\s\S]*marker pattern must stay ASCII"; message = "agent regression guards marker pattern ASCII compatibility" },
         @{ id = "script.precommit_agent_context_pack"; path = "scripts/pre-commit-local.ps1"; pattern = "hasAgentContext[\s\S]*scripts/update-agent-context-pack\.ps1[\s\S]*scripts/update-agent-context-pack\.ps1"; message = "pre-commit runs agent context pack generation for context changes" },
@@ -278,6 +279,8 @@ try {
         @{ id = "script.precommit_readme_agent_regression"; path = "scripts/pre-commit-local.ps1"; pattern = "\^README\\\.md\$[\s\S]*scripts/agent-regression-check\.ps1"; message = "pre-commit runs agent regression for README changes" },
         @{ id = "script.precommit_doctor_agent_regression"; path = "scripts/pre-commit-local.ps1"; pattern = "personal-doctor[\s\S]*scripts/agent-regression-check\.ps1"; message = "pre-commit runs agent regression for doctor script changes" },
         @{ id = "script.precommit_gitignore_agent_regression"; path = "scripts/pre-commit-local.ps1"; pattern = "hasAgentBoundary[\s\S]*\^\\\.gitignore\$[\s\S]*scripts/agent-regression-check\.ps1"; message = "pre-commit runs agent regression for gitignore changes" },
+        @{ id = "script.precommit_cleanup_script_preview"; path = "scripts/pre-commit-local.ps1"; pattern = "hasCleanupScript[\s\S]*scripts/clean-local-artifacts\.ps1[\s\S]*scripts/clean-local-artifacts\.ps1"; message = "pre-commit runs cleanup preview for cleanup script changes" },
+        @{ id = "script.precommit_cleanup_agent_regression"; path = "scripts/pre-commit-local.ps1"; pattern = "hasAgentBoundary[\s\S]*clean-local-artifacts[\s\S]*scripts/agent-regression-check\.ps1"; message = "pre-commit runs agent regression for cleanup script changes" },
         @{ id = "script.precommit_secret_pattern_helper"; path = "scripts/pre-commit-local.ps1"; pattern = "Get-SecretPattern[\s\S]*github_pat_[\s\S]*ya29\\\.[\s\S]*xox\[baprs\]-[\s\S]*Test-SecretDiff[\s\S]*Get-SecretPattern[\s\S]*Test-SecretFiles[\s\S]*Get-SecretPattern"; message = "pre-commit uses shared expanded secret pattern coverage" },
         @{ id = "script.precommit_forbidden_staged_paths"; path = "scripts/pre-commit-local.ps1"; pattern = "Get-ForbiddenCommitPathPattern[\s\S]*\.alaric[\s\S]*credentials[\s\S]*service-account[\s\S]*Test-ForbiddenStagedFiles[\s\S]*--diff-filter=ACMR[\s\S]*Test-ForbiddenStagedFiles[\s\S]*Test-SecretDiff"; message = "pre-commit blocks staged private paths before content scanning" },
         @{ id = "script.precommit_extended_private_paths"; path = "scripts/pre-commit-local.ps1"; pattern = "env\\.production[\s\S]*credentials[\s\S]*secrets[\s\S]*id_rsa[\s\S]*pkcs12[\s\S]*pfx"; message = "pre-commit blocks extended private path patterns" },
@@ -462,6 +465,28 @@ try {
         }
     } catch {
         Add-Check $checks "agent.script.precommit_gitignore_agent_regression_output" "block" "pre-commit gitignore agent regression output check failed" $_.Exception.Message
+    }
+
+    try {
+        $preCommitCleanupOutput = Invoke-NativeCommandText "powershell" @(
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            "scripts/pre-commit-local.ps1",
+            "-PlanOnly",
+            "-ChangedFiles",
+            "scripts\clean-local-artifacts.ps1"
+        )
+        $cleanupIndex = $preCommitCleanupOutput.IndexOf("scripts/clean-local-artifacts.ps1")
+        $agentRegressionIndex = $preCommitCleanupOutput.IndexOf("scripts/agent-regression-check.ps1")
+        if ($cleanupIndex -ge 0 -and $agentRegressionIndex -gt $cleanupIndex) {
+            Add-Check $checks "agent.script.precommit_cleanup_script_output" "pass" "pre-commit plan lists cleanup preview and agent regression for cleanup script changes"
+        } else {
+            Add-Check $checks "agent.script.precommit_cleanup_script_output" "block" "pre-commit plan is missing cleanup preview or agent regression for cleanup script changes"
+        }
+    } catch {
+        Add-Check $checks "agent.script.precommit_cleanup_script_output" "block" "pre-commit cleanup script output check failed" $_.Exception.Message
     }
 
     foreach ($script in @("scripts/update-repo-map.ps1", "scripts/update-agent-context-pack.ps1", "scripts/record-ai-change.ps1", "scripts/clean-local-artifacts.ps1", "scripts/agent-behavior-fixtures.ps1")) {
