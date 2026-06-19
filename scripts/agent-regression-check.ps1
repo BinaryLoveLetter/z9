@@ -66,6 +66,17 @@ function Test-FileMatches {
     return $content -match $Pattern
 }
 
+function Test-AsciiText {
+    param([string]$Text)
+
+    foreach ($char in $Text.ToCharArray()) {
+        if ([int][char]$char -gt 127) {
+            return $false
+        }
+    }
+    return $true
+}
+
 function Invoke-NativeCommand {
     param(
         [string]$FilePath,
@@ -174,6 +185,10 @@ try {
         @{ id = "docs.readme.local_entrypoints"; path = "README.md"; pattern = "dev-web\.ps1[\s\S]*pre-commit-local\.ps1[\s\S]*personal-quick-check\.ps1[\s\S]*clean-local-artifacts\.ps1"; message = "README includes local maintenance entrypoints" }
     )
     foreach ($marker in $requiredDocMarkers) {
+        if (-not (Test-AsciiText $marker.pattern)) {
+            Add-Check $checks "agent.$($marker.id).pattern_ascii" "block" "marker pattern must stay ASCII for Windows PowerShell compatibility" $marker.pattern
+            continue
+        }
         if (Test-FileMatches $marker.path $marker.pattern) {
             Add-Check $checks "agent.$($marker.id)" "pass" $marker.message $marker.pattern
         } else {
@@ -187,6 +202,7 @@ try {
         @{ id = "script.impact_gitignore_doctor"; path = "scripts/test-impact-plan.ps1"; pattern = "\^\\\.gitignore\$[\s\S]*scripts\\personal-doctor\.ps1"; message = "impact plan suggests doctor for gitignore changes" },
         @{ id = "script.impact_gitignore_cleanup"; path = "scripts/test-impact-plan.ps1"; pattern = "\^\\\.gitignore\$[\s\S]*scripts\\clean-local-artifacts\.ps1"; message = "impact plan suggests cleanup preview for gitignore changes" },
         @{ id = "script.impact_readme_agent_regression"; path = "scripts/test-impact-plan.ps1"; pattern = "\^README\\\.md\$[\s\S]*scripts\\agent-regression-check\.ps1"; message = "impact plan suggests agent regression for README changes" },
+        @{ id = "script.agent_regression_ascii_marker_guard"; path = "scripts/agent-regression-check.ps1"; pattern = "Test-AsciiText[\s\S]*marker pattern must stay ASCII"; message = "agent regression guards marker pattern ASCII compatibility" },
         @{ id = "script.precommit_agent_regression"; path = "scripts/pre-commit-local.ps1"; pattern = "hasAgentBoundary[\s\S]*scripts/agent-regression-check\.ps1[\s\S]*scripts/agent-regression-check\.ps1"; message = "pre-commit runs agent regression for agent boundary changes" },
         @{ id = "script.precommit_readme_agent_regression"; path = "scripts/pre-commit-local.ps1"; pattern = "\^README\\\.md\$[\s\S]*scripts/agent-regression-check\.ps1"; message = "pre-commit runs agent regression for README changes" },
         @{ id = "script.precommit_gitignore_doctor"; path = "scripts/pre-commit-local.ps1"; pattern = "hasGitIgnore[\s\S]*scripts/personal-doctor\.ps1[\s\S]*scripts/personal-doctor\.ps1"; message = "pre-commit runs doctor for gitignore changes" },
@@ -199,6 +215,10 @@ try {
         @{ id = "script.doctor_tracked_build_artifacts"; path = "scripts/personal-doctor.ps1"; pattern = "trackedLocalArtifactPaths[\s\S]*alaric[\s\S]*\*\.exe[\s\S]*\*\.test[\s\S]*artifacts\.tracked_build_files"; message = "doctor blocks tracked local build artifacts" }
     )
     foreach ($marker in $requiredScriptMarkers) {
+        if (-not (Test-AsciiText $marker.pattern)) {
+            Add-Check $checks "agent.$($marker.id).pattern_ascii" "block" "marker pattern must stay ASCII for Windows PowerShell compatibility" $marker.pattern
+            continue
+        }
         if (Test-FileMatches $marker.path $marker.pattern) {
             Add-Check $checks "agent.$($marker.id)" "pass" $marker.message $marker.pattern
         } else {

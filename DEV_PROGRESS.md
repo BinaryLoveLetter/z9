@@ -2,6 +2,25 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-20 - Agent 回归 marker 增加 ASCII 兼容保护
+
+#### Completed
+- `scripts/agent-regression-check.ps1` 新增 `Test-AsciiText`，在执行文档和脚本 marker 前先检查 pattern 是否为 ASCII，避免 Windows PowerShell 读取 `.ps1` 时把中文正则或其他非 ASCII pattern 解析成乱码。
+- `scripts/agent-regression-check.ps1` 新增 `agent.script.agent_regression_ascii_marker_guard`，要求 ASCII marker 保护逻辑持续存在。
+- 这轮只增强 Agent 回归脚本的自保护能力，不改变业务运行路径、构建流程或外部写操作。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过，新增 `agent.script.agent_regression_ascii_marker_guard` 为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 建议 Agent 上下文包、Agent 回归、提交前计划和 Web 启动预检。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，未发现明显 secret。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过，Agent 上下文包可正常生成。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过，临时 `alaric.exe` 已自动清理。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1` 通过，清理预览候选数为 0。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过，实际执行影响计划、Agent 回归和 Web 启动预检。
+
+#### Secret handling
+- 本轮只处理 Agent 回归 marker 兼容性保护和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-20 - 文档索引对齐 Agent 回归范围
 
 #### Completed
