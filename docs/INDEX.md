@@ -19,6 +19,7 @@
 
 - [本机 Doctor 脚本](../scripts/personal-doctor.ps1)：检查本机命令、Git 状态、敏感文件忽略规则、Agent 本地生成物忽略规则、根目录 `alaric` / `*.exe` / `*.test` 构建产物忽略规则、临时产物预览、依赖和常用端口。
 - [提交前本地门禁](../scripts/pre-commit-local.ps1)：做空白检查、敏感扫描，并按 diff 类型生成或执行最小验证计划；提交前优先运行 `-PlanOnly`。
+- [本地 Web 启动预检](../scripts/dev-web.ps1)：检查默认地址端口、按需构建 `alaric.exe`，并用 `-CheckOnly` 做不常驻启动的本机可用性验证。
 - [个人快速自检](../scripts/personal-quick-check.ps1)：组合运行 Doctor、Agent 回归、workspace 安全检查、Go 快速测试、Windows binary 构建和 Web startup precheck；小改后优先用 `-FastOnly`，提交前使用默认模式或按需 `-Full`。
 - [私人仓库推送前门禁](../scripts/personal-push-gate.ps1)：推送前组合运行 Doctor、敏感信息扫描、完整自检、进程健康脚本预检、本地临时产物预览（调用 `scripts/clean-local-artifacts.ps1`）和前端性能 smoke。
 - [每周维护脚本](../scripts/personal-weekly-maintenance.ps1)：组合运行 Doctor、secret scan、完整自检、健康脚本预检、本地临时产物预览（调用 `scripts/clean-local-artifacts.ps1`）和前端性能详细 smoke。
