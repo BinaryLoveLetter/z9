@@ -151,6 +151,7 @@ try {
 
     $requiredDocMarkers = @(
         @{ id = "docs.index.local_cleanup"; path = "docs/INDEX.md"; pattern = "scripts/clean-local-artifacts\.ps1"; message = "docs index includes local artifact cleanup entry" },
+        @{ id = "docs.index.quick_check"; path = "docs/INDEX.md"; pattern = "personal-quick-check\.ps1"; message = "docs index includes personal quick check entry" },
         @{ id = "docs.index.local_cleanup_root_build"; path = "docs/INDEX.md"; pattern = "alaric.*\*\.exe.*\*\.test"; message = "docs index describes root build artifact cleanup" },
         @{ id = "docs.index.push_gate_cleanup_preview"; path = "docs/INDEX.md"; pattern = "personal-push-gate\.ps1.*clean-local-artifacts\.ps1"; message = "docs index describes push gate cleanup preview" },
         @{ id = "docs.index.weekly_cleanup_preview"; path = "docs/INDEX.md"; pattern = "personal-weekly-maintenance\.ps1.*clean-local-artifacts\.ps1"; message = "docs index describes weekly cleanup preview" }

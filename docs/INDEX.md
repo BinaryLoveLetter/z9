@@ -18,6 +18,7 @@
 ## 本地验证
 
 - [本机 Doctor 脚本](../scripts/personal-doctor.ps1)：检查本机命令、Git 状态、敏感文件忽略规则、根目录 `alaric` / `*.exe` / `*.test` 构建产物忽略规则、临时产物预览、依赖和常用端口。
+- [个人快速自检](../scripts/personal-quick-check.ps1)：组合运行 Doctor、Agent 回归、workspace 安全检查、Go 快速测试、Windows binary 构建和 Web startup precheck；小改后优先用 `-FastOnly`，提交前使用默认模式或按需 `-Full`。
 - [私人仓库推送前门禁](../scripts/personal-push-gate.ps1)：推送前组合运行 Doctor、敏感信息扫描、完整自检、进程健康脚本预检、本地临时产物预览（调用 `scripts/clean-local-artifacts.ps1`）和前端性能 smoke。
 - [每周维护脚本](../scripts/personal-weekly-maintenance.ps1)：组合运行 Doctor、secret scan、完整自检、健康脚本预检、本地临时产物预览（调用 `scripts/clean-local-artifacts.ps1`）和前端性能详细 smoke。
 - [个人测试分层](PERSONAL_TESTING_TIERS.md)：按变更影响选择日常门禁、聚焦 smoke、阶段性门禁和完整门禁。
