@@ -190,6 +190,19 @@ try {
         }
     }
 
+    $localAgentArtifactIgnorePaths = @(
+        ".alaric/repo-map.md",
+        ".alaric/context/agent-context.md",
+        ".alaric/changes/probe.md"
+    )
+    foreach ($path in $localAgentArtifactIgnorePaths) {
+        if (Test-GitIgnored $path) {
+            Add-Check $checks "ignore.local_agent_artifact.$path" "pass" "$path is ignored by git"
+        } else {
+            Add-Check $checks "ignore.local_agent_artifact.$path" "block" "$path must be ignored by git"
+        }
+    }
+
     $trackedSensitivePatterns = @(
         ".alaric",
         ".env",
