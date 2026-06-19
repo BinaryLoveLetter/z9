@@ -136,6 +136,7 @@ function New-ValidationPlan {
         $_ -match '^scripts/agent-(regression-check|behavior-fixtures)\.ps1$' -or
         $_ -match '^scripts/record-ai-change\.ps1$' -or
         $_ -match '^scripts/watch-process-health\.ps1$' -or
+        $_ -match '^scripts/personal-doctor\.ps1$' -or
         $_ -match '^scripts/pre-commit-local\.ps1$'
     }
 

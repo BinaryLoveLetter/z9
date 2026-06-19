@@ -68,6 +68,36 @@ function Test-GitIgnored {
     return $LASTEXITCODE -eq 0
 }
 
+function Test-PathInsideRepo {
+    param([string]$Path)
+
+    $root = [System.IO.Path]::GetFullPath($repoRoot.Path).TrimEnd('\', '/')
+    $target = [System.IO.Path]::GetFullPath($Path).TrimEnd('\', '/')
+    return $target.Equals($root, [System.StringComparison]::OrdinalIgnoreCase) -or
+        $target.StartsWith($root + [System.IO.Path]::DirectorySeparatorChar, [System.StringComparison]::OrdinalIgnoreCase)
+}
+
+function Get-RelativeRepoPath {
+    param([string]$Path)
+
+    $rootUri = [System.Uri](([System.IO.Path]::GetFullPath($repoRoot.Path).TrimEnd('\', '/') + [System.IO.Path]::DirectorySeparatorChar))
+    $targetUri = [System.Uri]([System.IO.Path]::GetFullPath($Path))
+    return [System.Uri]::UnescapeDataString($rootUri.MakeRelativeUri($targetUri).ToString()).Replace("\", "/")
+}
+
+function Assert-SafeReportPath {
+    param([string]$Path)
+
+    if (-not (Test-PathInsideRepo $Path)) {
+        return
+    }
+
+    $relativePath = Get-RelativeRepoPath $Path
+    if (-not (Test-GitIgnored $relativePath)) {
+        throw "OutputPath inside repository must be ignored by git: $relativePath"
+    }
+}
+
 function Test-PortListening {
     param([int]$Port)
     try {
@@ -292,7 +322,8 @@ try {
     if ($Json) {
         $jsonText = $report | ConvertTo-Json -Depth 6
         if (-not [string]::IsNullOrWhiteSpace($OutputPath)) {
-            $target = if ([System.IO.Path]::IsPathRooted($OutputPath)) { $OutputPath } else { Join-Path $repoRoot $OutputPath }
+            $target = if ([System.IO.Path]::IsPathRooted($OutputPath)) { [System.IO.Path]::GetFullPath($OutputPath) } else { [System.IO.Path]::GetFullPath((Join-Path $repoRoot $OutputPath)) }
+            Assert-SafeReportPath $target
             $targetDir = Split-Path -Parent $target
             if (-not [string]::IsNullOrWhiteSpace($targetDir)) {
                 New-Item -ItemType Directory -Force -Path $targetDir | Out-Null
