@@ -1,5 +1,5 @@
 import { BookOpen, CalendarCheck, ChevronDown, ClipboardCheck, FileSearch, FlaskConical, FolderOpen, GitBranch, GitPullRequest, Wrench } from 'lucide-react'
-import { memo, useCallback, useMemo, useState } from 'react'
+import { memo, useCallback, useId, useMemo, useState } from 'react'
 import { useChatStore } from '../../store/chatStore'
 import { useSettingsStore } from '../../store/settingsStore'
 import { useTranslation, type TranslationKey } from '../../i18n'
@@ -38,6 +38,7 @@ function TaskLauncher({ onOpenProject }: { onOpenProject?: () => void }) {
   const setMobileInspectorOpen = useSettingsStore((s) => s.setMobileInspectorOpen)
   const { t } = useTranslation()
   const [moreOpen, setMoreOpen] = useState(false)
+  const morePanelId = useId()
   const templates = useMemo(() => taskLauncherTemplates.map(({ icon: Icon, labelKey, promptKey, descKey }) => ({
     Icon,
     labelKey,
@@ -116,6 +117,8 @@ function TaskLauncher({ onOpenProject }: { onOpenProject?: () => void }) {
         <button
           type="button"
           onClick={() => setMoreOpen((value) => !value)}
+          aria-expanded={moreOpen}
+          aria-controls={morePanelId}
           className="ui-focus-ring inline-flex min-h-8 items-center gap-1.5 rounded-md px-1.5 py-1 text-xs transition-colors hover:bg-[var(--bg3)]"
           style={{ color: 'var(--text2)' }}
         >
@@ -135,7 +138,7 @@ function TaskLauncher({ onOpenProject }: { onOpenProject?: () => void }) {
         )}
       </div>
       {moreOpen && (
-        <div className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+        <div id={morePanelId} className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-3">
           {secondaryTemplates.map(({ Icon, labelKey, label, prompt }) => (
             <button
               key={labelKey}
