@@ -2,6 +2,23 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-20 - AI 变更留痕避免同名覆盖
+
+#### Completed
+- `scripts/record-ai-change.ps1` 新增唯一文件名生成逻辑：同一秒同一目标已存在记录时自动追加序号，避免覆盖旧的本地 AI 变更记录。
+- `scripts/test-impact-plan.ps1` 和 `scripts/pre-commit-local.ps1` 将 `scripts/record-ai-change.ps1` 纳入 Agent 边界变更，脚本变更会建议或执行 `scripts/agent-regression-check.ps1`。
+- `scripts/agent-regression-check.ps1` 新增 AI 变更留痕相关 marker，固定唯一文件名、安全不写 diff 内容、影响计划和 pre-commit 回归接线。
+
+#### Verification
+- `git diff --check` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过，新增 AI 变更留痕 marker 均为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 建议 Agent 上下文包、Agent 回归、pre-commit 计划和 Web 启动预检。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，验证计划已列出 `scripts\agent-regression-check.ps1`。
+- PowerShell AST 提取 `Get-UniqueChangeRecordPath` 后直接验证同名文件碰撞分支，返回 `same-2.md`，临时 `.alaric` 测试目录已删除。
+
+#### Secret handling
+- 本轮只处理本地 AI 变更记录脚本、门禁联动、回归 marker 和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-20 - 个人工作约定纳入 Agent 上下文包
 
 #### Completed

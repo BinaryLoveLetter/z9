@@ -84,7 +84,7 @@ function Get-ScriptCheckSuggestions {
     if (@($Files | Where-Object { $_ -match '^AGENTS\.md$' -or $_ -match '^DEV_PROGRESS\.md$' -or $_ -match '^docs/(PERSONAL_WORKING_RULES|PROJECT_CONTEXT_SUMMARY|MCP_SECURITY_POLICY|LSP_CONTEXT_POLICY)\.md$' -or $_ -match '^scripts/update-(repo-map|agent-context-pack)\.ps1$' -or $_ -match '^scripts/agent-(regression-check|behavior-fixtures)\.ps1$' }).Count -gt 0) {
         $checks.Add("powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1")
     }
-    if (@($Files | Where-Object { $_ -match '^AGENTS\.md$' -or $_ -match '^README\.md$' -or $_ -match '^\.gitignore$' -or $_ -match '^docs/AGENT_' -or $_ -match '^docs/INDEX\.md$' -or $_ -match '^scripts/agent-(regression-check|behavior-fixtures)\.ps1$' -or $_ -match '^scripts/personal-doctor\.ps1$' -or $_ -match '^scripts/pre-commit-local\.ps1$' }).Count -gt 0) {
+    if (@($Files | Where-Object { $_ -match '^AGENTS\.md$' -or $_ -match '^README\.md$' -or $_ -match '^\.gitignore$' -or $_ -match '^docs/AGENT_' -or $_ -match '^docs/INDEX\.md$' -or $_ -match '^scripts/agent-(regression-check|behavior-fixtures)\.ps1$' -or $_ -match '^scripts/record-ai-change\.ps1$' -or $_ -match '^scripts/personal-doctor\.ps1$' -or $_ -match '^scripts/pre-commit-local\.ps1$' }).Count -gt 0) {
         $checks.Add("powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1")
     }
     if (@($Files | Where-Object { $_ -match '^\.gitignore$' -or $_ -match '^scripts/personal-doctor\.ps1$' -or $_ -match '^docs/INDEX\.md$' }).Count -gt 0) {

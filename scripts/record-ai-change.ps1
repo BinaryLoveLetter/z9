@@ -51,6 +51,28 @@ function ConvertTo-SafeSlug {
     return $slug
 }
 
+function Get-UniqueChangeRecordPath {
+    param(
+        [string]$Directory,
+        [string]$BaseName,
+        [string]$Extension
+    )
+
+    $candidate = Join-Path $Directory "$BaseName$Extension"
+    if (-not (Test-Path -LiteralPath $candidate)) {
+        return $candidate
+    }
+
+    $index = 2
+    while ($true) {
+        $candidate = Join-Path $Directory "$BaseName-$index$Extension"
+        if (-not (Test-Path -LiteralPath $candidate)) {
+            return $candidate
+        }
+        $index++
+    }
+}
+
 Push-Location $repoRoot
 try {
     $targetDir = Resolve-RepoPath $OutputDir
@@ -79,7 +101,7 @@ try {
 
     $slug = ConvertTo-SafeSlug $Goal
     $timestamp = Get-Date -Format "yyyyMMdd-HHmmss"
-    $target = Join-Path $targetDir "$timestamp-$slug.md"
+    $target = Get-UniqueChangeRecordPath $targetDir "$timestamp-$slug" ".md"
 
     $lines = [System.Collections.Generic.List[string]]::new()
     $lines.Add("# AI Change Record") | Out-Null
