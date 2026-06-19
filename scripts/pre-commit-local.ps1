@@ -184,6 +184,13 @@ function New-ValidationPlan {
         $_ -match '^docs/INDEX\.md$' -or
         $_ -match '^docs/PERSONAL_(SELF_USE_MAINTENANCE|TESTING_TIERS|WEEKLY_CHECKLIST)\.md$'
     }
+    $hasPushGateDocs = $Files | Where-Object {
+        $_ -match '^docs/INDEX\.md$' -or
+        $_ -match '^docs/PERSONAL_(SELF_USE_MAINTENANCE|TESTING_TIERS)\.md$'
+    }
+    $hasQuickCheckDocs = $Files | Where-Object {
+        $_ -match '^docs/PERSONAL_(SELF_USE_MAINTENANCE|TESTING_TIERS)\.md$'
+    }
     $hasAgentContext = $Files | Where-Object {
         $_ -match '^AGENTS\.md$' -or
         $_ -match '^DEV_PROGRESS\.md$' -or
@@ -254,6 +261,14 @@ function New-ValidationPlan {
         $commands.Add("powershell -NoProfile -ExecutionPolicy Bypass -File scripts/clean-local-artifacts.ps1")
     }
 
+    if ($hasPushGateDocs) {
+        $commands.Add("powershell -NoProfile -ExecutionPolicy Bypass -File scripts/personal-push-gate.ps1 -AllowDirty -SkipFullCheck -SkipFrontendPerf")
+    }
+
+    if ($hasQuickCheckDocs) {
+        $commands.Add("powershell -NoProfile -ExecutionPolicy Bypass -File scripts/personal-quick-check.ps1 -FastOnly")
+    }
+
     if ($hasAgentContext) {
         $commands.Add("powershell -NoProfile -ExecutionPolicy Bypass -File scripts/update-agent-context-pack.ps1")
     }
@@ -312,6 +327,14 @@ function Invoke-ValidationCommand {
     }
     if ($Command -eq "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/personal-weekly-maintenance.ps1 -Quick -SkipFrontendPerf") {
         Invoke-NativeCommand "powershell" @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/personal-weekly-maintenance.ps1", "-Quick", "-SkipFrontendPerf")
+        return
+    }
+    if ($Command -eq "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/personal-push-gate.ps1 -AllowDirty -SkipFullCheck -SkipFrontendPerf") {
+        Invoke-NativeCommand "powershell" @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/personal-push-gate.ps1", "-AllowDirty", "-SkipFullCheck", "-SkipFrontendPerf")
+        return
+    }
+    if ($Command -eq "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/personal-quick-check.ps1 -FastOnly") {
+        Invoke-NativeCommand "powershell" @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/personal-quick-check.ps1", "-FastOnly")
         return
     }
     if ($Command -eq "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/update-agent-context-pack.ps1") {

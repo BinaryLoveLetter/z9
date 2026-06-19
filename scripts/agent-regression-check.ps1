@@ -279,6 +279,8 @@ try {
         @{ id = "script.precommit_gitignore_cleanup"; path = "scripts/pre-commit-local.ps1"; pattern = "hasGitIgnore[\s\S]*scripts/clean-local-artifacts\.ps1[\s\S]*scripts/clean-local-artifacts\.ps1"; message = "pre-commit runs cleanup preview for gitignore changes" },
         @{ id = "script.precommit_weekly_docs_maintenance"; path = "scripts/pre-commit-local.ps1"; pattern = "hasWeeklyMaintenanceDocs[\s\S]*PERSONAL_\(TESTING_TIERS\|WEEKLY_CHECKLIST\)[\s\S]*personal-weekly-maintenance\.ps1 -Quick -SkipFrontendPerf"; message = "pre-commit plans weekly maintenance for weekly checklist docs" },
         @{ id = "script.precommit_cleanup_docs_preview"; path = "scripts/pre-commit-local.ps1"; pattern = "hasCleanupDocs[\s\S]*PERSONAL_\(SELF_USE_MAINTENANCE\|TESTING_TIERS\|WEEKLY_CHECKLIST\)[\s\S]*clean-local-artifacts\.ps1"; message = "pre-commit plans cleanup preview for cleanup-related docs" },
+        @{ id = "script.precommit_push_gate_docs"; path = "scripts/pre-commit-local.ps1"; pattern = "hasPushGateDocs[\s\S]*PERSONAL_\(SELF_USE_MAINTENANCE\|TESTING_TIERS\)[\s\S]*personal-push-gate\.ps1 -AllowDirty -SkipFullCheck -SkipFrontendPerf"; message = "pre-commit plans push gate for self-use maintenance docs" },
+        @{ id = "script.precommit_quick_check_docs"; path = "scripts/pre-commit-local.ps1"; pattern = "hasQuickCheckDocs[\s\S]*PERSONAL_\(SELF_USE_MAINTENANCE\|TESTING_TIERS\)[\s\S]*personal-quick-check\.ps1 -FastOnly"; message = "pre-commit plans quick check for self-use maintenance docs" },
         @{ id = "script.clean_local_root_build_artifacts"; path = "scripts/clean-local-artifacts.ps1"; pattern = '\*\.exe[\s\S]*\*\.test[\s\S]*Join-Path \$repoRoot "alaric"'; message = "cleanup script covers root build artifacts" },
         @{ id = "script.clean_local_coverage_artifacts"; path = "scripts/clean-local-artifacts.ps1"; pattern = "coverage[\s\S]*frontend/coverage[\s\S]*coverage\.out[\s\S]*_coverage\.out[\s\S]*_coverage_new\.out"; message = "cleanup script covers coverage artifacts" },
         @{ id = "script.clean_local_debug_artifacts"; path = "scripts/clean-local-artifacts.ps1"; pattern = "debug_js\.txt[\s\S]*test-sse\.html[\s\S]*alaric_web\.log[\s\S]*alaric_web\.err[\s\S]*cmd/debug_api"; message = "cleanup script covers root debug artifacts" },
@@ -391,6 +393,29 @@ try {
         }
     } catch {
         Add-Check $checks "agent.script.precommit_weekly_docs_output" "block" "pre-commit weekly checklist docs output check failed" $_.Exception.Message
+    }
+
+    try {
+        $preCommitSelfUseDocsOutput = Invoke-NativeCommandText "powershell" @(
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            "scripts/pre-commit-local.ps1",
+            "-PlanOnly",
+            "-ChangedFiles",
+            "docs\PERSONAL_SELF_USE_MAINTENANCE.md"
+        )
+        $cleanupIndex = $preCommitSelfUseDocsOutput.IndexOf("scripts/clean-local-artifacts.ps1")
+        $pushGateIndex = $preCommitSelfUseDocsOutput.IndexOf("scripts/personal-push-gate.ps1 -AllowDirty -SkipFullCheck -SkipFrontendPerf")
+        $quickCheckIndex = $preCommitSelfUseDocsOutput.IndexOf("scripts/personal-quick-check.ps1 -FastOnly")
+        if ($cleanupIndex -ge 0 -and $pushGateIndex -gt $cleanupIndex -and $quickCheckIndex -gt $pushGateIndex) {
+            Add-Check $checks "agent.script.precommit_self_use_docs_output" "pass" "pre-commit plan lists cleanup, push gate, and quick check for self-use maintenance docs"
+        } else {
+            Add-Check $checks "agent.script.precommit_self_use_docs_output" "block" "pre-commit plan is missing cleanup, push gate, or quick check for self-use maintenance docs"
+        }
+    } catch {
+        Add-Check $checks "agent.script.precommit_self_use_docs_output" "block" "pre-commit self-use docs output check failed" $_.Exception.Message
     }
 
     foreach ($script in @("scripts/update-repo-map.ps1", "scripts/update-agent-context-pack.ps1", "scripts/record-ai-change.ps1", "scripts/clean-local-artifacts.ps1", "scripts/agent-behavior-fixtures.ps1")) {
