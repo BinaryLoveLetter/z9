@@ -116,22 +116,24 @@ const CurrentTaskBar = memo(function CurrentTaskBar({
       <button
         type="button"
         onClick={onOpenChanges}
-        className="ui-focus-ring hidden h-7 items-center gap-1 rounded-md px-2 text-[11px] transition-colors hover:bg-[var(--bg3)] sm:flex"
+        aria-label={t('session.openChanges')}
+        className="ui-focus-ring flex h-7 w-7 shrink-0 items-center justify-center gap-1 rounded-md text-[11px] transition-colors hover:bg-[var(--bg3)] sm:w-auto sm:px-2"
         style={{ color: 'var(--text2)' }}
         title={t('session.openChanges')}
       >
         <GitBranch size={11} />
-        <span>{t('context.changes')}</span>
+        <span className="hidden sm:inline">{t('context.changes')}</span>
       </button>
       <button
         type="button"
         onClick={onOpenValidation}
-        className="ui-focus-ring hidden h-7 items-center gap-1 rounded-md px-2 text-[11px] transition-colors hover:bg-[var(--bg3)] sm:flex"
+        aria-label={t('session.openValidation')}
+        className="ui-focus-ring flex h-7 w-7 shrink-0 items-center justify-center gap-1 rounded-md text-[11px] transition-colors hover:bg-[var(--bg3)] sm:w-auto sm:px-2"
         style={{ color: 'var(--text2)' }}
         title={t('session.openValidation')}
       >
         <Bug size={11} />
-        <span>{t('context.validate')}</span>
+        <span className="hidden sm:inline">{t('context.validate')}</span>
       </button>
     </div>
   )
