@@ -46,6 +46,38 @@ func TestWebCloudRunnerDryRunManifestDeniesSensitiveFiles(t *testing.T) {
 	}
 }
 
+func TestWebCloudRunnerManifestScrubsValidationCommands(t *testing.T) {
+	commandSecret := strings.Join([]string{"sk", "cloudmanifest123456"}, "-")
+	labelSecret := strings.Join([]string{"ghp", "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"}, "_")
+	sourceSecret := "source_token=" + strings.Repeat("b", 20)
+	manifest := &webCloudRunnerDryRunManifest{
+		ValidationCommands: []webCloudRunnerManifestCommand{{
+			Category: "test",
+			Label:    "Release " + labelSecret,
+			Command:  "echo api_key=" + commandSecret,
+			Source:   sourceSecret,
+		}},
+	}
+	manifest.ValidationCommands = webCloudRunnerSafeManifestCommands(manifest.ValidationCommands)
+
+	if len(manifest.ValidationCommands) != 1 {
+		t.Fatalf("validation command missing after scrub: %#v", manifest.ValidationCommands)
+	}
+	command := manifest.ValidationCommands[0]
+	if command.Command != "echo api_key=<redacted>" {
+		t.Fatalf("validation command not scrubbed: %#v", command)
+	}
+	text := fmt.Sprintf("%#v", webCloudRunnerManifestAuditMap(manifest))
+	for _, forbidden := range []string{commandSecret, labelSecret, sourceSecret} {
+		if strings.Contains(text, forbidden) {
+			t.Fatalf("manifest audit leaked validation command metadata %q in %s", forbidden, text)
+		}
+	}
+	if !strings.Contains(text, "api_key=<redacted>") {
+		t.Fatalf("manifest audit should retain redacted command summary: %s", text)
+	}
+}
+
 func TestWebCloudRunnerPlanAuditIncludesDryRunManifest(t *testing.T) {
 	dir := t.TempDir()
 	mustWriteCloudManifestTestFile(t, dir, "README.md", []byte("# test\n"))

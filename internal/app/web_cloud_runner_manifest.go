@@ -152,6 +152,7 @@ func webCloudRunnerDryRunManifestForContext(ctx webCapabilityPlanContext) *webCl
 	if len(manifest.ValidationCommands) == 0 {
 		manifest.ValidationCommands = []webCloudRunnerManifestCommand{{Category: "release", Label: "Secret scan", Command: "secret-scan", Source: "release_preflight"}}
 	}
+	manifest.ValidationCommands = webCloudRunnerSafeManifestCommands(manifest.ValidationCommands)
 	manifest.Summary = webCloudRunnerManifestSummaryFor(manifest)
 	return manifest
 }
@@ -332,10 +333,27 @@ func webCloudRunnerManifestAuditMap(manifest *webCloudRunnerDryRunManifest) map[
 		out["denied_files"] = manifest.DeniedFiles
 	}
 	if len(manifest.ValidationCommands) > 0 {
-		out["validation_commands"] = manifest.ValidationCommands
+		out["validation_commands"] = webCloudRunnerSafeManifestCommands(manifest.ValidationCommands)
 	}
 	if len(manifest.PolicySnapshot) > 0 {
 		out["policy_snapshot"] = manifest.PolicySnapshot
+	}
+	return out
+}
+
+func webCloudRunnerSafeManifestCommands(commands []webCloudRunnerManifestCommand) []webCloudRunnerManifestCommand {
+	out := make([]webCloudRunnerManifestCommand, 0, len(commands))
+	for _, command := range commands {
+		safe := webCloudRunnerManifestCommand{
+			Category: truncateForWebEvent(webRuntimeLogMessage(command.Category), 80),
+			Label:    truncateForWebEvent(webRuntimeLogMessage(command.Label), 120),
+			Command:  truncateForWebEvent(webRuntimeLogMessage(command.Command), 220),
+			Source:   truncateForWebEvent(webRuntimeLogMessage(command.Source), 120),
+		}
+		if safe.Category == "" && safe.Label == "" && safe.Command == "" && safe.Source == "" {
+			continue
+		}
+		out = append(out, safe)
 	}
 	return out
 }
