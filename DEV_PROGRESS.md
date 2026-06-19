@@ -2,6 +2,27 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-20 - pre-commit 支持模拟变更计划自检
+
+#### Completed
+- `scripts/pre-commit-local.ps1` 新增可选 `-ChangedFiles` 参数，允许不制造真实 git diff 就验证提交前计划输出。
+- Agent 回归扩展 frontend dependency 动态检查，会实际运行 `scripts/pre-commit-local.ps1 -PlanOnly -ChangedFiles frontend/package.json`，确认 `npm ci` 位于 frontend lint 之前。
+- `Invoke-NativeCommandText` 调整为捕获 stderr 但按 native exit code 判定失败，避免 Git 行尾 warning 误伤动态输出检查。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles frontend/package.json` 通过，输出先列出 `cd frontend && npm ci`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles frontend/package.json` 通过，输出仍与 pre-commit 模拟计划一致。
+- `git diff --check` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` 通过；新增 `agent.script.precommit_frontend_dependency_install_output` 检查为 pass。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过，临时 `alaric.exe` 已自动删除。
+
+#### Secret handling
+- 本轮只处理本地提交前验证计划、Agent 回归和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-20 - 前端依赖变更先提示 npm ci
 
 #### Completed

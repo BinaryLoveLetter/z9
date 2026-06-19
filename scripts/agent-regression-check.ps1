@@ -95,8 +95,14 @@ function Invoke-NativeCommandText {
         [string[]]$Arguments
     )
 
-    $output = & $FilePath @Arguments 2>&1
-    $exitCode = $LASTEXITCODE
+    $previousErrorActionPreference = $ErrorActionPreference
+    $ErrorActionPreference = "Continue"
+    try {
+        $output = & $FilePath @Arguments 2>&1
+        $exitCode = $LASTEXITCODE
+    } finally {
+        $ErrorActionPreference = $previousErrorActionPreference
+    }
     $text = ($output | ForEach-Object { $_.ToString() }) -join [Environment]::NewLine
     if ($exitCode -ne 0) {
         throw "$FilePath $($Arguments -join ' ') failed with exit code $exitCode`n$text"
@@ -257,7 +263,7 @@ try {
         @{ id = "script.precommit_repo_map_agent_regression"; path = "scripts/pre-commit-local.ps1"; pattern = "update-repo-map[\s\S]*scripts/agent-regression-check\.ps1"; message = "pre-commit runs agent regression for repo map generator changes" },
         @{ id = "script.precommit_personal_rules_context_pack"; path = "scripts/pre-commit-local.ps1"; pattern = "PERSONAL_WORKING_RULES[\s\S]*scripts/update-agent-context-pack\.ps1"; message = "pre-commit runs context pack generation for personal rules changes" },
         @{ id = "script.precommit_agent_regression"; path = "scripts/pre-commit-local.ps1"; pattern = "hasAgentBoundary[\s\S]*scripts/agent-regression-check\.ps1[\s\S]*scripts/agent-regression-check\.ps1"; message = "pre-commit runs agent regression for agent boundary changes" },
-        @{ id = "script.precommit_frontend_dependency_install"; path = "scripts/pre-commit-local.ps1"; pattern = "hasFrontendDependencies[\s\S]*frontend/\(package\|package-lock\|npm-shrinkwrap\)[\s\S]*npm ci[\s\S]*Invoke-NativeCommand `"npm`" @\(`"ci`"\)"; message = "pre-commit runs npm ci for frontend dependency manifest changes" },
+        @{ id = "script.precommit_frontend_dependency_install"; path = "scripts/pre-commit-local.ps1"; pattern = "ChangedFiles[\s\S]*hasFrontendDependencies[\s\S]*frontend/\(package\|package-lock\|npm-shrinkwrap\)[\s\S]*npm ci[\s\S]*Invoke-NativeCommand `"npm`" @\(`"ci`"\)"; message = "pre-commit runs npm ci for frontend dependency manifest changes" },
         @{ id = "script.precommit_record_ai_change_agent_regression"; path = "scripts/pre-commit-local.ps1"; pattern = "record-ai-change[\s\S]*scripts/agent-regression-check\.ps1"; message = "pre-commit runs agent regression for AI change recorder changes" },
         @{ id = "script.precommit_watch_process_agent_regression"; path = "scripts/pre-commit-local.ps1"; pattern = "watch-process-health[\s\S]*scripts/agent-regression-check\.ps1"; message = "pre-commit runs agent regression for process health script changes" },
         @{ id = "script.precommit_readme_agent_regression"; path = "scripts/pre-commit-local.ps1"; pattern = "\^README\\\.md\$[\s\S]*scripts/agent-regression-check\.ps1"; message = "pre-commit runs agent regression for README changes" },
@@ -333,6 +339,28 @@ try {
         }
     } catch {
         Add-Check $checks "agent.script.impact_frontend_dependency_install_output" "block" "impact plan frontend dependency output check failed" $_.Exception.Message
+    }
+
+    try {
+        $preCommitFrontendDependencyOutput = Invoke-NativeCommandText "powershell" @(
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            "scripts/pre-commit-local.ps1",
+            "-PlanOnly",
+            "-ChangedFiles",
+            "frontend/package.json"
+        )
+        $preCommitNpmCiIndex = $preCommitFrontendDependencyOutput.IndexOf("cd frontend && npm ci")
+        $preCommitLintIndex = $preCommitFrontendDependencyOutput.IndexOf("cd frontend && npm run lint")
+        if ($preCommitNpmCiIndex -ge 0 -and $preCommitLintIndex -gt $preCommitNpmCiIndex) {
+            Add-Check $checks "agent.script.precommit_frontend_dependency_install_output" "pass" "pre-commit plan lists npm ci before frontend lint for dependency manifest changes"
+        } else {
+            Add-Check $checks "agent.script.precommit_frontend_dependency_install_output" "block" "pre-commit plan npm ci output is missing or ordered after frontend lint"
+        }
+    } catch {
+        Add-Check $checks "agent.script.precommit_frontend_dependency_install_output" "block" "pre-commit frontend dependency output check failed" $_.Exception.Message
     }
 
     foreach ($script in @("scripts/update-repo-map.ps1", "scripts/update-agent-context-pack.ps1", "scripts/record-ai-change.ps1", "scripts/clean-local-artifacts.ps1", "scripts/agent-behavior-fixtures.ps1")) {

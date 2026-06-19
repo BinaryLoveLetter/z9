@@ -1,6 +1,7 @@
 param(
     [switch]$PlanOnly,
-    [switch]$SkipTests
+    [switch]$SkipTests,
+    [string[]]$ChangedFiles = @()
 )
 
 $ErrorActionPreference = "Stop"
@@ -292,7 +293,11 @@ function Invoke-ValidationCommand {
 Push-Location $repoRoot
 try {
     Write-Step "Changed files"
-    $files = @(Get-ChangedFiles)
+    if ($ChangedFiles.Count -gt 0) {
+        $files = @($ChangedFiles | Where-Object { $_ } | Sort-Object -Unique)
+    } else {
+        $files = @(Get-ChangedFiles)
+    }
     if ($files.Count -eq 0) {
         Write-Host "No staged or unstaged changes."
     } else {
