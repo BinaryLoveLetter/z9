@@ -89,6 +89,21 @@ function Invoke-NativeCommand {
     }
 }
 
+function Invoke-NativeCommandText {
+    param(
+        [string]$FilePath,
+        [string[]]$Arguments
+    )
+
+    $output = & $FilePath @Arguments 2>&1
+    $exitCode = $LASTEXITCODE
+    $text = ($output | ForEach-Object { $_.ToString() }) -join [Environment]::NewLine
+    if ($exitCode -ne 0) {
+        throw "$FilePath $($Arguments -join ' ') failed with exit code $exitCode`n$text"
+    }
+    return $text
+}
+
 $ignoredLocalArtifacts = @(
     ".alaric/repo-map.md",
     ".alaric/context/agent-context.md",
@@ -276,6 +291,25 @@ try {
         Add-Check $checks "agent.script.precommit_diff_secret_output_redacted" "pass" "pre-commit diff secret scan reports redacted match count"
     } else {
         Add-Check $checks "agent.script.precommit_diff_secret_output_redacted" "block" "pre-commit diff secret scan redacted output marker is missing"
+    }
+
+    try {
+        $impactPlanOutput = Invoke-NativeCommandText "powershell" @(
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            "scripts/test-impact-plan.ps1",
+            "-ChangedFiles",
+            "internal/release/onboarding.go"
+        )
+        if ($impactPlanOutput -match "Focused Go checks" -and $impactPlanOutput -match "RunnerProjectOnboardingSmoke") {
+            Add-Check $checks "agent.script.impact_release_onboarding_focused_go_output" "pass" "impact plan focused Go output appears for release onboarding changes"
+        } else {
+            Add-Check $checks "agent.script.impact_release_onboarding_focused_go_output" "block" "impact plan focused Go output is missing for release onboarding changes"
+        }
+    } catch {
+        Add-Check $checks "agent.script.impact_release_onboarding_focused_go_output" "block" "impact plan focused Go output check failed" $_.Exception.Message
     }
 
     foreach ($script in @("scripts/update-repo-map.ps1", "scripts/update-agent-context-pack.ps1", "scripts/record-ai-change.ps1", "scripts/clean-local-artifacts.ps1", "scripts/agent-behavior-fixtures.ps1")) {
