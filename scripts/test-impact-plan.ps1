@@ -1,5 +1,6 @@
 param(
-    [switch]$IncludeClean
+    [switch]$IncludeClean,
+    [string[]]$ChangedFiles = @()
 )
 
 $ErrorActionPreference = "Stop"
@@ -125,7 +126,11 @@ function Get-GoFocusedTestSuggestions {
 
 Push-Location $repoRoot
 try {
-    $files = @(Get-ChangedFiles)
+    if ($ChangedFiles.Count -gt 0) {
+        $files = @($ChangedFiles | Where-Object { $_ } | Sort-Object -Unique)
+    } else {
+        $files = @(Get-ChangedFiles)
+    }
 
     Write-Step "Changed files"
     if ($files.Count -eq 0) {
