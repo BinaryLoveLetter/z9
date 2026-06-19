@@ -2,6 +2,23 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-19 - 运行时 Provider 占位符统一
+
+#### Completed
+- `internal/config/config.go` 的 Provider 自动检测失败提示统一使用 `<your-...-api-key>` 占位符，和 README、用户指南及 CLI 错误提示保持一致。
+- `internal/tui/format.go` 的 Demo 模式 fallback 文案同步使用明确的 API key 占位符。
+- `internal/release/runner_test.go` 更新 missing-provider 输出 fixture，继续覆盖缺少 Provider 时的可操作提示。
+
+#### Verification
+- `gofmt -w internal\config\config.go internal\tui\format.go internal\release\runner_test.go` 通过。
+- `go test -count=1 ./internal/config ./internal/tui ./internal/release` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 建议 `go test -count=1 ./internal/config ./internal/release ./internal/tui`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，未发现明显 secret。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+
+#### Secret handling
+- 本轮只替换运行时提示和测试 fixture 中的占位符；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-19 - 文档与 CLI 密钥占位符去伪装
 
 #### Completed

@@ -506,7 +506,7 @@ func TestRunnerReleasePackageSmokeStartsCleanWeb(t *testing.T) {
 }
 
 func TestReleasePackageMissingProviderOutputIsActionable(t *testing.T) {
-	output := "alaric: Provider 自动检测失败: 未检测到任何可用的 AI Provider。请设置 API Key 环境变量或创建 .alaric.toml 配置文件\n  export OPENAI_API_KEY=<your-openai-key>\n"
+	output := "alaric: Provider 自动检测失败: 未检测到任何可用的 AI Provider。请设置 API Key 环境变量或创建 .alaric.toml 配置文件\n  export OPENAI_API_KEY=<your-openai-api-key>\n"
 	if !releasePackageMissingProviderOK(output) {
 		t.Fatalf("expected missing provider output to be accepted")
 	}
