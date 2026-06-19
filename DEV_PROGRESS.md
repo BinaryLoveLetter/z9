@@ -2,6 +2,25 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-19 - Agent 回归守住清理预览脚本调用
+
+#### Completed
+- `scripts/agent-regression-check.ps1` 新增 `agent.script.push_gate_cleanup_preview`，直接检查 `scripts/personal-push-gate.ps1` 仍包含 `clean-local-artifacts.ps1` 调用。
+- 同步新增 `agent.script.weekly_cleanup_preview`，直接检查 `scripts/personal-weekly-maintenance.ps1` 仍包含 `clean-local-artifacts.ps1` 调用。
+- 这样后续即使文档索引仍正确，脚本本身误删清理预览步骤也会被 Agent 回归阻断。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 已提示 Agent 上下文包与 Agent 回归。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过，新增 `agent.script.push_gate_cleanup_preview` 与 `agent.script.weekly_cleanup_preview` 均为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，未发现明显 secret。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1` 通过，输出 `clean-local-artifacts:preview count=0 bytes=0`。
+- `git diff --check` 通过。
+
+#### Secret handling
+- 本轮只处理本地 Agent 回归脚本和中文进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-19 - 活跃进度文档再次瘦身归档
 
 #### Completed

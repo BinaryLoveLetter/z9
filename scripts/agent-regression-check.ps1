@@ -159,6 +159,18 @@ try {
         }
     }
 
+    $requiredScriptMarkers = @(
+        @{ id = "script.push_gate_cleanup_preview"; path = "scripts/personal-push-gate.ps1"; pattern = "clean-local-artifacts\.ps1"; message = "push gate runs local artifact cleanup preview" },
+        @{ id = "script.weekly_cleanup_preview"; path = "scripts/personal-weekly-maintenance.ps1"; pattern = "clean-local-artifacts\.ps1"; message = "weekly maintenance runs local artifact cleanup preview" }
+    )
+    foreach ($marker in $requiredScriptMarkers) {
+        if (Test-FileMatches $marker.path $marker.pattern) {
+            Add-Check $checks "agent.$($marker.id)" "pass" $marker.message $marker.pattern
+        } else {
+            Add-Check $checks "agent.$($marker.id)" "block" "required script marker is missing from $($marker.path)" $marker.pattern
+        }
+    }
+
     foreach ($script in @("scripts/update-repo-map.ps1", "scripts/update-agent-context-pack.ps1", "scripts/record-ai-change.ps1", "scripts/clean-local-artifacts.ps1", "scripts/agent-behavior-fixtures.ps1")) {
         if (Test-Path $script -PathType Leaf) {
             Add-Check $checks "agent.script.$script" "pass" "$script exists"
