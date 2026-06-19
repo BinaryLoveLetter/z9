@@ -177,6 +177,19 @@ try {
         }
     }
 
+    $localArtifactIgnorePaths = @(
+        "alaric",
+        "alaric.exe",
+        "app.test.exe"
+    )
+    foreach ($path in $localArtifactIgnorePaths) {
+        if (Test-GitIgnored $path) {
+            Add-Check $checks "ignore.local_artifact.$path" "pass" "$path is ignored by git"
+        } else {
+            Add-Check $checks "ignore.local_artifact.$path" "block" "$path must be ignored by git"
+        }
+    }
+
     $trackedSensitivePatterns = @(
         ".alaric",
         ".env",
