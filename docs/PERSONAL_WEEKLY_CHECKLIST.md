@@ -109,7 +109,24 @@ Get-Content -Encoding utf8 DEV_PROGRESS.md -Head 20
 
 何时跳过：数据库很小、没有旧事件积累、或本周需要保留完整历史做排障。
 
-## 6. 复核下一阶段计划
+## 6. 预览本地临时产物
+
+作用：发现长期打磨过程中遗留的 ignored QA 截图、临时进程健康样本和前端 QA 日志，避免仓库根目录越来越嘈杂。
+
+执行：
+
+```powershell
+.\scripts\clean-local-artifacts.ps1
+```
+
+检查：
+- 输出只包含 `tmp_*` 目录、`tmp_process_health_*.json` 或 `frontend/.tmp-vite-changes-qa.log`。
+- 不包含 `.alaric/`、配置文件、依赖目录、构建二进制或数据库数据。
+- 如果需要清理，再显式运行 `.\scripts\clean-local-artifacts.ps1 -Apply`。
+
+何时跳过：本周没有跑视觉 QA、进程健康观察或前端临时 smoke。
+
+## 7. 复核下一阶段计划
 
 作用：确认个人优化主线没有偏离“本地稳定、少重复、可恢复、低打扰”。
 
@@ -127,7 +144,7 @@ Get-Content -Encoding utf8 docs/PERSONAL_USE_OPTIMIZATION_ROUND4_PLAN.md -Head 8
 
 何时跳过：刚完成方案更新并已提交。
 
-## 7. 记录周检结果
+## 8. 记录周检结果
 
 作用：让下次接手时知道哪些检查已经做过，哪些是主动跳过。
 

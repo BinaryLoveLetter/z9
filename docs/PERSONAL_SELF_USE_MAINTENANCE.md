@@ -133,6 +133,20 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-weekly-main
 - 本地支持 Node `>=20 <25`、npm `>=10`。
 - 当前 Windows 11 本机使用 Node 24 也在支持范围内；如遇到前端依赖或构建差异，优先用 Node 20 复现 CI 行为。
 
+临时产物清理预览：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1
+```
+
+确认预览只包含 `tmp_*`、`tmp_process_health_*.json` 或前端 QA 日志后，再执行：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1 -Apply
+```
+
+这个脚本只处理已被 Git 忽略的低价值本地临时产物，不清理依赖目录、`.alaric/`、本地配置、构建二进制或数据库运行数据。
+
 ## 自用维护节奏
 
 平时小改：
