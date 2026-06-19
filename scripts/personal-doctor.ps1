@@ -206,9 +206,8 @@ try {
 
     $trackedLocalArtifactPaths = @(
         "alaric",
-        "alaric.exe",
-        "app.test",
-        "app.test.exe"
+        "*.exe",
+        "*.test"
     )
     $trackedLocalArtifacts = @(Get-GitList (@("ls-files", "--") + $trackedLocalArtifactPaths) | Sort-Object -Unique)
     if ($trackedLocalArtifacts.Count -eq 0) {

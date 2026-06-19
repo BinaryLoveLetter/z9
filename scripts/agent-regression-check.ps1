@@ -175,7 +175,7 @@ try {
         @{ id = "script.clean_local_root_build_artifacts"; path = "scripts/clean-local-artifacts.ps1"; pattern = '\*\.exe[\s\S]*\*\.test[\s\S]*Join-Path \$repoRoot "alaric"'; message = "cleanup script covers root build artifacts" },
         @{ id = "script.doctor_root_build_ignore"; path = "scripts/personal-doctor.ps1"; pattern = "localArtifactIgnorePaths[\s\S]*alaric[\s\S]*alaric\.exe[\s\S]*app\.test[\s\S]*app\.test\.exe"; message = "doctor checks root build artifact ignore rules" },
         @{ id = "script.doctor_agent_artifact_ignore"; path = "scripts/personal-doctor.ps1"; pattern = "localAgentArtifactIgnorePaths[\s\S]*\.alaric/repo-map\.md[\s\S]*\.alaric/context/agent-context\.md[\s\S]*\.alaric/changes/probe\.md"; message = "doctor checks agent local artifact ignore rules" },
-        @{ id = "script.doctor_tracked_build_artifacts"; path = "scripts/personal-doctor.ps1"; pattern = "trackedLocalArtifactPaths[\s\S]*artifacts\.tracked_build_files"; message = "doctor blocks tracked local build artifacts" }
+        @{ id = "script.doctor_tracked_build_artifacts"; path = "scripts/personal-doctor.ps1"; pattern = "trackedLocalArtifactPaths[\s\S]*alaric[\s\S]*\*\.exe[\s\S]*\*\.test[\s\S]*artifacts\.tracked_build_files"; message = "doctor blocks tracked local build artifacts" }
     )
     foreach ($marker in $requiredScriptMarkers) {
         if (Test-FileMatches $marker.path $marker.pattern) {
