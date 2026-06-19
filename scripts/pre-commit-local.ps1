@@ -120,6 +120,7 @@ function New-ValidationPlan {
     $hasFrontendSource = $Files | Where-Object { $_ -match '^frontend/src/' -and $_ -match '\.(ts|tsx)$' }
     $hasEmbed = $Files | Where-Object { $_ -match '^internal/app/dist/' }
     $hasScript = $Files | Where-Object { $_ -match '^scripts/' }
+    $hasGitIgnore = $Files | Where-Object { $_ -match '^\.gitignore$' }
 
     if ($hasGo) {
         $packages = [System.Collections.Generic.HashSet[string]]::new()
@@ -152,6 +153,11 @@ function New-ValidationPlan {
 
     if ($hasFrontendBuild -or $hasEmbed) {
         $commands.Add("cd frontend && npm run build:embed")
+    }
+
+    if ($hasGitIgnore) {
+        $commands.Add("powershell -NoProfile -ExecutionPolicy Bypass -File scripts/personal-doctor.ps1")
+        $commands.Add("powershell -NoProfile -ExecutionPolicy Bypass -File scripts/clean-local-artifacts.ps1")
     }
 
     if ($hasScript) {
@@ -188,6 +194,14 @@ function Invoke-ValidationCommand {
     }
     if ($Command -eq "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test-impact-plan.ps1") {
         Invoke-NativeCommand "powershell" @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/test-impact-plan.ps1")
+        return
+    }
+    if ($Command -eq "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/personal-doctor.ps1") {
+        Invoke-NativeCommand "powershell" @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/personal-doctor.ps1")
+        return
+    }
+    if ($Command -eq "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/clean-local-artifacts.ps1") {
+        Invoke-NativeCommand "powershell" @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/clean-local-artifacts.ps1")
         return
     }
     if ($Command.StartsWith("go test ")) {
