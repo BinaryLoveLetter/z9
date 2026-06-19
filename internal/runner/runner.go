@@ -340,7 +340,7 @@ func cleanEnvironmentCommands(commands []EnvironmentCommand) []EnvironmentComman
 	for _, command := range commands {
 		command.Category = strings.TrimSpace(command.Category)
 		command.Label = strings.TrimSpace(command.Label)
-		command.Command = strings.TrimSpace(command.Command)
+		command.Command = vault.ScrubSecrets(strings.TrimSpace(command.Command))
 		command.WorkingDir = cleanRelPath(command.WorkingDir)
 		command.Source = strings.TrimSpace(command.Source)
 		command.Confidence = strings.TrimSpace(command.Confidence)

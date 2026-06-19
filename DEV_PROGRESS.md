@@ -2,6 +2,22 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-19 - runner 环境包验证命令脱敏
+
+#### Completed
+- `internal/runner/runner.go` 的 environment validation command 现在会在进入 runner environment package 前经过 `vault.ScrubSecrets`，与 allowed/denied 命令列表和 runner 错误信息的脱敏边界保持一致。
+- `internal/runner/runner_test.go` 新增假密钥拼接场景，确认 validation command 字段被替换为 `<redacted>`，且 JSON 环境包不包含原始假密钥。
+
+#### Verification
+- `gofmt -w internal\runner\runner.go internal\runner\runner_test.go` 通过。
+- `go test -count=1 ./internal/runner` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 建议 `go test -count=1 ./internal/runner` 和更新 Agent 上下文包。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，未发现明显 secret，验证计划包含 `scripts/test-impact-plan.ps1` 和 `go test -count=1 ./internal/runner`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+
+#### Secret handling
+- 本轮只使用测试运行时拼接的假密钥样本验证脱敏，不读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-19 - 测试分层文档对齐 pre-commit 影响计划
 
 #### Completed
