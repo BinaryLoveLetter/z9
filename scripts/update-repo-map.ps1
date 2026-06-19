@@ -37,7 +37,7 @@ function Get-RelativeRepoPath {
 }
 
 function Get-TrackedFiles {
-    $files = @(git ls-files)
+    $files = @(git -c core.quotepath=false ls-files)
     if ($LASTEXITCODE -ne 0) {
         throw "git ls-files failed with exit code $LASTEXITCODE"
     }
@@ -163,6 +163,7 @@ try {
         "scripts/personal-doctor.ps1",
         "scripts/personal-quick-check.ps1",
         "scripts/personal-weekly-maintenance.ps1",
+        "scripts/clean-local-artifacts.ps1",
         "cmd/alaric/main.go",
         "frontend/package.json"
     )
