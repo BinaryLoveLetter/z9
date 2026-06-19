@@ -83,6 +83,15 @@ Supported providers: Anthropic, OpenAI, Gemini, DeepSeek, Ollama, Groq, XAI, Ope
 
 ## Development
 
+本地自用优先使用这些 PowerShell 入口；它们封装了当前项目约定的快速检查、提交前计划门禁和临时产物清理：
+
+```powershell
+.\scripts\dev-web.ps1 -CheckOnly
+.\scripts\pre-commit-local.ps1 -PlanOnly
+.\scripts\personal-quick-check.ps1 -FastOnly
+.\scripts\clean-local-artifacts.ps1
+```
+
 ```bash
 # Go tests
 go test -short -count=1 ./...    # fast
