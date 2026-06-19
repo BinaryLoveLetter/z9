@@ -2,6 +2,24 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-20 - onboarding Git 查询去重
+
+#### Completed
+- `internal/release/onboarding.go` 在 `runProjectOnboardingSmoke` 内复用一次 `isGitWorkTree` 结果，避免 ignore/tracked 检查重复执行 `git rev-parse`。
+- 将本地凭据 tracked 检查和 `.alaric/` runtime artifact tracked 检查合并为一次 `git ls-files`，再用 `splitTrackedOnboardingPaths` 区分 fail 与 warning。
+- 保留 `gitIgnoresAll`、`trackedGitFiles` 对外的非 Git 仓库保护，同时新增内部 `*InGitWorkTree` helper 供 onboarding 已确认 Git 仓库后复用。
+- `internal/release/runner_test.go` 新增 runtime artifact 拆分测试，覆盖 `.alaric/` 大小写路径。
+
+#### Verification
+- `go test -count=1 -v ./internal/release -run "Test(SplitTrackedOnboardingPathsSeparatesRuntimeArtifacts|GitIgnoresAllBatchesPathsIncludingLastItem|RunnerProjectOnboardingSmoke(PassesForRepo|HandlesNonGitDirectory|WarnsForPartialSecretIgnores|FailsForTrackedSensitiveConfig|FailsForTrackedExtendedSensitivePath))$"` 通过，focused onboarding 相关测试约 27 秒完成。
+- `go test -count=1 ./internal/release` 通过。
+- `git diff --check` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+
+#### Secret handling
+- 本轮只处理 onboarding smoke 的 Git 查询去重和占位路径测试；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-20 - onboarding ignore 检查批量化
 
 #### Completed

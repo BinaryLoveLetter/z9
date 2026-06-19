@@ -31,9 +31,11 @@ func (r Runner) runProjectOnboardingSmoke(ctx context.Context) (string, error) {
 	var warnings []string
 	lines = append(lines, fmt.Sprintf("pass working_dir: accessible (name: %s)", filepath.Base(filepath.Clean(workingDir))))
 
+	isGitRepo := false
 	if ok, err := r.isGitWorkTree(ctx); err != nil {
 		warnings = append(warnings, "git status unavailable: "+vault.ScrubSecrets(err.Error()))
 	} else if ok {
+		isGitRepo = true
 		lines = append(lines, "pass git: repository detected")
 		if out, err := r.runGitForOnboarding(ctx, "status", "--porcelain"); err != nil {
 			warnings = append(warnings, "git status unavailable: "+vault.ScrubSecrets(err.Error()))
@@ -68,26 +70,32 @@ func (r Runner) runProjectOnboardingSmoke(ctx context.Context) (string, error) {
 
 	secretIgnorePaths := onboardingSecretIgnorePaths()
 	localCredentialPaths := onboardingLocalCredentialPathspecs()
-	if ignored, err := r.gitIgnoresAll(ctx, secretIgnorePaths...); err != nil {
-		warnings = append(warnings, "secret ignore check unavailable: "+vault.ScrubSecrets(err.Error()))
-	} else if missing := missingPaths(secretIgnorePaths, ignored); len(missing) == 0 && len(ignored) > 0 {
-		lines = append(lines, "pass ignored_paths: "+strings.Join(ignored, ", "))
-	} else if len(ignored) > 0 {
-		warnings = append(warnings, "some common local credential paths are not ignored: "+strings.Join(missing, ", "))
-	} else {
-		warnings = append(warnings, "no common local credential paths are ignored")
-	}
-	if tracked, err := r.trackedGitFiles(ctx, localCredentialPaths...); err != nil {
-		warnings = append(warnings, "tracked secret file check unavailable: "+vault.ScrubSecrets(err.Error()))
-	} else if len(tracked) > 0 {
-		lines = append(lines, "fail sensitive_files: tracked local credential path(s): "+strings.Join(tracked, ", "))
-	} else {
-		lines = append(lines, "pass sensitive_files: no common local credential paths are tracked")
-	}
-	if tracked, err := r.trackedGitFiles(ctx, ".alaric/"); err != nil {
-		warnings = append(warnings, "tracked runtime artifact check unavailable: "+vault.ScrubSecrets(err.Error()))
-	} else if len(tracked) > 0 {
-		warnings = append(warnings, "runtime artifact paths are tracked: "+strings.Join(tracked, ", "))
+	if isGitRepo {
+		if ignored, err := r.gitIgnoresAllInGitWorkTree(ctx, secretIgnorePaths...); err != nil {
+			warnings = append(warnings, "secret ignore check unavailable: "+vault.ScrubSecrets(err.Error()))
+		} else if missing := missingPaths(secretIgnorePaths, ignored); len(missing) == 0 && len(ignored) > 0 {
+			lines = append(lines, "pass ignored_paths: "+strings.Join(ignored, ", "))
+		} else if len(ignored) > 0 {
+			warnings = append(warnings, "some common local credential paths are not ignored: "+strings.Join(missing, ", "))
+		} else {
+			warnings = append(warnings, "no common local credential paths are ignored")
+		}
+
+		trackedPathspecs := append(append([]string{}, localCredentialPaths...), ".alaric/")
+		tracked, err := r.trackedGitFilesInGitWorkTree(ctx, trackedPathspecs...)
+		if err != nil {
+			warnings = append(warnings, "tracked secret file check unavailable: "+vault.ScrubSecrets(err.Error()))
+		} else {
+			trackedCredentials, trackedRuntimeArtifacts := splitTrackedOnboardingPaths(tracked)
+			if len(trackedCredentials) > 0 {
+				lines = append(lines, "fail sensitive_files: tracked local credential path(s): "+strings.Join(trackedCredentials, ", "))
+			} else {
+				lines = append(lines, "pass sensitive_files: no common local credential paths are tracked")
+			}
+			if len(trackedRuntimeArtifacts) > 0 {
+				warnings = append(warnings, "runtime artifact paths are tracked: "+strings.Join(trackedRuntimeArtifacts, ", "))
+			}
+		}
 	}
 
 	envProviders := detectedProviderEnvNames()
@@ -160,6 +168,10 @@ func (r Runner) gitIgnoresAll(ctx context.Context, paths ...string) ([]string, e
 	} else if !ok {
 		return nil, nil
 	}
+	return r.gitIgnoresAllInGitWorkTree(ctx, paths...)
+}
+
+func (r Runner) gitIgnoresAllInGitWorkTree(ctx context.Context, paths ...string) ([]string, error) {
 	if len(paths) == 0 {
 		return nil, nil
 	}
@@ -179,12 +191,30 @@ func (r Runner) trackedGitFiles(ctx context.Context, paths ...string) ([]string,
 	} else if !ok {
 		return nil, nil
 	}
+	return r.trackedGitFilesInGitWorkTree(ctx, paths...)
+}
+
+func (r Runner) trackedGitFilesInGitWorkTree(ctx context.Context, paths ...string) ([]string, error) {
 	args := append([]string{"ls-files", "--"}, paths...)
 	out, err := r.runGitForOnboarding(ctx, args...)
 	if err != nil {
 		return nil, err
 	}
 	return nonEmptyLines(out), nil
+}
+
+func splitTrackedOnboardingPaths(paths []string) ([]string, []string) {
+	var credentials []string
+	var runtimeArtifacts []string
+	for _, path := range paths {
+		normalized := filepath.ToSlash(strings.TrimSpace(path))
+		if strings.HasPrefix(strings.ToLower(normalized), ".alaric/") {
+			runtimeArtifacts = append(runtimeArtifacts, path)
+			continue
+		}
+		credentials = append(credentials, path)
+	}
+	return credentials, runtimeArtifacts
 }
 
 func onboardingSecretIgnorePaths() []string {

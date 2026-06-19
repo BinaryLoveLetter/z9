@@ -240,6 +240,21 @@ func TestGitIgnoresAllBatchesPathsIncludingLastItem(t *testing.T) {
 	}
 }
 
+func TestSplitTrackedOnboardingPathsSeparatesRuntimeArtifacts(t *testing.T) {
+	credentials, runtimeArtifacts := splitTrackedOnboardingPaths([]string{
+		".alaric/settings.json",
+		".Alaric/state.json",
+		".env",
+		"service-account-test.json",
+	})
+	if strings.Join(credentials, ",") != ".env,service-account-test.json" {
+		t.Fatalf("unexpected credential paths: %#v", credentials)
+	}
+	if strings.Join(runtimeArtifacts, ",") != ".alaric/settings.json,.Alaric/state.json" {
+		t.Fatalf("unexpected runtime artifact paths: %#v", runtimeArtifacts)
+	}
+}
+
 func TestRunnerProjectOnboardingSmokeFailsForTrackedSensitiveConfig(t *testing.T) {
 	dir := t.TempDir()
 	runGit(t, dir, "init")
