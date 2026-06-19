@@ -206,6 +206,7 @@ function New-ValidationPlan {
     $hasAgentBoundary = $Files | Where-Object {
         $_ -match '^AGENTS\.md$' -or
         $_ -match '^README\.md$' -or
+        $_ -match '^\.gitignore$' -or
         $_ -match '^docs/AGENT_' -or
         $_ -match '^docs/INDEX\.md$' -or
         $_ -match '^scripts/update-repo-map\.ps1$' -or
