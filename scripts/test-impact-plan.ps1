@@ -14,11 +14,27 @@ function Write-Step {
     Write-Host "==> $Message"
 }
 
+function Normalize-ChangedFiles {
+    param([string[]]$Files)
+
+    return @($Files |
+        Where-Object { $_ } |
+        ForEach-Object {
+            $path = $_.Trim() -replace '\\', '/'
+            while ($path.StartsWith("./")) {
+                $path = $path.Substring(2)
+            }
+            $path
+        } |
+        Where-Object { $_ } |
+        Sort-Object -Unique)
+}
+
 function Get-ChangedFiles {
     $unstaged = git diff --name-only
     $staged = git diff --cached --name-only
     $untracked = git ls-files --others --exclude-standard
-    @($unstaged + $staged + $untracked) | Where-Object { $_ } | Sort-Object -Unique
+    Normalize-ChangedFiles @($unstaged + $staged + $untracked)
 }
 
 function Get-GoPackages {
@@ -127,7 +143,7 @@ function Get-GoFocusedTestSuggestions {
 Push-Location $repoRoot
 try {
     if ($ChangedFiles.Count -gt 0) {
-        $files = @($ChangedFiles | Where-Object { $_ } | Sort-Object -Unique)
+        $files = @(Normalize-ChangedFiles $ChangedFiles)
     } else {
         $files = @(Get-ChangedFiles)
     }
