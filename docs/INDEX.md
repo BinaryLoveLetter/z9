@@ -29,7 +29,7 @@
 - [Agent 上下文包生成](../scripts/update-agent-context-pack.ps1)：组合规则、项目摘要、近期进度和 repo map，生成本地 `.alaric/context/agent-context.md`。
 - [Agent 行为 fixture](../scripts/agent-behavior-fixtures.ps1)：验证禁止密钥提交、默认不 push、私有目录忽略、MCP/LSP 策略和上下文包边界。
 - [AI 变更记录](../scripts/record-ai-change.ps1)：把目标、验证命令、分支和改动文件写入本地 `.alaric/changes/`，不提交。
-- [本地临时产物清理](../scripts/clean-local-artifacts.ps1)：预览或清理 ignored 的临时 QA 目录、进程健康样本、前端 QA 日志、根目录 `alaric` / `*.exe` / `*.test` 构建产物，以及本地 debug/log 调试产物。
+- [本地临时产物清理](../scripts/clean-local-artifacts.ps1)：预览或清理 ignored 的临时 QA 目录、进程健康样本、coverage 报告、前端 QA 日志、根目录 `alaric` / `*.exe` / `*.test` 构建产物，以及本地 debug/log 调试产物。
 - [当前 release preflight](RELEASE_PREFLIGHT_CURRENT.md)：需要完整守门时使用，包含 Web smoke、local runner smoke 和敏感信息扫描。
 - [个人周检清单](PERSONAL_WEEKLY_CHECKLIST.md)：定期检查 Health、维护预览、门禁和下一步计划。
 - [个人维护策略](PERSONAL_MAINTENANCE_POLICY.md)：Health 维护入口的数据清理边界、保留规则和确认流程。

@@ -93,6 +93,15 @@ try {
     }
     Add-Candidate $candidates (Join-Path $repoRoot "alaric") "root Go build artifact"
 
+    foreach ($dirName in @("coverage", "frontend/coverage")) {
+        Add-Candidate $candidates (Join-Path $repoRoot $dirName) "local coverage artifact"
+    }
+    foreach ($pattern in @("coverage.out", "*_coverage.out", "*_coverage_new.out")) {
+        foreach ($file in @(Get-ChildItem -LiteralPath $repoRoot -File -Force -Filter $pattern)) {
+            Add-Candidate $candidates $file.FullName "local coverage artifact"
+        }
+    }
+
     foreach ($fileName in @("debug_js.txt", "test-sse.html", "alaric_web.log", "alaric_web.err")) {
         Add-Candidate $candidates (Join-Path $repoRoot $fileName) "root local debug artifact"
     }
