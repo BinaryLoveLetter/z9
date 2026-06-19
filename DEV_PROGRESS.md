@@ -2,6 +2,26 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-20 - pre-commit 执行 Agent 边界回归
+
+#### Completed
+- `scripts/pre-commit-local.ps1` 新增 `hasAgentBoundary` 检测，遇到 `AGENTS.md`、`docs/AGENT_*`、`docs/INDEX.md`、Agent 回归脚本或 `pre-commit-local.ps1` 自身变更时，把 `scripts/agent-regression-check.ps1` 加入实际验证计划。
+- `scripts/pre-commit-local.ps1` 新增 `scripts/agent-regression-check.ps1` 的执行分支，非 `-PlanOnly` 模式会真实运行 Agent 回归，不只打印 `scripts/test-impact-plan.ps1` 的建议。
+- `scripts/agent-regression-check.ps1` 新增 `agent.script.precommit_agent_regression`，防止提交前门禁以后丢失 Agent 边界回归执行。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，验证计划已列出 `scripts/agent-regression-check.ps1`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过，实际执行了 `scripts/test-impact-plan.ps1`、`scripts/agent-regression-check.ps1` 和 `scripts/dev-web.ps1 -CheckOnly`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过，新增 `agent.script.precommit_agent_regression` 为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 建议 Agent 上下文包、Agent 回归和提交前计划门禁。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过，Agent 上下文包可正常生成。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过，临时 `alaric.exe` 已自动清理。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-doctor.ps1` 通过，唯一 review 是本轮未提交改动。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1` 通过，清理预览候选数为 0。
+
+#### Secret handling
+- 本轮只处理本地提交前验证计划和 Agent 回归标记；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-20 - 主索引补齐本地 Web 启动预检入口
 
 #### Completed

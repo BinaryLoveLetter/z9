@@ -121,6 +121,13 @@ function New-ValidationPlan {
     $hasEmbed = $Files | Where-Object { $_ -match '^internal/app/dist/' }
     $hasScript = $Files | Where-Object { $_ -match '^scripts/' }
     $hasGitIgnore = $Files | Where-Object { $_ -match '^\.gitignore$' }
+    $hasAgentBoundary = $Files | Where-Object {
+        $_ -match '^AGENTS\.md$' -or
+        $_ -match '^docs/AGENT_' -or
+        $_ -match '^docs/INDEX\.md$' -or
+        $_ -match '^scripts/agent-(regression-check|behavior-fixtures)\.ps1$' -or
+        $_ -match '^scripts/pre-commit-local\.ps1$'
+    }
 
     if ($hasGo) {
         $packages = [System.Collections.Generic.HashSet[string]]::new()
@@ -158,6 +165,10 @@ function New-ValidationPlan {
     if ($hasGitIgnore) {
         $commands.Add("powershell -NoProfile -ExecutionPolicy Bypass -File scripts/personal-doctor.ps1")
         $commands.Add("powershell -NoProfile -ExecutionPolicy Bypass -File scripts/clean-local-artifacts.ps1")
+    }
+
+    if ($hasAgentBoundary) {
+        $commands.Add("powershell -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1")
     }
 
     if ($hasScript) {
@@ -202,6 +213,10 @@ function Invoke-ValidationCommand {
     }
     if ($Command -eq "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/clean-local-artifacts.ps1") {
         Invoke-NativeCommand "powershell" @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/clean-local-artifacts.ps1")
+        return
+    }
+    if ($Command -eq "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/agent-regression-check.ps1") {
+        Invoke-NativeCommand "powershell" @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/agent-regression-check.ps1")
         return
     }
     if ($Command.StartsWith("go test ")) {
