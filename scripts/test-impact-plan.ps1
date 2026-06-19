@@ -114,6 +114,15 @@ function Get-ScriptCheckSuggestions {
     return @($checks) | Select-Object -Unique
 }
 
+function Get-GoFocusedTestSuggestions {
+    param([string[]]$Files)
+    $checks = [System.Collections.Generic.List[string]]::new()
+    if (@($Files | Where-Object { $_ -match '^internal/release/onboarding\.go$' -or $_ -match '^internal/release/runner_test\.go$' }).Count -gt 0) {
+        $checks.Add('go test -count=1 -v ./internal/release -run "Test(SplitTrackedOnboardingPathsSeparatesRuntimeArtifacts|GitIgnoresAllBatchesPathsIncludingLastItem|RunnerProjectOnboardingSmoke(PassesForRepo|HandlesNonGitDirectory|WarnsForPartialSecretIgnores|FailsForTrackedSensitiveConfig|FailsForTrackedExtendedSensitivePath))$"')
+    }
+    return @($checks) | Select-Object -Unique
+}
+
 Push-Location $repoRoot
 try {
     $files = @(Get-ChangedFiles)
@@ -176,6 +185,14 @@ try {
         Write-Host " - No focused script check suggested for this diff."
     } else {
         $scriptChecks | ForEach-Object { Write-Host " - $_" }
+    }
+
+    $goFocusedChecks = @(Get-GoFocusedTestSuggestions $files)
+    Write-Step "Focused Go checks"
+    if ($goFocusedChecks.Count -eq 0) {
+        Write-Host " - No focused Go check suggested for this diff."
+    } else {
+        $goFocusedChecks | ForEach-Object { Write-Host " - $_" }
     }
 
     $smokes = @(Get-SmokeSuggestions $files)

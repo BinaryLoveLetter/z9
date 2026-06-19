@@ -2,6 +2,25 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-20 - impact plan 补充 release onboarding focused Go 建议
+
+#### Completed
+- `scripts/test-impact-plan.ps1` 新增 `Get-GoFocusedTestSuggestions`，当 diff 涉及 `internal/release/onboarding.go` 或 `internal/release/runner_test.go` 时提示 release onboarding focused Go 测试命令。
+- impact plan 输出新增 `Focused Go checks` 区块，避免只给出包级测试，方便本地先跑更窄的高信号验证。
+- `scripts/agent-regression-check.ps1` 新增 marker，固定 release onboarding focused Go 建议不被误删。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前脚本 diff 会显示 `Focused Go checks` 区块。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` 通过；因显式跳过 repo map 生成返回 review，新增 marker 为 pass。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过，临时 `alaric.exe` 已自动删除。
+- `git diff --check` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+
+#### Secret handling
+- 本轮只处理本地验证建议脚本和回归 marker；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-20 - onboarding Git 查询去重
 
 #### Completed
