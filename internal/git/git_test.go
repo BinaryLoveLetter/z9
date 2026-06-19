@@ -215,6 +215,22 @@ func TestScanStagedForSecrets_SensitiveFile(t *testing.T) {
 	}
 }
 
+func TestScanStagedForSecrets_AllowsDeletingSensitiveFile(t *testing.T) {
+	skipShortGitIntegration(t)
+	dir := t.TempDir()
+	initGitRepo(t, dir)
+	os.WriteFile(filepath.Join(dir, ".env"), []byte("PORT=3000"), 0644)
+	runGit(t, dir, "add", "-f", ".env")
+	runGit(t, dir, "commit", "-m", "init")
+
+	os.Remove(filepath.Join(dir, ".env"))
+	runGit(t, dir, "add", ".env")
+
+	if err := ScanStagedForSecrets(dir); err != nil {
+		t.Errorf("expected deleting sensitive file to pass, got: %v", err)
+	}
+}
+
 func TestFindSecrets_InCode(t *testing.T) {
 	tests := []struct {
 		content   string
@@ -249,8 +265,23 @@ func TestIsSensitiveFile(t *testing.T) {
 		{"main.go", false},
 		{".env", true},
 		{"app.env.local", true},
+		{".env.production", true},
+		{".z9.toml", true},
+		{".z9.local.toml", true},
+		{".alaric/settings.json", true},
 		{"id_rsa", true},
+		{"id_ed25519", true},
+		{"id_ecdsa", true},
 		{"server.key", true},
+		{"bundle.pkcs12", true},
+		{"bundle.pfx", true},
+		{"credentials", true},
+		{"credentials.json", true},
+		{"credentials-prod.json", true},
+		{"credentials.yaml", true},
+		{"secrets.yml", true},
+		{"secrets.yaml", true},
+		{"service-account-dev.json", true},
 		{"config.yml", false},
 	}
 	for _, tt := range tests {

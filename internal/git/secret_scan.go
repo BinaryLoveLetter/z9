@@ -18,10 +18,12 @@ import (
 // sensitiveFilePatterns are files that should NEVER be committed.
 var sensitiveFilePatterns = []string{
 	".env", ".env.local", ".env.production",
-	"credentials.json", "credentials.yml",
+	".z9.toml", ".z9.local.toml",
+	"credentials", "credentials*.json", "credentials.yml", "credentials.yaml",
 	"*.pem", "*.key", "*.pkcs12", "*.pfx",
 	"id_rsa", "id_ed25519", "id_ecdsa",
 	"secrets.yml", "secrets.yaml",
+	"service-account*.json",
 	".alaric.toml", // may contain API keys
 }
 
@@ -45,7 +47,7 @@ var secretPatterns = []struct {
 // Returns an error if any secrets or sensitive files are detected.
 func ScanStagedForSecrets(workingDir string) error {
 	// Get list of staged files
-	cmd := exec.Command("git", "diff", "--cached", "--name-only")
+	cmd := exec.Command("git", "diff", "--cached", "--name-only", "--diff-filter=ACMR")
 	cmd.Dir = workingDir
 	out, err := cmd.CombinedOutput()
 	if err != nil {
@@ -92,6 +94,11 @@ func ScanStagedForSecrets(workingDir string) error {
 
 // isSensitiveFile checks whether a file path matches sensitive file patterns.
 func isSensitiveFile(path string) bool {
+	normalized := filepath.ToSlash(strings.TrimSpace(path))
+	if normalized == ".alaric" || strings.HasPrefix(normalized, ".alaric/") || strings.Contains(normalized, "/.alaric/") {
+		return true
+	}
+
 	name := filepath.Base(path)
 	lower := strings.ToLower(name)
 	for _, pattern := range sensitiveFilePatterns {

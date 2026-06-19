@@ -2,6 +2,25 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-20 - Go secret scanner 对齐本地私密路径护栏
+
+#### Completed
+- `internal/git/secret_scan.go` 的 `sensitiveFilePatterns` 补齐 `.z9.toml`、`.z9.local.toml`、`credentials*.json`、`credentials.yaml`、`service-account*.json` 等项目级私密路径规则。
+- `isSensitiveFile` 新增 `.alaric/` 路径级拦截，避免只检查 basename 时漏过本地运行态目录。
+- `ScanStagedForSecrets` 改用 `--diff-filter=ACMR`，和 PowerShell pre-commit 一致，只阻止新增/复制/修改/重命名的敏感文件，允许删除历史敏感文件的清理提交。
+- `internal/git/git_test.go` 补充敏感路径表格用例和删除 `.env` 的 staged 清理场景。
+
+#### Verification
+- `go test -count=1 -v ./internal/git -run "Test(IsSensitiveFile|ScanStagedForSecrets_AllowsDeletingSensitiveFile|ScanStagedForSecrets_SensitiveFile|ScanStagedForSecrets_CleanContent)$"` 通过。
+- `go test -count=1 -short ./internal/git` 通过。
+- `git diff --check` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `go test -count=1 ./internal/git` 和完整 `scripts\pre-commit-local.ps1` 在本机 300 秒内未结束，卡在既有 git 集成测试总耗时；本轮已用新增相关测试、`-short` 包测试和项目约定 PlanOnly 门禁覆盖改动。
+
+#### Secret handling
+- 本轮只处理本地 Go secret scanner 的文件名/路径规则、删除清理场景测试和进度记录；测试内容只使用占位配置，不读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-20 - 敏感文件路径规则对齐 Go scanner
 
 #### Completed
