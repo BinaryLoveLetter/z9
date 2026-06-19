@@ -2,6 +2,24 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-20 - quick-check 自动清理临时二进制
+
+#### Completed
+- `scripts/personal-quick-check.ps1` 现在会记录启动前 `alaric.exe` 是否存在；如果本次检查临时构建了根目录二进制，并确认它被 Git ignore，则在结束时自动删除。
+- 若用户在检查前已有本地 `alaric.exe`，脚本不会把它当作临时产物删除，保留既有本地使用习惯。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1 -FastOnly` 通过，结束时输出 `Removed temporary quick-check binary`。
+- `Test-Path alaric.exe` 返回 `False`，`git status --short --ignored alaric.exe app.test.exe` 无输出。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1` 通过，候选数为 0。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 建议 `scripts\personal-quick-check.ps1 -FastOnly`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，未发现明显 secret。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过，实际执行 `scripts\dev-web.ps1 -CheckOnly` 后没有留下 `alaric.exe`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理本地 quick-check 构建产物清理行为；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-20 - 清理入口文档补齐根目录构建产物
 
 #### Completed

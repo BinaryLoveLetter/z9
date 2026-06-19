@@ -41,6 +41,40 @@ function Test-CommandAvailable {
     return $null -ne (Get-Command $Name -ErrorAction SilentlyContinue)
 }
 
+function Test-GitIgnored {
+    param([string]$RelativePath)
+
+    Push-Location $repoRoot
+    try {
+        git check-ignore -q -- $RelativePath
+        return $LASTEXITCODE -eq 0
+    } finally {
+        Pop-Location
+    }
+}
+
+function Remove-TemporaryCheckBinary {
+    if (-not $script:builtBinaryThisRun -or $script:binaryExistedBefore -or -not (Test-Path $binaryPath -PathType Leaf)) {
+        return
+    }
+
+    if (-not (Test-GitIgnored "alaric.exe")) {
+        Write-Host "alaric.exe was built during this check but is not git-ignored; leaving it in place." -ForegroundColor Yellow
+        return
+    }
+
+    try {
+        Remove-Item -LiteralPath $binaryPath -Force
+        Write-Step "Removed temporary quick-check binary"
+        Write-Host $binaryPath
+    } catch {
+        Write-Host "Failed to remove temporary quick-check binary: $($_.Exception.Message)" -ForegroundColor Yellow
+    }
+}
+
+$binaryExistedBefore = Test-Path $binaryPath -PathType Leaf
+$builtBinaryThisRun = $false
+
 Push-Location $repoRoot
 try {
     if ($Full -and $FastOnly) {
@@ -117,6 +151,7 @@ try {
 
     Write-Step "Build Windows binary"
     Invoke-NativeCommand "go" @("build", "-o", "alaric.exe", "./cmd/alaric")
+    $script:builtBinaryThisRun = $true
 
     Write-Step "Binary version"
     & $binaryPath "--version"
@@ -130,5 +165,6 @@ try {
     Write-Host ""
     Write-Host "personal-quick-check:ok"
 } finally {
+    Remove-TemporaryCheckBinary
     Pop-Location
 }
