@@ -91,6 +91,7 @@ try {
             Add-Candidate $candidates $file.FullName "root Go build/test artifact"
         }
     }
+    Add-Candidate $candidates (Join-Path $repoRoot "alaric") "root Go build artifact"
 
     Add-Candidate $candidates (Join-Path $repoRoot "frontend/.tmp-vite-changes-qa.log") "frontend QA log"
 

@@ -2,6 +2,29 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-20 - 清理脚本覆盖 Unix 根目录二进制
+
+#### Completed
+- `.gitignore` 新增根目录 `/alaric`，覆盖 `scripts/build.sh` 生成的 Unix 风格本地二进制，避免它成为未跟踪文件。
+- `scripts/clean-local-artifacts.ps1` 现在会把根目录 `alaric` 作为 ignored Go 构建产物候选，和 `*.exe` / `*.test` 行为一致。
+- `docs/INDEX.md` 和 `scripts/agent-regression-check.ps1` 同步更新，要求主索引保留 `alaric`、`*.exe`、`*.test` 的清理边界说明。
+
+#### Verification
+- `git check-ignore -v alaric` 通过，命中 `.gitignore` 的 `/alaric`。
+- 临时创建根目录 `alaric` 后运行 `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1`，正确预览 1 个候选；随后 `scripts\clean-local-artifacts.ps1 -Apply` 清理成功。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过，根目录构建产物文档标记为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1` 通过，候选数为 0。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 建议 Agent 上下文、Agent 回归、Doctor、周检、清理预览和 push gate。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，未发现明显 secret。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-doctor.ps1` 通过；除本轮未提交改动外无其他 review。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过，临时 `alaric.exe` 已自动清理。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-weekly-maintenance.ps1 -Quick -SkipFrontendPerf` 通过；FastOnly 构建的 `alaric.exe` 已由 quick-check 自动清理，最终清理预览候选数为 0。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-push-gate.ps1 -AllowDirty -SkipFullCheck -SkipFrontendPerf` 通过。
+
+#### Secret handling
+- 本轮只处理 ignored 本地构建产物、中文文档索引和 Agent 回归标记；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-20 - quick-check 自动清理临时二进制
 
 #### Completed
