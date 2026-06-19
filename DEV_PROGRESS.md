@@ -2,6 +2,24 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-20 - repo map 补齐 Agent 维护入口
+
+#### Completed
+- `scripts/update-repo-map.ps1` 的 Common Entry Points 补齐当前 Agent 维护链路入口：repo map、context pack、Agent 回归、pre-commit、本地变更留痕和进程健康观察脚本。
+- `scripts/test-impact-plan.ps1` 和 `scripts/pre-commit-local.ps1` 将 `scripts/update-repo-map.ps1` 纳入 Agent 回归触发范围，避免 repo map 生成逻辑变更只刷新上下文包而不校验回归边界。
+- `scripts/agent-regression-check.ps1` 新增 repo map 维护入口检查，实际生成 `.alaric/repo-map.md` 后验证关键 Agent 维护脚本都在 Common Entry Points 中。
+
+#### Verification
+- `git diff --check` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-repo-map.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过，新增 `agent.repo_map_common_entrypoints` 为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 建议 Agent 上下文包、Agent 回归、pre-commit 计划和 Web 启动预检。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，验证计划已列出 `scripts\agent-regression-check.ps1`。
+- `Select-String` 确认生成的 `.alaric\repo-map.md` 包含 `scripts/update-repo-map.ps1`、`scripts/update-agent-context-pack.ps1`、`scripts/agent-regression-check.ps1`、`scripts/pre-commit-local.ps1`、`scripts/record-ai-change.ps1` 和 `scripts/watch-process-health.ps1`。
+
+#### Secret handling
+- 本轮只处理本地 repo map 入口清单、门禁联动、回归检查和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-20 - Doctor JSON 报告输出加安全护栏
 
 #### Completed

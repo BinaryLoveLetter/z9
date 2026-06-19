@@ -203,6 +203,7 @@ try {
         @{ id = "script.impact_gitignore_doctor"; path = "scripts/test-impact-plan.ps1"; pattern = "\^\\\.gitignore\$[\s\S]*scripts\\personal-doctor\.ps1"; message = "impact plan suggests doctor for gitignore changes" },
         @{ id = "script.impact_gitignore_cleanup"; path = "scripts/test-impact-plan.ps1"; pattern = "\^\\\.gitignore\$[\s\S]*scripts\\clean-local-artifacts\.ps1"; message = "impact plan suggests cleanup preview for gitignore changes" },
         @{ id = "script.impact_personal_rules_context_pack"; path = "scripts/test-impact-plan.ps1"; pattern = "PERSONAL_WORKING_RULES[\s\S]*scripts\\update-agent-context-pack\.ps1"; message = "impact plan suggests context pack for personal rules changes" },
+        @{ id = "script.impact_repo_map_agent_regression"; path = "scripts/test-impact-plan.ps1"; pattern = "update-repo-map[\s\S]*scripts\\agent-regression-check\.ps1"; message = "impact plan suggests agent regression for repo map generator changes" },
         @{ id = "script.context_pack_personal_rules"; path = "scripts/update-agent-context-pack.ps1"; pattern = "Personal Working Rules[\s\S]*docs/PERSONAL_WORKING_RULES\.md"; message = "context pack includes personal working rules" },
         @{ id = "script.record_ai_change_unique_path"; path = "scripts/record-ai-change.ps1"; pattern = 'Get-UniqueChangeRecordPath[\s\S]*while \(\$true\)[\s\S]*Test-Path'; message = "AI change records avoid overwriting same-second records" },
         @{ id = "script.record_ai_change_omits_diff"; path = "scripts/record-ai-change.ps1"; pattern = "intentionally omits diff content"; message = "AI change records do not store diff content" },
@@ -214,6 +215,7 @@ try {
         @{ id = "script.impact_readme_agent_regression"; path = "scripts/test-impact-plan.ps1"; pattern = "\^README\\\.md\$[\s\S]*scripts\\agent-regression-check\.ps1"; message = "impact plan suggests agent regression for README changes" },
         @{ id = "script.agent_regression_ascii_marker_guard"; path = "scripts/agent-regression-check.ps1"; pattern = "Test-AsciiText[\s\S]*marker pattern must stay ASCII"; message = "agent regression guards marker pattern ASCII compatibility" },
         @{ id = "script.precommit_agent_context_pack"; path = "scripts/pre-commit-local.ps1"; pattern = "hasAgentContext[\s\S]*scripts/update-agent-context-pack\.ps1[\s\S]*scripts/update-agent-context-pack\.ps1"; message = "pre-commit runs agent context pack generation for context changes" },
+        @{ id = "script.precommit_repo_map_agent_regression"; path = "scripts/pre-commit-local.ps1"; pattern = "update-repo-map[\s\S]*scripts/agent-regression-check\.ps1"; message = "pre-commit runs agent regression for repo map generator changes" },
         @{ id = "script.precommit_personal_rules_context_pack"; path = "scripts/pre-commit-local.ps1"; pattern = "PERSONAL_WORKING_RULES[\s\S]*scripts/update-agent-context-pack\.ps1"; message = "pre-commit runs context pack generation for personal rules changes" },
         @{ id = "script.precommit_agent_regression"; path = "scripts/pre-commit-local.ps1"; pattern = "hasAgentBoundary[\s\S]*scripts/agent-regression-check\.ps1[\s\S]*scripts/agent-regression-check\.ps1"; message = "pre-commit runs agent regression for agent boundary changes" },
         @{ id = "script.precommit_record_ai_change_agent_regression"; path = "scripts/pre-commit-local.ps1"; pattern = "record-ai-change[\s\S]*scripts/agent-regression-check\.ps1"; message = "pre-commit runs agent regression for AI change recorder changes" },
@@ -276,6 +278,20 @@ try {
                     Add-Check $checks "agent.repo_map_symbols" "pass" "repo map includes readable symbol labels"
                 } else {
                     Add-Check $checks "agent.repo_map_symbols" "block" "repo map symbol labels are missing or malformed"
+                }
+                $repoMapEntryPatterns = @(
+                    "scripts/update-repo-map\.ps1",
+                    "scripts/update-agent-context-pack\.ps1",
+                    "scripts/agent-regression-check\.ps1",
+                    "scripts/pre-commit-local\.ps1",
+                    "scripts/record-ai-change\.ps1",
+                    "scripts/watch-process-health\.ps1"
+                )
+                $missingRepoMapEntries = @($repoMapEntryPatterns | Where-Object { $repoMapContent -notmatch $_ })
+                if ($missingRepoMapEntries.Count -eq 0) {
+                    Add-Check $checks "agent.repo_map_common_entrypoints" "pass" "repo map includes agent maintenance entrypoints"
+                } else {
+                    Add-Check $checks "agent.repo_map_common_entrypoints" "block" "repo map is missing agent maintenance entrypoints" ($missingRepoMapEntries -join ", ")
                 }
             } else {
                 Add-Check $checks "agent.repo_map" "block" "repo map was not generated"

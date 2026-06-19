@@ -160,10 +160,17 @@ try {
         "docs/INDEX.md",
         "docs/PROJECT_CONTEXT_SUMMARY.md",
         "docs/PERSONAL_WORKING_RULES.md",
+        "scripts/update-repo-map.ps1",
+        "scripts/update-agent-context-pack.ps1",
+        "scripts/agent-regression-check.ps1",
+        "scripts/pre-commit-local.ps1",
         "scripts/personal-doctor.ps1",
         "scripts/personal-quick-check.ps1",
         "scripts/personal-weekly-maintenance.ps1",
+        "scripts/personal-push-gate.ps1",
         "scripts/clean-local-artifacts.ps1",
+        "scripts/record-ai-change.ps1",
+        "scripts/watch-process-health.ps1",
         "cmd/alaric/main.go",
         "frontend/package.json"
     )
