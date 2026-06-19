@@ -193,6 +193,37 @@ func TestRunnerProjectOnboardingSmokeHandlesNonGitDirectory(t *testing.T) {
 	}
 }
 
+func TestRunnerProjectOnboardingSmokeWarnsForPartialSecretIgnores(t *testing.T) {
+	dir := t.TempDir()
+	runGit(t, dir, "init")
+	runGit(t, dir, "config", "user.email", "test@example.com")
+	runGit(t, dir, "config", "user.name", "Test")
+	if err := os.WriteFile(filepath.Join(dir, "README.md"), []byte("temporary project"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, ".gitignore"), []byte(".env\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	runGit(t, dir, "add", "README.md", ".gitignore")
+	runGit(t, dir, "commit", "-m", "init")
+
+	defs := []Definition{{ID: "project-onboarding-smoke", Title: "Project onboarding smoke", Kind: KindAction, Description: "project"}}
+	checklist := Runner{WorkingDir: dir}.Run(context.Background(), defs)
+	run := checklist.Find("project-onboarding-smoke")
+	if run == nil {
+		t.Fatal("expected run")
+	}
+	if run.Status != StatusPassed {
+		t.Fatalf("expected partial ignore coverage to warn without failing, got %s summary=%q", run.Status, run.Summary)
+	}
+	if strings.Contains(run.Summary, "pass ignored_paths:") {
+		t.Fatalf("partial ignore coverage should not be reported as pass: %q", run.Summary)
+	}
+	if !strings.Contains(run.Summary, "warn some common local credential paths are not ignored") || !strings.Contains(run.Summary, ".env.local") {
+		t.Fatalf("expected partial ignore warning, got %q", run.Summary)
+	}
+}
+
 func TestRunnerProjectOnboardingSmokeFailsForTrackedSensitiveConfig(t *testing.T) {
 	dir := t.TempDir()
 	runGit(t, dir, "init")

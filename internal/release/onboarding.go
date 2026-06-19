@@ -70,8 +70,10 @@ func (r Runner) runProjectOnboardingSmoke(ctx context.Context) (string, error) {
 	localCredentialPaths := onboardingLocalCredentialPathspecs()
 	if ignored, err := r.gitIgnoresAll(ctx, secretIgnorePaths...); err != nil {
 		warnings = append(warnings, "secret ignore check unavailable: "+vault.ScrubSecrets(err.Error()))
-	} else if len(ignored) > 0 {
+	} else if missing := missingPaths(secretIgnorePaths, ignored); len(missing) == 0 && len(ignored) > 0 {
 		lines = append(lines, "pass ignored_paths: "+strings.Join(ignored, ", "))
+	} else if len(ignored) > 0 {
+		warnings = append(warnings, "some common local credential paths are not ignored: "+strings.Join(missing, ", "))
 	} else {
 		warnings = append(warnings, "no common local credential paths are ignored")
 	}
@@ -203,6 +205,20 @@ func onboardingLocalCredentialPathspecs() []string {
 		"id_rsa", "id_ed25519", "id_ecdsa",
 		"*.pem", "*.key", "*.pkcs12", "*.pfx",
 	}
+}
+
+func missingPaths(want, got []string) []string {
+	seen := make(map[string]struct{}, len(got))
+	for _, path := range got {
+		seen[path] = struct{}{}
+	}
+	var missing []string
+	for _, path := range want {
+		if _, ok := seen[path]; !ok {
+			missing = append(missing, path)
+		}
+	}
+	return missing
 }
 
 func existingProjectFiles(workingDir string, names []string) []string {

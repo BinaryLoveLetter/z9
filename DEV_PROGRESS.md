@@ -2,6 +2,23 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-20 - onboarding ignore 覆盖语义收紧
+
+#### Completed
+- `internal/release/onboarding.go` 的 `ignored_paths` 结论改为所有常见本地凭据路径都被 Git ignore 覆盖时才输出 pass。
+- 对部分覆盖场景新增 warning：只忽略少数路径时不再误报 `pass ignored_paths`，并列出缺失的 ignore 覆盖项。
+- `internal/release/runner_test.go` 新增部分 ignore 覆盖回归测试，模拟只忽略 `.env` 的仓库，确认 onboarding smoke 只警告不失败且不会误报 pass。
+
+#### Verification
+- `go test -count=1 -v ./internal/release -run "TestRunnerProjectOnboardingSmoke(PassesForRepo|WarnsForPartialSecretIgnores|FailsForTrackedSensitiveConfig|FailsForTrackedExtendedSensitivePath)$"` 通过。
+- `go test -count=1 ./internal/release` 通过。
+- `git diff --check` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+
+#### Secret handling
+- 本轮只处理 onboarding smoke 的 ignore 覆盖判断和占位测试文件；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-20 - onboarding smoke 对齐扩展敏感路径检查
 
 #### Completed
