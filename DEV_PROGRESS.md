@@ -2,6 +2,27 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-20 - 上下文包生成器变更触发回归计划
+
+#### Completed
+- `scripts/test-impact-plan.ps1` 将 `scripts/update-agent-context-pack.ps1` 变更纳入 Agent 回归建议，避免上下文包来源边界变更时只运行生成器。
+- `scripts/pre-commit-local.ps1` 将上下文包生成器纳入 Agent 边界判断，提交前计划会先生成上下文包，再运行 Agent 回归。
+- `scripts/agent-regression-check.ps1` 新增静态 marker 和动态模拟检查，固定上下文包生成器变更必须触发上下文包生成和 Agent 回归。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles scripts\update-agent-context-pack.ps1` 通过，输出包含上下文包生成和 Agent 回归。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles scripts\update-agent-context-pack.ps1` 通过，输出包含上下文包生成和 Agent 回归。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` 通过；仅因显式跳过 repo map 生成返回 review，新增上下文包生成器动态检查为 pass。
+- `git diff --check` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过，结果为 `pass=140 review=0 block=0`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过，临时 `alaric.exe` 已自动删除。
+
+#### Secret handling
+- 本轮只处理本地影响计划、提交前计划、Agent 回归和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-20 - 清理脚本变更触发回归计划
 
 #### Completed

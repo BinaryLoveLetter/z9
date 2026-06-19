@@ -210,7 +210,7 @@ function New-ValidationPlan {
         $_ -match '^\.gitignore$' -or
         $_ -match '^docs/AGENT_' -or
         $_ -match '^docs/INDEX\.md$' -or
-        $_ -match '^scripts/update-repo-map\.ps1$' -or
+        $_ -match '^scripts/update-(repo-map|agent-context-pack)\.ps1$' -or
         $_ -match '^scripts/agent-(regression-check|behavior-fixtures)\.ps1$' -or
         $_ -match '^scripts/record-ai-change\.ps1$' -or
         $_ -match '^scripts/watch-process-health\.ps1$' -or

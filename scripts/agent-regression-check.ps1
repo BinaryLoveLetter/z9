@@ -251,7 +251,8 @@ try {
         @{ id = "script.impact_frontend_dependency_install"; path = "scripts/test-impact-plan.ps1"; pattern = "hasFrontendDependencies[\s\S]*frontend/\(package\|package-lock\|npm-shrinkwrap\)[\s\S]*npm ci"; message = "impact plan suggests npm ci for frontend dependency manifest changes" },
         @{ id = "script.impact_release_onboarding_focused_go"; path = "scripts/test-impact-plan.ps1"; pattern = "ChangedFiles[\s\S]*Get-GoFocusedTestSuggestions[\s\S]*internal/release/onboarding\\\.go[\s\S]*RunnerProjectOnboardingSmoke"; message = "impact plan suggests focused Go checks for release onboarding changes" },
         @{ id = "script.impact_personal_rules_context_pack"; path = "scripts/test-impact-plan.ps1"; pattern = "PERSONAL_WORKING_RULES[\s\S]*scripts\\update-agent-context-pack\.ps1"; message = "impact plan suggests context pack for personal rules changes" },
-        @{ id = "script.impact_repo_map_agent_regression"; path = "scripts/test-impact-plan.ps1"; pattern = "update-repo-map[\s\S]*scripts\\agent-regression-check\.ps1"; message = "impact plan suggests agent regression for repo map generator changes" },
+        @{ id = "script.impact_repo_map_agent_regression"; path = "scripts/test-impact-plan.ps1"; pattern = "update-\(repo-map\|agent-context-pack\)[\s\S]*scripts\\agent-regression-check\.ps1"; message = "impact plan suggests agent regression for repo map generator changes" },
+        @{ id = "script.impact_context_pack_agent_regression"; path = "scripts/test-impact-plan.ps1"; pattern = "update-\(repo-map\|agent-context-pack\)[\s\S]*scripts\\agent-regression-check\.ps1"; message = "impact plan suggests agent regression for context pack generator changes" },
         @{ id = "script.context_pack_personal_rules"; path = "scripts/update-agent-context-pack.ps1"; pattern = "Personal Working Rules[\s\S]*docs/PERSONAL_WORKING_RULES\.md"; message = "context pack includes personal working rules" },
         @{ id = "script.context_pack_project_summary"; path = "scripts/update-agent-context-pack.ps1"; pattern = "Project Context Summary[\s\S]*docs/PROJECT_CONTEXT_SUMMARY\.md"; message = "context pack includes project context summary" },
         @{ id = "script.context_pack_recent_progress"; path = "scripts/update-agent-context-pack.ps1"; pattern = "Recent Progress[\s\S]*DEV_PROGRESS\.md"; message = "context pack includes recent progress" },
@@ -269,7 +270,8 @@ try {
         @{ id = "script.impact_readme_agent_regression"; path = "scripts/test-impact-plan.ps1"; pattern = "\^README\\\.md\$[\s\S]*scripts\\agent-regression-check\.ps1"; message = "impact plan suggests agent regression for README changes" },
         @{ id = "script.agent_regression_ascii_marker_guard"; path = "scripts/agent-regression-check.ps1"; pattern = "Test-AsciiText[\s\S]*marker pattern must stay ASCII"; message = "agent regression guards marker pattern ASCII compatibility" },
         @{ id = "script.precommit_agent_context_pack"; path = "scripts/pre-commit-local.ps1"; pattern = "hasAgentContext[\s\S]*scripts/update-agent-context-pack\.ps1[\s\S]*scripts/update-agent-context-pack\.ps1"; message = "pre-commit runs agent context pack generation for context changes" },
-        @{ id = "script.precommit_repo_map_agent_regression"; path = "scripts/pre-commit-local.ps1"; pattern = "update-repo-map[\s\S]*scripts/agent-regression-check\.ps1"; message = "pre-commit runs agent regression for repo map generator changes" },
+        @{ id = "script.precommit_repo_map_agent_regression"; path = "scripts/pre-commit-local.ps1"; pattern = "update-\(repo-map\|agent-context-pack\)[\s\S]*scripts/agent-regression-check\.ps1"; message = "pre-commit runs agent regression for repo map generator changes" },
+        @{ id = "script.precommit_context_pack_agent_regression"; path = "scripts/pre-commit-local.ps1"; pattern = "update-\(repo-map\|agent-context-pack\)[\s\S]*scripts/agent-regression-check\.ps1"; message = "pre-commit runs agent regression for context pack generator changes" },
         @{ id = "script.precommit_personal_rules_context_pack"; path = "scripts/pre-commit-local.ps1"; pattern = "PERSONAL_WORKING_RULES[\s\S]*scripts/update-agent-context-pack\.ps1"; message = "pre-commit runs context pack generation for personal rules changes" },
         @{ id = "script.precommit_agent_regression"; path = "scripts/pre-commit-local.ps1"; pattern = "hasAgentBoundary[\s\S]*scripts/agent-regression-check\.ps1[\s\S]*scripts/agent-regression-check\.ps1"; message = "pre-commit runs agent regression for agent boundary changes" },
         @{ id = "script.precommit_changed_files_normalize"; path = "scripts/pre-commit-local.ps1"; pattern = "Normalize-ChangedFiles[\s\S]*ChangedFiles[\s\S]*Get-ChangedFiles"; message = "pre-commit normalizes changed file paths" },
@@ -487,6 +489,28 @@ try {
         }
     } catch {
         Add-Check $checks "agent.script.precommit_cleanup_script_output" "block" "pre-commit cleanup script output check failed" $_.Exception.Message
+    }
+
+    try {
+        $preCommitContextPackOutput = Invoke-NativeCommandText "powershell" @(
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            "scripts/pre-commit-local.ps1",
+            "-PlanOnly",
+            "-ChangedFiles",
+            "scripts\update-agent-context-pack.ps1"
+        )
+        $contextPackIndex = $preCommitContextPackOutput.IndexOf("scripts/update-agent-context-pack.ps1")
+        $agentRegressionIndex = $preCommitContextPackOutput.IndexOf("scripts/agent-regression-check.ps1")
+        if ($contextPackIndex -ge 0 -and $agentRegressionIndex -gt $contextPackIndex) {
+            Add-Check $checks "agent.script.precommit_context_pack_output" "pass" "pre-commit plan lists context pack generation and agent regression for context pack generator changes"
+        } else {
+            Add-Check $checks "agent.script.precommit_context_pack_output" "block" "pre-commit plan is missing context pack generation or agent regression for context pack generator changes"
+        }
+    } catch {
+        Add-Check $checks "agent.script.precommit_context_pack_output" "block" "pre-commit context pack output check failed" $_.Exception.Message
     }
 
     foreach ($script in @("scripts/update-repo-map.ps1", "scripts/update-agent-context-pack.ps1", "scripts/record-ai-change.ps1", "scripts/clean-local-artifacts.ps1", "scripts/agent-behavior-fixtures.ps1")) {
