@@ -94,11 +94,14 @@ func TestBuildEnvironmentPackageFromProfileAndPolicy(t *testing.T) {
 		},
 	}
 	commandSecret := strings.Join([]string{"sk", "runnercommand123456"}, "-")
+	labelSecret := strings.Join([]string{"ghp", "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"}, "_")
+	sourceSecret := "source_token=" + strings.Repeat("a", 20)
 	profile.Commands = append(profile.Commands, types.EnvironmentCommand{
-		Category: "test",
-		Label:    "Secret command",
-		Command:  "echo api_key=" + commandSecret,
-		Source:   "test",
+		Category:   "test",
+		Label:      "Secret command " + labelSecret,
+		Command:    "echo api_key=" + commandSecret,
+		WorkingDir: "frontend/" + sourceSecret,
+		Source:     sourceSecret,
 	})
 
 	pkg := BuildEnvironmentPackage(EnvironmentPackageInput{
@@ -124,6 +127,9 @@ func TestBuildEnvironmentPackageFromProfileAndPolicy(t *testing.T) {
 	if pkg.Validation[2].Command != "echo api_key=<redacted>" {
 		t.Fatalf("validation command was not scrubbed: %q", pkg.Validation[2].Command)
 	}
+	if strings.Contains(pkg.Validation[2].Label, labelSecret) || strings.Contains(pkg.Validation[2].Source, sourceSecret) || strings.Contains(pkg.Validation[2].WorkingDir, sourceSecret) {
+		t.Fatalf("validation metadata was not scrubbed: %#v", pkg.Validation[2])
+	}
 	if !pkg.SensitiveRules.SecretScanning || !sameRunnerStrings(pkg.SensitiveRules.DenyPaths, []string{".env", ".ssh/*"}) {
 		t.Fatalf("sensitive rules = %#v", pkg.SensitiveRules)
 	}
@@ -135,7 +141,7 @@ func TestBuildEnvironmentPackageFromProfileAndPolicy(t *testing.T) {
 		t.Fatalf("marshal package: %v", err)
 	}
 	encodedString := string(encoded)
-	if strings.Contains(encodedString, "SECRET_VALUE_FOR_TEST") || strings.Contains(encodedString, commandSecret) {
+	if strings.Contains(encodedString, "SECRET_VALUE_FOR_TEST") || strings.Contains(encodedString, commandSecret) || strings.Contains(encodedString, labelSecret) || strings.Contains(encodedString, sourceSecret) {
 		t.Fatalf("environment package leaked secret fixture: %s", string(encoded))
 	}
 }

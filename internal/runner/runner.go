@@ -338,12 +338,12 @@ func cleanEnvironmentCommands(commands []EnvironmentCommand) []EnvironmentComman
 	seen := map[string]struct{}{}
 	out := make([]EnvironmentCommand, 0, len(commands))
 	for _, command := range commands {
-		command.Category = strings.TrimSpace(command.Category)
-		command.Label = strings.TrimSpace(command.Label)
+		command.Category = cleanEnvironmentText(command.Category)
+		command.Label = cleanEnvironmentText(command.Label)
 		command.Command = vault.ScrubSecrets(strings.TrimSpace(command.Command))
-		command.WorkingDir = cleanRelPath(command.WorkingDir)
-		command.Source = strings.TrimSpace(command.Source)
-		command.Confidence = strings.TrimSpace(command.Confidence)
+		command.WorkingDir = vault.ScrubSecrets(cleanRelPath(command.WorkingDir))
+		command.Source = cleanEnvironmentText(command.Source)
+		command.Confidence = cleanEnvironmentText(command.Confidence)
 		if command.Category == "" || command.Command == "" {
 			continue
 		}
@@ -355,6 +355,10 @@ func cleanEnvironmentCommands(commands []EnvironmentCommand) []EnvironmentComman
 		out = append(out, command)
 	}
 	return out
+}
+
+func cleanEnvironmentText(value string) string {
+	return vault.ScrubSecrets(strings.TrimSpace(value))
 }
 
 func packageManagerStrings(values []types.PackageManager) []string {

@@ -2,6 +2,22 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-19 - runner 验证命令元数据脱敏
+
+#### Completed
+- `internal/runner/runner.go` 现在会对 environment validation command 的 `category`、`label`、`working_dir`、`source` 和 `confidence` 统一执行脱敏，避免这些元数据进入 secret-free environment package 时携带误填的 key/token。
+- `internal/runner/runner_test.go` 扩展假密钥拼接场景，覆盖 validation command、label、source 和 working_dir，并确认序列化后的环境包不包含原始假密钥样本。
+
+#### Verification
+- `gofmt -w internal\runner\runner.go internal\runner\runner_test.go` 通过。
+- `go test -count=1 ./internal/runner` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 建议 `go test -count=1 ./internal/runner` 和更新 Agent 上下文包。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，未发现明显 secret。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+
+#### Secret handling
+- 本轮只使用测试运行时拼接的假密钥样本验证脱敏；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-19 - runner 环境包验证命令脱敏
 
 #### Completed
