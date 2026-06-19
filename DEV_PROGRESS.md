@@ -2,6 +2,24 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-19 - Agent 回归脚本变更触发上下文包更新
+
+#### Completed
+- `scripts/test-impact-plan.ps1` 现在会在 `scripts/agent-regression-check.ps1` 或 `scripts/agent-behavior-fixtures.ps1` 变更时提示运行 `scripts\update-agent-context-pack.ps1`。
+- 这让 Agent 维护边界脚本变化后，能同步刷新本地上下文包，减少下一轮 Agent 根据旧上下文理解维护入口的概率。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 已提示 `scripts\update-agent-context-pack.ps1` 和 `scripts\test-impact-plan.ps1`。
+- 通过 PowerShell AST 提取 `Get-ScriptCheckSuggestions` 并注入 `scripts/agent-regression-check.ps1` 合成文件列表验证通过，输出已包含 `scripts\update-agent-context-pack.ps1` 与 `scripts\agent-regression-check.ps1`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，未发现明显 secret。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过。
+- `git diff --check` 通过。
+
+#### Secret handling
+- 本轮只处理本地影响计划脚本和中文进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-19 - Agent 回归守住清理预览脚本调用
 
 #### Completed
