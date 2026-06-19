@@ -166,6 +166,8 @@ try {
         @{ id = "docs.index.dev_web"; path = "docs/INDEX.md"; pattern = "dev-web\.ps1"; message = "docs index includes local web startup precheck entry" },
         @{ id = "docs.index.quick_check"; path = "docs/INDEX.md"; pattern = "personal-quick-check\.ps1"; message = "docs index includes personal quick check entry" },
         @{ id = "docs.index.local_cleanup_root_build"; path = "docs/INDEX.md"; pattern = "alaric.*\*\.exe.*\*\.test"; message = "docs index describes root build artifact cleanup" },
+        @{ id = "docs.index.local_cleanup_coverage"; path = "docs/INDEX.md"; pattern = "coverage"; message = "docs index describes coverage artifact cleanup" },
+        @{ id = "docs.index.local_cleanup_debug"; path = "docs/INDEX.md"; pattern = "debug/log"; message = "docs index describes debug/log artifact cleanup" },
         @{ id = "docs.index.push_gate_cleanup_preview"; path = "docs/INDEX.md"; pattern = "personal-push-gate\.ps1.*clean-local-artifacts\.ps1"; message = "docs index describes push gate cleanup preview" },
         @{ id = "docs.index.weekly_cleanup_preview"; path = "docs/INDEX.md"; pattern = "personal-weekly-maintenance\.ps1.*clean-local-artifacts\.ps1"; message = "docs index describes weekly cleanup preview" }
     )
