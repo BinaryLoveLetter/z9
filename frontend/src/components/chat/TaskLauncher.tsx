@@ -112,7 +112,7 @@ function TaskLauncher({ onOpenProject }: { onOpenProject?: () => void }) {
         ))}
       </div>
 
-      <div className="mt-4">
+      <div className="mt-4 flex flex-wrap items-center gap-2">
         <button
           type="button"
           onClick={() => setMoreOpen((value) => !value)}
@@ -122,6 +122,17 @@ function TaskLauncher({ onOpenProject }: { onOpenProject?: () => void }) {
           {t('context.more')}
           <ChevronDown size={12} className="transition-transform" style={{ transform: moreOpen ? 'rotate(180deg)' : 'rotate(0deg)' }} />
         </button>
+        {onOpenProject && (
+          <button
+            type="button"
+            onClick={onOpenProject}
+            className="ui-focus-ring inline-flex min-h-8 items-center gap-1.5 rounded-md px-1.5 py-1 text-xs transition-colors hover:bg-[var(--bg3)]"
+            style={{ color: 'var(--text2)' }}
+          >
+            <FolderOpen size={12} />
+            <span>{t('chat.openLocalProject')}</span>
+          </button>
+        )}
       </div>
       {moreOpen && (
         <div className="mt-2 grid grid-cols-2 gap-1.5 sm:grid-cols-3">
@@ -137,17 +148,6 @@ function TaskLauncher({ onOpenProject }: { onOpenProject?: () => void }) {
               <span className="truncate">{label}</span>
             </button>
           ))}
-          {onOpenProject && (
-            <button
-              type="button"
-              onClick={onOpenProject}
-              className="ui-card-muted ui-focus-ring flex min-h-9 items-center gap-1.5 px-2.5 py-1.5 text-left text-xs transition-colors hover:bg-[var(--bg3)]"
-              style={{ color: 'var(--text2)' }}
-            >
-              <FolderOpen size={12} />
-              <span className="truncate">{t('chat.openLocalProject')}</span>
-            </button>
-          )}
         </div>
       )}
     </div>

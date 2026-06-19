@@ -2,6 +2,26 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-20 - 空状态本地项目入口前置
+
+#### Completed
+- `frontend/src/components/chat/TaskLauncher.tsx` 将“打开本地项目”从更多模板展开区前置到空状态工具行，和“更多”入口并列展示。
+- 更多模板展开区只保留低频任务模板，避免同一动作在空状态中重复出现。
+- 本轮只调整空状态入口布局，不改变打开本地项目 API 行为。
+
+#### Verification
+- `npm test -- TaskLauncher.test.ts` 通过。
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `npm run smoke:ui` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `npm run build:embed` 通过，嵌入资源已同步。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端空状态入口、验证和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-20 - 空状态快捷入口移动端可读性优化
 
 #### Completed
