@@ -38,6 +38,18 @@ function Test-TcpPortInUse {
     }
 }
 
+function Test-GitIgnored {
+    param([string]$RelativePath)
+
+    Push-Location $repoRoot
+    try {
+        git check-ignore -q -- $RelativePath
+        return $LASTEXITCODE -eq 0
+    } finally {
+        Pop-Location
+    }
+}
+
 if ($Addr -notmatch "^(.+):(\d+)$") {
     throw "Addr must be in host:port format, got: $Addr"
 }
@@ -48,6 +60,9 @@ $url = "http://$Addr"
 
 Write-Step "repo: $repoRoot"
 Write-Step "addr: $Addr"
+
+$binaryExistedBefore = Test-Path $binary
+$builtBinaryThisRun = $false
 
 if (Test-TcpPortInUse -HostName $hostName -Port $port) {
     Write-Host "Port $Addr is already in use." -ForegroundColor Yellow
@@ -66,6 +81,7 @@ if ($Build -or -not (Test-Path $binary)) {
     } finally {
         Pop-Location
     }
+    $builtBinaryThisRun = $true
 }
 
 if (-not (Test-Path $binary)) {
@@ -77,6 +93,10 @@ Write-Step "web url: $url"
 Write-Step "config: .alaric.toml / .z9.toml or provider environment variables"
 
 if ($CheckOnly) {
+    if ($builtBinaryThisRun -and -not $binaryExistedBefore -and (Test-GitIgnored "alaric.exe")) {
+        Remove-Item -LiteralPath $binary -Force
+        Write-Step "removed check-only binary: $binary"
+    }
     Write-Step "check only complete"
     exit 0
 }
