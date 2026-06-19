@@ -2,6 +2,28 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-20 - Doctor 阻断已跟踪构建产物
+
+#### Completed
+- `scripts/personal-doctor.ps1` 的根目录构建产物 ignore 检查新增 Unix 风格 `app.test`，和 `.gitignore` / 清理脚本的 `*.test` 边界保持一致。
+- `scripts/personal-doctor.ps1` 新增 `artifacts.tracked_build_files`，当 `alaric`、`alaric.exe`、`app.test` 或 `app.test.exe` 已被 Git 跟踪时直接 block。
+- `scripts/agent-regression-check.ps1` 和 `scripts/agent-behavior-fixtures.ps1` 同步新增 `app.test` 覆盖；Agent 回归新增 `agent.script.doctor_tracked_build_artifacts`，防止 Doctor 丢失已跟踪构建产物阻断。
+
+#### Verification
+- `git ls-files -- alaric alaric.exe app.test app.test.exe` 无输出，确认这些本地构建产物未被跟踪。
+- `git check-ignore -v app.test` 通过，命中 `.gitignore` 的 `*.test`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-doctor.ps1` 通过，新增 `ignore.local_artifact.app.test` 和 `artifacts.tracked_build_files` 均为 PASS；唯一 review 是本轮未提交改动。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-behavior-fixtures.ps1` 通过，新增 `fixture.ignore.app.test` 为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过，新增 `agent.ignore.app.test` 和 `agent.script.doctor_tracked_build_artifacts` 均为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 建议 Agent 上下文、Agent 回归、Doctor 和本地门禁。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过，Agent 上下文包可正常生成。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1` 通过，清理预览候选数为 0。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，未发现明显 secret。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过，临时 `alaric.exe` 已自动清理。
+
+#### Secret handling
+- 本轮只处理本地构建产物 ignore / tracked 防护和 Agent 回归；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-20 - Doctor 覆盖 Agent 本地生成物 ignore
 
 #### Completed

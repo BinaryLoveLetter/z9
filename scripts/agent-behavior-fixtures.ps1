@@ -98,6 +98,7 @@ $ignoredLocalArtifacts = @(
     ".alaric/changes/probe.md",
     "alaric",
     "alaric.exe",
+    "app.test",
     "app.test.exe"
 )
 

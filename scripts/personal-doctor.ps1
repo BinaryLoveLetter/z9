@@ -180,6 +180,7 @@ try {
     $localArtifactIgnorePaths = @(
         "alaric",
         "alaric.exe",
+        "app.test",
         "app.test.exe"
     )
     foreach ($path in $localArtifactIgnorePaths) {
@@ -201,6 +202,19 @@ try {
         } else {
             Add-Check $checks "ignore.local_agent_artifact.$path" "block" "$path must be ignored by git"
         }
+    }
+
+    $trackedLocalArtifactPaths = @(
+        "alaric",
+        "alaric.exe",
+        "app.test",
+        "app.test.exe"
+    )
+    $trackedLocalArtifacts = @(Get-GitList (@("ls-files", "--") + $trackedLocalArtifactPaths) | Sort-Object -Unique)
+    if ($trackedLocalArtifacts.Count -eq 0) {
+        Add-Check $checks "artifacts.tracked_build_files" "pass" "no known local build artifacts are tracked"
+    } else {
+        Add-Check $checks "artifacts.tracked_build_files" "block" "known local build artifact is tracked" ($trackedLocalArtifacts -join ", ")
     }
 
     $trackedSensitivePatterns = @(
