@@ -93,6 +93,11 @@ try {
     }
     Add-Candidate $candidates (Join-Path $repoRoot "alaric") "root Go build artifact"
 
+    foreach ($fileName in @("debug_js.txt", "test-sse.html", "alaric_web.log", "alaric_web.err")) {
+        Add-Candidate $candidates (Join-Path $repoRoot $fileName) "root local debug artifact"
+    }
+    Add-Candidate $candidates (Join-Path $repoRoot "cmd/debug_api") "root local debug artifact"
+
     Add-Candidate $candidates (Join-Path $repoRoot "frontend/.tmp-vite-changes-qa.log") "frontend QA log"
 
     $summary = [pscustomobject]@{
