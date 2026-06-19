@@ -277,6 +277,8 @@ try {
         @{ id = "script.precommit_extended_private_paths"; path = "scripts/pre-commit-local.ps1"; pattern = "env\\.production[\s\S]*credentials[\s\S]*secrets[\s\S]*id_rsa[\s\S]*pkcs12[\s\S]*pfx"; message = "pre-commit blocks extended private path patterns" },
         @{ id = "script.precommit_gitignore_doctor"; path = "scripts/pre-commit-local.ps1"; pattern = "hasGitIgnore[\s\S]*scripts/personal-doctor\.ps1[\s\S]*scripts/personal-doctor\.ps1"; message = "pre-commit runs doctor for gitignore changes" },
         @{ id = "script.precommit_gitignore_cleanup"; path = "scripts/pre-commit-local.ps1"; pattern = "hasGitIgnore[\s\S]*scripts/clean-local-artifacts\.ps1[\s\S]*scripts/clean-local-artifacts\.ps1"; message = "pre-commit runs cleanup preview for gitignore changes" },
+        @{ id = "script.precommit_weekly_docs_maintenance"; path = "scripts/pre-commit-local.ps1"; pattern = "hasWeeklyMaintenanceDocs[\s\S]*PERSONAL_\(TESTING_TIERS\|WEEKLY_CHECKLIST\)[\s\S]*personal-weekly-maintenance\.ps1 -Quick -SkipFrontendPerf"; message = "pre-commit plans weekly maintenance for weekly checklist docs" },
+        @{ id = "script.precommit_cleanup_docs_preview"; path = "scripts/pre-commit-local.ps1"; pattern = "hasCleanupDocs[\s\S]*PERSONAL_\(SELF_USE_MAINTENANCE\|TESTING_TIERS\|WEEKLY_CHECKLIST\)[\s\S]*clean-local-artifacts\.ps1"; message = "pre-commit plans cleanup preview for cleanup-related docs" },
         @{ id = "script.clean_local_root_build_artifacts"; path = "scripts/clean-local-artifacts.ps1"; pattern = '\*\.exe[\s\S]*\*\.test[\s\S]*Join-Path \$repoRoot "alaric"'; message = "cleanup script covers root build artifacts" },
         @{ id = "script.clean_local_coverage_artifacts"; path = "scripts/clean-local-artifacts.ps1"; pattern = "coverage[\s\S]*frontend/coverage[\s\S]*coverage\.out[\s\S]*_coverage\.out[\s\S]*_coverage_new\.out"; message = "cleanup script covers coverage artifacts" },
         @{ id = "script.clean_local_debug_artifacts"; path = "scripts/clean-local-artifacts.ps1"; pattern = "debug_js\.txt[\s\S]*test-sse\.html[\s\S]*alaric_web\.log[\s\S]*alaric_web\.err[\s\S]*cmd/debug_api"; message = "cleanup script covers root debug artifacts" },
@@ -367,6 +369,28 @@ try {
         }
     } catch {
         Add-Check $checks "agent.script.precommit_frontend_dependency_install_output" "block" "pre-commit frontend dependency output check failed" $_.Exception.Message
+    }
+
+    try {
+        $preCommitWeeklyDocsOutput = Invoke-NativeCommandText "powershell" @(
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            "scripts/pre-commit-local.ps1",
+            "-PlanOnly",
+            "-ChangedFiles",
+            "docs\PERSONAL_WEEKLY_CHECKLIST.md"
+        )
+        $weeklyIndex = $preCommitWeeklyDocsOutput.IndexOf("scripts/personal-weekly-maintenance.ps1 -Quick -SkipFrontendPerf")
+        $cleanupIndex = $preCommitWeeklyDocsOutput.IndexOf("scripts/clean-local-artifacts.ps1")
+        if ($weeklyIndex -ge 0 -and $cleanupIndex -gt $weeklyIndex) {
+            Add-Check $checks "agent.script.precommit_weekly_docs_output" "pass" "pre-commit plan lists weekly maintenance and cleanup preview for weekly checklist docs"
+        } else {
+            Add-Check $checks "agent.script.precommit_weekly_docs_output" "block" "pre-commit plan is missing weekly maintenance or cleanup preview for weekly checklist docs"
+        }
+    } catch {
+        Add-Check $checks "agent.script.precommit_weekly_docs_output" "block" "pre-commit weekly checklist docs output check failed" $_.Exception.Message
     }
 
     foreach ($script in @("scripts/update-repo-map.ps1", "scripts/update-agent-context-pack.ps1", "scripts/record-ai-change.ps1", "scripts/clean-local-artifacts.ps1", "scripts/agent-behavior-fixtures.ps1")) {

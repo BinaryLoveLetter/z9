@@ -2,6 +2,29 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-20 - pre-commit 补齐周检文档维护计划
+
+#### Completed
+- `scripts/pre-commit-local.ps1` 对 `docs/PERSONAL_WEEKLY_CHECKLIST.md` 和 `docs/PERSONAL_TESTING_TIERS.md` 变更补充 `scripts/personal-weekly-maintenance.ps1 -Quick -SkipFrontendPerf` 计划。
+- `scripts/pre-commit-local.ps1` 对个人维护、测试分层和周检文档变更补充 `scripts/clean-local-artifacts.ps1` 清理预览计划，和 `scripts/test-impact-plan.ps1` 的 focused checks 保持一致。
+- `scripts/agent-regression-check.ps1` 新增静态 marker 和动态输出检查，固定 `docs\PERSONAL_WEEKLY_CHECKLIST.md` 的提交前计划必须包含周检和清理预览。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly -ChangedFiles docs\PERSONAL_WEEKLY_CHECKLIST.md` 通过，输出包含周检和清理预览。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1 -ChangedFiles docs\PERSONAL_WEEKLY_CHECKLIST.md` 通过，focused checks 与 pre-commit 计划一致。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1 -SkipRepoMapGeneration` 通过；仅因显式跳过 repo map 生成返回 review，新增周检文档动态检查为 pass。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-weekly-maintenance.ps1 -Quick -SkipFrontendPerf` 通过；Doctor 因本轮未提交改动返回 working tree review，整体周检为 ok。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1` 通过，预览为 0 个候选。
+- `git diff --check` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过，临时 `alaric.exe` 已自动删除。
+
+#### Secret handling
+- 本轮只处理本地提交前计划映射、Agent 回归和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-20 - ChangedFiles 模拟输入兼容仓库绝对路径
 
 #### Completed

@@ -176,6 +176,14 @@ function New-ValidationPlan {
     $hasEmbed = $Files | Where-Object { $_ -match '^internal/app/dist/' }
     $hasScript = $Files | Where-Object { $_ -match '^scripts/' }
     $hasGitIgnore = $Files | Where-Object { $_ -match '^\.gitignore$' }
+    $hasWeeklyMaintenanceDocs = $Files | Where-Object {
+        $_ -match '^docs/INDEX\.md$' -or
+        $_ -match '^docs/PERSONAL_(TESTING_TIERS|WEEKLY_CHECKLIST)\.md$'
+    }
+    $hasCleanupDocs = $Files | Where-Object {
+        $_ -match '^docs/INDEX\.md$' -or
+        $_ -match '^docs/PERSONAL_(SELF_USE_MAINTENANCE|TESTING_TIERS|WEEKLY_CHECKLIST)\.md$'
+    }
     $hasAgentContext = $Files | Where-Object {
         $_ -match '^AGENTS\.md$' -or
         $_ -match '^DEV_PROGRESS\.md$' -or
@@ -238,6 +246,14 @@ function New-ValidationPlan {
         $commands.Add("powershell -NoProfile -ExecutionPolicy Bypass -File scripts/clean-local-artifacts.ps1")
     }
 
+    if ($hasWeeklyMaintenanceDocs) {
+        $commands.Add("powershell -NoProfile -ExecutionPolicy Bypass -File scripts/personal-weekly-maintenance.ps1 -Quick -SkipFrontendPerf")
+    }
+
+    if ($hasCleanupDocs) {
+        $commands.Add("powershell -NoProfile -ExecutionPolicy Bypass -File scripts/clean-local-artifacts.ps1")
+    }
+
     if ($hasAgentContext) {
         $commands.Add("powershell -NoProfile -ExecutionPolicy Bypass -File scripts/update-agent-context-pack.ps1")
     }
@@ -292,6 +308,10 @@ function Invoke-ValidationCommand {
     }
     if ($Command -eq "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/clean-local-artifacts.ps1") {
         Invoke-NativeCommand "powershell" @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/clean-local-artifacts.ps1")
+        return
+    }
+    if ($Command -eq "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/personal-weekly-maintenance.ps1 -Quick -SkipFrontendPerf") {
+        Invoke-NativeCommand "powershell" @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/personal-weekly-maintenance.ps1", "-Quick", "-SkipFrontendPerf")
         return
     }
     if ($Command -eq "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/update-agent-context-pack.ps1") {
