@@ -2,6 +2,24 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-20 - impact plan 补齐 gitignore 安全边界建议
+
+#### Completed
+- `scripts/test-impact-plan.ps1` 现在遇到 `.gitignore` 变更时，会建议运行 `scripts/personal-doctor.ps1`，直接复核敏感文件、本地 Agent 生成物和构建产物忽略规则。
+- `scripts/test-impact-plan.ps1` 现在遇到 `.gitignore` 变更时，也会建议运行 `scripts/clean-local-artifacts.ps1`，确认本地清理预览仍和 ignore 边界一致。
+- `scripts/agent-regression-check.ps1` 新增 `agent.script.impact_gitignore_doctor` 和 `agent.script.impact_gitignore_cleanup`，防止这两个安全边界建议以后丢失。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过，新增 `agent.script.impact_gitignore_doctor` 和 `agent.script.impact_gitignore_cleanup` 均为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 建议 Agent 上下文包、Agent 回归和 test impact 自检。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过，Agent 上下文包可正常生成。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1` 通过，清理预览候选数为 0。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，未发现明显 secret。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过，临时 `alaric.exe` 已自动清理。
+
+#### Secret handling
+- 本轮只处理本地验证建议脚本和 Agent 回归标记；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-20 - Agent 回归保护清理脚本构建产物范围
 
 #### Completed
