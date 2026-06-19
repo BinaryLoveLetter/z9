@@ -58,6 +58,7 @@ function SessionTabs() {
           return (
             <button
               key={s.id}
+              type="button"
               onClick={() => setCurrentSession(s.id)}
               className="ui-focus-ring flex items-center gap-1 px-2 py-0.5 rounded-t text-[11px] transition-colors whitespace-nowrap max-w-[132px] shrink-0"
               style={{
@@ -71,11 +72,13 @@ function SessionTabs() {
           )
         })}
         <button
+          type="button"
           onClick={() => {
             useChatStore.getState().clearMessages()
             document.dispatchEvent(new CustomEvent('alaric-new-session'))
           }}
-          className="flex items-center justify-center w-6 h-6 rounded text-xs shrink-0 transition-colors"
+          aria-label={t('session.new')}
+          className="ui-focus-ring flex items-center justify-center w-6 h-6 rounded text-xs shrink-0 transition-colors"
           style={{ color: 'var(--text2)' }}
           title={t('session.new')}>
           <Plus size={14} />
