@@ -99,7 +99,17 @@ $ignoredLocalArtifacts = @(
     "alaric",
     "alaric.exe",
     "app.test",
-    "app.test.exe"
+    "app.test.exe",
+    "coverage/probe.txt",
+    "frontend/coverage/probe.txt",
+    "coverage.out",
+    "sample_coverage.out",
+    "sample_coverage_new.out",
+    "debug_js.txt",
+    "test-sse.html",
+    "alaric_web.log",
+    "alaric_web.err",
+    "cmd/debug_api/probe.txt"
 )
 
 $sensitiveIgnoredPaths = @(
