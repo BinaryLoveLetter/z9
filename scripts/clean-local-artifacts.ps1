@@ -86,6 +86,12 @@ try {
         Add-Candidate $candidates $file.FullName "process health sample artifact"
     }
 
+    foreach ($pattern in @("*.exe", "*.test")) {
+        foreach ($file in @(Get-ChildItem -LiteralPath $repoRoot -File -Force -Filter $pattern)) {
+            Add-Candidate $candidates $file.FullName "root Go build/test artifact"
+        }
+    }
+
     Add-Candidate $candidates (Join-Path $repoRoot "frontend/.tmp-vite-changes-qa.log") "frontend QA log"
 
     $summary = [pscustomobject]@{

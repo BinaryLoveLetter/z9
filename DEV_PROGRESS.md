@@ -2,6 +2,24 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-19 - 清理脚本覆盖根目录构建产物
+
+#### Completed
+- `scripts/clean-local-artifacts.ps1` 现在会把根目录已被 Git ignore 的 `*.exe` 和 `*.test` 识别为本地 Go 构建/测试产物候选，避免 Doctor 在存在 `alaric.exe`、`app.test.exe` 时误报无清理候选。
+- 使用清理脚本预览并执行 `-Apply`，移除本地 ignored 构建产物 `alaric.exe` 和 `app.test.exe`；`dev-web -CheckOnly` 重新生成的 `alaric.exe` 也已再次用同一脚本清理。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1` 先正确预览 2 个根目录构建产物，清理后预览为 0。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-doctor.ps1` 通过；除本轮未提交脚本改动外无其他 review，`artifacts.local_cleanup` 为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 建议 `scripts\clean-local-artifacts.ps1`、`scripts\dev-web.ps1 -CheckOnly` 和 pre-commit 计划。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过；生成的 ignored `alaric.exe` 已再次清理。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，未发现明显 secret。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理 ignored 本地构建产物识别和清理脚本；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-19 - 运行时 Provider 占位符统一
 
 #### Completed
