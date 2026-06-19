@@ -176,6 +176,11 @@ function New-ValidationPlan {
     $hasEmbed = $Files | Where-Object { $_ -match '^internal/app/dist/' }
     $hasScript = $Files | Where-Object { $_ -match '^scripts/' }
     $hasGitIgnore = $Files | Where-Object { $_ -match '^\.gitignore$' }
+    $hasDoctorCheck = $Files | Where-Object {
+        $_ -match '^\.gitignore$' -or
+        $_ -match '^docs/INDEX\.md$' -or
+        $_ -match '^scripts/personal-doctor\.ps1$'
+    }
     $hasWeeklyMaintenanceDocs = $Files | Where-Object {
         $_ -match '^docs/INDEX\.md$' -or
         $_ -match '^docs/PERSONAL_(TESTING_TIERS|WEEKLY_CHECKLIST)\.md$'
@@ -248,8 +253,11 @@ function New-ValidationPlan {
         $commands.Add("cd frontend && npm run build:embed")
     }
 
-    if ($hasGitIgnore) {
+    if ($hasDoctorCheck) {
         $commands.Add("powershell -NoProfile -ExecutionPolicy Bypass -File scripts/personal-doctor.ps1")
+    }
+
+    if ($hasGitIgnore) {
         $commands.Add("powershell -NoProfile -ExecutionPolicy Bypass -File scripts/clean-local-artifacts.ps1")
     }
 

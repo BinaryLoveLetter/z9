@@ -275,7 +275,7 @@ try {
         @{ id = "script.precommit_secret_pattern_helper"; path = "scripts/pre-commit-local.ps1"; pattern = "Get-SecretPattern[\s\S]*github_pat_[\s\S]*ya29\\\.[\s\S]*xox\[baprs\]-[\s\S]*Test-SecretDiff[\s\S]*Get-SecretPattern[\s\S]*Test-SecretFiles[\s\S]*Get-SecretPattern"; message = "pre-commit uses shared expanded secret pattern coverage" },
         @{ id = "script.precommit_forbidden_staged_paths"; path = "scripts/pre-commit-local.ps1"; pattern = "Get-ForbiddenCommitPathPattern[\s\S]*\.alaric[\s\S]*credentials[\s\S]*service-account[\s\S]*Test-ForbiddenStagedFiles[\s\S]*--diff-filter=ACMR[\s\S]*Test-ForbiddenStagedFiles[\s\S]*Test-SecretDiff"; message = "pre-commit blocks staged private paths before content scanning" },
         @{ id = "script.precommit_extended_private_paths"; path = "scripts/pre-commit-local.ps1"; pattern = "env\\.production[\s\S]*credentials[\s\S]*secrets[\s\S]*id_rsa[\s\S]*pkcs12[\s\S]*pfx"; message = "pre-commit blocks extended private path patterns" },
-        @{ id = "script.precommit_gitignore_doctor"; path = "scripts/pre-commit-local.ps1"; pattern = "hasGitIgnore[\s\S]*scripts/personal-doctor\.ps1[\s\S]*scripts/personal-doctor\.ps1"; message = "pre-commit runs doctor for gitignore changes" },
+        @{ id = "script.precommit_doctor_check"; path = "scripts/pre-commit-local.ps1"; pattern = "hasDoctorCheck[\s\S]*docs/INDEX\\\.md[\s\S]*scripts/personal-doctor\\\.ps1[\s\S]*scripts/personal-doctor\.ps1"; message = "pre-commit runs doctor for doctor-related changes" },
         @{ id = "script.precommit_gitignore_cleanup"; path = "scripts/pre-commit-local.ps1"; pattern = "hasGitIgnore[\s\S]*scripts/clean-local-artifacts\.ps1[\s\S]*scripts/clean-local-artifacts\.ps1"; message = "pre-commit runs cleanup preview for gitignore changes" },
         @{ id = "script.precommit_weekly_docs_maintenance"; path = "scripts/pre-commit-local.ps1"; pattern = "hasWeeklyMaintenanceDocs[\s\S]*PERSONAL_\(TESTING_TIERS\|WEEKLY_CHECKLIST\)[\s\S]*personal-weekly-maintenance\.ps1 -Quick -SkipFrontendPerf"; message = "pre-commit plans weekly maintenance for weekly checklist docs" },
         @{ id = "script.precommit_cleanup_docs_preview"; path = "scripts/pre-commit-local.ps1"; pattern = "hasCleanupDocs[\s\S]*PERSONAL_\(SELF_USE_MAINTENANCE\|TESTING_TIERS\|WEEKLY_CHECKLIST\)[\s\S]*clean-local-artifacts\.ps1"; message = "pre-commit plans cleanup preview for cleanup-related docs" },
@@ -416,6 +416,26 @@ try {
         }
     } catch {
         Add-Check $checks "agent.script.precommit_self_use_docs_output" "block" "pre-commit self-use docs output check failed" $_.Exception.Message
+    }
+
+    try {
+        $preCommitDocsIndexOutput = Invoke-NativeCommandText "powershell" @(
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            "scripts/pre-commit-local.ps1",
+            "-PlanOnly",
+            "-ChangedFiles",
+            "docs\INDEX.md"
+        )
+        if ($preCommitDocsIndexOutput -match "scripts/personal-doctor\.ps1") {
+            Add-Check $checks "agent.script.precommit_docs_index_doctor_output" "pass" "pre-commit plan lists doctor for docs index changes"
+        } else {
+            Add-Check $checks "agent.script.precommit_docs_index_doctor_output" "block" "pre-commit plan is missing doctor for docs index changes"
+        }
+    } catch {
+        Add-Check $checks "agent.script.precommit_docs_index_doctor_output" "block" "pre-commit docs index doctor output check failed" $_.Exception.Message
     }
 
     foreach ($script in @("scripts/update-repo-map.ps1", "scripts/update-agent-context-pack.ps1", "scripts/record-ai-change.ps1", "scripts/clean-local-artifacts.ps1", "scripts/agent-behavior-fixtures.ps1")) {
