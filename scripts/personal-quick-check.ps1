@@ -105,13 +105,13 @@ try {
         Write-Host "==> Frontend lint"
         Write-Host "FastOnly mode skips frontend lint. Use default or -Full when frontend files changed." -ForegroundColor Yellow
     } elseif (-not $SkipFrontend) {
-        if (Test-Path (Join-Path $frontendDir "node_modules")) {
+        if ((Test-Path (Join-Path $frontendDir "node_modules") -PathType Container) -and (Test-CommandAvailable "npm")) {
             Write-Step "Frontend lint"
             Invoke-NativeCommand "npm" @("run", "lint") $frontendDir
         } else {
             Write-Host ""
             Write-Host "==> Frontend lint"
-            Write-Host "frontend/node_modules not found, skipped. Run npm ci in frontend when frontend files changed." -ForegroundColor Yellow
+            Write-Host "frontend/node_modules or npm is unavailable, skipped. Run npm ci in frontend and confirm npm is on PATH when frontend files changed." -ForegroundColor Yellow
         }
     }
 

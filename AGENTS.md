@@ -11,7 +11,7 @@
 ## 安全边界
 
 - 禁止提交真实 API Key、token、cookie、Bearer value、密码、私有 URL 中的密钥片段或其他 private value。
-- 禁止把 `.env`、`.env.local`、`.z9.toml`、`.z9.local.toml`、`.alaric.toml`、`.alaric/`、`*.pem`、`*.key`、`credentials*.json` 加入提交。
+- 禁止把 `.env`、`.env.local`、`.z9.toml`、`.z9.local.toml`、`.alaric.toml`、`.alaric/`、`*.pem`、`*.key`、`credentials`、`credentials*.json`、`service-account*.json` 加入提交。
 - 需要记录凭据时，只记录服务名、配置文件路径、环境变量名和安全状态，不记录真实值。
 - 涉及网络、MCP、GitHub 写操作、推送、发布或外部账号时，先确认现有配置和权限边界。
 

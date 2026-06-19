@@ -19,6 +19,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-doctor.ps1
 - 想快速确认当前 Windows 11 本机环境、Git 状态、端口、依赖和敏感文件忽略规则是否正常。
 - 准备继续开发前先看一眼仓库是否存在明显阻断项。
 - 不想打印任何真实密钥，只需要确认密钥文件是否被 Git 忽略。
+- 默认只检查 Web 主服务端口 `9876`；需要排查额外端口时可传入 `-Ports 9876,5177`。
 
 Doctor 会把问题分成三类：
 
@@ -58,7 +59,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-quick-check
 - workspace 空白字符和明显敏感信息检查。
 - 快速 Go package 测试。
 - Web local runner 关键 smoke 测试。
-- 如果 `frontend/node_modules` 已存在，则运行 frontend lint；不存在则跳过并提示。
+- 如果 `frontend/node_modules` 已存在且 `npm` 在 PATH 中可用，则运行 frontend lint；否则跳过并提示。
 - 构建 `alaric.exe`，检查 `--version`。
 - 执行 Web 启动前置检查。
 
@@ -66,7 +67,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-quick-check
 
 - `-FastOnly`：日常最轻检查，适合小改后的快速反馈。
 - 默认模式：日常提交前检查，包含 MCP 和 Web runner 关键路径。
-- `-Full`：大改或推送前检查，运行全项目 short tests、`go vet` 和可用的 Go lint。
+- `-Full`：大改后完整自检，运行全项目 short tests、`go vet` 和可用的 Go lint；真正推送前使用下面的 `personal-push-gate.ps1`。
 
 完整本地守门：
 
@@ -74,7 +75,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-quick-check
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1 -Full
 ```
 
-`-Full` 会运行 `go test -short -count=1 ./... -timeout 1500s`、`go vet ./...`，并在本机存在 `golangci-lint` 时运行 lint。这个模式耗时明显更长，适合推送前或大改后使用。
+`-Full` 会运行 `go test -short -count=1 ./... -timeout 1500s`、`go vet ./...`，并在本机存在 `golangci-lint` 时运行 lint。这个模式耗时明显更长，适合大改后使用；真正推送前仍以 `personal-push-gate.ps1` 为准。
 
 私人仓库推送前门禁：
 
@@ -86,7 +87,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-push-gate.p
 
 - 本地提交完成，准备推送到私人仓库前。
 - 想确认工作区干净、明显敏感信息没有进入 diff、完整本地检查通过。
-- 想把前端交互性能详细指标一起复测。
+- 想把进程健康脚本入口和前端交互性能详细指标一起复测。
 
 默认情况下，推送前门禁会要求工作区干净。如果只是开发脚本本身，需要验证门禁流程，可以临时加 `-AllowDirty`；不要把它当成真正推送前的通过标准。
 

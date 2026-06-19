@@ -60,6 +60,9 @@ function Get-FrontendTestTargets {
 function Get-SmokeSuggestions {
     param([string[]]$Files)
     $smokes = [System.Collections.Generic.List[string]]::new()
+    if (@($Files | Where-Object { $_ -match '^frontend/scripts/smoke-runner\.mjs$' }).Count -gt 0) {
+        $smokes.Add("cd frontend && npm run smoke:ui")
+    }
     if (@($Files | Where-Object { $_ -match '^frontend/src/components/inspector/(RunDetails|Events|Changes|runDetails)' -or $_ -match '^frontend/scripts/smoke-runner\.mjs$' }).Count -gt 0) {
         $smokes.Add("cd frontend && npm run smoke:run-details")
     }
@@ -73,6 +76,39 @@ function Get-SmokeSuggestions {
         $smokes.Add("cd frontend && npm run smoke:workspace-lazy-tree")
     }
     return @($smokes) | Select-Object -Unique
+}
+
+function Get-ScriptCheckSuggestions {
+    param([string[]]$Files)
+    $checks = [System.Collections.Generic.List[string]]::new()
+    if (@($Files | Where-Object { $_ -match '^AGENTS\.md$' -or $_ -match '^DEV_PROGRESS\.md$' -or $_ -match '^docs/(PROJECT_CONTEXT_SUMMARY|MCP_SECURITY_POLICY|LSP_CONTEXT_POLICY)\.md$' -or $_ -match '^scripts/update-(repo-map|agent-context-pack)\.ps1$' }).Count -gt 0) {
+        $checks.Add("powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1")
+    }
+    if (@($Files | Where-Object { $_ -match '^AGENTS\.md$' -or $_ -match '^\.gitignore$' -or $_ -match '^docs/AGENT_' -or $_ -match '^docs/INDEX\.md$' -or $_ -match '^scripts/agent-(regression-check|behavior-fixtures)\.ps1$' -or $_ -match '^scripts/personal-doctor\.ps1$' -or $_ -match '^scripts/pre-commit-local\.ps1$' }).Count -gt 0) {
+        $checks.Add("powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1")
+    }
+    if (@($Files | Where-Object { $_ -match '^scripts/personal-doctor\.ps1$' -or $_ -match '^docs/INDEX\.md$' }).Count -gt 0) {
+        $checks.Add("powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-doctor.ps1")
+    }
+    if (@($Files | Where-Object { $_ -match '^scripts/personal-quick-check\.ps1$' }).Count -gt 0) {
+        $checks.Add("powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1 -FastOnly")
+    }
+    if (@($Files | Where-Object { $_ -match '^scripts/personal-weekly-maintenance\.ps1$' -or $_ -match '^docs/INDEX\.md$' -or $_ -match '^docs/PERSONAL_(TESTING_TIERS|WEEKLY_CHECKLIST)\.md$' }).Count -gt 0) {
+        $checks.Add("powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-weekly-maintenance.ps1 -Quick -SkipFrontendPerf")
+    }
+    if (@($Files | Where-Object { $_ -match '^scripts/personal-push-gate\.ps1$' -or $_ -match '^docs/INDEX\.md$' -or $_ -match '^docs/PERSONAL_(SELF_USE_MAINTENANCE|TESTING_TIERS)\.md$' }).Count -gt 0) {
+        $checks.Add("powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-push-gate.ps1 -AllowDirty -SkipFullCheck -SkipFrontendPerf")
+    }
+    if (@($Files | Where-Object { $_ -match '^scripts/pre-commit-local\.ps1$' }).Count -gt 0) {
+        $checks.Add("powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly")
+    }
+    if (@($Files | Where-Object { $_ -match '^scripts/personal-quick-check\.ps1$' -or $_ -match '^docs/PERSONAL_(SELF_USE_MAINTENANCE|TESTING_TIERS)\.md$' }).Count -gt 0) {
+        $checks.Add("powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1 -FastOnly")
+    }
+    if (@($Files | Where-Object { $_ -match '^scripts/test-impact-plan\.ps1$' }).Count -gt 0) {
+        $checks.Add("powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1")
+    }
+    return @($checks) | Select-Object -Unique
 }
 
 Push-Location $repoRoot
@@ -93,6 +129,7 @@ try {
 
     $hasGo = [bool]($files | Where-Object { $_ -match '\.go$' })
     $hasFrontend = [bool]($files | Where-Object { $_ -match '^frontend/' -and $_ -match '\.(ts|tsx|js|jsx|json|css|html|mjs)$' })
+    $hasFrontendBuild = [bool]($files | Where-Object { $_ -match '^frontend/' -and ($_ -notmatch '^frontend/scripts/' -or $_ -match '^frontend/scripts/sync-embed\.mjs$') -and $_ -match '\.(ts|tsx|js|jsx|json|css|html|mjs)$' })
     $hasFrontendSource = [bool]($files | Where-Object { $_ -match '^frontend/src/' -and $_ -match '\.(ts|tsx)$' })
     $hasScripts = [bool]($files | Where-Object { $_ -match '^scripts/' })
     $hasDocs = [bool]($files | Where-Object { $_ -match '\.md$' -or $_ -match '^docs/' })
@@ -123,11 +160,19 @@ try {
             Write-Host " - cd frontend && npm test"
         }
     }
-    if ($hasFrontend) {
+    if ($hasFrontendBuild) {
         Write-Host " - cd frontend && npm run build:embed"
     }
     if ($hasScripts) {
         Write-Host " - powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly"
+    }
+
+    $scriptChecks = @(Get-ScriptCheckSuggestions $files)
+    Write-Step "Focused script checks"
+    if ($scriptChecks.Count -eq 0) {
+        Write-Host " - No focused script check suggested for this diff."
+    } else {
+        $scriptChecks | ForEach-Object { Write-Host " - $_" }
     }
 
     $smokes = @(Get-SmokeSuggestions $files)
@@ -141,7 +186,8 @@ try {
     Write-Step "Full gates"
     Write-Host " - powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1"
     Write-Host " - powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-weekly-maintenance.ps1 -Quick"
-    Write-Host " - powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1 -Full  # before large merges or private push"
+    Write-Host " - powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1 -Full  # before large merges"
+    Write-Host " - powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-push-gate.ps1  # before private push"
 
     Write-Host ""
     Write-Host "test-impact-plan:ok"

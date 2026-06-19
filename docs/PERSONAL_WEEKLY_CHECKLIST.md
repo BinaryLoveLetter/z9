@@ -39,18 +39,19 @@ Get-Content -Encoding utf8 DEV_PROGRESS.md -Head 20
 
 ## 2. 跑提交前本地守门
 
-作用：快速发现空白错误、明显敏感信息和当前 diff 对应的最小验证缺口。
+作用：快速发现空白错误、明显敏感信息和当前 diff 对应的最小验证建议，不重复执行完整验证。
 
 执行：
 
 ```powershell
-.\scripts\pre-commit-local.ps1
+.\scripts\pre-commit-local.ps1 -PlanOnly
 ```
 
 检查：
 - `Whitespace check` 通过。
 - `Secret scan` 没有真实 API key、token、cookie、Bearer value、密码或 private value。
 - 验证计划和当前 diff 类型匹配。
+- 输出没有误导性地要求执行与本次周检无关的重型命令。
 
 何时跳过：工作区完全干净，且本周没有代码或文档改动。
 

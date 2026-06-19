@@ -23,6 +23,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context
 - `docs/PROJECT_CONTEXT_SUMMARY.md`：项目技术栈、入口和验证方式。
 - `DEV_PROGRESS.md` 顶部摘录：最近完成事项和当前阶段。
 - `.alaric/repo-map.md`：本地生成的仓库摘要。
+- `docs/MCP_SECURITY_POLICY.md`：MCP server、网络访问和外部写操作边界。
+- `docs/LSP_CONTEXT_POLICY.md`：LSP 诊断、符号信息和上下文使用规则。
 
 ## 使用规则
 

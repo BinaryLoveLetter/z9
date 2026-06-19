@@ -1,12 +1,14 @@
 import { spawn } from 'node:child_process'
+import { createServer } from 'node:net'
 import { dirname, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { fileURLToPath } from 'node:url'
 import { chromium } from 'playwright'
 
 const HOST = process.env.ALARIC_SMOKE_HOST || '127.0.0.1'
-const PORT = Number(process.env.ALARIC_SMOKE_PORT || 5177)
-const BASE_URL = `http://${HOST}:${PORT}`
+const REQUESTED_PORT = parseSmokePort(process.env.ALARIC_SMOKE_PORT)
+let smokePort = REQUESTED_PORT
+let baseUrl = ''
 const SCENARIO = process.argv[2] || 'skeleton'
 const SESSION_ID = 'p3-22a-smoke-session'
 const RUN_ID = 'p3-22a-smoke-run'
@@ -543,6 +545,8 @@ async function main() {
 }
 
 async function runSmokeMain() {
+  smokePort = REQUESTED_PORT || await findFreePort(HOST)
+  baseUrl = `http://${HOST}:${smokePort}`
   step('start vite')
   const vite = startVite()
   try {
@@ -577,7 +581,7 @@ async function runInteractionPerformanceSmoke() {
     await browser.close()
   }
   const suffix = INTERACTION_REPEAT > 1 ? ` repeat=${INTERACTION_REPEAT} median` : ''
-  console.log(`smoke:${SCENARIO}:ok ${BASE_URL}${suffix} ${formatPerfResults(results)}`)
+  console.log(`smoke:${SCENARIO}:ok ${baseUrl}${suffix} ${formatPerfResults(results)}`)
 }
 
 async function runInteractionPerformanceViewport(browser, viewport, round) {
@@ -611,7 +615,7 @@ async function runInteractionPerformanceViewport(browser, viewport, round) {
   try {
     const metrics = []
     await measure(metrics, viewport.name, 'initial-load', 8000, async () => {
-      await page.goto(BASE_URL, { waitUntil: 'domcontentloaded', timeout: 30000 })
+      await page.goto(baseUrl, { waitUntil: 'domcontentloaded', timeout: 30000 })
       await expectVisibleText(page, 'Alaric')
     })
     if (viewport.name === 'narrow') {
@@ -742,6 +746,34 @@ function positiveInteger(raw, fallback) {
   return Number.isInteger(value) && value > 0 ? value : fallback
 }
 
+function parseSmokePort(raw) {
+  if (!raw) return null
+  const value = Number(raw)
+  if (!Number.isInteger(value) || value < 1 || value > 65535) {
+    throw new Error(`ALARIC_SMOKE_PORT must be an integer from 1 to 65535, got: ${raw}`)
+  }
+  return value
+}
+
+function findFreePort(host) {
+  return new Promise((resolve, reject) => {
+    const server = createServer()
+    server.unref()
+    server.once('error', reject)
+    server.listen(0, host, () => {
+      const address = server.address()
+      const port = typeof address === 'object' && address ? address.port : 0
+      server.close((error) => {
+        if (error) {
+          reject(error)
+          return
+        }
+        resolve(port)
+      })
+    })
+  })
+}
+
 function median(values) {
   const sorted = [...values].sort((left, right) => left - right)
   const midpoint = Math.floor(sorted.length / 2)
@@ -773,7 +805,7 @@ async function clickVisibleButton(page, name) {
 
 function startVite() {
   const viteBin = resolve(FRONTEND_DIR, 'node_modules', 'vite', 'bin', 'vite.js')
-  const child = spawn(process.execPath, [viteBin, '--host', HOST, '--port', String(PORT)], {
+  const child = spawn(process.execPath, [viteBin, '--host', HOST, '--port', String(smokePort), '--strictPort'], {
     cwd: FRONTEND_DIR,
     env: { ...process.env, BROWSER: 'none' },
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -830,7 +862,7 @@ async function waitForVite() {
   let lastError = ''
   for (let i = 0; i < 60; i += 1) {
     try {
-      const response = await fetch(BASE_URL)
+      const response = await fetch(baseUrl)
       if (response.ok) return
       lastError = `HTTP ${response.status}`
     } catch (error) {
@@ -838,7 +870,7 @@ async function waitForVite() {
     }
     await delay(500)
   }
-  throw new Error(`Vite smoke server did not become ready at ${BASE_URL}: ${lastError}`)
+  throw new Error(`Vite smoke server did not become ready at ${baseUrl}: ${lastError}`)
 }
 
 async function runSkeletonSmoke() {
@@ -861,7 +893,7 @@ async function runSkeletonSmoke() {
   }
   try {
     step('goto app')
-    await page.goto(BASE_URL, { waitUntil: 'domcontentloaded', timeout: 30000 })
+    await page.goto(baseUrl, { waitUntil: 'domcontentloaded', timeout: 30000 })
     if (SCENARIO !== 'session-restore' && SCENARIO !== 'interaction-polish') {
       step('click smoke session')
       const sessionTitle = SCENARIO === 'task-lifecycle' ? 'Task Lifecycle Smoke' : SCENARIO === 'report-understandability' ? 'Report Understand Smoke' : 'P3-22A Smoke Fixture'
@@ -922,7 +954,7 @@ async function runSkeletonSmoke() {
       throw new Error(`Browser smoke errors:\nconsole=${JSON.stringify(consoleErrors)}\npage=${JSON.stringify(pageErrors)}`)
     }
 
-    console.log(`smoke:${SCENARIO}:ok ${BASE_URL}`)
+    console.log(`smoke:${SCENARIO}:ok ${baseUrl}`)
   } finally {
     step('close browser')
     await browser.close()

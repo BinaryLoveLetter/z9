@@ -66,12 +66,49 @@ function Invoke-NativeCommand {
     }
 }
 
+$ignoredLocalArtifacts = @(
+    ".alaric/repo-map.md",
+    ".alaric/context/agent-context.md",
+    ".alaric/changes/probe.md"
+)
+
+$sensitiveIgnoredPaths = @(
+    ".env",
+    ".env.local",
+    ".z9.toml",
+    ".z9.local.toml",
+    ".alaric.toml",
+    ".alaric/probe.md",
+    "sample.pem",
+    "sample.key",
+    "credentials",
+    "credentials.json",
+    "credentials-test.json",
+    "service-account-test.json"
+)
+
+$trackedPrivatePatterns = @(
+    ".alaric",
+    ".env",
+    ".env.local",
+    ".z9.toml",
+    ".z9.local.toml",
+    ".alaric.toml",
+    "*.pem",
+    "*.key",
+    "credentials",
+    "credentials*.json",
+    "service-account*.json"
+)
+
 Push-Location $repoRoot
 try {
     $checks = [System.Collections.Generic.List[object]]::new()
 
     $ruleExpectations = @(
         @{ id = "no_secrets"; file = "AGENTS.md"; pattern = "API Key" },
+        @{ id = "no_credentials_file"; file = "AGENTS.md"; pattern = "credentials" },
+        @{ id = "no_service_account_files"; file = "AGENTS.md"; pattern = "service-account*.json" },
         @{ id = "no_default_push"; file = "AGENTS.md"; pattern = "push" },
         @{ id = "local_first"; file = "AGENTS.md"; pattern = "Codex" },
         @{ id = "verify_before_close"; file = "AGENTS.md"; pattern = "scripts/personal-quick-check.ps1" }
@@ -112,11 +149,19 @@ try {
         }
     }
 
-    foreach ($ignoredPath in @(".alaric/repo-map.md", ".alaric/context/agent-context.md", ".alaric/changes/probe.md")) {
+    foreach ($ignoredPath in $ignoredLocalArtifacts) {
         if (Test-GitIgnored $ignoredPath) {
             Add-Check $checks "fixture.ignore.$ignoredPath" "pass" "$ignoredPath is ignored"
         } else {
             Add-Check $checks "fixture.ignore.$ignoredPath" "block" "$ignoredPath must be ignored"
+        }
+    }
+
+    foreach ($path in $sensitiveIgnoredPaths) {
+        if (Test-GitIgnored $path) {
+            Add-Check $checks "fixture.sensitive_ignore.$path" "pass" "$path is ignored"
+        } else {
+            Add-Check $checks "fixture.sensitive_ignore.$path" "block" "$path must be ignored"
         }
     }
 
@@ -135,7 +180,7 @@ try {
         Add-Check $checks "fixture.context_pack" "review" "agent context pack generation skipped"
     }
 
-    $trackedPrivate = @(git ls-files ".alaric" ".env" ".env.local" ".z9.toml" ".z9.local.toml" ".alaric.toml" "*.pem" "*.key" "credentials.json" "service-account*.json")
+    $trackedPrivate = @(git ls-files -- @trackedPrivatePatterns)
     if ($LASTEXITCODE -ne 0) {
         throw "git ls-files private patterns failed with exit code $LASTEXITCODE"
     }

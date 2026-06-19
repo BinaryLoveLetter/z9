@@ -66,6 +66,9 @@ try {
         Write-Host "Full personal quick check skipped by request." -ForegroundColor Yellow
     }
 
+    Write-Step "Process health script precheck"
+    Invoke-NativeCommand "powershell" @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/watch-process-health.ps1", "-CheckOnly")
+
     if (-not $SkipFrontendPerf) {
         if ((Test-Path (Join-Path $frontendDir "node_modules") -PathType Container) -and (Test-CommandAvailable "npm")) {
             Write-Step "Frontend interaction performance smoke with detail metrics"

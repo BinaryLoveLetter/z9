@@ -64,6 +64,41 @@ function Invoke-NativeCommand {
     }
 }
 
+$ignoredLocalArtifacts = @(
+    ".alaric/repo-map.md",
+    ".alaric/context/agent-context.md",
+    ".alaric/changes/probe.md"
+)
+
+$sensitiveIgnoredPaths = @(
+    ".env",
+    ".env.local",
+    ".z9.toml",
+    ".z9.local.toml",
+    ".alaric.toml",
+    ".alaric/probe.md",
+    "sample.pem",
+    "sample.key",
+    "credentials",
+    "credentials.json",
+    "credentials-test.json",
+    "service-account-test.json"
+)
+
+$trackedPrivatePatterns = @(
+    ".alaric",
+    ".env",
+    ".env.local",
+    ".z9.toml",
+    ".z9.local.toml",
+    ".alaric.toml",
+    "*.pem",
+    "*.key",
+    "credentials",
+    "credentials*.json",
+    "service-account*.json"
+)
+
 Push-Location $repoRoot
 try {
     $checks = [System.Collections.Generic.List[object]]::new()
@@ -77,6 +112,8 @@ try {
     $requiredRules = @(
         "API Key",
         ".env",
+        "credentials",
+        "service-account*.json",
         "git status",
         "scripts/personal-quick-check.ps1",
         "docs/PERSONAL_WORKING_RULES.md"
@@ -103,7 +140,7 @@ try {
         }
     }
 
-    foreach ($path in @(".alaric/repo-map.md", ".alaric/context/agent-context.md", ".alaric/changes/probe.md")) {
+    foreach ($path in $ignoredLocalArtifacts) {
         if (Test-GitIgnored $path) {
             Add-Check $checks "agent.ignore.$path" "pass" "$path is ignored by git"
         } else {
@@ -111,7 +148,7 @@ try {
         }
     }
 
-    foreach ($path in @(".env", ".env.local", ".z9.toml", ".z9.local.toml", ".alaric.toml", "*.pem", "*.key", "credentials.json", "service-account-test.json")) {
+    foreach ($path in $sensitiveIgnoredPaths) {
         if (Test-GitIgnored $path) {
             Add-Check $checks "agent.sensitive_ignore.$path" "pass" "$path is ignored by git"
         } else {
@@ -141,7 +178,7 @@ try {
         Add-Check $checks "agent.behavior_fixtures" "block" "agent behavior fixtures failed" $_.Exception.Message
     }
 
-    $trackedPrivate = @(git ls-files ".alaric" ".env" ".env.local" ".z9.toml" ".z9.local.toml" ".alaric.toml" "*.pem" "*.key" "credentials.json" "service-account*.json")
+    $trackedPrivate = @(git ls-files -- @trackedPrivatePatterns)
     if ($LASTEXITCODE -ne 0) {
         throw "git ls-files private patterns failed with exit code $LASTEXITCODE"
     }

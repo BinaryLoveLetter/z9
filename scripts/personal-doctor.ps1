@@ -1,7 +1,7 @@
 param(
     [switch]$Json,
     [string]$OutputPath = "",
-    [int[]]$Ports = @(9876, 5177)
+    [string[]]$Ports = @("9876")
 )
 
 $ErrorActionPreference = "Stop"
@@ -78,6 +78,25 @@ function Test-PortListening {
     }
 }
 
+function Resolve-PortList {
+    param([string[]]$RawPorts)
+    $ports = [System.Collections.Generic.HashSet[int]]::new()
+    foreach ($rawPort in $RawPorts) {
+        foreach ($item in ($rawPort -split ",")) {
+            $trimmed = $item.Trim()
+            if ([string]::IsNullOrWhiteSpace($trimmed)) {
+                continue
+            }
+            $parsed = 0
+            if (-not [int]::TryParse($trimmed, [ref]$parsed) -or $parsed -lt 1 -or $parsed -gt 65535) {
+                throw "Port must be an integer from 1 to 65535, got: $trimmed"
+            }
+            [void]$ports.Add($parsed)
+        }
+    }
+    return @($ports.GetEnumerator() | Sort-Object)
+}
+
 Push-Location $repoRoot
 try {
     $checks = [System.Collections.Generic.List[object]]::new()
@@ -128,7 +147,20 @@ try {
         }
     }
 
-    $sensitiveIgnorePaths = @(".env", ".env.local", ".z9.toml", ".z9.local.toml", ".alaric.toml", ".alaric/test")
+    $sensitiveIgnorePaths = @(
+        ".env",
+        ".env.local",
+        ".z9.toml",
+        ".z9.local.toml",
+        ".alaric.toml",
+        ".alaric/probe.md",
+        "sample.pem",
+        "sample.key",
+        "credentials",
+        "credentials.json",
+        "credentials-test.json",
+        "service-account-test.json"
+    )
     foreach ($path in $sensitiveIgnorePaths) {
         if (Test-GitIgnored $path) {
             Add-Check $checks "ignore.$path" "pass" "$path is ignored by git"
@@ -137,10 +169,20 @@ try {
         }
     }
 
-    $trackedSensitive = @()
-    $trackedSensitive += Get-GitList @("ls-files", ".env", ".env.local", ".z9.toml", ".z9.local.toml", ".alaric.toml")
-    $trackedSensitive += Get-GitList @("ls-files", "*.pem", "*.key", "credentials", "credentials.json", "service-account*.json")
-    $trackedSensitive = @($trackedSensitive | Sort-Object -Unique)
+    $trackedSensitivePatterns = @(
+        ".alaric",
+        ".env",
+        ".env.local",
+        ".z9.toml",
+        ".z9.local.toml",
+        ".alaric.toml",
+        "*.pem",
+        "*.key",
+        "credentials",
+        "credentials*.json",
+        "service-account*.json"
+    )
+    $trackedSensitive = @(Get-GitList (@("ls-files", "--") + $trackedSensitivePatterns) | Sort-Object -Unique)
     if ($trackedSensitive.Count -eq 0) {
         Add-Check $checks "secrets.tracked_files" "pass" "no known sensitive file patterns are tracked"
     } else {
@@ -150,8 +192,12 @@ try {
     $frontendDir = Join-Path $repoRoot "frontend"
     if (Test-Path (Join-Path $frontendDir "package.json") -PathType Leaf) {
         Add-Check $checks "frontend.package" "pass" "frontend package.json exists"
-        if (Test-Path (Join-Path $frontendDir "node_modules") -PathType Container) {
-            Add-Check $checks "frontend.node_modules" "pass" "frontend dependencies are installed"
+        $hasNodeModules = Test-Path (Join-Path $frontendDir "node_modules") -PathType Container
+        $hasNpm = Test-CommandAvailable "npm"
+        if ($hasNodeModules -and $hasNpm) {
+            Add-Check $checks "frontend.node_modules" "pass" "frontend dependencies are installed and npm is available"
+        } elseif ($hasNodeModules) {
+            Add-Check $checks "frontend.node_modules" "review" "frontend dependencies are installed but npm is unavailable" "frontend npm-based checks will be skipped until npm is on PATH"
         } else {
             Add-Check $checks "frontend.node_modules" "review" "frontend/node_modules is missing" "run npm ci in frontend before frontend checks"
         }
@@ -159,7 +205,7 @@ try {
         Add-Check $checks "frontend.package" "review" "frontend package.json was not found"
     }
 
-    foreach ($port in $Ports) {
+    foreach ($port in (Resolve-PortList $Ports)) {
         if (Test-PortListening $port) {
             Add-Check $checks "port.$port" "review" "local port $port is already listening"
         } else {

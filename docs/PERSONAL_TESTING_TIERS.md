@@ -14,6 +14,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1
 
 - 影响面：Go、前端、脚本、文档。
 - 日常门禁：当前 diff 对应的最小验证命令。
+- 聚焦脚本检查：维护脚本、Agent 规则入口和敏感忽略边界变更时，对应的最小自测命令。
 - 推荐 smoke：Run Details、daily workflow、LeftTree 或 Workspace 等聚焦浏览器 smoke。
 - 完整门禁：适合阶段性复核或推送私人仓库前执行。
 
@@ -35,7 +36,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-weekly-maintenance.ps1 -Quick
 ```
 
-它覆盖 Doctor、敏感信息检查、Agent 回归、FastOnly Go 测试、Windows binary 构建和 Web startup precheck。
+它覆盖 Doctor、敏感信息检查、Agent 回归、FastOnly Go 测试、Windows binary 构建、Web startup precheck 和进程健康脚本预检。
 
 ## 完整门禁
 
@@ -46,6 +47,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-quick-check
 ```
 
 完整门禁会扩大到全项目 Go short tests、`go vet ./...`、可用时的 `golangci-lint`、前端 lint、Windows binary 构建和 Web startup precheck。
+
+如果已经准备推送私人仓库，使用 `scripts\personal-push-gate.ps1` 作为最后一层本地守门；它会要求工作区干净，并额外覆盖进程健康脚本预检和前端交互性能 smoke。
 
 ## 边界
 

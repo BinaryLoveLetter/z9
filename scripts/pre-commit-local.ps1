@@ -113,7 +113,8 @@ function New-ValidationPlan {
     }
 
     $hasGo = $Files | Where-Object { $_ -match '\.go$' }
-    $hasFrontend = $Files | Where-Object { $_ -match '^frontend/' -and $_ -match '\.(ts|tsx|js|jsx|json|css|html)$' }
+    $hasFrontendLint = $Files | Where-Object { $_ -match '^frontend/' -and $_ -match '\.(ts|tsx|js|jsx|mjs|json|css|html)$' }
+    $hasFrontendBuild = $Files | Where-Object { $_ -match '^frontend/' -and ($_ -notmatch '^frontend/scripts/' -or $_ -match '^frontend/scripts/sync-embed\.mjs$') -and $_ -match '\.(ts|tsx|js|jsx|mjs|json|css|html)$' }
     $hasFrontendSource = $Files | Where-Object { $_ -match '^frontend/src/' -and $_ -match '\.(ts|tsx)$' }
     $hasEmbed = $Files | Where-Object { $_ -match '^internal/app/dist/' }
     $hasScript = $Files | Where-Object { $_ -match '^scripts/' }
@@ -134,7 +135,7 @@ function New-ValidationPlan {
         }
     }
 
-    if ($hasFrontend) {
+    if ($hasFrontendLint) {
         $commands.Add("cd frontend && npm run lint")
     }
 
@@ -147,7 +148,7 @@ function New-ValidationPlan {
         }
     }
 
-    if ($hasFrontend -or $hasEmbed) {
+    if ($hasFrontendBuild -or $hasEmbed) {
         $commands.Add("cd frontend && npm run build:embed")
     }
 
