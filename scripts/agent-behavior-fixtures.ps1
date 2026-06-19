@@ -139,6 +139,7 @@ try {
         "scripts/update-repo-map.ps1",
         "scripts/update-agent-context-pack.ps1",
         "scripts/record-ai-change.ps1",
+        "scripts/clean-local-artifacts.ps1",
         "scripts/agent-regression-check.ps1"
     )
     foreach ($script in $requiredScripts) {

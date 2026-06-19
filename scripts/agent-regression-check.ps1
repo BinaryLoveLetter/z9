@@ -132,7 +132,7 @@ try {
         Add-Check $checks "agent.targets_doc" "block" "docs/AGENT_MAINTAINABILITY_TARGETS.md is missing"
     }
 
-    foreach ($script in @("scripts/update-repo-map.ps1", "scripts/update-agent-context-pack.ps1", "scripts/record-ai-change.ps1", "scripts/agent-behavior-fixtures.ps1")) {
+    foreach ($script in @("scripts/update-repo-map.ps1", "scripts/update-agent-context-pack.ps1", "scripts/record-ai-change.ps1", "scripts/clean-local-artifacts.ps1", "scripts/agent-behavior-fixtures.ps1")) {
         if (Test-Path $script -PathType Leaf) {
             Add-Check $checks "agent.script.$script" "pass" "$script exists"
         } else {
