@@ -4,6 +4,14 @@ import { useTranslation } from '../../i18n'
 import { Bug, GitBranch, Plus } from 'lucide-react'
 import { memo, useCallback, useMemo } from 'react'
 import { useSettingsStore } from '../../store/settingsStore'
+import type { Session } from '../../types/session'
+
+export function getVisibleSessionTabs(sessions: Session[], currentSessionId: string | null, limit = 4): Session[] {
+  if (limit <= 0) return []
+  const current = currentSessionId ? sessions.find((session) => session.id === currentSessionId) : undefined
+  const recent = sessions.filter((session) => session.id !== currentSessionId)
+  return (current ? [current, ...recent] : recent).slice(0, limit)
+}
 
 function SessionTabs() {
   const { t } = useTranslation()
@@ -13,7 +21,7 @@ function SessionTabs() {
   const messageCount = useChatStore((s) => s.messages.length)
   const isMobile = useSettingsStore((s) => s.isMobile)
 
-  const recent = useMemo(() => sessions.slice(0, 4), [sessions])
+  const recent = useMemo(() => getVisibleSessionTabs(sessions, currentSessionId), [currentSessionId, sessions])
   const current = useMemo(() => sessions.find((s) => s.id === currentSessionId), [currentSessionId, sessions])
   const currentTitle = current?.title || t('session.noSession')
   const messageLabel = useMemo(() => t('session.messageCount', { count: messageCount }), [messageCount, t])

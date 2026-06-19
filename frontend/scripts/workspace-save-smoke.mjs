@@ -225,7 +225,7 @@ async function main() {
   assertIncludes(chatView, "behavior: running || !countChanged ? 'auto' : 'smooth'", 'streaming scroll avoids repeated smooth animation')
   assertIncludes(sessionTabs, 'useChatStore((s) => s.messages.length)', 'session tabs only subscribe to message count')
   assertIncludes(sessionTabs, 'export default memo(SessionTabs)', 'session tabs skip parent-only rerenders')
-  assertIncludes(sessionTabs, 'const recent = useMemo(', 'session tabs memoize recent sessions')
+  assertIncludes(sessionTabs, 'getVisibleSessionTabs(sessions, currentSessionId)', 'session tabs keep the current session visible')
   assertIncludes(onboarding, 'useChatStore((s) => s.messages.length)', 'onboarding only subscribes to message count')
   assertIncludes(taskLauncher, 'const templates = useMemo(', 'task launcher memoizes translated templates')
   assertIncludes(taskLauncher, 'const TaskLauncherCompactButton = memo(', 'task launcher compact buttons keep a memo render boundary')
