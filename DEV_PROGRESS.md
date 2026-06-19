@@ -2,6 +2,25 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-19 - 周检脚本接入临时产物预览
+
+#### Completed
+- `scripts/personal-weekly-maintenance.ps1` 现在会在进程健康脚本预检之后运行 `scripts/clean-local-artifacts.ps1` 默认预览。
+- 该步骤只展示 ignored 本地临时产物候选，不执行 `-Apply`，避免周检自动删除可复盘材料。
+- `docs/PERSONAL_SELF_USE_MAINTENANCE.md` 和 `docs/PERSONAL_WEEKLY_CHECKLIST.md` 已同步说明周检脚本会自动执行本地临时产物预览。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，建议覆盖周检、清理预览、Web 检查、Agent 上下文包和推送门禁。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1` 通过，输出 `clean-local-artifacts:preview count=0 bytes=0`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，未发现明显 secret，验证计划仍为 `scripts/dev-web.ps1 -CheckOnly`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-weekly-maintenance.ps1 -Quick -SkipFrontendPerf` 通过，输出包含 `Local artifact cleanup preview` 且预览结果为 0 个候选。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过，成功更新 `.alaric/context/agent-context.md`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-push-gate.ps1 -AllowDirty -SkipFullCheck -SkipFrontendPerf` 通过；Doctor 仅因本轮 4 个未提交改动提示 review。
+
+#### Secret handling
+- 本轮只处理本地周检脚本、中文维护文档和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-19 - Doctor 接入本地临时产物预览
 
 #### Completed

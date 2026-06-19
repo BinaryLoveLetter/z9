@@ -113,6 +113,8 @@ Get-Content -Encoding utf8 DEV_PROGRESS.md -Head 20
 
 作用：发现长期打磨过程中遗留的 ignored QA 截图、临时进程健康样本和前端 QA 日志，避免仓库根目录越来越嘈杂。
 
+周检脚本会自动执行这个预览；当需要单独排查或清理时，再手动运行下面的命令。
+
 执行：
 
 ```powershell

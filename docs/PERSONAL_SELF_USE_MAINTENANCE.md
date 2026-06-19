@@ -127,7 +127,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-weekly-main
 适合场景：
 
 - 每周或阶段性大改后做一次长期维护巡检。
-- 组合运行 Doctor、diff/secret scan、完整个人自检、进程健康脚本预检和前端详细性能 smoke。
+- 组合运行 Doctor、diff/secret scan、完整个人自检、进程健康脚本预检、本地临时产物清理预览和前端详细性能 smoke。
 - 时间紧时可以加 `-Quick`，只跑最轻自检和健康脚本预检。
 
 前端本地版本边界：

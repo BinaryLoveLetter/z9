@@ -57,6 +57,9 @@ try {
     Write-Step "Process health script precheck"
     Invoke-NativeCommand "powershell" @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/watch-process-health.ps1", "-CheckOnly")
 
+    Write-Step "Local artifact cleanup preview"
+    Invoke-NativeCommand "powershell" @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/clean-local-artifacts.ps1")
+
     if (-not $Quick -and -not $SkipFrontendPerf) {
         if ((Test-Path (Join-Path $frontendDir "node_modules") -PathType Container) -and (Test-CommandAvailable "npm")) {
             Write-Step "Frontend interaction performance detail smoke"
