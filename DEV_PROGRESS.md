@@ -2,6 +2,25 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-19 - 清理误跟踪的前端 coverage 报告
+
+#### Completed
+- 审查仓库卫生时确认 `frontend/coverage/` 下 43 个 Vitest/Istanbul 覆盖率报告文件仍被 Git 跟踪。
+- `.gitignore` 现在显式忽略 `coverage/` 和 `frontend/coverage/`，避免生成报告继续进入版本库。
+- 本轮只从 Git 索引移除前端 coverage 报告，保留本地文件，后续需要查看覆盖率 HTML 仍可本机打开。
+
+#### Verification
+- `Test-Path frontend\coverage\index.html` - PASS，本地 coverage HTML 仍保留。
+- `git ls-files frontend/coverage` - PASS，已无被 Git 跟踪的前端 coverage 报告文件。
+- `git check-ignore -v frontend/coverage/index.html` - PASS，coverage 报告由 `.gitignore` 的 `frontend/coverage/` 规则覆盖。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` - PASS，敏感信息扫描未发现明显密钥。
+- `cd frontend && npm run lint` - PASS。
+- `cd frontend && npm run build:embed` - PASS，未产生额外 tracked embed 产物变更。
+- `git diff --check` - PASS。
+
+#### Secret handling
+- 本轮只处理 coverage 生成报告忽略规则、Git 索引清理和中文进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-19 - Repo map 符号名称修复
 
 #### Completed
