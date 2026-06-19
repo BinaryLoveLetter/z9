@@ -2,6 +2,24 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-20 - Go secret scanner 补齐 `.alaric/` 大小写路径拦截
+
+#### Completed
+- `internal/git/secret_scan.go` 的 `.alaric/` 路径级拦截改为先规范化 slash 路径并统一小写，避免 Windows 本地大小写不敏感场景下 `.Alaric/`、`.ALARIC/` 等变体绕过 Go scanner。
+- `internal/git/git_test.go` 的 `TestIsSensitiveFile` 补充 `.alaric` 目录本身、大小写变体和嵌套 `.alaric/` 目录用例。
+
+#### Verification
+- `go test -count=1 -v ./internal/git -run TestIsSensitiveFile` 通过。
+- `go test -count=1 -short ./internal/git` 通过。
+- `go test -count=1 ./internal/git` 通过。
+- `git diff --check` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理本地 secret scanner 的路径归一化和表格测试；测试内容不包含真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-20 - Go secret scanner 对齐本地私密路径护栏
 
 #### Completed

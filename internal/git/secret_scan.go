@@ -95,7 +95,8 @@ func ScanStagedForSecrets(workingDir string) error {
 // isSensitiveFile checks whether a file path matches sensitive file patterns.
 func isSensitiveFile(path string) bool {
 	normalized := filepath.ToSlash(strings.TrimSpace(path))
-	if normalized == ".alaric" || strings.HasPrefix(normalized, ".alaric/") || strings.Contains(normalized, "/.alaric/") {
+	lowerPath := strings.ToLower(normalized)
+	if lowerPath == ".alaric" || strings.HasPrefix(lowerPath, ".alaric/") || strings.Contains(lowerPath, "/.alaric/") {
 		return true
 	}
 
