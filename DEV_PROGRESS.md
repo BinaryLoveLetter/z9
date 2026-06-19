@@ -2,6 +2,23 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-19 - 测试分层文档对齐 pre-commit 影响计划
+
+#### Completed
+- `docs/PROJECT_CONTEXT_SUMMARY.md` 的提交前守门说明已补充：`scripts/pre-commit-local.ps1` 会先提示只读影响计划，再按变更类型选择最小验证。
+- `docs/PERSONAL_TESTING_TIERS.md` 已说明 `pre-commit-local.ps1 -PlanOnly` 会把 `scripts/test-impact-plan.ps1` 纳入验证计划；如果已经单独运行过影响计划，可把它作为同一份计划复核，不需要重复执行。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 推荐更新 Agent 上下文包，并提示周检、清理预览、push gate 和 FastOnly 自检等维护入口。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，验证计划只需运行 `scripts/test-impact-plan.ps1`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1` 通过，候选数为 0。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1 -FastOnly` 通过；Doctor 仅因本轮 3 个未提交文档改动提示 review。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-push-gate.ps1 -AllowDirty -SkipFullCheck -SkipFrontendPerf` 通过；dirty working tree 已按本轮文档验证场景显式允许。
+
+#### Secret handling
+- 本轮只处理中文维护文档和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-19 - pre-commit 计划纳入影响分析
 
 #### Completed
