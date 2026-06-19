@@ -2,6 +2,27 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-20 - 文档索引对齐 Agent 回归范围
+
+#### Completed
+- `docs/INDEX.md` 的 Agent 回归检查说明补齐当前真实覆盖范围：`AGENTS.md`、README 本地维护入口、文档索引、敏感文件忽略、repo map、Agent 上下文包和 `pre-commit-local.ps1` 等本地门禁联动边界。
+- `scripts/agent-regression-check.ps1` 新增 `agent.docs.index.agent_regression_scope`，防止文档索引以后漏掉 README 和本地门禁联动范围。
+- 首次新增中文正则 marker 时发现 PowerShell 当前读取编码会导致 pattern 乱码，已改为 ASCII 稳定 marker：`agent-regression-check.ps1`、`README` 和 `pre-commit-local.ps1`。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过，新增 `agent.docs.index.agent_regression_scope` 为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 建议 Agent 上下文包、Agent 回归、Doctor、周检快速模式、清理预览和推送前门禁轻量模式。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，验证计划包含影响计划、Agent 回归和 Web 启动预检。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-doctor.ps1` 通过，唯一 review 是本轮未提交改动。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过，Agent 上下文包可正常生成。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过，实际执行影响计划、Agent 回归和 Web 启动预检。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-weekly-maintenance.ps1 -Quick -SkipFrontendPerf` 通过；frontend performance smoke 按本轮参数跳过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-push-gate.ps1 -AllowDirty -SkipFullCheck -SkipFrontendPerf` 通过；Full personal quick check 和 frontend performance smoke 按本轮参数跳过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1` 通过，清理预览候选数为 0。
+
+#### Secret handling
+- 本轮只处理文档索引说明、Agent 回归 marker 和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-20 - README 本地入口纳入 Agent 回归保护
 
 #### Completed

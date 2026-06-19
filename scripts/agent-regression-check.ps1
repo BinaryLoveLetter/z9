@@ -165,6 +165,7 @@ try {
         @{ id = "docs.index.precommit"; path = "docs/INDEX.md"; pattern = "pre-commit-local\.ps1"; message = "docs index includes pre-commit local gate entry" },
         @{ id = "docs.index.dev_web"; path = "docs/INDEX.md"; pattern = "dev-web\.ps1"; message = "docs index includes local web startup precheck entry" },
         @{ id = "docs.index.quick_check"; path = "docs/INDEX.md"; pattern = "personal-quick-check\.ps1"; message = "docs index includes personal quick check entry" },
+        @{ id = "docs.index.agent_regression_scope"; path = "docs/INDEX.md"; pattern = "agent-regression-check\.ps1[\s\S]*README[\s\S]*pre-commit-local\.ps1"; message = "docs index describes agent regression scope" },
         @{ id = "docs.index.local_cleanup_root_build"; path = "docs/INDEX.md"; pattern = "alaric.*\*\.exe.*\*\.test"; message = "docs index describes root build artifact cleanup" },
         @{ id = "docs.index.local_cleanup_coverage"; path = "docs/INDEX.md"; pattern = "coverage"; message = "docs index describes coverage artifact cleanup" },
         @{ id = "docs.index.local_cleanup_debug"; path = "docs/INDEX.md"; pattern = "debug/log"; message = "docs index describes debug/log artifact cleanup" },

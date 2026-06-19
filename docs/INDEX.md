@@ -24,7 +24,7 @@
 - [私人仓库推送前门禁](../scripts/personal-push-gate.ps1)：推送前组合运行 Doctor、敏感信息扫描、完整自检、进程健康脚本预检、本地临时产物预览（调用 `scripts/clean-local-artifacts.ps1`）和前端性能 smoke。
 - [每周维护脚本](../scripts/personal-weekly-maintenance.ps1)：组合运行 Doctor、secret scan、完整自检、健康脚本预检、本地临时产物预览（调用 `scripts/clean-local-artifacts.ps1`）和前端性能详细 smoke。
 - [个人测试分层](PERSONAL_TESTING_TIERS.md)：按变更影响选择日常门禁、聚焦 smoke、阶段性门禁和完整门禁。
-- [Agent 回归检查](../scripts/agent-regression-check.ps1)：验证 `AGENTS.md`、敏感文件忽略、repo map 和 AI 变更记录边界。
+- [Agent 回归检查](../scripts/agent-regression-check.ps1)：验证 `AGENTS.md`、README 本地维护入口、文档索引、敏感文件忽略、repo map、Agent 上下文包和 `pre-commit-local.ps1` 等本地门禁联动边界。
 - [仓库摘要生成](../scripts/update-repo-map.ps1)：生成本地 `.alaric/repo-map.md`，用于快速建立项目上下文，不提交。
 - [Agent 上下文包生成](../scripts/update-agent-context-pack.ps1)：组合规则、项目摘要、近期进度和 repo map，生成本地 `.alaric/context/agent-context.md`。
 - [Agent 行为 fixture](../scripts/agent-behavior-fixtures.ps1)：验证禁止密钥提交、默认不 push、私有目录忽略、MCP/LSP 策略和上下文包边界。
