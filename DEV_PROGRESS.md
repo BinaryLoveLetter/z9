@@ -2,6 +2,28 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-19 - 文档索引守住周检清理预览说明
+
+#### Completed
+- `docs/INDEX.md` 的每周维护脚本说明已补充“本地临时产物预览”，与 `scripts/personal-weekly-maintenance.ps1` 当前行为一致。
+- `scripts/agent-regression-check.ps1` 新增文档标记检查，要求 `docs/INDEX.md` 保留 `scripts/clean-local-artifacts.ps1` 入口和周检清理预览说明。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，建议覆盖 Agent 上下文、Agent 回归、Doctor、周检、清理预览和推送门禁。
+- 首次运行 `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 暴露 Windows PowerShell 5 中文字面量编码问题；已改为 ASCII 正则标记并补充索引中的 `scripts/clean-local-artifacts.ps1` 调用说明。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过，新增 `agent.docs.index.local_cleanup` 与 `agent.docs.index.weekly_cleanup_preview` 均为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-doctor.ps1` 通过，无阻断；仅因本轮 3 个未提交改动提示 review，`artifacts.local_cleanup` 为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1` 通过，输出 `clean-local-artifacts:preview count=0 bytes=0`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-weekly-maintenance.ps1 -Quick -SkipFrontendPerf` 通过，输出包含本地临时产物预览且候选数为 0。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-push-gate.ps1 -AllowDirty -SkipFullCheck -SkipFrontendPerf` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，未发现明显 secret。
+- `git diff --check` 通过。
+
+#### Secret handling
+- 本轮只处理本地维护文档、Agent 回归脚本和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-19 - 周检脚本接入临时产物预览
 
 #### Completed

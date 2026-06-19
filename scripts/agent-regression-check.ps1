@@ -52,6 +52,20 @@ function Test-FileContains {
     return [bool](Select-String -LiteralPath $Path -Pattern $Pattern -SimpleMatch -Quiet)
 }
 
+function Test-FileMatches {
+    param(
+        [string]$Path,
+        [string]$Pattern
+    )
+
+    if (-not (Test-Path $Path -PathType Leaf)) {
+        return $false
+    }
+    $resolved = Resolve-Path -LiteralPath $Path
+    $content = [System.IO.File]::ReadAllText($resolved.Path, [System.Text.Encoding]::UTF8)
+    return $content -match $Pattern
+}
+
 function Invoke-NativeCommand {
     param(
         [string]$FilePath,
@@ -130,6 +144,18 @@ try {
         Add-Check $checks "agent.targets_doc" "pass" "agent maintainability targets are documented"
     } else {
         Add-Check $checks "agent.targets_doc" "block" "docs/AGENT_MAINTAINABILITY_TARGETS.md is missing"
+    }
+
+    $requiredDocMarkers = @(
+        @{ id = "docs.index.local_cleanup"; path = "docs/INDEX.md"; pattern = "scripts/clean-local-artifacts\.ps1"; message = "docs index includes local artifact cleanup entry" },
+        @{ id = "docs.index.weekly_cleanup_preview"; path = "docs/INDEX.md"; pattern = "personal-weekly-maintenance\.ps1.*clean-local-artifacts\.ps1"; message = "docs index describes weekly cleanup preview" }
+    )
+    foreach ($marker in $requiredDocMarkers) {
+        if (Test-FileMatches $marker.path $marker.pattern) {
+            Add-Check $checks "agent.$($marker.id)" "pass" $marker.message $marker.pattern
+        } else {
+            Add-Check $checks "agent.$($marker.id)" "block" "required docs marker is missing from $($marker.path)" $marker.pattern
+        }
     }
 
     foreach ($script in @("scripts/update-repo-map.ps1", "scripts/update-agent-context-pack.ps1", "scripts/record-ai-change.ps1", "scripts/clean-local-artifacts.ps1", "scripts/agent-behavior-fixtures.ps1")) {
