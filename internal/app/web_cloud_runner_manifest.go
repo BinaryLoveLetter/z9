@@ -358,6 +358,44 @@ func webCloudRunnerSafeManifestCommands(commands []webCloudRunnerManifestCommand
 	return out
 }
 
+func webCloudRunnerManifestCommandsAuditFromAny(raw any) []webCloudRunnerManifestCommand {
+	switch commands := raw.(type) {
+	case []webCloudRunnerManifestCommand:
+		return webCloudRunnerSafeManifestCommands(commands)
+	case []map[string]any:
+		out := make([]webCloudRunnerManifestCommand, 0, len(commands))
+		for _, command := range commands {
+			out = append(out, webCloudRunnerManifestCommandAuditFromMap(command))
+		}
+		return webCloudRunnerSafeManifestCommands(out)
+	case []any:
+		out := make([]webCloudRunnerManifestCommand, 0, len(commands))
+		for _, item := range commands {
+			switch command := item.(type) {
+			case webCloudRunnerManifestCommand:
+				out = append(out, command)
+			case map[string]any:
+				out = append(out, webCloudRunnerManifestCommandAuditFromMap(command))
+			}
+		}
+		return webCloudRunnerSafeManifestCommands(out)
+	default:
+		return nil
+	}
+}
+
+func webCloudRunnerManifestCommandAuditFromMap(data map[string]any) webCloudRunnerManifestCommand {
+	if len(data) == 0 {
+		return webCloudRunnerManifestCommand{}
+	}
+	return webCloudRunnerManifestCommand{
+		Category: webAuditSafeString(data["category"], 80),
+		Label:    webAuditSafeString(data["label"], 120),
+		Command:  webAuditSafeString(data["command"], 220),
+		Source:   webAuditSafeString(data["source"], 120),
+	}
+}
+
 func webCloudRunnerReviewDecisionForPlan(plan webCloudRunnerPlan) webCloudRunnerReviewDecision {
 	decision := webCloudRunnerReviewDecision{
 		Status:            "review",
@@ -962,6 +1000,9 @@ func webCloudRunnerManifestAuditFromAny(raw any) map[string]any {
 	}
 	if allowed := webAuditMapList(data["allowed_files"]); len(allowed) > 0 {
 		out["allowed_files"] = webCloudRunnerManifestAllowedAudit(allowed)
+	}
+	if commands := webCloudRunnerManifestCommandsAuditFromAny(data["validation_commands"]); len(commands) > 0 {
+		out["validation_commands"] = commands
 	}
 	return out
 }

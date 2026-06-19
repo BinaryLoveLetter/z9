@@ -2,6 +2,23 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-19 - cloud manifest fromAny 保留验证命令摘要
+
+#### Completed
+- `internal/app/web_cloud_runner_manifest.go` 的 `webCloudRunnerManifestAuditFromAny` 现在会从通用 manifest map 中保留 `validation_commands`，并复用现有脱敏与截断逻辑，避免 direct manifest audit 和 fromAny audit 输出不一致。
+- `internal/app/web_cloud_runner_manifest_test.go` 新增 fromAny 假密钥拼接场景，确认原始 command、label、source 敏感样本不会进入审计结果，只保留 `<redacted>` 摘要。
+
+#### Verification
+- `gofmt -w internal\app\web_cloud_runner_manifest.go internal\app\web_cloud_runner_manifest_test.go` 通过。
+- `go test -count=1 ./internal/app -run "TestWebCloudRunner.*Manifest|TestWebAuditExportIncludesCloudManifestSummary"` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 建议 `go test -count=1 ./internal/app`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，未发现明显 secret。
+- `go test -count=1 ./internal/app` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+
+#### Secret handling
+- 本轮只使用测试运行时拼接的假密钥样本验证脱敏；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-19 - cloud manifest 验证命令摘要脱敏
 
 #### Completed

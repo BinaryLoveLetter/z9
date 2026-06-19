@@ -78,6 +78,42 @@ func TestWebCloudRunnerManifestScrubsValidationCommands(t *testing.T) {
 	}
 }
 
+func TestWebCloudRunnerManifestAuditFromAnyPreservesScrubbedValidationCommands(t *testing.T) {
+	commandSecret := strings.Join([]string{"sk", "cloudfromany123456"}, "-")
+	labelSecret := strings.Join([]string{"ghp", "ZYXWVUTSRQPONMLKJIHGFEDCBA9876543210"}, "_")
+	sourceSecret := "source_token=" + strings.Repeat("c", 20)
+	audit := webCloudRunnerManifestAuditFromAny(map[string]any{
+		"schema_version": 1,
+		"mode":           "dry_run",
+		"runner_kind":    "cloud",
+		"remote_write":   false,
+		"no_upload":      true,
+		"validation_commands": []any{map[string]any{
+			"category": "release",
+			"label":    "Release " + labelSecret,
+			"command":  "echo api_key=" + commandSecret,
+			"source":   sourceSecret,
+		}},
+	})
+
+	commands, _ := audit["validation_commands"].([]webCloudRunnerManifestCommand)
+	if len(commands) != 1 {
+		t.Fatalf("validation commands missing from manifest audit: %#v", audit)
+	}
+	if commands[0].Command != "echo api_key=<redacted>" {
+		t.Fatalf("validation command not scrubbed: %#v", commands[0])
+	}
+	text := fmt.Sprintf("%#v", audit)
+	for _, forbidden := range []string{commandSecret, labelSecret, sourceSecret} {
+		if strings.Contains(text, forbidden) {
+			t.Fatalf("manifest audit leaked validation command metadata %q in %s", forbidden, text)
+		}
+	}
+	if !strings.Contains(text, "api_key=<redacted>") {
+		t.Fatalf("manifest audit should retain redacted command summary: %s", text)
+	}
+}
+
 func TestWebCloudRunnerPlanAuditIncludesDryRunManifest(t *testing.T) {
 	dir := t.TempDir()
 	mustWriteCloudManifestTestFile(t, dir, "README.md", []byte("# test\n"))
