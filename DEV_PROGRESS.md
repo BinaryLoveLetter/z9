@@ -2,6 +2,23 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-20 - onboarding smoke 对齐扩展敏感路径检查
+
+#### Completed
+- `internal/release/onboarding.go` 将 project onboarding smoke 使用的本地凭据忽略检查和 tracked 检查路径抽成 `onboardingSecretIgnorePaths`、`onboardingLocalCredentialPathspecs`，避免和其他安全护栏继续漂移。
+- onboarding smoke 补齐 `.env.production`、`credentials*`、`service-account*.json`、`secrets.*`、私钥文件名和证书/密钥后缀等扩展敏感路径检查。
+- `internal/release/runner_test.go` 新增 tracked `service-account-test.json` 的回归测试，确认扩展敏感路径会让 onboarding smoke 失败。
+
+#### Verification
+- `go test -count=1 -v ./internal/release -run "TestRunnerProjectOnboardingSmoke(FailsForTrackedSensitiveConfig|FailsForTrackedExtendedSensitivePath|PassesForRepo)$"` 通过。
+- `go test -count=1 ./internal/release` 通过。
+- `git diff --check` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+
+#### Secret handling
+- 本轮只处理 onboarding smoke 的路径清单和占位 JSON 测试文件；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-20 - Go secret scanner 补齐 `.alaric/` 大小写路径拦截
 
 #### Completed

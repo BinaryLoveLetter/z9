@@ -218,6 +218,31 @@ func TestRunnerProjectOnboardingSmokeFailsForTrackedSensitiveConfig(t *testing.T
 	}
 }
 
+func TestRunnerProjectOnboardingSmokeFailsForTrackedExtendedSensitivePath(t *testing.T) {
+	dir := t.TempDir()
+	runGit(t, dir, "init")
+	runGit(t, dir, "config", "user.email", "test@example.com")
+	runGit(t, dir, "config", "user.name", "Test")
+	if err := os.WriteFile(filepath.Join(dir, "service-account-test.json"), []byte("{}\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	runGit(t, dir, "add", "-f", "service-account-test.json")
+	runGit(t, dir, "commit", "-m", "track local credential")
+
+	defs := []Definition{{ID: "project-onboarding-smoke", Title: "Project onboarding smoke", Kind: KindAction, Description: "project"}}
+	checklist := Runner{WorkingDir: dir}.Run(context.Background(), defs)
+	run := checklist.Find("project-onboarding-smoke")
+	if run == nil {
+		t.Fatal("expected run")
+	}
+	if run.Status != StatusFailed {
+		t.Fatalf("expected tracked extended sensitive path to fail, got %s summary=%q", run.Status, run.Summary)
+	}
+	if !strings.Contains(run.Summary, "service-account-test.json") {
+		t.Fatalf("expected tracked extended sensitive path in summary, got %q", run.Summary)
+	}
+}
+
 func TestRunnerLocalRunnerPreflightSkipsWhenSettingDisabled(t *testing.T) {
 	dir := t.TempDir()
 	settingsDir := filepath.Join(dir, ".alaric")

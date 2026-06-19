@@ -66,8 +66,8 @@ func (r Runner) runProjectOnboardingSmoke(ctx context.Context) (string, error) {
 		lines = append(lines, "skip config: no project config file")
 	}
 
-	secretIgnorePaths := []string{".env", ".env.local", ".alaric.toml", ".z9.toml", ".z9.local.toml", ".alaric/"}
-	localCredentialPaths := []string{".env", ".env.local", ".alaric.toml", ".z9.toml", ".z9.local.toml"}
+	secretIgnorePaths := onboardingSecretIgnorePaths()
+	localCredentialPaths := onboardingLocalCredentialPathspecs()
 	if ignored, err := r.gitIgnoresAll(ctx, secretIgnorePaths...); err != nil {
 		warnings = append(warnings, "secret ignore check unavailable: "+vault.ScrubSecrets(err.Error()))
 	} else if len(ignored) > 0 {
@@ -179,6 +179,30 @@ func (r Runner) trackedGitFiles(ctx context.Context, paths ...string) ([]string,
 		}
 	}
 	return tracked, nil
+}
+
+func onboardingSecretIgnorePaths() []string {
+	return []string{
+		".env", ".env.local", ".env.production",
+		".alaric.toml", ".z9.toml", ".z9.local.toml", ".alaric/probe.md",
+		"credentials", "credentials.json", "credentials.yml", "credentials.yaml", "credentials-test.json",
+		"service-account-test.json",
+		"secrets.yml", "secrets.yaml",
+		"id_rsa", "id_ed25519", "id_ecdsa",
+		"sample.pem", "sample.key", "sample.pkcs12", "sample.pfx",
+	}
+}
+
+func onboardingLocalCredentialPathspecs() []string {
+	return []string{
+		".env", ".env.local", ".env.production",
+		".alaric.toml", ".z9.toml", ".z9.local.toml",
+		"credentials", "credentials*.json", "credentials.yml", "credentials.yaml",
+		"service-account*.json",
+		"secrets.yml", "secrets.yaml",
+		"id_rsa", "id_ed25519", "id_ecdsa",
+		"*.pem", "*.key", "*.pkcs12", "*.pfx",
+	}
 }
 
 func existingProjectFiles(workingDir string, names []string) []string {
