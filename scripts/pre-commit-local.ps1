@@ -54,6 +54,24 @@ function Get-SecretPattern {
     ) -join "|"
 }
 
+function Get-ForbiddenCommitPathPattern {
+    return '(^|/)(\.env|\.env\.local|\.z9\.toml|\.z9\.local\.toml|\.alaric\.toml|credentials|credentials[^/]*\.json|service-account[^/]*\.json)$|(^|/)\.alaric(/|$)|\.(pem|key)$'
+}
+
+function Test-ForbiddenStagedFiles {
+    $staged = @(git diff --cached --name-only --diff-filter=ACMR)
+    if ($LASTEXITCODE -ne 0) {
+        throw "git diff --cached --name-only failed with exit code $LASTEXITCODE"
+    }
+
+    $pattern = Get-ForbiddenCommitPathPattern
+    $blocked = @($staged | ForEach-Object { $_ -replace '\\', '/' } | Where-Object { $_ -match $pattern })
+    if ($blocked.Count -gt 0) {
+        $blocked | ForEach-Object { Write-Host "forbidden staged path: $_" -ForegroundColor Red }
+        throw "forbidden sensitive path is staged"
+    }
+}
+
 function Test-SecretDiff {
     param([string[]]$Arguments)
 
@@ -277,6 +295,7 @@ try {
     Invoke-NativeCommand "git" @("diff", "--cached", "--check")
 
     Write-Step "Secret scan"
+    Test-ForbiddenStagedFiles
     Test-SecretDiff @("diff", "--unified=0")
     Test-SecretDiff @("diff", "--cached", "--unified=0")
     $untracked = @(git ls-files --others --exclude-standard)

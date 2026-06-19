@@ -2,6 +2,24 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-20 - pre-commit 阻止 staged 敏感路径
+
+#### Completed
+- `scripts/pre-commit-local.ps1` 新增 `Get-ForbiddenCommitPathPattern` 和 `Test-ForbiddenStagedFiles`，在 secret 内容扫描前直接阻止 staged 的 `.env`、`.z9.toml`、`.alaric.toml`、`.alaric/`、`*.pem`、`*.key`、`credentials*.json`、`service-account*.json` 等敏感路径。
+- staged 路径检查只看 `ACMR` 变更，避免阻止删除历史敏感路径的清理提交。
+- `scripts/agent-regression-check.ps1` 新增 pre-commit staged 敏感路径 marker，防止这层路径级护栏以后被误删。
+
+#### Verification
+- `git diff --check` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过，新增 `agent.script.precommit_forbidden_staged_paths` 为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过，实际执行影响计划、Agent 上下文包、Agent 回归和 Web 启动预检。
+- PowerShell 内存合成路径检查通过，`.env`、`.alaric/settings.json`、`sample.pem`、`credentials-prod.json`、`service-account-dev.json` 5 类敏感路径均被 `Get-ForbiddenCommitPathPattern` 命中，删除路径场景由 `--diff-filter=ACMR` 排除。
+
+#### Secret handling
+- 本轮只处理提交前本地敏感路径护栏、回归 marker 和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-20 - pre-commit secret 扫描覆盖补齐
 
 #### Completed
