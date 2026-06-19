@@ -2,6 +2,26 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-20 - 敏感文件路径规则对齐 Go scanner
+
+#### Completed
+- `.gitignore`、`AGENTS.md`、`scripts/pre-commit-local.ps1` 补齐 `.env.production`、`credentials.yml`、`credentials.yaml`、`secrets.yml`、`secrets.yaml`、`*.pkcs12`、`*.pfx`、`id_rsa`、`id_ed25519`、`id_ecdsa` 等常见敏感路径规则，和 `internal/git/secret_scan.go` 的敏感文件集合保持一致。
+- `scripts/personal-doctor.ps1`、`scripts/agent-behavior-fixtures.ps1`、`scripts/agent-regression-check.ps1` 同步扩展 ignore 和 tracked-private 检查，避免不同本地门禁之间规则漂移。
+- `scripts/agent-regression-check.ps1` 新增 `agent.script.precommit_extended_private_paths` marker，固定 pre-commit 对扩展敏感路径的拦截。
+
+#### Verification
+- `git diff --check` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过，新增 `agent.script.precommit_extended_private_paths` 为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-behavior-fixtures.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-doctor.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过，实际执行影响计划、Doctor、清理预览、Agent 上下文包、Agent 回归和 Web 启动预检。
+- PowerShell 内存合成路径检查确认 `.env.production`、`credentials.yml`、`secrets.yaml`、`id_ed25519`、`sample.pkcs12`、`sample.pfx` 均被 `Get-ForbiddenCommitPathPattern` 命中。
+
+#### Secret handling
+- 本轮只处理敏感文件名/通配符规则、门禁联动、回归检查和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-20 - pre-commit diff secret 命中输出脱敏
 
 #### Completed

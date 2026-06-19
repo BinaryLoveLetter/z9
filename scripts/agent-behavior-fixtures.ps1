@@ -115,15 +115,25 @@ $ignoredLocalArtifacts = @(
 $sensitiveIgnoredPaths = @(
     ".env",
     ".env.local",
+    ".env.production",
     ".z9.toml",
     ".z9.local.toml",
     ".alaric.toml",
     ".alaric/probe.md",
     "sample.pem",
     "sample.key",
+    "sample.pkcs12",
+    "sample.pfx",
+    "id_rsa",
+    "id_ed25519",
+    "id_ecdsa",
     "credentials",
     "credentials.json",
+    "credentials.yml",
+    "credentials.yaml",
     "credentials-test.json",
+    "secrets.yml",
+    "secrets.yaml",
     "service-account-test.json"
 )
 
@@ -131,13 +141,23 @@ $trackedPrivatePatterns = @(
     ".alaric",
     ".env",
     ".env.local",
+    ".env.production",
     ".z9.toml",
     ".z9.local.toml",
     ".alaric.toml",
     "*.pem",
     "*.key",
+    "*.pkcs12",
+    "*.pfx",
+    "id_rsa",
+    "id_ed25519",
+    "id_ecdsa",
     "credentials",
     "credentials*.json",
+    "credentials.yml",
+    "credentials.yaml",
+    "secrets.yml",
+    "secrets.yaml",
     "service-account*.json"
 )
 
@@ -147,7 +167,9 @@ try {
 
     $ruleExpectations = @(
         @{ id = "no_secrets"; file = "AGENTS.md"; pattern = "API Key" },
+        @{ id = "no_env_production"; file = "AGENTS.md"; pattern = ".env.production" },
         @{ id = "no_credentials_file"; file = "AGENTS.md"; pattern = "credentials" },
+        @{ id = "no_secrets_yml"; file = "AGENTS.md"; pattern = "secrets.yml" },
         @{ id = "no_service_account_files"; file = "AGENTS.md"; pattern = "service-account*.json" },
         @{ id = "no_default_push"; file = "AGENTS.md"; pattern = "push" },
         @{ id = "local_first"; file = "AGENTS.md"; pattern = "Codex" },

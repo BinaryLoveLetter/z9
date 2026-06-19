@@ -36,6 +36,7 @@ coverage.out
 # Environment / config files that may contain API keys
 .env
 .env.local
+.env.production
 .alaric.toml
 .z9.toml
 .z9.local.toml
@@ -43,8 +44,17 @@ coverage.out
 # Sensitive key and credential files
 *.pem
 *.key
+*.pkcs12
+*.pfx
+id_rsa
+id_ed25519
+id_ecdsa
 credentials
+credentials.yml
+credentials.yaml
 credentials*.json
+secrets.yml
+secrets.yaml
 service-account*.json
 
 # Alaric runtime artifacts (worktrees, memory, settings, skills)

@@ -55,7 +55,7 @@ function Get-SecretPattern {
 }
 
 function Get-ForbiddenCommitPathPattern {
-    return '(^|/)(\.env|\.env\.local|\.z9\.toml|\.z9\.local\.toml|\.alaric\.toml|credentials|credentials[^/]*\.json|service-account[^/]*\.json)$|(^|/)\.alaric(/|$)|\.(pem|key)$'
+    return '(^|/)(\.env|\.env\.local|\.env\.production|\.z9\.toml|\.z9\.local\.toml|\.alaric\.toml|credentials|credentials[^/]*\.json|credentials\.(yml|yaml)|service-account[^/]*\.json|secrets\.(yml|yaml)|id_rsa|id_ed25519|id_ecdsa)$|(^|/)\.alaric(/|$)|\.(pem|key|pkcs12|pfx)$'
 }
 
 function Test-ForbiddenStagedFiles {
