@@ -2,6 +2,24 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-19 - 影响计划补充临时产物清理预览
+
+#### Completed
+- `scripts/test-impact-plan.ps1` 现在会在 `scripts/clean-local-artifacts.ps1`、文档索引、个人维护手册或周检清单变更时，提示运行 `scripts\clean-local-artifacts.ps1`。
+- 这让本地临时产物清理入口后续变更时，能先走默认预览路径，避免只改脚本或文档但忘记验证候选边界。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` - PASS。
+- 通过 PowerShell AST 提取 `Get-ScriptCheckSuggestions` 并注入 `scripts/clean-local-artifacts.ps1`、`docs/PERSONAL_WEEKLY_CHECKLIST.md` 合成文件列表验证 - PASS，输出已包含 `scripts\clean-local-artifacts.ps1` 预览检查。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1` - PASS，当前候选数为 0。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` - PASS，敏感信息扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `git diff --check` - PASS。
+
+#### Secret handling
+- 本轮只处理本地影响计划脚本和中文进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-19 - 本地临时产物清理入口
 
 #### Completed
