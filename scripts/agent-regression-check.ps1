@@ -169,7 +169,8 @@ try {
         @{ id = "docs.index.local_cleanup_coverage"; path = "docs/INDEX.md"; pattern = "coverage"; message = "docs index describes coverage artifact cleanup" },
         @{ id = "docs.index.local_cleanup_debug"; path = "docs/INDEX.md"; pattern = "debug/log"; message = "docs index describes debug/log artifact cleanup" },
         @{ id = "docs.index.push_gate_cleanup_preview"; path = "docs/INDEX.md"; pattern = "personal-push-gate\.ps1.*clean-local-artifacts\.ps1"; message = "docs index describes push gate cleanup preview" },
-        @{ id = "docs.index.weekly_cleanup_preview"; path = "docs/INDEX.md"; pattern = "personal-weekly-maintenance\.ps1.*clean-local-artifacts\.ps1"; message = "docs index describes weekly cleanup preview" }
+        @{ id = "docs.index.weekly_cleanup_preview"; path = "docs/INDEX.md"; pattern = "personal-weekly-maintenance\.ps1.*clean-local-artifacts\.ps1"; message = "docs index describes weekly cleanup preview" },
+        @{ id = "docs.readme.local_entrypoints"; path = "README.md"; pattern = "dev-web\.ps1[\s\S]*pre-commit-local\.ps1[\s\S]*personal-quick-check\.ps1[\s\S]*clean-local-artifacts\.ps1"; message = "README includes local maintenance entrypoints" }
     )
     foreach ($marker in $requiredDocMarkers) {
         if (Test-FileMatches $marker.path $marker.pattern) {
@@ -184,7 +185,9 @@ try {
         @{ id = "script.weekly_cleanup_preview"; path = "scripts/personal-weekly-maintenance.ps1"; pattern = "clean-local-artifacts\.ps1"; message = "weekly maintenance runs local artifact cleanup preview" },
         @{ id = "script.impact_gitignore_doctor"; path = "scripts/test-impact-plan.ps1"; pattern = "\^\\\.gitignore\$[\s\S]*scripts\\personal-doctor\.ps1"; message = "impact plan suggests doctor for gitignore changes" },
         @{ id = "script.impact_gitignore_cleanup"; path = "scripts/test-impact-plan.ps1"; pattern = "\^\\\.gitignore\$[\s\S]*scripts\\clean-local-artifacts\.ps1"; message = "impact plan suggests cleanup preview for gitignore changes" },
+        @{ id = "script.impact_readme_agent_regression"; path = "scripts/test-impact-plan.ps1"; pattern = "\^README\\\.md\$[\s\S]*scripts\\agent-regression-check\.ps1"; message = "impact plan suggests agent regression for README changes" },
         @{ id = "script.precommit_agent_regression"; path = "scripts/pre-commit-local.ps1"; pattern = "hasAgentBoundary[\s\S]*scripts/agent-regression-check\.ps1[\s\S]*scripts/agent-regression-check\.ps1"; message = "pre-commit runs agent regression for agent boundary changes" },
+        @{ id = "script.precommit_readme_agent_regression"; path = "scripts/pre-commit-local.ps1"; pattern = "\^README\\\.md\$[\s\S]*scripts/agent-regression-check\.ps1"; message = "pre-commit runs agent regression for README changes" },
         @{ id = "script.precommit_gitignore_doctor"; path = "scripts/pre-commit-local.ps1"; pattern = "hasGitIgnore[\s\S]*scripts/personal-doctor\.ps1[\s\S]*scripts/personal-doctor\.ps1"; message = "pre-commit runs doctor for gitignore changes" },
         @{ id = "script.precommit_gitignore_cleanup"; path = "scripts/pre-commit-local.ps1"; pattern = "hasGitIgnore[\s\S]*scripts/clean-local-artifacts\.ps1[\s\S]*scripts/clean-local-artifacts\.ps1"; message = "pre-commit runs cleanup preview for gitignore changes" },
         @{ id = "script.clean_local_root_build_artifacts"; path = "scripts/clean-local-artifacts.ps1"; pattern = '\*\.exe[\s\S]*\*\.test[\s\S]*Join-Path \$repoRoot "alaric"'; message = "cleanup script covers root build artifacts" },
