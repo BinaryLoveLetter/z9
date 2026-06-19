@@ -2,6 +2,25 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-20 - Agent 回归覆盖根目录构建产物 ignore
+
+#### Completed
+- `scripts/agent-regression-check.ps1` 的 ignored local artifacts 清单新增 `alaric`、`alaric.exe` 和 `app.test.exe`，直接回归根目录构建产物不会变成可提交文件。
+- `scripts/agent-behavior-fixtures.ps1` 同步新增这些构建产物 ignore 检查，让行为 fixture 和 Agent 回归的本地产物边界一致。
+
+#### Verification
+- `git check-ignore -v alaric alaric.exe app.test.exe` 通过，三者均命中 `.gitignore`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-behavior-fixtures.ps1` 通过，新增 `fixture.ignore.alaric`、`fixture.ignore.alaric.exe`、`fixture.ignore.app.test.exe` 均为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过，新增 `agent.ignore.alaric`、`agent.ignore.alaric.exe`、`agent.ignore.app.test.exe` 均为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 建议 Agent 上下文包和 Agent 回归。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过，Agent 上下文包可正常生成。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，未发现明显 secret。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过，临时 `alaric.exe` 已自动清理。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1` 通过，清理预览候选数为 0。
+
+#### Secret handling
+- 本轮只处理本地构建产物 ignore 回归检查；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-20 - 清理脚本覆盖 Unix 根目录二进制
 
 #### Completed

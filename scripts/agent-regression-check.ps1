@@ -81,7 +81,10 @@ function Invoke-NativeCommand {
 $ignoredLocalArtifacts = @(
     ".alaric/repo-map.md",
     ".alaric/context/agent-context.md",
-    ".alaric/changes/probe.md"
+    ".alaric/changes/probe.md",
+    "alaric",
+    "alaric.exe",
+    "app.test.exe"
 )
 
 $sensitiveIgnoredPaths = @(
