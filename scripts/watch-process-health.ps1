@@ -20,9 +20,71 @@ function Write-Step {
 function ConvertTo-AbsolutePath {
     param([string]$Path)
     if ([System.IO.Path]::IsPathRooted($Path)) {
-        return $Path
+        return [System.IO.Path]::GetFullPath($Path)
     }
-    return Join-Path $repoRoot $Path
+    return [System.IO.Path]::GetFullPath((Join-Path $repoRoot $Path))
+}
+
+function Test-PathInsideRepo {
+    param([string]$Path)
+
+    $root = [System.IO.Path]::GetFullPath($repoRoot.Path).TrimEnd('\', '/')
+    $target = [System.IO.Path]::GetFullPath($Path).TrimEnd('\', '/')
+    return $target.Equals($root, [System.StringComparison]::OrdinalIgnoreCase) -or
+        $target.StartsWith($root + [System.IO.Path]::DirectorySeparatorChar, [System.StringComparison]::OrdinalIgnoreCase)
+}
+
+function Get-RelativeRepoPath {
+    param([string]$Path)
+
+    $rootUri = [System.Uri](([System.IO.Path]::GetFullPath($repoRoot.Path).TrimEnd('\', '/') + [System.IO.Path]::DirectorySeparatorChar))
+    $targetUri = [System.Uri]([System.IO.Path]::GetFullPath($Path))
+    return [System.Uri]::UnescapeDataString($rootUri.MakeRelativeUri($targetUri).ToString()).Replace("\", "/")
+}
+
+function Test-GitIgnored {
+    param([string]$RelativePath)
+
+    git check-ignore -q -- $RelativePath
+    return $LASTEXITCODE -eq 0
+}
+
+function Assert-SafeOutputPath {
+    param([string]$Path)
+
+    if (-not (Test-PathInsideRepo $Path)) {
+        return
+    }
+
+    $relativePath = Get-RelativeRepoPath $Path
+    if (-not (Test-GitIgnored $relativePath)) {
+        throw "OutputPath inside repository must be ignored by git: $relativePath"
+    }
+}
+
+function Get-ReportStatusUrl {
+    param([string]$Url)
+
+    $uri = [System.Uri]$Url
+    $builder = [System.UriBuilder]::new($uri.Scheme, $uri.Host, $uri.Port, "/api/status")
+    return $builder.Uri.AbsoluteUri
+}
+
+function ConvertTo-SafeReportText {
+    param(
+        [string]$Text,
+        [string[]]$SensitiveValues,
+        [string]$Replacement
+    )
+
+    $safeText = $Text
+    foreach ($value in ($SensitiveValues | Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Sort-Object Length -Descending)) {
+        if ([string]::IsNullOrWhiteSpace($value)) {
+            continue
+        }
+        $safeText = $safeText -replace [System.Text.RegularExpressions.Regex]::Escape($value), $Replacement
+    }
+    return $safeText
 }
 
 function Get-Number {
@@ -54,8 +116,10 @@ if ([string]::IsNullOrWhiteSpace($OutputPath)) {
     $OutputPath = "tmp_process_health_$stamp.json"
 }
 $outputFullPath = ConvertTo-AbsolutePath $OutputPath
+$reportStatusUrl = Get-ReportStatusUrl $statusUrl
+Assert-SafeOutputPath $outputFullPath
 
-Write-Step "status url: $statusUrl"
+Write-Step "status url: $reportStatusUrl"
 Write-Step "duration: $DurationMinutes minute(s)"
 Write-Step "interval: $IntervalSeconds second(s)"
 if ($MaxSamples -gt 0) {
@@ -97,12 +161,13 @@ while ((Get-Date) -lt $deadline) {
         $samples.Add([pscustomobject]$sample)
         Write-Step ("sample {0}: uptime={1}s goroutines={2} heap={3:n1}MB errors={4}" -f $samples.Count, $sample.uptime_seconds, $sample.goroutines, ($sample.heap_alloc_bytes / 1MB), $sample.recent_error_count)
     } catch {
+        $safeError = ConvertTo-SafeReportText $_.Exception.Message @($Url, $baseUrl, $statusUrl) $reportStatusUrl
         $sample = [ordered]@{
             at = $now.ToString("o")
-            error = $_.Exception.Message
+            error = $safeError
         }
         $samples.Add([pscustomobject]$sample)
-        Write-Host "[process-health] sample $($samples.Count) failed: $($_.Exception.Message)" -ForegroundColor Yellow
+        Write-Host "[process-health] sample $($samples.Count) failed: $safeError" -ForegroundColor Yellow
     }
 
     if ($MaxSamples -gt 0 -and $samples.Count -ge $MaxSamples) {
@@ -120,7 +185,7 @@ $last = $validSamples | Select-Object -Last 1
 $summary = [ordered]@{
     started_at = $startedAt.ToString("o")
     finished_at = (Get-Date).ToString("o")
-    status_url = $statusUrl
+    status_url = $reportStatusUrl
     requested_duration_minutes = $DurationMinutes
     interval_seconds = $IntervalSeconds
     sample_count = $samples.Count

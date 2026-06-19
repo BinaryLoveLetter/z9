@@ -2,6 +2,26 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-20 - 进程健康观察输出加安全护栏
+
+#### Completed
+- `scripts/watch-process-health.ps1` 新增仓库内输出路径校验：如果 `OutputPath` 位于仓库内，必须命中 `.gitignore`，避免把本地进程健康样本误写到可提交路径。
+- `scripts/watch-process-health.ps1` 的报告和失败样本改用降敏后的 status endpoint，避免把手动传入 URL 的路径或查询片段写入 JSON 或控制台错误摘要。
+- `scripts/test-impact-plan.ps1` 和 `scripts/pre-commit-local.ps1` 将 `scripts/watch-process-health.ps1` 纳入 Agent 边界变更，脚本变更会建议或执行 `scripts/agent-regression-check.ps1`。
+- `scripts/agent-regression-check.ps1` 新增进程健康观察脚本相关 marker，固定输出路径护栏、URL 降敏和门禁接线。
+
+#### Verification
+- `git diff --check` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过，新增进程健康观察脚本 marker 均为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 建议 Agent 上下文包、Agent 回归、pre-commit 计划和 Web 启动预检。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，验证计划已列出 `scripts\agent-regression-check.ps1`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\watch-process-health.ps1 -CheckOnly` 通过。
+- 手动验证未忽略的仓库内 `OutputPath` 会被拒绝，且不会写出测试文件。
+- 手动验证失败采样 JSON 中的 `status_url` 只保留降敏 endpoint，原始 URL 路径和查询片段未写入；临时输出已删除。
+
+#### Secret handling
+- 本轮只处理本地进程健康观察脚本、门禁联动、回归 marker 和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-20 - AI 变更留痕避免同名覆盖
 
 #### Completed
