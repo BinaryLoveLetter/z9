@@ -2,6 +2,25 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-20 - 空状态快捷入口移动端可读性优化
+
+#### Completed
+- `frontend/src/components/chat/TaskLauncher.tsx` 将空状态的三个快捷任务在窄屏下改为纵向列表，避免三列压缩导致文字截断；桌面端仍保持三列紧凑布局。
+- `frontend/scripts/workspace-save-smoke.mjs` 同步当前 `TaskLauncherCompactButton` memo 边界命名，避免 smoke 继续检查旧的 `TaskLauncherCard` 标记。
+- `frontend/scripts/workspace-save-smoke.mjs` 同步 `RightContext` 当前 `primaryTabs` / `secondaryTabs` memo 结构，避免维护 smoke 和真实代码漂移。
+
+#### Verification
+- `npm test -- TaskLauncher.test.ts` 通过。
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm run smoke:ui` 通过。
+- `npm run build:embed` 通过，嵌入资源无额外 Git diff。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端空状态布局、前端 smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-20 - 上下文包生成器变更触发回归计划
 
 #### Completed

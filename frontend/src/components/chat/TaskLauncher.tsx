@@ -98,7 +98,7 @@ function TaskLauncher({ onOpenProject }: { onOpenProject?: () => void }) {
         </span>
       </button>
 
-      <div className="mt-3 grid grid-cols-3 gap-1">
+      <div className="mt-3 grid grid-cols-1 gap-1.5 sm:grid-cols-3 sm:gap-1">
         {quickTemplates.map(({ Icon, labelKey, label, prompt, desc }) => (
           <TaskLauncherCompactButton
             key={labelKey}
@@ -174,12 +174,12 @@ const TaskLauncherCompactButton = memo(function TaskLauncherCompactButton({
   return (
     <button
       onClick={() => onSelect({ labelKey, label, prompt })}
-      className="ui-focus-ring flex min-h-9 items-center justify-center gap-1.5 rounded-md px-2 py-1.5 text-center text-xs transition-[background-color,color,transform] hover:bg-[var(--bg3)] active:scale-[0.98] sm:justify-start sm:text-left"
+      className="ui-focus-ring flex min-h-9 items-center justify-start gap-1.5 rounded-md px-2.5 py-1.5 text-left text-xs transition-[background-color,color,transform] hover:bg-[var(--bg3)] active:scale-[0.98] sm:px-2"
       style={{ color: 'var(--text)' }}
     >
       <span className="flex min-w-0 items-center gap-1.5 font-medium sm:gap-2">
         <Icon size={14} style={{ color: 'var(--text2)' }} />
-        <span className="truncate">{label}</span>
+        <span className="min-w-0 truncate">{label}</span>
       </span>
       <span className="sr-only">{desc}</span>
     </button>
