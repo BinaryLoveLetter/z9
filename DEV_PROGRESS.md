@@ -2,6 +2,22 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-19 - pre-commit 计划纳入影响分析
+
+#### Completed
+- `scripts/pre-commit-local.ps1` 的验证计划现在会在有变更时先提示 `scripts/test-impact-plan.ps1`。
+- 非 `-PlanOnly` 路径新增对 `scripts/test-impact-plan.ps1` 的命令执行分支，让只跑 pre-commit 入口时也能看到聚焦脚本检查、推荐 smoke 和完整门禁提示。
+- 保留原有 Go、前端和脚本变更的最小验证逻辑，不改变 secret scan、空白检查和 `dev-web -CheckOnly` 行为。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，验证计划已包含 `scripts/test-impact-plan.ps1` 和 `scripts/dev-web.ps1 -CheckOnly`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 仍提示 Agent 回归和 pre-commit 自身复测。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过，实际执行了影响计划和 Web startup precheck。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理本地 pre-commit 脚本和中文进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-19 - 修复 Agent 上下文包中文乱码
 
 #### Completed

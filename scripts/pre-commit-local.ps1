@@ -112,6 +112,8 @@ function New-ValidationPlan {
         return $commands
     }
 
+    $commands.Add("powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test-impact-plan.ps1")
+
     $hasGo = $Files | Where-Object { $_ -match '\.go$' }
     $hasFrontendLint = $Files | Where-Object { $_ -match '^frontend/' -and $_ -match '\.(ts|tsx|js|jsx|mjs|json|css|html)$' }
     $hasFrontendBuild = $Files | Where-Object { $_ -match '^frontend/' -and ($_ -notmatch '^frontend/scripts/' -or $_ -match '^frontend/scripts/sync-embed\.mjs$') -and $_ -match '\.(ts|tsx|js|jsx|mjs|json|css|html)$' }
@@ -182,6 +184,10 @@ function Invoke-ValidationCommand {
     }
     if ($Command -eq "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev-web.ps1 -CheckOnly") {
         Invoke-NativeCommand "powershell" @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/dev-web.ps1", "-CheckOnly")
+        return
+    }
+    if ($Command -eq "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test-impact-plan.ps1") {
+        Invoke-NativeCommand "powershell" @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/test-impact-plan.ps1")
         return
     }
     if ($Command.StartsWith("go test ")) {
