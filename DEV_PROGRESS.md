@@ -2,6 +2,26 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-19 - 测试分层同步周检临时产物预览
+
+#### Completed
+- `docs/PERSONAL_TESTING_TIERS.md` 的阶段性门禁说明已补充本地临时产物预览，和 `scripts/personal-weekly-maintenance.ps1 -Quick` 当前行为一致。
+- `scripts/test-impact-plan.ps1` 现在会在 `docs/PERSONAL_TESTING_TIERS.md` 变更时提示运行 `scripts\clean-local-artifacts.ps1`，避免维护分层文档提到清理边界但漏掉预览验证。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 已提示 `scripts\clean-local-artifacts.ps1`、周检、FastOnly 自检、推送门禁和自身复测。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1` 通过，输出 `clean-local-artifacts:preview count=0 bytes=0`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-weekly-maintenance.ps1 -Quick -SkipFrontendPerf` 通过，阶段性门禁路径包含 `Local artifact cleanup preview` 且候选数为 0。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1 -FastOnly` 通过，覆盖 Agent 回归、FastOnly Go package tests、Windows binary 构建和 Web startup precheck。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-push-gate.ps1 -AllowDirty -SkipFullCheck -SkipFrontendPerf` 通过；Doctor 仅因本轮 3 个未提交改动提示 review。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，未发现明显 secret。
+- `git diff --check` 通过。
+
+#### Secret handling
+- 本轮只处理本地测试分层文档、影响计划脚本和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-19 - 文档索引守住周检清理预览说明
 
 #### Completed

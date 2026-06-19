@@ -36,7 +36,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-weekly-maintenance.ps1 -Quick
 ```
 
-它覆盖 Doctor、敏感信息检查、Agent 回归、FastOnly Go 测试、Windows binary 构建、Web startup precheck 和进程健康脚本预检。
+它覆盖 Doctor、敏感信息检查、Agent 回归、FastOnly Go 测试、Windows binary 构建、Web startup precheck、进程健康脚本预检和本地临时产物预览。
 
 ## 完整门禁
 

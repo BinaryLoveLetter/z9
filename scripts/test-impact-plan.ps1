@@ -96,7 +96,7 @@ function Get-ScriptCheckSuggestions {
     if (@($Files | Where-Object { $_ -match '^scripts/personal-weekly-maintenance\.ps1$' -or $_ -match '^docs/INDEX\.md$' -or $_ -match '^docs/PERSONAL_(TESTING_TIERS|WEEKLY_CHECKLIST)\.md$' }).Count -gt 0) {
         $checks.Add("powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-weekly-maintenance.ps1 -Quick -SkipFrontendPerf")
     }
-    if (@($Files | Where-Object { $_ -match '^scripts/clean-local-artifacts\.ps1$' -or $_ -match '^docs/INDEX\.md$' -or $_ -match '^docs/PERSONAL_(SELF_USE_MAINTENANCE|WEEKLY_CHECKLIST)\.md$' }).Count -gt 0) {
+    if (@($Files | Where-Object { $_ -match '^scripts/clean-local-artifacts\.ps1$' -or $_ -match '^docs/INDEX\.md$' -or $_ -match '^docs/PERSONAL_(SELF_USE_MAINTENANCE|TESTING_TIERS|WEEKLY_CHECKLIST)\.md$' }).Count -gt 0) {
         $checks.Add("powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1")
     }
     if (@($Files | Where-Object { $_ -match '^scripts/personal-push-gate\.ps1$' -or $_ -match '^docs/INDEX\.md$' -or $_ -match '^docs/PERSONAL_(SELF_USE_MAINTENANCE|TESTING_TIERS)\.md$' }).Count -gt 0) {
