@@ -33,7 +33,7 @@
 ```bash
 # 设置环境变量（PowerShell）
 $env:ALARIC_RUN_REAL_PROVIDER_E2E = "1"
-$env:DEEPSEEK_API_KEY = "your-key-here"  # 或 ANTHROPIC_API_KEY
+$env:DEEPSEEK_API_KEY = "<your-deepseek-api-key>"  # 或 ANTHROPIC_API_KEY
 
 # 运行真实 provider E2E 测试
 go test -count=1 -v ./internal/agent -run "TestE2E"
@@ -47,7 +47,7 @@ Remove-Item Env:DEEPSEEK_API_KEY
 
 ```bash
 $env:ALARIC_RUN_REAL_PROVIDER_E2E = "1"
-$env:DEEPSEEK_API_KEY = "your-key-here"
+$env:DEEPSEEK_API_KEY = "<your-deepseek-api-key>"
 
 # 运行回归预检（包含真实 provider 测试）
 .\scripts\regression-preflight.ps1

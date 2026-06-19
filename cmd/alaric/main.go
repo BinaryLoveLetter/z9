@@ -169,7 +169,7 @@ func runTUI(a *app.App, cfg *config.Config, sessionID *string) error {
 	h, session, err := a.NewHarness(restoreSessionID, cfg.MaxTurns)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "z9: Provider 初始化失败: %v\n", err)
-		model.Error("Provider 初始化失败: %v\n\n请设置 API Key 环境变量后重启，例如:\n  $env:DEEPSEEK_API_KEY=\"sk-...\"\n\n当前为 Demo 模式，功能受限。", err)
+		model.Error("Provider 初始化失败: %v\n\n请设置 API Key 环境变量后重启，例如:\n  $env:DEEPSEEK_API_KEY=\"<your-deepseek-api-key>\"\n\n当前为 Demo 模式，功能受限。", err)
 	} else {
 		if session != nil {
 			model.SetPermissionStore(a.DB, session.ID)

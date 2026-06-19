@@ -74,9 +74,9 @@ go build -o alaric ./cmd/alaric
 Configure provider credentials via environment variables:
 
 ```bash
-export OPENAI_API_KEY="your-key"
-export ANTHROPIC_API_KEY="your-key"
-export DEEPSEEK_API_KEY="your-key"
+export OPENAI_API_KEY="<your-openai-api-key>"
+export ANTHROPIC_API_KEY="<your-anthropic-api-key>"
+export DEEPSEEK_API_KEY="<your-deepseek-api-key>"
 ```
 
 Supported providers: Anthropic, OpenAI, Gemini, DeepSeek, Ollama, Groq, XAI, OpenRouter, Bedrock, Azure, VertexAI, MiniMax, Copilot.

@@ -39,8 +39,8 @@ Expected result:
 Use local environment variables. Example placeholders:
 
 ```powershell
-$env:OPENAI_API_KEY="your-local-key"
-$env:ANTHROPIC_API_KEY="your-local-key"
+$env:OPENAI_API_KEY="<your-openai-api-key>"
+$env:ANTHROPIC_API_KEY="<your-anthropic-api-key>"
 ```
 
 Expected result:

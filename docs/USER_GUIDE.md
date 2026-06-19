@@ -22,17 +22,17 @@ go build -o alaric ./cmd/alaric
 
 ```bash
 # 方式一：环境变量
-export OPENAI_API_KEY="sk-..."
-export ANTHROPIC_API_KEY="sk-ant-..."
-export DEEPSEEK_API_KEY="sk-..."
+export OPENAI_API_KEY="<your-openai-api-key>"
+export ANTHROPIC_API_KEY="<your-anthropic-api-key>"
+export DEEPSEEK_API_KEY="<your-deepseek-api-key>"
 
 # 方式二：配置文件 (.alaric.toml)
 [providers.openai]
-api_key = "sk-..."
+api_key = "<your-openai-api-key>"
 model = "gpt-4o"
 
 [providers.deepseek]
-api_key = "sk-..."
+api_key = "<your-deepseek-api-key>"
 base_url = "https://api.deepseek.com"
 model = "deepseek-v4-pro"
 ```

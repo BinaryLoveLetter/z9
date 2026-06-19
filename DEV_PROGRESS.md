@@ -2,6 +2,23 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-19 - 文档与 CLI 密钥占位符去伪装
+
+#### Completed
+- `README.md`、`docs/USER_GUIDE.md`、`docs/REAL_TASK_E2E_PROVIDER_GUIDE.md` 和 `docs/USER_TEST_GUIDE.md` 的 Provider 配置示例改用 `<your-...-api-key>` 占位符，避免 `sk-...` 或 `your-key` 被误复制、误判为真实密钥样式。
+- `cmd/alaric/main.go` 的 Provider 初始化失败提示同步改为明确占位符，不再展示 `sk-...` 样式示例。
+
+#### Verification
+- `gofmt -w cmd\alaric\main.go` 通过。
+- `rg -n "sk-\.\.\.|sk-ant-\.\.\.|your-key|your-local-key|your-key-here" README.md docs\USER_GUIDE.md docs\REAL_TASK_E2E_PROVIDER_GUIDE.md docs\USER_TEST_GUIDE.md cmd\alaric\main.go` 无命中。
+- `go test -count=1 ./cmd/alaric` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，当前 diff 建议 `go test -count=1 ./cmd/alaric`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，未发现明显 secret。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+
+#### Secret handling
+- 本轮只替换公开文档和 CLI 文案中的占位符；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-19 - cloud manifest fromAny 保留验证命令摘要
 
 #### Completed
