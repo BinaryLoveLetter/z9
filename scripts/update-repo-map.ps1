@@ -57,6 +57,9 @@ function Get-TopDirectory {
 function Test-SourceFile {
     param([string]$Path)
 
+    if ($Path -match '(^|/|\\)(coverage|dist)(/|\\)') {
+        return $false
+    }
     return $Path -match '\.(go|ts|tsx|js|jsx)$'
 }
 
@@ -100,7 +103,7 @@ function Get-FileSymbols {
         }
 
         if ($null -ne $label) {
-            $symbols.Add("$label:L$lineNo") | Out-Null
+            $symbols.Add("$($label):L$lineNo") | Out-Null
             if ($symbols.Count -ge $Limit) {
                 break
             }

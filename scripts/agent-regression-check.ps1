@@ -161,6 +161,12 @@ try {
             Invoke-NativeCommand "powershell" @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/update-repo-map.ps1")
             if (Test-Path ".alaric/repo-map.md" -PathType Leaf) {
                 Add-Check $checks "agent.repo_map" "pass" "repo map generated"
+                $repoMapContent = Get-Content -Raw -LiteralPath ".alaric/repo-map.md"
+                if ($repoMapContent -match '(?m)^- (func|type|export|const|function) [A-Za-z_$][A-Za-z0-9_$]*:L\d+') {
+                    Add-Check $checks "agent.repo_map_symbols" "pass" "repo map includes readable symbol labels"
+                } else {
+                    Add-Check $checks "agent.repo_map_symbols" "block" "repo map symbol labels are missing or malformed"
+                }
             } else {
                 Add-Check $checks "agent.repo_map" "block" "repo map was not generated"
             }

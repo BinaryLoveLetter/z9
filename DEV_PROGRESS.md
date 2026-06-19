@@ -2,6 +2,27 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-19 - Repo map 符号名称修复
+
+#### Completed
+- 审查 `.alaric/repo-map.md` 时发现主符号列表只输出行号，未输出 `func/type/export` 名称，影响 Agent 快速定位代码。
+- `scripts/update-repo-map.ps1` 修复 PowerShell 字符串插值，符号现在输出为 `func main:L22` 这类可读格式。
+- repo map 源码扫描同时排除 `coverage/` 和 `dist/` 生成目录，避免把覆盖率报告或构建产物当作项目源码入口。
+- `scripts/agent-regression-check.ps1` 新增 repo map 可读符号标签断言，防止后续再次退化为纯行号。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-repo-map.ps1` - PASS，`.alaric/repo-map.md` 已重新生成。
+- 抽查 `.alaric/repo-map.md` - PASS，主符号列表已输出 `func main:L22` 等可读标签，且未包含 `frontend/coverage` 或 `dist` 生成目录。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` - PASS，新增 `agent.repo_map_symbols` 断言通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` - PASS，敏感信息扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `git diff --check` - PASS。
+
+#### Secret handling
+- 本轮只处理本地 repo map 生成脚本和中文进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-19 - 活跃进度文档瘦身归档
 
 #### Completed
