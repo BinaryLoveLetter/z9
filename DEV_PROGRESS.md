@@ -2,6 +2,23 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-20 - pre-commit diff secret 命中输出脱敏
+
+#### Completed
+- `scripts/pre-commit-local.ps1` 的 `Test-SecretDiff` 命中疑似 secret 时不再打印新增行原文，只输出脱敏后的命中行数，避免本地门禁把真实 key/token 回显到终端。
+- `scripts/agent-regression-check.ps1` 新增 `agent.script.precommit_diff_secret_output_redacted`，检查 `Test-SecretDiff` 不再使用 `Write-Host $_.Line` 且保留脱敏输出 marker。
+
+#### Verification
+- `git diff --check` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过，新增 `agent.script.precommit_diff_secret_output_redacted` 为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过，实际执行影响计划、Agent 上下文包、Agent 回归和 Web 启动预检。
+- 静态检查确认 `Test-SecretDiff` 不再包含 `Write-Host $_.Line`，并保留 `possible secret found in diff output; redacted` 脱敏输出 marker。
+
+#### Secret handling
+- 本轮只处理提交前本地 secret 扫描输出脱敏、回归检查和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-20 - pre-commit 阻止 staged 敏感路径
 
 #### Completed

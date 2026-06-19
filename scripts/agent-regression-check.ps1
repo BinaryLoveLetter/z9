@@ -246,6 +246,14 @@ try {
         }
     }
 
+    if (Test-FileMatches "scripts/pre-commit-local.ps1" 'Test-SecretDiff[\s\S]*Write-Host \$_.Line') {
+        Add-Check $checks "agent.script.precommit_diff_secret_output_redacted" "block" "pre-commit diff secret scan must not print matching secret lines"
+    } elseif (Test-FileMatches "scripts/pre-commit-local.ps1" "possible secret found in diff output; redacted") {
+        Add-Check $checks "agent.script.precommit_diff_secret_output_redacted" "pass" "pre-commit diff secret scan reports redacted match count"
+    } else {
+        Add-Check $checks "agent.script.precommit_diff_secret_output_redacted" "block" "pre-commit diff secret scan redacted output marker is missing"
+    }
+
     foreach ($script in @("scripts/update-repo-map.ps1", "scripts/update-agent-context-pack.ps1", "scripts/record-ai-change.ps1", "scripts/clean-local-artifacts.ps1", "scripts/agent-behavior-fixtures.ps1")) {
         if (Test-Path $script -PathType Leaf) {
             Add-Check $checks "agent.script.$script" "pass" "$script exists"

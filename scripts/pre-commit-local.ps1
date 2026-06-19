@@ -82,7 +82,7 @@ function Test-SecretDiff {
     }
     $matches = $diff | Select-String -Pattern "^\+.*($pattern)" -CaseSensitive
     if ($matches) {
-        $matches | ForEach-Object { Write-Host $_.Line -ForegroundColor Red }
+        Write-Host "possible secret found in diff output; redacted $(@($matches).Count) matching added line(s)" -ForegroundColor Red
         throw "possible secret found in diff"
     }
 }
