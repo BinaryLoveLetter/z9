@@ -2,6 +2,24 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-19 - 修复 Agent 上下文包中文乱码
+
+#### Completed
+- `scripts/update-agent-context-pack.ps1` 现在显式按 UTF-8 读取源文档，并用 UTF-8 no BOM 写出 `.alaric/context/agent-context.md`，避免 Windows PowerShell 默认编码导致中文规则变成乱码。
+- `scripts/agent-behavior-fixtures.ps1` 新增 `fixture.context_pack_utf8`，在生成上下文包后检查“Alaric Agent 工作规则”和“开发进度”等中文标记可读，防止同类问题回退。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- 通过 .NET UTF-8 读取 `.alaric/context/agent-context.md` 并检查中文标记通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-behavior-fixtures.ps1` 通过，新增 `fixture.context_pack_utf8` 为 PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过，提示本轮脚本改动需要 Agent 回归、上下文包生成、`pre-commit-local -PlanOnly` 和 `dev-web -CheckOnly`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过，未发现明显 secret。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` 通过。
+
+#### Secret handling
+- 本轮只处理本地 Agent 上下文包生成脚本、行为 fixture 和中文进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-19 - Agent 回归脚本变更触发上下文包更新
 
 #### Completed

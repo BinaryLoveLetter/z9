@@ -8,6 +8,7 @@ $ErrorActionPreference = "Stop"
 
 $scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 $repoRoot = Resolve-Path (Join-Path $scriptDir "..")
+$utf8NoBom = [System.Text.UTF8Encoding]::new($false)
 
 function Resolve-RepoPath {
     param([string]$Path)
@@ -34,6 +35,13 @@ function Get-RelativeRepoPath {
     $rootUri = [System.Uri](([System.IO.Path]::GetFullPath($repoRoot.Path).TrimEnd('\', '/') + [System.IO.Path]::DirectorySeparatorChar))
     $targetUri = [System.Uri]([System.IO.Path]::GetFullPath($Path))
     return [System.Uri]::UnescapeDataString($rootUri.MakeRelativeUri($targetUri).ToString()).Replace("\", "/")
+}
+
+function Read-Utf8Lines {
+    param([string]$Path)
+
+    $fullPath = (Resolve-Path -LiteralPath $Path).Path
+    return [System.IO.File]::ReadLines($fullPath, [System.Text.Encoding]::UTF8)
 }
 
 function Assert-GitIgnored {
@@ -64,7 +72,7 @@ function Add-FileSection {
         return
     }
 
-    $content = @(Get-Content -LiteralPath $Path)
+    $content = @(Read-Utf8Lines $Path)
     if ($MaxLines -gt 0) {
         $content = @($content | Select-Object -First $MaxLines)
     }
@@ -112,7 +120,7 @@ try {
 
     $targetDir = Split-Path -Parent $target
     New-Item -ItemType Directory -Force -Path $targetDir | Out-Null
-    $lines | Set-Content -LiteralPath $target -Encoding UTF8
+    [System.IO.File]::WriteAllLines($target, $lines.ToArray(), $utf8NoBom)
 
     Write-Host "agent-context-pack:ok $targetRelative"
 } finally {

@@ -47,6 +47,32 @@ function Test-FileContains {
     return [bool](Select-String -LiteralPath $Path -Pattern $Pattern -SimpleMatch -Quiet)
 }
 
+function ConvertFrom-CodePointList {
+    param([int[]]$CodePoints)
+
+    return (($CodePoints | ForEach-Object { [char]$_ }) -join "")
+}
+
+function Test-FileContainsUtf8Text {
+    param(
+        [string]$Path,
+        [string[]]$ExpectedText
+    )
+
+    if (-not (Test-Path $Path -PathType Leaf)) {
+        return $false
+    }
+
+    $fullPath = (Resolve-Path -LiteralPath $Path).Path
+    $content = [System.IO.File]::ReadAllText($fullPath, [System.Text.Encoding]::UTF8)
+    foreach ($text in $ExpectedText) {
+        if (-not $content.Contains($text)) {
+            return $false
+        }
+    }
+    return $true
+}
+
 function Test-GitIgnored {
     param([string]$Path)
 
@@ -169,8 +195,16 @@ try {
     if (-not $SkipContextPackGeneration) {
         try {
             Invoke-NativeCommand "powershell" @("-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "scripts/update-agent-context-pack.ps1")
-            if (Test-Path ".alaric/context/agent-context.md" -PathType Leaf) {
+            $contextPackPath = ".alaric/context/agent-context.md"
+            if (Test-Path $contextPackPath -PathType Leaf) {
                 Add-Check $checks "fixture.context_pack" "pass" "agent context pack generated"
+                $agentRulesMarker = "Alaric Agent " + (ConvertFrom-CodePointList @(0x5DE5, 0x4F5C, 0x89C4, 0x5219))
+                $progressMarker = ConvertFrom-CodePointList @(0x5F00, 0x53D1, 0x8FDB, 0x5EA6)
+                if (Test-FileContainsUtf8Text $contextPackPath @($agentRulesMarker, $progressMarker)) {
+                    Add-Check $checks "fixture.context_pack_utf8" "pass" "agent context pack keeps UTF-8 Chinese readable"
+                } else {
+                    Add-Check $checks "fixture.context_pack_utf8" "block" "agent context pack is missing readable UTF-8 Chinese markers"
+                }
             } else {
                 Add-Check $checks "fixture.context_pack" "block" "agent context pack was not generated"
             }
