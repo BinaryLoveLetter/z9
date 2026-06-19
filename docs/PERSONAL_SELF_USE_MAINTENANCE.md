@@ -19,6 +19,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-doctor.ps1
 - 想快速确认当前 Windows 11 本机环境、Git 状态、端口、依赖和敏感文件忽略规则是否正常。
 - 准备继续开发前先看一眼仓库是否存在明显阻断项。
 - 不想打印任何真实密钥，只需要确认密钥文件是否被 Git 忽略。
+- 想知道 ignored 的本地临时 QA 产物是否已经开始堆积。
 - 默认只检查 Web 主服务端口 `9876`；需要排查额外端口时可传入 `-Ports 9876,5177`。
 
 Doctor 会把问题分成三类：
@@ -26,6 +27,8 @@ Doctor 会把问题分成三类：
 - `pass`：可以继续。
 - `review`：需要留意，但不一定阻断开发，例如本地有未提交改动或常用端口被占用。
 - `block`：应先修复，例如缺少必要命令、敏感配置文件未被 Git 忽略，或敏感文件模式被跟踪。
+
+如果 Doctor 对 `artifacts.local_cleanup` 给出 `review`，先运行 `scripts\clean-local-artifacts.ps1` 查看候选，再确认是否使用 `-Apply` 清理。Doctor 本身只预览，不会删除文件。
 
 最轻自检：
 

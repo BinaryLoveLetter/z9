@@ -2,6 +2,29 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-19 - Doctor 接入本地临时产物预览
+
+#### Completed
+- `scripts/personal-doctor.ps1` 现在会调用 `scripts/clean-local-artifacts.ps1 -Json` 做只读预览。
+- 当 ignored 本地临时产物候选数为 0 时，Doctor 输出 `artifacts.local_cleanup` pass；有候选时输出 review 并提示先运行清理脚本预览，再决定是否 `-Apply`。
+- `docs/INDEX.md` 和 `docs/PERSONAL_SELF_USE_MAINTENANCE.md` 已同步说明 Doctor 会覆盖临时产物预览，且 Doctor 本身不会删除文件。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-doctor.ps1` - REVIEW，无阻断；当前工作树有本轮待提交改动，`artifacts.local_cleanup` 为 PASS。
+- 临时创建 ignored `tmp_doctor_cleanup_probe` 后运行 `scripts\personal-doctor.ps1` - REVIEW，`artifacts.local_cleanup` 正确提示 1 个候选；随后 `scripts\clean-local-artifacts.ps1 -Apply` 清理成功。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1 -Json` - PASS，当前候选数为 0。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` - PASS，当前 diff 推荐 Doctor、清理预览、周检与推送门禁等相关检查。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` - PASS，敏感信息扫描未发现明显密钥。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-weekly-maintenance.ps1 -Quick -SkipFrontendPerf` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-push-gate.ps1 -AllowDirty -SkipFullCheck -SkipFrontendPerf` - PASS。
+- `git diff --check` - PASS。
+
+#### Secret handling
+- 本轮只处理本地 Doctor、清理预览入口说明和中文进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-19 - Repo map 中文路径摘要修复
 
 #### Completed

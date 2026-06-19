@@ -97,6 +97,14 @@ function Resolve-PortList {
     return @($ports.GetEnumerator() | Sort-Object)
 }
 
+function Get-LocalArtifactSummary {
+    $jsonText = & powershell -NoProfile -ExecutionPolicy Bypass -File "scripts/clean-local-artifacts.ps1" -Json
+    if ($LASTEXITCODE -ne 0) {
+        throw "clean-local-artifacts preview failed with exit code $LASTEXITCODE"
+    }
+    return ($jsonText | ConvertFrom-Json)
+}
+
 Push-Location $repoRoot
 try {
     $checks = [System.Collections.Generic.List[object]]::new()
@@ -187,6 +195,21 @@ try {
         Add-Check $checks "secrets.tracked_files" "pass" "no known sensitive file patterns are tracked"
     } else {
         Add-Check $checks "secrets.tracked_files" "block" "known sensitive file pattern is tracked" ($trackedSensitive -join ", ")
+    }
+
+    if (Test-Path "scripts/clean-local-artifacts.ps1" -PathType Leaf) {
+        try {
+            $artifactSummary = Get-LocalArtifactSummary
+            if ($artifactSummary.count -gt 0) {
+                Add-Check $checks "artifacts.local_cleanup" "review" "ignored local artifacts can be cleaned" "$($artifactSummary.count) item(s), $($artifactSummary.total_size_bytes) bytes; run scripts\clean-local-artifacts.ps1 before -Apply"
+            } else {
+                Add-Check $checks "artifacts.local_cleanup" "pass" "no ignored local cleanup candidates"
+            }
+        } catch {
+            Add-Check $checks "artifacts.local_cleanup" "review" "local artifact cleanup preview failed" $_.Exception.Message
+        }
+    } else {
+        Add-Check $checks "artifacts.local_cleanup" "review" "local artifact cleanup script is missing"
     }
 
     $frontendDir = Join-Path $repoRoot "frontend"
