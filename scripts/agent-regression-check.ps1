@@ -324,6 +324,8 @@ try {
         Add-Check $checks "agent.script.impact_release_onboarding_focused_go_output" "block" "impact plan focused Go output check failed" $_.Exception.Message
     }
 
+    $absoluteFrontendPackagePath = Join-Path ([string]$repoRoot) "frontend\package.json"
+
     try {
         $frontendDependencyOutput = Invoke-NativeCommandText "powershell" @(
             "-NoProfile",
@@ -332,14 +334,14 @@ try {
             "-File",
             "scripts/test-impact-plan.ps1",
             "-ChangedFiles",
-            "frontend\package.json"
+            $absoluteFrontendPackagePath
         )
         $npmCiIndex = $frontendDependencyOutput.IndexOf("cd frontend && npm ci")
         $lintIndex = $frontendDependencyOutput.IndexOf("cd frontend && npm run lint")
         if ($npmCiIndex -ge 0 -and $lintIndex -gt $npmCiIndex) {
-            Add-Check $checks "agent.script.impact_frontend_dependency_install_output" "pass" "impact plan lists npm ci before frontend lint for dependency manifest changes"
+            Add-Check $checks "agent.script.impact_frontend_dependency_install_output" "pass" "impact plan lists npm ci before frontend lint for absolute dependency manifest paths"
         } else {
-            Add-Check $checks "agent.script.impact_frontend_dependency_install_output" "block" "impact plan npm ci output is missing or ordered after frontend lint"
+            Add-Check $checks "agent.script.impact_frontend_dependency_install_output" "block" "impact plan npm ci output is missing or ordered after frontend lint for absolute paths"
         }
     } catch {
         Add-Check $checks "agent.script.impact_frontend_dependency_install_output" "block" "impact plan frontend dependency output check failed" $_.Exception.Message
@@ -354,14 +356,14 @@ try {
             "scripts/pre-commit-local.ps1",
             "-PlanOnly",
             "-ChangedFiles",
-            "frontend\package.json"
+            $absoluteFrontendPackagePath
         )
         $preCommitNpmCiIndex = $preCommitFrontendDependencyOutput.IndexOf("cd frontend && npm ci")
         $preCommitLintIndex = $preCommitFrontendDependencyOutput.IndexOf("cd frontend && npm run lint")
         if ($preCommitNpmCiIndex -ge 0 -and $preCommitLintIndex -gt $preCommitNpmCiIndex) {
-            Add-Check $checks "agent.script.precommit_frontend_dependency_install_output" "pass" "pre-commit plan lists npm ci before frontend lint for dependency manifest changes"
+            Add-Check $checks "agent.script.precommit_frontend_dependency_install_output" "pass" "pre-commit plan lists npm ci before frontend lint for absolute dependency manifest paths"
         } else {
-            Add-Check $checks "agent.script.precommit_frontend_dependency_install_output" "block" "pre-commit plan npm ci output is missing or ordered after frontend lint"
+            Add-Check $checks "agent.script.precommit_frontend_dependency_install_output" "block" "pre-commit plan npm ci output is missing or ordered after frontend lint for absolute paths"
         }
     } catch {
         Add-Check $checks "agent.script.precommit_frontend_dependency_install_output" "block" "pre-commit frontend dependency output check failed" $_.Exception.Message

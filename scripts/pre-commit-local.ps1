@@ -36,10 +36,14 @@ function Invoke-NativeCommand {
 function Normalize-ChangedFiles {
     param([string[]]$Files)
 
+    $root = ([string]$repoRoot).TrimEnd('\', '/') -replace '\\', '/'
     return @($Files |
         Where-Object { $_ } |
         ForEach-Object {
             $path = $_.Trim() -replace '\\', '/'
+            if ($path.StartsWith($root + "/", [System.StringComparison]::OrdinalIgnoreCase)) {
+                $path = $path.Substring($root.Length + 1)
+            }
             while ($path.StartsWith("./")) {
                 $path = $path.Substring(2)
             }
