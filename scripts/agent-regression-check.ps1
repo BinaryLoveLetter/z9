@@ -239,6 +239,7 @@ try {
         @{ id = "script.weekly_cleanup_preview"; path = "scripts/personal-weekly-maintenance.ps1"; pattern = "clean-local-artifacts\.ps1"; message = "weekly maintenance runs local artifact cleanup preview" },
         @{ id = "script.impact_gitignore_doctor"; path = "scripts/test-impact-plan.ps1"; pattern = "\^\\\.gitignore\$[\s\S]*scripts\\personal-doctor\.ps1"; message = "impact plan suggests doctor for gitignore changes" },
         @{ id = "script.impact_gitignore_cleanup"; path = "scripts/test-impact-plan.ps1"; pattern = "\^\\\.gitignore\$[\s\S]*scripts\\clean-local-artifacts\.ps1"; message = "impact plan suggests cleanup preview for gitignore changes" },
+        @{ id = "script.impact_frontend_dependency_install"; path = "scripts/test-impact-plan.ps1"; pattern = "hasFrontendDependencies[\s\S]*frontend/\(package\|package-lock\|npm-shrinkwrap\)[\s\S]*npm ci"; message = "impact plan suggests npm ci for frontend dependency manifest changes" },
         @{ id = "script.impact_release_onboarding_focused_go"; path = "scripts/test-impact-plan.ps1"; pattern = "ChangedFiles[\s\S]*Get-GoFocusedTestSuggestions[\s\S]*internal/release/onboarding\\\.go[\s\S]*RunnerProjectOnboardingSmoke"; message = "impact plan suggests focused Go checks for release onboarding changes" },
         @{ id = "script.impact_personal_rules_context_pack"; path = "scripts/test-impact-plan.ps1"; pattern = "PERSONAL_WORKING_RULES[\s\S]*scripts\\update-agent-context-pack\.ps1"; message = "impact plan suggests context pack for personal rules changes" },
         @{ id = "script.impact_repo_map_agent_regression"; path = "scripts/test-impact-plan.ps1"; pattern = "update-repo-map[\s\S]*scripts\\agent-regression-check\.ps1"; message = "impact plan suggests agent regression for repo map generator changes" },
@@ -256,6 +257,7 @@ try {
         @{ id = "script.precommit_repo_map_agent_regression"; path = "scripts/pre-commit-local.ps1"; pattern = "update-repo-map[\s\S]*scripts/agent-regression-check\.ps1"; message = "pre-commit runs agent regression for repo map generator changes" },
         @{ id = "script.precommit_personal_rules_context_pack"; path = "scripts/pre-commit-local.ps1"; pattern = "PERSONAL_WORKING_RULES[\s\S]*scripts/update-agent-context-pack\.ps1"; message = "pre-commit runs context pack generation for personal rules changes" },
         @{ id = "script.precommit_agent_regression"; path = "scripts/pre-commit-local.ps1"; pattern = "hasAgentBoundary[\s\S]*scripts/agent-regression-check\.ps1[\s\S]*scripts/agent-regression-check\.ps1"; message = "pre-commit runs agent regression for agent boundary changes" },
+        @{ id = "script.precommit_frontend_dependency_install"; path = "scripts/pre-commit-local.ps1"; pattern = "hasFrontendDependencies[\s\S]*frontend/\(package\|package-lock\|npm-shrinkwrap\)[\s\S]*npm ci[\s\S]*Invoke-NativeCommand `"npm`" @\(`"ci`"\)"; message = "pre-commit runs npm ci for frontend dependency manifest changes" },
         @{ id = "script.precommit_record_ai_change_agent_regression"; path = "scripts/pre-commit-local.ps1"; pattern = "record-ai-change[\s\S]*scripts/agent-regression-check\.ps1"; message = "pre-commit runs agent regression for AI change recorder changes" },
         @{ id = "script.precommit_watch_process_agent_regression"; path = "scripts/pre-commit-local.ps1"; pattern = "watch-process-health[\s\S]*scripts/agent-regression-check\.ps1"; message = "pre-commit runs agent regression for process health script changes" },
         @{ id = "script.precommit_readme_agent_regression"; path = "scripts/pre-commit-local.ps1"; pattern = "\^README\\\.md\$[\s\S]*scripts/agent-regression-check\.ps1"; message = "pre-commit runs agent regression for README changes" },
@@ -310,6 +312,27 @@ try {
         }
     } catch {
         Add-Check $checks "agent.script.impact_release_onboarding_focused_go_output" "block" "impact plan focused Go output check failed" $_.Exception.Message
+    }
+
+    try {
+        $frontendDependencyOutput = Invoke-NativeCommandText "powershell" @(
+            "-NoProfile",
+            "-ExecutionPolicy",
+            "Bypass",
+            "-File",
+            "scripts/test-impact-plan.ps1",
+            "-ChangedFiles",
+            "frontend/package.json"
+        )
+        $npmCiIndex = $frontendDependencyOutput.IndexOf("cd frontend && npm ci")
+        $lintIndex = $frontendDependencyOutput.IndexOf("cd frontend && npm run lint")
+        if ($npmCiIndex -ge 0 -and $lintIndex -gt $npmCiIndex) {
+            Add-Check $checks "agent.script.impact_frontend_dependency_install_output" "pass" "impact plan lists npm ci before frontend lint for dependency manifest changes"
+        } else {
+            Add-Check $checks "agent.script.impact_frontend_dependency_install_output" "block" "impact plan npm ci output is missing or ordered after frontend lint"
+        }
+    } catch {
+        Add-Check $checks "agent.script.impact_frontend_dependency_install_output" "block" "impact plan frontend dependency output check failed" $_.Exception.Message
     }
 
     foreach ($script in @("scripts/update-repo-map.ps1", "scripts/update-agent-context-pack.ps1", "scripts/record-ai-change.ps1", "scripts/clean-local-artifacts.ps1", "scripts/agent-behavior-fixtures.ps1")) {

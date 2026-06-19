@@ -148,6 +148,7 @@ function New-ValidationPlan {
     $commands.Add("powershell -NoProfile -ExecutionPolicy Bypass -File scripts/test-impact-plan.ps1")
 
     $hasGo = $Files | Where-Object { $_ -match '\.go$' }
+    $hasFrontendDependencies = $Files | Where-Object { $_ -match '^frontend/(package|package-lock|npm-shrinkwrap)\.json$' }
     $hasFrontendLint = $Files | Where-Object { $_ -match '^frontend/' -and $_ -match '\.(ts|tsx|js|jsx|mjs|json|css|html)$' }
     $hasFrontendBuild = $Files | Where-Object { $_ -match '^frontend/' -and ($_ -notmatch '^frontend/scripts/' -or $_ -match '^frontend/scripts/sync-embed\.mjs$') -and $_ -match '\.(ts|tsx|js|jsx|mjs|json|css|html)$' }
     $hasFrontendSource = $Files | Where-Object { $_ -match '^frontend/src/' -and $_ -match '\.(ts|tsx)$' }
@@ -190,6 +191,10 @@ function New-ValidationPlan {
         }
     }
 
+    if ($hasFrontendDependencies) {
+        $commands.Add("cd frontend && npm ci")
+    }
+
     if ($hasFrontendLint) {
         $commands.Add("cd frontend && npm run lint")
     }
@@ -230,6 +235,10 @@ function New-ValidationPlan {
 function Invoke-ValidationCommand {
     param([string]$Command)
 
+    if ($Command -eq "cd frontend && npm ci") {
+        Invoke-NativeCommand "npm" @("ci") (Join-Path $repoRoot "frontend")
+        return
+    }
     if ($Command -eq "cd frontend && npm run lint") {
         Invoke-NativeCommand "npm" @("run", "lint") (Join-Path $repoRoot "frontend")
         return

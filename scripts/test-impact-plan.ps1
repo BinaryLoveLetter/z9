@@ -148,6 +148,7 @@ try {
     $hasFrontend = [bool]($files | Where-Object { $_ -match '^frontend/' -and $_ -match '\.(ts|tsx|js|jsx|json|css|html|mjs)$' })
     $hasFrontendBuild = [bool]($files | Where-Object { $_ -match '^frontend/' -and ($_ -notmatch '^frontend/scripts/' -or $_ -match '^frontend/scripts/sync-embed\.mjs$') -and $_ -match '\.(ts|tsx|js|jsx|json|css|html|mjs)$' })
     $hasFrontendSource = [bool]($files | Where-Object { $_ -match '^frontend/src/' -and $_ -match '\.(ts|tsx)$' })
+    $hasFrontendDependencies = [bool]($files | Where-Object { $_ -match '^frontend/(package|package-lock|npm-shrinkwrap)\.json$' })
     $hasScripts = [bool]($files | Where-Object { $_ -match '^scripts/' })
     $hasDocs = [bool]($files | Where-Object { $_ -match '\.md$' -or $_ -match '^docs/' })
 
@@ -167,6 +168,9 @@ try {
         }
     }
     if ($hasFrontend) {
+        if ($hasFrontendDependencies) {
+            Write-Host " - cd frontend && npm ci"
+        }
         Write-Host " - cd frontend && npm run lint"
     }
     if ($hasFrontendSource) {
