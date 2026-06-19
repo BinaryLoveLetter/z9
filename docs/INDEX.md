@@ -49,5 +49,6 @@ rg --files docs | rg "P3_|plan|roadmap|baseline|comparison"
 
 历史进度归档：
 
+- [2026-06 进度归档](archive/progress-2026-06.md)
 - [2026-05 进度归档](archive/progress-2026-05.md)
 - [完整开发日志](development-log.md)
