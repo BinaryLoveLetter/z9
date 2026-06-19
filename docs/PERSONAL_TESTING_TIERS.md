@@ -48,7 +48,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-quick-check
 
 完整门禁会扩大到全项目 Go short tests、`go vet ./...`、可用时的 `golangci-lint`、前端 lint、Windows binary 构建和 Web startup precheck。
 
-如果已经准备推送私人仓库，使用 `scripts\personal-push-gate.ps1` 作为最后一层本地守门；它会要求工作区干净，并额外覆盖进程健康脚本预检和前端交互性能 smoke。
+如果已经准备推送私人仓库，使用 `scripts\personal-push-gate.ps1` 作为最后一层本地守门；它会要求工作区干净，并额外覆盖进程健康脚本预检、本地临时产物预览和前端交互性能 smoke。
 
 ## 边界
 
