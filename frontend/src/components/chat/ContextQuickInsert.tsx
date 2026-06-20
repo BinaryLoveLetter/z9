@@ -66,6 +66,7 @@ const QuickInsertButton = memo(function QuickInsertButton({
     <button
       type="button"
       disabled={disabled}
+      aria-label={label}
       onClick={() => onInsert(prompt)}
       title={label}
       className="ui-focus-ring flex min-h-6 shrink-0 items-center gap-1 rounded-md px-2 py-0.5 text-xs transition-colors hover:bg-[var(--bg3)] disabled:opacity-50"

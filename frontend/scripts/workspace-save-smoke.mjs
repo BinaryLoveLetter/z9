@@ -356,6 +356,7 @@ async function main() {
   assertIncludes(taskLauncher, 'aria-controls={morePanelId}', 'task launcher more button is associated with its panel')
   assertIncludes(contextQuickInsert, 'useChatStore.getState().input', 'context quick insert reads input only when clicked')
   assertIncludes(contextQuickInsert, 'const QuickInsertButton = memo(', 'context quick insert buttons keep a memo boundary')
+  assertIncludes(contextQuickInsert, 'aria-label={label}', 'context quick insert buttons have accessible names')
   assertIncludes(contextQuickInsert, 'px-3 py-0.5 sm:flex', 'context quick insert keeps the bottom controls compact')
   assertIncludes(contextQuickInsert, 'flex min-h-6 shrink-0', 'context quick insert buttons use compact hit areas')
   assertIncludes(contextHints, 'export default memo(ContextHints)', 'context hints skip parent-only rerenders')
@@ -367,6 +368,7 @@ async function main() {
   assertIncludes(contextHints, 'diagnostics.reduce(', 'context hints count diagnostics in one pass')
   assertIncludes(contextHints, 'const handleSelect = useCallback(', 'context hint buttons memoize select handler')
   assertIncludes(contextHints, 'const ContextHintButton = memo(', 'context hint buttons skip unchanged hints')
+  assertIncludes(contextHints, 'aria-label={hint.text}', 'context hint buttons have accessible names')
   assertIncludes(permissionModeIndicator, 'px-3 py-0.5 text-xs sm:flex', 'permission mode indicator keeps the bottom controls compact')
   console.log('smoke:workspace-save:ok')
 }
