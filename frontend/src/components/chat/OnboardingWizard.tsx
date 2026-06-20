@@ -72,6 +72,7 @@ export default function OnboardingWizard() {
             <div className="flex flex-wrap justify-center gap-2 mb-3.5">
               {current.tasks.map((task) => (
                 <button key={task.label}
+                  type="button"
                   onClick={() => { setInput(task.prompt); finish() }}
                   className="px-3 py-1.5 rounded-md text-xs font-medium transition-colors hover:opacity-80"
                   style={{ background: 'var(--bg3)', color: 'var(--text)', border: '1px solid var(--border)' }}>
@@ -83,7 +84,7 @@ export default function OnboardingWizard() {
 
           {/* Navigation */}
           <div className="flex items-center justify-between">
-            <button onClick={finish} className="text-xs" style={{ color: 'var(--text2)' }}>
+            <button type="button" onClick={finish} className="text-xs" style={{ color: 'var(--text2)' }}>
               <X size={14} className="inline mr-1" />{t('onboarding.skip')}
             </button>
             <div className="flex gap-1">
@@ -92,12 +93,12 @@ export default function OnboardingWizard() {
               ))}
             </div>
             {step < STEPS.length - 1 ? (
-              <button onClick={() => setStep(step + 1)} className="flex items-center gap-1 text-xs font-medium"
+              <button type="button" onClick={() => setStep(step + 1)} className="flex items-center gap-1 text-xs font-medium"
                 style={{ color: 'var(--accent)' }}>
                 {t('onboarding.next')} <ArrowRight size={12} />
               </button>
             ) : (
-              <button onClick={finish} className="flex items-center gap-1 text-xs font-medium"
+              <button type="button" onClick={finish} className="flex items-center gap-1 text-xs font-medium"
                 style={{ color: 'var(--green)' }}>
                 <Check size={14} /> {t('onboarding.begin')}
               </button>

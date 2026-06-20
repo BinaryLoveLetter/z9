@@ -358,6 +358,7 @@ async function main() {
   assertIncludes(sessionTabs, "aria-label={t('session.new')}", 'session tabs new-session icon button has an accessible name')
   assertIncludes(sessionTabs, 'className="ui-focus-ring flex items-center justify-center w-6 h-6 rounded text-xs shrink-0 transition-colors"', 'session tabs new-session icon button keeps a visible focus ring')
   assertIncludes(onboarding, 'useChatStore((s) => s.messages.length)', 'onboarding only subscribes to message count')
+  assertIncludes(onboarding, 'type="button"', 'onboarding controls keep stable button semantics')
   assertIncludes(taskLauncher, 'const templates = useMemo(', 'task launcher memoizes translated templates')
   assertIncludes(taskLauncher, 'const TaskLauncherCompactButton = memo(', 'task launcher compact buttons keep a memo render boundary')
   assertIncludes(taskLauncher, 'type="button"', 'task launcher buttons keep stable button semantics')

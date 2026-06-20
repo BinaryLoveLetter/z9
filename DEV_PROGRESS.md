@@ -2,6 +2,25 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-20 - Onboarding 按钮稳定语义补强
+
+#### Completed
+- `frontend/src/components/chat/OnboardingWizard.tsx` 为首次使用引导里的任务模板、跳过、下一步和开始按钮补充显式 `type="button"`。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护 onboarding 控件按钮语义不回退。
+- `frontend/src/i18n/index.test.ts` 为动态加载 locale 的异步用例补充明确超时，降低全量并行测试下的误报。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- 首次 `npm test` 出现无关 `src/i18n/index.test.ts` 懒加载测试 5 秒超时；补充明确超时后，`npm test -- src/i18n/index.test.ts` 通过，完整 `npm test` 通过，29 个测试文件、362 个测试通过。
+- `npm run smoke:ui` 通过。
+- `npm run build:embed` 通过，嵌入资源无需额外 tracked 变更。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端 onboarding 按钮语义属性、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-20 - 输入联想下拉语义补强
 
 #### Completed

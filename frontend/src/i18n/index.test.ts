@@ -1,6 +1,8 @@
 import { describe, it, expect } from 'vitest'
 import { t, getLocale, preloadLocale, setLocale } from './index'
 
+const I18N_LOAD_TIMEOUT_MS = 15000
+
 describe('i18n t function', () => {
   it('returns translation for existing key', () => {
     const result = t('app.name')
@@ -38,7 +40,7 @@ describe('i18n t function', () => {
   it('loads en translations on demand', async () => {
     const en = await preloadLocale('en')
     expect(en['settings.language.en']).toBe('English')
-  })
+  }, I18N_LOAD_TIMEOUT_MS)
 
   it('switches locale after loading messages', async () => {
     await setLocale('en')
@@ -47,7 +49,7 @@ describe('i18n t function', () => {
 
     await setLocale('zh')
     expect(getLocale()).toBe('zh')
-  })
+  }, I18N_LOAD_TIMEOUT_MS)
 })
 
 describe('getLocale', () => {
