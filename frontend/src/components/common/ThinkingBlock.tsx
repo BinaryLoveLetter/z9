@@ -19,6 +19,8 @@ function ThinkingBlock({ content, isStreaming }: ThinkingBlockProps) {
   return (
     <div className="my-2 rounded-lg overflow-hidden animate-fade-in" style={{ background: 'var(--bg3)', border: '1px solid var(--border)' }}>
       <button
+        type="button"
+        aria-expanded={expanded}
         onClick={toggleExpanded}
         className="w-full flex items-center gap-2 px-3 py-2 text-xs hover:opacity-80 transition-opacity"
       >
