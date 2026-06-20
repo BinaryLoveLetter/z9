@@ -2,6 +2,22 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-20 - 并行进度值归一化保护
+
+#### Completed
+- `frontend/src/components/agent/ParallelTaskPanel.tsx` 增加进度解析归一化：
+  - 新增 `normalizeProgress`，兼容 `number|string` 进度输入；
+  - 对非法/空值回退到 `0`，并将进度值钳制在 `0~100`；
+  - 结合现有 SSE 解析分支，避免异常进度导致进度条 `aria-valuenow/width` 失真。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加对应静态断言，验证归一化函数与边界钳制存在。
+
+#### Verification
+- `npm run lint` - PASS。
+- `npm run smoke:workspace-save` - PASS。
+
+#### Secret handling
+- 本轮只处理并行进度值边界处理与断言；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-20 - 并行任务运行状态语义对齐
 
 #### Completed

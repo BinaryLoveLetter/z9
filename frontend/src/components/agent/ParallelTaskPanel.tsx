@@ -75,6 +75,19 @@ export default function ParallelTaskPanel() {
     return () => clearTimeout(timer)
   }, [loadRuns])
 
+  const normalizeProgress = (value: unknown) => {
+    if (typeof value === 'number' && Number.isFinite(value)) {
+      return Math.max(0, Math.min(100, value))
+    }
+    if (typeof value === 'string' && value.trim()) {
+      const parsed = Number.parseFloat(value)
+      if (Number.isFinite(parsed)) {
+        return Math.max(0, Math.min(100, parsed))
+      }
+    }
+    return 0
+  }
+
   const addTask = () => {
     if (!newTaskPrompt.trim()) return
     setTaskPrompts([...taskPrompts, newTaskPrompt.trim()])
@@ -112,7 +125,7 @@ export default function ParallelTaskPanel() {
         eventSource.onmessage = (event) => {
           try {
             const status = JSON.parse(event.data)
-            setAnalysisProgress(typeof status.progress === 'number' ? status.progress : 0)
+            setAnalysisProgress(normalizeProgress(status.progress))
             setAnalysisStatus(status.status || '')
             if (status.status === 'running') {
               setAnalysisStatus('analyzing')
