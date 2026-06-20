@@ -24,6 +24,7 @@ export default class ErrorBoundary extends Component<Props, State> {
               {this.state.error?.message || 'Unknown error'}
             </div>
             <button
+              type="button"
               className="px-4 py-1.5 rounded text-sm font-medium"
               style={{ background: 'var(--accent)', color: '#fff' }}
               onClick={() => this.setState({ hasError: false, error: null })}

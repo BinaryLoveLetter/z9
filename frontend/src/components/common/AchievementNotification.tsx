@@ -91,9 +91,12 @@ export default function AchievementNotification() {
 
         {/* Close button */}
         <button
+          type="button"
+          aria-label={t('dialog.cancel')}
           onClick={() => { setPhase('exit'); setTimeout(dismiss, 400) }}
           className="text-xs px-2 py-1 rounded transition-colors shrink-0"
-          style={{ color: 'var(--text2)' }}>
+          style={{ color: 'var(--text2)' }}
+          title={t('dialog.cancel')}>
           ✕
         </button>
       </div>

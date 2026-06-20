@@ -83,6 +83,7 @@ export default function ToastContainer() {
           <span className="flex-1">{toast.message}</span>
           {toast.onUndo && (
             <button
+              type="button"
               onClick={toast.onUndo}
               className="px-2 py-0.5 rounded text-xs font-bold shrink-0"
               style={{ background: 'var(--accent)', color: '#fff' }}
