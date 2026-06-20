@@ -110,25 +110,46 @@ export default function ParallelTaskPanel() {
         const eventSource = new EventSource(`/api/agent/parallel/stream?run_id=${data.run_id}`)
         eventSourceRef.current = eventSource
         eventSource.onmessage = (event) => {
-          const status = JSON.parse(event.data)
-          setAnalysisProgress(status.progress || 0)
-          setAnalysisStatus(status.status || '')
-          if (status.status === 'completed') {
+          try {
+            const status = JSON.parse(event.data)
+            setAnalysisProgress(typeof status.progress === 'number' ? status.progress : 0)
+            setAnalysisStatus(status.status || '')
+            if (status.status === 'running') {
+              setAnalysisStatus('analyzing')
+            }
+            if (status.status === 'completed') {
+              eventSource.close()
+              eventSourceRef.current = null
+              setAnalysisStatus('completed')
+              setLoading(false)
+            }
+            if (status.status === 'failed' || status.status === 'error') {
+              eventSource.close()
+              eventSourceRef.current = null
+              setAnalysisStatus('error')
+              setLoading(false)
+            }
+          } catch (err) {
+            console.error('Failed to parse parallel stream payload:', err)
             eventSource.close()
             eventSourceRef.current = null
-            setAnalysisStatus('completed')
+            setAnalysisStatus('error')
+            setLoading(false)
           }
         }
         eventSource.onerror = () => {
           eventSource.close()
           eventSourceRef.current = null
           setAnalysisStatus('error')
+          setLoading(false)
         }
+        return
       }
+      setAnalysisStatus('error')
+      setLoading(false)
     } catch (err) {
       console.error('Failed to submit parallel run:', err)
       setAnalysisStatus('error')
-    } finally {
       setLoading(false)
     }
   }
@@ -145,6 +166,17 @@ export default function ParallelTaskPanel() {
         return <Clock size={14} style={{ color: 'var(--text2)' }} />
     }
   }
+
+  const analysisStatusText = analysisStatus === 'submitting'
+    ? t('parallel.submitting', 'Submitting tasks...')
+    : analysisStatus === 'analyzing'
+      ? t('parallel.analyzingTasks', 'Analyzing tasks with LLM...')
+      : analysisStatus === 'completed'
+        ? t('parallel.analysisComplete', 'Analysis complete!')
+        : analysisStatus === 'error'
+          ? t('parallel.analysisError', 'Analysis failed, using fallback')
+          : ''
+  const canRunParallel = taskPrompts.length > 0
 
   return (
     <div className="flex flex-col h-full">
@@ -227,8 +259,10 @@ export default function ParallelTaskPanel() {
             <button
               type="button"
               onClick={submitParallelRun}
-              disabled={loading}
-              className="btn btn-primary w-full"
+              disabled={loading || !canRunParallel}
+              aria-disabled={loading || !canRunParallel}
+              aria-label={loading ? t('parallel.analyzing', 'Analyzing...') : t('parallel.runAll', 'Run All Parallel')}
+              className="btn btn-primary w-full disabled:opacity-50"
             >
               <Play size={16} />
               {loading ? t('parallel.analyzing', 'Analyzing...') : t('parallel.runAll', 'Run All Parallel')}
@@ -245,7 +279,15 @@ export default function ParallelTaskPanel() {
                     {analysisProgress}%
                   </span>
                 </div>
-                <div className="progress-bar">
+                <div
+                  className="progress-bar"
+                  role="progressbar"
+                  aria-label={t('parallel.analysisProgress', 'Analysis Progress')}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={analysisProgress}
+                  aria-valuetext={analysisStatusText || `${analysisProgress}%`}
+                >
                   <div
                     className="progress-bar-fill"
                     style={{
@@ -256,7 +298,13 @@ export default function ParallelTaskPanel() {
                     }}
                   />
                 </div>
-                <div className="mt-2 flex items-center gap-2">
+                <div
+                  className="mt-2 flex items-center gap-2"
+                  role="status"
+                  aria-live="polite"
+                  aria-atomic="true"
+                  aria-label={analysisStatusText || t('parallel.analysisProgress', 'Analysis Progress')}
+                >
                   {analysisStatus === 'submitting' && (
                     <>
                       <div className="animate-spin rounded-full h-3 w-3 border-2 border-t-transparent" style={{ borderColor: 'var(--accent)', borderTopColor: 'transparent' }} />

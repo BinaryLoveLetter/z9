@@ -2,6 +2,122 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-20 - 并行任务运行状态语义对齐
+
+#### Completed
+- `frontend/src/components/agent/ParallelTaskPanel.tsx` 补齐 `status: 'running'` 的用户可见语义：
+  - 当 SSE 返回 `running` 时，统一映射到 `analysisStatus='analyzing'`，确保前端显示持续分析中的状态文案与转圈样式；
+  - 同步在 `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，覆盖这条分支。
+- 继续保留既有 `completed/failed/error` 和解析异常收口逻辑，避免无效状态下悬挂。
+
+#### Verification
+- `npm run lint` - PASS。
+- `npm run smoke:workspace-save` - PASS。
+
+#### Secret handling
+- 本轮只处理并行任务状态映射与断言；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 并行任务流异常处理
+
+#### Completed
+- `frontend/src/components/agent/ParallelTaskPanel.tsx` 为并行 SSE 进度流补充异常解析兜底：
+  - `eventSource.onmessage` 解析时使用 `try/catch` 包裹 `JSON.parse(event.data)`；
+  - 解析失败时记录错误日志、关闭流连接并将状态置为 `error`，避免单条异常消息导致前端状态失真或悬挂。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加对应静态断言，覆盖异常解析保护存在性。
+
+#### Verification
+- `npm run lint` - PASS。
+- `npm run smoke:workspace-save` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\pre-commit-local.ps1 -PlanOnly` - PASS。
+
+#### Secret handling
+- 本轮只处理并行任务流异常处理与断言；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 并行任务运行生命周期修正
+
+#### Completed
+- `frontend/src/components/agent/ParallelTaskPanel.tsx` 调整并行运行 loading 生命周期为“请求 + SSE 全周期”：
+  - 在成功提交 run 后不再在 `finally` 中立即清空 `loading`，而是等待 SSE 结束/失败/异常才恢复；
+  - SSE 消息中收到 `completed`、`failed`、`error` 时统一关闭流并结束 loading；
+  - 解析失败或无效响应（未返回 `run_id`）时显式置 `error` 并结束 loading。
+- 保持 `Run All` 的防呆禁用与可访问语义不变，避免功能回退。
+
+#### Verification
+- `npm run lint` - PASS。
+- `npm run smoke:workspace-save` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\pre-commit-local.ps1 -PlanOnly` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\personal-quick-check.ps1` - PASS。
+
+#### Secret handling
+- 本轮只处理并行任务运行生命周期状态流控；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 并行任务运行按钮防呆优化
+
+#### Completed
+- `frontend/src/components/agent/ParallelTaskPanel.tsx` 为并行任务“Run All”按钮补充空列表防呆：
+  - 新增 `canRunParallel = taskPrompts.length > 0`，没有待运行任务时按钮置灰并禁用。
+  - 同步补充 `disabled={loading || !canRunParallel}` 与 `aria-disabled={loading || !canRunParallel}`，避免误触发无效提交。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加对应静态断言，覆盖 `canRunParallel` 与按钮禁用语义。
+
+#### Verification
+- `npm run lint` - PASS。
+- `npm run smoke:workspace-save` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\pre-commit-local.ps1 -PlanOnly` - PASS。
+
+#### Secret handling
+- 本轮只处理并行任务按钮状态语义与断言；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 并行任务进度条语义补强
+
+#### Completed
+- `frontend/src/components/agent/ParallelTaskPanel.tsx` 为运行中进度区补充可访问性语义：
+  - 运行按钮补充 `aria-label`，避免纯文本按钮在图标增强场景下的歧义；
+  - 进度条容器补充 `role="progressbar"` 与 `aria-valuemin/aria-valuemax/aria-valuenow/aria-valuetext`；
+  - 运行状态文本区补充 `role="status"` 与 `aria-live="polite"`，并提取统一状态文案。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，覆盖上述语义点，避免后续回退。
+
+#### Verification
+- `cd frontend; npm run lint` - PASS。
+- `cd frontend; npm run smoke:workspace-save` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\pre-commit-local.ps1 -PlanOnly` - PASS。
+
+#### Secret handling
+- 本轮只处理前端可访问性语义与断言；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 代码片段保存按钮防呆优化
+
+#### Completed
+- `frontend/src/components/inspector/SnippetsTab.tsx` 为新增片段保存动作补充前置校验：
+  - 新增 `canSaveSnippet = newTitle.trim() && newCode.trim()`，避免标题/内容仅空白时保存；
+  - 保存按钮在缺少必填字段时置为 `disabled`，并补充 `aria-disabled`；
+  - 保存按钮统一使用 `aria-label`，并在禁用态展示更稳态样式（降低点击误操作）。
+- `frontend/scripts/workspace-save-smoke.mjs` 补充静态断言，覆盖 `canSaveSnippet`、`disabled`、`aria-disabled` 与保存按钮可访问名。
+
+#### Verification
+- `npm run lint` - PASS。
+- `npm run smoke:workspace-save` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\pre-commit-local.ps1 -PlanOnly` - PASS。
+
+#### Secret handling
+- 本轮只处理前端片段列表的可用性约束与断言；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-20 - 记忆添加按钮防呆优化
+
+#### Completed
+- `frontend/src/components/inspector/MemoryTab.tsx` 为新增记忆保存动作补充前置校验：
+  - 新增 `canAddMemory = newKey.trim() && newValue.trim()`，避免 key/value 仅空白时新增；
+  - 保存按钮在缺少必填字段时置为 `disabled`，并补充 `aria-disabled`，避免误点击；
+  - 同时补充 `aria-label`，并保留禁用态颜色，提升可读性与可访问性一致性。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加对应断言，覆盖 `canAddMemory`、`disabled`、`aria-disabled` 与可访问名称。
+
+#### Verification
+- `npm run lint` - PASS。
+- `npm run smoke:workspace-save` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\pre-commit-local.ps1 -PlanOnly` - PASS。
+
+#### Secret handling
+- 本轮只处理记忆面板新增表单的可用性约束与断言；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-20 - GitTab 组件按钮语义补强
 
 #### Completed

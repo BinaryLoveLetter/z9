@@ -48,6 +48,7 @@ export default function MemoryTab() {
   const [addingNew, setAddingNew] = useState(false)
   const [newKey, setNewKey] = useState('')
   const [newValue, setNewValue] = useState('')
+  const canAddMemory = newKey.trim() && newValue.trim()
   const [expandedCat, setExpandedCat] = useState<Set<string>>(new Set(categories.map((c) => c.id)))
 
   const load = useCallback(() => {
@@ -68,9 +69,11 @@ export default function MemoryTab() {
   }
 
   const saveEdit = (key: string) => {
-    setMemories((prev) => prev.map((m) => m.key === key ? { ...m, value: editValue } : m))
+    const trimmedValue = editValue.trim()
+    if (!trimmedValue) return
+    setMemories((prev) => prev.map((m) => m.key === key ? { ...m, value: trimmedValue } : m))
     setEditingKey(null)
-    api.post('/status', { action: 'update_memory', key, value: editValue }).catch(() => {})
+    api.post('/status', { action: 'update_memory', key, value: trimmedValue }).catch(() => {})
   }
 
   const remove = (key: string) => {
@@ -90,9 +93,11 @@ export default function MemoryTab() {
   }
 
   const addNew = () => {
-    if (!newKey.trim() || !newValue.trim()) return
-    setMemories((prev) => [{ key: newKey, value: newValue, source: 'manual' }, ...prev])
-    api.post('/status', { action: 'update_memory', key: newKey, value: newValue }).catch(() => {})
+    const trimmedKey = newKey.trim()
+    const trimmedValue = newValue.trim()
+    if (!trimmedKey || !trimmedValue) return
+    setMemories((prev) => [{ key: trimmedKey, value: trimmedValue, source: 'manual' }, ...prev])
+    api.post('/status', { action: 'update_memory', key: trimmedKey, value: trimmedValue }).catch(() => {})
     setNewKey('')
     setNewValue('')
     setAddingNew(false)
@@ -158,8 +163,11 @@ export default function MemoryTab() {
               onKeyDown={(e) => { if (e.key === 'Enter') addNew() }}
             />
             <button type="button" onClick={addNew}
-              className="px-2 py-1 rounded text-xs font-medium"
-              style={{ background: 'var(--accent)', color: '#fff' }}>
+              disabled={!canAddMemory}
+              aria-label={t('memory.save')}
+              aria-disabled={!canAddMemory}
+              className="px-2 py-1 rounded text-xs font-medium disabled:opacity-50"
+              style={{ background: canAddMemory ? 'var(--accent)' : 'var(--bg2)', color: canAddMemory ? '#fff' : 'var(--text2)' }}>
               {t('memory.save')}
             </button>
           </div>
@@ -270,7 +278,17 @@ function MemoryCard({ memory: m, t, editing, editValue, onEdit, onStartEdit, onS
         <div className="flex items-center gap-0.5 shrink-0">
           {editing ? (
             <>
-              <button type="button" aria-label={t('memory.save')} onClick={onSave} className="p-0.5 rounded" style={{ color: 'var(--green)' }}><Check size={10} /></button>
+              <button
+                type="button"
+                aria-label={t('memory.save')}
+                disabled={!editValue.trim()}
+                aria-disabled={!editValue.trim()}
+                className="p-0.5 rounded disabled:opacity-50"
+                style={{ color: editValue.trim() ? 'var(--green)' : 'var(--text2)' }}
+                onClick={onSave}
+              >
+                <Check size={10} />
+              </button>
               <button type="button" aria-label={t('memory.cancel')} onClick={onCancel} className="p-0.5 rounded" style={{ color: 'var(--text2)' }}><X size={10} /></button>
             </>
           ) : (

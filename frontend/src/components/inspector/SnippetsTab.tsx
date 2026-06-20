@@ -29,18 +29,22 @@ export default function SnippetsTab() {
   const [newLang, setNewLang] = useState('')
   const [newTags, setNewTags] = useState('')
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
+  const canSaveSnippet = newTitle.trim() && newCode.trim()
 
   const filtered = snippets.filter((s) =>
     !search || s.title.includes(search) || s.code.includes(search) || s.tags.some((t) => t.includes(search))
   )
 
   const add = () => {
-    if (!newTitle || !newCode) return
+    if (!canSaveSnippet) return
+    const title = newTitle.trim()
+    const code = newCode.trim()
+
     const snippet: Snippet = {
       id: `snip-${Date.now()}`,
-      title: newTitle,
-      code: newCode,
-      language: newLang || 'plaintext',
+      title,
+      code,
+      language: newLang.trim() || 'plaintext',
       tags: newTags.split(',').map((t) => t.trim()).filter(Boolean),
       createdAt: Date.now(),
     }
@@ -101,7 +105,14 @@ export default function SnippetsTab() {
               aria-label={t('snippets.tagsPlaceholder')}
               className="flex-1 px-2 py-1 rounded text-xs border-none outline-none" style={{ background: 'var(--bg3)', color: 'var(--text)' }} />
             <button type="button" onClick={add}
-              className="px-3 py-1 rounded text-xs font-medium" style={{ background: 'var(--accent)', color: '#fff' }}>{t('snippets.save')}</button>
+              disabled={!canSaveSnippet}
+              aria-label={t('snippets.save')}
+              aria-disabled={!canSaveSnippet}
+              className="px-3 py-1 rounded text-xs font-medium disabled:opacity-50"
+              style={{ background: canSaveSnippet ? 'var(--accent)' : 'var(--bg2)', color: canSaveSnippet ? '#fff' : 'var(--text2)' }}
+            >
+              {t('snippets.save')}
+            </button>
           </div>
         </div>
       )}
