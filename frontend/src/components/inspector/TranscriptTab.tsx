@@ -38,11 +38,17 @@ export default function TranscriptTab() {
         </div>
         <div className="flex items-center gap-1">
           {messages.length > 50 && (
-            <button onClick={() => setShowAll(!showAll)} className="text-xs px-1.5 py-0.5 rounded" style={{ color: 'var(--accent)', fontSize: '10px' }}>
+            <button type="button" onClick={() => setShowAll(!showAll)} className="text-xs px-1.5 py-0.5 rounded" style={{ color: 'var(--accent)', fontSize: '10px' }}>
               {showAll ? t('transcript.recent') : template(t('transcript.all'), { count: String(messages.length) })}
             </button>
           )}
-          <button onClick={copyTranscript} className="p-0.5 rounded" style={{ color: 'var(--text2)' }} title={t('transcript.copyAll')}>
+          <button
+            type="button"
+            aria-label={t('transcript.copyAll')}
+            onClick={copyTranscript}
+            className="p-0.5 rounded"
+            style={{ color: 'var(--text2)' }}
+            title={t('transcript.copyAll')}>
             <Copy size={12} />
           </button>
         </div>
@@ -75,7 +81,7 @@ function TranscriptItem({ msg, idx, isExpanded, onToggle, t }: { msg: ChatMessag
 
   return (
     <div className="rounded-lg mb-1 overflow-hidden text-xs" style={{ background: 'var(--bg3)' }}>
-      <button onClick={onToggle} className="w-full flex items-center gap-1.5 px-2 py-1.5 text-left hover:opacity-80">
+      <button type="button" aria-expanded={isExpanded} onClick={onToggle} className="w-full flex items-center gap-1.5 px-2 py-1.5 text-left hover:opacity-80">
         <span className="font-mono shrink-0" style={{ color: 'var(--text2)', fontSize: '9px', width: 24 }}>#{idx}</span>
         <span style={{ color: roleColor }}>{roleIcon}</span>
         <span className="font-medium truncate" style={{ color: 'var(--text)' }}>{roleLabel}</span>
