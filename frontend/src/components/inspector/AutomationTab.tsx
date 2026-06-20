@@ -96,7 +96,7 @@ export default function AutomationTab() {
         <span className="text-xs font-medium" style={{ color: 'var(--text)' }}>
           <Clock size={12} className="inline mr-1" />{t('automation.title')}
         </span>
-        <button onClick={() => add()} className="flex items-center gap-1 text-xs px-2 py-0.5 rounded"
+        <button type="button" onClick={() => add()} className="flex items-center gap-1 text-xs px-2 py-0.5 rounded"
           style={{ background: 'var(--accent)', color: '#fff' }}>
           <Plus size={10} />{t('automation.new')}
         </button>
@@ -106,7 +106,7 @@ export default function AutomationTab() {
       <div className="mb-2">
         <div className="text-xs mb-1" style={{ color: 'var(--text2)' }}>{t('automation.quickTemplates')}</div>
         {automationPresets.map((p, i) => (
-          <button key={i} onClick={() => add({ name: t(p.nameKey), cron: p.cron, prompt: t(p.promptKey) })}
+          <button type="button" key={i} onClick={() => add({ name: t(p.nameKey), cron: p.cron, prompt: t(p.promptKey) })}
             className="w-full text-left text-xs px-2 py-1 rounded mb-0.5 transition-colors hover:opacity-80"
             style={{ background: 'var(--bg)' }}>
             <Clock size={10} className="inline mr-1" style={{ color: 'var(--accent)' }} />
@@ -123,7 +123,13 @@ export default function AutomationTab() {
       {items.map((a) => (
         <div key={a.id} className="rounded-lg p-2 mb-1.5" style={{ background: 'var(--bg3)' }}>
           <div className="flex items-center gap-2">
-            <div className="flex-1 min-w-0" onClick={() => startEdit(a)} style={{ cursor: 'pointer' }}>
+            <button
+              type="button"
+              aria-expanded={editing === a.id}
+              onClick={() => startEdit(a)}
+              className="flex-1 min-w-0 text-left bg-transparent border-none p-0"
+              style={{ cursor: 'pointer' }}
+            >
               <div className="text-xs font-medium truncate" style={{ color: a.enabled ? 'var(--text)' : 'var(--text2)' }}>
                 {a.name}
               </div>
@@ -131,28 +137,34 @@ export default function AutomationTab() {
                 <span>{cronLabel(a.cron_expr)}</span>
                 {a.run_count > 0 && <span>{template(t('automation.runCount'), { count: String(a.run_count) })}</span>}
               </div>
-            </div>
-            <button onClick={() => toggle(a.id, !a.enabled)} title={a.enabled ? t('automation.disable') : t('automation.enable')}>
+            </button>
+            <button
+              type="button"
+              aria-label={a.enabled ? t('automation.disable') : t('automation.enable')}
+              aria-pressed={a.enabled}
+              onClick={() => toggle(a.id, !a.enabled)}
+              title={a.enabled ? t('automation.disable') : t('automation.enable')}
+            >
               {a.enabled
                 ? <ToggleRight size={16} style={{ color: 'var(--green)' }} />
                 : <ToggleLeft size={16} style={{ color: 'var(--text2)' }} />
               }
             </button>
-            <button onClick={() => remove(a.id)} style={{ color: 'var(--red)' }}>
+            <button type="button" aria-label={t('automation.delete')} onClick={() => remove(a.id)} style={{ color: 'var(--red)' }}>
               <Trash2 size={12} />
             </button>
           </div>
           {editing === a.id && (
             <div className="mt-1.5 space-y-1">
-              <input className="w-full text-xs px-2 py-1 rounded border" style={{ background: 'var(--bg)', color: 'var(--text)', borderColor: 'var(--border)' }}
+              <input aria-label={t('automation.namePlaceholder')} className="w-full text-xs px-2 py-1 rounded border" style={{ background: 'var(--bg)', color: 'var(--text)', borderColor: 'var(--border)' }}
                 value={editName} onChange={(e) => setEditName(e.target.value)} placeholder={t('automation.namePlaceholder')} />
-              <input className="w-full text-xs px-2 py-1 rounded border" style={{ background: 'var(--bg)', color: 'var(--text)', borderColor: 'var(--border)' }}
+              <input aria-label={t('automation.cronPlaceholder')} className="w-full text-xs px-2 py-1 rounded border" style={{ background: 'var(--bg)', color: 'var(--text)', borderColor: 'var(--border)' }}
                 value={editCron} onChange={(e) => setEditCron(e.target.value)} placeholder={t('automation.cronPlaceholder')} />
-              <textarea className="w-full text-xs px-2 py-1 rounded border resize-none" rows={2} style={{ background: 'var(--bg)', color: 'var(--text)', borderColor: 'var(--border)' }}
+              <textarea aria-label={t('automation.promptPlaceholder')} className="w-full text-xs px-2 py-1 rounded border resize-none" rows={2} style={{ background: 'var(--bg)', color: 'var(--text)', borderColor: 'var(--border)' }}
                 value={editPrompt} onChange={(e) => setEditPrompt(e.target.value)} placeholder={t('automation.promptPlaceholder')} />
               <div className="flex gap-1">
-                <button onClick={saveEdit} className="text-xs px-2 py-0.5 rounded" style={{ background: 'var(--accent)', color: '#fff' }}>{t('automation.save')}</button>
-                <button onClick={() => setEditing(null)} className="text-xs px-2 py-0.5 rounded" style={{ color: 'var(--text2)' }}>{t('automation.cancel')}</button>
+                <button type="button" onClick={saveEdit} className="text-xs px-2 py-0.5 rounded" style={{ background: 'var(--accent)', color: '#fff' }}>{t('automation.save')}</button>
+                <button type="button" onClick={() => setEditing(null)} className="text-xs px-2 py-0.5 rounded" style={{ color: 'var(--text2)' }}>{t('automation.cancel')}</button>
               </div>
             </div>
           )}

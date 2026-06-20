@@ -1121,6 +1121,7 @@
   "automation.disable": "禁用",
   "automation.save": "保存",
   "automation.cancel": "取消",
+  "automation.delete": "删除自动化",
   "automation.defaultName": "新自动化",
   "automation.defaultPrompt": "执行每日任务",
   "automation.namePlaceholder": "名称",

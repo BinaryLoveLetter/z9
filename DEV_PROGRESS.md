@@ -2,6 +2,25 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-20 - Automation 控件语义补强
+
+#### Completed
+- `frontend/src/components/inspector/AutomationTab.tsx` 将自动化条目编辑入口从可点击 `div` 改为真正的 `button`，让键盘也可触发编辑。
+- Automation 新建、模板、启停、删除、保存和取消按钮补充显式 `type="button"`。
+- 自动化编辑入口补充 `aria-expanded`，启停按钮补充 `aria-label` 与 `aria-pressed`，删除图标按钮补充 `aria-label`。
+- 自动化编辑表单输入框补充可访问名称，并在中英文 i18n 中增加 `automation.delete` 文案。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护 Automation 控件语义和新增文案不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm test -- src/components/inspector/AutomationTab.test.ts` 通过，1 个测试文件、3 个测试通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端 Automation 控件语义属性、i18n 文案、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-20 - Commands 控件语义补强
 
 #### Completed

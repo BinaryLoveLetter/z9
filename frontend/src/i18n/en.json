@@ -1121,6 +1121,7 @@
   "automation.disable": "Disable",
   "automation.save": "Save",
   "automation.cancel": "Cancel",
+  "automation.delete": "Delete automation",
   "automation.defaultName": "New automation",
   "automation.defaultPrompt": "Run the daily task",
   "automation.namePlaceholder": "Name",
