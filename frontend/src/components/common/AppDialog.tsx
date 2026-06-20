@@ -74,13 +74,16 @@ export default function AppDialogContainer() {
           style={{ background: 'rgba(0,0,0,0.5)' }}
           onClick={() => d.type !== 'prompt' && dismiss(d.id, false)}>
           <div className="w-[400px] max-w-[90vw] rounded-xl overflow-hidden shadow-2xl"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={`dialog-title-${d.id}`}
             style={{ background: 'var(--bg2)', border: '1px solid var(--border)' }}
             onClick={(e) => e.stopPropagation()}>
             {/* Header */}
             <div className="flex items-center gap-2 px-4 py-3 border-b" style={{ borderColor: 'var(--border)' }}>
               {d.danger && <AlertTriangle size={16} style={{ color: 'var(--red)' }} />}
-              <span className="text-sm font-medium flex-1" style={{ color: 'var(--text)' }}>{d.title}</span>
-              <button onClick={() => dismiss(d.id, false)} className="p-0.5 rounded" style={{ color: 'var(--text2)' }}>
+              <span id={`dialog-title-${d.id}`} className="text-sm font-medium flex-1" style={{ color: 'var(--text)' }}>{d.title}</span>
+              <button type="button" aria-label={d.cancelLabel || t('dialog.cancel')} onClick={() => dismiss(d.id, false)} className="p-0.5 rounded" style={{ color: 'var(--text2)' }}>
                 <X size={14} />
               </button>
             </div>
@@ -93,6 +96,7 @@ export default function AppDialogContainer() {
                   autoFocus
                   defaultValue={d.defaultValue || ''}
                   placeholder={d.placeholder}
+                  aria-label={d.placeholder || d.title}
                   className="w-full mt-3 px-3 py-1.5 rounded text-sm border-none outline-none"
                   style={{ background: 'var(--bg3)', color: 'var(--text)' }}
                   id={`dialog-input-${d.id}`}
@@ -109,6 +113,7 @@ export default function AppDialogContainer() {
             <div className="flex items-center justify-end gap-2 px-4 py-3 border-t" style={{ borderColor: 'var(--border)' }}>
               {d.type !== 'alert' && (
                 <button
+                  type="button"
                   onClick={() => dismiss(d.id, false)}
                   className="px-4 py-1.5 rounded text-xs transition-colors"
                   style={{ background: 'var(--bg3)', color: 'var(--text2)' }}>
@@ -117,6 +122,7 @@ export default function AppDialogContainer() {
               )}
               {d.thirdLabel && (
                 <button
+                  type="button"
                   onClick={() => dismiss(d.id, 'third')}
                   className="px-4 py-1.5 rounded text-xs font-medium transition-colors"
                   style={{ background: 'var(--orange)', color: '#fff' }}>
@@ -125,6 +131,7 @@ export default function AppDialogContainer() {
               )}
               {d.type === 'prompt' ? (
                 <button
+                  type="button"
                   onClick={() => {
                     const input = document.getElementById(`dialog-input-${d.id}`) as HTMLInputElement
                     dismiss(d.id, input?.value || '')
@@ -136,6 +143,7 @@ export default function AppDialogContainer() {
                 </button>
               ) : (
                 <button
+                  type="button"
                   onClick={() => dismiss(d.id, true)}
                   className="flex items-center gap-1 px-4 py-1.5 rounded text-xs font-medium transition-colors"
                   style={{ background: d.danger ? 'var(--red)' : 'var(--accent)', color: '#fff' }}>
