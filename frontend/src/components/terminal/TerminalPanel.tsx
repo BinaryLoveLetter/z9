@@ -127,21 +127,28 @@ export default function TerminalPanel() {
 
   return (
     <div className="fixed bottom-0 left-0 right-0 z-40 flex flex-col animate-slide-up"
+      role="region"
+      aria-label={t('terminal.title')}
       style={{ height: '300px', background: '#0d1117', borderTop: '1px solid var(--border)' }}>
       <div className="flex items-center justify-between px-3 py-1.5 text-xs shrink-0"
         style={{ background: 'var(--bg2)', color: 'var(--text2)', borderBottom: '1px solid var(--border)' }}>
         <div className="flex items-center gap-2">
-          <span className="w-1.5 h-1.5 rounded-full" style={{ background: connected ? 'var(--green)' : 'var(--red)' }} />
+          <span
+            className="w-1.5 h-1.5 rounded-full"
+            role="status"
+            aria-label={connected ? t('terminal.connected') : t('terminal.disconnected')}
+            style={{ background: connected ? 'var(--green)' : 'var(--red)' }}
+          />
           <span style={{ color: 'var(--text)' }}>{t('terminal.title')}</span>
           {!connected && (
-            <button onClick={connect} className="flex items-center gap-1 px-2 py-0.5 rounded text-xs transition-colors"
+            <button type="button" aria-label={t('terminal.reconnect')} onClick={connect} className="flex items-center gap-1 px-2 py-0.5 rounded text-xs transition-colors"
               style={{ background: 'var(--accent)', color: '#fff' }}>
               <RefreshCw size={10} />
               {t('terminal.reconnect')}
             </button>
           )}
         </div>
-        <button onClick={toggleTerminal} className="p-0.5 rounded transition-colors hover:opacity-80">
+        <button type="button" aria-label={t('terminal.close')} title={t('terminal.close')} onClick={toggleTerminal} className="p-0.5 rounded transition-colors hover:opacity-80">
           <X size={14} />
         </button>
       </div>

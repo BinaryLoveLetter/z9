@@ -369,6 +369,7 @@
   "terminal.connected": "Connected",
   "terminal.disconnected": "Disconnected",
   "terminal.reconnect": "Reconnect",
+  "terminal.close": "Close terminal",
   "terminal.disconnectedAutoReconnect": "Disconnected. Reconnecting in 3s...",
   "terminal.connectionErrorAutoReconnect": "Connection error. Reconnecting in 5s...",
   "terminal.failedToConnect": "Failed to connect terminal",
