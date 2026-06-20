@@ -64,6 +64,8 @@ export default function Inspector() {
   return (
     <aside
       className={`${isMobile ? `mobile-panel right ${mobileInspectorOpen ? 'open' : ''}` : ''} border-l flex flex-col shrink-0 overflow-hidden transition-all duration-200`}
+      role="complementary"
+      aria-label={t('header.inspector')}
       style={{
         background: 'var(--bg2)',
         borderColor: 'var(--border)',
@@ -72,7 +74,7 @@ export default function Inspector() {
       }}>
       {collapsed ? (
         <div className="flex flex-col items-center pt-2 flex-1">
-          <button onClick={toggleInspector} className="p-1 rounded transition-colors"
+          <button type="button" aria-label={t('help.toggleInspector')} title={t('help.toggleInspector')} onClick={toggleInspector} className="p-1 rounded transition-colors"
             style={{ color: 'var(--text2)' }}>
             <ChevronLeft size={16} />
           </button>
@@ -80,9 +82,14 @@ export default function Inspector() {
       ) : (
         <>
           <div className="flex items-center border-b overflow-x-auto shrink-0"
+            role="tablist"
+            aria-label={t('header.inspector')}
             style={{ borderColor: 'var(--border)' }}>
             {tabs.map(({ id, icon: Icon, label }) => (
               <button
+                type="button"
+                role="tab"
+                aria-selected={activeTab === id}
                 key={id}
                 onClick={() => setActiveTab(id)}
                 className="flex items-center gap-1 px-2.5 py-2 text-xs whitespace-nowrap transition-colors border-b-2 shrink-0"
@@ -95,7 +102,7 @@ export default function Inspector() {
                 {label}
               </button>
             ))}
-            <button onClick={() => isMobile ? setMobileInspectorOpen(false) : toggleInspector()} className="ml-auto px-2 py-2 shrink-0"
+            <button type="button" aria-label={t('help.toggleInspector')} title={t('help.toggleInspector')} onClick={() => isMobile ? setMobileInspectorOpen(false) : toggleInspector()} className="ml-auto px-2 py-2 shrink-0"
               style={{ color: 'var(--text2)' }}>
               <ChevronRight size={14} />
             </button>
