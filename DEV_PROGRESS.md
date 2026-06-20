@@ -22,6 +22,22 @@
 #### Secret handling
 - 本轮只处理前端 GitTab 控件语义、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
 
+### 2026-06-20 - Settings 面板语义补强
+
+#### Completed
+- `frontend/src/components/settings/SettingsPanel.tsx` 为设置弹窗添加 `role="dialog"`、`aria-modal="true"` 与标题关联 `aria-labelledby`，增强弹层语义。
+- 为设置页关闭/登出/完成按钮补充 `aria-label`，语言与主题切换按钮补充 `aria-pressed`，并将全部交互按钮显式加上 `type="button"`，避免按钮默认行为歧义。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护设置弹窗语义与按钮语义不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端设置面板语义属性、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-20 - PR 自动化标签语义补强
 
 #### Completed
