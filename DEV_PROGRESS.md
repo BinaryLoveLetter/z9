@@ -2,6 +2,28 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-20 - 左侧会话行操作命中区
+
+#### Completed
+- `frontend/src/components/layout/LeftTree.tsx` 将会话行归档和删除按钮的命中区从 `min-h-7/min-w-7` 提升到 `min-h-8/min-w-8`，满足不小于 32px 的设计目标。
+- 归档筛选按钮补充 `type="button"`，避免表单语义默认值干扰。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护会话行操作只在 hover/focus 显示且保持 32px 命中区。
+
+#### Verification
+- `npm test -- LeftTree.test.ts` 通过。
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `npm test` 通过，29 个测试文件、357 个测试通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm run smoke:ui` 通过。
+- `npm run build:embed` 通过，嵌入资源无额外 Git diff。
+- `npm run smoke:left-tree` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端左侧会话行操作按钮、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-20 - 状态栏动态数字稳定化
 
 #### Completed

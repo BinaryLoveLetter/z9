@@ -214,6 +214,7 @@ function LeftTree({ compact = false }: { compact?: boolean }) {
       <div className="flex-1 overflow-y-auto px-2 py-2 space-y-1">
         {archivedCount > 0 && (
           <button
+            type="button"
             onClick={() => setShowArchived(!showArchived)}
             className="w-full flex items-center gap-1.5 px-2 py-1 rounded text-xs transition-colors hover:bg-[var(--bg3)]"
             style={{ color: showArchived ? 'var(--accent)' : 'var(--text2)' }}
@@ -261,10 +262,10 @@ function LeftTree({ compact = false }: { compact?: boolean }) {
                     )}
                   </button>
                   <span className="ml-1 flex items-center gap-0.5 pr-1 text-xs opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100" style={{ fontSize: '9px' }}>
-                    <button type="button" className="ui-icon-button ui-focus-ring !min-h-7 !min-w-7" aria-label={archivedIds.includes(s.id) ? t('sidebar.unarchive') : t('sidebar.archive')} title={archivedIds.includes(s.id) ? t('sidebar.unarchive') : t('sidebar.archive')} onClick={(e) => { e.stopPropagation(); toggleArchive(s.id) }} style={{ color: archivedIds.includes(s.id) ? 'var(--green)' : 'var(--text2)' }}>
+                    <button type="button" className="ui-icon-button ui-focus-ring !min-h-8 !min-w-8" aria-label={archivedIds.includes(s.id) ? t('sidebar.unarchive') : t('sidebar.archive')} title={archivedIds.includes(s.id) ? t('sidebar.unarchive') : t('sidebar.archive')} onClick={(e) => { e.stopPropagation(); toggleArchive(s.id) }} style={{ color: archivedIds.includes(s.id) ? 'var(--green)' : 'var(--text2)' }}>
                       {archivedIds.includes(s.id) ? <Undo size={10} /> : <Archive size={10} />}
                     </button>
-                    <button type="button" className="ui-icon-button ui-focus-ring !min-h-7 !min-w-7" aria-label={t('sidebar.deleteTitle')} title={t('sidebar.deleteTitle')} onClick={async (e) => { e.stopPropagation(); if (!(await appConfirm(`${t('sidebar.deleteTitle')} "${s.title || t('sidebar.untitled')}"?`, t('sidebar.deleteTitle')))) return; try { await api.delete('/session?id=' + s.id); setSessions(sessions.filter((x) => x.id !== s.id)); if (s.id === currentSessionId) useChatStore.getState().clearMessages() } catch (err) { console.warn('[LeftTree] 删除会话失败', err) } }} style={{ color: 'var(--red)' }}>
+                    <button type="button" className="ui-icon-button ui-focus-ring !min-h-8 !min-w-8" aria-label={t('sidebar.deleteTitle')} title={t('sidebar.deleteTitle')} onClick={async (e) => { e.stopPropagation(); if (!(await appConfirm(`${t('sidebar.deleteTitle')} "${s.title || t('sidebar.untitled')}"?`, t('sidebar.deleteTitle')))) return; try { await api.delete('/session?id=' + s.id); setSessions(sessions.filter((x) => x.id !== s.id)); if (s.id === currentSessionId) useChatStore.getState().clearMessages() } catch (err) { console.warn('[LeftTree] 删除会话失败', err) } }} style={{ color: 'var(--red)' }}>
                       <Trash2 size={10} />
                     </button>
                   </span>

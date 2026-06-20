@@ -118,6 +118,8 @@ async function main() {
   assertIncludes(runtime, 'shouldRunForegroundRefresh()', 'runtime polling skips hidden pages')
   assertIncludes(leftTree, 'const archivedSet = useMemo(', 'left tree memoizes archived id lookup')
   assertIncludes(leftTree, 'const groupedSessions = useMemo(', 'left tree memoizes session grouping')
+  assertIncludes(leftTree, 'group-hover:opacity-100 group-focus-within:opacity-100', 'left tree row actions appear on hover and focus')
+  assertIncludes(leftTree, 'ui-icon-button ui-focus-ring !min-h-8 !min-w-8', 'left tree row actions keep at least 32px hit areas')
   assertIncludes(leftTree, 'export default memo(LeftTree)', 'left tree skips unchanged parent rerenders')
   assertIncludes(header, 'const selectedModel = useSessionStore(', 'header model selector uses a narrow selected model subscription')
   assertIncludes(header, 's.sessions.find((session) => session.id === s.currentSessionId)?.modelId', 'header model selector derives only the current session model')
