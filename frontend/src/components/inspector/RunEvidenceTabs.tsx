@@ -56,7 +56,7 @@ export const RunEvidenceTabs = memo(function RunEvidenceTabs({ timeline, files, 
     <div className="space-y-1.5">
       <div className="flex items-center justify-between gap-2">
         <span style={{ color: 'var(--text)' }}>{t('events.evidenceDetails')}</span>
-        <div className="flex gap-1 rounded p-0.5" style={{ background: 'var(--bg)' }}>
+        <div role="tablist" aria-label={t('events.evidenceDetails')} className="flex gap-1 rounded p-0.5" style={{ background: 'var(--bg)' }}>
           {evidenceTabs.map((tab) => (
             <EvidenceTabButton
               key={tab.id}
@@ -111,6 +111,8 @@ const EvidenceTabButton = memo(function EvidenceTabButton({ id, label, active, o
   return (
     <button
       type="button"
+      role="tab"
+      aria-selected={active}
       onClick={() => onSelect(id)}
       className="rounded px-1.5 py-0.5 transition-opacity hover:opacity-80"
       style={{
