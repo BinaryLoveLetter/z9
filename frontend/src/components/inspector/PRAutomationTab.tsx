@@ -64,17 +64,19 @@ export default function PRAutomationTab() {
   return (
     <div className="flex flex-col h-full">
       {/* Header */}
-      <div className="flex items-center justify-between px-2 pt-2 pb-1">
-        <div className="flex items-center gap-1.5 text-xs font-medium" style={{ color: 'var(--text)' }}>
-          <Bot size={13} style={{ color: 'var(--accent)' }} />
-          {t('prAutomation.title', 'PR Automation')}
-        </div>
-        <button
-          onClick={loadRuns}
-          disabled={loading}
-          className="p-0.5 rounded transition-colors"
-          style={{ color: 'var(--text2)' }}
-          title={t('prAutomation.refresh', 'Refresh')}
+        <div className="flex items-center justify-between px-2 pt-2 pb-1">
+          <div className="flex items-center gap-1.5 text-xs font-medium" style={{ color: 'var(--text)' }}>
+            <Bot size={13} style={{ color: 'var(--accent)' }} />
+            {t('prAutomation.title', 'PR Automation')}
+          </div>
+          <button
+            type="button"
+            aria-label={t('prAutomation.refresh', 'Refresh')}
+            onClick={loadRuns}
+            disabled={loading}
+            className="p-0.5 rounded transition-colors"
+            style={{ color: 'var(--text2)' }}
+            title={t('prAutomation.refresh', 'Refresh')}
         >
           <RefreshCw size={12} className={loading ? 'animate-spin' : ''} />
         </button>
@@ -99,6 +101,9 @@ export default function PRAutomationTab() {
             </div>
           </div>
           <button
+            type="button"
+            aria-pressed={prAutomationEnabled}
+            aria-label={t('prAutomation.autoPR', 'Auto Create PR')}
             onClick={() => toggleSetting('prAutomationEnabled')}
             className="relative w-10 h-5 rounded-full transition-colors"
             style={{ background: prAutomationEnabled ? 'var(--accent)' : 'var(--bg)' }}

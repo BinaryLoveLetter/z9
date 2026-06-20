@@ -22,6 +22,24 @@
 #### Secret handling
 - 本轮只处理前端 GitTab 控件语义、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
 
+### 2026-06-20 - PR 自动化标签语义补强
+
+#### Completed
+- `frontend/src/components/inspector/PRAutomationTab.tsx` 为刷新与开关按钮补充 `type="button"`，并增加 `aria-label` 与 `aria-pressed`，避免按钮语义歧义。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，覆盖 PR 自动化标签语义不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm test` 通过，29 个测试文件、362 个测试通过。
+- `npm run build:embed` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端 PR 自动化标签语义、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-20 - Agent Review Modal 控件语义补强
 
 #### Completed
