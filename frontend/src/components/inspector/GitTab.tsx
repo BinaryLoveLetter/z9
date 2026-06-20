@@ -339,6 +339,7 @@ export default function GitTab() {
                     value={commitMessage}
                     onChange={(e) => setCommitMessage(e.target.value)}
                     placeholder={t('git.commitPlaceholder', 'Commit message...')}
+                    aria-label={t('git.commitPlaceholder', 'Commit message...')}
                     className="flex-1 px-2 py-1.5 rounded text-xs"
                     style={{ background: 'var(--bg)', color: 'var(--text)', border: '1px solid var(--border)' }}
                     onKeyDown={(e) => e.key === 'Enter' && handleCommit()}
@@ -413,6 +414,7 @@ export default function GitTab() {
                     value={newBranchName}
                     onChange={(e) => setNewBranchName(e.target.value)}
                     placeholder={t('git.branchName', 'Branch name...')}
+                    aria-label={t('git.branchName', 'Branch name...')}
                     className="flex-1 px-2 py-1.5 rounded text-xs"
                     style={{ background: 'var(--bg)', color: 'var(--text)', border: '1px solid var(--border)' }}
                     onKeyDown={(e) => e.key === 'Enter' && handleCreateBranch()}

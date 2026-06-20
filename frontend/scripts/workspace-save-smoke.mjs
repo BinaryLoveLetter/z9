@@ -344,6 +344,8 @@ async function main() {
   assertIncludes(gitTab, 'aria-modal="true"', 'git tab PR modal exposes modal semantics')
   assertIncludes(gitTab, 'aria-labelledby="git-pr-title"', 'git tab PR modal is labelled by title')
   assertIncludes(gitTab, 'type="button"', 'git tab controls keep stable button semantics')
+  assertIncludes(gitTab, "aria-label={t('git.commitPlaceholder', 'Commit message...')}", 'git quick commit input has an accessible name')
+  assertIncludes(gitTab, "aria-label={t('git.branchName', 'Branch name...')}", 'git new branch input has an accessible name')
   assertIncludes(prAutomationTab, 'type="button"', 'PR automation buttons keep stable button semantics')
   assertIncludes(prAutomationTab, 'aria-pressed={prAutomationEnabled}', 'PR automation toggle button exposes pressed state')
   assertIncludes(prAutomationTab, "aria-label={t('prAutomation.refresh', 'Refresh')}", 'PR automation refresh button has an accessible name')

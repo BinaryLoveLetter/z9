@@ -53,6 +53,20 @@
 #### Secret handling
 - 本轮只处理前端登录页可访问性语义与 smoke 断言；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
 
+### 2026-06-20 - GitTab 输入框可访问性补强
+
+#### Completed
+- `frontend/src/components/inspector/GitTab.tsx` 为快速提交和新建分支输入框补充 `aria-label`，避免纯 placeholder 场景下的无障碍可读性缺失。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，确保上述输入框可访问性语义不回退。
+
+#### Verification
+- `cd frontend; npm run smoke:workspace-save` 通过。
+- `cd frontend; npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\pre-commit-local.ps1 -PlanOnly` 通过。
+
+#### Secret handling
+- 本轮只处理前端 GitTab 表单语义与 smoke 断言；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-20 - PR 自动化标签语义补强
 
 #### Completed
