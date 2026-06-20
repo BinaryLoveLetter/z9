@@ -2,6 +2,29 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-20 - 编辑器标签栏语义补强
+
+#### Completed
+- `frontend/src/components/editor/TabBar.tsx` 为编辑器标签容器补充 `role="tablist"` 和可访问标签，复用现有 `context.files` 文案。
+- 标签激活控件补充 `type="button"`、`role="tab"`、`aria-selected` 和完整文件名 `title`，让当前标签和截断文件名更清楚。
+- 关闭控件由按钮内部的可点击 `span` 调整为独立 `button`，补充可访问名称和焦点样式，避免键盘无法直接聚焦关闭入口。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护标签栏语义和关闭按钮可访问名称不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm test -- workspaceStore.test.ts RightContext.test.ts` 通过，2 个测试文件、22 个测试通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm test` 通过，29 个测试文件、362 个测试通过。
+- `npm run smoke:daily-workflow` 通过。
+- `npm run smoke:ui` 通过。
+- `npm run build:embed` 通过，嵌入资源已同步。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端编辑器标签栏语义属性、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-20 - 工作区文件浏览语义补强
 
 #### Completed

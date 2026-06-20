@@ -30,16 +30,17 @@ const TabButton = memo(function TabButton({
   saved,
 }: TabButtonProps) {
   const handleActivate = useCallback(() => onActivate(filename), [filename, onActivate])
-  const handleClose = useCallback(async (event: MouseEvent<HTMLSpanElement>) => {
+  const handleClose = useCallback(async (event: MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation()
     if (!saved && !(await appConfirm(template(closeUnsavedConfirm, { filename }), closeFileTitle))) return
     onClose(filename)
   }, [closeFileTitle, closeUnsavedConfirm, filename, onClose, saved])
+  const closeLabel = `${saved ? closeFileTitle : closeUnsavedTitle}: ${filename}`
 
   return (
-    <button
-      onClick={handleActivate}
-      className="flex items-center gap-1.5 px-3 py-1.5 text-xs border-r whitespace-nowrap transition-colors shrink-0 max-w-[180px]"
+    <div
+      role="presentation"
+      className="flex items-center border-r whitespace-nowrap transition-colors shrink-0 max-w-[180px]"
       style={{
         background: active ? 'var(--bg)' : 'transparent',
         color: active ? 'var(--text)' : 'var(--text2)',
@@ -47,18 +48,31 @@ const TabButton = memo(function TabButton({
         borderBottom: active ? '2px solid var(--accent)' : '2px solid transparent',
       }}
     >
-      {!saved && (
-        <Circle size={8} fill="var(--text2)" color="var(--text2)" />
-      )}
-      <span className="truncate">{filename}</span>
-      <span
-        className="ml-1 rounded p-0.5 hover:opacity-80"
+      <button
+        type="button"
+        role="tab"
+        aria-selected={active}
+        title={filename}
+        onClick={handleActivate}
+        className="ui-focus-ring flex min-w-0 flex-1 items-center gap-1.5 px-3 py-1.5 text-xs"
+        style={{ color: 'inherit' }}
+      >
+        {!saved && (
+          <Circle size={8} fill="var(--text2)" color="var(--text2)" />
+        )}
+        <span className="truncate">{filename}</span>
+      </button>
+      <button
+        type="button"
+        aria-label={closeLabel}
+        className="ui-focus-ring mr-1 rounded p-0.5 hover:opacity-80"
         title={saved ? closeTitle : closeUnsavedTitle}
         onClick={handleClose}
+        style={{ color: 'inherit' }}
       >
         <X size={10} />
-      </span>
-    </button>
+      </button>
+    </div>
   )
 })
 
@@ -80,7 +94,7 @@ function TabBar() {
   if (tabs.length === 0) return null
 
   return (
-    <div className="flex items-center border-b overflow-x-auto shrink-0" style={{ background: 'var(--bg2)', borderColor: 'var(--border)' }}>
+    <div className="flex items-center border-b overflow-x-auto shrink-0" role="tablist" aria-label={t('context.files')} style={{ background: 'var(--bg2)', borderColor: 'var(--border)' }}>
       {tabs.map(({ filename, saved }) => (
         <TabButton
           key={filename}
