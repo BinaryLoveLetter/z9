@@ -42,6 +42,7 @@ const onboardingPath = resolve('src/components/chat/OnboardingWizard.tsx')
 const taskLauncherPath = resolve('src/components/chat/TaskLauncher.tsx')
 const contextQuickInsertPath = resolve('src/components/chat/ContextQuickInsert.tsx')
 const contextHintsPath = resolve('src/components/chat/ContextHints.tsx')
+const permissionModeIndicatorPath = resolve('src/components/chat/PermissionModeIndicator.tsx')
 
 async function main() {
   const source = await readFile(sourcePath, 'utf8')
@@ -85,6 +86,7 @@ async function main() {
   const taskLauncher = await readFile(taskLauncherPath, 'utf8')
   const contextQuickInsert = await readFile(contextQuickInsertPath, 'utf8')
   const contextHints = await readFile(contextHintsPath, 'utf8')
+  const permissionModeIndicator = await readFile(permissionModeIndicatorPath, 'utf8')
   assertIncludes(source, 'lines?: string[]', 'WorkspaceFileResponse exposes lines fallback')
   assertIncludes(
     source,
@@ -242,13 +244,18 @@ async function main() {
   assertIncludes(taskLauncher, 'aria-controls={morePanelId}', 'task launcher more button is associated with its panel')
   assertIncludes(contextQuickInsert, 'useChatStore.getState().input', 'context quick insert reads input only when clicked')
   assertIncludes(contextQuickInsert, 'const QuickInsertButton = memo(', 'context quick insert buttons keep a memo boundary')
+  assertIncludes(contextQuickInsert, 'px-3 py-0.5 sm:flex', 'context quick insert keeps the bottom controls compact')
+  assertIncludes(contextQuickInsert, 'flex min-h-6 shrink-0', 'context quick insert buttons use compact hit areas')
   assertIncludes(contextHints, 'export default memo(ContextHints)', 'context hints skip parent-only rerenders')
+  assertIncludes(contextHints, 'px-3 py-0.5 sm:flex', 'context hints keep the bottom controls compact')
+  assertIncludes(contextHints, 'flex min-h-6 shrink-0', 'context hint buttons use compact hit areas')
   assertIncludes(contextHints, 'const hints = useMemo(', 'context hints memoize derived hints')
   assertIncludes(contextHints, 'const visibleHints = useMemo(', 'context hints memoize visible hint slice')
   assertIncludes(contextHints, 'const tabStats = tabs.reduce(', 'context hints derive tab stats in one pass')
   assertIncludes(contextHints, 'diagnostics.reduce(', 'context hints count diagnostics in one pass')
   assertIncludes(contextHints, 'const handleSelect = useCallback(', 'context hint buttons memoize select handler')
   assertIncludes(contextHints, 'const ContextHintButton = memo(', 'context hint buttons skip unchanged hints')
+  assertIncludes(permissionModeIndicator, 'px-3 py-0.5 text-xs sm:flex', 'permission mode indicator keeps the bottom controls compact')
   console.log('smoke:workspace-save:ok')
 }
 
