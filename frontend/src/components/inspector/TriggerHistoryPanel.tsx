@@ -156,6 +156,8 @@ export const TriggerHistoryPanel = memo(function TriggerHistoryPanel({ history, 
                 {trigger.id && (
                   <button
                     type="button"
+                    aria-busy={previewingId === trigger.id}
+                    aria-expanded={preview?.task?.id === trigger.id}
                     onClick={() => void previewTrigger(trigger.id || '')}
                     disabled={Boolean(previewingId)}
                     className="shrink-0 rounded px-1.5 py-0.5 transition-opacity disabled:opacity-50 hover:opacity-80"
@@ -235,6 +237,7 @@ const TriggerPreviewBlock = memo(function TriggerPreviewBlock({ preview, t, star
       <div className="flex justify-end">
         <button
           type="button"
+          aria-busy={starting}
           onClick={onStart}
           disabled={starting}
           className="rounded px-2 py-1 transition-opacity disabled:opacity-50 hover:opacity-80"
