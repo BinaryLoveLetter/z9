@@ -38,6 +38,8 @@ function Header() {
       <div className="flex items-center gap-3">
         {isMobile && (
           <button
+            type="button"
+            aria-label={t('sidebar.sessions')}
             onClick={() => setMobileSidebarOpen(true)}
             className="p-1 rounded transition-colors"
             style={{ color: 'var(--text2)' }}
@@ -56,6 +58,8 @@ function Header() {
         <span className="text-sm font-bold tracking-wide" style={{ color: 'var(--accent)' }}>Alaric</span>
         {!isMobile && (
           <button
+            type="button"
+            aria-label={t('cmd.placeholder')}
             className="flex h-7 items-center gap-1.5 rounded px-2 text-xs transition-colors hover:bg-[var(--bg)]"
             style={{ background: 'var(--bg3)', color: 'var(--text2)' }}
             onClick={() => document.dispatchEvent(new CustomEvent('alaric-open-command-center'))}
@@ -68,6 +72,9 @@ function Header() {
         {!isMobile && (
           <div className="flex items-center gap-0.5 rounded-md px-1 py-0.5 opacity-70 transition-opacity hover:opacity-100" style={{ background: 'transparent', border: '1px solid transparent' }}>
             <button
+              type="button"
+              aria-label={workbenchEnabled ? t('header.closeWorkbench') : t('header.openWorkbench')}
+              aria-pressed={workbenchEnabled}
               onClick={toggleWorkbench}
               className="ui-icon-button ui-focus-ring !min-h-7 !min-w-7"
               style={{ color: workbenchEnabled ? 'var(--accent)' : 'var(--text2)' }}
@@ -78,6 +85,9 @@ function Header() {
             {workbenchEnabled && (
               <>
                 <button
+                  type="button"
+                  aria-label={leftPanelVisible ? t('header.hideLeftPanel') : t('header.showLeftPanel')}
+                  aria-pressed={leftPanelVisible}
                   onClick={toggleLeftPanel}
                   className="ui-icon-button ui-focus-ring !min-h-7 !min-w-7"
                   style={{ color: leftPanelVisible ? 'var(--accent)' : 'var(--text2)' }}
@@ -86,6 +96,9 @@ function Header() {
                   <PanelLeft size={14} />
                 </button>
                 <button
+                  type="button"
+                  aria-label={rightPanelVisible ? t('header.hideRightPanel') : t('header.showRightPanel')}
+                  aria-pressed={rightPanelVisible}
                   onClick={toggleRightPanel}
                   className="ui-icon-button ui-focus-ring !min-h-7 !min-w-7"
                   style={{ color: rightPanelVisible ? 'var(--accent)' : 'var(--text2)' }}
@@ -103,6 +116,8 @@ function Header() {
         {!isMobile && <ModelSelector />}
         {isMobile && (
           <button
+            type="button"
+            aria-label={t('header.inspector')}
             onClick={() => setMobileInspectorOpen(true)}
             className="ui-icon-button ui-focus-ring !min-h-8 !min-w-8"
             style={{ color: 'var(--text2)' }}
@@ -111,18 +126,20 @@ function Header() {
             <PanelRight size={18} />
           </button>
         )}
-        <button onClick={() => setSettingsOpen(true)} className="ui-icon-button ui-focus-ring !min-h-8 !min-w-8"
+        <button type="button" aria-label={t('header.settings')} onClick={() => setSettingsOpen(true)} className="ui-icon-button ui-focus-ring !min-h-8 !min-w-8"
           style={{ color: 'var(--text2)' }} title={t('header.settings')}>
           <Settings size={14} />
         </button>
         {!isMobile && (
           <>
-            <button onClick={toggleZenMode} className="ui-icon-button ui-focus-ring !min-h-8 !min-w-8"
+            <button type="button" aria-label={zenMode ? t('header.exitZen') : t('header.enterZen')} aria-pressed={zenMode} onClick={toggleZenMode} className="ui-icon-button ui-focus-ring !min-h-8 !min-w-8"
               style={{ color: zenMode ? 'var(--accent)' : 'var(--text2)' }}
               title={`${zenMode ? t('header.exitZen') : t('header.enterZen')} (${formatShortcut(shortcuts.toggleZen)})`}>
               {zenMode ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
             </button>
             <button
+              type="button"
+              aria-label={t('header.theme')}
               onClick={toggleTheme}
               className="ui-icon-button ui-focus-ring !min-h-8 !min-w-8"
               style={{ color: 'var(--text2)' }}
@@ -174,6 +191,9 @@ const ModelSelector = memo(function ModelSelector() {
   return (
     <div ref={ref} className="relative">
       <button
+        type="button"
+        aria-expanded={open}
+        aria-haspopup="menu"
         onClick={() => setOpen((value) => !value)}
         className="flex items-center gap-1 text-xs px-2 py-0.5 rounded-full transition-colors hover:opacity-80"
         style={{ background: 'var(--bg3)', color: 'var(--text2)' }}
@@ -184,9 +204,13 @@ const ModelSelector = memo(function ModelSelector() {
       </button>
       {open && (
         <div className="absolute top-full right-0 mt-1 rounded-lg shadow-lg z-50 py-1 min-w-[180px]"
+          role="menu"
           style={{ background: 'var(--bg2)', border: '1px solid var(--border)' }}>
           {MODEL_PRESETS.map((model) => (
             <button
+              type="button"
+              role="menuitemradio"
+              aria-checked={model.id === selectedModel}
               key={model.id}
               onClick={() => select(model.id)}
               className="w-full text-left px-3 py-1.5 text-xs transition-colors hover:bg-[var(--bg3)]"

@@ -2,6 +2,30 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-20 - 顶部工具栏按钮语义补强
+
+#### Completed
+- `frontend/src/components/layout/Header.tsx` 为顶部工具栏按钮补充显式 `type="button"`，避免默认 submit 语义影响后续复用。
+- 移动侧栏、命令中心、检查器、设置、主题等图标按钮补充可访问名称，减少只依赖 `title` 的情况。
+- 工作台、左右面板和 Zen mode 切换按钮补充 `aria-pressed`，让当前开关状态更明确。
+- 模型选择器补充 `aria-expanded`、`aria-haspopup="menu"`、菜单角色和选项 `aria-checked`，让当前模型选择状态更清楚。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护顶部工具栏按钮和模型菜单语义不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm test -- workspaceStore.test.ts RightContext.test.ts` 通过，2 个测试文件、22 个测试通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm test` 通过，29 个测试文件、362 个测试通过。
+- `npm run smoke:daily-workflow` 通过。
+- `npm run smoke:ui` 通过。
+- `npm run build:embed` 通过，嵌入资源已同步。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端顶部工具栏语义属性、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-20 - 编辑器标签栏语义补强
 
 #### Completed
