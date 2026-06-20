@@ -176,6 +176,7 @@ const TaskLauncherCompactButton = memo(function TaskLauncherCompactButton({
 }) {
   return (
     <button
+      type="button"
       onClick={() => onSelect({ labelKey, label, prompt })}
       className="ui-focus-ring flex min-h-9 items-center justify-start gap-1.5 rounded-md px-2.5 py-1.5 text-left text-xs transition-[background-color,color,transform] hover:bg-[var(--bg3)] active:scale-[0.98] sm:px-2"
       style={{ color: 'var(--text)' }}

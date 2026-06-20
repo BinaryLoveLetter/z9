@@ -351,6 +351,7 @@ async function main() {
   assertIncludes(onboarding, 'useChatStore((s) => s.messages.length)', 'onboarding only subscribes to message count')
   assertIncludes(taskLauncher, 'const templates = useMemo(', 'task launcher memoizes translated templates')
   assertIncludes(taskLauncher, 'const TaskLauncherCompactButton = memo(', 'task launcher compact buttons keep a memo render boundary')
+  assertIncludes(taskLauncher, 'type="button"', 'task launcher buttons keep stable button semantics')
   assertIncludes(taskLauncher, 'aria-expanded={moreOpen}', 'task launcher more button exposes expanded state')
   assertIncludes(taskLauncher, 'aria-controls={morePanelId}', 'task launcher more button is associated with its panel')
   assertIncludes(contextQuickInsert, 'useChatStore.getState().input', 'context quick insert reads input only when clicked')
