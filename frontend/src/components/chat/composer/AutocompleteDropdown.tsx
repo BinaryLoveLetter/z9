@@ -12,11 +12,14 @@ interface AutocompleteDropdownProps {
 
 export default function AutocompleteDropdown({ mode, index, query, files, commands, onSelect }: AutocompleteDropdownProps) {
   return (
-    <div className="mx-2 mb-0 rounded-lg overflow-hidden border shadow-lg"
+    <div role="listbox" className="mx-2 mb-0 rounded-lg overflow-hidden border shadow-lg"
       style={{ background: 'var(--bg2)', borderColor: 'var(--border)', maxHeight: 260, overflowY: 'auto' }}>
       {mode === 'file' && files.map((f, i) => (
         <button
           key={f.path}
+          type="button"
+          role="option"
+          aria-selected={i === index}
           onMouseDown={(e) => { e.preventDefault(); onSelect({ text: f.path, trigger: '@', id: Date.now() }) }}
           className="w-full flex items-center gap-2 px-3 py-2 text-left text-xs transition-colors"
           style={{
@@ -40,6 +43,9 @@ export default function AutocompleteDropdown({ mode, index, query, files, comman
       {mode === 'slash' && commands.map((cmd, i) => (
         <button
           key={cmd.name}
+          type="button"
+          role="option"
+          aria-selected={i === index}
           onMouseDown={(e) => { e.preventDefault(); onSelect({ text: cmd.name, trigger: '/', id: Date.now() }) }}
           className="w-full flex items-center gap-2 px-3 py-2 text-left text-xs transition-colors"
           style={{

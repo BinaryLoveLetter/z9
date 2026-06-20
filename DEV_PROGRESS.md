@@ -2,6 +2,24 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-20 - 输入联想下拉语义补强
+
+#### Completed
+- `frontend/src/components/chat/composer/AutocompleteDropdown.tsx` 为输入联想下拉容器补充 `role="listbox"`。
+- 文件和 slash command 联想项补充显式 `type="button"`、`role="option"` 和 `aria-selected`，让当前高亮项语义更清楚。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加对输入联想下拉的静态断言，保护 listbox、option、选中态和按钮语义不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm test` 通过，29 个测试文件、362 个测试通过。
+- `npm run smoke:ui` 通过。
+- `npm run build:embed` 通过，嵌入资源无需额外 tracked 变更。
+
+#### Secret handling
+- 本轮只处理前端输入联想下拉语义属性、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-20 - 消息右键菜单语义补强
 
 #### Completed
