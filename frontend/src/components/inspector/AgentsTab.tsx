@@ -72,7 +72,7 @@ export default function AgentsTab() {
 
       <div className="flex items-center justify-between mb-2">
         <span className="text-xs font-medium" style={{ color: 'var(--text)' }}>{t('agents.title')}</span>
-        <button onClick={runAgent} className="flex items-center gap-1 text-xs px-2 py-0.5 rounded"
+        <button type="button" onClick={runAgent} className="flex items-center gap-1 text-xs px-2 py-0.5 rounded"
           style={{ background: 'var(--accent)', color: '#fff' }}>
           <Play size={10} />{t('agents.run')}
         </button>

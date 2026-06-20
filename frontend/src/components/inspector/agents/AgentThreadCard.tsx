@@ -29,24 +29,30 @@ export default function AgentThreadCard({
 
   return (
     <div className="rounded-lg mb-1.5 overflow-hidden" style={{ background: 'var(--bg3)' }}>
-      <button
-        onClick={() => onToggle(thread)}
-        className="w-full flex items-center gap-2 p-2 text-left transition-colors hover:opacity-80"
-      >
-        <Icon size={12} style={{ color: status.bg }} />
-        <div className="flex-1 min-w-0">
-          <div className="flex items-center gap-1.5">
-            <span className="text-xs font-medium truncate" style={{ color: 'var(--text)' }}>
-              {thread.agent_name}
-            </span>
-            {artifact && <GitBranch size={10} style={{ color: 'var(--purple)' }} />}
+      <div className="w-full flex items-center gap-2 p-2 transition-colors hover:opacity-80">
+        <button
+          type="button"
+          onClick={() => onToggle(thread)}
+          aria-expanded={isOpen}
+          className="flex flex-1 min-w-0 items-center gap-2 text-left"
+        >
+          <Icon size={12} style={{ color: status.bg }} />
+          <div className="flex-1 min-w-0">
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs font-medium truncate" style={{ color: 'var(--text)' }}>
+                {thread.agent_name}
+              </span>
+              {artifact && <GitBranch size={10} style={{ color: 'var(--purple)' }} />}
+            </div>
+            <div className="text-xs" style={{ color: 'var(--text2)' }}>
+              {thread.agent_role} / {agentStatusLabel(thread.status, t)}
+            </div>
           </div>
-          <div className="text-xs" style={{ color: 'var(--text2)' }}>
-            {thread.agent_role} / {agentStatusLabel(thread.status, t)}
-          </div>
-        </div>
+        </button>
         {thread.status === 'running' && (
           <button
+            type="button"
+            aria-label={t('agents.stop')}
             onClick={(e) => {
               e.stopPropagation()
               onAbort(thread)
@@ -57,7 +63,7 @@ export default function AgentThreadCard({
             <Square size={12} />
           </button>
         )}
-      </button>
+      </div>
 
       {isOpen && (
         <div className="px-2 pb-2 space-y-1.5">
@@ -97,6 +103,7 @@ export default function AgentThreadCard({
 
               {hasChanges && (
                 <button
+                  type="button"
                   onClick={(e) => {
                     e.stopPropagation()
                     onOpenReview(artifact)
@@ -177,4 +184,3 @@ function agentStatusLabel(status: string, t: (key: TranslationKey, fallback?: st
     default: return status || t('agents.unknown')
   }
 }
-
