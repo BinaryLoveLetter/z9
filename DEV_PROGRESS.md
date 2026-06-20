@@ -38,6 +38,21 @@
 #### Secret handling
 - 本轮只处理前端设置面板语义属性、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
 
+### 2026-06-20 - 认证页可访问性补强
+
+#### Completed
+- `frontend/src/components/auth/AuthGate.tsx` 为登录凭证输入框补充 `aria-label`，登录错误时补充 `aria-invalid` 和 `aria-describedby`，并用 `role="status"` 标注错误文本，提升无障碍可读性与表单语义。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护上述可访问性约束。
+
+#### Verification
+- `cd frontend; npm run smoke:workspace-save` 通过。
+- `cd frontend; npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\test-impact-plan.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端登录页可访问性语义与 smoke 断言；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-20 - PR 自动化标签语义补强
 
 #### Completed

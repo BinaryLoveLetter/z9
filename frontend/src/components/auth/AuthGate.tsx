@@ -67,13 +67,16 @@ export default function AuthGate({ children }: AuthGateProps) {
         <input
           autoFocus
           type="password"
+          aria-label={t('auth.tokenPlaceholder')}
           value={token}
           onChange={(e) => setToken(e.target.value)}
           className="mb-3 w-full rounded-md border px-3 py-2 text-sm outline-none"
           style={{ background: 'var(--bg)', borderColor: 'var(--border)', color: 'var(--text)' }}
           placeholder={t('auth.tokenPlaceholder')}
+          aria-invalid={!!error}
+          aria-describedby={error ? 'auth-error' : undefined}
         />
-        {error && <div className="mb-3 text-xs" style={{ color: 'var(--red)' }}>{error}</div>}
+        {error && <div id="auth-error" role="status" className="mb-3 text-xs" style={{ color: 'var(--red)' }}>{error}</div>}
         <button
           type="submit"
           className="w-full rounded-md px-3 py-2 text-sm font-medium transition-opacity hover:opacity-90"
