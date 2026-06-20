@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { groupSessionsByDate } from './LeftTree'
+import { formatSessionModelLabel, getSessionSearchText, groupSessionsByDate } from './LeftTree'
 import type { Session } from '../../types/session'
 import type { TranslationKey } from '../../i18n'
 
@@ -83,5 +83,35 @@ describe('groupSessionsByDate', () => {
     const groups = groupSessionsByDate(sessions, t)
     expect(groups).toHaveLength(1)
     expect(groups[0].key).toBe('today')
+  })
+})
+
+describe('formatSessionModelLabel', () => {
+  it('keeps the provider and family segments for long model ids', () => {
+    expect(formatSessionModelLabel('claude-sonnet-4-20250514')).toBe('claude-sonnet')
+  })
+
+  it('ignores empty model segments', () => {
+    expect(formatSessionModelLabel('openai--gpt-5')).toBe('openai-gpt')
+  })
+
+  it('returns empty string for empty model ids', () => {
+    expect(formatSessionModelLabel('')).toBe('')
+  })
+})
+
+describe('getSessionSearchText', () => {
+  it('matches sessions by title and model id', () => {
+    const session = {
+      ...makeSession('s1', '2026-05-30T10:00:00Z'),
+      title: 'Acceptance Smoke',
+      modelId: 'claude-sonnet-4-20250514',
+    }
+    expect(getSessionSearchText(session)).toBe('acceptance smoke claude-sonnet-4-20250514')
+  })
+
+  it('skips empty fields', () => {
+    const session = { ...makeSession('s1', '2026-05-30T10:00:00Z'), title: '', modelId: '' }
+    expect(getSessionSearchText(session)).toBe('')
   })
 })

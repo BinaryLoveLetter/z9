@@ -2,6 +2,30 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-20 - 左侧会话重复标题可扫描性
+
+#### Completed
+- `frontend/src/components/layout/LeftTree.tsx` 提取模型短标签和会话搜索文本 helper，避免模型标签在不同列表分支里重复拼接。
+- 左侧会话搜索从仅匹配标题扩展为匹配标题和 model id，重复标题可以通过模型信息快速筛选。
+- 搜索结果行同步展示模型短标签，和普通分组会话行保持一致，便于区分相同标题的历史会话。
+- `frontend/src/components/layout/LeftTree.test.ts` 增加模型短标签和搜索文本覆盖。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护左侧会话搜索范围和模型短标签展示不回退。
+
+#### Verification
+- `npm test -- LeftTree.test.ts` 通过，14 个测试通过。
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `npm test` 通过，29 个测试文件、362 个测试通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm run smoke:left-tree` 通过。
+- `npm run smoke:ui` 通过。
+- `npm run build:embed` 通过，嵌入资源已同步。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端左侧会话搜索/显示、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-20 - 左侧会话行操作命中区
 
 #### Completed

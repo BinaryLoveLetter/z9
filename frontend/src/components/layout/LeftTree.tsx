@@ -114,6 +114,14 @@ export function groupSessionsByDate(sessions: Session[], t: (key: TranslationKey
     .map(([key, items]) => ({ label: t(labelMap[key]), key, sessions: items }))
 }
 
+export function formatSessionModelLabel(modelId: string): string {
+  return modelId.split('-').filter(Boolean).slice(0, 2).join('-')
+}
+
+export function getSessionSearchText(session: Session): string {
+  return [session.title, session.modelId].filter(Boolean).join(' ').toLowerCase()
+}
+
 function LeftTree({ compact = false }: { compact?: boolean }) {
   const { t } = useTranslation()
   const sidebarTab = useSettingsStore((s) => s.sidebarTab)
@@ -158,7 +166,7 @@ function LeftTree({ compact = false }: { compact?: boolean }) {
     const archived = archivedSet.has(s.id)
     if (!showArchived && archived) return false
     if (showArchived && !archived) return false
-    return s.title.toLowerCase().includes(normalizedSearch)
+    return getSessionSearchText(s).includes(normalizedSearch)
   }), [archivedSet, normalizedSearch, sessions, showArchived])
   const visibleSessions = filtered
 
@@ -227,8 +235,11 @@ function LeftTree({ compact = false }: { compact?: boolean }) {
         {search ? (
           visibleSessions.map((s) => (
             <div key={s.id} className="group flex w-full items-center rounded-md text-xs transition-colors" style={{ background: s.id === currentSessionId ? 'var(--bg3)' : 'transparent' }}>
-              <button type="button" onClick={() => { setCurrentSession(s.id); if (isMobile) setMobileSidebarOpen(false) }} className="ui-focus-ring flex min-h-8 flex-1 min-w-0 items-center rounded-md px-2 py-1.5 text-left transition-colors hover:bg-[var(--bg3)]" style={{ color: s.id === currentSessionId ? 'var(--text)' : 'var(--text2)' }}>
+              <button type="button" onClick={() => { setCurrentSession(s.id); if (isMobile) setMobileSidebarOpen(false) }} className="ui-focus-ring flex min-h-9 flex-1 min-w-0 flex-col justify-center rounded-md px-2 py-1.5 text-left transition-colors hover:bg-[var(--bg3)]" style={{ color: s.id === currentSessionId ? 'var(--text)' : 'var(--text2)' }}>
                 <span className="block truncate">{s.title || t('sidebar.untitled')}</span>
+                {s.modelId && (
+                  <span className="mt-0.5 truncate text-xs opacity-60" style={{ fontSize: '9px' }}>{formatSessionModelLabel(s.modelId)}</span>
+                )}
               </button>
             </div>
           ))
@@ -258,7 +269,7 @@ function LeftTree({ compact = false }: { compact?: boolean }) {
                   >
                     <span className="block truncate">{s.title || t('sidebar.untitled')}</span>
                     {s.modelId && (
-                      <span className="mt-0.5 truncate text-xs opacity-60" style={{ fontSize: '9px' }}>{s.modelId.split('-').slice(0, 2).join('-')}</span>
+                      <span className="mt-0.5 truncate text-xs opacity-60" style={{ fontSize: '9px' }}>{formatSessionModelLabel(s.modelId)}</span>
                     )}
                   </button>
                   <span className="ml-1 flex items-center gap-0.5 pr-1 text-xs opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100" style={{ fontSize: '9px' }}>
