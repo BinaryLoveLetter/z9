@@ -693,6 +693,7 @@
   "snippets.cancel": "Cancel",
   "snippets.titlePlaceholder": "Title",
   "snippets.codePlaceholder": "Code...",
+  "snippets.language": "Language",
   "snippets.tagsPlaceholder": "Tags, comma-separated",
   "snippets.save": "Save",
   "snippets.search": "Search...",

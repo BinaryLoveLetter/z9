@@ -76,7 +76,7 @@ export default function SnippetsTab() {
           <Code2 size={13} style={{ color: 'var(--accent)' }} />
           {template(t('snippets.title'), { count: String(snippets.length) })}
         </div>
-        <button onClick={() => setAdding(!adding)}
+        <button type="button" aria-expanded={adding} onClick={() => setAdding(!adding)}
           className="flex items-center gap-1 text-xs px-2 py-0.5 rounded"
           style={{ background: adding ? 'var(--bg3)' : 'var(--accent)', color: adding ? 'var(--text2)' : '#fff' }}>
           <Plus size={10} />{adding ? t('snippets.cancel') : t('snippets.add')}
@@ -87,16 +87,20 @@ export default function SnippetsTab() {
       {adding && (
         <div className="px-2 pb-2 space-y-1">
           <input value={newTitle} onChange={(e) => setNewTitle(e.target.value)} placeholder={t('snippets.titlePlaceholder')}
+            aria-label={t('snippets.titlePlaceholder')}
             className="w-full px-2 py-1 rounded text-xs border-none outline-none" style={{ background: 'var(--bg3)', color: 'var(--text)' }} />
           <textarea value={newCode} onChange={(e) => setNewCode(e.target.value)} placeholder={t('snippets.codePlaceholder')} rows={3}
+            aria-label={t('snippets.codePlaceholder')}
             className="w-full px-2 py-1 rounded text-xs font-mono border-none outline-none resize-none"
             style={{ background: 'var(--bg3)', color: 'var(--text)' }} />
           <div className="flex gap-1">
             <input value={newLang} onChange={(e) => setNewLang(e.target.value)} placeholder="go"
+              aria-label={t('snippets.language')}
               className="w-20 px-2 py-1 rounded text-xs border-none outline-none" style={{ background: 'var(--bg3)', color: 'var(--text)' }} />
             <input value={newTags} onChange={(e) => setNewTags(e.target.value)} placeholder={t('snippets.tagsPlaceholder')}
+              aria-label={t('snippets.tagsPlaceholder')}
               className="flex-1 px-2 py-1 rounded text-xs border-none outline-none" style={{ background: 'var(--bg3)', color: 'var(--text)' }} />
-            <button onClick={add}
+            <button type="button" onClick={add}
               className="px-3 py-1 rounded text-xs font-medium" style={{ background: 'var(--accent)', color: '#fff' }}>{t('snippets.save')}</button>
           </div>
         </div>
@@ -107,6 +111,7 @@ export default function SnippetsTab() {
         <div className="flex items-center gap-1.5 px-2 py-1 rounded text-xs" style={{ background: 'var(--bg3)' }}>
           <Search size={10} style={{ color: 'var(--text2)' }} />
           <input value={search} onChange={(e) => setSearch(e.target.value)}
+            aria-label={t('snippets.search')}
             className="flex-1 bg-transparent border-none outline-none text-xs" style={{ color: 'var(--text)' }} placeholder={t('snippets.search')} />
         </div>
       </div>
@@ -115,7 +120,7 @@ export default function SnippetsTab() {
       <div className="flex-1 overflow-y-auto px-2 pb-2 space-y-1">
         {filtered.map((s) => (
           <div key={s.id} className="rounded-lg p-2" style={{ background: 'var(--bg3)' }}>
-            <button onClick={() => toggle(s.id)} className="w-full text-left flex items-center gap-1.5">
+            <button type="button" aria-expanded={expanded.has(s.id)} onClick={() => toggle(s.id)} className="w-full text-left flex items-center gap-1.5">
               <span className="text-xs font-medium truncate flex-1" style={{ color: 'var(--text)' }}>{s.title}</span>
               <span className="text-xs px-1 py-0.5 rounded shrink-0" style={{ background: 'var(--bg)', color: 'var(--text2)', fontSize: '9px' }}>
                 {s.language}
@@ -132,9 +137,9 @@ export default function SnippetsTab() {
                     </span>
                   ))}
                   <div className="flex-1" />
-                  <button onClick={() => insertSnippet(s.code)} className="p-0.5 rounded" style={{ color: 'var(--text2)' }} title={t('snippets.insert')}><CornerDownLeft size={10} /></button>
-                  <button onClick={() => copySnippet(s.code)} className="p-0.5 rounded" style={{ color: 'var(--text2)' }} title={t('snippets.copy')}><Copy size={10} /></button>
-                  <button onClick={() => remove(s.id)} className="p-0.5 rounded" style={{ color: 'var(--red)' }} title={t('snippets.delete')}><Trash2 size={10} /></button>
+                  <button type="button" aria-label={t('snippets.insert')} onClick={() => insertSnippet(s.code)} className="p-0.5 rounded" style={{ color: 'var(--text2)' }} title={t('snippets.insert')}><CornerDownLeft size={10} /></button>
+                  <button type="button" aria-label={t('snippets.copy')} onClick={() => copySnippet(s.code)} className="p-0.5 rounded" style={{ color: 'var(--text2)' }} title={t('snippets.copy')}><Copy size={10} /></button>
+                  <button type="button" aria-label={t('snippets.delete')} onClick={() => remove(s.id)} className="p-0.5 rounded" style={{ color: 'var(--red)' }} title={t('snippets.delete')}><Trash2 size={10} /></button>
                 </div>
               </div>
             )}

@@ -693,6 +693,7 @@
   "snippets.cancel": "取消",
   "snippets.titlePlaceholder": "标题",
   "snippets.codePlaceholder": "代码...",
+  "snippets.language": "语言",
   "snippets.tagsPlaceholder": "标签,逗号分隔",
   "snippets.save": "保存",
   "snippets.search": "搜索...",
