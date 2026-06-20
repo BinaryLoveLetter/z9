@@ -97,14 +97,27 @@ export default function SettingsPanel({ onClose }: SettingsPanelProps) {
   }, [recording, shortcuts, t])
 
   return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center settings-panel" style={{ background: 'rgba(0,0,0,0.5)' }} onClick={onClose}>
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="settings-title"
+      className="fixed inset-0 z-[200] flex items-center justify-center settings-panel"
+      style={{ background: 'rgba(0,0,0,0.5)' }}
+      onClick={onClose}
+    >
       <div className="w-[520px] max-h-[85vh] rounded-xl overflow-hidden shadow-2xl flex flex-col" style={{ background: 'var(--bg2)', border: '1px solid var(--border)' }} onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between px-4 py-3 border-b shrink-0" style={{ borderColor: 'var(--border)' }}>
           <div className="flex items-center gap-2">
             <Settings size={16} style={{ color: 'var(--accent)' }} />
-            <span className="text-sm font-bold" style={{ color: 'var(--text)' }}>{t('settings.title')}</span>
+            <span id="settings-title" className="text-sm font-bold" style={{ color: 'var(--text)' }}>{t('settings.title')}</span>
           </div>
-          <button onClick={onClose} className="p-1 rounded transition-colors hover:opacity-80" style={{ color: 'var(--text2)' }}><X size={16} /></button>
+          <button
+            type="button"
+            aria-label={t('dialog.cancel')}
+            onClick={onClose}
+            className="p-1 rounded transition-colors hover:opacity-80"
+            style={{ color: 'var(--text2)' }}
+          ><X size={16} /></button>
         </div>
 
         <div className="overflow-y-auto flex-1">
@@ -114,6 +127,8 @@ export default function SettingsPanel({ onClose }: SettingsPanelProps) {
               <div className="flex items-center gap-2">
                 {(['zh', 'en'] as Locale[]).map((item) => (
                   <button key={item}
+                    type="button"
+                    aria-pressed={locale === item}
                     onClick={() => setLocale(item)}
                     className="flex-1 px-3 py-2 rounded text-xs transition-colors"
                     style={{
@@ -126,10 +141,12 @@ export default function SettingsPanel({ onClose }: SettingsPanelProps) {
               </div>
             </div>
             <div className="flex items-center gap-2 mb-2">
-              {(['dark', 'light'] as const).map((themeOption) => (
-                <button key={themeOption}
-                  onClick={() => store.theme !== themeOption && store.toggleTheme()}
-                  className="flex-1 px-3 py-2 rounded text-xs transition-colors"
+                {(['dark', 'light'] as const).map((themeOption) => (
+                  <button key={themeOption}
+                    type="button"
+                    aria-pressed={store.theme === themeOption}
+                    onClick={() => store.theme !== themeOption && store.toggleTheme()}
+                    className="flex-1 px-3 py-2 rounded text-xs transition-colors"
                   style={{
                     background: store.theme === themeOption ? 'var(--accent)' : 'var(--bg3)',
                     color: store.theme === themeOption ? '#fff' : 'var(--text2)',
@@ -247,6 +264,8 @@ export default function SettingsPanel({ onClose }: SettingsPanelProps) {
 
         <div className="px-4 py-3 border-t shrink-0 flex items-center justify-between" style={{ borderColor: 'var(--border)' }}>
           <button
+            type="button"
+            aria-label={t('settings.logout')}
             onClick={() => {
               logoutAuthSession().finally(() => {
                 document.dispatchEvent(new CustomEvent('alaric-auth-logout'))
@@ -260,7 +279,9 @@ export default function SettingsPanel({ onClose }: SettingsPanelProps) {
           </button>
           <div className="flex items-center gap-3">
             <span className="text-xs" style={{ color: 'var(--text2)' }}>{t('settings.autoSave')}</span>
-            <button onClick={onClose}
+            <button type="button"
+              aria-label={t('settings.complete')}
+              onClick={onClose}
               className="px-4 py-1.5 rounded text-xs font-medium transition-colors"
               style={{ background: 'var(--accent)', color: '#fff' }}>
               {t('settings.complete')}
