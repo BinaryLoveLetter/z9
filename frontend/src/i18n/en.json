@@ -1101,6 +1101,8 @@
   "memory.cancel": "Cancel",
   "memory.refresh": "Refresh",
   "memory.save": "Save",
+  "memory.edit": "Edit memory",
+  "memory.delete": "Delete memory",
   "memory.keyPlaceholder": "Preference name, e.g. preferred_language",
   "memory.valuePlaceholder": "Preference content...",
   "memory.emptyHintAuto": "AI auto-learns your preferences during conversations",

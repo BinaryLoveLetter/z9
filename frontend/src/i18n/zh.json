@@ -1101,6 +1101,8 @@
   "memory.cancel": "取消",
   "memory.refresh": "刷新",
   "memory.save": "保存",
+  "memory.edit": "编辑记忆",
+  "memory.delete": "删除记忆",
   "memory.keyPlaceholder": "偏好名称，如：preferred_language",
   "memory.valuePlaceholder": "偏好内容...",
   "memory.emptyHintAuto": "AI 会在对话中自动学习你的偏好",

@@ -124,13 +124,13 @@ export default function MemoryTab() {
           {t('memory.title')}
         </div>
         <div className="flex items-center gap-1">
-          <button onClick={() => setAddingNew(!addingNew)}
+          <button type="button" aria-expanded={addingNew} onClick={() => setAddingNew(!addingNew)}
             className="flex items-center gap-1 text-xs px-2 py-0.5 rounded transition-colors"
             style={{ background: addingNew ? 'var(--bg3)' : 'var(--accent)', color: addingNew ? 'var(--text2)' : '#fff' }}>
             <Plus size={10} />
             {addingNew ? t('memory.cancel') : t('memory.add')}
           </button>
-          <button onClick={load} className="p-0.5 rounded transition-colors" style={{ color: 'var(--text2)' }} title={t('memory.refresh')}>
+          <button type="button" aria-label={t('memory.refresh')} onClick={load} className="p-0.5 rounded transition-colors" style={{ color: 'var(--text2)' }} title={t('memory.refresh')}>
             <Sparkles size={12} />
           </button>
         </div>
@@ -140,6 +140,7 @@ export default function MemoryTab() {
       {addingNew && (
         <div className="px-2 pb-2">
           <input
+            aria-label={t('memory.keyPlaceholder')}
             value={newKey}
             onChange={(e) => setNewKey(e.target.value)}
             placeholder={t('memory.keyPlaceholder')}
@@ -148,6 +149,7 @@ export default function MemoryTab() {
           />
           <div className="flex items-center gap-1">
             <input
+              aria-label={t('memory.valuePlaceholder')}
               value={newValue}
               onChange={(e) => setNewValue(e.target.value)}
               placeholder={t('memory.valuePlaceholder')}
@@ -155,7 +157,7 @@ export default function MemoryTab() {
               style={{ background: 'var(--bg3)', color: 'var(--text)' }}
               onKeyDown={(e) => { if (e.key === 'Enter') addNew() }}
             />
-            <button onClick={addNew}
+            <button type="button" onClick={addNew}
               className="px-2 py-1 rounded text-xs font-medium"
               style={{ background: 'var(--accent)', color: '#fff' }}>
               {t('memory.save')}
@@ -183,7 +185,7 @@ export default function MemoryTab() {
           const isExpanded = expandedCat.has(cat.id)
           return (
             <div key={cat.id}>
-              <button onClick={() => toggleCat(cat.id)}
+              <button type="button" aria-expanded={isExpanded} onClick={() => toggleCat(cat.id)}
                 className="flex items-center gap-1.5 w-full text-xs font-medium py-1"
                 style={{ color: cat.color }}>
                 <CatIcon size={11} />
@@ -268,21 +270,22 @@ function MemoryCard({ memory: m, t, editing, editValue, onEdit, onStartEdit, onS
         <div className="flex items-center gap-0.5 shrink-0">
           {editing ? (
             <>
-              <button onClick={onSave} className="p-0.5 rounded" style={{ color: 'var(--green)' }}><Check size={10} /></button>
-              <button onClick={onCancel} className="p-0.5 rounded" style={{ color: 'var(--text2)' }}><X size={10} /></button>
+              <button type="button" aria-label={t('memory.save')} onClick={onSave} className="p-0.5 rounded" style={{ color: 'var(--green)' }}><Check size={10} /></button>
+              <button type="button" aria-label={t('memory.cancel')} onClick={onCancel} className="p-0.5 rounded" style={{ color: 'var(--text2)' }}><X size={10} /></button>
             </>
           ) : (
             <>
-              <button onClick={onLowConfidence} className="p-0.5 rounded" style={{ color: 'var(--orange)' }} title={t('memory.markLowConfidence')}><AlertTriangle size={10} /></button>
-              <button onClick={onExpire} className="p-0.5 rounded" style={{ color: 'var(--text2)' }} title={t('memory.expire')}><Archive size={10} /></button>
-              <button onClick={onStartEdit} className="p-0.5 rounded" style={{ color: 'var(--text2)' }}><Edit3 size={10} /></button>
-              <button onClick={onDelete} className="p-0.5 rounded" style={{ color: 'var(--red)' }}><Trash2 size={10} /></button>
+              <button type="button" aria-label={t('memory.markLowConfidence')} onClick={onLowConfidence} className="p-0.5 rounded" style={{ color: 'var(--orange)' }} title={t('memory.markLowConfidence')}><AlertTriangle size={10} /></button>
+              <button type="button" aria-label={t('memory.expire')} onClick={onExpire} className="p-0.5 rounded" style={{ color: 'var(--text2)' }} title={t('memory.expire')}><Archive size={10} /></button>
+              <button type="button" aria-label={t('memory.edit')} onClick={onStartEdit} className="p-0.5 rounded" style={{ color: 'var(--text2)' }}><Edit3 size={10} /></button>
+              <button type="button" aria-label={t('memory.delete')} onClick={onDelete} className="p-0.5 rounded" style={{ color: 'var(--red)' }}><Trash2 size={10} /></button>
             </>
           )}
         </div>
       </div>
       {editing ? (
         <textarea
+          aria-label={t('memory.valuePlaceholder')}
           value={editValue}
           onChange={(e) => onEdit(e.target.value)}
           className="w-full bg-transparent border rounded p-1 text-xs resize-none mt-1"
