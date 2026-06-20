@@ -233,6 +233,9 @@ function CommandCenter() {
       style={{ background: 'rgba(0,0,0,0.5)' }}
       onClick={() => setOpen(false)}>
       <div className="w-[560px] max-h-[400px] rounded-xl overflow-hidden shadow-2xl"
+        role="dialog"
+        aria-modal="true"
+        aria-label={t('cmd.placeholder')}
         style={{ background: 'var(--bg2)', border: '1px solid var(--border)' }}
         onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center gap-2 px-4 py-3 border-b" style={{ borderColor: 'var(--border)' }}>
@@ -242,16 +245,20 @@ function CommandCenter() {
             className="flex-1 bg-transparent border-none outline-none text-sm"
             style={{ color: 'var(--text)' }}
             placeholder={t('cmd.placeholder')}
+            aria-label={t('cmd.placeholder')}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
           />
         </div>
-        <div className="overflow-y-auto max-h-[300px] p-2">
+        <div className="overflow-y-auto max-h-[300px] p-2" role="listbox" aria-label={t('cmd.placeholder')}>
           {filtered.map((item, i) => {
             const Icon = item.icon
             return (
               <button
+                type="button"
+                role="option"
+                aria-selected={i === index}
                 key={item.id}
                 className={`w-full flex items-center gap-3 px-3 py-2 rounded text-sm text-left transition-colors ${i === index ? 'bg-[var(--bg3)]' : ''}`}
                 style={{ color: i === index ? 'var(--accent)' : 'var(--text)' }}
