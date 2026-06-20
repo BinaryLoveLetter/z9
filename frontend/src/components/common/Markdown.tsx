@@ -88,11 +88,16 @@ const CodeBlock = memo(function CodeBlock({ lang, code }: { lang: string; code: 
         <span>{lang}</span>
         <div className="flex items-center gap-2">
           {codePreview.truncated && (
-            <button onClick={() => setExpanded((v) => !v)} className="transition-colors hover:opacity-80">
+            <button
+              type="button"
+              aria-expanded={expanded}
+              onClick={() => setExpanded((v) => !v)}
+              className="transition-colors hover:opacity-80"
+            >
               {expanded ? 'Collapse' : `${codePreview.visibleLineCount}/${codePreview.totalLineCount} lines`}
             </button>
           )}
-          <button onClick={copy} className="flex items-center gap-1 transition-colors hover:opacity-80">
+          <button type="button" onClick={copy} className="flex items-center gap-1 transition-colors hover:opacity-80">
             {copied ? <Check size={12} /> : <Copy size={12} />}
             {copied ? 'Copied' : 'Copy'}
           </button>

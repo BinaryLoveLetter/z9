@@ -316,6 +316,8 @@ async function main() {
   assertIncludes(markdown, 'export default memo(MarkdownRenderer)', 'markdown renderer skips unchanged content')
   assertIncludes(markdown, 'MAX_RENDERED_CODE_LINES = 400', 'long code blocks have a bounded default render')
   assertIncludes(markdown, 'navigator.clipboard.writeText(code)', 'long code block copy keeps the full source')
+  assertIncludes(markdown, 'type="button"', 'markdown code block controls keep stable button semantics')
+  assertIncludes(markdown, 'aria-expanded={expanded}', 'markdown code block expand control exposes expanded state')
   assertIncludes(keyboardHelp, 'role="dialog"', 'keyboard help exposes dialog semantics')
   assertIncludes(keyboardHelp, 'aria-modal="true"', 'keyboard help exposes modal semantics')
   assertIncludes(keyboardHelp, 'aria-labelledby="keyboard-help-title"', 'keyboard help dialog is labelled by title')
