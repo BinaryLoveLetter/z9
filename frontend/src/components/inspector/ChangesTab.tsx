@@ -123,6 +123,7 @@ function ChangesTab() {
           onClick={() => { void loadChanges(); void loadRecentEvents() }}
           disabled={loading}
           title={t('changes.refresh')}
+          aria-label={t('changes.refresh')}
           className="ui-icon-button ui-focus-ring !min-h-7 !min-w-7 disabled:opacity-40"
           style={{ color: 'var(--text2)' }}
         >
@@ -180,6 +181,7 @@ function ChangesTab() {
               type="button"
               onClick={() => { setDiffFile(null); setDiffContent('') }}
               title={t('changes.closeDiff')}
+              aria-label={t('changes.closeDiff')}
               className="shrink-0 p-0.5 rounded hover:opacity-80"
               style={{ color: 'var(--text2)' }}
             >
@@ -365,7 +367,7 @@ function ChangeSummary({ summary, riskNotes, t }: { summary: ChangeSummaryData; 
 function SummaryCell({ label, value, color }: { label: string; value: number; color: string }) {
   return (
     <div className="rounded p-1.5 text-center" style={{ background: 'var(--bg)' }}>
-      <div className="font-semibold" style={{ color }}>{value}</div>
+      <div className="font-semibold tabular-nums" style={{ color }}>{value}</div>
       <div style={{ color: 'var(--text2)', fontSize: '10px' }}>{label}</div>
     </div>
   )
