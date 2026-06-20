@@ -131,6 +131,8 @@ export default function EnvironmentTab() {
             </div>
             <div className="flex items-center gap-1 shrink-0">
               <button
+                type="button"
+                aria-busy={saving}
                 onClick={() => saveInferred(false)}
                 disabled={saving || (inferred.commands || []).length === 0}
                 className="text-xs px-2 py-1 rounded flex items-center gap-1 disabled:opacity-50"
@@ -139,6 +141,8 @@ export default function EnvironmentTab() {
                 <Save size={11} />{saving ? t('environment.saving') : t('environment.save')}
               </button>
               <button
+                type="button"
+                aria-busy={saving}
                 onClick={() => saveInferred(true)}
                 disabled={saving || (inferred.commands || []).length === 0}
                 className="text-xs px-2 py-1 rounded flex items-center gap-1 disabled:opacity-50"
@@ -187,7 +191,7 @@ export default function EnvironmentTab() {
             {p.id === activeId || p.is_active ? (
               <Check size={12} />
             ) : (
-              <button onClick={() => activate(p.id)} className="text-xs px-2 py-0.5 rounded shrink-0" style={{ background: 'var(--bg)', color: 'var(--accent)' }}>{t('environment.activate')}</button>
+              <button type="button" onClick={() => activate(p.id)} className="text-xs px-2 py-0.5 rounded shrink-0" style={{ background: 'var(--bg)', color: 'var(--accent)' }}>{t('environment.activate')}</button>
             )}
           </div>
         ))}
@@ -200,4 +204,3 @@ function categoryLabel(category: string, t: (key: TranslationKey, fallback?: str
   const key = categoryLabelKeys[category]
   return key ? t(key) : category
 }
-
