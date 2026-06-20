@@ -2,6 +2,27 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-20 - 状态栏动态数字稳定化
+
+#### Completed
+- `frontend/src/components/layout/StatusBar.tsx` 为 Turn、诊断计数和快捷键文本补充 `tabular-nums`，减少数字变化导致的视觉抖动。
+- 错误和警告计数补充 title，复用现有 `health.error` / `health.warning` 翻译键。
+- 终端切换按钮补充 `type="button"` 和 `aria-label`，保持图标按钮语义完整。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护状态栏动态数字排版、诊断 title 和终端按钮可访问名称。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `npm test` 通过，29 个测试文件、357 个测试通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm run smoke:ui` 通过。
+- `npm run build:embed` 通过，嵌入资源无额外 Git diff。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端状态栏显示语义、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-20 - 底部上下文控件紧凑化
 
 #### Completed

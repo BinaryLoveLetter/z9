@@ -35,23 +35,23 @@ function StatusBar() {
           <span className="w-1.5 h-1.5 rounded-full" style={{ background: running ? 'var(--green)' : 'var(--text2)' }} />
           {statusLabel}
         </span>
-        {turnCount > 0 && <span className="hidden sm:inline">Turn {turnCount}</span>}
+        {turnCount > 0 && <span className="hidden tabular-nums sm:inline">Turn {turnCount}</span>}
         {errors > 0 && (
-          <span className="flex items-center gap-0.5" style={{ color: 'var(--red)' }}>
+          <span className="flex items-center gap-0.5 tabular-nums" style={{ color: 'var(--red)' }} title={`${t('health.error')}: ${errors}`}>
             <AlertCircle size={10} />{errors}
           </span>
         )}
         {warnings > 0 && (
-          <span className="flex items-center gap-0.5" style={{ color: 'var(--orange)' }}>
+          <span className="flex items-center gap-0.5 tabular-nums" style={{ color: 'var(--orange)' }} title={`${t('health.warning')}: ${warnings}`}>
             <AlertTriangle size={10} />{warnings}
           </span>
         )}
       </div>
       <div className="ml-auto flex items-center gap-2">
-        {!isMobile && <span style={{ fontSize: '10px', opacity: 0.6 }}>{commandShortcut} {t('cmd.kind.command')}</span>}
-        <button onClick={toggleTerminal} className="ui-icon-button ui-focus-ring !min-h-5 !min-w-5 gap-1 px-1 transition-colors" title={terminalTitle}>
+        {!isMobile && <span className="tabular-nums" style={{ fontSize: '10px', opacity: 0.6 }}>{commandShortcut} {t('cmd.kind.command')}</span>}
+        <button type="button" onClick={toggleTerminal} aria-label={terminalTitle} className="ui-icon-button ui-focus-ring !min-h-5 !min-w-5 gap-1 px-1 transition-colors" title={terminalTitle}>
           <Terminal size={12} />
-          <span className="hidden sm:inline">{terminalShortcut}</span>
+          <span className="hidden tabular-nums sm:inline">{terminalShortcut}</span>
         </button>
         {!isMobile && <span>? {t('cmd.help')}</span>}
       </div>
