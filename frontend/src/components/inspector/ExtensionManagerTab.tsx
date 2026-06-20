@@ -142,7 +142,7 @@ export default function ExtensionManagerTab() {
           <Wrench size={13} style={{ color: 'var(--accent)' }} />
           {t('extensions.title')}
         </div>
-        <button onClick={load} className="rounded p-0.5 transition-colors" style={{ color: 'var(--text2)' }} title={t('extensions.refresh')}>
+        <button type="button" aria-label={t('extensions.refresh')} onClick={load} className="rounded p-0.5 transition-colors" style={{ color: 'var(--text2)' }} title={t('extensions.refresh')}>
           <RefreshCw size={12} />
         </button>
       </div>
@@ -153,6 +153,8 @@ export default function ExtensionManagerTab() {
         {(['all', 'mcp', 'skill', 'plugin', 'command'] as ExtensionType[]).map((type) => (
           <button
             key={type}
+            type="button"
+            aria-pressed={filter === type}
             onClick={() => setFilter(type)}
             className="rounded-full px-2 py-0.5 text-xs transition-colors"
             style={{
@@ -350,6 +352,7 @@ function ExtensionRow({
           </span>
           <button
             type="button"
+            aria-label={t('extensions.rollback')}
             onClick={() => { void runRollback() }}
             disabled={toggling}
             className="shrink-0 rounded border px-1.5 py-0.5 transition-colors hover:bg-[var(--bg2)] disabled:opacity-50"
@@ -427,6 +430,8 @@ function ActionButton({
     return (
       <button
         key={action}
+        type="button"
+        aria-busy={running}
         onClick={() => { void runDryRun() }}
         className="rounded border px-1.5 py-0.5 transition-colors hover:bg-[var(--bg)]"
         style={{ borderColor: 'var(--border)', color: 'var(--text)', fontSize: 10 }}
@@ -440,6 +445,9 @@ function ActionButton({
     return (
       <button
         key={action}
+        type="button"
+        aria-busy={toggling}
+        aria-pressed={item.enabled}
         onClick={() => { void runToggle(nextEnabled) }}
         disabled={toggling}
         className="rounded border px-1.5 py-0.5 transition-colors hover:bg-[var(--bg)] disabled:opacity-50"

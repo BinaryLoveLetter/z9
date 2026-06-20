@@ -2,6 +2,25 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-20 - Extension Manager 控件语义补强
+
+#### Completed
+- `frontend/src/components/inspector/ExtensionManagerTab.tsx` 为刷新、筛选、Dry-run、MCP 启停和回滚按钮补充显式 `type="button"`。
+- Extension Manager 刷新图标按钮补充 `aria-label`，筛选按钮补充 `aria-pressed`。
+- Dry-run 和 MCP 启停按钮补充 `aria-busy`，MCP 启停按钮补充 `aria-pressed`，回滚按钮补充可访问名称。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护 Extension Manager 控件语义不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm test -- src/components/inspector/ExtensionManagerTab.test.ts` 通过，1 个测试文件、3 个测试通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm run smoke:daily-workflow` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端 Extension Manager 控件语义属性、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-20 - Cost 进度条语义补强
 
 #### Completed
