@@ -15,6 +15,22 @@
 #### Secret handling
 - 本轮只处理并行进度完成态兜底与断言；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
 
+### 2026-06-20 - 并行任务历史状态同步
+
+#### Completed
+- `frontend/src/components/agent/ParallelTaskPanel.tsx` 在 SSE 回调中同步本次运行的历史状态：
+  - 完成/失败/解析异常时同步更新 `runs` 中对应 `run_id` 的 `status`。
+  - 完成/失败时记录 `completedAt`。
+  - 当 stream 带回任务明细时同步 `tasks` 到历史条目，减少历史卡片“未变更状态/任务列表”问题。
+- `frontend/scripts/workspace-save-smoke.mjs` 新增断言，覆盖完成态/失败态历史状态更新分支存在。
+
+#### Verification
+- `npm run lint` - PASS。
+- `npm run smoke:workspace-save` - PASS。
+
+#### Secret handling
+- 本轮只处理并行历史状态同步与断言；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-20 - 并行进度值归一化保护
 
 #### Completed

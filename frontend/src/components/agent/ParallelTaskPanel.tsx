@@ -88,6 +88,18 @@ export default function ParallelTaskPanel() {
     return 0
   }
 
+  const updateRunStatus = (runId: string, status: 'pending' | 'running' | 'completed' | 'failed', completedAt?: string, tasks?: ParallelTask[]) => {
+    setRuns((prev) => prev.map((run) => {
+      if (run.id !== runId) return run
+      return {
+        ...run,
+        status,
+        completedAt: completedAt ?? run.completedAt,
+        tasks: tasks ?? run.tasks,
+      }
+    }))
+  }
+
   const addTask = () => {
     if (!newTaskPrompt.trim()) return
     setTaskPrompts([...taskPrompts, newTaskPrompt.trim()])
@@ -126,18 +138,21 @@ export default function ParallelTaskPanel() {
           try {
             const status = JSON.parse(event.data)
             setAnalysisProgress(normalizeProgress(status.progress))
-            setAnalysisStatus(status.status || '')
-            if (status.status === 'running') {
-              setAnalysisStatus('analyzing')
+            const streamStatus = status.status === 'running' ? 'analyzing' : (status.status || '')
+            setAnalysisStatus(streamStatus)
+            if (status.tasks && Array.isArray(status.tasks)) {
+              updateRunStatus(data.run_id, 'running', undefined, status.tasks)
             }
             if (status.status === 'completed') {
               setAnalysisProgress(100)
+              updateRunStatus(data.run_id, 'completed', new Date().toISOString(), status.tasks || undefined)
               eventSource.close()
               eventSourceRef.current = null
               setAnalysisStatus('completed')
               setLoading(false)
             }
             if (status.status === 'failed' || status.status === 'error') {
+              updateRunStatus(data.run_id, 'failed', new Date().toISOString(), status.tasks || undefined)
               eventSource.close()
               eventSourceRef.current = null
               setAnalysisStatus('error')
@@ -147,6 +162,7 @@ export default function ParallelTaskPanel() {
             console.error('Failed to parse parallel stream payload:', err)
             eventSource.close()
             eventSourceRef.current = null
+            updateRunStatus(data.run_id, 'failed', new Date().toISOString())
             setAnalysisStatus('error')
             setLoading(false)
           }
@@ -154,6 +170,7 @@ export default function ParallelTaskPanel() {
         eventSource.onerror = () => {
           eventSource.close()
           eventSourceRef.current = null
+          updateRunStatus(data.run_id, 'failed', new Date().toISOString())
           setAnalysisStatus('error')
           setLoading(false)
         }
