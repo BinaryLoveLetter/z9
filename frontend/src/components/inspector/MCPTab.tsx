@@ -93,7 +93,7 @@ export default function MCPTab() {
           <Plug size={13} style={{ color: 'var(--accent)' }} />
           {t('mcp.title')}
         </div>
-        <button onClick={load} className="p-0.5 rounded transition-colors" style={{ color: 'var(--text2)' }} title={t('mcp.refresh')}>
+        <button type="button" aria-label={t('mcp.refresh')} onClick={load} className="p-0.5 rounded transition-colors" style={{ color: 'var(--text2)' }} title={t('mcp.refresh')}>
           <RefreshCw size={12} />
         </button>
       </div>
@@ -128,7 +128,7 @@ export default function MCPTab() {
           return (
             <div key={srv.name} className="rounded-lg mb-1.5 overflow-hidden"
               style={{ background: 'var(--bg3)' }}>
-              <button onClick={() => toggle(srv.name)} className="w-full flex items-center gap-2 px-2.5 py-2 text-left text-xs transition-colors hover:opacity-90">
+              <button type="button" aria-expanded={isExpanded} onClick={() => toggle(srv.name)} className="w-full flex items-center gap-2 px-2.5 py-2 text-left text-xs transition-colors hover:opacity-90">
                 {/* Status icon */}
                 {isConnected
                   ? <CheckCircle size={12} style={{ color: 'var(--green)' }} />
@@ -181,18 +181,23 @@ export default function MCPTab() {
                   )}
                   <div className="mt-2 flex items-center gap-2">
                     <button
+                      type="button"
+                      aria-label={isConnected ? t('mcp.disable') : t('mcp.enable')}
+                      aria-pressed={isConnected}
                       onClick={(e) => { e.stopPropagation(); toggleServer(srv.name, !isConnected) }}
                       className="px-2 py-1 rounded text-xs transition-colors hover:opacity-80"
                       style={{ background: 'var(--bg)', color: isConnected ? 'var(--orange)' : 'var(--green)' }}
                     >
-                      {isConnected ? 'Disable' : 'Enable'}
+                      {isConnected ? t('mcp.disable') : t('mcp.enable')}
                     </button>
                     <button
+                      type="button"
+                      aria-label={t('mcp.remove')}
                       onClick={async (e) => { e.stopPropagation(); await removeServer(srv.name) }}
                       className="px-2 py-1 rounded text-xs transition-colors hover:opacity-80"
                       style={{ background: 'var(--bg)', color: 'var(--red)' }}
                     >
-                      Remove
+                      {t('mcp.remove')}
                     </button>
                   </div>
                 </div>
@@ -202,7 +207,7 @@ export default function MCPTab() {
         })}
 
         {/* Add button */}
-        <button onClick={addServer}
+        <button type="button" onClick={addServer}
           className="w-full flex items-center justify-center gap-1 py-2 rounded-lg text-xs border-dashed transition-colors hover:opacity-80"
           style={{ color: 'var(--text2)', border: '1px dashed var(--border)' }}>
           <Plus size={12} />
