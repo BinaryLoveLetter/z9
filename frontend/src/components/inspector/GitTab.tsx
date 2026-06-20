@@ -234,6 +234,8 @@ export default function GitTab() {
         </div>
         <div className="flex items-center gap-1">
           <button
+            type="button"
+            aria-label={t('git.pull', 'Pull')}
             onClick={handlePull}
             disabled={pulling || loading}
             className="p-0.5 rounded transition-colors hover:opacity-80"
@@ -243,6 +245,8 @@ export default function GitTab() {
             <Download size={12} className={pulling ? 'animate-spin' : ''} />
           </button>
           <button
+            type="button"
+            aria-label={t('git.push', 'Push')}
             onClick={handlePush}
             disabled={pushing || loading}
             className="p-0.5 rounded transition-colors hover:opacity-80"
@@ -252,6 +256,8 @@ export default function GitTab() {
             <Upload size={12} className={pushing ? 'animate-spin' : ''} />
           </button>
           <button
+            type="button"
+            aria-label={t('git.refresh', 'Refresh')}
             onClick={loadGitData}
             disabled={loading}
             className="p-0.5 rounded transition-colors"
@@ -273,6 +279,8 @@ export default function GitTab() {
           { id: 'reviews' as const, icon: MessageSquare, label: t('git.reviews', 'Reviews') },
         ].map(({ id, icon: Icon, label }) => (
           <button
+            type="button"
+            aria-pressed={activeSection === id}
             key={id}
             onClick={() => {
               setActiveSection(id)
@@ -336,6 +344,7 @@ export default function GitTab() {
                     onKeyDown={(e) => e.key === 'Enter' && handleCommit()}
                   />
                   <button
+                    type="button"
                     onClick={handleCommit}
                     disabled={committing || !commitMessage.trim()}
                     className="px-3 py-1.5 rounded text-xs transition-opacity hover:opacity-80 disabled:opacity-40"
@@ -351,6 +360,7 @@ export default function GitTab() {
             {!status.dirty && (
               <div className="rounded-lg p-2.5" style={{ background: 'var(--bg3)' }}>
                 <button
+                  type="button"
                   onClick={() => setShowPRModal(true)}
                   className="w-full flex items-center justify-center gap-1.5 py-2 rounded text-xs transition-opacity hover:opacity-80"
                   style={{ background: 'var(--accent)', color: '#fff' }}
@@ -387,6 +397,7 @@ export default function GitTab() {
             {/* New branch */}
             {!showNewBranch ? (
               <button
+                type="button"
                 onClick={() => setShowNewBranch(true)}
                 className="w-full flex items-center justify-center gap-1 py-2 rounded-lg text-xs border-dashed transition-colors hover:opacity-80"
                 style={{ color: 'var(--text2)', border: '1px dashed var(--border)' }}
@@ -407,6 +418,7 @@ export default function GitTab() {
                     onKeyDown={(e) => e.key === 'Enter' && handleCreateBranch()}
                   />
                   <button
+                    type="button"
                     onClick={handleCreateBranch}
                     disabled={!newBranchName.trim()}
                     className="px-3 py-1.5 rounded text-xs transition-opacity hover:opacity-80 disabled:opacity-40"
@@ -415,6 +427,7 @@ export default function GitTab() {
                     {t('git.create', 'Create')}
                   </button>
                   <button
+                    type="button"
                     onClick={() => { setShowNewBranch(false); setNewBranchName('') }}
                     className="px-2 py-1.5 rounded text-xs transition-opacity hover:opacity-80"
                     style={{ background: 'var(--bg)', color: 'var(--text2)' }}
@@ -444,6 +457,8 @@ export default function GitTab() {
                 {!branch.current && (
                   <div className="flex gap-1">
                     <button
+                      type="button"
+                      aria-label={t('git.switch', 'Switch') + `: ${branch.name}`}
                       onClick={() => handleSwitchBranch(branch.name)}
                       className="px-1.5 py-0.5 rounded text-xs transition-opacity hover:opacity-80"
                       style={{ background: 'var(--bg)', color: 'var(--text2)', fontSize: '10px' }}
@@ -451,6 +466,8 @@ export default function GitTab() {
                       {t('git.switch', 'Switch')}
                     </button>
                     <button
+                      type="button"
+                      aria-label={t('git.confirmDeleteBranch', `Delete branch "${branch.name}"?`)}
                       onClick={() => handleDeleteBranch(branch.name)}
                       className="px-1.5 py-0.5 rounded text-xs transition-opacity hover:opacity-80"
                       style={{ background: 'var(--bg)', color: 'var(--red)', fontSize: '10px' }}
@@ -577,6 +594,8 @@ export default function GitTab() {
 
                 {/* Refresh button */}
                 <button
+                  type="button"
+                  aria-label={t('git.refreshCI', 'Refresh CI Status')}
                   onClick={loadCIStatus}
                   className="w-full flex items-center justify-center gap-1 py-2 rounded-lg text-xs transition-colors hover:opacity-80"
                   style={{ color: 'var(--text2)', border: '1px dashed var(--border)' }}
@@ -632,6 +651,8 @@ export default function GitTab() {
             {/* Refresh button */}
             {!reviewsLoading && (
               <button
+                type="button"
+                aria-label={t('git.refreshReviews', 'Refresh Reviews')}
                 onClick={loadReviews}
                 className="w-full flex items-center justify-center gap-1 py-2 rounded-lg text-xs transition-colors hover:opacity-80"
                 style={{ color: 'var(--text2)', border: '1px dashed var(--border)' }}
@@ -647,8 +668,14 @@ export default function GitTab() {
       {/* PR Modal */}
       {showPRModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center" style={{ background: 'rgba(0,0,0,0.5)' }}>
-          <div className="rounded-lg p-4 w-96 max-w-[90vw]" style={{ background: 'var(--bg2)', border: '1px solid var(--border)' }}>
-            <div className="text-sm font-medium mb-3" style={{ color: 'var(--text)' }}>
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="git-pr-title"
+            className="rounded-lg p-4 w-96 max-w-[90vw]"
+            style={{ background: 'var(--bg2)', border: '1px solid var(--border)' }}
+          >
+            <div id="git-pr-title" className="text-sm font-medium mb-3" style={{ color: 'var(--text)' }}>
               {t('git.createPR', 'Create Pull Request')}
             </div>
             <div className="space-y-3">
@@ -661,6 +688,7 @@ export default function GitTab() {
                   value={prTitle}
                   onChange={(e) => setPrTitle(e.target.value)}
                   placeholder={t('git.prTitlePlaceholder', 'PR title...')}
+                  aria-label={t('git.prTitle', 'Title')}
                   className="w-full px-2 py-1.5 rounded text-xs"
                   style={{ background: 'var(--bg)', color: 'var(--text)', border: '1px solid var(--border)' }}
                 />
@@ -673,6 +701,7 @@ export default function GitTab() {
                   value={prBody}
                   onChange={(e) => setPrBody(e.target.value)}
                   placeholder={t('git.prDescriptionPlaceholder', 'Describe your changes...')}
+                  aria-label={t('git.prDescription', 'Description')}
                   rows={4}
                   className="w-full px-2 py-1.5 rounded text-xs resize-none"
                   style={{ background: 'var(--bg)', color: 'var(--text)', border: '1px solid var(--border)' }}
@@ -681,6 +710,7 @@ export default function GitTab() {
             </div>
             <div className="flex justify-end gap-2 mt-4">
               <button
+                type="button"
                 onClick={() => { setShowPRModal(false); setPrTitle(''); setPrBody('') }}
                 className="px-3 py-1.5 rounded text-xs transition-opacity hover:opacity-80"
                 style={{ background: 'var(--bg)', color: 'var(--text2)' }}
@@ -688,6 +718,7 @@ export default function GitTab() {
                 {t('git.cancel', 'Cancel')}
               </button>
               <button
+                type="button"
                 onClick={handleCreatePR}
                 disabled={creatingPR || !prTitle.trim()}
                 className="px-3 py-1.5 rounded text-xs transition-opacity hover:opacity-80 disabled:opacity-40"

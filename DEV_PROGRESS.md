@@ -2,6 +2,26 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-20 - GitTab 组件按钮语义补强
+
+#### Completed
+- `frontend/src/components/inspector/GitTab.tsx` 为顶部操作区、分栏标签、分支列表、PR 列表刷新的按钮补充显式 `type="button"`。
+- Git 分支名称列表中的切换/删除、提交区操作按钮补充可访问语义与状态标识（例如 `aria-label`、`aria-pressed`）。
+- GitTab 中 PR 弹窗补充 `role="dialog"`、`aria-modal="true"` 与标题关联 `aria-labelledby="git-pr-title"`，标题输入与正文 textarea 补充可访问名称。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护 GitTab 的 PR 弹窗语义和按钮默认类型不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm test` 通过，29 个测试文件、362 个测试通过。
+- `npm run build:embed` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端 GitTab 控件语义、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-20 - Agent Review Modal 控件语义补强
 
 #### Completed
