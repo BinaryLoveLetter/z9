@@ -66,6 +66,8 @@ export default function CostTab() {
   }
   const cacheHealth = cacheHealthMeta(monthUsage.cache_hit_rate, monthUsage.calls || 0, t)
   const tokenMix = tokenMixPercentages(monthUsage)
+  const cacheHitPercent = Math.min(Math.max((monthUsage.cache_hit_rate || 0) * 100, 0), 100)
+  const budgetPercent = Math.min(Math.max((total / budget) * 100, 0), 100)
 
   return (
     <div className="p-2 space-y-3 text-xs">
@@ -89,9 +91,17 @@ export default function CostTab() {
             {cacheHealth.label}
           </span>
         </div>
-        <div className="h-2 rounded-full overflow-hidden" style={{ background: 'var(--bg)' }}>
+        <div
+          className="h-2 rounded-full overflow-hidden"
+          role="progressbar"
+          aria-label={t('cost.cacheHealth')}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(cacheHitPercent)}
+          style={{ background: 'var(--bg)' }}
+        >
           <div className="h-full rounded-full transition-all" style={{
-            width: `${Math.min((monthUsage.cache_hit_rate || 0) * 100, 100)}%`,
+            width: `${cacheHitPercent}%`,
             background: cacheHealth.color,
           }} />
         </div>
@@ -123,9 +133,17 @@ export default function CostTab() {
           </span>
           <span style={{ color: 'var(--text2)' }}>{template(t('cost.budget'), { total: total.toFixed(2), budget: budget.toFixed(0) })}</span>
         </div>
-        <div className="h-2 rounded-full overflow-hidden" style={{ background: 'var(--bg)' }}>
+        <div
+          className="h-2 rounded-full overflow-hidden"
+          role="progressbar"
+          aria-label={t('cost.monthTrend')}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(budgetPercent)}
+          style={{ background: 'var(--bg)' }}
+        >
           <div className="h-full rounded-full transition-all" style={{
-            width: `${Math.min((total / budget) * 100, 100)}%`,
+            width: `${budgetPercent}%`,
             background: total > budget * 0.8 ? 'var(--red)' : total > budget * 0.5 ? 'var(--orange)' : 'var(--accent)',
           }} />
         </div>
