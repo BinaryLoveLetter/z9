@@ -1255,6 +1255,7 @@
   "commands.descPlaceholder": "Description",
   "commands.promptPlaceholder": "Prompt to send to AI...",
   "commands.save": "Save",
+  "commands.delete": "Delete command",
   "commands.emptyHint": "Click \"New\" to create a custom command, then use / to invoke it",
   "workspace.saveConflict": "File was modified externally",
   "workspace.saveFailedStatus": "Save failed({status})",

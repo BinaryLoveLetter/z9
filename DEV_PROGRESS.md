@@ -2,6 +2,23 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-20 - Commands 控件语义补强
+
+#### Completed
+- `frontend/src/components/inspector/CommandsTab.tsx` 为类型筛选、自定义命令展开、保存和删除按钮补充显式 `type="button"`。
+- Commands 搜索框和自定义命令输入框补充可访问名称，类型筛选按钮补充 `aria-pressed`，自定义命令表单开关补充 `aria-expanded`。
+- 自定义命令删除图标按钮补充 `aria-label`，并在中英文 i18n 中增加 `commands.delete` 文案。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护 Commands 控件语义和新增文案不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端 Commands 控件语义属性、i18n 文案、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-20 - Chronicle 控件语义补强
 
 #### Completed

@@ -1255,6 +1255,7 @@
   "commands.descPlaceholder": "描述",
   "commands.promptPlaceholder": "发送给 AI 的提示词...",
   "commands.save": "保存",
+  "commands.delete": "删除命令",
   "commands.emptyHint": "点击「新建」创建自定义命令，之后输入 / 即可使用",
   "workspace.saveConflict": "文件已在外部修改",
   "workspace.saveFailedStatus": "保存失败({status})",

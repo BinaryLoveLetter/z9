@@ -83,6 +83,7 @@ export default function CommandsTab() {
           style={{ background: 'var(--bg3)', color: 'var(--text2)' }}>
           <Search size={10} />
           <input
+            aria-label={t('commands.searchPlaceholder')}
             className="flex-1 bg-transparent border-none outline-none text-xs"
             style={{ color: 'var(--text)' }}
             placeholder={t('commands.searchPlaceholder')}
@@ -95,7 +96,11 @@ export default function CommandsTab() {
       {/* Type filter */}
       <div className="flex gap-1 px-2 pb-2">
         {['', 'slash', 'prompt', 'local', 'internal'].map((ft) => (
-          <button key={ft} onClick={() => setFilterType(ft)}
+          <button
+            key={ft}
+            type="button"
+            aria-pressed={filterType === ft}
+            onClick={() => setFilterType(ft)}
             className="text-xs px-1.5 py-0.5 rounded-full transition-colors"
             style={{
               background: filterType === ft ? 'var(--accent)' : 'var(--bg3)',
@@ -157,7 +162,10 @@ export default function CommandsTab() {
               <Star size={10} style={{ color: 'var(--orange)' }} />
               {t('commands.myCommands')}
             </span>
-            <button onClick={() => setAdding(!adding)}
+            <button
+              type="button"
+              aria-expanded={adding}
+              onClick={() => setAdding(!adding)}
               className="text-xs px-2 py-0.5 rounded" style={{ background: adding ? 'var(--bg3)' : 'var(--accent)', color: adding ? 'var(--text2)' : '#fff' }}>
               <Plus size={10} className="inline mr-0.5" />{adding ? t('commands.cancel') : t('commands.new')}
             </button>
@@ -166,14 +174,14 @@ export default function CommandsTab() {
           {/* Add form */}
           {adding && (
             <div className="space-y-1 mb-2 p-2 rounded" style={{ background: 'var(--bg3)' }}>
-              <input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder={t('commands.namePlaceholder')}
+              <input aria-label={t('commands.namePlaceholder')} value={newName} onChange={(e) => setNewName(e.target.value)} placeholder={t('commands.namePlaceholder')}
                 className="w-full px-2 py-1 rounded text-xs border-none outline-none" style={{ background: 'var(--bg)', color: 'var(--text)' }} />
-              <input value={newDesc} onChange={(e) => setNewDesc(e.target.value)} placeholder={t('commands.descPlaceholder')}
+              <input aria-label={t('commands.descPlaceholder')} value={newDesc} onChange={(e) => setNewDesc(e.target.value)} placeholder={t('commands.descPlaceholder')}
                 className="w-full px-2 py-1 rounded text-xs border-none outline-none" style={{ background: 'var(--bg)', color: 'var(--text)' }} />
-              <textarea value={newPrompt} onChange={(e) => setNewPrompt(e.target.value)} placeholder={t('commands.promptPlaceholder')}
+              <textarea aria-label={t('commands.promptPlaceholder')} value={newPrompt} onChange={(e) => setNewPrompt(e.target.value)} placeholder={t('commands.promptPlaceholder')}
                 className="w-full px-2 py-1 rounded text-xs border-none outline-none resize-none" rows={2}
                 style={{ background: 'var(--bg)', color: 'var(--text)' }} />
-              <button onClick={() => {
+              <button type="button" onClick={() => {
                 if (!newName || !newPrompt) return
                 const updated = [{ name: newName, description: newDesc, prompt: newPrompt }, ...customCmds]
                 setCustomCmds(updated); saveCustomCommands(updated)
@@ -190,7 +198,7 @@ export default function CommandsTab() {
               <Star size={10} style={{ color: 'var(--orange)' }} />
               <span className="font-mono font-bold" style={{ color: 'var(--text)' }}>/{cmd.name}</span>
               <span className="flex-1 truncate" style={{ color: 'var(--text2)' }}>{cmd.description}</span>
-              <button onClick={() => {
+              <button type="button" aria-label={t('commands.delete')} onClick={() => {
                 const updated = customCmds.filter((c) => c.name !== cmd.name)
                 setCustomCmds(updated); saveCustomCommands(updated)
               }} className="p-0.5 rounded shrink-0" style={{ color: 'var(--red)' }}>
