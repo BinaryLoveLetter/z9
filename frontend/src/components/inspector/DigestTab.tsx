@@ -166,7 +166,7 @@ ${d.filesChanged.map((f) => `- ${f}`).join('\n') || 'N/A'}
     return (
       <div className="p-2 space-y-3 text-xs h-full flex flex-col">
         <div className="flex items-center justify-between">
-          <button onClick={() => setSelected(null)} className="text-xs" style={{ color: 'var(--accent)' }}>
+          <button type="button" onClick={() => setSelected(null)} className="text-xs" style={{ color: 'var(--accent)' }}>
             {t('digest.back')}
           </button>
           <span className="text-xs" style={{ color: 'var(--text2)' }}>
@@ -230,6 +230,8 @@ ${d.filesChanged.map((f) => `- ${f}`).join('\n') || 'N/A'}
             ] as [string, string, React.ComponentType<{size?: number}>][]).map(([fmt, label, Icon]) => (
               <button
                 key={fmt as string}
+                type="button"
+                aria-pressed={copied === fmt}
                 onClick={() => copyDigest(selected, fmt as 'plain' | 'issue' | 'pr')}
                 className="flex-1 flex items-center justify-center gap-1 py-1.5 rounded text-xs transition-colors hover:opacity-80"
                 style={{ background: copied === fmt ? 'var(--green)' : 'var(--bg3)', color: copied === fmt ? '#fff' : 'var(--text2)' }}>
@@ -252,6 +254,8 @@ ${d.filesChanged.map((f) => `- ${f}`).join('\n') || 'N/A'}
           {t('digest.title')}
         </div>
         <button
+          type="button"
+          aria-busy={generating}
           onClick={generateDigest}
           disabled={generating || messages.length === 0}
           className="flex items-center gap-1 text-xs px-2 py-0.5 rounded transition-colors"
@@ -274,6 +278,7 @@ ${d.filesChanged.map((f) => `- ${f}`).join('\n') || 'N/A'}
         {digests.map((d) => (
           <button
             key={d.id}
+            type="button"
             onClick={() => setSelected(d)}
             className="w-full text-left rounded-lg p-2.5 mb-1.5 transition-colors hover:opacity-90"
             style={{ background: 'var(--bg3)' }}>
