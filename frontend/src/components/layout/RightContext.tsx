@@ -127,7 +127,7 @@ function RightContext() {
       )
       case 'terminal': return (
         <div className="flex-1 flex items-center justify-center">
-          <button onClick={toggleTerminal} className="ui-card-muted ui-focus-ring px-4 py-2 text-xs transition-colors hover:bg-[var(--bg3)]" style={{ color: 'var(--text2)' }}>
+          <button type="button" onClick={toggleTerminal} className="ui-card-muted ui-focus-ring px-4 py-2 text-xs transition-colors hover:bg-[var(--bg3)]" style={{ color: 'var(--text2)' }}>
             {terminalPrompt}
           </button>
         </div>
@@ -215,9 +215,9 @@ function RightContext() {
       }}
     >
       <div className="flex min-h-9 items-center justify-between border-b shrink-0 px-1.5" style={{ borderColor: 'var(--border)' }}>
-        <div className="flex min-w-0 items-center overflow-x-auto">
+        <div className="flex min-w-0 items-center overflow-x-auto" role="tablist" aria-label={t('context.moreCurrent')}>
           {primaryTabs.map(({ id, icon: Icon, label }) => (
-            <button key={id} onClick={() => { setMoreOpen(false); setActiveTab(id) }}
+            <button key={id} type="button" role="tab" aria-selected={activeTab === id} onClick={() => { setMoreOpen(false); setActiveTab(id) }}
               className="ui-focus-ring flex min-h-8 shrink-0 items-center gap-1 rounded-t-md border-b-2 px-2 py-1.5 text-xs whitespace-nowrap transition-colors hover:bg-[var(--bg3)]"
               style={{ color: activeTab === id ? 'var(--accent)' : 'var(--text2)', borderBottomColor: activeTab === id ? 'var(--accent)' : 'transparent' }}>
               <Icon size={12} />{label}
@@ -230,6 +230,8 @@ function RightContext() {
             type="button"
             onMouseDown={(event) => event.stopPropagation()}
             onClick={() => setMoreOpen((value) => !value)}
+            aria-expanded={moreOpen}
+            aria-haspopup="menu"
             className="ui-focus-ring flex h-8 items-center gap-1 rounded-md px-2 text-xs transition-colors hover:bg-[var(--bg3)]"
             style={{ color: moreActive ? 'var(--accent)' : 'var(--text2)' }}
             title={`${t('context.more')} · ${activeContextLabel}`}
@@ -239,6 +241,7 @@ function RightContext() {
           </button>
           {moreOpen && (
             <div
+              role="menu"
               className="absolute right-0 top-full z-50 mt-1 grid w-48 grid-cols-1 rounded-lg border p-1 shadow-lg"
               style={{ background: 'var(--bg2)', borderColor: 'var(--border)' }}
               onMouseDown={(event) => event.stopPropagation()}
@@ -252,6 +255,7 @@ function RightContext() {
                     <button
                       key={id}
                       type="button"
+                      role="menuitem"
                       onClick={() => { setActiveTab(id); setMoreOpen(false) }}
                       className="ui-focus-ring flex min-h-8 w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs transition-colors hover:bg-[var(--bg3)]"
                       style={{ color: activeTab === id ? 'var(--accent)' : 'var(--text)' }}

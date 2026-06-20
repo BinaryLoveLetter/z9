@@ -2,6 +2,29 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-20 - 右侧上下文 tab 与更多菜单语义
+
+#### Completed
+- `frontend/src/components/layout/RightContext.tsx` 为右侧主 tab 容器补充 `role="tablist"` 和标签，主 tab 按钮补充 `type="button"`、`role="tab"`、`aria-selected`。
+- 右侧更多菜单按钮补充 `aria-expanded` 和 `aria-haspopup="menu"`，展开菜单补充 `role="menu"`，菜单项补充 `role="menuitem"`。
+- 终端入口按钮补充显式 `type="button"`，避免默认按钮类型造成不稳定语义。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护右侧上下文 tab 和更多菜单语义不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `npm test -- RightContext.test.ts` 通过，3 个测试通过。
+- `npm test` 通过，29 个测试文件、362 个测试通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm run smoke:daily-workflow` 通过。
+- `npm run smoke:ui` 通过。
+- `npm run build:embed` 通过，嵌入资源已同步。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端右侧上下文面板语义属性、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-20 - 左侧会话树可访问语义
 
 #### Completed
