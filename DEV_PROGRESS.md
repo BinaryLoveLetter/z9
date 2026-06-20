@@ -2,6 +2,29 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-20 - 快捷键帮助弹窗语义补强
+
+#### Completed
+- `frontend/src/components/common/KeyboardHelp.tsx` 为快捷键帮助弹窗补充 `role="dialog"`、`aria-modal` 和标题关联。
+- 弹窗标题补充稳定 id，让 `aria-labelledby` 能指向真实标题文本。
+- 关闭按钮补充显式 `type="button"`、`aria-label` 和 title，避免只依赖图标表达用途。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护快捷键帮助弹窗语义不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm test -- workspaceStore.test.ts RightContext.test.ts` 通过，2 个测试文件、22 个测试通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm test` 通过，29 个测试文件、362 个测试通过。
+- `npm run smoke:daily-workflow` 通过。
+- `npm run smoke:ui` 通过。
+- `npm run build:embed` 通过，嵌入资源已同步。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端快捷键帮助弹窗语义属性、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-20 - 检查器面板基础语义补强
 
 #### Completed

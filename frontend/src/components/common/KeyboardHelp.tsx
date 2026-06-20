@@ -28,10 +28,10 @@ export default function KeyboardHelp() {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center modal-overlay" style={{ background: 'rgba(0,0,0,0.5)' }} onClick={() => setOpen(false)}>
-      <div className="w-[420px] rounded-xl overflow-hidden shadow-2xl" style={{ background: 'var(--bg2)', border: '1px solid var(--border)' }} onClick={(e) => e.stopPropagation()}>
+      <div className="w-[420px] rounded-xl overflow-hidden shadow-2xl" role="dialog" aria-modal="true" aria-labelledby="keyboard-help-title" style={{ background: 'var(--bg2)', border: '1px solid var(--border)' }} onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between px-4 py-3 border-b" style={{ borderColor: 'var(--border)' }}>
-          <span className="text-sm font-medium" style={{ color: 'var(--text)' }}>{t('help.title')}</span>
-          <button onClick={() => setOpen(false)} style={{ color: 'var(--text2)' }}><X size={16} /></button>
+          <span id="keyboard-help-title" className="text-sm font-medium" style={{ color: 'var(--text)' }}>{t('help.title')}</span>
+          <button type="button" aria-label={t('dialog.cancel')} title={t('dialog.cancel')} onClick={() => setOpen(false)} style={{ color: 'var(--text2)' }}><X size={16} /></button>
         </div>
         <div className="p-4 space-y-2">
           {shortcutActions.map(({ id, labelKey }) => (
