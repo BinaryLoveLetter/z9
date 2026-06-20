@@ -46,12 +46,15 @@ export default function AgentReviewModal({
     >
       <div
         className="rounded-lg shadow-2xl flex flex-col"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="agent-review-title"
         style={{ width: '90vw', maxWidth: '900px', height: '80vh', background: 'var(--bg2)', border: '1px solid var(--border)' }}
       >
         <div className="flex items-center justify-between p-3 border-b" style={{ borderColor: 'var(--border)' }}>
           <div className="flex items-center gap-2">
             <GitBranch size={14} style={{ color: 'var(--purple)' }} />
-            <span className="text-sm font-medium" style={{ color: 'var(--text)' }}>
+            <span id="agent-review-title" className="text-sm font-medium" style={{ color: 'var(--text)' }}>
               {template(t('agents.reviewTitle'), { name: review.artifact.agent_name })}
             </span>
             <span className="text-xs" style={{ color: 'var(--text2)' }}>
@@ -60,6 +63,7 @@ export default function AgentReviewModal({
           </div>
           <div className="flex items-center gap-2">
             <button
+              type="button"
               onClick={onApplyAll}
               className="flex items-center gap-1 text-xs px-3 py-1.5 rounded transition-colors hover:opacity-80"
               style={{ background: 'var(--green)', color: '#fff' }}
@@ -68,6 +72,7 @@ export default function AgentReviewModal({
               {t('agents.applyAll')}
             </button>
             <button
+              type="button"
               onClick={onDiscardAll}
               className="flex items-center gap-1 text-xs px-3 py-1.5 rounded transition-colors hover:opacity-80"
               style={{ background: 'var(--red)', color: '#fff' }}
@@ -77,6 +82,7 @@ export default function AgentReviewModal({
             </button>
             {prMode && !prUrl && (
               <button
+                type="button"
                 onClick={onCreatePR}
                 className="flex items-center gap-1 text-xs px-3 py-1.5 rounded transition-colors hover:opacity-80"
                 style={{ background: 'var(--purple)', color: '#fff' }}
@@ -96,7 +102,7 @@ export default function AgentReviewModal({
                 {t('agents.viewPR')}
               </a>
             )}
-            <button onClick={onClose} className="text-xs px-2 py-1.5 rounded" style={{ color: 'var(--text2)' }}>
+            <button type="button" onClick={onClose} className="text-xs px-2 py-1.5 rounded" style={{ color: 'var(--text2)' }}>
               {t('agents.close')}
             </button>
           </div>
@@ -119,6 +125,7 @@ export default function AgentReviewModal({
               className="w-full text-xs px-2 py-1 rounded border"
               style={{ background: 'var(--bg2)', color: 'var(--text)', borderColor: 'var(--border)' }}
               placeholder={t('agents.prTitlePlaceholder')}
+              aria-label={t('agents.prTitlePlaceholder')}
               value={prTitle}
               onChange={(e) => onChangePrTitle(e.target.value)}
             />
@@ -127,6 +134,7 @@ export default function AgentReviewModal({
               rows={3}
               style={{ background: 'var(--bg2)', color: 'var(--text)', borderColor: 'var(--border)' }}
               placeholder={t('agents.prBodyPlaceholder')}
+              aria-label={t('agents.prBodyPlaceholder')}
               value={prBody}
               onChange={(e) => onChangePrBody(e.target.value)}
             />
@@ -138,7 +146,9 @@ export default function AgentReviewModal({
             {allArtifactFiles(review.artifact).map((f) => (
               <button
                 key={f}
+                type="button"
                 onClick={() => onSelectFile(f)}
+                aria-pressed={review.selectedFile === f}
                 className="w-full text-left px-3 py-1.5 text-xs truncate transition-colors block"
                 style={{
                   color: review.selectedFile === f ? 'var(--accent)' : 'var(--text2)',
@@ -206,4 +216,3 @@ export default function AgentReviewModal({
     </div>
   )
 }
-

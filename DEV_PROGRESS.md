@@ -2,6 +2,26 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-20 - Agent Review Modal 控件语义补强
+
+#### Completed
+- `frontend/src/components/inspector/agents/AgentReviewModal.tsx` 为审查弹层补充 `role="dialog"`、`aria-modal` 与标题关联。
+- 弹层内采纳、放弃、创建 PR、关闭和文件列表按钮补充显式 `type="button"`。
+- PR 标题和正文输入控件补充可访问名称，文件列表按钮补充 `aria-pressed` 表示当前选中文件。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护 Agent Review Modal 控件语义不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm test` 通过，29 个测试文件、362 个测试通过。
+- `npm run build:embed` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端 Agent Review Modal 控件语义、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-20 - GitHub PR Write 面板控件语义补强
 
 #### Completed
