@@ -318,6 +318,8 @@ async function main() {
   assertIncludes(toolResultRenderer, 'const DiffResult = memo(', 'diff tool result keeps a memo render boundary')
   assertIncludes(toolResultRenderer, 'MAX_RENDERED_TOOL_LINES = 400', 'tool results have a bounded default line render')
   assertIncludes(toolResultRenderer, 'const HiddenLinesToggle = memo(', 'hidden tool result lines keep an explicit show-all control')
+  assertIncludes(toolResultRenderer, 'aria-expanded={expanded}', 'tool result toggles expose expanded state')
+  assertIncludes(toolResultRenderer, 'type="button"', 'tool result toggles keep stable button semantics')
   assertIncludes(thinkingBlock, 'const displayContent = useMemo(', 'thinking block memoizes truncated content')
   assertIncludes(thinkingBlock, 'export default memo(ThinkingBlock)', 'thinking block skips unchanged parent rerenders')
   assertIncludes(inputArea, 'useChatStore((s) => s.messages.length)', 'input area only subscribes to message count')

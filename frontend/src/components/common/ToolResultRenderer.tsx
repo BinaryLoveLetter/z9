@@ -73,6 +73,8 @@ const BashResult = memo(function BashResult({ result, isError, expanded, onToggl
   return (
     <div className="mt-2 rounded-lg overflow-hidden" style={{ background: 'var(--code-bg)', border: '1px solid var(--border)' }}>
       <button
+        type="button"
+        aria-expanded={expanded}
         onClick={onToggle}
         className="w-full flex items-center gap-2 px-3 py-2 text-xs hover:opacity-80 transition-opacity"
         style={{ background: 'var(--bg3)' }}
@@ -110,6 +112,8 @@ const FileReadResult = memo(function FileReadResult({ result, input, expanded, o
   return (
     <div className="mt-2 rounded-lg overflow-hidden" style={{ background: 'var(--code-bg)', border: '1px solid var(--border)' }}>
       <button
+        type="button"
+        aria-expanded={expanded}
         onClick={onToggle}
         className="w-full flex items-center gap-2 px-3 py-2 text-xs hover:opacity-80 transition-opacity"
         style={{ background: 'var(--bg3)' }}
@@ -157,6 +161,8 @@ const SearchResult = memo(function SearchResult({ result, input, expanded, onTog
   return (
     <div className="mt-2 rounded-lg overflow-hidden" style={{ background: 'var(--code-bg)', border: '1px solid var(--border)' }}>
       <button
+        type="button"
+        aria-expanded={expanded}
         onClick={onToggle}
         className="w-full flex items-center gap-2 px-3 py-2 text-xs hover:opacity-80 transition-opacity"
         style={{ background: 'var(--bg3)' }}
@@ -200,6 +206,8 @@ const DiffResult = memo(function DiffResult({ result, expanded, onToggle }: { re
   return (
     <div className="mt-2 rounded-lg overflow-hidden" style={{ background: 'var(--code-bg)', border: '1px solid var(--border)' }}>
       <button
+        type="button"
+        aria-expanded={expanded}
         onClick={onToggle}
         className="w-full flex items-center gap-2 px-3 py-2 text-xs hover:opacity-80 transition-opacity"
         style={{ background: 'var(--bg3)' }}
@@ -246,6 +254,8 @@ const GitStatusResult = memo(function GitStatusResult({ result, expanded, onTogg
   return (
     <div className="mt-2 rounded-lg overflow-hidden" style={{ background: 'var(--code-bg)', border: '1px solid var(--border)' }}>
       <button
+        type="button"
+        aria-expanded={expanded}
         onClick={onToggle}
         className="w-full flex items-center gap-2 px-3 py-2 text-xs hover:opacity-80 transition-opacity"
         style={{ background: 'var(--bg3)' }}
@@ -278,6 +288,8 @@ const DefaultResult = memo(function DefaultResult({ result, expanded, onToggle }
   return (
     <div className="mt-2 rounded-lg overflow-hidden" style={{ background: 'var(--code-bg)', border: '1px solid var(--border)' }}>
       <button
+        type="button"
+        aria-expanded={expanded}
         onClick={onToggle}
         className="w-full flex items-center gap-2 px-3 py-2 text-xs hover:opacity-80 transition-opacity"
         style={{ background: 'var(--bg3)' }}
