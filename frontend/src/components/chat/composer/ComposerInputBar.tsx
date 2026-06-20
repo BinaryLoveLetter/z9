@@ -57,10 +57,10 @@ function ComposerInputBar({
 
   return (
     <div
-      className={`${emptyComposer ? 'm-2 p-3 sm:m-3 sm:p-3.5' : 'm-2 p-2.5'} rounded-xl transition-[background-color,border-color,box-shadow] focus-within:border-[var(--accent)]`}
+      className={`${emptyComposer ? 'm-2 p-3 sm:m-3 sm:p-3.5' : 'm-2 p-2.5'} rounded-xl border transition-[background-color,border-color,box-shadow] focus-within:!border-[var(--accent)] focus-within:!shadow-[0_0_0_1px_var(--accent)]`}
       style={{
         background: emptyComposer ? 'color-mix(in srgb, var(--bg2) 78%, var(--bg) 22%)' : 'var(--bg3)',
-        border: '1px solid var(--border)',
+        borderColor: 'var(--border)',
         boxShadow: emptyComposer ? 'var(--shadow-md)' : undefined,
       }}
     >
@@ -79,19 +79,20 @@ function ComposerInputBar({
         />
         <div className="flex items-center gap-1">
           {!disabled && (
-            <button onClick={onAttachClick} className="ui-icon-button ui-focus-ring"
+            <button type="button" onClick={onAttachClick} aria-label={t('chat.addImage')} className="ui-icon-button ui-focus-ring"
               title={t('chat.addImage')}
               style={{ background: 'var(--bg3)', color: 'var(--text2)' }}>
               <ImagePlus size={14} />
             </button>
           )}
           {disabled ? (
-            <button onClick={onAbort} className="ui-icon-button ui-focus-ring"
+            <button type="button" onClick={onAbort} aria-label={t('events.timeline.abort')} className="ui-icon-button ui-focus-ring"
+              title={t('events.timeline.abort')}
               style={{ background: 'var(--red)', color: '#fff' }}>
               <Square size={14} fill="#fff" />
             </button>
           ) : (
-            <button onClick={onSend} disabled={!canSend} className="ui-icon-button ui-focus-ring"
+            <button type="button" onClick={onSend} disabled={!canSend} aria-label={t('chat.send')} className="ui-icon-button ui-focus-ring"
               title={canSend ? t('chat.send') : t('composer.status.empty')}
               style={{ background: canSend ? 'var(--accent)' : 'var(--bg3)', color: canSend ? '#fff' : 'var(--text2)' }}>
               <Send size={14} />
