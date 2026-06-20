@@ -300,8 +300,8 @@ const MessageHoverActions = memo(function MessageHoverActions({
 
   return (
     <div className={`flex items-center gap-1 mt-0.5 transition-opacity ${isStreaming ? 'opacity-0' : 'opacity-0 group-hover:opacity-100'}`}>
-      <button onClick={copyText} className="p-0.5 rounded hover:opacity-80" style={{ color: 'var(--text2)' }} title={t('message.copy')}><Copy size={11} /></button>
-      {isUser && <button onClick={retry} className="p-0.5 rounded hover:opacity-80" style={{ color: 'var(--text2)' }} title={t('message.resend')}><RefreshCw size={11} /></button>}
+      <button type="button" aria-label={t('message.copy')} onClick={copyText} className="p-0.5 rounded hover:opacity-80" style={{ color: 'var(--text2)' }} title={t('message.copy')}><Copy size={11} /></button>
+      {isUser && <button type="button" aria-label={t('message.resend')} onClick={retry} className="p-0.5 rounded hover:opacity-80" style={{ color: 'var(--text2)' }} title={t('message.resend')}><RefreshCw size={11} /></button>}
     </div>
   )
 })

@@ -301,6 +301,8 @@ async function main() {
   assertIncludes(messageList, 'prev.msg === next.msg', 'message memo comparator keys off stable message objects')
   assertIncludes(messageList, 'const MessageHoverActions = memo(', 'message hover actions keep a memo render boundary')
   assertIncludes(messageList, 'group-hover:opacity-100', 'message hover actions avoid row-local hover state')
+  assertIncludes(messageList, "aria-label={t('message.copy')}", 'message copy action has an accessible name')
+  assertIncludes(messageList, "aria-label={t('message.resend')}", 'message resend action has an accessible name')
   assertIncludes(messageList, "aria-label={t('message.search')}", 'message search controls have accessible names')
   assertIncludes(messageList, 'aria-expanded={searchOpen}', 'message search toggle exposes expanded state')
   assertIncludes(messageList, "aria-label={t('message.clearSearch')}", 'message search clear button has an accessible name')
