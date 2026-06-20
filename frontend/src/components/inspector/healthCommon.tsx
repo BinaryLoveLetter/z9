@@ -13,7 +13,7 @@ export function Section({ title, icon, children }: { title: string; icon: React.
 export function StatCard({ label, value, color }: { label: string; value: number; color: string }) {
   return (
     <div className="ui-card-muted p-2 text-center">
-      <div className="text-lg font-bold" style={{ color }}>{value}</div>
+      <div className="text-lg font-bold tabular-nums" style={{ color }}>{value}</div>
       <div style={{ color: 'var(--text2)', fontSize: '10px' }}>{label}</div>
     </div>
   )

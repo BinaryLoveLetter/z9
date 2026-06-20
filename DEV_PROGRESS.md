@@ -2,6 +2,29 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-20 - 健康面板统计数字与维护按钮语义
+
+#### Completed
+- `frontend/src/components/inspector/healthCommon.tsx` 为共享 `StatCard` 数字补充 `tabular-nums`，让 LSP、Git、会话、维护等统计数字变化时宽度更稳定。
+- `frontend/src/components/inspector/HealthTab.tsx` 为本地维护的清理按钮补充显式 `type="button"`，保持按钮语义稳定。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护健康统计数字排版和维护按钮语义不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm test -- healthUtils.test.ts` 通过，18 个测试通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm test` 通过，29 个测试文件、362 个测试通过。
+- `npm run smoke:run-details` 通过。
+- `npm run smoke:daily-workflow` 通过。
+- `npm run smoke:ui` 通过。
+- `npm run build:embed` 通过，嵌入资源已同步。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端健康面板展示/语义、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-20 - 变更面板图标按钮语义与数字稳定性
 
 #### Completed

@@ -216,8 +216,8 @@ export default function HealthTab() {
               />
             )}
             <div className="flex gap-2">
-              <button className="btn btn-secondary text-xs" onClick={() => { void runMaintenance(false) }}>{t('health.cleanOldData')}</button>
-              <button className="btn btn-secondary text-xs" onClick={() => { void runMaintenance(true) }}>{t('health.cleanAndVacuum')}</button>
+              <button type="button" className="btn btn-secondary text-xs" onClick={() => { void runMaintenance(false) }}>{t('health.cleanOldData')}</button>
+              <button type="button" className="btn btn-secondary text-xs" onClick={() => { void runMaintenance(true) }}>{t('health.cleanAndVacuum')}</button>
             </div>
           </div>
         </Section>
