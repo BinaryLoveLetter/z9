@@ -2,6 +2,26 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-20 - GitHub PR Write 面板控件语义补强
+
+#### Completed
+- `frontend/src/components/inspector/agents/GitHubPRWritePanel.tsx` 为面板折叠按钮补充 `aria-expanded`。
+- PR 写入模式切换按钮补充 `aria-pressed`，标题、正文、评论目标和评论内容输入控件补充可访问名称。
+- 预览与确认写入按钮补充 `aria-busy`，让写入预览/确认中的忙碌状态可被辅助技术识别。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护 GitHub PR Write 面板控件语义不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm test` 通过，29 个测试文件、362 个测试通过。
+- `npm run build:embed` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端 GitHub PR Write 面板控件语义、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-20 - GitHub Review Task 控件状态语义补强
 
 #### Completed

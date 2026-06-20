@@ -19,6 +19,7 @@ export default function GitHubPRWritePanel({ tasks }: GitHubPRWritePanelProps) {
       <button
         type="button"
         onClick={() => setOpen((next) => !next)}
+        aria-expanded={open}
         className="w-full flex items-center justify-between gap-2 text-left"
       >
         <div className="flex items-center gap-2 min-w-0">
@@ -35,6 +36,7 @@ export default function GitHubPRWritePanel({ tasks }: GitHubPRWritePanelProps) {
             <button
               type="button"
               onClick={() => approval.setMode('update')}
+              aria-pressed={isUpdate}
               className="text-xs px-2 py-1 rounded"
               style={{
                 background: isUpdate ? 'var(--bg)' : 'transparent',
@@ -47,6 +49,7 @@ export default function GitHubPRWritePanel({ tasks }: GitHubPRWritePanelProps) {
             <button
               type="button"
               onClick={() => approval.setMode('comment')}
+              aria-pressed={!isUpdate}
               className="text-xs px-2 py-1 rounded"
               style={{
                 background: !isUpdate ? 'var(--bg)' : 'transparent',
@@ -66,6 +69,7 @@ export default function GitHubPRWritePanel({ tasks }: GitHubPRWritePanelProps) {
                 className="w-full text-xs px-2 py-1 rounded border outline-none"
                 style={{ background: 'var(--bg)', color: 'var(--text)', borderColor: 'var(--border)' }}
                 placeholder={t('agents.prTitlePlaceholder')}
+                aria-label={t('agents.prTitlePlaceholder')}
               />
               <textarea
                 value={approval.body}
@@ -74,6 +78,7 @@ export default function GitHubPRWritePanel({ tasks }: GitHubPRWritePanelProps) {
                 className="w-full text-xs px-2 py-1 rounded border outline-none resize-none"
                 style={{ background: 'var(--bg)', color: 'var(--text)', borderColor: 'var(--border)' }}
                 placeholder={t('agents.prBodyPlaceholder')}
+                aria-label={t('agents.prBodyPlaceholder')}
               />
             </div>
           ) : (
@@ -83,6 +88,7 @@ export default function GitHubPRWritePanel({ tasks }: GitHubPRWritePanelProps) {
                 onChange={(e) => approval.setCommentID(e.target.value)}
                 className="w-full text-xs px-2 py-1 rounded border outline-none"
                 style={{ background: 'var(--bg)', color: 'var(--text)', borderColor: 'var(--border)' }}
+                aria-label={t('agents.prComment')}
               >
                 <option value="">{t('agents.prNormalComment')}</option>
                 {approval.reviewReplyTargets.map((target) => (
@@ -96,6 +102,7 @@ export default function GitHubPRWritePanel({ tasks }: GitHubPRWritePanelProps) {
                 className="w-full text-xs px-2 py-1 rounded border outline-none resize-none"
                 style={{ background: 'var(--bg)', color: 'var(--text)', borderColor: 'var(--border)' }}
                 placeholder={t('agents.commentBodyPlaceholder')}
+                aria-label={t('agents.commentBodyPlaceholder')}
               />
             </div>
           )}
@@ -134,6 +141,7 @@ export default function GitHubPRWritePanel({ tasks }: GitHubPRWritePanelProps) {
               type="button"
               onClick={approval.previewWrite}
               disabled={approval.loading}
+              aria-busy={approval.loading}
               className="flex items-center gap-1 text-xs px-2 py-1 rounded disabled:opacity-50"
               style={{ background: 'var(--bg)', color: 'var(--text2)', border: '1px solid var(--border)' }}
             >
@@ -144,6 +152,7 @@ export default function GitHubPRWritePanel({ tasks }: GitHubPRWritePanelProps) {
               type="button"
               onClick={approval.confirmWrite}
               disabled={approval.loading}
+              aria-busy={approval.loading}
               className="flex items-center gap-1 text-xs px-2 py-1 rounded disabled:opacity-50"
               style={{ background: 'var(--bg)', color: 'var(--red)', border: '1px solid var(--border)' }}
             >
