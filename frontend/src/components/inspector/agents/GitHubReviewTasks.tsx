@@ -54,6 +54,8 @@ export default function GitHubReviewTasks({
           onClick={onRefresh}
           disabled={loading}
           title={t('agents.refreshComments')}
+          aria-label={t('agents.refreshComments')}
+          aria-busy={loading}
           className="p-1 rounded transition-opacity disabled:opacity-40 hover:opacity-80"
           style={{ color: 'var(--text2)' }}
         >
@@ -84,6 +86,7 @@ export default function GitHubReviewTasks({
                 type="button"
                 onClick={() => onStart(task)}
                 disabled={running || !!startingId}
+                aria-busy={busy}
                 className="w-full text-left rounded px-2 py-1.5 transition-opacity disabled:opacity-50 hover:opacity-80"
                 style={{ background: 'var(--bg)', border: '1px solid var(--border)' }}
               >
@@ -116,4 +119,3 @@ export default function GitHubReviewTasks({
     </div>
   )
 }
-
