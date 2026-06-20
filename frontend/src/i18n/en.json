@@ -26,6 +26,7 @@
   "parallel.analysisError": "Analysis failed, using fallback",
   "parallel.subtitle": "Run multiple tasks in parallel",
   "parallel.refresh": "Refresh",
+  "parallel.removeTask": "Remove task",
   "header.theme": "Toggle theme",
   "header.settings": "Settings",
   "header.openWorkbench": "Open workbench",

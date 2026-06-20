@@ -2,6 +2,26 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-20 - 并行任务控件语义补强
+
+#### Completed
+- `frontend/src/components/agent/ParallelTaskPanel.tsx` 为刷新、添加、移除和执行按钮补充显式 `type="button"`。
+- 并行任务刷新按钮、任务输入框和移除任务图标按钮补充可访问名称。
+- `frontend/src/components/agent/ConflictList.tsx` 为冲突处理按钮补充显式 `type="button"`。
+- `frontend/src/i18n/zh.json` 与 `frontend/src/i18n/en.json` 增加 `parallel.removeTask` 文案。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护并行任务控件语义和新增文案不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm test` 通过，29 个测试文件、362 个测试通过。
+- `npm run build:embed` 通过，嵌入资源无需额外 tracked 变更。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端并行任务控件语义属性、i18n 文案、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-20 - 共享反馈控件按钮语义补强
 
 #### Completed

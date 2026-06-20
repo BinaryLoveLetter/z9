@@ -100,6 +100,7 @@ export default function ConflictList({ conflicts, onResolve }: ConflictListProps
       {onResolve && (
         <div className="flex gap-2 px-3 py-2" style={{ borderTop: '1px solid var(--border)' }}>
           <button
+            type="button"
             onClick={() => onResolve('skip')}
             className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-md text-xs font-medium transition-opacity hover:opacity-80"
             style={{ background: 'var(--bg)', color: 'var(--text)' }}
@@ -108,6 +109,7 @@ export default function ConflictList({ conflicts, onResolve }: ConflictListProps
             {t('parallel.skipConflicts', 'Skip Conflicts')}
           </button>
           <button
+            type="button"
             onClick={() => onResolve('serial')}
             className="flex-1 flex items-center justify-center gap-1.5 px-3 py-2 rounded-md text-xs font-medium transition-opacity hover:opacity-80"
             style={{ background: 'var(--accent)', color: '#fff' }}

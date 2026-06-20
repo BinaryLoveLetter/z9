@@ -164,6 +164,8 @@ export default function ParallelTaskPanel() {
           </div>
         </div>
         <button
+          type="button"
+          aria-label={t('parallel.refresh', 'Refresh')}
           onClick={loadRuns}
           disabled={loading}
           className="btn btn-secondary p-2"
@@ -182,9 +184,11 @@ export default function ParallelTaskPanel() {
             onChange={(e) => setNewTaskPrompt(e.target.value)}
             onKeyDown={(e) => e.key === 'Enter' && addTask()}
             placeholder={t('parallel.addTask', 'Add a task...')}
+            aria-label={t('parallel.addTask', 'Add a task...')}
             className="input flex-1"
           />
           <button
+            type="button"
             onClick={addTask}
             disabled={!newTaskPrompt.trim()}
             className="btn btn-primary"
@@ -208,6 +212,9 @@ export default function ParallelTaskPanel() {
                   {prompt}
                 </span>
                 <button
+                  type="button"
+                  aria-label={t('parallel.removeTask', 'Remove task')}
+                  title={t('parallel.removeTask', 'Remove task')}
                   onClick={() => removeTask(index)}
                   className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg transition-all hover:bg-red-50 dark:hover:bg-red-900/20"
                   style={{ color: 'var(--red)' }}
@@ -218,6 +225,7 @@ export default function ParallelTaskPanel() {
             ))}
 
             <button
+              type="button"
               onClick={submitParallelRun}
               disabled={loading}
               className="btn btn-primary w-full"
