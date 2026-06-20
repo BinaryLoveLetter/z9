@@ -2,6 +2,30 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-20 - 工作区文件浏览语义补强
+
+#### Completed
+- `frontend/src/components/inspector/WorkspaceTab.tsx` 为文件搜索框补充 `aria-label`，避免只依赖 placeholder 表达用途。
+- `frontend/src/components/common/FileTree.tsx` 为文件树行按钮补充显式 `type="button"`，保持按钮语义稳定。
+- 文件树目录行补充 `aria-expanded`，让展开/收起状态对键盘和辅助技术更清楚。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护文件搜索和目录展开语义不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm test -- workspaceStore.test.ts RightContext.test.ts` 通过，2 个测试文件、22 个测试通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm test` 通过，29 个测试文件、362 个测试通过。
+- `npm run smoke:daily-workflow` 通过。
+- `npm run smoke:workspace-lazy-tree` 通过。
+- `npm run smoke:ui` 通过。
+- `npm run build:embed` 通过，嵌入资源已同步。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端工作区文件浏览语义属性、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-20 - 健康面板统计数字与维护按钮语义
 
 #### Completed

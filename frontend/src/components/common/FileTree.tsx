@@ -40,6 +40,8 @@ export default function FileTree({ tree, onSelect, onToggleDir, search = '', cla
     return (
       <div key={entry.path}>
         <button
+          type="button"
+          aria-expanded={entry.isDir ? isExpanded : undefined}
           onClick={() => { if (entry.isDir) toggle(entry); else onSelect(entry) }}
           className="ui-focus-ring flex items-center gap-1 w-full text-left px-2 py-1 text-xs rounded transition-colors hover:bg-[var(--bg3)]"
           style={{ paddingLeft: `${8 + depth * 12}px`, color: 'var(--text2)' }}>

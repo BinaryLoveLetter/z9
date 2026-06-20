@@ -131,6 +131,7 @@ export default function WorkspaceTab() {
         <input
           className="min-w-0 flex-1 bg-transparent border-none outline-none text-xs"
           style={{ color: 'var(--text)' }}
+          aria-label={t('workspace.searchFiles')}
           placeholder={t('workspace.searchFiles')}
           value={search}
           onChange={(e) => setSearch(e.target.value)}
