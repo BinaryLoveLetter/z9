@@ -93,6 +93,7 @@ export const RunDetailsCard = memo(function RunDetailsCard({ run, sessionId, t, 
       <button
         type="button"
         onClick={onToggle}
+        aria-expanded={expanded}
         className="w-full flex items-center gap-2 px-2 py-2 text-left hover:opacity-90"
       >
         {expanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
@@ -118,6 +119,8 @@ export const RunDetailsCard = memo(function RunDetailsCard({ run, sessionId, t, 
                 onClick={exportAudit}
                 disabled={!canExport || exporting}
                 title={t('events.auditExport')}
+                aria-label={t('events.auditExport')}
+                aria-busy={exporting}
                 className="p-1 rounded transition-opacity disabled:opacity-40 hover:opacity-80"
                 style={{ color: 'var(--text2)', background: 'var(--bg)' }}
               >
