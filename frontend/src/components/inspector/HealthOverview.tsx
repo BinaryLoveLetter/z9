@@ -39,6 +39,7 @@ export default function HealthOverview({
           className="ui-icon-button ui-focus-ring !min-h-8 !min-w-8"
           style={{ color: 'var(--text2)' }}
           title={t('health.refresh')}
+          aria-label={t('health.refresh')}
         >
           <RefreshCw size={13} />
         </button>
