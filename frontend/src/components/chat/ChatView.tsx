@@ -104,6 +104,8 @@ export default function ChatView() {
       </div>
       {showScrollBtn && (
         <button
+          type="button"
+          aria-label={t('chat.scrollToBottom')}
           onClick={scrollToBottom}
           className="absolute bottom-[60px] right-4 z-10 w-8 h-8 rounded-full flex items-center justify-center shadow-lg transition-all hover:scale-110"
           style={{ background: 'var(--accent)', color: '#fff' }}

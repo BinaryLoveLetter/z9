@@ -179,6 +179,7 @@
   "achievement.testerDesc": "Write 50 test cases",
   "message.searchPlaceholder": "Search messages...",
   "message.search": "Search messages",
+  "message.clearSearch": "Clear search",
   "message.searchResults": "Found {count} matching messages",
   "message.loadMore": "Load more messages... ({count} hidden)",
   "message.timeJustNow": "just now",

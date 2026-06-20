@@ -179,6 +179,7 @@
   "achievement.testerDesc": "累计编写 50 个测试用例",
   "message.searchPlaceholder": "搜索消息...",
   "message.search": "搜索消息",
+  "message.clearSearch": "清空搜索",
   "message.searchResults": "找到 {count} 条匹配消息",
   "message.loadMore": "加载更多消息...（{count} 条未显示）",
   "message.timeJustNow": "刚刚",

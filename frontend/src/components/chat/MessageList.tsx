@@ -82,19 +82,30 @@ export default function MessageList() {
               <input
                 className="bg-transparent border-none outline-none text-xs w-40"
                 style={{ color: 'var(--text)' }}
+                aria-label={t('message.search')}
                 placeholder={t('message.searchPlaceholder')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 autoFocus
               />
               {searchQuery && (
-                <button onClick={() => setSearchQuery('')} className="shrink-0" style={{ color: 'var(--text2)' }}>
+                <button
+                  type="button"
+                  aria-label={t('message.clearSearch')}
+                  title={t('message.clearSearch')}
+                  onClick={() => setSearchQuery('')}
+                  className="shrink-0"
+                  style={{ color: 'var(--text2)' }}
+                >
                   <X size={10} />
                 </button>
               )}
             </div>
           )}
           <button
+            type="button"
+            aria-label={t('message.search')}
+            aria-expanded={searchOpen}
             onClick={() => { setSearchOpen((v) => !v); if (searchOpen) setSearchQuery('') }}
             className="p-1 rounded transition-colors hover:bg-[var(--bg3)]"
             style={{ color: searchOpen ? 'var(--accent)' : 'var(--text2)' }}
