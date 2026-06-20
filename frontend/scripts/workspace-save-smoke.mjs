@@ -307,6 +307,8 @@ async function main() {
   assertIncludes(messageList, 'aria-expanded={searchOpen}', 'message search toggle exposes expanded state')
   assertIncludes(messageList, "aria-label={t('message.clearSearch')}", 'message search clear button has an accessible name')
   assertIncludes(messageContextMenu, 'const actions = useMemo(', 'message context menu memoizes action descriptors')
+  assertIncludes(messageContextMenu, 'role="menu"', 'message context menu exposes menu semantics')
+  assertIncludes(messageContextMenu, 'type="button" role="menuitem"', 'message context menu actions expose stable menu item button semantics')
   assertIncludes(messageContextMenu, 'export default memo(MessageContextMenu)', 'message context menu skips unchanged parent rerenders')
   assertIncludes(markdown, 'const MARKDOWN_COMPONENTS', 'markdown renderer uses a stable components map')
   assertIncludes(markdown, 'export default memo(MarkdownRenderer)', 'markdown renderer skips unchanged content')

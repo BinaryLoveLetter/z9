@@ -42,11 +42,11 @@ function MessageContextMenu({ x, y, role, content, onClose }: Props) {
   if (!contextMenuEnabled) return null
 
   return (
-    <div className="fixed z-[160] rounded-lg overflow-hidden shadow-2xl border py-1"
+    <div role="menu" className="fixed z-[160] rounded-lg overflow-hidden shadow-2xl border py-1"
       style={{ left: Math.min(x, window.innerWidth - 170), top: Math.min(y, window.innerHeight - 160), background: 'var(--bg2)', borderColor: 'var(--border)', minWidth: 150 }}
       onClick={onClose}>
       {actions.map((a) => (
-        <button key={a.label} onClick={(event) => {
+        <button key={a.label} type="button" role="menuitem" onClick={(event) => {
           event.stopPropagation()
           a.action()
           onClose()

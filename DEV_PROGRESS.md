@@ -2,6 +2,24 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-20 - 消息右键菜单语义补强
+
+#### Completed
+- `frontend/src/components/chat/MessageContextMenu.tsx` 为消息右键菜单容器补充 `role="menu"`。
+- 消息右键菜单动作按钮补充显式 `type="button"` 和 `role="menuitem"`，让复制、引用、重发和保存片段动作语义更清楚。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护消息右键菜单语义不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm test` 通过，29 个测试文件、362 个测试通过。
+- `npm run smoke:ui` 通过。
+- `npm run build:embed` 通过，嵌入资源无需额外 tracked 变更。
+
+#### Secret handling
+- 本轮只处理前端消息右键菜单语义属性、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-20 - 附件移除按钮可访问名称补强
 
 #### Completed
