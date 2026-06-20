@@ -31,7 +31,7 @@ function ToolCard({ name, input, result, isError, isResult, collapsed, onToggle 
   return (
     <div className="rounded-lg my-2 overflow-hidden animate-fade-in text-xs"
       style={{ background: 'var(--bg2)', border: '1px solid var(--border)' }}>
-      <button onClick={onToggle}
+      <button type="button" aria-expanded={!collapsed} onClick={onToggle}
         className="w-full flex items-center gap-2 px-3 py-2 text-left hover:opacity-80 transition-opacity">
         <StatusIcon size={13} style={{ color: iconColor }} />
         <span className="font-mono font-medium" style={{ color: 'var(--text)' }}>{name}</span>

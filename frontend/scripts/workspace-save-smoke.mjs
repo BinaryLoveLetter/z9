@@ -312,6 +312,7 @@ async function main() {
   assertIncludes(keyboardHelp, "aria-label={t('dialog.cancel')}", 'keyboard help close button has an accessible name')
   assertIncludes(keyboardHelp, 'type="button"', 'keyboard help close button keeps stable button semantics')
   assertIncludes(toolCard, 'const inputSummary = useMemo(', 'tool card memoizes input summaries')
+  assertIncludes(toolCard, 'type="button" aria-expanded={!collapsed}', 'tool card toggle exposes stable button and expanded semantics')
   assertIncludes(toolCard, 'export default memo(ToolCard)', 'tool cards skip unchanged parent rerenders')
   assertIncludes(toolResultRenderer, 'export default memo(ToolResultRenderer)', 'tool result renderer skips unchanged parent rerenders')
   assertIncludes(toolResultRenderer, 'const DiffResult = memo(', 'diff tool result keeps a memo render boundary')

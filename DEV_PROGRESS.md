@@ -2,6 +2,28 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-20 - 工具调用卡片折叠语义补强
+
+#### Completed
+- `frontend/src/components/common/ToolCard.tsx` 为工具调用卡片折叠按钮补充显式 `type="button"`。
+- 工具调用卡片折叠按钮补充 `aria-expanded`，让工具结果展开/收起状态更清楚。
+- `frontend/scripts/workspace-save-smoke.mjs` 增加静态断言，保护工具调用卡片折叠按钮语义不回退。
+
+#### Verification
+- `npm run smoke:workspace-save` 通过。
+- `npm test -- workspaceStore.test.ts RightContext.test.ts` 通过，2 个测试文件、22 个测试通过。
+- `npm run lint` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` 通过。
+- `npm test` 通过，29 个测试文件、362 个测试通过。
+- `npm run smoke:daily-workflow` 通过。
+- `npm run smoke:ui` 通过。
+- `npm run build:embed` 通过，嵌入资源已同步。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` 通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1` 通过。
+
+#### Secret handling
+- 本轮只处理前端工具调用卡片语义属性、smoke 断言和进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-20 - 快捷键帮助弹窗语义补强
 
 #### Completed
