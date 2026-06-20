@@ -106,6 +106,7 @@ function ChronicleTab() {
         </div>
         <div className="flex items-center gap-1">
           <button
+            type="button"
             onClick={generateSummary}
             disabled={generating}
             className="flex items-center gap-1 text-xs px-2 py-0.5 rounded transition-colors"
@@ -116,6 +117,8 @@ function ChronicleTab() {
             {generating ? t('chronicle.generating') : t('chronicle.generate')}
           </button>
           <button
+            type="button"
+            aria-label={t('chronicle.refresh')}
             onClick={refreshEntries}
             className="p-0.5 rounded transition-colors"
             style={{ color: 'var(--text2)' }}
@@ -131,7 +134,11 @@ function ChronicleTab() {
         {CHRONICLE_CATEGORIES.map((c) => {
           const meta = categoryMeta[c]
           return (
-            <button key={c} onClick={() => setFilter(c)}
+            <button
+              key={c}
+              type="button"
+              aria-pressed={filter === c}
+              onClick={() => setFilter(c)}
               className="text-xs px-1.5 py-0.5 rounded-full transition-colors"
               style={{
                 background: filter === c ? 'var(--accent)' : 'var(--bg3)',
@@ -182,7 +189,7 @@ function ChronicleTab() {
                     {/* Story card */}
                     <div className="ml-3 rounded-lg p-2 transition-colors"
                       style={{ background: 'var(--bg3)' }}>
-                      <button onClick={() => toggle(e.id)} className="w-full text-left">
+                      <button type="button" aria-expanded={isExpanded} onClick={() => toggle(e.id)} className="w-full text-left">
                         <div className="flex items-center gap-1.5">
                           <span className="text-xs font-medium truncate" style={{ color: 'var(--text)' }}>
                             {meta.label}
