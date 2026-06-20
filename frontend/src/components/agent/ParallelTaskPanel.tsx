@@ -131,6 +131,7 @@ export default function ParallelTaskPanel() {
               setAnalysisStatus('analyzing')
             }
             if (status.status === 'completed') {
+              setAnalysisProgress(100)
               eventSource.close()
               eventSourceRef.current = null
               setAnalysisStatus('completed')

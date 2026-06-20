@@ -2,6 +2,19 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-20 - 并行完成态进度兜底
+
+#### Completed
+- `frontend/src/components/agent/ParallelTaskPanel.tsx` 在 `status === 'completed'` 分支补充 `setAnalysisProgress(100)`，确保并行任务完成时进度条始终归一到 100%，避免异常数据导致完成态残留未满进度。
+- `frontend/scripts/workspace-save-smoke.mjs` 补充对应断言，保证该语义存在。
+
+#### Verification
+- `npm run lint` - PASS。
+- `npm run smoke:workspace-save` - PASS。
+
+#### Secret handling
+- 本轮只处理并行进度完成态兜底与断言；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-20 - 并行进度值归一化保护
 
 #### Completed

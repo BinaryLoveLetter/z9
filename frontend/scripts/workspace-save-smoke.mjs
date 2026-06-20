@@ -204,6 +204,7 @@ async function main() {
   assertIncludes(parallelTaskPanel, "if (status.status === 'running')", 'parallel stream maps running status to analyzing state')
   assertIncludes(parallelTaskPanel, 'const normalizeProgress = (value: unknown)', 'parallel progress parser normalizes stream progress input')
   assertIncludes(parallelTaskPanel, 'Math.max(0, Math.min(100,', 'parallel progress is clamped between 0 and 100')
+  assertIncludes(parallelTaskPanel, "setAnalysisProgress(100)", 'parallel completed status forces progress bar completion')
   assertIncludes(parallelTaskPanel, "aria-label={t('parallel.removeTask', 'Remove task')}", 'parallel remove task icon button has an accessible name')
   assertIncludes(parallelTaskPanel, 'role="progressbar"', 'parallel analysis progress bar exposes progressbar role')
   assertIncludes(parallelTaskPanel, 'aria-valuetext={analysisStatusText || `${analysisProgress}%`}', 'parallel analysis progress bar exposes state text')
