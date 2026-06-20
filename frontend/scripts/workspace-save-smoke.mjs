@@ -336,6 +336,7 @@ async function main() {
   assertIncludes(composerInputBar, 'focus-within:!border-[var(--accent)]', 'composer input bar has a visible focus border')
   assertIncludes(composerInputBar, 'focus-within:!shadow-[0_0_0_1px_var(--accent)]', 'composer input bar has a visible focus outline')
   assertIncludes(composerInputBar, "aria-label={t('chat.addImage')}", 'composer attachment icon has an accessible name')
+  assertIncludes(composerInputBar, "aria-label={t('chat.removeImage')}", 'composer attachment remove icon has an accessible name')
   assertIncludes(composerInputBar, "aria-label={t('events.timeline.abort')}", 'composer abort icon has an accessible name')
   assertIncludes(composerInputBar, "aria-label={t('chat.send')}", 'composer send icon has an accessible name')
   assertIncludes(chatView, 'scrollFrameRef', 'chat auto-scroll batches DOM scroll work')

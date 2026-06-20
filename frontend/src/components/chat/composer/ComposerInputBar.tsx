@@ -132,6 +132,7 @@ const AttachmentPreview = memo(function AttachmentPreview({
           />
           <button
             type="button"
+            aria-label={t('chat.removeImage')}
             onClick={() => item.id && onRemoveAttachment(item.id)}
             title={t('chat.removeImage')}
             className="absolute -right-1 -top-1 rounded-full p-0.5"
