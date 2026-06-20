@@ -59,6 +59,7 @@ export default function VisionPanel({ vision, modelRuntime }: { vision: VisionSt
             value={url}
             onChange={(e) => setURL(e.target.value)}
             placeholder="https://example.com"
+            aria-label={t('vision.imageUrl')}
             className="w-full px-2 py-1.5 rounded text-xs border-none outline-none"
             style={{ background: 'var(--bg)', color: 'var(--text)' }}
           />
@@ -66,6 +67,7 @@ export default function VisionPanel({ vision, modelRuntime }: { vision: VisionSt
             <input
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
+              aria-label={t('vision.prompt')}
               className="flex-1 px-2 py-1.5 rounded text-xs border-none outline-none"
               style={{ background: 'var(--bg)', color: 'var(--text)' }}
             />
@@ -74,6 +76,8 @@ export default function VisionPanel({ vision, modelRuntime }: { vision: VisionSt
               onClick={analyze}
               disabled={!canRun}
               title={t('vision.analyzeScreenshot')}
+              aria-label={t('vision.analyzeScreenshot')}
+              aria-busy={running}
               className="p-1.5 rounded transition-opacity disabled:opacity-40"
               style={{ background: 'var(--accent)', color: '#fff' }}
             >

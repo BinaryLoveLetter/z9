@@ -550,6 +550,8 @@
   "vision.textOnlyModel": "仅文本模型",
   "vision.unavailable": "vision status unavailable",
   "vision.defaultPrompt": "检查页面可见状态、布局问题、文本溢出和空白区域。",
+  "vision.imageUrl": "图片 URL",
+  "vision.prompt": "分析提示词",
   "vision.analyzeScreenshot": "分析截图",
   "vision.analyzeFailed": "vision analyze failed",
   "vision.resultMode": "结果模式",

@@ -550,6 +550,8 @@
   "vision.textOnlyModel": "Text-only model",
   "vision.unavailable": "vision status unavailable",
   "vision.defaultPrompt": "Check visible page state, layout issues, text overflow, and blank areas.",
+  "vision.imageUrl": "Image URL",
+  "vision.prompt": "Analysis prompt",
   "vision.analyzeScreenshot": "Analyze screenshot",
   "vision.analyzeFailed": "vision analyze failed",
   "vision.resultMode": "Result mode",
