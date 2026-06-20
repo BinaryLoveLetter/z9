@@ -197,6 +197,7 @@ function LeftTree({ compact = false }: { compact?: boolean }) {
     <>
       <div className="p-2 border-b" style={{ borderColor: 'var(--border)' }}>
         <button
+          type="button"
           onClick={startNewSession}
           className="ui-focus-ring w-full flex min-h-9 items-center gap-2 rounded-md px-2 py-1.5 transition-colors hover:bg-[var(--bg3)]"
           style={{ color: 'var(--text)' }}
@@ -212,6 +213,7 @@ function LeftTree({ compact = false }: { compact?: boolean }) {
           <input
             className="flex-1 bg-transparent border-none outline-none text-xs"
             style={{ color: 'var(--text)' }}
+            aria-label={t('sidebar.search')}
             placeholder={t('sidebar.search')}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -224,6 +226,7 @@ function LeftTree({ compact = false }: { compact?: boolean }) {
           <button
             type="button"
             onClick={() => setShowArchived(!showArchived)}
+            aria-pressed={showArchived}
             className="w-full flex items-center gap-1.5 px-2 py-1 rounded text-xs transition-colors hover:bg-[var(--bg3)]"
             style={{ color: showArchived ? 'var(--accent)' : 'var(--text2)' }}
           >
@@ -235,7 +238,7 @@ function LeftTree({ compact = false }: { compact?: boolean }) {
         {search ? (
           visibleSessions.map((s) => (
             <div key={s.id} className="group flex w-full items-center rounded-md text-xs transition-colors" style={{ background: s.id === currentSessionId ? 'var(--bg3)' : 'transparent' }}>
-              <button type="button" onClick={() => { setCurrentSession(s.id); if (isMobile) setMobileSidebarOpen(false) }} className="ui-focus-ring flex min-h-9 flex-1 min-w-0 flex-col justify-center rounded-md px-2 py-1.5 text-left transition-colors hover:bg-[var(--bg3)]" style={{ color: s.id === currentSessionId ? 'var(--text)' : 'var(--text2)' }}>
+              <button type="button" aria-current={s.id === currentSessionId ? 'page' : undefined} onClick={() => { setCurrentSession(s.id); if (isMobile) setMobileSidebarOpen(false) }} className="ui-focus-ring flex min-h-9 flex-1 min-w-0 flex-col justify-center rounded-md px-2 py-1.5 text-left transition-colors hover:bg-[var(--bg3)]" style={{ color: s.id === currentSessionId ? 'var(--text)' : 'var(--text2)' }}>
                 <span className="block truncate">{s.title || t('sidebar.untitled')}</span>
                 {s.modelId && (
                   <span className="mt-0.5 truncate text-xs opacity-60" style={{ fontSize: '9px' }}>{formatSessionModelLabel(s.modelId)}</span>
@@ -247,6 +250,8 @@ function LeftTree({ compact = false }: { compact?: boolean }) {
           groupedSessions.map((group) => (
             <div key={group.key}>
               <button
+                type="button"
+                aria-expanded={!collapsedGroups.has(group.key)}
                 onClick={() => setCollapsedGroups((prev) => { const next = new Set(prev); if (next.has(group.key)) { next.delete(group.key) } else { next.add(group.key) }; return next })}
                 className="ui-focus-ring flex w-full min-h-7 items-center gap-1 rounded-md px-2 py-1 text-xs font-medium transition-colors hover:bg-[var(--bg3)]"
                 style={{ color: 'var(--text2)' }}
@@ -263,6 +268,7 @@ function LeftTree({ compact = false }: { compact?: boolean }) {
                 >
                   <button
                     type="button"
+                    aria-current={s.id === currentSessionId ? 'page' : undefined}
                     onClick={() => { setCurrentSession(s.id); if (isMobile) setMobileSidebarOpen(false) }}
                     className="ui-focus-ring flex min-h-9 flex-1 min-w-0 flex-col justify-center rounded-md px-2 py-1.5 text-left transition-colors hover:bg-[var(--bg3)]"
                     style={{ color: s.id === currentSessionId ? 'var(--text)' : 'var(--text2)' }}
@@ -299,6 +305,7 @@ function LeftTree({ compact = false }: { compact?: boolean }) {
       <div className="flex-1 overflow-y-auto p-2 space-y-1">
         {activeSectionConfig.children?.map((child) => (
           <button
+            type="button"
             key={child.id}
             onClick={() => {
               setSidebarTab(child.id)
@@ -331,8 +338,10 @@ function LeftTree({ compact = false }: { compact?: boolean }) {
           const active = activeSection === section.id
           return (
             <button
+              type="button"
               key={section.id}
               onClick={() => openSection(section.id)}
+              aria-pressed={active}
               className="ui-icon-button ui-focus-ring"
               style={{ background: active ? 'var(--bg3)' : 'transparent', color: active ? 'var(--accent)' : 'var(--text2)' }}
               title={t(section.labelKey)}
