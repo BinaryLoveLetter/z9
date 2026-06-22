@@ -8,6 +8,12 @@ export interface SessionInfo {
   updated_at?: number;
 }
 
+export interface PingResult {
+  ok: boolean;
+  error?: 'network' | 'http' | 'timeout';
+  statusCode?: number;
+}
+
 export interface SessionEvent {
   id?: string;
   type: string;
@@ -15,6 +21,34 @@ export interface SessionEvent {
   position?: number;
   data?: unknown;
   created_at?: string;
+}
+
+export interface AgentThread {
+  id: string;
+  session_id: string;
+  thread_id: string;
+  agent_name: string;
+  agent_role: string;
+  status: string;
+  result_summary?: string;
+  error_message?: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface RunArtifact {
+  thread_id: string;
+  agent_name: string;
+  agent_role: string;
+  status: string;
+  diff_files?: string[];
+  diff_count?: number;
+  diff_stat?: string;
+  summary?: string;
+  worktree?: string;
+  files_created?: string[];
+  files_modified?: string[];
+  files_deleted?: string[];
 }
 
 export class ApiClient {
@@ -39,6 +73,24 @@ export class ApiClient {
       return res.ok;
     } catch {
       return false;
+    }
+  }
+
+  // Ping with detailed error type for diagnostics
+  async pingWithStatus(): Promise<PingResult> {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 5000);
+    try {
+      const res = await fetch(`${this.baseUrl}/ping`, { signal: controller.signal });
+      clearTimeout(timeoutId);
+      if (res.ok) return { ok: true };
+      return { ok: false, error: 'http', statusCode: res.status };
+    } catch (err) {
+      clearTimeout(timeoutId);
+      if (err instanceof Error && err.name === 'AbortError') {
+        return { ok: false, error: 'timeout' };
+      }
+      return { ok: false, error: 'network' };
     }
   }
 
@@ -244,12 +296,46 @@ export class ApiClient {
       return { ok: false, error: 'fetch failed' };
     }
   }
+
+  // List agent threads for a session
+  async listAgentThreads(sessionId: string): Promise<AgentThread[]> {
+    try {
+      const res = await fetch(
+        `${this.baseUrl}/api/agent/threads?session_id=${encodeURIComponent(sessionId)}`
+      );
+      if (!res.ok) return [];
+      const data = await res.json();
+      const threads = Array.isArray(data?.threads) ? data.threads : [];
+      return threads
+        .map((thread: unknown) => normalizeAgentThread(thread))
+        .filter((thread: AgentThread | null): thread is AgentThread => thread !== null);
+    } catch {
+      return [];
+    }
+  }
+
+  // List run artifacts for a session, optionally filtered by thread
+  async getArtifacts(sessionId: string, threadId?: string): Promise<RunArtifact[]> {
+    try {
+      const params = new URLSearchParams({ session_id: sessionId });
+      if (threadId) params.set('thread_id', threadId);
+      const res = await fetch(`${this.baseUrl}/api/agent/artifact?${params.toString()}`);
+      if (!res.ok) return [];
+      const data = await res.json();
+      const artifacts = Array.isArray(data?.artifacts) ? data.artifacts : [];
+      return artifacts
+        .map((artifact: unknown) => normalizeRunArtifact(artifact))
+        .filter((artifact: RunArtifact | null): artifact is RunArtifact => artifact !== null);
+    } catch {
+      return [];
+    }
+  }
 }
 
 // Singleton
 export const apiClient = new ApiClient();
 
-function normalizeSession(value: unknown): SessionInfo | null {
+export function normalizeSession(value: unknown): SessionInfo | null {
   const session = asRecord(value);
   const id = stringValue(session.id);
   if (!id) return null;
@@ -261,7 +347,7 @@ function normalizeSession(value: unknown): SessionInfo | null {
   };
 }
 
-function normalizeSessionEvent(value: unknown): SessionEvent | null {
+export function normalizeSessionEvent(value: unknown): SessionEvent | null {
   const event = asRecord(value);
   const type = stringValue(event.type);
   if (!type) return null;
@@ -275,7 +361,46 @@ function normalizeSessionEvent(value: unknown): SessionEvent | null {
   };
 }
 
-function extractRecentFailedValidation(sessionId: string, events: SessionEvent[]): RecentFailedValidation | null {
+export function normalizeAgentThread(value: unknown): AgentThread | null {
+  const thread = asRecord(value);
+  const id = stringValue(thread.id);
+  const threadId = stringValue(thread.thread_id);
+  if (!id || !threadId) return null;
+  return {
+    id,
+    session_id: stringValue(thread.session_id),
+    thread_id: threadId,
+    agent_name: stringValue(thread.agent_name),
+    agent_role: stringValue(thread.agent_role),
+    status: stringValue(thread.status),
+    result_summary: stringValue(thread.result_summary) || undefined,
+    error_message: stringValue(thread.error_message) || undefined,
+    created_at: stringValue(thread.created_at) || undefined,
+    updated_at: stringValue(thread.updated_at) || undefined,
+  };
+}
+
+export function normalizeRunArtifact(value: unknown): RunArtifact | null {
+  const artifact = asRecord(value);
+  const threadId = stringValue(artifact.thread_id);
+  if (!threadId) return null;
+  return {
+    thread_id: threadId,
+    agent_name: stringValue(artifact.agent_name),
+    agent_role: stringValue(artifact.agent_role),
+    status: stringValue(artifact.status),
+    diff_files: stringArray(artifact.diff_files),
+    diff_count: optionalNumber(artifact.diff_count),
+    diff_stat: stringValue(artifact.diff_stat) || undefined,
+    summary: stringValue(artifact.summary) || undefined,
+    worktree: stringValue(artifact.worktree) || undefined,
+    files_created: stringArray(artifact.files_created),
+    files_modified: stringArray(artifact.files_modified),
+    files_deleted: stringArray(artifact.files_deleted),
+  };
+}
+
+export function extractRecentFailedValidation(sessionId: string, events: SessionEvent[]): RecentFailedValidation | null {
   for (const event of [...events].reverse()) {
     const data = asRecord(event.data);
     if (event.type === 'run.report') {
@@ -307,7 +432,7 @@ function extractRecentFailedValidation(sessionId: string, events: SessionEvent[]
   return null;
 }
 
-function firstValidationCommand(value: Record<string, unknown>): string | undefined {
+export function firstValidationCommand(value: Record<string, unknown>): string | undefined {
   for (const key of ['results', 'executed', 'recommended']) {
     const items = Array.isArray(value[key]) ? value[key] as unknown[] : [];
     for (const item of items) {
@@ -320,20 +445,30 @@ function firstValidationCommand(value: Record<string, unknown>): string | undefi
   return undefined;
 }
 
-function asRecord(value: unknown): Record<string, unknown> {
+export function asRecord(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
 }
 
-function stringValue(value: unknown): string {
+export function stringValue(value: unknown): string {
   return typeof value === 'string' ? value : value == null ? '' : String(value);
 }
 
-function numberValue(value: unknown): number {
+export function numberValue(value: unknown): number {
   const number = Number(value);
   return Number.isFinite(number) ? number : 0;
 }
 
-function optionalNumber(value: unknown): number | undefined {
+export function optionalNumber(value: unknown): number | undefined {
   const number = Number(value);
   return Number.isFinite(number) ? number : undefined;
+}
+
+export function stringArray(value: unknown): string[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const result: string[] = [];
+  for (const item of value) {
+    const str = stringValue(item);
+    if (str) result.push(str);
+  }
+  return result.length > 0 ? result : undefined;
 }

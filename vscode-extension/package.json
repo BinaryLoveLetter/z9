@@ -6,53 +6,151 @@
   "publisher": "alaric-ai",
   "license": "MIT",
   "icon": "icon.png",
-  "repository": { "type": "git", "url": "https://github.com/alaric-ai/alaric" },
-  "engines": { "vscode": "^1.90.0" },
-  "categories": ["Chat", "Programming Languages", "Machine Learning"],
-  "keywords": ["ai", "coding", "agent", "chat", "copilot"],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/alaric-ai/alaric"
+  },
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Chat",
+    "Programming Languages",
+    "Machine Learning"
+  ],
+  "keywords": [
+    "ai",
+    "coding",
+    "agent",
+    "chat",
+    "copilot"
+  ],
   "activationEvents": [],
   "main": "./out/extension.js",
   "contributes": {
     "commands": [
-      { "command": "alaric.openChat", "title": "Alaric: Open Chat" },
-      { "command": "alaric.refreshStatus", "title": "Alaric: Refresh Connection Status" },
-      { "command": "alaric.fixCode", "title": "Alaric: Fix Selected Code" },
-      { "command": "alaric.explainCode", "title": "Alaric: Explain Selected Code" },
-      { "command": "alaric.acceptDiff", "title": "Alaric: Accept Suggested Changes" },
-      { "command": "alaric.rejectDiff", "title": "Alaric: Reject Suggested Changes" },
-      { "command": "alaric.reviewDiff", "title": "Alaric: Review File Diff" },
-      { "command": "alaric.applyReview", "title": "Alaric: Apply Review Changes" },
-      { "command": "alaric.discardReview", "title": "Alaric: Discard Review Changes" },
-      { "command": "alaric.runInTerminal", "title": "Alaric: Run in Terminal" },
-      { "command": "alaric.openTerminal", "title": "Alaric: Open Terminal" },
-      { "command": "alaric.runSuggestedValidation", "title": "Alaric: Run Suggested Validation" },
-      { "command": "alaric.explainInTerminal", "title": "Alaric: Explain in Terminal" },
-      { "command": "alaric.fixInTerminal", "title": "Alaric: Fix in Terminal" }
+      {
+        "command": "alaric.openChat",
+        "title": "Alaric: Open Chat"
+      },
+      {
+        "command": "alaric.refreshStatus",
+        "title": "Alaric: Refresh Connection Status"
+      },
+      {
+        "command": "alaric.fixCode",
+        "title": "Alaric: Fix Selected Code"
+      },
+      {
+        "command": "alaric.explainCode",
+        "title": "Alaric: Explain Selected Code"
+      },
+      {
+        "command": "alaric.acceptDiff",
+        "title": "Alaric: Accept Suggested Changes"
+      },
+      {
+        "command": "alaric.rejectDiff",
+        "title": "Alaric: Reject Suggested Changes"
+      },
+      {
+        "command": "alaric.reviewDiff",
+        "title": "Alaric: Review File Diff"
+      },
+      {
+        "command": "alaric.applyReview",
+        "title": "Alaric: Apply Review Changes"
+      },
+      {
+        "command": "alaric.discardReview",
+        "title": "Alaric: Discard Review Changes"
+      },
+      {
+        "command": "alaric.runInTerminal",
+        "title": "Alaric: Run in Terminal"
+      },
+      {
+        "command": "alaric.openTerminal",
+        "title": "Alaric: Open Terminal"
+      },
+      {
+        "command": "alaric.runSuggestedValidation",
+        "title": "Alaric: Run Suggested Validation"
+      },
+      {
+        "command": "alaric.explainInTerminal",
+        "title": "Alaric: Explain in Terminal"
+      },
+      {
+        "command": "alaric.fixInTerminal",
+        "title": "Alaric: Fix in Terminal"
+      }
     ],
     "keybindings": [
-      { "command": "alaric.openChat", "key": "ctrl+shift+l", "mac": "cmd+shift+l" },
-      { "command": "alaric.fixCode", "key": "ctrl+shift+f", "mac": "cmd+shift+f" },
-      { "command": "alaric.acceptDiff", "key": "ctrl+shift+y", "mac": "cmd+shift+y" },
-      { "command": "alaric.rejectDiff", "key": "ctrl+shift+n", "mac": "cmd+shift+n" },
-      { "command": "alaric.runInTerminal", "key": "ctrl+shift+r", "mac": "cmd+shift+r" }
+      {
+        "command": "alaric.openChat",
+        "key": "ctrl+shift+l",
+        "mac": "cmd+shift+l"
+      },
+      {
+        "command": "alaric.fixCode",
+        "key": "ctrl+shift+f",
+        "mac": "cmd+shift+f"
+      },
+      {
+        "command": "alaric.acceptDiff",
+        "key": "ctrl+shift+y",
+        "mac": "cmd+shift+y"
+      },
+      {
+        "command": "alaric.rejectDiff",
+        "key": "ctrl+shift+n",
+        "mac": "cmd+shift+n"
+      },
+      {
+        "command": "alaric.runInTerminal",
+        "key": "ctrl+shift+r",
+        "mac": "cmd+shift+r"
+      }
     ],
     "menus": {
       "editor/context": [
-        { "command": "alaric.fixCode", "group": "navigation", "when": "editorHasSelection" },
-        { "command": "alaric.explainCode", "group": "navigation", "when": "editorHasSelection" },
-        { "command": "alaric.runSuggestedValidation", "group": "navigation" },
-        { "command": "alaric.fixInTerminal", "group": "navigation", "when": "editorHasSelection" },
-        { "command": "alaric.explainInTerminal", "group": "navigation", "when": "editorHasSelection" }
+        {
+          "command": "alaric.fixCode",
+          "group": "navigation",
+          "when": "editorHasSelection"
+        },
+        {
+          "command": "alaric.explainCode",
+          "group": "navigation",
+          "when": "editorHasSelection"
+        },
+        {
+          "command": "alaric.runSuggestedValidation",
+          "group": "navigation"
+        },
+        {
+          "command": "alaric.fixInTerminal",
+          "group": "navigation",
+          "when": "editorHasSelection"
+        },
+        {
+          "command": "alaric.explainInTerminal",
+          "group": "navigation",
+          "when": "editorHasSelection"
+        }
       ]
     }
   },
   "scripts": {
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
-    "package": "npx vsce package"
+    "package": "npx vsce package",
+    "test": "vitest run"
   },
   "devDependencies": {
     "@types/vscode": "^1.90.0",
-    "typescript": "^5.8.0"
+    "typescript": "^5.8.0",
+    "vitest": "^4.1.9"
   }
 }

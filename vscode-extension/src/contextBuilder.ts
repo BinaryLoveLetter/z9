@@ -74,7 +74,13 @@ export function buildExplainPrompt(context: EditorContext, recentFailure?: Recen
 }
 
 export function shellQuoteForTerminal(value: string): string {
-  const escaped = value.replace(/\r?\n/g, '\\n').replace(/"/g, '\\"').replace(/`/g, '``').replace(/\$/g, '`$');
+  // PowerShell 转义规则：反引号 ` 是转义字符，双引号字符串内需要转义 " ` $
+  // 转义顺序：先转义反引号本身（``），再用反引号转义双引号（`"）和美元符号（`$）
+  const escaped = value
+    .replace(/\r?\n/g, '\\n')
+    .replace(/`/g, '``')
+    .replace(/"/g, '`"')
+    .replace(/\$/g, '`$');
   return `"${escaped}"`;
 }
 
