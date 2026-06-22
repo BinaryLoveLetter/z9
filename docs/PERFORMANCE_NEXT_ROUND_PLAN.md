@@ -1,7 +1,7 @@
 # 性能优化下一轮执行方案
 
 > 日期：2026-06-21
-> 状态：进行中（方向一已复跑；方向四 benchmark 小闭环已完成，context.TODO 修复待后续独立处理）
+> 状态：进行中（方向一已复跑；方向四 benchmark 与 context 传播已完成，worktree 文件数/并发维度待补）
 > 前置文档：[当前性能基线](PERFORMANCE_BASELINE_CURRENT.md)、[性能与架构稳定性下一阶段方案](PERFORMANCE_ARCHITECTURE_NEXT_STAGE_PLAN.md)
 > 维护入口：本文件记录下一轮性能攻坚的四个方向、真实代码依据、分阶段步骤和验证方式。每完成一个方向更新 [DEV_PROGRESS.md](../DEV_PROGRESS.md) 并回写本文件状态。
 
@@ -300,17 +300,19 @@ Remove-Item Env:\ALARIC_SMOKE_DETAIL -ErrorAction SilentlyContinue
 
 | 方法 | 行号 | 模式 | 说明 |
 |------|------|------|------|
-| `Spawn` | L116 | 异步单个 | 委托 `SpawnContext(context.TODO(), ...)` |
+| `Spawn` | L116 | 异步单个 | 兼容入口，委托 `SpawnContext(context.Background(), ...)` |
 | `SpawnContext` | L131 | 异步单个 | `safego.Go` 启动 goroutine |
-| `SpawnParallel` | L386 | 并行 fan-out | goroutine + WaitGroup 并行调 `Spawn` |
-| `SpawnSync` | L565 | 同步单个 | 委托 `SpawnSyncContext(context.TODO(), ...)` |
+| `SpawnParallel` | L386 | 并行 fan-out | 兼容入口，委托 `SpawnParallelContext` |
+| `SpawnParallelContext` | L401 | 并行 fan-out | goroutine + WaitGroup 并行调 `SpawnContext` |
+| `SpawnSync` | L565 | 同步单个 | 兼容入口，委托 `SpawnSyncContext(context.Background(), ...)` |
 | `SpawnSyncContext` | L580 | 同步单个 | 阻塞执行 |
-| `RunSequential` | L807 | 串行编排 | coordinator → workers → reviewer |
+| `RunSequential` | L807 | 串行编排 | 兼容入口，委托 `RunSequentialContext` |
+| `RunSequentialContext` | L848 | 串行编排 | coordinator → workers → reviewer，取消后停止后续阶段 |
 
 **关键发现**：
 - `SpawnParallel`（[L386-449](../internal/agent/orchestrator.go)）只等待"spawn 完成"（注册 + goroutine 启动），**不等待 Agent 执行完成**。Agent 执行异步。
 - `RunSequential`（[L807-890](../internal/agent/orchestrator.go)）的 workers 是**串行** for 循环（注释 L848："避免 SQLite 并发写冲突"）。
-- `context.TODO()` 在 [L128](../internal/agent/orchestrator.go) 和 [L577](../internal/agent/orchestrator.go)，导致 `Spawn`/`SpawnSync` 无法被上层取消。
+- 2026-06-22 已修复旧 `context.TODO()` 问题：兼容入口改用 `context.Background()`，新增 context-aware 的 `SpawnParallelContext` 与 `RunSequentialContext`，上层可传入可取消 context。
 
 **Worktree Manager 无池化**（[internal/worktree/worktree.go](../internal/worktree/worktree.go)）：
 - `Create`（L51-84）：`git worktree add --detach <path> HEAD`，每次 fork git 进程 + checkout 整个文件树。
@@ -334,7 +336,7 @@ Remove-Item Env:\ALARIC_SMOKE_DETAIL -ErrorAction SilentlyContinue
 ### 问题分析
 
 1. **编排路径是性能盲区**：SpawnParallel 的 CAS 争用、worktree git 锁、Registry mu 竞争都无数据支撑。
-2. `context.TODO()` 不仅是代码质量问题，也影响超时取消传播的性能语义。
+2. `context.TODO()` 问题已在 2026-06-22 修复；后续关注用户 abort 是否需要接入硬取消注册表。
 3. Worktree 无池化在并行场景下可能成为串行瓶颈，但无 benchmark 无法确认。
 4. Registry `Unregister` 的 O(N*M) 在 Agent 数量多时是热点，但无 benchmark 无法量化。
 
@@ -345,7 +347,7 @@ Remove-Item Env:\ALARIC_SMOKE_DETAIL -ErrorAction SilentlyContinue
 - 步骤 4.4 已完成：新增 `BenchmarkOrchestratorRunSequential`，覆盖 coordinator → workers → reviewer 串行编排、任务拆解、DB 写入 `agent_threads/session_events` 与结果聚合；本机约 23.3ms/op。
 - 步骤 4.6 已完成：`scripts/perf-baseline.ps1` 已包含 `./internal/agent` 和 `./internal/worktree`。
 - 步骤 4.2 当前有 `BenchmarkWorktreeCreateRemove`，本机约 1.05s/op；文件数维度和并发 create 维度仍可作为后续 worktree pooling 前的专项补充。
-- 步骤 4.5 暂缓：`context.TODO()` 修复会影响 Orchestrator 调用方，等 benchmark 数据稳定后作为独立小重构处理。
+- 步骤 4.5 已完成：旧兼容入口不再使用 `context.TODO()`；`SpawnParallelContext` 与 `RunSequentialContext` 已接入 Web `POST /api/agent/run`，并补取消传播回归测试。
 
 ### 执行步骤（按优先级，每项独立可验证）
 
@@ -384,12 +386,12 @@ Remove-Item Env:\ALARIC_SMOKE_DETAIL -ErrorAction SilentlyContinue
 - 对比启用/禁用 worktree 的开销。
 - 验证：`go test -run '^$' -bench BenchmarkOrchestratorRunSequential -benchmem ./internal/agent`。
 
-**步骤 4.5：修复 context.TODO()（优先级 G，附带）**
+**步骤 4.5：修复 context.TODO()（已完成）**
 
-- 改 [orchestrator.go:128](../internal/agent/orchestrator.go) `Spawn`：增加 `context.Context` 参数版本已存在（`SpawnContext`），考虑废弃 `Spawn`，调用方改用 `SpawnContext` 传入可取消 context。
-- 同理 [orchestrator.go:577](../internal/agent/orchestrator.go) `SpawnSync` → `SpawnSyncContext`。
-- 调用方审查：`SpawnParallel`（L429 调 `Spawn`）、`RunSequential`（L825/L852/L873 调 `SpawnSync`）、`handleAgentRun`（[web_agent.go](../internal/app/web_agent.go)）。
-- 风险：API 变更影响调用方，需全量审查。可作为步骤 4.1-4.4 完成后的独立小重构。
+- `Spawn` / `SpawnSync` 兼容入口已改用 `context.Background()`，不再使用 `context.TODO()`。
+- 新增 `SpawnParallelContext`，并让 fan-out 内部调用 `SpawnContext`。
+- 新增 `RunSequentialContext`，并让 coordinator、worker、reviewer 三阶段调用 `SpawnSyncContext`；context 取消后停止后续阶段。
+- `handleAgentRun` 已接入 `RunSequentialContext` / `SpawnParallelContext`，同时保留后台 Agent 不依赖 HTTP 请求 context 的既有生命周期。
 - 验证：`go test -count=1 ./internal/agent ./internal/app` + `-race`。
 
 **步骤 4.6：把新 benchmark 纳入 perf-baseline.ps1（低风险）**
@@ -413,7 +415,7 @@ Remove-Item Env:\ALARIC_SMOKE_DETAIL -ErrorAction SilentlyContinue
 ### 风险与回退
 
 - 步骤 4.1-4.4（加 benchmark）：风险零，只加测试。
-- 步骤 4.5（修 context.TODO）：风险中，API 变更影响调用方。回退恢复 `Spawn`/`SpawnSync`。建议在 4.1-4.4 数据支撑下再决定是否做。
+- 步骤 4.5（修 context.TODO）：已完成。风险控制方式是保留兼容入口，新增 context-aware 入口并让内部编排优先使用新入口。
 - 步骤 4.6（纳入 perf-baseline）：风险低，回退删除数组项。
 
 ---
@@ -429,13 +431,13 @@ Remove-Item Env:\ALARIC_SMOKE_DETAIL -ErrorAction SilentlyContinue
     │       └─ 阶段 3.1 必须先做（量化再优化）
     │
     └── 方向四（多 Agent benchmark）── 独立，可并行
-            └─ 步骤 4.5 依赖 4.1-4.4 数据
+            └─ 步骤 4.5 已完成，后续关注用户 abort 硬取消
 ```
 
 - 方向一优先，确认基线后再启动方向二/三/四。
 - 方向二/三/四相互独立，可并行推进（但建议一次专注一个，避免改动交叉）。
 - 方向三的阶段 3.1（测量）必须先于 3.2-3.5（优化），避免盲优化。
-- 方向四的步骤 4.5（修 context.TODO）建议在 4.1-4.4 数据支撑下再决定。
+- 方向四的步骤 4.5（修 context.TODO）已完成；后续若继续增强，应评估用户 abort 是否接入硬取消。
 
 ## 验证与门禁
 
@@ -471,7 +473,7 @@ Remove-Item Env:\ALARIC_SMOKE_DETAIL -ErrorAction SilentlyContinue
 | tree cache 脏数据 | 方向二阶段 2.2 | 删除 cache 字段 |
 | status 并行化数据竞争 | 方向三阶段 3.2 | 改回串行（`-race` 必须通过） |
 | git 缓存导致状态感知延迟 | 方向三阶段 3.4 | 缩短或删除 git 缓存 |
-| context.TODO 修复影响调用方 | 方向四步骤 4.5 | 恢复 Spawn/SpawnSync |
+| context 传播影响调用方 | 方向四步骤 4.5 | 保留兼容入口，必要时恢复 Web 侧调用到旧入口 |
 | benchmark 退化 30%+ | 全部 | 先排查再决定是否回滚 |
 
 ## 完成判定

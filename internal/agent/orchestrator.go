@@ -125,7 +125,7 @@ func (o *Orchestrator) Spawn(
 	permMode types.PermissionMode,
 	permChecker types.PermissionChecker,
 ) (*State, *types.AgentThread, error) {
-	return o.SpawnContext(context.TODO(), provider, allTools, sessionID, parentThreadID, task, profileName, maxTurns, maxToolCallsPerTurn, permMode, permChecker)
+	return o.SpawnContext(context.Background(), provider, allTools, sessionID, parentThreadID, task, profileName, maxTurns, maxToolCallsPerTurn, permMode, permChecker)
 }
 
 func (o *Orchestrator) SpawnContext(
@@ -141,6 +141,12 @@ func (o *Orchestrator) SpawnContext(
 	permMode types.PermissionMode,
 	permChecker types.PermissionChecker,
 ) (*State, *types.AgentThread, error) {
+	if parentCtx == nil {
+		parentCtx = context.Background()
+	}
+	if err := parentCtx.Err(); err != nil {
+		return nil, nil, err
+	}
 	activeAgents := 0
 	if o.registry != nil {
 		activeAgents = o.registry.Count()
@@ -395,6 +401,28 @@ func (o *Orchestrator) SpawnParallel(
 	permMode types.PermissionMode,
 	permChecker types.PermissionChecker,
 ) ([]*State, []*types.AgentThread, error) {
+	return o.SpawnParallelContext(context.Background(), provider, allTools, sessionID, parentThreadID, tasks, profileNames, maxTurns, maxToolCallsPerTurn, permMode, permChecker)
+}
+
+func (o *Orchestrator) SpawnParallelContext(
+	parentCtx context.Context,
+	provider harness.LLMProvider,
+	allTools []tools.Tool,
+	sessionID string,
+	parentThreadID string,
+	tasks []string,
+	profileNames []string,
+	maxTurns int,
+	maxToolCallsPerTurn int,
+	permMode types.PermissionMode,
+	permChecker types.PermissionChecker,
+) ([]*State, []*types.AgentThread, error) {
+	if parentCtx == nil {
+		parentCtx = context.Background()
+	}
+	if err := parentCtx.Err(); err != nil {
+		return nil, nil, err
+	}
 	if len(tasks) != len(profileNames) {
 		return nil, nil, fmt.Errorf("tasks and profileNames must have same length: %d vs %d", len(tasks), len(profileNames))
 	}
@@ -426,7 +454,7 @@ func (o *Orchestrator) SpawnParallel(
 				}
 				mu.Unlock()
 			})
-			st, th, err := o.Spawn(provider, allTools, sessionID, parentThreadID,
+			st, th, err := o.SpawnContext(parentCtx, provider, allTools, sessionID, parentThreadID,
 				tasks[idx], profileNames[idx],
 				maxTurns, maxToolCallsPerTurn, permMode, permChecker)
 			mu.Lock()
@@ -574,7 +602,7 @@ func (o *Orchestrator) SpawnSync(
 	permMode types.PermissionMode,
 	permChecker types.PermissionChecker,
 ) (*State, *types.AgentThread, []types.Message, error) {
-	return o.SpawnSyncContext(context.TODO(), provider, allTools, sessionID, parentThreadID, task, profileName, maxTurns, maxToolCallsPerTurn, permMode, permChecker)
+	return o.SpawnSyncContext(context.Background(), provider, allTools, sessionID, parentThreadID, task, profileName, maxTurns, maxToolCallsPerTurn, permMode, permChecker)
 }
 
 func (o *Orchestrator) SpawnSyncContext(
@@ -590,6 +618,12 @@ func (o *Orchestrator) SpawnSyncContext(
 	permMode types.PermissionMode,
 	permChecker types.PermissionChecker,
 ) (*State, *types.AgentThread, []types.Message, error) {
+	if parentCtx == nil {
+		parentCtx = context.Background()
+	}
+	if err := parentCtx.Err(); err != nil {
+		return nil, nil, nil, err
+	}
 	activeAgents := 0
 	if o.registry != nil {
 		activeAgents = o.registry.Count()
@@ -814,15 +848,36 @@ func (o *Orchestrator) RunSequential(
 	permMode types.PermissionMode,
 	permChecker types.PermissionChecker,
 ) *CoordinatedRun {
+	return o.RunSequentialContext(context.Background(), provider, allTools, sessionID, task, maxTurns, maxToolCallsPerTurn, permMode, permChecker)
+}
+
+func (o *Orchestrator) RunSequentialContext(
+	parentCtx context.Context,
+	provider harness.LLMProvider,
+	allTools []tools.Tool,
+	sessionID string,
+	task string,
+	maxTurns int,
+	maxToolCallsPerTurn int,
+	permMode types.PermissionMode,
+	permChecker types.PermissionChecker,
+) *CoordinatedRun {
+	if parentCtx == nil {
+		parentCtx = context.Background()
+	}
 	parentThreadID := fmt.Sprintf("run-%s", uuid.New().String()[:8])
 	result := &CoordinatedRun{
 		SessionID:      sessionID,
 		ParentThreadID: parentThreadID,
 		Task:           task,
 	}
+	if parentCtx.Err() != nil {
+		return result
+	}
 
 	// Phase 1: Coordinator 分解任务
-	coordState, coordThread, coordMsgs, coordErr := o.SpawnSync(
+	coordState, coordThread, coordMsgs, coordErr := o.SpawnSyncContext(
+		parentCtx,
 		provider, allTools, sessionID, parentThreadID,
 		"将以下任务分解为2-3个可并行的子任务。每行一个子任务，格式：\"- [角色] 任务描述\"。角色可选：worker/reviewer/tester/explorer。不要用表格，只返回清单:\n\n"+task,
 		"coordinator", maxTurns, maxToolCallsPerTurn, permMode, permChecker,
@@ -837,6 +892,9 @@ func (o *Orchestrator) RunSequential(
 			Error:     coordThread.ErrorMessage,
 		}
 	}
+	if parentCtx.Err() != nil {
+		return result
+	}
 
 	// 解析 coordinator 输出为子任务
 	subtasks := parseSubtasks(coordMsgs, task)
@@ -849,7 +907,11 @@ func (o *Orchestrator) RunSequential(
 	if coordErr == nil || len(subtasks) > 0 {
 		result.Workers = make([]AgentResult, len(subtasks))
 		for i, st := range subtasks {
-			_, thread, _, wErr := o.SpawnSync(
+			if parentCtx.Err() != nil {
+				return result
+			}
+			_, thread, _, wErr := o.SpawnSyncContext(
+				parentCtx,
 				provider, allTools, sessionID, parentThreadID,
 				st.text, st.role,
 				maxTurns, maxToolCallsPerTurn, permMode, permChecker,
@@ -867,10 +929,14 @@ func (o *Orchestrator) RunSequential(
 			_ = wErr
 		}
 	}
+	if parentCtx.Err() != nil {
+		return result
+	}
 
 	// Phase 3: Reviewer 质量审查
 	reviewCtx := buildReviewContext(result, subtasks)
-	_, reviewThread, _, _ := o.SpawnSync(
+	_, reviewThread, _, _ := o.SpawnSyncContext(
+		parentCtx,
 		provider, allTools, sessionID, parentThreadID,
 		reviewCtx,
 		"reviewer", maxTurns, maxToolCallsPerTurn, permMode, permChecker,

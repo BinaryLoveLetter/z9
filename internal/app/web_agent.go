@@ -292,7 +292,8 @@ func (s *webServer) handleAgentRun(w http.ResponseWriter, r *http.Request) {
 			// Agent 运行可能持续数分钟，HTTP 响应发送后请求 context 会被取消
 			seqCtx, seqCancel := context.WithTimeout(context.Background(), time.Duration(maxTurns*maxToolCalls)*time.Minute)
 			defer seqCancel()
-			run := s.app.AgentOrchestrator.RunSequential(
+			run := s.app.AgentOrchestrator.RunSequentialContext(
+				seqCtx,
 				defaultProvider, allTools, sessionID, body.Task,
 				maxTurns, maxToolCalls, permMode, permChecker,
 			)
@@ -360,7 +361,8 @@ func (s *webServer) handleAgentRun(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	parentThreadID := fmt.Sprintf("run-%s", uuid.New().String()[:8])
-	states, threads, runErr := s.app.AgentOrchestrator.SpawnParallel(
+	states, threads, runErr := s.app.AgentOrchestrator.SpawnParallelContext(
+		context.Background(),
 		defaultProvider, allTools, body.SessionID, parentThreadID,
 		tasks, body.Roles,
 		maxTurns, maxToolCalls, permMode, permChecker,

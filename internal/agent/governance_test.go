@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -81,6 +82,60 @@ func TestOrchestratorCountsExistingAgentsInGovernanceBudget(t *testing.T) {
 	}
 	if govErr.Actual != 2 || govErr.Limit != 1 {
 		t.Fatalf("unexpected governance count: %#v", govErr)
+	}
+}
+
+func TestSpawnContextRejectsCanceledContextBeforeRegister(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	reg := NewRegistry()
+	orch := NewOrchestrator(reg, nil)
+	state, thread, err := orch.SpawnContext(ctx, nil, nil, "session-1", "", "task", "worker", 1, 4, "", nil)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("expected context.Canceled, got %T %v", err, err)
+	}
+	if state != nil || thread != nil {
+		t.Fatalf("expected no agent state or thread, got state=%v thread=%v", state, thread)
+	}
+	if got := reg.Count(); got != 0 {
+		t.Fatalf("registry count = %d, want 0", got)
+	}
+}
+
+func TestSpawnParallelContextRejectsCanceledContextBeforeFanout(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	reg := NewRegistry()
+	orch := NewOrchestrator(reg, nil)
+	states, threads, err := orch.SpawnParallelContext(ctx, nil, nil, "session-1", "", []string{"a", "b"}, []string{"worker", "reviewer"}, 1, 4, "", nil)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatalf("expected context.Canceled, got %T %v", err, err)
+	}
+	if states != nil || threads != nil {
+		t.Fatalf("expected no spawned agents, got states=%v threads=%v", states, threads)
+	}
+	if got := reg.Count(); got != 0 {
+		t.Fatalf("registry count = %d, want 0", got)
+	}
+}
+
+func TestRunSequentialContextStopsBeforeCoordinatorWhenCanceled(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+
+	reg := NewRegistry()
+	orch := NewOrchestrator(reg, nil)
+	result := orch.RunSequentialContext(ctx, nil, nil, "session-1", "task", 1, 4, "", nil)
+	if result == nil {
+		t.Fatal("expected run result")
+	}
+	if result.Coordinator != nil || len(result.Workers) != 0 || result.Reviewer != nil {
+		t.Fatalf("expected canceled run to skip all phases, got %#v", result)
+	}
+	if got := reg.Count(); got != 0 {
+		t.Fatalf("registry count = %d, want 0", got)
 	}
 }
 

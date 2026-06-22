@@ -2,6 +2,31 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-22 - Orchestrator 取消传播补强
+
+#### Completed
+- 新增并接入 Orchestrator context-aware 编排入口：
+  - `SpawnParallelContext` 传递父级 context 到每个 `SpawnContext`，取消后不再继续 fan-out。
+  - `RunSequentialContext` 传递父级 context 到 coordinator、worker、reviewer 三阶段，取消后停止后续阶段。
+  - 旧 `Spawn`、`SpawnSync`、`SpawnParallel`、`RunSequential` 保持兼容，但内部改用 `context.Background()`，不再使用 `context.TODO()`。
+- Web `POST /api/agent/run` 已对齐新入口：
+  - coordinator 串行链路继续使用独立后台 timeout context，不依赖 HTTP 请求生命周期。
+  - 并行 fan-out 显式调用 `SpawnParallelContext`，保留后台 Agent 不随 HTTP handler 返回而取消的既有语义。
+- 补充取消传播回归测试：已取消 context 下，`SpawnContext` 不注册 Agent，`SpawnParallelContext` 不启动 fan-out，`RunSequentialContext` 不启动 coordinator/worker/reviewer 阶段。
+- 回写 `docs/PERFORMANCE_NEXT_ROUND_PLAN.md`，标记方向四步骤 4.5 已完成，后续仍保留 worktree 文件数/并发维度补强。
+
+#### Verification
+- `go test -count=1 ./internal/agent` - PASS。
+- `go test -count=1 ./internal/app` - PASS。
+- `go test -count=1 -race ./internal/agent ./internal/app` - BLOCKED；当前 `CGO_ENABLED=0`，临时启用 `CGO_ENABLED=1` 后本机 PATH 缺少 `gcc`，Go race detector 无法构建 `runtime/cgo`。
+- `git diff --check` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` - PASS，敏感信息扫描未发现明显密钥。
+
+#### Secret handling
+- 本轮只处理 Orchestrator context 传播、Web 调用对齐、回归测试和中文进度文档；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-22 - 多 Agent 编排 benchmark 补齐
 
 #### Completed
