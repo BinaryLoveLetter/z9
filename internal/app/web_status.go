@@ -124,7 +124,8 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 		webJSONError(w, http.StatusBadRequest, "invalid session_id")
 		return
 	}
-	if cached, ok := s.cachedStatusResponse(sessionID); ok {
+	includeGitDiff := webStatusIncludeGitDiff(r)
+	if cached, ok := s.cachedStatusResponse(sessionID, includeGitDiff); ok {
 		_, _ = w.Write(cached)
 		return
 	}
@@ -283,7 +284,11 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 			})
 		}
 	}
-	out.Git = webGitSummaryFor(out.WorkingDir)
+	if includeGitDiff {
+		out.Git = s.gitSummaryFor(out.WorkingDir)
+	} else {
+		out.Git = s.gitSummaryQuickFor(out.WorkingDir)
+	}
 	out.Logs = s.runtimeLogSummary(out.Hooks)
 	out.AgentGovernance = s.agentGovernanceForSession(sessionID)
 	if sessionID != "" && s.app != nil && s.app.DB != nil {
@@ -302,19 +307,20 @@ func (s *webServer) handleStatus(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	body := buf.Bytes()
-	s.storeStatusResponse(sessionID, body)
+	s.storeStatusResponse(sessionID, includeGitDiff, body)
 	_, _ = w.Write(body)
 }
 
 const webStatusCacheTTL = time.Second
 
 type webStatusCacheEntry struct {
-	SessionID string
-	ExpiresAt int64
-	Body      []byte
+	SessionID      string
+	IncludeGitDiff bool
+	ExpiresAt      int64
+	Body           []byte
 }
 
-func (s *webServer) cachedStatusResponse(sessionID string) ([]byte, bool) {
+func (s *webServer) cachedStatusResponse(sessionID string, includeGitDiff bool) ([]byte, bool) {
 	if s == nil {
 		return nil, false
 	}
@@ -322,7 +328,7 @@ func (s *webServer) cachedStatusResponse(sessionID string) ([]byte, bool) {
 	s.statusMu.Lock()
 	defer s.statusMu.Unlock()
 	cached := s.statusCache
-	if cached.SessionID != sessionID || cached.ExpiresAt <= now || len(cached.Body) == 0 {
+	if cached.SessionID != sessionID || cached.IncludeGitDiff != includeGitDiff || cached.ExpiresAt <= now || len(cached.Body) == 0 {
 		return nil, false
 	}
 	body := make([]byte, len(cached.Body))
@@ -330,7 +336,7 @@ func (s *webServer) cachedStatusResponse(sessionID string) ([]byte, bool) {
 	return body, true
 }
 
-func (s *webServer) storeStatusResponse(sessionID string, body []byte) {
+func (s *webServer) storeStatusResponse(sessionID string, includeGitDiff bool, body []byte) {
 	if s == nil || len(body) == 0 {
 		return
 	}
@@ -339,9 +345,10 @@ func (s *webServer) storeStatusResponse(sessionID string, body []byte) {
 	s.statusMu.Lock()
 	defer s.statusMu.Unlock()
 	s.statusCache = webStatusCacheEntry{
-		SessionID: sessionID,
-		ExpiresAt: time.Now().Add(webStatusCacheTTL).UnixNano(),
-		Body:      cached,
+		SessionID:      sessionID,
+		IncludeGitDiff: includeGitDiff,
+		ExpiresAt:      time.Now().Add(webStatusCacheTTL).UnixNano(),
+		Body:           cached,
 	}
 }
 
@@ -352,6 +359,14 @@ func (s *webServer) clearStatusCache() {
 	s.statusMu.Lock()
 	defer s.statusMu.Unlock()
 	s.statusCache = webStatusCacheEntry{}
+}
+
+func webStatusIncludeGitDiff(r *http.Request) bool {
+	if r == nil {
+		return false
+	}
+	raw := strings.TrimSpace(r.URL.Query().Get("include_git_diff"))
+	return raw == "1" || strings.EqualFold(raw, "true") || strings.EqualFold(raw, "yes")
 }
 
 func formatProjectMemoryKey(group, key string) string {

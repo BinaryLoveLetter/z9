@@ -13,12 +13,12 @@
 | 路径 | 当前基线 | 判断 |
 |---|---:|---|
 | 工作区 1000 文件读取 | 约 1.4ms/op | 可接受，后续重点看 10000 文件和真实 tree API |
-| 真实 workspace tree handler | 约 10.6-12.1ms/op，约 5.13MB/op | 已支持懒加载参数；大目录候选项改为有界 Top-N 选择，避免全量排序 |
-| 真实 workspace search handler | 冷扫描约 31.6-35.3ms/op，约 1.18-1.22MB/op；重复查询缓存约 9.7-11.9us/op | 小文件走快速路径，大文件走逐行扫描；同 root+query 的短时间重复查询走 2 秒本地缓存 |
+| 真实 workspace tree handler | 2000 文件约 16ms/op；10000 文件约 52.5ms/op；10000 文件缓存约 70us/op | 已支持懒加载和短 TTL 缓存；10000 文件场景当前不是最高优先级瓶颈 |
+| 真实 workspace search handler | 360 文件冷扫描约 62.7ms/op；10000 文件约 88.9ms/op；10000 文件缓存约 37us/op | 小文件走快速路径，大文件走逐行扫描；同 root+query 的短时间重复查询走 2 秒本地缓存 |
 | 真实 workspace file preview handler | 冷预览约 2.18-2.24ms/op，约 185KB/op；重复预览缓存约 90-97us/op | 同 root+path 且 size/mtime 未变化的短时间重复预览走 2 秒本地缓存；Web 保存后清理缓存 |
-| 真实 status handler | 冷聚合约 0.52-0.58s/op；重复状态缓存约 9-11us/op | GET `/api/status` 走 1 秒本地缓存；POST 记忆变更后清理缓存 |
+| 真实 status handler | 默认冷聚合约 305ms/op；含 diff 约 659ms/op；重复状态缓存约 23us/op | 默认只返回 quick git summary；diff 行和 last commit 通过 `include_git_diff=1` 按需返回 |
 | 真实 session events handler | 冷读取约 0.50-0.58ms/op，约 249KB/op；重复事件缓存约 23-30us/op | 同 session/after/limit 的短时间重复读取走 1 秒本地缓存；写入 run event 后清理缓存 |
-| 多 Agent 编排 benchmark | SpawnParallel 2/4/8/16 约 1.44/1.51/1.51/1.59ms/op；RunSequential 约 23.3ms/op；worktree create/remove 约 1.05s/op | SpawnParallel benchmark 不绑定 DB，用于隔离 fan-out 成本；worktree 是后续池化候选点 |
+| 多 Agent 编排 benchmark | SpawnParallel 2/4/8/16 约 1.4ms 级；RunSequential 约 23ms/op；启用 worktree 后 1000 文件 sync 约 10.35s/op | 纯 fan-out 不是瓶颈；worktree enabled Orchestrator 是下一轮池化/复用候选点 |
 | 前端 Run Details 聚合/渲染 | 600 事件 pressure smoke 低于 80ms；专项首屏阈值 2.5s；interaction smoke 桌面 215ms、窄屏 896ms | 无新事件轮询跳过 `setEvents`；卡片派生摘要使用 `useMemo` |
 | 前端 Monaco/文件打开 | interaction smoke 桌面 `open-readme-file=95ms`、窄屏 `open-readme-file=293ms` | 文件打开时先展示轻量文本预览，再等待 Monaco 接管；不可编辑、截断、脱敏或大于 120KB 的文件走轻量编辑器 |
 | 前端 workspace tab 缓存 | 最多保留 12 个已保存 tab，总内容目标 512KB；interaction smoke 桌面 `open-readme-file=87ms`、窄屏 `open-readme-file=251ms` | 自动淘汰最久未访问的已保存非当前 tab；未保存 tab 不自动淘汰 |
@@ -164,6 +164,22 @@
   4. Worktree create/remove 单次约 1.05s，是多 Agent 隔离路径里最值得后续池化或复用评估的 I/O 成本。
 - 2026-06-23 worktree pooling 评估数据补齐。`BenchmarkWorktreeCreateRemove`、`BenchmarkWorktreeCreate`、`BenchmarkWorktreeRemove`、`BenchmarkWorktreeCreateParallel` 均覆盖 10/100/1000 文件仓库维度。`-benchtime=1x` 样本中，端到端 create/remove 在 1000 文件下约 1.84s/op，create 单项约 1.09s/op，remove 单项约 0.64s/op，并发 create 1000 文件约 1.63s/op。结论：worktree 隔离成本主要来自真实 git I/O，1000 文件维度已足够支持后续评估 worktree pooling。
 - 2026-06-23 status 冷聚合 breakdown fixture 改为真实临时 git repo + 小型 DB 样本。`gitSummary` 是主要热点；合并 branch/status 查询并按需跳过 diff 后，10x breakdown 中 `gitSummary` 约 0.99s/op、436KB/op、3967 allocs/op，其余 DB/process/localEnv 项均低于 0.11ms/op 量级。继续优化应优先考虑状态页是否能接受延迟加载 diff 细节，而不是继续压缩 DB summary。
+- 2026-06-23 性能补强四项收口。`scripts/perf-baseline.ps1 -BenchTime 1x -Count 1` 通过并写入 `.alaric/perf/latest.json`，共 78 条 benchmark 记录。
+
+  后端 benchmark 关键数据：
+  - status：默认 `BenchmarkHandleStatus` 约 305ms/op、810KB/op、9851 allocs/op；显式 `include_git_diff=1` 的 `BenchmarkHandleStatusWithGitDiff` 约 659ms/op。`BenchmarkHandleStatusBreakdown/gitSummaryQuick` 约 235ms/op，`gitSummaryWithDiff` 约 706ms/op。默认 `/api/status` 已改为不返回 diff 行和 last commit，详情按需请求。
+  - workspace 10000 文件：`BenchmarkHandleWorkspaceTreeHugeDirectory` 约 52.5ms/op、21.98MB/op、103761 allocs/op；缓存命中约 70us/op。`BenchmarkHandleWorkspaceSearchHugeWorkspace` 约 88.9ms/op、3.09MB/op、24960 allocs/op；缓存命中约 37us/op。当前看 10000 文件 tree/search 不是最高优先级瓶颈。
+  - worktree enabled Orchestrator：`BenchmarkOrchestratorSpawnSyncWithWorktree/files=10/100/1000` 约 1.38s/3.05s/10.35s；`BenchmarkOrchestratorSpawnParallelWithWorktree/tasks=2/4 files=100` 约 2.85s/3.13s。对比原始 `BenchmarkWorktreeCreateRemove/files=1000` 约 1.73s，真实编排路径还叠加工具初始化、diff stat/files 和 cleanup 成本。
+
+  前端 `smoke:interaction-performance` repeat=3 detail median：
+  - 桌面：initial-load 251ms、select-session 155ms、workspace.click-tab 138ms、workspace.wait-readme 39ms、open-workspace-panel 174ms、open-readme-file 65ms、open-run-details 269ms。
+  - 窄屏：initial-load 267ms、mobile-open-sidebar 75ms、select-session 105ms、workspace.wait-readme 820ms、open-workspace-panel 1019ms、open-readme-file 61ms、open-run-details 258ms。
+
+  关键结论：
+  1. worktree pooling 或 worktree 复用值得作为下一轮最高优先级 spike；需要同时拆 `git worktree add/remove`、tool factory、`DiffStat` 和 `DiffFiles` 成本。
+  2. status 默认冷聚合已降到约 0.3s 级别，剩余主要是单次 `git status --porcelain -b` 子进程成本；短期不建议为了几十到一两百毫秒引入复杂并行化。
+  3. workspace 10000 文件 tree/search 在本机仍低于 100ms，缓存命中为微秒级；除非真实 P95 暴露问题，不优先继续优化。
+  4. 窄屏 `workspace.wait-readme` 本轮 820ms，需下一轮先复跑确认是否稳定退化；桌面工作区首开已很快。
 - patch 路径当前不优先优化，除非真实大 diff 或多文件 apply 暴露新瓶颈。
 - benchmark 不作为发布硬阻塞项，但如果同机同命令出现 30% 以上退化，应先解释原因再继续合并优化。
 
@@ -203,4 +219,4 @@ Remove-Item Env:\ALARIC_SMOKE_DETAIL -ErrorAction SilentlyContinue
 
 ## 下一步
 
-继续执行个人使用性能打磨。`open-readme-file` 已稳定在 60ms 左右，桌面 `open-workspace-panel` 已通过详细指标和根目录树预取降到约 489ms，窄屏 `open-workspace-panel` 保持约 750ms 级别。下一步不建议继续盲改工作区首开，除非真实项目大目录场景显示 `workspace.wait-readme` 或 tree API 再次成为 P95 瓶颈。
+下一轮优先级：先做 worktree pooling / 复用 spike，并把 Orchestrator worktree 成本拆成 create/remove、tool factory、diff stat/files、cleanup 四段；其次复跑窄屏 `workspace.wait-readme`，确认 820ms 是否稳定退化。status 默认冷聚合已降到约 0.3s，workspace 10000 文件 tree/search 仍低于 100ms，短期不作为最高优先级优化点。

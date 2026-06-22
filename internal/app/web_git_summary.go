@@ -17,7 +17,29 @@ func webGitSummaryFor(workingDir string) webGitSummary {
 	return webGitSummaryForContext(ctx, workingDir)
 }
 
+func webGitSummaryQuickFor(workingDir string) webGitSummary {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	return webGitSummaryQuickForContext(ctx, workingDir)
+}
+
 func webGitSummaryForContext(ctx context.Context, workingDir string) webGitSummary {
+	return webGitSummaryForContextOptions(ctx, workingDir, webGitSummaryOptions{
+		IncludeDiff:       true,
+		IncludeLastCommit: true,
+	})
+}
+
+func webGitSummaryQuickForContext(ctx context.Context, workingDir string) webGitSummary {
+	return webGitSummaryForContextOptions(ctx, workingDir, webGitSummaryOptions{})
+}
+
+type webGitSummaryOptions struct {
+	IncludeDiff       bool
+	IncludeLastCommit bool
+}
+
+func webGitSummaryForContextOptions(ctx context.Context, workingDir string, opts webGitSummaryOptions) webGitSummary {
 	out := webGitSummary{Branch: "unknown", Files: []webGitFileSummary{}}
 	if strings.TrimSpace(workingDir) == "" {
 		out.Error = "working directory unavailable"
@@ -38,7 +60,7 @@ func webGitSummaryForContext(ctx context.Context, workingDir string) webGitSumma
 		out.Branch = "unknown"
 	}
 	out.Files = parseWebGitStatus(statusBody)
-	if len(out.Files) > 0 {
+	if opts.IncludeDiff && len(out.Files) > 0 {
 		if webGitSummaryNeedsUnstagedDiff(out.Files) {
 			if diff, err := runGitSummaryCommandContext(ctx, workingDir, "diff", "--no-ext-diff", "--unified=3"); err == nil {
 				safeDiff, _ := webSafeContent(diff)
@@ -51,9 +73,13 @@ func webGitSummaryForContext(ctx context.Context, workingDir string) webGitSumma
 				attachWebGitDiff(out.Files, safeDiff)
 			}
 		}
-		finalizeWebGitSummary(&out)
 	}
-	if commit, err := runGitSummaryCommandContext(ctx, workingDir, "log", "-1", "--pretty=format:%h%x00%s"); err == nil {
+	finalizeWebGitSummary(&out)
+	if opts.IncludeLastCommit {
+		commit, err := runGitSummaryCommandContext(ctx, workingDir, "log", "-1", "--pretty=format:%h%x00%s")
+		if err != nil {
+			return out
+		}
 		parts := strings.SplitN(commit, "\x00", 2)
 		out.LastCommit = strings.TrimSpace(parts[0])
 		if len(parts) > 1 {
@@ -313,30 +339,49 @@ func runGitSummaryCommandContext(ctx context.Context, workingDir string, args ..
 const webGitSummaryCacheTTL = 5 * time.Second
 
 type webGitSummaryCacheEntry struct {
-	WorkingDir string
-	Summary    webGitSummary
-	ExpiresAt  int64
+	WorkingDir  string
+	IncludeDiff bool
+	Summary     webGitSummary
+	ExpiresAt   int64
 }
 
 // gitSummaryFor 返回 git 摘要，带 5 秒缓存。
 // git 状态在短时间内通常稳定，缓存可避免重复启动 git 子进程。
 func (s *webServer) gitSummaryFor(workingDir string) webGitSummary {
+	return s.gitSummaryForOptions(workingDir, true)
+}
+
+// gitSummaryQuickFor 返回不含 diff 行详情的 git 摘要，用于 /api/status 默认冷路径。
+func (s *webServer) gitSummaryQuickFor(workingDir string) webGitSummary {
+	return s.gitSummaryForOptions(workingDir, false)
+}
+
+func (s *webServer) gitSummaryForOptions(workingDir string, includeDiff bool) webGitSummary {
 	if s == nil {
+		if !includeDiff {
+			return webGitSummaryQuickFor(workingDir)
+		}
 		return webGitSummaryFor(workingDir)
 	}
 	now := time.Now().UnixNano()
 	s.gitSummaryMu.Lock()
 	cached := s.gitSummaryCache
 	s.gitSummaryMu.Unlock()
-	if cached.WorkingDir == workingDir && cached.ExpiresAt > now {
+	if cached.WorkingDir == workingDir && cached.IncludeDiff == includeDiff && cached.ExpiresAt > now {
 		return cached.Summary
 	}
-	summary := webGitSummaryFor(workingDir)
+	var summary webGitSummary
+	if includeDiff {
+		summary = webGitSummaryFor(workingDir)
+	} else {
+		summary = webGitSummaryQuickFor(workingDir)
+	}
 	s.gitSummaryMu.Lock()
 	s.gitSummaryCache = webGitSummaryCacheEntry{
-		WorkingDir: workingDir,
-		Summary:    summary,
-		ExpiresAt:  time.Now().Add(webGitSummaryCacheTTL).UnixNano(),
+		WorkingDir:  workingDir,
+		IncludeDiff: includeDiff,
+		Summary:     summary,
+		ExpiresAt:   time.Now().Add(webGitSummaryCacheTTL).UnixNano(),
 	}
 	s.gitSummaryMu.Unlock()
 	return summary

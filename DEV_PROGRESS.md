@@ -2,6 +2,33 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-23 - 性能补强四项收口
+
+#### Completed
+- 补启用 worktree 的 Orchestrator 端到端 benchmark：
+  - 新增 `BenchmarkOrchestratorSpawnSyncWithWorktree`，覆盖 10/100/1000 文件仓库维度。
+  - 新增 `BenchmarkOrchestratorSpawnParallelWithWorktree`，覆盖 2/4 个并发 agent、100 文件仓库维度。
+  - benchmark 走真实临时 git repo + `worktree.Manager`，覆盖 create、agent run、diff stat/files 和 cleanup。
+- 优化 `/api/status` 冷聚合默认路径：
+  - 默认 status 改用 quick git summary，只返回 branch、changed files 和计数。
+  - diff 行详情与 last commit 迁到 `include_git_diff=1` 详情路径。
+  - status 响应缓存与 git summary 缓存均区分是否包含 diff，避免 quick/full 互相污染。
+- 补 workspace 10000 文件级 benchmark：
+  - 新增 `BenchmarkHandleWorkspaceTreeHugeDirectory` / `Cached`。
+  - 新增 `BenchmarkHandleWorkspaceSearchHugeWorkspace` / `Cached`。
+- 复跑前端三轮 detail interaction smoke，并把本轮关键数据写入性能基线文档。
+
+#### Verification
+- `go test -count=1 ./internal/app ./internal/agent` - PASS。
+- `go test -run '^$' -bench 'BenchmarkOrchestrator(SpawnSyncWithWorktree|SpawnParallelWithWorktree)' -benchtime=1x -benchmem ./internal/agent` - PASS。关键数据：sync worktree files=10/100/1000 约 2.22s/3.41s/5.94s；parallel tasks=2/4 files=100 约 3.73s/3.82s。
+- `go test -run '^$' -bench 'BenchmarkHandleStatus($|WithGitDiff|Breakdown)' -benchtime=1x -benchmem ./internal/app` - PASS。默认 status 约 0.37s/op，显式 diff 约 1.23s/op；`gitSummaryQuick` 约 0.34s/op，`gitSummaryWithDiff` 约 0.91s/op。
+- `go test -run '^$' -bench 'BenchmarkHandleWorkspace(TreeHuge|SearchHuge)' -benchtime=1x -benchmem ./internal/app` - PASS。10000 文件 tree/search 冷路径约 36.5ms/53.1ms，缓存命中约 45us/33us。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\perf-baseline.ps1 -BenchTime 1x -Count 1` - PASS，生成 `.alaric/perf/latest.json`，共 78 条 benchmark 记录。总跑关键数据：默认 status 约 305ms，status with diff 约 659ms，Orchestrator worktree files=1000 约 10.35s，workspace 10000 tree/search 约 52.5ms/88.9ms。
+- `cd frontend; ALARIC_SMOKE_REPEAT=3; ALARIC_SMOKE_DETAIL=1; npm run smoke:interaction-performance` - PASS。median：桌面 open-workspace-panel 174ms、workspace.wait-readme 39ms、open-run-details 269ms；窄屏 open-workspace-panel 1019ms、workspace.wait-readme 820ms、open-run-details 258ms。
+
+#### Secret handling
+- 本轮只处理本地 benchmark、status API 性能、workspace 大目录测量、前端 smoke 和中文文档；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-23 - Worktree benchmark 与本地性能工程补强
 
 #### Completed

@@ -817,6 +817,71 @@ func BenchmarkHandleWorkspaceTreeLargeDirectoryCached(b *testing.B) {
 		}
 	}
 }
+
+func BenchmarkHandleWorkspaceTreeHugeDirectory(b *testing.B) {
+	srv := newHugeWorkspaceTreeBenchmarkServer(b, 10000)
+
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		srv.clearWorkspaceTreeCache()
+		req := httptest.NewRequest(http.MethodGet, "/api/workspace/tree", nil)
+		rr := httptest.NewRecorder()
+		srv.handleWorkspaceTree(rr, req)
+		if rr.Code != http.StatusOK {
+			b.Fatalf("unexpected status: %d", rr.Code)
+		}
+	}
+}
+
+func BenchmarkHandleWorkspaceTreeHugeDirectoryCached(b *testing.B) {
+	srv := newHugeWorkspaceTreeBenchmarkServer(b, 10000)
+	warmReq := httptest.NewRequest(http.MethodGet, "/api/workspace/tree", nil)
+	warmRR := httptest.NewRecorder()
+	srv.handleWorkspaceTree(warmRR, warmReq)
+	if warmRR.Code != http.StatusOK {
+		b.Fatalf("warmup status: %d", warmRR.Code)
+	}
+
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		req := httptest.NewRequest(http.MethodGet, "/api/workspace/tree", nil)
+		rr := httptest.NewRecorder()
+		srv.handleWorkspaceTree(rr, req)
+		if rr.Code != http.StatusOK {
+			b.Fatalf("unexpected status: %d", rr.Code)
+		}
+	}
+}
+
+func newHugeWorkspaceTreeBenchmarkServer(b *testing.B, rootFileCount int) *webServer {
+	b.Helper()
+	dir := b.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "README.md"), []byte("readme\n"), 0600); err != nil {
+		b.Fatalf("write readme: %v", err)
+	}
+	for i := 0; i < rootFileCount; i++ {
+		name := fmt.Sprintf("file-%05d.go", i)
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("package main\n"), 0600); err != nil {
+			b.Fatalf("write %s: %v", name, err)
+		}
+	}
+	for _, name := range []string{"cmd", "docs", "internal"} {
+		subdir := filepath.Join(dir, name)
+		if err := os.Mkdir(subdir, 0700); err != nil {
+			b.Fatalf("mkdir %s: %v", name, err)
+		}
+		for i := 0; i < 120; i++ {
+			child := fmt.Sprintf("child-%04d.go", i)
+			if err := os.WriteFile(filepath.Join(subdir, child), []byte("package main\n"), 0600); err != nil {
+				b.Fatalf("write %s/%s: %v", name, child, err)
+			}
+		}
+	}
+	return &webServer{app: &App{CommandServices: &commands.ServiceContext{WorkingDir: dir}}}
+}
+
 func BenchmarkHandleWorkspaceSearchLargeWorkspace(b *testing.B) {
 	dir := b.TempDir()
 	for i := 0; i < 360; i++ {
@@ -885,6 +950,68 @@ func BenchmarkHandleWorkspaceSearchLargeWorkspaceCached(b *testing.B) {
 			b.Fatalf("unexpected status: %d", rr.Code)
 		}
 	}
+}
+
+func BenchmarkHandleWorkspaceSearchHugeWorkspace(b *testing.B) {
+	srv := newHugeWorkspaceSearchBenchmarkServer(b, 10000)
+
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		srv.clearWorkspaceSearchCache()
+		req := httptest.NewRequest(http.MethodGet, "/api/workspace/search?q=needle", nil)
+		rr := httptest.NewRecorder()
+		srv.handleWorkspaceSearch(rr, req)
+		if rr.Code != http.StatusOK {
+			b.Fatalf("unexpected status: %d", rr.Code)
+		}
+	}
+}
+
+func BenchmarkHandleWorkspaceSearchHugeWorkspaceCached(b *testing.B) {
+	srv := newHugeWorkspaceSearchBenchmarkServer(b, 10000)
+	warmReq := httptest.NewRequest(http.MethodGet, "/api/workspace/search?q=needle", nil)
+	warmRR := httptest.NewRecorder()
+	srv.handleWorkspaceSearch(warmRR, warmReq)
+	if warmRR.Code != http.StatusOK {
+		b.Fatalf("warm search status: %d", warmRR.Code)
+	}
+
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		req := httptest.NewRequest(http.MethodGet, "/api/workspace/search?q=needle", nil)
+		rr := httptest.NewRecorder()
+		srv.handleWorkspaceSearch(rr, req)
+		if rr.Code != http.StatusOK {
+			b.Fatalf("unexpected status: %d", rr.Code)
+		}
+	}
+}
+
+func newHugeWorkspaceSearchBenchmarkServer(b *testing.B, fileCount int) *webServer {
+	b.Helper()
+	dir := b.TempDir()
+	for i := 0; i < fileCount; i++ {
+		body := "plain content\n"
+		if i%80 == 0 {
+			body = "needle in file\nplain content\n"
+		}
+		name := fmt.Sprintf("file-%05d.txt", i)
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0600); err != nil {
+			b.Fatalf("write %s: %v", name, err)
+		}
+	}
+	if err := os.Mkdir(filepath.Join(dir, "node_modules"), 0700); err != nil {
+		b.Fatalf("mkdir node_modules: %v", err)
+	}
+	for i := 0; i < 100; i++ {
+		name := fmt.Sprintf("ignored-%04d.txt", i)
+		if err := os.WriteFile(filepath.Join(dir, "node_modules", name), []byte("needle ignored\n"), 0600); err != nil {
+			b.Fatalf("write ignored %s: %v", name, err)
+		}
+	}
+	return &webServer{app: &App{CommandServices: &commands.ServiceContext{WorkingDir: dir}}}
 }
 
 func BenchmarkHandleWorkspaceFilePreview(b *testing.B) {

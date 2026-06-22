@@ -1,7 +1,7 @@
 # 性能优化下一轮执行方案
 
 > 日期：2026-06-21
-> 状态：进行中（方向一已复跑；方向四 benchmark 与 context 传播已完成，worktree 文件数/并发维度待补）
+> 状态：进行中（已补 worktree enabled Orchestrator benchmark、status quick/detail split、workspace 10000 文件 benchmark；下一步优先 worktree pooling spike 与窄屏 workspace wait-readme 复跑确认）
 > 前置文档：[当前性能基线](PERFORMANCE_BASELINE_CURRENT.md)、[性能与架构稳定性下一阶段方案](PERFORMANCE_ARCHITECTURE_NEXT_STAGE_PLAN.md)
 > 维护入口：本文件记录下一轮性能攻坚的四个方向、真实代码依据、分阶段步骤和验证方式。每完成一个方向更新 [DEV_PROGRESS.md](../DEV_PROGRESS.md) 并回写本文件状态。
 
@@ -28,9 +28,9 @@ A1-A5 第一轮性能优化已完成（见 `PERFORMANCE_ARCHITECTURE_NEXT_STAGE_
 | 桌面 `open-readme-file` | 59ms | 5000ms | 低（已稳定） |
 | 窄屏 `open-workspace-panel` | 759ms | 3000ms | 中 |
 | 窄屏 `open-run-details` | 476ms | 4000ms | 中 |
-| 后端 status 冷聚合 | 0.52-0.58s/op | — | 高（靠 1s 缓存兜底） |
-| 后端 workspace tree | 10.6-12.1ms/op | — | 中（大目录场景） |
-| 后端 workspace search 冷扫描 | 31.6-35.3ms/op | — | 中（大文件 3MB/op） |
+| 后端 status 冷聚合 | 默认约 0.31s/op；含 diff 约 0.66s/op | — | 中（默认路径已拆 quick/detail） |
+| 后端 workspace tree | 2000 文件约 16ms/op；10000 文件约 52.5ms/op | — | 中（大目录场景） |
+| 后端 workspace search 冷扫描 | 360 文件约 62.7ms/op；10000 文件约 88.9ms/op | — | 中（早停与缓存已覆盖） |
 
 ## 执行方向总览
 
@@ -233,6 +233,15 @@ Remove-Item Env:\ALARIC_SMOKE_DETAIL -ErrorAction SilentlyContinue
 3. **无并行化**：聚合项之间多数无依赖，可并行。
 4. **缓存 TTL 短**：1 秒 TTL 导致频繁冷聚合。
 
+### 2026-06-23 状态更新
+
+- 阶段 3.1 已完成：`BenchmarkHandleStatusBreakdown` 使用真实临时 git repo + 小型 DB 样本，确认 git summary 是主要热点；DB/process/localEnv 等项均为微秒到亚毫秒级，不是当前优先优化对象。
+- 阶段 3.4 已按低复杂度方案推进：`/api/status` 默认改用 quick git summary，只跑 `git status --porcelain=v1 -b`，保留 branch、changed files 和计数；diff 行详情与 last commit 改为 `include_git_diff=1` 时返回。
+- status 响应缓存和 git summary 缓存均加入 include-diff 维度，避免默认 quick 响应与详情响应互相复用错误缓存。
+- `scripts/perf-baseline.ps1 -BenchTime 1x -Count 1` 样本：默认 `BenchmarkHandleStatus` 约 305ms/op；`BenchmarkHandleStatusWithGitDiff` 约 659ms/op；`gitSummaryQuick` 约 235ms/op；`gitSummaryWithDiff` 约 706ms/op。
+- 阶段 3.2 并行化暂缓：当前默认冷聚合已接近 0.3s 目标，剩余主要是单次 git 子进程成本；为了避免引入线程安全风险，暂不并行化整个 status 聚合。
+- 阶段 3.3 暂缓：当前 breakdown 未显示 deepSeek/DB 项是热点，先不为微小收益改动稳定路径。
+
 ### 执行步骤（分阶段）
 
 **阶段 3.1：测量各聚合项耗时（先量化再优化）**
@@ -348,6 +357,8 @@ Remove-Item Env:\ALARIC_SMOKE_DETAIL -ErrorAction SilentlyContinue
 - 步骤 4.6 已完成：`scripts/perf-baseline.ps1` 已包含 `./internal/agent` 和 `./internal/worktree`。
 - 步骤 4.2 已补完整：`BenchmarkWorktreeCreateRemove`、`BenchmarkWorktreeCreate`、`BenchmarkWorktreeRemove` 和 `BenchmarkWorktreeCreateParallel` 覆盖 10/100/1000 文件仓库维度，用于判断 worktree pooling 是否值得继续推进。
 - 2026-06-23 数据补充：1000 文件维度下，create/remove 约 1.84s/op，create 单项约 1.09s/op，remove 单项约 0.64s/op，并发 create 约 1.63s/op；worktree pooling 有明确评估价值。
+- 2026-06-23 端到端数据补充：新增 `BenchmarkOrchestratorSpawnSyncWithWorktree` 和 `BenchmarkOrchestratorSpawnParallelWithWorktree`。`perf-baseline.ps1 -BenchTime 1x` 样本中，sync worktree files=10/100/1000 约 1.38s/3.05s/10.35s；parallel tasks=2/4 files=100 约 2.85s/3.13s。该数据覆盖 create、agent run、tool factory、diff stat/files 和 cleanup，比单独 worktree create/remove 更贴近产品路径。
+- 下一轮如果做 worktree pooling，不能只池化 `git worktree add`；还需要分段测量 tool factory、`DiffStat`、`DiffFiles` 和 cleanup。1000 文件 sync 约 10.35s，已经足够支撑 pooling/复用 spike 的优先级。
 - 步骤 4.5 已完成：旧兼容入口不再使用 `context.TODO()`；`SpawnParallelContext` 与 `RunSequentialContext` 已接入 Web `POST /api/agent/run`，并补取消传播回归测试。
 - 用户 abort 硬取消已完成：Orchestrator 按 registry state id、runtime `thread_id`、DB `agent_threads.id` 注册运行句柄；Web `POST /api/agent/abort` 会取消对应 `Harness` 与运行 context，并返回 `runtime_canceled`。
 

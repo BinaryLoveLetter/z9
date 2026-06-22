@@ -371,6 +371,22 @@ func BenchmarkHandleStatus(b *testing.B) {
 	}
 }
 
+func BenchmarkHandleStatusWithGitDiff(b *testing.B) {
+	srv := newBenchmarkStatusServer(b)
+
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		srv.clearStatusCache()
+		req := httptest.NewRequest(http.MethodGet, "/api/status?include_git_diff=1", nil)
+		rr := httptest.NewRecorder()
+		srv.handleStatus(rr, req)
+		if rr.Code != http.StatusOK {
+			b.Fatalf("unexpected status: %d", rr.Code)
+		}
+	}
+}
+
 func BenchmarkHandleStatusCached(b *testing.B) {
 	srv := newBenchmarkStatusServer(b)
 	warmReq := httptest.NewRequest(http.MethodGet, "/api/status", nil)
@@ -390,6 +406,63 @@ func BenchmarkHandleStatusCached(b *testing.B) {
 			b.Fatalf("unexpected status: %d", rr.Code)
 		}
 	}
+}
+
+func TestHandleStatusGitDiffIsOptIn(t *testing.T) {
+	skipRealGitIntegrationInShort(t)
+
+	workingDir := t.TempDir()
+	initBenchmarkStatusGitRepo(t, workingDir)
+	cfg := &config.Config{WorkingDir: workingDir}
+	srv := &webServer{
+		app: &App{
+			Config:          cfg,
+			CommandServices: &commands.ServiceContext{WorkingDir: workingDir},
+		},
+		cfg: cfg,
+	}
+
+	readGit := func(target string) webGitSummary {
+		t.Helper()
+		req := httptest.NewRequest(http.MethodGet, target, nil)
+		rr := httptest.NewRecorder()
+		srv.handleStatus(rr, req)
+		if rr.Code != http.StatusOK {
+			t.Fatalf("%s status: %d body=%s", target, rr.Code, rr.Body.String())
+		}
+		var got struct {
+			Git webGitSummary `json:"git"`
+		}
+		if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+			t.Fatalf("decode %s: %v", target, err)
+		}
+		return got.Git
+	}
+
+	quick := readGit("/api/status")
+	if quick.DirtyFiles == 0 || len(quick.Files) == 0 {
+		t.Fatalf("expected quick git summary to keep changed file counts: %#v", quick)
+	}
+	if webGitSummaryHasDiffLines(quick) || quick.AddedLines != 0 || quick.RemovedLines != 0 {
+		t.Fatalf("default status should omit diff details: %#v", quick)
+	}
+	if quick.LastCommit != "" || quick.LastCommitMsg != "" {
+		t.Fatalf("default status should omit last commit details: %#v", quick)
+	}
+
+	withDiff := readGit("/api/status?include_git_diff=1")
+	if !webGitSummaryHasDiffLines(withDiff) || withDiff.AddedLines == 0 || withDiff.LastCommit == "" {
+		t.Fatalf("include_git_diff should return diff details even after quick cache: %#v", withDiff)
+	}
+}
+
+func webGitSummaryHasDiffLines(summary webGitSummary) bool {
+	for _, file := range summary.Files {
+		if len(file.Lines) > 0 {
+			return true
+		}
+	}
+	return false
 }
 
 func newBenchmarkStatusServer(tb testing.TB) *webServer {
@@ -1298,7 +1371,14 @@ func TestLoadShellExtraRejectsMetaChars(t *testing.T) {
 func BenchmarkHandleStatusBreakdown(b *testing.B) {
 	srv := newBenchmarkStatusServer(b)
 
-	b.Run("gitSummary", func(b *testing.B) {
+	b.Run("gitSummaryQuick", func(b *testing.B) {
+		b.ReportAllocs()
+		for i := 0; i < b.N; i++ {
+			_ = webGitSummaryQuickFor(srv.cfg.WorkingDir)
+		}
+	})
+
+	b.Run("gitSummaryWithDiff", func(b *testing.B) {
 		b.ReportAllocs()
 		for i := 0; i < b.N; i++ {
 			_ = webGitSummaryFor(srv.cfg.WorkingDir)
