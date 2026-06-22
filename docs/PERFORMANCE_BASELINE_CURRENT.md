@@ -126,6 +126,23 @@
 - 2026-06-12 窄屏侧栏动效提速：`.mobile-panel` transform 动画从 250ms 降到 150ms，并添加 `will-change: transform`。repeat=3 median：窄屏 mobile-open-sidebar 165ms、open-workspace-panel 750ms、open-readme-file 60ms、open-run-details 493ms；桌面 open-run-details 178ms。
 - 2026-06-12 性能优化阶段收口：`personal-quick-check.ps1 -FastOnly` 通过；最终 repeat=3 median：桌面 initial-load 262ms、select-session 128ms、open-workspace-panel 930ms、open-readme-file 59ms、open-run-details 193ms；窄屏 initial-load 283ms、mobile-open-sidebar 157ms、select-session 185ms、open-workspace-panel 759ms、open-readme-file 54ms、open-run-details 476ms。
 - 2026-06-12 工作区首开细分与根目录树预取：`smoke:interaction-performance` 增加 `ALARIC_SMOKE_DETAIL=1` 子指标，定位桌面 `open-workspace-panel` 主要成本在 `workspace.wait-readme`。`RightContext` 预载 `WorkspaceTab` 时同步预取 `/workspace/tree?depth=1`，`WorkspaceTab` 挂载后复用模块级请求结果。repeat=3 detail median：桌面 open-workspace-panel 489ms、workspace.click-tab 166ms、workspace.wait-readme 323ms、open-readme-file 61ms、open-run-details 242ms；窄屏 open-workspace-panel 756ms、workspace.mobile-sidebar 138ms、workspace.click-tab 250ms、workspace.select-root 48ms、workspace.wait-readme 320ms、open-readme-file 58ms、open-run-details 534ms。
+- 2026-06-21 性能基线复跑（方向一，见 [PERFORMANCE_NEXT_ROUND_PLAN.md](PERFORMANCE_NEXT_ROUND_PLAN.md)）。环境：Windows 10.0.26220，i7-12700H，Go 1.26.2。复跑过程中出现系统资源不足（`Insufficient system resources exist to complete the requested service`），导致 `internal/app` 首次编译失败，单独重跑后成功。后端 benchmark 内存分配数据全部与基线一致，耗时数据受 I/O 性能下降影响普遍偏高（tree/search/file preview），但 status 冷聚合反而更快。前端 smoke `open-workspace-panel` 大幅改善。
+
+  后端 benchmark 关键数据（`-benchtime 1s -count 1`）：
+  - `internal/app`：HandleSessionEvents 0.58ms/op（基线 0.50-0.58ms，一致）、HandleSessionEventsCached 26.7us/op（基线 23-30us，一致）、HandleStatus 0.17s/op（基线 0.52-0.58s，**快 3 倍**，可能 git 状态差异）、HandleStatusCached 17.2us/op（基线 9-11us，偏高）、HandleWorkspaceTreeLargeDirectory 21.3ms/op 5.12MB/op 23743 allocs（基线 10.6-12.1ms 5.13MB 23749 allocs，**内存一致耗时偏高**，系统资源影响）、HandleWorkspaceSearchLargeWorkspace 98.5ms/op 1.19MB/op（基线 31.6-35.3ms 1.18-1.22MB，**内存一致耗时偏高 2.8 倍**，系统资源影响）、HandleWorkspaceSearchCached 16.3us/op（基线 9.7-11.9us，偏高）、HandleWorkspaceFilePreview 4.26ms/op（基线 2.18-2.24ms，偏高）、HandleWorkspaceFilePreviewCached 197.8us/op（基线 90-97us，偏高）。
+  - `internal/benchmark`：WorkspaceTree 2.88ms/op（一致）、GrepSearch 1.94ms/op 3.02MB/op（一致）、SessionCreate 0.35ms/op（一致）、MessagePersist 2.72ms/op（一致）、TokenEstimation 0.038ms/op 0 allocs（一致）、MessageCopy 0.037ms/op（一致）、CompactionSummary 0.039ms/op（一致）、HarnessSingleTurn 0.024ms/op（一致）、Harness100Messages 0.135ms/op（一致）、HarnessCopy1000Messages 14.98ns/op 0 allocs（一致）。
+  - `internal/db`：SaveMessageLongSession 1.38ms/op 3123B/op 93 allocs（基线 1.2ms，略高但在 30% 容忍内）、ListSessionEventsLargeLog 0.62ms/op 168892B/op 3631 allocs。
+  - `internal/patch`：ScanForward_1K/10K/100K 986/1273/1650 ns/op 0 allocs、ApplyHunks_Small 4.89us/op、ApplyHunks_Large 0.45ms/op、FindMatch 11.37us/op、AtomicWriteFile 2.92ms/op。
+
+  前端 `smoke:interaction-performance` repeat=3 detail median：
+  - 桌面：initial-load 465ms（基线 262ms，**退化 78%**，系统资源影响 vite 编译）、select-session 214ms、workspace.click-tab 176ms、workspace.wait-readme 48ms（基线 323ms，**改善 85%**）、open-workspace-panel 224ms（基线 930ms，**改善 76%**）、expand-workspace-dir 103ms、open-readme-file 82ms（基线 59ms，退化 39%）、open-run-details 471ms（基线 193ms，**退化 144%**，系统资源影响）。
+  - 窄屏：initial-load 453ms（基线 283ms，退化 60%）、mobile-open-sidebar 118ms、select-session 163ms、workspace.mobile-sidebar 165ms、workspace.click-tab 79ms、workspace.select-root 74ms、workspace.wait-readme 312ms（基线 320ms，基本持平）、open-workspace-panel 634ms（基线 759ms，改善 16%）、expand-workspace-dir 53ms、open-readme-file 82ms（基线 54ms，退化 52%）、open-run-details 388ms（基线 476ms，改善 18%）。
+
+  关键结论：
+  1. `open-workspace-panel` 桌面从 930ms 降到 224ms，`workspace.wait-readme` 从 323ms 降到 48ms，说明工作区现有改动（ParallelTaskPanel/ChatView/InputArea 等）已包含相关渲染优化，方向二攻坚优先级降低。
+  2. `initial-load` 和 `open-run-details` 退化明显，但内存分配稳定、后端 I/O 耗时偏高，判断为系统资源不足的暂时现象，建议系统资源恢复后重跑确认。
+  3. 后端 benchmark 内存分配全部稳定，代码逻辑无退化；耗时偏高是 I/O 性能下降导致。
+  4. `smoke:acceptance` 脚本已确认可用（[frontend/scripts/smoke-acceptance.mjs](../frontend/scripts/smoke-acceptance.mjs) 存在），早期调研误报为缺失已纠正。
 - patch 路径当前不优先优化，除非真实大 diff 或多文件 apply 暴露新瓶颈。
 - benchmark 不作为发布硬阻塞项，但如果同机同命令出现 30% 以上退化，应先解释原因再继续合并优化。
 

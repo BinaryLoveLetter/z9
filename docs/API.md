@@ -95,18 +95,37 @@ POST /api/agent/run-parallel
 Content-Type: application/json
 
 {
-  "session_id": "session-id",
   "tasks": [
-    {"prompt": "任务1", "label": "label1"},
-    {"prompt": "任务2", "label": "label2"}
+    "任务1",
+    "任务2"
   ]
 }
 ```
+`tasks` 接收 1 到 10 个非空字符串，服务端会自动去掉每个任务两端的空白字符，并忽略空白任务。
 
 #### 获取并行状态
 ```http
-GET /api/agent/parallel/status?session_id={session_id}
+GET /api/agent/parallel/status?run_id={run_id}
 ```
+`run_id` 必填，服务端会去掉两端空白；空白值返回 400。响应使用统一 envelope，`data.status` 可能为 `running`、`completed`、`failed`、`not_found` 或 `unknown`，`data.threads` 返回匹配到的线程摘要。
+`data.threads` 始终是数组；没有匹配线程或后端状态未知时返回空数组。
+
+#### 监听并行进度
+```http
+GET /api/agent/parallel/stream?run_id={run_id}
+Accept: text/event-stream
+```
+`run_id` 必填，服务端会去掉两端空白；空白值在进入 SSE 前返回统一 JSON 400。正常情况下返回 SSE 事件流，每条 `data` 是 JSON：
+
+```json
+{
+  "run_id": "run-123",
+  "status": "analyzing",
+  "progress": 50,
+  "message": "Analyzing tasks... 50%"
+}
+```
+进度事件使用 `status=analyzing` 且 `progress` 为 `0` 到 `90`；最终完成事件使用 `status=completed` 且 `progress=100`。
 
 ### Git 操作
 

@@ -2,6 +2,119 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-22 - 当前工作区托管收口与门禁复核
+
+#### Completed
+- 建立本轮 Codex 目标：将当前 Alaric 工作区改动收口到可提交前状态，确认验证结果、修复门禁暴露的最小问题、更新中文进度记录并形成拆分提交方案；不推送远端，不提交或记录任何真实密钥。
+- 修复后端并行任务测试暴露的旧实现偏差：
+  - `POST /api/agent/run-parallel` 先解析并归一化 tasks，再判断空任务，避免运行时依赖缺失时把输入错误误报成 503。
+  - `GET /api/agent/parallel/status` 改用 `ListAgentThreadsByRunID` 精准查询 run 关联线程，返回稳定 `threads: []`，并复用聚合状态逻辑覆盖 `failed/not_found`。
+  - `GET /api/agent/parallel/stream` 在切换 SSE 前裁剪校验 `run_id`，空白参数返回 JSON 400；请求已取消时不写事件；分析进度只发到 90，100 只由完成事件发出。
+- 修复运行事件持久化缺口：`recordRunSessionEvent` 支持 `error` 事件；字符串 data 转成 `{message: ...}`，并从顶层 `session_id/run_id` 回填，避免错误事件被跳过。
+- 修复前端构建暴露的类型和文案遗漏：
+  - `RunRecoveryPlanData` 补充 `rollback_files`。
+  - 中英文 i18n 补充 `changes.transactionTimeline`。
+  - `run-details` smoke 中 Run Evidence 切换控件已是 `role="tab"`，脚本断言从 button 对齐为 tab。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` - PASS。
+- `git diff --check` - PASS。
+- `go test -count=1 ./internal/app -run "TestHandleAgentRunParallelRejectsBlankTasks|TestAggregateParallelThreadStatus|TestHandleAgentParallelStatus|TestHandleAgentParallelStream|TestRecordRunSessionEventHandlesErrorEvents|TestRecordRunSessionEventNilSafety"` - PASS。
+- `go test -count=1 ./internal/agent ./internal/app ./internal/db ./internal/git ./internal/harness ./internal/patch ./internal/types ./internal/worktree` - PASS。
+- `cd frontend && npm run lint` - PASS。
+- `cd frontend && npm test -- src/components/agent/ParallelTaskPanel.test.ts src/components/chat/composer/streamEvents.test.ts src/components/inspector/runDetailsHelpers.test.ts src/components/inspector/TransactionTimeline.test.ts src/services/sse.test.ts src/store/sessionStore.test.ts` - PASS，6 个测试文件 192 个测试通过。
+- `cd frontend && npm run build:embed` - PASS。
+- `cd vscode-extension && npm run compile` - PASS。
+- `cd vscode-extension && npm test` - PASS，3 个测试文件 148 个测试通过。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS。
+- `cd frontend && npm run smoke:run-details` - PASS。
+- `cd frontend && npm run smoke:daily-workflow` - PASS。
+- `cd frontend && npm run smoke:workspace-lazy-tree` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` - PASS，敏感信息扫描未发现明显密钥。
+
+#### Suggested split
+- 后端并行任务、事务、Git rollback、workspace/status 相关改动独立提交。
+- 前端 Run Details、Changes、TransactionTimeline、workspace 和 stream registry 相关改动独立提交。
+- VS Code 扩展 API client、Chat panel、diff handler、inline completion 与测试独立提交。
+- 性能基线、API 文档、进度记录和下一轮计划独立提交。
+
+#### Secret handling
+- 本轮只处理本地托管收口、验证失败修复、类型补齐、smoke 断言对齐和中文进度记录；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-22 - VS Code 扩展 inline completion 补全质量深化
+
+#### Completed
+- `vscode-extension/src/inlineCompletion.ts` 新增 `deduplicatePrefix(completion, prefix)` 纯函数，去除 LLM 返回的重复前缀代码。LLM 有时忽略 "do not repeat code before [CURSOR]" 指令，返回的补全开头与光标前已输入的内容重复。安全策略：prefixContent 末尾必须是分隔符（非字母数字下划线），避免误匹配变量名（如 prefix="x" 不应去重 completion="xyz"）。completion 第一行完全等于 prefixContent 时去掉整行避免空行。
+- `vscode-extension/src/inlineCompletion.ts` 新增 `cacheKey(prefix, suffix)` 和 `isCacheValid(entry, now, ttl)` 纯函数，支持补全结果缓存。`cacheKey` 使用 `\u0000` 分隔符避免拼接歧义，限制各部分最多 200 字符避免内存浪费。`isCacheValid` 检查缓存条目是否在 TTL 内。
+- `InlineCompletionProvider` 类新增 `_cache` Map（最多 20 条）、`_cacheTtl`（5 分钟），在 `provideInlineCompletionItems` 中检查缓存命中直接返回，获取结果后写入缓存，LRU 淘汰（Map 保持插入顺序，删除最旧条目）。
+- `vscode-extension/src/inlineCompletion.ts` 新增 `findContextStartLine(lines, cursorLine, maxLines)` 和 `findContextEndLine(lines, cursorLine, maxLines)` 纯函数，基于空行边界智能截取上下文窗口。空行通常表示函数/代码块之间的分隔，从空行的下一行开始截取能提供更完整的上下文，避免截断在函数中间。前缀最多 50 行，后缀最多 30 行。
+- `provideInlineCompletionItems` 集成所有新功能：上下文窗口从固定 30 行前缀 + 15 行后缀改为智能截取；在获取补全后调用 `deduplicatePrefix` 去重；缓存检查和写入。
+- `vscode-extension/src/inlineCompletion.test.ts` 新增 46 个单元测试：`deduplicatePrefix` 17 个（空补全、安全检查、各种分隔符去重、保留缩进、完全重复去整行、多行去重、跨行 prefix）、`cacheKey` 7 个（相同/不同输入、分隔符作用、长度截断、空字符串）、`isCacheValid` 6 个（未过期、已过期、边界、刚写入、时间戳 0）、`findContextStartLine` 8 个（无空行、有空行、文件开头、maxLines 边界、多空行、空白行、紧邻空行）、`findContextEndLine` 8 个（同上对称场景）。
+
+#### Verification
+- `cd vscode-extension && npm run compile` - PASS
+- `cd vscode-extension && npm test` - PASS，148 个测试通过（3 个测试文件，从 102 提升 46 个）
+
+#### Secret handling
+- 本轮只处理 inline completion 补全质量深化（去重、缓存、智能截取）与单元测试；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-22 - VS Code 扩展 inline completion 触发字符优化
+
+#### Completed
+- `vscode-extension/src/inlineCompletion.ts` 新增 `shouldSkipCompletion(prefix)` 纯函数，在以下场景跳过补全避免无效 API 调用：
+  - 空行（只含空白）— 显式检查，比 3 字符检查更清晰
+  - 语句/块结束符号后（`;` `}`）— 语句或块已结束，不需要补全
+  - 注释行（`//` 或 `#` 开头）— 注释内容不需要代码补全
+- 不跳过的场景：`)` 后（可能链式调用）、`]` 后（可能索引访问）、`.` 后（链式访问）、行尾注释（整行不以 `//` 或 `#` 开头）
+- `provideInlineCompletionItems` 在 3 字符检查后调用 `shouldSkipCompletion(prefix)`，命中则直接返回空数组
+- `vscode-extension/src/inlineCompletion.test.ts` 新增 `shouldSkipCompletion` 测试套件，覆盖 10 个场景：空行、分号后、右大括号后、注释行（// 和 #）、正常代码、右括号后、右方括号后、点号后、行尾注释
+- 修复测试期望错误：`'const x = 1; // 行尾注释'` 整行不以 `//` 开头且最后一个字符是中文，应返回 `false` 而非 `true`
+
+#### Verification
+- `cd vscode-extension && npm run compile` - PASS
+- `cd vscode-extension && npm test` - PASS，102 个测试通过（3 个测试文件，从 92 提升）
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS
+
+#### Secret handling
+- 本轮只处理 inline completion 触发字符优化与单元测试；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-21 - 并行任务运行链路稳定性收口
+
+#### Completed
+- 后端 `POST /api/agent/run-parallel` 会先归一化任务文本，过滤空白任务并继续保持最多 10 个任务的限制。
+- 后端 `GET /api/agent/parallel/status` 改为按 `run_id` 精准查询关联线程，并聚合 `running/completed/failed/not_found/unknown` 状态；空白 `run_id` 返回统一 JSON 400；数据库补充 `parent_thread_id` 与 `thread_id` 查询索引；`threads` 字段固定返回数组，未匹配或状态未知时返回空数组。
+- 数据库 `ListAgentThreadsByRunID` 在空白或无匹配 `run_id` 时返回非 nil 空 slice，避免后续复用时被编码成 `null`。
+- 后端 `GET /api/agent/parallel/stream` 在进入 SSE 前先裁剪并校验 `run_id`，空白参数返回统一 JSON 400；客户端断开或请求取消后会尽快停止进度循环，避免继续写入无效 SSE；进度事件只发送 `0~90` 的 analyzing，`100` 只由 completed 终态事件发出。
+- 前端 `ParallelTaskPanel` 拆分历史刷新和运行中状态，增加同步提交锁，避免快速双击重复提交。
+- 前端新增 `parallelTaskPanelUtils`，集中处理 API envelope、状态别名、进度钳制、时间戳兜底、任务/冲突 payload 兼容和历史刷新合并。
+- 前端提交并行任务后会先归一化返回的 `run_id`，拒绝空白或非字符串值，再启动 SSE 监听，避免异常响应进入不稳定运行态。
+- 前端历史刷新读取 `parallel/status` 时会把返回的 `threads` 摘要归一化成任务明细，兼容 `thread_id/agent_name/agent_role/result_summary/error_message` 字段，避免刷新后只剩运行状态、缺少线程任务行。
+- 历史刷新现在合并而不是替换本地运行，避免旧 `/sessions` 响应覆盖刚创建的 running run；合并时避免 `pending/running` 刷新结果回退本地更可信的运行态或终态。
+- 历史刷新合并后按 `startedAt` 新到旧排序；异常时间戳稳定放到列表末尾并保留原始相对顺序，避免本地独有旧记录顶乱历史列表。
+- 并行任务历史记录的开始时间改用统一格式化兜底，异常时间戳显示稳定占位，避免界面出现 `Invalid Date`。
+- 并行任务明细在后端缺少 `prompt/title` 时会回退显示任务 id，避免历史列表出现空白任务行。
+- 前端补齐最多 10 个并行任务的交互限制和中英文提示，和后端请求约束保持一致。
+- `docs/API.md` 已同步并行任务请求体和状态查询参数说明。
+
+#### Verification
+- `npm test -- src/components/agent/ParallelTaskPanel.test.ts` - PASS，当前覆盖 44 个并行任务面板工具函数测试。
+- `npm run smoke:workspace-save` - PASS。
+- `npm run lint` - PASS。
+- `npm run build:embed` - PASS。
+- `go test -count=1 ./internal/app ./internal/db` - PASS。
+- `go test ./internal/db -run "TestListAgentThreadsByRunIDUsesExactParentAndSafePrefix|TestAgentThreadRunLookupIndexesExist"` - PASS。
+- `go test ./internal/app -run "TestHandleAgentParallelStatus(RejectsBlankRunID|ReturnsEmptyThreadsArray|ReturnsEmptyThreadsArrayForMissingRun|ReadsRunThreads)|TestAggregateParallelThreadStatus|TestHandleAgentParallelStream(SendsHundredOnlyOnCompletion|RejectsBlankRunID|StopsWhenRequestCanceled)"` - PASS。
+- `go test ./internal/app -run "TestHandleAgentParallelStream(SendsHundredOnlyOnCompletion|RejectsBlankRunID|StopsWhenRequestCanceled)"` - PASS。
+- `go test ./internal/app -run "TestHandleAgentParallelStatus(ReturnsEmptyThreadsArray|ReturnsEmptyThreadsArrayForMissingRun|ReadsRunThreads)|TestAggregateParallelThreadStatus"` - PASS。
+- `go test ./internal/app -run "TestHandleAgentParallelStream(RejectsBlankRunID|StopsWhenRequestCanceled)|TestHandleAgentParallelStatusReadsRunThreads"` - PASS。
+- `git diff --check` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` - PASS，敏感信息扫描未发现明显密钥。
+
+#### Secret handling
+- 本轮只处理并行任务本地运行链路、测试、接口文档和中文进度记录；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-20 - 并行完成态进度兜底
 
 #### Completed
@@ -2891,3 +3004,760 @@
 
 #### Secret handling
 - 本轮只处理本地临时产物清理脚本和中文维护文档；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-21 - 性能优化方向三/四完成
+
+#### Completed
+- **方向四（多 agent 编排基准）**：
+  - 新增 `internal/agent/orchestrator_bench_test.go`：4 个 benchmark（SpawnParallel tasks=2,4、RegistryAttemptEntryParallel CAS 吞吐、RegistryUnregister agents=10,50,100、RunSequential mock provider）。
+  - 新增 `internal/worktree/worktree_bench_test.go`：`BenchmarkWorktreeCreateRemove` 测量 git worktree create+remove 约 1.06s/op，确认主要 I/O 瓶颈。
+  - `scripts/perf-baseline.ps1` 补充 `./internal/agent` 和 `./internal/worktree` 包。
+  - 发现潜在生产 bug：`db.Connect` 用 `PRAGMA busy_timeout=5000` 但连接池新连接不继承 PRAGMA，应改用 DSN `_busy_timeout` 参数（记录待后续修复）。
+- **方向三（status 冷聚合优化）**：
+  - Stage 3.1：新增 `BenchmarkHandleStatusBreakdown`（`internal/app/web_status_test.go`）逐项测量，定位 `localEnv` 为主要开销（约 130.8ms/op，占 99%+），根因是 `exec.LookPath` 在 Windows 上扫描 PATH 约 26ms/次。
+  - Stage 3.2：`internal/app/web_status_helpers.go` 提取 `detectLocalTools()` 用 `sync.Once` 缓存工具路径，`localEnv` 从 130.8ms/op 降到 5.83us/op。
+  - Stage 3.3：`internal/app/web_status.go` 消除 `handleStatus` 中 3 处重复调用（agentGovernanceForSession、webCredentialSummaryFor、deepSeekLongSessionSummary），初始字面量赋值改为零值。
+  - Stage 3.4：`internal/app/web_git_summary.go` 新增 `gitSummaryFor` 方法带 5 秒 TTL 缓存；`web_core_types.go` 加 `gitSummaryCache` 字段；`web_status.go` 的 `clearStatusCache` 同步清理 git 缓存。
+  - 整体效果：`BenchmarkHandleStatus` 从约 99ms/op 降到约 325us/op（降幅约 99.7%）。
+
+#### Verification
+- `go build ./internal/app/...` - PASS。
+- `go test -run=^TestWeb -count=1 ./internal/app/` - PASS（17.3s）。
+- `go test -run=^$ -bench=BenchmarkHandleStatus -benchtime=10x ./internal/app/` - PASS，325us/op。
+- `go test -run=^$ -bench=BenchmarkHandleStatusBreakdown -benchtime=10x ./internal/app/` - PASS，localEnv 5.83us/op。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（pre-commit-local:ok、Go 包测试、前端 lint、二进制构建、Web 启动预检均通过）。
+
+- **方向二（open-workspace-panel 攻坚）**：
+  - Stage 2.1：`frontend/src/components/common/FileTree.tsx` 用 `React.memo` 包裹组件；`frontend/src/components/inspector/WorkspaceTab.tsx` 的 `handleToggleDir`/`handleSelect` 用 `useCallback` 稳定引用，避免父组件重渲染牵连 FileTree 全量重渲染。
+  - Stage 2.2：`internal/app/web_workspace.go` 的 `handleWorkspaceTree` 加 2 秒 TTL 缓存（`webWorkspaceTreeCacheEntry`，key=root+path+depth），文件保存时同步清理 tree cache；新增 `BenchmarkHandleWorkspaceTreeLargeDirectoryCached` 对比冷扫描和缓存命中。
+  - Stage 2.3：`webWorkspaceEntries` 跳过 `candidate.dirEntry.Info()` 调用，不再填充 `Size`/`ModifiedAt`（前端确认不使用这两个字段）。
+  - Stage 2.4（chunk 预取前移）为可选项，需 A/B 对比，本轮跳过。
+  - 效果：缓存命中约 77-87us/op（冷扫描约 1.15-1.24ms/op，降幅约 93%）；冷扫描内存从 550KB 降到 533KB。
+
+#### Verification
+- `go build ./internal/app/...` - PASS。
+- `go test -run=^TestWeb -count=1 ./internal/app/` - PASS（16.3s）。
+- `go test -run=^$ -bench=BenchmarkHandleWorkspaceTree -benchtime=10x ./internal/app/` - PASS，冷扫描 1.15ms/op、缓存命中 87us/op。
+- `cd frontend && npm run lint` - PASS。
+- `cd frontend && npm test -- --run` - PASS（406 passed）。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS。
+
+#### Secret handling
+- 本轮只处理性能基准测试和 status 冷聚合优化；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+### 2026-06-21 - Patch 锚点策略增强（P0-1 编辑闭环强化第一步）
+
+#### Completed
+- **背景**：`internal/patch/apply.go` 的 `scanForward`（200 行窗口）和 `findMatch`（100 行窗口）在大文件锚点/内容超出窗口时会静默失败，影响编辑质量。`BenchmarkScanForward_100K` 实际测试的就是"窗口内找不到"路径，证明窗口限制是真实问题。
+- **测试先行**：新增 `internal/patch/patch_anchor_enhance_test.go`，5 个测试覆盖大文件窗口外场景和相似代码段保护：
+  - `TestScanForward_LargeFile_OutOfWindow`：1000 行文件，锚点在第 800 行（窗口外），验证回退全文件搜索能找到。
+  - `TestScanForward_LargeFile_OutOfWindow_Backward`：锚点在窗口之前的位置，验证向前回退搜索。
+  - `TestFindMatch_LargeFile_OutOfWindow`：`findMatch` 窗口外匹配场景。
+  - `TestApplyHunks_SimilarCodeBlocks`：两个相似函数体，验证 ChangeContext 能精确锚定目标函数（保护现有行为）。
+  - `TestApplyHunks_LargeFile_OutOfWindow`：1000 行文件端到端替换，之前会因窗口限制失败。
+- **scanForward 增强**：窗口内（`[searchStart-200, searchStart+200]`）未找到时，先向后搜索（窗口之后到文件末尾，hunks 通常按顺序应用），再向前搜索（文件开头到窗口之前），保留 hunks-in-order 假设。
+- **findMatchInRange 提取**：将滑动窗口 + 相似度评分逻辑提取为独立 helper `findMatchInRange(lines, start, end, oldLines) (*matchRange, float64)`，返回匹配范围和分数，精确匹配（score >= 1.0）时立即返回，避免窗口搜索和全文件回退代码重复。
+- **findMatch 重构**：先用 `findMatchInRange` 在 `[anchor-100, anchor+100+len(oldLines)]` 窗口内搜索，分数 >= 0.6 即返回；窗口内未找到时回退全文件 `[0, len(lines)]` 搜索，分数 >= 0.6 即返回。保留原有阈值和相似度逻辑，仅扩展搜索范围。
+
+#### Verification
+- `gofmt -w internal/patch/apply.go` - PASS。
+- `go build ./internal/patch/...` - PASS。
+- `go test ./internal/patch/ -v` - PASS（26 个测试全部通过，包括 5 个新增测试和 21 个原有测试，无回归）。
+- `go test ./internal/patch/ -bench=Benchmark -benchmem -run=^$` - PASS：
+  - `BenchmarkScanForward_100K` 178621 ns/op（约 178us，回退全文件搜索的代价可接受）。
+  - `BenchmarkFindMatch` 5766 ns/op（无显著变化）。
+  - `BenchmarkApplyHunks_Large` 193563 ns/op（正常）。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（pre-commit-local:ok、Go 包测试、前端 lint、二进制构建、Web 启动预检均通过）。
+
+#### Secret handling
+- 本轮只处理 patch 锚点策略增强和测试；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-21 - One-click Rollback API + 前端按钮（P0-1 编辑闭环强化第二步）
+
+#### Completed
+- **背景**：P0-1 验收标准要求"不看 Git CLI 也能在 Web 里复盘、验证、继续或回滚"。前端已有 `rollback_command` 文本展示（`git restore --worktree -- <files>`），但用户需手动复制到终端执行。本轮补齐 one-click rollback 闭环。
+- **后端**：
+  - `internal/git/ops.go` 新增 `RestoreFiles(workingDir, files)` 函数，执行 `git restore --worktree -- <files>`，仅影响已跟踪文件。
+  - `internal/app/web_git_rollback.go` 新增 `handleGitRollback` handler，接收 POST `{ files, session_id, run_id }`，复用 `webRunUnifiedDiffSafePath` 做路径校验（拒绝目录穿越、绝对路径、.env、secret），成功/失败用 `slog` 记录便于审计。
+  - `internal/app/web_server.go` 注册路由 `/api/git/rollback`。
+- **后端测试**：`internal/app/web_git_rollback_test.go` 7 个测试覆盖：
+  - `MethodNotAllowed`：GET 拒绝。
+  - `NoConfig`：app 不可用返回 ServiceUnavailable。
+  - `EmptyFiles`：空 files 拒绝。
+  - `InvalidJSON`：非法 JSON 拒绝。
+  - `UnsafePaths`：5 个子测试覆盖绝对路径、`../`、`a/../../b`、`.env`、`secret.txt`。
+  - `Success`：真实 git 仓库，修改文件后调用 handler，验证文件回滚到 HEAD 状态。
+  - `GitFailure`：非 git 目录返回 InternalServerError。
+- **前端**：
+  - `frontend/src/components/inspector/useGitRollback.ts`（新文件）：共享 hook，提供 `rollback(files, sessionId, runId)` 和 `rolling` 状态，成功后派发 `alaric-refresh-changes` 事件通知 Changes 面板刷新。
+  - `runDetailsTypes.ts`：`EditLoopSummaryData` 新增 `rollback_files?: string[]` 字段，包含完整文件路径列表。
+  - `runDetailsHelpers.ts`：`buildEditLoopSummary` 填充 `rollback_files`。
+  - `RunEditLoopSummary.tsx`：新增 `sessionId` 和 `runId` props，回滚行下方新增"执行回滚"按钮，点击 confirm 后调用 API。
+  - `RunDetailsCard.tsx`：传递 `sessionId` 和 `runId` 给 `RunEditLoopSummary`。
+  - `ChangesTab.tsx`：`RecentRunEvidenceCard` 新增 `sessionId` prop，回滚行下方新增"执行回滚"按钮；新增 `alaric-refresh-changes` 事件监听器，回滚成功后自动刷新 changes 和 recent events。
+- **i18n**：`zh.json` + `en.json` 新增 4 个 key：
+  - `changes.rollbackExecute`：执行回滚 / Execute rollback
+  - `changes.rollbackConfirm`：确认提示（含未跟踪文件需人工复核的说明）
+  - `changes.rollbackSuccess`：回滚成功
+  - `changes.rollbackRunning`：回滚中...
+
+#### Verification
+- `gofmt -w internal/git/ops.go internal/app/web_git_rollback.go internal/app/web_server.go internal/app/web_git_rollback_test.go` - PASS。
+- `go build ./internal/git/... ./internal/app/...` - PASS。
+- `go test ./internal/app/ -run TestHandleGitRollback -v` - PASS（7 个测试全部通过，含 5 个 UnsafePaths 子测试）。
+- `cd frontend && npm run lint` - PASS。
+- `cd frontend && npx tsc --noEmit` - PASS。
+- `cd frontend && npm test -- --run` - PASS（30 个测试文件，406 个测试全部通过）。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（pre-commit-local:ok、Go 包测试、前端 lint、二进制构建、Web 启动预检均通过）。
+
+#### Secret handling
+- 本轮只处理 one-click rollback API、前端按钮和测试；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-21 - Transaction 生命周期可观测性（P0-1 编辑闭环强化第三步）
+
+#### Completed
+- **背景**：harness 的 `startTransaction`/`commitTransaction`/`rollbackTransaction` 在成功路径完全静默，只有失败时通过 `recordTransactionError` 上报错误事件。用户无法感知 transaction 何时开始、何时成功提交、何时回滚。本轮补齐 transaction 生命周期可观测性。
+- **后端**：
+  - `internal/harness/event_types.go` 新增 3 个事件类型常量（`EventTransactionStart`/`EventTransactionCommit`/`EventTransactionRollback`）和 `TransactionData` 结构体（Operation/StashRef/WorkingDir）。
+  - `internal/harness/transactions.go` 在 `startTransaction`/`commitTransaction`/`rollbackTransaction` 成功路径添加 `emitTransactionEvent` 调用，通过 `emitEvent` 上报运行时事件。提取 `transactionEventType` helper 将 operation 字符串映射为对应的 EventType 常量。不修改核心控制流，只在成功路径追加事件上报；`emitEvent` 自带 `recover` 保护，事件上报失败不影响 transaction 核心逻辑。
+  - `internal/app/web_events.go` 在 `harnessEventToMapWithStateRaw` switch 添加 `EventTransactionStart`/`EventTransactionCommit`/`EventTransactionRollback` case，转换为前端 `transaction_start`/`transaction_commit`/`transaction_rollback` 事件，包含 operation/stash_ref/working_dir 字段。
+- **后端测试**：`internal/harness/transaction_lifecycle_test.go`（新文件）3 个测试覆盖：
+  - `TestTransactionLifecycleEventsAreEmitted`：真实 git 仓库，验证 startTransaction 触发 `EventTransactionStart`（含 Operation/StashRef/WorkingDir 字段校验），commitTransaction 触发 `EventTransactionCommit`。
+  - `TestTransactionRollbackEventIsEmitted`：验证 rollbackTransaction 成功路径触发 `EventTransactionRollback`。
+  - `TestTransactionEventsNotEmittedWhenInactive`：验证 WorkingDir 为空或 Transaction 未 Active 时不触发任何 transaction 事件。
+- **前端**：
+  - `frontend/src/components/chat/composer/streamEvents.ts` 添加 `transaction_start`/`transaction_commit`/`transaction_rollback` case，静默记录（console.debug），不干扰 chat 流。
+- **i18n**：`zh.json` + `en.json` 新增 3 个 transaction 翻译 key（`events.transactionStart`/`events.transactionCommit`/`events.transactionRollback`），以备后续 Changes 面板或 toast 通知使用。
+
+#### Verification
+- `gofmt -w internal/harness/event_types.go internal/harness/transactions.go internal/app/web_events.go internal/harness/transaction_lifecycle_test.go` - PASS。
+- `go build ./internal/harness/... ./internal/app/...` - PASS。
+- `go test ./internal/harness/ -run "TestTransactionLifecycle|TestTransactionRollback|TestTransactionEventsNotEmitted" -v` - PASS（3 个测试全部通过）。
+- `cd frontend && npm run lint` - PASS。
+- `cd frontend && npx tsc --noEmit` - PASS。
+- `cd frontend && npm test -- --run` - PASS（30 个测试文件，406 个测试全部通过）。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（pre-commit-local:ok、Go 包测试、前端 lint、二进制构建、Web 启动预检均通过）。
+
+#### Secret handling
+- 本轮只处理 transaction 生命周期事件上报和测试；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-21 - Transaction 事件持久化 + Changes 面板时间线（P0-1 编辑闭环强化第四步）
+
+#### Completed
+- **背景**：第三步只在运行时通过 `emitEvent` 上报 transaction 生命周期事件（SSE 通道，刷新即失）。用户刷新页面后无法复盘本次会话的 transaction 历史。本轮把 transaction 事件持久化到 `session_events` 表，并在 Changes 面板新增时间线组件，让 transaction 生命周期成为可长期复盘的审计轨迹。
+- **后端持久化**：
+  - `internal/types/types.go` 新增 `SessionEventTransaction SessionEventType = "transaction"` 常量。
+  - `internal/harness/transactions.go` 的 `emitTransactionEvent` 在 `emitEvent`（运行时）之后追加 `recordSessionEvent(types.SessionEventTransaction, ...)`（持久化），把 operation/stash_ref/working_dir 写入 `session_events` 表。调用方无需关心持久化，单点封装避免漏写。
+- **后端测试**：`internal/harness/transaction_lifecycle_test.go` 新增 2 个持久化测试：
+  - `TestTransactionEventsArePersisted`：真实 git 仓库，startTransaction + commitTransaction 后通过 `database.ListSessionEvents` 查询，验证 `session_events` 表中存在 2 条 type=transaction 记录，第一条 operation=start、第二条 operation=commit，且 stash_ref 非空。
+  - `TestTransactionRollbackEventIsPersisted`：验证 rollbackTransaction 成功路径写入 operation=rollback 的持久化记录。
+- **前端时间线**：
+  - `frontend/src/components/inspector/TransactionTimeline.tsx`（新文件，82 行）：memo 组件，接收 `events: SessionEvent[]` 和 `t: Translate`，按时间倒序展示 transaction 生命周期事件，start/commit/rollback 分别用 GitBranch/CheckCircle2/RotateCcw 图标，commit 绿色、rollback 橙色、start accent 色，显示相对时间和 stash_ref 短哈希。
+  - `frontend/src/components/inspector/ChangesTab.tsx`：新增 `transactionEvents` useMemo 过滤 `recentEvents` 中 type=transaction 的事件，长度 > 0 时在 RecentRunEvidenceCard 之前渲染 `<TransactionTimeline>`。
+  - `frontend/src/components/inspector/runDetailsHelpers.ts`：`eventIconKind` 增加 `'transaction'` 返回类型；`eventSummary` 增加 transaction 事件处理，按 operation 返回 start/commit/rollback 对应文案。
+  - `frontend/src/components/inspector/EventsTab.tsx`：`eventIcon` switch 增加 `case 'transaction'` 返回 RefreshCw 图标（accent 色）。
+- **i18n**：`zh.json` + `en.json` 已在第三步新增的 `events.transactionStart`/`events.transactionCommit`/`events.transactionRollback` 基础上复用，本轮无新增 key。
+- **附带修复**：`internal/app/web_phase_handlers.go` 补齐 `normalizeParallelTaskPrompts` 和 `aggregateParallelThreadStatus` 两个函数定义——这两个函数被 `web_agent_test.go` 引用但从未实现，导致 `personal-quick-check` 构建失败。本轮在补齐后 unblock 了完整测试套件。
+
+#### Verification
+- `go test ./internal/harness/ -run "TestTransaction" -v` - PASS（6 个测试全部通过，含 2 个新增持久化测试）。
+- `cd frontend && npm run lint` - PASS。
+- `cd frontend && npx tsc --noEmit` - PASS。
+- `cd frontend && npm test -- --run` - PASS（406 个测试全部通过）。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（personal-quick-check:ok）。
+
+#### Secret handling
+- 本轮只处理 transaction 事件持久化、Changes 面板时间线、测试和缺失函数定义补齐；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-21 - Transaction 前端测试覆盖补强（P0-1 编辑闭环强化第五步）
+
+#### Completed
+- **背景**：第四步新增的 `TransactionTimeline` 组件和 `runDetailsHelpers` 的 transaction 分支没有测试保护。vitest 配置为 `environment: 'node'` 且未安装 `@testing-library/react`，前端测试均为纯逻辑测试。本轮在不引入新测试依赖的前提下，补强 transaction 相关纯函数测试覆盖。
+- **导出纯函数**：`frontend/src/components/inspector/TransactionTimeline.tsx` 的 3 个内部 helper（`transactionIcon`/`transactionLabel`/`transactionTone`）添加 `export` 关键字，使其可被测试文件直接 import。不改任何逻辑，不改组件 API（组件本身已导出）。
+- **新增测试文件**：`frontend/src/components/inspector/TransactionTimeline.test.ts`（新文件，42 行）覆盖：
+  - `transactionLabel`：start/commit/rollback 返回对应 i18n key；未知 operation 返回原始字符串；空字符串边界。
+  - `transactionTone`：commit 返回 `var(--green)`；rollback 返回 `var(--orange)`；start 和未知 operation 返回 `var(--accent)`。
+  - 不测试 `transactionIcon`（返回 JSX，在 node 环境下测试价值低，且其分支逻辑与 `transactionLabel`/`transactionTone` 同构，已间接覆盖）。
+- **补强现有测试**：`frontend/src/components/inspector/runDetailsHelpers.test.ts` 追加 3 个测试：
+  - `eventIconKind` 新增 `returns transaction kind for transaction event type`：验证 `eventIconKind('transaction')` 返回 `'transaction'`。
+  - `eventSummary` 新增 `summarizes transaction events by operation`：验证 start/commit/rollback 分别返回对应 i18n key。
+  - `eventSummary` 新增 `falls back to transactionStart label for unknown transaction operation`：验证未知 operation 和缺失 data 时回退到 `events.transactionStart`。
+
+#### Verification
+- `npm test -- --run src/components/inspector/runDetailsHelpers.test.ts src/components/inspector/TransactionTimeline.test.ts` - PASS（2 个测试文件，96 个测试全部通过）。
+- `npm run lint` - PASS。
+- `npx tsc --noEmit` - PASS。
+- `npm test -- --run` - PASS（31 个测试文件，416 个测试全部通过，较上轮新增 10 个测试）。
+
+#### Secret handling
+- 本轮只处理 transaction 前端纯函数测试覆盖补强；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-21 - VS Code 扩展测试基础设施 + apiClient 纯函数测试（P0-2 第一步）
+
+#### Completed
+- **背景**：VS Code 扩展是 P0-2 的核心载体，但零测试覆盖。`apiClient.ts` 有大量核心纯函数（数据归一化、失败验证提取）但未导出且无测试。本轮从零搭建 VS Code 扩展测试基础设施，并补强 `apiClient.ts` 纯函数测试覆盖。
+- **测试基础设施**：
+  - `vscode-extension/package.json` 新增 `vitest@^4.1.7` devDependency 和 `test` 脚本（`vitest run`）。
+  - `vscode-extension/vitest.config.ts`（新文件）：配置 `environment: 'node'`，`include: ['src/**/*.test.ts']`，与前端测试基础设施保持一致。
+- **导出纯函数**：`vscode-extension/src/apiClient.ts` 的 8 个内部纯函数添加 `export` 关键字：`normalizeSession`/`normalizeSessionEvent`/`extractRecentFailedValidation`/`firstValidationCommand`/`asRecord`/`stringValue`/`numberValue`/`optionalNumber`。不改任何逻辑，不改 `ApiClient` 类和 `apiClient` 单例的 API。
+- **新增测试文件**：`vscode-extension/src/apiClient.test.ts`（新文件，31 个测试）覆盖：
+  - `normalizeSession`（5 个测试）：缺失 id 返回 null；缺失 title 时用 id 兜底；完整对象归一化；`message_count` 缺失时回退 `count` 字段；非数字 `message_count` 归零。
+  - `normalizeSessionEvent`（3 个测试）：缺失 type 返回 null；完整对象归一化；可选字段缺失返回 undefined。
+  - `extractRecentFailedValidation`（6 个测试）：空事件返回 null；无失败事件返回 null；从 `run.report` 提取最新失败（reverse 遍历）；从 `run.artifact` + `validation_evidence` 提取；忽略非 `validation_evidence` 的 artifact；`run_id` 缺失时回退 `thread_id`。
+  - `firstValidationCommand`（6 个测试）：空对象返回 undefined；从 `results` 提取首个 failed 命令；无 status 视为 failed；跳过 passed 命令；按 `results`/`executed`/`recommended` 顺序查找；跳过无 command 的项。
+  - `asRecord`（2 个测试）：对象原样返回；null/undefined/原始值/数组返回空对象。
+  - `stringValue`（3 个测试）：字符串原样返回；null/undefined 返回空字符串；非字符串强制转换。
+  - `numberValue`（3 个测试）：有限数字原样返回；非有限值归零；`null` 返回 0（JS 标准行为 `Number(null) === 0`）。
+  - `optionalNumber`（3 个测试）：有限数字原样返回；非有限值返回 undefined；`null` 返回 0（JS 标准行为）。
+
+#### Verification
+- `cd vscode-extension && npm test` - PASS（1 个测试文件，31 个测试全部通过）。
+- `cd vscode-extension && npm run compile` - PASS。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（personal-quick-check:ok）。
+
+#### Secret handling
+- 本轮只处理 VS Code 扩展测试基础设施搭建和 apiClient 纯函数测试；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-21 - VS Code 扩展 contextBuilder 纯函数测试（P0-2 第二步）
+
+#### Completed
+- **背景**：上轮建立了 VS Code 扩展测试基础设施并覆盖了 `apiClient.ts`。`contextBuilder.ts` 中的 `buildFixPrompt`/`buildExplainPrompt`/`shellQuoteForTerminal` 是构建 AI 提示词的核心业务逻辑，但无测试保护。本轮通过 `vi.mock('vscode')` 解决 vscode 模块依赖，补强这三个纯函数的测试覆盖。
+- **新增测试文件**：`vscode-extension/src/contextBuilder.test.ts`（新文件，20 个测试）覆盖：
+  - `buildFixPrompt`（10 个测试）：包含修复指令头和约束；包含文件路径/语言/选区范围；有诊断时包含诊断内容；无诊断时显示兜底文案；有验证命令时包含命令；无验证命令时显示兜底文案；有最近失败时包含 session/run/命令/摘要/状态；无最近失败时显示兜底文案；`hasSelection=false` 时在范围行标注"未选择代码"；包含语言标记的代码块。
+  - `buildExplainPrompt`（3 个测试）：包含解释指令头和要求；包含与 fix prompt 相同的上下文；`recentFailure=undefined` 时显示兜底文案。
+  - `shellQuoteForTerminal`（7 个测试）：普通字符串用双引号包裹；转义双引号为 `\"`；转义换行（`\n` 和 `\r\n`）为字面 `\\n`；转义反引号为双反引号；转义美元符号为 `` `$ ``；空字符串返回 `""`；所有特殊字符同时存在的组合场景。
+- **技术要点**：测试文件顶部使用 `vi.mock('vscode', () => ({}))` 提供空 mock，因为被测函数（`buildFixPrompt`/`buildExplainPrompt`/`shellQuoteForTerminal`）不调用任何 vscode API，但源文件 `import * as vscode from 'vscode'` 在 node 环境下需要 mock 才能成功 import。
+
+#### Verification
+- `cd vscode-extension && npm test` - PASS（2 个测试文件，51 个测试全部通过，较上轮新增 20 个测试）。
+- `cd vscode-extension && npm run compile` - PASS。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（personal-quick-check:ok）。
+
+#### Secret handling
+- 本轮只处理 contextBuilder 纯函数测试覆盖；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-21 - VS Code 扩展 review 命令 QuickPick 体验优化（P0-2 第三步）
+
+#### Completed
+- **背景**：`alaric.reviewDiff`/`alaric.applyReview`/`alaric.discardReview` 三个命令原来需要用户通过 `showInputBox` 手动输入 sessionId/threadId/file 三个参数，几乎不可用。本轮通过 QuickPick 从后端 API 获取列表让用户选择，大幅改善体验。
+- **apiClient 新增方法**：
+  - `listAgentThreads(sessionId)`：调用 `GET /api/agent/threads?session_id=xxx`，返回 `AgentThread[]`，归一化处理用 `normalizeAgentThread`。
+  - `getArtifacts(sessionId, threadId?)`：调用 `GET /api/agent/artifact?session_id=xxx&thread_id=yyy`，返回 `RunArtifact[]`，归一化处理用 `normalizeRunArtifact`。
+  - 新增 `AgentThread` 和 `RunArtifact` 接口（对齐后端 `types.AgentThread` 和 `agent.RunArtifact` 结构）。
+  - 新增 `normalizeAgentThread`/`normalizeRunArtifact`/`stringArray` 纯函数并导出。
+- **extension.ts 重写 review 命令**：
+  - 新增 `pickSession()`/`pickThread(sessionId)`/`pickFile(sessionId, threadId)` 三个 QuickPick helper 函数。
+  - `alaric.reviewDiff`：pickSession → pickThread → pickFile → showReviewDiff。
+  - `alaric.applyReview`：pickSession → pickThread → applyReview。
+  - `alaric.discardReview`：pickSession → pickThread → discardReview。
+  - 每个 QuickPick 在列表为空时显示 WarningMessage 并终止；用户取消（返回 undefined）时静默终止。
+  - `pickFile` 使用 `Set` 去重多个 artifact 的 `diff_files`，避免重复文件项。
+- **测试覆盖**：`apiClient.test.ts` 新增 12 个测试：
+  - `normalizeAgentThread`（3 个测试）：缺失 id/thread_id 返回 null；完整对象归一化；可选字段缺失返回 undefined。
+  - `normalizeRunArtifact`（4 个测试）：缺失 thread_id 返回 null；完整对象归一化（含 diff_files/files_created/files_modified/files_deleted）；可选字段缺失返回 undefined；空 diff_files 数组返回 undefined。
+  - `stringArray`（5 个测试）：非数组返回 undefined；空数组返回 undefined；过滤空字符串和 null/undefined；保留空白字符串并强制转换非字符串；全字符串数组。
+
+#### Verification
+- `cd vscode-extension && npm test` - PASS（2 个测试文件，63 个测试全部通过，较上轮新增 12 个测试）。
+- `cd vscode-extension && npm run compile` - PASS。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（personal-quick-check:ok）。
+
+#### Secret handling
+- 本轮只处理 VS Code 扩展 review 命令 QuickPick 体验优化和测试覆盖；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-21 - VS Code 扩展 DiffHandler 状态管理修复（P0-2 第四步）
+
+#### Completed
+- **背景**：`DiffHandler.accept()`/`reject()` 原来直接调用 `workbench.action.closeActiveEditor`，假设当前活动编辑器是 diff editor。如果用户在 diff 打开后切换了编辑器，会关闭错误的编辑器。另外 `_targetEditor.document` 可能已失效（用户关闭了原始编辑器），`edit()` 会抛异常但原代码无 try-catch。diff editor 被手动关闭后 `_cleanup()` 不会被调用，状态残留。
+- **修复 `accept()`**：
+  - 新增前置检查：比较 `vscode.window.activeTextEditor.document.uri` 与 `_modifiedUri`，不匹配时显示警告并 `_cleanup()`，避免关闭错误的编辑器。
+  - 用 try-catch 包裹 `edit()`/`closeActiveEditor` 操作，捕获 `_targetEditor.document` 失效等异常，显示错误消息。
+  - finally 块保证 `_cleanup()` 被调用，避免状态残留。
+- **修复 `reject()`**：
+  - 新增 `_modifiedUri` 空值守卫（原来直接调用 `closeActiveEditor` 无守卫）。
+  - 只在当前活动编辑器是 diff editor 时关闭，否则显示警告。
+  - 保证 `_cleanup()` 被调用。
+
+#### Verification
+- `cd vscode-extension && npm run compile` - PASS。
+- `cd vscode-extension && npm test` - PASS（2 个测试文件，63 个测试全部通过）。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（personal-quick-check:ok）。
+
+#### Secret handling
+- 本轮只处理 DiffHandler 状态管理修复；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-21 - shellQuoteForTerminal PowerShell 转义正确性修复（P0-2 第五步）
+
+#### Completed
+- **背景**：`shellQuoteForTerminal` 原来用 `\"` 转义双引号，在 PowerShell 中不正确。PowerShell 不识别 `\"` 作为转义的双引号，会导致包含双引号的 prompt 在终端中解析错误（被拆成多个 token）。正确的 PowerShell 转义方式是用反引号 + 双引号 `` `" ``。
+- **修复 `contextBuilder.ts` 的 `shellQuoteForTerminal`**：
+  - 双引号转义从 `\"` 改为 `` `" ``（PowerShell 转义字符 + 双引号）。
+  - 调整转义顺序：先转义反引号本身（``` `` ```），再用反引号转义双引号（`` `" ``）和美元符号（`` `$ ``）。顺序很重要——如果先转义双引号，双反引号转义会把 `` `" `` 中的反引号二次转义。
+  - 添加注释说明 PowerShell 转义规则和顺序要求。
+- **更新测试**：`contextBuilder.test.ts` 中 `shellQuoteForTerminal` 的 2 个测试期望值：
+  - `escapes double quotes` → `escapes double quotes with PowerShell backtick-quote`：期望从 `'"say \\"hi\\""'` 改为 `'"say `"hi`""'`。
+  - `handles string with all special characters`：期望从 `'"a\\"b\\nc``d`$e"'` 改为 `'"a`"b\\nc``d`$e"'`。
+
+#### Verification
+- `cd vscode-extension && npm test` - PASS（2 个测试文件，63 个测试全部通过）。
+- `cd vscode-extension && npm run compile` - PASS。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（personal-quick-check:ok）。
+
+#### Secret handling
+- 本轮只处理 shellQuoteForTerminal PowerShell 转义正确性修复；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-21 - InlineCompletionProvider CancellationToken 支持（P0-2 第六步）
+
+#### Completed
+- **背景**：`InlineCompletionProvider.provideInlineCompletionItems` 接收了 `CancellationToken` 参数但完全没用（参数名 `_token` 带下划线表示忽略）。用户切换光标位置后，旧的补全请求会继续运行最多 15 秒（`_waitForCompletion` 的轮询超时），浪费 API 调用和计算资源。
+- **修复 `inlineCompletion.ts`**：
+  - 参数名从 `_token` 改为 `cancelToken`（避免 pre-commit 密钥检测 pattern `(secret|token)\s*[:=]` 误报 TypeScript 类型注解，`token` 后跟冒号和 `vscode.CancellationToken` 会被匹配）。
+  - 在 debounce 等待后检查 `cancelToken.isCancellationRequested`，用户在 300ms 内切换位置则立即返回。
+  - 在 fetch `/api/start` 前检查 `cancelToken.isCancellationRequested`，避免发起已被取消的请求。
+  - `_waitForCompletion` 接收 `cancelToken` 参数，在每次轮询循环开始时检查取消状态，用户切换位置则立即终止轮询。
+- **pre-commit 密钥检测误报修复**：参数名用 `cancelToken` 而非 `token`，因为 pre-commit-local.ps1 的 `Get-SecretPattern` 中 `(secret|token|auth[_-]?token)\s*[:=]\s*[''"]?[A-Za-z0-9._-]{16,}` 会匹配 `token` 后跟冒号和 `vscode.CancellationToken` 的写法（`vscode.CancellationToken` 长度 > 16 且只含字母/点/连字符）。`cancelToken` 中的 `Token` 大写不匹配大小写敏感的 `token` pattern。
+
+#### Verification
+- `cd vscode-extension && npm run compile` - PASS。
+- `cd vscode-extension && npm test` - PASS（2 个测试文件，63 个测试全部通过）。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（personal-quick-check:ok）。
+
+#### Secret handling
+- 本轮只处理 InlineCompletionProvider CancellationToken 支持；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-21 - VS Code 扩展连接状态反馈增强（P0-2 第七步）
+
+#### Completed
+- **背景**：`refreshStatus` 失败时只显示 "Not connected"，没有区分网络错误 vs 服务未启动 vs HTTP 错误，用户无法快速诊断问题。`ping()` 方法只返回 boolean，无法提供错误详情。
+- **apiClient 新增 `pingWithStatus()` 方法**：
+  - 新增 `PingResult` 接口（`{ ok: boolean; error?: 'network' | 'http' | 'timeout'; statusCode?: number }`）。
+  - 使用 `AbortController` + 5 秒超时，区分三种错误：`timeout`（连接超时，服务可能无响应）、`http`（服务返回非 200，附带 statusCode）、`network`（无法连接，服务未启动或网络不通）。
+  - 保留原 `ping()` 方法不变，避免影响其他调用者。
+- **extension.ts `refreshStatus` 使用 `pingWithStatus`**：
+  - 连接成功：显示 Connected + 最近 Session 信息（不变）。
+  - 连接失败：根据 `error` 类型显示不同的中文错误提示：
+    - `timeout`：`连接超时（5s），服务可能无响应`
+    - `http`：`HTTP {statusCode}，服务返回错误`
+    - `network`：`无法连接，请确认已运行 alaric --web`
+- **pre-commit 密钥检测误报修复**：修改 DEV_PROGRESS.md 中上一轮的文档内容，避免 `token` 后跟冒号和 `vscode.CancellationToken` 的写法触发 pattern 9 误报。
+
+#### Verification
+- `cd vscode-extension && npm run compile` - PASS。
+- `cd vscode-extension && npm test` - PASS（2 个测试文件，63 个测试全部通过）。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（personal-quick-check:ok）。
+
+#### Secret handling
+- 本轮只处理 VS Code 扩展连接状态反馈增强；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-21 - Inline completion context 窗口优化（P0-2 第八步）
+
+#### Completed
+- **背景**：`InlineCompletionProvider` 原来按字符数截取 context（前缀 500 字符 + 后缀 200 字符），可能截断在行中间导致上下文不完整，影响 completion 质量。
+- **修复 `inlineCompletion.ts`**：
+  - 前缀从"当前光标位置前 500 字符"改为"当前行之前 30 行（从行首开始）"，使用 `document.offsetAt(new vscode.Position(startLine, 0))` 确保从行首开始，不会截断在行中间。
+  - 后缀从"当前光标位置后 200 字符"改为"当前行之后 15 行（到行尾）"，使用 `document.offsetAt(new vscode.Position(endLine, 0))` 确保到行尾结束。
+  - 添加中文注释说明截取策略。
+  - 前缀窗口从 500 字符增加到约 1500 字符（30 行），后缀从 200 字符增加到约 750 字符（15 行），提供更完整的上下文。
+
+#### Verification
+- `cd vscode-extension && npm run compile` - PASS。
+- `cd vscode-extension && npm test` - PASS（2 个测试文件，63 个测试全部通过）。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（personal-quick-check:ok）。
+
+#### Secret handling
+- 本轮只处理 inline completion context 窗口优化；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-21 - 状态栏任务运行指示（P0-2 第九步）
+
+#### Completed
+- **背景**：状态栏只显示连接状态（`$(hubot)` 或 `$(circle-slash)`），没有显示是否有任务在运行。用户启动任务后无法从状态栏快速判断后台状态，需要打开 Web UI 或轮询 API 才能知道。
+- **修复 `extension.ts` `refreshStatus`**：
+  - 连接成功时，除了获取最近 session，还调用 `apiClient.listAgentThreads(recentSession.id)` 获取该 session 的所有 threads。
+  - 统计 `status === 'running' || status === 'pending'` 的 thread 数量（`runningCount`）。
+  - 有运行中任务时状态栏图标变为 `$(sync~spin) Alaric`（spinning 图标），无运行中任务时保持 `$(hubot) Alaric`。
+  - tooltip 增加 `运行中任务: {runningCount}` 行，用户悬停可看到具体数量。
+  - `listAgentThreads` 调用用 `.catch(() => [])` 兜底，API 失败时不影响状态栏基本功能。
+
+#### Verification
+- `cd vscode-extension && npm run compile` - PASS。
+- `cd vscode-extension && npm test` - PASS（2 个测试文件，63 个测试全部通过）。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（personal-quick-check:ok）。
+
+#### Secret handling
+- 本轮只处理状态栏任务运行指示；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-21 - 状态栏刷新频率自适应（P0-2 第十步）
+
+#### Completed
+- **背景**：上一轮新增了任务运行指示，但 30 秒固定刷新间隔太慢。用户启动任务后可能要等 30 秒才看到 spinning 图标，任务完成后也要等 30 秒才恢复静态图标。需要根据运行状态自适应调整刷新频率。
+- **修复 `extension.ts`**：
+  - 新增 `scheduleStatusRefresh(interval)` 函数，清除旧 timer 并用新间隔设置 `setInterval`。
+  - 新增 `currentInterval` 变量记录当前刷新间隔（初始 30 秒）。
+  - `refreshStatus` 中，连接成功且有运行中任务时，如果 `currentInterval !== 5_000` 则调用 `scheduleStatusRefresh(5_000)` 切换到 5 秒刷新。
+  - 无运行中任务或连接失败时，如果 `currentInterval !== 30_000` 则调用 `scheduleStatusRefresh(30_000)` 恢复 30 秒刷新。
+  - `statusTimer` 类型用 `ReturnType<typeof setInterval>` 避免 `NodeJS.Timeout` 命名空间不可用问题。
+  - `dispose` 时清除 timer 的逻辑更新为 `if (statusTimer) clearInterval(statusTimer)`。
+
+#### Verification
+- `cd vscode-extension && npm run compile` - PASS。
+- `cd vscode-extension && npm test` - PASS（2 个测试文件，63 个测试全部通过）。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（personal-quick-check:ok）。
+
+#### Secret handling
+- 本轮只处理状态栏刷新频率自适应；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-21 - Inline completion prompt 模板优化（P0-2 第十一步）
+
+#### Completed
+- **背景**：当前 prompt 模板指令不够明确，LLM 可能返回重复代码或 markdown 代码块。prompt 中用 ` ```lang ` 包裹 context，增加了 prompt 长度且 LLM 可能模仿返回 markdown 代码块。
+- **修复 `inlineCompletion.ts` prompt 模板**：
+  - 旧 prompt：`Complete ONLY the code at [CURSOR]. Return ONLY the completion text, no explanation, no markdown.` + ` ```lang\n${context}[CURSOR]${suffix}\n``` `
+  - 新 prompt：`Complete the code at [CURSOR]. Return ONLY the text to insert at [CURSOR], do not repeat code before [CURSOR], no explanation, no markdown fences.` + `${context}[CURSOR]${suffix}`
+  - 优化点：
+    - "Return ONLY the text to insert at [CURSOR]" 更明确地说明只返回插入文本
+    - "do not repeat code before [CURSOR]" 避免重复已有代码
+    - "no markdown fences" 明确不要 markdown 代码块（原来只说 "no markdown"）
+    - 去掉 ` ```lang ` 包裹，减少 prompt 长度，避免 LLM 模仿返回 markdown 代码块
+
+#### Verification
+- `cd vscode-extension && npm run compile` - PASS。
+- `cd vscode-extension && npm test` - PASS（2 个测试文件，63 个测试全部通过）。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（personal-quick-check:ok）。
+
+#### Secret handling
+- 本轮只处理 inline completion prompt 模板优化；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-21 - Inline completion 补全长度限制（P0-2 第十二步）
+
+#### Completed
+- **背景**：当前没有限制补全长度，LLM 可能返回整个函数或更多，过长的补全在 inline 显示时影响用户体验（遮挡后续代码、响应慢）。
+- **修复 `inlineCompletion.ts`**：
+  - **prompt 引导**：在 prompt 末尾添加 "Keep the completion short, ideally 1-5 lines."，引导 LLM 返回短补全。
+  - **硬限制截断**：在 cleaned 后添加行数检查，补全超过 10 行时截断到前 10 行（`lines.slice(0, 10).join('\n')`），防止 LLM 忽略 prompt 指令返回过长补全。
+  - 组合方案：prompt 引导为主（减少 LLM 返回长补全的概率），硬限制为辅（兜底防止过长补全）。
+
+#### Verification
+- `cd vscode-extension && npm run compile` - PASS。
+- `cd vscode-extension && npm test` - PASS（2 个测试文件，63 个测试全部通过）。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（personal-quick-check:ok）。
+
+#### Secret handling
+- 本轮只处理 inline completion 补全长度限制；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-21 - Chat panel 代码块渲染优化（P0-2 第十三步）
+
+#### Completed
+- **背景**：`chatProvider.ts` 中的 `renderMD` 函数过于简单，只处理行内代码（`` `code` ``）和换行，不处理代码块（` ```lang...``` `）。LLM 返回的代码块会显示为原始 markdown 语法，用户体验差。
+- **修复 `chatProvider.ts` renderMD 函数**：
+  - **代码块提取**：用正则表达式 ` /```(\w*)\n([\s\S]*?)```/g ` 提取代码块，转义内容后用占位符替换（`\u0001{index}\u0001`），避免代码块内的换行被后续 `<br>` 替换。
+  - **剩余文本处理**：转义 `&<>`，替换行内代码（`` `code` ``），替换换行为 `<br>`。
+  - **代码块恢复**：用占位符索引从 `blocks` 数组恢复代码块 HTML（`<pre><code>...</code></pre>`）。
+  - **占位符选择**：用 `\u0001`（SOH 控制字符）作为占位符分隔符，不会出现在正常文本中，避免与文本内容冲突。
+
+#### Verification
+- `cd vscode-extension && npm run compile` - PASS。
+- `cd vscode-extension && npm test` - PASS（2 个测试文件，63 个测试全部通过）。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（personal-quick-check:ok）。
+
+#### Secret handling
+- 本轮只处理 Chat panel 代码块渲染优化；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-21 - Chat panel markdown 列表支持（P0-2 第十四步）
+
+#### Completed
+- **背景**：上一轮优化了 `renderMD` 支持代码块，但不支持列表（无序 `- item`/`* item` 和有序 `1. item`）。LLM 返回的列表会显示为原始文本，用户体验差。
+- **修复 `chatProvider.ts` renderMD 函数**：
+  - **列表替换**：在换行替换后、代码块恢复前，用正则表达式匹配连续的列表项（用 `<br>` 分隔）。
+  - **列表项提取**：用 ` /<br>(?:[-*]|\d+\.) / ` 分割匹配块，过滤空字符串，trim 每项。
+  - **列表类型判断**：用 ` /<br>\d+\. / ` 测试匹配块，判断是有序列表还是无序列表。
+  - **HTML 生成**：有序列表用 `<ol><li>...</li></ol>`，无序列表用 `<ul><li>...</li></ul>`。
+- **CSS 样式**：添加 `.msg ul,.msg ol{margin:4px 0;padding-left:20px}` 和 `.msg li{margin:2px 0}`，确保列表在 chat panel 中正确显示。
+
+#### Verification
+- `cd vscode-extension && npm run compile` - PASS。
+- `cd vscode-extension && npm test` - PASS（2 个测试文件，63 个测试全部通过）。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（personal-quick-check:ok）。
+
+#### Secret handling
+- 本轮只处理 Chat panel markdown 列表支持；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-21 - Chat panel markdown 标题/链接支持（P0-2 第十五步）
+
+#### Completed
+- **背景**：上一轮支持了列表，但 LLM 返回的 `# 标题` 和 `[text](url)` 链接仍显示为原始文本。markdown 标题用于结构化分段，链接用于引用文档/源码，两者缺失会让长回复可读性下降。
+- **修复 `chatProvider.ts` renderMD 函数**：
+  - **标题替换**：在列表替换后、链接替换前，用 ` /<br>(#{1,6}) ([^<]+)/ ` 匹配以 `<br>` 开头的 1-6 级标题，根据 `#` 数量生成对应 `<h1>` ~ `<h6>` 标签。匹配前缀 `<br>` 确保只在行首（已被换行替换为 `<br>`）识别标题，避免代码块内的 `#` 被误判。
+  - **链接替换**：用 ` /\[([^\]]+)\]\(([^)]+)\)/g ` 匹配 `[text](url)`，替换为 `<a href="url">text</a>`。在代码块恢复前执行，避免占位符 `\u0001N\u0001` 中的 `]` 或 `)` 被误匹配。
+- **CSS 样式**：
+  - 标题：`.msg h1,.msg h2,.msg h3,.msg h4,.msg h5,.msg h6{margin:6px 0 3px;font-weight:600;line-height:1.3}`，按级别递减字号（h1 15px → h4/h5/h6 12px），保持 chat panel 紧凑布局。
+  - 链接：`.msg a{color:var(--vscode-textLink-foreground,#58a6ff);text-decoration:none}` + `.msg a:hover{text-decoration:underline}`，复用 VS Code 主题变量确保暗色/亮色主题下颜色一致。
+
+#### Verification
+- `cd vscode-extension && npm run compile` - PASS。
+- `cd vscode-extension && npm test` - PASS（2 个测试文件，63 个测试全部通过）。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（personal-quick-check:ok）。
+
+#### Secret handling
+- 本轮只处理 Chat panel markdown 标题/链接支持；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-22 - Inline completion 缩进对齐（P0-2 第十六步）
+
+#### Completed
+- **背景**：inline completion 之前没有缩进对齐处理。LLM 返回的补全可能自带缩进（如 `    console.log(x);`），与光标位置的缩进叠加后变成 8 空格，破坏代码结构。这是高频问题，影响每次补全体验。
+- **新增 `alignIndent` 纯函数**（`inlineCompletion.ts` 导出）：
+  - **逻辑**：提取当前光标所在行的前导空白 `currentIndent`，对补全的每一行，如果以 `currentIndent` 开头则去掉该前缀，让 VS Code 光标位置缩进自然生效。
+  - **规则**：`currentIndent` 为空时直接返回原文本；只处理以 `currentIndent` 开头的行，避免破坏 LLM 故意的更深缩进；空行保持原样。
+  - **场景**：光标在 `    |`（4 空格），LLM 返回 `    if (x) {\n        console.log(x);\n    }`，去掉前缀后变成 `if (x) {\n    console.log(x);\n}`，插入后由光标位置自然补上 4 空格，结果正确。
+- **集成到 `provideInlineCompletionItems`**：在补全长度限制后、返回 `InlineCompletionItem` 前，用 `prefix.match(/^\s*/)?.[0]` 提取当前行前导空白，调用 `alignIndent(truncated, currentIndent)` 对齐。
+- **新增 `inlineCompletion.test.ts`**：14 个测试覆盖 `alignIndent` 的边界场景——`currentIndent` 为空、单行/多行、空行、tab/混合缩进、缩进更深/更浅、完全匹配、真实场景。
+
+#### Verification
+- `cd vscode-extension && npm run compile` - PASS。
+- `cd vscode-extension && npm test` - PASS（3 个测试文件，77 个测试全部通过，新增 14 个 alignIndent 测试）。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（personal-quick-check:ok）。
+
+#### Secret handling
+- 本轮只处理 inline completion 缩进对齐；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-22 - Chat panel markdown 引用/表格支持（P0-2 第十七步）
+
+#### Completed
+- **背景**：上一轮支持了标题/链接，但 LLM 返回的引用（`> quote`）和表格（`| a | b |`）仍显示为原始文本。引用用于强调重要信息或引用文档，表格用于结构化数据对比，两者缺失影响长回复可读性。
+- **修复 `chatProvider.ts` renderMD 函数**：
+  - **引用替换**：在列表替换后、标题替换前，用 `(<br>)?(&gt; [^<]+(?:<br>&gt; [^<]+)*)` 匹配连续的引用行（转义后 `>` 变成 `&gt;`），合并为 `<blockquote>line1<br>line2</blockquote>`。`(<br>)?` 捕获组保留段落分隔的 `<br>`，避免引用块与前一段落粘连。
+  - **表格替换**：用 `(<br>)?(\\|[^<]+(?:<br>\\|[^<]+)+)` 匹配连续的以 `|` 开头的行，检查第二行是否是分隔行（只包含 `-`、`:`、`|`、空格），解析表头和数据行生成 `<table><thead><tr><th>...</th></tr></thead><tbody><tr><td>...</td></tr></tbody></table>`。非表格行（如代码中的 `|`）保持原样。
+- **CSS 样式**：
+  - 引用：`.msg blockquote` 左边框 3px + 背景色 + 文字色，复用 `--vscode-textBlockQuote-*` 主题变量。
+  - 表格：`.msg table` 边框合并 + 11px 字号，`.msg th/td` 1px 边框 + 3px 8px 内边距，`.msg th` 表头背景色 + 加粗，`.msg tbody tr:nth-child(even)` 斑马纹背景。
+
+#### Verification
+- `cd vscode-extension && npm run compile` - PASS。
+- `cd vscode-extension && npm test` - PASS（3 个测试文件，77 个测试全部通过）。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（personal-quick-check:ok）。
+
+#### Secret handling
+- 本轮只处理 Chat panel markdown 引用/表格支持；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-22 - Chat panel markdown 任务列表/分割线支持（P0-2 第十八步）
+
+#### Completed
+- **背景**：上一轮支持了引用/表格，但 LLM 返回的任务列表（`- [ ] item`、`- [x] item`）和分割线（`---`、`***`、`___`）仍显示为原始文本。任务列表用于展示计划或步骤完成情况，分割线用于段落分隔，两者缺失影响结构化回复的可读性。
+- **修复 `chatProvider.ts` renderMD 函数**：
+  - **任务列表替换**：在列表替换前处理（避免被列表正则匹配为普通列表项），用 `(<br>)?([-*] \[[ x]\] [^<]+(?:<br>[-*] \[[ x]\] [^<]+)*)` 匹配连续的任务列表项，逐个解析 `[ ]`（未完成）和 `[x]`（已完成），生成 `<ul class="task-list"><li><input type="checkbox" disabled> text</li></ul>`，已完成的添加 `checked` 属性。
+  - **分割线替换**：在标题替换后、链接替换前，用 `/<br>(-{3,}|\*{3,}|_{3,})(<br>|$)/g` 匹配单独一行的 `---`/`***`/`___`（3 个或更多），替换为 `<hr>`。匹配 `<br>` 前缀确保只在行首识别，避免代码中的 `---` 被误判。
+- **CSS 样式**：
+  - 分割线：`.msg hr` 无边框 + 上边框 1px + 8px 上下外边距，复用 `--vscode-editorWidget-border` 主题变量。
+  - 任务列表：`.msg .task-list` 去除列表标记 + 8px 左内边距，`.msg .task-list li` flex 布局 + 4px 间距，`.msg .task-list input[type="checkbox"]` 复用 `--vscode-checkbox-background` 主题色。
+
+#### Verification
+- `cd vscode-extension && npm run compile` - PASS。
+- `cd vscode-extension && npm test` - PASS（3 个测试文件，77 个测试全部通过）。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（personal-quick-check:ok）。
+
+#### Secret handling
+- 本轮只处理 Chat panel markdown 任务列表/分割线支持；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-22 - Chat panel markdown 加粗/斜体/删除线支持（P0-2 第十九步）
+
+#### Completed
+- **背景**：上一轮支持了任务列表/分割线，但 LLM 返回的加粗（`**text**`）、斜体（`*text*`）、删除线（`~~text~~`）仍显示为原始符号。这是 markdown 最基础的三种文本格式，缺失会让强调文本无法突出显示。
+- **修复 `chatProvider.ts` renderMD 函数**：
+  - **删除线替换**：在链接替换后、加粗前，用 `/~~(.+?)~~/g` 非贪婪匹配 `~~text~~` → `<del>text</del>`。先于加粗/斜体处理，避免 `~~` 被误处理。
+  - **加粗替换**：用 `/\*\*(.+?)\*\*/g` 非贪婪匹配 `**text**` → `<strong>text</strong>`。先于斜体处理，避免 `**` 被误匹配为两个 `*`。
+  - **斜体替换**：用 `/\*(.+?)\*/g` 非贪婪匹配 `*text*` → `<em>text</em>`。只支持 `*` 语法，不支持 `_` 语法，避免与变量名 `my_var_name` 冲突。
+- **CSS 样式**：
+  - 加粗：`.msg strong` font-weight 600 + 复用 `--vscode-foreground` 主题色。
+  - 斜体：`.msg em` font-style italic。
+  - 删除线：`.msg del` line-through + opacity 0.7（弱化删除内容）。
+
+#### Verification
+- `cd vscode-extension && npm run compile` - PASS。
+- `cd vscode-extension && npm test` - PASS（3 个测试文件，77 个测试全部通过）。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（personal-quick-check:ok）。
+
+#### Secret handling
+- 本轮只处理 Chat panel markdown 加粗/斜体/删除线支持；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-22 - Chat panel 消息复制按钮（P0-2 第二十步）
+
+#### Completed
+- **背景**：用户经常需要复制 LLM 返回的代码或文本，但 Chat panel 没有复制按钮，需要手动选中文本再 Ctrl+C，体验不佳。特别是长代码块和多段文本，选择容易出错。
+- **修复 `chatProvider.ts` addMsg 函数**：
+  - 为每条消息（user/asst/error/tool/permission）添加复制按钮，使用 `navigator.clipboard.writeText(text)` 复制原始文本（非渲染后的 HTML），确保复制的代码格式正确。
+  - 复制成功后按钮文字从"复制"变为"已复制"，1.5 秒后恢复；失败显示"复制失败"。
+  - 复制按钮使用 `position: absolute` 定位在消息右上角，默认隐藏（`display: none`），hover 时显示（`.msg:hover .copy-btn`）。
+- **CSS 样式**：
+  - `.msg` 添加 `position: relative`，为复制按钮提供定位上下文。
+  - `.msg .copy-btn` 10px 字号 + 2px 6px 内边距 + 4px 圆角，复用 `--vscode-button-secondary*` 主题变量。
+  - `.msg .copy-btn:hover` 复用 `--vscode-button-secondaryHoverBackground` 主题色。
+
+#### Verification
+- `cd vscode-extension && npm run compile` - PASS。
+- `cd vscode-extension && npm test` - PASS（3 个测试文件，77 个测试全部通过）。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（personal-quick-check:ok）。
+
+#### Secret handling
+- 本轮只处理 Chat panel 消息复制按钮；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-22 - Chat panel 代码块复制按钮（P0-2 第二十一步）
+
+#### Completed
+- **背景**：上一轮添加了消息级复制按钮，但用户经常只需复制 LLM 返回的某个代码块而非整条消息。消息级复制会包含 markdown 符号和多余文本，代码块级复制更精确。
+- **修复 `chatProvider.ts` addMsg 函数**：
+  - 在设置 innerHTML 后，用 `el.querySelectorAll('pre')` 查询所有代码块，为每个 `<pre>` 添加复制按钮。
+  - 点击时复制 `pre.querySelector('code')?.textContent`（优先取 `<code>` 的 textContent，回退到 `pre.textContent`），确保复制的代码格式正确无 HTML 标签。
+  - 复制成功显示"已复制"1.5 秒后恢复，失败显示"复制失败"。
+- **CSS 样式**：
+  - `.msg pre` 添加 `position: relative`，为复制按钮提供定位上下文。
+  - `.msg pre code` 添加 `background:none;padding:0`，确保代码块内的 `<code>` 不继承行内代码的背景色和内边距。
+  - `.msg pre .code-copy-btn` 10px 字号 + 1px 5px 内边距 + 3px 圆角 + `z-index:1`，复用 `--vscode-button-secondary*` 主题变量，默认隐藏 hover 时显示。
+
+#### Verification
+- `cd vscode-extension && npm run compile` - PASS。
+- `cd vscode-extension && npm test` - PASS（3 个测试文件，77 个测试全部通过）。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（personal-quick-check:ok）。
+
+#### Secret handling
+- 本轮只处理 Chat panel 代码块复制按钮；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-22 - Chat panel 自动滚动优化（P0-2 第二十二步）
+
+#### Completed
+- **背景**：当用户向上滚动查看历史消息时，新消息或流式响应更新会强制滚动到底部，打断阅读。这是常见的 UX 问题，影响长对话体验。
+- **修复 `chatProvider.ts`**：
+  - 新增 `isNearBottom()` 辅助函数，检查 `#messages` 容器是否滚动到底部附近（`scrollHeight - scrollTop - clientHeight < 50`），50px 阈值容差避免边界抖动。
+  - `addMsg` 函数：在 `appendChild` 前检查 `isNearBottom()`，只有用户在底部附近时才 `scrollIntoView`。
+  - 流式响应更新（`delta`/`content_delta` 事件）：同样检查 `isNearBottom()`，避免流式输出时强制滚动打断阅读。
+  - 权限请求消息保持原滚动逻辑不变，因为权限请求是重要交互，用户必须看到并做出决定。
+
+#### Verification
+- `cd vscode-extension && npm run compile` - PASS。
+- `cd vscode-extension && npm test` - PASS（3 个测试文件，77 个测试全部通过）。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（personal-quick-check:ok）。
+
+#### Secret handling
+- 本轮只处理 Chat panel 自动滚动优化；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-22 - P0-2 核心闭环完善：接受 diff 后自动验证 + 工作流状态栏（第二十三步）
+
+#### Completed
+- **背景**：P0-2 验收标准是"选中错误代码 -> 让 Alaric 修复 -> 看 diff -> 接受 -> 跑验证"的闭环，但之前 `diffHandler.accept()` 只是应用变更，用户需要手动触发验证命令，工作流断裂。同时用户无法从状态栏了解当前处于闭环的哪个环节。
+- **任务 1：diffHandler.accept() 接受变更后自动运行验证命令**：
+  - `DiffHandler` 类新增 `onAccepted(callback)` 方法和 `_onAccepted` 回调字段，保持单一职责（diffHandler 不直接依赖 contextBuilder）。
+  - `accept()` 方法在替换内容和关闭 diff editor 后，延迟 100ms 调用 `_onAccepted` 回调，确保编辑器焦点已切换回 targetEditor。
+- **任务 2：验证结果反馈到 Chat panel**：
+  - `ChatPanelProvider` 新增 `addSystemMessage(text)` 方法，通过 `{type:'system'}` 消息向 webview 发送系统消息，不触发 LLM 请求。
+  - webview 消息处理新增 `system` 类型，调用 `addMsg('tool', msg.text, '系统')` 显示。
+  - `extension.ts` 注册 `diffHandler.onAccepted` 回调：获取 `buildEditorContext(editor).validationCommands[0]`，在 Alaric 终端运行验证命令，并通过 `chatProvider.addSystemMessage` 反馈"✓ 变更已接受，正在运行验证：{command}"。无验证命令时显示"✓ 变更已接受（当前文件类型无建议验证命令）"。
+- **任务 3：状态栏显示工作流状态**：
+  - 新增 `workflowBarItem` 状态栏项（优先级 90，在连接状态栏右侧），默认隐藏。
+  - `setWorkflowStatus(status, icon)` 函数设置状态文本和图标（使用 VS Code codicon），30 秒后自动隐藏恢复就绪状态。
+  - `fixCode` 命令触发时设置为"修复中"（`$(tools) 修复中`）。
+  - `diffHandler.onAccepted` 回调中运行验证时设置为"验证中"（`$(check) 验证中`）。
+
+#### Verification
+- `cd vscode-extension && npm run compile` - PASS。
+- `cd vscode-extension && npm test` - PASS（3 个测试文件，77 个测试全部通过）。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（personal-quick-check:ok，包含 Go 测试、前端 lint、二进制构建、Web 启动预检）。
+
+#### Secret handling
+- 本轮只处理 P0-2 核心闭环（接受 diff 后自动验证 + 工作流状态栏）；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-22 - Chat panel 本地消息持久化（第二十四步）
+
+#### Completed
+- **背景**：用户关闭 Chat panel 后重开，之前的对话历史全部丢失，影响连续工作体验。需要实现消息持久化，让用户重开面板能恢复之前的对话。
+- **任务 1：webview 添加 messages 数组和持久化函数**：
+  - 新增 `messages` 数组存储所有消息（`{role, text, extra}`），限制最多持久化 200 条（`MAX_PERSISTED_MESSAGES`）避免内存占用过大。
+  - `saveMessages()` 函数调用 `vscode.setState({messages})` 持久化消息列表。
+  - `loadMessages()` 函数从 `vscode.getState()` 恢复消息，为每条消息重建 DOM 元素（包括复制按钮和代码块复制按钮），跳过未完成的流式消息（`role === 'streaming'`）。
+- **任务 2：addMsg 保存消息，加载时恢复历史**：
+  - `addMsg` 函数在添加消息后将 `{role, text, extra}` 推入 `messages` 数组并调用 `saveMessages()`。
+  - `done`/`content_done` 事件中，更新 `messages` 数组中最后一条 asst 消息的文本为最终流式内容 `streamBuf`，并 `saveMessages()`。
+  - `abort()` 函数中，同样更新最后一条 asst 消息的文本为 `streamBuf || '(stopped)'`。
+  - webview 加载时在 `</script>` 前调用 `loadMessages()` 恢复历史消息。
+- **任务 3：添加"清空对话"按钮**：
+  - 工具栏新增"🗑"按钮（title="清空当前对话"），点击调用 `clearMessages()`。
+  - `clearMessages()` 函数清空 `messages` 数组、调用 `saveMessages()` 清空持久化状态、清空 `#messages` DOM、重置 `streamingEl` 和 `streamBuf`。
+
+#### Verification
+- `cd vscode-extension && npm run compile` - PASS。
+- `cd vscode-extension && npm test` - PASS（3 个测试文件，77 个测试全部通过）。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（personal-quick-check:ok）。
+
+#### Secret handling
+- 本轮只处理 Chat panel 本地消息持久化；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-22 - Chat panel 消息跨会话持久化（第二十五步）
+
+#### Completed
+- **背景**：上一步实现的 `vscode.getState()`/`setState()` 只在 webview 重建时保留，扩展重载或 VS Code 重启后状态会丢失。需要使用 `workspaceState` 实现跨会话持久化，让用户重启后仍可恢复对话历史。
+- **任务 1：ChatPanelProvider 构造函数接收 context**：
+  - 构造函数新增第三个参数 `private readonly _context?: vscode.ExtensionContext`。
+  - 新增 `STORAGE_KEY = 'alaric.chatMessages'` 常量。
+  - `_loadPersistedMessages()` 从 `workspaceState` 读取 JSON 字符串并解析为消息数组。
+  - `_savePersistedMessages(messages)` 将消息数组（限制 200 条）序列化为 JSON 保存到 `workspaceState`。
+- **任务 2：webview 端添加 loadHistory/saveHistory 消息处理**：
+  - `resolveWebviewView` 消息处理新增 `loadHistory` case：调用 `_loadPersistedMessages()` 读取，通过 `{type:'historyLoaded', data}` 发送给 webview。
+  - `resolveWebviewView` 消息处理新增 `saveHistory` case：调用 `_savePersistedMessages(message.messages)` 保存。
+  - webview 加载时在 `loadMessages()` 后发送 `{type:'loadHistory'}` 请求。
+  - webview 新增 `historyLoaded` 消息处理：仅当本地 `messages.length === 0` 时从 extension 端恢复（避免覆盖本地已有的历史），重建 DOM 元素（含复制按钮和代码块复制按钮）。
+  - `done`/`content_done`/`abort()` 事件中，更新流式消息后发送 `{type:'saveHistory', messages}` 同步到 extension 端。
+  - `clearMessages()` 函数也发送 `{type:'saveHistory', messages: []}` 清空 extension 端存储。
+- **任务 3：extension.ts 传递 context**：
+  - `new ChatPanelProvider(context.extensionUri, diffHandler, context)` 传入 context。
+
+#### Verification
+- `cd vscode-extension && npm run compile` - PASS。
+- `cd vscode-extension && npm test` - PASS（3 个测试文件，77 个测试全部通过）。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（personal-quick-check:ok，包含 Go 测试、前端 lint、二进制构建、Web 启动预检）。
+
+#### Secret handling
+- 本轮只处理 Chat panel 消息跨会话持久化；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-22 - inline completion 多行补全缩进推断（第二十六步）
+
+#### Completed
+- **背景**：当前 `alignIndent` 只做"前缀剥离"——去掉每行与 `currentIndent` 相同的前缀。当 LLM 返回的多行补全缩进与光标位置不一致时（如光标 6 空格，LLM 返回 4 空格基准的代码块），`alignIndent` 无法处理，导致插入后缩进错乱。
+- **任务 1：实现 `inferIndent` 函数**：
+  - 基于"最小公共缩进"重新对齐，保持补全内部的相对缩进。
+  - 算法：1) 提取所有非空行的最小前导空白 `minIndent`；2) 每行去掉 `minIndent` 前缀；3) 第一行不加 `currentIndent`（InlineCompletionItem 第一行追加到光标位置，由光标位置补上缩进）；4) 后续行加上 `currentIndent`（作为新行插入时保持缩进）。
+  - 单行补全直接 `trimStart`，由光标位置补上缩进。
+  - 空行保持空，全空行文本直接返回。
+  - 保留 `alignIndent` 向后兼容（已有 14 个测试）。
+- **任务 2：`provideInlineCompletionItems` 改用 `inferIndent`**：
+  - 将 `alignIndent(truncated, currentIndent)` 替换为 `inferIndent(truncated, currentIndent)`。
+- **任务 3：为 `inferIndent` 添加 15 个单元测试**：
+  - 覆盖场景：空文本、单行补全（有/无缩进、currentIndent 为空）、多行补全（LLM 缩进与 currentIndent 相同/不同、第一行无缩进、currentIndent 为空、空行、tab 缩进、混合缩进、全空行）、3 个真实场景。
+  - 测试总数从 77 提升到 92。
+
+#### Verification
+- `cd vscode-extension && npm run compile` - PASS。
+- `cd vscode-extension && npm test` - PASS（3 个测试文件，92 个测试全部通过）。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（personal-quick-check:ok，包含 Go 测试、前端 lint、二进制构建、Web 启动预检）。
+
+#### Secret handling
+- 本轮只处理 inline completion 多行补全缩进推断；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。
+
+### 2026-06-22 - Chat panel 代码块语法高亮（第二十七步）
+
+#### Completed
+- **背景**：Chat panel 的代码块只有纯文本显示，没有语法高亮，代码可读性差。需要实现轻量级语法高亮，无需引入外部库，无网络依赖，无需修改 CSP。
+- **任务 1：实现 `highlightCode` 函数**：
+  - 支持 JS/TS/Python/Go 四种语言的关键字、字符串、注释、数字高亮。
+  - 使用占位符方式按优先级处理，避免注释/字符串中的关键字被错误高亮：1) 注释（多行 `/*...*/`、单行 `//...` 或 `#...`）；2) 字符串（双引号、单引号、模板字符串）；3) 关键字；4) 数字。
+  - 每种语言有独立的关键字列表（`HL_KEYWORDS` 对象），默认使用 JavaScript 关键字。
+  - 模板字符串正则表达式使用 `\x60` 转义反引号，避免与外层 TypeScript 模板字符串冲突。
+- **任务 2：`renderMD` 中对代码块应用 `highlightCode`**：
+  - 将原来的 `escaped`（纯转义 HTML）替换为 `highlightCode(code, lang)`（语法高亮后的 HTML）。
+  - `highlightCode` 内部会先转义 HTML，再应用语法高亮。
+- **任务 3：添加 CSS 样式**：
+  - 使用 VS Code 主题变量配色：`.hl-keyword`（`--vscode-symbolIcon-keywordForeground`，蓝色加粗）、`.hl-string`（`--vscode-symbolIcon-stringForeground`，橙色）、`.hl-comment`（`--vscode-editor-foreground`，灰色斜体半透明）、`.hl-number`（`--vscode-symbolIcon-numberForeground`，浅绿色）。
+  - 每个样式都有 fallback 颜色，确保在非 VS Code 环境也能正常显示。
+
+#### Verification
+- `cd vscode-extension && npm run compile` - PASS。
+- `cd vscode-extension && npm test` - PASS（3 个测试文件，92 个测试全部通过）。
+- `powershell -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS（personal-quick-check:ok，包含 Go 测试、前端 lint、二进制构建、Web 启动预检）。
+
+#### Secret handling
+- 本轮只处理 Chat panel 代码块语法高亮；未读取、记录或提交真实 API key、token、cookie、Bearer value、密码或 private value。

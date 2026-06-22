@@ -26,7 +26,9 @@ $args = @(
     "./internal/app",
     "./internal/db",
     "./internal/benchmark",
-    "./internal/patch"
+    "./internal/patch",
+    "./internal/agent",
+    "./internal/worktree"
 )
 
 & go @args
