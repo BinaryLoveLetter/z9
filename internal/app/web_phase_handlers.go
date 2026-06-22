@@ -1180,12 +1180,6 @@ func (s *webServer) handleAgentRunParallel(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	// Nil protection (prevents panic)
-	if s.app == nil {
-		webJSONError(w, http.StatusServiceUnavailable, "app not available")
-		return
-	}
-
 	var req struct {
 		Tasks []string `json:"tasks"`
 	}
@@ -1193,12 +1187,19 @@ func (s *webServer) handleAgentRunParallel(w http.ResponseWriter, r *http.Reques
 		webJSONError(w, http.StatusBadRequest, "invalid json")
 		return
 	}
+	req.Tasks = normalizeParallelTaskPrompts(req.Tasks)
 	if len(req.Tasks) == 0 {
 		webJSONError(w, http.StatusBadRequest, "tasks required")
 		return
 	}
 	if len(req.Tasks) > 10 {
 		webJSONError(w, http.StatusBadRequest, "max 10 tasks allowed")
+		return
+	}
+
+	// Nil protection (prevents panic)
+	if s.app == nil {
+		webJSONError(w, http.StatusServiceUnavailable, "app not available")
 		return
 	}
 
@@ -1314,44 +1315,36 @@ func (s *webServer) handleAgentParallelStatus(w http.ResponseWriter, r *http.Req
 
 	if s.app == nil || s.app.DB == nil {
 		webJSONEnvelope(w, http.StatusOK, map[string]any{
-			"run_id": runID,
-			"status": "unknown",
+			"run_id":  runID,
+			"status":  "unknown",
+			"threads": []map[string]any{},
 		})
 		return
 	}
 
-	threads, err := s.app.DB.ListAgentThreads("")
+	threads, err := s.app.DB.ListAgentThreadsByRunID(runID)
 	if err != nil {
 		webJSONEnvelope(w, http.StatusOK, map[string]any{
-			"run_id": runID,
-			"status": "unknown",
+			"run_id":  runID,
+			"status":  "unknown",
+			"threads": []map[string]any{},
 		})
 		return
 	}
 
-	var matched []map[string]any
+	matched := make([]map[string]any, 0, len(threads))
 	for _, t := range threads {
-		if strings.HasPrefix(t.ThreadID, runID) || t.ParentThreadID == runID {
-			matched = append(matched, map[string]any{
-				"thread_id":  t.ThreadID,
-				"agent_name": t.AgentName,
-				"agent_role": t.AgentRole,
-				"status":     string(t.Status),
-			})
-		}
+		matched = append(matched, map[string]any{
+			"thread_id":      t.ThreadID,
+			"agent_name":     t.AgentName,
+			"agent_role":     t.AgentRole,
+			"status":         string(t.Status),
+			"result_summary": t.ResultSummary,
+			"error_message":  t.ErrorMessage,
+		})
 	}
 
-	status := "completed"
-	for _, t := range matched {
-		s, _ := t["status"].(string)
-		if s == string(types.AgentThreadRunning) || s == string(types.AgentThreadPending) {
-			status = "running"
-			break
-		}
-	}
-	if len(matched) == 0 {
-		status = "not_found"
-	}
+	status := aggregateParallelThreadStatus(matched)
 
 	webJSONEnvelope(w, http.StatusOK, map[string]any{
 		"run_id":  runID,
@@ -1367,10 +1360,20 @@ func (s *webServer) handleAgentParallelStream(w http.ResponseWriter, r *http.Req
 		return
 	}
 
+	// Get run ID from query before switching to SSE; validation errors remain JSON.
+	runID := strings.TrimSpace(r.URL.Query().Get("run_id"))
+	if runID == "" {
+		webJSONError(w, http.StatusBadRequest, "run_id required")
+		return
+	}
+
 	// Set SSE headers
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Connection", "keep-alive")
+
+	rc := http.NewResponseController(w)
+	_ = rc.SetWriteDeadline(time.Time{})
 
 	// Flush function
 	flusher, ok := w.(http.Flusher)
@@ -1380,16 +1383,16 @@ func (s *webServer) handleAgentParallelStream(w http.ResponseWriter, r *http.Req
 		return
 	}
 
-	// Get run ID from query
-	runID := r.URL.Query().Get("run_id")
-	if runID == "" {
-		sseError(w, flusher, "run_id required")
+	if err := r.Context().Err(); err != nil {
 		return
 	}
 
 	// Send progress events
 	progress := 0
-	for progress <= 100 {
+	for progress <= 90 {
+		if err := r.Context().Err(); err != nil {
+			return
+		}
 		event := map[string]any{
 			"run_id":   runID,
 			"status":   "analyzing",
@@ -1405,6 +1408,10 @@ func (s *webServer) handleAgentParallelStream(w http.ResponseWriter, r *http.Req
 
 		progress += 10
 		time.Sleep(100 * time.Millisecond)
+	}
+
+	if err := r.Context().Err(); err != nil {
+		return
 	}
 
 	// Send completion event
@@ -1469,4 +1476,54 @@ func listProjectFiles(root string) []string {
 	}
 
 	return files
+}
+
+// normalizeParallelTaskPrompts 去除每个任务字符串的首尾空白，并过滤掉空字符串。
+// 用于 handleAgentRunParallel 在解析 tasks 后做规范化，避免空白任务进入分析流程。
+func normalizeParallelTaskPrompts(tasks []string) []string {
+	result := make([]string, 0, len(tasks))
+	for _, task := range tasks {
+		trimmed := strings.TrimSpace(task)
+		if trimmed != "" {
+			result = append(result, trimmed)
+		}
+	}
+	return result
+}
+
+// aggregateParallelThreadStatus 聚合并行线程的总体状态。
+// 规则：任一 running/pending → "running"；任一 aborted/stopped → "failed"；
+// 全部 completed → "completed"；其他 → "unknown"。
+func aggregateParallelThreadStatus(threads []map[string]any) string {
+	if len(threads) == 0 {
+		return "not_found"
+	}
+	hasRunning := false
+	hasFailed := false
+	allCompleted := true
+	for _, t := range threads {
+		s, _ := t["status"].(string)
+		switch s {
+		case "running", "pending":
+			hasRunning = true
+			allCompleted = false
+		case "failed", "aborted", "stopped":
+			hasFailed = true
+			allCompleted = false
+		case "completed":
+		// ok
+		default:
+			allCompleted = false
+		}
+	}
+	if hasRunning {
+		return "running"
+	}
+	if hasFailed {
+		return "failed"
+	}
+	if allCompleted {
+		return "completed"
+	}
+	return "unknown"
 }

@@ -471,3 +471,28 @@ func Log(workingDir, from, to string, n int) (string, error) {
 	}
 	return string(out), nil
 }
+
+// ============================================================================
+// Restore (rollback)
+// ============================================================================
+
+// RestoreFiles restores the given files in the working tree to their HEAD state.
+// Equivalent to `git restore --worktree -- <files...>`.
+// Only affects tracked files; untracked files are not removed.
+func RestoreFiles(workingDir string, files []string) error {
+	if workingDir == "" {
+		return fmt.Errorf("workingDir required")
+	}
+	if len(files) == 0 {
+		return fmt.Errorf("files required")
+	}
+	args := make([]string, 0, 3+len(files))
+	args = append(args, "restore", "--worktree", "--")
+	args = append(args, files...)
+	cmd := exec.Command("git", args...) // #nosec G204 -- fixed git executable; file paths are validated by caller and passed as arguments, not through a shell.
+	cmd.Dir = workingDir
+	if out, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("restore files: %w\n%s", err, string(out))
+	}
+	return nil
+}

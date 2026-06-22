@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"io"
 	"log/slog"
 	"net/http"
@@ -9,6 +10,7 @@ import (
 	"os/exec"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/alaric-ai/alaric/internal/safego"
 	"github.com/gorilla/websocket"
@@ -33,6 +35,13 @@ var upgrader = websocket.Upgrader{
 	},
 }
 
+// WebSocket 终端超时常量
+const (
+	wsReadDeadline  = 60 * time.Second // 读超时，比 ping 间隔长，pong 会刷新
+	wsWriteDeadline = 10 * time.Second // 写超时
+	wsPingInterval  = 30 * time.Second // ping 间隔
+)
+
 // handleTerminal provides a WebSocket-based terminal connected to a shell.
 func (s *webServer) handleTerminal(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
@@ -54,6 +63,12 @@ func (s *webServer) handleTerminal(w http.ResponseWriter, r *http.Request) {
 	}
 	defer func() { _ = conn.Close() }()
 	conn.SetReadLimit(1 << 20)
+	// 设置初始读超时和 pong handler，pong 会刷新读超时
+	conn.SetReadDeadline(time.Now().Add(wsReadDeadline))
+	conn.SetPongHandler(func(string) error {
+		conn.SetReadDeadline(time.Now().Add(wsReadDeadline))
+		return nil
+	})
 
 	var cmd *exec.Cmd
 	if isWindowsShell() {
@@ -92,6 +107,31 @@ func (s *webServer) handleTerminal(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Single writer with mutex — Gorilla WebSocket is not concurrent-safe
+	wr := &wsWriter{conn: conn}
+
+	ctx, cancel := context.WithCancel(r.Context())
+	defer cancel()
+
+	// ping ticker 定期发送 ping，检测半开连接
+	safego.Go("terminal.ping_pump", func() {
+		ticker := time.NewTicker(wsPingInterval)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ticker.C:
+				wr.mu.Lock()
+				err := conn.WriteControl(websocket.PingMessage, nil, time.Now().Add(wsWriteDeadline))
+				wr.mu.Unlock()
+				if err != nil {
+					return
+				}
+			case <-ctx.Done():
+				return
+			}
+		}
+	})
+
 	safego.Go("terminal.stdin_pump", func() {
 		defer func() { _ = cmd.Process.Kill() }()
 		for {
@@ -99,14 +139,14 @@ func (s *webServer) handleTerminal(w http.ResponseWriter, r *http.Request) {
 			if err != nil {
 				return
 			}
+			// 收到消息后刷新读超时
+			conn.SetReadDeadline(time.Now().Add(wsReadDeadline))
 			if _, err := stdin.Write(msg); err != nil {
 				return
 			}
 		}
 	})
 
-	// Single writer with mutex — Gorilla WebSocket is not concurrent-safe
-	wr := &wsWriter{conn: conn}
 	safego.Go("terminal.stdout_pump", func() { _, _ = io.Copy(wr, stdout) })
 	safego.Go("terminal.stderr_pump", func() { _, _ = io.Copy(wr, stderr) })
 
@@ -131,6 +171,7 @@ type wsWriter struct {
 
 func (w *wsWriter) Write(p []byte) (int, error) {
 	w.mu.Lock()
+	w.conn.SetWriteDeadline(time.Now().Add(wsWriteDeadline))
 	err := w.conn.WriteMessage(websocket.TextMessage, p)
 	w.mu.Unlock()
 	if err != nil {

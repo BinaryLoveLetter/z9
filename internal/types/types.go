@@ -402,6 +402,7 @@ const (
 	SessionEventRunArtifact      SessionEventType = "run.artifact"
 	SessionEventRunReport        SessionEventType = "run.report"
 	SessionEventTaskRun          SessionEventType = "task.run"
+	SessionEventTransaction      SessionEventType = "transaction"
 )
 
 // SessionEvent is the durable event-log unit used to replay or inspect a run.

@@ -60,6 +60,10 @@ func (s *webServer) handleWorkspaceTree(w http.ResponseWriter, r *http.Request) 
 		rel = cleanRel
 	}
 	maxDepth := webWorkspaceTreeDepth(r, rel)
+	if cached, ok := s.cachedWorkspaceTree(absRoot, rel, maxDepth); ok {
+		webJSON(w, http.StatusOK, cached)
+		return
+	}
 	count := 0
 	entries, truncated := webWorkspaceEntries(absRoot, rel, 0, maxDepth, &count)
 	out.OK = true
@@ -69,6 +73,7 @@ func (s *webServer) handleWorkspaceTree(w http.ResponseWriter, r *http.Request) 
 	out.Entries = entries
 	out.EntryCount = count
 	out.Truncated = truncated || count >= webWorkspaceEntryLimit
+	s.storeWorkspaceTree(absRoot, rel, maxDepth, out)
 	webJSON(w, http.StatusOK, out)
 }
 
@@ -187,6 +192,55 @@ func cloneWorkspaceFile(response webWorkspaceFile) webWorkspaceFile {
 		lines := make([]string, len(response.Lines))
 		copy(lines, response.Lines)
 		response.Lines = lines
+	}
+	return response
+}
+
+const webWorkspaceTreeCacheTTL = 2 * time.Second
+
+func (s *webServer) cachedWorkspaceTree(root, rel string, depth int) (webWorkspaceTree, bool) {
+	if s == nil {
+		return webWorkspaceTree{}, false
+	}
+	now := time.Now().UnixNano()
+	s.workspaceTreeCacheMu.Lock()
+	defer s.workspaceTreeCacheMu.Unlock()
+	cached := s.workspaceTreeCache
+	if cached.Root != root || cached.Path != rel || cached.Depth != depth || cached.ExpiresAt <= now {
+		return webWorkspaceTree{}, false
+	}
+	return cloneWorkspaceTree(cached.Response), true
+}
+
+func (s *webServer) storeWorkspaceTree(root, rel string, depth int, response webWorkspaceTree) {
+	if s == nil {
+		return
+	}
+	s.workspaceTreeCacheMu.Lock()
+	defer s.workspaceTreeCacheMu.Unlock()
+	s.workspaceTreeCache = webWorkspaceTreeCacheEntry{
+		Root:      root,
+		Path:      rel,
+		Depth:     depth,
+		ExpiresAt: time.Now().Add(webWorkspaceTreeCacheTTL).UnixNano(),
+		Response:  cloneWorkspaceTree(response),
+	}
+}
+
+func (s *webServer) clearWorkspaceTreeCache() {
+	if s == nil {
+		return
+	}
+	s.workspaceTreeCacheMu.Lock()
+	defer s.workspaceTreeCacheMu.Unlock()
+	s.workspaceTreeCache = webWorkspaceTreeCacheEntry{}
+}
+
+func cloneWorkspaceTree(response webWorkspaceTree) webWorkspaceTree {
+	if response.Entries != nil {
+		entries := make([]webWorkspaceEntry, len(response.Entries))
+		copy(entries, response.Entries)
+		response.Entries = entries
 	}
 	return response
 }
@@ -400,6 +454,7 @@ func (s *webServer) handleWorkspaceSave(w http.ResponseWriter, r *http.Request) 
 	}
 	s.clearWorkspaceSearchCache()
 	s.clearWorkspaceFileCache()
+	s.clearWorkspaceTreeCache()
 	out.OK = true
 	out.Path = rel
 	out.Hash = webWorkspaceContentHash(next)
@@ -480,18 +535,12 @@ func webWorkspaceEntries(root, rel string, depth int, maxDepth int, count *int) 
 			truncated = true
 			break
 		}
-		info, err := candidate.dirEntry.Info()
-		if err != nil {
-			continue
-		}
 		seen++
 		*count++
 		item := webWorkspaceEntry{
-			Name:       candidate.name,
-			Path:       candidate.path,
-			Type:       "file",
-			Size:       info.Size(),
-			ModifiedAt: info.ModTime().Unix(),
+			Name: candidate.name,
+			Path: candidate.path,
+			Type: "file",
 		}
 		if candidate.isDir {
 			item.Type = "dir"

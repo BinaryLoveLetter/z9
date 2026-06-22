@@ -78,6 +78,8 @@ func (db *DB) migrate() error {
 		)`,
 		`CREATE INDEX IF NOT EXISTS idx_agent_threads_session ON agent_threads(session_id)`,
 		`CREATE INDEX IF NOT EXISTS idx_agent_threads_parent ON agent_threads(session_id, parent_thread_id)`,
+		`CREATE INDEX IF NOT EXISTS idx_agent_threads_parent_thread ON agent_threads(parent_thread_id)`,
+		`CREATE INDEX IF NOT EXISTS idx_agent_threads_thread_id ON agent_threads(thread_id)`,
 		`CREATE TABLE IF NOT EXISTS goals (
 			id               TEXT PRIMARY KEY,
 			session_id       TEXT,

@@ -1,10 +1,12 @@
 package app
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -161,6 +163,309 @@ func TestHandleAgentRunMissingTask(t *testing.T) {
 	}
 	if resp["error"] != "task required" {
 		t.Fatalf("unexpected error: %v", resp["error"])
+	}
+}
+
+func TestNormalizeParallelTaskPrompts(t *testing.T) {
+	got := normalizeParallelTaskPrompts([]string{" 修复构建 ", "", "\t", "补测试"})
+	want := []string{"修复构建", "补测试"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("unexpected normalized tasks: got %#v want %#v", got, want)
+	}
+}
+
+func TestHandleAgentRunParallelRejectsBlankTasks(t *testing.T) {
+	srv := &webServer{app: &App{}}
+	req := httptest.NewRequest(http.MethodPost, "/api/agent/run-parallel", strings.NewReader(`{"tasks":["   ","\t"]}`))
+	rr := httptest.NewRecorder()
+	srv.handleAgentRunParallel(rr, req)
+
+	if rr.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d body=%s", rr.Code, rr.Body.String())
+	}
+	var resp map[string]any
+	if err := json.NewDecoder(rr.Body).Decode(&resp); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if resp["ok"] != false || resp["error"] != "tasks required" {
+		t.Fatalf("unexpected response: %#v", resp)
+	}
+}
+
+func TestAggregateParallelThreadStatus(t *testing.T) {
+	tests := []struct {
+		name    string
+		threads []map[string]any
+		want    string
+	}{
+		{name: "empty", threads: nil, want: "not_found"},
+		{name: "running wins", threads: []map[string]any{{"status": "completed"}, {"status": "running"}}, want: "running"},
+		{name: "pending wins", threads: []map[string]any{{"status": "failed"}, {"status": "pending"}}, want: "running"},
+		{name: "failed after terminal", threads: []map[string]any{{"status": "completed"}, {"status": "failed"}}, want: "failed"},
+		{name: "aborted is failed", threads: []map[string]any{{"status": "aborted"}}, want: "failed"},
+		{name: "stopped is failed", threads: []map[string]any{{"status": "stopped"}}, want: "failed"},
+		{name: "all completed", threads: []map[string]any{{"status": "completed"}, {"status": "completed"}}, want: "completed"},
+		{name: "unknown terminal", threads: []map[string]any{{"status": "mystery"}}, want: "unknown"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := aggregateParallelThreadStatus(tt.threads); got != tt.want {
+				t.Fatalf("aggregateParallelThreadStatus() = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestHandleAgentParallelStatusReadsRunThreads(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+	session, err := database.CreateSession(nil, "parallel status", "")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	threads := []*types.AgentThread{
+		{
+			SessionID:      session.ID,
+			ThreadID:       "worker-1",
+			AgentName:      "worker",
+			AgentRole:      "实现",
+			ParentThreadID: "run-123",
+			Status:         types.AgentThreadCompleted,
+			ResultSummary:  "ok",
+			ErrorMessage:   "",
+		},
+		{
+			SessionID:      session.ID,
+			ThreadID:       "reviewer-1",
+			AgentName:      "reviewer",
+			AgentRole:      "审查",
+			ParentThreadID: "run-123",
+			Status:         types.AgentThreadFailed,
+			ErrorMessage:   "failed",
+		},
+		{
+			SessionID:      session.ID,
+			ThreadID:       "other-run-worker",
+			AgentName:      "worker",
+			AgentRole:      "实现",
+			ParentThreadID: "run-other",
+			Status:         types.AgentThreadRunning,
+		},
+	}
+	for _, thread := range threads {
+		if err := database.CreateAgentThread(thread); err != nil {
+			t.Fatalf("create agent thread: %v", err)
+		}
+	}
+	srv := &webServer{app: &App{DB: database}}
+	req := httptest.NewRequest(http.MethodGet, "/api/agent/parallel/status?run_id=run-123", nil)
+	rr := httptest.NewRecorder()
+	srv.handleAgentParallelStatus(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+	var got struct {
+		OK   bool `json:"ok"`
+		Data struct {
+			RunID   string `json:"run_id"`
+			Status  string `json:"status"`
+			Threads []struct {
+				ThreadID string `json:"thread_id"`
+				Status   string `json:"status"`
+			} `json:"threads"`
+		} `json:"data"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if !got.OK || got.Data.RunID != "run-123" || got.Data.Status != "failed" {
+		t.Fatalf("unexpected response: %#v", got)
+	}
+	if len(got.Data.Threads) != 2 {
+		t.Fatalf("expected 2 matched threads, got %#v", got.Data.Threads)
+	}
+}
+
+func TestHandleAgentParallelStatusRejectsBlankRunID(t *testing.T) {
+	srv := &webServer{}
+	req := httptest.NewRequest(http.MethodGet, "/api/agent/parallel/status?run_id=%20%20", nil)
+	rr := httptest.NewRecorder()
+	srv.handleAgentParallelStatus(rr, req)
+
+	if rr.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d body=%s", rr.Code, rr.Body.String())
+	}
+	if contentType := rr.Header().Get("Content-Type"); !strings.Contains(contentType, "application/json") {
+		t.Fatalf("expected json error response, got Content-Type %q", contentType)
+	}
+	var resp map[string]any
+	if err := json.NewDecoder(rr.Body).Decode(&resp); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if resp["ok"] != false || resp["error"] != "run_id required" {
+		t.Fatalf("unexpected response: %#v", resp)
+	}
+}
+
+func TestHandleAgentParallelStatusReturnsEmptyThreadsArray(t *testing.T) {
+	tests := []struct {
+		name       string
+		server     *webServer
+		wantStatus string
+	}{
+		{
+			name:       "db unavailable",
+			server:     &webServer{app: &App{}},
+			wantStatus: "unknown",
+		},
+		{
+			name:       "app unavailable",
+			server:     &webServer{},
+			wantStatus: "unknown",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, "/api/agent/parallel/status?run_id=run-123", nil)
+			rr := httptest.NewRecorder()
+			tt.server.handleAgentParallelStatus(rr, req)
+
+			if rr.Code != http.StatusOK {
+				t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+			}
+			var got struct {
+				OK   bool `json:"ok"`
+				Data struct {
+					RunID   string          `json:"run_id"`
+					Status  string          `json:"status"`
+					Threads json.RawMessage `json:"threads"`
+				} `json:"data"`
+			}
+			if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+				t.Fatalf("decode response: %v", err)
+			}
+			if !got.OK || got.Data.RunID != "run-123" || got.Data.Status != tt.wantStatus {
+				t.Fatalf("unexpected response: %#v", got)
+			}
+			if string(got.Data.Threads) != "[]" {
+				t.Fatalf("expected empty threads array, got %s", string(got.Data.Threads))
+			}
+		})
+	}
+}
+
+func TestHandleAgentParallelStatusReturnsEmptyThreadsArrayForMissingRun(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+
+	srv := &webServer{app: &App{DB: database}}
+	req := httptest.NewRequest(http.MethodGet, "/api/agent/parallel/status?run_id=missing-run", nil)
+	rr := httptest.NewRecorder()
+	srv.handleAgentParallelStatus(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+	var got struct {
+		OK   bool `json:"ok"`
+		Data struct {
+			RunID   string          `json:"run_id"`
+			Status  string          `json:"status"`
+			Threads json.RawMessage `json:"threads"`
+		} `json:"data"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&got); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if !got.OK || got.Data.RunID != "missing-run" || got.Data.Status != "not_found" {
+		t.Fatalf("unexpected response: %#v", got)
+	}
+	if string(got.Data.Threads) != "[]" {
+		t.Fatalf("expected empty threads array, got %s", string(got.Data.Threads))
+	}
+}
+
+func TestHandleAgentParallelStreamRejectsBlankRunID(t *testing.T) {
+	srv := &webServer{}
+	req := httptest.NewRequest(http.MethodGet, "/api/agent/parallel/stream?run_id=%20%20", nil)
+	rr := httptest.NewRecorder()
+	srv.handleAgentParallelStream(rr, req)
+
+	if rr.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400, got %d body=%s", rr.Code, rr.Body.String())
+	}
+	if contentType := rr.Header().Get("Content-Type"); !strings.Contains(contentType, "application/json") {
+		t.Fatalf("expected json error response, got Content-Type %q", contentType)
+	}
+	var resp map[string]any
+	if err := json.NewDecoder(rr.Body).Decode(&resp); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if resp["ok"] != false || resp["error"] != "run_id required" {
+		t.Fatalf("unexpected response: %#v", resp)
+	}
+}
+
+func TestHandleAgentParallelStreamStopsWhenRequestCanceled(t *testing.T) {
+	srv := &webServer{}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	req := httptest.NewRequest(http.MethodGet, "/api/agent/parallel/stream?run_id=run-123", nil).WithContext(ctx)
+	rr := httptest.NewRecorder()
+	srv.handleAgentParallelStream(rr, req)
+
+	if contentType := rr.Header().Get("Content-Type"); !strings.Contains(contentType, "text/event-stream") {
+		t.Fatalf("expected SSE content type before cancellation, got %q", contentType)
+	}
+	if rr.Body.Len() != 0 {
+		t.Fatalf("expected no SSE events after request cancellation, got %q", rr.Body.String())
+	}
+}
+
+func TestHandleAgentParallelStreamSendsHundredOnlyOnCompletion(t *testing.T) {
+	srv := &webServer{}
+	req := httptest.NewRequest(http.MethodGet, "/api/agent/parallel/stream?run_id=run-123", nil)
+	rr := httptest.NewRecorder()
+	srv.handleAgentParallelStream(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+
+	var completedHundred int
+	for _, block := range strings.Split(rr.Body.String(), "\n\n") {
+		line := strings.TrimSpace(block)
+		if line == "" {
+			continue
+		}
+		raw, ok := strings.CutPrefix(line, "data: ")
+		if !ok {
+			t.Fatalf("unexpected SSE block %q", block)
+		}
+		var event struct {
+			Status   string `json:"status"`
+			Progress int    `json:"progress"`
+		}
+		if err := json.Unmarshal([]byte(raw), &event); err != nil {
+			t.Fatalf("decode SSE event %q: %v", raw, err)
+		}
+		if event.Status == "analyzing" && event.Progress == 100 {
+			t.Fatalf("progress=100 should only be emitted with completed status")
+		}
+		if event.Status == "completed" && event.Progress == 100 {
+			completedHundred++
+		}
+	}
+	if completedHundred != 1 {
+		t.Fatalf("expected one completed progress=100 event, got %d", completedHundred)
 	}
 }
 

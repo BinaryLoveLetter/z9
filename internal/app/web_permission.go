@@ -6,9 +6,14 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"time"
 
 	"github.com/alaric-ai/alaric/internal/types"
 )
+
+// permissionRequestTimeout 是权限请求的超时时间。
+// 如果用户在此时长内未响应权限对话框，请求将自动拒绝。
+const permissionRequestTimeout = 5 * time.Minute
 
 func (ws *webSession) hasPermission(key string) bool {
 	if ws == nil {
@@ -231,6 +236,11 @@ func (b *webPermissionBroker) RequestPermission(ctx context.Context, data types.
 	select {
 	case decision := <-req.response:
 		return decision
+	case <-time.After(permissionRequestTimeout):
+		if b.pr != nil {
+			b.pr.cancelPermission(req.id, "permission request timed out")
+		}
+		return types.PermissionDecision{Behavior: "deny", Reason: "permission request timed out"}
 	case <-ctx.Done():
 		if b.pr != nil {
 			b.pr.cancelPermission(req.id, "permission request canceled")

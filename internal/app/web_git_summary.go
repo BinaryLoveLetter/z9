@@ -272,3 +272,35 @@ func runGitSummaryCommandContext(ctx context.Context, workingDir string, args ..
 	}
 	return string(out), nil
 }
+
+const webGitSummaryCacheTTL = 5 * time.Second
+
+type webGitSummaryCacheEntry struct {
+	WorkingDir string
+	Summary    webGitSummary
+	ExpiresAt  int64
+}
+
+// gitSummaryFor 返回 git 摘要，带 5 秒缓存。
+// git 状态在短时间内通常稳定，缓存可避免重复启动 git 子进程。
+func (s *webServer) gitSummaryFor(workingDir string) webGitSummary {
+	if s == nil {
+		return webGitSummaryFor(workingDir)
+	}
+	now := time.Now().UnixNano()
+	s.gitSummaryMu.Lock()
+	cached := s.gitSummaryCache
+	s.gitSummaryMu.Unlock()
+	if cached.WorkingDir == workingDir && cached.ExpiresAt > now {
+		return cached.Summary
+	}
+	summary := webGitSummaryFor(workingDir)
+	s.gitSummaryMu.Lock()
+	s.gitSummaryCache = webGitSummaryCacheEntry{
+		WorkingDir: workingDir,
+		Summary:    summary,
+		ExpiresAt:  time.Now().Add(webGitSummaryCacheTTL).UnixNano(),
+	}
+	s.gitSummaryMu.Unlock()
+	return summary
+}

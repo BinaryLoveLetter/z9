@@ -102,3 +102,105 @@ func TestAgentThreadCreateUpdateList(t *testing.T) {
 		t.Fatalf("GetAgentThread mismatch: %#v", gotThread)
 	}
 }
+
+func TestListAgentThreadsByRunIDUsesExactParentAndSafePrefix(t *testing.T) {
+	database, err := Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("Connect failed: %v", err)
+	}
+	defer database.Close()
+
+	session, err := database.CreateSession(nil, "agent-thread-run-test", "")
+	if err != nil {
+		t.Fatalf("CreateSession failed: %v", err)
+	}
+	threads := []*types.AgentThread{
+		{SessionID: session.ID, ThreadID: "worker-1", ParentThreadID: "run-123", AgentName: "worker", AgentRole: "实现"},
+		{SessionID: session.ID, ThreadID: "run-123-coordinator", AgentName: "coordinator", AgentRole: "协调"},
+		{SessionID: session.ID, ThreadID: "run-1234-worker", AgentName: "worker", AgentRole: "实现"},
+		{SessionID: session.ID, ThreadID: "run-%-worker", ParentThreadID: "other", AgentName: "worker", AgentRole: "实现"},
+		{SessionID: session.ID, ThreadID: "-orphan", AgentName: "worker", AgentRole: "实现"},
+	}
+	for _, thread := range threads {
+		if err := database.CreateAgentThread(thread); err != nil {
+			t.Fatalf("CreateAgentThread failed: %v", err)
+		}
+	}
+
+	matched, err := database.ListAgentThreadsByRunID(" run-123 ")
+	if err != nil {
+		t.Fatalf("ListAgentThreadsByRunID failed: %v", err)
+	}
+	if len(matched) != 2 {
+		t.Fatalf("expected 2 run-123 threads, got %#v", matched)
+	}
+	for _, thread := range matched {
+		if thread.ParentThreadID != "run-123" && thread.ThreadID != "run-123-coordinator" {
+			t.Fatalf("unexpected matched thread: %#v", thread)
+		}
+	}
+
+	wildcardMatched, err := database.ListAgentThreadsByRunID("run-%")
+	if err != nil {
+		t.Fatalf("ListAgentThreadsByRunID wildcard failed: %v", err)
+	}
+	if len(wildcardMatched) != 1 || wildcardMatched[0].ThreadID != "run-%-worker" {
+		t.Fatalf("LIKE wildcard should be escaped, got %#v", wildcardMatched)
+	}
+
+	blankMatched, err := database.ListAgentThreadsByRunID("   ")
+	if err != nil {
+		t.Fatalf("ListAgentThreadsByRunID blank failed: %v", err)
+	}
+	if len(blankMatched) != 0 {
+		t.Fatalf("blank run id should not match threads, got %#v", blankMatched)
+	}
+	if blankMatched == nil {
+		t.Fatal("blank run id should return an empty slice, not nil")
+	}
+
+	missingMatched, err := database.ListAgentThreadsByRunID("missing-run")
+	if err != nil {
+		t.Fatalf("ListAgentThreadsByRunID missing run failed: %v", err)
+	}
+	if len(missingMatched) != 0 {
+		t.Fatalf("missing run id should not match threads, got %#v", missingMatched)
+	}
+	if missingMatched == nil {
+		t.Fatal("missing run id should return an empty slice, not nil")
+	}
+}
+
+func TestAgentThreadRunLookupIndexesExist(t *testing.T) {
+	database, err := Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("Connect failed: %v", err)
+	}
+	defer database.Close()
+
+	rows, err := database.conn.Query(`PRAGMA index_list(agent_threads)`)
+	if err != nil {
+		t.Fatalf("index_list failed: %v", err)
+	}
+	defer rows.Close()
+	indexes := map[string]bool{}
+	for rows.Next() {
+		var seq int
+		var name string
+		var unique int
+		var origin string
+		var partial int
+		if err := rows.Scan(&seq, &name, &unique, &origin, &partial); err != nil {
+			t.Fatalf("scan index row failed: %v", err)
+		}
+		indexes[name] = true
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatalf("index rows failed: %v", err)
+	}
+	for _, name := range []string{"idx_agent_threads_parent_thread", "idx_agent_threads_thread_id"} {
+		if !indexes[name] {
+			t.Fatalf("expected index %s to exist; got %#v", name, indexes)
+		}
+	}
+}

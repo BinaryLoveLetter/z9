@@ -45,6 +45,8 @@ func (s *webServer) handleStream(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Connection", "keep-alive")
 
+	rc := http.NewResponseController(w)
+	_ = rc.SetWriteDeadline(time.Time{})
 	val, ok := s.requests.Load(reqID)
 	if !ok {
 		_, _ = fmt.Fprintf(w, "event: done\ndata: {}\n\n")
@@ -63,13 +65,13 @@ func (s *webServer) handleStream(w http.ResponseWriter, r *http.Request) {
 
 	pr.mu.Lock()
 	pr.lastPollAt = time.Now()
-	for i, evt := range pr.events {
-		if i >= after {
-			writeSSEEvent(w, evt)
-		}
-	}
+	initialEvents := make([]map[string]any, len(pr.events))
+	copy(initialEvents, pr.events)
 	after = len(pr.events)
 	pr.mu.Unlock()
+	for _, evt := range initialEvents {
+		writeSSEEvent(w, evt)
+	}
 	flusher.Flush()
 
 	heartbeat := time.NewTicker(30 * time.Second)

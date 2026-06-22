@@ -18,6 +18,7 @@ func (h *Harness) startTransaction() {
 	if err == nil {
 		h.state.Transaction.Active = true
 		h.state.Transaction.StashRef = strings.TrimSpace(string(out))
+		h.emitTransactionEvent("start")
 	} else {
 		h.recordTransactionError("start", "git stash push", err, out)
 	}
@@ -32,6 +33,8 @@ func (h *Harness) rollbackTransaction() {
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		h.recordTransactionError("rollback", "git stash pop", err, out)
+	} else {
+		h.emitTransactionEvent("rollback")
 	}
 	h.state.Transaction.Active = false
 }
@@ -45,8 +48,42 @@ func (h *Harness) commitTransaction() {
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		h.recordTransactionError("commit", "git stash drop", err, out)
+	} else {
+		h.emitTransactionEvent("commit")
 	}
 	h.state.Transaction.Active = false
+}
+
+// emitTransactionEvent 上报事务生命周期事件（start/commit/rollback 成功路径）。
+// 同时通过 emitEvent 推送运行时事件和 recordSessionEvent 持久化到 session_events，
+// 便于前端 Changes 面板展示 transaction 生命周期时间线。
+// 使用 emitEvent 的 recover 保护，事件上报失败不影响 transaction 核心逻辑。
+func (h *Harness) emitTransactionEvent(operation string) {
+	data := TransactionData{
+		Operation:  operation,
+		StashRef:   h.state.Transaction.StashRef,
+		WorkingDir: h.state.WorkingDir,
+	}
+	h.emitEvent(transactionEventType(operation), data)
+	h.recordSessionEvent(types.SessionEventTransaction, map[string]any{
+		"operation":   data.Operation,
+		"stash_ref":   data.StashRef,
+		"working_dir": data.WorkingDir,
+	})
+}
+
+// transactionEventType 将 operation 字符串映射为对应的 EventType 常量。
+func transactionEventType(operation string) EventType {
+	switch operation {
+	case "start":
+		return EventTransactionStart
+	case "commit":
+		return EventTransactionCommit
+	case "rollback":
+		return EventTransactionRollback
+	default:
+		return EventTransactionStart
+	}
 }
 
 func (h *Harness) recordTransactionError(operation, command string, err error, output []byte) {

@@ -1224,3 +1224,87 @@ func TestLoadShellExtraRejectsMetaChars(t *testing.T) {
 		t.Fatalf("unexpected entries: %v", shellExtraAllowed)
 	}
 }
+
+// BenchmarkHandleStatusBreakdown 逐项测量 status 冷聚合各组件耗时，
+// 用于定位优化目标。无 DB 环境下 DB 项（loadMemories/deepSeekLong/history）
+// 返回空结果，真实耗时需在生产环境测量。
+func BenchmarkHandleStatusBreakdown(b *testing.B) {
+	srv := newBenchmarkStatusServer(b)
+
+	b.Run("gitSummary", func(b *testing.B) {
+		b.ReportAllocs()
+		for i := 0; i < b.N; i++ {
+			_ = webGitSummaryFor(srv.cfg.WorkingDir)
+		}
+	})
+
+	b.Run("loadMemories", func(b *testing.B) {
+		b.ReportAllocs()
+		for i := 0; i < b.N; i++ {
+			_ = srv.loadMemoriesForStatus()
+		}
+	})
+
+	b.Run("processHealth", func(b *testing.B) {
+		b.ReportAllocs()
+		for i := 0; i < b.N; i++ {
+			_ = srv.processHealthSummary()
+		}
+	})
+
+	b.Run("localEnv", func(b *testing.B) {
+		b.ReportAllocs()
+		for i := 0; i < b.N; i++ {
+			_ = webLocalEnvironmentSummaryFor(srv.effectiveConfig())
+		}
+	})
+
+	b.Run("credentials", func(b *testing.B) {
+		b.ReportAllocs()
+		for i := 0; i < b.N; i++ {
+			_ = webCredentialSummaryFor(srv.cfg)
+		}
+	})
+
+	b.Run("visionCaps", func(b *testing.B) {
+		b.ReportAllocs()
+		for i := 0; i < b.N; i++ {
+			_ = webVisionCapabilities(srv.cfg)
+		}
+	})
+
+	b.Run("desktopCaps", func(b *testing.B) {
+		b.ReportAllocs()
+		for i := 0; i < b.N; i++ {
+			_ = webDesktopCapabilities()
+		}
+	})
+
+	b.Run("recovery", func(b *testing.B) {
+		b.ReportAllocs()
+		for i := 0; i < b.N; i++ {
+			_ = srv.recoverySummary()
+		}
+	})
+
+	b.Run("history", func(b *testing.B) {
+		b.ReportAllocs()
+		for i := 0; i < b.N; i++ {
+			_ = srv.historySummary()
+		}
+	})
+
+	b.Run("agentGovernance", func(b *testing.B) {
+		b.ReportAllocs()
+		for i := 0; i < b.N; i++ {
+			_ = srv.agentGovernanceForSession("")
+		}
+	})
+
+	b.Run("deepSeekLong", func(b *testing.B) {
+		b.ReportAllocs()
+		for i := 0; i < b.N; i++ {
+			_ = srv.deepSeekLongSessionSummary("", nil)
+		}
+	})
+}

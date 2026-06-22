@@ -46,6 +46,14 @@ type webWorkspaceFileCacheEntry struct {
 	Response  webWorkspaceFile
 }
 
+type webWorkspaceTreeCacheEntry struct {
+	Root      string
+	Path      string
+	Depth     int
+	ExpiresAt int64
+	Response  webWorkspaceTree
+}
+
 type webWorkspaceSearch struct {
 	OK        bool                       `json:"ok"`
 	Query     string                     `json:"query"`

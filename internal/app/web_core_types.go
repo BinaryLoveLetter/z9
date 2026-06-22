@@ -37,9 +37,13 @@ type webServer struct {
 	workspaceSearchMu    sync.Mutex
 	workspaceSearchCache webWorkspaceSearchCacheEntry
 	workspaceFileMu      sync.Mutex
+	workspaceTreeCacheMu sync.Mutex
+	workspaceTreeCache   webWorkspaceTreeCacheEntry
 	workspaceFileCache   webWorkspaceFileCacheEntry
 	statusMu             sync.Mutex
 	statusCache          webStatusCacheEntry
+	gitSummaryMu         sync.Mutex
+	gitSummaryCache      webGitSummaryCacheEntry
 	sessionEventsMu      sync.Mutex
 	sessionEventsCache   webSessionEventsCacheEntry
 }

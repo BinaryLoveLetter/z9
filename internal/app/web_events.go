@@ -98,6 +98,12 @@ func harnessEventToMapWithStateRaw(event harness.Event, toolCalls map[string]web
 				"input": u.InputTokens, "output": u.OutputTokens,
 			}}
 		}
+	case harness.EventTransactionStart, harness.EventTransactionCommit, harness.EventTransactionRollback:
+		if td, ok := event.Data.(harness.TransactionData); ok {
+			return map[string]any{"event": string(event.Type), "data": map[string]any{
+				"operation": td.Operation, "stash_ref": td.StashRef, "working_dir": td.WorkingDir,
+			}}
+		}
 	}
 	return nil
 }

@@ -108,6 +108,20 @@ func scanForward(lines []string, start int, context string) (int, bool) {
 		}
 	}
 
+	// 窗口内未找到：回退全文件搜索
+	// 先向后搜索（窗口之后到文件末尾），hunks 通常按顺序应用
+	for i := windowEnd; i < len(lines); i++ {
+		if strings.Contains(lines[i], context) {
+			return i, true
+		}
+	}
+	// 再向前搜索（文件开头到窗口之前）
+	for i := 0; i < windowStart; i++ {
+		if strings.Contains(lines[i], context) {
+			return i, true
+		}
+	}
+
 	return 0, false
 }
 
@@ -115,6 +129,37 @@ func scanForward(lines []string, start int, context string) (int, bool) {
 // findMatch — 最佳匹配范围算法
 // 参考: Codex apply-patch/src/apply.rs find_match()
 // ============================================================================
+
+// findMatchInRange 在 [start, end) 范围内找 oldLines 的最佳匹配
+// 返回匹配范围和相似度分数；精确匹配时立即返回
+func findMatchInRange(lines []string, start, end int, oldLines []string) (*matchRange, float64) {
+	if start < 0 {
+		start = 0
+	}
+	if end > len(lines) {
+		end = len(lines)
+	}
+	if len(oldLines) == 0 || start > end-len(oldLines) {
+		return nil, -1.0
+	}
+
+	bestScore := -1.0
+	bestRange := &matchRange{start: 0, end: 0}
+
+	for i := start; i <= end-len(oldLines); i++ {
+		score := similarityScore(lines[i:i+len(oldLines)], oldLines)
+		if score > bestScore {
+			bestScore = score
+			bestRange = &matchRange{start: i, end: i + len(oldLines)}
+		}
+		// 精确匹配 — 立即返回
+		if score >= 1.0 {
+			return bestRange, 1.0
+		}
+	}
+
+	return bestRange, bestScore
+}
 
 func findMatch(lines []string, anchorLine int, hunk *Hunk) (*matchRange, bool) {
 	oldLines := hunk.OldLines
@@ -136,24 +181,14 @@ func findMatch(lines []string, anchorLine int, hunk *Hunk) (*matchRange, bool) {
 		searchEnd = len(lines)
 	}
 
-	bestScore := -1.0
-	bestRange := &matchRange{start: 0, end: 0}
-
-	// 滑动窗口匹配
-	for i := searchStart; i <= searchEnd-len(oldLines); i++ {
-		score := similarityScore(lines[i:i+len(oldLines)], oldLines)
-		if score > bestScore {
-			bestScore = score
-			bestRange = &matchRange{start: i, end: i + len(oldLines)}
-		}
-
-		// 精确匹配 — 立即返回
-		if score >= 1.0 {
-			return bestRange, true
-		}
+	// 窗口内搜索
+	bestRange, bestScore := findMatchInRange(lines, searchStart, searchEnd, oldLines)
+	if bestScore >= 0.6 {
+		return bestRange, true
 	}
 
-	// 阈值: 至少 60% 相似度
+	// 窗口内未找到：回退全文件搜索
+	bestRange, bestScore = findMatchInRange(lines, 0, len(lines), oldLines)
 	if bestScore >= 0.6 {
 		return bestRange, true
 	}
@@ -210,11 +245,11 @@ func (e *ApplyError) Error() string {
 
 // FileOperationResult 文件操作结果
 type FileOperationResult struct {
-	Type    HunkType `json:"type"`
-	File    string   `json:"file"`
-	FromFile string  `json:"from_file,omitempty"`
-	ToFile  string   `json:"to_file,omitempty"`
-	Content string   `json:"content,omitempty"` // AddFile 的新内容
+	Type     HunkType `json:"type"`
+	File     string   `json:"file"`
+	FromFile string   `json:"from_file,omitempty"`
+	ToFile   string   `json:"to_file,omitempty"`
+	Content  string   `json:"content,omitempty"` // AddFile 的新内容
 }
 
 // collectFileOperations 收集所有文件操作（AddFile/DeleteFile/MoveFile）

@@ -2,6 +2,7 @@ package db
 
 import (
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/alaric-ai/alaric/internal/types"
@@ -85,6 +86,40 @@ func (db *DB) ListAgentThreads(sessionID string) ([]types.AgentThread, error) {
 		threads = append(threads, t)
 	}
 	return threads, rows.Err()
+}
+
+// ListAgentThreadsByRunID 查询指定并行 run 关联的 Agent 线程。
+func (db *DB) ListAgentThreadsByRunID(runID string) ([]types.AgentThread, error) {
+	runID = strings.TrimSpace(runID)
+	if runID == "" {
+		return []types.AgentThread{}, nil
+	}
+	rows, err := db.conn.Query(
+		`SELECT id, session_id, thread_id, agent_name, agent_role, COALESCE(parent_thread_id, ''), status,
+		        COALESCE(result_summary, ''), COALESCE(error_message, ''), created_at, updated_at
+		 FROM agent_threads
+		 WHERE parent_thread_id = ? OR thread_id = ? OR thread_id LIKE ? ESCAPE '\'
+		 ORDER BY created_at ASC`,
+		runID, runID, escapeSQLiteLike(runID)+"-%",
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	threads := make([]types.AgentThread, 0)
+	for rows.Next() {
+		t, err := scanAgentThread(rows)
+		if err != nil {
+			return nil, err
+		}
+		threads = append(threads, t)
+	}
+	return threads, rows.Err()
+}
+
+func escapeSQLiteLike(value string) string {
+	replacer := strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+	return replacer.Replace(value)
 }
 
 func scanAgentThread(scanner goalScanner) (types.AgentThread, error) {

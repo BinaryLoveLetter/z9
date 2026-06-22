@@ -773,6 +773,50 @@ func BenchmarkHandleWorkspaceTreeLargeDirectory(b *testing.B) {
 	}
 }
 
+func BenchmarkHandleWorkspaceTreeLargeDirectoryCached(b *testing.B) {
+	dir := b.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "README.md"), []byte("readme\n"), 0600); err != nil {
+		b.Fatalf("write readme: %v", err)
+	}
+	for i := 0; i < 2000; i++ {
+		name := fmt.Sprintf("file-%04d.go", i)
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("package main\n"), 0600); err != nil {
+			b.Fatalf("write %s: %v", name, err)
+		}
+	}
+	for _, name := range []string{"cmd", "docs", "internal"} {
+		subdir := filepath.Join(dir, name)
+		if err := os.Mkdir(subdir, 0700); err != nil {
+			b.Fatalf("mkdir %s: %v", name, err)
+		}
+		for i := 0; i < 120; i++ {
+			child := fmt.Sprintf("child-%04d.go", i)
+			if err := os.WriteFile(filepath.Join(subdir, child), []byte("package main\n"), 0600); err != nil {
+				b.Fatalf("write %s/%s: %v", name, child, err)
+			}
+		}
+	}
+	srv := &webServer{app: &App{CommandServices: &commands.ServiceContext{WorkingDir: dir}}}
+
+	// 预热缓存
+	warmReq := httptest.NewRequest(http.MethodGet, "/api/workspace/tree", nil)
+	warmRR := httptest.NewRecorder()
+	srv.handleWorkspaceTree(warmRR, warmReq)
+	if warmRR.Code != http.StatusOK {
+		b.Fatalf("warmup status: %d", warmRR.Code)
+	}
+
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		req := httptest.NewRequest(http.MethodGet, "/api/workspace/tree", nil)
+		rr := httptest.NewRecorder()
+		srv.handleWorkspaceTree(rr, req)
+		if rr.Code != http.StatusOK {
+			b.Fatalf("unexpected status: %d", rr.Code)
+		}
+	}
+}
 func BenchmarkHandleWorkspaceSearchLargeWorkspace(b *testing.B) {
 	dir := b.TempDir()
 	for i := 0; i < 360; i++ {

@@ -13,6 +13,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/alaric-ai/alaric/internal/commands"
@@ -742,6 +743,46 @@ func webCredentialSummaryFor(cfg *config.Config) webCredentialSummary {
 	return out
 }
 
+var (
+	localToolsOnce  sync.Once
+	localToolsCache []webLocalToolStatus
+)
+
+// detectLocalTools 检测本机工具路径（go/node/npm/git/gh）。
+// 工具路径在进程生命周期内基本不变，用 sync.Once 缓存避免重复 LookPath 开销。
+func detectLocalTools() []webLocalToolStatus {
+	localToolsOnce.Do(func() {
+		tools := make([]webLocalToolStatus, 0, 5)
+		for _, tool := range []struct {
+			name     string
+			required bool
+		}{
+			{name: "go", required: true},
+			{name: "node", required: true},
+			{name: "npm", required: true},
+			{name: "git", required: true},
+			{name: "gh", required: false},
+		} {
+			_, err := exec.LookPath(tool.name)
+			found := err == nil
+			message := "已在 PATH 中找到"
+			if !found && tool.required {
+				message = "未在 PATH 中找到，相关本地验证可能不可用"
+			} else if !found {
+				message = "未在 PATH 中找到，仅影响可选功能"
+			}
+			tools = append(tools, webLocalToolStatus{
+				Name:     tool.name,
+				Required: tool.required,
+				Found:    found,
+				Message:  message,
+			})
+		}
+		localToolsCache = tools
+	})
+	return localToolsCache
+}
+
 func webLocalEnvironmentSummaryFor(cfg *config.Config) webLocalEnvironmentSummary {
 	out := webLocalEnvironmentSummary{
 		Status:       "ok",
@@ -750,33 +791,11 @@ func webLocalEnvironmentSummaryFor(cfg *config.Config) webLocalEnvironmentSummar
 		Tools:        []webLocalToolStatus{},
 		ProviderEnvs: []webProviderEnvVarStatus{},
 	}
-	for _, tool := range []struct {
-		name     string
-		required bool
-	}{
-		{name: "go", required: true},
-		{name: "node", required: true},
-		{name: "npm", required: true},
-		{name: "git", required: true},
-		{name: "gh", required: false},
-	} {
-		_, err := exec.LookPath(tool.name)
-		found := err == nil
-		if !found {
-			out.Missing = append(out.Missing, tool.name)
+	out.Tools = detectLocalTools()
+	for _, t := range out.Tools {
+		if !t.Found {
+			out.Missing = append(out.Missing, t.Name)
 		}
-		message := "已在 PATH 中找到"
-		if !found && tool.required {
-			message = "未在 PATH 中找到，相关本地验证可能不可用"
-		} else if !found {
-			message = "未在 PATH 中找到，仅影响可选功能"
-		}
-		out.Tools = append(out.Tools, webLocalToolStatus{
-			Name:     tool.name,
-			Required: tool.required,
-			Found:    found,
-			Message:  message,
-		})
 	}
 
 	currentProvider := types.ModelProvider("")

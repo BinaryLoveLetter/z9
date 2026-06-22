@@ -51,6 +51,12 @@ func (pr *pollRequest) withRunMetadata(evt map[string]any) map[string]any {
 	if _, ok := out["request_id"]; !ok && strings.TrimSpace(pr.requestID) != "" {
 		out["request_id"] = pr.requestID
 	}
+	// 顶层也记录 session_id，供 recordRunSessionEvent 在 data 为字符串时回退使用
+	if sessionID := strings.TrimSpace(pr.sessionID); sessionID != "" {
+		if _, ok := out["session_id"]; !ok {
+			out["session_id"] = sessionID
+		}
+	}
 
 	data, ok := out["data"].(map[string]any)
 	if !ok {
@@ -162,13 +168,38 @@ func (s *webServer) recordRunSessionEvent(evt map[string]any) {
 		eventType = types.SessionEventRunReport
 	case "run_artifact":
 		eventType = types.SessionEventRunArtifact
+	case "error":
+		eventType = types.SessionEventError
 	default:
 		return
 	}
-	data, _ := evt["data"].(map[string]any)
-	if len(data) == 0 {
+	data := map[string]any{}
+	switch raw := evt["data"].(type) {
+	case map[string]any:
+		for key, value := range raw {
+			data[key] = value
+		}
+	case string:
+		message := strings.TrimSpace(raw)
+		if message == "" {
+			return
+		}
+		data["message"] = message
+	default:
 		return
 	}
+
+	if sessionID, _ := evt["session_id"].(string); strings.TrimSpace(sessionID) != "" {
+		if _, ok := data["session_id"]; !ok {
+			data["session_id"] = strings.TrimSpace(sessionID)
+		}
+	}
+	if runID, _ := evt["run_id"].(string); strings.TrimSpace(runID) != "" {
+		if _, ok := data["run_id"]; !ok {
+			data["run_id"] = strings.TrimSpace(runID)
+		}
+	}
+
 	sessionID, _ := data["session_id"].(string)
 	runID, _ := data["run_id"].(string)
 	sessionID = strings.TrimSpace(sessionID)
