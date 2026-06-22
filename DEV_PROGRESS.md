@@ -2,6 +2,28 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-22 - 用户 abort 硬取消补强
+
+#### Completed
+- 为 Orchestrator 增加运行中 Agent 注册表，按 registry state id、runtime `thread_id` 和 DB `agent_threads.id` 记录同一个运行句柄。
+- 新增 `AbortThread`，用户 abort 时会同时触发 `Harness.Abort()` 和运行 context cancel，不再只把 DB 状态改成 aborted。
+- `SpawnContext` 与 `SpawnSyncContext` 在用户 abort 后保持最终状态为 `aborted`，错误信息固定为 `user aborted`，避免被 timeout/stopped 终态覆盖。
+- Web `POST /api/agent/abort` 接入 Orchestrator 硬取消，并在响应中返回 `runtime_canceled`，保留既有 governance abort event 写入。
+- 补充回归测试：覆盖按 DB thread id 取消运行中的 Agent，以及 Web abort 能取消真实 runtime context。
+- 回写 `docs/PERFORMANCE_NEXT_ROUND_PLAN.md`，标记用户 abort 硬取消已完成，后续继续关注 worktree 文件数/并发 benchmark 与 Registry 热点。
+
+#### Verification
+- `go test -count=1 ./internal/agent` - PASS。
+- `go test -count=1 ./internal/app` - PASS。
+- `go test -count=1 ./internal/agent ./internal/app` - PASS。
+- `git diff --check` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\pre-commit-local.ps1 -PlanOnly` - PASS，敏感信息扫描未发现明显密钥。
+
+#### Secret handling
+- 本轮只处理 Orchestrator 运行取消注册、Web abort 接入、回归测试和中文进度文档；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-22 - Orchestrator 取消传播补强
 
 #### Completed

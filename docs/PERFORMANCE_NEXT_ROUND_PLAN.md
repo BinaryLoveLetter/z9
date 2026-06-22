@@ -336,7 +336,7 @@ Remove-Item Env:\ALARIC_SMOKE_DETAIL -ErrorAction SilentlyContinue
 ### 问题分析
 
 1. **编排路径是性能盲区**：SpawnParallel 的 CAS 争用、worktree git 锁、Registry mu 竞争都无数据支撑。
-2. `context.TODO()` 问题已在 2026-06-22 修复；后续关注用户 abort 是否需要接入硬取消注册表。
+2. `context.TODO()` 问题与用户 abort 硬取消均已在 2026-06-22 修复；后续关注 worktree 文件数/并发维度和 Registry 热点是否需要继续优化。
 3. Worktree 无池化在并行场景下可能成为串行瓶颈，但无 benchmark 无法确认。
 4. Registry `Unregister` 的 O(N*M) 在 Agent 数量多时是热点，但无 benchmark 无法量化。
 
@@ -348,6 +348,7 @@ Remove-Item Env:\ALARIC_SMOKE_DETAIL -ErrorAction SilentlyContinue
 - 步骤 4.6 已完成：`scripts/perf-baseline.ps1` 已包含 `./internal/agent` 和 `./internal/worktree`。
 - 步骤 4.2 当前有 `BenchmarkWorktreeCreateRemove`，本机约 1.05s/op；文件数维度和并发 create 维度仍可作为后续 worktree pooling 前的专项补充。
 - 步骤 4.5 已完成：旧兼容入口不再使用 `context.TODO()`；`SpawnParallelContext` 与 `RunSequentialContext` 已接入 Web `POST /api/agent/run`，并补取消传播回归测试。
+- 用户 abort 硬取消已完成：Orchestrator 按 registry state id、runtime `thread_id`、DB `agent_threads.id` 注册运行句柄；Web `POST /api/agent/abort` 会取消对应 `Harness` 与运行 context，并返回 `runtime_canceled`。
 
 ### 执行步骤（按优先级，每项独立可验证）
 
@@ -399,6 +400,12 @@ Remove-Item Env:\ALARIC_SMOKE_DETAIL -ErrorAction SilentlyContinue
 - 改 [scripts/perf-baseline.ps1](../scripts/perf-baseline.ps1) 的 `$args` 数组，追加 `./internal/agent` 和 `./internal/worktree`。
 - 验证：`.\scripts\perf-baseline.ps1` 输出包含新 benchmark。
 
+**补强：用户 abort 硬取消（已完成）**
+
+- `handleAgentAbort` 已接入 Orchestrator 运行注册表；命中运行中 Agent 时取消 `Harness` 与运行 context。
+- `SpawnContext` / `SpawnSyncContext` 在用户 abort 后保持 `aborted` 终态，避免被 timeout/stopped 覆盖。
+- 验证：`go test -count=1 ./internal/agent ./internal/app`。
+
 ### 验证方式
 
 - 每步骤：`go test -run '^$' -bench <BenchmarkName> -benchmem ./internal/...`。
@@ -411,11 +418,13 @@ Remove-Item Env:\ALARIC_SMOKE_DETAIL -ErrorAction SilentlyContinue
 - 识别 Registry CAS 争用、Worktree git 锁、Unregister O(N*M) 等热点的真实数据。
 - 为后续编排性能优化（如 worktree 池化、Registry 锁拆分）提供数据依据。
 - 修复 `context.TODO()` 提升超时取消传播能力。
+- 用户主动 abort 不再只改 DB 状态，而会取消正在运行的 Agent runtime。
 
 ### 风险与回退
 
 - 步骤 4.1-4.4（加 benchmark）：风险零，只加测试。
 - 步骤 4.5（修 context.TODO）：已完成。风险控制方式是保留兼容入口，新增 context-aware 入口并让内部编排优先使用新入口。
+- 用户 abort 硬取消：已完成。风险控制方式是只注册当前运行句柄，完成后按注册 key 清理，并保留原有 DB 状态更新和事件写入。
 - 步骤 4.6（纳入 perf-baseline）：风险低，回退删除数组项。
 
 ---
@@ -431,13 +440,13 @@ Remove-Item Env:\ALARIC_SMOKE_DETAIL -ErrorAction SilentlyContinue
     │       └─ 阶段 3.1 必须先做（量化再优化）
     │
     └── 方向四（多 Agent benchmark）── 独立，可并行
-            └─ 步骤 4.5 已完成，后续关注用户 abort 硬取消
+            └─ 步骤 4.5 与用户 abort 硬取消已完成
 ```
 
 - 方向一优先，确认基线后再启动方向二/三/四。
 - 方向二/三/四相互独立，可并行推进（但建议一次专注一个，避免改动交叉）。
 - 方向三的阶段 3.1（测量）必须先于 3.2-3.5（优化），避免盲优化。
-- 方向四的步骤 4.5（修 context.TODO）已完成；后续若继续增强，应评估用户 abort 是否接入硬取消。
+- 方向四的步骤 4.5（修 context.TODO）与用户 abort 硬取消已完成；后续若继续增强，优先补 worktree 文件数/并发 benchmark，再按数据决定是否做 worktree pooling 或 Registry 结构优化。
 
 ## 验证与门禁
 

@@ -15,8 +15,39 @@ import (
 	"github.com/alaric-ai/alaric/internal/config"
 	"github.com/alaric-ai/alaric/internal/db"
 	"github.com/alaric-ai/alaric/internal/provider"
+	"github.com/alaric-ai/alaric/internal/tools"
 	"github.com/alaric-ai/alaric/internal/types"
 )
+
+type webAbortBlockingProvider struct {
+	started  chan struct{}
+	canceled chan struct{}
+}
+
+func newWebAbortBlockingProvider() *webAbortBlockingProvider {
+	return &webAbortBlockingProvider{
+		started:  make(chan struct{}),
+		canceled: make(chan struct{}),
+	}
+}
+
+func (p *webAbortBlockingProvider) StreamResponse(ctx context.Context, messages []types.Message, systemPrompt string, tls []tools.ToolDef) <-chan types.ProviderEvent {
+	ch := make(chan types.ProviderEvent, 1)
+	go func() {
+		close(p.started)
+		<-ctx.Done()
+		close(p.canceled)
+		ch <- types.ProviderEvent{Type: types.EventError, Error: ctx.Err()}
+		close(ch)
+	}()
+	return ch
+}
+
+func (p *webAbortBlockingProvider) Model() types.Model {
+	return types.Model{ID: "web-abort-blocking", Name: "web-abort-blocking", ContextWindow: 128000}
+}
+
+func (p *webAbortBlockingProvider) SetMaxTokens(n int64) {}
 
 func TestHandleAgentThreadsIncludesGovernance(t *testing.T) {
 	database, err := db.Connect(t.TempDir())
@@ -135,6 +166,84 @@ func TestHandleAgentAbortWritesGovernanceEvent(t *testing.T) {
 		!strings.Contains(fmt.Sprint(data["failure_summary"]), "user aborted") {
 		t.Fatalf("unexpected abort event data: %#v", data)
 	}
+}
+
+func TestHandleAgentAbortCancelsRunningRuntime(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("connect db: %v", err)
+	}
+	defer database.Close()
+
+	session, err := database.CreateSession(nil, "agent runtime abort", "")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	reg := agent.NewRegistry()
+	orch := agent.NewOrchestrator(reg, database)
+	provider := newWebAbortBlockingProvider()
+	_, thread, err := orch.SpawnContext(context.Background(), provider, nil, session.ID, "", "long running task", "worker", 2, 4, types.ModeDefault, nil)
+	if err != nil {
+		t.Fatalf("spawn agent: %v", err)
+	}
+	if thread == nil {
+		t.Fatal("expected agent thread")
+	}
+	waitForWebAgentTestSignal(t, provider.started, "provider start")
+
+	srv := &webServer{
+		app: &App{DB: database, AgentRegistry: reg, AgentOrchestrator: orch, Config: &config.Config{MaxToolCallsPerTurn: 5}},
+		cfg: &config.Config{MaxToolCallsPerTurn: 5},
+	}
+	body := fmt.Sprintf(`{"thread_id":"%s","session_id":"%s","agent_thread_id":"%s"}`, thread.ID, session.ID, thread.ThreadID)
+	req := httptest.NewRequest(http.MethodPost, "/api/agent/abort", strings.NewReader(body))
+	rr := httptest.NewRecorder()
+	srv.handleAgentAbort(rr, req)
+
+	if rr.Code != http.StatusOK {
+		t.Fatalf("unexpected status: %d body=%s", rr.Code, rr.Body.String())
+	}
+	var resp struct {
+		RuntimeCanceled bool `json:"runtime_canceled"`
+	}
+	if err := json.NewDecoder(rr.Body).Decode(&resp); err != nil {
+		t.Fatalf("decode abort response: %v", err)
+	}
+	if !resp.RuntimeCanceled {
+		t.Fatalf("expected runtime_canceled=true")
+	}
+	waitForWebAgentTestSignal(t, provider.canceled, "provider cancel")
+
+	var updated *types.AgentThread
+	waitForWebAgentTestCondition(t, "thread status aborted", func() bool {
+		var getErr error
+		updated, getErr = database.GetAgentThread(thread.ID)
+		return getErr == nil && updated.Status == types.AgentThreadAborted
+	})
+	if updated.ErrorMessage != "user aborted" {
+		t.Fatalf("expected user aborted error message, got %q", updated.ErrorMessage)
+	}
+}
+
+func waitForWebAgentTestSignal(t *testing.T, ch <-chan struct{}, label string) {
+	t.Helper()
+	select {
+	case <-ch:
+	case <-time.After(2 * time.Second):
+		t.Fatalf("timed out waiting for %s", label)
+	}
+}
+
+func waitForWebAgentTestCondition(t *testing.T, label string, fn func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		if fn() {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatalf("timed out waiting for %s", label)
 }
 
 func TestHandleAgentRunMethodNotAllowed(t *testing.T) {

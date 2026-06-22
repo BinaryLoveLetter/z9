@@ -94,10 +94,6 @@ func (s *webServer) handleAgentAbort(w http.ResponseWriter, r *http.Request) {
 	}
 	thread, _ := s.app.DB.GetAgentThread(body.ThreadID)
 	reason := "user aborted"
-	if err := s.app.DB.UpdateAgentThreadStatus(body.ThreadID, types.AgentThreadAborted, "", reason); err != nil {
-		writeAgentError(r, w, http.StatusInternalServerError, "agent request failed", err)
-		return
-	}
 	sessionID := body.SessionID
 	agentThreadID := body.AgentThreadID
 	if thread != nil {
@@ -108,8 +104,19 @@ func (s *webServer) handleAgentAbort(w http.ResponseWriter, r *http.Request) {
 			agentThreadID = thread.ThreadID
 		}
 	}
+	runtimeCanceled := false
+	if s.app.AgentOrchestrator != nil {
+		runtimeCanceled = s.app.AgentOrchestrator.AbortThread(body.ThreadID)
+		if agentThreadID != "" {
+			runtimeCanceled = s.app.AgentOrchestrator.AbortThread(agentThreadID) || runtimeCanceled
+		}
+	}
+	if err := s.app.DB.UpdateAgentThreadStatus(body.ThreadID, types.AgentThreadAborted, "", reason); err != nil {
+		writeAgentError(r, w, http.StatusInternalServerError, "agent request failed", err)
+		return
+	}
 	summary := s.appendAgentAbortEvent(sessionID, agentThreadID, reason)
-	resp := map[string]any{"ok": true, "action": "aborted", "thread_id": body.ThreadID}
+	resp := map[string]any{"ok": true, "action": "aborted", "thread_id": body.ThreadID, "runtime_canceled": runtimeCanceled}
 	if summary != "" {
 		resp["summary"] = summary
 	}

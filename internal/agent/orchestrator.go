@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/alaric-ai/alaric/internal/db"
@@ -53,10 +54,18 @@ type Orchestrator struct {
 	mailbox      *Mailbox
 	governance   GovernancePolicy
 	governanceMu sync.RWMutex
+	activeRunsMu sync.Mutex
+	activeRuns   map[string]*activeAgentRun
 	// Worktree isolation (optional). When set, each spawned agent runs in its own
 	// git worktree so that concurrent agents don't step on each other's files.
 	worktreeMgr  *worktree.Manager
 	toolsFactory func(workDir string) []tools.Tool // creates tools for a given worktree
+}
+
+type activeAgentRun struct {
+	harness *harness.Harness
+	cancel  context.CancelFunc
+	aborted atomic.Bool
 }
 
 // NewOrchestrator 创建编排器
@@ -66,6 +75,67 @@ func NewOrchestrator(reg *Registry, database *db.DB) *Orchestrator {
 		db:         database,
 		mailbox:    NewMailbox(),
 		governance: DefaultGovernancePolicy(0),
+	}
+}
+
+// AbortThread cancels a currently running agent thread by any known runtime key.
+// Accepted keys include registry state ID, runtime thread_id, and DB agent_threads.id.
+func (o *Orchestrator) AbortThread(threadID string) bool {
+	if o == nil {
+		return false
+	}
+	threadID = strings.TrimSpace(threadID)
+	if threadID == "" {
+		return false
+	}
+	o.activeRunsMu.Lock()
+	run := o.activeRuns[threadID]
+	o.activeRunsMu.Unlock()
+	if run == nil {
+		return false
+	}
+	run.aborted.Store(true)
+	if run.harness != nil {
+		run.harness.Abort()
+	}
+	if run.cancel != nil {
+		run.cancel()
+	}
+	return true
+}
+
+func (o *Orchestrator) registerActiveRun(keys []string, h *harness.Harness, cancel context.CancelFunc) (*activeAgentRun, func()) {
+	run := &activeAgentRun{harness: h, cancel: cancel}
+	if o == nil {
+		return run, func() {}
+	}
+	registered := make([]string, 0, len(keys))
+	seen := make(map[string]struct{}, len(keys))
+	o.activeRunsMu.Lock()
+	if o.activeRuns == nil {
+		o.activeRuns = make(map[string]*activeAgentRun)
+	}
+	for _, key := range keys {
+		key = strings.TrimSpace(key)
+		if key == "" {
+			continue
+		}
+		if _, ok := seen[key]; ok {
+			continue
+		}
+		seen[key] = struct{}{}
+		o.activeRuns[key] = run
+		registered = append(registered, key)
+	}
+	o.activeRunsMu.Unlock()
+	return run, func() {
+		o.activeRunsMu.Lock()
+		for _, key := range registered {
+			if o.activeRuns[key] == run {
+				delete(o.activeRuns, key)
+			}
+		}
+		o.activeRunsMu.Unlock()
 	}
 }
 
@@ -241,10 +311,16 @@ func (o *Orchestrator) SpawnContext(
 		bg = context.Background()
 	}
 	runCtx, runCancel := context.WithTimeout(bg, time.Duration(governance.MaxDurationSeconds)*time.Second)
+	activeRunKeys := []string{state.ID, state.ThreadID, threadID}
+	if threadRec != nil {
+		activeRunKeys = append(activeRunKeys, threadRec.ID)
+	}
+	activeRun, unregisterActiveRun := o.registerActiveRun(activeRunKeys, h, runCancel)
 
 	safego.Go("agent.spawn", func() {
 		defer o.registry.Unregister(state.ID)
 		defer runCancel()
+		defer unregisterActiveRun()
 
 		// ── Worktree cleanup: keep if there are changes to review ──
 		needsCleanup := true
@@ -279,7 +355,10 @@ func (o *Orchestrator) SpawnContext(
 		timeout := false
 
 		if runErr != nil {
-			if runCtx.Err() != nil {
+			if activeRun != nil && activeRun.aborted.Load() {
+				threadStatus = types.AgentThreadAborted
+				errMsg = "user aborted"
+			} else if runCtx.Err() != nil {
 				threadStatus = types.AgentThreadStopped
 				errMsg = fmt.Sprintf("运行超时（%s）: %s", elapsed.Round(time.Second), runErr.Error())
 				timeout = true
@@ -722,6 +801,12 @@ func (o *Orchestrator) SpawnSyncContext(
 	}
 	ctx, cancel := context.WithTimeout(bg, time.Duration(governance.MaxDurationSeconds)*time.Second)
 	defer cancel()
+	activeRunKeys := []string{state.ID, state.ThreadID, threadID}
+	if threadRec != nil {
+		activeRunKeys = append(activeRunKeys, threadRec.ID)
+	}
+	activeRun, unregisterActiveRun := o.registerActiveRun(activeRunKeys, h, cancel)
+	defer unregisterActiveRun()
 
 	if o.db != nil && threadRec != nil {
 		if err := o.db.UpdateAgentThreadStatus(threadRec.ID, types.AgentThreadRunning, "", ""); err != nil {
@@ -743,7 +828,10 @@ func (o *Orchestrator) SpawnSyncContext(
 	var errMsg string
 
 	if runErr != nil {
-		if ctx.Err() != nil {
+		if activeRun != nil && activeRun.aborted.Load() {
+			threadStatus = types.AgentThreadAborted
+			errMsg = "user aborted"
+		} else if ctx.Err() != nil {
 			threadStatus = types.AgentThreadStopped
 			errMsg = fmt.Sprintf("运行超时（%s）: %s", elapsed.Round(time.Second), runErr.Error())
 		} else {

@@ -5,9 +5,42 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/alaric-ai/alaric/internal/db"
+	"github.com/alaric-ai/alaric/internal/tools"
 	"github.com/alaric-ai/alaric/internal/types"
 )
+
+type abortBlockingProvider struct {
+	started  chan struct{}
+	canceled chan struct{}
+}
+
+func newAbortBlockingProvider() *abortBlockingProvider {
+	return &abortBlockingProvider{
+		started:  make(chan struct{}),
+		canceled: make(chan struct{}),
+	}
+}
+
+func (p *abortBlockingProvider) StreamResponse(ctx context.Context, messages []types.Message, systemPrompt string, tls []tools.ToolDef) <-chan types.ProviderEvent {
+	ch := make(chan types.ProviderEvent, 1)
+	go func() {
+		close(p.started)
+		<-ctx.Done()
+		close(p.canceled)
+		ch <- types.ProviderEvent{Type: types.EventError, Error: ctx.Err()}
+		close(ch)
+	}()
+	return ch
+}
+
+func (p *abortBlockingProvider) Model() types.Model {
+	return types.Model{ID: "abort-blocking", Name: "abort-blocking", ContextWindow: 128000}
+}
+
+func (p *abortBlockingProvider) SetMaxTokens(n int64) {}
 
 func TestGovernancePolicyNormalizeAndValidate(t *testing.T) {
 	policy := (GovernancePolicy{}).Normalize()
@@ -137,6 +170,68 @@ func TestRunSequentialContextStopsBeforeCoordinatorWhenCanceled(t *testing.T) {
 	if got := reg.Count(); got != 0 {
 		t.Fatalf("registry count = %d, want 0", got)
 	}
+}
+
+func TestAbortThreadCancelsRunningSpawnByDBThreadID(t *testing.T) {
+	database, err := db.Connect(t.TempDir())
+	if err != nil {
+		t.Fatalf("db connect: %v", err)
+	}
+	defer database.Close()
+
+	session, err := database.CreateSession(nil, "abort running agent", "")
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+
+	reg := NewRegistry()
+	orch := NewOrchestrator(reg, database)
+	provider := newAbortBlockingProvider()
+	state, thread, err := orch.SpawnContext(context.Background(), provider, nil, session.ID, "", "long running task", "worker", 2, 4, types.ModeDefault, nil)
+	if err != nil {
+		t.Fatalf("SpawnContext failed: %v", err)
+	}
+	if state == nil || thread == nil {
+		t.Fatalf("expected state and thread, got state=%v thread=%v", state, thread)
+	}
+
+	waitForAgentTestSignal(t, provider.started, "provider start")
+	if !orch.AbortThread(thread.ID) {
+		t.Fatalf("AbortThread(%q) returned false", thread.ID)
+	}
+	waitForAgentTestSignal(t, provider.canceled, "provider cancel")
+	waitForAgentTestCondition(t, "registry drained", func() bool { return reg.Count() == 0 })
+
+	var updated *types.AgentThread
+	waitForAgentTestCondition(t, "thread status aborted", func() bool {
+		var getErr error
+		updated, getErr = database.GetAgentThread(thread.ID)
+		return getErr == nil && updated.Status == types.AgentThreadAborted
+	})
+	if updated.ErrorMessage != "user aborted" {
+		t.Fatalf("expected user aborted error message, got %q", updated.ErrorMessage)
+	}
+}
+
+func waitForAgentTestSignal(t *testing.T, ch <-chan struct{}, label string) {
+	t.Helper()
+	select {
+	case <-ch:
+	case <-time.After(2 * time.Second):
+		t.Fatalf("timed out waiting for %s", label)
+	}
+}
+
+func waitForAgentTestCondition(t *testing.T, label string, fn func() bool) {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	for time.Now().Before(deadline) {
+		if fn() {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatalf("timed out waiting for %s", label)
 }
 
 func TestBuildRunSummaryAllCompleted(t *testing.T) {
