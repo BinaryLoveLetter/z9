@@ -1,7 +1,9 @@
 package agent
 
 import (
+	"context"
 	"fmt"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -16,28 +18,50 @@ import (
 // 参考: docs/PERFORMANCE_NEXT_ROUND_PLAN.md 方向四
 // ============================================================================
 
+type benchLLMProvider struct {
+	name     string
+	response string
+	calls    atomic.Int64
+}
+
+func (p *benchLLMProvider) StreamResponse(ctx context.Context, messages []types.Message, systemPrompt string, tls []tools.ToolDef) <-chan types.ProviderEvent {
+	ch := make(chan types.ProviderEvent, 16)
+	p.calls.Add(1)
+	go func() {
+		defer close(ch)
+		for _, r := range p.response {
+			select {
+			case <-ctx.Done():
+				return
+			case ch <- types.ProviderEvent{Type: types.EventContentDelta, Delta: string(r)}:
+			}
+		}
+		ch <- types.ProviderEvent{Type: types.EventContentStop}
+		ch <- types.ProviderEvent{Type: types.EventComplete}
+	}()
+	return ch
+}
+
+func (p *benchLLMProvider) Model() types.Model {
+	return types.Model{ID: "bench", Name: p.name, ContextWindow: 128000}
+}
+
+func (p *benchLLMProvider) SetMaxTokens(n int64) {}
+
 // BenchmarkOrchestratorSpawnParallel 测量 SpawnParallel 端到端开销
-// 覆盖路径：governance 校验 → Registry CAS → DB 写入 agent_threads → goroutine 启动 → agent 执行
+// 覆盖路径：governance 校验 → Registry CAS → goroutine 启动 → agent 执行。
+// 该 benchmark 刻意不绑定 DB，避免 SQLite 并发写锁把纯 fan-out 成本淹没。
 // SpawnParallel 的 wg.Wait 只等 spawn 注册完成，agent 执行异步进行
 // benchmark 每轮后轮询 Registry.Count() 归零，确保 agent 完成避免 goroutine 累积
 func BenchmarkOrchestratorSpawnParallel(b *testing.B) {
-	for _, n := range []int{2, 4, 8} {
+	for _, n := range []int{2, 4, 8, 16} {
 		b.Run(fmt.Sprintf("tasks=%d", n), func(b *testing.B) {
-			database, err := db.Connect(b.TempDir())
-			if err != nil {
-				b.Fatalf("db connect: %v", err)
-			}
-			defer database.Close()
-
-			session, err := database.CreateSession(nil, "bench-session", "")
-			if err != nil {
-				b.Fatalf("create session: %v", err)
-			}
-
 			reg := NewRegistry()
-			orc := NewOrchestrator(reg, database)
-			// mockLLMProvider 在 agent_test.go 同包定义，response="ok" 让 agent 快速完成
-			provider := &mockLLMProvider{name: "bench", response: "ok"}
+			orc := NewOrchestrator(reg, nil)
+			policy := DefaultGovernancePolicy(4)
+			policy.MaxAgents = n
+			orc.SetGovernancePolicy(policy)
+			provider := &benchLLMProvider{name: "bench", response: "ok"}
 			allTools := tools.BuiltinTools(b.TempDir())
 
 			tasks := make([]string, n)
@@ -52,7 +76,7 @@ func BenchmarkOrchestratorSpawnParallel(b *testing.B) {
 			for i := 0; i < b.N; i++ {
 				_, _, err := orc.SpawnParallel(
 					provider, allTools,
-					session.ID, "",
+					"bench-session", "",
 					tasks, profiles,
 					1, 4,
 					types.ModeDefault, nil,
@@ -61,12 +85,63 @@ func BenchmarkOrchestratorSpawnParallel(b *testing.B) {
 					b.Fatalf("SpawnParallel: %v", err)
 				}
 				// 等所有 agent 完成（registry 清空），避免 goroutine 累积
-				deadline := time.Now().Add(10 * time.Second)
-				for reg.Count() > 0 && time.Now().Before(deadline) {
-					time.Sleep(time.Millisecond)
-				}
+				waitBenchmarkRegistryDrained(b, reg)
 			}
 		})
+	}
+}
+
+// BenchmarkOrchestratorRunSequential 测量 coordinator -> workers -> reviewer 串行编排开销。
+// 该路径覆盖 SpawnSync、任务拆解、DB 写入 agent_threads/session_events 和结果聚合。
+func BenchmarkOrchestratorRunSequential(b *testing.B) {
+	database, err := db.Connect(b.TempDir())
+	if err != nil {
+		b.Fatalf("db connect: %v", err)
+	}
+	defer database.Close()
+
+	session, err := database.CreateSession(nil, "bench-sequential-session", "")
+	if err != nil {
+		b.Fatalf("create session: %v", err)
+	}
+
+	reg := NewRegistry()
+	orc := NewOrchestrator(reg, database)
+	provider := &benchLLMProvider{
+		name: "bench-sequential",
+		response: "- [worker] 实现最小功能\n" +
+			"- [tester] 补充回归测试\n" +
+			"- [reviewer] 审查结果",
+	}
+	allTools := tools.BuiltinTools(b.TempDir())
+
+	b.ResetTimer()
+	b.ReportAllocs()
+	for i := 0; i < b.N; i++ {
+		result := orc.RunSequential(
+			provider, allTools,
+			session.ID,
+			"补齐多 Agent 编排 benchmark",
+			1, 4,
+			types.ModeDefault, nil,
+		)
+		if result == nil || result.Coordinator == nil || result.Reviewer == nil {
+			b.Fatalf("RunSequential returned incomplete result: %#v", result)
+		}
+		if got := reg.Count(); got != 0 {
+			b.Fatalf("registry should be drained, got %d active agents", got)
+		}
+	}
+}
+
+func waitBenchmarkRegistryDrained(b *testing.B, reg *Registry) {
+	b.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for reg.Count() > 0 && time.Now().Before(deadline) {
+		time.Sleep(time.Millisecond)
+	}
+	if got := reg.Count(); got != 0 {
+		b.Fatalf("registry should be drained, got %d active agents", got)
 	}
 }
 

@@ -1,7 +1,7 @@
 # 性能优化下一轮执行方案
 
 > 日期：2026-06-21
-> 状态：待执行
+> 状态：进行中（方向一已复跑；方向四 benchmark 小闭环已完成，context.TODO 修复待后续独立处理）
 > 前置文档：[当前性能基线](PERFORMANCE_BASELINE_CURRENT.md)、[性能与架构稳定性下一阶段方案](PERFORMANCE_ARCHITECTURE_NEXT_STAGE_PLAN.md)
 > 维护入口：本文件记录下一轮性能攻坚的四个方向、真实代码依据、分阶段步骤和验证方式。每完成一个方向更新 [DEV_PROGRESS.md](../DEV_PROGRESS.md) 并回写本文件状态。
 
@@ -337,6 +337,15 @@ Remove-Item Env:\ALARIC_SMOKE_DETAIL -ErrorAction SilentlyContinue
 2. `context.TODO()` 不仅是代码质量问题，也影响超时取消传播的性能语义。
 3. Worktree 无池化在并行场景下可能成为串行瓶颈，但无 benchmark 无法确认。
 4. Registry `Unregister` 的 O(N*M) 在 Agent 数量多时是热点，但无 benchmark 无法量化。
+
+### 2026-06-22 状态更新
+
+- 步骤 4.1 已完成：`BenchmarkOrchestratorSpawnParallel` 覆盖 tasks=2/4/8/16。benchmark 刻意不绑定 DB，避免 SQLite 并发写锁把纯 fan-out 成本淹没；关键数据约为 1.44/1.51/1.51/1.59ms/op。
+- 步骤 4.3 已完成：`BenchmarkRegistryAttemptEntryParallel` 约 124ns/op；`BenchmarkRegistryUnregister` 在 agents=10/50/100 下约 2.27us/7.61us/14.85us，增长趋势符合当前全表扫描实现。
+- 步骤 4.4 已完成：新增 `BenchmarkOrchestratorRunSequential`，覆盖 coordinator → workers → reviewer 串行编排、任务拆解、DB 写入 `agent_threads/session_events` 与结果聚合；本机约 23.3ms/op。
+- 步骤 4.6 已完成：`scripts/perf-baseline.ps1` 已包含 `./internal/agent` 和 `./internal/worktree`。
+- 步骤 4.2 当前有 `BenchmarkWorktreeCreateRemove`，本机约 1.05s/op；文件数维度和并发 create 维度仍可作为后续 worktree pooling 前的专项补充。
+- 步骤 4.5 暂缓：`context.TODO()` 修复会影响 Orchestrator 调用方，等 benchmark 数据稳定后作为独立小重构处理。
 
 ### 执行步骤（按优先级，每项独立可验证）
 

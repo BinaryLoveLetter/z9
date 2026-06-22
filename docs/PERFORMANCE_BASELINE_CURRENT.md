@@ -18,6 +18,7 @@
 | 真实 workspace file preview handler | 冷预览约 2.18-2.24ms/op，约 185KB/op；重复预览缓存约 90-97us/op | 同 root+path 且 size/mtime 未变化的短时间重复预览走 2 秒本地缓存；Web 保存后清理缓存 |
 | 真实 status handler | 冷聚合约 0.52-0.58s/op；重复状态缓存约 9-11us/op | GET `/api/status` 走 1 秒本地缓存；POST 记忆变更后清理缓存 |
 | 真实 session events handler | 冷读取约 0.50-0.58ms/op，约 249KB/op；重复事件缓存约 23-30us/op | 同 session/after/limit 的短时间重复读取走 1 秒本地缓存；写入 run event 后清理缓存 |
+| 多 Agent 编排 benchmark | SpawnParallel 2/4/8/16 约 1.44/1.51/1.51/1.59ms/op；RunSequential 约 23.3ms/op；worktree create/remove 约 1.05s/op | SpawnParallel benchmark 不绑定 DB，用于隔离 fan-out 成本；worktree 是后续池化候选点 |
 | 前端 Run Details 聚合/渲染 | 600 事件 pressure smoke 低于 80ms；专项首屏阈值 2.5s；interaction smoke 桌面 215ms、窄屏 896ms | 无新事件轮询跳过 `setEvents`；卡片派生摘要使用 `useMemo` |
 | 前端 Monaco/文件打开 | interaction smoke 桌面 `open-readme-file=95ms`、窄屏 `open-readme-file=293ms` | 文件打开时先展示轻量文本预览，再等待 Monaco 接管；不可编辑、截断、脱敏或大于 120KB 的文件走轻量编辑器 |
 | 前端 workspace tab 缓存 | 最多保留 12 个已保存 tab，总内容目标 512KB；interaction smoke 桌面 `open-readme-file=87ms`、窄屏 `open-readme-file=251ms` | 自动淘汰最久未访问的已保存非当前 tab；未保存 tab 不自动淘汰 |
@@ -143,6 +144,24 @@
   2. `initial-load` 和 `open-run-details` 退化明显，但内存分配稳定、后端 I/O 耗时偏高，判断为系统资源不足的暂时现象，建议系统资源恢复后重跑确认。
   3. 后端 benchmark 内存分配全部稳定，代码逻辑无退化；耗时偏高是 I/O 性能下降导致。
   4. `smoke:acceptance` 脚本已确认可用（[frontend/scripts/smoke-acceptance.mjs](../frontend/scripts/smoke-acceptance.mjs) 存在），早期调研误报为缺失已纠正。
+- 2026-06-22 多 Agent 编排 benchmark 补齐（方向四）。环境同上，本轮只测本地 mock provider，不使用真实 provider key。`BenchmarkOrchestratorSpawnParallel` 改为不绑定 DB，避免 SQLite 并发写锁把纯 fan-out 成本淹没；`BenchmarkOrchestratorRunSequential` 保留 DB 路径，用于测 coordinator → workers → reviewer 串行编排端到端开销。
+
+  后端 benchmark 关键数据：
+  - `go test -run '^$' -bench 'BenchmarkOrchestrator(SpawnParallel|RunSequential)|BenchmarkRegistry' -benchmem ./internal/agent` - PASS。
+  - `BenchmarkOrchestratorSpawnParallel/tasks=2`：约 1.44ms/op、36.8KB/op、225 allocs/op。
+  - `BenchmarkOrchestratorSpawnParallel/tasks=4`：约 1.51ms/op、77.1KB/op、447 allocs/op。
+  - `BenchmarkOrchestratorSpawnParallel/tasks=8`：约 1.51ms/op、167.6KB/op、892 allocs/op。
+  - `BenchmarkOrchestratorSpawnParallel/tasks=16`：约 1.59ms/op、359.0KB/op、1786 allocs/op。
+  - `BenchmarkOrchestratorRunSequential`：约 23.3ms/op、1.63MB/op、25284 allocs/op。
+  - `BenchmarkRegistryAttemptEntryParallel`：约 124ns/op、272B/op、5 allocs/op。
+  - `BenchmarkRegistryUnregister/agents=10/50/100`：约 2.27us/7.61us/14.85us，对应 allocs 为 10/50/100，增长趋势符合当前全表扫描实现。
+  - `go test -run '^$' -bench BenchmarkWorktree -benchmem ./internal/worktree` - PASS；`BenchmarkWorktreeCreateRemove` 约 1.05s/op、213KB/op、2570 allocs/op。
+
+  关键结论：
+  1. 纯 SpawnParallel fan-out 在 2 到 16 任务下耗时基本稳定在 1.4-1.6ms，但内存分配随任务数线性增长。
+  2. RunSequential 端到端约 23ms/op，当前更受 DB 写入、事件持久化和多次 SpawnSync 影响。
+  3. Registry Unregister 成本随 Agent 数增长明显，但绝对值仍在微秒级；短期不急于拆锁，先保留数据观察。
+  4. Worktree create/remove 单次约 1.05s，是多 Agent 隔离路径里最值得后续池化或复用评估的 I/O 成本。
 - patch 路径当前不优先优化，除非真实大 diff 或多文件 apply 暴露新瓶颈。
 - benchmark 不作为发布硬阻塞项，但如果同机同命令出现 30% 以上退化，应先解释原因再继续合并优化。
 

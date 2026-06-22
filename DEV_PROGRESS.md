@@ -2,6 +2,28 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-22 - 多 Agent 编排 benchmark 补齐
+
+#### Completed
+- 清理 `git status` 换行误报：12 个前端文件的 `HEAD` 与清理后的 worktree blob hash 完全一致，`git add -u -- <files>` 仅刷新索引元数据，未产生 staged diff；之后工作区恢复干净。
+- 运行提交后的日常快速巡检：`scripts/personal-quick-check.ps1` 完整通过，包含 Doctor、agent regression、pre-commit-local、快速 Go 包测试、Web local runner smoke、frontend lint、Windows binary build 与 Web startup precheck。
+- 补齐方向四多 Agent 编排 benchmark：
+  - `BenchmarkOrchestratorSpawnParallel` 增加 16 任务维度，覆盖 2/4/8/16。
+  - SpawnParallel benchmark 改为不绑定 DB，避免 SQLite 并发写锁把纯 fan-out 成本淹没；显式放开 benchmark 专用治理上限。
+  - 新增并发安全的 `benchLLMProvider`，避免未来用 `-race` 跑 benchmark 时被测试 mock 自身计数器污染。
+  - 新增 `BenchmarkOrchestratorRunSequential`，覆盖 coordinator → workers → reviewer 串行编排、任务拆解、DB 写入 `agent_threads/session_events` 与结果聚合。
+  - 现有 `BenchmarkWorktreeCreateRemove` 复跑通过，确认真实 git worktree create/remove 单次约 1.05s，是后续 worktree pooling 的主要候选点。
+- 更新性能基线和下一轮性能计划，记录本轮 benchmark 数据和方向四当前状态；`context.TODO()` 修复仍保留为后续独立重构，不和 benchmark 小闭环混做。
+
+#### Verification
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1` - PASS。
+- `go test -count=1 ./internal/agent` - PASS。
+- `go test -run '^$' -bench 'BenchmarkOrchestrator(SpawnParallel|RunSequential)|BenchmarkRegistry' -benchmem ./internal/agent` - PASS。关键数据：SpawnParallel tasks=2/4/8/16 分别约 1.44ms、1.51ms、1.51ms、1.59ms；RunSequential 约 23.3ms/op；Registry AttemptEntry parallel 约 124ns/op；Unregister agents=10/50/100 分别约 2.27us、7.61us、14.85us。
+- `go test -run '^$' -bench BenchmarkWorktree -benchmem ./internal/worktree` - PASS。`BenchmarkWorktreeCreateRemove` 约 1.05s/op、213KB/op、2570 allocs/op。
+
+#### Secret handling
+- 本轮只处理本地索引刷新、benchmark 测试代码、性能记录和中文进度文档；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-22 - 当前工作区托管收口与门禁复核
 
 #### Completed
