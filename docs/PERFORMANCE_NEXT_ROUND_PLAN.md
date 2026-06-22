@@ -340,13 +340,14 @@ Remove-Item Env:\ALARIC_SMOKE_DETAIL -ErrorAction SilentlyContinue
 3. Worktree 无池化在并行场景下可能成为串行瓶颈，但无 benchmark 无法确认。
 4. Registry `Unregister` 的 O(N*M) 在 Agent 数量多时是热点，但无 benchmark 无法量化。
 
-### 2026-06-22 状态更新
+### 2026-06-22 / 2026-06-23 状态更新
 
 - 步骤 4.1 已完成：`BenchmarkOrchestratorSpawnParallel` 覆盖 tasks=2/4/8/16。benchmark 刻意不绑定 DB，避免 SQLite 并发写锁把纯 fan-out 成本淹没；关键数据约为 1.44/1.51/1.51/1.59ms/op。
 - 步骤 4.3 已完成：`BenchmarkRegistryAttemptEntryParallel` 约 124ns/op；`BenchmarkRegistryUnregister` 在 agents=10/50/100 下约 2.27us/7.61us/14.85us，增长趋势符合当前全表扫描实现。
 - 步骤 4.4 已完成：新增 `BenchmarkOrchestratorRunSequential`，覆盖 coordinator → workers → reviewer 串行编排、任务拆解、DB 写入 `agent_threads/session_events` 与结果聚合；本机约 23.3ms/op。
 - 步骤 4.6 已完成：`scripts/perf-baseline.ps1` 已包含 `./internal/agent` 和 `./internal/worktree`。
-- 步骤 4.2 当前有 `BenchmarkWorktreeCreateRemove`，本机约 1.05s/op；文件数维度和并发 create 维度仍可作为后续 worktree pooling 前的专项补充。
+- 步骤 4.2 已补完整：`BenchmarkWorktreeCreateRemove`、`BenchmarkWorktreeCreate`、`BenchmarkWorktreeRemove` 和 `BenchmarkWorktreeCreateParallel` 覆盖 10/100/1000 文件仓库维度，用于判断 worktree pooling 是否值得继续推进。
+- 2026-06-23 数据补充：1000 文件维度下，create/remove 约 1.84s/op，create 单项约 1.09s/op，remove 单项约 0.64s/op，并发 create 约 1.63s/op；worktree pooling 有明确评估价值。
 - 步骤 4.5 已完成：旧兼容入口不再使用 `context.TODO()`；`SpawnParallelContext` 与 `RunSequentialContext` 已接入 Web `POST /api/agent/run`，并补取消传播回归测试。
 - 用户 abort 硬取消已完成：Orchestrator 按 registry state id、runtime `thread_id`、DB `agent_threads.id` 注册运行句柄；Web `POST /api/agent/abort` 会取消对应 `Harness` 与运行 context，并返回 `runtime_canceled`。
 
@@ -363,12 +364,13 @@ Remove-Item Env:\ALARIC_SMOKE_DETAIL -ErrorAction SilentlyContinue
 
 **步骤 4.2：BenchmarkWorktreeCreate/Remove（优先级 C）**
 
-- 文件：新增 `internal/worktree/worktree_bench_test.go`。
-- 在 tempdir 初始化 git 仓库 + 一定数量文件（10/100/1000）。
-- `BenchmarkWorktreeCreate`：单次 Create 耗时随文件数变化。
-- `BenchmarkWorktreeCreateParallel`：`b.RunParallel` 测并发 Create 的 git 锁争用。
-- `BenchmarkWorktreeRemove`：Remove 耗时。
-- 注意：依赖真实 git，需在 CI 环境验证 git 可用性。可加 `testing.Short()` 跳过。
+- 已完成于 `internal/worktree/worktree_bench_test.go`。
+- 在 tempdir 初始化 git 仓库 + 10/100/1000 文件三档。
+- `BenchmarkWorktreeCreateRemove`：端到端 create+remove。
+- `BenchmarkWorktreeCreate`：单独测 create，remove 停表后清理。
+- `BenchmarkWorktreeRemove`：单独测 remove，create 停表后准备。
+- `BenchmarkWorktreeCreateParallel`：`b.RunParallel` 测并发 create 的 git 锁争用，remove 停表后统一清理。
+- 注意：依赖真实 git，`testing.Short()` 下跳过。
 - 验证：`go test -run '^$' -bench BenchmarkWorktree -benchmem ./internal/worktree`。
 
 **步骤 4.3：BenchmarkRegistryAttemptEntry/Unregister（优先级 D）**

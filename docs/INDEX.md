@@ -21,6 +21,7 @@
 - [提交前本地门禁](../scripts/pre-commit-local.ps1)：做空白检查、敏感扫描，并按 diff 类型生成或执行最小验证计划；提交前优先运行 `-PlanOnly`，需要复核计划映射时可配合 `-ChangedFiles` 模拟文件列表。
 - [本地 Web 启动预检](../scripts/dev-web.ps1)：检查默认地址端口、按需构建 `alaric.exe`，并用 `-CheckOnly` 做不常驻启动的本机可用性验证。
 - [个人快速自检](../scripts/personal-quick-check.ps1)：组合运行 Doctor、Agent 回归、workspace 安全检查、Go 快速测试、Windows binary 构建和 Web startup precheck；小改后优先用 `-FastOnly`，提交前使用默认模式或按需 `-Full`。
+- [Go race 环境检查](../scripts/check-go-race-env.ps1)：检查 Windows 本机 `go test -race` 所需的 `CGO_ENABLED=1` 和 C 编译器；环境缺失时清晰 skip，环境 ready 后可用 `-Run` 执行默认 race 包集合。
 - [私人仓库推送前门禁](../scripts/personal-push-gate.ps1)：推送前组合运行 Doctor、敏感信息扫描、完整自检、进程健康脚本预检、本地临时产物预览（调用 `scripts/clean-local-artifacts.ps1`）和前端性能 smoke。
 - [每周维护脚本](../scripts/personal-weekly-maintenance.ps1)：组合运行 Doctor、secret scan、完整自检、健康脚本预检、本地临时产物预览（调用 `scripts/clean-local-artifacts.ps1`）和前端性能详细 smoke。
 - [个人测试分层](PERSONAL_TESTING_TIERS.md)：按变更影响选择日常门禁、模拟影响计划、聚焦 smoke、阶段性门禁和完整门禁。
@@ -33,7 +34,7 @@
 - [当前 release preflight](RELEASE_PREFLIGHT_CURRENT.md)：需要完整守门时使用，包含 Web smoke、local runner smoke 和敏感信息扫描。
 - [个人周检清单](PERSONAL_WEEKLY_CHECKLIST.md)：定期检查 Health、维护预览、门禁和下一步计划。
 - [个人维护策略](PERSONAL_MAINTENANCE_POLICY.md)：Health 维护入口的数据清理边界、保留规则和确认流程。
-- [性能基线](PERFORMANCE_BASELINE_CURRENT.md)：性能复测命令、当前基线和建议阈值。
+- [性能基线](PERFORMANCE_BASELINE_CURRENT.md)：性能复测命令、当前基线、`.alaric/perf/latest.json` 本地结构化输出和建议阈值。
 
 ## 用户与接口
 

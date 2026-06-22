@@ -2,6 +2,43 @@
 
 > 历史记录已按月归档。2026-06 的较早记录见 `docs/archive/progress-2026-06.md`；2026-05 记录见 `docs/archive/progress-2026-05.md`。本文件只保留最近活跃记录，避免 Agent 默认上下文过重。
 
+### 2026-06-23 - Worktree benchmark 与本地性能工程补强
+
+#### Completed
+- 补完整 worktree benchmark：
+  - `BenchmarkWorktreeCreateRemove`、`BenchmarkWorktreeCreate`、`BenchmarkWorktreeRemove`、`BenchmarkWorktreeCreateParallel` 均覆盖 10/100/1000 文件仓库维度。
+  - create/remove 拆开计时；create benchmark 的 remove 清理停表执行，remove benchmark 的 create 准备停表执行。
+  - 并发 create 使用 `b.RunParallel`，remove 在停表后统一清理，用于观察 git worktree 锁争用而不混入清理成本。
+- 补强 status 冷聚合 benchmark fixture：`BenchmarkHandleStatusBreakdown` 现在使用真实临时 git repo 和小型 DB 样本，能覆盖 git summary、memory/recovery 等 DB 路径。
+- 优化 `webGitSummaryForContext`：
+  - 用 `git status --porcelain=v1 -b` 合并 branch/status 查询，减少 git 子进程。
+  - 按变更类型决定是否运行 unstaged diff / staged diff，避免无 staged 变更时仍跑 cached diff。
+- 新增克制版 `.gitattributes`，固定常见源码、文档、配置和 PowerShell 脚本换行；本轮未运行 `git add --renormalize .`，避免批量改写既有文件。
+- 新增 `scripts/check-go-race-env.ps1`，检查 Windows 本机 `go test -race` 所需的 `CGO_ENABLED=1` 和 C 编译器；环境缺失时清晰 skip 并返回 0，环境 ready 后可用 `-Run` 执行默认 race 包集合。
+- `scripts/perf-baseline.ps1` 保留原始 `go test -bench` 控制台输出，同时解析 benchmark 行并写入本地忽略文件 `.alaric/perf/latest.json`；本轮生成 67 条 benchmark 记录，`exit_code=0`。
+- 更新中文维护文档和性能计划：记录 perf JSON、本地 race 环境检查、换行策略边界和 worktree pooling 判断数据入口。
+
+#### Verification
+- `go test -run '^TestHandleStatus$' -count=1 ./internal/app` - PASS。
+- `go test -run '^$' -bench 'BenchmarkHandleStatusBreakdown' -benchtime=10x -benchmem ./internal/app` - PASS。真实 git/DB fixture 下，`gitSummary` 优化后约 0.99s/op、436KB/op、3967 allocs/op；其他项最高为 recovery 约 106us/op、loadMemories 约 45us/op。
+- `go test -run '^$' -bench 'BenchmarkWorktree' -benchtime=1x -benchmem ./internal/worktree` - PASS。关键数据：create/remove files=10/100/1000 约 0.53s/0.70s/1.68s；create 约 0.37s/0.38s/1.05s；remove 约 0.22s/0.23s/0.56s；parallel create 约 0.43s/0.41s/1.27s。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\check-go-race-env.ps1` - PASS，当前本机输出 `race-env:skipped CGO_ENABLED=0...`。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\perf-baseline.ps1 -BenchTime 1x -Count 1` - PASS，生成 `.alaric/perf/latest.json`，该路径被 `.gitignore` 的 `.alaric/` 规则忽略。
+- `git diff --check` - PASS；仅有 `.gitattributes` 生效后的 LF/CRLF 提示。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-impact-plan.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\update-agent-context-pack.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\agent-regression-check.ps1` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-doctor.ps1` - PASS，无 block；提交前 dirty worktree 和 ignored `alaric.exe` 只给 review。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev-web.ps1 -CheckOnly` - PASS。
+- `go test -count=1 ./internal/app ./internal/worktree` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-quick-check.ps1 -FastOnly` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-weekly-maintenance.ps1 -Quick -SkipFrontendPerf` - PASS。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-push-gate.ps1 -AllowDirty -SkipFullCheck -SkipFrontendPerf` - PASS，未推送远端。
+- `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifacts.ps1 -Apply` - PASS，清理 ignored 的 `alaric.exe` 构建产物。
+
+#### Secret handling
+- 本轮只处理 benchmark、status 聚合性能、换行策略、race 环境检测、perf 本地结构化输出和中文文档；未读取、记录、提交或推送真实 API key、token、cookie、Bearer value、密码或 private value。
+
 ### 2026-06-22 - 用户 abort 硬取消补强
 
 #### Completed

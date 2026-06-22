@@ -27,32 +27,31 @@ func webGitSummaryForContext(ctx context.Context, workingDir string) webGitSumma
 		out.Error = "working directory is not a git repository"
 		return out
 	}
-	branch, err := runGitSummaryCommandContext(ctx, workingDir, "rev-parse", "--abbrev-ref", "HEAD")
+	status, err := runGitSummaryCommandContext(ctx, workingDir, "status", "--porcelain=v1", "-b")
 	if err != nil {
-		if fallback, fallbackErr := runGitSummaryCommandContext(ctx, workingDir, "symbolic-ref", "--short", "HEAD"); fallbackErr == nil {
-			branch = fallback
-		} else {
-			out.Error = vault.ScrubSecrets(err.Error())
-		}
+		out.Error = vault.ScrubSecrets(err.Error())
+		return out
 	}
+	branch, statusBody := parseWebGitStatusBranch(status)
 	out.Branch = strings.TrimSpace(branch)
 	if out.Branch == "" {
 		out.Branch = "unknown"
 	}
-	if status, err := runGitSummaryCommandContext(ctx, workingDir, "status", "--porcelain"); err == nil {
-		out.Files = parseWebGitStatus(status)
-		if diff, err := runGitSummaryCommandContext(ctx, workingDir, "diff", "--no-ext-diff", "--unified=3"); err == nil {
-			safeDiff, _ := webSafeContent(diff)
-			attachWebGitDiff(out.Files, safeDiff)
+	out.Files = parseWebGitStatus(statusBody)
+	if len(out.Files) > 0 {
+		if webGitSummaryNeedsUnstagedDiff(out.Files) {
+			if diff, err := runGitSummaryCommandContext(ctx, workingDir, "diff", "--no-ext-diff", "--unified=3"); err == nil {
+				safeDiff, _ := webSafeContent(diff)
+				attachWebGitDiff(out.Files, safeDiff)
+			}
 		}
-		if stagedDiff, err := runGitSummaryCommandContext(ctx, workingDir, "diff", "--cached", "--no-ext-diff", "--unified=3"); err == nil {
-			safeDiff, _ := webSafeContent(stagedDiff)
-			attachWebGitDiff(out.Files, safeDiff)
+		if webGitSummaryNeedsStagedDiff(out.Files) {
+			if stagedDiff, err := runGitSummaryCommandContext(ctx, workingDir, "diff", "--cached", "--no-ext-diff", "--unified=3"); err == nil {
+				safeDiff, _ := webSafeContent(stagedDiff)
+				attachWebGitDiff(out.Files, safeDiff)
+			}
 		}
 		finalizeWebGitSummary(&out)
-	} else {
-		out.Error = vault.ScrubSecrets(err.Error())
-		return out
 	}
 	if commit, err := runGitSummaryCommandContext(ctx, workingDir, "log", "-1", "--pretty=format:%h%x00%s"); err == nil {
 		parts := strings.SplitN(commit, "\x00", 2)
@@ -62,6 +61,44 @@ func webGitSummaryForContext(ctx context.Context, workingDir string) webGitSumma
 		}
 	}
 	return out
+}
+
+func parseWebGitStatusBranch(status string) (string, string) {
+	status = strings.TrimRight(status, "\r\n")
+	lines := strings.Split(status, "\n")
+	if len(lines) == 0 {
+		return "", status
+	}
+	first := strings.TrimSpace(lines[0])
+	if !strings.HasPrefix(first, "## ") {
+		return "", status
+	}
+	branch := strings.TrimSpace(strings.TrimPrefix(first, "## "))
+	if idx := strings.Index(branch, "..."); idx >= 0 {
+		branch = strings.TrimSpace(branch[:idx])
+	}
+	if branch == "HEAD (no branch)" {
+		branch = "HEAD"
+	}
+	return branch, strings.Join(lines[1:], "\n")
+}
+
+func webGitSummaryNeedsUnstagedDiff(files []webGitFileSummary) bool {
+	for _, file := range files {
+		if file.Unstaged != "" && file.Unstaged != "untracked" {
+			return true
+		}
+	}
+	return false
+}
+
+func webGitSummaryNeedsStagedDiff(files []webGitFileSummary) bool {
+	for _, file := range files {
+		if file.Staged != "" {
+			return true
+		}
+	}
+	return false
 }
 
 func webGitMetadataExists(workingDir string) bool {

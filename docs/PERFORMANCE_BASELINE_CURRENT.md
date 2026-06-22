@@ -162,6 +162,8 @@
   2. RunSequential 端到端约 23ms/op，当前更受 DB 写入、事件持久化和多次 SpawnSync 影响。
   3. Registry Unregister 成本随 Agent 数增长明显，但绝对值仍在微秒级；短期不急于拆锁，先保留数据观察。
   4. Worktree create/remove 单次约 1.05s，是多 Agent 隔离路径里最值得后续池化或复用评估的 I/O 成本。
+- 2026-06-23 worktree pooling 评估数据补齐。`BenchmarkWorktreeCreateRemove`、`BenchmarkWorktreeCreate`、`BenchmarkWorktreeRemove`、`BenchmarkWorktreeCreateParallel` 均覆盖 10/100/1000 文件仓库维度。`-benchtime=1x` 样本中，端到端 create/remove 在 1000 文件下约 1.84s/op，create 单项约 1.09s/op，remove 单项约 0.64s/op，并发 create 1000 文件约 1.63s/op。结论：worktree 隔离成本主要来自真实 git I/O，1000 文件维度已足够支持后续评估 worktree pooling。
+- 2026-06-23 status 冷聚合 breakdown fixture 改为真实临时 git repo + 小型 DB 样本。`gitSummary` 是主要热点；合并 branch/status 查询并按需跳过 diff 后，10x breakdown 中 `gitSummary` 约 0.99s/op、436KB/op、3967 allocs/op，其余 DB/process/localEnv 项均低于 0.11ms/op 量级。继续优化应优先考虑状态页是否能接受延迟加载 diff 细节，而不是继续压缩 DB summary。
 - patch 路径当前不优先优化，除非真实大 diff 或多文件 apply 暴露新瓶颈。
 - benchmark 不作为发布硬阻塞项，但如果同机同命令出现 30% 以上退化，应先解释原因再继续合并优化。
 
@@ -170,6 +172,8 @@
 ```powershell
 .\scripts\perf-baseline.ps1
 ```
+
+脚本会继续打印 `go test -bench` 原始输出，并把解析后的 benchmark 条目写入本地忽略文件 `.alaric/perf/latest.json`。该文件用于后续自动对比退化，不提交到仓库。
 
 前端交互性能需要更稳定数据时使用三轮 median：
 

@@ -97,6 +97,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-push-gate.p
 性能详细复测：
 
 ```powershell
+.\scripts\perf-baseline.ps1
+```
+
+后端 benchmark 会继续打印原始 `go test -bench` 输出，同时写入本地忽略文件 `.alaric/perf/latest.json`，用于后续脚本自动对比退化。`.alaric/` 属于本地运行数据，不提交。
+
+前端交互性能复测：
+
+```powershell
 cd frontend
 $env:ALARIC_SMOKE_REPEAT = "3"
 $env:ALARIC_SMOKE_DETAIL = "1"
@@ -106,6 +114,22 @@ Remove-Item Env:\ALARIC_SMOKE_DETAIL -ErrorAction SilentlyContinue
 ```
 
 `ALARIC_SMOKE_DETAIL=1` 会额外输出 `workspace.click-tab`、`workspace.wait-readme` 等子指标，用来判断 `open-workspace-panel` 的波动来自点击、移动侧栏、列表选择还是等待文件树渲染。
+
+Go race detector 环境检查：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\check-go-race-env.ps1
+```
+
+Windows 下 `go test -race` 需要 `CGO_ENABLED=1` 和可用的 C 编译器（例如 MSYS2 mingw-w64 的 `gcc`）。环境 ready 后可执行：
+
+```powershell
+$env:CGO_ENABLED = "1"
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\check-go-race-env.ps1 -Run
+Remove-Item Env:\CGO_ENABLED -ErrorAction SilentlyContinue
+```
+
+如果本机缺少 cgo 或 gcc，脚本会输出 `race-env:skipped ...` 并以 0 退出，避免把本地工具链缺口误判为代码失败。
 
 长会话观察：
 
@@ -180,6 +204,12 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\clean-local-artifact
 - 不把真实密钥写进 README、docs、测试 fixture、日志、截图、release notes 或 commit message。
 - 提交前至少运行 `scripts\pre-commit-local.ps1 -PlanOnly` 或 `scripts\personal-quick-check.ps1`。
 - 发现疑似泄露时，先停止提交和 push，再移除内容、轮换密钥，并用 gitleaks 或等价工具复查。
+
+## 换行策略
+
+- 仓库使用克制版 `.gitattributes` 固定常见源码、文档和配置文件的换行，降低 Windows 全局 `core.autocrlf=true` 带来的假脏概率。
+- 本策略只约束后续 checkout/add 的文本类型，不运行 `git add --renormalize .`，避免一次性改写大量文件。
+- 如果后续确实需要批量换行归一化，单独开一轮任务，先确认影响文件列表和 staged diff，再分批提交。
 
 ## 回滚方式
 

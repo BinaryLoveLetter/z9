@@ -52,6 +52,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\personal-weekly-main
 
 它覆盖 Doctor、敏感信息检查、Agent 回归、FastOnly Go 测试、Windows binary 构建、Web startup precheck、进程健康脚本预检和本地临时产物预览。
 
+需要确认 Go race detector 环境时执行：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\check-go-race-env.ps1
+```
+
+Windows 下 `-race` 需要 `CGO_ENABLED=1` 和可用 C 编译器。环境 ready 后可加 `-Run` 实际执行默认 race 包集合；环境缺失时脚本输出 skip 原因并以 0 退出。
+
 ## 完整门禁
 
 准备推送私人仓库、做大重构或怀疑基础能力被影响时执行：

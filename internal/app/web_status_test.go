@@ -6,6 +6,9 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"sync"
@@ -392,22 +395,86 @@ func BenchmarkHandleStatusCached(b *testing.B) {
 func newBenchmarkStatusServer(tb testing.TB) *webServer {
 	tb.Helper()
 	workingDir := tb.TempDir()
+	initBenchmarkStatusGitRepo(tb, workingDir)
+	database, err := db.Connect(tb.TempDir())
+	if err != nil {
+		tb.Fatalf("connect benchmark db: %v", err)
+	}
+	tb.Cleanup(func() { _ = database.Close() })
+	session, err := database.CreateSession(nil, "status benchmark", "deepseek-chat")
+	if err != nil {
+		tb.Fatalf("create benchmark session: %v", err)
+	}
+	for i := 0; i < 5; i++ {
+		if err := database.WriteChronicle(fmt.Sprintf("benchmark memory %d", i), "memory", "benchmark", 3); err != nil {
+			tb.Fatalf("write benchmark memory: %v", err)
+		}
+	}
+	for i := 0; i < 10; i++ {
+		if _, err := database.AppendSessionEvent(&types.SessionEvent{
+			SessionID: session.ID,
+			ThreadID:  "status-bench",
+			Type:      types.SessionEventAgentMessage,
+			Data:      map[string]any{"message": fmt.Sprintf("event %d", i)},
+		}); err != nil {
+			tb.Fatalf("append benchmark event: %v", err)
+		}
+	}
+
 	svc := &commands.ServiceContext{
 		WorkingDir:      workingDir,
 		DefaultModel:    types.ModelID("demo-model"),
-		DefaultProvider: types.ModelProvider("local"),
+		DefaultProvider: types.ProviderDeepSeek,
 		PermissionMode:  types.ModePlan,
 		SandboxLevel:    "restricted",
 		MaxTurns:        12,
 	}
 	registry := commands.NewRegistry()
+	cfg := &config.Config{
+		WorkingDir:      workingDir,
+		DefaultModel:    "deepseek-chat",
+		DefaultProvider: types.ProviderDeepSeek,
+	}
 	app := &App{
-		Config:          &config.Config{WorkingDir: workingDir},
+		Config:          cfg,
+		DB:              database,
 		CommandRegistry: registry,
 		CommandServices: svc,
 	}
 	registry.RegisterAll(commands.BuiltinCommands(svc))
 	return &webServer{app: app, cfg: app.Config, startedAt: time.Now()}
+}
+
+func initBenchmarkStatusGitRepo(tb testing.TB, dir string) {
+	tb.Helper()
+	runStatusBenchmarkGit(tb, dir, "init")
+	runStatusBenchmarkGit(tb, dir, "config", "user.email", "bench@test.com")
+	runStatusBenchmarkGit(tb, dir, "config", "user.name", "Bench")
+	srcDir := filepath.Join(dir, "src")
+	if err := os.MkdirAll(srcDir, 0755); err != nil {
+		tb.Fatalf("create benchmark src dir: %v", err)
+	}
+	for i := 0; i < 20; i++ {
+		path := filepath.Join(srcDir, fmt.Sprintf("file_%02d.txt", i))
+		if err := os.WriteFile(path, fmt.Appendf(nil, "benchmark file %d\n", i), 0644); err != nil {
+			tb.Fatalf("write benchmark git file: %v", err)
+		}
+	}
+	runStatusBenchmarkGit(tb, dir, "add", ".")
+	runStatusBenchmarkGit(tb, dir, "commit", "-m", "init")
+	if err := os.WriteFile(filepath.Join(srcDir, "file_00.txt"), []byte("benchmark file 0\nmodified\n"), 0644); err != nil {
+		tb.Fatalf("write dirty benchmark git file: %v", err)
+	}
+}
+
+func runStatusBenchmarkGit(tb testing.TB, dir string, args ...string) {
+	tb.Helper()
+	cmd := exec.Command("git", args...)
+	cmd.Dir = dir
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		tb.Fatalf("git %s: %v\n%s", strings.Join(args, " "), err, string(out))
+	}
 }
 
 func TestWebVisionCapabilitiesOpenAIAdapter(t *testing.T) {
