@@ -57,9 +57,10 @@ export function createSSEStream(
   requestId: string,
   onEvent: (event: string, data: unknown) => void,
   onDone: () => void,
-  onError: (err: Error) => void
+  onError: (err: Error, eventsReceived: number) => void
 ): AbortController {
   const controller = new AbortController()
+  let eventsReceived = 0
 
   fetchWithAuth(`/api/stream?request_id=${requestId}`, {
     headers: withTraceHeader(),
@@ -86,7 +87,7 @@ export function createSSEStream(
         const { done, value } = await reader.read()
         if (done) break
         buffer += decoder.decode(value, { stream: true })
-        const lines = buffer.split('\n')
+        const lines = buffer.split(/\r?\n/)
         buffer = lines.pop() || ''
 
         let currentEvent = 'message'
@@ -96,13 +97,17 @@ export function createSSEStream(
           if (line.startsWith('event: ')) { currentEvent = line.slice(7).trim() }
           else if (line.startsWith('data: ')) { currentData += line.slice(6) }
           else if (line === '') {
+            let evtName: string
             try {
               const normalized = normalizeStreamPayload(currentEvent, currentData ? JSON.parse(currentData) : {})
+              evtName = normalized.event
               onEvent(normalized.event, normalized.payload)
             } catch {
               const normalized = normalizeStreamPayload(currentEvent, currentData || {})
+              evtName = normalized.event
               onEvent(normalized.event, normalized.payload)
             }
+            if (evtName !== 'done') eventsReceived++
             currentEvent = 'message'
             currentData = ''
           }
@@ -111,7 +116,7 @@ export function createSSEStream(
       onDone()
     })
     .catch((err) => {
-      if (err.name !== 'AbortError') onError(err)
+      if (err.name !== 'AbortError') onError(err, eventsReceived)
     })
 
   return controller

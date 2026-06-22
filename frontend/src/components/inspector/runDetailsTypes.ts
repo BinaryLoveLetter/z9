@@ -90,6 +90,7 @@ export interface EditLoopSummaryData {
   next_action?: string
   rollback_command?: string
   rollback_note?: string
+  rollback_files?: string[]
 }
 
 export interface RunRecoveryPlanData {
@@ -99,6 +100,7 @@ export interface RunRecoveryPlanData {
   rerun_command?: string
   next_action?: string
   rollback_command?: string
+  rollback_files?: string[]
 }
 
 export interface BlockedReasonGroup {

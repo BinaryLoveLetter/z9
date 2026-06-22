@@ -367,6 +367,10 @@ describe('eventIconKind', () => {
     expect(eventIconKind('task.run')).toBe('task')
     expect(eventIconKind('custom')).toBe('default')
   })
+
+  it('returns transaction kind for transaction event type', () => {
+    expect(eventIconKind('transaction')).toBe('transaction')
+  })
 })
 
 describe('eventStatusLabel', () => {
@@ -402,6 +406,17 @@ describe('eventSummary', () => {
     expect(eventSummary({ id: '2', type: 'custom', position: 2, data: { message: 'hello' } }, t)).toBe('hello')
     expect(eventSummary({ id: '3', type: 'custom', position: 3, data: { status: 'ok' } }, t)).toBe('custom: ok')
     expect(eventSummary({ id: '4', type: 'custom', position: 4 }, t)).toBe('custom')
+  })
+
+  it('summarizes transaction events by operation', () => {
+    expect(eventSummary({ id: '1', type: 'transaction', position: 1, data: { operation: 'start' } }, t)).toBe('events.transactionStart')
+    expect(eventSummary({ id: '2', type: 'transaction', position: 2, data: { operation: 'commit' } }, t)).toBe('events.transactionCommit')
+    expect(eventSummary({ id: '3', type: 'transaction', position: 3, data: { operation: 'rollback' } }, t)).toBe('events.transactionRollback')
+  })
+
+  it('falls back to transactionStart label for unknown transaction operation', () => {
+    expect(eventSummary({ id: '1', type: 'transaction', position: 1, data: { operation: 'unknown' } }, t)).toBe('events.transactionStart')
+    expect(eventSummary({ id: '2', type: 'transaction', position: 2, data: {} }, t)).toBe('events.transactionStart')
   })
 })
 

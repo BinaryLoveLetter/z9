@@ -6,6 +6,7 @@ import { useSessionStore } from '../../../store/sessionStore'
 import { useTranslation } from '../../../i18n'
 import { createStreamEventHandler } from '../../chat/composer/streamEvents'
 import { template } from '../../../utils/template'
+import { beginStreamRun, isStreamRunAborted, setCurrentStreamHandle } from '../../../services/streamRegistry'
 
 export interface GitHubReviewTask {
   id: string
@@ -85,11 +86,20 @@ export function useGitHubReviewTasks() {
     chat.addMessage({ id: '', role: 'user', content: commentPreview(task, t('agents.commentPreview')) })
     chat.addMessage({ id: '', role: 'assistant', content: '', isStreaming: true })
     try {
+      const myToken = beginStreamRun()
       const resp = await api.post<StartCommentTaskResponse>('/github/comment/start', {
         session_id: sid,
         task,
       })
       const requestId = String(resp.request_id || '')
+      if (isStreamRunAborted(myToken)) {
+        if (requestId) {
+          await api.post('/abort', { request_id: requestId }).catch(() => {})
+        }
+        useChatStore.getState().setRunning(false)
+        useChatStore.getState().setStreaming(false)
+        return
+      }
       const sessionId = String(resp.session_id || '')
       if (!requestId) throw new Error(t('agents.missingRequestId'))
       if (sessionId) {
@@ -121,14 +131,14 @@ export function useGitHubReviewTasks() {
         requestId,
         (event, data) => handleEvent(event, (data as Record<string, unknown>) || {}),
         finalizeOnClose,
-        () => {
+        (_err, eventsReceived) => {
           document.dispatchEvent(new CustomEvent('alaric-toast', { detail: t('agents.sseFallback') }))
-          lifecycleRef.current?.setPoll(pollEvents(requestId, handleEvent))
+          lifecycleRef.current?.setPoll(pollEvents(requestId, handleEvent, eventsReceived))
         },
       )
       const streamHandle = createStreamLifecycleHandle(controller)
       lifecycleRef.current = streamHandle
-      window.__alaricStreamHandle = streamHandle
+      setCurrentStreamHandle(streamHandle)
       document.dispatchEvent(new CustomEvent('alaric-toast', { detail: t('agents.startedLocalTask') }))
     } catch (err) {
       const msgs = useChatStore.getState().messages

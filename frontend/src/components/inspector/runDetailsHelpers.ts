@@ -239,6 +239,7 @@ export function buildEditLoopSummary(
     rerun_validation_command: validationCommand,
     next_action: nextAction,
     rollback_command: rollbackCommand,
+    rollback_files: changedFiles.map((file) => file.path || '').filter(Boolean),
     rollback_note: rollbackCommand ? t('events.editLoopRollbackNote') : '',
   }
 }
@@ -267,6 +268,7 @@ export function buildRunRecoveryPlan(
     rerun_command: rerunCommand,
     next_action: validationEvidence?.next_action || report?.next_steps?.[0] || recoveryFallbackNextAction(blocked, needsValidation, t),
     rollback_command: rollbackCommand,
+    rollback_files: changedFiles.map((file) => file.path || '').filter(Boolean),
   }
 }
 
@@ -334,7 +336,8 @@ export function remainingText(count: number, key: TranslationKey, t: Translate) 
   return template.includes('{count}') ? template.replace('{count}', String(count)) : `${count} ${template}`
 }
 
-export function eventIconKind(type: string): 'tool' | 'message' | 'error' | 'report' | 'task' | 'default' {
+export function eventIconKind(type: string): 'tool' | 'message' | 'error' | 'report' | 'task' | 'transaction' | 'default' {
+  if (type === 'transaction') return 'transaction'
   if (type.includes('tool')) return 'tool'
   if (type.includes('message')) return 'message'
   if (type.includes('error')) return 'error'
@@ -391,6 +394,13 @@ export function eventSummary(evt: SessionEvent, t: Translate) {
   }
   if (evt.type === 'run.report') return stringValue(data.summary) || t('events.finalReport')
   if (evt.type === 'run.artifact') return stringValue(data.summary) || t('events.timeline')
+  if (evt.type === 'transaction') {
+    const op = stringValue(data.operation)
+    if (op === 'start') return t('events.transactionStart')
+    if (op === 'commit') return t('events.transactionCommit')
+    if (op === 'rollback') return t('events.transactionRollback')
+    return t('events.transactionStart')
+  }
   if (data.summary) return stringValue(data.summary)
   if (data.message) return stringValue(data.message)
   if (data.status) return `${evt.type}: ${stringValue(data.status)}`

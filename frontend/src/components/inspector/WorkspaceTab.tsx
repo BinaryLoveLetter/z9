@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useCallback, useState, useEffect } from 'react'
 import { AlertCircle, FolderOpen, Search } from 'lucide-react'
 import { api } from '../../services/api'
 import { useWorkspaceStore } from '../../store/workspaceStore'
@@ -84,7 +84,7 @@ export default function WorkspaceTab() {
     }
   }, [t])
 
-  const handleToggleDir = (entry: FileTreeEntry, expanded: boolean) => {
+  const handleToggleDir = useCallback((entry: FileTreeEntry, expanded: boolean) => {
     if (!expanded || !entry.isDir || entry.loading || entry.childrenLoaded) return
     setTree((prev) => updateTreeEntry(prev, entry.path, (item) => ({ ...item, loading: true })))
     api.get<{ entries?: Entry[] }>(`/workspace/tree?path=${encodeURIComponent(entry.path)}&depth=0`)
@@ -101,9 +101,9 @@ export default function WorkspaceTab() {
       .catch(() => {
         setTree((prev) => updateTreeEntry(prev, entry.path, (item) => ({ ...item, loading: false })))
       })
-  }
+  }, [])
 
-  const handleSelect = (entry: FileTreeEntry) => {
+  const handleSelect = useCallback((entry: FileTreeEntry) => {
     if (entry.isDir) return
     api.get<WorkspaceFileResponse>(`/workspace/file?path=${encodeURIComponent(entry.path)}`)
       .then((data) => {
@@ -122,7 +122,7 @@ export default function WorkspaceTab() {
         openTab(entry.path, '', detectLang(entry.name))
         document.dispatchEvent(new CustomEvent('alaric-open-editor'))
       })
-  }
+  }, [openTab])
 
   return (
     <div className="p-2 space-y-2">

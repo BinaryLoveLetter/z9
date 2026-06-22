@@ -3,70 +3,105 @@ import { Play, RefreshCw, Trash2, CheckCircle, XCircle, Clock } from 'lucide-rea
 import { api } from '../../services/api'
 import { useTranslation } from '../../i18n'
 import ConflictList from './ConflictList'
+import {
+  MAX_PARALLEL_TASKS,
+  formatParallelRunTime,
+  hasReachedParallelTaskLimit,
+  mapStreamStatus,
+  mergeParallelRunHistory,
+  normalizeParallelConflicts,
+  normalizeParallelRunID,
+  normalizeParallelSessions,
+  normalizeParallelTasks,
+  normalizeProgress,
+  normalizeRunStatus,
+  normalizeSessionCreatedAt,
+  parseParallelStreamPayload,
+  pickApiData,
+  type ApiEnvelope,
+  type ParallelFileConflictSnapshot,
+  type ParallelRunSnapshot,
+  type ParallelTaskSnapshot,
+  type ParallelRunStatus,
+} from './parallelTaskPanelUtils'
 
-interface ParallelTask {
-  id: string
-  prompt: string
-  status: 'pending' | 'running' | 'completed' | 'failed'
-  progress?: number
-  result?: string
-  error?: string
-  startedAt?: string
-  completedAt?: string
-}
+type ParallelTask = ParallelTaskSnapshot
 
-interface ParallelRun {
-  id: string
-  tasks: ParallelTask[]
-  status: 'pending' | 'running' | 'completed' | 'failed'
-  startedAt: string
-  completedAt?: string
-}
+type ParallelRun = ParallelRunSnapshot
 
-interface FileConflict {
-  file: string
-  task_ids: string[]
-  conflict_type: string
-  severity: 'low' | 'medium' | 'high'
-}
+type FileConflict = ParallelFileConflictSnapshot
 
 export default function ParallelTaskPanel() {
   const { t } = useTranslation()
   const [runs, setRuns] = useState<ParallelRun[]>([])
-  const [loading, setLoading] = useState(false)
+  const [historyLoading, setHistoryLoading] = useState(false)
+  const [analysisRunning, setAnalysisRunning] = useState(false)
   const [newTaskPrompt, setNewTaskPrompt] = useState('')
   const [taskPrompts, setTaskPrompts] = useState<string[]>([])
-  const [conflicts, _setConflicts] = useState<FileConflict[]>([])
+  const [conflicts, setConflicts] = useState<FileConflict[]>([])
   const [analysisProgress, setAnalysisProgress] = useState(0)
   const [analysisStatus, setAnalysisStatus] = useState('')
   const eventSourceRef = useRef<EventSource | null>(null)
+  const isMountedRef = useRef(true)
+  const loadRunsRequestId = useRef(0)
+  const analysisRunningRef = useRef(false)
 
   // Cleanup EventSource on unmount
   useEffect(() => {
+    isMountedRef.current = true
     return () => {
+      isMountedRef.current = false
+      analysisRunningRef.current = false
       eventSourceRef.current?.close()
+      eventSourceRef.current = null
     }
   }, [])
 
   const loadRuns = useCallback(async () => {
-    setLoading(true)
+    setHistoryLoading(true)
+    const requestId = ++loadRunsRequestId.current
     try {
-      const data = await api.get<{ sessions?: Array<{ id: string; title?: string; created_at?: string }> }>('/sessions')
-      const parallelSessions = (data.sessions || []).filter((s) =>
+      const response = await api.get<unknown>('/sessions')
+      const sessions = normalizeParallelSessions(pickApiData<unknown>(response))
+      const parallelSessions = sessions.filter((s) =>
         s.title?.toLowerCase().includes('parallel') || s.title?.toLowerCase().includes('并行')
       )
       const mapped: ParallelRun[] = parallelSessions.map((s) => ({
         id: s.id,
         tasks: [],
-        status: 'completed' as const,
-        startedAt: s.created_at || new Date().toISOString(),
+        status: 'pending' as const,
+        startedAt: normalizeSessionCreatedAt(s.created_at),
       }))
-      setRuns(mapped)
+      const statusCheckedRuns = await Promise.allSettled(
+        mapped.map(async (run) => {
+          const statusResponse = await api.get<ApiEnvelope<{ status?: string; threads?: unknown }>>(`/agent/parallel/status?run_id=${encodeURIComponent(run.id)}`)
+          const statusData = pickApiData<{ status?: string; threads?: unknown }>(statusResponse)
+          const parsed = normalizeRunStatus(statusData?.status)
+          const tasks = normalizeParallelTasks(statusData?.threads)
+          if (!parsed) {
+            return tasks.length > 0 ? { ...run, tasks } : run
+          }
+          return {
+            ...run,
+            status: parsed,
+            tasks: tasks.length > 0 ? tasks : run.tasks,
+          }
+        }),
+      )
+      const hydratedRuns = mapped.map((run, index) => {
+        const checked = statusCheckedRuns[index]
+        return checked.status === 'fulfilled' ? checked.value : run
+      })
+      if (isMountedRef.current && requestId === loadRunsRequestId.current) {
+        setRuns((prev) => mergeParallelRunHistory(prev, hydratedRuns))
+      }
     } catch (err) {
       console.warn('[ParallelTaskPanel] 加载并行任务列表失败', err)
-      setRuns([])
+      // 失败时保留历史列表，避免因瞬时请求问题导致页面内容闪烁回退
     } finally {
-      setLoading(false)
+      if (isMountedRef.current && requestId === loadRunsRequestId.current) {
+        setHistoryLoading(false)
+      }
     }
   }, [])
 
@@ -75,20 +110,23 @@ export default function ParallelTaskPanel() {
     return () => clearTimeout(timer)
   }, [loadRuns])
 
-  const normalizeProgress = (value: unknown) => {
-    if (typeof value === 'number' && Number.isFinite(value)) {
-      return Math.max(0, Math.min(100, value))
+  const finishAnalysis = useCallback((nextStatus: string | '' = '') => {
+    analysisRunningRef.current = false
+    if (!isMountedRef.current) {
+      return
     }
-    if (typeof value === 'string' && value.trim()) {
-      const parsed = Number.parseFloat(value)
-      if (Number.isFinite(parsed)) {
-        return Math.max(0, Math.min(100, parsed))
-      }
-    }
-    return 0
-  }
+    setAnalysisStatus(nextStatus)
+    setAnalysisRunning(false)
+  }, [])
 
-  const updateRunStatus = (runId: string, status: 'pending' | 'running' | 'completed' | 'failed', completedAt?: string, tasks?: ParallelTask[]) => {
+  const closeEventSource = useCallback((eventSource: EventSource) => {
+    eventSource.close()
+    if (eventSourceRef.current === eventSource) {
+      eventSourceRef.current = null
+    }
+  }, [])
+
+  const updateRunStatus = (runId: string, status: ParallelRunStatus, completedAt?: string, tasks?: ParallelTask[]) => {
     setRuns((prev) => prev.map((run) => {
       if (run.id !== runId) return run
       return {
@@ -101,87 +139,116 @@ export default function ParallelTaskPanel() {
   }
 
   const addTask = () => {
-    if (!newTaskPrompt.trim()) return
-    setTaskPrompts([...taskPrompts, newTaskPrompt.trim()])
+    if (analysisRunning) return
+    if (analysisRunningRef.current || hasReachedParallelTaskLimit(taskPrompts.length)) return
+    const prompt = newTaskPrompt.trim()
+    if (!prompt) return
+    setTaskPrompts((prev) => {
+      if (hasReachedParallelTaskLimit(prev.length)) {
+        return prev
+      }
+      return [...prev, prompt]
+    })
     setNewTaskPrompt('')
   }
 
   const removeTask = (index: number) => {
-    setTaskPrompts(taskPrompts.filter((_, i) => i !== index))
+    if (analysisRunning) return
+    if (analysisRunningRef.current) return
+    setTaskPrompts((prev) => prev.filter((_, i) => i !== index))
   }
 
   const submitParallelRun = async () => {
-    if (taskPrompts.length === 0) return
-    setLoading(true)
+    if (analysisRunning || analysisRunningRef.current || taskPrompts.length === 0 || taskPrompts.length > MAX_PARALLEL_TASKS) return
+    analysisRunningRef.current = true
+    setAnalysisRunning(true)
     setAnalysisProgress(0)
     setAnalysisStatus('submitting')
+    setConflicts([])
     try {
-      const data = await api.post<{ run_id?: string; tasks?: ParallelTask[] }>('/agent/run-parallel', {
-        tasks: taskPrompts
+      const response = await api.post<ApiEnvelope<{ run_id?: unknown; tasks?: unknown; conflicts?: unknown }>>('/agent/run-parallel', {
+        tasks: taskPrompts,
       })
-      if (data.run_id) {
+      if (!isMountedRef.current) {
+        analysisRunningRef.current = false
+        return
+      }
+      const data = pickApiData<{ run_id?: unknown; tasks?: unknown; conflicts?: unknown }>(response)
+      const runId = normalizeParallelRunID(data?.run_id)
+      if (runId) {
         setTaskPrompts([])
+        setConflicts(normalizeParallelConflicts(data?.conflicts))
         // 添加到运行历史
         const newRun: ParallelRun = {
-          id: data.run_id,
-          tasks: data.tasks || [],
+          id: runId,
+          tasks: normalizeParallelTasks(data?.tasks),
           status: 'running',
           startedAt: new Date().toISOString(),
         }
-        setRuns([newRun, ...runs])
+        setRuns((prev) => [newRun, ...prev])
 
         // 监听 SSE 进度
-        eventSourceRef.current?.close()  // 关闭之前的连接
-        const eventSource = new EventSource(`/api/agent/parallel/stream?run_id=${data.run_id}`)
+        if (eventSourceRef.current) {
+          closeEventSource(eventSourceRef.current)
+        }
+        const eventSource = new EventSource(`/api/agent/parallel/stream?run_id=${encodeURIComponent(runId)}`)
         eventSourceRef.current = eventSource
         eventSource.onmessage = (event) => {
-          try {
-            const status = JSON.parse(event.data)
-            setAnalysisProgress(normalizeProgress(status.progress))
-            const streamStatus = status.status === 'running' ? 'analyzing' : (status.status || '')
+          if (!isMountedRef.current || eventSourceRef.current !== eventSource) {
+            return
+          }
+          const status = parseParallelStreamPayload(event.data)
+          if (!status) {
+            return
+          }
+          if (typeof status !== 'object' || status === null) {
+            return
+          }
+          const payload = status as { status?: string; progress?: unknown; tasks?: unknown }
+          if (typeof payload.progress !== 'undefined') {
+            setAnalysisProgress(normalizeProgress(payload.progress))
+          }
+          const streamStatus = mapStreamStatus(payload.status)
+          if (streamStatus) {
             setAnalysisStatus(streamStatus)
-            if (status.tasks && Array.isArray(status.tasks)) {
-              updateRunStatus(data.run_id, 'running', undefined, status.tasks)
-            }
-            if (status.status === 'completed') {
-              setAnalysisProgress(100)
-              updateRunStatus(data.run_id, 'completed', new Date().toISOString(), status.tasks || undefined)
-              eventSource.close()
-              eventSourceRef.current = null
-              setAnalysisStatus('completed')
-              setLoading(false)
-            }
-            if (status.status === 'failed' || status.status === 'error') {
-              updateRunStatus(data.run_id, 'failed', new Date().toISOString(), status.tasks || undefined)
-              eventSource.close()
-              eventSourceRef.current = null
-              setAnalysisStatus('error')
-              setLoading(false)
-            }
-          } catch (err) {
-            console.error('Failed to parse parallel stream payload:', err)
-            eventSource.close()
-            eventSourceRef.current = null
-            updateRunStatus(data.run_id, 'failed', new Date().toISOString())
-            setAnalysisStatus('error')
-            setLoading(false)
+          }
+          const streamTasks = normalizeParallelTasks(payload.tasks)
+          if (streamTasks.length > 0) {
+            updateRunStatus(runId, 'running', undefined, streamTasks)
+          }
+          const streamRunStatus = normalizeRunStatus(payload.status)
+          if (streamRunStatus === 'completed') {
+            setAnalysisProgress(100)
+            updateRunStatus(runId, 'completed', new Date().toISOString(), streamTasks.length > 0 ? streamTasks : undefined)
+            closeEventSource(eventSource)
+            finishAnalysis('completed')
+          }
+          if (streamRunStatus === 'failed') {
+            updateRunStatus(runId, 'failed', new Date().toISOString(), streamTasks.length > 0 ? streamTasks : undefined)
+            closeEventSource(eventSource)
+            finishAnalysis('error')
           }
         }
         eventSource.onerror = () => {
-          eventSource.close()
-          eventSourceRef.current = null
-          updateRunStatus(data.run_id, 'failed', new Date().toISOString())
-          setAnalysisStatus('error')
-          setLoading(false)
+          if (!isMountedRef.current || eventSourceRef.current !== eventSource) {
+            return
+          }
+          closeEventSource(eventSource)
+          updateRunStatus(runId, 'failed', new Date().toISOString())
+          finishAnalysis('error')
         }
         return
       }
       setAnalysisStatus('error')
-      setLoading(false)
+      setAnalysisProgress(0)
+      finishAnalysis('error')
     } catch (err) {
       console.error('Failed to submit parallel run:', err)
-      setAnalysisStatus('error')
-      setLoading(false)
+      if (!isMountedRef.current) {
+        return
+      }
+      setAnalysisProgress(0)
+      finishAnalysis('error')
     }
   }
 
@@ -207,7 +274,11 @@ export default function ParallelTaskPanel() {
         : analysisStatus === 'error'
           ? t('parallel.analysisError', 'Analysis failed, using fallback')
           : ''
-  const canRunParallel = taskPrompts.length > 0
+  const hasReachedTaskLimit = hasReachedParallelTaskLimit(taskPrompts.length)
+  const canRunParallel = taskPrompts.length > 0 && taskPrompts.length <= MAX_PARALLEL_TASKS
+  const addTaskLimitTitle = hasReachedTaskLimit
+    ? t('parallel.maxTasksReached', `Maximum ${MAX_PARALLEL_TASKS} tasks`)
+    : undefined
 
   return (
     <div className="flex flex-col h-full">
@@ -230,11 +301,12 @@ export default function ParallelTaskPanel() {
           type="button"
           aria-label={t('parallel.refresh', 'Refresh')}
           onClick={loadRuns}
-          disabled={loading}
+          disabled={historyLoading}
+          aria-busy={historyLoading}
           className="btn btn-secondary p-2"
           title={t('parallel.refresh', 'Refresh')}
         >
-          <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
+          <RefreshCw size={14} className={historyLoading ? 'animate-spin' : ''} />
         </button>
       </div>
 
@@ -248,12 +320,15 @@ export default function ParallelTaskPanel() {
             onKeyDown={(e) => e.key === 'Enter' && addTask()}
             placeholder={t('parallel.addTask', 'Add a task...')}
             aria-label={t('parallel.addTask', 'Add a task...')}
+            disabled={analysisRunning || hasReachedTaskLimit}
+            title={addTaskLimitTitle}
             className="input flex-1"
           />
           <button
             type="button"
             onClick={addTask}
-            disabled={!newTaskPrompt.trim()}
+            disabled={analysisRunning || hasReachedTaskLimit || !newTaskPrompt.trim()}
+            title={addTaskLimitTitle}
             className="btn btn-primary"
           >
             {t('parallel.add', 'Add')}
@@ -279,7 +354,8 @@ export default function ParallelTaskPanel() {
                   aria-label={t('parallel.removeTask', 'Remove task')}
                   title={t('parallel.removeTask', 'Remove task')}
                   onClick={() => removeTask(index)}
-                  className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg transition-all hover:bg-red-50 dark:hover:bg-red-900/20"
+                  disabled={analysisRunning}
+                  className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg transition-all hover:bg-red-50 dark:hover:bg-red-900/20 disabled:opacity-50 disabled:cursor-not-allowed"
                   style={{ color: 'var(--red)' }}
                 >
                   <Trash2 size={14} />
@@ -290,17 +366,18 @@ export default function ParallelTaskPanel() {
             <button
               type="button"
               onClick={submitParallelRun}
-              disabled={loading || !canRunParallel}
-              aria-disabled={loading || !canRunParallel}
-              aria-label={loading ? t('parallel.analyzing', 'Analyzing...') : t('parallel.runAll', 'Run All Parallel')}
+              disabled={analysisRunning || !canRunParallel}
+              aria-disabled={analysisRunning || !canRunParallel}
+              aria-busy={analysisRunning}
+              aria-label={analysisRunning ? t('parallel.analyzing', 'Analyzing...') : t('parallel.runAll', 'Run All Parallel')}
               className="btn btn-primary w-full disabled:opacity-50"
             >
               <Play size={16} />
-              {loading ? t('parallel.analyzing', 'Analyzing...') : t('parallel.runAll', 'Run All Parallel')}
+              {analysisRunning ? t('parallel.analyzing', 'Analyzing...') : t('parallel.runAll', 'Run All Parallel')}
             </button>
 
             {/* Progress Bar */}
-            {loading && (
+            {analysisRunning && (
               <div className="mt-4">
                 <div className="flex items-center justify-between mb-2">
                   <span className="text-xs font-medium" style={{ color: 'var(--text2)' }}>
@@ -372,7 +449,7 @@ export default function ParallelTaskPanel() {
             <ConflictList
               conflicts={conflicts}
               onResolve={(_strategy) => {
-                _setConflicts([])
+                setConflicts([])
               }}
             />
           </div>
@@ -408,7 +485,7 @@ export default function ParallelTaskPanel() {
                 {run.tasks.length} {t('parallel.tasks', 'tasks')}
               </span>
               <span className="text-xs" style={{ color: 'var(--text2)' }}>
-                {new Date(run.startedAt).toLocaleTimeString()}
+                {formatParallelRunTime(run.startedAt)}
               </span>
             </div>
 

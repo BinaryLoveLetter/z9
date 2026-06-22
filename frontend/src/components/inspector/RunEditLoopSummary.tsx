@@ -3,8 +3,9 @@ import type { ReactNode } from 'react'
 import { CheckCircle2, FileText, RotateCcw, ShieldAlert, Terminal } from 'lucide-react'
 import { deliveryStatusColor, deliveryStatusLabel, statusColor } from './runDetailsHelpers'
 import type { EditLoopSummaryData, Translate } from './runDetailsTypes'
+import { useGitRollback } from './useGitRollback'
 
-export const RunEditLoopSummary = memo(function RunEditLoopSummary({ summary, t }: { summary: EditLoopSummaryData | null; t: Translate }) {
+export const RunEditLoopSummary = memo(function RunEditLoopSummary({ summary, sessionId, runId, t }: { summary: EditLoopSummaryData | null; sessionId: string; runId: string; t: Translate }) {
   const statusMeta = useMemo(() => {
     const status = summary?.status || ''
     return {
@@ -13,7 +14,11 @@ export const RunEditLoopSummary = memo(function RunEditLoopSummary({ summary, t 
     }
   }, [summary?.status, t])
 
+  const { rollback, rolling } = useGitRollback(t)
+
   if (!summary) return null
+
+  const canRollback = Boolean(summary.rollback_command && summary.rollback_files && summary.rollback_files.length > 0)
 
   return (
     <div className="rounded p-2 space-y-2" style={{ background: 'var(--bg)' }}>
@@ -57,6 +62,18 @@ export const RunEditLoopSummary = memo(function RunEditLoopSummary({ summary, t 
           />
         )}
       </div>
+
+      {canRollback && (
+        <button
+          type="button"
+          disabled={rolling}
+          onClick={() => rollback(summary.rollback_files || [], sessionId, runId)}
+          className="ui-focus-ring w-full rounded px-2 py-1.5 text-left transition-colors hover:bg-[var(--bg3)] disabled:opacity-50"
+          style={{ background: 'var(--bg2)', color: 'var(--accent)' }}
+        >
+          {rolling ? t('changes.rollbackRunning', '回滚中...') : t('changes.rollbackExecute', '执行回滚')}
+        </button>
+      )}
     </div>
   )
 })

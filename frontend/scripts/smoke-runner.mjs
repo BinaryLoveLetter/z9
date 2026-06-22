@@ -1065,9 +1065,9 @@ async function assertRunDetails(page) {
   if (elapsed > 2500) {
     throw new Error(`run details first paint too slow: ${elapsed.toFixed(1)}ms > 2500ms`)
   }
-  await page.getByRole('button', { name: '文件' }).last().click({ timeout: 10000 })
+  await page.getByRole('tab', { name: '文件' }).last().click({ timeout: 10000 })
   await expectVisibleText(page, 'smoke fixture skeleton')
-  await page.getByRole('button', { name: '本次 Diff' }).last().click({ timeout: 10000 })
+  await page.getByRole('tab', { name: '本次 Diff' }).last().click({ timeout: 10000 })
   await expectVisibleText(page, 'new smoke line')
 }
 

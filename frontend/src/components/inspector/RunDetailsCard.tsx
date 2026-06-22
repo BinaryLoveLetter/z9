@@ -134,7 +134,7 @@ export const RunDetailsCard = memo(function RunDetailsCard({ run, sessionId, t, 
           </div>
 
           <RunDeliverySummary summary={deliverySummary} t={t} />
-          <RunEditLoopSummary summary={editLoopSummary} t={t} />
+          <RunEditLoopSummary summary={editLoopSummary} sessionId={sessionId} runId={run.runId} t={t} />
           <RunRecoveryPlan summary={recoveryPlan} t={t} />
           <RunOutcomeOverview
             changedFiles={changedFiles}

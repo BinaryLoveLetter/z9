@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from 'react'
 import { parseJSON } from '../../utils/storage'
 import { useChatStore } from '../../store/chatStore'
+import { api } from '../../services/api'
+import { abortCurrentStream } from '../../services/streamRegistry'
 import { t } from '../../i18n'
 
 interface ToastItem {
@@ -49,6 +51,13 @@ export default function ToastContainer() {
             useChatStore.getState().setInput(recalled)
             useChatStore.getState().setRunning(false)
             useChatStore.getState().setStreaming(false)
+            // 中止当前请求（SSE 流 + 后端任务）
+            abortCurrentStream()
+            const { curReq } = useChatStore.getState()
+            if (curReq) {
+              api.post('/abort', { request_id: curReq }).catch(() => {})
+              useChatStore.getState().setCurReq(null)
+            }
           }
           setToasts((prev) => prev.filter((item) => item.id !== id))
         },

@@ -9,7 +9,9 @@ const modeConfig: Record<string, {
   descKey: TranslationKey
 }> = {
   default: { icon: Shield, color: 'var(--accent)', labelKey: 'permission.mode.default', descKey: 'permission.mode.defaultDesc' },
+  manual: { icon: Shield, color: 'var(--accent)', labelKey: 'permission.mode.default', descKey: 'permission.mode.defaultDesc' },
   plan: { icon: Eye, color: 'var(--blue)', labelKey: 'permission.mode.plan', descKey: 'permission.mode.planDesc' },
+  'review-only': { icon: Eye, color: 'var(--blue)', labelKey: 'permission.mode.plan', descKey: 'permission.mode.planDesc' },
   accept_edits: { icon: ShieldCheck, color: 'var(--green)', labelKey: 'permission.mode.acceptEdits', descKey: 'permission.mode.acceptEditsDesc' },
   bypass_permissions: { icon: ShieldOff, color: 'var(--red)', labelKey: 'permission.mode.bypass', descKey: 'permission.mode.bypassDesc' },
   dont_ask: { icon: ShieldAlert, color: 'var(--orange)', labelKey: 'permission.mode.dontAsk', descKey: 'permission.mode.dontAskDesc' },

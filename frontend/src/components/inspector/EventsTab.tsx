@@ -181,6 +181,7 @@ function eventIcon(kind: EventIconKind) {
     case 'error': return <AlertCircle size={10} style={{ color: 'var(--red)' }} />
     case 'report': return <FileText size={10} style={{ color: 'var(--accent)' }} />
     case 'task': return <Activity size={10} style={{ color: 'var(--accent)' }} />
+    case 'transaction': return <RefreshCw size={10} style={{ color: 'var(--accent)' }} />
     default: return <Zap size={10} style={{ color: 'var(--accent)' }} />
   }
 }

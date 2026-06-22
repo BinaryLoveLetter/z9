@@ -72,7 +72,7 @@ export default function AppDialogContainer() {
       {dialogs.map((d) => (
         <div key={d.id} className="fixed inset-0 z-[150] flex items-center justify-center"
           style={{ background: 'rgba(0,0,0,0.5)' }}
-          onClick={() => d.type !== 'prompt' && dismiss(d.id, false)}>
+          onClick={() => d.type !== 'prompt' && !d.danger && dismiss(d.id, false)}>
           <div className="w-[400px] max-w-[90vw] rounded-xl overflow-hidden shadow-2xl"
             role="dialog"
             aria-modal="true"

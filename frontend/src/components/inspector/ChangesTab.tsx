@@ -9,6 +9,8 @@ import Skeleton from '../common/Skeleton'
 import { buildRunDetails, type SessionEvent } from './runDetailsData'
 import { buildEditLoopSummary, deliveryStatusColor, deliveryStatusLabel, statusColor } from './runDetailsHelpers'
 import type { EditLoopSummaryData } from './runDetailsTypes'
+import { TransactionTimeline } from './TransactionTimeline'
+import { useGitRollback } from './useGitRollback'
 
 interface Change {
   file: string
@@ -79,6 +81,15 @@ function ChangesTab() {
     return () => clearTimeout(timer)
   }, [loadChanges, loadRecentEvents])
 
+  useEffect(() => {
+    const handler = () => {
+      void loadChanges()
+      void loadRecentEvents()
+    }
+    window.addEventListener('alaric-refresh-changes', handler)
+    return () => window.removeEventListener('alaric-refresh-changes', handler)
+  }, [loadChanges, loadRecentEvents])
+
   const summary = useMemo(() => buildSummary(changes), [changes])
   const riskNotes = useMemo(() => buildRiskNotes(changes, t), [changes, t])
   const changeRows = useMemo(
@@ -90,6 +101,7 @@ function ChangesTab() {
     [changes],
   )
   const recentRun = useMemo(() => buildRunDetails(recentEvents)[0], [recentEvents])
+  const transactionEvents = useMemo(() => recentEvents.filter((evt) => evt.type === 'transaction'), [recentEvents])
   const recentEditLoop = useMemo(() => (
     recentRun ? buildEditLoopSummary(recentRun.report, recentRun.diffSummary, recentRun.validationEvidence, t) : null
   ), [recentRun, t])
@@ -147,10 +159,15 @@ function ChangesTab() {
         <ChangeSummary summary={summary} riskNotes={riskNotes} t={t} />
       )}
 
+      {transactionEvents.length > 0 && (
+        <TransactionTimeline events={transactionEvents} t={t} />
+      )}
+
       {recentEditLoop && (
         <RecentRunEvidenceCard
           summary={recentEditLoop}
           runId={recentRun?.runId || ''}
+          sessionId={sid}
           t={t}
         />
       )}
@@ -248,7 +265,7 @@ const ChangeRow = memo(function ChangeRow({
   )
 })
 
-const RecentRunEvidenceCard = memo(function RecentRunEvidenceCard({ summary, runId, t }: { summary: EditLoopSummaryData; runId: string; t: Translate }) {
+const RecentRunEvidenceCard = memo(function RecentRunEvidenceCard({ summary, runId, sessionId, t }: { summary: EditLoopSummaryData; runId: string; sessionId: string; t: Translate }) {
   const statusMeta = useMemo(() => ({
     label: deliveryStatusLabel(summary.status, t),
     color: deliveryStatusColor(summary.status),
@@ -257,6 +274,9 @@ const RecentRunEvidenceCard = memo(function RecentRunEvidenceCard({ summary, run
   const openRunDetails = useCallback(() => {
     document.dispatchEvent(new CustomEvent('alaric-open-context-tab', { detail: { tab: 'events', runId } }))
   }, [runId])
+
+  const { rollback, rolling } = useGitRollback(t)
+  const canRollback = Boolean(summary.rollback_command && summary.rollback_files && summary.rollback_files.length > 0)
 
   return (
     <div className="ui-card-muted p-2 space-y-2">
@@ -279,6 +299,19 @@ const RecentRunEvidenceCard = memo(function RecentRunEvidenceCard({ summary, run
           <EvidenceRow icon={<RotateCcw size={11} />} label={t('changes.evidenceRollback')} value={summary.rollback_command} detail={summary.rollback_note} monoValue />
         )}
       </div>
+
+      {canRollback && (
+        <button
+          type="button"
+          disabled={rolling}
+          onClick={() => rollback(summary.rollback_files || [], sessionId, runId)}
+          className="ui-focus-ring w-full rounded px-2 py-1.5 text-left transition-colors hover:bg-[var(--bg3)] disabled:opacity-50"
+          style={{ background: 'var(--bg)', color: 'var(--accent)' }}
+        >
+          {rolling ? t('changes.rollbackRunning', '回滚中...') : t('changes.rollbackExecute', '执行回滚')}
+        </button>
+      )}
+
       {summary.next_action && (
         <div className="rounded px-1.5 py-1 leading-relaxed" style={{ background: 'var(--bg)', color: 'var(--text2)' }}>
           {summary.next_action}

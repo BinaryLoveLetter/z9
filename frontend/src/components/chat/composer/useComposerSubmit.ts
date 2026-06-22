@@ -2,6 +2,7 @@ import { useCallback } from 'react'
 import { useChatStore } from '../../../store/chatStore'
 import { api } from '../../../services/api'
 import { runComposerRequest } from './requestRunner'
+import { abortCurrentStream } from '../../../services/streamRegistry'
 import { runShellCommandMessage } from './shellCommand'
 import { createStreamEventHandler } from './streamEvents'
 import { t } from '../../../i18n'
@@ -58,7 +59,7 @@ export function useComposerSubmit() {
 
   const abort = useCallback(async () => {
     const { curReq } = useChatStore.getState()
-    window.__alaricStreamHandle?.abort()
+    abortCurrentStream()
     if (curReq) {
       await api.post('/abort', { request_id: curReq }).catch(() => {})
     }

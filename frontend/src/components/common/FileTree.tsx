@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { memo, useState } from 'react'
 import { Folder, File, ChevronRight, ChevronDown } from 'lucide-react'
 
 export interface FileTreeEntry {
@@ -19,7 +19,7 @@ interface FileTreeProps {
   className?: string
 }
 
-export default function FileTree({ tree, onSelect, onToggleDir, search = '', className }: FileTreeProps) {
+function FileTreeInner({ tree, onSelect, onToggleDir, search = '', className }: FileTreeProps) {
   const [expanded, setExpanded] = useState<Set<string>>(new Set())
 
   const toggle = (entry: FileTreeEntry) => {
@@ -63,3 +63,6 @@ export default function FileTree({ tree, onSelect, onToggleDir, search = '', cla
 
   return <div className={className}>{tree.map((entry) => renderEntry(entry, 0))}</div>
 }
+
+const FileTree = memo(FileTreeInner)
+export default FileTree

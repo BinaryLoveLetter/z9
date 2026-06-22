@@ -2,6 +2,8 @@ import { create } from 'zustand'
 import { useChatStore } from './chatStore'
 import type { Session } from '../types/session'
 import { readString, writeString } from '../utils/storage'
+import { abortCurrentStream } from '../services/streamRegistry'
+import { api } from '../services/api'
 
 const CURRENT_SESSION_KEY = 'alaric-current-session'
 
@@ -31,7 +33,10 @@ export const useSessionStore = create<SessionState>((set) => ({
     // Abort any running request and clear messages when switching sessions
     const chat = useChatStore.getState()
     if (chat.running) {
-      window.__alaricStreamHandle?.abort()
+      abortCurrentStream()
+      if (chat.curReq) {
+        api.post('/abort', { request_id: chat.curReq }).catch(() => {})
+      }
     }
     chat.clearMessages()
     chat.setRunning(false)

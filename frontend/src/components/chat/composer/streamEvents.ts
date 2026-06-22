@@ -1,4 +1,4 @@
-﻿import { t as i18n } from '../../../i18n'
+import { t as i18n } from '../../../i18n'
 import { trackConversationComplete, trackMessages, trackToolUsed } from '../../../store/achievementStore'
 import { useChatStore, type ChatMessage } from '../../../store/chatStore'
 import { useSessionStore } from '../../../store/sessionStore'
@@ -520,6 +520,14 @@ export function createStreamEventHandler({ addMessage, setStreaming, setRunning,
       }
       case 'usage':
         break
+      case 'transaction_start':
+      case 'transaction_commit':
+      case 'transaction_rollback': {
+        // 事务生命周期事件：静默记录，不干扰 chat 流；Changes 面板会通过 session_events 展示
+        const op = (payload as { data?: { operation?: string } }).data?.operation || event
+        console.debug('[stream] transaction lifecycle:', op)
+        break
+      }
     }
   }
 

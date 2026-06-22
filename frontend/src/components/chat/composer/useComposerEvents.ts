@@ -1,6 +1,8 @@
-﻿import { useEffect, type RefObject } from 'react'
+import { useEffect, type RefObject } from 'react'
 import { useChatStore } from '../../../store/chatStore'
 import { useSessionStore } from '../../../store/sessionStore'
+import { abortCurrentStream } from '../../../services/streamRegistry'
+import { api } from '../../../services/api'
 
 interface ComposerEventsOptions {
   textareaRef: RefObject<HTMLTextAreaElement | null>
@@ -15,7 +17,10 @@ export function useComposerEvents({ textareaRef, onSend }: ComposerEventsOptions
     const newSessionHandler = () => {
       const chat = useChatStore.getState()
       if (chat.running) {
-        window.__alaricStreamHandle?.abort()
+        abortCurrentStream()
+        if (chat.curReq) {
+          api.post('/abort', { request_id: chat.curReq }).catch(() => {})
+        }
       }
       chat.clearMessages()
       chat.clearAttachments()
